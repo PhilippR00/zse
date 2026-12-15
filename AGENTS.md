@@ -1,0 +1,34 @@
+# ZSE — Zombie Survival Extraction (Agent Rules)
+
+Verbindliche Arbeitsregeln für alle künftigen Sessions im Repository `C:\Atlas\code\zse`.
+Spielkonzept & Art-Bible: `C:\Atlas\brain\projects\zombie-extraction-rpg\README.md`.
+
+## 1. AI-First & Harte Test-Pflicht
+- **100 % AI-geführte Entwicklung:** Philipp prüft Code nicht manuell. Verlässlichkeit entsteht ausschließlich durch automatisierte Tests, klare Architektur und saubere Verifikation.
+- **Keine neue Spiellogik ohne grüne Tests:**
+  - Reine Simulations- und Regellogik (`ZSE.Core.Simulation`) wird immer über `dotnet test Tests.Headless/ZSE.Core.Simulation.Tests.csproj` **und** Unity-EditMode-Tests abgesichert.
+  - Laufzeit-, Szenen-, Netcode- und UI-Toolkit-Integrationen werden über Unity-PlayMode-Tests (inkl. `com.unity.ui.test-framework` für UI) verifiziert.
+- **0 Errors / 0 Warnings:** Eigener Code muss komplett fehler- und warnungsfrei kompilieren (`unity command console status` → `consoleErrors == 0`, `compilationFailed == false`).
+
+## 2. Text-First- & Schichten-Architektur
+- **`Assets/_Project/Scripts/Core.Simulation/` (`ZSE.Core.Simulation.asmdef`, `noEngineReferences: true`):**
+  - Reines, deterministisches C# ohne `UnityEngine`-/`MonoBehaviour`-Abhängigkeiten.
+  - Enthält Spielregeln, Zustandsmaschinen, Infektion, Schaden, Lärm, Inventar-Grid, Raid-/Exfil-Logik.
+  - Muss jederzeit headless in Millisekunden über `dotnet test` laufen.
+- **`Assets/_Project/Scripts/Game.Runtime/` (`ZSE.Game.Runtime.asmdef`):**
+  - Dünne Unity-/Input-System-/Cinemachine-/NGO-/UI-Toolkit-Schicht. Keine doppelte Spiellogik!
+- **`Assets/_Project/UI/`:** UI ausschließlich in **UI Toolkit** (`UXML` + `USS` + `PanelRenderer`, niemals `OnGUI`). Farben/Abstände als USS Custom Properties.
+- **`Assets/_Project/Data/`:** Konfigurations- und Balancing-Daten textbasiert als **JSON** (minimale versteckte Inspector-Magie).
+- **`Assets/_Project/Tests/EditMode/` & `Assets/_Project/Tests/PlayMode/`:** Getrennte Test-Assemblies (`UNITY_INCLUDE_TESTS`).
+
+## 3. Mini-Feature-Zyklus (Verbindlicher Ablauf pro Feature)
+1. **Bauen:** Erst `Core.Simulation` + Unit-Tests, dann dünne `Game.Runtime`-Anbindung + Szene/UI/Netcode.
+2. **Automatisch prüfen:** `dotnet test`, Unity-EditMode/PlayMode-Tests, `unity command console status` und bei sichtbaren Änderungen Game-View-Screenshot über die Unity-CLI/Pipeline (`com.unity.pipeline`).
+3. **Qualitäts- & Architektur-Gegencheck:** Eigenen Diff/Code auf 0 Errors, 0 Warnings, keine doppelte Logik, saubere `.meta`-Dateien und keine temporären Debug-Reste prüfen.
+4. **Sauberer Git-Commit:** Jedes abgeschlossene, grüne Mini-Feature mit klarer Commit-Nachricht sichern (`Library/`, `Temp/`, `Logs/`, `UserSettings/`, `obj/`, `bin/` niemals committen).
+
+## 4. Technik-Guardrails (Unity 6.7 LTS & Hardware)
+- **Engine-Pin:** Stabil auf **Unity 6.7 LTS (`6000.7.0f1`)** mit URP 3D bleiben — kein verfrühter Wechsel auf Unity 7.
+- **Hardware-Guardrail (RTX 3070 · 8 GB VRAM):** URP **Forward+** + **Adaptive Probe Volumes (APV)** als Standard; kein blindes SCGI aktivieren (erst nach VRAM-Benchmark in Stufe 2).
+- **Multiplayer (NGO Listen-Server / P2P-Host, 2–4 Freunde):** Host ist einzige Authority (*One writer per value*); Clients senden Inputs/Requests. Bei NGO 3.x bleibt `com.unity.netcode` Auto-Bootstrap dauerhaft **deaktiviert**, um Port-7979-Konflikte mit Multiplayer Play Mode (MPPM) auszuschließen.
+- **Unity-Skills & CLI:** Vor Unity-Schritten die installierten Skills (`using-unity`, `unity-cli`, `unity-pipeline`, `create-ui`, `build-multiplayer-game`, `unity-package-management`) nutzen; `Packages/manifest.json` nie blind von Hand editieren; immer `--project-path C:\Atlas\code\zse` übergeben.

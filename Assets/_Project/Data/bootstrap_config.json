@@ -1,0 +1,7 @@
+{
+  "sessionId": "ZSE-SPRINT0-BOOTSTRAP",
+  "zoneName": "Greybox_Bootstrap",
+  "targetTickRateHz": 20,
+  "maxPlayers": 4,
+  "autoStartHost": true
+}

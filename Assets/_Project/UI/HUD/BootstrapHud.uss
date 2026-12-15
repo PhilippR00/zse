@@ -1,0 +1,169 @@
+:root {
+    --zse-surface-dark: rgba(22, 30, 38, 0.90);
+    --zse-surface-card: rgba(45, 50, 56, 0.92);
+    --zse-border-subtle: rgba(141, 142, 136, 0.40);
+    --zse-accent-amber: #D9A426;
+    --zse-accent-red: #C7382B;
+    --zse-accent-moss: #6EA16B;
+    --zse-text-primary: #ECEEEB;
+    --zse-text-secondary: #B5B8B2;
+    --zse-space-xs: 4px;
+    --zse-space-sm: 8px;
+    --zse-space-md: 14px;
+    --zse-space-lg: 24px;
+    --zse-radius: 4px;
+}
+
+.hud-root {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding-left: var(--zse-space-lg);
+    padding-right: var(--zse-space-lg);
+    padding-top: var(--zse-space-lg);
+    padding-bottom: var(--zse-space-lg);
+}
+
+.hud-panel {
+    background-color: var(--zse-surface-dark);
+    border-top-width: 2px;
+    border-bottom-width: 1px;
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-top-color: var(--zse-accent-amber);
+    border-bottom-color: var(--zse-border-subtle);
+    border-left-color: var(--zse-border-subtle);
+    border-right-color: var(--zse-border-subtle);
+    border-top-left-radius: var(--zse-radius);
+    border-top-right-radius: var(--zse-radius);
+    border-bottom-left-radius: var(--zse-radius);
+    border-bottom-right-radius: var(--zse-radius);
+    padding-left: var(--zse-space-md);
+    padding-right: var(--zse-space-md);
+    padding-top: var(--zse-space-md);
+    padding-bottom: var(--zse-space-md);
+    min-width: 380px;
+}
+
+.hud-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--zse-space-sm);
+    padding-bottom: var(--zse-space-sm);
+    border-bottom-width: 1px;
+    border-bottom-color: var(--zse-border-subtle);
+}
+
+.hud-title {
+    color: var(--zse-text-primary);
+    font-size: 20px;
+    -unity-font-style: bold;
+    letter-spacing: 2px;
+}
+
+.hud-phase-badge {
+    padding-left: 10px;
+    padding-right: 10px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+    border-bottom-left-radius: 3px;
+    border-bottom-right-radius: 3px;
+    font-size: 14px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    color: #161E26;
+    background-color: var(--zse-text-secondary);
+}
+
+.status-running {
+    background-color: var(--zse-accent-moss);
+    color: #101610;
+}
+
+.status-paused {
+    background-color: var(--zse-accent-amber);
+    color: #161E26;
+}
+
+.status-idle {
+    background-color: var(--zse-accent-red);
+    color: var(--zse-text-primary);
+}
+
+.hud-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.hud-label {
+    color: var(--zse-text-secondary);
+    font-size: 15px;
+    letter-spacing: 1px;
+    margin-right: 18px;
+}
+
+.hud-value {
+    color: var(--zse-text-primary);
+    font-size: 16px;
+    -unity-font-style: bold;
+}
+
+.hud-actions {
+    margin-top: var(--zse-space-sm);
+    padding-top: var(--zse-space-sm);
+    border-top-width: 1px;
+    border-top-color: var(--zse-border-subtle);
+}
+
+.hud-button {
+    height: 38px;
+    background-color: var(--zse-surface-card);
+    color: var(--zse-text-primary);
+    font-size: 15px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-top-color: var(--zse-accent-amber);
+    border-bottom-color: var(--zse-accent-amber);
+    border-left-color: var(--zse-accent-amber);
+    border-right-color: var(--zse-accent-amber);
+    border-top-left-radius: var(--zse-radius);
+    border-top-right-radius: var(--zse-radius);
+    border-bottom-left-radius: var(--zse-radius);
+    border-bottom-right-radius: var(--zse-radius);
+    transition-property: background-color, color;
+    transition-duration: 120ms;
+}
+
+.hud-button:hover {
+    background-color: var(--zse-accent-amber);
+    color: #161E26;
+}
+
+.hud-button:active {
+    background-color: #B9891D;
+    color: #161E26;
+}
+
+.hud-hint-panel {
+    min-width: 270px;
+}
+
+.hud-hint-text {
+    color: var(--zse-text-secondary);
+    font-size: 15px;
+    margin-bottom: 6px;
+}

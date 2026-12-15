@@ -1,0 +1,42 @@
+# Normalize text files for clean diffs across tools and platforms
+* text=auto eol=lf
+
+# Unity YAML / text assets
+*.cs text diff=csharp
+*.asmdef text
+*.asmref text
+*.csproj text
+*.json text
+*.uxml text
+*.uss text
+*.tss text
+*.inputactions text
+*.shader text
+*.hlsl text
+*.cginc text
+*.compute text
+*.unity text merge=unityyamlmerge
+*.prefab text merge=unityyamlmerge
+*.mat text merge=unityyamlmerge
+*.anim text merge=unityyamlmerge
+*.controller text merge=unityyamlmerge
+*.asset text merge=unityyamlmerge
+*.meta text
+*.md text
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.tga binary
+*.psd binary
+*.exr binary
+*.hdr binary
+*.fbx binary
+*.blend binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.ttf binary
+*.otf binary
+*.dll binary

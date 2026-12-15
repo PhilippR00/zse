@@ -1,0 +1,19 @@
+{
+    "name": "ZSE.Game.Runtime",
+    "rootNamespace": "ZSE.Game.Runtime",
+    "references": [
+        "ZSE.Core.Simulation",
+        "Unity.InputSystem",
+        "Unity.Cinemachine",
+        "Unity.Netcode.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
