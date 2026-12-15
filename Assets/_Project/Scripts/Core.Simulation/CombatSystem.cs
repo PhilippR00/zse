@@ -6,8 +6,7 @@ namespace ZSE.Core.Simulation
     {
         Unarmed = 0,
         Melee = 1,
-        Firearm = 2,
-        Bow = 3
+        Firearm = 2
     }
 
     public enum AttackFailureReason
@@ -18,8 +17,7 @@ namespace ZSE.Core.Simulation
         Reloading = 3,
         InsufficientStamina = 4,
         OutOfAmmo = 5,
-        WeaponNotEquipped = 6,
-        InsufficientDraw = 7
+        WeaponNotEquipped = 6
     }
 
     [Serializable]
@@ -50,25 +48,6 @@ namespace ZSE.Core.Simulation
     }
 
     [Serializable]
-    public sealed class BowWeaponConfigData
-    {
-        public string weaponId = "weapon_bow";
-        public string displayName = "Jagdbogen";
-        public int minDamage = 28;
-        public int maxDamage = 82;
-        public float minRangeMeters = 14.0f;
-        public float maxRangeMeters = 42.0f;
-        public float minDrawSeconds = 0.25f;
-        public float fullDrawSeconds = 1.05f;
-        public float cooldownSeconds = 0.55f;
-        public float drawStaminaPerSecond = 14.0f;
-        public float releaseStaminaCost = 8.0f;
-        public float minStaminaToStartDraw = 12.0f;
-        public float noiseRadiusMeters = 8.5f;
-        public float noiseIntensity = 0.22f;
-    }
-
-    [Serializable]
     public sealed class CombatAndNoiseConfigData
     {
         public int playerMaxHp = 100;
@@ -87,7 +66,6 @@ namespace ZSE.Core.Simulation
         public float footstepNoiseIntervalSeconds = 0.55f;
         public MeleeWeaponConfigData melee = new MeleeWeaponConfigData();
         public FirearmWeaponConfigData firearm = new FirearmWeaponConfigData();
-        public BowWeaponConfigData bow = new BowWeaponConfigData();
     }
 
     public sealed class CombatAndNoiseConfig
@@ -125,21 +103,6 @@ namespace ZSE.Core.Simulation
         public float FirearmReloadSeconds { get; }
         public float FirearmNoiseRadiusMeters { get; }
         public float FirearmNoiseIntensity { get; }
-
-        public string BowWeaponId { get; }
-        public string BowDisplayName { get; }
-        public int BowMinDamage { get; }
-        public int BowMaxDamage { get; }
-        public float BowMinRangeMeters { get; }
-        public float BowMaxRangeMeters { get; }
-        public float BowMinDrawSeconds { get; }
-        public float BowFullDrawSeconds { get; }
-        public float BowCooldownSeconds { get; }
-        public float BowDrawStaminaPerSecond { get; }
-        public float BowReleaseStaminaCost { get; }
-        public float BowMinStaminaToStartDraw { get; }
-        public float BowNoiseRadiusMeters { get; }
-        public float BowNoiseIntensity { get; }
 
         private CombatAndNoiseConfig(CombatAndNoiseConfigData data)
         {
@@ -196,22 +159,6 @@ namespace ZSE.Core.Simulation
             FirearmReloadSeconds = data.firearm.reloadSeconds;
             FirearmNoiseRadiusMeters = Math.Max(0f, data.firearm.noiseRadiusMeters);
             FirearmNoiseIntensity = Math.Clamp(data.firearm.noiseIntensity, 0f, 1f);
-
-            BowWeaponConfigData bowData = data.bow ?? new BowWeaponConfigData();
-            BowWeaponId = string.IsNullOrWhiteSpace(bowData.weaponId) ? "weapon_bow" : bowData.weaponId.Trim();
-            BowDisplayName = string.IsNullOrWhiteSpace(bowData.displayName) ? "Jagdbogen" : bowData.displayName.Trim();
-            BowMinDamage = Math.Max(1, bowData.minDamage > 0 ? bowData.minDamage : 28);
-            BowMaxDamage = Math.Max(BowMinDamage, bowData.maxDamage > 0 ? bowData.maxDamage : 82);
-            BowMinRangeMeters = Math.Max(2f, bowData.minRangeMeters > 0f ? bowData.minRangeMeters : 14f);
-            BowMaxRangeMeters = Math.Max(BowMinRangeMeters, bowData.maxRangeMeters > 0f ? bowData.maxRangeMeters : 42f);
-            BowMinDrawSeconds = Math.Max(0.05f, bowData.minDrawSeconds > 0f ? bowData.minDrawSeconds : 0.25f);
-            BowFullDrawSeconds = Math.Max(BowMinDrawSeconds + 0.05f, bowData.fullDrawSeconds > 0f ? bowData.fullDrawSeconds : 1.05f);
-            BowCooldownSeconds = Math.Max(0.1f, bowData.cooldownSeconds > 0f ? bowData.cooldownSeconds : 0.55f);
-            BowDrawStaminaPerSecond = Math.Max(0f, bowData.drawStaminaPerSecond);
-            BowReleaseStaminaCost = Math.Max(0f, bowData.releaseStaminaCost);
-            BowMinStaminaToStartDraw = Math.Max(0f, bowData.minStaminaToStartDraw);
-            BowNoiseRadiusMeters = Math.Max(0f, bowData.noiseRadiusMeters);
-            BowNoiseIntensity = Math.Clamp(bowData.noiseIntensity, 0f, 1f);
         }
 
         public static CombatAndNoiseConfig FromData(CombatAndNoiseConfigData data) => new CombatAndNoiseConfig(data);
@@ -276,19 +223,11 @@ namespace ZSE.Core.Simulation
 
         public bool HasMeleeWeapon { get; private set; }
         public bool HasFirearm { get; private set; }
-        public bool HasBow { get; private set; }
         public ActiveWeaponSlot ActiveSlot { get; private set; }
 
         public int AmmoInMagazine { get; private set; }
         public int AmmoInReserve { get; private set; }
         public int TotalAmmo => AmmoInMagazine + AmmoInReserve;
-        public int ArrowCount { get; private set; }
-        public bool IsDrawingBow { get; private set; }
-        public float BowDrawElapsedSeconds { get; private set; }
-        public float BowDrawProgress01 => IsDrawingBow && Config.BowFullDrawSeconds > 0.001f
-            ? Math.Clamp(BowDrawElapsedSeconds / Config.BowFullDrawSeconds, 0f, 1f)
-            : 0f;
-        public bool IsBowReadyToFire => IsDrawingBow && BowDrawElapsedSeconds >= Config.BowMinDrawSeconds;
         public bool IsReloading { get; private set; }
         public float ReloadRemainingSeconds { get; private set; }
         public float AttackCooldownRemaining { get; private set; }
@@ -307,11 +246,6 @@ namespace ZSE.Core.Simulation
 
         public void ResetForRaid(bool hasMelee, bool hasFirearm, int totalAmmo)
         {
-            ResetForRaid(hasMelee, hasFirearm, totalAmmo, hasBow: false, arrowCount: 0);
-        }
-
-        public void ResetForRaid(bool hasMelee, bool hasFirearm, int totalAmmo, bool hasBow, int arrowCount)
-        {
             EffectiveMaxHp = Config.PlayerMaxHp;
             EffectiveMaxMoveStamina = Config.PlayerMaxMoveStamina;
             EffectiveMaxCombatStamina = Config.PlayerMaxCombatStamina;
@@ -328,7 +262,6 @@ namespace ZSE.Core.Simulation
 
             HasMeleeWeapon = hasMelee;
             HasFirearm = hasFirearm;
-            HasBow = hasBow;
 
             int clampedAmmo = Math.Max(0, totalAmmo);
             if (hasFirearm)
@@ -342,10 +275,6 @@ namespace ZSE.Core.Simulation
                 AmmoInReserve = clampedAmmo;
             }
 
-            ArrowCount = Math.Max(0, arrowCount);
-            IsDrawingBow = false;
-            BowDrawElapsedSeconds = 0f;
-
             IsReloading = false;
             ReloadRemainingSeconds = 0f;
             AttackCooldownRemaining = 0f;
@@ -357,10 +286,6 @@ namespace ZSE.Core.Simulation
             else if (hasFirearm)
             {
                 ActiveSlot = ActiveWeaponSlot.Firearm;
-            }
-            else if (hasBow)
-            {
-                ActiveSlot = ActiveWeaponSlot.Bow;
             }
             else
             {
@@ -374,17 +299,16 @@ namespace ZSE.Core.Simulation
             LastNoiseSource = NoiseSourceType.FootstepWalk;
         }
 
-        public void ResetFromRaidLoadout(ActiveRaidLoadout loadout, string ammoItemId, string arrowItemId = "ammo_arrows")
+        public void ResetFromRaidLoadout(ActiveRaidLoadout loadout, string ammoItemId)
         {
             if (loadout == null)
             {
-                ResetForRaid(false, false, 0, false, 0);
+                ResetForRaid(false, false, 0);
                 return;
             }
 
             int totalAmmo = loadout.CarriedItems.GetCount(ammoItemId);
-            int totalArrows = !string.IsNullOrWhiteSpace(arrowItemId) ? loadout.GetTotalCount(arrowItemId) : 0;
-            ResetForRaid(loadout.HasMeleeWeapon, loadout.HasFirearm, totalAmmo, loadout.HasBow, totalArrows);
+            ResetForRaid(loadout.HasMeleeWeapon, loadout.HasFirearm, totalAmmo);
         }
 
         public void ApplyProgressionModifiers(PlayerProgressionModifiers modifiers)
@@ -403,7 +327,6 @@ namespace ZSE.Core.Simulation
             {
                 ActiveSlot = HasMeleeWeapon ? ActiveWeaponSlot.Melee : ActiveWeaponSlot.Unarmed;
                 CancelReload();
-                CancelBowDraw();
                 return true;
             }
 
@@ -414,26 +337,12 @@ namespace ZSE.Core.Simulation
                     return false;
                 }
 
-                CancelBowDraw();
                 ActiveSlot = ActiveWeaponSlot.Firearm;
-                return true;
-            }
-
-            if (targetSlot == ActiveWeaponSlot.Bow)
-            {
-                if (!HasBow)
-                {
-                    return false;
-                }
-
-                CancelReload();
-                ActiveSlot = ActiveWeaponSlot.Bow;
                 return true;
             }
 
             ActiveSlot = ActiveWeaponSlot.Unarmed;
             CancelReload();
-            CancelBowDraw();
             return true;
         }
 
@@ -443,7 +352,6 @@ namespace ZSE.Core.Simulation
             {
                 ActiveWeaponSlot.Melee => Config.MeleeDisplayName,
                 ActiveWeaponSlot.Firearm => Config.FirearmDisplayName,
-                ActiveWeaponSlot.Bow => Config.BowDisplayName,
                 _ => "Fäuste (Not-Nahkampf)"
             };
         }
@@ -512,35 +420,13 @@ namespace ZSE.Core.Simulation
                     ref _moveStaminaRegenDelayRemaining);
             }
 
-            // 2) Combat / Arm Stamina (independent from leg/sprint stamina; drained continuously while drawing Bow)
-            if (IsDrawingBow)
-            {
-                if (ActiveSlot != ActiveWeaponSlot.Bow || !HasBow || ArrowCount <= 0)
-                {
-                    CancelBowDraw();
-                }
-                else
-                {
-                    BowDrawElapsedSeconds += dt;
-                    float drawDrain = Config.BowDrawStaminaPerSecond * ProgressionModifiers.CombatArmStaminaCostMultiplier * dt;
-                    CurrentCombatStamina = Math.Max(0f, CurrentCombatStamina - drawDrain);
-                    _combatStaminaRegenDelayRemaining = Config.CombatStaminaRegenDelaySeconds;
-
-                    if (CurrentCombatStamina <= 0.01f)
-                    {
-                        CancelBowDraw();
-                    }
-                }
-            }
-            else
-            {
-                CurrentCombatStamina = RegeneratePool(
-                    CurrentCombatStamina,
-                    EffectiveMaxCombatStamina,
-                    Config.CombatStaminaRegenPerSecond,
-                    dt,
-                    ref _combatStaminaRegenDelayRemaining);
-            }
+            // 2) Combat / Arm Stamina (independent regeneration, unaffected by carry weight)
+            CurrentCombatStamina = RegeneratePool(
+                CurrentCombatStamina,
+                EffectiveMaxCombatStamina,
+                Config.CombatStaminaRegenPerSecond,
+                dt,
+                ref _combatStaminaRegenDelayRemaining);
 
             // 3) Footstep noise cadence
             if (isMoving)
@@ -590,101 +476,6 @@ namespace ZSE.Core.Simulation
             return IsSprinting;
         }
 
-        public bool TryBeginBowDraw()
-        {
-            if (IsDead || ActiveSlot != ActiveWeaponSlot.Bow || !HasBow)
-            {
-                return false;
-            }
-
-            if (IsDrawingBow || AttackCooldownRemaining > 0f || ArrowCount <= 0)
-            {
-                return false;
-            }
-
-            float minStartStamina = Config.BowMinStaminaToStartDraw * ProgressionModifiers.CombatArmStaminaCostMultiplier;
-            if (CurrentCombatStamina < minStartStamina)
-            {
-                return false;
-            }
-
-            IsDrawingBow = true;
-            BowDrawElapsedSeconds = 0f;
-            _combatStaminaRegenDelayRemaining = Config.CombatStaminaRegenDelaySeconds;
-            return true;
-        }
-
-        public void CancelBowDraw()
-        {
-            IsDrawingBow = false;
-            BowDrawElapsedSeconds = 0f;
-        }
-
-        public AttackAttemptResult TryReleaseBowShot(SimVector3 origin, NoiseEventBus noiseBus)
-        {
-            if (IsDead)
-            {
-                CancelBowDraw();
-                return FailedAttack(AttackFailureReason.Dead);
-            }
-
-            if (ActiveSlot != ActiveWeaponSlot.Bow || !HasBow)
-            {
-                CancelBowDraw();
-                return FailedAttack(AttackFailureReason.WeaponNotEquipped);
-            }
-
-            if (ArrowCount <= 0)
-            {
-                CancelBowDraw();
-                return FailedAttack(AttackFailureReason.OutOfAmmo);
-            }
-
-            if (AttackCooldownRemaining > 0f)
-            {
-                CancelBowDraw();
-                return FailedAttack(AttackFailureReason.Cooldown);
-            }
-
-            if (!IsDrawingBow || BowDrawElapsedSeconds < Config.BowMinDrawSeconds)
-            {
-                CancelBowDraw();
-                return FailedAttack(AttackFailureReason.InsufficientDraw);
-            }
-
-            float drawSpan = Math.Max(0.05f, Config.BowFullDrawSeconds - Config.BowMinDrawSeconds);
-            float drawRatio = Math.Clamp((BowDrawElapsedSeconds - Config.BowMinDrawSeconds) / drawSpan, 0f, 1f);
-
-            float rawDamage = Config.BowMinDamage + ((Config.BowMaxDamage - Config.BowMinDamage) * drawRatio);
-            int finalDamage = Math.Max(
-                1,
-                (int)Math.Round(rawDamage * ProgressionModifiers.BowDamageMultiplier, MidpointRounding.AwayFromZero));
-            float finalRange = Config.BowMinRangeMeters + ((Config.BowMaxRangeMeters - Config.BowMinRangeMeters) * drawRatio);
-
-            float releaseStamina = Config.BowReleaseStaminaCost * ProgressionModifiers.CombatArmStaminaCostMultiplier;
-            CurrentCombatStamina = Math.Max(0f, CurrentCombatStamina - releaseStamina);
-            _combatStaminaRegenDelayRemaining = Config.CombatStaminaRegenDelaySeconds;
-
-            ArrowCount--;
-            AttackCooldownRemaining = Config.BowCooldownSeconds;
-            CancelBowDraw();
-
-            NoiseEvent bowNoise = EmitNoise(
-                noiseBus,
-                origin,
-                Config.BowNoiseRadiusMeters,
-                Config.BowNoiseIntensity,
-                NoiseSourceType.BowShot);
-
-            return new AttackAttemptResult(
-                succeeded: true,
-                weaponSlot: ActiveWeaponSlot.Bow,
-                damage: finalDamage,
-                rangeMeters: finalRange,
-                emittedNoise: bowNoise,
-                failureReason: AttackFailureReason.None);
-        }
-
         public AttackAttemptResult TryAttack(SimVector3 origin, NoiseEventBus noiseBus)
         {
             if (IsDead)
@@ -700,11 +491,6 @@ namespace ZSE.Core.Simulation
             if (AttackCooldownRemaining > 0f)
             {
                 return FailedAttack(AttackFailureReason.Cooldown);
-            }
-
-            if (ActiveSlot == ActiveWeaponSlot.Bow)
-            {
-                return TryReleaseBowShot(origin, noiseBus);
             }
 
             if (ActiveSlot == ActiveWeaponSlot.Firearm)
@@ -800,23 +586,6 @@ namespace ZSE.Core.Simulation
             }
         }
 
-        public void AddArrows(int amount)
-        {
-            if (amount > 0)
-            {
-                ArrowCount += amount;
-            }
-        }
-
-        public void SetArrowCount(int amount)
-        {
-            ArrowCount = Math.Max(0, amount);
-            if (ArrowCount <= 0 && IsDrawingBow)
-            {
-                CancelBowDraw();
-            }
-        }
-
         public int ApplyDamage(int amount, bool applyArmorMitigation = false)
         {
             if (IsDead || amount <= 0)
@@ -833,7 +602,6 @@ namespace ZSE.Core.Simulation
             if (IsDead)
             {
                 CancelReload();
-                CancelBowDraw();
                 IsSprinting = false;
             }
 

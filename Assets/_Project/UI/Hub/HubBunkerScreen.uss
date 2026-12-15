@@ -2389,7 +2389,7 @@
 
 .loadout-controls-stack {
     flex-direction: column;
-    margin-bottom: 6px;
+    margin-bottom: 10px;
 }
 
 .loadout-control-row {
@@ -2411,9 +2411,9 @@
     border-bottom-right-radius: var(--zse-radius-sm);
     padding-left: 10px;
     padding-right: 10px;
-    padding-top: 5px;
-    padding-bottom: 5px;
-    margin-bottom: 5px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    margin-bottom: 8px;
 }
 
 .secure-control-row {
@@ -2422,8 +2422,8 @@
 }
 
 .control-item-icon {
-    width: 32px;
-    height: 32px;
+    width: 38px;
+    height: 38px;
     flex-shrink: 0;
     margin-right: 10px;
     background-color: rgba(14, 20, 26, 0.85);

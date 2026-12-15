@@ -329,19 +329,12 @@
                                     <ui:Label text="L4 RUCKSACK" class="slot-caption" />
                                     <ui:Label name="slot-backpack-value" text="Tagesrucksack" class="slot-value" />
                                 </ui:VisualElement>
-                                <ui:VisualElement name="slot-firearm" class="paperdoll-slot paperdoll-slot-active">
+                                <ui:VisualElement name="slot-firearm" class="paperdoll-slot paperdoll-slot-active paperdoll-slot-last">
                                     <ui:VisualElement class="slot-header-with-icon">
                                         <ui:VisualElement name="slot-firearm-icon" class="slot-mini-icon" />
                                         <ui:Label text="SCHUSSWAFFE" class="slot-caption" />
                                     </ui:VisualElement>
                                     <ui:Label name="slot-firearm-value" text="9mm Pistole" class="slot-value" />
-                                </ui:VisualElement>
-                                <ui:VisualElement name="slot-bow" class="paperdoll-slot paperdoll-slot-inactive paperdoll-slot-last">
-                                    <ui:VisualElement class="slot-header-with-icon">
-                                        <ui:VisualElement name="slot-bow-icon" class="slot-mini-icon" />
-                                        <ui:Label text="SILENT-BOGEN" class="slot-caption" />
-                                    </ui:VisualElement>
-                                    <ui:Label name="slot-bow-value" text="Leer" class="slot-value" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
                         </ui:VisualElement>
@@ -416,28 +409,6 @@
                                     <ui:Button name="ammo-minus-button" text="-" class="stepper-button" />
                                     <ui:Label name="ammo-count-value" text="24" class="stepper-value" />
                                     <ui:Button name="ammo-plus-button" text="+" class="stepper-button" />
-                                </ui:VisualElement>
-                            </ui:VisualElement>
-
-                            <ui:VisualElement class="loadout-control-row">
-                                <ui:VisualElement name="loadout-icon-bow" class="control-item-icon" />
-                                <ui:VisualElement class="control-label-stack">
-                                    <ui:Label text="Jagdbogen" class="control-title" />
-                                    <ui:Label text="Silent-Fernkampf · Spannen · Arm-Stamina" class="control-sub" />
-                                </ui:VisualElement>
-                                <ui:Button name="toggle-bow-button" text="OHNE" class="toggle-button" />
-                            </ui:VisualElement>
-
-                            <ui:VisualElement class="loadout-control-row">
-                                <ui:VisualElement name="loadout-icon-arrows" class="control-item-icon" />
-                                <ui:VisualElement class="control-label-stack">
-                                    <ui:Label text="Jagdpfeile" class="control-title" />
-                                    <ui:Label name="arrows-avail-sub" text="Verfügbar im Lager: 0" class="control-sub" />
-                                </ui:VisualElement>
-                                <ui:VisualElement class="stepper-group">
-                                    <ui:Button name="arrows-minus-button" text="-" class="stepper-button" />
-                                    <ui:Label name="arrows-count-value" text="0" class="stepper-value" />
-                                    <ui:Button name="arrows-plus-button" text="+" class="stepper-button" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
 

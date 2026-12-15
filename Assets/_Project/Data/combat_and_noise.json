@@ -33,21 +33,5 @@
     "reloadSeconds": 1.5,
     "noiseRadiusMeters": 44.0,
     "noiseIntensity": 1.0
-  },
-  "bow": {
-    "weaponId": "weapon_bow",
-    "displayName": "Jagdbogen",
-    "minDamage": 28,
-    "maxDamage": 82,
-    "minRangeMeters": 14.0,
-    "maxRangeMeters": 42.0,
-    "minDrawSeconds": 0.25,
-    "fullDrawSeconds": 1.05,
-    "cooldownSeconds": 0.55,
-    "drawStaminaPerSecond": 14.0,
-    "releaseStaminaCost": 8.0,
-    "minStaminaToStartDraw": 12.0,
-    "noiseRadiusMeters": 8.5,
-    "noiseIntensity": 0.22
   }
 }

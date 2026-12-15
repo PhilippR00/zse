@@ -20,7 +20,6 @@ namespace ZSE.Game.Runtime
         private ThirdPersonCapsuleController _player;
 
         private AudioClip _clipGunshot;
-        private AudioClip _clipBowRelease;
         private AudioClip _clipRaiderGunshot;
         private AudioClip _clipMeleeSwing;
         private AudioClip _clipMeleeHit;
@@ -132,10 +131,6 @@ namespace ZSE.Game.Runtime
             {
                 PlayOneShotSafe(_clipGunshot, 0.78f, UnityEngine.Random.Range(0.95f, 1.05f));
             }
-            else if (result.WeaponSlot == ActiveWeaponSlot.Bow)
-            {
-                PlayOneShotSafe(_clipBowRelease, 0.52f, UnityEngine.Random.Range(0.96f, 1.05f));
-            }
             else
             {
                 PlayOneShotSafe(hitTarget ? _clipMeleeHit : _clipMeleeSwing, hitTarget ? 0.72f : 0.48f, UnityEngine.Random.Range(0.94f, 1.06f));
@@ -171,13 +166,6 @@ namespace ZSE.Game.Runtime
                 float thump = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(175f, 48f, Mathf.Min(1f, t * 9f))) * Mathf.Exp(-t * 18f);
                 float tail = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.22f * Mathf.Exp(-t * 7.5f);
                 return Mathf.Clamp((crack * 0.72f + thump * 0.65f + tail) * 0.9f, -1f, 1f);
-            });
-
-            _clipBowRelease = SynthClip("ZSE_BowRelease", 0.22f, (t, rng) =>
-            {
-                float twang = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(210f, 145f, t / 0.22f)) * 0.45f * Mathf.Exp(-t * 16f);
-                float air = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.28f * Mathf.Exp(-t * 24f);
-                return Mathf.Clamp(twang + air, -1f, 1f);
             });
 
             _clipRaiderGunshot = SynthClip("ZSE_RaiderGunshot", 0.32f, (t, rng) =>

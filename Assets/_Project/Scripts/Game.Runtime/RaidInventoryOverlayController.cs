@@ -20,9 +20,7 @@ namespace ZSE.Game.Runtime
         [Header("Item Icons (optional graceful fallbacks if unset)")]
         [SerializeField] private Texture2D _iconCrowbar;
         [SerializeField] private Texture2D _iconPistol;
-        [SerializeField] private Texture2D _iconBow;
         [SerializeField] private Texture2D _iconAmmo;
-        [SerializeField] private Texture2D _iconArrows;
         [SerializeField] private Texture2D _iconAntidote;
         [SerializeField] private Texture2D _iconMedkit;
         [SerializeField] private Texture2D _iconBandage;
@@ -151,13 +149,6 @@ namespace ZSE.Game.Runtime
             _iconFood = food;
             _iconWater = water;
             _iconScrap = scrap;
-            Render();
-        }
-
-        public void SetAdditionalCombatIcons(Texture2D bow, Texture2D arrows)
-        {
-            _iconBow = bow;
-            _iconArrows = arrows;
             Render();
         }
 
@@ -785,9 +776,7 @@ namespace ZSE.Game.Runtime
         {
             if (string.Equals(itemId, "melee_crowbar", StringComparison.Ordinal)) return _iconCrowbar;
             if (string.Equals(itemId, "gun_pistol_9mm", StringComparison.Ordinal)) return _iconPistol;
-            if (string.Equals(itemId, "weapon_bow", StringComparison.Ordinal)) return _iconBow != null ? _iconBow : _iconPistol;
             if (string.Equals(itemId, "ammo_9mm", StringComparison.Ordinal)) return _iconAmmo;
-            if (string.Equals(itemId, "ammo_arrows", StringComparison.Ordinal)) return _iconArrows != null ? _iconArrows : _iconAmmo;
             if (string.Equals(itemId, "med_antidote", StringComparison.Ordinal)) return _iconAntidote;
             if (string.Equals(itemId, "med_bandage", StringComparison.Ordinal)) return _iconBandage != null ? _iconBandage : _iconMedkit;
             if (string.Equals(itemId, "loot_med_kit", StringComparison.Ordinal)) return _iconMedkit;
@@ -802,7 +791,6 @@ namespace ZSE.Game.Runtime
             {
                 ItemCategory.MeleeWeapon => _iconCrowbar,
                 ItemCategory.Firearm => _iconPistol,
-                ItemCategory.Bow => _iconBow != null ? _iconBow : _iconPistol,
                 ItemCategory.Ammo => _iconAmmo,
                 ItemCategory.Antidote => _iconAntidote,
                 ItemCategory.Medical => _iconMedkit,
@@ -828,7 +816,6 @@ namespace ZSE.Game.Runtime
             {
                 ItemCategory.MeleeWeapon => "NAHKAMPFWAFFE",
                 ItemCategory.Firearm => "SCHUSSWAFFE",
-                ItemCategory.Bow => "SILENT-FERNKAMPF",
                 ItemCategory.Ammo => "MUNITION",
                 ItemCategory.Antidote => "GEGENMITTEL",
                 ItemCategory.Medical => "MEDIZIN",

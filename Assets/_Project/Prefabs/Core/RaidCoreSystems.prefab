@@ -55,11 +55,8 @@ MonoBehaviour:
   _infectionConfigJson: {fileID: 4900000, guid: b7ad3b0ec771d514a832842966ea950b, type: 3}
   _extractionConfigJson: {fileID: 4900000, guid: 3a994e5354bac1c42afec4875b51a49c, type: 3}
   _atmosphereConfigJson: {fileID: 4900000, guid: b8793de495bf04e44a6277d9690b0696, type: 3}
-  _survivalConfigJson: {fileID: 0}
-  _crewAndSkillsConfigJson: {fileID: 0}
   _hubOverlay: {fileID: 6497648629914784959}
   _raidHud: {fileID: 7048325118285128919}
-  _inventoryOverlay: {fileID: 0}
   _playerController: {fileID: 0}
   _combatBridge: {fileID: 0}
   _bootstrapHud: {fileID: 0}

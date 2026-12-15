@@ -253,15 +253,14 @@ namespace ZSE.Core.Simulation
 
             if (style == RaiderCombatStyle.FirearmLoud)
             {
-                if (bucket < 48) return new RaiderLootDropSpec("Plünderer-Magazintasche", "ammo_9mm", 12);
-                if (bucket < 72) return new RaiderLootDropSpec("Plünderer-Verbandspack", "med_bandage", 1);
-                if (bucket < 88) return new RaiderLootDropSpec("Plünderer-Rucksack", "loot_scrap_metal", 2);
-                return new RaiderLootDropSpec("Plünderer-Köcher", "ammo_arrows", 6);
+                if (bucket < 50) return new RaiderLootDropSpec("Plünderer-Magazintasche", "ammo_9mm", 12);
+                if (bucket < 75) return new RaiderLootDropSpec("Plünderer-Verbandspack", "med_bandage", 1);
+                return new RaiderLootDropSpec("Plünderer-Rucksack", "loot_scrap_metal", 2);
             }
 
-            if (bucket < 35) return new RaiderLootDropSpec("Plünderer-Köcher", "ammo_arrows", 8);
-            if (bucket < 62) return new RaiderLootDropSpec("Plünderer-Verbandspack", "med_bandage", 1);
-            if (bucket < 85) return new RaiderLootDropSpec("Plünderer-Beutetasche", "loot_scrap_metal", 2);
+            if (bucket < 38) return new RaiderLootDropSpec("Plünderer-Verbandspack", "med_bandage", 1);
+            if (bucket < 68) return new RaiderLootDropSpec("Plünderer-Beutetasche", "loot_scrap_metal", 2);
+            if (bucket < 86) return new RaiderLootDropSpec("Plünderer-Proviantbeutel", "loot_canned_food", 1);
             return new RaiderLootDropSpec("Plünderer-Munitionspack", "ammo_9mm", 8);
         }
     }

@@ -356,7 +356,7 @@ namespace ZSE.Game.Runtime
             if (_combatBridge != null && _session != null)
             {
                 _combatBridge.BindSharedNoiseBus(_noiseBus);
-                _combatBridge.InitializeForRaid(_session.CurrentRaid, _session.Config.AmmoItemId, _activeProgressionModifiers, _session.Config.ArrowItemId);
+                _combatBridge.InitializeForRaid(_session.CurrentRaid, _session.Config.AmmoItemId, _activeProgressionModifiers);
             }
 
             if (_survival != null && _session != null)
@@ -381,10 +381,6 @@ namespace ZSE.Game.Runtime
                 if (string.Equals(itemId, _session.Config.AmmoItemId, StringComparison.Ordinal))
                 {
                     _combatBridge.CombatState.AddReserveAmmo(quantity);
-                }
-                else if (string.Equals(itemId, _session.Config.ArrowItemId, StringComparison.Ordinal))
-                {
-                    _combatBridge.CombatState.AddArrows(quantity);
                 }
             }
 
@@ -664,10 +660,9 @@ namespace ZSE.Game.Runtime
 
             string name = _session.Config.GetDisplayName(dropped.ItemId);
             if (_combatBridge != null &&
-                (string.Equals(dropped.ItemId, _session.Config.AmmoItemId, StringComparison.Ordinal) ||
-                 string.Equals(dropped.ItemId, _session.Config.ArrowItemId, StringComparison.Ordinal)))
+                string.Equals(dropped.ItemId, _session.Config.AmmoItemId, StringComparison.Ordinal))
             {
-                _combatBridge.SyncReserveAmmoFromLoadout(_session.CurrentRaid, _session.Config.AmmoItemId, _session.Config.ArrowItemId);
+                _combatBridge.SyncReserveAmmoFromLoadout(_session.CurrentRaid, _session.Config.AmmoItemId);
             }
 
             if (_survival != null)
@@ -741,7 +736,7 @@ namespace ZSE.Game.Runtime
 
             if (_combatBridge != null && _session.CurrentRaid != null)
             {
-                _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, _session.Config.AmmoItemId, _session.Config.ArrowItemId);
+                _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, _session.Config.AmmoItemId);
             }
 
             if (!_session.CompleteExtraction(isInfected, _currentRaidElapsedSeconds, _currentRaidKills))

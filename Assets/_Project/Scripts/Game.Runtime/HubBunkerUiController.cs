@@ -38,7 +38,6 @@ namespace ZSE.Game.Runtime
     public sealed class HubBunkerUiController : MonoBehaviour
     {
         private const int AmmoStep = 12;
-        private const int ArrowStep = 6;
         private const int StashGridTotalCells = 120;
         private const int XpPerLevel = 500;
         private const float DefaultMapAspect = 16f / 9f;
@@ -51,9 +50,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private Texture2D traderQuartermasterPortrait;
         [SerializeField] private Texture2D iconCrowbarTexture;
         [SerializeField] private Texture2D iconPistolTexture;
-        [SerializeField] private Texture2D iconBowTexture;
         [SerializeField] private Texture2D iconAmmoTexture;
-        [SerializeField] private Texture2D iconArrowsTexture;
         [SerializeField] private Texture2D iconAntidoteTexture;
         [SerializeField] private Texture2D iconMedkitTexture;
         [SerializeField] private Texture2D iconBandageTexture;
@@ -145,9 +142,6 @@ namespace ZSE.Game.Runtime
         private VisualElement _slotFirearm;
         private VisualElement _slotFirearmIcon;
         private Label _slotFirearmValue;
-        private VisualElement _slotBow;
-        private VisualElement _slotBowIcon;
-        private Label _slotBowValue;
         private Label _statNoiseValue;
         private Label _statWeightValue;
         private Label _loadoutSectorPill;
@@ -157,8 +151,6 @@ namespace ZSE.Game.Runtime
         private VisualElement _loadoutIconMelee;
         private VisualElement _loadoutIconFirearm;
         private VisualElement _loadoutIconAmmo;
-        private VisualElement _loadoutIconBow;
-        private VisualElement _loadoutIconArrows;
         private VisualElement _loadoutIconAntidote;
         private Button _toggleMeleeButton;
         private Button _toggleFirearmButton;
@@ -166,11 +158,6 @@ namespace ZSE.Game.Runtime
         private Button _ammoMinusButton;
         private Label _ammoCountValue;
         private Button _ammoPlusButton;
-        private Button _toggleBowButton;
-        private Label _arrowsAvailSub;
-        private Button _arrowsMinusButton;
-        private Label _arrowsCountValue;
-        private Button _arrowsPlusButton;
         private Button _toggleSecureAntidoteButton;
         private Button _toggleTimeOfDayButton;
         private Button _loadoutToMapButton;
@@ -294,8 +281,6 @@ namespace ZSE.Game.Runtime
         private bool _takeMelee = true;
         private bool _takeFirearm = true;
         private int _ammoCount = 24;
-        private bool _takeBow = false;
-        private int _arrowCount = 0;
         private bool _secureAntidote = true;
         private int _bandageCount = 1;
         private int _medkitCount = 0;
@@ -436,14 +421,6 @@ namespace ZSE.Game.Runtime
             Render();
         }
 
-        public void SetAdditionalCombatIcons(Texture2D bowIcon, Texture2D arrowsIcon)
-        {
-            iconBowTexture = bowIcon;
-            iconArrowsTexture = arrowsIcon;
-            ApplyStaticTextures();
-            Render();
-        }
-
         public void SelectTrader(string traderId)
         {
             if (string.IsNullOrWhiteSpace(traderId))
@@ -500,9 +477,7 @@ namespace ZSE.Game.Runtime
                 _bandageCount,
                 _medkitCount,
                 _foodCount,
-                _waterCount,
-                _takeBow,
-                _arrowCount);
+                _waterCount);
         }
 
         public void SetSelectedLoadout(LoadoutSelection selection, bool notify = false)
@@ -510,8 +485,6 @@ namespace ZSE.Game.Runtime
             _takeMelee = selection.TakeMelee;
             _takeFirearm = selection.TakeFirearm;
             _ammoCount = Math.Max(0, selection.AmmoCount);
-            _takeBow = selection.TakeBow;
-            _arrowCount = Math.Max(0, selection.ArrowCount);
             _secureAntidote = selection.PutAntidoteInSecureContainer;
             _bandageCount = Math.Max(0, selection.BandageCount);
             _medkitCount = Math.Max(0, selection.MedkitCount);
@@ -780,9 +753,6 @@ namespace ZSE.Game.Runtime
             _slotFirearm = Root.Q("slot-firearm");
             _slotFirearmIcon = Root.Q("slot-firearm-icon");
             _slotFirearmValue = Root.Q<Label>("slot-firearm-value");
-            _slotBow = Root.Q("slot-bow");
-            _slotBowIcon = Root.Q("slot-bow-icon");
-            _slotBowValue = Root.Q<Label>("slot-bow-value");
             _statNoiseValue = Root.Q<Label>("stat-noise-value");
             _statWeightValue = Root.Q<Label>("stat-weight-value");
             _loadoutSectorPill = Root.Q<Label>("loadout-sector-pill");
@@ -792,8 +762,6 @@ namespace ZSE.Game.Runtime
             _loadoutIconMelee = Root.Q("loadout-icon-melee");
             _loadoutIconFirearm = Root.Q("loadout-icon-firearm");
             _loadoutIconAmmo = Root.Q("loadout-icon-ammo");
-            _loadoutIconBow = Root.Q("loadout-icon-bow");
-            _loadoutIconArrows = Root.Q("loadout-icon-arrows");
             _loadoutIconAntidote = Root.Q("loadout-icon-antidote");
             _toggleMeleeButton = Root.Q<Button>("toggle-melee-button");
             _toggleFirearmButton = Root.Q<Button>("toggle-firearm-button");
@@ -801,11 +769,6 @@ namespace ZSE.Game.Runtime
             _ammoMinusButton = Root.Q<Button>("ammo-minus-button");
             _ammoCountValue = Root.Q<Label>("ammo-count-value");
             _ammoPlusButton = Root.Q<Button>("ammo-plus-button");
-            _toggleBowButton = Root.Q<Button>("toggle-bow-button");
-            _arrowsAvailSub = Root.Q<Label>("arrows-avail-sub");
-            _arrowsMinusButton = Root.Q<Button>("arrows-minus-button");
-            _arrowsCountValue = Root.Q<Label>("arrows-count-value");
-            _arrowsPlusButton = Root.Q<Button>("arrows-plus-button");
             _toggleSecureAntidoteButton = Root.Q<Button>("toggle-secure-antidote-button");
             _toggleTimeOfDayButton = Root.Q<Button>("toggle-timeofday-button");
             _loadoutToMapButton = Root.Q<Button>("loadout-to-map-button");
@@ -945,9 +908,6 @@ namespace ZSE.Game.Runtime
             if (_toggleFirearmButton != null) _toggleFirearmButton.clicked += HandleToggleFirearm;
             if (_ammoMinusButton != null) _ammoMinusButton.clicked += HandleAmmoMinus;
             if (_ammoPlusButton != null) _ammoPlusButton.clicked += HandleAmmoPlus;
-            if (_toggleBowButton != null) _toggleBowButton.clicked += HandleToggleBow;
-            if (_arrowsMinusButton != null) _arrowsMinusButton.clicked += HandleArrowsMinus;
-            if (_arrowsPlusButton != null) _arrowsPlusButton.clicked += HandleArrowsPlus;
             if (_toggleSecureAntidoteButton != null) _toggleSecureAntidoteButton.clicked += HandleToggleSecureAntidote;
             if (_toggleTimeOfDayButton != null) _toggleTimeOfDayButton.clicked += HandleToggleTimeOfDay;
             if (_loadoutToMapButton != null) _loadoutToMapButton.clicked += HandleJumpToDeploy;
@@ -1020,9 +980,6 @@ namespace ZSE.Game.Runtime
             if (_toggleFirearmButton != null) _toggleFirearmButton.clicked -= HandleToggleFirearm;
             if (_ammoMinusButton != null) _ammoMinusButton.clicked -= HandleAmmoMinus;
             if (_ammoPlusButton != null) _ammoPlusButton.clicked -= HandleAmmoPlus;
-            if (_toggleBowButton != null) _toggleBowButton.clicked -= HandleToggleBow;
-            if (_arrowsMinusButton != null) _arrowsMinusButton.clicked -= HandleArrowsMinus;
-            if (_arrowsPlusButton != null) _arrowsPlusButton.clicked -= HandleArrowsPlus;
             if (_toggleSecureAntidoteButton != null) _toggleSecureAntidoteButton.clicked -= HandleToggleSecureAntidote;
             if (_toggleTimeOfDayButton != null) _toggleTimeOfDayButton.clicked -= HandleToggleTimeOfDay;
             if (_loadoutToMapButton != null) _loadoutToMapButton.clicked -= HandleJumpToDeploy;
@@ -1126,12 +1083,9 @@ namespace ZSE.Game.Runtime
             ApplyTexture(_loadoutIconMelee, iconCrowbarTexture);
             ApplyTexture(_loadoutIconFirearm, iconPistolTexture);
             ApplyTexture(_loadoutIconAmmo, iconAmmoTexture);
-            ApplyTexture(_loadoutIconBow, iconBowTexture != null ? iconBowTexture : iconPistolTexture);
-            ApplyTexture(_loadoutIconArrows, iconArrowsTexture != null ? iconArrowsTexture : iconAmmoTexture);
             ApplyTexture(_loadoutIconAntidote, iconAntidoteTexture);
             ApplyTexture(_slotMeleeIcon, iconCrowbarTexture);
             ApplyTexture(_slotFirearmIcon, iconPistolTexture);
-            ApplyTexture(_slotBowIcon, iconBowTexture != null ? iconBowTexture : iconPistolTexture);
             ApplyTexture(_bunkerVehicleIcon, iconVehiclePartsTexture != null ? iconVehiclePartsTexture : iconScrapTexture);
             ApplyTexture(_moddingWeaponPreview, iconPistolTexture);
             ApplyTexture(_crewStockFoodIcon, iconFoodTexture != null ? iconFoodTexture : iconScrapTexture);
@@ -1302,43 +1256,6 @@ namespace ZSE.Game.Runtime
             LoadoutChanged?.Invoke(GetSelectedLoadout());
         }
 
-        private void HandleToggleBow()
-        {
-            EmitClickFeedback();
-            _takeBow = !_takeBow;
-            if (_takeBow && _arrowCount == 0 && _session != null)
-            {
-                int availArrows = _session.Profile.Stash.GetCount(_session.Config.ArrowItemId);
-                if (availArrows > 0)
-                {
-                    _arrowCount = Math.Min(Math.Min(12, _session.Config.MaxArrowsPerRaid), availArrows);
-                }
-            }
-
-            ClampLoadoutToStash();
-            Render();
-            LoadoutChanged?.Invoke(GetSelectedLoadout());
-        }
-
-        private void HandleArrowsMinus()
-        {
-            EmitClickFeedback();
-            _arrowCount = Math.Max(0, _arrowCount - ArrowStep);
-            Render();
-            LoadoutChanged?.Invoke(GetSelectedLoadout());
-        }
-
-        private void HandleArrowsPlus()
-        {
-            EmitClickFeedback();
-            int maxArrows = _session != null
-                ? Math.Min(_session.Config.MaxArrowsPerRaid, _session.Profile.Stash.GetCount(_session.Config.ArrowItemId))
-                : 24;
-            _arrowCount = Math.Min(maxArrows, _arrowCount + ArrowStep);
-            Render();
-            LoadoutChanged?.Invoke(GetSelectedLoadout());
-        }
-
         private void HandleToggleSecureAntidote()
         {
             EmitClickFeedback();
@@ -1365,13 +1282,10 @@ namespace ZSE.Game.Runtime
 
             if (stash.GetCount(cfg.MeleeWeaponId) <= 0) _takeMelee = false;
             if (stash.GetCount(cfg.FirearmWeaponId) <= 0) _takeFirearm = false;
-            if (stash.GetCount(cfg.BowWeaponId) <= 0) _takeBow = false;
             if (stash.GetCount(cfg.AntidoteItemId) <= 0) _secureAntidote = false;
 
             int maxAmmo = Math.Min(cfg.MaxAmmoPerRaid, stash.GetCount(cfg.AmmoItemId));
             _ammoCount = Math.Clamp(_ammoCount, 0, maxAmmo);
-            int maxArrows = Math.Min(cfg.MaxArrowsPerRaid, stash.GetCount(cfg.ArrowItemId));
-            _arrowCount = Math.Clamp(_arrowCount, 0, maxArrows);
             _bandageCount = Math.Clamp(_bandageCount, 0, stash.GetCount(cfg.BandageItemId));
             _medkitCount = Math.Clamp(_medkitCount, 0, stash.GetCount(cfg.MedkitItemId));
             _foodCount = Math.Clamp(_foodCount, 0, stash.GetCount(cfg.FoodItemId));
@@ -1953,10 +1867,8 @@ namespace ZSE.Game.Runtime
 
             bool hasMelee = profile != null && profile.Stash.GetCount(cfg.MeleeWeaponId) > 0;
             bool hasFirearm = profile != null && profile.Stash.GetCount(cfg.FirearmWeaponId) > 0;
-            bool hasBow = profile != null && profile.Stash.GetCount(cfg.BowWeaponId) > 0;
             bool hasAntidote = profile != null && profile.Stash.GetCount(cfg.AntidoteItemId) > 0;
             int availAmmo = profile != null ? profile.Stash.GetCount(cfg.AmmoItemId) : 0;
-            int availArrows = profile != null ? profile.Stash.GetCount(cfg.ArrowItemId) : 0;
             bool infected = IsCurrentlyInfected();
             int credits = profile != null ? profile.Credits : 0;
 
@@ -1986,7 +1898,6 @@ namespace ZSE.Game.Runtime
             // Loadout toggles & stepper
             UpdateToggle(_toggleMeleeButton, _takeMelee && hasMelee, hasMelee, "AKTIV", "OHNE", "toggle-on");
             UpdateToggle(_toggleFirearmButton, _takeFirearm && hasFirearm, hasFirearm, "AKTIV", "OHNE", "toggle-on");
-            UpdateToggle(_toggleBowButton, _takeBow && hasBow, hasBow, "AKTIV", "OHNE", "toggle-on");
             UpdateToggle(_toggleSecureAntidoteButton, _secureAntidote && hasAntidote, hasAntidote, "GESCHÜTZT", "NICHT DABEI", "toggle-secure");
 
             if (_ammoAvailSub != null)
@@ -2009,26 +1920,6 @@ namespace ZSE.Game.Runtime
                 _ammoPlusButton.SetEnabled(_ammoCount < Math.Min(cfg.MaxAmmoPerRaid, availAmmo));
             }
 
-            if (_arrowsAvailSub != null)
-            {
-                _arrowsAvailSub.text = string.Format(CultureInfo.InvariantCulture, "Verfügbar im Lager: {0}", availArrows);
-            }
-
-            if (_arrowsCountValue != null)
-            {
-                _arrowsCountValue.text = _arrowCount.ToString(CultureInfo.InvariantCulture);
-            }
-
-            if (_arrowsMinusButton != null)
-            {
-                _arrowsMinusButton.SetEnabled(_arrowCount > 0);
-            }
-
-            if (_arrowsPlusButton != null)
-            {
-                _arrowsPlusButton.SetEnabled(_arrowCount < Math.Min(cfg.MaxArrowsPerRaid, availArrows));
-            }
-
             if (_toggleTimeOfDayButton != null)
             {
                 ApplyTimeOfDayButtonStyle(_toggleTimeOfDayButton, _timeOfDayPreset == RaidTimeOfDayPreset.QuarantineNight);
@@ -2037,11 +1928,9 @@ namespace ZSE.Game.Runtime
             // Paper-Doll live slots & Gear Stats
             bool meleeEquipped = _takeMelee && hasMelee;
             bool firearmEquipped = _takeFirearm && hasFirearm;
-            bool bowEquipped = _takeBow && hasBow;
 
             UpdatePaperDollSlot(_slotMelee, _slotMeleeValue, meleeEquipped, "Brechstange", "Leer");
             UpdatePaperDollSlot(_slotFirearm, _slotFirearmValue, firearmEquipped, "9mm Pistole", "Leer");
-            UpdatePaperDollSlot(_slotBow, _slotBowValue, bowEquipped, "Jagdbogen", "Leer");
 
             float totalWeightKg = cfg.ComputeLoadoutPreviewWeightKg(GetSelectedLoadout(), profile);
 
@@ -2347,9 +2236,9 @@ namespace ZSE.Game.Runtime
             {
                 _bunkerWorkbenchBonus.text = workbenchLevel switch
                 {
-                    >= 3 => "Aktiv (Max): 9mm-Handladung, Jagdpfeile, Jagdbogen, Großpaket ×24, KFZ-Teile & 9mm-Pistolen-Montage.",
-                    2 => "Aktiv: 9mm-Handladung ×12/×24, Jagdpfeile, Jagdbogen & KFZ-Teile. Stufe 3 schaltet 9mm-Pistolen-Bau frei.",
-                    _ => "Aktiv: 9mm-Handladung (×12) & Jagdpfeile (×12). Stufe 2 schaltet Jagdbogen, Großmunition & KFZ-Teile frei."
+                    >= 3 => "Aktiv (Max): 9mm-Handladung, Großpaket ×24, KFZ-Teile & 9mm-Dienstpistolen-Montage.",
+                    2 => "Aktiv: 9mm-Handladung ×12/×24 & KFZ-Reparatursatz. Stufe 3 schaltet 9mm-Pistolen-Bau frei.",
+                    _ => "Aktiv: 9mm-Handladung (×12). Stufe 2 schaltet Großmunition (×24) & KFZ-Teile frei."
                 };
             }
             RenderBunkerUpgradeControls(
@@ -3672,12 +3561,10 @@ namespace ZSE.Game.Runtime
 
         private string BuildLoadoutSummaryText()
         {
-            var parts = new List<string>(6);
+            var parts = new List<string>(4);
             if (_takeMelee) parts.Add("Brechstange");
             if (_takeFirearm) parts.Add("9mm Pistole");
             if (_ammoCount > 0) parts.Add(string.Format(CultureInfo.InvariantCulture, "{0} Schuss", _ammoCount));
-            if (_takeBow) parts.Add("Jagdbogen");
-            if (_arrowCount > 0) parts.Add(string.Format(CultureInfo.InvariantCulture, "{0} Pfeile", _arrowCount));
             if (_secureAntidote) parts.Add("Secure: Gegenmittel");
             return parts.Count > 0 ? string.Join(" · ", parts) : "Unbewaffnet (Nur Basis-Ausrüstung)";
         }
@@ -3686,9 +3573,7 @@ namespace ZSE.Game.Runtime
         {
             if (string.Equals(itemId, "melee_crowbar", StringComparison.Ordinal)) return iconCrowbarTexture;
             if (string.Equals(itemId, "gun_pistol_9mm", StringComparison.Ordinal)) return iconPistolTexture;
-            if (string.Equals(itemId, "weapon_bow", StringComparison.Ordinal)) return iconBowTexture != null ? iconBowTexture : iconPistolTexture;
             if (string.Equals(itemId, "ammo_9mm", StringComparison.Ordinal)) return iconAmmoTexture;
-            if (string.Equals(itemId, "ammo_arrows", StringComparison.Ordinal)) return iconArrowsTexture != null ? iconArrowsTexture : iconAmmoTexture;
             if (string.Equals(itemId, "med_antidote", StringComparison.Ordinal)) return iconAntidoteTexture;
             if (string.Equals(itemId, "med_bandage", StringComparison.Ordinal)) return iconBandageTexture != null ? iconBandageTexture : iconMedkitTexture;
             if (string.Equals(itemId, "loot_med_kit", StringComparison.Ordinal)) return iconMedkitTexture;
@@ -3702,7 +3587,6 @@ namespace ZSE.Game.Runtime
             {
                 ItemCategory.MeleeWeapon => iconCrowbarTexture,
                 ItemCategory.Firearm => iconPistolTexture,
-                ItemCategory.Bow => iconBowTexture != null ? iconBowTexture : iconPistolTexture,
                 ItemCategory.Ammo => iconAmmoTexture,
                 ItemCategory.Antidote => iconAntidoteTexture,
                 ItemCategory.Medical => iconMedkitTexture,
@@ -3725,7 +3609,7 @@ namespace ZSE.Game.Runtime
             return filter switch
             {
                 StashFilterCategory.All => true,
-                StashFilterCategory.Weapons => category == ItemCategory.MeleeWeapon || category == ItemCategory.Firearm || category == ItemCategory.Bow,
+                StashFilterCategory.Weapons => category == ItemCategory.MeleeWeapon || category == ItemCategory.Firearm,
                 StashFilterCategory.Ammo => category == ItemCategory.Ammo,
                 StashFilterCategory.Meds => isMed,
                 StashFilterCategory.Loot => (category == ItemCategory.Loot || category == ItemCategory.Consumable) && !isMed,
@@ -3737,9 +3621,8 @@ namespace ZSE.Game.Runtime
         {
             return category switch
             {
-                ItemCategory.MeleeWeapon => quantity * 2,
+                ItemCategory.MeleeWeapon => quantity * 3,
                 ItemCategory.Firearm => quantity * 2,
-                ItemCategory.Bow => quantity * 3,
                 ItemCategory.Ammo => Math.Max(1, (quantity + 23) / 24),
                 ItemCategory.Antidote => quantity,
                 _ => Math.Max(1, quantity)
@@ -3757,7 +3640,6 @@ namespace ZSE.Game.Runtime
             {
                 ItemCategory.MeleeWeapon => "stash-cat-weapon",
                 ItemCategory.Firearm => "stash-cat-weapon",
-                ItemCategory.Bow => "stash-cat-weapon",
                 ItemCategory.Ammo => "stash-cat-ammo",
                 _ => "stash-cat-loot"
             };
@@ -3774,7 +3656,6 @@ namespace ZSE.Game.Runtime
             {
                 ItemCategory.MeleeWeapon => "Nahkampf",
                 ItemCategory.Firearm => "Schusswaffe",
-                ItemCategory.Bow => "Silent-Fernkampf",
                 ItemCategory.Ammo => "Munition",
                 ItemCategory.Antidote => "Medizin / Antivirus",
                 ItemCategory.Medical => "Feldmedizin",
@@ -3789,7 +3670,6 @@ namespace ZSE.Game.Runtime
             {
                 ItemCategory.MeleeWeapon => "NAH",
                 ItemCategory.Firearm => "9MM",
-                ItemCategory.Bow => "BGN",
                 ItemCategory.Ammo => "MUN",
                 ItemCategory.Antidote => "MED",
                 _ => "LOOT"

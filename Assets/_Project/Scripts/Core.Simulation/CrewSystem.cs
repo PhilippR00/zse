@@ -52,7 +52,6 @@ namespace ZSE.Core.Simulation
         public double infectionTimerBonusSeconds;
         public float firearmDamageBonusRatio;
         public float meleeDamageBonusRatio;
-        public float bowDamageBonusRatio;
         public float reloadSpeedBonusRatio;
         public float incomingDamageReductionRatio;
         public float bleedChanceReduction;
@@ -89,7 +88,6 @@ namespace ZSE.Core.Simulation
         public double InfectionTimerBonusSeconds { get; }
         public float FirearmDamageBonusRatio { get; }
         public float MeleeDamageBonusRatio { get; }
-        public float BowDamageBonusRatio { get; }
         public float ReloadSpeedBonusRatio { get; }
         public float IncomingDamageReductionRatio { get; }
         public float BleedChanceReduction { get; }
@@ -122,10 +120,6 @@ namespace ZSE.Core.Simulation
             InfectionTimerBonusSeconds = Math.Max(0.0, data.infectionTimerBonusSeconds);
             FirearmDamageBonusRatio = Math.Clamp(data.firearmDamageBonusRatio, 0f, 1.0f);
             MeleeDamageBonusRatio = Math.Clamp(data.meleeDamageBonusRatio, 0f, 1.0f);
-            BowDamageBonusRatio = Math.Clamp(
-                data.bowDamageBonusRatio > 0f ? data.bowDamageBonusRatio : (RoleType == CrewRoleType.WeaponSpecialist ? data.firearmDamageBonusRatio : 0f),
-                0f,
-                1.0f);
             ReloadSpeedBonusRatio = Math.Clamp(data.reloadSpeedBonusRatio, 0f, 0.50f);
             IncomingDamageReductionRatio = Math.Clamp(data.incomingDamageReductionRatio, 0f, 0.50f);
             BleedChanceReduction = Math.Clamp(data.bleedChanceReduction, 0f, 0.75f);

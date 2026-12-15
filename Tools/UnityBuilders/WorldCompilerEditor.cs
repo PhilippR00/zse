@@ -3079,8 +3079,8 @@ public static class WorldCompilerEditor
         else
         {
             prefabPath = $"{PrefabRoot}/Interactables/LootCrate_Supply.prefab";
-            // Deterministic round-robin ensures every sector contains the full survival + ammo + bow/arrow loot pool
-            int bucket = (supplyCrateOrdinal++) % 7;
+            // Deterministic round-robin ensures every sector contains the full modern survival & ammo loot pool
+            int bucket = (supplyCrateOrdinal++) % 5;
             if (bucket == 0)
             {
                 itemId = "loot_water_bottle";
@@ -3100,16 +3100,6 @@ public static class WorldCompilerEditor
             {
                 itemId = "ammo_9mm";
                 qty = 12;
-            }
-            else if (bucket == 4)
-            {
-                itemId = "ammo_arrows";
-                qty = 12;
-            }
-            else if (bucket == 5)
-            {
-                itemId = "weapon_bow";
-                qty = 1;
             }
             else
             {

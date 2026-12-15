@@ -2,20 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;
 using ZSE.Core.Simulation;
 using ZSE.Game.Runtime;
 
 /// <summary>
-/// ZSE Milestone 3.6 Builder:
-///   1. Configures UI icon textures (T_UI_Icon_Bow.png, T_UI_Icon_Arrows.png)
-///   2. Creates URP Lit materials for First-Person Bow & Hostile Raiders (0x plaster normal map!)
-///   3. Remaps materials on Weapon_Bow_FP.fbx, Char_Raider_Firearm.fbx, Char_Raider_Melee.fbx
-///   4. Builds Assets/_Project/Prefabs/Enemies/Raider_Hostile.prefab
-///   5. Wires Weapon_Bow_FP into PlayerRig.prefab (+ Greybox_Bootstrap if needed)
-///   6. Wires Bow & Arrows UI icons into Hub_Bunker.unity, RaidCoreSystems.prefab, and raid scenes
+/// ZSE Milestone 3.6 Builder (Hostile Human Raiders):
+///   1. Creates URP Lit materials for Hostile Raiders (0x plaster normal map!)
+///   2. Remaps materials on Char_Raider_Firearm.fbx and Char_Raider_Melee.fbx
+///   3. Builds Assets/_Project/Prefabs/Enemies/Raider_Hostile.prefab
 ///
 /// Run via Unity Pipeline CLI:
 ///   unity command script run --project-path C:\Atlas\code\zse --file Tools/UnityBuilders/Milestone36CombatAndRaidersBuilder.cs --entry Milestone36CombatAndRaidersBuilder.BuildAll
@@ -24,84 +20,37 @@ public static class Milestone36CombatAndRaidersBuilder
 {
     private const string MatRoot = "Assets/_Project/Art/Materials";
     private const string CharTexRoot = "Assets/_Project/Art/Textures/Characters";
-    private const string UiTexRoot = "Assets/_Project/Art/UI";
     private const string CharModelRoot = "Assets/_Project/Art/Models/CharactersAndWeapons";
     private const string PrefabRoot = "Assets/_Project/Prefabs";
 
-    private const string BowFbxPath = CharModelRoot + "/Weapon_Bow_FP.fbx";
     private const string RaiderFirearmFbxPath = CharModelRoot + "/Char_Raider_Firearm.fbx";
     private const string RaiderMeleeFbxPath = CharModelRoot + "/Char_Raider_Melee.fbx";
 
-    private const string BowIconPath = UiTexRoot + "/T_UI_Icon_Bow.png";
-    private const string ArrowsIconPath = UiTexRoot + "/T_UI_Icon_Arrows.png";
-
     private const string RaiderPrefabPath = PrefabRoot + "/Enemies/Raider_Hostile.prefab";
-    private const string PlayerRigPrefabPath = PrefabRoot + "/Player/PlayerRig.prefab";
-    private const string RaidCorePrefabPath = PrefabRoot + "/Core/RaidCoreSystems.prefab";
     private const string EnemiesJsonPath = "Assets/_Project/Data/enemies.json";
-
-    private const string HubScenePath = "Assets/_Project/Scenes/Hub_Bunker.unity";
-    private const string Map01ScenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
-    private const string Map02ScenePath = "Assets/_Project/Scenes/Map02_Altstadt.unity";
-    private const string GreyboxScenePath = "Assets/_Project/Scenes/Greybox_Bootstrap.unity";
 
     public static string BuildAll()
     {
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
-        ConfigureIconTexture(BowIconPath);
-        ConfigureIconTexture(ArrowsIconPath);
-
         Dictionary<string, Material> mats = EnsureMilestone36Materials();
-        ConfigureModelMaterialRemaps(BowFbxPath, mats);
         ConfigureModelMaterialRemaps(RaiderFirearmFbxPath, mats);
         ConfigureModelMaterialRemaps(RaiderMeleeFbxPath, mats);
 
-        VerifyZeroPlasterNormalOnAssets(new[] { BowFbxPath, RaiderFirearmFbxPath, RaiderMeleeFbxPath });
+        VerifyZeroPlasterNormalOnAssets(new[] { RaiderFirearmFbxPath, RaiderMeleeFbxPath });
 
         BuildRaiderHostilePrefab(mats);
-        WireBowIntoPlayerRigPrefab();
-        WireIconsIntoRaidCorePrefab();
-        WireIconsIntoHubScene();
-        WireExistingSceneReferences(GreyboxScenePath, ensureBowOnPlayer: true);
-        WireExistingSceneReferences(Map01ScenePath, ensureBowOnPlayer: false);
-        WireExistingSceneReferences(Map02ScenePath, ensureBowOnPlayer: false);
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        return "Milestone36CombatAndRaidersBuilder OK: Bow & Raider materials (0x plaster normal), FBX remaps, Raider_Hostile.prefab, PlayerRig bow wiring, and Hub/Raid UI icons updated.";
-    }
-
-    private static void ConfigureIconTexture(string assetPath)
-    {
-        var importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
-        if (importer == null)
-        {
-            throw new FileNotFoundException($"Missing UI icon texture at {assetPath}");
-        }
-
-        bool dirty = false;
-        if (importer.textureType != TextureImporterType.Default) { importer.textureType = TextureImporterType.Default; dirty = true; }
-        if (!importer.sRGBTexture) { importer.sRGBTexture = true; dirty = true; }
-        if (importer.mipmapEnabled) { importer.mipmapEnabled = false; dirty = true; }
-        if (importer.wrapMode != TextureWrapMode.Clamp) { importer.wrapMode = TextureWrapMode.Clamp; dirty = true; }
-        if (importer.filterMode != FilterMode.Bilinear) { importer.filterMode = FilterMode.Bilinear; dirty = true; }
-        if (importer.npotScale != TextureImporterNPOTScale.None) { importer.npotScale = TextureImporterNPOTScale.None; dirty = true; }
-        if (importer.textureCompression != TextureImporterCompression.Uncompressed) { importer.textureCompression = TextureImporterCompression.Uncompressed; dirty = true; }
-        if (importer.maxTextureSize < 512) { importer.maxTextureSize = 512; dirty = true; }
-
-        if (dirty)
-        {
-            importer.SaveAndReimport();
-        }
+        return "Milestone36CombatAndRaidersBuilder OK: Raider materials (0x plaster normal), FBX remaps, and Raider_Hostile.prefab updated.";
     }
 
     private static Dictionary<string, Material> EnsureMilestone36Materials()
     {
         var dict = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
 
-        // Load all existing URP materials in Art/Materials (including Art/Materials/Characters)
         string[] guids = AssetDatabase.FindAssets("t:Material", new[] { MatRoot });
         foreach (string guid in guids)
         {
@@ -119,23 +68,11 @@ public static class Milestone36CombatAndRaidersBuilder
             throw new Exception("Universal Render Pipeline/Lit shader not found.");
         }
 
-        // Character fabric/leather/cordura normals (NEVER plaster normal!)
+        // Character fabric/cordura normals (NEVER plaster normal!)
         Texture2D canvasNormal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{CharTexRoot}/T_Char_WaxedCanvas_Olive_Normal.png");
         Texture2D corduraNormal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{CharTexRoot}/T_Char_CorduraNylon_Slate_Normal.png");
-        Texture2D leatherNormal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{CharTexRoot}/T_Char_WornLeather_Rust_Normal.png");
 
-        // 1. Oiled Walnut / Laminated Hunting Bow Riser Wood
-        dict["Mat_WeaponWood"] = CreateOrUpdateUrpLit(
-            "Mat_WeaponWood",
-            urpLit,
-            new Color(0.35f, 0.22f, 0.13f, 1f),
-            metallic: 0.02f,
-            smoothness: 0.38f,
-            normalMap: leatherNormal,
-            bumpScale: 0.25f,
-            tiling: new Vector2(2.0f, 2.0f));
-
-        // 2. Hostile Firearm Raider Parka — Distinct weathered rust-ochre / crimson-brown coat
+        // 1. Hostile Firearm Raider Parka — Distinct weathered rust-ochre / crimson-brown coat
         dict["Mat_RaiderCoatFirearm"] = CreateOrUpdateUrpLit(
             "Mat_RaiderCoatFirearm",
             urpLit,
@@ -146,7 +83,7 @@ public static class Milestone36CombatAndRaidersBuilder
             bumpScale: 0.62f,
             tiling: new Vector2(2.6f, 2.6f));
 
-        // 3. Hostile Stealth Melee Raider Hooded Jacket — Readable steel-slate tactical hoodie
+        // 2. Hostile Stealth Melee Raider Hooded Jacket — Readable steel-slate tactical hoodie
         dict["Mat_RaiderCoatMelee"] = CreateOrUpdateUrpLit(
             "Mat_RaiderCoatMelee",
             urpLit,
@@ -157,7 +94,7 @@ public static class Milestone36CombatAndRaidersBuilder
             bumpScale: 0.62f,
             tiling: new Vector2(2.8f, 2.8f));
 
-        // 4. Raider Tactical Trousers, Balaclava & Rig — Weathered slate-asphalt cordura
+        // 3. Raider Tactical Trousers, Balaclava & Rig — Weathered slate-asphalt cordura
         dict["Mat_RaiderGear"] = CreateOrUpdateUrpLit(
             "Mat_RaiderGear",
             urpLit,
@@ -168,17 +105,7 @@ public static class Milestone36CombatAndRaidersBuilder
             bumpScale: 0.58f,
             tiling: new Vector2(3.0f, 3.0f));
 
-        // 5. Clean taut bowstring & visor materials (0x plaster normal)
-        dict["Mat_BowString"] = CreateOrUpdateUrpLit(
-            "Mat_BowString",
-            urpLit,
-            new Color(0.84f, 0.82f, 0.76f, 1f),
-            metallic: 0.0f,
-            smoothness: 0.28f,
-            normalMap: null,
-            bumpScale: 0.0f,
-            tiling: Vector2.one);
-
+        // 4. Clean tinted visor material (0x plaster normal)
         dict["Mat_RaiderVisor"] = CreateOrUpdateUrpLit(
             "Mat_RaiderVisor",
             urpLit,
@@ -193,7 +120,6 @@ public static class Milestone36CombatAndRaidersBuilder
         var remapDict = new Dictionary<string, Material>(dict, StringComparer.OrdinalIgnoreCase);
         if (dict.TryGetValue("Mat_Char_Survivor_Rubber", out Material charRubber)) remapDict["Mat_RubberDark"] = charRubber;
         if (dict.TryGetValue("Mat_Char_Survivor_PackLeather", out Material charLeather)) remapDict["Mat_BackpackLeather"] = charLeather;
-        if (dict.TryGetValue("Mat_Char_Survivor_Jacket", out Material charJacket)) remapDict["Mat_SurvivorJacket"] = charJacket;
         if (dict.TryGetValue("Mat_Char_Gunmetal", out Material charGunmetal))
         {
             remapDict["Mat_WeaponSteel"] = charGunmetal;
@@ -202,7 +128,6 @@ public static class Milestone36CombatAndRaidersBuilder
         if (dict.TryGetValue("Mat_Char_Survivor_Rig", out Material charRig)) remapDict["Mat_WeaponGrip"] = charRig;
         if (dict.TryGetValue("Mat_Char_CrowbarRed", out Material charRed)) remapDict["Mat_WeaponAccentRed"] = charRed;
         if (dict.TryGetValue("Mat_Char_QuarantineAmber", out Material charAmber)) remapDict["Mat_QuarantineYellow"] = charAmber;
-        remapDict["Mat_RoadPaint"] = dict["Mat_BowString"];
         remapDict["Mat_WindowDark"] = dict["Mat_RaiderVisor"];
 
         AssetDatabase.SaveAssets();
@@ -268,15 +193,11 @@ public static class Milestone36CombatAndRaidersBuilder
 
         string[] slotNames =
         {
-            "Mat_WeaponWood",
             "Mat_BackpackLeather",
             "Mat_WeaponSteel",
             "Mat_MetalDark",
-            "Mat_TritiumSight",
             "Mat_WeaponGrip",
             "Mat_RubberDark",
-            "Mat_SurvivorJacket",
-            "Mat_RoadPaint",
             "Mat_WeaponAccentRed",
             "Mat_QuarantineYellow",
             "Mat_RaiderCoatFirearm",
@@ -409,194 +330,5 @@ public static class Milestone36CombatAndRaidersBuilder
                 r.sharedMaterials = shared;
             }
         }
-    }
-
-    private static void WireBowIntoPlayerRigPrefab()
-    {
-        GameObject bowFbx = AssetDatabase.LoadAssetAtPath<GameObject>(BowFbxPath);
-        if (bowFbx == null) throw new FileNotFoundException($"Missing {BowFbxPath}");
-
-        GameObject prefabRoot = PrefabUtility.LoadPrefabContents(PlayerRigPrefabPath);
-        try
-        {
-            WireBowOnPlayerObject(prefabRoot, bowFbx);
-            PrefabUtility.SaveAsPrefabAsset(prefabRoot, PlayerRigPrefabPath);
-        }
-        finally
-        {
-            PrefabUtility.UnloadPrefabContents(prefabRoot);
-        }
-    }
-
-    private static void WireBowOnPlayerObject(GameObject playerRoot, GameObject bowFbx)
-    {
-        PlayerCombatBridge combat = playerRoot.GetComponentInChildren<PlayerCombatBridge>(true);
-        if (combat == null)
-        {
-            throw new Exception($"PlayerCombatBridge not found under {playerRoot.name}");
-        }
-
-        var so = new SerializedObject(combat);
-        Transform pivot = so.FindProperty("_weaponPivot").objectReferenceValue as Transform;
-        if (pivot == null)
-        {
-            // Fallback search by name
-            foreach (Transform t in playerRoot.GetComponentsInChildren<Transform>(true))
-            {
-                if (string.Equals(t.name, "WeaponPivot", StringComparison.OrdinalIgnoreCase))
-                {
-                    pivot = t;
-                    break;
-                }
-            }
-        }
-
-        if (pivot == null)
-        {
-            throw new Exception($"WeaponPivot not found under {playerRoot.name}");
-        }
-
-        Transform existing = pivot.Find("Weapon_Bow_FP");
-        if (existing != null)
-        {
-            UnityEngine.Object.DestroyImmediate(existing.gameObject);
-        }
-
-        GameObject bowInst = (GameObject)PrefabUtility.InstantiatePrefab(bowFbx, pivot);
-        bowInst.name = "Weapon_Bow_FP";
-        // Frame the recurve hunting bow cleanly in the left-center FP view with arrow, limbs & tritium sight visible
-        bowInst.transform.localPosition = new Vector3(-0.26f, 0.14f, 0.08f);
-        bowInst.transform.localRotation = Quaternion.identity;
-        bowInst.transform.localScale = Vector3.one;
-        bowInst.SetActive(false);
-
-        // Strip any colliders from FP viewmodel so raycasts never hit our own bow
-        foreach (Collider c in bowInst.GetComponentsInChildren<Collider>(true))
-        {
-            UnityEngine.Object.DestroyImmediate(c);
-        }
-
-        Transform arrowVis = FindDeepChild(bowInst.transform, "Bow_Arrow");
-        Transform handVis = FindDeepChild(bowInst.transform, "Bow_DrawHand");
-        Transform stringVis = FindDeepChild(bowInst.transform, "Bow_String");
-
-        so.FindProperty("_bowWeaponModel").objectReferenceValue = bowInst;
-        so.FindProperty("_bowArrowVisual").objectReferenceValue = arrowVis;
-        so.FindProperty("_bowDrawHandVisual").objectReferenceValue = handVis;
-        so.FindProperty("_bowStringVisual").objectReferenceValue = stringVis;
-        so.ApplyModifiedPropertiesWithoutUndo();
-        EditorUtility.SetDirty(combat);
-    }
-
-    private static void WireIconsIntoRaidCorePrefab()
-    {
-        Texture2D bowIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(BowIconPath);
-        Texture2D arrowsIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(ArrowsIconPath);
-        if (bowIcon == null || arrowsIcon == null)
-        {
-            throw new Exception("Missing bow/arrow UI icon textures.");
-        }
-
-        GameObject prefabRoot = PrefabUtility.LoadPrefabContents(RaidCorePrefabPath);
-        try
-        {
-            RaidInventoryOverlayController inv = prefabRoot.GetComponentInChildren<RaidInventoryOverlayController>(true);
-            if (inv != null)
-            {
-                var so = new SerializedObject(inv);
-                so.FindProperty("_iconBow").objectReferenceValue = bowIcon;
-                so.FindProperty("_iconArrows").objectReferenceValue = arrowsIcon;
-                so.ApplyModifiedPropertiesWithoutUndo();
-                EditorUtility.SetDirty(inv);
-            }
-
-            PrefabUtility.SaveAsPrefabAsset(prefabRoot, RaidCorePrefabPath);
-        }
-        finally
-        {
-            PrefabUtility.UnloadPrefabContents(prefabRoot);
-        }
-    }
-
-    private static void WireIconsIntoHubScene()
-    {
-        if (!File.Exists(HubScenePath)) return;
-
-        Texture2D bowIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(BowIconPath);
-        Texture2D arrowsIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(ArrowsIconPath);
-
-        EditorSceneManager.OpenScene(HubScenePath, OpenSceneMode.Single);
-        HubBunkerUiController hubUi = UnityEngine.Object.FindAnyObjectByType<HubBunkerUiController>(FindObjectsInactive.Include);
-        if (hubUi != null)
-        {
-            var so = new SerializedObject(hubUi);
-            so.FindProperty("iconBowTexture").objectReferenceValue = bowIcon;
-            so.FindProperty("iconArrowsTexture").objectReferenceValue = arrowsIcon;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(hubUi);
-        }
-
-        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-        EditorSceneManager.SaveOpenScenes();
-    }
-
-    private static void WireExistingSceneReferences(string scenePath, bool ensureBowOnPlayer)
-    {
-        if (!File.Exists(scenePath)) return;
-
-        Texture2D bowIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(BowIconPath);
-        Texture2D arrowsIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(ArrowsIconPath);
-        GameObject bowFbx = AssetDatabase.LoadAssetAtPath<GameObject>(BowFbxPath);
-
-        EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
-        bool dirty = false;
-
-        foreach (RaidInventoryOverlayController inv in UnityEngine.Object.FindObjectsByType<RaidInventoryOverlayController>(FindObjectsInactive.Include))
-        {
-            if (inv == null) continue;
-            var so = new SerializedObject(inv);
-            so.FindProperty("_iconBow").objectReferenceValue = bowIcon;
-            so.FindProperty("_iconArrows").objectReferenceValue = arrowsIcon;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(inv);
-            dirty = true;
-        }
-
-        if (ensureBowOnPlayer)
-        {
-            foreach (PlayerCombatBridge combat in UnityEngine.Object.FindObjectsByType<PlayerCombatBridge>(FindObjectsInactive.Include))
-            {
-                if (combat == null) continue;
-                var so = new SerializedObject(combat);
-                if (so.FindProperty("_bowWeaponModel").objectReferenceValue == null)
-                {
-                    // Only directly instantiate if NOT a prefab instance (prefab instances inherit from PlayerRig.prefab)
-                    if (!PrefabUtility.IsPartOfPrefabInstance(combat.gameObject))
-                    {
-                        WireBowOnPlayerObject(combat.gameObject, bowFbx);
-                        dirty = true;
-                    }
-                }
-            }
-        }
-
-        if (dirty)
-        {
-            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-            EditorSceneManager.SaveOpenScenes();
-        }
-    }
-
-    private static Transform FindDeepChild(Transform parent, string name)
-    {
-        if (parent == null) return null;
-        foreach (Transform t in parent.GetComponentsInChildren<Transform>(true))
-        {
-            if (string.Equals(t.name, name, StringComparison.OrdinalIgnoreCase))
-            {
-                return t;
-            }
-        }
-        return null;
     }
 }

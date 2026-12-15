@@ -39,7 +39,7 @@
             <ui:VisualElement name="controls-card" class="hud-card controls-card" picking-mode="Ignore">
                 <ui:Label text="STEUERUNG" class="hud-caption" />
                 <ui:Label text="WASD Laufen · SHIFT Sprint · Maus Zielen" class="control-line" />
-                <ui:Label text="1 Nahkampf · 2 Pistole · 3 Bogen · R Laden · LMB Angriff" class="control-line" />
+                <ui:Label text="1 Nahkampf · 2 Pistole · R Laden · LMB Angriff" class="control-line" />
                 <ui:Label text="TAB / I Inventar · E Looten · B Verband · V Medkit" class="control-line" />
                 <ui:Label text="H Gegenmittel · F Lampe · N Tag/Nacht · ESC Maus" class="control-line" />
                 <ui:Label name="antidote-status-value" text="Gegenmittel: 1 (Secure)" class="control-line control-accent" />
@@ -58,12 +58,6 @@
                 <ui:VisualElement name="hitmarker-ring" class="hitmarker-ring hidden" picking-mode="Ignore" />
             </ui:VisualElement>
             <ui:Label name="melee-range-badge" text="NAHKAMPF-TREFFERBEREICH" class="melee-range-badge hidden" picking-mode="Ignore" />
-            <ui:VisualElement name="bow-draw-wrap" class="bow-draw-wrap hidden" picking-mode="Ignore">
-                <ui:Label name="bow-draw-label" text="BOGEN SPANNEN" class="bow-draw-label" picking-mode="Ignore" />
-                <ui:VisualElement class="bow-draw-track" picking-mode="Ignore">
-                    <ui:VisualElement name="bow-draw-fill" class="bow-draw-fill" picking-mode="Ignore" />
-                </ui:VisualElement>
-            </ui:VisualElement>
         </ui:VisualElement>
 
         <!-- BOTTOM BAR: Vitals & Survival (Left) + Weapon & Ammo (Right) -->
@@ -150,7 +144,7 @@
                 <ui:Label text="AKTIVE WAFFE" class="hud-caption" />
                 <ui:Label name="weapon-name-value" text="Brechstange" class="weapon-name" />
                 <ui:Label name="ammo-value" text="NAHKAMPF · LEISE" class="ammo-readout" />
-                <ui:Label name="weapon-slot-hint" text="[1] Brechstange  |  [2] 9mm Pistole  |  [3] Jagdbogen" class="slot-hint" />
+                <ui:Label name="weapon-slot-hint" text="[1] Brechstange  |  [2] 9mm Pistole" class="slot-hint" />
             </ui:VisualElement>
         </ui:VisualElement>
 

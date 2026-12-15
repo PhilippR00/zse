@@ -49,7 +49,6 @@ namespace ZSE.Core.Simulation
         public double infectionTimerBonusSecondsPerRank;
         public float meleeDamageBonusPerRank;
         public float firearmDamageBonusPerRank;
-        public float bowDamageBonusPerRank;
         public float reloadSpeedBonusPerRank;
         public float armStaminaCostReductionPerRank;
         public float raidXpBonusPerRank;
@@ -85,7 +84,6 @@ namespace ZSE.Core.Simulation
         public double InfectionTimerBonusSecondsPerRank { get; }
         public float MeleeDamageBonusPerRank { get; }
         public float FirearmDamageBonusPerRank { get; }
-        public float BowDamageBonusPerRank { get; }
         public float ReloadSpeedBonusPerRank { get; }
         public float ArmStaminaCostReductionPerRank { get; }
         public float RaidXpBonusPerRank { get; }
@@ -115,7 +113,6 @@ namespace ZSE.Core.Simulation
             InfectionTimerBonusSecondsPerRank = Math.Max(0.0, data.infectionTimerBonusSecondsPerRank);
             MeleeDamageBonusPerRank = Math.Clamp(data.meleeDamageBonusPerRank, 0f, 0.50f);
             FirearmDamageBonusPerRank = Math.Clamp(data.firearmDamageBonusPerRank, 0f, 0.50f);
-            BowDamageBonusPerRank = Math.Clamp(data.bowDamageBonusPerRank, 0f, 0.50f);
             ReloadSpeedBonusPerRank = Math.Clamp(data.reloadSpeedBonusPerRank, 0f, 0.25f);
             ArmStaminaCostReductionPerRank = Math.Clamp(data.armStaminaCostReductionPerRank, 0f, 0.25f);
             RaidXpBonusPerRank = Math.Clamp(data.raidXpBonusPerRank, 0f, 0.50f);
@@ -260,14 +257,13 @@ namespace ZSE.Core.Simulation
                             displayName = "Klara Novak",
                             roleTitle = "Waffenspezialist",
                             specialty = "Ballistik, Nahkampf-Wartung & Nachlade-Drill",
-                            description = "Wartet Schuss-, Bogen- und Nahkampfwaffen zwischen Einsätzen: +10 % 9mm-, Bogen- & Brechstangen-Schaden sowie 10 % schnelleres Nachladen.",
-                            bonusSummaryDe = "+10% Waffen-, Bogen- & Nahkampfschaden · -10% Nachladezeit",
+                            description = "Wartet Schuss- und Nahkampfwaffen zwischen Einsätzen: +10 % 9mm- & Brechstangen-Schaden sowie 10 % schnelleres Nachladen.",
+                            bonusSummaryDe = "+10% Waffen- & Nahkampfschaden · -10% Nachladezeit",
                             hireCostCredits = 350,
                             foodPerRaid = 0,
                             waterPerRaid = 1,
                             firearmDamageBonusRatio = 0.10f,
                             meleeDamageBonusRatio = 0.10f,
-                            bowDamageBonusRatio = 0.10f,
                             reloadSpeedBonusRatio = 0.10f
                         },
                         new CrewRoleConfigData
@@ -374,12 +370,11 @@ namespace ZSE.Core.Simulation
                     {
                         skillId = "skill_bow_precision",
                         discipline = "CombatAndWeapons",
-                        displayName = "Bogen-Präzision",
-                        description = "Senkt den Kampf-/Arm-Stamina-Verbrauch (Bogen & Nahkampf) um 10 % und erhöht Bogen-Schaden um +8 % pro Rang.",
-                        effectPerRankDe = "-10 % Arm-Stamina · +8 % Bogen-Schaden / Rang",
+                        displayName = "Waffen-Ausdauer",
+                        description = "Senkt den Kampf-/Arm-Stamina-Verbrauch bei Nahkampf-Schlägen und schwerer Waffenführung um 10 % pro Rang.",
+                        effectPerRankDe = "-10 % Kampf-/Arm-Stamina / Rang",
                         maxRank = 3,
-                        armStaminaCostReductionPerRank = 0.10f,
-                        bowDamageBonusPerRank = 0.08f
+                        armStaminaCostReductionPerRank = 0.10f
                     },
                     new SkillDefinitionConfigData
                     {
@@ -485,7 +480,6 @@ namespace ZSE.Core.Simulation
 
         public float MeleeDamageMultiplier { get; } = 1.0f;
         public float FirearmDamageMultiplier { get; } = 1.0f;
-        public float BowDamageMultiplier { get; } = 1.0f;
         public float ReloadDurationMultiplier { get; } = 1.0f;
         public float CombatArmStaminaCostMultiplier { get; } = 1.0f;
         public float MovementNoiseRadiusMultiplier { get; } = 1.0f;
@@ -512,7 +506,6 @@ namespace ZSE.Core.Simulation
             float bunkerAndVehicleCreditCostMultiplier,
             float meleeDamageMultiplier,
             float firearmDamageMultiplier,
-            float bowDamageMultiplier,
             float reloadDurationMultiplier,
             float combatArmStaminaCostMultiplier,
             float movementNoiseRadiusMultiplier,
@@ -534,7 +527,6 @@ namespace ZSE.Core.Simulation
             BunkerAndVehicleCreditCostMultiplier = Math.Clamp(bunkerAndVehicleCreditCostMultiplier, 0.55f, 1.0f);
             MeleeDamageMultiplier = Math.Clamp(meleeDamageMultiplier, 1.0f, 2.5f);
             FirearmDamageMultiplier = Math.Clamp(firearmDamageMultiplier, 1.0f, 2.5f);
-            BowDamageMultiplier = Math.Clamp(bowDamageMultiplier, 1.0f, 2.5f);
             ReloadDurationMultiplier = Math.Clamp(reloadDurationMultiplier, 0.50f, 1.0f);
             CombatArmStaminaCostMultiplier = Math.Clamp(combatArmStaminaCostMultiplier, 0.50f, 1.0f);
             MovementNoiseRadiusMultiplier = Math.Clamp(movementNoiseRadiusMultiplier, 0.50f, 1.0f);
@@ -563,7 +555,6 @@ namespace ZSE.Core.Simulation
             float bunkerCostDiscount = 0f;
             float meleeBonus = 0f;
             float firearmBonus = 0f;
-            float bowBonus = 0f;
             float reloadSpeedBonus = 0f;
             float armStaminaReduction = 0f;
             float moveNoiseReduction = 0f;
@@ -595,7 +586,6 @@ namespace ZSE.Core.Simulation
                     infectionTimerBonus += role.InfectionTimerBonusSeconds;
                     firearmBonus += role.FirearmDamageBonusRatio;
                     meleeBonus += role.MeleeDamageBonusRatio;
-                    bowBonus += role.BowDamageBonusRatio;
                     reloadSpeedBonus += role.ReloadSpeedBonusRatio;
                     incomingDmgReduction += role.IncomingDamageReductionRatio;
                     bleedReduction += role.BleedChanceReduction;
@@ -622,7 +612,6 @@ namespace ZSE.Core.Simulation
                 infectionTimerBonus += skill.InfectionTimerBonusSecondsPerRank * rank;
                 meleeBonus += skill.MeleeDamageBonusPerRank * rank;
                 firearmBonus += skill.FirearmDamageBonusPerRank * rank;
-                bowBonus += skill.BowDamageBonusPerRank * rank;
                 reloadSpeedBonus += skill.ReloadSpeedBonusPerRank * rank;
                 armStaminaReduction += skill.ArmStaminaCostReductionPerRank * rank;
                 raidXpBonus += skill.RaidXpBonusPerRank * rank;
@@ -643,7 +632,6 @@ namespace ZSE.Core.Simulation
                 bunkerAndVehicleCreditCostMultiplier: 1.0f - bunkerCostDiscount,
                 meleeDamageMultiplier: 1.0f + meleeBonus,
                 firearmDamageMultiplier: 1.0f + firearmBonus,
-                bowDamageMultiplier: 1.0f + bowBonus,
                 reloadDurationMultiplier: 1.0f - reloadSpeedBonus,
                 combatArmStaminaCostMultiplier: 1.0f - armStaminaReduction,
                 movementNoiseRadiusMultiplier: 1.0f - moveNoiseReduction,
@@ -700,11 +688,6 @@ namespace ZSE.Core.Simulation
             if (FirearmDamageMultiplier > 1.001f)
             {
                 lines.Add(string.Format(CultureInfo.InvariantCulture, "9mm-Schaden: +{0:0} %", (FirearmDamageMultiplier - 1f) * 100f));
-            }
-
-            if (BowDamageMultiplier > 1.001f)
-            {
-                lines.Add(string.Format(CultureInfo.InvariantCulture, "Bogen-Schaden: +{0:0} %", (BowDamageMultiplier - 1f) * 100f));
             }
 
             if (ReloadDurationMultiplier < 0.999f)

@@ -19,10 +19,6 @@ namespace ZSE.Game.Runtime
         [SerializeField] private Transform _weaponPivot;
         [SerializeField] private GameObject _meleeWeaponModel;
         [SerializeField] private GameObject _firearmWeaponModel;
-        [SerializeField] private GameObject _bowWeaponModel;
-        [SerializeField] private Transform _bowArrowVisual;
-        [SerializeField] private Transform _bowDrawHandVisual;
-        [SerializeField] private Transform _bowStringVisual;
         [SerializeField] private GameObject _muzzleFlashObject;
         [SerializeField] private Transform _muzzleTip;
 
@@ -34,16 +30,10 @@ namespace ZSE.Game.Runtime
 
         private Vector3 _weaponPivotBaseLocalPos = new Vector3(0.28f, -0.24f, 0.50f);
         private Quaternion _weaponPivotBaseLocalRot = Quaternion.identity;
-        private Vector3 _bowArrowBaseLocalPos;
-        private Vector3 _bowDrawHandBaseLocalPos;
-        private Vector3 _bowStringBaseLocalScale = Vector3.one;
-        private bool _bowVisualBasesCached;
         private float _meleeSwingTimer;
         private const float MeleeSwingDuration = 0.24f;
         private float _recoilTimer;
         private const float RecoilDuration = 0.11f;
-        private float _bowReleaseKickTimer;
-        private const float BowReleaseKickDuration = 0.16f;
         private float _muzzleFlashTimer;
         private float _bobPhase;
         private bool _isMovingForBob;
@@ -80,7 +70,6 @@ namespace ZSE.Game.Runtime
                 _weaponPivotBaseLocalRot = _weaponPivot.localRotation;
             }
 
-            ResolveBowSubVisuals();
             SyncWeaponVisuals();
         }
 
@@ -112,18 +101,13 @@ namespace ZSE.Game.Runtime
             _noiseBus = sharedBus ?? new NoiseEventBus();
         }
 
-        public void InitializeForRaid(
-            ActiveRaidLoadout loadout,
-            string ammoItemId,
-            PlayerProgressionModifiers progressionModifiers = null,
-            string arrowItemId = "ammo_arrows")
+        public void InitializeForRaid(ActiveRaidLoadout loadout, string ammoItemId, PlayerProgressionModifiers progressionModifiers = null)
         {
             EnsureInitialized();
-            _combatState.ResetFromRaidLoadout(loadout, ammoItemId, arrowItemId);
+            _combatState.ResetFromRaidLoadout(loadout, ammoItemId);
             _combatState.ApplyProgressionModifiers(progressionModifiers);
             _meleeSwingTimer = 0f;
             _recoilTimer = 0f;
-            _bowReleaseKickTimer = 0f;
             _muzzleFlashTimer = 0f;
             if (_muzzleFlashObject != null) _muzzleFlashObject.SetActive(false);
             if (_tracerLine != null)
@@ -131,7 +115,6 @@ namespace ZSE.Game.Runtime
                 _tracerLine.enabled = false;
             }
 
-            ResolveBowSubVisuals();
             SyncWeaponVisuals();
         }
 
@@ -184,61 +167,12 @@ namespace ZSE.Game.Runtime
             return _combatState.TryStartReload();
         }
 
-        public bool RequestBeginBowDraw()
-        {
-            EnsureInitialized();
-            if (!IsAuthority)
-            {
-                return false;
-            }
-
-            return _combatState.TryBeginBowDraw();
-        }
-
-        public void RequestCancelBowDraw()
-        {
-            EnsureInitialized();
-            if (!IsAuthority)
-            {
-                return;
-            }
-
-            _combatState.CancelBowDraw();
-        }
-
-        public AttackAttemptResult RequestReleaseBowShot(Vector3 aimDirection)
-        {
-            EnsureInitialized();
-            if (!IsAuthority)
-            {
-                return new AttackAttemptResult(false, _combatState.ActiveSlot, 0, 0f, default, AttackFailureReason.Dead);
-            }
-
-            Vector3 dir = aimDirection.sqrMagnitude > 0.0001f ? aimDirection.normalized : transform.forward;
-            Vector3 origin = _attackOriginOverride != null
-                ? _attackOriginOverride.position
-                : transform.position + (Vector3.up * _muzzleHeight);
-            var simOrigin = new SimVector3(origin.x, origin.y, origin.z);
-
-            AttackAttemptResult result = _combatState.TryReleaseBowShot(simOrigin, _noiseBus);
-            if (!result.Succeeded)
-            {
-                AttackResolved?.Invoke(result, false, false);
-                return result;
-            }
-
-            _bowReleaseKickTimer = BowReleaseKickDuration;
-            bool hitTarget = ResolveBowHit(origin, dir, result, out bool killedTarget);
-            AttackResolved?.Invoke(result, hitTarget, killedTarget);
-            return result;
-        }
-
         public bool HasLivingTargetInMeleeRange(out float closestDistance)
         {
             EnsureInitialized();
             closestDistance = float.MaxValue;
 
-            if (_combatState.ActiveSlot == ActiveWeaponSlot.Firearm || _combatState.ActiveSlot == ActiveWeaponSlot.Bow)
+            if (_combatState.ActiveSlot == ActiveWeaponSlot.Firearm)
             {
                 return false;
             }
@@ -318,11 +252,6 @@ namespace ZSE.Game.Runtime
 
                 hitTarget = ResolveFirearmHit(origin, dir, result, out killedTarget);
             }
-            else if (result.WeaponSlot == ActiveWeaponSlot.Bow)
-            {
-                _bowReleaseKickTimer = BowReleaseKickDuration;
-                hitTarget = ResolveBowHit(origin, dir, result, out killedTarget);
-            }
             else
             {
                 _meleeSwingTimer = MeleeSwingDuration;
@@ -354,95 +283,30 @@ namespace ZSE.Game.Runtime
             return applied;
         }
 
-        public void SyncRemainingAmmoToLoadout(ActiveRaidLoadout loadout, string ammoItemId, string arrowItemId = "ammo_arrows")
+        public void SyncRemainingAmmoToLoadout(ActiveRaidLoadout loadout, string ammoItemId)
         {
-            if (loadout == null || _combatState == null)
+            if (loadout == null || _combatState == null || string.IsNullOrWhiteSpace(ammoItemId))
             {
                 return;
             }
 
-            if (!string.IsNullOrWhiteSpace(ammoItemId))
-            {
-                loadout.SyncAmmoCount(ammoItemId, _combatState.TotalAmmo);
-            }
-
-            if (!string.IsNullOrWhiteSpace(arrowItemId))
-            {
-                loadout.SyncAmmoCount(arrowItemId, _combatState.ArrowCount);
-            }
+            loadout.SyncAmmoCount(ammoItemId, _combatState.TotalAmmo);
         }
 
-        public void SyncReserveAmmoFromLoadout(ActiveRaidLoadout loadout, string ammoItemId, string arrowItemId = "ammo_arrows")
+        public void SyncReserveAmmoFromLoadout(ActiveRaidLoadout loadout, string ammoItemId)
         {
-            if (loadout == null || _combatState == null)
+            if (loadout == null || _combatState == null || string.IsNullOrWhiteSpace(ammoItemId))
             {
                 return;
             }
 
-            if (!string.IsNullOrWhiteSpace(ammoItemId))
+            int gridTotal = loadout.GetTotalCount(ammoItemId);
+            int targetReserve = Math.Max(0, gridTotal - _combatState.AmmoInMagazine);
+            int delta = targetReserve - _combatState.AmmoInReserve;
+            if (delta > 0)
             {
-                int gridTotal = loadout.GetTotalCount(ammoItemId);
-                int targetReserve = Math.Max(0, gridTotal - _combatState.AmmoInMagazine);
-                int delta = targetReserve - _combatState.AmmoInReserve;
-                if (delta > 0)
-                {
-                    _combatState.AddReserveAmmo(delta);
-                }
+                _combatState.AddReserveAmmo(delta);
             }
-
-            if (!string.IsNullOrWhiteSpace(arrowItemId))
-            {
-                _combatState.SetArrowCount(loadout.GetTotalCount(arrowItemId));
-            }
-        }
-
-        private bool ResolveBowHit(Vector3 origin, Vector3 direction, AttackAttemptResult result, out bool killedTarget)
-        {
-            killedTarget = false;
-            Vector3 endPoint = origin + (direction * result.RangeMeters);
-            bool hitAny = false;
-
-            RaycastHit[] hits = Physics.RaycastAll(origin, direction, result.RangeMeters, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            float bestDist = float.MaxValue;
-            RaycastHit closestHit = default;
-            bool foundHit = false;
-
-            for (int i = 0; i < hits.Length; i++)
-            {
-                Transform ht = hits[i].transform;
-                if (ht == transform || ht.IsChildOf(transform))
-                {
-                    continue;
-                }
-
-                if (hits[i].distance < bestDist)
-                {
-                    bestDist = hits[i].distance;
-                    closestHit = hits[i];
-                    foundHit = true;
-                }
-            }
-
-            if (foundHit)
-            {
-                endPoint = closestHit.point;
-                IDamageableTarget target = closestHit.collider.GetComponentInParent<IDamageableTarget>();
-                if (target != null && target.IsAlive)
-                {
-                    hitAny = true;
-                    killedTarget = target.ApplyHostDamage(result.Damage, closestHit.point);
-                    if (killedTarget)
-                    {
-                        TargetKilled?.Invoke();
-                    }
-                }
-            }
-
-            Vector3 arrowStart = _bowArrowVisual != null
-                ? _bowArrowVisual.position
-                : (origin - (transform.right * 0.06f) - (Vector3.up * 0.08f));
-            ShowTracer(arrowStart, endPoint, new Color(0.86f, 0.90f, 0.78f, 0.85f), 0.018f);
-            return hitAny;
         }
 
         private bool ResolveFirearmHit(Vector3 origin, Vector3 direction, AttackAttemptResult result, out bool killedTarget)
@@ -572,66 +436,6 @@ namespace ZSE.Game.Runtime
             {
                 _firearmWeaponModel.SetActive(_combatState.ActiveSlot == ActiveWeaponSlot.Firearm);
             }
-
-            if (_bowWeaponModel != null)
-            {
-                _bowWeaponModel.SetActive(_combatState.ActiveSlot == ActiveWeaponSlot.Bow);
-            }
-        }
-
-        private void ResolveBowSubVisuals()
-        {
-            if (_bowWeaponModel == null && _weaponPivot != null)
-            {
-                Transform bowTf = _weaponPivot.Find("Weapon_Bow_FP");
-                if (bowTf != null)
-                {
-                    _bowWeaponModel = bowTf.gameObject;
-                }
-            }
-
-            if (_bowWeaponModel == null)
-            {
-                return;
-            }
-
-            if (_bowArrowVisual == null)
-            {
-                _bowArrowVisual = FindDescendantByName(_bowWeaponModel.transform, "Bow_Arrow");
-            }
-
-            if (_bowDrawHandVisual == null)
-            {
-                _bowDrawHandVisual = FindDescendantByName(_bowWeaponModel.transform, "Bow_DrawHand");
-            }
-
-            if (_bowStringVisual == null)
-            {
-                _bowStringVisual = FindDescendantByName(_bowWeaponModel.transform, "Bow_String");
-            }
-
-            if (!_bowVisualBasesCached)
-            {
-                if (_bowArrowVisual != null) _bowArrowBaseLocalPos = _bowArrowVisual.localPosition;
-                if (_bowDrawHandVisual != null) _bowDrawHandBaseLocalPos = _bowDrawHandVisual.localPosition;
-                if (_bowStringVisual != null) _bowStringBaseLocalScale = _bowStringVisual.localScale;
-                _bowVisualBasesCached = true;
-            }
-        }
-
-        private static Transform FindDescendantByName(Transform root, string targetName)
-        {
-            if (root == null) return null;
-            Transform[] all = root.GetComponentsInChildren<Transform>(includeInactive: true);
-            for (int i = 0; i < all.Length; i++)
-            {
-                if (string.Equals(all[i].name, targetName, StringComparison.OrdinalIgnoreCase))
-                {
-                    return all[i];
-                }
-            }
-
-            return null;
         }
 
         private void UpdateWeaponAnimation(float dt)
@@ -682,53 +486,6 @@ namespace ZSE.Game.Runtime
                 float kick = Mathf.Sin((1f - (_recoilTimer / RecoilDuration)) * Mathf.PI);
                 _weaponPivot.localPosition = _weaponPivotBaseLocalPos + bobOffset + new Vector3(0f, 0.025f * kick, -0.085f * kick);
                 _weaponPivot.localRotation = _weaponPivotBaseLocalRot * Quaternion.Euler(-15f * kick, 0f, 0f);
-                return;
-            }
-
-            if (_combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Bow)
-            {
-                float draw01 = _combatState.IsDrawingBow ? _combatState.BowDrawProgress01 : 0f;
-                bool hasArrow = _combatState.ArrowCount > 0;
-                if (_bowArrowVisual != null)
-                {
-                    _bowArrowVisual.gameObject.SetActive(hasArrow);
-                    if (_bowVisualBasesCached)
-                    {
-                        _bowArrowVisual.localPosition = _bowArrowBaseLocalPos + new Vector3(0f, 0f, -0.24f * draw01);
-                    }
-                }
-
-                if (_bowDrawHandVisual != null && _bowVisualBasesCached)
-                {
-                    _bowDrawHandVisual.localPosition = _bowDrawHandBaseLocalPos + new Vector3(0f, 0f, -0.22f * draw01);
-                }
-
-                if (_bowStringVisual != null && _bowVisualBasesCached)
-                {
-                    _bowStringVisual.localScale = new Vector3(
-                        _bowStringBaseLocalScale.x,
-                        _bowStringBaseLocalScale.y,
-                        _bowStringBaseLocalScale.z * (1f + 0.14f * draw01));
-                }
-
-                Vector3 bowOffset = Vector3.Lerp(new Vector3(-0.08f, 0.01f, 0.02f), new Vector3(-0.18f, 0.055f, -0.06f), draw01);
-                Quaternion bowRot = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(-2.5f, 3.0f, 6.0f), draw01);
-
-                if (_bowReleaseKickTimer > 0f)
-                {
-                    _bowReleaseKickTimer = Mathf.Max(0f, _bowReleaseKickTimer - dt);
-                    float snap = Mathf.Sin((1f - (_bowReleaseKickTimer / BowReleaseKickDuration)) * Mathf.PI);
-                    bowOffset += new Vector3(0f, 0.02f * snap, 0.045f * snap);
-                    bowRot *= Quaternion.Euler(-6f * snap, 0f, 0f);
-                }
-                else if (draw01 > 0.88f)
-                {
-                    float tremor = Mathf.Sin(Time.time * 28f) * 0.0022f;
-                    bowOffset += new Vector3(tremor, tremor * 0.7f, 0f);
-                }
-
-                _weaponPivot.localPosition = _weaponPivotBaseLocalPos + bobOffset + bowOffset;
-                _weaponPivot.localRotation = _weaponPivotBaseLocalRot * bowRot;
                 return;
             }
 
