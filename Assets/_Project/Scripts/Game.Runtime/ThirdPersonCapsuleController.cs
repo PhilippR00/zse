@@ -19,9 +19,10 @@ namespace ZSE.Game.Runtime
         [SerializeField] private float _sprintSpeed = 7.4f;
         [SerializeField] private float _gravity = -18f;
         [SerializeField] private float _mouseSensitivityX = 0.16f;
-        [SerializeField] private float _mouseSensitivityY = 0.12f;
-        [SerializeField] private float _minPitchDegrees = -28f;
-        [SerializeField] private float _maxPitchDegrees = 45f;
+        [SerializeField] private float _mouseSensitivityY = 0.14f;
+        [SerializeField] private float _minPitchDegrees = -75f;
+        [SerializeField] private float _maxPitchDegrees = 75f;
+        [SerializeField] private float _defaultPitchDegrees = 0f;
 
         private CharacterController _characterController;
         private InputAction _moveAction;
@@ -29,7 +30,7 @@ namespace ZSE.Game.Runtime
         private InputAction _attackAction;
         private float _verticalVelocity;
         private float _yawDegrees;
-        private float _pitchDegrees = 8f;
+        private float _pitchDegrees;
         private bool _cursorLockedForRaid;
 
         private bool _useSimulatedInput;
@@ -106,7 +107,7 @@ namespace ZSE.Game.Runtime
         public void SyncLookFromTransform()
         {
             _yawDegrees = transform.eulerAngles.y;
-            _pitchDegrees = 8f;
+            _pitchDegrees = _defaultPitchDegrees;
             ApplyCameraRigRotation();
         }
 
@@ -287,40 +288,18 @@ namespace ZSE.Game.Runtime
 
         private Vector3 ComputeCrosshairAimDirection()
         {
-            Vector3 muzzleOrigin = transform.position + (Vector3.up * 1.25f);
             Camera mainCam = Camera.main;
-            if (mainCam == null)
+            if (mainCam != null)
             {
-                return transform.forward;
+                return mainCam.transform.forward;
             }
 
-            Ray centerRay = mainCam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-            Vector3 aimPoint = centerRay.origin + (centerRay.direction * 40f);
-
-            RaycastHit[] hits = Physics.RaycastAll(centerRay, 60f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            float bestDist = float.MaxValue;
-            for (int i = 0; i < hits.Length; i++)
+            if (_cameraTarget != null)
             {
-                Transform hitTransform = hits[i].transform;
-                if (hitTransform == transform || hitTransform.IsChildOf(transform))
-                {
-                    continue;
-                }
-
-                if (hits[i].distance < bestDist && hits[i].distance > 0.8f)
-                {
-                    bestDist = hits[i].distance;
-                    aimPoint = hits[i].point;
-                }
+                return _cameraTarget.forward;
             }
 
-            Vector3 dir = aimPoint - muzzleOrigin;
-            if (dir.sqrMagnitude < 0.01f)
-            {
-                return transform.forward;
-            }
-
-            return dir.normalized;
+            return transform.forward;
         }
 
         private static bool IsPointerInsideGameView(Mouse mouse)

@@ -65,11 +65,12 @@ namespace ZSE.Tests.PlayMode
             Assert.That(combat.CombatState.CurrentMoveStamina, Is.LessThan(combat.CombatState.MaxMoveStamina), "Sprinting should consume movement stamina.");
             Assert.That(combat.CombatState.CurrentCombatStamina, Is.EqualTo(combat.CombatState.MaxCombatStamina).Within(0.01f), "Sprinting must leave combat stamina untouched.");
 
-            // 1b) Verify orbiting mouse-look updates character yaw & camera rig pitch
+            // 1b) Verify First-Person mouse-look updates character yaw & camera rig pitch
             float yawBefore = player.CurrentYawDegrees;
+            float pitchBefore = player.CurrentPitchDegrees;
             player.ApplyLookDelta(new Vector2(200f, -60f));
             Assert.That(Mathf.DeltaAngle(yawBefore, player.CurrentYawDegrees), Is.GreaterThan(10f));
-            Assert.That(player.CurrentPitchDegrees, Is.GreaterThan(8f));
+            Assert.That(player.CurrentPitchDegrees, Is.GreaterThan(pitchBefore + 3f));
 
             // 2) Test melee attack emits quiet noise
             AttackAttemptResult meleeRes = combat.RequestAttack(player.transform.forward);
