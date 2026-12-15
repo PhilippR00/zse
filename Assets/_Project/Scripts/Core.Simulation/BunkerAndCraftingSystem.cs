@@ -203,11 +203,16 @@ namespace ZSE.Core.Simulation
             return (Math.Max(0, xp) / XpPerPlayerLevel) + 1;
         }
 
-        public int GetHubTreatmentCostCredits(int medbayLevel, int fallbackBaseCost = 200)
+        public int GetHubTreatmentCostCredits(int medbayLevel, int fallbackBaseCost = 200, PlayerProgressionModifiers progressionModifiers = null)
         {
-            if (medbayLevel >= 3) return MedbayLevel3TreatmentCostCredits;
-            if (medbayLevel == 2) return MedbayLevel2TreatmentCostCredits;
-            return MedbayLevel1TreatmentCostCredits > 0 ? MedbayLevel1TreatmentCostCredits : Math.Max(0, fallbackBaseCost);
+            int baseCost;
+            if (medbayLevel >= 3) baseCost = MedbayLevel3TreatmentCostCredits;
+            else if (medbayLevel == 2) baseCost = MedbayLevel2TreatmentCostCredits;
+            else baseCost = MedbayLevel1TreatmentCostCredits > 0 ? MedbayLevel1TreatmentCostCredits : Math.Max(0, fallbackBaseCost);
+
+            return progressionModifiers != null
+                ? progressionModifiers.ApplyHubTreatmentDiscount(baseCost)
+                : baseCost;
         }
 
         public BunkerStationDefinition GetStation(BunkerStationType stationType)
@@ -605,6 +610,7 @@ namespace ZSE.Core.Simulation
         public bool IsMaxLevel => CurrentLevel >= MaxLevel;
         public BunkerStationTier NextTier { get; }
         public int PlayerLevel { get; }
+        public int EffectiveCreditsCost { get; }
         public bool MeetsLevelRequirement { get; }
         public bool MeetsMaterialAndCreditsRequirement { get; }
         public bool CanUpgrade => !IsMaxLevel && NextTier != null && (MeetsLevelRequirement || MeetsMaterialAndCreditsRequirement);
@@ -618,13 +624,17 @@ namespace ZSE.Core.Simulation
             int playerLevel,
             bool meetsLevelRequirement,
             bool meetsMaterialAndCreditsRequirement,
-            string statusMessageDe)
+            string statusMessageDe,
+            int effectiveCreditsCost = -1)
         {
             StationType = stationType;
             CurrentLevel = currentLevel;
             MaxLevel = maxLevel;
             NextTier = nextTier;
             PlayerLevel = playerLevel;
+            EffectiveCreditsCost = effectiveCreditsCost >= 0
+                ? effectiveCreditsCost
+                : (nextTier != null ? nextTier.CreditsCost : 0);
             MeetsLevelRequirement = meetsLevelRequirement;
             MeetsMaterialAndCreditsRequirement = meetsMaterialAndCreditsRequirement;
             StatusMessageDe = statusMessageDe ?? string.Empty;
@@ -653,6 +663,7 @@ namespace ZSE.Core.Simulation
         public bool MeetsGarageLevel { get; }
         public bool MeetsCredits { get; }
         public bool MeetsMaterials { get; }
+        public int EffectiveCreditsCost { get; }
         public bool CanUnlock => !AlreadyUnlocked && MeetsGarageLevel && MeetsCredits && MeetsMaterials;
         public string StatusMessageDe { get; }
 
@@ -661,12 +672,14 @@ namespace ZSE.Core.Simulation
             bool meetsGarageLevel,
             bool meetsCredits,
             bool meetsMaterials,
-            string statusMessageDe)
+            string statusMessageDe,
+            int effectiveCreditsCost = 0)
         {
             AlreadyUnlocked = alreadyUnlocked;
             MeetsGarageLevel = meetsGarageLevel;
             MeetsCredits = meetsCredits;
             MeetsMaterials = meetsMaterials;
+            EffectiveCreditsCost = Math.Max(0, effectiveCreditsCost);
             StatusMessageDe = statusMessageDe ?? string.Empty;
         }
     }
@@ -680,7 +693,8 @@ namespace ZSE.Core.Simulation
         public static BunkerUpgradeEvaluation EvaluateStationUpgrade(
             PlayerProfileState profile,
             BunkerStationType stationType,
-            BunkerAndCraftingConfig config)
+            BunkerAndCraftingConfig config,
+            PlayerProgressionModifiers progressionModifiers = null)
         {
             BunkerAndCraftingConfig cfg = config ?? BunkerAndCraftingConfig.Default();
             BunkerStationDefinition def = cfg.GetStation(stationType);
@@ -692,7 +706,7 @@ namespace ZSE.Core.Simulation
             {
                 return new BunkerUpgradeEvaluation(
                     stationType, currentLevel, maxLevel, null, playerLevel, false, false,
-                    "Maximale Ausbaustufe (Stufe 3) erreicht.");
+                    "Maximale Ausbaustufe (Stufe 3) erreicht.", 0);
             }
 
             BunkerStationTier nextTier = def.GetTierForTargetLevel(currentLevel + 1);
@@ -700,11 +714,15 @@ namespace ZSE.Core.Simulation
             {
                 return new BunkerUpgradeEvaluation(
                     stationType, currentLevel, maxLevel, null, playerLevel, false, false,
-                    "Keine weitere Ausbaustufe definiert.");
+                    "Keine weitere Ausbaustufe definiert.", 0);
             }
 
+            int effectiveCost = progressionModifiers != null
+                ? progressionModifiers.ApplyBunkerAndVehicleCostDiscount(nextTier.CreditsCost)
+                : nextTier.CreditsCost;
+
             bool meetsLevel = playerLevel >= nextTier.RequiredPlayerLevel;
-            bool meetsCredits = profile != null && profile.Credits >= nextTier.CreditsCost;
+            bool meetsCredits = profile != null && profile.Credits >= effectiveCost;
             bool meetsMats = profile != null && HasAllMaterials(profile, nextTier.RequiredMaterials);
             bool meetsMatAndCredits = meetsCredits && meetsMats;
 
@@ -721,7 +739,7 @@ namespace ZSE.Core.Simulation
                 status = string.Format(
                     CultureInfo.InvariantCulture,
                     "Freischaltbar über Material + {0} CR!",
-                    nextTier.CreditsCost);
+                    effectiveCost);
             }
             else
             {
@@ -729,7 +747,7 @@ namespace ZSE.Core.Simulation
                     CultureInfo.InvariantCulture,
                     "Benötigt Stufe {0} ODER Material + {1} CR.",
                     nextTier.RequiredPlayerLevel,
-                    nextTier.CreditsCost);
+                    effectiveCost);
             }
 
             return new BunkerUpgradeEvaluation(
@@ -740,14 +758,16 @@ namespace ZSE.Core.Simulation
                 playerLevel,
                 meetsLevel,
                 meetsMatAndCredits,
-                status);
+                status,
+                effectiveCost);
         }
 
         public static BunkerActionResult TryUpgradeStation(
             PlayerProfileState profile,
             BunkerStationType stationType,
             BunkerAndCraftingConfig config,
-            BunkerUpgradePath preferredPath = BunkerUpgradePath.Auto)
+            BunkerUpgradePath preferredPath = BunkerUpgradePath.Auto,
+            PlayerProgressionModifiers progressionModifiers = null)
         {
             if (profile == null)
             {
@@ -756,7 +776,7 @@ namespace ZSE.Core.Simulation
 
             BunkerAndCraftingConfig cfg = config ?? BunkerAndCraftingConfig.Default();
             BunkerStationDefinition def = cfg.GetStation(stationType);
-            BunkerUpgradeEvaluation eval = EvaluateStationUpgrade(profile, stationType, cfg);
+            BunkerUpgradeEvaluation eval = EvaluateStationUpgrade(profile, stationType, cfg, progressionModifiers);
 
             if (eval.IsMaxLevel || eval.NextTier == null)
             {
@@ -806,13 +826,13 @@ namespace ZSE.Core.Simulation
             if (!useLevelPath)
             {
                 profile.ReconcileStashGridWithLegacyContainer();
-                if (!HasAllMaterials(profile, eval.NextTier.RequiredMaterials) || profile.Credits < eval.NextTier.CreditsCost)
+                if (!HasAllMaterials(profile, eval.NextTier.RequiredMaterials) || profile.Credits < eval.EffectiveCreditsCost)
                 {
                     return new BunkerActionResult(false, "Material oder Credits fehlen.", false, eval.CurrentLevel);
                 }
 
                 // Atomic commit of materials + credits
-                if (!profile.TrySpendCredits(eval.NextTier.CreditsCost))
+                if (!profile.TrySpendCredits(eval.EffectiveCreditsCost))
                 {
                     return new BunkerActionResult(false, "Nicht genug Credits.", false, eval.CurrentLevel);
                 }
@@ -830,54 +850,62 @@ namespace ZSE.Core.Simulation
             string stationName = def != null ? def.DisplayName : stationType.ToString();
             string msg = useLevelPath
                 ? string.Format(CultureInfo.InvariantCulture, "{0} auf Stufe {1} ausgebaut (Stufen-Freischaltung).", stationName, newLevel)
-                : string.Format(CultureInfo.InvariantCulture, "{0} auf Stufe {1} ausgebaut (-{2} CR & Material).", stationName, newLevel, eval.NextTier.CreditsCost);
+                : string.Format(CultureInfo.InvariantCulture, "{0} auf Stufe {1} ausgebaut (-{2} CR & Material).", stationName, newLevel, eval.EffectiveCreditsCost);
 
             return new BunkerActionResult(true, msg, useLevelPath, newLevel);
         }
 
         public static VehicleUnlockEvaluation EvaluateVehicleUnlock(
             PlayerProfileState profile,
-            BunkerAndCraftingConfig config)
+            BunkerAndCraftingConfig config,
+            PlayerProgressionModifiers progressionModifiers = null)
         {
             BunkerAndCraftingConfig cfg = config ?? BunkerAndCraftingConfig.Default();
             VehicleUnlockConfig veh = cfg.VehicleUnlock;
+            int effectiveCost = progressionModifiers != null
+                ? progressionModifiers.ApplyBunkerAndVehicleCostDiscount(veh.CreditsCost)
+                : veh.CreditsCost;
 
             if (profile == null)
             {
-                return new VehicleUnlockEvaluation(false, false, false, false, "Kein aktives Profil geladen.");
+                return new VehicleUnlockEvaluation(false, false, false, false, "Kein aktives Profil geladen.", effectiveCost);
             }
 
             if (profile.VehicleUnlocked)
             {
-                return new VehicleUnlockEvaluation(true, true, true, true, "Einsatzfahrzeug aktiv · Sektoren 04–06 freigeschaltet.");
+                return new VehicleUnlockEvaluation(true, true, true, true, "Einsatzfahrzeug aktiv · Sektoren 04–06 freigeschaltet.", effectiveCost);
             }
 
             bool meetsGarage = profile.BunkerGarageLevel >= veh.RequiredGarageLevel;
-            bool meetsCredits = profile.Credits >= veh.CreditsCost;
+            bool meetsCredits = profile.Credits >= effectiveCost;
             bool meetsMats = HasAllMaterials(profile, veh.RequiredMaterials);
 
             if (!meetsGarage)
             {
                 return new VehicleUnlockEvaluation(
                     false, false, meetsCredits, meetsMats,
-                    string.Format(CultureInfo.InvariantCulture, "Zuerst Garage auf Stufe {0} ausbauen.", veh.RequiredGarageLevel));
+                    string.Format(CultureInfo.InvariantCulture, "Zuerst Garage auf Stufe {0} ausbauen.", veh.RequiredGarageLevel),
+                    effectiveCost);
             }
 
             if (!meetsMats || !meetsCredits)
             {
                 return new VehicleUnlockEvaluation(
                     false, true, meetsCredits, meetsMats,
-                    string.Format(CultureInfo.InvariantCulture, "Fahrzeugteile, Schrott und {0} CR erforderlich.", veh.CreditsCost));
+                    string.Format(CultureInfo.InvariantCulture, "Fahrzeugteile, Schrott und {0} CR erforderlich.", effectiveCost),
+                    effectiveCost);
             }
 
             return new VehicleUnlockEvaluation(
                 false, true, true, true,
-                "Alle Teile vorhanden · Einsatzfahrzeug bereit zur Freischaltung!");
+                "Alle Teile vorhanden · Einsatzfahrzeug bereit zur Freischaltung!",
+                effectiveCost);
         }
 
         public static BunkerActionResult TryUnlockVehicle(
             PlayerProfileState profile,
-            BunkerAndCraftingConfig config)
+            BunkerAndCraftingConfig config,
+            PlayerProgressionModifiers progressionModifiers = null)
         {
             if (profile == null)
             {
@@ -885,7 +913,7 @@ namespace ZSE.Core.Simulation
             }
 
             BunkerAndCraftingConfig cfg = config ?? BunkerAndCraftingConfig.Default();
-            VehicleUnlockEvaluation eval = EvaluateVehicleUnlock(profile, cfg);
+            VehicleUnlockEvaluation eval = EvaluateVehicleUnlock(profile, cfg, progressionModifiers);
             if (eval.AlreadyUnlocked)
             {
                 return new BunkerActionResult(false, "Einsatzfahrzeug ist bereits freigeschaltet.");
@@ -898,7 +926,7 @@ namespace ZSE.Core.Simulation
 
             VehicleUnlockConfig veh = cfg.VehicleUnlock;
             profile.ReconcileStashGridWithLegacyContainer();
-            if (!HasAllMaterials(profile, veh.RequiredMaterials) || !profile.TrySpendCredits(veh.CreditsCost))
+            if (!HasAllMaterials(profile, veh.RequiredMaterials) || !profile.TrySpendCredits(eval.EffectiveCreditsCost))
             {
                 return new BunkerActionResult(false, "Voraussetzungen für Fahrzeug-Freischaltung nicht erfüllt.");
             }

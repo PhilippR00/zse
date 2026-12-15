@@ -19,6 +19,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private TextAsset _extractionConfigJson;
         [SerializeField] private TextAsset _atmosphereConfigJson;
         [SerializeField] private TextAsset _survivalConfigJson;
+        [SerializeField] private TextAsset _crewAndSkillsConfigJson;
         [SerializeField] private HubOverlayController _hubOverlay;
         [SerializeField] private RaidHudController _raidHud;
         [SerializeField] private RaidInventoryOverlayController _inventoryOverlay;
@@ -50,6 +51,7 @@ namespace ZSE.Game.Runtime
         private SectorDefinition _activeSector;
         private LargeMapWorldRuntime _largeMapRuntime;
         private ExtractionConfig _baseExtractionConfig;
+        private PlayerProgressionModifiers _activeProgressionModifiers = PlayerProgressionModifiers.Identity;
 
         public HubRaidSession Session => _session;
         public InfectionState Infection => _infection;
@@ -65,6 +67,7 @@ namespace ZSE.Game.Runtime
         public int BiteEventsReceived { get; private set; }
         public bool IsUsingPersistentGameApp => _usingPersistentGameApp;
         public SectorDefinition ActiveSector => _activeSector;
+        public PlayerProgressionModifiers ActiveProgressionModifiers => _activeProgressionModifiers;
 
         public event Action<float, EnemyArchetype> PlayerBitten;
 
@@ -80,7 +83,8 @@ namespace ZSE.Game.Runtime
         private void Awake()
         {
             ItemsAndLoadoutsConfig config = JsonConfigLoader.LoadItemsAndLoadouts(_itemsAndLoadoutsJson);
-            _session = new HubRaidSession(config);
+            CrewAndSkillsConfig crewAndSkillsCfg = JsonConfigLoader.LoadCrewAndSkills(_crewAndSkillsConfigJson);
+            _session = new HubRaidSession(config, crewAndSkillsCfg);
             InfectionConfig infectionCfg = JsonConfigLoader.LoadInfection(_infectionConfigJson);
             _infection = new InfectionState(infectionCfg);
             _hubTreatmentCostCredits = infectionCfg.HubTreatmentCostCredits;
@@ -281,8 +285,13 @@ namespace ZSE.Game.Runtime
             _toastMessage = string.Empty;
             _toastRemainingSeconds = 0f;
             _noiseBus.Clear();
+            _activeProgressionModifiers = _session != null
+                ? _session.ComputeProgressionModifiers()
+                : PlayerProgressionModifiers.Identity;
             _infection?.ResetForRaid();
+            _infection?.ApplyProgressionModifiers(_activeProgressionModifiers);
             _survival?.ResetForRaid();
+            _survival?.ApplyProgressionModifiers(_activeProgressionModifiers);
             SetInventoryOverlayOpen(false);
             _largeMapRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
 
@@ -339,7 +348,7 @@ namespace ZSE.Game.Runtime
             if (_combatBridge != null && _session != null)
             {
                 _combatBridge.BindSharedNoiseBus(_noiseBus);
-                _combatBridge.InitializeForRaid(_session.CurrentRaid, _session.Config.AmmoItemId);
+                _combatBridge.InitializeForRaid(_session.CurrentRaid, _session.Config.AmmoItemId, _activeProgressionModifiers);
             }
 
             if (_survival != null && _session != null)
@@ -752,7 +761,8 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            if (!_session.TryPayHubTreatment(_hubTreatmentCostCredits))
+            int effectiveCost = _session.ComputeProgressionModifiers().ApplyHubTreatmentDiscount(_hubTreatmentCostCredits);
+            if (!_session.TryPayHubTreatment(effectiveCost))
             {
                 return false;
             }

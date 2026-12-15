@@ -602,76 +602,47 @@
                 </ui:VisualElement>
 
                 <!-- =========================================================== -->
-                <!-- TAB 4: CREW (NPC Hub Crew Roles & Rations)                  -->
+                <!-- TAB 4: CREW (Interactive NPC Hub Crew Roles & Rations)      -->
                 <!-- =========================================================== -->
                 <ui:VisualElement name="view-crew" class="tab-view view-padded hidden">
                     <ui:VisualElement class="full-glass-container glass-panel">
-                        <ui:VisualElement class="panel-header-row">
+                        <ui:VisualElement class="panel-header-row compact-header">
                             <ui:VisualElement class="panel-title-stack">
-                                <ui:Label text="ÜBERLEBENDEN-PERSONAL // REINE NPC-HUB-CREW" class="panel-eyebrow" />
+                                <ui:Label text="ÜBERLEBENDEN-PERSONAL // REINE NPC-HUB-CREW (KEIN PERMADEATH)" class="panel-eyebrow" />
                                 <ui:Label text="BUNKER-CREW &amp; VERSORGUNG" class="panel-heading" />
                             </ui:VisualElement>
                             <ui:VisualElement class="header-pill-group">
-                                <ui:Label name="crew-count-pill" text="AKTIVE CREW: 1 / 4" class="micro-pill micro-pill-amber" />
-                                <ui:Label text="VERBRAUCH: 0 RATIONEN / RAID" class="micro-pill micro-pill-last" />
+                                <ui:Label name="crew-count-pill" text="AKTIVE CREW: 0 / 4" class="micro-pill micro-pill-amber" />
+                                <ui:Label name="crew-supply-status-pill" text="KEINE CREW" class="micro-pill" />
+                                <ui:Label name="crew-upkeep-pill" text="VERBRAUCH: 0 RATIONEN / RAID" class="micro-pill micro-pill-last" />
                             </ui:VisualElement>
                         </ui:VisualElement>
 
-                        <ui:VisualElement class="info-strip">
-                            <ui:Label text="Kein Charakter-Permadeath: Dein Protagonist bleibt fest. Rekrutierte NPC-Crew-Mitglieder arbeiten im Bunker, liefern permanente Boni und verbrauchen pro Einsatz Vorräte (Sprint-3-System vorbereitet)." class="info-strip-text" />
+                        <!-- Live Stash Rations Strip + Resupply Action -->
+                        <ui:VisualElement name="crew-supply-strip" class="crew-supply-strip">
+                            <ui:VisualElement class="crew-stock-group">
+                                <ui:Label text="STASH-VORRÄTE:" class="micro-label crew-stock-heading" />
+                                <ui:VisualElement class="crew-stock-chip">
+                                    <ui:VisualElement name="crew-stock-food-icon" class="crew-stock-icon" />
+                                    <ui:Label name="crew-stock-food-value" text="Konserven: 2" class="crew-stock-val" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="crew-stock-chip">
+                                    <ui:VisualElement name="crew-stock-water-icon" class="crew-stock-icon" />
+                                    <ui:Label name="crew-stock-water-value" text="Wasser: 2" class="crew-stock-val" />
+                                </ui:VisualElement>
+                                <ui:Label name="crew-cook-savings-pill" text="KOCH-BONUS: -1 KONSERVE / RAID" class="status-pill pill-ready hidden" />
+                            </ui:VisualElement>
+                            <ui:Button name="crew-resupply-button" text="NACHVERSORGEN" class="primary-button crew-resupply-btn hidden" />
                         </ui:VisualElement>
 
-                        <ui:VisualElement class="crew-grid-row">
-                            <ui:VisualElement class="crew-card">
-                                <ui:VisualElement class="module-card-top">
-                                    <ui:Label text="SANITÄTERIN · MEDIZIN-OFFIZIER" class="module-title" />
-                                    <ui:Label text="PLATZ FREI · SPRINT 3" class="status-pill pill-upcoming" />
-                                </ui:VisualElement>
-                                <ui:Label text="Stabilisiert Verletzungen zwischen Einsätzen, senkt Quarantäne-Behandlungskosten um 25 % und schaltet Gegenmittel-Synthese auf Medbay Stufe 2 frei." class="module-desc" />
-                                <ui:VisualElement class="crew-footer-row">
-                                    <ui:Label text="BONUS: -25% BEHANDLUNGSKOSTEN" class="crew-bonus" />
-                                    <ui:Label text="UNTERHALT: 1 KONSERVE / RAID" class="crew-cost" />
-                                </ui:VisualElement>
-                            </ui:VisualElement>
-
-                            <ui:VisualElement class="crew-card crew-card-last">
-                                <ui:VisualElement class="module-card-top">
-                                    <ui:Label text="MECHANIKER · FAHRZEUG &amp; WAFFEN" class="module-title" />
-                                    <ui:Label text="PLATZ FREI · SPRINT 3" class="status-pill pill-upcoming" />
-                                </ui:VisualElement>
-                                <ui:Label text="Wartet Schusswaffen gegen Ladehemmungen, erhöht Modding-Effizienz und betreut das Einsatzfahrzeug für die äußeren Sektoren 04–06." class="module-desc" />
-                                <ui:VisualElement class="crew-footer-row">
-                                    <ui:Label text="BONUS: +20% HALTBARKEIT · KFZ-WARTUNG" class="crew-bonus" />
-                                    <ui:Label text="UNTERHALT: 1 KONSERVE / RAID" class="crew-cost" />
-                                </ui:VisualElement>
-                            </ui:VisualElement>
+                        <!-- Live Crew Feedback Banner -->
+                        <ui:VisualElement name="crew-feedback-banner" class="econ-feedback-banner">
+                            <ui:Label name="crew-feedback-text" text="Rekrutiere bis zu 4 Spezialisten für permanente Hub- &amp; Raid-Boni. Nach jedem Raid verbraucht die Crew Vorräte aus dem Stash." class="econ-feedback-text" />
                         </ui:VisualElement>
 
-                        <ui:VisualElement class="crew-grid-row crew-grid-row-last">
-                            <ui:VisualElement class="crew-card">
-                                <ui:VisualElement class="module-card-top">
-                                    <ui:Label text="QUARTIERMEISTER · LOGISTIK" class="module-title" />
-                                    <ui:Label text="PLATZ FREI · SPRINT 3" class="status-pill pill-upcoming" />
-                                </ui:VisualElement>
-                                <ui:Label text="Verhandelt bessere Konditionen bei allen drei Vorstadt-Händlern, beschafft 9mm-Reserven und sortiert eingehende Stash-Lieferungen." class="module-desc" />
-                                <ui:VisualElement class="crew-footer-row">
-                                    <ui:Label text="BONUS: +12% HÄNDLER-ERLÖSE" class="crew-bonus" />
-                                    <ui:Label text="UNTERHALT: 1 KONSERVE / RAID" class="crew-cost" />
-                                </ui:VisualElement>
-                            </ui:VisualElement>
-
-                            <ui:VisualElement class="crew-card crew-card-last">
-                                <ui:VisualElement class="module-card-top">
-                                    <ui:Label text="FUNKER · AUFKLÄRUNG &amp; EXFIL" class="module-title" />
-                                    <ui:Label text="PLATZ FREI · SPRINT 3" class="status-pill pill-upcoming" />
-                                </ui:VisualElement>
-                                <ui:Label text="Hört Plünderer-Frequenzen ab, markiert ruhige Extraktions-Korridore auf der Sektorkarte und entschlüsselt hochbezahlte Fraktions-Kontrakte." class="module-desc" />
-                                <ui:VisualElement class="crew-footer-row">
-                                    <ui:Label text="BONUS: +1 ZUSATZ-KONTRAKT / TAG" class="crew-bonus" />
-                                    <ui:Label text="UNTERHALT: 1 KONSERVE / RAID" class="crew-cost" />
-                                </ui:VisualElement>
-                            </ui:VisualElement>
-                        </ui:VisualElement>
+                        <!-- 3x2 Interactive Crew Grid (5 Roles + Active Bonus Summary Card) -->
+                        <ui:VisualElement name="crew-roles-row-top" class="crew-grid-row crew-live-row" />
+                        <ui:VisualElement name="crew-roles-row-bottom" class="crew-grid-row crew-live-row crew-grid-row-last" />
                     </ui:VisualElement>
                 </ui:VisualElement>
 
@@ -917,111 +888,56 @@
                                 </ui:VisualElement>
                             </ui:VisualElement>
 
-                            <!-- Background & Traits -->
-                            <ui:VisualElement class="traits-box">
-                                <ui:Label text="START-HINTERGRUND &amp; TRAITS" class="section-eyebrow" />
-                                <ui:VisualElement class="trait-item">
-                                    <ui:Label text="ZIVILSCHUTZ-ERSTHELFER" class="trait-name" />
-                                    <ui:Label text="Vertraut mit Quarantäne-Protokollen, Dekontamination und Vorstadt-Infrastruktur." class="trait-desc" />
+                            <!-- Live Active Combined Bonuses (Crew + Skills) -->
+                            <ui:VisualElement name="char-bonuses-box" class="traits-box char-bonuses-box">
+                                <ui:VisualElement class="char-bonuses-header">
+                                    <ui:Label text="AKTIVE GESAMT-BONI (CREW + SKILLS)" class="section-eyebrow" />
+                                    <ui:Label name="char-crew-bonus-badge" text="CREW: 0 AKTIV" class="status-pill pill-upcoming status-pill-last" />
                                 </ui:VisualElement>
-                                <ui:VisualElement class="trait-item">
-                                    <ui:Label text="TRAIT: KÜHLER KOPF" class="trait-name trait-amber" />
-                                    <ui:Label text="+10% Kampf-Ausdauer-Regeneration bei Nahkampf-Abwehr." class="trait-desc" />
-                                </ui:VisualElement>
-                                <ui:VisualElement class="trait-item trait-item-last">
-                                    <ui:Label text="TRAIT: LEISER SCHRITT" class="trait-name trait-moss" />
-                                    <ui:Label text="-8% Bewegungsgeräusch in Gebäuden &amp; Apotheken." class="trait-desc" />
+                                <ui:ScrollView name="char-active-bonuses-scroll" class="char-bonuses-scroll">
+                                    <ui:VisualElement name="char-active-bonuses-list" class="char-bonuses-list" />
+                                </ui:ScrollView>
+                                <ui:VisualElement class="char-origin-strip">
+                                    <ui:Label text="HINTERGRUND: ZIVILSCHUTZ-ERSTHELFER" class="trait-name trait-amber" />
+                                    <ui:Label text="1 fester Protagonist · dauerhafte XP &amp; Skillpunkte pro Stufe (500 XP)." class="trait-desc" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
                         </ui:VisualElement>
 
-                        <!-- Right: 3-Column Skilltree -->
+                        <!-- Right: Interactive 3-Column Skilltree -->
                         <ui:VisualElement class="split-col-64 glass-panel">
                             <ui:VisualElement class="panel-header-row compact-header">
                                 <ui:VisualElement class="panel-title-stack">
                                     <ui:Label text="SPEZIALISIERUNG // PROGRESSION" class="panel-eyebrow" />
                                     <ui:Label text="SKILLTREE (3 DISZIPLINEN)" class="panel-heading" />
                                 </ui:VisualElement>
-                                <ui:Label name="char-skillpoints-pill" text="VERFÜGBARE PUNKTE: 0 (SPRINT 3)" class="micro-pill micro-pill-amber" />
+                                <ui:VisualElement class="header-pill-group">
+                                    <ui:Label name="char-skillpoints-pill" text="FREIE PUNKTE: 1" class="micro-pill micro-pill-amber" />
+                                    <ui:Button name="char-respec-button" text="ZURÜCKSETZEN (150 CR)" class="ghost-button char-respec-btn" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+
+                            <ui:VisualElement name="char-feedback-banner" class="econ-feedback-banner">
+                                <ui:Label name="char-feedback-text" text="Investiere Skillpunkte (1 SP pro Spieler-Stufe, ab Stufe 1) in 3 Disziplinen. Alle Boni wirken direkt im Hub und im Raid." class="econ-feedback-text" />
                             </ui:VisualElement>
 
                             <ui:VisualElement class="skill-columns">
                                 <!-- Branch 1 -->
                                 <ui:VisualElement class="skill-branch">
                                     <ui:Label text="STEALTH &amp; ÜBERLEBEN" class="branch-header branch-moss" />
-                                    <ui:VisualElement class="skill-node">
-                                        <ui:VisualElement class="skill-node-top">
-                                            <ui:Label text="Lautloser Schritt" class="skill-title" />
-                                            <ui:Label text="0/3" class="skill-rank" />
-                                        </ui:VisualElement>
-                                        <ui:Label text="Reduziert Schrittgeräusch auf Asphalt und Glas." class="skill-desc" />
-                                    </ui:VisualElement>
-                                    <ui:VisualElement class="skill-node">
-                                        <ui:VisualElement class="skill-node-top">
-                                            <ui:Label text="Ausdauer-Ökonomie" class="skill-title" />
-                                            <ui:Label text="0/3" class="skill-rank" />
-                                        </ui:VisualElement>
-                                        <ui:Label text="Senkt Bein- &amp; Arm-Stamina-Verbrauch bei hoher Last." class="skill-desc" />
-                                    </ui:VisualElement>
-                                    <ui:VisualElement class="skill-node skill-node-last">
-                                        <ui:VisualElement class="skill-node-top">
-                                            <ui:Label text="Infektions-Resistenz" class="skill-title" />
-                                            <ui:Label text="0/3" class="skill-rank" />
-                                        </ui:VisualElement>
-                                        <ui:Label text="Verlängert den Infektions-Countdown nach einem Biss um +25s." class="skill-desc" />
-                                    </ui:VisualElement>
+                                    <ui:VisualElement name="skill-branch-stealth" class="skill-branch-nodes" />
                                 </ui:VisualElement>
 
                                 <!-- Branch 2 -->
                                 <ui:VisualElement class="skill-branch">
                                     <ui:Label text="KAMPF &amp; WAFFEN" class="branch-header branch-red" />
-                                    <ui:VisualElement class="skill-node">
-                                        <ui:VisualElement class="skill-node-top">
-                                            <ui:Label text="Brechstangen-Wucht" class="skill-title" />
-                                            <ui:Label text="0/3" class="skill-rank" />
-                                        </ui:VisualElement>
-                                        <ui:Label text="Erhöht Nahkampf-Schaden und Taumel-Wirkung gegen Runner." class="skill-desc" />
-                                    </ui:VisualElement>
-                                    <ui:VisualElement class="skill-node">
-                                        <ui:VisualElement class="skill-node-top">
-                                            <ui:Label text="9mm-Rückstoßkontrolle" class="skill-title" />
-                                            <ui:Label text="0/3" class="skill-rank" />
-                                        </ui:VisualElement>
-                                        <ui:Label text="Schnelleres Nachladen und präzisere Folgeschüsse." class="skill-desc" />
-                                    </ui:VisualElement>
-                                    <ui:VisualElement class="skill-node skill-node-last">
-                                        <ui:VisualElement class="skill-node-top">
-                                            <ui:Label text="Bogen-Präzision" class="skill-title" />
-                                            <ui:Label text="0/3" class="skill-rank" />
-                                        </ui:VisualElement>
-                                        <ui:Label text="Geringerer Arm-Stamina-Abzug beim gespannten Zielen." class="skill-desc" />
-                                    </ui:VisualElement>
+                                    <ui:VisualElement name="skill-branch-combat" class="skill-branch-nodes" />
                                 </ui:VisualElement>
 
                                 <!-- Branch 3 -->
                                 <ui:VisualElement class="skill-branch skill-branch-last">
                                     <ui:Label text="PLÜNDERN &amp; TECHNIK" class="branch-header branch-amber" />
-                                    <ui:VisualElement class="skill-node">
-                                        <ui:VisualElement class="skill-node-top">
-                                            <ui:Label text="Schnelles Durchsuchen" class="skill-title" />
-                                            <ui:Label text="0/3" class="skill-rank" />
-                                        </ui:VisualElement>
-                                        <ui:Label text="Öffnet Med-Schränke &amp; Kisten schneller und leiser." class="skill-desc" />
-                                    </ui:VisualElement>
-                                    <ui:VisualElement class="skill-node">
-                                        <ui:VisualElement class="skill-node-top">
-                                            <ui:Label text="Feld-Reparatur" class="skill-title" />
-                                            <ui:Label text="0/3" class="skill-rank" />
-                                        </ui:VisualElement>
-                                        <ui:Label text="Spart Ersatzteile beim Instandsetzen von Westen &amp; Waffen." class="skill-desc" />
-                                    </ui:VisualElement>
-                                    <ui:VisualElement class="skill-node skill-node-last">
-                                        <ui:VisualElement class="skill-node-top">
-                                            <ui:Label text="Fahrzeug-Mechanik" class="skill-title" />
-                                            <ui:Label text="0/3" class="skill-rank" />
-                                        </ui:VisualElement>
-                                        <ui:Label text="Senkt Sprit- und Wartungskosten für äußere Sektoren 04–06." class="skill-desc" />
-                                    </ui:VisualElement>
+                                    <ui:VisualElement name="skill-branch-tech" class="skill-branch-nodes" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
                         </ui:VisualElement>

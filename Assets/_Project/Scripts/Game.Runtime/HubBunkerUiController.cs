@@ -196,6 +196,19 @@ namespace ZSE.Game.Runtime
 
         // Tab 4: Crew
         private Label _crewCountPill;
+        private Label _crewSupplyStatusPill;
+        private Label _crewUpkeepPill;
+        private VisualElement _crewSupplyStrip;
+        private VisualElement _crewStockFoodIcon;
+        private Label _crewStockFoodValue;
+        private VisualElement _crewStockWaterIcon;
+        private Label _crewStockWaterValue;
+        private Label _crewCookSavingsPill;
+        private Button _crewResupplyButton;
+        private VisualElement _crewFeedbackBanner;
+        private Label _crewFeedbackText;
+        private VisualElement _crewRolesRowTop;
+        private VisualElement _crewRolesRowBottom;
 
         // Tab 5: Traders
         private Label _traderCreditsPill;
@@ -236,6 +249,15 @@ namespace ZSE.Game.Runtime
         private Label _charExtractedValue;
         private Label _charDiedValue;
         private Label _charSurvivalRateValue;
+        private Label _charCrewBonusBadge;
+        private VisualElement _charActiveBonusesList;
+        private Label _charSkillPointsPill;
+        private Button _charRespecButton;
+        private VisualElement _charFeedbackBanner;
+        private Label _charFeedbackText;
+        private VisualElement _skillBranchStealth;
+        private VisualElement _skillBranchCombat;
+        private VisualElement _skillBranchTech;
 
         // Tab 8: Co-op
         private Label _coopHostName;
@@ -248,6 +270,7 @@ namespace ZSE.Game.Runtime
         private SectorCatalogConfig _sectorCatalog;
         private TraderCatalogConfig _traderCatalog;
         private BunkerAndCraftingConfig _bunkerConfig;
+        private CrewAndSkillsConfig _crewAndSkillsConfig;
         private int _hubTreatmentCostCredits = 200;
         private bool _showMainMenu = true;
         private HubBunkerTab _activeTab = HubBunkerTab.Deploy;
@@ -274,6 +297,10 @@ namespace ZSE.Game.Runtime
         private bool _bunkerFeedbackIsWarning;
         private string _craftingFeedbackMessage = "Stelle Munition, Medizin, Gegenmittel und Fahrzeugteile direkt in dein 2D-Stash-Raster her.";
         private bool _craftingFeedbackIsWarning;
+        private string _crewFeedbackMessage = "Rekrutiere bis zu 4 Spezialisten für permanente Hub- & Raid-Boni. Nach jedem Raid verbraucht die Crew Vorräte aus dem Stash.";
+        private bool _crewFeedbackIsWarning;
+        private string _characterFeedbackMessage = "Investiere Skillpunkte (1 SP pro Spieler-Stufe, ab Stufe 1) in 3 Disziplinen. Alle Boni wirken direkt im Hub und im Raid.";
+        private bool _characterFeedbackIsWarning;
 
         public VisualElement Root { get; private set; }
         public bool IsMainMenuVisible => _showMainMenu;
@@ -313,6 +340,11 @@ namespace ZSE.Game.Runtime
         public event Action<BunkerStationType> BunkerStationUpgradeRequested;
         public event Action VehicleUnlockRequested;
         public event Action<string> CraftRecipeRequested;
+        public event Action<string> CrewHireRequested;
+        public event Action<string> CrewDismissRequested;
+        public event Action CrewResupplyRequested;
+        public event Action<string> SkillAllocateRequested;
+        public event Action SkillRespecRequested;
 
         private void Awake()
         {
@@ -419,6 +451,20 @@ namespace ZSE.Game.Runtime
             _craftingFeedbackMessage = message ?? string.Empty;
             _craftingFeedbackIsWarning = isWarning;
             RenderFeedbackBanner(_craftingFeedbackBanner, _craftingFeedbackText, _craftingFeedbackMessage, _craftingFeedbackIsWarning);
+        }
+
+        public void SetCrewFeedback(string message, bool isWarning = false)
+        {
+            _crewFeedbackMessage = message ?? string.Empty;
+            _crewFeedbackIsWarning = isWarning;
+            RenderFeedbackBanner(_crewFeedbackBanner, _crewFeedbackText, _crewFeedbackMessage, _crewFeedbackIsWarning);
+        }
+
+        public void SetCharacterFeedback(string message, bool isWarning = false)
+        {
+            _characterFeedbackMessage = message ?? string.Empty;
+            _characterFeedbackIsWarning = isWarning;
+            RenderFeedbackBanner(_charFeedbackBanner, _charFeedbackText, _characterFeedbackMessage, _characterFeedbackIsWarning);
         }
 
         public LoadoutSelection GetSelectedLoadout()
@@ -540,13 +586,17 @@ namespace ZSE.Game.Runtime
             SectorCatalogConfig sectorCatalog,
             int hubTreatmentCostCredits = 200,
             TraderCatalogConfig traderCatalog = null,
-            BunkerAndCraftingConfig bunkerConfig = null)
+            BunkerAndCraftingConfig bunkerConfig = null,
+            CrewAndSkillsConfig crewAndSkillsConfig = null)
         {
             _catalog = catalog;
             _session = session;
             _sectorCatalog = sectorCatalog ?? SectorCatalogConfig.Default();
             _traderCatalog = traderCatalog ?? TraderCatalogConfig.Default();
             _bunkerConfig = bunkerConfig ?? BunkerAndCraftingConfig.Default();
+            _crewAndSkillsConfig = crewAndSkillsConfig
+                ?? (session != null ? session.CrewAndSkillsConfig : null)
+                ?? CrewAndSkillsConfig.Default();
             _hubTreatmentCostCredits = Math.Max(0, hubTreatmentCostCredits);
 
             if (_traderCatalog.FindById(_selectedTraderId) == null && _traderCatalog.Traders.Count > 0)
@@ -755,6 +805,19 @@ namespace ZSE.Game.Runtime
             _bunkerUnlockVehicleBtn = Root.Q<Button>("bunker-unlock-vehicle-btn");
 
             _crewCountPill = Root.Q<Label>("crew-count-pill");
+            _crewSupplyStatusPill = Root.Q<Label>("crew-supply-status-pill");
+            _crewUpkeepPill = Root.Q<Label>("crew-upkeep-pill");
+            _crewSupplyStrip = Root.Q("crew-supply-strip");
+            _crewStockFoodIcon = Root.Q("crew-stock-food-icon");
+            _crewStockFoodValue = Root.Q<Label>("crew-stock-food-value");
+            _crewStockWaterIcon = Root.Q("crew-stock-water-icon");
+            _crewStockWaterValue = Root.Q<Label>("crew-stock-water-value");
+            _crewCookSavingsPill = Root.Q<Label>("crew-cook-savings-pill");
+            _crewResupplyButton = Root.Q<Button>("crew-resupply-button");
+            _crewFeedbackBanner = Root.Q("crew-feedback-banner");
+            _crewFeedbackText = Root.Q<Label>("crew-feedback-text");
+            _crewRolesRowTop = Root.Q("crew-roles-row-top");
+            _crewRolesRowBottom = Root.Q("crew-roles-row-bottom");
 
             _traderCreditsPill = Root.Q<Label>("trader-credits-pill");
             _traderStashCellsPill = Root.Q<Label>("trader-stash-cells-pill");
@@ -794,6 +857,15 @@ namespace ZSE.Game.Runtime
             _charExtractedValue = Root.Q<Label>("char-extracted-value");
             _charDiedValue = Root.Q<Label>("char-died-value");
             _charSurvivalRateValue = Root.Q<Label>("char-survival-rate-value");
+            _charCrewBonusBadge = Root.Q<Label>("char-crew-bonus-badge");
+            _charActiveBonusesList = Root.Q("char-active-bonuses-list");
+            _charSkillPointsPill = Root.Q<Label>("char-skillpoints-pill");
+            _charRespecButton = Root.Q<Button>("char-respec-button");
+            _charFeedbackBanner = Root.Q("char-feedback-banner");
+            _charFeedbackText = Root.Q<Label>("char-feedback-text");
+            _skillBranchStealth = Root.Q("skill-branch-stealth");
+            _skillBranchCombat = Root.Q("skill-branch-combat");
+            _skillBranchTech = Root.Q("skill-branch-tech");
 
             _coopHostName = Root.Q<Label>("coop-host-name");
             _coopHostStats = Root.Q<Label>("coop-host-stats");
@@ -844,6 +916,8 @@ namespace ZSE.Game.Runtime
             if (_bunkerUpgradeMedbayBtn != null) _bunkerUpgradeMedbayBtn.clicked += HandleUpgradeMedbay;
             if (_bunkerUpgradeGarageBtn != null) _bunkerUpgradeGarageBtn.clicked += HandleUpgradeGarage;
             if (_bunkerUnlockVehicleBtn != null) _bunkerUnlockVehicleBtn.clicked += HandleUnlockVehicle;
+            if (_crewResupplyButton != null) _crewResupplyButton.clicked += HandleCrewResupply;
+            if (_charRespecButton != null) _charRespecButton.clicked += HandleSkillRespec;
 
             _traderSelectHandlers.Clear();
             foreach (KeyValuePair<string, Button> pair in _traderSelectButtons)
@@ -914,6 +988,8 @@ namespace ZSE.Game.Runtime
             if (_bunkerUpgradeMedbayBtn != null) _bunkerUpgradeMedbayBtn.clicked -= HandleUpgradeMedbay;
             if (_bunkerUpgradeGarageBtn != null) _bunkerUpgradeGarageBtn.clicked -= HandleUpgradeGarage;
             if (_bunkerUnlockVehicleBtn != null) _bunkerUnlockVehicleBtn.clicked -= HandleUnlockVehicle;
+            if (_crewResupplyButton != null) _crewResupplyButton.clicked -= HandleCrewResupply;
+            if (_charRespecButton != null) _charRespecButton.clicked -= HandleSkillRespec;
 
             foreach (KeyValuePair<string, Action> pair in _traderSelectHandlers)
             {
@@ -1012,6 +1088,8 @@ namespace ZSE.Game.Runtime
             ApplyTexture(_slotFirearmIcon, iconPistolTexture);
             ApplyTexture(_bunkerVehicleIcon, iconVehiclePartsTexture != null ? iconVehiclePartsTexture : iconScrapTexture);
             ApplyTexture(_moddingWeaponPreview, iconPistolTexture);
+            ApplyTexture(_crewStockFoodIcon, iconFoodTexture != null ? iconFoodTexture : iconScrapTexture);
+            ApplyTexture(_crewStockWaterIcon, iconWaterTexture != null ? iconWaterTexture : iconScrapTexture);
         }
 
         private void HandleCreateProfile()
@@ -1121,6 +1199,18 @@ namespace ZSE.Game.Runtime
         {
             EmitClickFeedback();
             VehicleUnlockRequested?.Invoke();
+        }
+
+        private void HandleCrewResupply()
+        {
+            EmitClickFeedback();
+            CrewResupplyRequested?.Invoke();
+        }
+
+        private void HandleSkillRespec()
+        {
+            EmitClickFeedback();
+            SkillRespecRequested?.Invoke();
         }
 
         private void HandleToggleTimeOfDay()
@@ -2111,7 +2201,9 @@ namespace ZSE.Game.Runtime
             int credits = profile != null ? profile.Credits : (active != null ? active.Credits : 0);
             int xp = profile != null ? profile.Xp : (active != null ? active.Xp : 0);
             int playerLevel = bCfg.ComputePlayerLevel(xp);
-            int treatmentCost = bCfg.GetHubTreatmentCostCredits(medbayLevel, _hubTreatmentCostCredits);
+            CrewAndSkillsConfig csCfg = _crewAndSkillsConfig ?? CrewAndSkillsConfig.Default();
+            PlayerProgressionModifiers mods = SkillTreeSystem.ComputeModifiers(profile, csCfg);
+            int treatmentCost = bCfg.GetHubTreatmentCostCredits(medbayLevel, _hubTreatmentCostCredits, mods);
 
             if (_bunkerPlayerLevelPill != null)
             {
@@ -2150,7 +2242,7 @@ namespace ZSE.Game.Runtime
                 };
             }
             RenderBunkerUpgradeControls(
-                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Workbench, bCfg),
+                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Workbench, bCfg, mods),
                 _bunkerWorkbenchReq,
                 _bunkerUpgradeWorkbenchBtn,
                 iCfg);
@@ -2194,7 +2286,7 @@ namespace ZSE.Game.Runtime
                 _bunkerMedbayTreatButton.SetEnabled(infected && credits >= treatmentCost);
             }
             RenderBunkerUpgradeControls(
-                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Medbay, bCfg),
+                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Medbay, bCfg, mods),
                 _bunkerMedbayReq,
                 _bunkerUpgradeMedbayBtn,
                 iCfg);
@@ -2221,13 +2313,13 @@ namespace ZSE.Game.Runtime
                 };
             }
             RenderBunkerUpgradeControls(
-                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Garage, bCfg),
+                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Garage, bCfg, mods),
                 _bunkerGarageReq,
                 _bunkerUpgradeGarageBtn,
                 iCfg);
 
             // 4. Dedicated Vehicle Assembly & Unlock Panel
-            VehicleUnlockEvaluation vehEval = BunkerProgressionService.EvaluateVehicleUnlock(profile, bCfg);
+            VehicleUnlockEvaluation vehEval = BunkerProgressionService.EvaluateVehicleUnlock(profile, bCfg, mods);
             VehicleUnlockConfig vehCfg = bCfg.VehicleUnlock;
 
             if (_bunkerVehiclePanel != null)
@@ -2300,7 +2392,7 @@ namespace ZSE.Game.Runtime
 
                     AddRequirementChip(
                         _bunkerVehicleReqsList,
-                        string.Format(CultureInfo.InvariantCulture, "CREDITS: {0}/{1} CR", credits, vehCfg.CreditsCost),
+                        string.Format(CultureInfo.InvariantCulture, "CREDITS: {0}/{1} CR", credits, vehEval.EffectiveCreditsCost),
                         vehEval.MeetsCredits);
                 }
             }
@@ -2315,7 +2407,7 @@ namespace ZSE.Game.Runtime
                 else
                 {
                     _bunkerUnlockVehicleBtn.text = vehEval.CanUnlock
-                        ? string.Format(CultureInfo.InvariantCulture, "FREISCHALTEN ({0} CR)", vehCfg.CreditsCost)
+                        ? string.Format(CultureInfo.InvariantCulture, "FREISCHALTEN ({0} CR)", vehEval.EffectiveCreditsCost)
                         : "TEILE / GARAGE FEHLEN";
                     _bunkerUnlockVehicleBtn.SetEnabled(vehEval.CanUnlock);
                 }
@@ -2368,7 +2460,7 @@ namespace ZSE.Game.Runtime
                     tier.TargetLevel,
                     tier.RequiredPlayerLevel,
                     string.Join(" + ", matParts),
-                    tier.CreditsCost);
+                    eval.EffectiveCreditsCost);
             }
 
             if (upgradeButton != null)
@@ -2382,7 +2474,7 @@ namespace ZSE.Game.Runtime
                 }
                 else if (eval.MeetsMaterialAndCreditsRequirement)
                 {
-                    upgradeButton.text = string.Format(CultureInfo.InvariantCulture, "AUSBAU ST. {0} ({1} CR + MAT.)", tier.TargetLevel, tier.CreditsCost);
+                    upgradeButton.text = string.Format(CultureInfo.InvariantCulture, "AUSBAU ST. {0} ({1} CR + MAT.)", tier.TargetLevel, eval.EffectiveCreditsCost);
                     upgradeButton.AddToClassList("station-upgrade-btn-ready");
                 }
                 else
@@ -2599,7 +2691,8 @@ namespace ZSE.Game.Runtime
                         ItemStack stack = stashStacks[i];
                         bool hasDef = iCfg.TryGetItem(stack.ItemId, out ItemDefinition def);
                         ItemCategory cat = hasDef ? def.Category : ItemCategory.Loot;
-                        int unitSellPrice = TraderService.ComputeSellTotalCredits(profile, activeTrader.TraderId, stack.ItemId, 1, tCfg, iCfg);
+                        PlayerProgressionModifiers tradeMods = SkillTreeSystem.ComputeModifiers(profile, _crewAndSkillsConfig ?? CrewAndSkillsConfig.Default());
+                        int unitSellPrice = TraderService.ComputeSellTotalCredits(profile, activeTrader.TraderId, stack.ItemId, 1, tCfg, iCfg, tradeMods);
                         int allSellPrice = unitSellPrice * stack.Quantity;
                         bool preferred = hasDef && activeTrader.PrefersItem(def);
 
@@ -2881,27 +2974,323 @@ namespace ZSE.Game.Runtime
 
         private void RenderCrewView()
         {
-            ProfileSaveRecord active = _catalog != null ? _catalog.ActiveProfile : null;
-            int crewCount = active != null ? Math.Max(1, active.CrewCount) : 1;
+            CrewAndSkillsConfig csCfg = _crewAndSkillsConfig ?? CrewAndSkillsConfig.Default();
+            PlayerProfileState profile = _session != null ? _session.Profile : null;
+            int activeCount = profile != null ? profile.RecruitedCrewCount : 0;
+            int maxSlots = csCfg.Crew.MaxActiveSlots;
+            CrewSupplyStatus supplyStatus = CrewSystem.GetSupplyStatus(profile);
+            CrewUpkeepRequirement upkeep = CrewSystem.ComputeUpkeepRequirement(profile, csCfg);
+            int foodStock = profile != null ? profile.Stash.GetCount(csCfg.Crew.FoodItemId) : 0;
+            int waterStock = profile != null ? profile.Stash.GetCount(csCfg.Crew.WaterItemId) : 0;
+
             if (_crewCountPill != null)
             {
-                _crewCountPill.text = string.Format(CultureInfo.InvariantCulture, "AKTIVE CREW: {0} / 4", crewCount);
+                _crewCountPill.text = string.Format(CultureInfo.InvariantCulture, "AKTIVE CREW: {0} / {1}", activeCount, maxSlots);
             }
+
+            if (_crewSupplyStatusPill != null)
+            {
+                _crewSupplyStatusPill.RemoveFromClassList("micro-pill-moss");
+                _crewSupplyStatusPill.RemoveFromClassList("micro-pill-danger");
+                _crewSupplyStatusPill.RemoveFromClassList("micro-pill-amber");
+                if (supplyStatus == CrewSupplyStatus.Supplied)
+                {
+                    _crewSupplyStatusPill.text = "STATUS: VERSORGT";
+                    _crewSupplyStatusPill.AddToClassList("micro-pill-moss");
+                }
+                else if (supplyStatus == CrewSupplyStatus.Undersupplied)
+                {
+                    _crewSupplyStatusPill.text = "STATUS: UNTERVERSORGT";
+                    _crewSupplyStatusPill.AddToClassList("micro-pill-danger");
+                }
+                else
+                {
+                    _crewSupplyStatusPill.text = "KEINE CREW AKTIV";
+                }
+            }
+
+            if (_crewUpkeepPill != null)
+            {
+                _crewUpkeepPill.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "BEDARF: {0} KONS. · {1} WASSER / RAID",
+                    upkeep.FoodCount,
+                    upkeep.WaterCount);
+            }
+
+            if (_crewSupplyStrip != null)
+            {
+                _crewSupplyStrip.RemoveFromClassList("crew-supply-strip-warn");
+                if (supplyStatus == CrewSupplyStatus.Undersupplied)
+                {
+                    _crewSupplyStrip.AddToClassList("crew-supply-strip-warn");
+                }
+            }
+
+            if (_crewStockFoodValue != null)
+            {
+                _crewStockFoodValue.text = string.Format(CultureInfo.InvariantCulture, "Konserven: {0} (Bedarf: {1})", foodStock, upkeep.FoodCount);
+            }
+
+            if (_crewStockWaterValue != null)
+            {
+                _crewStockWaterValue.text = string.Format(CultureInfo.InvariantCulture, "Wasser: {0} (Bedarf: {1})", waterStock, upkeep.WaterCount);
+            }
+
+            SetVisible(_crewCookSavingsPill, upkeep.CookFoodSavings > 0);
+            if (_crewCookSavingsPill != null && upkeep.CookFoodSavings > 0)
+            {
+                _crewCookSavingsPill.text = string.Format(CultureInfo.InvariantCulture, "KOCH-EFFIZIENZ: -{0} KONSERVE / RAID", upkeep.CookFoodSavings);
+            }
+
+            bool isUndersupplied = supplyStatus == CrewSupplyStatus.Undersupplied;
+            SetVisible(_crewResupplyButton, isUndersupplied);
+            if (_crewResupplyButton != null && isUndersupplied)
+            {
+                bool canResupply = CrewSystem.CanResupplyCrew(profile, csCfg, out _, out _);
+                _crewResupplyButton.SetEnabled(canResupply);
+                _crewResupplyButton.text = canResupply
+                    ? string.Format(CultureInfo.InvariantCulture, "NACHVERSORGEN ({0}K/{1}W)", upkeep.FoodCount, upkeep.WaterCount)
+                    : "VORRÄTE FEHLEN";
+            }
+
+            string feedbackMsg = isUndersupplied && !_crewFeedbackIsWarning
+                ? "WARNUNG: CREW UNTERVERSORGT! Alle Crew-Boni sind pausiert. Nachversorgen aus dem Stash reaktiviert alle Boni sofort."
+                : _crewFeedbackMessage;
+            bool feedbackWarn = _crewFeedbackIsWarning || isUndersupplied;
+            RenderFeedbackBanner(_crewFeedbackBanner, _crewFeedbackText, feedbackMsg, feedbackWarn);
+
+            if (_crewRolesRowTop == null || _crewRolesRowBottom == null)
+            {
+                return;
+            }
+
+            _crewRolesRowTop.Clear();
+            _crewRolesRowBottom.Clear();
+
+            IReadOnlyList<CrewRoleDefinition> roles = csCfg.Crew.Roles;
+            for (int i = 0; i < roles.Count; i++)
+            {
+                CrewRoleDefinition role = roles[i];
+                bool hired = profile != null && profile.HasCrewRole(role.RoleId);
+                CrewFailureReason hireFail = CrewFailureReason.None;
+                bool canHire = !hired && CrewSystem.CanHireRole(profile, role.RoleId, csCfg, out hireFail, out _);
+                bool isTopRow = i < 3;
+                bool isLastInRow = (i == 2);
+
+                var card = new VisualElement();
+                card.name = "crew-card-" + role.RoleId;
+                card.AddToClassList("crew-card-live");
+                if (isLastInRow) card.AddToClassList("crew-card-last");
+
+                if (hired)
+                {
+                    card.AddToClassList(isUndersupplied ? "crew-card-undersupplied" : "crew-card-supplied");
+                }
+
+                var topBlock = new VisualElement();
+                var headerRow = new VisualElement();
+                headerRow.AddToClassList("module-card-top");
+
+                var titleStack = new VisualElement();
+                var roleEyebrow = new Label(role.RoleTitle.ToUpperInvariant());
+                roleEyebrow.AddToClassList("crew-role-eyebrow");
+                var nameLabel = new Label(role.DisplayName);
+                nameLabel.AddToClassList("crew-role-name");
+                titleStack.Add(roleEyebrow);
+                titleStack.Add(nameLabel);
+
+                var statusPill = new Label();
+                statusPill.name = "crew-status-" + role.RoleId;
+                statusPill.AddToClassList("status-pill");
+                statusPill.AddToClassList("status-pill-last");
+                if (hired && !isUndersupplied)
+                {
+                    statusPill.text = "AKTIV · VERSORGT";
+                    statusPill.AddToClassList("pill-ready");
+                }
+                else if (hired)
+                {
+                    statusPill.text = "UNTERVERSORGT";
+                    statusPill.AddToClassList("pill-vehicle");
+                }
+                else
+                {
+                    statusPill.text = "VERFÜGBAR";
+                    statusPill.AddToClassList("pill-upcoming");
+                }
+
+                headerRow.Add(titleStack);
+                headerRow.Add(statusPill);
+                topBlock.Add(headerRow);
+
+                var descLabel = new Label(role.Description);
+                descLabel.AddToClassList("crew-role-desc");
+                topBlock.Add(descLabel);
+
+                var bonusLabel = new Label(
+                    hired && isUndersupplied
+                        ? "PAUSIERT: " + role.BonusSummaryDe
+                        : "BONUS: " + role.BonusSummaryDe);
+                bonusLabel.AddToClassList("crew-role-bonus");
+                if (hired && isUndersupplied)
+                {
+                    bonusLabel.AddToClassList("crew-role-bonus-paused");
+                }
+                topBlock.Add(bonusLabel);
+
+                var footerRow = new VisualElement();
+                footerRow.AddToClassList("crew-card-actions");
+
+                var costLabel = new Label(role.GetUpkeepLabelDe().ToUpperInvariant());
+                costLabel.AddToClassList("crew-cost");
+                footerRow.Add(costLabel);
+
+                string capturedRoleId = role.RoleId;
+                if (hired)
+                {
+                    var dismissBtn = new Button(() =>
+                    {
+                        EmitClickFeedback();
+                        CrewDismissRequested?.Invoke(capturedRoleId);
+                    });
+                    dismissBtn.name = "crew-dismiss-" + role.RoleId;
+                    dismissBtn.text = "ENTLASSEN";
+                    dismissBtn.AddToClassList("ghost-button");
+                    dismissBtn.AddToClassList("crew-action-btn");
+                    footerRow.Add(dismissBtn);
+                }
+                else
+                {
+                    var hireBtn = new Button(() =>
+                    {
+                        EmitClickFeedback();
+                        CrewHireRequested?.Invoke(capturedRoleId);
+                    });
+                    hireBtn.name = "crew-hire-" + role.RoleId;
+                    hireBtn.AddToClassList("secondary-button");
+                    hireBtn.AddToClassList("crew-action-btn");
+                    if (canHire)
+                    {
+                        hireBtn.text = string.Format(CultureInfo.InvariantCulture, "REKRUTIEREN ({0} CR)", role.HireCostCredits);
+                        hireBtn.AddToClassList("station-upgrade-btn-ready");
+                    }
+                    else if (hireFail == CrewFailureReason.CrewFull)
+                    {
+                        hireBtn.text = "PLÄTZE VOLL (4/4)";
+                    }
+                    else
+                    {
+                        hireBtn.text = string.Format(CultureInfo.InvariantCulture, "BENÖTIGT {0} CR", role.HireCostCredits);
+                    }
+                    hireBtn.SetEnabled(canHire);
+                    footerRow.Add(hireBtn);
+                }
+
+                card.Add(topBlock);
+                card.Add(footerRow);
+
+                if (isTopRow)
+                {
+                    _crewRolesRowTop.Add(card);
+                }
+                else
+                {
+                    _crewRolesRowBottom.Add(card);
+                }
+            }
+
+            // 6th Slot in 3x2 grid: Active Crew Bonuses & Supply Protocol Summary
+            var summaryCard = new VisualElement();
+            summaryCard.name = "crew-summary-card";
+            summaryCard.AddToClassList("crew-card-live");
+            summaryCard.AddToClassList("crew-card-summary");
+            summaryCard.AddToClassList("crew-card-last");
+
+            var sumHeader = new VisualElement();
+            sumHeader.AddToClassList("module-card-top");
+            var sumTitleStack = new VisualElement();
+            var sumEye = new Label("BUNKER-PROTOKOLL // LIVE");
+            sumEye.AddToClassList("crew-role-eyebrow");
+            var sumTitle = new Label("AKTIVE CREW-BONI");
+            sumTitle.AddToClassList("crew-role-name");
+            sumTitleStack.Add(sumEye);
+            sumTitleStack.Add(sumTitle);
+
+            var sumPill = new Label();
+            sumPill.AddToClassList("status-pill");
+            sumPill.AddToClassList("status-pill-last");
+            if (supplyStatus == CrewSupplyStatus.Supplied)
+            {
+                sumPill.text = "BONI AKTIV";
+                sumPill.AddToClassList("pill-ready");
+            }
+            else if (supplyStatus == CrewSupplyStatus.Undersupplied)
+            {
+                sumPill.text = "PAUSIERT";
+                sumPill.AddToClassList("pill-vehicle");
+            }
+            else
+            {
+                sumPill.text = "INAKTIV";
+                sumPill.AddToClassList("pill-upcoming");
+            }
+
+            sumHeader.Add(sumTitleStack);
+            sumHeader.Add(sumPill);
+            summaryCard.Add(sumHeader);
+
+            var sumList = new VisualElement();
+            sumList.AddToClassList("crew-summary-list");
+            if (activeCount == 0)
+            {
+                var emptyLine = new Label("Noch keine Spezialisten rekrutiert. Rekrutierte NPCs bleiben dauerhaft im Bunker (kein Permadeath) und unterstützen dich im Hub & Raid.");
+                emptyLine.AddToClassList("crew-role-desc");
+                sumList.Add(emptyLine);
+            }
+            else if (isUndersupplied)
+            {
+                var warnLine = new Label("Alle Crew-Boni pausiert! Deine Spezialisten bleiben im Bunker — klicke oben auf NACHVERSORGEN, sobald genug Konserven & Wasser im Stash sind.");
+                warnLine.AddToClassList("crew-summary-line");
+                warnLine.AddToClassList("crew-summary-line-warn");
+                sumList.Add(warnLine);
+            }
+            else
+            {
+                for (int i = 0; i < roles.Count; i++)
+                {
+                    if (profile != null && profile.HasCrewRole(roles[i].RoleId))
+                    {
+                        var line = new Label(string.Format(CultureInfo.InvariantCulture, "• {0}: {1}", roles[i].RoleTitle, roles[i].BonusSummaryDe));
+                        line.AddToClassList("crew-summary-line");
+                        sumList.Add(line);
+                    }
+                }
+            }
+
+            summaryCard.Add(sumList);
+            var sumFoot = new Label("MAX. 4 PLÄTZE · VERBRAUCH NACH JEDEM RAID");
+            sumFoot.AddToClassList("crew-cost");
+            summaryCard.Add(sumFoot);
+            _crewRolesRowBottom.Add(summaryCard);
         }
 
         private void RenderCharacterView()
         {
+            CrewAndSkillsConfig csCfg = _crewAndSkillsConfig ?? CrewAndSkillsConfig.Default();
             ProfileSaveRecord active = _catalog != null ? _catalog.ActiveProfile : null;
+            PlayerProfileState profile = _session != null ? _session.Profile : null;
             string displayName = active != null ? active.DisplayName : "Überlebender";
-            int xp = _session != null ? _session.Profile.Xp : (active != null ? active.Xp : 0);
-            int raids = _session != null ? _session.Profile.RaidsCompleted : (active != null ? active.RaidsCompleted : 0);
-            int extracted = _session != null ? _session.Profile.RaidsExtracted : (active != null ? active.RaidsExtracted : 0);
-            int died = _session != null ? _session.Profile.RaidsDied : (active != null ? active.RaidsDied : 0);
+            int xp = profile != null ? profile.Xp : (active != null ? active.Xp : 0);
+            int raids = profile != null ? profile.RaidsCompleted : (active != null ? active.RaidsCompleted : 0);
+            int extracted = profile != null ? profile.RaidsExtracted : (active != null ? active.RaidsExtracted : 0);
+            int died = profile != null ? profile.RaidsDied : (active != null ? active.RaidsDied : 0);
             bool infected = IsCurrentlyInfected();
 
-            int level = (xp / XpPerLevel) + 1;
-            int xpIntoLevel = xp % XpPerLevel;
-            float xpPercent = (xpIntoLevel / (float)XpPerLevel) * 100f;
+            int xpStep = csCfg.XpPerPlayerLevel > 0 ? csCfg.XpPerPlayerLevel : XpPerLevel;
+            int level = csCfg.ComputePlayerLevel(xp);
+            int xpIntoLevel = xp % xpStep;
+            float xpPercent = (xpIntoLevel / (float)xpStep) * 100f;
 
             if (_charProfileName != null) _charProfileName.text = displayName.ToUpperInvariant();
             if (_charLevelLabel != null)
@@ -2911,7 +3300,7 @@ namespace ZSE.Game.Runtime
 
             if (_charXpDetail != null)
             {
-                _charXpDetail.text = string.Format(CultureInfo.InvariantCulture, "{0} / {1} XP", xpIntoLevel, XpPerLevel);
+                _charXpDetail.text = string.Format(CultureInfo.InvariantCulture, "{0} / {1} XP", xpIntoLevel, xpStep);
             }
 
             if (_charXpBarFill != null)
@@ -2935,6 +3324,176 @@ namespace ZSE.Game.Runtime
                 _charSurvivalRateValue.text = raids > 0
                     ? string.Format(CultureInfo.InvariantCulture, "{0:0}%", ((float)extracted / raids) * 100f)
                     : "—";
+            }
+
+            SkillPointSummary sp = SkillTreeSystem.ComputeSkillPoints(profile, csCfg);
+            PlayerProgressionModifiers mods = SkillTreeSystem.ComputeModifiers(profile, csCfg);
+
+            if (_charSkillPointsPill != null)
+            {
+                _charSkillPointsPill.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "FREIE PUNKTE: {0} ({1} VERTEILT)",
+                    sp.AvailablePoints,
+                    sp.SpentPoints);
+            }
+
+            if (_charRespecButton != null)
+            {
+                bool canRespec = SkillTreeSystem.CanRespecSkills(profile, csCfg, out _, out _);
+                _charRespecButton.text = string.Format(CultureInfo.InvariantCulture, "ZURÜCKSETZEN ({0} CR)", csCfg.RespecCostCredits);
+                _charRespecButton.SetEnabled(canRespec);
+            }
+
+            RenderFeedbackBanner(_charFeedbackBanner, _charFeedbackText, _characterFeedbackMessage, _characterFeedbackIsWarning);
+
+            // Live Combined Active Bonuses (Crew + Skills) on Left Dossier
+            if (_charCrewBonusBadge != null)
+            {
+                CrewSupplyStatus crewStatus = CrewSystem.GetSupplyStatus(profile);
+                _charCrewBonusBadge.RemoveFromClassList("pill-ready");
+                _charCrewBonusBadge.RemoveFromClassList("pill-vehicle");
+                _charCrewBonusBadge.RemoveFromClassList("pill-upcoming");
+                if (crewStatus == CrewSupplyStatus.Supplied)
+                {
+                    _charCrewBonusBadge.text = string.Format(CultureInfo.InvariantCulture, "CREW: {0} VERSORGT", mods.ActiveSuppliedCrewCount);
+                    _charCrewBonusBadge.AddToClassList("pill-ready");
+                }
+                else if (crewStatus == CrewSupplyStatus.Undersupplied)
+                {
+                    _charCrewBonusBadge.text = "CREW: PAUSIERT";
+                    _charCrewBonusBadge.AddToClassList("pill-vehicle");
+                }
+                else
+                {
+                    _charCrewBonusBadge.text = "CREW: 0 AKTIV";
+                    _charCrewBonusBadge.AddToClassList("pill-upcoming");
+                }
+            }
+
+            if (_charActiveBonusesList != null)
+            {
+                _charActiveBonusesList.Clear();
+                List<string> bonusLines = mods.BuildActiveBonusSummaryLinesDe();
+                if (bonusLines.Count == 0)
+                {
+                    var noneLbl = new Label("Noch keine aktiven Boni. Verteile Skillpunkte rechts oder rekrutiere Crew-Spezialisten im Tab CREW.");
+                    noneLbl.AddToClassList("empty-hint");
+                    _charActiveBonusesList.Add(noneLbl);
+                }
+                else
+                {
+                    for (int i = 0; i < bonusLines.Count; i++)
+                    {
+                        var row = new VisualElement();
+                        row.AddToClassList("char-bonus-row");
+                        var lbl = new Label(bonusLines[i]);
+                        lbl.AddToClassList("char-bonus-text");
+                        row.Add(lbl);
+                        _charActiveBonusesList.Add(row);
+                    }
+                }
+            }
+
+            // Populate all 3 Skilltree Disciplines dynamically
+            RenderSkillBranch(_skillBranchStealth, SkillDiscipline.StealthAndSurvival, profile, csCfg);
+            RenderSkillBranch(_skillBranchCombat, SkillDiscipline.CombatAndWeapons, profile, csCfg);
+            RenderSkillBranch(_skillBranchTech, SkillDiscipline.ScavengingAndTech, profile, csCfg);
+        }
+
+        private void RenderSkillBranch(
+            VisualElement container,
+            SkillDiscipline discipline,
+            PlayerProfileState profile,
+            CrewAndSkillsConfig csCfg)
+        {
+            if (container == null)
+            {
+                return;
+            }
+
+            container.Clear();
+            List<SkillDefinition> skills = csCfg.GetSkillsByDiscipline(discipline);
+            for (int i = 0; i < skills.Count; i++)
+            {
+                SkillDefinition skill = skills[i];
+                int rank = profile != null ? Math.Clamp(profile.GetSkillRank(skill.SkillId), 0, skill.MaxRank) : 0;
+                bool isMax = rank >= skill.MaxRank;
+                bool canLearn = SkillTreeSystem.CanAllocateSkill(profile, skill.SkillId, csCfg, out _, out _);
+
+                var node = new VisualElement();
+                node.name = "skill-node-" + skill.SkillId;
+                node.AddToClassList("skill-node-live");
+                if (i == skills.Count - 1) node.AddToClassList("skill-node-last");
+                if (isMax) node.AddToClassList("skill-node-maxed");
+                else if (rank > 0) node.AddToClassList("skill-node-invested");
+
+                var topBlock = new VisualElement();
+                var topRow = new VisualElement();
+                topRow.AddToClassList("skill-node-top");
+
+                var titleLbl = new Label(skill.DisplayName);
+                titleLbl.AddToClassList("skill-title");
+
+                var rankLbl = new Label(string.Format(CultureInfo.InvariantCulture, "{0}/{1}", rank, skill.MaxRank));
+                rankLbl.name = "skill-rank-" + skill.SkillId;
+                rankLbl.AddToClassList("skill-rank");
+
+                topRow.Add(titleLbl);
+                topRow.Add(rankLbl);
+                topBlock.Add(topRow);
+
+                // Visual rank progress bars
+                var bars = new VisualElement();
+                bars.AddToClassList("skill-rank-bars");
+                for (int r = 0; r < skill.MaxRank; r++)
+                {
+                    var seg = new VisualElement();
+                    seg.AddToClassList("skill-rank-seg");
+                    if (r == skill.MaxRank - 1) seg.AddToClassList("skill-rank-seg-last");
+                    if (r < rank)
+                    {
+                        seg.AddToClassList(isMax ? "skill-rank-seg-max" : "skill-rank-seg-on");
+                    }
+                    bars.Add(seg);
+                }
+                topBlock.Add(bars);
+
+                var descLbl = new Label(skill.Description);
+                descLbl.AddToClassList("skill-desc");
+                topBlock.Add(descLbl);
+
+                var effectLbl = new Label(skill.EffectPerRankDe);
+                effectLbl.AddToClassList("skill-effect-meta");
+                topBlock.Add(effectLbl);
+
+                string capturedSkillId = skill.SkillId;
+                var learnBtn = new Button(() =>
+                {
+                    EmitClickFeedback();
+                    SkillAllocateRequested?.Invoke(capturedSkillId);
+                });
+                learnBtn.name = "skill-learn-" + skill.SkillId;
+                learnBtn.AddToClassList("secondary-button");
+                learnBtn.AddToClassList("skill-learn-btn");
+                if (isMax)
+                {
+                    learnBtn.text = string.Format(CultureInfo.InvariantCulture, "MAX ({0}/{0})", skill.MaxRank);
+                }
+                else if (canLearn)
+                {
+                    learnBtn.text = string.Format(CultureInfo.InvariantCulture, "+ LERNEN (RANG {0})", rank + 1);
+                    learnBtn.AddToClassList("station-upgrade-btn-ready");
+                }
+                else
+                {
+                    learnBtn.text = "KEINE SKILLPUNKTE";
+                }
+                learnBtn.SetEnabled(canLearn);
+
+                node.Add(topBlock);
+                node.Add(learnBtn);
+                container.Add(node);
             }
         }
 

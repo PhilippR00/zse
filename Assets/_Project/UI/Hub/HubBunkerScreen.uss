@@ -4283,3 +4283,358 @@
     background-color: rgba(55, 70, 54, 0.85);
     color: #D7EED5;
 }
+
+/* ============================================================================
+   MILESTONE 3.5: HUB ECONOMY II (INTERACTIVE NPC CREW & CHARACTER SKILLTREE)
+   ============================================================================ */
+
+.crew-supply-strip {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    background-color: rgba(14, 20, 26, 0.82);
+    border-top-width: 1px;
+    border-right-width: 1px;
+    border-bottom-width: 1px;
+    border-left-width: 3px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-amber);
+    border-top-left-radius: var(--zse-radius-sm);
+    border-top-right-radius: var(--zse-radius-sm);
+    border-bottom-left-radius: var(--zse-radius-sm);
+    border-bottom-right-radius: var(--zse-radius-sm);
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.crew-supply-strip-warn {
+    border-left-color: var(--zse-red);
+    background-color: rgba(74, 24, 20, 0.45);
+}
+
+.crew-stock-group {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.crew-stock-heading {
+    margin-right: 10px;
+}
+
+.crew-stock-chip {
+    flex-direction: row;
+    align-items: center;
+    background-color: rgba(24, 32, 40, 0.90);
+    border-top-width: 1px;
+    border-right-width: 1px;
+    border-bottom-width: 1px;
+    border-left-width: 1px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-hairline);
+    border-top-left-radius: var(--zse-radius-sm);
+    border-top-right-radius: var(--zse-radius-sm);
+    border-bottom-left-radius: var(--zse-radius-sm);
+    border-bottom-right-radius: var(--zse-radius-sm);
+    padding-left: 7px;
+    padding-right: 10px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+    margin-right: 8px;
+}
+
+.crew-stock-icon {
+    width: 22px;
+    height: 22px;
+    margin-right: 6px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.crew-stock-val {
+    color: var(--zse-text-primary);
+    font-size: 12px;
+    -unity-font-style: bold;
+}
+
+.crew-resupply-btn {
+    height: 32px;
+    min-width: 170px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding-left: 12px;
+    padding-right: 12px;
+    flex-shrink: 0;
+}
+
+.crew-live-row {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-bottom: 10px;
+}
+
+.crew-card-live {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 10px;
+    background-color: var(--zse-card-bg);
+    border-top-width: 1px;
+    border-right-width: 1px;
+    border-bottom-width: 1px;
+    border-left-width: 3px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-plaster);
+    border-top-left-radius: var(--zse-radius-sm);
+    border-top-right-radius: var(--zse-radius-sm);
+    border-bottom-left-radius: var(--zse-radius-sm);
+    border-bottom-right-radius: var(--zse-radius-sm);
+    padding-left: 14px;
+    padding-right: 14px;
+    padding-top: 11px;
+    padding-bottom: 11px;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.crew-card-supplied {
+    border-left-color: var(--zse-moss-bright);
+    border-top-color: rgba(110, 161, 107, 0.35);
+    background-color: rgba(29, 41, 34, 0.84);
+}
+
+.crew-card-undersupplied {
+    border-left-color: var(--zse-red);
+    border-top-color: rgba(199, 56, 43, 0.45);
+    background-color: rgba(54, 26, 24, 0.78);
+}
+
+.crew-card-summary {
+    border-left-color: var(--zse-amber);
+    background-color: rgba(16, 22, 29, 0.86);
+}
+
+.crew-role-eyebrow {
+    color: var(--zse-amber);
+    font-size: 10px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+}
+
+.crew-role-name {
+    color: var(--zse-text-primary);
+    font-size: 15px;
+    -unity-font-style: bold;
+    margin-top: 1px;
+}
+
+.crew-role-desc {
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    white-space: normal;
+    margin-top: 6px;
+    margin-bottom: 6px;
+}
+
+.crew-role-bonus {
+    color: var(--zse-moss-bright);
+    font-size: 11px;
+    -unity-font-style: bold;
+    white-space: normal;
+    margin-bottom: 8px;
+}
+
+.crew-role-bonus-paused {
+    color: var(--zse-red-soft);
+}
+
+.crew-card-actions {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 8px;
+    border-top-width: 1px;
+    border-top-color: var(--zse-hairline);
+}
+
+.crew-action-btn {
+    height: 30px;
+    min-width: 138px;
+    font-size: 10px;
+    letter-spacing: 0.9px;
+    padding-left: 10px;
+    padding-right: 10px;
+}
+
+.crew-summary-list {
+    flex-direction: column;
+    flex-grow: 1;
+    margin-top: 4px;
+}
+
+.crew-summary-line {
+    color: #D7EED5;
+    font-size: 11px;
+    -unity-font-style: bold;
+    margin-bottom: 4px;
+    white-space: normal;
+}
+
+.crew-summary-line-warn {
+    color: var(--zse-red-soft);
+}
+
+/* --- TAB 7: INTERACTIVE CHARACTER SKILLTREE & ACTIVE BONUSES --- */
+
+.char-bonuses-box {
+    flex-direction: column;
+    min-height: 0;
+}
+
+.char-bonuses-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    flex-shrink: 0;
+}
+
+.char-bonuses-scroll {
+    flex-grow: 1;
+    min-height: 80px;
+    margin-bottom: 8px;
+}
+
+.char-bonuses-list {
+    flex-direction: column;
+    padding-right: 4px;
+}
+
+.char-bonus-row {
+    background-color: rgba(24, 34, 42, 0.85);
+    border-left-width: 2px;
+    border-left-color: var(--zse-moss-bright);
+    padding-left: 8px;
+    padding-right: 8px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    margin-bottom: 5px;
+}
+
+.char-bonus-text {
+    color: #D7EED5;
+    font-size: 11px;
+    -unity-font-style: bold;
+    white-space: normal;
+}
+
+.char-origin-strip {
+    padding-top: 8px;
+    border-top-width: 1px;
+    border-top-color: var(--zse-hairline);
+    flex-shrink: 0;
+}
+
+.char-respec-btn {
+    height: 28px;
+    font-size: 10px;
+    letter-spacing: 0.8px;
+    padding-left: 10px;
+    padding-right: 10px;
+    margin-left: 8px;
+}
+
+.skill-branch-nodes {
+    flex-direction: column;
+    flex-grow: 1;
+}
+
+.skill-node-live {
+    flex-grow: 1;
+    flex-basis: 0;
+    background-color: var(--zse-card-bg);
+    border-top-width: 1px;
+    border-right-width: 1px;
+    border-bottom-width: 1px;
+    border-left-width: 3px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-hairline-strong);
+    border-top-left-radius: var(--zse-radius-sm);
+    border-top-right-radius: var(--zse-radius-sm);
+    border-bottom-left-radius: var(--zse-radius-sm);
+    border-bottom-right-radius: var(--zse-radius-sm);
+    padding-left: 11px;
+    padding-right: 11px;
+    padding-top: 9px;
+    padding-bottom: 9px;
+    margin-bottom: 8px;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.skill-node-invested {
+    border-left-color: var(--zse-amber);
+    background-color: rgba(34, 41, 48, 0.90);
+}
+
+.skill-node-maxed {
+    border-left-color: var(--zse-moss-bright);
+    background-color: rgba(29, 43, 35, 0.88);
+}
+
+.skill-rank-bars {
+    flex-direction: row;
+    height: 5px;
+    margin-bottom: 6px;
+}
+
+.skill-rank-seg {
+    flex-grow: 1;
+    margin-right: 4px;
+    background-color: rgba(12, 17, 22, 0.90);
+    border-top-left-radius: 2px;
+    border-top-right-radius: 2px;
+    border-bottom-left-radius: 2px;
+    border-bottom-right-radius: 2px;
+}
+
+.skill-rank-seg-last {
+    margin-right: 0;
+}
+
+.skill-rank-seg-on {
+    background-color: var(--zse-amber);
+}
+
+.skill-rank-seg-max {
+    background-color: var(--zse-moss-bright);
+}
+
+.skill-effect-meta {
+    color: var(--zse-moss-bright);
+    font-size: 10px;
+    -unity-font-style: bold;
+    margin-top: 4px;
+    margin-bottom: 6px;
+    white-space: normal;
+}
+
+.skill-learn-btn {
+    height: 27px;
+    font-size: 10px;
+    letter-spacing: 0.9px;
+    padding-left: 8px;
+    padding-right: 8px;
+}

@@ -202,5 +202,34 @@ namespace ZSE.Tests.Headless
                 }
             }
         }
+
+        [Test]
+        public void CrewAndSkillsJson_DeserializesAndValidates()
+        {
+            string path = GetDataPath("crew_and_skills.json");
+            Assert.That(File.Exists(path), Is.True, $"Missing config file at {path}");
+
+            string json = File.ReadAllText(path);
+            var data = JsonSerializer.Deserialize<CrewAndSkillsConfigData>(json, JsonOptions);
+            Assert.That(data, Is.Not.Null);
+
+            var config = CrewAndSkillsConfig.FromData(data);
+            var itemsCfg = ItemsAndLoadoutsConfig.Default();
+            Assert.That(config.XpPerPlayerLevel, Is.EqualTo(500));
+            Assert.That(config.Crew.MaxActiveSlots, Is.EqualTo(4));
+            Assert.That(config.Crew.Roles.Count, Is.EqualTo(5));
+            Assert.That(itemsCfg.TryGetItem(config.Crew.FoodItemId, out _), Is.True);
+            Assert.That(itemsCfg.TryGetItem(config.Crew.WaterItemId, out _), Is.True);
+            Assert.That(config.Crew.FindById("crew_medic"), Is.Not.Null);
+            Assert.That(config.Crew.FindById("crew_weapons"), Is.Not.Null);
+            Assert.That(config.Crew.FindById("crew_armor"), Is.Not.Null);
+            Assert.That(config.Crew.FindById("crew_cook"), Is.Not.Null);
+            Assert.That(config.Crew.FindById("crew_mechanic"), Is.Not.Null);
+
+            Assert.That(config.Skills.Count, Is.EqualTo(9));
+            Assert.That(config.GetSkillsByDiscipline(SkillDiscipline.StealthAndSurvival).Count, Is.EqualTo(3));
+            Assert.That(config.GetSkillsByDiscipline(SkillDiscipline.CombatAndWeapons).Count, Is.EqualTo(3));
+            Assert.That(config.GetSkillsByDiscipline(SkillDiscipline.ScavengingAndTech).Count, Is.EqualTo(3));
+        }
     }
 }

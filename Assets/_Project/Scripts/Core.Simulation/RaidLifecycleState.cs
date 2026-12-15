@@ -337,6 +337,8 @@ namespace ZSE.Core.Simulation
     {
         private readonly ItemsAndLoadoutsConfig _config;
         private readonly Dictionary<string, int> _traderVolumes = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly HashSet<string> _recruitedCrewRoles = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _skillRanks = new Dictionary<string, int>(StringComparer.Ordinal);
 
         public int Credits { get; private set; }
         public int Xp { get; private set; }
@@ -354,6 +356,8 @@ namespace ZSE.Core.Simulation
         public int BunkerMedbayLevel { get; private set; } = 1;
         public int BunkerGarageLevel { get; private set; } = 0;
         public int CrewCount { get; private set; } = 1;
+        public int RecruitedCrewCount => _recruitedCrewRoles.Count;
+        public bool IsCrewUndersupplied { get; private set; }
         public InventoryContainer Stash { get; }
         public InventoryGrid StashGrid { get; private set; }
 
@@ -491,6 +495,133 @@ namespace ZSE.Core.Simulation
             }
 
             list.Sort((a, b) => string.Compare(a.TraderId, b.TraderId, StringComparison.Ordinal));
+            return list;
+        }
+
+        public bool HasCrewRole(string roleId)
+        {
+            return !string.IsNullOrWhiteSpace(roleId) && _recruitedCrewRoles.Contains(roleId.Trim());
+        }
+
+        public bool AddCrewRole(string roleId)
+        {
+            if (string.IsNullOrWhiteSpace(roleId))
+            {
+                return false;
+            }
+
+            if (_recruitedCrewRoles.Add(roleId.Trim()))
+            {
+                CrewCount = 1 + _recruitedCrewRoles.Count;
+                return true;
+            }
+
+            return false;
+        }
+
+        public bool RemoveCrewRole(string roleId)
+        {
+            if (string.IsNullOrWhiteSpace(roleId))
+            {
+                return false;
+            }
+
+            if (_recruitedCrewRoles.Remove(roleId.Trim()))
+            {
+                CrewCount = 1 + _recruitedCrewRoles.Count;
+                if (_recruitedCrewRoles.Count == 0)
+                {
+                    IsCrewUndersupplied = false;
+                }
+
+                return true;
+            }
+
+            return false;
+        }
+
+        public void SetCrewUndersupplied(bool undersupplied)
+        {
+            IsCrewUndersupplied = undersupplied && _recruitedCrewRoles.Count > 0;
+        }
+
+        public List<string> ExportRecruitedCrewRoles()
+        {
+            var list = new List<string>(_recruitedCrewRoles);
+            list.Sort(StringComparer.Ordinal);
+            return list;
+        }
+
+        public int GetSkillRank(string skillId)
+        {
+            if (string.IsNullOrWhiteSpace(skillId))
+            {
+                return 0;
+            }
+
+            return _skillRanks.TryGetValue(skillId.Trim(), out int rank) ? Math.Max(0, rank) : 0;
+        }
+
+        public void SetSkillRank(string skillId, int rank)
+        {
+            if (string.IsNullOrWhiteSpace(skillId))
+            {
+                return;
+            }
+
+            string key = skillId.Trim();
+            if (rank <= 0)
+            {
+                _skillRanks.Remove(key);
+            }
+            else
+            {
+                _skillRanks[key] = rank;
+            }
+        }
+
+        public void ClearAllSkillRanks()
+        {
+            _skillRanks.Clear();
+        }
+
+        public int GetTotalSpentSkillPoints(CrewAndSkillsConfig config = null)
+        {
+            int total = 0;
+            if (config != null)
+            {
+                for (int i = 0; i < config.Skills.Count; i++)
+                {
+                    SkillDefinition def = config.Skills[i];
+                    total += Math.Clamp(GetSkillRank(def.SkillId), 0, def.MaxRank);
+                }
+
+                return total;
+            }
+
+            foreach (KeyValuePair<string, int> pair in _skillRanks)
+            {
+                if (pair.Value > 0)
+                {
+                    total += pair.Value;
+                }
+            }
+
+            return total;
+        }
+
+        public List<SkillRankSaveData> ExportSkillRanks()
+        {
+            var list = new List<SkillRankSaveData>(_skillRanks.Count);
+            foreach (KeyValuePair<string, int> pair in _skillRanks)
+            {
+                if (!string.IsNullOrWhiteSpace(pair.Key) && pair.Value > 0)
+                {
+                    list.Add(new SkillRankSaveData(pair.Key, pair.Value));
+                }
+            }
+
+            list.Sort((a, b) => string.Compare(a.SkillId, b.SkillId, StringComparison.Ordinal));
             return list;
         }
 
@@ -715,6 +846,38 @@ namespace ZSE.Core.Simulation
                     }
                 }
             }
+
+            _recruitedCrewRoles.Clear();
+            if (record.RecruitedCrewRoles != null)
+            {
+                for (int i = 0; i < record.RecruitedCrewRoles.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(record.RecruitedCrewRoles[i]))
+                    {
+                        _recruitedCrewRoles.Add(record.RecruitedCrewRoles[i].Trim());
+                    }
+                }
+            }
+
+            if (_recruitedCrewRoles.Count > 0)
+            {
+                CrewCount = 1 + _recruitedCrewRoles.Count;
+            }
+
+            IsCrewUndersupplied = record.IsCrewUndersupplied && _recruitedCrewRoles.Count > 0;
+
+            _skillRanks.Clear();
+            if (record.SkillRanks != null)
+            {
+                for (int i = 0; i < record.SkillRanks.Count; i++)
+                {
+                    SkillRankSaveData sk = record.SkillRanks[i];
+                    if (!string.IsNullOrWhiteSpace(sk.SkillId) && sk.Rank > 0)
+                    {
+                        _skillRanks[sk.SkillId.Trim()] = sk.Rank;
+                    }
+                }
+            }
         }
     }
 
@@ -770,20 +933,34 @@ namespace ZSE.Core.Simulation
     public sealed class HubRaidSession
     {
         public ItemsAndLoadoutsConfig Config { get; }
+        public CrewAndSkillsConfig CrewAndSkillsConfig { get; private set; }
         public PlayerProfileState Profile { get; }
         public GameLoopPhase Phase { get; private set; }
         public ActiveRaidLoadout CurrentRaid { get; private set; }
         public RaidSummarySnapshot LastSummary { get; private set; }
+        public CrewUpkeepResult LastCrewUpkeep { get; private set; }
         public int RaidCounter { get; private set; }
 
-        public HubRaidSession(ItemsAndLoadoutsConfig config)
+        public HubRaidSession(ItemsAndLoadoutsConfig config, CrewAndSkillsConfig crewAndSkillsConfig = null)
         {
             Config = config ?? throw new ArgumentNullException(nameof(config));
+            CrewAndSkillsConfig = crewAndSkillsConfig ?? CrewAndSkillsConfig.Default();
             Profile = new PlayerProfileState(config);
             Phase = GameLoopPhase.Hub;
             CurrentRaid = null;
             LastSummary = null;
+            LastCrewUpkeep = null;
             RaidCounter = 0;
+        }
+
+        public void ConfigureCrewAndSkills(CrewAndSkillsConfig crewAndSkillsConfig)
+        {
+            CrewAndSkillsConfig = crewAndSkillsConfig ?? CrewAndSkillsConfig.Default();
+        }
+
+        public PlayerProgressionModifiers ComputeProgressionModifiers()
+        {
+            return SkillTreeSystem.ComputeModifiers(Profile, CrewAndSkillsConfig);
         }
 
         public void LoadProfileState(ProfileSaveRecord record)
@@ -988,15 +1165,20 @@ namespace ZSE.Core.Simulation
                 returnedMerged.TryAdd(secureItems[i].ItemId, secureItems[i].Quantity);
             }
 
-            int xpGained = Config.ExtractBaseXp +
-                           (CurrentRaid.FoundLootUnits * Config.XpPerLootItem) +
-                           (safeKills * Config.XpPerKill);
+            PlayerProgressionModifiers modifiers = ComputeProgressionModifiers();
+            int baseXpGained = Config.ExtractBaseXp +
+                               (CurrentRaid.FoundLootUnits * Config.XpPerLootItem) +
+                               (safeKills * Config.XpPerKill);
+            int xpGained = modifiers.RaidXpRewardMultiplier > 1.001f
+                ? (int)Math.Round(baseXpGained * modifiers.RaidXpRewardMultiplier, MidpointRounding.AwayFromZero)
+                : baseXpGained;
             int creditsGained = Config.ExtractBaseCredits;
 
             Profile.AddXp(xpGained);
             Profile.AddCredits(creditsGained);
             Profile.SetInfectedInHub(isInfected);
             Profile.RecordRaidResult(survived: true);
+            LastCrewUpkeep = CrewSystem.ConsumePostRaidUpkeep(Profile, CrewAndSkillsConfig);
 
             RaidOutcome outcome = isInfected ? RaidOutcome.ExtractedInfected : RaidOutcome.Extracted;
             LastSummary = new RaidSummarySnapshot(
@@ -1046,10 +1228,15 @@ namespace ZSE.Core.Simulation
             }
 
             // Existing XP stays and minimal raid XP from survival attempt/kills is still kept.
-            int xpGained = Config.DeathBaseXp + (safeKills * Config.XpPerKill);
+            PlayerProgressionModifiers modifiers = ComputeProgressionModifiers();
+            int baseXpGained = Config.DeathBaseXp + (safeKills * Config.XpPerKill);
+            int xpGained = modifiers.RaidXpRewardMultiplier > 1.001f
+                ? (int)Math.Round(baseXpGained * modifiers.RaidXpRewardMultiplier, MidpointRounding.AwayFromZero)
+                : baseXpGained;
             Profile.AddXp(xpGained);
             Profile.SetInfectedInHub(false);
             Profile.RecordRaidResult(survived: false);
+            LastCrewUpkeep = CrewSystem.ConsumePostRaidUpkeep(Profile, CrewAndSkillsConfig);
 
             LastSummary = new RaidSummarySnapshot(
                 deathOutcome,

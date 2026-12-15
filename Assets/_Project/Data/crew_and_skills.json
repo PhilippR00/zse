@@ -1,0 +1,172 @@
+{
+  "xpPerPlayerLevel": 500,
+  "startingSkillPointsAtLevel1": 1,
+  "skillPointsPerLevelUp": 1,
+  "respecCostCredits": 150,
+  "crew": {
+    "maxActiveSlots": 4,
+    "foodItemId": "loot_canned_food",
+    "waterItemId": "loot_water_bottle",
+    "roles": [
+      {
+        "roleId": "crew_medic",
+        "roleType": "Medic",
+        "displayName": "Dr. Lukas Weber",
+        "roleTitle": "Arzt",
+        "specialty": "Quarantäne-Medizin & Trauma-Stabilisierung",
+        "description": "Senkt Hub-Infektionsbehandlungskosten zusätzlich um 20 %, verstärkt Feld-Heilung im Raid (+15 %) und stabilisiert den Infektions-Countdown (+30 s).",
+        "bonusSummaryDe": "-20% Hub-Behandlung · +15% Heilung · +30s Infektions-Timer",
+        "hireCostCredits": 320,
+        "foodPerRaid": 1,
+        "waterPerRaid": 0,
+        "hubTreatmentCostDiscountRatio": 0.20,
+        "healAmountBonusRatio": 0.15,
+        "infectionTimerBonusSeconds": 30.0
+      },
+      {
+        "roleId": "crew_weapons",
+        "roleType": "WeaponSpecialist",
+        "displayName": "Klara Novak",
+        "roleTitle": "Waffenspezialist",
+        "specialty": "Ballistik, Nahkampf-Wartung & Nachlade-Drill",
+        "description": "Wartet Schuss- und Nahkampfwaffen zwischen Einsätzen: +10 % 9mm- & Brechstangen-Schaden sowie 10 % schnelleres Nachladen.",
+        "bonusSummaryDe": "+10% Waffen- & Nahkampfschaden · -10% Nachladezeit",
+        "hireCostCredits": 350,
+        "foodPerRaid": 0,
+        "waterPerRaid": 1,
+        "firearmDamageBonusRatio": 0.10,
+        "meleeDamageBonusRatio": 0.10,
+        "reloadSpeedBonusRatio": 0.10
+      },
+      {
+        "roleId": "crew_armor",
+        "roleType": "ArmorSpecialist",
+        "displayName": "Sven Richter",
+        "roleTitle": "Rüstungsspezialist",
+        "specialty": "Biss-Schutzplatten & Stichschutz-Polsterung",
+        "description": "Verstärkt Jacken- und Westen-Layer gegen Zombie-Bisse: -12 % erlittener Zombie-Schaden und -15 % Blutungs-Chance im Raid.",
+        "bonusSummaryDe": "-12% Zombie-Schaden · -15% Blutungs-Chance",
+        "hireCostCredits": 360,
+        "foodPerRaid": 1,
+        "waterPerRaid": 0,
+        "incomingDamageReductionRatio": 0.12,
+        "bleedChanceReduction": 0.15
+      },
+      {
+        "roleId": "crew_cook",
+        "roleType": "Cook",
+        "displayName": "Hannah Beck",
+        "roleTitle": "Koch",
+        "specialty": "Bunker-Küche & Einsatz-Rationierung",
+        "description": "Bereitet nährreiche Vor-Raid-Rationen zu (-15 % Hunger- & Durst-Abbau im Raid) und spart pro Raid 1 Konserve im Crew-Unterhalt.",
+        "bonusSummaryDe": "-15% Hunger/Durst im Raid · -1 Konserve Crew-Unterhalt",
+        "hireCostCredits": 280,
+        "foodPerRaid": 0,
+        "waterPerRaid": 1,
+        "hungerThirstDrainReductionRatio": 0.15,
+        "crewFoodRationSavings": 1
+      },
+      {
+        "roleId": "crew_mechanic",
+        "roleType": "Mechanic",
+        "displayName": "Marek Kowalski",
+        "roleTitle": "Mechaniker",
+        "specialty": "Technik-Verwertung, Werkbank & Fuhrpark",
+        "description": "Prüft geborgene Elektronik, Schrott & Fahrzeugteile für +15 % Händler-Ankaufswert und senkt Bunker-/Fahrzeug-Credit-Kosten um 10 %.",
+        "bonusSummaryDe": "+15% Technik/Schrott-Erlös · -10% Bunker-/KFZ-Kosten",
+        "hireCostCredits": 340,
+        "foodPerRaid": 1,
+        "waterPerRaid": 0,
+        "techAndLootSellPriceBonusRatio": 0.15,
+        "bunkerAndVehicleCostDiscountRatio": 0.10
+      }
+    ]
+  },
+  "skills": [
+    {
+      "skillId": "skill_silent_step",
+      "discipline": "StealthAndSurvival",
+      "displayName": "Lautloser Schritt",
+      "description": "Reduziert den Bewegungs-Lärmradius beim Gehen und Sprinten um 10 % pro Rang.",
+      "effectPerRankDe": "-10 % Bewegungs-Lärmradius / Rang",
+      "maxRank": 3,
+      "movementNoiseReductionPerRank": 0.10
+    },
+    {
+      "skillId": "skill_stamina_economy",
+      "discipline": "StealthAndSurvival",
+      "displayName": "Ausdauer-Ökonomie",
+      "description": "Senkt den Lauf- & Überlast-Stamina-Verbrauch beim Sprinten um 10 % pro Rang.",
+      "effectPerRankDe": "-10 % Lauf-/Überlast-Stamina / Rang",
+      "maxRank": 3,
+      "sprintStaminaReductionPerRank": 0.10
+    },
+    {
+      "skillId": "skill_infection_resistance",
+      "discipline": "StealthAndSurvival",
+      "displayName": "Infektions-Resistenz",
+      "description": "Verlängert den In-Raid-Infektions-Countdown nach einem Biss um +25 Sekunden pro Rang.",
+      "effectPerRankDe": "+25 s Infektions-Countdown / Rang",
+      "maxRank": 3,
+      "infectionTimerBonusSecondsPerRank": 25.0
+    },
+    {
+      "skillId": "skill_crowbar_impact",
+      "discipline": "CombatAndWeapons",
+      "displayName": "Brechstangen-Wucht",
+      "description": "Erhöht den Nahkampf-Schaden der Brechstange um +10 % pro Rang.",
+      "effectPerRankDe": "+10 % Nahkampf-Schaden / Rang",
+      "maxRank": 3,
+      "meleeDamageBonusPerRank": 0.10
+    },
+    {
+      "skillId": "skill_pistol_control",
+      "discipline": "CombatAndWeapons",
+      "displayName": "9mm-Rückstoßkontrolle",
+      "description": "Erhöht 9mm-Schaden um +8 % und verkürzt die Nachladezeit um 8 % pro Rang.",
+      "effectPerRankDe": "+8 % 9mm-Schaden · -8 % Nachladezeit / Rang",
+      "maxRank": 3,
+      "firearmDamageBonusPerRank": 0.08,
+      "reloadSpeedBonusPerRank": 0.08
+    },
+    {
+      "skillId": "skill_bow_precision",
+      "discipline": "CombatAndWeapons",
+      "displayName": "Bogen-Präzision",
+      "description": "Senkt den Arm-Stamina-Verbrauch pro Angriff um 10 % pro Rang (vorbereitet für Bogen in 3.6).",
+      "effectPerRankDe": "-10 % Arm-Stamina pro Angriff / Rang",
+      "maxRank": 3,
+      "armStaminaCostReductionPerRank": 0.10
+    },
+    {
+      "skillId": "skill_fast_scavenge",
+      "discipline": "ScavengingAndTech",
+      "displayName": "Schnelles Durchsuchen",
+      "description": "Erhöht Raid-XP-Ertrag um +10 % und verkürzt die Item-Anwendungszeit im Raid um 12 % pro Rang.",
+      "effectPerRankDe": "+10 % Raid-XP · -12 % Item-Anwendungszeit / Rang",
+      "maxRank": 3,
+      "raidXpBonusPerRank": 0.10,
+      "itemUseDurationReductionPerRank": 0.12
+    },
+    {
+      "skillId": "skill_field_repair",
+      "discipline": "ScavengingAndTech",
+      "displayName": "Feld-Reparatur",
+      "description": "Verstärkt Med-/Heilwirkung um +12 % und senkt die Blutungs-Chance bei Bissen um 6 % pro Rang.",
+      "effectPerRankDe": "+12 % Heilwirkung · -6 % Blutungs-Chance / Rang",
+      "maxRank": 3,
+      "healAmountBonusPerRank": 0.12,
+      "bleedChanceReductionPerRank": 0.06
+    },
+    {
+      "skillId": "skill_vehicle_mechanics",
+      "discipline": "ScavengingAndTech",
+      "displayName": "Fahrzeug-Mechanik",
+      "description": "Erhöht Händler-Verkaufserlöse um +6 % und senkt Bunker-/Fahrzeug-Credit-Kosten um 6 % pro Rang.",
+      "effectPerRankDe": "+6 % Händler-Erlös · -6 % Bunker-/KFZ-Kosten / Rang",
+      "maxRank": 3,
+      "traderSellPriceBonusPerRank": 0.06,
+      "bunkerAndVehicleCostDiscountPerRank": 0.06
+    }
+  ]
+}

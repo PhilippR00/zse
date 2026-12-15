@@ -215,6 +215,7 @@ namespace ZSE.Core.Simulation
         public float CurrentCarryWeightKg { get; private set; }
         public float CurrentSprintStaminaMultiplier { get; private set; } = 1.0f;
         public float CurrentMoveSpeedMultiplier { get; private set; } = 1.0f;
+        public PlayerProgressionModifiers ProgressionModifiers { get; private set; } = PlayerProgressionModifiers.Identity;
 
         public int EffectiveMaxHp { get; private set; } = 100;
         public float EffectiveMaxMoveStamina { get; private set; } = 100f;
@@ -288,6 +289,7 @@ namespace ZSE.Core.Simulation
             CurrentCarryWeightKg = 0f;
             CurrentSprintStaminaMultiplier = 1.0f;
             CurrentMoveSpeedMultiplier = 1.0f;
+            ProgressionModifiers = PlayerProgressionModifiers.Identity;
             EffectiveMaxHp = 100;
             EffectiveMaxMoveStamina = 100f;
             EffectiveMaxCombatStamina = 100f;
@@ -308,11 +310,17 @@ namespace ZSE.Core.Simulation
             }
         }
 
+        public void ApplyProgressionModifiers(PlayerProgressionModifiers modifiers)
+        {
+            ProgressionModifiers = modifiers ?? PlayerProgressionModifiers.Identity;
+        }
+
         public bool ApplyBiteBleedDeterministic(float? bleedChanceOverride = null)
         {
-            float chance = bleedChanceOverride.HasValue
+            float baseChance = bleedChanceOverride.HasValue
                 ? Math.Clamp(bleedChanceOverride.Value, 0f, 1f)
                 : Config.DefaultBiteBleedChance;
+            float chance = Math.Clamp(baseChance - ProgressionModifiers.BiteBleedChanceReduction, 0f, 1f);
             double roll = NextUnitDouble();
             return ApplyBiteBleedWithRoll(chance, roll);
         }
@@ -528,12 +536,13 @@ namespace ZSE.Core.Simulation
                 return ApplyItemEffectAndConsume(session, combat, infection, def, instanceId, fromSecureContainer);
             }
 
+            float effectiveDuration = def.UseDurationSeconds * ProgressionModifiers.ItemUseDurationMultiplier;
             IsUsingItem = true;
             UsingItemId = def.Id;
             UsingInstanceId = instanceId ?? string.Empty;
             UsingFromSecureContainer = fromSecureContainer;
-            UseDurationSeconds = def.UseDurationSeconds;
-            UseRemainingSeconds = def.UseDurationSeconds;
+            UseDurationSeconds = effectiveDuration;
+            UseRemainingSeconds = effectiveDuration;
             return new ItemUseResult(true, startedTimedUse: true, def.Id, $"{def.DisplayName} wird angewendet...");
         }
 
@@ -578,10 +587,11 @@ namespace ZSE.Core.Simulation
 
             if (!isDead)
             {
-                // 1) Hunger & Thirst deterministic decay
-                Hunger = Math.Max(0f, Hunger - (Config.HungerDrainPerSecond * dt));
+                // 1) Hunger & Thirst deterministic decay (scaled by Cook crew bonus when supplied)
+                float drainMul = ProgressionModifiers.HungerThirstDrainMultiplier;
+                Hunger = Math.Max(0f, Hunger - (Config.HungerDrainPerSecond * drainMul * dt));
                 float thirstMul = (combat != null && combat.IsSprinting) ? Config.SprintThirstDrainMultiplier : 1.0f;
-                Thirst = Math.Max(0f, Thirst - (Config.ThirstDrainPerSecond * thirstMul * dt));
+                Thirst = Math.Max(0f, Thirst - (Config.ThirstDrainPerSecond * thirstMul * drainMul * dt));
 
                 // 2) Active timed item application
                 if (IsUsingItem)
@@ -795,8 +805,11 @@ namespace ZSE.Core.Simulation
             int healed = 0;
             if (def.HealHp > 0 && combat != null && !combat.IsDead)
             {
+                int effectiveHeal = ProgressionModifiers.HealAmountMultiplier > 1.001f
+                    ? Math.Max(1, (int)Math.Round(def.HealHp * ProgressionModifiers.HealAmountMultiplier, MidpointRounding.AwayFromZero))
+                    : def.HealHp;
                 int hpBefore = combat.CurrentHp;
-                combat.Heal(def.HealHp);
+                combat.Heal(effectiveHeal);
                 healed = combat.CurrentHp - hpBefore;
             }
 

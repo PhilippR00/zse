@@ -198,5 +198,24 @@ namespace ZSE.Game.Runtime
                 return BunkerAndCraftingConfig.Default();
             }
         }
+
+        public static CrewAndSkillsConfig LoadCrewAndSkills(TextAsset configAsset)
+        {
+            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
+            {
+                return CrewAndSkillsConfig.Default();
+            }
+
+            try
+            {
+                CrewAndSkillsConfigData data = JsonUtility.FromJson<CrewAndSkillsConfigData>(configAsset.text);
+                return data != null ? CrewAndSkillsConfig.FromData(data) : CrewAndSkillsConfig.Default();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to parse crew_and_skills.json; using defaults. {ex.Message}");
+                return CrewAndSkillsConfig.Default();
+            }
+        }
     }
 }

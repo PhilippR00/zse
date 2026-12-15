@@ -1236,6 +1236,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 4900000, guid: f0d397e20aeaf2e43b023680a8b85b72, type: 3}
     - target: {fileID: 2589673457105431958, guid: ac2e82fefadeeab4e93f575c0659e818, type: 3}
+      propertyPath: _crewAndSkillsConfigJson
+      value: 
+      objectReference: {fileID: 4900000, guid: 49697e996a430c7439562419f26d8795, type: 3}
+    - target: {fileID: 2589673457105431958, guid: ac2e82fefadeeab4e93f575c0659e818, type: 3}
       propertyPath: _bunkerAndCraftingConfigJson
       value: 
       objectReference: {fileID: 4900000, guid: 0ee7217414a28e84eb29349e85ee527a, type: 3}

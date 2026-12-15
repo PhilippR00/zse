@@ -138,6 +138,11 @@ namespace ZSE.Game.Runtime
                 _uiController.BunkerStationUpgradeRequested += HandleBunkerStationUpgradeRequested;
                 _uiController.VehicleUnlockRequested += HandleVehicleUnlockRequested;
                 _uiController.CraftRecipeRequested += HandleCraftRecipeRequested;
+                _uiController.CrewHireRequested += HandleCrewHireRequested;
+                _uiController.CrewDismissRequested += HandleCrewDismissRequested;
+                _uiController.CrewResupplyRequested += HandleCrewResupplyRequested;
+                _uiController.SkillAllocateRequested += HandleSkillAllocateRequested;
+                _uiController.SkillRespecRequested += HandleSkillRespecRequested;
             }
         }
 
@@ -189,6 +194,11 @@ namespace ZSE.Game.Runtime
                 _uiController.BunkerStationUpgradeRequested -= HandleBunkerStationUpgradeRequested;
                 _uiController.VehicleUnlockRequested -= HandleVehicleUnlockRequested;
                 _uiController.CraftRecipeRequested -= HandleCraftRecipeRequested;
+                _uiController.CrewHireRequested -= HandleCrewHireRequested;
+                _uiController.CrewDismissRequested -= HandleCrewDismissRequested;
+                _uiController.CrewResupplyRequested -= HandleCrewResupplyRequested;
+                _uiController.SkillAllocateRequested -= HandleSkillAllocateRequested;
+                _uiController.SkillRespecRequested -= HandleSkillRespecRequested;
             }
         }
 
@@ -251,7 +261,8 @@ namespace ZSE.Game.Runtime
                 _app.SectorCatalog,
                 _app.HubTreatmentCostCredits,
                 _app.TraderCatalog,
-                _app.BunkerConfig);
+                _app.BunkerConfig,
+                _app.CrewAndSkillsConfig);
             _uiController.SetSaveStatusText(_app.LastSaveStatusMessage, isWarning: false);
 
             if (_survivorAppearance != null)
@@ -447,6 +458,76 @@ namespace ZSE.Game.Runtime
             if (_uiController != null)
             {
                 _uiController.SetCraftingFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+        }
+
+        private void HandleCrewHireRequested(string roleId)
+        {
+            if (_app == null) return;
+            CrewActionResult result = _app.TryHireCrewRole(roleId);
+            if (_uiController != null)
+            {
+                _uiController.SetCrewFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+        }
+
+        private void HandleCrewDismissRequested(string roleId)
+        {
+            if (_app == null) return;
+            CrewActionResult result = _app.TryDismissCrewRole(roleId);
+            if (_uiController != null)
+            {
+                _uiController.SetCrewFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+        }
+
+        private void HandleCrewResupplyRequested()
+        {
+            if (_app == null) return;
+            CrewActionResult result = _app.TryResupplyCrew();
+            if (_uiController != null)
+            {
+                _uiController.SetCrewFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+        }
+
+        private void HandleSkillAllocateRequested(string skillId)
+        {
+            if (_app == null) return;
+            SkillActionResult result = _app.TryAllocateSkill(skillId);
+            if (_uiController != null)
+            {
+                _uiController.SetCharacterFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+        }
+
+        private void HandleSkillRespecRequested()
+        {
+            if (_app == null) return;
+            SkillActionResult result = _app.TryRespecSkills();
+            if (_uiController != null)
+            {
+                _uiController.SetCharacterFeedback(result.MessageDe, isWarning: !result.Succeeded);
                 if (!result.Succeeded)
                 {
                     _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);

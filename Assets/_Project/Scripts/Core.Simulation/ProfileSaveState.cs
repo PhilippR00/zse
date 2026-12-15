@@ -11,7 +11,7 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public sealed class ProfileSaveRecord
     {
-        public const int CurrentSchemaVersion = 3;
+        public const int CurrentSchemaVersion = 4;
         public const string DefaultSectorId = "sector_01_lindenstrasse";
 
         public string ProfileId { get; set; } = string.Empty;
@@ -43,6 +43,9 @@ namespace ZSE.Core.Simulation
         public int BunkerGarageLevel { get; set; } = 0;
         public int CrewCount { get; set; } = 1;
         public List<TraderProgressSaveData> TraderReputation { get; set; } = new List<TraderProgressSaveData>();
+        public List<string> RecruitedCrewRoles { get; set; } = new List<string>();
+        public bool IsCrewUndersupplied { get; set; }
+        public List<SkillRankSaveData> SkillRanks { get; set; } = new List<SkillRankSaveData>();
 
         public float GetSurvivalRatePercent()
         {
@@ -84,6 +87,27 @@ namespace ZSE.Core.Simulation
                 }
             }
 
+            var crewCopy = new List<string>(RecruitedCrewRoles != null ? RecruitedCrewRoles.Count : 0);
+            if (RecruitedCrewRoles != null)
+            {
+                for (int i = 0; i < RecruitedCrewRoles.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(RecruitedCrewRoles[i]))
+                    {
+                        crewCopy.Add(RecruitedCrewRoles[i].Trim());
+                    }
+                }
+            }
+
+            var skillsCopy = new List<SkillRankSaveData>(SkillRanks != null ? SkillRanks.Count : 0);
+            if (SkillRanks != null)
+            {
+                for (int i = 0; i < SkillRanks.Count; i++)
+                {
+                    skillsCopy.Add(SkillRanks[i]);
+                }
+            }
+
             return new ProfileSaveRecord
             {
                 ProfileId = ProfileId ?? string.Empty,
@@ -114,7 +138,10 @@ namespace ZSE.Core.Simulation
                 BunkerMedbayLevel = Math.Max(0, BunkerMedbayLevel),
                 BunkerGarageLevel = Math.Max(0, BunkerGarageLevel),
                 CrewCount = Math.Max(1, CrewCount),
-                TraderReputation = traderCopy
+                TraderReputation = traderCopy,
+                RecruitedCrewRoles = crewCopy,
+                IsCrewUndersupplied = IsCrewUndersupplied,
+                SkillRanks = skillsCopy
             };
         }
     }
@@ -311,8 +338,13 @@ namespace ZSE.Core.Simulation
             target.BunkerWorkbenchLevel = Math.Clamp(session.Profile.BunkerWorkbenchLevel, 1, 3);
             target.BunkerMedbayLevel = Math.Clamp(session.Profile.BunkerMedbayLevel, 1, 3);
             target.BunkerGarageLevel = Math.Clamp(session.Profile.BunkerGarageLevel, 0, 3);
-            target.CrewCount = Math.Max(1, session.Profile.CrewCount);
+            target.RecruitedCrewRoles = session.Profile.ExportRecruitedCrewRoles();
+            target.IsCrewUndersupplied = session.Profile.IsCrewUndersupplied;
+            target.CrewCount = target.RecruitedCrewRoles.Count > 0
+                ? 1 + target.RecruitedCrewRoles.Count
+                : Math.Max(1, session.Profile.CrewCount);
             target.TraderReputation = session.Profile.ExportTraderProgress();
+            target.SkillRanks = session.Profile.ExportSkillRanks();
             target.LastPlayedUtc = FormatUtcTimestamp(utcNow);
             return true;
         }
@@ -799,6 +831,62 @@ namespace ZSE.Core.Simulation
                 SimpleJsonCodec.WriteIndent(sb, childIndent);
             }
 
+            sb.Append("],\n");
+
+            // Deterministic recruited NPC crew roles & supply status (v4)
+            var sortedCrew = BuildSortedCrewRoles(record.RecruitedCrewRoles);
+            SimpleJsonCodec.WriteIndent(sb, childIndent);
+            sb.Append("\"recruitedCrewRoles\": [");
+            if (sortedCrew.Count > 0)
+            {
+                sb.Append('\n');
+                for (int i = 0; i < sortedCrew.Count; i++)
+                {
+                    SimpleJsonCodec.WriteIndent(sb, childIndent + 1);
+                    sb.Append('"');
+                    SimpleJsonCodec.AppendEscaped(sb, sortedCrew[i]);
+                    sb.Append('"');
+                    if (i < sortedCrew.Count - 1)
+                    {
+                        sb.Append(',');
+                    }
+
+                    sb.Append('\n');
+                }
+
+                SimpleJsonCodec.WriteIndent(sb, childIndent);
+            }
+
+            sb.Append("],\n");
+            SimpleJsonCodec.WriteBoolProperty(sb, "isCrewUndersupplied", record.IsCrewUndersupplied && sortedCrew.Count > 0, childIndent, true);
+
+            // Deterministic invested character skill ranks (v4)
+            var sortedSkills = BuildSortedSkillRanks(record.SkillRanks);
+            SimpleJsonCodec.WriteIndent(sb, childIndent);
+            sb.Append("\"skillRanks\": [");
+            if (sortedSkills.Count > 0)
+            {
+                sb.Append('\n');
+                for (int i = 0; i < sortedSkills.Count; i++)
+                {
+                    SkillRankSaveData sk = sortedSkills[i];
+                    SimpleJsonCodec.WriteIndent(sb, childIndent + 1);
+                    sb.Append("{\"skillId\": \"");
+                    SimpleJsonCodec.AppendEscaped(sb, sk.SkillId);
+                    sb.Append("\", \"rank\": ");
+                    sb.Append(sk.Rank.ToString(CultureInfo.InvariantCulture));
+                    sb.Append('}');
+                    if (i < sortedSkills.Count - 1)
+                    {
+                        sb.Append(',');
+                    }
+
+                    sb.Append('\n');
+                }
+
+                SimpleJsonCodec.WriteIndent(sb, childIndent);
+            }
+
             sb.Append("]\n");
 
             SimpleJsonCodec.WriteIndent(sb, indentLevel);
@@ -871,6 +959,50 @@ namespace ZSE.Core.Simulation
             }
 
             list.Sort((a, b) => string.Compare(a.TraderId, b.TraderId, StringComparison.Ordinal));
+            return list;
+        }
+
+        private static List<string> BuildSortedCrewRoles(List<string> roles)
+        {
+            var unique = new HashSet<string>(StringComparer.Ordinal);
+            if (roles != null)
+            {
+                for (int i = 0; i < roles.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(roles[i]))
+                    {
+                        unique.Add(roles[i].Trim());
+                    }
+                }
+            }
+
+            var list = new List<string>(unique);
+            list.Sort(StringComparer.Ordinal);
+            return list;
+        }
+
+        private static List<SkillRankSaveData> BuildSortedSkillRanks(List<SkillRankSaveData> entries)
+        {
+            var merged = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (entries != null)
+            {
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    SkillRankSaveData e = entries[i];
+                    if (!string.IsNullOrWhiteSpace(e.SkillId) && e.Rank > 0)
+                    {
+                        merged[e.SkillId.Trim()] = e.Rank;
+                    }
+                }
+            }
+
+            var list = new List<SkillRankSaveData>(merged.Count);
+            foreach (KeyValuePair<string, int> pair in merged)
+            {
+                list.Add(new SkillRankSaveData(pair.Key, pair.Value));
+            }
+
+            list.Sort((a, b) => string.Compare(a.SkillId, b.SkillId, StringComparison.Ordinal));
             return list;
         }
 
@@ -1046,6 +1178,43 @@ namespace ZSE.Core.Simulation
                 }
             }
 
+            var crewRolesList = new List<string>();
+            if (SimpleJsonCodec.TryGetArray(obj, "recruitedCrewRoles", out List<object> crewArray))
+            {
+                var seenCrew = new HashSet<string>(StringComparer.Ordinal);
+                for (int i = 0; i < crewArray.Count; i++)
+                {
+                    if (crewArray[i] is string roleStr && !string.IsNullOrWhiteSpace(roleStr))
+                    {
+                        string trimmedRole = roleStr.Trim();
+                        if (seenCrew.Add(trimmedRole))
+                        {
+                            crewRolesList.Add(trimmedRole);
+                        }
+                    }
+                }
+            }
+
+            bool isCrewUndersupplied = crewRolesList.Count > 0 &&
+                                       SimpleJsonCodec.TryGetBool(obj, "isCrewUndersupplied", out bool parsedUndersupplied) &&
+                                       parsedUndersupplied;
+
+            var skillRanksList = new List<SkillRankSaveData>();
+            if (SimpleJsonCodec.TryGetArray(obj, "skillRanks", out List<object> skillsArray))
+            {
+                for (int i = 0; i < skillsArray.Count; i++)
+                {
+                    if (skillsArray[i] is Dictionary<string, object> sObj &&
+                        SimpleJsonCodec.TryGetString(sObj, "skillId", out string sId) &&
+                        !string.IsNullOrWhiteSpace(sId) &&
+                        SimpleJsonCodec.TryGetInt(sObj, "rank", out int sRank) &&
+                        sRank > 0)
+                    {
+                        skillRanksList.Add(new SkillRankSaveData(sId.Trim(), sRank));
+                    }
+                }
+            }
+
             record = new ProfileSaveRecord
             {
                 ProfileId = profileId.Trim(),
@@ -1076,7 +1245,10 @@ namespace ZSE.Core.Simulation
                 BunkerMedbayLevel = medbayLevel,
                 BunkerGarageLevel = garageLevel,
                 CrewCount = crewCount,
-                TraderReputation = traderRepList
+                TraderReputation = traderRepList,
+                RecruitedCrewRoles = crewRolesList,
+                IsCrewUndersupplied = isCrewUndersupplied,
+                SkillRanks = skillRanksList
             };
 
             return true;

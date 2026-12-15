@@ -376,7 +376,7 @@ namespace ZSE.Tests.PlayMode
             ProfileCatalogState diskCatalog = diskStore.LoadCatalog();
             ProfileSaveRecord diskDrakton = diskCatalog.FindById("drakton");
             Assert.That(diskDrakton, Is.Not.Null);
-            Assert.That(diskDrakton.SchemaVersion, Is.EqualTo(3));
+            Assert.That(diskDrakton.SchemaVersion, Is.EqualTo(ProfileSaveRecord.CurrentSchemaVersion));
             Assert.That(diskDrakton.BunkerMedbayLevel, Is.EqualTo(3));
             Assert.That(diskDrakton.BunkerGarageLevel, Is.EqualTo(1));
             Assert.That(diskDrakton.VehicleUnlocked, Is.True);

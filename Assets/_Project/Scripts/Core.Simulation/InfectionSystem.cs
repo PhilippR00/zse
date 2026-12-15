@@ -72,11 +72,13 @@ namespace ZSE.Core.Simulation
         public bool IsInfected => Stage == InfectionStage.InfectedWarning || Stage == InfectionStage.InfectedCritical;
         public bool IsZombified => Stage == InfectionStage.Zombified;
         public double RemainingSeconds { get; private set; }
+        public double BonusTimerSeconds { get; private set; }
+        public double EffectiveMaxTimerSeconds => Config.InfectionTimerSeconds + BonusTimerSeconds;
         public int BiteInfectionsTriggered { get; private set; }
         public int AntidotesUsed { get; private set; }
 
-        public double NormalizedRemaining => Config.InfectionTimerSeconds > 0.0
-            ? Math.Clamp(RemainingSeconds / Config.InfectionTimerSeconds, 0.0, 1.0)
+        public double NormalizedRemaining => EffectiveMaxTimerSeconds > 0.0
+            ? Math.Clamp(RemainingSeconds / EffectiveMaxTimerSeconds, 0.0, 1.0)
             : 0.0;
 
         public InfectionState(InfectionConfig config, int? seedOverride = null)
@@ -97,8 +99,14 @@ namespace ZSE.Core.Simulation
 
             Stage = InfectionStage.Clean;
             RemainingSeconds = 0.0;
+            BonusTimerSeconds = 0.0;
             BiteInfectionsTriggered = 0;
             AntidotesUsed = 0;
+        }
+
+        public void ApplyProgressionModifiers(PlayerProgressionModifiers modifiers)
+        {
+            BonusTimerSeconds = modifiers != null ? Math.Max(0.0, modifiers.InfectionTimerBonusSeconds) : 0.0;
         }
 
         /// <summary>
@@ -133,7 +141,7 @@ namespace ZSE.Core.Simulation
 
             if (Stage == InfectionStage.Clean)
             {
-                RemainingSeconds = Config.InfectionTimerSeconds;
+                RemainingSeconds = EffectiveMaxTimerSeconds;
                 BiteInfectionsTriggered++;
                 UpdateStageFromRemaining();
                 return true;
@@ -156,7 +164,7 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            RemainingSeconds = Config.InfectionTimerSeconds;
+            RemainingSeconds = EffectiveMaxTimerSeconds;
             BiteInfectionsTriggered++;
             UpdateStageFromRemaining();
             return true;

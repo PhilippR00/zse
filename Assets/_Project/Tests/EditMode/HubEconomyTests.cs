@@ -380,7 +380,7 @@ namespace ZSE.Tests.EditMode
             ProfileSaveRecord restored = restoredCat.FindById("drakton");
 
             Assert.That(restored, Is.Not.Null);
-            Assert.That(restored.SchemaVersion, Is.EqualTo(3));
+            Assert.That(restored.SchemaVersion, Is.EqualTo(ProfileSaveRecord.CurrentSchemaVersion));
             Assert.That(restored.BunkerWorkbenchLevel, Is.EqualTo(2));
             Assert.That(restored.BunkerMedbayLevel, Is.EqualTo(3));
             Assert.That(restored.BunkerGarageLevel, Is.EqualTo(1));

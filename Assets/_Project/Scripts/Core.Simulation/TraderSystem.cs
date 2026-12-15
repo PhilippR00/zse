@@ -702,7 +702,8 @@ namespace ZSE.Core.Simulation
             string itemId,
             int quantity,
             TraderCatalogConfig tradersConfig,
-            ItemsAndLoadoutsConfig itemsConfig)
+            ItemsAndLoadoutsConfig itemsConfig,
+            PlayerProgressionModifiers progressionModifiers = null)
         {
             if (quantity <= 0 || string.IsNullOrWhiteSpace(itemId))
             {
@@ -719,6 +720,15 @@ namespace ZSE.Core.Simulation
 
             int repLevel = profile != null ? trader.GetReputationLevel(profile.GetTraderVolume(trader.TraderId)) : 1;
             int unitPrice = trader.ComputeUnitSellPriceCredits(itemDef, repLevel);
+            if (progressionModifiers != null)
+            {
+                float mul = progressionModifiers.GetTraderSellPriceMultiplier(itemDef.Category);
+                if (mul > 1.001f)
+                {
+                    unitPrice = Math.Max(1, (int)Math.Round(unitPrice * mul, MidpointRounding.AwayFromZero));
+                }
+            }
+
             return unitPrice * quantity;
         }
 
@@ -728,7 +738,8 @@ namespace ZSE.Core.Simulation
             string itemId,
             int quantity,
             TraderCatalogConfig tradersConfig,
-            ItemsAndLoadoutsConfig itemsConfig)
+            ItemsAndLoadoutsConfig itemsConfig,
+            PlayerProgressionModifiers progressionModifiers = null)
         {
             if (profile == null)
             {
@@ -768,6 +779,15 @@ namespace ZSE.Core.Simulation
             }
 
             int unitPrice = trader.ComputeUnitSellPriceCredits(itemDef, repBefore);
+            if (progressionModifiers != null)
+            {
+                float mul = progressionModifiers.GetTraderSellPriceMultiplier(itemDef.Category);
+                if (mul > 1.001f)
+                {
+                    unitPrice = Math.Max(1, (int)Math.Round(unitPrice * mul, MidpointRounding.AwayFromZero));
+                }
+            }
+
             int totalPayout = unitPrice * quantity;
 
             if (!profile.TryRemoveFromStash(itemDef.Id, quantity))

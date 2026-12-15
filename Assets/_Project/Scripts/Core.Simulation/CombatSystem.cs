@@ -218,6 +218,7 @@ namespace ZSE.Core.Simulation
         public float EffectiveMaxCombatStamina { get; private set; }
         public float CurrentCombatStamina { get; private set; }
         public float SprintStaminaCostMultiplier { get; private set; } = 1.0f;
+        public PlayerProgressionModifiers ProgressionModifiers { get; private set; } = PlayerProgressionModifiers.Identity;
         public bool IsSprinting { get; private set; }
 
         public bool HasMeleeWeapon { get; private set; }
@@ -249,6 +250,7 @@ namespace ZSE.Core.Simulation
             EffectiveMaxMoveStamina = Config.PlayerMaxMoveStamina;
             EffectiveMaxCombatStamina = Config.PlayerMaxCombatStamina;
             SprintStaminaCostMultiplier = 1.0f;
+            ProgressionModifiers = PlayerProgressionModifiers.Identity;
             CurrentHp = Config.PlayerMaxHp;
             CurrentMoveStamina = Config.PlayerMaxMoveStamina;
             CurrentCombatStamina = Config.PlayerMaxCombatStamina;
@@ -307,6 +309,11 @@ namespace ZSE.Core.Simulation
 
             int totalAmmo = loadout.CarriedItems.GetCount(ammoItemId);
             ResetForRaid(loadout.HasMeleeWeapon, loadout.HasFirearm, totalAmmo);
+        }
+
+        public void ApplyProgressionModifiers(PlayerProgressionModifiers modifiers)
+        {
+            ProgressionModifiers = modifiers ?? PlayerProgressionModifiers.Identity;
         }
 
         public bool SwitchWeapon(ActiveWeaponSlot targetSlot)
@@ -393,7 +400,9 @@ namespace ZSE.Core.Simulation
 
             if (canSprint)
             {
-                float drainRate = Config.SprintStaminaPerSecond * Math.Max(0.1f, SprintStaminaCostMultiplier);
+                float drainRate = Config.SprintStaminaPerSecond *
+                                  Math.Max(0.1f, SprintStaminaCostMultiplier) *
+                                  ProgressionModifiers.SprintStaminaDrainMultiplier;
                 CurrentMoveStamina = Math.Max(0f, CurrentMoveStamina - (drainRate * dt));
                 _moveStaminaRegenDelayRemaining = Config.MoveStaminaRegenDelaySeconds;
                 IsSprinting = CurrentMoveStamina > 0.01f;
@@ -428,11 +437,21 @@ namespace ZSE.Core.Simulation
                     _footstepNoiseTimer = Config.FootstepNoiseIntervalSeconds;
                     if (IsSprinting)
                     {
-                        EmitNoise(noiseBus, position, Config.SprintNoiseRadiusMeters, Config.SprintNoiseIntensity, NoiseSourceType.FootstepSprint);
+                        EmitNoise(
+                            noiseBus,
+                            position,
+                            Config.SprintNoiseRadiusMeters * ProgressionModifiers.MovementNoiseRadiusMultiplier,
+                            Config.SprintNoiseIntensity,
+                            NoiseSourceType.FootstepSprint);
                     }
                     else
                     {
-                        EmitNoise(noiseBus, position, Config.WalkNoiseRadiusMeters, Config.WalkNoiseIntensity, NoiseSourceType.FootstepWalk);
+                        EmitNoise(
+                            noiseBus,
+                            position,
+                            Config.WalkNoiseRadiusMeters * ProgressionModifiers.MovementNoiseRadiusMultiplier,
+                            Config.WalkNoiseIntensity,
+                            NoiseSourceType.FootstepWalk);
                     }
                 }
             }
@@ -496,26 +515,34 @@ namespace ZSE.Core.Simulation
                     Config.FirearmNoiseIntensity,
                     NoiseSourceType.Gunshot);
 
+                int firearmDmg = ProgressionModifiers.FirearmDamageMultiplier > 1.001f
+                    ? Math.Max(1, (int)Math.Round(Config.FirearmDamage * ProgressionModifiers.FirearmDamageMultiplier, MidpointRounding.AwayFromZero))
+                    : Config.FirearmDamage;
+
                 return new AttackAttemptResult(
                     succeeded: true,
                     weaponSlot: ActiveWeaponSlot.Firearm,
-                    damage: Config.FirearmDamage,
+                    damage: firearmDmg,
                     rangeMeters: Config.FirearmRangeMeters,
                     emittedNoise: gunshotNoise,
                     failureReason: AttackFailureReason.None);
             }
 
             // Melee or Unarmed fallback -> uses Combat / Arm Stamina ONLY!
-            if (CurrentCombatStamina < Config.MeleeStaminaCost)
+            float effectiveMeleeStaminaCost = Config.MeleeStaminaCost * ProgressionModifiers.CombatArmStaminaCostMultiplier;
+            if (CurrentCombatStamina < effectiveMeleeStaminaCost)
             {
                 return FailedAttack(AttackFailureReason.InsufficientStamina);
             }
 
-            CurrentCombatStamina = Math.Max(0f, CurrentCombatStamina - Config.MeleeStaminaCost);
+            CurrentCombatStamina = Math.Max(0f, CurrentCombatStamina - effectiveMeleeStaminaCost);
             _combatStaminaRegenDelayRemaining = Config.CombatStaminaRegenDelaySeconds;
             AttackCooldownRemaining = Config.MeleeCooldownSeconds;
 
-            int dmg = ActiveSlot == ActiveWeaponSlot.Melee ? Config.MeleeDamage : UnarmedFallbackDamage;
+            int baseMeleeDmg = ActiveSlot == ActiveWeaponSlot.Melee ? Config.MeleeDamage : UnarmedFallbackDamage;
+            int dmg = ActiveSlot == ActiveWeaponSlot.Melee && ProgressionModifiers.MeleeDamageMultiplier > 1.001f
+                ? Math.Max(1, (int)Math.Round(baseMeleeDmg * ProgressionModifiers.MeleeDamageMultiplier, MidpointRounding.AwayFromZero))
+                : baseMeleeDmg;
             float range = ActiveSlot == ActiveWeaponSlot.Melee ? Config.MeleeRangeMeters : UnarmedFallbackRange;
 
             NoiseEvent meleeNoise = EmitNoise(
@@ -547,7 +574,7 @@ namespace ZSE.Core.Simulation
             }
 
             IsReloading = true;
-            ReloadRemainingSeconds = Config.FirearmReloadSeconds;
+            ReloadRemainingSeconds = Math.Max(0.25f, Config.FirearmReloadSeconds * ProgressionModifiers.ReloadDurationMultiplier);
             return true;
         }
 
@@ -559,15 +586,19 @@ namespace ZSE.Core.Simulation
             }
         }
 
-        public int ApplyDamage(int amount)
+        public int ApplyDamage(int amount, bool applyArmorMitigation = false)
         {
             if (IsDead || amount <= 0)
             {
                 return 0;
             }
 
+            int effectiveAmount = applyArmorMitigation && ProgressionModifiers.IncomingDamageMultiplier < 0.999f
+                ? Math.Max(1, (int)Math.Round(amount * ProgressionModifiers.IncomingDamageMultiplier, MidpointRounding.AwayFromZero))
+                : amount;
+
             int before = CurrentHp;
-            CurrentHp = Math.Max(0, CurrentHp - amount);
+            CurrentHp = Math.Max(0, CurrentHp - effectiveAmount);
             if (IsDead)
             {
                 CancelReload();

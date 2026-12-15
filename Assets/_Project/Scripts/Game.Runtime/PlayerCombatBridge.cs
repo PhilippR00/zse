@@ -101,10 +101,11 @@ namespace ZSE.Game.Runtime
             _noiseBus = sharedBus ?? new NoiseEventBus();
         }
 
-        public void InitializeForRaid(ActiveRaidLoadout loadout, string ammoItemId)
+        public void InitializeForRaid(ActiveRaidLoadout loadout, string ammoItemId, PlayerProgressionModifiers progressionModifiers = null)
         {
             EnsureInitialized();
             _combatState.ResetFromRaidLoadout(loadout, ammoItemId);
+            _combatState.ApplyProgressionModifiers(progressionModifiers);
             _meleeSwingTimer = 0f;
             _recoilTimer = 0f;
             _muzzleFlashTimer = 0f;
@@ -115,6 +116,12 @@ namespace ZSE.Game.Runtime
             }
 
             SyncWeaponVisuals();
+        }
+
+        public void ApplyProgressionModifiers(PlayerProgressionModifiers modifiers)
+        {
+            EnsureInitialized();
+            _combatState.ApplyProgressionModifiers(modifiers);
         }
 
         public bool TickLocomotionAndTimers(double deltaSeconds, bool isMoving, bool wantsSprint)
@@ -255,7 +262,7 @@ namespace ZSE.Game.Runtime
             return result;
         }
 
-        public int RequestApplyDamage(int damage)
+        public int RequestApplyDamage(int damage, bool applyArmorMitigation = true)
         {
             EnsureInitialized();
             if (!IsAuthority)
@@ -263,7 +270,7 @@ namespace ZSE.Game.Runtime
                 return 0;
             }
 
-            int applied = _combatState.ApplyDamage(damage);
+            int applied = _combatState.ApplyDamage(damage, applyArmorMitigation);
             if (applied > 0)
             {
                 PlayerDamaged?.Invoke(applied);

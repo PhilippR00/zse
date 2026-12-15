@@ -24,6 +24,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private TextAsset _sectorCatalogJson;
         [SerializeField] private TextAsset _tradersConfigJson;
         [SerializeField] private TextAsset _bunkerAndCraftingConfigJson;
+        [SerializeField] private TextAsset _crewAndSkillsConfigJson;
         [SerializeField] private string _hubSceneName = DefaultHubSceneName;
         [SerializeField] private string _customSaveRootOverride = string.Empty;
 
@@ -37,6 +38,7 @@ namespace ZSE.Game.Runtime
         private SectorCatalogConfig _sectorCatalog;
         private TraderCatalogConfig _traderCatalog;
         private BunkerAndCraftingConfig _bunkerConfig;
+        private CrewAndSkillsConfig _crewAndSkillsConfig;
         private HubRaidSession _session;
         private LoadoutSelection _selectedLoadout;
         private string _selectedSectorId = ProfileSaveRecord.DefaultSectorId;
@@ -50,7 +52,10 @@ namespace ZSE.Game.Runtime
         public SectorCatalogConfig SectorCatalog => _sectorCatalog;
         public TraderCatalogConfig TraderCatalog => _traderCatalog;
         public BunkerAndCraftingConfig BunkerConfig => _bunkerConfig;
+        public CrewAndSkillsConfig CrewAndSkillsConfig => _crewAndSkillsConfig;
         public HubRaidSession Session => _session;
+        public PlayerProgressionModifiers CurrentProgressionModifiers =>
+            _session != null ? _session.ComputeProgressionModifiers() : PlayerProgressionModifiers.Identity;
         public LoadoutSelection SelectedLoadout => _selectedLoadout;
         public string SelectedSectorId => _selectedSectorId;
         public RaidTimeOfDayPreset SelectedTimeOfDay => _selectedTimeOfDay;
@@ -63,9 +68,10 @@ namespace ZSE.Game.Runtime
                 int medbayLevel = _session != null && _session.Profile != null
                     ? _session.Profile.BunkerMedbayLevel
                     : (ActiveProfile != null ? ActiveProfile.BunkerMedbayLevel : 1);
+                PlayerProgressionModifiers mods = CurrentProgressionModifiers;
                 return _bunkerConfig != null
-                    ? _bunkerConfig.GetHubTreatmentCostCredits(medbayLevel, fallback)
-                    : fallback;
+                    ? _bunkerConfig.GetHubTreatmentCostCredits(medbayLevel, fallback, mods)
+                    : mods.ApplyHubTreatmentDiscount(fallback);
             }
         }
 
@@ -122,6 +128,7 @@ namespace ZSE.Game.Runtime
             _sectorCatalog = JsonConfigLoader.LoadSectorCatalog(_sectorCatalogJson);
             _traderCatalog = JsonConfigLoader.LoadTraderCatalog(_tradersConfigJson);
             _bunkerConfig = JsonConfigLoader.LoadBunkerAndCrafting(_bunkerAndCraftingConfigJson);
+            _crewAndSkillsConfig = JsonConfigLoader.LoadCrewAndSkills(_crewAndSkillsConfigJson);
 
             _saveStore = string.IsNullOrWhiteSpace(_customSaveRootOverride)
                 ? new ProfileSaveStore()
@@ -174,6 +181,11 @@ namespace ZSE.Game.Runtime
             if (_bunkerConfig == null)
             {
                 _bunkerConfig = JsonConfigLoader.LoadBunkerAndCrafting(_bunkerAndCraftingConfigJson);
+            }
+
+            if (_crewAndSkillsConfig == null)
+            {
+                _crewAndSkillsConfig = JsonConfigLoader.LoadCrewAndSkills(_crewAndSkillsConfigJson);
             }
 
             if (_saveStore == null)
@@ -322,7 +334,8 @@ namespace ZSE.Game.Runtime
                 itemId,
                 quantity,
                 _traderCatalog,
-                _itemsConfig);
+                _itemsConfig,
+                CurrentProgressionModifiers);
 
             if (result.Succeeded)
             {
@@ -347,7 +360,8 @@ namespace ZSE.Game.Runtime
                 _session.Profile,
                 stationType,
                 _bunkerConfig,
-                preferredPath);
+                preferredPath,
+                CurrentProgressionModifiers);
 
             if (result.Succeeded)
             {
@@ -366,7 +380,10 @@ namespace ZSE.Game.Runtime
                 return new BunkerActionResult(false, "Fahrzeug-Freischaltung nur als Host/Authority möglich.");
             }
 
-            BunkerActionResult result = BunkerProgressionService.TryUnlockVehicle(_session.Profile, _bunkerConfig);
+            BunkerActionResult result = BunkerProgressionService.TryUnlockVehicle(
+                _session.Profile,
+                _bunkerConfig,
+                CurrentProgressionModifiers);
             if (result.Succeeded)
             {
                 SyncActiveProfileFromSessionAndSave("FAHRZEUG FREIGESCHALTET");
@@ -394,6 +411,96 @@ namespace ZSE.Game.Runtime
             if (result.Succeeded)
             {
                 SyncActiveProfileFromSessionAndSave("CRAFTING GESPEICHERT");
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public CrewActionResult TryHireCrewRole(string roleId)
+        {
+            InitializeIfNeeded();
+            if (!IsAuthority || _session == null)
+            {
+                return new CrewActionResult(false, CrewFailureReason.InvalidProfile, roleId, 0, "Crew-Rekrutierung nur als Host/Authority möglich.");
+            }
+
+            CrewActionResult result = CrewSystem.TryHireRole(_session.Profile, roleId, _crewAndSkillsConfig);
+            if (result.Succeeded)
+            {
+                SyncActiveProfileFromSessionAndSave("CREW REKRUTIERT");
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public CrewActionResult TryDismissCrewRole(string roleId)
+        {
+            InitializeIfNeeded();
+            if (!IsAuthority || _session == null)
+            {
+                return new CrewActionResult(false, CrewFailureReason.InvalidProfile, roleId, 0, "Crew-Verwaltung nur als Host/Authority möglich.");
+            }
+
+            CrewActionResult result = CrewSystem.TryDismissRole(_session.Profile, roleId, _crewAndSkillsConfig);
+            if (result.Succeeded)
+            {
+                SyncActiveProfileFromSessionAndSave("CREW ENTLASSEN");
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public CrewActionResult TryResupplyCrew()
+        {
+            InitializeIfNeeded();
+            if (!IsAuthority || _session == null)
+            {
+                return new CrewActionResult(false, CrewFailureReason.InvalidProfile, string.Empty, 0, "Nachversorgung nur als Host/Authority möglich.");
+            }
+
+            CrewActionResult result = CrewSystem.TryResupplyCrew(_session.Profile, _crewAndSkillsConfig);
+            if (result.Succeeded)
+            {
+                SyncActiveProfileFromSessionAndSave("CREW NACHVERSORGT");
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public SkillActionResult TryAllocateSkill(string skillId)
+        {
+            InitializeIfNeeded();
+            if (!IsAuthority || _session == null)
+            {
+                return new SkillActionResult(false, SkillActionFailureReason.InvalidProfile, skillId, 0, 0, 0, "Skill-Vergabe nur als Host/Authority möglich.");
+            }
+
+            SkillActionResult result = SkillTreeSystem.TryAllocateSkill(_session.Profile, skillId, _crewAndSkillsConfig);
+            if (result.Succeeded)
+            {
+                SyncActiveProfileFromSessionAndSave("SKILL GELERNT");
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public SkillActionResult TryRespecSkills()
+        {
+            InitializeIfNeeded();
+            if (!IsAuthority || _session == null)
+            {
+                return new SkillActionResult(false, SkillActionFailureReason.InvalidProfile, string.Empty, 0, 0, 0, "Respec nur als Host/Authority möglich.");
+            }
+
+            SkillActionResult result = SkillTreeSystem.TryRespecSkills(_session.Profile, _crewAndSkillsConfig);
+            if (result.Succeeded)
+            {
+                SyncActiveProfileFromSessionAndSave("SKILLS ZURÜCKGESETZT");
                 NotifyStateChanged();
             }
 
@@ -492,7 +599,10 @@ namespace ZSE.Game.Runtime
         public void RecordRaidCompletedAndSave()
         {
             InitializeIfNeeded();
-            SyncActiveProfileFromSessionAndSave("RAID-ERGEBNIS GESPEICHERT");
+            string status = _session != null && _session.Profile != null && _session.Profile.IsCrewUndersupplied
+                ? "RAID GESPEICHERT · CREW UNTERVERSORGT"
+                : "RAID-ERGEBNIS GESPEICHERT";
+            SyncActiveProfileFromSessionAndSave(status);
             NotifyStateChanged();
         }
 
@@ -548,6 +658,7 @@ namespace ZSE.Game.Runtime
             if (active != null)
             {
                 _session = _catalog.ApplyProfileToSession(active, _itemsConfig);
+                _session.ConfigureCrewAndSkills(_crewAndSkillsConfig);
                 _selectedLoadout = active.LastLoadout;
                 _selectedSectorId = _sectorCatalog.FindById(active.SelectedSectorId) != null
                     ? active.SelectedSectorId
@@ -556,7 +667,7 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                _session = new HubRaidSession(_itemsConfig);
+                _session = new HubRaidSession(_itemsConfig, _crewAndSkillsConfig);
                 _selectedLoadout = _itemsConfig.CreateDefaultLoadoutSelection();
                 _selectedSectorId = ProfileSaveRecord.DefaultSectorId;
                 _selectedTimeOfDay = RaidTimeOfDayPreset.LateAutumnDay;
