@@ -271,11 +271,17 @@ public static class WorldCompilerEditor
 
                                 if (isDoor)
                                 {
-                                    // Stairwell entry (x=1, z=0, N): swing NORTH into Verkaufsraum (-82 deg -> +Z in Unity? Wait: for dr="N", edgeRot=180 deg, local +Z = Unity -Z (south/stairwell) and local -Z = Unity +Z (north/Verkaufsraum)!)
-                                    // So +82 deg swings +localX into -localZ (North, away from stairwell!); for other interior doors -78 deg opens cleanly into the adjacent room!
+                                    // Stairwell entry (x=1, z=0, N): mount hinge on opposite (West) jamb and swing South into stairwell,
+                                    // tucked away from the stairs AND completely out of the Verkaufsraum!
                                     bool isStairDoor = (floorIdx == 0 && z == 0 && dr == "N");
-                                    float swingDeg = isStairDoor ? 82f : -78f;
-                                    SpawnAjarDoorLeaf(floorNode.transform, edgeLocal, edgeRot, mats, openAngleDeg: swingDeg);
+                                    if (isStairDoor)
+                                    {
+                                        SpawnAjarDoorLeaf(floorNode.transform, edgeLocal, edgeRot, mats, openAngleDeg: -82f, hingeOnOppositeJamb: true);
+                                    }
+                                    else
+                                    {
+                                        SpawnAjarDoorLeaf(floorNode.transform, edgeLocal, edgeRot, mats, openAngleDeg: -78f, hingeOnOppositeJamb: false);
+                                    }
                                 }
                             }
                         }
@@ -433,7 +439,8 @@ public static class WorldCompilerEditor
 
             // Shot 6: Verify 1. OG Praxis (shelf facing room + exam table clear of MedLoot) & Stairwell door swing
             RenderShot(cam, new Vector3(14.0f, 5.2f, 7.2f), new Vector3(17.5f, 4.3f, 10.6f), Path.Combine(outDir, "pilot_06_verify_praxis_and_shelf.png"));
-            RenderShot(cam, new Vector3(14.5f, 1.7f, 1.1f), new Vector3(19.0f, 1.6f, 1.2f), Path.Combine(outDir, "pilot_07_verify_stair_door.png"));
+            // Shot 7: Verify stairwell door mounted on West jamb swinging cleanly South into stairwell (clear of stairs & Verkaufsraum!)
+            RenderShot(cam, new Vector3(17.2f, 1.85f, 1.0f), new Vector3(14.8f, 1.35f, 1.5f), Path.Combine(outDir, "pilot_07_verify_stair_door.png"));
 
             // Shot 4: Quarantine Night + Flashlight inside EG Verkaufsraum (tests light-tight seams & horror mood!)
             Light sun = GameObject.Find("SunLight")?.GetComponent<Light>();
@@ -529,11 +536,18 @@ public static class WorldCompilerEditor
         return $"{ModRoot}/Mod_Wall_Ext_{variant}_2m.fbx";
     }
 
-    private static void SpawnAjarDoorLeaf(Transform parent, Vector3 edgeLocal, Quaternion edgeRot, Dictionary<string, Material> mats, float openAngleDeg)
+    private static void SpawnAjarDoorLeaf(
+        Transform parent,
+        Vector3 edgeLocal,
+        Quaternion edgeRot,
+        Dictionary<string, Material> mats,
+        float openAngleDeg,
+        bool hingeOnOppositeJamb = false)
     {
-        // Door mesh extends from hinge (0) to +1.38m along Unity +X, sitting flush in the 1.52m frame when openAngleDeg=0!
-        // Placing hinge at -0.69m along wall local X seats the hinge directly on the left doorframe jamb!
-        Vector3 hingeOffset = edgeRot * new Vector3(-0.69f, 0f, 0f);
+        // Door mesh extends from hinge (0) to +1.38m along Unity +X, sitting flush in the 1.52m frame!
+        // hingeOnOppositeJamb=false -> hinge on -0.69m jamb; true -> hinge on +0.69m jamb.
+        float jambX = hingeOnOppositeJamb ? 0.69f : -0.69f;
+        Vector3 hingeOffset = edgeRot * new Vector3(jambX, 0f, 0f);
         Quaternion leafRot = edgeRot * Quaternion.Euler(0f, openAngleDeg, 0f);
         GameObject leaf = SpawnModule($"{ModRoot}/Mod_Door_Leaf.fbx", "DoorLeaf_Ajar", parent, edgeLocal + hingeOffset, leafRot, mats, addCollider: false);
         MarkStaticModule(leaf);
