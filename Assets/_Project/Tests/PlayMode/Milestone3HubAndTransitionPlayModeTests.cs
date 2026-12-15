@@ -233,7 +233,7 @@ namespace ZSE.Tests.PlayMode
 
             Assert.That(footCount, Is.EqualTo(3), "Expected 3 Foot sectors.");
             Assert.That(vehicleCount, Is.EqualTo(3), "Expected 3 Vehicle sectors.");
-            Assert.That(playableCount, Is.EqualTo(1), "Only Sector 01 should be playable in this build.");
+            Assert.That(playableCount, Is.EqualTo(2), "Sectors 01 and 02 should be playable in this build.");
 
             // Verify locked sectors block deploy
             Button startRaidBtn = ui.Root.Q<Button>("deploy-start-raid-button");
@@ -244,10 +244,15 @@ namespace ZSE.Tests.PlayMode
             Assert.That(app.EvaluateSelectedSectorDeployment().ReasonCode, Is.EqualTo(SectorDeployCheck.CodeVehicleRequired));
             Assert.That(startRaidBtn.enabledSelf, Is.False);
 
-            ClickButton(ui.Root.Q<Button>("sector-pin-sector_02_altstadt"));
+            ClickButton(ui.Root.Q<Button>("sector-pin-sector_03_klaerwerk"));
             yield return null;
             Assert.That(app.EvaluateSelectedSectorDeployment().ReasonCode, Is.EqualTo(SectorDeployCheck.CodeNotPlayableInBuild));
             Assert.That(startRaidBtn.enabledSelf, Is.False);
+
+            ClickButton(ui.Root.Q<Button>("sector-pin-sector_02_altstadt"));
+            yield return null;
+            Assert.That(app.EvaluateSelectedSectorDeployment().CanDeploy, Is.True);
+            Assert.That(startRaidBtn.enabledSelf, Is.True);
 
             // Select Sector 01 Lindenstrasse + toggle Quarantine Night + deploy!
             ClickButton(ui.Root.Q<Button>("sector-pin-sector_01_lindenstrasse"));
@@ -343,6 +348,94 @@ namespace ZSE.Tests.PlayMode
             Assert.That(viktorAfterDeath.RaidsCompleted, Is.EqualTo(2));
             Assert.That(viktorAfterDeath.RaidsDied, Is.EqualTo(1));
             Assert.That(app.Session.Profile.Stash.GetCount("med_antidote"), Is.EqualTo(1), "Secure container antidote must survive hardcore death.");
+        }
+
+        [UnityTest]
+        public IEnumerator HubToMap02Altstadt_Deploy_Terrain_10WalkableBuildings_NavMesh_AndZeroOverlap()
+        {
+            AsyncOperation loadHub = SceneManager.LoadSceneAsync(HubBunkerSceneName, LoadSceneMode.Single);
+            while (!loadHub.isDone) yield return null;
+            yield return null;
+            yield return null;
+
+            ZseGameApp app = ZseGameApp.Instance;
+            HubBunkerUiController ui = UnityEngine.Object.FindAnyObjectByType<HubBunkerUiController>();
+            HubBunkerSceneController sceneCtrl = UnityEngine.Object.FindAnyObjectByType<HubBunkerSceneController>();
+            Assert.That(app, Is.Not.Null);
+            Assert.That(ui, Is.Not.Null);
+
+            app.ConfigureIsolatedSaveStore(_tempSaveRoot, reloadCatalog: true);
+            app.CreateProfile("AltstadtScout");
+            sceneCtrl.PushStateToUi();
+            yield return null;
+
+            ClickButton(ui.Root.Q<Button>("enter-hub-button"));
+            yield return null;
+            ClickButton(ui.Root.Q<Button>("sector-pin-sector_02_altstadt"));
+            yield return null;
+
+            Assert.That(app.EvaluateSelectedSectorDeployment().CanDeploy, Is.True);
+            ClickButton(ui.Root.Q<Button>("deploy-start-raid-button"));
+
+            float deadline = Time.realtimeSinceStartup + 12f;
+            while (SceneManager.GetActiveScene().name != "Map02_Altstadt" && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            yield return null;
+            yield return null;
+
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("Map02_Altstadt"), "Failed to deploy from Hub_Bunker to Map02_Altstadt.");
+
+            RaidGameCoordinator coord = UnityEngine.Object.FindAnyObjectByType<RaidGameCoordinator>();
+            LargeMapWorldRuntime worldRt = UnityEngine.Object.FindAnyObjectByType<LargeMapWorldRuntime>();
+            Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+            Assert.That(coord, Is.Not.Null);
+            Assert.That(worldRt, Is.Not.Null);
+            Assert.That(terrain, Is.Not.Null);
+            Assert.That(coord.CurrentPhase, Is.EqualTo(GameLoopPhase.InRaid));
+            Assert.That(coord.Extraction.Config.RaidDurationSeconds, Is.EqualTo(1680.0), "Map02_Altstadt must use 28-minute (1680s) raid timer.");
+            Assert.That(terrain.terrainData.size.x, Is.EqualTo(600f).Within(0.5f));
+            Assert.That(terrain.terrainData.size.z, Is.EqualTo(600f).Within(0.5f));
+
+            BuildingEnemySpawnZone[] buildings = UnityEngine.Object.FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
+            Assert.That(buildings.Length, Is.EqualTo(10), "Map02_Altstadt must contain all 10 walkable compiled buildings.");
+            Assert.That(UnityEngine.Object.FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Exclude).Length, Is.EqualTo(4));
+
+            // Verify ZERO loot-vs-prop overlap across all 10 Altstadt buildings
+            foreach (BuildingEnemySpawnZone b in buildings)
+            {
+                Transform propsRoot = b.transform.Find("InteriorProps");
+                Transform lootRoot = b.transform.Find("InteriorLoot");
+                if (propsRoot == null || lootRoot == null) continue;
+                Collider[] propCols = propsRoot.GetComponentsInChildren<Collider>(false);
+                foreach (LootContainerInteractable crate in lootRoot.GetComponentsInChildren<LootContainerInteractable>(false))
+                {
+                    Bounds crateBounds = new Bounds(crate.transform.position, new Vector3(0.75f, 0.65f, 0.55f));
+                    foreach (Collider propCol in propCols)
+                    {
+                        Assert.That(crateBounds.Intersects(propCol.bounds), Is.False,
+                            $"Loot crate '{crate.name}' in '{b.name}' clips into interior prop '{propCol.name}'!");
+                    }
+                }
+            }
+
+            // Verify NavMesh path from player spawn to central Marktplatz AND inside Grundschule EG -> 1.OG
+            UnityEngine.AI.NavMeshHit hitA, hitB;
+            Assert.That(UnityEngine.AI.NavMesh.SamplePosition(worldRt.PlayerSpawns[0].Position, out hitA, 2.5f, UnityEngine.AI.NavMesh.AllAreas), Is.True);
+            Assert.That(UnityEngine.AI.NavMesh.SamplePosition(new Vector3(310f, terrain.SampleHeight(new Vector3(310f, 0f, 305f)), 296f), out hitB, 3.0f, UnityEngine.AI.NavMesh.AllAreas), Is.True);
+            var streetPath = new UnityEngine.AI.NavMeshPath();
+            Assert.That(UnityEngine.AI.NavMesh.CalculatePath(hitA.position, hitB.position, UnityEngine.AI.NavMesh.AllAreas, streetPath) &&
+                        streetPath.status == UnityEngine.AI.NavMeshPathStatus.PathComplete, Is.True, "NavMesh must connect Südtor spawn to Marktplatz.");
+
+            GameObject school = GameObject.Find("Environment/Buildings/Compiled_building_grundschule");
+            Assert.That(school, Is.Not.Null, "Compiled Grundschule Am Wall missing.");
+            Vector3 sc = school.transform.position;
+            Assert.That(UnityEngine.AI.NavMesh.SamplePosition(sc + new Vector3(-12f, 0f, -2f), out hitA, 2.5f, UnityEngine.AI.NavMesh.AllAreas), Is.True, "Grundschule outside navmesh missing.");
+            Assert.That(UnityEngine.AI.NavMesh.SamplePosition(sc + new Vector3(4f, 3.5f, 4f), out hitB, 2.5f, UnityEngine.AI.NavMesh.AllAreas), Is.True, "Grundschule 1.OG navmesh missing.");
+            var schoolPath = new UnityEngine.AI.NavMeshPath();
+            Assert.That(UnityEngine.AI.NavMesh.CalculatePath(hitA.position, hitB.position, UnityEngine.AI.NavMesh.AllAreas, schoolPath) &&
+                        schoolPath.status == UnityEngine.AI.NavMeshPathStatus.PathComplete, Is.True, "NavMesh must reach Grundschule 1.OG via staircase.");
         }
 
         private static void ClickButton(Button button)

@@ -1,0 +1,387 @@
+{
+  "schemaVersion": "1.0",
+  "sectorId": "sector_02_altstadt",
+  "sceneName": "Map02_Altstadt",
+  "displayName": "Sektor 02: Altstadt-Markt & Schule",
+  "subtitle": "Dichter Ortskern, gepflasterter Marktplatz, verschanzte Grundschule & Kirchhügel",
+  "tier": "suburb_entry",
+  "worldSizeMeters": 600.0,
+  "seed": 20260202,
+  "balancing": {
+    "raidDurationSeconds": 1680,
+    "infectionTimerSeconds": 420.0,
+    "noiseScaleMultiplier": 1.30,
+    "poiActiveRadiusMeters": 135.0,
+    "hordeSpawnConfig": {
+      "enabled": true,
+      "minIntervalSeconds": 210.0,
+      "maxIntervalSeconds": 360.0,
+      "minSize": 5,
+      "maxSize": 8,
+      "walkerRatio": 0.6
+    }
+  },
+  "terrain": {
+    "heightmapResolution": 1025,
+    "maxElevationMeters": 18.0,
+    "baseElevationMeters": 5.0,
+    "hillAmplitudeMeters": 1.6,
+    "noiseScaleMeters": 175.0,
+    "flatPadBufferMeters": 2.5,
+    "flatPadBlendMeters": 12.0,
+    "slopeDirection": [0.85, 0.35],
+    "slopeDeltaMeters": 2.6,
+    "elevationFeatures": [
+      { "kind": "hill", "center": [485, 355], "radiusMeters": 115.0, "deltaMeters": 2.2 },
+      { "kind": "ridge", "center": [310, 520], "radiusMeters": 115.0, "deltaMeters": 1.6 }
+    ]
+  },
+  "districts": [
+    {
+      "id": "d_marktplatz",
+      "name": "Altstadt-Marktplatz",
+      "theme": "historic_market",
+      "center": [310, 305],
+      "radiusMeters": 105.0,
+      "labelPos": [242, 365],
+      "colorHint": "#D9A426"
+    },
+    {
+      "id": "d_schulcampus",
+      "name": "Grundschule & Turnhalle",
+      "theme": "school_shelter",
+      "center": [155, 375],
+      "radiusMeters": 110.0,
+      "labelPos": [112, 466],
+      "colorHint": "#4A90B8"
+    },
+    {
+      "id": "d_handwerker_gassen",
+      "name": "Handwerker-Gassen Süd",
+      "theme": "dense_alleys",
+      "center": [295, 165],
+      "radiusMeters": 105.0,
+      "labelPos": [275, 125],
+      "colorHint": "#B86B4B"
+    },
+    {
+      "id": "d_kirchviertel",
+      "name": "Kirchhügel & Pfarrheim",
+      "theme": "church_hill",
+      "center": [470, 340],
+      "radiusMeters": 105.0,
+      "labelPos": [518, 418],
+      "colorHint": "#C74C3C"
+    },
+    {
+      "id": "d_wallanlage_nord",
+      "name": "Alte Stadtmauer & Nordwall",
+      "theme": "wall_park",
+      "center": [315, 495],
+      "radiusMeters": 105.0,
+      "labelPos": [210, 564],
+      "colorHint": "#4E8A57"
+    }
+  ],
+  "roads": [
+    {
+      "id": "r_marktstrasse_ew",
+      "name": "Marktstraße (Ost-West)",
+      "kind": "main_road",
+      "widthMeters": 9.0,
+      "surface": "cobble",
+      "points": [[45, 305], [135, 305], [225, 305], [310, 305], [465, 305], [560, 295]]
+    },
+    {
+      "id": "r_rathausgasse_ns",
+      "name": "Rathaus- & Südtorstraße",
+      "kind": "main_road",
+      "widthMeters": 9.0,
+      "surface": "cobble",
+      "points": [[310, 45], [310, 155], [310, 305], [310, 470], [310, 565]]
+    },
+    {
+      "id": "r_marktplatz_plaza",
+      "name": "Marktplatz-Pflaster",
+      "kind": "plaza",
+      "widthMeters": 16.0,
+      "surface": "cobble",
+      "points": [[284, 290], [336, 290], [336, 322], [284, 322], [284, 290]]
+    },
+    {
+      "id": "r_altstadtring_west",
+      "name": "Westwall & Schulring",
+      "kind": "side_street",
+      "widthMeters": 7.5,
+      "surface": "asphalt",
+      "points": [[155, 110], [135, 185], [135, 305], [140, 415], [210, 475], [310, 470]]
+    },
+    {
+      "id": "r_altstadtring_ost",
+      "name": "Ostwall & Kirchgasse",
+      "kind": "side_street",
+      "widthMeters": 7.5,
+      "surface": "cobble",
+      "points": [[455, 110], [472, 195], [465, 305], [465, 415], [405, 478], [310, 470]]
+    },
+    {
+      "id": "r_suedwall",
+      "name": "Südwall-Bogen",
+      "kind": "side_street",
+      "widthMeters": 7.5,
+      "surface": "asphalt",
+      "points": [[142, 165], [225, 152], [310, 155], [395, 152], [468, 170]]
+    },
+    {
+      "id": "r_schmiedegasse",
+      "name": "Schmiedegasse (Altstadt-Gasse)",
+      "kind": "alley",
+      "widthMeters": 4.8,
+      "surface": "cobble",
+      "points": [[225, 152], [230, 235], [225, 305], [220, 392], [140, 395]]
+    },
+    {
+      "id": "r_kirchenpfad",
+      "name": "Pfarrgasse Ost (Diagonalgasse)",
+      "kind": "alley",
+      "widthMeters": 4.8,
+      "surface": "cobble",
+      "points": [[388, 154], [396, 245], [395, 385], [465, 388]]
+    },
+    {
+      "id": "r_wallpfad_n",
+      "name": "Nordwall-Promenade",
+      "kind": "footpath",
+      "widthMeters": 4.2,
+      "surface": "gravel",
+      "points": [[140, 415], [205, 520], [310, 552], [415, 518], [465, 415]]
+    }
+  ],
+  "pois": [
+    {
+      "id": "poi_grundschule",
+      "name": "Grundschule Am Wall",
+      "tier": "main",
+      "districtId": "d_schulcampus",
+      "buildingRef": "buildings/building_grundschule.json",
+      "center": [182, 424],
+      "footprintMeters": [20.0, 14.0],
+      "rotationY": 0,
+      "lootFocus": "Elektronik, Vorräte, Werkzeuge",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": "Grundschule_ClockPortal",
+      "facadeStyle": "clinker_civic",
+      "enemyBudget": { "min": 3, "max": 6, "walkerWeight": 0.55, "runnerWeight": 0.45 }
+    },
+    {
+      "id": "poi_turnhalle_lazarett",
+      "name": "Turnhalle (Not-Lazarett)",
+      "tier": "main",
+      "districtId": "d_schulcampus",
+      "buildingRef": "buildings/building_turnhalle_lazarett.json",
+      "center": [108, 354],
+      "footprintMeters": [18.0, 12.0],
+      "rotationY": 0,
+      "lootFocus": "Gegenmittel, Feldverbände, Not-Medizin",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": "Turnhalle_RedCrossBanner",
+      "facadeStyle": "purpose_concrete",
+      "enemyBudget": { "min": 3, "max": 6, "walkerWeight": 0.55, "runnerWeight": 0.45 }
+    },
+    {
+      "id": "poi_altstadt_rathaus",
+      "name": "Altes Rathaus & Bürgeramt",
+      "tier": "main",
+      "districtId": "d_marktplatz",
+      "buildingRef": "buildings/building_altstadt_rathaus.json",
+      "center": [354, 356],
+      "footprintMeters": [16.0, 14.0],
+      "rotationY": 0,
+      "lootFocus": "Elektronik, Funk-Komponenten, Schlüssel",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": "Rathaus_GableArch",
+      "facadeStyle": "historic_plaster",
+      "enemyBudget": { "min": 3, "max": 5, "walkerWeight": 0.6, "runnerWeight": 0.4 }
+    },
+    {
+      "id": "poi_markt_apotheke",
+      "name": "Markt-Apotheke & Drogerie",
+      "tier": "main",
+      "districtId": "d_marktplatz",
+      "buildingRef": "buildings/building_markt_apotheke.json",
+      "center": [268, 254],
+      "footprintMeters": [14.0, 12.0],
+      "rotationY": 0,
+      "lootFocus": "Gegenmittel, Medizin, Konserven",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": "MarktApotheke_Sign",
+      "facadeStyle": "clinker_plaster",
+      "enemyBudget": { "min": 2, "max": 5, "walkerWeight": 0.6, "runnerWeight": 0.4 }
+    },
+    {
+      "id": "poi_pfarrheim_ost",
+      "name": "Pfarrheim & Hilfsstation",
+      "tier": "secondary",
+      "districtId": "d_kirchviertel",
+      "buildingRef": "buildings/building_pfarrheim_ost.json",
+      "center": [500, 344],
+      "footprintMeters": [14.0, 12.0],
+      "rotationY": 0,
+      "lootFocus": "Gegenmittel-Chance, Konserven, Wasser",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": null,
+      "facadeStyle": "historic_clinker",
+      "enemyBudget": { "min": 2, "max": 4, "walkerWeight": 0.65, "runnerWeight": 0.35 }
+    },
+    {
+      "id": "poi_postamt_ost",
+      "name": "Altes Postamt",
+      "tier": "secondary",
+      "districtId": "d_kirchviertel",
+      "buildingRef": "buildings/building_postamt_ost.json",
+      "center": [430, 266],
+      "footprintMeters": [12.0, 10.0],
+      "rotationY": 0,
+      "lootFocus": "Elektronik, Pakete, Kleinteile",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": null,
+      "facadeStyle": "plaster_civic",
+      "enemyBudget": { "min": 1, "max": 3, "walkerWeight": 0.65, "runnerWeight": 0.35 }
+    },
+    {
+      "id": "poi_eisenwaren_sued",
+      "name": "Eisenwaren & Werkstatt",
+      "tier": "secondary",
+      "districtId": "d_handwerker_gassen",
+      "buildingRef": "buildings/building_eisenwaren_sued.json",
+      "center": [346, 194],
+      "footprintMeters": [12.0, 10.0],
+      "rotationY": 0,
+      "lootFocus": "Werkzeuge, Bunker-Material, Schrott",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": null,
+      "facadeStyle": "clinker_shop",
+      "enemyBudget": { "min": 1, "max": 3, "walkerWeight": 0.65, "runnerWeight": 0.35 }
+    },
+    {
+      "id": "poi_baeckerei_sw",
+      "name": "Eck-Bäckerei & Wohnhaus",
+      "tier": "secondary",
+      "districtId": "d_handwerker_gassen",
+      "buildingRef": "buildings/building_baeckerei_sw.json",
+      "center": [194, 194],
+      "footprintMeters": [12.0, 10.0],
+      "rotationY": 0,
+      "lootFocus": "Konserven, Vorräte, Haushalt",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": null,
+      "facadeStyle": "plaster_gable",
+      "enemyBudget": { "min": 1, "max": 3, "walkerWeight": 0.7, "runnerWeight": 0.3 }
+    },
+    {
+      "id": "poi_nordtor_wache",
+      "name": "Nordtor-Wachhaus",
+      "tier": "secondary",
+      "districtId": "d_wallanlage_nord",
+      "buildingRef": "buildings/building_nordtor_wache.json",
+      "center": [346, 498],
+      "footprintMeters": [12.0, 8.0],
+      "rotationY": 0,
+      "lootFocus": "9mm-Munition, Taktik-Loot",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": null,
+      "facadeStyle": "stone_guardhouse",
+      "enemyBudget": { "min": 1, "max": 3, "walkerWeight": 0.6, "runnerWeight": 0.4 }
+    },
+    {
+      "id": "poi_buergerhaus_no",
+      "name": "Bürgerhaus Nordost",
+      "tier": "secondary",
+      "districtId": "d_kirchviertel",
+      "buildingRef": "buildings/building_buergerhaus_no.json",
+      "center": [430, 434],
+      "footprintMeters": [12.0, 10.0],
+      "rotationY": 0,
+      "lootFocus": "Vorräte, Werkzeuge, Kleidung",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": null,
+      "facadeStyle": "historic_plaster",
+      "enemyBudget": { "min": 1, "max": 3, "walkerWeight": 0.65, "runnerWeight": 0.35 }
+    }
+  ],
+  "playerSpawns": [
+    { "id": "sp_suedtor", "name": "Südtor-Zufahrt", "position": [310, 62], "facingDegrees": 0, "districtId": "d_handwerker_gassen" },
+    { "id": "sp_sw_gasse", "name": "Südwest-Gasse", "position": [145, 112], "facingDegrees": 25, "districtId": "d_handwerker_gassen" },
+    { "id": "sp_ost_hang", "name": "Kirchhang Ost", "position": [546, 295], "facingDegrees": 270, "districtId": "d_kirchviertel" },
+    { "id": "sp_so_mauer", "name": "Südost-Stadtmauer", "position": [465, 112], "facingDegrees": 335, "districtId": "d_handwerker_gassen" }
+  ],
+  "exfils": [
+    {
+      "id": "ex_quiet_schulhof_west",
+      "name": "Schulhof Westtor (Ruhig)",
+      "kind": "quiet_edge",
+      "position": [60, 305],
+      "radiusMeters": 4.2,
+      "countdownSeconds": 8.0,
+      "alarmNoiseRadiusMeters": 0.0,
+      "description": "Ruhiger Ausgang durch das westliche Schulhof-Tor Richtung Vorstadt-Grünstreifen."
+    },
+    {
+      "id": "ex_quiet_nordwall",
+      "name": "Nordwall-Durchlass (Ruhig)",
+      "kind": "quiet_edge",
+      "position": [310, 552],
+      "radiusMeters": 4.2,
+      "countdownSeconds": 8.0,
+      "alarmNoiseRadiusMeters": 0.0,
+      "description": "Verdeckter Durchbruch in der alten Stadtmauer am Nordwall."
+    },
+    {
+      "id": "ex_loud_marktbrunnen",
+      "name": "Marktbrunnen-Alarm (Laut)",
+      "kind": "loud_early",
+      "position": [310, 305],
+      "radiusMeters": 4.0,
+      "countdownSeconds": 10.0,
+      "alarmNoiseRadiusMeters": 60.0,
+      "description": "Schnelle Extraktion mitten am Marktplatz — der Alarm hallt durch alle angrenzenden Gassen."
+    },
+    {
+      "id": "ex_loud_kirchplatz",
+      "name": "Kirchplatz-Glocke (Laut)",
+      "kind": "loud_early",
+      "position": [465, 392],
+      "radiusMeters": 4.0,
+      "countdownSeconds": 10.0,
+      "alarmNoiseRadiusMeters": 55.0,
+      "description": "Not-Signal am Kirchhügel Ost. Schneller Fluchtweg, zieht aber Runner aus den Nachbargassen an."
+    }
+  ],
+  "dressingZones": [
+    { "id": "dz_marktstaende", "kind": "market_stalls", "center": [310, 305], "radiusMeters": 32.0, "density": 0.85 },
+    { "id": "dz_nordwall_baeume", "kind": "park_trees", "center": [240, 520], "radiusMeters": 65.0, "density": 0.7 },
+    { "id": "dz_nordwall_ost", "kind": "park_trees", "center": [400, 520], "radiusMeters": 65.0, "density": 0.65 },
+    { "id": "dz_schulhof_barricade", "kind": "quarantine_barricade", "center": [145, 365], "radiusMeters": 40.0, "density": 0.75 },
+    { "id": "dz_suedtor_barricade", "kind": "quarantine_barricade", "center": [310, 145], "radiusMeters": 38.0, "density": 0.8 }
+  ]
+}

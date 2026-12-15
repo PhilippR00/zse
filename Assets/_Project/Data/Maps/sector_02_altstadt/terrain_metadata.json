@@ -1,0 +1,194 @@
+{
+  "sectorId": "sector_02_altstadt",
+  "worldSizeMeters": 600.0,
+  "heightmapResolution": 1025,
+  "maxElevationMeters": 18.0,
+  "minHeightMeters": 3.5964,
+  "maxHeightMeters": 8.2793,
+  "maxTerrainSlopeDegrees": 24.49,
+  "meanTerrainSlopeDegrees": 0.72,
+  "heightmapFile": "terrain_heightmap.raw",
+  "splatmapFile": "terrain_splatmap.png",
+  "pois": {
+    "poi_grundschule": {
+      "center": [
+        182.0,
+        424.0
+      ],
+      "footprintMeters": [
+        20.0,
+        14.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 4.1
+    },
+    "poi_turnhalle_lazarett": {
+      "center": [
+        108.0,
+        354.0
+      ],
+      "footprintMeters": [
+        18.0,
+        12.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 3.95
+    },
+    "poi_altstadt_rathaus": {
+      "center": [
+        354.0,
+        356.0
+      ],
+      "footprintMeters": [
+        16.0,
+        14.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 5.7
+    },
+    "poi_markt_apotheke": {
+      "center": [
+        268.0,
+        254.0
+      ],
+      "footprintMeters": [
+        14.0,
+        12.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 5.25
+    },
+    "poi_pfarrheim_ost": {
+      "center": [
+        500.0,
+        344.0
+      ],
+      "footprintMeters": [
+        14.0,
+        12.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 8.05
+    },
+    "poi_postamt_ost": {
+      "center": [
+        430.0,
+        266.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 5.6
+    },
+    "poi_eisenwaren_sued": {
+      "center": [
+        346.0,
+        194.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 5.4
+    },
+    "poi_baeckerei_sw": {
+      "center": [
+        194.0,
+        194.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 4.25
+    },
+    "poi_nordtor_wache": {
+      "center": [
+        346.0,
+        498.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 6.25
+    },
+    "poi_buergerhaus_no": {
+      "center": [
+        430.0,
+        434.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 6.15
+    }
+  },
+  "playerSpawns": {
+    "sp_suedtor": {
+      "position": [
+        310.0,
+        62.0
+      ],
+      "elevationMeters": 4.5
+    },
+    "sp_sw_gasse": {
+      "position": [
+        145.0,
+        112.0
+      ],
+      "elevationMeters": 4.3
+    },
+    "sp_ost_hang": {
+      "position": [
+        546.0,
+        295.0
+      ],
+      "elevationMeters": 6.45
+    },
+    "sp_so_mauer": {
+      "position": [
+        465.0,
+        112.0
+      ],
+      "elevationMeters": 5.5
+    }
+  },
+  "exfils": {
+    "ex_quiet_schulhof_west": {
+      "position": [
+        60.0,
+        305.0
+      ],
+      "elevationMeters": 4.05
+    },
+    "ex_quiet_nordwall": {
+      "position": [
+        310.0,
+        552.0
+      ],
+      "elevationMeters": 5.55
+    },
+    "ex_loud_marktbrunnen": {
+      "position": [
+        310.0,
+        305.0
+      ],
+      "elevationMeters": 5.55
+    },
+    "ex_loud_kirchplatz": {
+      "position": [
+        465.0,
+        392.0
+      ],
+      "elevationMeters": 6.8
+    }
+  }
+}

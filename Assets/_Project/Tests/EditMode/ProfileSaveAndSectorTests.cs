@@ -228,10 +228,10 @@ namespace ZSE.Tests.EditMode
 
             Assert.That(footCount, Is.EqualTo(3));
             Assert.That(vehicleCount, Is.EqualTo(3));
-            Assert.That(playableCount, Is.EqualTo(1));
+            Assert.That(playableCount, Is.EqualTo(2));
 
             AssertSector(catalog.FindById("sector_01_lindenstrasse"), "SEKTOR 01", "Lindenstraße", "Map01_Lindenstrasse", SectorTravelMode.Foot, true, 2, "NIEDRIG–MITTEL", "Entspannt (25:00 Min)", 1500, 0.26f, 0.54f);
-            AssertSector(catalog.FindById("sector_02_altstadt"), "SEKTOR 02", "Altstadt-Markt & Schule", "Map02_Altstadt", SectorTravelMode.Foot, false, 3, "MITTEL", "Ausgewogen (28:00 Min)", 1680, 0.43f, 0.31f);
+            AssertSector(catalog.FindById("sector_02_altstadt"), "SEKTOR 02", "Altstadt-Markt & Schule", "Map02_Altstadt", SectorTravelMode.Foot, true, 3, "MITTEL", "Ausgewogen (28:00 Min)", 1680, 0.43f, 0.31f);
             AssertSector(catalog.FindById("sector_03_klaerwerk"), "SEKTOR 03", "Klärwerk & Kleingärten", "Map03_Klaerwerk", SectorTravelMode.Foot, false, 3, "MITTEL–HOCH", "Taktisch (30:00 Min)", 1800, 0.50f, 0.81f);
             AssertSector(catalog.FindById("sector_04_klinik"), "SEKTOR 04", "St. Elisabeth Klinik & Gewerbe", "Map04_Klinik", SectorTravelMode.Vehicle, false, 4, "HOCH", "Straff (35:00 Min)", 2100, 0.79f, 0.27f);
             AssertSector(catalog.FindById("sector_05_bahnhof"), "SEKTOR 05", "Güterbahnhof & Sperr-Checkpoint", "Map05_Bahnhof", SectorTravelMode.Vehicle, false, 4, "SEHR HOCH", "Hochdruck (35:00 Min)", 2100, 0.69f, 0.51f);
@@ -285,10 +285,10 @@ namespace ZSE.Tests.EditMode
             Assert.That(infected.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeInfectedInHub));
             Assert.That(infected.ReasonMessageDe, Does.Contain("Quarantäne"));
 
-            // 3. Non-playable Foot sectors (02, 03)
+            // 3. Playable Sector 02 Altstadt + non-playable Foot sector 03 Klärwerk
             SectorDeployCheck altstadt = catalog.EvaluateDeployment("sector_02_altstadt", profileNoVehicle, isInfectedInHub: false);
-            Assert.That(altstadt.CanDeploy, Is.False);
-            Assert.That(altstadt.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeNotPlayableInBuild));
+            Assert.That(altstadt.CanDeploy, Is.True);
+            Assert.That(altstadt.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeOk));
 
             SectorDeployCheck klaerwerk = catalog.EvaluateDeployment("sector_03_klaerwerk", profileNoVehicle, isInfectedInHub: false);
             Assert.That(klaerwerk.CanDeploy, Is.False);

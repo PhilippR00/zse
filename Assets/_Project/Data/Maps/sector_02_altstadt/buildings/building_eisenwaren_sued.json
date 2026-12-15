@@ -1,0 +1,210 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_eisenwaren_sued",
+  "displayName": "Eisenwaren & Werkstatt",
+  "sectorId": "sector_02_altstadt",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 6,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 346.0,
+    "baseY": 5.4,
+    "centerZ": 194.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Südtorstraße (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_ClinkerBrick",
+    "upperExteriorMaterial": "Mat_ClinkerBrick",
+    "interiorWallMaterial": "Mat_Plaster",
+    "floorMaterial": "Mat_Concrete",
+    "roofStyle": "gable_slate",
+    "heroLandmark": null
+  },
+  "rooms": {
+    "hardware_shop": {
+      "label": "Eisenwarenladen",
+      "roomType": "hardware_shop",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "workshop_parts": {
+      "label": "Werkzeug-Lager",
+      "roomType": "workshop_parts",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "Erdgeschoss (Eisenwaren & Werkbank)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "hardware_shop",
+          "hardware_shop",
+          "hardware_shop",
+          "hardware_shop",
+          "hardware_shop",
+          "hardware_shop"
+        ],
+        [
+          "hardware_shop",
+          "hardware_shop",
+          "hardware_shop",
+          "hardware_shop",
+          "hardware_shop",
+          "hardware_shop"
+        ],
+        [
+          "hardware_shop",
+          "hardware_shop",
+          "hardware_shop",
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "hardware_shop",
+          "hardware_shop",
+          "hardware_shop",
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "hardware_shop",
+          "hardware_shop",
+          "hardware_shop",
+          "workshop_parts",
+          "workshop_parts",
+          "workshop_parts"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Laden-Eingang"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Hof-Ausgang"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 3,
+          "kind": "LOOT_SUPPLY",
+          "label": "Werkzeug-Regal"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "kind": "LOOT_TECH",
+          "label": "Bunker-Materialien"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 1,
+    "buildingMaxEnemies": 3,
+    "zones": [
+      {
+        "zoneId": "f0_hw",
+        "floorIndex": 0,
+        "rooms": [
+          "hardware_shop",
+          "workshop_parts"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.65,
+        "runnerWeight": 0.35
+      }
+    ]
+  },
+  "stairs": []
+}

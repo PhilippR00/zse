@@ -410,7 +410,7 @@ namespace ZSE.Core.Simulation
                         subtitle = "600×600 m Ortskern · Marktplatz, Grundschule, Turnhalle & Kirchhügel",
                         sceneName = "Map02_Altstadt",
                         travelMode = "Foot",
-                        isPlayableInBuild = false,
+                        isPlayableInBuild = true,
                         riskLevel = 3,
                         riskLabel = "MITTEL",
                         raidTempoLabel = "Ausgewogen (28:00 Min)",

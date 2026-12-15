@@ -1,0 +1,316 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_turnhalle_lazarett",
+  "displayName": "Turnhalle (Not-Lazarett)",
+  "sectorId": "sector_02_altstadt",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 9,
+  "gridDepth": 6,
+  "worldPlacement": {
+    "centerX": 108.0,
+    "baseY": 3.95,
+    "centerZ": 354.0,
+    "rotationY": 0.0,
+    "frontSide": "E",
+    "frontStreetLabel": "Schulhof (Osten)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Plaster",
+    "floorMaterial": "Mat_Concrete",
+    "roofStyle": "industrial_flat",
+    "heroLandmark": "Turnhalle_RedCrossBanner"
+  },
+  "rooms": {
+    "gym_court": {
+      "label": "Lazarett-Halle",
+      "roomType": "gym_court",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "triage_supply": {
+      "label": "Antidot-Depot",
+      "roomType": "triage_supply",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "gym_locker": {
+      "label": "Umkleide & Gerät",
+      "roomType": "gym_locker",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "Erdgeschoss (Turnhalle · Not-Lazarett)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "triage_supply",
+          "triage_supply",
+          "triage_supply",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court"
+        ],
+        [
+          "triage_supply",
+          "triage_supply",
+          "triage_supply",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court"
+        ],
+        [
+          "triage_supply",
+          "triage_supply",
+          "triage_supply",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court"
+        ],
+        [
+          "gym_locker",
+          "gym_locker",
+          "gym_locker",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court"
+        ],
+        [
+          "gym_locker",
+          "gym_locker",
+          "gym_locker",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court"
+        ],
+        [
+          "gym_locker",
+          "gym_locker",
+          "gym_locker",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court",
+          "gym_court"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 8,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Haupteingang Schulhof"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Süd-Tor"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Notausgang West"
+        },
+        {
+          "x": 8,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 5,
+          "z": 3,
+          "kind": "LOOT_MED",
+          "label": "Feldbett-Triage"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "kind": "LOOT_MED",
+          "label": "Not-Lazarett-Antidot"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "kind": "LOOT_SUPPLY",
+          "label": "Umkleide-Vorräte"
+        },
+        {
+          "x": 7,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Notstrom-Technik"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 3,
+    "buildingMaxEnemies": 6,
+    "zones": [
+      {
+        "zoneId": "f0_gym",
+        "floorIndex": 0,
+        "rooms": [
+          "gym_court"
+        ],
+        "minCount": 2,
+        "maxCount": 4,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      {
+        "zoneId": "f0_locker",
+        "floorIndex": 0,
+        "rooms": [
+          "triage_supply",
+          "gym_locker"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": []
+}

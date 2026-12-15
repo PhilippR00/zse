@@ -1,0 +1,681 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_grundschule",
+  "displayName": "Grundschule Am Wall",
+  "sectorId": "sector_02_altstadt",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 10,
+  "gridDepth": 7,
+  "worldPlacement": {
+    "centerX": 182.0,
+    "baseY": 4.1,
+    "centerZ": 424.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Schulhof & Schulring (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_ClinkerBrick",
+    "upperExteriorMaterial": "Mat_ClinkerBrick",
+    "interiorWallMaterial": "Mat_Plaster",
+    "floorMaterial": "Mat_Concrete",
+    "roofStyle": "gable_slate",
+    "heroLandmark": "Grundschule_ClockPortal"
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "school_hall": {
+      "label": "Schulflur",
+      "roomType": "school_hall",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "classroom": {
+      "label": "Klassenzimmer",
+      "roomType": "classroom",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "teachers_lounge": {
+      "label": "Lehrerzimmer",
+      "roomType": "teachers_lounge",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "office_archive": {
+      "label": "Sekretariat / Technik",
+      "roomType": "office_archive",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "Erdgeschoss (Schulfoyer, Klassen & Sekretariat)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall"
+        ],
+        [
+          "classroom",
+          "classroom",
+          "classroom",
+          "classroom",
+          "classroom",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge"
+        ],
+        [
+          "classroom",
+          "classroom",
+          "classroom",
+          "classroom",
+          "classroom",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge"
+        ],
+        [
+          "classroom",
+          "classroom",
+          "classroom",
+          "classroom",
+          "classroom",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Schulhof-Portal"
+        },
+        {
+          "x": 9,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Ost-Ausgang"
+        },
+        {
+          "x": 3,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Nordwall-Tür"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 2,
+          "z": 5,
+          "kind": "LOOT_SUPPLY",
+          "label": "Hilfsgüter-Tische"
+        },
+        {
+          "x": 8,
+          "z": 1,
+          "kind": "LOOT_TECH",
+          "label": "Sekretariat-Funk"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "kind": "LOOT_MED",
+          "label": "Schul-Sanitätskasten"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "1. Obergeschoss (Klassenräume & Lehrmittel)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "office_archive",
+          "office_archive",
+          "",
+          "",
+          "",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall"
+        ],
+        [
+          "office_archive",
+          "office_archive",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall"
+        ],
+        [
+          "office_archive",
+          "office_archive",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall"
+        ],
+        [
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall",
+          "school_hall"
+        ],
+        [
+          "classroom",
+          "classroom",
+          "classroom",
+          "classroom",
+          "classroom",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge"
+        ],
+        [
+          "classroom",
+          "classroom",
+          "classroom",
+          "classroom",
+          "classroom",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge"
+        ],
+        [
+          "classroom",
+          "classroom",
+          "classroom",
+          "classroom",
+          "classroom",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge",
+          "teachers_lounge"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 0,
+          "z": 1,
+          "kind": "LOOT_TECH",
+          "label": "Lehrmittel-Elektronik"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "kind": "LOOT_SUPPLY",
+          "label": "Rucksack-Depot"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "kind": "LOOT_SUPPLY",
+          "label": "Lehrer-Spinde"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 3,
+    "buildingMaxEnemies": 6,
+    "zones": [
+      {
+        "zoneId": "f0_school",
+        "floorIndex": 0,
+        "rooms": [
+          "school_hall",
+          "classroom",
+          "teachers_lounge",
+          "office_archive"
+        ],
+        "minCount": 2,
+        "maxCount": 3,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      },
+      {
+        "zoneId": "f1_school",
+        "floorIndex": 1,
+        "rooms": [
+          "school_hall",
+          "classroom",
+          "teachers_lounge",
+          "office_archive"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.55,
+        "runnerWeight": 0.45
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          2,
+          0
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          4,
+          0
+        ]
+      ],
+      "bottomEntryCell": [
+        1,
+        0
+      ],
+      "topLandingCell": [
+        5,
+        0
+      ],
+      "direction": "E"
+    }
+  ]
+}

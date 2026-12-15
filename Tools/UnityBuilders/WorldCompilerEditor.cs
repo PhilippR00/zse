@@ -248,7 +248,7 @@ public static class WorldCompilerEditor
             {
                 ("01_overview_day", new Vector3(388f, 48f, 392f), new Vector3(290f, 8f, 295f), false),
                 ("02_marktplatz_rathaus_day", new Vector3(284f, 5.4f + 2.6f, 284f), new Vector3(346f, 11.2f, 348f), false),
-                ("03_schule_turnhalle_day", new Vector3(145f, 4.0f + 3.2f, 344f), new Vector3(178f, 9.2f, 422f), false),
+                ("03_schule_turnhalle_day", new Vector3(142f, 4.1f + 3.2f, 392f), new Vector3(182f, 10.5f, 424f), false),
                 ("04_marktplatz_night_flashlight", new Vector3(292f, 5.4f + 1.75f, 294f), new Vector3(314f, 5.4f + 2.2f, 309f), true),
             });
     }
@@ -1763,11 +1763,12 @@ public static class WorldCompilerEditor
         foreach (string guid in guids)
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (path.IndexOf("/Characters/", StringComparison.OrdinalIgnoreCase) >= 0) continue;
             Material m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m != null)
             {
                 dict[m.name] = m;
-                m.enableInstancing = true;
+                if (!m.enableInstancing) m.enableInstancing = true;
             }
         }
 

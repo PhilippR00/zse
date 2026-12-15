@@ -1,0 +1,559 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_markt_apotheke",
+  "displayName": "Markt-Apotheke & Drogerie",
+  "sectorId": "sector_02_altstadt",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 7,
+  "gridDepth": 6,
+  "worldPlacement": {
+    "centerX": 268.0,
+    "baseY": 5.25,
+    "centerZ": 254.0,
+    "rotationY": 0.0,
+    "frontSide": "E",
+    "frontStreetLabel": "Marktplatz (Nordosten)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_ClinkerBrick",
+    "upperExteriorMaterial": "Mat_Plaster",
+    "interiorWallMaterial": "Mat_Plaster",
+    "floorMaterial": "Mat_Concrete",
+    "roofStyle": "gable_slate",
+    "heroLandmark": "MarktApotheke_Sign"
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "corridor": {
+      "label": "Flur",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "pharmacy_sales": {
+      "label": "Markt-Apotheke",
+      "roomType": "pharmacy_sales",
+      "lootTier": "med_standard",
+      "antidoteEligible": true
+    },
+    "pharmacy_backroom": {
+      "label": "Rezeptur-Labor",
+      "roomType": "pharmacy_backroom",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "pharmacy_storage": {
+      "label": "Drogerie-Lager",
+      "roomType": "pharmacy_storage",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "living_room": {
+      "label": "Apotheker-Wohnung",
+      "roomType": "living_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "bedroom": {
+      "label": "Schlafkammer",
+      "roomType": "bedroom",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "office_archive": {
+      "label": "Kontor & Tresor",
+      "roomType": "office_archive",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "Erdgeschoss (Apotheke & Drogerie)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "",
+          "pharmacy_sales"
+        ],
+        [
+          "pharmacy_backroom",
+          "pharmacy_backroom",
+          "pharmacy_backroom",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales"
+        ],
+        [
+          "pharmacy_backroom",
+          "pharmacy_backroom",
+          "pharmacy_backroom",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales"
+        ],
+        [
+          "pharmacy_backroom",
+          "pharmacy_backroom",
+          "pharmacy_backroom",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales"
+        ],
+        [
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales"
+        ],
+        [
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales",
+          "pharmacy_sales"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 6,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Markt-Eingang"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Schmiedegasse"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 4,
+          "z": 3,
+          "kind": "LOOT_MED",
+          "label": "Apotheken-Theke"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "kind": "LOOT_MED",
+          "label": "Rezeptur-Antidot"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "kind": "LOOT_SUPPLY",
+          "label": "Drogerie-Vorräte"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "1. Obergeschoss (Wohnung & Kontor)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "bedroom",
+          "bedroom",
+          "",
+          "",
+          "",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "bedroom",
+          "bedroom",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "bedroom",
+          "bedroom",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "living_room",
+          "living_room",
+          "living_room",
+          "living_room",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "living_room",
+          "living_room",
+          "living_room",
+          "living_room",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "living_room",
+          "living_room",
+          "living_room",
+          "living_room",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 5,
+          "z": 4,
+          "kind": "LOOT_MED",
+          "label": "Kontor-Giftschrank"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "kind": "LOOT_SUPPLY",
+          "label": "Wohnungs-Vorräte"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 5,
+    "zones": [
+      {
+        "zoneId": "f0_mapo",
+        "floorIndex": 0,
+        "rooms": [
+          "pharmacy_sales",
+          "pharmacy_backroom",
+          "pharmacy_storage"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      },
+      {
+        "zoneId": "f1_mapo",
+        "floorIndex": 1,
+        "rooms": [
+          "living_room",
+          "office_archive",
+          "corridor",
+          "bedroom"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          2,
+          0
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          4,
+          0
+        ]
+      ],
+      "bottomEntryCell": [
+        1,
+        0
+      ],
+      "topLandingCell": [
+        5,
+        0
+      ],
+      "direction": "E"
+    }
+  ]
+}

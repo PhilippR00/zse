@@ -1,0 +1,223 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_postamt_ost",
+  "displayName": "Altes Postamt",
+  "sectorId": "sector_02_altstadt",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 6,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 430.0,
+    "baseY": 5.6,
+    "centerZ": 266.0,
+    "rotationY": 0.0,
+    "frontSide": "N",
+    "frontStreetLabel": "Marktstraße Ost (Norden)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Plaster",
+    "upperExteriorMaterial": "Mat_Plaster",
+    "interiorWallMaterial": "Mat_Plaster",
+    "floorMaterial": "Mat_Concrete",
+    "roofStyle": "flat_parapet",
+    "heroLandmark": null
+  },
+  "rooms": {
+    "post_counter": {
+      "label": "Schalterhalle",
+      "roomType": "post_counter",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "mail_sorting": {
+      "label": "Paket-Sortierung",
+      "roomType": "mail_sorting",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "office_archive": {
+      "label": "Tresor-Büro",
+      "roomType": "office_archive",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "Erdgeschoss (Postamt)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "post_counter",
+          "post_counter",
+          "post_counter",
+          "post_counter",
+          "post_counter",
+          "post_counter"
+        ],
+        [
+          "post_counter",
+          "post_counter",
+          "post_counter",
+          "post_counter",
+          "post_counter",
+          "post_counter"
+        ],
+        [
+          "mail_sorting",
+          "mail_sorting",
+          "mail_sorting",
+          "post_counter",
+          "post_counter",
+          "post_counter"
+        ],
+        [
+          "mail_sorting",
+          "mail_sorting",
+          "mail_sorting",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "mail_sorting",
+          "mail_sorting",
+          "mail_sorting",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Schalter-Eingang"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Paket-Rampe"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 3,
+          "kind": "LOOT_TECH",
+          "label": "Unzugestellte Pakete"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Post-Tresor"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 1,
+    "buildingMaxEnemies": 3,
+    "zones": [
+      {
+        "zoneId": "f0_post",
+        "floorIndex": 0,
+        "rooms": [
+          "post_counter",
+          "mail_sorting",
+          "office_archive"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.65,
+        "runnerWeight": 0.35
+      }
+    ]
+  },
+  "stairs": []
+}

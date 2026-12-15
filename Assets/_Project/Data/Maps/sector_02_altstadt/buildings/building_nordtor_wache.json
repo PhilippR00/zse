@@ -1,0 +1,182 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_nordtor_wache",
+  "displayName": "Nordtor-Wachhaus",
+  "sectorId": "sector_02_altstadt",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 6,
+  "gridDepth": 4,
+  "worldPlacement": {
+    "centerX": 346.0,
+    "baseY": 6.25,
+    "centerZ": 498.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Rathausstraße Nordtor"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Concrete",
+    "floorMaterial": "Mat_Concrete",
+    "roofStyle": "flat_parapet",
+    "heroLandmark": null
+  },
+  "rooms": {
+    "guard_room": {
+      "label": "Tor-Wachstube",
+      "roomType": "guard_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "armory": {
+      "label": "Munitions-Kammer",
+      "roomType": "armory",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "Erdgeschoss (Nordtor-Wachhaus)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "armory",
+          "armory",
+          "armory"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "armory",
+          "armory",
+          "armory"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "armory",
+          "armory",
+          "armory"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "armory",
+          "armory",
+          "armory"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Tor-Eingang West"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Nordwall-Ausgang"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 2,
+          "kind": "LOOT_SUPPLY",
+          "label": "Wach-Rucksack"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "kind": "LOOT_TECH",
+          "label": "9mm-Munitionskiste"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 1,
+    "buildingMaxEnemies": 3,
+    "zones": [
+      {
+        "zoneId": "f0_nwache",
+        "floorIndex": 0,
+        "rooms": [
+          "guard_room",
+          "armory"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      }
+    ]
+  },
+  "stairs": []
+}
