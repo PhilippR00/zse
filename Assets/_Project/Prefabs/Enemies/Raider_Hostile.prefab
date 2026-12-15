@@ -99,6 +99,10 @@ MonoBehaviour:
   _visualRoot: {fileID: 7826633439483695721}
   _firearmVisualModel: {fileID: 2325978433861112660}
   _meleeVisualModel: {fileID: 8723723597250174890}
+  _firearmAnimator: {fileID: 9073756507472876436}
+  _meleeAnimator: {fileID: 2646735715270369130}
+  _firearmMuzzleAnchor: {fileID: 1402210581227601347}
+  _meleeWeaponAnchor: {fileID: 3325392302655777182}
   _eyeHeight: 1.52
   _dropLootOnDeath: 1
 --- !u!1 &4074999346810750563
@@ -182,15 +186,36 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -6161403949991764176, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.16324653
+      objectReference: {fileID: 0}
+    - target: {fileID: -6161403949991764176, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.04881309
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
       propertyPath: m_Name
       value: Char_Raider_Firearm
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: 29e9d32f24b09904d952cd2649442f98, type: 2}
+    - target: {fileID: 5866666021909216657, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+--- !u!4 &1402210581227601347 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4608105760261575622, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+  m_PrefabInstance: {fileID: 3208499028728737285}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &2325978433861112660 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
@@ -199,6 +224,11 @@ GameObject:
 --- !u!4 &3101952802032880110 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+  m_PrefabInstance: {fileID: 3208499028728737285}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &9073756507472876436 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
   m_PrefabInstance: {fileID: 3208499028728737285}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &8489722584601404155
@@ -257,11 +287,29 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: 8717cff92a0498348bf7267e2f82d683, type: 2}
+    - target: {fileID: 5866666021909216657, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
+--- !u!95 &2646735715270369130 stripped
+Animator:
+  m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
+  m_PrefabInstance: {fileID: 8489722584601404155}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &3325392302655777182 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -2596422921818043547, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
+  m_PrefabInstance: {fileID: 8489722584601404155}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &8240237979729806608 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}

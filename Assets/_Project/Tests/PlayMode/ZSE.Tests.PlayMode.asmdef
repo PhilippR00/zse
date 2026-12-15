@@ -6,6 +6,7 @@
         "UnityEditor.TestRunner",
         "Unity.UI.TestFramework.Runtime",
         "Unity.Netcode.Runtime",
+        "Unity.Networking.Transport",
         "Unity.Cinemachine",
         "Unity.InputSystem",
         "Unity.AI.Navigation",

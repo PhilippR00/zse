@@ -43,8 +43,10 @@ namespace ZSE.Game.Runtime
         private LoadoutSelection _selectedLoadout;
         private string _selectedSectorId = ProfileSaveRecord.DefaultSectorId;
         private RaidTimeOfDayPreset _selectedTimeOfDay = RaidTimeOfDayPreset.LateAutumnDay;
+        private CoopSessionController _coopSession;
 
         public ProfileSaveStore SaveStore => _saveStore;
+        public CoopSessionController CoopSession => EnsureCoopSession();
         public ProfileCatalogState Catalog => _catalog;
         public ProfileSaveRecord ActiveProfile => _catalog != null ? _catalog.ActiveProfile : null;
         public ItemsAndLoadoutsConfig ItemsConfig => _itemsConfig;
@@ -136,6 +138,23 @@ namespace ZSE.Game.Runtime
 
             ReloadCatalogFromDisk();
             _initialized = true;
+            EnsureCoopSession();
+        }
+
+        public CoopSessionController EnsureCoopSession()
+        {
+            if (_coopSession == null)
+            {
+                _coopSession = GetComponent<CoopSessionController>();
+                if (_coopSession == null)
+                {
+                    _coopSession = gameObject.AddComponent<CoopSessionController>();
+                }
+
+                _coopSession.BindGameApp(this);
+            }
+
+            return _coopSession;
         }
 
         /// <summary>
@@ -241,6 +260,7 @@ namespace ZSE.Game.Runtime
             InitializeIfNeeded();
             _selectedLoadout = loadout;
             SyncActiveProfileFromSessionAndSave("LOADOUT GESPEICHERT");
+            _coopSession?.SyncLocalProfileToLobby();
             NotifyStateChanged();
         }
 
@@ -255,6 +275,7 @@ namespace ZSE.Game.Runtime
 
             _selectedSectorId = sector.SectorId;
             SyncActiveProfileFromSessionAndSave("SEKTOR GESPEICHERT");
+            _coopSession?.SyncHostMissionSelection(_selectedSectorId, _selectedTimeOfDay);
             NotifyStateChanged();
             return true;
         }
@@ -264,6 +285,7 @@ namespace ZSE.Game.Runtime
             InitializeIfNeeded();
             _selectedTimeOfDay = preset;
             SyncActiveProfileFromSessionAndSave("EINSATZZEIT GESPEICHERT");
+            _coopSession?.SyncHostMissionSelection(_selectedSectorId, _selectedTimeOfDay);
             NotifyStateChanged();
         }
 
@@ -561,6 +583,17 @@ namespace ZSE.Game.Runtime
             StartInHubOnNextLoad = true;
             NotifyStateChanged();
 
+            if (_coopSession != null && _coopSession.LobbyState.IsHost)
+            {
+                if (!_coopSession.TryDeployCoopSquad(sector, check, loadScene))
+                {
+                    HasPendingSceneRaid = false;
+                    return false;
+                }
+
+                return true;
+            }
+
             if (loadScene)
             {
                 SceneManager.LoadScene(sector.SceneName, LoadSceneMode.Single);
@@ -617,11 +650,20 @@ namespace ZSE.Game.Runtime
             HasPendingSceneRaid = false;
             StartInHubOnNextLoad = true;
             SyncActiveProfileFromSessionAndSave("BUNKER-STAND GESPEICHERT");
+            _coopSession?.NotifyReturnedToHub();
             NotifyStateChanged();
 
             if (loadScene)
             {
-                SceneManager.LoadScene(HubSceneName, LoadSceneMode.Single);
+                NetworkManager nm = NetworkManager.Singleton;
+                if (nm != null && nm.IsListening && nm.IsServer && nm.SceneManager != null)
+                {
+                    nm.SceneManager.LoadScene(HubSceneName, LoadSceneMode.Single);
+                }
+                else
+                {
+                    SceneManager.LoadScene(HubSceneName, LoadSceneMode.Single);
+                }
             }
         }
 

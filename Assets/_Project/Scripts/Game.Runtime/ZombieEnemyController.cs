@@ -16,6 +16,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private EnemyArchetype _archetype = EnemyArchetype.Walker;
         [SerializeField] private TextAsset _enemiesConfigJson;
         [SerializeField] private Transform _visualRoot;
+        [SerializeField] private Animator _animator;
         [SerializeField] private float _eyeHeight = 1.45f;
 
         private NavMeshAgent _agent;
@@ -32,12 +33,33 @@ namespace ZSE.Game.Runtime
         private MaterialPropertyBlock _hitPropBlock;
         private float _hitFlashRemaining;
         private float _animPhase;
+        private int _hashSpeed;
+        private int _hashIsChasing;
+        private int _hashAttack;
+        private int _hashHit;
+        private int _hashIsDead;
+        private byte _animEventSeq;
+        private byte _lastAnimEventKind;
+        private byte _lastAppliedClientEventSeq;
+        private bool _hasClientReplicaState;
+        private Vector3 _clientTargetPos;
+        private float _clientTargetYaw;
+        private float _clientReplicatedSpeed;
+        private bool _clientReplicatedChasing;
+        private bool _clientReplicatedDead;
         private const float HitFlashDuration = 0.16f;
         private readonly List<AiTargetCandidate> _hostileTargetsBuffer = new List<AiTargetCandidate>(12);
         private readonly List<RaiderEnemyController> _candidateRaidersBuffer = new List<RaiderEnemyController>(12);
 
         public int EnemyId => _enemyId;
         public EnemyArchetype Archetype => _archetype;
+        public Animator CharacterAnimator => _animator;
+        public bool HasValidHumanoidAnimator => _animator != null && _animator.avatar != null && _animator.avatar.isValid && _animator.avatar.isHuman;
+        public bool HasActiveAnimator => _animator != null && _animator.isActiveAndEnabled && _animator.runtimeAnimatorController != null;
+        public byte CurrentAnimEventSeq => _animEventSeq;
+        public byte LastAnimEventKind => _lastAnimEventKind;
+        public float CurrentMoveSpeed => _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
+        public bool IsChasingOrAttacking => _state != null && (_state.State == EnemyAiState.Chase || _state.State == EnemyAiState.Attack);
 
         public void ConfigureDynamicEnemyId(int enemyId)
         {
@@ -80,6 +102,24 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            _hashSpeed = Animator.StringToHash("Speed");
+            _hashIsChasing = Animator.StringToHash("IsChasing");
+            _hashAttack = Animator.StringToHash("Attack");
+            _hashHit = Animator.StringToHash("Hit");
+            _hashIsDead = Animator.StringToHash("IsDead");
+
+            if (_animator == null)
+            {
+                _animator = _visualRoot != null
+                    ? _visualRoot.GetComponentInChildren<Animator>(includeInactive: true)
+                    : GetComponentInChildren<Animator>(includeInactive: true);
+            }
+
+            if (_animator != null)
+            {
+                _animator.applyRootMotion = false;
+            }
+
             _hitPropBlock = new MaterialPropertyBlock();
             _animPhase = _enemyId * 1.37f;
             InitializeState();
@@ -95,7 +135,13 @@ namespace ZSE.Game.Runtime
         {
             UpdateHitFlash(Time.deltaTime);
 
-            if (!IsAuthority || _state == null || _state.IsDead)
+            if (!IsAuthority)
+            {
+                UpdateClientReplicatedPresentation(Time.deltaTime);
+                return;
+            }
+
+            if (_state == null || _state.IsDead)
             {
                 return;
             }
@@ -117,6 +163,7 @@ namespace ZSE.Game.Runtime
                     _agent.isStopped = true;
                 }
 
+                UpdateAnimatorLocomotion(0f, false);
                 return;
             }
 
@@ -137,10 +184,20 @@ namespace ZSE.Game.Runtime
                 _coordinator.NoiseBus);
 
             ApplyNavigationDecision(decision);
-            UpdateProceduralLocomotionMotion(Time.deltaTime);
+            if (HasActiveAnimator)
+            {
+                float speed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
+                bool chasing = decision.State == EnemyAiState.Chase || decision.State == EnemyAiState.Attack;
+                UpdateAnimatorLocomotion(speed, chasing);
+            }
+            else
+            {
+                UpdateProceduralLocomotionMotion(Time.deltaTime);
+            }
 
             if (decision.ShouldAttackPlayer && playerAlive)
             {
+                TriggerAttackAnimation();
                 _playerCombat.RequestApplyDamage(decision.AttackDamage);
                 _coordinator.NotifyPlayerBitten(decision.InfectionChance, _archetype);
             }
@@ -149,6 +206,7 @@ namespace ZSE.Game.Runtime
                 RaiderEnemyController raider = FindCandidateRaider(decision.TargetEntityId);
                 if (raider != null && raider.IsAlive)
                 {
+                    TriggerAttackAnimation();
                     raider.ApplyHostDamage(
                         decision.AttackDamage,
                         raider.WorldPosition + Vector3.up,
@@ -209,6 +267,20 @@ namespace ZSE.Game.Runtime
                 _visualRoot.localScale = _initialVisualScale;
                 _visualRoot.localPosition = _initialVisualLocalPos;
                 _visualRoot.localRotation = Quaternion.identity;
+            }
+
+            _animEventSeq = 0;
+            _lastAnimEventKind = 0;
+            _hasClientReplicaState = false;
+            if (HasActiveAnimator)
+            {
+                _animator.Rebind();
+                _animator.SetBool(_hashIsDead, false);
+                _animator.SetBool(_hashIsChasing, false);
+                _animator.SetFloat(_hashSpeed, 0f);
+                _animator.ResetTrigger(_hashAttack);
+                _animator.ResetTrigger(_hashHit);
+                _animator.Update(0f);
             }
 
             if (_agent != null)
@@ -387,7 +459,14 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            if (_visualRoot != null)
+            if (HasActiveAnimator)
+            {
+                _animator.SetFloat(_hashSpeed, 0f);
+                _animator.SetBool(_hashIsChasing, false);
+                _animator.SetBool(_hashIsDead, true);
+                RecordAnimEvent(3);
+            }
+            else if (_visualRoot != null)
             {
                 _visualRoot.localRotation = Quaternion.Euler(85f, 0f, 0f);
                 _visualRoot.localPosition = new Vector3(0f, 0.22f, 0f);
@@ -398,9 +477,124 @@ namespace ZSE.Game.Runtime
         {
             _hitFlashRemaining = HitFlashDuration;
             ApplyHitColor(new Color(1.0f, 0.88f, 0.82f, 1f));
-            if (_visualRoot != null)
+            if (HasActiveAnimator)
+            {
+                _animator.SetTrigger(_hashHit);
+                RecordAnimEvent(2);
+            }
+            else if (_visualRoot != null)
             {
                 _visualRoot.localRotation = Quaternion.Euler(-14f, 0f, 0f);
+            }
+        }
+
+        private void TriggerAttackAnimation()
+        {
+            if (HasActiveAnimator)
+            {
+                _animator.SetTrigger(_hashAttack);
+            }
+
+            RecordAnimEvent(1);
+        }
+
+        private void UpdateAnimatorLocomotion(float speed, bool isChasing)
+        {
+            if (!HasActiveAnimator)
+            {
+                return;
+            }
+
+            _animator.SetFloat(_hashSpeed, speed);
+            _animator.SetBool(_hashIsChasing, isChasing);
+        }
+
+        private void RecordAnimEvent(byte eventKind)
+        {
+            _lastAnimEventKind = eventKind;
+            unchecked
+            {
+                _animEventSeq++;
+            }
+        }
+
+        /// <summary>
+        /// Applies Host-authoritative replicated transform & animation state on connected NGO clients
+        /// without executing any client-side AI or NavMesh simulation.
+        /// </summary>
+        public void ApplyClientReplicatedState(
+            Vector3 worldPosition,
+            float yawDegrees,
+            float moveSpeed,
+            bool isChasing,
+            bool isDead,
+            byte eventSeq,
+            byte eventKind)
+        {
+            if (IsAuthority)
+            {
+                return;
+            }
+
+            if (_agent != null && _agent.enabled)
+            {
+                _agent.enabled = false;
+            }
+
+            if (!_hasClientReplicaState)
+            {
+                transform.position = worldPosition;
+                transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
+                _hasClientReplicaState = true;
+            }
+
+            _clientTargetPos = worldPosition;
+            _clientTargetYaw = yawDegrees;
+            _clientReplicatedSpeed = moveSpeed;
+            _clientReplicatedChasing = isChasing;
+
+            if (isDead && !_clientReplicatedDead)
+            {
+                _clientReplicatedDead = true;
+                EnterDeadPresentation();
+            }
+            else if (!isDead && _clientReplicatedDead)
+            {
+                _clientReplicatedDead = false;
+                if (HasActiveAnimator)
+                {
+                    _animator.SetBool(_hashIsDead, false);
+                }
+            }
+
+            if (!isDead && eventSeq != _lastAppliedClientEventSeq)
+            {
+                _lastAppliedClientEventSeq = eventSeq;
+                if (eventKind == 1 && HasActiveAnimator)
+                {
+                    _animator.SetTrigger(_hashAttack);
+                }
+                else if (eventKind == 2)
+                {
+                    TriggerHitFlash();
+                }
+            }
+        }
+
+        private void UpdateClientReplicatedPresentation(float dt)
+        {
+            if (!_hasClientReplicaState)
+            {
+                return;
+            }
+
+            float blend = 1f - Mathf.Exp(-12f * dt);
+            transform.position = Vector3.Lerp(transform.position, _clientTargetPos, blend);
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, _clientTargetYaw, 0f), blend);
+
+            if (!_clientReplicatedDead)
+            {
+                UpdateAnimatorLocomotion(_clientReplicatedSpeed, _clientReplicatedChasing);
             }
         }
 

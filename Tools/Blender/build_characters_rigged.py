@@ -2059,12 +2059,28 @@ def main():
     parser.add_argument("--out", default=os.path.abspath("Assets/_Project/Art/Models/CharactersAndWeapons"))
     parser.add_argument("--tex", default=os.path.abspath("Assets/_Project/Art/Textures/Characters"))
     parser.add_argument("--preview", default="")
-    parser.add_argument("--only", default="survivor", choices=["survivor", "walker", "runner", "all"])
+    parser.add_argument(
+        "--only",
+        default="survivor",
+        choices=["survivor", "walker", "runner", "raider_firearm", "raider_melee", "zombies", "raiders", "phase2b", "all"],
+    )
     args = parser.parse_args(argv)
 
     preview_dir = args.preview if args.preview else None
     if args.only in ("survivor", "all"):
         build_survivor_hub_rigged(args.out, args.tex, preview_dir)
+
+    if args.only != "survivor":
+        import char_phase2b_builders as p2b
+        bcr_mod = sys.modules[__name__]
+        if args.only in ("walker", "zombies", "phase2b", "all"):
+            p2b.build_zombie_walker_rigged(bcr_mod, args.out, args.tex, preview_dir)
+        if args.only in ("runner", "zombies", "phase2b", "all"):
+            p2b.build_zombie_runner_rigged(bcr_mod, args.out, args.tex, preview_dir)
+        if args.only in ("raider_firearm", "raiders", "phase2b", "all"):
+            p2b.build_raider_firearm_rigged(bcr_mod, args.out, args.tex, preview_dir)
+        if args.only in ("raider_melee", "raiders", "phase2b", "all"):
+            p2b.build_raider_melee_rigged(bcr_mod, args.out, args.tex, preview_dir)
 
 
 if __name__ == "__main__":

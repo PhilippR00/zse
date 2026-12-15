@@ -34,6 +34,48 @@ def get_viktor_macro():
     }
 
 
+def get_zombie_walker_macro():
+    return {
+        "gender": 1.0,
+        "age": 0.72,
+        "muscle": 0.42,
+        "weight": 0.36,
+        "proportions": 0.50,
+        "height": 0.54,
+        "cupsize": 0.5,
+        "firmness": 0.5,
+        "race": {"asian": 0.0, "caucasian": 1.0, "african": 0.0},
+    }
+
+
+def get_zombie_runner_macro():
+    return {
+        "gender": 1.0,
+        "age": 0.48,
+        "muscle": 0.56,
+        "weight": 0.24,
+        "proportions": 0.48,
+        "height": 0.48,
+        "cupsize": 0.5,
+        "firmness": 0.5,
+        "race": {"asian": 0.0, "caucasian": 1.0, "african": 0.0},
+    }
+
+
+def get_raider_macro():
+    return {
+        "gender": 1.0,
+        "age": 0.52,
+        "muscle": 0.68,
+        "weight": 0.48,
+        "proportions": 0.54,
+        "height": 0.56,
+        "cupsize": 0.5,
+        "firmness": 0.5,
+        "race": {"asian": 0.0, "caucasian": 1.0, "african": 0.0},
+    }
+
+
 def create_normalized_mpfb_human(macro_dict, target_height=1.80):
     """Creates MPFB human + mixamo_unity rig normalized to exact target_height with feet at Z=0."""
     h = HumanService.create_human(
@@ -599,11 +641,360 @@ def bake_survivor_skin_set(tex_out_dir):
     generate_eye_texture(eye_p, size=512, iris_rgb=(0.24, 0.28, 0.22), sclera_rgb=(0.82, 0.79, 0.76), zombie_mode=False)
 
 
+def paint_zombie_masks(obj, rig, blood_forearms=False):
+    """
+    Paints zombie landmark vertex color masks on MPFB base mesh (-Y is FRONT!):
+      - 'MaskZombie1': R=eye_hollow, G=mouth_blood, B=hand_blood, A=neck_chest_grime
+      - 'MaskZombie2': R=thinning_hair, G=cheek_hollow, B=lip_rot, A=forearm_veins
+    """
+    mesh = obj.data
+    n_verts = len(mesh.vertices)
+
+    left_eye = Vector(rig.data.bones["mixamorig:LeftEye"].head_local)
+    right_eye = Vector(rig.data.bones["mixamorig:RightEye"].head_local)
+    eye_z = 0.5 * (left_eye.z + right_eye.z)
+    eye_x = abs(left_eye.x)
+    head_base = Vector(rig.data.bones["mixamorig:Head"].head_local)
+    neck_base = Vector(rig.data.bones["mixamorig:Neck"].head_local)
+    el_l = Vector(rig.data.bones["mixamorig:LeftForeArm"].head_local)
+    ha_l = Vector(rig.data.bones["mixamorig:LeftHand"].head_local)
+
+    def vgroup_weights(name):
+        arr = np.zeros(n_verts, dtype=np.float32)
+        if name not in obj.vertex_groups:
+            return arr
+        idx = obj.vertex_groups[name].index
+        for v in mesh.vertices:
+            for g in v.groups:
+                if g.group == idx:
+                    arr[v.index] = g.weight
+                    break
+        return arr
+
+    lips_w = vgroup_weights("lips")
+    scalp_w = vgroup_weights("scalp")
+    lip_pts = [v.co for v in mesh.vertices if lips_w[v.index] > 0.5]
+    lip_z = sum(p.z for p in lip_pts) / max(1, len(lip_pts)) if lip_pts else (eye_z - 0.068)
+
+    hand_bones = {b.name for b in rig.data.bones if ("Hand" in b.name or (blood_forearms and "ForeArm" in b.name))}
+    hand_idxs = {obj.vertex_groups[bn].index for bn in hand_bones if bn in obj.vertex_groups}
+
+    def smoothstep(e0, e1, x):
+        t = max(0.0, min(1.0, (x - e0) / (e1 - e0 + 1e-8)))
+        return t * t * (3.0 - 2.0 * t)
+
+    def gauss(val, center, sigma):
+        d = (val - center) / max(1e-5, sigma)
+        return math.exp(-0.5 * d * d)
+
+    ca1 = mesh.color_attributes.get("MaskZombie1") or mesh.color_attributes.new("MaskZombie1", "FLOAT_COLOR", "CORNER")
+    ca2 = mesh.color_attributes.get("MaskZombie2") or mesh.color_attributes.new("MaskZombie2", "FLOAT_COLOR", "CORNER")
+
+    v_m1 = np.zeros((n_verts, 4), dtype=np.float32)
+    v_m2 = np.zeros((n_verts, 4), dtype=np.float32)
+
+    for v in mesh.vertices:
+        p = v.co
+        ax = abs(p.x)
+        # Front-facing (-Y is front!)
+        front = smoothstep(-0.04, -0.105, p.y)
+
+        # Sunken dark necrotic eye sockets
+        eye_d = math.sqrt(((ax - eye_x) / 0.022) ** 2 + ((p.z - (eye_z - 0.002)) / 0.014) ** 2)
+        eye_hollow = math.exp(-0.5 * eye_d * eye_d) * smoothstep(-0.095, -0.125, p.y)
+
+        # Dried blood around mouth, chin, and dripping slightly down jaw
+        mouth_d = math.sqrt((ax / 0.036) ** 2 + ((p.z - (lip_z - 0.012)) / 0.026) ** 2)
+        mouth_blood = math.exp(-0.5 * mouth_d * mouth_d) * smoothstep(-0.095, -0.128, p.y)
+
+        # Bloody hands & (for runner) forearms
+        hw = 0.0
+        for g in v.groups:
+            if g.group in hand_idxs:
+                hw += g.weight
+        hand_blood = min(1.0, hw * (0.95 if blood_forearms else 0.55))
+        if blood_forearms and ax > abs(el_l.x) * 0.85 and p.z < el_l.z + 0.05:
+            dist_factor = smoothstep(abs(el_l.x), abs(ha_l.x), ax)
+            hand_blood = max(hand_blood, 0.35 + 0.65 * dist_factor)
+
+        # Neck & upper chest grime / bruising
+        neck_grime = smoothstep(neck_base.z - 0.14, neck_base.z + 0.02, p.z) * (1.0 - smoothstep(head_base.z, head_base.z + 0.05, p.z))
+
+        # Sparse dark matted hair on scalp/nape (strictly +Y back / top, NEVER across front face -Y!)
+        nape = smoothstep(-0.015, 0.030, p.y) * smoothstep(head_base.z - 0.015, head_base.z + 0.02, p.z)
+        thin_hair = min(1.0, max(scalp_w[v.index] * smoothstep(-0.088, -0.045, p.y), nape * 0.82))
+
+        # Hollow gaunt cheeks
+        cheek_h = gauss(ax, 0.046, 0.016) * gauss(p.z, lip_z + 0.014, 0.016) * front
+
+        # Dark rotted lips
+        lip_rot = lips_w[v.index] * smoothstep(-0.11, -0.135, p.y)
+
+        # Subtle arm/neck vein contrast
+        forearm_v = min(1.0, hw * 0.7 + neck_grime * 0.5)
+
+        v_m1[v.index] = (eye_hollow, mouth_blood, hand_blood, neck_grime)
+        v_m2[v.index] = (thin_hair, cheek_h, lip_rot, forearm_v)
+
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            vi = mesh.loops[li].vertex_index
+            ca1.data[li].color = tuple(v_m1[vi])
+            ca2.data[li].color = tuple(v_m2[vi])
+
+
+def build_zombie_skin_shader(mat, variant="walker"):
+    """Creates Clean-Gritty Stylized PBR necrotic zombie skin shader for Cycles baking."""
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    attr1 = nt.nodes.new("ShaderNodeAttribute")
+    attr1.attribute_name = "MaskZombie1"
+    sep1 = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(attr1.outputs["Color"], sep1.inputs["Color"])
+
+    attr2 = nt.nodes.new("ShaderNodeAttribute")
+    attr2.attribute_name = "MaskZombie2"
+    sep2 = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(attr2.outputs["Color"], sep2.inputs["Color"])
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+
+    n_mottle = nt.nodes.new("ShaderNodeTexNoise")
+    n_mottle.inputs["Scale"].default_value = 18.0
+    n_mottle.inputs["Detail"].default_value = 7.0
+    n_mottle.inputs["Roughness"].default_value = 0.65
+    nt.links.new(tc.outputs["Object"], n_mottle.inputs["Vector"])
+
+    n_grime = nt.nodes.new("ShaderNodeTexNoise")
+    n_grime.inputs["Scale"].default_value = 55.0
+    n_grime.inputs["Detail"].default_value = 8.0
+    n_grime.inputs["Roughness"].default_value = 0.72
+    nt.links.new(tc.outputs["Object"], n_grime.inputs["Vector"])
+
+    n_pores = nt.nodes.new("ShaderNodeTexNoise")
+    n_pores.inputs["Scale"].default_value = 340.0
+    n_pores.inputs["Detail"].default_value = 8.0
+    n_pores.inputs["Roughness"].default_value = 0.68
+    nt.links.new(tc.outputs["Object"], n_pores.inputs["Vector"])
+
+    # Necrotic pale grey-olive skin (runner slightly paler & higher contrast)
+    is_runner = variant == "runner"
+    skin_a = (0.31, 0.32, 0.27, 1.0) if not is_runner else (0.35, 0.34, 0.31, 1.0)
+    skin_b = (0.21, 0.23, 0.19, 1.0) if not is_runner else (0.22, 0.22, 0.21, 1.0)
+
+    mix_base = nt.nodes.new("ShaderNodeMix")
+    mix_base.data_type = "RGBA"
+    mix_base.inputs["A"].default_value = skin_a
+    mix_base.inputs["B"].default_value = skin_b
+    nt.links.new(n_mottle.outputs["Fac"], mix_base.inputs["Factor"])
+
+    # Gaunt cheek & neck bruising
+    bruise_fac = nt.nodes.new("ShaderNodeMath")
+    bruise_fac.operation = "MAXIMUM"
+    nt.links.new(sep2.outputs["Green"], bruise_fac.inputs[0])
+    nt.links.new(attr1.outputs["Alpha"], bruise_fac.inputs[1])
+
+    bruise_str = nt.nodes.new("ShaderNodeMath")
+    bruise_str.operation = "MULTIPLY"
+    bruise_str.inputs[1].default_value = 0.55
+    nt.links.new(bruise_fac.outputs["Value"], bruise_str.inputs[0])
+
+    mix_bruise = nt.nodes.new("ShaderNodeMix")
+    mix_bruise.data_type = "RGBA"
+    mix_bruise.inputs["B"].default_value = (0.14, 0.13, 0.14, 1.0)
+    nt.links.new(bruise_str.outputs["Value"], mix_bruise.inputs["Factor"])
+    nt.links.new(mix_base.outputs["Result"], mix_bruise.inputs["A"])
+
+    # Deep dark eye sockets
+    eye_str = nt.nodes.new("ShaderNodeMath")
+    eye_str.operation = "MULTIPLY"
+    eye_str.inputs[1].default_value = 0.86
+    nt.links.new(sep1.outputs["Red"], eye_str.inputs[0])
+
+    mix_eye = nt.nodes.new("ShaderNodeMix")
+    mix_eye.data_type = "RGBA"
+    mix_eye.inputs["B"].default_value = (0.055, 0.048, 0.050, 1.0)
+    nt.links.new(eye_str.outputs["Value"], mix_eye.inputs["Factor"])
+    nt.links.new(mix_bruise.outputs["Result"], mix_eye.inputs["A"])
+
+    # Dried dark crimson blood on mouth/chin and hands/forearms
+    blood_raw = nt.nodes.new("ShaderNodeMath")
+    blood_raw.operation = "MAXIMUM"
+    nt.links.new(sep1.outputs["Green"], blood_raw.inputs[0])
+    nt.links.new(sep1.outputs["Blue"], blood_raw.inputs[1])
+
+    blood_tex = nt.nodes.new("ShaderNodeMapRange")
+    blood_tex.inputs["From Min"].default_value = 0.25
+    blood_tex.inputs["From Max"].default_value = 0.78
+    blood_tex.inputs["To Min"].default_value = 0.30
+    blood_tex.inputs["To Max"].default_value = 1.0
+    nt.links.new(n_grime.outputs["Fac"], blood_tex.inputs["Value"])
+
+    blood_fac = nt.nodes.new("ShaderNodeMath")
+    blood_fac.operation = "MULTIPLY"
+    nt.links.new(blood_raw.outputs["Value"], blood_fac.inputs[0])
+    nt.links.new(blood_tex.outputs["Result"], blood_fac.inputs[1])
+
+    blood_str = nt.nodes.new("ShaderNodeMath")
+    blood_str.operation = "MULTIPLY"
+    blood_str.inputs[1].default_value = 0.85 if is_runner else 0.76
+    nt.links.new(blood_fac.outputs["Value"], blood_str.inputs[0])
+
+    mix_blood = nt.nodes.new("ShaderNodeMix")
+    mix_blood.data_type = "RGBA"
+    mix_blood.inputs["B"].default_value = (0.19, 0.025, 0.020, 1.0)
+    nt.links.new(blood_str.outputs["Value"], mix_blood.inputs["Factor"])
+    nt.links.new(mix_eye.outputs["Result"], mix_blood.inputs["A"])
+
+    # Dark necrotic lips
+    mix_lips = nt.nodes.new("ShaderNodeMix")
+    mix_lips.data_type = "RGBA"
+    mix_lips.inputs["B"].default_value = (0.09, 0.032, 0.030, 1.0)
+    nt.links.new(sep2.outputs["Blue"], mix_lips.inputs["Factor"])
+    nt.links.new(mix_blood.outputs["Result"], mix_lips.inputs["A"])
+
+    # Thinning matted dark grey-brown scalp hair
+    hair_str = nt.nodes.new("ShaderNodeMath")
+    hair_str.operation = "MULTIPLY"
+    hair_str.inputs[1].default_value = 0.78
+    nt.links.new(sep2.outputs["Red"], hair_str.inputs[0])
+
+    mix_hair = nt.nodes.new("ShaderNodeMix")
+    mix_hair.data_type = "RGBA"
+    mix_hair.inputs["B"].default_value = (0.065, 0.060, 0.052, 1.0)
+    nt.links.new(hair_str.outputs["Value"], mix_hair.inputs["Factor"])
+    nt.links.new(mix_lips.outputs["Result"], mix_hair.inputs["A"])
+
+    # Cycles AO
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 16
+    ao.inputs["Distance"].default_value = 0.040
+    ao_ramp = nt.nodes.new("ShaderNodeMapRange")
+    ao_ramp.inputs["From Min"].default_value = 0.15
+    ao_ramp.inputs["From Max"].default_value = 1.0
+    ao_ramp.inputs["To Min"].default_value = 0.62
+    ao_ramp.inputs["To Max"].default_value = 1.0
+    nt.links.new(ao.outputs["AO"], ao_ramp.inputs["Value"])
+
+    final_albedo = nt.nodes.new("ShaderNodeMix")
+    final_albedo.data_type = "RGBA"
+    final_albedo.blend_type = "MULTIPLY"
+    final_albedo.inputs["Factor"].default_value = 0.60
+    nt.links.new(mix_hair.outputs["Result"], final_albedo.inputs["A"])
+    nt.links.new(ao_ramp.outputs["Result"], final_albedo.inputs["B"])
+
+    nt.links.new(final_albedo.outputs["Result"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.74
+
+    # Subtle weathered skin bump (pores + mottled creases, NEVER plaster!)
+    bump_mix = nt.nodes.new("ShaderNodeMath")
+    bump_mix.operation = "MULTIPLY_ADD"
+    bump_mix.inputs[1].default_value = 0.45
+    nt.links.new(n_grime.outputs["Fac"], bump_mix.inputs[0])
+    nt.links.new(n_pores.outputs["Fac"], bump_mix.inputs[2])
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.12
+    bump.inputs["Distance"].default_value = 0.0012
+    nt.links.new(bump_mix.outputs["Value"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    return nt, bsdf, final_albedo, ao
+
+
+def bake_zombie_skin_sets(tex_out_dir):
+    for variant, macro_fn, height, prefix, blood_arms in (
+        ("walker", get_zombie_walker_macro, 1.78, "T_Char_Zombie_Walker_Skin", False),
+        ("runner", get_zombie_runner_macro, 1.72, "T_Char_Zombie_Runner_Skin", True),
+    ):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        h, rig = create_normalized_mpfb_human(macro_fn(), target_height=height)
+        remove_helper_geometry(h)
+        for p in h.data.polygons:
+            p.use_smooth = True
+
+        paint_zombie_masks(h, rig, blood_forearms=blood_arms)
+        mat = bpy.data.materials.new(f"Mat_Bake_Zombie_{variant}")
+        h.data.materials.clear()
+        h.data.materials.append(mat)
+        nt, bsdf, final_albedo, ao_node = build_zombie_skin_shader(mat, variant=variant)
+
+        albedo_p = os.path.join(tex_out_dir, f"{prefix}_Albedo.png")
+        normal_p = os.path.join(tex_out_dir, f"{prefix}_Normal.png")
+        ao_p = os.path.join(tex_out_dir, f"{prefix}_AO.png")
+        ms_p = os.path.join(tex_out_dir, f"{prefix}_MetallicSmoothness.png")
+
+        bake_cycles_image(h, nt, final_albedo.outputs["Result"], albedo_p, res=2048, bake_type="EMIT", colorspace="sRGB")
+        bake_cycles_image(h, nt, None, normal_p, res=2048, bake_type="NORMAL", colorspace="Non-Color")
+        bake_cycles_image(h, nt, None, ao_p, res=2048, bake_type="AO", colorspace="Non-Color")
+        generate_skin_metallic_smoothness(albedo_p, ao_p, ms_p)
+
+    # Milky bloodshot zombie eye texture
+    eye_p = os.path.join(tex_out_dir, "T_Char_Eye_Zombie_Albedo.png")
+    generate_eye_texture(eye_p, size=512, iris_rgb=(0.56, 0.58, 0.50), sclera_rgb=(0.68, 0.56, 0.52), zombie_mode=True)
+
+
+def bake_raider_skin_set(tex_out_dir):
+    """Bakes weathered European raider skin on MPFB UVs (slightly grittier brow/eye zone over mask)."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    h, rig = create_normalized_mpfb_human(get_raider_macro(), target_height=1.80)
+    remove_helper_geometry(h)
+    for p in h.data.polygons:
+        p.use_smooth = True
+
+    paint_anatomical_face_masks(h, rig)
+    mat = bpy.data.materials.new("Mat_Bake_RaiderSkin")
+    h.data.materials.clear()
+    h.data.materials.append(mat)
+    nt, bsdf, final_albedo, ao_node = build_viktor_skin_shader(mat)
+
+    # Slightly darker, weathered sun/grime tone for hostile scavengers
+    tint = nt.nodes.new("ShaderNodeMix")
+    tint.data_type = "RGBA"
+    tint.blend_type = "MULTIPLY"
+    tint.inputs["Factor"].default_value = 0.25
+    tint.inputs["B"].default_value = (0.76, 0.68, 0.62, 1.0)
+    nt.links.new(final_albedo.outputs["Result"], tint.inputs["A"])
+
+    albedo_p = os.path.join(tex_out_dir, "T_Char_Raider_Skin_Albedo.png")
+    normal_p = os.path.join(tex_out_dir, "T_Char_Raider_Skin_Normal.png")
+    ao_p = os.path.join(tex_out_dir, "T_Char_Raider_Skin_AO.png")
+    ms_p = os.path.join(tex_out_dir, "T_Char_Raider_Skin_MetallicSmoothness.png")
+
+    bake_cycles_image(h, nt, tint.outputs["Result"], albedo_p, res=2048, bake_type="EMIT", colorspace="sRGB")
+    bake_cycles_image(h, nt, None, normal_p, res=2048, bake_type="NORMAL", colorspace="Non-Color")
+    bake_cycles_image(h, nt, None, ao_p, res=2048, bake_type="AO", colorspace="Non-Color")
+    generate_skin_metallic_smoothness(albedo_p, ao_p, ms_p)
+
+
 def main():
-    argv = sys.argv
-    out_dir = argv[argv.index("--") + 1] if "--" in argv else os.path.abspath("Assets/_Project/Art/Textures/Characters")
+    import argparse
+
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    # Backward compatibility: single positional arg = out_dir
+    if len(argv) == 1 and not argv[0].startswith("-"):
+        out_dir = argv[0]
+        only = "survivor"
+    else:
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--out", default=os.path.abspath("Assets/_Project/Art/Textures/Characters"))
+        parser.add_argument("--only", default="all", choices=["survivor", "zombie", "raider", "phase2b", "all"])
+        args = parser.parse_args(argv)
+        out_dir = args.out
+        only = args.only
+
     os.makedirs(out_dir, exist_ok=True)
-    bake_survivor_skin_set(out_dir)
+    if only in ("survivor", "all"):
+        bake_survivor_skin_set(out_dir)
+    if only in ("zombie", "phase2b", "all"):
+        bake_zombie_skin_sets(out_dir)
+    if only in ("raider", "phase2b", "all"):
+        bake_raider_skin_set(out_dir)
 
 
 if __name__ == "__main__":

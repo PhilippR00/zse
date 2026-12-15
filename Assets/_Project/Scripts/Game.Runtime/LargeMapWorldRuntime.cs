@@ -122,7 +122,7 @@ namespace ZSE.Game.Runtime
             EvaluateStreamingNow(initialPlayerPos);
         }
 
-        public void TickHost(float deltaTime, Vector3 playerPosition, RaidGameCoordinator coordinator)
+        public void TickHost(float deltaTime, Vector3 playerPosition, RaidGameCoordinator coordinator, IReadOnlyList<Vector3> allSquadPositions = null)
         {
             if (!IsAuthority || _streamingPlanner == null)
             {
@@ -133,7 +133,7 @@ namespace ZSE.Game.Runtime
             if (_streamEvalCooldown <= 0f)
             {
                 _streamEvalCooldown = StreamEvalIntervalSeconds;
-                EvaluateStreamingNow(playerPosition);
+                EvaluateStreamingNow(playerPosition, allSquadPositions);
             }
 
             if (_hordeSpawner != null &&
@@ -147,7 +147,7 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        public void EvaluateStreamingNow(Vector3 playerPosition)
+        public void EvaluateStreamingNow(Vector3 playerPosition, IReadOnlyList<Vector3> allSquadPositions = null)
         {
             if (_streamingPlanner == null)
             {
@@ -155,7 +155,18 @@ namespace ZSE.Game.Runtime
             }
 
             _playerPosBuffer.Clear();
-            _playerPosBuffer.Add(new SimVector3(playerPosition.x, playerPosition.y, playerPosition.z));
+            if (allSquadPositions != null && allSquadPositions.Count > 0)
+            {
+                for (int i = 0; i < allSquadPositions.Count; i++)
+                {
+                    Vector3 p = allSquadPositions[i];
+                    _playerPosBuffer.Add(new SimVector3(p.x, p.y, p.z));
+                }
+            }
+            else
+            {
+                _playerPosBuffer.Add(new SimVector3(playerPosition.x, playerPosition.y, playerPosition.z));
+            }
 
             PoiStreamingUpdate update = _streamingPlanner.Evaluate(_playerPosBuffer);
             ActivePoiZoneCount = update.ActiveCount;

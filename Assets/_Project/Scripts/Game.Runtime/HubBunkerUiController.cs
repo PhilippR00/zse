@@ -259,10 +259,25 @@ namespace ZSE.Game.Runtime
         private VisualElement _skillBranchCombat;
         private VisualElement _skillBranchTech;
 
-        // Tab 8: Co-op
-        private Label _coopHostName;
-        private Label _coopHostStats;
-        private Label _coopHostLoadout;
+        // Tab 8: Interactive Co-op Lobby
+        private Label _coopModePill;
+        private Label _coopPlayerCountPill;
+        private VisualElement _coopFeedbackBanner;
+        private Label _coopFeedbackText;
+        private TextField _coopHostPortInput;
+        private Button _coopHostStartButton;
+        private Button _coopSessionStopButton;
+        private TextField _coopJoinIpInput;
+        private TextField _coopJoinPortInput;
+        private Button _coopJoinButton;
+        private VisualElement _coopSlotsRow;
+        private Label _coopMissionSectorValue;
+        private Label _coopMissionTodValue;
+        private Button _coopReadyToggleButton;
+        private Button _coopDeployButton;
+        private CoopLobbyState _coopLobbyState;
+        private string _coopFeedbackMessage = "Starte eine Freunde-Lobby als Listen-Server-Host oder tritt über Host-IP & Port einem bestehenden Trupp bei.";
+        private bool _coopFeedbackIsWarning;
 
         // Presentation state
         private ProfileCatalogState _catalog;
@@ -345,6 +360,12 @@ namespace ZSE.Game.Runtime
         public event Action CrewResupplyRequested;
         public event Action<string> SkillAllocateRequested;
         public event Action SkillRespecRequested;
+        public event Action<ushort> CoopHostStartRequested;
+        public event Action<string, ushort> CoopJoinRequested;
+        public event Action CoopStopSessionRequested;
+        public event Action CoopReadyToggleRequested;
+        public event Action<ulong> CoopKickRequested;
+        public event Action CoopDeployRequested;
 
         private void Awake()
         {
@@ -467,6 +488,19 @@ namespace ZSE.Game.Runtime
             RenderFeedbackBanner(_charFeedbackBanner, _charFeedbackText, _characterFeedbackMessage, _characterFeedbackIsWarning);
         }
 
+        public void SetCoopFeedback(string message, bool isWarning = false)
+        {
+            _coopFeedbackMessage = message ?? string.Empty;
+            _coopFeedbackIsWarning = isWarning;
+            RenderFeedbackBanner(_coopFeedbackBanner, _coopFeedbackText, _coopFeedbackMessage, _coopFeedbackIsWarning);
+        }
+
+        public void SetCoopLobbyState(CoopLobbyState lobbyState)
+        {
+            _coopLobbyState = lobbyState;
+            RenderCoopView();
+        }
+
         public LoadoutSelection GetSelectedLoadout()
         {
             return new LoadoutSelection(
@@ -587,7 +621,8 @@ namespace ZSE.Game.Runtime
             int hubTreatmentCostCredits = 200,
             TraderCatalogConfig traderCatalog = null,
             BunkerAndCraftingConfig bunkerConfig = null,
-            CrewAndSkillsConfig crewAndSkillsConfig = null)
+            CrewAndSkillsConfig crewAndSkillsConfig = null,
+            CoopLobbyState coopLobbyState = null)
         {
             _catalog = catalog;
             _session = session;
@@ -597,6 +632,10 @@ namespace ZSE.Game.Runtime
             _crewAndSkillsConfig = crewAndSkillsConfig
                 ?? (session != null ? session.CrewAndSkillsConfig : null)
                 ?? CrewAndSkillsConfig.Default();
+            if (coopLobbyState != null)
+            {
+                _coopLobbyState = coopLobbyState;
+            }
             _hubTreatmentCostCredits = Math.Max(0, hubTreatmentCostCredits);
 
             if (_traderCatalog.FindById(_selectedTraderId) == null && _traderCatalog.Traders.Count > 0)
@@ -867,9 +906,21 @@ namespace ZSE.Game.Runtime
             _skillBranchCombat = Root.Q("skill-branch-combat");
             _skillBranchTech = Root.Q("skill-branch-tech");
 
-            _coopHostName = Root.Q<Label>("coop-host-name");
-            _coopHostStats = Root.Q<Label>("coop-host-stats");
-            _coopHostLoadout = Root.Q<Label>("coop-host-loadout");
+            _coopModePill = Root.Q<Label>("coop-mode-pill");
+            _coopPlayerCountPill = Root.Q<Label>("coop-player-count-pill");
+            _coopFeedbackBanner = Root.Q("coop-feedback-banner");
+            _coopFeedbackText = Root.Q<Label>("coop-feedback-text");
+            _coopHostPortInput = Root.Q<TextField>("coop-host-port-input");
+            _coopHostStartButton = Root.Q<Button>("coop-host-start-button");
+            _coopSessionStopButton = Root.Q<Button>("coop-session-stop-button");
+            _coopJoinIpInput = Root.Q<TextField>("coop-join-ip-input");
+            _coopJoinPortInput = Root.Q<TextField>("coop-join-port-input");
+            _coopJoinButton = Root.Q<Button>("coop-join-button");
+            _coopSlotsRow = Root.Q("coop-slots-row");
+            _coopMissionSectorValue = Root.Q<Label>("coop-mission-sector-value");
+            _coopMissionTodValue = Root.Q<Label>("coop-mission-tod-value");
+            _coopReadyToggleButton = Root.Q<Button>("coop-ready-toggle-button");
+            _coopDeployButton = Root.Q<Button>("coop-deploy-button");
         }
 
         private void RegisterTabElements(HubBunkerTab tab, string buttonName, string viewName)
@@ -918,6 +969,11 @@ namespace ZSE.Game.Runtime
             if (_bunkerUnlockVehicleBtn != null) _bunkerUnlockVehicleBtn.clicked += HandleUnlockVehicle;
             if (_crewResupplyButton != null) _crewResupplyButton.clicked += HandleCrewResupply;
             if (_charRespecButton != null) _charRespecButton.clicked += HandleSkillRespec;
+            if (_coopHostStartButton != null) _coopHostStartButton.clicked += HandleCoopHostStart;
+            if (_coopSessionStopButton != null) _coopSessionStopButton.clicked += HandleCoopStopSession;
+            if (_coopJoinButton != null) _coopJoinButton.clicked += HandleCoopJoin;
+            if (_coopReadyToggleButton != null) _coopReadyToggleButton.clicked += HandleCoopReadyToggle;
+            if (_coopDeployButton != null) _coopDeployButton.clicked += HandleCoopDeploy;
 
             _traderSelectHandlers.Clear();
             foreach (KeyValuePair<string, Button> pair in _traderSelectButtons)
@@ -990,6 +1046,11 @@ namespace ZSE.Game.Runtime
             if (_bunkerUnlockVehicleBtn != null) _bunkerUnlockVehicleBtn.clicked -= HandleUnlockVehicle;
             if (_crewResupplyButton != null) _crewResupplyButton.clicked -= HandleCrewResupply;
             if (_charRespecButton != null) _charRespecButton.clicked -= HandleSkillRespec;
+            if (_coopHostStartButton != null) _coopHostStartButton.clicked -= HandleCoopHostStart;
+            if (_coopSessionStopButton != null) _coopSessionStopButton.clicked -= HandleCoopStopSession;
+            if (_coopJoinButton != null) _coopJoinButton.clicked -= HandleCoopJoin;
+            if (_coopReadyToggleButton != null) _coopReadyToggleButton.clicked -= HandleCoopReadyToggle;
+            if (_coopDeployButton != null) _coopDeployButton.clicked -= HandleCoopDeploy;
 
             foreach (KeyValuePair<string, Action> pair in _traderSelectHandlers)
             {
@@ -1211,6 +1272,55 @@ namespace ZSE.Game.Runtime
         {
             EmitClickFeedback();
             SkillRespecRequested?.Invoke();
+        }
+
+        private void HandleCoopHostStart()
+        {
+            EmitClickFeedback();
+            string rawPort = _coopHostPortInput != null ? _coopHostPortInput.value : "7777";
+            string err = string.Empty;
+            if (!int.TryParse(rawPort, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedPort) ||
+                !CoopLobbyState.TryValidateEndpoint(CoopLobbyState.DefaultAddress, parsedPort, out _, out ushort validPort, out err))
+            {
+                SetCoopFeedback(string.IsNullOrEmpty(err) ? "Bitte gültigen Host-Port (1024–65535, nicht 7979) eingeben." : err, isWarning: true);
+                return;
+            }
+
+            CoopHostStartRequested?.Invoke(validPort);
+        }
+
+        private void HandleCoopStopSession()
+        {
+            EmitClickFeedback();
+            CoopStopSessionRequested?.Invoke();
+        }
+
+        private void HandleCoopJoin()
+        {
+            EmitClickFeedback();
+            string rawIp = _coopJoinIpInput != null ? _coopJoinIpInput.value : CoopLobbyState.DefaultAddress;
+            string rawPort = _coopJoinPortInput != null ? _coopJoinPortInput.value : "7777";
+            string err = string.Empty;
+            if (!int.TryParse(rawPort, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedPort) ||
+                !CoopLobbyState.TryValidateEndpoint(rawIp, parsedPort, out string normalizedIp, out ushort validPort, out err))
+            {
+                SetCoopFeedback(string.IsNullOrEmpty(err) ? "Bitte gültige Host-IP & Port angeben." : err, isWarning: true);
+                return;
+            }
+
+            CoopJoinRequested?.Invoke(normalizedIp, validPort);
+        }
+
+        private void HandleCoopReadyToggle()
+        {
+            EmitClickFeedback();
+            CoopReadyToggleRequested?.Invoke();
+        }
+
+        private void HandleCoopDeploy()
+        {
+            EmitClickFeedback();
+            CoopDeployRequested?.Invoke();
         }
 
         private void HandleToggleTimeOfDay()
@@ -3499,20 +3609,285 @@ namespace ZSE.Game.Runtime
 
         private void RenderCoopView()
         {
-            ProfileSaveRecord active = _catalog != null ? _catalog.ActiveProfile : null;
-            string displayName = active != null ? active.DisplayName : "Überlebender";
-            int xp = _session != null ? _session.Profile.Xp : (active != null ? active.Xp : 0);
-            int raids = _session != null ? _session.Profile.RaidsCompleted : (active != null ? active.RaidsCompleted : 0);
-
-            if (_coopHostName != null) _coopHostName.text = displayName.ToUpperInvariant();
-            if (_coopHostStats != null)
+            if (Root == null)
             {
-                _coopHostStats.text = string.Format(CultureInfo.InvariantCulture, "{0} XP · {1} Raids", xp, raids);
+                return;
             }
 
-            if (_coopHostLoadout != null)
+            ProfileSaveRecord active = _catalog != null ? _catalog.ActiveProfile : null;
+            string localName = active != null ? active.DisplayName : "Überlebender";
+            int localXp = _session != null ? _session.Profile.Xp : (active != null ? active.Xp : 0);
+            int localLevel = Math.Max(1, (localXp / XpPerLevel) + 1);
+            int localRaids = _session != null ? _session.Profile.RaidsCompleted : (active != null ? active.RaidsCompleted : 0);
+            bool localInfected = IsCurrentlyInfected();
+            string localLoadout = BuildLoadoutSummaryText();
+
+            CoopLobbyState lobby = _coopLobbyState;
+            bool isHost = lobby != null && lobby.IsHost;
+            bool isClient = lobby != null && lobby.IsClient;
+            bool isActive = isHost || isClient;
+            int memberCount = isActive ? lobby.MemberCount : 1;
+
+            if (_coopModePill != null)
             {
-                _coopHostLoadout.text = BuildLoadoutSummaryText();
+                _coopModePill.RemoveFromClassList("micro-pill-moss");
+                _coopModePill.RemoveFromClassList("micro-pill-amber");
+                if (isHost)
+                {
+                    _coopModePill.text = string.Format(CultureInfo.InvariantCulture, "HOST AKTIV · PORT {0}", lobby.EndpointPort);
+                    _coopModePill.AddToClassList("micro-pill-moss");
+                }
+                else if (isClient)
+                {
+                    string phaseTxt = lobby.ConnectionPhase == CoopConnectionPhase.Connecting ? "VERBINDE" : "CLIENT";
+                    _coopModePill.text = string.Format(CultureInfo.InvariantCulture, "{0} · {1}:{2}", phaseTxt, lobby.EndpointAddress, lobby.EndpointPort);
+                    _coopModePill.AddToClassList("micro-pill-amber");
+                }
+                else
+                {
+                    _coopModePill.text = "MODUS: SOLO";
+                }
+            }
+
+            if (_coopPlayerCountPill != null)
+            {
+                _coopPlayerCountPill.text = string.Format(CultureInfo.InvariantCulture, "{0} / 4 SPIELER", memberCount);
+            }
+
+            RenderFeedbackBanner(_coopFeedbackBanner, _coopFeedbackText, _coopFeedbackMessage, _coopFeedbackIsWarning);
+
+            SetVisible(_coopHostStartButton, !isActive);
+            SetVisible(_coopSessionStopButton, isActive);
+            if (_coopSessionStopButton != null)
+            {
+                _coopSessionStopButton.text = isHost ? "LOBBY BEENDEN" : "TRENNEN";
+            }
+
+            if (_coopJoinButton != null)
+            {
+                _coopJoinButton.SetEnabled(!isActive);
+            }
+            if (_coopHostPortInput != null)
+            {
+                _coopHostPortInput.SetEnabled(!isActive);
+            }
+            if (_coopJoinIpInput != null)
+            {
+                _coopJoinIpInput.SetEnabled(!isActive);
+            }
+            if (_coopJoinPortInput != null)
+            {
+                _coopJoinPortInput.SetEnabled(!isActive);
+            }
+
+            // Build dynamic 4-player squad cards
+            if (_coopSlotsRow != null)
+            {
+                _coopSlotsRow.Clear();
+                for (int slot = 0; slot < CoopLobbyState.MaxPlayers; slot++)
+                {
+                    CoopLobbyMember member = isActive ? lobby.GetSlot(slot) : null;
+                    if (!isActive && slot == 0)
+                    {
+                        member = new CoopLobbyMember(
+                            0,
+                            0UL,
+                            isHost: true,
+                            new CoopJoinRequest(localName, localLevel, localXp, localRaids, localLoadout, localInfected),
+                            isReady: !localInfected);
+                    }
+
+                    var card = new VisualElement { name = string.Format(CultureInfo.InvariantCulture, "coop-slot-{0}", slot) };
+                    card.AddToClassList("coop-slot");
+                    if (slot == CoopLobbyState.MaxPlayers - 1)
+                    {
+                        card.AddToClassList("coop-slot-last");
+                    }
+
+                    var header = new VisualElement();
+                    header.AddToClassList("coop-slot-header");
+                    var slotNum = new Label(string.Format(CultureInfo.InvariantCulture, "PLATZ 0{0}", slot + 1));
+                    slotNum.AddToClassList("micro-label");
+                    header.Add(slotNum);
+
+                    if (member != null)
+                    {
+                        if (member.IsInfectedInHub)
+                        {
+                            card.AddToClassList("coop-slot-infected");
+                        }
+                        else if (member.IsHost)
+                        {
+                            card.AddToClassList("coop-slot-host");
+                        }
+                        else if (member.IsReady)
+                        {
+                            card.AddToClassList("coop-slot-client-ready");
+                        }
+                        else
+                        {
+                            card.AddToClassList("coop-slot-client-waiting");
+                        }
+
+                        string pillText;
+                        string pillClass;
+                        if (member.IsInfectedInHub)
+                        {
+                            pillText = member.IsHost ? "HOST · INFIZIERT" : "INFIZIERT";
+                            pillClass = "pill-vehicle";
+                        }
+                        else if (member.IsHost)
+                        {
+                            pillText = member.IsReady ? "HOST · BEREIT" : "HOST · WARTET";
+                            pillClass = member.IsReady ? "pill-ready" : "pill-upcoming";
+                        }
+                        else
+                        {
+                            pillText = member.IsReady ? "MITSPIELER · BEREIT" : "WARTET";
+                            pillClass = member.IsReady ? "pill-ready" : "pill-upcoming";
+                        }
+
+                        var statusPill = new Label(pillText) { name = string.Format(CultureInfo.InvariantCulture, "coop-slot-status-{0}", slot) };
+                        statusPill.AddToClassList("status-pill");
+                        statusPill.AddToClassList(pillClass);
+                        header.Add(statusPill);
+                        card.Add(header);
+
+                        var nameLbl = new Label(member.DisplayName.ToUpperInvariant())
+                        {
+                            name = slot == 0 ? "coop-host-name" : string.Format(CultureInfo.InvariantCulture, "coop-member-name-{0}", slot)
+                        };
+                        nameLbl.AddToClassList("coop-player-name");
+                        card.Add(nameLbl);
+
+                        var statsLbl = new Label(string.Format(
+                            CultureInfo.InvariantCulture,
+                            "Stufe {0} · {1} XP · {2} Raids",
+                            member.PlayerLevel,
+                            member.Xp,
+                            member.RaidsCompleted))
+                        {
+                            name = slot == 0 ? "coop-host-stats" : string.Format(CultureInfo.InvariantCulture, "coop-member-stats-{0}", slot)
+                        };
+                        statsLbl.AddToClassList("coop-player-meta");
+                        card.Add(statsLbl);
+
+                        var loadoutBox = new VisualElement();
+                        loadoutBox.AddToClassList("coop-loadout-box");
+                        var loadoutEyebrow = new Label("AKTIVES LOADOUT");
+                        loadoutEyebrow.AddToClassList("micro-label");
+                        var loadoutTxt = new Label(member.LoadoutSummary)
+                        {
+                            name = slot == 0 ? "coop-host-loadout" : string.Format(CultureInfo.InvariantCulture, "coop-member-loadout-{0}", slot)
+                        };
+                        loadoutTxt.AddToClassList("coop-loadout-text");
+                        loadoutBox.Add(loadoutEyebrow);
+                        loadoutBox.Add(loadoutTxt);
+                        card.Add(loadoutBox);
+
+                        if (isHost && !member.IsHost)
+                        {
+                            ulong targetId = member.ClientId;
+                            var kickBtn = new Button(() =>
+                            {
+                                EmitClickFeedback();
+                                CoopKickRequested?.Invoke(targetId);
+                            })
+                            {
+                                name = string.Format(CultureInfo.InvariantCulture, "coop-kick-btn-{0}", slot),
+                                text = "ENTFERNEN"
+                            };
+                            kickBtn.AddToClassList("danger-button");
+                            kickBtn.AddToClassList("coop-kick-btn");
+                            card.Add(kickBtn);
+                        }
+                        else
+                        {
+                            var foot = new Label(member.IsHost
+                                ? "Host ist einzige Simulation-Authority (NGO)."
+                                : "Eigener Protagonist, Stash & Secure Container.");
+                            foot.AddToClassList("coop-footnote");
+                            card.Add(foot);
+                        }
+                    }
+                    else
+                    {
+                        card.AddToClassList("coop-slot-empty");
+                        var openPill = new Label("OFFEN");
+                        openPill.AddToClassList("status-pill");
+                        openPill.AddToClassList("pill-upcoming");
+                        header.Add(openPill);
+                        card.Add(header);
+
+                        var title = new Label("FREUND EINLADEN");
+                        title.AddToClassList("coop-empty-title");
+                        card.Add(title);
+
+                        string descText = isHost
+                            ? string.Format(CultureInfo.InvariantCulture, "Beitritt über Host-IP & Port {0}. Sichtbarer 3D-Survivor im Raid.", lobby.EndpointPort)
+                            : "Starte oben eine Lobby, damit bis zu 3 Freunde per IP & Port beitreten können.";
+                        var desc = new Label(descText);
+                        desc.AddToClassList("coop-empty-desc");
+                        card.Add(desc);
+                    }
+
+                    _coopSlotsRow.Add(card);
+                }
+            }
+
+            // Synchronized Host Mission Footer
+            SectorCatalogConfig secCatalog = _sectorCatalog ?? SectorCatalogConfig.Default();
+            string effectiveSectorId = isActive && !string.IsNullOrWhiteSpace(lobby.SelectedSectorId)
+                ? lobby.SelectedSectorId
+                : _selectedSectorId;
+            SectorDefinition sec = secCatalog.FindById(effectiveSectorId) ?? secCatalog.Sectors[0];
+            RaidTimeOfDayPreset effectiveTod = isActive ? lobby.SelectedTimeOfDay : _timeOfDayPreset;
+
+            if (_coopMissionSectorValue != null)
+            {
+                _coopMissionSectorValue.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} · {1}",
+                    sec.Code,
+                    sec.DisplayName.ToUpperInvariant());
+            }
+
+            if (_coopMissionTodValue != null)
+            {
+                _coopMissionTodValue.text = effectiveTod == RaidTimeOfDayPreset.QuarantineNight
+                    ? "QUARANTÄNE-NACHT"
+                    : "SPÄTHERBST-TAG";
+            }
+
+            if (_coopReadyToggleButton != null)
+            {
+                CoopLobbyMember localMember = isActive ? lobby.FindMemberByClientId(lobby.LocalClientId) : null;
+                bool localReady = localMember != null && localMember.IsReady;
+                _coopReadyToggleButton.SetEnabled(isActive && !localInfected);
+                _coopReadyToggleButton.text = !isActive
+                    ? "BEREIT (LOBBY NÖTIG)"
+                    : (localReady ? "STATUS: BEREIT ✓" : "ALS BEREIT MELDEN");
+            }
+
+            if (_coopDeployButton != null)
+            {
+                SectorDeployCheck secCheck = EvaluateCurrentSectorDeployment();
+                if (isHost)
+                {
+                    CoopStartCheck startCheck = lobby.EvaluateStartCoopRaid(lobby.HostClientId, secCheck);
+                    _coopDeployButton.SetEnabled(startCheck.CanStart);
+                    _coopDeployButton.text = startCheck.CanStart ? "TRUPP-EINSATZ STARTEN" : "TRUPP NOCH NICHT BEREIT";
+                }
+                else if (isClient)
+                {
+                    _coopDeployButton.SetEnabled(false);
+                    _coopDeployButton.text = "WARTE AUF HOST-START";
+                }
+                else
+                {
+                    _coopDeployButton.SetEnabled(secCheck.CanDeploy);
+                    _coopDeployButton.text = "SOLO-EINSATZ STARTEN";
+                }
             }
         }
 

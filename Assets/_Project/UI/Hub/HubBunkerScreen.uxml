@@ -945,70 +945,73 @@
                 </ui:VisualElement>
 
                 <!-- =========================================================== -->
-                <!-- TAB 8: CO-OP (4-Player P2P Host Squad Lobby)                -->
+                <!-- TAB 8: CO-OP (Interactive 2-4 Player P2P Host Squad Lobby)  -->
                 <!-- =========================================================== -->
                 <ui:VisualElement name="view-coop" class="tab-view view-padded hidden">
                     <ui:VisualElement class="full-glass-container glass-panel">
-                        <ui:VisualElement class="panel-header-row">
+                        <ui:VisualElement class="panel-header-row compact-header">
                             <ui:VisualElement class="panel-title-stack">
-                                <ui:Label text="FREUNDE-TRUPP // P2P LISTEN-SERVER (2–4 SPIELER)" class="panel-eyebrow" />
+                                <ui:Label text="FREUNDE-TRUPP // P2P LISTEN-SERVER (2–4 SPIELER · NGO 3.3)" class="panel-eyebrow" />
                                 <ui:Label text="CO-OP EINSATZ-LOBBY" class="panel-heading" />
                             </ui:VisualElement>
                             <ui:VisualElement class="header-pill-group">
-                                <ui:Label text="NGO HOST-AUTHORITY AKTIV" class="micro-pill micro-pill-moss" />
-                                <ui:Label text="REINES PVE · KEINE PUBLIC-LOBBIES" class="micro-pill micro-pill-last" />
+                                <ui:Label name="coop-mode-pill" text="MODUS: SOLO" class="micro-pill" />
+                                <ui:Label name="coop-player-count-pill" text="1 / 4 SPIELER" class="micro-pill micro-pill-amber" />
+                                <ui:Label text="REINES PVE · HOST-AUTHORITY" class="micro-pill micro-pill-moss micro-pill-last" />
                             </ui:VisualElement>
                         </ui:VisualElement>
 
-                        <ui:VisualElement class="coop-slots-row">
-                            <!-- Slot 1: Active Host -->
-                            <ui:VisualElement class="coop-slot coop-slot-host">
-                                <ui:VisualElement class="coop-slot-header">
-                                    <ui:Label text="PLATZ 01" class="micro-label" />
-                                    <ui:Label text="HOST · BEREIT" class="status-pill pill-ready" />
-                                </ui:VisualElement>
-                                <ui:Label name="coop-host-name" text="ÜBERLEBENDER" class="coop-player-name" />
-                                <ui:Label name="coop-host-stats" text="0 XP · 0 Raids" class="coop-player-meta" />
-                                <ui:VisualElement class="coop-loadout-box">
-                                    <ui:Label text="AKTIVES LOADOUT" class="micro-label" />
-                                    <ui:Label name="coop-host-loadout" text="Brechstange · 9mm Pistole · 24 Schuss" class="coop-loadout-text" />
-                                </ui:VisualElement>
-                                <ui:Label text="Host ist einzige Simulation-Authority (NGO)." class="coop-footnote" />
+                        <!-- Feedback Banner -->
+                        <ui:VisualElement name="coop-feedback-banner" class="econ-feedback-banner">
+                            <ui:Label name="coop-feedback-text" text="Starte eine Freunde-Lobby als Listen-Server-Host oder tritt über Host-IP &amp; Port einem bestehenden Trupp bei." class="econ-feedback-text" />
+                        </ui:VisualElement>
+
+                        <!-- Interactive Host & Client Connection Bar -->
+                        <ui:VisualElement name="coop-controls-bar" class="coop-controls-bar">
+                            <ui:VisualElement class="coop-control-group">
+                                <ui:Label text="LOBBY HOSTEN" class="micro-label coop-ctrl-label" />
+                                <ui:Label text="PORT" class="coop-field-caption" />
+                                <ui:TextField name="coop-host-port-input" class="coop-port-input" value="7777" max-length="5" />
+                                <ui:Button name="coop-host-start-button" text="LOBBY HOSTEN" class="primary-button coop-action-btn" />
+                                <ui:Button name="coop-session-stop-button" text="LOBBY BEENDEN" class="danger-button coop-action-btn hidden" />
                             </ui:VisualElement>
 
-                            <!-- Slot 2 -->
-                            <ui:VisualElement class="coop-slot coop-slot-empty">
-                                <ui:VisualElement class="coop-slot-header">
-                                    <ui:Label text="PLATZ 02" class="micro-label" />
-                                    <ui:Label text="OFFEN" class="status-pill pill-upcoming" />
+                            <ui:VisualElement class="coop-control-divider" />
+
+                            <ui:VisualElement class="coop-control-group coop-control-group-right">
+                                <ui:Label text="FREUND BEITRETEN" class="micro-label coop-ctrl-label" />
+                                <ui:Label text="IP" class="coop-field-caption" />
+                                <ui:TextField name="coop-join-ip-input" class="coop-ip-input" value="127.0.0.1" max-length="40" />
+                                <ui:Label text="PORT" class="coop-field-caption" />
+                                <ui:TextField name="coop-join-port-input" class="coop-port-input" value="7777" max-length="5" />
+                                <ui:Button name="coop-join-button" text="BEITRETEN" class="secondary-button coop-action-btn" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Dynamic 4-Player Squad Cards Row -->
+                        <ui:VisualElement name="coop-slots-row" class="coop-slots-row" />
+
+                        <!-- Synchronized Mission & Ready Footer Bar -->
+                        <ui:VisualElement name="coop-mission-bar" class="coop-mission-bar">
+                            <ui:VisualElement class="coop-mission-meta">
+                                <ui:VisualElement class="coop-mission-chip">
+                                    <ui:Label text="HOST-SEKTOR" class="micro-label" />
+                                    <ui:Label name="coop-mission-sector-value" text="SEKTOR 01 · LINDENSTRASSE" class="coop-mission-val" />
                                 </ui:VisualElement>
-                                <ui:Label text="FREUND EINLADEN" class="coop-empty-title" />
-                                <ui:Label text="P2P-Beitritt über Host-Code (Sprint 3). Bringt eigenen Protagonisten &amp; Stash mit." class="coop-empty-desc" />
+                                <ui:VisualElement class="coop-mission-chip coop-mission-chip-last">
+                                    <ui:Label text="EINSATZZEIT" class="micro-label" />
+                                    <ui:Label name="coop-mission-tod-value" text="SPÄTHERBST-TAG" class="coop-mission-val" />
+                                </ui:VisualElement>
                             </ui:VisualElement>
 
-                            <!-- Slot 3 -->
-                            <ui:VisualElement class="coop-slot coop-slot-empty">
-                                <ui:VisualElement class="coop-slot-header">
-                                    <ui:Label text="PLATZ 03" class="micro-label" />
-                                    <ui:Label text="OFFEN" class="status-pill pill-upcoming" />
-                                </ui:VisualElement>
-                                <ui:Label text="FREUND EINLADEN" class="coop-empty-title" />
-                                <ui:Label text="Gemeinsame Extraktion oder Notfall-Deckung bei Infektion im Raid." class="coop-empty-desc" />
-                            </ui:VisualElement>
-
-                            <!-- Slot 4 -->
-                            <ui:VisualElement class="coop-slot coop-slot-empty coop-slot-last">
-                                <ui:VisualElement class="coop-slot-header">
-                                    <ui:Label text="PLATZ 04" class="micro-label" />
-                                    <ui:Label text="OFFEN" class="status-pill pill-upcoming" />
-                                </ui:VisualElement>
-                                <ui:Label text="FREUND EINLADEN" class="coop-empty-title" />
-                                <ui:Label text="Sichtbare 5-Layer-Ausrüstung aller Mitspieler im Einsatz." class="coop-empty-desc" />
+                            <ui:VisualElement class="coop-mission-actions">
+                                <ui:Button name="coop-ready-toggle-button" text="BEREIT MELDE-STATUS" class="secondary-button coop-ready-btn" />
+                                <ui:Button name="coop-deploy-button" text="TRUPP-EINSATZ STARTEN" class="primary-button coop-deploy-btn" />
                             </ui:VisualElement>
                         </ui:VisualElement>
 
                         <ui:VisualElement class="info-strip coop-info-strip">
-                            <ui:Label text="CO-OP-ARCHITEKTUR: Reines PvE-Freunde-Host-Modell über Unity Netcode for GameObjects (Listen-Server). Kein PvPvE, kein Matchmaking-Zwang — Solo-Einsätze starten direkt ohne Wartezeit." class="info-strip-text" />
+                            <ui:Label name="coop-architecture-note" text="CO-OP-REGELN: Reines PvE (2–4 Freunde). Host ist einzige Simulation-Authority (Zombies, Raider, Loot, Exfil, POI-Streaming). Jeder Spieler bringt eigenes Profil/Loadout mit; Hardcore-Tod zählt individuell (Secure Container, Stash &amp; XP bleiben erhalten)." class="info-strip-text" />
                         </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>

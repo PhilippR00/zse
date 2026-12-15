@@ -67,6 +67,7 @@ namespace ZSE.Game.Runtime
         public ZseProceduralAudio ProceduralAudio => _proceduralAudio;
         public IReadOnlyList<ZombieEnemyController> ActiveZombies => _zombies;
         public IReadOnlyList<RaiderEnemyController> ActiveRaiders => _raiders;
+        public IReadOnlyList<LootContainerInteractable> LootContainers => _lootContainers;
         public GameLoopPhase CurrentPhase => _session != null ? _session.Phase : GameLoopPhase.Hub;
         public double CurrentRaidElapsedSeconds => _currentRaidElapsedSeconds;
         public int CurrentRaidKills => _currentRaidKills;
@@ -198,6 +199,13 @@ namespace ZSE.Game.Runtime
                 _bootstrapHudHidden = true;
             }
 
+            if (!IsAuthority)
+            {
+                // Connected NGO clients never mutate host simulation state (One writer per value).
+                RefreshClientHudFromNetworkState();
+                return;
+            }
+
             if (_session != null && _session.Phase == GameLoopPhase.InRaid)
             {
                 _currentRaidElapsedSeconds += Time.deltaTime;
@@ -228,7 +236,11 @@ namespace ZSE.Game.Runtime
                 _atmosphere?.Tick(Time.deltaTime);
                 if (_largeMapRuntime != null && _playerController != null)
                 {
-                    _largeMapRuntime.TickHost(Time.deltaTime, _playerController.transform.position, this);
+                    RaidAuthorityNetworkState netAuth = GetComponent<RaidAuthorityNetworkState>();
+                    IReadOnlyList<Vector3> squadPos = netAuth != null && netAuth.IsSpawned
+                        ? netAuth.GatherActiveSquadPositions(_playerController.transform.position)
+                        : null;
+                    _largeMapRuntime.TickHost(Time.deltaTime, _playerController.transform.position, this, squadPos);
                 }
                 HandleInteractionInput();
                 RefreshRaidHud();
@@ -420,12 +432,33 @@ namespace ZSE.Game.Runtime
 
         public bool TryLootNearestContainer()
         {
-            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid || _playerController == null)
+            if (!IsAuthority)
+            {
+                RaidAuthorityNetworkState netAuth = GetComponent<RaidAuthorityNetworkState>();
+                if (netAuth != null && netAuth.IsSpawned && _playerController != null)
+                {
+                    netAuth.RequestClientLootNearestServerRpc(_playerController.transform.position);
+                }
+
+                return false;
+            }
+
+            if (_playerController == null)
             {
                 return false;
             }
 
-            LootContainerInteractable nearest = FindNearestAvailableLoot(_playerController.transform.position);
+            return TryLootNearestContainerAtPosition(_playerController.transform.position);
+        }
+
+        public bool TryLootNearestContainerAtPosition(Vector3 worldPosition)
+        {
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return false;
+            }
+
+            LootContainerInteractable nearest = FindNearestAvailableLoot(worldPosition);
             if (nearest == null)
             {
                 return false;
@@ -441,6 +474,25 @@ namespace ZSE.Game.Runtime
             _proceduralAudio?.PlayLootPickup();
             ShowToast(string.Format(CultureInfo.InvariantCulture, "Gefunden: {0} x{1}{2}", itemName, nearest.Quantity, dest), 2.5f);
             return true;
+        }
+
+        private void RefreshClientHudFromNetworkState()
+        {
+            RaidAuthorityNetworkState netAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (netAuth == null || !netAuth.IsSpawned)
+            {
+                return;
+            }
+
+            if (_atmosphereController != null)
+            {
+                var replicatedTod = (RaidTimeOfDayPreset)netAuth.TimeOfDayPreset.Value;
+                if (_atmosphere != null && _atmosphere.TimeOfDay != replicatedTod)
+                {
+                    _atmosphere.ResetForRaid(replicatedTod);
+                    _atmosphereController.ApplyPresetImmediate(replicatedTod);
+                }
+            }
         }
 
         public void NotifyPlayerBitten(float infectionChance, EnemyArchetype sourceArchetype)

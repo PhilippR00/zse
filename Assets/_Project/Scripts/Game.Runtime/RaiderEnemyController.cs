@@ -23,6 +23,10 @@ namespace ZSE.Game.Runtime
         [SerializeField] private Transform _visualRoot;
         [SerializeField] private GameObject _firearmVisualModel;
         [SerializeField] private GameObject _meleeVisualModel;
+        [SerializeField] private Animator _firearmAnimator;
+        [SerializeField] private Animator _meleeAnimator;
+        [SerializeField] private Transform _firearmMuzzleAnchor;
+        [SerializeField] private Transform _meleeWeaponAnchor;
         [SerializeField] private float _eyeHeight = 1.52f;
         [SerializeField] private bool _dropLootOnDeath = true;
 
@@ -44,6 +48,21 @@ namespace ZSE.Game.Runtime
         private bool _lootDroppedThisRaid;
         private LineRenderer _tracerLine;
         private float _tracerRemaining;
+        private int _hashSpeed;
+        private int _hashIsAiming;
+        private int _hashFire;
+        private int _hashAttackMelee;
+        private int _hashHit;
+        private int _hashIsDead;
+        private byte _animEventSeq;
+        private byte _lastAnimEventKind;
+        private byte _lastAppliedClientEventSeq;
+        private bool _hasClientReplicaState;
+        private Vector3 _clientTargetPos;
+        private float _clientTargetYaw;
+        private float _clientReplicatedSpeed;
+        private bool _clientReplicatedAiming;
+        private bool _clientReplicatedDead;
         private readonly List<AiTargetCandidate> _candidatesBuffer = new List<AiTargetCandidate>(16);
         private readonly List<ZombieEnemyController> _candidateZombiesBuffer = new List<ZombieEnemyController>(16);
 
@@ -56,6 +75,14 @@ namespace ZSE.Game.Runtime
         public NavMeshAgent NavAgent => _agent;
         public bool IsAlive => _state != null && !_state.IsDead;
         public Vector3 WorldPosition => transform.position;
+        public Animator ActiveAnimator => ActiveStyle == RaiderCombatStyle.FirearmLoud ? _firearmAnimator : _meleeAnimator;
+        public Transform ActiveWeaponOriginAnchor => ActiveStyle == RaiderCombatStyle.FirearmLoud ? _firearmMuzzleAnchor : _meleeWeaponAnchor;
+        public bool HasValidHumanoidAnimator => ActiveAnimator != null && ActiveAnimator.avatar != null && ActiveAnimator.avatar.isValid && ActiveAnimator.avatar.isHuman;
+        public bool HasActiveAnimator => ActiveAnimator != null && ActiveAnimator.isActiveAndEnabled && ActiveAnimator.runtimeAnimatorController != null;
+        public byte CurrentAnimEventSeq => _animEventSeq;
+        public byte LastAnimEventKind => _lastAnimEventKind;
+        public float CurrentMoveSpeed => _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
+        public bool IsAimingOrEngaging => _state != null && (_state.State == RaiderAiState.HoldDistance || _state.State == RaiderAiState.Engage);
 
         public bool IsAuthority
         {
@@ -89,6 +116,13 @@ namespace ZSE.Game.Runtime
                 _visualRenderers = _visualRoot.GetComponentsInChildren<Renderer>(includeInactive: true);
             }
 
+            _hashSpeed = Animator.StringToHash("Speed");
+            _hashIsAiming = Animator.StringToHash("IsAiming");
+            _hashFire = Animator.StringToHash("Fire");
+            _hashAttackMelee = Animator.StringToHash("AttackMelee");
+            _hashHit = Animator.StringToHash("Hit");
+            _hashIsDead = Animator.StringToHash("IsDead");
+
             _hitPropBlock = new MaterialPropertyBlock();
             _animPhase = _raiderId * 1.13f;
             EnsureTracerRenderer();
@@ -114,7 +148,13 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            if (!IsAuthority || _state == null || _state.IsDead)
+            if (!IsAuthority)
+            {
+                UpdateClientReplicatedPresentation(Time.deltaTime);
+                return;
+            }
+
+            if (_state == null || _state.IsDead)
             {
                 return;
             }
@@ -136,6 +176,7 @@ namespace ZSE.Game.Runtime
                     _agent.isStopped = true;
                 }
 
+                UpdateAnimatorLocomotion(0f, false);
                 return;
             }
 
@@ -156,7 +197,16 @@ namespace ZSE.Game.Runtime
                 _coordinator.NoiseBus);
 
             ApplyNavigationDecision(decision);
-            UpdateProceduralMotion(Time.deltaTime, decision);
+            if (HasActiveAnimator)
+            {
+                float speed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
+                bool aiming = decision.State == RaiderAiState.HoldDistance || decision.State == RaiderAiState.Engage;
+                UpdateAnimatorLocomotion(speed, aiming);
+            }
+            else
+            {
+                UpdateProceduralMotion(Time.deltaTime, decision);
+            }
 
             if (decision.ShouldAttackTarget)
             {
@@ -229,6 +279,12 @@ namespace ZSE.Game.Runtime
                 _visualRoot.localPosition = _initialVisualLocalPos;
                 _visualRoot.localRotation = Quaternion.identity;
             }
+
+            _animEventSeq = 0;
+            _lastAnimEventKind = 0;
+            _hasClientReplicaState = false;
+            ResetAnimatorInstance(_firearmAnimator);
+            ResetAnimatorInstance(_meleeAnimator);
 
             if (_agent != null)
             {
@@ -311,7 +367,12 @@ namespace ZSE.Game.Runtime
 
         private void ExecuteHostAttack(RaiderTickDecision decision, Vector3 selfPos)
         {
-            Vector3 origin = selfPos + (Vector3.up * (_eyeHeight - 0.12f)) + (transform.forward * 0.45f);
+            Transform weaponAnchor = ActiveWeaponOriginAnchor;
+            Vector3 origin = weaponAnchor != null
+                ? weaponAnchor.position
+                : (selfPos + (Vector3.up * (_eyeHeight - 0.12f)) + (transform.forward * 0.45f));
+
+            TriggerAttackAnimation(decision.IsRangedShot);
 
             if (decision.TargetFaction == CombatFaction.Player)
             {
@@ -511,7 +572,14 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            if (_visualRoot != null)
+            if (HasActiveAnimator)
+            {
+                ActiveAnimator.SetFloat(_hashSpeed, 0f);
+                ActiveAnimator.SetBool(_hashIsAiming, false);
+                ActiveAnimator.SetBool(_hashIsDead, true);
+                RecordAnimEvent(3);
+            }
+            else if (_visualRoot != null)
             {
                 _visualRoot.localRotation = Quaternion.Euler(86f, 0f, 0f);
                 _visualRoot.localPosition = new Vector3(0f, 0.20f, 0f);
@@ -549,9 +617,152 @@ namespace ZSE.Game.Runtime
         {
             _hitFlashRemaining = HitFlashDuration;
             ApplyHitColor(new Color(1.0f, 0.85f, 0.78f, 1f));
-            if (_visualRoot != null)
+            if (HasActiveAnimator)
+            {
+                ActiveAnimator.SetTrigger(_hashHit);
+                RecordAnimEvent(2);
+            }
+            else if (_visualRoot != null)
             {
                 _visualRoot.localRotation = Quaternion.Euler(-11f, 0f, 0f);
+            }
+        }
+
+        private void TriggerAttackAnimation(bool isRanged)
+        {
+            if (HasActiveAnimator)
+            {
+                ActiveAnimator.SetTrigger(isRanged ? _hashFire : _hashAttackMelee);
+            }
+
+            RecordAnimEvent(isRanged ? (byte)1 : (byte)4);
+        }
+
+        private void UpdateAnimatorLocomotion(float speed, bool isAiming)
+        {
+            if (!HasActiveAnimator)
+            {
+                return;
+            }
+
+            ActiveAnimator.SetFloat(_hashSpeed, speed);
+            ActiveAnimator.SetBool(_hashIsAiming, isAiming);
+        }
+
+        private void ResetAnimatorInstance(Animator anim)
+        {
+            if (anim == null || !anim.enabled || anim.runtimeAnimatorController == null)
+            {
+                return;
+            }
+
+            anim.applyRootMotion = false;
+            if (anim.gameObject.activeInHierarchy)
+            {
+                anim.Rebind();
+                anim.SetBool(_hashIsDead, false);
+                anim.SetBool(_hashIsAiming, false);
+                anim.SetFloat(_hashSpeed, 0f);
+                anim.ResetTrigger(_hashFire);
+                anim.ResetTrigger(_hashAttackMelee);
+                anim.ResetTrigger(_hashHit);
+                anim.Update(0f);
+            }
+        }
+
+        private void RecordAnimEvent(byte eventKind)
+        {
+            _lastAnimEventKind = eventKind;
+            unchecked
+            {
+                _animEventSeq++;
+            }
+        }
+
+        public void ApplyClientReplicatedState(
+            RaiderCombatStyle style,
+            Vector3 worldPosition,
+            float yawDegrees,
+            float moveSpeed,
+            bool isAiming,
+            bool isDead,
+            byte eventSeq,
+            byte eventKind)
+        {
+            if (IsAuthority)
+            {
+                return;
+            }
+
+            if (_agent != null && _agent.enabled)
+            {
+                _agent.enabled = false;
+            }
+
+            if (_explicitStyle != style)
+            {
+                _explicitStyle = style;
+                ApplyStyleModelVisibility(style == RaiderCombatStyle.FirearmLoud);
+            }
+
+            if (!_hasClientReplicaState)
+            {
+                transform.position = worldPosition;
+                transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
+                _hasClientReplicaState = true;
+            }
+
+            _clientTargetPos = worldPosition;
+            _clientTargetYaw = yawDegrees;
+            _clientReplicatedSpeed = moveSpeed;
+            _clientReplicatedAiming = isAiming;
+
+            if (isDead && !_clientReplicatedDead)
+            {
+                _clientReplicatedDead = true;
+                EnterDeadPresentation();
+            }
+            else if (!isDead && _clientReplicatedDead)
+            {
+                _clientReplicatedDead = false;
+                if (HasActiveAnimator)
+                {
+                    ActiveAnimator.SetBool(_hashIsDead, false);
+                }
+            }
+
+            if (!isDead && eventSeq != _lastAppliedClientEventSeq)
+            {
+                _lastAppliedClientEventSeq = eventSeq;
+                if (eventKind == 1 && HasActiveAnimator)
+                {
+                    ActiveAnimator.SetTrigger(_hashFire);
+                }
+                else if (eventKind == 4 && HasActiveAnimator)
+                {
+                    ActiveAnimator.SetTrigger(_hashAttackMelee);
+                }
+                else if (eventKind == 2)
+                {
+                    TriggerHitFlash();
+                }
+            }
+        }
+
+        private void UpdateClientReplicatedPresentation(float dt)
+        {
+            if (!_hasClientReplicaState)
+            {
+                return;
+            }
+
+            float blend = 1f - Mathf.Exp(-12f * dt);
+            transform.position = Vector3.Lerp(transform.position, _clientTargetPos, blend);
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, _clientTargetYaw, 0f), blend);
+
+            if (!_clientReplicatedDead)
+            {
+                UpdateAnimatorLocomotion(_clientReplicatedSpeed, _clientReplicatedAiming);
             }
         }
 
@@ -637,18 +848,67 @@ namespace ZSE.Game.Runtime
                 Transform m = _visualRoot.Find("Char_Raider_Melee");
                 if (m != null) _meleeVisualModel = m.gameObject;
             }
+
+            if (_firearmAnimator == null && _firearmVisualModel != null)
+            {
+                _firearmAnimator = _firearmVisualModel.GetComponentInChildren<Animator>(includeInactive: true);
+            }
+
+            if (_meleeAnimator == null && _meleeVisualModel != null)
+            {
+                _meleeAnimator = _meleeVisualModel.GetComponentInChildren<Animator>(includeInactive: true);
+            }
+
+            if (_firearmAnimator != null) _firearmAnimator.applyRootMotion = false;
+            if (_meleeAnimator != null) _meleeAnimator.applyRootMotion = false;
+
+            if (_firearmMuzzleAnchor == null && _firearmVisualModel != null)
+            {
+                _firearmMuzzleAnchor = FindNamedDescendant(_firearmVisualModel.transform, "MuzzleAnchor")
+                    ?? FindNamedDescendant(_firearmVisualModel.transform, "Anchor_Hand_R");
+            }
+
+            if (_meleeWeaponAnchor == null && _meleeVisualModel != null)
+            {
+                _meleeWeaponAnchor = FindNamedDescendant(_meleeVisualModel.transform, "WeaponTipAnchor")
+                    ?? FindNamedDescendant(_meleeVisualModel.transform, "Anchor_Hand_R");
+            }
         }
 
         private void SyncStyleVisuals()
         {
             ResolveVisualReferences();
             bool isFirearm = _state == null || _state.Style == RaiderCombatStyle.FirearmLoud;
+            ApplyStyleModelVisibility(isFirearm);
+        }
+
+        private void ApplyStyleModelVisibility(bool isFirearm)
+        {
             if (_firearmVisualModel != null) _firearmVisualModel.SetActive(isFirearm);
             if (_meleeVisualModel != null) _meleeVisualModel.SetActive(!isFirearm);
             if (_visualRoot != null)
             {
                 _visualRenderers = _visualRoot.GetComponentsInChildren<Renderer>(includeInactive: true);
             }
+        }
+
+        private static Transform FindNamedDescendant(Transform root, string targetName)
+        {
+            if (root == null || string.IsNullOrEmpty(targetName))
+            {
+                return null;
+            }
+
+            Transform[] all = root.GetComponentsInChildren<Transform>(includeInactive: true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (string.Equals(all[i].name, targetName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return all[i];
+                }
+            }
+
+            return null;
         }
 
         private void EnsureTracerRenderer()

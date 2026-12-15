@@ -118,6 +118,7 @@ namespace ZSE.Game.Runtime
             if (_app != null)
             {
                 _app.StateChanged += HandleAppStateChanged;
+                _app.EnsureCoopSession().LobbyChanged += HandleCoopLobbyChanged;
             }
 
             if (_uiController != null)
@@ -143,6 +144,12 @@ namespace ZSE.Game.Runtime
                 _uiController.CrewResupplyRequested += HandleCrewResupplyRequested;
                 _uiController.SkillAllocateRequested += HandleSkillAllocateRequested;
                 _uiController.SkillRespecRequested += HandleSkillRespecRequested;
+                _uiController.CoopHostStartRequested += HandleCoopHostStartRequested;
+                _uiController.CoopJoinRequested += HandleCoopJoinRequested;
+                _uiController.CoopStopSessionRequested += HandleCoopStopSessionRequested;
+                _uiController.CoopReadyToggleRequested += HandleCoopReadyToggleRequested;
+                _uiController.CoopKickRequested += HandleCoopKickRequested;
+                _uiController.CoopDeployRequested += HandleCoopDeployRequested;
             }
         }
 
@@ -174,6 +181,10 @@ namespace ZSE.Game.Runtime
             if (_app != null)
             {
                 _app.StateChanged -= HandleAppStateChanged;
+                if (_app.CoopSession != null)
+                {
+                    _app.CoopSession.LobbyChanged -= HandleCoopLobbyChanged;
+                }
             }
 
             if (_uiController != null)
@@ -199,6 +210,12 @@ namespace ZSE.Game.Runtime
                 _uiController.CrewResupplyRequested -= HandleCrewResupplyRequested;
                 _uiController.SkillAllocateRequested -= HandleSkillAllocateRequested;
                 _uiController.SkillRespecRequested -= HandleSkillRespecRequested;
+                _uiController.CoopHostStartRequested -= HandleCoopHostStartRequested;
+                _uiController.CoopJoinRequested -= HandleCoopJoinRequested;
+                _uiController.CoopStopSessionRequested -= HandleCoopStopSessionRequested;
+                _uiController.CoopReadyToggleRequested -= HandleCoopReadyToggleRequested;
+                _uiController.CoopKickRequested -= HandleCoopKickRequested;
+                _uiController.CoopDeployRequested -= HandleCoopDeployRequested;
             }
         }
 
@@ -255,6 +272,7 @@ namespace ZSE.Game.Runtime
             _uiController.SetSelectedLoadout(_app.SelectedLoadout, notify: false);
             _uiController.SelectSector(_app.SelectedSectorId, notify: false);
             _uiController.SetTimeOfDayPreset(_app.SelectedTimeOfDay);
+            CoopSessionController coop = _app.EnsureCoopSession();
             _uiController.ApplyState(
                 _app.Catalog,
                 _app.Session,
@@ -262,7 +280,12 @@ namespace ZSE.Game.Runtime
                 _app.HubTreatmentCostCredits,
                 _app.TraderCatalog,
                 _app.BunkerConfig,
-                _app.CrewAndSkillsConfig);
+                _app.CrewAndSkillsConfig,
+                coop != null ? coop.LobbyState : null);
+            if (coop != null)
+            {
+                _uiController.SetCoopFeedback(coop.LastFeedbackMessage, coop.LastFeedbackIsWarning);
+            }
             _uiController.SetSaveStatusText(_app.LastSaveStatusMessage, isWarning: false);
 
             if (_survivorAppearance != null)
@@ -531,6 +554,88 @@ namespace ZSE.Game.Runtime
                 if (!result.Succeeded)
                 {
                     _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+        }
+
+        private void HandleCoopLobbyChanged()
+        {
+            PushStateToUi();
+        }
+
+        private void HandleCoopHostStartRequested(ushort port)
+        {
+            if (_app == null) return;
+            CoopSessionController coop = _app.EnsureCoopSession();
+            CoopActionResult res = coop.StartHostLobby(port);
+            if (_uiController != null)
+            {
+                _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
+                _uiController.SetCoopLobbyState(coop.LobbyState);
+            }
+        }
+
+        private void HandleCoopJoinRequested(string ipAddress, ushort port)
+        {
+            if (_app == null) return;
+            CoopSessionController coop = _app.EnsureCoopSession();
+            CoopActionResult res = coop.JoinLobbyByAddress(ipAddress, port);
+            if (_uiController != null)
+            {
+                _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
+                _uiController.SetCoopLobbyState(coop.LobbyState);
+            }
+        }
+
+        private void HandleCoopStopSessionRequested()
+        {
+            if (_app == null) return;
+            CoopSessionController coop = _app.EnsureCoopSession();
+            CoopActionResult res = coop.StopCoopSession();
+            if (_uiController != null)
+            {
+                _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
+                _uiController.SetCoopLobbyState(coop.LobbyState);
+            }
+        }
+
+        private void HandleCoopReadyToggleRequested()
+        {
+            if (_app == null) return;
+            CoopSessionController coop = _app.EnsureCoopSession();
+            CoopActionResult res = coop.ToggleLocalReady();
+            if (_uiController != null)
+            {
+                _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
+                _uiController.SetCoopLobbyState(coop.LobbyState);
+            }
+        }
+
+        private void HandleCoopKickRequested(ulong targetClientId)
+        {
+            if (_app == null) return;
+            CoopSessionController coop = _app.EnsureCoopSession();
+            CoopActionResult res = coop.KickMember(targetClientId);
+            if (_uiController != null)
+            {
+                _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
+                _uiController.SetCoopLobbyState(coop.LobbyState);
+            }
+        }
+
+        private void HandleCoopDeployRequested()
+        {
+            if (_app == null) return;
+            if (!_app.DeployToSelectedSector(loadScene: true))
+            {
+                CoopSessionController coop = _app.EnsureCoopSession();
+                SectorDeployCheck check = _app.EvaluateSelectedSectorDeployment();
+                CoopStartCheck coopCheck = coop.EvaluateCoopDeployReadiness(check);
+                string msg = !coopCheck.CanStart ? coopCheck.ReasonMessageDe : check.ReasonMessageDe;
+                if (_uiController != null)
+                {
+                    _uiController.SetCoopFeedback(msg, isWarning: true);
+                    _uiController.SetSaveStatusText(msg, isWarning: true);
                 }
             }
         }

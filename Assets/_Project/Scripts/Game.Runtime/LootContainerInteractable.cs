@@ -72,6 +72,17 @@ namespace ZSE.Game.Runtime
             ApplyVisualState();
         }
 
+        public void ApplyClientReplicatedLootedState(bool looted)
+        {
+            if (IsLooted == looted)
+            {
+                return;
+            }
+
+            IsLooted = looted;
+            ApplyVisualState();
+        }
+
         public void ConfigureRuntimeDrop(
             string containerLabel,
             string itemId,
