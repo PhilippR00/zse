@@ -1,5 +1,8 @@
+using System;
+using System.Globalization;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 using ZSE.Core.Simulation;
 
@@ -7,8 +10,7 @@ namespace ZSE.Game.Runtime
 {
     /// <summary>
     /// Host-authoritative coordinator for the Hub <-> Raid <-> Summary game loop in the greybox scene.
-    /// Keeps all rules in <see cref="HubRaidSession"/> and <see cref="PlayerCombatState"/> (Core.Simulation)
-    /// and syncs Unity presentation/input state.
+    /// Keeps all rules in Core.Simulation and syncs Unity presentation, AI, loot, and input state.
     /// </summary>
     public sealed class RaidGameCoordinator : MonoBehaviour
     {
@@ -18,7 +20,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private ThirdPersonCapsuleController _playerController;
         [SerializeField] private PlayerCombatBridge _combatBridge;
         [SerializeField] private BootstrapHudController _bootstrapHud;
-        [SerializeField] private Vector3 _raidSpawnPosition = new Vector3(0f, 1.0f, 0f);
+        [SerializeField] private Vector3 _raidSpawnPosition = new Vector3(0f, 1.0f, -22f);
         [SerializeField] private int _hubTreatmentCostCredits = 200;
 
         private HubRaidSession _session;
@@ -26,6 +28,10 @@ namespace ZSE.Game.Runtime
         private double _currentRaidElapsedSeconds;
         private int _currentRaidKills;
         private bool _bootstrapHudHidden;
+        private ZombieEnemyController[] _zombies = Array.Empty<ZombieEnemyController>();
+        private LootContainerInteractable[] _lootContainers = Array.Empty<LootContainerInteractable>();
+        private string _toastMessage = string.Empty;
+        private float _toastRemainingSeconds;
 
         public HubRaidSession Session => _session;
         public NoiseEventBus NoiseBus => _noiseBus;
@@ -33,6 +39,9 @@ namespace ZSE.Game.Runtime
         public GameLoopPhase CurrentPhase => _session != null ? _session.Phase : GameLoopPhase.Hub;
         public double CurrentRaidElapsedSeconds => _currentRaidElapsedSeconds;
         public int CurrentRaidKills => _currentRaidKills;
+        public int BiteEventsReceived { get; private set; }
+
+        public event Action<float, EnemyArchetype> PlayerBitten;
 
         public bool IsAuthority
         {
@@ -75,6 +84,7 @@ namespace ZSE.Game.Runtime
 
         private void Start()
         {
+            RefreshSceneCaches();
             if (_hubOverlay != null && _session != null)
             {
                 _hubOverlay.SetSelectedLoadout(_session.Config.CreateDefaultLoadoutSelection());
@@ -94,6 +104,16 @@ namespace ZSE.Game.Runtime
             if (_session != null && _session.Phase == GameLoopPhase.InRaid)
             {
                 _currentRaidElapsedSeconds += Time.deltaTime;
+                if (_toastRemainingSeconds > 0f)
+                {
+                    _toastRemainingSeconds = Mathf.Max(0f, _toastRemainingSeconds - Time.deltaTime);
+                    if (_toastRemainingSeconds <= 0f)
+                    {
+                        _toastMessage = string.Empty;
+                    }
+                }
+
+                HandleInteractionInput();
                 RefreshRaidHud();
             }
         }
@@ -128,8 +148,14 @@ namespace ZSE.Game.Runtime
 
             _currentRaidElapsedSeconds = 0.0;
             _currentRaidKills = 0;
+            BiteEventsReceived = 0;
+            _toastMessage = string.Empty;
+            _toastRemainingSeconds = 0f;
             _noiseBus.Clear();
+
+            RefreshSceneCaches();
             ResetPlayerToSpawn();
+            ResetArenaEntities();
 
             if (_combatBridge != null)
             {
@@ -149,13 +175,48 @@ namespace ZSE.Game.Runtime
             }
 
             bool added = _session.TryAddRaidLoot(itemId, quantity, preferSecureContainer);
-            if (added && _combatBridge != null && string.Equals(itemId, _session.Config.AmmoItemId, System.StringComparison.Ordinal))
+            if (added && _combatBridge != null && string.Equals(itemId, _session.Config.AmmoItemId, StringComparison.Ordinal))
             {
                 _combatBridge.CombatState.AddReserveAmmo(quantity);
             }
 
             RefreshRaidHud();
             return added;
+        }
+
+        public bool TryLootNearestContainer()
+        {
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid || _playerController == null)
+            {
+                return false;
+            }
+
+            LootContainerInteractable nearest = FindNearestAvailableLoot(_playerController.transform.position);
+            if (nearest == null)
+            {
+                return false;
+            }
+
+            if (!nearest.TryLoot(this))
+            {
+                return false;
+            }
+
+            string itemName = _session.Config.GetDisplayName(nearest.ItemId);
+            string dest = nearest.PreferSecureContainer ? " (Secure)" : string.Empty;
+            ShowToast(string.Format(CultureInfo.InvariantCulture, "Gefunden: {0} x{1}{2}", itemName, nearest.Quantity, dest), 2.5f);
+            return true;
+        }
+
+        public void NotifyPlayerBitten(float infectionChance, EnemyArchetype sourceArchetype)
+        {
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return;
+            }
+
+            BiteEventsReceived++;
+            PlayerBitten?.Invoke(infectionChance, sourceArchetype);
         }
 
         public void RecordKill()
@@ -237,20 +298,73 @@ namespace ZSE.Game.Runtime
             return true;
         }
 
-        private void HandleStartRaidRequested(LoadoutSelection selection)
+        public void ShowToast(string message, float durationSeconds = 2.5f)
         {
-            RequestStartRaid(selection);
+            _toastMessage = message ?? string.Empty;
+            _toastRemainingSeconds = Mathf.Max(0.1f, durationSeconds);
         }
 
-        private void HandleReturnToHubRequested()
+        private void HandleInteractionInput()
         {
-            RequestReturnToHub();
+            Keyboard kb = Keyboard.current;
+            if (kb != null && kb.eKey.wasPressedThisFrame)
+            {
+                TryLootNearestContainer();
+            }
         }
 
-        private void HandleHubTreatmentRequested()
+        private LootContainerInteractable FindNearestAvailableLoot(Vector3 playerPos)
         {
-            RequestHubTreatment();
+            LootContainerInteractable best = null;
+            float bestDistSq = float.MaxValue;
+            for (int i = 0; i < _lootContainers.Length; i++)
+            {
+                LootContainerInteractable c = _lootContainers[i];
+                if (c == null || c.IsLooted || !c.IsPlayerInRange(playerPos))
+                {
+                    continue;
+                }
+
+                float dSq = (c.transform.position - playerPos).sqrMagnitude;
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    best = c;
+                }
+            }
+
+            return best;
         }
+
+        private void RefreshSceneCaches()
+        {
+            _zombies = FindObjectsByType<ZombieEnemyController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            _lootContainers = FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        }
+
+        private void ResetArenaEntities()
+        {
+            for (int i = 0; i < _zombies.Length; i++)
+            {
+                if (_zombies[i] != null)
+                {
+                    _zombies[i].ResetForNewRaid();
+                }
+            }
+
+            for (int i = 0; i < _lootContainers.Length; i++)
+            {
+                if (_lootContainers[i] != null)
+                {
+                    _lootContainers[i].ResetForNewRaid();
+                }
+            }
+        }
+
+        private void HandleStartRaidRequested(LoadoutSelection selection) => RequestStartRaid(selection);
+        private void HandleReturnToHubRequested() => RequestReturnToHub();
+        private void HandleHubTreatmentRequested() => RequestHubTreatment();
+        private void HandleTargetKilled() => RecordKill();
 
         private void HandlePlayerDied()
         {
@@ -258,11 +372,6 @@ namespace ZSE.Game.Runtime
             {
                 RequestCompleteDeath(RaidOutcome.Died);
             }
-        }
-
-        private void HandleTargetKilled()
-        {
-            RecordKill();
         }
 
         private void ResetPlayerToSpawn()
@@ -325,6 +434,18 @@ namespace ZSE.Game.Runtime
                 antidotes,
                 _currentRaidElapsedSeconds,
                 timerCritical: false);
+
+            string prompt = _toastMessage;
+            if (string.IsNullOrEmpty(prompt) && _playerController != null)
+            {
+                LootContainerInteractable near = FindNearestAvailableLoot(_playerController.transform.position);
+                if (near != null)
+                {
+                    prompt = $"[E] Durchsuchen: {near.ContainerLabel}";
+                }
+            }
+
+            _raidHud.SetInteractionPrompt(prompt);
         }
     }
 }

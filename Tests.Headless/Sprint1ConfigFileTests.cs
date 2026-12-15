@@ -58,5 +58,22 @@ namespace ZSE.Tests.Headless
             Assert.That(config.FirearmMagazineCapacity, Is.EqualTo(12));
             Assert.That(config.FirearmNoiseRadiusMeters, Is.GreaterThan(config.MeleeNoiseRadiusMeters));
         }
+
+        [Test]
+        public void EnemiesJson_DeserializesAndValidates()
+        {
+            string path = GetDataPath("enemies.json");
+            Assert.That(File.Exists(path), Is.True, $"Missing config file at {path}");
+
+            string json = File.ReadAllText(path);
+            var data = JsonSerializer.Deserialize<EnemiesConfigData>(json, JsonOptions);
+            Assert.That(data, Is.Not.Null);
+
+            var config = EnemiesConfig.FromData(data);
+            Assert.That(config.Walker.MaxHp, Is.EqualTo(95));
+            Assert.That(config.Runner.MaxHp, Is.EqualTo(55));
+            Assert.That(config.Runner.ChaseSpeed, Is.GreaterThan(config.Walker.ChaseSpeed));
+            Assert.That(config.Runner.HearingMultiplier, Is.GreaterThan(config.Walker.HearingMultiplier));
+        }
     }
 }

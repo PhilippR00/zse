@@ -1,0 +1,295 @@
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.AI;
+using ZSE.Core.Simulation;
+
+namespace ZSE.Game.Runtime
+{
+    /// <summary>
+    /// Host-authoritative Unity NavMesh zombie bridge wrapping pure-C# <see cref="EnemyAgentState"/>.
+    /// </summary>
+    [RequireComponent(typeof(NavMeshAgent))]
+    public sealed class ZombieEnemyController : MonoBehaviour, IDamageableTarget
+    {
+        [SerializeField] private int _enemyId = 1;
+        [SerializeField] private EnemyArchetype _archetype = EnemyArchetype.Walker;
+        [SerializeField] private TextAsset _enemiesConfigJson;
+        [SerializeField] private Transform _visualRoot;
+        [SerializeField] private float _eyeHeight = 1.45f;
+
+        private NavMeshAgent _agent;
+        private Collider[] _colliders;
+        private RaidGameCoordinator _coordinator;
+        private PlayerCombatBridge _playerCombat;
+        private EnemyAgentState _state;
+        private Vector3 _spawnPosition;
+        private Quaternion _spawnRotation;
+        private Vector3 _initialVisualScale = Vector3.one;
+        private Vector3 _initialVisualLocalPos = Vector3.zero;
+
+        public int EnemyId => _enemyId;
+        public EnemyArchetype Archetype => _archetype;
+        public EnemyAgentState State => _state;
+        public NavMeshAgent NavAgent => _agent;
+        public bool IsAlive => _state != null && !_state.IsDead;
+        public Vector3 WorldPosition => transform.position;
+
+        public bool IsAuthority
+        {
+            get
+            {
+                NetworkManager nm = NetworkManager.Singleton;
+                return nm == null || !nm.IsListening || nm.IsServer;
+            }
+        }
+
+        private void Awake()
+        {
+            _agent = GetComponent<NavMeshAgent>();
+            _colliders = GetComponentsInChildren<Collider>(includeInactive: true);
+            _spawnPosition = transform.position;
+            _spawnRotation = transform.rotation;
+
+            if (_visualRoot != null)
+            {
+                _initialVisualScale = _visualRoot.localScale;
+                _initialVisualLocalPos = _visualRoot.localPosition;
+            }
+
+            InitializeState();
+        }
+
+        private void Start()
+        {
+            _coordinator = FindAnyObjectByType<RaidGameCoordinator>();
+            _playerCombat = FindAnyObjectByType<PlayerCombatBridge>();
+        }
+
+        private void Update()
+        {
+            if (!IsAuthority || _state == null || _state.IsDead)
+            {
+                return;
+            }
+
+            if (_coordinator == null)
+            {
+                _coordinator = FindAnyObjectByType<RaidGameCoordinator>();
+            }
+
+            if (_playerCombat == null)
+            {
+                _playerCombat = FindAnyObjectByType<PlayerCombatBridge>();
+            }
+
+            if (_coordinator == null || _coordinator.CurrentPhase != GameLoopPhase.InRaid || _playerCombat == null)
+            {
+                if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+                {
+                    _agent.isStopped = true;
+                }
+
+                return;
+            }
+
+            Vector3 selfPos = transform.position;
+            Vector3 selfForward = transform.forward;
+            Vector3 playerPos = _playerCombat.transform.position;
+            bool playerAlive = _playerCombat.CombatState != null && !_playerCombat.CombatState.IsDead;
+            bool hasLos = playerAlive && CheckLineOfSight(selfPos, playerPos);
+
+            double simClock = _playerCombat.CombatState != null
+                ? _playerCombat.CombatState.ElapsedTimeSeconds
+                : _coordinator.CurrentRaidElapsedSeconds;
+
+            EnemyTickDecision decision = _state.Tick(
+                Time.deltaTime,
+                simClock,
+                new SimVector3(selfPos.x, selfPos.y, selfPos.z),
+                new SimVector3(selfForward.x, 0f, selfForward.z),
+                new SimVector3(playerPos.x, playerPos.y, playerPos.z),
+                playerAlive,
+                hasLos,
+                _coordinator.NoiseBus);
+
+            ApplyNavigationDecision(decision);
+
+            if (decision.ShouldAttackPlayer && playerAlive)
+            {
+                _playerCombat.RequestApplyDamage(decision.AttackDamage);
+                _coordinator.NotifyPlayerBitten(decision.InfectionChance, _archetype);
+            }
+        }
+
+        public bool ApplyHostDamage(int damage, Vector3 hitPoint)
+        {
+            if (!IsAuthority || _state == null || _state.IsDead)
+            {
+                return false;
+            }
+
+            Vector3 attackerPos = _playerCombat != null ? _playerCombat.transform.position : hitPoint;
+            bool killed = _state.ApplyDamage(damage, new SimVector3(attackerPos.x, attackerPos.y, attackerPos.z));
+
+            if (killed)
+            {
+                EnterDeadPresentation();
+            }
+
+            return killed;
+        }
+
+        public void ResetForNewRaid()
+        {
+            EnsureInitialized();
+            _state.Reset();
+
+            if (_colliders != null)
+            {
+                for (int i = 0; i < _colliders.Length; i++)
+                {
+                    if (_colliders[i] != null)
+                    {
+                        _colliders[i].enabled = true;
+                    }
+                }
+            }
+
+            if (_visualRoot != null)
+            {
+                _visualRoot.localScale = _initialVisualScale;
+                _visualRoot.localPosition = _initialVisualLocalPos;
+                _visualRoot.localRotation = Quaternion.identity;
+            }
+
+            if (_agent != null)
+            {
+                _agent.enabled = true;
+                if (_agent.isOnNavMesh)
+                {
+                    _agent.Warp(_spawnPosition);
+                    _agent.ResetPath();
+                    _agent.isStopped = false;
+                }
+                else
+                {
+                    transform.SetPositionAndRotation(_spawnPosition, _spawnRotation);
+                }
+
+                _agent.speed = _state.Config.PatrolSpeed;
+            }
+            else
+            {
+                transform.SetPositionAndRotation(_spawnPosition, _spawnRotation);
+            }
+        }
+
+        private void ApplyNavigationDecision(EnemyTickDecision decision)
+        {
+            if (_agent == null || !_agent.enabled || !_agent.isOnNavMesh)
+            {
+                return;
+            }
+
+            if (decision.State == EnemyAiState.Dead)
+            {
+                _agent.isStopped = true;
+                return;
+            }
+
+            _agent.isStopped = false;
+            _agent.speed = decision.DesiredMoveSpeed;
+
+            var dest = new Vector3(decision.TargetDestination.X, transform.position.y, decision.TargetDestination.Z);
+            if ((_agent.destination - dest).sqrMagnitude > 0.16f || !_agent.hasPath)
+            {
+                _agent.SetDestination(dest);
+            }
+        }
+
+        private bool CheckLineOfSight(Vector3 selfPos, Vector3 playerPos)
+        {
+            float sqrRange = _state.Config.SightRangeMeters * _state.Config.SightRangeMeters;
+            Vector3 flatDelta = playerPos - selfPos;
+            flatDelta.y = 0f;
+            if (flatDelta.sqrMagnitude > sqrRange)
+            {
+                return false;
+            }
+
+            Vector3 eyeOrigin = selfPos + (Vector3.up * _eyeHeight);
+            Vector3 targetPoint = playerPos + (Vector3.up * 1.1f);
+            Vector3 dir = targetPoint - eyeOrigin;
+            float dist = dir.magnitude;
+            if (dist <= 0.1f)
+            {
+                return true;
+            }
+
+            if (Physics.Raycast(eyeOrigin, dir / dist, out RaycastHit hit, dist, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (_playerCombat != null &&
+                    (hit.transform == _playerCombat.transform || hit.transform.IsChildOf(_playerCombat.transform)))
+                {
+                    return true;
+                }
+
+                return false;
+            }
+
+            return true;
+        }
+
+        private void EnterDeadPresentation()
+        {
+            if (_agent != null)
+            {
+                if (_agent.isOnNavMesh)
+                {
+                    _agent.isStopped = true;
+                    _agent.ResetPath();
+                }
+
+                _agent.enabled = false;
+            }
+
+            if (_colliders != null)
+            {
+                for (int i = 0; i < _colliders.Length; i++)
+                {
+                    if (_colliders[i] != null)
+                    {
+                        _colliders[i].enabled = false;
+                    }
+                }
+            }
+
+            if (_visualRoot != null)
+            {
+                _visualRoot.localRotation = Quaternion.Euler(85f, 0f, 0f);
+                _visualRoot.localPosition = new Vector3(0f, 0.22f, 0f);
+            }
+        }
+
+        private void InitializeState()
+        {
+            EnemiesConfig enemiesCfg = JsonConfigLoader.LoadEnemies(_enemiesConfigJson);
+            EnemyArchetypeConfig archetypeCfg = enemiesCfg.Get(_archetype);
+            _state = new EnemyAgentState(_enemyId, archetypeCfg, new SimVector3(_spawnPosition.x, _spawnPosition.y, _spawnPosition.z));
+
+            if (_agent != null)
+            {
+                _agent.speed = archetypeCfg.PatrolSpeed;
+                _agent.stoppingDistance = Mathf.Max(1.0f, archetypeCfg.AttackRangeMeters - 0.35f);
+            }
+        }
+
+        private void EnsureInitialized()
+        {
+            if (_state == null)
+            {
+                InitializeState();
+            }
+        }
+    }
+}

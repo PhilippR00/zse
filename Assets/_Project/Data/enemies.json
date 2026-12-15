@@ -1,0 +1,34 @@
+{
+  "walker": {
+    "archetype": "Walker",
+    "displayName": "Walker",
+    "maxHp": 95,
+    "patrolSpeed": 1.1,
+    "chaseSpeed": 1.85,
+    "sightRangeMeters": 14.0,
+    "sightHalfAngleDegrees": 58.0,
+    "hearingMultiplier": 1.0,
+    "attackRangeMeters": 1.85,
+    "attackDamage": 18,
+    "attackCooldownSeconds": 1.4,
+    "loseSightGraceSeconds": 4.0,
+    "investigateTimeoutSeconds": 8.0,
+    "infectionChanceOnHit": 0.30
+  },
+  "runner": {
+    "archetype": "Runner",
+    "displayName": "Runner",
+    "maxHp": 55,
+    "patrolSpeed": 1.9,
+    "chaseSpeed": 5.2,
+    "sightRangeMeters": 18.0,
+    "sightHalfAngleDegrees": 68.0,
+    "hearingMultiplier": 1.35,
+    "attackRangeMeters": 1.75,
+    "attackDamage": 15,
+    "attackCooldownSeconds": 0.95,
+    "loseSightGraceSeconds": 5.5,
+    "investigateTimeoutSeconds": 10.0,
+    "infectionChanceOnHit": 0.42
+  }
+}

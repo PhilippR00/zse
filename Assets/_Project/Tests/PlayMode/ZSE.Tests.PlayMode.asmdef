@@ -8,6 +8,7 @@
         "Unity.Netcode.Runtime",
         "Unity.Cinemachine",
         "Unity.InputSystem",
+        "Unity.AI.Navigation",
         "ZSE.Core.Simulation",
         "ZSE.Game.Runtime"
     ],

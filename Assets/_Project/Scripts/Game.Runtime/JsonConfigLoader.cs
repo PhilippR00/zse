@@ -46,5 +46,24 @@ namespace ZSE.Game.Runtime
                 return CombatAndNoiseConfig.Default();
             }
         }
+
+        public static EnemiesConfig LoadEnemies(TextAsset configAsset)
+        {
+            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
+            {
+                return EnemiesConfig.Default();
+            }
+
+            try
+            {
+                EnemiesConfigData data = JsonUtility.FromJson<EnemiesConfigData>(configAsset.text);
+                return data != null ? EnemiesConfig.FromData(data) : EnemiesConfig.Default();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to parse enemies.json; using defaults. {ex.Message}");
+                return EnemiesConfig.Default();
+            }
+        }
     }
 }
