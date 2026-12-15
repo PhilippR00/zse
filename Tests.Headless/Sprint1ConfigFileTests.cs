@@ -1,0 +1,44 @@
+using System.IO;
+using System.Text.Json;
+using NUnit.Framework;
+using ZSE.Core.Simulation;
+
+namespace ZSE.Tests.Headless
+{
+    [TestFixture]
+    public sealed class Sprint1ConfigFileTests
+    {
+        private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
+        {
+            IncludeFields = true,
+            PropertyNameCaseInsensitive = true
+        };
+
+        private static string GetDataPath(string fileName)
+        {
+            string repoRoot = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "..", "..", "..", ".."));
+            return Path.Combine(repoRoot, "Assets", "_Project", "Data", fileName);
+        }
+
+        [Test]
+        public void ItemsAndLoadoutsJson_DeserializesAndValidates()
+        {
+            string path = GetDataPath("items_and_loadouts.json");
+            Assert.That(File.Exists(path), Is.True, $"Missing config file at {path}");
+
+            string json = File.ReadAllText(path);
+            var data = JsonSerializer.Deserialize<ItemsAndLoadoutsConfigData>(json, JsonOptions);
+            Assert.That(data, Is.Not.Null);
+
+            var config = ItemsAndLoadoutsConfig.FromData(data);
+            Assert.That(config.ItemsById.Count, Is.EqualTo(7));
+            Assert.That(config.StartingCredits, Is.EqualTo(450));
+            Assert.That(config.SecureContainerCapacity, Is.EqualTo(2));
+            Assert.That(config.MeleeWeaponId, Is.EqualTo("melee_crowbar"));
+            Assert.That(config.FirearmWeaponId, Is.EqualTo("gun_pistol_9mm"));
+            Assert.That(config.AmmoItemId, Is.EqualTo("ammo_9mm"));
+            Assert.That(config.AntidoteItemId, Is.EqualTo("med_antidote"));
+            Assert.That(config.DefaultAmmoCount, Is.EqualTo(24));
+        }
+    }
+}

@@ -1,0 +1,31 @@
+using System;
+using UnityEngine;
+using ZSE.Core.Simulation;
+
+namespace ZSE.Game.Runtime
+{
+    /// <summary>
+    /// Text-first JSON configuration loader for Sprint 1 configs with safe deterministic fallbacks.
+    /// </summary>
+    public static class JsonConfigLoader
+    {
+        public static ItemsAndLoadoutsConfig LoadItemsAndLoadouts(TextAsset configAsset)
+        {
+            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
+            {
+                return ItemsAndLoadoutsConfig.Default();
+            }
+
+            try
+            {
+                ItemsAndLoadoutsConfigData data = JsonUtility.FromJson<ItemsAndLoadoutsConfigData>(configAsset.text);
+                return data != null ? ItemsAndLoadoutsConfig.FromData(data) : ItemsAndLoadoutsConfig.Default();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to parse items_and_loadouts.json; using defaults. {ex.Message}");
+                return ItemsAndLoadoutsConfig.Default();
+            }
+        }
+    }
+}

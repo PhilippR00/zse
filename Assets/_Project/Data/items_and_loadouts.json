@@ -1,0 +1,83 @@
+{
+  "items": [
+    {
+      "id": "melee_crowbar",
+      "displayName": "Brechstange",
+      "category": "MeleeWeapon",
+      "valueCredits": 60,
+      "maxStack": 1
+    },
+    {
+      "id": "gun_pistol_9mm",
+      "displayName": "9mm Pistole",
+      "category": "Firearm",
+      "valueCredits": 220,
+      "maxStack": 1
+    },
+    {
+      "id": "ammo_9mm",
+      "displayName": "9mm Munition",
+      "category": "Ammo",
+      "valueCredits": 6,
+      "maxStack": 60
+    },
+    {
+      "id": "med_antidote",
+      "displayName": "Gegenmittel",
+      "category": "Antidote",
+      "valueCredits": 250,
+      "maxStack": 2
+    },
+    {
+      "id": "loot_med_kit",
+      "displayName": "Feldverband",
+      "category": "Loot",
+      "valueCredits": 90,
+      "maxStack": 3
+    },
+    {
+      "id": "loot_electronics",
+      "displayName": "Elektronik-Teile",
+      "category": "Loot",
+      "valueCredits": 110,
+      "maxStack": 5
+    },
+    {
+      "id": "loot_canned_food",
+      "displayName": "Konserven",
+      "category": "Loot",
+      "valueCredits": 55,
+      "maxStack": 5
+    }
+  ],
+  "startingProfile": {
+    "credits": 450,
+    "xp": 0,
+    "secureContainerCapacity": 2,
+    "startingStash": [
+      { "itemId": "melee_crowbar", "quantity": 2 },
+      { "itemId": "gun_pistol_9mm", "quantity": 2 },
+      { "itemId": "ammo_9mm", "quantity": 48 },
+      { "itemId": "med_antidote", "quantity": 1 },
+      { "itemId": "loot_canned_food", "quantity": 2 }
+    ]
+  },
+  "defaultLoadout": {
+    "meleeWeaponId": "melee_crowbar",
+    "firearmWeaponId": "gun_pistol_9mm",
+    "ammoItemId": "ammo_9mm",
+    "antidoteItemId": "med_antidote",
+    "defaultAmmoCount": 24,
+    "maxAmmoPerRaid": 48,
+    "takeMelee": true,
+    "takeFirearm": true,
+    "secureAntidote": true
+  },
+  "raidRewards": {
+    "extractBaseXp": 120,
+    "deathBaseXp": 35,
+    "xpPerLootItem": 20,
+    "xpPerKill": 25,
+    "extractBaseCredits": 100
+  }
+}

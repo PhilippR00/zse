@@ -1,0 +1,132 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="HubAndSummaryOverlay.uss" />
+    <ui:VisualElement name="overlay-root" class="overlay-root" picking-mode="Ignore">
+
+        <!-- HUB SCREEN -->
+        <ui:VisualElement name="hub-screen" class="modal-backdrop">
+            <ui:VisualElement name="hub-card" class="modal-card">
+                <ui:VisualElement class="modal-header">
+                    <ui:VisualElement class="header-title-group">
+                        <ui:Label text="ZSE // BUNKER-HUB" class="modal-title" />
+                        <ui:Label text="VORSTADT-SEKTOR 01 · HARDCORE EXTRACTION" class="modal-subtitle" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="profile-badges">
+                        <ui:Label name="hub-credits-value" text="450 CR" class="profile-badge badge-credits" />
+                        <ui:Label name="hub-xp-value" text="0 XP" class="profile-badge badge-xp" />
+                        <ui:Label name="hub-raids-value" text="RAIDS: 0" class="profile-badge badge-raids" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- INFECTION TREATMENT BANNER (shown only after infected extraction) -->
+                <ui:VisualElement name="hub-infection-banner" class="infection-banner hidden">
+                    <ui:VisualElement class="infection-banner-copy">
+                        <ui:Label text="INFEKTION ERKANNT · QUARANTÄNE AKTIV" class="infection-banner-title" />
+                        <ui:Label name="hub-infection-detail" text="Du bist infiziert aus dem Raid zurückgekehrt. Behandlung erforderlich vor dem nächsten Einsatz." class="infection-banner-text" />
+                    </ui:VisualElement>
+                    <ui:Button name="hub-treat-button" text="BEHANDELN (200 CR)" class="danger-button" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="hub-columns">
+                    <!-- LEFT: STASH -->
+                    <ui:VisualElement name="stash-panel" class="sub-panel">
+                        <ui:Label text="STASH (LAGER)" class="section-title" />
+                        <ui:VisualElement name="stash-list" class="item-list" />
+                    </ui:VisualElement>
+
+                    <!-- RIGHT: LOADOUT & SECURE CONTAINER -->
+                    <ui:VisualElement name="loadout-panel" class="sub-panel sub-panel-last">
+                        <ui:Label text="START-LOADOUT &amp; SECURE CONTAINER" class="section-title" />
+
+                        <ui:VisualElement class="loadout-row">
+                            <ui:Label text="Nahkampf (Brechstange)" class="loadout-label" />
+                            <ui:Button name="toggle-melee-button" text="AKTIV" class="toggle-button toggle-on" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="loadout-row">
+                            <ui:Label text="Schusswaffe (9mm Pistole)" class="loadout-label" />
+                            <ui:Button name="toggle-firearm-button" text="AKTIV" class="toggle-button toggle-on" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="loadout-row">
+                            <ui:Label text="9mm Munition" class="loadout-label" />
+                            <ui:VisualElement class="stepper-group">
+                                <ui:Button name="ammo-minus-button" text="-" class="stepper-button" />
+                                <ui:Label name="ammo-count-value" text="24" class="stepper-value" />
+                                <ui:Button name="ammo-plus-button" text="+" class="stepper-button" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="loadout-row secure-row">
+                            <ui:Label text="Secure Container: Gegenmittel" class="loadout-label secure-label" />
+                            <ui:Button name="toggle-secure-antidote-button" text="GESCHÜTZT" class="toggle-button toggle-secure" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="rule-callout">
+                            <ui:Label text="HARDCORE-REGEL" class="rule-title" />
+                            <ui:Label text="Bei Tod gehen mitgeführte Waffen, Munition und normaler Raid-Loot verloren. Nur Stash, Secure Container und XP bleiben sicher." class="rule-text" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="modal-footer">
+                    <ui:Label name="hub-status-hint" text="Bereit für Einsatz · NGO Host aktiv" class="footer-hint" />
+                    <ui:Button name="start-raid-button" text="RAID STARTEN" class="primary-button" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- RAID SUMMARY SCREEN -->
+        <ui:VisualElement name="summary-screen" class="modal-backdrop hidden">
+            <ui:VisualElement name="summary-card" class="modal-card summary-card">
+                <ui:VisualElement class="modal-header">
+                    <ui:VisualElement class="header-title-group">
+                        <ui:Label name="summary-outcome-title" text="EXTRAHIERT" class="modal-title outcome-extracted" />
+                        <ui:Label name="summary-outcome-subtitle" text="Einsatz erfolgreich abgeschlossen" class="modal-subtitle" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="profile-badges">
+                        <ui:Label name="summary-xp-gained" text="+120 XP" class="profile-badge badge-xp" />
+                        <ui:Label name="summary-credits-gained" text="+100 CR" class="profile-badge badge-credits" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="summary-metrics">
+                    <ui:VisualElement class="metric-box">
+                        <ui:Label text="RAID-DAUER" class="metric-label" />
+                        <ui:Label name="summary-duration-value" text="0.0s" class="metric-value" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="metric-box">
+                        <ui:Label text="ELIMINIERUNGEN" class="metric-label" />
+                        <ui:Label name="summary-kills-value" text="0" class="metric-value" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="metric-box">
+                        <ui:Label text="GESAMT-XP" class="metric-label" />
+                        <ui:Label name="summary-total-xp-value" text="0 XP" class="metric-value" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="metric-box metric-box-last">
+                        <ui:Label text="CREDITS" class="metric-label" />
+                        <ui:Label name="summary-total-credits-value" text="450 CR" class="metric-value" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="hub-columns">
+                    <ui:VisualElement class="sub-panel">
+                        <ui:Label text="GESICHERT / IM STASH" class="section-title" />
+                        <ui:VisualElement name="summary-retained-list" class="item-list" />
+                        <ui:Label text="SECURE CONTAINER" class="section-title section-title-spacer" />
+                        <ui:VisualElement name="summary-secure-list" class="item-list" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="sub-panel sub-panel-last">
+                        <ui:Label text="VERLORENE AUSRÜSTUNG &amp; LOOT" class="section-title title-danger" />
+                        <ui:VisualElement name="summary-lost-list" class="item-list" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="modal-footer">
+                    <ui:Label name="summary-footer-hint" text="Stash &amp; Profil aktualisiert" class="footer-hint" />
+                    <ui:Button name="return-hub-button" text="ZURÜCK ZUM HUB" class="primary-button" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>
