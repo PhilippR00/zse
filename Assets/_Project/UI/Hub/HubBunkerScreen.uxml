@@ -1,0 +1,1095 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="HubBunkerScreen.uss" />
+    <ui:VisualElement name="bunker-ui-root" class="bunker-ui-root" picking-mode="Ignore">
+
+        <!-- ===================================================================== -->
+        <!-- MAIN MENU / PROFILE SELECTOR (Floats cleanly over 3D Bunker Diorama)  -->
+        <!-- ===================================================================== -->
+        <ui:VisualElement name="main-menu-screen" class="main-menu-screen" picking-mode="Ignore">
+            <ui:VisualElement name="main-menu-panel" class="main-menu-panel">
+                <ui:VisualElement class="menu-top-accent" />
+
+                <!-- Brand Header -->
+                <ui:VisualElement class="menu-brand-header">
+                    <ui:VisualElement name="menu-emblem" class="menu-emblem">
+                        <ui:Label name="menu-emblem-fallback" text="ZSE" class="emblem-fallback-text" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="menu-brand-copy">
+                        <ui:Label text="ZOMBIE SURVIVAL EXTRACTION" class="menu-eyebrow" />
+                        <ui:Label text="ZSE // BUNKER 04" class="menu-title" />
+                        <ui:Label text="HARDCORE FIRST-PERSON EXTRACTION · SPÄTHERBST-QUARANTÄNE" class="menu-subtitle" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- Saved Profiles Section -->
+                <ui:VisualElement class="menu-section-bar">
+                    <ui:Label text="ÜBERLEBENDEN-PROFILE" class="section-eyebrow" />
+                    <ui:Label name="menu-profile-count" text="1 PROFIL" class="micro-pill" />
+                </ui:VisualElement>
+
+                <ui:ScrollView name="profile-list-scroll" class="profile-list-scroll">
+                    <ui:VisualElement name="profile-list" class="profile-list" />
+                </ui:ScrollView>
+
+                <!-- Create New Profile -->
+                <ui:VisualElement class="profile-create-box">
+                    <ui:Label text="NEUES PROFIL ANLEGEN" class="section-eyebrow" />
+                    <ui:VisualElement class="profile-create-row">
+                        <ui:TextField name="profile-name-input" class="profile-input" value="" max-length="24" />
+                        <ui:Button name="profile-create-button" text="ERSTELLEN" class="secondary-button profile-create-btn" />
+                    </ui:VisualElement>
+                    <ui:Label name="profile-feedback-label" text="Profil auswählen oder neuen Namen eingeben." class="profile-feedback" />
+                </ui:VisualElement>
+
+                <!-- Enter Bunker Primary CTA -->
+                <ui:VisualElement class="menu-footer">
+                    <ui:Button name="enter-hub-button" text="BUNKER BETRETEN" class="primary-button enter-hub-btn" />
+                    <ui:VisualElement class="menu-status-row">
+                        <ui:Label name="menu-active-profile-hint" text="AKTIV: —" class="menu-status-left" />
+                        <ui:Label text="SOLO &amp; P2P CO-OP BEREIT" class="menu-status-right" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- Open Right Stage so the 3D Bunker & 5-Layer Survivor shine unobstructed -->
+            <ui:VisualElement class="main-menu-stage-open" picking-mode="Ignore">
+                <ui:VisualElement class="stage-corner-stamp" picking-mode="Ignore">
+                    <ui:Label text="ZIVILSCHUTZ-BUNKER 04 · VORSTADT-WEST" class="stamp-title" />
+                    <ui:Label text="LOKALES SAVEGAME AKTIV · SPERRZONE LINDENSTRASSE" class="stamp-sub" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- ===================================================================== -->
+        <!-- FULL-WINDOW TARKOV-STYLE BUNKER HUB (8 TABS)                          -->
+        <!-- ===================================================================== -->
+        <ui:VisualElement name="hub-shell" class="hub-shell hidden" picking-mode="Ignore">
+
+            <!-- PERSISTENT TOP NAVIGATION BAR -->
+            <ui:VisualElement name="hub-top-bar" class="hub-top-bar">
+                <!-- Left Identity -->
+                <ui:VisualElement class="topbar-identity">
+                    <ui:VisualElement name="hub-emblem" class="hub-emblem">
+                        <ui:Label name="hub-emblem-fallback" text="Z" class="emblem-fallback-small" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="topbar-profile-copy">
+                        <ui:Label name="hub-profile-name" text="ÜBERLEBENDER" class="topbar-profile-name" />
+                        <ui:Label name="hub-bunker-tag" text="BUNKER 04 · SEKTOR-ARCHIV" class="topbar-profile-sub" />
+                    </ui:VisualElement>
+                    <ui:Button name="return-main-menu-button" text="PROFIL" class="ghost-button topbar-profile-btn" />
+                </ui:VisualElement>
+
+                <!-- Center 8 Tabs -->
+                <ui:VisualElement name="hub-nav-strip" class="hub-nav-strip">
+                    <ui:Button name="tab-deploy" text="EINSATZ" class="nav-tab nav-tab-active" />
+                    <ui:Button name="tab-loadout" text="AUSRÜSTUNG" class="nav-tab" />
+                    <ui:Button name="tab-bunker" text="BUNKER" class="nav-tab" />
+                    <ui:Button name="tab-crew" text="CREW" class="nav-tab" />
+                    <ui:Button name="tab-traders" text="HÄNDLER" class="nav-tab" />
+                    <ui:Button name="tab-crafting" text="CRAFTING" class="nav-tab" />
+                    <ui:Button name="tab-character" text="CHARAKTER" class="nav-tab" />
+                    <ui:Button name="tab-coop" text="CO-OP" class="nav-tab nav-tab-last" />
+                </ui:VisualElement>
+
+                <!-- Right Resource Telemetry -->
+                <ui:VisualElement class="topbar-resources">
+                    <ui:Button name="hub-infection-pill" text="QUARANTÄNE!" class="infection-pill hidden" />
+                    <ui:Label name="hub-credits-value" text="450 CR" class="resource-badge resource-credits" />
+                    <ui:Label name="hub-xp-value" text="0 XP" class="resource-badge resource-xp" />
+                    <ui:Label name="hub-raids-value" text="RAIDS 0" class="resource-badge resource-raids resource-badge-last" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- MAIN TAB WORKSPACE -->
+            <ui:VisualElement name="hub-content-stage" class="hub-content-stage" picking-mode="Ignore">
+
+                <!-- =========================================================== -->
+                <!-- TAB 1: EINSATZ (Interactive 6-Sector Top-Down Map + Dossier)-->
+                <!-- =========================================================== -->
+                <ui:VisualElement name="view-deploy" class="tab-view view-deploy">
+                    <!-- Left: Dominant Tactical Map Viewport -->
+                    <ui:VisualElement class="deploy-map-column glass-panel">
+                        <ui:VisualElement class="panel-header-row">
+                            <ui:VisualElement class="panel-title-stack">
+                                <ui:Label text="TAKTISCHE SEKTORKARTE // VORSTADT-REGION" class="panel-eyebrow" />
+                                <ui:Label text="ZIVILSCHUTZ-AUFKLÄRUNG &amp; ZONENWAHL" class="panel-heading" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="map-legend-row">
+                                <ui:VisualElement class="legend-chip legend-home">
+                                    <ui:VisualElement class="legend-dot legend-dot-home" />
+                                    <ui:Label text="HEIMATBASIS" class="legend-text" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="legend-chip legend-foot">
+                                    <ui:VisualElement class="legend-dot legend-dot-foot" />
+                                    <ui:Label text="ZU FUSS (01–03)" class="legend-text" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="legend-chip legend-vehicle legend-chip-last">
+                                    <ui:VisualElement class="legend-dot legend-dot-vehicle" />
+                                    <ui:Label text="FAHRZEUG NÖTIG (04–06)" class="legend-text" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Aspect-Safe 16:9 Map Frame -->
+                        <ui:VisualElement name="sector-map-frame" class="sector-map-frame">
+                            <ui:VisualElement name="sector-map-canvas" class="sector-map-canvas">
+                                <!-- Tactical Corner Brackets & Coordinate Overlays -->
+                                <ui:VisualElement class="map-grid-overlay" picking-mode="Ignore">
+                                    <ui:VisualElement class="map-bracket map-bracket-tl" picking-mode="Ignore" />
+                                    <ui:VisualElement class="map-bracket map-bracket-tr" picking-mode="Ignore" />
+                                    <ui:VisualElement class="map-bracket map-bracket-bl" picking-mode="Ignore" />
+                                    <ui:VisualElement class="map-bracket map-bracket-br" picking-mode="Ignore" />
+                                    <ui:Label text="GRID 51.02°N · 07.84°E // SPÄTHERBST-SEKTOREN" class="map-coord-tag map-coord-tl" picking-mode="Ignore" />
+                                    <ui:Label text="SPERRGRENZE · FLUSS &amp; B54" class="map-coord-tag map-coord-tc" picking-mode="Ignore" />
+                                    <ui:Label text="WEST: FUSS-KORRIDOR" class="map-zone-watermark map-watermark-west" picking-mode="Ignore" />
+                                    <ui:Label text="OST: FAHRZEUG-SPERRZONE" class="map-zone-watermark map-watermark-east" picking-mode="Ignore" />
+                                </ui:VisualElement>
+
+                                <!-- Home Base Marker (10%, 52%) -->
+                                <ui:VisualElement name="map-homebase-marker" class="map-homebase-marker" picking-mode="Ignore">
+                                    <ui:VisualElement class="homebase-diamond" picking-mode="Ignore" />
+                                    <ui:VisualElement class="homebase-tag" picking-mode="Ignore">
+                                        <ui:Label name="map-homebase-label" text="BUNKER 04" class="homebase-tag-text" picking-mode="Ignore" />
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+
+                                <!-- Dynamic Sector Pins Layer -->
+                                <ui:VisualElement name="sector-pins-layer" class="sector-pins-layer" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Bottom Map Telemetry Strip -->
+                        <ui:VisualElement class="map-bottom-strip">
+                            <ui:Label text="WEST-KORRIDOR: FUSSWEG AB BUNKER 04 (SEKTOR 01–03)" class="map-strip-item" />
+                            <ui:Label text="OST-SPERRZONE: EINSATZFAHRZEUG AUS GARAGE ERFORDERLICH (SEKTOR 04–06)" class="map-strip-item map-strip-warn" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <!-- Right: Sector Dossier & Deployment Readiness -->
+                    <ui:VisualElement class="deploy-dossier-column glass-panel">
+                        <ui:VisualElement class="dossier-header">
+                            <ui:VisualElement class="dossier-eyebrow-row">
+                                <ui:Label name="deploy-sector-code" text="SEKTOR 01" class="panel-eyebrow" />
+                                <ui:VisualElement class="dossier-pill-row">
+                                    <ui:Label name="deploy-transport-badge" text="ZU FUSS" class="status-pill pill-foot" />
+                                    <ui:Label name="deploy-status-badge" text="SPIELBAR" class="status-pill pill-ready status-pill-last" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                            <ui:Label name="deploy-sector-name" text="Lindenstraße" class="dossier-title" />
+                            <ui:Label name="deploy-sector-subtitle" text="Vorstadt-Wohnviertel &amp; Linden-Apotheke" class="dossier-subtitle" />
+                        </ui:VisualElement>
+
+                        <ui:Label name="deploy-sector-description" text="Ruhiges mitteleuropäisches Wohnviertel mit Reihenhäusern, Gärten und versiegelter Apotheke." class="dossier-description" />
+
+                        <!-- 5-Bar Risk Meter -->
+                        <ui:VisualElement class="dossier-risk-box">
+                            <ui:VisualElement class="dossier-risk-header">
+                                <ui:Label text="BEDROHUNGSSTUFE" class="micro-label" />
+                                <ui:Label name="deploy-risk-label" text="NIEDRIG–MITTEL" class="risk-text" />
+                            </ui:VisualElement>
+                            <ui:VisualElement name="deploy-risk-bars" class="risk-bars-row">
+                                <ui:VisualElement name="risk-bar-1" class="risk-bar" />
+                                <ui:VisualElement name="risk-bar-2" class="risk-bar" />
+                                <ui:VisualElement name="risk-bar-3" class="risk-bar" />
+                                <ui:VisualElement name="risk-bar-4" class="risk-bar" />
+                                <ui:VisualElement name="risk-bar-5" class="risk-bar risk-bar-last" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Sector Intel Grid -->
+                        <ui:VisualElement class="dossier-intel-grid">
+                            <ui:VisualElement class="intel-cell">
+                                <ui:Label text="RAID-TEMPO &amp; DAUER" class="micro-label" />
+                                <ui:Label name="deploy-tempo-value" text="Entspannt (8:00 Min)" class="intel-value" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="intel-cell intel-cell-right">
+                                <ui:Label text="ZUGANG / TRANSPORT" class="micro-label" />
+                                <ui:Label name="deploy-access-value" text="Zu Fuß erreichbar" class="intel-value" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="intel-wide-cell">
+                            <ui:Label text="LOOT-FOKUS" class="micro-label" />
+                            <ui:Label name="deploy-loot-value" text="Apotheken-Gegenmittel, Konserven, 9mm Munition, Haushalts-Elektronik" class="intel-value-wrap" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="intel-wide-cell">
+                            <ui:Label text="EXTRAKTIONEN (RUHIG VS. LAUT)" class="micro-label" />
+                            <ui:Label name="deploy-exfil-value" text="Ruhig: Nordrand (7s, leise) · Laut: Alarm-Tor Mitte (9s, 42m-Alarm)" class="intel-value-wrap" />
+                        </ui:VisualElement>
+
+                        <!-- Time of Day Selector -->
+                        <ui:VisualElement class="dossier-tod-row">
+                            <ui:VisualElement class="tod-copy">
+                                <ui:Label text="EINSATZZEIT" class="micro-label" />
+                                <ui:Label name="deploy-tod-hint" text="Gute Sicht · ruhige Herbst-Atmosphäre" class="tod-sub" />
+                            </ui:VisualElement>
+                            <ui:Button name="deploy-timeofday-button" text="SPÄTHERBST-TAG" class="toggle-button toggle-day" />
+                        </ui:VisualElement>
+
+                        <!-- Compact Loadout Readiness -->
+                        <ui:VisualElement class="dossier-loadout-box">
+                            <ui:VisualElement class="dossier-loadout-header">
+                                <ui:Label text="LOADOUT-BEREITSCHAFT" class="micro-label" />
+                                <ui:Button name="deploy-edit-loadout-button" text="ANPASSEN" class="ghost-button mini-ghost-btn" />
+                            </ui:VisualElement>
+                            <ui:Label name="deploy-loadout-summary" text="Brechstange · 9mm Pistole · 24 Schuss · Secure: Gegenmittel" class="loadout-summary-text" />
+                        </ui:VisualElement>
+
+                        <!-- Quarantine / Lock Blocker Banner -->
+                        <ui:VisualElement name="deploy-blocker-banner" class="blocker-banner hidden">
+                            <ui:Label name="deploy-blocker-title" text="EINSATZ GESPERRT" class="blocker-title" />
+                            <ui:Label name="deploy-blocker-text" text="Sektor noch nicht freigeschaltet." class="blocker-text" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="flex-spacer" />
+
+                        <!-- Deploy Primary CTA -->
+                        <ui:Button name="deploy-start-raid-button" text="EINSATZ STARTEN" class="primary-button deploy-cta-btn" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- =========================================================== -->
+                <!-- TAB 2: AUSRÜSTUNG (3-Col Tarkov Layout + OPEN 3D SURVIVOR!) -->
+                <!-- =========================================================== -->
+                <ui:VisualElement name="view-loadout" class="tab-view view-loadout hidden" picking-mode="Ignore">
+
+                    <!-- LEFT (~33%): STASH / LAGER -->
+                    <ui:VisualElement name="stash-panel" class="loadout-col-left glass-panel">
+                        <ui:VisualElement class="panel-header-row compact-header">
+                            <ui:VisualElement class="panel-title-stack">
+                                <ui:Label text="BUNKER-BESTAND" class="panel-eyebrow" />
+                                <ui:Label text="LAGER / STASH" class="panel-heading" />
+                            </ui:VisualElement>
+                            <ui:Label name="loadout-stash-summary" text="5 POSTEN" class="micro-pill" />
+                        </ui:VisualElement>
+
+                        <!-- Category Filter Pills -->
+                        <ui:VisualElement name="stash-filter-bar" class="filter-bar">
+                            <ui:Button name="stash-filter-all" text="ALLE" class="filter-pill filter-pill-active" />
+                            <ui:Button name="stash-filter-weapons" text="WAFFEN" class="filter-pill" />
+                            <ui:Button name="stash-filter-ammo" text="MUNITION" class="filter-pill" />
+                            <ui:Button name="stash-filter-meds" text="MEDIZIN" class="filter-pill" />
+                            <ui:Button name="stash-filter-loot" text="LOOT" class="filter-pill filter-pill-last" />
+                        </ui:VisualElement>
+
+                        <!-- Scrollable Item Cards -->
+                        <ui:ScrollView name="stash-scroll" class="stash-scroll">
+                            <ui:VisualElement name="stash-list" class="stash-list" />
+                        </ui:ScrollView>
+
+                        <!-- Tetris Grid Capacity Strip -->
+                        <ui:VisualElement class="stash-capacity-box">
+                            <ui:VisualElement class="capacity-header-row">
+                                <ui:Label text="TETRIS-RASTER · 10×12 ZELLEN" class="micro-label" />
+                                <ui:Label name="stash-capacity-value" text="18 / 120" class="capacity-value" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="progress-track">
+                                <ui:VisualElement name="stash-capacity-fill" class="progress-fill progress-fill-amber" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <!-- CENTER (~34%): OPEN TRANSPARENT WINDOW TO 3D BUNKER SURVIVOR -->
+                    <ui:VisualElement name="character-stage-column" class="loadout-col-center" picking-mode="Ignore">
+                        <ui:VisualElement class="stage-top-pill" picking-mode="Ignore">
+                            <ui:Label text="PROTAGONIST · 5-LAYER-AUSRÜSTUNG" class="stage-pill-text" picking-mode="Ignore" />
+                        </ui:VisualElement>
+
+                        <!-- Floating Paper-Doll Slots flanking the open center -->
+                        <ui:VisualElement class="paperdoll-arena" picking-mode="Ignore">
+                            <ui:VisualElement class="paperdoll-rail" picking-mode="Ignore">
+                                <ui:VisualElement name="slot-head" class="paperdoll-slot">
+                                    <ui:Label text="KOPF / VISIER" class="slot-caption" />
+                                    <ui:Label name="slot-head-value" text="Beanie · Frei" class="slot-value" />
+                                </ui:VisualElement>
+                                <ui:VisualElement name="slot-jacket" class="paperdoll-slot">
+                                    <ui:Label text="L2 JACKE" class="slot-caption" />
+                                    <ui:Label name="slot-jacket-value" text="Wetterjacke" class="slot-value" />
+                                </ui:VisualElement>
+                                <ui:VisualElement name="slot-melee" class="paperdoll-slot paperdoll-slot-active paperdoll-slot-last">
+                                    <ui:VisualElement class="slot-header-with-icon">
+                                        <ui:VisualElement name="slot-melee-icon" class="slot-mini-icon" />
+                                        <ui:Label text="NAHKAMPF" class="slot-caption" />
+                                    </ui:VisualElement>
+                                    <ui:Label name="slot-melee-value" text="Brechstange" class="slot-value" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+
+                            <!-- Completely open center for 3D Survivor visibility -->
+                            <ui:VisualElement class="paperdoll-open-window" picking-mode="Ignore" />
+
+                            <ui:VisualElement class="paperdoll-rail" picking-mode="Ignore">
+                                <ui:VisualElement name="slot-vest" class="paperdoll-slot">
+                                    <ui:Label text="L3 SCHUTZWESTE" class="slot-caption" />
+                                    <ui:Label name="slot-vest-value" text="Leichte Rig" class="slot-value" />
+                                </ui:VisualElement>
+                                <ui:VisualElement name="slot-backpack" class="paperdoll-slot">
+                                    <ui:Label text="L4 RUCKSACK" class="slot-caption" />
+                                    <ui:Label name="slot-backpack-value" text="Tagesrucksack" class="slot-value" />
+                                </ui:VisualElement>
+                                <ui:VisualElement name="slot-firearm" class="paperdoll-slot paperdoll-slot-active paperdoll-slot-last">
+                                    <ui:VisualElement class="slot-header-with-icon">
+                                        <ui:VisualElement name="slot-firearm-icon" class="slot-mini-icon" />
+                                        <ui:Label text="SCHUSSWAFFE" class="slot-caption" />
+                                    </ui:VisualElement>
+                                    <ui:Label name="slot-firearm-value" text="9mm Pistole" class="slot-value" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Bottom Gear Stat Strip -->
+                        <ui:VisualElement name="gear-stats-bar" class="gear-stats-bar">
+                            <ui:VisualElement class="gear-stat-chip">
+                                <ui:Label text="BISS-SCHUTZ" class="gear-stat-caption" />
+                                <ui:Label name="stat-bite-value" text="28 %" class="gear-stat-value" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="gear-stat-chip">
+                                <ui:Label text="KUGELSCHUTZ" class="gear-stat-caption" />
+                                <ui:Label name="stat-ballistic-value" text="15 %" class="gear-stat-value" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="gear-stat-chip">
+                                <ui:Label text="LÄRMPEGEL" class="gear-stat-caption" />
+                                <ui:Label name="stat-noise-value" text="MITTEL" class="gear-stat-value stat-amber" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="gear-stat-chip gear-stat-chip-last">
+                                <ui:Label text="GEWICHT" class="gear-stat-caption" />
+                                <ui:Label name="stat-weight-value" text="8.4 kg" class="gear-stat-value" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <!-- RIGHT (~33%): EINSATZ-LOADOUT & SECURE CONTAINER -->
+                    <ui:VisualElement name="loadout-panel" class="loadout-col-right glass-panel">
+                        <ui:VisualElement class="panel-header-row compact-header">
+                            <ui:VisualElement class="panel-title-stack">
+                                <ui:Label text="RAID-VORBEREITUNG" class="panel-eyebrow" />
+                                <ui:Label text="EINSATZ-LOADOUT" class="panel-heading" />
+                            </ui:VisualElement>
+                            <ui:Label name="loadout-sector-pill" text="SEKTOR 01" class="micro-pill micro-pill-amber" />
+                        </ui:VisualElement>
+
+                        <!-- Quarantine Banner (shown when infected in hub) -->
+                        <ui:VisualElement name="hub-infection-banner" class="infection-banner hidden">
+                            <ui:VisualElement class="infection-banner-copy">
+                                <ui:Label text="QUARANTÄNE AKTIV · INFEKTION" class="infection-banner-title" />
+                                <ui:Label name="hub-infection-detail" text="Infiziert extrahiert. Behandlung vor dem nächsten Einsatz nötig." class="infection-banner-text" />
+                            </ui:VisualElement>
+                            <ui:Button name="hub-treat-button" text="BEHANDELN (200 CR)" class="danger-button" />
+                        </ui:VisualElement>
+
+                        <!-- Functional Loadout Controls -->
+                        <ui:VisualElement class="loadout-controls-stack">
+                            <ui:VisualElement class="loadout-control-row">
+                                <ui:VisualElement name="loadout-icon-melee" class="control-item-icon" />
+                                <ui:VisualElement class="control-label-stack">
+                                    <ui:Label text="Brechstange" class="control-title" />
+                                    <ui:Label text="Nahkampf · Lautlos · Ausdauer" class="control-sub" />
+                                </ui:VisualElement>
+                                <ui:Button name="toggle-melee-button" text="AKTIV" class="toggle-button toggle-on" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="loadout-control-row">
+                                <ui:VisualElement name="loadout-icon-firearm" class="control-item-icon" />
+                                <ui:VisualElement class="control-label-stack">
+                                    <ui:Label text="9mm Pistole" class="control-title" />
+                                    <ui:Label text="Schusswaffe · Laut · Hohe Reichweite" class="control-sub" />
+                                </ui:VisualElement>
+                                <ui:Button name="toggle-firearm-button" text="AKTIV" class="toggle-button toggle-on" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="loadout-control-row">
+                                <ui:VisualElement name="loadout-icon-ammo" class="control-item-icon" />
+                                <ui:VisualElement class="control-label-stack">
+                                    <ui:Label text="9mm Munition" class="control-title" />
+                                    <ui:Label name="ammo-avail-sub" text="Verfügbar im Lager: 48" class="control-sub" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="stepper-group">
+                                    <ui:Button name="ammo-minus-button" text="-" class="stepper-button" />
+                                    <ui:Label name="ammo-count-value" text="24" class="stepper-value" />
+                                    <ui:Button name="ammo-plus-button" text="+" class="stepper-button" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="loadout-control-row secure-control-row">
+                                <ui:VisualElement name="loadout-icon-antidote" class="control-item-icon" />
+                                <ui:VisualElement class="control-label-stack">
+                                    <ui:Label text="Secure Container · Gegenmittel" class="control-title secure-title" />
+                                    <ui:Label text="Bleibt auch bei Tod erhalten" class="control-sub" />
+                                </ui:VisualElement>
+                                <ui:Button name="toggle-secure-antidote-button" text="GESCHÜTZT" class="toggle-button toggle-secure" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="loadout-control-row">
+                                <ui:VisualElement class="control-label-stack">
+                                    <ui:Label text="Einsatzzeit · Vorstadt" class="control-title" />
+                                    <ui:Label text="Nachts tödlicher · Taschenlampe [F]" class="control-sub" />
+                                </ui:VisualElement>
+                                <ui:Button name="toggle-timeofday-button" text="SPÄTHERBST-TAG" class="toggle-button toggle-day" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Hardcore Rule Box -->
+                        <ui:VisualElement class="hardcore-callout">
+                            <ui:Label text="HARDCORE-RISIKO" class="hardcore-title" />
+                            <ui:Label text="Bei Tod verlierst du mitgeführte Waffen, Munition und normalen Raid-Loot. Nur Stash, Secure Container und XP sind sicher." class="hardcore-text" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="flex-spacer" />
+
+                        <!-- Action Row -->
+                        <ui:VisualElement class="loadout-cta-row">
+                            <ui:Button name="loadout-to-map-button" text="SEKTORKARTE" class="secondary-button loadout-map-btn" />
+                            <ui:Button name="loadout-start-raid-button" text="EINSATZ STARTEN" class="primary-button loadout-deploy-btn" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- =========================================================== -->
+                <!-- TAB 3: BUNKER (6 Civil-Defense Stations & Vehicle Unlock)   -->
+                <!-- =========================================================== -->
+                <ui:VisualElement name="view-bunker" class="tab-view view-padded hidden">
+                    <ui:VisualElement class="full-glass-container glass-panel">
+                        <ui:VisualElement class="panel-header-row">
+                            <ui:VisualElement class="panel-title-stack">
+                                <ui:Label text="ZIVILSCHUTZ-BUNKER 04 // INFRASTRUKTUR" class="panel-eyebrow" />
+                                <ui:Label text="BUNKER-AUSBAU &amp; FUHRPARK" class="panel-heading" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="header-pill-group">
+                                <ui:Label name="bunker-active-count" text="2 / 6 STATIONEN AKTIV" class="micro-pill micro-pill-amber" />
+                                <ui:Label name="bunker-vehicle-pill" text="FUHRPARK: KEIN FAHRZEUG" class="micro-pill micro-pill-danger micro-pill-last" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="card-grid-row">
+                            <!-- 1. Werkbank -->
+                            <ui:VisualElement name="bunker-card-workbench" class="module-card module-card-active">
+                                <ui:VisualElement class="module-card-top">
+                                    <ui:Label text="WERKBANK" class="module-title" />
+                                    <ui:Label name="bunker-workbench-level" text="STUFE 1 · AKTIV" class="status-pill pill-ready" />
+                                </ui:VisualElement>
+                                <ui:VisualElement name="bunker-workbench-bars" class="level-bars">
+                                    <ui:VisualElement class="level-seg level-seg-on" />
+                                    <ui:VisualElement class="level-seg" />
+                                    <ui:VisualElement class="level-seg level-seg-last" />
+                                </ui:VisualElement>
+                                <ui:Label text="Basis-Waffenwartung, Munitions-Handladung und Vorbereitung von Einsatz-Loadouts. Stufe 2 schaltet Bogen- &amp; Mod-Crafting frei." class="module-desc" />
+                                <ui:Label text="EFFEKT: CRAFTING STUFE 1 · WAFFENPFLEGE" class="module-meta" />
+                            </ui:VisualElement>
+
+                            <!-- 2. Sanitätsstation & Quarantäne-Schleuse -->
+                            <ui:VisualElement name="bunker-card-medbay" class="module-card module-card-active">
+                                <ui:VisualElement class="module-card-top">
+                                    <ui:Label text="SANITÄTSSTATION &amp; SCHLEUSE" class="module-title" />
+                                    <ui:Label name="bunker-medbay-level" text="STUFE 1 · AKTIV" class="status-pill pill-ready" />
+                                </ui:VisualElement>
+                                <ui:VisualElement name="bunker-medbay-bars" class="level-bars">
+                                    <ui:VisualElement class="level-seg level-seg-on" />
+                                    <ui:VisualElement class="level-seg" />
+                                    <ui:VisualElement class="level-seg level-seg-last" />
+                                </ui:VisualElement>
+                                <ui:Label text="Dekontamination nach infizierter Rückkehr aus Sperrzonen. Verhindert Zombifizierung und stellt volle Einsatzbereitschaft her." class="module-desc" />
+                                <ui:VisualElement class="medbay-action-row">
+                                    <ui:Label name="bunker-medbay-status" text="STATUS: SAUBER · KEINE INFEKTION" class="module-meta" />
+                                    <ui:Button name="bunker-medbay-treat-button" text="BEHANDELN (200 CR)" class="danger-button medbay-treat-btn hidden" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+
+                            <!-- 3. Garage & Fuhrpark (Vehicle Progression Key!) -->
+                            <ui:VisualElement name="bunker-card-garage" class="module-card module-card-highlight module-card-last">
+                                <ui:VisualElement class="module-card-top">
+                                    <ui:Label text="GARAGE &amp; FUHRPARK" class="module-title" />
+                                    <ui:Label name="bunker-garage-level" text="STUFE 0 · GESPERRT" class="status-pill pill-vehicle" />
+                                </ui:VisualElement>
+                                <ui:VisualElement name="bunker-garage-bars" class="level-bars">
+                                    <ui:VisualElement class="level-seg" />
+                                    <ui:VisualElement class="level-seg" />
+                                    <ui:VisualElement class="level-seg level-seg-last" />
+                                </ui:VisualElement>
+                                <ui:Label text="Instandsetzung eines geländegängigen Einsatzfahrzeugs. Zwingend erforderlich für die äußeren Sperrzonen jenseits des Flusses (Sektoren 04 Klinik, 05 Güterbahnhof, 06 Chemiepark)." class="module-desc" />
+                                <ui:Label name="bunker-garage-req" text="FREISCHALTKETTE: MOTORBLOCK + BATTERIE + 1.200 CR (SPRINT 3)" class="module-meta module-meta-amber" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="card-grid-row card-grid-row-last">
+                            <!-- 4. Notstrom-Generator -->
+                            <ui:VisualElement name="bunker-card-generator" class="module-card">
+                                <ui:VisualElement class="module-card-top">
+                                    <ui:Label text="NOTSTROM-GENERATOR" class="module-title" />
+                                    <ui:Label text="STUFE 0 · VORBEREITET" class="status-pill pill-upcoming" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="level-bars">
+                                    <ui:VisualElement class="level-seg" />
+                                    <ui:VisualElement class="level-seg" />
+                                    <ui:VisualElement class="level-seg level-seg-last" />
+                                </ui:VisualElement>
+                                <ui:Label text="Diesel-Aggregat für durchgehende Bunker-Energie. Beschleunigt Werkbank-Synthese und lädt Taschenlampen-Akkus kostenlos." class="module-desc" />
+                                <ui:Label text="BENÖTIGT: 2× ELEKTRONIK · KRAFTSTOFFKANISTER (SPRINT 3)" class="module-meta" />
+                            </ui:VisualElement>
+
+                            <!-- 5. Vorratslager -->
+                            <ui:VisualElement name="bunker-card-storage" class="module-card">
+                                <ui:VisualElement class="module-card-top">
+                                    <ui:Label text="VORRATSLAGER" class="module-title" />
+                                    <ui:Label text="STUFE 0 · VORBEREITET" class="status-pill pill-upcoming" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="level-bars">
+                                    <ui:VisualElement class="level-seg" />
+                                    <ui:VisualElement class="level-seg" />
+                                    <ui:VisualElement class="level-seg level-seg-last" />
+                                </ui:VisualElement>
+                                <ui:Label text="Erweitert das Stash-Tetris-Raster um +40 Zellen je Ausbaustufe und lagert Rationen für die rekrutierte Bunker-Crew." class="module-desc" />
+                                <ui:Label text="EFFEKT: +40 STASH-ZELLEN · CREW-VERSORGUNG (SPRINT 3)" class="module-meta" />
+                            </ui:VisualElement>
+
+                            <!-- 6. Funkstation -->
+                            <ui:VisualElement name="bunker-card-comms" class="module-card module-card-last">
+                                <ui:VisualElement class="module-card-top">
+                                    <ui:Label text="FUNKSTATION" class="module-title" />
+                                    <ui:Label text="STUFE 0 · VORBEREITET" class="status-pill pill-upcoming" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="level-bars">
+                                    <ui:VisualElement class="level-seg" />
+                                    <ui:VisualElement class="level-seg" />
+                                    <ui:VisualElement class="level-seg level-seg-last" />
+                                </ui:VisualElement>
+                                <ui:Label text="Kurzwellen-Empfänger für Händler-Funksprüche, Fraktions-Kontrakte, Nacht-Wetterdaten und Rekrutierung neuer Überlebender." class="module-desc" />
+                                <ui:Label text="EFFEKT: KONTRAKTE &amp; CREW-REKRUTIERUNG (SPRINT 3)" class="module-meta" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- =========================================================== -->
+                <!-- TAB 4: CREW (NPC Hub Crew Roles & Rations)                  -->
+                <!-- =========================================================== -->
+                <ui:VisualElement name="view-crew" class="tab-view view-padded hidden">
+                    <ui:VisualElement class="full-glass-container glass-panel">
+                        <ui:VisualElement class="panel-header-row">
+                            <ui:VisualElement class="panel-title-stack">
+                                <ui:Label text="ÜBERLEBENDEN-PERSONAL // REINE NPC-HUB-CREW" class="panel-eyebrow" />
+                                <ui:Label text="BUNKER-CREW &amp; VERSORGUNG" class="panel-heading" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="header-pill-group">
+                                <ui:Label name="crew-count-pill" text="AKTIVE CREW: 1 / 4" class="micro-pill micro-pill-amber" />
+                                <ui:Label text="VERBRAUCH: 0 RATIONEN / RAID" class="micro-pill micro-pill-last" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="info-strip">
+                            <ui:Label text="Kein Charakter-Permadeath: Dein Protagonist bleibt fest. Rekrutierte NPC-Crew-Mitglieder arbeiten im Bunker, liefern permanente Boni und verbrauchen pro Einsatz Vorräte (Sprint-3-System vorbereitet)." class="info-strip-text" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="crew-grid-row">
+                            <ui:VisualElement class="crew-card">
+                                <ui:VisualElement class="module-card-top">
+                                    <ui:Label text="SANITÄTERIN · MEDIZIN-OFFIZIER" class="module-title" />
+                                    <ui:Label text="PLATZ FREI · SPRINT 3" class="status-pill pill-upcoming" />
+                                </ui:VisualElement>
+                                <ui:Label text="Stabilisiert Verletzungen zwischen Einsätzen, senkt Quarantäne-Behandlungskosten um 25 % und schaltet Gegenmittel-Synthese auf Medbay Stufe 2 frei." class="module-desc" />
+                                <ui:VisualElement class="crew-footer-row">
+                                    <ui:Label text="BONUS: -25% BEHANDLUNGSKOSTEN" class="crew-bonus" />
+                                    <ui:Label text="UNTERHALT: 1 KONSERVE / RAID" class="crew-cost" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="crew-card crew-card-last">
+                                <ui:VisualElement class="module-card-top">
+                                    <ui:Label text="MECHANIKER · FAHRZEUG &amp; WAFFEN" class="module-title" />
+                                    <ui:Label text="PLATZ FREI · SPRINT 3" class="status-pill pill-upcoming" />
+                                </ui:VisualElement>
+                                <ui:Label text="Wartet Schusswaffen gegen Ladehemmungen, erhöht Modding-Effizienz und betreut das Einsatzfahrzeug für die äußeren Sektoren 04–06." class="module-desc" />
+                                <ui:VisualElement class="crew-footer-row">
+                                    <ui:Label text="BONUS: +20% HALTBARKEIT · KFZ-WARTUNG" class="crew-bonus" />
+                                    <ui:Label text="UNTERHALT: 1 KONSERVE / RAID" class="crew-cost" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="crew-grid-row crew-grid-row-last">
+                            <ui:VisualElement class="crew-card">
+                                <ui:VisualElement class="module-card-top">
+                                    <ui:Label text="QUARTIERMEISTER · LOGISTIK" class="module-title" />
+                                    <ui:Label text="PLATZ FREI · SPRINT 3" class="status-pill pill-upcoming" />
+                                </ui:VisualElement>
+                                <ui:Label text="Verhandelt bessere Konditionen bei allen drei Vorstadt-Händlern, beschafft 9mm-Reserven und sortiert eingehende Stash-Lieferungen." class="module-desc" />
+                                <ui:VisualElement class="crew-footer-row">
+                                    <ui:Label text="BONUS: +12% HÄNDLER-ERLÖSE" class="crew-bonus" />
+                                    <ui:Label text="UNTERHALT: 1 KONSERVE / RAID" class="crew-cost" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="crew-card crew-card-last">
+                                <ui:VisualElement class="module-card-top">
+                                    <ui:Label text="FUNKER · AUFKLÄRUNG &amp; EXFIL" class="module-title" />
+                                    <ui:Label text="PLATZ FREI · SPRINT 3" class="status-pill pill-upcoming" />
+                                </ui:VisualElement>
+                                <ui:Label text="Hört Plünderer-Frequenzen ab, markiert ruhige Extraktions-Korridore auf der Sektorkarte und entschlüsselt hochbezahlte Fraktions-Kontrakte." class="module-desc" />
+                                <ui:VisualElement class="crew-footer-row">
+                                    <ui:Label text="BONUS: +1 ZUSATZ-KONTRAKT / TAG" class="crew-bonus" />
+                                    <ui:Label text="UNTERHALT: 1 KONSERVE / RAID" class="crew-cost" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- =========================================================== -->
+                <!-- TAB 5: HÄNDLER (3 Nano-Banana Portraits + Contracts)        -->
+                <!-- =========================================================== -->
+                <ui:VisualElement name="view-traders" class="tab-view view-padded hidden">
+                    <ui:VisualElement class="full-glass-container glass-panel">
+                        <ui:VisualElement class="panel-header-row">
+                            <ui:VisualElement class="panel-title-stack">
+                                <ui:Label text="FRAKTIONEN &amp; HANDELSKONTAKTE" class="panel-eyebrow" />
+                                <ui:Label text="HÄNDLER &amp; KONTRAKTE" class="panel-heading" />
+                            </ui:VisualElement>
+                            <ui:Label text="SPRINT-3-HANDELSSYSTEM VORBEREITET" class="micro-pill micro-pill-amber" />
+                        </ui:VisualElement>
+
+                        <!-- 3 Trader Portrait Cards -->
+                        <ui:VisualElement class="traders-row">
+                            <!-- Trader 1: Medic -->
+                            <ui:VisualElement class="trader-card">
+                                <ui:VisualElement class="trader-top">
+                                    <ui:VisualElement name="trader-portrait-medic" class="trader-portrait">
+                                        <ui:Label name="trader-portrait-medic-fallback" text="MED" class="portrait-fallback" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="trader-identity">
+                                        <ui:Label text="ZIVIL-SANITÄTSDIENST" class="trader-faction" />
+                                        <ui:Label text="Dr. Elena Weber" class="trader-name" />
+                                        <ui:Label text="Gegenmittel · Feldmedizin · Dekontamination" class="trader-spec" />
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+                                <ui:VisualElement class="rep-row">
+                                    <ui:Label text="REPUTATION · STUFE 1 (NEUTRAL)" class="micro-label" />
+                                    <ui:Label text="15 / 100" class="rep-value" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="progress-track">
+                                    <ui:VisualElement class="progress-fill progress-fill-moss rep-fill-15" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+
+                            <!-- Trader 2: Tech -->
+                            <ui:VisualElement class="trader-card">
+                                <ui:VisualElement class="trader-top">
+                                    <ui:VisualElement name="trader-portrait-tech" class="trader-portrait">
+                                        <ui:Label name="trader-portrait-tech-fallback" text="TECH" class="portrait-fallback" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="trader-identity">
+                                        <ui:Label text="FREIE WERKSTÄTTEN" class="trader-faction" />
+                                        <ui:Label text="Marek Kowalski" class="trader-name" />
+                                        <ui:Label text="Waffen · 9mm Munition · Fahrzeug-Teile" class="trader-spec" />
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+                                <ui:VisualElement class="rep-row">
+                                    <ui:Label text="REPUTATION · STUFE 1 (NEUTRAL)" class="micro-label" />
+                                    <ui:Label text="10 / 100" class="rep-value" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="progress-track">
+                                    <ui:VisualElement class="progress-fill progress-fill-amber rep-fill-10" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+
+                            <!-- Trader 3: Quartermaster -->
+                            <ui:VisualElement class="trader-card trader-card-last">
+                                <ui:VisualElement class="trader-top">
+                                    <ui:VisualElement name="trader-portrait-quartermaster" class="trader-portrait">
+                                        <ui:Label name="trader-portrait-quartermaster-fallback" text="QM" class="portrait-fallback" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="trader-identity">
+                                        <ui:Label text="ZIVILSCHUTZ-KOMMANDO" class="trader-faction" />
+                                        <ui:Label text="Hauptmann Voss" class="trader-name" />
+                                        <ui:Label text="Schutzwesten · Rucksäcke · Einsatz-Kontrakte" class="trader-spec" />
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+                                <ui:VisualElement class="rep-row">
+                                    <ui:Label text="REPUTATION · STUFE 1 (NEUTRAL)" class="micro-label" />
+                                    <ui:Label text="20 / 100" class="rep-value" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="progress-track">
+                                    <ui:VisualElement class="progress-fill progress-fill-amber rep-fill-20" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Contracts Preview -->
+                        <ui:Label text="VERFÜGBARE EINSATZ-KONTRAKTE (VORSCHAU · SPRINT 3)" class="section-eyebrow contracts-heading" />
+                        <ui:VisualElement class="contracts-row">
+                            <ui:VisualElement class="contract-card">
+                                <ui:VisualElement class="module-card-top">
+                                    <ui:Label text="APOTHEKEN-INVENTUR" class="contract-title" />
+                                    <ui:Label text="DR. WEBER" class="micro-pill" />
+                                </ui:VisualElement>
+                                <ui:Label text="Sichere 1× versiegeltes Gegenmittel aus der Linden-Apotheke in Sektor 01 und extrahiere lebend." class="contract-desc" />
+                                <ui:Label text="BELOHNUNG: +180 CR · +150 XP · +15 REP" class="contract-reward" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="contract-card">
+                                <ui:VisualElement class="module-card-top">
+                                    <ui:Label text="STROM FÜR DEN BUNKER" class="contract-title" />
+                                    <ui:Label text="KOWALSKI" class="micro-pill" />
+                                </ui:VisualElement>
+                                <ui:Label text="Bringe 2× Elektronik-Teile aus den Wohn- und Garagenblöcken zurück, um den Generator vorzubereiten." class="contract-desc" />
+                                <ui:Label text="BELOHNUNG: +240 CR · +200 XP · +15 REP" class="contract-reward" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="contract-card contract-card-last">
+                                <ui:VisualElement class="module-card-top">
+                                    <ui:Label text="PERIMETER-AUFKLÄRUNG" class="contract-title" />
+                                    <ui:Label text="HPTM. VOSS" class="micro-pill" />
+                                </ui:VisualElement>
+                                <ui:Label text="Absolviere einen Einsatz in Sektor 01 bei Quarantäne-Nacht mit aktivem Licht-Management." class="contract-desc" />
+                                <ui:Label text="BELOHNUNG: +300 CR · +250 XP · +20 REP" class="contract-reward" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- =========================================================== -->
+                <!-- TAB 6: CRAFTING (Workbench Recipes + Weapon Modding Preview)-->
+                <!-- =========================================================== -->
+                <ui:VisualElement name="view-crafting" class="tab-view view-padded hidden">
+                    <ui:VisualElement class="split-two-col">
+                        <!-- Left: Recipes -->
+                        <ui:VisualElement class="split-col-52 glass-panel">
+                            <ui:VisualElement class="panel-header-row compact-header">
+                                <ui:VisualElement class="panel-title-stack">
+                                    <ui:Label text="WERKBANK STUFE 1 // HERSTELLUNG" class="panel-eyebrow" />
+                                    <ui:Label text="CRAFTING-REZEPTE" class="panel-heading" />
+                                </ui:VisualElement>
+                                <ui:Label text="SPRINT 3" class="micro-pill" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="recipe-list">
+                                <ui:VisualElement class="recipe-card">
+                                    <ui:VisualElement name="crafting-icon-antidote" class="recipe-icon" />
+                                    <ui:VisualElement class="recipe-copy">
+                                        <ui:Label text="Gegenmittel-Synthese (×1)" class="recipe-title" />
+                                        <ui:Label text="Zutaten: 2× Feldverband + 1× Elektronik-Teile · Benötigt Medbay St. 2" class="recipe-sub" />
+                                    </ui:VisualElement>
+                                    <ui:Label text="MEDBAY ST. 2" class="status-pill pill-upcoming" />
+                                </ui:VisualElement>
+
+                                <ui:VisualElement class="recipe-card">
+                                    <ui:VisualElement name="crafting-icon-ammo" class="recipe-icon" />
+                                    <ui:VisualElement class="recipe-copy">
+                                        <ui:Label text="9mm Handladung (×24 Schuss)" class="recipe-title" />
+                                        <ui:Label text="Zutaten: 2× Metallschrott + 1× Elektronik-Teile · Werkbank St. 1" class="recipe-sub" />
+                                    </ui:VisualElement>
+                                    <ui:Label text="WERKBANK ST. 1" class="status-pill pill-ready" />
+                                </ui:VisualElement>
+
+                                <ui:VisualElement class="recipe-card">
+                                    <ui:VisualElement name="crafting-icon-medkit" class="recipe-icon" />
+                                    <ui:VisualElement class="recipe-copy">
+                                        <ui:Label text="Rüstungs-Flickset &amp; Feldverband" class="recipe-title" />
+                                        <ui:Label text="Zutaten: 2× Metallschrott · Stellt Biss- &amp; Kugelschutz-Haltbarkeit wieder her" class="recipe-sub" />
+                                    </ui:VisualElement>
+                                    <ui:Label text="WERKBANK ST. 1" class="status-pill pill-ready" />
+                                </ui:VisualElement>
+
+                                <ui:VisualElement class="recipe-card recipe-card-last">
+                                    <ui:VisualElement name="crafting-icon-scrap" class="recipe-icon" />
+                                    <ui:VisualElement class="recipe-copy">
+                                        <ui:Label text="Improvisierter Jagdbogen &amp; 12 Pfeile" class="recipe-title" />
+                                        <ui:Label text="Zutaten: 3× Metallschrott + 1× Konserven-Tausch · Silent-Fernkampf" class="recipe-sub" />
+                                    </ui:VisualElement>
+                                    <ui:Label text="WERKBANK ST. 2" class="status-pill pill-upcoming" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Right: Weapon Modding Preview -->
+                        <ui:VisualElement class="split-col-48 glass-panel">
+                            <ui:VisualElement class="panel-header-row compact-header">
+                                <ui:VisualElement class="panel-title-stack">
+                                    <ui:Label text="WAFFEN-KONFIGURATOR" class="panel-eyebrow" />
+                                    <ui:Label text="9MM DIENSTPISTOLE" class="panel-heading" />
+                                </ui:VisualElement>
+                                <ui:Label text="MODDING-VORSCHAU" class="micro-pill micro-pill-amber" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="modding-hero-box">
+                                <ui:VisualElement name="modding-weapon-preview" class="modding-weapon-preview" />
+                                <ui:VisualElement class="modding-stats-col">
+                                    <ui:VisualElement class="mod-stat-row">
+                                        <ui:Label text="SCHADEN" class="micro-label" />
+                                        <ui:VisualElement class="progress-track mod-track"><ui:VisualElement class="progress-fill progress-fill-amber w-68" /></ui:VisualElement>
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="mod-stat-row">
+                                        <ui:Label text="LÄRMPEGEL (LAUT)" class="micro-label" />
+                                        <ui:VisualElement class="progress-track mod-track"><ui:VisualElement class="progress-fill progress-fill-red w-82" /></ui:VisualElement>
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="mod-stat-row">
+                                        <ui:Label text="HANDLING &amp; ZIELEN" class="micro-label" />
+                                        <ui:VisualElement class="progress-track mod-track"><ui:VisualElement class="progress-fill progress-fill-moss w-75" /></ui:VisualElement>
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="mod-stat-row mod-stat-row-last">
+                                        <ui:Label text="HALTBARKEIT" class="micro-label" />
+                                        <ui:VisualElement class="progress-track mod-track"><ui:VisualElement class="progress-fill progress-fill-moss w-95" /></ui:VisualElement>
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="mod-slots-list">
+                                <ui:VisualElement class="mod-slot-row">
+                                    <ui:Label text="MÜNDUNG / LAUF" class="mod-slot-label" />
+                                    <ui:Label text="Standard-Lauf → Schalldämpfer (-45% Lärm · Sprint 3)" class="mod-slot-val" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="mod-slot-row">
+                                    <ui:Label text="VISIERUNG" class="mod-slot-label" />
+                                    <ui:Label text="Tritium-Kimme &amp; Korn (Aktiv) → Mikro-Rotpunkt" class="mod-slot-val mod-slot-active" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="mod-slot-row mod-slot-row-last">
+                                    <ui:Label text="MAGAZIN" class="mod-slot-label" />
+                                    <ui:Label text="12-Schuss Standard → 18-Schuss Erweitert" class="mod-slot-val" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- =========================================================== -->
+                <!-- TAB 7: CHARAKTER (Live Protagonist Dossier + 3-Col Skills)  -->
+                <!-- =========================================================== -->
+                <ui:VisualElement name="view-character" class="tab-view view-padded hidden">
+                    <ui:VisualElement class="split-two-col">
+                        <!-- Left: Live Protagonist Dossier -->
+                        <ui:VisualElement class="split-col-36 glass-panel">
+                            <ui:VisualElement class="panel-header-row compact-header">
+                                <ui:VisualElement class="panel-title-stack">
+                                    <ui:Label text="PROTAGONISTEN-AKTE" class="panel-eyebrow" />
+                                    <ui:Label name="char-profile-name" text="ÜBERLEBENDER" class="panel-heading" />
+                                </ui:VisualElement>
+                                <ui:Label name="char-status-pill" text="EINSATZBEREIT" class="status-pill pill-ready" />
+                            </ui:VisualElement>
+
+                            <!-- XP & Level -->
+                            <ui:VisualElement class="char-level-box">
+                                <ui:VisualElement class="capacity-header-row">
+                                    <ui:Label name="char-level-label" text="STUFE 1 · VORSTADT-ÜBERLEBENDER" class="char-level-title" />
+                                    <ui:Label name="char-xp-detail" text="0 / 500 XP" class="capacity-value" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="progress-track">
+                                    <ui:VisualElement name="char-xp-bar-fill" class="progress-fill progress-fill-moss" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+
+                            <!-- 2x2 Live Metrics -->
+                            <ui:VisualElement class="char-metrics-row">
+                                <ui:VisualElement class="char-metric-box">
+                                    <ui:Label text="RAIDS GESAMT" class="micro-label" />
+                                    <ui:Label name="char-raids-value" text="0" class="char-metric-val" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="char-metric-box char-metric-box-last">
+                                    <ui:Label text="EXTRAKTIONEN" class="micro-label" />
+                                    <ui:Label name="char-extracted-value" text="0" class="char-metric-val stat-moss" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                            <ui:VisualElement class="char-metrics-row">
+                                <ui:VisualElement class="char-metric-box">
+                                    <ui:Label text="TODE / MIA" class="micro-label" />
+                                    <ui:Label name="char-died-value" text="0" class="char-metric-val stat-red" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="char-metric-box char-metric-box-last">
+                                    <ui:Label text="ÜBERLEBENSQUOTE" class="micro-label" />
+                                    <ui:Label name="char-survival-rate-value" text="—" class="char-metric-val stat-amber" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+
+                            <!-- Background & Traits -->
+                            <ui:VisualElement class="traits-box">
+                                <ui:Label text="START-HINTERGRUND &amp; TRAITS" class="section-eyebrow" />
+                                <ui:VisualElement class="trait-item">
+                                    <ui:Label text="ZIVILSCHUTZ-ERSTHELFER" class="trait-name" />
+                                    <ui:Label text="Vertraut mit Quarantäne-Protokollen, Dekontamination und Vorstadt-Infrastruktur." class="trait-desc" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="trait-item">
+                                    <ui:Label text="TRAIT: KÜHLER KOPF" class="trait-name trait-amber" />
+                                    <ui:Label text="+10% Kampf-Ausdauer-Regeneration bei Nahkampf-Abwehr." class="trait-desc" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="trait-item trait-item-last">
+                                    <ui:Label text="TRAIT: LEISER SCHRITT" class="trait-name trait-moss" />
+                                    <ui:Label text="-8% Bewegungsgeräusch in Gebäuden &amp; Apotheken." class="trait-desc" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Right: 3-Column Skilltree -->
+                        <ui:VisualElement class="split-col-64 glass-panel">
+                            <ui:VisualElement class="panel-header-row compact-header">
+                                <ui:VisualElement class="panel-title-stack">
+                                    <ui:Label text="SPEZIALISIERUNG // PROGRESSION" class="panel-eyebrow" />
+                                    <ui:Label text="SKILLTREE (3 DISZIPLINEN)" class="panel-heading" />
+                                </ui:VisualElement>
+                                <ui:Label name="char-skillpoints-pill" text="VERFÜGBARE PUNKTE: 0 (SPRINT 3)" class="micro-pill micro-pill-amber" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="skill-columns">
+                                <!-- Branch 1 -->
+                                <ui:VisualElement class="skill-branch">
+                                    <ui:Label text="STEALTH &amp; ÜBERLEBEN" class="branch-header branch-moss" />
+                                    <ui:VisualElement class="skill-node">
+                                        <ui:VisualElement class="skill-node-top">
+                                            <ui:Label text="Lautloser Schritt" class="skill-title" />
+                                            <ui:Label text="0/3" class="skill-rank" />
+                                        </ui:VisualElement>
+                                        <ui:Label text="Reduziert Schrittgeräusch auf Asphalt und Glas." class="skill-desc" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="skill-node">
+                                        <ui:VisualElement class="skill-node-top">
+                                            <ui:Label text="Ausdauer-Ökonomie" class="skill-title" />
+                                            <ui:Label text="0/3" class="skill-rank" />
+                                        </ui:VisualElement>
+                                        <ui:Label text="Senkt Bein- &amp; Arm-Stamina-Verbrauch bei hoher Last." class="skill-desc" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="skill-node skill-node-last">
+                                        <ui:VisualElement class="skill-node-top">
+                                            <ui:Label text="Infektions-Resistenz" class="skill-title" />
+                                            <ui:Label text="0/3" class="skill-rank" />
+                                        </ui:VisualElement>
+                                        <ui:Label text="Verlängert den Infektions-Countdown nach einem Biss um +25s." class="skill-desc" />
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+
+                                <!-- Branch 2 -->
+                                <ui:VisualElement class="skill-branch">
+                                    <ui:Label text="KAMPF &amp; WAFFEN" class="branch-header branch-red" />
+                                    <ui:VisualElement class="skill-node">
+                                        <ui:VisualElement class="skill-node-top">
+                                            <ui:Label text="Brechstangen-Wucht" class="skill-title" />
+                                            <ui:Label text="0/3" class="skill-rank" />
+                                        </ui:VisualElement>
+                                        <ui:Label text="Erhöht Nahkampf-Schaden und Taumel-Wirkung gegen Runner." class="skill-desc" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="skill-node">
+                                        <ui:VisualElement class="skill-node-top">
+                                            <ui:Label text="9mm-Rückstoßkontrolle" class="skill-title" />
+                                            <ui:Label text="0/3" class="skill-rank" />
+                                        </ui:VisualElement>
+                                        <ui:Label text="Schnelleres Nachladen und präzisere Folgeschüsse." class="skill-desc" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="skill-node skill-node-last">
+                                        <ui:VisualElement class="skill-node-top">
+                                            <ui:Label text="Bogen-Präzision" class="skill-title" />
+                                            <ui:Label text="0/3" class="skill-rank" />
+                                        </ui:VisualElement>
+                                        <ui:Label text="Geringerer Arm-Stamina-Abzug beim gespannten Zielen." class="skill-desc" />
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+
+                                <!-- Branch 3 -->
+                                <ui:VisualElement class="skill-branch skill-branch-last">
+                                    <ui:Label text="PLÜNDERN &amp; TECHNIK" class="branch-header branch-amber" />
+                                    <ui:VisualElement class="skill-node">
+                                        <ui:VisualElement class="skill-node-top">
+                                            <ui:Label text="Schnelles Durchsuchen" class="skill-title" />
+                                            <ui:Label text="0/3" class="skill-rank" />
+                                        </ui:VisualElement>
+                                        <ui:Label text="Öffnet Med-Schränke &amp; Kisten schneller und leiser." class="skill-desc" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="skill-node">
+                                        <ui:VisualElement class="skill-node-top">
+                                            <ui:Label text="Feld-Reparatur" class="skill-title" />
+                                            <ui:Label text="0/3" class="skill-rank" />
+                                        </ui:VisualElement>
+                                        <ui:Label text="Spart Ersatzteile beim Instandsetzen von Westen &amp; Waffen." class="skill-desc" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="skill-node skill-node-last">
+                                        <ui:VisualElement class="skill-node-top">
+                                            <ui:Label text="Fahrzeug-Mechanik" class="skill-title" />
+                                            <ui:Label text="0/3" class="skill-rank" />
+                                        </ui:VisualElement>
+                                        <ui:Label text="Senkt Sprit- und Wartungskosten für äußere Sektoren 04–06." class="skill-desc" />
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- =========================================================== -->
+                <!-- TAB 8: CO-OP (4-Player P2P Host Squad Lobby)                -->
+                <!-- =========================================================== -->
+                <ui:VisualElement name="view-coop" class="tab-view view-padded hidden">
+                    <ui:VisualElement class="full-glass-container glass-panel">
+                        <ui:VisualElement class="panel-header-row">
+                            <ui:VisualElement class="panel-title-stack">
+                                <ui:Label text="FREUNDE-TRUPP // P2P LISTEN-SERVER (2–4 SPIELER)" class="panel-eyebrow" />
+                                <ui:Label text="CO-OP EINSATZ-LOBBY" class="panel-heading" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="header-pill-group">
+                                <ui:Label text="NGO HOST-AUTHORITY AKTIV" class="micro-pill micro-pill-moss" />
+                                <ui:Label text="REINES PVE · KEINE PUBLIC-LOBBIES" class="micro-pill micro-pill-last" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="coop-slots-row">
+                            <!-- Slot 1: Active Host -->
+                            <ui:VisualElement class="coop-slot coop-slot-host">
+                                <ui:VisualElement class="coop-slot-header">
+                                    <ui:Label text="PLATZ 01" class="micro-label" />
+                                    <ui:Label text="HOST · BEREIT" class="status-pill pill-ready" />
+                                </ui:VisualElement>
+                                <ui:Label name="coop-host-name" text="ÜBERLEBENDER" class="coop-player-name" />
+                                <ui:Label name="coop-host-stats" text="0 XP · 0 Raids" class="coop-player-meta" />
+                                <ui:VisualElement class="coop-loadout-box">
+                                    <ui:Label text="AKTIVES LOADOUT" class="micro-label" />
+                                    <ui:Label name="coop-host-loadout" text="Brechstange · 9mm Pistole · 24 Schuss" class="coop-loadout-text" />
+                                </ui:VisualElement>
+                                <ui:Label text="Host ist einzige Simulation-Authority (NGO)." class="coop-footnote" />
+                            </ui:VisualElement>
+
+                            <!-- Slot 2 -->
+                            <ui:VisualElement class="coop-slot coop-slot-empty">
+                                <ui:VisualElement class="coop-slot-header">
+                                    <ui:Label text="PLATZ 02" class="micro-label" />
+                                    <ui:Label text="OFFEN" class="status-pill pill-upcoming" />
+                                </ui:VisualElement>
+                                <ui:Label text="FREUND EINLADEN" class="coop-empty-title" />
+                                <ui:Label text="P2P-Beitritt über Host-Code (Sprint 3). Bringt eigenen Protagonisten &amp; Stash mit." class="coop-empty-desc" />
+                            </ui:VisualElement>
+
+                            <!-- Slot 3 -->
+                            <ui:VisualElement class="coop-slot coop-slot-empty">
+                                <ui:VisualElement class="coop-slot-header">
+                                    <ui:Label text="PLATZ 03" class="micro-label" />
+                                    <ui:Label text="OFFEN" class="status-pill pill-upcoming" />
+                                </ui:VisualElement>
+                                <ui:Label text="FREUND EINLADEN" class="coop-empty-title" />
+                                <ui:Label text="Gemeinsame Extraktion oder Notfall-Deckung bei Infektion im Raid." class="coop-empty-desc" />
+                            </ui:VisualElement>
+
+                            <!-- Slot 4 -->
+                            <ui:VisualElement class="coop-slot coop-slot-empty coop-slot-last">
+                                <ui:VisualElement class="coop-slot-header">
+                                    <ui:Label text="PLATZ 04" class="micro-label" />
+                                    <ui:Label text="OFFEN" class="status-pill pill-upcoming" />
+                                </ui:VisualElement>
+                                <ui:Label text="FREUND EINLADEN" class="coop-empty-title" />
+                                <ui:Label text="Sichtbare 5-Layer-Ausrüstung aller Mitspieler im Einsatz." class="coop-empty-desc" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="info-strip coop-info-strip">
+                            <ui:Label text="CO-OP-ARCHITEKTUR: Reines PvE-Freunde-Host-Modell über Unity Netcode for GameObjects (Listen-Server). Kein PvPvE, kein Matchmaking-Zwang — Solo-Einsätze starten direkt ohne Wartezeit." class="info-strip-text" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+            </ui:VisualElement>
+
+            <!-- PERSISTENT BOTTOM STATUS & QUICK-DEPLOY FOOTER -->
+            <ui:VisualElement name="hub-bottom-bar" class="hub-bottom-bar">
+                <ui:VisualElement class="footer-left">
+                    <ui:VisualElement class="footer-status-dot" />
+                    <ui:Label name="footer-deployment-summary" text="SEKTOR 01 · LINDENSTRASSE · SPÄTHERBST-TAG" class="footer-deploy-text" />
+                </ui:VisualElement>
+                <ui:Label name="footer-save-status" text="PROFIL GESPEICHERT · BEREIT FÜR EINSATZ" class="footer-save-text" />
+                <ui:Button name="footer-quick-deploy-button" text="EINSATZ STARTEN" class="primary-button footer-cta-btn" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>

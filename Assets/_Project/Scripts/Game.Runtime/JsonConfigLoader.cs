@@ -122,5 +122,24 @@ namespace ZSE.Game.Runtime
                 return AtmosphereConfig.Default();
             }
         }
+
+        public static SectorCatalogConfig LoadSectorCatalog(TextAsset configAsset)
+        {
+            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
+            {
+                return SectorCatalogConfig.Default();
+            }
+
+            try
+            {
+                SectorCatalogConfigData data = JsonUtility.FromJson<SectorCatalogConfigData>(configAsset.text);
+                return data != null ? SectorCatalogConfig.FromData(data) : SectorCatalogConfig.Default();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to parse sectors.json; using defaults. {ex.Message}");
+                return SectorCatalogConfig.Default();
+            }
+        }
     }
 }

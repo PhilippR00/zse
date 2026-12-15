@@ -128,6 +128,55 @@
       "metallic": 0.30,
       "smooth_min": 0.22,
       "smooth_max": 0.48
+    },
+    {
+      "name": "T_BunkerConcrete",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/5c798157-2a5f-4372-8ee0-1d19c825bc71/t_bunkerconcrete_1797347875904.jpg",
+      "size": [1024, 1024],
+      "normal_strength": 3.0,
+      "ao_strength": 0.55,
+      "metallic": 0.0,
+      "smooth_min": 0.08,
+      "smooth_max": 0.28,
+      "seamless_blend": false
+    },
+    {
+      "name": "T_BunkerFloorGrime",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/5c798157-2a5f-4372-8ee0-1d19c825bc71/t_bunkerfloorgrime_1797348049606.jpg",
+      "size": [1024, 1024],
+      "normal_strength": 2.8,
+      "ao_strength": 0.52,
+      "metallic": 0.0,
+      "smooth_min": 0.14,
+      "smooth_max": 0.46,
+      "invert_smooth": true,
+      "seamless_blend": false
+    },
+    {
+      "name": "T_BunkerSteelDoor",
+      "mode": "sign",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/5c798157-2a5f-4372-8ee0-1d19c825bc71/t_bunkersteeldoor_1797348008502.jpg",
+      "size": [1024, 1024],
+      "normal_strength": 3.4,
+      "ao_strength": 0.60,
+      "metallic": 0.72,
+      "smooth_min": 0.26,
+      "smooth_max": 0.58,
+      "seamless_blend": false
+    },
+    {
+      "name": "T_BunkerWorkbench",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/5c798157-2a5f-4372-8ee0-1d19c825bc71/t_bunkerworkbench_1797348021426.jpg",
+      "size": [1024, 1024],
+      "normal_strength": 3.4,
+      "ao_strength": 0.58,
+      "metallic": 0.12,
+      "smooth_min": 0.14,
+      "smooth_max": 0.40,
+      "seamless_blend": false
     }
   ]
 }

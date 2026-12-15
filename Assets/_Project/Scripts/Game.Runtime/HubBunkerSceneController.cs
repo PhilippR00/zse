@@ -1,0 +1,445 @@
+using System;
+using UnityEngine;
+using ZSE.Core.Simulation;
+
+namespace ZSE.Game.Runtime
+{
+    /// <summary>
+    /// Scene controller for Hub_Bunker.unity.
+    /// Connects <see cref="HubBunkerUiController"/> to the persistent <see cref="ZseGameApp"/> singleton,
+    /// drives smooth 3D bunker camera presets per screen/tab, and animates subtle bunker lamp & survivor ambience.
+    /// </summary>
+    public sealed class HubBunkerSceneController : MonoBehaviour
+    {
+        [Serializable]
+        public struct CameraPose
+        {
+            public Vector3 Position;
+            public Vector3 LookTarget;
+            public float FieldOfView;
+
+            public CameraPose(Vector3 position, Vector3 lookTarget, float fieldOfView)
+            {
+                Position = position;
+                LookTarget = lookTarget;
+                FieldOfView = fieldOfView;
+            }
+        }
+
+        [Header("Scene References")]
+        [SerializeField] private HubBunkerUiController _uiController;
+        [SerializeField] private Camera _hubCamera;
+        [SerializeField] private Transform _survivorRoot;
+        [SerializeField] private Light _workbenchKeyLight;
+        [SerializeField] private Light _bunkerRimLight;
+        [SerializeField] private Light _medbayRedAccentLight;
+
+        [Header("Camera Presets")]
+        [SerializeField] private CameraPose _mainMenuPose = new CameraPose(
+            new Vector3(-1.35f, 1.72f, -3.55f),
+            new Vector3(-0.35f, 1.24f, 0.20f),
+            44f);
+
+        [SerializeField] private CameraPose _loadoutSurvivorPose = new CameraPose(
+            new Vector3(0.06f, 1.38f, -2.75f),
+            new Vector3(0.0f, 1.12f, 0.0f),
+            40f);
+
+        [SerializeField] private CameraPose _deployMapTablePose = new CameraPose(
+            new Vector3(-1.55f, 1.85f, -3.25f),
+            new Vector3(-0.45f, 1.05f, 0.45f),
+            46f);
+
+        [SerializeField] private CameraPose _bunkerWorkbenchPose = new CameraPose(
+            new Vector3(-0.85f, 1.82f, -3.95f),
+            new Vector3(0.55f, 1.28f, 0.45f),
+            48f);
+
+        [SerializeField] private float _cameraBlendSpeed = 5.5f;
+
+        private ZseGameApp _app;
+        private CameraPose _targetPose;
+        private bool _poseInitialized;
+        private float _ambienceClock;
+        private float _baseWorkbenchIntensity = 18f;
+        private float _baseRimIntensity = 10f;
+        private float _baseMedbayIntensity = 4.5f;
+        private Vector3 _survivorBasePos;
+        private Quaternion _survivorBaseRot = Quaternion.identity;
+        private bool _survivorBaseRecorded;
+
+        public HubBunkerUiController UiController => _uiController;
+        public Camera HubCamera => _hubCamera;
+        public ZseGameApp GameApp => _app;
+
+        private void Awake()
+        {
+            if (_uiController == null)
+            {
+                _uiController = FindAnyObjectByType<HubBunkerUiController>();
+            }
+
+            if (_hubCamera == null)
+            {
+                _hubCamera = Camera.main;
+            }
+
+            if (_workbenchKeyLight != null) _baseWorkbenchIntensity = _workbenchKeyLight.intensity;
+            if (_bunkerRimLight != null) _baseRimIntensity = _bunkerRimLight.intensity;
+            if (_medbayRedAccentLight != null) _baseMedbayIntensity = _medbayRedAccentLight.intensity;
+
+            if (_survivorRoot != null)
+            {
+                _survivorBasePos = _survivorRoot.localPosition;
+                _survivorBaseRot = _survivorRoot.localRotation;
+                _survivorBaseRecorded = true;
+            }
+        }
+
+        private void OnEnable()
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+
+            _app = EnsureGameApp();
+            if (_app != null)
+            {
+                _app.StateChanged += HandleAppStateChanged;
+            }
+
+            if (_uiController != null)
+            {
+                _uiController.ProfileCreateRequested += HandleProfileCreateRequested;
+                _uiController.ProfileSelectRequested += HandleProfileSelectRequested;
+                _uiController.ProfileDeleteRequested += HandleProfileDeleteRequested;
+                _uiController.EnterHubRequested += HandleEnterHubRequested;
+                _uiController.ReturnToMainMenuRequested += HandleReturnToMainMenuRequested;
+                _uiController.TabChanged += HandleTabChanged;
+                _uiController.SectorSelected += HandleSectorSelected;
+                _uiController.LoadoutChanged += HandleLoadoutChanged;
+                _uiController.ToggleTimeOfDayRequested += HandleToggleTimeOfDayRequested;
+                _uiController.HubTreatmentRequested += HandleHubTreatmentRequested;
+                _uiController.StartRaidRequested += HandleStartRaidRequested;
+            }
+        }
+
+        private void Start()
+        {
+            _app = EnsureGameApp();
+            _app.InitializeIfNeeded();
+
+            bool openHubDirectly = _app.StartInHubOnNextLoad && _app.ActiveProfile != null;
+            _app.ConsumeStartInHubFlag();
+
+            if (_uiController != null)
+            {
+                _uiController.SetMainMenuVisible(!openHubDirectly);
+                if (openHubDirectly)
+                {
+                    _uiController.SelectTab(HubBunkerTab.Deploy, notify: false);
+                }
+
+                PushStateToUi();
+            }
+
+            UpdateTargetCameraPose();
+            SnapCameraToTargetPose();
+        }
+
+        private void OnDisable()
+        {
+            if (_app != null)
+            {
+                _app.StateChanged -= HandleAppStateChanged;
+            }
+
+            if (_uiController != null)
+            {
+                _uiController.ProfileCreateRequested -= HandleProfileCreateRequested;
+                _uiController.ProfileSelectRequested -= HandleProfileSelectRequested;
+                _uiController.ProfileDeleteRequested -= HandleProfileDeleteRequested;
+                _uiController.EnterHubRequested -= HandleEnterHubRequested;
+                _uiController.ReturnToMainMenuRequested -= HandleReturnToMainMenuRequested;
+                _uiController.TabChanged -= HandleTabChanged;
+                _uiController.SectorSelected -= HandleSectorSelected;
+                _uiController.LoadoutChanged -= HandleLoadoutChanged;
+                _uiController.ToggleTimeOfDayRequested -= HandleToggleTimeOfDayRequested;
+                _uiController.HubTreatmentRequested -= HandleHubTreatmentRequested;
+                _uiController.StartRaidRequested -= HandleStartRaidRequested;
+            }
+        }
+
+        private void Update()
+        {
+            _ambienceClock += Time.deltaTime;
+            BlendCamera(Time.deltaTime);
+            UpdateBunkerAmbience();
+        }
+
+        public void SetCameraPresets(
+            CameraPose mainMenuPose,
+            CameraPose loadoutSurvivorPose,
+            CameraPose deployMapTablePose,
+            CameraPose bunkerWorkbenchPose)
+        {
+            _mainMenuPose = mainMenuPose;
+            _loadoutSurvivorPose = loadoutSurvivorPose;
+            _deployMapTablePose = deployMapTablePose;
+            _bunkerWorkbenchPose = bunkerWorkbenchPose;
+            UpdateTargetCameraPose();
+        }
+
+        public void SnapCameraToTargetPose()
+        {
+            if (_hubCamera == null)
+            {
+                return;
+            }
+
+            if (!_poseInitialized)
+            {
+                UpdateTargetCameraPose();
+            }
+
+            _hubCamera.transform.position = _targetPose.Position;
+            Vector3 dir = _targetPose.LookTarget - _targetPose.Position;
+            if (dir.sqrMagnitude > 0.0001f)
+            {
+                _hubCamera.transform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
+            }
+
+            _hubCamera.fieldOfView = _targetPose.FieldOfView;
+        }
+
+        public void PushStateToUi()
+        {
+            if (_uiController == null || _app == null)
+            {
+                return;
+            }
+
+            _app.InitializeIfNeeded();
+            _uiController.SetSelectedLoadout(_app.SelectedLoadout, notify: false);
+            _uiController.SelectSector(_app.SelectedSectorId, notify: false);
+            _uiController.SetTimeOfDayPreset(_app.SelectedTimeOfDay);
+            _uiController.ApplyState(_app.Catalog, _app.Session, _app.SectorCatalog, _app.HubTreatmentCostCredits);
+            _uiController.SetSaveStatusText(_app.LastSaveStatusMessage, isWarning: false);
+        }
+
+        private ZseGameApp EnsureGameApp()
+        {
+            if (ZseGameApp.Instance != null)
+            {
+                return ZseGameApp.Instance;
+            }
+
+            ZseGameApp existing = FindAnyObjectByType<ZseGameApp>();
+            if (existing != null)
+            {
+                existing.InitializeIfNeeded();
+                return existing;
+            }
+
+            var go = new GameObject("ZseGameApp");
+            ZseGameApp created = go.AddComponent<ZseGameApp>();
+            created.InitializeIfNeeded();
+            return created;
+        }
+
+        private void HandleAppStateChanged()
+        {
+            PushStateToUi();
+        }
+
+        private void HandleProfileCreateRequested(string displayName)
+        {
+            if (_app == null) return;
+            ProfileSaveRecord created = _app.CreateProfile(displayName);
+            if (_uiController != null && created != null)
+            {
+                _uiController.SetProfileFeedback($"Profil '{created.DisplayName}' angelegt und gespeichert.", isWarning: false);
+            }
+
+            PushStateToUi();
+        }
+
+        private void HandleProfileSelectRequested(string profileId)
+        {
+            if (_app == null) return;
+            if (_app.SelectProfile(profileId))
+            {
+                ProfileSaveRecord active = _app.ActiveProfile;
+                if (_uiController != null && active != null)
+                {
+                    _uiController.SetProfileFeedback($"Profil '{active.DisplayName}' aktiv.", isWarning: false);
+                }
+            }
+
+            PushStateToUi();
+        }
+
+        private void HandleProfileDeleteRequested(string profileId)
+        {
+            if (_app == null) return;
+            if (_app.DeleteProfile(profileId) && _uiController != null)
+            {
+                _uiController.SetProfileFeedback("Profil gelöscht.", isWarning: false);
+            }
+
+            PushStateToUi();
+        }
+
+        private void HandleEnterHubRequested()
+        {
+            if (_app == null || _uiController == null) return;
+
+            if (_app.ActiveProfile == null)
+            {
+                _uiController.SetProfileFeedback("Bitte zuerst ein Profil anlegen oder auswählen.", isWarning: true);
+                return;
+            }
+
+            _app.MarkEnterHubIntent();
+            _uiController.SetMainMenuVisible(false);
+            PushStateToUi();
+            UpdateTargetCameraPose();
+        }
+
+        private void HandleReturnToMainMenuRequested()
+        {
+            if (_uiController == null) return;
+            _uiController.SetMainMenuVisible(true);
+            PushStateToUi();
+            UpdateTargetCameraPose();
+        }
+
+        private void HandleTabChanged(HubBunkerTab tab)
+        {
+            UpdateTargetCameraPose();
+        }
+
+        private void HandleSectorSelected(string sectorId)
+        {
+            if (_app == null) return;
+            _app.SelectSector(sectorId);
+        }
+
+        private void HandleLoadoutChanged(LoadoutSelection loadout)
+        {
+            if (_app == null) return;
+            _app.UpdateSelectedLoadout(loadout);
+        }
+
+        private void HandleToggleTimeOfDayRequested()
+        {
+            if (_app == null) return;
+            _app.ToggleTimeOfDay();
+        }
+
+        private void HandleHubTreatmentRequested()
+        {
+            if (_app == null) return;
+            if (!_app.TryPayHubTreatment() && _uiController != null)
+            {
+                _uiController.SetSaveStatusText("NICHT GENUG CREDITS FÜR BEHANDLUNG", isWarning: true);
+            }
+        }
+
+        private void HandleStartRaidRequested(string sectorId, LoadoutSelection loadout)
+        {
+            if (_app == null) return;
+            if (!string.IsNullOrWhiteSpace(sectorId))
+            {
+                _app.SelectSector(sectorId);
+            }
+
+            _app.UpdateSelectedLoadout(loadout);
+
+            if (!_app.DeployToSelectedSector(loadScene: true))
+            {
+                SectorDeployCheck check = _app.EvaluateSelectedSectorDeployment();
+                if (_uiController != null)
+                {
+                    _uiController.SetSaveStatusText(check.ReasonMessageDe, isWarning: true);
+                }
+            }
+        }
+
+        private void UpdateTargetCameraPose()
+        {
+            _poseInitialized = true;
+            if (_uiController == null || _uiController.IsMainMenuVisible)
+            {
+                _targetPose = _mainMenuPose;
+                return;
+            }
+
+            switch (_uiController.ActiveTab)
+            {
+                case HubBunkerTab.Loadout:
+                case HubBunkerTab.Character:
+                    _targetPose = _loadoutSurvivorPose;
+                    break;
+                case HubBunkerTab.Deploy:
+                    _targetPose = _deployMapTablePose;
+                    break;
+                default:
+                    _targetPose = _bunkerWorkbenchPose;
+                    break;
+            }
+        }
+
+        private void BlendCamera(float dt)
+        {
+            if (_hubCamera == null || !_poseInitialized)
+            {
+                return;
+            }
+
+            float t = 1f - Mathf.Exp(-Mathf.Max(0.5f, _cameraBlendSpeed) * dt);
+            _hubCamera.transform.position = Vector3.Lerp(_hubCamera.transform.position, _targetPose.Position, t);
+
+            Vector3 dir = _targetPose.LookTarget - _hubCamera.transform.position;
+            if (dir.sqrMagnitude > 0.0001f)
+            {
+                Quaternion desiredRot = Quaternion.LookRotation(dir.normalized, Vector3.up);
+                _hubCamera.transform.rotation = Quaternion.Slerp(_hubCamera.transform.rotation, desiredRot, t);
+            }
+
+            _hubCamera.fieldOfView = Mathf.Lerp(_hubCamera.fieldOfView, _targetPose.FieldOfView, t);
+        }
+
+        private void UpdateBunkerAmbience()
+        {
+            if (_workbenchKeyLight != null)
+            {
+                float noise = Mathf.PerlinNoise(_ambienceClock * 2.4f, 0.7f);
+                float subtleHum = 0.94f + (noise * 0.10f);
+                _workbenchKeyLight.intensity = _baseWorkbenchIntensity * subtleHum;
+            }
+
+            if (_bunkerRimLight != null)
+            {
+                float wave = 0.95f + (0.05f * Mathf.Sin(_ambienceClock * 1.1f));
+                _bunkerRimLight.intensity = _baseRimIntensity * wave;
+            }
+
+            if (_medbayRedAccentLight != null)
+            {
+                bool infected = _app != null && _app.Session != null && _app.Session.Profile != null && _app.Session.Profile.IsInfectedInHub;
+                float speed = infected ? 4.5f : 1.5f;
+                float amp = infected ? 0.45f : 0.14f;
+                float pulse = 1f + (amp * Mathf.Sin(_ambienceClock * speed));
+                _medbayRedAccentLight.intensity = _baseMedbayIntensity * (infected ? 1.45f : 1f) * pulse;
+            }
+
+            if (_survivorRoot != null && _survivorBaseRecorded)
+            {
+                float breatheY = Mathf.Sin(_ambienceClock * 1.6f) * 0.008f;
+                float yawSway = Mathf.Sin(_ambienceClock * 0.65f) * 1.6f;
+                _survivorRoot.localPosition = _survivorBasePos + new Vector3(0f, breatheY, 0f);
+                _survivorRoot.localRotation = _survivorBaseRot * Quaternion.Euler(0f, yawSway, 0f);
+            }
+        }
+    }
+}

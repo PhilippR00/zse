@@ -1,0 +1,457 @@
+using System;
+using System.Globalization;
+using Unity.Netcode;
+using Unity.Scripting.LifecycleManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using ZSE.Core.Simulation;
+
+namespace ZSE.Game.Runtime
+{
+    /// <summary>
+    /// Persistent DontDestroyOnLoad session carrier bridging Hub_Bunker.unity and Raid scenes (e.g. Map01_Lindenstrasse.unity).
+    /// Owns ProfileSaveStore, ProfileCatalogState, HubRaidSession, SectorCatalogConfig, loadout & time-of-day selection,
+    /// and auto-saves deterministically on every profile/loadout/treatment/raid transition.
+    /// Host-authority compatible with NGO without touching NetcodeConfig.asset auto-bootstrap.
+    /// </summary>
+    [AutoStaticsCleanup]
+    public sealed partial class ZseGameApp : MonoBehaviour
+    {
+        public const string DefaultHubSceneName = "Hub_Bunker";
+
+        [SerializeField] private TextAsset _itemsAndLoadoutsJson;
+        [SerializeField] private TextAsset _infectionConfigJson;
+        [SerializeField] private TextAsset _sectorCatalogJson;
+        [SerializeField] private string _hubSceneName = DefaultHubSceneName;
+        [SerializeField] private string _customSaveRootOverride = string.Empty;
+
+        public static ZseGameApp Instance { get; private set; }
+
+        private bool _initialized;
+        private ProfileSaveStore _saveStore;
+        private ProfileCatalogState _catalog;
+        private ItemsAndLoadoutsConfig _itemsConfig;
+        private InfectionConfig _infectionConfig;
+        private SectorCatalogConfig _sectorCatalog;
+        private HubRaidSession _session;
+        private LoadoutSelection _selectedLoadout;
+        private string _selectedSectorId = ProfileSaveRecord.DefaultSectorId;
+        private RaidTimeOfDayPreset _selectedTimeOfDay = RaidTimeOfDayPreset.LateAutumnDay;
+
+        public ProfileSaveStore SaveStore => _saveStore;
+        public ProfileCatalogState Catalog => _catalog;
+        public ProfileSaveRecord ActiveProfile => _catalog != null ? _catalog.ActiveProfile : null;
+        public ItemsAndLoadoutsConfig ItemsConfig => _itemsConfig;
+        public InfectionConfig InfectionConfig => _infectionConfig;
+        public SectorCatalogConfig SectorCatalog => _sectorCatalog;
+        public HubRaidSession Session => _session;
+        public LoadoutSelection SelectedLoadout => _selectedLoadout;
+        public string SelectedSectorId => _selectedSectorId;
+        public RaidTimeOfDayPreset SelectedTimeOfDay => _selectedTimeOfDay;
+        public string HubSceneName => string.IsNullOrWhiteSpace(_hubSceneName) ? DefaultHubSceneName : _hubSceneName.Trim();
+        public int HubTreatmentCostCredits => _infectionConfig != null ? _infectionConfig.HubTreatmentCostCredits : 200;
+
+        public bool HasPendingSceneRaid { get; private set; }
+        public bool StartInHubOnNextLoad { get; private set; }
+        public string LastSaveStatusMessage { get; private set; } = "BEREIT";
+
+        public event Action StateChanged;
+
+        public bool IsAuthority
+        {
+            get
+            {
+                NetworkManager nm = NetworkManager.Singleton;
+                return nm == null || !nm.IsListening || nm.IsServer;
+            }
+        }
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            Instance = this;
+            if (transform.parent != null)
+            {
+                transform.SetParent(null, worldPositionStays: true);
+            }
+
+            DontDestroyOnLoad(gameObject);
+            InitializeIfNeeded();
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
+
+        public void InitializeIfNeeded()
+        {
+            if (_initialized)
+            {
+                return;
+            }
+
+            _itemsConfig = JsonConfigLoader.LoadItemsAndLoadouts(_itemsAndLoadoutsJson);
+            _infectionConfig = JsonConfigLoader.LoadInfection(_infectionConfigJson);
+            _sectorCatalog = JsonConfigLoader.LoadSectorCatalog(_sectorCatalogJson);
+
+            _saveStore = string.IsNullOrWhiteSpace(_customSaveRootOverride)
+                ? new ProfileSaveStore()
+                : new ProfileSaveStore(_customSaveRootOverride);
+
+            ReloadCatalogFromDisk();
+            _initialized = true;
+        }
+
+        /// <summary>
+        /// Redirects persistence to a custom directory (primarily for isolated PlayMode tests)
+        /// and optionally reloads the catalog from that directory.
+        /// </summary>
+        public void ConfigureIsolatedSaveStore(string rootDirectoryPath, bool reloadCatalog = true)
+        {
+            InitializeIfNeeded();
+            _customSaveRootOverride = rootDirectoryPath ?? string.Empty;
+            _saveStore = string.IsNullOrWhiteSpace(_customSaveRootOverride)
+                ? new ProfileSaveStore()
+                : new ProfileSaveStore(_customSaveRootOverride);
+
+            HasPendingSceneRaid = false;
+            StartInHubOnNextLoad = false;
+
+            if (reloadCatalog)
+            {
+                ReloadCatalogFromDisk();
+            }
+
+            NotifyStateChanged();
+        }
+
+        public void ReloadCatalogFromDisk()
+        {
+            if (_itemsConfig == null)
+            {
+                _itemsConfig = JsonConfigLoader.LoadItemsAndLoadouts(_itemsAndLoadoutsJson);
+            }
+
+            if (_sectorCatalog == null)
+            {
+                _sectorCatalog = JsonConfigLoader.LoadSectorCatalog(_sectorCatalogJson);
+            }
+
+            if (_saveStore == null)
+            {
+                _saveStore = new ProfileSaveStore();
+            }
+
+            _catalog = _saveStore.LoadCatalog() ?? new ProfileCatalogState();
+            HydrateRuntimeFromActiveProfile();
+        }
+
+        public ProfileSaveRecord CreateProfile(string displayName)
+        {
+            InitializeIfNeeded();
+            ProfileSaveRecord created = _catalog.CreateProfile(displayName, _itemsConfig, DateTime.UtcNow);
+            HydrateRuntimeFromActiveProfile();
+            PersistCatalogToDisk("PROFIL GESPEICHERT");
+            NotifyStateChanged();
+            return created;
+        }
+
+        public bool SelectProfile(string profileId)
+        {
+            InitializeIfNeeded();
+            if (!_catalog.TrySelectProfile(profileId))
+            {
+                return false;
+            }
+
+            HydrateRuntimeFromActiveProfile();
+            PersistCatalogToDisk("PROFIL GELADEN");
+            NotifyStateChanged();
+            return true;
+        }
+
+        public bool DeleteProfile(string profileId)
+        {
+            InitializeIfNeeded();
+            if (!_catalog.TryDeleteProfile(profileId))
+            {
+                return false;
+            }
+
+            _saveStore.DeleteProfile(profileId);
+            HydrateRuntimeFromActiveProfile();
+            PersistCatalogToDisk("PROFIL GELÖSCHT");
+            NotifyStateChanged();
+            return true;
+        }
+
+        public void UpdateSelectedLoadout(LoadoutSelection loadout)
+        {
+            InitializeIfNeeded();
+            _selectedLoadout = loadout;
+            SyncActiveProfileFromSessionAndSave("LOADOUT GESPEICHERT");
+            NotifyStateChanged();
+        }
+
+        public bool SelectSector(string sectorId)
+        {
+            InitializeIfNeeded();
+            SectorDefinition sector = _sectorCatalog.FindById(sectorId);
+            if (sector == null)
+            {
+                return false;
+            }
+
+            _selectedSectorId = sector.SectorId;
+            SyncActiveProfileFromSessionAndSave("SEKTOR GESPEICHERT");
+            NotifyStateChanged();
+            return true;
+        }
+
+        public void SetTimeOfDay(RaidTimeOfDayPreset preset)
+        {
+            InitializeIfNeeded();
+            _selectedTimeOfDay = preset;
+            SyncActiveProfileFromSessionAndSave("EINSATZZEIT GESPEICHERT");
+            NotifyStateChanged();
+        }
+
+        public RaidTimeOfDayPreset ToggleTimeOfDay()
+        {
+            RaidTimeOfDayPreset next = _selectedTimeOfDay == RaidTimeOfDayPreset.LateAutumnDay
+                ? RaidTimeOfDayPreset.QuarantineNight
+                : RaidTimeOfDayPreset.LateAutumnDay;
+            SetTimeOfDay(next);
+            return next;
+        }
+
+        public bool TryPayHubTreatment()
+        {
+            InitializeIfNeeded();
+            if (!IsAuthority || _session == null)
+            {
+                return false;
+            }
+
+            if (!_session.TryPayHubTreatment(HubTreatmentCostCredits))
+            {
+                return false;
+            }
+
+            SyncActiveProfileFromSessionAndSave("BEHANDLUNG GESPEICHERT");
+            NotifyStateChanged();
+            return true;
+        }
+
+        public SectorDefinition GetSelectedSector()
+        {
+            InitializeIfNeeded();
+            return _sectorCatalog.FindById(_selectedSectorId)
+                   ?? (_sectorCatalog.Sectors.Count > 0 ? _sectorCatalog.Sectors[0] : null);
+        }
+
+        public SectorDeployCheck EvaluateSelectedSectorDeployment()
+        {
+            InitializeIfNeeded();
+            bool infectedInHub = _session != null && _session.Profile != null && _session.Profile.IsInfectedInHub;
+            return _sectorCatalog.EvaluateDeployment(_selectedSectorId, ActiveProfile, infectedInHub);
+        }
+
+        public bool DeployToSelectedSector(bool loadScene = true)
+        {
+            InitializeIfNeeded();
+            if (!IsAuthority || _session == null)
+            {
+                return false;
+            }
+
+            if (ActiveProfile == null)
+            {
+                CreateProfile(ProfileCatalogState.DefaultDisplayName);
+            }
+
+            SectorDeployCheck check = EvaluateSelectedSectorDeployment();
+            if (!check.CanDeploy)
+            {
+                return false;
+            }
+
+            SectorDefinition sector = GetSelectedSector();
+            if (sector == null || string.IsNullOrWhiteSpace(sector.SceneName))
+            {
+                return false;
+            }
+
+            if (_session.Phase == GameLoopPhase.RaidSummary)
+            {
+                _session.ReturnToHub();
+            }
+
+            if (!_session.TryStartRaid(_selectedLoadout))
+            {
+                return false;
+            }
+
+            SyncActiveProfileFromSessionAndSave("EINSATZ GESPEICHERT");
+            HasPendingSceneRaid = true;
+            StartInHubOnNextLoad = true;
+            NotifyStateChanged();
+
+            if (loadScene)
+            {
+                SceneManager.LoadScene(sector.SceneName, LoadSceneMode.Single);
+            }
+
+            return true;
+        }
+
+        public bool ConsumePendingSceneRaid(
+            out HubRaidSession session,
+            out LoadoutSelection loadout,
+            out RaidTimeOfDayPreset timeOfDay,
+            out SectorDefinition sector)
+        {
+            InitializeIfNeeded();
+            if (!HasPendingSceneRaid || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                session = null;
+                loadout = default;
+                timeOfDay = _selectedTimeOfDay;
+                sector = null;
+                return false;
+            }
+
+            HasPendingSceneRaid = false;
+            session = _session;
+            loadout = _selectedLoadout;
+            timeOfDay = _selectedTimeOfDay;
+            sector = GetSelectedSector();
+            return true;
+        }
+
+        /// <summary>
+        /// Persists the updated profile immediately after extraction, death, zombification, or MIA.
+        /// </summary>
+        public void RecordRaidCompletedAndSave()
+        {
+            InitializeIfNeeded();
+            SyncActiveProfileFromSessionAndSave("RAID-ERGEBNIS GESPEICHERT");
+            NotifyStateChanged();
+        }
+
+        public void ReturnToHubBunker(bool loadScene = true)
+        {
+            InitializeIfNeeded();
+            if (_session != null && _session.Phase == GameLoopPhase.RaidSummary)
+            {
+                _session.ReturnToHub();
+            }
+
+            HasPendingSceneRaid = false;
+            StartInHubOnNextLoad = true;
+            SyncActiveProfileFromSessionAndSave("BUNKER-STAND GESPEICHERT");
+            NotifyStateChanged();
+
+            if (loadScene)
+            {
+                SceneManager.LoadScene(HubSceneName, LoadSceneMode.Single);
+            }
+        }
+
+        public void ConsumeStartInHubFlag()
+        {
+            StartInHubOnNextLoad = false;
+        }
+
+        public void MarkEnterHubIntent()
+        {
+            StartInHubOnNextLoad = true;
+        }
+
+        public static void DestroySingletonForTests()
+        {
+            if (Instance != null)
+            {
+                GameObject go = Instance.gameObject;
+                Instance = null;
+                if (Application.isPlaying)
+                {
+                    Destroy(go);
+                }
+                else
+                {
+                    DestroyImmediate(go);
+                }
+            }
+        }
+
+        private void HydrateRuntimeFromActiveProfile()
+        {
+            ProfileSaveRecord active = _catalog != null ? _catalog.ActiveProfile : null;
+            if (active != null)
+            {
+                _session = _catalog.ApplyProfileToSession(active, _itemsConfig);
+                _selectedLoadout = active.LastLoadout;
+                _selectedSectorId = _sectorCatalog.FindById(active.SelectedSectorId) != null
+                    ? active.SelectedSectorId
+                    : ProfileSaveRecord.DefaultSectorId;
+                _selectedTimeOfDay = active.PreferredTimeOfDay;
+            }
+            else
+            {
+                _session = new HubRaidSession(_itemsConfig);
+                _selectedLoadout = _itemsConfig.CreateDefaultLoadoutSelection();
+                _selectedSectorId = ProfileSaveRecord.DefaultSectorId;
+                _selectedTimeOfDay = RaidTimeOfDayPreset.LateAutumnDay;
+            }
+        }
+
+        private void SyncActiveProfileFromSessionAndSave(string statusLabel)
+        {
+            if (_catalog == null || _session == null)
+            {
+                return;
+            }
+
+            ProfileSaveRecord active = _catalog.ActiveProfile;
+            if (active != null)
+            {
+                _catalog.UpdateProfileFromSession(
+                    active.ProfileId,
+                    _session,
+                    _selectedLoadout,
+                    _selectedSectorId,
+                    _selectedTimeOfDay,
+                    DateTime.UtcNow);
+            }
+
+            PersistCatalogToDisk(statusLabel);
+        }
+
+        private void PersistCatalogToDisk(string statusLabel)
+        {
+            if (_saveStore == null || _catalog == null)
+            {
+                return;
+            }
+
+            _saveStore.SaveCatalog(_catalog);
+            string hhmm = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
+            LastSaveStatusMessage = string.Format(CultureInfo.InvariantCulture, "{0} · {1}", statusLabel, hhmm);
+        }
+
+        private void NotifyStateChanged()
+        {
+            StateChanged?.Invoke();
+        }
+    }
+}

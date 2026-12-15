@@ -43,6 +43,8 @@ namespace ZSE.Game.Runtime
         private ExtractionZoneBehaviour[] _extractionZones = Array.Empty<ExtractionZoneBehaviour>();
         private string _toastMessage = string.Empty;
         private float _toastRemainingSeconds;
+        private bool _usingPersistentGameApp;
+        private SectorDefinition _activeSector;
 
         public HubRaidSession Session => _session;
         public InfectionState Infection => _infection;
@@ -54,6 +56,8 @@ namespace ZSE.Game.Runtime
         public double CurrentRaidElapsedSeconds => _currentRaidElapsedSeconds;
         public int CurrentRaidKills => _currentRaidKills;
         public int BiteEventsReceived { get; private set; }
+        public bool IsUsingPersistentGameApp => _usingPersistentGameApp;
+        public SectorDefinition ActiveSector => _activeSector;
 
         public event Action<float, EnemyArchetype> PlayerBitten;
 
@@ -107,7 +111,7 @@ namespace ZSE.Game.Runtime
                 _raidHud.UseAntidoteRequested += HandleUseAntidoteRequested;
             }
 
-            if (_atmosphere != null)
+            if (_atmosphere != null && _raidHud != null)
             {
                 _raidHud.SetAtmosphereStatus(_atmosphere.IsNight, _atmosphere.IsFlashlightOn, _atmosphere.BatteryPercent);
             }
@@ -124,6 +128,28 @@ namespace ZSE.Game.Runtime
         private void Start()
         {
             RefreshSceneCaches();
+
+            ZseGameApp app = ZseGameApp.Instance;
+            if (app != null && app.HasPendingSceneRaid &&
+                app.ConsumePendingSceneRaid(
+                    out HubRaidSession persistentSession,
+                    out LoadoutSelection selectedLoadout,
+                    out RaidTimeOfDayPreset selectedTimeOfDay,
+                    out SectorDefinition selectedSector))
+            {
+                _usingPersistentGameApp = true;
+                _activeSector = selectedSector;
+                _session = persistentSession;
+
+                if (_hubOverlay != null)
+                {
+                    _hubOverlay.SetSelectedLoadout(selectedLoadout);
+                }
+
+                InitializeSceneForActiveRaid(selectedTimeOfDay);
+                return;
+            }
+
             if (_hubOverlay != null && _session != null)
             {
                 _hubOverlay.SetSelectedLoadout(_session.Config.CreateDefaultLoadoutSelection());
@@ -203,6 +229,12 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
+            InitializeSceneForActiveRaid(_atmosphere != null ? _atmosphere.TimeOfDay : RaidTimeOfDayPreset.LateAutumnDay);
+            return true;
+        }
+
+        private void InitializeSceneForActiveRaid(RaidTimeOfDayPreset timeOfDay)
+        {
             _currentRaidElapsedSeconds = 0.0;
             _currentRaidKills = 0;
             BiteEventsReceived = 0;
@@ -213,7 +245,12 @@ namespace ZSE.Game.Runtime
             _extraction?.ResetForRaid();
             if (_atmosphere != null)
             {
-                _atmosphere.ResetForRaid(_atmosphere.TimeOfDay);
+                _atmosphere.ResetForRaid(timeOfDay);
+                if (timeOfDay == RaidTimeOfDayPreset.QuarantineNight && _atmosphere.HasBattery)
+                {
+                    _atmosphere.SetFlashlight(true);
+                }
+
                 _atmosphereController?.ApplyPresetImmediate(_atmosphere.TimeOfDay);
             }
 
@@ -221,19 +258,18 @@ namespace ZSE.Game.Runtime
             ResetPlayerToSpawn();
             ResetArenaEntities();
 
-            if (_atmosphere != null)
+            if (_atmosphere != null && _raidHud != null)
             {
                 _raidHud.SetAtmosphereStatus(_atmosphere.IsNight, _atmosphere.IsFlashlightOn, _atmosphere.BatteryPercent);
             }
 
-            if (_combatBridge != null)
+            if (_combatBridge != null && _session != null)
             {
                 _combatBridge.BindSharedNoiseBus(_noiseBus);
                 _combatBridge.InitializeForRaid(_session.CurrentRaid, _session.Config.AmmoItemId);
             }
 
             SyncSceneState();
-            return true;
         }
 
         public bool RequestAddRaidLoot(string itemId, int quantity, bool preferSecureContainer = false)
@@ -399,6 +435,11 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
+            if (_usingPersistentGameApp && ZseGameApp.Instance != null)
+            {
+                ZseGameApp.Instance.RecordRaidCompletedAndSave();
+            }
+
             SyncSceneState();
             return true;
         }
@@ -415,6 +456,11 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
+            if (_usingPersistentGameApp && ZseGameApp.Instance != null)
+            {
+                ZseGameApp.Instance.RecordRaidCompletedAndSave();
+            }
+
             SyncSceneState();
             return true;
         }
@@ -424,6 +470,12 @@ namespace ZSE.Game.Runtime
             if (!IsAuthority || _session == null)
             {
                 return false;
+            }
+
+            if (_usingPersistentGameApp && ZseGameApp.Instance != null)
+            {
+                ZseGameApp.Instance.ReturnToHubBunker();
+                return true;
             }
 
             if (!_session.ReturnToHub())

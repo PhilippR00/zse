@@ -6,6 +6,12 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/_Project/Scenes/Hub_Bunker.unity
+    guid: 727dd99a317cdd7419ccedf76e5d16ef
+  - enabled: 1
+    path: Assets/_Project/Scenes/Map01_Lindenstrasse.unity
+    guid: 89466758fdde81643a1b4b2d89766c5a
+  - enabled: 1
     path: Assets/_Project/Scenes/Greybox_Bootstrap.unity
     guid: f3634f2f5124e3347b60e35ff0ade77c
   m_configObjects:

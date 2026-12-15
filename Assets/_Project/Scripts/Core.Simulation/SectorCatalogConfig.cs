@@ -1,0 +1,506 @@
+using System;
+using System.Collections.Generic;
+
+namespace ZSE.Core.Simulation
+{
+    public enum SectorTravelMode
+    {
+        Foot = 0,
+        Vehicle = 1
+    }
+
+    [Serializable]
+    public sealed class SectorDefinitionData
+    {
+        public string sectorId = "";
+        public string code = "";
+        public string displayName = "";
+        public string subtitle = "";
+        public string sceneName = "";
+        public string travelMode = "Foot";
+        public bool isPlayableInBuild = false;
+        public int riskLevel = 1;
+        public string riskLabel = "";
+        public string raidTempoLabel = "";
+        public int raidDurationSeconds = 480;
+        public string lootFocus = "";
+        public string exfilSummary = "";
+        public string description = "";
+        public float mapX = 0.5f;
+        public float mapY = 0.5f;
+    }
+
+    [Serializable]
+    public sealed class SectorCatalogConfigData
+    {
+        public string homeBaseName = "ZIVILSCHUTZ-BUNKER 04";
+        public float homeBaseMapX = 0.085f;
+        public float homeBaseMapY = 0.50f;
+        public List<SectorDefinitionData> sectors = new List<SectorDefinitionData>();
+    }
+
+    /// <summary>
+    /// Immutable sector dossier entry for the tactical deployment map.
+    /// </summary>
+    public sealed class SectorDefinition
+    {
+        public string SectorId { get; }
+        public string Code { get; }
+        public string DisplayName { get; }
+        public string Subtitle { get; }
+        public string SceneName { get; }
+        public SectorTravelMode TravelMode { get; }
+        public bool IsPlayableInBuild { get; }
+        public int RiskLevel { get; }
+        public string RiskLabel { get; }
+        public string RaidTempoLabel { get; }
+        public int RaidDurationSeconds { get; }
+        public string LootFocus { get; }
+        public string ExfilSummary { get; }
+        public string Description { get; }
+        public float MapX { get; }
+        public float MapY { get; }
+
+        public SectorDefinition(
+            string sectorId,
+            string code,
+            string displayName,
+            string subtitle,
+            string sceneName,
+            SectorTravelMode travelMode,
+            bool isPlayableInBuild,
+            int riskLevel,
+            string riskLabel,
+            string raidTempoLabel,
+            int raidDurationSeconds,
+            string lootFocus,
+            string exfilSummary,
+            string description,
+            float mapX,
+            float mapY)
+        {
+            if (string.IsNullOrWhiteSpace(sectorId))
+            {
+                throw new ArgumentException("SectorId must not be null or whitespace.", nameof(sectorId));
+            }
+
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                throw new ArgumentException("DisplayName must not be null or whitespace.", nameof(displayName));
+            }
+
+            SectorId = sectorId.Trim();
+            Code = string.IsNullOrWhiteSpace(code) ? SectorId : code.Trim();
+            DisplayName = displayName.Trim();
+            Subtitle = subtitle != null ? subtitle.Trim() : string.Empty;
+            SceneName = sceneName != null ? sceneName.Trim() : string.Empty;
+            TravelMode = travelMode;
+            IsPlayableInBuild = isPlayableInBuild;
+            RiskLevel = Math.Clamp(riskLevel, 1, 5);
+            RiskLabel = riskLabel != null ? riskLabel.Trim() : string.Empty;
+            RaidTempoLabel = raidTempoLabel != null ? raidTempoLabel.Trim() : string.Empty;
+            RaidDurationSeconds = Math.Max(60, raidDurationSeconds);
+            LootFocus = lootFocus != null ? lootFocus.Trim() : string.Empty;
+            ExfilSummary = exfilSummary != null ? exfilSummary.Trim() : string.Empty;
+            Description = description != null ? description.Trim() : string.Empty;
+            MapX = Math.Clamp(mapX, 0f, 1f);
+            MapY = Math.Clamp(mapY, 0f, 1f);
+        }
+    }
+
+    /// <summary>
+    /// Deterministic result of evaluating whether a player can deploy into a sector.
+    /// </summary>
+    public sealed class SectorDeployCheck
+    {
+        public const string CodeOk = "OK";
+        public const string CodeSectorNotFound = "SECTOR_NOT_FOUND";
+        public const string CodeInfectedInHub = "INFECTED_IN_HUB";
+        public const string CodeVehicleRequired = "VEHICLE_REQUIRED";
+        public const string CodeNotPlayableInBuild = "NOT_PLAYABLE_IN_BUILD";
+
+        public bool CanDeploy { get; }
+        public string ReasonCode { get; }
+        public string ReasonMessageDe { get; }
+
+        public SectorDeployCheck(bool canDeploy, string reasonCode, string reasonMessageDe)
+        {
+            CanDeploy = canDeploy;
+            ReasonCode = reasonCode ?? string.Empty;
+            ReasonMessageDe = reasonMessageDe ?? string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// Text-first catalog of all deployment sectors around the Civil Defense Bunker.
+    /// Pure C#, zero UnityEngine dependencies.
+    /// </summary>
+    public sealed class SectorCatalogConfig
+    {
+        public const string DefaultHomeBaseName = "ZIVILSCHUTZ-BUNKER 04";
+        public const float DefaultHomeBaseMapX = 0.085f;
+        public const float DefaultHomeBaseMapY = 0.50f;
+
+        public string HomeBaseName { get; }
+        public float HomeBaseMapX { get; }
+        public float HomeBaseMapY { get; }
+        public List<SectorDefinition> Sectors { get; }
+
+        public SectorCatalogConfig(
+            string homeBaseName,
+            float homeBaseMapX,
+            float homeBaseMapY,
+            IReadOnlyList<SectorDefinition> sectors)
+        {
+            if (sectors == null || sectors.Count == 0)
+            {
+                throw new ArgumentException("Sector catalog must contain at least one sector.", nameof(sectors));
+            }
+
+            HomeBaseName = string.IsNullOrWhiteSpace(homeBaseName) ? DefaultHomeBaseName : homeBaseName.Trim();
+            HomeBaseMapX = Math.Clamp(homeBaseMapX, 0f, 1f);
+            HomeBaseMapY = Math.Clamp(homeBaseMapY, 0f, 1f);
+
+            var uniqueIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            Sectors = new List<SectorDefinition>(sectors.Count);
+            for (int i = 0; i < sectors.Count; i++)
+            {
+                SectorDefinition sector = sectors[i];
+                if (sector == null)
+                {
+                    continue;
+                }
+
+                if (!uniqueIds.Add(sector.SectorId))
+                {
+                    throw new ArgumentException($"Duplicate sector id '{sector.SectorId}'.", nameof(sectors));
+                }
+
+                Sectors.Add(sector);
+            }
+
+            if (Sectors.Count == 0)
+            {
+                throw new ArgumentException("Sector catalog must contain at least one valid sector.", nameof(sectors));
+            }
+        }
+
+        public SectorDefinition FindById(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                return null;
+            }
+
+            string trimmed = id.Trim();
+            for (int i = 0; i < Sectors.Count; i++)
+            {
+                if (string.Equals(Sectors[i].SectorId, trimmed, StringComparison.OrdinalIgnoreCase))
+                {
+                    return Sectors[i];
+                }
+            }
+
+            return null;
+        }
+
+        public SectorDeployCheck EvaluateDeployment(string sectorId, ProfileSaveRecord profile, bool isInfectedInHub)
+        {
+            SectorDefinition sector = FindById(sectorId);
+            if (sector == null)
+            {
+                return new SectorDeployCheck(
+                    canDeploy: false,
+                    reasonCode: SectorDeployCheck.CodeSectorNotFound,
+                    reasonMessageDe: "Unbekannter Sektor ausgewählt.");
+            }
+
+            if (isInfectedInHub)
+            {
+                return new SectorDeployCheck(
+                    canDeploy: false,
+                    reasonCode: SectorDeployCheck.CodeInfectedInHub,
+                    reasonMessageDe: "Quarantäne-Sperre aktiv: Infektion muss erst in der Sanitätsstation behandelt werden.");
+            }
+
+            bool hasVehicle = profile != null && profile.VehicleUnlocked;
+            if (sector.TravelMode == SectorTravelMode.Vehicle && !hasVehicle)
+            {
+                return new SectorDeployCheck(
+                    canDeploy: false,
+                    reasonCode: SectorDeployCheck.CodeVehicleRequired,
+                    reasonMessageDe: "Fahrzeug benötigt: Garage im Bunker ausbauen und Einsatzfahrzeug freischalten.");
+            }
+
+            if (!sector.IsPlayableInBuild)
+            {
+                return new SectorDeployCheck(
+                    canDeploy: false,
+                    reasonCode: SectorDeployCheck.CodeNotPlayableInBuild,
+                    reasonMessageDe: "Sektor befindet sich im Ausbau (Sprint 3) und ist in diesem Build noch gesperrt.");
+            }
+
+            return new SectorDeployCheck(
+                canDeploy: true,
+                reasonCode: SectorDeployCheck.CodeOk,
+                reasonMessageDe: "Einsatzbereit · Sektor freigegeben.");
+        }
+
+        public static SectorCatalogConfig FromData(SectorCatalogConfigData data)
+        {
+            if (data == null)
+            {
+                throw new ArgumentNullException(nameof(data));
+            }
+
+            var list = new List<SectorDefinition>();
+            if (data.sectors != null)
+            {
+                for (int i = 0; i < data.sectors.Count; i++)
+                {
+                    SectorDefinitionData raw = data.sectors[i];
+                    if (raw == null)
+                    {
+                        continue;
+                    }
+
+                    if (!Enum.TryParse(raw.travelMode, ignoreCase: true, out SectorTravelMode travelMode))
+                    {
+                        throw new ArgumentException($"Unknown sector travelMode '{raw.travelMode}' for sector '{raw.sectorId}'.");
+                    }
+
+                    list.Add(new SectorDefinition(
+                        raw.sectorId,
+                        raw.code,
+                        raw.displayName,
+                        raw.subtitle,
+                        raw.sceneName,
+                        travelMode,
+                        raw.isPlayableInBuild,
+                        raw.riskLevel,
+                        raw.riskLabel,
+                        raw.raidTempoLabel,
+                        raw.raidDurationSeconds,
+                        raw.lootFocus,
+                        raw.exfilSummary,
+                        raw.description,
+                        raw.mapX,
+                        raw.mapY));
+                }
+            }
+
+            return new SectorCatalogConfig(
+                data.homeBaseName,
+                data.homeBaseMapX,
+                data.homeBaseMapY,
+                list);
+        }
+
+        public static SectorCatalogConfig FromJson(string json)
+        {
+            if (!TryFromJson(json, out SectorCatalogConfig config, out string error))
+            {
+                throw new FormatException(error);
+            }
+
+            return config;
+        }
+
+        public static bool TryFromJson(string json, out SectorCatalogConfig config, out string error)
+        {
+            config = null;
+            error = string.Empty;
+
+            if (!SimpleJsonCodec.TryParseObject(json, out Dictionary<string, object> root, out string parseError))
+            {
+                error = "Invalid sectors JSON: " + parseError;
+                return false;
+            }
+
+            if (!SimpleJsonCodec.TryGetArray(root, "sectors", out List<object> rawSectors) || rawSectors.Count == 0)
+            {
+                error = "sectors JSON must contain a non-empty 'sectors' array.";
+                return false;
+            }
+
+            var data = new SectorCatalogConfigData
+            {
+                homeBaseName = SimpleJsonCodec.TryGetString(root, "homeBaseName", out string baseName) ? baseName : DefaultHomeBaseName,
+                homeBaseMapX = SimpleJsonCodec.TryGetFloat(root, "homeBaseMapX", out float baseX) ? baseX : DefaultHomeBaseMapX,
+                homeBaseMapY = SimpleJsonCodec.TryGetFloat(root, "homeBaseMapY", out float baseY) ? baseY : DefaultHomeBaseMapY,
+                sectors = new List<SectorDefinitionData>(rawSectors.Count)
+            };
+
+            for (int i = 0; i < rawSectors.Count; i++)
+            {
+                if (!(rawSectors[i] is Dictionary<string, object> obj))
+                {
+                    error = $"Sector entry at index {i} is not a JSON object.";
+                    return false;
+                }
+
+                var item = new SectorDefinitionData
+                {
+                    sectorId = SimpleJsonCodec.TryGetString(obj, "sectorId", out string id) ? id : string.Empty,
+                    code = SimpleJsonCodec.TryGetString(obj, "code", out string code) ? code : string.Empty,
+                    displayName = SimpleJsonCodec.TryGetString(obj, "displayName", out string displayName) ? displayName : string.Empty,
+                    subtitle = SimpleJsonCodec.TryGetString(obj, "subtitle", out string subtitle) ? subtitle : string.Empty,
+                    sceneName = SimpleJsonCodec.TryGetString(obj, "sceneName", out string sceneName) ? sceneName : string.Empty,
+                    travelMode = SimpleJsonCodec.TryGetString(obj, "travelMode", out string travelMode) ? travelMode : "Foot",
+                    isPlayableInBuild = SimpleJsonCodec.TryGetBool(obj, "isPlayableInBuild", out bool playable) && playable,
+                    riskLevel = SimpleJsonCodec.TryGetInt(obj, "riskLevel", out int riskLevel) ? riskLevel : 1,
+                    riskLabel = SimpleJsonCodec.TryGetString(obj, "riskLabel", out string riskLabel) ? riskLabel : string.Empty,
+                    raidTempoLabel = SimpleJsonCodec.TryGetString(obj, "raidTempoLabel", out string tempo) ? tempo : string.Empty,
+                    raidDurationSeconds = SimpleJsonCodec.TryGetInt(obj, "raidDurationSeconds", out int duration) ? duration : 480,
+                    lootFocus = SimpleJsonCodec.TryGetString(obj, "lootFocus", out string loot) ? loot : string.Empty,
+                    exfilSummary = SimpleJsonCodec.TryGetString(obj, "exfilSummary", out string exfil) ? exfil : string.Empty,
+                    description = SimpleJsonCodec.TryGetString(obj, "description", out string desc) ? desc : string.Empty,
+                    mapX = SimpleJsonCodec.TryGetFloat(obj, "mapX", out float mapX) ? mapX : 0.5f,
+                    mapY = SimpleJsonCodec.TryGetFloat(obj, "mapY", out float mapY) ? mapY : 0.5f
+                };
+
+                data.sectors.Add(item);
+            }
+
+            try
+            {
+                config = FromData(data);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        public static SectorCatalogConfig Default()
+        {
+            var data = new SectorCatalogConfigData
+            {
+                homeBaseName = DefaultHomeBaseName,
+                homeBaseMapX = DefaultHomeBaseMapX,
+                homeBaseMapY = DefaultHomeBaseMapY,
+                sectors = new List<SectorDefinitionData>
+                {
+                    new SectorDefinitionData
+                    {
+                        sectorId = "sector_01_lindenstrasse",
+                        code = "SEKTOR 01",
+                        displayName = "Lindenstraße",
+                        subtitle = "Wohnviertel, Reihenhäuser & Eck-Apotheke",
+                        sceneName = "Map01_Lindenstrasse",
+                        travelMode = "Foot",
+                        isPlayableInBuild = true,
+                        riskLevel = 2,
+                        riskLabel = "NIEDRIG–MITTEL",
+                        raidTempoLabel = "Entspannt (8:00 Min)",
+                        raidDurationSeconds = 480,
+                        lootFocus = "Vorräte, Basis-Medizin, Kleinteile",
+                        exfilSummary = "Nordrand (Ruhig · 7s) · Kreuzung Süd (Laut/Alarm · 9s)",
+                        description = "Verlassene Vorstadt-Wohnstraße direkt östlich des Bunkers. Gute Sichtachsen, moderate Infizierten-Dichte und solide Grundversorgung aus der Eck-Apotheke.",
+                        mapX = 0.26f,
+                        mapY = 0.54f
+                    },
+                    new SectorDefinitionData
+                    {
+                        sectorId = "sector_02_altstadt",
+                        code = "SEKTOR 02",
+                        displayName = "Altstadt-Markt & Schule",
+                        subtitle = "Enger Ortskern, Marktplatz & Turnhalle",
+                        sceneName = "Map02_Altstadt",
+                        travelMode = "Foot",
+                        isPlayableInBuild = false,
+                        riskLevel = 3,
+                        riskLabel = "MITTEL",
+                        raidTempoLabel = "Ausgewogen (10:00 Min)",
+                        raidDurationSeconds = 600,
+                        lootFocus = "Elektronik, Werkzeuge, Konserven",
+                        exfilSummary = "Schulhof West (Ruhig · 8s) · Marktbrunnen (Laut/Alarm · 10s)",
+                        description = "Dicht bebauter Altstadtkern mit engen Gassen und verschanzter Grundschule. Hohe Gefahr durch Runner auf kurzen Distanzen, aber lohnende Vorratslager.",
+                        mapX = 0.43f,
+                        mapY = 0.31f
+                    },
+                    new SectorDefinitionData
+                    {
+                        sectorId = "sector_03_klaerwerk",
+                        code = "SEKTOR 03",
+                        displayName = "Klärwerk & Kleingärten",
+                        subtitle = "Flussufer, Becken-Anlage & Parzellen",
+                        sceneName = "Map03_Klaerwerk",
+                        travelMode = "Foot",
+                        isPlayableInBuild = false,
+                        riskLevel = 3,
+                        riskLabel = "MITTEL–HOCH",
+                        raidTempoLabel = "Taktisch (10:00 Min)",
+                        raidDurationSeconds = 600,
+                        lootFocus = "Ersatzteile, Chemikalien, Werkbank-Material",
+                        exfilSummary = "Uferpfad Süd (Ruhig · 8s) · Schleusenbrücke (Laut/Alarm · 10s)",
+                        description = "Verwucherte Kleingärten am Fluss und ein stillgelegtes Klärwerk vor der Sperrlinie. Unübersichtliches Gelände mit wichtigen Teilen für Bunker und Garage.",
+                        mapX = 0.50f,
+                        mapY = 0.81f
+                    },
+                    new SectorDefinitionData
+                    {
+                        sectorId = "sector_04_klinik",
+                        code = "SEKTOR 04",
+                        displayName = "St. Elisabeth Klinik & Gewerbe",
+                        subtitle = "Krankenhaus-Komplex & Gewerbepark Ost",
+                        sceneName = "Map04_Klinik",
+                        travelMode = "Vehicle",
+                        isPlayableInBuild = false,
+                        riskLevel = 4,
+                        riskLabel = "HOCH",
+                        raidTempoLabel = "Straff (12:00 Min)",
+                        raidDurationSeconds = 720,
+                        lootFocus = "Gegenmittel, Chirurgie-Medkits, Labor-Proben",
+                        exfilSummary = "Laderampe Nord (Fahrzeug · 9s) · Helipad (Laut/Alarm · 12s)",
+                        description = "Jenseits des Quarantäne-Flusses liegt der abgeriegelte Klinik-Komplex. Extrem wertvolle medizinische Bestände, aber dichte Infizierten-Schwärme in den Fluren.",
+                        mapX = 0.79f,
+                        mapY = 0.27f
+                    },
+                    new SectorDefinitionData
+                    {
+                        sectorId = "sector_05_bahnhof",
+                        code = "SEKTOR 05",
+                        displayName = "Güterbahnhof & Sperr-Checkpoint",
+                        subtitle = "Gleisfeld, Rangierhallen & Militär-Posten",
+                        sceneName = "Map05_Bahnhof",
+                        travelMode = "Vehicle",
+                        isPlayableInBuild = false,
+                        riskLevel = 4,
+                        riskLabel = "SEHR HOCH",
+                        raidTempoLabel = "Hochdruck (12:00 Min)",
+                        raidDurationSeconds = 720,
+                        lootFocus = "Schusswaffen, 9mm-Munition, Schutzwesten",
+                        exfilSummary = "Rangiergleis Ost (Fahrzeug · 10s) · Checkpoint-Tor (Laut/Alarm · 12s)",
+                        description = "Aufgegebener Evakuierungs-Checkpoint direkt am Güterbahnhof. Zwischen Waggons und Sandsack-Stellungen lagern taktische Ausrüstung und Munitionskisten.",
+                        mapX = 0.69f,
+                        mapY = 0.51f
+                    },
+                    new SectorDefinitionData
+                    {
+                        sectorId = "sector_06_chemiepark",
+                        code = "SEKTOR 06",
+                        displayName = "Chemiepark & B54",
+                        subtitle = "Industrie-Silos, Rohrbrücken & Fernstraße",
+                        sceneName = "Map06_Chemiepark",
+                        travelMode = "Vehicle",
+                        isPlayableInBuild = false,
+                        riskLevel = 5,
+                        riskLabel = "EXTREM",
+                        raidTempoLabel = "Brutal (15:00 Min)",
+                        raidDurationSeconds = 900,
+                        lootFocus = "High-End-Technik, Serum-Reagenzien, Fahrzeug-Upgrades",
+                        exfilSummary = "Fernstraße B54 (Fahrzeug · 11s) · Werkstor Süd (Laut/Alarm · 14s)",
+                        description = "Tiefe Sperrzone im Industriegebiet an der B54. Maximales Risiko durch aggressive Infizierten-Wellen, aber unverzichtbare Komponenten für Endspiel-Upgrades.",
+                        mapX = 0.83f,
+                        mapY = 0.71f
+                    }
+                }
+            };
+
+            return FromData(data);
+        }
+    }
+}

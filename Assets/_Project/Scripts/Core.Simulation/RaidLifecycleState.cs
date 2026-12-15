@@ -128,7 +128,7 @@ namespace ZSE.Core.Simulation
         public int RaidsExtracted { get; private set; }
         public int RaidsDied { get; private set; }
         public bool IsInfectedInHub { get; private set; }
-        public int SecureContainerCapacity { get; }
+        public int SecureContainerCapacity { get; private set; }
         public InventoryContainer Stash { get; }
 
         public PlayerProfileState(ItemsAndLoadoutsConfig config)
@@ -199,6 +199,56 @@ namespace ZSE.Core.Simulation
                 RaidsDied++;
             }
         }
+
+        public void RestoreFromSave(
+            int credits,
+            int xp,
+            int raidsCompleted,
+            int raidsExtracted,
+            int raidsDied,
+            bool isInfectedInHub,
+            int secureContainerCapacity,
+            IReadOnlyList<ItemStack> stash)
+        {
+            Credits = Math.Max(0, credits);
+            Xp = Math.Max(0, xp);
+            RaidsCompleted = Math.Max(0, raidsCompleted);
+            RaidsExtracted = Math.Max(0, raidsExtracted);
+            RaidsDied = Math.Max(0, raidsDied);
+            IsInfectedInHub = isInfectedInHub;
+            SecureContainerCapacity = Math.Max(1, secureContainerCapacity);
+
+            Stash.Clear();
+            if (stash != null)
+            {
+                for (int i = 0; i < stash.Count; i++)
+                {
+                    ItemStack stack = stash[i];
+                    if (!string.IsNullOrWhiteSpace(stack.ItemId) && stack.Quantity > 0)
+                    {
+                        Stash.TryAdd(stack.ItemId, stack.Quantity);
+                    }
+                }
+            }
+        }
+
+        public void RestoreFromSave(ProfileSaveRecord record)
+        {
+            if (record == null)
+            {
+                throw new ArgumentNullException(nameof(record));
+            }
+
+            RestoreFromSave(
+                record.Credits,
+                record.Xp,
+                record.RaidsCompleted,
+                record.RaidsExtracted,
+                record.RaidsDied,
+                record.IsInfectedInHub,
+                record.SecureContainerCapacity,
+                record.Stash);
+        }
     }
 
     public sealed class RaidSummarySnapshot
@@ -267,6 +317,20 @@ namespace ZSE.Core.Simulation
             CurrentRaid = null;
             LastSummary = null;
             RaidCounter = 0;
+        }
+
+        public void LoadProfileState(ProfileSaveRecord record)
+        {
+            if (record == null)
+            {
+                throw new ArgumentNullException(nameof(record));
+            }
+
+            Profile.RestoreFromSave(record);
+            Phase = GameLoopPhase.Hub;
+            CurrentRaid = null;
+            LastSummary = null;
+            RaidCounter = Math.Max(0, record.RaidsCompleted);
         }
 
         public bool TryStartRaid(LoadoutSelection selection)
