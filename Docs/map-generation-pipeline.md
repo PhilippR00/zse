@@ -188,3 +188,19 @@ Wenn eine neue Map (oder der Ausbau von `Map01_Lindenstrasse`) gestartet werden 
 > **Auftrag:** Arbeite im Repo `C:\Atlas\code\zse` strikt nach `Docs/map-generation-pipeline.md` und `GEMINI.md`.
 > 1. Falls das Pilot-Gate (Phase 0) noch nicht abgeschlossen ist, baue zuerst das 2 m-Grundkit + `validate_floorplan.py` + `WorldCompilerEditor.cs` an einem begehbaren Pilot-Gebäude und verifiziere NavMesh, Nacht-Lichtdichtheit und Tests.
 > 2. Starte anschließend **Phase 1** für `<SEKTOR_NAME>` (Zielgröße `<600/800/1000>m`), erstelle `world_master.json`, Heightmap/Splatmap, Validierungsbericht, Python-Koordinatenkarte und Nano-Banana-Taktikkarte — und **stoppe an Freigabe-Gate 1** für mein Feedback.
+
+---
+
+## 6. Verifizierte Technik-Gotchas (aus Phase 0 · 2026-12-15)
+
+Diese Erkenntnisse aus dem Linden-Apotheke-Pilot-Gate sind verbindlicher Standard für alle künftigen Sektoren:
+
+- **NavMesh-Innenräume & Türen:** Bei Unitys Standard-`AgentRadius = 0,50 m` blockieren 16,7 cm-Standard-Voxel Türen unter ~1,35 m (`PathPartial`). Verbindlicher ZSE-Standard: **Türöffnung ≥ 1,52 m Breite × 2,38 m Höhe**, `NavMeshSurface.overrideVoxelSize = true; voxelSize = 0.08f`, Treppen-Steigung ≤ 35° (6 m Lauf bei 3,5 m Geschosshöhe = **30,3°**) mit glattem Rampen-`BoxCollider`.
+- **Blender-5.0 → Unity-FBX Achsen (`axis_forward='-Z', axis_up='Y', bake_space_transform=True`):** Blender `+X` → Unity `-X`, Blender `+Y` → Unity **`-Z`**, Blender `+Z` → Unity `+Y`.
+  - Wandmodule: Außenseite auf Blender `+Y` → in Unity `S=0°, W=90°, N=180°, E=270°`.
+  - Möbel/Regale: Rückwand auf Blender `+Y` → offene Vorderseite zeigt in Unity immer auf **`+Z` (`transform.forward`)**.
+  - Türblätter: Scharnier am Origin `(0,0,0)`, Blatt entlang Blender `-X` → liegt in Unity sauber entlang `+X` im Rahmen.
+- **Mehrstock-Isolierung & Sockel:** Gebäude-Root immer `+0,04 m` über Terrain/Asphalt anheben (verhindert EG-Boden-Z-Fighting); `LootContainerInteractable` prüft vertikale Distanz (`|Δy| ≤ 2,2 m`); PlayMode-Test prüft automatisch auf 0 Bounding-Box-Überschneidungen zwischen Loot-Kisten und Innen-Props.
+- **Unity 6.7 LTS (`6000.7.0f1`) API-Hinweise:** `Object.GetInstanceID()` ist entfernt (`CS0619` → `GetEntityId()` / `Guid.NewGuid().GetHashCode()`); `StaticEditorFlags.OccluderStatic`/`OccludeeStatic` sind deprecated (`CS0618` → `BatchingStatic | ReflectionProbeStatic`).
+- **Windows-CLI-Daemon für Unity:** `unity open` in einer kurzlebigen Shell wird vom Windows Job Object beim Shell-Ende beendet — für mehrschrittige `unity command`-Sessions über einen Keepalive-Daemon starten.
+
