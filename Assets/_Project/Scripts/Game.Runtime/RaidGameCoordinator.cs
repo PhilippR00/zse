@@ -16,6 +16,7 @@ namespace ZSE.Game.Runtime
     {
         [SerializeField] private TextAsset _itemsAndLoadoutsJson;
         [SerializeField] private TextAsset _infectionConfigJson;
+        [SerializeField] private TextAsset _extractionConfigJson;
         [SerializeField] private HubOverlayController _hubOverlay;
         [SerializeField] private RaidHudController _raidHud;
         [SerializeField] private ThirdPersonCapsuleController _playerController;
@@ -26,17 +27,20 @@ namespace ZSE.Game.Runtime
 
         private HubRaidSession _session;
         private InfectionState _infection;
+        private RaidExtractionState _extraction;
         private NoiseEventBus _noiseBus;
         private double _currentRaidElapsedSeconds;
         private int _currentRaidKills;
         private bool _bootstrapHudHidden;
         private ZombieEnemyController[] _zombies = Array.Empty<ZombieEnemyController>();
         private LootContainerInteractable[] _lootContainers = Array.Empty<LootContainerInteractable>();
+        private ExtractionZoneBehaviour[] _extractionZones = Array.Empty<ExtractionZoneBehaviour>();
         private string _toastMessage = string.Empty;
         private float _toastRemainingSeconds;
 
         public HubRaidSession Session => _session;
         public InfectionState Infection => _infection;
+        public RaidExtractionState Extraction => _extraction;
         public NoiseEventBus NoiseBus => _noiseBus;
         public PlayerCombatBridge CombatBridge => _combatBridge;
         public GameLoopPhase CurrentPhase => _session != null ? _session.Phase : GameLoopPhase.Hub;
@@ -62,6 +66,8 @@ namespace ZSE.Game.Runtime
             InfectionConfig infectionCfg = JsonConfigLoader.LoadInfection(_infectionConfigJson);
             _infection = new InfectionState(infectionCfg);
             _hubTreatmentCostCredits = infectionCfg.HubTreatmentCostCredits;
+            ExtractionConfig extractionCfg = JsonConfigLoader.LoadExtraction(_extractionConfigJson);
+            _extraction = new RaidExtractionState(extractionCfg);
             _noiseBus = new NoiseEventBus();
         }
 
@@ -129,6 +135,11 @@ namespace ZSE.Game.Runtime
                     return;
                 }
 
+                if (TickExtractionAndRaidTimer(Time.deltaTime) != RaidTimerUpdateResult.Running)
+                {
+                    return;
+                }
+
                 HandleInteractionInput();
                 RefreshRaidHud();
             }
@@ -174,6 +185,7 @@ namespace ZSE.Game.Runtime
             _toastRemainingSeconds = 0f;
             _noiseBus.Clear();
             _infection?.ResetForRaid();
+            _extraction?.ResetForRaid();
 
             RefreshSceneCaches();
             ResetPlayerToSpawn();
@@ -284,6 +296,39 @@ namespace ZSE.Game.Runtime
             }
 
             return false;
+        }
+
+        public RaidTimerUpdateResult TickExtractionAndRaidTimer(double deltaSeconds)
+        {
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid || _extraction == null)
+            {
+                return RaidTimerUpdateResult.Running;
+            }
+
+            ExtractionZoneBehaviour activeZone = _playerController != null
+                ? FindActiveExtractionZone(_playerController.transform.position)
+                : null;
+
+            ExtractionZoneType? insideType = activeZone != null ? activeZone.ZoneType : (ExtractionZoneType?)null;
+            SimVector3 zonePos = activeZone != null
+                ? new SimVector3(activeZone.transform.position.x, activeZone.transform.position.y, activeZone.transform.position.z)
+                : SimVector3.Zero;
+
+            double simClock = _combatBridge != null && _combatBridge.CombatState != null
+                ? _combatBridge.CombatState.ElapsedTimeSeconds
+                : _currentRaidElapsedSeconds;
+
+            RaidTimerUpdateResult result = _extraction.Tick(deltaSeconds, insideType, zonePos, _noiseBus, simClock);
+            if (result == RaidTimerUpdateResult.ExpiredMia)
+            {
+                RequestCompleteDeath(RaidOutcome.DiedMia);
+            }
+            else if (result == RaidTimerUpdateResult.Extracted)
+            {
+                RequestCompleteExtraction();
+            }
+
+            return result;
         }
 
         public void RecordKill()
@@ -416,10 +461,25 @@ namespace ZSE.Game.Runtime
             return best;
         }
 
+        private ExtractionZoneBehaviour FindActiveExtractionZone(Vector3 playerPos)
+        {
+            for (int i = 0; i < _extractionZones.Length; i++)
+            {
+                ExtractionZoneBehaviour zone = _extractionZones[i];
+                if (zone != null && zone.ContainsPositionXZ(playerPos))
+                {
+                    return zone;
+                }
+            }
+
+            return null;
+        }
+
         private void RefreshSceneCaches()
         {
             _zombies = FindObjectsByType<ZombieEnemyController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             _lootContainers = FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            _extractionZones = FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         }
 
         private void ResetArenaEntities()
@@ -510,11 +570,14 @@ namespace ZSE.Game.Runtime
                 ? _session.CurrentRaid.GetTotalCount(_session.Config.AntidoteItemId)
                 : 0;
 
+            double timerDisplay = _extraction != null ? _extraction.RaidRemainingSeconds : _currentRaidElapsedSeconds;
+            bool timerCritical = _extraction != null && _extraction.IsRaidTimerCritical;
+
             _raidHud.ApplyCombatState(
                 _combatBridge != null ? _combatBridge.CombatState : null,
                 antidotes,
-                _currentRaidElapsedSeconds,
-                timerCritical: false);
+                timerDisplay,
+                timerCritical);
 
             if (_infection != null)
             {
@@ -523,6 +586,16 @@ namespace ZSE.Game.Runtime
                     _infection.RemainingSeconds,
                     antidotes,
                     _infection.Stage == InfectionStage.InfectedCritical);
+            }
+
+            if (_extraction != null)
+            {
+                _raidHud.SetExtractionBanner(
+                    _extraction.IsExtracting,
+                    _extraction.ActiveZone != null ? _extraction.ActiveZone.DisplayName : string.Empty,
+                    _extraction.ActiveZone != null && _extraction.ActiveZone.EmitsAlarmNoise,
+                    _extraction.ExtractionProgress01,
+                    _extraction.ExtractionRemainingSeconds);
             }
 
             string prompt = _toastMessage;

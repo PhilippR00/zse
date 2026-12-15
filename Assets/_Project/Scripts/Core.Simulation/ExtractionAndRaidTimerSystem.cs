@@ -1,0 +1,269 @@
+using System;
+
+namespace ZSE.Core.Simulation
+{
+    public enum ExtractionZoneType
+    {
+        QuietEdge = 0,
+        LoudEarly = 1
+    }
+
+    public enum RaidTimerUpdateResult
+    {
+        Running = 0,
+        ExpiredMia = 1,
+        Extracted = 2
+    }
+
+    [Serializable]
+    public sealed class ExtractionZoneConfigData
+    {
+        public string zoneId = "exfil_quiet_north";
+        public string displayName = "RUHIGE EXTRAKTION";
+        public string zoneType = "QuietEdge";
+        public double countdownSeconds = 7.0;
+        public float zoneRadiusMeters = 3.5f;
+        public float alarmNoiseRadiusMeters = 0.0f;
+        public float alarmNoiseIntensity = 0.0f;
+        public double alarmPulseIntervalSeconds = 0.0;
+    }
+
+    [Serializable]
+    public sealed class ExtractionConfigData
+    {
+        public double raidDurationSeconds = 480.0;
+        public double raidTimerCriticalSeconds = 60.0;
+        public ExtractionZoneConfigData quietExtraction = new ExtractionZoneConfigData();
+        public ExtractionZoneConfigData loudExtraction = new ExtractionZoneConfigData
+        {
+            zoneId = "exfil_loud_mid",
+            displayName = "LAUTE KURZ-EXTRAKTION · ALARM!",
+            zoneType = "LoudEarly",
+            countdownSeconds = 9.0,
+            zoneRadiusMeters = 3.5f,
+            alarmNoiseRadiusMeters = 42.0f,
+            alarmNoiseIntensity = 1.0f,
+            alarmPulseIntervalSeconds = 2.5
+        };
+    }
+
+    public sealed class ExtractionZoneConfig
+    {
+        public string ZoneId { get; }
+        public string DisplayName { get; }
+        public ExtractionZoneType ZoneType { get; }
+        public double CountdownSeconds { get; }
+        public float ZoneRadiusMeters { get; }
+        public float AlarmNoiseRadiusMeters { get; }
+        public float AlarmNoiseIntensity { get; }
+        public double AlarmPulseIntervalSeconds { get; }
+        public bool EmitsAlarmNoise => ZoneType == ExtractionZoneType.LoudEarly && AlarmNoiseRadiusMeters > 0f;
+
+        private ExtractionZoneConfig(ExtractionZoneConfigData data, ExtractionZoneType fallbackType)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            if (data.countdownSeconds <= 0.0) throw new ArgumentOutOfRangeException(nameof(data.countdownSeconds));
+            if (data.zoneRadiusMeters <= 0f) throw new ArgumentOutOfRangeException(nameof(data.zoneRadiusMeters));
+
+            ZoneId = string.IsNullOrWhiteSpace(data.zoneId) ? fallbackType.ToString() : data.zoneId.Trim();
+            DisplayName = string.IsNullOrWhiteSpace(data.displayName) ? ZoneId : data.displayName.Trim();
+            ZoneType = Enum.TryParse(data.zoneType, ignoreCase: true, out ExtractionZoneType parsed) ? parsed : fallbackType;
+            CountdownSeconds = data.countdownSeconds;
+            ZoneRadiusMeters = data.zoneRadiusMeters;
+            AlarmNoiseRadiusMeters = Math.Max(0f, data.alarmNoiseRadiusMeters);
+            AlarmNoiseIntensity = Math.Clamp(data.alarmNoiseIntensity, 0f, 1f);
+            AlarmPulseIntervalSeconds = Math.Max(0.0, data.alarmPulseIntervalSeconds);
+        }
+
+        public static ExtractionZoneConfig FromData(ExtractionZoneConfigData data, ExtractionZoneType fallback) =>
+            new ExtractionZoneConfig(data, fallback);
+    }
+
+    public sealed class ExtractionConfig
+    {
+        public double RaidDurationSeconds { get; }
+        public double RaidTimerCriticalSeconds { get; }
+        public ExtractionZoneConfig QuietExtraction { get; }
+        public ExtractionZoneConfig LoudExtraction { get; }
+
+        private ExtractionConfig(ExtractionConfigData data)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            if (data.raidDurationSeconds <= 0.0) throw new ArgumentOutOfRangeException(nameof(data.raidDurationSeconds));
+            if (data.raidTimerCriticalSeconds < 0.0 || data.raidTimerCriticalSeconds >= data.raidDurationSeconds)
+            {
+                throw new ArgumentOutOfRangeException(nameof(data.raidTimerCriticalSeconds));
+            }
+
+            RaidDurationSeconds = data.raidDurationSeconds;
+            RaidTimerCriticalSeconds = data.raidTimerCriticalSeconds;
+            QuietExtraction = ExtractionZoneConfig.FromData(data.quietExtraction, ExtractionZoneType.QuietEdge);
+            LoudExtraction = ExtractionZoneConfig.FromData(data.loudExtraction, ExtractionZoneType.LoudEarly);
+        }
+
+        public ExtractionZoneConfig GetZone(ExtractionZoneType type) =>
+            type == ExtractionZoneType.LoudEarly ? LoudExtraction : QuietExtraction;
+
+        public static ExtractionConfig FromData(ExtractionConfigData data) => new ExtractionConfig(data);
+        public static ExtractionConfig Default() => new ExtractionConfig(new ExtractionConfigData());
+    }
+
+    /// <summary>
+    /// Deterministic Raid-Timer and Mixed Extraction state machine (Quiet Edge Exfil vs. Loud Early Exfil).
+    /// Handles zone entry/exit abort, recurring loud alarm noise events, and MIA expiry.
+    /// </summary>
+    public sealed class RaidExtractionState
+    {
+        private double _alarmPulseCooldown;
+        private long _tickCounter;
+
+        public ExtractionConfig Config { get; }
+        public double RaidElapsedSeconds { get; private set; }
+        public double RaidRemainingSeconds => Math.Max(0.0, Config.RaidDurationSeconds - RaidElapsedSeconds);
+        public bool IsRaidTimerCritical => RaidRemainingSeconds <= Config.RaidTimerCriticalSeconds;
+        public bool IsRaidExpiredMia { get; private set; }
+
+        public bool IsExtracting { get; private set; }
+        public ExtractionZoneConfig ActiveZone { get; private set; }
+        public SimVector3 ActiveZonePosition { get; private set; }
+        public double ExtractionElapsedSeconds { get; private set; }
+        public double ExtractionRemainingSeconds => ActiveZone != null
+            ? Math.Max(0.0, ActiveZone.CountdownSeconds - ExtractionElapsedSeconds)
+            : 0.0;
+        public float ExtractionProgress01 => ActiveZone != null && ActiveZone.CountdownSeconds > 0.0
+            ? (float)Math.Clamp(ExtractionElapsedSeconds / ActiveZone.CountdownSeconds, 0.0, 1.0)
+            : 0f;
+        public bool HasCompletedExtraction { get; private set; }
+        public int AlarmPulsesEmitted { get; private set; }
+
+        public RaidExtractionState(ExtractionConfig config)
+        {
+            Config = config ?? throw new ArgumentNullException(nameof(config));
+            ResetForRaid();
+        }
+
+        public void ResetForRaid()
+        {
+            RaidElapsedSeconds = 0.0;
+            IsRaidExpiredMia = false;
+            IsExtracting = false;
+            ActiveZone = null;
+            ActiveZonePosition = SimVector3.Zero;
+            ExtractionElapsedSeconds = 0.0;
+            HasCompletedExtraction = false;
+            AlarmPulsesEmitted = 0;
+            _alarmPulseCooldown = 0.0;
+            _tickCounter = 0;
+        }
+
+        public RaidTimerUpdateResult Tick(
+            double deltaSeconds,
+            ExtractionZoneType? playerInsideZoneType,
+            SimVector3 activeZoneWorldPosition,
+            NoiseEventBus noiseBus,
+            double noiseTimestampSeconds)
+        {
+            if (IsRaidExpiredMia)
+            {
+                return RaidTimerUpdateResult.ExpiredMia;
+            }
+
+            if (HasCompletedExtraction)
+            {
+                return RaidTimerUpdateResult.Extracted;
+            }
+
+            if (double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds) || deltaSeconds <= 0.0)
+            {
+                return RaidTimerUpdateResult.Running;
+            }
+
+            _tickCounter++;
+            RaidElapsedSeconds += deltaSeconds;
+
+            if (RaidElapsedSeconds >= Config.RaidDurationSeconds)
+            {
+                RaidElapsedSeconds = Config.RaidDurationSeconds;
+                IsRaidExpiredMia = true;
+                CancelExtraction();
+                return RaidTimerUpdateResult.ExpiredMia;
+            }
+
+            if (!playerInsideZoneType.HasValue)
+            {
+                if (IsExtracting)
+                {
+                    CancelExtraction();
+                }
+
+                return RaidTimerUpdateResult.Running;
+            }
+
+            ExtractionZoneConfig zoneCfg = Config.GetZone(playerInsideZoneType.Value);
+
+            if (!IsExtracting || ActiveZone == null || ActiveZone.ZoneType != zoneCfg.ZoneType)
+            {
+                // Entered a zone: start countdown and fire initial alarm immediately if loud
+                IsExtracting = true;
+                ActiveZone = zoneCfg;
+                ActiveZonePosition = activeZoneWorldPosition;
+                ExtractionElapsedSeconds = 0.0;
+                _alarmPulseCooldown = zoneCfg.AlarmPulseIntervalSeconds;
+
+                if (zoneCfg.EmitsAlarmNoise)
+                {
+                    EmitAlarmPulse(zoneCfg, activeZoneWorldPosition, noiseBus, noiseTimestampSeconds);
+                }
+            }
+            else
+            {
+                ActiveZonePosition = activeZoneWorldPosition;
+                ExtractionElapsedSeconds += deltaSeconds;
+
+                if (zoneCfg.EmitsAlarmNoise && zoneCfg.AlarmPulseIntervalSeconds > 0.0)
+                {
+                    _alarmPulseCooldown -= deltaSeconds;
+                    if (_alarmPulseCooldown <= 0.0)
+                    {
+                        _alarmPulseCooldown += zoneCfg.AlarmPulseIntervalSeconds;
+                        EmitAlarmPulse(zoneCfg, activeZoneWorldPosition, noiseBus, noiseTimestampSeconds);
+                    }
+                }
+            }
+
+            if (ExtractionElapsedSeconds >= zoneCfg.CountdownSeconds)
+            {
+                ExtractionElapsedSeconds = zoneCfg.CountdownSeconds;
+                HasCompletedExtraction = true;
+                IsExtracting = false;
+                return RaidTimerUpdateResult.Extracted;
+            }
+
+            return RaidTimerUpdateResult.Running;
+        }
+
+        public void CancelExtraction()
+        {
+            IsExtracting = false;
+            ActiveZone = null;
+            ExtractionElapsedSeconds = 0.0;
+            _alarmPulseCooldown = 0.0;
+        }
+
+        private void EmitAlarmPulse(
+            ExtractionZoneConfig zoneCfg,
+            SimVector3 position,
+            NoiseEventBus noiseBus,
+            double timestampSeconds)
+        {
+            AlarmPulsesEmitted++;
+            noiseBus?.Emit(
+                position,
+                zoneCfg.AlarmNoiseRadiusMeters,
+                zoneCfg.AlarmNoiseIntensity,
+                NoiseSourceType.LoudExtractionAlarm,
+                timestampSeconds,
+                _tickCounter);
+        }
+    }
+}

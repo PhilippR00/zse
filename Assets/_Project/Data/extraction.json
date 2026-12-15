@@ -1,0 +1,24 @@
+{
+  "raidDurationSeconds": 480.0,
+  "raidTimerCriticalSeconds": 60.0,
+  "quietExtraction": {
+    "zoneId": "exfil_quiet_north",
+    "displayName": "RUHIGE EXTRAKTION (NORDRAND)",
+    "zoneType": "QuietEdge",
+    "countdownSeconds": 7.0,
+    "zoneRadiusMeters": 3.5,
+    "alarmNoiseRadiusMeters": 0.0,
+    "alarmNoiseIntensity": 0.0,
+    "alarmPulseIntervalSeconds": 0.0
+  },
+  "loudExtraction": {
+    "zoneId": "exfil_loud_mid",
+    "displayName": "LAUTE KURZ-EXTRAKTION · ALARM!",
+    "zoneType": "LoudEarly",
+    "countdownSeconds": 9.0,
+    "zoneRadiusMeters": 3.5,
+    "alarmNoiseRadiusMeters": 42.0,
+    "alarmNoiseIntensity": 1.0,
+    "alarmPulseIntervalSeconds": 2.5
+  }
+}

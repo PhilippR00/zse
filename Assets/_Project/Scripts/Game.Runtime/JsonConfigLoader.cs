@@ -84,5 +84,24 @@ namespace ZSE.Game.Runtime
                 return InfectionConfig.Default();
             }
         }
+
+        public static ExtractionConfig LoadExtraction(TextAsset configAsset)
+        {
+            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
+            {
+                return ExtractionConfig.Default();
+            }
+
+            try
+            {
+                ExtractionConfigData data = JsonUtility.FromJson<ExtractionConfigData>(configAsset.text);
+                return data != null ? ExtractionConfig.FromData(data) : ExtractionConfig.Default();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to parse extraction.json; using defaults. {ex.Message}");
+                return ExtractionConfig.Default();
+            }
+        }
     }
 }

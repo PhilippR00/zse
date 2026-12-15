@@ -50,10 +50,11 @@ namespace ZSE.Tests.PlayMode
 
             Assert.That(raidHud.IsHudVisible, Is.True);
 
-            // 1) Test movement with simulated sprint input
+            // 1) Test movement with simulated sprint input (time-based so framerate-independent)
             Vector3 startPos = player.transform.position;
             player.SetSimulatedInput(new Vector2(0f, 1f), sprint: true);
-            for (int i = 0; i < 12; i++)
+            float moveDeadline = Time.realtimeSinceStartup + 0.18f;
+            while (Time.realtimeSinceStartup < moveDeadline)
             {
                 yield return null;
             }

@@ -92,5 +92,22 @@ namespace ZSE.Tests.Headless
             Assert.That(config.AntidoteItemId, Is.EqualTo("med_antidote"));
             Assert.That(config.DefaultBiteInfectionChance, Is.InRange(0.1f, 0.9f));
         }
+
+        [Test]
+        public void ExtractionJson_DeserializesAndValidates()
+        {
+            string path = GetDataPath("extraction.json");
+            Assert.That(File.Exists(path), Is.True, $"Missing config file at {path}");
+
+            string json = File.ReadAllText(path);
+            var data = JsonSerializer.Deserialize<ExtractionConfigData>(json, JsonOptions);
+            Assert.That(data, Is.Not.Null);
+
+            var config = ExtractionConfig.FromData(data);
+            Assert.That(config.RaidDurationSeconds, Is.EqualTo(480.0));
+            Assert.That(config.QuietExtraction.EmitsAlarmNoise, Is.False);
+            Assert.That(config.LoudExtraction.EmitsAlarmNoise, Is.True);
+            Assert.That(config.LoudExtraction.AlarmNoiseRadiusMeters, Is.GreaterThanOrEqualTo(35f));
+        }
     }
 }
