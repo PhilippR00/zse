@@ -20,6 +20,8 @@ namespace ZSE.Game.Runtime
         private ThirdPersonCapsuleController _player;
 
         private AudioClip _clipGunshot;
+        private AudioClip _clipBowRelease;
+        private AudioClip _clipRaiderGunshot;
         private AudioClip _clipMeleeSwing;
         private AudioClip _clipMeleeHit;
         private AudioClip _clipKillConfirm;
@@ -116,6 +118,8 @@ namespace ZSE.Game.Runtime
 
         public void PlayFlashlightClick() => PlayOneShotSafe(_clipFlashlightClick, 0.45f, 1.0f);
         public void PlayLootPickup() => PlayOneShotSafe(_clipLootPickup, 0.50f, 1.0f);
+        public void PlayRaiderGunshot() => PlayOneShotSafe(_clipRaiderGunshot, 0.58f, UnityEngine.Random.Range(0.92f, 1.06f));
+        public void PlayRaiderMelee() => PlayOneShotSafe(_clipMeleeSwing, 0.42f, UnityEngine.Random.Range(0.88f, 1.04f));
 
         private void HandleAttackResolved(AttackAttemptResult result, bool hitTarget, bool killedTarget)
         {
@@ -127,6 +131,10 @@ namespace ZSE.Game.Runtime
             if (result.WeaponSlot == ActiveWeaponSlot.Firearm)
             {
                 PlayOneShotSafe(_clipGunshot, 0.78f, UnityEngine.Random.Range(0.95f, 1.05f));
+            }
+            else if (result.WeaponSlot == ActiveWeaponSlot.Bow)
+            {
+                PlayOneShotSafe(_clipBowRelease, 0.52f, UnityEngine.Random.Range(0.96f, 1.05f));
             }
             else
             {
@@ -163,6 +171,20 @@ namespace ZSE.Game.Runtime
                 float thump = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(175f, 48f, Mathf.Min(1f, t * 9f))) * Mathf.Exp(-t * 18f);
                 float tail = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.22f * Mathf.Exp(-t * 7.5f);
                 return Mathf.Clamp((crack * 0.72f + thump * 0.65f + tail) * 0.9f, -1f, 1f);
+            });
+
+            _clipBowRelease = SynthClip("ZSE_BowRelease", 0.22f, (t, rng) =>
+            {
+                float twang = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(210f, 145f, t / 0.22f)) * 0.45f * Mathf.Exp(-t * 16f);
+                float air = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.28f * Mathf.Exp(-t * 24f);
+                return Mathf.Clamp(twang + air, -1f, 1f);
+            });
+
+            _clipRaiderGunshot = SynthClip("ZSE_RaiderGunshot", 0.32f, (t, rng) =>
+            {
+                float crack = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 24f);
+                float punch = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(150f, 52f, Mathf.Min(1f, t * 8f))) * Mathf.Exp(-t * 16f);
+                return Mathf.Clamp((crack * 0.55f + punch * 0.55f), -1f, 1f);
             });
 
             _clipMeleeSwing = SynthClip("ZSE_CrowbarSwing", 0.22f, (t, rng) =>

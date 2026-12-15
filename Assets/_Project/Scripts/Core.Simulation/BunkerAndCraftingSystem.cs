@@ -379,7 +379,7 @@ namespace ZSE.Core.Simulation
                                     new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 },
                                     new ItemStackData { itemId = "loot_electronics", quantity = 1 }
                                 },
-                                effectSummaryDe = "Schaltet 9mm-Großpackung (×24) & KFZ-Reparatursatz frei."
+                                effectSummaryDe = "Schaltet 9mm-Großpackung (×24), Jagdbogen & KFZ-Reparatursatz frei."
                             },
                             new BunkerStationTierData
                             {
@@ -521,6 +521,20 @@ namespace ZSE.Core.Simulation
                     },
                     new CraftingRecipeData
                     {
+                        recipeId = "craft_arrows_bundle",
+                        displayName = "Jagdpfeil-Bündel (×12)",
+                        description = "Fertigt zwölf geräuscharme Jagdpfeile mit geschmiedeten Spitzen an der Werkbank.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 1,
+                        outputItemId = "ammo_arrows",
+                        outputQuantity = 12,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 1 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
                         recipeId = "craft_medkit",
                         displayName = "Erste-Hilfe-Medkit (×1)",
                         description = "Kompaktes Feld-Medkit (+45 HP im Raid) aus Verbänden und Wirkstoffen.",
@@ -561,6 +575,21 @@ namespace ZSE.Core.Simulation
                         ingredients = new List<ItemStackData>
                         {
                             new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 },
+                            new ItemStackData { itemId = "loot_electronics", quantity = 1 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_hunting_bow",
+                        displayName = "Jagdbogen (×1)",
+                        description = "Baut einen präzisen Recurve-Jagdbogen für lautlose Distanz-Eliminierungen.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 2,
+                        outputItemId = "weapon_bow",
+                        outputQuantity = 1,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 },
                             new ItemStackData { itemId = "loot_electronics", quantity = 1 }
                         }
                     },

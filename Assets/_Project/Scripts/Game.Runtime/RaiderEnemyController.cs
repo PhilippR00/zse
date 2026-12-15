@@ -1,0 +1,691 @@
+using System;
+using System.Collections.Generic;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.AI;
+using ZSE.Core.Simulation;
+
+namespace ZSE.Game.Runtime
+{
+    /// <summary>
+    /// Host-authoritative NavMesh human Raider AI bridge wrapping pure-C# <see cref="RaiderAgentState"/>.
+    /// Supports both FirearmLoud (tactical range + loud Gunshots that attract Zombies) and MeleeStealth styles,
+    /// full 3-faction combat (Player <-> Raiders <-> Zombies), and searchable loot pouch drops on death.
+    /// Zero static mutable state (Unity 6.7 LTS UAL0010/UAL0013 compliant).
+    /// </summary>
+    [RequireComponent(typeof(NavMeshAgent))]
+    public sealed class RaiderEnemyController : MonoBehaviour, IDamageableTarget
+    {
+        [SerializeField] private int _raiderId = 2001;
+        [SerializeField] private bool _useRandomStyleFromSeed = true;
+        [SerializeField] private RaiderCombatStyle _explicitStyle = RaiderCombatStyle.FirearmLoud;
+        [SerializeField] private TextAsset _enemiesConfigJson;
+        [SerializeField] private Transform _visualRoot;
+        [SerializeField] private GameObject _firearmVisualModel;
+        [SerializeField] private GameObject _meleeVisualModel;
+        [SerializeField] private float _eyeHeight = 1.52f;
+        [SerializeField] private bool _dropLootOnDeath = true;
+
+        private NavMeshAgent _agent;
+        private Collider[] _colliders;
+        private RaidGameCoordinator _coordinator;
+        private PlayerCombatBridge _playerCombat;
+        private RaiderAgentState _state;
+        private EnemiesConfig _enemiesConfig;
+        private Vector3 _spawnPosition;
+        private Quaternion _spawnRotation;
+        private Vector3 _initialVisualScale = Vector3.one;
+        private Vector3 _initialVisualLocalPos = Vector3.zero;
+        private Renderer[] _visualRenderers;
+        private MaterialPropertyBlock _hitPropBlock;
+        private float _hitFlashRemaining;
+        private float _animPhase;
+        private int _lastUsedSeed;
+        private bool _lootDroppedThisRaid;
+        private LineRenderer _tracerLine;
+        private float _tracerRemaining;
+        private readonly List<AiTargetCandidate> _candidatesBuffer = new List<AiTargetCandidate>(16);
+        private readonly List<ZombieEnemyController> _candidateZombiesBuffer = new List<ZombieEnemyController>(16);
+
+        private const float HitFlashDuration = 0.16f;
+        private const float TracerDuration = 0.09f;
+
+        public int RaiderId => _raiderId;
+        public RaiderCombatStyle ActiveStyle => _state != null ? _state.Style : _explicitStyle;
+        public RaiderAgentState State => _state;
+        public NavMeshAgent NavAgent => _agent;
+        public bool IsAlive => _state != null && !_state.IsDead;
+        public Vector3 WorldPosition => transform.position;
+
+        public bool IsAuthority
+        {
+            get
+            {
+                NetworkManager nm = NetworkManager.Singleton;
+                return nm == null || !nm.IsListening || nm.IsServer;
+            }
+        }
+
+        public void ConfigureRaider(int raiderId, bool useRandomStyle, RaiderCombatStyle explicitStyle)
+        {
+            _raiderId = raiderId;
+            _useRandomStyleFromSeed = useRandomStyle;
+            _explicitStyle = explicitStyle;
+            _animPhase = _raiderId * 1.13f;
+        }
+
+        private void Awake()
+        {
+            _agent = GetComponent<NavMeshAgent>();
+            _colliders = GetComponentsInChildren<Collider>(includeInactive: true);
+            _spawnPosition = transform.position;
+            _spawnRotation = transform.rotation;
+
+            ResolveVisualReferences();
+            if (_visualRoot != null)
+            {
+                _initialVisualScale = _visualRoot.localScale;
+                _initialVisualLocalPos = _visualRoot.localPosition;
+                _visualRenderers = _visualRoot.GetComponentsInChildren<Renderer>(includeInactive: true);
+            }
+
+            _hitPropBlock = new MaterialPropertyBlock();
+            _animPhase = _raiderId * 1.13f;
+            EnsureTracerRenderer();
+            InitializeState(_raiderId ^ 0x52414944);
+        }
+
+        private void Start()
+        {
+            _coordinator = FindAnyObjectByType<RaidGameCoordinator>();
+            _playerCombat = FindAnyObjectByType<PlayerCombatBridge>();
+        }
+
+        private void Update()
+        {
+            UpdateHitFlash(Time.deltaTime);
+
+            if (_tracerRemaining > 0f && _tracerLine != null)
+            {
+                _tracerRemaining -= Time.deltaTime;
+                if (_tracerRemaining <= 0f)
+                {
+                    _tracerLine.enabled = false;
+                }
+            }
+
+            if (!IsAuthority || _state == null || _state.IsDead)
+            {
+                return;
+            }
+
+            if (_coordinator == null)
+            {
+                _coordinator = FindAnyObjectByType<RaidGameCoordinator>();
+            }
+
+            if (_playerCombat == null)
+            {
+                _playerCombat = FindAnyObjectByType<PlayerCombatBridge>();
+            }
+
+            if (_coordinator == null || _coordinator.CurrentPhase != GameLoopPhase.InRaid || _playerCombat == null)
+            {
+                if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+                {
+                    _agent.isStopped = true;
+                }
+
+                return;
+            }
+
+            Vector3 selfPos = transform.position;
+            Vector3 selfForward = transform.forward;
+            BuildHostileTargetCandidates(selfPos);
+
+            double simClock = _playerCombat.CombatState != null
+                ? _playerCombat.CombatState.ElapsedTimeSeconds
+                : _coordinator.CurrentRaidElapsedSeconds;
+
+            RaiderTickDecision decision = _state.Tick(
+                Time.deltaTime,
+                simClock,
+                new SimVector3(selfPos.x, selfPos.y, selfPos.z),
+                new SimVector3(selfForward.x, 0f, selfForward.z),
+                _candidatesBuffer,
+                _coordinator.NoiseBus);
+
+            ApplyNavigationDecision(decision);
+            UpdateProceduralMotion(Time.deltaTime, decision);
+
+            if (decision.ShouldAttackTarget)
+            {
+                ExecuteHostAttack(decision, selfPos);
+            }
+        }
+
+        public bool ApplyHostDamage(int damage, Vector3 hitPoint)
+        {
+            Vector3 attackerPos = _playerCombat != null ? _playerCombat.transform.position : hitPoint;
+            return ApplyHostDamage(damage, hitPoint, attackerPos, CombatFaction.Player, 0);
+        }
+
+        public bool ApplyHostDamage(
+            int damage,
+            Vector3 hitPoint,
+            Vector3 attackerWorldPos,
+            CombatFaction attackerFaction,
+            int attackerEntityId)
+        {
+            if (!IsAuthority || _state == null || _state.IsDead)
+            {
+                return false;
+            }
+
+            bool killed = _state.ApplyDamage(
+                damage,
+                new SimVector3(attackerWorldPos.x, attackerWorldPos.y, attackerWorldPos.z),
+                attackerFaction,
+                attackerEntityId);
+
+            if (killed)
+            {
+                ClearHitFlash();
+                EnterDeadPresentation();
+                if (_dropLootOnDeath && !_lootDroppedThisRaid)
+                {
+                    SpawnLootPouch();
+                }
+            }
+            else
+            {
+                TriggerHitFlash();
+            }
+
+            return killed;
+        }
+
+        public void ResetForNewRaid(int? explicitSeed = null)
+        {
+            _lootDroppedThisRaid = false;
+            int seed = explicitSeed ?? unchecked((_raiderId * 7919) ^ Environment.TickCount);
+            InitializeState(seed);
+
+            if (_colliders != null)
+            {
+                for (int i = 0; i < _colliders.Length; i++)
+                {
+                    if (_colliders[i] != null)
+                    {
+                        _colliders[i].enabled = true;
+                    }
+                }
+            }
+
+            if (_visualRoot != null)
+            {
+                ClearHitFlash();
+                _visualRoot.localScale = _initialVisualScale;
+                _visualRoot.localPosition = _initialVisualLocalPos;
+                _visualRoot.localRotation = Quaternion.identity;
+            }
+
+            if (_agent != null)
+            {
+                _agent.enabled = true;
+                if (_agent.isOnNavMesh)
+                {
+                    _agent.Warp(_spawnPosition);
+                    _agent.ResetPath();
+                    _agent.isStopped = false;
+                }
+                else
+                {
+                    transform.SetPositionAndRotation(_spawnPosition, _spawnRotation);
+                }
+
+                _agent.speed = _state.Config.PatrolSpeed;
+            }
+            else
+            {
+                transform.SetPositionAndRotation(_spawnPosition, _spawnRotation);
+            }
+        }
+
+        private void BuildHostileTargetCandidates(Vector3 selfPos)
+        {
+            _candidatesBuffer.Clear();
+            _candidateZombiesBuffer.Clear();
+
+            float maxSightSq = (_state.Config.SightRangeMeters + 4f) * (_state.Config.SightRangeMeters + 4f);
+
+            // 1. Player candidate
+            bool playerAlive = _playerCombat != null && _playerCombat.CombatState != null && !_playerCombat.CombatState.IsDead;
+            if (playerAlive)
+            {
+                Vector3 playerPos = _playerCombat.transform.position;
+                Vector3 d = playerPos - selfPos;
+                d.y = 0f;
+                bool hasLos = d.sqrMagnitude <= maxSightSq && CheckLineOfSight(selfPos, playerPos, _playerCombat.transform);
+                _candidatesBuffer.Add(new AiTargetCandidate(
+                    0,
+                    CombatFaction.Player,
+                    new SimVector3(playerPos.x, playerPos.y, playerPos.z),
+                    true,
+                    hasLos,
+                    1.0f));
+            }
+
+            // 2. Living Zombie candidates (true 3-faction combat!)
+            if (_coordinator != null)
+            {
+                IReadOnlyList<ZombieEnemyController> zombies = _coordinator.ActiveZombies;
+                for (int i = 0; i < zombies.Count; i++)
+                {
+                    ZombieEnemyController z = zombies[i];
+                    if (z == null || !z.isActiveAndEnabled || !z.IsAlive)
+                    {
+                        continue;
+                    }
+
+                    Vector3 zPos = z.WorldPosition;
+                    Vector3 dz = zPos - selfPos;
+                    dz.y = 0f;
+                    if (dz.sqrMagnitude > maxSightSq)
+                    {
+                        continue;
+                    }
+
+                    bool hasLos = CheckLineOfSight(selfPos, zPos, z.transform);
+                    _candidateZombiesBuffer.Add(z);
+                    _candidatesBuffer.Add(new AiTargetCandidate(
+                        z.EnemyId,
+                        CombatFaction.Zombie,
+                        new SimVector3(zPos.x, zPos.y, zPos.z),
+                        true,
+                        hasLos,
+                        1.0f));
+                }
+            }
+        }
+
+        private void ExecuteHostAttack(RaiderTickDecision decision, Vector3 selfPos)
+        {
+            Vector3 origin = selfPos + (Vector3.up * (_eyeHeight - 0.12f)) + (transform.forward * 0.45f);
+
+            if (decision.TargetFaction == CombatFaction.Player)
+            {
+                if (_playerCombat != null && _playerCombat.CombatState != null && !_playerCombat.CombatState.IsDead)
+                {
+                    Vector3 targetPos = _playerCombat.transform.position + Vector3.up * 1.15f;
+                    _playerCombat.RequestApplyDamage(decision.AttackDamage, applyArmorMitigation: true);
+                    _coordinator?.NotifyPlayerHitByRaider(decision.BleedChanceOnPlayerHit, _state.Style);
+                    ShowAttackVisualAndAudio(origin, targetPos, decision.IsRangedShot);
+                }
+
+                return;
+            }
+
+            if (decision.TargetFaction == CombatFaction.Zombie)
+            {
+                ZombieEnemyController targetZombie = FindCandidateZombie(decision.TargetEntityId);
+                if (targetZombie != null && targetZombie.IsAlive)
+                {
+                    Vector3 targetPos = targetZombie.WorldPosition + Vector3.up * 1.15f;
+                    targetZombie.ApplyHostDamage(decision.AttackDamage, targetPos, selfPos);
+                    ShowAttackVisualAndAudio(origin, targetPos, decision.IsRangedShot);
+                }
+            }
+        }
+
+        private ZombieEnemyController FindCandidateZombie(int enemyId)
+        {
+            for (int i = 0; i < _candidateZombiesBuffer.Count; i++)
+            {
+                ZombieEnemyController z = _candidateZombiesBuffer[i];
+                if (z != null && z.EnemyId == enemyId)
+                {
+                    return z;
+                }
+            }
+
+            return null;
+        }
+
+        private void ShowAttackVisualAndAudio(Vector3 start, Vector3 end, bool isRanged)
+        {
+            if (isRanged)
+            {
+                ShowTracer(start, end, new Color(1.0f, 0.72f, 0.25f, 1.0f), 0.036f);
+                _coordinator?.ProceduralAudio?.PlayRaiderGunshot();
+            }
+            else
+            {
+                ShowTracer(start, end, new Color(0.85f, 0.88f, 0.92f, 0.9f), 0.07f);
+                _coordinator?.ProceduralAudio?.PlayRaiderMelee();
+            }
+        }
+
+        private void ApplyNavigationDecision(RaiderTickDecision decision)
+        {
+            if (_agent == null || !_agent.enabled || !_agent.isOnNavMesh)
+            {
+                return;
+            }
+
+            if (decision.State == RaiderAiState.Dead)
+            {
+                _agent.isStopped = true;
+                return;
+            }
+
+            if (decision.DesiredMoveSpeed <= 0.05f)
+            {
+                _agent.isStopped = true;
+            }
+            else
+            {
+                _agent.isStopped = false;
+                _agent.speed = decision.DesiredMoveSpeed;
+                var dest = new Vector3(decision.TargetDestination.X, transform.position.y, decision.TargetDestination.Z);
+                if ((_agent.destination - dest).sqrMagnitude > 0.25f || !_agent.hasPath)
+                {
+                    _agent.SetDestination(dest);
+                }
+            }
+
+            if (decision.HasFacingTarget)
+            {
+                Vector3 lookDir = new Vector3(
+                    decision.FacingTargetPosition.X - transform.position.x,
+                    0f,
+                    decision.FacingTargetPosition.Z - transform.position.z);
+                if (lookDir.sqrMagnitude > 0.01f)
+                {
+                    Quaternion desired = Quaternion.LookRotation(lookDir.normalized, Vector3.up);
+                    transform.rotation = Quaternion.Slerp(transform.rotation, desired, Mathf.Clamp01(Time.deltaTime * 10f));
+                }
+            }
+        }
+
+        private bool CheckLineOfSight(Vector3 selfPos, Vector3 targetPos, Transform targetTransform)
+        {
+            float sightMul = _coordinator != null && _coordinator.Atmosphere != null
+                ? _coordinator.Atmosphere.EnemySightRangeMultiplier
+                : 1.0f;
+            float effectiveSight = _state.Config.SightRangeMeters * sightMul;
+            Vector3 flatDelta = targetPos - selfPos;
+            flatDelta.y = 0f;
+            if (flatDelta.sqrMagnitude > effectiveSight * effectiveSight)
+            {
+                return false;
+            }
+
+            Vector3 eyeOrigin = selfPos + (Vector3.up * _eyeHeight);
+            Vector3 targetPoint = targetPos + (Vector3.up * 1.15f);
+            Vector3 dir = targetPoint - eyeOrigin;
+            float dist = dir.magnitude;
+            if (dist <= 0.15f)
+            {
+                return true;
+            }
+
+            if (Physics.Raycast(eyeOrigin, dir / dist, out RaycastHit hit, dist, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.transform == transform || hit.transform.IsChildOf(transform))
+                {
+                    return true;
+                }
+
+                if (targetTransform != null &&
+                    (hit.transform == targetTransform || hit.transform.IsChildOf(targetTransform)))
+                {
+                    return true;
+                }
+
+                return false;
+            }
+
+            return true;
+        }
+
+        private void SpawnLootPouch()
+        {
+            _lootDroppedThisRaid = true;
+            RaiderLootDropSpec drop = RaiderLootPlanner.RollDrop(_state.Style, _raiderId ^ _lastUsedSeed);
+
+            var pouchGo = new GameObject($"RaiderLootPouch_{_raiderId}");
+            Vector3 dropPos = transform.position + (transform.right * 0.45f) + (Vector3.up * 0.18f);
+            pouchGo.transform.position = dropPos;
+
+            // Stylized compact tactical pouch visual (clean ZSE leather/amber palette, no plaster normal map)
+            GameObject visual = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            visual.name = "PouchMesh";
+            visual.transform.SetParent(pouchGo.transform, false);
+            visual.transform.localScale = new Vector3(0.42f, 0.24f, 0.30f);
+            Collider visCol = visual.GetComponent<Collider>();
+            if (visCol != null)
+            {
+                Destroy(visCol);
+            }
+
+            Renderer r = visual.GetComponent<Renderer>();
+            if (r != null)
+            {
+                Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+                if (urpLit != null)
+                {
+                    var mat = new Material(urpLit);
+                    mat.SetColor("_BaseColor", ZseArtPalette.QuarantineAmber);
+                    mat.SetFloat("_Smoothness", 0.25f);
+                    r.sharedMaterial = mat;
+                }
+            }
+
+            LootContainerInteractable interactable = pouchGo.AddComponent<LootContainerInteractable>();
+            interactable.ConfigureRuntimeDrop(drop.ContainerLabel, drop.ItemId, drop.Quantity, preferSecure: false, highlightRenderer: r);
+            _coordinator?.RegisterDynamicLootContainer(interactable);
+        }
+
+        private void EnterDeadPresentation()
+        {
+            if (_agent != null)
+            {
+                if (_agent.isOnNavMesh)
+                {
+                    _agent.isStopped = true;
+                    _agent.ResetPath();
+                }
+
+                _agent.enabled = false;
+            }
+
+            if (_colliders != null)
+            {
+                for (int i = 0; i < _colliders.Length; i++)
+                {
+                    if (_colliders[i] != null)
+                    {
+                        _colliders[i].enabled = false;
+                    }
+                }
+            }
+
+            if (_visualRoot != null)
+            {
+                _visualRoot.localRotation = Quaternion.Euler(86f, 0f, 0f);
+                _visualRoot.localPosition = new Vector3(0f, 0.20f, 0f);
+            }
+        }
+
+        private void UpdateProceduralMotion(float dt, RaiderTickDecision decision)
+        {
+            if (_visualRoot == null || _hitFlashRemaining > 0f || _state == null || _state.IsDead)
+            {
+                return;
+            }
+
+            float speed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
+            if (speed > 0.15f)
+            {
+                float cadence = _state.Style == RaiderCombatStyle.MeleeStealth ? 9.5f : 7.5f;
+                _animPhase += dt * cadence;
+                float bob = Mathf.Abs(Mathf.Sin(_animPhase)) * 0.055f;
+                float sway = Mathf.Sin(_animPhase) * 3.8f;
+                _visualRoot.localPosition = _initialVisualLocalPos + new Vector3(0f, bob, 0f);
+                _visualRoot.localRotation = Quaternion.Euler(2.5f, 0f, sway);
+            }
+            else
+            {
+                _animPhase += dt * 2.1f;
+                float breathe = Mathf.Sin(_animPhase) * 0.012f;
+                float lean = decision.State == RaiderAiState.HoldDistance ? 3.0f : 0f;
+                _visualRoot.localPosition = _initialVisualLocalPos + new Vector3(0f, breathe, 0f);
+                _visualRoot.localRotation = Quaternion.Euler(lean, 0f, 0f);
+            }
+        }
+
+        private void TriggerHitFlash()
+        {
+            _hitFlashRemaining = HitFlashDuration;
+            ApplyHitColor(new Color(1.0f, 0.85f, 0.78f, 1f));
+            if (_visualRoot != null)
+            {
+                _visualRoot.localRotation = Quaternion.Euler(-11f, 0f, 0f);
+            }
+        }
+
+        private void UpdateHitFlash(float dt)
+        {
+            if (_hitFlashRemaining <= 0f) return;
+            _hitFlashRemaining = Mathf.Max(0f, _hitFlashRemaining - dt);
+            if (_hitFlashRemaining <= 0f)
+            {
+                ClearHitFlash();
+            }
+        }
+
+        private void ClearHitFlash()
+        {
+            _hitFlashRemaining = 0f;
+            if (_visualRenderers != null)
+            {
+                for (int i = 0; i < _visualRenderers.Length; i++)
+                {
+                    if (_visualRenderers[i] != null)
+                    {
+                        _visualRenderers[i].SetPropertyBlock(null);
+                    }
+                }
+            }
+
+            if (_visualRoot != null && (_state == null || !_state.IsDead))
+            {
+                _visualRoot.localRotation = Quaternion.identity;
+            }
+        }
+
+        private void ApplyHitColor(Color flashColor)
+        {
+            if (_visualRenderers == null || _hitPropBlock == null) return;
+            for (int i = 0; i < _visualRenderers.Length; i++)
+            {
+                Renderer r = _visualRenderers[i];
+                if (r == null) continue;
+                r.GetPropertyBlock(_hitPropBlock);
+                _hitPropBlock.SetColor("_BaseColor", flashColor);
+                r.SetPropertyBlock(_hitPropBlock);
+            }
+        }
+
+        private void InitializeState(int seed)
+        {
+            _lastUsedSeed = seed;
+            _enemiesConfig = JsonConfigLoader.LoadEnemies(_enemiesConfigJson);
+            RaiderCombatStyle chosenStyle = _useRandomStyleFromSeed
+                ? RaiderStyleSelector.SelectStyle(seed, _enemiesConfig.RaiderFirearmStyleProbability)
+                : _explicitStyle;
+
+            RaiderStyleConfig styleCfg = _enemiesConfig.GetRaider(chosenStyle);
+            _state = new RaiderAgentState(_raiderId, styleCfg, new SimVector3(_spawnPosition.x, _spawnPosition.y, _spawnPosition.z));
+
+            SyncStyleVisuals();
+
+            if (_agent != null)
+            {
+                _agent.speed = styleCfg.PatrolSpeed;
+                _agent.stoppingDistance = chosenStyle == RaiderCombatStyle.FirearmLoud ? 1.2f : Mathf.Max(1.0f, styleCfg.AttackRangeMeters - 0.35f);
+            }
+        }
+
+        private void ResolveVisualReferences()
+        {
+            if (_visualRoot == null)
+            {
+                Transform v = transform.Find("Visual");
+                _visualRoot = v != null ? v : transform;
+            }
+
+            if (_firearmVisualModel == null && _visualRoot != null)
+            {
+                Transform f = _visualRoot.Find("Char_Raider_Firearm");
+                if (f != null) _firearmVisualModel = f.gameObject;
+            }
+
+            if (_meleeVisualModel == null && _visualRoot != null)
+            {
+                Transform m = _visualRoot.Find("Char_Raider_Melee");
+                if (m != null) _meleeVisualModel = m.gameObject;
+            }
+        }
+
+        private void SyncStyleVisuals()
+        {
+            ResolveVisualReferences();
+            bool isFirearm = _state == null || _state.Style == RaiderCombatStyle.FirearmLoud;
+            if (_firearmVisualModel != null) _firearmVisualModel.SetActive(isFirearm);
+            if (_meleeVisualModel != null) _meleeVisualModel.SetActive(!isFirearm);
+            if (_visualRoot != null)
+            {
+                _visualRenderers = _visualRoot.GetComponentsInChildren<Renderer>(includeInactive: true);
+            }
+        }
+
+        private void EnsureTracerRenderer()
+        {
+            if (_tracerLine != null) return;
+            var tracerGo = new GameObject("RaiderTracerLine");
+            tracerGo.transform.SetParent(transform, false);
+            _tracerLine = tracerGo.AddComponent<LineRenderer>();
+            _tracerLine.positionCount = 2;
+            _tracerLine.useWorldSpace = true;
+            _tracerLine.enabled = false;
+            _tracerLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _tracerLine.receiveShadows = false;
+            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader != null)
+            {
+                _tracerLine.material = new Material(shader);
+            }
+        }
+
+        private void ShowTracer(Vector3 start, Vector3 end, Color color, float width)
+        {
+            EnsureTracerRenderer();
+            if (_tracerLine == null) return;
+            _tracerLine.startWidth = width;
+            _tracerLine.endWidth = width * 0.5f;
+            _tracerLine.startColor = color;
+            _tracerLine.endColor = color;
+            if (_tracerLine.material != null)
+            {
+                _tracerLine.material.color = color;
+            }
+
+            _tracerLine.SetPosition(0, start);
+            _tracerLine.SetPosition(1, end);
+            _tracerLine.enabled = true;
+            _tracerRemaining = TracerDuration;
+        }
+    }
+}

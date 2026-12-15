@@ -149,6 +149,28 @@
       "gridHeight": 2,
       "weightKg": 2.80,
       "description": "Robuste KFZ-Baugruppen (Anlasser, Batterie, Keilriemen) für Garage und Einsatzfahrzeug-Freischaltung."
+    },
+    {
+      "id": "weapon_bow",
+      "displayName": "Jagdbogen",
+      "category": "Bow",
+      "valueCredits": 240,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 3,
+      "weightKg": 1.45,
+      "description": "Recurve-Jagdbogen für lautlosen Fernkampf. Hoher Einzelziel-Schaden bei vollem Auszug, verbraucht Kampf-/Arm-Stamina."
+    },
+    {
+      "id": "ammo_arrows",
+      "displayName": "Jagdpfeile",
+      "category": "Ammo",
+      "valueCredits": 9,
+      "maxStack": 24,
+      "gridWidth": 1,
+      "gridHeight": 2,
+      "weightKg": 0.045,
+      "description": "Leichte Jagdpfeile im kompakten Köcherbündel. Flüsterleise Munition für den Jagdbogen."
     }
   ],
   "startingProfile": {
@@ -176,7 +198,9 @@
   "defaultLoadout": {
     "meleeWeaponId": "melee_crowbar",
     "firearmWeaponId": "gun_pistol_9mm",
+    "bowWeaponId": "weapon_bow",
     "ammoItemId": "ammo_9mm",
+    "arrowItemId": "ammo_arrows",
     "antidoteItemId": "med_antidote",
     "bandageItemId": "med_bandage",
     "medkitItemId": "loot_med_kit",
@@ -184,8 +208,11 @@
     "waterItemId": "loot_water_bottle",
     "defaultAmmoCount": 24,
     "maxAmmoPerRaid": 48,
+    "defaultArrowCount": 0,
+    "maxArrowsPerRaid": 24,
     "takeMelee": true,
     "takeFirearm": true,
+    "takeBow": false,
     "secureAntidote": true,
     "defaultBandageCount": 1,
     "defaultMedkitCount": 0,

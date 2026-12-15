@@ -72,6 +72,26 @@ namespace ZSE.Game.Runtime
             ApplyVisualState();
         }
 
+        public void ConfigureRuntimeDrop(
+            string containerLabel,
+            string itemId,
+            int quantity,
+            bool preferSecure = false,
+            Renderer highlightRenderer = null)
+        {
+            _containerLabel = string.IsNullOrWhiteSpace(containerLabel) ? "Plünderer-Tasche" : containerLabel.Trim();
+            _itemId = string.IsNullOrWhiteSpace(itemId) ? "ammo_9mm" : itemId.Trim();
+            _quantity = Mathf.Max(1, quantity);
+            _preferSecureContainer = preferSecure;
+            if (highlightRenderer != null)
+            {
+                _highlightRenderer = highlightRenderer;
+            }
+
+            IsLooted = false;
+            ApplyVisualState();
+        }
+
         private void ApplyVisualState()
         {
             if (_highlightRenderer == null)

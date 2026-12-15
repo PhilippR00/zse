@@ -125,7 +125,7 @@
       "traderId": "trader_quartermaster",
       "displayName": "Hagen Brandt",
       "factionName": "ZIVILSCHUTZ-KOMMANDO",
-      "specialty": "Waffen · 9mm Munition · Einsatz-Nachschub",
+      "specialty": "Waffen · Bogen · Munition · Einsatz-Nachschub",
       "portraitKey": "quartermaster",
       "repLevel2VolumeCredits": 400,
       "repLevel3VolumeCredits": 1100,
@@ -135,6 +135,7 @@
       "preferredCategories": [
         "MeleeWeapon",
         "Firearm",
+        "Bow",
         "Ammo"
       ],
       "preferredItemIds": [],
@@ -158,6 +159,20 @@
           "itemId": "loot_canned_food",
           "bundleQuantity": 1,
           "priceCredits": 65,
+          "requiredRepLevel": 1
+        },
+        {
+          "offerId": "qm_bow",
+          "itemId": "weapon_bow",
+          "bundleQuantity": 1,
+          "priceCredits": 250,
+          "requiredRepLevel": 1
+        },
+        {
+          "offerId": "qm_arrows_12",
+          "itemId": "ammo_arrows",
+          "bundleQuantity": 12,
+          "priceCredits": 85,
           "requiredRepLevel": 1
         },
         {

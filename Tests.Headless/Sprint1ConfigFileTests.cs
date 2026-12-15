@@ -31,7 +31,16 @@ namespace ZSE.Tests.Headless
             Assert.That(data, Is.Not.Null);
 
             var config = ItemsAndLoadoutsConfig.FromData(data);
-            Assert.That(config.ItemsById.Count, Is.EqualTo(12));
+            Assert.That(config.ItemsById.Count, Is.EqualTo(14));
+            Assert.That(config.TryGetItem("weapon_bow", out ItemDefinition bowDef), Is.True);
+            Assert.That(bowDef.Category, Is.EqualTo(ItemCategory.Bow));
+            Assert.That(bowDef.GridWidth, Is.EqualTo(1));
+            Assert.That(bowDef.GridHeight, Is.EqualTo(3));
+            Assert.That(config.TryGetItem("ammo_arrows", out ItemDefinition arrowsDef), Is.True);
+            Assert.That(arrowsDef.Category, Is.EqualTo(ItemCategory.Ammo));
+            Assert.That(arrowsDef.MaxStack, Is.GreaterThanOrEqualTo(12));
+            Assert.That(config.BowWeaponId, Is.EqualTo("weapon_bow"));
+            Assert.That(config.ArrowItemId, Is.EqualTo("ammo_arrows"));
             Assert.That(config.TryGetItem("loot_scrap_metal", out ItemDefinition scrap), Is.True);
             Assert.That(scrap.GridWidth, Is.EqualTo(1));
             Assert.That(config.TryGetItem("loot_med_supplies", out ItemDefinition medSup), Is.True);
@@ -91,6 +100,10 @@ namespace ZSE.Tests.Headless
             Assert.That(config.FirearmDamage, Is.EqualTo(45));
             Assert.That(config.FirearmMagazineCapacity, Is.EqualTo(12));
             Assert.That(config.FirearmNoiseRadiusMeters, Is.GreaterThan(config.MeleeNoiseRadiusMeters));
+            Assert.That(config.BowWeaponId, Is.EqualTo("weapon_bow"));
+            Assert.That(config.BowMaxDamage, Is.GreaterThan(config.BowMinDamage));
+            Assert.That(config.BowFullDrawSeconds, Is.GreaterThan(config.BowMinDrawSeconds));
+            Assert.That(config.BowNoiseRadiusMeters, Is.LessThan(config.FirearmNoiseRadiusMeters * 0.35f));
         }
 
         [Test]
@@ -108,6 +121,10 @@ namespace ZSE.Tests.Headless
             Assert.That(config.Runner.MaxHp, Is.EqualTo(55));
             Assert.That(config.Runner.ChaseSpeed, Is.GreaterThan(config.Walker.ChaseSpeed));
             Assert.That(config.Runner.HearingMultiplier, Is.GreaterThan(config.Walker.HearingMultiplier));
+            Assert.That(config.RaiderFirearm.Style, Is.EqualTo(RaiderCombatStyle.FirearmLoud));
+            Assert.That(config.RaiderMelee.Style, Is.EqualTo(RaiderCombatStyle.MeleeStealth));
+            Assert.That(config.RaiderFirearm.AttackNoiseRadiusMeters, Is.GreaterThan(config.RaiderMelee.AttackNoiseRadiusMeters * 3f));
+            Assert.That(config.RaiderFirearm.PreferredMinRangeMeters, Is.GreaterThan(config.RaiderMelee.PreferredMinRangeMeters));
         }
 
         [Test]
@@ -159,7 +176,10 @@ namespace ZSE.Tests.Headless
             Assert.That(config.Traders.Count, Is.EqualTo(3));
             Assert.That(config.FindById("trader_medic"), Is.Not.Null);
             Assert.That(config.FindById("trader_tech"), Is.Not.Null);
-            Assert.That(config.FindById("trader_quartermaster"), Is.Not.Null);
+            TraderDefinition qm = config.FindById("trader_quartermaster");
+            Assert.That(qm, Is.Not.Null);
+            Assert.That(qm.FindOffer("qm_bow"), Is.Not.Null);
+            Assert.That(qm.FindOffer("qm_arrows_12"), Is.Not.Null);
 
             for (int t = 0; t < config.Traders.Count; t++)
             {
@@ -190,7 +210,9 @@ namespace ZSE.Tests.Headless
             Assert.That(config.GetHubTreatmentCostCredits(2), Is.EqualTo(140));
             Assert.That(config.GetHubTreatmentCostCredits(3), Is.EqualTo(90));
             Assert.That(config.VehicleUnlock.RequiredGarageLevel, Is.EqualTo(1));
-            Assert.That(config.Recipes.Count, Is.GreaterThanOrEqualTo(6));
+            Assert.That(config.Recipes.Count, Is.GreaterThanOrEqualTo(9));
+            Assert.That(config.FindRecipe("craft_arrows_bundle"), Is.Not.Null);
+            Assert.That(config.FindRecipe("craft_hunting_bow"), Is.Not.Null);
 
             for (int r = 0; r < config.Recipes.Count; r++)
             {

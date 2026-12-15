@@ -789,7 +789,9 @@ namespace ZSE.Core.Simulation
             SimpleJsonCodec.WriteIntProperty(sb, "bandageCount", Math.Max(0, record.LastLoadout.BandageCount), childIndent + 1, true);
             SimpleJsonCodec.WriteIntProperty(sb, "medkitCount", Math.Max(0, record.LastLoadout.MedkitCount), childIndent + 1, true);
             SimpleJsonCodec.WriteIntProperty(sb, "foodCount", Math.Max(0, record.LastLoadout.FoodCount), childIndent + 1, true);
-            SimpleJsonCodec.WriteIntProperty(sb, "waterCount", Math.Max(0, record.LastLoadout.WaterCount), childIndent + 1, false);
+            SimpleJsonCodec.WriteIntProperty(sb, "waterCount", Math.Max(0, record.LastLoadout.WaterCount), childIndent + 1, true);
+            SimpleJsonCodec.WriteBoolProperty(sb, "takeBow", record.LastLoadout.TakeBow, childIndent + 1, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "arrowCount", Math.Max(0, record.LastLoadout.ArrowCount), childIndent + 1, false);
             SimpleJsonCodec.WriteIndent(sb, childIndent);
             sb.Append("},\n");
 
@@ -1090,6 +1092,8 @@ namespace ZSE.Core.Simulation
             int medkitCount = 0;
             int foodCount = 0;
             int waterCount = 0;
+            bool takeBow = false;
+            int arrowCount = 0;
             if (SimpleJsonCodec.TryGetObject(obj, "lastLoadout", out Dictionary<string, object> loadoutObj))
             {
                 if (SimpleJsonCodec.TryGetBool(loadoutObj, "takeMelee", out bool parsedMelee))
@@ -1130,6 +1134,16 @@ namespace ZSE.Core.Simulation
                 if (SimpleJsonCodec.TryGetInt(loadoutObj, "waterCount", out int parsedWater))
                 {
                     waterCount = Math.Max(0, parsedWater);
+                }
+
+                if (SimpleJsonCodec.TryGetBool(loadoutObj, "takeBow", out bool parsedBow))
+                {
+                    takeBow = parsedBow;
+                }
+
+                if (SimpleJsonCodec.TryGetInt(loadoutObj, "arrowCount", out int parsedArrows))
+                {
+                    arrowCount = Math.Max(0, parsedArrows);
                 }
             }
 
@@ -1237,7 +1251,7 @@ namespace ZSE.Core.Simulation
                 StashGridHeight = stashH,
                 Stash = stashContainer.ToSortedList(),
                 StashGridPlacements = gridPlacements,
-                LastLoadout = new LoadoutSelection(takeMelee, takeFirearm, ammoCount, secureAntidote, bandageCount, medkitCount, foodCount, waterCount),
+                LastLoadout = new LoadoutSelection(takeMelee, takeFirearm, ammoCount, secureAntidote, bandageCount, medkitCount, foodCount, waterCount, takeBow, arrowCount),
                 SelectedSectorId = selectedSectorId,
                 PreferredTimeOfDay = timeOfDay,
                 VehicleUnlocked = vehicleUnlocked,

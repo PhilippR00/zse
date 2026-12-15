@@ -11,7 +11,8 @@ namespace ZSE.Core.Simulation
         Antidote = 3,
         Loot = 4,
         Medical = 5,
-        Consumable = 6
+        Consumable = 6,
+        Bow = 7
     }
 
     [Serializable]
@@ -63,7 +64,9 @@ namespace ZSE.Core.Simulation
     {
         public string meleeWeaponId = "melee_crowbar";
         public string firearmWeaponId = "gun_pistol_9mm";
+        public string bowWeaponId = "weapon_bow";
         public string ammoItemId = "ammo_9mm";
+        public string arrowItemId = "ammo_arrows";
         public string antidoteItemId = "med_antidote";
         public string bandageItemId = "med_bandage";
         public string medkitItemId = "loot_med_kit";
@@ -71,8 +74,11 @@ namespace ZSE.Core.Simulation
         public string waterItemId = "loot_water_bottle";
         public int defaultAmmoCount = 24;
         public int maxAmmoPerRaid = 48;
+        public int defaultArrowCount = 0;
+        public int maxArrowsPerRaid = 24;
         public bool takeMelee = true;
         public bool takeFirearm = true;
+        public bool takeBow = false;
         public bool secureAntidote = true;
         public int defaultBandageCount = 1;
         public int defaultMedkitCount = 0;
@@ -233,7 +239,9 @@ namespace ZSE.Core.Simulation
 
         public string MeleeWeaponId { get; }
         public string FirearmWeaponId { get; }
+        public string BowWeaponId { get; }
         public string AmmoItemId { get; }
+        public string ArrowItemId { get; }
         public string AntidoteItemId { get; }
         public string BandageItemId { get; }
         public string MedkitItemId { get; }
@@ -241,8 +249,11 @@ namespace ZSE.Core.Simulation
         public string WaterItemId { get; }
         public int DefaultAmmoCount { get; }
         public int MaxAmmoPerRaid { get; }
+        public int DefaultArrowCount { get; }
+        public int MaxArrowsPerRaid { get; }
         public bool DefaultTakeMelee { get; }
         public bool DefaultTakeFirearm { get; }
+        public bool DefaultTakeBow { get; }
         public bool DefaultSecureAntidote { get; }
         public int DefaultBandageCount { get; }
         public int DefaultMedkitCount { get; }
@@ -359,7 +370,9 @@ namespace ZSE.Core.Simulation
 
             MeleeWeaponId = defaultLoadout.meleeWeaponId.Trim();
             FirearmWeaponId = defaultLoadout.firearmWeaponId.Trim();
+            BowWeaponId = string.IsNullOrWhiteSpace(defaultLoadout.bowWeaponId) ? "weapon_bow" : defaultLoadout.bowWeaponId.Trim();
             AmmoItemId = defaultLoadout.ammoItemId.Trim();
+            ArrowItemId = string.IsNullOrWhiteSpace(defaultLoadout.arrowItemId) ? "ammo_arrows" : defaultLoadout.arrowItemId.Trim();
             AntidoteItemId = defaultLoadout.antidoteItemId.Trim();
             BandageItemId = string.IsNullOrWhiteSpace(defaultLoadout.bandageItemId) ? "med_bandage" : defaultLoadout.bandageItemId.Trim();
             MedkitItemId = string.IsNullOrWhiteSpace(defaultLoadout.medkitItemId) ? "loot_med_kit" : defaultLoadout.medkitItemId.Trim();
@@ -367,8 +380,11 @@ namespace ZSE.Core.Simulation
             WaterItemId = string.IsNullOrWhiteSpace(defaultLoadout.waterItemId) ? "loot_water_bottle" : defaultLoadout.waterItemId.Trim();
             DefaultAmmoCount = defaultLoadout.defaultAmmoCount;
             MaxAmmoPerRaid = defaultLoadout.maxAmmoPerRaid;
+            DefaultArrowCount = Math.Max(0, defaultLoadout.defaultArrowCount);
+            MaxArrowsPerRaid = Math.Max(DefaultArrowCount, defaultLoadout.maxArrowsPerRaid > 0 ? defaultLoadout.maxArrowsPerRaid : 24);
             DefaultTakeMelee = defaultLoadout.takeMelee;
             DefaultTakeFirearm = defaultLoadout.takeFirearm;
+            DefaultTakeBow = defaultLoadout.takeBow;
             DefaultSecureAntidote = defaultLoadout.secureAntidote;
             DefaultBandageCount = Math.Max(0, defaultLoadout.defaultBandageCount);
             DefaultMedkitCount = Math.Max(0, defaultLoadout.defaultMedkitCount);
@@ -416,14 +432,19 @@ namespace ZSE.Core.Simulation
             float weight = BaseGearWeightKg;
             bool hasMelee = selection.TakeMelee && (profile == null || profile.Stash.GetCount(MeleeWeaponId) > 0);
             bool hasFirearm = selection.TakeFirearm && (profile == null || profile.Stash.GetCount(FirearmWeaponId) > 0);
+            bool hasBow = selection.TakeBow && (profile == null || profile.Stash.GetCount(BowWeaponId) > 0);
             bool hasAntidote = selection.PutAntidoteInSecureContainer && (profile == null || profile.Stash.GetCount(AntidoteItemId) > 0);
 
             if (hasMelee) weight += GetUnitWeightKg(MeleeWeaponId);
             if (hasFirearm) weight += GetUnitWeightKg(FirearmWeaponId);
+            if (hasBow) weight += GetUnitWeightKg(BowWeaponId);
             if (hasAntidote) weight += GetUnitWeightKg(AntidoteItemId);
 
             int ammo = profile != null ? Math.Min(selection.AmmoCount, profile.Stash.GetCount(AmmoItemId)) : selection.AmmoCount;
             if (ammo > 0) weight += ammo * GetUnitWeightKg(AmmoItemId);
+
+            int arrows = profile != null ? Math.Min(selection.ArrowCount, profile.Stash.GetCount(ArrowItemId)) : selection.ArrowCount;
+            if (arrows > 0) weight += arrows * GetUnitWeightKg(ArrowItemId);
 
             int bandages = profile != null ? Math.Min(selection.BandageCount, profile.Stash.GetCount(BandageItemId)) : selection.BandageCount;
             if (bandages > 0) weight += bandages * GetUnitWeightKg(BandageItemId);
@@ -450,7 +471,9 @@ namespace ZSE.Core.Simulation
                 DefaultBandageCount,
                 DefaultMedkitCount,
                 DefaultFoodCount,
-                DefaultWaterCount);
+                DefaultWaterCount,
+                DefaultTakeBow,
+                DefaultArrowCount);
         }
 
         public static ItemsAndLoadoutsConfig FromData(ItemsAndLoadoutsConfigData data)
@@ -544,7 +567,9 @@ namespace ZSE.Core.Simulation
                     new ItemDefinitionData { id = "loot_water_bottle", displayName = "Wasserflasche", category = "Consumable", valueCredits = 45, maxStack = 2, gridWidth = 1, gridHeight = 2, weightKg = 0.65f, description = "Sauberes Trinkwasser. Stillt Durst (+50) und hebt Stamina-Deckelung auf.", isUsableInRaid = true, useDurationSeconds = 1.8f, restoreThirst = 50.0f },
                     new ItemDefinitionData { id = "loot_scrap_metal", displayName = "Metallschrott", category = "Loot", valueCredits = 40, maxStack = 5, gridWidth = 1, gridHeight = 1, weightKg = 0.65f, description = "Verwertbarer Stahl- und Blechschrott für Werkbank, Munitions-Handladung und Bunker-Ausbau." },
                     new ItemDefinitionData { id = "loot_med_supplies", displayName = "Medizin-Chemikalien", category = "Loot", valueCredits = 75, maxStack = 4, gridWidth = 1, gridHeight = 1, weightKg = 0.35f, description = "Sterile Reagenzien und Wirkstoffe für Sanitätsstation-Ausbau und Gegenmittel-Synthese." },
-                    new ItemDefinitionData { id = "loot_vehicle_parts", displayName = "Fahrzeugteile", category = "Loot", valueCredits = 190, maxStack = 2, gridWidth = 2, gridHeight = 2, weightKg = 2.80f, description = "Robuste KFZ-Baugruppen (Anlasser, Batterie, Keilriemen) für Garage und Einsatzfahrzeug-Freischaltung." }
+                    new ItemDefinitionData { id = "loot_vehicle_parts", displayName = "Fahrzeugteile", category = "Loot", valueCredits = 190, maxStack = 2, gridWidth = 2, gridHeight = 2, weightKg = 2.80f, description = "Robuste KFZ-Baugruppen (Anlasser, Batterie, Keilriemen) für Garage und Einsatzfahrzeug-Freischaltung." },
+                    new ItemDefinitionData { id = "weapon_bow", displayName = "Jagdbogen", category = "Bow", valueCredits = 240, maxStack = 1, gridWidth = 1, gridHeight = 3, weightKg = 1.45f, description = "Recurve-Jagdbogen für lautlosen Fernkampf. Hoher Einzelziel-Schaden bei vollem Auszug, verbraucht Kampf-/Arm-Stamina." },
+                    new ItemDefinitionData { id = "ammo_arrows", displayName = "Jagdpfeile", category = "Ammo", valueCredits = 9, maxStack = 24, gridWidth = 1, gridHeight = 2, weightKg = 0.045f, description = "Leichte Jagdpfeile im kompakten Köcherbündel. Flüsterleise Munition für den Jagdbogen." }
                 },
                 startingProfile = new StartingProfileData
                 {

@@ -60,6 +60,9 @@ namespace ZSE.Game.Runtime
         private VisualElement _crosshairReticle;
         private VisualElement _hitmarkerRing;
         private Label _meleeRangeBadge;
+        private VisualElement _bowDrawWrap;
+        private Label _bowDrawLabel;
+        private VisualElement _bowDrawFill;
 
         private bool _visible;
         private bool _crosshairSuppressed;
@@ -103,6 +106,7 @@ namespace ZSE.Game.Runtime
         public string CurrentInfectionCountdownText => _infectionCountdownValue != null ? _infectionCountdownValue.text : string.Empty;
         public bool IsExtractionVisible => _extractionCard != null && !_extractionCard.ClassListContains("hidden");
         public bool IsMeleeRangeBadgeVisible => _meleeRangeBadge != null && !_meleeRangeBadge.ClassListContains("hidden");
+        public bool IsBowDrawBarVisible => _bowDrawWrap != null && !_bowDrawWrap.ClassListContains("hidden");
         public bool IsHitmarkerVisible => _hitmarkerRing != null && !_hitmarkerRing.ClassListContains("hidden");
         public bool IsBleedingBadgeVisible => _bleedingAlertBadge != null && !_bleedingAlertBadge.ClassListContains("hidden");
         public bool IsItemUseCardVisible => _itemUseCard != null && !_itemUseCard.ClassListContains("hidden");
@@ -363,6 +367,9 @@ namespace ZSE.Game.Runtime
             _crosshairReticle = Root.Q("crosshair-reticle");
             _hitmarkerRing = Root.Q("hitmarker-ring");
             _meleeRangeBadge = Root.Q<Label>("melee-range-badge");
+            _bowDrawWrap = Root.Q("bow-draw-wrap");
+            _bowDrawLabel = Root.Q<Label>("bow-draw-label");
+            _bowDrawFill = Root.Q("bow-draw-fill");
 
             Render();
         }
@@ -615,6 +622,25 @@ namespace ZSE.Game.Runtime
                             ? string.Format(CultureInfo.InvariantCulture, "NACHLADEN... {0:0.0}s", _combatState.ReloadRemainingSeconds)
                             : string.Format(CultureInfo.InvariantCulture, "{0} / {1}", _combatState.AmmoInMagazine, _combatState.AmmoInReserve);
                     }
+                    else if (_combatState.ActiveSlot == ActiveWeaponSlot.Bow)
+                    {
+                        if (_combatState.ArrowCount <= 0)
+                        {
+                            _ammoValue.text = "0 PFEILE · LEER";
+                        }
+                        else if (_combatState.IsDrawingBow)
+                        {
+                            _ammoValue.text = string.Format(
+                                CultureInfo.InvariantCulture,
+                                "{0} PFEILE · SPANNUNG {1:0}%",
+                                _combatState.ArrowCount,
+                                _combatState.BowDrawProgress01 * 100f);
+                        }
+                        else
+                        {
+                            _ammoValue.text = string.Format(CultureInfo.InvariantCulture, "{0} PFEILE · LEISE", _combatState.ArrowCount);
+                        }
+                    }
                     else
                     {
                         _ammoValue.text = "NAHKAMPF · LEISE";
@@ -624,8 +650,9 @@ namespace ZSE.Game.Runtime
                 if (_weaponSlotHint != null)
                 {
                     string meleeState = _combatState.HasMeleeWeapon ? "[1] Brechstange" : "[1] Fäuste";
-                    string gunState = _combatState.HasFirearm ? "[2] 9mm Pistole" : "[2] Keine Pistole";
-                    _weaponSlotHint.text = $"{meleeState}  |  {gunState}";
+                    string gunState = _combatState.HasFirearm ? "[2] 9mm" : "[2] —";
+                    string bowState = _combatState.HasBow ? "[3] Jagdbogen" : "[3] —";
+                    _weaponSlotHint.text = $"{meleeState}  |  {gunState}  |  {bowState}";
                 }
             }
 
@@ -634,17 +661,53 @@ namespace ZSE.Game.Runtime
 
         private void RenderCrosshairFeedback()
         {
+            bool drawingBow = !_crosshairSuppressed && _combatState != null &&
+                              _combatState.ActiveSlot == ActiveWeaponSlot.Bow && _combatState.IsDrawingBow;
+            float draw01 = drawingBow ? _combatState.BowDrawProgress01 : 0f;
+            bool fullDraw = drawingBow && draw01 >= 0.92f;
+
             SetVisible(_crosshairReticle, !_crosshairSuppressed);
             if (_crosshairReticle != null)
             {
                 _crosshairReticle.RemoveFromClassList("crosshair-melee-ready");
-                if (_meleeTargetInRange)
+                _crosshairReticle.RemoveFromClassList("crosshair-bow-drawing");
+                _crosshairReticle.RemoveFromClassList("crosshair-bow-full");
+                if (fullDraw)
+                {
+                    _crosshairReticle.AddToClassList("crosshair-bow-full");
+                }
+                else if (drawingBow)
+                {
+                    _crosshairReticle.AddToClassList("crosshair-bow-drawing");
+                }
+                else if (_meleeTargetInRange)
                 {
                     _crosshairReticle.AddToClassList("crosshair-melee-ready");
                 }
             }
 
-            SetVisible(_meleeRangeBadge, !_crosshairSuppressed && _meleeTargetInRange);
+            SetVisible(_meleeRangeBadge, !_crosshairSuppressed && !drawingBow && _meleeTargetInRange);
+            SetVisible(_bowDrawWrap, drawingBow);
+            if (drawingBow)
+            {
+                if (_bowDrawFill != null)
+                {
+                    _bowDrawFill.style.width = new Length(Mathf.Clamp01(draw01) * 100f, LengthUnit.Percent);
+                    _bowDrawFill.RemoveFromClassList("bow-draw-fill-full");
+                    if (fullDraw) _bowDrawFill.AddToClassList("bow-draw-fill-full");
+                }
+
+                if (_bowDrawLabel != null)
+                {
+                    _bowDrawLabel.text = fullDraw
+                        ? "VOLLER AUSZUG · BEREIT"
+                        : (_combatState.IsBowReadyToFire
+                            ? string.Format(CultureInfo.InvariantCulture, "GESPANNT {0:0}%", draw01 * 100f)
+                            : "BOGEN SPANNEN...");
+                    _bowDrawLabel.RemoveFromClassList("bow-draw-label-full");
+                    if (fullDraw) _bowDrawLabel.AddToClassList("bow-draw-label-full");
+                }
+            }
 
             bool showHit = !_crosshairSuppressed && _hitmarkerRemainingSeconds > 0f;
             SetVisible(_hitmarkerRing, showHit);

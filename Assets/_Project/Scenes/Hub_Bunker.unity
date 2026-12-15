@@ -429,7 +429,9 @@ MonoBehaviour:
   traderQuartermasterPortrait: {fileID: 2800000, guid: d857f28711f539c46a9484c87dfaa07c, type: 3}
   iconCrowbarTexture: {fileID: 2800000, guid: c6f04ad22a0938a4683fea981a4da32f, type: 3}
   iconPistolTexture: {fileID: 2800000, guid: 6a462983a69690f4ca2a1ade69e0f3cb, type: 3}
+  iconBowTexture: {fileID: 2800000, guid: 848b5517b765c7c40aa425347f71c4c9, type: 3}
   iconAmmoTexture: {fileID: 2800000, guid: cd4385ccffe5b824fbe9bcf5af46bc3c, type: 3}
+  iconArrowsTexture: {fileID: 2800000, guid: 8b3d73fabed91ab4e8978b1862a58101, type: 3}
   iconAntidoteTexture: {fileID: 2800000, guid: 907c9c9a49a17bb4a9b45a4bbb3b7236, type: 3}
   iconMedkitTexture: {fileID: 2800000, guid: 857dd4c8222b53d4fb1d014b0fb731ec, type: 3}
   iconBandageTexture: {fileID: 2800000, guid: 562f5d4c126924847a95cc7585bfd28a, type: 3}

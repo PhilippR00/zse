@@ -29,13 +29,14 @@
         "displayName": "Klara Novak",
         "roleTitle": "Waffenspezialist",
         "specialty": "Ballistik, Nahkampf-Wartung & Nachlade-Drill",
-        "description": "Wartet Schuss- und Nahkampfwaffen zwischen Einsätzen: +10 % 9mm- & Brechstangen-Schaden sowie 10 % schnelleres Nachladen.",
-        "bonusSummaryDe": "+10% Waffen- & Nahkampfschaden · -10% Nachladezeit",
+        "description": "Wartet Schuss-, Bogen- und Nahkampfwaffen zwischen Einsätzen: +10 % 9mm-, Bogen- & Brechstangen-Schaden sowie 10 % schnelleres Nachladen.",
+        "bonusSummaryDe": "+10% Waffen-, Bogen- & Nahkampfschaden · -10% Nachladezeit",
         "hireCostCredits": 350,
         "foodPerRaid": 0,
         "waterPerRaid": 1,
         "firearmDamageBonusRatio": 0.10,
         "meleeDamageBonusRatio": 0.10,
+        "bowDamageBonusRatio": 0.10,
         "reloadSpeedBonusRatio": 0.10
       },
       {
@@ -133,10 +134,11 @@
       "skillId": "skill_bow_precision",
       "discipline": "CombatAndWeapons",
       "displayName": "Bogen-Präzision",
-      "description": "Senkt den Arm-Stamina-Verbrauch pro Angriff um 10 % pro Rang (vorbereitet für Bogen in 3.6).",
-      "effectPerRankDe": "-10 % Arm-Stamina pro Angriff / Rang",
+      "description": "Senkt den Kampf-/Arm-Stamina-Verbrauch (Bogen & Nahkampf) um 10 % und erhöht Bogen-Schaden um +8 % pro Rang.",
+      "effectPerRankDe": "-10 % Arm-Stamina · +8 % Bogen-Schaden / Rang",
       "maxRank": 3,
-      "armStaminaCostReductionPerRank": 0.10
+      "armStaminaCostReductionPerRank": 0.10,
+      "bowDamageBonusPerRank": 0.08
     },
     {
       "skillId": "skill_fast_scavenge",

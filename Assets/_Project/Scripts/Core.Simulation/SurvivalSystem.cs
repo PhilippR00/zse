@@ -325,6 +325,15 @@ namespace ZSE.Core.Simulation
             return ApplyBiteBleedWithRoll(chance, roll);
         }
 
+        /// <summary>
+        /// Deterministic bleeding roll from human Raider weapon hits (mitigated by Armor Specialist / Field Repair;
+        /// never causes zombie infection).
+        /// </summary>
+        public bool ApplyRaiderHitBleedDeterministic(float bleedChance)
+        {
+            return ApplyBiteBleedDeterministic(bleedChance);
+        }
+
         public bool ApplyBiteBleedWithRoll(float bleedChance, double roll01)
         {
             float clamped = Math.Clamp(bleedChance, 0f, 1f);

@@ -36,6 +36,32 @@ namespace ZSE.Core.Simulation
         public float infectionChanceOnHit = 0.30f;
     }
 
+    public readonly struct AiTargetCandidate
+    {
+        public int TargetId { get; }
+        public CombatFaction Faction { get; }
+        public SimVector3 Position { get; }
+        public bool IsAlive { get; }
+        public bool HasLineOfSight { get; }
+        public float ThreatWeight { get; }
+
+        public AiTargetCandidate(
+            int targetId,
+            CombatFaction faction,
+            SimVector3 position,
+            bool isAlive,
+            bool hasLineOfSight,
+            float threatWeight = 1.0f)
+        {
+            TargetId = targetId;
+            Faction = faction;
+            Position = position;
+            IsAlive = isAlive;
+            HasLineOfSight = hasLineOfSight;
+            ThreatWeight = threatWeight > 0f ? threatWeight : 1.0f;
+        }
+    }
+
     [Serializable]
     public sealed class EnemiesConfigData
     {
@@ -57,6 +83,9 @@ namespace ZSE.Core.Simulation
             investigateTimeoutSeconds = 10.0f,
             infectionChanceOnHit = 0.42f
         };
+        public float raiderFirearmStyleProbability = 0.55f;
+        public RaiderStyleConfigData raiderFirearm = RaiderStyleConfig.DefaultFirearmData();
+        public RaiderStyleConfigData raiderMelee = RaiderStyleConfig.DefaultMeleeData();
     }
 
     public sealed class EnemyArchetypeConfig
@@ -109,21 +138,38 @@ namespace ZSE.Core.Simulation
     {
         public EnemyArchetypeConfig Walker { get; }
         public EnemyArchetypeConfig Runner { get; }
+        public float RaiderFirearmStyleProbability { get; }
+        public RaiderStyleConfig RaiderFirearm { get; }
+        public RaiderStyleConfig RaiderMelee { get; }
 
-        public EnemiesConfig(EnemyArchetypeConfig walker, EnemyArchetypeConfig runner)
+        public EnemiesConfig(
+            EnemyArchetypeConfig walker,
+            EnemyArchetypeConfig runner,
+            RaiderStyleConfig raiderFirearm = null,
+            RaiderStyleConfig raiderMelee = null,
+            float raiderFirearmStyleProbability = 0.55f)
         {
             Walker = walker ?? throw new ArgumentNullException(nameof(walker));
             Runner = runner ?? throw new ArgumentNullException(nameof(runner));
+            RaiderFirearm = raiderFirearm ?? RaiderStyleConfig.FromData(RaiderStyleConfig.DefaultFirearmData(), RaiderCombatStyle.FirearmLoud);
+            RaiderMelee = raiderMelee ?? RaiderStyleConfig.FromData(RaiderStyleConfig.DefaultMeleeData(), RaiderCombatStyle.MeleeStealth);
+            RaiderFirearmStyleProbability = Math.Clamp(raiderFirearmStyleProbability, 0f, 1f);
         }
 
         public EnemyArchetypeConfig Get(EnemyArchetype archetype) => archetype == EnemyArchetype.Runner ? Runner : Walker;
+
+        public RaiderStyleConfig GetRaider(RaiderCombatStyle style) =>
+            style == RaiderCombatStyle.FirearmLoud ? RaiderFirearm : RaiderMelee;
 
         public static EnemiesConfig FromData(EnemiesConfigData data)
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
             return new EnemiesConfig(
                 EnemyArchetypeConfig.FromData(data.walker, EnemyArchetype.Walker),
-                EnemyArchetypeConfig.FromData(data.runner, EnemyArchetype.Runner));
+                EnemyArchetypeConfig.FromData(data.runner, EnemyArchetype.Runner),
+                RaiderStyleConfig.FromData(data.raiderFirearm ?? RaiderStyleConfig.DefaultFirearmData(), RaiderCombatStyle.FirearmLoud),
+                RaiderStyleConfig.FromData(data.raiderMelee ?? RaiderStyleConfig.DefaultMeleeData(), RaiderCombatStyle.MeleeStealth),
+                data.raiderFirearmStyleProbability > 0f ? data.raiderFirearmStyleProbability : 0.55f);
         }
 
         public static EnemiesConfig Default() => FromData(new EnemiesConfigData());
@@ -135,8 +181,13 @@ namespace ZSE.Core.Simulation
         public SimVector3 TargetDestination { get; }
         public float DesiredMoveSpeed { get; }
         public bool ShouldAttackPlayer { get; }
+        public bool ShouldAttackTarget { get; }
+        public CombatFaction TargetFaction { get; }
+        public int TargetEntityId { get; }
         public int AttackDamage { get; }
         public float InfectionChance { get; }
+
+        public bool ShouldAttackRaider => ShouldAttackTarget && TargetFaction == CombatFaction.Raider;
 
         public EnemyTickDecision(
             EnemyAiState state,
@@ -145,11 +196,27 @@ namespace ZSE.Core.Simulation
             bool shouldAttackPlayer,
             int attackDamage,
             float infectionChance)
+            : this(state, targetDestination, desiredMoveSpeed, shouldAttackPlayer, CombatFaction.Player, 0, attackDamage, infectionChance)
+        {
+        }
+
+        public EnemyTickDecision(
+            EnemyAiState state,
+            SimVector3 targetDestination,
+            float desiredMoveSpeed,
+            bool shouldAttackTarget,
+            CombatFaction targetFaction,
+            int targetEntityId,
+            int attackDamage,
+            float infectionChance)
         {
             State = state;
             TargetDestination = targetDestination;
             DesiredMoveSpeed = desiredMoveSpeed;
-            ShouldAttackPlayer = shouldAttackPlayer;
+            ShouldAttackTarget = shouldAttackTarget;
+            TargetFaction = targetFaction;
+            TargetEntityId = targetEntityId;
+            ShouldAttackPlayer = shouldAttackTarget && targetFaction == CombatFaction.Player;
             AttackDamage = attackDamage;
             InfectionChance = infectionChance;
         }
@@ -262,9 +329,35 @@ namespace ZSE.Core.Simulation
             bool hasLineOfSightToPlayer,
             NoiseEventBus noiseBus)
         {
+            var singleTarget = new[]
+            {
+                new AiTargetCandidate(0, CombatFaction.Player, playerPosition, playerAlive, hasLineOfSightToPlayer)
+            };
+
+            return TickMultiTarget(
+                deltaSeconds,
+                currentTimeSeconds,
+                selfPosition,
+                selfForwardXZ,
+                singleTarget,
+                noiseBus);
+        }
+
+        /// <summary>
+        /// 3-faction Zombie AI tick: sees, chases, and attacks both Players and human Raiders,
+        /// and investigates audible noise events (including Raider gunshots) via <see cref="NoiseEventBus"/>.
+        /// </summary>
+        public EnemyTickDecision TickMultiTarget(
+            double deltaSeconds,
+            double currentTimeSeconds,
+            SimVector3 selfPosition,
+            SimVector3 selfForwardXZ,
+            System.Collections.Generic.IReadOnlyList<AiTargetCandidate> hostileTargets,
+            NoiseEventBus noiseBus)
+        {
             if (IsDead)
             {
-                return new EnemyTickDecision(EnemyAiState.Dead, selfPosition, 0f, false, 0, 0f);
+                return new EnemyTickDecision(EnemyAiState.Dead, selfPosition, 0f, false, CombatFaction.Player, -1, 0, 0f);
             }
 
             float dt = (float)Math.Max(0.0, deltaSeconds);
@@ -273,16 +366,44 @@ namespace ZSE.Core.Simulation
                 _attackCooldownRemaining = Math.Max(0f, _attackCooldownRemaining - dt);
             }
 
-            bool seesPlayer = playerAlive && CanSeePlayer(selfPosition, selfForwardXZ, playerPosition, hasLineOfSightToPlayer);
+            bool anyLivingTarget = false;
+            bool seesTarget = false;
+            AiTargetCandidate bestTarget = default;
+            float bestDist = float.MaxValue;
 
-            // 1) Sight has highest priority
-            if (seesPlayer)
+            if (hostileTargets != null)
             {
-                CurrentTargetPosition = playerPosition;
-                _loseSightTimerRemaining = Config.LoseSightGraceSeconds;
-                float distToPlayer = SimVector3.DistanceXZ(selfPosition, playerPosition);
+                for (int i = 0; i < hostileTargets.Count; i++)
+                {
+                    AiTargetCandidate cand = hostileTargets[i];
+                    if (!cand.IsAlive || cand.Faction == CombatFaction.Zombie)
+                    {
+                        continue;
+                    }
 
-                if (distToPlayer <= Config.AttackRangeMeters)
+                    anyLivingTarget = true;
+                    if (!CanSeePlayer(selfPosition, selfForwardXZ, cand.Position, cand.HasLineOfSight))
+                    {
+                        continue;
+                    }
+
+                    float dist = SimVector3.DistanceXZ(selfPosition, cand.Position);
+                    if (!seesTarget || dist < bestDist)
+                    {
+                        seesTarget = true;
+                        bestDist = dist;
+                        bestTarget = cand;
+                    }
+                }
+            }
+
+            // 1) Sight has highest priority (closest visible Player or Raider)
+            if (seesTarget)
+            {
+                CurrentTargetPosition = bestTarget.Position;
+                _loseSightTimerRemaining = Config.LoseSightGraceSeconds;
+
+                if (bestDist <= Config.AttackRangeMeters)
                 {
                     State = EnemyAiState.Attack;
                     bool performAttack = false;
@@ -292,20 +413,34 @@ namespace ZSE.Core.Simulation
                         _attackCooldownRemaining = Config.AttackCooldownSeconds;
                     }
 
+                    float infectionChance = performAttack && bestTarget.Faction == CombatFaction.Player
+                        ? Config.InfectionChanceOnHit
+                        : 0f;
+
                     return new EnemyTickDecision(
                         EnemyAiState.Attack,
-                        playerPosition,
+                        bestTarget.Position,
                         Config.ChaseSpeed,
                         performAttack,
+                        bestTarget.Faction,
+                        bestTarget.TargetId,
                         performAttack ? Config.AttackDamage : 0,
-                        performAttack ? Config.InfectionChanceOnHit : 0f);
+                        infectionChance);
                 }
 
                 State = EnemyAiState.Chase;
-                return new EnemyTickDecision(EnemyAiState.Chase, playerPosition, Config.ChaseSpeed, false, 0, 0f);
+                return new EnemyTickDecision(
+                    EnemyAiState.Chase,
+                    bestTarget.Position,
+                    Config.ChaseSpeed,
+                    false,
+                    bestTarget.Faction,
+                    bestTarget.TargetId,
+                    0,
+                    0f);
             }
 
-            // 2) Check noise bus if not actively seeing the player
+            // 2) Check noise bus if not actively seeing any living target (reacts to Player AND Raider gunshots!)
             if (noiseBus != null &&
                 noiseBus.TryFindStrongestAudibleEvent(
                     selfPosition,
@@ -327,7 +462,7 @@ namespace ZSE.Core.Simulation
             // 3) State continuation when sight is lost
             if (State == EnemyAiState.Chase || State == EnemyAiState.Attack)
             {
-                if (!playerAlive)
+                if (!anyLivingTarget)
                 {
                     State = EnemyAiState.IdlePatrol;
                     CurrentTargetPosition = HomePosition;
@@ -343,7 +478,7 @@ namespace ZSE.Core.Simulation
                     else
                     {
                         State = EnemyAiState.Chase;
-                        return new EnemyTickDecision(EnemyAiState.Chase, CurrentTargetPosition, Config.ChaseSpeed, false, 0, 0f);
+                        return new EnemyTickDecision(EnemyAiState.Chase, CurrentTargetPosition, Config.ChaseSpeed, false, CombatFaction.Player, -1, 0, 0f);
                     }
                 }
             }
@@ -360,13 +495,13 @@ namespace ZSE.Core.Simulation
                 else
                 {
                     float investigateSpeed = Config.Archetype == EnemyArchetype.Runner ? Config.ChaseSpeed * 0.85f : Config.ChaseSpeed * 0.9f;
-                    return new EnemyTickDecision(EnemyAiState.InvestigateNoise, CurrentTargetPosition, investigateSpeed, false, 0, 0f);
+                    return new EnemyTickDecision(EnemyAiState.InvestigateNoise, CurrentTargetPosition, investigateSpeed, false, CombatFaction.Player, -1, 0, 0f);
                 }
             }
 
             // Default: IdlePatrol back toward home
             State = EnemyAiState.IdlePatrol;
-            return new EnemyTickDecision(EnemyAiState.IdlePatrol, HomePosition, Config.PatrolSpeed, false, 0, 0f);
+            return new EnemyTickDecision(EnemyAiState.IdlePatrol, HomePosition, Config.PatrolSpeed, false, CombatFaction.Player, -1, 0, 0f);
         }
     }
 }

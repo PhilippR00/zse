@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
@@ -32,6 +33,8 @@ namespace ZSE.Game.Runtime
         private float _hitFlashRemaining;
         private float _animPhase;
         private const float HitFlashDuration = 0.16f;
+        private readonly List<AiTargetCandidate> _hostileTargetsBuffer = new List<AiTargetCandidate>(12);
+        private readonly List<RaiderEnemyController> _candidateRaidersBuffer = new List<RaiderEnemyController>(12);
 
         public int EnemyId => _enemyId;
         public EnemyArchetype Archetype => _archetype;
@@ -119,22 +122,18 @@ namespace ZSE.Game.Runtime
 
             Vector3 selfPos = transform.position;
             Vector3 selfForward = transform.forward;
-            Vector3 playerPos = _playerCombat.transform.position;
-            bool playerAlive = _playerCombat.CombatState != null && !_playerCombat.CombatState.IsDead;
-            bool hasLos = playerAlive && CheckLineOfSight(selfPos, playerPos);
+            BuildHostileTargets(selfPos, out bool playerAlive);
 
             double simClock = _playerCombat.CombatState != null
                 ? _playerCombat.CombatState.ElapsedTimeSeconds
                 : _coordinator.CurrentRaidElapsedSeconds;
 
-            EnemyTickDecision decision = _state.Tick(
+            EnemyTickDecision decision = _state.TickMultiTarget(
                 Time.deltaTime,
                 simClock,
                 new SimVector3(selfPos.x, selfPos.y, selfPos.z),
                 new SimVector3(selfForward.x, 0f, selfForward.z),
-                new SimVector3(playerPos.x, playerPos.y, playerPos.z),
-                playerAlive,
-                hasLos,
+                _hostileTargetsBuffer,
                 _coordinator.NoiseBus);
 
             ApplyNavigationDecision(decision);
@@ -145,17 +144,35 @@ namespace ZSE.Game.Runtime
                 _playerCombat.RequestApplyDamage(decision.AttackDamage);
                 _coordinator.NotifyPlayerBitten(decision.InfectionChance, _archetype);
             }
+            else if (decision.ShouldAttackRaider)
+            {
+                RaiderEnemyController raider = FindCandidateRaider(decision.TargetEntityId);
+                if (raider != null && raider.IsAlive)
+                {
+                    raider.ApplyHostDamage(
+                        decision.AttackDamage,
+                        raider.WorldPosition + Vector3.up,
+                        selfPos,
+                        CombatFaction.Zombie,
+                        _enemyId);
+                }
+            }
         }
 
         public bool ApplyHostDamage(int damage, Vector3 hitPoint)
+        {
+            Vector3 attackerPos = _playerCombat != null ? _playerCombat.transform.position : hitPoint;
+            return ApplyHostDamage(damage, hitPoint, attackerPos);
+        }
+
+        public bool ApplyHostDamage(int damage, Vector3 hitPoint, Vector3 attackerWorldPos)
         {
             if (!IsAuthority || _state == null || _state.IsDead)
             {
                 return false;
             }
 
-            Vector3 attackerPos = _playerCombat != null ? _playerCombat.transform.position : hitPoint;
-            bool killed = _state.ApplyDamage(damage, new SimVector3(attackerPos.x, attackerPos.y, attackerPos.z));
+            bool killed = _state.ApplyDamage(damage, new SimVector3(attackerWorldPos.x, attackerWorldPos.y, attackerWorldPos.z));
 
             if (killed)
             {
@@ -239,14 +256,79 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private bool CheckLineOfSight(Vector3 selfPos, Vector3 playerPos)
+        private void BuildHostileTargets(Vector3 selfPos, out bool playerAlive)
+        {
+            _hostileTargetsBuffer.Clear();
+            _candidateRaidersBuffer.Clear();
+
+            playerAlive = _playerCombat != null && _playerCombat.CombatState != null && !_playerCombat.CombatState.IsDead;
+            if (playerAlive)
+            {
+                Vector3 playerPos = _playerCombat.transform.position;
+                bool hasLos = CheckLineOfSight(selfPos, playerPos, _playerCombat.transform);
+                _hostileTargetsBuffer.Add(new AiTargetCandidate(
+                    0,
+                    CombatFaction.Player,
+                    new SimVector3(playerPos.x, playerPos.y, playerPos.z),
+                    true,
+                    hasLos));
+            }
+
+            if (_coordinator != null)
+            {
+                IReadOnlyList<RaiderEnemyController> raiders = _coordinator.ActiveRaiders;
+                float sightRange = _state.Config.SightRangeMeters + 3f;
+                float maxRangeSq = sightRange * sightRange;
+                for (int i = 0; i < raiders.Count; i++)
+                {
+                    RaiderEnemyController r = raiders[i];
+                    if (r == null || !r.isActiveAndEnabled || !r.IsAlive)
+                    {
+                        continue;
+                    }
+
+                    Vector3 rPos = r.WorldPosition;
+                    Vector3 d = rPos - selfPos;
+                    d.y = 0f;
+                    if (d.sqrMagnitude > maxRangeSq)
+                    {
+                        continue;
+                    }
+
+                    bool hasLos = CheckLineOfSight(selfPos, rPos, r.transform);
+                    _candidateRaidersBuffer.Add(r);
+                    _hostileTargetsBuffer.Add(new AiTargetCandidate(
+                        r.RaiderId,
+                        CombatFaction.Raider,
+                        new SimVector3(rPos.x, rPos.y, rPos.z),
+                        true,
+                        hasLos));
+                }
+            }
+        }
+
+        private RaiderEnemyController FindCandidateRaider(int raiderId)
+        {
+            for (int i = 0; i < _candidateRaidersBuffer.Count; i++)
+            {
+                RaiderEnemyController r = _candidateRaidersBuffer[i];
+                if (r != null && r.RaiderId == raiderId)
+                {
+                    return r;
+                }
+            }
+
+            return null;
+        }
+
+        private bool CheckLineOfSight(Vector3 selfPos, Vector3 targetPos, Transform targetTransform)
         {
             float sightMul = _coordinator != null && _coordinator.Atmosphere != null
                 ? _coordinator.Atmosphere.EnemySightRangeMultiplier
                 : 1.0f;
             float effectiveSight = _state.Config.SightRangeMeters * sightMul;
             float sqrRange = effectiveSight * effectiveSight;
-            Vector3 flatDelta = playerPos - selfPos;
+            Vector3 flatDelta = targetPos - selfPos;
             flatDelta.y = 0f;
             if (flatDelta.sqrMagnitude > sqrRange)
             {
@@ -254,7 +336,7 @@ namespace ZSE.Game.Runtime
             }
 
             Vector3 eyeOrigin = selfPos + (Vector3.up * _eyeHeight);
-            Vector3 targetPoint = playerPos + (Vector3.up * 1.1f);
+            Vector3 targetPoint = targetPos + (Vector3.up * 1.1f);
             Vector3 dir = targetPoint - eyeOrigin;
             float dist = dir.magnitude;
             if (dist <= 0.1f)
@@ -264,8 +346,13 @@ namespace ZSE.Game.Runtime
 
             if (Physics.Raycast(eyeOrigin, dir / dist, out RaycastHit hit, dist, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
-                if (_playerCombat != null &&
-                    (hit.transform == _playerCombat.transform || hit.transform.IsChildOf(_playerCombat.transform)))
+                if (hit.transform == transform || hit.transform.IsChildOf(transform))
+                {
+                    return true;
+                }
+
+                if (targetTransform != null &&
+                    (hit.transform == targetTransform || hit.transform.IsChildOf(targetTransform)))
                 {
                     return true;
                 }

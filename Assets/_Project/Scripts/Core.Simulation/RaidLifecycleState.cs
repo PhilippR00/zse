@@ -30,9 +30,11 @@ namespace ZSE.Core.Simulation
         public int MedkitCount { get; }
         public int FoodCount { get; }
         public int WaterCount { get; }
+        public bool TakeBow { get; }
+        public int ArrowCount { get; }
 
         public LoadoutSelection(bool takeMelee, bool takeFirearm, int ammoCount, bool putAntidoteInSecureContainer)
-            : this(takeMelee, takeFirearm, ammoCount, putAntidoteInSecureContainer, 0, 0, 0, 0)
+            : this(takeMelee, takeFirearm, ammoCount, putAntidoteInSecureContainer, 0, 0, 0, 0, false, 0)
         {
         }
 
@@ -45,6 +47,21 @@ namespace ZSE.Core.Simulation
             int medkitCount,
             int foodCount,
             int waterCount)
+            : this(takeMelee, takeFirearm, ammoCount, putAntidoteInSecureContainer, bandageCount, medkitCount, foodCount, waterCount, false, 0)
+        {
+        }
+
+        public LoadoutSelection(
+            bool takeMelee,
+            bool takeFirearm,
+            int ammoCount,
+            bool putAntidoteInSecureContainer,
+            int bandageCount,
+            int medkitCount,
+            int foodCount,
+            int waterCount,
+            bool takeBow,
+            int arrowCount)
         {
             TakeMelee = takeMelee;
             TakeFirearm = takeFirearm;
@@ -54,6 +71,8 @@ namespace ZSE.Core.Simulation
             MedkitCount = Math.Max(0, medkitCount);
             FoodCount = Math.Max(0, foodCount);
             WaterCount = Math.Max(0, waterCount);
+            TakeBow = takeBow;
+            ArrowCount = Math.Max(0, arrowCount);
         }
     }
 
@@ -65,6 +84,8 @@ namespace ZSE.Core.Simulation
         public string MeleeWeaponId { get; private set; }
         public bool HasFirearm { get; private set; }
         public string FirearmWeaponId { get; private set; }
+        public bool HasBow { get; private set; }
+        public string BowWeaponId { get; private set; }
         public InventoryContainer CarriedItems { get; }
         public InventoryContainer SecureContainer { get; }
         public InventoryGrid BackpackGrid { get; }
@@ -79,13 +100,16 @@ namespace ZSE.Core.Simulation
             int backpackWidth = 6,
             int backpackHeight = 5,
             int secureWidth = 2,
-            int secureHeight = 2)
+            int secureHeight = 2,
+            string bowWeaponId = "")
         {
             _config = config ?? ItemsAndLoadoutsConfig.Default();
             HasMeleeWeapon = !string.IsNullOrWhiteSpace(meleeWeaponId);
             MeleeWeaponId = HasMeleeWeapon ? meleeWeaponId.Trim() : string.Empty;
             HasFirearm = !string.IsNullOrWhiteSpace(firearmWeaponId);
             FirearmWeaponId = HasFirearm ? firearmWeaponId.Trim() : string.Empty;
+            HasBow = !string.IsNullOrWhiteSpace(bowWeaponId);
+            BowWeaponId = HasBow ? bowWeaponId.Trim() : string.Empty;
             CarriedItems = new InventoryContainer();
             SecureContainer = new InventoryContainer(Math.Max(1, secureContainerCapacity));
             BackpackGrid = new InventoryGrid(Math.Max(2, backpackWidth), Math.Max(2, backpackHeight));
@@ -288,6 +312,11 @@ namespace ZSE.Core.Simulation
                 total += cfg.GetUnitWeightKg(FirearmWeaponId);
             }
 
+            if (HasBow)
+            {
+                total += cfg.GetUnitWeightKg(BowWeaponId);
+            }
+
             total += BackpackGrid.ComputeTotalWeightKg(cfg);
             total += SecureGrid.ComputeTotalWeightKg(cfg);
             return Math.Max(0f, total);
@@ -304,6 +333,11 @@ namespace ZSE.Core.Simulation
             if (HasFirearm)
             {
                 merged.TryAdd(FirearmWeaponId, 1);
+            }
+
+            if (HasBow)
+            {
+                merged.TryAdd(BowWeaponId, 1);
             }
 
             List<ItemStack> carried = BackpackGrid.ToSortedAggregatedStacks();
@@ -1003,6 +1037,12 @@ namespace ZSE.Core.Simulation
                 firearmId = Config.FirearmWeaponId;
             }
 
+            string bowId = string.Empty;
+            if (selection.TakeBow && Profile.TryRemoveFromStash(Config.BowWeaponId, 1))
+            {
+                bowId = Config.BowWeaponId;
+            }
+
             var raidLoadout = new ActiveRaidLoadout(
                 meleeId,
                 firearmId,
@@ -1011,7 +1051,8 @@ namespace ZSE.Core.Simulation
                 Profile.BackpackGridWidth,
                 Profile.BackpackGridHeight,
                 Profile.SecureGridWidth,
-                Profile.SecureGridHeight);
+                Profile.SecureGridHeight,
+                bowId);
 
             if (selection.AmmoCount > 0)
             {
@@ -1020,6 +1061,16 @@ namespace ZSE.Core.Simulation
                 if (takenAmmo > 0 && !raidLoadout.TryAddInitialBackpackItem(Config.AmmoItemId, takenAmmo))
                 {
                     Profile.AddToStash(Config.AmmoItemId, takenAmmo);
+                }
+            }
+
+            if (selection.ArrowCount > 0)
+            {
+                int clampedArrows = Math.Min(selection.ArrowCount, Config.MaxArrowsPerRaid);
+                int takenArrows = Profile.RemoveUpToFromStash(Config.ArrowItemId, clampedArrows);
+                if (takenArrows > 0 && !raidLoadout.TryAddInitialBackpackItem(Config.ArrowItemId, takenArrows))
+                {
+                    Profile.AddToStash(Config.ArrowItemId, takenArrows);
                 }
             }
 
@@ -1300,6 +1351,9 @@ namespace ZSE.Core.Simulation
 
             int ammo = Math.Min(Math.Min(selection.AmmoCount, Config.MaxAmmoPerRaid), Profile.Stash.GetCount(Config.AmmoItemId));
             if (ammo > 0) backpackPreview.TryAutoAdd(Config.AmmoItemId, ammo, Config);
+
+            int arrows = Math.Min(Math.Min(selection.ArrowCount, Config.MaxArrowsPerRaid), Profile.Stash.GetCount(Config.ArrowItemId));
+            if (arrows > 0) backpackPreview.TryAutoAdd(Config.ArrowItemId, arrows, Config);
 
             int bandages = Math.Min(selection.BandageCount, Profile.Stash.GetCount(Config.BandageItemId));
             if (bandages > 0) backpackPreview.TryAutoAdd(Config.BandageItemId, bandages, Config);

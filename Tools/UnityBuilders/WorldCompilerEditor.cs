@@ -138,6 +138,7 @@ public static class WorldCompilerEditor
         var dressingRoot = CreateChild(envRoot.transform, "SetDressing");
         var exfilsRoot = new GameObject("ExfilZones");
         var streetPatrolsRoot = new GameObject("StreetPatrolEnemies");
+        var raiderPatrolsRoot = new GameObject("RaiderPatrolEnemies");
 
         // 2. Build 16-bit Unity Terrain from terrain_heightmap.raw + terrain_splatmap.png
         Terrain terrain = BuildSectorTerrain(envRoot.transform, sectorDirRel, sectorId, world, terrainLayers, mats);
@@ -158,6 +159,9 @@ public static class WorldCompilerEditor
         int totalModules = 0;
         int totalLootCrates = 0;
         int totalBuildings = 0;
+        int medCrateOrdinal = 0;
+        int techCrateOrdinal = 0;
+        int supplyCrateOrdinal = 0;
         Light primaryBeaconLight = null;
 
         for (int i = 0; i < poisList.Count; i++)
@@ -179,7 +183,8 @@ public static class WorldCompilerEditor
                 : buildingsRoot.transform;
 
             (int mods, int crates, Light beacon) = CompileBuilding(
-                bParent, bData, mats, enemyIdBase: 500 + i * 25, isMainPoi: isMainPoi, terrain: terrain);
+                bParent, bData, mats, enemyIdBase: 500 + i * 25, isMainPoi: isMainPoi, terrain: terrain,
+                ref medCrateOrdinal, ref techCrateOrdinal, ref supplyCrateOrdinal);
             totalModules += mods;
             totalLootCrates += crates;
             totalBuildings++;
@@ -206,6 +211,9 @@ public static class WorldCompilerEditor
         // 7. Ambient Street Patrol Zombies (gives streets immediate life while POI interiors stream dynamically!)
         int patrolCount = SpawnAmbientStreetPatrols(streetPatrolsRoot.transform, world, terrain, worldSeed);
 
+        // 7b. Hostile Human Raider Patrols (3-Faction Sandbox: Player <-> Raiders <-> Zombies)
+        int raiderCount = SpawnRaiderPatrols(raiderPatrolsRoot.transform, world, terrain, worldSeed);
+
         // 8. Wire LargeMapWorldRuntime (POI distance streaming + Random Hordes + 4 Sector Player Spawns)
         LargeMapWorldRuntime worldRuntime = ConfigureLargeMapRuntime(world, terrain);
 
@@ -225,7 +233,7 @@ public static class WorldCompilerEditor
             EnsureSceneInBuildSettings(targetScenePath);
         }
 
-        return $"WorldCompilerEditor OK ({sectorId}): {worldSize:0}x{worldSize:0}m Terrain + {totalBuildings} walkable buildings ({totalModules} modules, {totalLootCrates} loot crates) + {dressingCount} set-dressing props + {exfilCount} exfils + {patrolCount} street patrols + NavMesh (0.08m) compiled into {targetScenePath}.";
+        return $"WorldCompilerEditor OK ({sectorId}): {worldSize:0}x{worldSize:0}m Terrain + {totalBuildings} walkable buildings ({totalModules} modules, {totalLootCrates} loot crates) + {dressingCount} set-dressing props + {exfilCount} exfils + {patrolCount} street patrols + {raiderCount} raiders + NavMesh (0.08m) compiled into {targetScenePath}.";
     }
 
     public static string CaptureSector01Showcase()
@@ -356,7 +364,7 @@ public static class WorldCompilerEditor
     {
         string[] toDestroy =
         {
-            "Environment", "ExfilZones", "Enemies", "StreetPatrolEnemies", "Loot", "LootContainers",
+            "Environment", "ExfilZones", "Enemies", "StreetPatrolEnemies", "RaiderPatrolEnemies", "Loot", "LootContainers",
             "LargeMapWorldRuntime", "HubDioramaRoot", "SectorTerrain", "ArenaBounds"
         };
         var scene = EditorSceneManager.GetActiveScene();
@@ -380,6 +388,10 @@ public static class WorldCompilerEditor
         foreach (var z in UnityEngine.Object.FindObjectsByType<ZombieEnemyController>(FindObjectsInactive.Include))
         {
             if (z != null) UnityEngine.Object.DestroyImmediate(z.gameObject);
+        }
+        foreach (var r in UnityEngine.Object.FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include))
+        {
+            if (r != null) UnityEngine.Object.DestroyImmediate(r.gameObject);
         }
     }
 
@@ -486,7 +498,10 @@ public static class WorldCompilerEditor
         Dictionary<string, Material> mats,
         int enemyIdBase,
         bool isMainPoi,
-        Terrain terrain)
+        Terrain terrain,
+        ref int medCrateOrdinal,
+        ref int techCrateOrdinal,
+        ref int supplyCrateOrdinal)
     {
         string buildingId = Str(data["buildingId"]);
         var placement = (Dictionary<string, object>)data["worldPlacement"];
@@ -727,7 +742,7 @@ public static class WorldCompilerEditor
                     int az = Int(anc["z"]);
                     string lbl = anc.TryGetValue("label", out object lo) ? Str(lo) : kind;
                     Vector3 localPos = new Vector3(ox + (ax + 0.5f) * cs, fy, oz + (az + 0.5f) * cs);
-                    SpawnLootCrateFromAnchor(lootRoot.transform, kind, lbl, localPos, floorIdx);
+                    SpawnLootCrateFromAnchor(lootRoot.transform, kind, lbl, localPos, floorIdx, ref medCrateOrdinal, ref techCrateOrdinal, ref supplyCrateOrdinal);
                     lootLocalPositionsPerFloor[floorIdx].Add(localPos);
                     lootCount++;
                 }
@@ -2614,6 +2629,89 @@ public static class WorldCompilerEditor
         return count;
     }
 
+    private static int SpawnRaiderPatrols(
+        Transform raidersRoot,
+        Dictionary<string, object> world,
+        Terrain terrain,
+        int seed)
+    {
+        GameObject raiderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Enemies/Raider_Hostile.prefab");
+        if (raiderPrefab == null)
+        {
+            return 0;
+        }
+
+        // Keep raiders at least 55m away from all player spawns so raids start with fair tactical breathing room
+        var playerSpawns = new List<Vector2>();
+        foreach (object o in (List<object>)world["playerSpawns"])
+        {
+            var p = (List<object>)((Dictionary<string, object>)o)["position"];
+            playerSpawns.Add(new Vector2(Num(p[0]), Num(p[1])));
+        }
+
+        var rng = new System.Random(seed ^ 0x4A1DE2);
+        var candidates = new List<Vector2>();
+
+        // Prefer road intersections / midpoints and POI perimeters for authentic hostile scavenging patrols
+        var roads = (List<object>)world["roads"];
+        foreach (object ro in roads)
+        {
+            var rd = (Dictionary<string, object>)ro;
+            var pts = (List<object>)rd["points"];
+            for (int i = 0; i < pts.Count - 1; i++)
+            {
+                var a = (List<object>)pts[i];
+                var b = (List<object>)pts[i + 1];
+                float x = Mathf.Lerp(Num(a[0]), Num(b[0]), 0.35f) + 3.2f;
+                float z = Mathf.Lerp(Num(a[1]), Num(b[1]), 0.35f) - 2.8f;
+                candidates.Add(new Vector2(x, z));
+            }
+        }
+
+        var placed = new List<Vector2>();
+        int count = 0;
+        const int targetRaiders = 6;
+
+        for (int i = 0; i < candidates.Count && count < targetRaiders; i++)
+        {
+            Vector2 c = candidates[i];
+            bool tooCloseSpawn = false;
+            foreach (Vector2 sp in playerSpawns)
+            {
+                if (Vector2.Distance(sp, c) < 55f) { tooCloseSpawn = true; break; }
+            }
+            if (tooCloseSpawn) continue;
+
+            bool tooCloseOther = false;
+            foreach (Vector2 other in placed)
+            {
+                if (Vector2.Distance(other, c) < 62f) { tooCloseOther = true; break; }
+            }
+            if (tooCloseOther) continue;
+
+            float cy = terrain.SampleHeight(new Vector3(c.x, 0f, c.y));
+            GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(raiderPrefab, raidersRoot);
+            inst.name = $"RaiderPatrol_{count + 1:00}";
+            inst.transform.position = new Vector3(c.x, cy + 0.05f, c.y);
+            inst.transform.rotation = Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f);
+
+            RaiderEnemyController ctrl = inst.GetComponent<RaiderEnemyController>();
+            if (ctrl != null)
+            {
+                var so = new SerializedObject(ctrl);
+                so.FindProperty("_raiderId").intValue = 2000 + (seed & 0xFF) + count + 1;
+                so.FindProperty("_useRandomStyleFromSeed").boolValue = true;
+                so.FindProperty("_explicitStyle").enumValueIndex = (count % 2 == 0) ? (int)RaiderCombatStyle.FirearmLoud : (int)RaiderCombatStyle.MeleeStealth;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            placed.Add(c);
+            count++;
+        }
+
+        return count;
+    }
+
     private static LargeMapWorldRuntime ConfigureLargeMapRuntime(Dictionary<string, object> world, Terrain terrain)
     {
         var go = new GameObject("LargeMapWorldRuntime");
@@ -2907,7 +3005,15 @@ public static class WorldCompilerEditor
         MarkStaticModule(SpawnModule($"{PropRoot}/Prop_OfficeDesk.fbx", "Prop_BreakTable", propsRoot, At(1.42f, fh, 0.62f), Quaternion.Euler(0f, 0f, 0f), mats, true));
     }
 
-    private static void SpawnLootCrateFromAnchor(Transform lootRoot, string kind, string label, Vector3 localPos, int floorIdx)
+    private static void SpawnLootCrateFromAnchor(
+        Transform lootRoot,
+        string kind,
+        string label,
+        Vector3 localPos,
+        int floorIdx,
+        ref int medCrateOrdinal,
+        ref int techCrateOrdinal,
+        ref int supplyCrateOrdinal)
     {
         string prefabPath;
         string itemId;
@@ -2927,8 +3033,8 @@ public static class WorldCompilerEditor
             }
             else
             {
-                int h = Math.Abs((label.GetHashCode() * 31) + floorIdx + Mathf.RoundToInt(localPos.x * 7f));
-                int medBucket = h % 3;
+                // Deterministic round-robin (avoids per-process GetHashCode() drift)
+                int medBucket = (medCrateOrdinal++) % 3;
                 if (medBucket == 0)
                 {
                     itemId = "med_bandage";
@@ -2953,13 +3059,13 @@ public static class WorldCompilerEditor
                                  label.IndexOf("Garage", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                  label.IndexOf("Werkstatt", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                  label.IndexOf("Fahrzeug", StringComparison.OrdinalIgnoreCase) >= 0;
-            int th = Math.Abs((label.GetHashCode() * 23) + floorIdx + Mathf.RoundToInt(localPos.x * 5f));
-            if (isVehicleSpot || th % 3 == 0)
+            int techBucket = (techCrateOrdinal++) % 3;
+            if (isVehicleSpot || techBucket == 0)
             {
                 itemId = "loot_vehicle_parts";
                 qty = 1;
             }
-            else if (th % 3 == 1)
+            else if (techBucket == 1)
             {
                 itemId = "loot_electronics";
                 qty = 2;
@@ -2973,8 +3079,8 @@ public static class WorldCompilerEditor
         else
         {
             prefabPath = $"{PrefabRoot}/Interactables/LootCrate_Supply.prefab";
-            int h = Math.Abs((label.GetHashCode() * 17) + floorIdx + Mathf.RoundToInt(localPos.z * 11f));
-            int bucket = h % 5;
+            // Deterministic round-robin ensures every sector contains the full survival + ammo + bow/arrow loot pool
+            int bucket = (supplyCrateOrdinal++) % 7;
             if (bucket == 0)
             {
                 itemId = "loot_water_bottle";
@@ -2994,6 +3100,16 @@ public static class WorldCompilerEditor
             {
                 itemId = "ammo_9mm";
                 qty = 12;
+            }
+            else if (bucket == 4)
+            {
+                itemId = "ammo_arrows";
+                qty = 12;
+            }
+            else if (bucket == 5)
+            {
+                itemId = "weapon_bow";
+                qty = 1;
             }
             else
             {

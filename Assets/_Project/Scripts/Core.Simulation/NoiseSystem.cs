@@ -3,13 +3,21 @@ using System.Collections.Generic;
 
 namespace ZSE.Core.Simulation
 {
+    public enum CombatFaction
+    {
+        Player = 0,
+        Zombie = 1,
+        Raider = 2
+    }
+
     public enum NoiseSourceType
     {
         FootstepWalk = 0,
         FootstepSprint = 1,
         MeleeSwing = 2,
         Gunshot = 3,
-        LoudExtractionAlarm = 4
+        LoudExtractionAlarm = 4,
+        BowShot = 5
     }
 
     public readonly struct NoiseEvent
@@ -21,6 +29,8 @@ namespace ZSE.Core.Simulation
         public NoiseSourceType SourceType { get; }
         public double TimestampSeconds { get; }
         public long Tick { get; }
+        public CombatFaction SourceFaction { get; }
+        public int SourceEntityId { get; }
 
         public NoiseEvent(
             long id,
@@ -29,7 +39,9 @@ namespace ZSE.Core.Simulation
             float intensity,
             NoiseSourceType sourceType,
             double timestampSeconds,
-            long tick)
+            long tick,
+            CombatFaction sourceFaction = CombatFaction.Player,
+            int sourceEntityId = 0)
         {
             Id = id;
             Position = position;
@@ -38,6 +50,8 @@ namespace ZSE.Core.Simulation
             SourceType = sourceType;
             TimestampSeconds = Math.Max(0.0, timestampSeconds);
             Tick = Math.Max(0L, tick);
+            SourceFaction = sourceFaction;
+            SourceEntityId = sourceEntityId;
         }
     }
 
@@ -60,9 +74,11 @@ namespace ZSE.Core.Simulation
             float intensity,
             NoiseSourceType sourceType,
             double timestampSeconds,
-            long tick)
+            long tick,
+            CombatFaction sourceFaction = CombatFaction.Player,
+            int sourceEntityId = 0)
         {
-            var evt = new NoiseEvent(_nextId++, position, radiusMeters, intensity, sourceType, timestampSeconds, tick);
+            var evt = new NoiseEvent(_nextId++, position, radiusMeters, intensity, sourceType, timestampSeconds, tick, sourceFaction, sourceEntityId);
             _events.Add(evt);
             if (_events.Count > MaxStoredEvents)
             {
@@ -89,7 +105,8 @@ namespace ZSE.Core.Simulation
             double currentTimeSeconds,
             double maxAgeSeconds,
             float listenerHearingMultiplier,
-            out NoiseEvent bestEvent)
+            out NoiseEvent bestEvent,
+            int ignoreSourceEntityId = -1)
         {
             bestEvent = default;
             if (_events.Count == 0 || listenerHearingMultiplier <= 0f)
@@ -103,6 +120,11 @@ namespace ZSE.Core.Simulation
             for (int i = _events.Count - 1; i >= 0; i--)
             {
                 NoiseEvent candidate = _events[i];
+                if (ignoreSourceEntityId >= 0 && candidate.SourceEntityId == ignoreSourceEntityId)
+                {
+                    continue;
+                }
+
                 double age = currentTimeSeconds - candidate.TimestampSeconds;
                 if (age < -1e-6 || age > maxAgeSeconds)
                 {

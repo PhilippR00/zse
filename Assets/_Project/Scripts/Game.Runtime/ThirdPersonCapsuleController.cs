@@ -268,11 +268,43 @@ namespace ZSE.Game.Runtime
                 {
                     _combatBridge.RequestSwitchWeapon(ActiveWeaponSlot.Firearm);
                 }
+                else if (kb.digit3Key.wasPressedThisFrame)
+                {
+                    _combatBridge.RequestSwitchWeapon(ActiveWeaponSlot.Bow);
+                }
 
                 if (kb.rKey.wasPressedThisFrame)
                 {
                     _combatBridge.RequestReload();
                 }
+            }
+
+            PlayerCombatState combatState = _combatBridge.CombatState;
+            if (combatState != null && combatState.ActiveSlot == ActiveWeaponSlot.Bow)
+            {
+                Mouse mouse = Mouse.current;
+                bool rightCancel = mouse != null && mouse.rightButton.wasPressedThisFrame;
+                if (rightCancel && combatState.IsDrawingBow)
+                {
+                    _combatBridge.RequestCancelBowDraw();
+                    return;
+                }
+
+                bool holdingAttack = (_attackAction != null && _attackAction.IsPressed()) ||
+                                     (mouse != null && mouse.leftButton.isPressed);
+                bool releasedAttack = (_attackAction != null && _attackAction.WasReleasedThisFrame()) ||
+                                      (mouse != null && mouse.leftButton.wasReleasedThisFrame);
+
+                if (holdingAttack && !combatState.IsDrawingBow)
+                {
+                    _combatBridge.RequestBeginBowDraw();
+                }
+                else if (releasedAttack && combatState.IsDrawingBow)
+                {
+                    _combatBridge.RequestReleaseBowShot(ComputeCrosshairAimDirection());
+                }
+
+                return;
             }
 
             bool attackPressed = (_attackAction != null && _attackAction.WasPressedThisFrame()) ||

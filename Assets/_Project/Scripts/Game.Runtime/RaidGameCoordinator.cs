@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Unity.Netcode;
 using UnityEngine;
@@ -43,7 +44,9 @@ namespace ZSE.Game.Runtime
         private int _currentRaidKills;
         private bool _bootstrapHudHidden;
         private ZombieEnemyController[] _zombies = Array.Empty<ZombieEnemyController>();
+        private RaiderEnemyController[] _raiders = Array.Empty<RaiderEnemyController>();
         private LootContainerInteractable[] _lootContainers = Array.Empty<LootContainerInteractable>();
+        private readonly List<LootContainerInteractable> _dynamicLootContainers = new List<LootContainerInteractable>();
         private ExtractionZoneBehaviour[] _extractionZones = Array.Empty<ExtractionZoneBehaviour>();
         private string _toastMessage = string.Empty;
         private float _toastRemainingSeconds;
@@ -61,10 +64,14 @@ namespace ZSE.Game.Runtime
         public RaidInventoryOverlayController InventoryOverlay => _inventoryOverlay;
         public NoiseEventBus NoiseBus => _noiseBus;
         public PlayerCombatBridge CombatBridge => _combatBridge;
+        public ZseProceduralAudio ProceduralAudio => _proceduralAudio;
+        public IReadOnlyList<ZombieEnemyController> ActiveZombies => _zombies;
+        public IReadOnlyList<RaiderEnemyController> ActiveRaiders => _raiders;
         public GameLoopPhase CurrentPhase => _session != null ? _session.Phase : GameLoopPhase.Hub;
         public double CurrentRaidElapsedSeconds => _currentRaidElapsedSeconds;
         public int CurrentRaidKills => _currentRaidKills;
         public int BiteEventsReceived { get; private set; }
+        public int RaiderHitEventsReceived { get; private set; }
         public bool IsUsingPersistentGameApp => _usingPersistentGameApp;
         public SectorDefinition ActiveSector => _activeSector;
         public PlayerProgressionModifiers ActiveProgressionModifiers => _activeProgressionModifiers;
@@ -282,6 +289,7 @@ namespace ZSE.Game.Runtime
             _currentRaidElapsedSeconds = 0.0;
             _currentRaidKills = 0;
             BiteEventsReceived = 0;
+            RaiderHitEventsReceived = 0;
             _toastMessage = string.Empty;
             _toastRemainingSeconds = 0f;
             _noiseBus.Clear();
@@ -348,7 +356,7 @@ namespace ZSE.Game.Runtime
             if (_combatBridge != null && _session != null)
             {
                 _combatBridge.BindSharedNoiseBus(_noiseBus);
-                _combatBridge.InitializeForRaid(_session.CurrentRaid, _session.Config.AmmoItemId, _activeProgressionModifiers);
+                _combatBridge.InitializeForRaid(_session.CurrentRaid, _session.Config.AmmoItemId, _activeProgressionModifiers, _session.Config.ArrowItemId);
             }
 
             if (_survival != null && _session != null)
@@ -368,13 +376,50 @@ namespace ZSE.Game.Runtime
             }
 
             bool added = _session.TryAddRaidLoot(itemId, quantity, preferSecureContainer);
-            if (added && _combatBridge != null && string.Equals(itemId, _session.Config.AmmoItemId, StringComparison.Ordinal))
+            if (added && _combatBridge != null)
             {
-                _combatBridge.CombatState.AddReserveAmmo(quantity);
+                if (string.Equals(itemId, _session.Config.AmmoItemId, StringComparison.Ordinal))
+                {
+                    _combatBridge.CombatState.AddReserveAmmo(quantity);
+                }
+                else if (string.Equals(itemId, _session.Config.ArrowItemId, StringComparison.Ordinal))
+                {
+                    _combatBridge.CombatState.AddArrows(quantity);
+                }
             }
 
             RefreshRaidHud();
             return added;
+        }
+
+        public void RegisterDynamicLootContainer(LootContainerInteractable container)
+        {
+            if (container != null && !_dynamicLootContainers.Contains(container))
+            {
+                _dynamicLootContainers.Add(container);
+            }
+        }
+
+        public void NotifyPlayerHitByRaider(float bleedChance, RaiderCombatStyle style)
+        {
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return;
+            }
+
+            RaiderHitEventsReceived++;
+            // Raiders deal physical damage + optional bleeding, NEVER zombie infection!
+            bool bleedTriggered = _survival != null && bleedChance > 0f && _survival.ApplyRaiderHitBleedDeterministic(bleedChance);
+            if (bleedTriggered)
+            {
+                ShowToast("PLÜNDERER-TREFFER · BLUTUNG! [B] Verband nutzen!", 3.2f);
+            }
+            else if (string.IsNullOrEmpty(_toastMessage))
+            {
+                ShowToast(style == RaiderCombatStyle.FirearmLoud ? "PLÜNDERER-BESCHUSS! Deckung suchen!" : "PLÜNDERER-NAHKAMPF!", 2.2f);
+            }
+
+            RefreshRaidHud();
         }
 
         public bool TryLootNearestContainer()
@@ -618,9 +663,11 @@ namespace ZSE.Game.Runtime
             }
 
             string name = _session.Config.GetDisplayName(dropped.ItemId);
-            if (_combatBridge != null && string.Equals(dropped.ItemId, _session.Config.AmmoItemId, StringComparison.Ordinal))
+            if (_combatBridge != null &&
+                (string.Equals(dropped.ItemId, _session.Config.AmmoItemId, StringComparison.Ordinal) ||
+                 string.Equals(dropped.ItemId, _session.Config.ArrowItemId, StringComparison.Ordinal)))
             {
-                _combatBridge.SyncReserveAmmoFromLoadout(_session.CurrentRaid, _session.Config.AmmoItemId);
+                _combatBridge.SyncReserveAmmoFromLoadout(_session.CurrentRaid, _session.Config.AmmoItemId, _session.Config.ArrowItemId);
             }
 
             if (_survival != null)
@@ -694,7 +741,7 @@ namespace ZSE.Game.Runtime
 
             if (_combatBridge != null && _session.CurrentRaid != null)
             {
-                _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, _session.Config.AmmoItemId);
+                _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, _session.Config.AmmoItemId, _session.Config.ArrowItemId);
             }
 
             if (!_session.CompleteExtraction(isInfected, _currentRaidElapsedSeconds, _currentRaidKills))
@@ -891,6 +938,22 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            for (int i = 0; i < _dynamicLootContainers.Count; i++)
+            {
+                LootContainerInteractable c = _dynamicLootContainers[i];
+                if (c == null || c.IsLooted || !c.IsPlayerInRange(playerPos))
+                {
+                    continue;
+                }
+
+                float dSq = (c.transform.position - playerPos).sqrMagnitude;
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    best = c;
+                }
+            }
+
             return best;
         }
 
@@ -925,20 +988,39 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void RefreshSceneCaches()
+        public void RefreshSceneCaches()
         {
             _zombies = FindObjectsByType<ZombieEnemyController>(FindObjectsInactive.Include);
+            _raiders = FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include);
             _lootContainers = FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include);
             _extractionZones = FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Include);
         }
 
         private void ResetArenaEntities()
         {
+            for (int i = 0; i < _dynamicLootContainers.Count; i++)
+            {
+                if (_dynamicLootContainers[i] != null)
+                {
+                    Destroy(_dynamicLootContainers[i].gameObject);
+                }
+            }
+            _dynamicLootContainers.Clear();
+
             for (int i = 0; i < _zombies.Length; i++)
             {
                 if (_zombies[i] != null)
                 {
                     _zombies[i].ResetForNewRaid();
+                }
+            }
+
+            int raidSeedBase = Environment.TickCount;
+            for (int i = 0; i < _raiders.Length; i++)
+            {
+                if (_raiders[i] != null)
+                {
+                    _raiders[i].ResetForNewRaid(raidSeedBase ^ (_raiders[i].RaiderId * 7919));
                 }
             }
 
