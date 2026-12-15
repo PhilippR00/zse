@@ -15,6 +15,7 @@ namespace ZSE.Game.Runtime
     public sealed class RaidGameCoordinator : MonoBehaviour
     {
         [SerializeField] private TextAsset _itemsAndLoadoutsJson;
+        [SerializeField] private TextAsset _infectionConfigJson;
         [SerializeField] private HubOverlayController _hubOverlay;
         [SerializeField] private RaidHudController _raidHud;
         [SerializeField] private ThirdPersonCapsuleController _playerController;
@@ -24,6 +25,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private int _hubTreatmentCostCredits = 200;
 
         private HubRaidSession _session;
+        private InfectionState _infection;
         private NoiseEventBus _noiseBus;
         private double _currentRaidElapsedSeconds;
         private int _currentRaidKills;
@@ -34,6 +36,7 @@ namespace ZSE.Game.Runtime
         private float _toastRemainingSeconds;
 
         public HubRaidSession Session => _session;
+        public InfectionState Infection => _infection;
         public NoiseEventBus NoiseBus => _noiseBus;
         public PlayerCombatBridge CombatBridge => _combatBridge;
         public GameLoopPhase CurrentPhase => _session != null ? _session.Phase : GameLoopPhase.Hub;
@@ -56,6 +59,9 @@ namespace ZSE.Game.Runtime
         {
             ItemsAndLoadoutsConfig config = JsonConfigLoader.LoadItemsAndLoadouts(_itemsAndLoadoutsJson);
             _session = new HubRaidSession(config);
+            InfectionConfig infectionCfg = JsonConfigLoader.LoadInfection(_infectionConfigJson);
+            _infection = new InfectionState(infectionCfg);
+            _hubTreatmentCostCredits = infectionCfg.HubTreatmentCostCredits;
             _noiseBus = new NoiseEventBus();
         }
 
@@ -72,6 +78,11 @@ namespace ZSE.Game.Runtime
                 _hubOverlay.StartRaidRequested += HandleStartRaidRequested;
                 _hubOverlay.ReturnToHubRequested += HandleReturnToHubRequested;
                 _hubOverlay.HubTreatmentRequested += HandleHubTreatmentRequested;
+            }
+
+            if (_raidHud != null)
+            {
+                _raidHud.UseAntidoteRequested += HandleUseAntidoteRequested;
             }
 
             if (_combatBridge != null)
@@ -113,6 +124,11 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
+                if (TickInfection(Time.deltaTime))
+                {
+                    return;
+                }
+
                 HandleInteractionInput();
                 RefreshRaidHud();
             }
@@ -125,6 +141,11 @@ namespace ZSE.Game.Runtime
                 _hubOverlay.StartRaidRequested -= HandleStartRaidRequested;
                 _hubOverlay.ReturnToHubRequested -= HandleReturnToHubRequested;
                 _hubOverlay.HubTreatmentRequested -= HandleHubTreatmentRequested;
+            }
+
+            if (_raidHud != null)
+            {
+                _raidHud.UseAntidoteRequested -= HandleUseAntidoteRequested;
             }
 
             if (_combatBridge != null)
@@ -152,6 +173,7 @@ namespace ZSE.Game.Runtime
             _toastMessage = string.Empty;
             _toastRemainingSeconds = 0f;
             _noiseBus.Clear();
+            _infection?.ResetForRaid();
 
             RefreshSceneCaches();
             ResetPlayerToSpawn();
@@ -216,7 +238,52 @@ namespace ZSE.Game.Runtime
             }
 
             BiteEventsReceived++;
+            if (_infection != null && _infection.ApplyBiteDeterministic(infectionChance))
+            {
+                ShowToast("GEBISSEN! Infektion aktiv — nutze [H] Gegenmittel oder extrahiere!", 3.5f);
+                if (_infection.IsZombified)
+                {
+                    RequestCompleteDeath(RaidOutcome.DiedZombified);
+                    return;
+                }
+
+                RefreshRaidHud();
+            }
+
             PlayerBitten?.Invoke(infectionChance, sourceArchetype);
+        }
+
+        public bool RequestUseAntidote()
+        {
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid || _infection == null)
+            {
+                return false;
+            }
+
+            if (!_infection.TryUseAntidote(_session))
+            {
+                return false;
+            }
+
+            ShowToast("Gegenmittel injiziert — Infektion geheilt!", 3.0f);
+            RefreshRaidHud();
+            return true;
+        }
+
+        public bool TickInfection(double deltaSeconds)
+        {
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid || _infection == null)
+            {
+                return false;
+            }
+
+            if (_infection.Tick(deltaSeconds))
+            {
+                RequestCompleteDeath(RaidOutcome.DiedZombified);
+                return true;
+            }
+
+            return false;
         }
 
         public void RecordKill()
@@ -227,6 +294,11 @@ namespace ZSE.Game.Runtime
             }
 
             _currentRaidKills++;
+        }
+
+        public bool RequestCompleteExtraction()
+        {
+            return RequestCompleteExtraction(_infection != null && _infection.IsInfected);
         }
 
         public bool RequestCompleteExtraction(bool isInfected)
@@ -307,9 +379,17 @@ namespace ZSE.Game.Runtime
         private void HandleInteractionInput()
         {
             Keyboard kb = Keyboard.current;
-            if (kb != null && kb.eKey.wasPressedThisFrame)
+            if (kb != null)
             {
-                TryLootNearestContainer();
+                if (kb.eKey.wasPressedThisFrame)
+                {
+                    TryLootNearestContainer();
+                }
+
+                if (kb.hKey.wasPressedThisFrame)
+                {
+                    RequestUseAntidote();
+                }
             }
         }
 
@@ -364,6 +444,7 @@ namespace ZSE.Game.Runtime
         private void HandleStartRaidRequested(LoadoutSelection selection) => RequestStartRaid(selection);
         private void HandleReturnToHubRequested() => RequestReturnToHub();
         private void HandleHubTreatmentRequested() => RequestHubTreatment();
+        private void HandleUseAntidoteRequested() => RequestUseAntidote();
         private void HandleTargetKilled() => RecordKill();
 
         private void HandlePlayerDied()
@@ -434,6 +515,15 @@ namespace ZSE.Game.Runtime
                 antidotes,
                 _currentRaidElapsedSeconds,
                 timerCritical: false);
+
+            if (_infection != null)
+            {
+                _raidHud.SetInfectionBanner(
+                    _infection.IsInfected,
+                    _infection.RemainingSeconds,
+                    antidotes,
+                    _infection.Stage == InfectionStage.InfectedCritical);
+            }
 
             string prompt = _toastMessage;
             if (string.IsNullOrEmpty(prompt) && _playerController != null)

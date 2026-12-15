@@ -10,10 +10,11 @@
             </ui:VisualElement>
 
             <ui:VisualElement class="top-center-stack" picking-mode="Ignore">
-                <ui:VisualElement name="infection-alert-card" class="infection-card hidden" picking-mode="Ignore">
-                    <ui:Label text="INFIZIERT · ZOMBIFIZIERUNG IN" class="infection-alert-title" />
-                    <ui:Label name="infection-countdown-value" text="01:30" class="infection-countdown" />
-                    <ui:Label name="infection-hint-value" text="[H] Gegenmittel nutzen (1 verfügbar)" class="infection-hint" />
+                <ui:VisualElement name="infection-alert-card" class="infection-card hidden">
+                    <ui:Label name="infection-alert-title" text="INFIZIERT · ZOMBIFIZIERUNG IN" class="infection-alert-title" />
+                    <ui:Label name="infection-countdown-value" text="02:00" class="infection-countdown" />
+                    <ui:Label name="infection-hint-value" text="[H] Gegenmittel injizieren (1 bereit)" class="infection-hint" />
+                    <ui:Button name="use-antidote-button" text="[H] GEGENMITTEL NUTZEN" class="antidote-button" />
                 </ui:VisualElement>
 
                 <ui:VisualElement name="extraction-card" class="extraction-card hidden" picking-mode="Ignore">

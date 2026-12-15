@@ -75,5 +75,22 @@ namespace ZSE.Tests.Headless
             Assert.That(config.Runner.ChaseSpeed, Is.GreaterThan(config.Walker.ChaseSpeed));
             Assert.That(config.Runner.HearingMultiplier, Is.GreaterThan(config.Walker.HearingMultiplier));
         }
+
+        [Test]
+        public void InfectionJson_DeserializesAndValidates()
+        {
+            string path = GetDataPath("infection.json");
+            Assert.That(File.Exists(path), Is.True, $"Missing config file at {path}");
+
+            string json = File.ReadAllText(path);
+            var data = JsonSerializer.Deserialize<InfectionConfigData>(json, JsonOptions);
+            Assert.That(data, Is.Not.Null);
+
+            var config = InfectionConfig.FromData(data);
+            Assert.That(config.InfectionTimerSeconds, Is.EqualTo(120.0));
+            Assert.That(config.HubTreatmentCostCredits, Is.EqualTo(200));
+            Assert.That(config.AntidoteItemId, Is.EqualTo("med_antidote"));
+            Assert.That(config.DefaultBiteInfectionChance, Is.InRange(0.1f, 0.9f));
+        }
     }
 }

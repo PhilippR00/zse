@@ -65,5 +65,24 @@ namespace ZSE.Game.Runtime
                 return EnemiesConfig.Default();
             }
         }
+
+        public static InfectionConfig LoadInfection(TextAsset configAsset)
+        {
+            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
+            {
+                return InfectionConfig.Default();
+            }
+
+            try
+            {
+                InfectionConfigData data = JsonUtility.FromJson<InfectionConfigData>(configAsset.text);
+                return data != null ? InfectionConfig.FromData(data) : InfectionConfig.Default();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to parse infection.json; using defaults. {ex.Message}");
+                return InfectionConfig.Default();
+            }
+        }
     }
 }

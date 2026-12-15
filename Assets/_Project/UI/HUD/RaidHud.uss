@@ -233,6 +233,43 @@
     font-size: 12px;
 }
 
+.antidote-button {
+    margin-top: 6px;
+    min-width: 210px;
+    height: 30px;
+    background-color: #161E26;
+    color: #ECEEEB;
+    font-size: 12px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-top-color: #ECEEEB;
+    border-bottom-color: #ECEEEB;
+    border-left-color: #ECEEEB;
+    border-right-color: #ECEEEB;
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+    border-bottom-left-radius: 3px;
+    border-bottom-right-radius: 3px;
+}
+
+.antidote-button:hover {
+    background-color: #ECEEEB;
+    color: #161E26;
+}
+
+.antidote-button:disabled {
+    background-color: rgba(22, 30, 38, 0.45);
+    color: rgba(236, 238, 235, 0.45);
+    border-top-color: rgba(236, 238, 235, 0.30);
+    border-bottom-color: rgba(236, 238, 235, 0.30);
+    border-left-color: rgba(236, 238, 235, 0.30);
+    border-right-color: rgba(236, 238, 235, 0.30);
+}
+
 .extraction-card {
     min-width: 300px;
     background-color: var(--zse-surface-dark);

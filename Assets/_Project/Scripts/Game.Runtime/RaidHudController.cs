@@ -19,8 +19,10 @@ namespace ZSE.Game.Runtime
         private VisualElement _rootContainer;
         private Label _raidTimerValue;
         private VisualElement _infectionAlertCard;
+        private Label _infectionAlertTitle;
         private Label _infectionCountdownValue;
         private Label _infectionHintValue;
+        private Button _useAntidoteButton;
         private VisualElement _extractionCard;
         private Label _extractionTitleValue;
         private VisualElement _extractionBarFill;
@@ -44,6 +46,7 @@ namespace ZSE.Game.Runtime
         private bool _timerIsCritical;
         private int _antidoteCount;
         private bool _isInfected;
+        private bool _isInfectionCritical;
         private double _infectionRemainingSeconds;
         private bool _isExtracting;
         private string _extractionTitle = string.Empty;
@@ -59,7 +62,10 @@ namespace ZSE.Game.Runtime
         public string CurrentAmmoText => _ammoValue != null ? _ammoValue.text : string.Empty;
         public string CurrentNoiseText => _noiseValue != null ? _noiseValue.text : string.Empty;
         public bool IsInfectionAlertVisible => _infectionAlertCard != null && !_infectionAlertCard.ClassListContains("hidden");
+        public string CurrentInfectionCountdownText => _infectionCountdownValue != null ? _infectionCountdownValue.text : string.Empty;
         public bool IsExtractionVisible => _extractionCard != null && !_extractionCard.ClassListContains("hidden");
+
+        public event Action UseAntidoteRequested;
 
         private void Awake()
         {
@@ -86,6 +92,11 @@ namespace ZSE.Game.Runtime
                 _panelRenderer.UnregisterUIReloadCallback(OnUIReloaded);
             }
 
+            if (_useAntidoteButton != null)
+            {
+                _useAntidoteButton.clicked -= HandleUseAntidoteClicked;
+            }
+
             _lastReloadVersion = -1;
         }
 
@@ -104,9 +115,10 @@ namespace ZSE.Game.Runtime
             Render();
         }
 
-        public void SetInfectionBanner(bool isInfected, double remainingSeconds, int availableAntidotes)
+        public void SetInfectionBanner(bool isInfected, double remainingSeconds, int availableAntidotes, bool isCritical = false)
         {
             _isInfected = isInfected;
+            _isInfectionCritical = isCritical;
             _infectionRemainingSeconds = Math.Max(0.0, remainingSeconds);
             _antidoteCount = Math.Max(0, availableAntidotes);
             Render();
@@ -136,6 +148,7 @@ namespace ZSE.Game.Runtime
             _timerDisplaySeconds = 0.0;
             _timerIsCritical = false;
             _isInfected = false;
+            _isInfectionCritical = false;
             _infectionRemainingSeconds = 0.0;
             _isExtracting = false;
             _extractionTitle = string.Empty;
@@ -153,6 +166,11 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            if (_useAntidoteButton != null)
+            {
+                _useAntidoteButton.clicked -= HandleUseAntidoteClicked;
+            }
+
             _lastReloadVersion = version;
             Root = rootElement;
             if (Root == null)
@@ -163,8 +181,14 @@ namespace ZSE.Game.Runtime
             _rootContainer = Root.Q("raid-hud-root");
             _raidTimerValue = Root.Q<Label>("raid-timer-value");
             _infectionAlertCard = Root.Q("infection-alert-card");
+            _infectionAlertTitle = Root.Q<Label>("infection-alert-title");
             _infectionCountdownValue = Root.Q<Label>("infection-countdown-value");
             _infectionHintValue = Root.Q<Label>("infection-hint-value");
+            _useAntidoteButton = Root.Q<Button>("use-antidote-button");
+            if (_useAntidoteButton != null)
+            {
+                _useAntidoteButton.clicked += HandleUseAntidoteClicked;
+            }
             _extractionCard = Root.Q("extraction-card");
             _extractionTitleValue = Root.Q<Label>("extraction-title-value");
             _extractionBarFill = Root.Q("extraction-bar-fill");
@@ -217,6 +241,13 @@ namespace ZSE.Game.Runtime
             SetVisible(_infectionAlertCard, _isInfected);
             if (_isInfected)
             {
+                if (_infectionAlertTitle != null)
+                {
+                    _infectionAlertTitle.text = _isInfectionCritical
+                        ? "KRITISCH · ZOMBIFIZIERUNG STEHT BEVOR"
+                        : "INFIZIERT · ZOMBIFIZIERUNG IN";
+                }
+
                 if (_infectionCountdownValue != null)
                 {
                     _infectionCountdownValue.text = FormatClock(_infectionRemainingSeconds);
@@ -227,6 +258,14 @@ namespace ZSE.Game.Runtime
                     _infectionHintValue.text = _antidoteCount > 0
                         ? string.Format(CultureInfo.InvariantCulture, "[H] Gegenmittel injizieren ({0} bereit)", _antidoteCount)
                         : "Kein Gegenmittel! Finde eines oder extrahiere sofort!";
+                }
+
+                if (_useAntidoteButton != null)
+                {
+                    _useAntidoteButton.SetEnabled(_antidoteCount > 0);
+                    _useAntidoteButton.text = _antidoteCount > 0
+                        ? "[H] GEGENMITTEL NUTZEN"
+                        : "KEIN GEGENMITTEL";
                 }
             }
 
@@ -337,6 +376,11 @@ namespace ZSE.Game.Runtime
                     _weaponSlotHint.text = $"{meleeState}  |  {gunState}";
                 }
             }
+        }
+
+        private void HandleUseAntidoteClicked()
+        {
+            UseAntidoteRequested?.Invoke();
         }
 
         private static string FormatClock(double seconds)
