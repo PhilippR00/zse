@@ -891,19 +891,18 @@ def build_field_jacket(body_ref, rig, mat_jacket, mat_collar_dark, mat_metal):
         p_sh = Vector(sh_b.head_local)
         p_el = Vector(el_b.head_local)
         p_wr = Vector(ha_b.head_local)
-        # Rounded deltoid sleeve cap tucked seamlessly inside shoulder yoke (ZERO corner bulge when arm lowers!)
-        p_root = p_sh + Vector((-sign * 0.060, 0.0, -0.010))
+        # Rounded deltoid sleeve cap tucked smoothly inside shoulder yoke (ZERO corner bulge when arms hang parallel!)
+        p_root = p_sh + Vector((-sign * 0.068, 0.0, -0.018))
 
-        # Path stations along arm with smooth rounded deltoid shoulder & structured waxed-canvas sleeve radii
         sleeve_stations = [
-            (p_root, 0.056, 0.058),
-            (p_sh + Vector((-sign * 0.015, 0.0, -0.004)), 0.072, 0.074),
-            (p_sh.lerp(p_el, 0.25), 0.070, 0.072),
-            (p_sh.lerp(p_el, 0.62), 0.066, 0.068),
-            (p_el, 0.064, 0.066),
-            (p_el.lerp(p_wr, 0.35), 0.060, 0.062),
-            (p_el.lerp(p_wr, 0.72), 0.053, 0.055),
-            (p_el.lerp(p_wr, 0.94), 0.049, 0.051),
+            (p_root, 0.048, 0.052),
+            (p_sh + Vector((-sign * 0.012, 0.0, -0.008)), 0.066, 0.068),
+            (p_sh.lerp(p_el, 0.25), 0.065, 0.068),
+            (p_sh.lerp(p_el, 0.62), 0.062, 0.064),
+            (p_el, 0.060, 0.062),
+            (p_el.lerp(p_wr, 0.35), 0.057, 0.059),
+            (p_el.lerp(p_wr, 0.72), 0.051, 0.053),
+            (p_el.lerp(p_wr, 0.94), 0.048, 0.050),
             (p_wr + (p_wr - p_el).normalized() * 0.010, 0.045, 0.047),
         ]
         sleeve_rings = []
@@ -1413,21 +1412,21 @@ def build_survival_backpack(jacket_obj, rig, mat_leather_rust, mat_bedroll_olive
         )
         parts.extend([cstrap, cbuckle])
 
-        # Clean Contoured Backpack Shoulder Harness Straps hugging smoothly over the shoulders onto the chest!
+        # Clean Contoured Backpack Shoulder Harness Straps tucked cleanly inside torso width (zero sleeve clipping!)
         h_pts = [
-            (sign * 0.130, back_y + 0.010, 1.445),
-            (sign * 0.150, 0.048, 1.512),
-            (sign * 0.152, -0.052, 1.482),
-            (sign * 0.152, -0.118, 1.385),
-            (sign * 0.162, -0.112, 1.255),
-            (sign * 0.184, -0.015, 1.160),
-            (sign * 0.174, 0.095, 1.095),
-            (sign * 0.145, back_y + 0.015, 1.060),
+            (sign * 0.112, back_y + 0.010, 1.440),
+            (sign * 0.128, 0.045, 1.495),
+            (sign * 0.130, -0.045, 1.468),
+            (sign * 0.132, -0.106, 1.380),
+            (sign * 0.136, -0.102, 1.255),
+            (sign * 0.146, -0.015, 1.158),
+            (sign * 0.144, 0.088, 1.095),
+            (sign * 0.128, back_y + 0.015, 1.060),
         ]
         h_rings = []
         for hx, hy, hz in h_pts:
-            w = 0.018
-            t = 0.007
+            w = 0.014
+            t = 0.006
             h_rings.append([
                 Vector((hx - w, hy - t, hz)),
                 Vector((hx + w, hy - t, hz)),
@@ -1730,21 +1729,20 @@ def build_survivor_idle_alert_action(rig):
         set_bone_euler_deg(rig, "mixamorig:Neck", (0.5 + breath * 0.4, glance * 2.2, -sway * 0.5), f)
         set_bone_euler_deg(rig, "mixamorig:Head", (-1.0 + breath * 0.5, glance * 3.8, -glance * 0.8), f)
 
-        # Relaxed shoulders + arms lowered naturally beside Viktor's hips (verified mixamo_unity local Z axis!)
-        # LeftArm: -Z lowers arm downward toward -Z; RightArm: +Z lowers arm downward toward -Z!
-        set_bone_euler_deg(rig, "mixamorig:LeftShoulder", (0.0, 0.0, -3.5 - breath * 1.0), f)
-        set_bone_euler_deg(rig, "mixamorig:RightShoulder", (0.0, 0.0, 3.5 + breath * 1.0), f)
+        # Relaxed arms hanging cleanly PARALLEL right beside Viktor's torso (verified bone axes!)
+        set_bone_euler_deg(rig, "mixamorig:LeftShoulder", (0.0, 0.0, -2.5 - breath * 0.8), f)
+        set_bone_euler_deg(rig, "mixamorig:RightShoulder", (0.0, 0.0, 2.5 + breath * 0.8), f)
 
-        set_bone_euler_deg(rig, "mixamorig:LeftArm", (-4.0, 4.0, -21.0 - breath * 1.2), f)
-        set_bone_euler_deg(rig, "mixamorig:RightArm", (-4.0, -4.0, 21.0 + breath * 1.2), f)
+        set_bone_euler_deg(rig, "mixamorig:LeftArm", (0.0, 0.0, -30.5 - breath * 1.0), f)
+        set_bone_euler_deg(rig, "mixamorig:RightArm", (0.0, 0.0, 30.5 + breath * 1.0), f)
 
-        set_bone_euler_deg(rig, "mixamorig:LeftForeArm", (-8.0, 0.0, -5.0 + breath * 0.8), f)
-        set_bone_euler_deg(rig, "mixamorig:RightForeArm", (-8.0, 0.0, 5.0 - breath * 0.8), f)
+        set_bone_euler_deg(rig, "mixamorig:LeftForeArm", (-38.0, 0.0, -10.0 + breath * 0.6), f)
+        set_bone_euler_deg(rig, "mixamorig:RightForeArm", (-38.0, 0.0, 10.0 - breath * 0.6), f)
 
         set_bone_euler_deg(rig, "mixamorig:LeftHand", (0.0, 0.0, -4.0), f)
         set_bone_euler_deg(rig, "mixamorig:RightHand", (0.0, 0.0, 4.0), f)
 
-        # Natural relaxed finger curl (subtle curl matching turnaround sheet!)
+        # Natural relaxed finger curl
         for side_prefix, sgn in (("Left", 1.0), ("Right", -1.0)):
             for fn, base_curl in (("Index", 10.0), ("Middle", 13.0), ("Ring", 16.0), ("Pinky", 19.0)):
                 set_bone_euler_deg(rig, f"mixamorig:{side_prefix}Hand{fn}1", (base_curl, 0.0, 0.0), f)
@@ -1753,14 +1751,14 @@ def build_survivor_idle_alert_action(rig):
             set_bone_euler_deg(rig, f"mixamorig:{side_prefix}HandThumb1", (8.0, sgn * 8.0, 0.0), f)
             set_bone_euler_deg(rig, f"mixamorig:{side_prefix}HandThumb2", (6.0, 0.0, 0.0), f)
 
-        # Planted athletic stance (subtle knee unlock, feet firmly on Z=0!)
-        set_bone_euler_deg(rig, "mixamorig:LeftUpLeg", (-2.5, 2.0, -1.5), f)
-        set_bone_euler_deg(rig, "mixamorig:LeftLeg", (4.5, 0.0, 0.0), f)
-        set_bone_euler_deg(rig, "mixamorig:LeftFoot", (-2.0, 0.0, 1.0), f)
+        # Natural narrower upright stance (legs adducted cleanly closer together: ~24cm foot width, feet flat!)
+        set_bone_euler_deg(rig, "mixamorig:LeftUpLeg", (1.2, 1.5, 5.6), f)
+        set_bone_euler_deg(rig, "mixamorig:LeftLeg", (2.5, 0.0, 0.0), f)
+        set_bone_euler_deg(rig, "mixamorig:LeftFoot", (-3.5, 0.0, -5.6), f)
 
-        set_bone_euler_deg(rig, "mixamorig:RightUpLeg", (-1.5, -2.0, 1.5), f)
-        set_bone_euler_deg(rig, "mixamorig:RightLeg", (3.5, 0.0, 0.0), f)
-        set_bone_euler_deg(rig, "mixamorig:RightFoot", (-2.0, 0.0, -1.0), f)
+        set_bone_euler_deg(rig, "mixamorig:RightUpLeg", (1.2, -1.5, -5.6), f)
+        set_bone_euler_deg(rig, "mixamorig:RightLeg", (2.5, 0.0, 0.0), f)
+        set_bone_euler_deg(rig, "mixamorig:RightFoot", (-3.5, 0.0, 5.6), f)
 
     # Smooth Bezier interpolation on all F-curves (Blender 5.0 Slotted Action API compatible)
     fcurves = []

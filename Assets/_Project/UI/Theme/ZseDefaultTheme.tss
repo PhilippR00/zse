@@ -1,1 +1,5 @@
 @import url("unity-theme://default");
+
+VisualElement {
+    -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/ZseUiFont_Regular_SDF.asset");
+}

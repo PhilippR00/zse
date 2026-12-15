@@ -162,7 +162,7 @@ Light:
   serializedVersion: 13
   m_Type: 2
   m_Color: {r: 0.85, g: 0.9, b: 0.98, a: 1}
-  m_Intensity: 6.5
+  m_Intensity: 6
   m_Range: 5.2
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -965,7 +965,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 694623424}
-  - {fileID: 1945245870}
+  - {fileID: 1909142999}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &978603818
@@ -1302,8 +1302,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.HubBunkerSceneController
   _uiController: {fileID: 383118019}
   _hubCamera: {fileID: 119324702}
-  _survivorRoot: {fileID: 1945245870}
-  _survivorAppearance: {fileID: 1945245871}
+  _survivorRoot: {fileID: 1909142999}
+  _survivorAppearance: {fileID: 1909143000}
   _workbenchKeyLight: {fileID: 658087198}
   _bunkerRimLight: {fileID: 978603820}
   _medbayRedAccentLight: {fileID: 1251667290}
@@ -1365,7 +1365,7 @@ Transform:
   m_GameObject: {fileID: 1708812160}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.82, y: 1.72, z: -1.72}
+  m_LocalPosition: {x: 0.82, y: 1.65, z: -1.78}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1381,9 +1381,9 @@ Light:
   m_Enabled: 1
   serializedVersion: 13
   m_Type: 2
-  m_Color: {r: 0.95, g: 0.96, b: 1, a: 1}
-  m_Intensity: 4
-  m_Range: 6
+  m_Color: {r: 0.96, g: 0.93, b: 0.9, a: 1}
+  m_Intensity: 2.4
+  m_Range: 5.8
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
   m_CookieSize2D: {x: 0.5, y: 0.5}
@@ -1436,7 +1436,7 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!1001 &1945245859
+--- !u!1001 &1909142988
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -1538,84 +1538,84 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 1945245871}
+      addedObject: {fileID: 1909143000}
   m_SourcePrefab: {fileID: 100100000, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
---- !u!1 &1945245860 stripped
+--- !u!1 &1909142989 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -7184403959679338608, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
-  m_PrefabInstance: {fileID: 1945245859}
+  m_PrefabInstance: {fileID: 1909142988}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1945245861 stripped
+--- !u!1 &1909142990 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 1119890232789921473, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
-  m_PrefabInstance: {fileID: 1945245859}
+  m_PrefabInstance: {fileID: 1909142988}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1945245862 stripped
+--- !u!1 &1909142991 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -7393130980827565656, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
-  m_PrefabInstance: {fileID: 1945245859}
+  m_PrefabInstance: {fileID: 1909142988}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1945245863 stripped
+--- !u!1 &1909142992 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -975797600583199748, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
-  m_PrefabInstance: {fileID: 1945245859}
+  m_PrefabInstance: {fileID: 1909142988}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1945245864 stripped
+--- !u!1 &1909142993 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -8569725953547857271, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
-  m_PrefabInstance: {fileID: 1945245859}
+  m_PrefabInstance: {fileID: 1909142988}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1945245865 stripped
+--- !u!1 &1909142994 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -1729060743441879697, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
-  m_PrefabInstance: {fileID: 1945245859}
+  m_PrefabInstance: {fileID: 1909142988}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1945245866 stripped
+--- !u!1 &1909142995 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 4154951215377761697, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
-  m_PrefabInstance: {fileID: 1945245859}
+  m_PrefabInstance: {fileID: 1909142988}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1945245867 stripped
+--- !u!1 &1909142996 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -7988295490115477387, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
-  m_PrefabInstance: {fileID: 1945245859}
+  m_PrefabInstance: {fileID: 1909142988}
   m_PrefabAsset: {fileID: 0}
---- !u!95 &1945245868 stripped
+--- !u!95 &1909142997 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
-  m_PrefabInstance: {fileID: 1945245859}
+  m_PrefabInstance: {fileID: 1909142988}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1945245869 stripped
+--- !u!1 &1909142998 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
-  m_PrefabInstance: {fileID: 1945245859}
+  m_PrefabInstance: {fileID: 1909142988}
   m_PrefabAsset: {fileID: 0}
---- !u!4 &1945245870 stripped
+--- !u!4 &1909142999 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
-  m_PrefabInstance: {fileID: 1945245859}
+  m_PrefabInstance: {fileID: 1909142988}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1945245871
+--- !u!114 &1909143000
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1945245869}
+  m_GameObject: {fileID: 1909142998}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ce931452583a74441bb846bceb679f07, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.SurvivorAppearanceRig
-  _animator: {fileID: 1945245868}
-  _layer0Body: {fileID: 1945245867}
-  _layer1Base: {fileID: 1945245866}
-  _layer2Jacket: {fileID: 1945245865}
-  _layer3Armor: {fileID: 1945245864}
-  _layer4Pack: {fileID: 1945245863}
-  _layer4Head: {fileID: 1945245862}
-  _crowbarAttachment: {fileID: 1945245861}
-  _pistolAttachment: {fileID: 1945245860}
+  _animator: {fileID: 1909142997}
+  _layer0Body: {fileID: 1909142996}
+  _layer1Base: {fileID: 1909142995}
+  _layer2Jacket: {fileID: 1909142994}
+  _layer3Armor: {fileID: 1909142993}
+  _layer4Pack: {fileID: 1909142992}
+  _layer4Head: {fileID: 1909142991}
+  _crowbarAttachment: {fileID: 1909142990}
+  _pistolAttachment: {fileID: 1909142989}
 --- !u!1 &2104445198
 GameObject:
   m_ObjectHideFlags: 0

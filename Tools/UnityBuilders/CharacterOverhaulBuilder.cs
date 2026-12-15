@@ -96,10 +96,10 @@ public static class CharacterOverhaulBuilder
 
         var dict = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
 
-        // Calibrated for URP Linear HDR + ACES Tonemapping in moody Bunker lighting (lifted readable darks, ZERO T_Plaster_Normal!)
+        // Calibrated for URP Linear HDR + ACES Tonemapping in moody Bunker lighting (natural weathered skin, no pale blow-out)
         dict["Mat_Char_Survivor_Skin"] = BuildCharLit(
             "Mat_Char_Survivor_Skin", urpLit, "T_Char_Survivor_Skin",
-            new Color(1.18f, 1.14f, 1.10f, 1f), metallic: 0.0f, smoothness: 0.26f, bumpScale: 0.55f, Vector2.one, occlusionStrength: 0.62f);
+            new Color(0.82f, 0.75f, 0.70f, 1f), metallic: 0.0f, smoothness: 0.16f, bumpScale: 0.28f, Vector2.one, occlusionStrength: 0.45f);
 
         dict["Mat_Char_Survivor_Eye"] = BuildCharLit(
             "Mat_Char_Survivor_Eye", urpLit, "T_Char_Eye_Viktor",
@@ -297,9 +297,9 @@ public static class CharacterOverhaulBuilder
         appearance.AutoResolveReferencesIfNeeded();
         EditorUtility.SetDirty(appearance);
 
-        // Tune Hub fill lights so Viktor's face, dark cargo pants, knee pads & laced boots read crisply without crushed blacks
-        UpdateLight("Light_SurvivorFillFront", new Vector3(0.82f, 1.72f, -1.72f), 4.0f, 6.0f, new Color(0.95f, 0.96f, 1.0f, 1f));
-        UpdateLight("Light_SurvivorLowerFill", new Vector3(-0.35f, 0.56f, -1.80f), 6.5f, 5.2f, new Color(0.85f, 0.90f, 0.98f, 1f));
+        // Tune Hub fill lights so Viktor's face, dark cargo pants, knee pads & laced boots read crisply without blown-out skin or crushed blacks
+        UpdateLight("Light_SurvivorFillFront", new Vector3(0.82f, 1.65f, -1.78f), 2.4f, 5.8f, new Color(0.96f, 0.93f, 0.90f, 1f));
+        UpdateLight("Light_SurvivorLowerFill", new Vector3(-0.35f, 0.56f, -1.80f), 6.0f, 5.2f, new Color(0.85f, 0.90f, 0.98f, 1f));
 
         // Wire HubBunkerSceneController references & clean full-body framing for AUSRÜSTUNG / CHARAKTER tabs
         HubBunkerSceneController sceneCtrl = UnityEngine.Object.FindAnyObjectByType<HubBunkerSceneController>();

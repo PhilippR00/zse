@@ -181,41 +181,42 @@ def paint_anatomical_face_masks(obj, rig):
         # Front-facing factor (face looks toward -Y)
         front = smoothstep(-0.04, -0.10, p.y)
 
-        # 1. Realistic Rugged 4-Day Stubble Beard (tight ellipse around mouth seam -> ZERO pale halo!)
-        cheek_top_z = lip_z + 0.020 + 0.42 * ax
-        below_cheek = 1.0 - smoothstep(cheek_top_z - 0.010, cheek_top_z + 0.010, p.z)
-        above_neck = smoothstep(neck_base.z + 0.030, neck_base.z + 0.062, p.z)
-        front_jaw = smoothstep(-0.014, -0.060, p.y)
-        mustache = gauss(p.z, lip_z + 0.012, 0.0085) * (1.0 - smoothstep(0.024, 0.038, ax)) * smoothstep(-0.105, -0.130, p.y)
-        chin_boost = gauss(p.z, lip_z - 0.024, 0.026) * (1.0 - smoothstep(0.028, 0.062, ax)) * smoothstep(-0.085, -0.118, p.y)
-        sideburn = smoothstep(0.050, 0.064, ax) * (1.0 - smoothstep(0.088, 0.098, ax)) * smoothstep(lip_z - 0.01, eye_z + 0.005, p.z) * (1.0 - smoothstep(eye_z + 0.015, eye_z + 0.030, p.z)) * smoothstep(-0.082, -0.052, p.y) * smoothstep(-0.018, -0.052, p.y)
-        # Tight elliptical mouth cutout ONLY over the actual lips (width ~2.5cm half, height ~0.75cm half!)
-        mouth_r = math.sqrt((ax / 0.023) ** 2 + ((p.z - lip_z) / 0.0062) ** 2)
+        # 1. Clean Subtle Groomed Short Stubble (tightly along jaw/chin/mustache ONLY -> never muddy smudges on cheeks!)
+        cheek_top_z = lip_z + 0.008 + 0.28 * ax
+        below_cheek = 1.0 - smoothstep(cheek_top_z - 0.009, cheek_top_z + 0.009, p.z)
+        above_neck = smoothstep(neck_base.z + 0.044, neck_base.z + 0.070, p.z)
+        front_jaw = smoothstep(-0.024, -0.072, p.y)
+        mustache = gauss(p.z, lip_z + 0.011, 0.0068) * (1.0 - smoothstep(0.020, 0.032, ax)) * smoothstep(-0.110, -0.132, p.y)
+        chin_boost = gauss(p.z, lip_z - 0.024, 0.022) * (1.0 - smoothstep(0.024, 0.050, ax)) * smoothstep(-0.095, -0.122, p.y)
+        sideburn = smoothstep(0.054, 0.066, ax) * (1.0 - smoothstep(0.088, 0.096, ax)) * smoothstep(lip_z, eye_z + 0.004, p.z) * (1.0 - smoothstep(eye_z + 0.012, eye_z + 0.024, p.z)) * smoothstep(-0.080, -0.054, p.y) * smoothstep(-0.022, -0.052, p.y)
+        mouth_r = math.sqrt((ax / 0.022) ** 2 + ((p.z - lip_z) / 0.0062) ** 2)
         lip_cut = smoothstep(0.75, 1.05, mouth_r)
-        stubble = min(1.0, max(below_cheek * above_neck * front_jaw * 0.96 + chin_boost * 0.42, mustache * 1.0, sideburn * 0.92)) * lip_cut
+        stubble = min(1.0, max(below_cheek * above_neck * front_jaw * 0.72 + chin_boost * 0.25, mustache * 0.75, sideburn * 0.65)) * lip_cut
 
-        # 2. Crisp Natural Masculine Eyebrows (dark defined brow arch matching Viktor turnaround!)
-        brow_arch_z = eye_z + 0.0178 + 0.0036 * math.sin(min(math.pi, max(0.0, (ax - 0.010) / 0.040 * math.pi)))
-        brow_x = smoothstep(0.009, 0.013, ax) * (1.0 - smoothstep(0.043, 0.052, ax))
-        brow_z = gauss(p.z, brow_arch_z, 0.0036)
-        brow_y = smoothstep(-0.105, -0.122, p.y)
-        eyebrow = min(1.0, (brow_x * brow_z * brow_y) * 1.85)
+        # 2. Slim, Natural, Tapered Masculine Eyebrows sitting right on the brow ridge (ZERO thick fuzzy blocks!)
+        brow_t = max(0.0, min(1.0, (ax - 0.012) / 0.036))
+        brow_arch_z = eye_z + 0.0148 + 0.0032 * math.sin(brow_t * math.pi)
+        brow_taper = 1.0 - 0.55 * (brow_t ** 1.8)
+        brow_x = smoothstep(0.011, 0.015, ax) * (1.0 - smoothstep(0.044, 0.051, ax))
+        brow_z = gauss(p.z, brow_arch_z, 0.0021 * brow_taper)
+        brow_y = smoothstep(-0.108, -0.124, p.y)
+        eyebrow = min(1.0, (brow_x * brow_z * brow_y) * 1.45)
 
         # 3. Natural Muted Masculine Lips (strictly inside tight lip ellipse!)
         lips = (1.0 - smoothstep(0.70, 1.08, mouth_r)) * smoothstep(-0.125, -0.145, p.y)
 
-        # 4. Cheek, Nose Bridge & Brow Warmth
-        nose_warm = gauss(ax, 0.0, 0.016) * gauss(p.z, eye_z - 0.024, 0.020) * smoothstep(-0.118, -0.152, p.y)
+        # 4. Subtle Natural Cheek & Nose Vitality
+        nose_warm = gauss(ax, 0.0, 0.015) * gauss(p.z, eye_z - 0.024, 0.018) * smoothstep(-0.120, -0.152, p.y)
         cheek_warm = gauss(ax, 0.040, 0.022) * gauss(p.z, eye_z - 0.025, 0.018) * front
-        warmth = min(1.0, nose_warm * 0.78 + cheek_warm * 0.68)
+        warmth = min(1.0, nose_warm * 0.45 + cheek_warm * 0.40)
 
-        # 5. Eyelid Lash-Line & Orbital Socket Depth (frames eyes realistically!)
-        eye_dist = math.sqrt((ax - eye_x) ** 2 + ((p.z - (eye_z - 0.002)) * 1.45) ** 2)
-        under_eye = min(1.0, (math.exp(-0.5 * (eye_dist / 0.018) ** 2) * 0.75 + math.exp(-0.5 * (eye_dist / 0.010) ** 2) * 0.65) * smoothstep(-0.110, -0.130, p.y))
+        # 5. Very Gentle Natural Eyelid Crease (NO dark raccoon circles!)
+        eye_dist = math.sqrt((ax - eye_x) ** 2 + ((p.z - (eye_z + 0.001)) * 1.6) ** 2)
+        under_eye = min(1.0, math.exp(-0.5 * (eye_dist / 0.012) ** 2) * smoothstep(-0.115, -0.132, p.y))
 
-        # 6. Short Cropped Dark Hairline / Temples (visible around beanie edges & nape)
-        nape_hair = (1.0 - smoothstep(-0.04, -0.01, p.y)) * smoothstep(head_base.z - 0.015, head_base.z + 0.020, p.z)
-        hairline = min(1.0, max(scalp_w[v.index], nape_hair * 0.85))
+        # 6. Short Cropped Dark Hairline ONLY on BACK of head (+Y > 0.0) & scalp (NEVER across front face -Y!)
+        nape_hair = smoothstep(-0.015, 0.025, p.y) * smoothstep(head_base.z - 0.020, head_base.z + 0.015, p.z)
+        hairline = min(1.0, max(scalp_w[v.index] * smoothstep(-0.095, -0.060, p.y), nape_hair * 0.85))
 
         # 7. Ear warmth
         ear_w = smoothstep(0.2, 0.8, ears_w[v.index])
@@ -275,14 +276,14 @@ def build_viktor_skin_shader(mat):
     noise_stubble.inputs["Roughness"].default_value = 0.72
     nt.links.new(texcoord.outputs["Object"], noise_stubble.inputs["Vector"])
 
-    # Base weathered European skin (rich masculine olive-tan, avoids washed-out peach)
+    # Clean, Natural, Even European Skin Tone (no patchy dirt/soot blotches!)
     mix_base = nt.nodes.new("ShaderNodeMix")
     mix_base.data_type = "RGBA"
-    mix_base.inputs["A"].default_value = (0.37, 0.205, 0.138, 1.0)
-    mix_base.inputs["B"].default_value = (0.26, 0.138, 0.092, 1.0)
+    mix_base.inputs["A"].default_value = (0.46, 0.275, 0.195, 1.0)
+    mix_base.inputs["B"].default_value = (0.39, 0.225, 0.158, 1.0)
     nt.links.new(noise_macro.outputs["Fac"], mix_base.inputs["Factor"])
 
-    # Warmth on nose, cheeks, ears (subtle weathered windburn)
+    # Gentle natural cheek & nose warmth
     math_warm = nt.nodes.new("ShaderNodeMath")
     math_warm.operation = "MAXIMUM"
     nt.links.new(attr1.outputs["Alpha"], math_warm.inputs[0])
@@ -290,44 +291,44 @@ def build_viktor_skin_shader(mat):
 
     warm_scale = nt.nodes.new("ShaderNodeMath")
     warm_scale.operation = "MULTIPLY"
-    warm_scale.inputs[1].default_value = 0.34
+    warm_scale.inputs[1].default_value = 0.22
     nt.links.new(math_warm.outputs["Value"], warm_scale.inputs[0])
 
     mix_warm = nt.nodes.new("ShaderNodeMix")
     mix_warm.data_type = "RGBA"
-    mix_warm.inputs["B"].default_value = (0.42, 0.138, 0.102, 1.0)
+    mix_warm.inputs["B"].default_value = (0.48, 0.195, 0.145, 1.0)
     nt.links.new(warm_scale.outputs["Value"], mix_warm.inputs["Factor"])
     nt.links.new(mix_base.outputs["Result"], mix_warm.inputs["A"])
 
-    # Tired under-eye & orbital socket + lash rim depth
+    # Subtle natural eyelid lash-line (ZERO dark raccoon eye rings!)
     eye_scale = nt.nodes.new("ShaderNodeMath")
     eye_scale.operation = "MULTIPLY"
-    eye_scale.inputs[1].default_value = 0.56
+    eye_scale.inputs[1].default_value = 0.20
     nt.links.new(sep2.outputs["Red"], eye_scale.inputs[0])
 
     mix_eye = nt.nodes.new("ShaderNodeMix")
     mix_eye.data_type = "RGBA"
-    mix_eye.inputs["B"].default_value = (0.11, 0.062, 0.050, 1.0)
+    mix_eye.inputs["B"].default_value = (0.22, 0.135, 0.105, 1.0)
     nt.links.new(eye_scale.outputs["Value"], mix_eye.inputs["Factor"])
     nt.links.new(mix_warm.outputs["Result"], mix_eye.inputs["A"])
 
-    # Natural weathered masculine lips (warm muted skin-rose, blends smoothly with stubble)
+    # Natural masculine lips
     lip_scale = nt.nodes.new("ShaderNodeMath")
     lip_scale.operation = "MULTIPLY"
-    lip_scale.inputs[1].default_value = 0.62
+    lip_scale.inputs[1].default_value = 0.50
     nt.links.new(sep1.outputs["Blue"], lip_scale.inputs[0])
 
     mix_lips = nt.nodes.new("ShaderNodeMix")
     mix_lips.data_type = "RGBA"
-    mix_lips.inputs["B"].default_value = (0.21, 0.088, 0.072, 1.0)
+    mix_lips.inputs["B"].default_value = (0.29, 0.135, 0.110, 1.0)
     nt.links.new(lip_scale.outputs["Value"], mix_lips.inputs["Factor"])
     nt.links.new(mix_eye.outputs["Result"], mix_lips.inputs["A"])
 
-    # Rugged 4-Day Stubble Beard (unmistakable dark-brown European beard stubble!)
+    # Subtle, Clean Groomed Short 2-Day Stubble (clean cool-charcoal tone, never muddy brown blotches!)
     stubble_grain = nt.nodes.new("ShaderNodeMapRange")
-    stubble_grain.inputs["From Min"].default_value = 0.25
-    stubble_grain.inputs["From Max"].default_value = 0.75
-    stubble_grain.inputs["To Min"].default_value = 0.62
+    stubble_grain.inputs["From Min"].default_value = 0.30
+    stubble_grain.inputs["From Max"].default_value = 0.78
+    stubble_grain.inputs["To Min"].default_value = 0.45
     stubble_grain.inputs["To Max"].default_value = 1.0
     nt.links.new(noise_stubble.outputs["Fac"], stubble_grain.inputs["Value"])
 
@@ -338,26 +339,26 @@ def build_viktor_skin_shader(mat):
 
     stubble_str = nt.nodes.new("ShaderNodeMath")
     stubble_str.operation = "MULTIPLY"
-    stubble_str.inputs[1].default_value = 0.92
+    stubble_str.inputs[1].default_value = 0.34
     nt.links.new(stubble_fac.outputs["Value"], stubble_str.inputs[0])
 
     mix_stubble = nt.nodes.new("ShaderNodeMix")
     mix_stubble.data_type = "RGBA"
-    mix_stubble.inputs["B"].default_value = (0.032, 0.022, 0.017, 1.0)
+    mix_stubble.inputs["B"].default_value = (0.095, 0.082, 0.076, 1.0)
     nt.links.new(stubble_str.outputs["Value"], mix_stubble.inputs["Factor"])
     nt.links.new(mix_lips.outputs["Result"], mix_stubble.inputs["A"])
 
-    # Crisp dark masculine Eyebrows (rich dark espresso-brown, cleanly legible under bunker lighting!)
+    # Slim, crisp natural dark-brown Eyebrows
     brow_sharp = nt.nodes.new("ShaderNodeMapRange")
-    brow_sharp.inputs["From Min"].default_value = 0.22
-    brow_sharp.inputs["From Max"].default_value = 0.52
+    brow_sharp.inputs["From Min"].default_value = 0.32
+    brow_sharp.inputs["From Max"].default_value = 0.68
     brow_sharp.inputs["To Min"].default_value = 0.0
-    brow_sharp.inputs["To Max"].default_value = 0.99
+    brow_sharp.inputs["To Max"].default_value = 0.90
     nt.links.new(sep1.outputs["Green"], brow_sharp.inputs["Value"])
 
     mix_brow = nt.nodes.new("ShaderNodeMix")
     mix_brow.data_type = "RGBA"
-    mix_brow.inputs["B"].default_value = (0.007, 0.005, 0.004, 1.0)
+    mix_brow.inputs["B"].default_value = (0.032, 0.023, 0.018, 1.0)
     nt.links.new(brow_sharp.outputs["Result"], mix_brow.inputs["Factor"])
     nt.links.new(mix_stubble.outputs["Result"], mix_brow.inputs["A"])
 
@@ -381,44 +382,38 @@ def build_viktor_skin_shader(mat):
     nt.links.new(mix_hair.outputs["Result"], pore_mix.inputs["A"])
     nt.links.new(noise_pores.outputs["Fac"], pore_mix.inputs["B"])
 
-    # Subtle Cycles Ambient Occlusion baked gently into cavities (nostrils, eyelids, ears, under-chin)
+    # Very gentle Cycles Ambient Occlusion in Albedo (let Unity URP real-time lighting shade the face cleanly!)
     ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
     ao.samples = 16
-    ao.inputs["Distance"].default_value = 0.045
+    ao.inputs["Distance"].default_value = 0.030
     ao_ramp = nt.nodes.new("ShaderNodeMapRange")
-    ao_ramp.inputs["From Min"].default_value = 0.25
+    ao_ramp.inputs["From Min"].default_value = 0.20
     ao_ramp.inputs["From Max"].default_value = 1.0
-    ao_ramp.inputs["To Min"].default_value = 0.62
+    ao_ramp.inputs["To Min"].default_value = 0.78
     ao_ramp.inputs["To Max"].default_value = 1.0
     nt.links.new(ao.outputs["AO"], ao_ramp.inputs["Value"])
 
     ao_tint = nt.nodes.new("ShaderNodeMix")
     ao_tint.data_type = "RGBA"
-    ao_tint.inputs["A"].default_value = (0.28, 0.12, 0.09, 1.0)  # warm dark fleshy cavity shadow (never muddy grey!)
+    ao_tint.inputs["A"].default_value = (0.42, 0.22, 0.16, 1.0)
     ao_tint.inputs["B"].default_value = (1.0, 1.0, 1.0, 1.0)
     nt.links.new(ao_ramp.outputs["Result"], ao_tint.inputs["Factor"])
 
     final_albedo = nt.nodes.new("ShaderNodeMix")
     final_albedo.data_type = "RGBA"
     final_albedo.blend_type = "MULTIPLY"
-    final_albedo.inputs["Factor"].default_value = 0.80
+    final_albedo.inputs["Factor"].default_value = 0.45
     nt.links.new(pore_mix.outputs["Result"], final_albedo.inputs["A"])
     nt.links.new(ao_tint.outputs["Result"], final_albedo.inputs["B"])
 
     nt.links.new(final_albedo.outputs["Result"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.68
+    bsdf.inputs["Roughness"].default_value = 0.72
 
-    # Micro skin-pore + stubble Bump for Tangent Normal baking
-    bump_comb = nt.nodes.new("ShaderNodeMath")
-    bump_comb.operation = "MULTIPLY_ADD"
-    bump_comb.inputs[1].default_value = 0.45
-    nt.links.new(noise_pores.outputs["Fac"], bump_comb.inputs[0])
-    nt.links.new(stubble_fac.outputs["Value"], bump_comb.inputs[2])
-
+    # Clean, ultra-fine micro skin pores only (ZERO noisy jaw bump!)
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.18
-    bump.inputs["Distance"].default_value = 0.0015
-    nt.links.new(bump_comb.outputs["Value"], bump.inputs["Height"])
+    bump.inputs["Strength"].default_value = 0.06
+    bump.inputs["Distance"].default_value = 0.0008
+    nt.links.new(noise_pores.outputs["Fac"], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
     return nt, bsdf, final_albedo, ao

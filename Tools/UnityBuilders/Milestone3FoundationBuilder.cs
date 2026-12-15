@@ -404,9 +404,9 @@ public static class Milestone3FoundationBuilder
         CreatePointLight(
             "Light_SurvivorFillFront",
             lightsRoot.transform,
-            new Vector3(1.05f, 1.62f, -1.75f),
-            ZseArtPalette.AutumnSunWarm,
-            intensity: 4.2f,
+            new Vector3(0.82f, 1.65f, -1.78f),
+            new Color(0.96f, 0.93f, 0.90f, 1f),
+            intensity: 2.4f,
             range: 5.8f);
 
         CreatePointLight(
