@@ -1,0 +1,207 @@
+# ZSE — Live-Gameplay Buglog & Map-Realismus-Backlog
+
+Stand: 2026-12-15 · Projekt: **ZSE (Zombie Survival Extraction)** (`C:\Atlas\code\zse`)
+Zweck: Zentrale, laufend gepflegte Sammlung aller Bugs aus Live-Gameplay-Playtests (inkl. Screenshot-Beweisen unter `Docs/Bugs/Screenshots/`), damit wir **parallel zum laufenden Milestone-Bau** passiv Fehler sammeln und sie anschließend in einem sauberen Fix-Pass systematisch beheben und per automatisierten Pipeline-Regeln dauerhaft verhindern können.
+
+---
+
+## 1. Verbindliche Pipeline-Regeln (Map-Realismus, Placement & Kollisionen)
+
+Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Docs/map-generation-pipeline.md`, `Tools/UnityBuilders/WorldCompilerEditor.cs` und in einem automatisierten Map-Audit-Test für **alle bestehenden (`Map01_Lindenstrasse`, `Map02_Altstadt`) und alle künftigen Maps** zu verankern:
+
+1. **Zero-Interpenetration (Keine Objekt-Kollisionen):**
+   - Eine zentrale **2D-OBB-Belegungs-Registry** (`WorldPlacementRegistry`) erfasst **jedes** solide Welt-Objekt mit seiner realen, rotierten Bounding Box (inkl. Vordächer, Stufen, Dachüberstände):
+     - Begehbare POIs & Hero-Landmarks
+     - Füll-/Parzellenhäuser (`ParcelHouse_*`, `CourtyardInfill_*`)
+     - Fahrzeuge (`DrivewayCar_*`, `StreetCar_*`, `LotVehicle_*`)
+     - Schiffscontainer, Carports, Schuppen, Barrikaden, Marktstände
+     - Zäune, Hecken, Mauern, Straßenlaternen, Schilder, Bänke, Stromkästen, Mülltonnen, Bäume
+   - **Harte Ausschlussregeln:**
+     - Kein Auto/Lieferwagen darf ein Haus, Vordach, einen Pfosten, Zaun, Baum oder Container berühren oder durchdringen (**Mindestabstand Gebäude ↔ Fahrzeug ≥ 1,2 m**, **Fahrzeug ↔ Container/Fahrzeug ≥ 1,0 m**).
+     - Autos stehen realistisch **auf Straßen, Parkplätzen oder gepflasterten Einfahrten** — niemals mitten in Vorgärten/Wiesen direkt an Hauswänden.
+     - Container, Barrikaden, Schuppen & Zäune prüfen immer gegen **alle** bereits gesetzten Strukturen **inkl. aller Fahrzeuge**.
+2. **Ground-Contact-Garantie (Keine schwebenden Objekte):**
+   - **Häuser:** Fundament-Sockel (`FoundationPlinth`) müssen exakt an die realen lokalen Mesh-Bounds des jeweiligen Haus-Modells (inkl. Veranda/Vordach-Pfosten) angepasst und tief genug in den Hang gezogen werden — **0 schwebende Hausecken**.
+   - **Büsche & Vegetation:** Büsche (`Prop_Bush_AutumnCluster`) und Bäume werden am Hang leicht ins Terrain versenkt (`-0,10 m` bis `-0,25 m` je nach Hangneigung) und auf steilen Kanten geklammert — **0 schwebende Büsche**.
+   - **Zäune, Hecken & Mauern:** Exakte Hang-Neigung entlang der tatsächlichen FBX-Längsachse (korrekte Rotationsachse & Vorzeichen) + tiefere Pfosten/Sockel am Hang — **keine abrupten Schwebestufen**.
+   - **Fahrzeuge & Props:** Vier-Rad-/Vier-Ecken-Terrain-Sampling statt reinem Mittelpunkt-Check; zu steile Stellen ablehnen.
+3. **Wiese-Only-Regel für Bodenbewuchs (Gräser, Unkraut, Farne):**
+   - `GroundCover_3D` (und etwaige Terrain Details) dürfen **ausschließlich auf Wiesen-/Erdflächen** spawnen.
+   - **Strikt verboten** (inkl. Sicherheitsrand ≥ `0,6–1,0 m`):
+     - Straßen (Asphalt), Bordsteine, Gehwege, Einfahrten, Marktplätze, Parkplätze & gepflasterte Höfe (auch `GroundCover_AutumnFerns` darf **nicht** über `preferGravel` auf Pflaster/Hofplatten spawnen!).
+     - Gebäude-Footprints (POIs **und** Füllhäuser inkl. Vordächer — niemals `hw - 2.0f` schrumpfen, sondern `+ 0,8 m` Puffer!).
+     - Unter/in Fahrzeugen, Containern, Schuppen, Barrikaden und Zaunpfosten.
+4. **Automatisierter Map-Realismus-Audit (CI-/Test-Gate für alle Maps):**
+   - Neuer EditMode- / Compiler-Audit-Test prüft nach jedem Map-Build automatisch auf allen Maps (`Map01_Lindenstrasse`, `Map02_Altstadt`, …):
+     - **0 solide OBB/Bounds-Überschneidungen** zwischen verbotenen Objektpaaren (Gebäude↔Fahrzeug, Fahrzeug↔Container, Fahrzeug↔Zaun, Gebäude↔Container, …).
+     - **0 schwebende Häuser/Büsche/Zäune/Fahrzeuge** (Corner-Höhencheck gegen `Terrain.SampleHeight`).
+     - **0 Gras-/Farn-Vertices auf Straßen/Gehwegen/Pflaster oder innerhalb von Gebäuden/Fahrzeugen/Containern**.
+
+---
+
+## 2. Übersicht aller offenen Bugs
+
+| ID | Prio | Kategorie | Kurzbeschreibung | Status | Screenshots |
+|---|---|---|---|---|---|
+| **BUG-001** | P0 | Placement / Kollision | Autos & Lieferwagen stecken mitten in Hauswänden, Hausecken, Sockeln & Vordach-Pfosten | `offen` | `01`, `02`, `04`, `06`, `07`, `08` |
+| **BUG-002** | P0 | Placement / Kollision | Schiffscontainer schneidet mitten in weißen Lieferwagen (Park-/Gewerbefläche) | `offen` | `09` |
+| **BUG-003** | P1 | Bodenbewuchs / Realismus | Gras- & Farnbüschel spawnen auf Pflasterflächen sowie mitten in Autos, Containern & Zaunpfosten | `offen` | `01`, `05`, `07`, `09` |
+| **BUG-004** | P1 | Hang / Schweben | Holzlattenzäune & Zaunsegmente bilden schwebende Stufen am Hang | `offen` | `05`, `06` |
+| **BUG-005** | P1 | Straßenbau / Hang | Bordstein bricht abrupt vor Gehweg/Haus ab; Haus-Sockel-/Eingangs-Übergänge am Hang unsauber | `offen` | `01`, `03`, `04` |
+| **BUG-006** | P1 | Hang / Prophylaxe | Büsche & Block-Props ohne Hang-Absenkung und ohne einheitlichen OBB-Kollisionscheck | `offen` | `01`, `05`, `06`, `07`, `09` |
+| **BUG-007** | P2 | Material / Vegetation | Einzelnes auffällig weißes/untexturiertes Grasbüschel neben Haus | `offen` | `01` |
+| **BUG-008** | P2 | First-Person Viewmodel | Losgelöstes, schwebendes schwarzes Teil links neben dem Kopf der First-Person-Brechstange | `offen` | `03`, `04`, `05`, `07`, `08`, `09` |
+| **BUG-009** | P2 | Legacy-UI / Cleanup | Veraltetes Sprint-1/2-Startfenster (`ZSE // BUNKER-HUB` Overlay) taucht in Tests & bei direktem Map-Start noch auf statt neuem `Hub_Bunker` | `offen` | `10` |
+| **BUG-010** | P2 | Legacy-Szene / Cleanup | Alte 70×70 m Prototyp-Map (`Greybox_Bootstrap.unity`) komplett aus Projekt, Build Settings, Builder-Template & PlayMode-Tests entfernen | `offen` | — |
+
+---
+
+## 3. Detail-Einträge
+
+### BUG-001 · Autos & Lieferwagen stecken in Hauswänden, Sockeln & Vordach-Pfosten
+- **Status:** `offen` · **Priorität:** `P0 (Kritisch)` · **Gemeldet:** 2026-12-15 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-15_01_auto-in-hauswand-und-weisses-gras.jpg` (dunkler PKW steckt mit kompletter Front/Vorderrad in Klinker-Hauswand)
+  - `Screenshots/2026-12-15_02_auto-klemmt-an-haussockel.jpg` (grauer PKW klemmt/schneidet direkt in Beton-Sockelplattform eines Putzhauses)
+  - `Screenshots/2026-12-15_04_van-in-hauswand-und-vordachpfosten.jpg` (weißer Van steckt schräg in Klinker-Wand; Holz-Vordachpfosten geht mitten durch Motorhaube)
+  - `Screenshots/2026-12-15_06_auto-in-hausecke-und-zaun-hang.jpg` (grauer PKW steckt seitlich in Klinker-Hausecke)
+  - `Screenshots/2026-12-15_07_van-rueckwaerts-in-haus-und-gras-in-reifen.jpg` (weißer Van rückwärts in Hauswand; Vordachpfosten bohrt sich mitten durchs Heck)
+  - `Screenshots/2026-12-15_08_auto-tief-in-klinker-hauswand.jpg` (grauer PKW steckt tief in Klinker-Außenwand)
+- **Beobachtung:** Fahrzeuge spawnen regelmäßig mitten in Wohn-/Füllhäusern, schneiden durch Sockel, Außenwände und Haustür-Vordachpfosten und stehen teils mitten auf Laub/Wiese statt auf einer Einfahrt.
+- **Bereits identifizierte Ursache im Code:**
+  - `Tools/UnityBuilders/WorldCompilerEditor.cs` (ca. Z. 1311–1350, `DrivewayCar_*`): `driveStart`/`driveEnd` nutzen einen festen seitlichen Versatz von `6,2 m` vom Hauszentrum (`cand`), obwohl die Hausmodelle (`Env_Rowhouse_West`, `Env_House_SE`, `Env_BackdropHouse`) inkl. Skalierung (`bis 1,06×`) und Vordach breiter sind.
+  - Entscheidend: `DrivewayCar` prüft **weder** `IsClearOfAllStructures` **noch** echte Haus-OBB-Bounds (nur `placedVehicles` und `IsClearOfSpecialZones`).
+- **Geplanter Fix:**
+  - Reale FBX-Welt-Bounds pro Hausmodell und Fahrzeugmodell auslesen und in zentraler OBB-Registry registrieren.
+  - Einfahrt-Versatz dynamisch aus `houseHalfWidth + drivewayHalfWidth + 1,4 m` berechnen und jedes Fahrzeug vor dem Spawn hart gegen alle Strukturen, POIs, Zäune und andere Fahrzeuge prüfen (bei Konflikt verschieben oder sauber überspringen).
+
+---
+
+### BUG-002 · Schiffscontainer kollidiert mit weißem Lieferwagen
+- **Status:** `offen` · **Priorität:** `P0 (Kritisch)` · **Gemeldet:** 2026-12-15 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-15_09_container-in-van-und-gras-auf-pflaster.jpg` (dunkelgrüner Schiffscontainer schneidet massiv in die Front eines weißen Lieferwagens auf gepflastertem Hof)
+- **Beobachtung:** Auf Park-/Gewerbeflächen überlappen große Schiffscontainer direkt mit abgestellten Fahrzeugen.
+- **Bereits identifizierte Ursache im Code:**
+  - `Tools/UnityBuilders/WorldCompilerEditor.cs` (Z. 1705–1722 vs. Z. 1880–1887): `parking_lot` trägt `LotVehicle_*` nur in `placedVehicles` ein, **nicht** in `occupiedStructures`. Der spätere `BlockInfill`-Pass spawnt `InfillContainer_*` (`Prop_ShippingContainer_6m.fbx`) und prüft dabei nur `IsClearOfAllStructures`, aber **nicht** `placedVehicles`.
+- **Geplanter Fix:**
+  - Einheitliche OBB-Registry für alle Gebäude, Fahrzeuge, Container und Groß-Props (alle Phasen prüfen und schreiben in dieselbe Registry; `parking_lot`-Flächen zusätzlich für Container-Infill sperren bzw. echte freie Parkbuchten prüfen).
+
+---
+
+### BUG-003 · Gräser & Farne auf Pflasterflächen sowie mitten in Autos, Containern & Zäunen
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-15 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-15_09_container-in-van-und-gras-auf-pflaster.jpg` (braune Farn-/Grasbüschel spawnen direkt auf grauen Pflaster-/Hofplatten und ragen aus den Wänden des grünen Containers)
+  - `Screenshots/2026-12-15_07_van-rueckwaerts-in-haus-und-gras-in-reifen.jpg` (Gras-/Farnbüschel direkt in den Van-Reifen und im Holz-Vordachpfosten)
+  - `Screenshots/2026-12-15_05_zaun-stufen-schwebt-am-hang.jpg` (Farnbüschel steckt direkt im weißen Zaunpfosten)
+- **Beobachtung:** Bodenbewuchs taucht auf befestigten Flächen (Pflaster/Hof/Gehweg-Rand) sowie mitten in Fahrzeugen, Containern, Hauswänden und Zäunen auf.
+- **Bereits identifizierte Ursache im Code:**
+  - `Tools/UnityBuilders/WorldCompilerEditor.cs` (`BuildBatchedGroundCoverMeshes`, Z. 2359–2489):
+    1. `GroundCover_AutumnFerns` nutzt `preferGravel: true` und akzeptiert damit `alpha[3]` (Schotter/Pflaster/Hof) statt strikt nur reine Wiese (`alpha[1]`).
+    2. Straßen-/Gehweg-Check (`alpha[0] > 0.10f || alpha[2] > 0.16f`) prüft nur einen Einzelpunkt ohne Sicherheitsrand-Sampling (z. B. 4 Nachbarpunkte im Radius `0,8 m`).
+    3. Gebäude-Check schrumpft `poiRects` sogar um `2,0 m` (`r.hw - 2.0f`) statt sie zu erweitern, und ignoriert `occupiedStructures` (Füllhäuser, Container, Schuppen), `placedVehicles`, `drivewayPaints` und Zäune komplett.
+- **Geplanter Fix:**
+  - Strikte **Wiese-Only-Maske** mit Radius-Sampling (0 Asphalt, 0 Beton/Gehweg, 0 Pflaster/Parkplatz/Einfahrt im Umkreis `≥ 0,8 m`).
+  - Harte Abfrage gegen die zentrale OBB-Registry (alle POIs, Füllhäuser, Fahrzeuge, Container, Schuppen, Zäune mit Puffer `≥ 0,6 m`).
+
+---
+
+### BUG-004 · Holzlattenzäune & Zaunsegmente stufen/schweben am Hang
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-15 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-15_05_zaun-stufen-schwebt-am-hang.jpg` (Holzlattenzaun am Hang zeigt abrupte Höhenstufen; unter den Latten entsteht ein sichtbarer Schwebespalt)
+  - `Screenshots/2026-12-15_06_auto-in-hausecke-und-zaun-hang.jpg` (dunkles Zaun-/Wandsegment im Hintergrund rechts zeigt Spalt unten am Hang)
+- **Beobachtung:** Zaun- und Heckensegmente folgen dem abfallenden Gelände nicht sauber, sondern bilden versetzte Treppenstufen mit Luft unter den Brettern/Füßen.
+- **Bereits identifizierte Ursache im Code:**
+  - `Tools/UnityBuilders/WorldCompilerEditor.cs` (`TrySpawnFenceSegment`, Z. 1215–1238): Nutzt `Quaternion.Euler(0f, yaw, slopePitch)` mit `yaw = Atan2(...) + 90f` und einem festen Offset `-0.04f`. Je nach FBX-Längsachse/Richtung kippt oder invertiert `slopePitch` das Segment statt es sauber entlang `pA → pB` anzuschmiegen; außerdem endet die Zaun-Geometrie exakt auf `y=0`, sodass Hangkrümmungen sofort Spalte erzeugen.
+- **Geplanter Fix:**
+  - Exakte FBX-Achsenprüfung in `Prop_Fence_*` / `Prop_Hedge_*` / `Prop_Wall_*` und Ausrichtung per `Quaternion.LookRotation` / explizitem Tangent-Up-Basisvektor (exakt entlang `pA → pB` mit verifiziertem Vorzeichen).
+  - Zaunpfosten & niedrige Mauern/Hecken in Blender mit `0,25–0,40 m` Tiefen-Skirt unter `y=0` ausstatten (oder `y = min(yA, yB) - 0.05` / tieferes Einsenken bei Hang), sowie gegen `occupiedStructures` & `placedVehicles` prüfen.
+
+---
+
+### BUG-005 · Bordstein-Abbruch & Haus-Sockel-/Gehweg-Übergänge am Hang
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-15 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-15_03_bordstein-abbruch-haus-gehweg-brechstange.jpg` (Bordstein endet abrupt mitten vor Gehwegplatten; Klinker-Haus schließt links am Hang schräg/unsauber an Gehweg an)
+  - `Screenshots/2026-12-15_01_auto-in-hauswand-und-weisses-gras.jpg` (Hausecke/Sockel-Übergang am abfallenden Hang mit Auto darunter)
+  - `Screenshots/2026-12-15_04_van-in-hauswand-und-vordachpfosten.jpg` (Haustür sitzt auf hohem Sockel ohne saubere Zugangsstufe/Gelände-Anpassung)
+- **Beobachtung:** Bordsteine enden teils unvermittelt, Füllhäuser stehen stellenweise zu nah am Gehweg oder haben Sockel, die nicht exakt zur Haus-Geometrie und zum Hang passen.
+- **Bereits identifizierte Ursache im Code:**
+  - `WorldCompilerEditor.cs` Z. 1241–1250: `AttachSlopeFoundationPlinth` verwendet hartkodierte Werte (`10.6f, 8.6f`) statt der tatsächlichen Renderer-Bounds des jeweiligen Hausmodells.
+  - `BuildCurbsMeshForRoads` (Z. 2009): Aussparungen/Enden schließen ohne saubere Absenkungs-Rampe ab; zudem können Häuser bei starker Straßen-/Hang-Geometrie zu nah an Gehweg-Kanten liegen.
+- **Geplanter Fix:**
+  - `AttachSlopeFoundationPlinth` dynamisch aus den realen lokalen `Renderer.bounds` des Hauses berechnen (inkl. tieferem Skirt für Hanglagen und sauberer Einbindung von Vordach-Pfosten).
+  - Bordstein-Absenkungen an Aussparungen rampenförmig herunterführen statt hart abzuschneiden; Mindestabstand Haus ↔ Gehweg-/Straßenkante strikt validieren.
+
+---
+
+### BUG-006 · Büsche & Block-Props ohne Hang-Absenkung & Voll-Kollisionsprüfung (Pipeline-Prophylaxe)
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-15 (Philipp-Vorgabe + Code-Review)
+- **Screenshots / Bezug:** Generelle Realismus-Anforderung (*„ein Busch darf nicht schweben, keine Objekte ineinander“*) + Code-Stellen in `WorldCompilerEditor.cs`.
+- **Bereits identifizierte Ursache im Code:**
+  - `GardenBush` (Z. 1420), `AllotmentBush` (Z. 1658), `PoiYardBush` (Z. 1783), `InfillBush` (Z. 1870), `GroveBush` (Z. 1949) und `ScatterBush` (Z. 1980) spawnen alle exakt auf `terrain.SampleHeight(...)` ohne Hang-Absenkung (`y - slopeSink`). Zudem prüfen `GroveBush`, `AllotmentBush`, `InfillBush` und `PoiYardBush` nicht einheitlich gegen alle Strukturen/Fahrzeuge.
+- **Geplanter Fix:**
+  - Gemeinsamer Helper `TrySpawnBush(...)` mit Hang-Absenkung (basierend auf `min(center, 4 perimeter samples)`), Prüfung gegen Straßen/Gehwege/Einfahrten (kein Busch auf Asphalt/Pflaster!) und Prüfung gegen zentrale OBB-Registry.
+
+---
+
+### BUG-007 · Einzelnes weißes/untexturiertes Grasbüschel neben Haus
+- **Status:** `offen` · **Priorität:** `P2 (Mittel)` · **Gemeldet:** 2026-12-15 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-15_01_auto-in-hauswand-und-weisses-gras.jpg` (links neben dem dunklen PKW steht ein knallweißes Grasbüschel direkt neben normal grünem Gras)
+- **Beobachtung:** Zwischen normalem dunkelgrünem Gras taucht ein völlig weißes Grasbüschel auf.
+- **Mögliche Ursache:** Entweder ein Unity-`TerrainDetail`-Prototype (`EnsureTerrainDetailPrefab`, Z. 2491) mit fehlender/weißer Tint-Farbe oder ein einzelnes Mesh mit fehlender/überbelichteter Materialzuweisung (`HealthyColor`/`DryColor` oder Fallback-Material).
+- **Geplanter Fix:** Bei Map-Fix-Pass Terrain-Detail-Prototypen vs. `GroundCover_3D`-Materialien prüfen, Legacy-/Duplikat-TerrainDetails bereinigen oder Materialfarbe sauber auf `ZseArtPalette` fixieren.
+
+---
+
+### BUG-008 · Schwebendes, losgelöstes schwarzes Teil an der First-Person-Brechstange
+- **Status:** `offen` · **Priorität:** `P2 (Mittel)` · **Gemeldet:** 2026-12-15 (Bonus-Fund aus Live-Gameplay-Screenshots)
+- **Screenshots:**
+  - `Screenshots/2026-12-15_04_van-in-hauswand-und-vordachpfosten.jpg` (sehr deutlich gegen den hellen Himmel über/links neben dem Brechstangen-Kopf sichtbar)
+  - Ebenfalls sichtbar in `03`, `05`, `07`, `08`, `09`
+- **Beobachtung:** An der gehaltenen roten First-Person-Brechstange schwebt dauerhaft ein kleiner, geriffelter schwarzer Balken frei in der Luft links neben dem oberen Haken des Werkzeugs.
+- **Mögliche Ursache:** Falsch transformiertes Unter-Mesh/Bauteil in `Tools/Blender/build_characters_and_weapons.py` (z. B. Griff-Tape, Nagelzieher-Teil oder fehlpositioniertes Pistolen-/Waffen-Child am First-Person-Viewmodel-Rig).
+- **Geplanter Fix:** First-Person-Brechstangen-Prefab / FBX inspizieren, losgelöstes Sub-Mesh korrekt am Griff/Kopf verankern oder entfernen und im PlayMode-Screenshot verifizieren.
+
+---
+
+### BUG-009 · Veraltetes Sprint-1/2-Startfenster (`ZSE // BUNKER-HUB` Popup) entfernen
+- **Status:** `offen` · **Priorität:** `P2 (Mittel)` · **Gemeldet:** 2026-12-15 (Philipp)
+- **Screenshots:**
+  - `Screenshots/2026-12-15_10_veraltetes-legacy-hub-popup.jpg` (altes schwebendes `ZSE // BUNKER-HUB`-Startfenster über der Raid-Szene)
+- **Beobachtung:** Das alte Sprint-1/2-Hub-Overlay (`HubAndSummaryOverlay.uxml`) ist seit dem neuen 8-Tab-3D-Bunker (`Hub_Bunker.unity`) komplett überholt, ploppt aber immer noch auf, sobald eine Raid-Map direkt gestartet wird oder ältere Agenten-/PlayMode-Tests laufen.
+- **Bereits identifizierte Ursache im Code:**
+  - `Assets/_Project/Scripts/Game.Runtime/HubOverlayController.cs` + `Assets/_Project/UI/Hub/HubAndSummaryOverlay.uxml` bündeln das veraltete `_hubScreen`-Popup **und** den noch benötigten `_summaryScreen` (Raid-Auswertung nach Exfil/Tod) in einem Controller.
+  - Wenn `RaidGameCoordinator` ohne aktiven `ZseGameApp`-Transfer aus `Hub_Bunker` startet (z. B. direkter Map-Start im Editor oder in Tests), öffnet er den Legacy-Hub-Modus.
+  - Noch referenziert in: `HubRaidUiTests.cs`, `InfectionUiTests.cs`, `HubRaidSceneTests.cs`, `Milestone3HubAndTransitionPlayModeTests.cs`, `Milestone37ShowcaseDriver.cs`, `Milestone3FoundationBuilder.cs`.
+- **Geplanter Fix:**
+  - Altes `_hubScreen`-Popup vollständig aus `HubAndSummaryOverlay.uxml` und `HubOverlayController` entfernen → sauber auf reines **Raid-Summary-Overlay** (`RaidSummaryOverlay`) reduzieren.
+  - Direkter Editor-/Test-Start einer Raid-Map springt direkt in den Raid (mit sauberem Standard-Loadout) statt ein totes Legacy-Hub anzuzeigen; regulärer Einstieg läuft immer über `Hub_Bunker.unity`.
+  - Die alten Sprint-1-UI-Tests (`HubRaidUiTests`, `InfectionUiTests`, `HubRaidSceneTests`) sauber auf `HubBunkerUiController` / `RaidSummaryOverlay` migrieren, damit die Testabdeckung 100 % erhalten bleibt.
+
+---
+
+### BUG-010 · Alte 70×70 m Prototyp-Map (`Greybox_Bootstrap.unity`) komplett entfernen
+- **Status:** `offen` · **Priorität:** `P2 (Mittel)` · **Gemeldet:** 2026-12-15 (Philipp)
+- **Beobachtung:** Die alte Sprint-1/2-Prototyp-Map von Sektor 01 (`Assets/_Project/Scenes/Greybox_Bootstrap.unity`) liegt noch im Projekt und in den Build Settings und wird von Agenten/PlayMode-Tests immer noch geladen, statt die echten 600×600 m Raid-Maps (`Map01_Lindenstrasse.unity` / `Map02_Altstadt.unity`) zu verwenden.
+- **Vollständige Fundstellen im Code (vorab gescannt):**
+  - **Szene & Build Settings:** `Assets/_Project/Scenes/Greybox_Bootstrap.unity` (+ `.meta`) sowie Eintrag in `ProjectSettings/EditorBuildSettings.asset` (Z. 15).
+  - **9 PlayMode-Testdateien:** `BootstrapRuntimeSmokeTests.cs`, `CombatAndNoisePlayModeTests.cs`, `CoopAuthorityPlayModeTests.cs`, `EnemyAiAndNavMeshPlayModeTests.cs`, `ExtractionAndRaidTimerPlayModeTests.cs`, `HubRaidSceneTests.cs`, `InfectionPlayModeTests.cs`, `Milestone36RaidersPlayModeTests.cs`, `Sprint2VisualAndAtmospherePlayModeTests.cs`.
+  - **Builder-/Template-Abhängigkeiten:** `Tools/UnityBuilders/WorldCompilerEditor.cs` (Z. 45, nutzt `GreyboxTemplateScenePath` noch als Vorlage für Prefab-/Szene-Basis!), `CharacterOverhaulBuilder.cs` (Z. 43), `Milestone3FoundationBuilder.cs` (Z. 17), `Sprint2VerticalSliceBuilder.cs` (Z. 22).
+  - **Config/Tests:** `Assets/_Project/Data/bootstrap_config.json` (`"zoneName": "Greybox_Bootstrap"`), `BootstrapSessionConfig.cs`, `BootstrapSessionStateTests.cs`.
+- **Geplanter Fix (zusammen mit `BUG-009` im Cleanup-Pass nach Milestone 3.7):**
+  - `WorldCompilerEditor.cs` von `GreyboxTemplateScenePath` entkoppeln (komplett aus den bereits existierenden `Assets/_Project/Prefabs/` bauen, ohne Legacy-Szene).
+  - Alle 9 PlayMode-Tests sauber auf `Map01_Lindenstrasse.unity` (oder ein reines Prefab-basiertes Test-Setup) umstellen und veraltete Sprint-2-Builder aufräumen.
+  - `Greybox_Bootstrap.unity` aus `EditorBuildSettings.asset` und `Assets/_Project/Scenes/` entfernen (`bootstrap_config.json` auf `Map01_Lindenstrasse` umstellen) und alle Tests 100 % grün verifizieren.
+
+---
+
+## 4. Arbeitsablauf für weitere passive Playtest-Funde
+
+Während ein Milestone gebaut wird, können jederzeit neue Screenshots oder Beobachtungen hier ergänzt werden:
+1. Screenshot(s) mit sprechendem Namen `YYYY-MM-DD_NN_<kurzbeschreibung>.jpg/.png` in `Docs/Bugs/Screenshots/` ablegen.
+2. Neuen Eintrag mit nächster ID (`BUG-009`, `BUG-010`, …) in Abschnitt 2 (Tabelle) und Abschnitt 3 (Detail) aufnehmen.
+3. Sobald der laufende Milestone sauber abgeschlossen und committed ist, starten wir einen dedizierten **Bugfix- & Map-Realismus-Pass**, arbeiten alle `P0`/`P1`/`P2`-Einträge ab, aktualisieren `Docs/map-generation-pipeline.md`, kompilieren alle Maps neu und sichern alles mit dem automatisierten Map-Realismus-Audit-Test ab.
