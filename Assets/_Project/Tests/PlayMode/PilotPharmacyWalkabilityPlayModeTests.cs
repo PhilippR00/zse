@@ -95,6 +95,22 @@ namespace ZSE.Tests.PlayMode
             Vector3 directlyBelowOnGround = new Vector3(upperCrate.transform.position.x, 0.2f, upperCrate.transform.position.z);
             Assert.That(upperCrate.IsPlayerInRange(directlyBelowOnGround), Is.False, "Player on ground floor must not loot crate on upper floor through ceiling.");
             Assert.That(upperCrate.IsPlayerInRange(upperCrate.transform.position + new Vector3(0.8f, 0f, 0f)), Is.True, "Player on upper floor should loot crate normally.");
+
+            // Verify ZERO bounding-box clipping between interior loot crates and interior furniture props
+            GameObject propsRoot = GameObject.Find("Environment/Compiled_building_linden_apotheke/InteriorProps");
+            GameObject lootRoot = GameObject.Find("Environment/Compiled_building_linden_apotheke/InteriorLoot");
+            Assert.That(propsRoot, Is.Not.Null);
+            Assert.That(lootRoot, Is.Not.Null);
+            Collider[] propCols = propsRoot.GetComponentsInChildren<Collider>(false);
+            foreach (LootContainerInteractable crate in lootRoot.GetComponentsInChildren<LootContainerInteractable>(false))
+            {
+                Bounds crateBounds = new Bounds(crate.transform.position, new Vector3(0.75f, 0.65f, 0.55f));
+                foreach (Collider propCol in propCols)
+                {
+                    Assert.That(crateBounds.Intersects(propCol.bounds), Is.False,
+                        $"Loot crate '{crate.name}' clips into interior prop '{propCol.name}'!");
+                }
+            }
         }
 
         private static Vector3 SampleOnNavMesh(Vector3 target, string label)

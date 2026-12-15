@@ -72,7 +72,13 @@ def apply_box_uv(obj, texel_scale: float = 0.35):
 
 
 def apply_planar_uv_y_front(obj):
-    """Fits 0..1 UVs cleanly onto +/-Y faces of a signboard facing +Y (Unity +Z)."""
+    """Fits 0..1 UVs cleanly onto -Y face (Unity +Z North wall viewed from North looking South).
+    Standing North looking South (-Z), Unity +X (Blender -X) is LEFT and Unity -X (Blender +X) is RIGHT,
+    so u = (max_x - co.x) / span_x? Wait: let's verify!
+      In Unity, standing at Z=+15 looking toward Z=+12 (-Z):
+      Left = +X (Blender -X, min_x), Right = -X (Blender +X, max_x)!
+      So Left (u=0) = min_x, Right (u=1) = max_x -> u = (co.x - min_x) / span_x!
+    """
     mesh = obj.data
     bm = bmesh.new()
     bm.from_mesh(mesh)
@@ -87,8 +93,7 @@ def apply_planar_uv_y_front(obj):
     for face in bm.faces:
         for loop in face.loops:
             co = loop.vert.co
-            # Viewed from +Y looking toward -Y, Blender +X is to the left in Unity (-X), so u = 1 - norm_x reads L->R!
-            u = 1.0 - (co.x - min_x) / span_x
+            u = (co.x - min_x) / span_x
             v = (co.z - min_z) / span_z
             loop[uv_layer].uv = (u, v)
     bm.to_mesh(mesh)
@@ -354,13 +359,13 @@ def build_interior_and_stairs(mod_dir):
     ]
     export_fbx(objs, os.path.join(mod_dir, "Mod_Wall_Int_Door_2m.fbx"), "Mod_Wall_Int_Door_2m")
 
-    # Separate Hinged Door Leaf (pivot at hinge X=0, swings along +X, width 1.34m, height 2.30m)
+    # Separate Hinged Door Leaf (pivot at hinge X=0, extends along Blender -X -> Unity +X across doorway!)
     clear_scene()
-    dw, dh = 1.34, 2.30
+    dw, dh = 1.38, 2.30
     objs = [
-        make_box("DoorPanel", (dw, 0.055, dh), (dw * 0.5, 0, dh * 0.5 + 0.02), mat="Mat_WoodWeathered", bevel=0.008),
-        make_box("DoorHandleA", (0.14, 0.04, 0.03), (dw - 0.14, 0.05, 1.05), mat="Mat_MetalDark"),
-        make_box("DoorHandleB", (0.14, 0.04, 0.03), (dw - 0.14, -0.05, 1.05), mat="Mat_MetalDark"),
+        make_box("DoorPanel", (dw, 0.055, dh), (-dw * 0.5, 0, dh * 0.5 + 0.02), mat="Mat_WoodWeathered", bevel=0.008),
+        make_box("DoorHandleA", (0.14, 0.04, 0.03), (-(dw - 0.14), 0.05, 1.05), mat="Mat_MetalDark"),
+        make_box("DoorHandleB", (0.14, 0.04, 0.03), (-(dw - 0.14), -0.05, 1.05), mat="Mat_MetalDark"),
     ]
     export_fbx(objs, os.path.join(mod_dir, "Mod_Door_Leaf.fbx"), "Mod_Door_Leaf")
 
@@ -452,8 +457,9 @@ def build_pharmacy_landmark_overlay(lm_dir):
     objs.append(make_box("RedCrossV", (0.28, 0.28, 0.78), (fx + 1.10, -4.4, 4.25), mat="Mat_EmissiveRedCross"))
     objs.append(make_box("RedCrossH", (0.78, 0.28, 0.28), (fx + 1.10, -4.4, 4.25), mat="Mat_EmissiveRedCross"))
 
-    # Quarantine Notice Board near North delivery alley (Blender -Y = Unity +Z North)
-    qsign = make_box("PharmacyQuarantineSign", (2.2, 0.08, 1.1), (2.2, -(half + WT_EXT * 0.5 + 0.08), 2.25), mat="Mat_SignQuarantine")
+    # Quarantine Notice Board mounted cleanly on solid brick wall between North window & delivery door
+    # Cell (2,5) = Unity X -1.0m, Cell (3,5) = Unity X +1.0m -> Unity X = 0.0m (Blender X = 0.0m) is 100% solid brick!
+    qsign = make_box("PharmacyQuarantineSign", (1.9, 0.08, 0.95), (0.0, -(half + WT_EXT * 0.5 + 0.06), 2.15), mat="Mat_SignQuarantine")
     apply_planar_uv_y_front(qsign)
     objs.append(qsign)
 
@@ -480,15 +486,16 @@ def build_interior_props(prop_dir):
     export_fbx(objs, os.path.join(prop_dir, "Prop_PharmacyCounter_2m.fbx"), "Prop_PharmacyCounter_2m")
 
     # B) Pharmacy Medicine Shelf Unit (1.8m wide x 0.48m deep x 2.05m tall)
+    # BackPanel at Blender +Y (+0.21 -> Unity -Z back), so OPEN FRONT faces Unity +Z (transform.forward)!
     clear_scene()
     objs = [
-        make_box("BackPanel", (1.80, 0.05, 2.05), (0, -0.21, 1.025), mat="Mat_Plaster"),
+        make_box("BackPanel", (1.80, 0.05, 2.05), (0, 0.21, 1.025), mat="Mat_Plaster"),
         make_box("SideL", (0.06, 0.46, 2.05), (-0.87, 0, 1.025), mat="Mat_MetalDark"),
         make_box("SideR", (0.06, 0.46, 2.05), (0.87, 0, 1.025), mat="Mat_MetalDark"),
     ]
     for sh_z in (0.12, 0.58, 1.04, 1.50, 1.98):
         objs.append(make_box(f"Shelf_{sh_z:.2f}", (1.76, 0.44, 0.04), (0, 0, sh_z), mat="Mat_MetalDark"))
-    # Medicine boxes on shelves
+    # Medicine boxes on shelves (slightly toward open front -Y -> Unity +Z)
     box_specs = [
         (-0.55, 0.68, (0.28, 0.22, 0.16), "Mat_MedicalRed"),
         (-0.15, 0.66, (0.24, 0.20, 0.12), "Mat_Plaster"),
@@ -498,7 +505,7 @@ def build_interior_props(prop_dir):
         (-0.10, 1.61, (0.36, 0.24, 0.18), "Mat_WoodWeathered"),
     ]
     for i, (bx, bz, bsz, bmat) in enumerate(box_specs):
-        objs.append(make_box(f"MedBox_{i}", bsz, (bx, 0.02, bz), mat=bmat))
+        objs.append(make_box(f"MedBox_{i}", bsz, (bx, -0.02, bz), mat=bmat))
     export_fbx(objs, os.path.join(prop_dir, "Prop_MedShelf_2m.fbx"), "Prop_MedShelf_2m")
 
     # C) Industrial Storage Rack (1.9m x 0.65m x 2.15m)

@@ -226,7 +226,8 @@ public static class WorldCompilerEditor
 
                             if (opKind == "D_EXT")
                             {
-                                // Atmospheric slightly-ajar hinged exterior door leaf (visual only, clear 1.32m NavMesh opening!)
+                                // Exterior doors swing cleanly INWARD (+local Z of edgeRot!) at ~82 deg!
+                                // Door leaf extends along +local X; rotating -82 deg around Y swings +X into +Z (inside)!
                                 SpawnAjarDoorLeaf(floorNode.transform, edgeLocal, edgeRot, mats, openAngleDeg: -82f);
                             }
                         }
@@ -270,7 +271,11 @@ public static class WorldCompilerEditor
 
                                 if (isDoor)
                                 {
-                                    SpawnAjarDoorLeaf(floorNode.transform, edgeLocal, edgeRot, mats, openAngleDeg: 78f);
+                                    // Stairwell entry (x=1, z=0, N): swing NORTH into Verkaufsraum (-82 deg -> +Z in Unity? Wait: for dr="N", edgeRot=180 deg, local +Z = Unity -Z (south/stairwell) and local -Z = Unity +Z (north/Verkaufsraum)!)
+                                    // So +82 deg swings +localX into -localZ (North, away from stairwell!); for other interior doors -78 deg opens cleanly into the adjacent room!
+                                    bool isStairDoor = (floorIdx == 0 && z == 0 && dr == "N");
+                                    float swingDeg = isStairDoor ? 82f : -78f;
+                                    SpawnAjarDoorLeaf(floorNode.transform, edgeLocal, edgeRot, mats, openAngleDeg: swingDeg);
                                 }
                             }
                         }
@@ -423,6 +428,13 @@ public static class WorldCompilerEditor
             // Shot 3: Interior Staircase & 1. OG Clinic/Corridor (Day)
             RenderShot(cam, new Vector3(23.8f, 5.25f, 2.8f), new Vector3(16.0f, 4.45f, 7.6f), Path.Combine(outDir, "pilot_03_interior_og_day.png"));
 
+            // Shot 5: Verify North Quarantine Sign (readable L->R, mounted cleanly on brick, not blocking window)
+            RenderShot(cam, new Vector3(19.0f, 2.0f, 17.0f), new Vector3(19.0f, 2.0f, 12.0f), Path.Combine(outDir, "pilot_05_verify_north_sign.png"));
+
+            // Shot 6: Verify 1. OG Praxis (shelf facing room + exam table clear of MedLoot) & Stairwell door swing
+            RenderShot(cam, new Vector3(14.0f, 5.2f, 7.2f), new Vector3(17.5f, 4.3f, 10.6f), Path.Combine(outDir, "pilot_06_verify_praxis_and_shelf.png"));
+            RenderShot(cam, new Vector3(14.5f, 1.7f, 1.1f), new Vector3(19.0f, 1.6f, 1.2f), Path.Combine(outDir, "pilot_07_verify_stair_door.png"));
+
             // Shot 4: Quarantine Night + Flashlight inside EG Verkaufsraum (tests light-tight seams & horror mood!)
             Light sun = GameObject.Find("SunLight")?.GetComponent<Light>();
             float prevSunInt = sun != null ? sun.intensity : 2f;
@@ -519,8 +531,9 @@ public static class WorldCompilerEditor
 
     private static void SpawnAjarDoorLeaf(Transform parent, Vector3 edgeLocal, Quaternion edgeRot, Dictionary<string, Material> mats, float openAngleDeg)
     {
-        // Hinge sits at -0.70m along wall local X, swings open into the room!
-        Vector3 hingeOffset = edgeRot * new Vector3(-0.70f, 0f, 0f);
+        // Door mesh extends from hinge (0) to +1.38m along Unity +X, sitting flush in the 1.52m frame when openAngleDeg=0!
+        // Placing hinge at -0.69m along wall local X seats the hinge directly on the left doorframe jamb!
+        Vector3 hingeOffset = edgeRot * new Vector3(-0.69f, 0f, 0f);
         Quaternion leafRot = edgeRot * Quaternion.Euler(0f, openAngleDeg, 0f);
         GameObject leaf = SpawnModule($"{ModRoot}/Mod_Door_Leaf.fbx", "DoorLeaf_Ajar", parent, edgeLocal + hingeOffset, leafRot, mats, addCollider: false);
         MarkStaticModule(leaf);
@@ -528,32 +541,34 @@ public static class WorldCompilerEditor
 
     private static void PopulatePharmacyInteriorProps(Transform propsRoot, float ox, float oz, float cs, float fh, Dictionary<string, Material> mats)
     {
-        // Helper to place at local grid coordinates (gx, gz) in cell units
+        // Helper to place at local grid coordinates (gx, gz) in cell units.
+        // Shelf convention: open front = Unity +Z (rotY=0 faces North, 90 faces East, 180 faces South, 270 faces West).
+        // Every prop is strictly offset from all 6 LootCrate anchors so ZERO clipping occurs!
         Vector3 At(float gx, float fy, float gz) => new Vector3(ox + gx * cs, fy, oz + gz * cs);
 
-        // EG Verkaufsraum: Pharmacy Counter (tactical cover, clear of LootCrate at cell 1,3!) & Medicine Shelves along inner East wall
+        // EG Verkaufsraum (Loot at 1.5, 3.5): Counter south of loot + MedShelves flush against inner East wall facing West (270 deg)
         MarkStaticModule(SpawnModule($"{PropRoot}/Prop_PharmacyCounter_2m.fbx", "Prop_SalesCounter_A", propsRoot, At(1.65f, 0f, 2.35f), Quaternion.Euler(0f, 90f, 0f), mats, true));
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_MedShelf_2m.fbx", "Prop_SalesShelf_A", propsRoot, At(2.72f, 0f, 1.55f), Quaternion.Euler(0f, 270f, 0f), mats, true));
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_MedShelf_2m.fbx", "Prop_SalesShelf_B", propsRoot, At(2.72f, 0f, 5.45f), Quaternion.Euler(0f, 270f, 0f), mats, true));
+        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_MedShelf_2m.fbx", "Prop_SalesShelf_A", propsRoot, At(2.74f, 0f, 1.55f), Quaternion.Euler(0f, 270f, 0f), mats, true));
+        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_MedShelf_2m.fbx", "Prop_SalesShelf_B", propsRoot, At(2.74f, 0f, 5.45f), Quaternion.Euler(0f, 270f, 0f), mats, true));
 
-        // EG Rezeptur: Lab Counter & Med Shelf
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_PharmacyCounter_2m.fbx", "Prop_LabBench", propsRoot, At(5.45f, 0f, 1.55f), Quaternion.Euler(0f, 270f, 0f), mats, true));
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_MedShelf_2m.fbx", "Prop_LabShelf", propsRoot, At(4.5f, 0f, 1.25f), Quaternion.Euler(0f, 0f, 0f), mats, true));
+        // EG Rezeptur (Loot at 4.5, 2.5): Lab Counter along East wall + MedShelf along South wall facing North (0 deg)
+        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_PharmacyCounter_2m.fbx", "Prop_LabBench", propsRoot, At(5.52f, 0f, 1.65f), Quaternion.Euler(0f, 270f, 0f), mats, true));
+        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_MedShelf_2m.fbx", "Prop_LabShelf", propsRoot, At(4.25f, 0f, 1.24f), Quaternion.Euler(0f, 0f, 0f), mats, true));
 
-        // EG Lager: Storage Racks along East & South-East wall
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_StorageRack.fbx", "Prop_StorageRack_A", propsRoot, At(5.55f, 0f, 4.9f), Quaternion.Euler(0f, 270f, 0f), mats, true));
+        // EG Lager (Loot at 5.5, 5.5): Storage Racks clear of loot crate (south-east & north-west walls)
+        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_StorageRack.fbx", "Prop_StorageRack_A", propsRoot, At(5.56f, 0f, 4.45f), Quaternion.Euler(0f, 270f, 0f), mats, true));
         MarkStaticModule(SpawnModule($"{PropRoot}/Prop_StorageRack.fbx", "Prop_StorageRack_B", propsRoot, At(3.55f, 0f, 5.62f), Quaternion.Euler(0f, 180f, 0f), mats, true));
 
-        // 1.OG Praxis: Examination Table & Med Shelf
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_ExamTable.fbx", "Prop_ClinicExamTable", propsRoot, At(1.25f, fh, 4.45f), Quaternion.Euler(0f, 0f, 0f), mats, true));
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_MedShelf_2m.fbx", "Prop_ClinicShelf", propsRoot, At(2.68f, fh, 5.45f), Quaternion.Euler(0f, 270f, 0f), mats, true));
+        // 1.OG Praxis (Loot at 1.5, 4.5): Exam Table placed cleanly north-west (0.85, 5.45) + ClinicShelf on East wall facing West (270 deg)
+        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_ExamTable.fbx", "Prop_ClinicExamTable", propsRoot, At(0.85f, fh, 5.45f), Quaternion.Euler(0f, 0f, 0f), mats, true));
+        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_MedShelf_2m.fbx", "Prop_ClinicShelf", propsRoot, At(2.74f, fh, 5.40f), Quaternion.Euler(0f, 270f, 0f), mats, true));
 
-        // 1.OG Büro & Archiv: Office Desk & Archive Storage Rack
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_OfficeDesk.fbx", "Prop_ArchiveDesk", propsRoot, At(4.65f, fh, 4.65f), Quaternion.Euler(0f, 180f, 0f), mats, true));
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_StorageRack.fbx", "Prop_ArchiveRack", propsRoot, At(5.55f, fh, 3.65f), Quaternion.Euler(0f, 270f, 0f), mats, true));
+        // 1.OG Büro & Archiv (Loot at 4.5, 4.5): Desk placed cleanly north-west (3.70, 5.42) + ArchiveRack on East wall (5.56, 3.60)
+        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_OfficeDesk.fbx", "Prop_ArchiveDesk", propsRoot, At(3.70f, fh, 5.42f), Quaternion.Euler(0f, 180f, 0f), mats, true));
+        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_StorageRack.fbx", "Prop_ArchiveRack", propsRoot, At(5.56f, fh, 3.60f), Quaternion.Euler(0f, 270f, 0f), mats, true));
 
-        // 1.OG Pausenraum: Break Table
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_OfficeDesk.fbx", "Prop_BreakTable", propsRoot, At(0.65f, fh, 0.55f), Quaternion.Euler(0f, 90f, 0f), mats, true));
+        // 1.OG Pausenraum (Loot at 0.5, 1.5): Break Table placed cleanly in south-east corner (1.42, 0.62)
+        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_OfficeDesk.fbx", "Prop_BreakTable", propsRoot, At(1.42f, fh, 0.62f), Quaternion.Euler(0f, 0f, 0f), mats, true));
     }
 
     private static void SpawnLootCrateFromAnchor(Transform lootRoot, string kind, string label, Vector3 localPos, int floorIdx)
