@@ -13,7 +13,7 @@ namespace ZSE.Tests.PlayMode
 {
     public sealed class BootstrapRuntimeSmokeTests
     {
-        private const string BootstrapScenePath = "Assets/_Project/Scenes/Greybox_Bootstrap.unity";
+        private const string Map01ScenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
 
         [UnityTearDown]
         public IEnumerator TearDown()
@@ -22,62 +22,63 @@ namespace ZSE.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator GreyboxBootstrapScene_StartsHost_TicksSimulation_AndWiresCoreComponents()
+        public IEnumerator Map01Lindenstrasse_StartsDirectRaid_WiresCoreComponents_AndStartsNgoHost()
         {
 #if UNITY_EDITOR
             AsyncOperation loadOp = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
-                BootstrapScenePath,
+                Map01ScenePath,
                 new LoadSceneParameters(LoadSceneMode.Single));
-            Assert.That(loadOp, Is.Not.Null, $"Could not load {BootstrapScenePath}");
+            Assert.That(loadOp, Is.Not.Null, $"Could not load {Map01ScenePath}");
             while (!loadOp.isDone)
             {
                 yield return null;
             }
 #else
-            SceneManager.LoadScene("Greybox_Bootstrap", LoadSceneMode.Single);
+            SceneManager.LoadScene("Map01_Lindenstrasse", LoadSceneMode.Single);
             yield return null;
 #endif
 
             yield return null;
+            yield return null;
 
-            BootstrapSessionRunner runner = Object.FindAnyObjectByType<BootstrapSessionRunner>();
-            BootstrapHudController hud = Object.FindAnyObjectByType<BootstrapHudController>();
+            RaidGameCoordinator coordinator = Object.FindAnyObjectByType<RaidGameCoordinator>();
+            LargeMapWorldRuntime largeMap = Object.FindAnyObjectByType<LargeMapWorldRuntime>();
             ThirdPersonCapsuleController capsule = Object.FindAnyObjectByType<ThirdPersonCapsuleController>();
             CinemachineCamera cmCamera = Object.FindAnyObjectByType<CinemachineCamera>();
             CinemachineBrain cmBrain = Object.FindAnyObjectByType<CinemachineBrain>();
             NetworkManager networkManager = Object.FindAnyObjectByType<NetworkManager>();
 
-            Assert.That(runner, Is.Not.Null, "BootstrapSessionRunner missing from scene.");
-            Assert.That(hud, Is.Not.Null, "BootstrapHudController missing from scene.");
+            Assert.That(coordinator, Is.Not.Null, "RaidGameCoordinator missing from Map01_Lindenstrasse.");
+            Assert.That(largeMap, Is.Not.Null, "LargeMapWorldRuntime missing from Map01_Lindenstrasse.");
             Assert.That(capsule, Is.Not.Null, "ThirdPersonCapsuleController missing from scene.");
             Assert.That(cmCamera, Is.Not.Null, "CinemachineCamera missing from scene.");
             Assert.That(cmBrain, Is.Not.Null, "CinemachineBrain missing on Main Camera.");
             Assert.That(networkManager, Is.Not.Null, "NGO NetworkManager missing from scene.");
             Assert.That(networkManager.GetComponent<UnityTransport>(), Is.Not.Null, "UnityTransport missing on NetworkManager.");
 
-            Assert.That(runner.SessionState, Is.Not.Null);
-            Assert.That(runner.SessionState.Phase, Is.EqualTo(BootstrapSessionPhase.Running));
-            Assert.That(runner.IsNgoHostListening, Is.True, "NGO NetworkManager should be listening as Host.");
+            // Direct scene start must enter active Raid immediately without legacy Hub popup (BUG-009)
+            Assert.That(coordinator.CurrentPhase, Is.EqualTo(GameLoopPhase.InRaid));
+            Assert.That(capsule.enabled, Is.True);
 
-            // Wait briefly so Core.Simulation advances at least one deterministic tick (20 Hz -> 50 ms).
-            float deadline = Time.realtimeSinceStartup + 2.0f;
-            while (runner.SessionState.TickCount < 2 && Time.realtimeSinceStartup < deadline)
+            if (!networkManager.IsListening)
             {
+                Assert.That(networkManager.StartHost(), Is.True, "NGO NetworkManager failed to start Host.");
                 yield return null;
             }
 
-            Assert.That(runner.SessionState.TickCount, Is.GreaterThanOrEqualTo(2), "Simulation ticks did not advance.");
-            Assert.That(hud.CurrentPhaseText, Is.EqualTo("RUNNING"));
-            Assert.That(hud.CurrentNgoText, Is.EqualTo("LISTENING"));
+            Assert.That(networkManager.IsHost, Is.True);
+            Assert.That(networkManager.IsListening, Is.True);
 
-            // Verify pause/resume bridge works cleanly end-to-end.
-            Assert.That(runner.TogglePause(), Is.True);
-            Assert.That(runner.SessionState.Phase, Is.EqualTo(BootstrapSessionPhase.Paused));
-            Assert.That(hud.CurrentPhaseText, Is.EqualTo("PAUSED"));
-
-            Assert.That(runner.TogglePause(), Is.True);
-            Assert.That(runner.SessionState.Phase, Is.EqualTo(BootstrapSessionPhase.Running));
-            Assert.That(hud.CurrentPhaseText, Is.EqualTo("RUNNING"));
+            // Deterministic Core.Simulation bootstrap tick/pause sanity check
+            var sessionState = new BootstrapSessionState(BootstrapSessionConfig.Default());
+            Assert.That(sessionState.Config.ZoneName, Is.EqualTo("Map01_Lindenstrasse"));
+            Assert.That(sessionState.StartHost(), Is.True);
+            sessionState.AdvanceTime(0.25);
+            Assert.That(sessionState.TickCount, Is.GreaterThanOrEqualTo(4));
+            Assert.That(sessionState.SetPaused(true), Is.True);
+            Assert.That(sessionState.Phase, Is.EqualTo(BootstrapSessionPhase.Paused));
+            Assert.That(sessionState.SetPaused(false), Is.True);
+            Assert.That(sessionState.Phase, Is.EqualTo(BootstrapSessionPhase.Running));
         }
     }
 }

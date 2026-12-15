@@ -1,6 +1,6 @@
 {
   "sessionId": "ZSE-SPRINT0-BOOTSTRAP",
-  "zoneName": "Greybox_Bootstrap",
+  "zoneName": "Map01_Lindenstrasse",
   "targetTickRateHz": 20,
   "maxPlayers": 4,
   "autoStartHost": true

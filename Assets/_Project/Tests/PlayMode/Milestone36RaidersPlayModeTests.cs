@@ -19,7 +19,6 @@ namespace ZSE.Tests.PlayMode
     [TestFixture]
     public sealed class Milestone36RaidersPlayModeTests
     {
-        private const string BootstrapScenePath = "Assets/_Project/Scenes/Greybox_Bootstrap.unity";
         private const string Map01ScenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
         private const string Map02ScenePath = "Assets/_Project/Scenes/Map02_Altstadt.unity";
 
@@ -32,12 +31,19 @@ namespace ZSE.Tests.PlayMode
         [UnityTest]
         public IEnumerator InRaid_RaiderHitOnPlayer_AppliesArmorMitigationAndBleed_NeverZombieInfection()
         {
-            yield return LoadSceneAsync(BootstrapScenePath, "Greybox_Bootstrap");
+            yield return LoadSceneAsync(Map01ScenePath, "Map01_Lindenstrasse");
 
             RaidGameCoordinator coordinator = UnityEngine.Object.FindAnyObjectByType<RaidGameCoordinator>();
             PlayerCombatBridge combat = UnityEngine.Object.FindAnyObjectByType<PlayerCombatBridge>();
             Assert.That(coordinator, Is.Not.Null);
             Assert.That(combat, Is.Not.Null);
+
+            // End auto-started direct raid cleanly so we can hire Armor Specialist & start fresh raid with crew modifier active
+            if (coordinator.CurrentPhase == GameLoopPhase.InRaid)
+            {
+                Assert.That(coordinator.RequestCompleteExtraction(isInfected: false), Is.True);
+                Assert.That(coordinator.RequestReturnToHub(), Is.True);
+            }
 
             // Hire Armor Specialist (crew_armor) so armor mitigation applies to Raider damage
             coordinator.Session.Profile.AddCredits(1000);
@@ -73,7 +79,7 @@ namespace ZSE.Tests.PlayMode
             RaiderEnemyController[] sceneRaiders = UnityEngine.Object.FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include);
             Assert.That(sceneRaiders.Length, Is.GreaterThanOrEqualTo(4), "Map01_Lindenstrasse must have wired Raider patrol instances.");
 
-            Assert.That(coordinator.RequestStartRaid(coordinator.Session.Config.CreateDefaultLoadoutSelection()), Is.True);
+            Assert.That(coordinator.CurrentPhase, Is.EqualTo(GameLoopPhase.InRaid));
             yield return null;
 
             RaiderEnemyController raider = sceneRaiders[0];

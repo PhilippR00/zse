@@ -285,7 +285,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(coord.IsUsingPersistentGameApp, Is.True, "Coordinator must adopt persistent ZseGameApp raid session.");
             Assert.That(coord.CurrentPhase, Is.EqualTo(GameLoopPhase.InRaid), "Map01 must start directly in InRaid without Hub overlay.");
             Assert.That(coord.Atmosphere.TimeOfDay, Is.EqualTo(RaidTimeOfDayPreset.QuarantineNight), "Selected TimeOfDay must carry across scenes.");
-            Assert.That(raidOverlay == null || !raidOverlay.IsHubVisible, Is.True, "Legacy Hub overlay must stay hidden during scene-deployed raid.");
+            Assert.That(raidOverlay == null || raidOverlay.Root == null || raidOverlay.Root.Q("hub-screen") == null, Is.True, "Legacy Hub popup must be completely removed.");
 
             // Verify prefab entities exist in Map01_Lindenstrasse
             Assert.That(UnityEngine.Object.FindObjectsByType<ZombieEnemyController>(FindObjectsInactive.Include).Length, Is.GreaterThanOrEqualTo(6));

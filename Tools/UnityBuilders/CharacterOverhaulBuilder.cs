@@ -40,7 +40,6 @@ public static class CharacterOverhaulBuilder
     private const string HubBunkerScenePath = "Assets/_Project/Scenes/Hub_Bunker.unity";
     private const string Map01ScenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
     private const string Map02ScenePath = "Assets/_Project/Scenes/Map02_Altstadt.unity";
-    private const string GreyboxScenePath = "Assets/_Project/Scenes/Greybox_Bootstrap.unity";
 
     public static string BuildPhase2A()
     {
@@ -126,12 +125,11 @@ public static class CharacterOverhaulBuilder
 
         int map01Updated = SyncSceneEnemies(Map01ScenePath, charMats, walkerAc, runnerAc, raiderFirearmAc, raiderMeleeAc);
         int map02Updated = SyncSceneEnemies(Map02ScenePath, charMats, walkerAc, runnerAc, raiderFirearmAc, raiderMeleeAc);
-        int greyboxUpdated = SyncSceneEnemies(GreyboxScenePath, charMats, walkerAc, runnerAc, raiderFirearmAc, raiderMeleeAc);
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        return $"CharacterOverhaulBuilder Phase 2B OK: {charMats.Count} Mat_Char_* materials (0x plaster), 4 Humanoid FBX rigs & 4 AnimatorControllers built, 3 Enemy prefabs updated, scenes synced (Map01={map01Updated}, Map02={map02Updated}, Greybox={greyboxUpdated}).";
+        return $"CharacterOverhaulBuilder Phase 2B OK: {charMats.Count} Mat_Char_* materials (0x plaster), 4 Humanoid FBX rigs & 4 AnimatorControllers built, 3 Enemy prefabs updated, scenes synced (Map01={map01Updated}, Map02={map02Updated}).";
     }
 
     private static void ConfigureCharacterTextureImporters()

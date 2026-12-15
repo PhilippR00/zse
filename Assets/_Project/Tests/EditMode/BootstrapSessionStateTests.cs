@@ -13,7 +13,7 @@ namespace ZSE.Tests.EditMode
             var config = BootstrapSessionConfig.Default();
 
             Assert.That(config.SessionId, Is.EqualTo("ZSE-SPRINT0-BOOTSTRAP"));
-            Assert.That(config.ZoneName, Is.EqualTo("Greybox_Bootstrap"));
+            Assert.That(config.ZoneName, Is.EqualTo("Map01_Lindenstrasse"));
             Assert.That(config.TargetTickRateHz, Is.EqualTo(20));
             Assert.That(config.MaxPlayers, Is.EqualTo(4));
             Assert.That(config.AutoStartHost, Is.True);
@@ -154,7 +154,7 @@ namespace ZSE.Tests.EditMode
 
             var snapshot = state.CreateSnapshot();
             Assert.That(snapshot.SessionId, Is.EqualTo("ZSE-SPRINT0-BOOTSTRAP"));
-            Assert.That(snapshot.ZoneName, Is.EqualTo("Greybox_Bootstrap"));
+            Assert.That(snapshot.ZoneName, Is.EqualTo("Map01_Lindenstrasse"));
             Assert.That(snapshot.Phase, Is.EqualTo(BootstrapSessionPhase.Running));
             Assert.That(snapshot.IsHostActive, Is.True);
             Assert.That(snapshot.ConnectedPlayers, Is.EqualTo(1));

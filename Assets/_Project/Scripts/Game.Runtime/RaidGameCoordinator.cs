@@ -123,10 +123,7 @@ namespace ZSE.Game.Runtime
 
             if (_hubOverlay != null)
             {
-                _hubOverlay.StartRaidRequested += HandleStartRaidRequested;
                 _hubOverlay.ReturnToHubRequested += HandleReturnToHubRequested;
-                _hubOverlay.HubTreatmentRequested += HandleHubTreatmentRequested;
-                _hubOverlay.ToggleTimeOfDayRequested += HandleToggleTimeOfDayRequested;
             }
 
             if (_raidHud != null)
@@ -166,7 +163,7 @@ namespace ZSE.Game.Runtime
             if (app != null && app.HasPendingSceneRaid &&
                 app.ConsumePendingSceneRaid(
                     out HubRaidSession persistentSession,
-                    out LoadoutSelection selectedLoadout,
+                    out LoadoutSelection _,
                     out RaidTimeOfDayPreset selectedTimeOfDay,
                     out SectorDefinition selectedSector))
             {
@@ -174,21 +171,19 @@ namespace ZSE.Game.Runtime
                 _activeSector = selectedSector;
                 _session = persistentSession;
 
-                if (_hubOverlay != null)
-                {
-                    _hubOverlay.SetSelectedLoadout(selectedLoadout);
-                }
-
                 InitializeSceneForActiveRaid(selectedTimeOfDay);
                 return;
             }
 
-            if (_hubOverlay != null && _session != null)
+            // Direct Editor / PlayMode raid-map start: deploy cleanly straight into Raid (BUG-009: no legacy Hub popup!)
+            if (_session != null && IsAuthority)
             {
-                _hubOverlay.SetSelectedLoadout(_session.Config.CreateDefaultLoadoutSelection());
+                RequestStartRaid(_session.Config.CreateDefaultLoadoutSelection());
             }
-
-            SyncSceneState();
+            else
+            {
+                SyncSceneState();
+            }
         }
 
         private void Update()
@@ -251,10 +246,7 @@ namespace ZSE.Game.Runtime
         {
             if (_hubOverlay != null)
             {
-                _hubOverlay.StartRaidRequested -= HandleStartRaidRequested;
                 _hubOverlay.ReturnToHubRequested -= HandleReturnToHubRequested;
-                _hubOverlay.HubTreatmentRequested -= HandleHubTreatmentRequested;
-                _hubOverlay.ToggleTimeOfDayRequested -= HandleToggleTimeOfDayRequested;
             }
 
             if (_raidHud != null)
@@ -951,10 +943,6 @@ namespace ZSE.Game.Runtime
             }
 
             _atmosphereController?.ApplyPresetImmediate(next);
-            if (_hubOverlay != null)
-            {
-                _hubOverlay.SetTimeOfDayPreset(next);
-            }
 
             if (_session != null && _session.Phase == GameLoopPhase.InRaid)
             {
@@ -1080,10 +1068,7 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void HandleStartRaidRequested(LoadoutSelection selection) => RequestStartRaid(selection);
         private void HandleReturnToHubRequested() => RequestReturnToHub();
-        private void HandleHubTreatmentRequested() => RequestHubTreatment();
-        private void HandleToggleTimeOfDayRequested() => RequestToggleTimeOfDay();
         private void HandleUseAntidoteRequested() => RequestUseAntidote();
         private void HandleTargetKilled() => RecordKill();
         private void HandleInventoryCloseRequested() => SetInventoryOverlayOpen(false);
@@ -1161,12 +1146,7 @@ namespace ZSE.Game.Runtime
 
             if (_hubOverlay != null && _session != null)
             {
-                if (_atmosphere != null)
-                {
-                    _hubOverlay.SetTimeOfDayPreset(_atmosphere.TimeOfDay);
-                }
-
-                _hubOverlay.ApplySessionState(_session, _hubTreatmentCostCredits);
+                _hubOverlay.ApplySessionState(_session);
             }
 
             if (_raidHud != null)

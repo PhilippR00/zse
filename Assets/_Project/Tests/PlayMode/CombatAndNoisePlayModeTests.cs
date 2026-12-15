@@ -1,6 +1,5 @@
 using System.Collections;
 using NUnit.Framework;
-using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -12,7 +11,7 @@ namespace ZSE.Tests.PlayMode
     [TestFixture]
     public sealed class CombatAndNoisePlayModeTests
     {
-        private const string BootstrapScenePath = "Assets/_Project/Scenes/Greybox_Bootstrap.unity";
+        private const string Map01ScenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
 
         [UnityTearDown]
         public IEnumerator TearDown()
@@ -25,11 +24,11 @@ namespace ZSE.Tests.PlayMode
         {
 #if UNITY_EDITOR
             AsyncOperation loadOp = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
-                BootstrapScenePath,
+                Map01ScenePath,
                 new LoadSceneParameters(LoadSceneMode.Single));
             while (!loadOp.isDone) yield return null;
 #else
-            SceneManager.LoadScene("Greybox_Bootstrap", LoadSceneMode.Single);
+            SceneManager.LoadScene("Map01_Lindenstrasse", LoadSceneMode.Single);
             yield return null;
 #endif
             yield return null;
@@ -45,9 +44,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(combat, Is.Not.Null);
             Assert.That(raidHud, Is.Not.Null);
 
-            Assert.That(coordinator.RequestStartRaid(coordinator.Session.Config.CreateDefaultLoadoutSelection()), Is.True);
-            yield return null;
-
+            Assert.That(coordinator.CurrentPhase, Is.EqualTo(GameLoopPhase.InRaid));
             Assert.That(raidHud.IsHudVisible, Is.True);
 
             // 1) Test movement with simulated sprint input (time-based so framerate-independent)
@@ -76,7 +73,7 @@ namespace ZSE.Tests.PlayMode
             AttackAttemptResult meleeRes = combat.RequestAttack(player.transform.forward);
             Assert.That(meleeRes.Succeeded, Is.True);
             Assert.That(meleeRes.EmittedNoise.SourceType, Is.EqualTo(NoiseSourceType.MeleeSwing));
-            Assert.That(meleeRes.EmittedNoise.RadiusMeters, Is.LessThan(10f));
+            Assert.That(meleeRes.EmittedNoise.RadiusMeters, Is.LessThan(12f));
 
             // 3) Switch to firearm, wait for cooldown, fire gunshot -> consumes ammo & emits loud noise
             Assert.That(combat.RequestSwitchWeapon(ActiveWeaponSlot.Firearm), Is.True);

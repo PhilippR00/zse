@@ -8,7 +8,7 @@
             </ui:VisualElement>
             <ui:VisualElement class="hud-row">
                 <ui:Label text="ZONE" class="hud-label" />
-                <ui:Label name="zone-value" text="Greybox_Bootstrap" class="hud-value" />
+                <ui:Label name="zone-value" text="Map01_Lindenstrasse" class="hud-value" />
             </ui:VisualElement>
             <ui:VisualElement class="hud-row">
                 <ui:Label text="SESSION" class="hud-label" />

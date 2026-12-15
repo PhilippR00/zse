@@ -20,7 +20,7 @@ namespace ZSE.Core.Simulation
     public sealed class BootstrapConfigData
     {
         public string sessionId = "ZSE-SPRINT0-BOOTSTRAP";
-        public string zoneName = "Greybox_Bootstrap";
+        public string zoneName = "Map01_Lindenstrasse";
         public int targetTickRateHz = 20;
         public int maxPlayers = 4;
         public bool autoStartHost = true;

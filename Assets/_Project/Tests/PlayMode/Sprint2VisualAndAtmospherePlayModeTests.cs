@@ -13,7 +13,7 @@ namespace ZSE.Tests.PlayMode
     [TestFixture]
     public sealed class Sprint2VisualAndAtmospherePlayModeTests
     {
-        private const string BootstrapScenePath = "Assets/_Project/Scenes/Greybox_Bootstrap.unity";
+        private const string Map01ScenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
 
         [UnityTearDown]
         public IEnumerator TearDown()
@@ -22,15 +22,15 @@ namespace ZSE.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator VerticalSlice_ArtPalette_UrpPostFx_Flashlight_AndDayNight_AreVerified()
+        public IEnumerator SectorMap01_ArtPalette_UrpPostFx_Flashlight_AndDayNight_AreVerified()
         {
 #if UNITY_EDITOR
             AsyncOperation loadOp = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
-                BootstrapScenePath,
+                Map01ScenePath,
                 new LoadSceneParameters(LoadSceneMode.Single));
             while (!loadOp.isDone) yield return null;
 #else
-            SceneManager.LoadScene("Greybox_Bootstrap", LoadSceneMode.Single);
+            SceneManager.LoadScene("Map01_Lindenstrasse", LoadSceneMode.Single);
             yield return null;
 #endif
             yield return null;
@@ -54,12 +54,12 @@ namespace ZSE.Tests.PlayMode
             Assert.That(vol.sharedProfile.TryGet(out Vignette vig) && vig.active, Is.True, "Vignette override missing.");
             Assert.That(vol.sharedProfile.TryGet(out SplitToning split) && split.active, Is.True, "SplitToning override missing.");
 
-            // 2. Skybox & Zero Default-Material Check (craft-game-floors Axis 1 gate)
+            // 2. Skybox & Zero Default-Material Check
             Assert.That(RenderSettings.skybox, Is.Not.Null, "Custom late-autumn skybox must be assigned.");
             Assert.That(RenderSettings.skybox.name, Does.Contain("LateAutumn"), "Unexpected skybox material.");
 
             MeshRenderer[] renderers = Object.FindObjectsByType<MeshRenderer>();
-            Assert.That(renderers.Length, Is.GreaterThan(30), "Expected rich Blender architectural & prop scene.");
+            Assert.That(renderers.Length, Is.GreaterThan(100), "Expected rich 600m architectural & set-dressing scene.");
             foreach (MeshRenderer mr in renderers)
             {
                 if (!mr.enabled) continue;
@@ -71,7 +71,7 @@ namespace ZSE.Tests.PlayMode
                 }
             }
 
-            // 3. Hub Diorama visible in Hub, hidden in Raid
+            // 3. Direct Raid Day/Night Atmosphere & Flashlight Toggle
             RaidGameCoordinator coordinator = Object.FindAnyObjectByType<RaidGameCoordinator>();
             SuburbAtmosphereController atmo = Object.FindAnyObjectByType<SuburbAtmosphereController>();
             ZseProceduralAudio audio = Object.FindAnyObjectByType<ZseProceduralAudio>();
@@ -80,15 +80,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(audio, Is.Not.Null);
             Assert.That(atmo.PlayerFlashlight, Is.Not.Null);
 
-            GameObject hubDiorama = GameObject.Find("HubDioramaRoot");
-            Assert.That(hubDiorama, Is.Not.Null, "Hub 3D Survivor Diorama should be active in Hub phase.");
-            Assert.That(hubDiorama.activeInHierarchy, Is.True);
-
-            // Start Raid -> Hub Diorama hides, Day mode flashlight off by default -> toggle ON -> toggle Night
-            Assert.That(coordinator.RequestStartRaid(coordinator.Session.Config.CreateDefaultLoadoutSelection()), Is.True);
-            yield return null;
-
-            Assert.That(hubDiorama.activeInHierarchy, Is.False, "Hub diorama must hide during active Raid.");
+            Assert.That(coordinator.CurrentPhase, Is.EqualTo(GameLoopPhase.InRaid));
             Assert.That(coordinator.Atmosphere.TimeOfDay, Is.EqualTo(RaidTimeOfDayPreset.LateAutumnDay));
             Assert.That(coordinator.Atmosphere.IsFlashlightOn, Is.False);
 

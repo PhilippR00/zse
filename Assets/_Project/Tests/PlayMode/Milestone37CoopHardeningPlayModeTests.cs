@@ -121,7 +121,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(netState.AliveRaidersCount.CanClientWrite(999UL), Is.False);
             Assert.That(netState.WorldEntitiesSnapshot.CanClientWrite(999UL), Is.False);
 
-            Assert.That(coordinator.RequestStartRaid(coordinator.Session.Config.CreateDefaultLoadoutSelection()), Is.True);
+            Assert.That(coordinator.CurrentPhase, Is.EqualTo(GameLoopPhase.InRaid));
             yield return null;
 
             netState.PushAuthoritativeState();

@@ -1,6 +1,7 @@
 using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using ZSE.Core.Simulation;
@@ -11,7 +12,7 @@ namespace ZSE.Tests.PlayMode
     [TestFixture]
     public sealed class ExtractionAndRaidTimerPlayModeTests
     {
-        private const string BootstrapScenePath = "Assets/_Project/Scenes/Greybox_Bootstrap.unity";
+        private const string Map01ScenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
 
         [UnityTearDown]
         public IEnumerator TearDown()
@@ -24,11 +25,11 @@ namespace ZSE.Tests.PlayMode
         {
 #if UNITY_EDITOR
             AsyncOperation loadOp = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
-                BootstrapScenePath,
+                Map01ScenePath,
                 new LoadSceneParameters(LoadSceneMode.Single));
             while (!loadOp.isDone) yield return null;
 #else
-            SceneManager.LoadScene("Greybox_Bootstrap", LoadSceneMode.Single);
+            SceneManager.LoadScene("Map01_Lindenstrasse", LoadSceneMode.Single);
             yield return null;
 #endif
             yield return null;
@@ -42,25 +43,24 @@ namespace ZSE.Tests.PlayMode
             Assert.That(coordinator, Is.Not.Null);
             Assert.That(player, Is.Not.Null);
             Assert.That(raidHud, Is.Not.Null);
-            Assert.That(zones.Length, Is.EqualTo(2), "Expected both Quiet and Loud extraction zones in arena.");
+            Assert.That(zones.Length, Is.GreaterThanOrEqualTo(2), "Expected both Quiet and Loud extraction zones on Map01_Lindenstrasse.");
 
             ExtractionZoneBehaviour quietZone = null;
             ExtractionZoneBehaviour loudZone = null;
             for (int i = 0; i < zones.Length; i++)
             {
-                if (zones[i].ZoneType == ExtractionZoneType.QuietEdge) quietZone = zones[i];
-                if (zones[i].ZoneType == ExtractionZoneType.LoudEarly) loudZone = zones[i];
+                if (zones[i].ZoneType == ExtractionZoneType.QuietEdge && quietZone == null) quietZone = zones[i];
+                if (zones[i].ZoneType == ExtractionZoneType.LoudEarly && loudZone == null) loudZone = zones[i];
             }
 
             Assert.That(quietZone, Is.Not.Null);
             Assert.That(loudZone, Is.Not.Null);
+            Assert.That(coordinator.CurrentPhase, Is.EqualTo(GameLoopPhase.InRaid));
 
-            // Start Raid 1
-            Assert.That(coordinator.RequestStartRaid(new LoadoutSelection(true, true, 24, putAntidoteInSecureContainer: false)), Is.True);
-            yield return null;
+            Vector3 safeStartPos = player.transform.position;
 
             // 1) Enter Quiet Edge Exfil -> progress advances with 0 alarm pulses, then leaving aborts
-            TeleportPlayer(player, quietZone.transform.position + Vector3.up);
+            TeleportPlayer(player, quietZone.transform.position + Vector3.up * 0.5f);
             coordinator.TickExtractionAndRaidTimer(0.1);
             coordinator.TickExtractionAndRaidTimer(3.0);
             yield return null;
@@ -70,18 +70,26 @@ namespace ZSE.Tests.PlayMode
             Assert.That(raidHud.IsExtractionVisible, Is.True);
 
             // Leave zone -> aborted
-            TeleportPlayer(player, new Vector3(0f, 1f, -22f));
+            TeleportPlayer(player, safeStartPos);
             coordinator.TickExtractionAndRaidTimer(0.1);
             yield return null;
             Assert.That(coordinator.Extraction.IsExtracting, Is.False);
             Assert.That(raidHud.IsExtractionVisible, Is.False);
 
-            // 2) Enter Loud Early Exfil -> emits LoudExtractionAlarm & attracts nearby NavMesh zombie!
-            ZombieEnemyController nearestZombie = FindNearestZombie(loudZone.transform.position);
+            // 2) Stage an active NavMesh zombie within hearing distance (~20m) of Loud Early Exfil -> alarm pulls it!
+            ZombieEnemyController nearestZombie = FindAnyActiveStreetZombie();
             Assert.That(nearestZombie, Is.Not.Null);
+            nearestZombie.gameObject.SetActive(true);
+            nearestZombie.ResetForNewRaid();
+            Vector3 stagedZombiePos = loudZone.transform.position + Vector3.forward * 18f;
+            if (NavMesh.SamplePosition(stagedZombiePos, out NavMeshHit zHit, 12f, NavMesh.AllAreas))
+            {
+                stagedZombiePos = zHit.position;
+            }
+            nearestZombie.NavAgent.Warp(stagedZombiePos);
             Vector3 zombieStart = nearestZombie.transform.position;
 
-            TeleportPlayer(player, loudZone.transform.position + Vector3.up);
+            TeleportPlayer(player, loudZone.transform.position + Vector3.up * 0.5f);
             coordinator.TickExtractionAndRaidTimer(0.1);
             yield return null;
 
@@ -134,23 +142,17 @@ namespace ZSE.Tests.PlayMode
             if (cc != null) cc.enabled = true;
         }
 
-        private static ZombieEnemyController FindNearestZombie(Vector3 targetPos)
+        private static ZombieEnemyController FindAnyActiveStreetZombie()
         {
-            ZombieEnemyController[] all = Object.FindObjectsByType<ZombieEnemyController>();
-            ZombieEnemyController best = null;
-            float bestDist = float.MaxValue;
-            for (int i = 0; i < all.Length; i++)
+            GameObject root = GameObject.Find("StreetPatrolEnemies");
+            if (root != null)
             {
-                if (all[i] == null || !all[i].IsAlive) continue;
-                float d = Vector3.Distance(targetPos, all[i].transform.position);
-                if (d < bestDist)
-                {
-                    bestDist = d;
-                    best = all[i];
-                }
+                ZombieEnemyController[] street = root.GetComponentsInChildren<ZombieEnemyController>(true);
+                if (street.Length > 0) return street[0];
             }
 
-            return best;
+            ZombieEnemyController[] all = Object.FindObjectsByType<ZombieEnemyController>(FindObjectsInactive.Include);
+            return all.Length > 0 ? all[0] : null;
         }
     }
 }

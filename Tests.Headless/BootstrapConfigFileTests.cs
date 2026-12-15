@@ -28,7 +28,7 @@ namespace ZSE.Tests.Headless
 
             var config = BootstrapSessionConfig.FromData(data);
             Assert.That(config.SessionId, Is.EqualTo("ZSE-SPRINT0-BOOTSTRAP"));
-            Assert.That(config.ZoneName, Is.EqualTo("Greybox_Bootstrap"));
+            Assert.That(config.ZoneName, Is.EqualTo("Map01_Lindenstrasse"));
             Assert.That(config.TargetTickRateHz, Is.EqualTo(20));
             Assert.That(config.MaxPlayers, Is.EqualTo(4));
             Assert.That(config.AutoStartHost, Is.True);

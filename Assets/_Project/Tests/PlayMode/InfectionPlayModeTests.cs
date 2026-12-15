@@ -11,7 +11,7 @@ namespace ZSE.Tests.PlayMode
     [TestFixture]
     public sealed class InfectionPlayModeTests
     {
-        private const string BootstrapScenePath = "Assets/_Project/Scenes/Greybox_Bootstrap.unity";
+        private const string Map01ScenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
 
         [UnityTearDown]
         public IEnumerator TearDown()
@@ -24,11 +24,11 @@ namespace ZSE.Tests.PlayMode
         {
 #if UNITY_EDITOR
             AsyncOperation loadOp = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
-                BootstrapScenePath,
+                Map01ScenePath,
                 new LoadSceneParameters(LoadSceneMode.Single));
             while (!loadOp.isDone) yield return null;
 #else
-            SceneManager.LoadScene("Greybox_Bootstrap", LoadSceneMode.Single);
+            SceneManager.LoadScene("Map01_Lindenstrasse", LoadSceneMode.Single);
             yield return null;
 #endif
             yield return null;
@@ -39,10 +39,8 @@ namespace ZSE.Tests.PlayMode
             Assert.That(coordinator, Is.Not.Null);
             Assert.That(raidHud, Is.Not.Null);
 
-            // 1) Raid 1: Bite -> Infected -> Antidote cures in raid -> Clean extraction
-            Assert.That(coordinator.RequestStartRaid(new LoadoutSelection(true, true, 24, putAntidoteInSecureContainer: true)), Is.True);
-            yield return null;
-
+            // 1) Raid 1 (started directly with default loadout incl. Secure Antidote): Bite -> Infected -> Antidote cures -> Clean extraction
+            Assert.That(coordinator.CurrentPhase, Is.EqualTo(GameLoopPhase.InRaid));
             coordinator.NotifyPlayerBitten(infectionChance: 1.0f, EnemyArchetype.Runner);
             yield return null;
 

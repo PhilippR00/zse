@@ -12,9 +12,6 @@ EditorBuildSettings:
     path: Assets/_Project/Scenes/Map01_Lindenstrasse.unity
     guid: 89466758fdde81643a1b4b2d89766c5a
   - enabled: 1
-    path: Assets/_Project/Scenes/Greybox_Bootstrap.unity
-    guid: f3634f2f5124e3347b60e35ff0ade77c
-  - enabled: 1
     path: Assets/_Project/Scenes/Map02_Altstadt.unity
     guid: cd2d97809b38d8443a04b7e28cf4aafc
   m_configObjects:

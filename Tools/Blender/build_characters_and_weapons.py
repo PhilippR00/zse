@@ -335,12 +335,13 @@ def build_fp_crowbar(out_dir):
     # Forged octagonal steel shaft rising cleanly in view
     objs.append(make_tapered_cylinder("CrowbarShaftLower", 0.018, 0.017, 0.34, 8, (0, 0.04, 0.12), (-0.34, 0, 0), "Mat_WeaponGrip"))
     objs.append(make_tapered_cylinder("CrowbarShaftMid", 0.017, 0.016, 0.34, 8, (0, 0.16, 0.42), (-0.34, 0, 0), "Mat_WeaponAccentRed"))
-    # Gooseneck curved steel claw head (multi-segment arch!)
+    # Gooseneck curved steel claw head (continuous forged arch + welded fork bridge + downward-curved prongs!)
     objs.append(make_tapered_cylinder("ClawNeck1", 0.016, 0.016, 0.11, 8, (0, 0.25, 0.60), (-0.82, 0, 0), "Mat_WeaponSteel"))
     objs.append(make_tapered_cylinder("ClawNeck2", 0.016, 0.015, 0.11, 8, (0, 0.33, 0.64), (-1.45, 0, 0), "Mat_WeaponSteel"))
-    # Split prying fork prongs with nail-puller V-gap
-    for sx in (-0.015, 0.015):
-        objs.append(make_box("ClawProng", (0.014, 0.095, 0.014), (sx, 0.41, 0.61), (0.45, 0, 0), "Mat_WeaponSteel", bevel=0.003))
+    objs.append(make_box("ClawBridge", (0.044, 0.036, 0.016), (0.0, 0.388, 0.640), (-0.35, 0, 0), "Mat_WeaponSteel", bevel=0.003))
+    # Split prying fork prongs curving cleanly downward from ClawBridge with nail-puller V-gap (zero gap!)
+    for sx in (-0.014, 0.014):
+        objs.append(make_box("ClawProng", (0.014, 0.072, 0.013), (sx, 0.424, 0.618), (-0.58, 0, 0), "Mat_WeaponSteel", bevel=0.003))
     # Bottom chisel tip
     objs.append(make_box("ChiselEnd", (0.032, 0.055, 0.014), (0, -0.02, -0.06), (0.35, 0, 0), "Mat_WeaponSteel", bevel=0.003))
 
@@ -403,17 +404,27 @@ def build_fp_pistol(out_dir):
 
 def main():
     argv = sys.argv
-    out_dir = argv[argv.index("--") + 1] if "--" in argv else os.path.abspath("Assets/_Project/Art/Models/CharactersAndWeapons")
+    extra = argv[argv.index("--") + 1:] if "--" in argv else []
+    only_weapons = "--only-weapons" in extra
+    only_crowbar = "--only-crowbar" in extra
+    pos_args = [a for a in extra if not a.startswith("--")]
+    out_dir = pos_args[0] if pos_args else os.path.abspath("Assets/_Project/Art/Models/CharactersAndWeapons")
     os.makedirs(out_dir, exist_ok=True)
-    print(f"[ZSE BLENDER] Building hero characters & FP weapons -> {out_dir}")
+    print(f"[ZSE BLENDER] Building FP weapons / characters -> {out_dir} (only_crowbar={only_crowbar}, only_weapons={only_weapons})")
 
-    build_zombie_walker(out_dir)
-    build_zombie_runner(out_dir)
-    build_survivor_hub(out_dir)
-    build_fp_crowbar(out_dir)
-    build_fp_pistol(out_dir)
+    if only_crowbar:
+        build_fp_crowbar(out_dir)
+    elif only_weapons:
+        build_fp_crowbar(out_dir)
+        build_fp_pistol(out_dir)
+    else:
+        build_zombie_walker(out_dir)
+        build_zombie_runner(out_dir)
+        build_survivor_hub(out_dir)
+        build_fp_crowbar(out_dir)
+        build_fp_pistol(out_dir)
 
-    print("[ZSE BLENDER] Characters & weapons complete!")
+    print("[ZSE BLENDER] Export complete!")
 
 
 if __name__ == "__main__":

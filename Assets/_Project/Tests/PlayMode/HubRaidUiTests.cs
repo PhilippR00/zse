@@ -12,23 +12,23 @@ namespace ZSE.Tests.PlayMode
     public sealed class HubRaidUiTests : RuntimeUITestFixture
     {
         private const string PanelSettingsPath = "Assets/_Project/UI/PanelSettings/ZsePanelSettings.asset";
-        private const string HubUxmlPath = "Assets/_Project/UI/Hub/HubAndSummaryOverlay.uxml";
+        private const string SummaryOverlayUxmlPath = "Assets/_Project/UI/Hub/HubAndSummaryOverlay.uxml";
 
         [UnityTest]
-        public IEnumerator HubOverlay_FullExtractionAndDeathLoop_UpdatesStashSecureContainerAndXp()
+        public IEnumerator RaidSummaryOverlay_DisplaysExtractionAndDeathDebriefs_WithoutLegacyHubPopup()
         {
-            var camGo = new GameObject("HubUiTestCamera");
+            var camGo = new GameObject("SummaryUiTestCamera");
             Camera cam = camGo.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.08f, 0.10f, 0.13f);
 
-            var overlayGo = new GameObject("HubOverlayTest");
+            var overlayGo = new GameObject("RaidSummaryOverlayTest");
             overlayGo.SetActive(false);
 
             PanelRenderer panelRenderer = overlayGo.AddComponent<PanelRenderer>();
 #if UNITY_EDITOR
             panelRenderer.panelSettings = UnityEditor.AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
-            panelRenderer.visualTreeAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(HubUxmlPath);
+            panelRenderer.visualTreeAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(SummaryOverlayUxmlPath);
             Assert.That(panelRenderer.panelSettings, Is.Not.Null);
             Assert.That(panelRenderer.visualTreeAsset, Is.Not.Null);
 #endif
@@ -39,69 +39,54 @@ namespace ZSE.Tests.PlayMode
             SetPanelRenderer(panelRenderer);
             simulate.FrameUpdate();
 
-            var session = new HubRaidSession(ItemsAndLoadoutsConfig.Default());
-            controller.SetSelectedLoadout(session.Config.CreateDefaultLoadoutSelection());
-            controller.ApplySessionState(session);
+            // BUG-009 regression guard: legacy Sprint-1/2 hub-screen popup must be completely removed from UXML
+            Assert.That(rootVisualElement.Q("hub-screen"), Is.Null, "Legacy Sprint-1/2 hub-screen popup must not exist in HubAndSummaryOverlay.uxml.");
+            Assert.That(rootVisualElement.Q("start-raid-button"), Is.Null, "Legacy start-raid-button must not exist in Raid Summary overlay.");
 
-            controller.StartRaidRequested += loadout =>
-            {
-                Assert.That(session.TryStartRaid(loadout), Is.True);
-                controller.ApplySessionState(session);
-            };
+            var session = new HubRaidSession(ItemsAndLoadoutsConfig.Default());
+            int returnClicks = 0;
             controller.ReturnToHubRequested += () =>
             {
+                returnClicks++;
                 Assert.That(session.ReturnToHub(), Is.True);
                 controller.ApplySessionState(session);
             };
 
+            // 1) InRaid -> Summary overlay stays hidden
+            Assert.That(session.TryStartRaid(session.Config.CreateDefaultLoadoutSelection()), Is.True);
+            controller.ApplySessionState(session);
             for (int i = 0; i < 3; i++) simulate.FrameUpdate();
 
-            // 1) Hub visible with valid layout & initial values
-            VisualElement hubCard = rootVisualElement.Q("hub-card");
-            Label creditsLabel = rootVisualElement.Q<Label>("hub-credits-value");
-            Label xpLabel = rootVisualElement.Q<Label>("hub-xp-value");
-            Button startButton = rootVisualElement.Q<Button>("start-raid-button");
-
-            Assert.That(hubCard, Is.Not.Null);
-            Assert.That(hubCard.layout.width, Is.GreaterThan(0f));
-            Assert.That(hubCard.layout.height, Is.GreaterThan(0f));
-            Assert.That(controller.IsHubVisible, Is.True);
-            Assert.That(controller.IsSummaryVisible, Is.False);
-            Assert.That(creditsLabel.text, Is.EqualTo("450 CR"));
-            Assert.That(xpLabel.text, Is.EqualTo("0 XP"));
-
-            // 2) Click RAID STARTEN -> enters raid, overlays hidden
-            simulate.Click(startButton);
-            simulate.FrameUpdate();
-
-            Assert.That(session.Phase, Is.EqualTo(GameLoopPhase.InRaid));
-            Assert.That(controller.IsHubVisible, Is.False);
             Assert.That(controller.IsSummaryVisible, Is.False);
 
-            // 3) Collect loot and extract -> Summary displays EXTRAHIERT
+            // 2) Collect loot and extract -> Summary displays EXTRAHIERT with XP, credits & stash items
             Assert.That(session.TryAddRaidLoot("loot_electronics", 1, preferSecureContainer: false), Is.True);
             Assert.That(session.CompleteExtraction(isInfected: false, raidDurationSeconds: 52.4, kills: 2), Is.True);
             controller.ApplySessionState(session);
             for (int i = 0; i < 3; i++) simulate.FrameUpdate();
 
+            VisualElement summaryCard = rootVisualElement.Q("summary-card");
+            Assert.That(summaryCard, Is.Not.Null);
+            Assert.That(summaryCard.layout.width, Is.GreaterThan(0f));
+            Assert.That(summaryCard.layout.height, Is.GreaterThan(0f));
             Assert.That(controller.IsSummaryVisible, Is.True);
             Assert.That(controller.CurrentOutcomeTitle, Is.EqualTo("EXTRAHIERT"));
             Assert.That(rootVisualElement.Q<Label>("summary-xp-gained").text, Is.EqualTo("+190 XP"));
+            Assert.That(rootVisualElement.Q<Label>("summary-total-credits-value").text, Is.EqualTo("550 CR"));
 
-            // 4) Return to Hub -> updated credits & XP shown
+            // 3) Click ZURÜCK ZUM HUB -> emits ReturnToHubRequested and hides summary
             Button returnButton = rootVisualElement.Q<Button>("return-hub-button");
+            Assert.That(returnButton, Is.Not.Null);
             simulate.Click(returnButton);
             simulate.FrameUpdate();
 
+            Assert.That(returnClicks, Is.EqualTo(1));
             Assert.That(session.Phase, Is.EqualTo(GameLoopPhase.Hub));
-            Assert.That(controller.IsHubVisible, Is.True);
-            Assert.That(creditsLabel.text, Is.EqualTo("550 CR"));
-            Assert.That(xpLabel.text, Is.EqualTo("190 XP"));
+            Assert.That(controller.IsSummaryVisible, Is.False);
             Assert.That(session.Profile.Stash.GetCount("loot_electronics"), Is.EqualTo(1));
 
-            // 5) Second raid ends in Death -> lost gear/loot, Secure Container antidote & XP survive
-            simulate.Click(startButton);
-            simulate.FrameUpdate();
+            // 4) Second raid ends in Death -> Summary displays GESTORBEN; Secure Container antidote & XP survive
+            Assert.That(session.TryStartRaid(session.Config.CreateDefaultLoadoutSelection()), Is.True);
             Assert.That(session.TryAddRaidLoot("loot_canned_food", 2, preferSecureContainer: false), Is.True);
             Assert.That(session.CompleteDeath(RaidOutcome.Died, raidDurationSeconds: 30.0, kills: 1), Is.True);
             controller.ApplySessionState(session);
@@ -115,7 +100,8 @@ namespace ZSE.Tests.PlayMode
 
             simulate.Click(returnButton);
             simulate.FrameUpdate();
-            Assert.That(controller.IsHubVisible, Is.True);
+            Assert.That(returnClicks, Is.EqualTo(2));
+            Assert.That(controller.IsSummaryVisible, Is.False);
 
             Object.Destroy(overlayGo);
             Object.Destroy(camGo);

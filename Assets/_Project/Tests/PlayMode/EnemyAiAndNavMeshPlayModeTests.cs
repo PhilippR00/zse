@@ -13,7 +13,7 @@ namespace ZSE.Tests.PlayMode
     [TestFixture]
     public sealed class EnemyAiAndNavMeshPlayModeTests
     {
-        private const string BootstrapScenePath = "Assets/_Project/Scenes/Greybox_Bootstrap.unity";
+        private const string Map01ScenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
 
         [UnityTearDown]
         public IEnumerator TearDown()
@@ -22,63 +22,89 @@ namespace ZSE.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator NavMeshArena_ZombiesReactToGunshotNoise_AndCanBeKilledInCombat()
+        public IEnumerator NavMeshSector_ZombiesReactToGunshotNoise_AndCanBeKilledInCombat()
         {
 #if UNITY_EDITOR
             AsyncOperation loadOp = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
-                BootstrapScenePath,
+                Map01ScenePath,
                 new LoadSceneParameters(LoadSceneMode.Single));
             while (!loadOp.isDone) yield return null;
 #else
-            SceneManager.LoadScene("Greybox_Bootstrap", LoadSceneMode.Single);
+            SceneManager.LoadScene("Map01_Lindenstrasse", LoadSceneMode.Single);
             yield return null;
 #endif
             yield return null;
             yield return null;
 
             NavMeshSurface surface = Object.FindAnyObjectByType<NavMeshSurface>();
-            Assert.That(surface, Is.Not.Null, "NavMeshSurface missing in arena.");
+            Assert.That(surface, Is.Not.Null, "NavMeshSurface missing in Map01_Lindenstrasse.");
             Assert.That(surface.navMeshData, Is.Not.Null, "NavMeshSurface has no baked navMeshData.");
 
-            ZombieEnemyController[] zombies = Object.FindObjectsByType<ZombieEnemyController>();
-            Assert.That(zombies.Length, Is.GreaterThanOrEqualTo(4), "Expected Walkers and Runners in arena.");
+            RaidGameCoordinator coordinator = Object.FindAnyObjectByType<RaidGameCoordinator>();
+            ThirdPersonCapsuleController player = Object.FindAnyObjectByType<ThirdPersonCapsuleController>();
+            PlayerCombatBridge combat = Object.FindAnyObjectByType<PlayerCombatBridge>();
+            Assert.That(coordinator, Is.Not.Null);
+            Assert.That(player, Is.Not.Null);
+            Assert.That(combat, Is.Not.Null);
+            Assert.That(coordinator.CurrentPhase, Is.EqualTo(GameLoopPhase.InRaid));
 
-            Vector3 spawnPos = new Vector3(0f, 0f, -22f);
+            GameObject streetPatrolsRoot = GameObject.Find("StreetPatrolEnemies");
+            Assert.That(streetPatrolsRoot, Is.Not.Null, "StreetPatrolEnemies root missing in Map01_Lindenstrasse.");
+            ZombieEnemyController[] zombies = streetPatrolsRoot.GetComponentsInChildren<ZombieEnemyController>(true);
+            Assert.That(zombies.Length, Is.GreaterThanOrEqualTo(4), "Expected Walkers and Runners on Map01_Lindenstrasse.");
+
             ZombieEnemyController walker = null;
             ZombieEnemyController runner = null;
-            float bestWalkerDist = float.MaxValue;
-            float bestRunnerDist = float.MaxValue;
             for (int i = 0; i < zombies.Length; i++)
             {
-                Assert.That(zombies[i].NavAgent.isOnNavMesh, Is.True, $"{zombies[i].name} is not on NavMesh.");
-                float dist = Vector3.Distance(spawnPos, zombies[i].transform.position);
-                if (zombies[i].Archetype == EnemyArchetype.Walker && dist < bestWalkerDist)
-                {
-                    walker = zombies[i];
-                    bestWalkerDist = dist;
-                }
-                else if (zombies[i].Archetype == EnemyArchetype.Runner && dist < bestRunnerDist)
-                {
-                    runner = zombies[i];
-                    bestRunnerDist = dist;
-                }
+                if (zombies[i].Archetype == EnemyArchetype.Walker && walker == null) walker = zombies[i];
+                if (zombies[i].Archetype == EnemyArchetype.Runner && runner == null) runner = zombies[i];
             }
 
             Assert.That(walker, Is.Not.Null);
             Assert.That(runner, Is.Not.Null);
 
-            // Verify NavMesh path calculation from Runner to Player spawn is complete
+            // Ensure both test subjects are active on valid NavMesh near a clear street point
+            Vector3 anchorPos = runner.transform.position;
+            if (NavMesh.SamplePosition(anchorPos, out NavMeshHit anchorHit, 8f, NavMesh.AllAreas))
+            {
+                anchorPos = anchorHit.position;
+            }
+
+            runner.gameObject.SetActive(true);
+            runner.ResetForNewRaid();
+            runner.NavAgent.Warp(anchorPos);
+            Assert.That(runner.NavAgent.isOnNavMesh, Is.True, "Runner is not on NavMesh.");
+
+            // Place player ~16m away on NavMesh so gunshot clearly reaches Runner & path is complete
+            Vector3 playerPos = anchorPos + Vector3.forward * 16f;
+            if (NavMesh.SamplePosition(playerPos, out NavMeshHit pHit, 10f, NavMesh.AllAreas))
+            {
+                playerPos = pHit.position;
+            }
+            CharacterController cc = player.GetComponent<CharacterController>();
+            if (cc != null) cc.enabled = false;
+            player.transform.position = playerPos + Vector3.up * 0.1f;
+            if (cc != null) cc.enabled = true;
+
+            walker.gameObject.SetActive(true);
+            walker.ResetForNewRaid();
+            Vector3 walkerPos = playerPos + Vector3.right * 8f;
+            if (NavMesh.SamplePosition(walkerPos, out NavMeshHit wHit, 10f, NavMesh.AllAreas))
+            {
+                walkerPos = wHit.position;
+            }
+            walker.NavAgent.Warp(walkerPos);
+            Assert.That(walker.NavAgent.isOnNavMesh, Is.True, "Walker is not on NavMesh.");
+
             var testPath = new NavMeshPath();
-            bool pathOk = runner.NavAgent.CalculatePath(new Vector3(0f, 0f, -22f), testPath);
+            bool pathOk = runner.NavAgent.CalculatePath(playerPos, testPath);
             Assert.That(pathOk, Is.True);
             Assert.That(testPath.status, Is.EqualTo(NavMeshPathStatus.PathComplete));
 
-            RaidGameCoordinator coordinator = Object.FindAnyObjectByType<RaidGameCoordinator>();
-            PlayerCombatBridge combat = Object.FindAnyObjectByType<PlayerCombatBridge>();
-            Assert.That(coordinator.RequestStartRaid(coordinator.Session.Config.CreateDefaultLoadoutSelection()), Is.True);
             yield return null;
 
-            // Fire a loud gunshot near spawn -> nearby Runner/Walker should hear and move!
+            // Fire a loud gunshot -> Runner should hear and physically move on NavMesh!
             Vector3 runnerStart = runner.transform.position;
             Assert.That(combat.RequestSwitchWeapon(ActiveWeaponSlot.Firearm), Is.True);
             AttackAttemptResult shot = combat.RequestAttack(combat.transform.forward);
@@ -100,13 +126,12 @@ namespace ZSE.Tests.PlayMode
                 Is.GreaterThan(0.5f),
                 "Runner NavMeshAgent did not physically move toward gunshot noise.");
 
-            // Aim directly at Walker and kill it with firearm hits
+            // Kill Walker via combat damage
             Vector3 toWalker = (walker.WorldPosition + Vector3.up) - (combat.transform.position + Vector3.up * 1.25f);
             int guard = 0;
             while (walker.IsAlive && guard < 10)
             {
                 combat.TickLocomotionAndTimers(0.5, isMoving: false, wantsSprint: false);
-                // Direct hit through host combat damage API if obstacle is between spawn & walker, or aim ray
                 if (!combat.RequestAttack(toWalker.normalized).Succeeded)
                 {
                     combat.RequestReload();
@@ -115,7 +140,6 @@ namespace ZSE.Tests.PlayMode
 
                 if (walker.IsAlive && guard >= 4)
                 {
-                    // Ensure direct hit in case cover blocked raycast from spawn
                     if (walker.ApplyHostDamage(combat.Config.FirearmDamage, walker.WorldPosition))
                     {
                         coordinator.RecordKill();
@@ -129,7 +153,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(walker.IsAlive, Is.False, "Walker should be dead after lethal combat damage.");
             Assert.That(coordinator.CurrentRaidKills, Is.GreaterThanOrEqualTo(1));
 
-            // Test looting a nearby container
+            // Test looting a real Map01 interior loot crate
             LootContainerInteractable crate = Object.FindAnyObjectByType<LootContainerInteractable>();
             Assert.That(crate, Is.Not.Null);
             int beforeLoot = coordinator.Session.CurrentRaid.GetTotalCount(crate.ItemId);

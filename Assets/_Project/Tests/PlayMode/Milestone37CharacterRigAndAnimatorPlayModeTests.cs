@@ -59,7 +59,7 @@ namespace ZSE.Tests.PlayMode
             // Trigger hit & death via Host damage -> Animator must drive IsDead without flipping visualRoot 85 degrees!
             RaidGameCoordinator coordinator = UnityEngine.Object.FindAnyObjectByType<RaidGameCoordinator>();
             Assert.That(coordinator, Is.Not.Null);
-            Assert.That(coordinator.RequestStartRaid(coordinator.Session.Config.CreateDefaultLoadoutSelection()), Is.True);
+            Assert.That(coordinator.CurrentPhase, Is.EqualTo(GameLoopPhase.InRaid));
             yield return null;
 
             walker.gameObject.SetActive(true);

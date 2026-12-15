@@ -14,8 +14,8 @@ using ZSE.Game.Runtime;
 
 public static class Milestone3FoundationBuilder
 {
-    private const string GreyboxScenePath = "Assets/_Project/Scenes/Greybox_Bootstrap.unity";
     private const string Map01ScenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
+    private const string Map02ScenePath = "Assets/_Project/Scenes/Map02_Altstadt.unity";
     private const string HubBunkerScenePath = "Assets/_Project/Scenes/Hub_Bunker.unity";
     private const string PrefabRoot = "Assets/_Project/Prefabs";
 
@@ -47,14 +47,8 @@ public static class Milestone3FoundationBuilder
         EnsureFolder(PrefabRoot + "/Interactables");
         EnsureFolder(PrefabRoot + "/Core");
 
-        EditorSceneManager.OpenScene(GreyboxScenePath, OpenSceneMode.Single);
+        EditorSceneManager.OpenScene(Map01ScenePath, OpenSceneMode.Single);
         ExtractPrefabsFromActiveScene();
-
-        AssetDatabase.DeleteAsset(Map01ScenePath);
-        if (!AssetDatabase.CopyAsset(GreyboxScenePath, Map01ScenePath))
-        {
-            throw new Exception($"Failed to copy {GreyboxScenePath} to {Map01ScenePath}");
-        }
 
         AssetDatabase.Refresh();
         EditorSceneManager.OpenScene(Map01ScenePath, OpenSceneMode.Single);
@@ -65,7 +59,7 @@ public static class Milestone3FoundationBuilder
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        return "Milestone3FoundationBuilder Phase 1 OK: 9 prefabs extracted, Map01_Lindenstrasse built with prefab instances & baked NavMesh (Greybox_Bootstrap untouched).";
+        return "Milestone3FoundationBuilder Phase 1 OK: 9 prefabs extracted from Map01_Lindenstrasse.";
     }
 
     public static string BuildPhase2()
@@ -85,7 +79,7 @@ public static class Milestone3FoundationBuilder
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        return "Milestone3FoundationBuilder Phase 2 OK: UI & Bunker PBR textures imported, 5 bunker materials + ZseGameApp.prefab + Hub_Bunker.unity built, BuildSettings configured (0:Hub_Bunker, 1:Map01_Lindenstrasse, 2:Greybox_Bootstrap).";
+        return "Milestone3FoundationBuilder Phase 2 OK: UI & Bunker PBR textures imported, 5 bunker materials + ZseGameApp.prefab + Hub_Bunker.unity built, BuildSettings configured (0:Hub_Bunker, 1:Map01_Lindenstrasse, 2:Map02_Altstadt).";
     }
 
     // =========================================================================
@@ -511,7 +505,7 @@ public static class Milestone3FoundationBuilder
         {
             new EditorBuildSettingsScene(HubBunkerScenePath, true),
             new EditorBuildSettingsScene(Map01ScenePath, true),
-            new EditorBuildSettingsScene(GreyboxScenePath, true),
+            new EditorBuildSettingsScene(Map02ScenePath, true),
         };
     }
 
