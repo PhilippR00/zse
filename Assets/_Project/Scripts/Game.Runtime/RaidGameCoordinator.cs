@@ -26,10 +26,8 @@ namespace ZSE.Game.Runtime
         [SerializeField] private RaidInventoryOverlayController _inventoryOverlay;
         [SerializeField] private ThirdPersonCapsuleController _playerController;
         [SerializeField] private PlayerCombatBridge _combatBridge;
-        [SerializeField] private BootstrapHudController _bootstrapHud;
         [SerializeField] private SuburbAtmosphereController _atmosphereController;
         [SerializeField] private ZseProceduralAudio _proceduralAudio;
-        [SerializeField] private GameObject _hubDioramaRoot;
         [SerializeField] private GameObject _raidCameraRig;
         [SerializeField] private Vector3 _raidSpawnPosition = new Vector3(0f, 1.0f, -22f);
         [SerializeField] private int _hubTreatmentCostCredits = 200;
@@ -40,9 +38,9 @@ namespace ZSE.Game.Runtime
         private AtmosphereAndFlashlightState _atmosphere;
         private PlayerSurvivalState _survival;
         private NoiseEventBus _noiseBus;
+        private RaidAuthorityNetworkState _cachedNetAuth;
         private double _currentRaidElapsedSeconds;
         private int _currentRaidKills;
-        private bool _bootstrapHudHidden;
         private ZombieEnemyController[] _zombies = Array.Empty<ZombieEnemyController>();
         private RaiderEnemyController[] _raiders = Array.Empty<RaiderEnemyController>();
         private LootContainerInteractable[] _lootContainers = Array.Empty<LootContainerInteractable>();
@@ -104,6 +102,7 @@ namespace ZSE.Game.Runtime
             SurvivalConfig survivalCfg = JsonConfigLoader.LoadSurvival(_survivalConfigJson);
             _survival = new PlayerSurvivalState(survivalCfg);
             _noiseBus = new NoiseEventBus();
+            _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
         }
 
         private void OnEnable()
@@ -113,7 +112,6 @@ namespace ZSE.Game.Runtime
             if (_inventoryOverlay == null) _inventoryOverlay = FindAnyObjectByType<RaidInventoryOverlayController>();
             if (_playerController == null) _playerController = FindAnyObjectByType<ThirdPersonCapsuleController>();
             if (_combatBridge == null) _combatBridge = FindAnyObjectByType<PlayerCombatBridge>();
-            if (_bootstrapHud == null) _bootstrapHud = FindAnyObjectByType<BootstrapHudController>();
             if (_atmosphereController == null) _atmosphereController = FindAnyObjectByType<SuburbAtmosphereController>();
             if (_proceduralAudio == null) _proceduralAudio = FindAnyObjectByType<ZseProceduralAudio>();
             if (_atmosphereController != null && _atmosphere != null)
@@ -188,12 +186,6 @@ namespace ZSE.Game.Runtime
 
         private void Update()
         {
-            if (!_bootstrapHudHidden && _bootstrapHud != null && _bootstrapHud.Root != null)
-            {
-                _bootstrapHud.Root.style.display = DisplayStyle.None;
-                _bootstrapHudHidden = true;
-            }
-
             if (!IsAuthority)
             {
                 // Connected NGO clients never mutate host simulation state (One writer per value).
@@ -231,9 +223,9 @@ namespace ZSE.Game.Runtime
                 _atmosphere?.Tick(Time.deltaTime);
                 if (_largeMapRuntime != null && _playerController != null)
                 {
-                    RaidAuthorityNetworkState netAuth = GetComponent<RaidAuthorityNetworkState>();
-                    IReadOnlyList<Vector3> squadPos = netAuth != null && netAuth.IsSpawned
-                        ? netAuth.GatherActiveSquadPositions(_playerController.transform.position)
+                    if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                    IReadOnlyList<Vector3> squadPos = _cachedNetAuth != null && _cachedNetAuth.IsSpawned
+                        ? _cachedNetAuth.GatherActiveSquadPositions(_playerController.transform.position)
                         : null;
                     _largeMapRuntime.TickHost(Time.deltaTime, _playerController.transform.position, this, squadPos);
                 }
@@ -426,10 +418,10 @@ namespace ZSE.Game.Runtime
         {
             if (!IsAuthority)
             {
-                RaidAuthorityNetworkState netAuth = GetComponent<RaidAuthorityNetworkState>();
-                if (netAuth != null && netAuth.IsSpawned && _playerController != null)
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned && _playerController != null)
                 {
-                    netAuth.RequestClientLootNearestServerRpc(_playerController.transform.position);
+                    _cachedNetAuth.RequestClientLootNearestServerRpc(_playerController.transform.position);
                 }
 
                 return false;
@@ -470,15 +462,15 @@ namespace ZSE.Game.Runtime
 
         private void RefreshClientHudFromNetworkState()
         {
-            RaidAuthorityNetworkState netAuth = GetComponent<RaidAuthorityNetworkState>();
-            if (netAuth == null || !netAuth.IsSpawned)
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth == null || !_cachedNetAuth.IsSpawned)
             {
                 return;
             }
 
             if (_atmosphereController != null)
             {
-                var replicatedTod = (RaidTimeOfDayPreset)netAuth.TimeOfDayPreset.Value;
+                var replicatedTod = (RaidTimeOfDayPreset)_cachedNetAuth.TimeOfDayPreset.Value;
                 if (_atmosphere != null && _atmosphere.TimeOfDay != replicatedTod)
                 {
                     _atmosphere.ResetForRaid(replicatedTod);
@@ -1132,11 +1124,6 @@ namespace ZSE.Game.Runtime
             if (_playerController != null)
             {
                 _playerController.enabled = inRaid;
-            }
-
-            if (_hubDioramaRoot != null)
-            {
-                _hubDioramaRoot.SetActive(!inRaid);
             }
 
             if (_raidCameraRig != null)

@@ -20,10 +20,11 @@ namespace ZSE.Game.Runtime
         [SerializeField] private Light _loudExfilAlarmLight;
         [SerializeField] private Light _quietExfilBeaconLight;
         [SerializeField] private Material _skyboxMaterial;
-        [SerializeField] private Transform _hubDioramaCameraAnchor;
 
         private AtmosphereAndFlashlightState _state;
         private RaidGameCoordinator _coordinator;
+        private Material _runtimeSkyboxMaterial;
+        private VolumeProfile _runtimeVolumeProfile;
         private Vignette _runtimeVignette;
         private ChromaticAberration _runtimeChromatic;
         private ColorAdjustments _runtimeColorAdj;
@@ -32,7 +33,6 @@ namespace ZSE.Game.Runtime
 
         public AtmosphereAndFlashlightState State => _state;
         public Light PlayerFlashlight => _playerFlashlight;
-        public Transform HubDioramaCameraAnchor => _hubDioramaCameraAnchor;
 
         public void BindState(AtmosphereAndFlashlightState state, RaidGameCoordinator coordinator)
         {
@@ -57,9 +57,34 @@ namespace ZSE.Game.Runtime
 
             if (_globalVolume != null && _globalVolume.profile != null)
             {
-                _globalVolume.profile.TryGet(out _runtimeVignette);
-                _globalVolume.profile.TryGet(out _runtimeChromatic);
-                _globalVolume.profile.TryGet(out _runtimeColorAdj);
+                _runtimeVolumeProfile = _globalVolume.profile;
+                _runtimeVolumeProfile.TryGet(out _runtimeVignette);
+                _runtimeVolumeProfile.TryGet(out _runtimeChromatic);
+                _runtimeVolumeProfile.TryGet(out _runtimeColorAdj);
+            }
+
+            if (_skyboxMaterial != null)
+            {
+                _runtimeSkyboxMaterial = new Material(_skyboxMaterial) { name = _skyboxMaterial.name };
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_runtimeSkyboxMaterial != null)
+            {
+                if (RenderSettings.skybox == _runtimeSkyboxMaterial)
+                {
+                    RenderSettings.skybox = _skyboxMaterial;
+                }
+                Destroy(_runtimeSkyboxMaterial);
+                _runtimeSkyboxMaterial = null;
+            }
+
+            if (_runtimeVolumeProfile != null)
+            {
+                Destroy(_runtimeVolumeProfile);
+                _runtimeVolumeProfile = null;
             }
         }
 
@@ -115,17 +140,18 @@ namespace ZSE.Game.Runtime
                 RenderSettings.fogDensity = 0.0085f;
             }
 
-            if (_skyboxMaterial != null)
+            Material skyMat = _runtimeSkyboxMaterial != null ? _runtimeSkyboxMaterial : _skyboxMaterial;
+            if (skyMat != null)
             {
-                RenderSettings.skybox = _skyboxMaterial;
-                if (_skyboxMaterial.HasProperty("_Exposure"))
+                RenderSettings.skybox = skyMat;
+                if (skyMat.HasProperty("_Exposure"))
                 {
-                    _skyboxMaterial.SetFloat("_Exposure", isNight ? 0.42f : 1.15f);
+                    skyMat.SetFloat("_Exposure", isNight ? 0.42f : 1.15f);
                 }
 
-                if (_skyboxMaterial.HasProperty("_Tint"))
+                if (skyMat.HasProperty("_Tint"))
                 {
-                    _skyboxMaterial.SetColor("_Tint", isNight
+                    skyMat.SetColor("_Tint", isNight
                         ? new Color(0.32f, 0.44f, 0.62f, 1f)
                         : new Color(0.62f, 0.62f, 0.60f, 1f));
                 }

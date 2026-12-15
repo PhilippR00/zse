@@ -208,8 +208,15 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
-                Vector3 rawPos = new Vector3(member.SpawnPosition.X, member.SpawnPosition.Y + 4f, member.SpawnPosition.Z);
-                if (Physics.Raycast(rawPos + Vector3.up * 20f, Vector3.down, out RaycastHit groundHit, 60f))
+                float groundY = member.SpawnPosition.Y;
+                Terrain activeTerrain = Terrain.activeTerrain;
+                if (activeTerrain != null)
+                {
+                    groundY = activeTerrain.SampleHeight(new Vector3(member.SpawnPosition.X, 0f, member.SpawnPosition.Z))
+                              + activeTerrain.transform.position.y;
+                }
+                Vector3 rawPos = new Vector3(member.SpawnPosition.X, groundY + 0.5f, member.SpawnPosition.Z);
+                if (activeTerrain == null && Physics.Raycast(rawPos + Vector3.up * 20f, Vector3.down, out RaycastHit groundHit, 60f))
                 {
                     rawPos = groundHit.point;
                 }

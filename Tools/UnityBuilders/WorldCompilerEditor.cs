@@ -227,6 +227,9 @@ public static class WorldCompilerEditor
         ApplyDrivewaySplatAndTerrainDetails(
             dressingRoot.transform, terrain, world, roadPolylines, poiRects, drivewayPaints, pavedZones, placementRegistry, mats);
 
+        // 5c. 8 GB VRAM & Draw-Call Optimization Pass: distance-culling LODGroups + shadow discipline on foliage & micro-clutter
+        ApplyDistanceCullingAndShadowDiscipline(dressingRoot.transform);
+
         // 6. Native ZSE Extraction Zones (Quiet & Loud)
         Light quietExfilLight = null;
         Light loudExfilLight = null;
@@ -3385,7 +3388,6 @@ public static class WorldCompilerEditor
         {
             var so = new SerializedObject(coord);
             so.FindProperty("_raidSpawnPosition").vector3Value = worldRuntime.PlayerSpawns[0].Position;
-            so.FindProperty("_hubDioramaRoot").objectReferenceValue = null;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -3923,6 +3925,11 @@ public static class WorldCompilerEditor
         inst.transform.localRotation = localRot;
         inst.transform.localScale = Vector3.one;
 
+        bool useMeshCollider = assetPath.IndexOf("/Architecture/Modules/", StringComparison.OrdinalIgnoreCase) >= 0;
+        Bounds localBounds = new Bounds();
+        bool hasLocalBounds = false;
+        Matrix4x4 rootInv = inst.transform.worldToLocalMatrix;
+
         foreach (MeshRenderer mr in inst.GetComponentsInChildren<MeshRenderer>(true))
         {
             Material[] shared = mr.sharedMaterials;
@@ -3941,14 +3948,132 @@ public static class WorldCompilerEditor
             }
             if (changed) mr.sharedMaterials = shared;
 
-            if (addCollider && mr.GetComponent<Collider>() == null)
+            if (addCollider && useMeshCollider && mr.GetComponent<Collider>() == null)
             {
                 MeshCollider mc = mr.gameObject.AddComponent<MeshCollider>();
                 mc.convex = false;
             }
+            else if (addCollider && !useMeshCollider)
+            {
+                MeshFilter mf = mr.GetComponent<MeshFilter>();
+                if (mf != null && mf.sharedMesh != null)
+                {
+                    Bounds mb = mf.sharedMesh.bounds;
+                    Matrix4x4 toRoot = rootInv * mf.transform.localToWorldMatrix;
+                    Vector3 c = mb.center;
+                    Vector3 e = mb.extents;
+                    for (int sx = -1; sx <= 1; sx += 2)
+                    {
+                        for (int sy = -1; sy <= 1; sy += 2)
+                        {
+                            for (int sz = -1; sz <= 1; sz += 2)
+                            {
+                                Vector3 pt = toRoot.MultiplyPoint3x4(new Vector3(c.x + sx * e.x, c.y + sy * e.y, c.z + sz * e.z));
+                                if (!hasLocalBounds) { localBounds = new Bounds(pt, Vector3.zero); hasLocalBounds = true; }
+                                else localBounds.Encapsulate(pt);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (addCollider && !useMeshCollider && hasLocalBounds && inst.GetComponent<Collider>() == null)
+        {
+            BoxCollider bc = inst.AddComponent<BoxCollider>();
+            bc.center = localBounds.center;
+            bc.size = localBounds.size;
         }
 
         return inst;
+    }
+
+    /// <summary>
+    /// Attaches distance-culling LODGroups and disables unnecessary shadow casting on small clutter &amp; undergrowth
+    /// to keep 600–1000m maps well within the RTX 3070 / 8 GB VRAM frame budget.
+    /// </summary>
+    private static void ApplyDistanceCullingAndShadowDiscipline(Transform dressingRoot)
+    {
+        if (dressingRoot == null) return;
+        foreach (Transform group in dressingRoot)
+        {
+            if (group.name == "GroundCover_3D") continue;
+            foreach (Transform item in group)
+            {
+                string n = item.name;
+                if (n.StartsWith("ParcelHouse_", StringComparison.Ordinal) ||
+                    n.StartsWith("CourtyardInfill_", StringComparison.Ordinal) ||
+                    n.StartsWith("Curbs_", StringComparison.Ordinal) ||
+                    n.StartsWith("Lamp_", StringComparison.Ordinal) ||
+                    n.StartsWith("Nordwall_", StringComparison.Ordinal) ||
+                    n.StartsWith("Landmark_Marktbrunnen", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                float cullHeight = -1f;
+                bool disableShadows = false;
+
+                if (n.Contains("Bush_"))
+                {
+                    cullHeight = 0.024f;
+                    disableShadows = true;
+                }
+                else if (n.StartsWith("Muelltonne_", StringComparison.Ordinal) ||
+                         n.StartsWith("StreetSign_", StringComparison.Ordinal) ||
+                         n.StartsWith("StreetProp_", StringComparison.Ordinal) ||
+                         n.StartsWith("PlazaDetail_", StringComparison.Ordinal) ||
+                         n.StartsWith("PoiYardProp_", StringComparison.Ordinal) ||
+                         n.StartsWith("GardenProp_", StringComparison.Ordinal) ||
+                         n.StartsWith("AllotmentProp_", StringComparison.Ordinal) ||
+                         n.StartsWith("AllotmentBed_", StringComparison.Ordinal) ||
+                         n.StartsWith("BlockBed_", StringComparison.Ordinal) ||
+                         n.StartsWith("IndPallet_", StringComparison.Ordinal))
+                {
+                    cullHeight = 0.018f;
+                    disableShadows = true;
+                }
+                else if (n.Contains("Fence_") || n.StartsWith("HedgeRow_", StringComparison.Ordinal) || n.StartsWith("PoiBorder_", StringComparison.Ordinal))
+                {
+                    cullHeight = 0.012f;
+                }
+                else if (n.Contains("Tree"))
+                {
+                    cullHeight = 0.009f;
+                }
+                else if (n.StartsWith("DrivewayCar_", StringComparison.Ordinal) ||
+                         n.StartsWith("CurbParkedCar_", StringComparison.Ordinal) ||
+                         n.StartsWith("LotVehicle_", StringComparison.Ordinal) ||
+                         n.StartsWith("InfillContainer_", StringComparison.Ordinal) ||
+                         n.Contains("Shed_") ||
+                         n.StartsWith("Carport_", StringComparison.Ordinal) ||
+                         n.StartsWith("Barricade_", StringComparison.Ordinal) ||
+                         n.StartsWith("MarketStall_", StringComparison.Ordinal))
+                {
+                    cullHeight = 0.010f;
+                }
+
+                if (cullHeight > 0f)
+                {
+                    Renderer[] rends = item.GetComponentsInChildren<Renderer>(true);
+                    if (rends.Length > 0)
+                    {
+                        if (disableShadows)
+                        {
+                            for (int i = 0; i < rends.Length; i++)
+                            {
+                                rends[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                            }
+                        }
+
+                        LODGroup lod = item.GetComponent<LODGroup>();
+                        if (lod == null) lod = item.gameObject.AddComponent<LODGroup>();
+                        lod.SetLODs(new[] { new LOD(cullHeight, rends) });
+                        lod.RecalculateBounds();
+                    }
+                }
+            }
+        }
     }
 
     private static void MarkStaticModule(GameObject go)
