@@ -31,14 +31,39 @@ namespace ZSE.Tests.Headless
             Assert.That(data, Is.Not.Null);
 
             var config = ItemsAndLoadoutsConfig.FromData(data);
-            Assert.That(config.ItemsById.Count, Is.EqualTo(7));
+            Assert.That(config.ItemsById.Count, Is.EqualTo(9));
             Assert.That(config.StartingCredits, Is.EqualTo(450));
             Assert.That(config.SecureContainerCapacity, Is.EqualTo(2));
+            Assert.That(config.BackpackGridWidth, Is.EqualTo(6));
+            Assert.That(config.BackpackGridHeight, Is.EqualTo(5));
+            Assert.That(config.SecureGridWidth, Is.EqualTo(2));
+            Assert.That(config.SecureGridHeight, Is.EqualTo(2));
             Assert.That(config.MeleeWeaponId, Is.EqualTo("melee_crowbar"));
             Assert.That(config.FirearmWeaponId, Is.EqualTo("gun_pistol_9mm"));
             Assert.That(config.AmmoItemId, Is.EqualTo("ammo_9mm"));
             Assert.That(config.AntidoteItemId, Is.EqualTo("med_antidote"));
+            Assert.That(config.BandageItemId, Is.EqualTo("med_bandage"));
+            Assert.That(config.WaterItemId, Is.EqualTo("loot_water_bottle"));
             Assert.That(config.DefaultAmmoCount, Is.EqualTo(24));
+        }
+
+        [Test]
+        public void SurvivalJson_DeserializesAndValidates()
+        {
+            string path = GetDataPath("survival.json");
+            Assert.That(File.Exists(path), Is.True, $"Missing config file at {path}");
+
+            string json = File.ReadAllText(path);
+            var data = JsonSerializer.Deserialize<SurvivalConfigData>(json, JsonOptions);
+            Assert.That(data, Is.Not.Null);
+
+            var config = SurvivalConfig.FromData(data);
+            Assert.That(config.MaxHunger, Is.EqualTo(100.0f));
+            Assert.That(config.MaxThirst, Is.EqualTo(100.0f));
+            Assert.That(config.MaxHungerHpCapPenalty, Is.GreaterThan(0));
+            Assert.That(config.MaxThirstStaminaCapPenalty, Is.GreaterThan(0f));
+            Assert.That(config.BleedDamagePerSecond, Is.GreaterThan(0f));
+            Assert.That(config.OverweightMaxKg, Is.GreaterThan(config.ComfortableWeightKg));
         }
 
         [Test]

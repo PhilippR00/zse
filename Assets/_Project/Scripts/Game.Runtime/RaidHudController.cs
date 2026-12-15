@@ -27,18 +27,32 @@ namespace ZSE.Game.Runtime
         private Label _extractionTitleValue;
         private VisualElement _extractionBarFill;
         private Label _extractionCountdownValue;
+        private VisualElement _itemUseCard;
+        private Label _itemUseTitle;
+        private VisualElement _itemUseBarFill;
+        private Label _itemUseCountdown;
         private Label _interactionPromptValue;
         private Label _antidoteStatusValue;
         private Label _flashlightStatusValue;
 
+        private VisualElement _bleedingAlertBadge;
+        private Label _bleedingAlertText;
         private Label _hpValue;
         private VisualElement _hpBarFill;
+        private VisualElement _hpBarCapLock;
         private Label _moveStaminaValue;
         private VisualElement _moveStaminaBarFill;
+        private VisualElement _moveStaminaBarCapLock;
         private Label _combatStaminaValue;
         private VisualElement _combatStaminaBarFill;
+        private VisualElement _combatStaminaBarCapLock;
+        private Label _hungerValue;
+        private VisualElement _hungerBarFill;
+        private Label _thirstValue;
+        private VisualElement _thirstBarFill;
         private Label _noiseValue;
         private VisualElement _noiseBarFill;
+        private Label _weightStatusValue;
 
         private Label _weaponNameValue;
         private Label _ammoValue;
@@ -48,6 +62,7 @@ namespace ZSE.Game.Runtime
         private Label _meleeRangeBadge;
 
         private bool _visible;
+        private bool _crosshairSuppressed;
         private bool _meleeTargetInRange;
         private float _hitmarkerRemainingSeconds;
         private bool _hitmarkerIsKill;
@@ -66,6 +81,17 @@ namespace ZSE.Game.Runtime
         private bool _isNightMode;
         private bool _isFlashlightOn;
         private float _flashlightBatteryPct = 100f;
+        private float _hungerPercent = 100f;
+        private SurvivalNeedLevel _hungerLevel = SurvivalNeedLevel.Normal;
+        private float _thirstPercent = 100f;
+        private SurvivalNeedLevel _thirstLevel = SurvivalNeedLevel.Normal;
+        private int _bleedStacks;
+        private float _carryWeightKg = 8.4f;
+        private EncumbranceLevel _weightLevel = EncumbranceLevel.Light;
+        private bool _isUsingItem;
+        private string _usingItemTitle = string.Empty;
+        private float _useProgress01;
+        private float _useRemainingSeconds;
         private PlayerCombatState _combatState;
 
         public VisualElement Root { get; private set; }
@@ -78,6 +104,11 @@ namespace ZSE.Game.Runtime
         public bool IsExtractionVisible => _extractionCard != null && !_extractionCard.ClassListContains("hidden");
         public bool IsMeleeRangeBadgeVisible => _meleeRangeBadge != null && !_meleeRangeBadge.ClassListContains("hidden");
         public bool IsHitmarkerVisible => _hitmarkerRing != null && !_hitmarkerRing.ClassListContains("hidden");
+        public bool IsBleedingBadgeVisible => _bleedingAlertBadge != null && !_bleedingAlertBadge.ClassListContains("hidden");
+        public bool IsItemUseCardVisible => _itemUseCard != null && !_itemUseCard.ClassListContains("hidden");
+        public string CurrentHungerText => _hungerValue != null ? _hungerValue.text : string.Empty;
+        public string CurrentThirstText => _thirstValue != null ? _thirstValue.text : string.Empty;
+        public string CurrentWeightText => _weightStatusValue != null ? _weightStatusValue.text : string.Empty;
 
         public event Action UseAntidoteRequested;
 
@@ -152,6 +183,17 @@ namespace ZSE.Game.Runtime
             Render();
         }
 
+        public void SetCrosshairSuppressed(bool suppressed)
+        {
+            if (_crosshairSuppressed == suppressed)
+            {
+                return;
+            }
+
+            _crosshairSuppressed = suppressed;
+            RenderCrosshairFeedback();
+        }
+
         public void ApplyCombatState(PlayerCombatState combatState, int antidoteCount, double raidTimeSeconds, bool timerCritical = false)
         {
             _combatState = combatState;
@@ -194,6 +236,33 @@ namespace ZSE.Game.Runtime
             Render();
         }
 
+        public void SetSurvivalStatus(
+            float hungerPercent,
+            SurvivalNeedLevel hungerLevel,
+            float thirstPercent,
+            SurvivalNeedLevel thirstLevel,
+            int bleedStacks,
+            float carryWeightKg,
+            EncumbranceLevel weightLevel,
+            bool isUsingItem = false,
+            string usingItemTitle = "",
+            float useProgress01 = 0f,
+            float useRemainingSeconds = 0f)
+        {
+            _hungerPercent = Mathf.Clamp(hungerPercent, 0f, 100f);
+            _hungerLevel = hungerLevel;
+            _thirstPercent = Mathf.Clamp(thirstPercent, 0f, 100f);
+            _thirstLevel = thirstLevel;
+            _bleedStacks = Math.Max(0, bleedStacks);
+            _carryWeightKg = Math.Max(0f, carryWeightKg);
+            _weightLevel = weightLevel;
+            _isUsingItem = isUsingItem;
+            _usingItemTitle = usingItemTitle ?? string.Empty;
+            _useProgress01 = Mathf.Clamp01(useProgress01);
+            _useRemainingSeconds = Math.Max(0f, useRemainingSeconds);
+            Render();
+        }
+
         public void ResetState()
         {
             _visible = true;
@@ -213,6 +282,17 @@ namespace ZSE.Game.Runtime
             _meleeTargetInRange = false;
             _hitmarkerRemainingSeconds = 0f;
             _hitmarkerIsKill = false;
+            _hungerPercent = 100f;
+            _hungerLevel = SurvivalNeedLevel.Normal;
+            _thirstPercent = 100f;
+            _thirstLevel = SurvivalNeedLevel.Normal;
+            _bleedStacks = 0;
+            _carryWeightKg = 8.4f;
+            _weightLevel = EncumbranceLevel.Light;
+            _isUsingItem = false;
+            _usingItemTitle = string.Empty;
+            _useProgress01 = 0f;
+            _useRemainingSeconds = 0f;
             Render();
         }
 
@@ -250,18 +330,32 @@ namespace ZSE.Game.Runtime
             _extractionTitleValue = Root.Q<Label>("extraction-title-value");
             _extractionBarFill = Root.Q("extraction-bar-fill");
             _extractionCountdownValue = Root.Q<Label>("extraction-countdown-value");
+            _itemUseCard = Root.Q("item-use-card");
+            _itemUseTitle = Root.Q<Label>("item-use-title");
+            _itemUseBarFill = Root.Q("item-use-bar-fill");
+            _itemUseCountdown = Root.Q<Label>("item-use-countdown");
             _interactionPromptValue = Root.Q<Label>("interaction-prompt-value");
             _antidoteStatusValue = Root.Q<Label>("antidote-status-value");
             _flashlightStatusValue = Root.Q<Label>("flashlight-status-value");
 
+            _bleedingAlertBadge = Root.Q("bleeding-alert-badge");
+            _bleedingAlertText = Root.Q<Label>("bleeding-alert-text");
             _hpValue = Root.Q<Label>("hp-value");
             _hpBarFill = Root.Q("hp-bar-fill");
+            _hpBarCapLock = Root.Q("hp-bar-cap-lock");
             _moveStaminaValue = Root.Q<Label>("move-stamina-value");
             _moveStaminaBarFill = Root.Q("move-stamina-bar-fill");
+            _moveStaminaBarCapLock = Root.Q("move-stamina-bar-cap-lock");
             _combatStaminaValue = Root.Q<Label>("combat-stamina-value");
             _combatStaminaBarFill = Root.Q("combat-stamina-bar-fill");
+            _combatStaminaBarCapLock = Root.Q("combat-stamina-bar-cap-lock");
+            _hungerValue = Root.Q<Label>("hunger-value");
+            _hungerBarFill = Root.Q("hunger-bar-fill");
+            _thirstValue = Root.Q<Label>("thirst-value");
+            _thirstBarFill = Root.Q("thirst-bar-fill");
             _noiseValue = Root.Q<Label>("noise-value");
             _noiseBarFill = Root.Q("noise-bar-fill");
+            _weightStatusValue = Root.Q<Label>("weight-status-value");
 
             _weaponNameValue = Root.Q<Label>("weapon-name-value");
             _ammoValue = Root.Q<Label>("ammo-value");
@@ -372,6 +466,59 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            SetVisible(_itemUseCard, _isUsingItem);
+            if (_isUsingItem)
+            {
+                if (_itemUseTitle != null)
+                {
+                    _itemUseTitle.text = string.IsNullOrWhiteSpace(_usingItemTitle)
+                        ? "ANWENDUNG LÄUFT"
+                        : _usingItemTitle.ToUpperInvariant();
+                }
+
+                if (_itemUseBarFill != null)
+                {
+                    _itemUseBarFill.style.width = new Length(_useProgress01 * 100f, LengthUnit.Percent);
+                }
+
+                if (_itemUseCountdown != null)
+                {
+                    _itemUseCountdown.text = string.Format(CultureInfo.InvariantCulture, "{0:0.0}s", _useRemainingSeconds);
+                }
+            }
+
+            SetVisible(_bleedingAlertBadge, _bleedStacks > 0);
+            if (_bleedStacks > 0 && _bleedingAlertText != null)
+            {
+                _bleedingAlertText.text = _bleedStacks >= 2
+                    ? "SCHWERE BLUTUNG · [B] VERBAND"
+                    : "BLUTUNG · [B] VERBAND";
+            }
+
+            RenderNeedBar(_hungerValue, _hungerBarFill, _hungerPercent, _hungerLevel);
+            RenderNeedBar(_thirstValue, _thirstBarFill, _thirstPercent, _thirstLevel);
+
+            if (_weightStatusValue != null)
+            {
+                string tier = _weightLevel switch
+                {
+                    EncumbranceLevel.Overweight => "ÜBERLADEN",
+                    EncumbranceLevel.Heavy => "SCHWER",
+                    _ => "NORMAL"
+                };
+                _weightStatusValue.text = string.Format(CultureInfo.InvariantCulture, "GEWICHT: {0:0.0} kg · {1}", _carryWeightKg, tier);
+                _weightStatusValue.RemoveFromClassList("weight-strip-heavy");
+                _weightStatusValue.RemoveFromClassList("weight-strip-overweight");
+                if (_weightLevel == EncumbranceLevel.Overweight)
+                {
+                    _weightStatusValue.AddToClassList("weight-strip-overweight");
+                }
+                else if (_weightLevel == EncumbranceLevel.Heavy)
+                {
+                    _weightStatusValue.AddToClassList("weight-strip-heavy");
+                }
+            }
+
             bool hasPrompt = !string.IsNullOrWhiteSpace(_interactionPrompt);
             SetVisible(_interactionPromptValue, hasPrompt);
             if (_interactionPromptValue != null && hasPrompt)
@@ -382,9 +529,12 @@ namespace ZSE.Game.Runtime
             if (_combatState != null)
             {
                 float hpPct = _combatState.MaxHp > 0 ? (float)_combatState.CurrentHp / _combatState.MaxHp : 0f;
+                int hpCapLoss = Math.Max(0, _combatState.MaxHp - _combatState.EffectiveMaxHp);
                 if (_hpValue != null)
                 {
-                    _hpValue.text = string.Format(CultureInfo.InvariantCulture, "{0} / {1}", _combatState.CurrentHp, _combatState.MaxHp);
+                    _hpValue.text = hpCapLoss > 0
+                        ? string.Format(CultureInfo.InvariantCulture, "{0} / {1} (-{2})", _combatState.CurrentHp, _combatState.EffectiveMaxHp, hpCapLoss)
+                        : string.Format(CultureInfo.InvariantCulture, "{0} / {1}", _combatState.CurrentHp, _combatState.MaxHp);
                 }
 
                 if (_hpBarFill != null)
@@ -397,10 +547,17 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
+                ApplyCapLockOverlay(_hpBarCapLock, _combatState.MaxHp > 0 ? (float)hpCapLoss / _combatState.MaxHp : 0f);
+
                 float moveStamPct = _combatState.MaxMoveStamina > 0f ? _combatState.CurrentMoveStamina / _combatState.MaxMoveStamina : 0f;
+                float moveCapLossPct = _combatState.MaxMoveStamina > 0f
+                    ? Mathf.Clamp01((_combatState.MaxMoveStamina - _combatState.EffectiveMaxMoveStamina) / _combatState.MaxMoveStamina)
+                    : 0f;
                 if (_moveStaminaValue != null)
                 {
-                    _moveStaminaValue.text = string.Format(CultureInfo.InvariantCulture, "{0:0}%", moveStamPct * 100f);
+                    _moveStaminaValue.text = moveCapLossPct > 0.01f
+                        ? string.Format(CultureInfo.InvariantCulture, "{0:0}% (Max {1:0}%)", moveStamPct * 100f, (1f - moveCapLossPct) * 100f)
+                        : string.Format(CultureInfo.InvariantCulture, "{0:0}%", moveStamPct * 100f);
                 }
 
                 if (_moveStaminaBarFill != null)
@@ -408,16 +565,25 @@ namespace ZSE.Game.Runtime
                     _moveStaminaBarFill.style.width = new Length(Mathf.Clamp01(moveStamPct) * 100f, LengthUnit.Percent);
                 }
 
+                ApplyCapLockOverlay(_moveStaminaBarCapLock, moveCapLossPct);
+
                 float combatStamPct = _combatState.MaxCombatStamina > 0f ? _combatState.CurrentCombatStamina / _combatState.MaxCombatStamina : 0f;
+                float combatCapLossPct = _combatState.MaxCombatStamina > 0f
+                    ? Mathf.Clamp01((_combatState.MaxCombatStamina - _combatState.EffectiveMaxCombatStamina) / _combatState.MaxCombatStamina)
+                    : 0f;
                 if (_combatStaminaValue != null)
                 {
-                    _combatStaminaValue.text = string.Format(CultureInfo.InvariantCulture, "{0:0}%", combatStamPct * 100f);
+                    _combatStaminaValue.text = combatCapLossPct > 0.01f
+                        ? string.Format(CultureInfo.InvariantCulture, "{0:0}% (Max {1:0}%)", combatStamPct * 100f, (1f - combatCapLossPct) * 100f)
+                        : string.Format(CultureInfo.InvariantCulture, "{0:0}%", combatStamPct * 100f);
                 }
 
                 if (_combatStaminaBarFill != null)
                 {
                     _combatStaminaBarFill.style.width = new Length(Mathf.Clamp01(combatStamPct) * 100f, LengthUnit.Percent);
                 }
+
+                ApplyCapLockOverlay(_combatStaminaBarCapLock, combatCapLossPct);
 
                 float noiseIntensity = Mathf.Clamp01(_combatState.LastNoiseIntensity);
                 string noiseTier = noiseIntensity >= 0.75f ? "LAUT" : (noiseIntensity >= 0.30f ? "MITTEL" : "LEISE");
@@ -468,6 +634,7 @@ namespace ZSE.Game.Runtime
 
         private void RenderCrosshairFeedback()
         {
+            SetVisible(_crosshairReticle, !_crosshairSuppressed);
             if (_crosshairReticle != null)
             {
                 _crosshairReticle.RemoveFromClassList("crosshair-melee-ready");
@@ -477,9 +644,9 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            SetVisible(_meleeRangeBadge, _meleeTargetInRange);
+            SetVisible(_meleeRangeBadge, !_crosshairSuppressed && _meleeTargetInRange);
 
-            bool showHit = _hitmarkerRemainingSeconds > 0f;
+            bool showHit = !_crosshairSuppressed && _hitmarkerRemainingSeconds > 0f;
             SetVisible(_hitmarkerRing, showHit);
             if (_hitmarkerRing != null)
             {
@@ -502,6 +669,43 @@ namespace ZSE.Game.Runtime
             int mins = total / 60;
             int secs = total % 60;
             return string.Format(CultureInfo.InvariantCulture, "{0:00}:{1:00}", mins, secs);
+        }
+
+        private static void RenderNeedBar(Label valueLabel, VisualElement fillElement, float percent, SurvivalNeedLevel level)
+        {
+            if (valueLabel != null)
+            {
+                valueLabel.text = string.Format(CultureInfo.InvariantCulture, "{0:0}%", percent);
+                valueLabel.RemoveFromClassList("hud-mini-warn");
+                valueLabel.RemoveFromClassList("hud-mini-crit");
+                if (level == SurvivalNeedLevel.Critical) valueLabel.AddToClassList("hud-mini-crit");
+                else if (level == SurvivalNeedLevel.Warning) valueLabel.AddToClassList("hud-mini-warn");
+            }
+
+            if (fillElement != null)
+            {
+                fillElement.style.width = new Length(Mathf.Clamp(percent, 0f, 100f), LengthUnit.Percent);
+                fillElement.RemoveFromClassList("bar-fill-need-warn");
+                fillElement.RemoveFromClassList("bar-fill-need-crit");
+                if (level == SurvivalNeedLevel.Critical) fillElement.AddToClassList("bar-fill-need-crit");
+                else if (level == SurvivalNeedLevel.Warning) fillElement.AddToClassList("bar-fill-need-warn");
+            }
+        }
+
+        private static void ApplyCapLockOverlay(VisualElement capOverlay, float lockedFraction01)
+        {
+            if (capOverlay == null)
+            {
+                return;
+            }
+
+            float clamped = Mathf.Clamp01(lockedFraction01);
+            bool visible = clamped > 0.005f;
+            SetVisible(capOverlay, visible);
+            if (visible)
+            {
+                capOverlay.style.width = new Length(clamped * 100f, LengthUnit.Percent);
+            }
         }
 
         private static void SetVisible(VisualElement element, bool visible)

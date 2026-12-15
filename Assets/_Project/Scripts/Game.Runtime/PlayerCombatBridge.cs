@@ -283,16 +283,22 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            int carried = loadout.CarriedItems.GetCount(ammoItemId);
-            int remaining = _combatState.TotalAmmo;
-            int spent = carried - remaining;
-            if (spent > 0)
+            loadout.SyncAmmoCount(ammoItemId, _combatState.TotalAmmo);
+        }
+
+        public void SyncReserveAmmoFromLoadout(ActiveRaidLoadout loadout, string ammoItemId)
+        {
+            if (loadout == null || _combatState == null || string.IsNullOrWhiteSpace(ammoItemId))
             {
-                loadout.CarriedItems.RemoveUpTo(ammoItemId, spent);
+                return;
             }
-            else if (spent < 0)
+
+            int gridTotal = loadout.GetTotalCount(ammoItemId);
+            int targetReserve = Math.Max(0, gridTotal - _combatState.AmmoInMagazine);
+            int delta = targetReserve - _combatState.AmmoInReserve;
+            if (delta > 0)
             {
-                loadout.CarriedItems.TryAdd(ammoItemId, -spent);
+                _combatState.AddReserveAmmo(delta);
             }
         }
 

@@ -432,6 +432,9 @@ MonoBehaviour:
   iconAmmoTexture: {fileID: 2800000, guid: cd4385ccffe5b824fbe9bcf5af46bc3c, type: 3}
   iconAntidoteTexture: {fileID: 2800000, guid: 907c9c9a49a17bb4a9b45a4bbb3b7236, type: 3}
   iconMedkitTexture: {fileID: 2800000, guid: 857dd4c8222b53d4fb1d014b0fb731ec, type: 3}
+  iconBandageTexture: {fileID: 2800000, guid: 562f5d4c126924847a95cc7585bfd28a, type: 3}
+  iconFoodTexture: {fileID: 2800000, guid: 6bf348210de60d74abdbeef3faba5039, type: 3}
+  iconWaterTexture: {fileID: 2800000, guid: 59c74ad517d3be7468992ee987fb7be1, type: 3}
   iconScrapTexture: {fileID: 2800000, guid: 2dafef889ec59d24fbcd670411c1380c, type: 3}
 --- !u!1931382934 &383118020
 PanelRenderer:

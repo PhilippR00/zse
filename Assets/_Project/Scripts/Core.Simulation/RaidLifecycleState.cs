@@ -26,38 +26,103 @@ namespace ZSE.Core.Simulation
         public bool TakeFirearm { get; }
         public int AmmoCount { get; }
         public bool PutAntidoteInSecureContainer { get; }
+        public int BandageCount { get; }
+        public int MedkitCount { get; }
+        public int FoodCount { get; }
+        public int WaterCount { get; }
 
         public LoadoutSelection(bool takeMelee, bool takeFirearm, int ammoCount, bool putAntidoteInSecureContainer)
+            : this(takeMelee, takeFirearm, ammoCount, putAntidoteInSecureContainer, 0, 0, 0, 0)
+        {
+        }
+
+        public LoadoutSelection(
+            bool takeMelee,
+            bool takeFirearm,
+            int ammoCount,
+            bool putAntidoteInSecureContainer,
+            int bandageCount,
+            int medkitCount,
+            int foodCount,
+            int waterCount)
         {
             TakeMelee = takeMelee;
             TakeFirearm = takeFirearm;
             AmmoCount = Math.Max(0, ammoCount);
             PutAntidoteInSecureContainer = putAntidoteInSecureContainer;
+            BandageCount = Math.Max(0, bandageCount);
+            MedkitCount = Math.Max(0, medkitCount);
+            FoodCount = Math.Max(0, foodCount);
+            WaterCount = Math.Max(0, waterCount);
         }
     }
 
     public sealed class ActiveRaidLoadout
     {
+        private readonly ItemsAndLoadoutsConfig _config;
+
         public bool HasMeleeWeapon { get; private set; }
         public string MeleeWeaponId { get; private set; }
         public bool HasFirearm { get; private set; }
         public string FirearmWeaponId { get; private set; }
         public InventoryContainer CarriedItems { get; }
         public InventoryContainer SecureContainer { get; }
+        public InventoryGrid BackpackGrid { get; }
+        public InventoryGrid SecureGrid { get; }
         public int FoundLootUnits { get; private set; }
 
         public ActiveRaidLoadout(
             string meleeWeaponId,
             string firearmWeaponId,
-            int secureContainerCapacity)
+            int secureContainerCapacity,
+            ItemsAndLoadoutsConfig config = null,
+            int backpackWidth = 6,
+            int backpackHeight = 5,
+            int secureWidth = 2,
+            int secureHeight = 2)
         {
+            _config = config ?? ItemsAndLoadoutsConfig.Default();
             HasMeleeWeapon = !string.IsNullOrWhiteSpace(meleeWeaponId);
             MeleeWeaponId = HasMeleeWeapon ? meleeWeaponId.Trim() : string.Empty;
             HasFirearm = !string.IsNullOrWhiteSpace(firearmWeaponId);
             FirearmWeaponId = HasFirearm ? firearmWeaponId.Trim() : string.Empty;
             CarriedItems = new InventoryContainer();
-            SecureContainer = new InventoryContainer(secureContainerCapacity);
+            SecureContainer = new InventoryContainer(Math.Max(1, secureContainerCapacity));
+            BackpackGrid = new InventoryGrid(Math.Max(2, backpackWidth), Math.Max(2, backpackHeight));
+            SecureGrid = new InventoryGrid(Math.Max(1, secureWidth), Math.Max(1, secureHeight));
             FoundLootUnits = 0;
+        }
+
+        public bool TryAddInitialBackpackItem(string itemId, int quantity)
+        {
+            if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
+            {
+                return false;
+            }
+
+            if (!BackpackGrid.TryAutoAdd(itemId, quantity, _config))
+            {
+                return false;
+            }
+
+            SyncLegacyMirrors();
+            return true;
+        }
+
+        public bool TryAddInitialSecureItem(string itemId, int quantity)
+        {
+            if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
+            {
+                return false;
+            }
+
+            if (!SecureContainer.CanAdd(itemId, quantity) || !SecureGrid.TryAutoAdd(itemId, quantity, _config))
+            {
+                return false;
+            }
+
+            SyncLegacyMirrors();
+            return true;
         }
 
         public bool TryAddFoundLoot(string itemId, int quantity, bool preferSecureContainer)
@@ -67,15 +132,19 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            if (preferSecureContainer && SecureContainer.TryAdd(itemId, quantity))
+            if (preferSecureContainer &&
+                SecureContainer.CanAdd(itemId, quantity) &&
+                SecureGrid.TryAutoAdd(itemId, quantity, _config))
             {
                 FoundLootUnits += quantity;
+                SyncLegacyMirrors();
                 return true;
             }
 
-            if (CarriedItems.TryAdd(itemId, quantity))
+            if (BackpackGrid.TryAutoAdd(itemId, quantity, _config))
             {
                 FoundLootUnits += quantity;
+                SyncLegacyMirrors();
                 return true;
             }
 
@@ -84,17 +153,144 @@ namespace ZSE.Core.Simulation
 
         public bool TryConsumeItemFromAnyContainer(string itemId, int quantity)
         {
-            if (CarriedItems.TryRemove(itemId, quantity))
+            if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
             {
+                return false;
+            }
+
+            if (BackpackGrid.TryRemoveByItemId(itemId, quantity))
+            {
+                SyncLegacyMirrors();
                 return true;
             }
 
-            return SecureContainer.TryRemove(itemId, quantity);
+            if (SecureGrid.TryRemoveByItemId(itemId, quantity))
+            {
+                SyncLegacyMirrors();
+                return true;
+            }
+
+            return false;
+        }
+
+        public bool TryConsumeInstance(string instanceId, bool fromSecureContainer, int quantity = 1)
+        {
+            InventoryGrid grid = fromSecureContainer ? SecureGrid : BackpackGrid;
+            if (!grid.TryRemoveInstance(instanceId, quantity, out _))
+            {
+                return false;
+            }
+
+            SyncLegacyMirrors();
+            return true;
+        }
+
+        public bool TryDropInstance(string instanceId, bool fromSecureContainer, out GridItemPlacement dropped)
+        {
+            dropped = null;
+            InventoryGrid grid = fromSecureContainer ? SecureGrid : BackpackGrid;
+            GridItemPlacement existing = grid.FindByInstanceId(instanceId);
+            if (existing == null)
+            {
+                return false;
+            }
+
+            if (!grid.TryRemoveInstance(instanceId, existing.Quantity, out dropped))
+            {
+                return false;
+            }
+
+            SyncLegacyMirrors();
+            return true;
+        }
+
+        public bool TryMoveInGrid(bool inSecureContainer, string instanceId, int targetX, int targetY, bool targetRotated)
+        {
+            InventoryGrid grid = inSecureContainer ? SecureGrid : BackpackGrid;
+            if (!grid.TryMove(instanceId, targetX, targetY, targetRotated, _config))
+            {
+                return false;
+            }
+
+            SyncLegacyMirrors();
+            return true;
+        }
+
+        public bool TryRotateInGrid(bool inSecureContainer, string instanceId)
+        {
+            InventoryGrid grid = inSecureContainer ? SecureGrid : BackpackGrid;
+            if (!grid.TryRotateInPlace(instanceId, _config))
+            {
+                return false;
+            }
+
+            SyncLegacyMirrors();
+            return true;
+        }
+
+        public bool TryTransferBetweenGrids(
+            string instanceId,
+            bool fromSecureContainer,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null)
+        {
+            InventoryGrid source = fromSecureContainer ? SecureGrid : BackpackGrid;
+            InventoryGrid dest = fromSecureContainer ? BackpackGrid : SecureGrid;
+
+            if (!InventoryGrid.TryTransfer(source, instanceId, dest, _config, targetX, targetY, targetRotated))
+            {
+                return false;
+            }
+
+            SyncLegacyMirrors();
+            return true;
+        }
+
+        public void SyncAmmoCount(string ammoItemId, int remainingAmmo)
+        {
+            if (string.IsNullOrWhiteSpace(ammoItemId))
+            {
+                return;
+            }
+
+            int clamped = Math.Max(0, remainingAmmo);
+            int currentInBackpack = BackpackGrid.GetCount(ammoItemId);
+            int delta = clamped - currentInBackpack;
+            if (delta < 0)
+            {
+                BackpackGrid.RemoveUpToByItemId(ammoItemId, -delta);
+            }
+            else if (delta > 0)
+            {
+                BackpackGrid.TryAutoAdd(ammoItemId, delta, _config);
+            }
+
+            SyncLegacyMirrors();
         }
 
         public int GetTotalCount(string itemId)
         {
-            return CarriedItems.GetCount(itemId) + SecureContainer.GetCount(itemId);
+            return BackpackGrid.GetCount(itemId) + SecureGrid.GetCount(itemId);
+        }
+
+        public float ComputeTotalCarriedWeightKg(ItemsAndLoadoutsConfig configOverride = null)
+        {
+            ItemsAndLoadoutsConfig cfg = configOverride ?? _config;
+            float total = cfg.BaseGearWeightKg;
+            if (HasMeleeWeapon)
+            {
+                total += cfg.GetUnitWeightKg(MeleeWeaponId);
+            }
+
+            if (HasFirearm)
+            {
+                total += cfg.GetUnitWeightKg(FirearmWeaponId);
+            }
+
+            total += BackpackGrid.ComputeTotalWeightKg(cfg);
+            total += SecureGrid.ComputeTotalWeightKg(cfg);
+            return Math.Max(0f, total);
         }
 
         public List<ItemStack> BuildAllCarriedAndEquipmentStacks()
@@ -110,7 +306,7 @@ namespace ZSE.Core.Simulation
                 merged.TryAdd(FirearmWeaponId, 1);
             }
 
-            List<ItemStack> carried = CarriedItems.ToSortedList();
+            List<ItemStack> carried = BackpackGrid.ToSortedAggregatedStacks();
             for (int i = 0; i < carried.Count; i++)
             {
                 merged.TryAdd(carried[i].ItemId, carried[i].Quantity);
@@ -118,10 +314,29 @@ namespace ZSE.Core.Simulation
 
             return merged.ToSortedList();
         }
+
+        public void SyncLegacyMirrors()
+        {
+            CarriedItems.Clear();
+            List<ItemStack> backpackStacks = BackpackGrid.ToSortedAggregatedStacks();
+            for (int i = 0; i < backpackStacks.Count; i++)
+            {
+                CarriedItems.TryAdd(backpackStacks[i].ItemId, backpackStacks[i].Quantity);
+            }
+
+            SecureContainer.Clear();
+            List<ItemStack> secureStacks = SecureGrid.ToSortedAggregatedStacks();
+            for (int i = 0; i < secureStacks.Count; i++)
+            {
+                SecureContainer.TryAdd(secureStacks[i].ItemId, secureStacks[i].Quantity);
+            }
+        }
     }
 
     public sealed class PlayerProfileState
     {
+        private readonly ItemsAndLoadoutsConfig _config;
+
         public int Credits { get; private set; }
         public int Xp { get; private set; }
         public int RaidsCompleted { get; private set; }
@@ -129,24 +344,95 @@ namespace ZSE.Core.Simulation
         public int RaidsDied { get; private set; }
         public bool IsInfectedInHub { get; private set; }
         public int SecureContainerCapacity { get; private set; }
+        public int BackpackGridWidth { get; private set; }
+        public int BackpackGridHeight { get; private set; }
+        public int SecureGridWidth { get; private set; }
+        public int SecureGridHeight { get; private set; }
         public InventoryContainer Stash { get; }
+        public InventoryGrid StashGrid { get; private set; }
 
         public PlayerProfileState(ItemsAndLoadoutsConfig config)
         {
-            if (config == null)
-            {
-                throw new ArgumentNullException(nameof(config));
-            }
+            _config = config ?? throw new ArgumentNullException(nameof(config));
 
             Credits = config.StartingCredits;
             Xp = config.StartingXp;
             SecureContainerCapacity = config.SecureContainerCapacity;
+            BackpackGridWidth = config.BackpackGridWidth;
+            BackpackGridHeight = config.BackpackGridHeight;
+            SecureGridWidth = config.SecureGridWidth;
+            SecureGridHeight = config.SecureGridHeight;
             Stash = new InventoryContainer();
+            StashGrid = new InventoryGrid(config.StashGridWidth, config.StashGridHeight);
 
             for (int i = 0; i < config.StartingStash.Count; i++)
             {
                 ItemStack stack = config.StartingStash[i];
-                Stash.TryAdd(stack.ItemId, stack.Quantity);
+                AddToStash(stack.ItemId, stack.Quantity);
+            }
+        }
+
+        public void AddToStash(string itemId, int quantity)
+        {
+            if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
+            {
+                return;
+            }
+
+            Stash.TryAdd(itemId, quantity);
+            StashGrid.TryAutoAdd(itemId, quantity, _config);
+        }
+
+        public bool TryRemoveFromStash(string itemId, int quantity)
+        {
+            ReconcileStashGridWithLegacyContainer();
+            if (!Stash.TryRemove(itemId, quantity))
+            {
+                return false;
+            }
+
+            StashGrid.RemoveUpToByItemId(itemId, quantity);
+            return true;
+        }
+
+        public int RemoveUpToFromStash(string itemId, int maxQuantity)
+        {
+            ReconcileStashGridWithLegacyContainer();
+            int removed = Stash.RemoveUpTo(itemId, maxQuantity);
+            if (removed > 0)
+            {
+                StashGrid.RemoveUpToByItemId(itemId, removed);
+            }
+
+            return removed;
+        }
+
+        public void ReconcileStashGridWithLegacyContainer()
+        {
+            if (Stash.IsEmpty && !StashGrid.IsEmpty)
+            {
+                StashGrid.Clear();
+                return;
+            }
+
+            List<ItemStack> expected = Stash.ToSortedList();
+            List<ItemStack> actual = StashGrid.ToSortedAggregatedStacks();
+            bool differs = expected.Count != actual.Count;
+            if (!differs)
+            {
+                for (int i = 0; i < expected.Count; i++)
+                {
+                    if (!expected[i].Equals(actual[i]))
+                    {
+                        differs = true;
+                        break;
+                    }
+                }
+            }
+
+            if (differs)
+            {
+                StashGrid.ImportPlacements(null, expected, _config);
             }
         }
 
@@ -208,7 +494,14 @@ namespace ZSE.Core.Simulation
             int raidsDied,
             bool isInfectedInHub,
             int secureContainerCapacity,
-            IReadOnlyList<ItemStack> stash)
+            IReadOnlyList<ItemStack> stash,
+            IReadOnlyList<GridPlacementSaveData> stashGridPlacements = null,
+            int? backpackGridWidth = null,
+            int? backpackGridHeight = null,
+            int? secureGridWidth = null,
+            int? secureGridHeight = null,
+            int? stashGridWidth = null,
+            int? stashGridHeight = null)
         {
             Credits = Math.Max(0, credits);
             Xp = Math.Max(0, xp);
@@ -217,6 +510,31 @@ namespace ZSE.Core.Simulation
             RaidsDied = Math.Max(0, raidsDied);
             IsInfectedInHub = isInfectedInHub;
             SecureContainerCapacity = Math.Max(1, secureContainerCapacity);
+
+            BackpackGridWidth = backpackGridWidth.HasValue && backpackGridWidth.Value >= 2
+                ? backpackGridWidth.Value
+                : _config.BackpackGridWidth;
+            BackpackGridHeight = backpackGridHeight.HasValue && backpackGridHeight.Value >= 2
+                ? backpackGridHeight.Value
+                : _config.BackpackGridHeight;
+            SecureGridWidth = secureGridWidth.HasValue && secureGridWidth.Value >= 1
+                ? secureGridWidth.Value
+                : _config.SecureGridWidth;
+            SecureGridHeight = secureGridHeight.HasValue && secureGridHeight.Value >= 1
+                ? secureGridHeight.Value
+                : _config.SecureGridHeight;
+
+            int targetStashW = stashGridWidth.HasValue && stashGridWidth.Value >= 4
+                ? stashGridWidth.Value
+                : _config.StashGridWidth;
+            int targetStashH = stashGridHeight.HasValue && stashGridHeight.Value >= 4
+                ? stashGridHeight.Value
+                : _config.StashGridHeight;
+
+            if (StashGrid.Width != targetStashW || StashGrid.Height != targetStashH)
+            {
+                StashGrid = new InventoryGrid(targetStashW, targetStashH);
+            }
 
             Stash.Clear();
             if (stash != null)
@@ -228,6 +546,18 @@ namespace ZSE.Core.Simulation
                     {
                         Stash.TryAdd(stack.ItemId, stack.Quantity);
                     }
+                }
+            }
+
+            StashGrid.ImportPlacements(stashGridPlacements, Stash.ToSortedList(), _config);
+
+            // If saved placements existed and held items, ensure legacy Stash container matches them cleanly
+            if (stashGridPlacements != null && stashGridPlacements.Count > 0 && Stash.IsEmpty && !StashGrid.IsEmpty)
+            {
+                List<ItemStack> fromGrid = StashGrid.ToSortedAggregatedStacks();
+                for (int i = 0; i < fromGrid.Count; i++)
+                {
+                    Stash.TryAdd(fromGrid[i].ItemId, fromGrid[i].Quantity);
                 }
             }
         }
@@ -247,7 +577,14 @@ namespace ZSE.Core.Simulation
                 record.RaidsDied,
                 record.IsInfectedInHub,
                 record.SecureContainerCapacity,
-                record.Stash);
+                record.Stash,
+                record.StashGridPlacements,
+                record.BackpackGridWidth,
+                record.BackpackGridHeight,
+                record.SecureGridWidth,
+                record.SecureGridHeight,
+                record.StashGridWidth,
+                record.StashGridHeight);
         }
     }
 
@@ -297,8 +634,8 @@ namespace ZSE.Core.Simulation
 
     /// <summary>
     /// Deterministic Hub <-> Raid lifecycle enforcing ZSE's hardcore death rule:
-    /// - Extraction moves carried equipment, raid loot, and secure container items into the stash and awards XP/credits.
-    /// - Death permanently destroys equipped gear and carried raid loot; only secure container, existing stash, and XP survive.
+    /// - Extraction moves carried equipment, BackpackGrid loot, and SecureGrid items into StashGrid/Stash and awards XP/credits.
+    /// - Death permanently destroys equipped gear and BackpackGrid loot; only SecureGrid, existing StashGrid, and XP survive.
     /// </summary>
     public sealed class HubRaidSession
     {
@@ -345,45 +682,73 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
+            Profile.ReconcileStashGridWithLegacyContainer();
+
             string meleeId = string.Empty;
-            if (selection.TakeMelee && Profile.Stash.TryRemove(Config.MeleeWeaponId, 1))
+            if (selection.TakeMelee && Profile.TryRemoveFromStash(Config.MeleeWeaponId, 1))
             {
                 meleeId = Config.MeleeWeaponId;
             }
 
             string firearmId = string.Empty;
-            if (selection.TakeFirearm && Profile.Stash.TryRemove(Config.FirearmWeaponId, 1))
+            if (selection.TakeFirearm && Profile.TryRemoveFromStash(Config.FirearmWeaponId, 1))
             {
                 firearmId = Config.FirearmWeaponId;
             }
 
-            var raidLoadout = new ActiveRaidLoadout(meleeId, firearmId, Profile.SecureContainerCapacity);
+            var raidLoadout = new ActiveRaidLoadout(
+                meleeId,
+                firearmId,
+                Profile.SecureContainerCapacity,
+                Config,
+                Profile.BackpackGridWidth,
+                Profile.BackpackGridHeight,
+                Profile.SecureGridWidth,
+                Profile.SecureGridHeight);
 
             if (selection.AmmoCount > 0)
             {
                 int clampedAmmo = Math.Min(selection.AmmoCount, Config.MaxAmmoPerRaid);
-                int takenAmmo = Profile.Stash.RemoveUpTo(Config.AmmoItemId, clampedAmmo);
-                if (takenAmmo > 0)
+                int takenAmmo = Profile.RemoveUpToFromStash(Config.AmmoItemId, clampedAmmo);
+                if (takenAmmo > 0 && !raidLoadout.TryAddInitialBackpackItem(Config.AmmoItemId, takenAmmo))
                 {
-                    raidLoadout.CarriedItems.TryAdd(Config.AmmoItemId, takenAmmo);
+                    Profile.AddToStash(Config.AmmoItemId, takenAmmo);
                 }
             }
 
             if (selection.PutAntidoteInSecureContainer &&
-                Profile.Stash.TryRemove(Config.AntidoteItemId, 1))
+                Profile.TryRemoveFromStash(Config.AntidoteItemId, 1))
             {
-                if (!raidLoadout.SecureContainer.TryAdd(Config.AntidoteItemId, 1))
+                if (!raidLoadout.TryAddInitialSecureItem(Config.AntidoteItemId, 1))
                 {
-                    // Refund if secure container somehow had no room.
-                    Profile.Stash.TryAdd(Config.AntidoteItemId, 1);
+                    Profile.AddToStash(Config.AntidoteItemId, 1);
                 }
             }
+
+            TakeOptionalSupplyIntoBackpack(raidLoadout, Config.BandageItemId, selection.BandageCount);
+            TakeOptionalSupplyIntoBackpack(raidLoadout, Config.MedkitItemId, selection.MedkitCount);
+            TakeOptionalSupplyIntoBackpack(raidLoadout, Config.FoodItemId, selection.FoodCount);
+            TakeOptionalSupplyIntoBackpack(raidLoadout, Config.WaterItemId, selection.WaterCount);
 
             CurrentRaid = raidLoadout;
             LastSummary = null;
             Phase = GameLoopPhase.InRaid;
             RaidCounter++;
             return true;
+        }
+
+        private void TakeOptionalSupplyIntoBackpack(ActiveRaidLoadout raidLoadout, string itemId, int desiredCount)
+        {
+            if (desiredCount <= 0 || string.IsNullOrWhiteSpace(itemId) || !Config.TryGetItem(itemId, out _))
+            {
+                return;
+            }
+
+            int taken = Profile.RemoveUpToFromStash(itemId, desiredCount);
+            if (taken > 0 && !raidLoadout.TryAddInitialBackpackItem(itemId, taken))
+            {
+                Profile.AddToStash(itemId, taken);
+            }
         }
 
         public bool TryAddRaidLoot(string itemId, int quantity, bool preferSecureContainer = false)
@@ -411,6 +776,62 @@ namespace ZSE.Core.Simulation
             return CurrentRaid.TryConsumeItemFromAnyContainer(itemId, quantity);
         }
 
+        public bool TryConsumeRaidInstance(string instanceId, bool fromSecureContainer, int quantity = 1)
+        {
+            if (Phase != GameLoopPhase.InRaid || CurrentRaid == null)
+            {
+                return false;
+            }
+
+            return CurrentRaid.TryConsumeInstance(instanceId, fromSecureContainer, quantity);
+        }
+
+        public bool TryMoveRaidItem(bool inSecureContainer, string instanceId, int targetX, int targetY, bool targetRotated)
+        {
+            if (Phase != GameLoopPhase.InRaid || CurrentRaid == null)
+            {
+                return false;
+            }
+
+            return CurrentRaid.TryMoveInGrid(inSecureContainer, instanceId, targetX, targetY, targetRotated);
+        }
+
+        public bool TryRotateRaidItem(bool inSecureContainer, string instanceId)
+        {
+            if (Phase != GameLoopPhase.InRaid || CurrentRaid == null)
+            {
+                return false;
+            }
+
+            return CurrentRaid.TryRotateInGrid(inSecureContainer, instanceId);
+        }
+
+        public bool TryTransferRaidItem(
+            string instanceId,
+            bool fromSecureContainer,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null)
+        {
+            if (Phase != GameLoopPhase.InRaid || CurrentRaid == null)
+            {
+                return false;
+            }
+
+            return CurrentRaid.TryTransferBetweenGrids(instanceId, fromSecureContainer, targetX, targetY, targetRotated);
+        }
+
+        public bool TryDropRaidItem(string instanceId, bool fromSecureContainer, out GridItemPlacement dropped)
+        {
+            dropped = null;
+            if (Phase != GameLoopPhase.InRaid || CurrentRaid == null)
+            {
+                return false;
+            }
+
+            return CurrentRaid.TryDropInstance(instanceId, fromSecureContainer, out dropped);
+        }
+
         public bool CompleteExtraction(bool isInfected, double raidDurationSeconds, int kills)
         {
             if (Phase != GameLoopPhase.InRaid || CurrentRaid == null)
@@ -422,18 +843,18 @@ namespace ZSE.Core.Simulation
             double safeDuration = Math.Max(0.0, raidDurationSeconds);
 
             List<ItemStack> carriedAndEquip = CurrentRaid.BuildAllCarriedAndEquipmentStacks();
-            List<ItemStack> secureItems = CurrentRaid.SecureContainer.ToSortedList();
+            List<ItemStack> secureItems = CurrentRaid.SecureGrid.ToSortedAggregatedStacks();
 
             var returnedMerged = new InventoryContainer();
             for (int i = 0; i < carriedAndEquip.Count; i++)
             {
-                Profile.Stash.TryAdd(carriedAndEquip[i].ItemId, carriedAndEquip[i].Quantity);
+                Profile.AddToStash(carriedAndEquip[i].ItemId, carriedAndEquip[i].Quantity);
                 returnedMerged.TryAdd(carriedAndEquip[i].ItemId, carriedAndEquip[i].Quantity);
             }
 
             for (int i = 0; i < secureItems.Count; i++)
             {
-                Profile.Stash.TryAdd(secureItems[i].ItemId, secureItems[i].Quantity);
+                Profile.AddToStash(secureItems[i].ItemId, secureItems[i].Quantity);
                 returnedMerged.TryAdd(secureItems[i].ItemId, secureItems[i].Quantity);
             }
 
@@ -484,14 +905,14 @@ namespace ZSE.Core.Simulation
             int safeKills = Math.Max(0, kills);
             double safeDuration = Math.Max(0.0, raidDurationSeconds);
 
-            // Hardcore rule: all equipped gear and carried raid loot are permanently lost.
+            // Hardcore rule: all equipped gear and BackpackGrid contents are permanently lost.
             List<ItemStack> lostItems = CurrentRaid.BuildAllCarriedAndEquipmentStacks();
 
-            // Secure container contents always survive and return to stash.
-            List<ItemStack> secureItems = CurrentRaid.SecureContainer.ToSortedList();
+            // SecureGrid contents always survive and return to StashGrid & Stash.
+            List<ItemStack> secureItems = CurrentRaid.SecureGrid.ToSortedAggregatedStacks();
             for (int i = 0; i < secureItems.Count; i++)
             {
-                Profile.Stash.TryAdd(secureItems[i].ItemId, secureItems[i].Quantity);
+                Profile.AddToStash(secureItems[i].ItemId, secureItems[i].Quantity);
             }
 
             // Existing XP stays and minimal raid XP from survival attempt/kills is still kept.
@@ -549,6 +970,36 @@ namespace ZSE.Core.Simulation
 
             Profile.SetInfectedInHub(false);
             return true;
+        }
+
+        /// <summary>
+        /// Builds deterministic preview grids for the Hub AUSRÜSTUNG tab without mutating the stash.
+        /// </summary>
+        public void BuildLoadoutPreviewGrids(LoadoutSelection selection, out InventoryGrid backpackPreview, out InventoryGrid securePreview)
+        {
+            Profile.ReconcileStashGridWithLegacyContainer();
+            backpackPreview = new InventoryGrid(Profile.BackpackGridWidth, Profile.BackpackGridHeight);
+            securePreview = new InventoryGrid(Profile.SecureGridWidth, Profile.SecureGridHeight);
+
+            int ammo = Math.Min(Math.Min(selection.AmmoCount, Config.MaxAmmoPerRaid), Profile.Stash.GetCount(Config.AmmoItemId));
+            if (ammo > 0) backpackPreview.TryAutoAdd(Config.AmmoItemId, ammo, Config);
+
+            int bandages = Math.Min(selection.BandageCount, Profile.Stash.GetCount(Config.BandageItemId));
+            if (bandages > 0) backpackPreview.TryAutoAdd(Config.BandageItemId, bandages, Config);
+
+            int medkits = Math.Min(selection.MedkitCount, Profile.Stash.GetCount(Config.MedkitItemId));
+            if (medkits > 0) backpackPreview.TryAutoAdd(Config.MedkitItemId, medkits, Config);
+
+            int food = Math.Min(selection.FoodCount, Profile.Stash.GetCount(Config.FoodItemId));
+            if (food > 0) backpackPreview.TryAutoAdd(Config.FoodItemId, food, Config);
+
+            int water = Math.Min(selection.WaterCount, Profile.Stash.GetCount(Config.WaterItemId));
+            if (water > 0) backpackPreview.TryAutoAdd(Config.WaterItemId, water, Config);
+
+            if (selection.PutAntidoteInSecureContainer && Profile.Stash.GetCount(Config.AntidoteItemId) > 0)
+            {
+                securePreview.TryAutoAdd(Config.AntidoteItemId, 1, Config);
+            }
         }
     }
 }

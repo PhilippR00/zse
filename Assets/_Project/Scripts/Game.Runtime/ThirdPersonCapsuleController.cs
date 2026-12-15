@@ -32,6 +32,8 @@ namespace ZSE.Game.Runtime
         private float _yawDegrees;
         private float _pitchDegrees;
         private bool _cursorLockedForRaid;
+        private bool _inventoryOverlayOpen;
+        private float _moveSpeedMultiplier = 1.0f;
 
         private bool _useSimulatedInput;
         private Vector2 _simulatedMoveInput;
@@ -42,6 +44,8 @@ namespace ZSE.Game.Runtime
         public float CurrentYawDegrees => _yawDegrees;
         public float CurrentPitchDegrees => _pitchDegrees;
         public bool IsCursorLocked => _cursorLockedForRaid;
+        public bool IsInventoryOverlayOpen => _inventoryOverlayOpen;
+        public float MoveSpeedMultiplier => _moveSpeedMultiplier;
         public Vector3 AimDirection => ComputeCrosshairAimDirection();
 
         private void Awake()
@@ -133,6 +137,24 @@ namespace ZSE.Game.Runtime
             _simulatedSprint = false;
         }
 
+        public void SetMoveSpeedMultiplier(float multiplier)
+        {
+            _moveSpeedMultiplier = Mathf.Clamp(multiplier, 0.5f, 1.25f);
+        }
+
+        public void SetInventoryOverlayOpen(bool isOpen)
+        {
+            _inventoryOverlayOpen = isOpen;
+            if (isOpen)
+            {
+                SetCursorLock(false);
+            }
+            else if (enabled && !_useSimulatedInput && !Application.isBatchMode)
+            {
+                SetCursorLock(true);
+            }
+        }
+
         private void Update()
         {
             if (_characterController == null || !_characterController.enabled)
@@ -140,17 +162,19 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (!_useSimulatedInput)
+            if (!_useSimulatedInput && !_inventoryOverlayOpen)
             {
                 HandleCursorLockAndMouseLook();
             }
 
-            Vector2 moveInput = _useSimulatedInput
-                ? _simulatedMoveInput
-                : (_moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero);
-            bool wantsSprint = _useSimulatedInput
+            Vector2 moveInput = _inventoryOverlayOpen
+                ? Vector2.zero
+                : (_useSimulatedInput
+                    ? _simulatedMoveInput
+                    : (_moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero));
+            bool wantsSprint = !_inventoryOverlayOpen && (_useSimulatedInput
                 ? _simulatedSprint
-                : (_sprintAction != null && _sprintAction.IsPressed());
+                : (_sprintAction != null && _sprintAction.IsPressed()));
 
             bool isMoving = moveInput.sqrMagnitude > 0.01f;
             CurrentMoveInput = moveInput;
@@ -162,7 +186,7 @@ namespace ZSE.Game.Runtime
 
             // Classic over-the-shoulder WASD strafe & forward/back relative to facing yaw
             Vector3 moveDirection = ComputeFacingRelativeDirection(moveInput);
-            float speed = actuallySprinting ? _sprintSpeed : _walkSpeed;
+            float speed = (actuallySprinting ? _sprintSpeed : _walkSpeed) * _moveSpeedMultiplier;
 
             if (_characterController.isGrounded && _verticalVelocity < 0f)
             {
@@ -177,7 +201,7 @@ namespace ZSE.Game.Runtime
             velocity.y = _verticalVelocity;
             _characterController.Move(velocity * Time.deltaTime);
 
-            if (!_useSimulatedInput)
+            if (!_useSimulatedInput && !_inventoryOverlayOpen)
             {
                 HandleCombatInputs();
             }

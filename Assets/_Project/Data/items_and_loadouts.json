@@ -5,61 +5,139 @@
       "displayName": "Brechstange",
       "category": "MeleeWeapon",
       "valueCredits": 60,
-      "maxStack": 1
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 2,
+      "weightKg": 1.80,
+      "description": "Robuste Stahl-Brechstange für leisen Nahkampf."
     },
     {
       "id": "gun_pistol_9mm",
       "displayName": "9mm Pistole",
       "category": "Firearm",
       "valueCredits": 220,
-      "maxStack": 1
+      "maxStack": 1,
+      "gridWidth": 2,
+      "gridHeight": 1,
+      "weightKg": 1.15,
+      "description": "Kompakte 9mm-Dienstpistole. Laut, aber effektiv auf Distanz."
     },
     {
       "id": "ammo_9mm",
       "displayName": "9mm Munition",
       "category": "Ammo",
       "valueCredits": 6,
-      "maxStack": 60
+      "maxStack": 60,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.015,
+      "description": "Standard-9x19mm-Patronen im kompakten Päckchen."
     },
     {
       "id": "med_antidote",
       "displayName": "Gegenmittel",
       "category": "Antidote",
       "valueCredits": 250,
-      "maxStack": 2
+      "maxStack": 2,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.25,
+      "description": "Versiegelte Antivirus-Ampulle. Stoppt laufende Zombie-Infektion sofort.",
+      "isUsableInRaid": true,
+      "useDurationSeconds": 1.2,
+      "curesInfection": true
+    },
+    {
+      "id": "med_bandage",
+      "displayName": "Verband",
+      "category": "Medical",
+      "valueCredits": 35,
+      "maxStack": 4,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.15,
+      "description": "Sterile Mullbinde. Stoppt aktive Blutungen und stabilisiert leichte Wunden.",
+      "isUsableInRaid": true,
+      "useDurationSeconds": 1.8,
+      "healHp": 5,
+      "stopsBleeding": true
     },
     {
       "id": "loot_med_kit",
-      "displayName": "Feldverband",
-      "category": "Loot",
+      "displayName": "Erste-Hilfe-Medkit",
+      "category": "Medical",
       "valueCredits": 90,
-      "maxStack": 3
+      "maxStack": 2,
+      "gridWidth": 2,
+      "gridHeight": 1,
+      "weightKg": 0.75,
+      "description": "Kompaktes Feld-Medkit. Stellt +45 HP über kurze Anwendungszeit wieder her.",
+      "isUsableInRaid": true,
+      "useDurationSeconds": 3.0,
+      "healHp": 45,
+      "stopsBleeding": false
     },
     {
       "id": "loot_electronics",
       "displayName": "Elektronik-Teile",
       "category": "Loot",
       "valueCredits": 110,
-      "maxStack": 5
+      "maxStack": 2,
+      "gridWidth": 2,
+      "gridHeight": 2,
+      "weightKg": 1.40,
+      "description": "Wertvolle Platinen und Relais für Bunker-Ausbau und Handel."
     },
     {
       "id": "loot_canned_food",
       "displayName": "Konserven",
-      "category": "Loot",
+      "category": "Consumable",
       "valueCredits": 55,
-      "maxStack": 5
+      "maxStack": 3,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.45,
+      "description": "Haltbare Eintopf-Konserve. Stillt Hunger (+42) und hebt HP-Deckelung auf.",
+      "isUsableInRaid": true,
+      "useDurationSeconds": 2.2,
+      "restoreHunger": 42.0,
+      "restoreThirst": 4.0
+    },
+    {
+      "id": "loot_water_bottle",
+      "displayName": "Wasserflasche",
+      "category": "Consumable",
+      "valueCredits": 45,
+      "maxStack": 2,
+      "gridWidth": 1,
+      "gridHeight": 2,
+      "weightKg": 0.65,
+      "description": "Sauberes Trinkwasser. Stillt Durst (+50) und hebt Stamina-Deckelung auf.",
+      "isUsableInRaid": true,
+      "useDurationSeconds": 1.8,
+      "restoreThirst": 50.0
     }
   ],
   "startingProfile": {
     "credits": 450,
     "xp": 0,
     "secureContainerCapacity": 2,
+    "backpackGridWidth": 6,
+    "backpackGridHeight": 5,
+    "secureGridWidth": 2,
+    "secureGridHeight": 2,
+    "stashGridWidth": 10,
+    "stashGridHeight": 12,
+    "baseGearWeightKg": 4.2,
     "startingStash": [
       { "itemId": "melee_crowbar", "quantity": 2 },
       { "itemId": "gun_pistol_9mm", "quantity": 2 },
       { "itemId": "ammo_9mm", "quantity": 48 },
       { "itemId": "med_antidote", "quantity": 1 },
-      { "itemId": "loot_canned_food", "quantity": 2 }
+      { "itemId": "med_bandage", "quantity": 2 },
+      { "itemId": "loot_med_kit", "quantity": 1 },
+      { "itemId": "loot_canned_food", "quantity": 2 },
+      { "itemId": "loot_water_bottle", "quantity": 2 }
     ]
   },
   "defaultLoadout": {
@@ -67,11 +145,19 @@
     "firearmWeaponId": "gun_pistol_9mm",
     "ammoItemId": "ammo_9mm",
     "antidoteItemId": "med_antidote",
+    "bandageItemId": "med_bandage",
+    "medkitItemId": "loot_med_kit",
+    "foodItemId": "loot_canned_food",
+    "waterItemId": "loot_water_bottle",
     "defaultAmmoCount": 24,
     "maxAmmoPerRaid": 48,
     "takeMelee": true,
     "takeFirearm": true,
-    "secureAntidote": true
+    "secureAntidote": true,
+    "defaultBandageCount": 1,
+    "defaultMedkitCount": 0,
+    "defaultFoodCount": 1,
+    "defaultWaterCount": 1
   },
   "raidRewards": {
     "extractBaseXp": 120,

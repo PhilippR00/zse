@@ -2919,9 +2919,26 @@ public static class WorldCompilerEditor
             prefabPath = $"{PrefabRoot}/Interactables/LootCrate_Med.prefab";
             bool isAntidote = label.IndexOf("Gegenmittel", StringComparison.OrdinalIgnoreCase) >= 0 ||
                               label.IndexOf("Antidot", StringComparison.OrdinalIgnoreCase) >= 0;
-            itemId = isAntidote ? "med_antidote" : "loot_med_kit";
-            qty = 1;
-            preferSecure = isAntidote;
+            if (isAntidote)
+            {
+                itemId = "med_antidote";
+                qty = 1;
+                preferSecure = true;
+            }
+            else
+            {
+                int h = Math.Abs((label.GetHashCode() * 31) + floorIdx + Mathf.RoundToInt(localPos.x * 7f));
+                if (h % 2 == 0)
+                {
+                    itemId = "med_bandage";
+                    qty = 2;
+                }
+                else
+                {
+                    itemId = "loot_med_kit";
+                    qty = 1;
+                }
+            }
         }
         else if (kind == "LOOT_TECH")
         {
@@ -2932,8 +2949,28 @@ public static class WorldCompilerEditor
         else
         {
             prefabPath = $"{PrefabRoot}/Interactables/LootCrate_Supply.prefab";
-            itemId = "loot_canned_food";
-            qty = 2;
+            int h = Math.Abs((label.GetHashCode() * 17) + floorIdx + Mathf.RoundToInt(localPos.z * 11f));
+            int bucket = h % 4;
+            if (bucket == 0)
+            {
+                itemId = "loot_water_bottle";
+                qty = 2;
+            }
+            else if (bucket == 1)
+            {
+                itemId = "loot_canned_food";
+                qty = 2;
+            }
+            else if (bucket == 2)
+            {
+                itemId = "med_bandage";
+                qty = 2;
+            }
+            else
+            {
+                itemId = "ammo_9mm";
+                qty = 12;
+            }
         }
 
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);

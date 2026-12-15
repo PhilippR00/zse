@@ -18,8 +18,10 @@ namespace ZSE.Game.Runtime
         [SerializeField] private TextAsset _infectionConfigJson;
         [SerializeField] private TextAsset _extractionConfigJson;
         [SerializeField] private TextAsset _atmosphereConfigJson;
+        [SerializeField] private TextAsset _survivalConfigJson;
         [SerializeField] private HubOverlayController _hubOverlay;
         [SerializeField] private RaidHudController _raidHud;
+        [SerializeField] private RaidInventoryOverlayController _inventoryOverlay;
         [SerializeField] private ThirdPersonCapsuleController _playerController;
         [SerializeField] private PlayerCombatBridge _combatBridge;
         [SerializeField] private BootstrapHudController _bootstrapHud;
@@ -34,6 +36,7 @@ namespace ZSE.Game.Runtime
         private InfectionState _infection;
         private RaidExtractionState _extraction;
         private AtmosphereAndFlashlightState _atmosphere;
+        private PlayerSurvivalState _survival;
         private NoiseEventBus _noiseBus;
         private double _currentRaidElapsedSeconds;
         private int _currentRaidKills;
@@ -52,6 +55,8 @@ namespace ZSE.Game.Runtime
         public InfectionState Infection => _infection;
         public RaidExtractionState Extraction => _extraction;
         public AtmosphereAndFlashlightState Atmosphere => _atmosphere;
+        public PlayerSurvivalState Survival => _survival;
+        public RaidInventoryOverlayController InventoryOverlay => _inventoryOverlay;
         public NoiseEventBus NoiseBus => _noiseBus;
         public PlayerCombatBridge CombatBridge => _combatBridge;
         public GameLoopPhase CurrentPhase => _session != null ? _session.Phase : GameLoopPhase.Hub;
@@ -84,6 +89,8 @@ namespace ZSE.Game.Runtime
             _extraction = new RaidExtractionState(extractionCfg);
             AtmosphereConfig atmosphereCfg = JsonConfigLoader.LoadAtmosphere(_atmosphereConfigJson);
             _atmosphere = new AtmosphereAndFlashlightState(atmosphereCfg);
+            SurvivalConfig survivalCfg = JsonConfigLoader.LoadSurvival(_survivalConfigJson);
+            _survival = new PlayerSurvivalState(survivalCfg);
             _noiseBus = new NoiseEventBus();
         }
 
@@ -91,6 +98,7 @@ namespace ZSE.Game.Runtime
         {
             if (_hubOverlay == null) _hubOverlay = FindAnyObjectByType<HubOverlayController>();
             if (_raidHud == null) _raidHud = FindAnyObjectByType<RaidHudController>();
+            if (_inventoryOverlay == null) _inventoryOverlay = FindAnyObjectByType<RaidInventoryOverlayController>();
             if (_playerController == null) _playerController = FindAnyObjectByType<ThirdPersonCapsuleController>();
             if (_combatBridge == null) _combatBridge = FindAnyObjectByType<PlayerCombatBridge>();
             if (_bootstrapHud == null) _bootstrapHud = FindAnyObjectByType<BootstrapHudController>();
@@ -112,6 +120,16 @@ namespace ZSE.Game.Runtime
             if (_raidHud != null)
             {
                 _raidHud.UseAntidoteRequested += HandleUseAntidoteRequested;
+            }
+
+            if (_inventoryOverlay != null)
+            {
+                _inventoryOverlay.CloseRequested += HandleInventoryCloseRequested;
+                _inventoryOverlay.UseItemRequested += HandleInventoryUseItemRequested;
+                _inventoryOverlay.RotateItemRequested += HandleInventoryRotateItemRequested;
+                _inventoryOverlay.MoveItemRequested += HandleInventoryMoveItemRequested;
+                _inventoryOverlay.TransferItemRequested += HandleInventoryTransferItemRequested;
+                _inventoryOverlay.DropItemRequested += HandleInventoryDropItemRequested;
             }
 
             if (_atmosphere != null && _raidHud != null)
@@ -186,6 +204,11 @@ namespace ZSE.Game.Runtime
                     return;
                 }
 
+                if (TickSurvival(Time.deltaTime))
+                {
+                    return;
+                }
+
                 if (TickExtractionAndRaidTimer(Time.deltaTime) != RaidTimerUpdateResult.Running)
                 {
                     return;
@@ -214,6 +237,16 @@ namespace ZSE.Game.Runtime
             if (_raidHud != null)
             {
                 _raidHud.UseAntidoteRequested -= HandleUseAntidoteRequested;
+            }
+
+            if (_inventoryOverlay != null)
+            {
+                _inventoryOverlay.CloseRequested -= HandleInventoryCloseRequested;
+                _inventoryOverlay.UseItemRequested -= HandleInventoryUseItemRequested;
+                _inventoryOverlay.RotateItemRequested -= HandleInventoryRotateItemRequested;
+                _inventoryOverlay.MoveItemRequested -= HandleInventoryMoveItemRequested;
+                _inventoryOverlay.TransferItemRequested -= HandleInventoryTransferItemRequested;
+                _inventoryOverlay.DropItemRequested -= HandleInventoryDropItemRequested;
             }
 
             if (_combatBridge != null)
@@ -249,6 +282,8 @@ namespace ZSE.Game.Runtime
             _toastRemainingSeconds = 0f;
             _noiseBus.Clear();
             _infection?.ResetForRaid();
+            _survival?.ResetForRaid();
+            SetInventoryOverlayOpen(false);
             _largeMapRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
 
             // Honor per-sector RaidDurationSeconds on 600–1000m maps
@@ -307,6 +342,12 @@ namespace ZSE.Game.Runtime
                 _combatBridge.InitializeForRaid(_session.CurrentRaid, _session.Config.AmmoItemId);
             }
 
+            if (_survival != null && _session != null)
+            {
+                SurvivalTickResult initSurv = _survival.Tick(0.0, _session, _combatBridge != null ? _combatBridge.CombatState : null, _infection);
+                _playerController?.SetMoveSpeedMultiplier(initSurv.MoveSpeedMultiplier);
+            }
+
             SyncSceneState();
         }
 
@@ -360,15 +401,30 @@ namespace ZSE.Game.Runtime
             }
 
             BiteEventsReceived++;
-            if (_infection != null && _infection.ApplyBiteDeterministic(infectionChance))
+            bool infectedTriggered = _infection != null && _infection.ApplyBiteDeterministic(infectionChance);
+            bool bleedTriggered = _survival != null && _survival.ApplyBiteBleedDeterministic();
+
+            if (infectedTriggered && bleedTriggered)
+            {
+                ShowToast("GEBISSEN! Infektion & BLUTUNG aktiv — [H] Gegenmittel · [B] Verband!", 3.8f);
+            }
+            else if (infectedTriggered)
             {
                 ShowToast("GEBISSEN! Infektion aktiv — nutze [H] Gegenmittel oder extrahiere!", 3.5f);
-                if (_infection.IsZombified)
-                {
-                    RequestCompleteDeath(RaidOutcome.DiedZombified);
-                    return;
-                }
+            }
+            else if (bleedTriggered)
+            {
+                ShowToast("BLUTUNG! Nutze [B] Verband oder [Tab] Inventar!", 3.2f);
+            }
 
+            if (_infection != null && _infection.IsZombified)
+            {
+                RequestCompleteDeath(RaidOutcome.DiedZombified);
+                return;
+            }
+
+            if (infectedTriggered || bleedTriggered)
+            {
                 RefreshRaidHud();
             }
 
@@ -406,6 +462,170 @@ namespace ZSE.Game.Runtime
             }
 
             return false;
+        }
+
+        public bool TickSurvival(double deltaSeconds)
+        {
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid || _survival == null)
+            {
+                return false;
+            }
+
+            PlayerCombatState combat = _combatBridge != null ? _combatBridge.CombatState : null;
+            SurvivalTickResult res = _survival.Tick(deltaSeconds, _session, combat, _infection);
+            _playerController?.SetMoveSpeedMultiplier(res.MoveSpeedMultiplier);
+
+            if (res.CompletedItemUse && !string.IsNullOrEmpty(res.CompletedFeedbackDe))
+            {
+                ShowToast(res.CompletedFeedbackDe, 2.8f);
+                _inventoryOverlay?.SetFeedback(res.CompletedFeedbackDe);
+            }
+
+            if (res.BleedDamageApplied > 0 && combat != null && combat.IsDead)
+            {
+                RequestCompleteDeath(RaidOutcome.Died);
+                return true;
+            }
+
+            return false;
+        }
+
+        public void ToggleInventoryOverlay()
+        {
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return;
+            }
+
+            bool next = _inventoryOverlay == null || !_inventoryOverlay.IsOpen;
+            SetInventoryOverlayOpen(next);
+        }
+
+        public void SetInventoryOverlayOpen(bool open)
+        {
+            bool effectiveOpen = open && _session != null && _session.Phase == GameLoopPhase.InRaid;
+            _playerController?.SetInventoryOverlayOpen(effectiveOpen);
+            _raidHud?.SetCrosshairSuppressed(effectiveOpen);
+            if (_inventoryOverlay != null)
+            {
+                _inventoryOverlay.SetOpen(effectiveOpen);
+                if (effectiveOpen)
+                {
+                    RefreshInventoryOverlay();
+                }
+            }
+        }
+
+        public ItemUseResult RequestUseRaidItem(
+            string itemId,
+            string instanceId = null,
+            bool fromSecureContainer = false,
+            bool completeImmediately = false)
+        {
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid || _survival == null)
+            {
+                return new ItemUseResult(false, false, itemId, "Nur im laufenden Raid nutzbar.");
+            }
+
+            PlayerCombatState combat = _combatBridge != null ? _combatBridge.CombatState : null;
+            ItemUseResult result = _survival.TryUseItem(_session, combat, _infection, itemId, instanceId, fromSecureContainer, completeImmediately);
+            if (!string.IsNullOrEmpty(result.FeedbackDe))
+            {
+                ShowToast(result.FeedbackDe, 2.5f);
+                _inventoryOverlay?.SetFeedback(result.FeedbackDe);
+            }
+
+            RefreshRaidHud();
+            RefreshInventoryOverlay();
+            return result;
+        }
+
+        public bool RequestRotateRaidItem(bool inSecureContainer, string instanceId)
+        {
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return false;
+            }
+
+            bool rotated = _session.TryRotateRaidItem(inSecureContainer, instanceId);
+            _inventoryOverlay?.SetFeedback(rotated ? "Gegenstand gedreht." : "Kein Platz zum Drehen an dieser Position.");
+            RefreshInventoryOverlay();
+            return rotated;
+        }
+
+        public bool RequestMoveRaidItem(bool inSecureContainer, string instanceId, int targetX, int targetY, bool targetRotated)
+        {
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return false;
+            }
+
+            bool moved = _session.TryMoveRaidItem(inSecureContainer, instanceId, targetX, targetY, targetRotated);
+            if (!moved)
+            {
+                _inventoryOverlay?.SetFeedback("Zielzellen sind belegt oder außerhalb des Rasters.");
+            }
+            else
+            {
+                _inventoryOverlay?.SetFeedback(string.Empty);
+            }
+
+            RefreshInventoryOverlay();
+            return moved;
+        }
+
+        public bool RequestTransferRaidItem(
+            string instanceId,
+            bool fromSecureContainer,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null)
+        {
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return false;
+            }
+
+            bool moved = _session.TryTransferRaidItem(instanceId, fromSecureContainer, targetX, targetY, targetRotated);
+            string destName = fromSecureContainer ? "Rucksack" : "Secure Container";
+            _inventoryOverlay?.SetFeedback(moved
+                ? $"In {destName} verschoben."
+                : $"Kein freier Platz im {destName}.");
+            RefreshRaidHud();
+            RefreshInventoryOverlay();
+            return moved;
+        }
+
+        public bool RequestDropRaidItem(string instanceId, bool fromSecureContainer)
+        {
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return false;
+            }
+
+            if (!_session.TryDropRaidItem(instanceId, fromSecureContainer, out GridItemPlacement dropped))
+            {
+                return false;
+            }
+
+            string name = _session.Config.GetDisplayName(dropped.ItemId);
+            if (_combatBridge != null && string.Equals(dropped.ItemId, _session.Config.AmmoItemId, StringComparison.Ordinal))
+            {
+                _combatBridge.SyncReserveAmmoFromLoadout(_session.CurrentRaid, _session.Config.AmmoItemId);
+            }
+
+            if (_survival != null)
+            {
+                SurvivalTickResult r = _survival.Tick(0.0, _session, _combatBridge != null ? _combatBridge.CombatState : null, _infection);
+                _playerController?.SetMoveSpeedMultiplier(r.MoveSpeedMultiplier);
+            }
+
+            string msg = string.Format(CultureInfo.InvariantCulture, "Abgelegt: {0} x{1}", name, dropped.Quantity);
+            ShowToast(msg, 2.2f);
+            _inventoryOverlay?.SetFeedback(msg);
+            RefreshRaidHud();
+            RefreshInventoryOverlay();
+            return true;
         }
 
         public RaidTimerUpdateResult TickExtractionAndRaidTimer(double deltaSeconds)
@@ -550,27 +770,60 @@ namespace ZSE.Game.Runtime
         private void HandleInteractionInput()
         {
             Keyboard kb = Keyboard.current;
-            if (kb != null)
+            if (kb == null)
             {
-                if (kb.eKey.wasPressedThisFrame)
+                return;
+            }
+
+            if (kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame)
+            {
+                ToggleInventoryOverlay();
+                return;
+            }
+
+            bool invOpen = _inventoryOverlay != null && _inventoryOverlay.IsOpen;
+            if (invOpen)
+            {
+                if (kb.escapeKey.wasPressedThisFrame)
                 {
-                    TryLootNearestContainer();
+                    SetInventoryOverlayOpen(false);
+                }
+                else if (kb.rKey.wasPressedThisFrame)
+                {
+                    _inventoryOverlay.TriggerRotateSelected();
                 }
 
-                if (kb.hKey.wasPressedThisFrame)
-                {
-                    RequestUseAntidote();
-                }
+                return;
+            }
 
-                if (kb.fKey.wasPressedThisFrame)
-                {
-                    RequestToggleFlashlight();
-                }
+            if (kb.eKey.wasPressedThisFrame)
+            {
+                TryLootNearestContainer();
+            }
 
-                if (kb.nKey.wasPressedThisFrame)
-                {
-                    RequestToggleTimeOfDay();
-                }
+            if (kb.hKey.wasPressedThisFrame)
+            {
+                RequestUseAntidote();
+            }
+
+            if (kb.bKey.wasPressedThisFrame && _session != null)
+            {
+                RequestUseRaidItem(_session.Config.BandageItemId);
+            }
+
+            if (kb.vKey.wasPressedThisFrame && _session != null)
+            {
+                RequestUseRaidItem(_session.Config.MedkitItemId);
+            }
+
+            if (kb.fKey.wasPressedThisFrame)
+            {
+                RequestToggleFlashlight();
+            }
+
+            if (kb.nKey.wasPressedThisFrame)
+            {
+                RequestToggleTimeOfDay();
             }
         }
 
@@ -694,6 +947,12 @@ namespace ZSE.Game.Runtime
         private void HandleToggleTimeOfDayRequested() => RequestToggleTimeOfDay();
         private void HandleUseAntidoteRequested() => RequestUseAntidote();
         private void HandleTargetKilled() => RecordKill();
+        private void HandleInventoryCloseRequested() => SetInventoryOverlayOpen(false);
+        private void HandleInventoryUseItemRequested(string itemId, string instanceId, bool fromSecure) => RequestUseRaidItem(itemId, instanceId, fromSecure);
+        private void HandleInventoryRotateItemRequested(bool inSecure, string instanceId) => RequestRotateRaidItem(inSecure, instanceId);
+        private void HandleInventoryMoveItemRequested(bool inSecure, string instanceId, int x, int y, bool rot) => RequestMoveRaidItem(inSecure, instanceId, x, y, rot);
+        private void HandleInventoryTransferItemRequested(string instanceId, bool fromSecure, int? x, int? y, bool? rot) => RequestTransferRaidItem(instanceId, fromSecure, x, y, rot);
+        private void HandleInventoryDropItemRequested(string instanceId, bool fromSecure) => RequestDropRaidItem(instanceId, fromSecure);
 
         private void HandleAttackResolved(AttackAttemptResult result, bool hitTarget, bool killedTarget)
         {
@@ -779,6 +1038,25 @@ namespace ZSE.Game.Runtime
                     RefreshRaidHud();
                 }
             }
+
+            if (!inRaid)
+            {
+                SetInventoryOverlayOpen(false);
+            }
+        }
+
+        private void RefreshInventoryOverlay()
+        {
+            if (_inventoryOverlay == null || !_inventoryOverlay.IsOpen || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return;
+            }
+
+            _inventoryOverlay.ApplyState(
+                _session,
+                _combatBridge != null ? _combatBridge.CombatState : null,
+                _infection,
+                _survival);
         }
 
         private void RefreshRaidHud()
@@ -823,6 +1101,30 @@ namespace ZSE.Game.Runtime
             if (_atmosphere != null)
             {
                 _raidHud.SetAtmosphereStatus(_atmosphere.IsNight, _atmosphere.IsFlashlightOn, _atmosphere.BatteryPercent);
+            }
+
+            if (_survival != null)
+            {
+                string useTitle = _survival.IsUsingItem
+                    ? _session.Config.GetDisplayName(_survival.UsingItemId)
+                    : string.Empty;
+                _raidHud.SetSurvivalStatus(
+                    _survival.HungerPercent,
+                    _survival.HungerLevel,
+                    _survival.ThirstPercent,
+                    _survival.ThirstLevel,
+                    _survival.BleedStacks,
+                    _survival.CurrentCarryWeightKg,
+                    _survival.WeightLevel,
+                    _survival.IsUsingItem,
+                    useTitle,
+                    _survival.UseProgress01,
+                    _survival.UseRemainingSeconds);
+            }
+
+            if (_inventoryOverlay != null && _inventoryOverlay.IsOpen)
+            {
+                RefreshInventoryOverlay();
             }
 
             if (_combatBridge != null)

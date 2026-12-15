@@ -141,5 +141,24 @@ namespace ZSE.Game.Runtime
                 return SectorCatalogConfig.Default();
             }
         }
+
+        public static SurvivalConfig LoadSurvival(TextAsset configAsset)
+        {
+            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
+            {
+                return SurvivalConfig.Default();
+            }
+
+            try
+            {
+                SurvivalConfigData data = JsonUtility.FromJson<SurvivalConfigData>(configAsset.text);
+                return data != null ? SurvivalConfig.FromData(data) : SurvivalConfig.Default();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to parse survival.json; using defaults. {ex.Message}");
+                return SurvivalConfig.Default();
+            }
+        }
     }
 }

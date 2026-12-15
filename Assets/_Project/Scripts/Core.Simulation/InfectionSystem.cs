@@ -199,6 +199,22 @@ namespace ZSE.Core.Simulation
             return true;
         }
 
+        /// <summary>
+        /// Completes an antidote cure when the item stack was already consumed by the survival/grid system.
+        /// </summary>
+        public bool ForceCureFromExternalConsumption()
+        {
+            if (!IsInfected)
+            {
+                return false;
+            }
+
+            Stage = InfectionStage.Clean;
+            RemainingSeconds = 0.0;
+            AntidotesUsed++;
+            return true;
+        }
+
         private void UpdateStageFromRemaining()
         {
             if (RemainingSeconds <= 0.0)

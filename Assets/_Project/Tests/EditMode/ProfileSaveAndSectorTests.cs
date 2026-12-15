@@ -40,7 +40,7 @@ namespace ZSE.Tests.EditMode
             Assert.That(first.BunkerMedbayLevel, Is.EqualTo(1));
             Assert.That(first.BunkerGarageLevel, Is.EqualTo(0));
             Assert.That(first.CrewCount, Is.EqualTo(1));
-            Assert.That(first.Stash.Count, Is.EqualTo(5));
+            Assert.That(first.Stash.Count, Is.EqualTo(8));
 
             // Duplicate-safe naming and IDs
             Assert.That(second.DisplayName, Is.EqualTo("Philipp 2"));
@@ -360,7 +360,7 @@ namespace ZSE.Tests.EditMode
             HubRaidSession session2 = reloadedAfterExtract.ApplyProfileToSession(reloadedProfile, config);
             Assert.That(session2.Profile.IsInfectedInHub, Is.True);
             Assert.That(session2.Profile.Stash.GetCount("loot_electronics"), Is.EqualTo(2));
-            Assert.That(session2.Profile.Stash.GetCount("loot_med_kit"), Is.EqualTo(1));
+            Assert.That(session2.Profile.Stash.GetCount("loot_med_kit"), Is.EqualTo(2));
             Assert.That(session2.TryStartRaid(loadout1), Is.False, "Infected hydrated profile must block raid start.");
 
             // Pay treatment in hub -> unlocks raid
@@ -399,8 +399,8 @@ namespace ZSE.Tests.EditMode
             Assert.That(session3.Profile.Stash.GetCount("gun_pistol_9mm"), Is.EqualTo(1));
             Assert.That(session3.Profile.Stash.GetCount("ammo_9mm"), Is.EqualTo(24));
             Assert.That(session3.Profile.Stash.GetCount("med_antidote"), Is.EqualTo(1));     // saved via secure container
-            Assert.That(session3.Profile.Stash.GetCount("loot_med_kit"), Is.EqualTo(2));     // 1 from raid 1 + 1 saved via secure container
-            Assert.That(session3.Profile.Stash.GetCount("loot_canned_food"), Is.EqualTo(2)); // 3 found in raid 2 lost!
+            Assert.That(session3.Profile.Stash.GetCount("loot_med_kit"), Is.EqualTo(3));     // 1 starting + 1 from raid 1 + 1 saved via secure container
+            Assert.That(session3.Profile.Stash.GetCount("loot_canned_food"), Is.EqualTo(1)); // 1 brought in default loadout + 3 found in raid 2 lost; 1 untouched in stash!
             Assert.That(session3.Profile.Stash.GetCount("loot_electronics"), Is.EqualTo(2)); // untouched from raid 1
         }
 

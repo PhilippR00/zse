@@ -141,6 +141,7 @@
 }
 
 .bar-track {
+    position: relative;
     height: 10px;
     background-color: var(--zse-surface-track);
     border-top-left-radius: 2px;
@@ -148,6 +149,191 @@
     border-bottom-left-radius: 2px;
     border-bottom-right-radius: 2px;
     overflow: hidden;
+}
+
+.bar-cap-lock {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background-color: rgba(199, 56, 43, 0.52);
+    border-left-width: 2px;
+    border-left-color: #FF8E84;
+}
+
+.bleeding-badge {
+    flex-direction: row;
+    align-items: center;
+    background-color: rgba(199, 56, 43, 0.88);
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-top-color: #FF8E84;
+    border-bottom-color: #FF8E84;
+    border-left-color: #FF8E84;
+    border-right-color: #FF8E84;
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+    border-bottom-left-radius: 3px;
+    border-bottom-right-radius: 3px;
+    padding-left: 8px;
+    padding-right: 8px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    margin-bottom: 8px;
+}
+
+.bleeding-drop-dot {
+    width: 8px;
+    height: 8px;
+    background-color: #FFF0EE;
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+    border-bottom-left-radius: 4px;
+    border-bottom-right-radius: 4px;
+    margin-right: 7px;
+}
+
+.bleeding-badge-text {
+    color: #FFFFFF;
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+}
+
+.survival-needs-row {
+    flex-direction: row;
+    margin-bottom: 8px;
+}
+
+.need-mini-col {
+    flex-grow: 1;
+}
+
+.need-mini-col-left {
+    margin-right: 10px;
+}
+
+.hud-caption-mini {
+    color: var(--zse-text-secondary);
+    font-size: 10px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+}
+
+.hud-mini-value {
+    color: var(--zse-text-primary);
+    font-size: 11px;
+    -unity-font-style: bold;
+}
+
+.hud-mini-warn {
+    color: #F4C75C;
+}
+
+.hud-mini-crit {
+    color: #FF7B70;
+}
+
+.bar-track-mini {
+    height: 6px;
+    background-color: var(--zse-surface-track);
+    border-top-left-radius: 2px;
+    border-top-right-radius: 2px;
+    border-bottom-left-radius: 2px;
+    border-bottom-right-radius: 2px;
+    overflow: hidden;
+}
+
+.bar-fill-hunger {
+    background-color: #C79A4A;
+}
+
+.bar-fill-thirst {
+    background-color: #4E93B8;
+}
+
+.bar-fill-need-warn {
+    background-color: var(--zse-accent-amber);
+}
+
+.bar-fill-need-crit {
+    background-color: var(--zse-accent-red);
+}
+
+.weight-strip-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+    padding-top: 6px;
+    border-top-width: 1px;
+    border-top-color: rgba(141, 142, 136, 0.24);
+}
+
+.weight-strip-value {
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    -unity-font-style: bold;
+}
+
+.weight-strip-heavy {
+    color: #F4C75C;
+}
+
+.weight-strip-overweight {
+    color: #FF7B70;
+}
+
+.weight-strip-hint {
+    color: var(--zse-accent-amber);
+    font-size: 10px;
+    -unity-font-style: bold;
+}
+
+.item-use-card {
+    min-width: 260px;
+    background-color: var(--zse-surface-dark);
+    border-top-width: 2px;
+    border-bottom-width: 1px;
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-top-color: var(--zse-accent-moss);
+    border-bottom-color: var(--zse-border-subtle);
+    border-left-color: var(--zse-border-subtle);
+    border-right-color: var(--zse-border-subtle);
+    border-top-left-radius: var(--zse-radius);
+    border-top-right-radius: var(--zse-radius);
+    border-bottom-left-radius: var(--zse-radius);
+    border-bottom-right-radius: var(--zse-radius);
+    padding-left: 14px;
+    padding-right: 14px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+    margin-bottom: 8px;
+}
+
+.item-use-title {
+    color: #A7DC9F;
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+    margin-bottom: 5px;
+    -unity-text-align: middle-center;
+}
+
+.item-use-countdown {
+    color: var(--zse-text-primary);
+    font-size: 12px;
+    -unity-font-style: bold;
+    margin-top: 4px;
+    -unity-text-align: middle-center;
+}
+
+.bar-fill-use {
+    background-color: var(--zse-accent-moss);
 }
 
 .bar-fill {

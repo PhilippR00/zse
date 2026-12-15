@@ -53,6 +53,9 @@ namespace ZSE.Game.Runtime
         [SerializeField] private Texture2D iconAmmoTexture;
         [SerializeField] private Texture2D iconAntidoteTexture;
         [SerializeField] private Texture2D iconMedkitTexture;
+        [SerializeField] private Texture2D iconBandageTexture;
+        [SerializeField] private Texture2D iconFoodTexture;
+        [SerializeField] private Texture2D iconWaterTexture;
         [SerializeField] private Texture2D iconScrapTexture;
 
         private PanelRenderer _panelRenderer;
@@ -123,8 +126,13 @@ namespace ZSE.Game.Runtime
         private readonly Dictionary<StashFilterCategory, Button> _stashFilterButtons = new Dictionary<StashFilterCategory, Button>(5);
         private readonly Dictionary<StashFilterCategory, Action> _stashFilterHandlers = new Dictionary<StashFilterCategory, Action>(5);
         private VisualElement _stashList;
+        private VisualElement _hubStashGridFrame;
         private Label _stashCapacityValue;
         private VisualElement _stashCapacityFill;
+        private VisualElement _hubBackpackGridFrame;
+        private Label _hubBackpackCellsValue;
+        private VisualElement _hubSecureGridFrame;
+        private Label _hubSecureCellsValue;
         private VisualElement _slotMelee;
         private VisualElement _slotMeleeIcon;
         private Label _slotMeleeValue;
@@ -213,6 +221,10 @@ namespace ZSE.Game.Runtime
         private bool _takeFirearm = true;
         private int _ammoCount = 24;
         private bool _secureAntidote = true;
+        private int _bandageCount = 1;
+        private int _medkitCount = 0;
+        private int _foodCount = 1;
+        private int _waterCount = 1;
         private RaidTimeOfDayPreset _timeOfDayPreset = RaidTimeOfDayPreset.LateAutumnDay;
         private string _profileFeedbackMessage = "Profil auswählen oder neuen Namen eingeben.";
         private bool _profileFeedbackIsWarning;
@@ -311,9 +323,25 @@ namespace ZSE.Game.Runtime
             RenderStashList();
         }
 
+        public void SetAdditionalSurvivalIcons(Texture2D bandageIcon, Texture2D foodIcon, Texture2D waterIcon)
+        {
+            iconBandageTexture = bandageIcon;
+            iconFoodTexture = foodIcon;
+            iconWaterTexture = waterIcon;
+            RenderLoadoutView();
+        }
+
         public LoadoutSelection GetSelectedLoadout()
         {
-            return new LoadoutSelection(_takeMelee, _takeFirearm, _ammoCount, _secureAntidote);
+            return new LoadoutSelection(
+                _takeMelee,
+                _takeFirearm,
+                _ammoCount,
+                _secureAntidote,
+                _bandageCount,
+                _medkitCount,
+                _foodCount,
+                _waterCount);
         }
 
         public void SetSelectedLoadout(LoadoutSelection selection, bool notify = false)
@@ -322,6 +350,10 @@ namespace ZSE.Game.Runtime
             _takeFirearm = selection.TakeFirearm;
             _ammoCount = Math.Max(0, selection.AmmoCount);
             _secureAntidote = selection.PutAntidoteInSecureContainer;
+            _bandageCount = Math.Max(0, selection.BandageCount);
+            _medkitCount = Math.Max(0, selection.MedkitCount);
+            _foodCount = Math.Max(0, selection.FoodCount);
+            _waterCount = Math.Max(0, selection.WaterCount);
             ClampLoadoutToStash();
             Render();
 
@@ -452,6 +484,10 @@ namespace ZSE.Game.Runtime
             _takeFirearm = def.TakeFirearm;
             _ammoCount = def.AmmoCount;
             _secureAntidote = def.PutAntidoteInSecureContainer;
+            _bandageCount = def.BandageCount;
+            _medkitCount = def.MedkitCount;
+            _foodCount = def.FoodCount;
+            _waterCount = def.WaterCount;
             _timeOfDayPreset = profile.PreferredTimeOfDay;
             _selectedSectorId = profile.SelectedSectorId;
             ApplyState(catalog, session, SectorCatalogConfig.Default(), hubTreatmentCostCredits: 200);
@@ -554,8 +590,13 @@ namespace ZSE.Game.Runtime
             RegisterFilterButton(StashFilterCategory.Meds, "stash-filter-meds");
             RegisterFilterButton(StashFilterCategory.Loot, "stash-filter-loot");
             _stashList = Root.Q("stash-list");
+            _hubStashGridFrame = Root.Q("hub-stash-grid-frame");
             _stashCapacityValue = Root.Q<Label>("stash-capacity-value");
             _stashCapacityFill = Root.Q("stash-capacity-fill");
+            _hubBackpackGridFrame = Root.Q("hub-backpack-grid-frame");
+            _hubBackpackCellsValue = Root.Q<Label>("hub-backpack-cells-value");
+            _hubSecureGridFrame = Root.Q("hub-secure-grid-frame");
+            _hubSecureCellsValue = Root.Q<Label>("hub-secure-cells-value");
             _slotMelee = Root.Q("slot-melee");
             _slotMeleeIcon = Root.Q("slot-melee-icon");
             _slotMeleeValue = Root.Q<Label>("slot-melee-value");
@@ -965,6 +1006,10 @@ namespace ZSE.Game.Runtime
 
             int maxAmmo = Math.Min(cfg.MaxAmmoPerRaid, stash.GetCount(cfg.AmmoItemId));
             _ammoCount = Math.Clamp(_ammoCount, 0, maxAmmo);
+            _bandageCount = Math.Clamp(_bandageCount, 0, stash.GetCount(cfg.BandageItemId));
+            _medkitCount = Math.Clamp(_medkitCount, 0, stash.GetCount(cfg.MedkitItemId));
+            _foodCount = Math.Clamp(_foodCount, 0, stash.GetCount(cfg.FoodItemId));
+            _waterCount = Math.Clamp(_waterCount, 0, stash.GetCount(cfg.WaterItemId));
         }
 
         private SectorDeployCheck EvaluateCurrentSectorDeployment()
@@ -1554,16 +1599,14 @@ namespace ZSE.Game.Runtime
             UpdatePaperDollSlot(_slotMelee, _slotMeleeValue, meleeEquipped, "Brechstange", "Leer");
             UpdatePaperDollSlot(_slotFirearm, _slotFirearmValue, firearmEquipped, "9mm Pistole", "Leer");
 
-            float totalWeightKg = 4.2f
-                + (meleeEquipped ? 1.8f : 0f)
-                + (firearmEquipped ? 1.2f : 0f)
-                + (_ammoCount * 0.015f)
-                + (_secureAntidote && hasAntidote ? 0.35f : 0f);
+            float totalWeightKg = cfg.ComputeLoadoutPreviewWeightKg(GetSelectedLoadout(), profile);
 
             if (_statWeightValue != null)
             {
                 _statWeightValue.text = string.Format(CultureInfo.InvariantCulture, "{0:0.0} kg", totalWeightKg);
             }
+
+            RenderLoadoutPreviewGrids(cfg);
 
             if (_statNoiseValue != null)
             {
@@ -1654,10 +1697,14 @@ namespace ZSE.Game.Runtime
                 nameLabel.AddToClassList("stash-item-name");
 
                 int unitValue = hasDef ? def.ValueCredits : 0;
+                string dimText = hasDef ? string.Format(CultureInfo.InvariantCulture, "{0}×{1}", def.GridWidth, def.GridHeight) : "1×1";
+                float stackWeight = hasDef ? def.WeightKg * stack.Quantity : 0.25f * stack.Quantity;
                 var metaLabel = new Label(string.Format(
                     CultureInfo.InvariantCulture,
-                    "{0} · {1} CR",
+                    "{0} · {1} · {2:0.0} kg · {3} CR",
                     GetCategoryGermanLabel(stack.ItemId, cat),
+                    dimText,
+                    stackWeight,
                     unitValue));
                 metaLabel.AddToClassList("stash-item-meta");
 
@@ -1685,16 +1732,124 @@ namespace ZSE.Game.Runtime
                 _loadoutStashSummary.text = string.Format(CultureInfo.InvariantCulture, "{0} POSTEN", allItems.Count);
             }
 
-            int clampedCells = Math.Clamp(totalCellsUsed, 0, StashGridTotalCells);
+            int totalGridCells = _session != null ? _session.Profile.StashGrid.TotalCells : StashGridTotalCells;
+            int usedGridCells = _session != null ? _session.Profile.StashGrid.UsedCells : totalCellsUsed;
+            int clampedCells = Math.Clamp(usedGridCells, 0, totalGridCells);
             if (_stashCapacityValue != null)
             {
-                _stashCapacityValue.text = string.Format(CultureInfo.InvariantCulture, "{0} / {1}", clampedCells, StashGridTotalCells);
+                _stashCapacityValue.text = string.Format(CultureInfo.InvariantCulture, "{0} / {1}", clampedCells, totalGridCells);
             }
 
             if (_stashCapacityFill != null)
             {
-                float pct = (clampedCells / (float)StashGridTotalCells) * 100f;
+                float pct = (clampedCells / (float)Math.Max(1, totalGridCells)) * 100f;
                 _stashCapacityFill.style.width = Length.Percent(Math.Clamp(pct, 4f, 100f));
+            }
+
+            if (_session != null)
+            {
+                _session.Profile.ReconcileStashGridWithLegacyContainer();
+                RenderMiniGridPreview(_hubStashGridFrame, _session.Profile.StashGrid, cfg, cellSizePx: 26, maxRowsToDisplay: 4);
+            }
+        }
+
+        private void RenderLoadoutPreviewGrids(ItemsAndLoadoutsConfig cfg)
+        {
+            if (_session == null)
+            {
+                return;
+            }
+
+            _session.BuildLoadoutPreviewGrids(GetSelectedLoadout(), out InventoryGrid bpGrid, out InventoryGrid secGrid);
+
+            if (_hubBackpackCellsValue != null)
+            {
+                _hubBackpackCellsValue.text = string.Format(CultureInfo.InvariantCulture, "{0} / {1}", bpGrid.UsedCells, bpGrid.TotalCells);
+            }
+
+            if (_hubSecureCellsValue != null)
+            {
+                _hubSecureCellsValue.text = string.Format(CultureInfo.InvariantCulture, "{0} / {1}", secGrid.UsedCells, secGrid.TotalCells);
+            }
+
+            RenderMiniGridPreview(_hubBackpackGridFrame, bpGrid, cfg, cellSizePx: 22, maxRowsToDisplay: bpGrid.Height);
+            RenderMiniGridPreview(_hubSecureGridFrame, secGrid, cfg, cellSizePx: 30, maxRowsToDisplay: secGrid.Height);
+        }
+
+        private void RenderMiniGridPreview(
+            VisualElement frame,
+            InventoryGrid grid,
+            ItemsAndLoadoutsConfig cfg,
+            int cellSizePx,
+            int maxRowsToDisplay)
+        {
+            if (frame == null || grid == null)
+            {
+                return;
+            }
+
+            int visibleRows = Math.Clamp(maxRowsToDisplay, 1, grid.Height);
+            frame.style.width = grid.Width * cellSizePx;
+            frame.style.height = visibleRows * cellSizePx;
+            frame.Clear();
+
+            for (int y = 0; y < visibleRows; y++)
+            {
+                for (int x = 0; x < grid.Width; x++)
+                {
+                    var cell = new VisualElement();
+                    cell.AddToClassList("hub-mini-cell");
+                    cell.pickingMode = PickingMode.Ignore;
+                    cell.style.left = x * cellSizePx;
+                    cell.style.top = y * cellSizePx;
+                    cell.style.width = cellSizePx;
+                    cell.style.height = cellSizePx;
+                    frame.Add(cell);
+                }
+            }
+
+            IReadOnlyList<GridItemPlacement> placements = grid.Placements;
+            for (int i = 0; i < placements.Count; i++)
+            {
+                GridItemPlacement p = placements[i];
+                if (p.Y >= visibleRows)
+                {
+                    continue;
+                }
+
+                int drawH = Math.Min(p.Height, visibleRows - p.Y);
+                bool hasDef = cfg.TryGetItem(p.ItemId, out ItemDefinition def);
+                ItemCategory cat = hasDef ? def.Category : ItemCategory.Loot;
+
+                var tile = new VisualElement();
+                tile.AddToClassList("hub-mini-tile");
+                if (cat == ItemCategory.Medical) tile.AddToClassList("hub-mini-tile-med");
+                else if (cat == ItemCategory.Antidote) tile.AddToClassList("hub-mini-tile-antidote");
+                else if (cat == ItemCategory.Consumable) tile.AddToClassList("hub-mini-tile-consumable");
+                else if (cat == ItemCategory.Ammo) tile.AddToClassList("hub-mini-tile-ammo");
+
+                tile.style.left = (p.X * cellSizePx) + 1;
+                tile.style.top = (p.Y * cellSizePx) + 1;
+                tile.style.width = (p.Width * cellSizePx) - 2;
+                tile.style.height = (drawH * cellSizePx) - 2;
+
+                var icon = new VisualElement();
+                icon.AddToClassList("hub-mini-tile-icon");
+                Texture2D tex = ResolveItemIcon(p.ItemId, cat);
+                if (tex != null)
+                {
+                    icon.style.backgroundImage = new StyleBackground(tex);
+                }
+                tile.Add(icon);
+
+                if (p.Quantity > 1)
+                {
+                    var qty = new Label(string.Format(CultureInfo.InvariantCulture, "x{0}", p.Quantity));
+                    qty.AddToClassList("hub-mini-tile-qty");
+                    tile.Add(qty);
+                }
+
+                frame.Add(tile);
             }
         }
 
@@ -1908,7 +2063,10 @@ namespace ZSE.Game.Runtime
             if (string.Equals(itemId, "gun_pistol_9mm", StringComparison.Ordinal)) return iconPistolTexture;
             if (string.Equals(itemId, "ammo_9mm", StringComparison.Ordinal)) return iconAmmoTexture;
             if (string.Equals(itemId, "med_antidote", StringComparison.Ordinal)) return iconAntidoteTexture;
+            if (string.Equals(itemId, "med_bandage", StringComparison.Ordinal)) return iconBandageTexture != null ? iconBandageTexture : iconMedkitTexture;
             if (string.Equals(itemId, "loot_med_kit", StringComparison.Ordinal)) return iconMedkitTexture;
+            if (string.Equals(itemId, "loot_canned_food", StringComparison.Ordinal)) return iconFoodTexture != null ? iconFoodTexture : iconScrapTexture;
+            if (string.Equals(itemId, "loot_water_bottle", StringComparison.Ordinal)) return iconWaterTexture != null ? iconWaterTexture : iconScrapTexture;
 
             return category switch
             {
@@ -1916,6 +2074,8 @@ namespace ZSE.Game.Runtime
                 ItemCategory.Firearm => iconPistolTexture,
                 ItemCategory.Ammo => iconAmmoTexture,
                 ItemCategory.Antidote => iconAntidoteTexture,
+                ItemCategory.Medical => iconMedkitTexture,
+                ItemCategory.Consumable => iconFoodTexture != null ? iconFoodTexture : iconScrapTexture,
                 _ => iconScrapTexture
             };
         }
@@ -1923,7 +2083,9 @@ namespace ZSE.Game.Runtime
         private static bool IsMedicalItem(string itemId, ItemCategory category)
         {
             return category == ItemCategory.Antidote ||
-                   string.Equals(itemId, "loot_med_kit", StringComparison.Ordinal);
+                   category == ItemCategory.Medical ||
+                   string.Equals(itemId, "loot_med_kit", StringComparison.Ordinal) ||
+                   string.Equals(itemId, "med_bandage", StringComparison.Ordinal);
         }
 
         private static bool MatchesStashFilter(string itemId, ItemCategory category, StashFilterCategory filter)
@@ -1935,7 +2097,7 @@ namespace ZSE.Game.Runtime
                 StashFilterCategory.Weapons => category == ItemCategory.MeleeWeapon || category == ItemCategory.Firearm,
                 StashFilterCategory.Ammo => category == ItemCategory.Ammo,
                 StashFilterCategory.Meds => isMed,
-                StashFilterCategory.Loot => category == ItemCategory.Loot && !isMed,
+                StashFilterCategory.Loot => (category == ItemCategory.Loot || category == ItemCategory.Consumable) && !isMed,
                 _ => true
             };
         }
@@ -1981,6 +2143,8 @@ namespace ZSE.Game.Runtime
                 ItemCategory.Firearm => "Schusswaffe",
                 ItemCategory.Ammo => "Munition",
                 ItemCategory.Antidote => "Medizin / Antivirus",
+                ItemCategory.Medical => "Feldmedizin",
+                ItemCategory.Consumable => "Proviant",
                 _ => "Versorgung / Loot"
             };
         }

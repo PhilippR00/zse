@@ -207,13 +207,17 @@ namespace ZSE.Core.Simulation
 
         public CombatAndNoiseConfig Config { get; }
         public int MaxHp => Config.PlayerMaxHp;
+        public int EffectiveMaxHp { get; private set; }
         public int CurrentHp { get; private set; }
         public bool IsDead => CurrentHp <= 0;
 
         public float MaxMoveStamina => Config.PlayerMaxMoveStamina;
+        public float EffectiveMaxMoveStamina { get; private set; }
         public float CurrentMoveStamina { get; private set; }
         public float MaxCombatStamina => Config.PlayerMaxCombatStamina;
+        public float EffectiveMaxCombatStamina { get; private set; }
         public float CurrentCombatStamina { get; private set; }
+        public float SprintStaminaCostMultiplier { get; private set; } = 1.0f;
         public bool IsSprinting { get; private set; }
 
         public bool HasMeleeWeapon { get; private set; }
@@ -241,6 +245,10 @@ namespace ZSE.Core.Simulation
 
         public void ResetForRaid(bool hasMelee, bool hasFirearm, int totalAmmo)
         {
+            EffectiveMaxHp = Config.PlayerMaxHp;
+            EffectiveMaxMoveStamina = Config.PlayerMaxMoveStamina;
+            EffectiveMaxCombatStamina = Config.PlayerMaxCombatStamina;
+            SprintStaminaCostMultiplier = 1.0f;
             CurrentHp = Config.PlayerMaxHp;
             CurrentMoveStamina = Config.PlayerMaxMoveStamina;
             CurrentCombatStamina = Config.PlayerMaxCombatStamina;
@@ -379,13 +387,14 @@ namespace ZSE.Core.Simulation
                 }
             }
 
-            // 1) Movement / Leg Stamina (Sprint)
+            // 1) Movement / Leg Stamina (Sprint — affected by carry weight multiplier; Combat/Arm stamina stays independent)
             bool canSprint = isMoving && wantsSprint &&
                              (_wasSprinting ? CurrentMoveStamina > 0.01f : CurrentMoveStamina >= Config.SprintMinStaminaToStart);
 
             if (canSprint)
             {
-                CurrentMoveStamina = Math.Max(0f, CurrentMoveStamina - (Config.SprintStaminaPerSecond * dt));
+                float drainRate = Config.SprintStaminaPerSecond * Math.Max(0.1f, SprintStaminaCostMultiplier);
+                CurrentMoveStamina = Math.Max(0f, CurrentMoveStamina - (drainRate * dt));
                 _moveStaminaRegenDelayRemaining = Config.MoveStaminaRegenDelaySeconds;
                 IsSprinting = CurrentMoveStamina > 0.01f;
                 _wasSprinting = IsSprinting;
@@ -396,16 +405,16 @@ namespace ZSE.Core.Simulation
                 _wasSprinting = false;
                 CurrentMoveStamina = RegeneratePool(
                     CurrentMoveStamina,
-                    Config.PlayerMaxMoveStamina,
+                    EffectiveMaxMoveStamina,
                     Config.MoveStaminaRegenPerSecond,
                     dt,
                     ref _moveStaminaRegenDelayRemaining);
             }
 
-            // 2) Combat / Arm Stamina (independent regeneration)
+            // 2) Combat / Arm Stamina (independent regeneration, unaffected by carry weight)
             CurrentCombatStamina = RegeneratePool(
                 CurrentCombatStamina,
-                Config.PlayerMaxCombatStamina,
+                EffectiveMaxCombatStamina,
                 Config.CombatStaminaRegenPerSecond,
                 dt,
                 ref _combatStaminaRegenDelayRemaining);
@@ -575,7 +584,38 @@ namespace ZSE.Core.Simulation
                 return;
             }
 
-            CurrentHp = Math.Min(Config.PlayerMaxHp, CurrentHp + amount);
+            CurrentHp = Math.Min(EffectiveMaxHp, CurrentHp + amount);
+        }
+
+        /// <summary>
+        /// Applies deterministic survival caps (Hunger/Infection Max-HP cap, Thirst/Infection Max-Stamina cap)
+        /// and carry-weight leg-stamina sprint drain multiplier. Clamps live pools to the effective caps.
+        /// </summary>
+        public void ApplySurvivalModifiers(
+            int effectiveMaxHp,
+            float effectiveMaxMoveStamina,
+            float effectiveMaxCombatStamina,
+            float sprintStaminaCostMultiplier)
+        {
+            EffectiveMaxHp = Math.Clamp(effectiveMaxHp, 1, Config.PlayerMaxHp);
+            EffectiveMaxMoveStamina = Math.Clamp(effectiveMaxMoveStamina, 1f, Config.PlayerMaxMoveStamina);
+            EffectiveMaxCombatStamina = Math.Clamp(effectiveMaxCombatStamina, 1f, Config.PlayerMaxCombatStamina);
+            SprintStaminaCostMultiplier = Math.Max(0.5f, sprintStaminaCostMultiplier);
+
+            if (!IsDead && CurrentHp > EffectiveMaxHp)
+            {
+                CurrentHp = EffectiveMaxHp;
+            }
+
+            if (CurrentMoveStamina > EffectiveMaxMoveStamina)
+            {
+                CurrentMoveStamina = EffectiveMaxMoveStamina;
+            }
+
+            if (CurrentCombatStamina > EffectiveMaxCombatStamina)
+            {
+                CurrentCombatStamina = EffectiveMaxCombatStamina;
+            }
         }
 
         private static float RegeneratePool(

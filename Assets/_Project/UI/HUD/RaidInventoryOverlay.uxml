@@ -1,0 +1,143 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="RaidInventoryOverlay.uss" />
+    <ui:VisualElement name="raid-inventory-backdrop" class="inv-backdrop hidden">
+        <ui:VisualElement name="raid-inventory-modal" class="inv-modal">
+
+            <!-- HEADER -->
+            <ui:VisualElement class="inv-header">
+                <ui:VisualElement class="inv-header-left">
+                    <ui:Label text="FELD-INVENTAR · TETRIS-RASTER" class="inv-eyebrow" />
+                    <ui:Label text="AUSRÜSTUNG &amp; SURVIVAL-STATUS" class="inv-title" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="inv-header-right">
+                    <ui:Label name="inv-weight-pill" text="9.0 kg · NORMAL" class="inv-pill inv-pill-normal" />
+                    <ui:Label name="inv-use-pill" text="" class="inv-pill inv-pill-use hidden" />
+                    <ui:Button name="inv-btn-close" text="SCHLIESSEN [TAB]" class="inv-close-btn" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- BODY: 3 COLUMNS (Backpack Grid | Secure Container + Survival | Inspector + Actions) -->
+            <ui:VisualElement class="inv-body">
+
+                <!-- COLUMN 1: BACKPACK 6x5 -->
+                <ui:VisualElement name="inv-backpack-panel" class="inv-panel inv-col-backpack">
+                    <ui:VisualElement class="inv-panel-header">
+                        <ui:VisualElement>
+                            <ui:Label text="TRAGBAR · VERLUST BEI TOD" class="inv-panel-eyebrow" />
+                            <ui:Label text="RUCKSACK (6×5)" class="inv-panel-title" />
+                        </ui:VisualElement>
+                        <ui:Label name="inv-backpack-cells" text="0 / 30 ZELLEN" class="inv-meta-badge" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement name="inv-backpack-grid-frame" class="inv-grid-frame">
+                        <ui:VisualElement name="inv-backpack-cells-layer" class="inv-grid-cells-layer" />
+                        <ui:VisualElement name="inv-backpack-items-layer" class="inv-grid-items-layer" picking-mode="Ignore" />
+                    </ui:VisualElement>
+
+                    <ui:Label name="inv-grid-hint" text="Klick: Auswählen · Klick auf leere Zelle: Verschieben · [R]: Drehen" class="inv-grid-hint" />
+                </ui:VisualElement>
+
+                <!-- COLUMN 2: SECURE CONTAINER 2x2 + SURVIVAL VITALS -->
+                <ui:VisualElement name="inv-middle-col" class="inv-col-middle">
+
+                    <!-- SECURE CONTAINER -->
+                    <ui:VisualElement name="inv-secure-panel" class="inv-panel inv-secure-panel">
+                        <ui:VisualElement class="inv-panel-header">
+                            <ui:VisualElement>
+                                <ui:Label text="GESCHÜTZT · BLEIBT BEI TOD" class="inv-panel-eyebrow inv-eyebrow-secure" />
+                                <ui:Label text="SECURE CONTAINER (2×2)" class="inv-panel-title" />
+                            </ui:VisualElement>
+                            <ui:Label name="inv-secure-cells" text="1 / 4 ZELLEN" class="inv-meta-badge inv-meta-secure" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="inv-secure-grid-center">
+                            <ui:VisualElement name="inv-secure-grid-frame" class="inv-grid-frame inv-grid-frame-secure">
+                                <ui:VisualElement name="inv-secure-cells-layer" class="inv-grid-cells-layer" />
+                                <ui:VisualElement name="inv-secure-items-layer" class="inv-grid-items-layer" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <!-- SURVIVAL STATUS CARD -->
+                    <ui:VisualElement name="inv-survival-panel" class="inv-panel inv-survival-panel">
+                        <ui:Label text="KÖRPERSTATUS &amp; BELASTUNG" class="inv-panel-eyebrow" />
+
+                        <ui:VisualElement class="inv-stat-row">
+                            <ui:Label text="GESUNDHEIT" class="inv-stat-label" />
+                            <ui:Label name="inv-stat-hp" text="100 / 100" class="inv-stat-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="inv-stat-row">
+                            <ui:Label text="HUNGER" class="inv-stat-label" />
+                            <ui:Label name="inv-stat-hunger" text="100%" class="inv-stat-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="inv-stat-row">
+                            <ui:Label text="DURST" class="inv-stat-label" />
+                            <ui:Label name="inv-stat-thirst" text="100%" class="inv-stat-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="inv-stat-row">
+                            <ui:Label text="BLUTUNG" class="inv-stat-label" />
+                            <ui:Label name="inv-stat-bleed" text="KEINE" class="inv-stat-value inv-val-ok" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="inv-stat-row">
+                            <ui:Label text="INFEKTION" class="inv-stat-label" />
+                            <ui:Label name="inv-stat-infection" text="SAUBER" class="inv-stat-value inv-val-ok" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="inv-stat-row inv-stat-row-last">
+                            <ui:Label text="TRAGEGEWICHT" class="inv-stat-label" />
+                            <ui:Label name="inv-stat-encumbrance" text="Sprint ×1.00 · Tempo 100%" class="inv-stat-value" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                </ui:VisualElement>
+
+                <!-- COLUMN 3: ITEM INSPECTOR & ACTIONS -->
+                <ui:VisualElement name="inv-inspector-panel" class="inv-panel inv-col-inspector">
+                    <ui:Label text="GEGENSTAND-DETAILS" class="inv-panel-eyebrow" />
+
+                    <ui:VisualElement class="inv-inspect-hero">
+                        <ui:VisualElement name="inv-inspect-icon" class="inv-inspect-icon" />
+                        <ui:VisualElement class="inv-inspect-heading">
+                            <ui:Label name="inv-inspect-name" text="Kein Gegenstand gewählt" class="inv-inspect-name" />
+                            <ui:Label name="inv-inspect-category" text="Wähle ein Item im Raster" class="inv-inspect-category" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="inv-inspect-metrics">
+                        <ui:VisualElement class="inv-metric-box">
+                            <ui:Label text="GRÖSSE" class="inv-metric-caption" />
+                            <ui:Label name="inv-inspect-size" text="—" class="inv-metric-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="inv-metric-box">
+                            <ui:Label text="GEWICHT" class="inv-metric-caption" />
+                            <ui:Label name="inv-inspect-weight" text="—" class="inv-metric-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="inv-metric-box inv-metric-box-last">
+                            <ui:Label text="WERT" class="inv-metric-caption" />
+                            <ui:Label name="inv-inspect-value" text="—" class="inv-metric-value" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:Label name="inv-inspect-description" text="Klicke auf einen Gegenstand im Rucksack oder Secure Container, um ihn zu benutzen, zu drehen, zu verschieben oder abzulegen." class="inv-inspect-description" />
+                    <ui:Label name="inv-inspect-effect" text="" class="inv-inspect-effect hidden" />
+
+                    <ui:VisualElement class="inv-flex-spacer" />
+
+                    <ui:Label name="inv-feedback-label" text="" class="inv-feedback-label hidden" />
+
+                    <!-- ACTION BUTTONS -->
+                    <ui:VisualElement class="inv-actions-stack">
+                        <ui:Button name="inv-btn-use" text="BENUTZEN" class="inv-action-btn inv-action-primary" />
+                        <ui:VisualElement class="inv-actions-row">
+                            <ui:Button name="inv-btn-rotate" text="DREHEN [R]" class="inv-action-btn inv-action-half" />
+                            <ui:Button name="inv-btn-transfer" text="→ SECURE" class="inv-action-btn inv-action-half inv-action-half-last" />
+                        </ui:VisualElement>
+                        <ui:Button name="inv-btn-drop" text="ABLEGEN / DROPPEN" class="inv-action-btn inv-action-danger" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+            </ui:VisualElement>
+
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

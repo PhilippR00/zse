@@ -81,7 +81,7 @@ namespace ZSE.Tests.EditMode
             Assert.That(session.Profile.Stash.GetCount("ammo_9mm"), Is.EqualTo(42));
             Assert.That(session.Profile.Stash.GetCount("med_antidote"), Is.EqualTo(1));
             Assert.That(session.Profile.Stash.GetCount("loot_electronics"), Is.EqualTo(2));
-            Assert.That(session.Profile.Stash.GetCount("loot_med_kit"), Is.EqualTo(1));
+            Assert.That(session.Profile.Stash.GetCount("loot_med_kit"), Is.EqualTo(2));
 
             Assert.That(session.ReturnToHub(), Is.True);
             Assert.That(session.Phase, Is.EqualTo(GameLoopPhase.Hub));
@@ -120,7 +120,7 @@ namespace ZSE.Tests.EditMode
 
             // Secure container items returned safely to stash!
             Assert.That(session.Profile.Stash.GetCount("med_antidote"), Is.EqualTo(1));
-            Assert.That(session.Profile.Stash.GetCount("loot_med_kit"), Is.EqualTo(1));
+            Assert.That(session.Profile.Stash.GetCount("loot_med_kit"), Is.EqualTo(2));
             Assert.That(session.LastSummary.SavedBySecureContainer.Count, Is.EqualTo(2));
             Assert.That(session.LastSummary.LostOnDeath.Count, Is.EqualTo(4));
 

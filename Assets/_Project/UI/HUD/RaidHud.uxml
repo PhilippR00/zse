@@ -2,7 +2,7 @@
     <ui:Style src="RaidHud.uss" />
     <ui:VisualElement name="raid-hud-root" class="raid-hud-root hidden" picking-mode="Ignore">
 
-        <!-- TOP BAR: Raid timer, Infection alert, Extraction progress, Controls -->
+        <!-- TOP BAR: Raid timer, Infection alert, Extraction progress, Active Use, Controls -->
         <ui:VisualElement class="top-row" picking-mode="Ignore">
             <ui:VisualElement name="raid-timer-card" class="hud-card compact-card" picking-mode="Ignore">
                 <ui:Label text="RAID-ZEIT" class="hud-caption" />
@@ -25,15 +25,23 @@
                     <ui:Label name="extraction-countdown-value" text="6.0s" class="extraction-countdown" />
                 </ui:VisualElement>
 
+                <ui:VisualElement name="item-use-card" class="item-use-card hidden" picking-mode="Ignore">
+                    <ui:Label name="item-use-title" text="ANWENDUNG LÄUFT" class="item-use-title" />
+                    <ui:VisualElement name="item-use-bar-track" class="bar-track">
+                        <ui:VisualElement name="item-use-bar-fill" class="bar-fill bar-fill-use" />
+                    </ui:VisualElement>
+                    <ui:Label name="item-use-countdown" text="2.0s" class="item-use-countdown" />
+                </ui:VisualElement>
+
                 <ui:Label name="interaction-prompt-value" text="" class="interaction-prompt hidden" />
             </ui:VisualElement>
 
             <ui:VisualElement name="controls-card" class="hud-card controls-card" picking-mode="Ignore">
                 <ui:Label text="STEUERUNG" class="hud-caption" />
                 <ui:Label text="WASD Laufen · SHIFT Sprint · Maus Zielen" class="control-line" />
-                <ui:Label text="1 Nahkampf · 2 Pistole · R Laden" class="control-line" />
-                <ui:Label text="LMB Angriff · E Looten · H Heilung · ESC Maus" class="control-line" />
-                <ui:Label text="F Taschenlampe · N Tag/Nacht wechseln" class="control-line" />
+                <ui:Label text="1 Nahkampf · 2 Pistole · R Laden · LMB Angriff" class="control-line" />
+                <ui:Label text="TAB / I Inventar · E Looten · B Verband · V Medkit" class="control-line" />
+                <ui:Label text="H Gegenmittel · F Lampe · N Tag/Nacht · ESC Maus" class="control-line" />
                 <ui:Label name="antidote-status-value" text="Gegenmittel: 1 (Secure)" class="control-line control-accent" />
                 <ui:Label name="flashlight-status-value" text="TAG · [F] Lampe AUS (100%)" class="control-line control-lamp" />
             </ui:VisualElement>
@@ -52,9 +60,14 @@
             <ui:Label name="melee-range-badge" text="NAHKAMPF-TREFFERBEREICH" class="melee-range-badge hidden" picking-mode="Ignore" />
         </ui:VisualElement>
 
-        <!-- BOTTOM BAR: Vitals & Noise (Left) + Weapon & Ammo (Right) -->
+        <!-- BOTTOM BAR: Vitals & Survival (Left) + Weapon & Ammo (Right) -->
         <ui:VisualElement class="bottom-row" picking-mode="Ignore">
             <ui:VisualElement name="vitals-card" class="hud-card vitals-card" picking-mode="Ignore">
+                <ui:VisualElement name="bleeding-alert-badge" class="bleeding-badge hidden" picking-mode="Ignore">
+                    <ui:VisualElement class="bleeding-drop-dot" picking-mode="Ignore" />
+                    <ui:Label name="bleeding-alert-text" text="BLUTUNG · [B] VERBAND" class="bleeding-badge-text" />
+                </ui:VisualElement>
+
                 <ui:VisualElement class="bar-group">
                     <ui:VisualElement class="bar-label-row">
                         <ui:Label text="GESUNDHEIT" class="hud-caption" />
@@ -62,6 +75,7 @@
                     </ui:VisualElement>
                     <ui:VisualElement name="hp-bar-track" class="bar-track">
                         <ui:VisualElement name="hp-bar-fill" class="bar-fill bar-fill-hp" />
+                        <ui:VisualElement name="hp-bar-cap-lock" class="bar-cap-lock hidden" />
                     </ui:VisualElement>
                 </ui:VisualElement>
 
@@ -72,6 +86,7 @@
                     </ui:VisualElement>
                     <ui:VisualElement name="move-stamina-bar-track" class="bar-track">
                         <ui:VisualElement name="move-stamina-bar-fill" class="bar-fill bar-fill-stamina" />
+                        <ui:VisualElement name="move-stamina-bar-cap-lock" class="bar-cap-lock hidden" />
                     </ui:VisualElement>
                 </ui:VisualElement>
 
@@ -82,6 +97,30 @@
                     </ui:VisualElement>
                     <ui:VisualElement name="combat-stamina-bar-track" class="bar-track">
                         <ui:VisualElement name="combat-stamina-bar-fill" class="bar-fill bar-fill-combat-stamina" />
+                        <ui:VisualElement name="combat-stamina-bar-cap-lock" class="bar-cap-lock hidden" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- COMPACT SURVIVAL ROW: HUNGER & DURST -->
+                <ui:VisualElement name="survival-needs-row" class="survival-needs-row" picking-mode="Ignore">
+                    <ui:VisualElement class="need-mini-col need-mini-col-left">
+                        <ui:VisualElement class="bar-label-row">
+                            <ui:Label text="HUNGER" class="hud-caption-mini" />
+                            <ui:Label name="hunger-value" text="100%" class="hud-mini-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="hunger-bar-track" class="bar-track-mini">
+                            <ui:VisualElement name="hunger-bar-fill" class="bar-fill bar-fill-hunger" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="need-mini-col">
+                        <ui:VisualElement class="bar-label-row">
+                            <ui:Label text="DURST" class="hud-caption-mini" />
+                            <ui:Label name="thirst-value" text="100%" class="hud-mini-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="thirst-bar-track" class="bar-track-mini">
+                            <ui:VisualElement name="thirst-bar-fill" class="bar-fill bar-fill-thirst" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
 
@@ -93,6 +132,11 @@
                     <ui:VisualElement name="noise-bar-track" class="bar-track">
                         <ui:VisualElement name="noise-bar-fill" class="bar-fill bar-fill-noise" />
                     </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="weight-strip-row" picking-mode="Ignore">
+                    <ui:Label name="weight-status-value" text="GEWICHT: 9.0 kg · NORMAL" class="weight-strip-value" />
+                    <ui:Label name="inventory-hint-value" text="[TAB] RUCKSACK" class="weight-strip-hint" />
                 </ui:VisualElement>
             </ui:VisualElement>
 

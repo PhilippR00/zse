@@ -53,6 +53,36 @@ namespace ZSE.Game.Runtime
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
+        public readonly NetworkVariable<int> PlayerEffectiveMaxHp = new NetworkVariable<int>(
+            100,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        public readonly NetworkVariable<float> PlayerHunger = new NetworkVariable<float>(
+            100f,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        public readonly NetworkVariable<float> PlayerThirst = new NetworkVariable<float>(
+            100f,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        public readonly NetworkVariable<int> PlayerBleedStacks = new NetworkVariable<int>(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        public readonly NetworkVariable<float> PlayerWeightKg = new NetworkVariable<float>(
+            0f,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        public readonly NetworkVariable<bool> PlayerUsingItem = new NetworkVariable<bool>(
+            false,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
         private void Awake()
         {
             if (_coordinator == null)
@@ -120,6 +150,21 @@ namespace ZSE.Game.Runtime
 
             int kills = _coordinator.CurrentRaidKills;
             if (RaidKills.Value != kills) RaidKills.Value = kills;
+
+            int effMaxHp = _coordinator.CombatBridge != null && _coordinator.CombatBridge.CombatState != null
+                ? _coordinator.CombatBridge.CombatState.EffectiveMaxHp
+                : 100;
+            if (PlayerEffectiveMaxHp.Value != effMaxHp) PlayerEffectiveMaxHp.Value = effMaxHp;
+
+            PlayerSurvivalState survival = _coordinator.Survival;
+            if (survival != null)
+            {
+                if (Mathf.Abs(PlayerHunger.Value - survival.Hunger) > 0.2f) PlayerHunger.Value = survival.Hunger;
+                if (Mathf.Abs(PlayerThirst.Value - survival.Thirst) > 0.2f) PlayerThirst.Value = survival.Thirst;
+                if (PlayerBleedStacks.Value != survival.BleedStacks) PlayerBleedStacks.Value = survival.BleedStacks;
+                if (Mathf.Abs(PlayerWeightKg.Value - survival.CurrentCarryWeightKg) > 0.05f) PlayerWeightKg.Value = survival.CurrentCarryWeightKg;
+                if (PlayerUsingItem.Value != survival.IsUsingItem) PlayerUsingItem.Value = survival.IsUsingItem;
+            }
         }
     }
 }

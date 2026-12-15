@@ -278,12 +278,13 @@
                             <ui:VisualElement name="stash-list" class="stash-list" />
                         </ui:ScrollView>
 
-                        <!-- Tetris Grid Capacity Strip -->
-                        <ui:VisualElement class="stash-capacity-box">
+                        <!-- Compact Stash Tetris Grid Preview -->
+                        <ui:VisualElement name="stash-grid-preview-box" class="hub-grid-preview-box">
                             <ui:VisualElement class="capacity-header-row">
-                                <ui:Label text="TETRIS-RASTER · 10×12 ZELLEN" class="micro-label" />
+                                <ui:Label text="STASH-RASTER · VORSCHAU (10×12)" class="micro-label" />
                                 <ui:Label name="stash-capacity-value" text="18 / 120" class="capacity-value" />
                             </ui:VisualElement>
+                            <ui:VisualElement name="hub-stash-grid-frame" class="hub-mini-grid-frame" />
                             <ui:VisualElement class="progress-track">
                                 <ui:VisualElement name="stash-capacity-fill" class="progress-fill progress-fill-amber" />
                             </ui:VisualElement>
@@ -429,10 +430,29 @@
                             </ui:VisualElement>
                         </ui:VisualElement>
 
-                        <!-- Hardcore Rule Box -->
-                        <ui:VisualElement class="hardcore-callout">
-                            <ui:Label text="HARDCORE-RISIKO" class="hardcore-title" />
-                            <ui:Label text="Bei Tod verlierst du mitgeführte Waffen, Munition und normalen Raid-Loot. Nur Stash, Secure Container und XP sind sicher." class="hardcore-text" />
+                        <!-- Raid Backpack & Secure Container Tetris Grid Preview -->
+                        <ui:VisualElement name="hub-loadout-grids-row" class="hub-loadout-grids-row">
+                            <ui:VisualElement class="hub-grid-preview-card hub-grid-preview-card-bp">
+                                <ui:VisualElement class="capacity-header-row">
+                                    <ui:Label text="RUCKSACK (6×5)" class="micro-label" />
+                                    <ui:Label name="hub-backpack-cells-value" text="0 / 30" class="capacity-value" />
+                                </ui:VisualElement>
+                                <ui:VisualElement name="hub-backpack-grid-frame" class="hub-mini-grid-frame" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="hub-grid-preview-card hub-grid-preview-card-secure">
+                                <ui:VisualElement class="capacity-header-row">
+                                    <ui:Label text="SECURE (2×2)" class="micro-label secure-title" />
+                                    <ui:Label name="hub-secure-cells-value" text="1 / 4" class="capacity-value" />
+                                </ui:VisualElement>
+                                <ui:VisualElement name="hub-secure-grid-frame" class="hub-mini-grid-frame hub-mini-grid-secure" />
+                                <ui:Label text="Bleibt bei Tod erhalten" class="hub-grid-micro-hint" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Compact Hardcore Rule Strip -->
+                        <ui:VisualElement class="hardcore-callout hardcore-callout-compact">
+                            <ui:Label text="HARDCORE: Nur Stash, Secure Container &amp; XP bleiben bei Tod erhalten." class="hardcore-text" />
                         </ui:VisualElement>
 
                         <ui:VisualElement class="flex-spacer" />

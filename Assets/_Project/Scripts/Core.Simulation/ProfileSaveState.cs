@@ -11,7 +11,7 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public sealed class ProfileSaveRecord
     {
-        public const int CurrentSchemaVersion = 1;
+        public const int CurrentSchemaVersion = 2;
         public const string DefaultSectorId = "sector_01_lindenstrasse";
 
         public string ProfileId { get; set; } = string.Empty;
@@ -26,8 +26,15 @@ namespace ZSE.Core.Simulation
         public int RaidsDied { get; set; }
         public bool IsInfectedInHub { get; set; }
         public int SecureContainerCapacity { get; set; } = 2;
+        public int BackpackGridWidth { get; set; } = 6;
+        public int BackpackGridHeight { get; set; } = 5;
+        public int SecureGridWidth { get; set; } = 2;
+        public int SecureGridHeight { get; set; } = 2;
+        public int StashGridWidth { get; set; } = 10;
+        public int StashGridHeight { get; set; } = 12;
         public List<ItemStack> Stash { get; set; } = new List<ItemStack>();
-        public LoadoutSelection LastLoadout { get; set; } = new LoadoutSelection(true, true, 24, true);
+        public List<GridPlacementSaveData> StashGridPlacements { get; set; } = new List<GridPlacementSaveData>();
+        public LoadoutSelection LastLoadout { get; set; } = new LoadoutSelection(true, true, 24, true, 1, 0, 1, 1);
         public string SelectedSectorId { get; set; } = DefaultSectorId;
         public RaidTimeOfDayPreset PreferredTimeOfDay { get; set; } = RaidTimeOfDayPreset.LateAutumnDay;
         public bool VehicleUnlocked { get; set; }
@@ -58,6 +65,15 @@ namespace ZSE.Core.Simulation
                 }
             }
 
+            var gridCopy = new List<GridPlacementSaveData>(StashGridPlacements != null ? StashGridPlacements.Count : 0);
+            if (StashGridPlacements != null)
+            {
+                for (int i = 0; i < StashGridPlacements.Count; i++)
+                {
+                    gridCopy.Add(StashGridPlacements[i]);
+                }
+            }
+
             return new ProfileSaveRecord
             {
                 ProfileId = ProfileId ?? string.Empty,
@@ -72,7 +88,14 @@ namespace ZSE.Core.Simulation
                 RaidsDied = Math.Max(0, RaidsDied),
                 IsInfectedInHub = IsInfectedInHub,
                 SecureContainerCapacity = Math.Max(1, SecureContainerCapacity),
+                BackpackGridWidth = Math.Max(2, BackpackGridWidth),
+                BackpackGridHeight = Math.Max(2, BackpackGridHeight),
+                SecureGridWidth = Math.Max(1, SecureGridWidth),
+                SecureGridHeight = Math.Max(1, SecureGridHeight),
+                StashGridWidth = Math.Max(4, StashGridWidth),
+                StashGridHeight = Math.Max(4, StashGridHeight),
                 Stash = stashCopy,
+                StashGridPlacements = gridCopy,
                 LastLoadout = LastLoadout,
                 SelectedSectorId = string.IsNullOrWhiteSpace(SelectedSectorId) ? DefaultSectorId : SelectedSectorId.Trim(),
                 PreferredTimeOfDay = PreferredTimeOfDay,
@@ -135,10 +158,12 @@ namespace ZSE.Core.Simulation
             string isoNow = FormatUtcTimestamp(utcNow);
 
             var stashContainer = new InventoryContainer();
+            var stashGrid = new InventoryGrid(effectiveConfig.StashGridWidth, effectiveConfig.StashGridHeight);
             for (int i = 0; i < effectiveConfig.StartingStash.Count; i++)
             {
                 ItemStack stack = effectiveConfig.StartingStash[i];
                 stashContainer.TryAdd(stack.ItemId, stack.Quantity);
+                stashGrid.TryAutoAdd(stack.ItemId, stack.Quantity, effectiveConfig);
             }
 
             var record = new ProfileSaveRecord
@@ -155,7 +180,14 @@ namespace ZSE.Core.Simulation
                 RaidsDied = 0,
                 IsInfectedInHub = false,
                 SecureContainerCapacity = effectiveConfig.SecureContainerCapacity,
+                BackpackGridWidth = effectiveConfig.BackpackGridWidth,
+                BackpackGridHeight = effectiveConfig.BackpackGridHeight,
+                SecureGridWidth = effectiveConfig.SecureGridWidth,
+                SecureGridHeight = effectiveConfig.SecureGridHeight,
+                StashGridWidth = effectiveConfig.StashGridWidth,
+                StashGridHeight = effectiveConfig.StashGridHeight,
                 Stash = stashContainer.ToSortedList(),
+                StashGridPlacements = stashGrid.ExportPlacements(),
                 LastLoadout = effectiveConfig.CreateDefaultLoadoutSelection(),
                 SelectedSectorId = ProfileSaveRecord.DefaultSectorId,
                 PreferredTimeOfDay = RaidTimeOfDayPreset.LateAutumnDay,
@@ -236,6 +268,8 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
+            session.Profile.ReconcileStashGridWithLegacyContainer();
+            target.SchemaVersion = ProfileSaveRecord.CurrentSchemaVersion;
             target.Credits = Math.Max(0, session.Profile.Credits);
             target.Xp = Math.Max(0, session.Profile.Xp);
             target.RaidsCompleted = Math.Max(0, session.Profile.RaidsCompleted);
@@ -243,7 +277,14 @@ namespace ZSE.Core.Simulation
             target.RaidsDied = Math.Max(0, session.Profile.RaidsDied);
             target.IsInfectedInHub = session.Profile.IsInfectedInHub;
             target.SecureContainerCapacity = Math.Max(1, session.Profile.SecureContainerCapacity);
+            target.BackpackGridWidth = Math.Max(2, session.Profile.BackpackGridWidth);
+            target.BackpackGridHeight = Math.Max(2, session.Profile.BackpackGridHeight);
+            target.SecureGridWidth = Math.Max(1, session.Profile.SecureGridWidth);
+            target.SecureGridHeight = Math.Max(1, session.Profile.SecureGridHeight);
+            target.StashGridWidth = Math.Max(4, session.Profile.StashGrid.Width);
+            target.StashGridHeight = Math.Max(4, session.Profile.StashGrid.Height);
             target.Stash = session.Profile.Stash.ToSortedList();
+            target.StashGridPlacements = session.Profile.StashGrid.ExportPlacements();
             target.LastLoadout = loadout;
             if (!string.IsNullOrWhiteSpace(sectorId))
             {
@@ -619,8 +660,14 @@ namespace ZSE.Core.Simulation
             SimpleJsonCodec.WriteIntProperty(sb, "raidsDied", Math.Max(0, record.RaidsDied), childIndent, true);
             SimpleJsonCodec.WriteBoolProperty(sb, "isInfectedInHub", record.IsInfectedInHub, childIndent, true);
             SimpleJsonCodec.WriteIntProperty(sb, "secureContainerCapacity", Math.Max(1, record.SecureContainerCapacity), childIndent, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "backpackGridWidth", Math.Max(2, record.BackpackGridWidth), childIndent, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "backpackGridHeight", Math.Max(2, record.BackpackGridHeight), childIndent, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "secureGridWidth", Math.Max(1, record.SecureGridWidth), childIndent, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "secureGridHeight", Math.Max(1, record.SecureGridHeight), childIndent, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "stashGridWidth", Math.Max(4, record.StashGridWidth), childIndent, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "stashGridHeight", Math.Max(4, record.StashGridHeight), childIndent, true);
 
-            // Deterministic sorted stash
+            // Deterministic sorted stash (v1 compatible aggregate)
             var sortedStash = BuildSortedStash(record.Stash);
             SimpleJsonCodec.WriteIndent(sb, childIndent);
             sb.Append("\"stash\": [");
@@ -648,13 +695,52 @@ namespace ZSE.Core.Simulation
 
             sb.Append("],\n");
 
+            // Deterministic 2D stash grid placements (v2)
+            var sortedPlacements = BuildSortedPlacements(record.StashGridPlacements);
+            SimpleJsonCodec.WriteIndent(sb, childIndent);
+            sb.Append("\"stashGridPlacements\": [");
+            if (sortedPlacements.Count > 0)
+            {
+                sb.Append('\n');
+                for (int i = 0; i < sortedPlacements.Count; i++)
+                {
+                    GridPlacementSaveData p = sortedPlacements[i];
+                    SimpleJsonCodec.WriteIndent(sb, childIndent + 1);
+                    sb.Append("{\"itemId\": \"");
+                    SimpleJsonCodec.AppendEscaped(sb, p.ItemId);
+                    sb.Append("\", \"quantity\": ");
+                    sb.Append(p.Quantity.ToString(CultureInfo.InvariantCulture));
+                    sb.Append(", \"x\": ");
+                    sb.Append(p.X.ToString(CultureInfo.InvariantCulture));
+                    sb.Append(", \"y\": ");
+                    sb.Append(p.Y.ToString(CultureInfo.InvariantCulture));
+                    sb.Append(", \"rotated\": ");
+                    sb.Append(p.IsRotated ? "true" : "false");
+                    sb.Append('}');
+                    if (i < sortedPlacements.Count - 1)
+                    {
+                        sb.Append(',');
+                    }
+
+                    sb.Append('\n');
+                }
+
+                SimpleJsonCodec.WriteIndent(sb, childIndent);
+            }
+
+            sb.Append("],\n");
+
             // Loadout
             SimpleJsonCodec.WriteIndent(sb, childIndent);
             sb.Append("\"lastLoadout\": {\n");
             SimpleJsonCodec.WriteBoolProperty(sb, "takeMelee", record.LastLoadout.TakeMelee, childIndent + 1, true);
             SimpleJsonCodec.WriteBoolProperty(sb, "takeFirearm", record.LastLoadout.TakeFirearm, childIndent + 1, true);
             SimpleJsonCodec.WriteIntProperty(sb, "ammoCount", Math.Max(0, record.LastLoadout.AmmoCount), childIndent + 1, true);
-            SimpleJsonCodec.WriteBoolProperty(sb, "putAntidoteInSecureContainer", record.LastLoadout.PutAntidoteInSecureContainer, childIndent + 1, false);
+            SimpleJsonCodec.WriteBoolProperty(sb, "putAntidoteInSecureContainer", record.LastLoadout.PutAntidoteInSecureContainer, childIndent + 1, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "bandageCount", Math.Max(0, record.LastLoadout.BandageCount), childIndent + 1, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "medkitCount", Math.Max(0, record.LastLoadout.MedkitCount), childIndent + 1, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "foodCount", Math.Max(0, record.LastLoadout.FoodCount), childIndent + 1, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "waterCount", Math.Max(0, record.LastLoadout.WaterCount), childIndent + 1, false);
             SimpleJsonCodec.WriteIndent(sb, childIndent);
             sb.Append("},\n");
 
@@ -690,6 +776,33 @@ namespace ZSE.Core.Simulation
             return container.ToSortedList();
         }
 
+        private static List<GridPlacementSaveData> BuildSortedPlacements(List<GridPlacementSaveData> placements)
+        {
+            var list = new List<GridPlacementSaveData>();
+            if (placements != null)
+            {
+                for (int i = 0; i < placements.Count; i++)
+                {
+                    GridPlacementSaveData p = placements[i];
+                    if (!string.IsNullOrWhiteSpace(p.ItemId) && p.Quantity > 0)
+                    {
+                        list.Add(p);
+                    }
+                }
+            }
+
+            list.Sort((a, b) =>
+            {
+                int cy = a.Y.CompareTo(b.Y);
+                if (cy != 0) return cy;
+                int cx = a.X.CompareTo(b.X);
+                if (cx != 0) return cx;
+                return string.Compare(a.ItemId, b.ItemId, StringComparison.Ordinal);
+            });
+
+            return list;
+        }
+
         private static bool TryParseProfileObject(Dictionary<string, object> obj, out ProfileSaveRecord record, out string error)
         {
             record = null;
@@ -719,6 +832,12 @@ namespace ZSE.Core.Simulation
             int raidsDied = SimpleJsonCodec.TryGetInt(obj, "raidsDied", out int parsedDied) ? Math.Max(0, parsedDied) : 0;
             bool isInfected = SimpleJsonCodec.TryGetBool(obj, "isInfectedInHub", out bool parsedInfected) && parsedInfected;
             int secureCap = SimpleJsonCodec.TryGetInt(obj, "secureContainerCapacity", out int parsedSecureCap) ? Math.Max(1, parsedSecureCap) : 2;
+            int backpackW = SimpleJsonCodec.TryGetInt(obj, "backpackGridWidth", out int parsedBpW) ? Math.Max(2, parsedBpW) : 6;
+            int backpackH = SimpleJsonCodec.TryGetInt(obj, "backpackGridHeight", out int parsedBpH) ? Math.Max(2, parsedBpH) : 5;
+            int secureW = SimpleJsonCodec.TryGetInt(obj, "secureGridWidth", out int parsedSecW) ? Math.Max(1, parsedSecW) : 2;
+            int secureH = SimpleJsonCodec.TryGetInt(obj, "secureGridHeight", out int parsedSecH) ? Math.Max(1, parsedSecH) : 2;
+            int stashW = SimpleJsonCodec.TryGetInt(obj, "stashGridWidth", out int parsedStW) ? Math.Max(4, parsedStW) : 10;
+            int stashH = SimpleJsonCodec.TryGetInt(obj, "stashGridHeight", out int parsedStH) ? Math.Max(4, parsedStH) : 12;
 
             var stashContainer = new InventoryContainer();
             if (SimpleJsonCodec.TryGetArray(obj, "stash", out List<object> stashArray))
@@ -741,10 +860,33 @@ namespace ZSE.Core.Simulation
                 }
             }
 
+            var gridPlacements = new List<GridPlacementSaveData>();
+            if (SimpleJsonCodec.TryGetArray(obj, "stashGridPlacements", out List<object> placementsArray))
+            {
+                for (int i = 0; i < placementsArray.Count; i++)
+                {
+                    if (placementsArray[i] is Dictionary<string, object> pObj &&
+                        SimpleJsonCodec.TryGetString(pObj, "itemId", out string pItemId) &&
+                        !string.IsNullOrWhiteSpace(pItemId) &&
+                        SimpleJsonCodec.TryGetInt(pObj, "quantity", out int pQty) &&
+                        pQty > 0)
+                    {
+                        int px = SimpleJsonCodec.TryGetInt(pObj, "x", out int parsedX) ? Math.Max(0, parsedX) : 0;
+                        int py = SimpleJsonCodec.TryGetInt(pObj, "y", out int parsedY) ? Math.Max(0, parsedY) : 0;
+                        bool pRot = SimpleJsonCodec.TryGetBool(pObj, "rotated", out bool parsedRot) && parsedRot;
+                        gridPlacements.Add(new GridPlacementSaveData(pItemId.Trim(), pQty, px, py, pRot));
+                    }
+                }
+            }
+
             bool takeMelee = true;
             bool takeFirearm = true;
             int ammoCount = 24;
             bool secureAntidote = true;
+            int bandageCount = 0;
+            int medkitCount = 0;
+            int foodCount = 0;
+            int waterCount = 0;
             if (SimpleJsonCodec.TryGetObject(obj, "lastLoadout", out Dictionary<string, object> loadoutObj))
             {
                 if (SimpleJsonCodec.TryGetBool(loadoutObj, "takeMelee", out bool parsedMelee))
@@ -765,6 +907,26 @@ namespace ZSE.Core.Simulation
                 if (SimpleJsonCodec.TryGetBool(loadoutObj, "putAntidoteInSecureContainer", out bool parsedAntidote))
                 {
                     secureAntidote = parsedAntidote;
+                }
+
+                if (SimpleJsonCodec.TryGetInt(loadoutObj, "bandageCount", out int parsedBandage))
+                {
+                    bandageCount = Math.Max(0, parsedBandage);
+                }
+
+                if (SimpleJsonCodec.TryGetInt(loadoutObj, "medkitCount", out int parsedMedkit))
+                {
+                    medkitCount = Math.Max(0, parsedMedkit);
+                }
+
+                if (SimpleJsonCodec.TryGetInt(loadoutObj, "foodCount", out int parsedFood))
+                {
+                    foodCount = Math.Max(0, parsedFood);
+                }
+
+                if (SimpleJsonCodec.TryGetInt(loadoutObj, "waterCount", out int parsedWater))
+                {
+                    waterCount = Math.Max(0, parsedWater);
                 }
             }
 
@@ -811,8 +973,15 @@ namespace ZSE.Core.Simulation
                 RaidsDied = raidsDied,
                 IsInfectedInHub = isInfected,
                 SecureContainerCapacity = secureCap,
+                BackpackGridWidth = backpackW,
+                BackpackGridHeight = backpackH,
+                SecureGridWidth = secureW,
+                SecureGridHeight = secureH,
+                StashGridWidth = stashW,
+                StashGridHeight = stashH,
                 Stash = stashContainer.ToSortedList(),
-                LastLoadout = new LoadoutSelection(takeMelee, takeFirearm, ammoCount, secureAntidote),
+                StashGridPlacements = gridPlacements,
+                LastLoadout = new LoadoutSelection(takeMelee, takeFirearm, ammoCount, secureAntidote, bandageCount, medkitCount, foodCount, waterCount),
                 SelectedSectorId = selectedSectorId,
                 PreferredTimeOfDay = timeOfDay,
                 VehicleUnlocked = vehicleUnlocked,
