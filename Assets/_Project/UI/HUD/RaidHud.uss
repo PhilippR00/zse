@@ -113,6 +113,12 @@
     margin-top: 6px;
 }
 
+.control-lamp {
+    color: var(--zse-accent-amber);
+    -unity-font-style: bold;
+    margin-top: 3px;
+}
+
 .bar-group {
     margin-bottom: 8px;
 }

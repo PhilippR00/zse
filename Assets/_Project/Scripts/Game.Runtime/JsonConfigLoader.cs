@@ -103,5 +103,24 @@ namespace ZSE.Game.Runtime
                 return ExtractionConfig.Default();
             }
         }
+
+        public static AtmosphereConfig LoadAtmosphere(TextAsset configAsset)
+        {
+            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
+            {
+                return AtmosphereConfig.Default();
+            }
+
+            try
+            {
+                AtmosphereConfigData data = JsonUtility.FromJson<AtmosphereConfigData>(configAsset.text);
+                return data != null ? AtmosphereConfig.FromData(data) : AtmosphereConfig.Default();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to parse atmosphere.json; using defaults. {ex.Message}");
+                return AtmosphereConfig.Default();
+            }
+        }
     }
 }

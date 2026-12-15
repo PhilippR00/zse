@@ -1,8 +1,8 @@
 :root {
-    --zse-bg-backdrop: rgba(16, 22, 28, 0.84);
-    --zse-surface-dark: rgba(22, 30, 38, 0.96);
-    --zse-surface-card: rgba(45, 50, 56, 0.92);
-    --zse-surface-elevated: rgba(56, 62, 70, 0.95);
+    --zse-bg-backdrop: rgba(12, 17, 22, 0.56);
+    --zse-surface-dark: rgba(20, 27, 34, 0.90);
+    --zse-surface-card: rgba(38, 43, 49, 0.88);
+    --zse-surface-elevated: rgba(52, 58, 66, 0.94);
     --zse-border-subtle: rgba(141, 142, 136, 0.35);
     --zse-accent-amber: #D9A426;
     --zse-accent-amber-dark: #A67B18;
@@ -347,6 +347,15 @@
     border-bottom-color: var(--zse-accent-moss-bright);
     border-left-color: var(--zse-accent-moss-bright);
     border-right-color: var(--zse-accent-moss-bright);
+}
+
+.toggle-night {
+    background-color: #1A2838;
+    color: #BFD7F0;
+    border-top-color: #5A82AD;
+    border-bottom-color: #5A82AD;
+    border-left-color: #5A82AD;
+    border-right-color: #5A82AD;
 }
 
 .stepper-group {

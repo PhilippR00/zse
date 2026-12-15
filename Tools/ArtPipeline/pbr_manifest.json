@@ -1,0 +1,133 @@
+{
+  "out_dir": "C:/Atlas/code/zse/Assets/_Project/Art/Textures",
+  "entries": [
+    {
+      "name": "T_KeyArt_Lindenstrasse",
+      "mode": "keyart",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/1a2a144c-b264-47d4-9919-bd4bdd3dff26/zse_lindenstrasse_sector_backdrop_1797345226946.jpg",
+      "size": [1920, 1080]
+    },
+    {
+      "name": "T_Sky_LateAutumnDusk",
+      "mode": "skybox",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/1a2a144c-b264-47d4-9919-bd4bdd3dff26/autumn_golden_hour_skybox_1797345214623.jpg",
+      "size": [2048, 1024]
+    },
+    {
+      "name": "T_Asphalt",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/1a2a144c-b264-47d4-9919-bd4bdd3dff26/suburban_road_asphalt_albedo_1797345215532.jpg",
+      "size": [1024, 1024],
+      "normal_strength": 3.2,
+      "ao_strength": 0.55,
+      "metallic": 0.0,
+      "smooth_min": 0.14,
+      "smooth_max": 0.44,
+      "invert_smooth": true
+    },
+    {
+      "name": "T_ClinkerBrick",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/1a2a144c-b264-47d4-9919-bd4bdd3dff26/clinker_brick_wall_albedo_v2_1797345228677.jpg",
+      "size": [1024, 1024],
+      "normal_strength": 4.0,
+      "ao_strength": 0.65,
+      "metallic": 0.0,
+      "smooth_min": 0.08,
+      "smooth_max": 0.28,
+      "seamless_blend": false
+    },
+    {
+      "name": "T_Plaster",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/1a2a144c-b264-47d4-9919-bd4bdd3dff26/german_stucco_plaster_albedo_1797345214353.jpg",
+      "size": [1024, 1024],
+      "normal_strength": 2.4,
+      "ao_strength": 0.45,
+      "metallic": 0.0,
+      "smooth_min": 0.06,
+      "smooth_max": 0.22
+    },
+    {
+      "name": "T_RoofSlate",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/1a2a144c-b264-47d4-9919-bd4bdd3dff26/roof_tiles_albedo_seamless_v2_1797345262564.jpg",
+      "size": [1024, 1024],
+      "normal_strength": 3.8,
+      "ao_strength": 0.65,
+      "metallic": 0.05,
+      "smooth_min": 0.16,
+      "smooth_max": 0.42,
+      "seamless_blend": false
+    },
+    {
+      "name": "T_Concrete",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/1a2a144c-b264-47d4-9919-bd4bdd3dff26/central_european_concrete_slabs_albedo_v2_1797345490812.jpg",
+      "size": [1024, 1024],
+      "normal_strength": 3.0,
+      "ao_strength": 0.55,
+      "metallic": 0.0,
+      "smooth_min": 0.10,
+      "smooth_max": 0.32,
+      "seamless_blend": false
+    },
+    {
+      "name": "T_Hedge",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/1a2a144c-b264-47d4-9919-bd4bdd3dff26/hedge_foliage_late_autumn_stylized_albedo_1797345265266.jpg",
+      "size": [1024, 1024],
+      "normal_strength": 3.6,
+      "ao_strength": 0.70,
+      "metallic": 0.0,
+      "smooth_min": 0.08,
+      "smooth_max": 0.24
+    },
+    {
+      "name": "T_MetalDark",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/1a2a144c-b264-47d4-9919-bd4bdd3dff26/weathered_gunmetal_steel_plate_albedo_1797345271168.jpg",
+      "size": [1024, 1024],
+      "normal_strength": 2.8,
+      "ao_strength": 0.50,
+      "metallic": 0.72,
+      "smooth_min": 0.28,
+      "smooth_max": 0.62,
+      "seamless_blend": false
+    },
+    {
+      "name": "T_WoodWeathered",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/1a2a144c-b264-47d4-9919-bd4bdd3dff26/weathered_timber_planks_albedo_1797345443753.jpg",
+      "size": [1024, 1024],
+      "normal_strength": 3.4,
+      "ao_strength": 0.60,
+      "metallic": 0.0,
+      "smooth_min": 0.08,
+      "smooth_max": 0.26,
+      "seamless_blend": false
+    },
+    {
+      "name": "T_SignApotheke",
+      "mode": "sign",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/1a2a144c-b264-47d4-9919-bd4bdd3dff26/linden_apotheke_sign_texture_1797345254907.jpg",
+      "size": [1024, 512],
+      "normal_strength": 1.6,
+      "ao_strength": 0.30,
+      "metallic": 0.25,
+      "smooth_min": 0.25,
+      "smooth_max": 0.55
+    },
+    {
+      "name": "T_SignQuarantine",
+      "mode": "sign",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/1a2a144c-b264-47d4-9919-bd4bdd3dff26/sperrzone_sign_texture_1797345249031.jpg",
+      "size": [1024, 512],
+      "normal_strength": 1.8,
+      "ao_strength": 0.35,
+      "metallic": 0.30,
+      "smooth_min": 0.22,
+      "smooth_max": 0.48
+    }
+  ]
+}

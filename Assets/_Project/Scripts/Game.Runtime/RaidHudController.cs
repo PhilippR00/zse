@@ -29,6 +29,7 @@ namespace ZSE.Game.Runtime
         private Label _extractionCountdownValue;
         private Label _interactionPromptValue;
         private Label _antidoteStatusValue;
+        private Label _flashlightStatusValue;
 
         private Label _hpValue;
         private VisualElement _hpBarFill;
@@ -62,6 +63,9 @@ namespace ZSE.Game.Runtime
         private float _extractionProgress01;
         private double _extractionRemainingSeconds;
         private string _interactionPrompt = string.Empty;
+        private bool _isNightMode;
+        private bool _isFlashlightOn;
+        private float _flashlightBatteryPct = 100f;
         private PlayerCombatState _combatState;
 
         public VisualElement Root { get; private set; }
@@ -107,6 +111,8 @@ namespace ZSE.Game.Runtime
                 _useAntidoteButton.clicked -= HandleUseAntidoteClicked;
             }
 
+            Root = null;
+            _rootContainer = null;
             _lastReloadVersion = -1;
         }
 
@@ -180,6 +186,14 @@ namespace ZSE.Game.Runtime
             Render();
         }
 
+        public void SetAtmosphereStatus(bool isNight, bool flashlightOn, float batteryPercent)
+        {
+            _isNightMode = isNight;
+            _isFlashlightOn = flashlightOn;
+            _flashlightBatteryPct = Mathf.Clamp(batteryPercent, 0f, 100f);
+            Render();
+        }
+
         public void ResetState()
         {
             _visible = true;
@@ -238,6 +252,7 @@ namespace ZSE.Game.Runtime
             _extractionCountdownValue = Root.Q<Label>("extraction-countdown-value");
             _interactionPromptValue = Root.Q<Label>("interaction-prompt-value");
             _antidoteStatusValue = Root.Q<Label>("antidote-status-value");
+            _flashlightStatusValue = Root.Q<Label>("flashlight-status-value");
 
             _hpValue = Root.Q<Label>("hp-value");
             _hpBarFill = Root.Q("hp-bar-fill");
@@ -260,7 +275,7 @@ namespace ZSE.Game.Runtime
 
         private void Render()
         {
-            if (Root == null)
+            if (Root == null || Root.panel == null)
             {
                 return;
             }
@@ -284,6 +299,18 @@ namespace ZSE.Game.Runtime
             if (_antidoteStatusValue != null)
             {
                 _antidoteStatusValue.text = string.Format(CultureInfo.InvariantCulture, "Gegenmittel: {0}", _antidoteCount);
+            }
+
+            if (_flashlightStatusValue != null)
+            {
+                string mode = _isNightMode ? "NACHT" : "TAG";
+                string lamp = _isFlashlightOn ? "EIN" : "AUS";
+                _flashlightStatusValue.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} · [F] Lampe {1} ({2:0}%)",
+                    mode,
+                    lamp,
+                    _flashlightBatteryPct);
             }
 
             SetVisible(_infectionAlertCard, _isInfected);

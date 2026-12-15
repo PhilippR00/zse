@@ -34,6 +34,7 @@ namespace ZSE.Game.Runtime
         private Label _ammoCountValue;
         private Button _ammoPlusButton;
         private Button _toggleSecureAntidoteButton;
+        private Button _toggleTimeOfDayButton;
         private Label _hubStatusHint;
         private Button _startRaidButton;
 
@@ -56,6 +57,7 @@ namespace ZSE.Game.Runtime
         private bool _takeFirearm = true;
         private int _ammoCount = 24;
         private bool _secureAntidote = true;
+        private RaidTimeOfDayPreset _timeOfDayPreset = RaidTimeOfDayPreset.LateAutumnDay;
 
         public VisualElement Root { get; private set; }
         public bool IsHubVisible => _hubScreen != null && !_hubScreen.ClassListContains("hidden");
@@ -65,6 +67,7 @@ namespace ZSE.Game.Runtime
         public event Action<LoadoutSelection> StartRaidRequested;
         public event Action ReturnToHubRequested;
         public event Action HubTreatmentRequested;
+        public event Action ToggleTimeOfDayRequested;
 
         private void Awake()
         {
@@ -92,6 +95,9 @@ namespace ZSE.Game.Runtime
             }
 
             UnbindButtons();
+            Root = null;
+            _hubScreen = null;
+            _summaryScreen = null;
             _lastReloadVersion = -1;
         }
 
@@ -106,6 +112,12 @@ namespace ZSE.Game.Runtime
             _takeFirearm = selection.TakeFirearm;
             _ammoCount = selection.AmmoCount;
             _secureAntidote = selection.PutAntidoteInSecureContainer;
+            Render();
+        }
+
+        public void SetTimeOfDayPreset(RaidTimeOfDayPreset preset)
+        {
+            _timeOfDayPreset = preset;
             Render();
         }
 
@@ -158,6 +170,7 @@ namespace ZSE.Game.Runtime
             _ammoCountValue = Root.Q<Label>("ammo-count-value");
             _ammoPlusButton = Root.Q<Button>("ammo-plus-button");
             _toggleSecureAntidoteButton = Root.Q<Button>("toggle-secure-antidote-button");
+            _toggleTimeOfDayButton = Root.Q<Button>("toggle-timeofday-button");
             _hubStatusHint = Root.Q<Label>("hub-status-hint");
             _startRaidButton = Root.Q<Button>("start-raid-button");
 
@@ -185,6 +198,7 @@ namespace ZSE.Game.Runtime
             if (_ammoMinusButton != null) _ammoMinusButton.clicked += HandleAmmoMinus;
             if (_ammoPlusButton != null) _ammoPlusButton.clicked += HandleAmmoPlus;
             if (_toggleSecureAntidoteButton != null) _toggleSecureAntidoteButton.clicked += HandleToggleSecureAntidote;
+            if (_toggleTimeOfDayButton != null) _toggleTimeOfDayButton.clicked += HandleToggleTimeOfDay;
             if (_startRaidButton != null) _startRaidButton.clicked += HandleStartRaid;
             if (_returnHubButton != null) _returnHubButton.clicked += HandleReturnHub;
             if (_hubTreatButton != null) _hubTreatButton.clicked += HandleHubTreat;
@@ -197,6 +211,7 @@ namespace ZSE.Game.Runtime
             if (_ammoMinusButton != null) _ammoMinusButton.clicked -= HandleAmmoMinus;
             if (_ammoPlusButton != null) _ammoPlusButton.clicked -= HandleAmmoPlus;
             if (_toggleSecureAntidoteButton != null) _toggleSecureAntidoteButton.clicked -= HandleToggleSecureAntidote;
+            if (_toggleTimeOfDayButton != null) _toggleTimeOfDayButton.clicked -= HandleToggleTimeOfDay;
             if (_startRaidButton != null) _startRaidButton.clicked -= HandleStartRaid;
             if (_returnHubButton != null) _returnHubButton.clicked -= HandleReturnHub;
             if (_hubTreatButton != null) _hubTreatButton.clicked -= HandleHubTreat;
@@ -253,6 +268,11 @@ namespace ZSE.Game.Runtime
             HubTreatmentRequested?.Invoke();
         }
 
+        private void HandleToggleTimeOfDay()
+        {
+            ToggleTimeOfDayRequested?.Invoke();
+        }
+
         private void ClampLoadoutToStash()
         {
             if (_lastSession == null)
@@ -273,7 +293,7 @@ namespace ZSE.Game.Runtime
 
         private void Render()
         {
-            if (Root == null || _lastSession == null)
+            if (Root == null || Root.panel == null || _lastSession == null)
             {
                 return;
             }
@@ -338,6 +358,15 @@ namespace ZSE.Game.Runtime
             UpdateToggle(_toggleMeleeButton, _takeMelee && hasMeleeInStash, hasMeleeInStash, "AKTIV", "OHNE", "toggle-on");
             UpdateToggle(_toggleFirearmButton, _takeFirearm && hasFirearmInStash, hasFirearmInStash, "AKTIV", "OHNE", "toggle-on");
             UpdateToggle(_toggleSecureAntidoteButton, _secureAntidote && hasAntidoteInStash, hasAntidoteInStash, "GESCHÜTZT", "NICHT DABEI", "toggle-secure");
+
+            if (_toggleTimeOfDayButton != null)
+            {
+                bool isNight = _timeOfDayPreset == RaidTimeOfDayPreset.QuarantineNight;
+                _toggleTimeOfDayButton.RemoveFromClassList("toggle-on");
+                _toggleTimeOfDayButton.RemoveFromClassList("toggle-night");
+                _toggleTimeOfDayButton.AddToClassList(isNight ? "toggle-night" : "toggle-on");
+                _toggleTimeOfDayButton.text = isNight ? "NACHT · LAMPE" : "SPÄTHERBST-TAG";
+            }
 
             if (_ammoCountValue != null)
             {

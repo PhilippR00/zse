@@ -17,17 +17,23 @@ namespace ZSE.Game.Runtime
         [SerializeField] private TextAsset _itemsAndLoadoutsJson;
         [SerializeField] private TextAsset _infectionConfigJson;
         [SerializeField] private TextAsset _extractionConfigJson;
+        [SerializeField] private TextAsset _atmosphereConfigJson;
         [SerializeField] private HubOverlayController _hubOverlay;
         [SerializeField] private RaidHudController _raidHud;
         [SerializeField] private ThirdPersonCapsuleController _playerController;
         [SerializeField] private PlayerCombatBridge _combatBridge;
         [SerializeField] private BootstrapHudController _bootstrapHud;
+        [SerializeField] private SuburbAtmosphereController _atmosphereController;
+        [SerializeField] private ZseProceduralAudio _proceduralAudio;
+        [SerializeField] private GameObject _hubDioramaRoot;
+        [SerializeField] private GameObject _raidCameraRig;
         [SerializeField] private Vector3 _raidSpawnPosition = new Vector3(0f, 1.0f, -22f);
         [SerializeField] private int _hubTreatmentCostCredits = 200;
 
         private HubRaidSession _session;
         private InfectionState _infection;
         private RaidExtractionState _extraction;
+        private AtmosphereAndFlashlightState _atmosphere;
         private NoiseEventBus _noiseBus;
         private double _currentRaidElapsedSeconds;
         private int _currentRaidKills;
@@ -41,6 +47,7 @@ namespace ZSE.Game.Runtime
         public HubRaidSession Session => _session;
         public InfectionState Infection => _infection;
         public RaidExtractionState Extraction => _extraction;
+        public AtmosphereAndFlashlightState Atmosphere => _atmosphere;
         public NoiseEventBus NoiseBus => _noiseBus;
         public PlayerCombatBridge CombatBridge => _combatBridge;
         public GameLoopPhase CurrentPhase => _session != null ? _session.Phase : GameLoopPhase.Hub;
@@ -68,6 +75,8 @@ namespace ZSE.Game.Runtime
             _hubTreatmentCostCredits = infectionCfg.HubTreatmentCostCredits;
             ExtractionConfig extractionCfg = JsonConfigLoader.LoadExtraction(_extractionConfigJson);
             _extraction = new RaidExtractionState(extractionCfg);
+            AtmosphereConfig atmosphereCfg = JsonConfigLoader.LoadAtmosphere(_atmosphereConfigJson);
+            _atmosphere = new AtmosphereAndFlashlightState(atmosphereCfg);
             _noiseBus = new NoiseEventBus();
         }
 
@@ -78,17 +87,29 @@ namespace ZSE.Game.Runtime
             if (_playerController == null) _playerController = FindAnyObjectByType<ThirdPersonCapsuleController>();
             if (_combatBridge == null) _combatBridge = FindAnyObjectByType<PlayerCombatBridge>();
             if (_bootstrapHud == null) _bootstrapHud = FindAnyObjectByType<BootstrapHudController>();
+            if (_atmosphereController == null) _atmosphereController = FindAnyObjectByType<SuburbAtmosphereController>();
+            if (_proceduralAudio == null) _proceduralAudio = FindAnyObjectByType<ZseProceduralAudio>();
+            if (_atmosphereController != null && _atmosphere != null)
+            {
+                _atmosphereController.BindState(_atmosphere, this);
+            }
 
             if (_hubOverlay != null)
             {
                 _hubOverlay.StartRaidRequested += HandleStartRaidRequested;
                 _hubOverlay.ReturnToHubRequested += HandleReturnToHubRequested;
                 _hubOverlay.HubTreatmentRequested += HandleHubTreatmentRequested;
+                _hubOverlay.ToggleTimeOfDayRequested += HandleToggleTimeOfDayRequested;
             }
 
             if (_raidHud != null)
             {
                 _raidHud.UseAntidoteRequested += HandleUseAntidoteRequested;
+            }
+
+            if (_atmosphere != null)
+            {
+                _raidHud.SetAtmosphereStatus(_atmosphere.IsNight, _atmosphere.IsFlashlightOn, _atmosphere.BatteryPercent);
             }
 
             if (_combatBridge != null)
@@ -141,6 +162,7 @@ namespace ZSE.Game.Runtime
                     return;
                 }
 
+                _atmosphere?.Tick(Time.deltaTime);
                 HandleInteractionInput();
                 RefreshRaidHud();
             }
@@ -153,6 +175,7 @@ namespace ZSE.Game.Runtime
                 _hubOverlay.StartRaidRequested -= HandleStartRaidRequested;
                 _hubOverlay.ReturnToHubRequested -= HandleReturnToHubRequested;
                 _hubOverlay.HubTreatmentRequested -= HandleHubTreatmentRequested;
+                _hubOverlay.ToggleTimeOfDayRequested -= HandleToggleTimeOfDayRequested;
             }
 
             if (_raidHud != null)
@@ -188,10 +211,20 @@ namespace ZSE.Game.Runtime
             _noiseBus.Clear();
             _infection?.ResetForRaid();
             _extraction?.ResetForRaid();
+            if (_atmosphere != null)
+            {
+                _atmosphere.ResetForRaid(_atmosphere.TimeOfDay);
+                _atmosphereController?.ApplyPresetImmediate(_atmosphere.TimeOfDay);
+            }
 
             RefreshSceneCaches();
             ResetPlayerToSpawn();
             ResetArenaEntities();
+
+            if (_atmosphere != null)
+            {
+                _raidHud.SetAtmosphereStatus(_atmosphere.IsNight, _atmosphere.IsFlashlightOn, _atmosphere.BatteryPercent);
+            }
 
             if (_combatBridge != null)
             {
@@ -240,6 +273,7 @@ namespace ZSE.Game.Runtime
 
             string itemName = _session.Config.GetDisplayName(nearest.ItemId);
             string dest = nearest.PreferSecureContainer ? " (Secure)" : string.Empty;
+            _proceduralAudio?.PlayLootPickup();
             ShowToast(string.Format(CultureInfo.InvariantCulture, "Gefunden: {0} x{1}{2}", itemName, nearest.Quantity, dest), 2.5f);
             return true;
         }
@@ -437,7 +471,51 @@ namespace ZSE.Game.Runtime
                 {
                     RequestUseAntidote();
                 }
+
+                if (kb.fKey.wasPressedThisFrame)
+                {
+                    RequestToggleFlashlight();
+                }
+
+                if (kb.nKey.wasPressedThisFrame)
+                {
+                    RequestToggleTimeOfDay();
+                }
             }
+        }
+
+        public bool RequestToggleFlashlight()
+        {
+            if (_atmosphere == null) return false;
+            bool isOn = _atmosphere.ToggleFlashlight();
+            _proceduralAudio?.PlayFlashlightClick();
+            ShowToast(isOn ? "Taschenlampe EIN (Achtung: Sichtbarkeit erhöht)" : "Taschenlampe AUS", 1.8f);
+            RefreshRaidHud();
+            return isOn;
+        }
+
+        public RaidTimeOfDayPreset RequestToggleTimeOfDay()
+        {
+            if (_atmosphere == null) return RaidTimeOfDayPreset.LateAutumnDay;
+            RaidTimeOfDayPreset next = _atmosphere.ToggleTimeOfDay();
+            if (next == RaidTimeOfDayPreset.QuarantineNight && !_atmosphere.IsFlashlightOn && _atmosphere.HasBattery)
+            {
+                _atmosphere.SetFlashlight(true);
+            }
+
+            _atmosphereController?.ApplyPresetImmediate(next);
+            if (_hubOverlay != null)
+            {
+                _hubOverlay.SetTimeOfDayPreset(next);
+            }
+
+            if (_session != null && _session.Phase == GameLoopPhase.InRaid)
+            {
+                ShowToast(next == RaidTimeOfDayPreset.QuarantineNight ? "QUARANTÄNE-NACHT · Taschenlampe [F]" : "SPÄTHERBST-TAG", 2.0f);
+                RefreshRaidHud();
+            }
+
+            return next;
         }
 
         private LootContainerInteractable FindNearestAvailableLoot(Vector3 playerPos)
@@ -479,9 +557,9 @@ namespace ZSE.Game.Runtime
 
         private void RefreshSceneCaches()
         {
-            _zombies = FindObjectsByType<ZombieEnemyController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            _lootContainers = FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            _extractionZones = FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            _zombies = FindObjectsByType<ZombieEnemyController>(FindObjectsInactive.Include);
+            _lootContainers = FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include);
+            _extractionZones = FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Include);
         }
 
         private void ResetArenaEntities()
@@ -506,6 +584,7 @@ namespace ZSE.Game.Runtime
         private void HandleStartRaidRequested(LoadoutSelection selection) => RequestStartRaid(selection);
         private void HandleReturnToHubRequested() => RequestReturnToHub();
         private void HandleHubTreatmentRequested() => RequestHubTreatment();
+        private void HandleToggleTimeOfDayRequested() => RequestToggleTimeOfDay();
         private void HandleUseAntidoteRequested() => RequestUseAntidote();
         private void HandleTargetKilled() => RecordKill();
 
@@ -556,8 +635,23 @@ namespace ZSE.Game.Runtime
                 _playerController.enabled = inRaid;
             }
 
+            if (_hubDioramaRoot != null)
+            {
+                _hubDioramaRoot.SetActive(!inRaid);
+            }
+
+            if (_raidCameraRig != null)
+            {
+                _raidCameraRig.SetActive(inRaid);
+            }
+
             if (_hubOverlay != null && _session != null)
             {
+                if (_atmosphere != null)
+                {
+                    _hubOverlay.SetTimeOfDayPreset(_atmosphere.TimeOfDay);
+                }
+
                 _hubOverlay.ApplySessionState(_session, _hubTreatmentCostCredits);
             }
 
@@ -608,6 +702,11 @@ namespace ZSE.Game.Runtime
                     _extraction.ActiveZone != null && _extraction.ActiveZone.EmitsAlarmNoise,
                     _extraction.ExtractionProgress01,
                     _extraction.ExtractionRemainingSeconds);
+            }
+
+            if (_atmosphere != null)
+            {
+                _raidHud.SetAtmosphereStatus(_atmosphere.IsNight, _atmosphere.IsFlashlightOn, _atmosphere.BatteryPercent);
             }
 
             if (_combatBridge != null)

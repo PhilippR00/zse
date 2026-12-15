@@ -1,0 +1,9 @@
+{
+  "DefaultTimeOfDay": "LateAutumnDay",
+  "FlashlightDrainPerSecond": 0.45,
+  "FlashlightStartsOnAtNight": true,
+  "FlashlightStartsOnAtDay": false,
+  "NightSightMultiplierFlashlightOff": 0.58,
+  "NightSightMultiplierFlashlightOn": 1.15,
+  "DaySightMultiplier": 1.0
+}

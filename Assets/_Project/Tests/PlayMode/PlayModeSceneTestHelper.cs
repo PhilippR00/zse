@@ -11,7 +11,7 @@ namespace ZSE.Tests.PlayMode
     {
         public static IEnumerator ShutdownNetworkManagers()
         {
-            NetworkManager[] managers = Object.FindObjectsByType<NetworkManager>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            NetworkManager[] managers = Object.FindObjectsByType<NetworkManager>(FindObjectsInactive.Include);
             for (int i = 0; i < managers.Length; i++)
             {
                 NetworkManager nm = managers[i];

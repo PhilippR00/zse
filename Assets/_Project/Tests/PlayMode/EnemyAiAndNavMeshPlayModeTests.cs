@@ -40,7 +40,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(surface, Is.Not.Null, "NavMeshSurface missing in arena.");
             Assert.That(surface.navMeshData, Is.Not.Null, "NavMeshSurface has no baked navMeshData.");
 
-            ZombieEnemyController[] zombies = Object.FindObjectsByType<ZombieEnemyController>(FindObjectsSortMode.None);
+            ZombieEnemyController[] zombies = Object.FindObjectsByType<ZombieEnemyController>();
             Assert.That(zombies.Length, Is.GreaterThanOrEqualTo(4), "Expected Walkers and Runners in arena.");
 
             Vector3 spawnPos = new Vector3(0f, 0f, -22f);

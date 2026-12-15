@@ -1,0 +1,273 @@
+using System;
+using UnityEngine;
+using ZSE.Core.Simulation;
+
+namespace ZSE.Game.Runtime
+{
+    /// <summary>
+    /// Zero-dependency procedural survival audio synthesizer for ZSE.
+    /// Generates tactile foley & combat clips (9mm gunshot, crowbar swing/hit, footsteps, reload,
+    /// flashlight click, loot latch, bite crunch, extraction siren, late-autumn wind ambience).
+    /// </summary>
+    public sealed class ZseProceduralAudio : MonoBehaviour
+    {
+        private const int SampleRate = 22050;
+
+        private AudioSource _sfxSource;
+        private AudioSource _ambienceSource;
+        private RaidGameCoordinator _coordinator;
+        private PlayerCombatBridge _combat;
+        private ThirdPersonCapsuleController _player;
+
+        private AudioClip _clipGunshot;
+        private AudioClip _clipMeleeSwing;
+        private AudioClip _clipMeleeHit;
+        private AudioClip _clipKillConfirm;
+        private AudioClip _clipFootstep;
+        private AudioClip _clipFlashlightClick;
+        private AudioClip _clipLootPickup;
+        private AudioClip _clipBite;
+        private AudioClip _clipAlarmPulse;
+        private AudioClip _clipWindLoop;
+
+        private float _footstepTimer;
+        private int _lastAlarmPulseCount;
+
+        private void Awake()
+        {
+            _sfxSource = gameObject.AddComponent<AudioSource>();
+            _sfxSource.playOnAwake = false;
+            _sfxSource.spatialBlend = 0f;
+            _sfxSource.volume = 0.72f;
+
+            _ambienceSource = gameObject.AddComponent<AudioSource>();
+            _ambienceSource.playOnAwake = false;
+            _ambienceSource.loop = true;
+            _ambienceSource.spatialBlend = 0f;
+            _ambienceSource.volume = 0.14f;
+
+            BuildAllClips();
+        }
+
+        private void OnEnable()
+        {
+            _coordinator = FindAnyObjectByType<RaidGameCoordinator>();
+            _combat = FindAnyObjectByType<PlayerCombatBridge>();
+            _player = FindAnyObjectByType<ThirdPersonCapsuleController>();
+
+            if (_combat != null)
+            {
+                _combat.AttackResolved += HandleAttackResolved;
+            }
+
+            if (_coordinator != null)
+            {
+                _coordinator.PlayerBitten += HandlePlayerBitten;
+            }
+
+            if (_ambienceSource != null && _clipWindLoop != null && !Application.isBatchMode)
+            {
+                _ambienceSource.clip = _clipWindLoop;
+                _ambienceSource.Play();
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (_combat != null)
+            {
+                _combat.AttackResolved -= HandleAttackResolved;
+            }
+
+            if (_coordinator != null)
+            {
+                _coordinator.PlayerBitten -= HandlePlayerBitten;
+            }
+        }
+
+        private void Update()
+        {
+            if (Application.isBatchMode || _coordinator == null || _coordinator.CurrentPhase != GameLoopPhase.InRaid)
+            {
+                _lastAlarmPulseCount = 0;
+                return;
+            }
+
+            if (_player != null && _player.CurrentMoveInput.sqrMagnitude > 0.04f)
+            {
+                _footstepTimer -= Time.deltaTime;
+                if (_footstepTimer <= 0f)
+                {
+                    _footstepTimer = _player.IsSprinting ? 0.30f : 0.48f;
+                    PlayOneShotSafe(_clipFootstep, _player.IsSprinting ? 0.42f : 0.24f, UnityEngine.Random.Range(0.92f, 1.08f));
+                }
+            }
+            else
+            {
+                _footstepTimer = 0.10f;
+            }
+
+            if (_coordinator.Extraction != null && _coordinator.Extraction.AlarmPulsesEmitted > _lastAlarmPulseCount)
+            {
+                _lastAlarmPulseCount = _coordinator.Extraction.AlarmPulsesEmitted;
+                PlayOneShotSafe(_clipAlarmPulse, 0.58f, 1.0f);
+            }
+        }
+
+        public void PlayFlashlightClick() => PlayOneShotSafe(_clipFlashlightClick, 0.45f, 1.0f);
+        public void PlayLootPickup() => PlayOneShotSafe(_clipLootPickup, 0.50f, 1.0f);
+
+        private void HandleAttackResolved(AttackAttemptResult result, bool hitTarget, bool killedTarget)
+        {
+            if (!result.Succeeded)
+            {
+                return;
+            }
+
+            if (result.WeaponSlot == ActiveWeaponSlot.Firearm)
+            {
+                PlayOneShotSafe(_clipGunshot, 0.78f, UnityEngine.Random.Range(0.95f, 1.05f));
+            }
+            else
+            {
+                PlayOneShotSafe(hitTarget ? _clipMeleeHit : _clipMeleeSwing, hitTarget ? 0.72f : 0.48f, UnityEngine.Random.Range(0.94f, 1.06f));
+            }
+
+            if (killedTarget)
+            {
+                PlayOneShotSafe(_clipKillConfirm, 0.42f, 1.0f);
+            }
+        }
+
+        private void HandlePlayerBitten(float chance, EnemyArchetype source)
+        {
+            PlayOneShotSafe(_clipBite, 0.76f, source == EnemyArchetype.Runner ? 1.15f : 0.92f);
+        }
+
+        private void PlayOneShotSafe(AudioClip clip, float volume, float pitch)
+        {
+            if (_sfxSource == null || clip == null || Application.isBatchMode)
+            {
+                return;
+            }
+
+            _sfxSource.pitch = pitch;
+            _sfxSource.PlayOneShot(clip, volume);
+        }
+
+        private void BuildAllClips()
+        {
+            _clipGunshot = SynthClip("ZSE_Gunshot9mm", 0.36f, (t, rng) =>
+            {
+                float crack = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 28f);
+                float thump = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(175f, 48f, Mathf.Min(1f, t * 9f))) * Mathf.Exp(-t * 18f);
+                float tail = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.22f * Mathf.Exp(-t * 7.5f);
+                return Mathf.Clamp((crack * 0.72f + thump * 0.65f + tail) * 0.9f, -1f, 1f);
+            });
+
+            _clipMeleeSwing = SynthClip("ZSE_CrowbarSwing", 0.22f, (t, rng) =>
+            {
+                float env = Mathf.Sin(Mathf.Clamp01(t / 0.22f) * Mathf.PI);
+                float whoosh = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.45f * env;
+                float low = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(260f, 110f, t / 0.22f)) * 0.25f * env;
+                return Mathf.Clamp(whoosh + low, -1f, 1f);
+            });
+
+            _clipMeleeHit = SynthClip("ZSE_CrowbarHit", 0.24f, (t, rng) =>
+            {
+                float impact = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(210f, 55f, Mathf.Min(1f, t * 14f))) * Mathf.Exp(-t * 20f);
+                float metallic = Mathf.Sin(t * 2f * Mathf.PI * 820f) * 0.24f * Mathf.Exp(-t * 26f);
+                float crunch = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.55f * Mathf.Exp(-t * 32f);
+                return Mathf.Clamp(impact * 0.8f + metallic + crunch, -1f, 1f);
+            });
+
+            _clipKillConfirm = SynthClip("ZSE_KillThud", 0.16f, (t, _) =>
+            {
+                return Mathf.Sin(t * 2f * Mathf.PI * 130f) * 0.5f * Mathf.Exp(-t * 22f);
+            });
+
+            _clipFootstep = SynthClip("ZSE_FootstepAsphalt", 0.11f, (t, rng) =>
+            {
+                float grit = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 42f);
+                float heel = Mathf.Sin(t * 2f * Mathf.PI * 95f) * Mathf.Exp(-t * 35f);
+                return Mathf.Clamp((grit * 0.45f + heel * 0.40f), -1f, 1f);
+            });
+
+            _clipFlashlightClick = SynthClip("ZSE_FlashlightClick", 0.06f, (t, rng) =>
+            {
+                float click = Mathf.Sin(t * 2f * Mathf.PI * 1850f) * Mathf.Exp(-t * 110f);
+                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.35f * Mathf.Exp(-t * 95f);
+                return Mathf.Clamp(click * 0.55f + snap, -1f, 1f);
+            });
+
+            _clipLootPickup = SynthClip("ZSE_LootLatch", 0.18f, (t, _) =>
+            {
+                float a = Mathf.Sin(t * 2f * Mathf.PI * 520f) * Mathf.Exp(-t * 24f);
+                float b = t > 0.055f ? Mathf.Sin((t - 0.055f) * 2f * Mathf.PI * 780f) * Mathf.Exp(-(t - 0.055f) * 20f) : 0f;
+                return Mathf.Clamp((a + b) * 0.45f, -1f, 1f);
+            });
+
+            _clipBite = SynthClip("ZSE_ZombieBite", 0.32f, (t, rng) =>
+            {
+                float growl = Mathf.Sin(t * 2f * Mathf.PI * (92f + 22f * Mathf.Sin(t * 45f))) * Mathf.Exp(-t * 7f);
+                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.65f * Mathf.Exp(-t * 16f);
+                return Mathf.Clamp((growl * 0.6f + snap * 0.6f), -1f, 1f);
+            });
+
+            _clipAlarmPulse = SynthClip("ZSE_ExfilSiren", 0.65f, (t, _) =>
+            {
+                float freq = Mathf.Lerp(440f, 720f, Mathf.Sin(Mathf.Clamp01(t / 0.65f) * Mathf.PI));
+                float env = Mathf.Sin(Mathf.Clamp01(t / 0.65f) * Mathf.PI);
+                float saw = (2f * ((t * freq) % 1f) - 1f) * 0.32f;
+                float sine = Mathf.Sin(t * 2f * Mathf.PI * freq) * 0.45f;
+                return Mathf.Clamp((saw + sine) * env, -1f, 1f);
+            });
+
+            // Smooth low-passed late-autumn suburban wind ambience loop (3 seconds)
+            _clipWindLoop = SynthWindLoop("ZSE_AutumnWind", 3.0f);
+        }
+
+        private static AudioClip SynthClip(string name, float durationSeconds, Func<float, System.Random, float> generator)
+        {
+            int count = Mathf.Max(64, Mathf.RoundToInt(durationSeconds * SampleRate));
+            float[] samples = new float[count];
+            var rng = new System.Random(name.GetHashCode());
+            for (int i = 0; i < count; i++)
+            {
+                samples[i] = generator((float)i / SampleRate, rng);
+            }
+
+            AudioClip clip = AudioClip.Create(name, count, 1, SampleRate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        private static AudioClip SynthWindLoop(string name, float durationSeconds)
+        {
+            int count = Mathf.RoundToInt(durationSeconds * SampleRate);
+            float[] samples = new float[count];
+            var rng = new System.Random(2026);
+            float lp = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                float t = (float)i / SampleRate;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp = lp * 0.965f + white * 0.035f;
+                float gust = 0.65f + 0.35f * Mathf.Sin(t * Mathf.PI * 2f / durationSeconds);
+                samples[i] = Mathf.Clamp(lp * 2.6f * gust, -0.6f, 0.6f);
+            }
+
+            // Crossfade seam for seamless looping
+            int fade = SampleRate / 8;
+            for (int i = 0; i < fade; i++)
+            {
+                float w = (float)i / fade;
+                samples[i] = Mathf.Lerp(samples[count - fade + i], samples[i], w);
+            }
+
+            AudioClip clip = AudioClip.Create(name, count, 1, SampleRate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+    }
+}

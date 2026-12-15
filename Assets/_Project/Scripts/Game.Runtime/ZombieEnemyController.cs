@@ -30,6 +30,7 @@ namespace ZSE.Game.Runtime
         private Color[] _baseColors;
         private MaterialPropertyBlock _hitPropBlock;
         private float _hitFlashRemaining;
+        private float _animPhase;
         private const float HitFlashDuration = 0.16f;
 
         public int EnemyId => _enemyId;
@@ -66,11 +67,12 @@ namespace ZSE.Game.Runtime
                     Material shared = _visualRenderers[i] != null ? _visualRenderers[i].sharedMaterial : null;
                     _baseColors[i] = shared != null && shared.HasProperty("_BaseColor")
                         ? shared.GetColor("_BaseColor")
-                        : Color.gray;
+                        : ZseArtPalette.WeatheredPlaster;
                 }
             }
 
             _hitPropBlock = new MaterialPropertyBlock();
+            _animPhase = _enemyId * 1.37f;
             InitializeState();
         }
 
@@ -130,6 +132,7 @@ namespace ZSE.Game.Runtime
                 _coordinator.NoiseBus);
 
             ApplyNavigationDecision(decision);
+            UpdateProceduralLocomotionMotion(Time.deltaTime);
 
             if (decision.ShouldAttackPlayer && playerAlive)
             {
@@ -232,7 +235,11 @@ namespace ZSE.Game.Runtime
 
         private bool CheckLineOfSight(Vector3 selfPos, Vector3 playerPos)
         {
-            float sqrRange = _state.Config.SightRangeMeters * _state.Config.SightRangeMeters;
+            float sightMul = _coordinator != null && _coordinator.Atmosphere != null
+                ? _coordinator.Atmosphere.EnemySightRangeMultiplier
+                : 1.0f;
+            float effectiveSight = _state.Config.SightRangeMeters * sightMul;
+            float sqrRange = effectiveSight * effectiveSight;
             Vector3 flatDelta = playerPos - selfPos;
             flatDelta.y = 0f;
             if (flatDelta.sqrMagnitude > sqrRange)
@@ -315,6 +322,36 @@ namespace ZSE.Game.Runtime
             if (_hitFlashRemaining <= 0f)
             {
                 ClearHitFlash();
+            }
+        }
+
+        private void UpdateProceduralLocomotionMotion(float dt)
+        {
+            if (_visualRoot == null || _hitFlashRemaining > 0f || _state == null || _state.IsDead)
+            {
+                return;
+            }
+
+            float speed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
+            bool isRunner = _archetype == EnemyArchetype.Runner;
+
+            if (speed > 0.15f)
+            {
+                float cadence = isRunner ? 11.5f : 5.2f;
+                _animPhase += dt * cadence;
+                float bob = Mathf.Abs(Mathf.Sin(_animPhase)) * (isRunner ? 0.085f : 0.055f);
+                float roll = Mathf.Sin(_animPhase) * (isRunner ? 7.5f : 9.5f);
+                float pitch = isRunner ? (8.5f + Mathf.Cos(_animPhase * 2f) * 3.0f) : (3.5f + Mathf.Sin(_animPhase * 0.5f) * 2.5f);
+                _visualRoot.localPosition = _initialVisualLocalPos + new Vector3(0f, bob, 0f);
+                _visualRoot.localRotation = Quaternion.Euler(pitch, Mathf.Sin(_animPhase) * 4.0f, roll);
+            }
+            else
+            {
+                _animPhase += dt * 1.8f;
+                float breathe = Mathf.Sin(_animPhase) * 0.018f;
+                float sway = Mathf.Cos(_animPhase * 0.7f) * 2.2f;
+                _visualRoot.localPosition = _initialVisualLocalPos + new Vector3(0f, breathe, 0f);
+                _visualRoot.localRotation = Quaternion.Euler(0f, 0f, sway);
             }
         }
 

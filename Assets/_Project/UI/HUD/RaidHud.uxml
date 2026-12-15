@@ -33,7 +33,9 @@
                 <ui:Label text="WASD Laufen · SHIFT Sprint · Maus Zielen" class="control-line" />
                 <ui:Label text="1 Nahkampf · 2 Pistole · R Laden" class="control-line" />
                 <ui:Label text="LMB Angriff · E Looten · H Heilung · ESC Maus" class="control-line" />
+                <ui:Label text="F Taschenlampe · N Tag/Nacht wechseln" class="control-line" />
                 <ui:Label name="antidote-status-value" text="Gegenmittel: 1 (Secure)" class="control-line control-accent" />
+                <ui:Label name="flashlight-status-value" text="TAG · [F] Lampe AUS (100%)" class="control-line control-lamp" />
             </ui:VisualElement>
         </ui:VisualElement>
 

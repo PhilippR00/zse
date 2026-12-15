@@ -37,7 +37,7 @@ namespace ZSE.Tests.PlayMode
             RaidGameCoordinator coordinator = Object.FindAnyObjectByType<RaidGameCoordinator>();
             ThirdPersonCapsuleController player = Object.FindAnyObjectByType<ThirdPersonCapsuleController>();
             RaidHudController raidHud = Object.FindAnyObjectByType<RaidHudController>();
-            ExtractionZoneBehaviour[] zones = Object.FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsSortMode.None);
+            ExtractionZoneBehaviour[] zones = Object.FindObjectsByType<ExtractionZoneBehaviour>();
 
             Assert.That(coordinator, Is.Not.Null);
             Assert.That(player, Is.Not.Null);
@@ -136,7 +136,7 @@ namespace ZSE.Tests.PlayMode
 
         private static ZombieEnemyController FindNearestZombie(Vector3 targetPos)
         {
-            ZombieEnemyController[] all = Object.FindObjectsByType<ZombieEnemyController>(FindObjectsSortMode.None);
+            ZombieEnemyController[] all = Object.FindObjectsByType<ZombieEnemyController>();
             ZombieEnemyController best = null;
             float bestDist = float.MaxValue;
             for (int i = 0; i < all.Length; i++)
