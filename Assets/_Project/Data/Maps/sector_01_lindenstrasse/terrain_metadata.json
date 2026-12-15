@@ -2,11 +2,11 @@
   "sectorId": "sector_01_lindenstrasse",
   "worldSizeMeters": 600.0,
   "heightmapResolution": 1025,
-  "maxElevationMeters": 16.0,
-  "minHeightMeters": 0.9754,
-  "maxHeightMeters": 7.5858,
-  "maxTerrainSlopeDegrees": 27.55,
-  "meanTerrainSlopeDegrees": 0.86,
+  "maxElevationMeters": 34.0,
+  "minHeightMeters": 3.6672,
+  "maxHeightMeters": 23.874,
+  "maxTerrainSlopeDegrees": 29.91,
+  "meanTerrainSlopeDegrees": 4.29,
   "heightmapFile": "terrain_heightmap.raw",
   "splatmapFile": "terrain_splatmap.png",
   "pois": {
@@ -20,7 +20,7 @@
         12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 4.8
+      "padElevationMeters": 10.95
     },
     "poi_nahkauf_markt": {
       "center": [
@@ -32,7 +32,7 @@
         14.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 4.3
+      "padElevationMeters": 8.8
     },
     "poi_arztpraxis_nord": {
       "center": [
@@ -44,7 +44,7 @@
         12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 5.3
+      "padElevationMeters": 11.0
     },
     "poi_kfz_werkstatt": {
       "center": [
@@ -56,7 +56,7 @@
         14.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 5.6
+      "padElevationMeters": 11.3
     },
     "poi_reihenhaus_west": {
       "center": [
@@ -68,7 +68,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 4.25
+      "padElevationMeters": 9.1
     },
     "poi_efh_park": {
       "center": [
@@ -80,7 +80,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 4.8
+      "padElevationMeters": 11.15
     },
     "poi_garagenhof_sw": {
       "center": [
@@ -92,7 +92,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 4.1
+      "padElevationMeters": 4.4
     },
     "poi_sanitaetszelt_sued": {
       "center": [
@@ -104,7 +104,7 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 3.8
+      "padElevationMeters": 9.5
     },
     "poi_wachposten_so": {
       "center": [
@@ -116,7 +116,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 3.6
+      "padElevationMeters": 8.5
     },
     "poi_trafo_nordost": {
       "center": [
@@ -128,7 +128,7 @@
         8.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 5.85
+      "padElevationMeters": 12.85
     }
   },
   "playerSpawns": {
@@ -137,28 +137,28 @@
         54.0,
         296.0
       ],
-      "elevationMeters": 3.65
+      "elevationMeters": 9.15
     },
     "sp_sw_heckenweg": {
       "position": [
         125.0,
         82.0
       ],
-      "elevationMeters": 3.1
+      "elevationMeters": 7.35
     },
     "sp_nw_waldrand": {
       "position": [
         84.0,
         462.0
       ],
-      "elevationMeters": 4.1
+      "elevationMeters": 12.25
     },
     "sp_so_feldweg": {
       "position": [
         525.0,
         118.0
       ],
-      "elevationMeters": 4.25
+      "elevationMeters": 6.8
     }
   },
   "exfils": {
@@ -167,28 +167,28 @@
         300.0,
         558.0
       ],
-      "elevationMeters": 5.5
+      "elevationMeters": 11.25
     },
     "ex_quiet_ostbruecke": {
       "position": [
         556.0,
         296.0
       ],
-      "elevationMeters": 5.35
+      "elevationMeters": 11.0
     },
     "ex_loud_kreuzung": {
       "position": [
         296.0,
         296.0
       ],
-      "elevationMeters": 4.45
+      "elevationMeters": 10.55
     },
     "ex_loud_checkpoint": {
       "position": [
         296.0,
         152.0
       ],
-      "elevationMeters": 3.6
+      "elevationMeters": 9.95
     }
   }
 }

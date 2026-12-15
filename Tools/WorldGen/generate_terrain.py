@@ -168,48 +168,92 @@ def generate_terrain(world_json_path: Path) -> dict:
             proj = (nx - 0.5) * sdx + (nz - 0.5) * sdz
             heights += proj * slope_delta
 
-    # Optional localized elevation features (gentle hills, basins, ridges)
+    # Optional localized elevation features (hills, basins, ridges)
     for feat in tcfg.get("elevationFeatures", []):
         fcx, fcz = float(feat["center"][0]), float(feat["center"][1])
         frad = float(feat["radiusMeters"])
         fdelta = float(feat["deltaMeters"])
+        fkind = str(feat.get("kind", "hill")).lower()
         dist = np.hypot(wx - fcx, wz - fcz)
         falloff = 1.0 - _smoothstep(0.0, frad, dist)
+        if fkind == "ridge":
+            falloff = np.power(np.clip(falloff, 0.0, 1.0), 1.35)
         heights += fdelta * falloff
 
-    heights = np.clip(heights, 0.4, max_elev - 0.5)
+    # Optional natural perimeter hills (frames the 600-1000m horizon so the map never looks like a floating slab)
+    perim_cfg = tcfg.get("perimeterHills")
+    if isinstance(perim_cfg, dict) and perim_cfg.get("enabled", False):
+        band_w = float(perim_cfg.get("bandWidthMeters", 58.0))
+        rim_h = float(perim_cfg.get("heightMeters", 9.0))
+        rough = float(perim_cfg.get("roughness", 0.45))
+        d_edge = np.minimum(np.minimum(wx, world_size - wx), np.minimum(wz, world_size - wz))
+        rim_w = 1.0 - _smoothstep(0.0, band_w, d_edge)
+        rim_noise = _fbm_noise(nx, nz, world_size, 95.0, seed + 31337)
+        rim_profile = np.clip(0.62 + rough * (0.5 + 0.5 * rim_noise), 0.25, 1.25)
 
-    # 2. Smooth road corridors so roads follow terrain gently without side-tilt bumps
-    # Compute smoothed terrain for road grading
+        # Smoothly attenuate perimeter hills around roads, POIs, spawns and exfils so corridors stay gentle
+        corridor_clear = np.ones((res, res), dtype=np.float64)
+        for road in data.get("roads", []):
+            pts = road["points"]
+            rw = float(road["widthMeters"]) * 0.5
+            for i in range(len(pts) - 1):
+                d = _dist_to_segment(wx, wz, float(pts[i][0]), float(pts[i][1]), float(pts[i + 1][0]), float(pts[i + 1][1]))
+                corridor_clear = np.minimum(corridor_clear, _smoothstep(rw + 10.0, rw + 34.0, d))
+        for m in data.get("playerSpawns", []) + data.get("exfils", []):
+            mx, mz = float(m["position"][0]), float(m["position"][1])
+            d = np.hypot(wx - mx, wz - mz)
+            corridor_clear = np.minimum(corridor_clear, _smoothstep(16.0, 42.0, d))
+        for poi in data.get("pois", []):
+            px, pz = float(poi["center"][0]), float(poi["center"][1])
+            pr = max(float(poi["footprintMeters"][0]), float(poi["footprintMeters"][1])) * 0.5
+            d = np.hypot(wx - px, wz - pz)
+            corridor_clear = np.minimum(corridor_clear, _smoothstep(pr + 12.0, pr + 36.0, d))
+
+        heights += rim_h * rim_w * rim_profile * corridor_clear
+
+    heights = np.clip(heights, 0.5, max_elev - 0.5)
+
+    # 2. Smooth road corridors so roads follow rolling terrain naturally without harsh cuts or steep side-tilt
     road_mask_all = np.zeros((res, res), dtype=np.float64)
     splat_r = np.zeros((res, res), dtype=np.float64)  # Asphalt
     splat_g = np.ones((res, res), dtype=np.float64)   # Grass / Soil base
     splat_b = np.zeros((res, res), dtype=np.float64)  # Concrete / Sidewalk / Cobble / Flat-Pads
     splat_a = np.zeros((res, res), dtype=np.float64)  # Gravel / Forest floor
 
-    # First pass: compute road distance fields for splatmap + corridor grading
+    # First pass: compute subdivided road distance fields for splatmap + corridor grading
     for road in data.get("roads", []):
-        pts = road["points"]
+        raw_pts = road["points"]
         half_w = float(road["widthMeters"]) * 0.5
         kind = road["kind"]
         surface = road["surface"]
 
+        # Subdivide long road segments every ~22m so roads follow hills smoothly
+        pts = [[float(raw_pts[0][0]), float(raw_pts[0][1])]]
+        for i in range(len(raw_pts) - 1):
+            ax, az = float(raw_pts[i][0]), float(raw_pts[i][1])
+            bx, bz = float(raw_pts[i + 1][0]), float(raw_pts[i + 1][1])
+            seg_len = math.hypot(bx - ax, bz - az)
+            steps = max(1, int(round(seg_len / 22.0)))
+            for s in range(1, steps + 1):
+                t = s / steps
+                pts.append([ax + t * (bx - ax), az + t * (bz - az)])
+
         seg_min_dist = np.full((res, res), 1e9, dtype=np.float64)
         seg_proj_h = np.copy(heights)
 
-        # Sample smooth elevation along polyline vertices
-        v_heights = [_sample_height_bilinear(heights, world_size, float(p[0]), float(p[1])) for p in pts]
-        # Lightly average internal vertex heights to prevent sudden kinks
+        # Sample smooth elevation along subdivided polyline vertices
+        v_heights = [_sample_height_bilinear(heights, world_size, p[0], p[1]) for p in pts]
         if len(v_heights) >= 3:
-            smoothed = [v_heights[0]]
-            for i in range(1, len(v_heights) - 1):
-                smoothed.append(0.25 * v_heights[i - 1] + 0.5 * v_heights[i] + 0.25 * v_heights[i + 1])
-            smoothed.append(v_heights[-1])
-            v_heights = smoothed
+            for _ in range(2):
+                smoothed = [v_heights[0]]
+                for i in range(1, len(v_heights) - 1):
+                    smoothed.append(0.24 * v_heights[i - 1] + 0.52 * v_heights[i] + 0.24 * v_heights[i + 1])
+                smoothed.append(v_heights[-1])
+                v_heights = smoothed
 
         for i in range(len(pts) - 1):
-            ax, az = float(pts[i][0]), float(pts[i][1])
-            bx, bz = float(pts[i + 1][0]), float(pts[i + 1][1])
+            ax, az = pts[i][0], pts[i][1]
+            bx, bz = pts[i + 1][0], pts[i + 1][1]
             ha, hb = v_heights[i], v_heights[i + 1]
             abx, abz = bx - ax, bz - az
             ab_len_sq = abx * abx + abz * abz
@@ -223,9 +267,9 @@ def generate_terrain(world_json_path: Path) -> dict:
             seg_min_dist = np.where(closer, d, seg_min_dist)
             seg_proj_h = np.where(closer, ha + t * (hb - ha), seg_proj_h)
 
-        # Grade terrain smoothly across road width + shoulder
-        grade_w = 1.0 - _smoothstep(half_w + 1.0, half_w + 5.5, seg_min_dist)
-        heights = heights * (1.0 - grade_w * 0.85) + seg_proj_h * (grade_w * 0.85)
+        # Grade terrain smoothly across road width + sidewalk + embankment shoulder
+        grade_w = 1.0 - _smoothstep(half_w + 1.8, half_w + 7.5, seg_min_dist)
+        heights = heights * (1.0 - grade_w * 0.88) + seg_proj_h * (grade_w * 0.88)
         road_mask_all = np.maximum(road_mask_all, grade_w)
 
         # Paint splatmap layers
@@ -316,7 +360,7 @@ def generate_terrain(world_json_path: Path) -> dict:
             "elevationMeters": round(_sample_height_bilinear(heights, world_size, exx, exz), 4),
         }
 
-    # 5. Subtle organic noise on grass/gravel in dressing zones (parks, barricades)
+    # 5. Subtle organic noise on grass/gravel in dressing zones + slope/meadow variation so open ground never looks flat
     for dz in data.get("dressingZones", []):
         dcx, dcz = float(dz["center"][0]), float(dz["center"][1])
         drad = float(dz["radiusMeters"])
@@ -326,7 +370,16 @@ def generate_terrain(world_json_path: Path) -> dict:
         if dkind in {"quarantine_barricade", "construction_yard", "parking_lot", "market_stalls"}:
             splat_a = np.maximum(splat_a, mask * 0.6)
         elif dkind in {"park_trees", "allotment_gardens", "forest_edge"}:
-            splat_a = np.maximum(splat_a, mask * 0.28)
+            splat_a = np.maximum(splat_a, mask * 0.34)
+
+    # Organic slope- & meadow-aware soil/moss variation (breaks up large green stretches)
+    cell_step_pre = world_size / (res - 1)
+    dz_pre, dx_pre = np.gradient(heights, cell_step_pre, cell_step_pre)
+    slope_deg_pre = np.degrees(np.arctan(np.hypot(dx_pre, dz_pre)))
+    slope_gravel = _smoothstep(10.0, 22.0, slope_deg_pre) * 0.52
+    meadow_noise = _fbm_noise(nx, nz, world_size, 55.0, seed + 90210)
+    meadow_patch = _smoothstep(0.18, 0.72, meadow_noise) * 0.28
+    splat_a = np.maximum(splat_a, np.maximum(slope_gravel, meadow_patch))
 
     # 6. Normalize splatmap channels with clear priority: Asphalt (R) > Concrete/Sidewalk (B) > Gravel (A) > Grass (G)
     r_final = np.clip(splat_r, 0.0, 1.0)

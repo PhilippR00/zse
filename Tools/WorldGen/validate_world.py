@@ -361,9 +361,18 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
                 if s >= 15.0:
                     errors.append(f"Marker '{m['id']}' steht auf zu steilem Hang ({s:.1f}° >= 15°).")
 
+            relief_span = float(heights.max() - heights.min())
+            wdet = data.get("worldDetails") or {}
+            min_relief = float(wdet.get("minReliefMeters", 0.0))
+            if min_relief > 0.0 and relief_span < min_relief:
+                errors.append(
+                    f"Terrain-Relief ({relief_span:.2f}m) unterschreitet worldDetails.minReliefMeters ({min_relief:.1f}m) — Karte ist zu flach."
+                )
+
             terrain_stats = {
                 "heightMinMeters": round(float(heights.min()), 2),
                 "heightMaxMeters": round(float(heights.max()), 2),
+                "reliefSpanMeters": round(relief_span, 2),
                 "maxTerrainSlopeDeg": round(float(slope_deg.max()), 2),
                 "maxRoadSlopeDeg": round(max_road_slope, 2),
                 "maxPoiPadDeltaMeters": round(max_poi_delta, 4),
@@ -395,7 +404,8 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
     print(f"  Spawns: {len(spawns)} | Exfils: {len(quiet_exfils)} Ruhig + {len(loud_exfils)} Laut | Min Spawn↔Exfil: {stats['minSpawnToExfilMeters']:.0f}m")
     if terrain_stats:
         print(
-            f"  Terrain: {terrain_stats['heightMinMeters']:.2f}m..{terrain_stats['heightMaxMeters']:.2f}m | "
+            f"  Terrain: {terrain_stats['heightMinMeters']:.2f}m..{terrain_stats['heightMaxMeters']:.2f}m "
+            f"(Relief: {terrain_stats['reliefSpanMeters']:.2f}m) | "
             f"Max Road-Steigung: {terrain_stats['maxRoadSlopeDeg']:.1f}° (<32°) | "
             f"Max Flat-Pad-Delta: {terrain_stats['maxPoiPadDeltaMeters']:.4f}m (<=0.05m)"
         )

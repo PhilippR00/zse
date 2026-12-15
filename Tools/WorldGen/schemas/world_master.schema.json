@@ -66,7 +66,16 @@
           "minItems": 2,
           "maxItems": 2
         },
-        "slopeDeltaMeters": { "type": "number", "minimum": -12, "maximum": 12 },
+        "slopeDeltaMeters": { "type": "number", "minimum": -20, "maximum": 20 },
+        "perimeterHills": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "bandWidthMeters": { "type": "number", "minimum": 15, "maximum": 140 },
+            "heightMeters": { "type": "number", "minimum": 0, "maximum": 25 },
+            "roughness": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
         "elevationFeatures": {
           "type": "array",
           "items": {
@@ -209,6 +218,52 @@
           "center": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
           "radiusMeters": { "type": "number", "minimum": 4 },
           "density": { "type": "number", "minimum": 0.1, "maximum": 1.0 }
+        }
+      }
+    },
+    "worldDetails": {
+      "type": "object",
+      "description": "WorldGen Pipeline v2 mandatory richness settings (curbs, parcels/driveways/gardens, vegetation, anti-void block infill).",
+      "properties": {
+        "minReliefMeters": { "type": "number", "minimum": 0, "maximum": 40 },
+        "curbs": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "heightMeters": { "type": "number", "minimum": 0.06, "maximum": 0.25 },
+            "widthMeters": { "type": "number", "minimum": 0.15, "maximum": 0.5 },
+            "dropAtIntersections": { "type": "boolean" },
+            "dropAtDriveways": { "type": "boolean" }
+          }
+        },
+        "parcels": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "drivewayChance": { "type": "number", "minimum": 0, "maximum": 1 },
+            "drivewayCarChance": { "type": "number", "minimum": 0, "maximum": 1 },
+            "streetParkedCarDensity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "gardenFencesAndHedges": { "type": "boolean" }
+          }
+        },
+        "blockInfill": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "targetCoverage": { "type": "string", "enum": ["moderate", "dense", "urban_dense"] },
+            "allowAllotments": { "type": "boolean" },
+            "allowWoodlandCopses": { "type": "boolean" },
+            "allowExtraCourtyardBuildings": { "type": "boolean" }
+          }
+        },
+        "vegetation": {
+          "type": "object",
+          "properties": {
+            "terrainGrassDensity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "streetTreeSpacingMeters": { "type": "number", "minimum": 14, "maximum": 60 },
+            "woodlandTreeTarget": { "type": "integer", "minimum": 50, "maximum": 1200 },
+            "bushClusterTarget": { "type": "integer", "minimum": 20, "maximum": 800 }
+          }
         }
       }
     }

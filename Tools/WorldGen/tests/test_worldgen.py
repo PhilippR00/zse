@@ -188,6 +188,30 @@ class TestWorldGenPipeline(unittest.TestCase):
             self.assertEqual(res["warnings"], [], f"{sector_id} unexpected warnings: {res['warnings']}")
             self.assertLessEqual(res["stats"]["terrain"]["maxPoiPadDeltaMeters"], 0.01)
             self.assertLess(res["stats"]["terrain"]["maxRoadSlopeDeg"], 32.0)
+            self.assertGreaterEqual(res["stats"]["terrain"]["reliefSpanMeters"], 14.0, f"{sector_id} terrain must have real v2 hill relief")
+
+    def test_v2_perimeter_hills_and_min_relief_validator(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            w = _sample_world()
+            w["terrain"]["maxElevationMeters"] = 32.0
+            w["terrain"]["baseElevationMeters"] = 9.0
+            w["terrain"]["hillAmplitudeMeters"] = 4.2
+            w["terrain"]["perimeterHills"] = {"enabled": True, "bandWidthMeters": 55.0, "heightMeters": 8.0, "roughness": 0.4}
+            w["worldDetails"] = {"minReliefMeters": 10.0}
+            p = Path(tmp) / "world_master.json"
+            p.write_text(json.dumps(w), encoding="utf-8")
+
+            gt.generate_terrain(p)
+            res = vw.validate_world(p, check_terrain=True)
+            self.assertTrue(res["passed"], f"v2 hilly world failed: {res['errors']}")
+            self.assertGreaterEqual(res["stats"]["terrain"]["reliefSpanMeters"], 10.0)
+
+            # Raising minReliefMeters beyond actual relief must be caught
+            w["worldDetails"]["minReliefMeters"] = 35.0
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res_fail = vw.validate_world(p, check_terrain=True)
+            self.assertFalse(res_fail["passed"])
+            self.assertTrue(any("minReliefMeters" in e for e in res_fail["errors"]))
 
     def test_all_sector_01_and_02_floorplans_pass_validation_and_match_world(self):
         checked = 0

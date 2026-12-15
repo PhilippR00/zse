@@ -36,6 +36,7 @@ public static class WorldCompilerEditor
     private const string LandmarkRoot = "Assets/_Project/Art/Models/Architecture/Landmarks";
     private const string PropRoot = "Assets/_Project/Art/Models/Architecture/InteriorProps";
     private const string EnvModelRoot = "Assets/_Project/Art/Models/Environment";
+    private const string V2ModelRoot = "Assets/_Project/Art/Models/Environment/V2";
     private const string PrefabRoot = "Assets/_Project/Prefabs";
     private const string TerrainLayerRoot = "Assets/_Project/Art/Materials/TerrainLayers";
 
@@ -123,12 +124,12 @@ public static class WorldCompilerEditor
         // 1. Clean legacy small-arena environment / entities while preserving RaidCoreSystems, PlayerRig, SunLight, GlobalVolume
         CleanOldWorldRoots();
 
-        // Ensure Main Camera farClipPlane covers 600m sightlines cleanly
+        // Ensure Main Camera farClipPlane covers 600m sightlines + perimeter hills cleanly
         foreach (Camera cam in UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsInactive.Include))
         {
-            if (cam != null && cam.farClipPlane < 480f)
+            if (cam != null && cam.farClipPlane < 650f)
             {
-                cam.farClipPlane = 500f;
+                cam.farClipPlane = 650f;
             }
         }
 
@@ -188,10 +189,14 @@ public static class WorldCompilerEditor
             }
         }
 
-        // 5. Non-grid Set-Dressing (trees, hedges, street lamps, abandoned cars, barricades, perimeter walls, Altstadt fountain/stalls/town wall)
+        // 5. Non-grid Set-Dressing v2 (3D curbs, parcels with driveways/fences/hedges/gardens/cars, multi-species trees/bushes, street details, anti-void block infill & Terrain 3D grass details)
         var streetLights = new List<Light>();
-        int dressingCount = PopulateNonGridSetDressing(
-            dressingRoot.transform, world, terrain, roadPolylines, poiRects, mats, worldSeed, streetLights);
+        var drivewayPaints = new List<(Vector2 a, Vector2 b, float halfWidth)>();
+        int dressingCount = PopulateWorldV2Environment(
+            dressingRoot.transform, world, terrain, roadPolylines, poiRects, mats, worldSeed, streetLights, drivewayPaints);
+
+        // 5b. Paint residential driveways onto Terrain alphamap & populate batched 3D Grass/Weed Ground Cover + Terrain Details
+        ApplyDrivewaySplatAndTerrainDetails(dressingRoot.transform, terrain, world, poiRects, drivewayPaints, mats);
 
         // 6. Native ZSE Extraction Zones (Quiet & Loud)
         Light quietExfilLight = null;
@@ -229,12 +234,13 @@ public static class WorldCompilerEditor
             Map01ScenePath,
             "Assets/_Project/Data/Maps/sector_01_lindenstrasse/previews",
             "map01",
-            new (string name, Vector3 pos, Vector3 lookAt, bool night)[]
+            new (string name, Vector2 xz, float heightAboveGround, Vector2 lookXz, float lookHeightAboveGround, bool night)[]
             {
-                ("01_overview_day", new Vector3(368f, 44f, 388f), new Vector3(286f, 6f, 286f), false),
-                ("02_linden_crossroads_day", new Vector3(308f, 4.6f + 2.4f, 344f), new Vector3(294f, 6.2f, 286f), false),
-                ("03_arztpraxis_and_park_day", new Vector3(304f, 5.2f + 2.6f, 466f), new Vector3(332f, 7.2f, 440f), false),
-                ("04_interior_night_flashlight", new Vector3(321.5f, 4.84f + 1.72f, 324.2f), new Vector3(328.5f, 4.84f + 1.35f, 320.2f), true),
+                ("01_overview_day", new Vector2(398f, 412f), 54f, new Vector2(280f, 275f), 4f, false),
+                ("02_linden_crossroads_day", new Vector2(308f, 346f), 2.5f, new Vector2(292f, 278f), 2.6f, false),
+                ("03_suburb_street_parcels_day", new Vector2(129f, 232f), 2.4f, new Vector2(142f, 316f), 2.4f, false),
+                ("04_arztpraxis_and_park_day", new Vector2(298f, 472f), 3.0f, new Vector2(332f, 438f), 3.0f, false),
+                ("05_interior_night_flashlight", new Vector2(321.5f, 324.2f), 1.76f, new Vector2(328.5f, 320.2f), 1.38f, true),
             });
     }
 
@@ -244,12 +250,13 @@ public static class WorldCompilerEditor
             Map02ScenePath,
             "Assets/_Project/Data/Maps/sector_02_altstadt/previews",
             "map02",
-            new (string name, Vector3 pos, Vector3 lookAt, bool night)[]
+            new (string name, Vector2 xz, float heightAboveGround, Vector2 lookXz, float lookHeightAboveGround, bool night)[]
             {
-                ("01_overview_day", new Vector3(388f, 48f, 392f), new Vector3(290f, 8f, 295f), false),
-                ("02_marktplatz_rathaus_day", new Vector3(284f, 5.4f + 2.6f, 284f), new Vector3(346f, 11.2f, 348f), false),
-                ("03_schule_turnhalle_day", new Vector3(142f, 4.1f + 3.2f, 392f), new Vector3(182f, 10.5f, 424f), false),
-                ("04_marktplatz_night_flashlight", new Vector3(292f, 5.4f + 1.75f, 294f), new Vector3(314f, 5.4f + 2.2f, 309f), true),
+                ("01_overview_day", new Vector2(404f, 412f), 56f, new Vector2(286f, 290f), 4f, false),
+                ("02_marktplatz_rathaus_day", new Vector2(284f, 284f), 2.6f, new Vector2(346f, 348f), 5.5f, false),
+                ("03_schule_turnhalle_day", new Vector2(142f, 392f), 3.2f, new Vector2(182f, 424f), 5.5f, false),
+                ("04_kirchhuegel_street_day", new Vector2(465f, 224f), 2.6f, new Vector2(468f, 320f), 3.6f, false),
+                ("05_marktplatz_night_flashlight", new Vector2(292f, 294f), 1.75f, new Vector2(314f, 309f), 2.2f, true),
             });
     }
 
@@ -257,11 +264,12 @@ public static class WorldCompilerEditor
         string scenePath,
         string outDirRel,
         string prefix,
-        (string name, Vector3 pos, Vector3 lookAt, bool night)[] shots)
+        (string name, Vector2 xz, float heightAboveGround, Vector2 lookXz, float lookHeightAboveGround, bool night)[] shots)
     {
         EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
         string outDir = Path.GetFullPath(outDirRel);
         Directory.CreateDirectory(outDir);
+        Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
 
         var camGo = new GameObject("__SectorShowcaseCam");
         try
@@ -269,7 +277,7 @@ public static class WorldCompilerEditor
             Camera cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 64f;
             cam.nearClipPlane = 0.1f;
-            cam.farClipPlane = 550f;
+            cam.farClipPlane = 650f;
             cam.clearFlags = CameraClearFlags.Skybox;
             var urpCam = camGo.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
             urpCam.renderPostProcessing = true;
@@ -314,11 +322,15 @@ public static class WorldCompilerEditor
                         RenderSettings.ambientEquatorColor = ZseArtPalette.AutumnEquatorAmbient;
                         RenderSettings.ambientGroundColor = ZseArtPalette.AutumnGroundAmbient;
                         RenderSettings.fogColor = ZseArtPalette.AutumnFogMist;
-                        RenderSettings.fogDensity = 0.0045f; // Crisp overview visibility on 600m showcase shots
+                        RenderSettings.fogDensity = 0.0038f; // Crisp overview visibility on 600m hilly showcase shots
                         flash.enabled = false;
                     }
 
-                    RenderShot(cam, shot.pos, shot.lookAt, Path.Combine(outDir, $"{prefix}_showcase_{shot.name}.png"));
+                    float baseY = terrain != null ? terrain.SampleHeight(new Vector3(shot.xz.x, 0f, shot.xz.y)) : 0f;
+                    float lookY = terrain != null ? terrain.SampleHeight(new Vector3(shot.lookXz.x, 0f, shot.lookXz.y)) : 0f;
+                    Vector3 pos = new Vector3(shot.xz.x, baseY + shot.heightAboveGround, shot.xz.y);
+                    Vector3 lookAt = new Vector3(shot.lookXz.x, lookY + shot.lookHeightAboveGround, shot.lookXz.y);
+                    RenderShot(cam, pos, lookAt, Path.Combine(outDir, $"{prefix}_showcase_{shot.name}.png"));
                 }
             }
             finally
@@ -456,8 +468,8 @@ public static class WorldCompilerEditor
         terrainGo.transform.position = Vector3.zero;
 
         Terrain terrain = terrainGo.GetComponent<Terrain>();
-        terrain.heightmapPixelError = 5f;
-        terrain.basemapDistance = 260f;
+        terrain.heightmapPixelError = 4f;
+        terrain.basemapDistance = 380f;
         terrain.drawInstanced = true;
 
         // Assign dedicated URP Terrain/Lit material (zero Default-Material!)
@@ -917,7 +929,18 @@ public static class WorldCompilerEditor
         return $"{PropRoot}/Prop_OfficeDesk.fbx";
     }
 
-    private static int PopulateNonGridSetDressing(
+    private struct PlacedParcel
+    {
+        public Vector2 HouseCenter;
+        public Vector2 RoadEdgePoint;
+        public Vector2 RoadDir;
+        public Vector2 ToHouse;
+        public float RoadYaw;
+        public float DriveSide;
+        public bool HasDriveway;
+    }
+
+    private static int PopulateWorldV2Environment(
         Transform dressingRoot,
         Dictionary<string, object> world,
         Terrain terrain,
@@ -925,12 +948,121 @@ public static class WorldCompilerEditor
         List<(float cx, float cz, float hw, float hd)> poiRects,
         Dictionary<string, Material> mats,
         int seed,
-        List<Light> outStreetLights)
+        List<Light> outStreetLights,
+        List<(Vector2 a, Vector2 b, float halfWidth)> outDrivewayPaints)
     {
         var rng = new System.Random(seed ^ 0x5E7D2E55);
         float worldSize = Num(world["worldSizeMeters"]);
         string sectorId = Str(world["sectorId"]);
+        bool isAltstadt = string.Equals(sectorId, "sector_02_altstadt", StringComparison.OrdinalIgnoreCase);
         int count = 0;
+
+        // Read optional v2 worldDetails config (defaults enabled so every map gets Pipeline v2 richness!)
+        bool curbsEnabled = true;
+        float curbHeight = 0.13f;
+        float curbWidth = 0.28f;
+        float drivewayChance = isAltstadt ? 0.78f : 0.88f;
+        float drivewayCarChance = isAltstadt ? 0.58f : 0.68f;
+        float streetCarDensity = isAltstadt ? 0.30f : 0.34f;
+        float streetTreeSpacing = isAltstadt ? 28f : 26f;
+        int woodlandTreeTarget = isAltstadt ? 480 : 520;
+        int bushClusterTarget = isAltstadt ? 260 : 280;
+
+        if (world.TryGetValue("worldDetails", out object wdObj) && wdObj is Dictionary<string, object> wd)
+        {
+            if (wd.TryGetValue("curbs", out object cObj) && cObj is Dictionary<string, object> cCfg)
+            {
+                if (cCfg.TryGetValue("enabled", out object e)) curbsEnabled = Convert.ToBoolean(e, CultureInfo.InvariantCulture);
+                if (cCfg.TryGetValue("heightMeters", out object h)) curbHeight = Num(h);
+                if (cCfg.TryGetValue("widthMeters", out object w)) curbWidth = Num(w);
+            }
+            if (wd.TryGetValue("parcels", out object pObj) && pObj is Dictionary<string, object> pCfg)
+            {
+                if (pCfg.TryGetValue("drivewayChance", out object dc)) drivewayChance = Num(dc);
+                if (pCfg.TryGetValue("drivewayCarChance", out object dcc)) drivewayCarChance = Num(dcc);
+                if (pCfg.TryGetValue("streetParkedCarDensity", out object scd)) streetCarDensity = Num(scd);
+            }
+            if (wd.TryGetValue("vegetation", out object vObj) && vObj is Dictionary<string, object> vCfg)
+            {
+                if (vCfg.TryGetValue("streetTreeSpacingMeters", out object sts)) streetTreeSpacing = Num(sts);
+                if (vCfg.TryGetValue("woodlandTreeTarget", out object wtt)) woodlandTreeTarget = Int(wtt);
+                if (vCfg.TryGetValue("bushClusterTarget", out object bct)) bushClusterTarget = Int(bct);
+            }
+        }
+
+        // Spatial registries for strict 0-clipping guarantees
+        var occupiedStructures = new List<(Vector2 pos, float radius)>();
+        var blockedSpecialZones = new List<(Vector2 pos, float radius)>();
+        var drivewayCutouts = new List<(Vector2 pos, float radius)>();
+        var placedVehicles = new List<Vector2>();
+        var placedTrees = new List<Vector2>();
+        var placedParcels = new List<PlacedParcel>();
+
+        // Register all POIs as structures (extra safety against tree roof clipping!)
+        foreach (var r in poiRects)
+        {
+            occupiedStructures.Add((new Vector2(r.cx, r.cz), Mathf.Max(r.hw, r.hd) + 1.5f));
+        }
+        foreach (object o in (List<object>)world["playerSpawns"])
+        {
+            var p = (List<object>)((Dictionary<string, object>)o)["position"];
+            blockedSpecialZones.Add((new Vector2(Num(p[0]), Num(p[1])), 16f));
+        }
+        foreach (object o in (List<object>)world["exfils"])
+        {
+            var p = (List<object>)((Dictionary<string, object>)o)["position"];
+            blockedSpecialZones.Add((new Vector2(Num(p[0]), Num(p[1])), 16f));
+        }
+
+        // Parse districts & dressingZones for theme-aware block infill
+        var districts = new List<(string id, string theme, Vector2 center, float radius)>();
+        if (world.TryGetValue("districts", out object distObj) && distObj is List<object> distList)
+        {
+            foreach (object o in distList)
+            {
+                var d = (Dictionary<string, object>)o;
+                var c = (List<object>)d["center"];
+                districts.Add((Str(d["id"]), Str(d["theme"]), new Vector2(Num(c[0]), Num(c[1])), Num(d["radiusMeters"])));
+            }
+        }
+        var dressingZones = new List<(string kind, Vector2 center, float radius, float density)>();
+        if (world.TryGetValue("dressingZones", out object dzObj) && dzObj is List<object> dzList)
+        {
+            foreach (object o in dzList)
+            {
+                var dz = (Dictionary<string, object>)o;
+                var c = (List<object>)dz["center"];
+                string kind = Str(dz["kind"]);
+                Vector2 center = new Vector2(Num(c[0]), Num(c[1]));
+                float rad = Num(dz["radiusMeters"]);
+                float dens = dz.TryGetValue("density", out object dObj) ? Num(dObj) : 0.75f;
+                dressingZones.Add((kind, center, rad, dens));
+                if (kind == "market_stalls")
+                {
+                    blockedSpecialZones.Add((center, rad + 4f));
+                }
+            }
+        }
+
+        // Local spatial helpers
+        float MinDistToAnyRoadEdge(float x, float z, out float centerDist)
+        {
+            float bestEdge = 1e9f;
+            centerDist = 1e9f;
+            Vector2 pt = new Vector2(x, z);
+            foreach (var rd in roads)
+            {
+                float hw = rd.width * 0.5f;
+                for (int i = 0; i < rd.pts.Count - 1; i++)
+                {
+                    float d = DistToSegment2D(pt, rd.pts[i], rd.pts[i + 1]);
+                    if (d < centerDist) centerDist = d;
+                    float ed = d - hw;
+                    if (ed < bestEdge) bestEdge = ed;
+                }
+            }
+            return bestEdge;
+        }
 
         bool IsClearOfRoadsAndPois(float x, float z, float roadPad, float poiPad)
         {
@@ -939,189 +1071,190 @@ public static class WorldCompilerEditor
             {
                 if (Mathf.Abs(x - r.cx) < r.hw + poiPad && Mathf.Abs(z - r.cz) < r.hd + poiPad) return false;
             }
-            foreach (var rd in roads)
+            float edgeDist = MinDistToAnyRoadEdge(x, z, out _);
+            return edgeDist >= roadPad;
+        }
+
+        bool IsClearOfSpecialZones(float x, float z, float extraPad = 0f)
+        {
+            Vector2 pt = new Vector2(x, z);
+            foreach (var zne in blockedSpecialZones)
             {
-                float hw = rd.width * 0.5f + roadPad;
-                for (int i = 0; i < rd.pts.Count - 1; i++)
-                {
-                    if (DistToSegment2D(new Vector2(x, z), rd.pts[i], rd.pts[i + 1]) < hw) return false;
-                }
+                if (Vector2.Distance(pt, zne.pos) < zne.radius + extraPad) return false;
             }
             return true;
         }
 
-        // A) Street Lamps & Abandoned Cars along Main & Side Roads
+        bool IsClearOfAllStructures(float x, float z, float pad)
+        {
+            Vector2 pt = new Vector2(x, z);
+            foreach (var r in poiRects)
+            {
+                if (Mathf.Abs(x - r.cx) < r.hw + pad && Mathf.Abs(z - r.cz) < r.hd + pad) return false;
+            }
+            foreach (var s in occupiedStructures)
+            {
+                if (Vector2.Distance(pt, s.pos) < s.radius + pad) return false;
+            }
+            return true;
+        }
+
+        bool IsNearOtherRoadIntersection(Vector2 pt, int selfRoadIdx, float pad)
+        {
+            for (int ri = 0; ri < roads.Count; ri++)
+            {
+                if (ri == selfRoadIdx) continue;
+                var other = roads[ri];
+                float hw = other.width * 0.5f + pad;
+                for (int j = 0; j < other.pts.Count - 1; j++)
+                {
+                    if (DistToSegment2D(pt, other.pts[j], other.pts[j + 1]) < hw) return true;
+                }
+            }
+            return false;
+        }
+
+        Quaternion AlignToTerrainSlope(float x, float z, float yawDeg, float maxTiltDeg = 18f)
+        {
+            Vector3 n = terrain.terrainData.GetInterpolatedNormal(
+                Mathf.Clamp01(x / worldSize),
+                Mathf.Clamp01(z / worldSize));
+            Quaternion tilt = Quaternion.FromToRotation(Vector3.up, n);
+            tilt.ToAngleAxis(out float angle, out Vector3 axis);
+            if (angle > maxTiltDeg) tilt = Quaternion.AngleAxis(maxTiltDeg, axis);
+            return tilt * Quaternion.Euler(0f, yawDeg, 0f);
+        }
+
+        string[] vehicleModels =
+        {
+            $"{V2ModelRoot}/Prop_Car_Sedan_Silver.fbx",
+            $"{V2ModelRoot}/Prop_Car_Wagon_Olive.fbx",
+            $"{EnvModelRoot}/Prop_AbandonedCar.fbx",
+            $"{V2ModelRoot}/Prop_Van_Delivery_White.fbx",
+        };
+
+        string[] treeModels =
+        {
+            $"{V2ModelRoot}/Prop_Tree_AutumnOak_V2.fbx",
+            $"{V2ModelRoot}/Prop_Tree_Birch_V2.fbx",
+            $"{V2ModelRoot}/Prop_Tree_Spruce_V2.fbx",
+            $"{V2ModelRoot}/Prop_Tree_BareAutumn_V2.fbx",
+        };
+
+        string PickTreeForTheme(string theme, bool allowBare)
+        {
+            double r = rng.NextDouble();
+            if (theme.Contains("park") || theme.Contains("forest") || theme.Contains("wall"))
+            {
+                if (r < 0.36) return treeModels[0];
+                if (r < 0.62) return treeModels[1];
+                if (r < 0.88) return treeModels[2];
+                return allowBare ? treeModels[3] : treeModels[0];
+            }
+            if (r < 0.44) return treeModels[0];
+            if (r < 0.74) return treeModels[1];
+            if (r < 0.90) return treeModels[2];
+            return allowBare ? treeModels[3] : treeModels[1];
+        }
+
+        string[] fenceModels =
+        {
+            $"{V2ModelRoot}/Prop_Fence_WoodPicket_4m.fbx",
+            $"{V2ModelRoot}/Prop_Hedge_Trimmed_4m.fbx",
+            $"{V2ModelRoot}/Prop_Wall_GardenLow_4m.fbx",
+            $"{V2ModelRoot}/Prop_Fence_MetalMesh_4m.fbx",
+        };
+
+        // Helper: spawn a slope-safe tree with a slim trunk collider and guaranteed 0 roof clipping
+        bool TrySpawnTree(Transform parent, string namePrefix, float tx, float tz, string fbx, float minScale, float maxScale, float minTreeDist)
+        {
+            if (tx < 8f || tx > worldSize - 8f || tz < 8f || tz > worldSize - 8f) return false;
+            if (!IsClearOfAllStructures(tx, tz, 5.2f)) return false;
+            if (!IsClearOfSpecialZones(tx, tz, 2.5f)) return false;
+            Vector2 pt = new Vector2(tx, tz);
+            foreach (Vector2 ot in placedTrees)
+            {
+                if (Vector2.Distance(pt, ot) < minTreeDist) return false;
+            }
+            foreach (var dc in drivewayCutouts)
+            {
+                if (Vector2.Distance(pt, dc.pos) < dc.radius + 2.2f) return false;
+            }
+
+            float ty = terrain.SampleHeight(new Vector3(tx, 0f, tz));
+            GameObject tree = SpawnModule(fbx, $"{namePrefix}_{count}", parent, new Vector3(tx, ty, tz), Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f), mats, addCollider: false);
+            float sc = minScale + (float)(rng.NextDouble() * (maxScale - minScale));
+            tree.transform.localScale = Vector3.one * sc;
+            // Slim trunk collider only (NavMesh walks smoothly around trunk & under canopy!)
+            CapsuleCollider trunkCol = tree.AddComponent<CapsuleCollider>();
+            trunkCol.center = new Vector3(0f, 1.5f, 0f);
+            trunkCol.radius = 0.30f;
+            trunkCol.height = 3.0f;
+            MarkStaticModule(tree);
+            placedTrees.Add(pt);
+            count++;
+            return true;
+        }
+
+        // Helper: spawn a 4m fence/hedge/wall segment smoothly pitched to follow hill terrain between its endpoints
+        bool TrySpawnFenceSegment(Transform parent, string namePrefix, Vector2 mid, Vector2 alongDir, string fbx, bool addCollider = true)
+        {
+            if (mid.x < 10f || mid.x > worldSize - 10f || mid.y < 10f || mid.y > worldSize - 10f) return false;
+            if (!IsClearOfSpecialZones(mid.x, mid.y, 1.0f)) return false;
+            if (!IsClearOfPoisOnly(mid.x, mid.y, poiRects, 2.2f)) return false;
+            foreach (var dc in drivewayCutouts)
+            {
+                if (Vector2.Distance(mid, dc.pos) < dc.radius + 1.4f) return false;
+            }
+            if (MinDistToAnyRoadEdge(mid.x, mid.y, out _) < 1.8f) return false;
+
+            Vector2 pA = mid - alongDir * 1.9f;
+            Vector2 pB = mid + alongDir * 1.9f;
+            float yA = terrain.SampleHeight(new Vector3(pA.x, 0f, pA.y));
+            float yB = terrain.SampleHeight(new Vector3(pB.x, 0f, pB.y));
+            float yMid = terrain.SampleHeight(new Vector3(mid.x, 0f, mid.y));
+            float yaw = Mathf.Atan2(alongDir.x, alongDir.y) * Mathf.Rad2Deg + 90f;
+            float slopePitch = Mathf.Clamp(Mathf.Atan2(yB - yA, 3.8f) * Mathf.Rad2Deg, -18f, 18f);
+
+            GameObject seg = SpawnModule(fbx, $"{namePrefix}_{count}", parent, new Vector3(mid.x, yMid - 0.04f, mid.y), Quaternion.Euler(0f, yaw, slopePitch), mats, addCollider: addCollider);
+            MarkStaticModule(seg);
+            count++;
+            return true;
+        }
+
+        // Helper: attach a concrete slope foundation plinth under filler houses so NO corner ever floats on hills
+        void AttachSlopeFoundationPlinth(GameObject house, float width, float depth, Material plinthMat)
+        {
+            GameObject plinth = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            plinth.name = "FoundationPlinth_SlopeSkirt";
+            plinth.transform.SetParent(house.transform, false);
+            plinth.transform.localPosition = new Vector3(0f, -1.25f, 0f);
+            plinth.transform.localScale = new Vector3(width, 2.75f, depth);
+            plinth.GetComponent<MeshRenderer>().sharedMaterial = plinthMat;
+            MarkStaticModule(plinth);
+        }
+
+        Transform parcelsNode = CreateChild(dressingRoot, "NeighborhoodParcels").transform;
         Transform streetNode = CreateChild(dressingRoot, "StreetsAndVehicles").transform;
-        int lampLightBudget = 16;
-        foreach (var rd in roads)
-        {
-            if (rd.kind != "main_road" && rd.kind != "side_street") continue;
-            float spacing = rd.kind == "main_road" ? 44f : 64f;
-            float lampOffset = rd.width * 0.5f + 2.1f;
-
-            for (int i = 0; i < rd.pts.Count - 1; i++)
-            {
-                Vector2 a = rd.pts[i];
-                Vector2 b = rd.pts[i + 1];
-                float len = Vector2.Distance(a, b);
-                if (len < 22f) continue;
-                Vector2 dir = (b - a) / len;
-                Vector2 perp = new Vector2(-dir.y, dir.x);
-                float angleDeg = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
-
-                for (float d = 18f; d < len - 14f; d += spacing)
-                {
-                    Vector2 p = a + dir * d + perp * ((count % 2 == 0) ? lampOffset : -lampOffset);
-                    if (!IsClearOfPoisOnly(p.x, p.y, poiRects, 2.0f)) continue;
-                    float y = terrain.SampleHeight(new Vector3(p.x, 0f, p.y));
-                    GameObject lamp = SpawnModule($"{EnvModelRoot}/Prop_StreetLamp.fbx", $"Lamp_{count}", streetNode, new Vector3(p.x, y, p.y), Quaternion.Euler(0f, angleDeg + 90f, 0f), mats, addCollider: false);
-                    MarkStaticModule(lamp);
-                    count++;
-
-                    if (rd.kind == "main_road" && outStreetLights.Count < lampLightBudget)
-                    {
-                        var lgo = new GameObject($"StreetSpot_{outStreetLights.Count}");
-                        lgo.transform.SetParent(lamp.transform, false);
-                        lgo.transform.localPosition = new Vector3(0f, 5.2f, 0f);
-                        lgo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                        Light sl = lgo.AddComponent<Light>();
-                        sl.type = LightType.Spot;
-                        sl.color = ZseArtPalette.StreetLampWarm;
-                        sl.intensity = 14f;
-                        sl.range = 16f;
-                        sl.spotAngle = 86f;
-                        sl.shadows = LightShadows.None;
-                        outStreetLights.Add(sl);
-                    }
-
-                    // Occasional abandoned car parked cleanly on shoulder
-                    if (rng.NextDouble() < 0.28)
-                    {
-                        Vector2 cp = a + dir * (d + 8f) - perp * (rd.width * 0.5f - 1.2f);
-                        if (IsClearOfPoisOnly(cp.x, cp.y, poiRects, 3.0f))
-                        {
-                            float cy = terrain.SampleHeight(new Vector3(cp.x, 0f, cp.y));
-                            float yawJitter = (float)(rng.NextDouble() * 28.0 - 14.0);
-                            GameObject car = SpawnModule($"{EnvModelRoot}/Prop_AbandonedCar.fbx", $"AbandonedCar_{count}", streetNode, new Vector3(cp.x, cy, cp.y), Quaternion.Euler(0f, angleDeg + yawJitter, 0f), mats, addCollider: true);
-                            MarkStaticModule(car);
-                            count++;
-                        }
-                    }
-                }
-            }
-        }
-
-        // B) Dressing Zones (Parks, Hedges, Barricades, Market Stalls)
-        Transform foliageNode = CreateChild(dressingRoot, "FoliageAndParks").transform;
+        Transform foliageNode = CreateChild(dressingRoot, "FoliageAndWoodlands").transform;
         Transform barricadeNode = CreateChild(dressingRoot, "BarricadesAndLandmarks").transform;
+        Transform infillNode = CreateChild(dressingRoot, "BlockInfill").transform;
 
-        if (world.TryGetValue("dressingZones", out object dzObj) && dzObj is List<object> dzList)
-        {
-            foreach (object o in dzList)
-            {
-                var dz = (Dictionary<string, object>)o;
-                string kind = Str(dz["kind"]);
-                var c = (List<object>)dz["center"];
-                float dcx = Num(c[0]);
-                float dcz = Num(c[1]);
-                float drad = Num(dz["radiusMeters"]);
-
-                if (kind == "park_trees")
-                {
-                    int target = Mathf.Clamp((int)(drad * 0.55f), 14, 42);
-                    for (int k = 0; k < target; k++)
-                    {
-                        float ang = (float)(rng.NextDouble() * Math.PI * 2.0);
-                        float r = Mathf.Sqrt((float)rng.NextDouble()) * drad;
-                        float tx = dcx + Mathf.Cos(ang) * r;
-                        float tz = dcz + Mathf.Sin(ang) * r;
-                        if (!IsClearOfRoadsAndPois(tx, tz, 4.5f, 4.0f)) continue;
-                        float ty = terrain.SampleHeight(new Vector3(tx, 0f, tz));
-                        string treeFbx = (k % 3 == 0) ? $"{EnvModelRoot}/Prop_AutumnTree_Pine.fbx" : $"{EnvModelRoot}/Prop_AutumnTree_Oak.fbx";
-                        GameObject tree = SpawnModule(treeFbx, $"ParkTree_{count}", foliageNode, new Vector3(tx, ty, tz), Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f), mats, addCollider: false);
-                        float sc = 0.85f + (float)(rng.NextDouble() * 0.40);
-                        tree.transform.localScale = Vector3.one * sc;
-                        MarkStaticModule(tree);
-                        count++;
-                    }
-                }
-                else if (kind == "hedge_rows")
-                {
-                    for (int k = 0; k < 16; k++)
-                    {
-                        float ang = (float)(rng.NextDouble() * Math.PI * 2.0);
-                        float r = 12f + (float)(rng.NextDouble() * (drad - 12f));
-                        float hx = dcx + Mathf.Cos(ang) * r;
-                        float hz = dcz + Mathf.Sin(ang) * r;
-                        if (!IsClearOfRoadsAndPois(hx, hz, 4.5f, 3.5f)) continue;
-                        float hy = terrain.SampleHeight(new Vector3(hx, 0f, hz));
-                        GameObject h = SpawnModule($"{EnvModelRoot}/Prop_HedgeWall.fbx", $"Hedge_{count}", foliageNode, new Vector3(hx, hy, hz), Quaternion.Euler(0f, (k % 2) * 90f, 0f), mats, addCollider: true);
-                        MarkStaticModule(h);
-                        count++;
-                    }
-                }
-                else if (kind == "quarantine_barricade")
-                {
-                    for (int k = 0; k < 8; k++)
-                    {
-                        float ang = (k / 8f) * Mathf.PI * 2f;
-                        float r = 10f + (k % 3) * 6f;
-                        float bx = dcx + Mathf.Cos(ang) * r;
-                        float bz = dcz + Mathf.Sin(ang) * r;
-                        if (!IsClearOfPoisOnly(bx, bz, poiRects, 2.5f)) continue;
-                        float by = terrain.SampleHeight(new Vector3(bx, 0f, bz));
-                        string fbx = (k % 2 == 0) ? $"{EnvModelRoot}/Prop_JerseyBarrier.fbx" : $"{EnvModelRoot}/Prop_SandbagCluster.fbx";
-                        GameObject b = SpawnModule(fbx, $"Barricade_{count}", barricadeNode, new Vector3(bx, by, bz), Quaternion.Euler(0f, ang * Mathf.Rad2Deg, 0f), mats, addCollider: true);
-                        MarkStaticModule(b);
-                        count++;
-                    }
-                }
-                else if (kind == "market_stalls")
-                {
-                    // Map02 Iconic Marktplatz Fountain + Ring of Abandoned Market Stalls!
-                    float fy = terrain.SampleHeight(new Vector3(dcx, 0f, dcz));
-                    GameObject fountain = SpawnModule($"{LandmarkRoot}/Landmark_Marktbrunnen.fbx", "Landmark_Marktbrunnen", barricadeNode, new Vector3(dcx, fy, dcz), Quaternion.identity, mats, addCollider: true);
-                    MarkStaticModule(fountain);
-                    count++;
-
-                    for (int k = 0; k < 8; k++)
-                    {
-                        float ang = (k / 8f) * Mathf.PI * 2f + 0.25f;
-                        float sx = dcx + Mathf.Cos(ang) * 14.5f;
-                        float sz = dcz + Mathf.Sin(ang) * 12.5f;
-                        float sy = terrain.SampleHeight(new Vector3(sx, 0f, sz));
-                        GameObject stall = SpawnModule($"{LandmarkRoot}/Landmark_MarketStall.fbx", $"MarketStall_{k}", barricadeNode, new Vector3(sx, sy, sz), Quaternion.Euler(0f, -ang * Mathf.Rad2Deg + 90f, 0f), mats, addCollider: true);
-                        MarkStaticModule(stall);
-                        count++;
-                    }
-                }
-            }
-        }
-
-        // C) Suburban / Historic Street-Front Neighborhood Filler Blocks (transforms 600m streets into a real Central European town!)
-        Transform fillerNode = CreateChild(dressingRoot, "NeighborhoodBlocks").transform;
-        var exclusionPts = new List<Vector2>();
-        foreach (object o in (List<object>)world["playerSpawns"])
-        {
-            var p = (List<object>)((Dictionary<string, object>)o)["position"];
-            exclusionPts.Add(new Vector2(Num(p[0]), Num(p[1])));
-        }
-        foreach (object o in (List<object>)world["exfils"])
-        {
-            var p = (List<object>)((Dictionary<string, object>)o)["position"];
-            exclusionPts.Add(new Vector2(Num(p[0]), Num(p[1])));
-        }
-        bool isAltstadt = string.Equals(sectorId, "sector_02_altstadt", StringComparison.OrdinalIgnoreCase);
+        // =========================================================================
+        // A) RESIDENTIAL & TOWN PARCELS (Houses + Slope Plinths + Driveways + Logical Cars + Fences/Hedges + Backyards!)
+        // =========================================================================
         string[] houseModels = isAltstadt
             ? new[] { $"{EnvModelRoot}/Env_Rowhouse_West.fbx", $"{EnvModelRoot}/Env_BackdropHouse.fbx", $"{EnvModelRoot}/Env_House_SE.fbx" }
-            : new[] { $"{EnvModelRoot}/Env_House_SE.fbx", $"{EnvModelRoot}/Env_Rowhouse_West.fbx", $"{EnvModelRoot}/Env_Garage_NW.fbx", $"{EnvModelRoot}/Env_BackdropHouse.fbx" };
+            : new[] { $"{EnvModelRoot}/Env_House_SE.fbx", $"{EnvModelRoot}/Env_Rowhouse_West.fbx", $"{EnvModelRoot}/Env_BackdropHouse.fbx", $"{EnvModelRoot}/Env_Garage_NW.fbx" };
 
-        var placedHouses = new List<Vector2>();
-        float houseSpacing = isAltstadt ? 22f : 28f;
-        float setbackExtra = isAltstadt ? 9.5f : 12.5f;
-        foreach (var rd in roads)
+        float houseSpacing = isAltstadt ? 22f : 26f;
+        float setbackExtra = isAltstadt ? 10.5f : 13.5f;
+
+        for (int ri = 0; ri < roads.Count; ri++)
         {
+            var rd = roads[ri];
             if (rd.kind != "main_road" && rd.kind != "side_street") continue;
+
             for (int i = 0; i < rd.pts.Count - 1; i++)
             {
                 Vector2 a = rd.pts[i];
@@ -1132,49 +1265,675 @@ public static class WorldCompilerEditor
                 Vector2 perp = new Vector2(-dir.y, dir.x);
                 float roadYaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
 
-                for (float d = 14f; d < len - 14f; d += houseSpacing)
+                for (float d = 18f; d < len - 18f; d += houseSpacing)
                 {
                     for (int sideSign = -1; sideSign <= 1; sideSign += 2)
                     {
-                        Vector2 cand = a + dir * d + perp * (sideSign * (rd.width * 0.5f + setbackExtra));
-                        if (!IsClearOfRoadsAndPois(cand.x, cand.y, roadPad: 7.5f, poiPad: 11.0f)) continue;
+                        Vector2 toHouse = perp * sideSign;
+                        Vector2 roadEdgePt = a + dir * d + toHouse * (rd.width * 0.5f);
+                        if (IsNearOtherRoadIntersection(roadEdgePt, ri, 9.0f)) continue;
 
-                        bool tooClose = false;
-                        foreach (Vector2 ex in exclusionPts)
-                        {
-                            if (Vector2.Distance(cand, ex) < 18f) { tooClose = true; break; }
-                        }
-                        if (!tooClose)
-                        {
-                            float minHouseDist = isAltstadt ? 14.5f : 17.5f;
-                            foreach (Vector2 ph in placedHouses)
-                            {
-                                if (Vector2.Distance(cand, ph) < minHouseDist) { tooClose = true; break; }
-                            }
-                        }
-                        if (tooClose) continue;
+                        Vector2 cand = a + dir * d + toHouse * (rd.width * 0.5f + setbackExtra);
+                        if (!IsClearOfRoadsAndPois(cand.x, cand.y, roadPad: 7.5f, poiPad: 11.5f)) continue;
+                        if (!IsClearOfSpecialZones(cand.x, cand.y, 4.5f)) continue;
+                        if (!IsClearOfAllStructures(cand.x, cand.y, isAltstadt ? 8.2f : 9.8f)) continue;
 
-                        float hy = terrain.SampleHeight(new Vector3(cand.x, 0f, cand.y)) - 0.15f;
+                        float hy = terrain.SampleHeight(new Vector3(cand.x, 0f, cand.y)) - 0.08f;
                         string modelPath = houseModels[rng.Next(houseModels.Length)];
-                        float yaw = roadYaw + (sideSign > 0 ? 90f : -90f);
-                        GameObject house = SpawnModule(modelPath, $"BlockHouse_{placedHouses.Count:00}", fillerNode, new Vector3(cand.x, hy, cand.y), Quaternion.Euler(0f, yaw, 0f), mats, addCollider: true);
-                        float scaleVar = 0.92f + (float)(rng.NextDouble() * 0.18);
-                        house.transform.localScale = new Vector3(scaleVar, 0.95f + (float)(rng.NextDouble() * 0.20), scaleVar);
+                        float houseYaw = roadYaw + (sideSign > 0 ? 90f : -90f);
+
+                        GameObject house = SpawnModule(modelPath, $"ParcelHouse_{placedParcels.Count:00}", parcelsNode, new Vector3(cand.x, hy, cand.y), Quaternion.Euler(0f, houseYaw, 0f), mats, addCollider: true);
+                        float scaleVar = 0.90f + (float)(rng.NextDouble() * 0.16);
+                        house.transform.localScale = new Vector3(scaleVar, 0.95f + (float)(rng.NextDouble() * 0.16), scaleVar);
+                        AttachSlopeFoundationPlinth(house, 10.6f, 8.6f, mats["Mat_Concrete"]);
                         MarkStaticModule(house);
-                        placedHouses.Add(cand);
+                        occupiedStructures.Add((cand, 7.6f));
                         count++;
 
-                        // Yard tree or hedge beside residential filler houses
-                        Vector2 yardPt = cand + perp * (sideSign * 7.5f) + dir * ((float)(rng.NextDouble() * 6.0 - 3.0));
-                        if (IsClearOfRoadsAndPois(yardPt.x, yardPt.y, 4.5f, 5.0f))
+                        // Choose parcel driveway side (+1 or -1 along street)
+                        float driveSide = (rng.NextDouble() < 0.5) ? 1f : -1f;
+                        bool hasDriveway = rng.NextDouble() < drivewayChance;
+                        Vector2 driveStart = roadEdgePt + dir * (driveSide * 6.2f);
+                        Vector2 driveEnd = cand + dir * (driveSide * 6.2f) + toHouse * 2.2f;
+
+                        if (hasDriveway && IsClearOfPoisOnly(driveEnd.x, driveEnd.y, poiRects, 2.5f))
                         {
-                            float yy = terrain.SampleHeight(new Vector3(yardPt.x, 0f, yardPt.y));
-                            string yardProp = rng.NextDouble() < 0.65
-                                ? (rng.NextDouble() < 0.65 ? $"{EnvModelRoot}/Prop_AutumnTree_Oak.fbx" : $"{EnvModelRoot}/Prop_AutumnTree_Pine.fbx")
-                                : $"{EnvModelRoot}/Prop_HedgeWall.fbx";
-                            GameObject yp = SpawnModule(yardProp, $"YardProp_{count}", foliageNode, new Vector3(yardPt.x, yy, yardPt.y), Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f), mats, addCollider: false);
-                            if (yardProp.Contains("Tree")) yp.transform.localScale = Vector3.one * (0.80f + (float)(rng.NextDouble() * 0.45));
-                            MarkStaticModule(yp);
+                            // Record curb cutout + Terrain splatmap driveway paint!
+                            drivewayCutouts.Add((driveStart, 2.8f));
+                            outDrivewayPaints.Add((driveStart - toHouse * 0.4f, driveEnd, 1.95f));
+
+                            // Optional Carport over rear half of driveway (in suburban Map01)
+                            Vector2 carSpot = Vector2.Lerp(driveStart + toHouse * 2.4f, driveEnd, 0.56f);
+                            float carYaw = Mathf.Atan2(toHouse.x, toHouse.y) * Mathf.Rad2Deg + (rng.NextDouble() < 0.5 ? 0f : 180f);
+
+                            if (!isAltstadt && rng.NextDouble() < 0.34 && IsClearOfAllStructures(carSpot.x, carSpot.y, 1.5f))
+                            {
+                                float cpy = terrain.SampleHeight(new Vector3(carSpot.x, 0f, carSpot.y));
+                                GameObject cp = SpawnModule($"{V2ModelRoot}/Prop_Carport.fbx", $"Carport_{count}", parcelsNode, new Vector3(carSpot.x, cpy, carSpot.y), Quaternion.Euler(0f, Mathf.Atan2(toHouse.x, toHouse.y) * Mathf.Rad2Deg, 0f), mats, addCollider: false);
+                                MarkStaticModule(cp);
+                                count++;
+                            }
+
+                            // Logically parked car inside the driveway!
+                            if (rng.NextDouble() < drivewayCarChance && IsClearOfSpecialZones(carSpot.x, carSpot.y, 2f))
+                            {
+                                bool carClear = true;
+                                foreach (Vector2 ov in placedVehicles)
+                                {
+                                    if (Vector2.Distance(carSpot, ov) < 5.5f) { carClear = false; break; }
+                                }
+                                if (carClear)
+                                {
+                                    float cy = terrain.SampleHeight(new Vector3(carSpot.x, 0f, carSpot.y));
+                                    float jitter = (float)(rng.NextDouble() * 8.0 - 4.0);
+                                    string carFbx = vehicleModels[rng.Next(vehicleModels.Length)];
+                                    GameObject car = SpawnModule(carFbx, $"DrivewayCar_{count}", streetNode, new Vector3(carSpot.x, cy, carSpot.y), AlignToTerrainSlope(carSpot.x, carSpot.y, carYaw + jitter), mats, addCollider: true);
+                                    MarkStaticModule(car);
+                                    placedVehicles.Add(carSpot);
+                                    count++;
+                                }
+                            }
+
+                            // German Mülltonne (wheelie bin) parked neatly beside driveway entrance!
+                            Vector2 binPt = driveStart + toHouse * 3.1f - dir * (driveSide * 2.1f);
+                            if (IsClearOfPoisOnly(binPt.x, binPt.y, poiRects, 2f))
+                            {
+                                float by = terrain.SampleHeight(new Vector3(binPt.x, 0f, binPt.y));
+                                GameObject bin = SpawnModule($"{EnvModelRoot}/Prop_GarbageBin_DE.fbx", $"Muelltonne_{count}", parcelsNode, new Vector3(binPt.x, by, binPt.y), Quaternion.Euler(0f, houseYaw, 0f), mats, addCollider: false);
+                                MarkStaticModule(bin);
+                                count++;
+                            }
+                        }
+
+                        // Front Yard Fence / Hedge / Low Wall along sidewalk border (with openings at driveway & walkway!)
+                        string parcelFence = isAltstadt
+                            ? fenceModels[rng.NextDouble() < 0.55 ? 2 : (rng.NextDouble() < 0.5 ? 1 : 0)]
+                            : fenceModels[rng.Next(fenceModels.Length)];
+                        Vector2 fenceLineCenter = roadEdgePt + toHouse * 2.85f;
+                        float[] frontOffsets = { -8.0f, -4.0f, 0.0f, 4.0f, 8.0f };
+                        foreach (float off in frontOffsets)
+                        {
+                            // Keep front walkway (~0m) & driveway (~±6.2m) clearly open!
+                            if (Mathf.Abs(off) < 1.8f) continue;
+                            if (hasDriveway && Mathf.Abs(off - driveSide * 6.2f) < 2.8f) continue;
+                            Vector2 segPos = fenceLineCenter + dir * off;
+                            TrySpawnFenceSegment(parcelsNode, "FrontFence", segPos, dir, parcelFence, addCollider: true);
+                        }
+
+                        // Side & Rear Garden Fencing + Backyard Props (Shed, Raised Bed, Woodpile, Bushes, Yard Tree)
+                        string rearFence = rng.NextDouble() < 0.55 ? $"{V2ModelRoot}/Prop_Hedge_Trimmed_4m.fbx" : $"{V2ModelRoot}/Prop_Fence_WoodPicket_4m.fbx";
+                        float sideOff = -driveSide * 8.6f;
+                        for (int s = 0; s < 3; s++)
+                        {
+                            Vector2 sideSeg = fenceLineCenter + dir * sideOff + toHouse * (3.2f + s * 4.2f);
+                            TrySpawnFenceSegment(parcelsNode, "SideFence", sideSeg, toHouse, rearFence, addCollider: true);
+                        }
+
+                        Vector2 backyardCenter = cand + toHouse * 9.5f;
+                        if (IsClearOfRoadsAndPois(backyardCenter.x, backyardCenter.y, 4.5f, 5.0f) && IsClearOfSpecialZones(backyardCenter.x, backyardCenter.y, 2f))
+                        {
+                            // Rear boundary hedge/fence
+                            for (float roff = -4.2f; roff <= 4.3f; roff += 4.2f)
+                            {
+                                TrySpawnFenceSegment(parcelsNode, "BackFence", backyardCenter + toHouse * 5.2f + dir * roff, dir, rearFence, addCollider: true);
+                            }
+
+                            // Garden Shed OR Raised Garden Bed OR Picnic Table / Woodpile
+                            double gRoll = rng.NextDouble();
+                            if (gRoll < 0.45 && IsClearOfAllStructures(backyardCenter.x, backyardCenter.y, 3.2f))
+                            {
+                                float sy = terrain.SampleHeight(new Vector3(backyardCenter.x, 0f, backyardCenter.y));
+                                GameObject shed = SpawnModule($"{V2ModelRoot}/Prop_GardenShed.fbx", $"GardenShed_{count}", parcelsNode, new Vector3(backyardCenter.x, sy, backyardCenter.y), Quaternion.Euler(0f, houseYaw + 180f, 0f), mats, addCollider: true);
+                                MarkStaticModule(shed);
+                                occupiedStructures.Add((backyardCenter, 3.2f));
+                                count++;
+                            }
+                            else
+                            {
+                                float gy = terrain.SampleHeight(new Vector3(backyardCenter.x, 0f, backyardCenter.y));
+                                string gProp = gRoll < 0.72 ? $"{V2ModelRoot}/Prop_RaisedGardenBed.fbx" : (gRoll < 0.88 ? $"{V2ModelRoot}/Prop_PicnicTable.fbx" : $"{V2ModelRoot}/Prop_Woodpile.fbx");
+                                GameObject gp = SpawnModule(gProp, $"GardenProp_{count}", parcelsNode, new Vector3(backyardCenter.x, gy, backyardCenter.y), AlignToTerrainSlope(backyardCenter.x, backyardCenter.y, houseYaw, 12f), mats, addCollider: true);
+                                MarkStaticModule(gp);
+                                count++;
+                            }
+
+                            // Garden bush cluster + backyard tree (strictly outside house radius!)
+                            Vector2 bushPt = backyardCenter + dir * (driveSide * 3.8f) - toHouse * 1.5f;
+                            if (IsClearOfRoadsAndPois(bushPt.x, bushPt.y, 3.0f, 3.0f))
+                            {
+                                float by = terrain.SampleHeight(new Vector3(bushPt.x, 0f, bushPt.y));
+                                GameObject bush = SpawnModule($"{V2ModelRoot}/Prop_Bush_AutumnCluster.fbx", $"GardenBush_{count}", foliageNode, new Vector3(bushPt.x, by, bushPt.y), Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f), mats, addCollider: false);
+                                bush.transform.localScale = Vector3.one * (0.85f + (float)(rng.NextDouble() * 0.45));
+                                MarkStaticModule(bush);
+                                count++;
+                            }
+
+                            Vector2 treePt = backyardCenter - dir * (driveSide * 4.5f) + toHouse * 2.5f;
+                            TrySpawnTree(foliageNode, "GardenTree", treePt.x, treePt.y, PickTreeForTheme("residential", allowBare: false), 0.72f, 1.05f, 6.5f);
+                        }
+
+                        placedParcels.Add(new PlacedParcel
+                        {
+                            HouseCenter = cand,
+                            RoadEdgePoint = roadEdgePt,
+                            RoadDir = dir,
+                            ToHouse = toHouse,
+                            RoadYaw = roadYaw,
+                            DriveSide = driveSide,
+                            HasDriveway = hasDriveway,
+                        });
+                    }
+                }
+            }
+        }
+
+        // =========================================================================
+        // B) 3D TERRAIN-CONFORMING CURBS (BORDSTEINE) WITH INTERSECTION, PLAZA & DRIVEWAY CUTOUTS
+        // =========================================================================
+        if (curbsEnabled)
+        {
+            count += BuildCurbsMeshForRoads(streetNode, roads, terrain, poiRects, drivewayCutouts, blockedSpecialZones, curbHeight, curbWidth, mats["Mat_CurbGranite"]);
+        }
+
+        // =========================================================================
+        // C) STREET LAMPS, ALLEE-BÄUME (STREET TREES), LOGICAL PARALLEL-PARKED CARS & SIDEWALK PROPS
+        // =========================================================================
+        int lampLightBudget = 16;
+        for (int ri = 0; ri < roads.Count; ri++)
+        {
+            var rd = roads[ri];
+            if (rd.kind != "main_road" && rd.kind != "side_street") continue;
+            float spacing = rd.kind == "main_road" ? 40f : 56f;
+            float lampOffset = rd.width * 0.5f + 1.85f;
+
+            for (int i = 0; i < rd.pts.Count - 1; i++)
+            {
+                Vector2 a = rd.pts[i];
+                Vector2 b = rd.pts[i + 1];
+                float len = Vector2.Distance(a, b);
+                if (len < 20f) continue;
+                Vector2 dir = (b - a) / len;
+                Vector2 perp = new Vector2(-dir.y, dir.x);
+                float angleDeg = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
+
+                // Street sign near intersection start/end
+                Vector2 signPt = a + dir * 10.5f + perp * (rd.width * 0.5f + 1.15f);
+                if (IsClearOfPoisOnly(signPt.x, signPt.y, poiRects, 2.0f) && IsClearOfSpecialZones(signPt.x, signPt.y, 1.5f))
+                {
+                    float sy = terrain.SampleHeight(new Vector3(signPt.x, 0f, signPt.y));
+                    GameObject sign = SpawnModule($"{V2ModelRoot}/Prop_StreetSign_DE.fbx", $"StreetSign_{count}", streetNode, new Vector3(signPt.x, sy, signPt.y), Quaternion.Euler(0f, angleDeg, 0f), mats, addCollider: false);
+                    MarkStaticModule(sign);
+                    count++;
+                }
+
+                // Lamps, sidewalk details & logical parallel-parked cars
+                for (float d = 16f; d < len - 14f; d += spacing)
+                {
+                    float side = (count % 2 == 0) ? 1f : -1f;
+                    Vector2 p = a + dir * d + perp * (side * lampOffset);
+                    if (!IsNearOtherRoadIntersection(p, ri, 5.0f) && IsClearOfPoisOnly(p.x, p.y, poiRects, 2.2f))
+                    {
+                        float y = terrain.SampleHeight(new Vector3(p.x, 0f, p.y));
+                        GameObject lamp = SpawnModule($"{EnvModelRoot}/Prop_StreetLamp.fbx", $"Lamp_{count}", streetNode, new Vector3(p.x, y, p.y), Quaternion.Euler(0f, angleDeg + (side > 0 ? 90f : -90f), 0f), mats, addCollider: false);
+                        MarkStaticModule(lamp);
+                        count++;
+
+                        if (rd.kind == "main_road" && outStreetLights.Count < lampLightBudget)
+                        {
+                            var lgo = new GameObject($"StreetSpot_{outStreetLights.Count}");
+                            lgo.transform.SetParent(lamp.transform, false);
+                            lgo.transform.localPosition = new Vector3(0f, 5.2f, 0f);
+                            lgo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                            Light sl = lgo.AddComponent<Light>();
+                            sl.type = LightType.Spot;
+                            sl.color = ZseArtPalette.StreetLampWarm;
+                            sl.intensity = 14f;
+                            sl.range = 16f;
+                            sl.spotAngle = 86f;
+                            sl.shadows = LightShadows.None;
+                            outStreetLights.Add(sl);
+                        }
+                    }
+
+                    // Sidewalk micro-detail (ParkBench, UtilityBox Stromkasten, PlanterBox, Mülltonne)
+                    Vector2 detailPt = a + dir * (d + 11f) - perp * (side * (rd.width * 0.5f + 1.55f));
+                    bool clearCutout = true;
+                    foreach (var dc in drivewayCutouts)
+                    {
+                        if (Vector2.Distance(detailPt, dc.pos) < dc.radius + 1.6f) { clearCutout = false; break; }
+                    }
+                    if (clearCutout && !IsNearOtherRoadIntersection(detailPt, ri, 6.5f) && IsClearOfPoisOnly(detailPt.x, detailPt.y, poiRects, 2.5f) && IsClearOfSpecialZones(detailPt.x, detailPt.y, 2f))
+                    {
+                        float dy = terrain.SampleHeight(new Vector3(detailPt.x, 0f, detailPt.y));
+                        double dRoll = rng.NextDouble();
+                        string propPath = dRoll < 0.34 ? $"{V2ModelRoot}/Prop_ParkBench.fbx"
+                            : dRoll < 0.60 ? $"{V2ModelRoot}/Prop_UtilityBox_DE.fbx"
+                            : dRoll < 0.82 ? $"{V2ModelRoot}/Prop_PlanterBox.fbx"
+                            : $"{EnvModelRoot}/Prop_GarbageBin_DE.fbx";
+                        GameObject dp = SpawnModule(propPath, $"StreetProp_{count}", streetNode, new Vector3(detailPt.x, dy, detailPt.y), Quaternion.Euler(0f, angleDeg + (side > 0 ? -90f : 90f), 0f), mats, addCollider: false);
+                        MarkStaticModule(dp);
+                        count++;
+                    }
+
+                    // Logical parallel-parked car along curb (never in intersections, driveways, or market stalls!)
+                    if (rng.NextDouble() < streetCarDensity)
+                    {
+                        Vector2 cp = a + dir * (d + 7.5f) - perp * (side * (rd.width * 0.5f - 1.15f));
+                        bool carOk = !IsNearOtherRoadIntersection(cp, ri, 9.5f)
+                            && IsClearOfPoisOnly(cp.x, cp.y, poiRects, 3.8f)
+                            && IsClearOfSpecialZones(cp.x, cp.y, 4.0f);
+                        if (carOk)
+                        {
+                            foreach (var dc in drivewayCutouts)
+                            {
+                                if (Vector2.Distance(cp, dc.pos) < dc.radius + 3.2f) { carOk = false; break; }
+                            }
+                            foreach (Vector2 ov in placedVehicles)
+                            {
+                                if (Vector2.Distance(cp, ov) < 7.5f) { carOk = false; break; }
+                            }
+                        }
+                        if (carOk)
+                        {
+                            float cy = terrain.SampleHeight(new Vector3(cp.x, 0f, cp.y));
+                            float yawJitter = (float)(rng.NextDouble() * 6.0 - 3.0);
+                            float facing = angleDeg + (side > 0 ? 0f : 180f) + yawJitter;
+                            string carFbx = vehicleModels[rng.Next(vehicleModels.Length)];
+                            GameObject car = SpawnModule(carFbx, $"CurbParkedCar_{count}", streetNode, new Vector3(cp.x, cy, cp.y), AlignToTerrainSlope(cp.x, cp.y, facing), mats, addCollider: true);
+                            MarkStaticModule(car);
+                            placedVehicles.Add(cp);
+                            count++;
+                        }
+                    }
+                }
+
+                // Allee-Bäume (Street Trees) along main & side streets where clear of driveways & houses
+                if (rd.kind == "main_road" || (!isAltstadt && rd.kind == "side_street"))
+                {
+                    float treeOffset = rd.width * 0.5f + 3.6f;
+                    for (float d = 14f; d < len - 14f; d += streetTreeSpacing)
+                    {
+                        for (int s = -1; s <= 1; s += 2)
+                        {
+                            if (rng.NextDouble() > 0.62) continue;
+                            Vector2 tp = a + dir * d + perp * (s * treeOffset);
+                            if (IsNearOtherRoadIntersection(tp, ri, 8.0f)) continue;
+                            string alleeTree = rng.NextDouble() < 0.58 ? treeModels[0] : treeModels[1];
+                            TrySpawnTree(foliageNode, "AlleeTree", tp.x, tp.y, alleeTree, 0.78f, 1.08f, 9.0f);
+                        }
+                    }
+                }
+            }
+        }
+
+        // =========================================================================
+        // D) DRESSING ZONES (Parks, Allotments, Hedges, Barricades, Parking Lots, Altstadt Marktplatz)
+        // =========================================================================
+        foreach (var dz in dressingZones)
+        {
+            if (dz.kind == "park_trees" || dz.kind == "forest_edge")
+            {
+                int target = Mathf.Clamp((int)(dz.radius * dz.density * 0.95f), 24, 72);
+                for (int k = 0; k < target; k++)
+                {
+                    float ang = (float)(rng.NextDouble() * Math.PI * 2.0);
+                    float r = Mathf.Sqrt((float)rng.NextDouble()) * dz.radius;
+                    float tx = dz.center.x + Mathf.Cos(ang) * r;
+                    float tz = dz.center.y + Mathf.Sin(ang) * r;
+                    if (!IsClearOfRoadsAndPois(tx, tz, 4.0f, 5.0f)) continue;
+                    TrySpawnTree(foliageNode, "ParkTree", tx, tz, PickTreeForTheme("park", allowBare: true), 0.85f, 1.38f, 5.6f);
+                }
+
+                // Park undergrowth bushes & benches
+                int bushCount = Mathf.Clamp((int)(dz.radius * 0.55f), 14, 42);
+                for (int k = 0; k < bushCount; k++)
+                {
+                    float ang = (float)(rng.NextDouble() * Math.PI * 2.0);
+                    float r = Mathf.Sqrt((float)rng.NextDouble()) * dz.radius;
+                    float bx = dz.center.x + Mathf.Cos(ang) * r;
+                    float bz = dz.center.y + Mathf.Sin(ang) * r;
+                    if (!IsClearOfRoadsAndPois(bx, bz, 3.2f, 4.0f) || !IsClearOfAllStructures(bx, bz, 3.0f)) continue;
+                    float by = terrain.SampleHeight(new Vector3(bx, 0f, bz));
+                    GameObject bush = SpawnModule($"{V2ModelRoot}/Prop_Bush_AutumnCluster.fbx", $"ParkBush_{count}", foliageNode, new Vector3(bx, by, bz), Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f), mats, addCollider: false);
+                    bush.transform.localScale = Vector3.one * (0.95f + (float)(rng.NextDouble() * 0.65));
+                    MarkStaticModule(bush);
+                    count++;
+                }
+            }
+            else if (dz.kind == "allotment_gardens")
+            {
+                // Organic German Schrebergarten plots (varied sheds, trees, hedges, beds & bushes — zero repetitive grid!)
+                float step = 17f;
+                for (float ox = -dz.radius + 8f; ox <= dz.radius - 8f; ox += step)
+                {
+                    for (float oz = -dz.radius + 8f; oz <= dz.radius - 8f; oz += step)
+                    {
+                        if (ox * ox + oz * oz > dz.radius * dz.radius) continue;
+                        float jx = (float)(rng.NextDouble() * 6.0 - 3.0);
+                        float jz = (float)(rng.NextDouble() * 6.0 - 3.0);
+                        Vector2 pc = new Vector2(dz.center.x + ox + jx, dz.center.y + oz + jz);
+                        if (!IsClearOfRoadsAndPois(pc.x, pc.y, 5.5f, 6.0f) || !IsClearOfAllStructures(pc.x, pc.y, 4.5f) || !IsClearOfSpecialZones(pc.x, pc.y, 3f)) continue;
+
+                        float py = terrain.SampleHeight(new Vector3(pc.x, 0f, pc.y));
+                        double plotRoll = rng.NextDouble();
+                        if (plotRoll < 0.42)
+                        {
+                            // Laube (garden shed) + hedge + tree
+                            GameObject shed = SpawnModule($"{V2ModelRoot}/Prop_GardenShed.fbx", $"AllotmentShed_{count}", infillNode, new Vector3(pc.x - 2.2f, py, pc.y + 2.0f), Quaternion.Euler(0f, (rng.Next(4)) * 90f, 0f), mats, addCollider: true);
+                            MarkStaticModule(shed);
+                            occupiedStructures.Add((new Vector2(pc.x - 2.2f, pc.y + 2.0f), 3.2f));
+                            count++;
+                        }
+                        else if (plotRoll < 0.72)
+                        {
+                            // Picnic table / woodpile + beds
+                            string prop = rng.NextDouble() < 0.5 ? $"{V2ModelRoot}/Prop_PicnicTable.fbx" : $"{V2ModelRoot}/Prop_Woodpile.fbx";
+                            GameObject pObj = SpawnModule(prop, $"AllotmentProp_{count}", infillNode, new Vector3(pc.x - 1.5f, py, pc.y + 1.5f), AlignToTerrainSlope(pc.x - 1.5f, pc.y + 1.5f, rng.Next(4) * 90f, 12f), mats, addCollider: true);
+                            MarkStaticModule(pObj);
+                            count++;
+                        }
+
+                        // Raised bed + bush cluster
+                        float by = terrain.SampleHeight(new Vector3(pc.x + 2.8f, 0f, pc.y - 1.8f));
+                        GameObject bed = SpawnModule($"{V2ModelRoot}/Prop_RaisedGardenBed.fbx", $"AllotmentBed_{count}", infillNode, new Vector3(pc.x + 2.8f, by, pc.y - 1.8f), AlignToTerrainSlope(pc.x + 2.8f, pc.y - 1.8f, 0f, 12f), mats, addCollider: true);
+                        MarkStaticModule(bed);
+                        count++;
+
+                        float bsy = terrain.SampleHeight(new Vector3(pc.x - 2.4f, 0f, pc.y - 2.5f));
+                        GameObject bush = SpawnModule($"{V2ModelRoot}/Prop_Bush_AutumnCluster.fbx", $"AllotmentBush_{count}", foliageNode, new Vector3(pc.x - 2.4f, bsy, pc.y - 2.5f), Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f), mats, addCollider: false);
+                        bush.transform.localScale = Vector3.one * (0.95f + (float)(rng.NextDouble() * 0.55));
+                        MarkStaticModule(bush);
+                        count++;
+
+                        // Plot boundary fence / hedge on two sides (leaves walkways open!)
+                        string pf = rng.NextDouble() < 0.55 ? $"{V2ModelRoot}/Prop_Hedge_Trimmed_4m.fbx" : $"{V2ModelRoot}/Prop_Fence_WoodPicket_4m.fbx";
+                        TrySpawnFenceSegment(infillNode, "AllotmentFence", pc + new Vector2(0f, -6.2f), Vector2.right, pf, addCollider: true);
+                        TrySpawnFenceSegment(infillNode, "AllotmentFence", pc + new Vector2(-6.2f, 0f), Vector2.up, pf, addCollider: true);
+
+                        // 1-2 lush trees per allotment plot
+                        TrySpawnTree(foliageNode, "AllotmentTree", pc.x + 3.4f, pc.y + 3.4f, PickTreeForTheme("park", allowBare: false), 0.78f, 1.18f, 5.2f);
+                        if (rng.NextDouble() < 0.55)
+                        {
+                            TrySpawnTree(foliageNode, "AllotmentTreeB", pc.x - 3.6f, pc.y + 3.8f, PickTreeForTheme("residential", allowBare: true), 0.72f, 1.08f, 5.2f);
+                        }
+                    }
+                }
+            }
+            else if (dz.kind == "hedge_rows")
+            {
+                for (int k = 0; k < 22; k++)
+                {
+                    float ang = (float)(rng.NextDouble() * Math.PI * 2.0);
+                    float r = 10f + (float)(rng.NextDouble() * (dz.radius - 10f));
+                    Vector2 hp = new Vector2(dz.center.x + Mathf.Cos(ang) * r, dz.center.y + Mathf.Sin(ang) * r);
+                    if (!IsClearOfRoadsAndPois(hp.x, hp.y, 4.5f, 4.0f) || !IsClearOfAllStructures(hp.x, hp.y, 3.0f)) continue;
+                    Vector2 hdir = (k % 2 == 0) ? Vector2.right : Vector2.up;
+                    TrySpawnFenceSegment(foliageNode, "HedgeRow", hp, hdir, $"{V2ModelRoot}/Prop_Hedge_Trimmed_4m.fbx", addCollider: true);
+                }
+            }
+            else if (dz.kind == "quarantine_barricade")
+            {
+                for (int k = 0; k < 10; k++)
+                {
+                    float ang = (k / 10f) * Mathf.PI * 2f;
+                    float r = 10f + (k % 3) * 6f;
+                    float bx = dz.center.x + Mathf.Cos(ang) * r;
+                    float bz = dz.center.y + Mathf.Sin(ang) * r;
+                    if (!IsClearOfPoisOnly(bx, bz, poiRects, 2.8f)) continue;
+                    float by = terrain.SampleHeight(new Vector3(bx, 0f, bz));
+                    string fbx = (k % 2 == 0) ? $"{EnvModelRoot}/Prop_JerseyBarrier.fbx" : $"{EnvModelRoot}/Prop_SandbagCluster.fbx";
+                    GameObject b = SpawnModule(fbx, $"Barricade_{count}", barricadeNode, new Vector3(bx, by, bz), Quaternion.Euler(0f, ang * Mathf.Rad2Deg, 0f), mats, addCollider: true);
+                    MarkStaticModule(b);
+                    count++;
+                }
+            }
+            else if (dz.kind == "parking_lot")
+            {
+                // Neat commercial/industrial parking bays + containers!
+                for (int row = -1; row <= 1; row++)
+                {
+                    for (int col = -2; col <= 2; col++)
+                    {
+                        if (rng.NextDouble() > 0.58) continue;
+                        Vector2 cp = dz.center + new Vector2(col * 5.2f, row * 8.5f);
+                        if (!IsClearOfRoadsAndPois(cp.x, cp.y, 4.0f, 4.5f) || !IsClearOfAllStructures(cp.x, cp.y, 3.5f)) continue;
+                        float cy = terrain.SampleHeight(new Vector3(cp.x, 0f, cp.y));
+                        string carFbx = vehicleModels[rng.Next(vehicleModels.Length)];
+                        GameObject car = SpawnModule(carFbx, $"LotVehicle_{count}", streetNode, new Vector3(cp.x, cy, cp.y), AlignToTerrainSlope(cp.x, cp.y, (row % 2 == 0 ? 0f : 180f) + (float)(rng.NextDouble() * 8.0 - 4.0)), mats, addCollider: true);
+                        MarkStaticModule(car);
+                        placedVehicles.Add(cp);
+                        count++;
+                    }
+                }
+            }
+            else if (dz.kind == "market_stalls")
+            {
+                // Map02 Iconic Marktplatz Fountain + Ring of Abandoned Market Stalls + Urban Planters, Benches & Bollards!
+                float fy = terrain.SampleHeight(new Vector3(dz.center.x, 0f, dz.center.y));
+                GameObject fountain = SpawnModule($"{LandmarkRoot}/Landmark_Marktbrunnen.fbx", "Landmark_Marktbrunnen", barricadeNode, new Vector3(dz.center.x, fy, dz.center.y), Quaternion.identity, mats, addCollider: true);
+                MarkStaticModule(fountain);
+                occupiedStructures.Add((dz.center, 5.5f));
+                count++;
+
+                for (int k = 0; k < 8; k++)
+                {
+                    float ang = (k / 8f) * Mathf.PI * 2f + 0.25f;
+                    float sx = dz.center.x + Mathf.Cos(ang) * 14.5f;
+                    float sz = dz.center.y + Mathf.Sin(ang) * 12.5f;
+                    float sy = terrain.SampleHeight(new Vector3(sx, 0f, sz));
+                    GameObject stall = SpawnModule($"{LandmarkRoot}/Landmark_MarketStall.fbx", $"MarketStall_{k}", barricadeNode, new Vector3(sx, sy, sz), Quaternion.Euler(0f, -ang * Mathf.Rad2Deg + 90f, 0f), mats, addCollider: true);
+                    MarkStaticModule(stall);
+                    occupiedStructures.Add((new Vector2(sx, sz), 3.6f));
+                    count++;
+                }
+
+                // Plaza planters, benches & bollards framing the Marktplatz
+                for (int k = 0; k < 8; k++)
+                {
+                    float ang = (k / 8f) * Mathf.PI * 2f;
+                    float px = dz.center.x + Mathf.Cos(ang) * 21.5f;
+                    float pz = dz.center.y + Mathf.Sin(ang) * 18.5f;
+                    float py = terrain.SampleHeight(new Vector3(px, 0f, pz));
+                    string plazaProp = (k % 2 == 0) ? $"{V2ModelRoot}/Prop_PlanterBox.fbx" : $"{V2ModelRoot}/Prop_ParkBench.fbx";
+                    GameObject pp = SpawnModule(plazaProp, $"PlazaDetail_{k}", barricadeNode, new Vector3(px, py, pz), Quaternion.Euler(0f, -ang * Mathf.Rad2Deg + 90f, 0f), mats, addCollider: false);
+                    MarkStaticModule(pp);
+                    count++;
+                }
+            }
+        }
+
+        // =========================================================================
+        // D2) POI YARD & FORECOURT DRESSING (Frames walkable POIs with hedges, planters, benches, bushes & corner trees while keeping ALL entrances 100% clear!)
+        // =========================================================================
+        foreach (var pr in poiRects)
+        {
+            // Corner bushes, planters & ornamental trees outside the flat-pad corners (never blocking center door axes!)
+            float cornerX = pr.hw + 2.8f;
+            float cornerZ = pr.hd + 2.8f;
+            Vector2[] corners =
+            {
+                new Vector2(pr.cx - cornerX, pr.cz - cornerZ),
+                new Vector2(pr.cx + cornerX, pr.cz - cornerZ),
+                new Vector2(pr.cx - cornerX, pr.cz + cornerZ),
+                new Vector2(pr.cx + cornerX, pr.cz + cornerZ),
+            };
+            for (int ci = 0; ci < corners.Length; ci++)
+            {
+                Vector2 cp = corners[ci];
+                if (MinDistToAnyRoadEdge(cp.x, cp.y, out _) < 2.2f) continue;
+                if (!IsClearOfSpecialZones(cp.x, cp.y, 2.0f)) continue;
+                float cy = terrain.SampleHeight(new Vector3(cp.x, 0f, cp.y));
+
+                // Corner bush + planter/bench
+                GameObject bush = SpawnModule($"{V2ModelRoot}/Prop_Bush_AutumnCluster.fbx", $"PoiYardBush_{count}", foliageNode, new Vector3(cp.x, cy, cp.y), Quaternion.Euler(0f, ci * 85f, 0f), mats, addCollider: false);
+                bush.transform.localScale = Vector3.one * (0.95f + (float)(rng.NextDouble() * 0.45));
+                MarkStaticModule(bush);
+                count++;
+
+                if (ci % 2 == 0)
+                {
+                    Vector2 treePos = cp + (cp - new Vector2(pr.cx, pr.cz)).normalized * 4.5f;
+                    if (MinDistToAnyRoadEdge(treePos.x, treePos.y, out _) >= 2.8f)
+                    {
+                        TrySpawnTree(foliageNode, "PoiYardTree", treePos.x, treePos.y, PickTreeForTheme("residential", allowBare: false), 0.78f, 1.12f, 5.5f);
+                    }
+                }
+                else
+                {
+                    Vector2 pPt = cp + (new Vector2(pr.cx, pr.cz) - cp).normalized * 2.2f;
+                    float py = terrain.SampleHeight(new Vector3(pPt.x, 0f, pPt.y));
+                    string yardProp = rng.NextDouble() < 0.5 ? $"{V2ModelRoot}/Prop_PlanterBox.fbx" : $"{V2ModelRoot}/Prop_ParkBench.fbx";
+                    GameObject yp = SpawnModule(yardProp, $"PoiYardProp_{count}", parcelsNode, new Vector3(pPt.x, py, pPt.y), Quaternion.Euler(0f, ci * 90f, 0f), mats, addCollider: false);
+                    MarkStaticModule(yp);
+                    count++;
+                }
+            }
+
+            // Corner hedges framing the outer edge of the POI yard (leaving generous 8m+ center gaps on all 4 sides for doors & NavMesh!)
+            Vector2[] hedgeAnchors =
+            {
+                new Vector2(pr.cx - cornerX + 2.2f, pr.cz - cornerZ - 1.2f),
+                new Vector2(pr.cx + cornerX - 2.2f, pr.cz - cornerZ - 1.2f),
+                new Vector2(pr.cx - cornerX + 2.2f, pr.cz + cornerZ + 1.2f),
+                new Vector2(pr.cx + cornerX - 2.2f, pr.cz + cornerZ + 1.2f),
+            };
+            foreach (Vector2 ha in hedgeAnchors)
+            {
+                if (MinDistToAnyRoadEdge(ha.x, ha.y, out _) < 2.2f) continue;
+                if (!IsClearOfSpecialZones(ha.x, ha.y, 2.0f)) continue;
+                float hy = terrain.SampleHeight(new Vector3(ha.x, 0f, ha.y));
+                string hFbx = isAltstadt ? $"{V2ModelRoot}/Prop_Wall_GardenLow_4m.fbx" : $"{V2ModelRoot}/Prop_Hedge_Trimmed_4m.fbx";
+                GameObject h = SpawnModule(hFbx, $"PoiBorder_{count}", parcelsNode, new Vector3(ha.x, hy - 0.04f, ha.y), Quaternion.identity, mats, addCollider: true);
+                MarkStaticModule(h);
+                count++;
+            }
+        }
+
+        // =========================================================================
+        // E) ANTI-VOID BLOCK INFILL ENGINE (Fills EVERY remaining open block interior so ZERO empty green squares remain!)
+        // =========================================================================
+        const float cellStep = 18f;
+        for (float gx = 32f; gx <= worldSize - 32f; gx += cellStep)
+        {
+            for (float gz = 32f; gz <= worldSize - 32f; gz += cellStep)
+            {
+                float jx = gx + (float)(rng.NextDouble() * 6.0 - 3.0);
+                float jz = gz + (float)(rng.NextDouble() * 6.0 - 3.0);
+                if (!IsClearOfRoadsAndPois(jx, jz, roadPad: 11.5f, poiPad: 9.0f)) continue;
+                if (!IsClearOfSpecialZones(jx, jz, 5.0f)) continue;
+                if (!IsClearOfAllStructures(jx, jz, 7.2f)) continue;
+
+                // Find nearest district theme
+                string theme = "suburb";
+                float bestD = 1e9f;
+                Vector2 cellPt = new Vector2(jx, jz);
+                foreach (var d in districts)
+                {
+                    float dd = Vector2.Distance(cellPt, d.center);
+                    if (dd < bestD) { bestD = dd; theme = d.theme; }
+                }
+
+                float cy = terrain.SampleHeight(new Vector3(jx, 0f, jz));
+                float slope = Vector3.Angle(Vector3.up, terrain.terrainData.GetInterpolatedNormal(jx / worldSize, jz / worldSize));
+                bool isOuterBand = jx < 85f || jx > worldSize - 85f || jz < 85f || jz > worldSize - 85f;
+
+                if (isOuterBand || slope > 11.5f || theme.Contains("park") || theme.Contains("wall"))
+                {
+                    // Dense woodland copse (2-3 multi-species trees + 2 bushes)
+                    for (int t = 0; t < 3; t++)
+                    {
+                        float tx = jx + (float)(rng.NextDouble() * 11.0 - 5.5);
+                        float tz = jz + (float)(rng.NextDouble() * 11.0 - 5.5);
+                        TrySpawnTree(foliageNode, "InfillWoodTree", tx, tz, PickTreeForTheme("forest", allowBare: true), 0.90f, 1.48f, 5.4f);
+                    }
+                    for (int b = 0; b < 2; b++)
+                    {
+                        float bx = jx + (float)(rng.NextDouble() * 10.0 - 5.0);
+                        float bz = jz + (float)(rng.NextDouble() * 10.0 - 5.0);
+                        if (!IsClearOfRoadsAndPois(bx, bz, 3.5f, 4.0f)) continue;
+                        float by = terrain.SampleHeight(new Vector3(bx, 0f, bz));
+                        GameObject bush = SpawnModule($"{V2ModelRoot}/Prop_Bush_AutumnCluster.fbx", $"InfillBush_{count}", foliageNode, new Vector3(bx, by, bz), Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f), mats, addCollider: false);
+                        bush.transform.localScale = Vector3.one * (0.95f + (float)(rng.NextDouble() * 0.70));
+                        MarkStaticModule(bush);
+                        count++;
+                    }
+                }
+                else if (theme.Contains("industrial") || theme.Contains("military"))
+                {
+                    // Industrial yard infill: shipping containers, metal fences, utility sheds & parked delivery vans
+                    double roll = rng.NextDouble();
+                    if (roll < 0.44)
+                    {
+                        float yaw = (rng.Next(4)) * 90f;
+                        GameObject cont = SpawnModule($"{V2ModelRoot}/Prop_ShippingContainer_6m.fbx", $"InfillContainer_{count}", infillNode, new Vector3(jx, cy, jz), Quaternion.Euler(0f, yaw, 0f), mats, addCollider: true);
+                        MarkStaticModule(cont);
+                        occupiedStructures.Add((cellPt, 4.8f));
+                        count++;
+                    }
+                    else if (roll < 0.72)
+                    {
+                        TrySpawnFenceSegment(infillNode, "IndFence", cellPt, Vector2.right, $"{V2ModelRoot}/Prop_Fence_MetalMesh_4m.fbx", addCollider: true);
+                        TrySpawnFenceSegment(infillNode, "IndFence", cellPt + new Vector2(4.0f, 0f), Vector2.right, $"{V2ModelRoot}/Prop_Fence_MetalMesh_4m.fbx", addCollider: true);
+                        GameObject wood = SpawnModule($"{V2ModelRoot}/Prop_Woodpile.fbx", $"IndPallet_{count}", infillNode, new Vector3(jx, cy, jz + 2.5f), Quaternion.Euler(0f, 90f, 0f), mats, addCollider: true);
+                        MarkStaticModule(wood);
+                        count++;
+                    }
+                    else
+                    {
+                        TrySpawnTree(foliageNode, "IndTree", jx, jz, treeModels[3], 0.85f, 1.15f, 6.0f);
+                    }
+                }
+                else
+                {
+                    // Residential / Altstadt inner block: mix of courtyard infill garages/houses, fenced gardens, sheds & trees!
+                    double roll = rng.NextDouble();
+                    if (roll < 0.28 && slope < 8.5f && IsClearOfAllStructures(jx, jz, 9.5f))
+                    {
+                        // Secondary courtyard house / garage with slope foundation plinth
+                        string infillBuilding = rng.NextDouble() < 0.55 ? $"{EnvModelRoot}/Env_Garage_NW.fbx" : $"{EnvModelRoot}/Env_House_SE.fbx";
+                        float yaw = rng.Next(4) * 90f;
+                        GameObject bld = SpawnModule(infillBuilding, $"CourtyardInfill_{count}", infillNode, new Vector3(jx, cy - 0.08f, jz), Quaternion.Euler(0f, yaw, 0f), mats, addCollider: true);
+                        bld.transform.localScale = Vector3.one * 0.86f;
+                        AttachSlopeFoundationPlinth(bld, 9.5f, 7.8f, mats["Mat_Concrete"]);
+                        MarkStaticModule(bld);
+                        occupiedStructures.Add((cellPt, 7.2f));
+                        count++;
+                    }
+                    else if (roll < 0.52)
+                    {
+                        // Enclosed inner-block garden cluster (shed + raised bed + fence/hedge + bushes + 2 trees)
+                        GameObject shed = SpawnModule($"{V2ModelRoot}/Prop_GardenShed.fbx", $"BlockShed_{count}", infillNode, new Vector3(jx, cy, jz), Quaternion.Euler(0f, rng.Next(4) * 90f, 0f), mats, addCollider: true);
+                        MarkStaticModule(shed);
+                        occupiedStructures.Add((cellPt, 3.4f));
+                        count++;
+
+                        string fg = rng.NextDouble() < 0.55 ? $"{V2ModelRoot}/Prop_Hedge_Trimmed_4m.fbx" : $"{V2ModelRoot}/Prop_Fence_WoodPicket_4m.fbx";
+                        TrySpawnFenceSegment(infillNode, "BlockGardenFence", cellPt + new Vector2(0f, -4.5f), Vector2.right, fg, addCollider: true);
+                        TrySpawnFenceSegment(infillNode, "BlockGardenFence", cellPt + new Vector2(4.2f, -4.5f), Vector2.right, fg, addCollider: true);
+
+                        Vector2 bedPt = cellPt + new Vector2(4.5f, 1.8f);
+                        float bedY = terrain.SampleHeight(new Vector3(bedPt.x, 0f, bedPt.y));
+                        GameObject bed = SpawnModule($"{V2ModelRoot}/Prop_RaisedGardenBed.fbx", $"BlockBed_{count}", infillNode, new Vector3(bedPt.x, bedY, bedPt.y), AlignToTerrainSlope(bedPt.x, bedPt.y, 0f, 12f), mats, addCollider: true);
+                        MarkStaticModule(bed);
+                        count++;
+
+                        TrySpawnTree(foliageNode, "BlockTreeA", jx - 4.2f, jz + 4.0f, PickTreeForTheme("residential", allowBare: false), 0.82f, 1.24f, 4.8f);
+                        TrySpawnTree(foliageNode, "BlockTreeB", jx + 4.6f, jz - 3.6f, PickTreeForTheme("park", allowBare: true), 0.78f, 1.18f, 4.8f);
+                    }
+                    else
+                    {
+                        // Inner-block lush grove (3 varied trees + 3 bushes + hedge)
+                        TrySpawnTree(foliageNode, "GroveTreeA", jx - 3.8f, jz - 2.8f, PickTreeForTheme("park", allowBare: true), 0.90f, 1.36f, 4.8f);
+                        TrySpawnTree(foliageNode, "GroveTreeB", jx + 3.8f, jz + 3.2f, PickTreeForTheme("park", allowBare: false), 0.84f, 1.28f, 4.8f);
+                        TrySpawnTree(foliageNode, "GroveTreeC", jx + 0.6f, jz - 4.4f, PickTreeForTheme("residential", allowBare: false), 0.78f, 1.18f, 4.8f);
+                        for (int b = 0; b < 3; b++)
+                        {
+                            float bx = jx + (float)(rng.NextDouble() * 9.0 - 4.5);
+                            float bz = jz + (float)(rng.NextDouble() * 9.0 - 4.5);
+                            float by = terrain.SampleHeight(new Vector3(bx, 0f, bz));
+                            GameObject bush = SpawnModule($"{V2ModelRoot}/Prop_Bush_AutumnCluster.fbx", $"GroveBush_{count}", foliageNode, new Vector3(bx, by, bz), Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f), mats, addCollider: false);
+                            bush.transform.localScale = Vector3.one * (0.95f + (float)(rng.NextDouble() * 0.65));
+                            MarkStaticModule(bush);
                             count++;
                         }
                     }
@@ -1182,21 +1941,30 @@ public static class WorldCompilerEditor
             }
         }
 
-        // D) Dense Perimeter Autumn Forest Belt (2 staggered rings around 600m border so map edge reads naturally!)
-        int outerTrees = 280;
+        // =========================================================================
+        // F) DENSE MULTI-SPECIES PERIMETER FOREST BELT & UNDERGROWTH ON OUTER HILLS
+        // =========================================================================
+        int outerTrees = Mathf.Clamp(woodlandTreeTarget, 280, 620);
         for (int k = 0; k < outerTrees; k++)
         {
             int side = k % 4;
             float t = (float)rng.NextDouble();
-            float band = 8f + (float)(rng.NextDouble() * 48.0);
-            float tx = side == 0 ? band : side == 1 ? worldSize - band : 14f + t * (worldSize - 28f);
-            float tz = side == 2 ? band : side == 3 ? worldSize - band : 14f + t * (worldSize - 28f);
-            if (!IsClearOfRoadsAndPois(tx, tz, 6.0f, 6.0f)) continue;
-            float ty = terrain.SampleHeight(new Vector3(tx, 0f, tz));
-            string treeFbx = (k % 2 == 0) ? $"{EnvModelRoot}/Prop_AutumnTree_Oak.fbx" : $"{EnvModelRoot}/Prop_AutumnTree_Pine.fbx";
-            GameObject tree = SpawnModule(treeFbx, $"PerimeterTree_{count}", foliageNode, new Vector3(tx, ty, tz), Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f), mats, addCollider: false);
-            tree.transform.localScale = Vector3.one * (1.05f + (float)(rng.NextDouble() * 0.65));
-            MarkStaticModule(tree);
+            float band = 6f + (float)(rng.NextDouble() * 56.0);
+            float tx = side == 0 ? band : side == 1 ? worldSize - band : 12f + t * (worldSize - 24f);
+            float tz = side == 2 ? band : side == 3 ? worldSize - band : 12f + t * (worldSize - 24f);
+            if (!IsClearOfRoadsAndPois(tx, tz, 5.5f, 6.0f)) continue;
+            TrySpawnTree(foliageNode, "PerimeterForestTree", tx, tz, PickTreeForTheme("forest", allowBare: true), 1.0f, 1.65f, 5.2f);
+        }
+
+        for (int k = 0; k < bushClusterTarget; k++)
+        {
+            float bx = 12f + (float)(rng.NextDouble() * (worldSize - 24f));
+            float bz = 12f + (float)(rng.NextDouble() * (worldSize - 24f));
+            if (!IsClearOfRoadsAndPois(bx, bz, 3.6f, 4.5f) || !IsClearOfAllStructures(bx, bz, 3.0f) || !IsClearOfSpecialZones(bx, bz, 3.0f)) continue;
+            float by = terrain.SampleHeight(new Vector3(bx, 0f, bz));
+            GameObject bush = SpawnModule($"{V2ModelRoot}/Prop_Bush_AutumnCluster.fbx", $"ScatterBush_{count}", foliageNode, new Vector3(bx, by, bz), Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f), mats, addCollider: false);
+            bush.transform.localScale = Vector3.one * (0.85f + (float)(rng.NextDouble() * 0.70));
+            MarkStaticModule(bush);
             count++;
         }
 
@@ -1214,13 +1982,520 @@ public static class WorldCompilerEditor
                 float wz = wallPts[w].y;
                 float wy = terrain.SampleHeight(new Vector3(wx, 0f, wz));
                 float yaw = w < 2 ? -22f : (w > 3 ? 24f : 0f);
-                GameObject seg = SpawnModule($"{LandmarkRoot}/Landmark_TownWall_Segment.fbx", $"Nordwall_StoneWall_{w}", barricadeNode, new Vector3(wx, wy, wz), Quaternion.Euler(0f, yaw, 0f), mats, addCollider: true);
+                GameObject seg = SpawnModule($"{LandmarkRoot}/Landmark_TownWall_Segment.fbx", $"Nordwall_StoneWall_{w}", barricadeNode, new Vector3(wx, wy - 0.35f, wz), Quaternion.Euler(0f, yaw, 0f), mats, addCollider: true);
                 MarkStaticModule(seg);
                 count++;
             }
         }
 
         return count;
+    }
+
+    private static int BuildCurbsMeshForRoads(
+        Transform parent,
+        List<(string kind, float width, List<Vector2> pts)> roads,
+        Terrain terrain,
+        List<(float cx, float cz, float hw, float hd)> poiRects,
+        List<(Vector2 pos, float radius)> drivewayCutouts,
+        List<(Vector2 pos, float radius)> blockedSpecialZones,
+        float curbHeight,
+        float curbWidth,
+        Material curbMat)
+    {
+        var verts = new List<Vector3>(8192);
+        var uvs = new List<Vector2>(8192);
+        var tris = new List<int>(24576);
+
+        void EmitRibbon(List<(Vector2 pt, Vector2 rightDir)> run)
+        {
+            if (run.Count < 2) return;
+            float hw = curbWidth * 0.5f;
+            float distAccum = 0f;
+            int baseStart = verts.Count;
+
+            for (int k = 0; k < run.Count; k++)
+            {
+                if (k > 0) distAccum += Vector2.Distance(run[k - 1].pt, run[k].pt);
+                Vector2 p = run[k].pt;
+                // rightDir ALWAYS points to the right of travel (a -> b) so triangle winding has +Y / outward normals on BOTH road sides!
+                Vector2 r = run[k].rightDir;
+                Vector2 left2 = p - r * hw;
+                Vector2 right2 = p + r * hw;
+                float yBase = terrain.SampleHeight(new Vector3(p.x, 0f, p.y));
+                float yBot = yBase - 0.14f;
+                float yTop = yBase + curbHeight;
+
+                // 4 cross-section vertices: 0=leftBot, 1=leftTop, 2=rightTop, 3=rightBot
+                verts.Add(new Vector3(left2.x, yBot, left2.y));
+                verts.Add(new Vector3(left2.x, yTop, left2.y));
+                verts.Add(new Vector3(right2.x, yTop, right2.y));
+                verts.Add(new Vector3(right2.x, yBot, right2.y));
+
+                float u = distAccum * 0.45f;
+                uvs.Add(new Vector2(u, 0f));
+                uvs.Add(new Vector2(u, 0.35f));
+                uvs.Add(new Vector2(u, 0.70f));
+                uvs.Add(new Vector2(u, 1.0f));
+            }
+
+            for (int k = 0; k < run.Count - 1; k++)
+            {
+                int a = baseStart + k * 4;
+                int b = baseStart + (k + 1) * 4;
+                // Left side face (normal points -rightDir)
+                tris.Add(a + 0); tris.Add(b + 0); tris.Add(b + 1);
+                tris.Add(a + 0); tris.Add(b + 1); tris.Add(a + 1);
+                // Top face (normal points +Y!)
+                tris.Add(a + 1); tris.Add(b + 1); tris.Add(b + 2);
+                tris.Add(a + 1); tris.Add(b + 2); tris.Add(a + 2);
+                // Right side face (normal points +rightDir)
+                tris.Add(a + 2); tris.Add(b + 2); tris.Add(b + 3);
+                tris.Add(a + 2); tris.Add(b + 3); tris.Add(a + 3);
+            }
+        }
+
+        int ribbonCount = 0;
+        const float stepLen = 2.0f;
+        for (int ri = 0; ri < roads.Count; ri++)
+        {
+            var rd = roads[ri];
+            if (rd.kind != "main_road" && rd.kind != "side_street") continue;
+            float offset = rd.width * 0.5f + curbWidth * 0.5f;
+
+            for (int i = 0; i < rd.pts.Count - 1; i++)
+            {
+                Vector2 a = rd.pts[i];
+                Vector2 b = rd.pts[i + 1];
+                float segLen = Vector2.Distance(a, b);
+                if (segLen < 4f) continue;
+                Vector2 dir = (b - a) / segLen;
+                // In Unity XZ plane, right of travel (dir.x, dir.y) is (dir.y, -dir.x)
+                Vector2 rightDir = new Vector2(dir.y, -dir.x);
+                int steps = Mathf.Max(2, Mathf.CeilToInt(segLen / stepLen));
+
+                for (int sideSign = -1; sideSign <= 1; sideSign += 2)
+                {
+                    Vector2 outNorm = rightDir * sideSign;
+                    var currentRun = new List<(Vector2 pt, Vector2 rightDir)>();
+
+                    for (int s = 0; s <= steps; s++)
+                    {
+                        float t = s / (float)steps;
+                        Vector2 p = Vector2.Lerp(a, b, t) + outNorm * offset;
+                        bool blocked = false;
+
+                        // Drop curb at intersections with any other road / plaza / alley
+                        for (int oi = 0; oi < roads.Count; oi++)
+                        {
+                            if (oi == ri) continue;
+                            var other = roads[oi];
+                            float hw = other.width * 0.5f + 1.8f;
+                            for (int j = 0; j < other.pts.Count - 1; j++)
+                            {
+                                if (DistToSegment2D(p, other.pts[j], other.pts[j + 1]) < hw) { blocked = true; break; }
+                            }
+                            if (blocked) break;
+                        }
+
+                        // Drop curb inside Marktplatz / plazas / special zones
+                        if (!blocked)
+                        {
+                            foreach (var bz in blockedSpecialZones)
+                            {
+                                if (bz.radius > 20f && Vector2.Distance(p, bz.pos) < bz.radius) { blocked = true; break; }
+                            }
+                        }
+
+                        // Drop curb at residential driveways
+                        if (!blocked)
+                        {
+                            foreach (var dc in drivewayCutouts)
+                            {
+                                if (Vector2.Distance(p, dc.pos) < dc.radius) { blocked = true; break; }
+                            }
+                        }
+
+                        // Drop curb if touching a POI pad
+                        if (!blocked && !IsClearOfPoisOnly(p.x, p.y, poiRects, -1.5f))
+                        {
+                            blocked = true;
+                        }
+
+                        if (blocked)
+                        {
+                            if (currentRun.Count >= 2) { EmitRibbon(currentRun); ribbonCount++; }
+                            currentRun.Clear();
+                        }
+                        else
+                        {
+                            currentRun.Add((p, rightDir));
+                        }
+                    }
+
+                    if (currentRun.Count >= 2) { EmitRibbon(currentRun); ribbonCount++; }
+                }
+            }
+        }
+
+        if (verts.Count == 0) return 0;
+
+        Mesh mesh = new Mesh { name = "ProceduralCurbs_AllRoads" };
+        if (verts.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+        mesh.SetVertices(verts);
+        mesh.SetUVs(0, uvs);
+        mesh.SetTriangles(tris, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+
+        // Persist mesh asset inside sector directory so scene serialization keeps it cleanly!
+        string meshPath = $"{MatRoot}/Mesh_Curbs_{EditorSceneManager.GetActiveScene().name}.asset";
+        Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+        if (existing != null) AssetDatabase.DeleteAsset(meshPath);
+        AssetDatabase.CreateAsset(mesh, meshPath);
+
+        var curbGo = new GameObject("Curbs_AllRoads_3D");
+        curbGo.transform.SetParent(parent, false);
+        curbGo.AddComponent<MeshFilter>().sharedMesh = mesh;
+        MeshRenderer mr = curbGo.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = curbMat;
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        mr.receiveShadows = true;
+        MarkStaticModule(curbGo);
+        return ribbonCount;
+    }
+
+    private static void ApplyDrivewaySplatAndTerrainDetails(
+        Transform dressingRoot,
+        Terrain terrain,
+        Dictionary<string, object> world,
+        List<(float cx, float cz, float hw, float hd)> poiRects,
+        List<(Vector2 a, Vector2 b, float halfWidth)> drivewayPaints,
+        Dictionary<string, Material> mats)
+    {
+        if (terrain == null || terrain.terrainData == null) return;
+        TerrainData td = terrain.terrainData;
+        float worldSize = td.size.x;
+        int alphaRes = td.alphamapResolution;
+
+        // 1. Paint all residential driveways directly onto Concrete/Cobble channel (layer 2) of the Terrain alphamap!
+        float[,,] alpha = td.GetAlphamaps(0, 0, alphaRes, alphaRes);
+        if (drivewayPaints != null && drivewayPaints.Count > 0)
+        {
+            foreach (var dw in drivewayPaints)
+            {
+                float minX = Mathf.Min(dw.a.x, dw.b.x) - dw.halfWidth - 1.5f;
+                float maxX = Mathf.Max(dw.a.x, dw.b.x) + dw.halfWidth + 1.5f;
+                float minZ = Mathf.Min(dw.a.y, dw.b.y) - dw.halfWidth - 1.5f;
+                float maxZ = Mathf.Max(dw.a.y, dw.b.y) + dw.halfWidth + 1.5f;
+
+                int ix0 = Mathf.Clamp(Mathf.FloorToInt((minX / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+                int ix1 = Mathf.Clamp(Mathf.CeilToInt((maxX / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+                int iz0 = Mathf.Clamp(Mathf.FloorToInt((minZ / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+                int iz1 = Mathf.Clamp(Mathf.CeilToInt((maxZ / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+
+                for (int iz = iz0; iz <= iz1; iz++)
+                {
+                    float wz = (iz / (float)(alphaRes - 1)) * worldSize;
+                    for (int ix = ix0; ix <= ix1; ix++)
+                    {
+                        float wx = (ix / (float)(alphaRes - 1)) * worldSize;
+                        // Keep road asphalt intact (layer 0)
+                        if (alpha[iz, ix, 0] > 0.55f) continue;
+                        float d = DistToSegment2D(new Vector2(wx, wz), dw.a, dw.b);
+                        if (d > dw.halfWidth + 0.9f) continue;
+                        float w = 1f - Mathf.SmoothStep(dw.halfWidth - 0.3f, dw.halfWidth + 0.9f, d);
+                        float prevConcrete = alpha[iz, ix, 2];
+                        float targetConcrete = Mathf.Max(prevConcrete, w * 0.94f);
+                        float rem = 1f - targetConcrete;
+                        float otherSum = alpha[iz, ix, 0] + alpha[iz, ix, 1] + alpha[iz, ix, 3];
+                        if (otherSum > 0.0001f)
+                        {
+                            float scale = rem / otherSum;
+                            alpha[iz, ix, 0] *= scale;
+                            alpha[iz, ix, 1] *= scale;
+                            alpha[iz, ix, 3] *= scale;
+                        }
+                        else
+                        {
+                            alpha[iz, ix, 0] = 0f;
+                            alpha[iz, ix, 1] = rem;
+                            alpha[iz, ix, 3] = 0f;
+                        }
+                        alpha[iz, ix, 2] = targetConcrete;
+                    }
+                }
+            }
+            td.SetAlphamaps(0, 0, alpha);
+        }
+
+        // 2. Populate GPU-instanced 3D Grass & Autumn Fern Terrain Detail Layers on open green/forest terrain!
+        float grassDensity = 0.72f;
+        if (world.TryGetValue("worldDetails", out object wdObj) && wdObj is Dictionary<string, object> wd
+            && wd.TryGetValue("vegetation", out object vObj) && vObj is Dictionary<string, object> vCfg
+            && vCfg.TryGetValue("terrainGrassDensity", out object gdObj))
+        {
+            grassDensity = Mathf.Clamp01(Num(gdObj));
+        }
+
+        GameObject grassPrefab = EnsureTerrainDetailPrefab(
+            $"{V2ModelRoot}/Prop_GrassClump_Autumn.fbx",
+            $"{PrefabRoot}/Environment/Detail_GrassClump_Autumn.prefab",
+            mats["Mat_GrassTuft"]);
+        GameObject fernPrefab = EnsureTerrainDetailPrefab(
+            $"{V2ModelRoot}/Prop_FernWeed_Clump.fbx",
+            $"{PrefabRoot}/Environment/Detail_FernWeed_Clump.prefab",
+            mats["Mat_WeedRust"]);
+
+        if (grassPrefab == null || fernPrefab == null) return;
+
+        var dpGrass = new DetailPrototype
+        {
+            prototype = grassPrefab,
+            usePrototypeMesh = true,
+            useInstancing = false, // Standard URP/Lit renders natively via Terrain Detail batcher!
+            renderMode = DetailRenderMode.VertexLit,
+            minWidth = 1.05f,
+            maxWidth = 1.75f,
+            minHeight = 0.90f,
+            maxHeight = 1.65f,
+            noiseSpread = 0.25f,
+            density = 1.25f,
+            healthyColor = new Color(0.76f, 0.82f, 0.58f),
+            dryColor = new Color(0.62f, 0.54f, 0.36f),
+        };
+        var dpFern = new DetailPrototype
+        {
+            prototype = fernPrefab,
+            usePrototypeMesh = true,
+            useInstancing = false,
+            renderMode = DetailRenderMode.VertexLit,
+            minWidth = 1.05f,
+            maxWidth = 1.70f,
+            minHeight = 0.85f,
+            maxHeight = 1.50f,
+            noiseSpread = 0.35f,
+            density = 1.0f,
+            healthyColor = new Color(0.72f, 0.56f, 0.36f),
+            dryColor = new Color(0.56f, 0.40f, 0.26f),
+        };
+
+        const int detailRes = 256;
+        td.SetDetailResolution(detailRes, 16);
+        td.detailPrototypes = new[] { dpGrass, dpFern };
+        td.RefreshPrototypes();
+
+        int[,] grassMap = new int[detailRes, detailRes];
+        int[,] fernMap = new int[detailRes, detailRes];
+        var rng = new System.Random(Int(world["seed"]) ^ 0x6AA55);
+
+        for (int dz = 0; dz < detailRes; dz++)
+        {
+            float v = dz / (float)(detailRes - 1);
+            float wz = v * worldSize;
+            int az = Mathf.Clamp(Mathf.RoundToInt(v * (alphaRes - 1)), 0, alphaRes - 1);
+            for (int dx = 0; dx < detailRes; dx++)
+            {
+                float u = dx / (float)(detailRes - 1);
+                float wx = u * worldSize;
+                int ax = Mathf.Clamp(Mathf.RoundToInt(u * (alphaRes - 1)), 0, alphaRes - 1);
+
+                // Never spawn grass on Asphalt, Concrete/Sidewalks/Driveways or inside POI footprints!
+                float asphalt = alpha[az, ax, 0];
+                float concrete = alpha[az, ax, 2];
+                if (asphalt > 0.15f || concrete > 0.22f) continue;
+
+                bool inPoi = false;
+                foreach (var r in poiRects)
+                {
+                    if (Mathf.Abs(wx - r.cx) < r.hw - 1.5f && Mathf.Abs(wz - r.cz) < r.hd - 1.5f) { inPoi = true; break; }
+                }
+                if (inPoi) continue;
+
+                float grassW = alpha[az, ax, 1];
+                float gravelW = alpha[az, ax, 3];
+                if (grassW > 0.38f)
+                {
+                    float n = Mathf.PerlinNoise(wx * 0.045f + 13.7f, wz * 0.045f + 7.1f);
+                    int countG = Mathf.RoundToInt(grassW * grassDensity * (2.2f + n * 4.6f));
+                    grassMap[dz, dx] = Mathf.Clamp(countG, 0, 7);
+                }
+                if (gravelW > 0.20f || (grassW > 0.50f && rng.NextDouble() < 0.32))
+                {
+                    float n2 = Mathf.PerlinNoise(wx * 0.07f + 41.2f, wz * 0.07f + 19.3f);
+                    if (n2 > 0.42f)
+                    {
+                        fernMap[dz, dx] = Mathf.Clamp(Mathf.RoundToInt((n2 - 0.38f) * 6.0f * grassDensity), 0, 4);
+                    }
+                }
+            }
+        }
+
+        td.SetDetailLayer(0, 0, 0, grassMap);
+        td.SetDetailLayer(0, 0, 1, fernMap);
+        terrain.detailObjectDistance = 110f;
+        terrain.detailObjectDensity = 1.0f;
+        terrain.drawTreesAndFoliage = true;
+        EditorUtility.SetDirty(td);
+
+        // 3. Build 2-draw-call batched 3D Grass & Autumn Fern Ground-Cover Meshes (100% URP Forward+ reliable in PlayMode, Editor & Screenshots!)
+        BuildBatchedGroundCoverMeshes(dressingRoot, terrain, alpha, alphaRes, worldSize, poiRects, grassDensity, Int(world["seed"]), mats);
+    }
+
+    private static void BuildBatchedGroundCoverMeshes(
+        Transform dressingRoot,
+        Terrain terrain,
+        float[,,] alpha,
+        int alphaRes,
+        float worldSize,
+        List<(float cx, float cz, float hw, float hd)> poiRects,
+        float grassDensity,
+        int seed,
+        Dictionary<string, Material> mats)
+    {
+        Mesh grassSrc = AssetDatabase.LoadAssetAtPath<GameObject>($"{V2ModelRoot}/Prop_GrassClump_Autumn.fbx")?.GetComponentInChildren<MeshFilter>(true)?.sharedMesh;
+        Mesh fernSrc = AssetDatabase.LoadAssetAtPath<GameObject>($"{V2ModelRoot}/Prop_FernWeed_Clump.fbx")?.GetComponentInChildren<MeshFilter>(true)?.sharedMesh;
+        if (grassSrc == null || fernSrc == null) return;
+
+        Transform gcRoot = CreateChild(dressingRoot, "GroundCover_3D").transform;
+        var rng = new System.Random(seed ^ 0x47524153);
+        string sceneName = EditorSceneManager.GetActiveScene().name;
+
+        void BakeClusterMesh(string meshName, Mesh src, Material mat, int targetCount, float minScale, float maxScale, float minGrassWeight, bool preferGravel)
+        {
+            Vector3[] srcVerts = src.vertices;
+            Vector3[] srcNorms = src.normals;
+            Vector2[] srcUvs = src.uv;
+            int[] srcTris = src.triangles;
+
+            // 3x3 spatial chunks (200x200m each) so URP frustum culling drops off-camera grass automatically!
+            const int grid = 3;
+            var chunkVerts = new List<Vector3>[grid * grid];
+            var chunkNorms = new List<Vector3>[grid * grid];
+            var chunkUvs = new List<Vector2>[grid * grid];
+            var chunkTris = new List<int>[grid * grid];
+            for (int c = 0; c < grid * grid; c++)
+            {
+                chunkVerts[c] = new List<Vector3>(16384);
+                chunkNorms[c] = new List<Vector3>(16384);
+                chunkUvs[c] = new List<Vector2>(16384);
+                chunkTris[c] = new List<int>(32768);
+            }
+
+            int placed = 0;
+            int attempts = targetCount * 3;
+            for (int a = 0; a < attempts && placed < targetCount; a++)
+            {
+                float wx = 12f + (float)(rng.NextDouble() * (worldSize - 24f));
+                float wz = 12f + (float)(rng.NextDouble() * (worldSize - 24f));
+                int ax = Mathf.Clamp(Mathf.RoundToInt((wx / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+                int az = Mathf.Clamp(Mathf.RoundToInt((wz / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+
+                // Strictly keep asphalt, sidewalks, plazas & driveways grass-free!
+                if (alpha[az, ax, 0] > 0.10f || alpha[az, ax, 2] > 0.16f) continue;
+                float gW = alpha[az, ax, 1];
+                float grW = alpha[az, ax, 3];
+                if (preferGravel)
+                {
+                    if (grW < 0.16f && (gW < 0.55f || rng.NextDouble() > 0.35)) continue;
+                }
+                else
+                {
+                    if (gW < minGrassWeight) continue;
+                }
+
+                // Keep walkable POI building interiors strictly grass-free!
+                bool insidePoi = false;
+                foreach (var r in poiRects)
+                {
+                    if (Mathf.Abs(wx - r.cx) < r.hw - 2.0f && Mathf.Abs(wz - r.cz) < r.hd - 2.0f) { insidePoi = true; break; }
+                }
+                if (insidePoi) continue;
+
+                int cxIdx = Mathf.Clamp((int)((wx / worldSize) * grid), 0, grid - 1);
+                int czIdx = Mathf.Clamp((int)((wz / worldSize) * grid), 0, grid - 1);
+                int cid = czIdx * grid + cxIdx;
+
+                float wy = terrain.SampleHeight(new Vector3(wx, 0f, wz)) - 0.03f;
+                float yaw = (float)(rng.NextDouble() * 360.0);
+                float sc = minScale + (float)(rng.NextDouble() * (maxScale - minScale));
+                Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
+                Vector3 pos = new Vector3(wx, wy, wz);
+
+                var verts = chunkVerts[cid];
+                var norms = chunkNorms[cid];
+                var uvs = chunkUvs[cid];
+                var tris = chunkTris[cid];
+
+                int vBase = verts.Count;
+                for (int i = 0; i < srcVerts.Length; i++)
+                {
+                    verts.Add(pos + rot * (srcVerts[i] * sc));
+                    norms.Add(rot * srcNorms[i]);
+                    uvs.Add(srcUvs.Length == srcVerts.Length ? srcUvs[i] : Vector2.zero);
+                }
+                for (int i = 0; i < srcTris.Length; i++)
+                {
+                    tris.Add(vBase + srcTris[i]);
+                }
+                placed++;
+            }
+
+            for (int c = 0; c < grid * grid; c++)
+            {
+                if (chunkVerts[c].Count == 0) continue;
+                string cName = $"{meshName}_C{c}";
+                Mesh combined = new Mesh { name = cName };
+                if (chunkVerts[c].Count > 65000) combined.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+                combined.SetVertices(chunkVerts[c]);
+                combined.SetNormals(chunkNorms[c]);
+                combined.SetUVs(0, chunkUvs[c]);
+                combined.SetTriangles(chunkTris[c], 0);
+                combined.RecalculateBounds();
+
+                string assetPath = $"{MatRoot}/Mesh_{cName}_{sceneName}.asset";
+                if (AssetDatabase.LoadAssetAtPath<Mesh>(assetPath) != null) AssetDatabase.DeleteAsset(assetPath);
+                AssetDatabase.CreateAsset(combined, assetPath);
+
+                var go = new GameObject(cName);
+                go.transform.SetParent(gcRoot, false);
+                go.AddComponent<MeshFilter>().sharedMesh = combined;
+                MeshRenderer mr = go.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = mat;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = true;
+                MarkStaticModule(go);
+            }
+        }
+
+        int grassClumps = Mathf.RoundToInt(22000 * Mathf.Clamp(grassDensity, 0.45f, 1.0f));
+        int fernClumps = Mathf.RoundToInt(8000 * Mathf.Clamp(grassDensity, 0.45f, 1.0f));
+        BakeClusterMesh("GroundCover_GrassTufts", grassSrc, mats["Mat_GrassTuft"], grassClumps, 1.10f, 1.95f, 0.44f, preferGravel: false);
+        BakeClusterMesh("GroundCover_AutumnFerns", fernSrc, mats["Mat_WeedRust"], fernClumps, 1.05f, 1.75f, 0.40f, preferGravel: true);
+    }
+
+    private static GameObject EnsureTerrainDetailPrefab(string fbxPath, string prefabPath, Material mat)
+    {
+        GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+        if (fbx == null) return null;
+        Mesh mesh = fbx.GetComponentInChildren<MeshFilter>(true)?.sharedMesh;
+        if (mesh == null) return null;
+
+        Directory.CreateDirectory(Path.GetDirectoryName(prefabPath));
+        GameObject temp = new GameObject(Path.GetFileNameWithoutExtension(prefabPath));
+        try
+        {
+            temp.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer mr = temp.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = true;
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(temp, prefabPath);
+            return prefab;
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(temp);
+        }
     }
 
     private static int SpawnExtractionZones(
@@ -1466,7 +2741,7 @@ public static class WorldCompilerEditor
         return new[]
         {
             LoadOrCreateTerrainLayer("TL_Asphalt", $"{TexRoot}/T_Asphalt_Albedo.png", $"{TexRoot}/T_Asphalt_Normal.png", new Vector2(7f, 7f), 0.16f),
-            LoadOrCreateTerrainLayer("TL_GrassMoss", $"{TexRoot}/T_Hedge_Albedo.png", $"{TexRoot}/T_Hedge_Normal.png", new Vector2(2.6f, 2.6f), 0.06f),
+            LoadOrCreateTerrainLayer("TL_GrassMoss", $"{TexRoot}/T_Hedge_Albedo.png", $"{TexRoot}/T_Hedge_Normal.png", new Vector2(5.2f, 5.2f), 0.06f),
             LoadOrCreateTerrainLayer("TL_ConcreteCobble", $"{TexRoot}/T_Concrete_Albedo.png", $"{TexRoot}/T_Concrete_Normal.png", new Vector2(5.5f, 5.5f), 0.12f),
             LoadOrCreateTerrainLayer("TL_GravelSoil", $"{TexRoot}/T_Plaster_Albedo.png", $"{TexRoot}/T_Concrete_Normal.png", new Vector2(5f, 5f), 0.08f),
         };
@@ -1782,7 +3057,64 @@ public static class WorldCompilerEditor
             dict["Mat_MedicalRed"] = medMat;
         }
 
+        // WorldGen Pipeline v2 URP Lit materials (palette-locked, GPU instanced, zero Default-Material!)
+        EnsureV2Material(dict, "Mat_AutumnFoliageGold", new Color(0.76f, 0.56f, 0.19f), 0.14f, 0.0f, doubleSided: false, diffuseTexPath: null, normalTexPath: null);
+        EnsureV2Material(dict, "Mat_BirchBark", new Color(0.78f, 0.76f, 0.71f), 0.12f, 0.0f, doubleSided: false, diffuseTexPath: $"{TexRoot}/T_Plaster_Albedo.png", normalTexPath: null);
+        EnsureV2Material(dict, "Mat_SoilDark", new Color(0.19f, 0.15f, 0.12f), 0.06f, 0.0f, doubleSided: false, diffuseTexPath: null, normalTexPath: $"{TexRoot}/T_Concrete_Normal.png");
+        EnsureV2Material(dict, "Mat_GrassTuft", new Color(0.31f, 0.39f, 0.22f), 0.08f, 0.0f, doubleSided: true, diffuseTexPath: null, normalTexPath: null);
+        EnsureV2Material(dict, "Mat_WeedRust", new Color(0.49f, 0.33f, 0.19f), 0.08f, 0.0f, doubleSided: true, diffuseTexPath: null, normalTexPath: null);
+        EnsureV2Material(dict, "Mat_CurbGranite", new Color(0.76f, 0.77f, 0.74f), 0.18f, 0.0f, doubleSided: false, diffuseTexPath: $"{TexRoot}/T_Concrete_Albedo.png", normalTexPath: $"{TexRoot}/T_Concrete_Normal.png");
+        EnsureV2Material(dict, "Mat_ContainerRust", new Color(0.24f, 0.35f, 0.37f), 0.28f, 0.35f, doubleSided: false, diffuseTexPath: $"{TexRoot}/T_Metal_Albedo.png", normalTexPath: $"{TexRoot}/T_Metal_Normal.png");
+        EnsureV2Material(dict, "Mat_CarBodySilver", new Color(0.49f, 0.52f, 0.55f), 0.58f, 0.42f, doubleSided: false, diffuseTexPath: null, normalTexPath: null);
+        EnsureV2Material(dict, "Mat_CarBodyOlive", new Color(0.27f, 0.33f, 0.25f), 0.50f, 0.30f, doubleSided: false, diffuseTexPath: null, normalTexPath: null);
+        EnsureV2Material(dict, "Mat_CarBodyWhite", new Color(0.73f, 0.72f, 0.68f), 0.46f, 0.15f, doubleSided: false, diffuseTexPath: null, normalTexPath: null);
+
         return dict;
+    }
+
+    private static void EnsureV2Material(
+        Dictionary<string, Material> dict,
+        string matName,
+        Color baseColor,
+        float smoothness,
+        float metallic,
+        bool doubleSided,
+        string diffuseTexPath,
+        string normalTexPath)
+    {
+        if (dict.TryGetValue(matName, out Material existing) && existing != null)
+        {
+            existing.SetColor("_BaseColor", baseColor);
+            if (doubleSided) existing.SetFloat("_Cull", 0f);
+            EditorUtility.SetDirty(existing);
+            return;
+        }
+
+        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+        var mat = new Material(urpLit) { name = matName, enableInstancing = true };
+        mat.SetColor("_BaseColor", baseColor);
+        mat.SetFloat("_Smoothness", smoothness);
+        mat.SetFloat("_Metallic", metallic);
+        if (doubleSided)
+        {
+            mat.SetFloat("_Cull", 0f);
+        }
+        if (!string.IsNullOrEmpty(diffuseTexPath))
+        {
+            Texture2D diff = AssetDatabase.LoadAssetAtPath<Texture2D>(diffuseTexPath);
+            if (diff != null) mat.SetTexture("_BaseMap", diff);
+        }
+        if (!string.IsNullOrEmpty(normalTexPath))
+        {
+            Texture2D norm = AssetDatabase.LoadAssetAtPath<Texture2D>(normalTexPath);
+            if (norm != null)
+            {
+                mat.SetTexture("_BumpMap", norm);
+                mat.EnableKeyword("_NORMALMAP");
+            }
+        }
+        AssetDatabase.CreateAsset(mat, $"{MatRoot}/{matName}.mat");
+        dict[matName] = mat;
     }
 
     private static GameObject SpawnModule(

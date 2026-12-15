@@ -23,17 +23,26 @@
   },
   "terrain": {
     "heightmapResolution": 1025,
-    "maxElevationMeters": 18.0,
-    "baseElevationMeters": 5.0,
-    "hillAmplitudeMeters": 1.6,
-    "noiseScaleMeters": 175.0,
+    "maxElevationMeters": 36.0,
+    "baseElevationMeters": 10.0,
+    "hillAmplitudeMeters": 4.4,
+    "noiseScaleMeters": 130.0,
     "flatPadBufferMeters": 2.5,
-    "flatPadBlendMeters": 12.0,
-    "slopeDirection": [0.85, 0.35],
-    "slopeDeltaMeters": 2.6,
+    "flatPadBlendMeters": 14.0,
+    "slopeDirection": [0.80, 0.60],
+    "slopeDeltaMeters": 6.2,
+    "perimeterHills": {
+      "enabled": true,
+      "bandWidthMeters": 56.0,
+      "heightMeters": 9.0,
+      "roughness": 0.48
+    },
     "elevationFeatures": [
-      { "kind": "hill", "center": [485, 355], "radiusMeters": 115.0, "deltaMeters": 2.2 },
-      { "kind": "ridge", "center": [310, 520], "radiusMeters": 115.0, "deltaMeters": 1.6 }
+      { "kind": "hill", "center": [490, 355], "radiusMeters": 115.0, "deltaMeters": 7.6 },
+      { "kind": "ridge", "center": [310, 525], "radiusMeters": 115.0, "deltaMeters": 6.2 },
+      { "kind": "basin", "center": [170, 235], "radiusMeters": 95.0, "deltaMeters": -4.4 },
+      { "kind": "basin", "center": [375, 110], "radiusMeters": 90.0, "deltaMeters": -3.8 },
+      { "kind": "hill", "center": [110, 470], "radiusMeters": 95.0, "deltaMeters": 5.0 }
     ]
   },
   "districts": [
@@ -379,9 +388,42 @@
   ],
   "dressingZones": [
     { "id": "dz_marktstaende", "kind": "market_stalls", "center": [310, 305], "radiusMeters": 32.0, "density": 0.85 },
-    { "id": "dz_nordwall_baeume", "kind": "park_trees", "center": [240, 520], "radiusMeters": 65.0, "density": 0.7 },
-    { "id": "dz_nordwall_ost", "kind": "park_trees", "center": [400, 520], "radiusMeters": 65.0, "density": 0.65 },
+    { "id": "dz_nordwall_baeume", "kind": "park_trees", "center": [230, 525], "radiusMeters": 78.0, "density": 0.85 },
+    { "id": "dz_nordwall_ost", "kind": "park_trees", "center": [405, 525], "radiusMeters": 78.0, "density": 0.80 },
+    { "id": "dz_pfarrgarten", "kind": "allotment_gardens", "center": [525, 225], "radiusMeters": 55.0, "density": 0.80 },
+    { "id": "dz_west_hangwald", "kind": "forest_edge", "center": [72, 225], "radiusMeters": 62.0, "density": 0.85 },
+    { "id": "dz_sued_gaerten", "kind": "allotment_gardens", "center": [225, 95], "radiusMeters": 52.0, "density": 0.80 },
     { "id": "dz_schulhof_barricade", "kind": "quarantine_barricade", "center": [145, 365], "radiusMeters": 40.0, "density": 0.75 },
     { "id": "dz_suedtor_barricade", "kind": "quarantine_barricade", "center": [310, 145], "radiusMeters": 38.0, "density": 0.8 }
-  ]
+  ],
+  "worldDetails": {
+    "minReliefMeters": 14.0,
+    "curbs": {
+      "enabled": true,
+      "heightMeters": 0.13,
+      "widthMeters": 0.28,
+      "dropAtIntersections": true,
+      "dropAtDriveways": true
+    },
+    "parcels": {
+      "enabled": true,
+      "drivewayChance": 0.78,
+      "drivewayCarChance": 0.58,
+      "streetParkedCarDensity": 0.30,
+      "gardenFencesAndHedges": true
+    },
+    "blockInfill": {
+      "enabled": true,
+      "targetCoverage": "urban_dense",
+      "allowAllotments": true,
+      "allowWoodlandCopses": true,
+      "allowExtraCourtyardBuildings": true
+    },
+    "vegetation": {
+      "terrainGrassDensity": 0.68,
+      "streetTreeSpacingMeters": 28.0,
+      "woodlandTreeTarget": 480,
+      "bushClusterTarget": 260
+    }
+  }
 }
