@@ -230,12 +230,12 @@ namespace ZSE.Tests.EditMode
             Assert.That(vehicleCount, Is.EqualTo(3));
             Assert.That(playableCount, Is.EqualTo(1));
 
-            AssertSector(catalog.FindById("sector_01_lindenstrasse"), "SEKTOR 01", "Lindenstraße", "Map01_Lindenstrasse", SectorTravelMode.Foot, true, 2, "NIEDRIG–MITTEL", "Entspannt (8:00 Min)", 480, 0.26f, 0.54f);
-            AssertSector(catalog.FindById("sector_02_altstadt"), "SEKTOR 02", "Altstadt-Markt & Schule", "Map02_Altstadt", SectorTravelMode.Foot, false, 3, "MITTEL", "Ausgewogen (10:00 Min)", 600, 0.43f, 0.31f);
-            AssertSector(catalog.FindById("sector_03_klaerwerk"), "SEKTOR 03", "Klärwerk & Kleingärten", "Map03_Klaerwerk", SectorTravelMode.Foot, false, 3, "MITTEL–HOCH", "Taktisch (10:00 Min)", 600, 0.50f, 0.81f);
-            AssertSector(catalog.FindById("sector_04_klinik"), "SEKTOR 04", "St. Elisabeth Klinik & Gewerbe", "Map04_Klinik", SectorTravelMode.Vehicle, false, 4, "HOCH", "Straff (12:00 Min)", 720, 0.79f, 0.27f);
-            AssertSector(catalog.FindById("sector_05_bahnhof"), "SEKTOR 05", "Güterbahnhof & Sperr-Checkpoint", "Map05_Bahnhof", SectorTravelMode.Vehicle, false, 4, "SEHR HOCH", "Hochdruck (12:00 Min)", 720, 0.69f, 0.51f);
-            AssertSector(catalog.FindById("sector_06_chemiepark"), "SEKTOR 06", "Chemiepark & B54", "Map06_Chemiepark", SectorTravelMode.Vehicle, false, 5, "EXTREM", "Brutal (15:00 Min)", 900, 0.83f, 0.71f);
+            AssertSector(catalog.FindById("sector_01_lindenstrasse"), "SEKTOR 01", "Lindenstraße", "Map01_Lindenstrasse", SectorTravelMode.Foot, true, 2, "NIEDRIG–MITTEL", "Entspannt (25:00 Min)", 1500, 0.26f, 0.54f);
+            AssertSector(catalog.FindById("sector_02_altstadt"), "SEKTOR 02", "Altstadt-Markt & Schule", "Map02_Altstadt", SectorTravelMode.Foot, false, 3, "MITTEL", "Ausgewogen (28:00 Min)", 1680, 0.43f, 0.31f);
+            AssertSector(catalog.FindById("sector_03_klaerwerk"), "SEKTOR 03", "Klärwerk & Kleingärten", "Map03_Klaerwerk", SectorTravelMode.Foot, false, 3, "MITTEL–HOCH", "Taktisch (30:00 Min)", 1800, 0.50f, 0.81f);
+            AssertSector(catalog.FindById("sector_04_klinik"), "SEKTOR 04", "St. Elisabeth Klinik & Gewerbe", "Map04_Klinik", SectorTravelMode.Vehicle, false, 4, "HOCH", "Straff (35:00 Min)", 2100, 0.79f, 0.27f);
+            AssertSector(catalog.FindById("sector_05_bahnhof"), "SEKTOR 05", "Güterbahnhof & Sperr-Checkpoint", "Map05_Bahnhof", SectorTravelMode.Vehicle, false, 4, "SEHR HOCH", "Hochdruck (35:00 Min)", 2100, 0.69f, 0.51f);
+            AssertSector(catalog.FindById("sector_06_chemiepark"), "SEKTOR 06", "Chemiepark & B54", "Map06_Chemiepark", SectorTravelMode.Vehicle, false, 5, "EXTREM", "Brutal (40:00 Min)", 2400, 0.83f, 0.71f);
 
             // Verify Assets/_Project/Data/sectors.json matches SectorCatalogConfig.Default()
             string sectorsJsonPath = TryLocateSectorsJsonPath();

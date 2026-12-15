@@ -1,0 +1,572 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_arztpraxis_nord",
+  "displayName": "Arztpraxis Dr. Weber",
+  "sectorId": "sector_01_lindenstrasse",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 7,
+  "gridDepth": 6,
+  "worldPlacement": {
+    "centerX": 332.0,
+    "baseY": 5.3,
+    "centerZ": 442.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Lindenstraße Nord (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Plaster",
+    "upperExteriorMaterial": "Mat_Plaster",
+    "interiorWallMaterial": "Mat_Plaster",
+    "floorMaterial": "Mat_Concrete",
+    "roofStyle": "flat_parapet",
+    "heroLandmark": "Arztpraxis_EntranceCanopy"
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "corridor": {
+      "label": "Flur",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "clinic_waiting": {
+      "label": "Empfang & Warten",
+      "roomType": "clinic_waiting",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "clinic_lab": {
+      "label": "Impf- & Blutlabor",
+      "roomType": "clinic_lab",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "clinic_exam": {
+      "label": "Behandlungsraum",
+      "roomType": "clinic_exam",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "pharmacy_storage": {
+      "label": "Medikamenten-Lager",
+      "roomType": "pharmacy_storage",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "office_archive": {
+      "label": "Patienten-Archiv",
+      "roomType": "office_archive",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "living_quarter": {
+      "label": "Bereitschaftsraum",
+      "roomType": "living_quarter",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "Erdgeschoss (Empfang & Labor)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "",
+          "clinic_lab"
+        ],
+        [
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab"
+        ],
+        [
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab"
+        ],
+        [
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_waiting",
+          "clinic_lab",
+          "clinic_lab",
+          "clinic_lab"
+        ],
+        [
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage"
+        ],
+        [
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "pharmacy_storage",
+          "pharmacy_storage",
+          "pharmacy_storage"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Praxiseingang"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Park-Zugang"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 5,
+          "z": 2,
+          "kind": "LOOT_MED",
+          "label": "Kühlschrank-Antidot"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "kind": "LOOT_MED",
+          "label": "Behandlungs-Medkit"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "kind": "LOOT_SUPPLY",
+          "label": "Verbands-Lager"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "1. Obergeschoss (Praxis 2 & Archiv)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "living_quarter",
+          "living_quarter",
+          "",
+          "",
+          "",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "living_quarter",
+          "living_quarter",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "living_quarter",
+          "living_quarter",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "clinic_exam",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 4,
+          "kind": "LOOT_MED",
+          "label": "OP-Schrank"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "kind": "LOOT_TECH",
+          "label": "Diagnose-PC"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "kind": "LOOT_SUPPLY",
+          "label": "Bereitschafts-Spind"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 5,
+    "zones": [
+      {
+        "zoneId": "f0_clinic",
+        "floorIndex": 0,
+        "rooms": [
+          "clinic_waiting",
+          "clinic_lab",
+          "clinic_exam",
+          "pharmacy_storage"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      },
+      {
+        "zoneId": "f1_clinic",
+        "floorIndex": 1,
+        "rooms": [
+          "clinic_exam",
+          "office_archive",
+          "corridor",
+          "living_quarter"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          2,
+          0
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          4,
+          0
+        ]
+      ],
+      "bottomEntryCell": [
+        1,
+        0
+      ],
+      "topLandingCell": [
+        5,
+        0
+      ],
+      "direction": "E"
+    }
+  ]
+}

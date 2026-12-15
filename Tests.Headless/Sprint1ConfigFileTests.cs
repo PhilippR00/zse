@@ -89,7 +89,7 @@ namespace ZSE.Tests.Headless
             Assert.That(data, Is.Not.Null);
 
             var config = InfectionConfig.FromData(data);
-            Assert.That(config.InfectionTimerSeconds, Is.EqualTo(120.0));
+            Assert.That(config.InfectionTimerSeconds, Is.EqualTo(420.0));
             Assert.That(config.HubTreatmentCostCredits, Is.EqualTo(200));
             Assert.That(config.AntidoteItemId, Is.EqualTo("med_antidote"));
             Assert.That(config.DefaultBiteInfectionChance, Is.InRange(0.1f, 0.9f));
@@ -106,10 +106,10 @@ namespace ZSE.Tests.Headless
             Assert.That(data, Is.Not.Null);
 
             var config = ExtractionConfig.FromData(data);
-            Assert.That(config.RaidDurationSeconds, Is.EqualTo(480.0));
+            Assert.That(config.RaidDurationSeconds, Is.EqualTo(1500.0));
             Assert.That(config.QuietExtraction.EmitsAlarmNoise, Is.False);
             Assert.That(config.LoudExtraction.EmitsAlarmNoise, Is.True);
-            Assert.That(config.LoudExtraction.AlarmNoiseRadiusMeters, Is.GreaterThanOrEqualTo(35f));
+            Assert.That(config.LoudExtraction.AlarmNoiseRadiusMeters, Is.GreaterThanOrEqualTo(50f));
         }
     }
 }

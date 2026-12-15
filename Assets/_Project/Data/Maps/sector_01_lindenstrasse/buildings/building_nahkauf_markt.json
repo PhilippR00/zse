@@ -1,0 +1,387 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_nahkauf_markt",
+  "displayName": "Nahkauf-Supermarkt",
+  "sectorId": "sector_01_lindenstrasse",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 9,
+  "gridDepth": 7,
+  "worldPlacement": {
+    "centerX": 254.0,
+    "baseY": 4.3,
+    "centerZ": 258.0,
+    "rotationY": 0.0,
+    "frontSide": "E",
+    "frontStreetLabel": "Lindenstraße (Osten)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Plaster",
+    "upperExteriorMaterial": "Mat_Plaster",
+    "interiorWallMaterial": "Mat_Plaster",
+    "floorMaterial": "Mat_Concrete",
+    "roofStyle": "flat_parapet",
+    "heroLandmark": "Nahkauf_CanopySign"
+  },
+  "rooms": {
+    "market_aisles": {
+      "label": "Verkaufsfläche",
+      "roomType": "market_aisles",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "market_checkout": {
+      "label": "Kassenbereich",
+      "roomType": "market_checkout",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "market_stockroom": {
+      "label": "Warenlager",
+      "roomType": "market_stockroom",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "office_archive": {
+      "label": "Marktleitung",
+      "roomType": "office_archive",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "Erdgeschoss (Supermarkt & Lager)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_checkout",
+          "market_checkout",
+          "market_checkout"
+        ],
+        [
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_checkout",
+          "market_checkout",
+          "market_checkout"
+        ],
+        [
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_checkout",
+          "market_checkout",
+          "market_checkout"
+        ],
+        [
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_checkout",
+          "market_checkout",
+          "market_checkout"
+        ],
+        [
+          "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "market_aisles",
+          "market_checkout",
+          "market_checkout",
+          "market_checkout"
+        ],
+        [
+          "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ],
+        [
+          "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "market_stockroom",
+          "office_archive",
+          "office_archive",
+          "office_archive",
+          "office_archive"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 8,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Haupteingang"
+        },
+        {
+          "x": 2,
+          "z": 6,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Laderampe Nord"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Notausgang West"
+        },
+        {
+          "x": 8,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 8,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 8,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 8,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 7,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 2,
+          "z": 1,
+          "kind": "LOOT_SUPPLY",
+          "label": "Konserven-Regal"
+        },
+        {
+          "x": 7,
+          "z": 1,
+          "kind": "LOOT_SUPPLY",
+          "label": "Kassen-Vorräte"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "kind": "LOOT_SUPPLY",
+          "label": "Paletten-Lager"
+        },
+        {
+          "x": 7,
+          "z": 5,
+          "kind": "LOOT_TECH",
+          "label": "Büro-Elektronik"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "kind": "LOOT_MED",
+          "label": "Erste-Hilfe-Kasten"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 3,
+    "buildingMaxEnemies": 6,
+    "zones": [
+      {
+        "zoneId": "f0_sales",
+        "floorIndex": 0,
+        "rooms": [
+          "market_aisles",
+          "market_checkout"
+        ],
+        "minCount": 2,
+        "maxCount": 4,
+        "walkerWeight": 0.65,
+        "runnerWeight": 0.35
+      },
+      {
+        "zoneId": "f0_stock",
+        "floorIndex": 0,
+        "rooms": [
+          "market_stockroom",
+          "office_archive"
+        ],
+        "minCount": 1,
+        "maxCount": 2,
+        "walkerWeight": 0.65,
+        "runnerWeight": 0.35
+      }
+    ]
+  },
+  "stairs": []
+}

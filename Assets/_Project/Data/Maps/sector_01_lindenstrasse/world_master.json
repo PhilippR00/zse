@@ -1,0 +1,381 @@
+{
+  "schemaVersion": "1.0",
+  "sectorId": "sector_01_lindenstrasse",
+  "sceneName": "Map01_Lindenstrasse",
+  "displayName": "Sektor 01: Lindenstraße",
+  "subtitle": "Mitteleuropäische Vorstadt-Quarantäne · Reihenhäuser, Eck-Apotheke, Lindenpark & Gewerbehof",
+  "tier": "suburb_entry",
+  "worldSizeMeters": 600.0,
+  "seed": 20260101,
+  "balancing": {
+    "raidDurationSeconds": 1500,
+    "infectionTimerSeconds": 420.0,
+    "noiseScaleMultiplier": 1.35,
+    "poiActiveRadiusMeters": 140.0,
+    "hordeSpawnConfig": {
+      "enabled": true,
+      "minIntervalSeconds": 240.0,
+      "maxIntervalSeconds": 420.0,
+      "minSize": 4,
+      "maxSize": 7,
+      "walkerRatio": 0.7
+    }
+  },
+  "terrain": {
+    "heightmapResolution": 1025,
+    "maxElevationMeters": 16.0,
+    "baseElevationMeters": 4.2,
+    "hillAmplitudeMeters": 1.8,
+    "noiseScaleMeters": 190.0,
+    "flatPadBufferMeters": 2.5,
+    "flatPadBlendMeters": 12.0,
+    "slopeDirection": [0.65, 0.76],
+    "slopeDeltaMeters": 3.4,
+    "elevationFeatures": [
+      { "kind": "hill", "center": [245, 505], "radiusMeters": 95.0, "deltaMeters": 2.4 },
+      { "kind": "basin", "center": [475, 130], "radiusMeters": 85.0, "deltaMeters": -1.3 }
+    ]
+  },
+  "districts": [
+    {
+      "id": "d_linden_allee",
+      "name": "Lindenstraße & Ortsmitte",
+      "theme": "suburb_commerce",
+      "center": [296, 296],
+      "radiusMeters": 110.0,
+      "labelPos": [230, 366],
+      "colorHint": "#D9A426"
+    },
+    {
+      "id": "d_west_siedlung",
+      "name": "Reihenhaus-Siedlung West",
+      "theme": "residential_clinker",
+      "center": [145, 310],
+      "radiusMeters": 115.0,
+      "labelPos": [195, 384],
+      "colorHint": "#B86B4B"
+    },
+    {
+      "id": "d_nord_park",
+      "name": "Lindenpark & Arztpraxis",
+      "theme": "park_medical",
+      "center": [295, 480],
+      "radiusMeters": 105.0,
+      "labelPos": [210, 500],
+      "colorHint": "#4E8A57"
+    },
+    {
+      "id": "d_ost_gewerbe",
+      "name": "KFZ-Werkstatt & Gewerbehof",
+      "theme": "light_industrial",
+      "center": [475, 330],
+      "radiusMeters": 105.0,
+      "labelPos": [512, 392],
+      "colorHint": "#5B87A8"
+    },
+    {
+      "id": "d_sued_checkpoint",
+      "name": "Quarantäne-Checkpoint Süd",
+      "theme": "quarantine_military",
+      "center": [300, 125],
+      "radiusMeters": 105.0,
+      "labelPos": [222, 195],
+      "colorHint": "#C74C3C"
+    }
+  ],
+  "roads": [
+    {
+      "id": "r_lindenstrasse_ns",
+      "name": "Lindenstraße (Nord-Süd)",
+      "kind": "main_road",
+      "widthMeters": 10.0,
+      "surface": "asphalt",
+      "points": [[296, 30], [296, 145], [296, 296], [296, 468], [300, 570]]
+    },
+    {
+      "id": "r_querstrasse_ew",
+      "name": "Bunkerstraße / Gewerbeallee",
+      "kind": "main_road",
+      "widthMeters": 9.0,
+      "surface": "asphalt",
+      "points": [[30, 296], [125, 296], [296, 296], [465, 296], [570, 296]]
+    },
+    {
+      "id": "r_siedlungsring_w",
+      "name": "Eichenweg (Siedlung West)",
+      "kind": "side_street",
+      "widthMeters": 7.5,
+      "surface": "asphalt",
+      "points": [[125, 70], [125, 145], [125, 296], [125, 462], [296, 468]]
+    },
+    {
+      "id": "r_ost_umgehung",
+      "name": "Industriering Ost",
+      "kind": "side_street",
+      "widthMeters": 7.5,
+      "surface": "asphalt",
+      "points": [[465, 115], [465, 296], [465, 468], [296, 468]]
+    },
+    {
+      "id": "r_sued_quer",
+      "name": "Sperrlinie Süd",
+      "kind": "side_street",
+      "widthMeters": 7.5,
+      "surface": "asphalt",
+      "points": [[125, 145], [296, 145], [465, 140], [540, 115]]
+    },
+    {
+      "id": "r_parkpfad_nw",
+      "name": "Parkpfad Nordwest",
+      "kind": "footpath",
+      "widthMeters": 4.0,
+      "surface": "gravel",
+      "points": [[75, 462], [125, 462], [210, 520], [300, 558]]
+    },
+    {
+      "id": "r_parkpfad_ne",
+      "name": "Parkpfad Nordost",
+      "kind": "footpath",
+      "widthMeters": 4.0,
+      "surface": "gravel",
+      "points": [[300, 558], [395, 522], [465, 468]]
+    },
+    {
+      "id": "r_nordgasse_apotheke",
+      "name": "Apotheken-Liefergasse",
+      "kind": "alley",
+      "widthMeters": 5.0,
+      "surface": "concrete",
+      "points": [[296, 344], [360, 344], [360, 296]]
+    }
+  ],
+  "pois": [
+    {
+      "id": "poi_linden_apotheke",
+      "name": "Linden-Apotheke",
+      "tier": "main",
+      "districtId": "d_linden_allee",
+      "buildingRef": "buildings/building_linden_apotheke.json",
+      "center": [326, 322],
+      "footprintMeters": [12.0, 12.0],
+      "rotationY": 0,
+      "labelOffset": [18.0, 11.0],
+      "lootFocus": "Gegenmittel, Medizin, Praxis-Loot",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": "LindenApotheke_FasciaAndRedCross",
+      "facadeStyle": "clinker_plaster",
+      "enemyBudget": { "min": 2, "max": 4, "walkerWeight": 0.7, "runnerWeight": 0.3 }
+    },
+    {
+      "id": "poi_nahkauf_markt",
+      "name": "Nahkauf-Supermarkt",
+      "tier": "main",
+      "districtId": "d_linden_allee",
+      "buildingRef": "buildings/building_nahkauf_markt.json",
+      "center": [254, 258],
+      "footprintMeters": [18.0, 14.0],
+      "rotationY": 0,
+      "lootFocus": "Konserven, Wasser, Basis-Vorräte",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": "Nahkauf_CanopySign",
+      "facadeStyle": "commercial_plaster",
+      "enemyBudget": { "min": 3, "max": 6, "walkerWeight": 0.65, "runnerWeight": 0.35 }
+    },
+    {
+      "id": "poi_arztpraxis_nord",
+      "name": "Arztpraxis Dr. Weber",
+      "tier": "main",
+      "districtId": "d_nord_park",
+      "buildingRef": "buildings/building_arztpraxis_nord.json",
+      "center": [332, 442],
+      "footprintMeters": [14.0, 12.0],
+      "rotationY": 0,
+      "lootFocus": "Gegenmittel, Feldverbände, Labortechnik",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": "Arztpraxis_EntranceCanopy",
+      "facadeStyle": "plaster_modern",
+      "enemyBudget": { "min": 2, "max": 5, "walkerWeight": 0.6, "runnerWeight": 0.4 }
+    },
+    {
+      "id": "poi_kfz_werkstatt",
+      "name": "KFZ-Werkstatt & Gewerbehof",
+      "tier": "main",
+      "districtId": "d_ost_gewerbe",
+      "buildingRef": "buildings/building_kfz_werkstatt.json",
+      "center": [504, 336],
+      "footprintMeters": [18.0, 14.0],
+      "rotationY": 0,
+      "lootFocus": "Fahrzeugteile, Werkzeug, Elektronik",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": "Werkstatt_GantrySign",
+      "facadeStyle": "industrial_concrete",
+      "enemyBudget": { "min": 3, "max": 6, "walkerWeight": 0.6, "runnerWeight": 0.4 }
+    },
+    {
+      "id": "poi_reihenhaus_west",
+      "name": "Klinker-Reihenhaus West",
+      "tier": "secondary",
+      "districtId": "d_west_siedlung",
+      "buildingRef": "buildings/building_reihenhaus_west.json",
+      "center": [154, 330],
+      "footprintMeters": [12.0, 10.0],
+      "rotationY": 0,
+      "lootFocus": "Vorräte, Kleidung, Kleinteile",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": null,
+      "facadeStyle": "clinker_residential",
+      "enemyBudget": { "min": 1, "max": 3, "walkerWeight": 0.75, "runnerWeight": 0.25 }
+    },
+    {
+      "id": "poi_efh_park",
+      "name": "Einfamilienhaus am Park",
+      "tier": "secondary",
+      "districtId": "d_west_siedlung",
+      "buildingRef": "buildings/building_efh_park.json",
+      "center": [158, 434],
+      "footprintMeters": [12.0, 10.0],
+      "rotationY": 0,
+      "lootFocus": "Konserven, Med-Basis, Werkzeuge",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 2,
+      "heroLandmark": null,
+      "facadeStyle": "plaster_gable",
+      "enemyBudget": { "min": 1, "max": 3, "walkerWeight": 0.75, "runnerWeight": 0.25 }
+    },
+    {
+      "id": "poi_garagenhof_sw",
+      "name": "Garagenhof Südwest",
+      "tier": "secondary",
+      "districtId": "d_west_siedlung",
+      "buildingRef": "buildings/building_garagenhof_sw.json",
+      "center": [156, 174],
+      "footprintMeters": [12.0, 8.0],
+      "rotationY": 0,
+      "lootFocus": "Werkzeug, Munition, Ersatzteile",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": null,
+      "facadeStyle": "concrete_garage",
+      "enemyBudget": { "min": 1, "max": 2, "walkerWeight": 0.75, "runnerWeight": 0.25 }
+    },
+    {
+      "id": "poi_sanitaetszelt_sued",
+      "name": "Sanitätsstation Checkpoint",
+      "tier": "secondary",
+      "districtId": "d_sued_checkpoint",
+      "buildingRef": "buildings/building_sanitaetsstation_sued.json",
+      "center": [262, 114],
+      "footprintMeters": [12.0, 10.0],
+      "rotationY": 0,
+      "lootFocus": "Gegenmittel-Chance, Verbände, Triage-Medkits",
+      "antidoteEligible": true,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": "Checkpoint_QuarantineArch",
+      "facadeStyle": "quarantine_container",
+      "enemyBudget": { "min": 2, "max": 4, "walkerWeight": 0.6, "runnerWeight": 0.4 }
+    },
+    {
+      "id": "poi_wachposten_so",
+      "name": "Sperr-Wachposten Südost",
+      "tier": "secondary",
+      "districtId": "d_sued_checkpoint",
+      "buildingRef": "buildings/building_wachposten_so.json",
+      "center": [432, 168],
+      "footprintMeters": [10.0, 8.0],
+      "rotationY": 0,
+      "lootFocus": "9mm-Munition, Funk-Elektronik",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": null,
+      "facadeStyle": "concrete_guardhouse",
+      "enemyBudget": { "min": 1, "max": 3, "walkerWeight": 0.65, "runnerWeight": 0.35 }
+    },
+    {
+      "id": "poi_trafo_nordost",
+      "name": "Trafo- & Lagerhaus Nordost",
+      "tier": "secondary",
+      "districtId": "d_ost_gewerbe",
+      "buildingRef": "buildings/building_trafo_nordost.json",
+      "center": [434, 438],
+      "footprintMeters": [10.0, 8.0],
+      "rotationY": 0,
+      "lootFocus": "Elektronik, Batterien, Schrott",
+      "antidoteEligible": false,
+      "walkableInterior": true,
+      "floorsPlanned": 1,
+      "heroLandmark": null,
+      "facadeStyle": "clinker_industrial",
+      "enemyBudget": { "min": 1, "max": 3, "walkerWeight": 0.7, "runnerWeight": 0.3 }
+    }
+  ],
+  "playerSpawns": [
+    { "id": "sp_west_bunkerweg", "name": "West-Zufahrt (Bunkerstraße)", "position": [54, 296], "facingDegrees": 90, "districtId": "d_west_siedlung" },
+    { "id": "sp_sw_heckenweg", "name": "Südwest-Siedlungsrand", "position": [125, 82], "facingDegrees": 30, "districtId": "d_west_siedlung" },
+    { "id": "sp_nw_waldrand", "name": "Nordwest-Parkrand", "position": [84, 462], "facingDegrees": 115, "districtId": "d_west_siedlung" },
+    { "id": "sp_so_feldweg", "name": "Südost-Umgehungsstraße", "position": [525, 118], "facingDegrees": 315, "districtId": "d_sued_checkpoint" }
+  ],
+  "exfils": [
+    {
+      "id": "ex_quiet_nordpark",
+      "name": "Nordpark-Tor (Ruhig)",
+      "kind": "quiet_edge",
+      "position": [300, 558],
+      "radiusMeters": 4.2,
+      "countdownSeconds": 8.0,
+      "alarmNoiseRadiusMeters": 0.0,
+      "description": "Verdeckter Durchlass am Nordrand des Lindenparks. Sicher und leise für geplante Extraktionen."
+    },
+    {
+      "id": "ex_quiet_ostbruecke",
+      "name": "Gewerbe-Ostausfahrt (Ruhig)",
+      "kind": "quiet_edge",
+      "position": [556, 296],
+      "radiusMeters": 4.2,
+      "countdownSeconds": 8.0,
+      "alarmNoiseRadiusMeters": 0.0,
+      "description": "Ruhiger Fluchtweg hinter dem Gewerbehof entlang der Bahnböschung."
+    },
+    {
+      "id": "ex_loud_kreuzung",
+      "name": "Linden-Kreuzung Signal (Laut)",
+      "kind": "loud_early",
+      "position": [296, 296],
+      "radiusMeters": 4.0,
+      "countdownSeconds": 10.0,
+      "alarmNoiseRadiusMeters": 58.0,
+      "labelOffset": [-28.0, 18.0],
+      "description": "Zentrale Schnell-Extraktion mit Signal-Leuchte — löst lauten Alarm aus und lockt Infizierte an."
+    },
+    {
+      "id": "ex_loud_checkpoint",
+      "name": "Checkpoint-Sirene Süd (Laut)",
+      "kind": "loud_early",
+      "position": [296, 152],
+      "radiusMeters": 4.0,
+      "countdownSeconds": 10.0,
+      "alarmNoiseRadiusMeters": 62.0,
+      "description": "Abriegelungs-Tor im Süden. Kurzer Fluchtweg bei Infektion, aber die Sirene weckt die Umgebung."
+    }
+  ],
+  "dressingZones": [
+    { "id": "dz_lindenpark", "kind": "park_trees", "center": [240, 505], "radiusMeters": 75.0, "density": 0.75 },
+    { "id": "dz_ost_park", "kind": "park_trees", "center": [380, 515], "radiusMeters": 65.0, "density": 0.65 },
+    { "id": "dz_siedlung_hecken", "kind": "hedge_rows", "center": [175, 255], "radiusMeters": 70.0, "density": 0.6 },
+    { "id": "dz_checkpoint_barricade", "kind": "quarantine_barricade", "center": [296, 130], "radiusMeters": 45.0, "density": 0.9 },
+    { "id": "dz_gewerbe_cars", "kind": "parking_lot", "center": [490, 260], "radiusMeters": 45.0, "density": 0.7 }
+  ]
+}

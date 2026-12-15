@@ -1,0 +1,174 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_wachposten_so",
+  "displayName": "Sperr-Wachposten Südost",
+  "sectorId": "sector_01_lindenstrasse",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 5,
+  "gridDepth": 4,
+  "worldPlacement": {
+    "centerX": 432.0,
+    "baseY": 3.6,
+    "centerZ": 168.0,
+    "rotationY": 0.0,
+    "frontSide": "S",
+    "frontStreetLabel": "Sperrlinie Süd"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Concrete",
+    "floorMaterial": "Mat_Concrete",
+    "roofStyle": "flat_parapet",
+    "heroLandmark": null
+  },
+  "rooms": {
+    "guard_room": {
+      "label": "Wachstube",
+      "roomType": "guard_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "armory": {
+      "label": "Funk & Munition",
+      "roomType": "armory",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "Erdgeschoss (Wachposten)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "armory",
+          "armory"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "armory",
+          "armory"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "armory",
+          "armory"
+        ],
+        [
+          "guard_room",
+          "guard_room",
+          "guard_room",
+          "armory",
+          "armory"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Posten-Tür Süd"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Ausgang Ost"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 2,
+          "kind": "LOOT_SUPPLY",
+          "label": "Wach-Spind"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "kind": "LOOT_TECH",
+          "label": "Munitions- & Funkkiste"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 1,
+    "buildingMaxEnemies": 3,
+    "zones": [
+      {
+        "zoneId": "f0_guard",
+        "floorIndex": 0,
+        "rooms": [
+          "guard_room",
+          "armory"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.65,
+        "runnerWeight": 0.35
+      }
+    ]
+  },
+  "stairs": []
+}

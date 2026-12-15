@@ -1,23 +1,23 @@
 {
-  "raidDurationSeconds": 480.0,
-  "raidTimerCriticalSeconds": 60.0,
+  "raidDurationSeconds": 1500.0,
+  "raidTimerCriticalSeconds": 180.0,
   "quietExtraction": {
-    "zoneId": "exfil_quiet_north",
-    "displayName": "RUHIGE EXTRAKTION (NORDRAND)",
+    "zoneId": "exfil_quiet_edge",
+    "displayName": "RUHIGE RAND-EXTRAKTION",
     "zoneType": "QuietEdge",
-    "countdownSeconds": 7.0,
-    "zoneRadiusMeters": 3.5,
+    "countdownSeconds": 8.0,
+    "zoneRadiusMeters": 4.2,
     "alarmNoiseRadiusMeters": 0.0,
     "alarmNoiseIntensity": 0.0,
     "alarmPulseIntervalSeconds": 0.0
   },
   "loudExtraction": {
-    "zoneId": "exfil_loud_mid",
+    "zoneId": "exfil_loud_early",
     "displayName": "LAUTE KURZ-EXTRAKTION · ALARM!",
     "zoneType": "LoudEarly",
-    "countdownSeconds": 9.0,
-    "zoneRadiusMeters": 3.5,
-    "alarmNoiseRadiusMeters": 42.0,
+    "countdownSeconds": 10.0,
+    "zoneRadiusMeters": 4.0,
+    "alarmNoiseRadiusMeters": 58.0,
     "alarmNoiseIntensity": 1.0,
     "alarmPulseIntervalSeconds": 2.5
   }

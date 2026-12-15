@@ -1,17 +1,17 @@
 {
   "playerMaxHp": 100,
   "playerMaxMoveStamina": 100.0,
-  "sprintStaminaPerSecond": 22.0,
-  "moveStaminaRegenPerSecond": 16.0,
-  "moveStaminaRegenDelaySeconds": 0.75,
+  "sprintStaminaPerSecond": 15.0,
+  "moveStaminaRegenPerSecond": 20.0,
+  "moveStaminaRegenDelaySeconds": 0.65,
   "sprintMinStaminaToStart": 10.0,
   "playerMaxCombatStamina": 100.0,
   "combatStaminaRegenPerSecond": 20.0,
   "combatStaminaRegenDelaySeconds": 0.65,
-  "walkNoiseRadiusMeters": 4.0,
+  "walkNoiseRadiusMeters": 5.0,
   "walkNoiseIntensity": 0.25,
-  "sprintNoiseRadiusMeters": 11.0,
-  "sprintNoiseIntensity": 0.60,
+  "sprintNoiseRadiusMeters": 15.0,
+  "sprintNoiseIntensity": 0.62,
   "footstepNoiseIntervalSeconds": 0.55,
   "melee": {
     "weaponId": "melee_crowbar",
@@ -20,18 +20,18 @@
     "rangeMeters": 2.4,
     "cooldownSeconds": 0.60,
     "staminaCost": 20.0,
-    "noiseRadiusMeters": 5.5,
+    "noiseRadiusMeters": 7.0,
     "noiseIntensity": 0.35
   },
   "firearm": {
     "weaponId": "gun_pistol_9mm",
     "displayName": "9mm Pistole",
     "damage": 45,
-    "rangeMeters": 28.0,
+    "rangeMeters": 34.0,
     "cooldownSeconds": 0.26,
     "magazineCapacity": 12,
     "reloadSeconds": 1.5,
-    "noiseRadiusMeters": 32.0,
+    "noiseRadiusMeters": 44.0,
     "noiseIntensity": 1.0
   }
 }

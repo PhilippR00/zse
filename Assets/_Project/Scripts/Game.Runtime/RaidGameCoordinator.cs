@@ -45,6 +45,8 @@ namespace ZSE.Game.Runtime
         private float _toastRemainingSeconds;
         private bool _usingPersistentGameApp;
         private SectorDefinition _activeSector;
+        private LargeMapWorldRuntime _largeMapRuntime;
+        private ExtractionConfig _baseExtractionConfig;
 
         public HubRaidSession Session => _session;
         public InfectionState Infection => _infection;
@@ -78,6 +80,7 @@ namespace ZSE.Game.Runtime
             _infection = new InfectionState(infectionCfg);
             _hubTreatmentCostCredits = infectionCfg.HubTreatmentCostCredits;
             ExtractionConfig extractionCfg = JsonConfigLoader.LoadExtraction(_extractionConfigJson);
+            _baseExtractionConfig = extractionCfg;
             _extraction = new RaidExtractionState(extractionCfg);
             AtmosphereConfig atmosphereCfg = JsonConfigLoader.LoadAtmosphere(_atmosphereConfigJson);
             _atmosphere = new AtmosphereAndFlashlightState(atmosphereCfg);
@@ -189,6 +192,10 @@ namespace ZSE.Game.Runtime
                 }
 
                 _atmosphere?.Tick(Time.deltaTime);
+                if (_largeMapRuntime != null && _playerController != null)
+                {
+                    _largeMapRuntime.TickHost(Time.deltaTime, _playerController.transform.position, this);
+                }
                 HandleInteractionInput();
                 RefreshRaidHud();
             }
@@ -242,7 +249,28 @@ namespace ZSE.Game.Runtime
             _toastRemainingSeconds = 0f;
             _noiseBus.Clear();
             _infection?.ResetForRaid();
-            _extraction?.ResetForRaid();
+            _largeMapRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
+
+            // Honor per-sector RaidDurationSeconds on 600–1000m maps
+            double sectorDuration = 0.0;
+            if (_activeSector != null && _activeSector.RaidDurationSeconds > 0)
+            {
+                sectorDuration = _activeSector.RaidDurationSeconds;
+            }
+            else if (_largeMapRuntime != null && _largeMapRuntime.SectorRaidDurationSeconds > 0)
+            {
+                sectorDuration = _largeMapRuntime.SectorRaidDurationSeconds;
+            }
+
+            if (sectorDuration > 0.0 && _baseExtractionConfig != null)
+            {
+                _extraction = new RaidExtractionState(_baseExtractionConfig.WithRaidDuration(sectorDuration));
+            }
+            else
+            {
+                _extraction?.ResetForRaid();
+            }
+
             if (_atmosphere != null)
             {
                 _atmosphere.ResetForRaid(timeOfDay);
@@ -254,9 +282,18 @@ namespace ZSE.Game.Runtime
                 _atmosphereController?.ApplyPresetImmediate(_atmosphere.TimeOfDay);
             }
 
-            RespawnBuildingEnemyZones();
-            RefreshSceneCaches();
             ResetPlayerToSpawn();
+            if (_largeMapRuntime != null)
+            {
+                Vector3 spawnPos = _playerController != null ? _playerController.transform.position : _raidSpawnPosition;
+                _largeMapRuntime.InitializeForNewRaid(spawnPos);
+            }
+            else
+            {
+                RespawnBuildingEnemyZones();
+            }
+
+            RefreshSceneCaches();
             ResetArenaEntities();
 
             if (_atmosphere != null && _raidHud != null)
@@ -681,17 +718,26 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            Vector3 targetPos = _raidSpawnPosition;
+            Quaternion targetRot = Quaternion.identity;
+            if (_largeMapRuntime != null &&
+                _largeMapRuntime.TryPickSpawnPoint(Environment.TickCount, out Vector3 sectorSpawnPos, out Quaternion sectorSpawnRot))
+            {
+                targetPos = sectorSpawnPos;
+                targetRot = sectorSpawnRot;
+            }
+
             CharacterController cc = _playerController.GetComponent<CharacterController>();
             if (cc != null)
             {
                 bool wasEnabled = cc.enabled;
                 cc.enabled = false;
-                _playerController.transform.SetPositionAndRotation(_raidSpawnPosition, Quaternion.identity);
+                _playerController.transform.SetPositionAndRotation(targetPos, targetRot);
                 cc.enabled = wasEnabled;
             }
             else
             {
-                _playerController.transform.SetPositionAndRotation(_raidSpawnPosition, Quaternion.identity);
+                _playerController.transform.SetPositionAndRotation(targetPos, targetRot);
             }
 
             _playerController.SyncLookFromTransform();

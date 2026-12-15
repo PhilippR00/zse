@@ -1,0 +1,402 @@
+"""
+ZSE WorldGen — Deterministic Terrain, Flat-Pad & Splatmap Generator
+Generates Unity-ready 16-bit heightmap (.raw), normalized RGBA splatmap (.png),
+and exact pad-elevation metadata (.json) from a validated world_master.json.
+
+Coordinate Conventions (matching Unity Terrain & Texture2D):
+  - World space: X in [0, worldSizeMeters] (West -> East),
+                 Z in [0, worldSizeMeters] (South -> North).
+  - terrain_heightmap.raw: 16-bit unsigned little-endian (<u2), shape (res, res)
+    indexed as heights[iz, ix] where iz=0 is South (z=0) and ix=0 is West (x=0).
+    Directly maps to Unity TerrainData.SetHeights(0, 0, heights[z, x]).
+  - terrain_splatmap.png: RGBA PNG (res x res) with North at top (row 0 = z=worldSize)
+    so it is both human-readable AND directly matches Unity Texture2D.GetPixel(x, y)
+    where y=0 is South (bottom of PNG).
+    Channels (normalized R+G+B+A = 255):
+      R = Asphalt (main roads, side streets)
+      G = Grass / Soil / Moss (parks, gardens, outer ground)
+      B = Concrete / Sidewalk / Cobble (sidewalks, plazas, building flat-pads, alleys)
+      A = Gravel / Forest Floor (footpaths, gravel shoulders, barricade zones)
+
+Usage:
+  python Tools/WorldGen/generate_terrain.py <path/to/world_master.json>
+"""
+
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+
+def _smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
+    t = np.clip((x - edge0) / max(edge1 - edge0, 1e-6), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _value_noise_2d(gx: np.ndarray, gz: np.ndarray, grid_cells: int, seed: int) -> np.ndarray:
+    """Deterministic smooth 2D value noise in [-1, 1] without external noise packages."""
+    rng = np.random.default_rng(seed)
+    lattice = rng.uniform(-1.0, 1.0, size=(grid_cells + 2, grid_cells + 2)).astype(np.float64)
+
+    fx = gx * grid_cells
+    fz = gz * grid_cells
+    ix = np.floor(fx).astype(np.int32)
+    iz = np.floor(fz).astype(np.int32)
+    tx = fx - ix
+    tz = fz - iz
+
+    ux = tx * tx * (3.0 - 2.0 * tx)
+    uz = tz * tz * (3.0 - 2.0 * tz)
+
+    v00 = lattice[iz, ix]
+    v10 = lattice[iz, ix + 1]
+    v01 = lattice[iz + 1, ix]
+    v11 = lattice[iz + 1, ix + 1]
+
+    nx0 = v00 * (1.0 - ux) + v10 * ux
+    nx1 = v01 * (1.0 - ux) + v11 * ux
+    return nx0 * (1.0 - uz) + nx1 * uz
+
+
+def _fbm_noise(nx: np.ndarray, nz: np.ndarray, world_size: float, base_scale: float, seed: int) -> np.ndarray:
+    """Multi-octave gentle Central European rolling hills noise in [-1, 1]."""
+    total = np.zeros_like(nx, dtype=np.float64)
+    amp = 0.55
+    freq_cells = max(2, int(round(world_size / max(base_scale, 40.0))))
+    norm = 0.0
+    for octave in range(4):
+        total += amp * _value_noise_2d(nx, nz, freq_cells, seed + octave * 7919)
+        norm += amp
+        amp *= 0.48
+        freq_cells = min(64, freq_cells * 2)
+    return total / max(norm, 1e-6)
+
+
+def _dist_to_segment(px: np.ndarray, pz: np.ndarray, ax: float, az: float, bx: float, bz: float) -> np.ndarray:
+    abx = bx - ax
+    abz = bz - az
+    ab_len_sq = abx * abx + abz * abz
+    if ab_len_sq < 1e-8:
+        return np.hypot(px - ax, pz - az)
+    t = np.clip(((px - ax) * abx + (pz - az) * abz) / ab_len_sq, 0.0, 1.0)
+    cx = ax + t * abx
+    cz = az + t * abz
+    return np.hypot(px - cx, pz - cz)
+
+
+def _oriented_rect_sdf(
+    px: np.ndarray,
+    pz: np.ndarray,
+    cx: float,
+    cz: float,
+    half_w: float,
+    half_d: float,
+    rotation_deg: float,
+) -> np.ndarray:
+    """Signed distance to an oriented rectangle (<= 0 inside, > 0 outside)."""
+    rad = math.radians(rotation_deg)
+    cos_r = math.cos(rad)
+    sin_r = math.sin(rad)
+    dx = px - cx
+    dz = pz - cz
+    # Rotate into local building space
+    lx = dx * cos_r - dz * sin_r
+    lz = dx * sin_r + dz * cos_r
+    qx = np.abs(lx) - half_w
+    qz = np.abs(lz) - half_d
+    outside = np.hypot(np.maximum(qx, 0.0), np.maximum(qz, 0.0))
+    inside = np.minimum(np.maximum(qx, qz), 0.0)
+    return outside + inside
+
+
+def _sample_height_bilinear(heights: np.ndarray, world_size: float, x: float, z: float) -> float:
+    res = heights.shape[0]
+    u = np.clip(x / world_size, 0.0, 1.0) * (res - 1)
+    v = np.clip(z / world_size, 0.0, 1.0) * (res - 1)
+    ix0 = int(math.floor(u))
+    iz0 = int(math.floor(v))
+    ix1 = min(ix0 + 1, res - 1)
+    iz1 = min(iz0 + 1, res - 1)
+    tx = u - ix0
+    tz = v - iz0
+    h00 = heights[iz0, ix0]
+    h10 = heights[iz0, ix1]
+    h01 = heights[iz1, ix0]
+    h11 = heights[iz1, ix1]
+    return float(
+        (h00 * (1.0 - tx) + h10 * tx) * (1.0 - tz)
+        + (h01 * (1.0 - tx) + h11 * tx) * tz
+    )
+
+
+def generate_terrain(world_json_path: Path) -> dict:
+    data = json.loads(world_json_path.read_text(encoding="utf-8"))
+    out_dir = world_json_path.parent
+
+    world_size = float(data["worldSizeMeters"])
+    seed = int(data["seed"])
+    tcfg = data["terrain"]
+    res = int(tcfg.get("heightmapResolution", 1025))
+    max_elev = float(tcfg.get("maxElevationMeters", 16.0))
+    base_elev = float(tcfg.get("baseElevationMeters", 4.0))
+    hill_amp = float(tcfg.get("hillAmplitudeMeters", 2.2))
+    noise_scale = float(tcfg.get("noiseScaleMeters", 180.0))
+    pad_buffer = float(tcfg.get("flatPadBufferMeters", 2.5))
+    pad_blend = float(tcfg.get("flatPadBlendMeters", 8.0))
+
+    coords = np.linspace(0.0, world_size, res, dtype=np.float64)
+    wx, wz = np.meshgrid(coords, coords)  # shape (res, res): axis 0 = Z (South->North), axis 1 = X (West->East)
+    nx = wx / world_size
+    nz = wz / world_size
+
+    # 1. Base rolling terrain
+    heights = np.full((res, res), base_elev, dtype=np.float64)
+    heights += hill_amp * _fbm_noise(nx, nz, world_size, noise_scale, seed)
+
+    # Optional directional macro slope (e.g., slight hillside)
+    slope_dir = tcfg.get("slopeDirection")
+    slope_delta = float(tcfg.get("slopeDeltaMeters", 0.0))
+    if slope_dir and abs(slope_delta) > 1e-4:
+        sdx, sdz = float(slope_dir[0]), float(slope_dir[1])
+        slen = math.hypot(sdx, sdz)
+        if slen > 1e-6:
+            sdx /= slen
+            sdz /= slen
+            proj = (nx - 0.5) * sdx + (nz - 0.5) * sdz
+            heights += proj * slope_delta
+
+    # Optional localized elevation features (gentle hills, basins, ridges)
+    for feat in tcfg.get("elevationFeatures", []):
+        fcx, fcz = float(feat["center"][0]), float(feat["center"][1])
+        frad = float(feat["radiusMeters"])
+        fdelta = float(feat["deltaMeters"])
+        dist = np.hypot(wx - fcx, wz - fcz)
+        falloff = 1.0 - _smoothstep(0.0, frad, dist)
+        heights += fdelta * falloff
+
+    heights = np.clip(heights, 0.4, max_elev - 0.5)
+
+    # 2. Smooth road corridors so roads follow terrain gently without side-tilt bumps
+    # Compute smoothed terrain for road grading
+    road_mask_all = np.zeros((res, res), dtype=np.float64)
+    splat_r = np.zeros((res, res), dtype=np.float64)  # Asphalt
+    splat_g = np.ones((res, res), dtype=np.float64)   # Grass / Soil base
+    splat_b = np.zeros((res, res), dtype=np.float64)  # Concrete / Sidewalk / Cobble / Flat-Pads
+    splat_a = np.zeros((res, res), dtype=np.float64)  # Gravel / Forest floor
+
+    # First pass: compute road distance fields for splatmap + corridor grading
+    for road in data.get("roads", []):
+        pts = road["points"]
+        half_w = float(road["widthMeters"]) * 0.5
+        kind = road["kind"]
+        surface = road["surface"]
+
+        seg_min_dist = np.full((res, res), 1e9, dtype=np.float64)
+        seg_proj_h = np.copy(heights)
+
+        # Sample smooth elevation along polyline vertices
+        v_heights = [_sample_height_bilinear(heights, world_size, float(p[0]), float(p[1])) for p in pts]
+        # Lightly average internal vertex heights to prevent sudden kinks
+        if len(v_heights) >= 3:
+            smoothed = [v_heights[0]]
+            for i in range(1, len(v_heights) - 1):
+                smoothed.append(0.25 * v_heights[i - 1] + 0.5 * v_heights[i] + 0.25 * v_heights[i + 1])
+            smoothed.append(v_heights[-1])
+            v_heights = smoothed
+
+        for i in range(len(pts) - 1):
+            ax, az = float(pts[i][0]), float(pts[i][1])
+            bx, bz = float(pts[i + 1][0]), float(pts[i + 1][1])
+            ha, hb = v_heights[i], v_heights[i + 1]
+            abx, abz = bx - ax, bz - az
+            ab_len_sq = abx * abx + abz * abz
+            if ab_len_sq < 1e-8:
+                continue
+            t = np.clip(((wx - ax) * abx + (wz - az) * abz) / ab_len_sq, 0.0, 1.0)
+            cx = ax + t * abx
+            cz = az + t * abz
+            d = np.hypot(wx - cx, wz - cz)
+            closer = d < seg_min_dist
+            seg_min_dist = np.where(closer, d, seg_min_dist)
+            seg_proj_h = np.where(closer, ha + t * (hb - ha), seg_proj_h)
+
+        # Grade terrain smoothly across road width + shoulder
+        grade_w = 1.0 - _smoothstep(half_w + 1.0, half_w + 5.5, seg_min_dist)
+        heights = heights * (1.0 - grade_w * 0.85) + seg_proj_h * (grade_w * 0.85)
+        road_mask_all = np.maximum(road_mask_all, grade_w)
+
+        # Paint splatmap layers
+        core_mask = 1.0 - _smoothstep(max(0.5, half_w - 0.6), half_w + 0.5, seg_min_dist)
+        if kind in {"main_road", "side_street"}:
+            sidewalk_w = 2.4 if kind == "main_road" else 1.8
+            sidewalk_mask = 1.0 - _smoothstep(half_w + sidewalk_w - 0.5, half_w + sidewalk_w + 0.8, seg_min_dist)
+            splat_b = np.maximum(splat_b, sidewalk_mask * 0.92)
+            if surface == "asphalt":
+                splat_r = np.maximum(splat_r, core_mask)
+            elif surface in {"cobble", "concrete"}:
+                splat_b = np.maximum(splat_b, core_mask)
+            else:
+                splat_a = np.maximum(splat_a, core_mask)
+        elif kind in {"alley", "plaza"}:
+            splat_b = np.maximum(splat_b, core_mask * 0.95)
+            shoulder = 1.0 - _smoothstep(half_w + 0.4, half_w + 2.0, seg_min_dist)
+            splat_a = np.maximum(splat_a, shoulder * 0.35)
+        else:  # footpath
+            splat_a = np.maximum(splat_a, core_mask * 0.92)
+
+    # 3. Guarantee flat pads for ALL POIs (applied AFTER roads so building bases are 100% millimeter-flat)
+    pad_metadata = {"pois": {}, "playerSpawns": {}, "exfils": {}}
+    poi_pad_records = []
+    for poi in data.get("pois", []):
+        cx, cz = float(poi["center"][0]), float(poi["center"][1])
+        fw, fd = float(poi["footprintMeters"][0]), float(poi["footprintMeters"][1])
+        rot = float(poi.get("rotationY", 0.0))
+        override = poi.get("padElevationOverride")
+        if override is not None:
+            target_h = float(override)
+        else:
+            sampled = _sample_height_bilinear(heights, world_size, cx, cz)
+            target_h = round(sampled * 20.0) / 20.0  # snap to 5 cm increments
+
+        target_h = float(np.clip(target_h, 0.5, max_elev - 0.5))
+        sdf = _oriented_rect_sdf(wx, wz, cx, cz, fw * 0.5, fd * 0.5, rot)
+        # Strict flat zone = footprint + pad_buffer; smooth blend outside
+        flat_w = 1.0 - _smoothstep(pad_buffer, pad_buffer + pad_blend, sdf)
+        heights = heights * (1.0 - flat_w) + target_h * flat_w
+        # Ensure exact flatness inside footprint + pad_buffer (no floating residual)
+        inside_pad = sdf <= pad_buffer
+        heights[inside_pad] = target_h
+
+        # Paint concrete/paved yard around building pad
+        pad_paint = 1.0 - _smoothstep(pad_buffer - 0.4, pad_buffer + 1.6, sdf)
+        splat_b = np.maximum(splat_b, pad_paint * 0.88)
+
+        poi_pad_records.append((poi["id"], target_h, sdf, fw, fd))
+        pad_metadata["pois"][poi["id"]] = {
+            "center": [cx, cz],
+            "footprintMeters": [fw, fd],
+            "rotationY": rot,
+            "padElevationMeters": round(target_h, 4),
+        }
+
+    # Re-enforce exact flatness for every POI pad (handles any neighboring blend overlap)
+    for poi_id, target_h, sdf, _, _ in poi_pad_records:
+        heights[sdf <= pad_buffer] = target_h
+
+    # 4. Gently flatten player spawns & exfil zones (radius + 3m) without disturbing POI pads
+    poi_protected = np.zeros((res, res), dtype=bool)
+    for _, _, sdf, _, _ in poi_pad_records:
+        poi_protected |= (sdf <= pad_buffer + 0.5)
+
+    for sp in data.get("playerSpawns", []):
+        sx, sz = float(sp["position"][0]), float(sp["position"][1])
+        th = round(_sample_height_bilinear(heights, world_size, sx, sz) * 20.0) / 20.0
+        dist = np.hypot(wx - sx, wz - sz)
+        w = (1.0 - _smoothstep(3.5, 9.0, dist)) * (~poi_protected)
+        heights = heights * (1.0 - w) + th * w
+        pad_metadata["playerSpawns"][sp["id"]] = {
+            "position": [sx, sz],
+            "elevationMeters": round(_sample_height_bilinear(heights, world_size, sx, sz), 4),
+        }
+
+    for ex in data.get("exfils", []):
+        exx, exz = float(ex["position"][0]), float(ex["position"][1])
+        erad = float(ex.get("radiusMeters", 4.0))
+        th = round(_sample_height_bilinear(heights, world_size, exx, exz) * 20.0) / 20.0
+        dist = np.hypot(wx - exx, wz - exz)
+        w = (1.0 - _smoothstep(erad + 2.0, erad + 8.0, dist)) * (~poi_protected)
+        heights = heights * (1.0 - w) + th * w
+        gravel_m = 1.0 - _smoothstep(erad, erad + 2.5, dist)
+        splat_a = np.maximum(splat_a, gravel_m * 0.78)
+        pad_metadata["exfils"][ex["id"]] = {
+            "position": [exx, exz],
+            "elevationMeters": round(_sample_height_bilinear(heights, world_size, exx, exz), 4),
+        }
+
+    # 5. Subtle organic noise on grass/gravel in dressing zones (parks, barricades)
+    for dz in data.get("dressingZones", []):
+        dcx, dcz = float(dz["center"][0]), float(dz["center"][1])
+        drad = float(dz["radiusMeters"])
+        dkind = dz["kind"]
+        dist = np.hypot(wx - dcx, wz - dcz)
+        mask = 1.0 - _smoothstep(drad * 0.5, drad, dist)
+        if dkind in {"quarantine_barricade", "construction_yard", "parking_lot", "market_stalls"}:
+            splat_a = np.maximum(splat_a, mask * 0.6)
+        elif dkind in {"park_trees", "allotment_gardens", "forest_edge"}:
+            splat_a = np.maximum(splat_a, mask * 0.28)
+
+    # 6. Normalize splatmap channels with clear priority: Asphalt (R) > Concrete/Sidewalk (B) > Gravel (A) > Grass (G)
+    r_final = np.clip(splat_r, 0.0, 1.0)
+    rem = 1.0 - r_final
+    b_final = np.minimum(np.clip(splat_b, 0.0, 1.0), rem)
+    rem = np.maximum(0.0, rem - b_final)
+    a_final = np.minimum(np.clip(splat_a, 0.0, 1.0), rem)
+    g_final = np.maximum(0.0, 1.0 - r_final - b_final - a_final)
+
+    # Quantize to uint8 summing strictly to 255
+    r_u8 = np.rint(r_final * 255.0).astype(np.int32)
+    b_u8 = np.rint(b_final * 255.0).astype(np.int32)
+    a_u8 = np.rint(a_final * 255.0).astype(np.int32)
+    g_u8 = 255 - r_u8 - b_u8 - a_u8
+    # Fix any rounding overshoot
+    neg = g_u8 < 0
+    if np.any(neg):
+        a_u8 = np.where(neg, np.maximum(0, a_u8 + g_u8), a_u8)
+        g_u8 = 255 - r_u8 - b_u8 - a_u8
+        neg2 = g_u8 < 0
+        if np.any(neg2):
+            b_u8 = np.where(neg2, np.maximum(0, b_u8 + g_u8), b_u8)
+            g_u8 = 255 - r_u8 - b_u8 - a_u8
+
+    rgba = np.stack([r_u8, g_u8, b_u8, a_u8], axis=-1).astype(np.uint8)
+    # Flip vertically so PNG row 0 = North (human-readable & Unity Texture2D y=0 = South)
+    rgba_png = np.flipud(rgba)
+
+    # 7. Write 16-bit little-endian heightmap
+    heights_norm = np.clip(heights / max_elev, 0.0, 1.0)
+    heights_u16 = np.rint(heights_norm * 65535.0).astype("<u2")
+
+    raw_path = out_dir / "terrain_heightmap.raw"
+    raw_path.write_bytes(heights_u16.tobytes())
+
+    splat_path = out_dir / "terrain_splatmap.png"
+    Image.fromarray(rgba_png, mode="RGBA").save(splat_path)
+
+    # Compute slope statistics for metadata
+    cell_step = world_size / (res - 1)
+    dz_h, dx_h = np.gradient(heights, cell_step, cell_step)
+    slope_deg = np.degrees(np.arctan(np.hypot(dx_h, dz_h)))
+
+    metadata = {
+        "sectorId": data["sectorId"],
+        "worldSizeMeters": world_size,
+        "heightmapResolution": res,
+        "maxElevationMeters": max_elev,
+        "minHeightMeters": round(float(heights.min()), 4),
+        "maxHeightMeters": round(float(heights.max()), 4),
+        "maxTerrainSlopeDegrees": round(float(slope_deg.max()), 2),
+        "meanTerrainSlopeDegrees": round(float(slope_deg.mean()), 2),
+        "heightmapFile": raw_path.name,
+        "splatmapFile": splat_path.name,
+        **pad_metadata,
+    }
+
+    meta_path = out_dir / "terrain_metadata.json"
+    meta_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    print(
+        f"Terrain generated -> {raw_path.name} ({res}x{res} 16-bit), {splat_path.name}, {meta_path.name} | "
+        f"Elev: {metadata['minHeightMeters']:.2f}m..{metadata['maxHeightMeters']:.2f}m | "
+        f"MaxSlope: {metadata['maxTerrainSlopeDegrees']:.1f}°"
+    )
+    return metadata
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        print("Usage: python Tools/WorldGen/generate_terrain.py <world_master.json>")
+        sys.exit(2)
+    generate_terrain(Path(sys.argv[1]))

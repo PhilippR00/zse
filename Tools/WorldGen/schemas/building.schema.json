@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zse.local/schemas/building.schema.json",
+  "title": "ZSE Modular Building Floorplan Definition",
+  "description": "Exact 2m grid floorplan definition validated by validate_floorplan.py and compiled by WorldCompilerEditor.cs.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "buildingId",
+    "displayName",
+    "sectorId",
+    "gridCellSizeMeters",
+    "floorHeightMeters",
+    "gridWidth",
+    "gridDepth",
+    "worldPlacement",
+    "style",
+    "rooms",
+    "floors"
+  ],
+  "properties": {
+    "schemaVersion": { "type": "string", "const": "1.0" },
+    "buildingId": { "type": "string" },
+    "displayName": { "type": "string" },
+    "sectorId": { "type": "string" },
+    "gridCellSizeMeters": { "type": "number", "minimum": 1.8, "maximum": 3.0 },
+    "floorHeightMeters": { "type": "number", "minimum": 2.8, "maximum": 5.0 },
+    "gridWidth": { "type": "integer", "minimum": 2, "maximum": 30 },
+    "gridDepth": { "type": "integer", "minimum": 2, "maximum": 30 },
+    "worldPlacement": {
+      "type": "object",
+      "required": ["centerX", "baseY", "centerZ", "rotationY"],
+      "properties": {
+        "centerX": { "type": "number" },
+        "baseY": { "type": "number" },
+        "centerZ": { "type": "number" },
+        "rotationY": { "type": "number", "enum": [0, 90, 180, 270] },
+        "frontSide": { "type": "string", "enum": ["N", "S", "E", "W"] },
+        "frontStreetLabel": { "type": "string" }
+      }
+    },
+    "style": {
+      "type": "object",
+      "required": ["groundExteriorMaterial", "upperExteriorMaterial", "interiorWallMaterial", "floorMaterial", "roofStyle"],
+      "properties": {
+        "groundExteriorMaterial": { "type": "string" },
+        "upperExteriorMaterial": { "type": "string" },
+        "interiorWallMaterial": { "type": "string" },
+        "floorMaterial": { "type": "string" },
+        "roofStyle": { "type": "string", "enum": ["flat_parapet", "gable_slate", "industrial_flat"] },
+        "heroLandmark": { "type": ["string", "null"] }
+      }
+    },
+    "rooms": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["label", "roomType"],
+        "properties": {
+          "label": { "type": "string" },
+          "roomType": { "type": "string" },
+          "lootTier": { "type": "string" },
+          "antidoteEligible": { "type": "boolean" }
+        }
+      }
+    },
+    "floors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["floorIndex", "code", "label", "tiles", "roomGrid", "openings"],
+        "properties": {
+          "floorIndex": { "type": "integer", "minimum": 0 },
+          "code": { "type": "string" },
+          "label": { "type": "string" },
+          "tiles": { "type": "array", "items": { "type": "array", "items": { "type": "string" } } },
+          "roomGrid": { "type": "array", "items": { "type": "array", "items": { "type": "string" } } },
+          "openings": { "type": "array" },
+          "anchors": { "type": "array" }
+        }
+      }
+    },
+    "stairs": { "type": "array" },
+    "enemySpawnZones": { "type": "object" }
+  }
+}

@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zse.local/schemas/world_master.schema.json",
+  "title": "ZSE World Master Definition",
+  "description": "Single source of truth for a 600x600m to 1000x1000m ZSE raid sector.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "sectorId",
+    "sceneName",
+    "displayName",
+    "worldSizeMeters",
+    "seed",
+    "balancing",
+    "terrain",
+    "districts",
+    "roads",
+    "pois",
+    "playerSpawns",
+    "exfils"
+  ],
+  "properties": {
+    "schemaVersion": { "type": "string", "const": "1.0" },
+    "sectorId": { "type": "string", "minLength": 3 },
+    "sceneName": { "type": "string", "minLength": 3 },
+    "displayName": { "type": "string", "minLength": 2 },
+    "subtitle": { "type": "string" },
+    "tier": { "type": "string", "enum": ["suburb_entry", "mid_industrial", "endgame_complex"] },
+    "worldSizeMeters": { "type": "number", "minimum": 400, "maximum": 1200 },
+    "seed": { "type": "integer" },
+    "balancing": {
+      "type": "object",
+      "required": ["raidDurationSeconds", "infectionTimerSeconds", "poiActiveRadiusMeters"],
+      "properties": {
+        "raidDurationSeconds": { "type": "integer", "minimum": 600, "maximum": 3600 },
+        "infectionTimerSeconds": { "type": "number", "minimum": 180, "maximum": 900 },
+        "noiseScaleMultiplier": { "type": "number", "minimum": 0.5, "maximum": 3.0 },
+        "poiActiveRadiusMeters": { "type": "number", "minimum": 60, "maximum": 250 },
+        "hordeSpawnConfig": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "minIntervalSeconds": { "type": "number", "minimum": 60 },
+            "maxIntervalSeconds": { "type": "number", "minimum": 90 },
+            "minSize": { "type": "integer", "minimum": 2 },
+            "maxSize": { "type": "integer", "minimum": 3 },
+            "walkerRatio": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        }
+      }
+    },
+    "terrain": {
+      "type": "object",
+      "required": ["heightmapResolution", "maxElevationMeters", "baseElevationMeters"],
+      "properties": {
+        "heightmapResolution": { "type": "integer", "enum": [513, 1025, 2049] },
+        "maxElevationMeters": { "type": "number", "minimum": 4, "maximum": 80 },
+        "baseElevationMeters": { "type": "number", "minimum": 0.5, "maximum": 40 },
+        "hillAmplitudeMeters": { "type": "number", "minimum": 0, "maximum": 25 },
+        "noiseScaleMeters": { "type": "number", "minimum": 30, "maximum": 600 },
+        "flatPadBufferMeters": { "type": "number", "minimum": 1.5, "maximum": 8.0 },
+        "flatPadBlendMeters": { "type": "number", "minimum": 3.0, "maximum": 20.0 },
+        "slopeDirection": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "slopeDeltaMeters": { "type": "number", "minimum": -12, "maximum": 12 },
+        "elevationFeatures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kind", "center", "radiusMeters", "deltaMeters"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["hill", "basin", "ridge"] },
+              "center": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+              "radiusMeters": { "type": "number", "minimum": 15 },
+              "deltaMeters": { "type": "number" }
+            }
+          }
+        }
+      }
+    },
+    "districts": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "theme", "center", "radiusMeters"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "theme": { "type": "string" },
+          "center": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+          "radiusMeters": { "type": "number", "minimum": 30 },
+          "colorHint": { "type": "string" }
+        }
+      }
+    },
+    "roads": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "kind", "widthMeters", "surface", "points"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "kind": { "type": "string", "enum": ["main_road", "side_street", "alley", "footpath", "plaza"] },
+          "widthMeters": { "type": "number", "minimum": 2.0, "maximum": 40.0 },
+          "surface": { "type": "string", "enum": ["asphalt", "concrete", "cobble", "gravel"] },
+          "points": {
+            "type": "array",
+            "minItems": 2,
+            "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+          }
+        }
+      }
+    },
+    "pois": {
+      "type": "array",
+      "minItems": 6,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "tier",
+          "districtId",
+          "center",
+          "footprintMeters",
+          "rotationY",
+          "lootFocus",
+          "antidoteEligible",
+          "walkableInterior",
+          "enemyBudget"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "tier": { "type": "string", "enum": ["main", "secondary"] },
+          "districtId": { "type": "string" },
+          "buildingRef": { "type": ["string", "null"] },
+          "center": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+          "footprintMeters": { "type": "array", "items": { "type": "number", "minimum": 4 }, "minItems": 2, "maxItems": 2 },
+          "rotationY": { "type": "number", "enum": [0, 90, 180, 270] },
+          "padElevationOverride": { "type": ["number", "null"] },
+          "lootFocus": { "type": "string" },
+          "antidoteEligible": { "type": "boolean" },
+          "walkableInterior": { "type": "boolean" },
+          "floorsPlanned": { "type": "integer", "minimum": 0, "maximum": 4 },
+          "heroLandmark": { "type": ["string", "null"] },
+          "facadeStyle": { "type": "string" },
+          "enemyBudget": {
+            "type": "object",
+            "required": ["min", "max", "walkerWeight", "runnerWeight"],
+            "properties": {
+              "min": { "type": "integer", "minimum": 0 },
+              "max": { "type": "integer", "minimum": 0 },
+              "walkerWeight": { "type": "number", "minimum": 0, "maximum": 1 },
+              "runnerWeight": { "type": "number", "minimum": 0, "maximum": 1 }
+            }
+          }
+        }
+      }
+    },
+    "playerSpawns": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "position", "facingDegrees", "districtId"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "position": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+          "facingDegrees": { "type": "number" },
+          "districtId": { "type": "string" }
+        }
+      }
+    },
+    "exfils": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "kind", "position", "radiusMeters", "countdownSeconds", "alarmNoiseRadiusMeters"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "kind": { "type": "string", "enum": ["quiet_edge", "loud_early"] },
+          "position": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+          "radiusMeters": { "type": "number", "minimum": 2.5, "maximum": 12.0 },
+          "countdownSeconds": { "type": "number", "minimum": 4.0, "maximum": 20.0 },
+          "alarmNoiseRadiusMeters": { "type": "number", "minimum": 0.0, "maximum": 120.0 },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "dressingZones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "center", "radiusMeters"],
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "type": "string" },
+          "center": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+          "radiusMeters": { "type": "number", "minimum": 4 },
+          "density": { "type": "number", "minimum": 0.1, "maximum": 1.0 }
+        }
+      }
+    }
+  }
+}

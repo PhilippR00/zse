@@ -1,8 +1,8 @@
 {
   "defaultBiteInfectionChance": 0.35,
-  "infectionTimerSeconds": 120.0,
-  "criticalStageThresholdSeconds": 35.0,
-  "subsequentBiteTimePenaltySeconds": 12.0,
+  "infectionTimerSeconds": 420.0,
+  "criticalStageThresholdSeconds": 90.0,
+  "subsequentBiteTimePenaltySeconds": 25.0,
   "antidoteItemId": "med_antidote",
   "hubTreatmentCostCredits": 200,
   "deterministicSeed": 20261215

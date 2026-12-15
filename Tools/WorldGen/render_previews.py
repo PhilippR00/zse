@@ -1,21 +1,27 @@
 """
-ZSE WorldGen — 2D Architectural CAD Floorplan Renderer
-Generates a clean, color-coded architectural blueprint PNG for visual sign-off (Gate 2)
-directly from a validated building_*.json file.
+ZSE WorldGen — 2D CAD & Tactical World Coordinate Map Renderer
+Supports BOTH:
+  - Gate 1 (world_master.json): Full 600–1000m 2D tactical coordinate map with contour lines,
+    splatmap terrain, districts, road network, exact POI footprints, spawns, exfils & scale bar.
+  - Gate 2 (building_*.json): Color-coded architectural floorplan blueprint PNG.
 
 Usage:
-  python Tools/WorldGen/render_previews.py <path/to/building.json> <output.png>
+  python Tools/WorldGen/render_previews.py <world_master.json | building.json> <output.png>
 """
 
 import json
+import math
 import sys
 from pathlib import Path
 
+import numpy as np
+from PIL import Image
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 from matplotlib.lines import Line2D
+from matplotlib.transforms import Affine2D
 
 
 ROOM_COLORS = {
@@ -25,9 +31,51 @@ ROOM_COLORS = {
     "stairwell": "#D7DCE2",
     "corridor": "#E4E6E8",
     "clinic_exam": "#DCE5EC",
+    "clinic_waiting": "#E2E8EE",
+    "clinic_lab": "#D6E3E8",
     "office_archive": "#E4DFEA",
     "living_quarter": "#EAE2D3",
+    "market_aisles": "#E7E3D5",
+    "market_checkout": "#DFE6DC",
+    "market_stockroom": "#E4D9CB",
+    "workshop_bay": "#DCE0E5",
+    "workshop_parts": "#E6DDD0",
+    "workshop_office": "#DFE3EA",
+    "garage_bay": "#D9DDE0",
+    "triage_ward": "#EADBD9",
+    "triage_supply": "#E5E2D4",
+    "guard_room": "#D8DFE6",
+    "armory": "#E6D8D4",
+    "electrical_room": "#D9E2E8",
+    "classroom": "#E3E6DC",
+    "school_hall": "#E1E4E8",
+    "teachers_lounge": "#E8E1D6",
+    "gym_court": "#E6E1D2",
+    "gym_locker": "#DCE2E6",
+    "council_hall": "#E5DFEA",
+    "civic_foyer": "#E0E4E8",
+    "parish_hall": "#E8E2D7",
+    "soup_kitchen": "#E2E6DA",
+    "bakery_shop": "#ECE2D3",
+    "bakery_oven": "#EAD8CE",
+    "hardware_shop": "#E2DFD6",
+    "post_counter": "#DFE4EA",
+    "mail_sorting": "#E5E0D5",
+    "bedroom": "#EAE4DA",
+    "kitchen": "#E2E7DC",
+    "living_room": "#EBE3D6",
 }
+
+FALLBACK_PASTELS = ["#DCE6E2", "#E6DFD6", "#DDE2EA", "#E8DEDE", "#E2E6D9", "#E5DFEA"]
+
+
+def _room_color(rid: str, rmeta: dict) -> str:
+    if rid in ROOM_COLORS:
+        return ROOM_COLORS[rid]
+    rtype = rmeta.get(rid, {}).get("roomType", "")
+    if rtype in ROOM_COLORS:
+        return ROOM_COLORS[rtype]
+    return FALLBACK_PASTELS[abs(hash(rid)) % len(FALLBACK_PASTELS)]
 
 ANCHOR_STYLES = {
     "LOOT_MED": ("#C7382B", "s", "Med-Loot"),
@@ -77,223 +125,227 @@ def draw_opening(ax, p1, p2, kind):
         ax.plot([x1, x2], [y1, y2], color="#C0392B", lw=2.2, ls=":", zorder=7)
 
 
+def _draw_floor_on_axis(ax, data: dict, fl: dict, compact: bool = False):
+    w = int(data["gridWidth"])
+    d = int(data["gridDepth"])
+    cs = float(data["gridCellSizeMeters"])
+    rooms_meta = data["rooms"]
+
+    ax.set_facecolor("#212932")
+    tiles = fl["tiles"]
+    rgrid = fl["roomGrid"]
+
+    omap = {}
+    for op in fl.get("openings", []):
+        x, z, dr, kind = int(op["x"]), int(op["z"]), op["dir"], op["kind"]
+        omap[(x, z, dr)] = kind
+        dx, dz = DIRS[dr]
+        nx, nz = x + dx, z + dz
+        if 0 <= nx < w and 0 <= nz < d and kind in {"D_INT", "OPEN"}:
+            omap[(nx, nz, OPPOSITE[dr])] = kind
+
+    # 1. Draw cells
+    room_centroids = {}
+    for z in range(d):
+        for x in range(w):
+            t = tiles[z][x]
+            rid = rgrid[z][x]
+            if t == "SOLID":
+                rect = patches.Rectangle((x * cs, z * cs), cs, cs, facecolor="#4A525A", edgecolor="#2C3238", hatch="///", lw=0.7, zorder=2)
+                ax.add_patch(rect)
+            elif t == "STAIR_VOID":
+                rect = patches.Rectangle((x * cs, z * cs), cs, cs, facecolor="#2C343D", edgecolor="#56616C", hatch="xxx", lw=0.7, zorder=2)
+                ax.add_patch(rect)
+            elif t != "0":
+                fc = _room_color(rid, rooms_meta)
+                rect = patches.Rectangle((x * cs, z * cs), cs, cs, facecolor=fc, edgecolor="#B8BDC2", lw=0.55, zorder=2)
+                ax.add_patch(rect)
+                if rid:
+                    room_centroids.setdefault(rid, []).append((x * cs + cs * 0.5, z * cs + cs * 0.5))
+
+            if t.startswith("STAIR_RUN"):
+                for step in range(4):
+                    sx = x * cs + step * (cs / 4.0)
+                    ax.plot([sx, sx], [z * cs + 0.15, (z + 1) * cs - 0.15], color="#5B6570", lw=0.9, zorder=3)
+
+    # Stair arrows
+    for st in data.get("stairs", []):
+        if st["fromFloor"] == fl["floorIndex"]:
+            c0 = st["runCells"][0]
+            c1 = st["runCells"][-1]
+            ax.annotate(
+                "",
+                xy=((c1[0] + 0.85) * cs, (c1[1] + 0.5) * cs),
+                xytext=((c0[0] + 0.15) * cs, (c0[1] + 0.5) * cs),
+                arrowprops=dict(arrowstyle="->,head_width=0.3,head_length=0.4", color="#1E272E", lw=1.9),
+                zorder=5,
+            )
+            ax.text(
+                ((c0[0] + c1[0] + 1) * 0.5) * cs,
+                (c0[1] + 0.72) * cs,
+                "TREPPE ↑" if compact else "TREPPE HOCH → 1.OG (30°)",
+                ha="center", va="center",
+                fontsize=5.8 if compact else 7.2,
+                fontweight="bold", color="#161E26",
+                bbox=dict(boxstyle="round,pad=0.12", fc="#FFFDF7", ec="none", alpha=0.85),
+                zorder=6,
+            )
+        elif st["toFloor"] == fl["floorIndex"]:
+            c0 = st["runCells"][0]
+            c1 = st["runCells"][-1]
+            ax.text(
+                ((c0[0] + c1[0] + 1) * 0.5) * cs,
+                (c0[1] + 0.5) * cs,
+                "LUFTRAUM" if compact else "LUFTRAUM\nTREPPE",
+                ha="center", va="center",
+                fontsize=5.6 if compact else 7.2,
+                fontweight="bold", color="#CFD6DC",
+                zorder=6,
+            )
+            tx, tz = st["topLandingCell"]
+            ax.text(
+                (tx + 0.5) * cs, (tz + 0.5) * cs,
+                "↑" if compact else "PODEST\n↑ ANKUNFT",
+                ha="center", va="center",
+                fontsize=6.0 if compact else 6.6,
+                fontweight="bold", color="#1E272E",
+                zorder=6,
+            )
+
+    # 2. Draw walls
+    for z in range(d):
+        for x in range(w):
+            t = tiles[z][x]
+            if t == "0":
+                continue
+            rid = rgrid[z][x]
+            for dr, (dx, dz) in DIRS.items():
+                nx, nz = x + dx, z + dz
+                outside = not (0 <= nx < w and 0 <= nz < d) or tiles[nz][nx] == "0"
+                p1, p2 = edge_coords(x, z, dr, cs)
+                if outside:
+                    ax.plot([p1[0], p2[0]], [p1[1], p2[1]], color="#161E26", lw=3.8 if compact else 4.8, solid_capstyle="projecting", zorder=4)
+                else:
+                    n_t = tiles[nz][nx]
+                    n_rid = rgrid[nz][nx]
+                    if (t == "STAIR_VOID" and n_t != "STAIR_VOID") or (n_t == "STAIR_VOID" and t != "STAIR_VOID"):
+                        if omap.get((x, z, dr)) == "RAILING" or omap.get((nx, nz, OPPOSITE[dr])) == "RAILING":
+                            continue
+                        if {t, n_t} == {"STAIR_VOID", "STAIR_TOP"}:
+                            continue
+                        ax.plot([p1[0], p2[0]], [p1[1], p2[1]], color="#2C353F", lw=2.3, zorder=4)
+                    elif t != "SOLID" and n_t != "SOLID" and rid != n_rid:
+                        ax.plot([p1[0], p2[0]], [p1[1], p2[1]], color="#2C353F", lw=2.1 if compact else 2.6, zorder=4)
+                    elif (t == "SOLID") != (n_t == "SOLID"):
+                        ax.plot([p1[0], p2[0]], [p1[1], p2[1]], color="#2C353F", lw=2.4, zorder=4)
+
+    # 3. Openings
+    for op in fl.get("openings", []):
+        p1, p2 = edge_coords(int(op["x"]), int(op["z"]), op["dir"], cs)
+        draw_opening(ax, p1, p2, op["kind"])
+        if not compact and op["kind"] == "D_EXT" and op.get("label"):
+            mx, my = (p1[0] + p2[0]) * 0.5, (p1[1] + p2[1]) * 0.5
+            dx, dy = DIRS[op["dir"]]
+            ax.text(
+                mx + dx * 0.85, my + dy * 0.85,
+                op["label"],
+                ha="center", va="center",
+                fontsize=6.8, fontweight="bold", color="#161E26",
+                bbox=dict(boxstyle="round,pad=0.18", fc="#D9A426", ec="#161E26", lw=0.7),
+                rotation=90 if op["dir"] in {"W", "E"} else 0,
+                zorder=9,
+            )
+
+    # 4. Room labels
+    for rid, pts in room_centroids.items():
+        if rid == "stairwell":
+            continue
+        cx = sum(p[0] for p in pts) / len(pts)
+        top_y = max(p[1] for p in pts) + (cs * 0.08 if compact else cs * 0.16)
+        lbl = rooms_meta[rid]["label"]
+        area = len(pts) * cs * cs
+        text_str = lbl if compact else f"{lbl} ({area:.0f} m²)"
+        ax.text(
+            cx, top_y, text_str,
+            ha="center", va="center",
+            fontsize=5.8 if compact else 7.4,
+            fontweight="bold", color="#1E272E",
+            bbox=dict(boxstyle="round,pad=0.14", fc="#FFFFFF", ec="#9AA7B2", lw=0.45, alpha=0.88),
+            zorder=8,
+        )
+
+    # 5. Loot anchors
+    for anc in fl.get("anchors", []):
+        ax_m = (anc["x"] + 0.5) * cs
+        az_m = (anc["z"] + 0.5) * cs
+        col, marker, _ = ANCHOR_STYLES.get(anc["kind"], ("#333333", "o", anc["kind"]))
+        ax.scatter([ax_m], [az_m], c=col, marker=marker, s=42 if compact else 72, edgecolors="#FFFFFF", linewidths=0.9, zorder=10)
+        if not compact:
+            ax.text(
+                ax_m, az_m - 0.55, anc.get("label", ""),
+                ha="center", va="top",
+                fontsize=6.2, fontweight="bold", color=col,
+                bbox=dict(boxstyle="round,pad=0.11", fc="#FFFFFF", ec=col, lw=0.5, alpha=0.9),
+                zorder=11,
+            )
+
+    # Dynamic street orientation hint (non-compact)
+    if not compact:
+        wp = data.get("worldPlacement", {})
+        street_lbl = wp.get("frontStreetLabel", "")
+        front_side = wp.get("frontSide", "W")
+        if street_lbl:
+            if front_side == "W":
+                ax.text(-1.45, d * cs * 0.5, f"← {street_lbl.upper()}", rotation=90, ha="center", va="center", color="#D9A426", fontsize=7.8, fontweight="bold")
+            elif front_side == "E":
+                ax.text(w * cs + 1.0, d * cs * 0.5, f"{street_lbl.upper()} →", rotation=270, ha="center", va="center", color="#D9A426", fontsize=7.8, fontweight="bold")
+            elif front_side == "N":
+                ax.text(w * cs * 0.5, d * cs + 1.15, f"↑ {street_lbl.upper()}", ha="center", va="center", color="#D9A426", fontsize=7.8, fontweight="bold")
+            else:
+                ax.text(w * cs * 0.5, -1.05, f"↓ {street_lbl.upper()}", ha="center", va="center", color="#D9A426", fontsize=7.8, fontweight="bold")
+
+    ax.set_title(fl["label"], color="#F0EFEA", fontsize=8.0 if compact else 10.5, fontweight="bold", pad=6 if compact else 11)
+    pad_l = 0.8 if compact else 2.0
+    pad_r = 0.8 if compact else 1.4
+    ax.set_xlim(-pad_l, w * cs + pad_r)
+    ax.set_ylim(-pad_l, d * cs + (1.0 if compact else 1.8))
+    ax.set_aspect("equal")
+    if not compact:
+        ax.set_xlabel("Meter (West → Ost)", color="#B8C4CE", fontsize=8.5)
+        ax.set_ylabel("Meter (Süd → Nord)", color="#B8C4CE", fontsize=8.5)
+    ax.tick_params(colors="#9AA7B2", labelsize=6.5 if compact else 8)
+    for spine in ax.spines.values():
+        spine.set_color("#3C4854")
+
+
 def render_building(json_path: Path, out_path: Path):
     data = json.loads(json_path.read_text(encoding="utf-8"))
     w = int(data["gridWidth"])
     d = int(data["gridDepth"])
     cs = float(data["gridCellSizeMeters"])
     floors = data["floors"]
-    rooms_meta = data["rooms"]
 
-    fig, axes = plt.subplots(1, len(floors), figsize=(7.4 * len(floors), 7.8), dpi=160)
+    fig_w = max(8.5, 7.2 * len(floors))
+    fig, axes = plt.subplots(1, len(floors), figsize=(fig_w, 7.8), dpi=150)
     if len(floors) == 1:
         axes = [axes]
     fig.patch.set_facecolor("#161E26")
 
+    ez = data.get("enemySpawnZones", {})
+    ez_txt = ""
+    if ez:
+        ez_txt = f"  ·  Dynamische Gegner-Zonen: {ez.get('buildingMinEnemies', 0)}–{ez.get('buildingMaxEnemies', 0)} Zombies ({len(ez.get('zones', []))} Zonen)"
+
     fig.suptitle(
-        f"ZSE CAD-Grundriss · {data['displayName']} ({w*cs:.0f}m × {d*cs:.0f}m · Grid {cs:.0f}m · Geschosshöhe {data['floorHeightMeters']:.1f}m)",
-        color="#F0EFEA",
-        fontsize=13.5,
-        fontweight="bold",
-        y=0.97,
+        f"ZSE CAD-Grundriss · {data['displayName']} ({w*cs:.0f}m × {d*cs:.0f}m · {len(floors)}G · H={data['floorHeightMeters']:.1f}m)",
+        color="#F0EFEA", fontsize=13, fontweight="bold", y=0.97,
     )
+    if ez_txt:
+        fig.text(0.5, 0.93, ez_txt.strip(" ·"), ha="center", color="#A8B5C0", fontsize=9.0)
 
     for ax, fl in zip(axes, floors):
-        ax.set_facecolor("#212932")
-        tiles = fl["tiles"]
-        rgrid = fl["roomGrid"]
+        _draw_floor_on_axis(ax, data, fl, compact=False)
 
-        # Map openings
-        omap = {}
-        for op in fl.get("openings", []):
-            x, z, dr, kind = int(op["x"]), int(op["z"]), op["dir"], op["kind"]
-            omap[(x, z, dr)] = kind
-            dx, dz = DIRS[dr]
-            nx, nz = x + dx, z + dz
-            if 0 <= nx < w and 0 <= nz < d and kind in {"D_INT", "OPEN"}:
-                omap[(nx, nz, OPPOSITE[dr])] = kind
-
-        # 1. Draw cells
-        room_centroids = {}
-        for z in range(d):
-            for x in range(w):
-                t = tiles[z][x]
-                rid = rgrid[z][x]
-                if t == "SOLID":
-                    rect = patches.Rectangle((x * cs, z * cs), cs, cs, facecolor="#4A525A", edgecolor="#2C3238", hatch="///", lw=0.8, zorder=2)
-                    ax.add_patch(rect)
-                elif t == "STAIR_VOID":
-                    rect = patches.Rectangle((x * cs, z * cs), cs, cs, facecolor="#2C343D", edgecolor="#56616C", hatch="xxx", lw=0.8, zorder=2)
-                    ax.add_patch(rect)
-                elif t != "0":
-                    fc = ROOM_COLORS.get(rid, "#E0E0DC")
-                    rect = patches.Rectangle((x * cs, z * cs), cs, cs, facecolor=fc, edgecolor="#B8BDC2", lw=0.6, zorder=2)
-                    ax.add_patch(rect)
-                    if rid:
-                        room_centroids.setdefault(rid, []).append((x * cs + cs * 0.5, z * cs + cs * 0.5))
-
-                # Draw stair treads on STAIR_RUN tiles
-                if t.startswith("STAIR_RUN"):
-                    for step in range(4):
-                        sx = x * cs + step * (cs / 4.0)
-                        ax.plot([sx, sx], [z * cs + 0.15, (z + 1) * cs - 0.15], color="#5B6570", lw=1.0, zorder=3)
-
-        # Draw stair arrow
-        for st in data.get("stairs", []):
-            if st["fromFloor"] == fl["floorIndex"]:
-                c0 = st["runCells"][0]
-                c1 = st["runCells"][-1]
-                ax.annotate(
-                    "",
-                    xy=((c1[0] + 0.9) * cs, (c1[1] + 0.5) * cs),
-                    xytext=((c0[0] + 0.1) * cs, (c0[1] + 0.5) * cs),
-                    arrowprops=dict(arrowstyle="->,head_width=0.35,head_length=0.45", color="#1E272E", lw=2.2),
-                    zorder=5,
-                )
-                ax.text(
-                    ((c0[0] + c1[0] + 1) * 0.5) * cs,
-                    (c0[1] + 0.78) * cs,
-                    "TREPPE HOCH → 1.OG (30°)",
-                    ha="center",
-                    va="center",
-                    fontsize=7.3,
-                    fontweight="bold",
-                    color="#161E26",
-                    bbox=dict(boxstyle="round,pad=0.15", fc="#FFFDF7", ec="none", alpha=0.85),
-                    zorder=6,
-                )
-            elif st["toFloor"] == fl["floorIndex"]:
-                c0 = st["runCells"][0]
-                c1 = st["runCells"][-1]
-                ax.text(
-                    ((c0[0] + c1[0] + 1) * 0.5) * cs,
-                    (c0[1] + 0.5) * cs,
-                    "LUFTRAUM\nTREPPE",
-                    ha="center",
-                    va="center",
-                    fontsize=7.5,
-                    fontweight="bold",
-                    color="#CFD6DC",
-                    zorder=6,
-                )
-                tx, tz = st["topLandingCell"]
-                ax.text(
-                    (tx + 0.5) * cs,
-                    (tz + 0.5) * cs,
-                    "PODEST\n↑ ANKUNFT",
-                    ha="center",
-                    va="center",
-                    fontsize=6.8,
-                    fontweight="bold",
-                    color="#1E272E",
-                    zorder=6,
-                )
-
-        # 2. Draw walls (exterior & interior)
-        for z in range(d):
-            for x in range(w):
-                t = tiles[z][x]
-                if t == "0":
-                    continue
-                rid = rgrid[z][x]
-                for dr, (dx, dz) in DIRS.items():
-                    nx, nz = x + dx, z + dz
-                    outside = not (0 <= nx < w and 0 <= nz < d) or tiles[nz][nx] == "0"
-                    p1, p2 = edge_coords(x, z, dr, cs)
-                    if outside:
-                        ax.plot([p1[0], p2[0]], [p1[1], p2[1]], color="#161E26", lw=4.8, solid_capstyle="projecting", zorder=4)
-                    else:
-                        n_t = tiles[nz][nx]
-                        n_rid = rgrid[nz][nx]
-                        if (t == "STAIR_VOID" and n_t != "STAIR_VOID") or (n_t == "STAIR_VOID" and t != "STAIR_VOID"):
-                            # Wall/railing around stairwell opening
-                            if omap.get((x, z, dr)) == "RAILING" or omap.get((nx, nz, OPPOSITE[dr])) == "RAILING":
-                                continue
-                            # Allow arrival from STAIR_VOID(run end) onto STAIR_TOP
-                            if {t, n_t} == {"STAIR_VOID", "STAIR_TOP"}:
-                                continue
-                            ax.plot([p1[0], p2[0]], [p1[1], p2[1]], color="#2C353F", lw=2.8, zorder=4)
-                        elif t != "SOLID" and n_t != "SOLID" and rid != n_rid:
-                            ax.plot([p1[0], p2[0]], [p1[1], p2[1]], color="#2C353F", lw=2.6, zorder=4)
-                        elif (t == "SOLID") != (n_t == "SOLID"):
-                            ax.plot([p1[0], p2[0]], [p1[1], p2[1]], color="#2C353F", lw=3.0, zorder=4)
-
-        # 3. Draw openings on top of walls
-        for op in fl.get("openings", []):
-            p1, p2 = edge_coords(int(op["x"]), int(op["z"]), op["dir"], cs)
-            draw_opening(ax, p1, p2, op["kind"])
-            if op["kind"] == "D_EXT" and op.get("label"):
-                mx, my = (p1[0] + p2[0]) * 0.5, (p1[1] + p2[1]) * 0.5
-                dx, dy = DIRS[op["dir"]]
-                ax.text(
-                    mx + dx * 0.85,
-                    my + dy * 0.85,
-                    op["label"],
-                    ha="center",
-                    va="center",
-                    fontsize=7.2,
-                    fontweight="bold",
-                    color="#161E26",
-                    bbox=dict(boxstyle="round,pad=0.22", fc="#D9A426", ec="#161E26", lw=0.8),
-                    rotation=90 if op["dir"] in {"W", "E"} else 0,
-                    zorder=9,
-                )
-
-        # 4. Draw room labels cleanly near top of room (avoids colliding with center anchors)
-        for rid, pts in room_centroids.items():
-            if rid == "stairwell":
-                continue
-            cx = sum(p[0] for p in pts) / len(pts)
-            top_y = max(p[1] for p in pts) + cs * 0.18
-            lbl = rooms_meta[rid]["label"]
-            area = len(pts) * cs * cs
-            ax.text(
-                cx,
-                top_y,
-                f"{lbl} ({area:.0f} m²)",
-                ha="center",
-                va="center",
-                fontsize=7.8,
-                fontweight="bold",
-                color="#1E272E",
-                bbox=dict(boxstyle="round,pad=0.18", fc="#FFFFFF", ec="#9AA7B2", lw=0.5, alpha=0.88),
-                zorder=8,
-            )
-
-        # 5. Draw anchors (Loot & Zombies)
-        for anc in fl.get("anchors", []):
-            ax_m = (anc["x"] + 0.5) * cs
-            az_m = (anc["z"] + 0.5) * cs
-            col, marker, _ = ANCHOR_STYLES.get(anc["kind"], ("#333333", "o", anc["kind"]))
-            ax.scatter([ax_m], [az_m], c=col, marker=marker, s=75, edgecolors="#FFFFFF", linewidths=1.0, zorder=10)
-            ax.text(
-                ax_m,
-                az_m - 0.55,
-                anc.get("label", ""),
-                ha="center",
-                va="top",
-                fontsize=6.4,
-                fontweight="bold",
-                color=col,
-                bbox=dict(boxstyle="round,pad=0.12", fc="#FFFFFF", ec=col, lw=0.5, alpha=0.9),
-                zorder=11,
-            )
-
-        # Street & orientation hints
-        ax.text(-1.55, d * cs * 0.5, "← LINDENSTRASSE (WESTEN / HAUPTSTRASSE)", rotation=90, ha="center", va="center", color="#D9A426", fontsize=8.2, fontweight="bold")
-        ax.text(w * cs * 0.5, d * cs + 1.45, "NORDGASSE (LIEFERZUGANG)", ha="center", va="center", color="#B8C4CE", fontsize=8.0, fontweight="bold")
-
-        ax.set_title(fl["label"], color="#F0EFEA", fontsize=11, fontweight="bold", pad=12)
-        ax.set_xlim(-2.2, w * cs + 1.4)
-        ax.set_ylim(-1.4, d * cs + 2.1)
-        ax.set_aspect("equal")
-        ax.set_xlabel("Meter (West → Ost)", color="#B8C4CE", fontsize=8.5)
-        ax.set_ylabel("Meter (Süd → Nord)", color="#B8C4CE", fontsize=8.5)
-        ax.tick_params(colors="#9AA7B2", labelsize=8)
-        for spine in ax.spines.values():
-            spine.set_color("#3C4854")
-
-    # Shared legend at bottom
     legend_handles = [
         Line2D([0], [0], color="#D9A426", lw=3.5, label="Außeneingang (D_EXT)"),
         Line2D([0], [0], color="#4D8A62", lw=2.5, ls="--", label="Innentür (D_INT)"),
@@ -304,30 +356,388 @@ def render_building(json_path: Path, out_path: Path):
         Line2D([0], [0], marker="s", color="w", markerfacecolor="#C7382B", markersize=8, label="Med-Loot"),
         Line2D([0], [0], marker="D", color="w", markerfacecolor="#D9A426", markersize=8, label="Supply-Loot"),
         Line2D([0], [0], marker="^", color="w", markerfacecolor="#2D6FA3", markersize=8, label="Tech-Loot"),
-        Line2D([0], [0], marker="o", color="w", markerfacecolor="#4A6B46", markersize=8, label="Walker-Spawn"),
-        Line2D([0], [0], marker="P", color="w", markerfacecolor="#8E2A5C", markersize=8, label="Runner-Spawn"),
     ]
     fig.legend(
-        handles=legend_handles,
-        loc="lower center",
-        ncol=6,
-        frameon=True,
-        facecolor="#1E2730",
-        edgecolor="#3C4854",
-        labelcolor="#E8EAEC",
-        fontsize=7.8,
-        bbox_to_anchor=(0.5, 0.015),
+        handles=legend_handles, loc="lower center", ncol=5, frameon=True,
+        facecolor="#1E2730", edgecolor="#3C4854", labelcolor="#E8EAEC",
+        fontsize=7.8, bbox_to_anchor=(0.5, 0.015),
     )
 
-    plt.tight_layout(rect=[0.01, 0.11, 0.99, 0.93])
+    plt.tight_layout(rect=[0.01, 0.11, 0.99, 0.91])
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=160, facecolor=fig.get_facecolor())
+    fig.savefig(out_path, dpi=150, facecolor=fig.get_facecolor())
     plt.close(fig)
     print(f"CAD floorplan rendered -> {out_path}")
 
 
+def render_floorplan_sheet(building_paths: list, title: str, out_path: Path):
+    """Renders multiple building floorplans (each floor as one clean panel) onto a Gate-2 review sheet."""
+    panels = []
+    for bp in building_paths:
+        bdata = json.loads(Path(bp).read_text(encoding="utf-8"))
+        for fl in bdata["floors"]:
+            panels.append((bdata, fl))
+
+    n = len(panels)
+    cols = 4 if n >= 7 else (3 if n >= 5 else 2)
+    rows = math.ceil(n / cols)
+    fig, axes = plt.subplots(rows, cols, figsize=(4.8 * cols, 4.3 * rows + 1.1), dpi=150)
+    axes_flat = np.atleast_1d(axes).ravel()
+    fig.patch.set_facecolor("#12181F")
+    fig.suptitle(title, color="#F0EFEA", fontsize=14, fontweight="bold", y=0.985)
+
+    for idx, ax in enumerate(axes_flat):
+        if idx >= n:
+            ax.axis("off")
+            continue
+        bdata, fl = panels[idx]
+        _draw_floor_on_axis(ax, bdata, fl, compact=True)
+        w = int(bdata["gridWidth"]) * float(bdata["gridCellSizeMeters"])
+        d = int(bdata["gridDepth"]) * float(bdata["gridCellSizeMeters"])
+        ez = bdata.get("enemySpawnZones", {})
+        eb = f"{ez.get('buildingMinEnemies', 0)}–{ez.get('buildingMaxEnemies', 0)} Z" if ez else ""
+        ax.set_title(
+            f"{bdata['displayName']} · {fl['code']} ({w:.0f}×{d:.0f}m · {eb})",
+            color="#F0EFEA", fontsize=8.2, fontweight="bold", pad=5,
+        )
+
+    legend_handles = [
+        Line2D([0], [0], color="#D9A426", lw=3.2, label="Außeneingang (D_EXT)"),
+        Line2D([0], [0], color="#4D8A62", lw=2.2, ls="--", label="Innentür (D_INT)"),
+        Line2D([0], [0], color="#1B9AAA", lw=3.5, label="Schaufenster"),
+        Line2D([0], [0], color="#2E86C1", lw=2.6, label="Fenster"),
+        Line2D([0], [0], color="#8B5A2B", lw=3.0, label="Vernagelt"),
+        Line2D([0], [0], marker="s", color="w", markerfacecolor="#C7382B", markersize=7, label="Med-Loot"),
+        Line2D([0], [0], marker="D", color="w", markerfacecolor="#D9A426", markersize=7, label="Supply-Loot"),
+        Line2D([0], [0], marker="^", color="w", markerfacecolor="#2D6FA3", markersize=7, label="Tech-Loot"),
+    ]
+    fig.legend(
+        handles=legend_handles, loc="lower center", ncol=8, frameon=True,
+        facecolor="#1E2730", edgecolor="#3C4854", labelcolor="#E8EAEC",
+        fontsize=7.6, bbox_to_anchor=(0.5, 0.008),
+    )
+
+    plt.tight_layout(rect=[0.005, 0.045, 0.995, 0.955])
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150, facecolor=fig.get_facecolor())
+    plt.close(fig)
+    print(f"CAD floorplan overview sheet rendered -> {out_path}")
+
+
+def render_world_map(world_json_path: Path, out_path: Path):
+    data = json.loads(world_json_path.read_text(encoding="utf-8"))
+    world_size = float(data["worldSizeMeters"])
+    tcfg = data["terrain"]
+    res = int(tcfg.get("heightmapResolution", 1025))
+    max_elev = float(tcfg.get("maxElevationMeters", 16.0))
+    bal = data["balancing"]
+
+    fig = plt.figure(figsize=(15.5, 11.2), dpi=160)
+    fig.patch.set_facecolor("#12181F")
+
+    gs = fig.add_gridspec(1, 2, width_ratios=[1.0, 0.42], wspace=0.05, left=0.05, right=0.98, top=0.91, bottom=0.06)
+    ax = fig.add_subplot(gs[0, 0])
+    ax_info = fig.add_subplot(gs[0, 1])
+    ax.set_facecolor("#1E262E")
+    ax_info.set_facecolor("#182028")
+    ax_info.axis("off")
+
+    raid_min = bal["raidDurationSeconds"] / 60.0
+    inf_min = bal["infectionTimerSeconds"] / 60.0
+    fig.suptitle(
+        f"ZSE TAKTIK- & KOORDINATENKARTE (GATE 1) · {data['displayName'].upper()} ({world_size:.0f}m × {world_size:.0f}m)",
+        color="#F0EFEA",
+        fontsize=14,
+        fontweight="bold",
+        y=0.965,
+    )
+    fig.text(
+        0.5,
+        0.932,
+        f"{data.get('subtitle', '')}  |  Raid-Timer: {raid_min:.0f} Min  ·  Infektion: {inf_min:.1f} Min  ·  "
+        f"POI-Streaming-Radius: {bal['poiActiveRadiusMeters']:.0f} m  ·  Seed: {data['seed']}",
+        ha="center",
+        color="#A8B5C0",
+        fontsize=9.5,
+    )
+
+    # 1. Background terrain (splatmap + elevation hillshade + contour lines)
+    splat_path = world_json_path.parent / "terrain_splatmap.png"
+    raw_path = world_json_path.parent / "terrain_heightmap.raw"
+    heights = None
+    if raw_path.exists():
+        raw_bytes = raw_path.read_bytes()
+        if len(raw_bytes) == res * res * 2:
+            heights = (np.frombuffer(raw_bytes, dtype="<u2").reshape((res, res)).astype(np.float64) / 65535.0) * max_elev
+
+    if splat_path.exists():
+        # PNG row 0 is North; flipud to match origin='lower' (row 0 = South)
+        splat_rgba = np.flipud(np.asarray(Image.open(splat_path).convert("RGBA"), dtype=np.float64)) / 255.0
+        # Map R=Asphalt, G=Grass/Moss, B=Concrete/Sidewalk, A=Gravel into ZSE Art Palette colors
+        c_asphalt = np.array([0.21, 0.24, 0.27])
+        c_grass = np.array([0.22, 0.28, 0.22])
+        c_concrete = np.array([0.51, 0.52, 0.49])
+        c_gravel = np.array([0.39, 0.36, 0.31])
+        bg_rgb = (
+            splat_rgba[..., 0:1] * c_asphalt
+            + splat_rgba[..., 1:2] * c_grass
+            + splat_rgba[..., 2:3] * c_concrete
+            + splat_rgba[..., 3:4] * c_gravel
+        )
+        if heights is not None:
+            # Subtle northwest hillshade for topography readability
+            step = world_size / (res - 1)
+            dz_h, dx_h = np.gradient(heights, step, step)
+            shade = np.clip(1.0 + (-dx_h * 0.55 + dz_h * 0.55) * 1.4, 0.78, 1.18)
+            bg_rgb = np.clip(bg_rgb * shade[..., None], 0.0, 1.0)
+        ax.imshow(bg_rgb, origin="lower", extent=[0, world_size, 0, world_size], interpolation="bilinear", zorder=1)
+    elif heights is not None:
+        ax.imshow(heights, origin="lower", extent=[0, world_size, 0, world_size], cmap="terrain", alpha=0.55, zorder=1)
+
+    if heights is not None:
+        coords = np.linspace(0.0, world_size, res)
+        h_min = math.floor(float(heights.min()))
+        h_max = math.ceil(float(heights.max()))
+        levels = np.arange(h_min, h_max + 0.5, 1.0)
+        if len(levels) >= 2:
+            cs_lines = ax.contour(
+                coords, coords, heights, levels=levels,
+                colors="#D8E2DC", linewidths=0.55, alpha=0.35, zorder=2
+            )
+            ax.clabel(cs_lines, inline=True, fontsize=6.5, fmt="%.0fm", colors="#E2E8E4")
+
+    # 2. Tactical district zones (subtle dashed outline + watermark title)
+    for dist in data.get("districts", []):
+        dcx, dcz = dist["center"]
+        drad = dist["radiusMeters"]
+        dcol = dist.get("colorHint", "#8EA4B8")
+        circ = patches.Circle(
+            (dcx, dcz), drad, facecolor=dcol, edgecolor=dcol,
+            alpha=0.07, lw=1.1, ls="--", zorder=2.5
+        )
+        ax.add_patch(circ)
+        circ_edge = patches.Circle(
+            (dcx, dcz), drad, facecolor="none", edgecolor=dcol,
+            alpha=0.38, lw=1.0, ls=":", zorder=2.6
+        )
+        ax.add_patch(circ_edge)
+        lx, ly = dist.get("labelPos", [dcx, dcz + drad * 0.62])
+        ax.text(
+            lx, ly,
+            dist["name"].upper(),
+            ha="center", va="center",
+            fontsize=7.0, fontweight="bold", color="#EEF2F5", alpha=0.82,
+            bbox=dict(boxstyle="round,pad=0.20", fc="#141C24", ec=dcol, lw=0.7, alpha=0.78),
+            zorder=4.4,
+        )
+
+    # 3. Roads & footpaths
+    road_styles = {
+        "main_road": ("#2A3037", "#6B747E", 4.6, "-"),
+        "side_street": ("#383F47", "#7D858E", 3.0, "-"),
+        "plaza": ("#7C7E77", "#B8B9B2", 5.2, "-"),
+        "alley": ("#626560", "#9EA19B", 2.0, "-"),
+        "footpath": ("#8A7A5E", "#C4B597", 1.5, "--"),
+    }
+    for road in data.get("roads", []):
+        pts = np.array(road["points"], dtype=np.float64)
+        fill_c, edge_c, lw, ls = road_styles.get(road["kind"], ("#555", "#999", 2.0, "-"))
+        ax.plot(pts[:, 0], pts[:, 1], color=edge_c, lw=lw + 1.4, ls=ls, solid_capstyle="round", alpha=0.8, zorder=3.5)
+        ax.plot(pts[:, 0], pts[:, 1], color=fill_c, lw=lw, ls=ls, solid_capstyle="round", alpha=0.92, zorder=3.6)
+
+    # 4. Exact oriented POI footprints + numbered badges
+    poi_rows_main = []
+    poi_rows_sec = []
+    for idx, poi in enumerate(data.get("pois", []), start=1):
+        cx, cz = float(poi["center"][0]), float(poi["center"][1])
+        fw, fd = float(poi["footprintMeters"][0]), float(poi["footprintMeters"][1])
+        rot = float(poi.get("rotationY", 0.0))
+        is_main = poi["tier"] == "main"
+        is_med = bool(poi.get("antidoteEligible"))
+
+        if is_main:
+            fc = "#C7382B" if is_med else "#D9A426"
+            ec = "#FFF5D6"
+            lw = 1.8
+            poi_rows_main.append((idx, poi))
+        else:
+            fc = "#9C3F38" if is_med else "#5B738A"
+            ec = "#DCE4EC"
+            lw = 1.2
+            poi_rows_sec.append((idx, poi))
+
+        rect = patches.Rectangle((-fw * 0.5, -fd * 0.5), fw, fd, facecolor=fc, edgecolor=ec, lw=lw, alpha=0.88, zorder=5)
+        rect.set_transform(Affine2D().rotate_deg(rot).translate(cx, cz) + ax.transData)
+        ax.add_patch(rect)
+
+        tag = f"M{idx}" if is_main else f"S{idx}"
+        ax.text(
+            cx, cz, tag,
+            ha="center", va="center",
+            fontsize=7.3 if is_main else 6.4,
+            fontweight="bold",
+            color="#11161C" if (is_main and not is_med) else "#FFFFFF",
+            zorder=6.5,
+        )
+        # Compact label (smart offset so it never collides with nearby exfils)
+        short_name = poi["name"].split("(")[0].strip()
+        lbl_off = poi.get("labelOffset", [0.0, -(max(fw, fd) * 0.5 + 6.5)])
+        va_align = "top" if lbl_off[1] <= 0 else "bottom"
+        ax.text(
+            cx + lbl_off[0], cz + lbl_off[1],
+            short_name,
+            ha="center", va=va_align,
+            fontsize=6.5 if is_main else 5.8,
+            fontweight="bold" if is_main else "normal",
+            color="#FFFDF7" if is_main else "#D4DDE5",
+            bbox=dict(boxstyle="round,pad=0.14", fc="#11171E", ec=fc, lw=0.6, alpha=0.86),
+            zorder=6.8,
+        )
+
+    # 5. Exfil zones (Quiet vs Loud + alarm ring)
+    for idx, ex in enumerate(data.get("exfils", []), start=1):
+        exx, exz = float(ex["position"][0]), float(ex["position"][1])
+        is_loud = ex["kind"] == "loud_early"
+        if is_loud:
+            alarm_r = float(ex.get("alarmNoiseRadiusMeters", 55.0))
+            ring = patches.Circle((exx, exz), alarm_r, facecolor="#C7382B", edgecolor="#E65A4B", alpha=0.10, lw=1.2, ls="--", zorder=4.2)
+            ax.add_patch(ring)
+            ax.scatter([exx], [exz], c="#E8533F", marker="D", s=110, edgecolors="#FFF5D6", linewidths=1.3, zorder=8)
+            lbl = f"LAUT-EXFIL {idx}\n(Alarm {alarm_r:.0f}m)"
+            ec_col = "#E8533F"
+        else:
+            ax.scatter([exx], [exz], c="#2EB872", marker="s", s=105, edgecolors="#FFFFFF", linewidths=1.3, zorder=8)
+            lbl = f"RUHIG-EXFIL {idx}"
+            ec_col = "#2EB872"
+        ex_off = ex.get("labelOffset")
+        if ex_off:
+            ox, oy = float(ex_off[0]), float(ex_off[1])
+        else:
+            ox, oy = 0.0, (14.0 if exz < world_size - 55 else -16.0)
+        ax.text(
+            exx + ox, exz + oy, lbl,
+            ha="center", va="center", fontsize=6.4, fontweight="bold", color="#FFFFFF",
+            bbox=dict(boxstyle="round,pad=0.16", fc="#141C24", ec=ec_col, lw=0.9, alpha=0.92),
+            zorder=8.5,
+        )
+
+    # 6. Player Spawns
+    for idx, sp in enumerate(data.get("playerSpawns", []), start=1):
+        sx, sz = float(sp["position"][0]), float(sp["position"][1])
+        ax.scatter([sx], [sz], c="#38BDF8", marker="^", s=105, edgecolors="#0F172A", linewidths=1.1, zorder=8.2)
+        offset_y = 12.0 if sz < world_size - 45 else -13.0
+        ax.text(
+            sx, sz + offset_y, f"SPAWN {idx}",
+            ha="center", va="center", fontsize=6.2, fontweight="bold", color="#E0F2FE",
+            bbox=dict(boxstyle="round,pad=0.13", fc="#0E2233", ec="#38BDF8", lw=0.8, alpha=0.88),
+            zorder=8.6,
+        )
+
+    # Grid, North arrow, Scale bar
+    ax.set_xlim(0, world_size)
+    ax.set_ylim(0, world_size)
+    ax.set_aspect("equal")
+    ticks = np.arange(0, world_size + 1, 100)
+    ax.set_xticks(ticks)
+    ax.set_yticks(ticks)
+    ax.grid(color="#FFFFFF", alpha=0.14, lw=0.6, ls=":")
+    ax.set_xlabel("West → Ost (Meter)", color="#B8C4CE", fontsize=9)
+    ax.set_ylabel("Süd → Nord (Meter)", color="#B8C4CE", fontsize=9)
+    ax.tick_params(colors="#9AA7B2", labelsize=8)
+    for spine in ax.spines.values():
+        spine.set_color("#3C4854")
+
+    # Scale bar (100m) bottom-left
+    sb_x, sb_y = 22, 18
+    ax.plot([sb_x, sb_x + 100], [sb_y, sb_y], color="#F0EFEA", lw=3.2, zorder=9)
+    ax.plot([sb_x, sb_x + 50], [sb_y, sb_y], color="#D9A426", lw=3.2, zorder=9.1)
+    ax.text(sb_x + 50, sb_y + 7, "0       50      100 m", ha="center", va="bottom", color="#F0EFEA", fontsize=7.5, fontweight="bold",
+            bbox=dict(boxstyle="round,pad=0.15", fc="#12181F", ec="none", alpha=0.75), zorder=9.2)
+
+    # North arrow top-right
+    na_x, na_y = world_size - 26, world_size - 42
+    ax.annotate("", xy=(na_x, na_y + 26), xytext=(na_x, na_y),
+                arrowprops=dict(arrowstyle="->,head_width=0.35,head_length=0.45", color="#D9A426", lw=2.4), zorder=9.2)
+    ax.text(na_x, na_y + 29, "N", ha="center", va="bottom", color="#D9A426", fontsize=10, fontweight="bold", zorder=9.2)
+
+    # Right Info / Legend Panel
+    y_cur = 0.97
+    ax_info.text(0.04, y_cur, "SEKTOR-BRIEFING & LEGENDE", color="#D9A426", fontsize=10.5, fontweight="bold", va="top")
+    y_cur -= 0.035
+
+    legend_items = [
+        ("#D9A426", "s", "Haupt-POI (begehbar / High Loot)"),
+        ("#C7382B", "s", "Medizin-/Gegenmittel-POI"),
+        ("#5B738A", "s", "Neben-POI (Zwischen-Loot/Deckung)"),
+        ("#38BDF8", "^", "Player-Spawn (mind. 180m zu Ruhig-Exfil)"),
+        ("#2EB872", "s", "Ruhige Rand-Extraktion (leise)"),
+        ("#E8533F", "D", "Laute Kurz-Extraktion (+ Alarm-Radius)"),
+    ]
+    for col, mkr, txt in legend_items:
+        ax_info.scatter([0.07], [y_cur - 0.008], c=col, marker=mkr, s=52, edgecolors="#FFF", linewidths=0.7, transform=ax_info.transAxes)
+        ax_info.text(0.12, y_cur, txt, color="#DCE3E8", fontsize=8.0, va="top", transform=ax_info.transAxes)
+        y_cur -= 0.029
+
+    y_cur -= 0.015
+    ax_info.text(0.04, y_cur, f"HAUPT-POIs ({len(poi_rows_main)})", color="#D9A426", fontsize=9.2, fontweight="bold", va="top", transform=ax_info.transAxes)
+    y_cur -= 0.028
+    for idx, poi in poi_rows_main:
+        med_tag = " [ANTIDOT]" if poi.get("antidoteEligible") else ""
+        fl_tag = f"{poi.get('floorsPlanned', 2)}G" if poi.get("walkableInterior") else "Freifläche"
+        line = f"M{idx}: {poi['name']} ({fl_tag}){med_tag}"
+        sub = f"     Loot: {poi['lootFocus']} · Gegner: {poi['enemyBudget']['min']}–{poi['enemyBudget']['max']}"
+        ax_info.text(0.04, y_cur, line, color="#F4F6F8", fontsize=7.9, fontweight="bold", va="top", transform=ax_info.transAxes)
+        y_cur -= 0.022
+        ax_info.text(0.04, y_cur, sub, color="#9AA8B5", fontsize=7.2, va="top", transform=ax_info.transAxes)
+        y_cur -= 0.027
+
+    y_cur -= 0.01
+    ax_info.text(0.04, y_cur, f"NEBEN-POIs ({len(poi_rows_sec)})", color="#8FA8BF", fontsize=9.0, fontweight="bold", va="top", transform=ax_info.transAxes)
+    y_cur -= 0.026
+    for idx, poi in poi_rows_sec:
+        med_tag = " [ANTIDOT]" if poi.get("antidoteEligible") else ""
+        fl_tag = f"{poi.get('floorsPlanned', 1)}G" if poi.get("walkableInterior") else "Außen-POI"
+        line = f"S{idx}: {poi['name']} ({fl_tag}){med_tag}"
+        ax_info.text(0.04, y_cur, line, color="#D5DEE6", fontsize=7.5, va="top", transform=ax_info.transAxes)
+        y_cur -= 0.023
+
+    y_cur -= 0.014
+    ax_info.text(0.04, y_cur, "EXTRAKTIONEN", color="#2EB872", fontsize=9.0, fontweight="bold", va="top", transform=ax_info.transAxes)
+    y_cur -= 0.026
+    for idx, ex in enumerate(data.get("exfils", []), start=1):
+        kind_lbl = "LAUT" if ex["kind"] == "loud_early" else "RUHIG"
+        c = "#F28B7D" if ex["kind"] == "loud_early" else "#7CE0AC"
+        line = f"{idx}. [{kind_lbl}] {ex['name']} ({ex['countdownSeconds']:.0f}s)"
+        ax_info.text(0.04, y_cur, line, color=c, fontsize=7.5, va="top", transform=ax_info.transAxes)
+        y_cur -= 0.024
+
+    y_cur -= 0.014
+    horde = bal.get("hordeSpawnConfig", {})
+    ax_info.text(0.04, y_cur, "GROSS-MAP-BALANCING", color="#D9A426", fontsize=8.8, fontweight="bold", va="top", transform=ax_info.transAxes)
+    y_cur -= 0.025
+    bal_lines = [
+        f"• Raid-Dauer: {raid_min:.0f} Min · Infektion: {bal['infectionTimerSeconds']:.0f}s ({inf_min:.1f} Min)",
+        f"• Noise-Skala: ×{bal.get('noiseScaleMultiplier', 1.0):.2f} · POI-Streaming: {bal['poiActiveRadiusMeters']:.0f} m",
+        f"• Random-Horden: alle {horde.get('minIntervalSeconds', 240):.0f}–{horde.get('maxIntervalSeconds', 420):.0f}s ({horde.get('minSize', 4)}–{horde.get('maxSize', 7)} Zombies)",
+    ]
+    for bl in bal_lines:
+        ax_info.text(0.04, y_cur, bl, color="#B8C4CE", fontsize=7.3, va="top", transform=ax_info.transAxes)
+        y_cur -= 0.023
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=160, facecolor=fig.get_facecolor())
+    plt.close(fig)
+    print(f"World coordinate map rendered -> {out_path}")
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 3:
-        print("Usage: python Tools/WorldGen/render_previews.py <building.json> <output.png>")
+        print("Usage: python Tools/WorldGen/render_previews.py <world_master.json | building.json> <output.png>")
         sys.exit(2)
-    render_building(Path(sys.argv[1]), Path(sys.argv[2]))
+    in_path = Path(sys.argv[1])
+    out_path = Path(sys.argv[2])
+    payload = json.loads(in_path.read_text(encoding="utf-8"))
+    if "pois" in payload and "worldSizeMeters" in payload:
+        render_world_map(in_path, out_path)
+    else:
+        render_building(in_path, out_path)

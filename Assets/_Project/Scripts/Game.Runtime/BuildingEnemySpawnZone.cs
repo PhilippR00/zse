@@ -35,9 +35,14 @@ namespace ZSE.Game.Runtime
 
         private readonly List<ZombieEnemyController> _spawned = new List<ZombieEnemyController>();
         private int _lastUsedSeed;
+        private bool _hasSpawnedOnce;
+        private bool _isStreamingActive = true;
 
         public string BuildingId => _buildingId;
         public int LastUsedSeed => _lastUsedSeed;
+        public bool HasSpawnedOnce => _hasSpawnedOnce;
+        public bool IsStreamingActive => _isStreamingActive;
+        public Vector3 ZoneCenterWorld => transform.position;
         public IReadOnlyList<ZombieEnemyController> SpawnedEnemies => _spawned;
 
         public bool IsAuthority
@@ -116,7 +121,37 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            _hasSpawnedOnce = true;
+            _isStreamingActive = true;
             return _spawned.Count;
+        }
+
+        public void SetStreamingActive(bool active, int? explicitSeed = null)
+        {
+            if (!IsAuthority)
+            {
+                return;
+            }
+
+            if (active && !_hasSpawnedOnce)
+            {
+                RespawnForNewRaid(explicitSeed);
+                return;
+            }
+
+            _isStreamingActive = active;
+            Transform container = transform.Find("DynamicEnemies");
+            if (container != null)
+            {
+                container.gameObject.SetActive(active);
+            }
+        }
+
+        public void ResetStreamingForNewRaid()
+        {
+            ClearSpawned();
+            _hasSpawnedOnce = false;
+            _isStreamingActive = false;
         }
 
         public void ClearSpawned()

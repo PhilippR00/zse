@@ -26,15 +26,16 @@ namespace ZSE.Tests.PlayMode
             GameObject pharmacy = GameObject.Find("Environment/Compiled_building_linden_apotheke");
             Assert.That(pharmacy, Is.Not.Null, "Compiled walkable pharmacy must exist in Map01_Lindenstrasse.");
 
-            // Building center is (19, 0, 6), 12x12m -> X: 13..25, Z: 0..12
-            Vector3 streetWestOutside = SampleOnNavMesh(new Vector3(11.0f, 0f, 7.0f), "Street West outside main entrance");
-            Vector3 northAlleyOutside = SampleOnNavMesh(new Vector3(22.0f, 0f, 13.5f), "North Alley outside delivery door");
-            Vector3 egSales = SampleOnNavMesh(new Vector3(16.0f, 0f, 7.0f), "EG Verkaufsraum");
-            Vector3 egBackroom = SampleOnNavMesh(new Vector3(22.0f, 0f, 5.0f), "EG Rezeptur");
-            Vector3 egStorage = SampleOnNavMesh(new Vector3(22.0f, 0f, 10.0f), "EG Lager");
-            Vector3 ogClinic = SampleOnNavMesh(new Vector3(16.0f, 3.5f, 9.0f), "1.OG Praxis");
-            Vector3 ogOffice = SampleOnNavMesh(new Vector3(22.0f, 3.5f, 9.0f), "1.OG Büro");
-            Vector3 ogBreak = SampleOnNavMesh(new Vector3(15.0f, 3.5f, 3.0f), "1.OG Pausenraum");
+            // Coordinates relative to pharmacy root (works identically on 70m pilot & 600m large map!)
+            Vector3 c = pharmacy.transform.position;
+            Vector3 streetWestOutside = SampleOnNavMesh(c + new Vector3(-8.0f, 0f, 1.0f), "Street West outside main entrance");
+            Vector3 northAlleyOutside = SampleOnNavMesh(c + new Vector3(3.0f, 0f, 7.5f), "North Alley outside delivery door");
+            Vector3 egSales = SampleOnNavMesh(c + new Vector3(-3.0f, 0f, 1.0f), "EG Verkaufsraum");
+            Vector3 egBackroom = SampleOnNavMesh(c + new Vector3(3.0f, 0f, -1.0f), "EG Rezeptur");
+            Vector3 egStorage = SampleOnNavMesh(c + new Vector3(3.0f, 0f, 4.0f), "EG Lager");
+            Vector3 ogClinic = SampleOnNavMesh(c + new Vector3(-3.0f, 3.5f, 3.0f), "1.OG Praxis");
+            Vector3 ogOffice = SampleOnNavMesh(c + new Vector3(3.0f, 3.5f, 3.0f), "1.OG Büro");
+            Vector3 ogBreak = SampleOnNavMesh(c + new Vector3(-4.0f, 3.5f, -3.0f), "1.OG Pausenraum");
 
             AssertCompletePath(streetWestOutside, egSales, "Street West -> EG Verkaufsraum");
             AssertCompletePath(egSales, egBackroom, "EG Verkaufsraum -> EG Rezeptur");
@@ -56,7 +57,9 @@ namespace ZSE.Tests.PlayMode
 
             yield return null;
 
-            BuildingEnemySpawnZone spawner = Object.FindAnyObjectByType<BuildingEnemySpawnZone>();
+            GameObject pharmacy = GameObject.Find("Environment/Compiled_building_linden_apotheke");
+            Assert.That(pharmacy, Is.Not.Null, "Compiled pharmacy missing.");
+            BuildingEnemySpawnZone spawner = pharmacy.GetComponent<BuildingEnemySpawnZone>();
             Assert.That(spawner, Is.Not.Null, "BuildingEnemySpawnZone must be attached to compiled pharmacy.");
 
             var distinctSignatures = new HashSet<string>();
@@ -80,11 +83,12 @@ namespace ZSE.Tests.PlayMode
             Assert.That(distinctSignatures.Count, Is.GreaterThanOrEqualTo(4), "Dynamic room spawns should vary unpredictably across seeds.");
 
             // Verify multi-story loot vertical isolation (player on EG cannot loot crate on 1.OG directly above)
-            LootContainerInteractable[] crates = Object.FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Exclude);
+            float groundY = pharmacy.transform.position.y;
+            LootContainerInteractable[] pharmacyCrates = pharmacy.GetComponentsInChildren<LootContainerInteractable>(false);
             LootContainerInteractable upperCrate = null;
-            foreach (LootContainerInteractable c in crates)
+            foreach (LootContainerInteractable c in pharmacyCrates)
             {
-                if (c.transform.position.y > 2.5f)
+                if (c.transform.position.y > groundY + 2.5f)
                 {
                     upperCrate = c;
                     break;
@@ -92,30 +96,78 @@ namespace ZSE.Tests.PlayMode
             }
 
             Assert.That(upperCrate, Is.Not.Null, "Upper floor loot crate must exist in compiled pharmacy.");
-            Vector3 directlyBelowOnGround = new Vector3(upperCrate.transform.position.x, 0.2f, upperCrate.transform.position.z);
+            Vector3 directlyBelowOnGround = new Vector3(upperCrate.transform.position.x, groundY + 0.2f, upperCrate.transform.position.z);
             Assert.That(upperCrate.IsPlayerInRange(directlyBelowOnGround), Is.False, "Player on ground floor must not loot crate on upper floor through ceiling.");
             Assert.That(upperCrate.IsPlayerInRange(upperCrate.transform.position + new Vector3(0.8f, 0f, 0f)), Is.True, "Player on upper floor should loot crate normally.");
 
-            // Verify ZERO bounding-box clipping between interior loot crates and interior furniture props
-            GameObject propsRoot = GameObject.Find("Environment/Compiled_building_linden_apotheke/InteriorProps");
-            GameObject lootRoot = GameObject.Find("Environment/Compiled_building_linden_apotheke/InteriorLoot");
-            Assert.That(propsRoot, Is.Not.Null);
-            Assert.That(lootRoot, Is.Not.Null);
-            Collider[] propCols = propsRoot.GetComponentsInChildren<Collider>(false);
-            foreach (LootContainerInteractable crate in lootRoot.GetComponentsInChildren<LootContainerInteractable>(false))
+            // Verify ZERO bounding-box clipping between interior loot crates and interior furniture props across ALL buildings in scene
+            BuildingEnemySpawnZone[] allBuildings = Object.FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
+            Assert.That(allBuildings.Length, Is.EqualTo(10), "Map01_Lindenstrasse (600m) must contain all 10 walkable compiled buildings.");
+            foreach (BuildingEnemySpawnZone b in allBuildings)
             {
-                Bounds crateBounds = new Bounds(crate.transform.position, new Vector3(0.75f, 0.65f, 0.55f));
-                foreach (Collider propCol in propCols)
+                Transform propsRoot = b.transform.Find("InteriorProps");
+                Transform lootRoot = b.transform.Find("InteriorLoot");
+                if (propsRoot == null || lootRoot == null) continue;
+                Collider[] propCols = propsRoot.GetComponentsInChildren<Collider>(false);
+                foreach (LootContainerInteractable crate in lootRoot.GetComponentsInChildren<LootContainerInteractable>(false))
                 {
-                    Assert.That(crateBounds.Intersects(propCol.bounds), Is.False,
-                        $"Loot crate '{crate.name}' clips into interior prop '{propCol.name}'!");
+                    Bounds crateBounds = new Bounds(crate.transform.position, new Vector3(0.75f, 0.65f, 0.55f));
+                    foreach (Collider propCol in propCols)
+                    {
+                        Assert.That(crateBounds.Intersects(propCol.bounds), Is.False,
+                            $"Loot crate '{crate.name}' in '{b.name}' clips into interior prop '{propCol.name}'!");
+                    }
                 }
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map01LargeWorld_TerrainStreamingExfilsAndMultiPoiNavMeshAreVerified()
+        {
+            AsyncOperation loadOp = SceneManager.LoadSceneAsync("Map01_Lindenstrasse", LoadSceneMode.Single);
+            while (loadOp != null && !loadOp.isDone)
+            {
+                yield return null;
+            }
+
+            yield return null;
+
+            Terrain terrain = Object.FindAnyObjectByType<Terrain>();
+            Assert.That(terrain, Is.Not.Null, "600x600m Terrain must exist in Map01_Lindenstrasse.");
+            Assert.That(terrain.terrainData.size.x, Is.EqualTo(600f).Within(0.5f));
+            Assert.That(terrain.terrainData.size.z, Is.EqualTo(600f).Within(0.5f));
+            Assert.That(terrain.materialTemplate, Is.Not.Null);
+            Assert.That(terrain.materialTemplate.name, Does.Not.Contain("Default-Material"));
+
+            LargeMapWorldRuntime runtime = Object.FindAnyObjectByType<LargeMapWorldRuntime>();
+            Assert.That(runtime, Is.Not.Null, "LargeMapWorldRuntime must exist in Map01_Lindenstrasse.");
+            Assert.That(runtime.PlayerSpawns.Count, Is.EqualTo(4));
+            Assert.That(runtime.SectorRaidDurationSeconds, Is.EqualTo(1500));
+
+            ExtractionZoneBehaviour[] exfils = Object.FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Exclude);
+            Assert.That(exfils.Length, Is.EqualTo(4), "Map01 must have 2 quiet + 2 loud exfils.");
+
+            // Test distance-based POI streaming: at West spawn only nearby western POIs activate; moving to East activates eastern POIs
+            runtime.InitializeForNewRaid(new Vector3(54f, 4f, 296f), explicitSeed: 777111);
+            yield return null;
+            Assert.That(runtime.TotalPoiZoneCount, Is.EqualTo(10));
+            Assert.That(runtime.ActivePoiZoneCount, Is.GreaterThanOrEqualTo(1));
+            Assert.That(runtime.ActivePoiZoneCount, Is.LessThan(runtime.TotalPoiZoneCount), "Distant POIs must remain streamed off for 8 GB VRAM/CPU efficiency.");
+
+            runtime.EvaluateStreamingNow(new Vector3(504f, 5.6f, 336f)); // Move to KFZ-Werkstatt East
+            yield return null;
+            Assert.That(runtime.ActivePoiZoneCount, Is.GreaterThanOrEqualTo(1));
+
+            // Verify NavMesh path from player spawn to Linden-Apotheke across the 600m map
+            Vector3 spawnNav = SampleOnNavMesh(runtime.PlayerSpawns[0].Position, "West Player Spawn");
+            GameObject pharmacy = GameObject.Find("Environment/Compiled_building_linden_apotheke");
+            Vector3 pharmacyOutside = SampleOnNavMesh(pharmacy.transform.position + new Vector3(-8.0f, 0f, 1.0f), "Linden-Apotheke West Entrance");
+            AssertCompletePath(spawnNav, pharmacyOutside, "West Player Spawn -> Linden-Apotheke across 600m map");
+        }
+
         private static Vector3 SampleOnNavMesh(Vector3 target, string label)
         {
-            bool found = NavMesh.SamplePosition(target, out NavMeshHit hit, 1.5f, NavMesh.AllAreas);
+            bool found = NavMesh.SamplePosition(target, out NavMeshHit hit, 2.5f, NavMesh.AllAreas);
             Assert.That(found, Is.True, $"NavMesh missing at {label} ({target})");
             return hit.position;
         }

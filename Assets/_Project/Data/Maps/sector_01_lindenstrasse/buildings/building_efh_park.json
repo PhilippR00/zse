@@ -1,0 +1,441 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_efh_park",
+  "displayName": "Einfamilienhaus am Park",
+  "sectorId": "sector_01_lindenstrasse",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 6,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 158.0,
+    "baseY": 4.8,
+    "centerZ": 434.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Eichenweg Nord"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Plaster",
+    "upperExteriorMaterial": "Mat_Plaster",
+    "interiorWallMaterial": "Mat_Plaster",
+    "floorMaterial": "Mat_Concrete",
+    "roofStyle": "gable_slate",
+    "heroLandmark": null
+  },
+  "rooms": {
+    "stairwell": {
+      "label": "Treppenhaus",
+      "roomType": "stairwell",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "corridor": {
+      "label": "Flur",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "living_room": {
+      "label": "Wohnstube",
+      "roomType": "living_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "kitchen": {
+      "label": "Küche & Vorrat",
+      "roomType": "kitchen",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "bedroom": {
+      "label": "Schlafzimmer",
+      "roomType": "bedroom",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "living_quarter": {
+      "label": "Arbeitszimmer",
+      "roomType": "living_quarter",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "Erdgeschoss (Wohnen & Küche)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "STAIR_RUN_1",
+          "STAIR_RUN_2",
+          "STAIR_RUN_3",
+          "SOLID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          ""
+        ],
+        [
+          "living_room",
+          "living_room",
+          "living_room",
+          "kitchen",
+          "kitchen",
+          "kitchen"
+        ],
+        [
+          "living_room",
+          "living_room",
+          "living_room",
+          "kitchen",
+          "kitchen",
+          "kitchen"
+        ],
+        [
+          "living_room",
+          "living_room",
+          "living_room",
+          "kitchen",
+          "kitchen",
+          "kitchen"
+        ],
+        [
+          "living_room",
+          "living_room",
+          "living_room",
+          "kitchen",
+          "kitchen",
+          "kitchen"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Haustür"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Gartentür"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 4,
+          "z": 3,
+          "kind": "LOOT_SUPPLY",
+          "label": "Küchen-Konserven"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "kind": "LOOT_SUPPLY",
+          "label": "Wohnzimmer-Kiste"
+        }
+      ]
+    },
+    {
+      "floorIndex": 1,
+      "code": "F1",
+      "label": "1. Obergeschoss (Schlaf- & Arbeitszimmer)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_TOP"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "bedroom",
+          "bedroom",
+          "",
+          "",
+          "",
+          "corridor"
+        ],
+        [
+          "bedroom",
+          "bedroom",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor"
+        ],
+        [
+          "bedroom",
+          "bedroom",
+          "corridor",
+          "living_quarter",
+          "living_quarter",
+          "living_quarter"
+        ],
+        [
+          "bedroom",
+          "bedroom",
+          "bedroom",
+          "living_quarter",
+          "living_quarter",
+          "living_quarter"
+        ],
+        [
+          "bedroom",
+          "bedroom",
+          "bedroom",
+          "living_quarter",
+          "living_quarter",
+          "living_quarter"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "S",
+          "kind": "RAILING"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 4,
+          "kind": "LOOT_MED",
+          "label": "Hausapotheke"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "kind": "LOOT_TECH",
+          "label": "Schreibtisch-Loot"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 1,
+    "buildingMaxEnemies": 3,
+    "zones": [
+      {
+        "zoneId": "f0_res",
+        "floorIndex": 0,
+        "rooms": [
+          "living_room",
+          "kitchen"
+        ],
+        "minCount": 0,
+        "maxCount": 2,
+        "walkerWeight": 0.75,
+        "runnerWeight": 0.25
+      },
+      {
+        "zoneId": "f1_res",
+        "floorIndex": 1,
+        "rooms": [
+          "bedroom",
+          "living_quarter",
+          "corridor"
+        ],
+        "minCount": 0,
+        "maxCount": 2,
+        "walkerWeight": 0.75,
+        "runnerWeight": 0.25
+      }
+    ]
+  },
+  "stairs": [
+    {
+      "id": "main_stair",
+      "fromFloor": 0,
+      "toFloor": 1,
+      "runCells": [
+        [
+          2,
+          0
+        ],
+        [
+          3,
+          0
+        ],
+        [
+          4,
+          0
+        ]
+      ],
+      "bottomEntryCell": [
+        1,
+        0
+      ],
+      "topLandingCell": [
+        5,
+        0
+      ],
+      "direction": "E"
+    }
+  ]
+}

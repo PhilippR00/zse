@@ -1,0 +1,168 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_trafo_nordost",
+  "displayName": "Trafo- & Lagerhaus Nordost",
+  "sectorId": "sector_01_lindenstrasse",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 5,
+  "gridDepth": 4,
+  "worldPlacement": {
+    "centerX": 434.0,
+    "baseY": 5.85,
+    "centerZ": 438.0,
+    "rotationY": 0.0,
+    "frontSide": "E",
+    "frontStreetLabel": "Industriering Nordost"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_ClinkerBrick",
+    "upperExteriorMaterial": "Mat_ClinkerBrick",
+    "interiorWallMaterial": "Mat_Concrete",
+    "floorMaterial": "Mat_Concrete",
+    "roofStyle": "industrial_flat",
+    "heroLandmark": null
+  },
+  "rooms": {
+    "electrical_room": {
+      "label": "Schaltanlage",
+      "roomType": "electrical_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "workshop_parts": {
+      "label": "Batterie-Lager",
+      "roomType": "workshop_parts",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "Erdgeschoss (Trafo-Station)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "workshop_parts",
+          "workshop_parts"
+        ],
+        [
+          "electrical_room",
+          "electrical_room",
+          "electrical_room",
+          "workshop_parts",
+          "workshop_parts"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Techniktür Ost"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Wartungstür Nord"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 1,
+          "kind": "LOOT_TECH",
+          "label": "Schaltschrank-Teile"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "kind": "LOOT_TECH",
+          "label": "Akku-Regal"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 1,
+    "buildingMaxEnemies": 3,
+    "zones": [
+      {
+        "zoneId": "f0_trafo",
+        "floorIndex": 0,
+        "rooms": [
+          "electrical_room",
+          "workshop_parts"
+        ],
+        "minCount": 1,
+        "maxCount": 3,
+        "walkerWeight": 0.7,
+        "runnerWeight": 0.3
+      }
+    ]
+  },
+  "stairs": []
+}

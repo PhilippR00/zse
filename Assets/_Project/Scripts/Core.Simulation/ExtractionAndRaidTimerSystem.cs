@@ -104,6 +104,39 @@ namespace ZSE.Core.Simulation
         public ExtractionZoneConfig GetZone(ExtractionZoneType type) =>
             type == ExtractionZoneType.LoudEarly ? LoudExtraction : QuietExtraction;
 
+        public ExtractionConfig WithRaidDuration(double raidDurationSeconds)
+        {
+            double clampedDuration = Math.Max(60.0, raidDurationSeconds);
+            double critical = Math.Min(RaidTimerCriticalSeconds, clampedDuration * 0.25);
+            return new ExtractionConfig(new ExtractionConfigData
+            {
+                raidDurationSeconds = clampedDuration,
+                raidTimerCriticalSeconds = critical,
+                quietExtraction = new ExtractionZoneConfigData
+                {
+                    zoneId = QuietExtraction.ZoneId,
+                    displayName = QuietExtraction.DisplayName,
+                    zoneType = QuietExtraction.ZoneType.ToString(),
+                    countdownSeconds = QuietExtraction.CountdownSeconds,
+                    zoneRadiusMeters = QuietExtraction.ZoneRadiusMeters,
+                    alarmNoiseRadiusMeters = QuietExtraction.AlarmNoiseRadiusMeters,
+                    alarmNoiseIntensity = QuietExtraction.AlarmNoiseIntensity,
+                    alarmPulseIntervalSeconds = QuietExtraction.AlarmPulseIntervalSeconds
+                },
+                loudExtraction = new ExtractionZoneConfigData
+                {
+                    zoneId = LoudExtraction.ZoneId,
+                    displayName = LoudExtraction.DisplayName,
+                    zoneType = LoudExtraction.ZoneType.ToString(),
+                    countdownSeconds = LoudExtraction.CountdownSeconds,
+                    zoneRadiusMeters = LoudExtraction.ZoneRadiusMeters,
+                    alarmNoiseRadiusMeters = LoudExtraction.AlarmNoiseRadiusMeters,
+                    alarmNoiseIntensity = LoudExtraction.AlarmNoiseIntensity,
+                    alarmPulseIntervalSeconds = LoudExtraction.AlarmPulseIntervalSeconds
+                }
+            });
+        }
+
         public static ExtractionConfig FromData(ExtractionConfigData data) => new ExtractionConfig(data);
         public static ExtractionConfig Default() => new ExtractionConfig(new ExtractionConfigData());
     }

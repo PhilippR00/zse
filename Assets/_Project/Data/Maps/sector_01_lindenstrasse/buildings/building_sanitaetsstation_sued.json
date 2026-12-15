@@ -1,0 +1,210 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_sanitaetsstation_sued",
+  "displayName": "Sanitätsstation Checkpoint",
+  "sectorId": "sector_01_lindenstrasse",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 6,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 262.0,
+    "baseY": 3.8,
+    "centerZ": 114.0,
+    "rotationY": 0.0,
+    "frontSide": "E",
+    "frontStreetLabel": "Checkpoint Süd (Lindenstraße)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Concrete",
+    "interiorWallMaterial": "Mat_Plaster",
+    "floorMaterial": "Mat_Concrete",
+    "roofStyle": "industrial_flat",
+    "heroLandmark": "Checkpoint_QuarantineArch"
+  },
+  "rooms": {
+    "triage_ward": {
+      "label": "Triage & Quarantäne",
+      "roomType": "triage_ward",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
+    "triage_supply": {
+      "label": "Medizin-Container",
+      "roomType": "triage_supply",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "Erdgeschoss (Sanitäts-Container)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward"
+        ],
+        [
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward"
+        ],
+        [
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply"
+        ],
+        [
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply"
+        ],
+        [
+          "triage_ward",
+          "triage_ward",
+          "triage_ward",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Schleuse Ost"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Nord-Zugang"
+        },
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 1,
+          "z": 1,
+          "kind": "LOOT_MED",
+          "label": "Feld-Triage-Kiste"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "kind": "LOOT_MED",
+          "label": "Quarantäne-Antidot"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "kind": "LOOT_SUPPLY",
+          "label": "Notrationen"
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 2,
+    "buildingMaxEnemies": 4,
+    "zones": [
+      {
+        "zoneId": "f0_triage",
+        "floorIndex": 0,
+        "rooms": [
+          "triage_ward",
+          "triage_supply"
+        ],
+        "minCount": 2,
+        "maxCount": 4,
+        "walkerWeight": 0.6,
+        "runnerWeight": 0.4
+      }
+    ]
+  },
+  "stairs": []
+}
