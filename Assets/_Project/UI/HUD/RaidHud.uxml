@@ -30,11 +30,24 @@
 
             <ui:VisualElement name="controls-card" class="hud-card controls-card" picking-mode="Ignore">
                 <ui:Label text="STEUERUNG" class="hud-caption" />
-                <ui:Label text="WASD Bewegen · SHIFT Sprint" class="control-line" />
+                <ui:Label text="WASD Laufen · SHIFT Sprint · Maus Zielen" class="control-line" />
                 <ui:Label text="1 Nahkampf · 2 Pistole · R Laden" class="control-line" />
-                <ui:Label text="LMB Angriff · E Looten · H Heilung" class="control-line" />
+                <ui:Label text="LMB Angriff · E Looten · H Heilung · ESC Maus" class="control-line" />
                 <ui:Label name="antidote-status-value" text="Gegenmittel: 1 (Secure)" class="control-line control-accent" />
             </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- CENTER CROSSHAIR, HITMARKER & MELEE RANGE INDICATOR -->
+        <ui:VisualElement name="crosshair-overlay" class="crosshair-overlay" picking-mode="Ignore">
+            <ui:VisualElement name="crosshair-reticle" class="crosshair-reticle" picking-mode="Ignore">
+                <ui:VisualElement name="crosshair-top" class="crosshair-tick crosshair-tick-v crosshair-top" picking-mode="Ignore" />
+                <ui:VisualElement name="crosshair-bottom" class="crosshair-tick crosshair-tick-v crosshair-bottom" picking-mode="Ignore" />
+                <ui:VisualElement name="crosshair-left" class="crosshair-tick crosshair-tick-h crosshair-left" picking-mode="Ignore" />
+                <ui:VisualElement name="crosshair-right" class="crosshair-tick crosshair-tick-h crosshair-right" picking-mode="Ignore" />
+                <ui:VisualElement name="crosshair-dot" class="crosshair-dot" picking-mode="Ignore" />
+                <ui:VisualElement name="hitmarker-ring" class="hitmarker-ring hidden" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="melee-range-badge" text="NAHKAMPF-TREFFERBEREICH" class="melee-range-badge hidden" picking-mode="Ignore" />
         </ui:VisualElement>
 
         <!-- BOTTOM BAR: Vitals & Noise (Left) + Weapon & Ammo (Right) -->

@@ -64,6 +64,12 @@ namespace ZSE.Tests.PlayMode
             Assert.That(movedMeters, Is.GreaterThan(0.25f), "Player capsule did not move under simulated WASD input.");
             Assert.That(combat.CombatState.CurrentStamina, Is.LessThan(combat.CombatState.MaxStamina), "Sprinting should consume stamina.");
 
+            // 1b) Verify orbiting mouse-look updates character yaw & camera rig pitch
+            float yawBefore = player.CurrentYawDegrees;
+            player.ApplyLookDelta(new Vector2(200f, -60f));
+            Assert.That(Mathf.DeltaAngle(yawBefore, player.CurrentYawDegrees), Is.GreaterThan(10f));
+            Assert.That(player.CurrentPitchDegrees, Is.GreaterThan(8f));
+
             // 2) Test melee attack emits quiet noise
             AttackAttemptResult meleeRes = combat.RequestAttack(player.transform.forward);
             Assert.That(meleeRes.Succeeded, Is.True);

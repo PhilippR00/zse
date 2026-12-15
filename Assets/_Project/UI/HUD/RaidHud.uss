@@ -327,3 +327,119 @@
     border-bottom-left-radius: var(--zse-radius);
     border-bottom-right-radius: var(--zse-radius);
 }
+
+.crosshair-overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    justify-content: center;
+    align-items: center;
+}
+
+.crosshair-reticle {
+    width: 36px;
+    height: 36px;
+    justify-content: center;
+    align-items: center;
+}
+
+.crosshair-dot {
+    width: 4px;
+    height: 4px;
+    background-color: rgba(236, 238, 235, 0.95);
+    border-top-left-radius: 2px;
+    border-top-right-radius: 2px;
+    border-bottom-left-radius: 2px;
+    border-bottom-right-radius: 2px;
+}
+
+.crosshair-tick {
+    position: absolute;
+    background-color: rgba(236, 238, 235, 0.90);
+}
+
+.crosshair-tick-v {
+    width: 2px;
+    height: 9px;
+}
+
+.crosshair-tick-h {
+    width: 9px;
+    height: 2px;
+}
+
+.crosshair-top {
+    top: 2px;
+}
+
+.crosshair-bottom {
+    bottom: 2px;
+}
+
+.crosshair-left {
+    left: 2px;
+}
+
+.crosshair-right {
+    right: 2px;
+}
+
+.crosshair-melee-ready .crosshair-tick,
+.crosshair-melee-ready .crosshair-dot {
+    background-color: var(--zse-accent-amber);
+}
+
+.hitmarker-ring {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border-top-width: 2px;
+    border-bottom-width: 2px;
+    border-left-width: 2px;
+    border-right-width: 2px;
+    border-top-color: #FFFFFF;
+    border-bottom-color: #FFFFFF;
+    border-left-color: #FFFFFF;
+    border-right-color: #FFFFFF;
+    border-top-left-radius: 11px;
+    border-top-right-radius: 11px;
+    border-bottom-left-radius: 11px;
+    border-bottom-right-radius: 11px;
+}
+
+.hitmarker-kill {
+    width: 28px;
+    height: 28px;
+    border-top-width: 3px;
+    border-bottom-width: 3px;
+    border-left-width: 3px;
+    border-right-width: 3px;
+    border-top-color: var(--zse-accent-red);
+    border-bottom-color: var(--zse-accent-red);
+    border-left-color: var(--zse-accent-red);
+    border-right-color: var(--zse-accent-red);
+    border-top-left-radius: 14px;
+    border-top-right-radius: 14px;
+    border-bottom-left-radius: 14px;
+    border-bottom-right-radius: 14px;
+}
+
+.melee-range-badge {
+    position: absolute;
+    margin-top: 56px;
+    padding-left: 10px;
+    padding-right: 10px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+    background-color: rgba(22, 30, 38, 0.85);
+    color: var(--zse-accent-amber);
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+    border-bottom-left-radius: 3px;
+    border-bottom-right-radius: 3px;
+}

@@ -65,6 +65,18 @@ namespace ZSE.Tests.PlayMode
             Assert.That(controller.CurrentAmmoText, Is.EqualTo("11 / 12"));
             Assert.That(controller.CurrentNoiseText, Does.StartWith("LAUT"));
 
+            // Verify crosshair, melee range indicator, and hitmarker feedback
+            VisualElement crosshair = rootVisualElement.Q("crosshair-reticle");
+            Assert.That(crosshair, Is.Not.Null);
+            Assert.That(crosshair.layout.width, Is.GreaterThan(0f));
+
+            controller.SetMeleeTargetInRange(true);
+            controller.TriggerHitmarker(isKill: true, durationSeconds: 1.0f);
+            simulate.FrameUpdate();
+
+            Assert.That(controller.IsMeleeRangeBadgeVisible, Is.True);
+            Assert.That(controller.IsHitmarkerVisible, Is.True);
+
             Object.Destroy(hudGo);
             Object.Destroy(camGo);
         }

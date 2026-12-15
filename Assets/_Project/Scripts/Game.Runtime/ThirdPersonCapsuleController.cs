@@ -5,25 +5,32 @@ using ZSE.Core.Simulation;
 namespace ZSE.Game.Runtime
 {
     /// <summary>
-    /// Third-Person capsule locomotion and combat input driver (Unity Input System).
-    /// Delegates stamina, cooldowns, ammo, and noise rules to <see cref="PlayerCombatBridge"/> / <see cref="PlayerCombatState"/>.
+    /// Over-the-shoulder Third-Person character controller with mouse-orbiting camera rig,
+    /// centered crosshair aiming, and Input System combat actions.
+    /// Delegates stamina, cooldowns, ammo, and noise rules to <see cref="PlayerCombatBridge"/>.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public sealed class ThirdPersonCapsuleController : MonoBehaviour
     {
         [SerializeField] private InputActionAsset _inputActions;
         [SerializeField] private PlayerCombatBridge _combatBridge;
+        [SerializeField] private Transform _cameraTarget;
         [SerializeField] private float _walkSpeed = 4.6f;
         [SerializeField] private float _sprintSpeed = 7.4f;
-        [SerializeField] private float _turnSpeedDegrees = 720f;
         [SerializeField] private float _gravity = -18f;
-        [SerializeField] private float _mouseAimYawSensitivity = 0.16f;
+        [SerializeField] private float _mouseSensitivityX = 0.16f;
+        [SerializeField] private float _mouseSensitivityY = 0.12f;
+        [SerializeField] private float _minPitchDegrees = -28f;
+        [SerializeField] private float _maxPitchDegrees = 45f;
 
         private CharacterController _characterController;
         private InputAction _moveAction;
         private InputAction _sprintAction;
         private InputAction _attackAction;
         private float _verticalVelocity;
+        private float _yawDegrees;
+        private float _pitchDegrees = 8f;
+        private bool _cursorLockedForRaid;
 
         private bool _useSimulatedInput;
         private Vector2 _simulatedMoveInput;
@@ -31,7 +38,10 @@ namespace ZSE.Game.Runtime
 
         public Vector2 CurrentMoveInput { get; private set; }
         public bool IsSprinting { get; private set; }
-        public Vector3 AimDirection => transform.forward;
+        public float CurrentYawDegrees => _yawDegrees;
+        public float CurrentPitchDegrees => _pitchDegrees;
+        public bool IsCursorLocked => _cursorLockedForRaid;
+        public Vector3 AimDirection => ComputeCrosshairAimDirection();
 
         private void Awake()
         {
@@ -40,6 +50,13 @@ namespace ZSE.Game.Runtime
             {
                 _combatBridge = GetComponent<PlayerCombatBridge>();
             }
+
+            if (_cameraTarget == null)
+            {
+                _cameraTarget = transform.Find("CameraTarget");
+            }
+
+            _yawDegrees = transform.eulerAngles.y;
         }
 
         private void OnEnable()
@@ -49,32 +66,55 @@ namespace ZSE.Game.Runtime
                 _combatBridge = GetComponent<PlayerCombatBridge>();
             }
 
-            if (_inputActions == null)
+            if (_cameraTarget == null)
             {
-                return;
+                _cameraTarget = transform.Find("CameraTarget");
             }
 
-            InputActionMap playerMap = _inputActions.FindActionMap("Player", throwIfNotFound: false);
-            if (playerMap == null)
+            _yawDegrees = transform.eulerAngles.y;
+            ApplyCameraRigRotation();
+
+            if (_inputActions != null)
             {
-                return;
+                InputActionMap playerMap = _inputActions.FindActionMap("Player", throwIfNotFound: false);
+                if (playerMap != null)
+                {
+                    _moveAction = playerMap.FindAction("Move", throwIfNotFound: false);
+                    _sprintAction = playerMap.FindAction("Sprint", throwIfNotFound: false);
+                    _attackAction = playerMap.FindAction("Attack", throwIfNotFound: false);
+                    playerMap.Enable();
+                }
             }
 
-            _moveAction = playerMap.FindAction("Move", throwIfNotFound: false);
-            _sprintAction = playerMap.FindAction("Sprint", throwIfNotFound: false);
-            _attackAction = playerMap.FindAction("Attack", throwIfNotFound: false);
-            playerMap.Enable();
+            if (!_useSimulatedInput && !Application.isBatchMode)
+            {
+                SetCursorLock(true);
+            }
         }
 
         private void OnDisable()
         {
-            if (_inputActions == null)
-            {
-                return;
-            }
+            SetCursorLock(false);
 
-            InputActionMap playerMap = _inputActions.FindActionMap("Player", throwIfNotFound: false);
-            playerMap?.Disable();
+            if (_inputActions != null)
+            {
+                InputActionMap playerMap = _inputActions.FindActionMap("Player", throwIfNotFound: false);
+                playerMap?.Disable();
+            }
+        }
+
+        public void SyncLookFromTransform()
+        {
+            _yawDegrees = transform.eulerAngles.y;
+            _pitchDegrees = 8f;
+            ApplyCameraRigRotation();
+        }
+
+        public void ApplyLookDelta(Vector2 deltaPixels)
+        {
+            _yawDegrees = Mathf.Repeat(_yawDegrees + (deltaPixels.x * _mouseSensitivityX), 360f);
+            _pitchDegrees = Mathf.Clamp(_pitchDegrees - (deltaPixels.y * _mouseSensitivityY), _minPitchDegrees, _maxPitchDegrees);
+            ApplyCameraRigRotation();
         }
 
         public void SetSimulatedInput(Vector2 moveInput, bool sprint)
@@ -82,6 +122,7 @@ namespace ZSE.Game.Runtime
             _useSimulatedInput = true;
             _simulatedMoveInput = moveInput;
             _simulatedSprint = sprint;
+            SetCursorLock(false);
         }
 
         public void ClearSimulatedInput()
@@ -96,6 +137,11 @@ namespace ZSE.Game.Runtime
             if (_characterController == null || !_characterController.enabled)
             {
                 return;
+            }
+
+            if (!_useSimulatedInput)
+            {
+                HandleCursorLockAndMouseLook();
             }
 
             Vector2 moveInput = _useSimulatedInput
@@ -113,9 +159,8 @@ namespace ZSE.Game.Runtime
                 : (isMoving && wantsSprint);
             IsSprinting = actuallySprinting;
 
-            UpdateAiming(moveInput);
-
-            Vector3 moveDirection = ComputeCameraRelativeDirection(moveInput);
+            // Classic over-the-shoulder WASD strafe & forward/back relative to facing yaw
+            Vector3 moveDirection = ComputeFacingRelativeDirection(moveInput);
             float speed = actuallySprinting ? _sprintSpeed : _walkSpeed;
 
             if (_characterController.isGrounded && _verticalVelocity < 0f)
@@ -137,46 +182,46 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void UpdateAiming(Vector2 moveInput)
+        private void HandleCursorLockAndMouseLook()
         {
+            Keyboard kb = Keyboard.current;
             Mouse mouse = Mouse.current;
-            if (!_useSimulatedInput && mouse != null && mouse.rightButton.isPressed)
+
+            if (kb != null && kb.escapeKey.wasPressedThisFrame)
             {
-                float yawDelta = mouse.delta.ReadValue().x * _mouseAimYawSensitivity;
-                if (Mathf.Abs(yawDelta) > 0.0001f)
-                {
-                    transform.Rotate(0f, yawDelta, 0f, Space.World);
-                    return;
-                }
+                SetCursorLock(false);
+                return;
             }
 
-            if (!_useSimulatedInput && mouse != null && Camera.main != null)
+            if (mouse == null)
             {
-                Vector2 mousePos = mouse.position.ReadValue();
-                if (mousePos.x >= 0f && mousePos.y >= 0f && mousePos.x <= Screen.width && mousePos.y <= Screen.height)
+                return;
+            }
+
+            // Re-lock cursor when player clicks in the game view while unlocked (except right-click drag also rotates)
+            if (!_cursorLockedForRaid && !Application.isBatchMode)
+            {
+                if (mouse.rightButton.isPressed)
                 {
-                    Ray ray = Camera.main.ScreenPointToRay(mousePos);
-                    var groundPlane = new Plane(Vector3.up, new Vector3(0f, transform.position.y, 0f));
-                    if (groundPlane.Raycast(ray, out float enter) && enter > 0.1f && enter < 120f)
+                    Vector2 dragDelta = mouse.delta.ReadValue();
+                    if (dragDelta.sqrMagnitude > 0.0001f)
                     {
-                        Vector3 aimPoint = ray.GetPoint(enter);
-                        Vector3 flatDir = aimPoint - transform.position;
-                        flatDir.y = 0f;
-                        if (flatDir.sqrMagnitude > 0.15f)
-                        {
-                            Quaternion targetRot = Quaternion.LookRotation(flatDir.normalized, Vector3.up);
-                            transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRot, _turnSpeedDegrees * Time.deltaTime);
-                            return;
-                        }
+                        ApplyLookDelta(dragDelta);
                     }
                 }
+
+                if (mouse.leftButton.wasPressedThisFrame && IsPointerInsideGameView(mouse))
+                {
+                    SetCursorLock(true);
+                }
+
+                return;
             }
 
-            Vector3 moveDir = ComputeCameraRelativeDirection(moveInput);
-            if (moveDir.sqrMagnitude > 0.001f)
+            Vector2 lookDelta = mouse.delta.ReadValue();
+            if (lookDelta.sqrMagnitude > 0.0001f)
             {
-                Quaternion targetRotation = Quaternion.LookRotation(moveDir, Vector3.up);
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRotation, _turnSpeedDegrees * Time.deltaTime);
+                ApplyLookDelta(lookDelta);
             }
         }
 
@@ -209,21 +254,28 @@ namespace ZSE.Game.Runtime
                                  (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
             if (attackPressed)
             {
-                _combatBridge.RequestAttack(transform.forward);
+                _combatBridge.RequestAttack(ComputeCrosshairAimDirection());
             }
         }
 
-        private static Vector3 ComputeCameraRelativeDirection(Vector2 input)
+        private void ApplyCameraRigRotation()
+        {
+            transform.rotation = Quaternion.Euler(0f, _yawDegrees, 0f);
+            if (_cameraTarget != null)
+            {
+                _cameraTarget.localRotation = Quaternion.Euler(_pitchDegrees, 0f, 0f);
+            }
+        }
+
+        private Vector3 ComputeFacingRelativeDirection(Vector2 input)
         {
             if (input.sqrMagnitude < 0.0001f)
             {
                 return Vector3.zero;
             }
 
-            Camera mainCam = Camera.main;
-            Vector3 forward = mainCam != null ? mainCam.transform.forward : Vector3.forward;
-            Vector3 right = mainCam != null ? mainCam.transform.right : Vector3.right;
-
+            Vector3 forward = transform.forward;
+            Vector3 right = transform.right;
             forward.y = 0f;
             right.y = 0f;
             forward.Normalize();
@@ -231,6 +283,57 @@ namespace ZSE.Game.Runtime
 
             Vector3 combined = (forward * input.y) + (right * input.x);
             return combined.sqrMagnitude > 1f ? combined.normalized : combined;
+        }
+
+        private Vector3 ComputeCrosshairAimDirection()
+        {
+            Vector3 muzzleOrigin = transform.position + (Vector3.up * 1.25f);
+            Camera mainCam = Camera.main;
+            if (mainCam == null)
+            {
+                return transform.forward;
+            }
+
+            Ray centerRay = mainCam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+            Vector3 aimPoint = centerRay.origin + (centerRay.direction * 40f);
+
+            RaycastHit[] hits = Physics.RaycastAll(centerRay, 60f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float bestDist = float.MaxValue;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Transform hitTransform = hits[i].transform;
+                if (hitTransform == transform || hitTransform.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                if (hits[i].distance < bestDist && hits[i].distance > 0.8f)
+                {
+                    bestDist = hits[i].distance;
+                    aimPoint = hits[i].point;
+                }
+            }
+
+            Vector3 dir = aimPoint - muzzleOrigin;
+            if (dir.sqrMagnitude < 0.01f)
+            {
+                return transform.forward;
+            }
+
+            return dir.normalized;
+        }
+
+        private static bool IsPointerInsideGameView(Mouse mouse)
+        {
+            Vector2 pos = mouse.position.ReadValue();
+            return pos.x >= 0f && pos.y >= 0f && pos.x <= Screen.width && pos.y <= Screen.height;
+        }
+
+        private void SetCursorLock(bool locked)
+        {
+            _cursorLockedForRaid = locked;
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
         }
     }
 }

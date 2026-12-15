@@ -26,6 +26,11 @@ namespace ZSE.Game.Runtime
         private Quaternion _spawnRotation;
         private Vector3 _initialVisualScale = Vector3.one;
         private Vector3 _initialVisualLocalPos = Vector3.zero;
+        private Renderer[] _visualRenderers;
+        private Color[] _baseColors;
+        private MaterialPropertyBlock _hitPropBlock;
+        private float _hitFlashRemaining;
+        private const float HitFlashDuration = 0.16f;
 
         public int EnemyId => _enemyId;
         public EnemyArchetype Archetype => _archetype;
@@ -54,8 +59,18 @@ namespace ZSE.Game.Runtime
             {
                 _initialVisualScale = _visualRoot.localScale;
                 _initialVisualLocalPos = _visualRoot.localPosition;
+                _visualRenderers = _visualRoot.GetComponentsInChildren<Renderer>(includeInactive: true);
+                _baseColors = new Color[_visualRenderers.Length];
+                for (int i = 0; i < _visualRenderers.Length; i++)
+                {
+                    Material shared = _visualRenderers[i] != null ? _visualRenderers[i].sharedMaterial : null;
+                    _baseColors[i] = shared != null && shared.HasProperty("_BaseColor")
+                        ? shared.GetColor("_BaseColor")
+                        : Color.gray;
+                }
             }
 
+            _hitPropBlock = new MaterialPropertyBlock();
             InitializeState();
         }
 
@@ -67,6 +82,8 @@ namespace ZSE.Game.Runtime
 
         private void Update()
         {
+            UpdateHitFlash(Time.deltaTime);
+
             if (!IsAuthority || _state == null || _state.IsDead)
             {
                 return;
@@ -133,7 +150,12 @@ namespace ZSE.Game.Runtime
 
             if (killed)
             {
+                ClearHitFlash();
                 EnterDeadPresentation();
+            }
+            else
+            {
+                TriggerHitFlash();
             }
 
             return killed;
@@ -157,6 +179,7 @@ namespace ZSE.Game.Runtime
 
             if (_visualRoot != null)
             {
+                ClearHitFlash();
                 _visualRoot.localScale = _initialVisualScale;
                 _visualRoot.localPosition = _initialVisualLocalPos;
                 _visualRoot.localRotation = Quaternion.identity;
@@ -268,6 +291,67 @@ namespace ZSE.Game.Runtime
             {
                 _visualRoot.localRotation = Quaternion.Euler(85f, 0f, 0f);
                 _visualRoot.localPosition = new Vector3(0f, 0.22f, 0f);
+            }
+        }
+
+        private void TriggerHitFlash()
+        {
+            _hitFlashRemaining = HitFlashDuration;
+            ApplyHitColor(new Color(1.0f, 0.88f, 0.82f, 1f));
+            if (_visualRoot != null)
+            {
+                _visualRoot.localRotation = Quaternion.Euler(-14f, 0f, 0f);
+            }
+        }
+
+        private void UpdateHitFlash(float dt)
+        {
+            if (_hitFlashRemaining <= 0f)
+            {
+                return;
+            }
+
+            _hitFlashRemaining = Mathf.Max(0f, _hitFlashRemaining - dt);
+            if (_hitFlashRemaining <= 0f)
+            {
+                ClearHitFlash();
+            }
+        }
+
+        private void ClearHitFlash()
+        {
+            _hitFlashRemaining = 0f;
+            if (_visualRenderers != null && _baseColors != null)
+            {
+                for (int i = 0; i < _visualRenderers.Length; i++)
+                {
+                    if (_visualRenderers[i] != null)
+                    {
+                        _visualRenderers[i].SetPropertyBlock(null);
+                    }
+                }
+            }
+
+            if (_visualRoot != null && (_state == null || !_state.IsDead))
+            {
+                _visualRoot.localRotation = Quaternion.identity;
+            }
+        }
+
+        private void ApplyHitColor(Color flashColor)
+        {
+            if (_visualRenderers == null || _hitPropBlock == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _visualRenderers.Length; i++)
+            {
+                Renderer r = _visualRenderers[i];
+                if (r == null) continue;
+                r.GetPropertyBlock(_hitPropBlock);
+                _hitPropBlock.SetColor("_BaseColor", flashColor);
+                r.SetPropertyBlock(_hitPropBlock);
             }
         }
 

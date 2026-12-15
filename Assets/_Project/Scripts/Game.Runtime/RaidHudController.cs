@@ -40,8 +40,14 @@ namespace ZSE.Game.Runtime
         private Label _weaponNameValue;
         private Label _ammoValue;
         private Label _weaponSlotHint;
+        private VisualElement _crosshairReticle;
+        private VisualElement _hitmarkerRing;
+        private Label _meleeRangeBadge;
 
         private bool _visible;
+        private bool _meleeTargetInRange;
+        private float _hitmarkerRemainingSeconds;
+        private bool _hitmarkerIsKill;
         private double _timerDisplaySeconds;
         private bool _timerIsCritical;
         private int _antidoteCount;
@@ -64,6 +70,8 @@ namespace ZSE.Game.Runtime
         public bool IsInfectionAlertVisible => _infectionAlertCard != null && !_infectionAlertCard.ClassListContains("hidden");
         public string CurrentInfectionCountdownText => _infectionCountdownValue != null ? _infectionCountdownValue.text : string.Empty;
         public bool IsExtractionVisible => _extractionCard != null && !_extractionCard.ClassListContains("hidden");
+        public bool IsMeleeRangeBadgeVisible => _meleeRangeBadge != null && !_meleeRangeBadge.ClassListContains("hidden");
+        public bool IsHitmarkerVisible => _hitmarkerRing != null && !_hitmarkerRing.ClassListContains("hidden");
 
         public event Action UseAntidoteRequested;
 
@@ -98,6 +106,36 @@ namespace ZSE.Game.Runtime
             }
 
             _lastReloadVersion = -1;
+        }
+
+        private void Update()
+        {
+            if (_hitmarkerRemainingSeconds > 0f)
+            {
+                _hitmarkerRemainingSeconds = Mathf.Max(0f, _hitmarkerRemainingSeconds - Time.deltaTime);
+                if (_hitmarkerRemainingSeconds <= 0f)
+                {
+                    RenderCrosshairFeedback();
+                }
+            }
+        }
+
+        public void SetMeleeTargetInRange(bool inRange)
+        {
+            if (_meleeTargetInRange == inRange)
+            {
+                return;
+            }
+
+            _meleeTargetInRange = inRange;
+            RenderCrosshairFeedback();
+        }
+
+        public void TriggerHitmarker(bool isKill, float durationSeconds = 0.22f)
+        {
+            _hitmarkerIsKill = isKill;
+            _hitmarkerRemainingSeconds = Mathf.Max(0.05f, durationSeconds);
+            RenderCrosshairFeedback();
         }
 
         public void SetHudVisible(bool visible)
@@ -156,6 +194,9 @@ namespace ZSE.Game.Runtime
             _extractionProgress01 = 0f;
             _extractionRemainingSeconds = 0.0;
             _interactionPrompt = string.Empty;
+            _meleeTargetInRange = false;
+            _hitmarkerRemainingSeconds = 0f;
+            _hitmarkerIsKill = false;
             Render();
         }
 
@@ -206,6 +247,9 @@ namespace ZSE.Game.Runtime
             _weaponNameValue = Root.Q<Label>("weapon-name-value");
             _ammoValue = Root.Q<Label>("ammo-value");
             _weaponSlotHint = Root.Q<Label>("weapon-slot-hint");
+            _crosshairReticle = Root.Q("crosshair-reticle");
+            _hitmarkerRing = Root.Q("hitmarker-ring");
+            _meleeRangeBadge = Root.Q<Label>("melee-range-badge");
 
             Render();
         }
@@ -374,6 +418,33 @@ namespace ZSE.Game.Runtime
                     string meleeState = _combatState.HasMeleeWeapon ? "[1] Brechstange" : "[1] Fäuste";
                     string gunState = _combatState.HasFirearm ? "[2] 9mm Pistole" : "[2] Keine Pistole";
                     _weaponSlotHint.text = $"{meleeState}  |  {gunState}";
+                }
+            }
+
+            RenderCrosshairFeedback();
+        }
+
+        private void RenderCrosshairFeedback()
+        {
+            if (_crosshairReticle != null)
+            {
+                _crosshairReticle.RemoveFromClassList("crosshair-melee-ready");
+                if (_meleeTargetInRange)
+                {
+                    _crosshairReticle.AddToClassList("crosshair-melee-ready");
+                }
+            }
+
+            SetVisible(_meleeRangeBadge, _meleeTargetInRange);
+
+            bool showHit = _hitmarkerRemainingSeconds > 0f;
+            SetVisible(_hitmarkerRing, showHit);
+            if (_hitmarkerRing != null)
+            {
+                _hitmarkerRing.RemoveFromClassList("hitmarker-kill");
+                if (showHit && _hitmarkerIsKill)
+                {
+                    _hitmarkerRing.AddToClassList("hitmarker-kill");
                 }
             }
         }

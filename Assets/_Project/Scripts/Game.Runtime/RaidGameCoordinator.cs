@@ -94,6 +94,7 @@ namespace ZSE.Game.Runtime
             if (_combatBridge != null)
             {
                 _combatBridge.BindSharedNoiseBus(_noiseBus);
+                _combatBridge.AttackResolved += HandleAttackResolved;
                 _combatBridge.PlayerDied += HandlePlayerDied;
                 _combatBridge.TargetKilled += HandleTargetKilled;
             }
@@ -161,6 +162,7 @@ namespace ZSE.Game.Runtime
 
             if (_combatBridge != null)
             {
+                _combatBridge.AttackResolved -= HandleAttackResolved;
                 _combatBridge.PlayerDied -= HandlePlayerDied;
                 _combatBridge.TargetKilled -= HandleTargetKilled;
             }
@@ -507,6 +509,14 @@ namespace ZSE.Game.Runtime
         private void HandleUseAntidoteRequested() => RequestUseAntidote();
         private void HandleTargetKilled() => RecordKill();
 
+        private void HandleAttackResolved(AttackAttemptResult result, bool hitTarget, bool killedTarget)
+        {
+            if (hitTarget && _raidHud != null)
+            {
+                _raidHud.TriggerHitmarker(killedTarget);
+            }
+        }
+
         private void HandlePlayerDied()
         {
             if (_session != null && _session.Phase == GameLoopPhase.InRaid)
@@ -534,6 +544,8 @@ namespace ZSE.Game.Runtime
             {
                 _playerController.transform.SetPositionAndRotation(_raidSpawnPosition, Quaternion.identity);
             }
+
+            _playerController.SyncLookFromTransform();
         }
 
         private void SyncSceneState()
@@ -596,6 +608,12 @@ namespace ZSE.Game.Runtime
                     _extraction.ActiveZone != null && _extraction.ActiveZone.EmitsAlarmNoise,
                     _extraction.ExtractionProgress01,
                     _extraction.ExtractionRemainingSeconds);
+            }
+
+            if (_combatBridge != null)
+            {
+                bool meleeReady = _combatBridge.HasLivingTargetInMeleeRange(out _);
+                _raidHud.SetMeleeTargetInRange(meleeReady);
             }
 
             string prompt = _toastMessage;

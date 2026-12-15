@@ -7,19 +7,30 @@ namespace ZSE.Game.Runtime
 {
     /// <summary>
     /// Host-authoritative combat bridge connecting Unity physics/visuals to pure-C# <see cref="PlayerCombatState"/>
-    /// and the shared <see cref="NoiseEventBus"/>.
+    /// and the shared <see cref="NoiseEventBus"/>. Includes visible greybox weapon models, melee swing animation,
+    /// pistol recoil kick, and melee range detection.
     /// </summary>
     public sealed class PlayerCombatBridge : MonoBehaviour
     {
         [SerializeField] private TextAsset _combatConfigJson;
         [SerializeField] private float _muzzleHeight = 1.25f;
         [SerializeField] private float _tracerDurationSeconds = 0.12f;
+        [SerializeField] private Transform _weaponPivot;
+        [SerializeField] private GameObject _meleeWeaponModel;
+        [SerializeField] private GameObject _firearmWeaponModel;
 
         private CombatAndNoiseConfig _config;
         private PlayerCombatState _combatState;
         private NoiseEventBus _noiseBus;
         private LineRenderer _tracerLine;
         private float _tracerRemaining;
+
+        private Vector3 _weaponPivotBaseLocalPos = new Vector3(0.46f, 0.10f, 0.34f);
+        private Quaternion _weaponPivotBaseLocalRot = Quaternion.identity;
+        private float _meleeSwingTimer;
+        private const float MeleeSwingDuration = 0.26f;
+        private float _recoilTimer;
+        private const float RecoilDuration = 0.12f;
 
         public CombatAndNoiseConfig Config => _config;
         public PlayerCombatState CombatState => _combatState;
@@ -34,7 +45,7 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        public event Action<AttackAttemptResult, bool> AttackResolved;
+        public event Action<AttackAttemptResult, bool, bool> AttackResolved;
         public event Action<int> PlayerDamaged;
         public event Action PlayerDied;
         public event Action TargetKilled;
@@ -45,6 +56,14 @@ namespace ZSE.Game.Runtime
             _combatState = new PlayerCombatState(_config);
             _noiseBus = new NoiseEventBus();
             EnsureTracerRenderer();
+
+            if (_weaponPivot != null)
+            {
+                _weaponPivotBaseLocalPos = _weaponPivot.localPosition;
+                _weaponPivotBaseLocalRot = _weaponPivot.localRotation;
+            }
+
+            SyncWeaponVisuals();
         }
 
         private void Update()
@@ -57,6 +76,8 @@ namespace ZSE.Game.Runtime
                     _tracerLine.enabled = false;
                 }
             }
+
+            UpdateWeaponAnimation(Time.deltaTime);
         }
 
         public void BindSharedNoiseBus(NoiseEventBus sharedBus)
@@ -68,10 +89,14 @@ namespace ZSE.Game.Runtime
         {
             EnsureInitialized();
             _combatState.ResetFromRaidLoadout(loadout, ammoItemId);
+            _meleeSwingTimer = 0f;
+            _recoilTimer = 0f;
             if (_tracerLine != null)
             {
                 _tracerLine.enabled = false;
             }
+
+            SyncWeaponVisuals();
         }
 
         public bool TickLocomotionAndTimers(double deltaSeconds, bool isMoving, bool wantsSprint)
@@ -94,7 +119,13 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            return _combatState.SwitchWeapon(slot);
+            bool switched = _combatState.SwitchWeapon(slot);
+            if (switched)
+            {
+                SyncWeaponVisuals();
+            }
+
+            return switched;
         }
 
         public bool RequestReload()
@@ -106,6 +137,57 @@ namespace ZSE.Game.Runtime
             }
 
             return _combatState.TryStartReload();
+        }
+
+        public bool HasLivingTargetInMeleeRange(out float closestDistance)
+        {
+            EnsureInitialized();
+            closestDistance = float.MaxValue;
+
+            if (_combatState.ActiveSlot == ActiveWeaponSlot.Firearm)
+            {
+                return false;
+            }
+
+            float range = _combatState.ActiveSlot == ActiveWeaponSlot.Melee ? _config.MeleeRangeMeters : 1.9f;
+            Vector3 origin = transform.position + (Vector3.up * _muzzleHeight);
+            Vector3 forward = transform.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
+            forward.Normalize();
+
+            Vector3 center = origin + (forward * (range * 0.50f));
+            Collider[] hits = Physics.OverlapSphere(center, range * 0.72f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+
+            bool found = false;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i];
+                if (col == null || col.transform == transform || col.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                IDamageableTarget target = col.GetComponentInParent<IDamageableTarget>();
+                if (target == null || !target.IsAlive)
+                {
+                    continue;
+                }
+
+                Vector3 flat = target.WorldPosition - transform.position;
+                flat.y = 0f;
+                float dist = flat.magnitude;
+                if (dist <= range && (dist < 0.8f || Vector3.Dot(forward, flat.normalized) >= 0.25f))
+                {
+                    found = true;
+                    if (dist < closestDistance)
+                    {
+                        closestDistance = dist;
+                    }
+                }
+            }
+
+            return found;
         }
 
         public AttackAttemptResult RequestAttack(Vector3 aimDirection)
@@ -123,15 +205,24 @@ namespace ZSE.Game.Runtime
             AttackAttemptResult result = _combatState.TryAttack(simOrigin, _noiseBus);
             if (!result.Succeeded)
             {
-                AttackResolved?.Invoke(result, false);
+                AttackResolved?.Invoke(result, false, false);
                 return result;
             }
 
-            bool hitTarget = result.WeaponSlot == ActiveWeaponSlot.Firearm
-                ? ResolveFirearmHit(origin, dir, result)
-                : ResolveMeleeHit(origin, dir, result);
+            bool hitTarget;
+            bool killedTarget;
+            if (result.WeaponSlot == ActiveWeaponSlot.Firearm)
+            {
+                _recoilTimer = RecoilDuration;
+                hitTarget = ResolveFirearmHit(origin, dir, result, out killedTarget);
+            }
+            else
+            {
+                _meleeSwingTimer = MeleeSwingDuration;
+                hitTarget = ResolveMeleeHit(origin, dir, result, out killedTarget);
+            }
 
-            AttackResolved?.Invoke(result, hitTarget);
+            AttackResolved?.Invoke(result, hitTarget, killedTarget);
             return result;
         }
 
@@ -176,8 +267,9 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private bool ResolveFirearmHit(Vector3 origin, Vector3 direction, AttackAttemptResult result)
+        private bool ResolveFirearmHit(Vector3 origin, Vector3 direction, AttackAttemptResult result, out bool killedTarget)
         {
+            killedTarget = false;
             Vector3 endPoint = origin + (direction * result.RangeMeters);
             bool hitAny = false;
 
@@ -188,26 +280,32 @@ namespace ZSE.Game.Runtime
                 if (target != null && target.IsAlive)
                 {
                     hitAny = true;
-                    bool killed = target.ApplyHostDamage(result.Damage, hit.point);
-                    if (killed)
+                    killedTarget = target.ApplyHostDamage(result.Damage, hit.point);
+                    if (killedTarget)
                     {
                         TargetKilled?.Invoke();
                     }
                 }
             }
 
-            ShowTracer(origin, endPoint, new Color(1.0f, 0.82f, 0.32f, 1.0f), 0.045f);
+            ShowTracer(origin, endPoint, new Color(1.0f, 0.84f, 0.36f, 1.0f), 0.045f);
             return hitAny;
         }
 
-        private bool ResolveMeleeHit(Vector3 origin, Vector3 direction, AttackAttemptResult result)
+        private bool ResolveMeleeHit(Vector3 origin, Vector3 direction, AttackAttemptResult result, out bool killedTarget)
         {
-            Vector3 center = origin + (direction * (result.RangeMeters * 0.55f));
-            Collider[] hits = Physics.OverlapSphere(center, result.RangeMeters * 0.65f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            killedTarget = false;
+            Vector3 flatDir = direction;
+            flatDir.y = 0f;
+            if (flatDir.sqrMagnitude < 0.001f) flatDir = transform.forward;
+            flatDir.Normalize();
+
+            Vector3 center = origin + (flatDir * (result.RangeMeters * 0.50f));
+            Collider[] hits = Physics.OverlapSphere(center, result.RangeMeters * 0.72f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
             IDamageableTarget closest = null;
             float bestDistSq = float.MaxValue;
-            Vector3 closestPoint = origin + (direction * result.RangeMeters);
+            Vector3 closestPoint = origin + (flatDir * result.RangeMeters);
 
             for (int i = 0; i < hits.Length; i++)
             {
@@ -243,17 +341,75 @@ namespace ZSE.Game.Runtime
             if (closest != null)
             {
                 hitAny = true;
-                bool killed = closest.ApplyHostDamage(result.Damage, closestPoint);
-                if (killed)
+                killedTarget = closest.ApplyHostDamage(result.Damage, closestPoint);
+                if (killedTarget)
                 {
                     TargetKilled?.Invoke();
                 }
             }
 
-            Vector3 swingStart = origin + (Vector3.Cross(Vector3.up, direction).normalized * -0.55f) + (direction * 0.65f);
-            Vector3 swingEnd = origin + (Vector3.Cross(Vector3.up, direction).normalized * 0.55f) + (direction * result.RangeMeters * 0.8f);
-            ShowTracer(swingStart, swingEnd, hitAny ? new Color(0.85f, 0.25f, 0.2f, 1f) : new Color(0.82f, 0.84f, 0.82f, 0.9f), 0.08f);
+            // Crisp melee swing arc line right across the strike zone
+            Vector3 side = Vector3.Cross(Vector3.up, flatDir).normalized;
+            Vector3 swingStart = origin + (side * -0.75f) + (flatDir * 0.75f) + (Vector3.up * 0.15f);
+            Vector3 swingEnd = origin + (side * 0.75f) + (flatDir * (result.RangeMeters * 0.88f)) - (Vector3.up * 0.15f);
+            ShowTracer(swingStart, swingEnd, hitAny ? new Color(0.95f, 0.28f, 0.22f, 1f) : new Color(0.90f, 0.86f, 0.70f, 0.95f), 0.10f);
             return hitAny;
+        }
+
+        private void SyncWeaponVisuals()
+        {
+            if (_combatState == null)
+            {
+                return;
+            }
+
+            if (_meleeWeaponModel != null)
+            {
+                _meleeWeaponModel.SetActive(_combatState.ActiveSlot == ActiveWeaponSlot.Melee);
+            }
+
+            if (_firearmWeaponModel != null)
+            {
+                _firearmWeaponModel.SetActive(_combatState.ActiveSlot == ActiveWeaponSlot.Firearm);
+            }
+        }
+
+        private void UpdateWeaponAnimation(float dt)
+        {
+            if (_weaponPivot == null)
+            {
+                return;
+            }
+
+            if (_meleeSwingTimer > 0f)
+            {
+                _meleeSwingTimer = Mathf.Max(0f, _meleeSwingTimer - dt);
+                float progress = 1f - (_meleeSwingTimer / MeleeSwingDuration);
+                float swingCurve = Mathf.Sin(progress * Mathf.PI);
+
+                // Sweep crowbar diagonally across front of player
+                Quaternion swingRot = Quaternion.Euler(
+                    Mathf.Lerp(-25f, 55f, swingCurve),
+                    Mathf.Lerp(28f, -72f, swingCurve),
+                    Mathf.Lerp(-10f, 45f, swingCurve));
+                Vector3 swingOffset = new Vector3(-0.35f * swingCurve, 0.04f * swingCurve, 0.36f * swingCurve);
+
+                _weaponPivot.localPosition = _weaponPivotBaseLocalPos + swingOffset;
+                _weaponPivot.localRotation = _weaponPivotBaseLocalRot * swingRot;
+                return;
+            }
+
+            if (_recoilTimer > 0f)
+            {
+                _recoilTimer = Mathf.Max(0f, _recoilTimer - dt);
+                float kick = Mathf.Sin((1f - (_recoilTimer / RecoilDuration)) * Mathf.PI);
+                _weaponPivot.localPosition = _weaponPivotBaseLocalPos + new Vector3(0f, 0.04f * kick, -0.10f * kick);
+                _weaponPivot.localRotation = _weaponPivotBaseLocalRot * Quaternion.Euler(-16f * kick, 0f, 0f);
+                return;
+            }
+
+            _weaponPivot.localPosition = _weaponPivotBaseLocalPos;
+            _weaponPivot.localRotation = _weaponPivotBaseLocalRot;
         }
 
         private void EnsureInitialized()
