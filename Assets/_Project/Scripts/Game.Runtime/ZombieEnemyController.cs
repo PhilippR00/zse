@@ -35,6 +35,12 @@ namespace ZSE.Game.Runtime
 
         public int EnemyId => _enemyId;
         public EnemyArchetype Archetype => _archetype;
+
+        public void ConfigureDynamicEnemyId(int enemyId)
+        {
+            _enemyId = enemyId;
+            _animPhase = _enemyId * 1.37f;
+        }
         public EnemyAgentState State => _state;
         public NavMeshAgent NavAgent => _agent;
         public bool IsAlive => _state != null && !_state.IsDead;

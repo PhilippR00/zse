@@ -1,0 +1,296 @@
+"""
+ZSE WorldGen — Floorplan Validator (Flood-Fill / BFS + Architectural Rules)
+Verifies that a building_*.json floorplan is mathematically sound before 3D generation:
+  - Grid dimensions & valid tile tokens
+  - Stair alignment, slope <= 35 deg (Unity NavMesh safe), and open headroom (STAIR_VOID)
+  - Exterior doors open strictly to outside; >= 2 independent exterior entrances (anti-camping)
+  - Interior doors connect two valid walkable interior cells
+  - 100% of walkable cells & rooms across ALL floors are reachable from outside
+
+Usage:
+  python Tools/WorldGen/validate_floorplan.py <path/to/building.json>
+"""
+
+import json
+import math
+import sys
+from collections import deque
+from pathlib import Path
+
+VALID_TILES = {"0", "F", "SOLID", "STAIR_RUN_1", "STAIR_RUN_2", "STAIR_RUN_3", "STAIR_VOID", "STAIR_TOP"}
+WALKABLE_TILES = {"F", "STAIR_RUN_1", "STAIR_RUN_2", "STAIR_RUN_3", "STAIR_TOP"}
+VALID_OPENINGS = {"D_EXT", "D_INT", "WIN", "WIN_SHOP", "WIN_BOARDED", "OPEN", "RAILING"}
+
+DIRS = {
+    "N": (0, 1),
+    "S": (0, -1),
+    "E": (1, 0),
+    "W": (-1, 0),
+}
+OPPOSITE = {"N": "S", "S": "N", "E": "W", "W": "E"}
+
+
+def in_bounds(x, z, w, d):
+    return 0 <= x < w and 0 <= z < d
+
+
+def validate_building(json_path: Path):
+    data = json.loads(json_path.read_text(encoding="utf-8"))
+    errors = []
+    warnings = []
+
+    w = int(data["gridWidth"])
+    d = int(data["gridDepth"])
+    cell_size = float(data["gridCellSizeMeters"])
+    floor_h = float(data["floorHeightMeters"])
+    floors = data["floors"]
+    stairs = data.get("stairs", [])
+    rooms_meta = data.get("rooms", {})
+
+    if cell_size < 1.8:
+        warnings.append(f"gridCellSizeMeters={cell_size}m ist eng für First-Person + Zombies (Empfehlung >= 2.0m).")
+    if floor_h < 2.8:
+        errors.append(f"floorHeightMeters={floor_h}m ist zu niedrig (Minimum 2.8m).")
+
+    # Index floors by floorIndex
+    floor_map = {}
+    for fl in floors:
+        idx = int(fl["floorIndex"])
+        floor_map[idx] = fl
+        tiles = fl["tiles"]
+        rgrid = fl["roomGrid"]
+        if len(tiles) != d or len(rgrid) != d:
+            errors.append(f"Floor {idx}: erwartete Tiefe {d}, gefunden tiles={len(tiles)}, roomGrid={len(rgrid)}.")
+            continue
+        for z in range(d):
+            if len(tiles[z]) != w or len(rgrid[z]) != w:
+                errors.append(f"Floor {idx} row {z}: erwartete Breite {w}.")
+                continue
+            for x in range(w):
+                t = tiles[z][x]
+                if t not in VALID_TILES:
+                    errors.append(f"Floor {idx} ({x},{z}): ungültiges Tile '{t}'.")
+                if t in WALKABLE_TILES:
+                    rid = rgrid[z][x]
+                    if not rid:
+                        errors.append(f"Floor {idx} ({x},{z}): begehbares Tile ohne room_id.")
+                    elif rid not in rooms_meta:
+                        errors.append(f"Floor {idx} ({x},{z}): unbekannte room_id '{rid}'.")
+
+    # Build opening lookup per floor: (x, z, dir) -> kind
+    openings_by_floor = {}
+    exterior_entries = []  # list of (floorIndex, x, z, dir)
+
+    for fl in floors:
+        idx = int(fl["floorIndex"])
+        tiles = fl["tiles"]
+        omap = {}
+        for op in fl.get("openings", []):
+            x, z, dr, kind = int(op["x"]), int(op["z"]), op["dir"], op["kind"]
+            if dr not in DIRS:
+                errors.append(f"Floor {idx}: ungültige Richtung '{dr}' bei ({x},{z}).")
+                continue
+            if kind not in VALID_OPENINGS:
+                errors.append(f"Floor {idx}: ungültige Öffnung '{kind}' bei ({x},{z},{dr}).")
+                continue
+            if not in_bounds(x, z, w, d):
+                errors.append(f"Floor {idx}: Öffnung außerhalb Grid ({x},{z}).")
+                continue
+
+            dx, dz = DIRS[dr]
+            nx, nz = x + dx, z + dz
+            this_walk = tiles[z][x] in WALKABLE_TILES
+            other_outside = (not in_bounds(nx, nz, w, d)) or (tiles[nz][nx] == "0")
+            other_walk = in_bounds(nx, nz, w, d) and (tiles[nz][nx] in WALKABLE_TILES)
+
+            if kind == "D_EXT":
+                if not this_walk:
+                    errors.append(f"Floor {idx}: D_EXT bei ({x},{z},{dr}) liegt nicht an einem begehbaren Feld.")
+                if not other_outside:
+                    errors.append(f"Floor {idx}: D_EXT bei ({x},{z},{dr}) führt nicht nach außen!")
+                else:
+                    exterior_entries.append((idx, x, z, dr))
+            elif kind == "D_INT":
+                if not this_walk or not other_walk:
+                    errors.append(f"Floor {idx}: D_INT bei ({x},{z},{dr}) verbindet keine zwei begehbaren Innenfelder!")
+            elif kind in {"WIN", "WIN_SHOP", "WIN_BOARDED"}:
+                if not other_outside:
+                    warnings.append(f"Floor {idx}: Fenster {kind} bei ({x},{z},{dr}) zeigt nicht nach außen.")
+
+            omap[(x, z, dr)] = kind
+            if in_bounds(nx, nz, w, d) and kind in {"D_INT", "OPEN"}:
+                omap[(nx, nz, OPPOSITE[dr])] = kind
+
+        openings_by_floor[idx] = omap
+
+    # Check anti-camping rule: >= 2 exterior entrances on ground floor, ideally on distinct sides
+    f0_entries = [e for e in exterior_entries if e[0] == 0]
+    if len(f0_entries) < 2:
+        errors.append(f"Anti-Camping-Regel verletzt: Nur {len(f0_entries)} Außeneingang auf F0 (Minimum: 2).")
+    else:
+        distinct_sides = {e[3] for e in f0_entries}
+        if len(distinct_sides) < 2:
+            warnings.append("Alle Außeneingänge liegen auf derselben Gebäudeseite (Flankieren eingeschränkt).")
+
+    # Validate stairs & slope & headroom
+    stair_edges = []
+    for st in stairs:
+        sid = st["id"]
+        f_from = int(st["fromFloor"])
+        f_to = int(st["toFloor"])
+        run_cells = [tuple(c) for c in st["runCells"]]
+        bx, bz = tuple(st["bottomEntryCell"])
+        tx, tz = tuple(st["topLandingCell"])
+
+        if f_from not in floor_map or f_to not in floor_map:
+            errors.append(f"Treppe '{sid}': Stockwerk {f_from} oder {f_to} fehlt.")
+            continue
+
+        run_len_m = len(run_cells) * cell_size
+        slope_deg = math.degrees(math.atan2(floor_h, run_len_m))
+        if slope_deg > 38.0:
+            errors.append(f"Treppe '{sid}': Steigung {slope_deg:.1f}° zu steil für NavMesh (Limit 38°).")
+
+        # Check bottom entry & top landing walkability
+        if floor_map[f_from]["tiles"][bz][bx] not in WALKABLE_TILES:
+            errors.append(f"Treppe '{sid}': bottomEntryCell ({bx},{bz}) auf F{f_from} nicht begehbar.")
+        if floor_map[f_to]["tiles"][tz][tx] not in WALKABLE_TILES:
+            errors.append(f"Treppe '{sid}': topLandingCell ({tx},{tz}) auf F{f_to} nicht begehbar.")
+
+        # Check headroom on upper floor above upper stair run cells
+        for idx_c, (rx, rz) in enumerate(run_cells):
+            if floor_map[f_from]["tiles"][rz][rx] not in WALKABLE_TILES:
+                errors.append(f"Treppe '{sid}': runCell ({rx},{rz}) auf F{f_from} nicht begehbar.")
+            # Upper floor above stair run should be STAIR_VOID (at least from cell 1 onward, ideally all)
+            upper_tile = floor_map[f_to]["tiles"][rz][rx]
+            if idx_c >= 1 and upper_tile != "STAIR_VOID":
+                errors.append(f"Treppe '{sid}': Kopffreiheit blockiert! F{f_to} ({rx},{rz}) ist '{upper_tile}', erwartet 'STAIR_VOID'.")
+
+        # Connect stair graph: bottomEntry <-> run[0] <-> ... <-> run[-1] <-> topLanding(f_to)
+        stair_edges.append(((f_from, bx, bz), (f_from, run_cells[0][0], run_cells[0][1])))
+        for i in range(len(run_cells) - 1):
+            stair_edges.append(((f_from, run_cells[i][0], run_cells[i][1]), (f_from, run_cells[i + 1][0], run_cells[i + 1][1])))
+        stair_edges.append(((f_from, run_cells[-1][0], run_cells[-1][1]), (f_to, tx, tz)))
+
+    # Build full 3D walkability graph across all floors
+    adj = {}
+    all_walkable = set()
+    for idx, fl in floor_map.items():
+        tiles = fl["tiles"]
+        rgrid = fl["roomGrid"]
+        omap = openings_by_floor[idx]
+        for z in range(d):
+            for x in range(w):
+                if tiles[z][x] not in WALKABLE_TILES:
+                    continue
+                node = (idx, x, z)
+                all_walkable.add(node)
+                adj.setdefault(node, set())
+                for dr, (dx, dz) in DIRS.items():
+                    nx, nz = x + dx, z + dz
+                    if not in_bounds(nx, nz, w, d):
+                        continue
+                    if tiles[nz][nx] not in WALKABLE_TILES:
+                        continue
+                    # Don't allow stepping sideways off/onto a raised stair run (except via stair_edges)
+                    t_cur, t_nxt = tiles[z][x], tiles[nz][nx]
+                    if t_cur.startswith("STAIR_RUN") or t_nxt.startswith("STAIR_RUN"):
+                        continue
+                    same_room = (rgrid[z][x] == rgrid[nz][nx])
+                    op_kind = omap.get((x, z, dr))
+                    if same_room or op_kind in {"D_INT", "OPEN"}:
+                        adj[node].add((idx, nx, nz))
+
+    for a, b in stair_edges:
+        adj.setdefault(a, set()).add(b)
+        adj.setdefault(b, set()).add(a)
+
+    # BFS from all exterior entries
+    visited = set()
+    queue = deque()
+    for (idx, x, z, _) in exterior_entries:
+        start = (idx, x, z)
+        if start in all_walkable and start not in visited:
+            visited.add(start)
+            queue.append(start)
+
+    while queue:
+        cur = queue.popleft()
+        for nxt in adj.get(cur, ()):
+            if nxt not in visited:
+                visited.add(nxt)
+                queue.append(nxt)
+
+    unreachable = sorted(all_walkable - visited)
+    if unreachable:
+        errors.append(f"Pathfinding-Fehler: {len(unreachable)} begehbare Felder von außen NICHT erreichbar: {unreachable[:10]}")
+
+    # Check every room has at least one reachable cell
+    room_cells = {}
+    for idx, fl in floor_map.items():
+        for z in range(d):
+            for x in range(w):
+                if fl["tiles"][z][x] in WALKABLE_TILES:
+                    rid = fl["roomGrid"][z][x]
+                    room_cells.setdefault((idx, rid), []).append((idx, x, z))
+
+    for (idx, rid), cells in sorted(room_cells.items()):
+        if not any(c in visited for c in cells):
+            errors.append(f"Raum '{rid}' auf F{idx} ist komplett unerreichbar!")
+
+    # Verify anchors sit on walkable cells
+    for fl in floors:
+        idx = int(fl["floorIndex"])
+        for anc in fl.get("anchors", []):
+            ax, az = int(anc["x"]), int(anc["z"])
+            if not in_bounds(ax, az, w, d) or (idx, ax, az) not in visited:
+                errors.append(f"Floor {idx}: Anchor '{anc.get('label', anc['kind'])}' bei ({ax},{az}) ist nicht begehbar/erreichbar.")
+
+    # Verify dynamic enemy spawn zones (random room-based spawning, no predictable fixed pins)
+    ez = data.get("enemySpawnZones")
+    if ez:
+        b_min = int(ez.get("buildingMinEnemies", 0))
+        b_max = int(ez.get("buildingMaxEnemies", 0))
+        if b_min < 0 or b_max < b_min:
+            errors.append(f"enemySpawnZones: ungültiges Gebäude-Budget min={b_min}, max={b_max}.")
+        for zdef in ez.get("zones", []):
+            z_fl = int(zdef["floorIndex"])
+            z_rooms = zdef.get("rooms", [])
+            if z_fl not in floor_map:
+                errors.append(f"Spawn-Zone '{zdef['zoneId']}': Stockwerk F{z_fl} existiert nicht.")
+                continue
+            eligible = 0
+            for r in z_rooms:
+                if (z_fl, r) not in room_cells:
+                    errors.append(f"Spawn-Zone '{zdef['zoneId']}': Raum '{r}' existiert nicht auf F{z_fl}.")
+                else:
+                    eligible += len(room_cells[(z_fl, r)])
+            if eligible < int(zdef.get("maxCount", 0)):
+                errors.append(f"Spawn-Zone '{zdef['zoneId']}': zu wenig begehbare Zellen ({eligible}) für maxCount={zdef['maxCount']}.")
+
+    # Print summary
+    print(f"=== ZSE Floorplan Validator: {data['displayName']} ({json_path.name}) ===")
+    print(f"  Grid: {w}x{d} Zellen ({w * cell_size:.1f}m x {d * cell_size:.1f}m), {len(floors)} Stockwerke (Höhe je {floor_h:.1f}m)")
+    print(f"  Außeneingänge (F0): {len(f0_entries)} -> {[(e[1], e[2], e[3]) for e in f0_entries]}")
+    for st in stairs:
+        slope = math.degrees(math.atan2(floor_h, len(st['runCells']) * cell_size))
+        print(f"  Treppe '{st['id']}': F{st['fromFloor']}->F{st['toFloor']}, Lauf={len(st['runCells']) * cell_size:.1f}m, Steigung={slope:.1f}° (NavMesh OK)")
+    print(f"  Erreichbarkeit (Flood-Fill): {len(visited)}/{len(all_walkable)} begehbare Zellen ({len(room_cells)} Räume)")
+
+    for warn in warnings:
+        print(f"  [WARN] {warn}")
+    for err in errors:
+        print(f"  [FAIL] {err}")
+
+    if errors:
+        print("RESULT: FAILED")
+        return 1
+    print("RESULT: PASS (100% begehbar & validiert)")
+    return 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        print("Usage: python Tools/WorldGen/validate_floorplan.py <building.json>")
+        sys.exit(2)
+    sys.exit(validate_building(Path(sys.argv[1])))

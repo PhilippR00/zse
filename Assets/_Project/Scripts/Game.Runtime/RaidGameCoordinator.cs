@@ -254,6 +254,7 @@ namespace ZSE.Game.Runtime
                 _atmosphereController?.ApplyPresetImmediate(_atmosphere.TimeOfDay);
             }
 
+            RespawnBuildingEnemyZones();
             RefreshSceneCaches();
             ResetPlayerToSpawn();
             ResetArenaEntities();
@@ -605,6 +606,23 @@ namespace ZSE.Game.Runtime
             }
 
             return null;
+        }
+
+        private void RespawnBuildingEnemyZones()
+        {
+            if (!IsAuthority)
+            {
+                return;
+            }
+
+            BuildingEnemySpawnZone[] zones = FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < zones.Length; i++)
+            {
+                if (zones[i] != null)
+                {
+                    zones[i].RespawnForNewRaid();
+                }
+            }
         }
 
         private void RefreshSceneCaches()

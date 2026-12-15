@@ -39,6 +39,11 @@ namespace ZSE.Game.Runtime
         public bool IsPlayerInRange(Vector3 playerPosition)
         {
             Vector3 delta = transform.position - playerPosition;
+            if (Mathf.Abs(delta.y) > 2.2f)
+            {
+                return false;
+            }
+
             delta.y = 0f;
             return delta.sqrMagnitude <= (_interactRangeMeters * _interactRangeMeters);
         }
