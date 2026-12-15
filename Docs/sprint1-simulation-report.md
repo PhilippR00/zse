@@ -1,13 +1,13 @@
 # ZSE Sprint 1 — Headless Balancing Simulation Report
 
-- **Simulierte Raids:** 1000 Läufe (parallel & deterministisch in 33.0 ms auf `ZSE.Core.Simulation`)
+- **Simulierte Raids:** 1000 Läufe (parallel & deterministisch in 40.2 ms auf `ZSE.Core.Simulation`)
 - **Basis-Konfiguration:** `items_and_loadouts.json`, `combat_and_noise.json`, `enemies.json`, `infection.json`, `extraction.json`
 
 ## Ergebnisse nach Strategie
 
 | Strategie | Überlebensrate | Ø Raid-Dauer | Infektionsrate | Zombifizierungen | Ø Munition | Ø Kills | Ø Bisse |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Stealth / Nahkampf + ruhiger Exfil | 94.0% (235/250) | 22.4s | 68.8% | 0.0% | 0.0 | 2.3 | 3.5 |
+| Stealth / Nahkampf + ruhiger Exfil | 94.8% (237/250) | 22.5s | 68.4% | 0.0% | 0.0 | 2.3 | 3.5 |
 | Schusswaffe + ruhiger Exfil | 100.0% (250/250) | 15.9s | 27.6% | 0.0% | 17.8 | 5.0 | 0.9 |
 | Schusswaffe + lauter Kurz-Exfil | 87.6% (219/250) | 12.2s | 72.0% | 0.0% | 18.9 | 5.6 | 3.5 |
 | Infiziert ohne Gegenmittel (Notfall-Exfil) | 92.4% (231/250) | 12.9s | 100.0% | 0.8% | 18.8 | 5.5 | 2.1 |
@@ -16,7 +16,7 @@
 
 | Strategie | Extrahiert (gesund) | Extrahiert (infiziert) | Geheilt im Raid | Tod (Kampf) | Tod (Zombifiziert) | Tod (MIA) |
 |---|---:|---:|---:|---:|---:|---:|
-| Stealth / Nahkampf + ruhiger Exfil | 166 | 69 | 172 | 15 | 0 | 0 |
+| Stealth / Nahkampf + ruhiger Exfil | 166 | 71 | 171 | 13 | 0 | 0 |
 | Schusswaffe + ruhiger Exfil | 240 | 10 | 69 | 0 | 0 | 0 |
 | Schusswaffe + lauter Kurz-Exfil | 152 | 67 | 180 | 31 | 0 | 0 |
 | Infiziert ohne Gegenmittel (Notfall-Exfil) | 0 | 231 | 0 | 17 | 2 | 0 |

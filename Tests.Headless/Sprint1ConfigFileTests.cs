@@ -53,6 +53,8 @@ namespace ZSE.Tests.Headless
 
             var config = CombatAndNoiseConfig.FromData(data);
             Assert.That(config.PlayerMaxHp, Is.EqualTo(100));
+            Assert.That(config.PlayerMaxMoveStamina, Is.EqualTo(100.0f));
+            Assert.That(config.PlayerMaxCombatStamina, Is.EqualTo(100.0f));
             Assert.That(config.MeleeDamage, Is.EqualTo(34));
             Assert.That(config.FirearmDamage, Is.EqualTo(45));
             Assert.That(config.FirearmMagazineCapacity, Is.EqualTo(12));

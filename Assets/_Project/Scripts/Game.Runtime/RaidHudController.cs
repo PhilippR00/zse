@@ -32,8 +32,10 @@ namespace ZSE.Game.Runtime
 
         private Label _hpValue;
         private VisualElement _hpBarFill;
-        private Label _staminaValue;
-        private VisualElement _staminaBarFill;
+        private Label _moveStaminaValue;
+        private VisualElement _moveStaminaBarFill;
+        private Label _combatStaminaValue;
+        private VisualElement _combatStaminaBarFill;
         private Label _noiseValue;
         private VisualElement _noiseBarFill;
 
@@ -239,8 +241,10 @@ namespace ZSE.Game.Runtime
 
             _hpValue = Root.Q<Label>("hp-value");
             _hpBarFill = Root.Q("hp-bar-fill");
-            _staminaValue = Root.Q<Label>("stamina-value");
-            _staminaBarFill = Root.Q("stamina-bar-fill");
+            _moveStaminaValue = Root.Q<Label>("move-stamina-value");
+            _moveStaminaBarFill = Root.Q("move-stamina-bar-fill");
+            _combatStaminaValue = Root.Q<Label>("combat-stamina-value");
+            _combatStaminaBarFill = Root.Q("combat-stamina-bar-fill");
             _noiseValue = Root.Q<Label>("noise-value");
             _noiseBarFill = Root.Q("noise-bar-fill");
 
@@ -366,15 +370,26 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
-                float stamPct = _combatState.MaxStamina > 0f ? _combatState.CurrentStamina / _combatState.MaxStamina : 0f;
-                if (_staminaValue != null)
+                float moveStamPct = _combatState.MaxMoveStamina > 0f ? _combatState.CurrentMoveStamina / _combatState.MaxMoveStamina : 0f;
+                if (_moveStaminaValue != null)
                 {
-                    _staminaValue.text = string.Format(CultureInfo.InvariantCulture, "{0:0}%", stamPct * 100f);
+                    _moveStaminaValue.text = string.Format(CultureInfo.InvariantCulture, "{0:0}%", moveStamPct * 100f);
                 }
 
-                if (_staminaBarFill != null)
+                if (_moveStaminaBarFill != null)
                 {
-                    _staminaBarFill.style.width = new Length(Mathf.Clamp01(stamPct) * 100f, LengthUnit.Percent);
+                    _moveStaminaBarFill.style.width = new Length(Mathf.Clamp01(moveStamPct) * 100f, LengthUnit.Percent);
+                }
+
+                float combatStamPct = _combatState.MaxCombatStamina > 0f ? _combatState.CurrentCombatStamina / _combatState.MaxCombatStamina : 0f;
+                if (_combatStaminaValue != null)
+                {
+                    _combatStaminaValue.text = string.Format(CultureInfo.InvariantCulture, "{0:0}%", combatStamPct * 100f);
+                }
+
+                if (_combatStaminaBarFill != null)
+                {
+                    _combatStaminaBarFill.style.width = new Length(Mathf.Clamp01(combatStamPct) * 100f, LengthUnit.Percent);
                 }
 
                 float noiseIntensity = Mathf.Clamp01(_combatState.LastNoiseIntensity);

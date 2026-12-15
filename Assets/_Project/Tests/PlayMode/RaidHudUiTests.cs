@@ -51,6 +51,8 @@ namespace ZSE.Tests.PlayMode
             VisualElement weaponCard = rootVisualElement.Q("weapon-card");
             Assert.That(vitalsCard.layout.width, Is.GreaterThan(0f));
             Assert.That(weaponCard.layout.width, Is.GreaterThan(0f));
+            Assert.That(rootVisualElement.Q<Label>("move-stamina-value").text, Is.EqualTo("100%"));
+            Assert.That(rootVisualElement.Q<Label>("combat-stamina-value").text, Is.EqualTo("100%"));
             Assert.That(controller.CurrentWeaponText, Is.EqualTo("Brechstange"));
             Assert.That(controller.CurrentAmmoText, Is.EqualTo("NAHKAMPF · LEISE"));
 

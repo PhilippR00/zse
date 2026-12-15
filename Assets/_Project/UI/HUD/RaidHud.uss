@@ -161,6 +161,10 @@
     background-color: var(--zse-accent-amber);
 }
 
+.bar-fill-combat-stamina {
+    background-color: #5A9EC2;
+}
+
 .bar-fill-noise {
     background-color: #8D8E88;
 }

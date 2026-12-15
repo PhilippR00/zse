@@ -28,7 +28,7 @@ namespace ZSE.Core.Simulation
         public int damage = 34;
         public float rangeMeters = 2.4f;
         public float cooldownSeconds = 0.60f;
-        public float staminaCost = 18.0f;
+        public float staminaCost = 20.0f;
         public float noiseRadiusMeters = 5.5f;
         public float noiseIntensity = 0.35f;
     }
@@ -51,11 +51,14 @@ namespace ZSE.Core.Simulation
     public sealed class CombatAndNoiseConfigData
     {
         public int playerMaxHp = 100;
-        public float playerMaxStamina = 100.0f;
+        public float playerMaxMoveStamina = 100.0f;
         public float sprintStaminaPerSecond = 22.0f;
-        public float staminaRegenPerSecond = 16.0f;
-        public float staminaRegenDelaySeconds = 0.75f;
+        public float moveStaminaRegenPerSecond = 16.0f;
+        public float moveStaminaRegenDelaySeconds = 0.75f;
         public float sprintMinStaminaToStart = 10.0f;
+        public float playerMaxCombatStamina = 100.0f;
+        public float combatStaminaRegenPerSecond = 20.0f;
+        public float combatStaminaRegenDelaySeconds = 0.65f;
         public float walkNoiseRadiusMeters = 4.0f;
         public float walkNoiseIntensity = 0.25f;
         public float sprintNoiseRadiusMeters = 11.0f;
@@ -68,11 +71,14 @@ namespace ZSE.Core.Simulation
     public sealed class CombatAndNoiseConfig
     {
         public int PlayerMaxHp { get; }
-        public float PlayerMaxStamina { get; }
+        public float PlayerMaxMoveStamina { get; }
         public float SprintStaminaPerSecond { get; }
-        public float StaminaRegenPerSecond { get; }
-        public float StaminaRegenDelaySeconds { get; }
+        public float MoveStaminaRegenPerSecond { get; }
+        public float MoveStaminaRegenDelaySeconds { get; }
         public float SprintMinStaminaToStart { get; }
+        public float PlayerMaxCombatStamina { get; }
+        public float CombatStaminaRegenPerSecond { get; }
+        public float CombatStaminaRegenDelaySeconds { get; }
         public float WalkNoiseRadiusMeters { get; }
         public float WalkNoiseIntensity { get; }
         public float SprintNoiseRadiusMeters { get; }
@@ -102,7 +108,8 @@ namespace ZSE.Core.Simulation
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
             if (data.playerMaxHp <= 0) throw new ArgumentOutOfRangeException(nameof(data.playerMaxHp));
-            if (data.playerMaxStamina <= 0f) throw new ArgumentOutOfRangeException(nameof(data.playerMaxStamina));
+            if (data.playerMaxMoveStamina <= 0f) throw new ArgumentOutOfRangeException(nameof(data.playerMaxMoveStamina));
+            if (data.playerMaxCombatStamina <= 0f) throw new ArgumentOutOfRangeException(nameof(data.playerMaxCombatStamina));
             if (data.melee == null) throw new ArgumentNullException(nameof(data.melee));
             if (data.firearm == null) throw new ArgumentNullException(nameof(data.firearm));
             if (data.melee.damage <= 0 || data.melee.rangeMeters <= 0f || data.melee.cooldownSeconds <= 0f)
@@ -118,11 +125,16 @@ namespace ZSE.Core.Simulation
             }
 
             PlayerMaxHp = data.playerMaxHp;
-            PlayerMaxStamina = data.playerMaxStamina;
+            PlayerMaxMoveStamina = data.playerMaxMoveStamina;
             SprintStaminaPerSecond = Math.Max(0f, data.sprintStaminaPerSecond);
-            StaminaRegenPerSecond = Math.Max(0f, data.staminaRegenPerSecond);
-            StaminaRegenDelaySeconds = Math.Max(0f, data.staminaRegenDelaySeconds);
+            MoveStaminaRegenPerSecond = Math.Max(0f, data.moveStaminaRegenPerSecond);
+            MoveStaminaRegenDelaySeconds = Math.Max(0f, data.moveStaminaRegenDelaySeconds);
             SprintMinStaminaToStart = Math.Max(0f, data.sprintMinStaminaToStart);
+
+            PlayerMaxCombatStamina = data.playerMaxCombatStamina;
+            CombatStaminaRegenPerSecond = Math.Max(0f, data.combatStaminaRegenPerSecond);
+            CombatStaminaRegenDelaySeconds = Math.Max(0f, data.combatStaminaRegenDelaySeconds);
+
             WalkNoiseRadiusMeters = Math.Max(0f, data.walkNoiseRadiusMeters);
             WalkNoiseIntensity = Math.Clamp(data.walkNoiseIntensity, 0f, 1f);
             SprintNoiseRadiusMeters = Math.Max(0f, data.sprintNoiseRadiusMeters);
@@ -180,14 +192,16 @@ namespace ZSE.Core.Simulation
     }
 
     /// <summary>
-    /// Deterministic player combat, stamina, ammo/reload, and noise emission state for a single raid.
+    /// Deterministic player combat, split stamina (Move/Leg stamina vs. Combat/Arm stamina),
+    /// ammo/reload, and noise emission state for a single raid.
     /// </summary>
     public sealed class PlayerCombatState
     {
         private const int UnarmedFallbackDamage = 14;
         private const float UnarmedFallbackRange = 1.9f;
 
-        private float _staminaRegenDelayRemaining;
+        private float _moveStaminaRegenDelayRemaining;
+        private float _combatStaminaRegenDelayRemaining;
         private float _footstepNoiseTimer;
         private bool _wasSprinting;
 
@@ -196,8 +210,10 @@ namespace ZSE.Core.Simulation
         public int CurrentHp { get; private set; }
         public bool IsDead => CurrentHp <= 0;
 
-        public float MaxStamina => Config.PlayerMaxStamina;
-        public float CurrentStamina { get; private set; }
+        public float MaxMoveStamina => Config.PlayerMaxMoveStamina;
+        public float CurrentMoveStamina { get; private set; }
+        public float MaxCombatStamina => Config.PlayerMaxCombatStamina;
+        public float CurrentCombatStamina { get; private set; }
         public bool IsSprinting { get; private set; }
 
         public bool HasMeleeWeapon { get; private set; }
@@ -226,8 +242,10 @@ namespace ZSE.Core.Simulation
         public void ResetForRaid(bool hasMelee, bool hasFirearm, int totalAmmo)
         {
             CurrentHp = Config.PlayerMaxHp;
-            CurrentStamina = Config.PlayerMaxStamina;
-            _staminaRegenDelayRemaining = 0f;
+            CurrentMoveStamina = Config.PlayerMaxMoveStamina;
+            CurrentCombatStamina = Config.PlayerMaxCombatStamina;
+            _moveStaminaRegenDelayRemaining = 0f;
+            _combatStaminaRegenDelayRemaining = 0f;
             _footstepNoiseTimer = 0f;
             _wasSprinting = false;
             IsSprinting = false;
@@ -347,7 +365,6 @@ namespace ZSE.Core.Simulation
 
             float dt = (float)deltaSeconds;
 
-            // Cooldown & Reload
             if (AttackCooldownRemaining > 0f)
             {
                 AttackCooldownRemaining = Math.Max(0f, AttackCooldownRemaining - dt);
@@ -362,44 +379,38 @@ namespace ZSE.Core.Simulation
                 }
             }
 
-            // Stamina & Sprint
+            // 1) Movement / Leg Stamina (Sprint)
             bool canSprint = isMoving && wantsSprint &&
-                             (_wasSprinting ? CurrentStamina > 0.01f : CurrentStamina >= Config.SprintMinStaminaToStart);
+                             (_wasSprinting ? CurrentMoveStamina > 0.01f : CurrentMoveStamina >= Config.SprintMinStaminaToStart);
 
             if (canSprint)
             {
-                CurrentStamina = Math.Max(0f, CurrentStamina - (Config.SprintStaminaPerSecond * dt));
-                _staminaRegenDelayRemaining = Config.StaminaRegenDelaySeconds;
-                IsSprinting = CurrentStamina > 0.01f;
+                CurrentMoveStamina = Math.Max(0f, CurrentMoveStamina - (Config.SprintStaminaPerSecond * dt));
+                _moveStaminaRegenDelayRemaining = Config.MoveStaminaRegenDelaySeconds;
+                IsSprinting = CurrentMoveStamina > 0.01f;
                 _wasSprinting = IsSprinting;
             }
             else
             {
                 IsSprinting = false;
                 _wasSprinting = false;
-
-                float regenDt = dt;
-                if (_staminaRegenDelayRemaining > 0f)
-                {
-                    if (regenDt <= _staminaRegenDelayRemaining)
-                    {
-                        _staminaRegenDelayRemaining -= regenDt;
-                        regenDt = 0f;
-                    }
-                    else
-                    {
-                        regenDt -= _staminaRegenDelayRemaining;
-                        _staminaRegenDelayRemaining = 0f;
-                    }
-                }
-
-                if (regenDt > 0f && CurrentStamina < Config.PlayerMaxStamina)
-                {
-                    CurrentStamina = Math.Min(Config.PlayerMaxStamina, CurrentStamina + (Config.StaminaRegenPerSecond * regenDt));
-                }
+                CurrentMoveStamina = RegeneratePool(
+                    CurrentMoveStamina,
+                    Config.PlayerMaxMoveStamina,
+                    Config.MoveStaminaRegenPerSecond,
+                    dt,
+                    ref _moveStaminaRegenDelayRemaining);
             }
 
-            // Footstep noise cadence
+            // 2) Combat / Arm Stamina (independent regeneration)
+            CurrentCombatStamina = RegeneratePool(
+                CurrentCombatStamina,
+                Config.PlayerMaxCombatStamina,
+                Config.CombatStaminaRegenPerSecond,
+                dt,
+                ref _combatStaminaRegenDelayRemaining);
+
+            // 3) Footstep noise cadence
             if (isMoving)
             {
                 _footstepNoiseTimer -= dt;
@@ -485,14 +496,14 @@ namespace ZSE.Core.Simulation
                     failureReason: AttackFailureReason.None);
             }
 
-            // Melee or Unarmed fallback
-            if (CurrentStamina < Config.MeleeStaminaCost)
+            // Melee or Unarmed fallback -> uses Combat / Arm Stamina ONLY!
+            if (CurrentCombatStamina < Config.MeleeStaminaCost)
             {
                 return FailedAttack(AttackFailureReason.InsufficientStamina);
             }
 
-            CurrentStamina = Math.Max(0f, CurrentStamina - Config.MeleeStaminaCost);
-            _staminaRegenDelayRemaining = Config.StaminaRegenDelaySeconds;
+            CurrentCombatStamina = Math.Max(0f, CurrentCombatStamina - Config.MeleeStaminaCost);
+            _combatStaminaRegenDelayRemaining = Config.CombatStaminaRegenDelaySeconds;
             AttackCooldownRemaining = Config.MeleeCooldownSeconds;
 
             int dmg = ActiveSlot == ActiveWeaponSlot.Melee ? Config.MeleeDamage : UnarmedFallbackDamage;
@@ -565,6 +576,36 @@ namespace ZSE.Core.Simulation
             }
 
             CurrentHp = Math.Min(Config.PlayerMaxHp, CurrentHp + amount);
+        }
+
+        private static float RegeneratePool(
+            float current,
+            float max,
+            float regenPerSecond,
+            float dt,
+            ref float delayRemaining)
+        {
+            float regenDt = dt;
+            if (delayRemaining > 0f)
+            {
+                if (regenDt <= delayRemaining)
+                {
+                    delayRemaining -= regenDt;
+                    regenDt = 0f;
+                }
+                else
+                {
+                    regenDt -= delayRemaining;
+                    delayRemaining = 0f;
+                }
+            }
+
+            if (regenDt > 0f && current < max)
+            {
+                return Math.Min(max, current + (regenPerSecond * regenDt));
+            }
+
+            return current;
         }
 
         private void CompleteReload()

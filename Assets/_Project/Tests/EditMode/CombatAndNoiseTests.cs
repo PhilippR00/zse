@@ -21,7 +21,8 @@ namespace ZSE.Tests.EditMode
             Assert.That(first.RangeMeters, Is.EqualTo(cfg.MeleeRangeMeters));
             Assert.That(first.EmittedNoise.SourceType, Is.EqualTo(NoiseSourceType.MeleeSwing));
             Assert.That(first.EmittedNoise.RadiusMeters, Is.EqualTo(cfg.MeleeNoiseRadiusMeters));
-            Assert.That(combat.CurrentStamina, Is.EqualTo(cfg.PlayerMaxStamina - cfg.MeleeStaminaCost).Within(0.01f));
+            Assert.That(combat.CurrentCombatStamina, Is.EqualTo(cfg.PlayerMaxCombatStamina - cfg.MeleeStaminaCost).Within(0.01f));
+            Assert.That(combat.CurrentMoveStamina, Is.EqualTo(cfg.PlayerMaxMoveStamina).Within(0.01f), "Melee must not drain movement stamina.");
 
             // Cooldown blocks immediate second swing
             AttackAttemptResult blocked = combat.TryAttack(new SimVector3(1f, 0f, 2f), bus);
@@ -79,7 +80,7 @@ namespace ZSE.Tests.EditMode
         }
 
         [Test]
-        public void Sprint_DrainsStamina_EmitsSprintNoise_AndRegeneratesAfterDelay()
+        public void Sprint_DrainsMoveStaminaOnly_LeavesCombatStaminaFull_AndRegeneratesAfterDelay()
         {
             var cfg = CombatAndNoiseConfig.Default();
             var combat = new PlayerCombatState(cfg);
@@ -87,18 +88,23 @@ namespace ZSE.Tests.EditMode
 
             bool sprinting = combat.Tick(1.0, isMoving: true, wantsSprint: true, new SimVector3(0, 0, 1), bus);
             Assert.That(sprinting, Is.True);
-            Assert.That(combat.CurrentStamina, Is.LessThan(cfg.PlayerMaxStamina));
+            Assert.That(combat.CurrentMoveStamina, Is.LessThan(cfg.PlayerMaxMoveStamina));
+            Assert.That(combat.CurrentCombatStamina, Is.EqualTo(cfg.PlayerMaxCombatStamina).Within(0.01f), "Sprinting must not drain combat stamina.");
             Assert.That(bus.TryGetLatest(out NoiseEvent latest), Is.True);
             Assert.That(latest.SourceType, Is.EqualTo(NoiseSourceType.FootstepSprint));
 
-            float staminaAfterSprint = combat.CurrentStamina;
-            // During regen delay, stamina should not increase yet
-            combat.Tick(cfg.StaminaRegenDelaySeconds * 0.5, isMoving: false, wantsSprint: false, SimVector3.Zero, bus);
-            Assert.That(combat.CurrentStamina, Is.EqualTo(staminaAfterSprint).Within(0.01f));
+            // Player can still swing melee even after exhausting movement stamina
+            AttackAttemptResult meleeAfterSprint = combat.TryAttack(SimVector3.Zero, bus);
+            Assert.That(meleeAfterSprint.Succeeded, Is.True);
 
-            // After delay expires, stamina regenerates
-            combat.Tick(cfg.StaminaRegenDelaySeconds + 1.0, isMoving: false, wantsSprint: false, SimVector3.Zero, bus);
-            Assert.That(combat.CurrentStamina, Is.GreaterThan(staminaAfterSprint));
+            float moveStaminaAfterSprint = combat.CurrentMoveStamina;
+            // During regen delay, movement stamina should not increase yet
+            combat.Tick(cfg.MoveStaminaRegenDelaySeconds * 0.5, isMoving: false, wantsSprint: false, SimVector3.Zero, bus);
+            Assert.That(combat.CurrentMoveStamina, Is.EqualTo(moveStaminaAfterSprint).Within(0.01f));
+
+            // After delay expires, movement stamina regenerates
+            combat.Tick(cfg.MoveStaminaRegenDelaySeconds + 1.0, isMoving: false, wantsSprint: false, SimVector3.Zero, bus);
+            Assert.That(combat.CurrentMoveStamina, Is.GreaterThan(moveStaminaAfterSprint));
         }
 
         [Test]

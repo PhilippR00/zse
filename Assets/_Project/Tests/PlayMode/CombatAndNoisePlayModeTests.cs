@@ -62,7 +62,8 @@ namespace ZSE.Tests.PlayMode
             player.ClearSimulatedInput();
             float movedMeters = Vector3.Distance(startPos, player.transform.position);
             Assert.That(movedMeters, Is.GreaterThan(0.25f), "Player capsule did not move under simulated WASD input.");
-            Assert.That(combat.CombatState.CurrentStamina, Is.LessThan(combat.CombatState.MaxStamina), "Sprinting should consume stamina.");
+            Assert.That(combat.CombatState.CurrentMoveStamina, Is.LessThan(combat.CombatState.MaxMoveStamina), "Sprinting should consume movement stamina.");
+            Assert.That(combat.CombatState.CurrentCombatStamina, Is.EqualTo(combat.CombatState.MaxCombatStamina).Within(0.01f), "Sprinting must leave combat stamina untouched.");
 
             // 1b) Verify orbiting mouse-look updates character yaw & camera rig pitch
             float yawBefore = player.CurrentYawDegrees;

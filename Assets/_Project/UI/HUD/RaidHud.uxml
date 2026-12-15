@@ -65,11 +65,21 @@
 
                 <ui:VisualElement class="bar-group">
                     <ui:VisualElement class="bar-label-row">
-                        <ui:Label text="STAMINA" class="hud-caption" />
-                        <ui:Label name="stamina-value" text="100%" class="hud-stat-value" />
+                        <ui:Label text="LAUF-STAMINA" class="hud-caption" />
+                        <ui:Label name="move-stamina-value" text="100%" class="hud-stat-value" />
                     </ui:VisualElement>
-                    <ui:VisualElement name="stamina-bar-track" class="bar-track">
-                        <ui:VisualElement name="stamina-bar-fill" class="bar-fill bar-fill-stamina" />
+                    <ui:VisualElement name="move-stamina-bar-track" class="bar-track">
+                        <ui:VisualElement name="move-stamina-bar-fill" class="bar-fill bar-fill-stamina" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="bar-group">
+                    <ui:VisualElement class="bar-label-row">
+                        <ui:Label text="KAMPF-STAMINA" class="hud-caption" />
+                        <ui:Label name="combat-stamina-value" text="100%" class="hud-stat-value" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="combat-stamina-bar-track" class="bar-track">
+                        <ui:VisualElement name="combat-stamina-bar-fill" class="bar-fill bar-fill-combat-stamina" />
                     </ui:VisualElement>
                 </ui:VisualElement>
 
