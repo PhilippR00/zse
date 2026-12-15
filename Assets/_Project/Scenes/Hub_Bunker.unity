@@ -436,6 +436,8 @@ MonoBehaviour:
   iconFoodTexture: {fileID: 2800000, guid: 6bf348210de60d74abdbeef3faba5039, type: 3}
   iconWaterTexture: {fileID: 2800000, guid: 59c74ad517d3be7468992ee987fb7be1, type: 3}
   iconScrapTexture: {fileID: 2800000, guid: 2dafef889ec59d24fbcd670411c1380c, type: 3}
+  iconVehiclePartsTexture: {fileID: 2800000, guid: 6b68c8710f6aca946afe84685eb1d7a8, type: 3}
+  iconMedSuppliesTexture: {fileID: 2800000, guid: b7ccdb85b4f8a4f40b933a9d1ad0250b, type: 3}
 --- !u!1931382934 &383118020
 PanelRenderer:
   m_ObjectHideFlags: 0
@@ -1229,6 +1231,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: ZseGameApp
       objectReference: {fileID: 0}
+    - target: {fileID: 2589673457105431958, guid: ac2e82fefadeeab4e93f575c0659e818, type: 3}
+      propertyPath: _tradersConfigJson
+      value: 
+      objectReference: {fileID: 4900000, guid: f0d397e20aeaf2e43b023680a8b85b72, type: 3}
+    - target: {fileID: 2589673457105431958, guid: ac2e82fefadeeab4e93f575c0659e818, type: 3}
+      propertyPath: _bunkerAndCraftingConfigJson
+      value: 
+      objectReference: {fileID: 4900000, guid: 0ee7217414a28e84eb29349e85ee527a, type: 3}
     - target: {fileID: 6214524971357024733, guid: ac2e82fefadeeab4e93f575c0659e818, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0

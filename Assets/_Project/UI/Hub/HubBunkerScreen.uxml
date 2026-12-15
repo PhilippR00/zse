@@ -161,7 +161,7 @@
                         <!-- Bottom Map Telemetry Strip -->
                         <ui:VisualElement class="map-bottom-strip">
                             <ui:Label text="WEST-KORRIDOR: FUSSWEG AB BUNKER 04 (SEKTOR 01–03)" class="map-strip-item" />
-                            <ui:Label text="OST-SPERRZONE: EINSATZFAHRZEUG AUS GARAGE ERFORDERLICH (SEKTOR 04–06)" class="map-strip-item map-strip-warn" />
+                            <ui:Label name="map-east-strip" text="OST-SPERRZONE: EINSATZFAHRZEUG AUS GARAGE ERFORDERLICH (SEKTOR 04–06)" class="map-strip-item map-strip-warn" />
                         </ui:VisualElement>
                     </ui:VisualElement>
 
@@ -466,115 +466,136 @@
                 </ui:VisualElement>
 
                 <!-- =========================================================== -->
-                <!-- TAB 3: BUNKER (6 Civil-Defense Stations & Vehicle Unlock)   -->
+                <!-- TAB 3: BUNKER (Interactive Core Stations & Vehicle Unlock)  -->
                 <!-- =========================================================== -->
                 <ui:VisualElement name="view-bunker" class="tab-view view-padded hidden">
                     <ui:VisualElement class="full-glass-container glass-panel">
-                        <ui:VisualElement class="panel-header-row">
+                        <ui:VisualElement class="panel-header-row compact-header">
                             <ui:VisualElement class="panel-title-stack">
                                 <ui:Label text="ZIVILSCHUTZ-BUNKER 04 // INFRASTRUKTUR" class="panel-eyebrow" />
                                 <ui:Label text="BUNKER-AUSBAU &amp; FUHRPARK" class="panel-heading" />
                             </ui:VisualElement>
                             <ui:VisualElement class="header-pill-group">
+                                <ui:Label name="bunker-player-level-pill" text="SPIELER ST. 1 (0 XP)" class="micro-pill" />
                                 <ui:Label name="bunker-active-count" text="2 / 6 STATIONEN AKTIV" class="micro-pill micro-pill-amber" />
                                 <ui:Label name="bunker-vehicle-pill" text="FUHRPARK: KEIN FAHRZEUG" class="micro-pill micro-pill-danger micro-pill-last" />
                             </ui:VisualElement>
                         </ui:VisualElement>
 
-                        <ui:VisualElement class="card-grid-row">
+                        <ui:VisualElement name="bunker-feedback-banner" class="econ-feedback-banner">
+                            <ui:Label name="bunker-feedback-text" text="Baue Stationen über Spieler-Stufe (XP) ODER Material + Credits auf Stufe 1–3 aus." class="econ-feedback-text" />
+                        </ui:VisualElement>
+
+                        <!-- Row 1: 3 Interactive Core Stations (Werkbank, Sanitätsstation, Garage) -->
+                        <ui:VisualElement class="card-grid-row bunker-core-row">
                             <!-- 1. Werkbank -->
                             <ui:VisualElement name="bunker-card-workbench" class="module-card module-card-active">
-                                <ui:VisualElement class="module-card-top">
-                                    <ui:Label text="WERKBANK" class="module-title" />
-                                    <ui:Label name="bunker-workbench-level" text="STUFE 1 · AKTIV" class="status-pill pill-ready" />
+                                <ui:VisualElement>
+                                    <ui:VisualElement class="module-card-top">
+                                        <ui:Label text="WERKBANK" class="module-title" />
+                                        <ui:Label name="bunker-workbench-level" text="STUFE 1 / 3" class="status-pill pill-ready" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement name="bunker-workbench-bars" class="level-bars">
+                                        <ui:VisualElement class="level-seg level-seg-on" />
+                                        <ui:VisualElement class="level-seg" />
+                                        <ui:VisualElement class="level-seg level-seg-last" />
+                                    </ui:VisualElement>
+                                    <ui:Label name="bunker-workbench-bonus" text="Aktiv: 9mm-Handladung (×12). Höhere Stufen schalten Großmunition, KFZ-Teile &amp; 9mm-Pistolen-Bau frei." class="module-desc module-desc-compact" />
                                 </ui:VisualElement>
-                                <ui:VisualElement name="bunker-workbench-bars" class="level-bars">
-                                    <ui:VisualElement class="level-seg level-seg-on" />
-                                    <ui:VisualElement class="level-seg" />
-                                    <ui:VisualElement class="level-seg level-seg-last" />
+                                <ui:VisualElement class="station-upgrade-footer">
+                                    <ui:Label name="bunker-workbench-req" text="NÄCHSTE STUFE: ST. 2 ODER 2× Schrott + 1× Elektronik + 250 CR" class="module-meta station-req-text" />
+                                    <ui:Button name="bunker-upgrade-workbench-btn" text="AUSBAUEN AUF ST. 2" class="secondary-button station-upgrade-btn" />
                                 </ui:VisualElement>
-                                <ui:Label text="Basis-Waffenwartung, Munitions-Handladung und Vorbereitung von Einsatz-Loadouts. Stufe 2 schaltet Bogen- &amp; Mod-Crafting frei." class="module-desc" />
-                                <ui:Label text="EFFEKT: CRAFTING STUFE 1 · WAFFENPFLEGE" class="module-meta" />
                             </ui:VisualElement>
 
                             <!-- 2. Sanitätsstation & Quarantäne-Schleuse -->
                             <ui:VisualElement name="bunker-card-medbay" class="module-card module-card-active">
-                                <ui:VisualElement class="module-card-top">
-                                    <ui:Label text="SANITÄTSSTATION &amp; SCHLEUSE" class="module-title" />
-                                    <ui:Label name="bunker-medbay-level" text="STUFE 1 · AKTIV" class="status-pill pill-ready" />
+                                <ui:VisualElement>
+                                    <ui:VisualElement class="module-card-top">
+                                        <ui:Label text="SANITÄTSSTATION" class="module-title" />
+                                        <ui:Label name="bunker-medbay-level" text="STUFE 1 / 3" class="status-pill pill-ready" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement name="bunker-medbay-bars" class="level-bars">
+                                        <ui:VisualElement class="level-seg level-seg-on" />
+                                        <ui:VisualElement class="level-seg" />
+                                        <ui:VisualElement class="level-seg level-seg-last" />
+                                    </ui:VisualElement>
+                                    <ui:Label name="bunker-medbay-bonus" text="Behandlungskosten: 200 CR (St. 2: 140 CR · St. 3: 90 CR). Schaltet Medkit- &amp; Gegenmittel-Synthese frei." class="module-desc module-desc-compact" />
+                                    <ui:VisualElement class="medbay-action-row">
+                                        <ui:Label name="bunker-medbay-status" text="STATUS: SAUBER · KEINE INFEKTION" class="module-meta" />
+                                        <ui:Button name="bunker-medbay-treat-button" text="BEHANDELN (200 CR)" class="danger-button medbay-treat-btn hidden" />
+                                    </ui:VisualElement>
                                 </ui:VisualElement>
-                                <ui:VisualElement name="bunker-medbay-bars" class="level-bars">
-                                    <ui:VisualElement class="level-seg level-seg-on" />
-                                    <ui:VisualElement class="level-seg" />
-                                    <ui:VisualElement class="level-seg level-seg-last" />
-                                </ui:VisualElement>
-                                <ui:Label text="Dekontamination nach infizierter Rückkehr aus Sperrzonen. Verhindert Zombifizierung und stellt volle Einsatzbereitschaft her." class="module-desc" />
-                                <ui:VisualElement class="medbay-action-row">
-                                    <ui:Label name="bunker-medbay-status" text="STATUS: SAUBER · KEINE INFEKTION" class="module-meta" />
-                                    <ui:Button name="bunker-medbay-treat-button" text="BEHANDELN (200 CR)" class="danger-button medbay-treat-btn hidden" />
+                                <ui:VisualElement class="station-upgrade-footer">
+                                    <ui:Label name="bunker-medbay-req" text="NÄCHSTE STUFE: ST. 2 ODER 2× Med-Chem + 1× Elektronik + 260 CR" class="module-meta station-req-text" />
+                                    <ui:Button name="bunker-upgrade-medbay-btn" text="AUSBAUEN AUF ST. 2" class="secondary-button station-upgrade-btn" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
 
-                            <!-- 3. Garage & Fuhrpark (Vehicle Progression Key!) -->
+                            <!-- 3. Garage & Fuhrpark -->
                             <ui:VisualElement name="bunker-card-garage" class="module-card module-card-highlight module-card-last">
-                                <ui:VisualElement class="module-card-top">
-                                    <ui:Label text="GARAGE &amp; FUHRPARK" class="module-title" />
-                                    <ui:Label name="bunker-garage-level" text="STUFE 0 · GESPERRT" class="status-pill pill-vehicle" />
+                                <ui:VisualElement>
+                                    <ui:VisualElement class="module-card-top">
+                                        <ui:Label text="GARAGE &amp; FUHRPARK" class="module-title" />
+                                        <ui:Label name="bunker-garage-level" text="STUFE 0 / 3" class="status-pill pill-vehicle" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement name="bunker-garage-bars" class="level-bars">
+                                        <ui:VisualElement class="level-seg" />
+                                        <ui:VisualElement class="level-seg" />
+                                        <ui:VisualElement class="level-seg level-seg-last" />
+                                    </ui:VisualElement>
+                                    <ui:Label name="bunker-garage-bonus" text="Schaltet ab Stufe 1 die Fahrzeug-Montage frei, um äußere Sperrzonen (Sektoren 04–06) zu erreichen." class="module-desc module-desc-compact" />
                                 </ui:VisualElement>
-                                <ui:VisualElement name="bunker-garage-bars" class="level-bars">
-                                    <ui:VisualElement class="level-seg" />
-                                    <ui:VisualElement class="level-seg" />
-                                    <ui:VisualElement class="level-seg level-seg-last" />
+                                <ui:VisualElement class="station-upgrade-footer">
+                                    <ui:Label name="bunker-garage-req" text="AUSBAU ST. 1: ST. 2 ODER 2× Schrott + 1× Elektronik + 220 CR" class="module-meta module-meta-amber station-req-text" />
+                                    <ui:Button name="bunker-upgrade-garage-btn" text="GARAGE AUSBAUEN (ST. 1)" class="secondary-button station-upgrade-btn" />
                                 </ui:VisualElement>
-                                <ui:Label text="Instandsetzung eines geländegängigen Einsatzfahrzeugs. Zwingend erforderlich für die äußeren Sperrzonen jenseits des Flusses (Sektoren 04 Klinik, 05 Güterbahnhof, 06 Chemiepark)." class="module-desc" />
-                                <ui:Label name="bunker-garage-req" text="FREISCHALTKETTE: MOTORBLOCK + BATTERIE + 1.200 CR (SPRINT 3)" class="module-meta module-meta-amber" />
                             </ui:VisualElement>
                         </ui:VisualElement>
 
-                        <ui:VisualElement class="card-grid-row card-grid-row-last">
-                            <!-- 4. Notstrom-Generator -->
-                            <ui:VisualElement name="bunker-card-generator" class="module-card">
+                        <!-- Row 2: Dedicated Vehicle Assembly Panel (Left 60%) + Future Stations (Right 40%) -->
+                        <ui:VisualElement class="bunker-bottom-split">
+                            <ui:VisualElement name="bunker-vehicle-panel" class="vehicle-assembly-panel">
                                 <ui:VisualElement class="module-card-top">
-                                    <ui:Label text="NOTSTROM-GENERATOR" class="module-title" />
-                                    <ui:Label text="STUFE 0 · VORBEREITET" class="status-pill pill-upcoming" />
+                                    <ui:VisualElement class="panel-title-stack">
+                                        <ui:Label text="GARAGE // EINSATZFAHRZEUG-MONTAGE" class="panel-eyebrow" />
+                                        <ui:Label name="bunker-vehicle-title" text="GELÄNDEWAGEN · ZIVILSCHUTZ-PRITSCHE" class="module-title" />
+                                    </ui:VisualElement>
+                                    <ui:Label name="bunker-vehicle-status-pill" text="GESPERRT" class="status-pill pill-vehicle" />
                                 </ui:VisualElement>
-                                <ui:VisualElement class="level-bars">
-                                    <ui:VisualElement class="level-seg" />
-                                    <ui:VisualElement class="level-seg" />
-                                    <ui:VisualElement class="level-seg level-seg-last" />
+                                <ui:VisualElement class="vehicle-body-row">
+                                    <ui:VisualElement name="bunker-vehicle-icon" class="vehicle-parts-icon" />
+                                    <ui:VisualElement class="vehicle-body-copy">
+                                        <ui:Label name="bunker-vehicle-desc" text="Hebt im Tab EINSATZ die Fahrzeug-Sperre für die äußeren Sperrzonen (Sektor 04 Klinik, Sektor 05 Bahnhof, Sektor 06 Chemiepark) dauerhaft auf." class="module-desc module-desc-compact" />
+                                        <ui:VisualElement name="bunker-vehicle-reqs-list" class="vehicle-reqs-row" />
+                                    </ui:VisualElement>
+                                    <ui:Button name="bunker-unlock-vehicle-btn" text="FAHRZEUG FREISCHALTEN" class="primary-button vehicle-unlock-btn" />
                                 </ui:VisualElement>
-                                <ui:Label text="Diesel-Aggregat für durchgehende Bunker-Energie. Beschleunigt Werkbank-Synthese und lädt Taschenlampen-Akkus kostenlos." class="module-desc" />
-                                <ui:Label text="BENÖTIGT: 2× ELEKTRONIK · KRAFTSTOFFKANISTER (SPRINT 3)" class="module-meta" />
                             </ui:VisualElement>
 
-                            <!-- 5. Vorratslager -->
-                            <ui:VisualElement name="bunker-card-storage" class="module-card">
-                                <ui:VisualElement class="module-card-top">
-                                    <ui:Label text="VORRATSLAGER" class="module-title" />
-                                    <ui:Label text="STUFE 0 · VORBEREITET" class="status-pill pill-upcoming" />
+                            <ui:VisualElement class="bunker-future-col">
+                                <ui:Label text="GEPLANTE AUSBAUSTUFEN (SPRINT 3.5+)" class="section-eyebrow future-heading" />
+                                <ui:VisualElement name="bunker-card-generator" class="future-station-row">
+                                    <ui:VisualElement class="future-station-copy">
+                                        <ui:Label text="NOTSTROM-GENERATOR" class="future-station-title" />
+                                        <ui:Label text="Kostenlose Akku-Ladung &amp; Werkbank-Effizienz" class="future-station-sub" />
+                                    </ui:VisualElement>
+                                    <ui:Label text="VORBEREITET" class="status-pill pill-upcoming status-pill-last" />
                                 </ui:VisualElement>
-                                <ui:VisualElement class="level-bars">
-                                    <ui:VisualElement class="level-seg" />
-                                    <ui:VisualElement class="level-seg" />
-                                    <ui:VisualElement class="level-seg level-seg-last" />
+                                <ui:VisualElement name="bunker-card-storage" class="future-station-row">
+                                    <ui:VisualElement class="future-station-copy">
+                                        <ui:Label text="VORRATSLAGER" class="future-station-title" />
+                                        <ui:Label text="+40 Stash-Zellen &amp; Crew-Rationslager" class="future-station-sub" />
+                                    </ui:VisualElement>
+                                    <ui:Label text="VORBEREITET" class="status-pill pill-upcoming status-pill-last" />
                                 </ui:VisualElement>
-                                <ui:Label text="Erweitert das Stash-Tetris-Raster um +40 Zellen je Ausbaustufe und lagert Rationen für die rekrutierte Bunker-Crew." class="module-desc" />
-                                <ui:Label text="EFFEKT: +40 STASH-ZELLEN · CREW-VERSORGUNG (SPRINT 3)" class="module-meta" />
-                            </ui:VisualElement>
-
-                            <!-- 6. Funkstation -->
-                            <ui:VisualElement name="bunker-card-comms" class="module-card module-card-last">
-                                <ui:VisualElement class="module-card-top">
-                                    <ui:Label text="FUNKSTATION" class="module-title" />
-                                    <ui:Label text="STUFE 0 · VORBEREITET" class="status-pill pill-upcoming" />
+                                <ui:VisualElement name="bunker-card-comms" class="future-station-row future-station-row-last">
+                                    <ui:VisualElement class="future-station-copy">
+                                        <ui:Label text="FUNKSTATION" class="future-station-title" />
+                                        <ui:Label text="Fraktions-Kontrakte &amp; Crew-Rekrutierung" class="future-station-sub" />
+                                    </ui:VisualElement>
+                                    <ui:Label text="VORBEREITET" class="status-pill pill-upcoming status-pill-last" />
                                 </ui:VisualElement>
-                                <ui:VisualElement class="level-bars">
-                                    <ui:VisualElement class="level-seg" />
-                                    <ui:VisualElement class="level-seg" />
-                                    <ui:VisualElement class="level-seg level-seg-last" />
-                                </ui:VisualElement>
-                                <ui:Label text="Kurzwellen-Empfänger für Händler-Funksprüche, Fraktions-Kontrakte, Nacht-Wetterdaten und Rekrutierung neuer Überlebender." class="module-desc" />
-                                <ui:Label text="EFFEKT: KONTRAKTE &amp; CREW-REKRUTIERUNG (SPRINT 3)" class="module-meta" />
                             </ui:VisualElement>
                         </ui:VisualElement>
                     </ui:VisualElement>
@@ -655,179 +676,165 @@
                 </ui:VisualElement>
 
                 <!-- =========================================================== -->
-                <!-- TAB 5: HÄNDLER (3 Nano-Banana Portraits + Contracts)        -->
+                <!-- TAB 5: HÄNDLER (Interactive Buy/Sell + Reputation 1-3)      -->
                 <!-- =========================================================== -->
                 <ui:VisualElement name="view-traders" class="tab-view view-padded hidden">
                     <ui:VisualElement class="full-glass-container glass-panel">
-                        <ui:VisualElement class="panel-header-row">
+                        <ui:VisualElement class="panel-header-row compact-header">
                             <ui:VisualElement class="panel-title-stack">
                                 <ui:Label text="FRAKTIONEN &amp; HANDELSKONTAKTE" class="panel-eyebrow" />
-                                <ui:Label text="HÄNDLER &amp; KONTRAKTE" class="panel-heading" />
+                                <ui:Label text="HÄNDLER · KAUF, VERKAUF &amp; REPUTATION" class="panel-heading" />
                             </ui:VisualElement>
-                            <ui:Label text="SPRINT-3-HANDELSSYSTEM VORBEREITET" class="micro-pill micro-pill-amber" />
+                            <ui:VisualElement class="header-pill-group">
+                                <ui:Label name="trader-credits-pill" text="GUTHABEN: 450 CR" class="micro-pill micro-pill-amber" />
+                                <ui:Label name="trader-stash-cells-pill" text="STASH FREI: 100 / 120" class="micro-pill micro-pill-moss micro-pill-last" />
+                            </ui:VisualElement>
                         </ui:VisualElement>
 
-                        <!-- 3 Trader Portrait Cards -->
-                        <ui:VisualElement class="traders-row">
+                        <!-- 3 Interactive Trader Selector Cards -->
+                        <ui:VisualElement class="traders-row traders-row-compact">
                             <!-- Trader 1: Medic -->
-                            <ui:VisualElement class="trader-card">
-                                <ui:VisualElement class="trader-top">
-                                    <ui:VisualElement name="trader-portrait-medic" class="trader-portrait">
-                                        <ui:Label name="trader-portrait-medic-fallback" text="MED" class="portrait-fallback" />
+                            <ui:Button name="trader-select-trader_medic" class="trader-card trader-card-btn trader-card-selected">
+                                <ui:VisualElement class="trader-top trader-top-compact" picking-mode="Ignore">
+                                    <ui:VisualElement name="trader-portrait-medic" class="trader-portrait trader-portrait-compact" picking-mode="Ignore">
+                                        <ui:Label name="trader-portrait-medic-fallback" text="MED" class="portrait-fallback" picking-mode="Ignore" />
                                     </ui:VisualElement>
-                                    <ui:VisualElement class="trader-identity">
-                                        <ui:Label text="ZIVIL-SANITÄTSDIENST" class="trader-faction" />
-                                        <ui:Label text="Dr. Elena Weber" class="trader-name" />
-                                        <ui:Label text="Gegenmittel · Feldmedizin · Dekontamination" class="trader-spec" />
+                                    <ui:VisualElement class="trader-identity" picking-mode="Ignore">
+                                        <ui:Label name="trader-faction-trader_medic" text="ZIVIL-SANITÄTSDIENST" class="trader-faction" picking-mode="Ignore" />
+                                        <ui:Label name="trader-name-trader_medic" text="Dr. Mara Lindner" class="trader-name trader-name-compact" picking-mode="Ignore" />
+                                        <ui:Label name="trader-spec-trader_medic" text="Gegenmittel · Feldmedizin · Proviant" class="trader-spec" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
-                                <ui:VisualElement class="rep-row">
-                                    <ui:Label text="REPUTATION · STUFE 1 (NEUTRAL)" class="micro-label" />
-                                    <ui:Label text="15 / 100" class="rep-value" />
+                                <ui:VisualElement class="rep-row" picking-mode="Ignore">
+                                    <ui:Label name="trader-rep-label-trader_medic" text="RUF STUFE 1 (NEUTRAL)" class="micro-label" picking-mode="Ignore" />
+                                    <ui:Label name="trader-rep-value-trader_medic" text="0 / 350 CR" class="rep-value" picking-mode="Ignore" />
                                 </ui:VisualElement>
-                                <ui:VisualElement class="progress-track">
-                                    <ui:VisualElement class="progress-fill progress-fill-moss rep-fill-15" />
+                                <ui:VisualElement class="progress-track" picking-mode="Ignore">
+                                    <ui:VisualElement name="trader-rep-fill-trader_medic" class="progress-fill progress-fill-moss" picking-mode="Ignore" />
                                 </ui:VisualElement>
-                            </ui:VisualElement>
+                            </ui:Button>
 
                             <!-- Trader 2: Tech -->
-                            <ui:VisualElement class="trader-card">
-                                <ui:VisualElement class="trader-top">
-                                    <ui:VisualElement name="trader-portrait-tech" class="trader-portrait">
-                                        <ui:Label name="trader-portrait-tech-fallback" text="TECH" class="portrait-fallback" />
+                            <ui:Button name="trader-select-trader_tech" class="trader-card trader-card-btn">
+                                <ui:VisualElement class="trader-top trader-top-compact" picking-mode="Ignore">
+                                    <ui:VisualElement name="trader-portrait-tech" class="trader-portrait trader-portrait-compact" picking-mode="Ignore">
+                                        <ui:Label name="trader-portrait-tech-fallback" text="TECH" class="portrait-fallback" picking-mode="Ignore" />
                                     </ui:VisualElement>
-                                    <ui:VisualElement class="trader-identity">
-                                        <ui:Label text="FREIE WERKSTÄTTEN" class="trader-faction" />
-                                        <ui:Label text="Marek Kowalski" class="trader-name" />
-                                        <ui:Label text="Waffen · 9mm Munition · Fahrzeug-Teile" class="trader-spec" />
+                                    <ui:VisualElement class="trader-identity" picking-mode="Ignore">
+                                        <ui:Label name="trader-faction-trader_tech" text="FREIE WERKSTÄTTEN" class="trader-faction" picking-mode="Ignore" />
+                                        <ui:Label name="trader-name-trader_tech" text="Tarek Novak" class="trader-name trader-name-compact" picking-mode="Ignore" />
+                                        <ui:Label name="trader-spec-trader_tech" text="Technik · Ersatzteile · Fahrzeug-Komponenten" class="trader-spec" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
-                                <ui:VisualElement class="rep-row">
-                                    <ui:Label text="REPUTATION · STUFE 1 (NEUTRAL)" class="micro-label" />
-                                    <ui:Label text="10 / 100" class="rep-value" />
+                                <ui:VisualElement class="rep-row" picking-mode="Ignore">
+                                    <ui:Label name="trader-rep-label-trader_tech" text="RUF STUFE 1 (NEUTRAL)" class="micro-label" picking-mode="Ignore" />
+                                    <ui:Label name="trader-rep-value-trader_tech" text="0 / 400 CR" class="rep-value" picking-mode="Ignore" />
                                 </ui:VisualElement>
-                                <ui:VisualElement class="progress-track">
-                                    <ui:VisualElement class="progress-fill progress-fill-amber rep-fill-10" />
+                                <ui:VisualElement class="progress-track" picking-mode="Ignore">
+                                    <ui:VisualElement name="trader-rep-fill-trader_tech" class="progress-fill progress-fill-amber" picking-mode="Ignore" />
                                 </ui:VisualElement>
-                            </ui:VisualElement>
+                            </ui:Button>
 
                             <!-- Trader 3: Quartermaster -->
-                            <ui:VisualElement class="trader-card trader-card-last">
-                                <ui:VisualElement class="trader-top">
-                                    <ui:VisualElement name="trader-portrait-quartermaster" class="trader-portrait">
-                                        <ui:Label name="trader-portrait-quartermaster-fallback" text="QM" class="portrait-fallback" />
+                            <ui:Button name="trader-select-trader_quartermaster" class="trader-card trader-card-btn trader-card-last">
+                                <ui:VisualElement class="trader-top trader-top-compact" picking-mode="Ignore">
+                                    <ui:VisualElement name="trader-portrait-quartermaster" class="trader-portrait trader-portrait-compact" picking-mode="Ignore">
+                                        <ui:Label name="trader-portrait-quartermaster-fallback" text="QM" class="portrait-fallback" picking-mode="Ignore" />
                                     </ui:VisualElement>
-                                    <ui:VisualElement class="trader-identity">
-                                        <ui:Label text="ZIVILSCHUTZ-KOMMANDO" class="trader-faction" />
-                                        <ui:Label text="Hauptmann Voss" class="trader-name" />
-                                        <ui:Label text="Schutzwesten · Rucksäcke · Einsatz-Kontrakte" class="trader-spec" />
+                                    <ui:VisualElement class="trader-identity" picking-mode="Ignore">
+                                        <ui:Label name="trader-faction-trader_quartermaster" text="ZIVILSCHUTZ-KOMMANDO" class="trader-faction" picking-mode="Ignore" />
+                                        <ui:Label name="trader-name-trader_quartermaster" text="Hagen Brandt" class="trader-name trader-name-compact" picking-mode="Ignore" />
+                                        <ui:Label name="trader-spec-trader_quartermaster" text="Waffen · 9mm Munition · Einsatz-Nachschub" class="trader-spec" picking-mode="Ignore" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
-                                <ui:VisualElement class="rep-row">
-                                    <ui:Label text="REPUTATION · STUFE 1 (NEUTRAL)" class="micro-label" />
-                                    <ui:Label text="20 / 100" class="rep-value" />
+                                <ui:VisualElement class="rep-row" picking-mode="Ignore">
+                                    <ui:Label name="trader-rep-label-trader_quartermaster" text="RUF STUFE 1 (NEUTRAL)" class="micro-label" picking-mode="Ignore" />
+                                    <ui:Label name="trader-rep-value-trader_quartermaster" text="0 / 400 CR" class="rep-value" picking-mode="Ignore" />
                                 </ui:VisualElement>
-                                <ui:VisualElement class="progress-track">
-                                    <ui:VisualElement class="progress-fill progress-fill-amber rep-fill-20" />
+                                <ui:VisualElement class="progress-track" picking-mode="Ignore">
+                                    <ui:VisualElement name="trader-rep-fill-trader_quartermaster" class="progress-fill progress-fill-amber" picking-mode="Ignore" />
                                 </ui:VisualElement>
-                            </ui:VisualElement>
+                            </ui:Button>
                         </ui:VisualElement>
 
-                        <!-- Contracts Preview -->
-                        <ui:Label text="VERFÜGBARE EINSATZ-KONTRAKTE (VORSCHAU · SPRINT 3)" class="section-eyebrow contracts-heading" />
-                        <ui:VisualElement class="contracts-row">
-                            <ui:VisualElement class="contract-card">
-                                <ui:VisualElement class="module-card-top">
-                                    <ui:Label text="APOTHEKEN-INVENTUR" class="contract-title" />
-                                    <ui:Label text="DR. WEBER" class="micro-pill" />
+                        <!-- Live Transaction Feedback Strip -->
+                        <ui:VisualElement name="trader-feedback-banner" class="econ-feedback-banner">
+                            <ui:Label name="trader-feedback-text" text="Händler wählen, Waren kaufen oder Bergungsgut aus dem Stash verkaufen. Handelsumsatz steigert Ruf-Stufe 1–3." class="econ-feedback-text" />
+                        </ui:VisualElement>
+
+                        <!-- Bottom 2-Column Buy / Sell Workspace -->
+                        <ui:VisualElement class="trade-workspace-row">
+                            <!-- Left: Trader Offers -->
+                            <ui:VisualElement class="trade-col-buy">
+                                <ui:VisualElement class="trade-col-header">
+                                    <ui:Label name="trader-offers-heading" text="SORTIMENT · DR. MARA LINDNER" class="section-eyebrow" />
+                                    <ui:Label name="trader-offers-rep-hint" text="ST. 2 &amp; 3 ÜBER HANDELSUMSATZ" class="micro-label" />
                                 </ui:VisualElement>
-                                <ui:Label text="Sichere 1× versiegeltes Gegenmittel aus der Linden-Apotheke in Sektor 01 und extrahiere lebend." class="contract-desc" />
-                                <ui:Label text="BELOHNUNG: +180 CR · +150 XP · +15 REP" class="contract-reward" />
+                                <ui:ScrollView name="trader-offers-scroll" class="trade-scroll">
+                                    <ui:VisualElement name="trader-offers-list" class="trade-list" />
+                                </ui:ScrollView>
                             </ui:VisualElement>
 
-                            <ui:VisualElement class="contract-card">
-                                <ui:VisualElement class="module-card-top">
-                                    <ui:Label text="STROM FÜR DEN BUNKER" class="contract-title" />
-                                    <ui:Label text="KOWALSKI" class="micro-pill" />
+                            <!-- Right: Player Stash Sell List -->
+                            <ui:VisualElement class="trade-col-sell">
+                                <ui:VisualElement class="trade-col-header">
+                                    <ui:Label text="AUS STASH VERKAUFEN" class="section-eyebrow" />
+                                    <ui:Label name="trader-sell-bonus-hint" text="BEVORZUGT: MEDIZIN &amp; PROVIANT" class="micro-label" />
                                 </ui:VisualElement>
-                                <ui:Label text="Bringe 2× Elektronik-Teile aus den Wohn- und Garagenblöcken zurück, um den Generator vorzubereiten." class="contract-desc" />
-                                <ui:Label text="BELOHNUNG: +240 CR · +200 XP · +15 REP" class="contract-reward" />
-                            </ui:VisualElement>
-
-                            <ui:VisualElement class="contract-card contract-card-last">
-                                <ui:VisualElement class="module-card-top">
-                                    <ui:Label text="PERIMETER-AUFKLÄRUNG" class="contract-title" />
-                                    <ui:Label text="HPTM. VOSS" class="micro-pill" />
-                                </ui:VisualElement>
-                                <ui:Label text="Absolviere einen Einsatz in Sektor 01 bei Quarantäne-Nacht mit aktivem Licht-Management." class="contract-desc" />
-                                <ui:Label text="BELOHNUNG: +300 CR · +250 XP · +20 REP" class="contract-reward" />
+                                <ui:ScrollView name="trader-sell-scroll" class="trade-scroll">
+                                    <ui:VisualElement name="trader-sell-list" class="trade-list" />
+                                </ui:ScrollView>
                             </ui:VisualElement>
                         </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
 
                 <!-- =========================================================== -->
-                <!-- TAB 6: CRAFTING (Workbench Recipes + Weapon Modding Preview)-->
+                <!-- TAB 6: CRAFTING (Interactive Recipes + Material Overview)   -->
                 <!-- =========================================================== -->
                 <ui:VisualElement name="view-crafting" class="tab-view view-padded hidden">
                     <ui:VisualElement class="split-two-col">
-                        <!-- Left: Recipes -->
-                        <ui:VisualElement class="split-col-52 glass-panel">
+                        <!-- Left (60%): Interactive Crafting Recipes -->
+                        <ui:VisualElement class="split-col-60 glass-panel">
                             <ui:VisualElement class="panel-header-row compact-header">
                                 <ui:VisualElement class="panel-title-stack">
-                                    <ui:Label text="WERKBANK STUFE 1 // HERSTELLUNG" class="panel-eyebrow" />
+                                    <ui:Label text="BUNKER-WERKSTATT // HERSTELLUNG" class="panel-eyebrow" />
                                     <ui:Label text="CRAFTING-REZEPTE" class="panel-heading" />
                                 </ui:VisualElement>
-                                <ui:Label text="SPRINT 3" class="micro-pill" />
-                            </ui:VisualElement>
-
-                            <ui:VisualElement class="recipe-list">
-                                <ui:VisualElement class="recipe-card">
-                                    <ui:VisualElement name="crafting-icon-antidote" class="recipe-icon" />
-                                    <ui:VisualElement class="recipe-copy">
-                                        <ui:Label text="Gegenmittel-Synthese (×1)" class="recipe-title" />
-                                        <ui:Label text="Zutaten: 2× Feldverband + 1× Elektronik-Teile · Benötigt Medbay St. 2" class="recipe-sub" />
-                                    </ui:VisualElement>
-                                    <ui:Label text="MEDBAY ST. 2" class="status-pill pill-upcoming" />
-                                </ui:VisualElement>
-
-                                <ui:VisualElement class="recipe-card">
-                                    <ui:VisualElement name="crafting-icon-ammo" class="recipe-icon" />
-                                    <ui:VisualElement class="recipe-copy">
-                                        <ui:Label text="9mm Handladung (×24 Schuss)" class="recipe-title" />
-                                        <ui:Label text="Zutaten: 2× Metallschrott + 1× Elektronik-Teile · Werkbank St. 1" class="recipe-sub" />
-                                    </ui:VisualElement>
-                                    <ui:Label text="WERKBANK ST. 1" class="status-pill pill-ready" />
-                                </ui:VisualElement>
-
-                                <ui:VisualElement class="recipe-card">
-                                    <ui:VisualElement name="crafting-icon-medkit" class="recipe-icon" />
-                                    <ui:VisualElement class="recipe-copy">
-                                        <ui:Label text="Rüstungs-Flickset &amp; Feldverband" class="recipe-title" />
-                                        <ui:Label text="Zutaten: 2× Metallschrott · Stellt Biss- &amp; Kugelschutz-Haltbarkeit wieder her" class="recipe-sub" />
-                                    </ui:VisualElement>
-                                    <ui:Label text="WERKBANK ST. 1" class="status-pill pill-ready" />
-                                </ui:VisualElement>
-
-                                <ui:VisualElement class="recipe-card recipe-card-last">
-                                    <ui:VisualElement name="crafting-icon-scrap" class="recipe-icon" />
-                                    <ui:VisualElement class="recipe-copy">
-                                        <ui:Label text="Improvisierter Jagdbogen &amp; 12 Pfeile" class="recipe-title" />
-                                        <ui:Label text="Zutaten: 3× Metallschrott + 1× Konserven-Tausch · Silent-Fernkampf" class="recipe-sub" />
-                                    </ui:VisualElement>
-                                    <ui:Label text="WERKBANK ST. 2" class="status-pill pill-upcoming" />
+                                <ui:VisualElement class="header-pill-group">
+                                    <ui:Label name="crafting-workbench-pill" text="WERKBANK ST. 1" class="micro-pill micro-pill-amber" />
+                                    <ui:Label name="crafting-medbay-pill" text="MEDBAY ST. 1" class="micro-pill micro-pill-moss" />
+                                    <ui:Label name="crafting-stash-cells-pill" text="FREI: 100/120" class="micro-pill micro-pill-last" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
+
+                            <ui:VisualElement name="crafting-feedback-banner" class="econ-feedback-banner">
+                                <ui:Label name="crafting-feedback-text" text="Stelle Munition, Medizin, Gegenmittel und Fahrzeugteile direkt in dein 2D-Stash-Raster her." class="econ-feedback-text" />
+                            </ui:VisualElement>
+
+                            <ui:ScrollView name="crafting-recipe-scroll" class="trade-scroll">
+                                <ui:VisualElement name="crafting-recipe-list" class="recipe-list" />
+                            </ui:ScrollView>
                         </ui:VisualElement>
 
-                        <!-- Right: Weapon Modding Preview -->
-                        <ui:VisualElement class="split-col-48 glass-panel">
+                        <!-- Right (40%): Materials Stock + Weapon Modding Preview -->
+                        <ui:VisualElement class="split-col-40 glass-panel">
                             <ui:VisualElement class="panel-header-row compact-header">
+                                <ui:VisualElement class="panel-title-stack">
+                                    <ui:Label text="LAGER-BESTAND // ROHSTOFFE" class="panel-eyebrow" />
+                                    <ui:Label text="CRAFTING-MATERIALIEN" class="panel-heading" />
+                                </ui:VisualElement>
+                                <ui:Label text="LIVE STASH" class="micro-pill micro-pill-moss" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement name="crafting-materials-summary" class="craft-materials-grid" />
+
+                            <ui:VisualElement class="panel-header-row compact-header modding-sub-header">
                                 <ui:VisualElement class="panel-title-stack">
                                     <ui:Label text="WAFFEN-KONFIGURATOR" class="panel-eyebrow" />
                                     <ui:Label text="9MM DIENSTPISTOLE" class="panel-heading" />
                                 </ui:VisualElement>
-                                <ui:Label text="MODDING-VORSCHAU" class="micro-pill micro-pill-amber" />
+                                <ui:Label text="VORSCHAU" class="micro-pill micro-pill-amber" />
                             </ui:VisualElement>
 
                             <ui:VisualElement class="modding-hero-box">
@@ -841,10 +848,6 @@
                                         <ui:Label text="LÄRMPEGEL (LAUT)" class="micro-label" />
                                         <ui:VisualElement class="progress-track mod-track"><ui:VisualElement class="progress-fill progress-fill-red w-82" /></ui:VisualElement>
                                     </ui:VisualElement>
-                                    <ui:VisualElement class="mod-stat-row">
-                                        <ui:Label text="HANDLING &amp; ZIELEN" class="micro-label" />
-                                        <ui:VisualElement class="progress-track mod-track"><ui:VisualElement class="progress-fill progress-fill-moss w-75" /></ui:VisualElement>
-                                    </ui:VisualElement>
                                     <ui:VisualElement class="mod-stat-row mod-stat-row-last">
                                         <ui:Label text="HALTBARKEIT" class="micro-label" />
                                         <ui:VisualElement class="progress-track mod-track"><ui:VisualElement class="progress-fill progress-fill-moss w-95" /></ui:VisualElement>
@@ -854,16 +857,12 @@
 
                             <ui:VisualElement class="mod-slots-list">
                                 <ui:VisualElement class="mod-slot-row">
-                                    <ui:Label text="MÜNDUNG / LAUF" class="mod-slot-label" />
-                                    <ui:Label text="Standard-Lauf → Schalldämpfer (-45% Lärm · Sprint 3)" class="mod-slot-val" />
-                                </ui:VisualElement>
-                                <ui:VisualElement class="mod-slot-row">
-                                    <ui:Label text="VISIERUNG" class="mod-slot-label" />
-                                    <ui:Label text="Tritium-Kimme &amp; Korn (Aktiv) → Mikro-Rotpunkt" class="mod-slot-val mod-slot-active" />
+                                    <ui:Label text="MÜNDUNG" class="mod-slot-label" />
+                                    <ui:Label text="Standard-Lauf → Schalldämpfer (Sprint 3.6)" class="mod-slot-val" />
                                 </ui:VisualElement>
                                 <ui:VisualElement class="mod-slot-row mod-slot-row-last">
-                                    <ui:Label text="MAGAZIN" class="mod-slot-label" />
-                                    <ui:Label text="12-Schuss Standard → 18-Schuss Erweitert" class="mod-slot-val" />
+                                    <ui:Label text="VISIERUNG" class="mod-slot-label" />
+                                    <ui:Label text="Tritium-Kimme &amp; Korn (Aktiv)" class="mod-slot-val mod-slot-active" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
                         </ui:VisualElement>

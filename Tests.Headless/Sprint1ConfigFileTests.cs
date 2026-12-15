@@ -31,7 +31,14 @@ namespace ZSE.Tests.Headless
             Assert.That(data, Is.Not.Null);
 
             var config = ItemsAndLoadoutsConfig.FromData(data);
-            Assert.That(config.ItemsById.Count, Is.EqualTo(9));
+            Assert.That(config.ItemsById.Count, Is.EqualTo(12));
+            Assert.That(config.TryGetItem("loot_scrap_metal", out ItemDefinition scrap), Is.True);
+            Assert.That(scrap.GridWidth, Is.EqualTo(1));
+            Assert.That(config.TryGetItem("loot_med_supplies", out ItemDefinition medSup), Is.True);
+            Assert.That(medSup.GridWidth, Is.EqualTo(1));
+            Assert.That(config.TryGetItem("loot_vehicle_parts", out ItemDefinition vehParts), Is.True);
+            Assert.That(vehParts.GridWidth, Is.EqualTo(2));
+            Assert.That(vehParts.GridHeight, Is.EqualTo(2));
             Assert.That(config.StartingCredits, Is.EqualTo(450));
             Assert.That(config.SecureContainerCapacity, Is.EqualTo(2));
             Assert.That(config.BackpackGridWidth, Is.EqualTo(6));
@@ -135,6 +142,65 @@ namespace ZSE.Tests.Headless
             Assert.That(config.QuietExtraction.EmitsAlarmNoise, Is.False);
             Assert.That(config.LoudExtraction.EmitsAlarmNoise, Is.True);
             Assert.That(config.LoudExtraction.AlarmNoiseRadiusMeters, Is.GreaterThanOrEqualTo(50f));
+        }
+
+        [Test]
+        public void TradersJson_DeserializesAndValidates()
+        {
+            string path = GetDataPath("traders.json");
+            Assert.That(File.Exists(path), Is.True, $"Missing config file at {path}");
+
+            string json = File.ReadAllText(path);
+            var data = JsonSerializer.Deserialize<TraderCatalogConfigData>(json, JsonOptions);
+            Assert.That(data, Is.Not.Null);
+
+            var config = TraderCatalogConfig.FromData(data);
+            var itemsCfg = ItemsAndLoadoutsConfig.Default();
+            Assert.That(config.Traders.Count, Is.EqualTo(3));
+            Assert.That(config.FindById("trader_medic"), Is.Not.Null);
+            Assert.That(config.FindById("trader_tech"), Is.Not.Null);
+            Assert.That(config.FindById("trader_quartermaster"), Is.Not.Null);
+
+            for (int t = 0; t < config.Traders.Count; t++)
+            {
+                TraderDefinition trader = config.Traders[t];
+                Assert.That(trader.Offers.Count, Is.GreaterThanOrEqualTo(5));
+                for (int o = 0; o < trader.Offers.Count; o++)
+                {
+                    Assert.That(itemsCfg.TryGetItem(trader.Offers[o].ItemId, out _), Is.True,
+                        $"Trader '{trader.TraderId}' offer '{trader.Offers[o].OfferId}' references unknown item '{trader.Offers[o].ItemId}'.");
+                }
+            }
+        }
+
+        [Test]
+        public void BunkerAndCraftingJson_DeserializesAndValidates()
+        {
+            string path = GetDataPath("bunker_and_crafting.json");
+            Assert.That(File.Exists(path), Is.True, $"Missing config file at {path}");
+
+            string json = File.ReadAllText(path);
+            var data = JsonSerializer.Deserialize<BunkerAndCraftingConfigData>(json, JsonOptions);
+            Assert.That(data, Is.Not.Null);
+
+            var config = BunkerAndCraftingConfig.FromData(data);
+            var itemsCfg = ItemsAndLoadoutsConfig.Default();
+            Assert.That(config.Stations.Count, Is.EqualTo(3));
+            Assert.That(config.GetHubTreatmentCostCredits(1), Is.EqualTo(200));
+            Assert.That(config.GetHubTreatmentCostCredits(2), Is.EqualTo(140));
+            Assert.That(config.GetHubTreatmentCostCredits(3), Is.EqualTo(90));
+            Assert.That(config.VehicleUnlock.RequiredGarageLevel, Is.EqualTo(1));
+            Assert.That(config.Recipes.Count, Is.GreaterThanOrEqualTo(6));
+
+            for (int r = 0; r < config.Recipes.Count; r++)
+            {
+                CraftingRecipeDefinition recipe = config.Recipes[r];
+                Assert.That(itemsCfg.TryGetItem(recipe.OutputItemId, out _), Is.True, $"Unknown recipe output '{recipe.OutputItemId}'.");
+                for (int i = 0; i < recipe.Ingredients.Count; i++)
+                {
+                    Assert.That(itemsCfg.TryGetItem(recipe.Ingredients[i].ItemId, out _), Is.True, $"Unknown recipe ingredient '{recipe.Ingredients[i].ItemId}'.");
+                }
+            }
         }
     }
 }

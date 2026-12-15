@@ -133,6 +133,11 @@ namespace ZSE.Game.Runtime
                 _uiController.ToggleTimeOfDayRequested += HandleToggleTimeOfDayRequested;
                 _uiController.HubTreatmentRequested += HandleHubTreatmentRequested;
                 _uiController.StartRaidRequested += HandleStartRaidRequested;
+                _uiController.TraderBuyRequested += HandleTraderBuyRequested;
+                _uiController.TraderSellRequested += HandleTraderSellRequested;
+                _uiController.BunkerStationUpgradeRequested += HandleBunkerStationUpgradeRequested;
+                _uiController.VehicleUnlockRequested += HandleVehicleUnlockRequested;
+                _uiController.CraftRecipeRequested += HandleCraftRecipeRequested;
             }
         }
 
@@ -179,6 +184,11 @@ namespace ZSE.Game.Runtime
                 _uiController.ToggleTimeOfDayRequested -= HandleToggleTimeOfDayRequested;
                 _uiController.HubTreatmentRequested -= HandleHubTreatmentRequested;
                 _uiController.StartRaidRequested -= HandleStartRaidRequested;
+                _uiController.TraderBuyRequested -= HandleTraderBuyRequested;
+                _uiController.TraderSellRequested -= HandleTraderSellRequested;
+                _uiController.BunkerStationUpgradeRequested -= HandleBunkerStationUpgradeRequested;
+                _uiController.VehicleUnlockRequested -= HandleVehicleUnlockRequested;
+                _uiController.CraftRecipeRequested -= HandleCraftRecipeRequested;
             }
         }
 
@@ -235,7 +245,13 @@ namespace ZSE.Game.Runtime
             _uiController.SetSelectedLoadout(_app.SelectedLoadout, notify: false);
             _uiController.SelectSector(_app.SelectedSectorId, notify: false);
             _uiController.SetTimeOfDayPreset(_app.SelectedTimeOfDay);
-            _uiController.ApplyState(_app.Catalog, _app.Session, _app.SectorCatalog, _app.HubTreatmentCostCredits);
+            _uiController.ApplyState(
+                _app.Catalog,
+                _app.Session,
+                _app.SectorCatalog,
+                _app.HubTreatmentCostCredits,
+                _app.TraderCatalog,
+                _app.BunkerConfig);
             _uiController.SetSaveStatusText(_app.LastSaveStatusMessage, isWarning: false);
 
             if (_survivorAppearance != null)
@@ -365,6 +381,76 @@ namespace ZSE.Game.Runtime
             if (!_app.TryPayHubTreatment() && _uiController != null)
             {
                 _uiController.SetSaveStatusText("NICHT GENUG CREDITS FÜR BEHANDLUNG", isWarning: true);
+            }
+        }
+
+        private void HandleTraderBuyRequested(string traderId, string offerId)
+        {
+            if (_app == null) return;
+            TradeTransactionResult result = _app.TryBuyFromTrader(traderId, offerId);
+            if (_uiController != null)
+            {
+                _uiController.SetTraderFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+        }
+
+        private void HandleTraderSellRequested(string traderId, string itemId, int quantity)
+        {
+            if (_app == null) return;
+            TradeTransactionResult result = _app.TrySellToTrader(traderId, itemId, quantity);
+            if (_uiController != null)
+            {
+                _uiController.SetTraderFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+        }
+
+        private void HandleBunkerStationUpgradeRequested(BunkerStationType stationType)
+        {
+            if (_app == null) return;
+            BunkerActionResult result = _app.TryUpgradeBunkerStation(stationType);
+            if (_uiController != null)
+            {
+                _uiController.SetBunkerFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+        }
+
+        private void HandleVehicleUnlockRequested()
+        {
+            if (_app == null) return;
+            BunkerActionResult result = _app.TryUnlockVehicle();
+            if (_uiController != null)
+            {
+                _uiController.SetBunkerFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+        }
+
+        private void HandleCraftRecipeRequested(string recipeId)
+        {
+            if (_app == null) return;
+            CraftExecutionResult result = _app.TryCraftRecipe(recipeId);
+            if (_uiController != null)
+            {
+                _uiController.SetCraftingFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
             }
         }
 

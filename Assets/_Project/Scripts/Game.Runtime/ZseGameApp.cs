@@ -22,6 +22,8 @@ namespace ZSE.Game.Runtime
         [SerializeField] private TextAsset _itemsAndLoadoutsJson;
         [SerializeField] private TextAsset _infectionConfigJson;
         [SerializeField] private TextAsset _sectorCatalogJson;
+        [SerializeField] private TextAsset _tradersConfigJson;
+        [SerializeField] private TextAsset _bunkerAndCraftingConfigJson;
         [SerializeField] private string _hubSceneName = DefaultHubSceneName;
         [SerializeField] private string _customSaveRootOverride = string.Empty;
 
@@ -33,6 +35,8 @@ namespace ZSE.Game.Runtime
         private ItemsAndLoadoutsConfig _itemsConfig;
         private InfectionConfig _infectionConfig;
         private SectorCatalogConfig _sectorCatalog;
+        private TraderCatalogConfig _traderCatalog;
+        private BunkerAndCraftingConfig _bunkerConfig;
         private HubRaidSession _session;
         private LoadoutSelection _selectedLoadout;
         private string _selectedSectorId = ProfileSaveRecord.DefaultSectorId;
@@ -44,12 +48,26 @@ namespace ZSE.Game.Runtime
         public ItemsAndLoadoutsConfig ItemsConfig => _itemsConfig;
         public InfectionConfig InfectionConfig => _infectionConfig;
         public SectorCatalogConfig SectorCatalog => _sectorCatalog;
+        public TraderCatalogConfig TraderCatalog => _traderCatalog;
+        public BunkerAndCraftingConfig BunkerConfig => _bunkerConfig;
         public HubRaidSession Session => _session;
         public LoadoutSelection SelectedLoadout => _selectedLoadout;
         public string SelectedSectorId => _selectedSectorId;
         public RaidTimeOfDayPreset SelectedTimeOfDay => _selectedTimeOfDay;
         public string HubSceneName => string.IsNullOrWhiteSpace(_hubSceneName) ? DefaultHubSceneName : _hubSceneName.Trim();
-        public int HubTreatmentCostCredits => _infectionConfig != null ? _infectionConfig.HubTreatmentCostCredits : 200;
+        public int HubTreatmentCostCredits
+        {
+            get
+            {
+                int fallback = _infectionConfig != null ? _infectionConfig.HubTreatmentCostCredits : 200;
+                int medbayLevel = _session != null && _session.Profile != null
+                    ? _session.Profile.BunkerMedbayLevel
+                    : (ActiveProfile != null ? ActiveProfile.BunkerMedbayLevel : 1);
+                return _bunkerConfig != null
+                    ? _bunkerConfig.GetHubTreatmentCostCredits(medbayLevel, fallback)
+                    : fallback;
+            }
+        }
 
         public bool HasPendingSceneRaid { get; private set; }
         public bool StartInHubOnNextLoad { get; private set; }
@@ -102,6 +120,8 @@ namespace ZSE.Game.Runtime
             _itemsConfig = JsonConfigLoader.LoadItemsAndLoadouts(_itemsAndLoadoutsJson);
             _infectionConfig = JsonConfigLoader.LoadInfection(_infectionConfigJson);
             _sectorCatalog = JsonConfigLoader.LoadSectorCatalog(_sectorCatalogJson);
+            _traderCatalog = JsonConfigLoader.LoadTraderCatalog(_tradersConfigJson);
+            _bunkerConfig = JsonConfigLoader.LoadBunkerAndCrafting(_bunkerAndCraftingConfigJson);
 
             _saveStore = string.IsNullOrWhiteSpace(_customSaveRootOverride)
                 ? new ProfileSaveStore()
@@ -144,6 +164,16 @@ namespace ZSE.Game.Runtime
             if (_sectorCatalog == null)
             {
                 _sectorCatalog = JsonConfigLoader.LoadSectorCatalog(_sectorCatalogJson);
+            }
+
+            if (_traderCatalog == null)
+            {
+                _traderCatalog = JsonConfigLoader.LoadTraderCatalog(_tradersConfigJson);
+            }
+
+            if (_bunkerConfig == null)
+            {
+                _bunkerConfig = JsonConfigLoader.LoadBunkerAndCrafting(_bunkerAndCraftingConfigJson);
             }
 
             if (_saveStore == null)
@@ -250,6 +280,124 @@ namespace ZSE.Game.Runtime
             SyncActiveProfileFromSessionAndSave("BEHANDLUNG GESPEICHERT");
             NotifyStateChanged();
             return true;
+        }
+
+        public TradeTransactionResult TryBuyFromTrader(string traderId, string offerId)
+        {
+            InitializeIfNeeded();
+            if (!IsAuthority || _session == null)
+            {
+                return new TradeTransactionResult(false, true, TradeFailureReason.InvalidProfile,
+                    traderId, string.Empty, 0, 0, 1, 1, "Handel nur als Host/Authority möglich.");
+            }
+
+            TradeTransactionResult result = TraderService.TryBuyOffer(
+                _session.Profile,
+                traderId,
+                offerId,
+                _traderCatalog,
+                _itemsConfig);
+
+            if (result.Succeeded)
+            {
+                SyncActiveProfileFromSessionAndSave(result.RepLeveledUp ? "RUF-AUFSTIEG GESPEICHERT" : "KAUF GESPEICHERT");
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public TradeTransactionResult TrySellToTrader(string traderId, string itemId, int quantity)
+        {
+            InitializeIfNeeded();
+            if (!IsAuthority || _session == null)
+            {
+                return new TradeTransactionResult(false, false, TradeFailureReason.InvalidProfile,
+                    traderId, itemId, 0, 0, 1, 1, "Handel nur als Host/Authority möglich.");
+            }
+
+            TradeTransactionResult result = TraderService.TrySellFromStash(
+                _session.Profile,
+                traderId,
+                itemId,
+                quantity,
+                _traderCatalog,
+                _itemsConfig);
+
+            if (result.Succeeded)
+            {
+                SyncActiveProfileFromSessionAndSave(result.RepLeveledUp ? "RUF-AUFSTIEG GESPEICHERT" : "VERKAUF GESPEICHERT");
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public BunkerActionResult TryUpgradeBunkerStation(
+            BunkerStationType stationType,
+            BunkerUpgradePath preferredPath = BunkerUpgradePath.Auto)
+        {
+            InitializeIfNeeded();
+            if (!IsAuthority || _session == null)
+            {
+                return new BunkerActionResult(false, "Ausbau nur als Host/Authority möglich.");
+            }
+
+            BunkerActionResult result = BunkerProgressionService.TryUpgradeStation(
+                _session.Profile,
+                stationType,
+                _bunkerConfig,
+                preferredPath);
+
+            if (result.Succeeded)
+            {
+                SyncActiveProfileFromSessionAndSave("BUNKER-AUSBAU GESPEICHERT");
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public BunkerActionResult TryUnlockVehicle()
+        {
+            InitializeIfNeeded();
+            if (!IsAuthority || _session == null)
+            {
+                return new BunkerActionResult(false, "Fahrzeug-Freischaltung nur als Host/Authority möglich.");
+            }
+
+            BunkerActionResult result = BunkerProgressionService.TryUnlockVehicle(_session.Profile, _bunkerConfig);
+            if (result.Succeeded)
+            {
+                SyncActiveProfileFromSessionAndSave("FAHRZEUG FREIGESCHALTET");
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public CraftExecutionResult TryCraftRecipe(string recipeId)
+        {
+            InitializeIfNeeded();
+            if (!IsAuthority || _session == null)
+            {
+                return new CraftExecutionResult(false, CraftFailureReason.InvalidProfile,
+                    recipeId, string.Empty, 0, "Herstellung nur als Host/Authority möglich.");
+            }
+
+            CraftExecutionResult result = CraftingSystem.TryCraft(
+                _session.Profile,
+                recipeId,
+                _bunkerConfig,
+                _itemsConfig);
+
+            if (result.Succeeded)
+            {
+                SyncActiveProfileFromSessionAndSave("CRAFTING GESPEICHERT");
+                NotifyStateChanged();
+            }
+
+            return result;
         }
 
         public SectorDefinition GetSelectedSector()

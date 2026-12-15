@@ -336,6 +336,7 @@ namespace ZSE.Core.Simulation
     public sealed class PlayerProfileState
     {
         private readonly ItemsAndLoadoutsConfig _config;
+        private readonly Dictionary<string, int> _traderVolumes = new Dictionary<string, int>(StringComparer.Ordinal);
 
         public int Credits { get; private set; }
         public int Xp { get; private set; }
@@ -348,6 +349,11 @@ namespace ZSE.Core.Simulation
         public int BackpackGridHeight { get; private set; }
         public int SecureGridWidth { get; private set; }
         public int SecureGridHeight { get; private set; }
+        public bool VehicleUnlocked { get; private set; }
+        public int BunkerWorkbenchLevel { get; private set; } = 1;
+        public int BunkerMedbayLevel { get; private set; } = 1;
+        public int BunkerGarageLevel { get; private set; } = 0;
+        public int CrewCount { get; private set; } = 1;
         public InventoryContainer Stash { get; }
         public InventoryGrid StashGrid { get; private set; }
 
@@ -381,6 +387,111 @@ namespace ZSE.Core.Simulation
 
             Stash.TryAdd(itemId, quantity);
             StashGrid.TryAutoAdd(itemId, quantity, _config);
+        }
+
+        /// <summary>
+        /// Atomically verifies 2D StashGrid space before adding to both StashGrid and legacy Stash container.
+        /// </summary>
+        public bool TryAddToStashAtomic(string itemId, int quantity)
+        {
+            if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
+            {
+                return false;
+            }
+
+            ReconcileStashGridWithLegacyContainer();
+            if (!StashGrid.CanAutoAdd(itemId, quantity, _config))
+            {
+                return false;
+            }
+
+            if (!StashGrid.TryAutoAdd(itemId, quantity, _config))
+            {
+                return false;
+            }
+
+            Stash.TryAdd(itemId, quantity);
+            return true;
+        }
+
+        public int GetBunkerStationLevel(BunkerStationType stationType)
+        {
+            return stationType switch
+            {
+                BunkerStationType.Workbench => BunkerWorkbenchLevel,
+                BunkerStationType.Medbay => BunkerMedbayLevel,
+                BunkerStationType.Garage => BunkerGarageLevel,
+                _ => 0
+            };
+        }
+
+        public void SetBunkerStationLevel(BunkerStationType stationType, int level)
+        {
+            switch (stationType)
+            {
+                case BunkerStationType.Workbench:
+                    BunkerWorkbenchLevel = Math.Clamp(level, 1, 3);
+                    break;
+                case BunkerStationType.Medbay:
+                    BunkerMedbayLevel = Math.Clamp(level, 1, 3);
+                    break;
+                case BunkerStationType.Garage:
+                    BunkerGarageLevel = Math.Clamp(level, 0, 3);
+                    break;
+            }
+        }
+
+        public void SetVehicleUnlocked(bool unlocked)
+        {
+            VehicleUnlocked = unlocked;
+        }
+
+        public int GetTraderVolume(string traderId)
+        {
+            if (string.IsNullOrWhiteSpace(traderId))
+            {
+                return 0;
+            }
+
+            return _traderVolumes.TryGetValue(traderId.Trim(), out int volume) ? Math.Max(0, volume) : 0;
+        }
+
+        public void AddTraderVolume(string traderId, int amount)
+        {
+            if (string.IsNullOrWhiteSpace(traderId) || amount <= 0)
+            {
+                return;
+            }
+
+            string key = traderId.Trim();
+            int current = GetTraderVolume(key);
+            long sum = (long)current + amount;
+            _traderVolumes[key] = sum > int.MaxValue ? int.MaxValue : (int)sum;
+        }
+
+        public void SetTraderVolume(string traderId, int amount)
+        {
+            if (string.IsNullOrWhiteSpace(traderId))
+            {
+                return;
+            }
+
+            _traderVolumes[traderId.Trim()] = Math.Max(0, amount);
+        }
+
+        public List<TraderProgressSaveData> ExportTraderProgress()
+        {
+            var list = new List<TraderProgressSaveData>(_traderVolumes.Count);
+            foreach (KeyValuePair<string, int> pair in _traderVolumes)
+            {
+                if (!string.IsNullOrWhiteSpace(pair.Key) && pair.Value > 0)
+                {
+                    list.Add(new TraderProgressSaveData(pair.Key, pair.Value));
+                }
+            }
+
+            list.Sort((a, b) => string.Compare(a.TraderId, b.TraderId, StringComparison.Ordinal));
+            return list;
         }
 
         public bool TryRemoveFromStash(string itemId, int quantity)
@@ -585,6 +696,25 @@ namespace ZSE.Core.Simulation
                 record.SecureGridHeight,
                 record.StashGridWidth,
                 record.StashGridHeight);
+
+            VehicleUnlocked = record.VehicleUnlocked;
+            BunkerWorkbenchLevel = Math.Clamp(record.BunkerWorkbenchLevel, 1, 3);
+            BunkerMedbayLevel = Math.Clamp(record.BunkerMedbayLevel, 1, 3);
+            BunkerGarageLevel = Math.Clamp(record.BunkerGarageLevel, 0, 3);
+            CrewCount = Math.Max(1, record.CrewCount);
+
+            _traderVolumes.Clear();
+            if (record.TraderReputation != null)
+            {
+                for (int i = 0; i < record.TraderReputation.Count; i++)
+                {
+                    TraderProgressSaveData entry = record.TraderReputation[i];
+                    if (!string.IsNullOrWhiteSpace(entry.TraderId) && entry.TradeVolumeCredits > 0)
+                    {
+                        _traderVolumes[entry.TraderId.Trim()] = entry.TradeVolumeCredits;
+                    }
+                }
+            }
         }
     }
 

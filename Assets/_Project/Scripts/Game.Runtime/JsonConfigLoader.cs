@@ -160,5 +160,43 @@ namespace ZSE.Game.Runtime
                 return SurvivalConfig.Default();
             }
         }
+
+        public static TraderCatalogConfig LoadTraderCatalog(TextAsset configAsset)
+        {
+            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
+            {
+                return TraderCatalogConfig.Default();
+            }
+
+            try
+            {
+                TraderCatalogConfigData data = JsonUtility.FromJson<TraderCatalogConfigData>(configAsset.text);
+                return data != null ? TraderCatalogConfig.FromData(data) : TraderCatalogConfig.Default();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to parse traders.json; using defaults. {ex.Message}");
+                return TraderCatalogConfig.Default();
+            }
+        }
+
+        public static BunkerAndCraftingConfig LoadBunkerAndCrafting(TextAsset configAsset)
+        {
+            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
+            {
+                return BunkerAndCraftingConfig.Default();
+            }
+
+            try
+            {
+                BunkerAndCraftingConfigData data = JsonUtility.FromJson<BunkerAndCraftingConfigData>(configAsset.text);
+                return data != null ? BunkerAndCraftingConfig.FromData(data) : BunkerAndCraftingConfig.Default();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to parse bunker_and_crafting.json; using defaults. {ex.Message}");
+                return BunkerAndCraftingConfig.Default();
+            }
+        }
     }
 }

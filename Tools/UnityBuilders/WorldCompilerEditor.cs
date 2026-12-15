@@ -2928,29 +2928,53 @@ public static class WorldCompilerEditor
             else
             {
                 int h = Math.Abs((label.GetHashCode() * 31) + floorIdx + Mathf.RoundToInt(localPos.x * 7f));
-                if (h % 2 == 0)
+                int medBucket = h % 3;
+                if (medBucket == 0)
                 {
                     itemId = "med_bandage";
                     qty = 2;
                 }
-                else
+                else if (medBucket == 1)
                 {
                     itemId = "loot_med_kit";
                     qty = 1;
+                }
+                else
+                {
+                    itemId = "loot_med_supplies";
+                    qty = 2;
                 }
             }
         }
         else if (kind == "LOOT_TECH")
         {
             prefabPath = $"{PrefabRoot}/Interactables/LootCrate_Tech.prefab";
-            itemId = "loot_electronics";
-            qty = 2;
+            bool isVehicleSpot = label.IndexOf("KFZ", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 label.IndexOf("Garage", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 label.IndexOf("Werkstatt", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 label.IndexOf("Fahrzeug", StringComparison.OrdinalIgnoreCase) >= 0;
+            int th = Math.Abs((label.GetHashCode() * 23) + floorIdx + Mathf.RoundToInt(localPos.x * 5f));
+            if (isVehicleSpot || th % 3 == 0)
+            {
+                itemId = "loot_vehicle_parts";
+                qty = 1;
+            }
+            else if (th % 3 == 1)
+            {
+                itemId = "loot_electronics";
+                qty = 2;
+            }
+            else
+            {
+                itemId = "loot_scrap_metal";
+                qty = 3;
+            }
         }
         else
         {
             prefabPath = $"{PrefabRoot}/Interactables/LootCrate_Supply.prefab";
             int h = Math.Abs((label.GetHashCode() * 17) + floorIdx + Mathf.RoundToInt(localPos.z * 11f));
-            int bucket = h % 4;
+            int bucket = h % 5;
             if (bucket == 0)
             {
                 itemId = "loot_water_bottle";
@@ -2966,10 +2990,15 @@ public static class WorldCompilerEditor
                 itemId = "med_bandage";
                 qty = 2;
             }
-            else
+            else if (bucket == 3)
             {
                 itemId = "ammo_9mm";
                 qty = 12;
+            }
+            else
+            {
+                itemId = "loot_scrap_metal";
+                qty = 3;
             }
         }
 

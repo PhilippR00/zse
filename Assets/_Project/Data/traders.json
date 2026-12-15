@@ -1,0 +1,194 @@
+{
+  "traders": [
+    {
+      "traderId": "trader_medic",
+      "displayName": "Dr. Mara Lindner",
+      "factionName": "ZIVIL-SANITÄTSDIENST",
+      "specialty": "Gegenmittel · Feldmedizin · Proviant",
+      "portraitKey": "medic",
+      "repLevel2VolumeCredits": 350,
+      "repLevel3VolumeCredits": 950,
+      "baseSellMultiplier": 0.55,
+      "preferredSellMultiplier": 0.72,
+      "repLevelSellBonus": 0.05,
+      "preferredCategories": [
+        "Medical",
+        "Antidote",
+        "Consumable"
+      ],
+      "preferredItemIds": [
+        "loot_med_supplies"
+      ],
+      "offers": [
+        {
+          "offerId": "medic_bandage",
+          "itemId": "med_bandage",
+          "bundleQuantity": 1,
+          "priceCredits": 45,
+          "requiredRepLevel": 1
+        },
+        {
+          "offerId": "medic_water",
+          "itemId": "loot_water_bottle",
+          "bundleQuantity": 1,
+          "priceCredits": 55,
+          "requiredRepLevel": 1
+        },
+        {
+          "offerId": "medic_food",
+          "itemId": "loot_canned_food",
+          "bundleQuantity": 1,
+          "priceCredits": 65,
+          "requiredRepLevel": 1
+        },
+        {
+          "offerId": "medic_medkit",
+          "itemId": "loot_med_kit",
+          "bundleQuantity": 1,
+          "priceCredits": 115,
+          "requiredRepLevel": 2
+        },
+        {
+          "offerId": "medic_supplies",
+          "itemId": "loot_med_supplies",
+          "bundleQuantity": 1,
+          "priceCredits": 95,
+          "requiredRepLevel": 2
+        },
+        {
+          "offerId": "medic_antidote",
+          "itemId": "med_antidote",
+          "bundleQuantity": 1,
+          "priceCredits": 290,
+          "requiredRepLevel": 3
+        }
+      ]
+    },
+    {
+      "traderId": "trader_tech",
+      "displayName": "Tarek Novak",
+      "factionName": "FREIE WERKSTÄTTEN",
+      "specialty": "Technik · Ersatzteile · Fahrzeug-Komponenten",
+      "portraitKey": "tech",
+      "repLevel2VolumeCredits": 400,
+      "repLevel3VolumeCredits": 1050,
+      "baseSellMultiplier": 0.55,
+      "preferredSellMultiplier": 0.74,
+      "repLevelSellBonus": 0.05,
+      "preferredCategories": [
+        "Loot"
+      ],
+      "preferredItemIds": [
+        "loot_electronics",
+        "loot_scrap_metal",
+        "loot_vehicle_parts"
+      ],
+      "offers": [
+        {
+          "offerId": "tech_scrap_bundle",
+          "itemId": "loot_scrap_metal",
+          "bundleQuantity": 2,
+          "priceCredits": 95,
+          "requiredRepLevel": 1
+        },
+        {
+          "offerId": "tech_crowbar",
+          "itemId": "melee_crowbar",
+          "bundleQuantity": 1,
+          "priceCredits": 80,
+          "requiredRepLevel": 1
+        },
+        {
+          "offerId": "tech_electronics",
+          "itemId": "loot_electronics",
+          "bundleQuantity": 1,
+          "priceCredits": 145,
+          "requiredRepLevel": 2
+        },
+        {
+          "offerId": "tech_ammo_12",
+          "itemId": "ammo_9mm",
+          "bundleQuantity": 12,
+          "priceCredits": 85,
+          "requiredRepLevel": 2
+        },
+        {
+          "offerId": "tech_vehicle_parts",
+          "itemId": "loot_vehicle_parts",
+          "bundleQuantity": 1,
+          "priceCredits": 260,
+          "requiredRepLevel": 3
+        }
+      ]
+    },
+    {
+      "traderId": "trader_quartermaster",
+      "displayName": "Hagen Brandt",
+      "factionName": "ZIVILSCHUTZ-KOMMANDO",
+      "specialty": "Waffen · 9mm Munition · Einsatz-Nachschub",
+      "portraitKey": "quartermaster",
+      "repLevel2VolumeCredits": 400,
+      "repLevel3VolumeCredits": 1100,
+      "baseSellMultiplier": 0.55,
+      "preferredSellMultiplier": 0.70,
+      "repLevelSellBonus": 0.05,
+      "preferredCategories": [
+        "MeleeWeapon",
+        "Firearm",
+        "Ammo"
+      ],
+      "preferredItemIds": [],
+      "offers": [
+        {
+          "offerId": "qm_ammo_12",
+          "itemId": "ammo_9mm",
+          "bundleQuantity": 12,
+          "priceCredits": 80,
+          "requiredRepLevel": 1
+        },
+        {
+          "offerId": "qm_crowbar",
+          "itemId": "melee_crowbar",
+          "bundleQuantity": 1,
+          "priceCredits": 75,
+          "requiredRepLevel": 1
+        },
+        {
+          "offerId": "qm_food",
+          "itemId": "loot_canned_food",
+          "bundleQuantity": 1,
+          "priceCredits": 65,
+          "requiredRepLevel": 1
+        },
+        {
+          "offerId": "qm_pistol",
+          "itemId": "gun_pistol_9mm",
+          "bundleQuantity": 1,
+          "priceCredits": 265,
+          "requiredRepLevel": 2
+        },
+        {
+          "offerId": "qm_ammo_24",
+          "itemId": "ammo_9mm",
+          "bundleQuantity": 24,
+          "priceCredits": 150,
+          "requiredRepLevel": 2
+        },
+        {
+          "offerId": "qm_medkit",
+          "itemId": "loot_med_kit",
+          "bundleQuantity": 1,
+          "priceCredits": 110,
+          "requiredRepLevel": 3
+        },
+        {
+          "offerId": "qm_antidote",
+          "itemId": "med_antidote",
+          "bundleQuantity": 1,
+          "priceCredits": 300,
+          "requiredRepLevel": 3
+        }
+      ]
+    }
+  ]
+}

@@ -11,7 +11,7 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public sealed class ProfileSaveRecord
     {
-        public const int CurrentSchemaVersion = 2;
+        public const int CurrentSchemaVersion = 3;
         public const string DefaultSectorId = "sector_01_lindenstrasse";
 
         public string ProfileId { get; set; } = string.Empty;
@@ -42,6 +42,7 @@ namespace ZSE.Core.Simulation
         public int BunkerMedbayLevel { get; set; } = 1;
         public int BunkerGarageLevel { get; set; } = 0;
         public int CrewCount { get; set; } = 1;
+        public List<TraderProgressSaveData> TraderReputation { get; set; } = new List<TraderProgressSaveData>();
 
         public float GetSurvivalRatePercent()
         {
@@ -74,6 +75,15 @@ namespace ZSE.Core.Simulation
                 }
             }
 
+            var traderCopy = new List<TraderProgressSaveData>(TraderReputation != null ? TraderReputation.Count : 0);
+            if (TraderReputation != null)
+            {
+                for (int i = 0; i < TraderReputation.Count; i++)
+                {
+                    traderCopy.Add(TraderReputation[i]);
+                }
+            }
+
             return new ProfileSaveRecord
             {
                 ProfileId = ProfileId ?? string.Empty,
@@ -103,7 +113,8 @@ namespace ZSE.Core.Simulation
                 BunkerWorkbenchLevel = Math.Max(0, BunkerWorkbenchLevel),
                 BunkerMedbayLevel = Math.Max(0, BunkerMedbayLevel),
                 BunkerGarageLevel = Math.Max(0, BunkerGarageLevel),
-                CrewCount = Math.Max(1, CrewCount)
+                CrewCount = Math.Max(1, CrewCount),
+                TraderReputation = traderCopy
             };
         }
     }
@@ -296,6 +307,12 @@ namespace ZSE.Core.Simulation
             }
 
             target.PreferredTimeOfDay = timeOfDay;
+            target.VehicleUnlocked = session.Profile.VehicleUnlocked;
+            target.BunkerWorkbenchLevel = Math.Clamp(session.Profile.BunkerWorkbenchLevel, 1, 3);
+            target.BunkerMedbayLevel = Math.Clamp(session.Profile.BunkerMedbayLevel, 1, 3);
+            target.BunkerGarageLevel = Math.Clamp(session.Profile.BunkerGarageLevel, 0, 3);
+            target.CrewCount = Math.Max(1, session.Profile.CrewCount);
+            target.TraderReputation = session.Profile.ExportTraderProgress();
             target.LastPlayedUtc = FormatUtcTimestamp(utcNow);
             return true;
         }
@@ -753,7 +770,36 @@ namespace ZSE.Core.Simulation
             SimpleJsonCodec.WriteIntProperty(sb, "bunkerWorkbenchLevel", Math.Max(0, record.BunkerWorkbenchLevel), childIndent, true);
             SimpleJsonCodec.WriteIntProperty(sb, "bunkerMedbayLevel", Math.Max(0, record.BunkerMedbayLevel), childIndent, true);
             SimpleJsonCodec.WriteIntProperty(sb, "bunkerGarageLevel", Math.Max(0, record.BunkerGarageLevel), childIndent, true);
-            SimpleJsonCodec.WriteIntProperty(sb, "crewCount", Math.Max(1, record.CrewCount), childIndent, false);
+            SimpleJsonCodec.WriteIntProperty(sb, "crewCount", Math.Max(1, record.CrewCount), childIndent, true);
+
+            // Deterministic trader reputation volumes (v3)
+            var sortedTraders = BuildSortedTraderReputation(record.TraderReputation);
+            SimpleJsonCodec.WriteIndent(sb, childIndent);
+            sb.Append("\"traderReputation\": [");
+            if (sortedTraders.Count > 0)
+            {
+                sb.Append('\n');
+                for (int i = 0; i < sortedTraders.Count; i++)
+                {
+                    TraderProgressSaveData tr = sortedTraders[i];
+                    SimpleJsonCodec.WriteIndent(sb, childIndent + 1);
+                    sb.Append("{\"traderId\": \"");
+                    SimpleJsonCodec.AppendEscaped(sb, tr.TraderId);
+                    sb.Append("\", \"tradeVolumeCredits\": ");
+                    sb.Append(tr.TradeVolumeCredits.ToString(CultureInfo.InvariantCulture));
+                    sb.Append('}');
+                    if (i < sortedTraders.Count - 1)
+                    {
+                        sb.Append(',');
+                    }
+
+                    sb.Append('\n');
+                }
+
+                SimpleJsonCodec.WriteIndent(sb, childIndent);
+            }
+
+            sb.Append("]\n");
 
             SimpleJsonCodec.WriteIndent(sb, indentLevel);
             sb.Append('}');
@@ -800,6 +846,31 @@ namespace ZSE.Core.Simulation
                 return string.Compare(a.ItemId, b.ItemId, StringComparison.Ordinal);
             });
 
+            return list;
+        }
+
+        private static List<TraderProgressSaveData> BuildSortedTraderReputation(List<TraderProgressSaveData> entries)
+        {
+            var merged = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (entries != null)
+            {
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    TraderProgressSaveData e = entries[i];
+                    if (!string.IsNullOrWhiteSpace(e.TraderId) && e.TradeVolumeCredits > 0)
+                    {
+                        merged[e.TraderId.Trim()] = e.TradeVolumeCredits;
+                    }
+                }
+            }
+
+            var list = new List<TraderProgressSaveData>(merged.Count);
+            foreach (KeyValuePair<string, int> pair in merged)
+            {
+                list.Add(new TraderProgressSaveData(pair.Key, pair.Value));
+            }
+
+            list.Sort((a, b) => string.Compare(a.TraderId, b.TraderId, StringComparison.Ordinal));
             return list;
         }
 
@@ -959,6 +1030,22 @@ namespace ZSE.Core.Simulation
             int garageLevel = SimpleJsonCodec.TryGetInt(obj, "bunkerGarageLevel", out int parsedGar) ? Math.Max(0, parsedGar) : 0;
             int crewCount = SimpleJsonCodec.TryGetInt(obj, "crewCount", out int parsedCrew) ? Math.Max(1, parsedCrew) : 1;
 
+            var traderRepList = new List<TraderProgressSaveData>();
+            if (SimpleJsonCodec.TryGetArray(obj, "traderReputation", out List<object> traderRepArray))
+            {
+                for (int i = 0; i < traderRepArray.Count; i++)
+                {
+                    if (traderRepArray[i] is Dictionary<string, object> tObj &&
+                        SimpleJsonCodec.TryGetString(tObj, "traderId", out string tId) &&
+                        !string.IsNullOrWhiteSpace(tId) &&
+                        SimpleJsonCodec.TryGetInt(tObj, "tradeVolumeCredits", out int tVol) &&
+                        tVol > 0)
+                    {
+                        traderRepList.Add(new TraderProgressSaveData(tId.Trim(), tVol));
+                    }
+                }
+            }
+
             record = new ProfileSaveRecord
             {
                 ProfileId = profileId.Trim(),
@@ -988,7 +1075,8 @@ namespace ZSE.Core.Simulation
                 BunkerWorkbenchLevel = workbenchLevel,
                 BunkerMedbayLevel = medbayLevel,
                 BunkerGarageLevel = garageLevel,
-                CrewCount = crewCount
+                CrewCount = crewCount,
+                TraderReputation = traderRepList
             };
 
             return true;

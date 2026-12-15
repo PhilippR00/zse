@@ -1,0 +1,812 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace ZSE.Core.Simulation
+{
+    public readonly struct TraderProgressSaveData : IEquatable<TraderProgressSaveData>
+    {
+        public string TraderId { get; }
+        public int TradeVolumeCredits { get; }
+
+        public TraderProgressSaveData(string traderId, int tradeVolumeCredits)
+        {
+            TraderId = string.IsNullOrWhiteSpace(traderId) ? string.Empty : traderId.Trim();
+            TradeVolumeCredits = Math.Max(0, tradeVolumeCredits);
+        }
+
+        public bool Equals(TraderProgressSaveData other) =>
+            string.Equals(TraderId, other.TraderId, StringComparison.Ordinal) &&
+            TradeVolumeCredits == other.TradeVolumeCredits;
+
+        public override bool Equals(object obj) => obj is TraderProgressSaveData other && Equals(other);
+
+        public override int GetHashCode() => HashCode.Combine(TraderId, TradeVolumeCredits);
+    }
+
+    [Serializable]
+    public sealed class TraderOfferData
+    {
+        public string offerId = "";
+        public string itemId = "";
+        public int bundleQuantity = 1;
+        public int priceCredits = 50;
+        public int requiredRepLevel = 1;
+    }
+
+    [Serializable]
+    public sealed class TraderDefinitionData
+    {
+        public string traderId = "";
+        public string displayName = "";
+        public string factionName = "";
+        public string specialty = "";
+        public string portraitKey = "";
+        public int repLevel2VolumeCredits = 400;
+        public int repLevel3VolumeCredits = 1100;
+        public float baseSellMultiplier = 0.55f;
+        public float preferredSellMultiplier = 0.72f;
+        public float repLevelSellBonus = 0.05f;
+        public List<string> preferredCategories = new List<string>();
+        public List<string> preferredItemIds = new List<string>();
+        public List<TraderOfferData> offers = new List<TraderOfferData>();
+    }
+
+    [Serializable]
+    public sealed class TraderCatalogConfigData
+    {
+        public List<TraderDefinitionData> traders = new List<TraderDefinitionData>();
+    }
+
+    public sealed class TraderOfferDefinition
+    {
+        public string OfferId { get; }
+        public string ItemId { get; }
+        public int BundleQuantity { get; }
+        public int PriceCredits { get; }
+        public int RequiredRepLevel { get; }
+
+        public TraderOfferDefinition(
+            string offerId,
+            string itemId,
+            int bundleQuantity,
+            int priceCredits,
+            int requiredRepLevel)
+        {
+            if (string.IsNullOrWhiteSpace(offerId))
+            {
+                throw new ArgumentException("OfferId must not be empty.", nameof(offerId));
+            }
+
+            if (string.IsNullOrWhiteSpace(itemId))
+            {
+                throw new ArgumentException("ItemId must not be empty.", nameof(itemId));
+            }
+
+            if (bundleQuantity < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(bundleQuantity), "BundleQuantity must be >= 1.");
+            }
+
+            if (priceCredits < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(priceCredits), "PriceCredits must be >= 0.");
+            }
+
+            OfferId = offerId.Trim();
+            ItemId = itemId.Trim();
+            BundleQuantity = bundleQuantity;
+            PriceCredits = priceCredits;
+            RequiredRepLevel = Math.Clamp(requiredRepLevel, 1, 3);
+        }
+    }
+
+    public sealed class TraderDefinition
+    {
+        private readonly HashSet<ItemCategory> _preferredCategories;
+        private readonly HashSet<string> _preferredItemIds;
+
+        public string TraderId { get; }
+        public string DisplayName { get; }
+        public string FactionName { get; }
+        public string Specialty { get; }
+        public string PortraitKey { get; }
+        public int RepLevel2VolumeCredits { get; }
+        public int RepLevel3VolumeCredits { get; }
+        public float BaseSellMultiplier { get; }
+        public float PreferredSellMultiplier { get; }
+        public float RepLevelSellBonus { get; }
+        public IReadOnlyList<TraderOfferDefinition> Offers { get; }
+
+        public TraderDefinition(
+            string traderId,
+            string displayName,
+            string factionName,
+            string specialty,
+            string portraitKey,
+            int repLevel2VolumeCredits,
+            int repLevel3VolumeCredits,
+            float baseSellMultiplier,
+            float preferredSellMultiplier,
+            float repLevelSellBonus,
+            IReadOnlyList<ItemCategory> preferredCategories,
+            IReadOnlyList<string> preferredItemIds,
+            IReadOnlyList<TraderOfferDefinition> offers)
+        {
+            if (string.IsNullOrWhiteSpace(traderId))
+            {
+                throw new ArgumentException("TraderId must not be empty.", nameof(traderId));
+            }
+
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                throw new ArgumentException("DisplayName must not be empty.", nameof(displayName));
+            }
+
+            if (offers == null || offers.Count == 0)
+            {
+                throw new ArgumentException("Trader must define at least one offer.", nameof(offers));
+            }
+
+            TraderId = traderId.Trim();
+            DisplayName = displayName.Trim();
+            FactionName = string.IsNullOrWhiteSpace(factionName) ? "UNABHÄNGIG" : factionName.Trim();
+            Specialty = specialty != null ? specialty.Trim() : string.Empty;
+            PortraitKey = string.IsNullOrWhiteSpace(portraitKey) ? TraderId : portraitKey.Trim();
+            RepLevel2VolumeCredits = Math.Max(50, repLevel2VolumeCredits);
+            RepLevel3VolumeCredits = Math.Max(RepLevel2VolumeCredits + 100, repLevel3VolumeCredits);
+            BaseSellMultiplier = Math.Clamp(baseSellMultiplier, 0.10f, 1.0f);
+            PreferredSellMultiplier = Math.Clamp(preferredSellMultiplier, BaseSellMultiplier, 1.25f);
+            RepLevelSellBonus = Math.Clamp(repLevelSellBonus, 0f, 0.25f);
+
+            _preferredCategories = new HashSet<ItemCategory>();
+            if (preferredCategories != null)
+            {
+                for (int i = 0; i < preferredCategories.Count; i++)
+                {
+                    _preferredCategories.Add(preferredCategories[i]);
+                }
+            }
+
+            _preferredItemIds = new HashSet<string>(StringComparer.Ordinal);
+            if (preferredItemIds != null)
+            {
+                for (int i = 0; i < preferredItemIds.Count; i++)
+                {
+                    if (!string.IsNullOrWhiteSpace(preferredItemIds[i]))
+                    {
+                        _preferredItemIds.Add(preferredItemIds[i].Trim());
+                    }
+                }
+            }
+
+            var seenOfferIds = new HashSet<string>(StringComparer.Ordinal);
+            var list = new List<TraderOfferDefinition>(offers.Count);
+            for (int i = 0; i < offers.Count; i++)
+            {
+                TraderOfferDefinition offer = offers[i];
+                if (offer == null) continue;
+                if (!seenOfferIds.Add(offer.OfferId))
+                {
+                    throw new ArgumentException($"Duplicate offerId '{offer.OfferId}' on trader '{TraderId}'.");
+                }
+
+                list.Add(offer);
+            }
+
+            Offers = list;
+        }
+
+        public int GetReputationLevel(int tradeVolumeCredits)
+        {
+            int vol = Math.Max(0, tradeVolumeCredits);
+            if (vol >= RepLevel3VolumeCredits) return 3;
+            if (vol >= RepLevel2VolumeCredits) return 2;
+            return 1;
+        }
+
+        public string GetReputationTierLabelDe(int repLevel)
+        {
+            return repLevel switch
+            {
+                >= 3 => "VERTRAUT",
+                2 => "BEKANNT",
+                _ => "NEUTRAL"
+            };
+        }
+
+        public int GetNextThresholdCredits(int tradeVolumeCredits)
+        {
+            int level = GetReputationLevel(tradeVolumeCredits);
+            if (level == 1) return RepLevel2VolumeCredits;
+            if (level == 2) return RepLevel3VolumeCredits;
+            return RepLevel3VolumeCredits;
+        }
+
+        public float GetProgressToNextLevel01(int tradeVolumeCredits)
+        {
+            int vol = Math.Max(0, tradeVolumeCredits);
+            int level = GetReputationLevel(vol);
+            if (level >= 3)
+            {
+                return 1f;
+            }
+
+            if (level == 1)
+            {
+                return Math.Clamp(vol / (float)Math.Max(1, RepLevel2VolumeCredits), 0f, 1f);
+            }
+
+            int span = Math.Max(1, RepLevel3VolumeCredits - RepLevel2VolumeCredits);
+            return Math.Clamp((vol - RepLevel2VolumeCredits) / (float)span, 0f, 1f);
+        }
+
+        public bool PrefersItem(ItemDefinition item)
+        {
+            if (item == null) return false;
+            return _preferredItemIds.Contains(item.Id) || _preferredCategories.Contains(item.Category);
+        }
+
+        public int ComputeUnitSellPriceCredits(ItemDefinition item, int repLevel)
+        {
+            if (item == null || item.ValueCredits <= 0)
+            {
+                return 0;
+            }
+
+            float baseMult = PrefersItem(item) ? PreferredSellMultiplier : BaseSellMultiplier;
+            int clampedRep = Math.Clamp(repLevel, 1, 3);
+            float effectiveMult = baseMult + ((clampedRep - 1) * RepLevelSellBonus);
+            int price = (int)Math.Round(item.ValueCredits * effectiveMult, MidpointRounding.AwayFromZero);
+            return Math.Max(1, price);
+        }
+
+        public TraderOfferDefinition FindOffer(string offerId)
+        {
+            if (string.IsNullOrWhiteSpace(offerId))
+            {
+                return null;
+            }
+
+            string trimmed = offerId.Trim();
+            for (int i = 0; i < Offers.Count; i++)
+            {
+                if (string.Equals(Offers[i].OfferId, trimmed, StringComparison.Ordinal))
+                {
+                    return Offers[i];
+                }
+            }
+
+            return null;
+        }
+    }
+
+    public sealed class TraderCatalogConfig
+    {
+        private readonly Dictionary<string, TraderDefinition> _byId;
+
+        public IReadOnlyList<TraderDefinition> Traders { get; }
+
+        public TraderCatalogConfig(IReadOnlyList<TraderDefinition> traders)
+        {
+            if (traders == null || traders.Count == 0)
+            {
+                throw new ArgumentException("Trader catalog must contain at least one trader.", nameof(traders));
+            }
+
+            _byId = new Dictionary<string, TraderDefinition>(StringComparer.Ordinal);
+            var list = new List<TraderDefinition>(traders.Count);
+            for (int i = 0; i < traders.Count; i++)
+            {
+                TraderDefinition t = traders[i];
+                if (t == null) continue;
+                if (_byId.ContainsKey(t.TraderId))
+                {
+                    throw new ArgumentException($"Duplicate traderId '{t.TraderId}'.", nameof(traders));
+                }
+
+                _byId.Add(t.TraderId, t);
+                list.Add(t);
+            }
+
+            if (list.Count == 0)
+            {
+                throw new ArgumentException("Trader catalog must contain at least one valid trader.", nameof(traders));
+            }
+
+            Traders = list;
+        }
+
+        public TraderDefinition FindById(string traderId)
+        {
+            if (string.IsNullOrWhiteSpace(traderId))
+            {
+                return null;
+            }
+
+            return _byId.TryGetValue(traderId.Trim(), out TraderDefinition trader) ? trader : null;
+        }
+
+        public static TraderCatalogConfig FromData(TraderCatalogConfigData data)
+        {
+            if (data == null)
+            {
+                throw new ArgumentNullException(nameof(data));
+            }
+
+            var list = new List<TraderDefinition>();
+            if (data.traders != null)
+            {
+                for (int i = 0; i < data.traders.Count; i++)
+                {
+                    TraderDefinitionData raw = data.traders[i];
+                    if (raw == null) continue;
+
+                    var prefCats = new List<ItemCategory>();
+                    if (raw.preferredCategories != null)
+                    {
+                        for (int c = 0; c < raw.preferredCategories.Count; c++)
+                        {
+                            if (Enum.TryParse(raw.preferredCategories[c], ignoreCase: true, out ItemCategory cat))
+                            {
+                                prefCats.Add(cat);
+                            }
+                        }
+                    }
+
+                    var offers = new List<TraderOfferDefinition>();
+                    if (raw.offers != null)
+                    {
+                        for (int o = 0; o < raw.offers.Count; o++)
+                        {
+                            TraderOfferData rawOffer = raw.offers[o];
+                            if (rawOffer == null) continue;
+                            offers.Add(new TraderOfferDefinition(
+                                rawOffer.offerId,
+                                rawOffer.itemId,
+                                rawOffer.bundleQuantity,
+                                rawOffer.priceCredits,
+                                rawOffer.requiredRepLevel));
+                        }
+                    }
+
+                    list.Add(new TraderDefinition(
+                        raw.traderId,
+                        raw.displayName,
+                        raw.factionName,
+                        raw.specialty,
+                        raw.portraitKey,
+                        raw.repLevel2VolumeCredits,
+                        raw.repLevel3VolumeCredits,
+                        raw.baseSellMultiplier,
+                        raw.preferredSellMultiplier,
+                        raw.repLevelSellBonus,
+                        prefCats,
+                        raw.preferredItemIds,
+                        offers));
+                }
+            }
+
+            return new TraderCatalogConfig(list);
+        }
+
+        public static TraderCatalogConfig Default()
+        {
+            var data = new TraderCatalogConfigData
+            {
+                traders = new List<TraderDefinitionData>
+                {
+                    new TraderDefinitionData
+                    {
+                        traderId = "trader_medic",
+                        displayName = "Dr. Mara Lindner",
+                        factionName = "ZIVIL-SANITÄTSDIENST",
+                        specialty = "Gegenmittel · Feldmedizin · Proviant",
+                        portraitKey = "medic",
+                        repLevel2VolumeCredits = 350,
+                        repLevel3VolumeCredits = 950,
+                        baseSellMultiplier = 0.55f,
+                        preferredSellMultiplier = 0.72f,
+                        repLevelSellBonus = 0.05f,
+                        preferredCategories = new List<string> { "Medical", "Antidote", "Consumable" },
+                        preferredItemIds = new List<string> { "loot_med_supplies" },
+                        offers = new List<TraderOfferData>
+                        {
+                            new TraderOfferData { offerId = "medic_bandage", itemId = "med_bandage", bundleQuantity = 1, priceCredits = 45, requiredRepLevel = 1 },
+                            new TraderOfferData { offerId = "medic_water", itemId = "loot_water_bottle", bundleQuantity = 1, priceCredits = 55, requiredRepLevel = 1 },
+                            new TraderOfferData { offerId = "medic_food", itemId = "loot_canned_food", bundleQuantity = 1, priceCredits = 65, requiredRepLevel = 1 },
+                            new TraderOfferData { offerId = "medic_medkit", itemId = "loot_med_kit", bundleQuantity = 1, priceCredits = 115, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "medic_supplies", itemId = "loot_med_supplies", bundleQuantity = 1, priceCredits = 95, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "medic_antidote", itemId = "med_antidote", bundleQuantity = 1, priceCredits = 290, requiredRepLevel = 3 }
+                        }
+                    },
+                    new TraderDefinitionData
+                    {
+                        traderId = "trader_tech",
+                        displayName = "Tarek Novak",
+                        factionName = "FREIE WERKSTÄTTEN",
+                        specialty = "Technik · Ersatzteile · Fahrzeug-Komponenten",
+                        portraitKey = "tech",
+                        repLevel2VolumeCredits = 400,
+                        repLevel3VolumeCredits = 1050,
+                        baseSellMultiplier = 0.55f,
+                        preferredSellMultiplier = 0.74f,
+                        repLevelSellBonus = 0.05f,
+                        preferredCategories = new List<string> { "Loot" },
+                        preferredItemIds = new List<string> { "loot_electronics", "loot_scrap_metal", "loot_vehicle_parts" },
+                        offers = new List<TraderOfferData>
+                        {
+                            new TraderOfferData { offerId = "tech_scrap_bundle", itemId = "loot_scrap_metal", bundleQuantity = 2, priceCredits = 95, requiredRepLevel = 1 },
+                            new TraderOfferData { offerId = "tech_crowbar", itemId = "melee_crowbar", bundleQuantity = 1, priceCredits = 80, requiredRepLevel = 1 },
+                            new TraderOfferData { offerId = "tech_electronics", itemId = "loot_electronics", bundleQuantity = 1, priceCredits = 145, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "tech_ammo_12", itemId = "ammo_9mm", bundleQuantity = 12, priceCredits = 85, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "tech_vehicle_parts", itemId = "loot_vehicle_parts", bundleQuantity = 1, priceCredits = 260, requiredRepLevel = 3 }
+                        }
+                    },
+                    new TraderDefinitionData
+                    {
+                        traderId = "trader_quartermaster",
+                        displayName = "Hagen Brandt",
+                        factionName = "ZIVILSCHUTZ-KOMMANDO",
+                        specialty = "Waffen · 9mm Munition · Einsatz-Nachschub",
+                        portraitKey = "quartermaster",
+                        repLevel2VolumeCredits = 400,
+                        repLevel3VolumeCredits = 1100,
+                        baseSellMultiplier = 0.55f,
+                        preferredSellMultiplier = 0.70f,
+                        repLevelSellBonus = 0.05f,
+                        preferredCategories = new List<string> { "MeleeWeapon", "Firearm", "Ammo" },
+                        preferredItemIds = new List<string>(),
+                        offers = new List<TraderOfferData>
+                        {
+                            new TraderOfferData { offerId = "qm_ammo_12", itemId = "ammo_9mm", bundleQuantity = 12, priceCredits = 80, requiredRepLevel = 1 },
+                            new TraderOfferData { offerId = "qm_crowbar", itemId = "melee_crowbar", bundleQuantity = 1, priceCredits = 75, requiredRepLevel = 1 },
+                            new TraderOfferData { offerId = "qm_food", itemId = "loot_canned_food", bundleQuantity = 1, priceCredits = 65, requiredRepLevel = 1 },
+                            new TraderOfferData { offerId = "qm_pistol", itemId = "gun_pistol_9mm", bundleQuantity = 1, priceCredits = 265, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "qm_ammo_24", itemId = "ammo_9mm", bundleQuantity = 24, priceCredits = 150, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "qm_medkit", itemId = "loot_med_kit", bundleQuantity = 1, priceCredits = 110, requiredRepLevel = 3 },
+                            new TraderOfferData { offerId = "qm_antidote", itemId = "med_antidote", bundleQuantity = 1, priceCredits = 300, requiredRepLevel = 3 }
+                        }
+                    }
+                }
+            };
+
+            return FromData(data);
+        }
+    }
+
+    public enum TradeFailureReason
+    {
+        None = 0,
+        InvalidProfile = 1,
+        TraderNotFound = 2,
+        OfferNotFound = 3,
+        ItemNotFound = 4,
+        ReputationTooLow = 5,
+        InsufficientCredits = 6,
+        InsufficientStashSpace = 7,
+        InsufficientItemQuantity = 8,
+        InvalidQuantity = 9
+    }
+
+    public sealed class TradeTransactionResult
+    {
+        public bool Succeeded { get; }
+        public bool IsBuy { get; }
+        public TradeFailureReason FailureReason { get; }
+        public string TraderId { get; }
+        public string ItemId { get; }
+        public int Quantity { get; }
+        public int CreditsDelta { get; }
+        public int RepLevelBefore { get; }
+        public int RepLevelAfter { get; }
+        public bool RepLeveledUp => RepLevelAfter > RepLevelBefore;
+        public string MessageDe { get; }
+
+        public TradeTransactionResult(
+            bool succeeded,
+            bool isBuy,
+            TradeFailureReason failureReason,
+            string traderId,
+            string itemId,
+            int quantity,
+            int creditsDelta,
+            int repLevelBefore,
+            int repLevelAfter,
+            string messageDe)
+        {
+            Succeeded = succeeded;
+            IsBuy = isBuy;
+            FailureReason = failureReason;
+            TraderId = traderId ?? string.Empty;
+            ItemId = itemId ?? string.Empty;
+            Quantity = Math.Max(0, quantity);
+            CreditsDelta = creditsDelta;
+            RepLevelBefore = repLevelBefore;
+            RepLevelAfter = repLevelAfter;
+            MessageDe = messageDe ?? string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// Pure deterministic trading service with reputation level progression (1-3)
+    /// and atomic StashGrid / Credits verification. Zero UnityEngine dependencies.
+    /// </summary>
+    public static class TraderService
+    {
+        public static bool CanBuyOffer(
+            PlayerProfileState profile,
+            string traderId,
+            string offerId,
+            TraderCatalogConfig tradersConfig,
+            ItemsAndLoadoutsConfig itemsConfig,
+            out TradeFailureReason failureReason,
+            out string reasonDe)
+        {
+            failureReason = TradeFailureReason.None;
+            reasonDe = string.Empty;
+
+            if (profile == null)
+            {
+                failureReason = TradeFailureReason.InvalidProfile;
+                reasonDe = "Kein aktives Profil geladen.";
+                return false;
+            }
+
+            TraderCatalogConfig tCfg = tradersConfig ?? TraderCatalogConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = itemsConfig ?? ItemsAndLoadoutsConfig.Default();
+
+            TraderDefinition trader = tCfg.FindById(traderId);
+            if (trader == null)
+            {
+                failureReason = TradeFailureReason.TraderNotFound;
+                reasonDe = "Unbekannter Händler.";
+                return false;
+            }
+
+            TraderOfferDefinition offer = trader.FindOffer(offerId);
+            if (offer == null)
+            {
+                failureReason = TradeFailureReason.OfferNotFound;
+                reasonDe = "Angebot nicht verfügbar.";
+                return false;
+            }
+
+            if (!iCfg.TryGetItem(offer.ItemId, out ItemDefinition itemDef))
+            {
+                failureReason = TradeFailureReason.ItemNotFound;
+                reasonDe = "Unbekannter Gegenstand im Händler-Sortiment.";
+                return false;
+            }
+
+            int repLevel = trader.GetReputationLevel(profile.GetTraderVolume(trader.TraderId));
+            if (repLevel < offer.RequiredRepLevel)
+            {
+                failureReason = TradeFailureReason.ReputationTooLow;
+                reasonDe = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Gesperrt: Benötigt Ruf-Stufe {0} bei {1}.",
+                    offer.RequiredRepLevel,
+                    trader.DisplayName);
+                return false;
+            }
+
+            if (profile.Credits < offer.PriceCredits)
+            {
+                failureReason = TradeFailureReason.InsufficientCredits;
+                reasonDe = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Nicht genug Credits ({0} CR benötigt, {1} CR vorhanden).",
+                    offer.PriceCredits,
+                    profile.Credits);
+                return false;
+            }
+
+            profile.ReconcileStashGridWithLegacyContainer();
+            if (!profile.StashGrid.CanAutoAdd(itemDef.Id, offer.BundleQuantity, iCfg))
+            {
+                failureReason = TradeFailureReason.InsufficientStashSpace;
+                reasonDe = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Kein Platz im Stash-Raster ({0}×{1}) für {2}.",
+                    itemDef.GridWidth,
+                    itemDef.GridHeight,
+                    itemDef.DisplayName);
+                return false;
+            }
+
+            return true;
+        }
+
+        public static TradeTransactionResult TryBuyOffer(
+            PlayerProfileState profile,
+            string traderId,
+            string offerId,
+            TraderCatalogConfig tradersConfig,
+            ItemsAndLoadoutsConfig itemsConfig)
+        {
+            TraderCatalogConfig tCfg = tradersConfig ?? TraderCatalogConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = itemsConfig ?? ItemsAndLoadoutsConfig.Default();
+            TraderDefinition trader = tCfg.FindById(traderId);
+            TraderOfferDefinition offer = trader != null ? trader.FindOffer(offerId) : null;
+            int repBefore = (profile != null && trader != null)
+                ? trader.GetReputationLevel(profile.GetTraderVolume(trader.TraderId))
+                : 1;
+
+            if (!CanBuyOffer(profile, traderId, offerId, tCfg, iCfg, out TradeFailureReason fail, out string reasonDe))
+            {
+                return new TradeTransactionResult(
+                    succeeded: false,
+                    isBuy: true,
+                    failureReason: fail,
+                    traderId: traderId,
+                    itemId: offer != null ? offer.ItemId : string.Empty,
+                    quantity: 0,
+                    creditsDelta: 0,
+                    repLevelBefore: repBefore,
+                    repLevelAfter: repBefore,
+                    messageDe: reasonDe);
+            }
+
+            // Atomic commit: grid space and credits were verified above
+            if (!profile.TrySpendCredits(offer.PriceCredits))
+            {
+                return new TradeTransactionResult(false, true, TradeFailureReason.InsufficientCredits,
+                    trader.TraderId, offer.ItemId, 0, 0, repBefore, repBefore, "Nicht genug Credits.");
+            }
+
+            if (!profile.TryAddToStashAtomic(offer.ItemId, offer.BundleQuantity))
+            {
+                // Roll back credits if anything unexpected blocked grid placement
+                profile.AddCredits(offer.PriceCredits);
+                return new TradeTransactionResult(false, true, TradeFailureReason.InsufficientStashSpace,
+                    trader.TraderId, offer.ItemId, 0, 0, repBefore, repBefore, "Kein freier Rasterplatz im Stash.");
+            }
+
+            profile.AddTraderVolume(trader.TraderId, offer.PriceCredits);
+            int repAfter = trader.GetReputationLevel(profile.GetTraderVolume(trader.TraderId));
+            string itemName = iCfg.GetDisplayName(offer.ItemId);
+
+            string msg = repAfter > repBefore
+                ? string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Gekauft: {0}× {1} (-{2} CR) · RUF-AUFSTIEG STUFE {3} bei {4}!",
+                    offer.BundleQuantity,
+                    itemName,
+                    offer.PriceCredits,
+                    repAfter,
+                    trader.DisplayName)
+                : string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Gekauft: {0}× {1} für {2} CR.",
+                    offer.BundleQuantity,
+                    itemName,
+                    offer.PriceCredits);
+
+            return new TradeTransactionResult(
+                succeeded: true,
+                isBuy: true,
+                failureReason: TradeFailureReason.None,
+                traderId: trader.TraderId,
+                itemId: offer.ItemId,
+                quantity: offer.BundleQuantity,
+                creditsDelta: -offer.PriceCredits,
+                repLevelBefore: repBefore,
+                repLevelAfter: repAfter,
+                messageDe: msg);
+        }
+
+        public static int ComputeSellTotalCredits(
+            PlayerProfileState profile,
+            string traderId,
+            string itemId,
+            int quantity,
+            TraderCatalogConfig tradersConfig,
+            ItemsAndLoadoutsConfig itemsConfig)
+        {
+            if (quantity <= 0 || string.IsNullOrWhiteSpace(itemId))
+            {
+                return 0;
+            }
+
+            TraderCatalogConfig tCfg = tradersConfig ?? TraderCatalogConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = itemsConfig ?? ItemsAndLoadoutsConfig.Default();
+            TraderDefinition trader = tCfg.FindById(traderId);
+            if (trader == null || !iCfg.TryGetItem(itemId, out ItemDefinition itemDef))
+            {
+                return 0;
+            }
+
+            int repLevel = profile != null ? trader.GetReputationLevel(profile.GetTraderVolume(trader.TraderId)) : 1;
+            int unitPrice = trader.ComputeUnitSellPriceCredits(itemDef, repLevel);
+            return unitPrice * quantity;
+        }
+
+        public static TradeTransactionResult TrySellFromStash(
+            PlayerProfileState profile,
+            string traderId,
+            string itemId,
+            int quantity,
+            TraderCatalogConfig tradersConfig,
+            ItemsAndLoadoutsConfig itemsConfig)
+        {
+            if (profile == null)
+            {
+                return new TradeTransactionResult(false, false, TradeFailureReason.InvalidProfile,
+                    traderId, itemId, 0, 0, 1, 1, "Kein aktives Profil geladen.");
+            }
+
+            if (quantity <= 0)
+            {
+                return new TradeTransactionResult(false, false, TradeFailureReason.InvalidQuantity,
+                    traderId, itemId, 0, 0, 1, 1, "Ungültige Verkaufsmenge.");
+            }
+
+            TraderCatalogConfig tCfg = tradersConfig ?? TraderCatalogConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = itemsConfig ?? ItemsAndLoadoutsConfig.Default();
+            TraderDefinition trader = tCfg.FindById(traderId);
+            if (trader == null)
+            {
+                return new TradeTransactionResult(false, false, TradeFailureReason.TraderNotFound,
+                    traderId, itemId, 0, 0, 1, 1, "Unbekannter Händler.");
+            }
+
+            int repBefore = trader.GetReputationLevel(profile.GetTraderVolume(trader.TraderId));
+            if (!iCfg.TryGetItem(itemId, out ItemDefinition itemDef))
+            {
+                return new TradeTransactionResult(false, false, TradeFailureReason.ItemNotFound,
+                    trader.TraderId, itemId, 0, 0, repBefore, repBefore, "Unbekannter Gegenstand.");
+            }
+
+            profile.ReconcileStashGridWithLegacyContainer();
+            int owned = profile.Stash.GetCount(itemDef.Id);
+            if (owned < quantity)
+            {
+                return new TradeTransactionResult(false, false, TradeFailureReason.InsufficientItemQuantity,
+                    trader.TraderId, itemDef.Id, 0, 0, repBefore, repBefore,
+                    string.Format(CultureInfo.InvariantCulture, "Nur {0}× {1} im Stash vorhanden.", owned, itemDef.DisplayName));
+            }
+
+            int unitPrice = trader.ComputeUnitSellPriceCredits(itemDef, repBefore);
+            int totalPayout = unitPrice * quantity;
+
+            if (!profile.TryRemoveFromStash(itemDef.Id, quantity))
+            {
+                return new TradeTransactionResult(false, false, TradeFailureReason.InsufficientItemQuantity,
+                    trader.TraderId, itemDef.Id, 0, 0, repBefore, repBefore, "Konnte Gegenstand nicht aus Stash entfernen.");
+            }
+
+            profile.AddCredits(totalPayout);
+            profile.AddTraderVolume(trader.TraderId, totalPayout);
+            int repAfter = trader.GetReputationLevel(profile.GetTraderVolume(trader.TraderId));
+
+            string msg = repAfter > repBefore
+                ? string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Verkauft: {0}× {1} (+{2} CR) · RUF-AUFSTIEG STUFE {3} bei {4}!",
+                    quantity,
+                    itemDef.DisplayName,
+                    totalPayout,
+                    repAfter,
+                    trader.DisplayName)
+                : string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Verkauft: {0}× {1} für +{2} CR.",
+                    quantity,
+                    itemDef.DisplayName,
+                    totalPayout);
+
+            return new TradeTransactionResult(
+                succeeded: true,
+                isBuy: false,
+                failureReason: TradeFailureReason.None,
+                traderId: trader.TraderId,
+                itemId: itemDef.Id,
+                quantity: quantity,
+                creditsDelta: totalPayout,
+                repLevelBefore: repBefore,
+                repLevelAfter: repAfter,
+                messageDe: msg);
+        }
+    }
+}

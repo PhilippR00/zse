@@ -1,0 +1,430 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+using UnityEngine.UIElements.TestFramework;
+using ZSE.Core.Simulation;
+using ZSE.Game.Runtime;
+
+namespace ZSE.Tests.PlayMode
+{
+    public sealed class Milestone34UiPlayModeTests : RuntimeUITestFixture
+    {
+        private const string PanelSettingsPath = "Assets/_Project/UI/PanelSettings/ZsePanelSettings.asset";
+        private const string HubBunkerUxmlPath = "Assets/_Project/UI/Hub/HubBunkerScreen.uxml";
+
+        [UnityTest]
+        public IEnumerator HubEconomyTabs_TraderBuySellRepUp_BunkerUpgrades_VehicleUnlock_AndCrafting_WorkViaUIToolkit()
+        {
+            var camGo = new GameObject("M34UiTestCam");
+            Camera cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.08f, 0.10f, 0.13f);
+
+            var hubGo = new GameObject("M34HubUiTest");
+            hubGo.SetActive(false);
+            PanelRenderer pr = hubGo.AddComponent<PanelRenderer>();
+#if UNITY_EDITOR
+            pr.panelSettings = UnityEditor.AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
+            pr.visualTreeAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(HubBunkerUxmlPath);
+            Assert.That(pr.panelSettings, Is.Not.Null);
+            Assert.That(pr.visualTreeAsset, Is.Not.Null);
+#endif
+            HubBunkerUiController ui = hubGo.AddComponent<HubBunkerUiController>();
+            hubGo.SetActive(true);
+            yield return null;
+
+            SetPanelRenderer(pr);
+            simulate.FrameUpdate();
+
+            var itemsCfg = ItemsAndLoadoutsConfig.Default();
+            var sectorsCfg = SectorCatalogConfig.Default();
+            var tradersCfg = TraderCatalogConfig.Default();
+            var bunkerCfg = BunkerAndCraftingConfig.Default();
+
+            var catalog = new ProfileCatalogState();
+            ProfileSaveRecord profileRec = catalog.CreateProfile("EconomyTester", itemsCfg, new DateTime(2026, 12, 15, 20, 0, 0, DateTimeKind.Utc));
+            HubRaidSession session = catalog.ApplyProfileToSession(profileRec, itemsCfg);
+
+            // Seed rich test resources so all flows can be exercised cleanly
+            session.Profile.AddCredits(1200);
+            session.Profile.AddToStash("loot_electronics", 4);
+            session.Profile.AddToStash("loot_scrap_metal", 8);
+            session.Profile.AddToStash("loot_med_supplies", 6);
+            session.Profile.AddToStash("loot_vehicle_parts", 1);
+
+            void RefreshUi()
+            {
+                catalog.UpdateProfileFromSession(
+                    profileRec.ProfileId,
+                    session,
+                    itemsCfg.CreateDefaultLoadoutSelection(),
+                    ui.SelectedSectorId,
+                    RaidTimeOfDayPreset.LateAutumnDay,
+                    DateTime.UtcNow);
+                int cost = bunkerCfg.GetHubTreatmentCostCredits(session.Profile.BunkerMedbayLevel);
+                ui.ApplyState(catalog, session, sectorsCfg, cost, tradersCfg, bunkerCfg);
+            }
+
+            ui.TraderBuyRequested += (traderId, offerId) =>
+            {
+                TradeTransactionResult res = TraderService.TryBuyOffer(session.Profile, traderId, offerId, tradersCfg, itemsCfg);
+                ui.SetTraderFeedback(res.MessageDe, !res.Succeeded);
+                RefreshUi();
+            };
+            ui.TraderSellRequested += (traderId, itemId, qty) =>
+            {
+                TradeTransactionResult res = TraderService.TrySellFromStash(session.Profile, traderId, itemId, qty, tradersCfg, itemsCfg);
+                ui.SetTraderFeedback(res.MessageDe, !res.Succeeded);
+                RefreshUi();
+            };
+            ui.BunkerStationUpgradeRequested += station =>
+            {
+                BunkerActionResult res = BunkerProgressionService.TryUpgradeStation(session.Profile, station, bunkerCfg);
+                ui.SetBunkerFeedback(res.MessageDe, !res.Succeeded);
+                RefreshUi();
+            };
+            ui.VehicleUnlockRequested += () =>
+            {
+                BunkerActionResult res = BunkerProgressionService.TryUnlockVehicle(session.Profile, bunkerCfg);
+                ui.SetBunkerFeedback(res.MessageDe, !res.Succeeded);
+                RefreshUi();
+            };
+            ui.CraftRecipeRequested += recipeId =>
+            {
+                CraftExecutionResult res = CraftingSystem.TryCraft(session.Profile, recipeId, bunkerCfg, itemsCfg);
+                ui.SetCraftingFeedback(res.MessageDe, !res.Succeeded);
+                RefreshUi();
+            };
+
+            ui.SetMainMenuVisible(false);
+            RefreshUi();
+            for (int i = 0; i < 3; i++) simulate.FrameUpdate();
+
+            // 1. HÄNDLER TAB: Buy bandage, sell med_supplies to Dr. Mara Lindner to trigger Rep Level 2, then buy Tier-2 medkit!
+            ClickButton(rootVisualElement.Q<Button>("tab-traders"));
+            simulate.FrameUpdate();
+            Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Traders));
+
+            Button medicMedkitLocked = rootVisualElement.Q<Button>("trader-buy-medic_medkit");
+            Assert.That(medicMedkitLocked, Is.Not.Null);
+            Assert.That(medicMedkitLocked.enabledSelf, Is.False, "Tier-2 medkit must be locked at Rep Level 1.");
+            Assert.That(medicMedkitLocked.layout.width, Is.GreaterThan(0f));
+
+            Button buyBandageBtn = rootVisualElement.Q<Button>("trader-buy-medic_bandage");
+            Assert.That(buyBandageBtn, Is.Not.Null);
+            Assert.That(buyBandageBtn.enabledSelf, Is.True);
+            int creditsBefore = session.Profile.Credits;
+            ClickButton(buyBandageBtn);
+            simulate.FrameUpdate();
+            Assert.That(session.Profile.Credits, Is.EqualTo(creditsBefore - 45));
+
+            // Sell all 6 med_supplies to Dr. Mara Lindner -> pushes volume past 350 CR -> Rep Level 2!
+            Button sellAllMedSup = rootVisualElement.Q<Button>("trader-sell-all-loot_med_supplies");
+            Assert.That(sellAllMedSup, Is.Not.Null);
+            ClickButton(sellAllMedSup);
+            simulate.FrameUpdate();
+            Assert.That(tradersCfg.FindById("trader_medic").GetReputationLevel(session.Profile.GetTraderVolume("trader_medic")), Is.GreaterThanOrEqualTo(2));
+
+            // Tier-2 medkit button is now enabled and purchasable!
+            Button medicMedkitUnlocked = rootVisualElement.Q<Button>("trader-buy-medic_medkit");
+            Assert.That(medicMedkitUnlocked, Is.Not.Null);
+            Assert.That(medicMedkitUnlocked.enabledSelf, Is.True, "Tier-2 medkit must unlock after reaching Rep Level 2.");
+            int medkitsBefore = session.Profile.Stash.GetCount("loot_med_kit");
+            ClickButton(medicMedkitUnlocked);
+            simulate.FrameUpdate();
+            Assert.That(session.Profile.Stash.GetCount("loot_med_kit"), Is.EqualTo(medkitsBefore + 1));
+
+            // Switch to Tarek Novak & buy scrap bundle
+            ClickButton(rootVisualElement.Q<Button>("trader-select-trader_tech"));
+            simulate.FrameUpdate();
+            Assert.That(ui.SelectedTraderId, Is.EqualTo("trader_tech"));
+            ClickButton(rootVisualElement.Q<Button>("trader-buy-tech_scrap_bundle"));
+            simulate.FrameUpdate();
+
+            // 2. BUNKER TAB: Upgrade Workbench (1->2 via materials+CR), Medbay (1->2 via XP level), Garage (0->1)
+            ClickButton(rootVisualElement.Q<Button>("tab-bunker"));
+            simulate.FrameUpdate();
+            Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Bunker));
+
+            Button wbUpgradeBtn = rootVisualElement.Q<Button>("bunker-upgrade-workbench-btn");
+            Assert.That(wbUpgradeBtn, Is.Not.Null);
+            Assert.That(wbUpgradeBtn.enabledSelf, Is.True);
+            ClickButton(wbUpgradeBtn);
+            simulate.FrameUpdate();
+            Assert.That(session.Profile.BunkerWorkbenchLevel, Is.EqualTo(2));
+
+            // Grant XP for Player Level 3 -> upgrade Medbay to St. 2 (140 CR) & St. 3 (90 CR) and Garage to St. 1
+            session.Profile.AddXp(1000);
+            RefreshUi();
+            simulate.FrameUpdate();
+
+            ClickButton(rootVisualElement.Q<Button>("bunker-upgrade-medbay-btn"));
+            simulate.FrameUpdate();
+            Assert.That(session.Profile.BunkerMedbayLevel, Is.EqualTo(2));
+
+            ClickButton(rootVisualElement.Q<Button>("bunker-upgrade-medbay-btn"));
+            simulate.FrameUpdate();
+            Assert.That(session.Profile.BunkerMedbayLevel, Is.EqualTo(3));
+
+            ClickButton(rootVisualElement.Q<Button>("bunker-upgrade-garage-btn"));
+            simulate.FrameUpdate();
+            Assert.That(session.Profile.BunkerGarageLevel, Is.EqualTo(1));
+
+            // 3. CRAFTING TAB: Workbench St. 2 unlocked -> craft 1x loot_vehicle_parts (now have 2x total!)
+            ClickButton(rootVisualElement.Q<Button>("tab-crafting"));
+            simulate.FrameUpdate();
+            Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Crafting));
+
+            Button craftVehPartsBtn = rootVisualElement.Q<Button>("craft-btn-craft_vehicle_parts");
+            Assert.That(craftVehPartsBtn, Is.Not.Null);
+            Assert.That(craftVehPartsBtn.enabledSelf, Is.True, "Workbench St. 2 must unlock vehicle parts crafting.");
+            ClickButton(craftVehPartsBtn);
+            simulate.FrameUpdate();
+            Assert.That(session.Profile.Stash.GetCount("loot_vehicle_parts"), Is.EqualTo(2));
+
+            // 4. BUNKER TAB: Now Garage >= 1, 2x vehicle parts, >=2x scrap metal, >=600 CR -> UNLOCK VEHICLE!
+            ClickButton(rootVisualElement.Q<Button>("tab-bunker"));
+            simulate.FrameUpdate();
+            Button unlockVehicleBtn = rootVisualElement.Q<Button>("bunker-unlock-vehicle-btn");
+            Assert.That(unlockVehicleBtn, Is.Not.Null);
+            Assert.That(unlockVehicleBtn.enabledSelf, Is.True);
+            ClickButton(unlockVehicleBtn);
+            simulate.FrameUpdate();
+            Assert.That(session.Profile.VehicleUnlocked, Is.True);
+
+            // 5. EINSATZ TAB: Sector 04 Klinik no longer shows VEHICLE_REQUIRED!
+            ClickButton(rootVisualElement.Q<Button>("tab-deploy"));
+            simulate.FrameUpdate();
+            ClickButton(rootVisualElement.Q<Button>("sector-pin-sector_04_klinik"));
+            simulate.FrameUpdate();
+            Label transportBadge = rootVisualElement.Q<Label>("deploy-transport-badge");
+            Assert.That(transportBadge, Is.Not.Null);
+            Assert.That(transportBadge.text, Is.EqualTo("FAHRZEUG BEREIT"));
+
+            UnityEngine.Object.Destroy(hubGo);
+            UnityEngine.Object.Destroy(camGo);
+        }
+
+        private static void ClickButton(Button button)
+        {
+            Assert.That(button, Is.Not.Null, "Attempted to click a null UI Toolkit Button.");
+            using var evt = NavigationSubmitEvent.GetPooled();
+            evt.target = button;
+            button.SendEvent(evt);
+        }
+    }
+
+    [TestFixture]
+    public sealed class Milestone34EndToEndHubAndLootPlayModeTests
+    {
+        private string _tempSaveRoot;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _tempSaveRoot = Path.Combine(Path.GetTempPath(), "ZSE_M34_Test_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_tempSaveRoot);
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            ZseGameApp.DestroySingletonForTests();
+            yield return PlayModeSceneTestHelper.ShutdownNetworkManagers();
+
+            if (!string.IsNullOrEmpty(_tempSaveRoot) && Directory.Exists(_tempSaveRoot))
+            {
+                try
+                {
+                    Directory.Delete(_tempSaveRoot, recursive: true);
+                }
+                catch (IOException)
+                {
+                    // Ignore transient OS lock
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator HubBunker_V2DraktonMigration_EconomyPersistenceV3_VehicleSectorUnlock_AndMap01Map02Loot_WorkEndToEnd()
+        {
+            // Seed a real legacy v2 DRAKTON profile on disk before loading Hub_Bunker!
+            string profilesDir = Path.Combine(_tempSaveRoot, "profiles");
+            Directory.CreateDirectory(profilesDir);
+            const string legacyDraktonV2 = @"{
+  ""schemaVersion"": 2,
+  ""profileId"": ""drakton"",
+  ""displayName"": ""DRAKTON"",
+  ""createdUtc"": ""2026-12-15T12:00:00Z"",
+  ""lastPlayedUtc"": ""2026-12-15T15:00:00Z"",
+  ""credits"": 1600,
+  ""xp"": 1100,
+  ""raidsCompleted"": 4,
+  ""raidsExtracted"": 4,
+  ""raidsDied"": 0,
+  ""isInfectedInHub"": true,
+  ""secureContainerCapacity"": 2,
+  ""backpackGridWidth"": 6,
+  ""backpackGridHeight"": 5,
+  ""secureGridWidth"": 2,
+  ""secureGridHeight"": 2,
+  ""stashGridWidth"": 10,
+  ""stashGridHeight"": 12,
+  ""stash"": [
+    {""itemId"": ""ammo_9mm"", ""quantity"": 36},
+    {""itemId"": ""loot_electronics"", ""quantity"": 3},
+    {""itemId"": ""loot_med_supplies"", ""quantity"": 4},
+    {""itemId"": ""loot_scrap_metal"", ""quantity"": 6},
+    {""itemId"": ""loot_vehicle_parts"", ""quantity"": 2}
+  ],
+  ""stashGridPlacements"": [],
+  ""lastLoadout"": {
+    ""takeMelee"": true,
+    ""takeFirearm"": true,
+    ""ammoCount"": 24,
+    ""putAntidoteInSecureContainer"": true,
+    ""bandageCount"": 1,
+    ""medkitCount"": 0,
+    ""foodCount"": 1,
+    ""waterCount"": 1
+  },
+  ""selectedSectorId"": ""sector_01_lindenstrasse"",
+  ""preferredTimeOfDay"": ""LateAutumnDay"",
+  ""vehicleUnlocked"": false,
+  ""bunkerWorkbenchLevel"": 1,
+  ""bunkerMedbayLevel"": 1,
+  ""bunkerGarageLevel"": 0,
+  ""crewCount"": 1
+}";
+            File.WriteAllText(Path.Combine(profilesDir, "drakton.json"), legacyDraktonV2);
+
+            AsyncOperation loadHub = SceneManager.LoadSceneAsync("Hub_Bunker", LoadSceneMode.Single);
+            while (!loadHub.isDone) yield return null;
+            yield return null;
+            yield return null;
+
+            ZseGameApp app = ZseGameApp.Instance;
+            HubBunkerUiController ui = UnityEngine.Object.FindAnyObjectByType<HubBunkerUiController>();
+            HubBunkerSceneController sceneCtrl = UnityEngine.Object.FindAnyObjectByType<HubBunkerSceneController>();
+            Assert.That(app, Is.Not.Null);
+            Assert.That(ui, Is.Not.Null);
+            Assert.That(sceneCtrl, Is.Not.Null);
+
+            app.ConfigureIsolatedSaveStore(_tempSaveRoot, reloadCatalog: true);
+            sceneCtrl.PushStateToUi();
+            yield return null;
+
+            // Verify legacy v2 DRAKTON recovered cleanly
+            Assert.That(app.ActiveProfile, Is.Not.Null);
+            Assert.That(app.ActiveProfile.DisplayName, Is.EqualTo("DRAKTON"));
+            Assert.That(app.HubTreatmentCostCredits, Is.EqualTo(200), "Medbay St. 1 treatment cost must be 200 CR.");
+
+            ClickButton(ui.Root.Q<Button>("enter-hub-button"));
+            yield return null;
+
+            // Upgrade Medbay St. 1 -> 2 -> 3 (via XP Level 3) => Hub treatment drops 200 -> 140 -> 90 CR!
+            ClickButton(ui.Root.Q<Button>("tab-bunker"));
+            yield return null;
+            ClickButton(ui.Root.Q<Button>("bunker-upgrade-medbay-btn"));
+            yield return null;
+            Assert.That(app.HubTreatmentCostCredits, Is.EqualTo(140));
+            ClickButton(ui.Root.Q<Button>("bunker-upgrade-medbay-btn"));
+            yield return null;
+            Assert.That(app.HubTreatmentCostCredits, Is.EqualTo(90));
+
+            // Pay reduced 90 CR treatment while infected!
+            int creditsBeforeTreat = app.Session.Profile.Credits;
+            ClickButton(ui.Root.Q<Button>("bunker-medbay-treat-button"));
+            yield return null;
+            Assert.That(app.Session.Profile.IsInfectedInHub, Is.False);
+            Assert.That(app.Session.Profile.Credits, Is.EqualTo(creditsBeforeTreat - 90));
+
+            // Upgrade Garage 0 -> 1 & unlock Vehicle -> lifts VEHICLE_REQUIRED on Sectors 04-06!
+            ClickButton(ui.Root.Q<Button>("bunker-upgrade-garage-btn"));
+            yield return null;
+            ClickButton(ui.Root.Q<Button>("bunker-unlock-vehicle-btn"));
+            yield return null;
+            Assert.That(app.Session.Profile.VehicleUnlocked, Is.True);
+
+            ClickButton(ui.Root.Q<Button>("tab-deploy"));
+            yield return null;
+            ClickButton(ui.Root.Q<Button>("sector-pin-sector_04_klinik"));
+            yield return null;
+            Assert.That(app.EvaluateSelectedSectorDeployment().ReasonCode, Is.Not.EqualTo(SectorDeployCheck.CodeVehicleRequired));
+
+            // Trade with Hagen Brandt & Craft bandages -> verify immediate v3 disk persistence
+            ClickButton(ui.Root.Q<Button>("tab-traders"));
+            yield return null;
+            ClickButton(ui.Root.Q<Button>("trader-select-trader_quartermaster"));
+            yield return null;
+            ClickButton(ui.Root.Q<Button>("trader-buy-qm_ammo_12"));
+            yield return null;
+
+            ClickButton(ui.Root.Q<Button>("tab-crafting"));
+            yield return null;
+            ClickButton(ui.Root.Q<Button>("craft-btn-craft_bandage"));
+            yield return null;
+
+            // Reload fresh store from disk -> verify schema v3, trader volume, bunker levels & vehicle unlock persisted!
+            var diskStore = new ProfileSaveStore(_tempSaveRoot);
+            ProfileCatalogState diskCatalog = diskStore.LoadCatalog();
+            ProfileSaveRecord diskDrakton = diskCatalog.FindById("drakton");
+            Assert.That(diskDrakton, Is.Not.Null);
+            Assert.That(diskDrakton.SchemaVersion, Is.EqualTo(3));
+            Assert.That(diskDrakton.BunkerMedbayLevel, Is.EqualTo(3));
+            Assert.That(diskDrakton.BunkerGarageLevel, Is.EqualTo(1));
+            Assert.That(diskDrakton.VehicleUnlocked, Is.True);
+            Assert.That(diskDrakton.TraderReputation.Count, Is.GreaterThanOrEqualTo(1));
+
+            // Verify Map01_Lindenstrasse & Map02_Altstadt contain the new economy loot items alongside survival loot!
+            AsyncOperation loadMap01 = SceneManager.LoadSceneAsync("Map01_Lindenstrasse", LoadSceneMode.Single);
+            while (!loadMap01.isDone) yield return null;
+            yield return null;
+            AssertSceneHasEconomyAndSurvivalLoot("Map01_Lindenstrasse");
+
+            AsyncOperation loadMap02 = SceneManager.LoadSceneAsync("Map02_Altstadt", LoadSceneMode.Single);
+            while (!loadMap02.isDone) yield return null;
+            yield return null;
+            AssertSceneHasEconomyAndSurvivalLoot("Map02_Altstadt");
+        }
+
+        private static void AssertSceneHasEconomyAndSurvivalLoot(string sceneLabel)
+        {
+            LootContainerInteractable[] crates = UnityEngine.Object.FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include);
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < crates.Length; i++)
+            {
+                if (crates[i] != null && !string.IsNullOrWhiteSpace(crates[i].ItemId))
+                {
+                    ids.Add(crates[i].ItemId);
+                }
+            }
+
+            // Survival items (M3.3 intact)
+            Assert.That(ids.Contains("med_bandage"), Is.True, $"{sceneLabel} missing med_bandage");
+            Assert.That(ids.Contains("loot_med_kit"), Is.True, $"{sceneLabel} missing loot_med_kit");
+            Assert.That(ids.Contains("loot_canned_food"), Is.True, $"{sceneLabel} missing loot_canned_food");
+            Assert.That(ids.Contains("loot_water_bottle"), Is.True, $"{sceneLabel} missing loot_water_bottle");
+            Assert.That(ids.Contains("med_antidote"), Is.True, $"{sceneLabel} missing med_antidote");
+
+            // Economy items (M3.4)
+            Assert.That(ids.Contains("loot_vehicle_parts"), Is.True, $"{sceneLabel} missing loot_vehicle_parts");
+            Assert.That(ids.Contains("loot_scrap_metal"), Is.True, $"{sceneLabel} missing loot_scrap_metal");
+            Assert.That(ids.Contains("loot_med_supplies"), Is.True, $"{sceneLabel} missing loot_med_supplies");
+        }
+
+        private static void ClickButton(Button button)
+        {
+            Assert.That(button, Is.Not.Null, "Attempted to click a null UI Toolkit Button.");
+            using var evt = NavigationSubmitEvent.GetPooled();
+            evt.target = button;
+            button.SendEvent(evt);
+        }
+    }
+}

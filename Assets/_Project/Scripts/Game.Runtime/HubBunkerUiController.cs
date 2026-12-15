@@ -57,6 +57,8 @@ namespace ZSE.Game.Runtime
         [SerializeField] private Texture2D iconFoodTexture;
         [SerializeField] private Texture2D iconWaterTexture;
         [SerializeField] private Texture2D iconScrapTexture;
+        [SerializeField] private Texture2D iconVehiclePartsTexture;
+        [SerializeField] private Texture2D iconMedSuppliesTexture;
 
         private PanelRenderer _panelRenderer;
         private int _lastReloadVersion = -1;
@@ -99,6 +101,7 @@ namespace ZSE.Game.Runtime
         private VisualElement _sectorMapCanvas;
         private VisualElement _mapHomebaseMarker;
         private Label _mapHomebaseLabel;
+        private Label _mapEastStrip;
         private VisualElement _sectorPinsLayer;
         private Label _deploySectorCode;
         private Label _deployTransportBadge;
@@ -161,34 +164,66 @@ namespace ZSE.Game.Runtime
         private Button _loadoutStartRaidButton;
 
         // Tab 3: Bunker
+        private Label _bunkerPlayerLevelPill;
         private Label _bunkerActiveCount;
         private Label _bunkerVehiclePill;
+        private VisualElement _bunkerFeedbackBanner;
+        private Label _bunkerFeedbackText;
         private Label _bunkerWorkbenchLevel;
         private VisualElement _bunkerWorkbenchBars;
+        private Label _bunkerWorkbenchBonus;
+        private Label _bunkerWorkbenchReq;
+        private Button _bunkerUpgradeWorkbenchBtn;
         private Label _bunkerMedbayLevel;
         private VisualElement _bunkerMedbayBars;
+        private Label _bunkerMedbayBonus;
+        private Label _bunkerMedbayReq;
         private Label _bunkerMedbayStatus;
         private Button _bunkerMedbayTreatButton;
+        private Button _bunkerUpgradeMedbayBtn;
         private Label _bunkerGarageLevel;
         private VisualElement _bunkerGarageBars;
+        private Label _bunkerGarageBonus;
         private Label _bunkerGarageReq;
+        private Button _bunkerUpgradeGarageBtn;
+        private VisualElement _bunkerVehiclePanel;
+        private Label _bunkerVehicleTitle;
+        private Label _bunkerVehicleStatusPill;
+        private VisualElement _bunkerVehicleIcon;
+        private Label _bunkerVehicleDesc;
+        private VisualElement _bunkerVehicleReqsList;
+        private Button _bunkerUnlockVehicleBtn;
 
         // Tab 4: Crew
         private Label _crewCountPill;
 
         // Tab 5: Traders
+        private Label _traderCreditsPill;
+        private Label _traderStashCellsPill;
+        private VisualElement _traderFeedbackBanner;
+        private Label _traderFeedbackText;
         private VisualElement _traderPortraitMedic;
         private Label _traderPortraitMedicFallback;
         private VisualElement _traderPortraitTech;
         private Label _traderPortraitTechFallback;
         private VisualElement _traderPortraitQuartermaster;
         private Label _traderPortraitQuartermasterFallback;
+        private readonly Dictionary<string, Button> _traderSelectButtons = new Dictionary<string, Button>(StringComparer.Ordinal);
+        private readonly Dictionary<string, Action> _traderSelectHandlers = new Dictionary<string, Action>(StringComparer.Ordinal);
+        private Label _traderOffersHeading;
+        private Label _traderOffersRepHint;
+        private VisualElement _traderOffersList;
+        private Label _traderSellBonusHint;
+        private VisualElement _traderSellList;
 
         // Tab 6: Crafting
-        private VisualElement _craftingIconAntidote;
-        private VisualElement _craftingIconAmmo;
-        private VisualElement _craftingIconMedkit;
-        private VisualElement _craftingIconScrap;
+        private Label _craftingWorkbenchPill;
+        private Label _craftingMedbayPill;
+        private Label _craftingStashCellsPill;
+        private VisualElement _craftingFeedbackBanner;
+        private Label _craftingFeedbackText;
+        private VisualElement _craftingRecipeList;
+        private VisualElement _craftingMaterialsSummary;
         private VisualElement _moddingWeaponPreview;
 
         // Tab 7: Character
@@ -211,11 +246,14 @@ namespace ZSE.Game.Runtime
         private ProfileCatalogState _catalog;
         private HubRaidSession _session;
         private SectorCatalogConfig _sectorCatalog;
+        private TraderCatalogConfig _traderCatalog;
+        private BunkerAndCraftingConfig _bunkerConfig;
         private int _hubTreatmentCostCredits = 200;
         private bool _showMainMenu = true;
         private HubBunkerTab _activeTab = HubBunkerTab.Deploy;
         private StashFilterCategory _stashFilter = StashFilterCategory.All;
         private string _selectedSectorId = ProfileSaveRecord.DefaultSectorId;
+        private string _selectedTraderId = "trader_medic";
         private string _pendingDeleteProfileId = string.Empty;
         private bool _takeMelee = true;
         private bool _takeFirearm = true;
@@ -230,12 +268,19 @@ namespace ZSE.Game.Runtime
         private bool _profileFeedbackIsWarning;
         private string _saveStatusMessage = "PROFIL GESPEICHERT · BEREIT FÜR EINSATZ";
         private bool _saveStatusIsWarning;
+        private string _traderFeedbackMessage = "Händler wählen, Waren kaufen oder Bergungsgut aus dem Stash verkaufen. Handelsumsatz steigert Ruf-Stufe 1–3.";
+        private bool _traderFeedbackIsWarning;
+        private string _bunkerFeedbackMessage = "Baue Stationen über Spieler-Stufe (XP) ODER Material + Credits auf Stufe 1–3 aus.";
+        private bool _bunkerFeedbackIsWarning;
+        private string _craftingFeedbackMessage = "Stelle Munition, Medizin, Gegenmittel und Fahrzeugteile direkt in dein 2D-Stash-Raster her.";
+        private bool _craftingFeedbackIsWarning;
 
         public VisualElement Root { get; private set; }
         public bool IsMainMenuVisible => _showMainMenu;
         public bool IsHubVisible => !_showMainMenu;
         public HubBunkerTab ActiveTab => _activeTab;
         public string SelectedSectorId => _selectedSectorId;
+        public string SelectedTraderId => _selectedTraderId;
         public RaidTimeOfDayPreset TimeOfDayPreset => _timeOfDayPreset;
         public StashFilterCategory ActiveStashFilter => _stashFilter;
 
@@ -263,6 +308,11 @@ namespace ZSE.Game.Runtime
         public event Action ToggleTimeOfDayRequested;
         public event Action<LoadoutSelection> LoadoutChanged;
         public event Action UiClickFeedbackRequested;
+        public event Action<string, string> TraderBuyRequested;
+        public event Action<string, string, int> TraderSellRequested;
+        public event Action<BunkerStationType> BunkerStationUpgradeRequested;
+        public event Action VehicleUnlockRequested;
+        public event Action<string> CraftRecipeRequested;
 
         private void Awake()
         {
@@ -329,6 +379,46 @@ namespace ZSE.Game.Runtime
             iconFoodTexture = foodIcon;
             iconWaterTexture = waterIcon;
             RenderLoadoutView();
+        }
+
+        public void SetAdditionalEconomyIcons(Texture2D vehiclePartsIcon, Texture2D medSuppliesIcon)
+        {
+            iconVehiclePartsTexture = vehiclePartsIcon;
+            iconMedSuppliesTexture = medSuppliesIcon;
+            ApplyStaticTextures();
+            Render();
+        }
+
+        public void SelectTrader(string traderId)
+        {
+            if (string.IsNullOrWhiteSpace(traderId))
+            {
+                return;
+            }
+
+            _selectedTraderId = traderId.Trim();
+            RenderTradersView();
+        }
+
+        public void SetTraderFeedback(string message, bool isWarning = false)
+        {
+            _traderFeedbackMessage = message ?? string.Empty;
+            _traderFeedbackIsWarning = isWarning;
+            RenderFeedbackBanner(_traderFeedbackBanner, _traderFeedbackText, _traderFeedbackMessage, _traderFeedbackIsWarning);
+        }
+
+        public void SetBunkerFeedback(string message, bool isWarning = false)
+        {
+            _bunkerFeedbackMessage = message ?? string.Empty;
+            _bunkerFeedbackIsWarning = isWarning;
+            RenderFeedbackBanner(_bunkerFeedbackBanner, _bunkerFeedbackText, _bunkerFeedbackMessage, _bunkerFeedbackIsWarning);
+        }
+
+        public void SetCraftingFeedback(string message, bool isWarning = false)
+        {
+            _craftingFeedbackMessage = message ?? string.Empty;
+            _craftingFeedbackIsWarning = isWarning;
+            RenderFeedbackBanner(_craftingFeedbackBanner, _craftingFeedbackText, _craftingFeedbackMessage, _craftingFeedbackIsWarning);
         }
 
         public LoadoutSelection GetSelectedLoadout()
@@ -448,12 +538,21 @@ namespace ZSE.Game.Runtime
             ProfileCatalogState catalog,
             HubRaidSession session,
             SectorCatalogConfig sectorCatalog,
-            int hubTreatmentCostCredits = 200)
+            int hubTreatmentCostCredits = 200,
+            TraderCatalogConfig traderCatalog = null,
+            BunkerAndCraftingConfig bunkerConfig = null)
         {
             _catalog = catalog;
             _session = session;
             _sectorCatalog = sectorCatalog ?? SectorCatalogConfig.Default();
+            _traderCatalog = traderCatalog ?? TraderCatalogConfig.Default();
+            _bunkerConfig = bunkerConfig ?? BunkerAndCraftingConfig.Default();
             _hubTreatmentCostCredits = Math.Max(0, hubTreatmentCostCredits);
+
+            if (_traderCatalog.FindById(_selectedTraderId) == null && _traderCatalog.Traders.Count > 0)
+            {
+                _selectedTraderId = _traderCatalog.Traders[0].TraderId;
+            }
 
             ProfileSaveRecord active = _catalog != null ? _catalog.ActiveProfile : null;
             if (active != null && !string.IsNullOrWhiteSpace(active.SelectedSectorId))
@@ -557,6 +656,7 @@ namespace ZSE.Game.Runtime
             _sectorMapCanvas = Root.Q("sector-map-canvas");
             _mapHomebaseMarker = Root.Q("map-homebase-marker");
             _mapHomebaseLabel = Root.Q<Label>("map-homebase-label");
+            _mapEastStrip = Root.Q<Label>("map-east-strip");
             _sectorPinsLayer = Root.Q("sector-pins-layer");
             _deploySectorCode = Root.Q<Label>("deploy-sector-code");
             _deployTransportBadge = Root.Q<Label>("deploy-transport-badge");
@@ -624,31 +724,65 @@ namespace ZSE.Game.Runtime
             _loadoutToMapButton = Root.Q<Button>("loadout-to-map-button");
             _loadoutStartRaidButton = Root.Q<Button>("loadout-start-raid-button");
 
+            _bunkerPlayerLevelPill = Root.Q<Label>("bunker-player-level-pill");
             _bunkerActiveCount = Root.Q<Label>("bunker-active-count");
             _bunkerVehiclePill = Root.Q<Label>("bunker-vehicle-pill");
+            _bunkerFeedbackBanner = Root.Q("bunker-feedback-banner");
+            _bunkerFeedbackText = Root.Q<Label>("bunker-feedback-text");
             _bunkerWorkbenchLevel = Root.Q<Label>("bunker-workbench-level");
             _bunkerWorkbenchBars = Root.Q("bunker-workbench-bars");
+            _bunkerWorkbenchBonus = Root.Q<Label>("bunker-workbench-bonus");
+            _bunkerWorkbenchReq = Root.Q<Label>("bunker-workbench-req");
+            _bunkerUpgradeWorkbenchBtn = Root.Q<Button>("bunker-upgrade-workbench-btn");
             _bunkerMedbayLevel = Root.Q<Label>("bunker-medbay-level");
             _bunkerMedbayBars = Root.Q("bunker-medbay-bars");
+            _bunkerMedbayBonus = Root.Q<Label>("bunker-medbay-bonus");
+            _bunkerMedbayReq = Root.Q<Label>("bunker-medbay-req");
             _bunkerMedbayStatus = Root.Q<Label>("bunker-medbay-status");
             _bunkerMedbayTreatButton = Root.Q<Button>("bunker-medbay-treat-button");
+            _bunkerUpgradeMedbayBtn = Root.Q<Button>("bunker-upgrade-medbay-btn");
             _bunkerGarageLevel = Root.Q<Label>("bunker-garage-level");
             _bunkerGarageBars = Root.Q("bunker-garage-bars");
+            _bunkerGarageBonus = Root.Q<Label>("bunker-garage-bonus");
             _bunkerGarageReq = Root.Q<Label>("bunker-garage-req");
+            _bunkerUpgradeGarageBtn = Root.Q<Button>("bunker-upgrade-garage-btn");
+            _bunkerVehiclePanel = Root.Q("bunker-vehicle-panel");
+            _bunkerVehicleTitle = Root.Q<Label>("bunker-vehicle-title");
+            _bunkerVehicleStatusPill = Root.Q<Label>("bunker-vehicle-status-pill");
+            _bunkerVehicleIcon = Root.Q("bunker-vehicle-icon");
+            _bunkerVehicleDesc = Root.Q<Label>("bunker-vehicle-desc");
+            _bunkerVehicleReqsList = Root.Q("bunker-vehicle-reqs-list");
+            _bunkerUnlockVehicleBtn = Root.Q<Button>("bunker-unlock-vehicle-btn");
 
             _crewCountPill = Root.Q<Label>("crew-count-pill");
 
+            _traderCreditsPill = Root.Q<Label>("trader-credits-pill");
+            _traderStashCellsPill = Root.Q<Label>("trader-stash-cells-pill");
+            _traderFeedbackBanner = Root.Q("trader-feedback-banner");
+            _traderFeedbackText = Root.Q<Label>("trader-feedback-text");
             _traderPortraitMedic = Root.Q("trader-portrait-medic");
             _traderPortraitMedicFallback = Root.Q<Label>("trader-portrait-medic-fallback");
             _traderPortraitTech = Root.Q("trader-portrait-tech");
             _traderPortraitTechFallback = Root.Q<Label>("trader-portrait-tech-fallback");
             _traderPortraitQuartermaster = Root.Q("trader-portrait-quartermaster");
             _traderPortraitQuartermasterFallback = Root.Q<Label>("trader-portrait-quartermaster-fallback");
+            _traderSelectButtons.Clear();
+            RegisterTraderSelectButton("trader_medic");
+            RegisterTraderSelectButton("trader_tech");
+            RegisterTraderSelectButton("trader_quartermaster");
+            _traderOffersHeading = Root.Q<Label>("trader-offers-heading");
+            _traderOffersRepHint = Root.Q<Label>("trader-offers-rep-hint");
+            _traderOffersList = Root.Q("trader-offers-list");
+            _traderSellBonusHint = Root.Q<Label>("trader-sell-bonus-hint");
+            _traderSellList = Root.Q("trader-sell-list");
 
-            _craftingIconAntidote = Root.Q("crafting-icon-antidote");
-            _craftingIconAmmo = Root.Q("crafting-icon-ammo");
-            _craftingIconMedkit = Root.Q("crafting-icon-medkit");
-            _craftingIconScrap = Root.Q("crafting-icon-scrap");
+            _craftingWorkbenchPill = Root.Q<Label>("crafting-workbench-pill");
+            _craftingMedbayPill = Root.Q<Label>("crafting-medbay-pill");
+            _craftingStashCellsPill = Root.Q<Label>("crafting-stash-cells-pill");
+            _craftingFeedbackBanner = Root.Q("crafting-feedback-banner");
+            _craftingFeedbackText = Root.Q<Label>("crafting-feedback-text");
+            _craftingRecipeList = Root.Q("crafting-recipe-list");
+            _craftingMaterialsSummary = Root.Q("crafting-materials-summary");
             _moddingWeaponPreview = Root.Q("modding-weapon-preview");
 
             _charProfileName = Root.Q<Label>("char-profile-name");
@@ -680,6 +814,12 @@ namespace ZSE.Game.Runtime
             if (btn != null) _stashFilterButtons[category] = btn;
         }
 
+        private void RegisterTraderSelectButton(string traderId)
+        {
+            Button btn = Root.Q<Button>("trader-select-" + traderId);
+            if (btn != null) _traderSelectButtons[traderId] = btn;
+        }
+
         private void BindStaticControls()
         {
             if (_profileCreateButton != null) _profileCreateButton.clicked += HandleCreateProfile;
@@ -700,6 +840,23 @@ namespace ZSE.Game.Runtime
             if (_toggleTimeOfDayButton != null) _toggleTimeOfDayButton.clicked += HandleToggleTimeOfDay;
             if (_loadoutToMapButton != null) _loadoutToMapButton.clicked += HandleJumpToDeploy;
             if (_loadoutStartRaidButton != null) _loadoutStartRaidButton.clicked += HandleStartRaid;
+            if (_bunkerUpgradeWorkbenchBtn != null) _bunkerUpgradeWorkbenchBtn.clicked += HandleUpgradeWorkbench;
+            if (_bunkerUpgradeMedbayBtn != null) _bunkerUpgradeMedbayBtn.clicked += HandleUpgradeMedbay;
+            if (_bunkerUpgradeGarageBtn != null) _bunkerUpgradeGarageBtn.clicked += HandleUpgradeGarage;
+            if (_bunkerUnlockVehicleBtn != null) _bunkerUnlockVehicleBtn.clicked += HandleUnlockVehicle;
+
+            _traderSelectHandlers.Clear();
+            foreach (KeyValuePair<string, Button> pair in _traderSelectButtons)
+            {
+                string capturedTraderId = pair.Key;
+                Action handler = () =>
+                {
+                    EmitClickFeedback();
+                    SelectTrader(capturedTraderId);
+                };
+                _traderSelectHandlers[capturedTraderId] = handler;
+                pair.Value.clicked += handler;
+            }
 
             if (_sectorMapFrame != null)
             {
@@ -753,6 +910,19 @@ namespace ZSE.Game.Runtime
             if (_toggleTimeOfDayButton != null) _toggleTimeOfDayButton.clicked -= HandleToggleTimeOfDay;
             if (_loadoutToMapButton != null) _loadoutToMapButton.clicked -= HandleJumpToDeploy;
             if (_loadoutStartRaidButton != null) _loadoutStartRaidButton.clicked -= HandleStartRaid;
+            if (_bunkerUpgradeWorkbenchBtn != null) _bunkerUpgradeWorkbenchBtn.clicked -= HandleUpgradeWorkbench;
+            if (_bunkerUpgradeMedbayBtn != null) _bunkerUpgradeMedbayBtn.clicked -= HandleUpgradeMedbay;
+            if (_bunkerUpgradeGarageBtn != null) _bunkerUpgradeGarageBtn.clicked -= HandleUpgradeGarage;
+            if (_bunkerUnlockVehicleBtn != null) _bunkerUnlockVehicleBtn.clicked -= HandleUnlockVehicle;
+
+            foreach (KeyValuePair<string, Action> pair in _traderSelectHandlers)
+            {
+                if (_traderSelectButtons.TryGetValue(pair.Key, out Button btn) && btn != null)
+                {
+                    btn.clicked -= pair.Value;
+                }
+            }
+            _traderSelectHandlers.Clear();
 
             if (_sectorMapFrame != null)
             {
@@ -840,11 +1010,7 @@ namespace ZSE.Game.Runtime
             ApplyTexture(_loadoutIconAntidote, iconAntidoteTexture);
             ApplyTexture(_slotMeleeIcon, iconCrowbarTexture);
             ApplyTexture(_slotFirearmIcon, iconPistolTexture);
-
-            ApplyTexture(_craftingIconAntidote, iconAntidoteTexture);
-            ApplyTexture(_craftingIconAmmo, iconAmmoTexture);
-            ApplyTexture(_craftingIconMedkit, iconMedkitTexture);
-            ApplyTexture(_craftingIconScrap, iconScrapTexture);
+            ApplyTexture(_bunkerVehicleIcon, iconVehiclePartsTexture != null ? iconVehiclePartsTexture : iconScrapTexture);
             ApplyTexture(_moddingWeaponPreview, iconPistolTexture);
         }
 
@@ -933,6 +1099,30 @@ namespace ZSE.Game.Runtime
             HubTreatmentRequested?.Invoke();
         }
 
+        private void HandleUpgradeWorkbench()
+        {
+            EmitClickFeedback();
+            BunkerStationUpgradeRequested?.Invoke(BunkerStationType.Workbench);
+        }
+
+        private void HandleUpgradeMedbay()
+        {
+            EmitClickFeedback();
+            BunkerStationUpgradeRequested?.Invoke(BunkerStationType.Medbay);
+        }
+
+        private void HandleUpgradeGarage()
+        {
+            EmitClickFeedback();
+            BunkerStationUpgradeRequested?.Invoke(BunkerStationType.Garage);
+        }
+
+        private void HandleUnlockVehicle()
+        {
+            EmitClickFeedback();
+            VehicleUnlockRequested?.Invoke();
+        }
+
         private void HandleToggleTimeOfDay()
         {
             EmitClickFeedback();
@@ -1017,7 +1207,26 @@ namespace ZSE.Game.Runtime
             SectorCatalogConfig catalog = _sectorCatalog ?? SectorCatalogConfig.Default();
             ProfileSaveRecord active = _catalog != null ? _catalog.ActiveProfile : null;
             bool infected = IsCurrentlyInfected();
+            bool vehicleUnlocked = IsVehicleCurrentlyUnlocked();
+            if (active != null && active.VehicleUnlocked != vehicleUnlocked)
+            {
+                ProfileSaveRecord copy = active.Clone();
+                copy.VehicleUnlocked = vehicleUnlocked;
+                return catalog.EvaluateDeployment(_selectedSectorId, copy, infected);
+            }
+
             return catalog.EvaluateDeployment(_selectedSectorId, active, infected);
+        }
+
+        private bool IsVehicleCurrentlyUnlocked()
+        {
+            if (_session != null && _session.Profile != null)
+            {
+                return _session.Profile.VehicleUnlocked;
+            }
+
+            ProfileSaveRecord active = _catalog != null ? _catalog.ActiveProfile : null;
+            return active != null && active.VehicleUnlocked;
         }
 
         private bool IsCurrentlyInfected()
@@ -1048,6 +1257,8 @@ namespace ZSE.Game.Runtime
             RenderLoadoutView();
             RenderBunkerView();
             RenderCrewView();
+            RenderTradersView();
+            RenderCraftingView();
             RenderCharacterView();
             RenderCoopView();
             RenderFooter();
@@ -1305,13 +1516,39 @@ namespace ZSE.Game.Runtime
                 _deploySectorDescription.text = selected.Description;
             }
 
+            bool vehicleUnlocked = IsVehicleCurrentlyUnlocked();
+            if (_mapEastStrip != null)
+            {
+                _mapEastStrip.RemoveFromClassList("map-strip-warn");
+                _mapEastStrip.RemoveFromClassList("map-strip-ready");
+                if (vehicleUnlocked)
+                {
+                    _mapEastStrip.text = "OST-SPERRZONE: EINSATZFAHRZEUG BEREIT · SEKTOREN 04–06 FREIGESCHALTET";
+                    _mapEastStrip.AddToClassList("map-strip-ready");
+                }
+                else
+                {
+                    _mapEastStrip.text = "OST-SPERRZONE: EINSATZFAHRZEUG AUS GARAGE ERFORDERLICH (SEKTOR 04–06)";
+                    _mapEastStrip.AddToClassList("map-strip-warn");
+                }
+            }
+
             if (_deployTransportBadge != null)
             {
                 bool isVehicle = selected.TravelMode == SectorTravelMode.Vehicle;
-                _deployTransportBadge.text = isVehicle ? "FAHRZEUG NÖTIG" : "ZU FUSS";
                 _deployTransportBadge.RemoveFromClassList("pill-foot");
                 _deployTransportBadge.RemoveFromClassList("pill-vehicle");
-                _deployTransportBadge.AddToClassList(isVehicle ? "pill-vehicle" : "pill-foot");
+                _deployTransportBadge.RemoveFromClassList("pill-ready");
+                if (isVehicle)
+                {
+                    _deployTransportBadge.text = vehicleUnlocked ? "FAHRZEUG BEREIT" : "FAHRZEUG NÖTIG";
+                    _deployTransportBadge.AddToClassList(vehicleUnlocked ? "pill-ready" : "pill-vehicle");
+                }
+                else
+                {
+                    _deployTransportBadge.text = "ZU FUSS";
+                    _deployTransportBadge.AddToClassList("pill-foot");
+                }
             }
 
             if (_deployStatusBadge != null)
@@ -1330,10 +1567,15 @@ namespace ZSE.Game.Runtime
                     _deployStatusBadge.text = "QUARANTÄNE";
                     _deployStatusBadge.AddToClassList("pill-vehicle");
                 }
-                else if (selected.TravelMode == SectorTravelMode.Vehicle)
+                else if (string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeVehicleRequired, StringComparison.Ordinal))
                 {
                     _deployStatusBadge.text = "GESPERRT · KFZ";
                     _deployStatusBadge.AddToClassList("pill-vehicle");
+                }
+                else if (selected.TravelMode == SectorTravelMode.Vehicle && vehicleUnlocked)
+                {
+                    _deployStatusBadge.text = "KFZ FREI · SPRINT 3";
+                    _deployStatusBadge.AddToClassList("pill-ready");
                 }
                 else
                 {
@@ -1376,7 +1618,7 @@ namespace ZSE.Game.Runtime
             if (_deployAccessValue != null)
             {
                 _deployAccessValue.text = selected.TravelMode == SectorTravelMode.Vehicle
-                    ? "Fahrzeug erforderlich (Garage)"
+                    ? (vehicleUnlocked ? "Einsatzfahrzeug bereit · Zugang frei" : "Fahrzeug erforderlich (Garage)")
                     : (selected.IsPlayableInBuild ? "Zu Fuß · Direkt erreichbar" : "Zu Fuß · Sprint-3-Ausbau");
             }
 
@@ -1451,6 +1693,7 @@ namespace ZSE.Game.Runtime
             }
 
             _sectorPinsLayer.Clear();
+            bool vehicleUnlocked = IsVehicleCurrentlyUnlocked();
             for (int i = 0; i < catalog.Sectors.Count; i++)
             {
                 SectorDefinition sector = catalog.Sectors[i];
@@ -1471,7 +1714,7 @@ namespace ZSE.Game.Runtime
                 }
                 else if (isVehicle)
                 {
-                    pinButton.AddToClassList("sector-pin-vehicle");
+                    pinButton.AddToClassList(vehicleUnlocked ? "sector-pin-vehicle-unlocked" : "sector-pin-vehicle");
                 }
                 else
                 {
@@ -1503,9 +1746,9 @@ namespace ZSE.Game.Runtime
                 numLabel.AddToClassList("sector-pin-num");
                 numLabel.pickingMode = PickingMode.Ignore;
 
-                var transportBadge = new Label(isVehicle ? "KFZ" : "FUSS");
+                var transportBadge = new Label(isVehicle ? (vehicleUnlocked ? "KFZ OK" : "KFZ") : "FUSS");
                 transportBadge.AddToClassList("sector-pin-badge");
-                transportBadge.AddToClassList(isVehicle ? "pin-badge-kfz" : "pin-badge-foot");
+                transportBadge.AddToClassList(isVehicle ? (vehicleUnlocked ? "pin-badge-kfz-ready" : "pin-badge-kfz") : "pin-badge-foot");
                 transportBadge.pickingMode = PickingMode.Ignore;
 
                 topRow.Add(numLabel);
@@ -1855,13 +2098,25 @@ namespace ZSE.Game.Runtime
 
         private void RenderBunkerView()
         {
+            BunkerAndCraftingConfig bCfg = _bunkerConfig ?? BunkerAndCraftingConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            PlayerProfileState profile = _session != null ? _session.Profile : null;
             ProfileSaveRecord active = _catalog != null ? _catalog.ActiveProfile : null;
-            int workbenchLevel = active != null ? active.BunkerWorkbenchLevel : 1;
-            int medbayLevel = active != null ? active.BunkerMedbayLevel : 1;
-            int garageLevel = active != null ? active.BunkerGarageLevel : 0;
-            bool vehicleUnlocked = active != null && active.VehicleUnlocked;
+
+            int workbenchLevel = profile != null ? profile.BunkerWorkbenchLevel : (active != null ? active.BunkerWorkbenchLevel : 1);
+            int medbayLevel = profile != null ? profile.BunkerMedbayLevel : (active != null ? active.BunkerMedbayLevel : 1);
+            int garageLevel = profile != null ? profile.BunkerGarageLevel : (active != null ? active.BunkerGarageLevel : 0);
+            bool vehicleUnlocked = profile != null ? profile.VehicleUnlocked : (active != null && active.VehicleUnlocked);
             bool infected = IsCurrentlyInfected();
-            int credits = _session != null ? _session.Profile.Credits : (active != null ? active.Credits : 0);
+            int credits = profile != null ? profile.Credits : (active != null ? active.Credits : 0);
+            int xp = profile != null ? profile.Xp : (active != null ? active.Xp : 0);
+            int playerLevel = bCfg.ComputePlayerLevel(xp);
+            int treatmentCost = bCfg.GetHubTreatmentCostCredits(medbayLevel, _hubTreatmentCostCredits);
+
+            if (_bunkerPlayerLevelPill != null)
+            {
+                _bunkerPlayerLevelPill.text = string.Format(CultureInfo.InvariantCulture, "SPIELER ST. {0} ({1} XP)", playerLevel, xp);
+            }
 
             int activeStations = (workbenchLevel > 0 ? 1 : 0) + (medbayLevel > 0 ? 1 : 0) + (garageLevel > 0 ? 1 : 0);
             if (_bunkerActiveCount != null)
@@ -1877,17 +2132,46 @@ namespace ZSE.Game.Runtime
                 _bunkerVehiclePill.AddToClassList(vehicleUnlocked ? "micro-pill-moss" : "micro-pill-danger");
             }
 
+            RenderFeedbackBanner(_bunkerFeedbackBanner, _bunkerFeedbackText, _bunkerFeedbackMessage, _bunkerFeedbackIsWarning);
+
+            // 1. Werkbank
             if (_bunkerWorkbenchLevel != null)
             {
-                _bunkerWorkbenchLevel.text = string.Format(CultureInfo.InvariantCulture, "STUFE {0} · AKTIV", workbenchLevel);
+                _bunkerWorkbenchLevel.text = string.Format(CultureInfo.InvariantCulture, "STUFE {0} / 3", workbenchLevel);
             }
             UpdateLevelBars(_bunkerWorkbenchBars, workbenchLevel, "level-seg-on");
+            if (_bunkerWorkbenchBonus != null)
+            {
+                _bunkerWorkbenchBonus.text = workbenchLevel switch
+                {
+                    >= 3 => "Aktiv (Max): 9mm-Handladung, Großpaket ×24, KFZ-Teile & 9mm-Dienstpistolen-Montage.",
+                    2 => "Aktiv: 9mm-Handladung ×12/×24 & KFZ-Reparatursatz. Stufe 3 schaltet 9mm-Pistolen-Bau frei.",
+                    _ => "Aktiv: 9mm-Handladung (×12). Stufe 2 schaltet Großmunition (×24) & KFZ-Teile frei."
+                };
+            }
+            RenderBunkerUpgradeControls(
+                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Workbench, bCfg),
+                _bunkerWorkbenchReq,
+                _bunkerUpgradeWorkbenchBtn,
+                iCfg);
 
+            // 2. Sanitätsstation
             if (_bunkerMedbayLevel != null)
             {
-                _bunkerMedbayLevel.text = string.Format(CultureInfo.InvariantCulture, "STUFE {0} · AKTIV", medbayLevel);
+                _bunkerMedbayLevel.text = string.Format(CultureInfo.InvariantCulture, "STUFE {0} / 3", medbayLevel);
             }
             UpdateLevelBars(_bunkerMedbayBars, medbayLevel, "level-seg-on");
+            if (_bunkerMedbayBonus != null)
+            {
+                _bunkerMedbayBonus.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Behandlungskosten: {0} CR (St. 1: {1} · St. 2: {2} · St. 3: {3} CR). {4}",
+                    treatmentCost,
+                    bCfg.MedbayLevel1TreatmentCostCredits,
+                    bCfg.MedbayLevel2TreatmentCostCredits,
+                    bCfg.MedbayLevel3TreatmentCostCredits,
+                    medbayLevel >= 3 ? "Gegenmittel-Synthese aktiv." : (medbayLevel == 2 ? "Medkit-Crafting aktiv." : "Verband-Herstellung aktiv."));
+            }
 
             if (_bunkerMedbayStatus != null)
             {
@@ -1906,23 +2190,692 @@ namespace ZSE.Game.Runtime
             SetVisible(_bunkerMedbayTreatButton, infected);
             if (_bunkerMedbayTreatButton != null)
             {
-                _bunkerMedbayTreatButton.text = string.Format(CultureInfo.InvariantCulture, "BEHANDELN ({0} CR)", _hubTreatmentCostCredits);
-                _bunkerMedbayTreatButton.SetEnabled(infected && credits >= _hubTreatmentCostCredits);
+                _bunkerMedbayTreatButton.text = string.Format(CultureInfo.InvariantCulture, "BEHANDELN ({0} CR)", treatmentCost);
+                _bunkerMedbayTreatButton.SetEnabled(infected && credits >= treatmentCost);
             }
+            RenderBunkerUpgradeControls(
+                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Medbay, bCfg),
+                _bunkerMedbayReq,
+                _bunkerUpgradeMedbayBtn,
+                iCfg);
 
+            // 3. Garage
             if (_bunkerGarageLevel != null)
             {
-                _bunkerGarageLevel.text = vehicleUnlocked
-                    ? string.Format(CultureInfo.InvariantCulture, "STUFE {0} · FAHRZEUG BEREIT", Math.Max(1, garageLevel))
-                    : string.Format(CultureInfo.InvariantCulture, "STUFE {0} · GESPERRT", garageLevel);
+                _bunkerGarageLevel.RemoveFromClassList("pill-vehicle");
+                _bunkerGarageLevel.RemoveFromClassList("pill-ready");
+                _bunkerGarageLevel.text = garageLevel > 0
+                    ? string.Format(CultureInfo.InvariantCulture, "STUFE {0} / 3", garageLevel)
+                    : "STUFE 0 · GESPERRT";
+                _bunkerGarageLevel.AddToClassList(garageLevel > 0 ? "pill-ready" : "pill-vehicle");
             }
-            UpdateLevelBars(_bunkerGarageBars, vehicleUnlocked ? Math.Max(1, garageLevel) : garageLevel, "level-seg-amber");
-
-            if (_bunkerGarageReq != null)
+            UpdateLevelBars(_bunkerGarageBars, garageLevel, "level-seg-amber");
+            if (_bunkerGarageBonus != null)
             {
-                _bunkerGarageReq.text = vehicleUnlocked
-                    ? "EINSATZFAHRZEUG AKTIV · SEKTOREN 04–06 FREIGESCHALTET"
-                    : "FREISCHALTKETTE: MOTORBLOCK + BATTERIE + 1.200 CR (SPRINT 3)";
+                _bunkerGarageBonus.text = garageLevel switch
+                {
+                    >= 3 => "Voll ausgerüsteter Fuhrpark für tiefe Sperrzonen-Expeditionen.",
+                    2 => "Verstärkte Hebebühne aktiv. Einsatzfahrzeug-Wartung bereit.",
+                    1 => "Werkstatt-Bucht offen: Einsatzfahrzeug-Montage freigeschaltet!",
+                    _ => "Schaltet ab Stufe 1 die Fahrzeug-Montage frei, um äußere Sektoren (04–06) zu erreichen."
+                };
+            }
+            RenderBunkerUpgradeControls(
+                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Garage, bCfg),
+                _bunkerGarageReq,
+                _bunkerUpgradeGarageBtn,
+                iCfg);
+
+            // 4. Dedicated Vehicle Assembly & Unlock Panel
+            VehicleUnlockEvaluation vehEval = BunkerProgressionService.EvaluateVehicleUnlock(profile, bCfg);
+            VehicleUnlockConfig vehCfg = bCfg.VehicleUnlock;
+
+            if (_bunkerVehiclePanel != null)
+            {
+                _bunkerVehiclePanel.RemoveFromClassList("vehicle-assembly-unlocked");
+                if (vehEval.AlreadyUnlocked)
+                {
+                    _bunkerVehiclePanel.AddToClassList("vehicle-assembly-unlocked");
+                }
+            }
+
+            if (_bunkerVehicleTitle != null)
+            {
+                _bunkerVehicleTitle.text = vehCfg.DisplayName.ToUpperInvariant();
+            }
+
+            if (_bunkerVehicleDesc != null)
+            {
+                _bunkerVehicleDesc.text = vehEval.AlreadyUnlocked
+                    ? "Einsatzfahrzeug ist vollständig montiert und fahrbereit! Im Tab EINSATZ ist die Fahrzeug-Sperre für die äußeren Sektoren 04–06 dauerhaft aufgehoben."
+                    : vehCfg.EffectSummaryDe;
+            }
+
+            if (_bunkerVehicleStatusPill != null)
+            {
+                _bunkerVehicleStatusPill.RemoveFromClassList("pill-vehicle");
+                _bunkerVehicleStatusPill.RemoveFromClassList("pill-ready");
+                _bunkerVehicleStatusPill.RemoveFromClassList("pill-foot");
+                if (vehEval.AlreadyUnlocked)
+                {
+                    _bunkerVehicleStatusPill.text = "EINSATZBEREIT";
+                    _bunkerVehicleStatusPill.AddToClassList("pill-ready");
+                }
+                else if (vehEval.CanUnlock)
+                {
+                    _bunkerVehicleStatusPill.text = "MONTAGEBEREIT";
+                    _bunkerVehicleStatusPill.AddToClassList("pill-foot");
+                }
+                else
+                {
+                    _bunkerVehicleStatusPill.text = "GESPERRT";
+                    _bunkerVehicleStatusPill.AddToClassList("pill-vehicle");
+                }
+            }
+
+            if (_bunkerVehicleReqsList != null)
+            {
+                _bunkerVehicleReqsList.Clear();
+                if (vehEval.AlreadyUnlocked)
+                {
+                    AddRequirementChip(_bunkerVehicleReqsList, "FAHRZEUG AKTIV · SEKTOREN 04–06 FREIGESCHALTET", isMet: true);
+                }
+                else
+                {
+                    AddRequirementChip(
+                        _bunkerVehicleReqsList,
+                        string.Format(CultureInfo.InvariantCulture, "GARAGE ST. {0}/{1}", garageLevel, vehCfg.RequiredGarageLevel),
+                        vehEval.MeetsGarageLevel);
+
+                    for (int i = 0; i < vehCfg.RequiredMaterials.Count; i++)
+                    {
+                        ItemStack req = vehCfg.RequiredMaterials[i];
+                        int owned = profile != null ? profile.Stash.GetCount(req.ItemId) : 0;
+                        string matName = iCfg.GetDisplayName(req.ItemId);
+                        AddRequirementChip(
+                            _bunkerVehicleReqsList,
+                            string.Format(CultureInfo.InvariantCulture, "{0}: {1}/{2}", matName, owned, req.Quantity),
+                            owned >= req.Quantity);
+                    }
+
+                    AddRequirementChip(
+                        _bunkerVehicleReqsList,
+                        string.Format(CultureInfo.InvariantCulture, "CREDITS: {0}/{1} CR", credits, vehCfg.CreditsCost),
+                        vehEval.MeetsCredits);
+                }
+            }
+
+            if (_bunkerUnlockVehicleBtn != null)
+            {
+                if (vehEval.AlreadyUnlocked)
+                {
+                    _bunkerUnlockVehicleBtn.text = "FAHRZEUG AKTIV";
+                    _bunkerUnlockVehicleBtn.SetEnabled(false);
+                }
+                else
+                {
+                    _bunkerUnlockVehicleBtn.text = vehEval.CanUnlock
+                        ? string.Format(CultureInfo.InvariantCulture, "FREISCHALTEN ({0} CR)", vehCfg.CreditsCost)
+                        : "TEILE / GARAGE FEHLEN";
+                    _bunkerUnlockVehicleBtn.SetEnabled(vehEval.CanUnlock);
+                }
+            }
+        }
+
+        private void RenderBunkerUpgradeControls(
+            BunkerUpgradeEvaluation eval,
+            Label reqLabel,
+            Button upgradeButton,
+            ItemsAndLoadoutsConfig iCfg)
+        {
+            if (eval == null)
+            {
+                return;
+            }
+
+            if (eval.IsMaxLevel || eval.NextTier == null)
+            {
+                if (reqLabel != null)
+                {
+                    reqLabel.text = "MAXIMALE AUSBAUSTUFE (STUFE 3) ERREICHT";
+                }
+
+                if (upgradeButton != null)
+                {
+                    upgradeButton.text = "MAX. STUFE 3";
+                    upgradeButton.SetEnabled(false);
+                    upgradeButton.RemoveFromClassList("station-upgrade-btn-ready");
+                }
+
+                return;
+            }
+
+            BunkerStationTier tier = eval.NextTier;
+            var matParts = new List<string>(tier.RequiredMaterials.Count);
+            PlayerProfileState profile = _session != null ? _session.Profile : null;
+            for (int i = 0; i < tier.RequiredMaterials.Count; i++)
+            {
+                ItemStack req = tier.RequiredMaterials[i];
+                int owned = profile != null ? profile.Stash.GetCount(req.ItemId) : 0;
+                matParts.Add(string.Format(CultureInfo.InvariantCulture, "{0} {1}/{2}", iCfg.GetDisplayName(req.ItemId), owned, req.Quantity));
+            }
+
+            if (reqLabel != null)
+            {
+                reqLabel.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "ST. {0}: SPIELER-ST. {1} ODER {2} + {3} CR",
+                    tier.TargetLevel,
+                    tier.RequiredPlayerLevel,
+                    string.Join(" + ", matParts),
+                    tier.CreditsCost);
+            }
+
+            if (upgradeButton != null)
+            {
+                upgradeButton.RemoveFromClassList("station-upgrade-btn-ready");
+                upgradeButton.SetEnabled(eval.CanUpgrade);
+                if (eval.MeetsLevelRequirement)
+                {
+                    upgradeButton.text = string.Format(CultureInfo.InvariantCulture, "AUSBAU ST. {0} (STUFEN-BONUS)", tier.TargetLevel);
+                    upgradeButton.AddToClassList("station-upgrade-btn-ready");
+                }
+                else if (eval.MeetsMaterialAndCreditsRequirement)
+                {
+                    upgradeButton.text = string.Format(CultureInfo.InvariantCulture, "AUSBAU ST. {0} ({1} CR + MAT.)", tier.TargetLevel, tier.CreditsCost);
+                    upgradeButton.AddToClassList("station-upgrade-btn-ready");
+                }
+                else
+                {
+                    upgradeButton.text = string.Format(CultureInfo.InvariantCulture, "AUSBAU AUF ST. {0} GESPERRT", tier.TargetLevel);
+                }
+            }
+        }
+
+        private void RenderTradersView()
+        {
+            TraderCatalogConfig tCfg = _traderCatalog ?? TraderCatalogConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            PlayerProfileState profile = _session != null ? _session.Profile : null;
+            int credits = profile != null ? profile.Credits : 0;
+            int freeCells = profile != null ? profile.StashGrid.FreeCells : StashGridTotalCells;
+            int totalCells = profile != null ? profile.StashGrid.TotalCells : StashGridTotalCells;
+
+            if (_traderCreditsPill != null)
+            {
+                _traderCreditsPill.text = string.Format(CultureInfo.InvariantCulture, "GUTHABEN: {0} CR", credits);
+            }
+
+            if (_traderStashCellsPill != null)
+            {
+                _traderStashCellsPill.text = string.Format(CultureInfo.InvariantCulture, "STASH FREI: {0} / {1}", freeCells, totalCells);
+            }
+
+            RenderFeedbackBanner(_traderFeedbackBanner, _traderFeedbackText, _traderFeedbackMessage, _traderFeedbackIsWarning);
+
+            TraderDefinition activeTrader = tCfg.FindById(_selectedTraderId) ?? tCfg.Traders[0];
+            _selectedTraderId = activeTrader.TraderId;
+
+            // Update all 3 Trader Selector Cards (live reputation & selection border)
+            for (int i = 0; i < tCfg.Traders.Count; i++)
+            {
+                TraderDefinition trader = tCfg.Traders[i];
+                int volume = profile != null ? profile.GetTraderVolume(trader.TraderId) : 0;
+                int repLevel = trader.GetReputationLevel(volume);
+                int nextThreshold = trader.GetNextThresholdCredits(volume);
+                float progress01 = trader.GetProgressToNextLevel01(volume);
+                bool isSelected = string.Equals(trader.TraderId, activeTrader.TraderId, StringComparison.Ordinal);
+
+                if (_traderSelectButtons.TryGetValue(trader.TraderId, out Button selBtn) && selBtn != null)
+                {
+                    selBtn.RemoveFromClassList("trader-card-selected");
+                    if (isSelected)
+                    {
+                        selBtn.AddToClassList("trader-card-selected");
+                    }
+                }
+
+                Label nameLbl = Root.Q<Label>("trader-name-" + trader.TraderId);
+                if (nameLbl != null) nameLbl.text = trader.DisplayName;
+                Label facLbl = Root.Q<Label>("trader-faction-" + trader.TraderId);
+                if (facLbl != null) facLbl.text = trader.FactionName;
+                Label specLbl = Root.Q<Label>("trader-spec-" + trader.TraderId);
+                if (specLbl != null) specLbl.text = trader.Specialty;
+
+                Label repLbl = Root.Q<Label>("trader-rep-label-" + trader.TraderId);
+                if (repLbl != null)
+                {
+                    repLbl.text = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "RUF STUFE {0} ({1})",
+                        repLevel,
+                        trader.GetReputationTierLabelDe(repLevel));
+                }
+
+                Label repVal = Root.Q<Label>("trader-rep-value-" + trader.TraderId);
+                if (repVal != null)
+                {
+                    repVal.text = repLevel >= 3
+                        ? string.Format(CultureInfo.InvariantCulture, "MAX ({0} CR)", volume)
+                        : string.Format(CultureInfo.InvariantCulture, "{0} / {1} CR", volume, nextThreshold);
+                }
+
+                VisualElement repFill = Root.Q("trader-rep-fill-" + trader.TraderId);
+                if (repFill != null)
+                {
+                    repFill.style.width = Length.Percent(Math.Clamp(progress01 * 100f, 3f, 100f));
+                }
+            }
+
+            int activeVol = profile != null ? profile.GetTraderVolume(activeTrader.TraderId) : 0;
+            int activeRep = activeTrader.GetReputationLevel(activeVol);
+
+            if (_traderOffersHeading != null)
+            {
+                _traderOffersHeading.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "SORTIMENT · {0} (RUF ST. {1})",
+                    activeTrader.DisplayName.ToUpperInvariant(),
+                    activeRep);
+            }
+
+            if (_traderOffersRepHint != null)
+            {
+                _traderOffersRepHint.text = activeRep >= 3
+                    ? "ALLE STUFEN FREIGESCHALTET"
+                    : string.Format(CultureInfo.InvariantCulture, "NÄCHSTE STUFE BEI {0} CR UMSATZ", activeTrader.GetNextThresholdCredits(activeVol));
+            }
+
+            if (_traderSellBonusHint != null)
+            {
+                _traderSellBonusHint.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "BONUS-ANKAUF: {0}",
+                    activeTrader.Specialty.ToUpperInvariant());
+            }
+
+            // Populate Buy Offers
+            if (_traderOffersList != null)
+            {
+                _traderOffersList.Clear();
+                for (int i = 0; i < activeTrader.Offers.Count; i++)
+                {
+                    TraderOfferDefinition offer = activeTrader.Offers[i];
+                    bool hasDef = iCfg.TryGetItem(offer.ItemId, out ItemDefinition def);
+                    ItemCategory cat = hasDef ? def.Category : ItemCategory.Loot;
+                    bool repMet = activeRep >= offer.RequiredRepLevel;
+                    bool canBuy = TraderService.CanBuyOffer(profile, activeTrader.TraderId, offer.OfferId, tCfg, iCfg, out TradeFailureReason failReason, out _);
+
+                    var row = new VisualElement();
+                    row.AddToClassList("trade-item-row");
+                    if (!repMet)
+                    {
+                        row.AddToClassList("trade-item-row-locked");
+                    }
+
+                    var iconBox = new VisualElement();
+                    iconBox.AddToClassList("trade-item-icon");
+                    Texture2D tex = ResolveItemIcon(offer.ItemId, cat);
+                    if (tex != null) iconBox.style.backgroundImage = new StyleBackground(tex);
+
+                    var copy = new VisualElement();
+                    copy.AddToClassList("trade-item-copy");
+
+                    var titleRow = new VisualElement();
+                    titleRow.AddToClassList("trade-item-title-row");
+
+                    string titleText = offer.BundleQuantity > 1
+                        ? string.Format(CultureInfo.InvariantCulture, "{0} (×{1})", hasDef ? def.DisplayName : offer.ItemId, offer.BundleQuantity)
+                        : (hasDef ? def.DisplayName : offer.ItemId);
+                    var nameLabel = new Label(titleText);
+                    nameLabel.AddToClassList("trade-item-name");
+                    titleRow.Add(nameLabel);
+
+                    var repPill = new Label(string.Format(CultureInfo.InvariantCulture, "RUF ST. {0}", offer.RequiredRepLevel));
+                    repPill.AddToClassList("status-pill");
+                    repPill.AddToClassList(repMet ? "pill-ready" : "pill-vehicle");
+                    titleRow.Add(repPill);
+
+                    string dimStr = hasDef ? string.Format(CultureInfo.InvariantCulture, "{0}×{1}", def.GridWidth, def.GridHeight) : "1×1";
+                    float weightVal = hasDef ? def.WeightKg * offer.BundleQuantity : 0.25f;
+                    var metaLabel = new Label(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0} · Raster {1} · {2:0.0} kg",
+                        GetCategoryGermanLabel(offer.ItemId, cat),
+                        dimStr,
+                        weightVal));
+                    metaLabel.AddToClassList("trade-item-meta");
+
+                    copy.Add(titleRow);
+                    copy.Add(metaLabel);
+
+                    string capturedTraderId = activeTrader.TraderId;
+                    string capturedOfferId = offer.OfferId;
+                    var buyBtn = new Button(() =>
+                    {
+                        EmitClickFeedback();
+                        TraderBuyRequested?.Invoke(capturedTraderId, capturedOfferId);
+                    });
+                    buyBtn.name = "trader-buy-" + offer.OfferId;
+                    buyBtn.AddToClassList("secondary-button");
+                    buyBtn.AddToClassList("trade-buy-btn");
+                    if (!repMet)
+                    {
+                        buyBtn.text = string.Format(CultureInfo.InvariantCulture, "GESPERRT ST.{0}", offer.RequiredRepLevel);
+                    }
+                    else if (failReason == TradeFailureReason.InsufficientStashSpace)
+                    {
+                        buyBtn.text = "STASH VOLL";
+                    }
+                    else
+                    {
+                        buyBtn.text = string.Format(CultureInfo.InvariantCulture, "KAUFEN ({0} CR)", offer.PriceCredits);
+                        if (canBuy) buyBtn.AddToClassList("station-upgrade-btn-ready");
+                    }
+                    buyBtn.SetEnabled(canBuy);
+
+                    row.Add(iconBox);
+                    row.Add(copy);
+                    row.Add(buyBtn);
+                    _traderOffersList.Add(row);
+                }
+            }
+
+            // Populate Player Stash Sell List
+            if (_traderSellList != null)
+            {
+                _traderSellList.Clear();
+                List<ItemStack> stashStacks = profile != null ? profile.Stash.ToSortedList() : new List<ItemStack>();
+                if (stashStacks.Count == 0)
+                {
+                    var empty = new Label("Stash ist leer. Finde Bergungsgut im Einsatz, um es hier zu verkaufen.");
+                    empty.AddToClassList("empty-hint");
+                    _traderSellList.Add(empty);
+                }
+                else
+                {
+                    for (int i = 0; i < stashStacks.Count; i++)
+                    {
+                        ItemStack stack = stashStacks[i];
+                        bool hasDef = iCfg.TryGetItem(stack.ItemId, out ItemDefinition def);
+                        ItemCategory cat = hasDef ? def.Category : ItemCategory.Loot;
+                        int unitSellPrice = TraderService.ComputeSellTotalCredits(profile, activeTrader.TraderId, stack.ItemId, 1, tCfg, iCfg);
+                        int allSellPrice = unitSellPrice * stack.Quantity;
+                        bool preferred = hasDef && activeTrader.PrefersItem(def);
+
+                        var row = new VisualElement();
+                        row.AddToClassList("trade-item-row");
+                        if (preferred)
+                        {
+                            row.AddToClassList("trade-item-row-preferred");
+                        }
+
+                        var iconBox = new VisualElement();
+                        iconBox.AddToClassList("trade-item-icon");
+                        Texture2D tex = ResolveItemIcon(stack.ItemId, cat);
+                        if (tex != null) iconBox.style.backgroundImage = new StyleBackground(tex);
+
+                        var copy = new VisualElement();
+                        copy.AddToClassList("trade-item-copy");
+
+                        var titleRow = new VisualElement();
+                        titleRow.AddToClassList("trade-item-title-row");
+                        var nameLabel = new Label(string.Format(CultureInfo.InvariantCulture, "{0} ×{1}", hasDef ? def.DisplayName : stack.ItemId, stack.Quantity));
+                        nameLabel.AddToClassList("trade-item-name");
+                        titleRow.Add(nameLabel);
+
+                        if (preferred)
+                        {
+                            var bonusPill = new Label("TOP-PREIS");
+                            bonusPill.AddToClassList("status-pill");
+                            bonusPill.AddToClassList("pill-ready");
+                            titleRow.Add(bonusPill);
+                        }
+
+                        var metaLabel = new Label(string.Format(
+                            CultureInfo.InvariantCulture,
+                            "Ankauf: +{0} CR / Stk. · Gesamt: +{1} CR",
+                            unitSellPrice,
+                            allSellPrice));
+                        metaLabel.AddToClassList("trade-item-meta");
+
+                        copy.Add(titleRow);
+                        copy.Add(metaLabel);
+
+                        var actions = new VisualElement();
+                        actions.AddToClassList("trade-item-actions");
+
+                        string capturedTraderId = activeTrader.TraderId;
+                        string capturedItemId = stack.ItemId;
+                        int capturedQty = stack.Quantity;
+
+                        var sellOneBtn = new Button(() =>
+                        {
+                            EmitClickFeedback();
+                            TraderSellRequested?.Invoke(capturedTraderId, capturedItemId, 1);
+                        });
+                        sellOneBtn.name = "trader-sell-one-" + stack.ItemId;
+                        sellOneBtn.text = string.Format(CultureInfo.InvariantCulture, "×1 (+{0})", unitSellPrice);
+                        sellOneBtn.AddToClassList("secondary-button");
+                        sellOneBtn.AddToClassList("trade-sell-btn");
+                        actions.Add(sellOneBtn);
+
+                        if (stack.Quantity > 1)
+                        {
+                            var sellAllBtn = new Button(() =>
+                            {
+                                EmitClickFeedback();
+                                TraderSellRequested?.Invoke(capturedTraderId, capturedItemId, capturedQty);
+                            });
+                            sellAllBtn.name = "trader-sell-all-" + stack.ItemId;
+                            sellAllBtn.text = "ALLE";
+                            sellAllBtn.AddToClassList("ghost-button");
+                            sellAllBtn.AddToClassList("trade-sell-all-btn");
+                            actions.Add(sellAllBtn);
+                        }
+
+                        row.Add(iconBox);
+                        row.Add(copy);
+                        row.Add(actions);
+                        _traderSellList.Add(row);
+                    }
+                }
+            }
+        }
+
+        private void RenderCraftingView()
+        {
+            BunkerAndCraftingConfig bCfg = _bunkerConfig ?? BunkerAndCraftingConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            PlayerProfileState profile = _session != null ? _session.Profile : null;
+
+            int wbLevel = profile != null ? profile.BunkerWorkbenchLevel : 1;
+            int medLevel = profile != null ? profile.BunkerMedbayLevel : 1;
+            int freeCells = profile != null ? profile.StashGrid.FreeCells : StashGridTotalCells;
+            int totalCells = profile != null ? profile.StashGrid.TotalCells : StashGridTotalCells;
+
+            if (_craftingWorkbenchPill != null)
+            {
+                _craftingWorkbenchPill.text = string.Format(CultureInfo.InvariantCulture, "WERKBANK ST. {0}", wbLevel);
+            }
+
+            if (_craftingMedbayPill != null)
+            {
+                _craftingMedbayPill.text = string.Format(CultureInfo.InvariantCulture, "MEDBAY ST. {0}", medLevel);
+            }
+
+            if (_craftingStashCellsPill != null)
+            {
+                _craftingStashCellsPill.text = string.Format(CultureInfo.InvariantCulture, "FREI: {0}/{1}", freeCells, totalCells);
+            }
+
+            RenderFeedbackBanner(_craftingFeedbackBanner, _craftingFeedbackText, _craftingFeedbackMessage, _craftingFeedbackIsWarning);
+
+            if (_craftingRecipeList != null)
+            {
+                _craftingRecipeList.Clear();
+                for (int i = 0; i < bCfg.Recipes.Count; i++)
+                {
+                    CraftingRecipeDefinition recipe = bCfg.Recipes[i];
+                    CraftCheckResult check = CraftingSystem.EvaluateRecipe(profile, recipe.RecipeId, bCfg, iCfg);
+                    bool stationMet = profile != null && profile.GetBunkerStationLevel(recipe.RequiredStation) >= recipe.RequiredStationLevel;
+                    bool hasOut = iCfg.TryGetItem(recipe.OutputItemId, out ItemDefinition outDef);
+                    ItemCategory outCat = hasOut ? outDef.Category : ItemCategory.Loot;
+
+                    var card = new VisualElement();
+                    card.AddToClassList("craft-card-live");
+                    if (!stationMet)
+                    {
+                        card.AddToClassList("craft-card-locked");
+                    }
+
+                    var icon = new VisualElement();
+                    icon.AddToClassList("recipe-icon");
+                    Texture2D tex = ResolveItemIcon(recipe.OutputItemId, outCat);
+                    if (tex != null) icon.style.backgroundImage = new StyleBackground(tex);
+
+                    var copy = new VisualElement();
+                    copy.AddToClassList("recipe-copy");
+
+                    var titleLbl = new Label(recipe.DisplayName);
+                    titleLbl.AddToClassList("recipe-title");
+                    copy.Add(titleLbl);
+
+                    string outMeta = hasOut
+                        ? string.Format(CultureInfo.InvariantCulture, "{0} · Ergebnis: {1}×{2} ({3:0.0} kg)", recipe.Description, outDef.GridWidth, outDef.GridHeight, outDef.WeightKg * recipe.OutputQuantity)
+                        : recipe.Description;
+                    var descLbl = new Label(outMeta);
+                    descLbl.AddToClassList("recipe-sub");
+                    copy.Add(descLbl);
+
+                    var ingRow = new VisualElement();
+                    ingRow.AddToClassList("craft-ingredients-row");
+                    for (int k = 0; k < recipe.Ingredients.Count; k++)
+                    {
+                        ItemStack ing = recipe.Ingredients[k];
+                        int owned = profile != null ? profile.Stash.GetCount(ing.ItemId) : 0;
+                        AddRequirementChip(
+                            ingRow,
+                            string.Format(CultureInfo.InvariantCulture, "{0}: {1}/{2}", iCfg.GetDisplayName(ing.ItemId), owned, ing.Quantity),
+                            owned >= ing.Quantity);
+                    }
+                    copy.Add(ingRow);
+
+                    var actionCol = new VisualElement();
+                    actionCol.AddToClassList("craft-action-col");
+
+                    string stationTag = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0} ST. {1}",
+                        recipe.RequiredStation == BunkerStationType.Medbay ? "MEDBAY" : "WERKBANK",
+                        recipe.RequiredStationLevel);
+                    var stationPill = new Label(stationTag);
+                    stationPill.AddToClassList("status-pill");
+                    stationPill.AddToClassList("status-pill-last");
+                    stationPill.AddToClassList(stationMet ? "pill-ready" : "pill-vehicle");
+                    actionCol.Add(stationPill);
+
+                    string capturedRecipeId = recipe.RecipeId;
+                    var craftBtn = new Button(() =>
+                    {
+                        EmitClickFeedback();
+                        CraftRecipeRequested?.Invoke(capturedRecipeId);
+                    });
+                    craftBtn.name = "craft-btn-" + recipe.RecipeId;
+                    craftBtn.AddToClassList("secondary-button");
+                    craftBtn.AddToClassList("craft-execute-btn");
+                    if (check.CanCraft)
+                    {
+                        craftBtn.text = "HERSTELLEN";
+                        craftBtn.AddToClassList("station-upgrade-btn-ready");
+                    }
+                    else if (check.FailureReason == CraftFailureReason.StationLevelTooLow)
+                    {
+                        craftBtn.text = "STATION GESPERRT";
+                    }
+                    else if (check.FailureReason == CraftFailureReason.InsufficientStashSpace)
+                    {
+                        craftBtn.text = "STASH VOLL";
+                    }
+                    else
+                    {
+                        craftBtn.text = "MATERIAL FEHLT";
+                    }
+                    craftBtn.SetEnabled(check.CanCraft);
+                    actionCol.Add(craftBtn);
+
+                    card.Add(icon);
+                    card.Add(copy);
+                    card.Add(actionCol);
+                    _craftingRecipeList.Add(card);
+                }
+            }
+
+            if (_craftingMaterialsSummary != null)
+            {
+                _craftingMaterialsSummary.Clear();
+                string[] trackedMaterials =
+                {
+                    "loot_scrap_metal",
+                    "loot_electronics",
+                    "loot_med_supplies",
+                    "loot_vehicle_parts",
+                    "med_bandage",
+                    "loot_water_bottle"
+                };
+
+                for (int i = 0; i < trackedMaterials.Length; i++)
+                {
+                    string itemId = trackedMaterials[i];
+                    int count = profile != null ? profile.Stash.GetCount(itemId) : 0;
+                    bool hasDef = iCfg.TryGetItem(itemId, out ItemDefinition def);
+                    ItemCategory cat = hasDef ? def.Category : ItemCategory.Loot;
+
+                    var tile = new VisualElement();
+                    tile.AddToClassList("craft-mat-tile");
+
+                    var icon = new VisualElement();
+                    icon.AddToClassList("craft-mat-icon");
+                    Texture2D tex = ResolveItemIcon(itemId, cat);
+                    if (tex != null) icon.style.backgroundImage = new StyleBackground(tex);
+
+                    var nameLbl = new Label(hasDef ? def.DisplayName : itemId);
+                    nameLbl.AddToClassList("craft-mat-name");
+
+                    var qtyLbl = new Label(string.Format(CultureInfo.InvariantCulture, "×{0}", count));
+                    qtyLbl.AddToClassList("craft-mat-qty");
+
+                    tile.Add(icon);
+                    tile.Add(nameLbl);
+                    tile.Add(qtyLbl);
+                    _craftingMaterialsSummary.Add(tile);
+                }
+            }
+        }
+
+        private static void AddRequirementChip(VisualElement parent, string text, bool isMet)
+        {
+            if (parent == null) return;
+            var chip = new Label(text);
+            chip.AddToClassList("req-chip");
+            chip.AddToClassList(isMet ? "req-chip-ok" : "req-chip-miss");
+            parent.Add(chip);
+        }
+
+        private static void RenderFeedbackBanner(VisualElement banner, Label textLabel, string message, bool isWarning)
+        {
+            if (textLabel != null)
+            {
+                textLabel.text = message ?? string.Empty;
+            }
+
+            if (banner != null)
+            {
+                banner.RemoveFromClassList("econ-feedback-warn");
+                if (isWarning)
+                {
+                    banner.AddToClassList("econ-feedback-warn");
+                }
             }
         }
 
@@ -2067,6 +3020,9 @@ namespace ZSE.Game.Runtime
             if (string.Equals(itemId, "loot_med_kit", StringComparison.Ordinal)) return iconMedkitTexture;
             if (string.Equals(itemId, "loot_canned_food", StringComparison.Ordinal)) return iconFoodTexture != null ? iconFoodTexture : iconScrapTexture;
             if (string.Equals(itemId, "loot_water_bottle", StringComparison.Ordinal)) return iconWaterTexture != null ? iconWaterTexture : iconScrapTexture;
+            if (string.Equals(itemId, "loot_vehicle_parts", StringComparison.Ordinal)) return iconVehiclePartsTexture != null ? iconVehiclePartsTexture : iconScrapTexture;
+            if (string.Equals(itemId, "loot_med_supplies", StringComparison.Ordinal)) return iconMedSuppliesTexture != null ? iconMedSuppliesTexture : iconMedkitTexture;
+            if (string.Equals(itemId, "loot_scrap_metal", StringComparison.Ordinal)) return iconScrapTexture;
 
             return category switch
             {

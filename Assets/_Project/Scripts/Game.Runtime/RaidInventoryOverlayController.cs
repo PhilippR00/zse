@@ -27,6 +27,8 @@ namespace ZSE.Game.Runtime
         [SerializeField] private Texture2D _iconFood;
         [SerializeField] private Texture2D _iconWater;
         [SerializeField] private Texture2D _iconScrap;
+        [SerializeField] private Texture2D _iconVehicleParts;
+        [SerializeField] private Texture2D _iconMedSupplies;
 
         private PanelRenderer _panelRenderer;
         private int _lastReloadVersion = -1;
@@ -780,6 +782,9 @@ namespace ZSE.Game.Runtime
             if (string.Equals(itemId, "loot_med_kit", StringComparison.Ordinal)) return _iconMedkit;
             if (string.Equals(itemId, "loot_canned_food", StringComparison.Ordinal)) return _iconFood != null ? _iconFood : _iconScrap;
             if (string.Equals(itemId, "loot_water_bottle", StringComparison.Ordinal)) return _iconWater != null ? _iconWater : _iconScrap;
+            if (string.Equals(itemId, "loot_vehicle_parts", StringComparison.Ordinal)) return _iconVehicleParts != null ? _iconVehicleParts : _iconScrap;
+            if (string.Equals(itemId, "loot_med_supplies", StringComparison.Ordinal)) return _iconMedSupplies != null ? _iconMedSupplies : _iconMedkit;
+            if (string.Equals(itemId, "loot_scrap_metal", StringComparison.Ordinal)) return _iconScrap;
             if (string.Equals(itemId, "loot_electronics", StringComparison.Ordinal)) return _iconScrap;
 
             return cat switch

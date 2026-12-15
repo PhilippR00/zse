@@ -1,0 +1,205 @@
+{
+  "xpPerPlayerLevel": 500,
+  "medbayLevel1TreatmentCostCredits": 200,
+  "medbayLevel2TreatmentCostCredits": 140,
+  "medbayLevel3TreatmentCostCredits": 90,
+  "stations": [
+    {
+      "stationType": "Workbench",
+      "displayName": "Werkbank",
+      "minLevel": 1,
+      "maxLevel": 3,
+      "tiers": [
+        {
+          "targetLevel": 2,
+          "requiredPlayerLevel": 2,
+          "creditsCost": 250,
+          "requiredMaterials": [
+            { "itemId": "loot_scrap_metal", "quantity": 2 },
+            { "itemId": "loot_electronics", "quantity": 1 }
+          ],
+          "effectSummaryDe": "Schaltet 9mm-Großpackung (×24) & KFZ-Reparatursatz frei."
+        },
+        {
+          "targetLevel": 3,
+          "requiredPlayerLevel": 3,
+          "creditsCost": 480,
+          "requiredMaterials": [
+            { "itemId": "loot_scrap_metal", "quantity": 3 },
+            { "itemId": "loot_electronics", "quantity": 2 }
+          ],
+          "effectSummaryDe": "Schaltet 9mm-Dienstpistolen-Montage & Profi-Munition frei."
+        }
+      ]
+    },
+    {
+      "stationType": "Medbay",
+      "displayName": "Sanitätsstation & Schleuse",
+      "minLevel": 1,
+      "maxLevel": 3,
+      "tiers": [
+        {
+          "targetLevel": 2,
+          "requiredPlayerLevel": 2,
+          "creditsCost": 260,
+          "requiredMaterials": [
+            { "itemId": "loot_med_supplies", "quantity": 2 },
+            { "itemId": "loot_electronics", "quantity": 1 }
+          ],
+          "effectSummaryDe": "Behandlungskosten sinken auf 140 CR · schaltet Medkit-Crafting frei."
+        },
+        {
+          "targetLevel": 3,
+          "requiredPlayerLevel": 3,
+          "creditsCost": 450,
+          "requiredMaterials": [
+            { "itemId": "loot_med_supplies", "quantity": 3 },
+            { "itemId": "loot_electronics", "quantity": 2 }
+          ],
+          "effectSummaryDe": "Behandlungskosten sinken auf 90 CR · schaltet Gegenmittel-Synthese frei."
+        }
+      ]
+    },
+    {
+      "stationType": "Garage",
+      "displayName": "Garage & Fuhrpark",
+      "minLevel": 0,
+      "maxLevel": 3,
+      "tiers": [
+        {
+          "targetLevel": 1,
+          "requiredPlayerLevel": 2,
+          "creditsCost": 220,
+          "requiredMaterials": [
+            { "itemId": "loot_scrap_metal", "quantity": 2 },
+            { "itemId": "loot_electronics", "quantity": 1 }
+          ],
+          "effectSummaryDe": "Öffnet die Werkstatt-Bucht für die Einsatzfahrzeug-Montage."
+        },
+        {
+          "targetLevel": 2,
+          "requiredPlayerLevel": 3,
+          "creditsCost": 420,
+          "requiredMaterials": [
+            { "itemId": "loot_scrap_metal", "quantity": 3 },
+            { "itemId": "loot_vehicle_parts", "quantity": 1 }
+          ],
+          "effectSummaryDe": "Verstärkte Hebebühne · Vorbereitung für Fahrzeug-Panzerung."
+        },
+        {
+          "targetLevel": 3,
+          "requiredPlayerLevel": 4,
+          "creditsCost": 700,
+          "requiredMaterials": [
+            { "itemId": "loot_scrap_metal", "quantity": 4 },
+            { "itemId": "loot_electronics", "quantity": 2 },
+            { "itemId": "loot_vehicle_parts", "quantity": 1 }
+          ],
+          "effectSummaryDe": "Voll ausgerüsteter Fuhrpark für tiefe Sperrzonen-Expeditionen."
+        }
+      ]
+    }
+  ],
+  "vehicleUnlock": {
+    "requiredGarageLevel": 1,
+    "creditsCost": 600,
+    "requiredMaterials": [
+      { "itemId": "loot_vehicle_parts", "quantity": 2 },
+      { "itemId": "loot_scrap_metal", "quantity": 2 }
+    ],
+    "displayName": "Geländewagen · Zivilschutz-Pritsche",
+    "effectSummaryDe": "Hebt die Fahrzeug-Sperre für die äußeren Sektoren 04–06 dauerhaft auf."
+  },
+  "recipes": [
+    {
+      "recipeId": "craft_bandage",
+      "displayName": "Sterile Feldverbände (×2)",
+      "description": "Verarbeitet Medizin-Chemikalien zu zwei sterilen Mullbinden gegen Blutungen.",
+      "requiredStation": "Medbay",
+      "requiredStationLevel": 1,
+      "outputItemId": "med_bandage",
+      "outputQuantity": 2,
+      "ingredients": [
+        { "itemId": "loot_med_supplies", "quantity": 1 }
+      ]
+    },
+    {
+      "recipeId": "craft_ammo_9mm_small",
+      "displayName": "9mm Handladung (×12)",
+      "description": "Presst aus Metallschrott zwölf frische 9×19mm-Patronen an der Werkbank.",
+      "requiredStation": "Workbench",
+      "requiredStationLevel": 1,
+      "outputItemId": "ammo_9mm",
+      "outputQuantity": 12,
+      "ingredients": [
+        { "itemId": "loot_scrap_metal", "quantity": 1 }
+      ]
+    },
+    {
+      "recipeId": "craft_medkit",
+      "displayName": "Erste-Hilfe-Medkit (×1)",
+      "description": "Kompaktes Feld-Medkit (+45 HP im Raid) aus Verbänden und Wirkstoffen.",
+      "requiredStation": "Medbay",
+      "requiredStationLevel": 2,
+      "outputItemId": "loot_med_kit",
+      "outputQuantity": 1,
+      "ingredients": [
+        { "itemId": "med_bandage", "quantity": 2 },
+        { "itemId": "loot_med_supplies", "quantity": 1 }
+      ]
+    },
+    {
+      "recipeId": "craft_ammo_9mm_bulk",
+      "displayName": "9mm Munitionspaket (×24)",
+      "description": "Effiziente Großladung für längere Einsätze in der Altstadt und tieferen Sektoren.",
+      "requiredStation": "Workbench",
+      "requiredStationLevel": 2,
+      "outputItemId": "ammo_9mm",
+      "outputQuantity": 24,
+      "ingredients": [
+        { "itemId": "loot_scrap_metal", "quantity": 2 },
+        { "itemId": "loot_electronics", "quantity": 1 }
+      ]
+    },
+    {
+      "recipeId": "craft_vehicle_parts",
+      "displayName": "KFZ-Reparatursatz / Fahrzeugteile (×1)",
+      "description": "Montiert aus Schrott und Elektronik eine vollwertige Fahrzeug-Baugruppe für die Garage.",
+      "requiredStation": "Workbench",
+      "requiredStationLevel": 2,
+      "outputItemId": "loot_vehicle_parts",
+      "outputQuantity": 1,
+      "ingredients": [
+        { "itemId": "loot_scrap_metal", "quantity": 3 },
+        { "itemId": "loot_electronics", "quantity": 1 }
+      ]
+    },
+    {
+      "recipeId": "craft_antidote",
+      "displayName": "Gegenmittel-Synthese (×1)",
+      "description": "Stellt in der ausgebauten Sanitätsstation eine versiegelte Antivirus-Ampulle her.",
+      "requiredStation": "Medbay",
+      "requiredStationLevel": 3,
+      "outputItemId": "med_antidote",
+      "outputQuantity": 1,
+      "ingredients": [
+        { "itemId": "loot_med_supplies", "quantity": 2 },
+        { "itemId": "loot_electronics", "quantity": 1 },
+        { "itemId": "loot_water_bottle", "quantity": 1 }
+      ]
+    },
+    {
+      "recipeId": "craft_pistol_9mm",
+      "displayName": "9mm Dienstpistole (×1)",
+      "description": "Instandgesetzte 9mm-Seitenwaffe aus Präzisionsschrott und Ersatzteilen.",
+      "requiredStation": "Workbench",
+      "requiredStationLevel": 3,
+      "outputItemId": "gun_pistol_9mm",
+      "outputQuantity": 1,
+      "ingredients": [
+        { "itemId": "loot_scrap_metal", "quantity": 3 },
+        { "itemId": "loot_electronics", "quantity": 2 }
+      ]
+    }
+  ]
+}
