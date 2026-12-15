@@ -130,6 +130,7 @@ GameObject:
   - component: {fileID: 85368635}
   - component: {fileID: 85368637}
   - component: {fileID: 85368636}
+  - component: {fileID: 85368638}
   m_Layer: 0
   m_Name: PlayerCapsule
   m_TagString: Untagged
@@ -167,10 +168,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.ThirdPersonCapsuleController
   _inputActions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  _combatBridge: {fileID: 85368638}
   _walkSpeed: 4.5
   _sprintSpeed: 7.2
   _turnSpeedDegrees: 540
   _gravity: -18
+  _mouseAimYawSensitivity: 0.16
 --- !u!143 &85368637
 CharacterController:
   m_ObjectHideFlags: 0
@@ -196,6 +199,21 @@ CharacterController:
   m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &85368638
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 85368634}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99b81913b39fdc14cba96bdbc7bba491, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.PlayerCombatBridge
+  _combatConfigJson: {fileID: 4900000, guid: a94c022f756d345429b7cd5e10a65d4f, type: 3}
+  _muzzleHeight: 1.25
+  _tracerDurationSeconds: 0.12
 --- !u!1 &102291447
 GameObject:
   m_ObjectHideFlags: 0
@@ -571,7 +589,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.RaidGameCoordinator
   _itemsAndLoadoutsJson: {fileID: 4900000, guid: 4d9f05b04b64b0a449fc61b2ab6f410d, type: 3}
   _hubOverlay: {fileID: 614177335}
+  _raidHud: {fileID: 797091478}
   _playerController: {fileID: 85368636}
+  _combatBridge: {fileID: 85368638}
   _bootstrapHud: {fileID: 1793661629}
   _raidSpawnPosition: {x: 0, y: 1, z: 0}
   _hubTreatmentCostCredits: 200
@@ -1019,6 +1039,113 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 614177334}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &797091477
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 797091480}
+  - component: {fileID: 797091479}
+  - component: {fileID: 797091478}
+  m_Layer: 0
+  m_Name: RaidHUD
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &797091478
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 797091477}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35d600ba26400194da40b951b069332d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.RaidHudController
+--- !u!1931382934 &797091479
+PanelRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 797091477}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 0
+  m_ReflectionProbeUsage: 0
+  m_RayTracingMode: 0
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 0}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  serializedVersion: 1
+  m_PanelSettings: {fileID: 11400000, guid: cbfe4b03ba95e1b439d4a95713e7b168, type: 2}
+  sourceAsset: {fileID: 9197481963319205126, guid: 83c3486f97e06c5469681eb3ca44f401, type: 3}
+  m_ParentUI: {fileID: 0}
+  m_WorldSpaceSizeMode: 1
+  m_WorldSpaceWidth: 1920
+  m_WorldSpaceHeight: 1080
+  m_PivotReferenceSize: 0
+  m_Pivot: 0
+  m_Position: 0
+  m_GenerateAccessibilityHierarchy: 1
+  m_TrackScreenSpacePosition: 0
+  m_ScreenSpaceOffsetX: 0
+  m_ScreenSpaceOffsetY: 0
+--- !u!4 &797091480
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 797091477}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -1911,3 +2038,4 @@ SceneRoots:
   - {fileID: 1917129695}
   - {fileID: 614177337}
   - {fileID: 339664242}
+  - {fileID: 797091480}

@@ -40,5 +40,23 @@ namespace ZSE.Tests.Headless
             Assert.That(config.AntidoteItemId, Is.EqualTo("med_antidote"));
             Assert.That(config.DefaultAmmoCount, Is.EqualTo(24));
         }
+
+        [Test]
+        public void CombatAndNoiseJson_DeserializesAndValidates()
+        {
+            string path = GetDataPath("combat_and_noise.json");
+            Assert.That(File.Exists(path), Is.True, $"Missing config file at {path}");
+
+            string json = File.ReadAllText(path);
+            var data = JsonSerializer.Deserialize<CombatAndNoiseConfigData>(json, JsonOptions);
+            Assert.That(data, Is.Not.Null);
+
+            var config = CombatAndNoiseConfig.FromData(data);
+            Assert.That(config.PlayerMaxHp, Is.EqualTo(100));
+            Assert.That(config.MeleeDamage, Is.EqualTo(34));
+            Assert.That(config.FirearmDamage, Is.EqualTo(45));
+            Assert.That(config.FirearmMagazineCapacity, Is.EqualTo(12));
+            Assert.That(config.FirearmNoiseRadiusMeters, Is.GreaterThan(config.MeleeNoiseRadiusMeters));
+        }
     }
 }

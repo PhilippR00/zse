@@ -1,0 +1,367 @@
+using System;
+using System.Globalization;
+using UnityEngine;
+using UnityEngine.UIElements;
+using ZSE.Core.Simulation;
+
+namespace ZSE.Game.Runtime
+{
+    /// <summary>
+    /// UI Toolkit controller for the in-raid HUD (HP, Stamina, Weapon, Ammo, Noise, Infection, Extraction, Raid Timer).
+    /// Pure presentation layer reading deterministic Core.Simulation states.
+    /// </summary>
+    [RequireComponent(typeof(PanelRenderer))]
+    public sealed class RaidHudController : MonoBehaviour
+    {
+        private PanelRenderer _panelRenderer;
+        private int _lastReloadVersion = -1;
+
+        private VisualElement _rootContainer;
+        private Label _raidTimerValue;
+        private VisualElement _infectionAlertCard;
+        private Label _infectionCountdownValue;
+        private Label _infectionHintValue;
+        private VisualElement _extractionCard;
+        private Label _extractionTitleValue;
+        private VisualElement _extractionBarFill;
+        private Label _extractionCountdownValue;
+        private Label _interactionPromptValue;
+        private Label _antidoteStatusValue;
+
+        private Label _hpValue;
+        private VisualElement _hpBarFill;
+        private Label _staminaValue;
+        private VisualElement _staminaBarFill;
+        private Label _noiseValue;
+        private VisualElement _noiseBarFill;
+
+        private Label _weaponNameValue;
+        private Label _ammoValue;
+        private Label _weaponSlotHint;
+
+        private bool _visible;
+        private double _timerDisplaySeconds;
+        private bool _timerIsCritical;
+        private int _antidoteCount;
+        private bool _isInfected;
+        private double _infectionRemainingSeconds;
+        private bool _isExtracting;
+        private string _extractionTitle = string.Empty;
+        private bool _extractionIsLoud;
+        private float _extractionProgress01;
+        private double _extractionRemainingSeconds;
+        private string _interactionPrompt = string.Empty;
+        private PlayerCombatState _combatState;
+
+        public VisualElement Root { get; private set; }
+        public bool IsHudVisible => _rootContainer != null && !_rootContainer.ClassListContains("hidden");
+        public string CurrentWeaponText => _weaponNameValue != null ? _weaponNameValue.text : string.Empty;
+        public string CurrentAmmoText => _ammoValue != null ? _ammoValue.text : string.Empty;
+        public string CurrentNoiseText => _noiseValue != null ? _noiseValue.text : string.Empty;
+        public bool IsInfectionAlertVisible => _infectionAlertCard != null && !_infectionAlertCard.ClassListContains("hidden");
+        public bool IsExtractionVisible => _extractionCard != null && !_extractionCard.ClassListContains("hidden");
+
+        private void Awake()
+        {
+            _panelRenderer = GetComponent<PanelRenderer>();
+        }
+
+        private void OnEnable()
+        {
+            if (_panelRenderer == null)
+            {
+                _panelRenderer = GetComponent<PanelRenderer>();
+            }
+
+            if (_panelRenderer != null)
+            {
+                _panelRenderer.RegisterUIReloadCallback(OnUIReloaded);
+            }
+        }
+
+        private void OnDisable()
+        {
+            if (_panelRenderer != null)
+            {
+                _panelRenderer.UnregisterUIReloadCallback(OnUIReloaded);
+            }
+
+            _lastReloadVersion = -1;
+        }
+
+        public void SetHudVisible(bool visible)
+        {
+            _visible = visible;
+            Render();
+        }
+
+        public void ApplyCombatState(PlayerCombatState combatState, int antidoteCount, double raidTimeSeconds, bool timerCritical = false)
+        {
+            _combatState = combatState;
+            _antidoteCount = Math.Max(0, antidoteCount);
+            _timerDisplaySeconds = Math.Max(0.0, raidTimeSeconds);
+            _timerIsCritical = timerCritical;
+            Render();
+        }
+
+        public void SetInfectionBanner(bool isInfected, double remainingSeconds, int availableAntidotes)
+        {
+            _isInfected = isInfected;
+            _infectionRemainingSeconds = Math.Max(0.0, remainingSeconds);
+            _antidoteCount = Math.Max(0, availableAntidotes);
+            Render();
+        }
+
+        public void SetExtractionBanner(bool isExtracting, string title, bool isLoud, float progress01, double remainingSeconds)
+        {
+            _isExtracting = isExtracting;
+            _extractionTitle = title ?? string.Empty;
+            _extractionIsLoud = isLoud;
+            _extractionProgress01 = Mathf.Clamp01(progress01);
+            _extractionRemainingSeconds = Math.Max(0.0, remainingSeconds);
+            Render();
+        }
+
+        public void SetInteractionPrompt(string promptText)
+        {
+            _interactionPrompt = promptText ?? string.Empty;
+            Render();
+        }
+
+        public void ResetState()
+        {
+            _visible = true;
+            _combatState = new PlayerCombatState(CombatAndNoiseConfig.Default());
+            _antidoteCount = 1;
+            _timerDisplaySeconds = 0.0;
+            _timerIsCritical = false;
+            _isInfected = false;
+            _infectionRemainingSeconds = 0.0;
+            _isExtracting = false;
+            _extractionTitle = string.Empty;
+            _extractionIsLoud = false;
+            _extractionProgress01 = 0f;
+            _extractionRemainingSeconds = 0.0;
+            _interactionPrompt = string.Empty;
+            Render();
+        }
+
+        private void OnUIReloaded(PanelRenderer renderer, VisualElement rootElement, int version)
+        {
+            if (version == _lastReloadVersion)
+            {
+                return;
+            }
+
+            _lastReloadVersion = version;
+            Root = rootElement;
+            if (Root == null)
+            {
+                return;
+            }
+
+            _rootContainer = Root.Q("raid-hud-root");
+            _raidTimerValue = Root.Q<Label>("raid-timer-value");
+            _infectionAlertCard = Root.Q("infection-alert-card");
+            _infectionCountdownValue = Root.Q<Label>("infection-countdown-value");
+            _infectionHintValue = Root.Q<Label>("infection-hint-value");
+            _extractionCard = Root.Q("extraction-card");
+            _extractionTitleValue = Root.Q<Label>("extraction-title-value");
+            _extractionBarFill = Root.Q("extraction-bar-fill");
+            _extractionCountdownValue = Root.Q<Label>("extraction-countdown-value");
+            _interactionPromptValue = Root.Q<Label>("interaction-prompt-value");
+            _antidoteStatusValue = Root.Q<Label>("antidote-status-value");
+
+            _hpValue = Root.Q<Label>("hp-value");
+            _hpBarFill = Root.Q("hp-bar-fill");
+            _staminaValue = Root.Q<Label>("stamina-value");
+            _staminaBarFill = Root.Q("stamina-bar-fill");
+            _noiseValue = Root.Q<Label>("noise-value");
+            _noiseBarFill = Root.Q("noise-bar-fill");
+
+            _weaponNameValue = Root.Q<Label>("weapon-name-value");
+            _ammoValue = Root.Q<Label>("ammo-value");
+            _weaponSlotHint = Root.Q<Label>("weapon-slot-hint");
+
+            Render();
+        }
+
+        private void Render()
+        {
+            if (Root == null)
+            {
+                return;
+            }
+
+            SetVisible(_rootContainer, _visible);
+            if (!_visible)
+            {
+                return;
+            }
+
+            if (_raidTimerValue != null)
+            {
+                _raidTimerValue.text = FormatClock(_timerDisplaySeconds);
+                _raidTimerValue.RemoveFromClassList("hud-timer-critical");
+                if (_timerIsCritical)
+                {
+                    _raidTimerValue.AddToClassList("hud-timer-critical");
+                }
+            }
+
+            if (_antidoteStatusValue != null)
+            {
+                _antidoteStatusValue.text = string.Format(CultureInfo.InvariantCulture, "Gegenmittel: {0}", _antidoteCount);
+            }
+
+            SetVisible(_infectionAlertCard, _isInfected);
+            if (_isInfected)
+            {
+                if (_infectionCountdownValue != null)
+                {
+                    _infectionCountdownValue.text = FormatClock(_infectionRemainingSeconds);
+                }
+
+                if (_infectionHintValue != null)
+                {
+                    _infectionHintValue.text = _antidoteCount > 0
+                        ? string.Format(CultureInfo.InvariantCulture, "[H] Gegenmittel injizieren ({0} bereit)", _antidoteCount)
+                        : "Kein Gegenmittel! Finde eines oder extrahiere sofort!";
+                }
+            }
+
+            SetVisible(_extractionCard, _isExtracting);
+            if (_isExtracting)
+            {
+                if (_extractionCard != null)
+                {
+                    _extractionCard.RemoveFromClassList("extraction-card-loud");
+                    if (_extractionIsLoud)
+                    {
+                        _extractionCard.AddToClassList("extraction-card-loud");
+                    }
+                }
+
+                if (_extractionTitleValue != null)
+                {
+                    _extractionTitleValue.text = _extractionTitle;
+                }
+
+                if (_extractionBarFill != null)
+                {
+                    _extractionBarFill.style.width = new Length(_extractionProgress01 * 100f, LengthUnit.Percent);
+                }
+
+                if (_extractionCountdownValue != null)
+                {
+                    _extractionCountdownValue.text = string.Format(CultureInfo.InvariantCulture, "{0:0.0}s", _extractionRemainingSeconds);
+                }
+            }
+
+            bool hasPrompt = !string.IsNullOrWhiteSpace(_interactionPrompt);
+            SetVisible(_interactionPromptValue, hasPrompt);
+            if (_interactionPromptValue != null && hasPrompt)
+            {
+                _interactionPromptValue.text = _interactionPrompt;
+            }
+
+            if (_combatState != null)
+            {
+                float hpPct = _combatState.MaxHp > 0 ? (float)_combatState.CurrentHp / _combatState.MaxHp : 0f;
+                if (_hpValue != null)
+                {
+                    _hpValue.text = string.Format(CultureInfo.InvariantCulture, "{0} / {1}", _combatState.CurrentHp, _combatState.MaxHp);
+                }
+
+                if (_hpBarFill != null)
+                {
+                    _hpBarFill.style.width = new Length(Mathf.Clamp01(hpPct) * 100f, LengthUnit.Percent);
+                    _hpBarFill.RemoveFromClassList("bar-fill-hp-low");
+                    if (hpPct <= 0.35f)
+                    {
+                        _hpBarFill.AddToClassList("bar-fill-hp-low");
+                    }
+                }
+
+                float stamPct = _combatState.MaxStamina > 0f ? _combatState.CurrentStamina / _combatState.MaxStamina : 0f;
+                if (_staminaValue != null)
+                {
+                    _staminaValue.text = string.Format(CultureInfo.InvariantCulture, "{0:0}%", stamPct * 100f);
+                }
+
+                if (_staminaBarFill != null)
+                {
+                    _staminaBarFill.style.width = new Length(Mathf.Clamp01(stamPct) * 100f, LengthUnit.Percent);
+                }
+
+                float noiseIntensity = Mathf.Clamp01(_combatState.LastNoiseIntensity);
+                string noiseTier = noiseIntensity >= 0.75f ? "LAUT" : (noiseIntensity >= 0.30f ? "MITTEL" : "LEISE");
+                if (_noiseValue != null)
+                {
+                    _noiseValue.text = string.Format(CultureInfo.InvariantCulture, "{0} ({1:0}m)", noiseTier, _combatState.LastNoiseRadiusMeters);
+                }
+
+                if (_noiseBarFill != null)
+                {
+                    _noiseBarFill.style.width = new Length(noiseIntensity * 100f, LengthUnit.Percent);
+                    _noiseBarFill.RemoveFromClassList("bar-fill-noise-loud");
+                    if (noiseIntensity >= 0.75f)
+                    {
+                        _noiseBarFill.AddToClassList("bar-fill-noise-loud");
+                    }
+                }
+
+                if (_weaponNameValue != null)
+                {
+                    _weaponNameValue.text = _combatState.GetActiveWeaponDisplayName();
+                }
+
+                if (_ammoValue != null)
+                {
+                    if (_combatState.ActiveSlot == ActiveWeaponSlot.Firearm)
+                    {
+                        _ammoValue.text = _combatState.IsReloading
+                            ? string.Format(CultureInfo.InvariantCulture, "NACHLADEN... {0:0.0}s", _combatState.ReloadRemainingSeconds)
+                            : string.Format(CultureInfo.InvariantCulture, "{0} / {1}", _combatState.AmmoInMagazine, _combatState.AmmoInReserve);
+                    }
+                    else
+                    {
+                        _ammoValue.text = "NAHKAMPF · LEISE";
+                    }
+                }
+
+                if (_weaponSlotHint != null)
+                {
+                    string meleeState = _combatState.HasMeleeWeapon ? "[1] Brechstange" : "[1] Fäuste";
+                    string gunState = _combatState.HasFirearm ? "[2] 9mm Pistole" : "[2] Keine Pistole";
+                    _weaponSlotHint.text = $"{meleeState}  |  {gunState}";
+                }
+            }
+        }
+
+        private static string FormatClock(double seconds)
+        {
+            int total = Math.Max(0, (int)Math.Ceiling(seconds));
+            int mins = total / 60;
+            int secs = total % 60;
+            return string.Format(CultureInfo.InvariantCulture, "{0:00}:{1:00}", mins, secs);
+        }
+
+        private static void SetVisible(VisualElement element, bool visible)
+        {
+            if (element == null)
+            {
+                return;
+            }
+
+            if (visible)
+            {
+                element.RemoveFromClassList("hidden");
+            }
+            else
+            {
+                element.AddToClassList("hidden");
+            }
+        }
+    }
+}

@@ -1,0 +1,82 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="RaidHud.uss" />
+    <ui:VisualElement name="raid-hud-root" class="raid-hud-root hidden" picking-mode="Ignore">
+
+        <!-- TOP BAR: Raid timer, Infection alert, Extraction progress, Controls -->
+        <ui:VisualElement class="top-row" picking-mode="Ignore">
+            <ui:VisualElement name="raid-timer-card" class="hud-card compact-card" picking-mode="Ignore">
+                <ui:Label text="RAID-ZEIT" class="hud-caption" />
+                <ui:Label name="raid-timer-value" text="00:00" class="hud-timer-value" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="top-center-stack" picking-mode="Ignore">
+                <ui:VisualElement name="infection-alert-card" class="infection-card hidden" picking-mode="Ignore">
+                    <ui:Label text="INFIZIERT · ZOMBIFIZIERUNG IN" class="infection-alert-title" />
+                    <ui:Label name="infection-countdown-value" text="01:30" class="infection-countdown" />
+                    <ui:Label name="infection-hint-value" text="[H] Gegenmittel nutzen (1 verfügbar)" class="infection-hint" />
+                </ui:VisualElement>
+
+                <ui:VisualElement name="extraction-card" class="extraction-card hidden" picking-mode="Ignore">
+                    <ui:Label name="extraction-title-value" text="EXTRAKTION LÄUFT" class="extraction-title" />
+                    <ui:VisualElement name="extraction-bar-track" class="bar-track">
+                        <ui:VisualElement name="extraction-bar-fill" class="bar-fill bar-fill-amber" />
+                    </ui:VisualElement>
+                    <ui:Label name="extraction-countdown-value" text="6.0s" class="extraction-countdown" />
+                </ui:VisualElement>
+
+                <ui:Label name="interaction-prompt-value" text="" class="interaction-prompt hidden" />
+            </ui:VisualElement>
+
+            <ui:VisualElement name="controls-card" class="hud-card controls-card" picking-mode="Ignore">
+                <ui:Label text="STEUERUNG" class="hud-caption" />
+                <ui:Label text="WASD Bewegen · SHIFT Sprint" class="control-line" />
+                <ui:Label text="1 Nahkampf · 2 Pistole · R Laden" class="control-line" />
+                <ui:Label text="LMB Angriff · E Looten · H Heilung" class="control-line" />
+                <ui:Label name="antidote-status-value" text="Gegenmittel: 1 (Secure)" class="control-line control-accent" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- BOTTOM BAR: Vitals & Noise (Left) + Weapon & Ammo (Right) -->
+        <ui:VisualElement class="bottom-row" picking-mode="Ignore">
+            <ui:VisualElement name="vitals-card" class="hud-card vitals-card" picking-mode="Ignore">
+                <ui:VisualElement class="bar-group">
+                    <ui:VisualElement class="bar-label-row">
+                        <ui:Label text="GESUNDHEIT" class="hud-caption" />
+                        <ui:Label name="hp-value" text="100 / 100" class="hud-stat-value" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="hp-bar-track" class="bar-track">
+                        <ui:VisualElement name="hp-bar-fill" class="bar-fill bar-fill-hp" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="bar-group">
+                    <ui:VisualElement class="bar-label-row">
+                        <ui:Label text="STAMINA" class="hud-caption" />
+                        <ui:Label name="stamina-value" text="100%" class="hud-stat-value" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="stamina-bar-track" class="bar-track">
+                        <ui:VisualElement name="stamina-bar-fill" class="bar-fill bar-fill-stamina" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="bar-group bar-group-last">
+                    <ui:VisualElement class="bar-label-row">
+                        <ui:Label text="LÄRMPEGEL" class="hud-caption" />
+                        <ui:Label name="noise-value" text="STILL (0m)" class="hud-stat-value" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="noise-bar-track" class="bar-track">
+                        <ui:VisualElement name="noise-bar-fill" class="bar-fill bar-fill-noise" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement name="weapon-card" class="hud-card weapon-card" picking-mode="Ignore">
+                <ui:Label text="AKTIVE WAFFE" class="hud-caption" />
+                <ui:Label name="weapon-name-value" text="Brechstange" class="weapon-name" />
+                <ui:Label name="ammo-value" text="NAHKAMPF · LEISE" class="ammo-readout" />
+                <ui:Label name="weapon-slot-hint" text="[1] Brechstange  |  [2] 9mm Pistole" class="slot-hint" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>

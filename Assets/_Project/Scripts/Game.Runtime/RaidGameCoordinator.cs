@@ -7,23 +7,29 @@ namespace ZSE.Game.Runtime
 {
     /// <summary>
     /// Host-authoritative coordinator for the Hub <-> Raid <-> Summary game loop in the greybox scene.
-    /// Keeps all rules in <see cref="HubRaidSession"/> (Core.Simulation) and syncs Unity presentation/input state.
+    /// Keeps all rules in <see cref="HubRaidSession"/> and <see cref="PlayerCombatState"/> (Core.Simulation)
+    /// and syncs Unity presentation/input state.
     /// </summary>
     public sealed class RaidGameCoordinator : MonoBehaviour
     {
         [SerializeField] private TextAsset _itemsAndLoadoutsJson;
         [SerializeField] private HubOverlayController _hubOverlay;
+        [SerializeField] private RaidHudController _raidHud;
         [SerializeField] private ThirdPersonCapsuleController _playerController;
+        [SerializeField] private PlayerCombatBridge _combatBridge;
         [SerializeField] private BootstrapHudController _bootstrapHud;
         [SerializeField] private Vector3 _raidSpawnPosition = new Vector3(0f, 1.0f, 0f);
         [SerializeField] private int _hubTreatmentCostCredits = 200;
 
         private HubRaidSession _session;
+        private NoiseEventBus _noiseBus;
         private double _currentRaidElapsedSeconds;
         private int _currentRaidKills;
         private bool _bootstrapHudHidden;
 
         public HubRaidSession Session => _session;
+        public NoiseEventBus NoiseBus => _noiseBus;
+        public PlayerCombatBridge CombatBridge => _combatBridge;
         public GameLoopPhase CurrentPhase => _session != null ? _session.Phase : GameLoopPhase.Hub;
         public double CurrentRaidElapsedSeconds => _currentRaidElapsedSeconds;
         public int CurrentRaidKills => _currentRaidKills;
@@ -41,30 +47,29 @@ namespace ZSE.Game.Runtime
         {
             ItemsAndLoadoutsConfig config = JsonConfigLoader.LoadItemsAndLoadouts(_itemsAndLoadoutsJson);
             _session = new HubRaidSession(config);
+            _noiseBus = new NoiseEventBus();
         }
 
         private void OnEnable()
         {
-            if (_hubOverlay == null)
-            {
-                _hubOverlay = FindAnyObjectByType<HubOverlayController>();
-            }
-
-            if (_playerController == null)
-            {
-                _playerController = FindAnyObjectByType<ThirdPersonCapsuleController>();
-            }
-
-            if (_bootstrapHud == null)
-            {
-                _bootstrapHud = FindAnyObjectByType<BootstrapHudController>();
-            }
+            if (_hubOverlay == null) _hubOverlay = FindAnyObjectByType<HubOverlayController>();
+            if (_raidHud == null) _raidHud = FindAnyObjectByType<RaidHudController>();
+            if (_playerController == null) _playerController = FindAnyObjectByType<ThirdPersonCapsuleController>();
+            if (_combatBridge == null) _combatBridge = FindAnyObjectByType<PlayerCombatBridge>();
+            if (_bootstrapHud == null) _bootstrapHud = FindAnyObjectByType<BootstrapHudController>();
 
             if (_hubOverlay != null)
             {
                 _hubOverlay.StartRaidRequested += HandleStartRaidRequested;
                 _hubOverlay.ReturnToHubRequested += HandleReturnToHubRequested;
                 _hubOverlay.HubTreatmentRequested += HandleHubTreatmentRequested;
+            }
+
+            if (_combatBridge != null)
+            {
+                _combatBridge.BindSharedNoiseBus(_noiseBus);
+                _combatBridge.PlayerDied += HandlePlayerDied;
+                _combatBridge.TargetKilled += HandleTargetKilled;
             }
         }
 
@@ -82,7 +87,6 @@ namespace ZSE.Game.Runtime
         {
             if (!_bootstrapHudHidden && _bootstrapHud != null && _bootstrapHud.Root != null)
             {
-                // Keep BootstrapHudController labels live for Sprint 0 smoke checks without cluttering Sprint 1 UI.
                 _bootstrapHud.Root.style.display = DisplayStyle.None;
                 _bootstrapHudHidden = true;
             }
@@ -90,6 +94,7 @@ namespace ZSE.Game.Runtime
             if (_session != null && _session.Phase == GameLoopPhase.InRaid)
             {
                 _currentRaidElapsedSeconds += Time.deltaTime;
+                RefreshRaidHud();
             }
         }
 
@@ -100,6 +105,12 @@ namespace ZSE.Game.Runtime
                 _hubOverlay.StartRaidRequested -= HandleStartRaidRequested;
                 _hubOverlay.ReturnToHubRequested -= HandleReturnToHubRequested;
                 _hubOverlay.HubTreatmentRequested -= HandleHubTreatmentRequested;
+            }
+
+            if (_combatBridge != null)
+            {
+                _combatBridge.PlayerDied -= HandlePlayerDied;
+                _combatBridge.TargetKilled -= HandleTargetKilled;
             }
         }
 
@@ -117,7 +128,15 @@ namespace ZSE.Game.Runtime
 
             _currentRaidElapsedSeconds = 0.0;
             _currentRaidKills = 0;
+            _noiseBus.Clear();
             ResetPlayerToSpawn();
+
+            if (_combatBridge != null)
+            {
+                _combatBridge.BindSharedNoiseBus(_noiseBus);
+                _combatBridge.InitializeForRaid(_session.CurrentRaid, _session.Config.AmmoItemId);
+            }
+
             SyncSceneState();
             return true;
         }
@@ -129,7 +148,14 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            return _session.TryAddRaidLoot(itemId, quantity, preferSecureContainer);
+            bool added = _session.TryAddRaidLoot(itemId, quantity, preferSecureContainer);
+            if (added && _combatBridge != null && string.Equals(itemId, _session.Config.AmmoItemId, System.StringComparison.Ordinal))
+            {
+                _combatBridge.CombatState.AddReserveAmmo(quantity);
+            }
+
+            RefreshRaidHud();
+            return added;
         }
 
         public void RecordKill()
@@ -147,6 +173,11 @@ namespace ZSE.Game.Runtime
             if (!IsAuthority || _session == null)
             {
                 return false;
+            }
+
+            if (_combatBridge != null && _session.CurrentRaid != null)
+            {
+                _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, _session.Config.AmmoItemId);
             }
 
             if (!_session.CompleteExtraction(isInfected, _currentRaidElapsedSeconds, _currentRaidKills))
@@ -221,6 +252,19 @@ namespace ZSE.Game.Runtime
             RequestHubTreatment();
         }
 
+        private void HandlePlayerDied()
+        {
+            if (_session != null && _session.Phase == GameLoopPhase.InRaid)
+            {
+                RequestCompleteDeath(RaidOutcome.Died);
+            }
+        }
+
+        private void HandleTargetKilled()
+        {
+            RecordKill();
+        }
+
         private void ResetPlayerToSpawn()
         {
             if (_playerController == null)
@@ -254,6 +298,33 @@ namespace ZSE.Game.Runtime
             {
                 _hubOverlay.ApplySessionState(_session, _hubTreatmentCostCredits);
             }
+
+            if (_raidHud != null)
+            {
+                _raidHud.SetHudVisible(inRaid);
+                if (inRaid)
+                {
+                    RefreshRaidHud();
+                }
+            }
+        }
+
+        private void RefreshRaidHud()
+        {
+            if (_raidHud == null || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return;
+            }
+
+            int antidotes = _session.CurrentRaid != null
+                ? _session.CurrentRaid.GetTotalCount(_session.Config.AntidoteItemId)
+                : 0;
+
+            _raidHud.ApplyCombatState(
+                _combatBridge != null ? _combatBridge.CombatState : null,
+                antidotes,
+                _currentRaidElapsedSeconds,
+                timerCritical: false);
         }
     }
 }

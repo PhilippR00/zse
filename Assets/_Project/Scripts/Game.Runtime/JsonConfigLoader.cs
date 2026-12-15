@@ -27,5 +27,24 @@ namespace ZSE.Game.Runtime
                 return ItemsAndLoadoutsConfig.Default();
             }
         }
+
+        public static CombatAndNoiseConfig LoadCombatAndNoise(TextAsset configAsset)
+        {
+            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
+            {
+                return CombatAndNoiseConfig.Default();
+            }
+
+            try
+            {
+                CombatAndNoiseConfigData data = JsonUtility.FromJson<CombatAndNoiseConfigData>(configAsset.text);
+                return data != null ? CombatAndNoiseConfig.FromData(data) : CombatAndNoiseConfig.Default();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to parse combat_and_noise.json; using defaults. {ex.Message}");
+                return CombatAndNoiseConfig.Default();
+            }
+        }
     }
 }

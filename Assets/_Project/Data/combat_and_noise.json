@@ -1,0 +1,34 @@
+{
+  "playerMaxHp": 100,
+  "playerMaxStamina": 100.0,
+  "sprintStaminaPerSecond": 22.0,
+  "staminaRegenPerSecond": 16.0,
+  "staminaRegenDelaySeconds": 0.75,
+  "sprintMinStaminaToStart": 10.0,
+  "walkNoiseRadiusMeters": 4.0,
+  "walkNoiseIntensity": 0.25,
+  "sprintNoiseRadiusMeters": 11.0,
+  "sprintNoiseIntensity": 0.60,
+  "footstepNoiseIntervalSeconds": 0.55,
+  "melee": {
+    "weaponId": "melee_crowbar",
+    "displayName": "Brechstange",
+    "damage": 34,
+    "rangeMeters": 2.4,
+    "cooldownSeconds": 0.60,
+    "staminaCost": 18.0,
+    "noiseRadiusMeters": 5.5,
+    "noiseIntensity": 0.35
+  },
+  "firearm": {
+    "weaponId": "gun_pistol_9mm",
+    "displayName": "9mm Pistole",
+    "damage": 45,
+    "rangeMeters": 28.0,
+    "cooldownSeconds": 0.26,
+    "magazineCapacity": 12,
+    "reloadSeconds": 1.5,
+    "noiseRadiusMeters": 32.0,
+    "noiseIntensity": 1.0
+  }
+}

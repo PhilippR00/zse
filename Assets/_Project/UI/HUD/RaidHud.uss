@@ -1,0 +1,292 @@
+:root {
+    --zse-surface-dark: rgba(22, 30, 38, 0.88);
+    --zse-surface-track: rgba(45, 50, 56, 0.92);
+    --zse-border-subtle: rgba(141, 142, 136, 0.35);
+    --zse-accent-amber: #D9A426;
+    --zse-accent-red: #C7382B;
+    --zse-accent-moss: #6EA16B;
+    --zse-text-primary: #ECEEEB;
+    --zse-text-secondary: #B5B8B2;
+    --zse-radius: 4px;
+}
+
+.hidden {
+    display: none;
+}
+
+.raid-hud-root {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    flex-direction: column;
+    justify-content: space-between;
+    padding-left: 22px;
+    padding-right: 22px;
+    padding-top: 18px;
+    padding-bottom: 18px;
+}
+
+.top-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.top-center-stack {
+    flex-direction: column;
+    align-items: center;
+    min-width: 340px;
+}
+
+.bottom-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-end;
+}
+
+.hud-card {
+    background-color: var(--zse-surface-dark);
+    border-top-width: 2px;
+    border-bottom-width: 1px;
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-top-color: var(--zse-accent-amber);
+    border-bottom-color: var(--zse-border-subtle);
+    border-left-color: var(--zse-border-subtle);
+    border-right-color: var(--zse-border-subtle);
+    border-top-left-radius: var(--zse-radius);
+    border-top-right-radius: var(--zse-radius);
+    border-bottom-left-radius: var(--zse-radius);
+    border-bottom-right-radius: var(--zse-radius);
+    padding-left: 14px;
+    padding-right: 14px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
+
+.compact-card {
+    min-width: 136px;
+}
+
+.controls-card {
+    min-width: 255px;
+}
+
+.vitals-card {
+    min-width: 290px;
+}
+
+.weapon-card {
+    min-width: 270px;
+    align-items: flex-end;
+}
+
+.hud-caption {
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+}
+
+.hud-timer-value {
+    color: var(--zse-text-primary);
+    font-size: 24px;
+    -unity-font-style: bold;
+    margin-top: 2px;
+}
+
+.hud-timer-critical {
+    color: #FF7B70;
+}
+
+.control-line {
+    color: var(--zse-text-secondary);
+    font-size: 12px;
+    margin-top: 3px;
+}
+
+.control-accent {
+    color: var(--zse-accent-moss);
+    -unity-font-style: bold;
+    margin-top: 6px;
+}
+
+.bar-group {
+    margin-bottom: 8px;
+}
+
+.bar-group-last {
+    margin-bottom: 0;
+}
+
+.bar-label-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 3px;
+}
+
+.hud-stat-value {
+    color: var(--zse-text-primary);
+    font-size: 13px;
+    -unity-font-style: bold;
+}
+
+.bar-track {
+    height: 10px;
+    background-color: var(--zse-surface-track);
+    border-top-left-radius: 2px;
+    border-top-right-radius: 2px;
+    border-bottom-left-radius: 2px;
+    border-bottom-right-radius: 2px;
+    overflow: hidden;
+}
+
+.bar-fill {
+    height: 100%;
+    width: 100%;
+}
+
+.bar-fill-hp {
+    background-color: var(--zse-accent-moss);
+}
+
+.bar-fill-hp-low {
+    background-color: var(--zse-accent-red);
+}
+
+.bar-fill-stamina {
+    background-color: var(--zse-accent-amber);
+}
+
+.bar-fill-noise {
+    background-color: #8D8E88;
+}
+
+.bar-fill-noise-loud {
+    background-color: var(--zse-accent-red);
+}
+
+.bar-fill-amber {
+    background-color: var(--zse-accent-amber);
+}
+
+.weapon-name {
+    color: var(--zse-text-primary);
+    font-size: 20px;
+    -unity-font-style: bold;
+    margin-top: 2px;
+}
+
+.ammo-readout {
+    color: var(--zse-accent-amber);
+    font-size: 18px;
+    -unity-font-style: bold;
+    margin-top: 2px;
+}
+
+.slot-hint {
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    margin-top: 6px;
+}
+
+.infection-card {
+    background-color: rgba(199, 56, 43, 0.90);
+    border-top-width: 2px;
+    border-bottom-width: 2px;
+    border-left-width: 2px;
+    border-right-width: 2px;
+    border-top-color: #FF8E84;
+    border-bottom-color: #FF8E84;
+    border-left-color: #FF8E84;
+    border-right-color: #FF8E84;
+    border-top-left-radius: var(--zse-radius);
+    border-top-right-radius: var(--zse-radius);
+    border-bottom-left-radius: var(--zse-radius);
+    border-bottom-right-radius: var(--zse-radius);
+    padding-left: 18px;
+    padding-right: 18px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.infection-alert-title {
+    color: #FFF4F2;
+    font-size: 12px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+}
+
+.infection-countdown {
+    color: #FFFFFF;
+    font-size: 26px;
+    -unity-font-style: bold;
+}
+
+.infection-hint {
+    color: #FFE4DF;
+    font-size: 12px;
+}
+
+.extraction-card {
+    min-width: 300px;
+    background-color: var(--zse-surface-dark);
+    border-top-width: 2px;
+    border-bottom-width: 1px;
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-top-color: var(--zse-accent-amber);
+    border-bottom-color: var(--zse-border-subtle);
+    border-left-color: var(--zse-border-subtle);
+    border-right-color: var(--zse-border-subtle);
+    border-top-left-radius: var(--zse-radius);
+    border-top-right-radius: var(--zse-radius);
+    border-bottom-left-radius: var(--zse-radius);
+    border-bottom-right-radius: var(--zse-radius);
+    padding-left: 16px;
+    padding-right: 16px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+}
+
+.extraction-card-loud {
+    border-top-color: var(--zse-accent-red);
+}
+
+.extraction-title {
+    color: var(--zse-accent-amber);
+    font-size: 13px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+    -unity-text-align: middle-center;
+}
+
+.extraction-countdown {
+    color: var(--zse-text-primary);
+    font-size: 14px;
+    -unity-font-style: bold;
+    margin-top: 4px;
+    -unity-text-align: middle-center;
+}
+
+.interaction-prompt {
+    background-color: var(--zse-surface-dark);
+    color: var(--zse-accent-amber);
+    font-size: 13px;
+    -unity-font-style: bold;
+    padding-left: 14px;
+    padding-right: 14px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    border-top-left-radius: var(--zse-radius);
+    border-top-right-radius: var(--zse-radius);
+    border-bottom-left-radius: var(--zse-radius);
+    border-bottom-right-radius: var(--zse-radius);
+}

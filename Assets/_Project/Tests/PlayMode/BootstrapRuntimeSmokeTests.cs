@@ -15,14 +15,10 @@ namespace ZSE.Tests.PlayMode
     {
         private const string BootstrapScenePath = "Assets/_Project/Scenes/Greybox_Bootstrap.unity";
 
-        [TearDown]
-        public void TearDown()
+        [UnityTearDown]
+        public IEnumerator TearDown()
         {
-            NetworkManager nm = Object.FindAnyObjectByType<NetworkManager>();
-            if (nm != null && nm.IsListening)
-            {
-                nm.Shutdown();
-            }
+            yield return PlayModeSceneTestHelper.ShutdownNetworkManagers();
         }
 
         [UnityTest]
