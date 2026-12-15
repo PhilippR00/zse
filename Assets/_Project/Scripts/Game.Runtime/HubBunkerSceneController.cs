@@ -30,6 +30,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private HubBunkerUiController _uiController;
         [SerializeField] private Camera _hubCamera;
         [SerializeField] private Transform _survivorRoot;
+        [SerializeField] private SurvivorAppearanceRig _survivorAppearance;
         [SerializeField] private Light _workbenchKeyLight;
         [SerializeField] private Light _bunkerRimLight;
         [SerializeField] private Light _medbayRedAccentLight;
@@ -71,6 +72,7 @@ namespace ZSE.Game.Runtime
         public HubBunkerUiController UiController => _uiController;
         public Camera HubCamera => _hubCamera;
         public ZseGameApp GameApp => _app;
+        public SurvivorAppearanceRig SurvivorAppearance => _survivorAppearance;
 
         private void Awake()
         {
@@ -93,6 +95,17 @@ namespace ZSE.Game.Runtime
                 _survivorBasePos = _survivorRoot.localPosition;
                 _survivorBaseRot = _survivorRoot.localRotation;
                 _survivorBaseRecorded = true;
+
+                if (_survivorAppearance == null)
+                {
+                    _survivorAppearance = _survivorRoot.GetComponent<SurvivorAppearanceRig>();
+                }
+            }
+
+            if (_survivorAppearance != null)
+            {
+                _survivorAppearance.AutoResolveReferencesIfNeeded();
+                _survivorAppearance.ConfigureAnimator();
             }
         }
 
@@ -224,6 +237,11 @@ namespace ZSE.Game.Runtime
             _uiController.SetTimeOfDayPreset(_app.SelectedTimeOfDay);
             _uiController.ApplyState(_app.Catalog, _app.Session, _app.SectorCatalog, _app.HubTreatmentCostCredits);
             _uiController.SetSaveStatusText(_app.LastSaveStatusMessage, isWarning: false);
+
+            if (_survivorAppearance != null)
+            {
+                _survivorAppearance.ApplyLoadout(_app.SelectedLoadout);
+            }
         }
 
         private ZseGameApp EnsureGameApp()
@@ -326,6 +344,11 @@ namespace ZSE.Game.Runtime
 
         private void HandleLoadoutChanged(LoadoutSelection loadout)
         {
+            if (_survivorAppearance != null)
+            {
+                _survivorAppearance.ApplyLoadout(loadout);
+            }
+
             if (_app == null) return;
             _app.UpdateSelectedLoadout(loadout);
         }
@@ -433,7 +456,10 @@ namespace ZSE.Game.Runtime
                 _medbayRedAccentLight.intensity = _baseMedbayIntensity * (infected ? 1.45f : 1f) * pulse;
             }
 
-            if (_survivorRoot != null && _survivorBaseRecorded)
+            // Skeletal Animator (Idle_Alert) drives Viktor's breathing & subtle weight shift when present.
+            // Keep static root transform untouched so no procedural wobble fights the Humanoid rig.
+            bool drivenByAnimator = _survivorAppearance != null && _survivorAppearance.HasActiveAnimator;
+            if (!drivenByAnimator && _survivorRoot != null && _survivorBaseRecorded)
             {
                 float breatheY = Mathf.Sin(_ambienceClock * 1.6f) * 0.008f;
                 float yawSway = Mathf.Sin(_ambienceClock * 0.65f) * 1.6f;

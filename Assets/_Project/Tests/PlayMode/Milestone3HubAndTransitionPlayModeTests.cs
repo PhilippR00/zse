@@ -70,12 +70,30 @@ namespace ZSE.Tests.PlayMode
 
             // 2. 3D Bunker Diorama + 5-Layer Survivor + Controllers present
             Assert.That(GameObject.Find("Env_HubBunker"), Is.Not.Null, "Env_HubBunker diorama missing.");
-            Assert.That(GameObject.Find("HubSurvivorHero"), Is.Not.Null, "HubSurvivorHero 5-layer survivor missing.");
+            GameObject survivorHero = GameObject.Find("HubSurvivorHero");
+            Assert.That(survivorHero, Is.Not.Null, "HubSurvivorHero 5-layer survivor missing.");
             Assert.That(UnityEngine.Object.FindAnyObjectByType<HubBunkerUiController>(), Is.Not.Null, "HubBunkerUiController missing.");
             Assert.That(UnityEngine.Object.FindAnyObjectByType<HubBunkerSceneController>(), Is.Not.Null, "HubBunkerSceneController missing.");
             Assert.That(ZseGameApp.Instance, Is.Not.Null, "ZseGameApp singleton missing.");
 
-            // 3. URP Post-Processing & Zero Default-Material gate
+            // 2b. Rigged Unity-Humanoid Survivor L0..L4 & Loadout Weapon Attachment Verification
+            SurvivorAppearanceRig survivorRig = survivorHero.GetComponent<SurvivorAppearanceRig>();
+            Assert.That(survivorRig, Is.Not.Null, "HubSurvivorHero must have SurvivorAppearanceRig.");
+            Assert.That(survivorRig.HasValidHumanoidAvatar, Is.True, "HubSurvivorHero must have a valid Unity Humanoid Avatar.");
+            Assert.That(survivorRig.HasActiveAnimator, Is.True, "HubSurvivorHero must have an active Animator controller.");
+            Assert.That(survivorRig.SkinnedLayerCount, Is.GreaterThanOrEqualTo(6), "HubSurvivorHero must expose L0..L4 skinned submeshes.");
+
+            survivorRig.ApplyLoadout(new LoadoutSelection(takeMelee: true, takeFirearm: false, ammoCount: 0, putAntidoteInSecureContainer: true));
+            Assert.That(survivorRig.IsCrowbarVisible, Is.True, "Crowbar attachment should be visible when TakeMelee is true.");
+            Assert.That(survivorRig.IsPistolVisible, Is.False, "Pistol attachment should hide when TakeFirearm is false.");
+
+            survivorRig.ApplyLoadout(new LoadoutSelection(takeMelee: false, takeFirearm: true, ammoCount: 24, putAntidoteInSecureContainer: true));
+            Assert.That(survivorRig.IsCrowbarVisible, Is.False, "Crowbar attachment should hide when TakeMelee is false.");
+            Assert.That(survivorRig.IsPistolVisible, Is.True, "Pistol attachment should be visible when TakeFirearm is true.");
+
+            survivorRig.ApplyLoadout(new LoadoutSelection(takeMelee: true, takeFirearm: true, ammoCount: 24, putAntidoteInSecureContainer: true));
+
+            // 3. URP Post-Processing & Zero Default-Material / Zero Plaster-Normal-On-Characters gate
             Camera cam = Camera.main;
             Assert.That(cam, Is.Not.Null);
             Assert.That(cam.TryGetComponent(out UniversalAdditionalCameraData camData), Is.True);
@@ -88,16 +106,24 @@ namespace ZSE.Tests.PlayMode
             Assert.That(vol.sharedProfile.TryGet(out Bloom bloom) && bloom.active, Is.True);
             Assert.That(vol.sharedProfile.TryGet(out Vignette vig) && vig.active, Is.True);
 
-            MeshRenderer[] renderers = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude);
+            Renderer[] renderers = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude);
             Assert.That(renderers.Length, Is.GreaterThan(0));
-            foreach (MeshRenderer mr in renderers)
+            foreach (Renderer r in renderers)
             {
-                if (!mr.enabled) continue;
-                Material[] mats = mr.sharedMaterials;
+                if (!r.enabled) continue;
+                Material[] mats = r.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++)
                 {
                     if (mats[i] == null) continue;
-                    Assert.That(mats[i].name, Does.Not.Contain("Default-Material"), $"Default-Material found on {mr.name}");
+                    Assert.That(mats[i].name, Does.Not.Contain("Default-Material"), $"Default-Material found on {r.name}");
+                    if (r is SkinnedMeshRenderer && mats[i].HasProperty("_BumpMap"))
+                    {
+                        Texture bump = mats[i].GetTexture("_BumpMap");
+                        if (bump != null)
+                        {
+                            Assert.That(bump.name, Does.Not.Contain("T_Plaster"), $"House plaster normal map found on character {r.name} ({mats[i].name})");
+                        }
+                    }
                 }
             }
         }

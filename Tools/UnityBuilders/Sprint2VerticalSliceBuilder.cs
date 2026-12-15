@@ -793,9 +793,14 @@ public static class Sprint2VerticalSliceBuilder
 
     private static void RemapMaterials(GameObject root, Dictionary<string, Material> mats)
     {
-        foreach (MeshRenderer mr in root.GetComponentsInChildren<MeshRenderer>(true))
+        foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
         {
-            Material[] current = mr.sharedMaterials;
+            if (!(renderer is MeshRenderer) && !(renderer is SkinnedMeshRenderer))
+            {
+                continue;
+            }
+
+            Material[] current = renderer.sharedMaterials;
             Material[] mapped = new Material[current.Length];
             for (int i = 0; i < current.Length; i++)
             {
@@ -805,12 +810,17 @@ public static class Sprint2VerticalSliceBuilder
                 {
                     mapped[i] = replacement;
                 }
+                else if (key.StartsWith("Mat_Char_", StringComparison.OrdinalIgnoreCase) && current[i] != null)
+                {
+                    // Protect dedicated character PBR materials from concrete fallback overwrite
+                    mapped[i] = current[i];
+                }
                 else
                 {
                     mapped[i] = mats["Mat_Concrete"];
                 }
             }
-            mr.sharedMaterials = mapped;
+            renderer.sharedMaterials = mapped;
         }
     }
 

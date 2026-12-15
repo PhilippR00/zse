@@ -365,14 +365,25 @@ public static class Milestone3FoundationBuilder
         bunkerInst.transform.rotation = Quaternion.identity;
         RemapMaterials(bunkerInst, mats);
 
-        // 4. 5-Layer Survivor Hero standing dead-center on the bunker grating facing -Z toward camera
+        // 4. Rigged Unity-Humanoid 5-Layer Survivor Hero (native +Z forward -> Y=166 deg faces -Z camera cleanly!)
         GameObject survivorFbx = AssetDatabase.LoadAssetAtPath<GameObject>(CharModelRoot + "/Char_Survivor_Hub.fbx");
         if (survivorFbx == null) throw new Exception("Missing Char_Survivor_Hub.fbx!");
         GameObject survivorInst = (GameObject)PrefabUtility.InstantiatePrefab(survivorFbx, envRoot.transform);
         survivorInst.name = "HubSurvivorHero";
         survivorInst.transform.position = new Vector3(0.0f, 0.0f, 0.0f);
-        survivorInst.transform.rotation = Quaternion.Euler(0f, 14f, 0f);
+        survivorInst.transform.rotation = Quaternion.Euler(0f, 158f, 0f);
         RemapMaterials(survivorInst, mats);
+
+        var survivorAppearance = survivorInst.GetComponent<SurvivorAppearanceRig>() ?? survivorInst.AddComponent<SurvivorAppearanceRig>();
+        var survivorAnimator = survivorInst.GetComponent<Animator>() ?? survivorInst.GetComponentInChildren<Animator>(true);
+        RuntimeAnimatorController hubSurvivorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/_Project/Art/Animations/AC_Survivor_Hub.controller");
+        if (survivorAnimator != null && hubSurvivorController != null)
+        {
+            survivorAnimator.runtimeAnimatorController = hubSurvivorController;
+            survivorAnimator.applyRootMotion = false;
+            survivorAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        }
+        survivorAppearance.AutoResolveReferencesIfNeeded();
 
         // 5. URP Forward+ Multi-Light Rig (cinematic warm/cool Tarkov-bunker separation, zero clipped highlights)
         var lightsRoot = new GameObject("BunkerLighting");
@@ -393,18 +404,18 @@ public static class Milestone3FoundationBuilder
         CreatePointLight(
             "Light_SurvivorFillFront",
             lightsRoot.transform,
-            new Vector3(1.15f, 1.48f, -1.70f),
+            new Vector3(1.05f, 1.62f, -1.75f),
             ZseArtPalette.AutumnSunWarm,
-            intensity: 2.8f,
-            range: 5.5f);
+            intensity: 4.2f,
+            range: 5.8f);
 
         CreatePointLight(
             "Light_SurvivorLowerFill",
             lightsRoot.transform,
-            new Vector3(-0.65f, 0.62f, -1.55f),
-            new Color(0.76f, 0.84f, 0.94f, 1f),
-            intensity: 2.4f,
-            range: 3.6f);
+            new Vector3(-0.68f, 0.68f, -1.65f),
+            new Color(0.80f, 0.87f, 0.96f, 1f),
+            intensity: 4.4f,
+            range: 4.5f);
 
         Light workbenchAmber = CreatePointLight(
             "Light_WorkbenchAmber",
@@ -479,13 +490,14 @@ public static class Milestone3FoundationBuilder
         ctrlSo.FindProperty("_uiController").objectReferenceValue = uiController;
         ctrlSo.FindProperty("_hubCamera").objectReferenceValue = hubCam;
         ctrlSo.FindProperty("_survivorRoot").objectReferenceValue = survivorInst.transform;
+        ctrlSo.FindProperty("_survivorAppearance").objectReferenceValue = survivorAppearance;
         ctrlSo.FindProperty("_workbenchKeyLight").objectReferenceValue = workbenchAmber;
         ctrlSo.FindProperty("_bunkerRimLight").objectReferenceValue = coolRimBack;
         ctrlSo.FindProperty("_medbayRedAccentLight").objectReferenceValue = medbayRed;
 
         // Tuned camera poses matching Env_HubBunker coordinates & HubBunkerScreen layout
         SetCameraPoseProp(ctrlSo, "_mainMenuPose", new Vector3(-0.82f, 1.50f, -4.45f), new Vector3(-0.48f, 1.15f, 0.35f), 45f);
-        SetCameraPoseProp(ctrlSo, "_loadoutSurvivorPose", new Vector3(0.0f, 1.30f, -3.60f), new Vector3(0.0f, 0.92f, 0.0f), 42f);
+        SetCameraPoseProp(ctrlSo, "_loadoutSurvivorPose", new Vector3(0.0f, 1.18f, -3.45f), new Vector3(0.0f, 0.95f, 0.0f), 40f);
         SetCameraPoseProp(ctrlSo, "_deployMapTablePose", new Vector3(0.35f, 1.65f, -3.75f), new Vector3(-1.65f, 0.95f, -0.85f), 46f);
         SetCameraPoseProp(ctrlSo, "_bunkerWorkbenchPose", new Vector3(-0.45f, 1.72f, -4.55f), new Vector3(0.65f, 1.25f, 0.85f), 50f);
         ctrlSo.ApplyModifiedPropertiesWithoutUndo();
@@ -858,9 +870,14 @@ public static class Milestone3FoundationBuilder
 
     private static void RemapMaterials(GameObject root, Dictionary<string, Material> mats)
     {
-        foreach (MeshRenderer mr in root.GetComponentsInChildren<MeshRenderer>(true))
+        foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
         {
-            Material[] current = mr.sharedMaterials;
+            if (!(renderer is MeshRenderer) && !(renderer is SkinnedMeshRenderer))
+            {
+                continue;
+            }
+
+            Material[] current = renderer.sharedMaterials;
             Material[] mapped = new Material[current.Length];
             for (int i = 0; i < current.Length; i++)
             {
@@ -869,6 +886,11 @@ public static class Milestone3FoundationBuilder
                 if (mats.TryGetValue(key, out Material replacement))
                 {
                     mapped[i] = replacement;
+                }
+                else if (key.StartsWith("Mat_Char_", StringComparison.OrdinalIgnoreCase) && current[i] != null)
+                {
+                    // Never clobber dedicated character PBR materials with concrete fallbacks!
+                    mapped[i] = current[i];
                 }
                 else if (mats.TryGetValue("Mat_BunkerConcrete", out Material bunkerFallback))
                 {
@@ -879,7 +901,7 @@ public static class Milestone3FoundationBuilder
                     mapped[i] = mats["Mat_Concrete"];
                 }
             }
-            mr.sharedMaterials = mapped;
+            renderer.sharedMaterials = mapped;
         }
     }
 
