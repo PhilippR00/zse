@@ -477,6 +477,25 @@ namespace ZSE.Tests.EditMode
             Assert.That(checkedTrees, Is.GreaterThan(20), $"{scenePath}: Expected >20 audited trees.");
             Assert.That(checkedVehicles, Is.GreaterThan(5), $"{scenePath}: Expected >5 audited vehicles.");
             Assert.That(checkedDoors, Is.GreaterThan(5), $"{scenePath}: Expected >5 audited building doors.");
+
+            // 5. Pipeline v3 Alpha-Cutout Vegetation hygiene (GroundCover_3D must use textured ZSE/FoliageWind)
+            Transform gcRoot = env.transform.Find("SetDressing/GroundCover_3D");
+            if (gcRoot != null)
+            {
+                foreach (MeshRenderer mr in gcRoot.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    Material m = mr.sharedMaterial;
+                    if (m == null || m.shader == null || !m.shader.name.Equals("ZSE/FoliageWind", StringComparison.Ordinal))
+                    {
+                        hygieneViolations.Add($"GroundCover {mr.name} must use shader 'ZSE/FoliageWind' (got '{m?.shader?.name}')");
+                    }
+                    else if (m.GetTexture("_BaseMap") == null)
+                    {
+                        hygieneViolations.Add($"GroundCover {mr.name} material '{m.name}' has null _BaseMap");
+                    }
+                }
+            }
+
             Assert.That(
                 hygieneViolations.Count,
                 Is.EqualTo(0),

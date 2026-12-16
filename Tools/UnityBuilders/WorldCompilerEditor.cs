@@ -3265,18 +3265,22 @@ public static class WorldCompilerEditor
             Vector3[] srcVerts = src.vertices;
             Vector3[] srcNorms = src.normals;
             Vector2[] srcUvs = src.uv;
+            Color[] srcCols = src.colors;
+            bool hasColors = srcCols != null && srcCols.Length == srcVerts.Length;
             int[] srcTris = src.triangles;
 
             const int grid = 3;
             var chunkVerts = new List<Vector3>[grid * grid];
             var chunkNorms = new List<Vector3>[grid * grid];
             var chunkUvs = new List<Vector2>[grid * grid];
+            var chunkCols = new List<Color>[grid * grid];
             var chunkTris = new List<int>[grid * grid];
             for (int c = 0; c < grid * grid; c++)
             {
                 chunkVerts[c] = new List<Vector3>(16384);
                 chunkNorms[c] = new List<Vector3>(16384);
                 chunkUvs[c] = new List<Vector2>(16384);
+                chunkCols[c] = new List<Color>(16384);
                 chunkTris[c] = new List<int>(32768);
             }
 
@@ -3293,7 +3297,7 @@ public static class WorldCompilerEditor
                 int czIdx = Mathf.Clamp((int)((wz / worldSize) * grid), 0, grid - 1);
                 int cid = czIdx * grid + cxIdx;
 
-                float wy = terrain.SampleHeight(new Vector3(wx, 0f, wz)) - 0.04f;
+                float wy = terrain.SampleHeight(new Vector3(wx, 0f, wz)) - 0.03f;
                 float yaw = (float)(rng.NextDouble() * 360.0);
                 float sc = minScale + (float)(rng.NextDouble() * (maxScale - minScale));
                 Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
@@ -3302,6 +3306,7 @@ public static class WorldCompilerEditor
                 var verts = chunkVerts[cid];
                 var norms = chunkNorms[cid];
                 var uvs = chunkUvs[cid];
+                var cols = chunkCols[cid];
                 var tris = chunkTris[cid];
 
                 int vBase = verts.Count;
@@ -3310,6 +3315,7 @@ public static class WorldCompilerEditor
                     verts.Add(pos + rot * (srcVerts[i] * sc));
                     norms.Add(rot * srcNorms[i]);
                     uvs.Add(srcUvs.Length == srcVerts.Length ? srcUvs[i] : Vector2.zero);
+                    cols.Add(hasColors ? srcCols[i] : Color.white);
                 }
                 for (int i = 0; i < srcTris.Length; i++)
                 {
@@ -3327,8 +3333,10 @@ public static class WorldCompilerEditor
                 combined.SetVertices(chunkVerts[c]);
                 combined.SetNormals(chunkNorms[c]);
                 combined.SetUVs(0, chunkUvs[c]);
+                combined.SetColors(chunkCols[c]);
                 combined.SetTriangles(chunkTris[c], 0);
                 combined.RecalculateBounds();
+                combined.RecalculateTangents();
 
                 string assetPath = $"{MatRoot}/Mesh_{cName}_{sceneName}.asset";
                 if (AssetDatabase.LoadAssetAtPath<Mesh>(assetPath) != null) AssetDatabase.DeleteAsset(assetPath);
@@ -3345,11 +3353,11 @@ public static class WorldCompilerEditor
             }
         }
 
-        int grassClumps = Mathf.RoundToInt(20000 * Mathf.Clamp(grassDensity, 0.45f, 1.0f));
-        int fernClumps = Mathf.RoundToInt(7000 * Mathf.Clamp(grassDensity, 0.45f, 1.0f));
-        // BOTH GrassTufts and AutumnFerns strictly Grass-Only (NO preferGravel!)
-        BakeClusterMesh("GroundCover_GrassTufts", grassSrc, mats["Mat_GrassTuft"], grassClumps, 1.05f, 1.85f, minGrassWeight: 0.56f);
-        BakeClusterMesh("GroundCover_AutumnFerns", fernSrc, mats["Mat_WeedRust"], fernClumps, 1.00f, 1.65f, minGrassWeight: 0.56f);
+        int grassClumps = Mathf.RoundToInt(22000 * Mathf.Clamp(grassDensity, 0.45f, 1.0f));
+        int fernClumps = Mathf.RoundToInt(7500 * Mathf.Clamp(grassDensity, 0.45f, 1.0f));
+        // BOTH GrassTufts and AutumnFerns strictly Grass-Only with v3 Alpha-Cutout Wind shader!
+        BakeClusterMesh("GroundCover_GrassTufts", grassSrc, mats["Mat_GroundCover_Grass"], grassClumps, 0.92f, 1.48f, minGrassWeight: 0.56f);
+        BakeClusterMesh("GroundCover_AutumnFerns", fernSrc, mats["Mat_GroundCover_Fern"], fernClumps, 0.88f, 1.38f, minGrassWeight: 0.56f);
     }
 
     private static int SpawnExtractionZones(
@@ -4242,14 +4250,70 @@ public static class WorldCompilerEditor
         EnsurePbrMaterial(dict, "Mat_CarBodyBurgundy", "T_CarPaint_Detail", new Color(0.54f, 0.24f, 0.24f), 0.70f, 0.48f);
         EnsurePbrMaterial(dict, "Mat_CarBodySlateBlue", "T_CarPaint_Detail", new Color(0.32f, 0.42f, 0.52f), 0.70f, 0.48f);
 
-        // Legacy v2 Foliage & Prop materials (Foliage & GroundCover upgraded to alpha-cutout atlases in AP 2!)
+        // Pipeline v3 Alpha-Cutout Foliage & GroundCover materials (ZSE/FoliageWind shader + 2K cutout atlases!)
+        EnsureFoliageWindMaterial(dict, "Mat_Foliage_Oak", "T_Foliage_AutumnBranchAtlas", new Color(1.00f, 0.95f, 0.90f), 0.42f, 0.12f, 0.48f, new Color(0.95f, 0.68f, 0.30f), 0.075f, 0.032f, 0.0f, Color.black);
+        EnsureFoliageWindMaterial(dict, "Mat_Foliage_Birch", "T_Foliage_AutumnBranchAtlas", new Color(1.04f, 0.98f, 0.88f), 0.40f, 0.14f, 0.55f, new Color(1.00f, 0.84f, 0.36f), 0.095f, 0.040f, 0.0f, Color.black);
+        EnsureFoliageWindMaterial(dict, "Mat_Foliage_Spruce", "T_Foliage_AutumnBranchAtlas", new Color(0.88f, 0.94f, 0.86f), 0.38f, 0.10f, 0.25f, new Color(0.55f, 0.66f, 0.44f), 0.045f, 0.018f, 0.0f, Color.black);
+        EnsureFoliageWindMaterial(dict, "Mat_Foliage_Bush", "T_Foliage_AutumnBranchAtlas", new Color(0.90f, 0.93f, 0.85f), 0.40f, 0.10f, 0.32f, new Color(0.75f, 0.66f, 0.38f), 0.055f, 0.022f, 0.30f, new Color(0.24f, 0.27f, 0.18f));
+        EnsureFoliageWindMaterial(dict, "Mat_GroundCover_Grass", "T_GroundCover_Atlas", new Color(0.88f, 0.90f, 0.78f), 0.36f, 0.06f, 0.36f, new Color(0.84f, 0.76f, 0.44f), 0.065f, 0.025f, 0.55f, new Color(0.28f, 0.31f, 0.19f));
+        EnsureFoliageWindMaterial(dict, "Mat_GroundCover_Fern", "T_GroundCover_Atlas", new Color(0.94f, 0.88f, 0.80f), 0.38f, 0.06f, 0.32f, new Color(0.90f, 0.62f, 0.32f), 0.055f, 0.022f, 0.45f, new Color(0.27f, 0.24f, 0.17f));
+        EnsureFoliageWindMaterial(dict, "Mat_GrassTuft", "T_GroundCover_Atlas", new Color(0.88f, 0.90f, 0.78f), 0.36f, 0.06f, 0.36f, new Color(0.84f, 0.76f, 0.44f), 0.065f, 0.025f, 0.55f, new Color(0.28f, 0.31f, 0.19f));
+        EnsureFoliageWindMaterial(dict, "Mat_WeedRust", "T_GroundCover_Atlas", new Color(0.94f, 0.88f, 0.80f), 0.38f, 0.06f, 0.32f, new Color(0.90f, 0.62f, 0.32f), 0.055f, 0.022f, 0.45f, new Color(0.27f, 0.24f, 0.17f));
+
+        // Legacy v2 Foliage & Prop materials kept for remaining non-v3 props
         EnsureV2Material(dict, "Mat_AutumnFoliageGold", new Color(0.76f, 0.56f, 0.19f), 0.14f, 0.0f, doubleSided: false, diffuseTexPath: null, normalTexPath: null);
-        EnsureV2Material(dict, "Mat_GrassTuft", new Color(0.31f, 0.39f, 0.22f), 0.08f, 0.0f, doubleSided: true, diffuseTexPath: null, normalTexPath: null);
-        EnsureV2Material(dict, "Mat_WeedRust", new Color(0.49f, 0.33f, 0.19f), 0.08f, 0.0f, doubleSided: true, diffuseTexPath: null, normalTexPath: null);
         EnsureV2Material(dict, "Mat_CurbGranite", new Color(0.76f, 0.77f, 0.74f), 0.16f, 0.0f, doubleSided: false, diffuseTexPath: $"{TexRoot}/T_Concrete_Albedo.png", normalTexPath: $"{TexRoot}/T_Concrete_Normal.png");
         EnsureV2Material(dict, "Mat_ContainerRust", new Color(0.24f, 0.35f, 0.37f), 0.28f, 0.35f, doubleSided: false, diffuseTexPath: $"{TexRoot}/T_CorrugatedMetal_Albedo.png", normalTexPath: $"{TexRoot}/T_CorrugatedMetal_Normal.png");
 
         return dict;
+    }
+
+    private static void EnsureFoliageWindMaterial(
+        Dictionary<string, Material> dict,
+        string matName,
+        string atlasPrefix,
+        Color baseColor,
+        float cutoff,
+        float smoothness,
+        float translucencyStrength,
+        Color translucencyColor,
+        float windStrength,
+        float windTurbulence,
+        float groundTintStrength,
+        Color groundTintColor)
+    {
+        Shader foliageShader = Shader.Find("ZSE/FoliageWind");
+        if (foliageShader == null) foliageShader = Shader.Find("Universal Render Pipeline/Lit");
+
+        if (!dict.TryGetValue(matName, out Material mat) || mat == null)
+        {
+            mat = new Material(foliageShader) { name = matName, enableInstancing = true };
+            AssetDatabase.CreateAsset(mat, $"{MatRoot}/{matName}.mat");
+            dict[matName] = mat;
+        }
+        else
+        {
+            if (mat.shader != foliageShader) mat.shader = foliageShader;
+            mat.enableInstancing = true;
+        }
+
+        Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/{atlasPrefix}_Albedo.png");
+        Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/{atlasPrefix}_Normal.png");
+
+        if (albedo != null) mat.SetTexture("_BaseMap", albedo);
+        if (normal != null) mat.SetTexture("_BumpMap", normal);
+        mat.SetColor("_BaseColor", baseColor);
+        mat.SetFloat("_BumpScale", 0.60f);
+        mat.SetFloat("_Cutoff", cutoff);
+        mat.SetFloat("_Smoothness", smoothness);
+        mat.SetFloat("_TranslucencyStrength", translucencyStrength);
+        mat.SetColor("_TranslucencyColor", translucencyColor);
+        mat.SetFloat("_WindSpeed", 1.35f);
+        mat.SetFloat("_WindStrength", windStrength);
+        mat.SetFloat("_WindTurbulence", windTurbulence);
+        mat.SetFloat("_GroundTintStrength", groundTintStrength);
+        mat.SetColor("_GroundTintColor", groundTintColor);
+        EditorUtility.SetDirty(mat);
     }
 
     private static void EnsurePbrMaterial(
@@ -4623,9 +4687,36 @@ public static class WorldCompilerEditor
                         }
 
                         LODGroup lod = item.GetComponent<LODGroup>();
-                        if (lod == null) lod = item.gameObject.AddComponent<LODGroup>();
-                        lod.SetLODs(new[] { new LOD(cullHeight, rends) });
-                        lod.RecalculateBounds();
+                        if (lod != null && lod.lodCount > 1)
+                        {
+                            // Preserve true multi-level LOD0/LOD1/LOD2 tree geometry from Blender v3 FBXs!
+                            LOD[] levels = lod.GetLODs();
+                            if (levels.Length == 3)
+                            {
+                                levels[0].screenRelativeTransitionHeight = 0.20f;
+                                levels[1].screenRelativeTransitionHeight = 0.065f;
+                                levels[2].screenRelativeTransitionHeight = cullHeight;
+                            }
+                            else if (levels.Length == 2)
+                            {
+                                levels[0].screenRelativeTransitionHeight = 0.11f;
+                                levels[1].screenRelativeTransitionHeight = cullHeight;
+                            }
+                            else
+                            {
+                                levels[levels.Length - 1].screenRelativeTransitionHeight = cullHeight;
+                            }
+                            lod.fadeMode = LODFadeMode.CrossFade;
+                            lod.animateCrossFading = true;
+                            lod.SetLODs(levels);
+                            lod.RecalculateBounds();
+                        }
+                        else
+                        {
+                            if (lod == null) lod = item.gameObject.AddComponent<LODGroup>();
+                            lod.SetLODs(new[] { new LOD(cullHeight, rends) });
+                            lod.RecalculateBounds();
+                        }
                     }
                 }
             }

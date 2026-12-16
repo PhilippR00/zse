@@ -1,0 +1,75 @@
+{
+  "out_dir": "C:/Atlas/code/zse/Assets/_Project/Art/Textures",
+  "atlases": [
+    {
+      "name": "T_Foliage_AutumnBranchAtlas",
+      "size": 2048,
+      "normal_strength": 2.2,
+      "tiles": [
+        {
+          "src": "C:/Users/phili/.gemini/antigravity/brain/6edc0ae1-ed26-4a0a-9f30-9bf8fb485231/sprite_foliage_oak_src_1797415150570.jpg",
+          "white_thresh": 236.0,
+          "soft_band": 24.0,
+          "anchor_bottom": false,
+          "pad_frac": 0.03
+        },
+        {
+          "src": "C:/Users/phili/.gemini/antigravity/brain/6edc0ae1-ed26-4a0a-9f30-9bf8fb485231/sprite_foliage_birch_src_1797415151937.jpg",
+          "white_thresh": 236.0,
+          "soft_band": 24.0,
+          "anchor_bottom": false,
+          "pad_frac": 0.03
+        },
+        {
+          "src": "C:/Users/phili/.gemini/antigravity/brain/6edc0ae1-ed26-4a0a-9f30-9bf8fb485231/sprite_foliage_spruce_src_1797415183224.jpg",
+          "white_thresh": 236.0,
+          "soft_band": 24.0,
+          "anchor_bottom": false,
+          "pad_frac": 0.03
+        },
+        {
+          "src": "C:/Users/phili/.gemini/antigravity/brain/6edc0ae1-ed26-4a0a-9f30-9bf8fb485231/sprite_foliage_bush_src_1797415181184.jpg",
+          "white_thresh": 236.0,
+          "soft_band": 24.0,
+          "anchor_bottom": false,
+          "pad_frac": 0.03
+        }
+      ]
+    },
+    {
+      "name": "T_GroundCover_Atlas",
+      "size": 2048,
+      "normal_strength": 1.8,
+      "tiles": [
+        {
+          "src": "C:/Users/phili/.gemini/antigravity/brain/6edc0ae1-ed26-4a0a-9f30-9bf8fb485231/sprite_gc_grass_src_1797415257006.jpg",
+          "white_thresh": 236.0,
+          "soft_band": 24.0,
+          "anchor_bottom": true,
+          "pad_frac": 0.03
+        },
+        {
+          "src": "C:/Users/phili/.gemini/antigravity/brain/6edc0ae1-ed26-4a0a-9f30-9bf8fb485231/sprite_gc_wildgrass_src_1797415341005.jpg",
+          "white_thresh": 236.0,
+          "soft_band": 24.0,
+          "anchor_bottom": true,
+          "pad_frac": 0.03
+        },
+        {
+          "src": "C:/Users/phili/.gemini/antigravity/brain/6edc0ae1-ed26-4a0a-9f30-9bf8fb485231/sprite_gc_fern_src_1797415304296.jpg",
+          "white_thresh": 236.0,
+          "soft_band": 24.0,
+          "anchor_bottom": true,
+          "pad_frac": 0.03
+        },
+        {
+          "src": "C:/Users/phili/.gemini/antigravity/brain/6edc0ae1-ed26-4a0a-9f30-9bf8fb485231/sprite_gc_weeds_src_1797415461255.jpg",
+          "white_thresh": 236.0,
+          "soft_band": 24.0,
+          "anchor_bottom": true,
+          "pad_frac": 0.03
+        }
+      ]
+    }
+  ]
+}
