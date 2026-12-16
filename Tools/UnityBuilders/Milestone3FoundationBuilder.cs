@@ -890,8 +890,8 @@ public static class Milestone3FoundationBuilder
         SetCameraPoseProp(ctrlSo, "_craftingWorkbenchPose",new Vector3(2.55f, 1.50f, 0.35f), new Vector3(4.68f, 1.08f, 0.25f), 40f);
         // 8. Character Portrait: Intimate 3/4 portrait on Viktor centered in OPEN LEFT 37% with Dossier Board behind him!
         SetCameraPoseProp(ctrlSo, "_characterPortraitPose",new Vector3(-0.78f, 1.54f, -1.45f), new Vector3(0.62f, 1.40f, 0.25f), 34f);
-        // 9. Co-op Airlock (BUG-036): Closer hero framing placing Blast Door Portal + ALL 4 Glowing Readiness Lamps with generous clearance above for name chips!
-        SetCameraPoseProp(ctrlSo, "_coopAirlockPose",      new Vector3(-3.14f, 2.48f, 1.38f), new Vector3(-3.35f, 2.96f, 4.35f), 43f);
+        // 9. Co-op Airlock (BUG-036): Closer hero framing placing Blast Door Portal + ALL 4 Glowing Readiness Lamps cleanly between top & bottom docks with generous clearance for name chips!
+        SetCameraPoseProp(ctrlSo, "_coopAirlockPose",      new Vector3(-3.14f, 2.46f, 1.28f), new Vector3(-3.35f, 2.88f, 4.35f), 44f);
 
         // 4 Dynamic Sub-Focus Poses
         SetCameraPoseProp(ctrlSo, "_loadoutModFocusPose",      new Vector3(0.32f, 1.26f, -1.72f), new Vector3(0.05f, 1.12f, 0.25f), 30f);

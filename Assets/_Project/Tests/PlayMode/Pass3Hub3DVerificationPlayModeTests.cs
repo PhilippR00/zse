@@ -225,6 +225,17 @@ namespace ZSE.Tests.PlayMode
                     $"CO-OP lamp #{i} (or name chip above it) is clipped by top UI dock (lampY={lampVps[i].y:F3} <= topDockBottom+0.04={topDockBottomNorm + 0.04f:F3}).");
                 Assert.That(lampVps[i].y, Is.LessThan(botDockTopNorm - 0.08f),
                     $"CO-OP lamp #{i} lower rim is grazed by bottom UI dock (lampY={lampVps[i].y:F3} >= botDockTop-0.08={botDockTopNorm - 0.08f:F3}).");
+
+                // Also verify the actual 3D bottom rim of the circular lamp mesh stays unobstructed above .coop-bottom-dock!
+                GameObject lampGo = GameObject.Find($"Mod_Coop_Lamp_{i}");
+                Assert.That(lampGo, Is.Not.Null, $"Expected Mod_Coop_Lamp_{i} in Hub_Bunker.");
+                Renderer lampRenderer = lampGo.GetComponentInChildren<Renderer>();
+                Assert.That(lampRenderer, Is.Not.Null);
+                Bounds lb = lampRenderer.bounds;
+                Vector3 lampBottomVp = cam.WorldToViewportPoint(new Vector3(lb.center.x, lb.min.y, lb.center.z));
+                float lampBottomUiY = (1f - lampBottomVp.y) * rootRect.height;
+                Assert.That(lampBottomUiY, Is.LessThanOrEqualTo(botDock.worldBound.yMin - 4f),
+                    $"CO-OP lamp #{i} 3D lower rim clips behind .coop-bottom-dock (lampBottomUiY={lampBottomUiY:F1} > botDock.yMin-4={botDock.worldBound.yMin - 4f:F1}).");
             }
 
             // Occupied slot 0 shows translucent player name chip strictly between top & bottom docks; unoccupied slots 1..3 remain hidden!
