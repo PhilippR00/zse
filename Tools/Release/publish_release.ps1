@@ -75,7 +75,7 @@ if (-not $SkipUnityBuild) {
         throw "Unity CLI ('unity') not found on PATH. Install Unity CLI or pass -SkipUnityBuild."
     }
 
-    & unity build --project-path $RepoRoot --target StandaloneWindows64 --output (Join-Path $BuildsDir "zse.exe")
+    & unity build $RepoRoot --target StandaloneWindows64 --output (Join-Path $BuildsDir "zse.exe") --no-tail
     if ($LASTEXITCODE -ne 0) {
         throw "Unity Windows x64 build failed with exit code $LASTEXITCODE."
     }
