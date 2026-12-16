@@ -200,6 +200,31 @@ namespace ZSE.Game.Runtime
             Render();
         }
 
+        /// <summary>
+        /// Lightweight per-frame vitals refresh while the inventory overlay is open:
+        /// updates header weight/use progress and survival labels WITHOUT rebuilding item DOM buttons.
+        /// </summary>
+        public void RefreshLiveVitals(
+            HubRaidSession session,
+            PlayerCombatState combat,
+            InfectionState infection,
+            PlayerSurvivalState survival)
+        {
+            _session = session;
+            _combat = combat;
+            _infection = infection;
+            _survival = survival;
+            if (!_isOpen || Root == null || Root.panel == null)
+            {
+                return;
+            }
+
+            ActiveRaidLoadout raid = _session != null ? _session.CurrentRaid : null;
+            ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            RenderHeaderWeightAndUse(raid, cfg);
+            RenderSurvivalStats();
+        }
+
         private void OnUIReloaded(PanelRenderer renderer, VisualElement rootElement, int version)
         {
             if (version == _lastReloadVersion)

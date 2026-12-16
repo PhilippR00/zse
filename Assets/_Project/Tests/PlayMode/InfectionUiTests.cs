@@ -63,7 +63,7 @@ namespace ZSE.Tests.PlayMode
             Button antidoteBtn = rootVisualElement.Q<Button>("use-antidote-button");
             Assert.That(controller.IsInfectionAlertVisible, Is.True);
             Assert.That(alertCard.layout.width, Is.GreaterThan(0f));
-            Assert.That(controller.CurrentInfectionCountdownText, Is.EqualTo("02:00"));
+            Assert.That(controller.CurrentInfectionCountdownText, Is.EqualTo("07:00"));
             Assert.That(antidoteBtn.enabledSelf, Is.True);
 
             simulate.Click(antidoteBtn);

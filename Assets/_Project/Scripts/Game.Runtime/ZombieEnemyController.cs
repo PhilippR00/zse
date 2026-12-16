@@ -29,7 +29,6 @@ namespace ZSE.Game.Runtime
         private Vector3 _initialVisualScale = Vector3.one;
         private Vector3 _initialVisualLocalPos = Vector3.zero;
         private Renderer[] _visualRenderers;
-        private Color[] _baseColors;
         private MaterialPropertyBlock _hitPropBlock;
         private float _hitFlashRemaining;
         private float _animPhase;
@@ -98,14 +97,6 @@ namespace ZSE.Game.Runtime
                 _initialVisualScale = _visualRoot.localScale;
                 _initialVisualLocalPos = _visualRoot.localPosition;
                 _visualRenderers = _visualRoot.GetComponentsInChildren<Renderer>(includeInactive: true);
-                _baseColors = new Color[_visualRenderers.Length];
-                for (int i = 0; i < _visualRenderers.Length; i++)
-                {
-                    Material shared = _visualRenderers[i] != null ? _visualRenderers[i].sharedMaterial : null;
-                    _baseColors[i] = shared != null && shared.HasProperty("_BaseColor")
-                        ? shared.GetColor("_BaseColor")
-                        : ZseArtPalette.WeatheredPlaster;
-                }
             }
 
             _hashSpeed = Animator.StringToHash("Speed");
@@ -656,7 +647,7 @@ namespace ZSE.Game.Runtime
         private void ClearHitFlash()
         {
             _hitFlashRemaining = 0f;
-            if (_visualRenderers != null && _baseColors != null)
+            if (_visualRenderers != null)
             {
                 for (int i = 0; i < _visualRenderers.Length; i++)
                 {

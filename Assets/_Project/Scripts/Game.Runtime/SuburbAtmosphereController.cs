@@ -162,10 +162,15 @@ namespace ZSE.Game.Runtime
                 for (int i = 0; i < _streetLights.Length; i++)
                 {
                     if (_streetLights[i] == null) continue;
-                    _streetLights[i].intensity = isNight ? 92.0f : 14.0f;
-                    _streetLights[i].range = isNight ? 24.0f : 15.0f;
-                    _streetLights[i].spotAngle = isNight ? 105f : 86f;
-                    _streetLights[i].color = ZseArtPalette.StreetLampWarm;
+                    // Disable streetlamps during daytime to save Forward+ light-cluster budget on 8 GB GPUs.
+                    _streetLights[i].enabled = isNight;
+                    if (isNight)
+                    {
+                        _streetLights[i].intensity = 92.0f;
+                        _streetLights[i].range = 24.0f;
+                        _streetLights[i].spotAngle = 105f;
+                        _streetLights[i].color = ZseArtPalette.StreetLampWarm;
+                    }
                 }
             }
 

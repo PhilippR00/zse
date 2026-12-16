@@ -514,6 +514,28 @@ namespace ZSE.Game.Runtime
                 _waterCount);
         }
 
+        private int _batchDepth;
+        private bool _batchDirty;
+
+        public void BeginBatchUpdate()
+        {
+            _batchDepth++;
+        }
+
+        public void EndBatchUpdate()
+        {
+            if (_batchDepth > 0)
+            {
+                _batchDepth--;
+            }
+
+            if (_batchDepth == 0 && _batchDirty)
+            {
+                _batchDirty = false;
+                Render();
+            }
+        }
+
         public void SetSelectedLoadout(LoadoutSelection selection, bool notify = false)
         {
             _takeMelee = selection.TakeMelee;
@@ -548,22 +570,24 @@ namespace ZSE.Game.Runtime
 
         public void SelectTab(HubBunkerTab tab, bool notify = true)
         {
-            if (_activeTab == tab && _hubShell != null)
+            bool changed = _activeTab != tab;
+            _activeTab = tab;
+            if (_batchDepth > 0)
+            {
+                _batchDirty = true;
+            }
+            else
             {
                 RenderTabsVisibility();
+                RenderActiveTab();
                 RenderFooter();
-                return;
+                if (_activeTab == HubBunkerTab.Deploy)
+                {
+                    UpdateMapCanvasAspect();
+                }
             }
 
-            _activeTab = tab;
-            RenderTabsVisibility();
-            RenderFooter();
-            if (_activeTab == HubBunkerTab.Deploy)
-            {
-                UpdateMapCanvasAspect();
-            }
-
-            if (notify)
+            if (changed && notify)
             {
                 TabChanged?.Invoke(_activeTab);
             }
@@ -583,9 +607,16 @@ namespace ZSE.Game.Runtime
             }
 
             _selectedSectorId = trimmed;
-            RenderDeployView();
-            RenderFooter();
-            RenderLoadoutView();
+            if (_batchDepth > 0)
+            {
+                _batchDirty = true;
+            }
+            else
+            {
+                if (_activeTab == HubBunkerTab.Deploy) RenderDeployView();
+                else if (_activeTab == HubBunkerTab.Loadout) RenderLoadoutView();
+                RenderFooter();
+            }
 
             if (notify)
             {
@@ -1447,21 +1478,56 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            if (_batchDepth > 0)
+            {
+                _batchDirty = true;
+                return;
+            }
+
             SetVisible(_mainMenuScreen, _showMainMenu);
             SetVisible(_hubShell, !_showMainMenu);
 
-            RenderMainMenu();
+            if (_showMainMenu)
+            {
+                RenderMainMenu();
+                return;
+            }
+
             RenderTopBar();
             RenderTabsVisibility();
-            RenderDeployView();
-            RenderLoadoutView();
-            RenderBunkerView();
-            RenderCrewView();
-            RenderTradersView();
-            RenderCraftingView();
-            RenderCharacterView();
-            RenderCoopView();
+            RenderActiveTab();
             RenderFooter();
+        }
+
+        private void RenderActiveTab()
+        {
+            switch (_activeTab)
+            {
+                case HubBunkerTab.Deploy:
+                    RenderDeployView();
+                    break;
+                case HubBunkerTab.Loadout:
+                    RenderLoadoutView();
+                    break;
+                case HubBunkerTab.Bunker:
+                    RenderBunkerView();
+                    break;
+                case HubBunkerTab.Crew:
+                    RenderCrewView();
+                    break;
+                case HubBunkerTab.Traders:
+                    RenderTradersView();
+                    break;
+                case HubBunkerTab.Crafting:
+                    RenderCraftingView();
+                    break;
+                case HubBunkerTab.Character:
+                    RenderCharacterView();
+                    break;
+                case HubBunkerTab.Coop:
+                    RenderCoopView();
+                    break;
+            }
         }
 
         private void RenderMainMenu()
@@ -2234,21 +2300,51 @@ namespace ZSE.Game.Runtime
             int visibleRows = Math.Clamp(maxRowsToDisplay, 1, grid.Height);
             frame.style.width = grid.Width * cellSizePx;
             frame.style.height = visibleRows * cellSizePx;
-            frame.Clear();
 
-            for (int y = 0; y < visibleRows; y++)
+            int layoutKey = (grid.Width * 10000) + (visibleRows * 100) + cellSizePx;
+            VisualElement cellsLayer = frame.Q("hub-mini-cells-layer");
+            VisualElement itemsLayer = frame.Q("hub-mini-items-layer");
+            bool needsCellRebuild = cellsLayer == null || itemsLayer == null || !(frame.userData is int prevKey) || prevKey != layoutKey;
+
+            if (needsCellRebuild)
             {
-                for (int x = 0; x < grid.Width; x++)
+                frame.Clear();
+                cellsLayer = new VisualElement { name = "hub-mini-cells-layer", pickingMode = PickingMode.Ignore };
+                cellsLayer.style.position = Position.Absolute;
+                cellsLayer.style.left = 0;
+                cellsLayer.style.top = 0;
+                cellsLayer.style.right = 0;
+                cellsLayer.style.bottom = 0;
+
+                for (int y = 0; y < visibleRows; y++)
                 {
-                    var cell = new VisualElement();
-                    cell.AddToClassList("hub-mini-cell");
-                    cell.pickingMode = PickingMode.Ignore;
-                    cell.style.left = x * cellSizePx;
-                    cell.style.top = y * cellSizePx;
-                    cell.style.width = cellSizePx;
-                    cell.style.height = cellSizePx;
-                    frame.Add(cell);
+                    for (int x = 0; x < grid.Width; x++)
+                    {
+                        var cell = new VisualElement();
+                        cell.AddToClassList("hub-mini-cell");
+                        cell.pickingMode = PickingMode.Ignore;
+                        cell.style.left = x * cellSizePx;
+                        cell.style.top = y * cellSizePx;
+                        cell.style.width = cellSizePx;
+                        cell.style.height = cellSizePx;
+                        cellsLayer.Add(cell);
+                    }
                 }
+
+                itemsLayer = new VisualElement { name = "hub-mini-items-layer", pickingMode = PickingMode.Ignore };
+                itemsLayer.style.position = Position.Absolute;
+                itemsLayer.style.left = 0;
+                itemsLayer.style.top = 0;
+                itemsLayer.style.right = 0;
+                itemsLayer.style.bottom = 0;
+
+                frame.Add(cellsLayer);
+                frame.Add(itemsLayer);
+                frame.userData = layoutKey;
+            }
+            else
+            {
+                itemsLayer.Clear();
             }
 
             IReadOnlyList<GridItemPlacement> placements = grid.Placements;
@@ -2292,7 +2388,7 @@ namespace ZSE.Game.Runtime
                     tile.Add(qty);
                 }
 
-                frame.Add(tile);
+                itemsLayer.Add(tile);
             }
         }
 
@@ -2796,12 +2892,12 @@ namespace ZSE.Game.Runtime
                 }
                 else
                 {
+                    PlayerProgressionModifiers tradeMods = SkillTreeSystem.ComputeModifiers(profile, _crewAndSkillsConfig ?? CrewAndSkillsConfig.Default());
                     for (int i = 0; i < stashStacks.Count; i++)
                     {
                         ItemStack stack = stashStacks[i];
                         bool hasDef = iCfg.TryGetItem(stack.ItemId, out ItemDefinition def);
                         ItemCategory cat = hasDef ? def.Category : ItemCategory.Loot;
-                        PlayerProgressionModifiers tradeMods = SkillTreeSystem.ComputeModifiers(profile, _crewAndSkillsConfig ?? CrewAndSkillsConfig.Default());
                         int unitSellPrice = TraderService.ComputeSellTotalCredits(profile, activeTrader.TraderId, stack.ItemId, 1, tCfg, iCfg, tradeMods);
                         int allSellPrice = unitSellPrice * stack.Quantity;
                         bool preferred = hasDef && activeTrader.PrefersItem(def);

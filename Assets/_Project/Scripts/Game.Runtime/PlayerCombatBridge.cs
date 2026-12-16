@@ -167,6 +167,9 @@ namespace ZSE.Game.Runtime
             return _combatState.TryStartReload();
         }
 
+        private readonly Collider[] _meleeOverlapBuffer = new Collider[24];
+        private readonly RaycastHit[] _firearmRaycastBuffer = new RaycastHit[24];
+
         public bool HasLivingTargetInMeleeRange(out float closestDistance)
         {
             EnsureInitialized();
@@ -185,12 +188,12 @@ namespace ZSE.Game.Runtime
             forward.Normalize();
 
             Vector3 center = origin + (forward * (range * 0.50f));
-            Collider[] hits = Physics.OverlapSphere(center, range * 0.72f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            int hitCount = Physics.OverlapSphereNonAlloc(center, range * 0.72f, _meleeOverlapBuffer, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
             bool found = false;
-            for (int i = 0; i < hits.Length; i++)
+            for (int i = 0; i < hitCount; i++)
             {
-                Collider col = hits[i];
+                Collider col = _meleeOverlapBuffer[i];
                 if (col == null || col.transform == transform || col.transform.IsChildOf(transform))
                 {
                     continue;
@@ -315,23 +318,23 @@ namespace ZSE.Game.Runtime
             Vector3 endPoint = origin + (direction * result.RangeMeters);
             bool hitAny = false;
 
-            RaycastHit[] hits = Physics.RaycastAll(origin, direction, result.RangeMeters, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            int hitCount = Physics.RaycastNonAlloc(origin, direction, _firearmRaycastBuffer, result.RangeMeters, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             float bestDist = float.MaxValue;
             RaycastHit closestHit = default;
             bool foundHit = false;
 
-            for (int i = 0; i < hits.Length; i++)
+            for (int i = 0; i < hitCount; i++)
             {
-                Transform ht = hits[i].transform;
+                Transform ht = _firearmRaycastBuffer[i].transform;
                 if (ht == transform || ht.IsChildOf(transform))
                 {
                     continue;
                 }
 
-                if (hits[i].distance < bestDist)
+                if (_firearmRaycastBuffer[i].distance < bestDist)
                 {
-                    bestDist = hits[i].distance;
-                    closestHit = hits[i];
+                    bestDist = _firearmRaycastBuffer[i].distance;
+                    closestHit = _firearmRaycastBuffer[i];
                     foundHit = true;
                 }
             }
@@ -365,15 +368,15 @@ namespace ZSE.Game.Runtime
             flatDir.Normalize();
 
             Vector3 center = origin + (flatDir * (result.RangeMeters * 0.50f));
-            Collider[] hits = Physics.OverlapSphere(center, result.RangeMeters * 0.72f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            int hitCount = Physics.OverlapSphereNonAlloc(center, result.RangeMeters * 0.72f, _meleeOverlapBuffer, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
             IDamageableTarget closest = null;
             float bestDistSq = float.MaxValue;
             Vector3 closestPoint = origin + (flatDir * result.RangeMeters);
 
-            for (int i = 0; i < hits.Length; i++)
+            for (int i = 0; i < hitCount; i++)
             {
-                Collider col = hits[i];
+                Collider col = _meleeOverlapBuffer[i];
                 if (col == null || col.transform.IsChildOf(transform) || col.transform == transform)
                 {
                     continue;

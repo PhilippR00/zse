@@ -46,6 +46,10 @@ namespace ZSE.Game.Runtime
         private LootContainerInteractable[] _lootContainers = Array.Empty<LootContainerInteractable>();
         private readonly List<LootContainerInteractable> _dynamicLootContainers = new List<LootContainerInteractable>();
         private ExtractionZoneBehaviour[] _extractionZones = Array.Empty<ExtractionZoneBehaviour>();
+        private float _meleeRangeCheckCooldown;
+        private bool _cachedMeleeTargetInRange;
+        private LootContainerInteractable _lastPromptContainer;
+        private string _cachedContainerPrompt = string.Empty;
         private string _toastMessage = string.Empty;
         private float _toastRemainingSeconds;
         private bool _usingPersistentGameApp;
@@ -588,6 +592,10 @@ namespace ZSE.Game.Runtime
             {
                 ShowToast(res.CompletedFeedbackDe, 2.8f);
                 _inventoryOverlay?.SetFeedback(res.CompletedFeedbackDe);
+                if (_inventoryOverlay != null && _inventoryOverlay.IsOpen)
+                {
+                    RefreshInventoryOverlay();
+                }
             }
 
             if (res.BleedDamageApplied > 0 && combat != null && combat.IsDead)
@@ -1231,6 +1239,7 @@ namespace ZSE.Game.Runtime
             double timerDisplay = _extraction != null ? _extraction.RaidRemainingSeconds : _currentRaidElapsedSeconds;
             bool timerCritical = _extraction != null && _extraction.IsRaidTimerCritical;
 
+            _raidHud.BeginBatchUpdate();
             _raidHud.ApplyCombatState(
                 _combatBridge != null ? _combatBridge.CombatState : null,
                 antidotes,
@@ -1282,13 +1291,23 @@ namespace ZSE.Game.Runtime
 
             if (_inventoryOverlay != null && _inventoryOverlay.IsOpen)
             {
-                RefreshInventoryOverlay();
+                _inventoryOverlay.RefreshLiveVitals(
+                    _session,
+                    _combatBridge != null ? _combatBridge.CombatState : null,
+                    _infection,
+                    _survival);
             }
 
             if (_combatBridge != null)
             {
-                bool meleeReady = _combatBridge.HasLivingTargetInMeleeRange(out _);
-                _raidHud.SetMeleeTargetInRange(meleeReady);
+                _meleeRangeCheckCooldown -= Time.deltaTime;
+                if (_meleeRangeCheckCooldown <= 0f)
+                {
+                    _meleeRangeCheckCooldown = 0.10f;
+                    _cachedMeleeTargetInRange = _combatBridge.HasLivingTargetInMeleeRange(out _);
+                }
+
+                _raidHud.SetMeleeTargetInRange(_cachedMeleeTargetInRange);
             }
 
             string prompt = _toastMessage;
@@ -1297,11 +1316,23 @@ namespace ZSE.Game.Runtime
                 LootContainerInteractable near = FindNearestAvailableLoot(_playerController.transform.position);
                 if (near != null)
                 {
-                    prompt = $"[E] Durchsuchen: {near.ContainerLabel}";
+                    if (near != _lastPromptContainer)
+                    {
+                        _lastPromptContainer = near;
+                        _cachedContainerPrompt = $"[E] Durchsuchen: {near.ContainerLabel}";
+                    }
+
+                    prompt = _cachedContainerPrompt;
+                }
+                else
+                {
+                    _lastPromptContainer = null;
+                    _cachedContainerPrompt = string.Empty;
                 }
             }
 
             _raidHud.SetInteractionPrompt(prompt);
+            _raidHud.EndBatchUpdate();
         }
     }
 }

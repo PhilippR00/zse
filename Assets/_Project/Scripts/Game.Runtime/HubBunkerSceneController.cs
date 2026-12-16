@@ -270,6 +270,7 @@ namespace ZSE.Game.Runtime
             }
 
             _app.InitializeIfNeeded();
+            _uiController.BeginBatchUpdate();
             _uiController.SetSelectedLoadout(_app.SelectedLoadout, notify: false);
             _uiController.SelectSector(_app.SelectedSectorId, notify: false);
             _uiController.SetTimeOfDayPreset(_app.SelectedTimeOfDay);
@@ -283,6 +284,7 @@ namespace ZSE.Game.Runtime
                 _app.BunkerConfig,
                 _app.CrewAndSkillsConfig,
                 coop != null ? coop.LobbyState : null);
+            _uiController.EndBatchUpdate();
             if (coop != null)
             {
                 _uiController.SetCoopFeedback(coop.LastFeedbackMessage, coop.LastFeedbackIsWarning);
@@ -328,8 +330,6 @@ namespace ZSE.Game.Runtime
             {
                 _uiController.SetProfileFeedback($"Profil '{created.DisplayName}' angelegt und gespeichert.", isWarning: false);
             }
-
-            PushStateToUi();
         }
 
         private void HandleProfileSelectRequested(string profileId)
@@ -343,8 +343,6 @@ namespace ZSE.Game.Runtime
                     _uiController.SetProfileFeedback($"Profil '{active.DisplayName}' aktiv.", isWarning: false);
                 }
             }
-
-            PushStateToUi();
         }
 
         private void HandleProfileDeleteRequested(string profileId)
@@ -354,8 +352,6 @@ namespace ZSE.Game.Runtime
             {
                 _uiController.SetProfileFeedback("Profil gelöscht.", isWarning: false);
             }
-
-            PushStateToUi();
         }
 
         private void HandleEnterHubRequested()

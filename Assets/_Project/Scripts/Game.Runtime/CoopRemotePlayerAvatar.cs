@@ -77,6 +77,10 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private bool _hasAppliedLoadout;
+        private bool _lastHasMelee;
+        private bool _lastHasFirearm;
+
         public void ApplyReplicatedState(
             Vector3 worldPosition,
             float yawDegrees,
@@ -100,9 +104,12 @@ namespace ZSE.Game.Runtime
             _targetPosition = worldPosition;
             _targetYawDegrees = yawDegrees;
 
-            if (_appearanceRig != null)
+            if (_appearanceRig != null && (!_hasAppliedLoadout || _lastHasMelee != hasMelee || _lastHasFirearm != hasFirearm))
             {
                 _appearanceRig.ApplyLoadout(new LoadoutSelection(hasMelee, hasFirearm, hasFirearm ? 24 : 0, false));
+                _hasAppliedLoadout = true;
+                _lastHasMelee = hasMelee;
+                _lastHasFirearm = hasFirearm;
             }
 
             if (isDead != _isDead)

@@ -194,13 +194,46 @@ namespace ZSE.Game.Runtime
             RenderCrosshairFeedback();
         }
 
+        private int _batchDepth;
+        private bool _batchDirty;
+
+        public void BeginBatchUpdate()
+        {
+            _batchDepth++;
+        }
+
+        public void EndBatchUpdate()
+        {
+            if (_batchDepth > 0)
+            {
+                _batchDepth--;
+            }
+
+            if (_batchDepth == 0 && _batchDirty)
+            {
+                _batchDirty = false;
+                Render();
+            }
+        }
+
+        private void RequestRender()
+        {
+            if (_batchDepth > 0)
+            {
+                _batchDirty = true;
+                return;
+            }
+
+            Render();
+        }
+
         public void ApplyCombatState(PlayerCombatState combatState, int antidoteCount, double raidTimeSeconds, bool timerCritical = false)
         {
             _combatState = combatState;
             _antidoteCount = Math.Max(0, antidoteCount);
             _timerDisplaySeconds = Math.Max(0.0, raidTimeSeconds);
             _timerIsCritical = timerCritical;
-            Render();
+            RequestRender();
         }
 
         public void SetInfectionBanner(bool isInfected, double remainingSeconds, int availableAntidotes, bool isCritical = false)
@@ -209,7 +242,7 @@ namespace ZSE.Game.Runtime
             _isInfectionCritical = isCritical;
             _infectionRemainingSeconds = Math.Max(0.0, remainingSeconds);
             _antidoteCount = Math.Max(0, availableAntidotes);
-            Render();
+            RequestRender();
         }
 
         public void SetExtractionBanner(bool isExtracting, string title, bool isLoud, float progress01, double remainingSeconds)
@@ -219,13 +252,13 @@ namespace ZSE.Game.Runtime
             _extractionIsLoud = isLoud;
             _extractionProgress01 = Mathf.Clamp01(progress01);
             _extractionRemainingSeconds = Math.Max(0.0, remainingSeconds);
-            Render();
+            RequestRender();
         }
 
         public void SetInteractionPrompt(string promptText)
         {
             _interactionPrompt = promptText ?? string.Empty;
-            Render();
+            RequestRender();
         }
 
         public void SetAtmosphereStatus(bool isNight, bool flashlightOn, float batteryPercent)
@@ -233,7 +266,7 @@ namespace ZSE.Game.Runtime
             _isNightMode = isNight;
             _isFlashlightOn = flashlightOn;
             _flashlightBatteryPct = Mathf.Clamp(batteryPercent, 0f, 100f);
-            Render();
+            RequestRender();
         }
 
         public void SetSurvivalStatus(
@@ -260,7 +293,7 @@ namespace ZSE.Game.Runtime
             _usingItemTitle = usingItemTitle ?? string.Empty;
             _useProgress01 = Mathf.Clamp01(useProgress01);
             _useRemainingSeconds = Math.Max(0f, useRemainingSeconds);
-            Render();
+            RequestRender();
         }
 
         public void ResetState()
