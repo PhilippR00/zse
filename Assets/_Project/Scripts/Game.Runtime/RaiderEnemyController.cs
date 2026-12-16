@@ -46,8 +46,7 @@ namespace ZSE.Game.Runtime
         private float _animPhase;
         private int _lastUsedSeed;
         private bool _lootDroppedThisRaid;
-        private LineRenderer _tracerLine;
-        private float _tracerRemaining;
+        private readonly CombatTracerPresenter _tracerPresenter = new CombatTracerPresenter("RaiderTracerLine");
         private int _hashSpeed;
         private int _hashIsAiming;
         private int _hashFire;
@@ -125,7 +124,6 @@ namespace ZSE.Game.Runtime
 
             _hitPropBlock = new MaterialPropertyBlock();
             _animPhase = _raiderId * 1.13f;
-            EnsureTracerRenderer();
             InitializeState(_raiderId ^ 0x52414944);
         }
 
@@ -139,14 +137,7 @@ namespace ZSE.Game.Runtime
         {
             UpdateHitFlash(Time.deltaTime);
 
-            if (_tracerRemaining > 0f && _tracerLine != null)
-            {
-                _tracerRemaining -= Time.deltaTime;
-                if (_tracerRemaining <= 0f)
-                {
-                    _tracerLine.enabled = false;
-                }
-            }
+            _tracerPresenter.Tick(Time.deltaTime);
 
             if (!IsAuthority)
             {
@@ -792,16 +783,7 @@ namespace ZSE.Game.Runtime
         private void ClearHitFlash()
         {
             _hitFlashRemaining = 0f;
-            if (_visualRenderers != null)
-            {
-                for (int i = 0; i < _visualRenderers.Length; i++)
-                {
-                    if (_visualRenderers[i] != null)
-                    {
-                        _visualRenderers[i].SetPropertyBlock(null);
-                    }
-                }
-            }
+            EnemyHitFlashHelper.ClearFlash(_visualRenderers);
 
             if (_visualRoot != null && (_state == null || !_state.IsDead))
             {
@@ -811,15 +793,7 @@ namespace ZSE.Game.Runtime
 
         private void ApplyHitColor(Color flashColor)
         {
-            if (_visualRenderers == null || _hitPropBlock == null) return;
-            for (int i = 0; i < _visualRenderers.Length; i++)
-            {
-                Renderer r = _visualRenderers[i];
-                if (r == null) continue;
-                r.GetPropertyBlock(_hitPropBlock);
-                _hitPropBlock.SetColor("_BaseColor", flashColor);
-                r.SetPropertyBlock(_hitPropBlock);
-            }
+            EnemyHitFlashHelper.ApplyFlash(_visualRenderers, ref _hitPropBlock, flashColor);
         }
 
         private void InitializeState(int seed)
@@ -924,16 +898,11 @@ namespace ZSE.Game.Runtime
             return null;
         }
 
-        private Material _runtimeTracerMaterial;
         private Material _runtimePouchMaterial;
 
         private void OnDestroy()
         {
-            if (_runtimeTracerMaterial != null)
-            {
-                Destroy(_runtimeTracerMaterial);
-                _runtimeTracerMaterial = null;
-            }
+            _tracerPresenter.Dispose();
 
             if (_runtimePouchMaterial != null)
             {
@@ -942,42 +911,9 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void EnsureTracerRenderer()
-        {
-            if (_tracerLine != null) return;
-            var tracerGo = new GameObject("RaiderTracerLine");
-            tracerGo.transform.SetParent(transform, false);
-            _tracerLine = tracerGo.AddComponent<LineRenderer>();
-            _tracerLine.positionCount = 2;
-            _tracerLine.useWorldSpace = true;
-            _tracerLine.enabled = false;
-            _tracerLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            _tracerLine.receiveShadows = false;
-            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (shader != null)
-            {
-                _runtimeTracerMaterial = new Material(shader);
-                _tracerLine.sharedMaterial = _runtimeTracerMaterial;
-            }
-        }
-
         private void ShowTracer(Vector3 start, Vector3 end, Color color, float width)
         {
-            EnsureTracerRenderer();
-            if (_tracerLine == null) return;
-            _tracerLine.startWidth = width;
-            _tracerLine.endWidth = width * 0.5f;
-            _tracerLine.startColor = color;
-            _tracerLine.endColor = color;
-            if (_runtimeTracerMaterial != null)
-            {
-                _runtimeTracerMaterial.color = color;
-            }
-
-            _tracerLine.SetPosition(0, start);
-            _tracerLine.SetPosition(1, end);
-            _tracerLine.enabled = true;
-            _tracerRemaining = TracerDuration;
+            _tracerPresenter.Show(transform, start, end, color, width, TracerDuration);
         }
     }
 }

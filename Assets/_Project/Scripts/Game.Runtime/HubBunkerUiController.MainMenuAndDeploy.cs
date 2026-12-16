@@ -1,0 +1,570 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+using UnityEngine.UIElements;
+using ZSE.Core.Simulation;
+
+namespace ZSE.Game.Runtime
+{
+    public sealed partial class HubBunkerUiController
+    {
+        private void RenderMainMenu()
+        {
+            IReadOnlyList<ProfileSaveRecord> profiles = _catalog != null ? _catalog.Profiles : Array.Empty<ProfileSaveRecord>();
+            ProfileSaveRecord active = _catalog != null ? _catalog.ActiveProfile : null;
+
+            if (_menuProfileCount != null)
+            {
+                string label = profiles.Count == 1 ? "1 PROFIL" : string.Format(CultureInfo.InvariantCulture, "{0} PROFILE", profiles.Count);
+                _menuProfileCount.text = label;
+            }
+
+            if (_menuActiveProfileHint != null)
+            {
+                _menuActiveProfileHint.text = active != null
+                    ? string.Format(CultureInfo.InvariantCulture, "AKTIV: {0}", active.DisplayName.ToUpperInvariant())
+                    : "KEIN PROFIL AUSGEWÄHLT";
+            }
+
+            if (_enterHubButton != null)
+            {
+                _enterHubButton.SetEnabled(active != null);
+            }
+
+            RenderProfileFeedback();
+
+            if (_profileList == null)
+            {
+                return;
+            }
+
+            _profileList.Clear();
+            if (profiles.Count == 0)
+            {
+                var empty = new Label("Noch kein Profil vorhanden. Lege unten dein erstes Überlebenden-Profil an.");
+                empty.AddToClassList("empty-hint");
+                _profileList.Add(empty);
+                return;
+            }
+
+            for (int i = 0; i < profiles.Count; i++)
+            {
+                ProfileSaveRecord record = profiles[i];
+                bool isSelected = active != null && string.Equals(active.ProfileId, record.ProfileId, StringComparison.Ordinal);
+                bool isPendingDelete = string.Equals(_pendingDeleteProfileId, record.ProfileId, StringComparison.Ordinal);
+
+                var card = new VisualElement();
+                card.name = "profile-card-" + record.ProfileId;
+                card.AddToClassList("profile-card");
+                if (isSelected)
+                {
+                    card.AddToClassList("profile-card-selected");
+                }
+
+                var topRow = new VisualElement();
+                topRow.AddToClassList("profile-card-top");
+
+                var nameGroup = new VisualElement();
+                nameGroup.AddToClassList("profile-card-name-group");
+
+                var nameLabel = new Label(record.DisplayName);
+                nameLabel.AddToClassList("profile-card-name");
+                nameGroup.Add(nameLabel);
+
+                if (record.IsInfectedInHub)
+                {
+                    var infBadge = new Label("INFIZIERT");
+                    infBadge.AddToClassList("status-pill");
+                    infBadge.AddToClassList("pill-vehicle");
+                    nameGroup.Add(infBadge);
+                }
+                else if (isSelected)
+                {
+                    var activeBadge = new Label("AKTIV");
+                    activeBadge.AddToClassList("status-pill");
+                    activeBadge.AddToClassList("pill-ready");
+                    nameGroup.Add(activeBadge);
+                }
+
+                var actions = new VisualElement();
+                actions.AddToClassList("profile-card-actions");
+
+                string capturedId = record.ProfileId;
+                string capturedName = record.DisplayName;
+
+                var selectBtn = new Button(() =>
+                {
+                    EmitClickFeedback();
+                    _pendingDeleteProfileId = string.Empty;
+                    ProfileSelectRequested?.Invoke(capturedId);
+                });
+                selectBtn.name = "profile-select-" + record.ProfileId;
+                selectBtn.text = isSelected ? "GELADEN" : "LADEN";
+                selectBtn.AddToClassList("ghost-button");
+                selectBtn.AddToClassList("profile-select-btn");
+                selectBtn.SetEnabled(!isSelected);
+                actions.Add(selectBtn);
+
+                var deleteBtn = new Button(() =>
+                {
+                    EmitClickFeedback();
+                    if (string.Equals(_pendingDeleteProfileId, capturedId, StringComparison.Ordinal))
+                    {
+                        _pendingDeleteProfileId = string.Empty;
+                        SetProfileFeedback(string.Format(CultureInfo.InvariantCulture, "Profil '{0}' gelöscht.", capturedName), isWarning: false);
+                        ProfileDeleteRequested?.Invoke(capturedId);
+                    }
+                    else
+                    {
+                        _pendingDeleteProfileId = capturedId;
+                        SetProfileFeedback(string.Format(CultureInfo.InvariantCulture, "Erneut klicken zum Löschen von '{0}'.", capturedName), isWarning: true);
+                        RenderMainMenu();
+                    }
+                });
+                deleteBtn.name = "profile-delete-" + record.ProfileId;
+                deleteBtn.text = isPendingDelete ? "BESTÄTIGEN?" : "LÖSCHEN";
+                deleteBtn.AddToClassList("profile-delete-btn");
+                if (isPendingDelete)
+                {
+                    deleteBtn.AddToClassList("profile-delete-confirm");
+                }
+                actions.Add(deleteBtn);
+
+                topRow.Add(nameGroup);
+                topRow.Add(actions);
+
+                var statsRow = new VisualElement();
+                statsRow.AddToClassList("profile-card-stats");
+
+                var crLabel = new Label(string.Format(CultureInfo.InvariantCulture, "{0} CR", record.Credits));
+                crLabel.AddToClassList("profile-stat-text");
+                crLabel.AddToClassList("profile-stat-amber");
+
+                var xpLabel = new Label(string.Format(CultureInfo.InvariantCulture, "{0} XP", record.Xp));
+                xpLabel.AddToClassList("profile-stat-text");
+
+                var raidsLabel = new Label(string.Format(CultureInfo.InvariantCulture, "RAIDS: {0} ({1} EXFIL)", record.RaidsCompleted, record.RaidsExtracted));
+                raidsLabel.AddToClassList("profile-stat-text");
+
+                statsRow.Add(crLabel);
+                statsRow.Add(xpLabel);
+                statsRow.Add(raidsLabel);
+
+                card.Add(topRow);
+                card.Add(statsRow);
+                _profileList.Add(card);
+            }
+        }
+
+        private void RenderProfileFeedback()
+        {
+            if (_profileFeedbackLabel == null)
+            {
+                return;
+            }
+
+            _profileFeedbackLabel.text = _profileFeedbackMessage;
+            _profileFeedbackLabel.RemoveFromClassList("profile-feedback-warn");
+            if (_profileFeedbackIsWarning)
+            {
+                _profileFeedbackLabel.AddToClassList("profile-feedback-warn");
+            }
+        }
+
+        private void RenderTopBar()
+        {
+            ProfileSaveRecord active = _catalog != null ? _catalog.ActiveProfile : null;
+            int credits = _session != null ? _session.Profile.Credits : (active != null ? active.Credits : 0);
+            int xp = _session != null ? _session.Profile.Xp : (active != null ? active.Xp : 0);
+            int raids = _session != null ? _session.Profile.RaidsCompleted : (active != null ? active.RaidsCompleted : 0);
+            bool infected = IsCurrentlyInfected();
+
+            if (_hubProfileName != null)
+            {
+                _hubProfileName.text = active != null ? active.DisplayName.ToUpperInvariant() : "ÜBERLEBENDER";
+            }
+
+            if (_hubCreditsValue != null)
+            {
+                _hubCreditsValue.text = string.Format(CultureInfo.InvariantCulture, "{0} CR", credits);
+            }
+
+            if (_hubXpValue != null)
+            {
+                _hubXpValue.text = string.Format(CultureInfo.InvariantCulture, "{0} XP", xp);
+            }
+
+            if (_hubRaidsValue != null)
+            {
+                _hubRaidsValue.text = string.Format(CultureInfo.InvariantCulture, "RAIDS {0}", raids);
+            }
+
+            SetVisible(_hubInfectionPill, infected);
+        }
+
+        private void RenderTabsVisibility()
+        {
+            foreach (KeyValuePair<HubBunkerTab, Button> pair in _tabButtons)
+            {
+                if (pair.Value == null) continue;
+                pair.Value.RemoveFromClassList("nav-tab-active");
+                if (pair.Key == _activeTab)
+                {
+                    pair.Value.AddToClassList("nav-tab-active");
+                }
+            }
+
+            foreach (KeyValuePair<HubBunkerTab, VisualElement> pair in _tabViews)
+            {
+                SetVisible(pair.Value, pair.Key == _activeTab);
+            }
+        }
+
+        private void RenderDeployView()
+        {
+            SectorCatalogConfig catalog = _sectorCatalog ?? SectorCatalogConfig.Default();
+            if (_mapHomebaseMarker != null)
+            {
+                _mapHomebaseMarker.style.left = Length.Percent(catalog.HomeBaseMapX * 100f);
+                _mapHomebaseMarker.style.top = Length.Percent(catalog.HomeBaseMapY * 100f);
+            }
+
+            if (_mapHomebaseLabel != null)
+            {
+                _mapHomebaseLabel.text = "BUNKER 04";
+            }
+
+            RebuildSectorPins(catalog);
+
+            SectorDefinition selected = catalog.FindById(_selectedSectorId) ?? catalog.Sectors[0];
+            _selectedSectorId = selected.SectorId;
+            SectorDeployCheck deployCheck = EvaluateCurrentSectorDeployment();
+
+            if (_deploySectorCode != null)
+            {
+                _deploySectorCode.text = selected.Code;
+            }
+
+            if (_deploySectorName != null)
+            {
+                _deploySectorName.text = selected.DisplayName;
+            }
+
+            if (_deploySectorSubtitle != null)
+            {
+                _deploySectorSubtitle.text = selected.Subtitle;
+            }
+
+            if (_deploySectorDescription != null)
+            {
+                _deploySectorDescription.text = selected.Description;
+            }
+
+            bool vehicleUnlocked = IsVehicleCurrentlyUnlocked();
+            if (_mapEastStrip != null)
+            {
+                _mapEastStrip.RemoveFromClassList("map-strip-warn");
+                _mapEastStrip.RemoveFromClassList("map-strip-ready");
+                if (vehicleUnlocked)
+                {
+                    _mapEastStrip.text = "OST-SPERRZONE: EINSATZFAHRZEUG BEREIT · SEKTOREN 04–06 FREIGESCHALTET";
+                    _mapEastStrip.AddToClassList("map-strip-ready");
+                }
+                else
+                {
+                    _mapEastStrip.text = "OST-SPERRZONE: EINSATZFAHRZEUG AUS GARAGE ERFORDERLICH (SEKTOR 04–06)";
+                    _mapEastStrip.AddToClassList("map-strip-warn");
+                }
+            }
+
+            if (_deployTransportBadge != null)
+            {
+                bool isVehicle = selected.TravelMode == SectorTravelMode.Vehicle;
+                _deployTransportBadge.RemoveFromClassList("pill-foot");
+                _deployTransportBadge.RemoveFromClassList("pill-vehicle");
+                _deployTransportBadge.RemoveFromClassList("pill-ready");
+                if (isVehicle)
+                {
+                    _deployTransportBadge.text = vehicleUnlocked ? "FAHRZEUG BEREIT" : "FAHRZEUG NÖTIG";
+                    _deployTransportBadge.AddToClassList(vehicleUnlocked ? "pill-ready" : "pill-vehicle");
+                }
+                else
+                {
+                    _deployTransportBadge.text = "ZU FUSS";
+                    _deployTransportBadge.AddToClassList("pill-foot");
+                }
+            }
+
+            if (_deployStatusBadge != null)
+            {
+                _deployStatusBadge.RemoveFromClassList("pill-ready");
+                _deployStatusBadge.RemoveFromClassList("pill-upcoming");
+                _deployStatusBadge.RemoveFromClassList("pill-vehicle");
+
+                if (selected.IsPlayableInBuild && deployCheck.CanDeploy)
+                {
+                    _deployStatusBadge.text = "EINSATZBEREIT";
+                    _deployStatusBadge.AddToClassList("pill-ready");
+                }
+                else if (string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeInfectedInHub, StringComparison.Ordinal))
+                {
+                    _deployStatusBadge.text = "QUARANTÄNE";
+                    _deployStatusBadge.AddToClassList("pill-vehicle");
+                }
+                else if (string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeVehicleRequired, StringComparison.Ordinal))
+                {
+                    _deployStatusBadge.text = "GESPERRT · KFZ";
+                    _deployStatusBadge.AddToClassList("pill-vehicle");
+                }
+                else if (selected.TravelMode == SectorTravelMode.Vehicle && vehicleUnlocked)
+                {
+                    _deployStatusBadge.text = "KFZ FREI · SPRINT 3";
+                    _deployStatusBadge.AddToClassList("pill-ready");
+                }
+                else
+                {
+                    _deployStatusBadge.text = "SPRINT 3";
+                    _deployStatusBadge.AddToClassList("pill-upcoming");
+                }
+            }
+
+            if (_deployRiskLabel != null)
+            {
+                _deployRiskLabel.text = selected.RiskLabel;
+                _deployRiskLabel.RemoveFromClassList("risk-text-high");
+                if (selected.RiskLevel >= 4)
+                {
+                    _deployRiskLabel.AddToClassList("risk-text-high");
+                }
+            }
+
+            for (int i = 0; i < _riskBars.Length; i++)
+            {
+                VisualElement bar = _riskBars[i];
+                if (bar == null) continue;
+                bar.RemoveFromClassList("risk-bar-low");
+                bar.RemoveFromClassList("risk-bar-mid");
+                bar.RemoveFromClassList("risk-bar-high");
+                if (i < selected.RiskLevel)
+                {
+                    string levelClass = selected.RiskLevel <= 2
+                        ? "risk-bar-low"
+                        : (selected.RiskLevel == 3 ? "risk-bar-mid" : "risk-bar-high");
+                    bar.AddToClassList(levelClass);
+                }
+            }
+
+            if (_deployTempoValue != null)
+            {
+                _deployTempoValue.text = selected.RaidTempoLabel;
+            }
+
+            if (_deployAccessValue != null)
+            {
+                _deployAccessValue.text = selected.TravelMode == SectorTravelMode.Vehicle
+                    ? (vehicleUnlocked ? "Einsatzfahrzeug bereit · Zugang frei" : "Fahrzeug erforderlich (Garage)")
+                    : (selected.IsPlayableInBuild ? "Zu Fuß · Direkt erreichbar" : "Zu Fuß · Sprint-3-Ausbau");
+            }
+
+            if (_deployLootValue != null)
+            {
+                _deployLootValue.text = selected.LootFocus;
+            }
+
+            if (_deployExfilValue != null)
+            {
+                _deployExfilValue.text = selected.ExfilSummary;
+            }
+
+            bool isNight = _timeOfDayPreset == RaidTimeOfDayPreset.QuarantineNight;
+            if (_deployTimeOfDayButton != null)
+            {
+                ApplyTimeOfDayButtonStyle(_deployTimeOfDayButton, isNight);
+            }
+
+            if (_deployTodHint != null)
+            {
+                _deployTodHint.text = isNight
+                    ? "Tiefes Blau-Schwarz · Taschenlampe [F] zieht Aufmerksamkeit an"
+                    : "Kühles Spätherbst-Licht · klare Sichtlinien in der Vorstadt";
+            }
+
+            if (_deployLoadoutSummary != null)
+            {
+                _deployLoadoutSummary.text = BuildLoadoutSummaryText();
+            }
+
+            bool showBlocker = !deployCheck.CanDeploy;
+            SetVisible(_deployBlockerBanner, showBlocker);
+            if (showBlocker && _deployBlockerBanner != null)
+            {
+                bool isDanger = string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeInfectedInHub, StringComparison.Ordinal) ||
+                                string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeVehicleRequired, StringComparison.Ordinal);
+                _deployBlockerBanner.RemoveFromClassList("blocker-banner-info");
+                if (!isDanger)
+                {
+                    _deployBlockerBanner.AddToClassList("blocker-banner-info");
+                }
+
+                if (_deployBlockerTitle != null)
+                {
+                    _deployBlockerTitle.text = deployCheck.ReasonCode switch
+                    {
+                        SectorDeployCheck.CodeInfectedInHub => "QUARANTÄNE-SPERRE AKTIV",
+                        SectorDeployCheck.CodeVehicleRequired => "EINSATZFAHRZEUG BENÖTIGT",
+                        _ => "SEKTOR IN VORBEREITUNG (SPRINT 3)"
+                    };
+                }
+
+                if (_deployBlockerText != null)
+                {
+                    _deployBlockerText.text = deployCheck.ReasonMessageDe;
+                }
+            }
+
+            if (_deployStartRaidButton != null)
+            {
+                _deployStartRaidButton.SetEnabled(deployCheck.CanDeploy);
+                _deployStartRaidButton.text = deployCheck.CanDeploy ? "EINSATZ STARTEN" : "EINSATZ GESPERRT";
+            }
+        }
+
+        private void RebuildSectorPins(SectorCatalogConfig catalog)
+        {
+            if (_sectorPinsLayer == null)
+            {
+                return;
+            }
+
+            _sectorPinsLayer.Clear();
+            bool vehicleUnlocked = IsVehicleCurrentlyUnlocked();
+            for (int i = 0; i < catalog.Sectors.Count; i++)
+            {
+                SectorDefinition sector = catalog.Sectors[i];
+                bool isSelected = string.Equals(sector.SectorId, _selectedSectorId, StringComparison.Ordinal);
+                bool isVehicle = sector.TravelMode == SectorTravelMode.Vehicle;
+                string capturedId = sector.SectorId;
+
+                var pinButton = new Button(() =>
+                {
+                    EmitClickFeedback();
+                    SelectSector(capturedId, notify: true);
+                });
+                pinButton.name = "sector-pin-" + sector.SectorId;
+                pinButton.AddToClassList("sector-pin");
+                if (sector.IsPlayableInBuild)
+                {
+                    pinButton.AddToClassList("sector-pin-playable");
+                }
+                else if (isVehicle)
+                {
+                    pinButton.AddToClassList(vehicleUnlocked ? "sector-pin-vehicle-unlocked" : "sector-pin-vehicle");
+                }
+                else
+                {
+                    pinButton.AddToClassList("sector-pin-upcoming");
+                }
+
+                if (isSelected)
+                {
+                    pinButton.AddToClassList("sector-pin-selected");
+                }
+
+                pinButton.style.left = Length.Percent(sector.MapX * 100f);
+                pinButton.style.top = Length.Percent(sector.MapY * 100f);
+
+                var nodeDot = new VisualElement();
+                nodeDot.AddToClassList("sector-pin-node");
+                nodeDot.pickingMode = PickingMode.Ignore;
+
+                var card = new VisualElement();
+                card.AddToClassList("sector-pin-card");
+                card.pickingMode = PickingMode.Ignore;
+
+                var topRow = new VisualElement();
+                topRow.AddToClassList("sector-pin-top-row");
+                topRow.pickingMode = PickingMode.Ignore;
+
+                string shortNum = string.Format(CultureInfo.InvariantCulture, "{0:00}", i + 1);
+                var numLabel = new Label(shortNum);
+                numLabel.AddToClassList("sector-pin-num");
+                numLabel.pickingMode = PickingMode.Ignore;
+
+                var transportBadge = new Label(isVehicle ? (vehicleUnlocked ? "KFZ OK" : "KFZ") : "FUSS");
+                transportBadge.AddToClassList("sector-pin-badge");
+                transportBadge.AddToClassList(isVehicle ? (vehicleUnlocked ? "pin-badge-kfz-ready" : "pin-badge-kfz") : "pin-badge-foot");
+                transportBadge.pickingMode = PickingMode.Ignore;
+
+                topRow.Add(numLabel);
+                topRow.Add(transportBadge);
+
+                var nameLabel = new Label(GetShortSectorLabel(sector.DisplayName));
+                nameLabel.AddToClassList("sector-pin-name");
+                nameLabel.pickingMode = PickingMode.Ignore;
+
+                card.Add(topRow);
+                card.Add(nameLabel);
+
+                pinButton.Add(nodeDot);
+                pinButton.Add(card);
+                _sectorPinsLayer.Add(pinButton);
+            }
+        }
+
+
+        private void RenderFooter()
+        {
+            SectorCatalogConfig catalog = _sectorCatalog ?? SectorCatalogConfig.Default();
+            SectorDefinition sec = catalog.FindById(_selectedSectorId) ?? catalog.Sectors[0];
+            string todText = _timeOfDayPreset == RaidTimeOfDayPreset.QuarantineNight ? "QUARANTÄNE-NACHT" : "SPÄTHERBST-TAG";
+
+            if (_footerDeploymentSummary != null)
+            {
+                _footerDeploymentSummary.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} · {1} · {2}",
+                    sec.Code,
+                    sec.DisplayName.ToUpperInvariant(),
+                    todText);
+            }
+
+            bool infected = IsCurrentlyInfected();
+            if (_footerSaveStatus != null)
+            {
+                _footerSaveStatus.RemoveFromClassList("footer-save-warn");
+                if (infected)
+                {
+                    _footerSaveStatus.text = "QUARANTÄNE AKTIV · BEHANDLUNG IM BUNKER NÖTIG";
+                    _footerSaveStatus.AddToClassList("footer-save-warn");
+                }
+                else
+                {
+                    _footerSaveStatus.text = _saveStatusMessage;
+                    if (_saveStatusIsWarning)
+                    {
+                        _footerSaveStatus.AddToClassList("footer-save-warn");
+                    }
+                }
+            }
+
+            SectorDeployCheck deployCheck = EvaluateCurrentSectorDeployment();
+            if (_footerQuickDeployButton != null)
+            {
+                _footerQuickDeployButton.SetEnabled(deployCheck.CanDeploy || _activeTab != HubBunkerTab.Deploy);
+                _footerQuickDeployButton.text = deployCheck.CanDeploy ? "EINSATZ STARTEN" : "ZUR SEKTORKARTE";
+            }
+        }
+
+        private string BuildLoadoutSummaryText()
+        {
+            var parts = new List<string>(4);
+            if (_takeMelee) parts.Add("Brechstange");
+            if (_takeFirearm) parts.Add("9mm Pistole");
+            if (_ammoCount > 0) parts.Add(string.Format(CultureInfo.InvariantCulture, "{0} Schuss", _ammoCount));
+            if (_secureAntidote) parts.Add("Secure: Gegenmittel");
+            return parts.Count > 0 ? string.Join(" · ", parts) : "Unbewaffnet (Nur Basis-Ausrüstung)";
+        }
+
+    }
+}

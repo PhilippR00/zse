@@ -647,16 +647,7 @@ namespace ZSE.Game.Runtime
         private void ClearHitFlash()
         {
             _hitFlashRemaining = 0f;
-            if (_visualRenderers != null)
-            {
-                for (int i = 0; i < _visualRenderers.Length; i++)
-                {
-                    if (_visualRenderers[i] != null)
-                    {
-                        _visualRenderers[i].SetPropertyBlock(null);
-                    }
-                }
-            }
+            EnemyHitFlashHelper.ClearFlash(_visualRenderers);
 
             if (_visualRoot != null && (_state == null || !_state.IsDead))
             {
@@ -666,19 +657,7 @@ namespace ZSE.Game.Runtime
 
         private void ApplyHitColor(Color flashColor)
         {
-            if (_visualRenderers == null || _hitPropBlock == null)
-            {
-                return;
-            }
-
-            for (int i = 0; i < _visualRenderers.Length; i++)
-            {
-                Renderer r = _visualRenderers[i];
-                if (r == null) continue;
-                r.GetPropertyBlock(_hitPropBlock);
-                _hitPropBlock.SetColor("_BaseColor", flashColor);
-                r.SetPropertyBlock(_hitPropBlock);
-            }
+            EnemyHitFlashHelper.ApplyFlash(_visualRenderers, ref _hitPropBlock, flashColor);
         }
 
         private void InitializeState()

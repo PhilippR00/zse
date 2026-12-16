@@ -5,8 +5,8 @@ using ZSE.Core.Simulation;
 namespace ZSE.Game.Runtime
 {
     /// <summary>
-    /// Over-the-shoulder Third-Person character controller with mouse-orbiting camera rig,
-    /// centered crosshair aiming, and Input System combat actions.
+    /// First-Person character controller with mouse-look camera rig, centered crosshair aiming,
+    /// and Input System combat actions. Class name/GUID retained for scene serialization compatibility.
     /// Delegates stamina, cooldowns, ammo, and noise rules to <see cref="PlayerCombatBridge"/>.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]

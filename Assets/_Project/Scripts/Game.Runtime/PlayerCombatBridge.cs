@@ -25,8 +25,7 @@ namespace ZSE.Game.Runtime
         private CombatAndNoiseConfig _config;
         private PlayerCombatState _combatState;
         private NoiseEventBus _noiseBus;
-        private LineRenderer _tracerLine;
-        private float _tracerRemaining;
+            // Managed by CombatTracerPresenter
 
         private Vector3 _weaponPivotBaseLocalPos = new Vector3(0.28f, -0.24f, 0.50f);
         private Quaternion _weaponPivotBaseLocalRot = Quaternion.identity;
@@ -75,14 +74,7 @@ namespace ZSE.Game.Runtime
 
         private void Update()
         {
-            if (_tracerRemaining > 0f && _tracerLine != null)
-            {
-                _tracerRemaining -= Time.deltaTime;
-                if (_tracerRemaining <= 0f)
-                {
-                    _tracerLine.enabled = false;
-                }
-            }
+            _tracerPresenter.Tick(Time.deltaTime);
 
             if (_muzzleFlashTimer > 0f && _muzzleFlashObject != null)
             {
@@ -110,10 +102,7 @@ namespace ZSE.Game.Runtime
             _recoilTimer = 0f;
             _muzzleFlashTimer = 0f;
             if (_muzzleFlashObject != null) _muzzleFlashObject.SetActive(false);
-            if (_tracerLine != null)
-            {
-                _tracerLine.enabled = false;
-            }
+            _tracerPresenter.Hide();
 
             SyncWeaponVisuals();
         }
@@ -514,61 +503,21 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private Material _runtimeTracerMaterial;
+        private readonly CombatTracerPresenter _tracerPresenter = new CombatTracerPresenter("CombatTracerLine");
 
         private void OnDestroy()
         {
-            if (_runtimeTracerMaterial != null)
-            {
-                Destroy(_runtimeTracerMaterial);
-                _runtimeTracerMaterial = null;
-            }
+            _tracerPresenter.Dispose();
         }
 
         private void EnsureTracerRenderer()
         {
-            if (_tracerLine != null)
-            {
-                return;
-            }
-
-            var tracerGo = new GameObject("CombatTracerLine");
-            tracerGo.transform.SetParent(transform, false);
-            _tracerLine = tracerGo.AddComponent<LineRenderer>();
-            _tracerLine.positionCount = 2;
-            _tracerLine.useWorldSpace = true;
-            _tracerLine.enabled = false;
-            _tracerLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            _tracerLine.receiveShadows = false;
-            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (shader != null)
-            {
-                _runtimeTracerMaterial = new Material(shader);
-                _tracerLine.sharedMaterial = _runtimeTracerMaterial;
-            }
+            // Managed lazily by CombatTracerPresenter on first Show().
         }
 
         private void ShowTracer(Vector3 start, Vector3 end, Color color, float width)
         {
-            EnsureTracerRenderer();
-            if (_tracerLine == null)
-            {
-                return;
-            }
-
-            _tracerLine.startWidth = width;
-            _tracerLine.endWidth = width * 0.5f;
-            _tracerLine.startColor = color;
-            _tracerLine.endColor = color;
-            if (_runtimeTracerMaterial != null)
-            {
-                _runtimeTracerMaterial.color = color;
-            }
-
-            _tracerLine.SetPosition(0, start);
-            _tracerLine.SetPosition(1, end);
-            _tracerLine.enabled = true;
-            _tracerRemaining = _tracerDurationSeconds;
+            _tracerPresenter.Show(transform, start, end, color, width, _tracerDurationSeconds);
         }
     }
 }
