@@ -484,6 +484,51 @@ def add_entrance(objs, center, facing="-Y", w=1.18, h=2.24, steps=2, canopy=True
                                  p(0.38, s * (cw * 0.42), h + 0.04), (-0.45, 0, rot_z), mat="Slot_TrimGutter"))
 
 
+def add_balcony_door(objs, center, facing="-Y", w=1.08, h=1.98, double_leaf=False):
+    """Floor-to-ceiling balcony door anchored flush on balcony slab top (no windowsill, solid kickplate & lever handle)."""
+    cx, cy, z_bottom = center
+    cz = z_bottom + h * 0.5
+    axis_map = {
+        "-Y": (0.0, -1.0, 0.0),
+        "+Y": (0.0, 1.0, math.pi),
+        "-X": (-1.0, 0.0, -math.pi * 0.5),
+        "+X": (1.0, 0.0, math.pi * 0.5),
+    }
+    nx, ny, rot_z = axis_map[facing]
+    tx, ty = -ny, nx
+
+    def p(out_d, tan_off, dz):
+        return (cx + nx * out_d + tx * tan_off, cy + ny * out_d + ty * tan_off, cz + dz)
+
+    ft = 0.075
+    depth = 0.14
+    kick_h = 0.22
+
+    # Glazed door panel (recessed behind reveal)
+    glass_h = h - ft * 1.4 - kick_h
+    glass_dz = -h * 0.5 + kick_h + glass_h * 0.5 + ft * 0.35
+    objs.append(make_box("BalcDoorGlass", (w - ft * 1.4, 0.04, glass_h), p(0.025, 0, glass_dz), (0, 0, rot_z), mat="Slot_WindowGlass", uv_scale=0.6))
+    # Solid lower door kickplate (separates visually from regular windows)
+    objs.append(make_box("BalcDoorKick", (w - ft * 1.1, 0.07, kick_h), p(0.04, 0, -h * 0.5 + kick_h * 0.5 + 0.02), (0, 0, rot_z), mat="Slot_WindowFrame"))
+    # Outer reveal frame (left, right, top — no projecting stone windowsill!)
+    objs.append(make_box("BalcDoorFrTop", (w + 0.06, depth, ft), p(depth * 0.45, 0, h * 0.5 - ft * 0.3), (0, 0, rot_z), mat="Slot_WindowFrame"))
+    objs.append(make_box("BalcDoorFrL", (ft, depth, h), p(depth * 0.45, -w * 0.5 + ft * 0.3, 0), (0, 0, rot_z), mat="Slot_WindowFrame"))
+    objs.append(make_box("BalcDoorFrR", (ft, depth, h), p(depth * 0.45, w * 0.5 - ft * 0.3, 0), (0, 0, rot_z), mat="Slot_WindowFrame"))
+    # Flush low threshold plate resting on balcony slab
+    objs.append(make_box("BalcDoorThresh", (w + 0.12, 0.18, 0.045), p(0.06, 0, -h * 0.5 + 0.01), (0, 0, rot_z), mat="Slot_Plinth"))
+    # Mid-height transom rail at ~1.02m above slab
+    transom_dz = -h * 0.5 + 1.02
+    objs.append(make_box("BalcDoorRail", (w - ft, 0.06, 0.05), p(0.055, 0, transom_dz), (0, 0, rot_z), mat="Slot_WindowFrame"))
+    if double_leaf:
+        # Double-leaf French door center stile + twin lever handles
+        objs.append(make_box("BalcDoorStile", (0.075, 0.08, h - ft), p(0.055, 0, 0), (0, 0, rot_z), mat="Slot_WindowFrame"))
+        for side in (-1, 1):
+            objs.append(make_box(f"BalcDoorHandle_{side}", (0.03, 0.08, 0.15), p(0.095, side * 0.08, transom_dz), (0, 0, rot_z), mat="Slot_TrimGutter"))
+    else:
+        # Single-leaf vertical lever handle on lock side
+        objs.append(make_box("BalcDoorHandle", (0.03, 0.08, 0.15), p(0.095, w * 0.34, transom_dz), (0, 0, rot_z), mat="Slot_TrimGutter"))
+
+
 def add_balcony(objs, center, facing="-Y", w=3.2, d=1.25):
     cx, cy, cz = center
     axis_map = {"-Y": (0.0, -1.0, 0.0), "+Y": (0.0, 1.0, math.pi), "-X": (-1.0, 0.0, -math.pi * 0.5), "+X": (1.0, 0.0, math.pi * 0.5)}
@@ -493,15 +538,24 @@ def add_balcony(objs, center, facing="-Y", w=3.2, d=1.25):
     def p(out_d, tan_off, dz):
         return (cx + nx * out_d + tx * tan_off, cy + ny * out_d + ty * tan_off, cz + dz)
 
+    # Reinforced concrete slab anchored into facade
     objs.append(make_box("BalcSlab", (w, d, 0.20), p(d * 0.5, 0, 0.0), (0, 0, rot_z), mat="Slot_Plinth", bevel=0.015))
-    objs.append(make_box("BalcRailTop", (w, 0.07, 0.07), p(d - 0.05, 0, 1.02), (0, 0, rot_z), mat="Slot_TrimGutter"))
-    objs.append(make_box("BalcRailMid", (w, 0.05, 0.05), p(d - 0.05, 0, 0.52), (0, 0, rot_z), mat="Slot_TrimGutter"))
-    objs.append(make_box("BalcSideL", (0.07, d, 0.07), p(d * 0.5, -w * 0.5 + 0.04, 1.02), (0, 0, rot_z), mat="Slot_TrimGutter"))
-    objs.append(make_box("BalcSideR", (0.07, d, 0.07), p(d * 0.5, w * 0.5 - 0.04, 1.02), (0, 0, rot_z), mat="Slot_TrimGutter"))
+    # Front rails (top handrail, mid bar, bottom toe bar)
+    objs.append(make_box("BalcRailTop", (w, 0.07, 0.07), p(d - 0.05, 0, 1.04), (0, 0, rot_z), mat="Slot_TrimGutter"))
+    objs.append(make_box("BalcRailMid", (w, 0.05, 0.05), p(d - 0.05, 0, 0.56), (0, 0, rot_z), mat="Slot_TrimGutter"))
+    objs.append(make_box("BalcRailBot", (w, 0.045, 0.045), p(d - 0.05, 0, 0.20), (0, 0, rot_z), mat="Slot_TrimGutter"))
+    # Side rails (top + mid + bottom) + wall-anchor posts cleanly meeting solid plaster wall
+    for side_tag, sign in (("L", -1.0), ("R", 1.0)):
+        tan_x = sign * (w * 0.5 - 0.04)
+        objs.append(make_box(f"BalcSideTop{side_tag}", (0.07, d, 0.07), p(d * 0.5, tan_x, 1.04), (0, 0, rot_z), mat="Slot_TrimGutter"))
+        objs.append(make_box(f"BalcSideMid{side_tag}", (0.05, d, 0.05), p(d * 0.5, tan_x, 0.56), (0, 0, rot_z), mat="Slot_TrimGutter"))
+        objs.append(make_box(f"BalcSideBot{side_tag}", (0.045, d, 0.045), p(d * 0.5, tan_x, 0.20), (0, 0, rot_z), mat="Slot_TrimGutter"))
+        objs.append(make_box(f"BalcWallPost{side_tag}", (0.055, 0.055, 0.96), p(0.04, tan_x, 0.56), (0, 0, rot_z), mat="Slot_TrimGutter"))
+        objs.append(make_box(f"BalcSideMidPost{side_tag}", (0.045, 0.045, 0.96), p(d * 0.5, tan_x, 0.56), (0, 0, rot_z), mat="Slot_TrimGutter"))
     n_posts = max(3, int(w / 0.85) + 1)
     for i in range(n_posts):
         u = -0.5 + i / (n_posts - 1)
-        objs.append(make_box(f"BalcPost_{i}", (0.05, 0.05, 0.96), p(d - 0.05, u * (w - 0.12), 0.54), (0, 0, rot_z), mat="Slot_TrimGutter"))
+        objs.append(make_box(f"BalcPost_{i}", (0.05, 0.05, 0.96), p(d - 0.05, u * (w - 0.08), 0.56), (0, 0, rot_z), mat="Slot_TrimGutter"))
 
 
 def ensure_all_8_slots(active_obj):
@@ -715,9 +769,9 @@ def build_04_suburb_efh_halfhip_bay(out_dir):
     add_window(objs, (2.2 - bay_w * 0.5, bay_y, plinth_h + 1.44), "-X", w=0.72, h=1.42)
     add_window(objs, (2.2 + bay_w * 0.5, bay_y, plinth_h + 1.44), "+X", w=0.72, h=1.42)
 
-    # Upper balcony sitting directly on top of the ground-floor bay!
+    # Upper balcony sitting directly on top of the ground-floor bay with real double-leaf balcony door (BUG-031)
     add_balcony(objs, (2.2, 0.3 - hy, plinth_h + f0_h + 0.06), "-Y", w=bay_w + 0.16, d=bay_d + 0.12)
-    add_window(objs, (2.2, 0.3 - hy, plinth_h + f0_h + 1.18), "-Y", w=1.80, h=2.05)  # French balcony door
+    add_balcony_door(objs, (2.2, 0.3 - hy, plinth_h + f0_h + 0.15), "-Y", w=1.76, h=2.02, double_leaf=True)
 
     # Half-hip roof centered on main volume (shifted +0.3 in Y)
     roof_objs = []
@@ -772,15 +826,25 @@ def build_05_suburb_multifamily_3f(out_dir):
     for tz in (plinth_h + fl_h * 1.5, plinth_h + fl_h * 2.0, plinth_h + fl_h * 2.5):
         objs.append(make_box(f"StairTransom_{tz:.1f}", (1.96, 0.16, 0.08), (0.0, -hy - 0.12, tz), mat="Slot_WindowFrame"))
 
-    # Balcony row on F1 & F2 (left & right wings) + windows on all 3 floors
+    # Balcony row on F1 & F2 (left & right wings) with real floor-to-ceiling balcony doors & zero window clipping (BUG-031)
     for fi in range(3):
         fz = plinth_h + fi * fl_h
+        # Rear facade (+Y): 4 standard windows per floor
         for sx in (-4.6, -2.5, 2.5, 4.6):
-            add_window(objs, (sx, -hy, fz + 1.42), "-Y", w=1.42, h=1.38)
             add_window(objs, (sx, hy, fz + 1.42), "+Y", w=1.42, h=1.38)
-        if fi >= 1:
-            add_balcony(objs, (-3.6, -hy, fz + 0.06), "-Y", w=3.2, d=1.15)
-            add_balcony(objs, (3.6, -hy, fz + 0.06), "-Y", w=3.2, d=1.15)
+        if fi == 0:
+            # Ground floor front (-Y): 4 standard windows
+            for sx in (-4.6, -2.5, 2.5, 4.6):
+                add_window(objs, (sx, -hy, fz + 1.42), "-Y", w=1.42, h=1.38)
+        else:
+            # 1. OG & 2. OG front (-Y): 4.20m balconies at +/-3.75m (span [1.65..5.85])
+            # Inner opening at +/-2.55m: floor-to-ceiling balcony door (w=1.08, h=1.98, z_bot=fz+0.15 -> top fz+2.13)
+            # Outer opening at +/-4.55m: high-sill matching window (w=1.38, h=1.24, cz=fz+1.51 -> sill fz+0.89, top fz+2.13)
+            # Side railings at +/-1.69m & +/-5.81m have >=0.29m solid plaster clearance to all frames/sills!
+            for sign in (-1.0, 1.0):
+                add_balcony(objs, (sign * 3.75, -hy, fz + 0.06), "-Y", w=4.20, d=1.20)
+                add_balcony_door(objs, (sign * 2.55, -hy, fz + 0.15), "-Y", w=1.08, h=1.98, double_leaf=False)
+                add_window(objs, (sign * 4.55, -hy, fz + 1.51), "-Y", w=1.38, h=1.24)
     # Side windows
     for side in ("-X", "+X"):
         sx = -hx if side == "-X" else hx
@@ -1104,22 +1168,37 @@ def build_12_rural_barn_utility(out_dir):
 
 def main():
     argv = sys.argv
-    out_dir = argv[argv.index("--") + 1] if "--" in argv else os.path.abspath("Assets/_Project/Art/Models/Environment/V3/Buildings")
+    extra = argv[argv.index("--") + 1:] if "--" in argv else []
+    only_filter = None
+    out_dir = os.path.abspath("Assets/_Project/Art/Models/Environment/V3/Buildings")
+    i = 0
+    while i < len(extra):
+        if extra[i] == "--only" and i + 1 < len(extra):
+            only_filter = {s.strip() for s in extra[i + 1].split(",") if s.strip()}
+            i += 2
+        else:
+            out_dir = extra[i]
+            i += 1
     os.makedirs(out_dir, exist_ok=True)
-    print(f"[ZSE BLENDER v3] Building 12 distinct Central European buildings -> {out_dir}")
-    build_01_suburb_efh_gable50s(out_dir)
-    build_02_suburb_bungalow_70s(out_dir)
-    build_03_suburb_semidetached_hip(out_dir)
-    build_04_suburb_efh_halfhip_bay(out_dir)
-    build_05_suburb_multifamily_3f(out_dir)
-    build_06_suburb_modern_shedroof(out_dir)
-    build_07_altstadt_townhouse_steep(out_dir)
-    build_08_altstadt_halftimber(out_dir)
-    build_09_altstadt_cornershop(out_dir)
-    build_10_commercial_workshophall(out_dir)
-    build_11_suburb_garagerow(out_dir)
-    build_12_rural_barn_utility(out_dir)
-    print("[ZSE BLENDER v3] All 12 v3 buildings exported cleanly!")
+    builders = [
+        ("Env_Suburb_EFH_Gable50s", build_01_suburb_efh_gable50s),
+        ("Env_Suburb_Bungalow_70s", build_02_suburb_bungalow_70s),
+        ("Env_Suburb_SemiDetached_Hip", build_03_suburb_semidetached_hip),
+        ("Env_Suburb_EFH_HalfHip_Bay", build_04_suburb_efh_halfhip_bay),
+        ("Env_Suburb_MultiFamily_3F", build_05_suburb_multifamily_3f),
+        ("Env_Suburb_Modern_ShedRoof", build_06_suburb_modern_shedroof),
+        ("Env_Altstadt_Townhouse_Steep", build_07_altstadt_townhouse_steep),
+        ("Env_Altstadt_HalfTimber", build_08_altstadt_halftimber),
+        ("Env_Altstadt_CornerShop", build_09_altstadt_cornershop),
+        ("Env_Commercial_WorkshopHall", build_10_commercial_workshophall),
+        ("Env_Suburb_GarageRow", build_11_suburb_garagerow),
+        ("Env_Rural_BarnOrUtility", build_12_rural_barn_utility),
+    ]
+    selected = [(n, fn) for (n, fn) in builders if only_filter is None or n in only_filter]
+    print(f"[ZSE BLENDER v3] Building {len(selected)} Central European building(s) -> {out_dir}")
+    for _, fn in selected:
+        fn(out_dir)
+    print(f"[ZSE BLENDER v3] {len(selected)} v3 building(s) exported cleanly!")
 
 
 if __name__ == "__main__":
