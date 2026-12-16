@@ -434,60 +434,8 @@ def build_world_combat_knife(out_dir):
 
 
 # ---------------------------------------------------------------------------
-# 3. FIRE AXE (Melee Hero + World)
+# 3. FIRE AXE -> Migrated to Tools/Blender/build_weapons_v2.py (Phase 1 Pilot)
 # ---------------------------------------------------------------------------
-
-def _make_fire_axe_parts(tilt_x=0.0, offset=(0.0, 0.0, 0.0)):
-    """Builds firefighter axe (weathered red steel head + rear pick + hickory handle)."""
-    rot = Euler((tilt_x, 0.0, 0.0), 'XYZ')
-    base = Vector(offset)
-
-    def xf(lx, ly, lz, r_extra=(0.0, 0.0, 0.0)):
-        v = Vector((lx, ly, lz))
-        v.rotate(rot)
-        p = base + v
-        er = Euler((tilt_x + r_extra[0], r_extra[1], r_extra[2]), 'XYZ')
-        return (p.x, p.y, p.z), (er.x, er.y, er.z)
-
-    parts = []
-    # Contoured hickory handle
-    p, r = xf(0, 0, -0.10)
-    parts.append(make_box("AxeGripKnob", (0.032, 0.048, 0.042), p, r, "Mat_RubberDark", bevel=0.008, uv_scale=3.0))
-    p, r = xf(0, 0, 0.02)
-    parts.append(make_box("AxeGripSleeve", (0.028, 0.038, 0.22), p, r, "Mat_RubberDark", bevel=0.006, uv_scale=3.0))
-    p, r = xf(0, 0, 0.30)
-    parts.append(make_box("AxeHaftWood", (0.026, 0.038, 0.42), p, r, "Mat_Trim_WarmWood", bevel=0.006, uv_scale=2.2))
-
-    # Steel collar + red painted firefighter axe head + honed cutting edge + rear spike
-    p, r = xf(0, 0, 0.485)
-    parts.append(make_box("AxeHeadCollar", (0.036, 0.062, 0.068), p, r, "Mat_MetalDark", bevel=0.004, uv_scale=3.5))
-    p, r = xf(0, 0.052, 0.515)
-    parts.append(make_box("AxeHeadBody", (0.032, 0.125, 0.098), p, r, "Mat_WeaponAccentRed", bevel=0.005, uv_scale=3.0))
-    p, r = xf(0, 0.128, 0.515, (math.pi * 0.5, 0.0, 0.0))
-    parts.append(make_wedge("AxeCuttingBit", (0.030, 0.126, 0.058), taper_top_x=0.14, taper_top_y=1.12, loc=p, rot=r, mat="Mat_WeaponSteel", uv_scale=3.5))
-    # Rear breaching spike/pick (seated solidly into collar)
-    p, r = xf(0, -0.055, 0.516, (-math.pi * 0.52, 0.0, 0.0))
-    parts.append(make_wedge("AxeRearPick", (0.026, 0.036, 0.105), taper_top_x=0.22, taper_top_y=0.28, loc=p, rot=r, mat="Mat_WeaponSteel", uv_scale=3.5))
-    return parts
-
-
-def build_fp_fire_axe(out_dir):
-    clear_scene()
-    objs = _make_fire_axe_parts(tilt_x=-0.34, offset=(0.0, 0.03, 0.06))
-    objs.extend(make_melee_right_arm())
-    # Add left stabilizing hand gripping further up the axe haft, seamlessly connected to cuff & sleeve
-    objs.extend([
-        make_box("LeftAxeHand", (0.058, 0.074, 0.058), (-0.018, 0.095, 0.235), (-0.30, 0.22, 0.12), "Mat_RubberDark", bevel=0.010),
-        make_connected_arm_segment("LeftAxeWristCuff", (-0.034, 0.066, 0.212), (-0.062, 0.016, 0.175), 0.034, 0.042, "Mat_MetalDark"),
-        make_connected_arm_segment("LeftAxeForearm", (-0.056, 0.026, 0.182), (-0.250, -0.240, -0.140), 0.044, 0.066, "Mat_SurvivorJacket"),
-    ])
-    join_and_export(objs, os.path.join(out_dir, "WP_FireAxe_Hero.fbx"), "WP_FireAxe_Hero")
-
-
-def build_world_fire_axe(out_dir):
-    clear_scene()
-    objs = _make_fire_axe_parts(tilt_x=0.0, offset=(0.0, 0.0, -0.12))
-    join_and_export(objs, os.path.join(out_dir, "WP_FireAxe_World.fbx"), "WP_FireAxe_World")
 
 
 # ---------------------------------------------------------------------------
@@ -667,164 +615,32 @@ def build_world_shotgun_12g(out_dir):
 
 
 # ---------------------------------------------------------------------------
-# 7. 5.56 CARBINE (Modern HK416/M4-inspired tactical carbine)
+# 7-8. 5.56 CARBINE & ALL 4 MODS -> Migrated to Tools/Blender/build_weapons_v2.py (Phase 1 Pilot)
 # ---------------------------------------------------------------------------
-
-CARBINE_ANCHORS = {
-    "Anchor_Muzzle": ((0.0, 0.525, 0.056), (0.0, 0.0, 0.0)),
-    "Anchor_Optic": ((0.0, 0.055, 0.098), (0.0, 0.0, 0.0)),
-    "Anchor_Mag": ((0.0, 0.118, -0.105), (0.08, 0.0, 0.0)),
-    "Anchor_Rail": ((0.0, 0.310, 0.008), (0.0, 0.0, 0.0)),
-}
-
-
-def _make_carbine_parts():
-    parts = [
-        # Forged upper & lower receiver
-        make_box("CRB_UpperReceiver", (0.046, 0.220, 0.052), (0, 0.055, 0.064), mat="Mat_MetalDark", bevel=0.005, uv_scale=3.0),
-        make_box("CRB_BrassDeflector", (0.016, 0.026, 0.022), (0.028, 0.032, 0.066), mat="Mat_WeaponSteel", bevel=0.002),
-        make_box("CRB_ChargingHandle", (0.028, 0.026, 0.012), (0, -0.052, 0.082), mat="Mat_WeaponSteel", bevel=0.002),
-        make_box("CRB_LowerReceiver", (0.044, 0.200, 0.038), (0, 0.048, 0.022), mat="Mat_MetalDark", bevel=0.004),
-        make_box("CRB_Selector", (0.048, 0.014, 0.010), (0, 0.002, 0.026), (-0.25, 0, 0), mat="Mat_WeaponAccentRed", bevel=0.001),
-        make_box("CRB_PistolGrip", (0.036, 0.056, 0.120), (0, -0.012, -0.048), (-0.24, 0, 0), mat="Mat_WeaponGrip", bevel=0.006),
-        make_box("CRB_TriggerGuard", (0.016, 0.056, 0.028), (0, 0.048, -0.006), mat="Mat_WeaponGrip", bevel=0.002),
-        make_box("CRB_Trigger", (0.006, 0.012, 0.022), (0, 0.042, 0.000), (0.3, 0, 0), mat="Mat_WeaponSteel", bevel=0.001),
-        # Flared magwell + 5.56 STANAG magazine
-        make_box("CRB_Magwell", (0.046, 0.068, 0.048), (0, 0.114, -0.004), mat="Mat_MetalDark", bevel=0.003),
-        make_box("CRB_Magazine", (0.026, 0.058, 0.100), (0, 0.116, -0.060), (0.08, 0, 0), mat="Mat_WeaponSteel", bevel=0.003),
-        # Quad-rail / M-LOK handguard + rail cover panels + barrel + gas block + flash hider
-        make_box("CRB_Handguard", (0.050, 0.235, 0.056), (0, 0.282, 0.054), mat="Mat_MetalDark", bevel=0.006),
-        make_box("CRB_RailPanel_L", (0.008, 0.165, 0.026), (-0.027, 0.285, 0.052), mat="Mat_WeaponGrip", bevel=0.002),
-        make_box("CRB_RailPanel_R", (0.008, 0.165, 0.026), (0.027, 0.285, 0.052), mat="Mat_WeaponGrip", bevel=0.002),
-        make_cylinder("CRB_Barrel", 0.011, 0.130, 12, (0, 0.445, 0.056), (math.pi * 0.5, 0, 0), "Mat_WeaponSteel"),
-        make_box("CRB_GasBlock", (0.026, 0.028, 0.036), (0, 0.415, 0.062), mat="Mat_MetalDark", bevel=0.002),
-        make_cylinder("CRB_FlashHider", 0.013, 0.042, 10, (0, 0.504, 0.056), (math.pi * 0.5, 0, 0), "Mat_MetalDark"),
-        make_cylinder("CRB_MuzzleBore", 0.007, 0.006, 10, (0, 0.524, 0.056), (math.pi * 0.5, 0, 0), "Mat_WindowDark"),
-        # Flip-up iron sights
-        make_box("CRB_FrontSight", (0.016, 0.020, 0.022), (0, 0.382, 0.102), mat="Mat_MetalDark", bevel=0.002),
-        make_box("CRB_FrontTritium", (0.004, 0.004, 0.005), (0, 0.380, 0.109), mat="Mat_TritiumSight", bevel=0.001),
-        make_box("CRB_RearSight", (0.022, 0.022, 0.022), (0, -0.042, 0.102), mat="Mat_MetalDark", bevel=0.002),
-        # Buffer tube + tactical adjustable Crane stock
-        make_cylinder("CRB_BufferTube", 0.017, 0.190, 12, (0, -0.145, 0.056), (math.pi * 0.5, 0, 0), "Mat_MetalDark"),
-        make_box("CRB_StockBody", (0.044, 0.165, 0.095), (0, -0.205, 0.034), mat="Mat_WeaponGrip", bevel=0.007),
-        make_box("CRB_StockButtpad", (0.046, 0.020, 0.105), (0, -0.292, 0.028), mat="Mat_RubberDark", bevel=0.005),
-    ]
-    parts.extend(make_picatinny_rail("CRB_TopRail", 0.420, loc=(0, 0.175, 0.092)))
-    parts.extend(make_picatinny_rail("CRB_BotRail", 0.125, loc=(0, 0.310, 0.012), width_x=0.020, height_z=0.006))
-    return parts
-
-
-def build_fp_carbine_556(out_dir):
-    clear_scene()
-    objs = _make_carbine_parts()
-    objs.extend(make_firearm_right_hand())
-    objs.extend(make_rifle_left_support_hand(hand_loc=(-0.018, 0.225, 0.032), elbow_loc=(-0.220, -0.180, -0.190)))
-    join_and_export(objs, os.path.join(out_dir, "WP_Carbine556_Hero.fbx"), "WP_Carbine556_Hero", anchors=CARBINE_ANCHORS)
-
-
-def build_world_carbine_556(out_dir):
-    clear_scene()
-    objs = _make_carbine_parts()
-    join_and_export(objs, os.path.join(out_dir, "WP_Carbine556_World.fbx"), "WP_Carbine556_World", anchors=CARBINE_ANCHORS)
 
 
 # ---------------------------------------------------------------------------
-# 8. MODULAR ATTACHMENTS (Origin (0,0,0) at mount point, +Y = forward, +Z = up)
-# ---------------------------------------------------------------------------
-
-def build_mod_suppressor(out_dir):
-    """Cylindrical matte gunmetal suppressor extending forward (+Y) from muzzle anchor (0,0,0)."""
-    clear_scene()
-    objs = [
-        make_cylinder("ModSup_Collar", 0.015, 0.022, 14, (0, 0.011, 0), (math.pi * 0.5, 0, 0), "Mat_WeaponSteel"),
-        make_cylinder("ModSup_Body", 0.019, 0.132, 16, (0, 0.088, 0), (math.pi * 0.5, 0, 0), "Mat_MetalDark"),
-        make_cylinder("ModSup_RingRear", 0.020, 0.012, 16, (0, 0.032, 0), (math.pi * 0.5, 0, 0), "Mat_WeaponGrip"),
-        make_cylinder("ModSup_RingFront", 0.020, 0.012, 16, (0, 0.142, 0), (math.pi * 0.5, 0, 0), "Mat_WeaponGrip"),
-        make_tapered_cylinder("ModSup_Endcap", 0.019, 0.014, 0.012, 14, (0, 0.160, 0), (math.pi * 0.5, 0, 0), "Mat_WeaponSteel"),
-        make_cylinder("ModSup_Bore", 0.007, 0.006, 12, (0, 0.164, 0), (math.pi * 0.5, 0, 0), "Mat_WindowDark"),
-    ]
-    join_and_export(objs, os.path.join(out_dir, "WP_Mod_Suppressor.fbx"), "WP_Mod_Suppressor")
-
-
-def build_mod_red_dot(out_dir):
-    """Compact reflex red-dot optic housing with glowing red emitter dot; origin (0,0,0) at rail clamp base."""
-    clear_scene()
-    objs = [
-        # Picatinny mount base + clamp nut
-        make_box("ModOptic_Base", (0.026, 0.056, 0.011), (0, 0.002, 0.0055), mat="Mat_WeaponSteel", bevel=0.002, uv_scale=4.0),
-        make_cylinder("ModOptic_ClampNut", 0.006, 0.008, 10, (-0.015, 0.002, 0.006), (0, math.pi * 0.5, 0), "Mat_MetalDark"),
-        # Open-top U-shaped reflex hood
-        make_box("ModOptic_Deck", (0.030, 0.052, 0.006), (0, 0.002, 0.014), mat="Mat_MetalDark", bevel=0.0015),
-        make_box("ModOptic_WallL", (0.005, 0.038, 0.028), (-0.014, 0.008, 0.029), mat="Mat_MetalDark", bevel=0.0015),
-        make_box("ModOptic_WallR", (0.005, 0.038, 0.028), (0.014, 0.008, 0.029), mat="Mat_MetalDark", bevel=0.0015),
-        make_box("ModOptic_HoodTop", (0.033, 0.034, 0.005), (0, 0.008, 0.044), mat="Mat_WeaponSteel", bevel=0.0015),
-        # Emitter housing + subtle red emitter dot inside the optic frame
-        make_box("ModOptic_EmitterBox", (0.012, 0.014, 0.008), (0, -0.014, 0.019), mat="Mat_WeaponGrip", bevel=0.001),
-        make_box("ModOptic_LensRim", (0.024, 0.003, 0.022), (0, 0.022, 0.029), mat="Mat_WindowDark", bevel=0.0005),
-        make_box("ModOptic_RedDot", (0.0032, 0.0032, 0.0032), (0, 0.020, 0.029), mat="Mat_EmissiveRedCross", bevel=0.0005),
-    ]
-    join_and_export(objs, os.path.join(out_dir, "WP_Mod_RedDot.fbx"), "WP_Mod_RedDot")
-
-
-def build_mod_ext_mag(out_dir):
-    """Extended magazine profile extending down (-Z) from magwell anchor (0,0,0)."""
-    clear_scene()
-    objs = [
-        make_box("ModMag_Collar", (0.030, 0.046, 0.014), (0, 0, -0.007), mat="Mat_WeaponSteel", bevel=0.002, uv_scale=4.0),
-        make_box("ModMag_Body", (0.026, 0.042, 0.084), (0, 0, -0.054), mat="Mat_MetalDark", bevel=0.003, uv_scale=4.0),
-        make_box("ModMag_Floorplate", (0.032, 0.050, 0.016), (0, 0, -0.100), mat="Mat_RubberDark", bevel=0.003, uv_scale=4.0),
-        make_box("ModMag_AccentTab", (0.033, 0.016, 0.006), (0, -0.016, -0.098), mat="Mat_WeaponAccentRed", bevel=0.001, uv_scale=4.0),
-    ]
-    for i in range(3):
-        objs.append(make_box(f"ModMag_Rib_{i}", (0.029, 0.044, 0.006), (0, 0, -0.030 - i * 0.022), mat="Mat_WeaponGrip", bevel=0.001))
-    join_and_export(objs, os.path.join(out_dir, "WP_Mod_ExtMag.fbx"), "WP_Mod_ExtMag")
-
-
-def build_mod_tac_light(out_dir):
-    """Compact under-rail tactical weapon flashlight with bezel & lens; origin (0,0,0) at rail mount."""
-    clear_scene()
-    objs = [
-        make_box("ModLight_Mount", (0.024, 0.042, 0.010), (0, 0.0, -0.005), mat="Mat_WeaponSteel", bevel=0.002, uv_scale=4.0),
-        make_cylinder("ModLight_Body", 0.013, 0.058, 12, (0, 0.002, -0.018), (math.pi * 0.5, 0, 0), "Mat_MetalDark"),
-        make_cylinder("ModLight_Tailcap", 0.011, 0.010, 10, (0, -0.030, -0.018), (math.pi * 0.5, 0, 0), "Mat_RubberDark"),
-        make_cylinder("ModLight_Bezel", 0.015, 0.014, 12, (0, 0.036, -0.018), (math.pi * 0.5, 0, 0), "Mat_WeaponSteel"),
-        make_cylinder("ModLight_Lens", 0.012, 0.004, 12, (0, 0.043, -0.018), (math.pi * 0.5, 0, 0), "Mat_LampEmissive"),
-    ]
-    join_and_export(objs, os.path.join(out_dir, "WP_Mod_TacLight.fbx"), "WP_Mod_TacLight")
-
-
-# ---------------------------------------------------------------------------
-# Builder Registry & CLI Entrypoint
+# Builder Registry & CLI Entrypoint (Remaining Phase-2 v1 legacy targets only)
 # ---------------------------------------------------------------------------
 
 WEAPON_BUILDERS = {
-    # FP Heroes
+    # FP Heroes (Phase 2 migration pending)
     "crowbar": build_fp_crowbar,
     "combat_knife": build_fp_combat_knife,
-    "fire_axe": build_fp_fire_axe,
     "pistol_9mm": build_fp_pistol_9mm,
     "smg_9mm": build_fp_smg_9mm,
     "shotgun_12g": build_fp_shotgun_12g,
-    "carbine_556": build_fp_carbine_556,
-    # 3rd-Person World Weapons (no FP arms)
+    # 3rd-Person World Weapons (Phase 2 migration pending)
     "crowbar_world": build_world_crowbar,
     "combat_knife_world": build_world_combat_knife,
-    "fire_axe_world": build_world_fire_axe,
     "pistol_9mm_world": build_world_pistol_9mm,
     "smg_9mm_world": build_world_smg_9mm,
     "shotgun_12g_world": build_world_shotgun_12g,
-    "carbine_556_world": build_world_carbine_556,
-    # Modular Attachments
-    "mod_suppressor": build_mod_suppressor,
-    "mod_red_dot": build_mod_red_dot,
-    "mod_ext_mag": build_mod_ext_mag,
-    "mod_tac_light": build_mod_tac_light,
 }
 
 GROUP_ALIASES = {
-    "hero": ["crowbar", "combat_knife", "fire_axe", "pistol_9mm", "smg_9mm", "shotgun_12g", "carbine_556"],
-    "world": ["crowbar_world", "combat_knife_world", "fire_axe_world", "pistol_9mm_world", "smg_9mm_world", "shotgun_12g_world", "carbine_556_world"],
-    "mods": ["mod_suppressor", "mod_red_dot", "mod_ext_mag", "mod_tac_light"],
+    "hero": ["crowbar", "combat_knife", "pistol_9mm", "smg_9mm", "shotgun_12g"],
+    "world": ["crowbar_world", "combat_knife_world", "pistol_9mm_world", "smg_9mm_world", "shotgun_12g_world"],
 }
 
 

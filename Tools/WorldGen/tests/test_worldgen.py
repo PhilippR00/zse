@@ -282,6 +282,10 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Prop_GarbageBin_DE.fbx",
             "Prop_StreetSign_DE.fbx",
             "Prop_Bollard_DE.fbx",
+            "WP_Carbine556_Hero.fbx",
+            "WP_Carbine556_World.fbx",
+            "WP_FireAxe_Hero.fbx",
+            "WP_FireAxe_World.fbx",
         }
         forbidden_imports = {Path(f).stem for f in forbidden_builder_files}
 
@@ -425,8 +429,17 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertEqual(script_exports.get("weapon_v2_baker.py"), set())
         self.assertEqual(script_exports.get("weapon_v2_preview.py"), set())
 
-        # Weapon v2 builder must own FP_Viktor_Arms.fbx
-        self.assertIn("FP_Viktor_Arms.fbx", script_exports.get("build_weapons_v2.py", set()))
+        # Weapon v2 builder must own all Phase-1 Pilot FBXs (7 assets)
+        expected_weapons_v2_phase1 = {
+            "FP_Viktor_Arms.fbx",
+            "WP_Carbine556.fbx",
+            "WP_FireAxe.fbx",
+            "WP_Mod_Suppressor.fbx",
+            "WP_Mod_RedDot.fbx",
+            "WP_Mod_ExtMag.fbx",
+            "WP_Mod_TacLight.fbx",
+        }
+        self.assertEqual(script_exports.get("build_weapons_v2.py"), expected_weapons_v2_phase1)
 
         # Pin critical v3 & refactored single-owner domains so ownership cannot drift
         expected_v3_vegetation = {

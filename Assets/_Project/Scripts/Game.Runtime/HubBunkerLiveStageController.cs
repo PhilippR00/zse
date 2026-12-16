@@ -715,6 +715,8 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        public GameObject WorkbenchWeaponInstance => _benchWeaponInstance;
+
         private void UpdateWorkbenchHeroWeapon(LoadoutSelection loadout)
         {
             if (_workbenchWeaponAnchor == null)
@@ -894,12 +896,17 @@ namespace ZSE.Game.Runtime
         {
             for (int i = 0; i < _benchModInstances.Count; i++)
             {
-                if (_benchModInstances[i] != null) DestroySafe(_benchModInstances[i]);
+                if (_benchModInstances[i] != null)
+                {
+                    _benchModInstances[i].SetActive(false);
+                    DestroySafe(_benchModInstances[i]);
+                }
             }
             _benchModInstances.Clear();
 
             if (_benchWeaponInstance != null)
             {
+                _benchWeaponInstance.SetActive(false);
                 DestroySafe(_benchWeaponInstance);
                 _benchWeaponInstance = null;
             }

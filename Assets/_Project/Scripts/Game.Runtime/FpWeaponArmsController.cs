@@ -5,10 +5,11 @@ using UnityEngine.Rendering;
 namespace ZSE.Game.Runtime
 {
     /// <summary>
-    /// Zero-GC analytical 2-Bone Limb IK + deterministic finger-pose controller for the central
+    /// Zero-GC analytical 2-Bone Limb IK + anatomical finger-pose controller for the central
     /// Viktor v2 First-Person Arm-Rig (FP_Viktor_Arms.fbx).
-    /// Docks Viktor's gloved hands cleanly onto each v2 weapon's Anchor_Grip_R & optional Anchor_Grip_L
-    /// while preserving full mixamo_unity bone hierarchy for future reload/inspect animation clips.
+    /// Anchors Viktor's torso/shoulders cleanly in CameraTarget space so left/right sleeves
+    /// enter naturally from the player's actual left and right shoulders while gloved hands
+    /// lock onto each v2 weapon's Anchor_Grip_R & optional Anchor_Grip_L.
     /// Automatically hides when a legacy v1 weapon (with baked arms) is active.
     /// </summary>
     public sealed class FpWeaponArmsController : MonoBehaviour
@@ -21,6 +22,9 @@ namespace ZSE.Game.Runtime
             public Quaternion Bind1;
             public Quaternion Bind2;
             public Quaternion Bind3;
+            public Vector3 CurlAxisLocal1;
+            public Vector3 CurlAxisLocal2;
+            public Vector3 CurlAxisLocal3;
         }
 
         private struct ArmRigBones
@@ -34,7 +38,7 @@ namespace ZSE.Game.Runtime
             public Vector3 UpperAxisLocal;
             public Vector3 ForeAxisLocal;
             public Vector3 HandForwardLocal;
-            public Vector3 HandUpLocal;
+            public Vector3 HandPalmLocal;
             public FingerChain Thumb;
             public FingerChain Index;
             public FingerChain Middle;
@@ -81,10 +85,12 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            _armsInstance = Instantiate(prefab, transform, worldPositionStays: false);
+            // Parent to CameraTarget (transform.parent) when available so shoulders stay anchored to the player's chest
+            // instead of sliding sideways with WeaponPivot during hip/ADS transitions.
+            Transform shoulderParent = transform.parent != null ? transform.parent : transform;
+            _armsInstance = Instantiate(prefab, shoulderParent, worldPositionStays: false);
             _armsInstance.name = "FP_Viktor_Arms_Instance";
-            // Position shoulder base cleanly behind and below the weapon pivot (camera-relative shoulder anchor)
-            _armsInstance.transform.localPosition = new Vector3(-0.08f, -0.22f, -0.34f);
+            _armsInstance.transform.localPosition = new Vector3(0.0f, -0.25f, -0.10f);
             _armsInstance.transform.localRotation = Quaternion.identity;
             _armsInstance.transform.localScale = Vector3.one;
 
@@ -152,28 +158,79 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            // Place shoulder root deterministically relative to weapon pivot so elbows fall naturally below view
-            Vector3 shoulderOriginLocal = _activeGripType == WeaponGripType.TwoHandMelee
-                ? new Vector3(-0.10f, -0.24f, -0.30f)
-                : new Vector3(-0.04f, -0.21f, -0.32f);
-            _armsInstance.transform.localPosition = shoulderOriginLocal;
+            Transform camSpace = _armsInstance.transform.parent != null ? _armsInstance.transform.parent : transform;
+
+            // Keep shoulders naturally anchored to player torso in CameraTarget space
+            Vector3 shoulderOriginCamLocal = _activeGripType == WeaponGripType.TwoHandMelee
+                ? new Vector3(0.02f, -0.26f, -0.06f)
+                : new Vector3(0.00f, -0.25f, -0.10f);
+            _armsInstance.transform.localPosition = shoulderOriginCamLocal;
             _armsInstance.transform.localRotation = Quaternion.identity;
 
-            // Right arm: always solves to Anchor_Grip_R with natural elbow-down-right pole
-            Vector3 rightPoleWorld = transform.TransformPoint(new Vector3(0.32f, -0.46f, -0.08f));
-            SolveTwoBoneArm(ref _rightArm, _anchorGripR.position, _anchorGripR.rotation, rightPoleWorld, isRight: true);
+            // Compute anatomically natural wrist targets + palm normals from weapon grip anchors
+            ComputeDesiredHandFrame(_anchorGripR, _activeGripType, isRight: true, out Vector3 rPos, out Vector3 rFwd, out Vector3 rPalm);
+            Vector3 rightPoleWorld = camSpace.TransformPoint(new Vector3(0.46f, -0.52f, 0.04f));
+            SolveTwoBoneArm(ref _rightArm, rPos, rFwd, rPalm, rightPoleWorld);
 
-            // Left arm: solves to Anchor_Grip_L if present, otherwise tucks cleanly below camera view
             if (_anchorGripL != null)
             {
-                Vector3 leftPoleWorld = transform.TransformPoint(new Vector3(-0.34f, -0.48f, -0.02f));
-                SolveTwoBoneArm(ref _leftArm, _anchorGripL.position, _anchorGripL.rotation, leftPoleWorld, isRight: false);
+                ComputeDesiredHandFrame(_anchorGripL, _activeGripType, isRight: false, out Vector3 lPos, out Vector3 lFwd, out Vector3 lPalm);
+                Vector3 leftPoleWorld = camSpace.TransformPoint(new Vector3(-0.46f, -0.54f, 0.14f));
+                SolveTwoBoneArm(ref _leftArm, lPos, lFwd, lPalm, leftPoleWorld);
             }
             else
             {
-                Vector3 tuckedTarget = transform.TransformPoint(new Vector3(-0.36f, -0.58f, -0.18f));
-                Vector3 leftPoleWorld = transform.TransformPoint(new Vector3(-0.42f, -0.62f, -0.30f));
-                SolveTwoBoneArm(ref _leftArm, tuckedTarget, transform.rotation, leftPoleWorld, isRight: false);
+                Vector3 tuckedPos = camSpace.TransformPoint(new Vector3(-0.28f, -0.56f, 0.02f));
+                Vector3 leftPoleWorld = camSpace.TransformPoint(new Vector3(-0.48f, -0.58f, -0.12f));
+                SolveTwoBoneArm(ref _leftArm, tuckedPos, camSpace.forward, camSpace.right, leftPoleWorld);
+            }
+        }
+
+        private static void ComputeDesiredHandFrame(
+            Transform anchor,
+            WeaponGripType gripType,
+            bool isRight,
+            out Vector3 wristWorldPos,
+            out Vector3 desiredFingerFwdWorld,
+            out Vector3 desiredPalmWorld)
+        {
+            Vector3 wFwd = anchor.forward;
+            Vector3 wRight = anchor.right;
+            Vector3 wUp = anchor.up;
+
+            if (isRight)
+            {
+                if (gripType == WeaponGripType.TwoHandMelee || gripType == WeaponGripType.OneHandMelee)
+                {
+                    // Right hand wraps around lower axe haft from the right side: palm faces -X (into haft), fingers forward
+                    desiredFingerFwdWorld = (wFwd * 0.96f - wUp * 0.25f).normalized;
+                    desiredPalmWorld = (-wRight).normalized;
+                    wristWorldPos = anchor.position + wRight * 0.022f - wFwd * 0.045f - wUp * 0.015f;
+                }
+                else
+                {
+                    // Right hand on pistol grip: palm faces -X (left into grip), fingers wrap forward-down onto grip/trigger
+                    desiredFingerFwdWorld = (wFwd * 0.94f - wUp * 0.32f).normalized;
+                    desiredPalmWorld = (-wRight).normalized;
+                    wristWorldPos = anchor.position + wRight * 0.020f - wFwd * 0.052f - wUp * 0.008f;
+                }
+            }
+            else
+            {
+                if (gripType == WeaponGripType.TwoHandMelee)
+                {
+                    // Left hand grips mid-shaft from the left side: palm faces +X (into haft), fingers wrap forward around wood
+                    desiredFingerFwdWorld = (wFwd * 0.95f + wUp * 0.24f).normalized;
+                    desiredPalmWorld = (wRight).normalized;
+                    wristWorldPos = anchor.position - wRight * 0.024f - wFwd * 0.048f - wUp * 0.012f;
+                }
+                else
+                {
+                    // Left hand cradles Carbine/Shotgun forend flush from underneath-left: palm faces UP-RIGHT into handguard
+                    desiredFingerFwdWorld = (wRight * 0.55f + wFwd * 0.80f + wUp * 0.22f).normalized;
+                    desiredPalmWorld = (wUp * 0.84f + wRight * 0.54f).normalized;
+                    wristWorldPos = anchor.position - wRight * 0.012f - wUp * 0.020f - wFwd * 0.024f;
+                }
             }
         }
 
@@ -183,9 +240,9 @@ namespace ZSE.Game.Runtime
         private static void SolveTwoBoneArm(
             ref ArmRigBones arm,
             Vector3 targetPosWorld,
-            Quaternion targetRotWorld,
-            Vector3 polePosWorld,
-            bool isRight)
+            Vector3 desiredFingerFwdWorld,
+            Vector3 desiredPalmWorld,
+            Vector3 polePosWorld)
         {
             if (!arm.IsValid) return;
 
@@ -223,15 +280,16 @@ namespace ZSE.Game.Runtime
             // Rotate ForeArm so its bone-along axis points elbowPos -> handPos
             AimBoneAlong(arm.ForeArm, arm.ForeAxisLocal, (handPos - elbowPos).normalized, bendDir);
 
-            // Align Hand wrist naturally to the grip anchor while preventing extreme twist
-            Vector3 desiredHandFwd = targetRotWorld * Vector3.forward;
-            Vector3 desiredHandUp = targetRotWorld * (isRight ? Vector3.up : Vector3.right);
-            if (desiredHandFwd.sqrMagnitude > 1e-5f && desiredHandUp.sqrMagnitude > 1e-5f)
+            // Align Hand wrist using exact anatomical (fingerFwd, palmNormal) orthonormal basis
+            Vector3 curFwd = arm.Hand.TransformDirection(arm.HandForwardLocal).normalized;
+            Vector3 curPalm = arm.Hand.TransformDirection(arm.HandPalmLocal).normalized;
+            Vector3 orthoCurPalm = (curPalm - curFwd * Vector3.Dot(curPalm, curFwd)).normalized;
+            Vector3 orthoDesPalm = (desiredPalmWorld - desiredFingerFwdWorld * Vector3.Dot(desiredPalmWorld, desiredFingerFwdWorld)).normalized;
+            if (curFwd.sqrMagnitude > 1e-5f && orthoCurPalm.sqrMagnitude > 1e-5f &&
+                desiredFingerFwdWorld.sqrMagnitude > 1e-5f && orthoDesPalm.sqrMagnitude > 1e-5f)
             {
-                Vector3 curFwd = arm.Hand.TransformDirection(arm.HandForwardLocal).normalized;
-                Vector3 curUp = arm.Hand.TransformDirection(arm.HandUpLocal).normalized;
-                Quaternion curBasis = Quaternion.LookRotation(curFwd, curUp);
-                Quaternion targetBasis = Quaternion.LookRotation(desiredHandFwd.normalized, desiredHandUp.normalized);
+                Quaternion curBasis = Quaternion.LookRotation(curFwd, orthoCurPalm);
+                Quaternion targetBasis = Quaternion.LookRotation(desiredFingerFwdWorld.normalized, orthoDesPalm);
                 arm.Hand.rotation = targetBasis * Quaternion.Inverse(curBasis) * arm.Hand.rotation;
             }
         }
@@ -252,7 +310,7 @@ namespace ZSE.Game.Runtime
                 if (projCur.sqrMagnitude > 1e-5f)
                 {
                     float rollAngle = Vector3.SignedAngle(projCur.normalized, sideHint.normalized, desiredWorldDir);
-                    bone.rotation = Quaternion.AngleAxis(rollAngle * 0.35f, desiredWorldDir) * bone.rotation;
+                    bone.rotation = Quaternion.AngleAxis(rollAngle * 0.30f, desiredWorldDir) * bone.rotation;
                 }
             }
         }
@@ -268,37 +326,45 @@ namespace ZSE.Game.Runtime
             {
                 case WeaponGripType.TwoHandRifle:
                 case WeaponGripType.TwoHandShotgun:
-                    indexCurl = isRight ? 36f : 42f;   // Trigger finger lightly curved, support fingers cradling forend
-                    middleCurl = isRight ? 68f : 48f;
-                    thumbCurl = isRight ? 30f : 22f;
+                    indexCurl = isRight ? 38f : 56f;   // Trigger finger lightly curved, support hand cradling rail tightly
+                    middleCurl = isRight ? 74f : 64f;
+                    thumbCurl = isRight ? 34f : 28f;
                     break;
                 case WeaponGripType.OneHandPistol:
-                    indexCurl = isRight ? 34f : 52f;
-                    middleCurl = isRight ? 72f : 56f;
-                    thumbCurl = isRight ? 26f : 18f;
+                    indexCurl = isRight ? 34f : 54f;
+                    middleCurl = isRight ? 76f : 60f;
+                    thumbCurl = isRight ? 30f : 24f;
                     break;
                 case WeaponGripType.TwoHandMelee:
                 case WeaponGripType.OneHandMelee:
                 default:
-                    indexCurl = 72f;
-                    middleCurl = 78f;
-                    thumbCurl = 42f;
+                    indexCurl = 78f;
+                    middleCurl = 84f;
+                    thumbCurl = 48f;
                     break;
             }
 
-            float sgn = isRight ? -1f : 1f;
-            SetFingerCurl(arm.Thumb, new Vector3(thumbCurl * 0.6f, sgn * 18f, thumbCurl * 0.4f), thumbCurl * 0.7f, thumbCurl * 0.5f);
-            SetFingerCurl(arm.Index, new Vector3(0f, 0f, sgn * indexCurl * 0.75f), sgn * indexCurl * 0.85f, sgn * indexCurl * 0.55f);
-            SetFingerCurl(arm.Middle, new Vector3(0f, 0f, sgn * middleCurl * 0.85f), sgn * middleCurl * 0.90f, sgn * middleCurl * 0.65f);
-            SetFingerCurl(arm.Ring, new Vector3(0f, 0f, sgn * middleCurl * 0.88f), sgn * middleCurl * 0.92f, sgn * middleCurl * 0.68f);
-            SetFingerCurl(arm.Pinky, new Vector3(0f, 0f, sgn * middleCurl * 0.90f), sgn * middleCurl * 0.92f, sgn * middleCurl * 0.70f);
+            SetFingerCurl(arm.Thumb, thumbCurl * 0.65f, thumbCurl * 0.75f, thumbCurl * 0.55f);
+            SetFingerCurl(arm.Index, indexCurl * 0.75f, indexCurl * 0.85f, indexCurl * 0.55f);
+            SetFingerCurl(arm.Middle, middleCurl * 0.82f, middleCurl * 0.90f, middleCurl * 0.65f);
+            SetFingerCurl(arm.Ring, middleCurl * 0.85f, middleCurl * 0.92f, middleCurl * 0.68f);
+            SetFingerCurl(arm.Pinky, middleCurl * 0.88f, middleCurl * 0.92f, middleCurl * 0.70f);
         }
 
-        private static void SetFingerCurl(FingerChain chain, Vector3 euler1, float z2, float z3)
+        private static void SetFingerCurl(FingerChain chain, float deg1, float deg2, float deg3)
         {
-            if (chain.Phalanx1 != null) chain.Phalanx1.localRotation = chain.Bind1 * Quaternion.Euler(euler1);
-            if (chain.Phalanx2 != null) chain.Phalanx2.localRotation = chain.Bind2 * Quaternion.Euler(0f, 0f, z2);
-            if (chain.Phalanx3 != null) chain.Phalanx3.localRotation = chain.Bind3 * Quaternion.Euler(0f, 0f, z3);
+            if (chain.Phalanx1 != null)
+            {
+                chain.Phalanx1.localRotation = chain.Bind1 * Quaternion.AngleAxis(deg1, chain.CurlAxisLocal1);
+            }
+            if (chain.Phalanx2 != null)
+            {
+                chain.Phalanx2.localRotation = chain.Bind2 * Quaternion.AngleAxis(deg2, chain.CurlAxisLocal2);
+            }
+            if (chain.Phalanx3 != null)
+            {
+                chain.Phalanx3.localRotation = chain.Bind3 * Quaternion.AngleAxis(deg3, chain.CurlAxisLocal3);
+            }
         }
 
         private static void ResolveArmBones(Transform root, bool isRight, out ArmRigBones arm)
@@ -324,43 +390,92 @@ namespace ZSE.Game.Runtime
             arm.ForeLength = Mathf.Max(0.15f, foreDelta.magnitude);
             arm.ForeAxisLocal = arm.ForeArm.InverseTransformDirection(foreDelta.normalized).normalized;
 
-            arm.Thumb = ResolveFinger(root, side, "Thumb");
-            arm.Index = ResolveFinger(root, side, "Index");
-            arm.Middle = ResolveFinger(root, side, "Middle");
-            arm.Ring = ResolveFinger(root, side, "Ring");
-            arm.Pinky = ResolveFinger(root, side, "Pinky");
+            Transform mid1 = FindDescendant(root, $"mixamorig:{side}HandMiddle1");
+            Transform thumb1 = FindDescendant(root, $"mixamorig:{side}HandThumb1");
 
-            // Compute Hand forward local axis pointing from wrist toward middle knuckle
-            if (arm.Middle.Phalanx1 != null)
+            // Exact anatomical hand basis from bind pose: fingerDir (wrist->middle knuckle) & palmNormal (facing palm inward/down)
+            Vector3 fingerDirWorld = mid1 != null
+                ? (mid1.position - arm.Hand.position).normalized
+                : (arm.Hand.position - arm.ForeArm.position).normalized;
+            Vector3 thumbSideWorld = (thumb1 != null && mid1 != null)
+                ? (thumb1.position - mid1.position).normalized
+                : (isRight ? -Vector3.right : Vector3.right);
+
+            Vector3 palmNormalWorld = isRight
+                ? Vector3.Cross(fingerDirWorld, thumbSideWorld)
+                : Vector3.Cross(thumbSideWorld, fingerDirWorld);
+            if (palmNormalWorld.sqrMagnitude < 1e-5f)
             {
-                Vector3 toKnuckle = (arm.Middle.Phalanx1.position - arm.Hand.position).normalized;
-                arm.HandForwardLocal = arm.Hand.InverseTransformDirection(toKnuckle).normalized;
+                palmNormalWorld = Vector3.down;
             }
             else
             {
-                arm.HandForwardLocal = Vector3.up;
+                palmNormalWorld.Normalize();
             }
 
-            arm.HandUpLocal = arm.Hand.InverseTransformDirection(Vector3.up).normalized;
-            if (Mathf.Abs(Vector3.Dot(arm.HandForwardLocal, arm.HandUpLocal)) > 0.92f)
-            {
-                arm.HandUpLocal = arm.Hand.InverseTransformDirection(Vector3.forward).normalized;
-            }
+            arm.HandForwardLocal = arm.Hand.InverseTransformDirection(fingerDirWorld).normalized;
+            arm.HandPalmLocal = arm.Hand.InverseTransformDirection(palmNormalWorld).normalized;
+
+            arm.Thumb = ResolveFinger(root, side, "Thumb", palmNormalWorld);
+            arm.Index = ResolveFinger(root, side, "Index", palmNormalWorld);
+            arm.Middle = ResolveFinger(root, side, "Middle", palmNormalWorld);
+            arm.Ring = ResolveFinger(root, side, "Ring", palmNormalWorld);
+            arm.Pinky = ResolveFinger(root, side, "Pinky", palmNormalWorld);
 
             arm.IsValid = true;
         }
 
-        private static FingerChain ResolveFinger(Transform root, string side, string fingerName)
+        private static FingerChain ResolveFinger(Transform root, string side, string fingerName, Vector3 palmNormalWorld)
         {
             var chain = new FingerChain
             {
                 Phalanx1 = FindDescendant(root, $"mixamorig:{side}Hand{fingerName}1"),
                 Phalanx2 = FindDescendant(root, $"mixamorig:{side}Hand{fingerName}2"),
-                Phalanx3 = FindDescendant(root, $"mixamorig:{side}Hand{fingerName}3")
+                Phalanx3 = FindDescendant(root, $"mixamorig:{side}Hand{fingerName}3"),
+                CurlAxisLocal1 = Vector3.right,
+                CurlAxisLocal2 = Vector3.right,
+                CurlAxisLocal3 = Vector3.right,
             };
-            if (chain.Phalanx1 != null) chain.Bind1 = chain.Phalanx1.localRotation;
-            if (chain.Phalanx2 != null) chain.Bind2 = chain.Phalanx2.localRotation;
-            if (chain.Phalanx3 != null) chain.Bind3 = chain.Phalanx3.localRotation;
+
+            if (chain.Phalanx1 != null)
+            {
+                chain.Bind1 = chain.Phalanx1.localRotation;
+                Vector3 boneDir1 = chain.Phalanx2 != null
+                    ? (chain.Phalanx2.position - chain.Phalanx1.position).normalized
+                    : chain.Phalanx1.up;
+                Vector3 curlWorld1 = Vector3.Cross(boneDir1, palmNormalWorld);
+                if (curlWorld1.sqrMagnitude > 1e-5f)
+                {
+                    chain.CurlAxisLocal1 = chain.Phalanx1.InverseTransformDirection(curlWorld1.normalized).normalized;
+                }
+            }
+
+            if (chain.Phalanx2 != null)
+            {
+                chain.Bind2 = chain.Phalanx2.localRotation;
+                Vector3 boneDir2 = chain.Phalanx3 != null
+                    ? (chain.Phalanx3.position - chain.Phalanx2.position).normalized
+                    : (chain.Phalanx1 != null ? (chain.Phalanx2.position - chain.Phalanx1.position).normalized : chain.Phalanx2.up);
+                Vector3 curlWorld2 = Vector3.Cross(boneDir2, palmNormalWorld);
+                if (curlWorld2.sqrMagnitude > 1e-5f)
+                {
+                    chain.CurlAxisLocal2 = chain.Phalanx2.InverseTransformDirection(curlWorld2.normalized).normalized;
+                }
+            }
+
+            if (chain.Phalanx3 != null)
+            {
+                chain.Bind3 = chain.Phalanx3.localRotation;
+                Vector3 boneDir3 = chain.Phalanx2 != null
+                    ? (chain.Phalanx3.position - chain.Phalanx2.position).normalized
+                    : chain.Phalanx3.up;
+                Vector3 curlWorld3 = Vector3.Cross(boneDir3, palmNormalWorld);
+                if (curlWorld3.sqrMagnitude > 1e-5f)
+                {
+                    chain.CurlAxisLocal3 = chain.Phalanx3.InverseTransformDirection(curlWorld3.normalized).normalized;
+                }
+            }
+
             return chain;
         }
 

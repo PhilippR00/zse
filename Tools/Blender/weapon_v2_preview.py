@@ -168,18 +168,26 @@ def render_turntable_contact_sheet(target_objs, out_path, samples=20):
     tile_w, tile_h = 800, 500
     scene.render.resolution_x = tile_w
     scene.render.resolution_y = tile_h
-    cam_data.lens = 58.0
+    cam_data.lens = 50.0
 
-    dist = radius * 2.75
+    # Fit BOTH horizontal & vertical extents cleanly inside 800x500 landscape viewport!
+    # Vertical FOV of 50mm on 36mm horizontal sensor at 1.6 aspect = 2 * atan((36/1.6) / (2*50))
+    sensor_w = 36.0
+    sensor_h = sensor_w * (tile_h / float(tile_w))
+    half_tan_x = (sensor_w * 0.5) / cam_data.lens
+    half_tan_y = (sensor_h * 0.5) / cam_data.lens
+    horiz_span = max(size.x, size.y) * 0.5
+    vert_span = size.z * 0.5
+    dist = max(horiz_span / half_tan_x, vert_span / half_tan_y, radius * 2.2) * 1.28 + radius * 0.45
     views = [
         # 1. Right Side (-X in Blender = Unity +X right profile)
-        ("right", center + Vector((-dist, 0.0, radius * 0.06)), center),
+        ("right", center + Vector((-dist, 0.0, radius * 0.05)), center),
         # 2. Left Side (+X in Blender = Unity -X left profile)
-        ("left", center + Vector((dist, 0.0, radius * 0.06)), center),
+        ("left", center + Vector((dist, 0.0, radius * 0.05)), center),
         # 3. Rear / ADS Sightline (+Y looking down barrel toward -Y!)
-        ("ads", center + Vector((0.0, dist * 0.92, radius * 0.24)), center + Vector((0.0, -radius * 0.2, radius * 0.05))),
+        ("ads", center + Vector((0.0, dist * 0.95, radius * 0.18)), center + Vector((0.0, -radius * 0.2, radius * 0.04))),
         # 4. 3/4 Hero Shot
-        ("hero", center + Vector((-dist * 0.78, -dist * 0.55, dist * 0.36)), center),
+        ("hero", center + Vector((-dist * 0.78, -dist * 0.55, dist * 0.34)), center),
     ]
 
     tiles = []

@@ -592,6 +592,36 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_WP_Carbine556
+    second: {fileID: 2100000, guid: 045680309c393f941ab0400b7d60ec9a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_FireAxe
+    second: {fileID: 2100000, guid: 8d5b2ca532517b44f81a34f45c15bd8d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_ExtMag
+    second: {fileID: 2100000, guid: 3e58dfa0b760116479f05763f159a0fb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_RedDot
+    second: {fileID: 2100000, guid: f81cf6c613d71974c9892194c9896e00, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_Suppressor
+    second: {fileID: 2100000, guid: 6252cf1e762c42647ae042cac83975d4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_TacLight
+    second: {fileID: 2100000, guid: e1e6f4b594d73f846a0e7e77ec86e3b0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_WP_ReflexGlass
     second: {fileID: 2100000, guid: 9f1a2404319f44d44bb1739523894072, type: 2}
   - first:
@@ -664,6 +694,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_ZseTerrain_URP
     second: {fileID: 2100000, guid: be579953e2fa7394d8aff2eaa51e9210, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Zone_CC0_Carbine_PBR
+    second: {fileID: 2100000, guid: e6a0a7f384afa404eb0820bcdc73281e, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

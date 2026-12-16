@@ -73,8 +73,9 @@ def _remove_bake_targets(added):
 
 def _make_channel_emit_material(src_mat, channel_kind):
     """
-    Duplicates src_mat and reroutes Metallic, Roughness, or Geometry.Pointiness into an
-    Emission shader so Cycles EMIT bake extracts exact per-pixel values cleanly.
+    Duplicates src_mat and reroutes Base Color (ALBEDO), Metallic, Roughness, or
+    Geometry.Pointiness into an Emission shader so Cycles EMIT bake extracts exact
+    per-pixel values cleanly WITHOUT metallic darkening Base Color!
     """
     dup = src_mat.copy()
     dup.name = f"_TmpEmit_{channel_kind}_{src_mat.name}"
@@ -97,16 +98,25 @@ def _make_channel_emit_material(src_mat, channel_kind):
         nt.links.new(geom.outputs["Pointiness"], ramp.inputs["Fac"])
         nt.links.new(ramp.outputs["Color"], emit.inputs["Color"])
     elif bsdf is not None:
-        inp_name = "Metallic" if channel_kind == "METALLIC" else "Roughness"
-        inp = bsdf.inputs.get(inp_name)
-        if inp is not None and inp.is_linked:
-            src_sock = inp.links[0].from_socket
-            nt.links.new(src_sock, emit.inputs["Color"])
+        if channel_kind == "ALBEDO":
+            inp = bsdf.inputs.get("Base Color")
+            if inp is not None and inp.is_linked:
+                nt.links.new(inp.links[0].from_socket, emit.inputs["Color"])
+            elif inp is not None:
+                emit.inputs["Color"].default_value = tuple(inp.default_value)
+            else:
+                emit.inputs["Color"].default_value = (0.25, 0.25, 0.25, 1.0)
         else:
-            val = float(inp.default_value) if inp is not None else (0.0 if channel_kind == "METALLIC" else 0.5)
-            emit.inputs["Color"].default_value = (val, val, val, 1.0)
+            inp_name = "Metallic" if channel_kind == "METALLIC" else "Roughness"
+            inp = bsdf.inputs.get(inp_name)
+            if inp is not None and inp.is_linked:
+                src_sock = inp.links[0].from_socket
+                nt.links.new(src_sock, emit.inputs["Color"])
+            else:
+                val = float(inp.default_value) if inp is not None else (0.0 if channel_kind == "METALLIC" else 0.5)
+                emit.inputs["Color"].default_value = (val, val, val, 1.0)
     else:
-        val = 0.0 if channel_kind == "METALLIC" else 0.5
+        val = 0.25 if channel_kind == "ALBEDO" else (0.0 if channel_kind == "METALLIC" else 0.5)
         emit.inputs["Color"].default_value = (val, val, val, 1.0)
 
     for lnk in list(out.inputs["Surface"].links):
@@ -174,14 +184,14 @@ def _wire_baked_preview_material(obj, mat_name, alb_path, norm_path, mask_path):
     sep = nt.nodes.new("ShaderNodeSeparateColor")
     nt.links.new(tex_mask.outputs["Color"], sep.inputs["Color"])
 
-    # Multiply Albedo by AO (G) subtly for Cycles studio previews
+    # Multiply Albedo by AO (G) subtly for Cycles studio previews (Blender 5.0 RGBA sockets are [0]=Fac, [6]=A, [7]=B, out[2]=Result)
     ao_mix = nt.nodes.new("ShaderNodeMix")
     ao_mix.data_type = "RGBA"
     ao_mix.blend_type = "MULTIPLY"
-    ao_mix.inputs["Factor"].default_value = 0.65
-    nt.links.new(tex_alb.outputs["Color"], ao_mix.inputs["A"])
-    nt.links.new(sep.outputs["Green"], ao_mix.inputs["B"])
-    nt.links.new(ao_mix.outputs["Result"], bsdf.inputs["Base Color"])
+    ao_mix.inputs[0].default_value = 0.65
+    nt.links.new(tex_alb.outputs["Color"], ao_mix.inputs[6])
+    nt.links.new(sep.outputs["Green"], ao_mix.inputs[7])
+    nt.links.new(ao_mix.outputs[2], bsdf.inputs["Base Color"])
 
     # Metallic from MaskMap.R
     nt.links.new(sep.outputs["Red"], bsdf.inputs["Metallic"])
@@ -225,32 +235,33 @@ def bake_weapon_pbr_maps(obj, fbx_name, out_tex_dir, size=1024, samples=24, extr
 
     orig_mats = list(obj.data.materials)
     try:
-        # 1. Albedo (Diffuse Color Only)
-        alb_rgba = _run_cycles_bake_pass(obj, "DIFFUSE", size=size, samples=4, margin=8, colorspace="sRGB")
-
-        # 2. Normal (Tangent Space)
+        # 1. Normal (Tangent Space)
         nrm_rgba = _run_cycles_bake_pass(obj, "NORMAL", size=size, samples=8, margin=8, colorspace="Non-Color")
 
-        # 3. Ambient Occlusion (Cycles raytraced self-AO)
+        # 2. Ambient Occlusion (Cycles raytraced self-AO)
         ao_rgba = _run_cycles_bake_pass(obj, "AO", size=size, samples=samples, margin=8, colorspace="Non-Color")
         ao = np.clip(ao_rgba[:, :, 0], 0.14, 1.0)
 
-        # 4. Metallic, Roughness & Pointiness via fast 1-sample EMIT bakes
-        def bake_channel(kind):
-            temp_mats = [_make_channel_emit_material(m, kind) for m in orig_mats if m is not None]
-            obj.data.materials.clear()
-            for tm in temp_mats:
-                obj.data.materials.append(tm)
+        # 3. Albedo (via EMIT so metallic steel never darkens!), Metallic, Roughness & Pointiness
+        def bake_channel(kind, cs="Non-Color", full_rgba=False):
+            # Replace material slots IN-PLACE (NEVER obj.data.materials.clear()!) so every polygon's
+            # material_index stays intact across multi-zone weapons and mods.
+            temp_mats = []
+            for idx, om in enumerate(orig_mats):
+                if om is not None:
+                    tm = _make_channel_emit_material(om, kind)
+                    temp_mats.append(tm)
+                    obj.data.materials[idx] = tm
             try:
-                res = _run_cycles_bake_pass(obj, "EMIT", size=size, samples=2, margin=8, colorspace="Non-Color")
-                return np.clip(res[:, :, 0], 0.0, 1.0)
+                res = _run_cycles_bake_pass(obj, "EMIT", size=size, samples=2, margin=8, colorspace=cs)
+                return np.clip(res, 0.0, 1.0) if full_rgba else np.clip(res[:, :, 0], 0.0, 1.0)
             finally:
-                obj.data.materials.clear()
-                for om in orig_mats:
-                    obj.data.materials.append(om)
+                for idx, om in enumerate(orig_mats):
+                    obj.data.materials[idx] = om
                 for tm in temp_mats:
                     bpy.data.materials.remove(tm)
 
+        alb_rgba = bake_channel("ALBEDO", cs="sRGB", full_rgba=True)
         metallic = bake_channel("METALLIC")
         roughness = bake_channel("ROUGHNESS")
         pointiness = bake_channel("POINTINESS")

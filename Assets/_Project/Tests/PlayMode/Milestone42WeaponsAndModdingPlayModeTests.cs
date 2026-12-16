@@ -483,6 +483,104 @@ namespace ZSE.Tests.PlayMode
             Assert.That(rig.IsFirearmVisible, Is.False);
         }
 
+        [UnityTest]
+        public IEnumerator Phase1Pilot_Carbine556AndFireAxe_UseFpViktorArms_TransparentReflex_PreciseAds_AndWearMpb()
+        {
+            yield return LoadSceneAsync(Map01ScenePath, "Map01_Lindenstrasse");
+
+            PlayerCombatBridge combat = Object.FindAnyObjectByType<PlayerCombatBridge>();
+            Assert.That(combat, Is.Not.Null);
+
+            WeaponAttachmentFlags allMods = WeaponAttachmentFlags.Suppressor |
+                                            WeaponAttachmentFlags.Optic |
+                                            WeaponAttachmentFlags.ExtendedMagazine |
+                                            WeaponAttachmentFlags.TacticalLight;
+
+            // 1) v2 Carbine 5.56 + all 4 mods -> FP_Viktor_Arms visible, ShadowCastingMode.Off, updateWhenOffscreen == true
+            combat.EquipWeaponsAndAttachments("melee_fire_axe", "gun_carbine_556", allMods, 60, switchToFirearm: true);
+            yield return null;
+
+            Assert.That(combat.FpArmsController, Is.Not.Null, "FP_Viktor_Arms controller must be initialized for v2 weapons.");
+            Assert.That(combat.FpArmsController.HasValidRig, Is.True, "FP_Viktor_Arms bone rig must be valid.");
+            Assert.That(combat.FpArmsController.IsArmsVisible, Is.True, "FP_Viktor_Arms must be visible on v2 gun_carbine_556.");
+            SkinnedMeshRenderer[] armSmrs = combat.FpArmsController.ArmsInstance.GetComponentsInChildren<SkinnedMeshRenderer>(includeInactive: true);
+            Assert.That(armSmrs.Length, Is.GreaterThanOrEqualTo(1));
+            for (int i = 0; i < armSmrs.Length; i++)
+            {
+                Assert.That(armSmrs[i].shadowCastingMode, Is.EqualTo(ShadowCastingMode.Off));
+                Assert.That(armSmrs[i].updateWhenOffscreen, Is.True);
+            }
+            AssertAllLocalRenderersShadowOff(combat.gameObject, "Phase1_Carbine556_AllMods");
+
+            // 2) Verify RedDot uses transparent ZSE/ReflexGlass + ZSE/ReflexReticle (never opaque Mat_WindowDark)
+            GameObject redDotGo = combat.GetMountedAttachmentObject(WeaponAttachmentFlags.Optic);
+            Assert.That(redDotGo, Is.Not.Null);
+            bool foundGlassShader = false;
+            bool foundReticleShader = false;
+            Renderer[] redDotRenderers = redDotGo.GetComponentsInChildren<Renderer>(includeInactive: true);
+            for (int i = 0; i < redDotRenderers.Length; i++)
+            {
+                Material[] mats = redDotRenderers[i].sharedMaterials;
+                for (int m = 0; m < mats.Length; m++)
+                {
+                    if (mats[m] == null || mats[m].shader == null) continue;
+                    string sName = mats[m].shader.name;
+                    if (sName == "ZSE/ReflexGlass") foundGlassShader = true;
+                    if (sName == "ZSE/ReflexReticle") foundReticleShader = true;
+                    Assert.That(mats[m].name, Does.Not.Contain("WindowDark"), "RedDot lens must never use opaque Mat_WindowDark.");
+                }
+            }
+            Assert.That(foundGlassShader, Is.True, "WP_Mod_RedDot must render glass with ZSE/ReflexGlass.");
+            Assert.That(foundReticleShader, Is.True, "WP_Mod_RedDot must render reticle with ZSE/ReflexReticle.");
+
+            // 3) ADS sightline precision < 0.004m with RedDot (Anchor_Reticle)
+            combat.SetAimDownSightsInput(true);
+            float deadline = Time.realtimeSinceStartup + 1.5f;
+            while (Time.realtimeSinceStartup < deadline && combat.AdsBlend01 < 0.99f)
+            {
+                yield return null;
+            }
+            Transform camTarget = combat.ActiveWeaponPivot != null ? combat.ActiveWeaponPivot.parent : null;
+            Assert.That(camTarget, Is.Not.Null);
+            Vector3 redDotSight = camTarget.InverseTransformPoint(combat.GetActiveAdsSightWorldPosition());
+            Assert.That(Mathf.Abs(redDotSight.x), Is.LessThan(0.004f), $"RedDot ADS X drift too large: {redDotSight.x:F5}m");
+            Assert.That(Mathf.Abs(redDotSight.y), Is.LessThan(0.004f), $"RedDot ADS Y drift too large: {redDotSight.y:F5}m");
+
+            // 4) ADS sightline precision < 0.004m without optic (Anchor_IronSight)
+            combat.EquipWeaponsAndAttachments("melee_fire_axe", "gun_carbine_556", WeaponAttachmentFlags.None, 30, switchToFirearm: true);
+            combat.SetAimDownSightsInput(true);
+            deadline = Time.realtimeSinceStartup + 1.5f;
+            while (Time.realtimeSinceStartup < deadline && combat.AdsBlend01 < 0.99f)
+            {
+                yield return null;
+            }
+            Vector3 ironSight = camTarget.InverseTransformPoint(combat.GetActiveAdsSightWorldPosition());
+            Assert.That(Mathf.Abs(ironSight.x), Is.LessThan(0.004f), $"IronSight ADS X drift too large: {ironSight.x:F5}m");
+            Assert.That(Mathf.Abs(ironSight.y), Is.LessThan(0.004f), $"IronSight ADS Y drift too large: {ironSight.y:F5}m");
+            combat.SetAimDownSightsInput(false);
+
+            // 5) Wear/Dirt MaterialPropertyBlock check (zero sharedMaterial cloning)
+            Renderer carbineRenderer = combat.ActiveFirearmViewModel.GetComponentInChildren<MeshRenderer>(includeInactive: true);
+            Assert.That(carbineRenderer, Is.Not.Null);
+            Material originalSharedMat = carbineRenderer.sharedMaterial;
+            combat.SetActiveWeaponWearAndDirt(0.72f, 0.38f);
+            Assert.That(ReferenceEquals(carbineRenderer.sharedMaterial, originalSharedMat), Is.True, "MPB wear must NEVER clone sharedMaterial.");
+            var mpbCheck = new MaterialPropertyBlock();
+            carbineRenderer.GetPropertyBlock(mpbCheck);
+            Assert.That(mpbCheck.GetFloat("_WearAmount"), Is.EqualTo(0.72f).Within(0.001f));
+            Assert.That(mpbCheck.GetFloat("_DirtAmount"), Is.EqualTo(0.38f).Within(0.001f));
+
+            // 6) v2 FireAxe keeps FP_Viktor_Arms visible; v1 Pistol/Crowbar hide FP_Viktor_Arms (zero double arms)
+            combat.EquipWeaponsAndAttachments("melee_fire_axe", "gun_carbine_556", WeaponAttachmentFlags.None, 30, switchToFirearm: false);
+            yield return null;
+            Assert.That(combat.FpArmsController.IsArmsVisible, Is.True, "FP_Viktor_Arms must be visible on v2 melee_fire_axe.");
+            AssertAllLocalRenderersShadowOff(combat.gameObject, "Phase1_FireAxe");
+
+            combat.EquipWeaponsAndAttachments("melee_crowbar", "gun_pistol_9mm", WeaponAttachmentFlags.None, 24, switchToFirearm: true);
+            yield return null;
+            Assert.That(combat.FpArmsController.IsArmsVisible, Is.False, "FP_Viktor_Arms must auto-hide on legacy v1 gun_pistol_9mm.");
+        }
+
         private static void AssertAllLocalRenderersShadowOff(GameObject playerRig, string label)
         {
             Renderer[] renderers = playerRig.GetComponentsInChildren<Renderer>(includeInactive: true);

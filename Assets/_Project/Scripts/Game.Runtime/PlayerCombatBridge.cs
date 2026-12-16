@@ -184,6 +184,18 @@ namespace ZSE.Game.Runtime
             {
                 _weaponPivotBaseLocalPos = _weaponPivot.localPosition;
                 _weaponPivotBaseLocalRot = _weaponPivot.localRotation;
+
+                // Auto-resolve legacy static placeholder models on WeaponPivot so they never linger beside dynamic v2 viewmodels
+                if (_meleeWeaponModel == null)
+                {
+                    Transform legacyMelee = FindDescendantByName(_weaponPivot, "MeleeModel_Crowbar");
+                    if (legacyMelee != null) _meleeWeaponModel = legacyMelee.gameObject;
+                }
+                if (_firearmWeaponModel == null)
+                {
+                    Transform legacyFirearm = FindDescendantByName(_weaponPivot, "FirearmModel_Pistol");
+                    if (legacyFirearm != null) _firearmWeaponModel = legacyFirearm.gameObject;
+                }
             }
 
             if (_muzzleFlashObject != null)
@@ -955,9 +967,31 @@ namespace ZSE.Game.Runtime
 
             SyncMeleeVisualModel();
             SyncFirearmVisualModelAndAttachments();
+            HideLegacyPlaceholderChildren();
             SyncFpArmsAndWear();
             DisableViewmodelShadowCasting();
             WeaponStateChanged?.Invoke();
+        }
+
+        private void HideLegacyPlaceholderChildren()
+        {
+            if (_weaponPivot == null || (_dynamicMeleeInstance == null && _dynamicFirearmInstance == null))
+            {
+                return;
+            }
+
+            Transform searchRoot = _weaponPivot.parent != null ? _weaponPivot.parent : _weaponPivot;
+            Transform[] nodes = searchRoot.GetComponentsInChildren<Transform>(includeInactive: false);
+            for (int i = 0; i < nodes.Length; i++)
+            {
+                Transform t = nodes[i];
+                if (t == null) continue;
+                if (t.name.StartsWith("MeleeModel_", StringComparison.OrdinalIgnoreCase) ||
+                    t.name.StartsWith("FirearmModel_", StringComparison.OrdinalIgnoreCase))
+                {
+                    t.gameObject.SetActive(false);
+                }
+            }
         }
 
         public void SetActiveWeaponWearAndDirt(float wearAmount01, float dirtAmount01)
@@ -1059,6 +1093,7 @@ namespace ZSE.Game.Runtime
                 GameObject prefab = ResolveWeaponPrefab(meleeId);
                 if (_dynamicMeleeInstance != null)
                 {
+                    _dynamicMeleeInstance.SetActive(false);
                     DestroyRuntimeObject(_dynamicMeleeInstance);
                     _dynamicMeleeInstance = null;
                 }
@@ -1102,6 +1137,7 @@ namespace ZSE.Game.Runtime
                 ClearMountedAttachments();
                 if (_dynamicFirearmInstance != null)
                 {
+                    _dynamicFirearmInstance.SetActive(false);
                     DestroyRuntimeObject(_dynamicFirearmInstance);
                     _dynamicFirearmInstance = null;
                 }
@@ -1197,6 +1233,7 @@ namespace ZSE.Game.Runtime
             {
                 if (kvp.Value != null)
                 {
+                    kvp.Value.SetActive(false);
                     DestroyRuntimeObject(kvp.Value);
                 }
             }

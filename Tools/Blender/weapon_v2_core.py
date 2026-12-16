@@ -165,100 +165,101 @@ def compute_world_bounds(objs):
 # ---------------------------------------------------------------------------
 
 ZONE_PRESETS = {
+    # All colors in Blender scene-linear space (matches T_WP_Carbine556 & T_UI_Icon_Carbine556 palette)
     "Zone_GunmetalSteel": {
-        "color": (0.19, 0.21, 0.24, 1.0),
-        "color_var": (0.26, 0.28, 0.32, 1.0),
-        "metallic": 0.86,
+        "color": (0.042, 0.048, 0.056, 1.0),
+        "color_var": (0.072, 0.080, 0.094, 1.0),
+        "metallic": 0.84,
         "roughness": 0.42,
         "noise_scale": 65.0,
         "bump_strength": 0.08,
     },
     "Zone_DarkSteel": {
-        "color": (0.11, 0.125, 0.145, 1.0),
-        "color_var": (0.17, 0.185, 0.21, 1.0),
-        "metallic": 0.82,
-        "roughness": 0.46,
+        "color": (0.016, 0.018, 0.022, 1.0),
+        "color_var": (0.030, 0.034, 0.040, 1.0),
+        "metallic": 0.66,
+        "roughness": 0.58,
         "noise_scale": 80.0,
         "bump_strength": 0.10,
     },
     "Zone_AnodizedAlu": {
-        "color": (0.13, 0.145, 0.165, 1.0),
-        "color_var": (0.19, 0.21, 0.24, 1.0),
-        "metallic": 0.72,
+        "color": (0.032, 0.036, 0.044, 1.0),
+        "color_var": (0.056, 0.064, 0.076, 1.0),
+        "metallic": 0.74,
         "roughness": 0.44,
         "noise_scale": 90.0,
         "bump_strength": 0.06,
     },
     "Zone_HonedSteel": {
-        "color": (0.58, 0.61, 0.65, 1.0),
-        "color_var": (0.72, 0.75, 0.78, 1.0),
+        "color": (0.32, 0.35, 0.39, 1.0),
+        "color_var": (0.48, 0.51, 0.55, 1.0),
         "metallic": 0.92,
-        "roughness": 0.28,
+        "roughness": 0.26,
         "noise_scale": 120.0,
         "bump_strength": 0.05,
     },
     "Zone_TacticalPolymer": {
-        "color": (0.09, 0.095, 0.108, 1.0),
-        "color_var": (0.13, 0.138, 0.152, 1.0),
+        "color": (0.018, 0.020, 0.024, 1.0),
+        "color_var": (0.032, 0.035, 0.042, 1.0),
         "metallic": 0.03,
         "roughness": 0.66,
         "noise_scale": 180.0,
         "bump_strength": 0.14,
     },
     "Zone_GripRubber": {
-        "color": (0.065, 0.068, 0.074, 1.0),
-        "color_var": (0.095, 0.100, 0.108, 1.0),
+        "color": (0.012, 0.013, 0.015, 1.0),
+        "color_var": (0.022, 0.024, 0.027, 1.0),
         "metallic": 0.0,
-        "roughness": 0.78,
+        "roughness": 0.80,
         "noise_scale": 240.0,
         "bump_strength": 0.18,
     },
     "Zone_FireAxeRed": {
-        "color": (0.38, 0.055, 0.042, 1.0),
-        "color_var": (0.52, 0.085, 0.062, 1.0),
-        "metallic": 0.24,
+        "color": (0.28, 0.018, 0.014, 1.0),
+        "color_var": (0.42, 0.032, 0.022, 1.0),
+        "metallic": 0.20,
         "roughness": 0.46,
         "noise_scale": 48.0,
         "bump_strength": 0.10,
     },
     "Zone_HickoryWood": {
-        "color": (0.34, 0.20, 0.10, 1.0),
-        "color_var": (0.48, 0.30, 0.16, 1.0),
+        "color": (0.16, 0.065, 0.022, 1.0),
+        "color_var": (0.28, 0.135, 0.052, 1.0),
         "metallic": 0.0,
-        "roughness": 0.66,
+        "roughness": 0.64,
         "noise_scale": 18.0,
         "wood_stretch": (1.0, 1.0, 12.0),
         "bump_strength": 0.14,
     },
     "Zone_AccentRed": {
-        "color": (0.52, 0.09, 0.07, 1.0),
-        "color_var": (0.62, 0.12, 0.09, 1.0),
+        "color": (0.36, 0.024, 0.018, 1.0),
+        "color_var": (0.48, 0.038, 0.026, 1.0),
         "metallic": 0.12,
-        "roughness": 0.50,
+        "roughness": 0.48,
         "noise_scale": 90.0,
         "bump_strength": 0.05,
     },
     "Zone_Brass": {
-        "color": (0.58, 0.43, 0.16, 1.0),
-        "color_var": (0.70, 0.54, 0.22, 1.0),
-        "metallic": 0.85,
-        "roughness": 0.36,
+        "color": (0.34, 0.20, 0.045, 1.0),
+        "color_var": (0.48, 0.30, 0.080, 1.0),
+        "metallic": 0.86,
+        "roughness": 0.34,
         "noise_scale": 100.0,
         "bump_strength": 0.04,
     },
     "Zone_LampLens": {
-        "color": (0.94, 0.88, 0.74, 1.0),
-        "color_var": (1.0, 0.95, 0.82, 1.0),
+        "color": (0.85, 0.76, 0.56, 1.0),
+        "color_var": (0.98, 0.90, 0.70, 1.0),
         "metallic": 0.10,
-        "roughness": 0.14,
+        "roughness": 0.12,
         "noise_scale": 40.0,
         "bump_strength": 0.0,
         "emission": (1.0, 0.91, 0.72, 1.0),
         "emission_strength": 1.6,
     },
     "Zone_BoreDark": {
-        "color": (0.015, 0.018, 0.022, 1.0),
-        "color_var": (0.025, 0.028, 0.032, 1.0),
+        "color": (0.005, 0.006, 0.008, 1.0),
+        "color_var": (0.010, 0.012, 0.015, 1.0),
         "metallic": 0.40,
         "roughness": 0.85,
         "noise_scale": 50.0,
@@ -297,9 +298,9 @@ def get_or_create_zone_material(zone_name):
 
     mix_col = nt.nodes.new("ShaderNodeMix")
     mix_col.data_type = "RGBA"
-    mix_col.inputs["A"].default_value = preset["color"]
-    mix_col.inputs["B"].default_value = preset["color_var"]
-    nt.links.new(noise.outputs["Fac"], mix_col.inputs["Factor"])
+    mix_col.inputs[6].default_value = preset["color"]
+    mix_col.inputs[7].default_value = preset["color_var"]
+    nt.links.new(noise.outputs["Fac"], mix_col.inputs[0])
 
     # Subtle edge highlight via Pointiness for clean-gritty readability
     geom = nt.nodes.new("ShaderNodeNewGeometry")
@@ -312,16 +313,16 @@ def get_or_create_zone_material(zone_name):
 
     wear_mix = nt.nodes.new("ShaderNodeMix")
     wear_mix.data_type = "RGBA"
-    wear_mix.inputs["B"].default_value = (0.48, 0.50, 0.54, 1.0) if preset["metallic"] > 0.2 else (0.26, 0.25, 0.23, 1.0)
-    nt.links.new(mix_col.outputs["Result"], wear_mix.inputs["A"])
+    wear_mix.inputs[7].default_value = (0.24, 0.26, 0.30, 1.0) if preset["metallic"] > 0.2 else (0.10, 0.095, 0.09, 1.0)
+    nt.links.new(mix_col.outputs[2], wear_mix.inputs[6])
 
     wear_scale = nt.nodes.new("ShaderNodeMath")
     wear_scale.operation = "MULTIPLY"
     wear_scale.inputs[1].default_value = 0.22 if preset["metallic"] > 0.2 else 0.12
     nt.links.new(ramp.outputs["Color"], wear_scale.inputs[0])
-    nt.links.new(wear_scale.outputs["Value"], wear_mix.inputs["Factor"])
+    nt.links.new(wear_scale.outputs["Value"], wear_mix.inputs[0])
 
-    nt.links.new(wear_mix.outputs["Result"], bsdf.inputs["Base Color"])
+    nt.links.new(wear_mix.outputs[2], bsdf.inputs["Base Color"])
     bsdf.inputs["Metallic"].default_value = preset["metallic"]
 
     # Subtle roughness breakup
@@ -406,7 +407,7 @@ def make_hs_box(name, size, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.003, segments=
     return obj
 
 
-def make_hs_cylinder(name, r1, r2, depth, segments=20, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.0012, mat="Zone_GunmetalSteel"):
+def make_hs_cylinder(name, r1, r2, depth, segments=16, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.0012, bevel_segments=1, mat="Zone_GunmetalSteel"):
     """Beveled hard-surface cylinder/cone with explicit profile=0.5 on end rims."""
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segments, radius1=r1, radius2=r2, depth=depth)
@@ -417,7 +418,7 @@ def make_hs_cylinder(name, r1, r2, depth, segments=20, loc=(0, 0, 0), rot=(0, 0,
                 bm,
                 geom=rim_edges,
                 offset=bevel,
-                segments=2,
+                segments=bevel_segments,
                 profile=0.5,
                 affect="EDGES",
                 clamp_overlap=True,
@@ -451,8 +452,10 @@ def make_lofted_profile(name, rings, closed_ends=True, mat="Zone_HickoryWood", e
             jn = (j + 1) % n_seg
             bm.faces.new((r0[j], r0[jn], r1[jn], r1[j]))
     if closed_ends:
-        bm.faces.new(list(reversed(v_rings[0])))
-        bm.faces.new(list(v_rings[-1]))
+        cap0 = bm.faces.new(list(reversed(v_rings[0])))
+        cap1 = bm.faces.new(list(v_rings[-1]))
+        bmesh.ops.triangulate(bm, faces=[cap0, cap1])
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     if end_bevel > 0.0:
         sharp = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(55.0)]
@@ -466,6 +469,10 @@ def make_lofted_profile(name, rings, closed_ends=True, mat="Zone_HickoryWood", e
                 affect="EDGES",
                 clamp_overlap=True,
             )
+    ngons = [f for f in bm.faces if len(f.verts) > 4]
+    if ngons:
+        bmesh.ops.triangulate(bm, faces=ngons)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges)
     mesh = bpy.data.meshes.new(name + "_Mesh")
     bm.to_mesh(mesh)
     bm.free()
@@ -480,13 +487,13 @@ def make_picatinny_clamp(prefix, length_y=0.042, z_base=0.0, width_x=0.025, mat_
     """Authentic Picatinny rail clamp base with side locking bar and knurled cross-bolt nut."""
     parts = [
         # Main dovetail clamp saddle straddling the rail at Z=z_base
-        make_hs_box(f"{prefix}_ClampBody", (width_x, length_y, 0.0095), (0.0, 0.0, z_base + 0.0048), bevel=0.0014, segments=2, mat=mat_body),
+        make_hs_box(f"{prefix}_ClampBody", (width_x, length_y, 0.0095), (0.0, 0.0, z_base + 0.0048), bevel=0.0014, segments=1, mat=mat_body),
         # Lower jaw rails hugging Picatinny undercut
         make_hs_box(f"{prefix}_JawL", (0.0048, length_y * 0.92, 0.0055), (width_x * 0.45, 0.0, z_base + 0.0015), bevel=0.0008, segments=1, mat=mat_body),
         make_hs_box(f"{prefix}_JawR", (0.0048, length_y * 0.92, 0.0055), (-width_x * 0.45, 0.0, z_base + 0.0015), bevel=0.0008, segments=1, mat=mat_body),
         # Locking plate + hex/knurled thumb nut on left side (+X in Blender = -X Unity left)
         make_hs_box(f"{prefix}_ClampPlate", (0.004, length_y * 0.72, 0.0085), (width_x * 0.52, 0.0, z_base + 0.0045), bevel=0.0008, segments=1, mat=mat_bolt),
-        make_hs_cylinder(f"{prefix}_ThumbNut", 0.0052, 0.0052, 0.0065, 14, (width_x * 0.58, 0.0, z_base + 0.0045), (0.0, math.pi * 0.5, 0.0), bevel=0.0008, mat=mat_bolt),
+        make_hs_cylinder(f"{prefix}_ThumbNut", 0.0052, 0.0052, 0.0065, 12, (width_x * 0.58, 0.0, z_base + 0.0045), (0.0, math.pi * 0.5, 0.0), bevel=0.0008, mat=mat_bolt),
     ]
     return parts
 
@@ -759,10 +766,10 @@ def _create_preview_char_mat(name, tex_dir, prefix, base_tint=(1, 1, 1, 1), roug
             mx = nt.nodes.new("ShaderNodeMix")
             mx.data_type = "RGBA"
             mx.blend_type = "MULTIPLY"
-            mx.inputs["Factor"].default_value = 1.0
-            mx.inputs["B"].default_value = base_tint
-            nt.links.new(t_alb.outputs["Color"], mx.inputs["A"])
-            nt.links.new(mx.outputs["Result"], bsdf.inputs["Base Color"])
+            mx.inputs[0].default_value = 1.0
+            mx.inputs[7].default_value = base_tint
+            nt.links.new(t_alb.outputs["Color"], mx.inputs[6])
+            nt.links.new(mx.outputs[2], bsdf.inputs["Base Color"])
         else:
             nt.links.new(t_alb.outputs["Color"], bsdf.inputs["Base Color"])
         if norm_p and os.path.exists(norm_p):
@@ -782,7 +789,7 @@ def _create_preview_char_mat(name, tex_dir, prefix, base_tint=(1, 1, 1, 1), roug
 # ---------------------------------------------------------------------------
 
 def _import_cc0_file(abs_path):
-    """Imports a CC0 3D asset (.glb/.gltf/.obj/model) without hardcoded export strings."""
+    """Imports a CC0 3D asset (.glb/.gltf/.obj/model), baking parent transforms before cleanup."""
     ext = os.path.splitext(abs_path)[1].lower().lstrip(".")
     before = set(bpy.data.objects)
     if ext in ("glb", "gltf"):
@@ -791,8 +798,16 @@ def _import_cc0_file(abs_path):
         bpy.ops.wm.obj_import(filepath=abs_path)
     else:
         getattr(bpy.ops.import_scene, ext)(filepath=abs_path)
+    bpy.context.view_layer.update()
     imported = [o for o in bpy.data.objects if o not in before]
     meshes = [o for o in imported if o.type == "MESH"]
+    # CRITICAL: bake full world transform (including any FBX/GLB parent empty rotation/scale) BEFORE unparenting!
+    for o in meshes:
+        mw = o.matrix_world.copy()
+        o.parent = None
+        o.matrix_world = Matrix.Identity(4)
+        o.data.transform(mw)
+        o.data.update()
     for o in imported:
         if o.type != "MESH":
             bpy.data.objects.remove(o, do_unlink=True)
@@ -923,17 +938,18 @@ def build_cc0_carbine_556(weapon_entry, repo_root=REPO_ROOT):
             v.co.z = (v.co.z - origin_z) * scale_f
         o.data.update()
 
-    # Keep Rear Sight ('Sight') compact/low-profile (slightly folded back) so RedDot Optic has 100% clear view!
+    # Lower rear sight assembly ('Sight' + 'Sight_2') slightly into low-profile backup stance
+    # so WP_Mod_RedDot sits cleanly above it with unobstructed Lower-1/3 co-witness!
     rear_sight = by_name.get("sight")
-    front_sight = by_name.get("sight_2")
-    if rear_sight:
-        rs_mn, rs_mx = compute_world_bounds(rear_sight)
-        # Keep rear sight tidy and slightly lower (~65% height above rail base) for clean Lower-1/3 co-witness
-        rs_base_z = rs_mn.z
-        for v in rear_sight.data.vertices:
-            if v.co.z > rs_base_z + 0.008:
-                v.co.z = rs_base_z + 0.008 + (v.co.z - (rs_base_z + 0.008)) * 0.62
-        rear_sight.data.update()
+    rear_sight_2 = by_name.get("sight_2")
+    for rs_obj in (rear_sight, rear_sight_2):
+        if rs_obj:
+            rs_mn, _ = compute_world_bounds(rs_obj)
+            rs_base_z = rs_mn.z
+            for v in rs_obj.data.vertices:
+                if v.co.z > rs_base_z + 0.006:
+                    v.co.z = rs_base_z + 0.006 + (v.co.z - (rs_base_z + 0.006)) * 0.55
+            rs_obj.data.update()
 
     # Measure exact feature bounds AFTER normalization for millimeter-accurate anchors!
     all_mn, all_mx = compute_world_bounds(meshes)
@@ -957,12 +973,8 @@ def build_cc0_carbine_556(weapon_entry, repo_root=REPO_ROOT):
     muzzle_verts = [v.co for v in (barrel_obj or base_obj).data.vertices if v.co.y < all_mn.y + 0.025]
     muzzle_z = (sum(p.z for p in muzzle_verts) / len(muzzle_verts)) if muzzle_verts else (top_rail_z - 0.036)
 
-    # Iron sight height: align between rear sight aperture and front sight post tip
-    if front_sight:
-        fs_mn, fs_mx = compute_world_bounds(front_sight)
-        iron_sight_z = fs_mx.z - 0.005
-    else:
-        iron_sight_z = top_rail_z + 0.018
+    # Iron sight height: align cleanly with the M4A1 front sight post apex on Barrel
+    iron_sight_z = (b_mx.z - 0.006) if barrel_obj else (top_rail_z + 0.024)
 
     # Handguard / bottom rail center Y (between receiver front and gas block)
     rail_y = base_mn.y - 0.105
@@ -974,18 +986,18 @@ def build_cc0_carbine_556(weapon_entry, repo_root=REPO_ROOT):
     grip_r_y = trig_mx.y + 0.032
     grip_r_z = trig_mn.z - 0.038
 
-    # Left-hand support grip center on forend handguard
-    grip_l_y = base_mn.y - 0.095
-    grip_l_z = rail_z - 0.004
+    # Left-hand support grip center underneath forend handguard
+    grip_l_y = base_mn.y - 0.105
+    grip_l_z = rail_z - 0.014
 
     # All anchors in Blender space (muzzle along -Y -> Unity +Z, +Z -> Unity +Y, +X -> Unity -X!)
     anchors = {
         "Anchor_Grip_R": ((0.0, grip_r_y, grip_r_z), (0.0, 0.0, 0.0)),
-        "Anchor_Grip_L": ((0.012, grip_l_y, grip_l_z), (0.0, 0.0, 0.0)),
+        "Anchor_Grip_L": ((0.005, grip_l_y, grip_l_z), (0.0, 0.0, 0.0)),
         "Anchor_Muzzle": ((0.0, all_mn.y, muzzle_z), (0.0, 0.0, 0.0)),
         "Anchor_Optic": ((0.0, 0.5 * (base_mn.y + base_mx.y) - 0.012, top_rail_z), (0.0, 0.0, 0.0)),
         "Anchor_IronSight": ((0.0, base_mx.y - 0.035, iron_sight_z), (0.0, 0.0, 0.0)),
-        "Anchor_Mag": ((0.0, 0.5 * (mag_mn.y + mag_mx.y), mag_mn.z + 0.015), (0.0, 0.0, 0.0)),
+        "Anchor_Mag": ((0.0, 0.5 * (mag_mn.y + mag_mx.y) + 0.008, 0.5 * (mag_mn.z + mag_mx.z) + 0.035), (0.0, 0.0, 0.0)),
         "Anchor_Rail": ((0.0, rail_y, rail_z), (0.0, 0.0, 0.0)),
         "Anchor_Eject": ((-0.020, 0.5 * (ej_mn.y + ej_mx.y), 0.5 * (ej_mn.z + ej_mx.z)), (0.0, 0.0, 0.0)),
     }
@@ -1067,9 +1079,11 @@ def build_fire_axe(weapon_entry):
         return ring, cy
 
     for z in z_samples:
-        r, _ = haft_profile(z)
+        r, cy = haft_profile(z)
         if z <= 0.115:
-            grip_rings.append(r)
+            # Rubber grip sleeve sits +1.4mm outside hickory haft to prevent any coplanar z-fighting!
+            ctr = Vector((0.0, cy, z))
+            grip_rings.append([ctr + (p - ctr) * 1.08 for p in r])
         if z >= 0.040:
             wood_rings.append(r)
 
@@ -1216,10 +1230,10 @@ def build_mod_suppressor(att_entry):
     rx = math.pi * 0.5  # align cylinder Z axis to Blender Y axis
 
     # QD mounting collar & locking ratchet teeth
-    parts.append(make_hs_cylinder("Sup_QDCollar", 0.0145, 0.0165, 0.018, 20, (0, -0.009, 0), (rx, 0, 0), bevel=0.001, mat="Zone_GunmetalSteel"))
-    parts.append(make_hs_cylinder("Sup_QDRing", 0.0182, 0.0182, 0.010, 20, (0, -0.022, 0), (rx, 0, 0), bevel=0.001, mat="Zone_DarkSteel"))
-    for i in range(10):
-        ang = 2.0 * math.pi * i / 10
+    parts.append(make_hs_cylinder("Sup_QDCollar", 0.0145, 0.0165, 0.018, 16, (0, -0.009, 0), (rx, 0, 0), bevel=0.001, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("Sup_QDRing", 0.0182, 0.0182, 0.010, 16, (0, -0.022, 0), (rx, 0, 0), bevel=0.001, mat="Zone_DarkSteel"))
+    for i in range(6):
+        ang = 2.0 * math.pi * i / 6
         parts.append(make_hs_box(
             f"Sup_QDTooth_{i}",
             (0.0032, 0.009, 0.0032),
@@ -1229,13 +1243,13 @@ def build_mod_suppressor(att_entry):
         ))
 
     # Main suppressor tube with welded baffle seam rings
-    parts.append(make_hs_cylinder("Sup_MainTube", 0.0185, 0.0185, 0.132, 24, (0, -0.092, 0), (rx, 0, 0), bevel=0.0012, mat="Zone_DarkSteel"))
-    for idx, y_ring in enumerate((-0.044, -0.072, -0.100, -0.128, -0.148)):
-        parts.append(make_hs_cylinder(f"Sup_WeldRing_{idx}", 0.0193, 0.0193, 0.0055, 24, (0, y_ring, 0), (rx, 0, 0), bevel=0.0008, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("Sup_MainTube", 0.0185, 0.0185, 0.132, 18, (0, -0.092, 0), (rx, 0, 0), bevel=0.0012, mat="Zone_DarkSteel"))
+    for idx, y_ring in enumerate((-0.044, -0.088, -0.136)):
+        parts.append(make_hs_cylinder(f"Sup_WeldRing_{idx}", 0.0193, 0.0193, 0.0055, 18, (0, y_ring, 0), (rx, 0, 0), bevel=0.0008, mat="Zone_GunmetalSteel"))
 
     # Longitudinal heat-dissipation flutes along mid-section
-    for i in range(8):
-        ang = 2.0 * math.pi * i / 8
+    for i in range(6):
+        ang = 2.0 * math.pi * i / 6
         parts.append(make_hs_box(
             f"Sup_Flute_{i}",
             (0.0030, 0.076, 0.0022),
@@ -1244,9 +1258,9 @@ def build_mod_suppressor(att_entry):
             bevel=0.0005, segments=1, mat="Zone_TacticalPolymer",
         ))
 
-    # Tapered front flash-hider endcap + chamfered dark bore recess
-    parts.append(make_hs_cylinder("Sup_Endcap", 0.0142, 0.0185, 0.014, 24, (0, -0.163, 0), (rx, 0, 0), bevel=0.0012, mat="Zone_GunmetalSteel"))
-    parts.append(make_hs_cylinder("Sup_Bore", 0.0068, 0.0068, 0.008, 16, (0, -0.168, 0), (rx, 0, 0), bevel=0.0004, mat="Zone_BoreDark"))
+    # Tapered front flash-hider endcap + chamfered dark bore recess (matte dark steel so night flashlight never blows it out)
+    parts.append(make_hs_cylinder("Sup_Endcap", 0.0142, 0.0185, 0.014, 18, (0, -0.163, 0), (rx, 0, 0), bevel=0.0012, mat="Zone_DarkSteel"))
+    parts.append(make_hs_cylinder("Sup_Bore", 0.0068, 0.0068, 0.008, 12, (0, -0.168, 0), (rx, 0, 0), bevel=0.0, mat="Zone_BoreDark"))
 
     obj = join_mesh_objects(parts, att_entry["fbxName"])
     bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
@@ -1391,11 +1405,28 @@ def build_mod_red_dot(att_entry):
         get_or_create_special_material(
             "Mat_WP_ReflexReticle",
             (0.95, 0.14, 0.10, 1.0),
-            alpha=0.85,
+            alpha=0.0,
             emission=(1.0, 0.18, 0.12, 1.0),
             emission_strength=4.5,
         ),
     )
+    # Give Blender preview a crisp center dot alpha mask on Mat_WP_ReflexReticle (Unity uses ZSE/ReflexReticle SDF!)
+    rmat = reticle_obj.data.materials[0]
+    rnt = rmat.node_tree
+    rbsdf = rnt.nodes.get("Principled BSDF")
+    if rbsdf:
+        rtc = rnt.nodes.new("ShaderNodeTexCoord")
+        rmap = rnt.nodes.new("ShaderNodeMapping")
+        rmap.inputs["Location"].default_value = (-0.5, -0.5, 0.0)
+        rnt.links.new(rtc.outputs["UV"], rmap.inputs["Vector"])
+        rlen = rnt.nodes.new("ShaderNodeVectorMath")
+        rlen.operation = "LENGTH"
+        rnt.links.new(rmap.outputs["Vector"], rlen.inputs[0])
+        rlt = rnt.nodes.new("ShaderNodeMath")
+        rlt.operation = "LESS_THAN"
+        rlt.inputs[1].default_value = 0.065
+        rnt.links.new(rlen.outputs["Value"], rlt.inputs[0])
+        rnt.links.new(rlt.outputs["Value"], rbsdf.inputs["Alpha"])
 
     anchors = {
         "Anchor_Reticle": ((0.0, -0.014, reticle_z), (0.0, 0.0, 0.0)),
@@ -1485,24 +1516,24 @@ def build_mod_tac_light(att_entry):
     parts.append(make_hs_box("TacLight_Neck", (0.018, 0.036, 0.009), (0.0, 0.0, -0.011), bevel=0.0012, segments=1, mat="Zone_AnodizedAlu"))
 
     # Main knurled aluminum flashlight tube
-    parts.append(make_hs_cylinder("TacLight_Body", 0.0120, 0.0120, 0.068, 20, (0.0, -0.006, cz), (rx, 0, 0), bevel=0.0010, mat="Zone_AnodizedAlu"))
+    parts.append(make_hs_cylinder("TacLight_Body", 0.0120, 0.0120, 0.068, 16, (0.0, -0.006, cz), (rx, 0, 0), bevel=0.0010, mat="Zone_AnodizedAlu"))
     # Knurled grip sleeve rings
-    for idx in range(4):
-        parts.append(make_hs_cylinder(f"TacLight_Knurl_{idx}", 0.0128, 0.0128, 0.0045, 20, (0.0, 0.010 - idx * 0.010, cz), (rx, 0, 0), bevel=0.0006, mat="Zone_DarkSteel"))
+    for idx in range(3):
+        parts.append(make_hs_cylinder(f"TacLight_Knurl_{idx}", 0.0128, 0.0128, 0.0045, 16, (0.0, 0.008 - idx * 0.012, cz), (rx, 0, 0), bevel=0.0006, mat="Zone_DarkSteel"))
 
     # Rear tailcap switch + pressure shroud
-    parts.append(make_hs_cylinder("TacLight_Tailcap", 0.0118, 0.0108, 0.014, 18, (0.0, 0.034, cz), (rx, 0, 0), bevel=0.0010, mat="Zone_GunmetalSteel"))
-    parts.append(make_hs_cylinder("TacLight_Button", 0.0068, 0.0068, 0.005, 14, (0.0, 0.042, cz), (rx, 0, 0), bevel=0.0008, mat="Zone_GripRubber"))
+    parts.append(make_hs_cylinder("TacLight_Tailcap", 0.0118, 0.0108, 0.014, 14, (0.0, 0.034, cz), (rx, 0, 0), bevel=0.0010, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("TacLight_Button", 0.0068, 0.0068, 0.005, 12, (0.0, 0.042, cz), (rx, 0, 0), bevel=0.0008, mat="Zone_GripRubber"))
 
     # Flared head housing + heat-sink cooling fins
-    parts.append(make_hs_cylinder("TacLight_HeadFlare", 0.0154, 0.0126, 0.016, 22, (0.0, -0.046, cz), (rx, 0, 0), bevel=0.0010, mat="Zone_AnodizedAlu"))
-    for idx in range(3):
-        parts.append(make_hs_cylinder(f"TacLight_Fin_{idx}", 0.0162, 0.0162, 0.0032, 22, (0.0, -0.042 - idx * 0.0065, cz), (rx, 0, 0), bevel=0.0005, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("TacLight_HeadFlare", 0.0154, 0.0126, 0.016, 16, (0.0, -0.046, cz), (rx, 0, 0), bevel=0.0010, mat="Zone_AnodizedAlu"))
+    for idx in range(2):
+        parts.append(make_hs_cylinder(f"TacLight_Fin_{idx}", 0.0162, 0.0162, 0.0032, 16, (0.0, -0.043 - idx * 0.008, cz), (rx, 0, 0), bevel=0.0005, mat="Zone_GunmetalSteel"))
 
-    # Front bezel collar + 6 tactical strike crenellations
-    parts.append(make_hs_cylinder("TacLight_Bezel", 0.0156, 0.0156, 0.014, 22, (0.0, -0.060, cz), (rx, 0, 0), bevel=0.0010, mat="Zone_GunmetalSteel"))
-    for i in range(6):
-        ang = 2.0 * math.pi * i / 6
+    # Front bezel collar + 4 tactical strike crenellations
+    parts.append(make_hs_cylinder("TacLight_Bezel", 0.0156, 0.0156, 0.014, 16, (0.0, -0.060, cz), (rx, 0, 0), bevel=0.0010, mat="Zone_GunmetalSteel"))
+    for i in range(4):
+        ang = 2.0 * math.pi * i / 4 + math.pi * 0.25
         parts.append(make_hs_box(
             f"TacLight_Cren_{i}",
             (0.0046, 0.0050, 0.0032),
@@ -1512,7 +1543,7 @@ def build_mod_tac_light(att_entry):
         ))
 
     # Recessed reflector glass lens (emissive warm tint, ZERO Unity Lights!)
-    parts.append(make_hs_cylinder("TacLight_Lens", 0.0124, 0.0124, 0.003, 20, (0.0, -0.064, cz), (rx, 0, 0), bevel=0.0004, mat="Zone_LampLens"))
+    parts.append(make_hs_cylinder("TacLight_Lens", 0.0124, 0.0124, 0.003, 14, (0.0, -0.064, cz), (rx, 0, 0), bevel=0.0, mat="Zone_LampLens"))
 
     obj = join_mesh_objects(parts, att_entry["fbxName"])
     bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)

@@ -30,6 +30,17 @@ import weapon_v2_core as core
 import weapon_v2_baker as baker
 import weapon_v2_preview as preview
 
+# Explicit Single-Owner FBX manifest for Phase 1 Pilot (verified by test_worldgen.py)
+OWNED_V2_FBX_FILES = (
+    "FP_Viktor_Arms.fbx",
+    "WP_Carbine556.fbx",
+    "WP_FireAxe.fbx",
+    "WP_Mod_Suppressor.fbx",
+    "WP_Mod_RedDot.fbx",
+    "WP_Mod_ExtMag.fbx",
+    "WP_Mod_TacLight.fbx",
+)
+
 
 def _export_rigid_fbx(objs, filepath):
     os.makedirs(os.path.dirname(filepath), exist_ok=True)

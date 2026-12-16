@@ -80,9 +80,57 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -3637818112382313270, guid: 1e5eb0eb12701d4458987e49069027f6, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.00000004371139
+      objectReference: {fileID: 0}
+    - target: {fileID: -3637818112382313270, guid: 1e5eb0eb12701d4458987e49069027f6, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -3637818112382313270, guid: 1e5eb0eb12701d4458987e49069027f6, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 209824071386445917, guid: 1e5eb0eb12701d4458987e49069027f6, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.00000004371139
+      objectReference: {fileID: 0}
+    - target: {fileID: 209824071386445917, guid: 1e5eb0eb12701d4458987e49069027f6, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 209824071386445917, guid: 1e5eb0eb12701d4458987e49069027f6, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 1e5eb0eb12701d4458987e49069027f6, type: 3}
       propertyPath: m_Name
       value: WP_Shotgun12g_World_Model
+      objectReference: {fileID: 0}
+    - target: {fileID: 4039148656625920977, guid: 1e5eb0eb12701d4458987e49069027f6, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.00000004371139
+      objectReference: {fileID: 0}
+    - target: {fileID: 4039148656625920977, guid: 1e5eb0eb12701d4458987e49069027f6, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4039148656625920977, guid: 1e5eb0eb12701d4458987e49069027f6, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5417793610533154940, guid: 1e5eb0eb12701d4458987e49069027f6, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.00000004371139
+      objectReference: {fileID: 0}
+    - target: {fileID: 5417793610533154940, guid: 1e5eb0eb12701d4458987e49069027f6, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5417793610533154940, guid: 1e5eb0eb12701d4458987e49069027f6, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
