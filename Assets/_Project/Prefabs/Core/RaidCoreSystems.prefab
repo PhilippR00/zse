@@ -55,14 +55,15 @@ MonoBehaviour:
   _infectionConfigJson: {fileID: 4900000, guid: b7ad3b0ec771d514a832842966ea950b, type: 3}
   _extractionConfigJson: {fileID: 4900000, guid: 3a994e5354bac1c42afec4875b51a49c, type: 3}
   _atmosphereConfigJson: {fileID: 4900000, guid: b8793de495bf04e44a6277d9690b0696, type: 3}
+  _survivalConfigJson: {fileID: 4900000, guid: 5a20921ca402828499e15e2e8914b617, type: 3}
+  _crewAndSkillsConfigJson: {fileID: 4900000, guid: 49697e996a430c7439562419f26d8795, type: 3}
   _hubOverlay: {fileID: 6497648629914784959}
   _raidHud: {fileID: 7048325118285128919}
+  _inventoryOverlay: {fileID: 0}
   _playerController: {fileID: 0}
   _combatBridge: {fileID: 0}
-  _bootstrapHud: {fileID: 0}
   _atmosphereController: {fileID: 6122778651417276703}
   _proceduralAudio: {fileID: 5318846855955962865}
-  _hubDioramaRoot: {fileID: 0}
   _raidCameraRig: {fileID: 0}
   _raidSpawnPosition: {x: 0, y: 1, z: -22}
   _hubTreatmentCostCredits: 200
@@ -111,6 +112,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.RaidAuthorityNetworkState
   ShowTopMostFoldoutHeaderGroup: 1
   _coordinator: {fileID: 4442965548954244049}
+  _remoteSurvivorAvatarTemplate: {fileID: 0}
+  _remoteSurvivorAnimatorController: {fileID: 0}
 --- !u!114 &6122778651417276703
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -131,7 +134,6 @@ MonoBehaviour:
   _loudExfilAlarmLight: {fileID: 0}
   _quietExfilBeaconLight: {fileID: 0}
   _skyboxMaterial: {fileID: 2100000, guid: e48ae5f5dfdedab4581b289e03922373, type: 2}
-  _hubDioramaCameraAnchor: {fileID: 0}
 --- !u!114 &5318846855955962865
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -156,6 +158,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a08afd28d5ee3b641a79d5ff12174be0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.ZseCombatAndWorldVfx
+  _particleMaterialAsset: {fileID: 0}
 --- !u!1 &1809511293181961295
 GameObject:
   m_ObjectHideFlags: 0

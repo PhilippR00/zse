@@ -41,7 +41,7 @@ namespace ZSE.Game.Runtime
         private RaidAuthorityNetworkState _cachedNetAuth;
         private double _currentRaidElapsedSeconds;
         private int _currentRaidKills;
-        private ZombieEnemyController[] _zombies = Array.Empty<ZombieEnemyController>();
+        private readonly List<ZombieEnemyController> _zombies = new List<ZombieEnemyController>(64);
         private RaiderEnemyController[] _raiders = Array.Empty<RaiderEnemyController>();
         private LootContainerInteractable[] _lootContainers = Array.Empty<LootContainerInteractable>();
         private readonly List<LootContainerInteractable> _dynamicLootContainers = new List<LootContainerInteractable>();
@@ -1038,9 +1038,34 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        public void RegisterDynamicZombie(ZombieEnemyController zombie)
+        {
+            if (zombie != null && !_zombies.Contains(zombie))
+            {
+                _zombies.Add(zombie);
+            }
+        }
+
+        public void UnregisterDynamicZombie(ZombieEnemyController zombie)
+        {
+            if (zombie != null)
+            {
+                _zombies.Remove(zombie);
+            }
+        }
+
         public void RefreshSceneCaches()
         {
-            _zombies = FindObjectsByType<ZombieEnemyController>(FindObjectsInactive.Include);
+            _zombies.Clear();
+            ZombieEnemyController[] foundZombies = FindObjectsByType<ZombieEnemyController>(FindObjectsInactive.Include);
+            for (int i = 0; i < foundZombies.Length; i++)
+            {
+                if (foundZombies[i] != null)
+                {
+                    _zombies.Add(foundZombies[i]);
+                }
+            }
+
             _raiders = FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include);
             _lootContainers = FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include);
             _extractionZones = FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Include);
@@ -1057,9 +1082,13 @@ namespace ZSE.Game.Runtime
             }
             _dynamicLootContainers.Clear();
 
-            for (int i = 0; i < _zombies.Length; i++)
+            for (int i = _zombies.Count - 1; i >= 0; i--)
             {
-                if (_zombies[i] != null)
+                if (_zombies[i] == null)
+                {
+                    _zombies.RemoveAt(i);
+                }
+                else
                 {
                     _zombies[i].ResetForNewRaid();
                 }

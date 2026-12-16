@@ -511,6 +511,17 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private Material _runtimeTracerMaterial;
+
+        private void OnDestroy()
+        {
+            if (_runtimeTracerMaterial != null)
+            {
+                Destroy(_runtimeTracerMaterial);
+                _runtimeTracerMaterial = null;
+            }
+        }
+
         private void EnsureTracerRenderer()
         {
             if (_tracerLine != null)
@@ -529,7 +540,8 @@ namespace ZSE.Game.Runtime
             Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
             if (shader != null)
             {
-                _tracerLine.material = new Material(shader);
+                _runtimeTracerMaterial = new Material(shader);
+                _tracerLine.sharedMaterial = _runtimeTracerMaterial;
             }
         }
 
@@ -545,9 +557,9 @@ namespace ZSE.Game.Runtime
             _tracerLine.endWidth = width * 0.5f;
             _tracerLine.startColor = color;
             _tracerLine.endColor = color;
-            if (_tracerLine.material != null)
+            if (_runtimeTracerMaterial != null)
             {
-                _tracerLine.material.color = color;
+                _runtimeTracerMaterial.color = color;
             }
 
             _tracerLine.SetPosition(0, start);

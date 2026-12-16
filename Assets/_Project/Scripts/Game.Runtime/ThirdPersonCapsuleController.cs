@@ -162,9 +162,10 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            bool consumedClickForRelock = false;
             if (!_useSimulatedInput && !_inventoryOverlayOpen)
             {
-                HandleCursorLockAndMouseLook();
+                consumedClickForRelock = HandleCursorLockAndMouseLook();
             }
 
             Vector2 moveInput = _inventoryOverlayOpen
@@ -201,13 +202,13 @@ namespace ZSE.Game.Runtime
             velocity.y = _verticalVelocity;
             _characterController.Move(velocity * Time.deltaTime);
 
-            if (!_useSimulatedInput && !_inventoryOverlayOpen)
+            if (!_useSimulatedInput && !_inventoryOverlayOpen && !consumedClickForRelock)
             {
                 HandleCombatInputs();
             }
         }
 
-        private void HandleCursorLockAndMouseLook()
+        private bool HandleCursorLockAndMouseLook()
         {
             Keyboard kb = Keyboard.current;
             Mouse mouse = Mouse.current;
@@ -215,12 +216,12 @@ namespace ZSE.Game.Runtime
             if (kb != null && kb.escapeKey.wasPressedThisFrame)
             {
                 SetCursorLock(false);
-                return;
+                return false;
             }
 
             if (mouse == null)
             {
-                return;
+                return false;
             }
 
             // Re-lock cursor when player clicks in the game view while unlocked (except right-click drag also rotates)
@@ -238,9 +239,10 @@ namespace ZSE.Game.Runtime
                 if (mouse.leftButton.wasPressedThisFrame && IsPointerInsideGameView(mouse))
                 {
                     SetCursorLock(true);
+                    return true;
                 }
 
-                return;
+                return false;
             }
 
             Vector2 lookDelta = mouse.delta.ReadValue();
@@ -248,6 +250,8 @@ namespace ZSE.Game.Runtime
             {
                 ApplyLookDelta(lookDelta);
             }
+
+            return false;
         }
 
         private void HandleCombatInputs()

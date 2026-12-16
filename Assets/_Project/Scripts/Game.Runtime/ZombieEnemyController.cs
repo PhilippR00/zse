@@ -65,6 +65,12 @@ namespace ZSE.Game.Runtime
         {
             _enemyId = enemyId;
             _animPhase = _enemyId * 1.37f;
+            if (_state != null)
+            {
+                Vector3 pos = transform.position;
+                _spawnPosition = pos;
+                _state = new EnemyAgentState(_enemyId, _state.Config, new SimVector3(pos.x, pos.y, pos.z));
+            }
         }
         public EnemyAgentState State => _state;
         public NavMeshAgent NavAgent => _agent;

@@ -118,6 +118,8 @@ namespace ZSE.Game.Runtime
                 {
                     ctrl.ConfigureDynamicEnemyId(_enemyIdBase + i + 1);
                     _spawned.Add(ctrl);
+                    RaidGameCoordinator coord = ResolveCoordinator();
+                    coord?.RegisterDynamicZombie(ctrl);
                 }
             }
 
@@ -140,7 +142,7 @@ namespace ZSE.Game.Runtime
             }
 
             _isStreamingActive = active;
-            Transform container = transform.Find("DynamicEnemies");
+            Transform container = GetOrCreateSpawnContainer();
             if (container != null)
             {
                 container.gameObject.SetActive(active);
@@ -156,17 +158,19 @@ namespace ZSE.Game.Runtime
 
         public void ClearSpawned()
         {
+            RaidGameCoordinator coord = ResolveCoordinator();
             for (int i = 0; i < _spawned.Count; i++)
             {
                 if (_spawned[i] != null)
                 {
+                    coord?.UnregisterDynamicZombie(_spawned[i]);
                     Destroy(_spawned[i].gameObject);
                 }
             }
 
             _spawned.Clear();
 
-            Transform container = transform.Find("DynamicEnemies");
+            Transform container = _spawnContainer != null ? _spawnContainer : transform.Find("DynamicEnemies");
             if (container != null)
             {
                 for (int i = container.childCount - 1; i >= 0; i--)
@@ -176,17 +180,37 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private Transform _spawnContainer;
+        private RaidGameCoordinator _cachedCoordinator;
+
+        private RaidGameCoordinator ResolveCoordinator()
+        {
+            if (_cachedCoordinator == null)
+            {
+                _cachedCoordinator = FindAnyObjectByType<RaidGameCoordinator>();
+            }
+
+            return _cachedCoordinator;
+        }
+
         private Transform GetOrCreateSpawnContainer()
         {
+            if (_spawnContainer != null)
+            {
+                return _spawnContainer;
+            }
+
             Transform existing = transform.Find("DynamicEnemies");
             if (existing != null)
             {
-                return existing;
+                _spawnContainer = existing;
+                return _spawnContainer;
             }
 
             var go = new GameObject("DynamicEnemies");
             go.transform.SetParent(transform, false);
-            return go.transform;
+            _spawnContainer = go.transform;
+            return _spawnContainer;
         }
     }
 }

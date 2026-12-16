@@ -181,9 +181,10 @@ namespace ZSE.Game.Runtime
             if (_app != null)
             {
                 _app.StateChanged -= HandleAppStateChanged;
-                if (_app.CoopSession != null)
+                CoopSessionController existingCoop = _app.CoopSessionOrNull;
+                if (existingCoop != null)
                 {
-                    _app.CoopSession.LobbyChanged -= HandleCoopLobbyChanged;
+                    existingCoop.LobbyChanged -= HandleCoopLobbyChanged;
                 }
             }
 

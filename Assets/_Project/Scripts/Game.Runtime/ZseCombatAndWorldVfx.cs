@@ -9,19 +9,32 @@ namespace ZSE.Game.Runtime
     /// </summary>
     public sealed class ZseCombatAndWorldVfx : MonoBehaviour
     {
+        [SerializeField] private Material _particleMaterialAsset;
+
         private PlayerCombatBridge _combat;
         private ParticleSystem _hitBurstPs;
         private ParticleSystem _muzzleSmokePs;
         private Material _particleMat;
+        private bool _ownsParticleMat;
+        private Camera _cachedMainCamera;
 
         private void Awake()
         {
-            Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (shader != null)
+            if (_particleMaterialAsset != null)
             {
-                _particleMat = new Material(shader);
-                _particleMat.SetColor("_BaseColor", Color.white);
+                _particleMat = _particleMaterialAsset;
+                _ownsParticleMat = false;
+            }
+            else
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+                if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+                if (shader != null)
+                {
+                    _particleMat = new Material(shader);
+                    _particleMat.SetColor("_BaseColor", Color.white);
+                    _ownsParticleMat = true;
+                }
             }
 
             _hitBurstPs = CreateBurstSystem("VFX_ImpactBurst", 0.22f, 0.38f, 3.8f, ZseArtPalette.MedicalInfectionRed);
@@ -45,6 +58,16 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private void OnDestroy()
+        {
+            if (_ownsParticleMat && _particleMat != null)
+            {
+                Destroy(_particleMat);
+                _particleMat = null;
+                _ownsParticleMat = false;
+            }
+        }
+
         public void EmitImpactAt(Vector3 position, bool isFlesh)
         {
             if (_hitBurstPs == null) return;
@@ -58,9 +81,14 @@ namespace ZSE.Game.Runtime
         {
             if (!result.Succeeded || _combat == null) return;
 
+            if (_cachedMainCamera == null)
+            {
+                _cachedMainCamera = Camera.main;
+            }
+
             if (result.WeaponSlot == ActiveWeaponSlot.Firearm && _muzzleSmokePs != null)
             {
-                Camera cam = Camera.main;
+                Camera cam = _cachedMainCamera;
                 Vector3 pos = cam != null
                     ? cam.transform.position + cam.transform.forward * 0.72f + cam.transform.right * 0.18f - cam.transform.up * 0.14f
                     : _combat.transform.position + Vector3.up * 1.55f + _combat.transform.forward * 0.75f;
@@ -70,7 +98,7 @@ namespace ZSE.Game.Runtime
 
             if (hitTarget)
             {
-                Camera cam = Camera.main;
+                Camera cam = _cachedMainCamera;
                 Vector3 hitPos = cam != null
                     ? cam.transform.position + cam.transform.forward * (result.WeaponSlot == ActiveWeaponSlot.Melee ? 1.8f : 6.0f)
                     : _combat.transform.position + _combat.transform.forward * 2.0f + Vector3.up * 1.3f;

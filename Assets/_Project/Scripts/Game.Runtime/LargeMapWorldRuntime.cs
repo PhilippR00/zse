@@ -233,6 +233,7 @@ namespace ZSE.Game.Runtime
                 {
                     ctrl.ConfigureDynamicEnemyId(9000 + wave.WaveIndex * 100 + i + 1);
                     _hordeZombies.Add(ctrl);
+                    coordinator?.RegisterDynamicZombie(ctrl);
                     spawnedCount++;
                 }
             }
@@ -243,18 +244,22 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private Transform _hordeContainer;
+
         private void ClearHordeZombies()
         {
+            RaidGameCoordinator coord = FindAnyObjectByType<RaidGameCoordinator>();
             for (int i = 0; i < _hordeZombies.Count; i++)
             {
                 if (_hordeZombies[i] != null)
                 {
+                    coord?.UnregisterDynamicZombie(_hordeZombies[i]);
                     Destroy(_hordeZombies[i].gameObject);
                 }
             }
 
             _hordeZombies.Clear();
-            Transform container = transform.Find("DynamicHordes");
+            Transform container = _hordeContainer != null ? _hordeContainer : transform.Find("DynamicHordes");
             if (container != null)
             {
                 for (int i = container.childCount - 1; i >= 0; i--)
@@ -266,15 +271,22 @@ namespace ZSE.Game.Runtime
 
         private Transform GetOrCreateHordeContainer()
         {
+            if (_hordeContainer != null)
+            {
+                return _hordeContainer;
+            }
+
             Transform existing = transform.Find("DynamicHordes");
             if (existing != null)
             {
-                return existing;
+                _hordeContainer = existing;
+                return _hordeContainer;
             }
 
             var go = new GameObject("DynamicHordes");
             go.transform.SetParent(transform, false);
-            return go.transform;
+            _hordeContainer = go.transform;
+            return _hordeContainer;
         }
     }
 }

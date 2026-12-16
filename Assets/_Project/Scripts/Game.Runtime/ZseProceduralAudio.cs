@@ -12,8 +12,10 @@ namespace ZSE.Game.Runtime
     public sealed class ZseProceduralAudio : MonoBehaviour
     {
         private const int SampleRate = 22050;
+        private const int SfxPoolSize = 4;
 
-        private AudioSource _sfxSource;
+        private AudioSource[] _sfxPool;
+        private int _sfxPoolIndex;
         private AudioSource _ambienceSource;
         private RaidGameCoordinator _coordinator;
         private PlayerCombatBridge _combat;
@@ -36,10 +38,15 @@ namespace ZSE.Game.Runtime
 
         private void Awake()
         {
-            _sfxSource = gameObject.AddComponent<AudioSource>();
-            _sfxSource.playOnAwake = false;
-            _sfxSource.spatialBlend = 0f;
-            _sfxSource.volume = 0.72f;
+            _sfxPool = new AudioSource[SfxPoolSize];
+            for (int i = 0; i < SfxPoolSize; i++)
+            {
+                AudioSource src = gameObject.AddComponent<AudioSource>();
+                src.playOnAwake = false;
+                src.spatialBlend = 0f;
+                src.volume = 0.72f;
+                _sfxPool[i] = src;
+            }
 
             _ambienceSource = gameObject.AddComponent<AudioSource>();
             _ambienceSource.playOnAwake = false;
@@ -83,6 +90,35 @@ namespace ZSE.Game.Runtime
             if (_coordinator != null)
             {
                 _coordinator.PlayerBitten -= HandlePlayerBitten;
+            }
+
+            if (_ambienceSource != null && _ambienceSource.isPlaying)
+            {
+                _ambienceSource.Stop();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            DestroyClip(ref _clipGunshot);
+            DestroyClip(ref _clipRaiderGunshot);
+            DestroyClip(ref _clipMeleeSwing);
+            DestroyClip(ref _clipMeleeHit);
+            DestroyClip(ref _clipKillConfirm);
+            DestroyClip(ref _clipFootstep);
+            DestroyClip(ref _clipFlashlightClick);
+            DestroyClip(ref _clipLootPickup);
+            DestroyClip(ref _clipBite);
+            DestroyClip(ref _clipAlarmPulse);
+            DestroyClip(ref _clipWindLoop);
+        }
+
+        private static void DestroyClip(ref AudioClip clip)
+        {
+            if (clip != null)
+            {
+                Destroy(clip);
+                clip = null;
             }
         }
 
@@ -149,13 +185,20 @@ namespace ZSE.Game.Runtime
 
         private void PlayOneShotSafe(AudioClip clip, float volume, float pitch)
         {
-            if (_sfxSource == null || clip == null || Application.isBatchMode)
+            if (_sfxPool == null || _sfxPool.Length == 0 || clip == null || Application.isBatchMode)
             {
                 return;
             }
 
-            _sfxSource.pitch = pitch;
-            _sfxSource.PlayOneShot(clip, volume);
+            AudioSource src = _sfxPool[_sfxPoolIndex];
+            _sfxPoolIndex = (_sfxPoolIndex + 1) % _sfxPool.Length;
+            if (src == null)
+            {
+                return;
+            }
+
+            src.pitch = pitch;
+            src.PlayOneShot(clip, volume);
         }
 
         private void BuildAllClips()
