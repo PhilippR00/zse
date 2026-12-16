@@ -132,13 +132,13 @@ MonoBehaviour:
   active: 1
   shadows:
     m_OverrideState: 1
-    m_Value: {r: 0.08627451, g: 0.11764706, b: 0.14901961, a: 1}
+    m_Value: {r: 0.44, g: 0.48, b: 0.54, a: 1}
   highlights:
     m_OverrideState: 1
     m_Value: {r: 1, g: 0.9411765, b: 0.84705883, a: 1}
   balance:
     m_OverrideState: 1
-    m_Value: -10
+    m_Value: -6
 --- !u!114 &1540817417813077623
 MonoBehaviour:
   m_ObjectHideFlags: 3

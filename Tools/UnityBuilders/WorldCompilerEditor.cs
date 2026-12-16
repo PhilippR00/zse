@@ -335,7 +335,7 @@ public static class WorldCompilerEditor
                 ("02_linden_crossroads_day", new Vector2(308f, 346f), 2.5f, new Vector2(292f, 278f), 2.6f, false),
                 ("03_suburb_street_parcels_day", new Vector2(129f, 232f), 2.4f, new Vector2(142f, 316f), 2.4f, false),
                 ("04_arztpraxis_and_park_day", new Vector2(298f, 472f), 3.0f, new Vector2(332f, 438f), 3.0f, false),
-                ("05_street_closeup_day", new Vector2(128.5f, 250f), 1.85f, new Vector2(146f, 282f), 2.8f, false),
+                ("05_street_closeup_day", new Vector2(288.2f, 326.8f), 1.45f, new Vector2(281.0f, 322.6f), 0.95f, false),
                 ("06_interior_night_flashlight", new Vector2(321.5f, 324.2f), 1.76f, new Vector2(328.5f, 320.2f), 1.38f, true),
             },
             includeShowcaseWord: false);
@@ -350,7 +350,7 @@ public static class WorldCompilerEditor
                 ("02_marktplatz_rathaus_day", new Vector2(284f, 284f), 2.6f, new Vector2(346f, 348f), 5.5f, false),
                 ("03_schule_turnhalle_day", new Vector2(142f, 392f), 3.2f, new Vector2(182f, 424f), 5.5f, false),
                 ("04_kirchhuegel_street_day", new Vector2(465f, 224f), 2.6f, new Vector2(468f, 320f), 3.6f, false),
-                ("05_interior_altstadt_day", new Vector2(349.0f, 353.0f), 1.78f, new Vector2(357.0f, 359.5f), 1.45f, false),
+                ("05_interior_altstadt_day", new Vector2(350.5f, 353.2f), 1.72f, new Vector2(358.8f, 349.8f), 1.10f, false),
                 ("06_marktplatz_night_flashlight", new Vector2(292f, 294f), 1.75f, new Vector2(314f, 309f), 2.2f, true),
             },
             includeShowcaseWord: false);
@@ -385,20 +385,35 @@ public static class WorldCompilerEditor
             urpCam.antialiasing = UnityEngine.Rendering.Universal.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
 
             Light sun = GameObject.Find("SunLight")?.GetComponent<Light>();
-            float prevSunInt = sun != null ? sun.intensity : 2.15f;
+            float prevSunInt = sun != null ? sun.intensity : 2.32f;
+            Color prevSunCol = sun != null ? sun.color : ZseArtPalette.AutumnSunWarm;
+            Quaternion prevSunRot = sun != null ? sun.transform.rotation : Quaternion.Euler(28f, 224f, 0f);
+            float prevSunShadow = sun != null ? sun.shadowStrength : 0.70f;
             Color prevSky = RenderSettings.ambientSkyColor;
             Color prevEq = RenderSettings.ambientEquatorColor;
             Color prevGr = RenderSettings.ambientGroundColor;
             Color prevFog = RenderSettings.fogColor;
             float prevFogDens = RenderSettings.fogDensity;
+            Material skyMat = RenderSettings.skybox;
+            float prevSkyExp = (skyMat != null && skyMat.HasProperty("_Exposure")) ? skyMat.GetFloat("_Exposure") : 1.15f;
+            Color prevSkyTint = (skyMat != null && skyMat.HasProperty("_Tint")) ? skyMat.GetColor("_Tint") : new Color(0.62f, 0.62f, 0.60f, 1f);
+
+            var streetSpots = new List<(Light light, bool prevEnabled, float prevInt, float prevRange)>();
+            foreach (Light l in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Include))
+            {
+                if (l != null && l.name.StartsWith("StreetSpot_", StringComparison.Ordinal))
+                {
+                    streetSpots.Add((l, l.enabled, l.intensity, l.range));
+                }
+            }
 
             Light flash = camGo.AddComponent<Light>();
             flash.type = LightType.Spot;
-            flash.color = new Color(1.0f, 0.94f, 0.82f);
-            flash.intensity = 90f;
-            flash.range = 32f;
-            flash.spotAngle = 52f;
-            flash.innerSpotAngle = 26f;
+            flash.color = ZseArtPalette.FlashlightBeamWarm;
+            flash.intensity = 145f;
+            flash.range = 42f;
+            flash.spotAngle = 58f;
+            flash.innerSpotAngle = 28f;
             flash.shadows = LightShadows.Soft;
             flash.enabled = false;
 
@@ -408,24 +423,57 @@ public static class WorldCompilerEditor
                 {
                     if (shot.night)
                     {
-                        if (sun != null) sun.intensity = 0.25f;
+                        if (sun != null)
+                        {
+                            sun.color = ZseArtPalette.NightMoonKey;
+                            sun.intensity = 0.72f;
+                            sun.transform.rotation = Quaternion.Euler(44f, 212f, 0f);
+                            sun.shadowStrength = 0.62f;
+                        }
                         RenderSettings.ambientSkyColor = ZseArtPalette.NightSkyAmbient;
                         RenderSettings.ambientEquatorColor = ZseArtPalette.NightEquatorAmbient;
                         RenderSettings.ambientGroundColor = ZseArtPalette.NightGroundAmbient;
                         RenderSettings.fogColor = ZseArtPalette.NightFogDeep;
-                        RenderSettings.fogDensity = 0.016f;
+                        RenderSettings.fogDensity = 0.018f;
+                        if (skyMat != null)
+                        {
+                            if (skyMat.HasProperty("_Exposure")) skyMat.SetFloat("_Exposure", 0.36f);
+                            if (skyMat.HasProperty("_Tint")) skyMat.SetColor("_Tint", new Color(0.28f, 0.40f, 0.58f, 1f));
+                        }
+                        foreach (var sp in streetSpots)
+                        {
+                            sp.light.enabled = true;
+                            sp.light.intensity = 92f;
+                            sp.light.range = 24f;
+                        }
                         flash.enabled = true;
                     }
                     else
                     {
-                        if (sun != null) sun.intensity = prevSunInt;
+                        if (sun != null)
+                        {
+                            sun.color = prevSunCol;
+                            sun.intensity = prevSunInt;
+                            sun.transform.rotation = prevSunRot;
+                            sun.shadowStrength = prevSunShadow;
+                        }
                         RenderSettings.ambientSkyColor = ZseArtPalette.AutumnSkyAmbient;
                         RenderSettings.ambientEquatorColor = ZseArtPalette.AutumnEquatorAmbient;
                         RenderSettings.ambientGroundColor = ZseArtPalette.AutumnGroundAmbient;
                         RenderSettings.fogColor = ZseArtPalette.AutumnFogMist;
                         RenderSettings.fogDensity = 0.0038f; // Crisp overview visibility on 600m hilly showcase shots
+                        if (skyMat != null)
+                        {
+                            if (skyMat.HasProperty("_Exposure")) skyMat.SetFloat("_Exposure", prevSkyExp);
+                            if (skyMat.HasProperty("_Tint")) skyMat.SetColor("_Tint", prevSkyTint);
+                        }
+                        foreach (var sp in streetSpots)
+                        {
+                            sp.light.enabled = false;
+                        }
                         flash.enabled = false;
                     }
+                    DynamicGI.UpdateEnvironment();
 
                     float baseY = terrain != null ? terrain.SampleHeight(new Vector3(shot.xz.x, 0f, shot.xz.y)) : 0f;
                     float lookY = terrain != null ? terrain.SampleHeight(new Vector3(shot.lookXz.x, 0f, shot.lookXz.y)) : 0f;
@@ -437,12 +485,30 @@ public static class WorldCompilerEditor
             }
             finally
             {
-                if (sun != null) sun.intensity = prevSunInt;
+                if (sun != null)
+                {
+                    sun.color = prevSunCol;
+                    sun.intensity = prevSunInt;
+                    sun.transform.rotation = prevSunRot;
+                    sun.shadowStrength = prevSunShadow;
+                }
                 RenderSettings.ambientSkyColor = prevSky;
                 RenderSettings.ambientEquatorColor = prevEq;
                 RenderSettings.ambientGroundColor = prevGr;
                 RenderSettings.fogColor = prevFog;
                 RenderSettings.fogDensity = prevFogDens;
+                if (skyMat != null)
+                {
+                    if (skyMat.HasProperty("_Exposure")) skyMat.SetFloat("_Exposure", prevSkyExp);
+                    if (skyMat.HasProperty("_Tint")) skyMat.SetColor("_Tint", prevSkyTint);
+                }
+                foreach (var sp in streetSpots)
+                {
+                    sp.light.enabled = sp.prevEnabled;
+                    sp.light.intensity = sp.prevInt;
+                    sp.light.range = sp.prevRange;
+                }
+                DynamicGI.UpdateEnvironment();
             }
         }
         finally
@@ -1685,14 +1751,14 @@ public static class WorldCompilerEditor
             PopulateSafeGenericInteriorProps(propsRoot.transform, data, ox, oz, cs, fh, mats, lootLocalPositionsPerFloor, doorLocalPositionsPerFloor);
         }
 
-        // I) Interior Emergency Lights (Forward+ friendly: soft shadows on Main POIs, no-shadow fill on secondary POIs)
+        // I) Interior Emergency Lights (Forward+ friendly: mounted 0.70m below ceiling for even wall/furniture wash!)
         Light beacon = CreateInteriorEmergencyLight(
             lightsRoot.transform,
             $"Light_{buildingId}_EG",
-            new Vector3(-1.5f, 3.15f, 1.0f),
-            isMainPoi ? new Color(1.0f, 0.78f, 0.52f) : new Color(0.95f, 0.80f, 0.58f),
-            isMainPoi ? 2.4f : 1.7f,
-            9.5f,
+            new Vector3(-1.5f, 2.75f, 1.0f),
+            isMainPoi ? new Color(1.0f, 0.84f, 0.62f) : new Color(0.96f, 0.85f, 0.68f),
+            isMainPoi ? 6.2f : 4.0f,
+            12.0f,
             castShadows: isMainPoi);
 
         if (floors.Count > 1)
@@ -1700,10 +1766,10 @@ public static class WorldCompilerEditor
             CreateInteriorEmergencyLight(
                 lightsRoot.transform,
                 $"Light_{buildingId}_OG",
-                new Vector3(1.5f, fh + 3.15f, -1.0f),
-                new Color(0.76f, 0.88f, 1.0f),
-                1.8f,
-                9.0f,
+                new Vector3(1.5f, fh + 2.75f, -1.0f),
+                new Color(0.84f, 0.91f, 1.0f),
+                4.2f,
+                11.0f,
                 castShadows: false);
         }
 
@@ -2688,7 +2754,10 @@ public static class WorldCompilerEditor
                         GameObject house = SpawnModule(modelPath, houseName, parcelsNode, new Vector3(cand.x, hy, cand.y), houseRot, mats, addCollider: true);
                         house.transform.localScale = houseScale;
                         ApplyBuildingStylePalette(house, mats, seed, placedParcelCount, parcelTheme, isAltstadt, modelPath);
-                        AttachSlopeFoundationPlinth(house, houseGroundB, minH, mats["Mat_Concrete"]);
+                        if (!modelPath.Contains("/V3/Buildings/"))
+                        {
+                            AttachSlopeFoundationPlinth(house, houseGroundB, minH, mats["Mat_Concrete"]);
+                        }
                         MarkStaticModule(house);
                         registry.Register(houseName, in houseObb, PlacementCategory.FillerBuilding);
                         placedParcelCount++;
@@ -2766,14 +2835,17 @@ public static class WorldCompilerEditor
                                         surfaceElevationOffset: 0.036f);
                                 }
 
-                                // German Mülltonnen-Box neatly on parcel grass beside driveway (well off sidewalk!)
-                                Vector2 binPt = dStart + toHouse * 3.85f - dir * (trySide * 2.35f);
-                                TrySpawnGroundedProp(
-                                    parcelsNode, "TrashBox", binPt, houseYaw,
-                                    $"{V3StreetRoot}/Prop_TrashBinEnclosure_V3.fbx",
-                                    PlacementCategory.StreetProp,
-                                    addCollider: false, alignToSlope: false,
-                                    maxCornerDelta: 0.45f, ySink: 0.02f, minRoadEdgePad: 2.8f);
+                                // German Mülltonnen-Box neatly on parcel grass beside driveway (0 overlap with pavers, edging, or sidewalk!)
+                                Vector2 binPt = dStart + toHouse * 4.55f - dir * (trySide * 3.30f);
+                                if (IsClearOfDriveways(binPt.x, binPt.y, 1.05f))
+                                {
+                                    TrySpawnGroundedProp(
+                                        parcelsNode, "TrashBox", binPt, houseYaw,
+                                        $"{V3StreetRoot}/Prop_TrashBinEnclosure_V3.fbx",
+                                        PlacementCategory.StreetProp,
+                                        addCollider: false, alignToSlope: false,
+                                        maxCornerDelta: 0.45f, ySink: 0.02f, minRoadEdgePad: 3.45f);
+                                }
 
                                 break;
                             }
@@ -2942,9 +3014,10 @@ public static class WorldCompilerEditor
             if (rd.kind != "main_road" && rd.kind != "side_street") continue;
             bool isMain = rd.kind == "main_road";
             float spacing = isMain ? 40f : 56f;
-            // Strict outer-band offsets so central sidewalk lane (>= 1.65m main / >= 1.25m side) stays 100% unobstructed!
-            float lampOffset = rd.width * 0.5f + (isMain ? 2.34f : 1.88f);
-            float outerBandOffset = rd.width * 0.5f + (isMain ? 2.40f : 1.92f);
+            // Strict outer-verge offsets outside LawnEdging_AllRoads_3D so 100% of the 3D sidewalk stays unobstructed!
+            float swOuterEdge = rd.width * 0.5f + curbWidth + (isMain ? 2.40f : 1.80f);
+            float lampOffset = swOuterEdge + 0.28f;
+            float outerBandOffset = swOuterEdge + 0.72f;
             float curbBandOffset = rd.width * 0.5f + 0.46f;
 
             for (int i = 0; i < rd.pts.Count - 1; i++)
@@ -3054,7 +3127,7 @@ public static class WorldCompilerEditor
                             streetNode, propPrefix, detailPt, angleDeg + (side > 0 ? -90f : 90f), propPath,
                             PlacementCategory.StreetProp,
                             addCollider: false, alignToSlope: false,
-                            maxCornerDelta: 0.45f, ySink: -0.04f, minRoadEdgePad: 1.55f);
+                            maxCornerDelta: 0.45f, ySink: -0.04f, minRoadEdgePad: isMain ? 2.95f : 2.35f);
                     }
 
                     // Logical parallel-parked v3 vehicle along curb (OBB-checked against ALL buildings, driveways, vehicles & signs!)
@@ -3412,7 +3485,10 @@ public static class WorldCompilerEditor
                                 GameObject bld = SpawnModule(infillBuilding, bName, infillNode, new Vector3(jx, hy, jz), rot, mats, addCollider: true);
                                 bld.transform.localScale = scale;
                                 ApplyBuildingStylePalette(bld, mats, seed, count + 1000, theme, isAltstadt, infillBuilding);
-                                AttachSlopeFoundationPlinth(bld, bGround, minH, mats["Mat_Concrete"]);
+                                if (!infillBuilding.Contains("/V3/Buildings/"))
+                                {
+                                    AttachSlopeFoundationPlinth(bld, bGround, minH, mats["Mat_Concrete"]);
+                                }
                                 MarkStaticModule(bld);
                                 registry.Register(bName, in bObb, PlacementCategory.FillerBuilding);
                                 count++;
@@ -4540,8 +4616,19 @@ public static class WorldCompilerEditor
                 if (Mathf.Abs(wx - r.cx) < r.hw + 0.8f && Mathf.Abs(wz - r.cz) < r.hd + 0.8f) return false;
             }
 
-            // 6. Central OBB Registry exclusion (all POIs +0.9m, filler houses +0.9m, vehicles +0.65m, containers +0.75m, sheds, fences +0.55m, trees)
-            if (registry != null && registry.IsPointBlockedForGroundCover(wx, wz)) return false;
+            // 6. Central OBB Registry exclusion (5-point 0.65m clump radius so outer fern/grass vertices never clip sheds/buildings/vehicles!)
+            if (registry != null)
+            {
+                const float clumpR = 0.65f;
+                if (registry.IsPointBlockedForGroundCover(wx, wz) ||
+                    registry.IsPointBlockedForGroundCover(wx + clumpR, wz) ||
+                    registry.IsPointBlockedForGroundCover(wx - clumpR, wz) ||
+                    registry.IsPointBlockedForGroundCover(wx, wz + clumpR) ||
+                    registry.IsPointBlockedForGroundCover(wx, wz - clumpR))
+                {
+                    return false;
+                }
+            }
 
             return true;
         }
@@ -5411,7 +5498,7 @@ public static class WorldCompilerEditor
         Vector3 At(float gx, float fy, float gz) => new Vector3(ox + gx * cs, fy, oz + gz * cs);
 
         MarkStaticModule(SpawnModule($"{PropRoot}/Prop_PharmacyCounter_2m.fbx", "Prop_SalesCounter_A", propsRoot, At(1.65f, 0f, 2.35f), Quaternion.Euler(0f, 90f, 0f), mats, true));
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_MedShelf_2m.fbx", "Prop_SalesShelf_A", propsRoot, At(2.74f, 0f, 1.55f), Quaternion.Euler(0f, 270f, 0f), mats, true));
+        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_MedShelf_2m.fbx", "Prop_SalesShelf_A", propsRoot, At(2.50f, 0f, 1.26f), Quaternion.Euler(0f, 0f, 0f), mats, true));
         MarkStaticModule(SpawnModule($"{PropRoot}/Prop_MedShelf_2m.fbx", "Prop_SalesShelf_B", propsRoot, At(2.74f, 0f, 5.45f), Quaternion.Euler(0f, 270f, 0f), mats, true));
 
         MarkStaticModule(SpawnModule($"{PropRoot}/Prop_PharmacyCounter_2m.fbx", "Prop_LabBench", propsRoot, At(5.52f, 0f, 1.65f), Quaternion.Euler(0f, 270f, 0f), mats, true));
@@ -5810,11 +5897,11 @@ public static class WorldCompilerEditor
         // German StVO Street Signs, Bus Stop H & EU-D License Plates compact 512x512 atlas (~0.34 MB BC7)
         EnsurePbrMaterial(dict, "Mat_StreetSigns_DE_Atlas", "T_StreetSigns_DE_Atlas", Color.white, 0.36f, 0.08f);
 
-        // Muted matte interior furniture shared materials (0 new textures — ensures Loot Crates pop visually!)
-        EnsurePbrMaterial(dict, "Mat_Furn_MutedWood", "T_Wood_PaintedDoor", new Color(0.52f, 0.43f, 0.34f), 0.18f, 0.0f);
-        EnsurePbrMaterial(dict, "Mat_Furn_MutedFabric", "T_Interior_WallPlaster", new Color(0.46f, 0.47f, 0.44f), 0.08f, 0.0f);
-        EnsurePbrMaterial(dict, "Mat_Furn_SteelGrey", "T_MetalDark", new Color(0.48f, 0.51f, 0.54f), 0.28f, 0.42f);
-        EnsurePbrMaterial(dict, "Mat_Furn_Cardboard", "T_Interior_WallPlaster", new Color(0.58f, 0.49f, 0.36f), 0.06f, 0.0f);
+        // Muted matte interior furniture shared materials (0 new textures — ensures Loot Crates pop visually while furniture stays readable indoors!)
+        EnsurePbrMaterial(dict, "Mat_Furn_MutedWood", "T_Wood_PaintedDoor", new Color(0.56f, 0.46f, 0.36f), 0.18f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_Furn_MutedFabric", "T_Interior_WallPlaster", new Color(0.50f, 0.51f, 0.48f), 0.08f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_Furn_SteelGrey", "T_Interior_WallPlaster", new Color(0.56f, 0.60f, 0.64f), 0.24f, 0.14f);
+        EnsurePbrMaterial(dict, "Mat_Furn_Cardboard", "T_Interior_WallPlaster", new Color(0.62f, 0.52f, 0.38f), 0.06f, 0.0f);
 
         // Pipeline v3 Alpha-Cutout Foliage & GroundCover materials (ZSE/FoliageWind shader + 2K cutout atlases!)
         EnsureFoliageWindMaterial(dict, "Mat_Foliage_Oak", "T_Foliage_AutumnBranchAtlas", new Color(1.00f, 0.95f, 0.90f), 0.42f, 0.12f, 0.48f, new Color(0.95f, 0.68f, 0.30f), 0.075f, 0.032f, 0.0f, Color.black);
@@ -6121,12 +6208,42 @@ public static class WorldCompilerEditor
             count++;
         }
 
+        // Collect Plaza bounding rects so painted asphalt road markings never land inside cobblestone plazas (Marktplatz!)
+        var decalPlazaRects = new List<(float minX, float maxX, float minZ, float maxZ)>();
+        for (int ri = 0; ri < roads.Count; ri++)
+        {
+            var prd = roads[ri];
+            if (prd.kind != "plaza" || prd.pts.Count < 2) continue;
+            float hw = prd.width * 0.5f;
+            float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+            foreach (Vector2 pt in prd.pts)
+            {
+                if (pt.x < minX) minX = pt.x;
+                if (pt.x > maxX) maxX = pt.x;
+                if (pt.y < minZ) minZ = pt.y;
+                if (pt.y > maxZ) maxZ = pt.y;
+            }
+            decalPlazaRects.Add((minX - hw, maxX + hw, minZ - hw, maxZ + hw));
+        }
+
+        bool IsInsideDecalPlaza(Vector2 pt, float pad = 1.5f)
+        {
+            for (int pi = 0; pi < decalPlazaRects.Count; pi++)
+            {
+                var r = decalPlazaRects[pi];
+                if (pt.x >= r.minX - pad && pt.x <= r.maxX + pad && pt.y >= r.minZ - pad && pt.y <= r.maxZ + pad)
+                    return true;
+            }
+            return false;
+        }
+
         // 1. Roads: crosswalks near intersections, dashed centerlines, manhole covers, asphalt cracks & curb dry autumn leaves
         for (int ri = 0; ri < roads.Count; ri++)
         {
             var rd = roads[ri];
             if (rd.kind != "main_road" && rd.kind != "side_street") continue;
             bool isMain = rd.kind == "main_road";
+            bool isAsphalt = string.Equals(rd.surface, "asphalt", StringComparison.OrdinalIgnoreCase);
 
             for (int si = 0; si < rd.pts.Count - 1; si++)
             {
@@ -6138,52 +6255,60 @@ public static class WorldCompilerEditor
                 Vector2 right = new Vector2(dir.y, -dir.x);
                 float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
 
-                // Crosswalk near main road node junctions (offset 9.5m from junction; stripes parallel to lane!)
-                if (isMain && len > 28f)
+                // Crosswalk near main asphalt road node junctions (never on cobblestone streets or inside Marktplatz!)
+                if (isMain && isAsphalt && len > 28f)
                 {
                     foreach (float tDist in new[] { 9.5f, len - 9.5f })
                     {
                         Vector2 p = a + dir * tDist;
+                        if (IsInsideDecalPlaza(p, 2.0f)) continue;
                         float py = terrain.SampleHeight(new Vector3(p.x, 0f, p.y));
                         SpawnDecal($"Decal_Crosswalk_{count}", new Vector3(p.x, py, p.y), yaw + 90f, new Vector3(3.2f, rd.width * 0.84f, 0.8f), col: 1, row: 0, fade: 0.84f, drawDist: 66f);
                     }
                 }
 
-                // Dashed German road centerlines on main roads
-                if (isMain)
+                // Dashed German road centerlines on asphalt main roads only (never on cobbles or plazas!)
+                if (isMain && isAsphalt)
                 {
                     for (float d = 18f; d < len - 18f; d += 12.5f)
                     {
                         Vector2 p = a + dir * d;
+                        if (IsInsideDecalPlaza(p, 2.0f)) continue;
                         float py = terrain.SampleHeight(new Vector3(p.x, 0f, p.y));
                         SpawnDecal($"Decal_RoadLine_{count}", new Vector3(p.x, py, p.y), yaw + 90f, new Vector3(3.4f, 0.34f, 1.2f), col: 2, row: 0, fade: 0.80f, drawDist: 62f);
                     }
                 }
 
-                // Manhole covers (Kanaldeckel) spaced realistically along carriageway
+                // Manhole covers (Kanaldeckel) spaced realistically along carriageway (outside plazas)
                 for (float d = 16f + (ri % 3) * 6f; d < len - 14f; d += 36f)
                 {
                     float sideOff = (rng.NextDouble() < 0.5 ? -1f : 1f) * (rd.width * 0.22f);
                     Vector2 p = a + dir * d + right * sideOff;
+                    if (IsInsideDecalPlaza(p, 1.5f)) continue;
                     float py = terrain.SampleHeight(new Vector3(p.x, 0f, p.y));
                     SpawnDecal($"Decal_Manhole_{count}", new Vector3(p.x, py, p.y), (float)(rng.NextDouble() * 360.0), new Vector3(0.95f, 0.95f, 1.0f), col: 3, row: 0, fade: 0.94f, drawDist: 48f);
                 }
 
-                // Dry asphalt cracks & tar patches breaking up tiling
-                for (float d = 10f; d < len - 10f; d += 21f)
+                // Dry asphalt cracks & tar patches breaking up tiling (asphalt surfaces only!)
+                if (isAsphalt)
                 {
-                    float sideOff = (float)(rng.NextDouble() * 2.0 - 1.0) * (rd.width * 0.34f);
-                    Vector2 p = a + dir * d + right * sideOff;
-                    float py = terrain.SampleHeight(new Vector3(p.x, 0f, p.y));
-                    float sc = 2.8f + (float)(rng.NextDouble() * 2.4);
-                    SpawnDecal($"Decal_Crack_{count}", new Vector3(p.x, py, p.y), (float)(rng.NextDouble() * 360.0), new Vector3(sc, sc, 1.2f), col: 0, row: 0, fade: 0.82f, drawDist: 52f);
+                    for (float d = 10f; d < len - 10f; d += 21f)
+                    {
+                        float sideOff = (float)(rng.NextDouble() * 2.0 - 1.0) * (rd.width * 0.34f);
+                        Vector2 p = a + dir * d + right * sideOff;
+                        if (IsInsideDecalPlaza(p, 1.5f)) continue;
+                        float py = terrain.SampleHeight(new Vector3(p.x, 0f, p.y));
+                        float sc = 2.8f + (float)(rng.NextDouble() * 2.4);
+                        SpawnDecal($"Decal_Crack_{count}", new Vector3(p.x, py, p.y), (float)(rng.NextDouble() * 360.0), new Vector3(sc, sc, 1.2f), col: 0, row: 0, fade: 0.82f, drawDist: 52f);
+                    }
                 }
 
-                // Dry autumn fallen leaf drifts swept naturally inside road gutters (clear of vertical 3D curb face!)
+                // Dry autumn fallen leaf drifts swept naturally inside road gutters (clear of vertical 3D curb face & plazas!)
                 for (float d = 8f; d < len - 8f; d += 14.5f)
                 {
                     float sideSign = (rng.NextDouble() < 0.5 ? -1f : 1f);
                     Vector2 p = a + dir * d + right * (sideSign * (rd.width * 0.5f - 1.25f));
+                    if (IsInsideDecalPlaza(p, 1.0f)) continue;
                     float py = terrain.SampleHeight(new Vector3(p.x, 0f, p.y));
                     float lw = 1.9f + (float)(rng.NextDouble() * 1.2);
                     float ld = 1.15f + (float)(rng.NextDouble() * 0.65);
@@ -6385,23 +6510,31 @@ public static class WorldCompilerEditor
             AssetDatabase.CreateAsset(profile, path);
         }
 
+        // Purge any orphaned null entries left by previous un-persisted sub-assets
+        profile.components.RemoveAll(c => c == null);
+
         if (!profile.TryGet(out ColorAdjustments ca))
         {
             ca = profile.Add<ColorAdjustments>(true);
+            ca.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
+            AssetDatabase.AddObjectToAsset(ca, profile);
         }
         ca.postExposure.overrideState = true;
-        ca.postExposure.value = 0.08f;
+        ca.postExposure.value = 0.24f;
         ca.contrast.overrideState = true;
-        ca.contrast.value = 12f;
+        ca.contrast.value = 8f;
 
         if (!profile.TryGet(out Vignette vig))
         {
             vig = profile.Add<Vignette>(true);
+            vig.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
+            AssetDatabase.AddObjectToAsset(vig, profile);
         }
         vig.intensity.overrideState = true;
-        vig.intensity.value = 0.30f;
+        vig.intensity.value = 0.24f;
 
         EditorUtility.SetDirty(profile);
+        AssetDatabase.SaveAssets();
         return profile;
     }
 

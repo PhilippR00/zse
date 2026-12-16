@@ -187,10 +187,10 @@ def build_arztpraxis_canopy(out_dir):
     # West front is Unity -X = Blender +X (+7.0)
     objs.append(make_box("Clinic_Canopy", (1.8, 5.2, 0.18), loc=(7.85, 0.5, 2.9), mat="Mat_MetalDark", bevel=0.02))
     objs.append(make_box("Clinic_Fascia", (0.12, 5.2, 0.42), loc=(8.72, 0.5, 3.05), mat="Mat_Plaster"))
-    # Glowing Red Cross beacon mounted on west facade between F0 and F1
-    objs.append(make_box("MedCross_Back", (0.14, 1.35, 1.35), loc=(7.15, -2.4, 4.1), mat="Mat_MetalDark", bevel=0.02))
-    objs.append(make_box("MedCross_H", (0.10, 0.92, 0.28), loc=(7.24, -2.4, 4.1), mat="Mat_EmissiveRedCross"))
-    objs.append(make_box("MedCross_V", (0.10, 0.28, 0.92), loc=(7.24, -2.4, 4.1), mat="Mat_EmissiveRedCross"))
+    # Glowing Red Cross beacon mounted cleanly on solid west facade wall centered above canopy (clear of F1 windows at Y=±3.0!)
+    objs.append(make_box("MedCross_Back", (0.14, 1.35, 1.35), loc=(7.16, 0.5, 4.35), mat="Mat_MetalDark", bevel=0.02))
+    objs.append(make_box("MedCross_H", (0.10, 0.92, 0.28), loc=(7.25, 0.5, 4.35), mat="Mat_EmissiveRedCross"))
+    objs.append(make_box("MedCross_V", (0.10, 0.28, 0.92), loc=(7.25, 0.5, 4.35), mat="Mat_EmissiveRedCross"))
     # NOTE: Removed legacy Clinic_RoofBox so pitched hip roof (Walmdach) has zero roof-box clipping!
     export_fbx(objs, os.path.join(out_dir, "Landmark_Arztpraxis_Canopy.fbx"))
 

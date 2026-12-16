@@ -182,6 +182,81 @@ def make_extruded_profile(name, profile_yz, width_x, top_taper_x=0.0, loc=(0, 0,
     return obj
 
 
+def add_cabin_glazing(objs, cabin_prof, cabin_w, cabin_taper_x, include_rear=True):
+    """Adds real flush-proud reflective glass panels (front windshield, optional rear window, and left/right side windows)
+    that protrude +0.026m BEYOND CabinShell while leaving real painted A/C pillars at the corners."""
+    # cabin_prof has 4 points: [0]=front_bot (-Y), [1]=front_top (-Y), [2]=rear_top (+Y), [3]=rear_bot (+Y)
+    (y0, z0), (y1, z1), (y2, z2), (y3, z3) = cabin_prof[0], cabin_prof[1], cabin_prof[2], cabin_prof[3]
+    min_z = min(z0, z3)
+    max_z = max(z1, z2)
+    span_z = max(1e-4, max_z - min_z)
+
+    def half_x_at(z):
+        f = max(0.0, min(1.0, (z - min_z) / span_z))
+        return cabin_w * 0.5 - cabin_taper_x * (f ** 1.6)
+
+    # 1. Side windows (protruding +0.022m in X beyond CabinShell, inset along Y & Z so roof rail and A/C pillars show!)
+    side_prof = [
+        (y0 + 0.14, z0 + 0.06),
+        (y1 + 0.08, z1 - 0.07),
+        (y2 - 0.08, z2 - 0.07),
+        (y3 - 0.14, z3 + 0.06),
+    ]
+    objs.append(make_extruded_profile("SideGlass", side_prof, cabin_w + 0.044, top_taper_x=cabin_taper_x, mat="Mat_WindowDark", bevel=0.01))
+
+    # 2. Front windshield slab protruding +0.028m outward along the sloped windshield normal (-Y, +Z), inset in X for A-pillars
+    def make_sloped_glass(name, ya, za, yb, zb, out_sign_y):
+        # Trim 8% off bottom & 11% off top along slope so roof header & cowl stay painted
+        fa, fb = 0.08, 0.89
+        py_a = ya + (yb - ya) * fa
+        pz_a = za + (zb - za) * fa
+        py_b = ya + (yb - ya) * fb
+        pz_b = za + (zb - za) * fb
+        dy = py_b - py_a
+        dz = pz_b - pz_a
+        seg_len = max(1e-4, math.hypot(dy, dz))
+        # Outward normal in YZ plane (pointing toward out_sign_y and +Z)
+        ny = out_sign_y * abs(dz) / seg_len
+        nz = abs(dy) / seg_len
+        off = 0.028
+        thick = 0.032
+        hxa = max(0.25, half_x_at(pz_a) - 0.10)
+        hxb = max(0.25, half_x_at(pz_b) - 0.10)
+
+        bm = bmesh.new()
+        # Outer quad (proud of cabin) and inner quad (tucked inside cabin)
+        v_out = [
+            bm.verts.new((-hxa, py_a + ny * off, pz_a + nz * off)),
+            bm.verts.new(( hxa, py_a + ny * off, pz_a + nz * off)),
+            bm.verts.new(( hxb, py_b + ny * off, pz_b + nz * off)),
+            bm.verts.new((-hxb, py_b + ny * off, pz_b + nz * off)),
+        ]
+        v_in = [
+            bm.verts.new((-hxa, py_a - ny * thick, pz_a - nz * thick)),
+            bm.verts.new(( hxa, py_a - ny * thick, pz_a - nz * thick)),
+            bm.verts.new(( hxb, py_b - ny * thick, pz_b - nz * thick)),
+            bm.verts.new((-hxb, py_b - ny * thick, pz_b - nz * thick)),
+        ]
+        bm.faces.new(v_out)
+        bm.faces.new(list(reversed(v_in)))
+        for k in range(4):
+            nk = (k + 1) % 4
+            bm.faces.new((v_out[k], v_in[k], v_in[nk], v_out[nk]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        mesh = bpy.data.meshes.new(name)
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        bpy.context.collection.objects.link(obj)
+        assign_mat(obj, "Mat_WindowDark")
+        apply_box_uv(obj, 0.75)
+        return obj
+
+    objs.append(make_sloped_glass("WindshieldFront", y0, z0, y1, z1, out_sign_y=-1.0))
+    if include_rear:
+        objs.append(make_sloped_glass("WindshieldRear", y3, z3, y2, z2, out_sign_y=+1.0))
+
+
 def add_wheel_assembly(objs, x, y, wheel_r=0.32, tire_w=0.22, arch_mat="Mat_RubberDark"):
     """Real tire + recessed 5-spoke metallic rim + dark wheel arch liner."""
     side = -1.0 if x < 0 else 1.0
@@ -305,9 +380,7 @@ def build_hatchback(out_dir, ajar=False):
     ]
     objs.append(make_extruded_profile("BodyLower", lower_prof, w, top_taper_x=0.06, mat="Slot_CarPaint", bevel=0.045))
     objs.append(make_extruded_profile("CabinShell", cabin_prof, w - 0.14, top_taper_x=0.22, mat="Slot_CarPaint", bevel=0.04))
-    # Glazing (slightly proud of cabin shell for crisp window recess look)
-    glass_prof = [(-0.96, 0.94), (-0.44, 1.38), (1.12, 1.38), (1.70, 0.94)]
-    objs.append(make_extruded_profile("CabinGlass", glass_prof, w - 0.10, top_taper_x=0.20, mat="Mat_WindowDark", bevel=0.02))
+    add_cabin_glazing(objs, cabin_prof, w - 0.14, cabin_taper_x=0.22, include_rear=True)
     # B-pillars & roof trim
     for sx in (-1, 1):
         objs.append(make_box(f"BPillar_{sx}", (0.06, 0.12, 0.50), (sx * (w * 0.5 - 0.14), 0.22, 1.16), mat="Mat_MetalDark"))
@@ -343,10 +416,9 @@ def build_sedan(out_dir):
     cabin_prof = [
         (-1.00, 0.88), (-0.35, 1.44), (0.86, 1.44), (1.58, 0.92)
     ]
-    glass_prof = [(-0.92, 0.94), (-0.36, 1.37), (0.82, 1.37), (1.48, 0.95)]
     objs.append(make_extruded_profile("BodyLower", lower_prof, w, top_taper_x=0.06, mat="Slot_CarPaint", bevel=0.045))
     objs.append(make_extruded_profile("CabinShell", cabin_prof, w - 0.14, top_taper_x=0.22, mat="Slot_CarPaint", bevel=0.04))
-    objs.append(make_extruded_profile("CabinGlass", glass_prof, w - 0.10, top_taper_x=0.20, mat="Mat_WindowDark", bevel=0.02))
+    add_cabin_glazing(objs, cabin_prof, w - 0.14, cabin_taper_x=0.22, include_rear=True)
     for sx in (-1, 1):
         objs.append(make_box(f"BPillar_{sx}", (0.06, 0.12, 0.48), (sx * (w * 0.5 - 0.14), 0.15, 1.15), mat="Mat_MetalDark"))
 
@@ -369,10 +441,9 @@ def build_kombi(out_dir):
     cabin_prof = [
         (-1.02, 0.88), (-0.36, 1.48), (1.76, 1.46), (2.26, 0.92)
     ]
-    glass_prof = [(-0.94, 0.94), (-0.38, 1.40), (1.70, 1.38), (2.16, 0.95)]
     objs.append(make_extruded_profile("BodyLower", lower_prof, w, top_taper_x=0.06, mat="Slot_CarPaint", bevel=0.045))
     objs.append(make_extruded_profile("CabinShell", cabin_prof, w - 0.14, top_taper_x=0.20, mat="Slot_CarPaint", bevel=0.04))
-    objs.append(make_extruded_profile("CabinGlass", glass_prof, w - 0.10, top_taper_x=0.18, mat="Mat_WindowDark", bevel=0.02))
+    add_cabin_glazing(objs, cabin_prof, w - 0.14, cabin_taper_x=0.20, include_rear=True)
     # Roof rails (classic German Kombi silhouette!)
     for sx in (-1, 1):
         objs.append(make_box(f"RoofRail_{sx}", (0.045, 2.05, 0.045), (sx * 0.56, 0.68, 1.53), mat="Mat_MetalDark"))
@@ -398,10 +469,9 @@ def build_suv(out_dir):
     cabin_prof = [
         (-0.98, 1.02), (-0.42, 1.69), (1.66, 1.68), (2.14, 1.04)
     ]
-    glass_prof = [(-0.90, 1.08), (-0.44, 1.60), (1.60, 1.59), (2.04, 1.08)]
     objs.append(make_extruded_profile("BodyLower", lower_prof, w, top_taper_x=0.06, mat="Slot_CarPaint", bevel=0.05))
     objs.append(make_extruded_profile("CabinShell", cabin_prof, w - 0.14, top_taper_x=0.20, mat="Slot_CarPaint", bevel=0.045))
-    objs.append(make_extruded_profile("CabinGlass", glass_prof, w - 0.10, top_taper_x=0.18, mat="Mat_WindowDark", bevel=0.02))
+    add_cabin_glazing(objs, cabin_prof, w - 0.14, cabin_taper_x=0.20, include_rear=True)
     for sx in (-1, 1):
         objs.append(make_box(f"RoofRail_{sx}", (0.055, 1.95, 0.055), (sx * 0.60, 0.58, 1.74), mat="Mat_Trim_Zinc"))
         objs.append(make_box(f"BPillar_{sx}", (0.06, 0.13, 0.56), (sx * (w * 0.5 - 0.14), 0.16, 1.32), mat="Mat_MetalDark"))
@@ -424,9 +494,9 @@ def build_delivery_van(out_dir):
         (2.42, 2.36), (2.60, 2.20), (2.62, 0.40), (2.25, 0.34), (-2.25, 0.34)
     ]
     objs.append(make_extruded_profile("VanBody", body_prof, w, top_taper_x=0.12, mat="Slot_CarPaint", bevel=0.05))
-    # Windshield + front cab side windows (solid cargo sides!)
-    cab_glass = [(-2.06, 1.26), (-1.48, 2.16), (-0.52, 2.16), (-0.52, 1.26)]
-    objs.append(make_extruded_profile("CabGlass", cab_glass, w - 0.06, top_taper_x=0.14, mat="Mat_WindowDark", bevel=0.02))
+    # Flush-proud front windshield + front cab side windows (solid cargo sides!)
+    van_cab_ref = [(-2.12, 1.24), (-1.45, 2.34), (-0.50, 2.34), (-0.50, 1.24)]
+    add_cabin_glazing(objs, van_cab_ref, w - 0.04, cabin_taper_x=0.10, include_rear=False)
     # Side sliding door seam + rear double-door handles + side molding strip
     for sx in (-1, 1):
         objs.append(make_box(f"SideRubStrip_{sx}", (0.06, 3.85, 0.14), (sx * (w * 0.5 - 0.01), 0.32, 0.68), mat="Mat_RubberDark"))
@@ -452,8 +522,8 @@ def build_ambulance_rtw(out_dir):
         (-0.55, 2.38), (-0.55, 0.36), (-2.30, 0.36)
     ]
     objs.append(make_extruded_profile("RTW_Cab", cab_prof, w_cab, top_taper_x=0.10, mat="Mat_CarBodyWhite", bevel=0.045))
-    cab_glass = [(-2.16, 1.30), (-1.56, 2.18), (-0.65, 2.18), (-0.65, 1.30)]
-    objs.append(make_extruded_profile("RTW_CabGlass", cab_glass, w_cab - 0.06, top_taper_x=0.12, mat="Mat_WindowDark", bevel=0.02))
+    rtw_cab_ref = [(-2.22, 1.28), (-1.52, 2.38), (-0.62, 2.38), (-0.62, 1.28)]
+    add_cabin_glazing(objs, rtw_cab_ref, w_cab - 0.04, cabin_taper_x=0.09, include_rear=False)
 
     # Rear box-body patient module (Kofferaufbau — iconic German RTW silhouette!)
     objs.append(make_box("RTW_Box", (w_box, 3.30, 2.12), (0, 1.06, 1.56), mat="Mat_CarBodyWhite", bevel=0.05))

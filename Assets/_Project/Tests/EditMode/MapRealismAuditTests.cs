@@ -738,6 +738,103 @@ namespace ZSE.Tests.EditMode
                 if (swViolations.Count >= 20) break;
             }
             Assert.That(swViolations.Count, Is.EqualTo(0), $"{scenePath}: Sidewalk vertices intrude onto carriageway:\n{FormatSample(swViolations)}");
+
+            // 3. Verify zero TrashBox_* clipping into Driveways_Pavers_3D or Sidewalks_AllRoads_3D,
+            //    and zero StreetProp_* / Mailbox_* / BusStop_* blocking Sidewalks_AllRoads_3D!
+            MeshCollider dwCol = dwTf.GetComponent<MeshCollider>();
+            MeshCollider swCol = swTf.GetComponent<MeshCollider>();
+            Transform dressingRoot = env.transform.Find("SetDressing");
+            var propSurfaceViolations = new List<string>();
+            if (dressingRoot != null)
+            {
+                foreach (Transform grp in dressingRoot)
+                {
+                    foreach (Transform item in grp)
+                    {
+                        if (item.name.StartsWith("TrashBox_", StringComparison.Ordinal))
+                        {
+                            MeshRenderer[] rends = item.GetComponentsInChildren<MeshRenderer>(false);
+                            if (rends.Length == 0) continue;
+                            Bounds b = rends[0].bounds;
+                            for (int ri = 1; ri < rends.Length; ri++) b.Encapsulate(rends[ri].bounds);
+                            Vector3[] probes =
+                            {
+                                new Vector3(b.min.x, b.max.y + 1.0f, b.min.z),
+                                new Vector3(b.max.x, b.max.y + 1.0f, b.min.z),
+                                new Vector3(b.min.x, b.max.y + 1.0f, b.max.z),
+                                new Vector3(b.max.x, b.max.y + 1.0f, b.max.z),
+                                new Vector3(b.center.x, b.max.y + 1.0f, b.center.z),
+                            };
+                            for (int pi = 0; pi < probes.Length; pi++)
+                            {
+                                var ray = new Ray(probes[pi], Vector3.down);
+                                if (dwCol != null && dwCol.Raycast(ray, out _, 5f))
+                                {
+                                    propSurfaceViolations.Add($"TrashBox {item.name} clips Driveways_Pavers_3D at ({item.position.x:F1},{item.position.z:F1})");
+                                    break;
+                                }
+                                if (swCol != null && swCol.Raycast(ray, out _, 5f))
+                                {
+                                    propSurfaceViolations.Add($"TrashBox {item.name} clips Sidewalks_AllRoads_3D at ({item.position.x:F1},{item.position.z:F1})");
+                                    break;
+                                }
+                            }
+                        }
+                        else if (item.name.StartsWith("StreetProp_", StringComparison.Ordinal) ||
+                                 item.name.StartsWith("Mailbox_", StringComparison.Ordinal) ||
+                                 item.name.StartsWith("BusStop_", StringComparison.Ordinal))
+                        {
+                            var ray = new Ray(item.position + Vector3.up * 2.0f, Vector3.down);
+                            if (swCol != null && swCol.Raycast(ray, out _, 5f))
+                            {
+                                propSurfaceViolations.Add($"{item.name} stands on Sidewalks_AllRoads_3D at ({item.position.x:F1},{item.position.z:F1})");
+                            }
+                        }
+                    }
+                }
+            }
+            Assert.That(propSurfaceViolations.Count, Is.EqualTo(0), $"{scenePath}: Streetscape/TrashBox surface violations:\n{FormatSample(propSurfaceViolations)}");
+
+            // 4. Verify zero asphalt road markings (Crosswalk, RoadLine, Crack) projected onto Plazas_Cobble_3D or Roads_Cobble_3D!
+            MeshCollider plCol = sv.Find("Plazas_Cobble_3D")?.GetComponent<MeshCollider>();
+            MeshCollider cobbleRoadCol = roadCobble != null ? roadCobble.GetComponent<MeshCollider>() : null;
+            Transform decalsRoot = dressingRoot != null ? dressingRoot.Find("Decals") : null;
+            var decalViolations = new List<string>();
+            if (decalsRoot != null && (plCol != null || cobbleRoadCol != null))
+            {
+                foreach (Transform dec in decalsRoot)
+                {
+                    bool isAsphaltMarking = dec.name.StartsWith("Decal_Crosswalk", StringComparison.Ordinal) ||
+                                            dec.name.StartsWith("Decal_RoadLine", StringComparison.Ordinal) ||
+                                            dec.name.StartsWith("Decal_Crack", StringComparison.Ordinal);
+                    if (!isAsphaltMarking) continue;
+                    var ray = new Ray(dec.position + Vector3.up * 2.0f, Vector3.down);
+                    if (plCol != null && plCol.Raycast(ray, out _, 6f))
+                    {
+                        decalViolations.Add($"{dec.name} projected onto Plazas_Cobble_3D at ({dec.position.x:F1},{dec.position.z:F1})");
+                    }
+                    else if (cobbleRoadCol != null && cobbleRoadCol.Raycast(ray, out _, 6f))
+                    {
+                        decalViolations.Add($"{dec.name} projected onto Roads_Cobble_3D at ({dec.position.x:F1},{dec.position.z:F1})");
+                    }
+                }
+            }
+            Assert.That(decalViolations.Count, Is.EqualTo(0), $"{scenePath}: Asphalt decals projected onto cobblestone surfaces:\n{FormatSample(decalViolations)}");
+
+            // 5. Verify InteriorVolumeProfile has zero orphaned null VolumeComponent sub-assets
+            UnityEngine.Object intProfile = AssetDatabase.LoadMainAssetAtPath("Assets/_Project/Settings/InteriorVolumeProfile.asset");
+            Assert.That(intProfile, Is.Not.Null, "Missing InteriorVolumeProfile.asset.");
+            using (var so = new SerializedObject(intProfile))
+            {
+                SerializedProperty comps = so.FindProperty("components");
+                Assert.That(comps, Is.Not.Null, "InteriorVolumeProfile.asset missing serialized components array.");
+                Assert.That(comps.arraySize, Is.GreaterThanOrEqualTo(2), "InteriorVolumeProfile.asset must serialize ColorAdjustments & Vignette.");
+                for (int ci = 0; ci < comps.arraySize; ci++)
+                {
+                    Assert.That(comps.GetArrayElementAtIndex(ci).objectReferenceValue, Is.Not.Null,
+                        $"InteriorVolumeProfile.asset contains a null serialized VolumeComponent at index {ci}!");
+                }
+            }
         }
 
         [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
@@ -837,9 +934,10 @@ namespace ZSE.Tests.EditMode
                     }
                 }
 
-                // 2. >= 1.25m clear passage distance to every DoorLeaf_Ajar hinge/opening on the same floor
-                // (Pilot pharmacy has a hand-tuned verified layout checked by PlayMode NavMesh test!)
-                if (string.Equals(poi.name, "Compiled_building_linden_apotheke", StringComparison.Ordinal)) continue;
+                // 2. Clear passage distance to every DoorLeaf_Ajar hinge/opening on the same floor
+                //    (All 19 generic POIs enforce >= 1.25m; hand-tuned pilot pharmacy enforces >= 0.70m alongside PlayMode NavMesh walkability!)
+                bool isPilotPharmacy = string.Equals(poi.name, "Compiled_building_linden_apotheke", StringComparison.Ordinal);
+                float minDoorDist = isPilotPharmacy ? 0.70f : 1.25f;
 
                 var doorPositions = new List<Vector3>();
                 foreach (Transform t in poi.GetComponentsInChildren<Transform>(false))
@@ -860,9 +958,9 @@ namespace ZSE.Tests.EditMode
                         float cx = Mathf.Clamp(dp.x, b.min.x, b.max.x);
                         float cz = Mathf.Clamp(dp.z, b.min.z, b.max.z);
                         float dist2D = Vector2.Distance(new Vector2(dp.x, dp.z), new Vector2(cx, cz));
-                        if (dist2D < 1.25f)
+                        if (dist2D < minDoorDist)
                         {
-                            violations.Add($"{poi.name}: InteriorProp '{pc.name}' too close to door ({dist2D:F2}m < 1.25m)");
+                            violations.Add($"{poi.name}: InteriorProp '{pc.name}' too close to door ({dist2D:F2}m < {minDoorDist:F2}m)");
                         }
                     }
                 }

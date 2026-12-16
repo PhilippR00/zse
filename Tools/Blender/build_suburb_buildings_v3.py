@@ -144,6 +144,16 @@ def make_prism_from_verts(name, verts_list, faces_list, loc=(0, 0, 0), mat="Slot
     return obj
 
 
+SKIRT_DEPTH = 1.55  # Built-in silhouette-exact slope foundation depth below z=0 (eliminates rectangular protruding boxes!)
+
+
+def add_plinth_box(objs, name, sx, sy, top_z, cx=0.0, cy=0.0, bevel=0.02):
+    """Silhouette-exact foundation plinth extending from -SKIRT_DEPTH up to top_z."""
+    h = top_z + SKIRT_DEPTH
+    cz = (top_z - SKIRT_DEPTH) * 0.5
+    objs.append(make_box(name, (sx, sy, h), (cx, cy, cz), mat="Slot_Plinth", bevel=bevel))
+
+
 def add_gable_roof(objs, w, d, z_base, ridge_h, overhang=0.40, ridge_along_x=True,
                    gable_mat="Slot_WallUpper", roof_mat="Slot_Roof", trim_mat="Slot_TrimGutter",
                    cx=0.0, cy=0.0):
@@ -532,7 +542,7 @@ def build_01_suburb_efh_gable50s(out_dir):
     f1_h = 2.45
     eaves_z = plinth_h + f0_h + f1_h  # 5.82m; roof ridge +2.60m -> ~8.42m
 
-    objs.append(make_box("Plinth", (w + 0.18, d + 0.18, plinth_h + 0.08), (0, 0, plinth_h * 0.5 - 0.04), mat="Slot_Plinth", bevel=0.02))
+    add_plinth_box(objs, "Plinth", w + 0.18, d + 0.18, plinth_h, 0, 0, bevel=0.02)
     objs.append(make_box("BodyF0", (w, d, f0_h), (0, 0, plinth_h + f0_h * 0.5), mat="Slot_WallGround"))
     objs.append(make_box("BeltCourse", (w + 0.16, d + 0.16, 0.16), (0, 0, plinth_h + f0_h), mat="Slot_Plinth", bevel=0.015))
     objs.append(make_box("BodyF1", (w, d, f1_h), (0, 0, plinth_h + f0_h + f1_h * 0.5), mat="Slot_WallUpper"))
@@ -573,12 +583,13 @@ def build_02_suburb_bungalow_70s(out_dir):
     h_main = 3.55
     plinth_h = 0.42
     # Rear/main block: X in [-5.8, +5.8], Y in [-1.6, +4.8] (depth 6.4)
-    objs.append(make_box("PlinthMain", (11.76, 6.56, plinth_h + 0.06), (0.0, 1.6, plinth_h * 0.5 - 0.03), mat="Slot_Plinth"))
+    add_plinth_box(objs, "PlinthMain", 11.76, 6.56, plinth_h, 0.0, 1.6, bevel=0.015)
     objs.append(make_box("WingMain", (11.6, 6.4, h_main - plinth_h), (0.0, 1.6, plinth_h + (h_main - plinth_h) * 0.5), mat="Slot_WallUpper"))
     # Front-left living projection: X in [-5.8, -0.4] (w=5.4), Y in [-4.8, -1.5] (d=3.3) -> total Y [-4.8, +4.8] = 9.6m
-    objs.append(make_box("PlinthL", (5.56, 3.46, plinth_h + 0.06), (-3.1, -3.15, plinth_h * 0.5 - 0.03), mat="Slot_Plinth"))
+    add_plinth_box(objs, "PlinthL", 5.56, 3.46, plinth_h, -3.1, -3.15, bevel=0.015)
     objs.append(make_box("WingLiving", (5.4, 3.3, h_main - plinth_h), (-3.1, -3.15, plinth_h + (h_main - plinth_h) * 0.5), mat="Slot_WallGround"))
     # Integrated right-side garage wing slightly lower (h=3.15): X in [2.1, 5.8] (w=3.7), Y in [-4.2, -1.5]
+    add_plinth_box(objs, "PlinthGar", 3.76, 2.76, 0.08, 3.95, -2.85, bevel=0.01)
     objs.append(make_box("WingGarage", (3.7, 2.7, 3.05), (3.95, -2.85, 1.525), mat="Slot_WallGround"))
     # Garage door facing street (-Y at y = -4.2)
     objs.append(make_box("GarageDoor", (2.75, 0.12, 2.22), (3.95, -4.22, 1.15), mat="Slot_Door", bevel=0.015))
@@ -624,7 +635,7 @@ def build_03_suburb_semidetached_hip(out_dir):
     f0_h, f1_h = 2.68, 2.54
     eaves_z = plinth_h + f0_h + f1_h  # 5.80m; hip ridge +3.00m -> 8.80m
 
-    objs.append(make_box("Plinth", (w + 0.18, d + 0.18, plinth_h + 0.08), (0, 0, plinth_h * 0.5 - 0.04), mat="Slot_Plinth", bevel=0.02))
+    add_plinth_box(objs, "Plinth", w + 0.18, d + 0.18, plinth_h, 0, 0, bevel=0.02)
     objs.append(make_box("BodyF0", (w, d, f0_h), (0, 0, plinth_h + f0_h * 0.5), mat="Slot_WallGround"))
     objs.append(make_box("Belt", (w + 0.14, d + 0.14, 0.16), (0, 0, plinth_h + f0_h), mat="Slot_Plinth"))
     objs.append(make_box("BodyF1", (w, d, f1_h), (0, 0, plinth_h + f0_h + f1_h * 0.5), mat="Slot_WallUpper"))
@@ -670,14 +681,14 @@ def build_04_suburb_efh_halfhip_bay(out_dir):
     f0_h, f1_h = 2.68, 2.52
     eaves_z = plinth_h + f0_h + f1_h  # 5.82m; roof +3.08m -> 8.90m
 
-    objs.append(make_box("Plinth", (w + 0.18, d + 0.18, plinth_h + 0.08), (0, 0.3, plinth_h * 0.5 - 0.04), mat="Slot_Plinth", bevel=0.02))
+    add_plinth_box(objs, "Plinth", w + 0.18, d + 0.18, plinth_h, 0, 0.3, bevel=0.02)
     objs.append(make_box("BodyF0", (w, d, f0_h), (0, 0.3, plinth_h + f0_h * 0.5), mat="Slot_WallGround"))
     objs.append(make_box("BodyF1", (w, d, f1_h), (0, 0.3, plinth_h + f0_h + f1_h * 0.5), mat="Slot_WallUpper"))
 
     # Ground-floor projecting bay window (Erker) on right front (X=+2.2, projecting 1.1m toward -Y)
     bay_w, bay_d = 3.5, 1.15
     bay_y = 0.3 - hy - bay_d * 0.5
-    objs.append(make_box("BayPlinth", (bay_w + 0.12, bay_d + 0.12, plinth_h + 0.06), (2.2, bay_y, plinth_h * 0.5 - 0.03), mat="Slot_Plinth"))
+    add_plinth_box(objs, "BayPlinth", bay_w + 0.12, bay_d + 0.12, plinth_h, 2.2, bay_y, bevel=0.015)
     objs.append(make_box("BayBody", (bay_w, bay_d, f0_h), (2.2, bay_y, plinth_h + f0_h * 0.5), mat="Slot_WallGround"))
     add_window(objs, (2.2, bay_y - bay_d * 0.5, plinth_h + 1.44), "-Y", w=2.25, h=1.42)
     add_window(objs, (2.2 - bay_w * 0.5, bay_y, plinth_h + 1.44), "-X", w=0.72, h=1.42)
@@ -722,7 +733,7 @@ def build_05_suburb_multifamily_3f(out_dir):
     fl_h = 2.72
     eaves_z = plinth_h + 3 * fl_h  # 8.88m; gable +2.92m -> 11.80m
 
-    objs.append(make_box("Plinth", (w + 0.18, d + 0.18, plinth_h + 0.08), (0, 0, plinth_h * 0.5 - 0.04), mat="Slot_Plinth", bevel=0.02))
+    add_plinth_box(objs, "Plinth", w + 0.18, d + 0.18, plinth_h, 0, 0, bevel=0.02)
     objs.append(make_box("BodyF0", (w, d, fl_h), (0, 0, plinth_h + fl_h * 0.5), mat="Slot_WallGround"))
     objs.append(make_box("Belt1", (w + 0.16, d + 0.16, 0.16), (0, 0, plinth_h + fl_h), mat="Slot_Plinth"))
     objs.append(make_box("BodyUpper", (w, d, fl_h * 2.0), (0, 0, plinth_h + fl_h * 2.0), mat="Slot_WallUpper"))
@@ -774,7 +785,7 @@ def build_06_suburb_modern_shedroof(out_dir):
     z_high = z_low + d * math.tan(math.radians(13.0))  # ~7.71m
 
     # Ground floor has a recessed front-right terrace cutout (X in [1.4, 5.1], Y in [-4.4, -2.2])
-    objs.append(make_box("Plinth", (w + 0.14, d + 0.14, plinth_h + 0.06), (0, 0, plinth_h * 0.5 - 0.03), mat="Slot_Plinth"))
+    add_plinth_box(objs, "Plinth", w + 0.14, d + 0.14, plinth_h, 0, 0, bevel=0.015)
     # Ground main body (full back + left front)
     objs.append(make_box("F0_Back", (w, d - 2.2, f0_h), (0, 1.1, plinth_h + f0_h * 0.5), mat="Slot_WallGround"))
     objs.append(make_box("F0_FrontLeft", (w - 3.6, 2.2, f0_h), (-1.8, -hy + 1.1, plinth_h + f0_h * 0.5), mat="Slot_WallGround"))
@@ -817,7 +828,7 @@ def build_07_altstadt_townhouse_steep(out_dir):
     f0_h, f1_h, f2_h = 3.15, 2.65, 2.50
     eaves_z = plinth_h + f0_h + f1_h + f2_h  # 8.82m; steep gable facing street (ridge along Y) +3.45m -> 12.27m
 
-    objs.append(make_box("Plinth", (w + 0.16, d + 0.16, plinth_h + 0.08), (0, 0, plinth_h * 0.5 - 0.04), mat="Slot_Plinth", bevel=0.02))
+    add_plinth_box(objs, "Plinth", w + 0.16, d + 0.16, plinth_h, 0, 0, bevel=0.02)
     objs.append(make_box("BodyF0", (w, d, f0_h), (0, 0, plinth_h + f0_h * 0.5), mat="Slot_WallGround"))
     objs.append(make_box("ShopCornice", (w + 0.28, d + 0.22, 0.22), (0, 0, plinth_h + f0_h), mat="Slot_Plinth", bevel=0.02))
     objs.append(make_box("BodyUpper", (w, d, f1_h + f2_h), (0, 0, plinth_h + f0_h + (f1_h + f2_h) * 0.5), mat="Slot_WallUpper"))
@@ -863,7 +874,7 @@ def build_08_altstadt_halftimber(out_dir):
     f0_h, f1_h = 2.95, 2.85
     eaves_z = plinth_h + f0_h + f1_h  # 6.40m; steep gable +4.20m -> 10.60m
 
-    objs.append(make_box("Plinth", (w0 + 0.18, d0 + 0.18, plinth_h + 0.08), (0, 0, plinth_h * 0.5 - 0.04), mat="Slot_Plinth", bevel=0.02))
+    add_plinth_box(objs, "Plinth", w0 + 0.18, d0 + 0.18, plinth_h, 0, 0, bevel=0.02)
     objs.append(make_box("BodyF0", (w0, d0, f0_h), (0, 0, plinth_h + f0_h * 0.5), mat="Slot_WallGround"))
     # Carved oak corbel beam band supporting cantilevered upper half-timber floor
     objs.append(make_box("CantileverBeam", (w1 + 0.12, d1 + 0.12, 0.24), (0, 0, plinth_h + f0_h), mat="Slot_Door"))
@@ -924,7 +935,7 @@ def build_09_altstadt_cornershop(out_dir):
             faces.append([i, ni, n + ni, n + i])
         return make_prism_from_verts(name, verts, faces, mat=mat, uv_scale=0.36)
 
-    objs.append(make_chamfered_story("Plinth", -0.04, plinth_h, 0.08, "Slot_Plinth"))
+    objs.append(make_chamfered_story("Plinth", -SKIRT_DEPTH, plinth_h, 0.08, "Slot_Plinth"))
     objs.append(make_chamfered_story("BodyF0", plinth_h, plinth_h + f0_h, 0.0, "Slot_WallGround"))
     objs.append(make_chamfered_story("BeltShop", plinth_h + f0_h - 0.04, plinth_h + f0_h + 0.18, 0.14, "Slot_Plinth"))
     objs.append(make_chamfered_story("BodyUpper", plinth_h + f0_h + 0.18, eaves_z, 0.0, "Slot_WallUpper"))
@@ -974,6 +985,7 @@ def build_10_commercial_workshophall(out_dir):
     upper_h = 3.25
     z_low = plinth_h + upper_h  # 4.90m -> rises to 6.18m on street front
 
+    add_plinth_box(objs, "HallFoundationSkirt", w + 0.10, d + 0.10, 0.08, 0, 0, bevel=0.01)
     objs.append(make_box("LowerMasonry", (w + 0.10, d + 0.10, plinth_h + 0.08), (0, 0, plinth_h * 0.5 - 0.04), mat="Slot_WallGround"))
     objs.append(make_box("UpperCladding", (w, d, upper_h), (0, 0, plinth_h + upper_h * 0.5), mat="Slot_WallUpper"))
     # External steel structural pilasters
@@ -1013,7 +1025,7 @@ def build_11_suburb_garagerow(out_dir):
     w, d, h = 11.2, 6.2, 2.86
     hx, hy = w * 0.5, d * 0.5
 
-    objs.append(make_box("Plinth", (w + 0.12, d + 0.12, 0.28), (0, 0, 0.10), mat="Slot_Plinth"))
+    add_plinth_box(objs, "Plinth", w + 0.12, d + 0.12, 0.24, 0, 0, bevel=0.01)
     objs.append(make_box("GarageBody", (w, d, h), (0, 0, h * 0.5), mat="Slot_WallGround"))
     # Slight sloped flat roof + parapet fascia (up to 3.22m)
     objs.append(make_box("RoofDeck", (w + 0.36, d + 0.36, 0.24), (0, 0, h + 0.12), (0.025, 0, 0), mat="Slot_Roof"))
@@ -1047,7 +1059,7 @@ def build_12_rural_barn_utility(out_dir):
     wall_h = 3.25
     eaves_z = plinth_h + wall_h  # 4.10m; gable +2.70m -> 6.80m
 
-    objs.append(make_box("StonePlinth", (w + 0.18, d + 0.18, plinth_h + 0.08), (0, 0, plinth_h * 0.5 - 0.04), mat="Slot_Plinth", bevel=0.02))
+    add_plinth_box(objs, "StonePlinth", w + 0.18, d + 0.18, plinth_h, 0, 0, bevel=0.02)
     objs.append(make_box("BarnBody", (w, d, wall_h), (0, 0, plinth_h + wall_h * 0.5), mat="Slot_WallGround"))
     add_gable_roof(objs, w, d, eaves_z, ridge_h=2.70, overhang=0.44, ridge_along_x=True,
                    gable_mat="Slot_WallUpper")
