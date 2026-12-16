@@ -590,7 +590,8 @@ public static class Milestone3FoundationBuilder
 
         // Crew Quarters v3 Furnishings (South-West Wing — BUG-039: CotWest removed so Kitchen & Mess Table have 0 overlaps!)
         InstantiateModelProp(V3InteriorPropRoot + "/Prop_KitchenCounter_V3.fbx", "CrewProp_KitchenCounter", propsRoot.transform,
-            new Vector3(-1.68f, 0.0f, -5.06f), Quaternion.Euler(0f, 0f, 0f), mats, isHubV3Prop: true);
+            new Vector3(-1.68f, 0.0f, -5.06f), Quaternion.Euler(0f, 0f, 0f), mats,
+            isHubV3Prop: true, steelOverride: mats["Mat_Hub20_BrushedStainless"]);
         InstantiateModelProp(V3InteriorPropRoot + "/Prop_SofaTable_V3.fbx", "CrewProp_Sofa", propsRoot.transform,
             new Vector3(-1.42f, 0.0f, -3.10f), Quaternion.Euler(0f, -78f, 0f), mats, isHubV3Prop: true);
 
@@ -743,21 +744,21 @@ public static class Milestone3FoundationBuilder
             spotAngle: 58f,
             castShadows: false);
 
-        // 6f. South-East Shortwave Radio & Trader Station (Dynamic Trader Mood Accent + Warm Board Lamp)
+        // 6f. South-East Shortwave Radio & Trader Station (Subtle Trader Mood Accent + Warm Board Lamp so olive hammertone vs anthracite stay crisp!)
         Light radioAccent = CreatePointLight(
             "Light_RadioTraderAccent",
             lightsRoot.transform,
             new Vector3(3.68f, 1.48f, -3.52f),
             new Color(0.38f, 0.80f, 0.54f, 1f),
-            intensity: 5.5f,
-            range: 4.6f);
+            intensity: 1.6f,
+            range: 2.5f);
 
         CreatePointLight(
             "Light_RadioBoardWarm",
             lightsRoot.transform,
             new Vector3(3.85f, 2.15f, -3.72f),
             ZseArtPalette.StreetLampWarm,
-            intensity: 5.2f,
+            intensity: 6.4f,
             range: 4.8f);
 
         // 6g. South-West Crew Quarters Warm Mess Light + Undersupply Warning Light
@@ -889,8 +890,8 @@ public static class Milestone3FoundationBuilder
         SetCameraPoseProp(ctrlSo, "_craftingWorkbenchPose",new Vector3(2.55f, 1.50f, 0.35f), new Vector3(4.68f, 1.08f, 0.25f), 40f);
         // 8. Character Portrait: Intimate 3/4 portrait on Viktor centered in OPEN LEFT 37% with Dossier Board behind him!
         SetCameraPoseProp(ctrlSo, "_characterPortraitPose",new Vector3(-0.78f, 1.54f, -1.45f), new Vector3(0.62f, 1.40f, 0.25f), 34f);
-        // 9. Co-op Airlock (BUG-036): Closer hero framing placing Blast Door Portal + ALL 4 Glowing Readiness Lamps with space for name chips!
-        SetCameraPoseProp(ctrlSo, "_coopAirlockPose",      new Vector3(-3.12f, 2.52f, 1.44f), new Vector3(-3.35f, 2.84f, 4.35f), 42f);
+        // 9. Co-op Airlock (BUG-036): Closer hero framing placing Blast Door Portal + ALL 4 Glowing Readiness Lamps with generous clearance above for name chips!
+        SetCameraPoseProp(ctrlSo, "_coopAirlockPose",      new Vector3(-3.14f, 2.48f, 1.38f), new Vector3(-3.35f, 2.96f, 4.35f), 43f);
 
         // 4 Dynamic Sub-Focus Poses
         SetCameraPoseProp(ctrlSo, "_loadoutModFocusPose",      new Vector3(0.32f, 1.26f, -1.72f), new Vector3(0.05f, 1.12f, 0.25f), 30f);
@@ -1074,6 +1075,11 @@ public static class Milestone3FoundationBuilder
         if (string.Equals(key, "Mat_Plaster", StringComparison.OrdinalIgnoreCase))
         {
             resolved = mats["Mat_Hub20_MedEnamelWhite"];
+            return resolved != null;
+        }
+        if (string.Equals(key, "Mat_Interior_FloorConcrete", StringComparison.OrdinalIgnoreCase))
+        {
+            resolved = steelOverride ?? mats["Mat_Hub20_BrushedStainless"];
             return resolved != null;
         }
         if (string.Equals(key, "Mat_Concrete", StringComparison.OrdinalIgnoreCase))

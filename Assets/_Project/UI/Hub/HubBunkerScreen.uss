@@ -4791,8 +4791,8 @@ PASS 3: 3D MAP PROJECTED LABEL OFFSET (BUG-033) & CO-OP LAMP NAME CHIPS (BUG-036
     position: absolute;
     translate: -50% -100%;
     margin-top: -6px;
-    padding: 5px 11px;
-    background-color: rgba(14, 21, 28, 0.78);
+    padding: 4px 8px;
+    background-color: rgba(14, 21, 28, 0.80);
     border-width: 1px 1px 1px 3px;
     border-top-color: rgba(141, 142, 136, 0.45);
     border-right-color: rgba(141, 142, 136, 0.35);
@@ -4801,7 +4801,9 @@ PASS 3: 3D MAP PROJECTED LABEL OFFSET (BUG-033) & CO-OP LAMP NAME CHIPS (BUG-036
     border-radius: var(--zse-radius-sm);
     align-items: center;
     flex-direction: column;
-    min-width: 96px;
+    min-width: 88px;
+    max-width: 152px;
+    overflow: hidden;
 }
 
 .coop-lamp-chip-amber {
@@ -4814,19 +4816,25 @@ PASS 3: 3D MAP PROJECTED LABEL OFFSET (BUG-033) & CO-OP LAMP NAME CHIPS (BUG-036
 
 .coop-lamp-chip-name {
     color: var(--zse-text-primary);
-    font-size: 12px;
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 0.7px;
+    letter-spacing: 0.6px;
     white-space: nowrap;
+    max-width: 134px;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .coop-lamp-chip-status {
     color: var(--zse-moss-bright);
     font-size: 9px;
     -unity-font-style: bold;
-    letter-spacing: 0.9px;
+    letter-spacing: 0.8px;
     margin-top: 1px;
     white-space: nowrap;
+    max-width: 134px;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .coop-lamp-chip-amber .coop-lamp-chip-status {

@@ -171,6 +171,95 @@ namespace ZSE.Tests.EditMode
                 }
             }
 
+            // Explicitly audit overhead Medbay Lv2 hood & rods against VentDuct_West (BUG-038 / Review Fix)
+            // and Medbay Lv3 wall monitor against Pilaster_3 (BUG-040 / Review Fix)
+            Transform medLv2 = FindDescendant(bunkerInst, "Mod_Medbay_Lv2");
+            Assert.That(medLv2, Is.Not.Null, "Missing Mod_Medbay_Lv2.");
+            if (TryComputeCombinedBounds(medLv2.gameObject, out Bounds medLv2Bounds))
+            {
+                // ExamCot + MedHood in Mod_Medbay_Lv2 must stay strictly east of VentDuct_West (X_max = -3.93) in the duct's Y band!
+                // Note: IV stand base extends slightly west only at floor level (y < 2.0m), whereas overhead hood/rods at y > 2.5m stay centered at cx = -3.58 (>= 35cm clear!)
+                MeshFilter mf = medLv2.GetComponent<MeshFilter>();
+                if (mf != null && mf.sharedMesh != null)
+                {
+                    Vector3[] verts = mf.sharedMesh.vertices;
+                    Transform t2 = medLv2;
+                    Bounds ventW = new Bounds(new Vector3(-4.12f, 3.16f, -0.45f), new Vector3(0.45f, 0.45f, 9.60f));
+                    int ductPiercingVerts = 0;
+                    for (int v = 0; v < verts.Length; v++)
+                    {
+                        Vector3 wp = t2.TransformPoint(verts[v]);
+                        if (wp.y >= 2.60f && ventW.Contains(wp))
+                        {
+                            ductPiercingVerts++;
+                        }
+                    }
+                    Assert.That(ductPiercingVerts, Is.EqualTo(0),
+                        $"Mod_Medbay_Lv2 overhead light hood / suspension rods pierce VentDuct_West ({ductPiercingVerts} vertices inside duct!).");
+                }
+            }
+
+            Transform medLv3 = FindDescendant(bunkerInst, "Mod_Medbay_Lv3");
+            Assert.That(medLv3, Is.Not.Null, "Missing Mod_Medbay_Lv3.");
+            if (TryComputeCombinedBounds(medLv3.gameObject, out Bounds medLv3Bounds))
+            {
+                // MedMon (Lv3) must stay strictly inside the bay between Pilaster_2 (Z<=0.11) and Pilaster_3 (Z>=2.14) with >=10 cm clearance!
+                Assert.That(medLv3Bounds.max.z, Is.LessThanOrEqualTo(2.08f),
+                    $"Mod_Medbay_Lv3 (EKG Monitor) clips or crowds Pilaster_3 (max.z={medLv3Bounds.max.z:F3} > 2.08).");
+                Assert.That(medLv3Bounds.min.z, Is.GreaterThanOrEqualTo(0.20f),
+                    $"Mod_Medbay_Lv3 clips Pilaster_2 (min.z={medLv3Bounds.min.z:F3} < 0.20).");
+
+                // Also ensure MedCabBody (in Mod_Medbay_Lv1 at y >= 1.40m) does not overlap MedMon (in Mod_Medbay_Lv3 at y >= 1.50m)
+                Transform medLv1 = FindDescendant(bunkerInst, "Mod_Medbay_Lv1");
+                MeshFilter mf1 = medLv1 != null ? medLv1.GetComponent<MeshFilter>() : null;
+                MeshFilter mf3 = medLv3.GetComponent<MeshFilter>();
+                if (mf1 != null && mf1.sharedMesh != null && mf3 != null && mf3.sharedMesh != null)
+                {
+                    float cabMaxZ = float.NegativeInfinity;
+                    foreach (Vector3 v in mf1.sharedMesh.vertices)
+                    {
+                        Vector3 wp = medLv1.TransformPoint(v);
+                        if (wp.y >= 1.45f && wp.y <= 2.35f) cabMaxZ = Mathf.Max(cabMaxZ, wp.z);
+                    }
+                    float monMinZ = float.PositiveInfinity;
+                    foreach (Vector3 v in mf3.sharedMesh.vertices)
+                    {
+                        Vector3 wp = medLv3.TransformPoint(v);
+                        if (wp.y >= 1.55f && wp.y <= 2.20f) monMinZ = Mathf.Min(monMinZ, wp.z);
+                    }
+                    Assert.That(monMinZ - cabMaxZ, Is.GreaterThanOrEqualTo(0.10f),
+                        $"Medbay EKG Monitor overlaps/crowds Wall Cabinet (cabMaxZ={cabMaxZ:F3}, monMinZ={monMinZ:F3}).");
+                }
+            }
+
+            // Workbench Lv3 Blueprint must stay cleanly inside Lv1 Pegboard and clear of Lv1 wrenches/screwdrivers!
+            Transform wbLv1 = FindDescendant(bunkerInst, "Mod_Workbench_Lv1");
+            Transform wbLv3 = FindDescendant(bunkerInst, "Mod_Workbench_Lv3");
+            Assert.That(wbLv1, Is.Not.Null);
+            Assert.That(wbLv3, Is.Not.Null);
+            {
+                MeshFilter mf3 = wbLv3.GetComponent<MeshFilter>();
+                if (mf3 != null && mf3.sharedMesh != null)
+                {
+                    float bpMinZ = float.PositiveInfinity, bpMaxZ = float.NegativeInfinity;
+                    foreach (Vector3 v in mf3.sharedMesh.vertices)
+                    {
+                        Vector3 wp = wbLv3.TransformPoint(v);
+                        // Blueprint sits near wall X >= 5.10, Y in [1.30..2.02]
+                        if (wp.x >= 5.10f && wp.y >= 1.30f && wp.y <= 2.02f)
+                        {
+                            bpMinZ = Mathf.Min(bpMinZ, wp.z);
+                            bpMaxZ = Mathf.Max(bpMaxZ, wp.z);
+                        }
+                    }
+                    // PegDrivers start at wz + 0.76 = +0.51; PegHammer is at wz - 0.65 = -0.90
+                    Assert.That(bpMaxZ, Is.LessThanOrEqualTo(0.45f),
+                        $"Workbench_BlueprintPoster overlaps Lv1 PegDrivers or overhangs pegboard (bpMaxZ={bpMaxZ:F3} > 0.45).");
+                    Assert.That(bpMinZ, Is.GreaterThanOrEqualTo(-0.80f),
+                        $"Workbench_BlueprintPoster overlaps Lv1 PegHammer (bpMinZ={bpMinZ:F3} < -0.80).");
+                }
+            }
+
             Assert.That(violationCount, Is.EqualTo(0),
                 $"Found {violationCount} 3D overlap violation(s) in Hub_Bunker.unity:\n{violations}");
         }
@@ -282,6 +371,7 @@ namespace ZSE.Tests.EditMode
             {
                 "Mat_Plaster",
                 "Mat_Concrete",
+                "Mat_Interior_FloorConcrete",
                 "Mat_MetalDark",
                 "Mat_BunkerWorkbench",
                 "Mat_Furn_SteelGrey",

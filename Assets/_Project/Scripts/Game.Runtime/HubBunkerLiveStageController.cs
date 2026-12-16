@@ -754,15 +754,17 @@ namespace ZSE.Game.Runtime
             _benchWeaponInstance.name = $"WorkbenchShowcase_{targetWeaponId}";
             StripNonVisualComponents(_benchWeaponInstance);
 
-            // BUG-035: Lay weapon realistically FLAT on its side on the vulcanized rubber gunsmith mat,
-            // attach all active mods first, then seat its exact lowest renderer bound flush onto the mat surface (0 float / 0 clip!).
+            // BUG-035: Lay ALL 7 weapons (firearms & melee) realistically FLAT on their side on the vulcanized rubber gunsmith mat,
+            // attach all active mods first, fit strictly within the 0.58m x 1.16m mat footprint, then seat lowest renderer bound flush (+2mm)!
             bool isPistol = string.Equals(targetWeaponId, "gun_pistol_9mm", StringComparison.Ordinal);
+            bool isSmg = string.Equals(targetWeaponId, "gun_smg_9mm", StringComparison.Ordinal);
             bool isMelee = targetWeaponId.StartsWith("melee_", StringComparison.Ordinal);
-            float scale = isPistol ? 1.28f : (isMelee ? 1.05f : 1.16f);
+            float scale = isPistol ? 1.22f : (isSmg ? 1.08f : (isMelee ? 0.98f : 1.00f));
             _benchWeaponInstance.transform.localScale = Vector3.one * scale;
             _benchWeaponInstance.transform.localPosition = Vector3.zero;
+            // Melee weapons (local Y=shaft, Z=blade/hook, X=thickness ~3cm): roll X->Y first, then yaw +102° so shaft runs lengthwise along mat Z and blade lies 100% flat!
             _benchWeaponInstance.transform.localRotation = isMelee
-                ? Quaternion.Euler(90f, 12f, 0f)
+                ? Quaternion.Euler(0f, 102f, 0f) * Quaternion.Euler(0f, 0f, 90f)
                 : Quaternion.Euler(0f, 8f, 90f);
 
             _benchWeaponId = targetWeaponId;
@@ -824,6 +826,31 @@ namespace ZSE.Game.Runtime
             if (!hasBounds)
             {
                 return;
+            }
+
+            // Fit strictly within the 0.58m x 1.16m GunsmithMat safe interior (0.52m x 1.08m) even with Suppressor + Optic + ExtMag!
+            const float maxMatWidthX = 0.52f;
+            const float maxMatLengthZ = 1.08f;
+            if (combined.size.x > maxMatWidthX || combined.size.z > maxMatLengthZ)
+            {
+                float fitRatio = Mathf.Min(
+                    maxMatWidthX / Mathf.Max(0.001f, combined.size.x),
+                    maxMatLengthZ / Mathf.Max(0.001f, combined.size.z));
+                instance.transform.localScale *= fitRatio;
+                hasBounds = false;
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    if (renderers[i] == null || !renderers[i].enabled) continue;
+                    if (!hasBounds)
+                    {
+                        combined = renderers[i].bounds;
+                        hasBounds = true;
+                    }
+                    else
+                    {
+                        combined.Encapsulate(renderers[i].bounds);
+                    }
+                }
             }
 
             // Center horizontally over the gunsmith mat anchor and rest lowest point flush on top of mat (+2mm clearance)
@@ -1008,7 +1035,7 @@ namespace ZSE.Game.Runtime
             {
                 float t = 1f - Mathf.Exp(-6.0f * dt);
                 _radioAccentLight.color = Color.Lerp(_radioAccentLight.color, _radioTargetColor, t);
-                float baseI = 5.5f + (_tradeFlashTimer > 0f ? Mathf.Sin(_tradeFlashTimer * 28f) * 3.5f + 3.5f : 0f);
+                float baseI = 1.6f + (_tradeFlashTimer > 0f ? Mathf.Sin(_tradeFlashTimer * 28f) * 1.4f + 1.4f : 0f);
                 _radioAccentLight.intensity = baseI * (0.94f + 0.06f * Mathf.Sin(_clock * 3.1f));
             }
         }

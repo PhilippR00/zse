@@ -333,6 +333,8 @@ namespace ZSE.Game.Runtime
         private Button _coopFriendsRefreshButton;
         private VisualElement _coopFriendsList;
         private VisualElement _coopSlotsRow;
+        private VisualElement _coopTopDock;
+        private VisualElement _coopBottomDock;
         private VisualElement _coopLampLabelsLayer;
         private readonly VisualElement[] _coopLampChips = new VisualElement[4];
         private readonly Label[] _coopLampNameLabels = new Label[4];
@@ -617,6 +619,30 @@ namespace ZSE.Game.Runtime
                 ? activeProfile.DisplayName.Trim()
                 : "ÜBERLEBENDER";
 
+            // Compute dynamic horizontal spacing between projected lamps so 4 long Steam names never overlap at any resolution!
+            float minLampStepPx = 160f;
+            for (int i = 0; i < 3; i++)
+            {
+                if (lampViewportsTopDown01[i].x >= 0.02f && lampViewportsTopDown01[i + 1].x >= 0.02f)
+                {
+                    float dxPx = Mathf.Abs(lampViewportsTopDown01[i + 1].x - lampViewportsTopDown01[i].x) * rootRect.width;
+                    if (dxPx > 24f && dxPx < minLampStepPx)
+                    {
+                        minLampStepPx = dxPx;
+                    }
+                }
+            }
+            float dynamicMaxChipWidth = Mathf.Clamp(minLampStepPx - 12f, 88f, 152f);
+            float dynamicMaxLabelWidth = Mathf.Max(68f, dynamicMaxChipWidth - 18f);
+
+            // Clamp vertically strictly below .coop-top-dock and above .coop-bottom-dock so chips never clip UI docks!
+            float topDockBottomLocal = (_coopTopDock != null && _coopTopDock.worldBound.height > 1f)
+                ? (_coopTopDock.worldBound.yMax - layerRect.yMin)
+                : 0f;
+            float bottomDockTopLocal = (_coopBottomDock != null && _coopBottomDock.worldBound.height > 1f)
+                ? (_coopBottomDock.worldBound.yMin - layerRect.yMin)
+                : layerRect.height;
+
             for (int i = 0; i < 4; i++)
             {
                 VisualElement chip = _coopLampChips[i];
@@ -634,10 +660,16 @@ namespace ZSE.Game.Runtime
                 }
 
                 chip.RemoveFromClassList("hidden");
+                chip.style.maxWidth = dynamicMaxChipWidth;
+                float chipH = chip.worldBound.height > 10f ? chip.worldBound.height : 38f;
+                float halfW = Mathf.Max(46f, dynamicMaxChipWidth * 0.5f);
+                float minLy = topDockBottomLocal + chipH + 10f;
+                float maxLy = Mathf.Max(minLy, bottomDockTopLocal - 10f);
+
                 float lx = (vp.x * rootRect.width) - layerRect.xMin;
                 float ly = (vp.y * rootRect.height) - layerRect.yMin;
-                chip.style.left = Mathf.Clamp(lx, 54f, layerRect.width - 54f);
-                chip.style.top = Mathf.Clamp(ly, 38f, layerRect.height - 24f);
+                chip.style.left = Mathf.Clamp(lx, halfW, Mathf.Max(halfW, layerRect.width - halfW));
+                chip.style.top = Mathf.Clamp(ly, minLy, maxLy);
 
                 string playerName = member != null
                     ? (string.IsNullOrWhiteSpace(member.DisplayName) ? $"SPIELER {i + 1}" : member.DisplayName.Trim())
@@ -648,11 +680,13 @@ namespace ZSE.Game.Runtime
 
                 if (_coopLampNameLabels[i] != null)
                 {
+                    _coopLampNameLabels[i].style.maxWidth = dynamicMaxLabelWidth;
                     _coopLampNameLabels[i].text = playerName.ToUpperInvariant();
                 }
 
                 if (_coopLampStatusLabels[i] != null)
                 {
+                    _coopLampStatusLabels[i].style.maxWidth = dynamicMaxLabelWidth;
                     string prefix = !isActive ? "SOLO" : (isHost ? "HOST" : $"PLATZ {i + 1}");
                     string state = isInf ? "INFIZIERT" : (isReady ? "BEREIT" : "WARTE");
                     _coopLampStatusLabels[i].text = $"{prefix} · {state}";
@@ -1276,6 +1310,8 @@ namespace ZSE.Game.Runtime
             _coopFriendsRefreshButton = Root.Q<Button>("coop-friends-refresh-button");
             _coopFriendsList = Root.Q("coop-friends-list");
             _coopSlotsRow = Root.Q("coop-slots-row");
+            _coopTopDock = Root.Q(className: "coop-top-dock");
+            _coopBottomDock = Root.Q(className: "coop-bottom-dock");
             _coopLampLabelsLayer = Root.Q("coop-lamp-labels-layer");
             for (int i = 0; i < 4; i++)
             {

@@ -78,9 +78,9 @@ namespace ZSE.Game.Runtime
             32f);
 
         [SerializeField] private CameraPose _coopAirlockPose = new CameraPose(
-            new Vector3(-3.12f, 2.52f, 1.44f),
-            new Vector3(-3.35f, 2.84f, 4.35f),
-            42f);
+            new Vector3(-3.14f, 2.48f, 1.38f),
+            new Vector3(-3.35f, 2.96f, 4.35f),
+            43f);
 
         [Header("4 Dynamic Sub-Focus Camera Poses")]
         [SerializeField] private CameraPose _loadoutModFocusPose = new CameraPose(

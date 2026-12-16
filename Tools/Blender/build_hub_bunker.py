@@ -225,7 +225,7 @@ def make_box_u(name, size_u, pos_u=(0, 0, 0), rot_deg_u=(0, 0, 0), mat="Mat_Bunk
     bmesh.ops.create_cube(bm, size=1.0)
     bmesh.ops.scale(bm, vec=Vector((sx, sz, sy)), verts=bm.verts)
     if bevel > 0.0:
-        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=2, affect='EDGES', clamp_overlap=True)
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=2, profile=0.5, affect='EDGES', clamp_overlap=True)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
@@ -728,13 +728,18 @@ def build_shell_and_mep(root_empty):
     objs.append(make_box_u("AirlockLampVisor", (2.12, 0.035, 0.28), (dx, 2.91, dz - 0.20), mat="Mat_Hub20_BlastArmorSteel", bevel=0.008))
 
     # Back-Center Armory Open Steel Locker & Weapon Rack behind Viktor (X: +0.62, Z: +2.48, rotY: 186°)
+    # Built as a genuine open-front cabinet (back, side walls, top, bottom plinth) so pegboard, beech shelf & gear are cleanly visible with 0 poke-through!
     ax, az, ayaw = 0.62, 2.48, 186.0
-    objs.append(make_box_u("ArmoryRack_Frame", (1.42, 2.06, 0.46), local_to_world_u((ax, 0, az), ayaw, 0.0, 1.03, 0.0), rot_deg_u=(0, ayaw, 0), mat="Mat_Hub20_WorkshopSteel", bevel=0.015))
-    objs.append(make_box_u("ArmoryRack_Peg", (1.30, 1.40, 0.04), local_to_world_u((ax, 0, az), ayaw, 0.0, 1.25, 0.18), rot_deg_u=(0, ayaw, 0), mat="Mat_Hub20_GunsmithMat"))
-    objs.append(make_box_u("ArmoryRack_BaseShelf", (1.34, 0.06, 0.44), local_to_world_u((ax, 0, az), ayaw, 0.0, 0.44, 0.02), rot_deg_u=(0, ayaw, 0), mat="Mat_Hub20_WorkbenchBeech", bevel=0.01))
-    objs.append(make_box_u("ArmoryRack_Ammo1", (0.34, 0.22, 0.20), local_to_world_u((ax, 0, az), ayaw, -0.40, 0.58, 0.04), rot_deg_u=(0, ayaw + 8, 0), mat="Mat_Hub20_RadioHammertone", bevel=0.01))
-    objs.append(make_box_u("ArmoryRack_Ammo2", (0.34, 0.22, 0.20), local_to_world_u((ax, 0, az), ayaw, 0.36, 0.58, 0.02), rot_deg_u=(0, ayaw - 12, 0), mat="Mat_QuarantineYellow", bevel=0.01))
-    objs.append(make_cyl_u("ArmoryRack_Helmet", 0.145, 0.16, local_to_world_u((ax, 0, az), ayaw, 0.0, 0.55, 0.04), axis='Y', mat="Mat_Hub20_RadioHammertone"))
+    objs.append(make_box_u("ArmoryRack_Back", (1.42, 2.06, 0.05), local_to_world_u((ax, 0, az), ayaw, 0.0, 1.03, -0.205), rot_deg_u=(0, ayaw, 0), mat="Mat_Hub20_WorkshopSteel", bevel=0.008))
+    objs.append(make_box_u("ArmoryRack_SideL", (0.05, 2.06, 0.46), local_to_world_u((ax, 0, az), ayaw, -0.685, 1.03, 0.0), rot_deg_u=(0, ayaw, 0), mat="Mat_Hub20_WorkshopSteel", bevel=0.008))
+    objs.append(make_box_u("ArmoryRack_SideR", (0.05, 2.06, 0.46), local_to_world_u((ax, 0, az), ayaw, 0.685, 1.03, 0.0), rot_deg_u=(0, ayaw, 0), mat="Mat_Hub20_WorkshopSteel", bevel=0.008))
+    objs.append(make_box_u("ArmoryRack_Top", (1.42, 0.055, 0.46), local_to_world_u((ax, 0, az), ayaw, 0.0, 2.032, 0.0), rot_deg_u=(0, ayaw, 0), mat="Mat_Hub20_WorkshopSteel", bevel=0.008))
+    objs.append(make_box_u("ArmoryRack_Plinth", (1.40, 0.08, 0.44), local_to_world_u((ax, 0, az), ayaw, 0.0, 0.04, 0.0), rot_deg_u=(0, ayaw, 0), mat="Mat_Hub20_DeviceAnthracite", bevel=0.006))
+    objs.append(make_box_u("ArmoryRack_Peg", (1.30, 1.44, 0.03), local_to_world_u((ax, 0, az), ayaw, 0.0, 1.24, -0.155), rot_deg_u=(0, ayaw, 0), mat="Mat_Hub20_GunsmithMat"))
+    objs.append(make_box_u("ArmoryRack_BaseShelf", (1.31, 0.05, 0.40), local_to_world_u((ax, 0, az), ayaw, 0.0, 0.44, 0.01), rot_deg_u=(0, ayaw, 0), mat="Mat_Hub20_WorkbenchBeech", bevel=0.008))
+    objs.append(make_box_u("ArmoryRack_Ammo1", (0.34, 0.22, 0.20), local_to_world_u((ax, 0, az), ayaw, -0.40, 0.575, 0.04), rot_deg_u=(0, ayaw + 8, 0), mat="Mat_Hub20_RadioHammertone", bevel=0.01))
+    objs.append(make_box_u("ArmoryRack_Ammo2", (0.34, 0.22, 0.20), local_to_world_u((ax, 0, az), ayaw, 0.36, 0.575, 0.03), rot_deg_u=(0, ayaw - 12, 0), mat="Mat_QuarantineYellow", bevel=0.01))
+    objs.append(make_cyl_u("ArmoryRack_Helmet", 0.145, 0.16, local_to_world_u((ax, 0, az), ayaw, 0.0, 0.545, 0.04), axis='Y', mat="Mat_Hub20_RadioHammertone"))
 
     # Viktor's Personal Dossier & Service Corkboard (X: -1.18, Z: +2.38, rotY: 162° — >=1.1m clear of FilingCabinet!)
     bx_d, bz_d, byaw_d = -1.18, 2.38, 162.0
@@ -745,9 +750,9 @@ def build_shell_and_mep(root_empty):
     for sx in (-0.56, 0.56):
         objs.append(make_box_u(f"DossierLeg_{sx}", (0.06, 2.02, 0.06), local_to_world_u((bx_d, 0, bz_d), byaw_d, sx, 1.01, -0.02), rot_deg_u=(0, byaw_d, 0), mat="Mat_Hub20_WorkshopSteel"))
         objs.append(make_box_u(f"DossierFoot_{sx}", (0.10, 0.05, 0.44), local_to_world_u((bx_d, 0, bz_d), byaw_d, sx, 0.025, -0.02), rot_deg_u=(0, byaw_d, 0), mat="Mat_Hub20_WorkshopSteel"))
-    # Clip-lamp angled downward (-18°) onto the board surface
-    objs.append(make_box_u("DossierLampHood", (0.36, 0.06, 0.14), local_to_world_u((bx_d, 0, bz_d), byaw_d, 0.0, 2.06, 0.14), rot_deg_u=(-18, byaw_d, 0), mat="Mat_Hub20_LampEnamel"))
-    objs.append(make_box_u("DossierLampGlow", (0.30, 0.02, 0.08), local_to_world_u((bx_d, 0, bz_d), byaw_d, 0.0, 2.03, 0.13), rot_deg_u=(-18, byaw_d, 0), mat="Mat_BunkerLampEmissive"))
+    # Clip-lamp angled downward (+22° with corrected +rx pitch sign!) onto the board surface
+    objs.append(make_box_u("DossierLampHood", (0.36, 0.06, 0.14), local_to_world_u((bx_d, 0, bz_d), byaw_d, 0.0, 2.08, 0.14), rot_deg_u=(22, byaw_d, 0), mat="Mat_Hub20_LampEnamel", bevel=0.008))
+    objs.append(make_box_u("DossierLampGlow", (0.30, 0.02, 0.08), local_to_world_u((bx_d, 0, bz_d), byaw_d, 0.0, 2.05, 0.13), rot_deg_u=(22, byaw_d, 0), mat="Mat_BunkerLampEmissive"))
 
     join_group(objs, "Shell_StaticBunker", (0.0, 0.0, 0.0), parent=root_empty)
 
@@ -807,8 +812,8 @@ def build_shell_and_mep(root_empty):
     build_ceiling_pendant_lamp("GarageF",   2.95, 3.06,  7.20, GAR_BAY_H)
     build_ceiling_pendant_lamp("GarageB",   2.95, 3.06,  9.35, GAR_BAY_H)
 
-    # Armory Weapon Rack Anchors (4 horizontal weapon slots mounted directly on ArmoryRack_Peg)
-    for i, (ly, lz_off) in enumerate([(1.64, 0.25), (1.36, 0.25), (1.08, 0.25), (0.82, 0.25)]):
+    # Armory Weapon Rack Anchors (4 horizontal weapon slots mounted cleanly inside open rack in front of recessed pegboard)
+    for i, (ly, lz_off) in enumerate([(1.64, -0.06), (1.36, -0.06), (1.08, -0.06), (0.82, -0.06)]):
         pos = local_to_world_u((ax, 0, az), ayaw, 0.0, ly, lz_off)
         make_empty_u(f"Anchor_ArmoryWeapon_{i}", pos, (0.0, ayaw + 90.0, 0.0), parent=root_empty)
 
@@ -989,13 +994,13 @@ def build_workbench_modules(root_empty):
     lv1.append(make_box_u("UpperShelf", (0.36, 0.045, 2.76), (px - 0.18, 2.26, wz), mat="Mat_Hub20_WorkshopSteel", bevel=0.008))
     for i, bo in enumerate((-1.05, -0.52, 0.0, 0.52, 1.05)):
         lv1.append(make_box_u(f"PartsBin_{i}", (0.26, 0.18, 0.30), (px - 0.19, 2.38, wz + bo), mat=("Mat_QuarantineYellow" if i % 2 == 0 else "Mat_Hub20_LockerBlue"), bevel=0.01))
-    for idx, (zo, wlen) in enumerate([(-0.92, 0.42), (-0.78, 0.35), (-0.65, 0.28)]):
+    for idx, (zo, wlen) in enumerate([(-1.12, 0.42), (-0.98, 0.35), (-0.85, 0.28)]):
         lv1.append(make_box_u(f"PegWrench_{idx}", (0.02, wlen, 0.032), (px - 0.072, 1.66, wz + zo), mat="Mat_Hub20_BrushedStainless"))
-    lv1.append(make_box_u("PegHammerH", (0.024, 0.36, 0.032), (px - 0.072, 1.58, wz - 0.44), mat="Mat_Hub20_CrewWood"))
-    lv1.append(make_box_u("PegHammerHead", (0.038, 0.055, 0.15), (px - 0.072, 1.78, wz - 0.44), mat="Mat_Hub20_DeviceAnthracite", bevel=0.006))
+    lv1.append(make_box_u("PegHammerH", (0.024, 0.36, 0.032), (px - 0.072, 1.58, wz - 0.65), mat="Mat_Hub20_CrewWood"))
+    lv1.append(make_box_u("PegHammerHead", (0.038, 0.055, 0.15), (px - 0.072, 1.78, wz - 0.65), mat="Mat_Hub20_DeviceAnthracite", bevel=0.006))
     for s in range(4):
-        lv1.append(make_box_u(f"PegDriver_{s}", (0.018, 0.24, 0.022), (px - 0.072, 1.56, wz + 0.65 + s * 0.09), mat="Mat_Hub20_BrushedStainless"))
-        lv1.append(make_box_u(f"PegDriverG_{s}", (0.026, 0.10, 0.032), (px - 0.072, 1.70, wz + 0.65 + s * 0.09), mat="Mat_WeaponAccentRed"))
+        lv1.append(make_box_u(f"PegDriver_{s}", (0.018, 0.24, 0.022), (px - 0.072, 1.56, wz + 0.76 + s * 0.09), mat="Mat_Hub20_BrushedStainless"))
+        lv1.append(make_box_u(f"PegDriverG_{s}", (0.026, 0.10, 0.032), (px - 0.072, 1.70, wz + 0.76 + s * 0.09), mat="Mat_WeaponAccentRed"))
 
     # =========================================================================
     # KINEMATIC POINT-TO-POINT ARTICULATED WORKBENCH SPRING-ARM LAMP (BUG-035!)
@@ -1069,7 +1074,8 @@ def build_workbench_modules(root_empty):
     lv3.append(make_box_u("Drill_Table", (0.20, 0.03, 0.22), (dx_d - 0.04, bench_h + 0.38, dz_d), mat="Mat_Hub20_WorkshopSteel", bevel=0.005))
     lv3.append(make_box_u("Drill_Head", (0.34, 0.18, 0.22), (dx_d - 0.02, bench_h + 0.78, dz_d), mat="Mat_Hub20_RadioHammertone", bevel=0.015))
     lv3.append(make_cyl_u("Drill_Chuck", 0.028, 0.14, (dx_d - 0.10, bench_h + 0.64, dz_d), axis='Y', mat="Mat_Hub20_BrushedStainless"))
-    bp = make_box_u("Workbench_BlueprintPoster", (0.022, 0.62, 1.12), (px - 0.065, 1.68, wz + 0.88), mat="Mat_Hub_WorkbenchBlueprint")
+    # Blueprint centered cleanly in the open center pegboard bay [wz-0.43..wz+0.53] — >=18 cm clear of wrenches/hammer & screwdrivers!
+    bp = make_box_u("Workbench_BlueprintPoster", (0.022, 0.60, 0.96), (px - 0.068, 1.67, wz + 0.05), mat="Mat_Hub_WorkbenchBlueprint")
     apply_planar_uv_face_fit(bp)
     lv3.append(bp)
     lv3.append(make_box_u("BenchLedHousing", (0.12, 0.05, 2.20), (px - 0.20, 2.20, wz), mat="Mat_Hub20_DeviceAnthracite"))
@@ -1112,20 +1118,21 @@ def build_medbay_modules(root_empty):
         lv1.append(make_box_u(f"MedCrossV_{idx}", (0.006, 0.11, 0.036), local_to_world_u((bx_c, by_c, bz_c), rot, 0.202, 0.09, 0), rot_deg_u=(0, rot, 0), mat="Mat_Hub20_RedCrossEnamel"))
         lv1.append(make_box_u(f"MedCrossH_{idx}", (0.006, 0.036, 0.11), local_to_world_u((bx_c, by_c, bz_c), rot, 0.202, 0.09, 0), rot_deg_u=(0, rot, 0), mat="Mat_Hub20_RedCrossEnamel"))
 
-    # Detailed Wall-Mounted Clinical Medical Cabinet flush on West concrete wall (smooth white enamel, clean dark glass, flush 5mm emblem!)
+    # Detailed Wall-Mounted Clinical Medical Cabinet flush on West concrete wall (south side of bay [0.31..1.37] — >=17cm clear of MedMon!)
     cab_x = west_wall_x + 0.17
-    lv1.append(make_box_u("MedCabBody", (0.34, 0.82, 1.24), (cab_x, 1.88, mz), mat="Mat_Hub20_MedEnamelWhite", bevel=0.014))
+    cab_z = 0.84
+    lv1.append(make_box_u("MedCabBody", (0.34, 0.82, 1.06), (cab_x, 1.88, cab_z), mat="Mat_Hub20_MedEnamelWhite", bevel=0.014))
     # Subtle dark center door seam & perimeter frame
-    lv1.append(make_box_u("MedCabDoorSeam", (0.010, 0.76, 0.010), (cab_x + 0.171, 1.88, mz), mat="Mat_Hub20_DeviceAnthracite"))
+    lv1.append(make_box_u("MedCabDoorSeam", (0.010, 0.76, 0.010), (cab_x + 0.171, 1.88, cab_z), mat="Mat_Hub20_DeviceAnthracite"))
     # Left glass-fronted door with stainless trim & chrome handle (clean dark glass — ZERO house window shutters!)
-    lv1.append(make_box_u("MedCabGlassFrame", (0.018, 0.66, 0.50), (cab_x + 0.168, 1.88, mz - 0.30), mat="Mat_Hub20_BrushedStainless", bevel=0.004))
-    lv1.append(make_box_u("MedCabGlass", (0.014, 0.60, 0.44), (cab_x + 0.174, 1.88, mz - 0.30), mat="Mat_VehicleGlass_Dark"))
-    lv1.append(make_box_u("MedCabHandleL", (0.028, 0.14, 0.018), (cab_x + 0.184, 1.86, mz - 0.045), mat="Mat_Hub20_BrushedStainless", bevel=0.004))
+    lv1.append(make_box_u("MedCabGlassFrame", (0.018, 0.64, 0.43), (cab_x + 0.168, 1.88, cab_z - 0.255), mat="Mat_Hub20_BrushedStainless", bevel=0.004))
+    lv1.append(make_box_u("MedCabGlass", (0.014, 0.58, 0.37), (cab_x + 0.174, 1.88, cab_z - 0.255), mat="Mat_VehicleGlass_Dark"))
+    lv1.append(make_box_u("MedCabHandleL", (0.028, 0.14, 0.018), (cab_x + 0.184, 1.86, cab_z - 0.042), mat="Mat_Hub20_BrushedStainless", bevel=0.004))
     # Right solid enamel door with chrome handle, lock cylinder & clean flush 5mm satin red cross emblem!
-    lv1.append(make_box_u("MedCabHandleR", (0.028, 0.14, 0.018), (cab_x + 0.184, 1.86, mz + 0.045), mat="Mat_Hub20_BrushedStainless", bevel=0.004))
-    lv1.append(make_cyl_u("MedCabLock", 0.014, 0.012, (cab_x + 0.176, 1.72, mz + 0.045), axis='X', mat="Mat_Hub20_BrushedStainless"))
-    lv1.append(make_box_u("MedCabCrossV", (0.008, 0.28, 0.088), (cab_x + 0.174, 1.89, mz + 0.31), mat="Mat_Hub20_RedCrossEnamel"))
-    lv1.append(make_box_u("MedCabCrossH", (0.008, 0.088, 0.28), (cab_x + 0.174, 1.89, mz + 0.31), mat="Mat_Hub20_RedCrossEnamel"))
+    lv1.append(make_box_u("MedCabHandleR", (0.028, 0.14, 0.018), (cab_x + 0.184, 1.86, cab_z + 0.042), mat="Mat_Hub20_BrushedStainless", bevel=0.004))
+    lv1.append(make_cyl_u("MedCabLock", 0.014, 0.012, (cab_x + 0.176, 1.72, cab_z + 0.042), axis='X', mat="Mat_Hub20_BrushedStainless"))
+    lv1.append(make_box_u("MedCabCrossV", (0.008, 0.26, 0.082), (cab_x + 0.174, 1.89, cab_z + 0.265), mat="Mat_Hub20_RedCrossEnamel"))
+    lv1.append(make_box_u("MedCabCrossH", (0.008, 0.082, 0.26), (cab_x + 0.174, 1.89, cab_z + 0.265), mat="Mat_Hub20_RedCrossEnamel"))
 
     # Biohazard Waste Drum (strictly inside bay [0.11..2.14], zero Pilaster_3 overlap!)
     lv1.append(make_cyl_u("BioBarrel", 0.18, 0.62, (mx + 0.08, 0.31, mz + 0.86), axis='Y', mat="Mat_QuarantineYellow"))
@@ -1147,8 +1154,8 @@ def build_medbay_modules(root_empty):
     lv2.append(make_cyl_u("IvPole", 0.015, 1.92, (ivx, 0.98, ivz), axis='Y', mat="Mat_Hub20_BrushedStainless"))
     lv2.append(make_box_u("IvBar", (0.32, 0.02, 0.02), (ivx, 1.92, ivz), mat="Mat_Hub20_BrushedStainless"))
     lv2.append(make_box_u("IvBag", (0.085, 0.19, 0.038), (ivx + 0.11, 1.74, ivz), mat="Mat_TritiumSight", bevel=0.01))
-    # Overhead Clinical Light Hood suspended flush from ceiling (0 floating!)
-    hood_x, hood_y, hood_z = HALL_X_MIN + 1.45, 2.74, mz + 0.08
+    # Overhead Clinical Light Hood centered directly over ExamCot (X=-3.58 — >=35 cm clear of VentDuct_West at X=-4.12!)
+    hood_x, hood_y, hood_z = cx, 2.74, cz
     lv2.append(make_box_u("MedHood", (0.46, 0.075, 1.42), (hood_x, hood_y, hood_z), mat="Mat_Hub20_MedEnamelWhite", bevel=0.012))
     lv2.append(make_box_u("MedHoodTube", (0.30, 0.025, 1.30), (hood_x, hood_y - 0.045, hood_z), mat="Mat_BunkerLampEmissive"))
     for sz in (-0.54, 0.54):
@@ -1166,19 +1173,19 @@ def build_medbay_modules(root_empty):
     for v in range(5):
         vmat = "Mat_TritiumSight" if v % 2 == 0 else "Mat_AmberEmissive"
         lv3.append(make_cyl_u(f"AntidoteVial_{v}", 0.018, 0.12, (mx + 0.18, 1.03, mz - 0.17 + v * 0.055), axis='Y', mat=vmat))
-    # Wall-mounted Clinical Diagnostic Monitor (flush on West wall, cleanly north of cabinet inside bay — 0 overlap!)
-    lv3.append(make_box_u("MedMon_Case", (0.10, 0.44, 0.50), (west_wall_x + 0.07, 1.84, mz + 0.84), rot_deg_u=(0, -6, 0), mat="Mat_Hub20_DeviceAnthracite", bevel=0.012))
-    mon = make_box_u("MedMon_Screen", (0.018, 0.37, 0.42), (west_wall_x + 0.125, 1.84, mz + 0.84), rot_deg_u=(0, -6, 0), mat="Mat_Hub_MedMonitor")
+    # Wall-mounted Clinical Diagnostic Monitor (Z=1.78 -> [1.54..2.02], >=17 cm clear of MedCab [..1.37] & >=12 cm clear of Pilaster_3 [2.14..])
+    lv3.append(make_box_u("MedMon_Case", (0.10, 0.44, 0.48), (west_wall_x + 0.06, 1.86, 1.78), rot_deg_u=(0, 0, 0), mat="Mat_Hub20_DeviceAnthracite", bevel=0.012))
+    mon = make_box_u("MedMon_Screen", (0.018, 0.37, 0.40), (west_wall_x + 0.115, 1.86, 1.78), rot_deg_u=(0, 0, 0), mat="Mat_Hub_MedMonitor")
     apply_planar_uv_face_fit(mon)
     lv3.append(mon)
     join_group(lv3, "Mod_Medbay_Lv3", (mx, 0.0, mz), parent=root_empty)
 
-    # Quarantine Infection Alarm Beacon
+    # Quarantine Infection Alarm Beacon centered cleanly above MedCab
     beacon = [
-        make_box_u("MedBeacon_Base", (0.14, 0.18, 0.30), (west_wall_x + 0.08, 2.54, mz), mat="Mat_Hub20_DeviceAnthracite", bevel=0.02),
-        make_box_u("MedBeacon_Lens", (0.16, 0.11, 0.22), (west_wall_x + 0.11, 2.54, mz), mat="Mat_EmissiveRedCross", bevel=0.02),
+        make_box_u("MedBeacon_Base", (0.14, 0.18, 0.30), (west_wall_x + 0.08, 2.54, cab_z), mat="Mat_Hub20_DeviceAnthracite", bevel=0.02),
+        make_box_u("MedBeacon_Lens", (0.16, 0.11, 0.22), (west_wall_x + 0.11, 2.54, cab_z), mat="Mat_EmissiveRedCross", bevel=0.02),
     ]
-    join_group(beacon, "Mod_Medbay_AlarmBeacon", (west_wall_x + 0.10, 2.54, mz), parent=root_empty)
+    join_group(beacon, "Mod_Medbay_AlarmBeacon", (west_wall_x + 0.10, 2.54, cab_z), parent=root_empty)
 
 
 # ---------------------------------------------------------------------------
@@ -1328,9 +1335,9 @@ def build_radio_trader_station(root_empty):
         desk.append(make_cyl_u(f"Radio_KnobBase_{d_off}", 0.026, 0.030, local_to_world_u((rx, 0, rz), ryaw, kx, desk_h + 0.082, 0.126), axis='Z', segments=16, rot_deg_u=(0, ryaw, 0), mat="Mat_Hub20_DeviceAnthracite"))
         desk.append(make_cyl_u(f"Radio_KnobCap_{d_off}", 0.019, 0.010, local_to_world_u((rx, 0, rz), ryaw, kx, desk_h + 0.082, 0.143), axis='Z', segments=16, rot_deg_u=(0, ryaw, 0), mat="Mat_Hub20_BrassAccent"))
 
-    # Telescopic Antenna
-    desk.append(make_cyl_u("Radio_AntBase", 0.024, 0.07, local_to_world_u((rx, 0, rz), ryaw, rad_cx - 0.24, desk_h + 0.57, -0.22), axis='Y', mat="Mat_Hub20_DeviceAnthracite"))
-    desk.append(make_cyl_u("Radio_AntWhip", 0.007, 1.02, local_to_world_u((rx, 0, rz), ryaw, rad_cx - 0.24, desk_h + 1.10, -0.22), axis='Y', rot_deg_u=(-5, ryaw, 4), mat="Mat_Hub20_BrushedStainless"))
+    # Telescopic Antenna positioned in the clean gap between Center & Right Trader portraits (lx=-0.22, tilted slightly forward +4° so 0 board/photo clip!)
+    desk.append(make_cyl_u("Radio_AntBase", 0.022, 0.06, local_to_world_u((rx, 0, rz), ryaw, -0.22, desk_h + 0.565, -0.15), axis='Y', mat="Mat_Hub20_DeviceAnthracite"))
+    desk.append(make_cyl_u("Radio_AntWhip", 0.006, 0.82, local_to_world_u((rx, 0, rz), ryaw, -0.22, desk_h + 0.99, -0.12), axis='Y', rot_deg_u=(4, ryaw, 0), mat="Mat_Hub20_BrushedStainless"))
 
     # Point-to-Point Gooseneck Desk Microphone (0 gaps!)
     m_base = local_to_world_u((rx, 0, rz), ryaw, 0.46, desk_h + 0.045, 0.16)
@@ -1341,18 +1348,19 @@ def build_radio_trader_station(root_empty):
     desk.append(make_cyl_between_u("MicStem2", m_mid, m_top, 0.009, mat="Mat_Hub20_WorkshopSteel"))
     desk.append(make_uv_sphere_u("MicHead", 0.026, m_top, mat="Mat_Hub20_GunsmithMat", scale_u=(1.0, 1.0, 1.45)))
 
-    # Studio Headphones resting on right side of desk
-    desk.append(make_torus_u("HeadphoneBand", 0.095, 0.011, local_to_world_u((rx, 0, rz), ryaw, 0.68, desk_h + 0.115, 0.06), rot_deg_u=(74, ryaw + 20, 0), mat="Mat_Hub20_WorkshopSteel"))
-    desk.append(make_cyl_u("HeadphoneCupL", 0.044, 0.038, local_to_world_u((rx, 0, rz), ryaw, 0.60, desk_h + 0.072, 0.04), axis='X', rot_deg_u=(0, ryaw + 20, 0), mat="Mat_Hub20_GunsmithMat"))
-    desk.append(make_cyl_u("HeadphoneCupR", 0.044, 0.038, local_to_world_u((rx, 0, rz), ryaw, 0.76, desk_h + 0.072, 0.08), axis='X', rot_deg_u=(0, ryaw + 20, 0), mat="Mat_Hub20_GunsmithMat"))
+    # Studio Headphones resting flat & connected on left side of desk
+    desk.append(make_torus_u("HeadphoneBand", 0.095, 0.011, local_to_world_u((rx, 0, rz), ryaw, 0.66, desk_h + 0.062, 0.06), rot_deg_u=(14, ryaw + 18, 0), mat="Mat_Hub20_WorkshopSteel"))
+    desk.append(make_cyl_u("HeadphoneCupL", 0.044, 0.042, local_to_world_u((rx, 0, rz), ryaw, 0.58, desk_h + 0.068, 0.09), axis='Y', rot_deg_u=(14, ryaw + 18, 0), mat="Mat_Hub20_GunsmithMat"))
+    desk.append(make_cyl_u("HeadphoneCupR", 0.044, 0.042, local_to_world_u((rx, 0, rz), ryaw, 0.74, desk_h + 0.068, 0.04), axis='Y', rot_deg_u=(14, ryaw + 18, 0), mat="Mat_Hub20_GunsmithMat"))
 
     # Trader Contact Board rising behind radio desk
     desk.append(make_box_u("TraderBoard_Back", (1.68, 0.84, 0.06), local_to_world_u((rx, 0, rz), ryaw, 0.04, desk_h + 0.88, -0.38), rot_deg_u=(0, ryaw, 0), mat="Mat_Hub20_CrewWood", bevel=0.014))
     desk.append(make_box_u("TraderBoard_Inner", (1.58, 0.74, 0.03), local_to_world_u((rx, 0, rz), ryaw, 0.04, desk_h + 0.88, -0.345), rot_deg_u=(0, ryaw, 0), mat="Mat_Hub20_GunsmithMat"))
     for sx in (-0.78, 0.78):
         desk.append(make_box_u(f"TraderBoard_Post_{sx}", (0.048, 1.32, 0.048), local_to_world_u((rx, 0, rz), ryaw, 0.04 + sx, desk_h + 0.66, -0.40), rot_deg_u=(0, ryaw, 0), mat="Mat_Hub20_WorkshopSteel"))
-    desk.append(make_box_u("RadioBoardLamp", (0.48, 0.05, 0.14), local_to_world_u((rx, 0, rz), ryaw, 0.04, desk_h + 1.34, -0.26), rot_deg_u=(-20, ryaw, 0), mat="Mat_Hub20_LampEnamel"))
-    desk.append(make_box_u("RadioBoardGlow", (0.42, 0.02, 0.08), local_to_world_u((rx, 0, rz), ryaw, 0.04, desk_h + 1.31, -0.27), rot_deg_u=(-20, ryaw, 0), mat="Mat_BunkerLampEmissive"))
+    # Board lamp angled downward (+20° with corrected +rx pitch sign!) onto the trader portraits
+    desk.append(make_box_u("RadioBoardLamp", (0.48, 0.05, 0.14), local_to_world_u((rx, 0, rz), ryaw, 0.04, desk_h + 1.34, -0.26), rot_deg_u=(20, ryaw, 0), mat="Mat_Hub20_LampEnamel", bevel=0.008))
+    desk.append(make_box_u("RadioBoardGlow", (0.42, 0.02, 0.08), local_to_world_u((rx, 0, rz), ryaw, 0.04, desk_h + 1.31, -0.27), rot_deg_u=(20, ryaw, 0), mat="Mat_BunkerLampEmissive"))
     join_group(desk, "Mod_Radio_Desk", (rx, 0.0, rz), parent=root_empty)
 
     # Fine Frequency Needle strictly inside the MHz glass scale window (4.4cm tall x 4mm thin — BUG-034!)

@@ -108,7 +108,8 @@ namespace ZSE.Tests.PlayMode
                 "Sektor 04 Klinik (North) must be ABOVE Sektor 06 Chemiepark (South).");
 
             // -----------------------------------------------------------------
-            // 2. BUG-035: Workbench Hero Weapon Lies Flat & Flush on Rubber Mat
+            // 2. BUG-035: ALL 7 Workbench Hero Weapons (incl. Firearms + All 4 Mods!)
+            //    must lie genuinely FLAT (size.y <= 0.14m), flush on mat, and strictly INSIDE mat bounds!
             // -----------------------------------------------------------------
             ClickButton(ui.Root.Q<Button>("tab-crafting"));
             sceneCtrl.SnapCameraToTargetPose();
@@ -116,28 +117,83 @@ namespace ZSE.Tests.PlayMode
 
             GameObject benchAnchor = GameObject.Find("Anchor_Workbench_HeroWeapon");
             Assert.That(benchAnchor, Is.Not.Null);
-            Transform weaponTf = null;
-            for (int i = 0; i < benchAnchor.transform.childCount; i++)
+            Vector3 matCenter = benchAnchor.transform.position;
+            const float matHalfX = 0.29f; // GunsmithMat width = 0.58m
+            const float matHalfZ = 0.58f; // GunsmithMat length = 1.16m
+
+            WeaponAttachmentFlags allMods = WeaponAttachmentFlags.None;
+            foreach (WeaponAttachmentFlags f in WeaponCatalogConfig.GetSingleFlags())
             {
-                Transform ch = benchAnchor.transform.GetChild(i);
-                if (ch.name.StartsWith("WorkbenchShowcase_", StringComparison.Ordinal))
-                {
-                    weaponTf = ch;
-                    break;
-                }
+                allMods |= f;
             }
-            Assert.That(weaponTf, Is.Not.Null, "Expected spawned WorkbenchShowcase weapon under Anchor_Workbench_HeroWeapon.");
 
-            Renderer[] wRends = weaponTf.GetComponentsInChildren<Renderer>(includeInactive: false);
-            Assert.That(wRends.Length, Is.GreaterThan(0));
-            Bounds wb = wRends[0].bounds;
-            for (int i = 1; i < wRends.Length; i++) wb.Encapsulate(wRends[i].bounds);
+            (string weaponId, bool isFirearm, WeaponAttachmentFlags mods)[] weaponCases =
+            {
+                ("gun_pistol_9mm",     true,  WeaponAttachmentFlags.None),
+                ("gun_pistol_9mm",     true,  allMods),
+                ("gun_smg_9mm",        true,  WeaponAttachmentFlags.None),
+                ("gun_smg_9mm",        true,  allMods),
+                ("gun_shotgun_12g",    true,  WeaponAttachmentFlags.None),
+                ("gun_shotgun_12g",    true,  allMods),
+                ("gun_carbine_556",    true,  WeaponAttachmentFlags.None),
+                ("gun_carbine_556",    true,  allMods),
+                ("melee_crowbar",      false, WeaponAttachmentFlags.None),
+                ("melee_combat_knife", false, WeaponAttachmentFlags.None),
+                ("melee_fire_axe",     false, WeaponAttachmentFlags.None),
+            };
 
-            float matY = benchAnchor.transform.position.y;
-            Assert.That(wb.min.y, Is.InRange(matY - 0.015f, matY + 0.020f),
-                $"Workbench weapon is floating or sinking into mat (min.y={wb.min.y:F3} vs matY={matY:F3}).");
-            Assert.That(wb.size.y, Is.LessThan(Mathf.Max(wb.size.x, wb.size.z)),
-                $"Workbench weapon must lie flat on its side, not stand upright (size={wb.size}).");
+            foreach (var (weaponId, isFirearm, mods) in weaponCases)
+            {
+                var testLoadout = new LoadoutSelection(
+                    takeMelee: true,
+                    takeFirearm: isFirearm,
+                    ammoCount: 0,
+                    putAntidoteInSecureContainer: false,
+                    bandageCount: 0,
+                    medkitCount: 0,
+                    foodCount: 0,
+                    waterCount: 0,
+                    meleeWeaponId: isFirearm ? "melee_crowbar" : weaponId,
+                    firearmWeaponId: isFirearm ? weaponId : string.Empty,
+                    firearmAttachments: mods);
+
+                stage.ApplyFullState(
+                    app.Session.Profile,
+                    testLoadout,
+                    app.SectorCatalog,
+                    app.SelectedSectorId,
+                    app.SelectedTimeOfDay,
+                    "trader_medic",
+                    null,
+                    snapAnimations: true);
+                yield return null;
+
+                Transform weaponTf = benchAnchor.transform.Find($"WorkbenchShowcase_{weaponId}");
+                Assert.That(weaponTf, Is.Not.Null, $"Expected WorkbenchShowcase_{weaponId} under Anchor_Workbench_HeroWeapon.");
+
+                Renderer[] wRends = weaponTf.GetComponentsInChildren<Renderer>(includeInactive: false);
+                Assert.That(wRends.Length, Is.GreaterThan(0));
+                Bounds wb = wRends[0].bounds;
+                for (int i = 1; i < wRends.Length; i++) wb.Encapsulate(wRends[i].bounds);
+
+                string label = mods != WeaponAttachmentFlags.None ? $"{weaponId}+ALLMODS" : weaponId;
+                Assert.That(wb.min.y, Is.InRange(matCenter.y - 0.015f, matCenter.y + 0.020f),
+                    $"[{label}] floating/sinking on mat (min.y={wb.min.y:F3} vs matY={matCenter.y:F3}).");
+                Assert.That(wb.size.y, Is.LessThanOrEqualTo(0.14f),
+                    $"[{label}] is standing upright on edge instead of lying flat on its side (size={wb.size}).");
+                Assert.That(wb.min.x, Is.GreaterThanOrEqualTo(matCenter.x - matHalfX - 0.005f),
+                    $"[{label}] overhangs west edge of GunsmithMat ({wb.min.x:F3} < {matCenter.x - matHalfX:F3}).");
+                Assert.That(wb.max.x, Is.LessThanOrEqualTo(matCenter.x + matHalfX + 0.005f),
+                    $"[{label}] overhangs east edge of GunsmithMat ({wb.max.x:F3} > {matCenter.x + matHalfX:F3}).");
+                Assert.That(wb.min.z, Is.GreaterThanOrEqualTo(matCenter.z - matHalfZ - 0.005f),
+                    $"[{label}] overhangs south edge of GunsmithMat ({wb.min.z:F3} < {matCenter.z - matHalfZ:F3}).");
+                Assert.That(wb.max.z, Is.LessThanOrEqualTo(matCenter.z + matHalfZ + 0.005f),
+                    $"[{label}] overhangs north edge of GunsmithMat ({wb.max.z:F3} > {matCenter.z + matHalfZ:F3}).");
+            }
+
+            // Restore default stage state before CO-OP check
+            sceneCtrl.SyncLiveStage(snapAnimations: true);
+            yield return null;
 
             // -----------------------------------------------------------------
             // 3. BUG-036: CO-OP Airlock Zoom, Unobstructed Lamps & Name Chips
@@ -171,17 +227,66 @@ namespace ZSE.Tests.PlayMode
                     $"CO-OP lamp #{i} lower rim is grazed by bottom UI dock (lampY={lampVps[i].y:F3} >= botDockTop-0.08={botDockTopNorm - 0.08f:F3}).");
             }
 
-            // Occupied slot 0 shows translucent player name chip; unoccupied slots 1..3 remain hidden!
+            // Occupied slot 0 shows translucent player name chip strictly between top & bottom docks; unoccupied slots 1..3 remain hidden!
             VisualElement chip0 = ui.Root.Q<VisualElement>("coop-lamp-chip-0");
             Label name0 = ui.Root.Q<Label>("coop-lamp-name-0");
             Assert.That(chip0, Is.Not.Null);
             Assert.That(chip0.ClassListContains("hidden"), Is.False, "Occupied slot 0 name chip must be visible.");
             Assert.That(name0.text, Does.Contain("PASS3COMMANDER"));
+            Assert.That(chip0.worldBound.yMin, Is.GreaterThanOrEqualTo(topDock.worldBound.yMax + 2f),
+                $"Solo CO-OP name chip clips top dock ({chip0.worldBound.yMin:F1} < {topDock.worldBound.yMax + 2f:F1}).");
+            Assert.That(chip0.worldBound.yMax, Is.LessThanOrEqualTo(botDock.worldBound.yMin - 2f),
+                $"Solo CO-OP name chip clips bottom dock ({chip0.worldBound.yMax:F1} > {botDock.worldBound.yMin - 2f:F1}).");
             for (int i = 1; i < 4; i++)
             {
                 VisualElement emptyChip = ui.Root.Q<VisualElement>($"coop-lamp-chip-{i}");
                 Assert.That(emptyChip, Is.Not.Null);
                 Assert.That(emptyChip.ClassListContains("hidden"), Is.True, $"Empty CO-OP slot #{i} chip must stay hidden.");
+            }
+
+            // 4-Player CO-OP Long Steam Name Stress Test (28-char names: 0 dock clipping & 0 chip-to-chip overlap!)
+            var fourPlayerLobby = new CoopLobbyState();
+            fourPlayerLobby.StartHosting(
+                1UL,
+                new CoopJoinRequest("COMMANDER_LINDENSTRASSE_01", 5, 420, 4, "Karabiner", false),
+                "sector_01_lindenstrasse",
+                RaidTimeOfDayPreset.LateAutumnDay);
+            fourPlayerLobby.TryAddClient(2UL, new CoopJoinRequest("VIKTOR_QUARANTAENE_MEDIC_02", 4, 310, 3, "Schrotflinte", false));
+            fourPlayerLobby.TryAddClient(3UL, new CoopJoinRequest("SCHROTTPLATZ_MECHANIKER_03", 3, 210, 2, "MP5 9mm", true));
+            fourPlayerLobby.TryAddClient(4UL, new CoopJoinRequest("ALTSTADT_AUFKLAERER_NORD_04", 6, 600, 6, "Pistole 9mm", false));
+
+            // Temporarily pause HubBunkerSceneController.LateUpdate so it doesn't overwrite our 4-player mock lobby with solo state
+            sceneCtrl.enabled = false;
+            try
+            {
+                ui.ApplyProjectedCoopLampLabels(lampVps, fourPlayerLobby, localInfected: false);
+                yield return null;
+                ui.ApplyProjectedCoopLampLabels(lampVps, fourPlayerLobby, localInfected: false);
+                yield return null;
+
+                Rect[] chipBounds = new Rect[4];
+                for (int i = 0; i < 4; i++)
+                {
+                    VisualElement ch = ui.Root.Q<VisualElement>($"coop-lamp-chip-{i}");
+                    Assert.That(ch.ClassListContains("hidden"), Is.False, $"4-player CO-OP chip #{i} must be visible.");
+                    chipBounds[i] = ch.worldBound;
+                    Assert.That(chipBounds[i].yMin, Is.GreaterThanOrEqualTo(topDock.worldBound.yMax + 2f),
+                        $"4-player chip #{i} clips top dock ({chipBounds[i].yMin:F1} < {topDock.worldBound.yMax + 2f:F1}).");
+                    Assert.That(chipBounds[i].yMax, Is.LessThanOrEqualTo(botDock.worldBound.yMin - 2f),
+                        $"4-player chip #{i} clips bottom dock ({chipBounds[i].yMax:F1} > {botDock.worldBound.yMin - 2f:F1}).");
+                }
+
+                // Sort by xMin in case lamp screen order is left-to-right or right-to-left and ensure zero horizontal overlap!
+                Array.Sort(chipBounds, (a, b) => a.xMin.CompareTo(b.xMin));
+                for (int i = 0; i < 3; i++)
+                {
+                    Assert.That(chipBounds[i].xMax, Is.LessThanOrEqualTo(chipBounds[i + 1].xMin + 1f),
+                        $"4-player long-name CO-OP chips #{i} and #{i + 1} overlap horizontally ({chipBounds[i].xMax:F1} > {chipBounds[i + 1].xMin:F1}).");
+                }
+            }
+            finally
+            {
+                sceneCtrl.enabled = true;
             }
         }
 
