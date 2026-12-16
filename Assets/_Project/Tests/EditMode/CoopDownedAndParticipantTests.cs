@@ -1,0 +1,233 @@
+using NUnit.Framework;
+using ZSE.Core.Simulation;
+
+namespace ZSE.Tests.EditMode
+{
+    [TestFixture]
+    public sealed class CoopDownedAndParticipantTests
+    {
+        [Test]
+        public void SoloSession_ZeroHpCausesImmediateHardcoreDeath_NotDowned()
+        {
+            var sys = new CoopRaidParticipantSystem(CoopRaidConfig.Default());
+            CoopRaidParticipantState solo = sys.RegisterParticipant(0UL, "Solo", maxHealth: 100f);
+            Assert.That(solo, Is.Not.Null);
+            Assert.That(sys.IsSoloSession, Is.True);
+
+            CoopDamageResult dmg = sys.ApplyDamage(0UL, 100f);
+            Assert.That(dmg.Applied, Is.True);
+            Assert.That(dmg.LifeStateAfter, Is.EqualTo(PlayerLifeState.Dead));
+            Assert.That(dmg.TransitionedToDowned, Is.False);
+            Assert.That(dmg.TransitionedToDead, Is.True);
+            Assert.That(solo.Health, Is.EqualTo(0f));
+            Assert.That(solo.Outcome, Is.EqualTo(CoopPlayerRaidOutcome.Died));
+            Assert.That(sys.AreAllSquadMembersFinished(), Is.True);
+        }
+
+        [Test]
+        public void CoopSession_ZeroHpTransitionsToDowned_ZombiesIgnoreDowned_AndReviveRestores30Hp()
+        {
+            var sys = new CoopRaidParticipantSystem(CoopRaidConfig.Default());
+            CoopRaidParticipantState host = sys.RegisterParticipant(0UL, "Host", initialPosition: new SimVector3(0f, 0f, 0f));
+            CoopRaidParticipantState ally = sys.RegisterParticipant(101UL, "Ally", initialPosition: new SimVector3(1.5f, 0f, 0f));
+            Assert.That(sys.IsSoloSession, Is.False);
+
+            // Ally drops to 0 HP -> Downed with 30s bleedout
+            CoopDamageResult downRes = sys.ApplyDamage(101UL, 120f);
+            Assert.That(downRes.Applied, Is.True);
+            Assert.That(downRes.TransitionedToDowned, Is.True);
+            Assert.That(downRes.TriggeredSquadWipe, Is.False);
+            Assert.That(ally.LifeState, Is.EqualTo(PlayerLifeState.Downed));
+            Assert.That(ally.BleedoutRemainingSeconds, Is.EqualTo(30.0f).Within(0.01f));
+            Assert.That(ally.CanMoveAndAct, Is.False);
+
+            // Movement locked while Downed; zombies ignore Downed player
+            Assert.That(sys.UpdateValidatedPosition(101UL, 5f, 0f, 5f), Is.False);
+            Assert.That(sys.IsValidEnemyTarget(101UL), Is.False);
+            Assert.That(sys.IsValidEnemyTarget(0UL), Is.True);
+
+            // Too far (> 2.5m) fails to start revive
+            CoopReviveStepResult tooFar = sys.TryStartOrHoldRevive(0UL, 101UL, 1.0, distanceMeters: 3.1f);
+            Assert.That(tooFar.Succeeded, Is.False);
+            Assert.That(tooFar.ReasonCode, Is.EqualTo("OUT_OF_RANGE"));
+
+            // Hold [E] within range for 2.25s -> ~50% progress
+            CoopReviveStepResult half = sys.TryStartOrHoldRevive(0UL, 101UL, 2.25);
+            Assert.That(half.Status, Is.EqualTo(CoopReviveStepStatus.InProgress));
+            Assert.That(half.Progress01, Is.EqualTo(0.5f).Within(0.01f));
+            Assert.That(ally.ActiveReviverClientId, Is.EqualTo(0UL));
+
+            // Hold remaining 2.25s -> Alive with 30 HP!
+            CoopReviveStepResult done = sys.TryStartOrHoldRevive(0UL, 101UL, 2.25);
+            Assert.That(done.Status, Is.EqualTo(CoopReviveStepStatus.Completed));
+            Assert.That(done.Progress01, Is.EqualTo(1f).Within(0.001f));
+            Assert.That(ally.LifeState, Is.EqualTo(PlayerLifeState.Alive));
+            Assert.That(ally.Health, Is.EqualTo(30f).Within(0.01f));
+            Assert.That(ally.BleedoutRemainingSeconds, Is.EqualTo(0f));
+            Assert.That(ally.ActiveReviverClientId, Is.EqualTo(CoopRaidParticipantState.NoReviverClientId));
+            Assert.That(sys.IsValidEnemyTarget(101UL), Is.True);
+        }
+
+        [Test]
+        public void Revive_CancelsOnDistanceExceed_RescuerDamage_AndManualCancel()
+        {
+            var sys = new CoopRaidParticipantSystem(CoopRaidConfig.Default());
+            sys.RegisterParticipant(0UL, "Host", initialPosition: new SimVector3(0f, 0f, 0f));
+            CoopRaidParticipantState ally = sys.RegisterParticipant(101UL, "Ally", initialPosition: new SimVector3(1.0f, 0f, 0f));
+
+            sys.ApplyDamage(101UL, 100f);
+            Assert.That(sys.TryStartOrHoldRevive(0UL, 101UL, 2.0, 1.5f).Status, Is.EqualTo(CoopReviveStepStatus.InProgress));
+            Assert.That(ally.ReviveProgress01, Is.GreaterThan(0.4f));
+
+            // 1) Moving past ReviveCancelDistanceMeters (3.0m) cancels revive
+            CoopReviveStepResult farCancel = sys.TryStartOrHoldRevive(0UL, 101UL, 0.2, 3.2f);
+            Assert.That(farCancel.Status, Is.EqualTo(CoopReviveStepStatus.CancelledDistance));
+            Assert.That(ally.ReviveProgress01, Is.EqualTo(0f));
+            Assert.That(ally.ActiveReviverClientId, Is.EqualTo(CoopRaidParticipantState.NoReviverClientId));
+
+            // 2) Rescuer taking damage interrupts active revive
+            Assert.That(sys.TryStartOrHoldRevive(0UL, 101UL, 2.0, 1.5f).Status, Is.EqualTo(CoopReviveStepStatus.InProgress));
+            CoopDamageResult rescuerHit = sys.ApplyDamage(0UL, 15f);
+            Assert.That(rescuerHit.InterruptedActiveRevive, Is.True);
+            Assert.That(ally.ReviveProgress01, Is.EqualTo(0f));
+            Assert.That(ally.ActiveReviverClientId, Is.EqualTo(CoopRaidParticipantState.NoReviverClientId));
+
+            // 3) Manual cancel resets progress
+            Assert.That(sys.TryStartOrHoldRevive(0UL, 101UL, 1.5, 1.5f).Status, Is.EqualTo(CoopReviveStepStatus.InProgress));
+            Assert.That(sys.CancelReviveForRescuer(0UL), Is.True);
+            Assert.That(ally.ReviveProgress01, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void BleedoutExpiry_AndSimultaneousDownedSquadWipe_TransitionToDeadAndFinishSquad()
+        {
+            var lobby = new CoopLobbyState();
+            lobby.StartHosting(0UL, new CoopJoinRequest("Host", 2, 500, 1, "9mm", false), "sector_01_lindenstrasse", RaidTimeOfDayPreset.LateAutumnDay);
+            lobby.TryAddClient(101UL, new CoopJoinRequest("AllyA", 2, 500, 1, "SMG", false));
+            lobby.TryAddClient(102UL, new CoopJoinRequest("AllyB", 2, 500, 1, "Shotgun", false));
+            lobby.TrySetReady(101UL, true);
+            lobby.TrySetReady(102UL, true);
+            Assert.That(lobby.BeginCoopRaid(0UL, new SectorDeployCheck(true, "OK", "OK")).Succeeded, Is.True);
+
+            var sys = new CoopRaidParticipantSystem(CoopRaidConfig.Default());
+            CoopRaidParticipantState host = sys.RegisterParticipant(0UL, "Host");
+            CoopRaidParticipantState allyA = sys.RegisterParticipant(101UL, "AllyA");
+            CoopRaidParticipantState allyB = sys.RegisterParticipant(102UL, "AllyB");
+
+            // AllyA goes Downed and bleeds out over 30s -> Dead
+            sys.ApplyDamage(101UL, 100f);
+            CoopRaidTickResult midTick = sys.Tick(15.0);
+            Assert.That(allyA.LifeState, Is.EqualTo(PlayerLifeState.Downed));
+            Assert.That(allyA.BleedoutRemainingSeconds, Is.EqualTo(15.0f).Within(0.05f));
+            Assert.That(midTick.AllMembersFinished, Is.False);
+
+            CoopRaidTickResult expireTick = sys.Tick(15.5);
+            Assert.That(expireTick.NewlyExpiredToDeadCount, Is.EqualTo(1));
+            Assert.That(allyA.LifeState, Is.EqualTo(PlayerLifeState.Dead));
+            Assert.That(allyA.Outcome, Is.EqualTo(CoopPlayerRaidOutcome.Died));
+            Assert.That(sys.IsSquadWiped, Is.False);
+
+            // Host extracts cleanly while AllyB is still Alive
+            Assert.That(sys.MarkExtracted(0UL, isInfected: false), Is.True);
+            Assert.That(host.LifeState, Is.EqualTo(PlayerLifeState.Extracted));
+            Assert.That(sys.AreAllSquadMembersFinished(), Is.False);
+
+            // Now AllyB (last non-extracted Alive participant) goes Downed -> immediate Squad Wipe on remaining Downed!
+            CoopDamageResult lastDown = sys.ApplyDamage(102UL, 100f);
+            Assert.That(lastDown.TriggeredSquadWipe, Is.True);
+            Assert.That(allyB.LifeState, Is.EqualTo(PlayerLifeState.Dead));
+            Assert.That(sys.IsSquadWiped, Is.True);
+            Assert.That(sys.AreAllSquadMembersFinished(), Is.True);
+
+            sys.SyncOutcomesToLobby(lobby);
+            Assert.That(lobby.AreAllSquadMembersFinished(), Is.True);
+            Assert.That(sys.BuildParticipantHardcoreEvaluation(0UL).KeepsCarriedGear, Is.True);
+            Assert.That(sys.BuildParticipantHardcoreEvaluation(102UL).KeepsCarriedGear, Is.False);
+        }
+
+        [Test]
+        public void InviteTokensAndLobbyTransportContracts_RoundTripSteamAndDirectIpFormats()
+        {
+            var steamWithHost = new CoopInviteDescriptor(
+                CoopTransportMode.SteamP2pLobby,
+                lobbyId: 109775241023456789UL,
+                hostSteamId: 76561198000000042UL,
+                hostDisplayName: "Philipp",
+                sectorId: "sector_02_altstadt",
+                currentPlayers: 2,
+                maxPlayers: 4);
+
+            string steamToken = steamWithHost.ToInviteToken();
+            Assert.That(steamToken, Is.EqualTo("steam://joinlobby/0/109775241023456789/76561198000000042"));
+            Assert.That(CoopInviteDescriptor.TryParseInviteToken(steamToken, out CoopInviteDescriptor parsedSteam), Is.True);
+            Assert.That(parsedSteam.TransportMode, Is.EqualTo(CoopTransportMode.SteamP2pLobby));
+            Assert.That(parsedSteam.LobbyId, Is.EqualTo(109775241023456789UL));
+            Assert.That(parsedSteam.HostSteamId, Is.EqualTo(76561198000000042UL));
+
+            Assert.That(CoopInviteDescriptor.TryParseInviteToken("zse-steam://9876543210", out CoopInviteDescriptor zseSteam), Is.True);
+            Assert.That(zseSteam.TransportMode, Is.EqualTo(CoopTransportMode.SteamP2pLobby));
+            Assert.That(zseSteam.LobbyId, Is.EqualTo(9876543210UL));
+
+            Assert.That(CoopInviteDescriptor.TryParseInviteToken("zse-lan://192.168.1.50:7780", out CoopInviteDescriptor zseLan), Is.True);
+            Assert.That(zseLan.TransportMode, Is.EqualTo(CoopTransportMode.DirectIp));
+            Assert.That(zseLan.DirectIpAddress, Is.EqualTo("192.168.1.50"));
+            Assert.That(zseLan.Port, Is.EqualTo(7780));
+
+            Assert.That(CoopInviteDescriptor.TryParseInviteToken("127.0.0.1:7777", out CoopInviteDescriptor plainIp), Is.True);
+            Assert.That(plainIp.TransportMode, Is.EqualTo(CoopTransportMode.DirectIp));
+            Assert.That(plainIp.DirectIpAddress, Is.EqualTo("127.0.0.1"));
+            Assert.That(plainIp.Port, Is.EqualTo(7777));
+
+            // Invalid tokens rejected cleanly
+            Assert.That(CoopInviteDescriptor.TryParseInviteToken("127.0.0.1:7979", out _), Is.False);
+            Assert.That(CoopInviteDescriptor.TryParseInviteToken("steam://joinlobby/480/0", out _), Is.False);
+            Assert.That(CoopInviteDescriptor.TryParseInviteToken("", out _), Is.False);
+
+            // CoopLobbyState tracks transport & active invite count
+            var lobby = new CoopLobbyState();
+            lobby.StartHosting(
+                0UL,
+                new CoopJoinRequest("Host", 2, 100, 1, "SMG", false),
+                "sector_01_lindenstrasse",
+                RaidTimeOfDayPreset.LateAutumnDay,
+                transportMode: CoopTransportMode.SteamP2pLobby,
+                lobbyId: 555111222UL,
+                hostSteamId: 76561198000000001UL);
+            Assert.That(lobby.TransportMode, Is.EqualTo(CoopTransportMode.SteamP2pLobby));
+            Assert.That(lobby.ActiveInvite.LobbyId, Is.EqualTo(555111222UL));
+            Assert.That(lobby.ActiveInvite.CurrentPlayers, Is.EqualTo(1));
+
+            lobby.TryAddClient(2UL, new CoopJoinRequest("Ally", 1, 0, 0, "Pistol", false));
+            Assert.That(lobby.ActiveInvite.CurrentPlayers, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void PerClientWeaponAmmoAndFourSlotCapacity_WorkDeterministically()
+        {
+            var sys = new CoopRaidParticipantSystem(CoopRaidConfig.Default());
+            for (ulong i = 0; i < 4; i++)
+            {
+                Assert.That(sys.RegisterParticipant(i, $"Player_{i}"), Is.Not.Null);
+            }
+
+            // 5th participant rejected at MaxPlayers == 4
+            Assert.That(sys.RegisterParticipant(99UL, "Extra"), Is.Null);
+            Assert.That(sys.ParticipantCount, Is.EqualTo(4));
+
+            Assert.That(sys.UpdateWeaponState(
+                2UL,
+                equippedWeaponIndex: 1,
+                meleeWeaponId: "melee_fire_axe",
+                firearmWeaponId: "gun_carbine_556",
+                attachments: WeaponAttachmentFlags.Suppressor | WeaponAttachmentFlags.Optic), Is.True);
+            Assert.That(sys.UpdateAmmoAndSurvival(2UL, ammoInMag: 19, ammoReserve: 41, legStamina: 72f, armStamina: 88f), Is.True);
+
+            CoopRaidParticipantState p2 = sys.GetParticipant(2UL);
+            Assert.That(p2.EquippedWeaponIndex, Is.EqualTo(1));
+            Assert.That(p2.ActiveFirearmWeaponId, Is.EqualTo("gun_carbine_556"));
+            Assert.That(p2.ActiveAttachments, Is.EqualTo(WeaponAttachmentFlags.Suppressor | WeaponAttachmentFlags.Optic));
+            Assert.That(p2.AmmoInMag, Is.EqualTo(19));
+            Assert.That(p2.AmmoReserve, Is.EqualTo(41));
+        }
+    }
+}

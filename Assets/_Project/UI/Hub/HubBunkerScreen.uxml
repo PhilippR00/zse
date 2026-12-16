@@ -1000,6 +1000,7 @@
                             </ui:VisualElement>
                             <ui:VisualElement class="header-pill-group">
                                 <ui:Label name="coop-mode-pill" text="MODUS: SOLO" class="micro-pill" />
+                                <ui:Label name="coop-transport-pill" text="DIREKT-IP / LAN" class="micro-pill" />
                                 <ui:Label name="coop-player-count-pill" text="1 / 4 SPIELER" class="micro-pill micro-pill-amber" />
                                 <ui:Label text="REINES PVE · HOST-AUTHORITY" class="micro-pill micro-pill-moss micro-pill-last" />
                             </ui:VisualElement>
@@ -1017,6 +1018,7 @@
                                 <ui:Label text="PORT" class="coop-field-caption" />
                                 <ui:TextField name="coop-host-port-input" class="coop-port-input" value="7777" max-length="5" />
                                 <ui:Button name="coop-host-start-button" text="LOBBY HOSTEN" class="primary-button coop-action-btn" />
+                                <ui:Button name="coop-invite-button" text="FREUNDE EINLADEN" class="secondary-button coop-action-btn" />
                                 <ui:Button name="coop-session-stop-button" text="LOBBY BEENDEN" class="danger-button coop-action-btn hidden" />
                             </ui:VisualElement>
 
@@ -1024,8 +1026,8 @@
 
                             <ui:VisualElement class="coop-control-group coop-control-group-right">
                                 <ui:Label text="FREUND BEITRETEN" class="micro-label coop-ctrl-label" />
-                                <ui:Label text="IP" class="coop-field-caption" />
-                                <ui:TextField name="coop-join-ip-input" class="coop-ip-input" value="127.0.0.1" max-length="40" />
+                                <ui:Label text="IP / CODE" class="coop-field-caption" />
+                                <ui:TextField name="coop-join-ip-input" class="coop-ip-input" value="127.0.0.1" max-length="96" />
                                 <ui:Label text="PORT" class="coop-field-caption" />
                                 <ui:TextField name="coop-join-port-input" class="coop-port-input" value="7777" max-length="5" />
                                 <ui:Button name="coop-join-button" text="BEITRETEN" class="secondary-button coop-action-btn" />

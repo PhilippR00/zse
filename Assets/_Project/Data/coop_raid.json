@@ -1,0 +1,12 @@
+{
+  "maxPlayers": 4,
+  "defaultDirectIpPort": 7777,
+  "steamTransportEnabledByDefault": false,
+  "bleedoutDurationSeconds": 30.0,
+  "reviveHoldDurationSeconds": 4.5,
+  "reviveRangeMeters": 2.5,
+  "reviveCancelDistanceMeters": 3.0,
+  "reviveRestoredHealth": 30.0,
+  "zombiesIgnoreDownedPlayers": true,
+  "reviveInterruptedOnRescuerDamage": true
+}

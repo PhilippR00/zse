@@ -582,10 +582,26 @@ namespace ZSE.Game.Runtime
                 _coopPlayerCountPill.text = string.Format(CultureInfo.InvariantCulture, "{0} / 4 SPIELER", memberCount);
             }
 
+            if (_coopTransportPill != null)
+            {
+                _coopTransportPill.text = _coopSteamAvailable
+                    ? "STEAM-FREUNDE (BEREIT)"
+                    : string.Format(CultureInfo.InvariantCulture, "TRANSPORT: {0}", _coopTransportStatusText.ToUpperInvariant());
+                _coopTransportPill.RemoveFromClassList("micro-pill-moss");
+                if (_coopSteamAvailable)
+                {
+                    _coopTransportPill.AddToClassList("micro-pill-moss");
+                }
+            }
+
             RenderFeedbackBanner(_coopFeedbackBanner, _coopFeedbackText, _coopFeedbackMessage, _coopFeedbackIsWarning);
 
             SetVisible(_coopHostStartButton, !isActive);
             SetVisible(_coopSessionStopButton, isActive);
+            if (_coopInviteButton != null)
+            {
+                _coopInviteButton.SetEnabled(isHost || _coopSteamAvailable);
+            }
             if (_coopSessionStopButton != null)
             {
                 _coopSessionStopButton.text = isHost ? "LOBBY BEENDEN" : "TRENNEN";

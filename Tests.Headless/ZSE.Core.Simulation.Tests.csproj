@@ -23,6 +23,7 @@
     <Compile Include="Sprint1BalanceSimulator.cs" />
     <Compile Include="Sprint1BalanceSimulationTests.cs" />
     <Compile Include="WeaponModdingAndSaveV5Tests.cs" />
+    <Compile Include="CoopDownedAndParticipantTests.cs" />
   </ItemGroup>
 
 </Project>

@@ -290,11 +290,13 @@ namespace ZSE.Game.Runtime
 
         // Tab 8: Interactive Co-op Lobby
         private Label _coopModePill;
+        private Label _coopTransportPill;
         private Label _coopPlayerCountPill;
         private VisualElement _coopFeedbackBanner;
         private Label _coopFeedbackText;
         private TextField _coopHostPortInput;
         private Button _coopHostStartButton;
+        private Button _coopInviteButton;
         private Button _coopSessionStopButton;
         private TextField _coopJoinIpInput;
         private TextField _coopJoinPortInput;
@@ -307,6 +309,8 @@ namespace ZSE.Game.Runtime
         private CoopLobbyState _coopLobbyState;
         private string _coopFeedbackMessage = "Starte eine Freunde-Lobby als Listen-Server-Host oder tritt über Host-IP & Port einem bestehenden Trupp bei.";
         private bool _coopFeedbackIsWarning;
+        private string _coopTransportStatusText = "DIREKT-IP / LAN (UnityTransport)";
+        private bool _coopSteamAvailable;
         private string _loadoutModFeedbackMessage = string.Empty;
         private bool _loadoutModFeedbackIsWarning;
 
@@ -395,7 +399,9 @@ namespace ZSE.Game.Runtime
         public event Action<string> SkillAllocateRequested;
         public event Action SkillRespecRequested;
         public event Action<ushort> CoopHostStartRequested;
+        public event Action CoopInviteRequested;
         public event Action<string, ushort> CoopJoinRequested;
+        public event Action<string> CoopJoinByTokenRequested;
         public event Action CoopStopSessionRequested;
         public event Action CoopReadyToggleRequested;
         public event Action<ulong> CoopKickRequested;
@@ -546,6 +552,13 @@ namespace ZSE.Game.Runtime
         public void SetCoopLobbyState(CoopLobbyState lobbyState)
         {
             _coopLobbyState = lobbyState;
+            RenderCoopView();
+        }
+
+        public void SetCoopTransportStatus(string statusText, bool steamAvailable)
+        {
+            _coopTransportStatusText = string.IsNullOrWhiteSpace(statusText) ? "DIREKT-IP / LAN" : statusText.Trim();
+            _coopSteamAvailable = steamAvailable;
             RenderCoopView();
         }
 
@@ -1022,11 +1035,13 @@ namespace ZSE.Game.Runtime
             _skillBranchTech = Root.Q("skill-branch-tech");
 
             _coopModePill = Root.Q<Label>("coop-mode-pill");
+            _coopTransportPill = Root.Q<Label>("coop-transport-pill");
             _coopPlayerCountPill = Root.Q<Label>("coop-player-count-pill");
             _coopFeedbackBanner = Root.Q("coop-feedback-banner");
             _coopFeedbackText = Root.Q<Label>("coop-feedback-text");
             _coopHostPortInput = Root.Q<TextField>("coop-host-port-input");
             _coopHostStartButton = Root.Q<Button>("coop-host-start-button");
+            _coopInviteButton = Root.Q<Button>("coop-invite-button");
             _coopSessionStopButton = Root.Q<Button>("coop-session-stop-button");
             _coopJoinIpInput = Root.Q<TextField>("coop-join-ip-input");
             _coopJoinPortInput = Root.Q<TextField>("coop-join-port-input");
@@ -1085,6 +1100,7 @@ namespace ZSE.Game.Runtime
             if (_crewResupplyButton != null) _crewResupplyButton.clicked += HandleCrewResupply;
             if (_charRespecButton != null) _charRespecButton.clicked += HandleSkillRespec;
             if (_coopHostStartButton != null) _coopHostStartButton.clicked += HandleCoopHostStart;
+            if (_coopInviteButton != null) _coopInviteButton.clicked += HandleCoopInvite;
             if (_coopSessionStopButton != null) _coopSessionStopButton.clicked += HandleCoopStopSession;
             if (_coopJoinButton != null) _coopJoinButton.clicked += HandleCoopJoin;
             if (_coopReadyToggleButton != null) _coopReadyToggleButton.clicked += HandleCoopReadyToggle;
@@ -1162,6 +1178,7 @@ namespace ZSE.Game.Runtime
             if (_crewResupplyButton != null) _crewResupplyButton.clicked -= HandleCrewResupply;
             if (_charRespecButton != null) _charRespecButton.clicked -= HandleSkillRespec;
             if (_coopHostStartButton != null) _coopHostStartButton.clicked -= HandleCoopHostStart;
+            if (_coopInviteButton != null) _coopInviteButton.clicked -= HandleCoopInvite;
             if (_coopSessionStopButton != null) _coopSessionStopButton.clicked -= HandleCoopStopSession;
             if (_coopJoinButton != null) _coopJoinButton.clicked -= HandleCoopJoin;
             if (_coopReadyToggleButton != null) _coopReadyToggleButton.clicked -= HandleCoopReadyToggle;
@@ -1413,11 +1430,26 @@ namespace ZSE.Game.Runtime
             CoopStopSessionRequested?.Invoke();
         }
 
+        private void HandleCoopInvite()
+        {
+            EmitClickFeedback();
+            CoopInviteRequested?.Invoke();
+        }
+
         private void HandleCoopJoin()
         {
             EmitClickFeedback();
             string rawIp = _coopJoinIpInput != null ? _coopJoinIpInput.value : CoopLobbyState.DefaultAddress;
             string rawPort = _coopJoinPortInput != null ? _coopJoinPortInput.value : "7777";
+            string trimmedIp = rawIp != null ? rawIp.Trim() : string.Empty;
+            if (!string.IsNullOrEmpty(trimmedIp) &&
+                (trimmedIp.Contains("://", StringComparison.Ordinal) || trimmedIp.Contains(":", StringComparison.Ordinal)) &&
+                CoopJoinByTokenRequested != null)
+            {
+                CoopJoinByTokenRequested.Invoke(trimmedIp);
+                return;
+            }
+
             string err = string.Empty;
             if (!int.TryParse(rawPort, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedPort) ||
                 !CoopLobbyState.TryValidateEndpoint(rawIp, parsedPort, out string normalizedIp, out ushort validPort, out err))

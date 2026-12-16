@@ -539,6 +539,125 @@
     border-bottom-right-radius: 3px;
 }
 
+.downed-card {
+    background-color: rgba(145, 34, 28, 0.90);
+    border-width: 2px;
+    border-color: #FF8E84;
+    border-radius: var(--zse-radius);
+    padding: 10px 18px;
+    margin-top: 8px;
+    min-width: 310px;
+    align-items: center;
+}
+
+.downed-title {
+    color: #FFE4E0;
+    font-size: 12px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+}
+
+.downed-countdown {
+    color: #FFFFFF;
+    font-size: 26px;
+    -unity-font-style: bold;
+    margin-top: 2px;
+    margin-bottom: 4px;
+}
+
+.downed-hint {
+    color: #FFD1CC;
+    font-size: 11px;
+    margin-top: 4px;
+}
+
+.bar-fill-danger {
+    background-color: #FF6B5F;
+}
+
+.revive-card {
+    background-color: rgba(25, 42, 32, 0.92);
+    border-width: 1px;
+    border-color: #82C48D;
+    border-radius: var(--zse-radius);
+    padding: 8px 16px;
+    margin-top: 8px;
+    min-width: 280px;
+    align-items: center;
+}
+
+.revive-title {
+    color: #D9F3DD;
+    font-size: 12px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+    margin-bottom: 4px;
+}
+
+.bar-fill-revive {
+    background-color: #7AD18A;
+}
+
+.revive-pct {
+    color: #B4EAC0;
+    font-size: 11px;
+    -unity-font-style: bold;
+    margin-top: 3px;
+}
+
+.squad-status-card {
+    position: absolute;
+    left: 20px;
+    top: 96px;
+    min-width: 225px;
+    padding: 8px 12px;
+}
+
+.squad-status-list {
+    margin-top: 4px;
+}
+
+.squad-member-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 3px;
+}
+
+.squad-member-name {
+    color: var(--zse-text-primary);
+    font-size: 11px;
+    -unity-font-style: bold;
+    margin-right: 10px;
+}
+
+.squad-member-state {
+    font-size: 10px;
+    -unity-font-style: bold;
+    padding: 1px 6px;
+    border-radius: 3px;
+}
+
+.squad-state-alive {
+    color: #A7DFB0;
+    background-color: rgba(84, 138, 92, 0.25);
+}
+
+.squad-state-downed {
+    color: #FFC099;
+    background-color: rgba(212, 118, 46, 0.35);
+}
+
+.squad-state-dead {
+    color: #FF9E94;
+    background-color: rgba(186, 52, 42, 0.35);
+}
+
+.squad-state-exfil {
+    color: #A8D4FF;
+    background-color: rgba(68, 128, 196, 0.30);
+}
+
 .antidote-button:hover {
     background-color: #ECEEEB;
     color: #161E26;
@@ -725,4 +844,123 @@
     border-top-right-radius: 3px;
     border-bottom-left-radius: 3px;
     border-bottom-right-radius: 3px;
+}
+
+.downed-card {
+    background-color: rgba(145, 34, 28, 0.90);
+    border-width: 2px;
+    border-color: #FF8E84;
+    border-radius: var(--zse-radius);
+    padding: 10px 18px;
+    margin-top: 8px;
+    min-width: 310px;
+    align-items: center;
+}
+
+.downed-title {
+    color: #FFE4E0;
+    font-size: 12px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+}
+
+.downed-countdown {
+    color: #FFFFFF;
+    font-size: 26px;
+    -unity-font-style: bold;
+    margin-top: 2px;
+    margin-bottom: 4px;
+}
+
+.downed-hint {
+    color: #FFD1CC;
+    font-size: 11px;
+    margin-top: 4px;
+}
+
+.bar-fill-danger {
+    background-color: #FF6B5F;
+}
+
+.revive-card {
+    background-color: rgba(25, 42, 32, 0.92);
+    border-width: 1px;
+    border-color: #82C48D;
+    border-radius: var(--zse-radius);
+    padding: 8px 16px;
+    margin-top: 8px;
+    min-width: 280px;
+    align-items: center;
+}
+
+.revive-title {
+    color: #D9F3DD;
+    font-size: 12px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+    margin-bottom: 4px;
+}
+
+.bar-fill-revive {
+    background-color: #7AD18A;
+}
+
+.revive-pct {
+    color: #B4EAC0;
+    font-size: 11px;
+    -unity-font-style: bold;
+    margin-top: 3px;
+}
+
+.squad-status-card {
+    position: absolute;
+    left: 20px;
+    top: 96px;
+    min-width: 225px;
+    padding: 8px 12px;
+}
+
+.squad-status-list {
+    margin-top: 4px;
+}
+
+.squad-member-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 3px;
+}
+
+.squad-member-name {
+    color: var(--zse-text-primary);
+    font-size: 11px;
+    -unity-font-style: bold;
+    margin-right: 10px;
+}
+
+.squad-member-state {
+    font-size: 10px;
+    -unity-font-style: bold;
+    padding: 1px 6px;
+    border-radius: 3px;
+}
+
+.squad-state-alive {
+    color: #A7DFB0;
+    background-color: rgba(84, 138, 92, 0.25);
+}
+
+.squad-state-downed {
+    color: #FFC099;
+    background-color: rgba(212, 118, 46, 0.35);
+}
+
+.squad-state-dead {
+    color: #FF9E94;
+    background-color: rgba(186, 52, 42, 0.35);
+}
+
+.squad-state-exfil {
+    color: #A8D4FF;
+    background-color: rgba(68, 128, 196, 0.30);
 }

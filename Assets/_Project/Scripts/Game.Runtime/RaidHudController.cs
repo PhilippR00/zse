@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -66,6 +67,17 @@ namespace ZSE.Game.Runtime
         private VisualElement _crosshairReticle;
         private VisualElement _hitmarkerRing;
         private Label _meleeRangeBadge;
+        private VisualElement _downedAlertCard;
+        private Label _downedAlertTitle;
+        private Label _downedCountdownValue;
+        private VisualElement _downedBleedoutBarFill;
+        private Label _downedHintValue;
+        private VisualElement _reviveProgressCard;
+        private Label _reviveTargetLabel;
+        private VisualElement _reviveBarFill;
+        private Label _revivePctValue;
+        private VisualElement _squadStatusCard;
+        private VisualElement _squadStatusList;
 
         private bool _visible;
         private bool _crosshairSuppressed;
@@ -99,6 +111,16 @@ namespace ZSE.Game.Runtime
         private float _useProgress01;
         private float _useRemainingSeconds;
         private PlayerCombatState _combatState;
+        private PlayerLifeState _localLifeState = PlayerLifeState.Alive;
+        private float _localBleedoutSeconds;
+        private float _localBleedoutMaxSeconds = 30f;
+        private float _localReviveProgress01;
+        private bool _revivePromptVisible;
+        private string _reviveTargetName = string.Empty;
+        private float _reviveTargetProgress01;
+        private readonly List<CoopPlayerPoseNetData> _squadStatuses = new List<CoopPlayerPoseNetData>(4);
+        private ulong _squadLocalClientId;
+        private string _lastSquadSummary = string.Empty;
 
         public VisualElement Root { get; private set; }
         public bool IsHudVisible => _rootContainer != null && !_rootContainer.ClassListContains("hidden");
@@ -131,6 +153,13 @@ namespace ZSE.Game.Runtime
         public string CurrentHungerText => _hungerValue != null ? _hungerValue.text : string.Empty;
         public string CurrentThirstText => _thirstValue != null ? _thirstValue.text : string.Empty;
         public string CurrentWeightText => _weightStatusValue != null ? _weightStatusValue.text : string.Empty;
+        public bool IsDownedCardVisible => _downedAlertCard != null && !_downedAlertCard.ClassListContains("hidden");
+        public string CurrentDownedTitleText => _downedAlertTitle != null ? _downedAlertTitle.text : string.Empty;
+        public string CurrentDownedCountdownText => _downedCountdownValue != null ? _downedCountdownValue.text : string.Empty;
+        public bool IsReviveCardVisible => _reviveProgressCard != null && !_reviveProgressCard.ClassListContains("hidden");
+        public string CurrentReviveLabelText => _reviveTargetLabel != null ? _reviveTargetLabel.text : string.Empty;
+        public bool IsSquadStatusVisible => _squadStatusCard != null && !_squadStatusCard.ClassListContains("hidden");
+        public string CurrentSquadStatusSummary => _lastSquadSummary;
 
         public event Action UseAntidoteRequested;
 
@@ -214,6 +243,45 @@ namespace ZSE.Game.Runtime
 
             _crosshairSuppressed = suppressed;
             RenderCrosshairFeedback();
+        }
+
+        public void SetLocalLifeState(
+            PlayerLifeState lifeState,
+            float bleedoutRemainingSeconds,
+            float bleedoutMaxSeconds,
+            float reviveProgress01)
+        {
+            _localLifeState = lifeState;
+            _localBleedoutSeconds = Math.Max(0f, bleedoutRemainingSeconds);
+            _localBleedoutMaxSeconds = Math.Max(1f, bleedoutMaxSeconds);
+            _localReviveProgress01 = Mathf.Clamp01(reviveProgress01);
+            RequestRender();
+        }
+
+        public void SetReviveTargetPrompt(bool visible, string teammateName, float reviveProgress01)
+        {
+            _revivePromptVisible = visible;
+            _reviveTargetName = teammateName ?? string.Empty;
+            _reviveTargetProgress01 = Mathf.Clamp01(reviveProgress01);
+            RequestRender();
+        }
+
+        public void SetSquadStatusList(IReadOnlyList<CoopPlayerPoseNetData> squadPoses, ulong localClientId)
+        {
+            _squadStatuses.Clear();
+            _squadLocalClientId = localClientId;
+            if (squadPoses != null)
+            {
+                for (int i = 0; i < squadPoses.Count && i < 4; i++)
+                {
+                    if (squadPoses[i].Occupied)
+                    {
+                        _squadStatuses.Add(squadPoses[i]);
+                    }
+                }
+            }
+
+            RequestRender();
         }
 
         private int _batchDepth;
@@ -424,6 +492,17 @@ namespace ZSE.Game.Runtime
             _crosshairReticle = Root.Q("crosshair-reticle");
             _hitmarkerRing = Root.Q("hitmarker-ring");
             _meleeRangeBadge = Root.Q<Label>("melee-range-badge");
+            _downedAlertCard = Root.Q("downed-alert-card");
+            _downedAlertTitle = Root.Q<Label>("downed-alert-title");
+            _downedCountdownValue = Root.Q<Label>("downed-countdown-value");
+            _downedBleedoutBarFill = Root.Q("downed-bleedout-bar-fill");
+            _downedHintValue = Root.Q<Label>("downed-hint-value");
+            _reviveProgressCard = Root.Q("revive-progress-card");
+            _reviveTargetLabel = Root.Q<Label>("revive-target-label");
+            _reviveBarFill = Root.Q("revive-bar-fill");
+            _revivePctValue = Root.Q<Label>("revive-pct-value");
+            _squadStatusCard = Root.Q("squad-status-card");
+            _squadStatusList = Root.Q("squad-status-list");
 
             Render();
         }
@@ -721,6 +800,126 @@ namespace ZSE.Game.Runtime
             }
 
             RenderCrosshairFeedback();
+            RenderCoopDownedReviveAndSquad();
+        }
+
+        private void RenderCoopDownedReviveAndSquad()
+        {
+            bool isDowned = _localLifeState == PlayerLifeState.Downed;
+            SetVisible(_downedAlertCard, isDowned);
+            if (isDowned)
+            {
+                if (_downedAlertTitle != null)
+                {
+                    _downedAlertTitle.text = _localReviveProgress01 > 0.01f
+                        ? "WIRD WIEDERBELEBT..."
+                        : "AM BODEN · VERBLUTET IN";
+                }
+
+                if (_downedCountdownValue != null)
+                {
+                    _downedCountdownValue.text = string.Format(CultureInfo.InvariantCulture, "{0:0.0}s", _localBleedoutSeconds);
+                }
+
+                if (_downedBleedoutBarFill != null)
+                {
+                    float pct = _localBleedoutMaxSeconds > 0f ? Mathf.Clamp01(_localBleedoutSeconds / _localBleedoutMaxSeconds) : 0f;
+                    _downedBleedoutBarFill.style.width = new Length(pct * 100f, LengthUnit.Percent);
+                }
+
+                if (_downedHintValue != null)
+                {
+                    _downedHintValue.text = _localReviveProgress01 > 0.01f
+                        ? string.Format(CultureInfo.InvariantCulture, "Wiederbelebung läuft: {0:0}%", _localReviveProgress01 * 100f)
+                        : "Bewegung gesperrt · Teammate kann dich mit [E] retten";
+                }
+            }
+
+            SetVisible(_reviveProgressCard, _revivePromptVisible && !isDowned);
+            if (_revivePromptVisible && !isDowned)
+            {
+                if (_reviveTargetLabel != null)
+                {
+                    _reviveTargetLabel.text = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "[E] WIEDERBELEBEN · {0}",
+                        string.IsNullOrWhiteSpace(_reviveTargetName) ? "TEAMMATE" : _reviveTargetName.ToUpperInvariant());
+                }
+
+                if (_reviveBarFill != null)
+                {
+                    _reviveBarFill.style.width = new Length(_reviveTargetProgress01 * 100f, LengthUnit.Percent);
+                }
+
+                if (_revivePctValue != null)
+                {
+                    _revivePctValue.text = string.Format(CultureInfo.InvariantCulture, "{0:0}%", _reviveTargetProgress01 * 100f);
+                }
+            }
+
+            bool showSquad = _squadStatuses.Count > 1;
+            SetVisible(_squadStatusCard, showSquad);
+            if (showSquad && _squadStatusList != null)
+            {
+                _squadStatusList.Clear();
+                var summaryParts = new List<string>(_squadStatuses.Count);
+                for (int i = 0; i < _squadStatuses.Count; i++)
+                {
+                    CoopPlayerPoseNetData member = _squadStatuses[i];
+                    var row = new VisualElement();
+                    row.AddToClassList("squad-member-row");
+
+                    string labelName = member.ClientId == _squadLocalClientId
+                        ? $"{member.DisplayName} (DU)"
+                        : member.DisplayName;
+                    var nameLbl = new Label(labelName);
+                    nameLbl.AddToClassList("squad-member-name");
+
+                    var state = (PlayerLifeState)member.LifeState;
+                    if (member.IsDead && state == PlayerLifeState.Alive)
+                    {
+                        state = PlayerLifeState.Dead;
+                    }
+
+                    string badgeText;
+                    string badgeClass;
+                    switch (state)
+                    {
+                        case PlayerLifeState.Downed:
+                            badgeText = "DOWNED";
+                            badgeClass = "squad-state-downed";
+                            break;
+                        case PlayerLifeState.Dead:
+                            badgeText = "TOT";
+                            badgeClass = "squad-state-dead";
+                            break;
+                        case PlayerLifeState.Extracted:
+                            badgeText = "EXFIL";
+                            badgeClass = "squad-state-exfil";
+                            break;
+                        default:
+                            int maxHp = member.MaxHp > 0 ? member.MaxHp : 100;
+                            badgeText = string.Format(CultureInfo.InvariantCulture, "{0}/{1} HP", Math.Max(0, member.Hp), maxHp);
+                            badgeClass = "squad-state-alive";
+                            break;
+                    }
+
+                    var badgeLbl = new Label(badgeText);
+                    badgeLbl.AddToClassList("squad-member-state");
+                    badgeLbl.AddToClassList(badgeClass);
+
+                    row.Add(nameLbl);
+                    row.Add(badgeLbl);
+                    _squadStatusList.Add(row);
+                    summaryParts.Add($"{labelName}:{badgeText}");
+                }
+
+                _lastSquadSummary = string.Join(" | ", summaryParts);
+            }
+            else if (!showSquad)
+            {
+                _lastSquadSummary = string.Empty;
+            }
         }
 
         private void RenderCrosshairFeedback()

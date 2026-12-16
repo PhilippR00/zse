@@ -293,6 +293,29 @@ namespace ZSE.Tests.Headless
         }
 
         [Test]
+        public void CoopRaidJson_DeserializesAndValidates()
+        {
+            string path = GetDataPath("coop_raid.json");
+            Assert.That(File.Exists(path), Is.True, $"Missing config file at {path}");
+
+            string json = File.ReadAllText(path);
+            var data = JsonSerializer.Deserialize<CoopRaidConfigData>(json, JsonOptions);
+            Assert.That(data, Is.Not.Null);
+
+            var config = CoopRaidConfig.FromData(data);
+            Assert.That(config.MaxPlayers, Is.EqualTo(4));
+            Assert.That(config.DefaultDirectIpPort, Is.EqualTo(7777));
+            Assert.That(config.SteamTransportEnabledByDefault, Is.False);
+            Assert.That(config.BleedoutDurationSeconds, Is.EqualTo(30.0f).Within(0.001f));
+            Assert.That(config.ReviveHoldDurationSeconds, Is.EqualTo(4.5f).Within(0.001f));
+            Assert.That(config.ReviveRangeMeters, Is.EqualTo(2.5f).Within(0.001f));
+            Assert.That(config.ReviveCancelDistanceMeters, Is.EqualTo(3.0f).Within(0.001f));
+            Assert.That(config.ReviveRestoredHealth, Is.EqualTo(30.0f).Within(0.001f));
+            Assert.That(config.ZombiesIgnoreDownedPlayers, Is.True);
+            Assert.That(config.ReviveInterruptedOnRescuerDamage, Is.True);
+        }
+
+        [Test]
         public void AtmosphereJson_DeserializesCaseSensitivelyAndValidates()
         {
             string path = GetDataPath("atmosphere.json");

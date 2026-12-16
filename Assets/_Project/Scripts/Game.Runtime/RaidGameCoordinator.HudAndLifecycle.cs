@@ -33,6 +33,8 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
+            _participantSystem?.MarkExtracted(LocalClientId, isInfected);
+
             if (_usingPersistentGameApp && ZseGameApp.Instance != null)
             {
                 ZseGameApp.Instance.RecordRaidCompletedAndSave();
@@ -53,6 +55,8 @@ namespace ZSE.Game.Runtime
             {
                 return false;
             }
+
+            _participantSystem?.MarkDead(LocalClientId, deathOutcome);
 
             if (_usingPersistentGameApp && ZseGameApp.Instance != null)
             {
@@ -187,10 +191,32 @@ namespace ZSE.Game.Runtime
 
         private void HandlePlayerDied()
         {
-            if (_session != null && _session.Phase == GameLoopPhase.InRaid)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid)
             {
-                RequestCompleteDeath(RaidOutcome.Died);
+                return;
             }
+
+            if (_participantSystem != null && !_participantSystem.IsSoloSession)
+            {
+                ulong hostId = LocalClientId;
+                CoopRaidParticipantState hostState = _participantSystem.GetParticipant(hostId);
+                if (hostState != null && hostState.LifeState == PlayerLifeState.Alive)
+                {
+                    CoopDamageResult res = _participantSystem.ApplyDamage(hostId, 9999f);
+                    if (res.LifeStateAfter == PlayerLifeState.Downed)
+                    {
+                        ShowToast("AM BODEN! Warte auf Wiederbelebung durch Mitspieler [E]!", 4.0f);
+                        RefreshRaidHud();
+                        return;
+                    }
+                }
+                else if (hostState != null && hostState.LifeState == PlayerLifeState.Downed)
+                {
+                    return;
+                }
+            }
+
+            RequestCompleteDeath(RaidOutcome.Died);
         }
 
         private void HandleWeaponStateChanged()
@@ -363,28 +389,154 @@ namespace ZSE.Game.Runtime
                 _raidHud.SetMeleeTargetInRange(_cachedMeleeTargetInRange);
             }
 
+            ApplyCoopParticipantAndSquadToHud();
+
             string prompt = _toastMessage;
             if (string.IsNullOrEmpty(prompt) && _playerController != null)
             {
-                LootContainerInteractable near = FindNearestAvailableLoot(_playerController.transform.position);
-                if (near != null)
+                if (FindNearestDownedTeammateInRange(
+                    _playerController.transform.position,
+                    out _,
+                    out string downedName,
+                    out _,
+                    out _))
                 {
-                    if (near != _lastPromptContainer)
-                    {
-                        _lastPromptContainer = near;
-                        _cachedContainerPrompt = $"[E] Durchsuchen: {near.ContainerLabel}";
-                    }
-
-                    prompt = _cachedContainerPrompt;
+                    prompt = string.Format(CultureInfo.InvariantCulture, "[E] HALTEN · {0} WIEDERBELEBEN", downedName);
                 }
                 else
                 {
-                    _lastPromptContainer = null;
-                    _cachedContainerPrompt = string.Empty;
+                    LootContainerInteractable near = FindNearestAvailableLoot(_playerController.transform.position);
+                    if (near != null)
+                    {
+                        if (near != _lastPromptContainer)
+                        {
+                            _lastPromptContainer = near;
+                            _cachedContainerPrompt = $"[E] Durchsuchen: {near.ContainerLabel}";
+                        }
+
+                        prompt = _cachedContainerPrompt;
+                    }
+                    else
+                    {
+                        _lastPromptContainer = null;
+                        _cachedContainerPrompt = string.Empty;
+                    }
                 }
             }
 
             _raidHud.SetInteractionPrompt(prompt);
+            _raidHud.EndBatchUpdate();
+        }
+
+        private readonly List<CoopPlayerPoseNetData> _hudSquadPosesBuffer = new List<CoopPlayerPoseNetData>(4);
+
+        private void ApplyCoopParticipantAndSquadToHud()
+        {
+            if (_raidHud == null)
+            {
+                return;
+            }
+
+            ulong localId = LocalClientId;
+            CoopRaidParticipantState localP = _participantSystem != null ? _participantSystem.GetParticipant(localId) : null;
+            if (localP != null)
+            {
+                _raidHud.SetLocalLifeState(
+                    localP.LifeState,
+                    (float)localP.BleedoutRemainingSeconds,
+                    _coopRaidConfig != null ? _coopRaidConfig.BleedoutDurationSeconds : 30f,
+                    localP.ReviveProgress01);
+            }
+            else
+            {
+                _raidHud.SetLocalLifeState(PlayerLifeState.Alive, 0f, 30f, 0f);
+            }
+
+            string downedName = string.Empty;
+            float reviveProg = 0f;
+            bool showReviveHint = _playerController != null &&
+                                  (localP == null || localP.CanMoveAndAct) &&
+                                  FindNearestDownedTeammateInRange(
+                                      _playerController.transform.position,
+                                      out _,
+                                      out downedName,
+                                      out reviveProg,
+                                      out _);
+            _raidHud.SetReviveTargetPrompt(showReviveHint, downedName, reviveProg);
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            _hudSquadPosesBuffer.Clear();
+            if (_participantSystem != null && _participantSystem.ParticipantCount > 1)
+            {
+                for (int i = 0; i < _participantSystem.Participants.Count; i++)
+                {
+                    CoopRaidParticipantState p = _participantSystem.Participants[i];
+                    if (p == null) continue;
+                    _hudSquadPosesBuffer.Add(new CoopPlayerPoseNetData
+                    {
+                        Occupied = true,
+                        ClientId = p.ClientId,
+                        DisplayName = p.DisplayName,
+                        Hp = Mathf.RoundToInt(p.Health),
+                        MaxHp = Mathf.Max(1, Mathf.RoundToInt(p.MaxHealth)),
+                        LifeState = (byte)p.LifeState
+                    });
+                }
+            }
+            else if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+            {
+                _cachedNetAuth.GatherSquadPosesNonAlloc(_hudSquadPosesBuffer);
+            }
+
+            _raidHud.SetSquadStatusList(_hudSquadPosesBuffer, localId);
+        }
+
+        private void RefreshClientRaidHudFromNetwork(RaidAuthorityNetworkState netAuth)
+        {
+            if (_raidHud == null || netAuth == null || !netAuth.IsSpawned)
+            {
+                return;
+            }
+
+            _raidHud.BeginBatchUpdate();
+            _raidHud.SetHudVisible((GameLoopPhase)netAuth.LoopPhase.Value == GameLoopPhase.InRaid);
+
+            if (netAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap))
+            {
+                var lifeState = (PlayerLifeState)snap.LifeState;
+                _raidHud.SetLocalLifeState(
+                    lifeState,
+                    snap.BleedoutSeconds,
+                    _coopRaidConfig != null ? _coopRaidConfig.BleedoutDurationSeconds : 30f,
+                    snap.ReviveProgress01);
+                _raidHud.SetInfectionBanner(snap.Infected != 0, snap.InfectionSeconds, 0, snap.InfectionSeconds < 60f);
+                _raidHud.SetSurvivalStatus(
+                    snap.Hunger,
+                    SurvivalNeedLevel.Normal,
+                    snap.Thirst,
+                    SurvivalNeedLevel.Normal,
+                    snap.Bleeding,
+                    netAuth.PlayerWeightKg.Value,
+                    EncumbranceLevel.Light,
+                    false,
+                    string.Empty,
+                    0f,
+                    0f);
+            }
+
+            string downedName = string.Empty;
+            float reviveProg = 0f;
+            bool showReviveHint = _playerController != null &&
+                                  FindNearestDownedTeammateInRange(
+                                      _playerController.transform.position,
+                                      out _,
+                                      out downedName,
+                                      out reviveProg,
+                                      out _);
+            _raidHud.SetReviveTargetPrompt(showReviveHint, downedName, reviveProg);
+
+            netAuth.GatherSquadPosesNonAlloc(_hudSquadPosesBuffer);
+            _raidHud.SetSquadStatusList(_hudSquadPosesBuffer, LocalClientId);
             _raidHud.EndBatchUpdate();
         }
     }

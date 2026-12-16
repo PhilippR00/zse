@@ -34,6 +34,23 @@
                 </ui:VisualElement>
 
                 <ui:Label name="interaction-prompt-value" text="" class="interaction-prompt hidden" />
+
+                <ui:VisualElement name="downed-alert-card" class="downed-card hidden" picking-mode="Ignore">
+                    <ui:Label name="downed-alert-title" text="AM BODEN · VERBLUTET IN" class="downed-title" />
+                    <ui:Label name="downed-countdown-value" text="30.0s" class="downed-countdown" />
+                    <ui:VisualElement name="downed-bleedout-track" class="bar-track">
+                        <ui:VisualElement name="downed-bleedout-bar-fill" class="bar-fill bar-fill-danger" />
+                    </ui:VisualElement>
+                    <ui:Label name="downed-hint-value" text="Warte auf Wiederbelebung durch Teammate [E]" class="downed-hint" />
+                </ui:VisualElement>
+
+                <ui:VisualElement name="revive-progress-card" class="revive-card hidden" picking-mode="Ignore">
+                    <ui:Label name="revive-target-label" text="[E] HALTEN · WIEDERBELEBEN" class="revive-title" />
+                    <ui:VisualElement name="revive-bar-track" class="bar-track">
+                        <ui:VisualElement name="revive-bar-fill" class="bar-fill bar-fill-revive" />
+                    </ui:VisualElement>
+                    <ui:Label name="revive-pct-value" text="0%" class="revive-pct" />
+                </ui:VisualElement>
             </ui:VisualElement>
 
             <ui:VisualElement name="controls-card" class="hud-card controls-card" picking-mode="Ignore">
@@ -45,6 +62,12 @@
                 <ui:Label name="antidote-status-value" text="Gegenmittel: 1 (Secure)" class="control-line control-accent" />
                 <ui:Label name="flashlight-status-value" text="TAG · [F] Lampe AUS (100%)" class="control-line control-lamp" />
             </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- COMPACT CO-OP SQUAD STATUS STRIP (hidden in Solo) -->
+        <ui:VisualElement name="squad-status-card" class="hud-card squad-status-card hidden" picking-mode="Ignore">
+            <ui:Label text="TRUPP-STATUS" class="hud-caption" />
+            <ui:VisualElement name="squad-status-list" class="squad-status-list" picking-mode="Ignore" />
         </ui:VisualElement>
 
         <!-- CENTER CROSSHAIR, HITMARKER & MELEE RANGE INDICATOR -->

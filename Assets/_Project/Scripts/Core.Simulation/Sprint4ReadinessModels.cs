@@ -13,6 +13,12 @@ namespace ZSE.Core.Simulation
         Extracted = 3
     }
 
+    public static class PlayerLifeStateExtensions
+    {
+        public static bool CanMoveAndAct(this PlayerLifeState state) => state == PlayerLifeState.Alive;
+        public static bool IsFinished(this PlayerLifeState state) => state == PlayerLifeState.Dead || state == PlayerLifeState.Extracted;
+    }
+
     /// <summary>
     /// Sprint-4 weapon attachment bitmask (silencers, optics, tactical lights, extended magazines).
     /// </summary>

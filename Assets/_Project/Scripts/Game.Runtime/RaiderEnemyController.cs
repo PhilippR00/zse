@@ -64,6 +64,7 @@ namespace ZSE.Game.Runtime
         private bool _clientReplicatedDead;
         private readonly List<AiTargetCandidate> _candidatesBuffer = new List<AiTargetCandidate>(16);
         private readonly List<ZombieEnemyController> _candidateZombiesBuffer = new List<ZombieEnemyController>(16);
+        private readonly List<RaidGameCoordinator.SquadCombatTarget> _squadTargetsBuffer = new List<RaidGameCoordinator.SquadCombatTarget>(4);
         private readonly RaycastHit[] _corpseGroundHitsBuffer = new RaycastHit[4];
         private bool _isDeadCorpseSettling;
         private float _deadCorpseElapsed;
@@ -309,6 +310,7 @@ namespace ZSE.Game.Runtime
         {
             _candidatesBuffer.Clear();
             _candidateZombiesBuffer.Clear();
+            _squadTargetsBuffer.Clear();
 
             float playerSightMul = _coordinator != null && _coordinator.Atmosphere != null
                 ? _coordinator.Atmosphere.EnemySightRangeMultiplier
@@ -317,18 +319,26 @@ namespace ZSE.Game.Runtime
             float maxPlayerSightSq = maxPlayerSight * maxPlayerSight;
             float maxSightSq = (_state.Config.SightRangeMeters + 4f) * (_state.Config.SightRangeMeters + 4f);
 
-            // 1. Player candidate
-            bool playerAlive = _playerCombat != null && _playerCombat.CombatState != null && !_playerCombat.CombatState.IsDead;
-            if (playerAlive)
+            // 1. Living Squad Player candidates (Host + Co-op teammates; Downed ignored)
+            if (_coordinator != null)
             {
-                Vector3 playerPos = _playerCombat.transform.position;
-                Vector3 d = playerPos - selfPos;
+                _coordinator.GatherLivingSquadTargetsNonAlloc(_squadTargetsBuffer);
+            }
+            else if (_playerCombat != null && _playerCombat.CombatState != null && !_playerCombat.CombatState.IsDead)
+            {
+                _squadTargetsBuffer.Add(new RaidGameCoordinator.SquadCombatTarget(0UL, _playerCombat.transform.position, _playerCombat.transform));
+            }
+
+            for (int i = 0; i < _squadTargetsBuffer.Count; i++)
+            {
+                RaidGameCoordinator.SquadCombatTarget sq = _squadTargetsBuffer[i];
+                Vector3 d = sq.Position - selfPos;
                 d.y = 0f;
-                bool hasLos = d.sqrMagnitude <= maxPlayerSightSq && CheckLineOfSight(selfPos, playerPos, _playerCombat.transform);
+                bool hasLos = d.sqrMagnitude <= maxPlayerSightSq && CheckLineOfSight(selfPos, sq.Position, sq.Transform);
                 _candidatesBuffer.Add(new AiTargetCandidate(
-                    0,
+                    i,
                     CombatFaction.Player,
-                    new SimVector3(playerPos.x, playerPos.y, playerPos.z),
+                    new SimVector3(sq.Position.x, sq.Position.y, sq.Position.z),
                     true,
                     hasLos,
                     1.0f,
@@ -379,11 +389,11 @@ namespace ZSE.Game.Runtime
 
             if (decision.TargetFaction == CombatFaction.Player)
             {
-                if (_playerCombat != null && _playerCombat.CombatState != null && !_playerCombat.CombatState.IsDead)
+                if (decision.TargetEntityId >= 0 && decision.TargetEntityId < _squadTargetsBuffer.Count)
                 {
-                    Vector3 targetPos = _playerCombat.transform.position + Vector3.up * 1.15f;
-                    _playerCombat.RequestApplyDamage(decision.AttackDamage, applyArmorMitigation: true);
-                    _coordinator?.NotifyPlayerHitByRaider(decision.BleedChanceOnPlayerHit, _state.Style);
+                    RaidGameCoordinator.SquadCombatTarget sqTarget = _squadTargetsBuffer[decision.TargetEntityId];
+                    Vector3 targetPos = sqTarget.Position + Vector3.up * 1.15f;
+                    _coordinator?.NotifySquadMemberAttackedByRaider(sqTarget.ClientId, decision.AttackDamage, decision.BleedChanceOnPlayerHit, _state.Style);
                     ShowAttackVisualAndAudio(origin, targetPos, decision.IsRangedShot);
                 }
 

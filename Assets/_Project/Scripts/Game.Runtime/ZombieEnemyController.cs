@@ -77,6 +77,7 @@ namespace ZSE.Game.Runtime
         private const float FootIkMaxDistanceSq = 22f * 22f;
         private readonly List<AiTargetCandidate> _hostileTargetsBuffer = new List<AiTargetCandidate>(12);
         private readonly List<RaiderEnemyController> _candidateRaidersBuffer = new List<RaiderEnemyController>(12);
+        private readonly List<RaidGameCoordinator.SquadCombatTarget> _squadTargetsBuffer = new List<RaidGameCoordinator.SquadCombatTarget>(4);
 
         public int EnemyId => _enemyId;
         public EnemyArchetype Archetype => _archetype;
@@ -244,11 +245,11 @@ namespace ZSE.Game.Runtime
                 UpdateProceduralLocomotionMotion(dt);
             }
 
-            if (decision.ShouldAttackPlayer && playerAlive)
+            if (decision.ShouldAttackPlayer && decision.TargetEntityId >= 0 && decision.TargetEntityId < _squadTargetsBuffer.Count)
             {
+                RaidGameCoordinator.SquadCombatTarget hitTarget = _squadTargetsBuffer[decision.TargetEntityId];
                 TriggerAttackAnimation();
-                _playerCombat.RequestApplyDamage(decision.AttackDamage);
-                _coordinator.NotifyPlayerBitten(decision.InfectionChance, _archetype);
+                _coordinator.NotifySquadMemberAttackedByZombie(hitTarget.ClientId, decision.AttackDamage, decision.InfectionChance, _archetype);
             }
             else if (decision.ShouldAttackRaider)
             {
@@ -417,19 +418,30 @@ namespace ZSE.Game.Runtime
         {
             _hostileTargetsBuffer.Clear();
             _candidateRaidersBuffer.Clear();
+            _squadTargetsBuffer.Clear();
 
-            playerAlive = _playerCombat != null && _playerCombat.CombatState != null && !_playerCombat.CombatState.IsDead;
-            if (playerAlive)
+            float playerSightMul = _coordinator != null && _coordinator.Atmosphere != null
+                ? _coordinator.Atmosphere.EnemySightRangeMultiplier
+                : 1.0f;
+
+            if (_coordinator != null)
             {
-                Vector3 playerPos = _playerCombat.transform.position;
-                float playerSightMul = _coordinator != null && _coordinator.Atmosphere != null
-                    ? _coordinator.Atmosphere.EnemySightRangeMultiplier
-                    : 1.0f;
-                bool hasLos = CheckLineOfSight(selfPos, playerPos, _playerCombat.transform);
+                _coordinator.GatherLivingSquadTargetsNonAlloc(_squadTargetsBuffer);
+            }
+            else if (_playerCombat != null && _playerCombat.CombatState != null && !_playerCombat.CombatState.IsDead)
+            {
+                _squadTargetsBuffer.Add(new RaidGameCoordinator.SquadCombatTarget(0UL, _playerCombat.transform.position, _playerCombat.transform));
+            }
+
+            playerAlive = _squadTargetsBuffer.Count > 0;
+            for (int i = 0; i < _squadTargetsBuffer.Count; i++)
+            {
+                RaidGameCoordinator.SquadCombatTarget sq = _squadTargetsBuffer[i];
+                bool hasLos = CheckLineOfSight(selfPos, sq.Position, sq.Transform);
                 _hostileTargetsBuffer.Add(new AiTargetCandidate(
-                    0,
+                    i,
                     CombatFaction.Player,
-                    new SimVector3(playerPos.x, playerPos.y, playerPos.z),
+                    new SimVector3(sq.Position.x, sq.Position.y, sq.Position.z),
                     true,
                     hasLos,
                     1.0f,
@@ -733,9 +745,11 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (decision.TargetFaction == CombatFaction.Player && playerAlive && _playerCombat != null)
+            if (decision.TargetFaction == CombatFaction.Player &&
+                decision.TargetEntityId >= 0 &&
+                decision.TargetEntityId < _squadTargetsBuffer.Count)
             {
-                _lookAtTargetPos = _playerCombat.transform.position + (Vector3.up * 1.55f);
+                _lookAtTargetPos = _squadTargetsBuffer[decision.TargetEntityId].Position + (Vector3.up * 1.55f);
                 _hasLookAtTarget = true;
                 return;
             }

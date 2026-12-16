@@ -206,6 +206,8 @@ namespace ZSE.Core.Simulation
         public RaidTimeOfDayPreset SelectedTimeOfDay { get; private set; } = RaidTimeOfDayPreset.LateAutumnDay;
         public bool IsRaidInProgress { get; private set; }
         public int StateRevision { get; private set; }
+        public CoopTransportMode TransportMode { get; private set; } = CoopTransportMode.DirectIp;
+        public CoopInviteDescriptor ActiveInvite { get; private set; }
 
         public int MemberCount
         {
@@ -310,7 +312,10 @@ namespace ZSE.Core.Simulation
             string sectorId,
             RaidTimeOfDayPreset timeOfDay,
             string bindAddress = DefaultAddress,
-            ushort port = DefaultPort)
+            ushort port = DefaultPort,
+            CoopTransportMode transportMode = CoopTransportMode.DirectIp,
+            ulong lobbyId = 0UL,
+            ulong hostSteamId = 0UL)
         {
             if (!TryValidateEndpoint(bindAddress, port, out string ip, out ushort validPort, out string err))
             {
@@ -327,17 +332,53 @@ namespace ZSE.Core.Simulation
             SelectedSectorId = string.IsNullOrWhiteSpace(sectorId) ? ProfileSaveRecord.DefaultSectorId : sectorId.Trim();
             SelectedTimeOfDay = timeOfDay;
             IsRaidInProgress = false;
+            TransportMode = transportMode;
 
             _slots[0] = new CoopLobbyMember(0, hostClientId, isHost: true, hostProfile, isReady: true);
+            ActiveInvite = new CoopInviteDescriptor(
+                transportMode,
+                lobbyId,
+                hostSteamId,
+                ip,
+                validPort,
+                hostProfile.DisplayName,
+                SelectedSectorId,
+                currentPlayers: 1,
+                maxPlayers: MaxPlayers);
             StateRevision++;
 
-            return new CoopActionResult(
-                true,
-                "HOST_STARTED",
-                string.Format(CultureInfo.InvariantCulture, "Co-op-Lobby gestartet (Port {0}) — Freunde können per IP beitreten.", validPort));
+            string hostMsg = transportMode == CoopTransportMode.SteamP2pLobby
+                ? "Co-op-Lobby über Steam P2P gestartet — Freunde können per Einladung beitreten."
+                : string.Format(CultureInfo.InvariantCulture, "Co-op-Lobby gestartet (Port {0}) — Freunde können per IP beitreten.", validPort);
+
+            return new CoopActionResult(true, "HOST_STARTED", hostMsg);
         }
 
-        public CoopActionResult BeginClientConnecting(string hostAddress, ushort port, ulong pendingLocalClientId, CoopJoinRequest localProfile)
+        public void SetTransportAndInvite(CoopTransportMode transportMode, ulong lobbyId = 0UL, ulong hostSteamId = 0UL)
+        {
+            TransportMode = transportMode;
+            string hostName = _slots[0] != null ? _slots[0].DisplayName : "Host";
+            ActiveInvite = new CoopInviteDescriptor(
+                transportMode,
+                lobbyId,
+                hostSteamId,
+                EndpointAddress,
+                EndpointPort,
+                hostName,
+                SelectedSectorId,
+                currentPlayers: Math.Max(1, MemberCount),
+                maxPlayers: MaxPlayers);
+            StateRevision++;
+        }
+
+        public CoopActionResult BeginClientConnecting(
+            string hostAddress,
+            ushort port,
+            ulong pendingLocalClientId,
+            CoopJoinRequest localProfile,
+            CoopTransportMode transportMode = CoopTransportMode.DirectIp,
+            ulong lobbyId = 0UL,
+            ulong hostSteamId = 0UL)
         {
             if (!TryValidateEndpoint(hostAddress, port, out string ip, out ushort validPort, out string err))
             {
@@ -352,13 +393,25 @@ namespace ZSE.Core.Simulation
             EndpointAddress = ip;
             EndpointPort = validPort;
             IsRaidInProgress = false;
+            TransportMode = transportMode;
             _slots[0] = new CoopLobbyMember(0, pendingLocalClientId, isHost: false, localProfile, isReady: false);
+            ActiveInvite = new CoopInviteDescriptor(
+                transportMode,
+                lobbyId,
+                hostSteamId,
+                ip,
+                validPort,
+                "Host",
+                SelectedSectorId,
+                currentPlayers: 1,
+                maxPlayers: MaxPlayers);
             StateRevision++;
 
-            return new CoopActionResult(
-                true,
-                "CLIENT_CONNECTING",
-                string.Format(CultureInfo.InvariantCulture, "Verbinde mit Host {0}:{1}...", ip, validPort));
+            string connectMsg = transportMode == CoopTransportMode.SteamP2pLobby
+                ? string.Format(CultureInfo.InvariantCulture, "Verbinde mit Steam-Lobby {0}...", lobbyId)
+                : string.Format(CultureInfo.InvariantCulture, "Verbinde mit Host {0}:{1}...", ip, validPort);
+
+            return new CoopActionResult(true, "CLIENT_CONNECTING", connectMsg);
         }
 
         public void ApplyHostSnapshotAsClient(
@@ -429,6 +482,7 @@ namespace ZSE.Core.Simulation
             }
 
             _slots[freeSlot] = new CoopLobbyMember(freeSlot, clientId, isHost: false, request, isReady: false);
+            RefreshInviteSnapshot();
             StateRevision++;
             return new CoopActionResult(true, "CLIENT_JOINED", $"{_slots[freeSlot].DisplayName} ist Platz {freeSlot + 1:00} beigetreten.");
         }
@@ -492,6 +546,7 @@ namespace ZSE.Core.Simulation
                 {
                     string removedName = _slots[i].DisplayName;
                     _slots[i] = null;
+                    RefreshInviteSnapshot();
                     StateRevision++;
                     return new CoopActionResult(true, "MEMBER_KICKED", $"{removedName} wurde aus der Lobby entfernt.");
                 }
@@ -530,6 +585,7 @@ namespace ZSE.Core.Simulation
                         _slots[i] = null;
                     }
 
+                    RefreshInviteSnapshot();
                     StateRevision++;
                     return new CoopActionResult(true, "CLIENT_DISCONNECTED", $"{name} hat die Verbindung getrennt.");
                 }
@@ -547,6 +603,7 @@ namespace ZSE.Core.Simulation
 
             SelectedSectorId = string.IsNullOrWhiteSpace(sectorId) ? ProfileSaveRecord.DefaultSectorId : sectorId.Trim();
             SelectedTimeOfDay = timeOfDay;
+            RefreshInviteSnapshot();
             StateRevision++;
             return new CoopActionResult(true, "MISSION_SYNCED", "Einsatz-Sektor & Tageszeit für den Trupp synchronisiert.");
         }
@@ -732,7 +789,19 @@ namespace ZSE.Core.Simulation
             LocalClientId = 0;
             HostClientId = 0;
             IsRaidInProgress = false;
+            TransportMode = CoopTransportMode.DirectIp;
+            ActiveInvite = default;
             StateRevision++;
+        }
+
+        private void RefreshInviteSnapshot()
+        {
+            if (!IsLobbyActive && ConnectionPhase != CoopConnectionPhase.Connecting)
+            {
+                return;
+            }
+
+            ActiveInvite = ActiveInvite.WithPlayerCount(Math.Max(1, MemberCount), SelectedSectorId);
         }
 
         private void ClearSlots()

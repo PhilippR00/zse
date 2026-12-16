@@ -1,0 +1,871 @@
+using System;
+using System.Collections.Generic;
+
+namespace ZSE.Core.Simulation
+{
+    [Serializable]
+    public sealed class CoopRaidConfigData
+    {
+        public int maxPlayers = 4;
+        public int defaultDirectIpPort = 7777;
+        public bool steamTransportEnabledByDefault = false;
+        public float bleedoutDurationSeconds = 30.0f;
+        public float reviveHoldDurationSeconds = 4.5f;
+        public float reviveRangeMeters = 2.5f;
+        public float reviveCancelDistanceMeters = 3.0f;
+        public float reviveRestoredHealth = 30.0f;
+        public bool zombiesIgnoreDownedPlayers = true;
+        public bool reviveInterruptedOnRescuerDamage = true;
+    }
+
+    /// <summary>
+    /// Text-first Co-op raid Downed/Revive and transport defaults loaded from coop_raid.json.
+    /// Pure deterministic C#, zero UnityEngine dependencies.
+    /// </summary>
+    public sealed class CoopRaidConfig
+    {
+        public int MaxPlayers { get; }
+        public ushort DefaultDirectIpPort { get; }
+        public bool SteamTransportEnabledByDefault { get; }
+        public float BleedoutDurationSeconds { get; }
+        public float ReviveHoldDurationSeconds { get; }
+        public float ReviveRangeMeters { get; }
+        public float ReviveCancelDistanceMeters { get; }
+        public float ReviveRestoredHealth { get; }
+        public bool ZombiesIgnoreDownedPlayers { get; }
+        public bool ReviveInterruptedOnRescuerDamage { get; }
+
+        private CoopRaidConfig(CoopRaidConfigData data)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+
+            MaxPlayers = Math.Clamp(data.maxPlayers <= 0 ? 4 : data.maxPlayers, 1, CoopLobbyState.MaxPlayers);
+            int rawPort = data.defaultDirectIpPort;
+            DefaultDirectIpPort = rawPort >= CoopLobbyState.MinAllowedPort && rawPort <= CoopLobbyState.MaxAllowedPort && rawPort != 7979
+                ? (ushort)rawPort
+                : CoopLobbyState.DefaultPort;
+            SteamTransportEnabledByDefault = data.steamTransportEnabledByDefault;
+            BleedoutDurationSeconds = Math.Max(3.0f, SimMath.SanitizeFinite(data.bleedoutDurationSeconds, 30.0f));
+            ReviveHoldDurationSeconds = Math.Max(0.5f, SimMath.SanitizeFinite(data.reviveHoldDurationSeconds, 4.5f));
+            ReviveRangeMeters = Math.Max(0.75f, SimMath.SanitizeFinite(data.reviveRangeMeters, 2.5f));
+            ReviveCancelDistanceMeters = Math.Max(ReviveRangeMeters, SimMath.SanitizeFinite(data.reviveCancelDistanceMeters, 3.0f));
+            ReviveRestoredHealth = Math.Max(1.0f, SimMath.SanitizeFinite(data.reviveRestoredHealth, 30.0f));
+            ZombiesIgnoreDownedPlayers = data.zombiesIgnoreDownedPlayers;
+            ReviveInterruptedOnRescuerDamage = data.reviveInterruptedOnRescuerDamage;
+        }
+
+        public static CoopRaidConfig FromData(CoopRaidConfigData data) => new CoopRaidConfig(data);
+        public static CoopRaidConfig Default() => new CoopRaidConfig(new CoopRaidConfigData());
+
+        public static bool TryFromJson(string json, out CoopRaidConfig config, out string error)
+        {
+            config = null;
+            error = string.Empty;
+
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                error = "coop_raid.json is empty.";
+                return false;
+            }
+
+            if (!SimpleJsonCodec.TryParseObject(json, out Dictionary<string, object> root, out string parseError))
+            {
+                error = parseError;
+                return false;
+            }
+
+            var data = new CoopRaidConfigData();
+            if (SimpleJsonCodec.TryGetInt(root, "maxPlayers", out int maxP)) data.maxPlayers = maxP;
+            if (SimpleJsonCodec.TryGetInt(root, "defaultDirectIpPort", out int port)) data.defaultDirectIpPort = port;
+            if (SimpleJsonCodec.TryGetBool(root, "steamTransportEnabledByDefault", out bool steamDef)) data.steamTransportEnabledByDefault = steamDef;
+            if (SimpleJsonCodec.TryGetFloat(root, "bleedoutDurationSeconds", out float bleed)) data.bleedoutDurationSeconds = bleed;
+            if (SimpleJsonCodec.TryGetFloat(root, "reviveHoldDurationSeconds", out float hold)) data.reviveHoldDurationSeconds = hold;
+            if (SimpleJsonCodec.TryGetFloat(root, "reviveRangeMeters", out float range)) data.reviveRangeMeters = range;
+            if (SimpleJsonCodec.TryGetFloat(root, "reviveCancelDistanceMeters", out float cancelDist)) data.reviveCancelDistanceMeters = cancelDist;
+            if (SimpleJsonCodec.TryGetFloat(root, "reviveRestoredHealth", out float revHp)) data.reviveRestoredHealth = revHp;
+            if (SimpleJsonCodec.TryGetBool(root, "zombiesIgnoreDownedPlayers", out bool ignoreDowned)) data.zombiesIgnoreDownedPlayers = ignoreDowned;
+            if (SimpleJsonCodec.TryGetBool(root, "reviveInterruptedOnRescuerDamage", out bool interr)) data.reviveInterruptedOnRescuerDamage = interr;
+
+            try
+            {
+                config = FromData(data);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+    }
+
+    public readonly struct CoopDamageResult
+    {
+        public bool Applied { get; }
+        public float DamageApplied { get; }
+        public PlayerLifeState LifeStateAfter { get; }
+        public bool TransitionedToDowned { get; }
+        public bool TransitionedToDead { get; }
+        public bool TriggeredSquadWipe { get; }
+        public bool InterruptedActiveRevive { get; }
+
+        public CoopDamageResult(
+            bool applied,
+            float damageApplied,
+            PlayerLifeState lifeStateAfter,
+            bool transitionedToDowned,
+            bool transitionedToDead,
+            bool triggeredSquadWipe,
+            bool interruptedActiveRevive)
+        {
+            Applied = applied;
+            DamageApplied = damageApplied;
+            LifeStateAfter = lifeStateAfter;
+            TransitionedToDowned = transitionedToDowned;
+            TransitionedToDead = transitionedToDead;
+            TriggeredSquadWipe = triggeredSquadWipe;
+            InterruptedActiveRevive = interruptedActiveRevive;
+        }
+    }
+
+    public enum CoopReviveStepStatus
+    {
+        Failed = 0,
+        InProgress = 1,
+        Completed = 2,
+        CancelledDistance = 3
+    }
+
+    public readonly struct CoopReviveStepResult
+    {
+        public CoopReviveStepStatus Status { get; }
+        public float Progress01 { get; }
+        public string ReasonCode { get; }
+        public bool Succeeded => Status == CoopReviveStepStatus.InProgress || Status == CoopReviveStepStatus.Completed;
+        public bool Completed => Status == CoopReviveStepStatus.Completed;
+
+        public CoopReviveStepResult(CoopReviveStepStatus status, float progress01, string reasonCode)
+        {
+            Status = status;
+            Progress01 = Math.Clamp(progress01, 0f, 1f);
+            ReasonCode = reasonCode ?? string.Empty;
+        }
+    }
+
+    public readonly struct CoopRaidTickResult
+    {
+        public int NewlyExpiredToDeadCount { get; }
+        public bool TriggeredSquadWipe { get; }
+        public bool AllMembersFinished { get; }
+
+        public CoopRaidTickResult(int newlyExpiredToDeadCount, bool triggeredSquadWipe, bool allMembersFinished)
+        {
+            NewlyExpiredToDeadCount = newlyExpiredToDeadCount;
+            TriggeredSquadWipe = triggeredSquadWipe;
+            AllMembersFinished = allMembersFinished;
+        }
+    }
+
+    /// <summary>
+    /// Host-authoritative state container for a single Co-op participant (up to 4 slots).
+    /// </summary>
+    public sealed class CoopRaidParticipantState
+    {
+        public const ulong NoReviverClientId = ulong.MaxValue;
+
+        public ulong ClientId { get; }
+        public string DisplayName { get; set; }
+        public float Health { get; internal set; }
+        public float MaxHealth { get; internal set; }
+        public float LegStamina { get; internal set; }
+        public float ArmStamina { get; internal set; }
+        public PlayerLifeState LifeState { get; internal set; }
+        public float BleedoutRemainingSeconds { get; internal set; }
+        public ulong ActiveReviverClientId { get; internal set; } = NoReviverClientId;
+        public float ReviveProgress01 { get; internal set; }
+
+        public byte EquippedWeaponIndex { get; internal set; }
+        public string ActiveMeleeWeaponId { get; internal set; }
+        public string ActiveFirearmWeaponId { get; internal set; }
+        public WeaponAttachmentFlags ActiveAttachments { get; internal set; }
+        public int AmmoInMag { get; internal set; }
+        public int AmmoReserve { get; internal set; }
+
+        public PlayerSurvivalState Survival { get; }
+        public InfectionState Infection { get; }
+        public ActiveRaidLoadout Loadout { get; }
+        public CoopPlayerRaidOutcome Outcome { get; internal set; }
+
+        public float PosX { get; internal set; }
+        public float PosY { get; internal set; }
+        public float PosZ { get; internal set; }
+        public SimVector3 Position => new SimVector3(PosX, PosY, PosZ);
+
+        public bool CanMoveAndAct => LifeState == PlayerLifeState.Alive;
+        public bool IsFinished => LifeState == PlayerLifeState.Dead || LifeState == PlayerLifeState.Extracted;
+        public bool HasActiveReviver => ActiveReviverClientId != NoReviverClientId;
+
+        internal CoopRaidParticipantState(
+            ulong clientId,
+            string displayName,
+            ActiveRaidLoadout loadout,
+            SurvivalConfig survivalConfig,
+            InfectionConfig infectionConfig,
+            float maxHealth,
+            float maxLegStamina,
+            float maxArmStamina,
+            int ammoInMag,
+            int ammoReserve,
+            SimVector3 initialPosition)
+        {
+            ClientId = clientId;
+            DisplayName = CoopJoinRequest.SanitizeName(displayName);
+            Loadout = loadout ?? new ActiveRaidLoadout("melee_crowbar", "gun_pistol_9mm", 2);
+            Survival = new PlayerSurvivalState(survivalConfig ?? SurvivalConfig.Default());
+            Infection = new InfectionState(infectionConfig ?? InfectionConfig.Default());
+
+            MaxHealth = Math.Max(1f, SimMath.SanitizeFinite(maxHealth, 100f));
+            Health = MaxHealth;
+            LegStamina = Math.Max(0f, SimMath.SanitizeFinite(maxLegStamina, 100f));
+            ArmStamina = Math.Max(0f, SimMath.SanitizeFinite(maxArmStamina, 100f));
+            LifeState = PlayerLifeState.Alive;
+            BleedoutRemainingSeconds = 0f;
+            ActiveReviverClientId = NoReviverClientId;
+            ReviveProgress01 = 0f;
+
+            EquippedWeaponIndex = (byte)(Loadout.HasMeleeWeapon ? 0 : (Loadout.HasFirearm ? 1 : 0));
+            ActiveMeleeWeaponId = Loadout.MeleeWeaponId ?? string.Empty;
+            ActiveFirearmWeaponId = Loadout.FirearmWeaponId ?? string.Empty;
+            ActiveAttachments = Loadout.FirearmAttachments;
+            AmmoInMag = Math.Max(0, ammoInMag);
+            AmmoReserve = Math.Max(0, ammoReserve);
+            Outcome = CoopPlayerRaidOutcome.InRaid;
+
+            PosX = SimMath.SanitizeFinite(initialPosition.X, 0f);
+            PosY = SimMath.SanitizeFinite(initialPosition.Y, 0f);
+            PosZ = SimMath.SanitizeFinite(initialPosition.Z, 0f);
+        }
+    }
+
+    /// <summary>
+    /// Host-authoritative 1-4 slot Co-op raid simulation managing per-client health, weapons, survival,
+    /// Downed/Bleedout, [E] Revive, Squad-Wipe, enemy target eligibility, and Hardcore outcomes.
+    /// Zero UnityEngine references.
+    /// </summary>
+    public sealed class CoopRaidParticipantSystem
+    {
+        private readonly List<CoopRaidParticipantState> _participants = new List<CoopRaidParticipantState>(CoopLobbyState.MaxPlayers);
+        private readonly SurvivalConfig _survivalConfig;
+        private readonly InfectionConfig _infectionConfig;
+        private readonly ItemsAndLoadoutsConfig _itemsConfig;
+
+        public CoopRaidConfig Config { get; }
+        public IReadOnlyList<CoopRaidParticipantState> Participants => _participants;
+        public int ParticipantCount => _participants.Count;
+        public bool IsSoloSession => _participants.Count <= 1;
+        public bool IsSquadWiped { get; private set; }
+
+        public CoopRaidParticipantSystem(
+            CoopRaidConfig config = null,
+            SurvivalConfig survivalConfig = null,
+            InfectionConfig infectionConfig = null,
+            ItemsAndLoadoutsConfig itemsConfig = null)
+        {
+            Config = config ?? CoopRaidConfig.Default();
+            _survivalConfig = survivalConfig ?? SurvivalConfig.Default();
+            _infectionConfig = infectionConfig ?? InfectionConfig.Default();
+            _itemsConfig = itemsConfig ?? ItemsAndLoadoutsConfig.Default();
+        }
+
+        public CoopRaidParticipantState RegisterParticipant(
+            ulong clientId,
+            string displayName,
+            ActiveRaidLoadout loadout = null,
+            float maxHealth = 100f,
+            float maxLegStamina = 100f,
+            float maxArmStamina = 100f,
+            int ammoInMag = 0,
+            int ammoReserve = 0,
+            SimVector3? initialPosition = null)
+        {
+            CoopRaidParticipantState existing = GetParticipant(clientId);
+            if (existing != null)
+            {
+                existing.DisplayName = CoopJoinRequest.SanitizeName(displayName);
+                return existing;
+            }
+
+            if (_participants.Count >= Config.MaxPlayers)
+            {
+                return null;
+            }
+
+            ActiveRaidLoadout effectiveLoadout = loadout ?? new ActiveRaidLoadout("melee_crowbar", "gun_pistol_9mm", 2, _itemsConfig);
+            var participant = new CoopRaidParticipantState(
+                clientId,
+                displayName,
+                effectiveLoadout,
+                _survivalConfig,
+                _infectionConfig,
+                maxHealth,
+                maxLegStamina,
+                maxArmStamina,
+                ammoInMag,
+                ammoReserve,
+                initialPosition ?? SimVector3.Zero);
+
+            _participants.Add(participant);
+            return participant;
+        }
+
+        public CoopRaidParticipantState GetParticipant(ulong clientId)
+        {
+            for (int i = 0; i < _participants.Count; i++)
+            {
+                if (_participants[i].ClientId == clientId)
+                {
+                    return _participants[i];
+                }
+            }
+
+            return null;
+        }
+
+        public bool TryGetParticipant(ulong clientId, out CoopRaidParticipantState participant)
+        {
+            participant = GetParticipant(clientId);
+            return participant != null;
+        }
+
+        public bool UpdateValidatedPosition(ulong clientId, float posX, float posY, float posZ)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || p.LifeState != PlayerLifeState.Alive)
+            {
+                return false;
+            }
+
+            if (float.IsNaN(posX) || float.IsInfinity(posX) ||
+                float.IsNaN(posY) || float.IsInfinity(posY) ||
+                float.IsNaN(posZ) || float.IsInfinity(posZ))
+            {
+                return false;
+            }
+
+            p.PosX = posX;
+            p.PosY = posY;
+            p.PosZ = posZ;
+            return true;
+        }
+
+        public float GetDistanceMeters(ulong clientIdA, ulong clientIdB)
+        {
+            CoopRaidParticipantState a = GetParticipant(clientIdA);
+            CoopRaidParticipantState b = GetParticipant(clientIdB);
+            if (a == null || b == null)
+            {
+                return float.PositiveInfinity;
+            }
+
+            return SimVector3.Distance(a.Position, b.Position);
+        }
+
+        public CoopDamageResult ApplyDamage(
+            ulong clientId,
+            float amount,
+            bool causesBleed = false,
+            bool causesInfection = false,
+            double bleedRoll01 = 0.0,
+            double infectionRoll01 = 0.0,
+            RaidOutcome deathOutcomeIfFatal = RaidOutcome.Died)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || p.LifeState != PlayerLifeState.Alive || float.IsNaN(amount) || float.IsInfinity(amount) || amount <= 0f)
+            {
+                return new CoopDamageResult(false, 0f, p != null ? p.LifeState : PlayerLifeState.Dead, false, false, false, false);
+            }
+
+            float before = p.Health;
+            p.Health = Math.Max(0f, p.Health - amount);
+            float applied = Math.Max(0f, before - p.Health);
+
+            if (causesBleed)
+            {
+                p.Survival.ApplyBiteBleedWithRoll(p.Survival.Config.DefaultBiteBleedChance, bleedRoll01);
+            }
+
+            if (causesInfection)
+            {
+                p.Infection.ApplyBiteWithRoll(p.Infection.Config.DefaultBiteInfectionChance, infectionRoll01);
+            }
+
+            bool interrupted = false;
+            if (Config.ReviveInterruptedOnRescuerDamage)
+            {
+                interrupted = CancelReviveForRescuer(clientId);
+            }
+
+            if (p.Health > 0.001f)
+            {
+                return new CoopDamageResult(true, applied, p.LifeState, false, false, false, interrupted);
+            }
+
+            p.Health = 0f;
+            CancelReviveForRescuer(clientId);
+
+            if (IsSoloSession)
+            {
+                p.LifeState = PlayerLifeState.Dead;
+                p.BleedoutRemainingSeconds = 0f;
+                p.Outcome = MapDeathOutcome(deathOutcomeIfFatal);
+                return new CoopDamageResult(true, applied, PlayerLifeState.Dead, false, true, true, interrupted);
+            }
+
+            p.LifeState = PlayerLifeState.Downed;
+            p.BleedoutRemainingSeconds = Config.BleedoutDurationSeconds;
+            p.ActiveReviverClientId = CoopRaidParticipantState.NoReviverClientId;
+            p.ReviveProgress01 = 0f;
+
+            bool wiped = CheckAndApplySquadWipe();
+            return new CoopDamageResult(
+                applied: true,
+                damageApplied: applied,
+                lifeStateAfter: p.LifeState,
+                transitionedToDowned: p.LifeState == PlayerLifeState.Downed,
+                transitionedToDead: p.LifeState == PlayerLifeState.Dead,
+                triggeredSquadWipe: wiped,
+                interruptedActiveRevive: interrupted);
+        }
+
+        public CoopReviveStepResult TryStartOrHoldRevive(
+            ulong rescuerClientId,
+            ulong targetClientId,
+            double deltaSeconds)
+        {
+            float distance = GetDistanceMeters(rescuerClientId, targetClientId);
+            return TryStartOrHoldRevive(rescuerClientId, targetClientId, deltaSeconds, distance);
+        }
+
+        public CoopReviveStepResult TryStartOrHoldRevive(
+            ulong rescuerClientId,
+            ulong targetClientId,
+            double deltaSeconds,
+            float distanceMeters)
+        {
+            if (rescuerClientId == targetClientId)
+            {
+                return new CoopReviveStepResult(CoopReviveStepStatus.Failed, 0f, "SELF_REVIVE_FORBIDDEN");
+            }
+
+            CoopRaidParticipantState rescuer = GetParticipant(rescuerClientId);
+            CoopRaidParticipantState target = GetParticipant(targetClientId);
+            if (rescuer == null || target == null)
+            {
+                return new CoopReviveStepResult(CoopReviveStepStatus.Failed, 0f, "PARTICIPANT_NOT_FOUND");
+            }
+
+            if (rescuer.LifeState != PlayerLifeState.Alive)
+            {
+                CancelReviveForRescuer(rescuerClientId);
+                return new CoopReviveStepResult(CoopReviveStepStatus.Failed, 0f, "RESCUER_NOT_ALIVE");
+            }
+
+            if (target.LifeState != PlayerLifeState.Downed)
+            {
+                return new CoopReviveStepResult(CoopReviveStepStatus.Failed, 0f, "TARGET_NOT_DOWNED");
+            }
+
+            if (target.HasActiveReviver && target.ActiveReviverClientId != rescuerClientId)
+            {
+                return new CoopReviveStepResult(CoopReviveStepStatus.Failed, target.ReviveProgress01, "ALREADY_BEING_REVIVED");
+            }
+
+            float safeDist = float.IsNaN(distanceMeters) || float.IsInfinity(distanceMeters) ? float.PositiveInfinity : Math.Max(0f, distanceMeters);
+            bool alreadyActiveByRescuer = target.ActiveReviverClientId == rescuerClientId;
+
+            if (alreadyActiveByRescuer)
+            {
+                if (safeDist > Config.ReviveCancelDistanceMeters)
+                {
+                    target.ActiveReviverClientId = CoopRaidParticipantState.NoReviverClientId;
+                    target.ReviveProgress01 = 0f;
+                    return new CoopReviveStepResult(CoopReviveStepStatus.CancelledDistance, 0f, "TOO_FAR_CANCELLED");
+                }
+            }
+            else
+            {
+                if (safeDist > Config.ReviveRangeMeters)
+                {
+                    return new CoopReviveStepResult(CoopReviveStepStatus.Failed, 0f, "OUT_OF_RANGE");
+                }
+
+                // Ensure rescuer does not hold two revives at once
+                CancelReviveForOtherTargets(rescuerClientId, targetClientId);
+                target.ActiveReviverClientId = rescuerClientId;
+            }
+
+            double safeDt = SimMath.SanitizeDelta(deltaSeconds);
+            if (safeDt > 0.0)
+            {
+                target.ReviveProgress01 = Math.Clamp(
+                    target.ReviveProgress01 + (float)(safeDt / Config.ReviveHoldDurationSeconds),
+                    0f,
+                    1f);
+            }
+
+            if (target.ReviveProgress01 >= 0.9999f)
+            {
+                target.LifeState = PlayerLifeState.Alive;
+                target.Health = Math.Min(target.MaxHealth, Config.ReviveRestoredHealth);
+                target.BleedoutRemainingSeconds = 0f;
+                target.ActiveReviverClientId = CoopRaidParticipantState.NoReviverClientId;
+                target.ReviveProgress01 = 0f;
+                return new CoopReviveStepResult(CoopReviveStepStatus.Completed, 1f, "REVIVE_COMPLETED");
+            }
+
+            return new CoopReviveStepResult(CoopReviveStepStatus.InProgress, target.ReviveProgress01, "REVIVING");
+        }
+
+        public bool CancelReviveForRescuer(ulong rescuerClientId)
+        {
+            bool cancelled = false;
+            for (int i = 0; i < _participants.Count; i++)
+            {
+                CoopRaidParticipantState p = _participants[i];
+                if (p.ActiveReviverClientId == rescuerClientId)
+                {
+                    p.ActiveReviverClientId = CoopRaidParticipantState.NoReviverClientId;
+                    p.ReviveProgress01 = 0f;
+                    cancelled = true;
+                }
+            }
+
+            return cancelled;
+        }
+
+        public CoopRaidTickResult Tick(double deltaSeconds)
+        {
+            double safeDt = SimMath.SanitizeDelta(deltaSeconds);
+            int expired = 0;
+
+            if (safeDt > 0.0)
+            {
+                float dt = (float)safeDt;
+                for (int i = 0; i < _participants.Count; i++)
+                {
+                    CoopRaidParticipantState p = _participants[i];
+                    if (p.LifeState != PlayerLifeState.Downed)
+                    {
+                        continue;
+                    }
+
+                    p.BleedoutRemainingSeconds = Math.Max(0f, p.BleedoutRemainingSeconds - dt);
+                    if (p.BleedoutRemainingSeconds <= 0.0001f)
+                    {
+                        p.BleedoutRemainingSeconds = 0f;
+                        p.ActiveReviverClientId = CoopRaidParticipantState.NoReviverClientId;
+                        p.ReviveProgress01 = 0f;
+                        p.LifeState = PlayerLifeState.Dead;
+                        p.Outcome = CoopPlayerRaidOutcome.Died;
+                        expired++;
+                    }
+                }
+            }
+
+            bool wiped = CheckAndApplySquadWipe();
+            return new CoopRaidTickResult(expired, wiped, AreAllSquadMembersFinished());
+        }
+
+        public bool CheckAndApplySquadWipe()
+        {
+            if (_participants.Count == 0)
+            {
+                return false;
+            }
+
+            int aliveCount = 0;
+            int downedCount = 0;
+            for (int i = 0; i < _participants.Count; i++)
+            {
+                CoopRaidParticipantState p = _participants[i];
+                if (p.LifeState == PlayerLifeState.Alive)
+                {
+                    aliveCount++;
+                }
+                else if (p.LifeState == PlayerLifeState.Downed)
+                {
+                    downedCount++;
+                }
+            }
+
+            if (aliveCount == 0 && downedCount > 0)
+            {
+                for (int i = 0; i < _participants.Count; i++)
+                {
+                    CoopRaidParticipantState p = _participants[i];
+                    if (p.LifeState == PlayerLifeState.Downed)
+                    {
+                        p.LifeState = PlayerLifeState.Dead;
+                        p.BleedoutRemainingSeconds = 0f;
+                        p.ActiveReviverClientId = CoopRaidParticipantState.NoReviverClientId;
+                        p.ReviveProgress01 = 0f;
+                        p.Outcome = CoopPlayerRaidOutcome.Died;
+                    }
+                }
+
+                IsSquadWiped = true;
+                return true;
+            }
+
+            return false;
+        }
+
+        public bool IsValidEnemyTarget(ulong clientId)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null)
+            {
+                return false;
+            }
+
+            if (p.LifeState == PlayerLifeState.Alive)
+            {
+                return true;
+            }
+
+            return p.LifeState == PlayerLifeState.Downed && !Config.ZombiesIgnoreDownedPlayers;
+        }
+
+        public bool AreAllSquadMembersFinished()
+        {
+            if (_participants.Count == 0)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < _participants.Count; i++)
+            {
+                if (!_participants[i].IsFinished)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        public bool MarkExtracted(ulong clientId, bool isInfected)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || p.LifeState != PlayerLifeState.Alive)
+            {
+                return false;
+            }
+
+            CancelReviveForRescuer(clientId);
+            p.LifeState = PlayerLifeState.Extracted;
+            p.BleedoutRemainingSeconds = 0f;
+            p.ActiveReviverClientId = CoopRaidParticipantState.NoReviverClientId;
+            p.ReviveProgress01 = 0f;
+            p.Outcome = isInfected || p.Infection.IsInfected
+                ? CoopPlayerRaidOutcome.ExtractedInfected
+                : CoopPlayerRaidOutcome.Extracted;
+
+            CheckAndApplySquadWipe();
+            return true;
+        }
+
+        public bool MarkDead(ulong clientId, RaidOutcome deathOutcome = RaidOutcome.Died)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || p.IsFinished)
+            {
+                return false;
+            }
+
+            CancelReviveForRescuer(clientId);
+            p.Health = 0f;
+            p.LifeState = PlayerLifeState.Dead;
+            p.BleedoutRemainingSeconds = 0f;
+            p.ActiveReviverClientId = CoopRaidParticipantState.NoReviverClientId;
+            p.ReviveProgress01 = 0f;
+            p.Outcome = MapDeathOutcome(deathOutcome);
+
+            CheckAndApplySquadWipe();
+            return true;
+        }
+
+        public bool RemoveOrDisconnectParticipant(ulong clientId)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null)
+            {
+                return false;
+            }
+
+            CancelReviveForRescuer(clientId);
+            if (!p.IsFinished)
+            {
+                p.Health = 0f;
+                p.LifeState = PlayerLifeState.Dead;
+                p.BleedoutRemainingSeconds = 0f;
+                p.ActiveReviverClientId = CoopRaidParticipantState.NoReviverClientId;
+                p.ReviveProgress01 = 0f;
+                p.Outcome = CoopPlayerRaidOutcome.Disconnected;
+            }
+
+            CheckAndApplySquadWipe();
+            return true;
+        }
+
+        public bool UpdateWeaponState(
+            ulong clientId,
+            byte equippedWeaponIndex,
+            string meleeWeaponId,
+            string firearmWeaponId,
+            WeaponAttachmentFlags attachments)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || p.LifeState != PlayerLifeState.Alive)
+            {
+                return false;
+            }
+
+            p.EquippedWeaponIndex = equippedWeaponIndex;
+            if (!string.IsNullOrWhiteSpace(meleeWeaponId))
+            {
+                p.ActiveMeleeWeaponId = meleeWeaponId.Trim();
+            }
+
+            if (!string.IsNullOrWhiteSpace(firearmWeaponId))
+            {
+                p.ActiveFirearmWeaponId = firearmWeaponId.Trim();
+            }
+
+            p.ActiveAttachments = attachments;
+            return true;
+        }
+
+        public bool UpdateAmmoAndSurvival(
+            ulong clientId,
+            int ammoInMag,
+            int ammoReserve,
+            float legStamina,
+            float armStamina,
+            float? healthOverride = null)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null)
+            {
+                return false;
+            }
+
+            p.AmmoInMag = Math.Max(0, ammoInMag);
+            p.AmmoReserve = Math.Max(0, ammoReserve);
+            p.LegStamina = Math.Max(0f, SimMath.SanitizeFinite(legStamina, p.LegStamina));
+            p.ArmStamina = Math.Max(0f, SimMath.SanitizeFinite(armStamina, p.ArmStamina));
+            if (healthOverride.HasValue && p.LifeState == PlayerLifeState.Alive)
+            {
+                p.Health = Math.Clamp(SimMath.SanitizeFinite(healthOverride.Value, p.Health), 0f, p.MaxHealth);
+            }
+
+            return true;
+        }
+
+        public bool HealParticipant(ulong clientId, float amount)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || p.LifeState != PlayerLifeState.Alive || float.IsNaN(amount) || float.IsInfinity(amount) || amount <= 0f)
+            {
+                return false;
+            }
+
+            p.Health = Math.Min(p.MaxHealth, p.Health + amount);
+            return true;
+        }
+
+        public CoopPlayerHardcoreEvaluation BuildParticipantHardcoreEvaluation(ulong clientId)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null)
+            {
+                return new CoopPlayerHardcoreEvaluation(
+                    clientId,
+                    "Überlebender",
+                    CoopPlayerRaidOutcome.Disconnected,
+                    keepsCarriedGear: false,
+                    keepsSecureContainerAndStash: true,
+                    keepsXp: true,
+                    marksInfectedInHub: false);
+            }
+
+            bool extracted = p.Outcome == CoopPlayerRaidOutcome.Extracted || p.Outcome == CoopPlayerRaidOutcome.ExtractedInfected;
+            bool infectedInHub = p.Outcome == CoopPlayerRaidOutcome.ExtractedInfected || (extracted && p.Infection.IsInfected);
+
+            return new CoopPlayerHardcoreEvaluation(
+                p.ClientId,
+                p.DisplayName,
+                p.Outcome,
+                keepsCarriedGear: extracted,
+                keepsSecureContainerAndStash: true,
+                keepsXp: true,
+                marksInfectedInHub: infectedInHub);
+        }
+
+        public void SyncOutcomesToLobby(CoopLobbyState lobby)
+        {
+            if (lobby == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _participants.Count; i++)
+            {
+                CoopRaidParticipantState p = _participants[i];
+                CoopLobbyMember member = lobby.FindMemberByClientId(p.ClientId);
+                if (member == null)
+                {
+                    continue;
+                }
+
+                if (p.Outcome == CoopPlayerRaidOutcome.Extracted ||
+                    p.Outcome == CoopPlayerRaidOutcome.ExtractedInfected ||
+                    p.Outcome == CoopPlayerRaidOutcome.Died ||
+                    p.Outcome == CoopPlayerRaidOutcome.DiedZombified ||
+                    p.Outcome == CoopPlayerRaidOutcome.DiedMia ||
+                    p.Outcome == CoopPlayerRaidOutcome.Disconnected)
+                {
+                    member.RaidOutcome = p.Outcome;
+                    if (p.Outcome == CoopPlayerRaidOutcome.ExtractedInfected)
+                    {
+                        member.IsInfectedInHub = true;
+                        member.IsReady = false;
+                    }
+                }
+            }
+        }
+
+        private void CancelReviveForOtherTargets(ulong rescuerClientId, ulong currentTargetClientId)
+        {
+            for (int i = 0; i < _participants.Count; i++)
+            {
+                CoopRaidParticipantState p = _participants[i];
+                if (p.ClientId != currentTargetClientId && p.ActiveReviverClientId == rescuerClientId)
+                {
+                    p.ActiveReviverClientId = CoopRaidParticipantState.NoReviverClientId;
+                    p.ReviveProgress01 = 0f;
+                }
+            }
+        }
+
+        private static CoopPlayerRaidOutcome MapDeathOutcome(RaidOutcome outcome)
+        {
+            return outcome switch
+            {
+                RaidOutcome.DiedZombified => CoopPlayerRaidOutcome.DiedZombified,
+                RaidOutcome.DiedMia => CoopPlayerRaidOutcome.DiedMia,
+                _ => CoopPlayerRaidOutcome.Died
+            };
+        }
+    }
+}

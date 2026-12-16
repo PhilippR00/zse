@@ -148,7 +148,9 @@ namespace ZSE.Game.Runtime
                 _uiController.SkillAllocateRequested += HandleSkillAllocateRequested;
                 _uiController.SkillRespecRequested += HandleSkillRespecRequested;
                 _uiController.CoopHostStartRequested += HandleCoopHostStartRequested;
+                _uiController.CoopInviteRequested += HandleCoopInviteRequested;
                 _uiController.CoopJoinRequested += HandleCoopJoinRequested;
+                _uiController.CoopJoinByTokenRequested += HandleCoopJoinByTokenRequested;
                 _uiController.CoopStopSessionRequested += HandleCoopStopSessionRequested;
                 _uiController.CoopReadyToggleRequested += HandleCoopReadyToggleRequested;
                 _uiController.CoopKickRequested += HandleCoopKickRequested;
@@ -218,7 +220,9 @@ namespace ZSE.Game.Runtime
                 _uiController.SkillAllocateRequested -= HandleSkillAllocateRequested;
                 _uiController.SkillRespecRequested -= HandleSkillRespecRequested;
                 _uiController.CoopHostStartRequested -= HandleCoopHostStartRequested;
+                _uiController.CoopInviteRequested -= HandleCoopInviteRequested;
                 _uiController.CoopJoinRequested -= HandleCoopJoinRequested;
+                _uiController.CoopJoinByTokenRequested -= HandleCoopJoinByTokenRequested;
                 _uiController.CoopStopSessionRequested -= HandleCoopStopSessionRequested;
                 _uiController.CoopReadyToggleRequested -= HandleCoopReadyToggleRequested;
                 _uiController.CoopKickRequested -= HandleCoopKickRequested;
@@ -293,6 +297,7 @@ namespace ZSE.Game.Runtime
             _uiController.EndBatchUpdate();
             if (coop != null)
             {
+                _uiController.SetCoopTransportStatus(coop.BackendStatusLabelDe, coop.IsSteamInviteAvailable);
                 _uiController.SetCoopFeedback(coop.LastFeedbackMessage, coop.LastFeedbackIsWarning);
             }
             _uiController.SetSaveStatusText(_app.LastSaveStatusMessage, isWarning: false);
@@ -642,6 +647,33 @@ namespace ZSE.Game.Runtime
             CoopActionResult res = coop.JoinLobbyByAddress(ipAddress, port);
             if (_uiController != null)
             {
+                _uiController.SetCoopTransportStatus(coop.BackendStatusLabelDe, coop.IsSteamInviteAvailable);
+                _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
+                _uiController.SetCoopLobbyState(coop.LobbyState);
+            }
+        }
+
+        private void HandleCoopInviteRequested()
+        {
+            if (_app == null) return;
+            CoopSessionController coop = _app.EnsureCoopSession();
+            CoopActionResult res = coop.RequestFriendInvite();
+            if (_uiController != null)
+            {
+                _uiController.SetCoopTransportStatus(coop.BackendStatusLabelDe, coop.IsSteamInviteAvailable);
+                _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
+                _uiController.SetCoopLobbyState(coop.LobbyState);
+            }
+        }
+
+        private void HandleCoopJoinByTokenRequested(string token)
+        {
+            if (_app == null) return;
+            CoopSessionController coop = _app.EnsureCoopSession();
+            CoopActionResult res = coop.JoinByInviteToken(token);
+            if (_uiController != null)
+            {
+                _uiController.SetCoopTransportStatus(coop.BackendStatusLabelDe, coop.IsSteamInviteAvailable);
                 _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
                 _uiController.SetCoopLobbyState(coop.LobbyState);
             }

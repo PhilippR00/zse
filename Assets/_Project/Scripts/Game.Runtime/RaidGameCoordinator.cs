@@ -22,6 +22,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private TextAsset _survivalConfigJson;
         [SerializeField] private TextAsset _crewAndSkillsConfigJson;
         [SerializeField] private TextAsset _weaponsConfigJson;
+        [SerializeField] private TextAsset _coopRaidConfigJson;
         [SerializeField] private HubOverlayController _hubOverlay;
         [SerializeField] private RaidHudController _raidHud;
         [SerializeField] private RaidInventoryOverlayController _inventoryOverlay;
@@ -58,6 +59,11 @@ namespace ZSE.Game.Runtime
         private LargeMapWorldRuntime _largeMapRuntime;
         private ExtractionConfig _baseExtractionConfig;
         private WeaponCatalogConfig _weaponCatalog;
+        private CoopRaidConfig _coopRaidConfig;
+        private CoopRaidParticipantSystem _participantSystem;
+        private bool _isHoldingRevive;
+        private ulong _reviveTargetClientId = CoopRaidParticipantState.NoReviverClientId;
+        private float _clientReviveSendCooldown;
         private PlayerProgressionModifiers _activeProgressionModifiers = PlayerProgressionModifiers.Identity;
 
         public HubRaidSession Session => _session;
@@ -67,6 +73,7 @@ namespace ZSE.Game.Runtime
         public PlayerSurvivalState Survival => _survival;
         public RaidInventoryOverlayController InventoryOverlay => _inventoryOverlay;
         public NoiseEventBus NoiseBus => _noiseBus;
+        public ThirdPersonCapsuleController PlayerController => _playerController;
         public PlayerCombatBridge CombatBridge => _combatBridge;
         public ZseProceduralAudio ProceduralAudio => _proceduralAudio;
         public IReadOnlyList<ZombieEnemyController> ActiveZombies => _zombies;
@@ -80,6 +87,11 @@ namespace ZSE.Game.Runtime
         public bool IsUsingPersistentGameApp => _usingPersistentGameApp;
         public SectorDefinition ActiveSector => _activeSector;
         public WeaponCatalogConfig WeaponCatalog => _weaponCatalog;
+        public CoopRaidConfig CoopRaidConfig => _coopRaidConfig;
+        public CoopRaidParticipantSystem ParticipantSystem => _participantSystem;
+        public ulong LocalClientId => NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening
+            ? NetworkManager.Singleton.LocalClientId
+            : 0UL;
         public PlayerProgressionModifiers ActiveProgressionModifiers => _activeProgressionModifiers;
 
         public event Action<float, EnemyArchetype> PlayerBitten;
@@ -109,6 +121,8 @@ namespace ZSE.Game.Runtime
             _atmosphere = new AtmosphereAndFlashlightState(atmosphereCfg);
             SurvivalConfig survivalCfg = JsonConfigLoader.LoadSurvival(_survivalConfigJson);
             _survival = new PlayerSurvivalState(survivalCfg);
+            _coopRaidConfig = JsonConfigLoader.LoadCoopRaidConfig(_coopRaidConfigJson);
+            _participantSystem = new CoopRaidParticipantSystem(_coopRaidConfig, survivalCfg, infectionCfg, config);
             _noiseBus = new NoiseEventBus();
             _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
             DeduplicateSceneNetworkManagerIfPersistentCoopActive();
@@ -225,6 +239,7 @@ namespace ZSE.Game.Runtime
             if (!IsAuthority)
             {
                 // Connected NGO clients never mutate host simulation state (One writer per value).
+                HandleClientInteractionInput();
                 RefreshClientHudFromNetworkState();
                 return;
             }
@@ -241,6 +256,8 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
+                SyncHostParticipantToSystem();
+
                 // Tick survival BEFORE infection so an antidote finishing on the exact same tick saves the player.
                 if (TickSurvival(Time.deltaTime))
                 {
@@ -248,6 +265,11 @@ namespace ZSE.Game.Runtime
                 }
 
                 if (TickInfection(Time.deltaTime))
+                {
+                    return;
+                }
+
+                if (TickCoopParticipants(Time.deltaTime))
                 {
                     return;
                 }
@@ -399,6 +421,7 @@ namespace ZSE.Game.Runtime
             }
 
             SyncTacticalLightToAtmosphere();
+            InitializeCoopParticipantSystemForRaid();
 
             if (_survival != null && _session != null)
             {

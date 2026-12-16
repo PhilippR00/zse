@@ -57,6 +57,10 @@ namespace ZSE.Game.Runtime
             LoadConfig<WeaponCatalogConfigData, WeaponCatalogConfig>(
                 configAsset, "weapons.json", WeaponCatalogConfig.FromData, WeaponCatalogConfig.Default);
 
+        public static CoopRaidConfig LoadCoopRaidConfig(TextAsset configAsset) =>
+            LoadConfig<CoopRaidConfigData, CoopRaidConfig>(
+                configAsset, "coop_raid.json", CoopRaidConfig.FromData, CoopRaidConfig.Default);
+
         private static TConfig LoadConfig<TData, TConfig>(
             TextAsset configAsset,
             string fileName,
