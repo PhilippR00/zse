@@ -56,6 +56,21 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 | **BUG-011** | P1 | Straßenbau / Bordsteine | Bordsteine kreuzen sich an 90°-Polyline-Kurven mitten auf dem Asphalt (~3,9 m Überstand) | `behoben` | `c3c5723` | Live-Playtest (2026-12-16) |
 | **BUG-012** | P1 | Beleuchtung / First-Person | Breiter horizontaler Balkenschatten & Waffen-Self-Shadowing im Taschenlampenkegel beim Nach-unten-Blicken mit 9mm-Pistole | `behoben` | `4c8d166` | Live-Playtest (2026-12-16) |
 | **BUG-013** | P2 | Straßenbau / Beleuchtung | Straßenlaternen (`Prop_StreetLamp.fbx`) stehen 90° verdreht (parallel zum Gehweg); `StreetSpot_*` sitzt am Mast statt unter Lampenkopf | `behoben` | `c3c5723` | Live-Playtest (2026-12-16) |
+| **BUG-014** | P2 | Map-Realismus / Parzellen | Gepflasterter Zugangsweg vom Gehweg/Mauer-Durchgang zur Haustür fehlt (und integrierte Bungalow-Garage mündet auf Wiese) | `offen` | — | `2026-12-16_01` |
+| **BUG-015** | P2 | Material / Props | Mülltonnen-Garagen nutzen gefugte Gehwegplatten-Textur am Korpus und komplett flache, einfarbig braune Türen | `offen` | — | `2026-12-16_02` |
+| **BUG-016** | P1 | Straßenbau / Gehwege | 3D-Bürgersteig endet zu früh mit großen Lücken zu Einfahrten & Straßenkante; Terrain-Splat-Gehweg & Rasen blitzen unsauber hervor | `offen` | — | `2026-12-16_03` |
+| **BUG-017** | P1 | Gegner / Animation | Getöteter Zombie schwebt nach dem Tod waagerecht ca. 0,8–1,0 m über dem Boden statt auf dem Boden zu liegen | `offen` | — | `2026-12-16_04` |
+| **BUG-018** | P1 | Hang / Gebäude | Eingangstreppen und Geländerpfosten an Parzellen-/Reihenhäusern schweben am Hang frei über dem Rasen | `offen` | — | `2026-12-16_05` |
+| **BUG-019** | P2 | Map-Realismus / Gärten | Zäune stehen als isolierte Einzelstreifen auf offener Wiese statt Gärten geschlossen einzugrenzen (mit offenem Gartentor) | `offen` | — | `2026-12-16_06` |
+| **BUG-020** | P1 | Hang / Gebäude | Parzellenhaus sitzt am Hang zu tief: Terrain schneidet quer durch Eingangspodest, Haustür, Geländer & Erdgeschoss-Wand | `offen` | — | `2026-12-16_07` |
+| **BUG-021** | P2 | Material / Props | Tür der kleinen Holz-Gartenhütten wirkt wie eine tiefschwarze, gekachelte Platte ohne Holztür-Struktur/Beschläge | `offen` | — | `2026-12-16_08` |
+| **BUG-022** | P1 | Gebäude / Innenräume | Innentür öffnet unlogisch in den engen Treppenflur und versperrt den Weg (systematischer Tür-Öffnungs- & Durchgangs-Check nötig) | `offen` | — | `2026-12-16_09` |
+| **BUG-023** | P1 | Gebäude / Einrichtung | Betten im Schlafzimmer stehen unnatürlich hintereinander und clippen tief in die Seitenwand (Kopfteil an Wand / Doppelbetten + Möbel-Audit) | `offen` | — | `2026-12-16_10` |
+| **BUG-024** | P1 | Gebäude / Modulbau | Weißer Balken/Strich ragt quer aus dem Holzboden im Obergeschoss (vermutlich EG-Wand-Oberkante/Decken-Überstand) + Klinker-Eckspalt | `offen` | — | `2026-12-16_10` |
+| **BUG-025** | P1 | Gebäude / Dach-Mesh | Dachflächen/-überstände sind einseitig/invertiert (Backface-Culling): von unten schaut man durchs Dach in den Himmel, Dachspitze schwebt scheinbar frei | `offen` | — | `2026-12-16_11` |
+| **BUG-026** | P2 | Props / Fahrzeuge | Abgestelltes Auto (`Prop_AbandonedCar`) hat eine abstehende „offene“ Tür vor massiver Karosserie (+ Haus-Rolladen-Textur auf Autoscheiben) | `offen` | — | `2026-12-16_12` |
+| **BUG-027** | P1 | Map-Realismus / Parzellen | Vorgartenmauer/-zaun verläuft durchgehend direkt vor integriertem Garagentor; keine gepflasterte Garageneinfahrt zur Straße | `offen` | — | `2026-12-16_13` |
+| **BUG-028** | P0 | Gebäude / Gameplay-Blocker | Loot-Kiste spawnt mitten vor Innentür und blockiert den Durchgang komplett (harte Doorway-Clearance-Sperrzone nötig) | `offen` | — | `2026-12-16_14` |
 
 ---
 
@@ -220,6 +235,186 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 - **Umgesetzter Fix (`c3c5723`):**
   - `GetStreetLampLocalArmDirection` ermittelt die reale Ausleger-Richtung automatisch aus den oberen Mesh-Vertices (`localY > 5,0 m`), richtet jede Laterne per reinem Y-Yaw exakt zur Straßenmitte aus (`Dot == 1.0f`) und platziert `StreetSpot_*` direkt unter `LampBulb` (`localLampArmDir * 1.58f + Vector3.up * 6.00f`).
   - Neues automatisiertes Audit-Gate in `MapRealismAuditTests.cs`: prüft für **100 %** aller `Lamp_*` & `StreetSpot_*` auf `Map01` & `Map02`, dass der Ausleger mit `Dot > 0.85f` Richtung Straßenmitte zeigt.
+
+---
+
+### BUG-014 · Fehlender Zugangsweg von der Straße/Gehweg zur Haustür (Parzellen-Bungalow)
+- **Status:** `offen` · **Priorität:** `P2 (Mittel)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-16_01_bungalow-kein-weg-zur-haustuer.jpg` (Flachdach-Bungalow mit Klinker-Vorgartenmauer und breiter Toröffnung: hinter dem Gehweg liegt bis zu den Eingangsstufen der Haustür ausschließlich Wiese)
+- **Beobachtung:**
+  - Vom Gehweg durch den Vorgartenmauer-Durchgang zur Haustür fehlt ein gepflasterter Zugangsweg (Platten-/Pflasterweg).
+  - *Zusatzbeobachtung am selben Hausmodell:* Auch das rechts integrierte Garagentor endet direkt auf Rasen, während die gepflasterte Einfahrt rechts außen am Gebäude vorbeiläuft.
+- **Erwartung / Fix-Richtung:** Parzellenhäuser im `WorldCompilerEditor` (Splat-/Pflaster-Pass & ggf. 3D-Wegplatten) mit einem sauberen gepflasterten Zugangsweg vom Gehweg durch die Zaun-/Maueröffnung direkt bis zur Haustür-Position (und bei Häusern mit integrierter Front-Garage einer passend ausgerichteten Garagenzufahrt) ausstatten.
+
+---
+
+### BUG-015 · Mülltonnen-Garagen: unpassende Gehwegplatten-Textur & flache braune Türen
+- **Status:** `offen` · **Priorität:** `P2 (Mittel)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-16_02_muelltonnen-garage-textur.jpg` (Doppel-Mülltonnenbox im Vorgarten: Korpus zeigt quadratische Gehwegplatten-Fugen, Türen sind flach einfarbig braun)
+- **Beobachtung:**
+  - Der Betonkörper der Mülltonnen-Garage verwendet dieselbe gefugte Gehwegplatten-Textur wie der Gehweg, wodurch das Prop aussieht wie aus Bodenfliesen zusammengeklebt.
+  - Die beiden braunen Türen wirken komplett glatt/untexturiert ohne Holzmaserung, Lamellen/Latten, Lüftungsschlitze oder Abnutzung.
+- **Erwartung / Fix-Richtung:** Eigenständiges, stimmiges Material-Set für deutsche Mülltonnenboxen (z. B. **Waschbeton / rauer Fertigbeton** ohne Plattenfugen für den Korpus + **verwitterte Holzlatten oder anthrazit/verzinktes Profilblech mit Griff-/Kantenabnutzung** für die Türen).
+
+---
+
+### BUG-016 · 3D-Bürgersteig schließt nicht bündig an Straße & Einfahrten an (Lücken + Terrain-Splat-Mix)
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-16_03_buergersteig-luecke-zu-strasse-und-einfahrt.jpg` (3D-Gehweg-Stück schwebt als isolierte Platte zwischen zwei gepflasterten Einfahrten; davor/dahinter liegen breite Lücken mit verwaschenem Terrain-Gehweg-Splat und Grasstreifen zwischen Asphalt und Gehweg)
+- **Beobachtung:**
+  - Zwischen zwei Einfahrten bricht das 3D-Bürgersteig-Segment (`Sidewalks_AllRoads_3D`) deutlich zu früh ab, sodass auf beiden Seiten breite Lücken zur Einfahrtskante entstehen.
+  - Gleichzeitig schimmert darunter der gemalte Terrain-Splat-Gehweg durch und entlang der Straßenkante blitzt ein schmaler Grasstreifen zwischen Asphalt und Gehweg/Einfahrt hervor.
+- **Erwartung / Fix-Richtung (Philipp-Vorgabe):**
+  - **Beste Lösung (bevorzugt):** Den 3D-Bürgersteig (`Sidewalks_AllRoads_3D` inkl. Bordstein) **lückenlos und bündig bis direkt an die Straßenkante und bis direkt an jede Einfahrtskante** ziehen (sauberer Übergang ohne Lücken, ohne Grasstreifen zwischen Fahrbahn und Gehweg und ohne überstehenden Terrain-Splat).
+  - *Alternative nur falls nötig:* Wenn 3D-Bürgersteig-Inseln genutzt werden, darf der Terrain-Untergrund nicht als halb sichtbarer Beton-Splat gemalt werden.
+
+---
+
+### BUG-017 · Getöteter Zombie schwebt nach dem Tod in der Luft
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-16_04_toter-zombie-schwebt-in-der-luft.jpg` (toter Zombie liegt starr waagerecht ca. 0,8–1,0 m über der Fahrbahn; Schatten liegt deutlich darunter auf dem Asphalt)
+- **Beobachtung:**
+  - Nachdem ein Zombie getötet wurde, kippt er zwar in die Horizontale, bleibt aber knapp einen Meter über dem Boden in der Luft schweben statt auf dem Asphalt/Terrain aufzuliegen.
+- **Vermutete Ursache / Fix-Richtung:** Todes-Fall/Rotation in `ZombieEnemyController` (bzw. `Death`-Animationsclip / Pivot-Offset) kippt den Körper um einen erhöhten Mittelpunkt/Hüft-Offset ohne das Modell/Root sauber auf Bodenhöhe (per Ground-Raycast / Terrain-Höhe + leichter Körper-Halbthickness) abzusenken (und ggf. auch bei Plünderern/`RaiderNpcController` mitprüfen).
+
+---
+
+### BUG-018 · Eingangstreppen & Geländer an Häusern schweben am Hang
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-16_05_haustuer-treppen-schweben-am-hang.jpg` (beide Haustür-Eingangstreppen inkl. schwarzer Geländerpfosten hängen am abfallenden Gelände frei in der Luft über dem Rasen)
+- **Beobachtung:**
+  - Während der Haupt-Fundamentsockel (`FoundationPlinth`) des Hauses bis in den Hang hinunterreicht, enden die vorgelagerten Eingangstreppen (und deren Geländerpfosten) exakt auf `localY = 0` und schweben am Hang gut 20–50 cm über dem Boden.
+- **Vermutete Ursache / Fix-Richtung:**
+  - `AttachSlopeFoundationPlinth` im `WorldCompilerEditor` schrumpft den Sockel per Inset auf den Hauptkörper (ohne die vorgelagerten Treppenstufen), und die FBX-Treppenstufen besitzen keinen tiefen Treppensockel bzw. keine dynamischen Zusatzstufen bis auf Terrain-Höhe.
+  - Lösung: Treppen-Unterbau/Treppensockel (oder automatisch generierte Zusatzstufen / tiefere Treppen-Geometrie unter `y = 0`) + Verankerung der Geländerpfosten bis in den Boden sowie Einbezug aller vorspringenden Treppen-Bounds in den Ground-Contact-Audit (`MapRealismAuditTests`).
+
+---
+
+### BUG-019 · Gartenoptimierung: Geschlossene Grundstücks-/Garteneingrenzung mit offenem Gartentor
+- **Status:** `offen` · **Priorität:** `P2 (Mittel)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-16_06_garten-zaeune-unvollstaendig-ohne-eingrenzung.jpg` (mehrere isolierte Holzlattenzaun-Streifen stehen lose mitten auf einer großen offenen Wiesenfläche ohne geschlossene Parzellengrenzen)
+- **Beobachtung:**
+  - Hinterhof-/Gartenzäune bilden aktuell nur einzelne, unverbundene Linien auf einer offenen Fläche statt realitätsnah abgeschlossene Grundstücke/Gärten zu formen. Dadurch wirken Picknicktische, Schuppen und Zäune zusammenhanglos in der Landschaft verteilt.
+- **Erwartung / Fix-Richtung (Philipp-Vorgabe):**
+  - Grundstücks-/Gartenzäune (Holzzaun, Metallzaun oder Hecke) im `WorldCompilerEditor` als **vollständig geschlossene Parzellen-Eingrenzung** rund um den jeweiligen Garten ziehen (sauber an die Hauskanten bzw. Nachbargrundstücke anschließend).
+  - Für Durchgang & Gameplay-Fluss statt willkürlicher Lücken ein **erkennbares offenes Gartentor** (Torpfosten + aufgeschwungener Torflügel) pro Garten einbauen.
+
+---
+
+### BUG-020 · Parzellenhaus am Hang zu tief gesetzt (Terrain begräbt Eingang & Erdgeschoss)
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-16_07_haus-im-hang-versunken-eingang-verschuetttet.jpg` (ansteigendes Gras-Terrain schneidet diagonal durch das Eingangspodest, den unteren Bereich der Haustür, das Geländer und die rechte Außenwand)
+- **Beobachtung:**
+  - Bei Parzellenhäusern am Hang wird die Haus-Höhe nicht hoch genug über dem höchsten Terrain-Punkt des Footprints gesetzt (oder kein passendes Flat-Pad im Terrain geglättet). Dadurch ragt das Gelände auf der bergseitigen Hälfte quer in Haustür, Podest und Erdgeschoss hinein.
+- **Erwartung / Fix-Richtung (Philipp-Vorgabe):**
+  - Haus-`Y` immer mindestens auf **`maxTerrainHeight` über alle 4 Ecken + Eingangsbereich** (plus Puffer `>= +0,10 m`) setzen **oder** für Parzellenhäuser ein sauberes Terrain-Flat-Pad in die Heightmap brennen — und den Fundamentsockel (`FoundationPlinth`) inkl. Eingangstreppen (`BUG-018`) talseitig tief genug nach unten ziehen.
+  - Zusätzlich im `MapRealismAuditTests` ein **No-Buried-House-Gate** ergänzen (`houseBaseY >= maxFootprintTerrainY`), damit kein Haus mehr im Hang versinkt.
+
+---
+
+### BUG-021 · Gartenhütten-Tür: tiefschwarze, unpassende Textur überarbeiten
+- **Status:** `offen` · **Priorität:** `P2 (Mittel)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-16_08_gartenhuette-tuer-textur-schwarz.jpg` (Holz-Gartenhütte/Schuppen mit fast komplett schwarzer, 4-geteilter Türfläche ohne erkennbare Holzmaserung, Griff oder Scharniere)
+- **Beobachtung:**
+  - Die Tür der kleinen Gartenhütten/Schuppen wirkt durch ein viel zu dunkles Material mit Kreuzfuge wie eine schwarze Metall-/Kühlhausplatte statt wie eine echte Holztür.
+- **Erwartung / Fix-Richtung:** Eigenständige, klar lesbare **Schuppen-Holztür-Textur** (verwitterte Holzbretter in leicht abgesetztem Holz- oder ausgeblichenem Farbton mit sichtbarer Maserung, Z-Strebe/Rahmen, Metall-Scharnieren & Klinke/Riegel; optional auch den dunklen Fensterladen leicht aufhellen).
+
+---
+
+### BUG-022 · Innentüren öffnen in enge Flure/Treppenhäuser statt logisch in den Raum (Tür-Audit)
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-16_09_innentuer-oeffnet-in-treppenflur-und-blockiert.jpg` (Innentür am oberen Treppenabsatz schwingt nach außen mitten in den gefliesten Treppenflur bis kurz vor das Treppengeländer und versperrt den Weg nach oben)
+- **Beobachtung:**
+  - Die geöffnete Innentür am oberen Treppenpodest schwingt in den schmalen Flur/Treppenbereich statt nach innen in das Zimmer (wo ausreichend Platz hinter der Wand ist) und blockiert dadurch den Durchgang beim Hochkommen.
+- **Erwartung / Fix-Richtung (Philipp-Vorgabe):**
+  - Konkrete Tür auf die andere Rahmenseite umhängen bzw. **in den Raum hinein** öffnen lassen, wo Platz ist und sie den Treppenflur nicht blockiert.
+  - **Systematischer Tür-Audit über alle begehbaren Gebäude (`Map01`, `Map02` & Grundriss-Generator `build_sector_floorplans.py` / `WorldCompilerEditor.cs`):**
+    1. Prüfen, dass **alle Innentüren** logisch in den jeweiligen Raum (weg von Fluren, Treppenhäusern & Laufwegen) und möglichst an eine freie Innenwand aufschwingen.
+    2. Sicherstellen, dass kein geöffnetes Türblatt einen Durchgang, Treppenabgang, Möbelstück oder die Navigation/Begehbarkeit (Spieler & NavMesh-KI) blockiert — idealerweise als automatisiertes Audit-Gate.
+
+---
+
+### BUG-023 · Betten unlogisch hintereinander platziert & clippen in Zimmerwand (Möbel-Layout-Audit)
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-16_10_betten-in-wand-und-weisser-strich-boden.jpg` (zwei Einzelbetten stehen Kopf-an-Fuß hintereinander an der Rückwand; das rechte Bett schneidet mit dem Fußende tief in die rechte Innenwand)
+- **Beobachtung:**
+  - Zwei Einzelbetten wurden längs hintereinander aufgereiht, sodass das Kopfteil des zweiten Betts direkt gegen das Fußende des ersten stößt und das Fußende rechts komplett in der Wand verschwindet.
+- **Erwartung / Fix-Richtung (Philipp-Vorgabe):**
+  - Schlafzimmer-Möblierung realistisch ausrichten: **Kopfteil immer sauber an der Wand** (Einzel- oder **Doppelbett** quer in den Raum hinein stehend, mit begehbarem Seitenabstand) — niemals längs hintereinander in die Wand hinein.
+  - Alle Innenraum-Möbel (`WorldCompilerEditor` / `build_sector_floorplans.py`) über alle begehbaren Gebäude gegen reale Raum-/Wand-Bounds prüfen und per Interior-Wall-Clipping-Audit (`0 Möbel-in-Wand-Überschneidungen`) absichern.
+
+---
+
+### BUG-024 · Weißer Strich/Balken auf Holzboden im Obergeschoss (+ Klinker-Naht in Wandecke)
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-16_10_betten-in-wand-und-weisser-strich-boden.jpg` (hellgrauer/weißer Streifen verläuft quer über das Holzparkett im unteren Bildbereich; zudem blitzt oben rechts in der Putz-Wandecke ein schmaler Streifen roter Außenklinker durch)
+- **Beobachtung:**
+  - Mitten durch den Holzfußboden eines Obergeschoss-Zimmers zieht sich ein auffälliger weißer/hellgrauer Balken/Strich.
+  - *Zusatzbeobachtung im selben Raum:* In der inneren Raumecke (rechts hinter dem Bett) schimmert senkrecht die rote Außen-Klinkertextur durch die Fuge zwischen den Putzwänden.
+- **Vermutete Ursache / Fix-Richtung:**
+  - Alle begehbaren Mehrstock-Gebäude im `WorldCompilerEditor` / Modulkit prüfen: vermutlich ragt die Oberkante einer darunterliegenden **EG-Innenwand** (oder ein falsch platziertes Fußleisten-/Deckenmodul) leicht über die OG-Bodenfläche (`y + epsilon`) hinaus. EG-Wandhöhe bzw. OG-Bodenhöhe sauber aufeinander abstimmen und Wand-Ecküberlappungen gegen durchblitzenden Außenklinker schließen.
+
+---
+
+### BUG-025 · Offene/einseitige Dach-Geometrie (Backface-Culling & fehlender Dachabschluss)
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-16_11_dach-backface-culling-und-offene-flaeche.jpg` (Haus mit grauem Putz-Giebel: vordere/seitliche Dachfläche ist von unten durch Backface-Culling unsichtbar; die braune Dachspitze oben wirkt dadurch frei schwebend mit freiem Blick in den Himmel zwischen Giebel und First)
+- **Beobachtung:**
+  - Bei der Dachkonstruktion (hier am Krüppelwalm-/Satteldach) kann man von unten durch einseitige oder falsch orientierte Dachflächen bzw. fehlende Dachuntersichten hindurchschauen. Es entstehen unsichtbare Löcher, sodass Dachüberstand und Firstbalken scheinbar in der Luft schweben.
+- **Erwartung / Fix-Richtung (Philipp-Vorgabe):**
+  - Alle Gebäude- & prozeduralen Dach-Builder (Blender-Haus-FBXs **und** prozedurale POI-Dächer im `WorldCompilerEditor`) auf **vollständig geschlossene, wasserdichte Dach-Solids** mit korrekter Winding-Order/Außen-Normalen, geschlossener **Dachuntersicht (Soffit/Traufkasten)**, Ortgang und bündigem Giebel-Anschluss prüfen und korrigieren.
+  - Optional im Audit-Test auf invertierte Normalen / offene Dachkanten (bzw. ungeschlossene Dach-Meshes) prüfen.
+
+---
+
+### BUG-026 · Abgestellte Autos: keine abstehenden „offenen“ Türen (vorerst alle Türen sauber geschlossen)
+- **Status:** `offen` · **Priorität:** `P2 (Mittel)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-16_12_auto-offene-tuer-auf-massiver-karosserie.jpg` (grauer PKW `OE · ZS 412`: links steht eine Türklappe weit ab, dahinter ist die Karosserie aber massiv geschlossen; zudem zeigen Heck- und Seitenscheiben eine gestreifte Haus-Jalousien-/Rolladen-Textur)
+- **Beobachtung:**
+  - Beim verlassenen Fahrzeugmodell steht eine „geöffnete“ Fahrertür seitlich ab, obwohl das Auto gar keine echte Türöffnung bzw. keinen modellierten Innenraum dahinter hat — das wirkt wie ein abgebrochenes/fehlerhaft schwebendes Bauteil.
+  - *Zusatzbeobachtung:* Die Scheiben dieses Fahrzeugmodells nutzen eine gestreifte Fenster-/Rolladen-Textur statt sauberem dunklem Autoglas.
+- **Erwartung / Fix-Richtung (Philipp-Vorgabe):**
+  - Alle abgestellten Fahrzeuge vorerst mit **sauber geschlossenen Türen** bauen (geöffnete/interaktive Autotüren ggf. erst später als eigenes sauberes Feature mit echtem Innenraum) und das Scheibenmaterial bei diesem Modell auf einheitliches dunkles Autoglas korrigieren.
+
+---
+
+### BUG-027 · Vorgartenmauer blockiert Garagentor (keine zufahrbare Einfahrt vor Garagen)
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-16_13_mauer-blockiert-garagentor-ohne-einfahrt.jpg` (Flachdach-Bungalow mit braunem Garagentor rechts: direkt davor läuft eine geschlossene Klinker-Vorgartenmauer am Gehweg entlang, dazwischen nur Wiese — kein Auto kann die Garage anfahren)
+  - Siehe auch `Screenshots/2026-12-16_01_bungalow-kein-weg-zur-haustuer.jpg` (`BUG-014`)
+- **Beobachtung:**
+  - Bei Häusern mit integrierter Garage (und ggf. freistehenden Garagen/Carports) werden Vorgartenmauer/-zaun und seitliche Einfahrt ohne Bezug zur tatsächlichen Garagentor-Position generiert. Dadurch steht eine Mauer quer vor der Garage und vor dem Tor liegt Rasen statt Pflaster.
+- **Erwartung / Fix-Richtung (Philipp-Vorgabe):**
+  - **Verbindliche Garagen-Zufahrts-Regel:** Für jedes Gebäude mit Garage (integriert oder freistehend) die reale Garagentor-Position/-Richtung als Metadatum hinterlegen und im `WorldCompilerEditor` zwingend:
+    1. eine **durchgehende gepflasterte Einfahrt** vom Garagentor bis zur Straße erzeugen (inkl. abgesenktem Bordstein / bündigem Gehweg-Anschluss aus `BUG-016`),
+    2. **Zaun, Mauer, Hecke, Laternen, Bäume & Mülltonnenboxen** im kompletten Zufahrtskorridor aussparen (0 blockierte Garagen),
+    3. kombiniert mit `BUG-014` zusätzlich den schmalen Fußweg zur Haustür sauber anschließen.
+
+---
+
+### BUG-028 · Loot-Kiste / Innenraum-Prop blockiert Türdurchgang (Gameplay-Blocker)
+- **Status:** `offen` · **Priorität:** `P0 (Kritisch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Screenshots:**
+  - `Screenshots/2026-12-16_14_lootkiste-blockiert-tuerdurchgang.jpg` (dunkle Loot-Kiste steht direkt zentral vor einer geöffneten Innentür und versperrt den kompletten Durchgang ins Nebenzimmer)
+- **Beobachtung:**
+  - Eine solide Loot-Kiste wurde unmittelbar vor dem Türrahmen gespawnt, sodass der Spieler nicht durch die Tür laufen kann.
+- **Erwartung / Fix-Richtung (Philipp-Vorgabe):**
+  - **Harte Doorway-Clearance-Regel in `build_sector_floorplans.py` & `WorldCompilerEditor.cs`:** Rund um **jede** Außen- und Innentür (beidseitig vor/hinter der Türöffnung, mind. `1,6 m × 1,8 m` Freiraum inkl. Tür-Schwenkbereich aus `BUG-022` sowie Treppen-An-/Austritte) eine verbindliche **No-Spawn-Sperrzone** definieren — dort dürfen weder Loot-Kisten noch Möbel oder Deko-Props platziert werden (stattdessen gezielt an freien Wänden/Raumecken).
+  - **Automatisierter Audit-Test (`MapRealismAuditTests`):** Prüft über alle begehbaren Gebäude, dass **0** Props/Loot-Kisten in einer Tür-/Treppen-Freihaltezone liegen.
 
 ---
 
