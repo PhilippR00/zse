@@ -98,6 +98,7 @@ public static class WorldCompilerEditor
     {
         AssetDatabase.Refresh();
         ConfigureV3TextureImporters();
+        ConfigureUrpRendererAndQualitySettings();
         Dictionary<string, Material> mats = LoadAndEnsureMaterials();
 
         if (!File.Exists(worldMasterRelPath))
@@ -242,6 +243,12 @@ public static class WorldCompilerEditor
         // 5c. 8 GB VRAM & Draw-Call Optimization Pass: distance-culling LODGroups + shadow discipline on foliage & micro-clutter
         ApplyDistanceCullingAndShadowDiscipline(dressingRoot.transform);
 
+        // 5d. Pipeline v3 (AP 3): Dry Street & Decay URP Decals (crosswalks, road lines, manholes, cracks, dry autumn leaves, car oil drips, stencils)
+        int decalCount = PopulateWorldDecals(dressingRoot.transform, world, terrain, roadPolylines, mats, worldSeed);
+
+        // 5e. Pipeline v3 (AP 3): Baked Global + Local Box-Projected Reflection Probes & Local POI Interior Volumes
+        int probeCount = PopulateReflectionProbesAndInteriorVolumes(envRoot.transform, world, terrain, sectorDirRel, sectorId);
+
         // 6. Native ZSE Extraction Zones (Quiet & Loud)
         Light quietExfilLight = null;
         Light loudExfilLight = null;
@@ -272,7 +279,7 @@ public static class WorldCompilerEditor
             EnsureSceneInBuildSettings(targetScenePath);
         }
 
-        return $"WorldCompilerEditor OK ({sectorId}): {worldSize:0}x{worldSize:0}m Terrain + {totalBuildings} walkable buildings ({totalModules} modules, {totalLootCrates} loot crates) + {dressingCount} set-dressing props + {exfilCount} exfils + {patrolCount} street patrols + {raiderCount} raiders + NavMesh (0.08m) compiled into {targetScenePath}.";
+        return $"WorldCompilerEditor OK ({sectorId}): {worldSize:0}x{worldSize:0}m Terrain + {totalBuildings} walkable buildings ({totalModules} modules, {totalLootCrates} loot crates) + {dressingCount} set-dressing props + {decalCount} decals + {probeCount} probes + {exfilCount} exfils + {patrolCount} street patrols + {raiderCount} raiders + NavMesh (0.08m) compiled into {targetScenePath}.";
     }
 
     public static string CaptureSector01Showcase()
@@ -456,14 +463,29 @@ public static class WorldCompilerEditor
         if (sunGo == null)
         {
             sunGo = new GameObject("SunLight");
-            sunGo.transform.rotation = Quaternion.Euler(32f, 224f, 0f);
-            Light sun = sunGo.AddComponent<Light>();
-            sun.type = LightType.Directional;
-            sun.color = new Color(1.0f, 0.92f, 0.82f);
-            sun.intensity = 2.15f;
-            sun.shadows = LightShadows.Soft;
+            sunGo.AddComponent<Light>();
             sunGo.AddComponent<UniversalAdditionalLightData>();
         }
+        sunGo.transform.rotation = Quaternion.Euler(28f, 224f, 0f);
+        Light sun = sunGo.GetComponent<Light>();
+        if (sun != null)
+        {
+            sun.type = LightType.Directional;
+            sun.color = ZseArtPalette.AutumnSunWarm;
+            sun.intensity = 2.32f;
+            sun.shadows = LightShadows.Soft;
+            sun.shadowStrength = 0.70f;
+        }
+        RenderSettings.ambientMode = AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = ZseArtPalette.AutumnSkyAmbient;
+        RenderSettings.ambientEquatorColor = ZseArtPalette.AutumnEquatorAmbient;
+        RenderSettings.ambientGroundColor = ZseArtPalette.AutumnGroundAmbient;
+        RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+        RenderSettings.reflectionIntensity = 1.0f;
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogColor = ZseArtPalette.AutumnFogMist;
+        RenderSettings.fogDensity = 0.0048f;
 
         // 2. Global Volume
         GameObject volGo = GameObject.Find("GlobalVolume");
@@ -4142,7 +4164,7 @@ public static class WorldCompilerEditor
                 if (!ti.mipmapEnabled) { ti.mipmapEnabled = true; dirty = true; }
                 if (!ti.streamingMipmaps) { ti.streamingMipmaps = true; dirty = true; }
 
-                int targetMax = isAtlas ? (isLinearAux ? 1024 : 2048) : (isLinearAux ? 512 : 1024);
+                int targetMax = isAtlas ? ((isLinearAux || isNormal) ? 1024 : 2048) : (isLinearAux ? 512 : 1024);
                 if (fileName.StartsWith("T_WindowGlass_", StringComparison.Ordinal)) targetMax = 512;
                 if (ti.maxTextureSize != targetMax) { ti.maxTextureSize = targetMax; dirty = true; }
 
@@ -4207,18 +4229,22 @@ public static class WorldCompilerEditor
         }
 
         // WorldGen Pipeline v3 dedicated PBR materials (dry late-autumn palette, GPU instanced, zero material misassignment!)
-        // Facades (6 new sets)
-        EnsurePbrMaterial(dict, "Mat_Plaster_WarmSand", "T_Plaster_WarmSand", Color.white, 0.16f, 0.0f);
-        EnsurePbrMaterial(dict, "Mat_Plaster_MutedSage", "T_Plaster_MutedSage", Color.white, 0.16f, 0.0f);
-        EnsurePbrMaterial(dict, "Mat_Plaster_OldTownCream", "T_Plaster_OldTownCream", Color.white, 0.16f, 0.0f);
-        EnsurePbrMaterial(dict, "Mat_Clinker_DarkBrown", "T_Clinker_DarkBrown", Color.white, 0.20f, 0.0f);
-        EnsurePbrMaterial(dict, "Mat_HalfTimber_Altstadt", "T_HalfTimber_Altstadt", Color.white, 0.18f, 0.0f);
-        EnsurePbrMaterial(dict, "Mat_CorrugatedMetal", "T_CorrugatedMetal", Color.white, 0.42f, 0.55f);
+        // Facades & Masonry (upgraded to ZSE/EnvironmentPBR: world-space macro-grunge, dry plinth dirt/moss & close-range detail normal!)
+        EnsureEnvPbrMaterial(dict, "Mat_Plaster", "T_Plaster", Color.white, 0.14f, 0.0f, usePlinth: true, macroVar: 0.16f, dirtStrength: 0.44f, mossStrength: 0.20f);
+        EnsureEnvPbrMaterial(dict, "Mat_ClinkerBrick", "T_ClinkerBrick", Color.white, 0.16f, 0.0f, usePlinth: true, macroVar: 0.14f, dirtStrength: 0.42f, mossStrength: 0.18f);
+        EnsureEnvPbrMaterial(dict, "Mat_Concrete", "T_Concrete", Color.white, 0.14f, 0.0f, usePlinth: true, macroVar: 0.15f, dirtStrength: 0.34f, mossStrength: 0.16f);
+        EnsureEnvPbrMaterial(dict, "Mat_Plaster_WarmSand", "T_Plaster_WarmSand", Color.white, 0.14f, 0.0f, usePlinth: true, macroVar: 0.16f, dirtStrength: 0.45f, mossStrength: 0.20f);
+        EnsureEnvPbrMaterial(dict, "Mat_Plaster_MutedSage", "T_Plaster_MutedSage", Color.white, 0.14f, 0.0f, usePlinth: true, macroVar: 0.16f, dirtStrength: 0.45f, mossStrength: 0.20f);
+        EnsureEnvPbrMaterial(dict, "Mat_Plaster_OldTownCream", "T_Plaster_OldTownCream", Color.white, 0.14f, 0.0f, usePlinth: true, macroVar: 0.16f, dirtStrength: 0.46f, mossStrength: 0.22f);
+        EnsureEnvPbrMaterial(dict, "Mat_Clinker_DarkBrown", "T_Clinker_DarkBrown", Color.white, 0.16f, 0.0f, usePlinth: true, macroVar: 0.14f, dirtStrength: 0.42f, mossStrength: 0.18f);
+        EnsureEnvPbrMaterial(dict, "Mat_HalfTimber_Altstadt", "T_HalfTimber_Altstadt", Color.white, 0.15f, 0.0f, usePlinth: true, macroVar: 0.14f, dirtStrength: 0.40f, mossStrength: 0.18f);
+        EnsureEnvPbrMaterial(dict, "Mat_CorrugatedMetal", "T_CorrugatedMetal", Color.white, 0.36f, 0.55f, usePlinth: true, macroVar: 0.14f, dirtStrength: 0.35f, mossStrength: 0.10f);
 
-        // Roofs (3 new sets)
-        EnsurePbrMaterial(dict, "Mat_RoofTiles_Terracotta", "T_RoofTiles_Terracotta", Color.white, 0.20f, 0.0f);
-        EnsurePbrMaterial(dict, "Mat_RoofTiles_WeatheredBrown", "T_RoofTiles_WeatheredBrown", Color.white, 0.20f, 0.0f);
-        EnsurePbrMaterial(dict, "Mat_Roof_BitumenFlat", "T_Roof_BitumenFlat", Color.white, 0.16f, 0.0f);
+        // Roofs (ZSE/EnvironmentPBR macro-grunge breakup, no ground plinth!)
+        EnsureEnvPbrMaterial(dict, "Mat_RoofSlate", "T_RoofSlate", Color.white, 0.16f, 0.0f, usePlinth: false, macroVar: 0.14f, dirtStrength: 0.0f, mossStrength: 0.0f);
+        EnsureEnvPbrMaterial(dict, "Mat_RoofTiles_Terracotta", "T_RoofTiles_Terracotta", Color.white, 0.16f, 0.0f, usePlinth: false, macroVar: 0.16f, dirtStrength: 0.0f, mossStrength: 0.0f);
+        EnsureEnvPbrMaterial(dict, "Mat_RoofTiles_WeatheredBrown", "T_RoofTiles_WeatheredBrown", Color.white, 0.16f, 0.0f, usePlinth: false, macroVar: 0.16f, dirtStrength: 0.0f, mossStrength: 0.0f);
+        EnsureEnvPbrMaterial(dict, "Mat_Roof_BitumenFlat", "T_Roof_BitumenFlat", Color.white, 0.12f, 0.0f, usePlinth: false, macroVar: 0.18f, dirtStrength: 0.0f, mossStrength: 0.0f);
 
         // Tree Barks (3 new sets; also upgrade Mat_BirchBark so zero plaster on trunks!)
         EnsurePbrMaterial(dict, "Mat_Bark_OakDark", "T_Bark_OakDark", Color.white, 0.14f, 0.0f);
@@ -4227,28 +4253,28 @@ public static class WorldCompilerEditor
         EnsurePbrMaterial(dict, "Mat_Bark_Pine", "T_Bark_Pine", Color.white, 0.14f, 0.0f);
 
         // Ground, Pavers & Soil
-        EnsurePbrMaterial(dict, "Mat_DrivewayPavers", "T_DrivewayPavers", Color.white, 0.16f, 0.0f);
-        EnsurePbrMaterial(dict, "Mat_Cobblestone", "T_Terrain_Cobblestone", Color.white, 0.18f, 0.0f);
+        EnsureEnvPbrMaterial(dict, "Mat_DrivewayPavers", "T_DrivewayPavers", Color.white, 0.14f, 0.0f, usePlinth: false, macroVar: 0.14f, dirtStrength: 0.0f, mossStrength: 0.0f);
+        EnsureEnvPbrMaterial(dict, "Mat_Cobblestone", "T_Terrain_Cobblestone", Color.white, 0.15f, 0.0f, usePlinth: false, macroVar: 0.14f, dirtStrength: 0.0f, mossStrength: 0.0f);
         EnsurePbrMaterial(dict, "Mat_SoilDark", "T_Terrain_ForestFloor", new Color(0.75f, 0.72f, 0.68f), 0.10f, 0.0f);
 
-        // Interiors (room-specific walls, floors, painted doors)
-        EnsurePbrMaterial(dict, "Mat_Interior_WallPlaster", "T_Interior_WallPlaster", Color.white, 0.18f, 0.0f);
-        EnsurePbrMaterial(dict, "Mat_Interior_WallSage", "T_Interior_WallPlaster", new Color(0.84f, 0.90f, 0.85f), 0.18f, 0.0f);
-        EnsurePbrMaterial(dict, "Mat_Interior_WallWarm", "T_Interior_WallPlaster", new Color(0.95f, 0.92f, 0.85f), 0.18f, 0.0f);
-        EnsurePbrMaterial(dict, "Mat_Interior_FloorTile", "T_Interior_FloorTile", Color.white, 0.34f, 0.0f);
-        EnsurePbrMaterial(dict, "Mat_Interior_WoodFloor", "T_Interior_WoodFloor", Color.white, 0.26f, 0.0f);
+        // Interiors (room-specific walls, floors, painted doors — subtle macro breakup, no exterior plinth dirt)
+        EnsureEnvPbrMaterial(dict, "Mat_Interior_WallPlaster", "T_Interior_WallPlaster", Color.white, 0.16f, 0.0f, usePlinth: false, macroVar: 0.09f, dirtStrength: 0.0f, mossStrength: 0.0f);
+        EnsureEnvPbrMaterial(dict, "Mat_Interior_WallSage", "T_Interior_WallPlaster", new Color(0.84f, 0.90f, 0.85f), 0.16f, 0.0f, usePlinth: false, macroVar: 0.09f, dirtStrength: 0.0f, mossStrength: 0.0f);
+        EnsureEnvPbrMaterial(dict, "Mat_Interior_WallWarm", "T_Interior_WallPlaster", new Color(0.95f, 0.92f, 0.85f), 0.16f, 0.0f, usePlinth: false, macroVar: 0.09f, dirtStrength: 0.0f, mossStrength: 0.0f);
+        EnsureEnvPbrMaterial(dict, "Mat_Interior_FloorTile", "T_Interior_FloorTile", Color.white, 0.30f, 0.0f, usePlinth: false, macroVar: 0.08f, dirtStrength: 0.0f, mossStrength: 0.0f);
+        EnsureEnvPbrMaterial(dict, "Mat_Interior_WoodFloor", "T_Interior_WoodFloor", Color.white, 0.24f, 0.0f, usePlinth: false, macroVar: 0.10f, dirtStrength: 0.0f, mossStrength: 0.0f);
         EnsurePbrMaterial(dict, "Mat_Wood_PaintedDoor", "T_Wood_PaintedDoor", Color.white, 0.32f, 0.0f);
 
-        // Reflective Suburban Window Glass (replaces flat matte black rectangles!)
-        EnsurePbrMaterial(dict, "Mat_WindowDark", "T_WindowGlass_Suburb", new Color(0.88f, 0.93f, 0.98f), 0.86f, 0.10f);
+        // Reflective Suburban Window Glass (replaces flat matte black rectangles — subtle sky/street reflection!)
+        EnsurePbrMaterial(dict, "Mat_WindowDark", "T_WindowGlass_Suburb", new Color(0.86f, 0.92f, 0.98f), 0.90f, 0.30f);
 
         // Vehicles (metallic paint + dry road dust — zero flat untextured toy paint!)
-        EnsurePbrMaterial(dict, "Mat_CarBody", "T_CarPaint_Detail", new Color(0.42f, 0.46f, 0.50f), 0.68f, 0.45f);
-        EnsurePbrMaterial(dict, "Mat_CarBodySilver", "T_CarPaint_Detail", new Color(0.74f, 0.77f, 0.80f), 0.74f, 0.55f);
-        EnsurePbrMaterial(dict, "Mat_CarBodyOlive", "T_CarPaint_Detail", new Color(0.42f, 0.49f, 0.38f), 0.66f, 0.40f);
-        EnsurePbrMaterial(dict, "Mat_CarBodyWhite", "T_CarPaint_Detail", new Color(0.88f, 0.87f, 0.83f), 0.64f, 0.25f);
-        EnsurePbrMaterial(dict, "Mat_CarBodyBurgundy", "T_CarPaint_Detail", new Color(0.54f, 0.24f, 0.24f), 0.70f, 0.48f);
-        EnsurePbrMaterial(dict, "Mat_CarBodySlateBlue", "T_CarPaint_Detail", new Color(0.32f, 0.42f, 0.52f), 0.70f, 0.48f);
+        EnsurePbrMaterial(dict, "Mat_CarBody", "T_CarPaint_Detail", new Color(0.42f, 0.46f, 0.50f), 0.70f, 0.48f);
+        EnsurePbrMaterial(dict, "Mat_CarBodySilver", "T_CarPaint_Detail", new Color(0.74f, 0.77f, 0.80f), 0.76f, 0.58f);
+        EnsurePbrMaterial(dict, "Mat_CarBodyOlive", "T_CarPaint_Detail", new Color(0.42f, 0.49f, 0.38f), 0.68f, 0.42f);
+        EnsurePbrMaterial(dict, "Mat_CarBodyWhite", "T_CarPaint_Detail", new Color(0.88f, 0.87f, 0.83f), 0.66f, 0.28f);
+        EnsurePbrMaterial(dict, "Mat_CarBodyBurgundy", "T_CarPaint_Detail", new Color(0.54f, 0.24f, 0.24f), 0.72f, 0.50f);
+        EnsurePbrMaterial(dict, "Mat_CarBodySlateBlue", "T_CarPaint_Detail", new Color(0.32f, 0.42f, 0.52f), 0.72f, 0.50f);
 
         // Pipeline v3 Alpha-Cutout Foliage & GroundCover materials (ZSE/FoliageWind shader + 2K cutout atlases!)
         EnsureFoliageWindMaterial(dict, "Mat_Foliage_Oak", "T_Foliage_AutumnBranchAtlas", new Color(1.00f, 0.95f, 0.90f), 0.42f, 0.12f, 0.48f, new Color(0.95f, 0.68f, 0.30f), 0.075f, 0.032f, 0.0f, Color.black);
@@ -4260,12 +4286,572 @@ public static class WorldCompilerEditor
         EnsureFoliageWindMaterial(dict, "Mat_GrassTuft", "T_GroundCover_Atlas", new Color(0.88f, 0.90f, 0.78f), 0.36f, 0.06f, 0.36f, new Color(0.84f, 0.76f, 0.44f), 0.065f, 0.025f, 0.55f, new Color(0.28f, 0.31f, 0.19f));
         EnsureFoliageWindMaterial(dict, "Mat_WeedRust", "T_GroundCover_Atlas", new Color(0.94f, 0.88f, 0.80f), 0.38f, 0.06f, 0.32f, new Color(0.90f, 0.62f, 0.32f), 0.055f, 0.022f, 0.45f, new Color(0.27f, 0.24f, 0.17f));
 
+        // Pipeline v3 Dry Street & Decay URP Decal Atlas material
+        EnsureDecalMaterial(dict, "Mat_Decal_StreetAndDecay", "T_Decal_StreetAndDecay_Atlas");
+
         // Legacy v2 Foliage & Prop materials kept for remaining non-v3 props
         EnsureV2Material(dict, "Mat_AutumnFoliageGold", new Color(0.76f, 0.56f, 0.19f), 0.14f, 0.0f, doubleSided: false, diffuseTexPath: null, normalTexPath: null);
-        EnsureV2Material(dict, "Mat_CurbGranite", new Color(0.76f, 0.77f, 0.74f), 0.16f, 0.0f, doubleSided: false, diffuseTexPath: $"{TexRoot}/T_Concrete_Albedo.png", normalTexPath: $"{TexRoot}/T_Concrete_Normal.png");
+        EnsureEnvPbrMaterial(dict, "Mat_CurbGranite", "T_Concrete", new Color(0.76f, 0.77f, 0.74f), 0.14f, 0.0f, usePlinth: false, macroVar: 0.14f, dirtStrength: 0.0f, mossStrength: 0.0f);
         EnsureV2Material(dict, "Mat_ContainerRust", new Color(0.24f, 0.35f, 0.37f), 0.28f, 0.35f, doubleSided: false, diffuseTexPath: $"{TexRoot}/T_CorrugatedMetal_Albedo.png", normalTexPath: $"{TexRoot}/T_CorrugatedMetal_Normal.png");
 
         return dict;
+    }
+
+    private static void ConfigureUrpRendererAndQualitySettings()
+    {
+        // 1. PC_Renderer.asset: Enable DecalRendererFeature (DBuffer) + refine SSAO contact shadows
+        string rendererPath = "Assets/Settings/PC_Renderer.asset";
+        ScriptableRendererData rendererData = AssetDatabase.LoadAssetAtPath<ScriptableRendererData>(rendererPath);
+        if (rendererData != null)
+        {
+            bool hasDecals = false;
+            for (int i = 0; i < rendererData.rendererFeatures.Count; i++)
+            {
+                ScriptableRendererFeature feat = rendererData.rendererFeatures[i];
+                if (feat == null) continue;
+                string typeName = feat.GetType().Name;
+                if (typeName == "DecalRendererFeature")
+                {
+                    hasDecals = true;
+                    ConfigureDecalFeatureSerialized(feat);
+                }
+                else if (typeName == "ScreenSpaceAmbientOcclusion")
+                {
+                    var so = new SerializedObject(feat);
+                    SerializedProperty settings = so.FindProperty("m_Settings");
+                    if (settings != null)
+                    {
+                        SetPropFloat(settings, "Intensity", 0.56f);
+                        SetPropFloat(settings, "Radius", 0.38f);
+                        SetPropFloat(settings, "DirectLightingStrength", 0.30f);
+                        SetPropBool(settings, "Downsample", false);
+                        SetPropInt(settings, "Samples", 2);
+                    }
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(feat);
+                }
+            }
+
+            if (!hasDecals)
+            {
+                Type decalFeatType = typeof(UniversalRenderPipeline).Assembly.GetType("UnityEngine.Rendering.Universal.DecalRendererFeature");
+                if (decalFeatType != null)
+                {
+                    var decalFeat = ScriptableObject.CreateInstance(decalFeatType) as ScriptableRendererFeature;
+                    if (decalFeat != null)
+                    {
+                        decalFeat.name = "DecalRendererFeature";
+                        AssetDatabase.AddObjectToAsset(decalFeat, rendererData);
+                        ConfigureDecalFeatureSerialized(decalFeat);
+                        var rso = new SerializedObject(rendererData);
+                        SerializedProperty featsProp = rso.FindProperty("m_RendererFeatures");
+                        int idx = featsProp.arraySize;
+                        featsProp.InsertArrayElementAtIndex(idx);
+                        featsProp.GetArrayElementAtIndex(idx).objectReferenceValue = decalFeat;
+                        SerializedProperty mapProp = rso.FindProperty("m_RendererFeatureMap");
+                        if (mapProp != null && mapProp.isArray)
+                        {
+                            mapProp.InsertArrayElementAtIndex(mapProp.arraySize);
+                            mapProp.GetArrayElementAtIndex(mapProp.arraySize - 1).longValue = unchecked((long)GlobalObjectId.GetGlobalObjectIdSlow(decalFeat).targetObjectId);
+                        }
+                        rso.ApplyModifiedPropertiesWithoutUndo();
+                    }
+                }
+            }
+
+            rendererData.SetDirty();
+            EditorUtility.SetDirty(rendererData);
+        }
+
+        // 2. PC_RPAsset.asset: Tighten near shadow cascades for crisp first-person contact shadows + 2x MSAA
+        string rpPath = "Assets/Settings/PC_RPAsset.asset";
+        UniversalRenderPipelineAsset rpAsset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(rpPath);
+        if (rpAsset != null)
+        {
+            var so = new SerializedObject(rpAsset);
+            SetPropFloat(so, "m_ShadowDistance", 110f);
+            SerializedProperty casc4 = so.FindProperty("m_Cascade4Split");
+            if (casc4 != null) casc4.vector3Value = new Vector3(0.075f, 0.20f, 0.46f);
+            SetPropInt(so, "m_MSAA", 2);
+            SetPropInt(so, "m_ReflectionProbeBlending", 1);
+            SetPropInt(so, "m_ReflectionProbeBoxProjection", 1);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(rpAsset);
+        }
+
+        AssetDatabase.SaveAssets();
+    }
+
+    private static void ConfigureDecalFeatureSerialized(ScriptableRendererFeature decalFeat)
+    {
+        var so = new SerializedObject(decalFeat);
+        SetPropBool(so, "m_Active", true);
+        SerializedProperty settings = so.FindProperty("m_Settings");
+        if (settings != null)
+        {
+            // 0=Automatic, 1=DBuffer, 2=ScreenSpace -> DBuffer blends Albedo+Normal cleanly on Terrain & EnvironmentPBR
+            SetPropEnum(settings, "technique", 1);
+            SetPropFloat(settings, "maxDrawDistance", 68f);
+            SetPropBool(settings, "useRenderingLayers", false);
+            SerializedProperty db = settings.FindPropertyRelative("dBufferSettings");
+            if (db != null)
+            {
+                // 0=Albedo, 1=AlbedoNormal, 2=AlbedoNormalMAOS -> AlbedoNormal keeps strictly dry matte surface!
+                SetPropEnum(db, "surfaceData", 1);
+            }
+        }
+        so.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(decalFeat);
+    }
+
+    private static void SetPropFloat(SerializedObject so, string name, float val)
+    {
+        SerializedProperty p = so.FindProperty(name);
+        if (p != null) p.floatValue = val;
+    }
+
+    private static void SetPropFloat(SerializedProperty parent, string name, float val)
+    {
+        SerializedProperty p = parent.FindPropertyRelative(name);
+        if (p != null) p.floatValue = val;
+    }
+
+    private static void SetPropInt(SerializedObject so, string name, int val)
+    {
+        SerializedProperty p = so.FindProperty(name);
+        if (p != null) p.intValue = val;
+    }
+
+    private static void SetPropInt(SerializedProperty parent, string name, int val)
+    {
+        SerializedProperty p = parent.FindPropertyRelative(name);
+        if (p != null) p.intValue = val;
+    }
+
+    private static void SetPropBool(SerializedObject so, string name, bool val)
+    {
+        SerializedProperty p = so.FindProperty(name);
+        if (p != null) p.boolValue = val;
+    }
+
+    private static void SetPropBool(SerializedProperty parent, string name, bool val)
+    {
+        SerializedProperty p = parent.FindPropertyRelative(name);
+        if (p != null) p.boolValue = val;
+    }
+
+    private static void SetPropEnum(SerializedProperty parent, string name, int idx)
+    {
+        SerializedProperty p = parent.FindPropertyRelative(name);
+        if (p != null) p.enumValueIndex = idx;
+    }
+
+    private static void EnsureEnvPbrMaterial(
+        Dictionary<string, Material> dict,
+        string matName,
+        string texPrefix,
+        Color baseColor,
+        float smoothness,
+        float metallic,
+        bool usePlinth,
+        float macroVar,
+        float dirtStrength,
+        float mossStrength)
+    {
+        Shader envShader = Shader.Find("ZSE/EnvironmentPBR");
+        if (envShader == null) envShader = Shader.Find("Universal Render Pipeline/Lit");
+
+        if (!dict.TryGetValue(matName, out Material mat) || mat == null)
+        {
+            mat = new Material(envShader) { name = matName, enableInstancing = true };
+            AssetDatabase.CreateAsset(mat, $"{MatRoot}/{matName}.mat");
+            dict[matName] = mat;
+        }
+        else
+        {
+            if (mat.shader != envShader) mat.shader = envShader;
+            mat.enableInstancing = true;
+        }
+
+        mat.SetColor("_BaseColor", baseColor);
+        mat.SetFloat("_Smoothness", smoothness);
+        mat.SetFloat("_Metallic", metallic);
+
+        Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/{texPrefix}_Albedo.png");
+        if (albedo != null) mat.SetTexture("_BaseMap", albedo);
+
+        Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/{texPrefix}_Normal.png");
+        if (normal != null)
+        {
+            mat.SetTexture("_BumpMap", normal);
+            mat.SetFloat("_BumpScale", 1.0f);
+            mat.EnableKeyword("_NORMALMAP");
+        }
+
+        Texture2D ms = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/{texPrefix}_MetallicSmoothness.png");
+        if (ms != null)
+        {
+            mat.SetTexture("_MetallicGlossMap", ms);
+            mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+        }
+
+        Texture2D ao = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/{texPrefix}_AO.png");
+        if (ao != null)
+        {
+            mat.SetTexture("_OcclusionMap", ao);
+            mat.SetFloat("_OcclusionStrength", 0.72f);
+        }
+
+        // Dry late-autumn shader properties (macro breakup, dry plinth dirt/moss, close-range detail normal)
+        if (mat.HasProperty("_MacroNoiseScale")) mat.SetFloat("_MacroNoiseScale", 0.085f);
+        if (mat.HasProperty("_MacroVariation")) mat.SetFloat("_MacroVariation", macroVar);
+        if (mat.HasProperty("_MicroRoughnessVar")) mat.SetFloat("_MicroRoughnessVar", 0.07f);
+        if (mat.HasProperty("_UseObjectYPlinth")) mat.SetFloat("_UseObjectYPlinth", usePlinth ? 1.0f : 0.0f);
+        if (mat.HasProperty("_GroundDirtHeight")) mat.SetFloat("_GroundDirtHeight", 0.85f);
+        if (mat.HasProperty("_GroundDirtStrength")) mat.SetFloat("_GroundDirtStrength", dirtStrength);
+        if (mat.HasProperty("_GroundDirtColor")) mat.SetColor("_GroundDirtColor", new Color(0.28f, 0.26f, 0.22f, 1f));
+        if (mat.HasProperty("_DryMossStrength")) mat.SetFloat("_DryMossStrength", mossStrength);
+        if (mat.HasProperty("_DryMossColor")) mat.SetColor("_DryMossColor", new Color(0.24f, 0.29f, 0.20f, 1f));
+
+        Texture2D detNorm = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/T_Plaster_Normal.png");
+        if (detNorm != null && mat.HasProperty("_DetailBumpMap"))
+        {
+            mat.SetTexture("_DetailBumpMap", detNorm);
+            mat.SetFloat("_DetailTiling", 4.5f);
+            mat.SetFloat("_DetailBumpScale", 0.22f);
+        }
+
+        EditorUtility.SetDirty(mat);
+    }
+
+    private static void EnsureDecalMaterial(Dictionary<string, Material> dict, string matName, string atlasPrefix)
+    {
+        Shader decalShader = Shader.Find("Shader Graphs/Decal") ?? Shader.Find("Universal Render Pipeline/Decal");
+        if (decalShader == null) return;
+
+        if (!dict.TryGetValue(matName, out Material mat) || mat == null)
+        {
+            mat = new Material(decalShader) { name = matName, enableInstancing = true };
+            AssetDatabase.CreateAsset(mat, $"{MatRoot}/{matName}.mat");
+            dict[matName] = mat;
+        }
+        else
+        {
+            if (mat.shader != decalShader) mat.shader = decalShader;
+            mat.enableInstancing = true;
+        }
+
+        Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/{atlasPrefix}_Albedo.png");
+        Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/{atlasPrefix}_Normal.png");
+        if (albedo != null && mat.HasProperty("Base_Map")) mat.SetTexture("Base_Map", albedo);
+        if (normal != null && mat.HasProperty("Normal_Map")) mat.SetTexture("Normal_Map", normal);
+        if (mat.HasProperty("Normal_Blend")) mat.SetFloat("Normal_Blend", 0.55f);
+        EditorUtility.SetDirty(mat);
+    }
+
+    private static int PopulateWorldDecals(
+        Transform dressingRoot,
+        Dictionary<string, object> world,
+        Terrain terrain,
+        List<(string kind, float width, List<Vector2> pts)> roads,
+        Dictionary<string, Material> mats,
+        int seed)
+    {
+        if (!mats.TryGetValue("Mat_Decal_StreetAndDecay", out Material decalMat) || decalMat == null) return 0;
+
+        Transform decalRoot = CreateChild(dressingRoot, "Decals").transform;
+        var rng = new System.Random(seed ^ 0xDEC415);
+        int count = 0;
+
+        // 4x2 atlas tile helper: row 0 = top (v: 0.5..1.0), row 1 = bottom (v: 0.0..0.5)
+        void SpawnDecal(string name, Vector3 worldPos, float yawDeg, Vector3 size, int col, int row, float fade = 0.88f, float drawDist = 64f)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(decalRoot, false);
+            go.transform.position = worldPos + new Vector3(0f, 0.35f, 0f);
+            go.transform.rotation = Quaternion.Euler(90f, yawDeg, 0f);
+            DecalProjector dp = go.AddComponent<DecalProjector>();
+            dp.material = decalMat;
+            dp.size = size;
+            dp.uvScale = new Vector2(0.242f, 0.484f);
+            dp.uvBias = new Vector2(col * 0.25f + 0.004f, (1 - row) * 0.50f + 0.008f);
+            dp.fadeFactor = fade;
+            dp.drawDistance = drawDist;
+            dp.fadeScale = 0.85f;
+            count++;
+        }
+
+        // 1. Roads: crosswalks near intersections, dashed centerlines, manhole covers, asphalt cracks & curb dry autumn leaves
+        for (int ri = 0; ri < roads.Count; ri++)
+        {
+            var rd = roads[ri];
+            if (rd.kind != "main_road" && rd.kind != "side_street") continue;
+            bool isMain = rd.kind == "main_road";
+
+            for (int si = 0; si < rd.pts.Count - 1; si++)
+            {
+                Vector2 a = rd.pts[si];
+                Vector2 b = rd.pts[si + 1];
+                float len = Vector2.Distance(a, b);
+                if (len < 12f) continue;
+                Vector2 dir = (b - a) / len;
+                Vector2 right = new Vector2(dir.y, -dir.x);
+                float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
+
+                // Crosswalk near main road node junctions (offset 9.5m from junction; stripes parallel to lane!)
+                if (isMain && len > 28f)
+                {
+                    foreach (float tDist in new[] { 9.5f, len - 9.5f })
+                    {
+                        Vector2 p = a + dir * tDist;
+                        float py = terrain.SampleHeight(new Vector3(p.x, 0f, p.y));
+                        SpawnDecal($"Decal_Crosswalk_{count}", new Vector3(p.x, py, p.y), yaw + 90f, new Vector3(3.2f, rd.width * 0.84f, 0.8f), col: 1, row: 0, fade: 0.84f, drawDist: 66f);
+                    }
+                }
+
+                // Dashed German road centerlines on main roads
+                if (isMain)
+                {
+                    for (float d = 18f; d < len - 18f; d += 12.5f)
+                    {
+                        Vector2 p = a + dir * d;
+                        float py = terrain.SampleHeight(new Vector3(p.x, 0f, p.y));
+                        SpawnDecal($"Decal_RoadLine_{count}", new Vector3(p.x, py, p.y), yaw + 90f, new Vector3(3.4f, 0.34f, 1.2f), col: 2, row: 0, fade: 0.80f, drawDist: 62f);
+                    }
+                }
+
+                // Manhole covers (Kanaldeckel) spaced realistically along carriageway
+                for (float d = 16f + (ri % 3) * 6f; d < len - 14f; d += 36f)
+                {
+                    float sideOff = (rng.NextDouble() < 0.5 ? -1f : 1f) * (rd.width * 0.22f);
+                    Vector2 p = a + dir * d + right * sideOff;
+                    float py = terrain.SampleHeight(new Vector3(p.x, 0f, p.y));
+                    SpawnDecal($"Decal_Manhole_{count}", new Vector3(p.x, py, p.y), (float)(rng.NextDouble() * 360.0), new Vector3(0.95f, 0.95f, 1.0f), col: 3, row: 0, fade: 0.94f, drawDist: 48f);
+                }
+
+                // Dry asphalt cracks & tar patches breaking up tiling
+                for (float d = 10f; d < len - 10f; d += 21f)
+                {
+                    float sideOff = (float)(rng.NextDouble() * 2.0 - 1.0) * (rd.width * 0.34f);
+                    Vector2 p = a + dir * d + right * sideOff;
+                    float py = terrain.SampleHeight(new Vector3(p.x, 0f, p.y));
+                    float sc = 2.8f + (float)(rng.NextDouble() * 2.4);
+                    SpawnDecal($"Decal_Crack_{count}", new Vector3(p.x, py, p.y), (float)(rng.NextDouble() * 360.0), new Vector3(sc, sc, 1.2f), col: 0, row: 0, fade: 0.82f, drawDist: 52f);
+                }
+
+                // Dry autumn fallen leaf drifts swept naturally inside road gutters (clear of vertical 3D curb face!)
+                for (float d = 8f; d < len - 8f; d += 14.5f)
+                {
+                    float sideSign = (rng.NextDouble() < 0.5 ? -1f : 1f);
+                    Vector2 p = a + dir * d + right * (sideSign * (rd.width * 0.5f - 1.25f));
+                    float py = terrain.SampleHeight(new Vector3(p.x, 0f, p.y));
+                    float lw = 1.9f + (float)(rng.NextDouble() * 1.2);
+                    float ld = 1.15f + (float)(rng.NextDouble() * 0.65);
+                    SpawnDecal($"Decal_DryLeaves_{count}", new Vector3(p.x, py, p.y), yaw + (float)(rng.NextDouble() * 26.0 - 13.0), new Vector3(lw, ld, 0.48f), col: 0, row: 1, fade: 0.92f, drawDist: 54f);
+                }
+            }
+        }
+
+        // 2. Dry oil / soot stains centered underneath every parked vehicle!
+        Transform streetsNode = dressingRoot.Find("StreetsAndVehicles");
+        Transform parcelsNode = dressingRoot.Find("Parcels");
+        foreach (Transform container in new[] { streetsNode, parcelsNode })
+        {
+            if (container == null) continue;
+            foreach (Transform child in container)
+            {
+                string n = child.name;
+                if (n.StartsWith("DrivewayCar_", StringComparison.Ordinal) ||
+                    n.StartsWith("CurbParkedCar_", StringComparison.Ordinal) ||
+                    n.StartsWith("LotVehicle_", StringComparison.Ordinal))
+                {
+                    Vector3 pos = child.position;
+                    float py = terrain.SampleHeight(new Vector3(pos.x, 0f, pos.z));
+                    SpawnDecal($"Decal_OilSoot_{count}", new Vector3(pos.x, py, pos.z), child.eulerAngles.y + (float)(rng.NextDouble() * 30.0 - 15.0), new Vector3(1.85f, 2.35f, 1.1f), col: 1, row: 1, fade: 0.72f, drawDist: 44f);
+                }
+            }
+        }
+
+        // 3. Faded Quarantine hazard stencils & dry moss near Main POI forecourts
+        if (world.TryGetValue("pois", out object poisObj) && poisObj is List<object> poisList)
+        {
+            foreach (object po in poisList)
+            {
+                var p = (Dictionary<string, object>)po;
+                if (!string.Equals(Str(p["tier"]), "main", StringComparison.OrdinalIgnoreCase)) continue;
+                var c = (List<object>)p["center"];
+                var fp = (List<object>)p["footprintMeters"];
+                float px = Num(c[0]) - Num(fp[0]) * 0.5f - 2.4f;
+                float pz = Num(c[1]);
+                float py = terrain.SampleHeight(new Vector3(px, 0f, pz));
+                SpawnDecal($"Decal_QuarantineStencil_{count}", new Vector3(px, py, pz), 90f, new Vector3(2.8f, 2.2f, 1.2f), col: 3, row: 1, fade: 0.82f, drawDist: 58f);
+
+                // Dry moss weathering near back corner
+                float mx = Num(c[0]) + Num(fp[0]) * 0.5f + 0.6f;
+                float mz = Num(c[1]) + Num(fp[1]) * 0.35f;
+                float my = terrain.SampleHeight(new Vector3(mx, 0f, mz));
+                SpawnDecal($"Decal_DryMoss_{count}", new Vector3(mx, my, mz), 45f, new Vector3(2.4f, 2.4f, 1.2f), col: 2, row: 1, fade: 0.72f, drawDist: 48f);
+            }
+        }
+
+        return count;
+    }
+
+    private static int PopulateReflectionProbesAndInteriorVolumes(
+        Transform envRoot,
+        Dictionary<string, object> world,
+        Terrain terrain,
+        string sectorDirRel,
+        string sectorId)
+    {
+        Transform probesRoot = CreateChild(envRoot, "LightingAndProbes").transform;
+        float worldSize = Num(world["worldSizeMeters"]);
+        int probeCount = 0;
+
+        string probeDir = $"{sectorDirRel}/Probes";
+        Directory.CreateDirectory(probeDir);
+
+        ReflectionProbe CreateAndBakeProbe(string name, Vector3 pos, Vector3 boxSize, int resolution, bool boxProj, int importance, float intensity, float farClip)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(probesRoot, false);
+            go.transform.position = pos;
+            ReflectionProbe rp = go.AddComponent<ReflectionProbe>();
+            rp.mode = ReflectionProbeMode.Baked;
+            rp.refreshMode = ReflectionProbeRefreshMode.OnAwake;
+            rp.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            rp.resolution = resolution;
+            rp.hdr = true;
+            rp.boxProjection = boxProj;
+            rp.size = boxSize;
+            rp.importance = importance;
+            rp.intensity = intensity;
+            rp.nearClipPlane = 0.25f;
+            rp.farClipPlane = farClip;
+            rp.cullingMask = ~0;
+            rp.blendDistance = boxProj ? 4.0f : 0.0f;
+
+            string exrPath = $"{probeDir}/{name}_{sectorId}.exr";
+            try
+            {
+                if (Lightmapping.BakeReflectionProbe(rp, exrPath))
+                {
+                    Texture bakedTex = AssetDatabase.LoadAssetAtPath<Texture>(exrPath);
+                    if (bakedTex != null)
+                    {
+                        rp.mode = ReflectionProbeMode.Custom;
+                        rp.customBakedTexture = bakedTex;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // Keep baked probe reference cleanly if headless batch cannot bake cubemap
+            }
+            probeCount++;
+            return rp;
+        }
+
+        // 1. Global Sky + Horizon Reflection Probe covering the entire 600x600m sector
+        float midY = terrain.SampleHeight(new Vector3(worldSize * 0.5f, 0f, worldSize * 0.5f)) + 16f;
+        CreateAndBakeProbe(
+            "ReflProbe_GlobalSky",
+            new Vector3(worldSize * 0.5f, midY, worldSize * 0.5f),
+            new Vector3(worldSize + 80f, 140f, worldSize + 80f),
+            resolution: 128, boxProj: false, importance: 1, intensity: 1.05f, farClip: 450f);
+
+        // 2. Local Box-Projected Reflection Probes at key street districts (crisp car paint, glass & metal reflections!)
+        if (world.TryGetValue("districts", out object distObj) && distObj is List<object> distList)
+        {
+            for (int i = 0; i < distList.Count && i < 4; i++)
+            {
+                var d = (Dictionary<string, object>)distList[i];
+                var c = (List<object>)d["center"];
+                float cx = Num(c[0]);
+                float cz = Num(c[1]);
+                float cy = terrain.SampleHeight(new Vector3(cx, 0f, cz)) + 3.2f;
+                CreateAndBakeProbe(
+                    $"ReflProbe_District_{i + 1:00}",
+                    new Vector3(cx, cy, cz),
+                    new Vector3(95f, 28f, 95f),
+                    resolution: 64, boxProj: true, importance: 5, intensity: 1.0f, farClip: 180f);
+            }
+        }
+
+        // 3. Shared Local Interior Volume Profile + Interior Reflection Probes inside Main Walkable POIs
+        VolumeProfile interiorProfile = EnsureInteriorVolumeProfile();
+        if (world.TryGetValue("pois", out object poisObj) && poisObj is List<object> poisList)
+        {
+            int interiorProbes = 0;
+            foreach (object po in poisList)
+            {
+                var p = (Dictionary<string, object>)po;
+                if (!string.Equals(Str(p["tier"]), "main", StringComparison.OrdinalIgnoreCase)) continue;
+                var c = (List<object>)p["center"];
+                var fp = (List<object>)p["footprintMeters"];
+                float cx = Num(c[0]);
+                float cz = Num(c[1]);
+                float fw = Num(fp[0]);
+                float fd = Num(fp[1]);
+                float cy = terrain.SampleHeight(new Vector3(cx, 0f, cz));
+
+                // Local Interior Post-Processing Volume (subtle contrast/shadow grounding indoors)
+                var volGo = new GameObject($"InteriorVolume_{Str(p["id"])}");
+                volGo.transform.SetParent(probesRoot, false);
+                volGo.transform.position = new Vector3(cx, cy + 3.6f, cz);
+                BoxCollider bc = volGo.AddComponent<BoxCollider>();
+                bc.isTrigger = true;
+                bc.size = new Vector3(Mathf.Max(6f, fw - 0.6f), 7.2f, Mathf.Max(6f, fd - 0.6f));
+                Volume vol = volGo.AddComponent<Volume>();
+                vol.isGlobal = false;
+                vol.priority = 5f;
+                vol.blendDistance = 1.2f;
+                vol.sharedProfile = interiorProfile;
+
+                // Local Interior Reflection Probe (prevents bright outdoor sky reflections on interior fixtures!)
+                if (interiorProbes < 3)
+                {
+                    CreateAndBakeProbe(
+                        $"ReflProbe_Interior_{Str(p["id"])}",
+                        new Vector3(cx, cy + 1.9f, cz),
+                        new Vector3(Mathf.Max(6f, fw - 0.4f), 7.0f, Mathf.Max(6f, fd - 0.4f)),
+                        resolution: 64, boxProj: true, importance: 12, intensity: 0.75f, farClip: 45f);
+                    interiorProbes++;
+                }
+            }
+        }
+
+        return probeCount;
+    }
+
+    private static VolumeProfile EnsureInteriorVolumeProfile()
+    {
+        const string path = "Assets/_Project/Settings/InteriorVolumeProfile.asset";
+        VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+        if (profile == null)
+        {
+            profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, path);
+        }
+
+        if (!profile.TryGet(out ColorAdjustments ca))
+        {
+            ca = profile.Add<ColorAdjustments>(true);
+        }
+        ca.postExposure.overrideState = true;
+        ca.postExposure.value = 0.08f;
+        ca.contrast.overrideState = true;
+        ca.contrast.value = 12f;
+
+        if (!profile.TryGet(out Vignette vig))
+        {
+            vig = profile.Add<Vignette>(true);
+        }
+        vig.intensity.overrideState = true;
+        vig.intensity.value = 0.30f;
+
+        EditorUtility.SetDirty(profile);
+        return profile;
     }
 
     private static void EnsureFoliageWindMaterial(
@@ -4617,7 +5203,7 @@ public static class WorldCompilerEditor
         if (dressingRoot == null) return;
         foreach (Transform group in dressingRoot)
         {
-            if (group.name == "GroundCover_3D") continue;
+            if (group.name == "GroundCover_3D" || group.name == "Decals") continue;
             foreach (Transform item in group)
             {
                 string n = item.name;

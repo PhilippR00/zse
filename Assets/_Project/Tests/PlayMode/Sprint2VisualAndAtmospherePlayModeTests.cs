@@ -46,8 +46,16 @@ namespace ZSE.Tests.PlayMode
             Assert.That(cam.TryGetComponent(out UniversalAdditionalCameraData camData), Is.True);
             Assert.That(camData.renderPostProcessing, Is.True, "Main Camera must render URP post-processing.");
 
-            Volume vol = Object.FindAnyObjectByType<Volume>();
-            Assert.That(vol, Is.Not.Null);
+            Volume vol = null;
+            foreach (Volume candidate in Object.FindObjectsByType<Volume>(FindObjectsInactive.Exclude))
+            {
+                if (candidate != null && candidate.isGlobal)
+                {
+                    vol = candidate;
+                    break;
+                }
+            }
+            Assert.That(vol, Is.Not.Null, "Global URP Volume missing.");
             Assert.That(vol.sharedProfile, Is.Not.Null);
             Assert.That(vol.sharedProfile.TryGet(out Tonemapping tm) && tm.active, Is.True, "ACES Tonemapping override missing.");
             Assert.That(vol.sharedProfile.TryGet(out Bloom bloom) && bloom.active, Is.True, "Bloom override missing.");

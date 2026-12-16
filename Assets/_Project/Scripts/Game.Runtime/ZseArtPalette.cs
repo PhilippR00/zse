@@ -19,12 +19,12 @@ namespace ZSE.Game.Runtime
         public static readonly Color QuarantineAmber = Hex("#D9A426");
         public static readonly Color MedicalInfectionRed = Hex("#C7382B");
 
-        // Atmospheric Lighting & Late-Autumn Accents (calibrated for Unity Linear HDR)
-        public static readonly Color AutumnSunWarm = Hex("#FFF0D8");
-        public static readonly Color AutumnSkyAmbient = Hex("#9BB1C7");
-        public static readonly Color AutumnEquatorAmbient = Hex("#7A8590");
-        public static readonly Color AutumnGroundAmbient = Hex("#524B44");
-        public static readonly Color AutumnFogMist = Hex("#58636E");
+        // Atmospheric Lighting & Late-Autumn Accents (calibrated for Unity Linear HDR — dry crisp late autumn)
+        public static readonly Color AutumnSunWarm = Hex("#FFE9CA");
+        public static readonly Color AutumnSkyAmbient = Hex("#B2C8DE");
+        public static readonly Color AutumnEquatorAmbient = Hex("#929FAB");
+        public static readonly Color AutumnGroundAmbient = Hex("#645C52");
+        public static readonly Color AutumnFogMist = Hex("#8492A0");
 
         public static readonly Color NightMoonKey = Hex("#7E9EC9");
         public static readonly Color NightSkyAmbient = Hex("#314661");

@@ -52,7 +52,19 @@ namespace ZSE.Game.Runtime
 
             if (_globalVolume == null)
             {
-                _globalVolume = FindAnyObjectByType<Volume>();
+                Volume[] volumes = FindObjectsByType<Volume>(FindObjectsInactive.Exclude);
+                for (int i = 0; i < volumes.Length; i++)
+                {
+                    if (volumes[i] != null && volumes[i].isGlobal)
+                    {
+                        _globalVolume = volumes[i];
+                        break;
+                    }
+                }
+                if (_globalVolume == null && volumes.Length > 0)
+                {
+                    _globalVolume = volumes[0];
+                }
             }
 
             if (_globalVolume != null && _globalVolume.profile != null)
@@ -110,12 +122,12 @@ namespace ZSE.Game.Runtime
             if (_sunLight != null)
             {
                 _sunLight.color = isNight ? ZseArtPalette.NightMoonKey : ZseArtPalette.AutumnSunWarm;
-                _sunLight.intensity = isNight ? 0.72f : 2.15f;
+                _sunLight.intensity = isNight ? 0.72f : 2.32f;
                 _sunLight.transform.rotation = isNight
                     ? Quaternion.Euler(44f, 212f, 0f)
-                    : Quaternion.Euler(32f, 224f, 0f);
+                    : Quaternion.Euler(28f, 224f, 0f);
                 _sunLight.shadows = LightShadows.Soft;
-                _sunLight.shadowStrength = isNight ? 0.62f : 0.66f;
+                _sunLight.shadowStrength = isNight ? 0.62f : 0.70f;
             }
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
@@ -137,7 +149,7 @@ namespace ZSE.Game.Runtime
                 RenderSettings.fog = true;
                 RenderSettings.fogMode = FogMode.ExponentialSquared;
                 RenderSettings.fogColor = ZseArtPalette.AutumnFogMist;
-                RenderSettings.fogDensity = 0.0085f;
+                RenderSettings.fogDensity = 0.0048f;
             }
 
             Material skyMat = _runtimeSkyboxMaterial != null ? _runtimeSkyboxMaterial : _skyboxMaterial;
