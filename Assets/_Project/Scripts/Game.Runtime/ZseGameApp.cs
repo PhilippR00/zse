@@ -47,6 +47,8 @@ namespace ZSE.Game.Runtime
 
         public ProfileSaveStore SaveStore => _saveStore;
         public CoopSessionController CoopSession => EnsureCoopSession();
+        public CoopSessionController CoopSessionOrNull => _coopSession;
+        public bool CanEditLocalHubProfile => _session != null && _session.Phase != GameLoopPhase.InRaid;
         public ProfileCatalogState Catalog => _catalog;
         public ProfileSaveRecord ActiveProfile => _catalog != null ? _catalog.ActiveProfile : null;
         public ItemsAndLoadoutsConfig ItemsConfig => _itemsConfig;
@@ -301,7 +303,7 @@ namespace ZSE.Game.Runtime
         public bool TryPayHubTreatment()
         {
             InitializeIfNeeded();
-            if (!IsAuthority || _session == null)
+            if (!CanEditLocalHubProfile)
             {
                 return false;
             }
@@ -312,6 +314,7 @@ namespace ZSE.Game.Runtime
             }
 
             SyncActiveProfileFromSessionAndSave("BEHANDLUNG GESPEICHERT");
+            _coopSession?.SyncLocalProfileToLobby();
             NotifyStateChanged();
             return true;
         }
@@ -319,10 +322,10 @@ namespace ZSE.Game.Runtime
         public TradeTransactionResult TryBuyFromTrader(string traderId, string offerId)
         {
             InitializeIfNeeded();
-            if (!IsAuthority || _session == null)
+            if (!CanEditLocalHubProfile)
             {
                 return new TradeTransactionResult(false, true, TradeFailureReason.InvalidProfile,
-                    traderId, string.Empty, 0, 0, 1, 1, "Handel nur als Host/Authority möglich.");
+                    traderId, string.Empty, 0, 0, 1, 1, "Handel nur im Bunker-Hub möglich.");
             }
 
             TradeTransactionResult result = TraderService.TryBuyOffer(
@@ -335,6 +338,7 @@ namespace ZSE.Game.Runtime
             if (result.Succeeded)
             {
                 SyncActiveProfileFromSessionAndSave(result.RepLeveledUp ? "RUF-AUFSTIEG GESPEICHERT" : "KAUF GESPEICHERT");
+                _coopSession?.SyncLocalProfileToLobby();
                 NotifyStateChanged();
             }
 
@@ -344,10 +348,10 @@ namespace ZSE.Game.Runtime
         public TradeTransactionResult TrySellToTrader(string traderId, string itemId, int quantity)
         {
             InitializeIfNeeded();
-            if (!IsAuthority || _session == null)
+            if (!CanEditLocalHubProfile)
             {
                 return new TradeTransactionResult(false, false, TradeFailureReason.InvalidProfile,
-                    traderId, itemId, 0, 0, 1, 1, "Handel nur als Host/Authority möglich.");
+                    traderId, itemId, 0, 0, 1, 1, "Handel nur im Bunker-Hub möglich.");
             }
 
             TradeTransactionResult result = TraderService.TrySellFromStash(
@@ -362,6 +366,7 @@ namespace ZSE.Game.Runtime
             if (result.Succeeded)
             {
                 SyncActiveProfileFromSessionAndSave(result.RepLeveledUp ? "RUF-AUFSTIEG GESPEICHERT" : "VERKAUF GESPEICHERT");
+                _coopSession?.SyncLocalProfileToLobby();
                 NotifyStateChanged();
             }
 
@@ -373,9 +378,9 @@ namespace ZSE.Game.Runtime
             BunkerUpgradePath preferredPath = BunkerUpgradePath.Auto)
         {
             InitializeIfNeeded();
-            if (!IsAuthority || _session == null)
+            if (!CanEditLocalHubProfile)
             {
-                return new BunkerActionResult(false, "Ausbau nur als Host/Authority möglich.");
+                return new BunkerActionResult(false, "Ausbau nur im Bunker-Hub möglich.");
             }
 
             BunkerActionResult result = BunkerProgressionService.TryUpgradeStation(
@@ -388,6 +393,7 @@ namespace ZSE.Game.Runtime
             if (result.Succeeded)
             {
                 SyncActiveProfileFromSessionAndSave("BUNKER-AUSBAU GESPEICHERT");
+                _coopSession?.SyncLocalProfileToLobby();
                 NotifyStateChanged();
             }
 
@@ -397,9 +403,9 @@ namespace ZSE.Game.Runtime
         public BunkerActionResult TryUnlockVehicle()
         {
             InitializeIfNeeded();
-            if (!IsAuthority || _session == null)
+            if (!CanEditLocalHubProfile)
             {
-                return new BunkerActionResult(false, "Fahrzeug-Freischaltung nur als Host/Authority möglich.");
+                return new BunkerActionResult(false, "Fahrzeug-Freischaltung nur im Bunker-Hub möglich.");
             }
 
             BunkerActionResult result = BunkerProgressionService.TryUnlockVehicle(
@@ -409,6 +415,7 @@ namespace ZSE.Game.Runtime
             if (result.Succeeded)
             {
                 SyncActiveProfileFromSessionAndSave("FAHRZEUG FREIGESCHALTET");
+                _coopSession?.SyncLocalProfileToLobby();
                 NotifyStateChanged();
             }
 
@@ -418,10 +425,10 @@ namespace ZSE.Game.Runtime
         public CraftExecutionResult TryCraftRecipe(string recipeId)
         {
             InitializeIfNeeded();
-            if (!IsAuthority || _session == null)
+            if (!CanEditLocalHubProfile)
             {
                 return new CraftExecutionResult(false, CraftFailureReason.InvalidProfile,
-                    recipeId, string.Empty, 0, "Herstellung nur als Host/Authority möglich.");
+                    recipeId, string.Empty, 0, "Herstellung nur im Bunker-Hub möglich.");
             }
 
             CraftExecutionResult result = CraftingSystem.TryCraft(
@@ -433,6 +440,7 @@ namespace ZSE.Game.Runtime
             if (result.Succeeded)
             {
                 SyncActiveProfileFromSessionAndSave("CRAFTING GESPEICHERT");
+                _coopSession?.SyncLocalProfileToLobby();
                 NotifyStateChanged();
             }
 
@@ -442,15 +450,16 @@ namespace ZSE.Game.Runtime
         public CrewActionResult TryHireCrewRole(string roleId)
         {
             InitializeIfNeeded();
-            if (!IsAuthority || _session == null)
+            if (!CanEditLocalHubProfile)
             {
-                return new CrewActionResult(false, CrewFailureReason.InvalidProfile, roleId, 0, "Crew-Rekrutierung nur als Host/Authority möglich.");
+                return new CrewActionResult(false, CrewFailureReason.InvalidProfile, roleId, 0, "Crew-Rekrutierung nur im Bunker-Hub möglich.");
             }
 
             CrewActionResult result = CrewSystem.TryHireRole(_session.Profile, roleId, _crewAndSkillsConfig);
             if (result.Succeeded)
             {
                 SyncActiveProfileFromSessionAndSave("CREW REKRUTIERT");
+                _coopSession?.SyncLocalProfileToLobby();
                 NotifyStateChanged();
             }
 
@@ -460,15 +469,16 @@ namespace ZSE.Game.Runtime
         public CrewActionResult TryDismissCrewRole(string roleId)
         {
             InitializeIfNeeded();
-            if (!IsAuthority || _session == null)
+            if (!CanEditLocalHubProfile)
             {
-                return new CrewActionResult(false, CrewFailureReason.InvalidProfile, roleId, 0, "Crew-Verwaltung nur als Host/Authority möglich.");
+                return new CrewActionResult(false, CrewFailureReason.InvalidProfile, roleId, 0, "Crew-Verwaltung nur im Bunker-Hub möglich.");
             }
 
             CrewActionResult result = CrewSystem.TryDismissRole(_session.Profile, roleId, _crewAndSkillsConfig);
             if (result.Succeeded)
             {
                 SyncActiveProfileFromSessionAndSave("CREW ENTLASSEN");
+                _coopSession?.SyncLocalProfileToLobby();
                 NotifyStateChanged();
             }
 
@@ -478,15 +488,16 @@ namespace ZSE.Game.Runtime
         public CrewActionResult TryResupplyCrew()
         {
             InitializeIfNeeded();
-            if (!IsAuthority || _session == null)
+            if (!CanEditLocalHubProfile)
             {
-                return new CrewActionResult(false, CrewFailureReason.InvalidProfile, string.Empty, 0, "Nachversorgung nur als Host/Authority möglich.");
+                return new CrewActionResult(false, CrewFailureReason.InvalidProfile, string.Empty, 0, "Nachversorgung nur im Bunker-Hub möglich.");
             }
 
             CrewActionResult result = CrewSystem.TryResupplyCrew(_session.Profile, _crewAndSkillsConfig);
             if (result.Succeeded)
             {
                 SyncActiveProfileFromSessionAndSave("CREW NACHVERSORGT");
+                _coopSession?.SyncLocalProfileToLobby();
                 NotifyStateChanged();
             }
 
@@ -496,15 +507,16 @@ namespace ZSE.Game.Runtime
         public SkillActionResult TryAllocateSkill(string skillId)
         {
             InitializeIfNeeded();
-            if (!IsAuthority || _session == null)
+            if (!CanEditLocalHubProfile)
             {
-                return new SkillActionResult(false, SkillActionFailureReason.InvalidProfile, skillId, 0, 0, 0, "Skill-Vergabe nur als Host/Authority möglich.");
+                return new SkillActionResult(false, SkillActionFailureReason.InvalidProfile, skillId, 0, 0, 0, "Skill-Vergabe nur im Bunker-Hub möglich.");
             }
 
             SkillActionResult result = SkillTreeSystem.TryAllocateSkill(_session.Profile, skillId, _crewAndSkillsConfig);
             if (result.Succeeded)
             {
                 SyncActiveProfileFromSessionAndSave("SKILL GELERNT");
+                _coopSession?.SyncLocalProfileToLobby();
                 NotifyStateChanged();
             }
 
@@ -514,15 +526,16 @@ namespace ZSE.Game.Runtime
         public SkillActionResult TryRespecSkills()
         {
             InitializeIfNeeded();
-            if (!IsAuthority || _session == null)
+            if (!CanEditLocalHubProfile)
             {
-                return new SkillActionResult(false, SkillActionFailureReason.InvalidProfile, string.Empty, 0, 0, 0, "Respec nur als Host/Authority möglich.");
+                return new SkillActionResult(false, SkillActionFailureReason.InvalidProfile, string.Empty, 0, 0, 0, "Respec nur im Bunker-Hub möglich.");
             }
 
             SkillActionResult result = SkillTreeSystem.TryRespecSkills(_session.Profile, _crewAndSkillsConfig);
             if (result.Succeeded)
             {
                 SyncActiveProfileFromSessionAndSave("SKILLS ZURÜCKGESETZT");
+                _coopSession?.SyncLocalProfileToLobby();
                 NotifyStateChanged();
             }
 
@@ -566,6 +579,16 @@ namespace ZSE.Game.Runtime
             if (sector == null || string.IsNullOrWhiteSpace(sector.SceneName))
             {
                 return false;
+            }
+
+            if (_coopSession != null && _coopSession.LobbyState.IsHost)
+            {
+                // Pre-validate Co-op squad readiness BEFORE consuming Host stash items or switching phase to InRaid!
+                CoopStartCheck squadCheck = _coopSession.EvaluateCoopDeployReadiness(check);
+                if (!squadCheck.CanStart)
+                {
+                    return false;
+                }
             }
 
             if (_session.Phase == GameLoopPhase.RaidSummary)
@@ -655,7 +678,9 @@ namespace ZSE.Game.Runtime
 
             if (loadScene)
             {
-                NetworkManager nm = NetworkManager.Singleton;
+                NetworkManager nm = (_coopSession != null && _coopSession.ActiveNetworkManager != null)
+                    ? _coopSession.ActiveNetworkManager
+                    : NetworkManager.Singleton;
                 if (nm != null && nm.IsListening && nm.IsServer && nm.SceneManager != null)
                 {
                     nm.SceneManager.LoadScene(HubSceneName, LoadSceneMode.Single);

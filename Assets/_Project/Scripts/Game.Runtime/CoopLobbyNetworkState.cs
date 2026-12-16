@@ -191,6 +191,7 @@ namespace ZSE.Game.Runtime
 
             if (!IsServer)
             {
+                ZseGameApp.Instance?.CoopSessionOrNull?.NotifyLobbyNetworkStateSpawned(this);
                 ReplicatedLobbyChanged?.Invoke();
             }
         }

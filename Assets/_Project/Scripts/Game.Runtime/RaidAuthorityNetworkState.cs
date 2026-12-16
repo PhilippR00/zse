@@ -288,10 +288,25 @@ namespace ZSE.Game.Runtime
         private readonly List<CoopEnemyNetEntry> _enemyPushBuffer = new List<CoopEnemyNetEntry>(MaxReplicatedEnemies);
         private readonly List<int> _lootedIdxBuffer = new List<int>(64);
         private readonly List<Vector3> _squadPositionsBuffer = new List<Vector3>(4);
+        private readonly CoopPlayerPoseNetData[] _posesScratch = new CoopPlayerPoseNetData[4];
+        private readonly HashSet<ulong> _seenRemoteIdsScratch = new HashSet<ulong>();
+        private readonly List<ulong> _removeRemoteIdsScratch = new List<ulong>(4);
+        private const float ClientPoseSendIntervalSeconds = 0.05f;
+        private const float MaxClientLootDistanceFromServerPoseMeters = 6.0f;
+        private const float MaxValidWorldCoordAbs = 10000.0f;
         private float _entitySyncCooldown;
+        private float _clientPoseSendCooldown;
+        private bool _hasSentClientPose;
+        private Vector3 _lastSentClientPos;
+        private float _lastSentClientYaw;
+        private bool _lastSentClientMelee;
+        private bool _lastSentClientFirearm;
         private int _entitySnapshotRevision;
         private int _lastAppliedEntityRevision = -1;
         private Transform _remoteAvatarsRoot;
+        private LargeMapWorldRuntime _cachedLargeMapRuntime;
+        private ThirdPersonCapsuleController _cachedLocalController;
+        private bool _serverDisconnectSubscribed;
 
         public GameObject RemoteSurvivorAvatarTemplate => _remoteSurvivorAvatarTemplate;
         public RuntimeAnimatorController RemoteSurvivorAnimatorController => _remoteSurvivorAnimatorController;
@@ -313,6 +328,7 @@ namespace ZSE.Game.Runtime
 
         public override void OnDestroy()
         {
+            UnsubscribeServerDisconnect();
             ClearRemoteAvatars();
             base.OnDestroy();
         }
@@ -325,20 +341,76 @@ namespace ZSE.Game.Runtime
                 _coordinator = FindAnyObjectByType<RaidGameCoordinator>();
             }
 
+            _cachedLargeMapRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
+            _cachedLocalController = FindAnyObjectByType<ThirdPersonCapsuleController>();
+
             if (IsServer)
             {
+                SubscribeServerDisconnect();
                 PushAuthoritativeState();
             }
             else
             {
+                _hasSentClientPose = false;
+                _clientPoseSendCooldown = 0f;
                 ApplyClientVisualReplicas();
             }
         }
 
         public override void OnNetworkDespawn()
         {
+            UnsubscribeServerDisconnect();
+            _serverClientPoses.Clear();
+            _entitySnapshotRevision = 0;
+            _lastAppliedEntityRevision = -1;
+            _hasSentClientPose = false;
             ClearRemoteAvatars();
             base.OnNetworkDespawn();
+        }
+
+        private void SubscribeServerDisconnect()
+        {
+            if (!_serverDisconnectSubscribed && NetworkManager != null)
+            {
+                NetworkManager.OnClientDisconnectCallback += HandleServerClientDisconnected;
+                _serverDisconnectSubscribed = true;
+            }
+        }
+
+        private void UnsubscribeServerDisconnect()
+        {
+            if (_serverDisconnectSubscribed && NetworkManager != null)
+            {
+                NetworkManager.OnClientDisconnectCallback -= HandleServerClientDisconnected;
+            }
+
+            _serverDisconnectSubscribed = false;
+        }
+
+        private void HandleServerClientDisconnected(ulong clientId)
+        {
+            if (!IsServer)
+            {
+                return;
+            }
+
+            RemoveRemoteSquadPoseAsHost(clientId);
+        }
+
+        public bool RemoveRemoteSquadPoseAsHost(ulong clientId)
+        {
+            if (!_serverClientPoses.Remove(clientId))
+            {
+                return false;
+            }
+
+            if (IsSpawned && IsServer)
+            {
+                PushSquadPosesAsHost();
+                SyncRemotePlayerAvatars(NetworkManager != null ? NetworkManager.LocalClientId : 0UL);
+            }
+
+            return true;
         }
 
         private void LateUpdate()
@@ -443,11 +515,15 @@ namespace ZSE.Game.Runtime
                 if (TimeOfDayPreset.Value != tod) TimeOfDayPreset.Value = tod;
             }
 
-            LargeMapWorldRuntime largeMap = FindAnyObjectByType<LargeMapWorldRuntime>();
-            if (largeMap != null)
+            if (_cachedLargeMapRuntime == null)
             {
-                if (ActivePoiZonesCount.Value != largeMap.ActivePoiZoneCount) ActivePoiZonesCount.Value = largeMap.ActivePoiZoneCount;
-                if (SpawnedHordeWaves.Value != largeMap.SpawnedHordeWaves) SpawnedHordeWaves.Value = largeMap.SpawnedHordeWaves;
+                _cachedLargeMapRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
+            }
+
+            if (_cachedLargeMapRuntime != null)
+            {
+                if (ActivePoiZonesCount.Value != _cachedLargeMapRuntime.ActivePoiZoneCount) ActivePoiZonesCount.Value = _cachedLargeMapRuntime.ActivePoiZoneCount;
+                if (SpawnedHordeWaves.Value != _cachedLargeMapRuntime.SpawnedHordeWaves) SpawnedHordeWaves.Value = _cachedLargeMapRuntime.SpawnedHordeWaves;
             }
 
             int aliveZombies = 0;
@@ -557,7 +633,7 @@ namespace ZSE.Game.Runtime
             };
         }
 
-        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone, Delivery = RpcDelivery.Unreliable)]
         public void SubmitClientPoseServerRpc(
             Vector3 worldPosition,
             float yawDegrees,
@@ -572,19 +648,57 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            ApplyValidatedClientPoseOnServer(senderId, worldPosition, yawDegrees, hasMelee, hasFirearm, displayName);
+        }
+
+        public bool ApplyValidatedClientPoseOnServer(
+            ulong senderId,
+            Vector3 worldPosition,
+            float yawDegrees,
+            bool hasMelee,
+            bool hasFirearm,
+            string displayName)
+        {
+            if (!SimMath.IsFinite(worldPosition.x) || !SimMath.IsFinite(worldPosition.y) || !SimMath.IsFinite(worldPosition.z) ||
+                !SimMath.IsFinite(yawDegrees) ||
+                Mathf.Abs(worldPosition.x) > MaxValidWorldCoordAbs ||
+                Mathf.Abs(worldPosition.y) > MaxValidWorldCoordAbs ||
+                Mathf.Abs(worldPosition.z) > MaxValidWorldCoordAbs)
+            {
+                return false;
+            }
+
+            string sanitizedName = string.IsNullOrWhiteSpace(displayName) ? $"Freund #{senderId}" : displayName.Trim();
+            if (sanitizedName.Length > 24)
+            {
+                sanitizedName = sanitizedName.Substring(0, 24);
+            }
+
+            // Preserve server-authoritative vitals if this client already has a server entry.
+            int hp = 100;
+            bool isDead = false;
+            bool isInfected = false;
+            if (_serverClientPoses.TryGetValue(senderId, out CoopPlayerPoseNetData existing) && existing.Occupied)
+            {
+                hp = existing.Hp;
+                isDead = existing.IsDead;
+                isInfected = existing.IsInfected;
+            }
+
             _serverClientPoses[senderId] = new CoopPlayerPoseNetData
             {
                 Occupied = true,
                 ClientId = senderId,
-                DisplayName = string.IsNullOrWhiteSpace(displayName) ? $"Freund #{senderId}" : displayName.Trim(),
+                DisplayName = sanitizedName,
                 Position = worldPosition,
-                YawDegrees = yawDegrees,
-                Hp = 100,
-                IsDead = false,
-                IsInfected = false,
+                YawDegrees = Mathf.Repeat(yawDegrees, 360f),
+                Hp = hp,
+                IsDead = isDead,
+                IsInfected = isInfected,
                 HasMelee = hasMelee,
                 HasFirearm = hasFirearm
             };
+            return true;
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -595,7 +709,42 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            _coordinator.TryLootNearestContainerAtPosition(clientPosition);
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (!ValidateClientLootRequestOnServer(senderId, clientPosition, out Vector3 authoritativePos))
+            {
+                return;
+            }
+
+            _coordinator.TryLootNearestContainerAtPosition(authoritativePos);
+        }
+
+        public bool ValidateClientLootRequestOnServer(ulong senderId, Vector3 claimedPosition, out Vector3 authoritativePos)
+        {
+            authoritativePos = Vector3.zero;
+            if (!SimMath.IsFinite(claimedPosition.x) || !SimMath.IsFinite(claimedPosition.y) || !SimMath.IsFinite(claimedPosition.z))
+            {
+                return false;
+            }
+
+            if (NetworkManager != null && senderId == NetworkManager.LocalClientId)
+            {
+                authoritativePos = claimedPosition;
+                return true;
+            }
+
+            if (!_serverClientPoses.TryGetValue(senderId, out CoopPlayerPoseNetData pose) || !pose.Occupied || pose.IsDead)
+            {
+                return false;
+            }
+
+            float maxDistSq = MaxClientLootDistanceFromServerPoseMeters * MaxClientLootDistanceFromServerPoseMeters;
+            if ((claimedPosition - pose.Position).sqrMagnitude > maxDistSq)
+            {
+                return false;
+            }
+
+            authoritativePos = pose.Position;
+            return true;
         }
 
         private void PushSquadPosesAsHost()
@@ -603,11 +752,15 @@ namespace ZSE.Game.Runtime
             ulong hostId = NetworkManager != null ? NetworkManager.LocalClientId : 0UL;
             Vector3 hostPos = Vector3.zero;
             float hostYaw = 0f;
-            ThirdPersonCapsuleController localCtrl = FindAnyObjectByType<ThirdPersonCapsuleController>();
-            if (localCtrl != null)
+            if (_cachedLocalController == null)
             {
-                hostPos = localCtrl.transform.position;
-                hostYaw = localCtrl.transform.eulerAngles.y;
+                _cachedLocalController = FindAnyObjectByType<ThirdPersonCapsuleController>();
+            }
+
+            if (_cachedLocalController != null)
+            {
+                hostPos = _cachedLocalController.transform.position;
+                hostYaw = _cachedLocalController.transform.eulerAngles.y;
             }
 
             bool hasMelee = _coordinator != null && _coordinator.Session != null && _coordinator.Session.CurrentRaid != null && _coordinator.Session.CurrentRaid.HasMeleeWeapon;
@@ -651,23 +804,46 @@ namespace ZSE.Game.Runtime
 
         private void SubmitLocalClientPoseIfNeeded()
         {
-            ThirdPersonCapsuleController localCtrl = FindAnyObjectByType<ThirdPersonCapsuleController>();
-            if (localCtrl == null)
+            _clientPoseSendCooldown -= Time.deltaTime;
+            if (_clientPoseSendCooldown > 0f && _hasSentClientPose)
             {
                 return;
             }
 
+            if (_cachedLocalController == null)
+            {
+                _cachedLocalController = FindAnyObjectByType<ThirdPersonCapsuleController>();
+            }
+
+            if (_cachedLocalController == null)
+            {
+                return;
+            }
+
+            Vector3 pos = _cachedLocalController.transform.position;
+            float yaw = _cachedLocalController.transform.eulerAngles.y;
             ZseGameApp app = ZseGameApp.Instance;
             bool hasMelee = app == null || app.SelectedLoadout.TakeMelee;
             bool hasFirearm = app == null || app.SelectedLoadout.TakeFirearm;
-            string name = app != null && app.ActiveProfile != null ? app.ActiveProfile.DisplayName : "Mitspieler";
 
-            SubmitClientPoseServerRpc(
-                localCtrl.transform.position,
-                localCtrl.transform.eulerAngles.y,
-                hasMelee,
-                hasFirearm,
-                name);
+            if (_hasSentClientPose &&
+                (pos - _lastSentClientPos).sqrMagnitude < 0.0025f &&
+                Mathf.Abs(Mathf.DeltaAngle(yaw, _lastSentClientYaw)) < 1.0f &&
+                hasMelee == _lastSentClientMelee &&
+                hasFirearm == _lastSentClientFirearm)
+            {
+                return;
+            }
+
+            string name = app != null && app.ActiveProfile != null ? app.ActiveProfile.DisplayName : "Mitspieler";
+            _clientPoseSendCooldown = ClientPoseSendIntervalSeconds;
+            _hasSentClientPose = true;
+            _lastSentClientPos = pos;
+            _lastSentClientYaw = yaw;
+            _lastSentClientMelee = hasMelee;
+            _lastSentClientFirearm = hasFirearm;
+
+            SubmitClientPoseServerRpc(pos, yaw, hasMelee, hasFirearm, name);
         }
 
         private void ApplyClientVisualReplicas()
@@ -732,19 +908,22 @@ namespace ZSE.Game.Runtime
 
         private void SyncRemotePlayerAvatars(ulong localClientId)
         {
-            CoopPlayerPoseNetData[] poses = { SquadPose0.Value, SquadPose1.Value, SquadPose2.Value, SquadPose3.Value };
-            var seenRemoteIds = new HashSet<ulong>();
+            _posesScratch[0] = SquadPose0.Value;
+            _posesScratch[1] = SquadPose1.Value;
+            _posesScratch[2] = SquadPose2.Value;
+            _posesScratch[3] = SquadPose3.Value;
+            _seenRemoteIdsScratch.Clear();
 
-            for (int i = 0; i < poses.Length; i++)
+            for (int i = 0; i < _posesScratch.Length; i++)
             {
-                CoopPlayerPoseNetData pose = poses[i];
+                CoopPlayerPoseNetData pose = _posesScratch[i];
                 // Local player ALWAYS stays First-Person -> never spawn a 3D avatar for localClientId!
                 if (!pose.Occupied || pose.ClientId == localClientId)
                 {
                     continue;
                 }
 
-                seenRemoteIds.Add(pose.ClientId);
+                _seenRemoteIdsScratch.Add(pose.ClientId);
                 if (!_remoteAvatars.TryGetValue(pose.ClientId, out CoopRemotePlayerAvatar avatar) || avatar == null)
                 {
                     avatar = CreateRemoteAvatar(pose.ClientId, pose.DisplayName);
@@ -760,25 +939,26 @@ namespace ZSE.Game.Runtime
                     pose.DisplayName);
             }
 
-            if (_remoteAvatars.Count > seenRemoteIds.Count)
+            if (_remoteAvatars.Count > _seenRemoteIdsScratch.Count)
             {
-                var toRemove = new List<ulong>();
+                _removeRemoteIdsScratch.Clear();
                 foreach (KeyValuePair<ulong, CoopRemotePlayerAvatar> kvp in _remoteAvatars)
                 {
-                    if (!seenRemoteIds.Contains(kvp.Key))
+                    if (!_seenRemoteIdsScratch.Contains(kvp.Key))
                     {
-                        toRemove.Add(kvp.Key);
+                        _removeRemoteIdsScratch.Add(kvp.Key);
                     }
                 }
 
-                for (int i = 0; i < toRemove.Count; i++)
+                for (int i = 0; i < _removeRemoteIdsScratch.Count; i++)
                 {
-                    if (_remoteAvatars.TryGetValue(toRemove[i], out CoopRemotePlayerAvatar deadAvatar) && deadAvatar != null)
+                    ulong id = _removeRemoteIdsScratch[i];
+                    if (_remoteAvatars.TryGetValue(id, out CoopRemotePlayerAvatar deadAvatar) && deadAvatar != null)
                     {
                         Destroy(deadAvatar.gameObject);
                     }
 
-                    _remoteAvatars.Remove(toRemove[i]);
+                    _remoteAvatars.Remove(id);
                 }
             }
         }

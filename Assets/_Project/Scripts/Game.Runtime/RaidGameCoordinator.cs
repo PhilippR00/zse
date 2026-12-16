@@ -103,6 +103,28 @@ namespace ZSE.Game.Runtime
             _survival = new PlayerSurvivalState(survivalCfg);
             _noiseBus = new NoiseEventBus();
             _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            DeduplicateSceneNetworkManagerIfPersistentCoopActive();
+        }
+
+        private static void DeduplicateSceneNetworkManagerIfPersistentCoopActive()
+        {
+            CoopSessionController coop = ZseGameApp.Instance != null ? ZseGameApp.Instance.CoopSessionOrNull : null;
+            NetworkManager persistentNm = coop != null ? coop.ActiveNetworkManager : null;
+            if (persistentNm == null || !persistentNm.IsListening)
+            {
+                return;
+            }
+
+            NetworkManager[] allManagers = FindObjectsByType<NetworkManager>(FindObjectsInactive.Include);
+            for (int i = 0; i < allManagers.Length; i++)
+            {
+                NetworkManager candidate = allManagers[i];
+                if (candidate != null && candidate != persistentNm && !candidate.IsListening)
+                {
+                    candidate.gameObject.SetActive(false);
+                    Destroy(candidate.gameObject);
+                }
+            }
         }
 
         private void OnEnable()
@@ -918,7 +940,7 @@ namespace ZSE.Game.Runtime
 
         public bool RequestToggleFlashlight()
         {
-            if (_atmosphere == null) return false;
+            if (!IsAuthority || _atmosphere == null) return false;
             bool isOn = _atmosphere.ToggleFlashlight();
             _proceduralAudio?.PlayFlashlightClick();
             ShowToast(isOn ? "Taschenlampe EIN (Achtung: Sichtbarkeit erhöht)" : "Taschenlampe AUS", 1.8f);
@@ -928,7 +950,7 @@ namespace ZSE.Game.Runtime
 
         public RaidTimeOfDayPreset RequestToggleTimeOfDay()
         {
-            if (_atmosphere == null) return RaidTimeOfDayPreset.LateAutumnDay;
+            if (!IsAuthority || _atmosphere == null) return RaidTimeOfDayPreset.LateAutumnDay;
             RaidTimeOfDayPreset next = _atmosphere.ToggleTimeOfDay();
             if (next == RaidTimeOfDayPreset.QuarantineNight && !_atmosphere.IsFlashlightOn && _atmosphere.HasBattery)
             {

@@ -187,6 +187,42 @@ namespace ZSE.Tests.PlayMode
             Assert.That(remoteAvatar.AppearanceRig.IsCrowbarVisible, Is.True);
             Assert.That(remoteAvatar.AppearanceRig.IsPistolVisible, Is.True);
             Assert.That(netState.ActiveRemoteAvatars.ContainsKey(nm.LocalClientId), Is.False, "Local player must remain First-Person.");
+
+            // Audit AP3: NaN/out-of-bounds pose is rejected, remote loot spoofing is rejected, and client disconnect removes ghost avatar.
+            Assert.That(netState.ApplyValidatedClientPoseOnServer(remoteFriendId, new Vector3(float.NaN, 0f, 0f), 0f, true, true, "Bad"), Is.False);
+            Assert.That(netState.ValidateClientLootRequestOnServer(remoteFriendId, coordinator.transform.position + new Vector3(500f, 0f, 500f), out _), Is.False);
+            Assert.That(netState.ValidateClientLootRequestOnServer(remoteFriendId, coordinator.transform.position + new Vector3(3.5f, 0f, 3.0f), out _), Is.True);
+
+            Assert.That(netState.RemoveRemoteSquadPoseAsHost(remoteFriendId), Is.True);
+            yield return null;
+            Assert.That(netState.ActiveRemoteAvatars.ContainsKey(remoteFriendId), Is.False, "Disconnected Co-op teammate avatar must be cleaned up.");
+        }
+
+        [UnityTest]
+        public IEnumerator FailedCoopDeploy_DoesNotConsumeHostStashOrCorruptHubPhase()
+        {
+            _tempSaveRoot = Path.Combine(Path.GetTempPath(), "zse_m37_deployguard_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_tempSaveRoot);
+
+            yield return LoadSceneAsync(HubScenePath, "Hub_Bunker");
+
+            ZseGameApp app = ZseGameApp.Instance ?? UnityEngine.Object.FindAnyObjectByType<ZseGameApp>();
+            Assert.That(app, Is.Not.Null);
+            app.ConfigureIsolatedSaveStore(_tempSaveRoot, reloadCatalog: true);
+            app.CreateProfile("HOST_GUARD");
+            CoopSessionController coop = app.EnsureCoopSession();
+            Assert.That(coop.StartHostLobby(7783).Succeeded, Is.True);
+            yield return null;
+
+            // Add an unready friend -> deploy must fail BEFORE consuming Host's stash or switching Phase to InRaid!
+            Assert.That(coop.LobbyState.TryAddClient(77UL, new CoopJoinRequest("UNREADY_FRIEND", 1, 0, 0, "Standard", false)).Succeeded, Is.True);
+            int ammoBefore = app.Session.Profile.Stash.GetCount(app.ItemsConfig.AmmoItemId);
+            Assert.That(app.Session.Phase, Is.EqualTo(GameLoopPhase.Hub));
+
+            Assert.That(app.DeployToSelectedSector(loadScene: false), Is.False);
+            Assert.That(app.Session.Phase, Is.EqualTo(GameLoopPhase.Hub), "Failed Co-op deploy must leave Host in Hub phase.");
+            Assert.That(app.Session.Profile.Stash.GetCount(app.ItemsConfig.AmmoItemId), Is.EqualTo(ammoBefore), "Failed Co-op deploy must not consume Host stash ammo.");
+            Assert.That(coop.StopCoopSession().Succeeded, Is.True);
         }
 
         private static IEnumerator LoadSceneAsync(string scenePath, string fallbackName)

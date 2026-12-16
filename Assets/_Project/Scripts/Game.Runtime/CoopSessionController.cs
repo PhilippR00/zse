@@ -24,6 +24,7 @@ namespace ZSE.Game.Runtime
 
         private ZseGameApp _app;
         private NetworkManager _managedNetworkManager;
+        private NetworkManager _destroyingNetworkManager;
         private UnityTransport _managedTransport;
         private CoopLobbyNetworkState _lobbyNetState;
         private bool _ownsNetworkManagerGameObject;
@@ -32,7 +33,24 @@ namespace ZSE.Game.Runtime
         private bool _lastFeedbackIsWarning;
 
         public CoopLobbyState LobbyState => _lobbyState;
-        public NetworkManager ActiveNetworkManager => _managedNetworkManager != null ? _managedNetworkManager : NetworkManager.Singleton;
+        public NetworkManager ActiveNetworkManager
+        {
+            get
+            {
+                if (_managedNetworkManager != null)
+                {
+                    return _managedNetworkManager;
+                }
+
+                NetworkManager singleton = NetworkManager.Singleton;
+                if (singleton != null && singleton != _destroyingNetworkManager && !singleton.ShutdownInProgress)
+                {
+                    return singleton;
+                }
+
+                return null;
+            }
+        }
         public CoopLobbyNetworkState LobbyNetworkState => _lobbyNetState;
         public string LastFeedbackMessage => _lastFeedbackMessage;
         public bool LastFeedbackIsWarning => _lastFeedbackIsWarning;
@@ -355,9 +373,49 @@ namespace ZSE.Game.Runtime
             return new CoopJoinRequest(displayName, level, xp, raids, summary, infected, vehicle);
         }
 
+        public void NotifyLobbyNetworkStateSpawned(CoopLobbyNetworkState spawned)
+        {
+            if (spawned == null || spawned.IsServer)
+            {
+                return;
+            }
+
+            if (_lobbyNetState != spawned)
+            {
+                UnbindLobbyNetEvents(_lobbyNetState);
+                _lobbyNetState = spawned;
+                BindLobbyNetEvents(_lobbyNetState);
+            }
+
+            NetworkManager nm = ActiveNetworkManager;
+            if (nm != null && nm.IsConnectedClient && _lobbyNetState.IsSpawned)
+            {
+                CoopJoinRequest req = BuildLocalJoinRequest();
+                _lobbyNetState.SubmitClientProfileServerRpc(
+                    req.DisplayName,
+                    req.PlayerLevel,
+                    req.Xp,
+                    req.RaidsCompleted,
+                    req.LoadoutSummary,
+                    req.IsInfectedInHub,
+                    req.HasVehicleUnlocked);
+                ApplyReplicatedLobbyToClientState();
+                NotifyLobbyChanged();
+            }
+        }
+
         private void EnsureNetworkManagerAndTransport(string address, ushort port, bool listenAllInterfaces)
         {
-            NetworkManager nm = _managedNetworkManager != null ? _managedNetworkManager : NetworkManager.Singleton;
+            NetworkManager nm = _managedNetworkManager;
+            if (nm == null)
+            {
+                NetworkManager candidate = NetworkManager.Singleton;
+                if (candidate != null && candidate != _destroyingNetworkManager && !candidate.ShutdownInProgress)
+                {
+                    nm = candidate;
+                }
+            }
+
             if (nm == null)
             {
                 var nmGo = new GameObject("ZseCoopNetworkManager");
@@ -518,6 +576,18 @@ namespace ZSE.Game.Runtime
             netState.ClientReadyToggledOnServer += HandleServerReceivedClientReady;
         }
 
+        private void UnbindLobbyNetEvents(CoopLobbyNetworkState netState)
+        {
+            if (netState == null)
+            {
+                return;
+            }
+
+            netState.ReplicatedLobbyChanged -= HandleClientReplicatedLobbyChanged;
+            netState.ClientProfileSubmittedOnServer -= HandleServerReceivedClientProfile;
+            netState.ClientReadyToggledOnServer -= HandleServerReceivedClientReady;
+        }
+
         private void HandleNgoClientConnected(ulong clientId)
         {
             NetworkManager nm = ActiveNetworkManager;
@@ -592,9 +662,21 @@ namespace ZSE.Game.Runtime
             }
 
             // Client lost connection to host
-            _lobbyState.ResetToSolo();
+            if (nm != null && clientId != nm.LocalClientId)
+            {
+                return;
+            }
+
+            bool wasInRaid = _lobbyState.IsRaidInProgress ||
+                             !string.Equals(SceneManager.GetActiveScene().name, _app != null ? _app.HubSceneName : ZseGameApp.DefaultHubSceneName, StringComparison.Ordinal);
+            ShutdownTransportAndLobby(silent: true);
             SetFeedback("Verbindung zum Host beendet — zurück im Solo-Modus.", isWarning: true);
             NotifyLobbyChanged();
+
+            if (wasInRaid && _app != null)
+            {
+                _app.ReturnToHubBunker(loadScene: true);
+            }
         }
 
         private void HandleNgoServerStopped(bool _)
@@ -700,6 +782,7 @@ namespace ZSE.Game.Runtime
 
             if (_ownsNetworkManagerGameObject && nm != null)
             {
+                _destroyingNetworkManager = nm;
                 Destroy(nm.gameObject);
                 _managedNetworkManager = null;
                 _managedTransport = null;

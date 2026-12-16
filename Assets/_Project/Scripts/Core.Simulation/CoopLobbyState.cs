@@ -400,17 +400,17 @@ namespace ZSE.Core.Simulation
                 return new CoopActionResult(false, "NOT_HOST", "Nur der Host kann Mitspieler aufnehmen.");
             }
 
-            if (IsRaidInProgress)
-            {
-                return new CoopActionResult(false, "RAID_IN_PROGRESS", "Beitritt während eines laufenden Raids nicht möglich.");
-            }
-
             CoopLobbyMember existing = FindMemberByClientId(clientId);
             if (existing != null)
             {
                 ApplyProfileToMember(existing, request);
                 StateRevision++;
                 return new CoopActionResult(true, "CLIENT_UPDATED", $"{existing.DisplayName} aktualisiert.");
+            }
+
+            if (IsRaidInProgress)
+            {
+                return new CoopActionResult(false, "RAID_IN_PROGRESS", "Beitritt während eines laufenden Raids nicht möglich.");
             }
 
             int freeSlot = -1;
