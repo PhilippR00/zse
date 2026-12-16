@@ -1512,11 +1512,43 @@ def _make_bone_anchor(rig, name, bone_name, world_pos, world_rot_euler):
     return emp
 
 
+def _make_bone_anchor_matrix(rig, name, bone_name, world_pos, world_rot_mat3):
+    emp = bpy.data.objects.new(name, None)
+    emp.empty_display_type = "ARROWS"
+    emp.empty_display_size = 0.05
+    bpy.context.collection.objects.link(emp)
+    emp.parent = rig
+    emp.parent_type = "BONE"
+    emp.parent_bone = bone_name
+    bone = rig.data.bones[bone_name]
+    bone_mat = rig.matrix_world @ bone.matrix_local
+    tail_offset = Matrix.Translation((0.0, bone.length, 0.0))
+    parent_world = bone_mat @ tail_offset
+    desired_world = Matrix.Translation(world_pos) @ world_rot_mat3.to_4x4()
+    emp.matrix_basis = parent_world.inverted() @ desired_world
+    return emp
+
+
 def _build_raider_hand_pistol(bcr, rig, mat_metal, mat_grip):
     rh = rig.data.bones["mixamorig:RightHand"]
-    palm = Vector(rh.head_local).lerp(Vector(rh.tail_local), 0.68) + Vector((0.0, -0.012, -0.012))
-    # Align pistol barrel along arm/hand extension so when aiming forward in Aim_Fire_Pistol, barrel points straight -Y (Unity +Z)!
-    anc = _make_bone_anchor(rig, "Anchor_Hand_R", "mixamorig:RightHand", palm, (math.radians(-86.0), math.radians(-12.0), math.radians(-16.0)))
+    m3 = (rig.matrix_world @ rh.matrix_local).to_3x3()
+    bx = m3.col[0].normalized()  # thumb side (+UP in aim pose)
+    by = m3.col[1].normalized()  # wrist -> fingers (+FORWARD out of fist)
+    bz = m3.col[2].normalized()  # palm inward normal
+
+    # BUG-042: Construct exact right-handed bone-space basis for pistol:
+    #   local -Y (barrel/muzzle) -> +by (straight out of closed fist, 0 forearm clipping!)
+    #   local +Z (top of slide)  -> +bx (thumb side = UP in Aim_Fire_Pistol)
+    #   local +X (slide side)    -> +bz (det = +1, right-handed)
+    col0 = bz
+    col1 = -by
+    col2 = bx
+    rot_mat3 = Matrix((col0, col1, col2)).transposed()
+
+    # Seat RP9_Grip center (0, 0.012, -0.042) dead-center inside curled palm hollow
+    palm_hollow = (rig.matrix_world @ Vector(rh.head_local).lerp(Vector(rh.tail_local), 0.72)) + (bz * 0.022)
+    anchor_pos = palm_hollow + (bx * 0.036) + (by * 0.008)
+    anc = _make_bone_anchor_matrix(rig, "Anchor_Hand_R", "mixamorig:RightHand", anchor_pos, rot_mat3)
 
     p_parts = [
         bcr.make_beveled_box("RP9_Slide", (0.032, 0.215, 0.038), loc=(0.0, -0.072, 0.044), bevel=0.005, segments=1, mat=mat_metal, uv_scale=6.0),
@@ -1540,9 +1572,22 @@ def _build_raider_hand_pistol(bcr, rig, mat_metal, mat_grip):
 
 def _build_raider_hand_machete(bcr, rig, mat_metal, mat_grip, mat_red):
     rh = rig.data.bones["mixamorig:RightHand"]
-    palm = Vector(rh.head_local).lerp(Vector(rh.tail_local), 0.68) + Vector((0.0, -0.012, -0.010))
-    # Tilt blade cleanly forward-downward in combat grip so machete silhouette reads sharply!
-    anc = _make_bone_anchor(rig, "Anchor_Hand_R", "mixamorig:RightHand", palm, (math.radians(64.0), math.radians(-10.0), math.radians(-14.0)))
+    m3 = (rig.matrix_world @ rh.matrix_local).to_3x3()
+    bx = m3.col[0].normalized()  # thumb side
+    by = m3.col[1].normalized()  # wrist -> fingers
+    bz = m3.col[2].normalized()  # palm inward normal
+
+    # BUG-042: Construct exact right-handed bone-space basis for machete:
+    #   local -Z (blade length) -> forward & slightly thumb-ward out of closed fist (+by + 0.5*bx)
+    #   local +X (blade flat)   -> +bz (chopping edge aligned with swing plane, 0 forearm clipping!)
+    blade_dir = (by * 0.86 + bx * 0.50).normalized()
+    col0 = bz
+    col2 = -blade_dir
+    col1 = col2.cross(col0).normalized()
+    rot_mat3 = Matrix((col0, col1, col2)).transposed()
+
+    palm_hollow = (rig.matrix_world @ Vector(rh.head_local).lerp(Vector(rh.tail_local), 0.72)) + (bz * 0.022)
+    anc = _make_bone_anchor_matrix(rig, "Anchor_Hand_R", "mixamorig:RightHand", palm_hollow, rot_mat3)
 
     m_parts = [
         bcr.make_beveled_box("Mach_Handle", (0.028, 0.034, 0.155), loc=(0.0, 0.0, 0.0), bevel=0.006, segments=1, mat=mat_grip, uv_scale=6.0),
@@ -1565,6 +1610,622 @@ def _build_raider_hand_machete(bcr, rig, mat_metal, mat_grip, mat_red):
 
 
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Phase 2B Legacy Gear Helpers (kept local so Character-Pipeline v2 stays clean)
+# ---------------------------------------------------------------------------
+
+def _p2b_build_field_jacket(bcr, body_ref, rig, mat_jacket, mat_collar_dark, mat_metal):
+    """
+    Builds L2_Outer_FieldJacket using clean anatomically-sampled quad-lofted torso & sleeves:
+      - ZERO decimate/smooth sleeve shrinking (full structured waxed-canvas sleeves down to wrist cuffs!)
+      - Full straight-draped jacket skirt covering CargoPants_Pelvis cleanly down to Z=0.80m
+      - Snug chest zone under L3 Plate Carrier
+      - Crisp folded turn-down European field collar, storm placket, snap buttons, and hip field pockets
+    """
+    body_verts = [v.co for v in body_ref.data.vertices]
+    parts = []
+
+    # 1A. Clean Quad-Lofted Jacket Torso (z=0.795 .. 1.505m, generously covering pants pelvis!)
+    torso_z = [0.795, 0.855, 0.925, 0.995, 1.075, 1.155, 1.245, 1.335, 1.420, 1.480, 1.515]
+    n_tseg = 22
+    torso_rings = []
+    for z_lvl in torso_z:
+        # Restrict X to torso core (< 0.24m) so outstretched A-pose arms don't widen chest measurement
+        x_lim = 0.215 if z_lvl < 1.34 else 0.245
+        pts = [p for p in body_verts if abs(p.z - z_lvl) <= 0.035 and abs(p.x) < x_lim]
+        if pts:
+            rx = 0.5 * (max(p.x for p in pts) - min(p.x for p in pts))
+            ry = 0.5 * (max(p.y for p in pts) - min(p.y for p in pts))
+            cy = 0.5 * (min(p.y for p in pts) + max(p.y for p in pts))
+        else:
+            rx, ry, cy = 0.185, 0.120, 0.0
+
+        # Structured field jacket drape profile:
+        if z_lvl <= 1.02:
+            # Jacket skirt hangs cleanly OUTSIDE CargoPants_Pelvis (+30mm!)
+            rx = max(rx + 0.032, 0.218)
+            ry = max(ry + 0.032, 0.152)
+        elif z_lvl <= 1.42:
+            # Structured waxed-canvas torso (slightly tighter in mid-chest for Plate Carrier)
+            rx = max(rx + 0.022, 0.188)
+            ry = max(ry + 0.020, 0.138)
+        elif z_lvl <= 1.48:
+            # Broad athletic shoulder yoke tapering smoothly toward neck base
+            rx = max(rx + 0.022, 0.210)
+            ry = max(ry + 0.018, 0.120)
+        else:
+            # Neckline opening tucking neatly under collar/gaiter
+            rx = 0.105
+            ry = 0.100
+
+        ring = []
+        for i in range(n_tseg):
+            a = 2.0 * math.pi * i / n_tseg
+            ca, sa = math.cos(a), math.sin(a)
+            # Superellipse rounded-torso cross section + subtle fabric fold ripples
+            fold = 1.0 + 0.016 * math.sin(a * 4.0 + z_lvl * 18.0)
+            sx = math.copysign(abs(ca) ** 0.85, ca) * rx * fold
+            sy = math.copysign(abs(sa) ** 0.85, sa) * ry * fold
+            ring.append(Vector((sx, cy + sy, z_lvl)))
+        torso_rings.append(ring)
+
+    jacket_torso = bcr.make_lofted_tube("FieldJacket_Torso", torso_rings, closed_ends=True, mat=mat_jacket, uv_scale=2.5)
+    parts.append(jacket_torso)
+
+    # 1B. Clean Quad-Lofted Structured Sleeves (L & R) following Shoulder -> Elbow -> Wrist!
+    n_sseg = 14
+    for sign, side in ((1.0, "L"), (-1.0, "R")):
+        pref = "Left" if side == "L" else "Right"
+        sh_b = rig.data.bones[f"mixamorig:{pref}Arm"]
+        el_b = rig.data.bones[f"mixamorig:{pref}ForeArm"]
+        ha_b = rig.data.bones[f"mixamorig:{pref}Hand"]
+
+        p_sh = Vector(sh_b.head_local)
+        p_el = Vector(el_b.head_local)
+        p_wr = Vector(ha_b.head_local)
+        # Rounded deltoid sleeve cap tucked smoothly inside shoulder yoke (ZERO corner bulge when arms hang parallel!)
+        p_root = p_sh + Vector((-sign * 0.068, 0.0, -0.018))
+
+        sleeve_stations = [
+            (p_root, 0.048, 0.052),
+            (p_sh + Vector((-sign * 0.012, 0.0, -0.008)), 0.066, 0.068),
+            (p_sh.lerp(p_el, 0.25), 0.065, 0.068),
+            (p_sh.lerp(p_el, 0.62), 0.062, 0.064),
+            (p_el, 0.060, 0.062),
+            (p_el.lerp(p_wr, 0.35), 0.057, 0.059),
+            (p_el.lerp(p_wr, 0.72), 0.051, 0.053),
+            (p_el.lerp(p_wr, 0.94), 0.048, 0.050),
+            (p_wr + (p_wr - p_el).normalized() * 0.010, 0.045, 0.047),
+        ]
+        sleeve_rings = []
+        for idx, (pt, r1, r2) in enumerate(sleeve_stations):
+            if idx == 0:
+                tangent = (sleeve_stations[1][0] - pt).normalized()
+            elif idx == len(sleeve_stations) - 1:
+                tangent = (pt - sleeve_stations[-2][0]).normalized()
+            else:
+                tangent = (sleeve_stations[idx + 1][0] - sleeve_stations[idx - 1][0]).normalized()
+            up_ref = Vector((0.0, 0.0, 1.0))
+            u_dir = tangent.cross(up_ref)
+            if u_dir.length < 1e-4:
+                u_dir = Vector((0.0, 1.0, 0.0))
+            u_dir.normalize()
+            v_dir = tangent.cross(u_dir).normalized()
+            ring = []
+            for i in range(n_sseg):
+                a = 2.0 * math.pi * i / n_sseg
+                # Subtle elbow cloth crease ripple
+                fold = 1.0 + (0.04 * math.sin(a * 3.0 + idx * 1.4) if 2 <= idx <= 6 else 0.0)
+                offset = (u_dir * math.cos(a) * r1 + v_dir * math.sin(a) * r2) * fold
+                ring.append(pt + offset)
+            sleeve_rings.append(ring)
+
+        sleeve_obj = bcr.make_lofted_tube(f"FieldJacket_Sleeve_{side}", sleeve_rings, closed_ends=True, mat=mat_jacket, uv_scale=2.8)
+        parts.append(sleeve_obj)
+
+        # Crisp Folded Wrist Cuff Band overlapping the glove wrist cleanly!
+        axis = (p_wr - p_el).normalized()
+        u_dir = axis.cross(Vector((0.0, 0.0, 1.0))).normalized()
+        v_dir = axis.cross(u_dir).normalized()
+        cuff_rings = []
+        for s_off, rc in ((-0.036, 0.053), (-0.014, 0.052), (0.010, 0.048)):
+            c = p_wr + axis * s_off
+            cuff_rings.append([
+                c + (u_dir * math.cos(2 * math.pi * i / 14) + v_dir * math.sin(2 * math.pi * i / 14)) * rc
+                for i in range(14)
+            ])
+        cuff_obj = bcr.make_lofted_tube(f"JacketWristCuff_{side}", cuff_rings, closed_ends=False, mat=mat_jacket, uv_scale=3.2)
+        bcr.add_solidify_rim(cuff_obj, thickness=0.004, offset=1.0)
+        parts.append(cuff_obj)
+
+    # 2. Sleek Flat Folded European Field Jacket Collar (open V-lapel sitting neatly over shoulders!)
+    neck_pos = Vector(rig.data.bones["mixamorig:Neck"].head_local)
+    collar_rings = []
+    n_seg = 16
+    for z_off, rx, ry in (
+        (-0.044, 0.098, 0.094),
+        (-0.008, 0.092, 0.088),
+        (0.010, 0.098, 0.094),
+        (-0.020, 0.130, 0.116),
+    ):
+        ring = []
+        for i in range(n_seg):
+            ang = -math.pi * 0.30 + (math.pi * 1.60) * (i / float(n_seg - 1))
+            x = neck_pos.x + math.cos(ang) * rx
+            y = neck_pos.y - 0.010 + math.sin(ang) * ry
+            front_drop = -0.022 * max(0.0, -math.sin(ang))
+            z = neck_pos.z + z_off + front_drop
+            ring.append(Vector((x, y, z)))
+        collar_rings.append(ring)
+    collar = bcr.make_lofted_tube("JacketCollar", collar_rings, closed_ends=False, mat=mat_collar_dark, uv_scale=3.5)
+    bcr.add_solidify_rim(collar, thickness=0.004, offset=0.0)
+    parts.append(collar)
+
+    # 3. Front Zipper Storm-Flap Placket (conformed flush to clean lofted jacket torso!)
+    placket = bcr.make_conformed_patch(
+        "JacketPlacket",
+        jacket_torso,
+        u_range=(-0.022, 0.022),
+        z_range=(0.805, 1.46),
+        is_front=True,
+        nx=2,
+        nz=7,
+        offset=0.005,
+        thickness=0.005,
+        bevel_corners=False,
+        mat=mat_jacket,
+        uv_scale=3.0,
+    )
+    parts.append(placket)
+
+    # 4. Crisp Lower Hip Bellowed Field Jacket Pockets (L & R, flush on jacket front!)
+    front_hip_y = min(v.co.y for v in jacket_torso.data.vertices if 0.82 <= v.co.z <= 0.95 and abs(v.co.x) < 0.08)
+    for sign, side in ((1.0, "L"), (-1.0, "R")):
+        hip_p = bcr.make_beveled_box(
+            f"JacketHipPocket_{side}",
+            (0.110, 0.024, 0.118),
+            loc=(sign * 0.106, front_hip_y + 0.004, 0.878),
+            rot=(0.03, 0.0, sign * -0.22),
+            bevel=0.006,
+            segments=1,
+            mat=mat_jacket,
+            uv_scale=3.0,
+        )
+        hip_flap = bcr.make_beveled_box(
+            f"JacketHipPocketFlap_{side}",
+            (0.114, 0.028, 0.032),
+            loc=(sign * 0.107, front_hip_y + 0.001, 0.928),
+            rot=(0.06, 0.0, sign * -0.22),
+            bevel=0.005,
+            segments=1,
+            mat=mat_jacket,
+            uv_scale=3.0,
+        )
+        parts.extend([hip_p, hip_flap])
+
+    # Snap Buttons along lower storm placket
+    for bz in (0.84, 0.895, 0.945):
+        btn = bcr.make_beveled_box(
+            f"JacketSnap_{bz:.2f}",
+            (0.011, 0.008, 0.011),
+            loc=(0.0, front_hip_y - 0.009, bz),
+            bevel=0.003,
+            segments=1,
+            mat=mat_metal,
+            uv_scale=8.0,
+        )
+        parts.append(btn)
+
+    l2_obj = bcr.join_objects(parts, "L2_Outer_FieldJacket")
+    bcr.bind_via_data_transfer(l2_obj, body_ref, rig)
+    return l2_obj
+
+def _p2b_build_plate_carrier_belt_kneepads(bcr, 
+    jacket_obj,
+    pants_obj,
+    body_ref,
+    rig,
+    mat_rig_cordura,
+    mat_pouch_olive,
+    mat_leather_dark,
+    mat_metal,
+    mat_brass_amber,
+    mat_lamp_lens,
+):
+    """
+    Builds L3_Armor_PlateCarrierRig:
+      - Contoured hexagonal SAPI front & back armor plates + MOLLE webbing + shoulder straps + cummerbund
+      - 3 beveled Cordura magazine pouches across lower front plate
+      - Clipped left-shoulder tactical flashlight
+      - Utility belt with weathered brass/amber Cobra buckle, left hip dump pouch, right hip holster
+      - Contoured molded tactical knee pads with wraparound leg straps
+    Uses anatomically appropriate bone weighting (rigid plates -> Spine2, belt -> Hips, knee pads -> Leg)!
+    """
+    spine2_parts = []
+    hips_parts = []
+    knee_l_parts = []
+    knee_r_parts = []
+
+    # 1. Front & Back Contoured SAPI Plate Carrier Shells conformed cleanly OUTSIDE L2 Jacket (zero olive poke-through!)
+    front_plate = bcr.make_conformed_patch(
+        "PlateCarrier_Front",
+        jacket_obj,
+        u_range=(-0.145, 0.145),
+        z_range=(1.11, 1.445),
+        is_front=True,
+        nx=6,
+        nz=6,
+        offset=0.018,
+        thickness=0.016,
+        taper_top=0.32,
+        bevel_corners=True,
+        mat=mat_rig_cordura,
+        uv_scale=3.4,
+    )
+    back_plate = bcr.make_conformed_patch(
+        "PlateCarrier_Back",
+        jacket_obj,
+        u_range=(-0.145, 0.145),
+        z_range=(1.11, 1.455),
+        is_front=False,
+        nx=6,
+        nz=6,
+        offset=0.016,
+        thickness=0.016,
+        taper_top=0.28,
+        bevel_corners=True,
+        mat=mat_rig_cordura,
+        uv_scale=3.4,
+    )
+    spine2_parts.extend([front_plate, back_plate])
+
+    # Horizontal MOLLE Webbing Bars across Upper Chest
+    for mz in (1.28, 1.32, 1.36, 1.40):
+        half_w = 0.120 if mz < 1.35 else 0.096
+        molle = bcr.make_conformed_patch(
+            f"MOLLE_{mz:.2f}",
+            front_plate,
+            u_range=(-half_w, half_w),
+            z_range=(mz - 0.007, mz + 0.007),
+            is_front=True,
+            nx=4,
+            nz=1,
+            offset=0.004,
+            thickness=0.005,
+            bevel_corners=False,
+            mat=mat_rig_cordura,
+            uv_scale=4.5,
+        )
+        spine2_parts.append(molle)
+
+    # Side Cummerbund Panels wrapping ribs (L & R)
+    for sign, side in ((1.0, "L"), (-1.0, "R")):
+        cb = bcr.make_beveled_box(
+            f"Cummerbund_{side}",
+            (0.036, 0.245, 0.145),
+            loc=(sign * 0.174, 0.005, 1.185),
+            bevel=0.007,
+            segments=2,
+            mat=mat_rig_cordura,
+            uv_scale=3.8,
+        )
+        spine2_parts.append(cb)
+
+        # Padded Shoulder Straps arching visibly OVER jacket shoulders onto Plate Carrier!
+        strap_rings = []
+        pts = [
+            (sign * 0.095, -0.145, 1.425),
+            (sign * 0.112, -0.095, 1.508),
+            (sign * 0.116, -0.008, 1.538),
+            (sign * 0.112, 0.082, 1.515),
+            (sign * 0.095, 0.148, 1.432),
+        ]
+        for px, py, pz in pts:
+            w = 0.028
+            t = 0.008
+            strap_rings.append([
+                Vector((px - w, py, pz - t)),
+                Vector((px + w, py, pz - t)),
+                Vector((px + w, py, pz + t)),
+                Vector((px - w, py, pz + t)),
+            ])
+        strap = bcr.make_lofted_tube(f"RigShoulderStrap_{side}", strap_rings, closed_ends=True, mat=mat_rig_cordura, uv_scale=4.0)
+        spine2_parts.append(strap)
+
+    # 2. Three Contoured Olive-Tan Magazine Pouches across lower front plate!
+    front_y = min(v.co.y for v in front_plate.data.vertices if 1.12 <= v.co.z <= 1.26 and abs(v.co.x) < 0.05)
+    for idx, px in enumerate((-0.092, 0.0, 0.092)):
+        curve_y = front_y + 0.018 * (abs(px) / 0.092)
+        pouch = bcr.make_beveled_box(
+            f"MagPouch_{idx}",
+            (0.078, 0.052, 0.140),
+            loc=(px, curve_y - 0.018, 1.182),
+            rot=(0.04, 0.0, -px * 1.4),
+            bevel=0.010,
+            segments=2,
+            mat=mat_pouch_olive,
+            uv_scale=3.5,
+        )
+        flap = bcr.make_beveled_box(
+            f"MagPouchFlap_{idx}",
+            (0.082, 0.058, 0.048),
+            loc=(px, curve_y - 0.020, 1.236),
+            rot=(0.08, 0.0, -px * 1.4),
+            bevel=0.008,
+            segments=2,
+            mat=mat_pouch_olive,
+            uv_scale=3.5,
+        )
+        spine2_parts.extend([pouch, flap])
+
+    # 3. Machined Tactical Shoulder Flashlight clipped to Left Chest Strap (+X in Blender = Viktor's Left!)
+    fl_body = bcr.make_beveled_box(
+        "ShoulderFlashlight_Body",
+        (0.030, 0.032, 0.105),
+        loc=(0.092, front_y - 0.005, 1.385),
+        rot=(0.06, 0.0, -0.10),
+        bevel=0.008,
+        segments=2,
+        mat=mat_metal,
+        uv_scale=6.0,
+    )
+    fl_head = bcr.make_beveled_box(
+        "ShoulderFlashlight_Head",
+        (0.036, 0.042, 0.034),
+        loc=(0.092, front_y - 0.016, 1.425),
+        rot=(0.0, 0.0, -0.10),
+        bevel=0.009,
+        segments=2,
+        mat=mat_metal,
+        uv_scale=6.0,
+    )
+    fl_lens = bcr.make_beveled_box(
+        "ShoulderFlashlight_Lens",
+        (0.024, 0.008, 0.024),
+        loc=(0.092, front_y - 0.036, 1.425),
+        bevel=0.005,
+        segments=2,
+        mat=mat_lamp_lens,
+        uv_scale=6.0,
+    )
+    spine2_parts.extend([fl_body, fl_head, fl_lens])
+
+    # 4. Contoured Tactical Utility Belt + Weathered Brass Cobra Buckle + Left Dump Pouch + Right Hip Holster
+    belt_z = 0.995
+    belt_pts = [v.co for v in jacket_obj.data.vertices if abs(v.co.z - belt_z) < 0.035 and abs(v.co.x) < 0.25]
+    belt_rx = (max(abs(p.x) for p in belt_pts) + 0.008) if belt_pts else 0.205
+    belt_ry_f = (abs(min(p.y for p in belt_pts)) + 0.008) if belt_pts else 0.145
+    belt_ry_b = (abs(max(p.y for p in belt_pts)) + 0.008) if belt_pts else 0.140
+    belt_rings = []
+    n_seg = 28
+    for dz, r_off in ((-0.028, 0.0), (-0.028, 0.012), (0.028, 0.012), (0.028, 0.0)):
+        ring = []
+        for i in range(n_seg):
+            a = 2.0 * math.pi * i / n_seg
+            ca, sa = math.cos(a), math.sin(a)
+            ry = belt_ry_f if sa < 0 else belt_ry_b
+            ring.append(Vector((ca * (belt_rx + r_off), sa * (ry + r_off), belt_z + dz)))
+        belt_rings.append(ring)
+    belt = bcr.make_lofted_tube("UtilityBelt", belt_rings, closed_ends=False, mat=mat_leather_dark, uv_scale=4.0)
+    buckle = bcr.make_beveled_box(
+        "BeltBuckle_Cobra",
+        (0.072, 0.022, 0.058),
+        loc=(0.0, -(belt_ry_f + 0.014), belt_z),
+        bevel=0.006,
+        segments=2,
+        mat=mat_brass_amber,
+        uv_scale=6.0,
+    )
+    # Left hip compact utility pouch (+X)
+    hip_pouch_l = bcr.make_beveled_box(
+        "HipPouch_Left",
+        (0.056, 0.095, 0.105),
+        loc=(belt_rx + 0.024, -0.015, belt_z - 0.015),
+        bevel=0.010,
+        segments=2,
+        mat=mat_pouch_olive,
+        uv_scale=3.8,
+    )
+    # Right hip contoured pistol holster (-X = Viktor's Right!)
+    holster = bcr.make_beveled_box(
+        "PistolHolster_Right",
+        (0.054, 0.102, 0.165),
+        loc=(-(belt_rx + 0.022), -0.022, belt_z - 0.078),
+        rot=(0.14, -0.06, 0.0),
+        bevel=0.012,
+        segments=2,
+        mat=mat_leather_dark,
+        uv_scale=4.2,
+    )
+    holster_strap = bcr.make_beveled_box(
+        "HolsterMountStrap",
+        (0.024, 0.055, 0.085),
+        loc=(-(belt_rx + 0.006), -0.018, belt_z - 0.015),
+        bevel=0.005,
+        segments=1,
+        mat=mat_rig_cordura,
+        uv_scale=4.2,
+    )
+    hips_parts.extend([belt, buckle, hip_pouch_l, holster, holster_strap])
+
+    # 5. Contoured Molded Tactical Knee Pads + Snug Fitted Elastic Straps (L & R, ZERO clipping!)
+    for sign, side, target_list in ((1.0, "L", knee_l_parts), (-1.0, "R", knee_r_parts)):
+        knee_b = rig.data.bones[f"mixamorig:{'Left' if side == 'L' else 'Right'}Leg"]
+        kpos = Vector(knee_b.head_local)
+        # Measure exact front & circumference of our new full-volume cargo pants at knee height!
+        k_pts = [v.co for v in pants_obj.data.vertices if abs(v.co.z - kpos.z) < 0.055 and v.co.x * sign > 0.01]
+        kcx = 0.5 * (min(p.x for p in k_pts) + max(p.x for p in k_pts)) if k_pts else kpos.x
+        kcy = 0.5 * (min(p.y for p in k_pts) + max(p.y for p in k_pts)) if k_pts else kpos.y
+        krx = 0.5 * (max(p.x for p in k_pts) - min(p.x for p in k_pts)) if k_pts else 0.075
+        kry = 0.5 * (max(p.y for p in k_pts) - min(p.y for p in k_pts)) if k_pts else 0.078
+
+        # Curved oval tactical knee shell hugging the front of the knee (+6mm outside cargo pants!)
+        bm_k = bmesh.new()
+        bmesh.ops.create_uvsphere(bm_k, u_segments=12, v_segments=8, radius=1.0)
+        # Keep front hemisphere cap & flatten gently into an ergonomic armored knee cup!
+        to_del = [f for f in bm_k.faces if f.calc_center_median().y > 0.15]
+        bmesh.ops.delete(bm_k, geom=to_del, context="FACES")
+        for v in bm_k.verts:
+            v.co.x = kcx + v.co.x * (krx * 0.88)
+            v.co.y = (kcy - kry * 0.55) + v.co.y * (kry * 0.62)
+            v.co.z = kpos.z + v.co.z * 0.072
+        kmesh = bpy.data.meshes.new(f"KneePad_{side}_Mesh")
+        bm_k.to_mesh(kmesh)
+        bm_k.free()
+        kpad = bpy.data.objects.new(f"KneePad_{side}", kmesh)
+        bpy.context.collection.objects.link(kpad)
+        bcr.add_solidify_rim(kpad, thickness=0.009, offset=1.0)
+        bcr.set_smooth(kpad, True)
+        bcr.apply_triplanar_uv(kpad, scale=4.5)
+        bcr.assign_mat(kpad, mat_rig_cordura)
+        target_list.append(kpad)
+
+        # Dual snug flat elastic straps hugging the exact knee trouser ellipse (+4mm outside pants!)
+        for sz in (kpos.z - 0.042, kpos.z + 0.038):
+            s_rings = []
+            for dz in (-0.011, 0.011):
+                ring = [
+                    Vector((
+                        kcx + math.cos(2 * math.pi * i / 18) * (krx + 0.004),
+                        kcy + math.sin(2 * math.pi * i / 18) * (kry + 0.004),
+                        sz + dz,
+                    ))
+                    for i in range(18)
+                ]
+                s_rings.append(ring)
+            kstrap = bcr.make_lofted_tube(f"KneeStrap_{side}_{sz:.2f}", s_rings, closed_ends=False, mat=mat_leather_dark, uv_scale=5.0)
+            bcr.add_solidify_rim(kstrap, thickness=0.0045, offset=1.0)
+            target_list.append(kstrap)
+
+    # Bind each rigid gear subgroup cleanly to its anatomical bone, then merge into single L3 SkinnedMeshRenderer!
+    s2_obj = bcr.join_objects(spine2_parts, "L3_Sub_Rig")
+    bcr.bind_rigid_to_bones(s2_obj, rig, [("mixamorig:Spine2", 0.85), ("mixamorig:Spine1", 0.15)])
+
+    hp_obj = bcr.join_objects(hips_parts, "L3_Sub_Belt")
+    bcr.bind_rigid_to_bones(hp_obj, rig, [("mixamorig:Hips", 0.85), ("mixamorig:Spine", 0.15)])
+
+    kl_obj = bcr.join_objects(knee_l_parts, "L3_Sub_KneeL")
+    bcr.bind_rigid_to_bones(kl_obj, rig, [("mixamorig:LeftLeg", 0.82), ("mixamorig:LeftUpLeg", 0.18)])
+
+    kr_obj = bcr.join_objects(knee_r_parts, "L3_Sub_KneeR")
+    bcr.bind_rigid_to_bones(kr_obj, rig, [("mixamorig:RightLeg", 0.82), ("mixamorig:RightUpLeg", 0.18)])
+
+    # Merge preserving exact per-vertex bone weights!
+    for sub in (s2_obj, hp_obj, kl_obj, kr_obj):
+        sub.modifiers.clear()
+        sub.parent = None
+    l3_obj = bcr.join_objects([s2_obj, hp_obj, kl_obj, kr_obj], "L3_Armor_PlateCarrierRig")
+    l3_obj.parent = rig
+    arm = l3_obj.modifiers.new("Armature", "ARMATURE")
+    arm.object = rig
+    arm.use_vertex_groups = True
+    return l3_obj
+
+def _p2b_build_beanie_and_gaiter(bcr, body_ref, rig, mat_wool):
+    """
+    Builds L4_Head_BeanieGaiter:
+      - Razor-smooth ray-cast-conformed ribbed watch-cap beanie + folded thick cuff (ZERO sawtooth hem,
+        ZERO beret overhang — hugs Viktor's skull cleanly right above the eyebrows!)
+      - Snug pleated knit neck gaiter sitting cleanly below the chin and inside the field jacket collar
+    """
+    neck_b = rig.data.bones["mixamorig:Neck"]
+    eye_l = Vector(rig.data.bones["mixamorig:LeftEye"].head_local)
+    eye_z = eye_l.z
+    eye_y = eye_l.y
+
+    # Measure exact skull center & crown from body_ref
+    head_pts = [v.co for v in body_ref.data.vertices if v.co.z >= eye_z - 0.01]
+    crown_z = max(p.z for p in head_pts)
+    skull_cy = 0.5 * (min(p.y for p in head_pts) + max(p.y for p in head_pts))
+    skull_center = Vector((0.0, skull_cy, eye_z + 0.025))
+
+    # Build clean smooth polar dome rings ray-sampled outward from skull_center onto body_ref!
+    n_seg = 22
+    n_rings = 7
+    dome_rings = []
+    # Polar elevation starting low (+3 deg right above eyebrows/temples) up to crown (+86 deg) -> ZERO forehead gap!
+    for ir in range(n_rings):
+        t = ir / float(n_rings - 1)
+        elev = math.radians(3.0 + t * 83.0)
+        ring = []
+        for i in range(n_seg):
+            az = 2.0 * math.pi * i / n_seg
+            ca, sa = math.cos(az), math.sin(az)
+            # Tilt rim gently higher over forehead (-Y) and lower over back of head (+Y)
+            local_elev = elev - math.radians(10.0 * sa) * (1.0 - t)
+            d = Vector((ca * math.cos(local_elev), sa * math.cos(local_elev), math.sin(local_elev))).normalized()
+            ray_origin = skull_center + d * 0.25
+            hit, loc, norm, _ = body_ref.ray_cast(ray_origin, -d)
+            if hit:
+                surf_p = loc
+            else:
+                surf_p = skull_center + Vector((d.x * 0.088, d.y * 0.106, d.z * 0.105))
+            rib = 0.0012 * math.sin(az * 22.0) * (1.0 - 0.7 * t)
+            cuff_bulge = 0.0062 * max(0.0, 1.0 - max(0.0, t - 0.14) / 0.24) if ir >= 1 else 0.0032
+            out_dir = (surf_p - skull_center).normalized()
+            ring.append(surf_p + out_dir * (0.0065 + cuff_bulge + rib))
+        dome_rings.append(ring)
+
+    # Cap crown smoothly at top
+    crown_cap = Vector((0.0, skull_cy + 0.004, crown_z + 0.011))
+    bm_b = bmesh.new()
+    v_rings = [[bm_b.verts.new(p) for p in r] for r in dome_rings]
+    for r_i in range(len(v_rings) - 1):
+        for j in range(n_seg):
+            jn = (j + 1) % n_seg
+            bm_b.faces.new((v_rings[r_i][j], v_rings[r_i][jn], v_rings[r_i + 1][jn], v_rings[r_i + 1][j]))
+    top_v = bm_b.verts.new(crown_cap)
+    for j in range(n_seg):
+        jn = (j + 1) % n_seg
+        bm_b.faces.new((v_rings[-1][j], v_rings[-1][jn], top_v))
+    bmesh.ops.recalc_face_normals(bm_b, faces=bm_b.faces)
+    bmesh_data = bpy.data.meshes.new("BeanieClean_Mesh")
+    bm_b.to_mesh(bmesh_data)
+    bm_b.free()
+    beanie = bpy.data.objects.new("L4_Sub_Beanie", bmesh_data)
+    bpy.context.collection.objects.link(beanie)
+    bcr.add_solidify_rim(beanie, thickness=0.005, offset=-1.0)
+    bcr.smooth_mesh(beanie, iterations=2, factor=0.35)
+    bcr.set_smooth(beanie, True)
+    bcr.apply_cylindrical_uv(beanie, center_xy=(0.0, skull_cy), scale_u=2.8, scale_v=3.6)
+    bcr.assign_mat(beanie, mat_wool)
+    bcr.bind_rigid_to_bones(beanie, rig, [("mixamorig:Head", 1.0)])
+
+    # 2. Snug Pleated Knit Neck Gaiter (below chin, neatly inside field jacket collar!)
+    gaiter_rings = []
+    n_gseg = 20
+    neck_c = Vector(neck_b.head_local)
+    gaiter_specs = [
+        (neck_c.z - 0.030, 0.078, 0.076),
+        (neck_c.z - 0.010, 0.073, 0.072),
+        (neck_c.z + 0.010, 0.070, 0.070),
+        (neck_c.z + 0.028, 0.072, 0.072),
+        (neck_c.z + 0.042, 0.067, 0.068),
+    ]
+    for idx, (gz, rx, ry) in enumerate(gaiter_specs):
+        pleat = 1.0 + (0.042 if idx % 2 == 1 else -0.020)
+        ring = [
+            Vector((neck_c.x + math.cos(2 * math.pi * i / n_gseg) * rx * pleat, neck_c.y - 0.014 + math.sin(2 * math.pi * i / n_gseg) * ry * pleat, gz))
+            for i in range(n_gseg)
+        ]
+        gaiter_rings.append(ring)
+    gaiter = bcr.make_lofted_tube("NeckGaiter", gaiter_rings, closed_ends=False, mat=mat_wool, uv_scale=3.8)
+    bcr.add_solidify_rim(gaiter, thickness=0.004, offset=0.0)
+    bcr.apply_cylindrical_uv(gaiter, center_xy=(neck_c.x, neck_c.y), scale_u=2.4, scale_v=4.2)
+    bcr.assign_mat(gaiter, mat_wool)
+    bcr.bind_rigid_to_bones(gaiter, rig, [("mixamorig:Neck", 0.72), ("mixamorig:Spine2", 0.28)])
+
+    for sub in (beanie, gaiter):
+        sub.modifiers.clear()
+        sub.parent = None
+    l4_head = bcr.join_objects([beanie, gaiter], "L4_Head_BeanieGaiter")
+    l4_head.parent = rig
+    arm = l4_head.modifiers.new("Armature", "ARMATURE")
+    arm.object = rig
+    arm.use_vertex_groups = True
+    return l4_head
+
 # Full Character Assembly Functions (Phase 2B)
 # ---------------------------------------------------------------------------
 
@@ -1805,7 +2466,7 @@ def build_raider_firearm_rigged(bcr, out_dir, tex_dir, preview_dir=None):
     l1.name = "L1_Base_RaiderFirearm"
 
     # L2: Rust-Ochre Field Parka + Quarantine-Amber Raider Armband on Left Upper Arm
-    l2 = bcr.build_field_jacket(body_ref, rig, mat_parka, mat_collar, mat_metal)
+    l2 = _p2b_build_field_jacket(bcr, body_ref, rig, mat_parka, mat_collar, mat_metal)
     l2.name = "L2_Parka_RaiderFirearm"
 
     # Armband ring on LeftArm
@@ -1823,11 +2484,11 @@ def build_raider_firearm_rigged(bcr, out_dir, tex_dir, preview_dir=None):
     bcr.bind_rigid_to_bones(armband, rig, [("mixamorig:LeftArm", 1.0)])
 
     # L3: Tactical Chest Rig, Mag Pouches, Utility Belt & Kneepads
-    l3 = bcr.build_plate_carrier_belt_kneepads(l2, l1, body_ref, rig, mat_rig, mat_pouch, mat_boot, mat_metal, mat_brass, mat_lamp)
+    l3 = _p2b_build_plate_carrier_belt_kneepads(bcr, l2, l1, body_ref, rig, mat_rig, mat_pouch, mat_boot, mat_metal, mat_brass, mat_lamp)
     l3.name = "L3_Rig_RaiderFirearm"
 
     # L4: Ribbed Beanie + Raised Tactical Face Mask/Gaiter (eyes stay expressive!)
-    l4_beanie = bcr.build_beanie_and_gaiter(body_ref, rig, mat_mask)
+    l4_beanie = _p2b_build_beanie_and_gaiter(bcr, body_ref, rig, mat_mask)
     l4_beanie.name = "L4_Head_RaiderBeanie"
     l4_mask = _build_face_bandana_or_balaclava(bcr, body_ref, rig, mat_mask, name="L4_Mask_RaiderFirearm", high_bridge=True)
 

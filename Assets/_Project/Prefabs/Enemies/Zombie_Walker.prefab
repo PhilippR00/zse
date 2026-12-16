@@ -190,6 +190,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Char_Zombie_Walker
       objectReference: {fileID: 0}
+    - target: {fileID: 4580987918559930941, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
       propertyPath: m_Controller
       value: 
@@ -197,6 +201,14 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
       propertyPath: m_ApplyRootMotion
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7065984022546761458, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9211337430643261059, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

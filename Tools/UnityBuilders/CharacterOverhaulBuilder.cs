@@ -785,6 +785,7 @@ public static class CharacterOverhaulBuilder
             modelInst.transform.localRotation = Quaternion.identity;
             modelInst.transform.localScale = Vector3.one;
             ApplyCharMaterials(modelInst, charMats);
+            EnableSkinnedMeshOffscreenUpdates(modelInst);
 
             Animator anim = modelInst.GetComponent<Animator>() ?? modelInst.GetComponentInChildren<Animator>(true);
             if (anim == null) anim = modelInst.AddComponent<Animator>();
@@ -856,6 +857,7 @@ public static class CharacterOverhaulBuilder
             firearmInst.transform.localRotation = Quaternion.identity;
             firearmInst.transform.localScale = Vector3.one;
             ApplyCharMaterials(firearmInst, charMats);
+            EnableSkinnedMeshOffscreenUpdates(firearmInst);
 
             Animator firearmAnim = firearmInst.GetComponent<Animator>() ?? firearmInst.GetComponentInChildren<Animator>(true);
             if (firearmAnim == null) firearmAnim = firearmInst.AddComponent<Animator>();
@@ -870,6 +872,7 @@ public static class CharacterOverhaulBuilder
             meleeInst.transform.localRotation = Quaternion.identity;
             meleeInst.transform.localScale = Vector3.one;
             ApplyCharMaterials(meleeInst, charMats);
+            EnableSkinnedMeshOffscreenUpdates(meleeInst);
 
             Animator meleeAnim = meleeInst.GetComponent<Animator>() ?? meleeInst.GetComponentInChildren<Animator>(true);
             if (meleeAnim == null) meleeAnim = meleeInst.AddComponent<Animator>();
@@ -906,6 +909,20 @@ public static class CharacterOverhaulBuilder
         finally
         {
             UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    private static void EnableSkinnedMeshOffscreenUpdates(GameObject root)
+    {
+        if (root == null) return;
+        SkinnedMeshRenderer[] smrs = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        for (int i = 0; i < smrs.Length; i++)
+        {
+            if (smrs[i] != null)
+            {
+                // BUG-043: Prevent Frustum-Culling of head/mask/beanie/hood submeshes when corpses lie horizontally!
+                smrs[i].updateWhenOffscreen = true;
+            }
         }
     }
 

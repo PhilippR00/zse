@@ -186,6 +186,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7021621676920689625, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: -6161403949991764176, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
       propertyPath: m_LocalRotation.x
       value: 0.16324653
@@ -194,9 +198,25 @@ PrefabInstance:
       propertyPath: m_LocalRotation.z
       value: -0.04881309
       objectReference: {fileID: 0}
+    - target: {fileID: -5004568197308865742, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -3887950523315046628, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -146971036919862358, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
       propertyPath: m_Name
       value: Char_Raider_Firearm
+      objectReference: {fileID: 0}
+    - target: {fileID: 3467879573208495672, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
       propertyPath: m_Controller
@@ -205,6 +225,14 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
       propertyPath: m_ApplyRootMotion
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6168380856047900035, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7377960323680073565, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -279,6 +307,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -5227100964605371773, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -2082533487717729184, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
       propertyPath: m_Name
       value: Char_Raider_Melee
@@ -294,6 +330,22 @@ PrefabInstance:
     - target: {fileID: 5866666021909216657, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
       propertyPath: m_ApplyRootMotion
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6701158167056281786, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6977642135477516627, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7519718694110034540, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7898083585857123336, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

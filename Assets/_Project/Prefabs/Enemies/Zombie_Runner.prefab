@@ -178,6 +178,22 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7638980880342624196, guid: f29b14b3a6f5bb84aa178f4aebe8209e, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -6972647462618930039, guid: f29b14b3a6f5bb84aa178f4aebe8209e, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -2692857872858943029, guid: f29b14b3a6f5bb84aa178f4aebe8209e, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -2180583932716289940, guid: f29b14b3a6f5bb84aa178f4aebe8209e, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: f29b14b3a6f5bb84aa178f4aebe8209e, type: 3}
       propertyPath: m_Name
       value: Char_Zombie_Runner

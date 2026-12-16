@@ -92,6 +92,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_Char_Survivor_Hair
+    second: {fileID: 2100000, guid: 0b02f61ec30aeca4ebb99bd8d94e9d38, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_Char_Survivor_Jacket
     second: {fileID: 2100000, guid: 333292f3e2964b247a8f7312206e43d3, type: 2}
   - first:

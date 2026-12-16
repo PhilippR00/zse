@@ -118,6 +118,7 @@ namespace ZSE.Game.Runtime
                 _initialVisualScale = _visualRoot.localScale;
                 _initialVisualLocalPos = _visualRoot.localPosition;
                 _visualRenderers = _visualRoot.GetComponentsInChildren<Renderer>(includeInactive: true);
+                EnableSkinnedMeshOffscreenBounds();
             }
 
             _hashSpeed = Animator.StringToHash("Speed");
@@ -568,6 +569,22 @@ namespace ZSE.Game.Runtime
             _coordinator?.RegisterDynamicLootContainer(interactable);
         }
 
+        private void EnableSkinnedMeshOffscreenBounds()
+        {
+            if (_visualRenderers == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _visualRenderers.Length; i++)
+            {
+                if (_visualRenderers[i] is SkinnedMeshRenderer smr && !smr.updateWhenOffscreen)
+                {
+                    smr.updateWhenOffscreen = true;
+                }
+            }
+        }
+
         private void EnterDeadPresentation()
         {
             if (_agent != null)
@@ -594,6 +611,7 @@ namespace ZSE.Game.Runtime
 
             _isDeadCorpseSettling = true;
             _deadCorpseElapsed = 0f;
+            EnableSkinnedMeshOffscreenBounds();
 
             if (HasActiveAnimator)
             {
