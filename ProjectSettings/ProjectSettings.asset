@@ -323,49 +323,49 @@ PlayerSettings:
   - m_BuildTarget: 
     m_Icons:
     - serializedVersion: 2
-      m_Icon: {fileID: 2800000, guid: bc13cd6592914fc49912c536e62f5e04, type: 3}
+      m_Icon: {fileID: 2800000, guid: 5a29c4de382965745ad8d77f44bb6ea8, type: 3}
       m_Width: 128
       m_Height: 128
       m_Kind: 0
   - m_BuildTarget: Standalone
     m_Icons:
     - serializedVersion: 2
-      m_Icon: {fileID: 2800000, guid: bc13cd6592914fc49912c536e62f5e04, type: 3}
+      m_Icon: {fileID: 2800000, guid: 8c7998bc4c900bc40849421f78864378, type: 3}
       m_Width: 1024
       m_Height: 1024
       m_Kind: 0
     - serializedVersion: 2
-      m_Icon: {fileID: 2800000, guid: bc13cd6592914fc49912c536e62f5e04, type: 3}
+      m_Icon: {fileID: 2800000, guid: 9d2867431867d1f4a9507ab316ce6b81, type: 3}
       m_Width: 512
       m_Height: 512
       m_Kind: 0
     - serializedVersion: 2
-      m_Icon: {fileID: 2800000, guid: bc13cd6592914fc49912c536e62f5e04, type: 3}
+      m_Icon: {fileID: 2800000, guid: 5a29c4de382965745ad8d77f44bb6ea8, type: 3}
       m_Width: 256
       m_Height: 256
       m_Kind: 0
     - serializedVersion: 2
-      m_Icon: {fileID: 2800000, guid: bc13cd6592914fc49912c536e62f5e04, type: 3}
+      m_Icon: {fileID: 2800000, guid: 755ffd557c545c742b224af0dca731db, type: 3}
       m_Width: 128
       m_Height: 128
       m_Kind: 0
     - serializedVersion: 2
-      m_Icon: {fileID: 2800000, guid: bc13cd6592914fc49912c536e62f5e04, type: 3}
+      m_Icon: {fileID: 2800000, guid: 87097530333699449a232d16cac1ceaa, type: 3}
       m_Width: 64
       m_Height: 64
       m_Kind: 0
     - serializedVersion: 2
-      m_Icon: {fileID: 2800000, guid: bc13cd6592914fc49912c536e62f5e04, type: 3}
+      m_Icon: {fileID: 2800000, guid: a7e2a684276d41b4499ba32fb00e56c6, type: 3}
       m_Width: 48
       m_Height: 48
       m_Kind: 0
     - serializedVersion: 2
-      m_Icon: {fileID: 2800000, guid: bc13cd6592914fc49912c536e62f5e04, type: 3}
+      m_Icon: {fileID: 2800000, guid: 88452bcb83c20d84383cdaca029df69e, type: 3}
       m_Width: 32
       m_Height: 32
       m_Kind: 0
     - serializedVersion: 2
-      m_Icon: {fileID: 2800000, guid: bc13cd6592914fc49912c536e62f5e04, type: 3}
+      m_Icon: {fileID: 2800000, guid: b157e19a461b66e439ceebb4c8e40ba5, type: 3}
       m_Width: 16
       m_Height: 16
       m_Kind: 0
