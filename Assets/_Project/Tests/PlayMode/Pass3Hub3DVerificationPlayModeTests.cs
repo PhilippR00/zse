@@ -212,11 +212,17 @@ namespace ZSE.Tests.PlayMode
             Rect rootRect = ui.Root.worldBound;
             VisualElement topDock = ui.Root.Q<VisualElement>(className: "coop-top-dock");
             VisualElement botDock = ui.Root.Q<VisualElement>(className: "coop-bottom-dock");
+            VisualElement bottomBar = ui.Root.Q<VisualElement>("hub-bottom-bar");
             Assert.That(topDock, Is.Not.Null);
             Assert.That(botDock, Is.Not.Null);
+            Assert.That(bottomBar, Is.Not.Null);
+            Assert.That(botDock.worldBound.yMax, Is.LessThanOrEqualTo(bottomBar.worldBound.yMin + 1f),
+                $"CO-OP bottom dock overflows into hub bottom bar ({botDock.worldBound.yMax:F1} > {bottomBar.worldBound.yMin:F1}).");
 
             float topDockBottomNorm = topDock.worldBound.yMax / Mathf.Max(1f, rootRect.height);
             float botDockTopNorm = botDock.worldBound.yMin / Mathf.Max(1f, rootRect.height);
+            float[] lampTopUiYs = new float[4];
+            float[] lampBottomUiYs = new float[4];
 
             for (int i = 0; i < 4; i++)
             {
@@ -226,19 +232,21 @@ namespace ZSE.Tests.PlayMode
                 Assert.That(lampVps[i].y, Is.LessThan(botDockTopNorm - 0.08f),
                     $"CO-OP lamp #{i} lower rim is grazed by bottom UI dock (lampY={lampVps[i].y:F3} >= botDockTop-0.08={botDockTopNorm - 0.08f:F3}).");
 
-                // Also verify the actual 3D bottom rim of the circular lamp mesh stays unobstructed above .coop-bottom-dock!
+                // Also verify the actual 3D top & bottom rims of the circular lamp mesh stay unobstructed!
                 GameObject lampGo = GameObject.Find($"Mod_Coop_Lamp_{i}");
                 Assert.That(lampGo, Is.Not.Null, $"Expected Mod_Coop_Lamp_{i} in Hub_Bunker.");
                 Renderer lampRenderer = lampGo.GetComponentInChildren<Renderer>();
                 Assert.That(lampRenderer, Is.Not.Null);
                 Bounds lb = lampRenderer.bounds;
+                Vector3 lampTopVp = cam.WorldToViewportPoint(new Vector3(lb.center.x, lb.max.y, lb.center.z));
                 Vector3 lampBottomVp = cam.WorldToViewportPoint(new Vector3(lb.center.x, lb.min.y, lb.center.z));
-                float lampBottomUiY = (1f - lampBottomVp.y) * rootRect.height;
-                Assert.That(lampBottomUiY, Is.LessThanOrEqualTo(botDock.worldBound.yMin - 4f),
-                    $"CO-OP lamp #{i} 3D lower rim clips behind .coop-bottom-dock (lampBottomUiY={lampBottomUiY:F1} > botDock.yMin-4={botDock.worldBound.yMin - 4f:F1}).");
+                lampTopUiYs[i] = (1f - lampTopVp.y) * rootRect.height;
+                lampBottomUiYs[i] = (1f - lampBottomVp.y) * rootRect.height;
+                Assert.That(lampBottomUiYs[i], Is.LessThanOrEqualTo(botDock.worldBound.yMin - 4f),
+                    $"CO-OP lamp #{i} 3D lower rim clips behind .coop-bottom-dock (lampBottomUiY={lampBottomUiYs[i]:F1} > botDock.yMin-4={botDock.worldBound.yMin - 4f:F1}).");
             }
 
-            // Occupied slot 0 shows translucent player name chip strictly between top & bottom docks; unoccupied slots 1..3 remain hidden!
+            // Occupied slot 0 shows translucent player name chip strictly between top dock & 3D lamp top rim; unoccupied slots 1..3 remain hidden!
             VisualElement chip0 = ui.Root.Q<VisualElement>("coop-lamp-chip-0");
             Label name0 = ui.Root.Q<Label>("coop-lamp-name-0");
             Assert.That(chip0, Is.Not.Null);
@@ -246,6 +254,8 @@ namespace ZSE.Tests.PlayMode
             Assert.That(name0.text, Does.Contain("PASS3COMMANDER"));
             Assert.That(chip0.worldBound.yMin, Is.GreaterThanOrEqualTo(topDock.worldBound.yMax + 2f),
                 $"Solo CO-OP name chip clips top dock ({chip0.worldBound.yMin:F1} < {topDock.worldBound.yMax + 2f:F1}).");
+            Assert.That(chip0.worldBound.yMax, Is.LessThanOrEqualTo(lampTopUiYs[0] - 2f),
+                $"Solo CO-OP name chip overlaps 3D lamp #0 ({chip0.worldBound.yMax:F1} > {lampTopUiYs[0] - 2f:F1}).");
             Assert.That(chip0.worldBound.yMax, Is.LessThanOrEqualTo(botDock.worldBound.yMin - 2f),
                 $"Solo CO-OP name chip clips bottom dock ({chip0.worldBound.yMax:F1} > {botDock.worldBound.yMin - 2f:F1}).");
             for (int i = 1; i < 4; i++)
@@ -255,7 +265,31 @@ namespace ZSE.Tests.PlayMode
                 Assert.That(emptyChip.ClassListContains("hidden"), Is.True, $"Empty CO-OP slot #{i} chip must stay hidden.");
             }
 
-            // 4-Player CO-OP Long Steam Name Stress Test (28-char names: 0 dock clipping & 0 chip-to-chip overlap!)
+            // 4-Player CO-OP Long Steam Name + 8 Active Steam Friend Lobbies Stress Test:
+            // Must keep .coop-top-dock bounded (horizontal scroll), .coop-bottom-dock above #hub-bottom-bar,
+            // 0 dock clipping, 0 chip-over-lamp overlap, and 0 horizontal chip-to-chip overlap!
+            var eightFriendLobbies = new List<CoopFriendLobbyInfo>(8);
+            for (int f = 0; f < 8; f++)
+            {
+                eightFriendLobbies.Add(new CoopFriendLobbyInfo(
+                    (ulong)(9000 + f),
+                    (ulong)(76561198000001000UL + (ulong)f),
+                    $"STEAM_FREUND_0{f + 1}",
+                    "sector_01_lindenstrasse",
+                    RaidTimeOfDayPreset.LateAutumnDay,
+                    currentPlayers: (f % 3) + 1,
+                    maxPlayers: 4,
+                    inRaid: f == 7));
+            }
+            ui.SetCoopSteamPresentationState(
+                CoopTransportMode.SteamP2pLobby,
+                steamAvailable: true,
+                relayReady: true,
+                detailText: "Steam-Server bereit (AppID 480)",
+                activeInviteToken: string.Empty,
+                isConnectingOrPending: false,
+                friendLobbies: eightFriendLobbies);
+
             var fourPlayerLobby = new CoopLobbyState();
             fourPlayerLobby.StartHosting(
                 1UL,
@@ -265,15 +299,20 @@ namespace ZSE.Tests.PlayMode
             fourPlayerLobby.TryAddClient(2UL, new CoopJoinRequest("VIKTOR_QUARANTAENE_MEDIC_02", 4, 310, 3, "Schrotflinte", false));
             fourPlayerLobby.TryAddClient(3UL, new CoopJoinRequest("SCHROTTPLATZ_MECHANIKER_03", 3, 210, 2, "MP5 9mm", true));
             fourPlayerLobby.TryAddClient(4UL, new CoopJoinRequest("ALTSTADT_AUFKLAERER_NORD_04", 6, 600, 6, "Pistole 9mm", false));
+            ui.SetCoopLobbyState(fourPlayerLobby);
 
             // Temporarily pause HubBunkerSceneController.LateUpdate so it doesn't overwrite our 4-player mock lobby with solo state
             sceneCtrl.enabled = false;
             try
             {
-                ui.ApplyProjectedCoopLampLabels(lampVps, fourPlayerLobby, localInfected: false);
                 yield return null;
                 ui.ApplyProjectedCoopLampLabels(lampVps, fourPlayerLobby, localInfected: false);
                 yield return null;
+                ui.ApplyProjectedCoopLampLabels(lampVps, fourPlayerLobby, localInfected: false);
+                yield return null;
+
+                Assert.That(botDock.worldBound.yMax, Is.LessThanOrEqualTo(bottomBar.worldBound.yMin + 1f),
+                    $"With 8 active friend lobbies, .coop-bottom-dock overflows into #hub-bottom-bar ({botDock.worldBound.yMax:F1} > {bottomBar.worldBound.yMin:F1}).");
 
                 Rect[] chipBounds = new Rect[4];
                 for (int i = 0; i < 4; i++)
@@ -282,9 +321,13 @@ namespace ZSE.Tests.PlayMode
                     Assert.That(ch.ClassListContains("hidden"), Is.False, $"4-player CO-OP chip #{i} must be visible.");
                     chipBounds[i] = ch.worldBound;
                     Assert.That(chipBounds[i].yMin, Is.GreaterThanOrEqualTo(topDock.worldBound.yMax + 2f),
-                        $"4-player chip #{i} clips top dock ({chipBounds[i].yMin:F1} < {topDock.worldBound.yMax + 2f:F1}).");
+                        $"4-player chip #{i} clips top dock with 8 friend lobbies ({chipBounds[i].yMin:F1} < {topDock.worldBound.yMax + 2f:F1}).");
+                    Assert.That(chipBounds[i].yMax, Is.LessThanOrEqualTo(lampTopUiYs[i] - 2f),
+                        $"4-player chip #{i} is pushed down onto 3D lamp #{i} ({chipBounds[i].yMax:F1} > {lampTopUiYs[i] - 2f:F1}).");
                     Assert.That(chipBounds[i].yMax, Is.LessThanOrEqualTo(botDock.worldBound.yMin - 2f),
                         $"4-player chip #{i} clips bottom dock ({chipBounds[i].yMax:F1} > {botDock.worldBound.yMin - 2f:F1}).");
+                    Assert.That(lampBottomUiYs[i], Is.LessThanOrEqualTo(botDock.worldBound.yMin - 4f),
+                        $"With 8 friend lobbies, CO-OP lamp #{i} lower rim clips bottom dock ({lampBottomUiYs[i]:F1} > {botDock.worldBound.yMin - 4f:F1}).");
                 }
 
                 // Sort by xMin in case lamp screen order is left-to-right or right-to-left and ensure zero horizontal overlap!

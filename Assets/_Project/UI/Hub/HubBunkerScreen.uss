@@ -4184,17 +4184,59 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     flex-shrink: 0;
 }
 
+.coop-friends-scroll {
+    flex-grow: 0;
+    flex-shrink: 0;
+    min-height: 20px;
+    max-height: 52px;
+}
+
+.coop-friends-scroll .unity-scroller--horizontal {
+    height: 8px;
+    min-height: 8px;
+    max-height: 8px;
+    margin-top: 3px;
+}
+
+.coop-friends-scroll .unity-scroller--horizontal .unity-scroller__low-button,
+.coop-friends-scroll .unity-scroller--horizontal .unity-scroller__high-button {
+    display: none;
+}
+
+.coop-friends-scroll .unity-scroller--horizontal .unity-base-slider--horizontal {
+    margin-left: 0;
+    margin-right: 0;
+    min-height: 8px;
+    height: 8px;
+}
+
+.coop-friends-scroll .unity-scroller--horizontal .unity-base-slider__tracker {
+    height: 6px;
+    top: 1px;
+    background-color: rgba(14, 20, 26, 0.85);
+    border-width: 0;
+    border-radius: 3px;
+}
+
+.coop-friends-scroll .unity-scroller--horizontal .unity-base-slider__dragger {
+    height: 6px;
+    top: 1px;
+    background-color: rgba(141, 142, 136, 0.55);
+    border-width: 0;
+    border-radius: 3px;
+}
+
 .coop-friends-list {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    min-height: 32px;
+    min-height: 20px;
 }
 
 .coop-friends-empty {
     color: var(--zse-text-muted);
     font-size: 11px;
-    white-space: normal;
+    white-space: nowrap;
 }
 
 .coop-friend-card {
@@ -4208,10 +4250,11 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     border-bottom-color: var(--zse-hairline);
     border-left-color: var(--zse-moss-bright);
     border-radius: var(--zse-radius-sm);
-    padding: 5px 8px;
+    padding: 3px 8px;
     margin-right: 8px;
-    margin-bottom: 4px;
-    min-width: 268px;
+    margin-bottom: 0;
+    min-width: 256px;
+    flex-shrink: 0;
 }
 
 .coop-friend-card-busy {
@@ -4699,28 +4742,37 @@ HUB-BUNKER 2.0 — 3D-STAGE-FIRST SPATIAL OVERHAUL STYLES
 
 .coop-top-dock {
     flex-shrink: 0;
-    padding: 6px 10px;
+    padding: 5px 10px;
     background-color: rgba(15, 22, 29, 0.84);
 }
 
 .coop-top-dock .panel-header-row {
-    padding-bottom: 4px;
+    padding-bottom: 3px;
     margin-bottom: 4px;
 }
 
 .coop-transport-bar-compact {
     padding: 3px 8px;
-    margin-bottom: 4px;
+    margin-bottom: 3px;
 }
 
 .coop-controls-bar-compact {
-    padding: 4px 8px;
-    margin-bottom: 4px;
+    padding: 3px 8px;
+    margin-bottom: 3px;
 }
 
 .coop-friends-strip-compact {
-    padding: 4px 8px;
+    padding: 3px 8px;
     margin-bottom: 0;
+}
+
+.coop-friends-strip-compact .coop-friends-header {
+    margin-bottom: 3px;
+}
+
+.coop-friends-strip-compact .coop-friends-scroll {
+    min-height: 18px;
+    max-height: 50px;
 }
 
 .coop-friends-strip-compact .coop-friends-list {
@@ -4729,24 +4781,49 @@ HUB-BUNKER 2.0 — 3D-STAGE-FIRST SPATIAL OVERHAUL STYLES
 
 .stage-open-spacer-coop {
     flex-grow: 1;
-    min-height: 210px;
+    flex-basis: 0;
+    min-height: 96px;
 }
 
 .coop-bottom-dock {
     flex-shrink: 0;
-    padding: 7px 10px;
+    padding: 6px 10px;
     background-color: rgba(15, 22, 29, 0.86);
 }
 
 .coop-slots-row-compact {
-    margin-bottom: 6px;
+    margin-bottom: 4px;
     flex-grow: 0;
-    min-height: 112px;
+    min-height: 104px;
 }
 
 .coop-bottom-dock .coop-slot {
     padding: 6px 9px;
-    min-height: 108px;
+    min-height: 100px;
+}
+
+.coop-bottom-dock .coop-slot-header {
+    margin-bottom: 6px;
+}
+
+.coop-bottom-dock .coop-player-meta {
+    margin-top: 2px;
+    margin-bottom: 8px;
+}
+
+.coop-bottom-dock .coop-loadout-box {
+    padding: 5px 8px;
+    margin-bottom: 6px;
+}
+
+.coop-bottom-dock .coop-kick-btn {
+    height: 24px;
+    margin-top: 4px;
+}
+
+.coop-bottom-dock .coop-mission-bar {
+    padding: 7px 12px;
+    margin-top: 4px;
 }
 
 .coop-arch-compact {

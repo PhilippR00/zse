@@ -663,8 +663,10 @@ namespace ZSE.Game.Runtime
                 chip.style.maxWidth = dynamicMaxChipWidth;
                 float chipH = chip.worldBound.height > 10f ? chip.worldBound.height : 38f;
                 float halfW = Mathf.Max(46f, dynamicMaxChipWidth * 0.5f);
-                float minLy = topDockBottomLocal + chipH + 10f;
-                float maxLy = Mathf.Max(minLy, bottomDockTopLocal - 10f);
+                // Account for .coop-lamp-chip { translate: -50% -100%; margin-top: -6px; }
+                const float chipMarginTopOffset = 6f;
+                float minLy = topDockBottomLocal + chipH + chipMarginTopOffset + 8f;
+                float maxLy = Mathf.Max(minLy, bottomDockTopLocal + chipMarginTopOffset - 8f);
 
                 float lx = (vp.x * rootRect.width) - layerRect.xMin;
                 float ly = (vp.y * rootRect.height) - layerRect.yMin;

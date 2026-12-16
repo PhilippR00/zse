@@ -1099,7 +1099,9 @@
                                 </ui:VisualElement>
                                 <ui:Button name="coop-friends-refresh-button" text="AKTUALISIEREN" class="ghost-button coop-refresh-btn" />
                             </ui:VisualElement>
-                            <ui:VisualElement name="coop-friends-list" class="coop-friends-list" />
+                            <ui:ScrollView name="coop-friends-scroll" mode="Horizontal" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Auto" class="coop-friends-scroll">
+                                <ui:VisualElement name="coop-friends-list" class="coop-friends-list" />
+                            </ui:ScrollView>
                         </ui:VisualElement>
                     </ui:VisualElement>
 
