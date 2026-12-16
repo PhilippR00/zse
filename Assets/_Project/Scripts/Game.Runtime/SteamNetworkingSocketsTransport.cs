@@ -507,6 +507,12 @@ namespace ZSE.Game.Runtime
 #if ZSE_STEAMWORKS && !DISABLESTEAMWORKS
         private static bool IsSteamSocketsReadyForStart()
         {
+            SteamRuntimeManager runtime = SteamRuntimeManager.Instance;
+            if (runtime != null && !runtime.IsSteamInitialized)
+            {
+                return false;
+            }
+
             try
             {
                 return SteamAPI.IsSteamRunning() && SteamUser.BLoggedOn();
@@ -565,7 +571,10 @@ namespace ZSE.Game.Runtime
 
                     if (size > _receiveBuffer.Length)
                     {
-                        int nextSize = Math.Min(MaxReliablePayloadBytes, Math.Max(size, _receiveBuffer.Length * 2));
+                        int doubled = _receiveBuffer.Length <= (int.MaxValue / 2) ? _receiveBuffer.Length * 2 : size;
+                        int nextSize = size > MaxReliablePayloadBytes
+                            ? size
+                            : Math.Min(MaxReliablePayloadBytes, Math.Max(size, doubled));
                         _receiveBuffer = new byte[nextSize];
                     }
 

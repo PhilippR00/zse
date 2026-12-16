@@ -77,6 +77,8 @@ namespace ZSE.Tests.PlayMode
             bool refreshClicked = false;
             bool cancelClicked = false;
             ulong joinedFriendLobbyId = 0UL;
+            bool directIpJoinClicked = false;
+            string tokenJoinSubmitted = string.Empty;
 
             ui.CoopTransportModeSelected += mode => selectedTransport = mode;
             ui.CoopInviteRequested += () => inviteClicked = true;
@@ -84,6 +86,8 @@ namespace ZSE.Tests.PlayMode
             ui.CoopRefreshFriendLobbiesRequested += () => refreshClicked = true;
             ui.CoopJoinFriendLobbyRequested += info => joinedFriendLobbyId = info.LobbyId;
             ui.CoopCancelConnectRequested += () => cancelClicked = true;
+            ui.CoopJoinRequested += (_, _) => directIpJoinClicked = true;
+            ui.CoopJoinByTokenRequested += tok => tokenJoinSubmitted = tok;
 
             var friendLobbies = new List<CoopFriendLobbyInfo>
             {
@@ -121,12 +125,28 @@ namespace ZSE.Tests.PlayMode
                 friendLobbies: friendLobbies);
             for (int i = 0; i < 3; i++) simulate.FrameUpdate();
 
-            // Steam-Ready pills & hidden port input in Steam mode
+            // Steam-Ready pills, hidden port input, and cleared 127.0.0.1 default in Steam mode
             Assert.That(rootVisualElement.Q<Label>("coop-transport-pill").text, Is.EqualTo("STEAM-SERVER BEREIT · PHILIPP"));
             Assert.That(rootVisualElement.Q<Label>("coop-relay-pill").text, Is.EqualTo("VALVE SDR VERBUNDEN"));
             Assert.That(rootVisualElement.Q("coop-host-port-group").ClassListContains("hidden"), Is.True);
             Assert.That(rootVisualElement.Q<Button>("coop-host-start-button").text, Is.EqualTo("STEAM-LOBBY HOSTEN"));
             Assert.That(rootVisualElement.Q<Label>("coop-friends-count-pill").text, Is.EqualTo("1 OFFEN · 2 AKTIV"));
+
+            TextField joinInput = rootVisualElement.Q<TextField>("coop-join-ip-input");
+            Assert.That(joinInput.value, Is.EqualTo(string.Empty), "Steam mode INVITE-LINK input must not show 127.0.0.1.");
+
+            // Clicking Join with empty input in Steam mode warns instead of silently falling back to Direct-IP
+            simulate.Click(rootVisualElement.Q<Button>("coop-join-button"));
+            simulate.FrameUpdate();
+            Assert.That(directIpJoinClicked, Is.False);
+            Assert.That(rootVisualElement.Q<Label>("coop-feedback-text").text, Does.Contain("Steam-Einladungs-Link"));
+
+            // Pasting a raw numeric Steam Lobby ID routes through token join
+            joinInput.value = "109775249000555999";
+            simulate.Click(rootVisualElement.Q<Button>("coop-join-button"));
+            simulate.FrameUpdate();
+            Assert.That(tokenJoinSubmitted, Is.EqualTo("zse-steam://109775249000555999"));
+            joinInput.value = string.Empty;
 
             // Transport toggle emits DirectIp & SteamP2pLobby
             simulate.Click(rootVisualElement.Q<Button>("coop-transport-lan-btn"));

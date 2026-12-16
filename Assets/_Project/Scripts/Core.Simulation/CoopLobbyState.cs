@@ -783,6 +783,7 @@ namespace ZSE.Core.Simulation
                 m.IsReady = m.IsHost && !m.IsInfectedInHub;
             }
 
+            RefreshInviteSnapshot();
             StateRevision++;
         }
 

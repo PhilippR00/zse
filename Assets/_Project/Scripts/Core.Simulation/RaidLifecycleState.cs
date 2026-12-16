@@ -948,6 +948,45 @@ namespace ZSE.Core.Simulation
             return true;
         }
 
+        /// <summary>
+        /// Safely aborts an active raid (e.g. unexpected Co-op host disconnect or network crash) back to Hub.
+        /// Restores carried weapons, mounted firearm attachments, backpack items, and Secure Container contents
+        /// into the Stash without granting exploit XP/credits or incrementing raid counters, preventing soft-locks
+        /// and savegame loss.
+        /// </summary>
+        public bool AbortRaidSafelyToHub()
+        {
+            if (Phase != GameLoopPhase.InRaid)
+            {
+                return false;
+            }
+
+            if (CurrentRaid != null)
+            {
+                List<ItemStack> carriedAndEquip = CurrentRaid.BuildAllCarriedAndEquipmentStacks(includeAttachedMods: false, WeaponCatalog);
+                for (int i = 0; i < carriedAndEquip.Count; i++)
+                {
+                    Profile.AddToStash(carriedAndEquip[i].ItemId, carriedAndEquip[i].Quantity);
+                }
+
+                if (CurrentRaid.HasFirearm && CurrentRaid.FirearmAttachments != WeaponAttachmentFlags.None)
+                {
+                    Profile.SetEquippedFirearmAttachments(Profile.EquippedFirearmAttachments | CurrentRaid.FirearmAttachments);
+                }
+
+                List<ItemStack> secureItems = CurrentRaid.SecureGrid.ToSortedAggregatedStacks();
+                for (int i = 0; i < secureItems.Count; i++)
+                {
+                    Profile.AddToStash(secureItems[i].ItemId, secureItems[i].Quantity);
+                }
+            }
+
+            CurrentRaid = null;
+            LastSummary = null;
+            Phase = GameLoopPhase.Hub;
+            return true;
+        }
+
         public bool TryPayHubTreatment(int treatmentCostCredits)
         {
             if (Phase != GameLoopPhase.Hub || !Profile.IsInfectedInHub)

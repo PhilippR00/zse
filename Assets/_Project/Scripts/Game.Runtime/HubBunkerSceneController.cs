@@ -118,7 +118,9 @@ namespace ZSE.Game.Runtime
             if (_app != null)
             {
                 _app.StateChanged += HandleAppStateChanged;
-                _app.EnsureCoopSession().LobbyChanged += HandleCoopLobbyChanged;
+                CoopSessionController coop = _app.EnsureCoopSession();
+                coop.LobbyChanged += HandleCoopLobbyChanged;
+                coop.ExternalInviteAccepted += HandleCoopExternalInviteAccepted;
             }
 
             if (_uiController != null)
@@ -210,6 +212,7 @@ namespace ZSE.Game.Runtime
                 if (existingCoop != null)
                 {
                     existingCoop.LobbyChanged -= HandleCoopLobbyChanged;
+                    existingCoop.ExternalInviteAccepted -= HandleCoopExternalInviteAccepted;
                 }
             }
 
@@ -658,6 +661,22 @@ namespace ZSE.Game.Runtime
 
         private void HandleCoopLobbyChanged()
         {
+            PushStateToUi();
+        }
+
+        private void HandleCoopExternalInviteAccepted(CoopInviteDescriptor invite)
+        {
+            if (_app != null && _app.ActiveProfile == null)
+            {
+                _app.CreateProfile(ProfileCatalogState.DefaultDisplayName);
+            }
+
+            if (_uiController != null)
+            {
+                _uiController.SetMainMenuVisible(false);
+                _uiController.SelectTab(HubBunkerTab.Coop, notify: false);
+            }
+
             PushStateToUi();
         }
 

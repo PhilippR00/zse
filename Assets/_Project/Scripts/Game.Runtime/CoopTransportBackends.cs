@@ -500,6 +500,8 @@ namespace ZSE.Game.Runtime
                 else
                 {
                     SteamFriends.SetRichPresence(CoopSteamLobbyMetadataKeys.RichPresenceConnectKey, string.Empty);
+                    SteamFriends.SetRichPresence(CoopSteamLobbyMetadataKeys.RichPresenceGroupKey, string.Empty);
+                    SteamFriends.SetRichPresence(CoopSteamLobbyMetadataKeys.RichPresenceGroupSizeKey, string.Empty);
                 }
             }
             catch (Exception ex)
@@ -735,7 +737,9 @@ namespace ZSE.Game.Runtime
 
             var lobbySteamId = new CSteamID(result.m_ulSteamIDLobby);
             CoopSteamLobbyMetadataSnapshot snapshot = ReadLobbyMetadataSnapshot(lobbySteamId);
-            CoopActionResult validation = CoopSteamLobbyValidator.ValidateJoinMetadata(snapshot);
+            CoopActionResult validation = CoopSteamLobbyValidator.ValidateJoinMetadata(
+                snapshot,
+                localSteamId: LocalSteamId);
 
             if (!validation.Succeeded)
             {
@@ -863,10 +867,22 @@ namespace ZSE.Game.Runtime
                 }
 
                 CoopSteamLobbyMetadataSnapshot snap = ReadLobbyMetadataSnapshot(gameInfo.m_steamIDLobby);
-                if (requestMissingData && string.IsNullOrEmpty(snap.ProtocolVersion))
+                if (string.IsNullOrEmpty(snap.ProtocolVersion))
                 {
-                    _pendingFriendLobbyDataIds.Add(lobbyId);
-                    SteamMatchmaking.RequestLobbyData(gameInfo.m_steamIDLobby);
+                    if (requestMissingData)
+                    {
+                        _pendingFriendLobbyDataIds.Add(lobbyId);
+                        SteamMatchmaking.RequestLobbyData(gameInfo.m_steamIDLobby);
+                    }
+
+                    // Do not list unverified / non-ZSE Spacewar-480 lobbies until ZSE protocol metadata is present.
+                    continue;
+                }
+
+                ulong hostSteamId = snap.EffectiveHostSteamId != 0UL ? snap.EffectiveHostSteamId : friendId.m_SteamID;
+                if (LocalSteamId != 0UL && hostSteamId == LocalSteamId)
+                {
+                    continue;
                 }
 
                 string displayName = !string.IsNullOrWhiteSpace(snap.HostName) && !string.Equals(snap.HostName, "Überlebender", StringComparison.Ordinal)
@@ -875,7 +891,7 @@ namespace ZSE.Game.Runtime
 
                 results.Add(new CoopFriendLobbyInfo(
                     lobbyId: lobbyId,
-                    hostSteamId: snap.EffectiveHostSteamId != 0UL ? snap.EffectiveHostSteamId : friendId.m_SteamID,
+                    hostSteamId: hostSteamId,
                     hostPersonaName: displayName,
                     sectorId: snap.SectorId,
                     timeOfDay: snap.TimeOfDay,

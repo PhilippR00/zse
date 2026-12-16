@@ -91,6 +91,7 @@ namespace ZSE.Game.Runtime
         public bool IsClientListening => ActiveNetworkManager != null && ActiveNetworkManager.IsListening && ActiveNetworkManager.IsClient && !ActiveNetworkManager.IsServer;
 
         public event Action LobbyChanged;
+        public event Action<CoopInviteDescriptor> ExternalInviteAccepted;
 
         private ICoopInviteAndTransportBackend EnsureSteamBackend()
         {
@@ -832,11 +833,39 @@ namespace ZSE.Game.Runtime
 
         private void HandleExternalInviteJoinRequested(CoopInviteDescriptor invite)
         {
+            if (!invite.IsValid)
+            {
+                return;
+            }
+
+            bool inActiveRaid = (_app != null && _app.Session != null && _app.Session.Phase == GameLoopPhase.InRaid) ||
+                                _lobbyState.IsRaidInProgress;
+            if (inActiveRaid && _app != null)
+            {
+                if (invite.TransportMode == CoopTransportMode.SteamP2pLobby)
+                {
+                    _app.SteamRuntime.EnqueueColdLaunchInvite(invite);
+                }
+
+                ShutdownTransportAndLobby(silent: true);
+                SetFeedback("Steam-Einladung erhalten — kehre sicher zum Bunker zurück, um der Lobby beizutreten...", isWarning: false);
+                NotifyLobbyChanged();
+                _app.ReturnToHubBunker(loadScene: true);
+                return;
+            }
+
+            if (_app != null && _app.ActiveProfile == null)
+            {
+                _app.CreateProfile(ProfileCatalogState.DefaultDisplayName);
+            }
+
+            ExternalInviteAccepted?.Invoke(invite);
+
             if (invite.TransportMode == CoopTransportMode.SteamP2pLobby)
             {
                 JoinSteamLobby(invite);
             }
-            else if (invite.IsValid)
+            else
             {
                 JoinLobbyByAddress(invite.DirectIpAddress, invite.Port);
             }
@@ -1035,6 +1064,22 @@ namespace ZSE.Game.Runtime
                 CoopConfig.MaxPlayers);
         }
 
+        private void PushActiveSteamRichPresenceIfClient()
+        {
+            if (!_lobbyState.IsClient || _lobbyState.TransportMode != CoopTransportMode.SteamP2pLobby)
+            {
+                return;
+            }
+
+            int maxPlayers = Math.Max(1, CoopConfig.MaxPlayers);
+            int players = Math.Clamp(_lobbyState.MemberCount, 1, maxPlayers);
+            string statusTxt = _lobbyState.IsRaidInProgress
+                ? string.Format(CultureInfo.InvariantCulture, "Im Einsatz ({0}/{1})", players, maxPlayers)
+                : string.Format(CultureInfo.InvariantCulture, "In der Bunker-Lobby ({0}/{1})", players, maxPlayers);
+            ulong joinableLobbyId = _lobbyState.IsRaidInProgress ? 0UL : _lobbyState.ActiveInvite.LobbyId;
+            ActiveSteamBackend.SetRichPresence(statusTxt, joinableLobbyId, players, maxPlayers);
+        }
+
         private void EnsureNetworkManagerAndTransport(
             CoopTransportMode transportMode,
             string address,
@@ -1059,6 +1104,7 @@ namespace ZSE.Game.Runtime
                 _managedUnityTransport = nmGo.AddComponent<UnityTransport>();
                 _managedSteamTransport = nmGo.AddComponent<SteamNetworkingSocketsTransport>();
                 nm = nmGo.AddComponent<NetworkManager>();
+                nm.SetSingleton();
                 nm.NetworkConfig = new NetworkConfig
                 {
                     NetworkTransport = transportMode == CoopTransportMode.SteamP2pLobby
@@ -1087,7 +1133,7 @@ namespace ZSE.Game.Runtime
 
             if (transportMode == CoopTransportMode.SteamP2pLobby)
             {
-                _managedSteamTransport.MaxConnections = CoopConfig.MaxPlayers;
+                _managedSteamTransport.MaxConnections = Math.Max(1, CoopConfig.MaxPlayers - 1);
                 _managedSteamTransport.ConfigureClientTarget(targetHostSteamId, SteamNetworkingSocketsTransport.DefaultVirtualPort);
             }
             else
@@ -1330,22 +1376,43 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            bool wasConnecting = _lobbyState.ConnectionPhase == CoopConnectionPhase.Connecting;
             bool wasInRaid = _lobbyState.IsRaidInProgress ||
+                             (_app != null && _app.Session != null && _app.Session.Phase == GameLoopPhase.InRaid) ||
                              !string.Equals(
                                  SceneManager.GetActiveScene().name,
                                  _app != null ? _app.HubSceneName : ZseGameApp.DefaultHubSceneName,
                                  StringComparison.Ordinal);
+            string disconnectDetail = nm != null && nm.NetworkConfig != null && nm.NetworkConfig.NetworkTransport != null
+                ? nm.NetworkConfig.NetworkTransport.DisconnectEventMessage
+                : string.Empty;
 
             ShutdownTransportAndLobby(silent: true);
-            SetFeedback(
-                wasInRaid
-                    ? "Verbindung zum Host während des Raids verloren — sichere Rückkehr zum Solo-Bunker."
-                    : "Host hat die Lobby geschlossen oder Verbindung getrennt — zurück im Solo-Modus.",
-                isWarning: true);
+
+            string feedbackMsg;
+            if (wasInRaid)
+            {
+                feedbackMsg = "Verbindung zum Host während des Raids verloren — Ausrüstung gesichert, Rückkehr zum Solo-Bunker.";
+            }
+            else if (wasConnecting)
+            {
+                feedbackMsg = string.IsNullOrWhiteSpace(disconnectDetail)
+                    ? "Verbindung zum Host fehlgeschlagen oder abgelehnt — zurück im Solo-Modus."
+                    : string.Format(CultureInfo.InvariantCulture, "Verbindung fehlgeschlagen ({0}) — zurück im Solo-Modus.", disconnectDetail);
+            }
+            else
+            {
+                feedbackMsg = "Host hat die Lobby geschlossen oder Verbindung getrennt — zurück im Solo-Modus.";
+            }
+
+            SetFeedback(feedbackMsg, isWarning: true);
             NotifyLobbyChanged();
 
             if (wasInRaid && _app != null)
             {
+                Time.timeScale = 1f;
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
                 _app.ReturnToHubBunker(loadScene: true);
             }
         }
@@ -1416,6 +1483,7 @@ namespace ZSE.Game.Runtime
                 header.IsRaidInProgress,
                 slots);
 
+            PushActiveSteamRichPresenceIfClient();
             NotifyLobbyChanged();
         }
 

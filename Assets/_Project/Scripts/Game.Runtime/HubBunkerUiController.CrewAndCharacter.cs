@@ -676,6 +676,21 @@ namespace ZSE.Game.Runtime
                 _coopJoinInputCaption.text = isSteamModeSelected ? "INVITE-LINK" : "IP / CODE";
             }
 
+            if (_coopJoinIpInput != null && (!_coopJoinInputSyncedForSteam.HasValue || _coopJoinInputSyncedForSteam.Value != isSteamModeSelected))
+            {
+                string currentVal = _coopJoinIpInput.value != null ? _coopJoinIpInput.value.Trim() : string.Empty;
+                if (isSteamModeSelected && string.Equals(currentVal, CoopLobbyState.DefaultAddress, StringComparison.Ordinal))
+                {
+                    _coopJoinIpInput.SetValueWithoutNotify(string.Empty);
+                }
+                else if (!isSteamModeSelected && string.IsNullOrEmpty(currentVal))
+                {
+                    _coopJoinIpInput.SetValueWithoutNotify(CoopLobbyState.DefaultAddress);
+                }
+
+                _coopJoinInputSyncedForSteam = isSteamModeSelected;
+            }
+
             if (_coopInviteButton != null)
             {
                 _coopInviteButton.text = _coopSteamAvailable ? "STEAM-FREUNDE EINLADEN" : "FREUNDE EINLADEN";

@@ -397,8 +397,10 @@ namespace ZSE.Core.Simulation
         public string ProtocolVersion { get; }
         public uint AppId { get; }
 
+        public bool IsZseLobby => !string.IsNullOrEmpty(ProtocolVersion);
+
         public bool IsProtocolCompatible =>
-            string.IsNullOrEmpty(ProtocolVersion) ||
+            !string.IsNullOrEmpty(ProtocolVersion) &&
             string.Equals(ProtocolVersion, CoopSteamLobbyMetadataKeys.CurrentProtocolVersion, StringComparison.Ordinal);
 
         public bool CanJoin => LobbyId != 0UL && !InRaid && CurrentPlayers < MaxPlayers && IsProtocolCompatible;
@@ -524,7 +526,8 @@ namespace ZSE.Core.Simulation
     {
         public static CoopActionResult ValidateJoinMetadata(
             CoopSteamLobbyMetadataSnapshot meta,
-            string expectedProtocolVersion = CoopSteamLobbyMetadataKeys.CurrentProtocolVersion)
+            string expectedProtocolVersion = CoopSteamLobbyMetadataKeys.CurrentProtocolVersion,
+            ulong localSteamId = 0UL)
         {
             if (meta.LobbyId == 0UL || meta.EffectiveHostSteamId == 0UL)
             {
@@ -532,6 +535,25 @@ namespace ZSE.Core.Simulation
                     false,
                     "STEAM_LOBBY_INVALID_HOST",
                     "Steam-Lobby konnte keinem gültigen Host zugeordnet werden.");
+            }
+
+            if (localSteamId != 0UL &&
+                (meta.EffectiveHostSteamId == localSteamId || meta.OwnerSteamId == localSteamId))
+            {
+                return new CoopActionResult(
+                    false,
+                    "SELF_JOIN_NOT_ALLOWED",
+                    "Beitritt zur eigenen Steam-Lobby nicht möglich.");
+            }
+
+            if (meta.HostSteamIdMetadata != 0UL &&
+                meta.OwnerSteamId != 0UL &&
+                meta.HostSteamIdMetadata != meta.OwnerSteamId)
+            {
+                return new CoopActionResult(
+                    false,
+                    "HOST_LEFT_LOBBY",
+                    "Der ursprüngliche Host hat die Steam-Lobby bereits verlassen.");
             }
 
             if (!string.IsNullOrEmpty(expectedProtocolVersion) &&
@@ -584,8 +606,15 @@ namespace ZSE.Core.Simulation
                 return new CoopActionResult(false, "STEAM_LOBBY_INVALID_HOST", "Ungültige Steam-Freundes-Lobby.");
             }
 
+            if (string.IsNullOrEmpty(info.ProtocolVersion))
+            {
+                return new CoopActionResult(
+                    false,
+                    "NON_ZSE_LOBBY",
+                    "Diese Steam-Lobby gehört nicht zu ZSE (Protokoll-Metadaten fehlen).");
+            }
+
             if (!string.IsNullOrEmpty(expectedProtocolVersion) &&
-                !string.IsNullOrEmpty(info.ProtocolVersion) &&
                 !string.Equals(info.ProtocolVersion, expectedProtocolVersion, StringComparison.Ordinal))
             {
                 return new CoopActionResult(

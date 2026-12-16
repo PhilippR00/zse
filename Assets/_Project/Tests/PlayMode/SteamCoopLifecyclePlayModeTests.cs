@@ -408,6 +408,72 @@ namespace ZSE.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator MidRaidDisconnectRecovery_SameFrameHostRestart_AndHotInviteFromMainMenu_WorkCleanly()
+        {
+            _tempSaveRoot = Path.Combine(Path.GetTempPath(), "zse_steam_edge_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_tempSaveRoot);
+
+            yield return LoadSceneAsync(HubScenePath);
+
+            ZseGameApp app = ZseGameApp.Instance ?? UnityEngine.Object.FindAnyObjectByType<ZseGameApp>();
+            HubBunkerUiController ui = UnityEngine.Object.FindAnyObjectByType<HubBunkerUiController>();
+            Assert.That(app, Is.Not.Null);
+            Assert.That(ui, Is.Not.Null);
+
+            app.ConfigureIsolatedSaveStore(_tempSaveRoot, reloadCatalog: true);
+            app.CreateProfile("EDGE_TESTER");
+            yield return null;
+
+            CoopSessionController coop = app.EnsureCoopSession();
+            var fakeSteam = new FakeSteamCoopTransportBackend { Available = true, RelayReady = true, AppId = 480U };
+            coop.InjectSteamBackendForTests(fakeSteam, selectIfAvailable: true);
+
+            // 1. Hot external Steam invite while Main Menu is visible must hide Main Menu and switch to CO-OP tab
+            ui.SetMainMenuVisible(true);
+            yield return null;
+            Assert.That(ui.IsMainMenuVisible, Is.True);
+
+            fakeSteam.SimulateExternalInvite(new CoopInviteDescriptor(
+                CoopTransportMode.SteamP2pLobby,
+                lobbyId: 109775249000888777UL,
+                hostSteamId: 76561198000000888UL,
+                appId: 480U));
+            yield return null;
+
+            Assert.That(ui.IsMainMenuVisible, Is.False, "Hot Steam invite must hide Main Menu overlay.");
+            Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Coop), "Hot Steam invite must route directly to CO-OP tab.");
+            Assert.That(coop.IsConnectingOrPending, Is.True);
+            coop.CancelPendingConnection();
+            yield return null;
+
+            // 2. Same-frame Stop + StartHost must preserve NetworkManager.Singleton after deferred Destroy()
+            Assert.That(coop.StartSteamHostLobby().Succeeded, Is.True);
+            Assert.That(coop.IsHostListening, Is.True);
+            coop.StopCoopSession();
+            Assert.That(coop.StartSteamHostLobby().Succeeded, Is.True);
+            yield return null;
+            yield return null;
+            Assert.That(NetworkManager.Singleton, Is.Not.Null, "NetworkManager.Singleton must survive same-frame Stop+Restart.");
+            Assert.That(NetworkManager.Singleton, Is.EqualTo(coop.ActiveNetworkManager));
+            Assert.That(coop.IsHostListening, Is.True);
+            coop.StopCoopSession();
+            yield return null;
+
+            // 3. Unexpected mid-raid return to Hub (e.g. client losing host mid-raid) must abort raid safely & unlock Hub
+            int firearmsBefore = app.Session.Profile.Stash.GetCount(app.ItemsConfig.FirearmWeaponId);
+            int antidoteBefore = app.Session.Profile.Stash.GetCount(app.ItemsConfig.AntidoteItemId);
+            Assert.That(app.DeployToSelectedSector(loadScene: false), Is.True);
+            Assert.That(app.Session.Phase, Is.EqualTo(GameLoopPhase.InRaid));
+            Assert.That(app.CanEditLocalHubProfile, Is.False);
+
+            app.ReturnToHubBunker(loadScene: false);
+            Assert.That(app.Session.Phase, Is.EqualTo(GameLoopPhase.Hub), "ReturnToHubBunker must safely abort InRaid phase.");
+            Assert.That(app.CanEditLocalHubProfile, Is.True, "Hub editing must be unlocked after mid-raid abort.");
+            Assert.That(app.Session.Profile.Stash.GetCount(app.ItemsConfig.FirearmWeaponId), Is.EqualTo(firearmsBefore));
+            Assert.That(app.Session.Profile.Stash.GetCount(app.ItemsConfig.AntidoteItemId), Is.EqualTo(antidoteBefore));
+        }
+
         private static IEnumerator LoadSceneAsync(string scenePath)
         {
 #if UNITY_EDITOR

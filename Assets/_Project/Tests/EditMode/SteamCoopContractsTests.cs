@@ -149,6 +149,89 @@ namespace ZSE.Tests.EditMode
                 RaidTimeOfDayPreset.LateAutumnDay, currentPlayers: 4, maxPlayers: 4, inRaid: false);
             Assert.That(fullFriend.CanJoin, Is.False);
             Assert.That(CoopSteamLobbyValidator.ValidatePreJoinFriendLobby(fullFriend).ReasonCode, Is.EqualTo("LOBBY_FULL"));
+
+            // Self-join rejection
+            CoopActionResult selfJoinRes = CoopSteamLobbyValidator.ValidateJoinMetadata(valid, localSteamId: 76561198000000010UL);
+            Assert.That(selfJoinRes.Succeeded, Is.False);
+            Assert.That(selfJoinRes.ReasonCode, Is.EqualTo("SELF_JOIN_NOT_ALLOWED"));
+
+            // Original host left lobby (Steam promoted another owner while metadata still references old host)
+            var migratedOwner = new CoopSteamLobbyMetadataSnapshot(
+                109775240000010UL, ownerSteamId: 76561198000000099UL, hostSteamIdMetadata: 76561198000000010UL,
+                "Philipp", "sector_01_lindenstrasse", RaidTimeOfDayPreset.LateAutumnDay,
+                CoopSteamLobbyMetadataKeys.CurrentProtocolVersion, false, 2, 4);
+            CoopActionResult hostLeftRes = CoopSteamLobbyValidator.ValidateJoinMetadata(migratedOwner, localSteamId: 76561198000000020UL);
+            Assert.That(hostLeftRes.Succeeded, Is.False);
+            Assert.That(hostLeftRes.ReasonCode, Is.EqualTo("HOST_LEFT_LOBBY"));
+
+            // Non-ZSE Spacewar-480 lobby (empty protocolVersion) must NOT be joinable
+            var nonZseSpacewar = new CoopFriendLobbyInfo(
+                109775240000011UL, 76561198000000055UL, "OtherGameFriend", "sector_01_lindenstrasse",
+                RaidTimeOfDayPreset.LateAutumnDay, currentPlayers: 1, maxPlayers: 4, inRaid: false, protocolVersion: "");
+            Assert.That(nonZseSpacewar.IsZseLobby, Is.False);
+            Assert.That(nonZseSpacewar.IsProtocolCompatible, Is.False);
+            Assert.That(nonZseSpacewar.CanJoin, Is.False);
+            Assert.That(CoopSteamLobbyValidator.ValidatePreJoinFriendLobby(nonZseSpacewar).ReasonCode, Is.EqualTo("NON_ZSE_LOBBY"));
+        }
+
+        [Test]
+        public void HubRaidSession_AbortRaidSafelyToHub_RestoresGearAndPreventsHubSoftLock()
+        {
+            var itemsCfg = ItemsAndLoadoutsConfig.Default();
+            var session = new HubRaidSession(itemsCfg, CrewAndSkillsConfig.Default(), WeaponCatalogConfig.Default());
+            int initialFirearms = session.Profile.Stash.GetCount(itemsCfg.FirearmWeaponId);
+            int initialMelee = session.Profile.Stash.GetCount(itemsCfg.MeleeWeaponId);
+            int initialAmmo = session.Profile.Stash.GetCount(itemsCfg.AmmoItemId);
+            int initialAntidote = session.Profile.Stash.GetCount(itemsCfg.AntidoteItemId);
+            int initialXp = session.Profile.Xp;
+            int initialCredits = session.Profile.Credits;
+            int initialRaids = session.Profile.RaidsCompleted;
+
+            LoadoutSelection sel = session.CreateCurrentLoadoutSelection(
+                takeMelee: true,
+                takeFirearm: true,
+                ammoCount: 18,
+                putAntidoteInSecureContainer: true);
+            Assert.That(session.TryStartRaid(sel), Is.True);
+            Assert.That(session.Phase, Is.EqualTo(GameLoopPhase.InRaid));
+            Assert.That(session.Profile.Stash.GetCount(itemsCfg.FirearmWeaponId), Is.EqualTo(initialFirearms - 1));
+            Assert.That(session.Profile.Stash.GetCount(itemsCfg.AntidoteItemId), Is.EqualTo(initialAntidote - 1));
+
+            // Simulate mid-raid unexpected Co-op host disconnect -> safe abort back to Hub
+            Assert.That(session.AbortRaidSafelyToHub(), Is.True);
+            Assert.That(session.Phase, Is.EqualTo(GameLoopPhase.Hub));
+            Assert.That(session.CurrentRaid, Is.Null);
+            Assert.That(session.Profile.Stash.GetCount(itemsCfg.FirearmWeaponId), Is.EqualTo(initialFirearms));
+            Assert.That(session.Profile.Stash.GetCount(itemsCfg.MeleeWeaponId), Is.EqualTo(initialMelee));
+            Assert.That(session.Profile.Stash.GetCount(itemsCfg.AmmoItemId), Is.EqualTo(initialAmmo));
+            Assert.That(session.Profile.Stash.GetCount(itemsCfg.AntidoteItemId), Is.EqualTo(initialAntidote));
+            Assert.That(session.Profile.Xp, Is.EqualTo(initialXp));
+            Assert.That(session.Profile.Credits, Is.EqualTo(initialCredits));
+            Assert.That(session.Profile.RaidsCompleted, Is.EqualTo(initialRaids));
+
+            // Must not be soft-locked: a new raid can start immediately
+            Assert.That(session.TryStartRaid(sel), Is.True);
+            Assert.That(session.Phase, Is.EqualTo(GameLoopPhase.InRaid));
+        }
+
+        [Test]
+        public void CoopLobbyState_ReturnLobbyFromRaid_RefreshesInvitePlayerCountAfterDisconnect()
+        {
+            var lobby = new CoopLobbyState();
+            var host = new CoopJoinRequest("Host", 1, 0, 0, "Pistole", false);
+            var friend = new CoopJoinRequest("Freund", 1, 0, 0, "Pistole", false);
+            lobby.StartHosting(0UL, host, "sector_01_lindenstrasse", RaidTimeOfDayPreset.LateAutumnDay,
+                transportMode: CoopTransportMode.SteamP2pLobby, lobbyId: 109775249000111UL, hostSteamId: 76561198000000111UL, appId: 480U);
+            lobby.TryAddClient(1UL, friend);
+            lobby.TrySetReady(1UL, true);
+            Assert.That(lobby.ActiveInvite.CurrentPlayers, Is.EqualTo(2));
+
+            Assert.That(lobby.BeginCoopRaid(0UL, new SectorDeployCheck(true, "OK", "OK")).Succeeded, Is.True);
+            lobby.HandleMemberDisconnected(1UL);
+            lobby.ReturnLobbyFromRaid();
+
+            Assert.That(lobby.MemberCount, Is.EqualTo(1));
+            Assert.That(lobby.ActiveInvite.CurrentPlayers, Is.EqualTo(1));
         }
 
         [Test]

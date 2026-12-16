@@ -329,6 +329,7 @@ namespace ZSE.Game.Runtime
         private bool _coopSteamRelayReady;
         private string _coopSteamDetailText = "Kein Port-Forwarding über Valve-Server nötig · LAN jederzeit als Offline-Fallback nutzbar.";
         private CoopTransportMode _coopPreferredTransportMode = CoopTransportMode.DirectIp;
+        private bool? _coopJoinInputSyncedForSteam;
         private string _coopActiveInviteToken = string.Empty;
         private bool _coopIsConnectingOrPending;
         private readonly List<CoopFriendLobbyInfo> _coopFriendLobbies = new List<CoopFriendLobbyInfo>(8);
@@ -1555,9 +1556,28 @@ namespace ZSE.Game.Runtime
         private void HandleCoopJoin()
         {
             EmitClickFeedback();
-            string rawIp = _coopJoinIpInput != null ? _coopJoinIpInput.value : CoopLobbyState.DefaultAddress;
+            bool isSteamModeSelected = _coopPreferredTransportMode == CoopTransportMode.SteamP2pLobby && _coopSteamAvailable;
+            string rawIp = _coopJoinIpInput != null
+                ? _coopJoinIpInput.value
+                : (isSteamModeSelected ? string.Empty : CoopLobbyState.DefaultAddress);
             string rawPort = _coopJoinPortInput != null ? _coopJoinPortInput.value : "7777";
             string trimmedIp = rawIp != null ? rawIp.Trim() : string.Empty;
+
+            if (isSteamModeSelected && string.IsNullOrEmpty(trimmedIp))
+            {
+                SetCoopFeedback("Bitte Steam-Einladungs-Link (steam://joinlobby/...) einfügen oder oben einen Freund auswählen.", isWarning: true);
+                return;
+            }
+
+            if (isSteamModeSelected &&
+                ulong.TryParse(trimmedIp, NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong numericLobbyId) &&
+                numericLobbyId != 0UL &&
+                CoopJoinByTokenRequested != null)
+            {
+                CoopJoinByTokenRequested.Invoke(string.Format(CultureInfo.InvariantCulture, "zse-steam://{0}", numericLobbyId));
+                return;
+            }
+
             if (!string.IsNullOrEmpty(trimmedIp) &&
                 (trimmedIp.StartsWith("+connect_lobby", StringComparison.OrdinalIgnoreCase) ||
                  trimmedIp.Contains("://", StringComparison.Ordinal) ||

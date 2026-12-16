@@ -803,10 +803,21 @@ namespace ZSE.Game.Runtime
         public void ReturnToHubBunker(bool loadScene = true)
         {
             InitializeIfNeeded();
-            if (_session != null && _session.Phase == GameLoopPhase.RaidSummary)
+            if (_session != null)
             {
-                _session.ReturnToHub();
+                if (_session.Phase == GameLoopPhase.InRaid)
+                {
+                    _session.AbortRaidSafelyToHub();
+                }
+                else if (_session.Phase == GameLoopPhase.RaidSummary)
+                {
+                    _session.ReturnToHub();
+                }
             }
+
+            Time.timeScale = 1f;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
 
             HasPendingSceneRaid = false;
             StartInHubOnNextLoad = true;
