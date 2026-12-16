@@ -568,9 +568,9 @@ def build_interior_props(prop_dir):
     # A) Pharmacy Sales Counter (2.0m wide x 0.75m deep x 1.05m tall — tactical waist-high cover!)
     clear_scene()
     objs = [
-        make_box("CounterBody", (2.0, 0.70, 0.96), (0, 0, 0.48), mat="Mat_WoodWeathered", bevel=0.015),
-        make_box("CounterTop", (2.06, 0.78, 0.08), (0, 0, 1.00), mat="Mat_Concrete", bevel=0.01),
-        make_box("CounterPlinth", (1.96, 0.64, 0.10), (0, 0, 0.05), mat="Mat_MetalDark"),
+        make_box("CounterBody", (2.0, 0.70, 0.96), (0, 0, 0.48), mat="Mat_Furn_MutedWood", bevel=0.015),
+        make_box("CounterTop", (2.06, 0.78, 0.08), (0, 0, 1.00), mat="Mat_Interior_FloorConcrete", bevel=0.01),
+        make_box("CounterPlinth", (1.96, 0.64, 0.10), (0, 0, 0.05), mat="Mat_Furn_SteelGrey"),
     ]
     export_fbx(objs, os.path.join(prop_dir, "Prop_PharmacyCounter_2m.fbx"), "Prop_PharmacyCounter_2m")
 
@@ -578,20 +578,20 @@ def build_interior_props(prop_dir):
     # BackPanel at Blender +Y (+0.21 -> Unity -Z back), so OPEN FRONT faces Unity +Z (transform.forward)!
     clear_scene()
     objs = [
-        make_box("BackPanel", (1.80, 0.05, 2.05), (0, 0.21, 1.025), mat="Mat_Plaster"),
-        make_box("SideL", (0.06, 0.46, 2.05), (-0.87, 0, 1.025), mat="Mat_MetalDark"),
-        make_box("SideR", (0.06, 0.46, 2.05), (0.87, 0, 1.025), mat="Mat_MetalDark"),
+        make_box("BackPanel", (1.80, 0.05, 2.05), (0, 0.21, 1.025), mat="Mat_Interior_WallPlaster"),
+        make_box("SideL", (0.06, 0.46, 2.05), (-0.87, 0, 1.025), mat="Mat_Furn_SteelGrey"),
+        make_box("SideR", (0.06, 0.46, 2.05), (0.87, 0, 1.025), mat="Mat_Furn_SteelGrey"),
     ]
     for sh_z in (0.12, 0.58, 1.04, 1.50, 1.98):
-        objs.append(make_box(f"Shelf_{sh_z:.2f}", (1.76, 0.44, 0.04), (0, 0, sh_z), mat="Mat_MetalDark"))
+        objs.append(make_box(f"Shelf_{sh_z:.2f}", (1.76, 0.44, 0.04), (0, 0, sh_z), mat="Mat_Furn_SteelGrey"))
     # Medicine boxes on shelves (slightly toward open front -Y -> Unity +Z)
     box_specs = [
         (-0.55, 0.68, (0.28, 0.22, 0.16), "Mat_MedicalRed"),
-        (-0.15, 0.66, (0.24, 0.20, 0.12), "Mat_Plaster"),
-        (0.42, 0.70, (0.32, 0.24, 0.20), "Mat_QuarantineYellow"),
-        (-0.38, 1.15, (0.30, 0.22, 0.18), "Mat_Plaster"),
+        (-0.15, 0.66, (0.24, 0.20, 0.12), "Mat_Interior_WallPlaster"),
+        (0.42, 0.70, (0.32, 0.24, 0.20), "Mat_Furn_Cardboard"),
+        (-0.38, 1.15, (0.30, 0.22, 0.18), "Mat_Interior_WallPlaster"),
         (0.25, 1.14, (0.26, 0.20, 0.16), "Mat_MedicalRed"),
-        (-0.10, 1.61, (0.36, 0.24, 0.18), "Mat_WoodWeathered"),
+        (-0.10, 1.61, (0.36, 0.24, 0.18), "Mat_Furn_Cardboard"),
     ]
     for i, (bx, bz, bsz, bmat) in enumerate(box_specs):
         objs.append(make_box(f"MedBox_{i}", bsz, (bx, -0.02, bz), mat=bmat))
@@ -602,34 +602,34 @@ def build_interior_props(prop_dir):
     objs = []
     for px in (-0.90, 0.90):
         for py in (-0.28, 0.28):
-            objs.append(make_box(f"RackPost_{px}_{py}", (0.06, 0.06, 2.15), (px, py, 1.075), mat="Mat_MetalDark"))
+            objs.append(make_box(f"RackPost_{px}_{py}", (0.06, 0.06, 2.15), (px, py, 1.075), mat="Mat_Furn_SteelGrey"))
     for rz in (0.18, 0.85, 1.50, 2.10):
-        objs.append(make_box(f"RackDeck_{rz:.2f}", (1.86, 0.62, 0.045), (0, 0, rz), mat="Mat_WoodWeathered"))
-    objs.append(make_box("CargoA", (0.55, 0.45, 0.42), (-0.42, 0, 0.41), mat="Mat_WoodWeathered"))
-    objs.append(make_box("CargoB", (0.48, 0.42, 0.36), (0.36, 0, 1.05), mat="Mat_Concrete"))
-    objs.append(make_box("CargoC", (0.60, 0.44, 0.38), (-0.20, 0, 1.71), mat="Mat_MetalDark"))
+        objs.append(make_box(f"RackDeck_{rz:.2f}", (1.86, 0.62, 0.045), (0, 0, rz), mat="Mat_Furn_MutedWood"))
+    objs.append(make_box("CargoA", (0.55, 0.45, 0.42), (-0.42, 0, 0.41), mat="Mat_Furn_Cardboard"))
+    objs.append(make_box("CargoB", (0.48, 0.42, 0.36), (0.36, 0, 1.05), mat="Mat_Furn_SteelGrey"))
+    objs.append(make_box("CargoC", (0.60, 0.44, 0.38), (-0.20, 0, 1.71), mat="Mat_Furn_Cardboard"))
     export_fbx(objs, os.path.join(prop_dir, "Prop_StorageRack.fbx"), "Prop_StorageRack")
 
     # D) Office / Break-Room Desk (1.6m x 0.8m x 0.78m)
     clear_scene()
     objs = [
-        make_box("DeskTop", (1.60, 0.80, 0.06), (0, 0, 0.75), mat="Mat_WoodWeathered", bevel=0.01),
-        make_box("DrawerUnit", (0.48, 0.72, 0.72), (0.52, 0, 0.36), mat="Mat_MetalDark"),
-        make_box("LegL1", (0.06, 0.06, 0.72), (-0.74, -0.34, 0.36), mat="Mat_MetalDark"),
-        make_box("LegL2", (0.06, 0.06, 0.72), (-0.74, 0.34, 0.36), mat="Mat_MetalDark"),
+        make_box("DeskTop", (1.60, 0.80, 0.06), (0, 0, 0.75), mat="Mat_Furn_MutedWood", bevel=0.01),
+        make_box("DrawerUnit", (0.48, 0.72, 0.72), (0.52, 0, 0.36), mat="Mat_Furn_SteelGrey"),
+        make_box("LegL1", (0.06, 0.06, 0.72), (-0.74, -0.34, 0.36), mat="Mat_Furn_SteelGrey"),
+        make_box("LegL2", (0.06, 0.06, 0.72), (-0.74, 0.34, 0.36), mat="Mat_Furn_SteelGrey"),
     ]
     export_fbx(objs, os.path.join(prop_dir, "Prop_OfficeDesk.fbx"), "Prop_OfficeDesk")
 
     # E) Clinic Examination Table (1.9m x 0.75m x 0.85m)
     clear_scene()
     objs = [
-        make_box("TableFrame", (1.76, 0.64, 0.08), (0, 0, 0.68), mat="Mat_MetalDark"),
-        make_box("Mattress", (1.88, 0.72, 0.14), (0, 0, 0.79), mat="Mat_Plaster", bevel=0.025),
-        make_box("HeadRest", (0.42, 0.70, 0.10), (-0.72, 0, 0.90), (0, -0.22, 0), mat="Mat_Plaster", bevel=0.02),
+        make_box("TableFrame", (1.76, 0.64, 0.08), (0, 0, 0.68), mat="Mat_Furn_SteelGrey"),
+        make_box("Mattress", (1.88, 0.72, 0.14), (0, 0, 0.79), mat="Mat_Furn_MutedFabric", bevel=0.025),
+        make_box("HeadRest", (0.42, 0.70, 0.10), (-0.72, 0, 0.90), (0, -0.22, 0), mat="Mat_Furn_MutedFabric", bevel=0.02),
     ]
     for lx in (-0.80, 0.80):
         for ly in (-0.28, 0.28):
-            objs.append(make_box(f"Leg_{lx}_{ly}", (0.06, 0.06, 0.68), (lx, ly, 0.34), mat="Mat_MetalDark"))
+            objs.append(make_box(f"Leg_{lx}_{ly}", (0.06, 0.06, 0.68), (lx, ly, 0.34), mat="Mat_Furn_SteelGrey"))
     export_fbx(objs, os.path.join(prop_dir, "Prop_ExamTable.fbx"), "Prop_ExamTable")
 
 
