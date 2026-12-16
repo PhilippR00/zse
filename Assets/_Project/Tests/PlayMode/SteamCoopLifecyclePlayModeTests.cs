@@ -472,6 +472,41 @@ namespace ZSE.Tests.PlayMode
             Assert.That(app.CanEditLocalHubProfile, Is.True, "Hub editing must be unlocked after mid-raid abort.");
             Assert.That(app.Session.Profile.Stash.GetCount(app.ItemsConfig.FirearmWeaponId), Is.EqualTo(firearmsBefore));
             Assert.That(app.Session.Profile.Stash.GetCount(app.ItemsConfig.AntidoteItemId), Is.EqualTo(antidoteBefore));
+
+            // 4. Steam Client returning from Raid to Hub must immediately restore Hub Rich Presence
+            const ulong clientLobbyId = 109775249000666777UL;
+            const ulong hostSteamId = 76561198000000888UL;
+            coop.LobbyState.BeginClientConnecting(
+                CoopLobbyState.DefaultAddress,
+                CoopLobbyState.DefaultPort,
+                pendingLocalClientId: 2UL,
+                coop.BuildLocalJoinRequest(),
+                CoopTransportMode.SteamP2pLobby,
+                lobbyId: clientLobbyId,
+                hostSteamId: hostSteamId,
+                appId: 480U);
+            coop.LobbyState.ApplyHostSnapshotAsClient(
+                localClientId: 2UL,
+                hostClientId: 0UL,
+                sectorId: "sector_01_lindenstrasse",
+                timeOfDay: RaidTimeOfDayPreset.LateAutumnDay,
+                isRaidInProgress: true,
+                replicatedSlots: new[]
+                {
+                    new CoopLobbyMember(0, 0UL, true, new CoopJoinRequest("Host", 2, 500, 1, "Pistole", false), true),
+                    new CoopLobbyMember(1, 2UL, false, coop.BuildLocalJoinRequest(), true)
+                });
+            fakeSteam.SetRichPresence("Im Einsatz (2/4)", 0UL, 2, 4);
+            Assert.That(coop.LobbyState.IsClient, Is.True);
+            Assert.That(coop.LobbyState.IsRaidInProgress, Is.True);
+
+            coop.NotifyReturnedToHub();
+            Assert.That(coop.LobbyState.IsRaidInProgress, Is.False);
+            Assert.That(fakeSteam.LastRichPresenceLobbyId, Is.EqualTo(clientLobbyId),
+                "Client NotifyReturnedToHub must restore Steam Rich Presence lobby joinability.");
+            Assert.That(fakeSteam.LastRichPresenceStatus, Does.Contain("In der Bunker-Lobby"));
+            coop.StopCoopSession();
+            yield return null;
         }
 
         private static IEnumerator LoadSceneAsync(string scenePath)

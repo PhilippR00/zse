@@ -3699,13 +3699,17 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
 }
 
 .coop-action-btn {
-    height: 30px;
+    height: 32px;
     min-width: 118px;
-    font-size: 10px;
-    letter-spacing: 0.9px;
+    font-size: 11px;
+    letter-spacing: 0.8px;
+    padding-top: 0;
+    padding-bottom: 0;
     padding-left: 12px;
     padding-right: 12px;
     margin-right: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .coop-slot-client-ready {
@@ -4010,18 +4014,22 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
 }
 
 .coop-mode-switch-btn {
-    height: 26px;
-    padding-left: 10px;
-    padding-right: 10px;
+    height: 28px;
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-left: 12px;
+    padding-right: 12px;
     margin: 0 6px 0 0;
     background-color: rgba(20, 27, 34, 0.86);
     color: var(--zse-text-secondary);
-    font-size: 10px;
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 0.9px;
+    letter-spacing: 0.8px;
     border-width: 1px;
     border-color: var(--zse-hairline-strong);
     border-radius: var(--zse-radius-sm);
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .coop-mode-switch-btn:hover {
@@ -4080,8 +4088,12 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     min-width: 82px;
     font-size: 10px;
     letter-spacing: 0.8px;
+    padding-top: 0;
+    padding-bottom: 0;
     padding-left: 8px;
     padding-right: 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .coop-port-group {
@@ -4090,13 +4102,17 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
 }
 
 .coop-copy-btn {
-    height: 30px;
-    min-width: 146px;
-    font-size: 10px;
+    height: 32px;
+    min-width: 164px;
+    font-size: 11px;
     letter-spacing: 0.8px;
-    padding-left: 10px;
-    padding-right: 10px;
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-left: 12px;
+    padding-right: 12px;
     margin-right: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .coop-action-btn-last {
@@ -4139,8 +4155,12 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     min-width: 106px;
     font-size: 10px;
     letter-spacing: 0.8px;
+    padding-top: 0;
+    padding-bottom: 0;
     padding-left: 8px;
     padding-right: 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .coop-friends-list {
@@ -4200,6 +4220,10 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     min-width: 82px;
     font-size: 10px;
     letter-spacing: 0.8px;
+    padding-top: 0;
+    padding-bottom: 0;
     padding-left: 8px;
     padding-right: 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
 }

@@ -723,6 +723,7 @@ namespace ZSE.Game.Runtime
                 SyncLocalProfileToLobby();
                 PushLobbyToNetworkIfHost();
                 PushActiveSteamMetadataIfHost();
+                PushActiveSteamRichPresenceIfClient();
                 NotifyLobbyChanged();
             }
         }
