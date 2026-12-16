@@ -9,18 +9,26 @@
   "gridDepth": 4,
   "worldPlacement": {
     "centerX": 346.0,
-    "baseY": 6.25,
+    "baseY": 15.15,
     "centerZ": 498.0,
     "rotationY": 0.0,
     "frontSide": "W",
     "frontStreetLabel": "Rathausstraße Nordtor"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Concrete",
-    "floorMaterial": "Mat_Concrete",
-    "roofStyle": "flat_parapet",
+    "groundExteriorMaterial": "Mat_Clinker_DarkBrown",
+    "upperExteriorMaterial": "Mat_Clinker_DarkBrown",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "hip_slate",
+    "roofMaterial": "Mat_RoofSlate",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "chimney": true,
+      "gutters": true,
+      "downspouts": true,
+      "entranceCanopy": true
+    },
     "heroLandmark": null
   },
   "rooms": {

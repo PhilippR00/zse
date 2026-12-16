@@ -9,18 +9,28 @@
   "gridDepth": 6,
   "worldPlacement": {
     "centerX": 500.0,
-    "baseY": 8.05,
+    "baseY": 19.55,
     "centerZ": 344.0,
     "rotationY": 0.0,
     "frontSide": "W",
     "frontStreetLabel": "Kirchgasse Ost (Westen)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_ClinkerBrick",
-    "upperExteriorMaterial": "Mat_ClinkerBrick",
-    "interiorWallMaterial": "Mat_Plaster",
-    "floorMaterial": "Mat_Concrete",
-    "roofStyle": "gable_slate",
+    "groundExteriorMaterial": "Mat_Clinker_DarkBrown",
+    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "interiorWallMaterial": "Mat_Interior_WallWarm",
+    "floorMaterial": "Mat_Interior_WoodFloor",
+    "roofStyle": "hip_terracotta",
+    "roofMaterial": "Mat_RoofTiles_Terracotta",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "chimney": true,
+      "dormers": true,
+      "gutters": true,
+      "downspouts": true,
+      "beltCornice": true,
+      "entranceCanopy": true
+    },
     "heroLandmark": null
   },
   "rooms": {

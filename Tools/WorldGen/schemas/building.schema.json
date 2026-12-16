@@ -47,7 +47,34 @@
         "upperExteriorMaterial": { "type": "string" },
         "interiorWallMaterial": { "type": "string" },
         "floorMaterial": { "type": "string" },
-        "roofStyle": { "type": "string", "enum": ["flat_parapet", "gable_slate", "industrial_flat"] },
+        "roofStyle": {
+          "type": "string",
+          "enum": [
+            "flat_parapet",
+            "gable_slate",
+            "gable_terracotta",
+            "gable_brown",
+            "hip_terracotta",
+            "hip_slate",
+            "hip_brown",
+            "industrial_flat",
+            "industrial_shed"
+          ]
+        },
+        "roofMaterial": { "type": ["string", "null"] },
+        "windowFrameMaterial": { "type": ["string", "null"] },
+        "facadeAccents": {
+          "type": ["object", "null"],
+          "properties": {
+            "chimney": { "type": "boolean" },
+            "dormers": { "type": "boolean" },
+            "gutters": { "type": "boolean" },
+            "downspouts": { "type": "boolean" },
+            "beltCornice": { "type": "boolean" },
+            "shutters": { "type": "boolean" },
+            "entranceCanopy": { "type": "boolean" }
+          }
+        },
         "heroLandmark": { "type": ["string", "null"] }
       }
     },

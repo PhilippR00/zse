@@ -272,12 +272,15 @@ def generate_terrain(world_json_path: Path) -> dict:
         heights = heights * (1.0 - grade_w * 0.88) + seg_proj_h * (grade_w * 0.88)
         road_mask_all = np.maximum(road_mask_all, grade_w)
 
-        # Paint splatmap layers
-        core_mask = 1.0 - _smoothstep(max(0.5, half_w - 0.6), half_w + 0.5, seg_min_dist)
+        # Paint splatmap layers (Pipeline v3 AP 4: razor-sharp boundary stop! Zero concrete bleed under curbs/asphalt!)
         if kind in {"main_road", "side_street"}:
             sidewalk_w = 2.4 if kind == "main_road" else 1.8
-            sidewalk_mask = 1.0 - _smoothstep(half_w + sidewalk_w - 0.5, half_w + sidewalk_w + 0.8, seg_min_dist)
-            splat_b = np.maximum(splat_b, sidewalk_mask * 0.92)
+            core_mask = 1.0 - _smoothstep(max(0.4, half_w - 0.12), half_w + 0.04, seg_min_dist)
+            # Sidewalk splat strictly restricted to [half_w + 0.14, half_w + sidewalk_w - 0.10] (stops BEFORE curb & lawn edge!)
+            sw_inner = _smoothstep(half_w + 0.06, half_w + 0.18, seg_min_dist)
+            sw_outer = 1.0 - _smoothstep(half_w + sidewalk_w - 0.14, half_w + sidewalk_w + 0.04, seg_min_dist)
+            sidewalk_mask = sw_inner * sw_outer
+            splat_b = np.maximum(splat_b, sidewalk_mask * 0.94)
             if surface == "asphalt":
                 splat_r = np.maximum(splat_r, core_mask)
             elif surface in {"cobble", "concrete"}:
@@ -285,10 +288,12 @@ def generate_terrain(world_json_path: Path) -> dict:
             else:
                 splat_a = np.maximum(splat_a, core_mask)
         elif kind in {"alley", "plaza"}:
+            core_mask = 1.0 - _smoothstep(max(0.4, half_w - 0.16), half_w + 0.06, seg_min_dist)
             splat_b = np.maximum(splat_b, core_mask * 0.95)
-            shoulder = 1.0 - _smoothstep(half_w + 0.4, half_w + 2.0, seg_min_dist)
-            splat_a = np.maximum(splat_a, shoulder * 0.35)
+            shoulder = 1.0 - _smoothstep(half_w + 0.15, half_w + 1.1, seg_min_dist)
+            splat_a = np.maximum(splat_a, shoulder * 0.25)
         else:  # footpath
+            core_mask = 1.0 - _smoothstep(max(0.4, half_w - 0.35), half_w + 0.25, seg_min_dist)
             splat_a = np.maximum(splat_a, core_mask * 0.92)
 
     # 3. Guarantee flat pads for ALL POIs (applied AFTER roads so building bases are 100% millimeter-flat)

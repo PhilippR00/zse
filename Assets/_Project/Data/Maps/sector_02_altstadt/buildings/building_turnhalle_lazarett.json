@@ -9,7 +9,7 @@
   "gridDepth": 6,
   "worldPlacement": {
     "centerX": 108.0,
-    "baseY": 3.95,
+    "baseY": 8.55,
     "centerZ": 354.0,
     "rotationY": 0.0,
     "frontSide": "E",
@@ -17,10 +17,15 @@
   },
   "style": {
     "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Plaster",
-    "floorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Interior_WallSage",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
     "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
     "heroLandmark": "Turnhalle_RedCrossBanner"
   },
   "rooms": {

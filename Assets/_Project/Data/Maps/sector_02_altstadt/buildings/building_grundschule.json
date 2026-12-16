@@ -9,7 +9,7 @@
   "gridDepth": 7,
   "worldPlacement": {
     "centerX": 182.0,
-    "baseY": 4.1,
+    "baseY": 10.35,
     "centerZ": 424.0,
     "rotationY": 0.0,
     "frontSide": "W",
@@ -18,9 +18,16 @@
   "style": {
     "groundExteriorMaterial": "Mat_ClinkerBrick",
     "upperExteriorMaterial": "Mat_ClinkerBrick",
-    "interiorWallMaterial": "Mat_Plaster",
-    "floorMaterial": "Mat_Concrete",
-    "roofStyle": "gable_slate",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "gable_terracotta",
+    "roofMaterial": "Mat_RoofTiles_Terracotta",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true,
+      "beltCornice": true
+    },
     "heroLandmark": "Grundschule_ClockPortal"
   },
   "rooms": {

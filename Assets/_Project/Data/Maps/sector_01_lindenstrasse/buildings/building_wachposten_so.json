@@ -9,18 +9,26 @@
   "gridDepth": 4,
   "worldPlacement": {
     "centerX": 432.0,
-    "baseY": 3.6,
+    "baseY": 8.5,
     "centerZ": 168.0,
     "rotationY": 0.0,
     "frontSide": "S",
     "frontStreetLabel": "Sperrlinie Süd"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Concrete",
-    "floorMaterial": "Mat_Concrete",
-    "roofStyle": "flat_parapet",
+    "groundExteriorMaterial": "Mat_Plaster_WarmSand",
+    "upperExteriorMaterial": "Mat_Plaster_WarmSand",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "hip_brown",
+    "roofMaterial": "Mat_RoofTiles_WeatheredBrown",
+    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "facadeAccents": {
+      "chimney": true,
+      "gutters": true,
+      "downspouts": true,
+      "entranceCanopy": true
+    },
     "heroLandmark": null
   },
   "rooms": {

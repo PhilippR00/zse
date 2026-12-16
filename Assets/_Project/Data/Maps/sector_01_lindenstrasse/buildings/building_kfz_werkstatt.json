@@ -9,7 +9,7 @@
   "gridDepth": 7,
   "worldPlacement": {
     "centerX": 504.0,
-    "baseY": 5.6,
+    "baseY": 11.3,
     "centerZ": 336.0,
     "rotationY": 0.0,
     "frontSide": "W",
@@ -17,10 +17,16 @@
   },
   "style": {
     "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Plaster",
-    "floorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
     "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true,
+      "beltCornice": true
+    },
     "heroLandmark": "Werkstatt_GantrySign"
   },
   "rooms": {

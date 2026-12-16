@@ -9,7 +9,7 @@
   "gridDepth": 6,
   "worldPlacement": {
     "centerX": 326.0,
-    "baseY": 4.8,
+    "baseY": 10.95,
     "centerZ": 322.0,
     "rotationY": 0.0,
     "frontSide": "W",
@@ -17,10 +17,16 @@
   },
   "style": {
     "groundExteriorMaterial": "Mat_ClinkerBrick",
-    "upperExteriorMaterial": "Mat_Plaster",
-    "interiorWallMaterial": "Mat_Plaster",
-    "floorMaterial": "Mat_Concrete",
+    "upperExteriorMaterial": "Mat_Plaster_WarmSand",
+    "interiorWallMaterial": "Mat_Interior_WallSage",
+    "floorMaterial": "Mat_Interior_FloorTile",
     "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "beltCornice": true,
+      "downspouts": true
+    },
     "heroLandmark": "LindenApotheke_FasciaAndRedCross"
   },
   "rooms": {

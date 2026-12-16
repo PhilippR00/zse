@@ -182,7 +182,7 @@ def build_slabs_and_roof(mod_dir):
 
     # Interior Ceiling 2x2 (bottom at Z=3.32, top at Z=3.48 -> sits cleanly flush under upper floor!)
     clear_scene()
-    objs = [make_box("CeilingSlab", (CS + 0.06, CS + 0.06, 0.16), (0, 0, FH - 0.10), mat="Mat_Plaster", uv_scale=0.35)]
+    objs = [make_box("CeilingSlab", (CS + 0.06, CS + 0.06, 0.16), (0, 0, FH - 0.10), mat="Mat_Interior_WallPlaster", uv_scale=0.35)]
     export_fbx(objs, os.path.join(mod_dir, "Mod_Ceiling_2x2.fbx"), "Mod_Ceiling_2x2")
 
     # Flat Roof Deck 2x2 (sits on top of top floor ceiling)
@@ -210,35 +210,35 @@ def build_exterior_wall_set(mod_dir, variant_name: str, ext_mat: str, add_plinth
     h_tot = FH + 0.04
     half_t = WT_EXT * 0.5
 
-    # A) Solid Exterior Wall
+    # A) Solid Exterior Wall (unified v3 semantic slots: Slot_ExtWall, Slot_IntWall, Slot_IntTrim)
     clear_scene()
     objs = [
-        make_box("ExtSkin", (w_tot, half_t, h_tot), (0, half_t * 0.5, h_tot * 0.5 - 0.02), mat=ext_mat, uv_scale=0.38),
-        make_box("IntSkin", (w_tot, half_t, h_tot), (0, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Mat_Plaster", uv_scale=0.32),
-        make_box("IntSkirting", (w_tot, 0.04, 0.14), (0, -half_t - 0.01, 0.07), mat="Mat_WoodWeathered"),
+        make_box("ExtSkin", (w_tot, half_t, h_tot), (0, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("IntSkin", (w_tot, half_t, h_tot), (0, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("IntSkirting", (w_tot, 0.04, 0.12), (0, -half_t - 0.01, 0.06), mat="Slot_IntTrim"),
     ]
     if add_plinth:
         objs.append(make_box("ExtPlinth", (w_tot + 0.02, 0.08, 0.38), (0, half_t + 0.02, 0.19), mat="Mat_Concrete", bevel=0.01))
     export_fbx(objs, os.path.join(mod_dir, f"Mod_Wall_Ext_{variant_name}_2m.fbx"), f"Mod_Wall_Ext_{variant_name}_2m")
 
-    # B) Exterior Door Wall (clear 1.32m x 2.30m opening)
+    # B) Exterior Door Wall (clear 1.52m x 2.38m opening)
     clear_scene()
     side_w = (w_tot - DOOR_W) * 0.5
     side_x = (DOOR_W + side_w) * 0.5
     hdr_h = h_tot - DOOR_H
     objs = [
         # Left & Right pillars (ext + int skins)
-        make_box("ExtL", (side_w, half_t, h_tot), (-side_x, half_t * 0.5, h_tot * 0.5 - 0.02), mat=ext_mat, uv_scale=0.38),
-        make_box("IntL", (side_w, half_t, h_tot), (-side_x, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Mat_Plaster", uv_scale=0.32),
-        make_box("ExtR", (side_w, half_t, h_tot), (side_x, half_t * 0.5, h_tot * 0.5 - 0.02), mat=ext_mat, uv_scale=0.38),
-        make_box("IntR", (side_w, half_t, h_tot), (side_x, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Mat_Plaster", uv_scale=0.32),
+        make_box("ExtL", (side_w, half_t, h_tot), (-side_x, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("IntL", (side_w, half_t, h_tot), (-side_x, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("ExtR", (side_w, half_t, h_tot), (side_x, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("IntR", (side_w, half_t, h_tot), (side_x, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
         # Header above door
-        make_box("ExtHdr", (DOOR_W + 0.02, half_t, hdr_h), (0, half_t * 0.5, DOOR_H + hdr_h * 0.5 - 0.02), mat=ext_mat, uv_scale=0.38),
-        make_box("IntHdr", (DOOR_W + 0.02, half_t, hdr_h), (0, -half_t * 0.5, DOOR_H + hdr_h * 0.5 - 0.02), mat="Mat_Plaster", uv_scale=0.32),
-        # Dark metal doorframe surround
-        make_box("FrameL", (0.07, WT_EXT + 0.04, DOOR_H), (-DOOR_W * 0.5 + 0.035, 0, DOOR_H * 0.5), mat="Mat_MetalDark"),
-        make_box("FrameR", (0.07, WT_EXT + 0.04, DOOR_H), (DOOR_W * 0.5 - 0.035, 0, DOOR_H * 0.5), mat="Mat_MetalDark"),
-        make_box("FrameT", (DOOR_W, WT_EXT + 0.04, 0.08), (0, 0, DOOR_H - 0.04), mat="Mat_MetalDark"),
+        make_box("ExtHdr", (DOOR_W + 0.02, half_t, hdr_h), (0, half_t * 0.5, DOOR_H + hdr_h * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("IntHdr", (DOOR_W + 0.02, half_t, hdr_h), (0, -half_t * 0.5, DOOR_H + hdr_h * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        # Frame surround (Slot_WindowFrame)
+        make_box("FrameL", (0.07, WT_EXT + 0.04, DOOR_H), (-DOOR_W * 0.5 + 0.035, 0, DOOR_H * 0.5), mat="Slot_WindowFrame"),
+        make_box("FrameR", (0.07, WT_EXT + 0.04, DOOR_H), (DOOR_W * 0.5 - 0.035, 0, DOOR_H * 0.5), mat="Slot_WindowFrame"),
+        make_box("FrameT", (DOOR_W, WT_EXT + 0.04, 0.08), (0, 0, DOOR_H - 0.04), mat="Slot_WindowFrame"),
         make_box("Threshold", (DOOR_W, WT_EXT + 0.06, 0.03), (0, 0, 0.015), mat="Mat_Concrete"),
     ]
     export_fbx(objs, os.path.join(mod_dir, f"Mod_Wall_Ext_Door_{variant_name}_2m.fbx"), f"Mod_Wall_Ext_Door_{variant_name}_2m")
@@ -252,37 +252,39 @@ def build_exterior_wall_set(mod_dir, variant_name: str, ext_mat: str, add_plinth
     clear_scene()
     objs = [
         # Left/Right/Bottom/Top
-        make_box("ExtL", (w_side, half_t, h_tot), (-w_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat=ext_mat, uv_scale=0.38),
-        make_box("IntL", (w_side, half_t, h_tot), (-w_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Mat_Plaster", uv_scale=0.32),
-        make_box("ExtR", (w_side, half_t, h_tot), (w_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat=ext_mat, uv_scale=0.38),
-        make_box("IntR", (w_side, half_t, h_tot), (w_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Mat_Plaster", uv_scale=0.32),
-        make_box("ExtBot", (win_w + 0.02, half_t, sill_h), (0, half_t * 0.5, sill_h * 0.5), mat=ext_mat, uv_scale=0.38),
-        make_box("IntBot", (win_w + 0.02, half_t, sill_h), (0, -half_t * 0.5, sill_h * 0.5), mat="Mat_Plaster", uv_scale=0.32),
-        make_box("ExtTop", (win_w + 0.02, half_t, w_hdr), (0, half_t * 0.5, win_top + w_hdr * 0.5 - 0.02), mat=ext_mat, uv_scale=0.38),
-        make_box("IntTop", (win_w + 0.02, half_t, w_hdr), (0, -half_t * 0.5, win_top + w_hdr * 0.5 - 0.02), mat="Mat_Plaster", uv_scale=0.32),
-        # Concrete exterior sill + dark metal window frame + center mullion
+        make_box("ExtL", (w_side, half_t, h_tot), (-w_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("IntL", (w_side, half_t, h_tot), (-w_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("ExtR", (w_side, half_t, h_tot), (w_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("IntR", (w_side, half_t, h_tot), (w_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("ExtBot", (win_w + 0.02, half_t, sill_h), (0, half_t * 0.5, sill_h * 0.5), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("IntBot", (win_w + 0.02, half_t, sill_h), (0, -half_t * 0.5, sill_h * 0.5), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("ExtTop", (win_w + 0.02, half_t, w_hdr), (0, half_t * 0.5, win_top + w_hdr * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("IntTop", (win_w + 0.02, half_t, w_hdr), (0, -half_t * 0.5, win_top + w_hdr * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        # Concrete exterior sill + window frame + center mullion + interior skirting
         make_box("WinSill", (win_w + 0.16, WT_EXT + 0.14, 0.09), (0, 0.04, sill_h + 0.02), mat="Mat_Concrete", bevel=0.01),
-        make_box("WinFrameL", (0.07, WT_EXT + 0.02, win_h), (-win_w * 0.5 + 0.035, 0, sill_h + win_h * 0.5), mat="Mat_MetalDark"),
-        make_box("WinFrameR", (0.07, WT_EXT + 0.02, win_h), (win_w * 0.5 - 0.035, 0, sill_h + win_h * 0.5), mat="Mat_MetalDark"),
-        make_box("WinFrameT", (win_w, WT_EXT + 0.02, 0.07), (0, 0, win_top - 0.035), mat="Mat_MetalDark"),
-        make_box("WinMullionV", (0.05, 0.08, win_h - 0.06), (0, 0.0, sill_h + win_h * 0.5), mat="Mat_MetalDark"),
+        make_box("WinFrameL", (0.07, WT_EXT + 0.02, win_h), (-win_w * 0.5 + 0.035, 0, sill_h + win_h * 0.5), mat="Slot_WindowFrame"),
+        make_box("WinFrameR", (0.07, WT_EXT + 0.02, win_h), (win_w * 0.5 - 0.035, 0, sill_h + win_h * 0.5), mat="Slot_WindowFrame"),
+        make_box("WinFrameT", (win_w, WT_EXT + 0.02, 0.07), (0, 0, win_top - 0.035), mat="Slot_WindowFrame"),
+        make_box("WinMullionV", (0.05, 0.08, win_h - 0.06), (0, 0.0, sill_h + win_h * 0.5), mat="Slot_WindowFrame"),
+        make_box("IntSkirting", (w_tot, 0.04, 0.12), (0, -half_t - 0.01, 0.06), mat="Slot_IntTrim"),
     ]
     if add_plinth:
         objs.append(make_box("ExtPlinth", (w_tot + 0.02, 0.08, 0.38), (0, half_t + 0.02, 0.19), mat="Mat_Concrete", bevel=0.01))
     export_fbx(objs, os.path.join(mod_dir, f"Mod_Wall_Ext_Window_{variant_name}_2m.fbx"), f"Mod_Wall_Ext_Window_{variant_name}_2m")
 
-    # D) Boarded Exterior Window (weathered planks over cutout)
+    # D) Boarded Exterior Window (weathered exterior planks over cutout)
     clear_scene()
     objs = [
-        make_box("ExtL", (w_side, half_t, h_tot), (-w_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat=ext_mat, uv_scale=0.38),
-        make_box("IntL", (w_side, half_t, h_tot), (-w_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Mat_Plaster", uv_scale=0.32),
-        make_box("ExtR", (w_side, half_t, h_tot), (w_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat=ext_mat, uv_scale=0.38),
-        make_box("IntR", (w_side, half_t, h_tot), (w_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Mat_Plaster", uv_scale=0.32),
-        make_box("ExtBot", (win_w + 0.02, half_t, sill_h), (0, half_t * 0.5, sill_h * 0.5), mat=ext_mat, uv_scale=0.38),
-        make_box("IntBot", (win_w + 0.02, half_t, sill_h), (0, -half_t * 0.5, sill_h * 0.5), mat="Mat_Plaster", uv_scale=0.32),
-        make_box("ExtTop", (win_w + 0.02, half_t, w_hdr), (0, half_t * 0.5, win_top + w_hdr * 0.5 - 0.02), mat=ext_mat, uv_scale=0.38),
-        make_box("IntTop", (win_w + 0.02, half_t, w_hdr), (0, -half_t * 0.5, win_top + w_hdr * 0.5 - 0.02), mat="Mat_Plaster", uv_scale=0.32),
+        make_box("ExtL", (w_side, half_t, h_tot), (-w_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("IntL", (w_side, half_t, h_tot), (-w_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("ExtR", (w_side, half_t, h_tot), (w_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("IntR", (w_side, half_t, h_tot), (w_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("ExtBot", (win_w + 0.02, half_t, sill_h), (0, half_t * 0.5, sill_h * 0.5), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("IntBot", (win_w + 0.02, half_t, sill_h), (0, -half_t * 0.5, sill_h * 0.5), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("ExtTop", (win_w + 0.02, half_t, w_hdr), (0, half_t * 0.5, win_top + w_hdr * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("IntTop", (win_w + 0.02, half_t, w_hdr), (0, -half_t * 0.5, win_top + w_hdr * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
         make_box("WinSill", (win_w + 0.16, WT_EXT + 0.14, 0.09), (0, 0.04, sill_h + 0.02), mat="Mat_Concrete"),
+        make_box("IntSkirting", (w_tot, 0.04, 0.12), (0, -half_t - 0.01, 0.06), mat="Slot_IntTrim"),
         make_box("Board1", (win_w + 0.24, 0.06, 0.22), (0, half_t + 0.04, sill_h + 0.32), (0, 0.07, 0), mat="Mat_WoodWeathered"),
         make_box("Board2", (win_w + 0.24, 0.06, 0.22), (0, half_t + 0.04, sill_h + 0.72), (0, -0.05, 0), mat="Mat_WoodWeathered"),
         make_box("Board3", (win_w + 0.24, 0.06, 0.22), (0, half_t + 0.04, sill_h + 1.12), (0, 0.04, 0), mat="Mat_WoodWeathered"),
@@ -291,12 +293,12 @@ def build_exterior_wall_set(mod_dir, variant_name: str, ext_mat: str, add_plinth
 
     # E) Corner Pillar (seals 90-degree outer junctions 100% light-tight)
     clear_scene()
-    objs = [make_box("CornerPost", (WT_EXT + 0.06, WT_EXT + 0.06, h_tot), (0, 0, h_tot * 0.5 - 0.02), mat=ext_mat, uv_scale=0.38)]
+    objs = [make_box("CornerPost", (WT_EXT + 0.06, WT_EXT + 0.06, h_tot), (0, 0, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38)]
     export_fbx(objs, os.path.join(mod_dir, f"Mod_CornerPillar_{variant_name}.fbx"), f"Mod_CornerPillar_{variant_name}")
 
 
-def build_shop_window(mod_dir):
-    """Wide ground-floor German pharmacy storefront window with half-drawn security shutter."""
+def build_shop_window(mod_dir, variant_name="Clinker", add_plinth=True):
+    """Wide ground-floor German storefront window with half-drawn security shutter (Clinker & Plaster variants)."""
     ov = 0.04
     w_tot = CS + ov
     h_tot = FH + 0.04
@@ -307,23 +309,26 @@ def build_shop_window(mod_dir):
     sw_hdr = h_tot - sw_top
     clear_scene()
     objs = [
-        make_box("ExtL", (sw_side, half_t, h_tot), (-sw_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Mat_ClinkerBrick", uv_scale=0.38),
-        make_box("IntL", (sw_side, half_t, h_tot), (-sw_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Mat_Plaster", uv_scale=0.32),
-        make_box("ExtR", (sw_side, half_t, h_tot), (sw_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Mat_ClinkerBrick", uv_scale=0.38),
-        make_box("IntR", (sw_side, half_t, h_tot), (sw_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Mat_Plaster", uv_scale=0.32),
-        make_box("ExtBot", (sw_w + 0.02, half_t, sw_sill), (0, half_t * 0.5, sw_sill * 0.5), mat="Mat_ClinkerBrick", uv_scale=0.38),
-        make_box("IntBot", (sw_w + 0.02, half_t, sw_sill), (0, -half_t * 0.5, sw_sill * 0.5), mat="Mat_Plaster", uv_scale=0.32),
-        make_box("ExtTop", (sw_w + 0.02, half_t, sw_hdr), (0, half_t * 0.5, sw_top + sw_hdr * 0.5 - 0.02), mat="Mat_ClinkerBrick", uv_scale=0.38),
-        make_box("IntTop", (sw_w + 0.02, half_t, sw_hdr), (0, -half_t * 0.5, sw_top + sw_hdr * 0.5 - 0.02), mat="Mat_Plaster", uv_scale=0.32),
+        make_box("ExtL", (sw_side, half_t, h_tot), (-sw_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("IntL", (sw_side, half_t, h_tot), (-sw_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("ExtR", (sw_side, half_t, h_tot), (sw_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("IntR", (sw_side, half_t, h_tot), (sw_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("ExtBot", (sw_w + 0.02, half_t, sw_sill), (0, half_t * 0.5, sw_sill * 0.5), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("IntBot", (sw_w + 0.02, half_t, sw_sill), (0, -half_t * 0.5, sw_sill * 0.5), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("ExtTop", (sw_w + 0.02, half_t, sw_hdr), (0, half_t * 0.5, sw_top + sw_hdr * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("IntTop", (sw_w + 0.02, half_t, sw_hdr), (0, -half_t * 0.5, sw_top + sw_hdr * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
         make_box("ShopSill", (sw_w + 0.10, WT_EXT + 0.10, 0.09), (0, 0.03, sw_sill + 0.02), mat="Mat_Concrete"),
-        make_box("ShopFrameL", (0.08, WT_EXT + 0.04, sw_top - sw_sill), (-sw_w * 0.5 + 0.04, 0, (sw_top + sw_sill) * 0.5), mat="Mat_MetalDark"),
-        make_box("ShopFrameR", (0.08, WT_EXT + 0.04, sw_top - sw_sill), (sw_w * 0.5 - 0.04, 0, (sw_top + sw_sill) * 0.5), mat="Mat_MetalDark"),
-        make_box("ShopFrameT", (sw_w, WT_EXT + 0.04, 0.09), (0, 0, sw_top - 0.045), mat="Mat_MetalDark"),
+        make_box("ShopFrameL", (0.08, WT_EXT + 0.04, sw_top - sw_sill), (-sw_w * 0.5 + 0.04, 0, (sw_top + sw_sill) * 0.5), mat="Slot_WindowFrame"),
+        make_box("ShopFrameR", (0.08, WT_EXT + 0.04, sw_top - sw_sill), (sw_w * 0.5 - 0.04, 0, (sw_top + sw_sill) * 0.5), mat="Slot_WindowFrame"),
+        make_box("ShopFrameT", (sw_w, WT_EXT + 0.04, 0.09), (0, 0, sw_top - 0.045), mat="Slot_WindowFrame"),
+        make_box("IntSkirting", (w_tot, 0.04, 0.12), (0, -half_t - 0.01, 0.06), mat="Slot_IntTrim"),
     ]
+    if add_plinth:
+        objs.append(make_box("ExtPlinth", (w_tot + 0.02, 0.08, 0.32), (0, half_t + 0.02, 0.16), mat="Mat_Concrete", bevel=0.01))
     # Half-drawn metal roller shutter slats at top of shopfront
     for i in range(4):
         objs.append(make_box(f"Shutter_{i}", (sw_w - 0.12, 0.06, 0.13), (0, half_t + 0.03, sw_top - 0.14 - i * 0.15), mat="Mat_MetalDark"))
-    export_fbx(objs, os.path.join(mod_dir, "Mod_Wall_Ext_ShopWindow_Clinker_2m.fbx"), "Mod_Wall_Ext_ShopWindow_Clinker_2m")
+    export_fbx(objs, os.path.join(mod_dir, f"Mod_Wall_Ext_ShopWindow_{variant_name}_2m.fbx"), f"Mod_Wall_Ext_ShopWindow_{variant_name}_2m")
 
 
 # ---------------------------------------------------------------------------
@@ -335,27 +340,27 @@ def build_interior_and_stairs(mod_dir):
     w_tot = CS + ov
     h_tot = FH + 0.02
 
-    # Solid Interior Wall
+    # Solid Interior Wall (v3 slots: Slot_IntWall + Slot_IntTrim -> Mat_Wood_PaintedDoor, zero Mat_WoodWeathered!)
     clear_scene()
     objs = [
-        make_box("IntWall", (w_tot, WT_INT, h_tot), (0, 0, h_tot * 0.5), mat="Mat_Plaster", uv_scale=0.32),
-        make_box("SkirtA", (w_tot, 0.03, 0.12), (0, WT_INT * 0.5 + 0.01, 0.06), mat="Mat_WoodWeathered"),
-        make_box("SkirtB", (w_tot, 0.03, 0.12), (0, -WT_INT * 0.5 - 0.01, 0.06), mat="Mat_WoodWeathered"),
+        make_box("IntWall", (w_tot, WT_INT, h_tot), (0, 0, h_tot * 0.5), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("SkirtA", (w_tot, 0.03, 0.11), (0, WT_INT * 0.5 + 0.01, 0.055), mat="Slot_IntTrim"),
+        make_box("SkirtB", (w_tot, 0.03, 0.11), (0, -WT_INT * 0.5 - 0.01, 0.055), mat="Slot_IntTrim"),
     ]
     export_fbx(objs, os.path.join(mod_dir, "Mod_Wall_Int_2m.fbx"), "Mod_Wall_Int_2m")
 
-    # Interior Door Wall (1.32m x 2.30m clear opening)
+    # Interior Door Wall (1.52m x 2.38m clear opening, clean painted doorframes via Slot_IntTrim)
     side_w = (w_tot - DOOR_W) * 0.5
     side_x = (DOOR_W + side_w) * 0.5
     hdr_h = h_tot - DOOR_H
     clear_scene()
     objs = [
-        make_box("WallL", (side_w, WT_INT, h_tot), (-side_x, 0, h_tot * 0.5), mat="Mat_Plaster", uv_scale=0.32),
-        make_box("WallR", (side_w, WT_INT, h_tot), (side_x, 0, h_tot * 0.5), mat="Mat_Plaster", uv_scale=0.32),
-        make_box("WallHdr", (DOOR_W + 0.02, WT_INT, hdr_h), (0, 0, DOOR_H + hdr_h * 0.5), mat="Mat_Plaster", uv_scale=0.32),
-        make_box("FrameL", (0.06, WT_INT + 0.04, DOOR_H), (-DOOR_W * 0.5 + 0.03, 0, DOOR_H * 0.5), mat="Mat_WoodWeathered"),
-        make_box("FrameR", (0.06, WT_INT + 0.04, DOOR_H), (DOOR_W * 0.5 - 0.03, 0, DOOR_H * 0.5), mat="Mat_WoodWeathered"),
-        make_box("FrameT", (DOOR_W, WT_INT + 0.04, 0.07), (0, 0, DOOR_H - 0.035), mat="Mat_WoodWeathered"),
+        make_box("WallL", (side_w, WT_INT, h_tot), (-side_x, 0, h_tot * 0.5), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("WallR", (side_w, WT_INT, h_tot), (side_x, 0, h_tot * 0.5), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("WallHdr", (DOOR_W + 0.02, WT_INT, hdr_h), (0, 0, DOOR_H + hdr_h * 0.5), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("FrameL", (0.06, WT_INT + 0.04, DOOR_H), (-DOOR_W * 0.5 + 0.03, 0, DOOR_H * 0.5), mat="Slot_IntTrim"),
+        make_box("FrameR", (0.06, WT_INT + 0.04, DOOR_H), (DOOR_W * 0.5 - 0.03, 0, DOOR_H * 0.5), mat="Slot_IntTrim"),
+        make_box("FrameT", (DOOR_W, WT_INT + 0.04, 0.07), (0, 0, DOOR_H - 0.035), mat="Slot_IntTrim"),
     ]
     export_fbx(objs, os.path.join(mod_dir, "Mod_Wall_Int_Door_2m.fbx"), "Mod_Wall_Int_Door_2m")
 
@@ -363,7 +368,7 @@ def build_interior_and_stairs(mod_dir):
     clear_scene()
     dw, dh = 1.38, 2.30
     objs = [
-        make_box("DoorPanel", (dw, 0.055, dh), (-dw * 0.5, 0, dh * 0.5 + 0.02), mat="Mat_WoodWeathered", bevel=0.008),
+        make_box("DoorPanel", (dw, 0.055, dh), (-dw * 0.5, 0, dh * 0.5 + 0.02), mat="Mat_Wood_PaintedDoor", bevel=0.008),
         make_box("DoorHandleA", (0.14, 0.04, 0.03), (-(dw - 0.14), 0.05, 1.05), mat="Mat_MetalDark"),
         make_box("DoorHandleB", (0.14, 0.04, 0.03), (-(dw - 0.14), -0.05, 1.05), mat="Mat_MetalDark"),
     ]
@@ -412,6 +417,90 @@ def build_interior_and_stairs(mod_dir):
         make_box("PostR", (0.06, 0.06, 1.04), (CS * 0.5 - 0.04, 0, 0.52), mat="Mat_MetalDark"),
     ]
     export_fbx(objs, os.path.join(mod_dir, "Mod_Railing_2m.fbx"), "Mod_Railing_2m")
+
+
+# ---------------------------------------------------------------------------
+# 3b. Pipeline v3 (AP 4) 1:1 Architectural Accent Modules (Chimney, Dormer, Gutters, Cornice, Shutters, Canopy)
+#     All wall-attached modules orient EXTERIOR on Blender +Y (matches DirInfo[dir].rotY 1:1!).
+# ---------------------------------------------------------------------------
+
+def build_v3_architectural_accents(mod_dir):
+    half_t = WT_EXT * 0.5
+
+    # 1. Mod_Chimney_V3 (1:1 brick/plinth chimney + concrete cap + flue pipe)
+    clear_scene()
+    objs = [
+        make_box("ChimneyShaft", (0.78, 0.78, 2.35), (0, 0, 1.175), mat="Mat_ClinkerBrick", uv_scale=0.45),
+        make_box("ChimneyCap", (0.94, 0.94, 0.12), (0, 0, 2.38), mat="Mat_Concrete", bevel=0.015),
+        make_cylinder("ChimneyFlue", 0.15, 0.28, 10, (0, 0, 2.55), mat="Mat_MetalDark"),
+    ]
+    export_fbx(objs, os.path.join(mod_dir, "Mod_Chimney_V3.fbx"), "Mod_Chimney_V3")
+
+    # 2. Mod_Dormer_V3 (1:1 shed dormer, front window faces Blender +Y!)
+    clear_scene()
+    dw, dd, dh = 2.10, 2.20, 1.56
+    objs = [
+        make_box("DormerBody", (dw, dd, dh), (0, 0.0, dh * 0.5), mat="Slot_ExtWall", uv_scale=0.38),
+        make_box("DormerRoof", (dw + 0.36, dd + 0.42, 0.16), (0, 0.12, dh + 0.08), (0.14, 0, 0), mat="Slot_Roof", uv_scale=0.42),
+        make_box("DormerFascia", (dw + 0.38, 0.10, 0.16), (0, dd * 0.5 + 0.30, dh - 0.05), mat="Mat_Trim_Zinc"),
+        make_box("DormerGlass", (dw - 0.56, 0.05, dh - 0.46), (0, dd * 0.5 + 0.01, dh * 0.52), mat="Mat_WindowDark"),
+        make_box("DormerFrameT", (dw - 0.44, 0.14, 0.07), (0, dd * 0.5 + 0.04, dh - 0.22), mat="Slot_WindowFrame"),
+        make_box("DormerFrameB", (dw - 0.44, 0.14, 0.07), (0, dd * 0.5 + 0.04, 0.24), mat="Slot_WindowFrame"),
+        make_box("DormerFrameL", (0.07, 0.14, dh - 0.40), (-(dw - 0.48) * 0.5, dd * 0.5 + 0.04, dh * 0.52), mat="Slot_WindowFrame"),
+        make_box("DormerFrameR", (0.07, 0.14, dh - 0.40), ((dw - 0.48) * 0.5, dd * 0.5 + 0.04, dh * 0.52), mat="Slot_WindowFrame"),
+        make_box("DormerMullion", (0.05, 0.08, dh - 0.46), (0, dd * 0.5 + 0.05, dh * 0.52), mat="Slot_WindowFrame"),
+        make_box("DormerSill", (dw - 0.32, 0.22, 0.08), (0, dd * 0.5 + 0.08, 0.20), mat="Mat_Concrete"),
+    ]
+    export_fbx(objs, os.path.join(mod_dir, "Mod_Dormer_V3.fbx"), "Mod_Dormer_V3")
+
+    # 3. Mod_CornerDownspout_3_5m (vertical zinc rainwater downspout + brackets at outer corner)
+    clear_scene()
+    objs = [
+        make_cylinder("Pipe", 0.052, FH + 0.06, 10, (0, 0, FH * 0.5), mat="Mat_Trim_Zinc"),
+        make_box("Clamp1", (0.14, 0.14, 0.06), (0, 0, 0.65), mat="Mat_MetalDark"),
+        make_box("Clamp2", (0.14, 0.14, 0.06), (0, 0, 2.05), mat="Mat_MetalDark"),
+        make_box("Clamp3", (0.14, 0.14, 0.06), (0, 0, 3.25), mat="Mat_MetalDark"),
+    ]
+    export_fbx(objs, os.path.join(mod_dir, "Mod_CornerDownspout_3_5m.fbx"), "Mod_CornerDownspout_3_5m")
+
+    # 4. Mod_EavesGutter_2m (horizontal zinc eaves gutter at 0.42m overhang along Blender +Y)
+    clear_scene()
+    gy = half_t + 0.44
+    objs = [
+        make_cylinder("GutterTrough", 0.068, CS + 0.08, 10, (0, gy, 0.02), (0, math.pi * 0.5, 0), mat="Mat_Trim_Zinc"),
+        make_box("FasciaBoard", (CS + 0.08, 0.06, 0.16), (0, gy - 0.08, 0.08), mat="Mat_Trim_Zinc"),
+    ]
+    for bx in (-0.75, 0.0, 0.75):
+        objs.append(make_box(f"Bracket_{bx}", (0.04, 0.16, 0.04), (bx, gy - 0.03, 0.05), mat="Mat_MetalDark"))
+    export_fbx(objs, os.path.join(mod_dir, "Mod_EavesGutter_2m.fbx"), "Mod_EavesGutter_2m")
+
+    # 5. Mod_BeltCornice_2m (horizontal plaster/stone belt course along exterior wall Blender +Y)
+    clear_scene()
+    objs = [
+        make_box("CorniceMain", (CS + 0.12, 0.12, 0.20), (0, half_t + 0.05, 0.0), mat="Mat_Concrete", bevel=0.018),
+        make_box("CorniceLip", (CS + 0.14, 0.16, 0.06), (0, half_t + 0.07, 0.08), mat="Mat_Concrete", bevel=0.01),
+    ]
+    export_fbx(objs, os.path.join(mod_dir, "Mod_BeltCornice_2m.fbx"), "Mod_BeltCornice_2m")
+
+    # 6. Mod_WindowShutters_2m (flanking louvered shutters aligned to standard 1.32m window cutout)
+    clear_scene()
+    objs = []
+    for sx in (-1, 1):
+        px = sx * 0.86
+        objs.append(make_box(f"ShutterPanel_{sx}", (0.36, 0.05, 1.44), (px, half_t + 0.035, 1.725), mat="Mat_Wood_PaintedDoor", bevel=0.008))
+        for lz in (1.20, 1.46, 1.72, 1.98, 2.24):
+            objs.append(make_box(f"Slats_{sx}_{lz:.2f}", (0.28, 0.03, 0.04), (px, half_t + 0.055, lz), mat="Mat_MetalDark"))
+    export_fbx(objs, os.path.join(mod_dir, "Mod_WindowShutters_2m.fbx"), "Mod_WindowShutters_2m")
+
+    # 7. Mod_EntranceCanopy_2m (projecting German doorway awning along Blender +Y)
+    clear_scene()
+    objs = [
+        make_box("AwningDeck", (2.16, 1.12, 0.12), (0, half_t + 0.56, 2.66), (-0.10, 0, 0), mat="Mat_Trim_Zinc", bevel=0.015),
+        make_box("AwningFascia", (2.18, 0.08, 0.18), (0, half_t + 1.12, 2.60), mat="Mat_MetalDark"),
+        make_box("BraceL", (0.06, 0.88, 0.06), (-0.88, half_t + 0.42, 2.40), (0.42, 0, 0), mat="Mat_MetalDark"),
+        make_box("BraceR", (0.06, 0.88, 0.06), (0.88, half_t + 0.42, 2.40), (0.42, 0, 0), mat="Mat_MetalDark"),
+    ]
+    export_fbx(objs, os.path.join(mod_dir, "Mod_EntranceCanopy_2m.fbx"), "Mod_EntranceCanopy_2m")
 
 
 # ---------------------------------------------------------------------------
@@ -558,8 +647,10 @@ def main():
     build_slabs_and_roof(mod_dir)
     build_exterior_wall_set(mod_dir, "Clinker", "Mat_ClinkerBrick", add_plinth=True)
     build_exterior_wall_set(mod_dir, "Plaster", "Mat_Plaster", add_plinth=False)
-    build_shop_window(mod_dir)
+    build_shop_window(mod_dir, "Clinker", add_plinth=True)
+    build_shop_window(mod_dir, "Plaster", add_plinth=False)
     build_interior_and_stairs(mod_dir)
+    build_v3_architectural_accents(mod_dir)
     build_pharmacy_landmark_overlay(lm_dir)
     build_interior_props(prop_dir)
     print("[ZSE BLENDER] Modular architecture kit complete!")

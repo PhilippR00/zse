@@ -43,6 +43,9 @@ public static class WorldCompilerEditor
     private const string PropRoot = "Assets/_Project/Art/Models/Architecture/InteriorProps";
     private const string EnvModelRoot = "Assets/_Project/Art/Models/Environment";
     private const string V2ModelRoot = "Assets/_Project/Art/Models/Environment/V2";
+    private const string V3BuildingRoot = "Assets/_Project/Art/Models/Environment/V3/Buildings";
+    private const string V3VehicleRoot = "Assets/_Project/Art/Models/Environment/V3/Vehicles";
+    private const string V3StreetRoot = "Assets/_Project/Art/Models/Environment/V3/Streetscape";
     private const string PrefabRoot = "Assets/_Project/Prefabs";
     private const string TerrainLayerRoot = "Assets/_Project/Art/Materials/TerrainLayers";
 
@@ -69,7 +72,7 @@ public static class WorldCompilerEditor
             { "Grundschule_ClockPortal", $"{LandmarkRoot}/Landmark_Grundschule_Portal.fbx" },
             { "Turnhalle_RedCrossBanner", $"{LandmarkRoot}/Landmark_Turnhalle_Banner.fbx" },
             { "Rathaus_GableArch", $"{LandmarkRoot}/Landmark_Rathaus_Gable.fbx" },
-            { "MarktApotheke_Sign", $"{LandmarkRoot}/Landmark_Arztpraxis_Canopy.fbx" },
+            { "MarktApotheke_Sign", $"{LandmarkRoot}/Landmark_MarktApotheke_Canopy.fbx" },
         };
 
     public static string CompileSector01()
@@ -963,8 +966,8 @@ public static class WorldCompilerEditor
         }
         td.SetHeights(0, 0, heights);
 
-        // Apply RGBA splatmap (512x512 alphamap for crisp 8-GB-VRAM efficiency!)
-        const int alphaRes = 512;
+        // Apply RGBA splatmap (1024x1024 alphamap for razor-sharp surface edges under 3D meshes!)
+        const int alphaRes = 1024;
         td.alphamapResolution = alphaRes;
         string splatPath = $"{sectorDirRel}/terrain_splatmap.png";
         var splatTex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
@@ -1043,7 +1046,48 @@ public static class WorldCompilerEditor
         string groundMatName = Str(style["groundExteriorMaterial"]);
         string upperMatName = Str(style["upperExteriorMaterial"]);
         string roofStyle = Str(style["roofStyle"]);
+        string roofMatName = style.TryGetValue("roofMaterial", out object rmObj) && rmObj != null ? Str(rmObj) : string.Empty;
+        string frameMatName = style.TryGetValue("windowFrameMaterial", out object fmObj) && fmObj != null ? Str(fmObj) : "Mat_MetalDark";
         string heroLandmark = style.TryGetValue("heroLandmark", out object hlObj) && hlObj != null ? Str(hlObj) : string.Empty;
+
+        bool accentChimney = false, accentDormers = false, accentGutters = false, accentDownspouts = false;
+        bool accentBeltCornice = false, accentShutters = false, accentEntranceCanopy = false;
+        if (style.TryGetValue("facadeAccents", out object faObj) && faObj is Dictionary<string, object> fa)
+        {
+            if (fa.TryGetValue("chimney", out object v) && v != null) accentChimney = Convert.ToBoolean(v, CultureInfo.InvariantCulture);
+            if (fa.TryGetValue("dormers", out v) && v != null) accentDormers = Convert.ToBoolean(v, CultureInfo.InvariantCulture);
+            if (fa.TryGetValue("gutters", out v) && v != null) accentGutters = Convert.ToBoolean(v, CultureInfo.InvariantCulture);
+            if (fa.TryGetValue("downspouts", out v) && v != null) accentDownspouts = Convert.ToBoolean(v, CultureInfo.InvariantCulture);
+            if (fa.TryGetValue("beltCornice", out v) && v != null) accentBeltCornice = Convert.ToBoolean(v, CultureInfo.InvariantCulture);
+            if (fa.TryGetValue("shutters", out v) && v != null) accentShutters = Convert.ToBoolean(v, CultureInfo.InvariantCulture);
+            if (fa.TryGetValue("entranceCanopy", out v) && v != null) accentEntranceCanopy = Convert.ToBoolean(v, CultureInfo.InvariantCulture);
+        }
+
+        Material ResolveMat(string name, string fallback)
+        {
+            if (!string.IsNullOrEmpty(name) && mats.TryGetValue(name, out Material m) && m != null) return m;
+            return mats.TryGetValue(fallback, out Material fb) ? fb : null;
+        }
+
+        Material groundExtMat = ResolveMat(groundMatName, "Mat_Plaster_WarmSand");
+        Material upperExtMat = ResolveMat(upperMatName, groundMatName);
+        Material windowFrameMat = ResolveMat(frameMatName, "Mat_Trim_WhitePVC");
+        Material intTrimMat = ResolveMat("Mat_Wood_PaintedDoor", "Mat_Wood_PaintedDoor");
+        Material roofMat = ResolvePoiRoofMaterial(roofStyle, roofMatName, mats);
+
+        var roomsMeta = data.TryGetValue("rooms", out object rMetaObj) && rMetaObj is Dictionary<string, object> rmDict
+            ? rmDict
+            : new Dictionary<string, object>();
+
+        string ResolveRoomType(string rid)
+        {
+            if (!string.IsNullOrEmpty(rid) && roomsMeta.TryGetValue(rid, out object ro) && ro is Dictionary<string, object> rmd
+                && rmd.TryGetValue("roomType", out object rt) && rt != null)
+            {
+                return Str(rt);
+            }
+            return rid ?? string.Empty;
+        }
 
         var buildingRoot = new GameObject($"Compiled_{buildingId}");
         buildingRoot.transform.SetParent(parent, false);
@@ -1074,7 +1118,7 @@ public static class WorldCompilerEditor
             float fy = floorIdx * fh;
             string matName = floorIdx == 0 ? groundMatName : upperMatName;
             string extVariant = matName.IndexOf("Clinker", StringComparison.OrdinalIgnoreCase) >= 0 ? "Clinker" : "Plaster";
-            Material extOverrideMat = matName.IndexOf("Concrete", StringComparison.OrdinalIgnoreCase) >= 0 && mats.TryGetValue("Mat_Concrete", out Material cm) ? cm : null;
+            Material floorExtMat = floorIdx == 0 ? groundExtMat : upperExtMat;
 
             var floorNode = CreateChild(structureRoot.transform, $"Floor_{floorIdx}_{Str(fl["code"])}");
             var tiles = ReadStringMatrix((List<object>)fl["tiles"]);
@@ -1119,7 +1163,7 @@ public static class WorldCompilerEditor
                         if (t == "F" || t == "STAIR_TOP" || (floorIdx == 0 && t.StartsWith("STAIR_RUN", StringComparison.Ordinal)))
                         {
                             GameObject floorObj = SpawnModule($"{ModRoot}/Mod_Floor_2x2.fbx", $"Floor_{x}_{z}", floorNode.transform, cellLocal, Quaternion.identity, mats, addCollider: true);
-                            Material roomFloorMat = PickInteriorFloorMaterial(buildingId, rid, mats);
+                            Material roomFloorMat = PickInteriorFloorMaterial(buildingId, rid, ResolveRoomType(rid), mats);
                             if (roomFloorMat != null) ReplaceWallOuterMaterial(floorObj, "Mat_Concrete", roomFloorMat);
                             MarkStaticModule(floorObj);
                             moduleCount++;
@@ -1181,7 +1225,8 @@ public static class WorldCompilerEditor
                             openings.TryGetValue((x, z, dr), out string opKind);
                             string fbxPath = PickExteriorWallFbx(extVariant, opKind);
                             GameObject wall = SpawnModule(fbxPath, $"ExtWall_{x}_{z}_{dr}", floorNode.transform, edgeLocal, edgeRot, mats, addCollider: true);
-                            if (extOverrideMat != null) ReplaceWallOuterMaterial(wall, "Mat_Plaster", extOverrideMat);
+                            Material roomWallMat = PickInteriorWallMaterial(buildingId, rid, ResolveRoomType(rid), mats);
+                            ApplyModularWallSlots(wall, floorExtMat, roomWallMat, windowFrameMat, intTrimMat);
                             MarkStaticModule(wall);
                             moduleCount++;
 
@@ -1189,6 +1234,22 @@ public static class WorldCompilerEditor
                             {
                                 SpawnAjarDoorLeaf(floorNode.transform, edgeLocal, edgeRot, mats, openAngleDeg: -82f);
                                 doorLocalPositionsPerFloor[floorIdx].Add(edgeLocal);
+                                if (floorIdx == 0 && accentEntranceCanopy && string.IsNullOrEmpty(heroLandmark))
+                                {
+                                    GameObject canopy = SpawnModule($"{ModRoot}/Mod_EntranceCanopy_2m.fbx", $"EntranceCanopy_{x}_{z}_{dr}", floorNode.transform, edgeLocal, edgeRot, mats, addCollider: false);
+                                    MarkStaticModule(canopy);
+                                }
+                            }
+                            else if (opKind == "WIN" && accentShutters)
+                            {
+                                GameObject shut = SpawnModule($"{ModRoot}/Mod_WindowShutters_2m.fbx", $"Shutters_{x}_{z}_{dr}", floorNode.transform, edgeLocal, edgeRot, mats, addCollider: false);
+                                MarkStaticModule(shut);
+                            }
+
+                            if (floorIdx == 0 && floors.Count > 1 && accentBeltCornice)
+                            {
+                                GameObject belt = SpawnModule($"{ModRoot}/Mod_BeltCornice_2m.fbx", $"BeltCornice_{x}_{z}_{dr}", floorNode.transform, edgeLocal + new Vector3(0f, fh, 0f), edgeRot, mats, addCollider: false);
+                                MarkStaticModule(belt);
                             }
                         }
                         else if (dr == "E" || dr == "N")
@@ -1221,8 +1282,8 @@ public static class WorldCompilerEditor
                                 bool isDoor = opKind == "D_INT";
                                 string fbxPath = isDoor ? $"{ModRoot}/Mod_Wall_Int_Door_2m.fbx" : $"{ModRoot}/Mod_Wall_Int_2m.fbx";
                                 GameObject iwall = SpawnModule(fbxPath, $"IntWall_{x}_{z}_{dr}", floorNode.transform, edgeLocal, edgeRot, mats, addCollider: true);
-                                Material intWallMat = PickInteriorWallMaterial(buildingId, rid, mats);
-                                if (intWallMat != null) ReplaceWallOuterMaterial(iwall, "Mat_Plaster", intWallMat);
+                                Material intWallMat = PickInteriorWallMaterial(buildingId, rid, ResolveRoomType(rid), mats);
+                                ApplyModularWallSlots(iwall, null, intWallMat, windowFrameMat, intTrimMat);
                                 MarkStaticModule(iwall);
                                 moduleCount++;
 
@@ -1251,9 +1312,17 @@ public static class WorldCompilerEditor
             for (int c = 0; c < corners.Length; c++)
             {
                 GameObject pillar = SpawnModule($"{ModRoot}/Mod_CornerPillar_{extVariant}.fbx", $"Corner_{c}", floorNode.transform, corners[c], Quaternion.identity, mats, addCollider: false);
-                if (extOverrideMat != null) ReplaceWallOuterMaterial(pillar, "Mat_Plaster", extOverrideMat);
+                ApplyModularWallSlots(pillar, floorExtMat, null, null, null);
                 MarkStaticModule(pillar);
                 moduleCount++;
+
+                // Vertical corner downspouts at two diagonally opposite outer corners (0=SW, 3=NE)
+                if (accentDownspouts && (c == 0 || c == 3))
+                {
+                    Vector3 dsOff = c == 0 ? new Vector3(-0.20f, 0f, -0.20f) : new Vector3(0.20f, 0f, 0.20f);
+                    GameObject ds = SpawnModule($"{ModRoot}/Mod_CornerDownspout_3_5m.fbx", $"Downspout_{c}", floorNode.transform, corners[c] + dsOff, Quaternion.identity, mats, addCollider: false);
+                    MarkStaticModule(ds);
+                }
             }
 
             // D) Loot Anchors
@@ -1275,33 +1344,91 @@ public static class WorldCompilerEditor
             }
         }
 
-        // E) Roof: Pitched Slate Gable Roof OR Flat Roof + Parapets
+        // E) Roof: Procedural v3 Pitched Gable / Walmdach (Hip) / Industrial Shed OR Flat Parapet (exact real-world meter UVs & 0.40m overhang!)
         float roofY = floors.Count * fh;
         var roofNode = CreateChild(structureRoot.transform, "Roof");
+        Material flatDeckMat = mats.TryGetValue("Mat_Roof_BitumenFlat", out Material bitMat) ? bitMat : roofMat;
         for (int z = 0; z < gd; z++)
         {
             for (int x = 0; x < gw; x++)
             {
                 Vector3 pos = new Vector3(ox + (x + 0.5f) * cs, roofY, oz + (z + 0.5f) * cs);
                 GameObject rslab = SpawnModule($"{ModRoot}/Mod_RoofSlab_2x2.fbx", $"Roof_{x}_{z}", roofNode.transform, pos, Quaternion.identity, mats, addCollider: true);
+                if (flatDeckMat != null) ReplaceWallOuterMaterial(rslab, "Mat_RoofSlate", flatDeckMat);
                 MarkStaticModule(rslab);
                 moduleCount++;
             }
         }
 
-        if (string.Equals(roofStyle, "gable_slate", StringComparison.OrdinalIgnoreCase))
+        string rsLow = roofStyle.ToLowerInvariant();
+        bool isGable = rsLow.StartsWith("gable_", StringComparison.Ordinal);
+        bool isHip = rsLow.StartsWith("hip_", StringComparison.Ordinal);
+        bool isShed = rsLow == "industrial_shed";
+
+        if (isGable || isHip || isShed)
         {
-            GameObject gable = SpawnModule(
-                $"{LandmarkRoot}/Landmark_GableRoof_Unit.fbx",
-                "GableRoof_SlateCap",
-                roofNode.transform,
-                new Vector3(0f, roofY + 0.14f, 0f),
-                Quaternion.identity,
-                mats,
-                addCollider: false);
-            gable.transform.localScale = new Vector3(gw * cs + 0.55f, 2.75f, gd * cs + 0.55f);
-            MarkStaticModule(gable);
+            float bw = gw * cs;
+            float bd = gd * cs;
+            float roofH = isShed ? 1.45f : 2.75f;
+            GameObject procRoof = BuildProceduralPoiRoof(
+                roofNode.transform, buildingId, bw, bd, roofY, roofH, overhang: 0.40f,
+                isHip: isHip, isShed: isShed, roofMat: roofMat, gableWallMat: upperExtMat);
+            MarkStaticModule(procRoof);
             moduleCount++;
+
+            // 1:1 Chimney on pitched roofs (never stretched!)
+            if (accentChimney)
+            {
+                float chX = bw * 0.22f;
+                float chZ = bd * 0.16f;
+                GameObject chim = SpawnModule($"{ModRoot}/Mod_Chimney_V3.fbx", "Chimney_V3", roofNode.transform,
+                    new Vector3(chX, roofY + roofH * 0.55f, chZ), Quaternion.identity, mats, addCollider: false);
+                MarkStaticModule(chim);
+            }
+
+            // 1:1 Dormers along front/eaves slope on 2-story pitched roofs without conflicting roof turret
+            if (accentDormers && floors.Count >= 2 && !isShed &&
+                !string.Equals(heroLandmark, "Grundschule_ClockPortal", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(heroLandmark, "Rathaus_GableArch", StringComparison.OrdinalIgnoreCase))
+            {
+                bool ridgeAlongX = bw >= bd;
+                float dormerSpan = ridgeAlongX ? bw : bd;
+                float[] offsets = dormerSpan >= 14f ? new[] { -3.2f, 3.2f } : new[] { 0f };
+                foreach (float dOff in offsets)
+                {
+                    // Place dormer cleanly embedded into the main eaves slope (never protruding past wall plane)
+                    Vector3 posA = ridgeAlongX ? new Vector3(dOff, roofY + 0.28f, -bd * 0.28f) : new Vector3(-bw * 0.28f, roofY + 0.28f, dOff);
+                    Quaternion rotA = ridgeAlongX ? Quaternion.Euler(0f, 0f, 0f) : Quaternion.Euler(0f, 90f, 0f);
+                    GameObject dorm = SpawnModule($"{ModRoot}/Mod_Dormer_V3.fbx", $"Dormer_V3_{dOff:0}", roofNode.transform, posA, rotA, mats, addCollider: false);
+                    ApplyDormerSlots(dorm, upperExtMat, roofMat, windowFrameMat);
+                    MarkStaticModule(dorm);
+                }
+            }
+
+            // 1:1 Eaves Gutters along roof perimeter
+            if (accentGutters)
+            {
+                bool ridgeAlongX = bw >= bd;
+                if (isHip || ridgeAlongX || isShed)
+                {
+                    for (int x = 0; x < gw; x++)
+                    {
+                        float gx = ox + (x + 0.5f) * cs;
+                        MarkStaticModule(SpawnModule($"{ModRoot}/Mod_EavesGutter_2m.fbx", $"Gutter_S_{x}", roofNode.transform, new Vector3(gx, roofY - 0.08f, oz), Quaternion.Euler(0f, 0f, 0f), mats, false));
+                        if (!isShed)
+                            MarkStaticModule(SpawnModule($"{ModRoot}/Mod_EavesGutter_2m.fbx", $"Gutter_N_{x}", roofNode.transform, new Vector3(gx, roofY - 0.08f, oz + bd), Quaternion.Euler(0f, 180f, 0f), mats, false));
+                    }
+                }
+                if (isHip || (!ridgeAlongX && !isShed))
+                {
+                    for (int z = 0; z < gd; z++)
+                    {
+                        float gz = oz + (z + 0.5f) * cs;
+                        MarkStaticModule(SpawnModule($"{ModRoot}/Mod_EavesGutter_2m.fbx", $"Gutter_W_{z}", roofNode.transform, new Vector3(ox, roofY - 0.08f, gz), Quaternion.Euler(0f, 90f, 0f), mats, false));
+                        MarkStaticModule(SpawnModule($"{ModRoot}/Mod_EavesGutter_2m.fbx", $"Gutter_E_{z}", roofNode.transform, new Vector3(ox + bw, roofY - 0.08f, gz), Quaternion.Euler(0f, 270f, 0f), mats, false));
+                    }
+                }
+            }
         }
         else
         {
@@ -1474,7 +1601,7 @@ public static class WorldCompilerEditor
         Transform dressingRoot,
         Dictionary<string, object> world,
         Terrain terrain,
-        List<(string kind, float width, List<Vector2> pts)> roads,
+        List<(string kind, string surface, float width, List<Vector2> pts)> roads,
         List<(float cx, float cz, float hw, float hd)> poiRects,
         Dictionary<string, Material> mats,
         int seed,
@@ -1990,11 +2117,96 @@ public static class WorldCompilerEditor
         Transform infillNode = CreateChild(dressingRoot, "BlockInfill").transform;
 
         // =========================================================================
-        // A) RESIDENTIAL & TOWN PARCELS (Dynamic OBB Houses + Slope Plinths + Driveways + Logical Cars + Fences + Gardens)
+        // A) RESIDENTIAL & TOWN PARCELS (100% Pipeline v3: 12 Distinct Archetypes + District/Height Zoning + BuildingStylePalette)
         // =========================================================================
-        string[] houseModels = isAltstadt
-            ? new[] { $"{EnvModelRoot}/Env_Rowhouse_West.fbx", $"{EnvModelRoot}/Env_BackdropHouse.fbx", $"{EnvModelRoot}/Env_House_SE.fbx" }
-            : new[] { $"{EnvModelRoot}/Env_House_SE.fbx", $"{EnvModelRoot}/Env_Rowhouse_West.fbx", $"{EnvModelRoot}/Env_BackdropHouse.fbx", $"{EnvModelRoot}/Env_Garage_NW.fbx" };
+        string[] suburbSide12F =
+        {
+            $"{V3BuildingRoot}/Env_Suburb_EFH_Gable50s.fbx",
+            $"{V3BuildingRoot}/Env_Suburb_Bungalow_70s.fbx",
+            $"{V3BuildingRoot}/Env_Suburb_SemiDetached_HipRoof.fbx",
+            $"{V3BuildingRoot}/Env_Suburb_EFH_HalfHip_Bay.fbx",
+            $"{V3BuildingRoot}/Env_Suburb_Modern_ShedRoof.fbx",
+        };
+        string[] suburbMainMix =
+        {
+            $"{V3BuildingRoot}/Env_Suburb_MultiFamily_3F.fbx",
+            $"{V3BuildingRoot}/Env_Suburb_SemiDetached_HipRoof.fbx",
+            $"{V3BuildingRoot}/Env_Suburb_EFH_HalfHip_Bay.fbx",
+            $"{V3BuildingRoot}/Env_Suburb_EFH_Gable50s.fbx",
+        };
+        string[] altstadtMainModels =
+        {
+            $"{V3BuildingRoot}/Env_Altstadt_Townhouse_Steep.fbx",
+            $"{V3BuildingRoot}/Env_Altstadt_HalfTimber.fbx",
+            $"{V3BuildingRoot}/Env_Altstadt_CornerShop.fbx",
+        };
+        string[] altstadtSideModels =
+        {
+            $"{V3BuildingRoot}/Env_Altstadt_HalfTimber.fbx",
+            $"{V3BuildingRoot}/Env_Altstadt_Townhouse_Steep.fbx",
+            $"{V3BuildingRoot}/Env_Suburb_EFH_Gable50s.fbx",
+            $"{V3BuildingRoot}/Env_Suburb_SemiDetached_HipRoof.fbx",
+        };
+        string[] commercialPerimeterModels =
+        {
+            $"{V3BuildingRoot}/Env_Commercial_WorkshopHall.fbx",
+            $"{V3BuildingRoot}/Env_Suburb_GarageRow.fbx",
+            $"{V3BuildingRoot}/Env_Rural_BarnOrUtility.fbx",
+        };
+        string[] suburbInfill12F =
+        {
+            $"{V3BuildingRoot}/Env_Suburb_Bungalow_70s.fbx",
+            $"{V3BuildingRoot}/Env_Suburb_EFH_Gable50s.fbx",
+            $"{V3BuildingRoot}/Env_Suburb_Modern_ShedRoof.fbx",
+        };
+
+        string LookupDistrictTheme(Vector2 pt)
+        {
+            string bestTheme = isAltstadt ? "historic_market" : "residential_clinker";
+            float bestD = 1e9f;
+            for (int di = 0; di < districts.Count; di++)
+            {
+                float dd = Vector2.Distance(pt, districts[di].center);
+                if (dd < bestD)
+                {
+                    bestD = dd;
+                    bestTheme = districts[di].theme;
+                }
+            }
+            return bestTheme;
+        }
+
+        string PickV3BuildingArchetype(Vector2 pt, string roadKind, string theme, bool isInfill)
+        {
+            bool isOuterPerimeter = pt.x < 78f || pt.x > worldSize - 78f || pt.y < 78f || pt.y > worldSize - 78f;
+            bool isCommercialZone = theme.IndexOf("industrial", StringComparison.OrdinalIgnoreCase) >= 0
+                                 || theme.IndexOf("military", StringComparison.OrdinalIgnoreCase) >= 0;
+
+            if (isCommercialZone || (!isAltstadt && isOuterPerimeter))
+            {
+                return commercialPerimeterModels[rng.Next(commercialPerimeterModels.Length)];
+            }
+
+            if (isAltstadt)
+            {
+                if (roadKind == "main_road" && !isInfill)
+                {
+                    return altstadtMainModels[rng.Next(altstadtMainModels.Length)];
+                }
+                return altstadtSideModels[rng.Next(altstadtSideModels.Length)];
+            }
+
+            // Suburb strict height zoning: 1-2F on side streets & residential infill, 3F anchors only on main roads!
+            if (isInfill)
+            {
+                return suburbInfill12F[rng.Next(suburbInfill12F.Length)];
+            }
+            if (roadKind == "main_road")
+            {
+                return suburbMainMix[rng.Next(suburbMainMix.Length)];
+            }
+            return suburbSide12F[rng.Next(suburbSide12F.Length)];
+        }
 
         float houseSpacing = isAltstadt ? 23f : 27f;
         float setbackExtra = isAltstadt ? 11.8f : 14.5f;
@@ -2022,17 +2234,18 @@ public static class WorldCompilerEditor
                         Vector2 roadEdgePt = a + dir * d + toHouse * (rd.width * 0.5f);
                         if (IsNearOtherRoadIntersection(roadEdgePt, ri, 9.5f)) continue;
 
-                        string modelPath = houseModels[rng.Next(houseModels.Length)];
-                        Bounds houseLocalB = GetModelLocalBounds(modelPath, modelBoundsCache);
-                        Bounds houseGroundB = GetModelGroundBounds(modelPath, modelGroundBoundsCache, maxLocalY: 1.6f);
-                        float scaleVar = 0.90f + (float)(rng.NextDouble() * 0.14);
-                        Vector3 houseScale = new Vector3(scaleVar, 0.95f + (float)(rng.NextDouble() * 0.14), scaleVar);
-                        float houseYaw = roadYaw + (sideSign > 0 ? 90f : -90f);
-                        Quaternion houseRot = Quaternion.Euler(0f, houseYaw, 0f);
-
                         Vector2 cand = a + dir * d + toHouse * (rd.width * 0.5f + setbackExtra);
                         if (!IsClearOfSpecialZones(cand.x, cand.y, 4.5f)) continue;
                         if (!IsClearOfInfillZones(cand.x, cand.y, 4.5f)) continue;
+
+                        string parcelTheme = LookupDistrictTheme(cand);
+                        string modelPath = PickV3BuildingArchetype(cand, rd.kind, parcelTheme, isInfill: false);
+                        Bounds houseLocalB = GetModelLocalBounds(modelPath, modelBoundsCache);
+                        Bounds houseGroundB = GetModelGroundBounds(modelPath, modelGroundBoundsCache, maxLocalY: 1.6f);
+                        float scaleVar = 0.94f + (float)(rng.NextDouble() * 0.09);
+                        Vector3 houseScale = new Vector3(scaleVar, 0.96f + (float)(rng.NextDouble() * 0.08), scaleVar);
+                        float houseYaw = roadYaw + (sideSign > 0 ? 90f : -90f);
+                        Quaternion houseRot = Quaternion.Euler(0f, houseYaw, 0f);
 
                         WorldObb2D houseObb = ComputeCandidateObb(new Vector3(cand.x, 0f, cand.y), houseRot, houseScale, houseLocalB);
 
@@ -2049,7 +2262,7 @@ public static class WorldCompilerEditor
                         string houseName = $"ParcelHouse_{placedParcelCount:00}";
                         GameObject house = SpawnModule(modelPath, houseName, parcelsNode, new Vector3(cand.x, hy, cand.y), houseRot, mats, addCollider: true);
                         house.transform.localScale = houseScale;
-                        ApplyDeterministicHouseMaterialVariant(house, mats, placedParcelCount, Str(world["sectorId"]).IndexOf("altstadt", StringComparison.OrdinalIgnoreCase) >= 0);
+                        ApplyBuildingStylePalette(house, mats, seed, placedParcelCount, parcelTheme, isAltstadt, modelPath);
                         AttachSlopeFoundationPlinth(house, houseGroundB, minH, mats["Mat_Concrete"]);
                         MarkStaticModule(house);
                         registry.Register(houseName, in houseObb, PlacementCategory.FillerBuilding);
@@ -2101,7 +2314,7 @@ public static class WorldCompilerEditor
                                 chosenDriveOffset = offset;
 
                                 drivewayCutouts.Add((dStart, 2.8f));
-                                outDrivewayPaints.Add((dStart - toHouse * 0.4f, dEnd, 1.95f));
+                                outDrivewayPaints.Add((dStart + toHouse * 0.04f, dEnd, 1.95f));
 
                                 // Optional Carport over rear half of driveway (suburban Map01)
                                 bool hasCarport = false;
@@ -2206,12 +2419,13 @@ public static class WorldCompilerEditor
         }
 
         // =========================================================================
-        // B) 3D TERRAIN-CONFORMING CURBS (BORDSTEINE) WITH SMOOTH DROP-RAMPS & END CAPS
+        // B) 3D TERRAIN-CONFORMING CURBS (BORDSTEINE) + RAZOR-SHARP 3D SURFACE MESHES (AP 4)
         // =========================================================================
         if (curbsEnabled)
         {
             count += BuildCurbsMeshForRoads(streetNode, roads, terrain, poiRects, drivewayCutouts, blockedSpecialZones, curbHeight, curbWidth, mats["Mat_CurbGranite"]);
         }
+        count += BuildSharpSurfaceMeshes(streetNode, roads, terrain, poiRects, outDrivewayPaints, curbWidth, mats);
 
         // =========================================================================
         // C) STREET LAMPS, ALLEE-BÄUME, LOGICAL PARALLEL-PARKED CARS & SIDEWALK PROPS
@@ -2637,12 +2851,12 @@ public static class WorldCompilerEditor
                     double roll = rng.NextDouble();
                     if (roll < 0.28 && slope < 8.5f)
                     {
-                        string infillBuilding = rng.NextDouble() < 0.55 ? $"{EnvModelRoot}/Env_Garage_NW.fbx" : $"{EnvModelRoot}/Env_House_SE.fbx";
+                        string infillBuilding = PickV3BuildingArchetype(cellPt, "side_street", theme, isInfill: true);
                         Bounds bLocal = GetModelLocalBounds(infillBuilding, modelBoundsCache);
                         Bounds bGround = GetModelGroundBounds(infillBuilding, modelGroundBoundsCache, maxLocalY: 1.6f);
                         float yaw = rng.Next(4) * 90f;
                         Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
-                        Vector3 scale = Vector3.one * 0.86f;
+                        Vector3 scale = Vector3.one * 0.88f;
                         WorldObb2D bObb = ComputeCandidateObb(new Vector3(jx, 0f, jz), rot, scale, bLocal);
 
                         if (IsObbClearOfAllRoads(in bObb, roadPad: 5.5f) && registry.CanPlace(in bObb, PlacementCategory.FillerBuilding))
@@ -2654,7 +2868,7 @@ public static class WorldCompilerEditor
                                 string bName = $"CourtyardInfill_{count}";
                                 GameObject bld = SpawnModule(infillBuilding, bName, infillNode, new Vector3(jx, hy, jz), rot, mats, addCollider: true);
                                 bld.transform.localScale = scale;
-                                ApplyDeterministicHouseMaterialVariant(bld, mats, count, Str(world["sectorId"]).IndexOf("altstadt", StringComparison.OrdinalIgnoreCase) >= 0);
+                                ApplyBuildingStylePalette(bld, mats, seed, count + 1000, theme, isAltstadt, infillBuilding);
                                 AttachSlopeFoundationPlinth(bld, bGround, minH, mats["Mat_Concrete"]);
                                 MarkStaticModule(bld);
                                 registry.Register(bName, in bObb, PlacementCategory.FillerBuilding);
@@ -2755,7 +2969,7 @@ public static class WorldCompilerEditor
 
     private static int BuildCurbsMeshForRoads(
         Transform parent,
-        List<(string kind, float width, List<Vector2> pts)> roads,
+        List<(string kind, string surface, float width, List<Vector2> pts)> roads,
         Terrain terrain,
         List<(float cx, float cz, float hw, float hd)> poiRects,
         List<(Vector2 pos, float radius)> drivewayCutouts,
@@ -3106,11 +3320,518 @@ public static class WorldCompilerEditor
         return ribbonCount;
     }
 
+    /// <summary>
+    /// Pipeline v3 (AP 4): Generates razor-sharp terrain-conforming 3D surface meshes for:
+    ///   - Roads (asphalt / cobble, strictly to inner curb edge, subtle crown, zero Z-fighting)
+    ///   - Alleys &amp; Plazas (cobblestone / sidewalk concrete)
+    ///   - Sidewalks (closed corners, zero carriageway intrusion, drainage tilt)
+    ///   - LawnEdging (0.14m flat concrete lawn border along sidewalk outer edge)
+    ///   - Driveways (Mat_DrivewayPavers + 0.12m granite edging strips)
+    /// All walkable surfaces carry MeshColliders with &lt;= 7cm steps for 100% NavMesh walkability.
+    /// </summary>
+    private static int BuildSharpSurfaceMeshes(
+        Transform parent,
+        List<(string kind, string surface, float width, List<Vector2> pts)> roads,
+        Terrain terrain,
+        List<(float cx, float cz, float hw, float hd)> poiRects,
+        List<(Vector2 a, Vector2 b, float halfWidth)> drivewayPaints,
+        float curbWidth,
+        Dictionary<string, Material> mats)
+    {
+        string sceneName = EditorSceneManager.GetActiveScene().name;
+        int createdMeshes = 0;
+
+        GameObject SaveAndAttachMesh(string goName, string assetSuffix, List<Vector3> verts, List<Vector2> uvs, List<int> tris, Material mat, bool addCollider, bool castShadows)
+        {
+            if (verts.Count == 0 || tris.Count == 0) return null;
+            Mesh mesh = new Mesh { name = goName };
+            if (verts.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.SetVertices(verts);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            string meshPath = $"{MatRoot}/Mesh_{assetSuffix}_{sceneName}.asset";
+            Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+            if (existing != null) AssetDatabase.DeleteAsset(meshPath);
+            AssetDatabase.CreateAsset(mesh, meshPath);
+
+            var go = new GameObject(goName);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            mr.shadowCastingMode = castShadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = true;
+            if (addCollider)
+            {
+                MeshCollider mc = go.AddComponent<MeshCollider>();
+                mc.sharedMesh = mesh;
+            }
+            MarkStaticModule(go);
+            createdMeshes++;
+            return go;
+        }
+
+        // Collect Plaza bounding rects for Map02 Marktplatz
+        var plazaRects = new List<(float minX, float maxX, float minZ, float maxZ)>();
+        foreach (var rd in roads)
+        {
+            if (rd.kind != "plaza" || rd.pts.Count < 2) continue;
+            float hw = rd.width * 0.5f;
+            float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+            foreach (Vector2 p in rd.pts)
+            {
+                if (p.x < minX) minX = p.x;
+                if (p.x > maxX) maxX = p.x;
+                if (p.y < minZ) minZ = p.y;
+                if (p.y > maxZ) maxZ = p.y;
+            }
+            plazaRects.Add((minX - hw, maxX + hw, minZ - hw, maxZ + hw));
+        }
+
+        bool IsInsideAnyPlaza(Vector2 pt, float pad = 0f)
+        {
+            for (int i = 0; i < plazaRects.Count; i++)
+            {
+                var r = plazaRects[i];
+                if (pt.x >= r.minX - pad && pt.x <= r.maxX + pad && pt.y >= r.minZ - pad && pt.y <= r.maxZ + pad)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Helper: emit a terrain-following strip with 5-vertex crowned cross-section (skirtL, edgeL, center, edgeR, skirtR)
+        void EmitCrownedStrip(
+            List<Vector3> verts, List<Vector2> uvs, List<int> tris,
+            List<(Vector2 pt, Vector2 rightDir)> samples,
+            float halfW, float edgeOffY, float crownOffY, float skirtDropY, float uvScale)
+        {
+            if (samples.Count < 2) return;
+            int baseIdx = verts.Count;
+            float distAccum = 0f;
+            for (int k = 0; k < samples.Count; k++)
+            {
+                if (k > 0) distAccum += Vector2.Distance(samples[k - 1].pt, samples[k].pt);
+                Vector2 c = samples[k].pt;
+                Vector2 r = samples[k].rightDir;
+                Vector2 pL = c - r * halfW;
+                Vector2 pR = c + r * halfW;
+
+                float yL = terrain.SampleHeight(new Vector3(pL.x, 0f, pL.y));
+                float yC = terrain.SampleHeight(new Vector3(c.x, 0f, c.y));
+                float yR = terrain.SampleHeight(new Vector3(pR.x, 0f, pR.y));
+
+                verts.Add(new Vector3(pL.x, yL - skirtDropY, pL.y)); // 0: left skirt bottom
+                verts.Add(new Vector3(pL.x, yL + edgeOffY, pL.y));   // 1: left top edge
+                verts.Add(new Vector3(c.x,  yC + crownOffY, c.y));   // 2: center crown
+                verts.Add(new Vector3(pR.x, yR + edgeOffY, pR.y));   // 3: right top edge
+                verts.Add(new Vector3(pR.x, yR - skirtDropY, pR.y)); // 4: right skirt bottom
+
+                float v = distAccum * uvScale;
+                float uSpan = halfW * 2f * uvScale;
+                uvs.Add(new Vector2(-0.1f, v));
+                uvs.Add(new Vector2(0f, v));
+                uvs.Add(new Vector2(uSpan * 0.5f, v));
+                uvs.Add(new Vector2(uSpan, v));
+                uvs.Add(new Vector2(uSpan + 0.1f, v));
+            }
+            for (int k = 0; k < samples.Count - 1; k++)
+            {
+                int a = baseIdx + k * 5;
+                int b = baseIdx + (k + 1) * 5;
+                for (int q = 0; q < 4; q++)
+                {
+                    tris.Add(a + q); tris.Add(b + q); tris.Add(b + q + 1);
+                    tris.Add(a + q); tris.Add(b + q + 1); tris.Add(a + q + 1);
+                }
+            }
+        }
+
+        // Helper: emit a 4-vertex flat/sloped ribbon with left & right vertical skirts (for sidewalks, edging, driveways)
+        void EmitRibbonWithSkirts(
+            List<Vector3> verts, List<Vector2> uvs, List<int> tris,
+            List<(Vector2 leftPt, Vector2 rightPt, float yOffLeft, float yOffRight)> rows,
+            float skirtDropY, float uvScale)
+        {
+            if (rows.Count < 2) return;
+            int baseIdx = verts.Count;
+            float distAccum = 0f;
+            for (int k = 0; k < rows.Count; k++)
+            {
+                Vector2 pL = rows[k].leftPt;
+                Vector2 pR = rows[k].rightPt;
+                Vector2 mid = 0.5f * (pL + pR);
+                if (k > 0)
+                {
+                    Vector2 prevMid = 0.5f * (rows[k - 1].leftPt + rows[k - 1].rightPt);
+                    distAccum += Vector2.Distance(prevMid, mid);
+                }
+                float yL = terrain.SampleHeight(new Vector3(pL.x, 0f, pL.y));
+                float yR = terrain.SampleHeight(new Vector3(pR.x, 0f, pR.y));
+
+                verts.Add(new Vector3(pL.x, yL - skirtDropY, pL.y));            // 0: left skirt
+                verts.Add(new Vector3(pL.x, yL + rows[k].yOffLeft, pL.y));      // 1: left top
+                verts.Add(new Vector3(pR.x, yR + rows[k].yOffRight, pR.y));     // 2: right top
+                verts.Add(new Vector3(pR.x, yR - skirtDropY, pR.y));            // 3: right skirt
+
+                float width = Vector2.Distance(pL, pR);
+                float v = distAccum * uvScale;
+                float uW = width * uvScale;
+                uvs.Add(new Vector2(-0.08f, v));
+                uvs.Add(new Vector2(0f, v));
+                uvs.Add(new Vector2(uW, v));
+                uvs.Add(new Vector2(uW + 0.08f, v));
+            }
+            for (int k = 0; k < rows.Count - 1; k++)
+            {
+                int a = baseIdx + k * 4;
+                int b = baseIdx + (k + 1) * 4;
+                for (int q = 0; q < 3; q++)
+                {
+                    tris.Add(a + q); tris.Add(b + q); tris.Add(b + q + 1);
+                    tris.Add(a + q); tris.Add(b + q + 1); tris.Add(a + q + 1);
+                }
+            }
+            // Start & end caps
+            int s0 = baseIdx;
+            tris.Add(s0 + 0); tris.Add(s0 + 1); tris.Add(s0 + 2);
+            tris.Add(s0 + 0); tris.Add(s0 + 2); tris.Add(s0 + 3);
+            int e0 = baseIdx + (rows.Count - 1) * 4;
+            tris.Add(e0 + 0); tris.Add(e0 + 2); tris.Add(e0 + 1);
+            tris.Add(e0 + 0); tris.Add(e0 + 3); tris.Add(e0 + 2);
+        }
+
+        // Helper: sample a polyline continuously every stepM with smooth averaged miter rightDir at bends
+        List<(Vector2 pt, Vector2 rightDir)> SampleContinuousRoadPolyline(List<Vector2> rawPts, float stepM, float extendEndpointsM)
+        {
+            var pts = new List<Vector2>(rawPts.Count);
+            for (int i = 0; i < rawPts.Count; i++)
+            {
+                if (pts.Count == 0 || Vector2.Distance(pts[pts.Count - 1], rawPts[i]) >= 0.4f)
+                    pts.Add(rawPts[i]);
+            }
+            var samples = new List<(Vector2 pt, Vector2 rightDir)>();
+            if (pts.Count < 2) return samples;
+
+            // Optional endpoint extension (used for side_street tucking seamlessly under main_road)
+            if (extendEndpointsM > 0.01f)
+            {
+                Vector2 d0 = (pts[1] - pts[0]).normalized;
+                Vector2 dN = (pts[pts.Count - 1] - pts[pts.Count - 2]).normalized;
+                pts[0] -= d0 * extendEndpointsM;
+                pts[pts.Count - 1] += dN * extendEndpointsM;
+            }
+
+            int segCount = pts.Count - 1;
+            var segRights = new Vector2[segCount];
+            for (int i = 0; i < segCount; i++)
+            {
+                Vector2 d = (pts[i + 1] - pts[i]).normalized;
+                segRights[i] = new Vector2(d.y, -d.x);
+            }
+
+            for (int i = 0; i < segCount; i++)
+            {
+                Vector2 a = pts[i];
+                Vector2 b = pts[i + 1];
+                float len = Vector2.Distance(a, b);
+                int steps = Mathf.Max(1, Mathf.CeilToInt(len / stepM));
+
+                Vector2 rStart = (i > 0) ? (segRights[i - 1] + segRights[i]).normalized : segRights[i];
+                Vector2 rEnd = (i < segCount - 1) ? (segRights[i] + segRights[i + 1]).normalized : segRights[i];
+                if (rStart.sqrMagnitude < 0.1f) rStart = segRights[i];
+                if (rEnd.sqrMagnitude < 0.1f) rEnd = segRights[i];
+
+                int kStart = (i == 0) ? 0 : 1;
+                for (int k = kStart; k <= steps; k++)
+                {
+                    float t = k / (float)steps;
+                    Vector2 p = Vector2.Lerp(a, b, t);
+                    Vector2 r = (k == 0) ? rStart : (k == steps ? rEnd : segRights[i]);
+                    samples.Add((p, r.normalized));
+                }
+            }
+            return samples;
+        }
+
+        // 1. ROADS (Asphalt & Cobble carriageways, strictly to inner curb edge ±halfW, height-staggered for 0 Z-fighting!)
+        var roadAsphaltV = new List<Vector3>(16384); var roadAsphaltU = new List<Vector2>(16384); var roadAsphaltT = new List<int>(49152);
+        var roadCobbleV = new List<Vector3>(16384);  var roadCobbleU = new List<Vector2>(16384);  var roadCobbleT = new List<int>(49152);
+        var alleyCobbleV = new List<Vector3>(4096);  var alleyCobbleU = new List<Vector2>(4096);  var alleyCobbleT = new List<int>(12288);
+        var alleyConcV = new List<Vector3>(2048);    var alleyConcU = new List<Vector2>(2048);    var alleyConcT = new List<int>(6144);
+
+        int mainIdx = 0;
+        int sideIdx = 0;
+        for (int ri = 0; ri < roads.Count; ri++)
+        {
+            var rd = roads[ri];
+            float halfW = rd.width * 0.5f;
+            bool isCobble = string.Equals(rd.surface, "cobble", StringComparison.OrdinalIgnoreCase);
+
+            if (rd.kind == "main_road")
+            {
+                float edgeY = 0.032f + (mainIdx % 3) * 0.005f;
+                float crownY = edgeY + 0.010f;
+                var samples = SampleContinuousRoadPolyline(rd.pts, 2.0f, 0.0f);
+                if (isCobble)
+                    EmitCrownedStrip(roadCobbleV, roadCobbleU, roadCobbleT, samples, halfW, edgeY, crownY, 0.08f, 0.28f);
+                else
+                    EmitCrownedStrip(roadAsphaltV, roadAsphaltU, roadAsphaltT, samples, halfW, edgeY, crownY, 0.08f, 0.18f);
+                mainIdx++;
+            }
+            else if (rd.kind == "side_street")
+            {
+                float edgeY = 0.024f + (sideIdx % 3) * 0.002f;
+                float crownY = edgeY + 0.008f;
+                var samples = SampleContinuousRoadPolyline(rd.pts, 2.0f, 0.60f);
+                if (isCobble)
+                    EmitCrownedStrip(roadCobbleV, roadCobbleU, roadCobbleT, samples, halfW, edgeY, crownY, 0.08f, 0.28f);
+                else
+                    EmitCrownedStrip(roadAsphaltV, roadAsphaltU, roadAsphaltT, samples, halfW, edgeY, crownY, 0.08f, 0.18f);
+                sideIdx++;
+            }
+            else if (rd.kind == "alley")
+            {
+                var samples = SampleContinuousRoadPolyline(rd.pts, 2.0f, 0.40f);
+                if (isCobble)
+                    EmitCrownedStrip(alleyCobbleV, alleyCobbleU, alleyCobbleT, samples, halfW, 0.022f, 0.024f, 0.08f, 0.30f);
+                else
+                    EmitCrownedStrip(alleyConcV, alleyConcU, alleyConcT, samples, halfW, 0.022f, 0.024f, 0.08f, 0.26f);
+            }
+        }
+
+        Material asphaltMat = mats.TryGetValue("Mat_AsphaltRoad", out Material am) ? am : mats["Mat_Asphalt"];
+        Material cobbleMat = mats.TryGetValue("Mat_Cobblestone", out Material cm) ? cm : mats["Mat_Concrete"];
+        Material sidewalkMat = mats.TryGetValue("Mat_SidewalkConcrete", out Material swm) ? swm : mats["Mat_Concrete"];
+        Material paverMat = mats.TryGetValue("Mat_DrivewayPavers", out Material pm) ? pm : sidewalkMat;
+        Material edgingMat = mats.TryGetValue("Mat_CurbGranite", out Material em) ? em : sidewalkMat;
+
+        SaveAndAttachMesh("Roads_Asphalt_3D", "RoadsAsphalt3D", roadAsphaltV, roadAsphaltU, roadAsphaltT, asphaltMat, addCollider: true, castShadows: false);
+        SaveAndAttachMesh("Roads_Cobble_3D", "RoadsCobble3D", roadCobbleV, roadCobbleU, roadCobbleT, cobbleMat, addCollider: true, castShadows: false);
+        SaveAndAttachMesh("Alleys_Cobble_3D", "AlleysCobble3D", alleyCobbleV, alleyCobbleU, alleyCobbleT, cobbleMat, addCollider: true, castShadows: false);
+        SaveAndAttachMesh("Alleys_3D", "AlleysConc3D", alleyConcV, alleyConcU, alleyConcT, sidewalkMat, addCollider: true, castShadows: false);
+
+        // 2. PLAZAS (e.g. Map02 Marktplatz cobblestone grid conforming smoothly to terrain, sitting cleanly above road crossings)
+        if (plazaRects.Count > 0)
+        {
+            var pv = new List<Vector3>(4096);
+            var pu = new List<Vector2>(4096);
+            var pt = new List<int>(12288);
+            foreach (var pr in plazaRects)
+            {
+                const float step = 2.0f;
+                int nx = Mathf.Max(2, Mathf.CeilToInt((pr.maxX - pr.minX) / step));
+                int nz = Mathf.Max(2, Mathf.CeilToInt((pr.maxZ - pr.minZ) / step));
+                int baseV = pv.Count;
+                for (int iz = 0; iz <= nz; iz++)
+                {
+                    float z = Mathf.Lerp(pr.minZ, pr.maxZ, iz / (float)nz);
+                    for (int ix = 0; ix <= nx; ix++)
+                    {
+                        float x = Mathf.Lerp(pr.minX, pr.maxX, ix / (float)nx);
+                        float y = terrain.SampleHeight(new Vector3(x, 0f, z)) + 0.048f;
+                        pv.Add(new Vector3(x, y, z));
+                        pu.Add(new Vector2(x * 0.28f, z * 0.28f));
+                    }
+                }
+                int stride = nx + 1;
+                for (int iz = 0; iz < nz; iz++)
+                {
+                    for (int ix = 0; ix < nx; ix++)
+                    {
+                        int i00 = baseV + iz * stride + ix;
+                        int i10 = i00 + 1;
+                        int i01 = i00 + stride;
+                        int i11 = i01 + 1;
+                        pt.Add(i00); pt.Add(i01); pt.Add(i11);
+                        pt.Add(i00); pt.Add(i11); pt.Add(i10);
+                    }
+                }
+            }
+            SaveAndAttachMesh("Plazas_Cobble_3D", "PlazasCobble3D", pv, pu, pt, cobbleMat, addCollider: true, castShadows: false);
+        }
+
+        // 3. SIDEWALKS & LAWN EDGING (closed intersection corners, ZERO carriageway intrusion, clean driveway cutouts!)
+        var swV = new List<Vector3>(32768); var swU = new List<Vector2>(32768); var swT = new List<int>(98304);
+        var leV = new List<Vector3>(16384); var leU = new List<Vector2>(16384); var leT = new List<int>(49152);
+
+        bool IsPointOnAnyCarriageway(Vector2 p, float extraPad)
+        {
+            for (int oi = 0; oi < roads.Count; oi++)
+            {
+                var other = roads[oi];
+                if (other.kind != "main_road" && other.kind != "side_street" && other.kind != "alley") continue;
+                float lim = other.width * 0.5f + extraPad;
+                for (int j = 0; j < other.pts.Count - 1; j++)
+                {
+                    if (DistToSegment2D(p, other.pts[j], other.pts[j + 1]) < lim) return true;
+                }
+            }
+            return false;
+        }
+
+        bool IsPointOnAnyDriveway(Vector2 p, float pad)
+        {
+            if (drivewayPaints == null) return false;
+            for (int i = 0; i < drivewayPaints.Count; i++)
+            {
+                var dw = drivewayPaints[i];
+                if (DistToSegment2D(p, dw.a, dw.b) < dw.halfWidth + pad) return true;
+            }
+            return false;
+        }
+
+        bool IsPointInsideOtherSidewalk(int selfRoadIdx, Vector2 p)
+        {
+            for (int oi = 0; oi < roads.Count; oi++)
+            {
+                if (oi == selfRoadIdx) continue;
+                var other = roads[oi];
+                if (other.kind != "main_road" && other.kind != "side_street") continue;
+                float oSwW = other.kind == "main_road" ? 2.4f : 1.8f;
+                float lim = other.width * 0.5f + curbWidth + oSwW - 0.08f;
+                for (int j = 0; j < other.pts.Count - 1; j++)
+                {
+                    if (DistToSegment2D(p, other.pts[j], other.pts[j + 1]) < lim) return true;
+                }
+            }
+            return false;
+        }
+
+        for (int ri = 0; ri < roads.Count; ri++)
+        {
+            var rd = roads[ri];
+            if (rd.kind != "main_road" && rd.kind != "side_street") continue;
+            bool isMain = rd.kind == "main_road";
+            float halfW = rd.width * 0.5f;
+            float swW = isMain ? 2.4f : 1.8f;
+            float innerOff = halfW + curbWidth - 0.02f;
+            float outerOff = halfW + curbWidth + swW;
+            float edgeOutOff = outerOff + 0.14f;
+
+            // Main road sidewalks sit 6-8mm higher than side street sidewalks for 0 Z-fighting at corners!
+            float yInner = isMain ? 0.100f : 0.092f;
+            float yOuter = isMain ? 0.076f : 0.070f;
+            float yEdging = isMain ? 0.082f : 0.076f;
+
+            var roadSamples = SampleContinuousRoadPolyline(rd.pts, 1.5f, 0.0f);
+            for (int sideSign = -1; sideSign <= 1; sideSign += 2)
+            {
+                var curSw = new List<(Vector2 leftPt, Vector2 rightPt, float yOffLeft, float yOffRight)>();
+                var curLe = new List<(Vector2 leftPt, Vector2 rightPt, float yOffLeft, float yOffRight)>();
+
+                for (int si = 0; si < roadSamples.Count; si++)
+                {
+                    Vector2 c = roadSamples[si].pt;
+                    Vector2 outDir = roadSamples[si].rightDir * sideSign;
+                    Vector2 pIn = c + outDir * innerOff;
+                    Vector2 pMid = c + outDir * (0.5f * (innerOff + outerOff));
+                    Vector2 pOut = c + outDir * outerOff;
+                    Vector2 pEdge = c + outDir * edgeOutOff;
+
+                    // Strictly forbid ANY sidewalk vertex inside ANY road carriageway, plaza, POI building, or driveway!
+                    bool swBlocked =
+                        IsPointOnAnyCarriageway(pIn, 0.06f) ||
+                        IsPointOnAnyCarriageway(pMid, 0.06f) ||
+                        IsPointOnAnyCarriageway(pOut, 0.06f) ||
+                        IsInsideAnyPlaza(pIn, 0.2f) ||
+                        IsInsideAnyPlaza(pOut, 0.2f) ||
+                        !IsClearOfPoisOnly(pMid.x, pMid.y, poiRects, -3.6f) ||
+                        !IsClearOfPoisOnly(pOut.x, pOut.y, poiRects, -3.6f) ||
+                        IsPointOnAnyDriveway(pMid, 0.02f);
+
+                    if (swBlocked)
+                    {
+                        if (curSw.Count >= 2) EmitRibbonWithSkirts(swV, swU, swT, curSw, 0.12f, 0.34f);
+                        curSw.Clear();
+                    }
+                    else
+                    {
+                        // Preserve consistent winding regardless of sideSign
+                        if (sideSign > 0) curSw.Add((pIn, pOut, yInner, yOuter));
+                        else curSw.Add((pOut, pIn, yOuter, yInner));
+                    }
+
+                    bool leBlocked = swBlocked || IsPointInsideOtherSidewalk(ri, pEdge) || IsPointOnAnyDriveway(pEdge, 0.12f);
+                    if (leBlocked)
+                    {
+                        if (curLe.Count >= 2) EmitRibbonWithSkirts(leV, leU, leT, curLe, 0.14f, 0.50f);
+                        curLe.Clear();
+                    }
+                    else
+                    {
+                        if (sideSign > 0) curLe.Add((pOut, pEdge, yEdging, yEdging));
+                        else curLe.Add((pEdge, pOut, yEdging, yEdging));
+                    }
+                }
+                if (curSw.Count >= 2) EmitRibbonWithSkirts(swV, swU, swT, curSw, 0.12f, 0.34f);
+                if (curLe.Count >= 2) EmitRibbonWithSkirts(leV, leU, leT, curLe, 0.14f, 0.50f);
+            }
+        }
+
+        SaveAndAttachMesh("Sidewalks_AllRoads_3D", "Sidewalks3D", swV, swU, swT, sidewalkMat, addCollider: true, castShadows: false);
+        SaveAndAttachMesh("LawnEdging_AllRoads_3D", "LawnEdging3D", leV, leU, leT, edgingMat, addCollider: false, castShadows: true);
+
+        // 4. DRIVEWAYS (3D Verbundsteinpflaster Mat_DrivewayPavers + 0.12m Granite Edging Strips)
+        if (drivewayPaints != null && drivewayPaints.Count > 0)
+        {
+            var dwV = new List<Vector3>(16384); var dwU = new List<Vector2>(16384); var dwT = new List<int>(49152);
+            var deV = new List<Vector3>(8192);  var deU = new List<Vector2>(8192);  var deT = new List<int>(24576);
+
+            foreach (var dw in drivewayPaints)
+            {
+                float len = Vector2.Distance(dw.a, dw.b);
+                if (len < 1.5f) continue;
+                Vector2 dir = (dw.b - dw.a) / len;
+                Vector2 right = new Vector2(dir.y, -dir.x);
+                float paverHW = Mathf.Max(1.3f, dw.halfWidth - 0.12f);
+                const float edgW = 0.12f;
+
+                int steps = Mathf.Max(2, Mathf.CeilToInt(len / 1.5f));
+                var mainRows = new List<(Vector2 leftPt, Vector2 rightPt, float yOffLeft, float yOffRight)>(steps + 1);
+                var edgLRows = new List<(Vector2 leftPt, Vector2 rightPt, float yOffLeft, float yOffRight)>(steps + 1);
+                var edgRRows = new List<(Vector2 leftPt, Vector2 rightPt, float yOffLeft, float yOffRight)>(steps + 1);
+
+                for (int s = 0; s <= steps; s++)
+                {
+                    float t = s / (float)steps;
+                    float dist = t * len;
+                    Vector2 c = Vector2.Lerp(dw.a, dw.b, t);
+                    // Smooth ramp from road curb edge (+0.030m) up to driveway level (+0.048m)
+                    float rampT = Mathf.Clamp01(dist / 1.35f);
+                    float yPaver = Mathf.Lerp(0.030f, 0.048f, rampT);
+                    float yEdg = Mathf.Lerp(0.038f, 0.072f, rampT);
+
+                    Vector2 pL = c - right * paverHW;
+                    Vector2 pR = c + right * paverHW;
+                    mainRows.Add((pL, pR, yPaver, yPaver));
+                    if (dist >= 0.35f)
+                    {
+                        edgLRows.Add((pL - right * edgW, pL, yEdg, yEdg));
+                        edgRRows.Add((pR, pR + right * edgW, yEdg, yEdg));
+                    }
+                }
+                EmitRibbonWithSkirts(dwV, dwU, dwT, mainRows, 0.14f, 0.52f);
+                if (edgLRows.Count >= 2) EmitRibbonWithSkirts(deV, deU, deT, edgLRows, 0.14f, 0.55f);
+                if (edgRRows.Count >= 2) EmitRibbonWithSkirts(deV, deU, deT, edgRRows, 0.14f, 0.55f);
+            }
+
+            SaveAndAttachMesh("Driveways_Pavers_3D", "DrivewaysPavers3D", dwV, dwU, dwT, paverMat, addCollider: true, castShadows: false);
+            SaveAndAttachMesh("Driveways_Edging_3D", "DrivewaysEdging3D", deV, deU, deT, edgingMat, addCollider: false, castShadows: true);
+        }
+
+        return createdMeshes;
+    }
+
     private static void ApplyDrivewaySplatAndTerrainDetails(
         Transform dressingRoot,
         Terrain terrain,
         Dictionary<string, object> world,
-        List<(string kind, float width, List<Vector2> pts)> roads,
+        List<(string kind, string surface, float width, List<Vector2> pts)> roads,
         List<(float cx, float cz, float hw, float hd)> poiRects,
         List<(Vector2 a, Vector2 b, float halfWidth)> drivewayPaints,
         List<(Vector2 center, float radius)> pavedZones,
@@ -3122,16 +3843,16 @@ public static class WorldCompilerEditor
         float worldSize = td.size.x;
         int alphaRes = td.alphamapResolution;
 
-        // 1. Paint all residential driveways directly onto Concrete/Cobble channel (layer 2) of the Terrain alphamap
+        // 1. Tight driveway splat strictly underneath 3D Driveways_Pavers_3D (never bleeds over asphalt or grass!)
         float[,,] alpha = td.GetAlphamaps(0, 0, alphaRes, alphaRes);
         if (drivewayPaints != null && drivewayPaints.Count > 0)
         {
             foreach (var dw in drivewayPaints)
             {
-                float minX = Mathf.Min(dw.a.x, dw.b.x) - dw.halfWidth - 1.5f;
-                float maxX = Mathf.Max(dw.a.x, dw.b.x) + dw.halfWidth + 1.5f;
-                float minZ = Mathf.Min(dw.a.y, dw.b.y) - dw.halfWidth - 1.5f;
-                float maxZ = Mathf.Max(dw.a.y, dw.b.y) + dw.halfWidth + 1.5f;
+                float minX = Mathf.Min(dw.a.x, dw.b.x) - dw.halfWidth - 0.6f;
+                float maxX = Mathf.Max(dw.a.x, dw.b.x) + dw.halfWidth + 0.6f;
+                float minZ = Mathf.Min(dw.a.y, dw.b.y) - dw.halfWidth - 0.6f;
+                float maxZ = Mathf.Max(dw.a.y, dw.b.y) + dw.halfWidth + 0.6f;
 
                 int ix0 = Mathf.Clamp(Mathf.FloorToInt((minX / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
                 int ix1 = Mathf.Clamp(Mathf.CeilToInt((maxX / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
@@ -3144,10 +3865,10 @@ public static class WorldCompilerEditor
                     for (int ix = ix0; ix <= ix1; ix++)
                     {
                         float wx = (ix / (float)(alphaRes - 1)) * worldSize;
-                        if (alpha[iz, ix, 0] > 0.55f) continue;
+                        if (alpha[iz, ix, 0] > 0.15f) continue;
                         float d = DistToSegment2D(new Vector2(wx, wz), dw.a, dw.b);
-                        if (d > dw.halfWidth + 0.9f) continue;
-                        float st = Mathf.Clamp01((d - (dw.halfWidth - 0.3f)) / 1.2f);
+                        if (d > dw.halfWidth + 0.18f) continue;
+                        float st = Mathf.Clamp01((d - (dw.halfWidth - 0.18f)) / 0.36f);
                         float w = 1f - (st * st * (3f - 2f * st));
                         float prevConcrete = alpha[iz, ix, 2];
                         float targetConcrete = Mathf.Max(prevConcrete, w * 0.94f);
@@ -3203,7 +3924,7 @@ public static class WorldCompilerEditor
         float[,,] alpha,
         int alphaRes,
         float worldSize,
-        List<(string kind, float width, List<Vector2> pts)> roads,
+        List<(string kind, string surface, float width, List<Vector2> pts)> roads,
         List<(float cx, float cz, float hw, float hd)> poiRects,
         List<(Vector2 a, Vector2 b, float halfWidth)> drivewayPaints,
         List<(Vector2 center, float radius)> pavedZones,
@@ -3407,7 +4128,7 @@ public static class WorldCompilerEditor
             var posArr = (List<object>)ex["position"];
             float x = Num(posArr[0]);
             float z = Num(posArr[1]);
-            float y = terrain.SampleHeight(new Vector3(x, 0f, z));
+            float y = terrain.SampleHeight(new Vector3(x, 0f, z)) + 0.035f;
             float radius = Num(ex["radiusMeters"]);
 
             GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(isLoud ? loudPrefab : quietPrefab, exfilsRoot);
@@ -3779,9 +4500,9 @@ public static class WorldCompilerEditor
         return mat;
     }
 
-    private static List<(string kind, float width, List<Vector2> pts)> ParseRoadPolylines(Dictionary<string, object> world)
+    private static List<(string kind, string surface, float width, List<Vector2> pts)> ParseRoadPolylines(Dictionary<string, object> world)
     {
-        var result = new List<(string, float, List<Vector2>)>();
+        var result = new List<(string, string, float, List<Vector2>)>();
         foreach (object o in (List<object>)world["roads"])
         {
             var r = (Dictionary<string, object>)o;
@@ -3791,7 +4512,8 @@ public static class WorldCompilerEditor
                 var p = (List<object>)po;
                 pts.Add(new Vector2(Num(p[0]), Num(p[1])));
             }
-            result.Add((Str(r["kind"]), Num(r["widthMeters"]), pts));
+            string surf = r.TryGetValue("surface", out object sObj) && sObj != null ? Str(sObj) : "asphalt";
+            result.Add((Str(r["kind"]), surf, Num(r["widthMeters"]), pts));
         }
         return result;
     }
@@ -3844,10 +4566,262 @@ public static class WorldCompilerEditor
     private static string PickExteriorWallFbx(string variant, string openingKind)
     {
         if (openingKind == "D_EXT") return $"{ModRoot}/Mod_Wall_Ext_Door_{variant}_2m.fbx";
-        if (openingKind == "WIN_SHOP" && variant == "Clinker") return $"{ModRoot}/Mod_Wall_Ext_ShopWindow_Clinker_2m.fbx";
-        if (openingKind == "WIN" || openingKind == "WIN_SHOP") return $"{ModRoot}/Mod_Wall_Ext_Window_{variant}_2m.fbx";
+        if (openingKind == "WIN_SHOP") return $"{ModRoot}/Mod_Wall_Ext_ShopWindow_{variant}_2m.fbx";
+        if (openingKind == "WIN") return $"{ModRoot}/Mod_Wall_Ext_Window_{variant}_2m.fbx";
         if (openingKind == "WIN_BOARDED") return $"{ModRoot}/Mod_Wall_Ext_WindowBoarded_{variant}_2m.fbx";
         return $"{ModRoot}/Mod_Wall_Ext_{variant}_2m.fbx";
+    }
+
+    private static Material ResolvePoiRoofMaterial(string roofStyle, string explicitMat, Dictionary<string, Material> mats)
+    {
+        if (!string.IsNullOrEmpty(explicitMat) && mats.TryGetValue(explicitMat, out Material em) && em != null) return em;
+        string rs = (roofStyle ?? string.Empty).ToLowerInvariant();
+        if (rs.Contains("terracotta") && mats.TryGetValue("Mat_RoofTiles_Terracotta", out Material tc)) return tc;
+        if (rs.Contains("brown") && mats.TryGetValue("Mat_RoofTiles_WeatheredBrown", out Material br)) return br;
+        if (rs.Contains("flat") || rs.Contains("shed"))
+        {
+            if (mats.TryGetValue("Mat_Roof_BitumenFlat", out Material bf)) return bf;
+        }
+        return mats.TryGetValue("Mat_RoofSlate", out Material sl) ? sl : null;
+    }
+
+    private static void ApplyModularWallSlots(GameObject go, Material extMat, Material intWallMat, Material windowFrameMat, Material intTrimMat)
+    {
+        if (go == null) return;
+        foreach (MeshRenderer mr in go.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            Material[] shared = mr.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < shared.Length; i++)
+            {
+                if (shared[i] == null) continue;
+                string raw = shared[i].name;
+                int dot = raw.IndexOf('.');
+                string mn = dot > 0 ? raw.Substring(0, dot) : raw;
+                if ((mn.Equals("Slot_ExtWall", StringComparison.OrdinalIgnoreCase) || mn.Equals("Mat_ClinkerBrick", StringComparison.OrdinalIgnoreCase)) && extMat != null)
+                {
+                    shared[i] = extMat; changed = true;
+                }
+                else if (mn.Equals("Slot_IntWall", StringComparison.OrdinalIgnoreCase) && intWallMat != null)
+                {
+                    shared[i] = intWallMat; changed = true;
+                }
+                else if (mn.Equals("Slot_WindowFrame", StringComparison.OrdinalIgnoreCase) && windowFrameMat != null)
+                {
+                    shared[i] = windowFrameMat; changed = true;
+                }
+                else if (mn.Equals("Slot_IntTrim", StringComparison.OrdinalIgnoreCase) && intTrimMat != null)
+                {
+                    shared[i] = intTrimMat; changed = true;
+                }
+            }
+            if (changed) mr.sharedMaterials = shared;
+        }
+    }
+
+    private static void ApplyDormerSlots(GameObject go, Material wallMat, Material roofMat, Material frameMat)
+    {
+        if (go == null) return;
+        foreach (MeshRenderer mr in go.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            Material[] shared = mr.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < shared.Length; i++)
+            {
+                if (shared[i] == null) continue;
+                string raw = shared[i].name;
+                int dot = raw.IndexOf('.');
+                string mn = dot > 0 ? raw.Substring(0, dot) : raw;
+                if (mn.Equals("Slot_ExtWall", StringComparison.OrdinalIgnoreCase) && wallMat != null) { shared[i] = wallMat; changed = true; }
+                else if (mn.Equals("Slot_Roof", StringComparison.OrdinalIgnoreCase) && roofMat != null) { shared[i] = roofMat; changed = true; }
+                else if (mn.Equals("Slot_WindowFrame", StringComparison.OrdinalIgnoreCase) && frameMat != null) { shared[i] = frameMat; changed = true; }
+            }
+            if (changed) mr.sharedMaterials = shared;
+        }
+    }
+
+    /// <summary>
+    /// Builds a crisp procedural POI Gable, Walmdach (Hip), or Industrial Shed roof with exact 0.40m overhangs,
+    /// real-world meter UVs (0.42/m, zero texture stretching!), and flush exterior gable walls (submesh 1).
+    /// </summary>
+    private static GameObject BuildProceduralPoiRoof(
+        Transform parent,
+        string buildingId,
+        float bw,
+        float bd,
+        float roofY,
+        float roofH,
+        float overhang,
+        bool isHip,
+        bool isShed,
+        Material roofMat,
+        Material gableWallMat)
+    {
+        var verts = new List<Vector3>(128);
+        var uvs = new List<Vector2>(128);
+        var trisRoof = new List<int>(192);
+        var trisGable = new List<int>(64);
+        const float uvRoof = 0.42f;
+        const float uvWall = 0.36f;
+
+        void AddTri(List<int> targetTris, Vector3 a, Vector3 b, Vector3 c, float uvScale)
+        {
+            int idx = verts.Count;
+            Vector3 n = Vector3.Cross(b - a, c - a).normalized;
+            Vector3 ax = Mathf.Abs(n.y) > 0.85f ? Vector3.right : Vector3.Cross(Vector3.up, n).normalized;
+            if (ax.sqrMagnitude < 0.01f) ax = Vector3.right;
+            Vector3 ay = Vector3.Cross(n, ax).normalized;
+
+            verts.Add(a); verts.Add(b); verts.Add(c);
+            uvs.Add(new Vector2(Vector3.Dot(a, ax) * uvScale, Vector3.Dot(a, ay) * uvScale));
+            uvs.Add(new Vector2(Vector3.Dot(b, ax) * uvScale, Vector3.Dot(b, ay) * uvScale));
+            uvs.Add(new Vector2(Vector3.Dot(c, ax) * uvScale, Vector3.Dot(c, ay) * uvScale));
+            targetTris.Add(idx); targetTris.Add(idx + 1); targetTris.Add(idx + 2);
+        }
+
+        void AddQuad(List<int> targetTris, Vector3 a, Vector3 b, Vector3 c, Vector3 d, float uvScale)
+        {
+            AddTri(targetTris, a, b, c, uvScale);
+            AddTri(targetTris, a, c, d, uvScale);
+        }
+
+        float hx = bw * 0.5f;
+        float hz = bd * 0.5f;
+        float ohx = hx + overhang;
+        float ohz = hz + overhang;
+        bool ridgeAlongX = bw >= bd;
+
+        if (isShed)
+        {
+            // Mono-pitch shed roof rising toward +Z (North)
+            float yLow = -0.08f;
+            float yHigh = roofH;
+            Vector3 r0 = new Vector3(-ohx, yLow, -ohz);
+            Vector3 r1 = new Vector3(ohx, yLow, -ohz);
+            Vector3 r2 = new Vector3(ohx, yHigh, ohz);
+            Vector3 r3 = new Vector3(-ohx, yHigh, ohz);
+            AddQuad(trisRoof, r0, r3, r2, r1, uvRoof);
+            // Underside soffit
+            AddQuad(trisRoof, r0, r1, r2, r3, uvRoof);
+            // Flush gable side wedges & tall back wall matching wall plane (±hx, ±hz)
+            float wLow = 0f;
+            float wHigh = roofH - 0.06f;
+            AddTri(trisGable, new Vector3(-hx, wLow, -hz), new Vector3(-hx, wLow, hz), new Vector3(-hx, wHigh, hz), uvWall);
+            AddTri(trisGable, new Vector3(hx, wLow, hz), new Vector3(hx, wLow, -hz), new Vector3(hx, wHigh, hz), uvWall);
+            AddQuad(trisGable, new Vector3(-hx, wLow, hz), new Vector3(hx, wLow, hz), new Vector3(hx, wHigh, hz), new Vector3(-hx, wHigh, hz), uvWall);
+        }
+        else if (isHip)
+        {
+            // True 4-sided Central European Walmdach (Hip Roof)
+            float eaveY = -0.10f;
+            float rx = ridgeAlongX ? Mathf.Max(0.4f, hx * 0.46f) : 0f;
+            float rz = ridgeAlongX ? 0f : Mathf.Max(0.4f, hz * 0.46f);
+
+            Vector3 cSW = new Vector3(-ohx, eaveY, -ohz);
+            Vector3 cSE = new Vector3(ohx, eaveY, -ohz);
+            Vector3 cNE = new Vector3(ohx, eaveY, ohz);
+            Vector3 cNW = new Vector3(-ohx, eaveY, ohz);
+            Vector3 topA = new Vector3(-rx, roofH, -rz);
+            Vector3 topB = new Vector3(rx, roofH, rz);
+
+            if (ridgeAlongX)
+            {
+                AddQuad(trisRoof, cSW, topA, topB, cSE, uvRoof); // South slope
+                AddQuad(trisRoof, cNE, topB, topA, cNW, uvRoof); // North slope
+                AddTri(trisRoof, cNW, topA, cSW, uvRoof);        // West hip
+                AddTri(trisRoof, cSE, topB, cNE, uvRoof);        // East hip
+            }
+            else
+            {
+                AddQuad(trisRoof, cNW, cSW, topA, topB, uvRoof); // West slope
+                AddQuad(trisRoof, cSE, cNE, topB, topA, uvRoof); // East slope
+                AddTri(trisRoof, cSW, topA, cSE, uvRoof);        // South hip
+                AddTri(trisRoof, cNE, topB, cNW, uvRoof);        // North hip
+            }
+            // Soffit underside
+            AddQuad(trisRoof, cSW, cSE, cNE, cNW, uvRoof);
+        }
+        else
+        {
+            // Pitched Gable Roof: flush gable triangles on building exterior walls (±hx or ±hz) + 0.40m overhanging roof slopes!
+            float eaveDrop = ridgeAlongX ? (overhang * (roofH / Mathf.Max(1f, hz))) : (overhang * (roofH / Mathf.Max(1f, hx)));
+            float eaveY = -eaveDrop;
+            float tRoof = 0.16f;
+
+            if (ridgeAlongX)
+            {
+                // Ridge along X; eaves on South (-Z) and North (+Z); flush gable walls on West (-X) and East (+X)
+                Vector3 sW = new Vector3(-ohx, eaveY, -ohz);
+                Vector3 sE = new Vector3(ohx, eaveY, -ohz);
+                Vector3 nE = new Vector3(ohx, eaveY, ohz);
+                Vector3 nW = new Vector3(-ohx, eaveY, ohz);
+                Vector3 rW = new Vector3(-ohx, roofH + tRoof, 0f);
+                Vector3 rE = new Vector3(ohx, roofH + tRoof, 0f);
+                // Top slopes
+                AddQuad(trisRoof, sW, rW, rE, sE, uvRoof);
+                AddQuad(trisRoof, nE, rE, rW, nW, uvRoof);
+                // Soffits underside (shifted down by tRoof)
+                Vector3 sWb = sW - Vector3.up * tRoof; Vector3 sEb = sE - Vector3.up * tRoof;
+                Vector3 nEb = nE - Vector3.up * tRoof; Vector3 nWb = nW - Vector3.up * tRoof;
+                Vector3 rWb = rW - Vector3.up * tRoof; Vector3 rEb = rE - Vector3.up * tRoof;
+                AddQuad(trisRoof, sWb, sEb, rEb, rWb, uvRoof);
+                AddQuad(trisRoof, nEb, nWb, rWb, rEb, uvRoof);
+                // Verge edge caps
+                AddQuad(trisRoof, sW, sWb, rWb, rW, uvRoof);
+                AddQuad(trisRoof, rW, rWb, nWb, nW, uvRoof);
+                AddQuad(trisRoof, sEb, sE, rE, rEb, uvRoof);
+                AddQuad(trisRoof, rEb, rE, nE, nEb, uvRoof);
+                // Flush exterior gable triangles sitting EXACTLY on x = ±(hx + 0.14)
+                float gx = hx + 0.14f;
+                AddTri(trisGable, new Vector3(-gx, 0f, hz), new Vector3(-gx, roofH, 0f), new Vector3(-gx, 0f, -hz), uvWall);
+                AddTri(trisGable, new Vector3(gx, 0f, -hz), new Vector3(gx, roofH, 0f), new Vector3(gx, 0f, hz), uvWall);
+            }
+            else
+            {
+                Vector3 wS = new Vector3(-ohx, eaveY, -ohz);
+                Vector3 wN = new Vector3(-ohx, eaveY, ohz);
+                Vector3 eN = new Vector3(ohx, eaveY, ohz);
+                Vector3 eS = new Vector3(ohx, eaveY, -ohz);
+                Vector3 rS = new Vector3(0f, roofH + tRoof, -ohz);
+                Vector3 rN = new Vector3(0f, roofH + tRoof, ohz);
+                AddQuad(trisRoof, wN, rN, rS, wS, uvRoof);
+                AddQuad(trisRoof, eS, rS, rN, eN, uvRoof);
+                Vector3 wSb = wS - Vector3.up * tRoof; Vector3 wNb = wN - Vector3.up * tRoof;
+                Vector3 eNb = eN - Vector3.up * tRoof; Vector3 eSb = eS - Vector3.up * tRoof;
+                Vector3 rSb = rS - Vector3.up * tRoof; Vector3 rNb = rN - Vector3.up * tRoof;
+                AddQuad(trisRoof, wNb, wSb, rSb, rNb, uvRoof);
+                AddQuad(trisRoof, eSb, eNb, rNb, rSb, uvRoof);
+                float gz = hz + 0.14f;
+                AddTri(trisGable, new Vector3(-hx, 0f, -gz), new Vector3(0f, roofH, -gz), new Vector3(hx, 0f, -gz), uvWall);
+                AddTri(trisGable, new Vector3(hx, 0f, gz), new Vector3(0f, roofH, gz), new Vector3(-hx, 0f, gz), uvWall);
+            }
+        }
+
+        string roofTag = isHip ? "HipRoof" : (isShed ? "ShedRoof" : "GableRoof");
+        Mesh mesh = new Mesh { name = $"Mesh_PoiRoof_{buildingId}_{roofTag}" };
+        mesh.SetVertices(verts);
+        mesh.SetUVs(0, uvs);
+        mesh.subMeshCount = trisGable.Count > 0 ? 2 : 1;
+        mesh.SetTriangles(trisRoof, 0);
+        if (trisGable.Count > 0) mesh.SetTriangles(trisGable, 1);
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+
+        string sceneName = EditorSceneManager.GetActiveScene().name;
+        string meshPath = $"{MatRoot}/Mesh_PoiRoof_{sceneName}_{buildingId}.asset";
+        Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+        if (existing != null) AssetDatabase.DeleteAsset(meshPath);
+        AssetDatabase.CreateAsset(mesh, meshPath);
+
+        var go = new GameObject($"PoiRoof_{roofTag}_V3");
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = new Vector3(0f, roofY + 0.14f, 0f);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        MeshRenderer mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterials = trisGable.Count > 0
+            ? new[] { roofMat, gableWallMat ?? roofMat }
+            : new[] { roofMat };
+        return go;
     }
 
     private static void ReplaceWallOuterMaterial(GameObject wall, string targetMatName, Material replacement)
@@ -4252,18 +5226,27 @@ public static class WorldCompilerEditor
         EnsurePbrMaterial(dict, "Mat_BirchBark", "T_Bark_Birch", Color.white, 0.16f, 0.0f);
         EnsurePbrMaterial(dict, "Mat_Bark_Pine", "T_Bark_Pine", Color.white, 0.14f, 0.0f);
 
-        // Ground, Pavers & Soil
+        // Ground, Pavers, Sharp 3D Roads/Sidewalks & Soil (all usePlinth: false -> zero exterior plinth moss on roads/sidewalks!)
+        EnsureEnvPbrMaterial(dict, "Mat_AsphaltRoad", "T_Asphalt", Color.white, 0.11f, 0.0f, usePlinth: false, macroVar: 0.16f, dirtStrength: 0.0f, mossStrength: 0.0f);
+        EnsureEnvPbrMaterial(dict, "Mat_SidewalkConcrete", "T_Concrete", new Color(0.84f, 0.84f, 0.81f), 0.12f, 0.0f, usePlinth: false, macroVar: 0.12f, dirtStrength: 0.0f, mossStrength: 0.0f);
         EnsureEnvPbrMaterial(dict, "Mat_DrivewayPavers", "T_DrivewayPavers", Color.white, 0.14f, 0.0f, usePlinth: false, macroVar: 0.14f, dirtStrength: 0.0f, mossStrength: 0.0f);
         EnsureEnvPbrMaterial(dict, "Mat_Cobblestone", "T_Terrain_Cobblestone", Color.white, 0.15f, 0.0f, usePlinth: false, macroVar: 0.14f, dirtStrength: 0.0f, mossStrength: 0.0f);
         EnsurePbrMaterial(dict, "Mat_SoilDark", "T_Terrain_ForestFloor", new Color(0.75f, 0.72f, 0.68f), 0.10f, 0.0f);
 
-        // Interiors (room-specific walls, floors, painted doors — subtle macro breakup, no exterior plinth dirt)
+        // Interiors (room-specific walls, floors, painted doors — subtle macro breakup, zero exterior plinth dirt!)
         EnsureEnvPbrMaterial(dict, "Mat_Interior_WallPlaster", "T_Interior_WallPlaster", Color.white, 0.16f, 0.0f, usePlinth: false, macroVar: 0.09f, dirtStrength: 0.0f, mossStrength: 0.0f);
         EnsureEnvPbrMaterial(dict, "Mat_Interior_WallSage", "T_Interior_WallPlaster", new Color(0.84f, 0.90f, 0.85f), 0.16f, 0.0f, usePlinth: false, macroVar: 0.09f, dirtStrength: 0.0f, mossStrength: 0.0f);
         EnsureEnvPbrMaterial(dict, "Mat_Interior_WallWarm", "T_Interior_WallPlaster", new Color(0.95f, 0.92f, 0.85f), 0.16f, 0.0f, usePlinth: false, macroVar: 0.09f, dirtStrength: 0.0f, mossStrength: 0.0f);
+        EnsureEnvPbrMaterial(dict, "Mat_Interior_WallCool", "T_Interior_WallPlaster", new Color(0.86f, 0.89f, 0.92f), 0.16f, 0.0f, usePlinth: false, macroVar: 0.09f, dirtStrength: 0.0f, mossStrength: 0.0f);
         EnsureEnvPbrMaterial(dict, "Mat_Interior_FloorTile", "T_Interior_FloorTile", Color.white, 0.30f, 0.0f, usePlinth: false, macroVar: 0.08f, dirtStrength: 0.0f, mossStrength: 0.0f);
         EnsureEnvPbrMaterial(dict, "Mat_Interior_WoodFloor", "T_Interior_WoodFloor", Color.white, 0.24f, 0.0f, usePlinth: false, macroVar: 0.10f, dirtStrength: 0.0f, mossStrength: 0.0f);
+        EnsureEnvPbrMaterial(dict, "Mat_Interior_FloorConcrete", "T_Concrete", new Color(0.76f, 0.76f, 0.74f), 0.15f, 0.0f, usePlinth: false, macroVar: 0.09f, dirtStrength: 0.0f, mossStrength: 0.0f);
         EnsurePbrMaterial(dict, "Mat_Wood_PaintedDoor", "T_Wood_PaintedDoor", Color.white, 0.32f, 0.0f);
+
+        // Architectural Trim & Contrast Anchors (0 new textures — reuses existing PaintedDoor / MetalDark PBR maps!)
+        EnsurePbrMaterial(dict, "Mat_Trim_WhitePVC", "T_Wood_PaintedDoor", new Color(0.94f, 0.93f, 0.90f), 0.42f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_Trim_WarmWood", "T_Wood_PaintedDoor", new Color(0.58f, 0.42f, 0.28f), 0.34f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_Trim_Zinc", "T_MetalDark", new Color(0.58f, 0.61f, 0.64f), 0.46f, 0.62f);
 
         // Reflective Suburban Window Glass (replaces flat matte black rectangles — subtle sky/street reflection!)
         EnsurePbrMaterial(dict, "Mat_WindowDark", "T_WindowGlass_Suburb", new Color(0.86f, 0.92f, 0.98f), 0.90f, 0.30f);
@@ -4553,7 +5536,7 @@ public static class WorldCompilerEditor
         Transform dressingRoot,
         Dictionary<string, object> world,
         Terrain terrain,
-        List<(string kind, float width, List<Vector2> pts)> roads,
+        List<(string kind, string surface, float width, List<Vector2> pts)> roads,
         Dictionary<string, Material> mats,
         int seed)
     {
@@ -4988,54 +5971,150 @@ public static class WorldCompilerEditor
         }
     }
 
-    private static Material PickInteriorFloorMaterial(string buildingId, string roomId, Dictionary<string, Material> mats)
+    private static Material PickInteriorFloorMaterial(string buildingId, string roomId, string roomType, Dictionary<string, Material> mats)
     {
-        string combined = $"{buildingId}_{roomId}".ToLowerInvariant();
-        if (combined.Contains("werkstatt") || combined.Contains("garage") || combined.Contains("depot") ||
-            combined.Contains("checkpoint") || combined.Contains("turnhalle") || combined.Contains("storage") ||
-            combined.Contains("lager"))
+        string rt = $"{roomType}_{roomId}".ToLowerInvariant();
+        if (rt.Contains("medical") || rt.Contains("pharmacy") || rt.Contains("clinic") || rt.Contains("triage"))
         {
-            return mats.TryGetValue("Mat_Concrete", out Material conc) ? conc : null;
+            return mats.TryGetValue("Mat_Interior_FloorTile", out Material medTile) ? medTile : null;
         }
-        if (combined.Contains("apotheke") || combined.Contains("arzt") || combined.Contains("clinic") ||
-            combined.Contains("praxis") || combined.Contains("nahkauf") || combined.Contains("markt") ||
-            combined.Contains("schule") || combined.Contains("rathaus") || combined.Contains("sales") ||
-            combined.Contains("corridor") || combined.Contains("flur") || combined.Contains("hall"))
+        if (rt.Contains("living") || rt.Contains("bedroom") || rt.Contains("residential") || rt.Contains("kitchen") ||
+            rt.Contains("apartment") || rt.Contains("parish"))
+        {
+            return mats.TryGetValue("Mat_Interior_WoodFloor", out Material wood) ? wood : null;
+        }
+        if (rt.Contains("workshop") || rt.Contains("garage") || rt.Contains("storage") || rt.Contains("stock") ||
+            rt.Contains("parts") || rt.Contains("industrial") || rt.Contains("electrical") || rt.Contains("armory") ||
+            rt.Contains("guard") || rt.Contains("gym_court") || rt.Contains("hardware"))
+        {
+            return mats.TryGetValue("Mat_Interior_FloorConcrete", out Material conc) ? conc : null;
+        }
+        if (rt.Contains("school") || rt.Contains("class") || rt.Contains("teacher") || rt.Contains("office") ||
+            rt.Contains("civic") || rt.Contains("council") || rt.Contains("post") || rt.Contains("mail") ||
+            rt.Contains("corridor") || rt.Contains("stair") || rt.Contains("market") || rt.Contains("bakery") ||
+            rt.Contains("lobby") || rt.Contains("hall"))
         {
             return mats.TryGetValue("Mat_Interior_FloorTile", out Material tile) ? tile : null;
         }
-        return mats.TryGetValue("Mat_Interior_WoodFloor", out Material wood) ? wood : null;
+        string bLow = (buildingId ?? string.Empty).ToLowerInvariant();
+        if (bLow.Contains("werkstatt") || bLow.Contains("garage") || bLow.Contains("trafo"))
+            return mats.TryGetValue("Mat_Interior_FloorConcrete", out Material c2) ? c2 : null;
+        return mats.TryGetValue("Mat_Interior_WoodFloor", out Material defWood) ? defWood : null;
     }
 
-    private static Material PickInteriorWallMaterial(string buildingId, string roomId, Dictionary<string, Material> mats)
+    private static Material PickInteriorWallMaterial(string buildingId, string roomId, string roomType, Dictionary<string, Material> mats)
     {
-        string combined = $"{buildingId}_{roomId}".ToLowerInvariant();
-        if (combined.Contains("apotheke") || combined.Contains("arzt") || combined.Contains("clinic") || combined.Contains("praxis"))
+        string rt = $"{roomType}_{roomId}".ToLowerInvariant();
+        if (rt.Contains("medical") || rt.Contains("pharmacy") || rt.Contains("clinic") || rt.Contains("triage"))
         {
             return mats.TryGetValue("Mat_Interior_WallSage", out Material sage) ? sage : null;
         }
-        if (combined.Contains("wohn") || combined.Contains("haus") || combined.Contains("living") ||
-            combined.Contains("pfarr") || combined.Contains("rathaus"))
+        if (rt.Contains("living") || rt.Contains("bedroom") || rt.Contains("residential") || rt.Contains("kitchen") ||
+            rt.Contains("apartment") || rt.Contains("parish") || rt.Contains("bakery"))
         {
             return mats.TryGetValue("Mat_Interior_WallWarm", out Material warm) ? warm : null;
+        }
+        if (rt.Contains("school") || rt.Contains("class") || rt.Contains("teacher") || rt.Contains("office") ||
+            rt.Contains("civic") || rt.Contains("council") || rt.Contains("post") || rt.Contains("corridor") ||
+            rt.Contains("stair") || rt.Contains("hall"))
+        {
+            return mats.TryGetValue("Mat_Interior_WallCool", out Material cool) ? cool : null;
         }
         return mats.TryGetValue("Mat_Interior_WallPlaster", out Material plain) ? plain : null;
     }
 
-    private static void ApplyDeterministicHouseMaterialVariant(GameObject house, Dictionary<string, Material> mats, int index, bool isAltstadt)
+    /// <summary>
+    /// Pipeline v3 (AP 4) BuildingStylePalette: deterministically assigns all 8 semantic material slots
+    /// per house instance according to district theme &amp; contrast anchors (bright PVC/wood frames against dark clinker!).
+    /// </summary>
+    private static void ApplyBuildingStylePalette(
+        GameObject house,
+        Dictionary<string, Material> mats,
+        int worldSeed,
+        int parcelIndex,
+        string districtTheme,
+        bool isAltstadt,
+        string fbxPath)
     {
         if (house == null) return;
-        string[] plasterChoices = isAltstadt
-            ? new[] { "Mat_Plaster_OldTownCream", "Mat_Plaster_WarmSand", "Mat_HalfTimber_Altstadt", "Mat_Plaster_MutedSage", "Mat_Plaster" }
-            : new[] { "Mat_Plaster_WarmSand", "Mat_Plaster_MutedSage", "Mat_Plaster_OldTownCream", "Mat_Plaster", "Mat_Plaster_WarmSand" };
-        string[] clinkerChoices = { "Mat_ClinkerBrick", "Mat_Clinker_DarkBrown", "Mat_ClinkerBrick" };
-        string[] roofChoices = isAltstadt
-            ? new[] { "Mat_RoofTiles_Terracotta", "Mat_RoofTiles_WeatheredBrown", "Mat_RoofTiles_Terracotta", "Mat_RoofSlate" }
-            : new[] { "Mat_RoofTiles_Terracotta", "Mat_RoofTiles_WeatheredBrown", "Mat_RoofSlate", "Mat_RoofTiles_Terracotta" };
+        int h = Math.Abs(worldSeed * 31 + parcelIndex * 997 + (fbxPath?.GetHashCode() ?? 0));
+        string fileName = Path.GetFileNameWithoutExtension(fbxPath ?? string.Empty);
 
-        Material chosenPlaster = mats.TryGetValue(plasterChoices[Math.Abs(index * 7 + 3) % plasterChoices.Length], out Material p) ? p : null;
-        Material chosenClinker = mats.TryGetValue(clinkerChoices[Math.Abs(index * 5 + 1) % clinkerChoices.Length], out Material c) ? c : null;
-        Material chosenRoof = mats.TryGetValue(roofChoices[Math.Abs(index * 11 + 2) % roofChoices.Length], out Material r) ? r : null;
+        bool isCommercial = fileName.Contains("WorkshopHall") || fileName.Contains("GarageRow") || fileName.Contains("BarnOrUtility")
+                         || (districtTheme != null && (districtTheme.Contains("industrial") || districtTheme.Contains("military")));
+        bool isFlatRoofModel = fileName.Contains("Bungalow_70s") || fileName.Contains("GarageRow") || fileName.Contains("WorkshopHall");
+        bool isHalfTimberModel = fileName.Contains("HalfTimber");
+
+        string wallGName, wallUName, roofName, frameName, doorName;
+
+        if (isCommercial)
+        {
+            string[] gOpts = { "Mat_Concrete", "Mat_ClinkerBrick", "Mat_CorrugatedMetal", "Mat_Plaster_WarmSand" };
+            string[] uOpts = { "Mat_CorrugatedMetal", "Mat_Concrete", "Mat_Plaster_OldTownCream" };
+            string[] rOpts = { "Mat_Roof_BitumenFlat", "Mat_RoofSlate", "Mat_RoofTiles_WeatheredBrown" };
+            wallGName = gOpts[h % gOpts.Length];
+            wallUName = uOpts[(h / 3) % uOpts.Length];
+            roofName = isFlatRoofModel ? "Mat_Roof_BitumenFlat" : rOpts[(h / 5) % rOpts.Length];
+            frameName = (wallGName == "Mat_ClinkerBrick") ? "Mat_Trim_WhitePVC" : "Mat_Trim_Zinc";
+            doorName = fileName.Contains("Barn") ? "Mat_Trim_WarmWood" : "Mat_MetalDark";
+        }
+        else if (isAltstadt || fileName.Contains("Altstadt_"))
+        {
+            // Altstadt: Fachwerk / OldTownCream / MutedSage / WarmSand + Terracotta/Brown/Slate roofs
+            (string g, string u, string fr)[] altRecipes =
+            {
+                ("Mat_Plaster_OldTownCream", "Mat_HalfTimber_Altstadt", "Mat_Trim_WarmWood"),
+                ("Mat_ClinkerBrick",         "Mat_Plaster_OldTownCream", "Mat_Trim_WhitePVC"),
+                ("Mat_Plaster_MutedSage",    "Mat_HalfTimber_Altstadt", "Mat_Trim_WhitePVC"),
+                ("Mat_Plaster_WarmSand",     "Mat_Plaster_OldTownCream", "Mat_Trim_WarmWood"),
+                ("Mat_Clinker_DarkBrown",    "Mat_Plaster_OldTownCream", "Mat_Trim_WhitePVC"),
+                ("Mat_Plaster_OldTownCream", "Mat_Plaster_MutedSage",   "Mat_Trim_WarmWood"),
+            };
+            var rec = isHalfTimberModel ? altRecipes[h % 3] : altRecipes[h % altRecipes.Length];
+            wallGName = rec.g;
+            wallUName = isHalfTimberModel ? "Mat_HalfTimber_Altstadt" : rec.u;
+            frameName = rec.fr;
+            string[] rOpts = { "Mat_RoofTiles_Terracotta", "Mat_RoofTiles_WeatheredBrown", "Mat_RoofTiles_Terracotta", "Mat_RoofSlate" };
+            roofName = rOpts[(h / 7) % rOpts.Length];
+            doorName = "Mat_Wood_PaintedDoor";
+        }
+        else
+        {
+            // Suburb: WarmSand / OldTownCream / KlinkerRot / MutedSage + Terracotta/Slate/Brown + bright PVC/Wood contrast anchors!
+            (string g, string u, string fr)[] subRecipes =
+            {
+                ("Mat_Plaster_WarmSand",     "Mat_Plaster_WarmSand",     "Mat_Trim_WhitePVC"),
+                ("Mat_ClinkerBrick",         "Mat_Plaster_OldTownCream", "Mat_Trim_WhitePVC"),
+                ("Mat_Plaster_OldTownCream", "Mat_Plaster_OldTownCream", "Mat_Trim_WarmWood"),
+                ("Mat_Plaster_MutedSage",    "Mat_Plaster_OldTownCream", "Mat_Trim_WhitePVC"),
+                ("Mat_Clinker_DarkBrown",    "Mat_Plaster_WarmSand",     "Mat_Trim_WhitePVC"),
+                ("Mat_ClinkerBrick",         "Mat_ClinkerBrick",         "Mat_Trim_WhitePVC"),
+                ("Mat_Plaster_WarmSand",     "Mat_Plaster_MutedSage",    "Mat_Trim_WarmWood"),
+            };
+            var rec = subRecipes[h % subRecipes.Length];
+            wallGName = rec.g;
+            wallUName = rec.u;
+            frameName = rec.fr;
+            string[] rOpts = { "Mat_RoofTiles_Terracotta", "Mat_RoofSlate", "Mat_RoofTiles_WeatheredBrown", "Mat_RoofTiles_Terracotta" };
+            roofName = isFlatRoofModel ? "Mat_Roof_BitumenFlat" : rOpts[(h / 7) % rOpts.Length];
+            doorName = ((h / 11) % 2 == 0) ? "Mat_Wood_PaintedDoor" : "Mat_Trim_WarmWood";
+        }
+
+        // Hard contrast rule: dark clinker ground ALWAYS gets bright white PVC window frames!
+        if (wallGName == "Mat_Clinker_DarkBrown" || wallGName == "Mat_ClinkerBrick")
+        {
+            frameName = "Mat_Trim_WhitePVC";
+        }
+
+        Material GetM(string name, string fallback) => mats.TryGetValue(name, out Material m) ? m : mats[fallback];
+        Material mWallG = GetM(wallGName, "Mat_Plaster_WarmSand");
+        Material mWallU = GetM(wallUName, "Mat_Plaster_OldTownCream");
+        Material mPlinth = GetM("Mat_Concrete", "Mat_Concrete");
+        Material mRoof = GetM(roofName, "Mat_RoofTiles_Terracotta");
+        Material mFrame = GetM(frameName, "Mat_Trim_WhitePVC");
+        Material mGlass = GetM("Mat_WindowDark", "Mat_WindowDark");
+        Material mTrim = GetM("Mat_Trim_Zinc", "Mat_MetalDark");
+        Material mDoor = GetM(doorName, "Mat_Wood_PaintedDoor");
 
         foreach (MeshRenderer mr in house.GetComponentsInChildren<MeshRenderer>(true))
         {
@@ -5044,22 +6123,17 @@ public static class WorldCompilerEditor
             for (int i = 0; i < shared.Length; i++)
             {
                 if (shared[i] == null) continue;
-                string mn = shared[i].name;
-                if (mn.Equals("Mat_Plaster", StringComparison.OrdinalIgnoreCase) && chosenPlaster != null)
-                {
-                    shared[i] = chosenPlaster;
-                    changed = true;
-                }
-                else if (mn.Equals("Mat_ClinkerBrick", StringComparison.OrdinalIgnoreCase) && chosenClinker != null)
-                {
-                    shared[i] = chosenClinker;
-                    changed = true;
-                }
-                else if (mn.Equals("Mat_RoofSlate", StringComparison.OrdinalIgnoreCase) && chosenRoof != null)
-                {
-                    shared[i] = chosenRoof;
-                    changed = true;
-                }
+                string raw = shared[i].name;
+                int dot = raw.IndexOf('.');
+                string mn = dot > 0 ? raw.Substring(0, dot) : raw;
+                if (mn.Equals("Slot_WallGround", StringComparison.OrdinalIgnoreCase)) { shared[i] = mWallG; changed = true; }
+                else if (mn.Equals("Slot_WallUpper", StringComparison.OrdinalIgnoreCase)) { shared[i] = mWallU; changed = true; }
+                else if (mn.Equals("Slot_Plinth", StringComparison.OrdinalIgnoreCase)) { shared[i] = mPlinth; changed = true; }
+                else if (mn.Equals("Slot_Roof", StringComparison.OrdinalIgnoreCase)) { shared[i] = mRoof; changed = true; }
+                else if (mn.Equals("Slot_WindowFrame", StringComparison.OrdinalIgnoreCase)) { shared[i] = mFrame; changed = true; }
+                else if (mn.Equals("Slot_WindowGlass", StringComparison.OrdinalIgnoreCase)) { shared[i] = mGlass; changed = true; }
+                else if (mn.Equals("Slot_TrimGutter", StringComparison.OrdinalIgnoreCase)) { shared[i] = mTrim; changed = true; }
+                else if (mn.Equals("Slot_Door", StringComparison.OrdinalIgnoreCase)) { shared[i] = mDoor; changed = true; }
             }
             if (changed) mr.sharedMaterials = shared;
         }
@@ -5210,6 +6284,12 @@ public static class WorldCompilerEditor
                 if (n.StartsWith("ParcelHouse_", StringComparison.Ordinal) ||
                     n.StartsWith("CourtyardInfill_", StringComparison.Ordinal) ||
                     n.StartsWith("Curbs_", StringComparison.Ordinal) ||
+                    n.StartsWith("Roads_", StringComparison.Ordinal) ||
+                    n.StartsWith("Alleys_", StringComparison.Ordinal) ||
+                    n.StartsWith("Plazas_", StringComparison.Ordinal) ||
+                    n.StartsWith("Sidewalks_", StringComparison.Ordinal) ||
+                    n.StartsWith("LawnEdging_", StringComparison.Ordinal) ||
+                    n.StartsWith("Driveways_", StringComparison.Ordinal) ||
                     n.StartsWith("Lamp_", StringComparison.Ordinal) ||
                     n.StartsWith("Nordwall_", StringComparison.Ordinal) ||
                     n.StartsWith("Landmark_Marktbrunnen", StringComparison.Ordinal))

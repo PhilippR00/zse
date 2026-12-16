@@ -9,18 +9,26 @@
   "gridDepth": 5,
   "worldPlacement": {
     "centerX": 430.0,
-    "baseY": 5.6,
+    "baseY": 9.95,
     "centerZ": 266.0,
     "rotationY": 0.0,
     "frontSide": "N",
     "frontStreetLabel": "Marktstraße Ost (Norden)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster",
-    "upperExteriorMaterial": "Mat_Plaster",
-    "interiorWallMaterial": "Mat_Plaster",
-    "floorMaterial": "Mat_Concrete",
-    "roofStyle": "flat_parapet",
+    "groundExteriorMaterial": "Mat_Plaster_WarmSand",
+    "upperExteriorMaterial": "Mat_Plaster_WarmSand",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "hip_slate",
+    "roofMaterial": "Mat_RoofSlate",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "chimney": true,
+      "gutters": true,
+      "downspouts": true,
+      "entranceCanopy": true
+    },
     "heroLandmark": null
   },
   "rooms": {

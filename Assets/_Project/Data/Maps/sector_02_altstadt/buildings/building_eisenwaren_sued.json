@@ -9,7 +9,7 @@
   "gridDepth": 5,
   "worldPlacement": {
     "centerX": 346.0,
-    "baseY": 5.4,
+    "baseY": 7.95,
     "centerZ": 194.0,
     "rotationY": 0.0,
     "frontSide": "W",
@@ -18,9 +18,17 @@
   "style": {
     "groundExteriorMaterial": "Mat_ClinkerBrick",
     "upperExteriorMaterial": "Mat_ClinkerBrick",
-    "interiorWallMaterial": "Mat_Plaster",
-    "floorMaterial": "Mat_Concrete",
-    "roofStyle": "gable_slate",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "gable_brown",
+    "roofMaterial": "Mat_RoofTiles_WeatheredBrown",
+    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "facadeAccents": {
+      "chimney": true,
+      "gutters": true,
+      "downspouts": true,
+      "entranceCanopy": true
+    },
     "heroLandmark": null
   },
   "rooms": {

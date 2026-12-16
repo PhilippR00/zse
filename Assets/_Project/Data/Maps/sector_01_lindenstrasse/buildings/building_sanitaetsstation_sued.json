@@ -9,18 +9,23 @@
   "gridDepth": 5,
   "worldPlacement": {
     "centerX": 262.0,
-    "baseY": 3.8,
+    "baseY": 9.5,
     "centerZ": 114.0,
     "rotationY": 0.0,
     "frontSide": "E",
     "frontStreetLabel": "Checkpoint Süd (Lindenstraße)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Concrete",
-    "upperExteriorMaterial": "Mat_Concrete",
-    "interiorWallMaterial": "Mat_Plaster",
-    "floorMaterial": "Mat_Concrete",
+    "groundExteriorMaterial": "Mat_CorrugatedMetal",
+    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "interiorWallMaterial": "Mat_Interior_WallSage",
+    "floorMaterial": "Mat_Interior_FloorTile",
     "roofStyle": "industrial_flat",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
     "heroLandmark": "Checkpoint_QuarantineArch"
   },
   "rooms": {

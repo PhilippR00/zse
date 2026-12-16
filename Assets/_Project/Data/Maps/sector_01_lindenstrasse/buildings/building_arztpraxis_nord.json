@@ -9,18 +9,27 @@
   "gridDepth": 6,
   "worldPlacement": {
     "centerX": 332.0,
-    "baseY": 5.3,
+    "baseY": 11.0,
     "centerZ": 442.0,
     "rotationY": 0.0,
     "frontSide": "W",
     "frontStreetLabel": "Lindenstraße Nord (Westen)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster",
-    "upperExteriorMaterial": "Mat_Plaster",
-    "interiorWallMaterial": "Mat_Plaster",
-    "floorMaterial": "Mat_Concrete",
-    "roofStyle": "flat_parapet",
+    "groundExteriorMaterial": "Mat_Plaster_MutedSage",
+    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "interiorWallMaterial": "Mat_Interior_WallSage",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "hip_slate",
+    "roofMaterial": "Mat_RoofSlate",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "chimney": true,
+      "dormers": true,
+      "gutters": true,
+      "downspouts": true,
+      "beltCornice": true
+    },
     "heroLandmark": "Arztpraxis_EntranceCanopy"
   },
   "rooms": {

@@ -191,9 +191,23 @@ def build_arztpraxis_canopy(out_dir):
     objs.append(make_box("MedCross_Back", (0.14, 1.35, 1.35), loc=(7.15, -2.4, 4.1), mat="Mat_MetalDark", bevel=0.02))
     objs.append(make_box("MedCross_H", (0.10, 0.92, 0.28), loc=(7.24, -2.4, 4.1), mat="Mat_EmissiveRedCross"))
     objs.append(make_box("MedCross_V", (0.10, 0.28, 0.92), loc=(7.24, -2.4, 4.1), mat="Mat_EmissiveRedCross"))
-    # Roof vent
-    objs.append(make_box("Clinic_RoofBox", (2.0, 1.8, 0.95), loc=(-1.5, 1.5, 2 * FH + 0.55), mat="Mat_MetalDark"))
+    # NOTE: Removed legacy Clinic_RoofBox so pitched hip roof (Walmdach) has zero roof-box clipping!
     export_fbx(objs, os.path.join(out_dir, "Landmark_Arztpraxis_Canopy.fbx"))
+
+
+def build_markt_apotheke_canopy(out_dir):
+    """Map02 Main POI: 14x12m Markt-Apotheke east Marktplatz storefront canopy & glowing Red Cross beacon."""
+    clear_scene()
+    objs = []
+    # East Marktplatz front is Unity +X = Blender -X (-7.0 for 14m width)
+    objs.append(make_box("MarktApo_Canopy", (1.65, 9.6, 0.20), loc=(-7.82, 0.0, 3.02), mat="Mat_MetalDark", bevel=0.02))
+    objs.append(make_box("MarktApo_Fascia", (0.14, 9.6, 0.44), loc=(-8.64, 0.0, 3.16), mat="Mat_Plaster_OldTownCream", bevel=0.015))
+    objs.append(make_box("MarktApo_Trim", (0.18, 9.7, 0.08), loc=(-8.64, 0.0, 3.40), mat="Mat_MetalDark"))
+    # Glowing Red Cross pharmacy beacon mounted on East facade facing Marktplatz
+    objs.append(make_box("MarktCross_Back", (0.16, 1.32, 1.32), loc=(-7.18, -2.6, 4.25), mat="Mat_MetalDark", bevel=0.02))
+    objs.append(make_box("MarktCross_H", (0.10, 0.90, 0.28), loc=(-7.28, -2.6, 4.25), mat="Mat_EmissiveRedCross"))
+    objs.append(make_box("MarktCross_V", (0.10, 0.28, 0.90), loc=(-7.28, -2.6, 4.25), mat="Mat_EmissiveRedCross"))
+    export_fbx(objs, os.path.join(out_dir, "Landmark_MarktApotheke_Canopy.fbx"))
 
 
 def build_werkstatt_gantry(out_dir):
@@ -320,6 +334,7 @@ def main():
     build_gable_roof_unit(out_dir)
     build_nahkauf_canopy(out_dir)
     build_arztpraxis_canopy(out_dir)
+    build_markt_apotheke_canopy(out_dir)
     build_werkstatt_gantry(out_dir)
     build_checkpoint_arch(out_dir)
     build_grundschule_portal(out_dir)
@@ -328,7 +343,7 @@ def main():
     build_marktbrunnen(out_dir)
     build_market_stall(out_dir)
     build_town_wall_segment(out_dir)
-    print(f"=== All 11 Sector Hero Landmarks built in {out_dir} ===")
+    print(f"=== All 12 Sector Hero Landmarks built in {out_dir} ===")
 
 
 if __name__ == "__main__":

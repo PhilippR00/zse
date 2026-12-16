@@ -9,18 +9,24 @@
   "gridDepth": 4,
   "worldPlacement": {
     "centerX": 434.0,
-    "baseY": 5.85,
+    "baseY": 12.85,
     "centerZ": 438.0,
     "rotationY": 0.0,
     "frontSide": "E",
     "frontStreetLabel": "Industriering Nordost"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_ClinkerBrick",
-    "upperExteriorMaterial": "Mat_ClinkerBrick",
-    "interiorWallMaterial": "Mat_Concrete",
-    "floorMaterial": "Mat_Concrete",
-    "roofStyle": "industrial_flat",
+    "groundExteriorMaterial": "Mat_Clinker_DarkBrown",
+    "upperExteriorMaterial": "Mat_Clinker_DarkBrown",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_shed",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true
+    },
     "heroLandmark": null
   },
   "rooms": {

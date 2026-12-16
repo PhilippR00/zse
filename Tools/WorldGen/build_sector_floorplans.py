@@ -148,7 +148,7 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r0, 5, 5, 8, 6, "office_archive")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "E", "Lindenstraße (Osten)",
-        {"groundExteriorMaterial": "Mat_Plaster", "upperExteriorMaterial": "Mat_Plaster", "interiorWallMaterial": "Mat_Plaster", "floorMaterial": "Mat_Concrete", "roofStyle": "flat_parapet", "heroLandmark": "Nahkauf_CanopySign"},
+        {"groundExteriorMaterial": "Mat_Plaster_OldTownCream", "upperExteriorMaterial": "Mat_Plaster_OldTownCream", "interiorWallMaterial": "Mat_Interior_WallPlaster", "floorMaterial": "Mat_Interior_FloorTile", "roofStyle": "flat_parapet", "roofMaterial": "Mat_Roof_BitumenFlat", "windowFrameMaterial": "Mat_MetalDark", "facadeAccents": {"downspouts": True}, "heroLandmark": "Nahkauf_CanopySign"},
         {
             "market_aisles": {"label": "Verkaufsfläche", "roomType": "market_aisles", "lootTier": "supply", "antidoteEligible": False},
             "market_checkout": {"label": "Kassenbereich", "roomType": "market_checkout", "lootTier": "supply", "antidoteEligible": False},
@@ -206,7 +206,7 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r1, 4, 3, 6, 5, "office_archive")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "W", "Lindenstraße Nord (Westen)",
-        {"groundExteriorMaterial": "Mat_Plaster", "upperExteriorMaterial": "Mat_Plaster", "interiorWallMaterial": "Mat_Plaster", "floorMaterial": "Mat_Concrete", "roofStyle": "flat_parapet", "heroLandmark": "Arztpraxis_EntranceCanopy"},
+        {"groundExteriorMaterial": "Mat_Plaster_MutedSage", "upperExteriorMaterial": "Mat_Plaster_OldTownCream", "interiorWallMaterial": "Mat_Interior_WallSage", "floorMaterial": "Mat_Interior_FloorTile", "roofStyle": "hip_slate", "roofMaterial": "Mat_RoofSlate", "windowFrameMaterial": "Mat_Trim_WhitePVC", "facadeAccents": {"chimney": True, "dormers": True, "gutters": True, "downspouts": True, "beltCornice": True}, "heroLandmark": "Arztpraxis_EntranceCanopy"},
         {
             "stairwell": {"label": "Treppenhaus", "roomType": "stairwell", "lootTier": "none", "antidoteEligible": False},
             "corridor": {"label": "Flur", "roomType": "corridor", "lootTier": "none", "antidoteEligible": False},
@@ -282,7 +282,7 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r1, 5, 3, 8, 6, "workshop_office")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "W", "Industriering Ost (Westen)",
-        {"groundExteriorMaterial": "Mat_Concrete", "upperExteriorMaterial": "Mat_Concrete", "interiorWallMaterial": "Mat_Plaster", "floorMaterial": "Mat_Concrete", "roofStyle": "industrial_flat", "heroLandmark": "Werkstatt_GantrySign"},
+        {"groundExteriorMaterial": "Mat_Concrete", "upperExteriorMaterial": "Mat_CorrugatedMetal", "interiorWallMaterial": "Mat_Interior_WallPlaster", "floorMaterial": "Mat_Interior_FloorConcrete", "roofStyle": "industrial_flat", "roofMaterial": "Mat_Roof_BitumenFlat", "windowFrameMaterial": "Mat_MetalDark", "facadeAccents": {"downspouts": True, "beltCornice": True}, "heroLandmark": "Werkstatt_GantrySign"},
         {
             "stairwell": {"label": "Treppenhaus", "roomType": "stairwell", "lootTier": "none", "antidoteEligible": False},
             "corridor": {"label": "Galerie-Flur", "roomType": "corridor", "lootTier": "none", "antidoteEligible": False},
@@ -343,7 +343,7 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
     )
 
     # Helper for 6x5 2-story residential / townhouse buildings
-    def _residential_6x5(poi_id: str, front_side: str, street: str, ext_mat: str, roof: str, variant: str):
+    def _residential_6x5(poi_id: str, front_side: str, street: str, ground_mat: str, upper_mat: str, roof: str, roof_mat: str, frame_mat: str):
         pp = pois[poi_id]
         t0, r0 = _rect_grid(6, 5, "living_room")
         t1, r1 = _rect_grid(6, 5, "corridor")
@@ -354,7 +354,25 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
         _fill_room(r1, 3, 2, 5, 4, "living_quarter")
         return _make_building(
             sid, pp, pads[poi_id], front_side, street,
-            {"groundExteriorMaterial": ext_mat, "upperExteriorMaterial": "Mat_Plaster" if variant == "efh" else ext_mat, "interiorWallMaterial": "Mat_Plaster", "floorMaterial": "Mat_Concrete", "roofStyle": roof, "heroLandmark": None},
+            {
+                "groundExteriorMaterial": ground_mat,
+                "upperExteriorMaterial": upper_mat,
+                "interiorWallMaterial": "Mat_Interior_WallWarm",
+                "floorMaterial": "Mat_Interior_WoodFloor",
+                "roofStyle": roof,
+                "roofMaterial": roof_mat,
+                "windowFrameMaterial": frame_mat,
+                "facadeAccents": {
+                    "chimney": True,
+                    "dormers": True,
+                    "gutters": True,
+                    "downspouts": True,
+                    "beltCornice": True,
+                    "shutters": True,
+                    "entranceCanopy": True,
+                },
+                "heroLandmark": None,
+            },
             {
                 "stairwell": {"label": "Treppenhaus", "roomType": "stairwell", "lootTier": "none", "antidoteEligible": False},
                 "corridor": {"label": "Flur", "roomType": "corridor", "lootTier": "none", "antidoteEligible": False},
@@ -407,9 +425,15 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
         )
 
     # 5. Klinker-Reihenhaus West (6x5, 2G)
-    out["poi_reihenhaus_west"] = _residential_6x5("poi_reihenhaus_west", "W", "Eichenweg (Westen)", "Mat_ClinkerBrick", "gable_slate", "row")
-    # 6. Einfamilienhaus am Park (6x5, 2G)
-    out["poi_efh_park"] = _residential_6x5("poi_efh_park", "W", "Eichenweg Nord", "Mat_Plaster", "gable_slate", "efh")
+    out["poi_reihenhaus_west"] = _residential_6x5(
+        "poi_reihenhaus_west", "W", "Eichenweg (Westen)",
+        "Mat_ClinkerBrick", "Mat_ClinkerBrick", "gable_terracotta", "Mat_RoofTiles_Terracotta", "Mat_Trim_WhitePVC"
+    )
+    # 6. Einfamilienhaus am Park (6x5, 2G — Walmdach!)
+    out["poi_efh_park"] = _residential_6x5(
+        "poi_efh_park", "W", "Eichenweg Nord",
+        "Mat_Plaster_WarmSand", "Mat_Plaster_OldTownCream", "hip_terracotta", "Mat_RoofTiles_Terracotta", "Mat_Trim_WarmWood"
+    )
 
     # 7. Garagenhof Südwest (6x4, 1G)
     p = pois["poi_garagenhof_sw"]
@@ -417,7 +441,7 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r0, 4, 0, 5, 3, "workshop_parts")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "W", "Eichenweg Süd",
-        {"groundExteriorMaterial": "Mat_Concrete", "upperExteriorMaterial": "Mat_Concrete", "interiorWallMaterial": "Mat_Concrete", "floorMaterial": "Mat_Concrete", "roofStyle": "flat_parapet", "heroLandmark": None},
+        {"groundExteriorMaterial": "Mat_Concrete", "upperExteriorMaterial": "Mat_Concrete", "interiorWallMaterial": "Mat_Interior_WallPlaster", "floorMaterial": "Mat_Interior_FloorConcrete", "roofStyle": "flat_parapet", "roofMaterial": "Mat_Roof_BitumenFlat", "windowFrameMaterial": "Mat_MetalDark", "facadeAccents": {"downspouts": True}, "heroLandmark": None},
         {
             "garage_bay": {"label": "Doppelgarage", "roomType": "garage_bay", "lootTier": "supply", "antidoteEligible": False},
             "workshop_parts": {"label": "Werkbank-Kammer", "roomType": "workshop_parts", "lootTier": "tech", "antidoteEligible": False},
@@ -447,7 +471,7 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r0, 3, 2, 5, 4, "triage_supply")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "E", "Checkpoint Süd (Lindenstraße)",
-        {"groundExteriorMaterial": "Mat_Concrete", "upperExteriorMaterial": "Mat_Concrete", "interiorWallMaterial": "Mat_Plaster", "floorMaterial": "Mat_Concrete", "roofStyle": "industrial_flat", "heroLandmark": "Checkpoint_QuarantineArch"},
+        {"groundExteriorMaterial": "Mat_CorrugatedMetal", "upperExteriorMaterial": "Mat_CorrugatedMetal", "interiorWallMaterial": "Mat_Interior_WallSage", "floorMaterial": "Mat_Interior_FloorTile", "roofStyle": "industrial_flat", "roofMaterial": "Mat_Roof_BitumenFlat", "windowFrameMaterial": "Mat_MetalDark", "facadeAccents": {"downspouts": True}, "heroLandmark": "Checkpoint_QuarantineArch"},
         {
             "triage_ward": {"label": "Triage & Quarantäne", "roomType": "triage_ward", "lootTier": "med_high", "antidoteEligible": True},
             "triage_supply": {"label": "Medizin-Container", "roomType": "triage_supply", "lootTier": "med_high", "antidoteEligible": True},
@@ -479,7 +503,7 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r0, 3, 0, 4, 3, "armory")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "S", "Sperrlinie Süd",
-        {"groundExteriorMaterial": "Mat_Concrete", "upperExteriorMaterial": "Mat_Concrete", "interiorWallMaterial": "Mat_Concrete", "floorMaterial": "Mat_Concrete", "roofStyle": "flat_parapet", "heroLandmark": None},
+        {"groundExteriorMaterial": "Mat_Plaster_WarmSand", "upperExteriorMaterial": "Mat_Plaster_WarmSand", "interiorWallMaterial": "Mat_Interior_WallPlaster", "floorMaterial": "Mat_Interior_FloorConcrete", "roofStyle": "hip_brown", "roofMaterial": "Mat_RoofTiles_WeatheredBrown", "windowFrameMaterial": "Mat_Trim_WarmWood", "facadeAccents": {"chimney": True, "gutters": True, "downspouts": True, "entranceCanopy": True}, "heroLandmark": None},
         {
             "guard_room": {"label": "Wachstube", "roomType": "guard_room", "lootTier": "supply", "antidoteEligible": False},
             "armory": {"label": "Funk & Munition", "roomType": "armory", "lootTier": "tech", "antidoteEligible": False},
@@ -509,7 +533,7 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r0, 3, 0, 4, 3, "workshop_parts")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "E", "Industriering Nordost",
-        {"groundExteriorMaterial": "Mat_ClinkerBrick", "upperExteriorMaterial": "Mat_ClinkerBrick", "interiorWallMaterial": "Mat_Concrete", "floorMaterial": "Mat_Concrete", "roofStyle": "industrial_flat", "heroLandmark": None},
+        {"groundExteriorMaterial": "Mat_Clinker_DarkBrown", "upperExteriorMaterial": "Mat_Clinker_DarkBrown", "interiorWallMaterial": "Mat_Interior_WallPlaster", "floorMaterial": "Mat_Interior_FloorConcrete", "roofStyle": "industrial_shed", "roofMaterial": "Mat_Roof_BitumenFlat", "windowFrameMaterial": "Mat_Trim_WhitePVC", "facadeAccents": {"gutters": True, "downspouts": True}, "heroLandmark": None},
         {
             "electrical_room": {"label": "Schaltanlage", "roomType": "electrical_room", "lootTier": "tech", "antidoteEligible": False},
             "workshop_parts": {"label": "Batterie-Lager", "roomType": "workshop_parts", "lootTier": "tech", "antidoteEligible": False},
@@ -554,7 +578,7 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r1, 5, 4, 9, 6, "teachers_lounge")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "W", "Schulhof & Schulring (Westen)",
-        {"groundExteriorMaterial": "Mat_ClinkerBrick", "upperExteriorMaterial": "Mat_ClinkerBrick", "interiorWallMaterial": "Mat_Plaster", "floorMaterial": "Mat_Concrete", "roofStyle": "gable_slate", "heroLandmark": "Grundschule_ClockPortal"},
+        {"groundExteriorMaterial": "Mat_ClinkerBrick", "upperExteriorMaterial": "Mat_ClinkerBrick", "interiorWallMaterial": "Mat_Interior_WallPlaster", "floorMaterial": "Mat_Interior_FloorTile", "roofStyle": "gable_terracotta", "roofMaterial": "Mat_RoofTiles_Terracotta", "windowFrameMaterial": "Mat_Trim_WhitePVC", "facadeAccents": {"gutters": True, "downspouts": True, "beltCornice": True}, "heroLandmark": "Grundschule_ClockPortal"},
         {
             "stairwell": {"label": "Treppenhaus", "roomType": "stairwell", "lootTier": "none", "antidoteEligible": False},
             "school_hall": {"label": "Schulflur", "roomType": "school_hall", "lootTier": "none", "antidoteEligible": False},
@@ -623,7 +647,7 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r0, 0, 3, 2, 5, "gym_locker")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "E", "Schulhof (Osten)",
-        {"groundExteriorMaterial": "Mat_Concrete", "upperExteriorMaterial": "Mat_Concrete", "interiorWallMaterial": "Mat_Plaster", "floorMaterial": "Mat_Concrete", "roofStyle": "industrial_flat", "heroLandmark": "Turnhalle_RedCrossBanner"},
+        {"groundExteriorMaterial": "Mat_Concrete", "upperExteriorMaterial": "Mat_CorrugatedMetal", "interiorWallMaterial": "Mat_Interior_WallSage", "floorMaterial": "Mat_Interior_FloorConcrete", "roofStyle": "industrial_flat", "roofMaterial": "Mat_Roof_BitumenFlat", "windowFrameMaterial": "Mat_MetalDark", "facadeAccents": {"downspouts": True}, "heroLandmark": "Turnhalle_RedCrossBanner"},
         {
             "gym_court": {"label": "Lazarett-Halle", "roomType": "gym_court", "lootTier": "med_high", "antidoteEligible": True},
             "triage_supply": {"label": "Antidot-Depot", "roomType": "triage_supply", "lootTier": "med_high", "antidoteEligible": True},
@@ -672,7 +696,7 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r1, 5, 3, 7, 6, "office_archive")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "W", "Marktplatz (Südwesten)",
-        {"groundExteriorMaterial": "Mat_Plaster", "upperExteriorMaterial": "Mat_Plaster", "interiorWallMaterial": "Mat_Plaster", "floorMaterial": "Mat_Concrete", "roofStyle": "gable_slate", "heroLandmark": "Rathaus_GableArch"},
+        {"groundExteriorMaterial": "Mat_Plaster_OldTownCream", "upperExteriorMaterial": "Mat_Plaster_OldTownCream", "interiorWallMaterial": "Mat_Interior_WallWarm", "floorMaterial": "Mat_Interior_FloorTile", "roofStyle": "gable_terracotta", "roofMaterial": "Mat_RoofTiles_Terracotta", "windowFrameMaterial": "Mat_Trim_WarmWood", "facadeAccents": {"gutters": True, "downspouts": True, "beltCornice": True, "shutters": True}, "heroLandmark": "Rathaus_GableArch"},
         {
             "stairwell": {"label": "Treppenhaus", "roomType": "stairwell", "lootTier": "none", "antidoteEligible": False},
             "corridor": {"label": "Galerie-Flur", "roomType": "corridor", "lootTier": "none", "antidoteEligible": False},
@@ -743,7 +767,7 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r1, 4, 3, 6, 5, "office_archive")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "E", "Marktplatz (Nordosten)",
-        {"groundExteriorMaterial": "Mat_ClinkerBrick", "upperExteriorMaterial": "Mat_Plaster", "interiorWallMaterial": "Mat_Plaster", "floorMaterial": "Mat_Concrete", "roofStyle": "gable_slate", "heroLandmark": "MarktApotheke_Sign"},
+        {"groundExteriorMaterial": "Mat_ClinkerBrick", "upperExteriorMaterial": "Mat_HalfTimber_Altstadt", "interiorWallMaterial": "Mat_Interior_WallSage", "floorMaterial": "Mat_Interior_FloorTile", "roofStyle": "gable_brown", "roofMaterial": "Mat_RoofTiles_WeatheredBrown", "windowFrameMaterial": "Mat_Trim_WhitePVC", "facadeAccents": {"chimney": True, "dormers": True, "gutters": True, "downspouts": True, "beltCornice": True, "shutters": True}, "heroLandmark": "MarktApotheke_Sign"},
         {
             "stairwell": {"label": "Treppenhaus", "roomType": "stairwell", "lootTier": "none", "antidoteEligible": False},
             "corridor": {"label": "Flur", "roomType": "corridor", "lootTier": "none", "antidoteEligible": False},
@@ -818,7 +842,7 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r1, 4, 3, 6, 5, "living_quarter")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "W", "Kirchgasse Ost (Westen)",
-        {"groundExteriorMaterial": "Mat_ClinkerBrick", "upperExteriorMaterial": "Mat_ClinkerBrick", "interiorWallMaterial": "Mat_Plaster", "floorMaterial": "Mat_Concrete", "roofStyle": "gable_slate", "heroLandmark": None},
+        {"groundExteriorMaterial": "Mat_Clinker_DarkBrown", "upperExteriorMaterial": "Mat_Plaster_OldTownCream", "interiorWallMaterial": "Mat_Interior_WallWarm", "floorMaterial": "Mat_Interior_WoodFloor", "roofStyle": "hip_terracotta", "roofMaterial": "Mat_RoofTiles_Terracotta", "windowFrameMaterial": "Mat_Trim_WhitePVC", "facadeAccents": {"chimney": True, "dormers": True, "gutters": True, "downspouts": True, "beltCornice": True, "entranceCanopy": True}, "heroLandmark": None},
         {
             "stairwell": {"label": "Treppenhaus", "roomType": "stairwell", "lootTier": "none", "antidoteEligible": False},
             "corridor": {"label": "Flur", "roomType": "corridor", "lootTier": "none", "antidoteEligible": False},
@@ -880,7 +904,7 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r0, 3, 3, 5, 4, "office_archive")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "N", "Marktstraße Ost (Norden)",
-        {"groundExteriorMaterial": "Mat_Plaster", "upperExteriorMaterial": "Mat_Plaster", "interiorWallMaterial": "Mat_Plaster", "floorMaterial": "Mat_Concrete", "roofStyle": "flat_parapet", "heroLandmark": None},
+        {"groundExteriorMaterial": "Mat_Plaster_WarmSand", "upperExteriorMaterial": "Mat_Plaster_WarmSand", "interiorWallMaterial": "Mat_Interior_WallPlaster", "floorMaterial": "Mat_Interior_FloorTile", "roofStyle": "hip_slate", "roofMaterial": "Mat_RoofSlate", "windowFrameMaterial": "Mat_Trim_WhitePVC", "facadeAccents": {"chimney": True, "gutters": True, "downspouts": True, "entranceCanopy": True}, "heroLandmark": None},
         {
             "post_counter": {"label": "Schalterhalle", "roomType": "post_counter", "lootTier": "supply", "antidoteEligible": False},
             "mail_sorting": {"label": "Paket-Sortierung", "roomType": "mail_sorting", "lootTier": "tech", "antidoteEligible": False},
@@ -914,7 +938,7 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r0, 3, 2, 5, 4, "workshop_parts")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "W", "Südtorstraße (Westen)",
-        {"groundExteriorMaterial": "Mat_ClinkerBrick", "upperExteriorMaterial": "Mat_ClinkerBrick", "interiorWallMaterial": "Mat_Plaster", "floorMaterial": "Mat_Concrete", "roofStyle": "gable_slate", "heroLandmark": None},
+        {"groundExteriorMaterial": "Mat_ClinkerBrick", "upperExteriorMaterial": "Mat_ClinkerBrick", "interiorWallMaterial": "Mat_Interior_WallPlaster", "floorMaterial": "Mat_Interior_FloorConcrete", "roofStyle": "gable_brown", "roofMaterial": "Mat_RoofTiles_WeatheredBrown", "windowFrameMaterial": "Mat_Trim_WarmWood", "facadeAccents": {"chimney": True, "gutters": True, "downspouts": True, "entranceCanopy": True}, "heroLandmark": None},
         {
             "hardware_shop": {"label": "Eisenwarenladen", "roomType": "hardware_shop", "lootTier": "supply", "antidoteEligible": False},
             "workshop_parts": {"label": "Werkzeug-Lager", "roomType": "workshop_parts", "lootTier": "tech", "antidoteEligible": False},
@@ -951,7 +975,7 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r1, 3, 2, 5, 4, "kitchen")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "E", "Schmiedegasse (Osten)",
-        {"groundExteriorMaterial": "Mat_Plaster", "upperExteriorMaterial": "Mat_Plaster", "interiorWallMaterial": "Mat_Plaster", "floorMaterial": "Mat_Concrete", "roofStyle": "gable_slate", "heroLandmark": None},
+        {"groundExteriorMaterial": "Mat_Plaster_OldTownCream", "upperExteriorMaterial": "Mat_HalfTimber_Altstadt", "interiorWallMaterial": "Mat_Interior_WallWarm", "floorMaterial": "Mat_Interior_WoodFloor", "roofStyle": "gable_terracotta", "roofMaterial": "Mat_RoofTiles_Terracotta", "windowFrameMaterial": "Mat_Trim_WarmWood", "facadeAccents": {"chimney": True, "dormers": True, "gutters": True, "downspouts": True, "beltCornice": True, "shutters": True, "entranceCanopy": True}, "heroLandmark": None},
         {
             "stairwell": {"label": "Treppenhaus", "roomType": "stairwell", "lootTier": "none", "antidoteEligible": False},
             "corridor": {"label": "Flur", "roomType": "corridor", "lootTier": "none", "antidoteEligible": False},
@@ -1010,7 +1034,7 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r0, 3, 0, 5, 3, "armory")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "W", "Rathausstraße Nordtor",
-        {"groundExteriorMaterial": "Mat_Concrete", "upperExteriorMaterial": "Mat_Concrete", "interiorWallMaterial": "Mat_Concrete", "floorMaterial": "Mat_Concrete", "roofStyle": "flat_parapet", "heroLandmark": None},
+        {"groundExteriorMaterial": "Mat_Clinker_DarkBrown", "upperExteriorMaterial": "Mat_Clinker_DarkBrown", "interiorWallMaterial": "Mat_Interior_WallPlaster", "floorMaterial": "Mat_Interior_FloorConcrete", "roofStyle": "hip_slate", "roofMaterial": "Mat_RoofSlate", "windowFrameMaterial": "Mat_Trim_WhitePVC", "facadeAccents": {"chimney": True, "gutters": True, "downspouts": True, "entranceCanopy": True}, "heroLandmark": None},
         {
             "guard_room": {"label": "Tor-Wachstube", "roomType": "guard_room", "lootTier": "supply", "antidoteEligible": False},
             "armory": {"label": "Munitions-Kammer", "roomType": "armory", "lootTier": "tech", "antidoteEligible": False},
@@ -1045,7 +1069,7 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
     _fill_room(r1, 3, 2, 5, 4, "office_archive")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "E", "Ostwall (Osten)",
-        {"groundExteriorMaterial": "Mat_Plaster", "upperExteriorMaterial": "Mat_Plaster", "interiorWallMaterial": "Mat_Plaster", "floorMaterial": "Mat_Concrete", "roofStyle": "gable_slate", "heroLandmark": None},
+        {"groundExteriorMaterial": "Mat_Plaster_MutedSage", "upperExteriorMaterial": "Mat_HalfTimber_Altstadt", "interiorWallMaterial": "Mat_Interior_WallWarm", "floorMaterial": "Mat_Interior_WoodFloor", "roofStyle": "gable_terracotta", "roofMaterial": "Mat_RoofTiles_Terracotta", "windowFrameMaterial": "Mat_Trim_WhitePVC", "facadeAccents": {"chimney": True, "dormers": True, "gutters": True, "downspouts": True, "beltCornice": True, "shutters": True, "entranceCanopy": True}, "heroLandmark": None},
         {
             "stairwell": {"label": "Treppenhaus", "roomType": "stairwell", "lootTier": "none", "antidoteEligible": False},
             "corridor": {"label": "Flur", "roomType": "corridor", "lootTier": "none", "antidoteEligible": False},

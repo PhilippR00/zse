@@ -9,18 +9,29 @@
   "gridDepth": 5,
   "worldPlacement": {
     "centerX": 430.0,
-    "baseY": 6.15,
+    "baseY": 13.5,
     "centerZ": 434.0,
     "rotationY": 0.0,
     "frontSide": "E",
     "frontStreetLabel": "Ostwall (Osten)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster",
-    "upperExteriorMaterial": "Mat_Plaster",
-    "interiorWallMaterial": "Mat_Plaster",
-    "floorMaterial": "Mat_Concrete",
-    "roofStyle": "gable_slate",
+    "groundExteriorMaterial": "Mat_Plaster_MutedSage",
+    "upperExteriorMaterial": "Mat_HalfTimber_Altstadt",
+    "interiorWallMaterial": "Mat_Interior_WallWarm",
+    "floorMaterial": "Mat_Interior_WoodFloor",
+    "roofStyle": "gable_terracotta",
+    "roofMaterial": "Mat_RoofTiles_Terracotta",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
+    "facadeAccents": {
+      "chimney": true,
+      "dormers": true,
+      "gutters": true,
+      "downspouts": true,
+      "beltCornice": true,
+      "shutters": true,
+      "entranceCanopy": true
+    },
     "heroLandmark": null
   },
   "rooms": {

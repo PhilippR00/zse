@@ -9,18 +9,29 @@
   "gridDepth": 5,
   "worldPlacement": {
     "centerX": 194.0,
-    "baseY": 4.25,
+    "baseY": 5.5,
     "centerZ": 194.0,
     "rotationY": 0.0,
     "frontSide": "E",
     "frontStreetLabel": "Schmiedegasse (Osten)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster",
-    "upperExteriorMaterial": "Mat_Plaster",
-    "interiorWallMaterial": "Mat_Plaster",
-    "floorMaterial": "Mat_Concrete",
-    "roofStyle": "gable_slate",
+    "groundExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "upperExteriorMaterial": "Mat_HalfTimber_Altstadt",
+    "interiorWallMaterial": "Mat_Interior_WallWarm",
+    "floorMaterial": "Mat_Interior_WoodFloor",
+    "roofStyle": "gable_terracotta",
+    "roofMaterial": "Mat_RoofTiles_Terracotta",
+    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "facadeAccents": {
+      "chimney": true,
+      "dormers": true,
+      "gutters": true,
+      "downspouts": true,
+      "beltCornice": true,
+      "shutters": true,
+      "entranceCanopy": true
+    },
     "heroLandmark": null
   },
   "rooms": {

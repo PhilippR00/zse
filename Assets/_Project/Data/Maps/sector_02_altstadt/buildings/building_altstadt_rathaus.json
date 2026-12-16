@@ -9,18 +9,26 @@
   "gridDepth": 7,
   "worldPlacement": {
     "centerX": 354.0,
-    "baseY": 5.7,
+    "baseY": 12.75,
     "centerZ": 356.0,
     "rotationY": 0.0,
     "frontSide": "W",
     "frontStreetLabel": "Marktplatz (Südwesten)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster",
-    "upperExteriorMaterial": "Mat_Plaster",
-    "interiorWallMaterial": "Mat_Plaster",
-    "floorMaterial": "Mat_Concrete",
-    "roofStyle": "gable_slate",
+    "groundExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "interiorWallMaterial": "Mat_Interior_WallWarm",
+    "floorMaterial": "Mat_Interior_FloorTile",
+    "roofStyle": "gable_terracotta",
+    "roofMaterial": "Mat_RoofTiles_Terracotta",
+    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true,
+      "beltCornice": true,
+      "shutters": true
+    },
     "heroLandmark": "Rathaus_GableArch"
   },
   "rooms": {

@@ -9,18 +9,23 @@
   "gridDepth": 7,
   "worldPlacement": {
     "centerX": 254.0,
-    "baseY": 4.3,
+    "baseY": 8.8,
     "centerZ": 258.0,
     "rotationY": 0.0,
     "frontSide": "E",
     "frontStreetLabel": "Lindenstraße (Osten)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_Plaster",
-    "upperExteriorMaterial": "Mat_Plaster",
-    "interiorWallMaterial": "Mat_Plaster",
-    "floorMaterial": "Mat_Concrete",
+    "groundExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorTile",
     "roofStyle": "flat_parapet",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_MetalDark",
+    "facadeAccents": {
+      "downspouts": true
+    },
     "heroLandmark": "Nahkauf_CanopySign"
   },
   "rooms": {
