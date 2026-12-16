@@ -375,6 +375,7 @@ namespace ZSE.Tests.EditMode
 
             var hygieneViolations = new List<string>();
             int checkedTrees = 0;
+            int checkedV3FoliageRenderers = 0;
             int checkedVehicles = 0;
             int checkedDoors = 0;
 
@@ -383,15 +384,17 @@ namespace ZSE.Tests.EditMode
                 string goPath = mr.gameObject.name;
                 string rootName = goPath;
                 bool isTree = goPath.Contains("Tree");
+                bool isBush = goPath.Contains("Bush_") || goPath.Contains("Shrub_");
                 bool isVehicle = goPath.StartsWith("DrivewayCar_", StringComparison.Ordinal) ||
                                  goPath.StartsWith("CurbParkedCar_", StringComparison.Ordinal) ||
                                  goPath.StartsWith("LotVehicle_", StringComparison.Ordinal);
                 bool isDoor = goPath.StartsWith("DoorLeaf_", StringComparison.Ordinal);
 
                 Transform p = mr.transform.parent;
-                while (p != null && p.gameObject != env && !isTree && !isVehicle && !isDoor)
+                while (p != null && p.gameObject != env && !isTree && !isBush && !isVehicle && !isDoor)
                 {
                     if (p.name.Contains("Tree")) { isTree = true; rootName = p.name; break; }
+                    if (p.name.Contains("Bush_") || p.name.Contains("Shrub_")) { isBush = true; rootName = p.name; break; }
                     if (p.name.StartsWith("DrivewayCar_", StringComparison.Ordinal) ||
                         p.name.StartsWith("CurbParkedCar_", StringComparison.Ordinal) ||
                         p.name.StartsWith("LotVehicle_", StringComparison.Ordinal))
@@ -447,6 +450,27 @@ namespace ZSE.Tests.EditMode
                         {
                             hygieneViolations.Add($"Forbidden bark material '{m.name}' (tex='{texName}') on tree {rootName}/{goPath}");
                         }
+                        // Hard Pipeline-v3 Vegetation Guardrail: trees must NEVER regress to legacy v2 blob foliage materials!
+                        if (m.name.StartsWith("Mat_AutumnFoliage", StringComparison.OrdinalIgnoreCase) ||
+                            m.name.Equals("Mat_Hedge", StringComparison.OrdinalIgnoreCase))
+                        {
+                            hygieneViolations.Add($"Legacy v2 blob foliage material '{m.name}' on tree {rootName}/{goPath} (must use Pipeline v3 Mat_Foliage_* / ZSE/FoliageWind!)");
+                        }
+                    }
+
+                    if (isTree || isBush)
+                    {
+                        if (m.shader != null && m.shader.name.Equals("ZSE/FoliageWind", StringComparison.Ordinal))
+                        {
+                            checkedV3FoliageRenderers++;
+                        }
+                    }
+
+                    if (isBush &&
+                        (m.name.StartsWith("Mat_AutumnFoliage", StringComparison.OrdinalIgnoreCase) ||
+                         m.name.Equals("Mat_Hedge", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        hygieneViolations.Add($"Legacy v2 blob foliage material '{m.name}' on bush {rootName}/{goPath} (must use Pipeline v3 Mat_Foliage_Bush / ZSE/FoliageWind!)");
                     }
 
                     if (isVehicle && m.name.StartsWith("Mat_CarBody", StringComparison.OrdinalIgnoreCase))
@@ -477,6 +501,7 @@ namespace ZSE.Tests.EditMode
             }
 
             Assert.That(checkedTrees, Is.GreaterThan(20), $"{scenePath}: Expected >20 audited trees.");
+            Assert.That(checkedV3FoliageRenderers, Is.GreaterThan(50), $"{scenePath}: Expected >50 Pipeline-v3 ZSE/FoliageWind tree/bush foliage renderers (prevents legacy v2 blob vegetation regression!).");
             Assert.That(checkedVehicles, Is.GreaterThan(5), $"{scenePath}: Expected >5 audited vehicles.");
             Assert.That(checkedDoors, Is.GreaterThan(5), $"{scenePath}: Expected >5 audited building doors.");
 

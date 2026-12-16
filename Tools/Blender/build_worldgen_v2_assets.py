@@ -659,14 +659,18 @@ def main():
     out_dir = argv[argv.index("--") + 1] if "--" in argv else os.path.abspath("Assets/_Project/Art/Models/Environment/V2")
     os.makedirs(out_dir, exist_ok=True)
 
-    # 1. Vegetation
-    build_tree_autumn_oak(out_dir)
-    build_tree_birch(out_dir)
-    build_tree_spruce(out_dir)
-    build_tree_bare_autumn(out_dir)
-    build_bush_cluster(out_dir)
-    build_grass_clump(out_dir)
-    build_fern_weed_clump(out_dir)
+    # 1. Vegetation — OWNED BY Tools/Blender/build_vegetation_v3.py (Pipeline v3 alpha-cutout leaf-card trees, bushes, grass & ferns)!
+    # NEVER overwrite the 7 v3 foliage FBXs here unless --include-legacy-vegetation is explicitly passed.
+    if "--include-legacy-vegetation" in argv:
+        build_tree_autumn_oak(out_dir)
+        build_tree_birch(out_dir)
+        build_tree_spruce(out_dir)
+        build_tree_bare_autumn(out_dir)
+        build_bush_cluster(out_dir)
+        build_grass_clump(out_dir)
+        build_fern_weed_clump(out_dir)
+    else:
+        print("[ZSE BLENDER] Skipping legacy v2 vegetation (protected: managed by Tools/Blender/build_vegetation_v3.py)")
 
     # 2. Fences, Hedges & Walls
     build_fence_wood_picket(out_dir)
