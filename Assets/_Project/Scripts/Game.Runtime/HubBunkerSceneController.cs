@@ -28,6 +28,7 @@ namespace ZSE.Game.Runtime
 
         [Header("Scene References")]
         [SerializeField] private HubBunkerUiController _uiController;
+        [SerializeField] private HubBunkerLiveStageController _liveStage;
         [SerializeField] private Camera _hubCamera;
         [SerializeField] private Transform _survivorRoot;
         [SerializeField] private SurvivorAppearanceRig _survivorAppearance;
@@ -35,50 +36,110 @@ namespace ZSE.Game.Runtime
         [SerializeField] private Light _bunkerRimLight;
         [SerializeField] private Light _medbayRedAccentLight;
 
-        [Header("Camera Presets")]
+        [Header("9 Primary Camera Stations")]
         [SerializeField] private CameraPose _mainMenuPose = new CameraPose(
-            new Vector3(-1.35f, 1.72f, -3.55f),
-            new Vector3(-0.35f, 1.24f, 0.20f),
-            44f);
-
-        [SerializeField] private CameraPose _loadoutSurvivorPose = new CameraPose(
-            new Vector3(0.06f, 1.38f, -2.75f),
-            new Vector3(0.0f, 1.12f, 0.0f),
-            40f);
-
-        [SerializeField] private CameraPose _deployMapTablePose = new CameraPose(
-            new Vector3(-1.55f, 1.85f, -3.25f),
-            new Vector3(-0.45f, 1.05f, 0.45f),
+            new Vector3(-1.85f, 1.66f, -4.55f),
+            new Vector3(0.45f, 1.24f, 0.95f),
             46f);
 
-        [SerializeField] private CameraPose _bunkerWorkbenchPose = new CameraPose(
-            new Vector3(-0.85f, 1.82f, -3.95f),
-            new Vector3(0.55f, 1.28f, 0.45f),
+        [SerializeField] private CameraPose _deployMapTablePose = new CameraPose(
+            new Vector3(-1.55f, 2.02f, -1.05f),
+            new Vector3(-3.65f, 0.94f, -0.78f),
+            38f);
+
+        [SerializeField] private CameraPose _loadoutSurvivorPose = new CameraPose(
+            new Vector3(0.0f, 1.24f, -3.15f),
+            new Vector3(0.0f, 1.02f, 0.25f),
+            40f);
+
+        [SerializeField] private CameraPose _bunkerOverviewPose = new CameraPose(
+            new Vector3(0.25f, 1.88f, -0.35f),
+            new Vector3(2.85f, 1.32f, 5.45f),
             48f);
 
-        [SerializeField] private float _cameraBlendSpeed = 5.5f;
+        [SerializeField] private CameraPose _crewQuartersPose = new CameraPose(
+            new Vector3(-1.05f, 1.72f, -1.35f),
+            new Vector3(-3.60f, 1.08f, -4.15f),
+            45f);
+
+        [SerializeField] private CameraPose _tradersRadioPose = new CameraPose(
+            new Vector3(2.30f, 1.52f, -2.05f),
+            new Vector3(4.15f, 1.28f, -3.90f),
+            42f);
+
+        [SerializeField] private CameraPose _craftingWorkbenchPose = new CameraPose(
+            new Vector3(2.75f, 1.62f, -0.70f),
+            new Vector3(4.82f, 1.06f, -0.18f),
+            38f);
+
+        [SerializeField] private CameraPose _characterPortraitPose = new CameraPose(
+            new Vector3(-0.78f, 1.54f, -1.32f),
+            new Vector3(0.28f, 1.44f, 0.35f),
+            32f);
+
+        [SerializeField] private CameraPose _coopAirlockPose = new CameraPose(
+            new Vector3(-1.65f, 1.82f, -0.45f),
+            new Vector3(-3.35f, 2.18f, 4.45f),
+            46f);
+
+        [Header("4 Dynamic Sub-Focus Camera Poses")]
+        [SerializeField] private CameraPose _loadoutModFocusPose = new CameraPose(
+            new Vector3(0.35f, 1.26f, -1.68f),
+            new Vector3(0.05f, 1.12f, 0.25f),
+            30f);
+
+        [SerializeField] private CameraPose _bunkerWorkbenchFocusPose = new CameraPose(
+            new Vector3(2.15f, 1.72f, -1.35f),
+            new Vector3(4.85f, 1.18f, -0.25f),
+            42f);
+
+        [SerializeField] private CameraPose _bunkerMedbayFocusPose = new CameraPose(
+            new Vector3(-2.10f, 1.68f, 0.55f),
+            new Vector3(-4.85f, 1.26f, 2.05f),
+            44f);
+
+        [SerializeField] private CameraPose _bunkerGarageFocusPose = new CameraPose(
+            new Vector3(2.15f, 2.04f, 1.45f),
+            new Vector3(2.95f, 0.38f, 7.05f),
+            48f);
+
+        [SerializeField] private float _cameraBlendSpeed = 3.4f;
 
         private ZseGameApp _app;
         private CameraPose _targetPose;
         private bool _poseInitialized;
         private float _ambienceClock;
-        private float _baseWorkbenchIntensity = 18f;
-        private float _baseRimIntensity = 10f;
+        private float _baseWorkbenchIntensity = 14f;
+        private float _baseRimIntensity = 7f;
         private float _baseMedbayIntensity = 4.5f;
         private Vector3 _survivorBasePos;
         private Quaternion _survivorBaseRot = Quaternion.identity;
         private bool _survivorBaseRecorded;
+        private float _survivorOrbitYawOffset;
+        private float _survivorOrbitTargetYawOffset;
+        private BunkerStationType? _bunkerCameraFocus;
+        private bool _loadoutModFocusActive;
+        private readonly System.Collections.Generic.Dictionary<string, Vector2> _projectedSectorBuffer =
+            new System.Collections.Generic.Dictionary<string, Vector2>(8, StringComparer.Ordinal);
 
         public HubBunkerUiController UiController => _uiController;
+        public HubBunkerLiveStageController LiveStage => _liveStage;
         public Camera HubCamera => _hubCamera;
         public ZseGameApp GameApp => _app;
         public SurvivorAppearanceRig SurvivorAppearance => _survivorAppearance;
+        public CameraPose TargetCameraPose => _targetPose;
+        public BunkerStationType? ActiveBunkerCameraFocus => _bunkerCameraFocus;
 
         private void Awake()
         {
             if (_uiController == null)
             {
                 _uiController = FindAnyObjectByType<HubBunkerUiController>();
+            }
+
+            if (_liveStage == null)
+            {
+                _liveStage = FindAnyObjectByType<HubBunkerLiveStageController>();
             }
 
             if (_hubCamera == null)
@@ -141,6 +202,10 @@ namespace ZSE.Game.Runtime
                 _uiController.StartRaidRequested += HandleStartRaidRequested;
                 _uiController.TraderBuyRequested += HandleTraderBuyRequested;
                 _uiController.TraderSellRequested += HandleTraderSellRequested;
+                _uiController.TraderSelected += HandleTraderSelected;
+                _uiController.BunkerStationFocusRequested += HandleBunkerStationFocusRequested;
+                _uiController.SurvivorRotateDeltaRequested += HandleSurvivorRotateDeltaRequested;
+                _uiController.LoadoutModFocusToggled += HandleLoadoutModFocusToggled;
                 _uiController.BunkerStationUpgradeRequested += HandleBunkerStationUpgradeRequested;
                 _uiController.VehicleUnlockRequested += HandleVehicleUnlockRequested;
                 _uiController.CraftRecipeRequested += HandleCraftRecipeRequested;
@@ -218,11 +283,14 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
+                _uiController.SetProjected3DMapMode(_liveStage != null && _liveStage.HasMapTableAnchors);
                 PushStateToUi();
+                SyncLiveStage(snapAnimations: true);
             }
 
             UpdateTargetCameraPose();
             SnapCameraToTargetPose();
+            UpdateProjectedMapPins();
         }
 
         private void OnDisable()
@@ -256,6 +324,10 @@ namespace ZSE.Game.Runtime
                 _uiController.StartRaidRequested -= HandleStartRaidRequested;
                 _uiController.TraderBuyRequested -= HandleTraderBuyRequested;
                 _uiController.TraderSellRequested -= HandleTraderSellRequested;
+                _uiController.TraderSelected -= HandleTraderSelected;
+                _uiController.BunkerStationFocusRequested -= HandleBunkerStationFocusRequested;
+                _uiController.SurvivorRotateDeltaRequested -= HandleSurvivorRotateDeltaRequested;
+                _uiController.LoadoutModFocusToggled -= HandleLoadoutModFocusToggled;
                 _uiController.BunkerStationUpgradeRequested -= HandleBunkerStationUpgradeRequested;
                 _uiController.VehicleUnlockRequested -= HandleVehicleUnlockRequested;
                 _uiController.CraftRecipeRequested -= HandleCraftRecipeRequested;
@@ -282,9 +354,12 @@ namespace ZSE.Game.Runtime
 
         private void Update()
         {
-            _ambienceClock += Time.deltaTime;
-            BlendCamera(Time.deltaTime);
+            float dt = Time.deltaTime;
+            _ambienceClock += dt;
+            BlendCamera(dt);
+            UpdateSurvivorOrbit(dt);
             UpdateBunkerAmbience();
+            UpdateProjectedMapPins();
         }
 
         public void SetCameraPresets(
@@ -296,8 +371,46 @@ namespace ZSE.Game.Runtime
             _mainMenuPose = mainMenuPose;
             _loadoutSurvivorPose = loadoutSurvivorPose;
             _deployMapTablePose = deployMapTablePose;
-            _bunkerWorkbenchPose = bunkerWorkbenchPose;
+            _bunkerOverviewPose = bunkerWorkbenchPose;
             UpdateTargetCameraPose();
+        }
+
+        public void SetBunkerCameraFocus(BunkerStationType? station)
+        {
+            _bunkerCameraFocus = station;
+            if (_uiController != null)
+            {
+                _uiController.SetBunkerFocusHighlight(station);
+            }
+            UpdateTargetCameraPose();
+        }
+
+        public void SyncLiveStage(bool snapAnimations = false)
+        {
+            if (_liveStage == null || _app == null)
+            {
+                return;
+            }
+
+            _app.InitializeIfNeeded();
+            PlayerProfileState profile = _app.Session != null ? _app.Session.Profile : null;
+            CoopSessionController coop = _app.CoopSessionOrNull;
+            string traderId = _uiController != null ? _uiController.SelectedTraderId : "trader_medic";
+
+            _liveStage.ApplyFullState(
+                profile,
+                _app.SelectedLoadout,
+                _app.SectorCatalog,
+                _app.SelectedSectorId,
+                _app.SelectedTimeOfDay,
+                traderId,
+                coop != null ? coop.LobbyState : null,
+                snapAnimations);
+
+            if (_uiController != null)
+            {
+                _uiController.SetProjected3DMapMode(_liveStage.HasMapTableAnchors);
+            }
         }
 
         public void SnapCameraToTargetPose()
@@ -364,6 +477,9 @@ namespace ZSE.Game.Runtime
             {
                 _survivorAppearance.ApplyLoadout(_app.SelectedLoadout);
             }
+
+            UpdateTargetCameraPose();
+            SyncLiveStage(snapAnimations: false);
         }
 
         private ZseGameApp EnsureGameApp()
@@ -449,6 +565,46 @@ namespace ZSE.Game.Runtime
 
         private void HandleTabChanged(HubBunkerTab tab)
         {
+            if (tab != HubBunkerTab.Bunker)
+            {
+                _bunkerCameraFocus = null;
+                if (_uiController != null)
+                {
+                    _uiController.SetBunkerFocusHighlight(null);
+                }
+            }
+
+            if (tab != HubBunkerTab.Loadout)
+            {
+                _loadoutModFocusActive = false;
+                _survivorOrbitTargetYawOffset = 0f;
+            }
+
+            UpdateTargetCameraPose();
+            SyncLiveStage(snapAnimations: false);
+        }
+
+        private void HandleTraderSelected(string traderId)
+        {
+            if (_liveStage != null)
+            {
+                _liveStage.ApplyTraderStationState(traderId, snap: false);
+            }
+        }
+
+        private void HandleBunkerStationFocusRequested(BunkerStationType? station)
+        {
+            SetBunkerCameraFocus(station);
+        }
+
+        private void HandleSurvivorRotateDeltaRequested(float deltaYawDegrees)
+        {
+            _survivorOrbitTargetYawOffset += deltaYawDegrees;
+        }
+
+        private void HandleLoadoutModFocusToggled(bool active)
+        {
+            _loadoutModFocusActive = active;
             UpdateTargetCameraPose();
         }
 
@@ -486,6 +642,9 @@ namespace ZSE.Game.Runtime
             {
                 _survivorAppearance.ApplyLoadout(_app.SelectedLoadout);
             }
+
+            UpdateTargetCameraPose();
+            SyncLiveStage(snapAnimations: false);
         }
 
         private void HandleModAttachRequested(string modItemId)
@@ -505,6 +664,9 @@ namespace ZSE.Game.Runtime
             {
                 _survivorAppearance.ApplyLoadout(_app.SelectedLoadout);
             }
+
+            UpdateTargetCameraPose();
+            SyncLiveStage(snapAnimations: false);
         }
 
         private void HandleModDetachRequested(WeaponAttachmentFlags flag)
@@ -524,6 +686,9 @@ namespace ZSE.Game.Runtime
             {
                 _survivorAppearance.ApplyLoadout(_app.SelectedLoadout);
             }
+
+            UpdateTargetCameraPose();
+            SyncLiveStage(snapAnimations: false);
         }
 
         private void HandleToggleTimeOfDayRequested()
@@ -553,6 +718,10 @@ namespace ZSE.Game.Runtime
                     _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
                 }
             }
+            if (result.Succeeded && _liveStage != null)
+            {
+                _liveStage.TriggerTradePulse();
+            }
         }
 
         private void HandleTraderSellRequested(string traderId, string itemId, int quantity)
@@ -567,12 +736,20 @@ namespace ZSE.Game.Runtime
                     _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
                 }
             }
+            if (result.Succeeded && _liveStage != null)
+            {
+                _liveStage.TriggerTradePulse();
+            }
         }
 
         private void HandleBunkerStationUpgradeRequested(BunkerStationType stationType)
         {
             if (_app == null) return;
             BunkerActionResult result = _app.TryUpgradeBunkerStation(stationType);
+            if (result.Succeeded)
+            {
+                SetBunkerCameraFocus(stationType);
+            }
             if (_uiController != null)
             {
                 _uiController.SetBunkerFeedback(result.MessageDe, isWarning: !result.Succeeded);
@@ -587,6 +764,10 @@ namespace ZSE.Game.Runtime
         {
             if (_app == null) return;
             BunkerActionResult result = _app.TryUnlockVehicle();
+            if (result.Succeeded)
+            {
+                SetBunkerCameraFocus(BunkerStationType.Garage);
+            }
             if (_uiController != null)
             {
                 _uiController.SetBunkerFeedback(result.MessageDe, isWarning: !result.Succeeded);
@@ -601,6 +782,10 @@ namespace ZSE.Game.Runtime
         {
             if (_app == null) return;
             CraftExecutionResult result = _app.TryCraftRecipe(recipeId);
+            if (result.Succeeded && _liveStage != null)
+            {
+                _liveStage.TriggerCraftingPulse();
+            }
             if (_uiController != null)
             {
                 _uiController.SetCraftingFeedback(result.MessageDe, isWarning: !result.Succeeded);
@@ -862,15 +1047,38 @@ namespace ZSE.Game.Runtime
 
             switch (_uiController.ActiveTab)
             {
-                case HubBunkerTab.Loadout:
-                case HubBunkerTab.Character:
-                    _targetPose = _loadoutSurvivorPose;
-                    break;
                 case HubBunkerTab.Deploy:
                     _targetPose = _deployMapTablePose;
                     break;
+                case HubBunkerTab.Loadout:
+                    _targetPose = _loadoutModFocusActive ? _loadoutModFocusPose : _loadoutSurvivorPose;
+                    break;
+                case HubBunkerTab.Bunker:
+                    _targetPose = _bunkerCameraFocus switch
+                    {
+                        BunkerStationType.Workbench => _bunkerWorkbenchFocusPose,
+                        BunkerStationType.Medbay => _bunkerMedbayFocusPose,
+                        BunkerStationType.Garage => _bunkerGarageFocusPose,
+                        _ => _bunkerOverviewPose
+                    };
+                    break;
+                case HubBunkerTab.Crew:
+                    _targetPose = _crewQuartersPose;
+                    break;
+                case HubBunkerTab.Traders:
+                    _targetPose = _tradersRadioPose;
+                    break;
+                case HubBunkerTab.Crafting:
+                    _targetPose = _craftingWorkbenchPose;
+                    break;
+                case HubBunkerTab.Character:
+                    _targetPose = _characterPortraitPose;
+                    break;
+                case HubBunkerTab.Coop:
+                    _targetPose = _coopAirlockPose;
+                    break;
                 default:
-                    _targetPose = _bunkerWorkbenchPose;
+                    _targetPose = _mainMenuPose;
                     break;
             }
         }
@@ -882,8 +1090,17 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            // Serene exponential glide with gentle micro-breathing on wide establishing shots
             float t = 1f - Mathf.Exp(-Mathf.Max(0.5f, _cameraBlendSpeed) * dt);
-            _hubCamera.transform.position = Vector3.Lerp(_hubCamera.transform.position, _targetPose.Position, t);
+            bool calmStaticShot = _uiController != null && !_uiController.IsMainMenuVisible && _uiController.ActiveTab == HubBunkerTab.Deploy;
+            float swayAmp = calmStaticShot ? 0.004f : 0.018f;
+            Vector3 microSway = new Vector3(
+                Mathf.Sin(_ambienceClock * 0.42f) * swayAmp,
+                Mathf.Cos(_ambienceClock * 0.31f) * (swayAmp * 0.65f),
+                0f);
+
+            Vector3 desiredPos = _targetPose.Position + microSway;
+            _hubCamera.transform.position = Vector3.Lerp(_hubCamera.transform.position, desiredPos, t);
 
             Vector3 dir = _targetPose.LookTarget - _hubCamera.transform.position;
             if (dir.sqrMagnitude > 0.0001f)
@@ -893,6 +1110,36 @@ namespace ZSE.Game.Runtime
             }
 
             _hubCamera.fieldOfView = Mathf.Lerp(_hubCamera.fieldOfView, _targetPose.FieldOfView, t);
+        }
+
+        private void UpdateSurvivorOrbit(float dt)
+        {
+            if (_survivorRoot == null || !_survivorBaseRecorded)
+            {
+                return;
+            }
+
+            float t = 1f - Mathf.Exp(-7.0f * dt);
+            _survivorOrbitYawOffset = Mathf.Lerp(_survivorOrbitYawOffset, _survivorOrbitTargetYawOffset, t);
+            _survivorRoot.localRotation = _survivorBaseRot * Quaternion.Euler(0f, _survivorOrbitYawOffset, 0f);
+        }
+
+        public void UpdateProjectedMapPins()
+        {
+            if (_uiController == null || _liveStage == null || _hubCamera == null)
+            {
+                return;
+            }
+
+            if (_uiController.IsMainMenuVisible || _uiController.ActiveTab != HubBunkerTab.Deploy)
+            {
+                return;
+            }
+
+            if (_liveStage.TryProjectMapMarkersToViewport(_hubCamera, out Vector2 homeVp, _projectedSectorBuffer))
+            {
+                _uiController.ApplyProjectedMapMarkers(homeVp, _projectedSectorBuffer);
+            }
         }
 
         private void UpdateBunkerAmbience()

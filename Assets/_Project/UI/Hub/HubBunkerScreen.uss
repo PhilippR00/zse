@@ -359,23 +359,22 @@ MAIN MENU / PROFILE SELECTOR (Floating Left over 3D Bunker Diorama) ============
 }
 
 .menu-brand-header {
-    flex-direction: row;
+    flex-direction: column;
     align-items: center;
-    padding-bottom: 18px;
-    margin-bottom: 16px;
+    padding-top: 0px;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
     border-bottom-width: 1px;
     border-bottom-color: var(--zse-hairline);
 }
 
 .menu-emblem {
-    width: 68px;
-    height: 68px;
+    width: 100%;
+    height: 184px;
     flex-shrink: 0;
-    margin-right: 16px;
-    background-color: rgba(22, 30, 38, 0.85);
-    border-width: 1px;
-    border-color: var(--zse-amber-border);
-    border-radius: var(--zse-radius-md);
+    margin-bottom: 6px;
+    background-color: transparent;
+    border-width: 0;
     justify-content: center;
     align-items: center;
     background-size: contain;
@@ -385,13 +384,14 @@ MAIN MENU / PROFILE SELECTOR (Floating Left over 3D Bunker Diorama) ============
 
 .emblem-fallback-text {
     color: var(--zse-amber);
-    font-size: 20px;
+    font-size: 36px;
     -unity-font-style: bold;
-    letter-spacing: 2px;
+    letter-spacing: 4px;
 }
 
 .menu-brand-copy {
     flex-direction: column;
+    align-items: center;
     flex-shrink: 1;
 }
 
@@ -399,7 +399,8 @@ MAIN MENU / PROFILE SELECTOR (Floating Left over 3D Bunker Diorama) ============
     color: var(--zse-amber);
     font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 2px;
+    letter-spacing: 2.2px;
+    -unity-text-align: middle-center;
 }
 
 .menu-title {
@@ -412,10 +413,11 @@ MAIN MENU / PROFILE SELECTOR (Floating Left over 3D Bunker Diorama) ============
 
 .menu-subtitle {
     color: var(--zse-text-secondary);
-    font-size: 11px;
-    letter-spacing: 1px;
+    font-size: 10px;
+    letter-spacing: 1.6px;
     margin-top: 3px;
     white-space: normal;
+    -unity-text-align: middle-center;
 }
 
 .menu-section-bar {
@@ -688,13 +690,11 @@ HUB SHELL: TOP BAR, CONTENT STAGE & BOTTOM BAR =================================
 }
 
 .hub-emblem {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     margin-right: 10px;
-    background-color: rgba(22, 30, 38, 0.9);
-    border-width: 1px;
-    border-color: var(--zse-amber-border);
-    border-radius: var(--zse-radius-sm);
+    background-color: transparent;
+    border-width: 0;
     justify-content: center;
     align-items: center;
     background-size: contain;
@@ -4226,4 +4226,504 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     padding-right: 8px;
     white-space: nowrap;
     flex-shrink: 0;
+}
+
+
+/* ============================================================================
+HUB-BUNKER 2.0 — 3D-STAGE-FIRST SPATIAL OVERHAUL STYLES
+============================================================================ */
+
+.main-menu-panel {
+    width: 468px;
+    background-color: rgba(15, 21, 28, 0.88);
+}
+
+.panel-heading-sm {
+    font-size: 16px;
+}
+
+.compact-feedback-banner {
+    padding: 5px 10px;
+    margin-bottom: 6px;
+}
+
+.stage-corner-badge {
+    align-self: flex-start;
+    background-color: rgba(14, 20, 26, 0.72);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-amber);
+    border-radius: var(--zse-radius-sm);
+    padding: 7px 12px;
+}
+
+.stage-corner-badge-right {
+    align-self: flex-end;
+    border-width: 1px 3px 1px 1px;
+    border-left-color: var(--zse-hairline);
+    border-right-color: var(--zse-amber);
+    align-items: flex-end;
+}
+
+.stage-floating-top-bar {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 14px;
+    margin-bottom: 0;
+    flex-shrink: 0;
+    background-color: rgba(16, 23, 30, 0.84);
+}
+
+.stage-focus-strip {
+    flex-direction: row;
+    align-items: center;
+}
+
+.stage-focus-pill {
+    height: 28px;
+    padding-left: 10px;
+    padding-right: 10px;
+    margin-right: 6px;
+    font-size: 10px;
+    letter-spacing: 1px;
+    background-color: rgba(20, 28, 36, 0.78);
+    border-color: var(--zse-hairline-strong);
+    color: var(--zse-text-secondary);
+}
+
+.stage-focus-pill-last {
+    margin-right: 0;
+}
+
+.stage-focus-pill-active {
+    background-color: rgba(217, 164, 38, 0.24);
+    border-color: var(--zse-amber);
+    color: var(--zse-amber);
+}
+
+.stage-open-spacer {
+    flex-grow: 1;
+    min-height: 120px;
+}
+
+/* --- TAB 1: EINSATZ (HYBRID 3D TACTICAL MAP TABLE) --- */
+.deploy-map-column-3d-stage {
+    background-color: transparent;
+    border-width: 0;
+    padding: 0;
+}
+
+.deploy-map-column-3d-stage .deploy-floating-header {
+    background-color: rgba(14, 20, 26, 0.82);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-md);
+    padding: 8px 14px;
+    margin-bottom: 6px;
+}
+
+.deploy-map-column-3d-stage .map-bottom-strip {
+    background-color: rgba(14, 20, 26, 0.82);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-sm);
+    padding: 6px 12px;
+    margin-top: 6px;
+}
+
+.sector-map-frame-3d-stage {
+    background-color: transparent;
+    border-width: 0;
+    padding: 0;
+}
+
+.sector-map-canvas-3d-stage {
+    background-color: transparent;
+    border-width: 0;
+}
+
+.sector-map-canvas-3d-stage .map-zone-watermark {
+    display: none;
+}
+
+.sector-map-canvas-3d-stage .sector-pin-card {
+    background-color: rgba(14, 20, 26, 0.90);
+}
+
+.deploy-dossier-column {
+    width: 32%;
+    min-width: 370px;
+    background-color: rgba(16, 23, 30, 0.86);
+}
+
+/* --- TAB 2: AUSRÜSTUNG (WIDER 3D HERO STAGE + ORBIT CONTROLS) --- */
+.loadout-col-left {
+    width: 28.5%;
+    background-color: rgba(16, 23, 30, 0.84);
+}
+
+.loadout-col-center {
+    width: 41%;
+}
+
+.loadout-col-right {
+    width: 29.5%;
+    background-color: rgba(16, 23, 30, 0.84);
+}
+
+.loadout-col-center .paperdoll-slot .slot-value {
+    white-space: normal;
+    font-size: 11px;
+}
+
+.stage-orbit-controls {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+/* --- TAB 3: BUNKER (STAGE-FIRST BOTTOM COMMAND DOCK) --- */
+.view-stage-bottom {
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px 16px;
+}
+
+.bunker-bottom-dock {
+    flex-direction: column;
+    flex-shrink: 0;
+    padding: 8px 12px;
+    background-color: rgba(15, 22, 29, 0.86);
+}
+
+.bunker-bottom-dock .bunker-core-row {
+    margin-bottom: 6px;
+    flex-grow: 0;
+}
+
+.bunker-bottom-dock .module-card {
+    padding: 7px 10px;
+    min-height: 118px;
+}
+
+.bunker-bottom-dock .module-desc-compact {
+    font-size: 10px;
+    margin-bottom: 3px;
+}
+
+.bunker-bottom-dock .station-req-text {
+    font-size: 9.5px;
+    margin-bottom: 4px;
+}
+
+.bunker-bottom-dock .station-upgrade-btn {
+    height: 28px;
+    font-size: 10px;
+}
+
+.bunker-bottom-dock .bunker-bottom-split {
+    margin-top: 0;
+    flex-grow: 0;
+}
+
+.bunker-bottom-dock .vehicle-assembly-panel {
+    padding: 6px 10px;
+}
+
+.bunker-bottom-dock .bunker-future-col {
+    padding: 5px 8px;
+}
+
+.bunker-bottom-dock .future-station-row {
+    padding: 2px 6px;
+    margin-bottom: 2px;
+}
+
+.bunker-bottom-dock .future-station-sub {
+    display: none;
+}
+
+/* --- TAB 4: CREW (OPEN QUARTERS TOP + COMPACT BOTTOM CREW DOCK) --- */
+.stage-open-spacer-crew {
+    flex-grow: 1;
+    min-height: 140px;
+}
+
+.crew-bottom-dock {
+    flex-direction: column;
+    flex-shrink: 0;
+    padding: 8px 12px;
+    background-color: rgba(15, 22, 29, 0.88);
+}
+
+.crew-supply-strip-compact {
+    padding: 5px 10px;
+    margin-bottom: 5px;
+    flex-shrink: 0;
+}
+
+.crew-live-row-compact {
+    margin-bottom: 6px;
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-basis: 122px;
+    min-height: 122px;
+    height: 122px;
+}
+
+.crew-bottom-dock .crew-card-live {
+    padding: 6px 9px;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+}
+
+.crew-bottom-dock .crew-role-name {
+    font-size: 13px;
+}
+
+.crew-bottom-dock .crew-role-desc {
+    display: none;
+}
+
+.crew-bottom-dock .crew-role-bonus {
+    font-size: 10px;
+    margin-top: 3px;
+    white-space: normal;
+}
+
+.crew-bottom-dock .crew-action-btn {
+    height: 25px;
+    font-size: 10px;
+}
+
+.crew-bottom-dock .crew-summary-list {
+    margin-top: 2px;
+    overflow: hidden;
+}
+
+.crew-bottom-dock .crew-summary-line {
+    font-size: 9.5px;
+    margin-bottom: 2px;
+}
+
+/* --- TAB 5: HÄNDLER (OPEN RADIO LEFT 40% + TRADE CONSOLE RIGHT 58%) --- */
+.view-stage-right {
+    flex-direction: row;
+    align-items: stretch;
+    padding: 10px 16px;
+}
+
+.traders-stage-open {
+    width: 40%;
+    flex-shrink: 0;
+    padding-right: 12px;
+    justify-content: flex-end;
+    align-items: flex-start;
+}
+
+.traders-right-drawer {
+    flex-grow: 1;
+    width: 60%;
+    flex-direction: column;
+    padding: 10px 14px;
+    background-color: rgba(15, 22, 29, 0.87);
+}
+
+.traders-right-drawer .trader-card-btn {
+    padding: 7px 8px;
+}
+
+.traders-right-drawer .trader-portrait-compact {
+    width: 42px;
+    height: 42px;
+}
+
+.traders-right-drawer .trader-name-compact {
+    font-size: 13px;
+}
+
+.traders-right-drawer .trader-spec {
+    font-size: 9.5px;
+}
+
+/* --- TAB 6: CRAFTING (LEFT RECIPES 43% + RIGHT OPEN WORKBENCH & BOTTOM MATS) --- */
+.view-stage-crafting {
+    padding: 10px 16px;
+}
+
+.crafting-left-panel {
+    width: 43%;
+    margin-right: 14px;
+    flex-direction: column;
+    padding: 10px 14px;
+    background-color: rgba(15, 22, 29, 0.87);
+}
+
+.crafting-right-stage {
+    flex-grow: 1;
+    width: 55%;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.crafting-stage-open {
+    flex-grow: 1;
+    justify-content: flex-start;
+    align-items: flex-end;
+}
+
+.crafting-materials-dock {
+    flex-shrink: 0;
+    padding: 9px 12px;
+    background-color: rgba(15, 22, 29, 0.85);
+}
+
+.modding-weapon-mini-icon {
+    width: 30px;
+    height: 22px;
+    margin-right: 8px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.craft-materials-grid-3col .craft-mat-tile {
+    width: 32%;
+    margin-bottom: 5px;
+    padding: 5px 8px;
+}
+
+/* --- TAB 7: CHARAKTER (LEFT 3/4 PORTRAIT + BOTTOM DOSSIER | RIGHT SKILLTREE) --- */
+.view-stage-character {
+    padding: 10px 16px;
+}
+
+.char-left-stage {
+    width: 37%;
+    margin-right: 14px;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.char-portrait-open {
+    flex-grow: 1;
+    min-height: 190px;
+    justify-content: flex-start;
+    align-items: flex-start;
+}
+
+.char-dossier-dock {
+    flex-shrink: 0;
+    padding: 10px 12px;
+    background-color: rgba(15, 22, 29, 0.88);
+}
+
+.char-dossier-dock .char-level-box {
+    flex-shrink: 0;
+    padding: 6px 8px;
+    margin-bottom: 6px;
+}
+
+.char-dossier-dock .char-metrics-row {
+    flex-shrink: 0;
+    margin-bottom: 5px;
+}
+
+.char-dossier-dock .char-bonuses-box {
+    flex-shrink: 0;
+    padding: 6px 8px;
+}
+
+.char-dossier-dock .char-bonuses-scroll {
+    height: 76px;
+    min-height: 60px;
+}
+
+.char-dossier-dock .char-metric-box {
+    padding: 4px 8px;
+    min-height: 40px;
+}
+
+.char-dossier-dock .char-metric-val {
+    font-size: 15px;
+}
+
+.char-dossier-dock .char-origin-strip {
+    display: none;
+}
+
+.char-right-skills {
+    flex-grow: 1;
+    width: 61%;
+    flex-direction: column;
+    padding: 10px 14px;
+    background-color: rgba(15, 22, 29, 0.87);
+}
+
+/* --- TAB 8: CO-OP (TOP COMPACT BAR + OPEN AIRLOCK STAGE + BOTTOM SQUAD DOCK) --- */
+.view-stage-coop {
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px 16px;
+}
+
+.coop-top-dock {
+    flex-shrink: 0;
+    padding: 6px 10px;
+    background-color: rgba(15, 22, 29, 0.84);
+}
+
+.coop-top-dock .panel-header-row {
+    padding-bottom: 4px;
+    margin-bottom: 4px;
+}
+
+.coop-transport-bar-compact {
+    padding: 3px 8px;
+    margin-bottom: 4px;
+}
+
+.coop-controls-bar-compact {
+    padding: 4px 8px;
+    margin-bottom: 4px;
+}
+
+.coop-friends-strip-compact {
+    padding: 4px 8px;
+    margin-bottom: 0;
+}
+
+.coop-friends-strip-compact .coop-friends-list {
+    min-height: 18px;
+}
+
+.stage-open-spacer-coop {
+    flex-grow: 1;
+    min-height: 210px;
+}
+
+.coop-bottom-dock {
+    flex-shrink: 0;
+    padding: 7px 10px;
+    background-color: rgba(15, 22, 29, 0.86);
+}
+
+.coop-slots-row-compact {
+    margin-bottom: 6px;
+    flex-grow: 0;
+    min-height: 112px;
+}
+
+.coop-bottom-dock .coop-slot {
+    padding: 6px 9px;
+    min-height: 108px;
+}
+
+.coop-arch-compact {
+    display: none;
 }

@@ -44,6 +44,7 @@ namespace ZSE.Game.Runtime
         [Header("Hub Visual Textures (optional graceful fallbacks if unset)")]
         [SerializeField] private Texture2D sectorMapTexture;
         [SerializeField] private Texture2D zseEmblemTexture;
+        [SerializeField] private Texture2D zseTitleLogoTexture;
         [SerializeField] private Texture2D traderMedicPortrait;
         [SerializeField] private Texture2D traderTechPortrait;
         [SerializeField] private Texture2D traderQuartermasterPortrait;
@@ -108,12 +109,27 @@ namespace ZSE.Game.Runtime
         private readonly Dictionary<HubBunkerTab, Action> _tabClickHandlers = new Dictionary<HubBunkerTab, Action>(8);
 
         // Tab 1: Deploy / Sector Map
+        private VisualElement _deployMapColumn;
         private VisualElement _sectorMapFrame;
         private VisualElement _sectorMapCanvas;
         private VisualElement _mapHomebaseMarker;
         private Label _mapHomebaseLabel;
         private Label _mapEastStrip;
         private VisualElement _sectorPinsLayer;
+        private bool _useProjected3DMap;
+        private readonly Dictionary<string, Button> _sectorPinButtonsById = new Dictionary<string, Button>(StringComparer.Ordinal);
+        private Button _loadoutRotateLeftBtn;
+        private Button _loadoutRotateRightBtn;
+        private Button _loadoutZoomToggleBtn;
+        private VisualElement _paperdollOpenWindow;
+        private bool _loadoutModZoomActive;
+        private bool _isDraggingSurvivor;
+        private float _lastSurvivorDragX;
+        private Button _bunkerFocusOverviewBtn;
+        private Button _bunkerFocusWorkbenchBtn;
+        private Button _bunkerFocusMedbayBtn;
+        private Button _bunkerFocusGarageBtn;
+        private BunkerStationType? _activeBunkerFocus;
         private Label _deploySectorCode;
         private Label _deployTransportBadge;
         private Label _deployStatusBadge;
@@ -395,6 +411,12 @@ namespace ZSE.Game.Runtime
             set { zseEmblemTexture = value; ApplyStaticTextures(); }
         }
 
+        public Texture2D ZseTitleLogoTexture
+        {
+            get => zseTitleLogoTexture;
+            set { zseTitleLogoTexture = value; ApplyStaticTextures(); }
+        }
+
         public event Action<string> ProfileCreateRequested;
         public event Action<string> ProfileSelectRequested;
         public event Action<string> ProfileDeleteRequested;
@@ -410,6 +432,10 @@ namespace ZSE.Game.Runtime
         public event Action<string> ModAttachRequested;
         public event Action<WeaponAttachmentFlags> ModDetachRequested;
         public event Action UiClickFeedbackRequested;
+        public event Action<string> TraderSelected;
+        public event Action<BunkerStationType?> BunkerStationFocusRequested;
+        public event Action<float> SurvivorRotateDeltaRequested;
+        public event Action<bool> LoadoutModFocusToggled;
         public event Action<string, string> TraderBuyRequested;
         public event Action<string, string, int> TraderSellRequested;
         public event Action<BunkerStationType> BunkerStationUpgradeRequested;
@@ -518,6 +544,59 @@ namespace ZSE.Game.Runtime
 
             _selectedTraderId = traderId.Trim();
             RenderTradersView();
+            TraderSelected?.Invoke(_selectedTraderId);
+        }
+
+        public bool IsUsingProjected3DMap => _useProjected3DMap;
+
+        public void SetProjected3DMapMode(bool enabled)
+        {
+            _useProjected3DMap = enabled;
+            ApplyProjected3DMapClasses();
+            UpdateMapCanvasAspect();
+        }
+
+        public void ApplyProjectedMapMarkers(Vector2 homeViewport01, IReadOnlyDictionary<string, Vector2> sectorViewports01)
+        {
+            if (!_useProjected3DMap || Root == null || _sectorMapCanvas == null)
+            {
+                return;
+            }
+
+            Rect rootRect = Root.worldBound;
+            Rect canvasRect = _sectorMapCanvas.worldBound;
+            if (rootRect.width <= 1f || rootRect.height <= 1f || canvasRect.width <= 1f || canvasRect.height <= 1f)
+            {
+                return;
+            }
+
+            if (_mapHomebaseMarker != null)
+            {
+                float hx = (homeViewport01.x * rootRect.width) - canvasRect.xMin;
+                float hy = (homeViewport01.y * rootRect.height) - canvasRect.yMin;
+                _mapHomebaseMarker.style.left = Mathf.Clamp(hx, 24f, canvasRect.width - 24f);
+                _mapHomebaseMarker.style.top = Mathf.Clamp(hy, 24f, canvasRect.height - 24f);
+            }
+
+            if (sectorViewports01 != null)
+            {
+                foreach (KeyValuePair<string, Vector2> kvp in sectorViewports01)
+                {
+                    if (_sectorPinButtonsById.TryGetValue(kvp.Key, out Button pinBtn) && pinBtn != null)
+                    {
+                        float px = (kvp.Value.x * rootRect.width) - canvasRect.xMin;
+                        float py = (kvp.Value.y * rootRect.height) - canvasRect.yMin;
+                        pinBtn.style.left = Mathf.Clamp(px, 28f, canvasRect.width - 28f);
+                        pinBtn.style.top = Mathf.Clamp(py, 24f, canvasRect.height - 24f);
+                    }
+                }
+            }
+        }
+
+        public void SetBunkerFocusHighlight(BunkerStationType? station)
+        {
+            _activeBunkerFocus = station;
+            UpdateBunkerFocusPills();
         }
 
         public void SetTraderFeedback(string message, bool isWarning = false)
@@ -907,12 +986,21 @@ namespace ZSE.Game.Runtime
             RegisterTabElements(HubBunkerTab.Character, "tab-character", "view-character");
             RegisterTabElements(HubBunkerTab.Coop, "tab-coop", "view-coop");
 
+            _deployMapColumn = Root.Q("deploy-map-column");
             _sectorMapFrame = Root.Q("sector-map-frame");
             _sectorMapCanvas = Root.Q("sector-map-canvas");
             _mapHomebaseMarker = Root.Q("map-homebase-marker");
             _mapHomebaseLabel = Root.Q<Label>("map-homebase-label");
             _mapEastStrip = Root.Q<Label>("map-east-strip");
             _sectorPinsLayer = Root.Q("sector-pins-layer");
+            _loadoutRotateLeftBtn = Root.Q<Button>("loadout-rotate-left-btn");
+            _loadoutRotateRightBtn = Root.Q<Button>("loadout-rotate-right-btn");
+            _loadoutZoomToggleBtn = Root.Q<Button>("loadout-zoom-toggle-btn");
+            _paperdollOpenWindow = Root.Q("paperdoll-open-window");
+            _bunkerFocusOverviewBtn = Root.Q<Button>("bunker-focus-overview-btn");
+            _bunkerFocusWorkbenchBtn = Root.Q<Button>("bunker-focus-workbench-btn");
+            _bunkerFocusMedbayBtn = Root.Q<Button>("bunker-focus-medbay-btn");
+            _bunkerFocusGarageBtn = Root.Q<Button>("bunker-focus-garage-btn");
             _deploySectorCode = Root.Q<Label>("deploy-sector-code");
             _deployTransportBadge = Root.Q<Label>("deploy-transport-badge");
             _deployStatusBadge = Root.Q<Label>("deploy-status-badge");
@@ -1168,6 +1256,20 @@ namespace ZSE.Game.Runtime
             if (_bunkerUpgradeMedbayBtn != null) _bunkerUpgradeMedbayBtn.clicked += HandleUpgradeMedbay;
             if (_bunkerUpgradeGarageBtn != null) _bunkerUpgradeGarageBtn.clicked += HandleUpgradeGarage;
             if (_bunkerUnlockVehicleBtn != null) _bunkerUnlockVehicleBtn.clicked += HandleUnlockVehicle;
+            if (_bunkerFocusOverviewBtn != null) _bunkerFocusOverviewBtn.clicked += HandleFocusBunkerOverview;
+            if (_bunkerFocusWorkbenchBtn != null) _bunkerFocusWorkbenchBtn.clicked += HandleFocusBunkerWorkbench;
+            if (_bunkerFocusMedbayBtn != null) _bunkerFocusMedbayBtn.clicked += HandleFocusBunkerMedbay;
+            if (_bunkerFocusGarageBtn != null) _bunkerFocusGarageBtn.clicked += HandleFocusBunkerGarage;
+            if (_loadoutRotateLeftBtn != null) _loadoutRotateLeftBtn.clicked += HandleRotateSurvivorLeft;
+            if (_loadoutRotateRightBtn != null) _loadoutRotateRightBtn.clicked += HandleRotateSurvivorRight;
+            if (_loadoutZoomToggleBtn != null) _loadoutZoomToggleBtn.clicked += HandleToggleLoadoutZoom;
+            if (_paperdollOpenWindow != null)
+            {
+                _paperdollOpenWindow.RegisterCallback<PointerDownEvent>(OnSurvivorStagePointerDown);
+                _paperdollOpenWindow.RegisterCallback<PointerMoveEvent>(OnSurvivorStagePointerMove);
+                _paperdollOpenWindow.RegisterCallback<PointerUpEvent>(OnSurvivorStagePointerUp);
+                _paperdollOpenWindow.RegisterCallback<PointerCaptureOutEvent>(OnSurvivorStagePointerCaptureOut);
+            }
             if (_crewResupplyButton != null) _crewResupplyButton.clicked += HandleCrewResupply;
             if (_charRespecButton != null) _charRespecButton.clicked += HandleSkillRespec;
             if (_coopTransportSteamBtn != null) _coopTransportSteamBtn.clicked += HandleCoopSelectSteamTransport;
@@ -1251,6 +1353,20 @@ namespace ZSE.Game.Runtime
             if (_bunkerUpgradeMedbayBtn != null) _bunkerUpgradeMedbayBtn.clicked -= HandleUpgradeMedbay;
             if (_bunkerUpgradeGarageBtn != null) _bunkerUpgradeGarageBtn.clicked -= HandleUpgradeGarage;
             if (_bunkerUnlockVehicleBtn != null) _bunkerUnlockVehicleBtn.clicked -= HandleUnlockVehicle;
+            if (_bunkerFocusOverviewBtn != null) _bunkerFocusOverviewBtn.clicked -= HandleFocusBunkerOverview;
+            if (_bunkerFocusWorkbenchBtn != null) _bunkerFocusWorkbenchBtn.clicked -= HandleFocusBunkerWorkbench;
+            if (_bunkerFocusMedbayBtn != null) _bunkerFocusMedbayBtn.clicked -= HandleFocusBunkerMedbay;
+            if (_bunkerFocusGarageBtn != null) _bunkerFocusGarageBtn.clicked -= HandleFocusBunkerGarage;
+            if (_loadoutRotateLeftBtn != null) _loadoutRotateLeftBtn.clicked -= HandleRotateSurvivorLeft;
+            if (_loadoutRotateRightBtn != null) _loadoutRotateRightBtn.clicked -= HandleRotateSurvivorRight;
+            if (_loadoutZoomToggleBtn != null) _loadoutZoomToggleBtn.clicked -= HandleToggleLoadoutZoom;
+            if (_paperdollOpenWindow != null)
+            {
+                _paperdollOpenWindow.UnregisterCallback<PointerDownEvent>(OnSurvivorStagePointerDown);
+                _paperdollOpenWindow.UnregisterCallback<PointerMoveEvent>(OnSurvivorStagePointerMove);
+                _paperdollOpenWindow.UnregisterCallback<PointerUpEvent>(OnSurvivorStagePointerUp);
+                _paperdollOpenWindow.UnregisterCallback<PointerCaptureOutEvent>(OnSurvivorStagePointerCaptureOut);
+            }
             if (_crewResupplyButton != null) _crewResupplyButton.clicked -= HandleCrewResupply;
             if (_charRespecButton != null) _charRespecButton.clicked -= HandleSkillRespec;
             if (_coopTransportSteamBtn != null) _coopTransportSteamBtn.clicked -= HandleCoopSelectSteamTransport;
@@ -1310,6 +1426,13 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            if (_useProjected3DMap)
+            {
+                _sectorMapCanvas.style.width = Length.Percent(100f);
+                _sectorMapCanvas.style.height = Length.Percent(100f);
+                return;
+            }
+
             float frameWidth = _sectorMapFrame.contentRect.width;
             float frameHeight = _sectorMapFrame.contentRect.height;
             if (frameWidth <= 1f || frameHeight <= 1f)
@@ -1339,6 +1462,32 @@ namespace ZSE.Game.Runtime
             _sectorMapCanvas.style.height = canvasH;
         }
 
+        private void ApplyProjected3DMapClasses()
+        {
+            if (_deployMapColumn != null)
+            {
+                _deployMapColumn.EnableInClassList("deploy-map-column-3d-stage", _useProjected3DMap);
+            }
+
+            if (_sectorMapFrame != null)
+            {
+                _sectorMapFrame.EnableInClassList("sector-map-frame-3d-stage", _useProjected3DMap);
+            }
+
+            if (_sectorMapCanvas != null)
+            {
+                _sectorMapCanvas.EnableInClassList("sector-map-canvas-3d-stage", _useProjected3DMap);
+                if (_useProjected3DMap)
+                {
+                    _sectorMapCanvas.style.backgroundImage = StyleKeyword.None;
+                }
+                else
+                {
+                    ApplyTexture(_sectorMapCanvas, sectorMapTexture);
+                }
+            }
+        }
+
         private void ApplyStaticTextures()
         {
             if (Root == null)
@@ -1346,9 +1495,13 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            ApplyTextureWithFallback(_menuEmblem, _menuEmblemFallback, zseEmblemTexture);
+            ApplyTextureWithFallback(_menuEmblem, _menuEmblemFallback, zseTitleLogoTexture != null ? zseTitleLogoTexture : zseEmblemTexture);
             ApplyTextureWithFallback(_hubEmblem, _hubEmblemFallback, zseEmblemTexture);
-            ApplyTexture(_sectorMapCanvas, sectorMapTexture);
+            if (!_useProjected3DMap)
+            {
+                ApplyTexture(_sectorMapCanvas, sectorMapTexture);
+            }
+            ApplyProjected3DMapClasses();
 
             ApplyTextureWithFallback(_traderPortraitMedic, _traderPortraitMedicFallback, traderMedicPortrait);
             ApplyTextureWithFallback(_traderPortraitTech, _traderPortraitTechFallback, traderTechPortrait);
@@ -1476,6 +1629,110 @@ namespace ZSE.Game.Runtime
         {
             EmitClickFeedback();
             VehicleUnlockRequested?.Invoke();
+        }
+
+        private void HandleFocusBunkerOverview()
+        {
+            EmitClickFeedback();
+            _activeBunkerFocus = null;
+            UpdateBunkerFocusPills();
+            BunkerStationFocusRequested?.Invoke(null);
+        }
+
+        private void HandleFocusBunkerWorkbench()
+        {
+            EmitClickFeedback();
+            _activeBunkerFocus = BunkerStationType.Workbench;
+            UpdateBunkerFocusPills();
+            BunkerStationFocusRequested?.Invoke(BunkerStationType.Workbench);
+        }
+
+        private void HandleFocusBunkerMedbay()
+        {
+            EmitClickFeedback();
+            _activeBunkerFocus = BunkerStationType.Medbay;
+            UpdateBunkerFocusPills();
+            BunkerStationFocusRequested?.Invoke(BunkerStationType.Medbay);
+        }
+
+        private void HandleFocusBunkerGarage()
+        {
+            EmitClickFeedback();
+            _activeBunkerFocus = BunkerStationType.Garage;
+            UpdateBunkerFocusPills();
+            BunkerStationFocusRequested?.Invoke(BunkerStationType.Garage);
+        }
+
+        private void UpdateBunkerFocusPills()
+        {
+            SetFocusPillState(_bunkerFocusOverviewBtn, !_activeBunkerFocus.HasValue);
+            SetFocusPillState(_bunkerFocusWorkbenchBtn, _activeBunkerFocus == BunkerStationType.Workbench);
+            SetFocusPillState(_bunkerFocusMedbayBtn, _activeBunkerFocus == BunkerStationType.Medbay);
+            SetFocusPillState(_bunkerFocusGarageBtn, _activeBunkerFocus == BunkerStationType.Garage);
+        }
+
+        private static void SetFocusPillState(Button btn, bool active)
+        {
+            if (btn == null) return;
+            btn.EnableInClassList("stage-focus-pill-active", active);
+        }
+
+        private void HandleRotateSurvivorLeft()
+        {
+            EmitClickFeedback();
+            SurvivorRotateDeltaRequested?.Invoke(35f);
+        }
+
+        private void HandleRotateSurvivorRight()
+        {
+            EmitClickFeedback();
+            SurvivorRotateDeltaRequested?.Invoke(-35f);
+        }
+
+        private void HandleToggleLoadoutZoom()
+        {
+            EmitClickFeedback();
+            _loadoutModZoomActive = !_loadoutModZoomActive;
+            if (_loadoutZoomToggleBtn != null)
+            {
+                _loadoutZoomToggleBtn.text = _loadoutModZoomActive ? "TOTALE" : "WAFFEN-FOKUS";
+                _loadoutZoomToggleBtn.EnableInClassList("stage-focus-pill-active", _loadoutModZoomActive);
+            }
+            LoadoutModFocusToggled?.Invoke(_loadoutModZoomActive);
+        }
+
+        private void OnSurvivorStagePointerDown(PointerDownEvent evt)
+        {
+            if (evt.button != 0 || _paperdollOpenWindow == null) return;
+            _isDraggingSurvivor = true;
+            _lastSurvivorDragX = evt.position.x;
+            _paperdollOpenWindow.CapturePointer(evt.pointerId);
+        }
+
+        private void OnSurvivorStagePointerMove(PointerMoveEvent evt)
+        {
+            if (!_isDraggingSurvivor) return;
+            float dx = evt.position.x - _lastSurvivorDragX;
+            _lastSurvivorDragX = evt.position.x;
+            if (Mathf.Abs(dx) > 0.25f)
+            {
+                SurvivorRotateDeltaRequested?.Invoke(-dx * 0.55f);
+            }
+        }
+
+        private void OnSurvivorStagePointerUp(PointerUpEvent evt)
+        {
+            if (!_isDraggingSurvivor) return;
+            _isDraggingSurvivor = false;
+            if (_paperdollOpenWindow != null && _paperdollOpenWindow.HasPointerCapture(evt.pointerId))
+            {
+                _paperdollOpenWindow.ReleasePointer(evt.pointerId);
+            }
+        }
+
+        private void OnSurvivorStagePointerCaptureOut(PointerCaptureOutEvent evt)
+        {
+            _isDraggingSurvivor = false;
         }
 
         private void HandleCrewResupply()

@@ -438,6 +438,7 @@ namespace ZSE.Game.Runtime
             }
 
             _sectorPinsLayer.Clear();
+            _sectorPinButtonsById.Clear();
             bool vehicleUnlocked = IsVehicleCurrentlyUnlocked();
             for (int i = 0; i < catalog.Sectors.Count; i++)
             {
@@ -509,6 +510,7 @@ namespace ZSE.Game.Runtime
                 pinButton.Add(nodeDot);
                 pinButton.Add(card);
                 _sectorPinsLayer.Add(pinButton);
+                _sectorPinButtonsById[sector.SectorId] = pinButton;
             }
         }
 

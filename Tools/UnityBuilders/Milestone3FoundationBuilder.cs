@@ -22,6 +22,8 @@ public static class Milestone3FoundationBuilder
     private const string MatRoot = "Assets/_Project/Art/Materials";
     private const string EnvModelRoot = "Assets/_Project/Art/Models/Environment";
     private const string CharModelRoot = "Assets/_Project/Art/Models/CharactersAndWeapons";
+    private const string V3VehicleModelRoot = "Assets/_Project/Art/Models/Environment/V3/Vehicles";
+    private const string V3InteriorPropRoot = "Assets/_Project/Art/Models/Architecture/InteriorProps";
     private const string HubVolumeProfilePath = "Assets/_Project/Settings/HubBunkerVolumeProfile.asset";
     private const string PanelSettingsPath = "Assets/_Project/UI/PanelSettings/ZsePanelSettings.asset";
     private const string HubBunkerUxmlPath = "Assets/_Project/UI/Hub/HubBunkerScreen.uxml";
@@ -32,6 +34,7 @@ public static class Milestone3FoundationBuilder
 
         ConfigureUiTextureImporters();
         ConfigureBunkerPbrTextureImporters();
+        ConfigureHub20DiegeticTextureImporters();
 
         Dictionary<string, Material> mats = LoadAndCreateBunkerMaterials();
         VolumeProfile hubProfile = CreateOrUpdateHubVolumeProfile();
@@ -43,11 +46,11 @@ public static class Milestone3FoundationBuilder
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        return "Milestone3FoundationBuilder Phase 2 OK: UI & Bunker PBR textures imported, 5 bunker materials + ZseGameApp.prefab + Hub_Bunker.unity built, BuildSettings configured (0:Hub_Bunker, 1:Map01_Lindenstrasse, 2:Map02_Altstadt).";
+        return "Milestone3FoundationBuilder Hub-Bunker 2.0 OK: Diegetic textures + 13 Hub 2.0 materials + modular Bunker 04 + v3 props + SUV Garage + URP Forward+ lighting + 9+4 camera poses built.";
     }
 
     // =========================================================================
-    // PHASE 2: TEXTURE IMPORTS, BUNKER MATERIALS, ZSEGAMEAPP PREFAB & HUB SCENE
+    // TEXTURE IMPORTERS & MATERIALS
     // =========================================================================
 
     private static void ConfigureUiTextureImporters()
@@ -62,18 +65,22 @@ public static class Milestone3FoundationBuilder
 
             string fileName = Path.GetFileNameWithoutExtension(path);
             bool isSectorMap = string.Equals(fileName, "T_SectorMap_Suburb", StringComparison.OrdinalIgnoreCase);
-            bool isEmblem = string.Equals(fileName, "T_UI_ZseEmblem", StringComparison.OrdinalIgnoreCase);
+            bool isTitleLogo = string.Equals(fileName, "T_UI_ZseTitleLogo", StringComparison.OrdinalIgnoreCase);
+            bool isEmblem = string.Equals(fileName, "T_UI_ZseEmblem", StringComparison.OrdinalIgnoreCase) || isTitleLogo;
             bool dirty = false;
 
             if (importer.textureType != TextureImporterType.Default) { importer.textureType = TextureImporterType.Default; dirty = true; }
             if (!importer.sRGBTexture) { importer.sRGBTexture = true; dirty = true; }
-            if (importer.mipmapEnabled) { importer.mipmapEnabled = false; dirty = true; }
+            // Enable mipmaps on T_SectorMap_Suburb & Trader portraits so 3D diorama surfaces render crisp without aliasing!
+            bool wantMipmaps = isSectorMap || fileName.StartsWith("T_UI_Trader_", StringComparison.OrdinalIgnoreCase);
+            if (importer.mipmapEnabled != wantMipmaps) { importer.mipmapEnabled = wantMipmaps; dirty = true; }
+            if (wantMipmaps && importer.anisoLevel != 8) { importer.anisoLevel = 8; dirty = true; }
             if (importer.wrapMode != TextureWrapMode.Clamp) { importer.wrapMode = TextureWrapMode.Clamp; dirty = true; }
             if (importer.filterMode != FilterMode.Bilinear) { importer.filterMode = FilterMode.Bilinear; dirty = true; }
             if (importer.npotScale != TextureImporterNPOTScale.None) { importer.npotScale = TextureImporterNPOTScale.None; dirty = true; }
-            if (importer.textureCompression != TextureImporterCompression.Uncompressed) { importer.textureCompression = TextureImporterCompression.Uncompressed; dirty = true; }
 
-            int targetMax = isSectorMap ? 2048 : 1024;
+            bool isIcon = fileName.StartsWith("T_UI_Icon_", StringComparison.OrdinalIgnoreCase);
+            int targetMax = (isSectorMap || isTitleLogo) ? 2048 : (isIcon ? 512 : 1024);
             if (importer.maxTextureSize < targetMax) { importer.maxTextureSize = targetMax; dirty = true; }
 
             if (isEmblem && !importer.alphaIsTransparency)
@@ -98,6 +105,7 @@ public static class Milestone3FoundationBuilder
             string path = AssetDatabase.GUIDToAssetPath(guid);
             string fileName = Path.GetFileNameWithoutExtension(path);
             if (!fileName.StartsWith("T_Bunker", StringComparison.OrdinalIgnoreCase)) continue;
+            if (fileName.StartsWith("T_Bunker_", StringComparison.OrdinalIgnoreCase)) continue; // handled by diegetic configurator
 
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null) continue;
@@ -118,7 +126,8 @@ public static class Milestone3FoundationBuilder
             {
                 if (importer.textureType != TextureImporterType.Default) { importer.textureType = TextureImporterType.Default; dirty = true; }
                 if (importer.sRGBTexture) { importer.sRGBTexture = false; dirty = true; }
-                if (importer.textureCompression != TextureImporterCompression.Uncompressed) { importer.textureCompression = TextureImporterCompression.Uncompressed; dirty = true; }
+                if (importer.textureCompression != TextureImporterCompression.Compressed) { importer.textureCompression = TextureImporterCompression.Compressed; dirty = true; }
+                if (importer.maxTextureSize > 1024) { importer.maxTextureSize = 1024; dirty = true; }
                 if (importer.wrapMode != desiredWrap) { importer.wrapMode = desiredWrap; dirty = true; }
             }
             else
@@ -136,12 +145,43 @@ public static class Milestone3FoundationBuilder
         }
     }
 
+    private static void ConfigureHub20DiegeticTextureImporters()
+    {
+        string[] diegetic =
+        {
+            "T_Bunker_RadioDial",
+            "T_Bunker_WorkbenchBlueprint",
+            "T_Bunker_DossierBoard",
+            "T_Bunker_MedMonitor",
+        };
+
+        for (int i = 0; i < diegetic.Length; i++)
+        {
+            string path = $"{TexRoot}/{diegetic[i]}.png";
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null) continue;
+
+            int maxRes = string.Equals(diegetic[i], "T_Bunker_MedMonitor", StringComparison.OrdinalIgnoreCase) ? 512 : 1024;
+            bool dirty = false;
+            if (importer.textureType != TextureImporterType.Default) { importer.textureType = TextureImporterType.Default; dirty = true; }
+            if (!importer.sRGBTexture) { importer.sRGBTexture = true; dirty = true; }
+            if (!importer.mipmapEnabled) { importer.mipmapEnabled = true; dirty = true; }
+            if (importer.wrapMode != TextureWrapMode.Clamp) { importer.wrapMode = TextureWrapMode.Clamp; dirty = true; }
+            if (importer.anisoLevel != 8) { importer.anisoLevel = 8; dirty = true; }
+            if (importer.textureCompression != TextureImporterCompression.Compressed) { importer.textureCompression = TextureImporterCompression.Compressed; dirty = true; }
+            if (importer.maxTextureSize != maxRes) { importer.maxTextureSize = maxRes; dirty = true; }
+            if (dirty)
+            {
+                importer.SaveAndReimport();
+            }
+        }
+    }
+
     private static Dictionary<string, Material> LoadAndCreateBunkerMaterials()
     {
         EnsureFolder(MatRoot);
         var dict = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
 
-        // Load all existing Sprint-2 materials first
         string[] matGuids = AssetDatabase.FindAssets("t:Material", new[] { MatRoot });
         foreach (string guid in matGuids)
         {
@@ -156,29 +196,93 @@ public static class Milestone3FoundationBuilder
         Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
         if (urpLit == null) throw new Exception("URP Lit shader not found.");
 
-        // 5 new Bunker URP Lit materials locked to ZseArtPalette (calibrated for moody underground bunker contrast)
+        // Core Bunker PBR Materials
         dict["Mat_BunkerConcrete"] = BuildTexturedLit(
             "Mat_BunkerConcrete", urpLit, "T_BunkerConcrete",
-            new Color(0.76f, 0.77f, 0.78f, 1f), metallic: 0.0f, smoothness: 0.24f, bumpScale: 1.15f, Vector2.one);
+            new Color(0.82f, 0.83f, 0.84f, 1f), metallic: 0.0f, smoothness: 0.24f, bumpScale: 1.05f, Vector2.one);
 
         dict["Mat_BunkerFloorGrime"] = BuildTexturedLit(
             "Mat_BunkerFloorGrime", urpLit, "T_BunkerFloorGrime",
-            new Color(0.84f, 0.85f, 0.86f, 1f), metallic: 0.0f, smoothness: 0.38f, bumpScale: 1.00f, Vector2.one);
+            new Color(0.86f, 0.87f, 0.88f, 1f), metallic: 0.0f, smoothness: 0.42f, bumpScale: 0.95f, Vector2.one);
 
         dict["Mat_BunkerSteelDoor"] = BuildTexturedLit(
             "Mat_BunkerSteelDoor", urpLit, "T_BunkerSteelDoor",
-            new Color(0.95f, 0.96f, 0.98f, 1f), metallic: 0.72f, smoothness: 0.54f, bumpScale: 1.05f, Vector2.one);
+            new Color(0.95f, 0.96f, 0.98f, 1f), metallic: 0.70f, smoothness: 0.52f, bumpScale: 1.05f, Vector2.one);
 
         dict["Mat_BunkerWorkbench"] = BuildTexturedLit(
             "Mat_BunkerWorkbench", urpLit, "T_BunkerWorkbench",
-            new Color(0.92f, 0.88f, 0.84f, 1f), metallic: 0.12f, smoothness: 0.36f, bumpScale: 1.00f, Vector2.one);
+            new Color(0.94f, 0.90f, 0.86f, 1f), metallic: 0.10f, smoothness: 0.36f, bumpScale: 0.95f, Vector2.one);
 
         dict["Mat_BunkerLampEmissive"] = BuildEmissiveLit(
             "Mat_BunkerLampEmissive", urpLit,
             ZseArtPalette.StreetLampWarm,
-            ZseArtPalette.StreetLampWarm * 3.0f,
+            ZseArtPalette.StreetLampWarm * 2.8f,
             metallic: 0.0f,
             smoothness: 0.50f);
+
+        // Hub-Bunker 2.0 Diegetic Surface Materials
+        dict["Mat_Hub_TacticalMapTable"] = BuildDiegeticTextureMat(
+            "Mat_Hub_TacticalMapTable", urpLit, LoadUiTex("T_SectorMap_Suburb"),
+            Color.white, smoothness: 0.44f, emissionMultiplier: 0.24f);
+
+        dict["Mat_Hub_RadioDial"] = BuildDiegeticTextureMat(
+            "Mat_Hub_RadioDial", urpLit, LoadTex("T_Bunker_RadioDial"),
+            Color.white, smoothness: 0.52f, emissionMultiplier: 0.95f);
+
+        dict["Mat_Hub_WorkbenchBlueprint"] = BuildDiegeticTextureMat(
+            "Mat_Hub_WorkbenchBlueprint", urpLit, LoadTex("T_Bunker_WorkbenchBlueprint"),
+            new Color(0.96f, 0.96f, 0.96f, 1f), smoothness: 0.16f, emissionMultiplier: 0.04f);
+
+        dict["Mat_Hub_DossierBoard"] = BuildDiegeticTextureMat(
+            "Mat_Hub_DossierBoard", urpLit, LoadTex("T_Bunker_DossierBoard"),
+            new Color(0.95f, 0.94f, 0.92f, 1f), smoothness: 0.15f, emissionMultiplier: 0.03f);
+
+        dict["Mat_Hub_MedMonitor"] = BuildDiegeticTextureMat(
+            "Mat_Hub_MedMonitor", urpLit, LoadTex("T_Bunker_MedMonitor"),
+            Color.white, smoothness: 0.60f, emissionMultiplier: 1.05f);
+
+        dict["Mat_Hub_TraderMedic"] = BuildDiegeticTextureMat(
+            "Mat_Hub_TraderMedic", urpLit, LoadUiTex("T_UI_Trader_Medic"),
+            Color.white, smoothness: 0.26f, emissionMultiplier: 0.10f);
+
+        dict["Mat_Hub_TraderTech"] = BuildDiegeticTextureMat(
+            "Mat_Hub_TraderTech", urpLit, LoadUiTex("T_UI_Trader_Tech"),
+            Color.white, smoothness: 0.26f, emissionMultiplier: 0.10f);
+
+        dict["Mat_Hub_TraderQuartermaster"] = BuildDiegeticTextureMat(
+            "Mat_Hub_TraderQuartermaster", urpLit, LoadUiTex("T_UI_Trader_Quartermaster"),
+            Color.white, smoothness: 0.26f, emissionMultiplier: 0.10f);
+
+        // Hub 2.0 Dynamic Status Lamp & Vehicle Headlight Materials
+        dict["Mat_Hub_StatusLampIdle"] = BuildEmissiveLit(
+            "Mat_Hub_StatusLampIdle", urpLit,
+            new Color(0.18f, 0.21f, 0.24f, 1f),
+            new Color(0.05f, 0.07f, 0.09f, 1f),
+            metallic: 0.25f, smoothness: 0.55f);
+
+        dict["Mat_Hub_StatusLampAmber"] = BuildEmissiveLit(
+            "Mat_Hub_StatusLampAmber", urpLit,
+            ZseArtPalette.QuarantineAmber,
+            ZseArtPalette.QuarantineAmber * 3.2f,
+            metallic: 0.0f, smoothness: 0.65f);
+
+        dict["Mat_Hub_StatusLampGreen"] = BuildEmissiveLit(
+            "Mat_Hub_StatusLampGreen", urpLit,
+            new Color(0.32f, 0.82f, 0.44f, 1f),
+            new Color(0.32f, 0.88f, 0.46f, 1f) * 3.0f,
+            metallic: 0.0f, smoothness: 0.65f);
+
+        dict["Mat_Hub_StatusLampRed"] = BuildEmissiveLit(
+            "Mat_Hub_StatusLampRed", urpLit,
+            ZseArtPalette.MedicalInfectionRed,
+            ZseArtPalette.MedicalInfectionRed * 3.4f,
+            metallic: 0.0f, smoothness: 0.65f);
+
+        dict["Mat_Hub_HeadlightWarm"] = BuildEmissiveLit(
+            "Mat_Hub_HeadlightWarm", urpLit,
+            new Color(1.0f, 0.94f, 0.82f, 1f),
+            new Color(1.0f, 0.90f, 0.72f, 1f) * 3.6f,
+            metallic: 0.0f, smoothness: 0.80f);
 
         AssetDatabase.SaveAssets();
         return dict;
@@ -204,16 +308,16 @@ public static class Milestone3FoundationBuilder
         bloom.threshold.overrideState = true;
         bloom.threshold.value = 1.05f;
         bloom.intensity.overrideState = true;
-        bloom.intensity.value = 0.36f;
+        bloom.intensity.value = 0.34f;
         bloom.scatter.overrideState = true;
-        bloom.scatter.value = 0.68f;
+        bloom.scatter.value = 0.66f;
 
         ColorAdjustments colorAdj = GetOrAddOverride<ColorAdjustments>(profile);
         colorAdj.active = true;
         colorAdj.postExposure.overrideState = true;
-        colorAdj.postExposure.value = -0.05f;
+        colorAdj.postExposure.value = 0.14f;
         colorAdj.contrast.overrideState = true;
-        colorAdj.contrast.value = 14f;
+        colorAdj.contrast.value = 10f;
         colorAdj.saturation.overrideState = true;
         colorAdj.saturation.value = 6f;
 
@@ -222,25 +326,26 @@ public static class Milestone3FoundationBuilder
         vig.color.overrideState = true;
         vig.color.value = ZseArtPalette.CoolShadowBase;
         vig.intensity.overrideState = true;
-        vig.intensity.value = 0.30f;
+        vig.intensity.value = 0.24f;
         vig.smoothness.overrideState = true;
-        vig.smoothness.value = 0.48f;
+        vig.smoothness.value = 0.50f;
 
+        // Soft-Light balanced cool shadows (never dark RGB like 0.09 which crushes concrete interiors to black!)
         SplitToning split = GetOrAddOverride<SplitToning>(profile);
         split.active = true;
         split.shadows.overrideState = true;
-        split.shadows.value = ZseArtPalette.CoolShadowBase;
+        split.shadows.value = new Color(0.45f, 0.49f, 0.55f, 1f);
         split.highlights.overrideState = true;
-        split.highlights.value = ZseArtPalette.AutumnSunWarm;
+        split.highlights.value = new Color(0.62f, 0.57f, 0.50f, 1f);
         split.balance.overrideState = true;
-        split.balance.value = -8f;
+        split.balance.value = -4f;
 
         FilmGrain grain = GetOrAddOverride<FilmGrain>(profile);
         grain.active = true;
         grain.type.overrideState = true;
         grain.type.value = FilmGrainLookup.Thin1;
         grain.intensity.overrideState = true;
-        grain.intensity.value = 0.10f;
+        grain.intensity.value = 0.08f;
 
         EditorUtility.SetDirty(profile);
         AssetDatabase.SaveAssets();
@@ -256,9 +361,14 @@ public static class Milestone3FoundationBuilder
         {
             ZseGameApp app = go.AddComponent<ZseGameApp>();
             var so = new SerializedObject(app);
-            so.FindProperty("_itemsAndLoadoutsJson").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Data/items_and_loadouts.json");
-            so.FindProperty("_infectionConfigJson").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Data/infection.json");
-            so.FindProperty("_sectorCatalogJson").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Data/sectors.json");
+            SetObjProp(so, "_itemsAndLoadoutsJson", AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Data/items_and_loadouts.json"));
+            SetObjProp(so, "_infectionConfigJson", AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Data/infection.json"));
+            SetObjProp(so, "_sectorCatalogJson", AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Data/sectors.json"));
+            SetObjProp(so, "_tradersConfigJson", AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Data/traders.json"));
+            SetObjProp(so, "_bunkerAndCraftingConfigJson", AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Data/bunker_and_crafting.json"));
+            SetObjProp(so, "_crewAndSkillsConfigJson", AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Data/crew_and_skills.json"));
+            SetObjProp(so, "_weaponsConfigJson", AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Data/weapons.json"));
+            SetObjProp(so, "_coopRaidConfigJson", AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/_Project/Data/coop_raid.json"));
             so.FindProperty("_hubSceneName").stringValue = ZseGameApp.DefaultHubSceneName;
             so.ApplyModifiedPropertiesWithoutUndo();
 
@@ -272,32 +382,36 @@ public static class Milestone3FoundationBuilder
         AssetDatabase.SaveAssets();
     }
 
+    // =========================================================================
+    // HUB_BUNKER 2.0 SCENE CONSTRUCTION
+    // =========================================================================
+
     private static void BuildHubBunkerScene(Dictionary<string, Material> mats, VolumeProfile hubProfile)
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-        // Interior moody atmospheric RenderSettings (deep underground concrete shelter with cool/warm trilight bounce)
+        // Balanced cool-slate underground trilight bounce so concrete details stay richly legible in every alcove
         RenderSettings.skybox = null;
         RenderSettings.ambientMode = AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(0.13f, 0.16f, 0.21f, 1f);
-        RenderSettings.ambientEquatorColor = new Color(0.10f, 0.11f, 0.13f, 1f);
-        RenderSettings.ambientGroundColor = new Color(0.09f, 0.09f, 0.10f, 1f);
+        RenderSettings.ambientSkyColor = new Color(0.18f, 0.22f, 0.28f, 1f);
+        RenderSettings.ambientEquatorColor = new Color(0.14f, 0.15f, 0.18f, 1f);
+        RenderSettings.ambientGroundColor = new Color(0.11f, 0.12f, 0.14f, 1f);
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogColor = ZseArtPalette.CoolShadowBase;
-        RenderSettings.fogDensity = 0.018f;
+        RenderSettings.fogColor = new Color(0.08f, 0.11f, 0.14f, 1f);
+        RenderSettings.fogDensity = 0.012f;
 
         // 1. Main Camera with URP Post-Processing + SMAA
         var camGo = new GameObject("Main Camera");
         camGo.tag = "MainCamera";
-        camGo.transform.position = new Vector3(-0.85f, 1.54f, -4.35f);
-        camGo.transform.LookAt(new Vector3(-0.55f, 1.20f, 0.35f));
+        camGo.transform.position = new Vector3(-1.85f, 1.66f, -4.55f);
+        camGo.transform.LookAt(new Vector3(0.45f, 1.24f, 0.95f));
 
         Camera hubCam = camGo.AddComponent<Camera>();
         hubCam.clearFlags = CameraClearFlags.SolidColor;
         hubCam.backgroundColor = ZseArtPalette.CoolShadowBase;
         hubCam.fieldOfView = 46f;
-        hubCam.nearClipPlane = 0.1f;
+        hubCam.nearClipPlane = 0.08f;
         hubCam.farClipPlane = 60f;
         camGo.AddComponent<AudioListener>();
 
@@ -313,7 +427,7 @@ public static class Milestone3FoundationBuilder
         vol.priority = 1f;
         vol.sharedProfile = hubProfile;
 
-        // 3. 3D Civil Defense Bunker Diorama (ZERO raid map, ZERO zombies, ZERO NavMesh!)
+        // 3. Modular 3D Civil-Defense Bunker 04 (ZERO raid entities, ZERO zombies, ZERO NavMesh!)
         var envRoot = new GameObject("BunkerDiorama");
         GameObject bunkerFbx = AssetDatabase.LoadAssetAtPath<GameObject>(EnvModelRoot + "/Env_HubBunker.fbx");
         if (bunkerFbx == null) throw new Exception("Missing Env_HubBunker.fbx!");
@@ -323,13 +437,49 @@ public static class Milestone3FoundationBuilder
         bunkerInst.transform.rotation = Quaternion.identity;
         RemapMaterials(bunkerInst, mats);
 
-        // 4. Rigged Unity-Humanoid 5-Layer Survivor Hero (native +Z forward -> Y=166 deg faces -Z camera cleanly!)
+        // 3b. High-Quality v3 Props & Zivilschutz Garage SUV!
+        var propsRoot = new GameObject("BunkerV3Props");
+        propsRoot.transform.SetParent(envRoot.transform, false);
+
+        // Zivilschutz Expedition SUV inside North-East Garage Bay (matches Anchor_Garage_Vehicle + Mod_Garage_VehicleKit!)
+        GameObject garageSuv = InstantiateModelProp(
+            V3VehicleModelRoot + "/Prop_Veh_SUV_V3.fbx",
+            "GarageVehicle_SUV_V3",
+            propsRoot.transform,
+            new Vector3(2.95f, 0.0f, 7.28f),
+            Quaternion.Euler(0f, 192f, 0f),
+            mats,
+            carPaintOverride: mats.TryGetValue("Mat_CarBodyOlive", out Material olivePaint) ? olivePaint : null);
+
+        // Crew Quarters v3 Furnishings (South-West Wing)
+        InstantiateModelProp(V3InteriorPropRoot + "/Prop_Bed_V3.fbx", "CrewProp_CotWest", propsRoot.transform,
+            new Vector3(-4.58f, 0.0f, -3.70f), Quaternion.Euler(0f, 90f, 0f), mats);
+        InstantiateModelProp(V3InteriorPropRoot + "/Prop_KitchenCounter_V3.fbx", "CrewProp_KitchenCounter", propsRoot.transform,
+            new Vector3(-1.95f, 0.0f, -5.22f), Quaternion.Euler(0f, 0f, 0f), mats);
+        InstantiateModelProp(V3InteriorPropRoot + "/Prop_SofaTable_V3.fbx", "CrewProp_Sofa", propsRoot.transform,
+            new Vector3(-2.15f, 0.0f, -3.55f), Quaternion.Euler(0f, -72f, 0f), mats);
+
+        // Armory & Personal Dossier v3 Props (Armory Lockers flush along East-North wall so Garage Bay sightline is 100% open!)
+        InstantiateModelProp(V3InteriorPropRoot + "/Prop_LockerUnit_V3.fbx", "ArmoryProp_Lockers", propsRoot.transform,
+            new Vector3(5.05f, 0.0f, 2.85f), Quaternion.Euler(0f, -90f, 0f), mats);
+        InstantiateModelProp(V3InteriorPropRoot + "/Prop_FilingCabinet_V3.fbx", "DossierProp_FilingCabinet", propsRoot.transform,
+            new Vector3(-2.12f, 0.0f, 2.28f), Quaternion.Euler(0f, 148f, 0f), mats);
+
+        // Atmospheric Supply Crates & Pallets (South & Garage Bay)
+        InstantiateModelProp(V3InteriorPropRoot + "/Prop_PalletStack_V3.fbx", "BunkerProp_PalletSouth", propsRoot.transform,
+            new Vector3(0.55f, 0.0f, -5.05f), Quaternion.Euler(0f, 6f, 0f), mats);
+        InstantiateModelProp(V3InteriorPropRoot + "/Prop_CardboardBoxes_V3.fbx", "BunkerProp_BoxesSouth", propsRoot.transform,
+            new Vector3(1.85f, 0.0f, -5.08f), Quaternion.Euler(0f, -14f, 0f), mats);
+        InstantiateModelProp(V3InteriorPropRoot + "/Prop_PalletStack_V3.fbx", "GarageProp_PalletBack", propsRoot.transform,
+            new Vector3(4.55f, 0.0f, 9.45f), Quaternion.Euler(0f, 84f, 0f), mats);
+
+        // 4. Rigged Unity-Humanoid 5-Layer Survivor Hero ("Viktor")
         GameObject survivorFbx = AssetDatabase.LoadAssetAtPath<GameObject>(CharModelRoot + "/Char_Survivor_Hub.fbx");
         if (survivorFbx == null) throw new Exception("Missing Char_Survivor_Hub.fbx!");
         GameObject survivorInst = (GameObject)PrefabUtility.InstantiatePrefab(survivorFbx, envRoot.transform);
         survivorInst.name = "HubSurvivorHero";
-        survivorInst.transform.position = new Vector3(0.0f, 0.0f, 0.0f);
-        survivorInst.transform.rotation = Quaternion.Euler(0f, 158f, 0f);
+        survivorInst.transform.position = new Vector3(0.0f, 0.0f, 0.25f);
+        survivorInst.transform.rotation = Quaternion.Euler(0f, 162f, 0f);
         RemapMaterials(survivorInst, mats);
 
         var survivorAppearance = survivorInst.GetComponent<SurvivorAppearanceRig>() ?? survivorInst.AddComponent<SurvivorAppearanceRig>();
@@ -343,82 +493,175 @@ public static class Milestone3FoundationBuilder
         }
         survivorAppearance.AutoResolveReferencesIfNeeded();
 
-        // 5. URP Forward+ Multi-Light Rig (cinematic warm/cool Tarkov-bunker separation, zero clipped highlights)
+        // 5. Local Reflection Probe + Subtle Atmospheric Dust Motes
+        var probeGo = new GameObject("BunkerReflectionProbe");
+        probeGo.transform.SetParent(envRoot.transform, false);
+        probeGo.transform.position = new Vector3(0.0f, 1.95f, 0.65f);
+        ReflectionProbe probe = probeGo.AddComponent<ReflectionProbe>();
+        probe.mode = ReflectionProbeMode.Realtime;
+        probe.refreshMode = ReflectionProbeRefreshMode.OnAwake;
+        probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.AllFacesAtOnce;
+        probe.resolution = 256;
+        probe.size = new Vector3(13.5f, 4.8f, 17.5f);
+        probe.boxProjection = true;
+        probe.intensity = 0.85f;
+
+        CreateBunkerDustMotes(envRoot.transform, mats["Mat_BunkerLampEmissive"]);
+
+        // 6. URP Forward+ Multi-Station Lighting Rig (3 Shadow-Casting Key Spots + Localized Station Practicals)
         var lightsRoot = new GameObject("BunkerLighting");
 
+        // 6a. Central Hero Key Spot + Front Fill + Dramatic Cool Rim (Viktor Loadout, Character Portrait & MainMenu)
         Light ceilingKey = CreateSpotLight(
             "Light_CeilingKey",
             lightsRoot.transform,
-            new Vector3(0.32f, 2.95f, -0.95f),
-            Quaternion.LookRotation((new Vector3(0.0f, 0.95f, 0.0f) - new Vector3(0.32f, 2.95f, -0.95f)).normalized, Vector3.up),
-            new Color(1.0f, 0.90f, 0.77f, 1f),
-            intensity: 13.5f,
-            range: 9.0f,
+            new Vector3(0.45f, 3.22f, -0.78f),
+            Quaternion.LookRotation((new Vector3(0.0f, 1.05f, 0.25f) - new Vector3(0.45f, 3.22f, -0.78f)).normalized, Vector3.up),
+            new Color(1.0f, 0.91f, 0.78f, 1f),
+            intensity: 15.5f,
+            range: 9.5f,
             spotAngle: 64f,
             castShadows: true);
         ceilingKey.innerSpotAngle = 28f;
-        ceilingKey.shadowStrength = 0.78f;
+        ceilingKey.shadowStrength = 0.72f;
 
         CreatePointLight(
             "Light_SurvivorFillFront",
             lightsRoot.transform,
-            new Vector3(0.82f, 1.65f, -1.78f),
-            new Color(0.96f, 0.93f, 0.90f, 1f),
-            intensity: 2.4f,
-            range: 5.8f);
-
-        CreatePointLight(
-            "Light_SurvivorLowerFill",
-            lightsRoot.transform,
-            new Vector3(-0.68f, 0.68f, -1.65f),
-            new Color(0.80f, 0.87f, 0.96f, 1f),
-            intensity: 4.4f,
-            range: 4.5f);
-
-        Light workbenchAmber = CreatePointLight(
-            "Light_WorkbenchAmber",
-            lightsRoot.transform,
-            new Vector3(2.45f, 1.65f, 1.05f),
-            ZseArtPalette.StreetLampWarm,
-            intensity: 10.5f,
+            new Vector3(0.95f, 1.68f, -1.55f),
+            new Color(0.97f, 0.93f, 0.88f, 1f),
+            intensity: 3.4f,
             range: 6.2f);
 
         Light coolRimBack = CreatePointLight(
             "Light_CoolSlateRim",
             lightsRoot.transform,
-            new Vector3(-0.55f, 2.25f, 2.25f),
-            ZseArtPalette.NightMoonKey,
-            intensity: 6.5f,
-            range: 6.5f);
+            new Vector3(-0.95f, 2.15f, 1.85f),
+            new Color(0.62f, 0.76f, 0.96f, 1f),
+            intensity: 7.5f,
+            range: 6.8f);
 
-        CreatePointLight(
-            "Light_BlastDoorAmber",
+        // 6b. Tactical Map Table Drafting Spot (casts crisp shadows from 3D pins onto T_SectorMap_Suburb!)
+        Light mapTableSpot = CreateSpotLight(
+            "Light_MapTableDraftingSpot",
             lightsRoot.transform,
-            new Vector3(-2.05f, 2.52f, 3.35f),
-            ZseArtPalette.QuarantineAmber,
-            intensity: 4.5f,
-            range: 4.8f);
+            new Vector3(-3.45f, 2.02f, -0.82f),
+            Quaternion.LookRotation((new Vector3(-3.68f, 0.90f, -0.80f) - new Vector3(-3.45f, 2.02f, -0.82f)).normalized, Vector3.up),
+            new Color(1.0f, 0.90f, 0.74f, 1f),
+            intensity: 12.5f,
+            range: 5.2f,
+            spotAngle: 78f,
+            castShadows: true);
+        mapTableSpot.innerSpotAngle = 42f;
+        mapTableSpot.shadowStrength = 0.65f;
 
+        // 6c. Gunsmith Workbench Gooseneck Spot (warm studio spotlight over WP_*_Hero weapon on rubber mat!)
+        Light workbenchSpot = CreateSpotLight(
+            "Light_WorkbenchAmber",
+            lightsRoot.transform,
+            new Vector3(4.12f, 2.08f, -0.10f),
+            Quaternion.LookRotation((new Vector3(4.90f, 0.98f, -0.20f) - new Vector3(4.12f, 2.08f, -0.10f)).normalized, Vector3.up),
+            ZseArtPalette.StreetLampWarm,
+            intensity: 15.5f,
+            range: 6.0f,
+            spotAngle: 68f,
+            castShadows: true);
+        workbenchSpot.innerSpotAngle = 32f;
+        workbenchSpot.shadowStrength = 0.68f;
+
+        // 6d. Medbay Clinical & Quarantine Infection Light
         Light medbayRed = CreatePointLight(
             "Light_MedbayRedAccent",
             lightsRoot.transform,
-            new Vector3(-2.85f, 1.82f, -0.15f),
+            new Vector3(-4.15f, 2.05f, 2.05f),
             ZseArtPalette.MedicalInfectionRed,
-            intensity: 4.2f,
-            range: 4.4f);
+            intensity: 4.0f,
+            range: 5.2f);
 
         CreatePointLight(
-            "Light_MapTableLamp",
+            "Light_MedbayClinicalFill",
             lightsRoot.transform,
-            new Vector3(-2.05f, 1.72f, -1.50f),
-            ZseArtPalette.StreetLampWarm,
-            intensity: 5.0f,
-            range: 4.4f);
+            new Vector3(-3.95f, 2.65f, 2.25f),
+            new Color(0.84f, 0.92f, 0.98f, 1f),
+            intensity: 4.5f,
+            range: 5.0f);
 
-        // 6. Persistent ZseGameApp prefab instance
+        // 6e. North-East Garage Bay Industrial Flood + Zivilschutz SUV Warm Headlights
+        Light garageBayLight = CreatePointLight(
+            "Light_GarageBayFlood",
+            lightsRoot.transform,
+            new Vector3(2.95f, 2.95f, 6.45f),
+            new Color(1.0f, 0.92f, 0.78f, 1f),
+            intensity: 14.0f,
+            range: 8.5f);
+
+        Light garageVehHeadlight = CreateSpotLight(
+            "Light_GarageVehicleHeadlight",
+            lightsRoot.transform,
+            new Vector3(2.50f, 0.92f, 5.10f),
+            Quaternion.Euler(8f, 192f, 0f),
+            new Color(1.0f, 0.90f, 0.68f, 1f),
+            intensity: 11.0f,
+            range: 7.5f,
+            spotAngle: 58f,
+            castShadows: false);
+
+        // 6f. South-East Shortwave Radio & Trader Station (Dynamic Trader Mood Accent + Warm Board Lamp)
+        Light radioAccent = CreatePointLight(
+            "Light_RadioTraderAccent",
+            lightsRoot.transform,
+            new Vector3(3.68f, 1.48f, -3.52f),
+            new Color(0.38f, 0.80f, 0.54f, 1f),
+            intensity: 5.5f,
+            range: 4.6f);
+
+        CreatePointLight(
+            "Light_RadioBoardWarm",
+            lightsRoot.transform,
+            new Vector3(3.85f, 2.15f, -3.72f),
+            ZseArtPalette.StreetLampWarm,
+            intensity: 5.2f,
+            range: 4.8f);
+
+        // 6g. South-West Crew Quarters Warm Mess Light + Undersupply Warning Light
+        Light crewWarm = CreatePointLight(
+            "Light_CrewQuartersWarm",
+            lightsRoot.transform,
+            new Vector3(-3.35f, 2.38f, -3.75f),
+            new Color(1.0f, 0.86f, 0.66f, 1f),
+            intensity: 7.5f,
+            range: 6.2f);
+
+        Light crewWarn = CreatePointLight(
+            "Light_CrewUndersupplyWarn",
+            lightsRoot.transform,
+            new Vector3(-4.15f, 2.30f, -4.80f),
+            ZseArtPalette.MedicalInfectionRed,
+            intensity: 5.5f,
+            range: 4.8f);
+        crewWarn.enabled = false;
+
+        // 6h. North-West Co-op Blast Door & 4 Readiness Lamps Light
+        Light airlockAccent = CreatePointLight(
+            "Light_BlastDoorAmber",
+            lightsRoot.transform,
+            new Vector3(-3.35f, 2.55f, 3.65f),
+            ZseArtPalette.QuarantineAmber,
+            intensity: 5.5f,
+            range: 5.6f);
+
+        CreatePointLight(
+            "Light_ArmoryAndDossierFill",
+            lightsRoot.transform,
+            new Vector3(0.05f, 2.12f, 2.35f),
+            new Color(0.95f, 0.89f, 0.78f, 1f),
+            intensity: 4.8f,
+            range: 5.4f);
+
+        // 7. Persistent ZseGameApp prefab instance
         InstantiatePrefabAt(ZseGameAppPrefabPath, "ZseGameApp", null, Vector3.zero, Quaternion.identity, Vector3.one);
 
-        // 7. HubBunkerUI (PanelRenderer + HubBunkerUiController + all 11 Nano Banana textures wired!)
+        // 8. HubBunkerUI (PanelRenderer + HubBunkerUiController + ALL 28 UI textures wired!)
         var uiGo = new GameObject("HubBunkerUI");
         PanelRenderer panelRenderer = uiGo.AddComponent<PanelRenderer>();
         panelRenderer.panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
@@ -428,36 +671,95 @@ public static class Milestone3FoundationBuilder
 
         HubBunkerUiController uiController = uiGo.AddComponent<HubBunkerUiController>();
         var uiSo = new SerializedObject(uiController);
-        uiSo.FindProperty("sectorMapTexture").objectReferenceValue = LoadUiTex("T_SectorMap_Suburb");
-        uiSo.FindProperty("zseEmblemTexture").objectReferenceValue = LoadUiTex("T_UI_ZseEmblem");
-        uiSo.FindProperty("traderMedicPortrait").objectReferenceValue = LoadUiTex("T_UI_Trader_Medic");
-        uiSo.FindProperty("traderTechPortrait").objectReferenceValue = LoadUiTex("T_UI_Trader_Tech");
-        uiSo.FindProperty("traderQuartermasterPortrait").objectReferenceValue = LoadUiTex("T_UI_Trader_Quartermaster");
-        uiSo.FindProperty("iconCrowbarTexture").objectReferenceValue = LoadUiTex("T_UI_Icon_Crowbar");
-        uiSo.FindProperty("iconPistolTexture").objectReferenceValue = LoadUiTex("T_UI_Icon_Pistol");
-        uiSo.FindProperty("iconAmmoTexture").objectReferenceValue = LoadUiTex("T_UI_Icon_Ammo");
-        uiSo.FindProperty("iconAntidoteTexture").objectReferenceValue = LoadUiTex("T_UI_Icon_Antidote");
-        uiSo.FindProperty("iconMedkitTexture").objectReferenceValue = LoadUiTex("T_UI_Icon_Medkit");
-        uiSo.FindProperty("iconScrapTexture").objectReferenceValue = LoadUiTex("T_UI_Icon_Scrap");
+        SetObjProp(uiSo, "sectorMapTexture", LoadUiTex("T_SectorMap_Suburb"));
+        SetObjProp(uiSo, "zseEmblemTexture", LoadUiTex("T_UI_ZseEmblem"));
+        SetObjProp(uiSo, "zseTitleLogoTexture", TryLoadUiTex("T_UI_ZseTitleLogo"));
+        SetObjProp(uiSo, "traderMedicPortrait", LoadUiTex("T_UI_Trader_Medic"));
+        SetObjProp(uiSo, "traderTechPortrait", LoadUiTex("T_UI_Trader_Tech"));
+        SetObjProp(uiSo, "traderQuartermasterPortrait", LoadUiTex("T_UI_Trader_Quartermaster"));
+        SetObjProp(uiSo, "iconCrowbarTexture", LoadUiTex("T_UI_Icon_Crowbar"));
+        SetObjProp(uiSo, "iconCombatKnifeTexture", TryLoadUiTex("T_UI_Icon_CombatKnife"));
+        SetObjProp(uiSo, "iconFireAxeTexture", TryLoadUiTex("T_UI_Icon_FireAxe"));
+        SetObjProp(uiSo, "iconPistolTexture", LoadUiTex("T_UI_Icon_Pistol"));
+        SetObjProp(uiSo, "iconSmg9mmTexture", TryLoadUiTex("T_UI_Icon_Smg9mm"));
+        SetObjProp(uiSo, "iconShotgun12gTexture", TryLoadUiTex("T_UI_Icon_Shotgun12g"));
+        SetObjProp(uiSo, "iconCarbine556Texture", TryLoadUiTex("T_UI_Icon_Carbine556"));
+        SetObjProp(uiSo, "iconAmmoTexture", LoadUiTex("T_UI_Icon_Ammo"));
+        SetObjProp(uiSo, "iconAmmo12gTexture", TryLoadUiTex("T_UI_Icon_Ammo12g"));
+        SetObjProp(uiSo, "iconAmmo556Texture", TryLoadUiTex("T_UI_Icon_Ammo556"));
+        SetObjProp(uiSo, "iconModSuppressorTexture", TryLoadUiTex("T_UI_Icon_ModSuppressor"));
+        SetObjProp(uiSo, "iconModRedDotTexture", TryLoadUiTex("T_UI_Icon_ModRedDot"));
+        SetObjProp(uiSo, "iconModExtMagTexture", TryLoadUiTex("T_UI_Icon_ModExtMag"));
+        SetObjProp(uiSo, "iconModTacLightTexture", TryLoadUiTex("T_UI_Icon_ModTacLight"));
+        SetObjProp(uiSo, "iconAntidoteTexture", LoadUiTex("T_UI_Icon_Antidote"));
+        SetObjProp(uiSo, "iconMedkitTexture", LoadUiTex("T_UI_Icon_Medkit"));
+        SetObjProp(uiSo, "iconBandageTexture", TryLoadUiTex("T_UI_Icon_Bandage"));
+        SetObjProp(uiSo, "iconFoodTexture", TryLoadUiTex("T_UI_Icon_Food"));
+        SetObjProp(uiSo, "iconWaterTexture", TryLoadUiTex("T_UI_Icon_Water"));
+        SetObjProp(uiSo, "iconScrapTexture", LoadUiTex("T_UI_Icon_Scrap"));
+        SetObjProp(uiSo, "iconVehiclePartsTexture", TryLoadUiTex("T_UI_Icon_VehicleParts"));
+        SetObjProp(uiSo, "iconMedSuppliesTexture", TryLoadUiTex("T_UI_Icon_MedSupplies"));
         uiSo.ApplyModifiedPropertiesWithoutUndo();
 
-        // 8. HubBunkerSceneController (binds UI <-> ZseGameApp + 3D camera presets + lamp ambience)
+        // 9. HubBunkerLiveStageController (drives all live 3D progression & reactive hardware!)
+        var liveStageGo = new GameObject("HubBunkerLiveStageController");
+        HubBunkerLiveStageController liveStage = liveStageGo.AddComponent<HubBunkerLiveStageController>();
+        var stageSo = new SerializedObject(liveStage);
+        SetObjProp(stageSo, "_bunkerRoot", bunkerInst.transform);
+        SetObjProp(stageSo, "_garageVehicleInstance", garageSuv);
+        SetObjProp(stageSo, "_workbenchSpotLight", workbenchSpot);
+        SetObjProp(stageSo, "_medbayAccentLight", medbayRed);
+        SetObjProp(stageSo, "_garageBayLight", garageBayLight);
+        SetObjProp(stageSo, "_garageVehicleHeadlight", garageVehHeadlight);
+        SetObjProp(stageSo, "_mapTableLampLight", mapTableSpot);
+        SetObjProp(stageSo, "_radioAccentLight", radioAccent);
+        SetObjProp(stageSo, "_crewWarmLight", crewWarm);
+        SetObjProp(stageSo, "_crewWarnLight", crewWarn);
+        SetObjProp(stageSo, "_airlockAccentLight", airlockAccent);
+        SetObjProp(stageSo, "_matLampIdle", mats["Mat_Hub_StatusLampIdle"]);
+        SetObjProp(stageSo, "_matLampAmber", mats["Mat_Hub_StatusLampAmber"]);
+        SetObjProp(stageSo, "_matLampGreen", mats["Mat_Hub_StatusLampGreen"]);
+        SetObjProp(stageSo, "_matLampRed", mats["Mat_Hub_StatusLampRed"]);
+        stageSo.ApplyModifiedPropertiesWithoutUndo();
+
+        // 10. HubBunkerSceneController (binds UI <-> ZseGameApp <-> LiveStage + 9+4 serene camera poses!)
         var sceneCtrlGo = new GameObject("HubBunkerSceneController");
         HubBunkerSceneController sceneCtrl = sceneCtrlGo.AddComponent<HubBunkerSceneController>();
         var ctrlSo = new SerializedObject(sceneCtrl);
-        ctrlSo.FindProperty("_uiController").objectReferenceValue = uiController;
-        ctrlSo.FindProperty("_hubCamera").objectReferenceValue = hubCam;
-        ctrlSo.FindProperty("_survivorRoot").objectReferenceValue = survivorInst.transform;
-        ctrlSo.FindProperty("_survivorAppearance").objectReferenceValue = survivorAppearance;
-        ctrlSo.FindProperty("_workbenchKeyLight").objectReferenceValue = workbenchAmber;
-        ctrlSo.FindProperty("_bunkerRimLight").objectReferenceValue = coolRimBack;
-        ctrlSo.FindProperty("_medbayRedAccentLight").objectReferenceValue = medbayRed;
+        SetObjProp(ctrlSo, "_uiController", uiController);
+        SetObjProp(ctrlSo, "_liveStage", liveStage);
+        SetObjProp(ctrlSo, "_hubCamera", hubCam);
+        SetObjProp(ctrlSo, "_survivorRoot", survivorInst.transform);
+        SetObjProp(ctrlSo, "_survivorAppearance", survivorAppearance);
+        SetObjProp(ctrlSo, "_workbenchKeyLight", workbenchSpot);
+        SetObjProp(ctrlSo, "_bunkerRimLight", coolRimBack);
+        SetObjProp(ctrlSo, "_medbayRedAccentLight", medbayRed);
 
-        // Tuned camera poses matching Env_HubBunker coordinates & HubBunkerScreen layout
-        SetCameraPoseProp(ctrlSo, "_mainMenuPose", new Vector3(-0.82f, 1.50f, -4.45f), new Vector3(-0.48f, 1.15f, 0.35f), 45f);
-        SetCameraPoseProp(ctrlSo, "_loadoutSurvivorPose", new Vector3(0.0f, 1.18f, -3.45f), new Vector3(0.0f, 0.95f, 0.0f), 40f);
-        SetCameraPoseProp(ctrlSo, "_deployMapTablePose", new Vector3(0.35f, 1.65f, -3.75f), new Vector3(-1.65f, 0.95f, -0.85f), 46f);
-        SetCameraPoseProp(ctrlSo, "_bunkerWorkbenchPose", new Vector3(-0.45f, 1.72f, -4.55f), new Vector3(0.65f, 1.25f, 0.85f), 50f);
+        // Calibrated 9 Primary + 4 Sub-Focus Camera Poses for Bunker 04 (11.2m x 10.2m + Garage Bay)
+        // 1. MainMenu: Wide cinematic diagonal establishing shot (Menu left 30%, Viktor & Bunker right 70%)
+        SetCameraPoseProp(ctrlSo, "_mainMenuPose",         new Vector3(-1.85f, 1.66f, -4.55f), new Vector3(0.45f, 1.24f, 0.95f), 46f);
+        // 2. Deploy: Elevated angled framing of the 14° 3D Tactical Map Table squarely in LEFT 64% (right 32% = Dossier!)
+        SetCameraPoseProp(ctrlSo, "_deployMapTablePose",   new Vector3(-1.62f, 2.28f, -0.78f), new Vector3(-3.65f, 0.88f, -0.26f), 44f);
+        // 3. Loadout: Centered Hero stage on Viktor + Armory Rack behind him
+        SetCameraPoseProp(ctrlSo, "_loadoutSurvivorPose",  new Vector3(0.00f, 1.24f, -3.15f), new Vector3(0.00f, 1.04f, 0.25f), 40f);
+        // 4. Bunker Overview: Clear unobstructed infrastructure view into Garage Roll-Up Shutter / SUV + Workbench edge
+        SetCameraPoseProp(ctrlSo, "_bunkerOverviewPose",   new Vector3(1.45f, 1.98f, 0.65f), new Vector3(2.95f, 1.08f, 6.65f), 48f);
+        // 5. Crew Quarters: Warm diagonal angle into Living Mess, Kitchenette & Dynamic Supply Shelf (upper 60% clear!)
+        SetCameraPoseProp(ctrlSo, "_crewQuartersPose",     new Vector3(-0.95f, 1.76f, -1.25f), new Vector3(-3.55f, 1.02f, -4.25f), 46f);
+        // 6. Traders Radio Desk: Shortwave Radio & 3 Pinned Portraits framed cleanly in OPEN LEFT 40% (UI on right 58%!)
+        SetCameraPoseProp(ctrlSo, "_tradersRadioPose",     new Vector3(2.55f, 1.48f, -2.12f), new Vector3(3.38f, 1.24f, -4.55f), 42f);
+        // 7. Crafting Workbench: Over-the-shoulder close-up of lit Gunsmith Mat, live Weapon & Blueprint Poster in OPEN RIGHT 55%!
+        SetCameraPoseProp(ctrlSo, "_craftingWorkbenchPose",new Vector3(2.75f, 1.50f, 0.42f), new Vector3(4.92f, 1.16f, 0.56f), 42f);
+        // 8. Character Portrait: Intimate 3/4 portrait on Viktor centered in OPEN LEFT 37% with Dossier Board behind him!
+        SetCameraPoseProp(ctrlSo, "_characterPortraitPose",new Vector3(-0.78f, 1.54f, -1.45f), new Vector3(0.62f, 1.40f, 0.25f), 34f);
+        // 9. Co-op Airlock: Heroic angle placing Blast Door + ALL 4 Glowing Readiness Lamps squarely in open middle window!
+        SetCameraPoseProp(ctrlSo, "_coopAirlockPose",      new Vector3(-1.65f, 1.82f, -0.45f), new Vector3(-3.35f, 2.18f, 4.45f), 46f);
+
+        // 4 Dynamic Sub-Focus Poses
+        SetCameraPoseProp(ctrlSo, "_loadoutModFocusPose",      new Vector3(0.32f, 1.26f, -1.72f), new Vector3(0.05f, 1.12f, 0.25f), 30f);
+        SetCameraPoseProp(ctrlSo, "_bunkerWorkbenchFocusPose", new Vector3(2.15f, 1.72f, -1.35f), new Vector3(4.85f, 1.18f, -0.25f), 42f);
+        SetCameraPoseProp(ctrlSo, "_bunkerMedbayFocusPose",    new Vector3(-1.95f, 1.72f, 0.45f), new Vector3(-4.85f, 1.28f, 2.05f), 44f);
+        SetCameraPoseProp(ctrlSo, "_bunkerGarageFocusPose",    new Vector3(2.15f, 2.04f, 1.45f), new Vector3(2.95f, 0.38f, 7.05f), 48f);
         ctrlSo.ApplyModifiedPropertiesWithoutUndo();
 
         EditorSceneManager.SaveScene(scene, HubBunkerScenePath);
@@ -477,6 +779,80 @@ public static class Milestone3FoundationBuilder
     // SHARED HELPERS
     // =========================================================================
 
+    private static GameObject InstantiateModelProp(
+        string assetPath,
+        string instanceName,
+        Transform parent,
+        Vector3 position,
+        Quaternion rotation,
+        Dictionary<string, Material> mats,
+        Material carPaintOverride = null)
+    {
+        GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
+        if (fbx == null)
+        {
+            Debug.LogWarning($"[HubBunker20] Optional v3 prop not found at '{assetPath}', skipping.");
+            return null;
+        }
+
+        GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(fbx, parent);
+        inst.name = instanceName;
+        inst.transform.position = position;
+        inst.transform.rotation = rotation;
+        RemapMaterials(inst, mats, carPaintOverride);
+        return inst;
+    }
+
+    private static void CreateBunkerDustMotes(Transform parent, Material glowMat)
+    {
+        var go = new GameObject("BunkerAmbientDustMotes");
+        go.transform.SetParent(parent, false);
+        go.transform.position = new Vector3(0.0f, 1.85f, 0.15f);
+
+        ParticleSystem ps = go.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.loop = true;
+        main.playOnAwake = true;
+        main.prewarm = true;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(6.0f, 11.0f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.02f, 0.06f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.010f, 0.024f);
+        main.startColor = new Color(1.0f, 0.90f, 0.72f, 0.24f);
+        main.maxParticles = 90;
+
+        var emission = ps.emission;
+        emission.rateOverTime = 10f;
+
+        var shape = ps.shape;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(8.5f, 2.8f, 8.0f);
+
+        var vel = ps.velocityOverLifetime;
+        vel.enabled = true;
+        vel.x = new ParticleSystem.MinMaxCurve(-0.025f, 0.025f);
+        vel.y = new ParticleSystem.MinMaxCurve(-0.015f, 0.020f);
+        vel.z = new ParticleSystem.MinMaxCurve(-0.025f, 0.025f);
+
+        ParticleSystemRenderer psr = go.GetComponent<ParticleSystemRenderer>();
+        if (psr != null)
+        {
+            psr.renderMode = ParticleSystemRenderMode.Billboard;
+            psr.shadowCastingMode = ShadowCastingMode.Off;
+            psr.receiveShadows = false;
+            Material dustMat = AssetDatabase.LoadAssetAtPath<Material>(MatRoot + "/Mat_ParticleExfilFlare.mat");
+            psr.sharedMaterial = dustMat != null ? dustMat : glowMat;
+        }
+    }
+
+    private static void SetObjProp(SerializedObject so, string propName, UnityEngine.Object value)
+    {
+        SerializedProperty p = so.FindProperty(propName);
+        if (p != null)
+        {
+            p.objectReferenceValue = value;
+        }
+    }
+
     private static void SetCameraPoseProp(SerializedObject so, string propName, Vector3 pos, Vector3 lookTarget, float fov)
     {
         SerializedProperty p = so.FindProperty(propName);
@@ -486,7 +862,7 @@ public static class Milestone3FoundationBuilder
         p.FindPropertyRelative("FieldOfView").floatValue = fov;
     }
 
-    private static void RemapMaterials(GameObject root, Dictionary<string, Material> mats)
+    private static void RemapMaterials(GameObject root, Dictionary<string, Material> mats, Material carPaintOverride = null)
     {
         foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
         {
@@ -501,13 +877,16 @@ public static class Milestone3FoundationBuilder
             {
                 string rawName = current[i] != null ? current[i].name : string.Empty;
                 string key = rawName.Split('.')[0].Trim();
-                if (mats.TryGetValue(key, out Material replacement))
+                if (carPaintOverride != null && string.Equals(key, "Slot_CarPaint", StringComparison.OrdinalIgnoreCase))
+                {
+                    mapped[i] = carPaintOverride;
+                }
+                else if (mats.TryGetValue(key, out Material replacement))
                 {
                     mapped[i] = replacement;
                 }
                 else if (key.StartsWith("Mat_Char_", StringComparison.OrdinalIgnoreCase) && current[i] != null)
                 {
-                    // Never clobber dedicated character PBR materials with concrete fallbacks!
                     mapped[i] = current[i];
                 }
                 else if (mats.TryGetValue("Mat_BunkerConcrete", out Material bunkerFallback))
@@ -521,6 +900,34 @@ public static class Milestone3FoundationBuilder
             }
             renderer.sharedMaterials = mapped;
         }
+    }
+
+    private static Material BuildDiegeticTextureMat(string matName, Shader shader, Texture2D tex, Color tint, float smoothness, float emissionMultiplier)
+    {
+        Material mat = LoadOrCreateMaterial(matName, shader);
+        mat.SetColor("_BaseColor", tint);
+        mat.SetFloat("_Metallic", 0.0f);
+        mat.SetFloat("_Smoothness", smoothness);
+        if (tex != null)
+        {
+            mat.SetTexture("_BaseMap", tex);
+            mat.SetTextureScale("_BaseMap", Vector2.one);
+        }
+
+        if (emissionMultiplier > 0.001f && tex != null)
+        {
+            mat.EnableKeyword("_EMISSION");
+            mat.SetTexture("_EmissionMap", tex);
+            mat.SetColor("_EmissionColor", Color.white * emissionMultiplier);
+        }
+        else
+        {
+            mat.DisableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", Color.black);
+        }
+
+        EditorUtility.SetDirty(mat);
+        return mat;
     }
 
     private static Material BuildTexturedLit(string matName, Shader shader, string texPrefix, Color tint, float metallic, float smoothness, float bumpScale, Vector2 tiling)
@@ -605,6 +1012,11 @@ public static class Milestone3FoundationBuilder
         Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{UiTexRoot}/{nameNoExt}.png");
         if (tex == null) throw new Exception($"Missing UI texture: {UiTexRoot}/{nameNoExt}.png");
         return tex;
+    }
+
+    private static Texture2D TryLoadUiTex(string nameNoExt)
+    {
+        return AssetDatabase.LoadAssetAtPath<Texture2D>($"{UiTexRoot}/{nameNoExt}.png");
     }
 
     private static T GetOrAddOverride<T>(VolumeProfile profile) where T : VolumeComponent
