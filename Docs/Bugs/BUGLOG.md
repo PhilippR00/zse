@@ -93,6 +93,14 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 | **BUG-048** | P0 | Co-op / Spawn & Client-Start | Co-op-Client spawnt beim Raid-Start außerhalb/unterhalb der Map bei `(0,0,0)` im Nichts statt gemeinsam neben dem Host (+ `RAID-ZEIT: 00:00` & fehlende Client-Loadout-/Kamera-Init) | `behoben` | `3f52c96` | `2026-12-16_35` + NGO-2-Peer-PlayMode |
 | **BUG-049** | P1 | Feature / UI-Optionsfenster | Neues Optionsfenster (Hauptmenü, Hub & Raid-`[Esc]`): Kategorie **Grafik** (Vollbild ↔ Fenstermodus, persistent gespeichert) + Kategorie **Audio** (Tab/Button angelegt, Platzhalter-Hinweis) | `behoben` | `0f59ce8` | `Pass5_Verify/01`–`04` |
 | **BUG-050** | P1 | Feature / Build, Installer & Updater | Windows-Installer & GitHub-Releases Auto-Updater (`Tools/Launcher/`) + 1-Klick-Release-Skript (`Tools/Release/publish_release.ps1`) ohne Admin-Rechte & mit Savegame-Schutz | `behoben` | `55242bf` | `ZSE.Launcher.Tests` 8/8 + Dry-Run |
+| **BUG-051** | P1 | Co-op / Avatar-Grounding | Im Co-op-Modus schweben Remote-Mitspieler für den jeweils anderen Spieler ~1,08 m über dem Boden (Kapsel-Zentrum statt Fußsohlen-Pivot repliziert) | `offen` | — | `2026-12-17_01` |
+| **BUG-052** | P0 | Co-op / Kampf & Munitions-Sync | Co-op-Client kann Pistole nicht nutzen / nicht nachladen (`RegisterParticipant` verwirft Client-Loadout & -Munition durch Lobby-Vorregistrierung → `0/0` Ammo; gelootete Munition nicht als Reserve verbucht) | `offen` | — | Live-Co-op (2026-12-17) |
+| **BUG-053** | P0 | Co-op / Items & Client-Input | Co-op-Client kann aufgehobenen Verband & Verbrauchsgüter nicht nutzen (`[B]`/`[V]`/`[H]`/`[F]` fehlen in `HandleClientInteractionInput`; `RequestUseAntidote` blockt Clients; Host-Item-Sync ohne Start-Consumables, Food/Water & Result-RPC) | `offen` | — | Live-Co-op (2026-12-17) |
+| **BUG-054** | P0 | Co-op / Gegner-Replikation | Co-op-Client sieht keine dynamischen Zombies (POI-Gebäude & Horden spawnen nur am Host; `ApplyClientVisualReplicas` spawnt keine Client-Replicas für unbekannte `EntityId`s; `MaxReplicatedEnemies = 36` ohne Distanz-Prio) | `offen` | — | Live-Co-op (2026-12-17) |
+| **BUG-055** | P2 | Feature / UI-Optionsfenster | Optionsfenster erweitern: **Audio**-Regler (**Gesamtlautstärke**, **Sounds** [Schritte/Schüsse/Schläge/Treffer], **Musik**) + neuer Reiter **Steuerung** mit **Mausempfindlichkeit** als vorausgefülltes Zahlen-Textfeld (inkl. Standardwert) | `offen` | — | — |
+| **BUG-056** | P1 | Co-op / Player-Animationen | Remote-Co-op-Spieler gleitet ohne Lauf-/Sprint-/Kampf-Animationen durch die Welt (`AC_Survivor_Hub.controller` hat nur `Idle_Alert`; `CoopRemotePlayerAvatar.cs` treibt keine Animator-Parameter) | `offen` | — | `2026-12-17_01` + Live-Co-op |
+| **BUG-057** | P0 | Co-op / Loot-, Kisten- & Drop-Sync | Komplett-Audit Kisten/Drops: unsortierte `FindObjectsByType`-Container-Indizes (Desync zwischen PCs), Item-Verlust bei vollem Client-Rucksack, Raider-Drops nie an Clients repliziert, Client-Drops nicht aus Host-`p.Loadout` entfernt | `offen` | — | Code-Audit (2026-12-17) |
+| **BUG-058** | P0 | Co-op / Extraktion, Save & Revive-Audit | Komplett-Audit Raid-Loop: Clients können nie extrahieren (`RequestClientExtractServerRpc` unbenutzt → Host-Spectator-Softlock), Client-Loot/XP/Credits gehen im Hub verloren (Wegwerf-Session statt `ZseGameApp`-Save), Taschenlampe auf Client gesperrt & `StopLocalReviveHold`-Flag-Reset | `offen` | — | Code-Audit (2026-12-17) |
 
 ---
 
@@ -560,6 +568,205 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
   - **`Tools/Launcher/ZSE.Launcher/` (`ZSE_Launcher.exe` / `ZSE_Setup.exe`):** Dunkle Windows-GUI im ZSE-Bunker-Stil mit eingebettetem `Docs/Art/Logo/ZSE_DesktopIcon.ico`, Fortschrittsbalken, automatischer Setup-/Launcher-Erkennung sowie Headless-CLI-Flags (`--install`, `--uninstall`, `--update-only`, `--install-dir`, `--api-url`).
   - **`Tools/Release/publish_release.ps1`:** 1-Klick-Release-Skript für Unity-Windows-x64-Build, harte `SteamBuildPostProcessor`-Verifikation (`zse.exe`, `steam_appid.txt`, `steam_api64.dll`), sauberes ZIP-Packaging (ohne `BackUpThisFolder`), `release_manifest.json` + SHA-256, Single-File-`ZSE_Setup.exe`-Publish sowie Git-Tag-Push & GitHub-Releases-REST-API-Upload.
   - **`Tools/Launcher.Tests/` (`ZSE.Launcher.Tests.csproj`):** 8/8 NUnit-Tests grün (SemVer, Manifest/SHA-256, E2E `0.1.0 → 0.1.1` mit Savegame-Schutz, korrupte SHA-256-Ablehnung, Swap-Rollback, Zip-Slip-Schutz, Offline-Fallback, Installer/Uninstaller).
+
+---
+
+### BUG-051 · Co-op: Remote-Mitspieler schweben jeweils ~1,08 m über dem Boden
+- **Status:** `offen` · **Priorität:** `P1 (Hoch · Co-op-Realismus & Trefferbild)` · **Gemeldet:** 2026-12-17 (Live-Co-op-Playtest)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-17_01_coop-charaktere-schweben-ueber-boden.jpg` (Mitspieler schwebt aufrecht ca. 1 m über dem Waldboden, Schatten liegt deutlich darunter/versetzt)
+- **Beobachtung:** Im Co-op-Modus schwebt jeder Spieler aus Sicht des anderen permanent ca. 1 Meter über dem Terrain (gilt symmetrisch für Host aus Client-Sicht und Client aus Host-Sicht).
+- **Bereits geprüfte Code-/Asset-Ursache (read-only):**
+  1. **Kapsel-Pivot vs. Fuß-Pivot (`Assets/_Project/Prefabs/Player/PlayerRig.prefab`, Z. 603–626):** Der `CharacterController` auf `PlayerRig` ist mit `m_Height: 2`, `m_Center: {x: 0, y: 0, z: 0}` und `m_SkinWidth: 0.08` konfiguriert. Dadurch liegt `PlayerRig.transform.position.y` im stehenden Zustand **mittig in der Kapsel — exakt `1,08 m` (`height * 0.5 + skinWidth`) über dem Boden** (während `CameraTarget` bei lokal `y = +0.65` die Augenhöhe `1,73 m` bildet).
+  2. **Unkorrigierte Positions-Replikation (`Assets/_Project/Scripts/Game.Runtime/RaidAuthorityNetworkState.cs`, Z. 1619 & Z. 1822):**
+     - Host (`PushSquadPosesAsHost`, Z. 1619): `hostPos = _cachedLocalController.transform.position;` → repliziert das Kapsel-Zentrum (`groundY + 1,08 m`).
+     - Client (`SubmitLocalClientPoseIfNeeded`, Z. 1822): `Vector3 pos = _cachedLocalController.transform.position;` → sendet ebenfalls das Kapsel-Zentrum (`groundY + 1,08 m`).
+  3. **Fuß-Pivot-Modell ohne Grounding im `Alive`-Zustand (`Assets/_Project/Scripts/Game.Runtime/CoopRemotePlayerAvatar.cs`, Z. 65–70, 152, 226–234, 269):**
+     - Das instanziierte 3D-Modell `Char_Survivor_Hub` (MPFB2) hat seinen Pivot auf **Fußsohlenhöhe (`y = 0`)**.
+     - Alle Konsumenten (`CoopRemotePlayerAvatar` inkl. Fallback-Kapsel `localPosition.y = 0.9f` in Z. 101 und `CoopSpectatorCameraController._heightOffset = 1.65f` in Z. 17) erwarten `worldPosition` auf **Fußhöhe (`groundY`)**.
+     - Im Gegensatz zu `Downed`/`Dead` (Z. 214–225, dort wird `ResolveGroundOffsetY` angewendet) setzt `UpdateLifeStatePose()` für `Alive` lediglich `_visualModelTransform.localPosition = Vector3.zero` (Z. 228) und platziert den gesamten Avatar unverändert auf `groundY + 1,08 m`.
+  - *(Nebenfund in `RaidAuthorityNetworkState.cs`, Z. 597: `ResolveGroundedSquadSpawnPosition` liefert `groundY + 0.08f` für `TeleportTo` — dadurch drückt Unitys `CharacterController` den Spieler im ersten Physics-Tick um ~1 m aus dem Terrain nach oben; sollte ebenfalls konsistent über die Kapsel-Fußhöhe gelöst werden.)*
+- **Sauberer Fix-Ansatz:**
+  1. **`ThirdPersonCapsuleController.cs`:** Zentrale Read-Only-Property `FootWorldPosition` (sowie `CapsuleCenterHeightAboveFeet`: `(_characterController.height * 0.5f) + _characterController.skinWidth - _characterController.center.y`, Fallback `1.08f`) einführen.
+  2. **`RaidAuthorityNetworkState.cs`:** Sowohl `PushSquadPosesAsHost()` (Z. 1619) als auch `SubmitLocalClientPoseIfNeeded()` (Z. 1822) auf `_cachedLocalController.FootWorldPosition` umstellen — damit stimmt `SquadPose.Position` für **Remote-Avatare, Spectator-Kamera (`+1.65 m`), Fallback-Kapsel (`+0.9 m`) und `Downed`/`Dead`-Grounding** durchgängig überein. *(Gleichzeitig `ResolveGroundedSquadSpawnPosition` Z. 597 + `ParticipantSystem`-Positionsabgleich auf konsistente Fuß- vs. Kapselhöhe prüfen, damit der Spawn ohne 1-Frame-Depenetration-Pop sitzt.)*
+  3. **`CoopRemotePlayerAvatar.cs` (defensiver Hang-/Interpolations-Guard):** Im `Alive`-Zustand optional sanftes Boden-Clamping über `ResolveGroundOffsetY(transform.position)` innerhalb kleiner Toleranz (z. B. `|delta| <= 0,35 m`) anwenden, damit Remote-Charaktere auch an Hängen, Treppen und während der `Lerp`-Interpolation nie wenige Zentimeter schweben oder einsinken.
+  4. **Test-/Audit-Idee:** PlayMode-Regressions-Test (in `Milestone37CoopHardeningPlayModeTests` / `Pass4Bug048CoopSpawnPlayModeTests` erweitern): 2-Peer-NGO-Host+Client auf `Map01_Lindenstrasse`, nach Spawn & Bewegung prüfen, dass die untere Renderer-Bounds-Kante (`min.y`) von `CoopRemotePlayerAvatar` sowohl auf Host- als auch auf Client-Seite innerhalb `[-0.08 m, +0.12 m]` über der realen Boden-/Terrain-Höhe liegt (und `CoopSpectatorCameraController` auf Augenhöhe bleibt).
+
+---
+
+### BUG-052 · Co-op-Client: Pistole unbenutzbar / Munition nicht nachladbar (Host überschreibt Client-Ammo mit `0/0`)
+- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Blocker)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest)
+- **Screenshots:** — *(Live-Co-op-Beobachtung)*
+- **Beobachtung:** Der gejointe Co-op-Spieler hat im Loadout eine Pistole samt Ausrüstung dabei, kann die Pistole aber nicht abfeuern und die Munition nicht nachladen.
+- **Bereits geprüfte Code-Ursache (read-only):**
+  1. **Kritischer Early-Return-Bug in `Assets/_Project/Scripts/Core.Simulation/CoopRaidParticipantSystem.cs` (Z. 295–311, `RegisterParticipant`):**
+     - Beim Raid-Start registriert der Host in `RaidGameCoordinator.ActionsAndLoot.cs` (Z. 1230–1248, `InitializeCoopParticipantSystemForRaid`) alle Lobby-Mitglieder **vorab** mit `_participantSystem.RegisterParticipant(member.ClientId, member.DisplayName, initialPosition: ...)` — dabei bleiben **`loadout = null`, `ammoInMag = 0` und `ammoReserve = 0`**!
+     - Kurz danach meldet der Client per `RequestClientJoinRaidParticipantServerRpc` (`RaidAuthorityNetworkState.cs`, Z. 1147–1199 & Z. 1771–1791) sein echtes Loadout inkl. `totalAmmo`. Der Host berechnet in `RegisterOrUpdateClientParticipantOnHost` (`RaidGameCoordinator.ActionsAndLoot.cs`, Z. 1251–1303) korrekt `inMag` & `reserve` und ruft `_participantSystem.RegisterParticipant(...)` (Z. 1287) auf.
+     - Dort trifft der Aufruf jedoch auf `if (existing != null) { existing.DisplayName = ...; return existing; }` (Z. 307–311) und **verwirft komplett `clientLoadout`, `inMag`, `reserve` und `maxHealth`**!
+     - Der Host repliziert daraufhin über `ParticipantSnapshot1` sofort **`AmmoInMag = 0, AmmoReserve = 0`**, was in `RefreshClientRaidHudFromNetwork` (`RaidGameCoordinator.HudAndLifecycle.cs`, Z. 623–630) die lokale Client-`CombatState` auf `0/0` überschreibt.
+     - Konsequenz: `ApplyClientReloadOnHost` (`RaidGameCoordinator.ActionsAndLoot.cs`, Z. 1582: `if (!p.CanMoveAndAct || p.AmmoReserve <= 0) return;`) und `ApplyClientAttackOnHost` (Z. 1623: `if (p.AmmoInMag <= 0) return;`) blockieren **jeden Nachlade- und Schussversuch lautlos**!
+  2. **Im Raid gelootete Munition erhöht Client-Reserve auf dem Host nicht (`RaidGameCoordinator.ActionsAndLoot.cs`, Z. 89–92, `TryLootNearestContainerForClientOnHost`):**
+     - `p.Loadout.TryAddFoundLoot(itemId, quantity, preferSecure)` legt gelootete Munition zwar ins `p.Loadout`, synchronisiert aber **niemals** `p.AmmoReserve` via `_participantSystem.UpdateAmmoAndSurvival(...)` (anders als beim Host in `RaidGameCoordinator.cs`, Z. 551–554).
+  3. **Fehlendes lokales Kampf-Feedback auf dem Client (`PlayerCombatBridge.cs`, Z. 599–620 & `RaidGameCoordinator.ActionsAndLoot.cs`, Z. 1597–1670):**
+     - `RequestAttack` gibt auf Clients stets `AttackFailureReason.Dead` zurück und spielt weder MuzzleFlash, Tracer, Schuss-/Nachlade-Audio noch Hitmarker ab; `ApplyClientAttackOnHost` sendet keinen `ClientRpc` für Schuss-/Treffer-/Kill-Bestätigung (inkl. Multi-Pellet-Spread für Schrotflinten und Nahkampf-Overlap statt bloßem Einzel-Raycast).
+- **Sauberer Fix-Ansatz:**
+  1. **`Core.Simulation` (`CoopRaidParticipantSystem.cs`):** Neue explizite Methode `ApplyParticipantLoadoutAndAmmo(ulong clientId, string displayName, ActiveRaidLoadout loadout, int ammoInMag, int ammoReserve, ...)` (oder Update-Pfad in `RegisterOrUpdateParticipant`), die eine Lobby-Vorregistrierung sauber mit dem echten Client-Loadout, `AmmoInMag` & `AmmoReserve` überschreibt — niemals still verwerfen.
+  2. **`RaidGameCoordinator.ActionsAndLoot.cs`:**
+     - `RegisterOrUpdateClientParticipantOnHost` nutzt die neue Update-Methode und pusht sofort `PushAuthoritativeState()` / `ParticipantSnapshot`.
+     - `TryLootNearestContainerForClientOnHost` prüft analog zum Host (`string.Equals(itemId, p.Loadout.AmmoItemId, ...)`), addiert aufgehobene Munition direkt auf `p.AmmoReserve` und synchronisiert die Reserve auch beim Munitions-Drop/Waffenwechsel.
+     - `ApplyClientReloadOnHost` + `ApplyClientAttackOnHost` senden ein kompaktes `NotifyClientCombatFeedbackClientRpc(...)` (MuzzleFlash/Audio/Tracer/Hitmarker/Reload-Sound/Grund bei Fehlschlag wie *„Keine Munition“*), und `ApplyClientAttackOnHost` unterstützt neben Raycast-Schusswaffen auch Pellets (Schrotflinte) & Nahkampf-Reichweite sauber.
+  3. **Test-/Audit-Idee:** Headless-Unit-Test (`CoopRaidParticipantSystemTests`: Vorregistrierung mit `0/0` + anschließendes `RegisterOrUpdate` mit Loadout `30` Schuss → `inMag == 12`, `reserve == 18`, Reload + Schuss konsistent) + 2-Peer-NGO-PlayMode-Test (`CoopClientCombatAndReloadPlayModeTests`: Client spawnt nach Lobby-Vorregistrierung, feuert Pistole, lädt mit `[R]` nach, hebt Munition auf und lädt erneut nach — `AmmoInMag`/`AmmoReserve` auf Host & Client-HUD stimmen überein).
+
+---
+
+### BUG-053 · Co-op-Client: Aufgehobene Verbände & Verbrauchsgüter nicht benutzbar (fehlende Hotkeys & lückenhafte Host-Item-Sync)
+- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Blocker)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest)
+- **Screenshots:** — *(Live-Co-op-Beobachtung)*
+- **Beobachtung:** Der gejointe Co-op-Spieler hebt im Raid einen Verband auf, kann ihn anschließend aber nicht benutzen.
+- **Bereits geprüfte Code-Ursache (read-only):**
+  1. **Quick-Use-Hotkeys fehlen auf Clients komplett (`RaidGameCoordinator.ActionsAndLoot.cs`, Z. 1883–1959 `HandleClientInteractionInput` vs. Host Z. 1029–1052 `HandleInteractionInput`):**
+     - Im Client-Input-Handler sind nur `[Tab]`/`[I]`, `[Esc]`, `[R]` (im Inventar) und `[E]` (Revive/Loot) verdrahtet. **`[B]` (Verband), `[V]` (Medkit), `[H]` (Gegenmittel) und `[F]` (Taschenlampe) existieren auf Clients überhaupt nicht!**
+     - Zusätzlich blockiert `RequestUseAntidote()` (`Z. 243`: `if (!IsAuthority || ...) return false;`) sogar den HUD-Gegenmittel-Klick auf Clients komplett.
+  2. **Host-seitiger Item-Sync & Start-Verbrauchsgüter kaputt/unvollständig:**
+     - `RequestClientJoinRaidParticipantServerRpc` (`RaidAuthorityNetworkState.cs`, Z. 1147–1156 & Z. 1782–1790) überträgt **keine Start-Verbrauchsgüter** (`BandageCount`, `MedkitCount`, `FoodCount`, `WaterCount`, `PutAntidoteInSecureContainer`) aus `ZseGameApp.SelectedLoadout` an den Host — und durch **BUG-052** (`RegisterParticipant` Early-Return) bekommt der Client auf dem Host ohnehin nur ein leeres Default-`ActiveRaidLoadout`.
+     - `ApplyClientUseItemOnHost` (`RaidGameCoordinator.ActionsAndLoot.cs`, Z. 1672–1702):
+       - Konsumiert gegen Host-`p.Loadout.TryConsumeItemFromAnyContainer(itemId, 1)` (Z. 1684) und kehrt bei Misserfolg **stumm ohne Rückmeldung** zurück — während der Client in `RequestUseRaidItem` (Z. 446) das Item bereits **blind optimistisch lokal gelöscht** hat!
+       - Unterstützt ausschließlich `Medkit`, `Bandage` und `Antidote` — **Essen & Wasser (`Food`/`Water`) fehlen komplett** und bleiben wirkungslos.
+       - Meldet weder Erfolg noch Ablehnungsgrund (z. B. *„Keine Blutung / HP voll“* vs. *„Verband angewendet“*) per `ClientRpc` zurück, und bei vollen HP ohne Blutung scheint der Klick/Einsatz komplett ohne Effekt.
+  3. **Client-Inventory-Session-Sync-Risiko (`RaidGameCoordinator.HudAndLifecycle.cs`, Z. 294–306 & `RaidGameCoordinator.ActionsAndLoot.cs`, Z. 435):**
+     - `RequestUseRaidItem` (Z. 435) und `ToggleInventoryOverlay` (Z. 306) verlangen `_session.Phase == GameLoopPhase.InRaid`. Wenn der Client aus dem persistenten `Hub_Bunker` joint, muss garantiert sein, dass die lokale Client-Raid-Session (`_session.CurrentRaid`) mit dem echten `SelectedLoadout` (inkl. Verbrauchsgütern) exakt synchron zum Host-`p.Loadout` in `GameLoopPhase.InRaid` startet.
+- **Sauberer Fix-Ansatz:**
+  1. **`RaidGameCoordinator.ActionsAndLoot.cs`:**
+     - In `HandleClientInteractionInput()` (Z. 1883–1959) die fehlenden Hotkeys **`[B]` (Verband), `[V]` (Medkit), `[H]` (Gegenmittel) und `[F]` (lokale Taschenlampe)** sauber nachziehen; `RequestUseAntidote()` für Clients an `RequestUseRaidItem(_session.Config.AntidoteItemId)` delegieren statt mit `!IsAuthority` zu blockieren.
+     - `RequestClientJoinRaidParticipantServerRpc` um Start-Verbrauchsgüter (`BandageCount`, `MedkitCount`, `FoodCount`, `WaterCount`, `HasAntidoteInSecure`) erweitern, damit Host-`p.Loadout` und Client-Inventar ab Frame 1 identisch sind.
+     - `ApplyClientUseItemOnHost` über `PlayerSurvivalState.TryUseItem(...)` (oder vollständige Abdeckung inkl. **Bandage, Medkit, Antidote, Food, Water** + sinnvolle Nutzungsprüfung) abwickeln und per **`NotifyClientItemUseResultClientRpc(bool succeeded, string itemId, string instanceId, bool fromSecure, string feedbackDe)`** bestätigen — Client konsumiert die Inventar-Instanz erst bei Host-Bestätigung (kein stilles Verschwinden / kein Desync!), zeigt Toast & Sound.
+  2. **Test-/Audit-Idee:** 2-Peer-NGO-PlayMode-Test (`CoopClientItemUsePlayModeTests`): Client wird vom Zombie verletzt/blutend geschlagen, hebt per `[E]` einen Verband auf, wendet ihn per `[B]` sowie per Inventar-Button an → Blutung gestoppt, HP geheilt, Item exakt 1× auf Host & Client verbraucht, Toast sichtbar; zusätzlich Food/Water/Antidote-Check.
+
+---
+
+### BUG-054 · Co-op-Client: Zombies auf dem Client unsichtbar (dynamische POI- & Horden-Spawns nicht repliziert)
+- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Blocker)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest)
+- **Screenshots:** — *(Live-Co-op-Beobachtung)*
+- **Beobachtung:** Im Co-op-Modus sieht der gejointe Client die Zombies nicht — Gegner sind für den Client nicht synchronisiert/sichtbar (während sie auf dem Host existieren und kämpfen).
+- **Bereits geprüfte Code-Ursache (read-only):**
+  1. **Alle dynamischen POI-Gebäude- & Horden-Zombies existieren nur auf dem Host:**
+     - `LargeMapWorldRuntime.InitializeForNewRaid()` (`LargeMapWorldRuntime.cs`, Z. 92: `if (!IsAuthority) return;`) und `TickHost()` (Z. 127: `if (!IsAuthority) return;`) sowie `BuildingEnemySpawnZone.RespawnForNewRaid()` / `SetStreamingActive()` (`BuildingEnemySpawnZone.cs`, Z. 83 & Z. 517: `if (!IsAuthority) return;`) instanziieren alle Gebäude-Zombies (`EnemyId = _enemyIdBase + i + 1`, z. B. `501+`) und Horden-Zombies (`EnemyId = 9000+`) ausschließlich auf dem Host.
+  2. **`ApplyClientVisualReplicas()` spawnt keine Client-Replicas für unbekannte `EntityId`s (`RaidAuthorityNetworkState.cs`, Z. 1880–1911):**
+     - Der Client durchsucht beim Empfang von `WorldEntitiesSnapshot` ausschließlich seine statisch vorab gefundenen `_coordinator.ActiveZombies` (`if (zombies[z].EnemyId == e.EntityId)`).
+     - Da dynamische Gebäude- und Horden-Zombies auf dem Client nie instanziiert wurden, läuft die Suche für **100 % aller POI- und Horden-Zombies ins Leere** und der Eintrag wird stillschweigend ignoriert!
+  3. **Hartes Limit `MaxReplicatedEnemies = 36` ohne Distanz-Priorisierung (`RaidAuthorityNetworkState.cs`, Z. 299 & Z. 1002–1039):**
+     - `PushEnemyAndLootSnapshot()` bricht strikt nach 36 Einträgen in Listenreihenfolge ab — auf einer 600×600 m Groß-Map mit gestreamten POI-Zombies, Straßen-Patrouillen, Horden und Raidern werden nahe Gegner um den Client dadurch abgeschnitten (und ggf. ganze Raider-Gruppen komplett ausgelassen), während weit entfernte Zombies Slots blockieren.
+     - Zudem werden Client-seitig gespawnte/statische Gegner, die aus dem aktiven Streaming-Fenster herausfallen, auf dem Client nicht sauber ein-/ausgeblendet.
+- **Sauberer Fix-Ansatz:**
+  1. **Dynamisches Client-Replica-Pool-/Spawn-System in `RaidAuthorityNetworkState.cs` (analog `SyncClientReplicatedWorldDrops`, Z. 1929–1982):**
+     - `LargeMapWorldRuntime` exponiert seine bereits serialisierten `_walkerPrefab` und `_runnerPrefab` (`LargeMapWorldRuntime.cs`, Z. 40–41) als Read-Only-Properties (Fallback über `BuildingEnemySpawnZone` / `Resources`).
+     - Auf dem Client pflegt `RaidAuthorityNetworkState` ein Dictionary `_clientDynamicZombiesById` (`Dictionary<int, ZombieEnemyController>`) sowie ein schnelles Lookup `_sceneZombiesById` / `_sceneRaidersById` (0-GC statt `O(N*M)`-Loop):
+       - Taucht im `WorldEntitiesSnapshot` eine `EntityId` mit `Kind == 0` auf, die weder in den statischen Szenen-Zombies noch im Dynamic-Dictionary liegt, instanziiert der Client sofort das passende Prefab (`Walker` vs. `Runner` anhand `e.StyleOrArchetype`), ruft `ConfigureDynamicEnemyId(e.EntityId)` auf, deaktiviert dessen `NavMeshAgent` (`!IsAuthority` steuert rein visuell) und registriert es.
+       - Fällt eine dynamische `EntityId` aus dem Snapshot (POI-Deaktivierung/Cleanup), deaktiviert bzw. zerstört der Client die Replica sauber (tote Leichen bleiben sichtbar, solange der Host sie im Snapshot hält).
+  2. **Distanz-priorisierte & skalierbare Enemy-Replikation am Host (`PushEnemyAndLootSnapshot`, Z. 993–1040):**
+     - `MaxReplicatedEnemies` erhöhen (z. B. `64`, oder kompakte Quantisierung für niedrige Bandbreite) **und** Gegner vor dem Füllen nach minimaler Distanz zu **allen aktiven Squad-Mitgliedern** (`Host` + alle verbundenen Clients) priorisieren, sodass Gegner in Sicht-/Kampfreichweite jedes Spielers garantiert im Snapshot landen (inkl. garantierter Quote für nahe Raider).
+     - Gleichzeitig `WorldEntitiesSnapshot` auf `NetworkVariable` Paketgröße / Steam-SDR-MTU prüfen (oder nur bei Delta/Positionsänderung pushen + bei großen Listen sauber aufteilen), damit kein NGO-Snapshot wegen Größe gedroppt wird.
+  3. **Test-/Audit-Idee:** 2-Peer-NGO-PlayMode-Test (`CoopDynamicEnemyReplicationPlayModeTests` auf `Map01_Lindenstrasse`): Host aktiviert eine `BuildingEnemySpawnZone` + spawnt eine Horden-Welle (`LargeMapWorldRuntime`), pusht `WorldEntitiesSnapshot` → Client-Test prüft, dass **alle** nahen dynamischen Walker/Runner (inkl. `EnemyId >= 500` & `>= 9000`) als aktive, sichtbare `ZombieEnemyController`-Replicas mit korrekter Position, Archetyp, Lauf-Animation und Tod-Zustand auf dem Client erscheinen und bei Despawn wieder sauber aufgeräumt werden.
+
+---
+
+### BUG-055 · Feature: Optionsfenster um Audio-Regler (Gesamt/Sounds/Musik) & Reiter „Steuerung“ (Mausempfindlichkeit) erweitern
+- **Status:** `offen` · **Priorität:** `P2 (Mittel · Feature / UX)` · **Gemeldet:** 2026-12-17 (Playtest-Feedback Philipp)
+- **Screenshots:** — *(Feature-Wunsch auf Basis von `BUG-049`)*
+- **Beobachtung / Anforderung (Philipp):**
+  1. **Reiter `AUDIO` (bisher Platzhalter aus `BUG-049`):** Funktionale Lautstärke-Regler einbauen für:
+     - **Gesamtlautstärke** (Master)
+     - **Sounds** (alle Spielgeräusche: Schritte, Schüsse, Nahkampf-Schläge/Treffer, Loot, Alarm usw.)
+     - **Musik** (persistenter Kanal für künftige/aktive Musik-Wiedergabe)
+  2. **Neuer dritter Reiter `STEUERUNG` (neben `GRAFIK` und `AUDIO`):**
+     - Erste Einstellung: **Mausempfindlichkeit** als **Zahlen-Textfeld**, in dem der aktuelle bzw. Standardwert bereits vorausgefüllt steht und per Zahleneingabe angepasst werden kann (persistent gespeichert & live wirksam im Raid).
+- **Bereits geprüfter Code-Bestand (read-only):**
+  1. **Datenmodell & Serializer (`Assets/_Project/Scripts/Core.Simulation/GameSettingsState.cs`, Z. 19–100 & `GameSettingsSerializer.cs`, Z. 29–125):**
+     - `AudioSettingsState` existiert bereits mit `MasterVolume`, `EffectsVolume`, `AmbientVolume`, `Muted` — es fehlen lediglich `MusicVolume` (`0..1`, Default `1.0f`) sowie eine neue `ControlsSettingsState`-Sektion (z. B. `MouseSensitivity`, Default `1.0f`, sicher geclamped z. B. `0.10f..5.00f`).
+  2. **UI-Modal (`Assets/_Project/UI/Shared/OptionsModal.uxml`, Z. 41–89 & `OptionsModalController.cs`):**
+     - Linke Kategorie-Leiste (`options-nav-rail`, Z. 41–45) enthält aktuell nur `GRAFIK` und `AUDIO`; `options-panel-audio` (Z. 76–87) zeigt noch die Platzhalter-Karte (`options-audio-placeholder`).
+  3. **Audio-Ausgabe (`Assets/_Project/Scripts/Game.Runtime/ZseProceduralAudio.cs`, Z. 51–70 & `PlayOneShotSafe`):**
+     - Alle SFX-`AudioSource`s (`_sfxPool`, feste `volume = 0.72f`, Z. 59) und `_ambienceSource` (`volume = 0.14f`, Z. 67) sind bisher **nicht** an `GameSettings.Audio` gekoppelt; es gibt noch keinen zentralen `AudioSettingsApplier` (`AudioListener.volume` / Kanal-Skalierung).
+  4. **Mausempfindlichkeit (`Assets/_Project/Scripts/Game.Runtime/ThirdPersonCapsuleController.cs`, Z. 21–22 & Z. 143–148; `PlayerRig.prefab`, Z. 645–646):**
+     - `ApplyLookDelta(Vector2 deltaPixels)` multipliziert hart mit den serialisierten Feldern `_mouseSensitivityX` (`0.16` im Prefab) und `_mouseSensitivityY` (`0.12` im Prefab) — ohne Runtime-Multiplikator aus `GameSettings`.
+- **Sauberer Fix-Ansatz:**
+  1. **`Core.Simulation` (`GameSettingsState.cs`, `GameSettingsSerializer.cs`):**
+     - `AudioSettingsState` um `MusicVolume` (Default `1.0f`, `0..1`) ergänzen (abwärtskompatibel zu bestehenden `settings.json`).
+     - Neue `ControlsSettingsState` mit `MouseSensitivity` (Default `1.0f`, Clamp `0.10f..5.00f`, Rundung auf 2 Nachkommastellen) ergänzen und in `GameSettingsSerializer` lesen/schreiben.
+  2. **`Game.Runtime` (`AudioSettingsApplier`, `ZseProceduralAudio.cs`, `ThirdPersonCapsuleController.cs`, `ZseGameApp.cs`, `RaidGameCoordinator.ActionsAndLoot.cs`):**
+     - `AudioSettingsApplier` setzt `AudioListener.volume = masterVolume` (0 bei Mute) und stellt effektive Kanal-Multiplikatoren (`EffectsGain`, `MusicGain`) bereit; `ZseProceduralAudio` skaliert `_sfxPool` & `_ambienceSource` live über `EffectsGain` (reagiert auf `ZseGameApp.SettingsChanged` + liest Startstand in `OnEnable`).
+     - `ThirdPersonCapsuleController` erhält `SetMouseSensitivityMultiplier(float)` (applied in `ApplyLookDelta` auf `_mouseSensitivityX` & `_mouseSensitivityY`), wird beim Raid-Start und bei Live-Änderungen aus `ZseGameApp.GameSettings.Controls.MouseSensitivity` synchronisiert.
+  3. **UI Toolkit (`OptionsModal.uxml/.uss` + `OptionsModalController.cs`):**
+     - **`AUDIO`-Panel:** 3 saubere Slider (`0–100 %` + Live-Prozentwert-Label) für **GESAMTLAUTSTÄRKE**, **SOUNDS (Schritte, Schüsse, Schläge)** und **MUSIK** — sofortige Übernahme & JSON-Speicherung.
+     - **Neuer Tab `STEUERUNG` (`options-tab-controls` / `options-panel-controls`):** Einstellung **MAUSEMPFINDLICHKEIT** mit vorausgefülltem Zahlen-`TextField` (Standardwert `1.00`, akzeptiert sowohl `.` als auch `,`, validiert & clampet auf `0.10–5.00` bei Eingabe/Blur/Enter) + klarer Standardwert-Anzeige (`Standard: 1.00`) und optionalem `STANDARD`-Reset-Button.
+  4. **Test-/Audit-Idee:** Headless-Unit-Tests (`GameSettingsStateTests`: Roundtrip + Clamping für `MusicVolume` & `MouseSensitivity`, Abwärtskompatibilität alter JSONs) + UITK-PlayMode-Tests (`Bug049OptionsModalUiTests` erweitern: alle 3 Tabs `GRAFIK`/`AUDIO`/`STEUERUNG` ohne Overlap, Slider-Änderungen wirken auf `AudioListener.volume` & `ZseProceduralAudio`, Textfeld-Eingabe `1.75` / `0,5` ändert `ThirdPersonCapsuleController`-Look-Delta und persistiert in `settings.json`).
+
+---
+
+### BUG-056 · Co-op: Keine Player-Animationen (Mitspieler gleitet steif ohne Lauf-/Sprint-/Kampf-Animation durch die Welt)
+- **Status:** `offen` · **Priorität:** `P1 (Hoch · Co-op-Immersion & Lesbarkeit)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest)
+- **Screenshot / Bezug:** `Docs/Bugs/Screenshots/2026-12-17_01_coop-charaktere-schweben-ueber-boden.jpg` + Live-Beobachtung beim Laufen im Co-op
+- **Beobachtung:** Remote-Co-op-Charaktere laufen ohne jegliche Lauf-, Sprint- oder Kampf-Animation durch die Welt — das 3D-Modell gleitet starr in der aufrechten Stand-Pose über das Terrain.
+- **Bereits geprüfte Code-/Asset-Ursache (read-only):**
+  1. **`Assets/_Project/Art/Animations/AC_Survivor_Hub.controller` (Z. 11–79):** Der für Remote-Co-op-Spieler verwendete AnimatorController (`_remoteSurvivorAnimatorController` in `RaidAuthorityNetworkState.cs`, Z. 304 & Z. 2078) besitzt ausschließlich **einen einzigen State (`Idle_Alert`)** mit **0 Transitions**. Der Float-Parameter `Speed` ist zwar angelegt (Z. 34), aber an keinerlei Blend-Tree oder State-Übergänge angeschlossen.
+  2. **`Tools/Blender/build_characters_rigged.py` (Z. 968 & Z. 1179):** `Char_Survivor_Hub.fbx` enthält bisher nur den Hub-Idle-Clip `Idle_Alert`. **Wichtiger Architektur-Vorteil:** `Char_Survivor_Hub` teilt sich mit `Char_Raider_Firearm` / `Char_Raider_Melee` dasselbe **Unity-Humanoid-Skelett (`mixamo_unity`, 64 Bones)** — kompatible Humanoid-Clips (`Walk_Patrol`, `Run_Flank`, `Aim_Fire_Pistol`, `Melee_Slash`, `Hit`, `Death`) existieren bereits im Projekt (`AC_Raider_Firearm.controller`, Z. 28–130) und können per Unity Humanoid Retargeting direkt genutzt werden, ohne Viktor-v2-Meshes anzufassen!
+  3. **`Assets/_Project/Scripts/Game.Runtime/CoopRemotePlayerAvatar.cs` (Z. 131–277):** `CoopRemotePlayerAvatar` ermittelt weder eine geglättete horizontale Bewegungsgeschwindigkeit noch setzt es jemals Animator-Parameter (`Speed`, `IsSprinting`, `IsAiming`, `Attack`, `IsDead`) — `Update()` (Z. 261–276) führt ausschließlich `Vector3.Lerp` & `Quaternion.Slerp` aus und kippt bei `Downed`/`Dead` das statische Mesh um 82°/90° (`_animator.enabled = false`).
+- **Sauberer Fix-Ansatz:**
+  1. **Dedizierter Co-op-AnimatorController (`Assets/_Project/Art/Animations/AC_Survivor_Coop.controller`, erzeugt über `CharacterOverhaulBuilder`):**
+     - `AC_Survivor_Hub.controller` bleibt sauber für das Hub-Diorama.
+     - `AC_Survivor_Coop.controller` nutzt Humanoid-Retargeting mit den vorhandenen Clips: `Idle_Alert` (`Char_Survivor_Hub`) ↔ `Walk_Patrol` (`Speed > 0.25`) ↔ `Run_Flank` (`Speed > 4.8`) sowie Upper-Body-/Combat-States (`Aim_Fire_Pistol`, `Melee_Slash`, `Hit`, `Death`) analog zu `AC_Raider_Firearm.controller`, und wird als `_remoteSurvivorAnimatorController` in `Map01_Lindenstrasse` & `Map02_Altstadt` (`WorldCompilerEditor.cs` / `RaidAuthorityNetworkState`) verdrahtet.
+  2. **`CoopRemotePlayerAvatar.cs` & `RaidAuthorityNetworkState.cs`:**
+     - Horizontale Geschwindigkeit (`Speed`) direkt aus geglätteter Frame-zu-Frame-Bewegung (`horizontalDelta / dt`, 0-GC, optional ergänzt um `MoveSpeed`/`AnimEventSeq` in `CoopPlayerPoseNetData` für Schuss-/Nahkampf-Trigger) an `_animator.SetFloat(HashSpeed, smoothedSpeed)` übergeben (`MoveAnimSpeed` proportional zur Geh-/Sprintgeschwindigkeit).
+     - `IsAiming` / `Attack` / `IsDead`-Parameter entsprechend Waffen-Slot (`_weaponIndex == 1`) und `PlayerLifeState` setzen (und auf allen `SkinnedMeshRenderer`s analog `BUG-043` `updateWhenOffscreen = true` sicherstellen).
+  3. **Test-/Audit-Idee:** PlayMode-Regressions-Test (`CoopRemoteAvatarAnimationPlayModeTests`): `CoopRemotePlayerAvatar` erhält `AC_Survivor_Coop.controller`, wird über simulierte `ApplyReplicatedState`-Updates mit ~4,5 m/s (Walk) und ~7,2 m/s (Sprint) bewegt → prüfen, dass `HasValidHumanoidAvatar == true`, `Animator.GetFloat("Speed") > 3.0f` und der aktive Animator-State von `Idle_Alert` in `Walk_Patrol` / `Run_Flank` wechselt (sowie im Stand sauber zurück in `Idle_Alert`).
+
+---
+
+### BUG-057 · Co-op-Audit: Kisten-Loot, Raider-Drops & Inventar-Drops nicht vollständig synchronisiert
+- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Loot-Integrität)` · **Gemeldet:** 2026-12-17 (Systematisches Co-op-Sync-Audit auf Philipps Wunsch)
+- **Screenshots:** — *(Read-Only-Code-Audit)*
+- **Beobachtung / Audit-Befund:** Beim Durchprüfen aller Loot- und Drop-Pfade im Co-op zeigen sich **5 konkrete Synchronisations-Lücken**:
+  1. **Nicht-deterministische Kisten-Indizes zwischen 2 PCs (`RaidGameCoordinator.HudAndLifecycle.cs`, Z. 155 & `RaidAuthorityNetworkState.cs`, Z. 1042–1049, Z. 1913–1924):**
+     - `RefreshSceneCaches()` füllt `_lootContainers = FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include)` **ohne Sortierung**. `WorldEntitiesSnapshot.LootedContainerIndices` überträgt aber reine Array-Indizes — weicht die `FindObjectsByType`-Reihenfolge auf Host vs. Client ab, wird auf dem Client eine falsche Kiste als gelootet markiert!
+  2. **Loot-Vernichtung bei vollem Client-Rucksack (`RaidGameCoordinator.ActionsAndLoot.cs`, Z. 60–95, `TryLootNearestContainerForClientOnHost`):**
+     - `nearest.TryConsumeForRemoteClient(this)` (Z. 84) markiert die Kiste als leer / zerstört den Drop **bevor** `p.Loadout.TryAddFoundLoot(...)` (Z. 91) überhaupt auf freien Grid-Platz geprüft wird! Bei vollem Client-Rucksack verschwindet das Item spurlos ohne Feedback.
+  3. **Raider-Loot-Beutel für Clients unsichtbar (`RaiderEnemyController.cs`, Z. 568 vs. `RaidAuthorityNetworkState.cs`, Z. 1061):**
+     - `RaiderEnemyController` ruft `ConfigureRuntimeDrop(...)` ohne `destroyOnLoot: true` und ohne `dynamicDropId` (`0`) auf; `PushEnemyAndLootSnapshot()` (Z. 1061) ignoriert jedoch alle Drops mit `!d.DestroyOnLoot || d.DynamicDropId <= 0` → **Client sieht getötete Raider-Loot-Taschen nie!**
+  4. **Client-Inventory-Drop entfernt Item nicht aus Host-`p.Loadout` (`RaidAuthorityNetworkState.cs`, Z. 1521–1550, `RequestClientDropWorldItemServerRpc`):**
+     - Host spawnt zwar den World-Drop, zieht das Item aber **nie** aus `p.Loadout` (und bei gedroppter Munition nie aus `p.AmmoReserve`) ab → Host-Inventar & Client-Inventar laufen auseinander (Dupe-/Phantom-Item-Risiko).
+  5. **Positions-Konsistenz nach `BUG-051` (`RaidAuthorityNetworkState.cs`, Z. 1598 & `RaidGameCoordinator.ActionsAndLoot.cs`, Z. 21, 659):**
+     - `TryLootNearestContainer()` und `DispatchWorldDropForPlayer()` senden `_playerController.transform.position` (Kapsel-Mitte), was nach der `BUG-051`-Umstellung von `SquadPose.Position` auf `FootWorldPosition` `1,08 m` Höhenversatz in `ValidateClientLootRequestOnServer` erzeugt → alle Client-Positions-RPCs einheitlich auf `FootWorldPosition` umstellen!
+- **Sauberer Fix-Ansatz:**
+  1. `_lootContainers` (und `_extractionZones`) in `RefreshSceneCaches()` deterministisch nach stabiler Weltkoordinate `(round(x*10), round(y*10), round(z*10), name)` sortieren.
+  2. In `TryLootNearestContainerForClientOnHost` **zuerst** `p.Loadout.TryAddFoundLoot(...)` prüfen/ausführen, erst bei Erfolg `nearest.TryConsumeForRemoteClient(this)` + `GrantClientLootPickupClientRpc` feuern; bei Misserfolg Toast-RPC (*„Rucksack voll!“*) an Client senden, Kiste bleibt unangetastet.
+  3. `RaiderEnemyController` über `RaidGameCoordinator.SpawnWorldDropItemOnHost(...)` (oder zentrale ID-Vergabe mit `destroyOnLoot: true`, `dynamicDropId > 0`) spawnen lassen + sofort `PushEnemyAndLootSnapshot()` triggern.
+  4. `RequestClientDropWorldItemServerRpc` verifiziert & entfernt das gedroppte Item (inkl. Munitions-Reserve-Sync) aus Host-`p.Loadout`, bevor der World-Drop entsteht; alle Client-Positions-RPCs (`Loot`, `Drop`, `Extract`, `Pose`) einheitlich auf `FootWorldPosition`.
+  5. **Test-/Audit-Idee:** 2-Peer-NGO-PlayMode-Test (`CoopLootAndDropSyncPlayModeTests`): Host & Client looten verschiedene Kisten (deterministischer Index-Check auf beiden Peers), Client-Loot bei vollem Rucksack lässt Kiste unversehrt, Raider-Drop erscheint auf Client & verschwindet beim Aufheben auf beiden Peers, Client-Drop aktualisiert Host-`p.Loadout` + `AmmoReserve`.
+
+---
+
+### BUG-058 · Co-op-Audit: Client-Extraktion fehlt komplett (Softlock), Client-Raid-Fortschritt wird nicht gespeichert & Taschenlampe/Revive-Bugs
+- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Raid-Loop & Progression)` · **Gemeldet:** 2026-12-17 (Systematisches Co-op-Sync-Audit auf Philipps Wunsch)
+- **Screenshots:** — *(Read-Only-Code-Audit)*
+- **Beobachtung / Audit-Befund:** Über Kampf, Items & Loot hinaus zeigen sich im Co-op-Raid-Lebenszyklus **4 weitere zentrale Sync-Lücken**:
+  1. **Co-op-Clients können nicht extrahieren → Host-Spectator-Softlock (`RaidGameCoordinator.ActionsAndLoot.cs`, Z. 925–956 & `RaidAuthorityNetworkState.cs`, Z. 1361):**
+     - `TickExtractionAndRaidTimer` (Z. 925–956) prüft **ausschließlich den Host** (`_playerController.transform.position`) gegen `_extractionZones`.
+     - `RequestClientExtractServerRpc` (`RaidAuthorityNetworkState.cs`, Z. 1361) wird **nirgends im gesamten Projekt aufgerufen**! Ein Client in einer Exfil-Zone löst weder einen Extraktions-Countdown (inkl. Loud-Alarm) noch eine Extraktion aus. Extrahiert der Host zuerst, landet er im Spectator-Modus (`AreAllSquadMembersFinished() == false`) und der Trupp hängt im Softlock!
+  2. **Client verliert nach dem Raid sämtlichen Loot, XP, Credits & Infektionsstatus (`RaidGameCoordinator.cs`, Z. 174, 285–312 & `RaidGameCoordinator.HudAndLifecycle.cs`, Z. 51–54, 294–306):**
+     - Da der Client per NGO-`SceneManager.LoadScene` in die Map geladen wird (`HasPendingSceneRaid == false`), nutzt er eine lokale Wegwerf-`HubRaidSession` (`_usingPersistentGameApp == false`).
+     - Beim Extrahieren, Sterben oder Zurückkehren in `Hub_Bunker.unity` wird `ZseGameApp.Instance.Session` / `RecordRaidCompletedAndSave()` auf dem Client **nie** aktualisiert — der Client behält weder gelootete Items noch XP/Credits (und verliert bei Tod auch kein Gear aus seinem echten Profil).
+  3. **Client-Taschenlampe bei Nacht-Raids gesperrt (`RaidGameCoordinator.ActionsAndLoot.cs`, Z. 1055–1058):**
+     - `RequestToggleFlashlight()` bricht mit `if (!IsAuthority || _atmosphere == null) return false;` ab — in `QuarantineNight`-Raids steht der Client im Dunkeln ohne `[F]`-Taschenlampe.
+  4. **Revive-Abbruch-Seiteneffekt & Höhenversatz (`RaidGameCoordinator.ActionsAndLoot.cs`, Z. 1784, 1808 & Z. 1863–1871):**
+     - `StopLocalReviveHold()` (Z. 1863–1871) ruft versehentlich `_spectatorState.Reset()`, `_spectatorCamera?.ExitSpectatorMode()` und `_hostPendingFinishRecorded = false` auf (Copy-Paste-Fehler!). Zudem nutzt `FindNearestDownedTeammateInRange` (Z. 1784/1808) `selfPos` statt `FootWorldPosition` gegen Remote-Avatare.
+- **Sauberer Fix-Ansatz:**
+  1. **Host-authoritative Per-Participant-Extraktion (`CoopRaidParticipantSystem` / `RaidGameCoordinator.ActionsAndLoot.cs`):**
+     - Host prüft in `TickExtractionAndRaidTimer` für **jeden lebenden Teilnehmer** (Host + alle Clients anhand deren autoritativer Position `p.Position`), ob er in einer `_extractionZones` steht, führt pro Teilnehmer einen eigenen `RaidExtractionState`-Countdown (inkl. Loud-Exfil-Alarm auf `_noiseBus`!) und repliziert den persönlichen Exfil-Status (`IsExtracting`, `ZoneLabel`, `IsLoud`, `RemainingSeconds`, `Progress01`) im `CoopParticipantSnapshotNetData` ans Client-HUD.
+     - Bei Ablauf markiert der Host den Client via `ApplyClientExtractOnHost(clientId)` als `Extracted` (Client wechselt in Spectator-Modus bis Squad fertig ist, oder löst bei letztem Spieler den gemeinsamen Squad-Abschluss aus).
+  2. **Persistente Client-Raid-Session & Outcome-Save (`ZseGameApp` + `RaidGameCoordinator` + `NotifyClientRaidOutcomeClientRpc`):**
+     - Wenn der Client über eine aktive Co-op-Lobby in eine Raid-Map eintritt (`ZseGameApp.Instance != null`), bindet `RaidGameCoordinator` direkt die persistente `ZseGameApp.Instance.Session` (`_usingPersistentGameApp = true`, startet den Raid lokal auf dem echten Profil-Loadout) und schließt den Raid bei autoritativem Host-Outcome (`Extracted` / `Died` / `DiedMia` / `DiedZombified` via `ClientRpc` + Rückfallschutz) sauber über `CompleteExtraction`/`CompleteDeath` + `ZseGameApp.Instance.RecordRaidCompletedAndSave()` ab!
+  3. **Client-Taschenlampe `[F]` freigeben:** Lokale Taschenlampe (`_atmosphere.ToggleFlashlight()` + `SuburbAtmosphereController` + Audio) für Clients zulassen (ohne Host-Simulation zu mutieren; Tag/Nacht-Preset bleibt Host-authoritativ).
+  4. **`StopLocalReviveHold()` bereinigen:** Nur `_isHoldingRevive = false`, `_reviveTargetClientId = NoReviverClientId` und `ApplyReviveCancelOnHost` / `RequestClientReviveCancelServerRpc` ausführen (keine Spectator-/Finish-Flags anfassen!); Distanzcheck in `FindNearestDownedTeammateInRange` einheitlich auf `FootWorldPosition`.
+  5. **Test-/Audit-Idee:** 2-Peer-NGO-PlayMode-Test (`CoopClientExtractionAndPersistencePlayModeTests`): Client läuft in Quiet-Edge-Exfil-Zone → Client-HUD zeigt Exfil-Banner & Countdown → Client extrahiert erfolgreich → Host extrahiert ebenfalls → beide Profile speichern Loot & XP persistent in `ZseGameApp` ohne Softlock; zusätzlich Test für Client-`[F]`-Taschenlampe & Revive-Cancel ohne Spectator-Reset.
 
 ---
 
