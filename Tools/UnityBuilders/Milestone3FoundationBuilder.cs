@@ -39,7 +39,13 @@ public static class Milestone3FoundationBuilder
     private const string PanelSettingsPath = "Assets/_Project/UI/PanelSettings/ZsePanelSettings.asset";
     private const string HubBunkerUxmlPath = "Assets/_Project/UI/Hub/HubBunkerScreen.uxml";
 
+    [System.Obsolete("Superseded by WorldCompilerEditor & CharacterOverhaulBuilder; kept only as historical reference.", error: true)]
     public static string BuildPhase1()
+    {
+        throw new System.NotSupportedException("Milestone3FoundationBuilder.BuildPhase1() is obsolete (Sprint-2 layout). Use WorldCompilerEditor.CompileAllPlayableSectors() instead.");
+    }
+
+    private static string LegacyBuildPhase1Reference()
     {
         EnsureFolder(PrefabRoot);
         EnsureFolder(PrefabRoot + "/Player");

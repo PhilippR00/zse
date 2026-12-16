@@ -497,9 +497,13 @@ public static class WorldCompilerEditor
             cmCamGo.AddComponent<CinemachineFollow>();
             cmCamGo.AddComponent<CinemachineRotationComposer>();
             Transform camTarget = playerGo.transform.Find("CameraTarget");
-            Transform lookTarget = playerGo.transform.Find("AimLookTarget");
+            Transform lookTarget = playerGo.transform.Find("CameraTarget/AimLookTarget") ?? playerGo.transform.Find("AimLookTarget");
             if (camTarget != null) cmCam.Target.TrackingTarget = camTarget;
-            if (lookTarget != null) cmCam.Target.LookAtTarget = lookTarget;
+            if (lookTarget != null)
+            {
+                cmCam.Target.CustomLookAtTarget = true;
+                cmCam.Target.LookAtTarget = lookTarget;
+            }
         }
 
         // 5. NetworkManager
@@ -3851,7 +3855,7 @@ public static class WorldCompilerEditor
         EnsureV2Material(dict, "Mat_GrassTuft", new Color(0.31f, 0.39f, 0.22f), 0.08f, 0.0f, doubleSided: true, diffuseTexPath: null, normalTexPath: null);
         EnsureV2Material(dict, "Mat_WeedRust", new Color(0.49f, 0.33f, 0.19f), 0.08f, 0.0f, doubleSided: true, diffuseTexPath: null, normalTexPath: null);
         EnsureV2Material(dict, "Mat_CurbGranite", new Color(0.76f, 0.77f, 0.74f), 0.18f, 0.0f, doubleSided: false, diffuseTexPath: $"{TexRoot}/T_Concrete_Albedo.png", normalTexPath: $"{TexRoot}/T_Concrete_Normal.png");
-        EnsureV2Material(dict, "Mat_ContainerRust", new Color(0.24f, 0.35f, 0.37f), 0.28f, 0.35f, doubleSided: false, diffuseTexPath: $"{TexRoot}/T_Metal_Albedo.png", normalTexPath: $"{TexRoot}/T_Metal_Normal.png");
+        EnsureV2Material(dict, "Mat_ContainerRust", new Color(0.24f, 0.35f, 0.37f), 0.28f, 0.35f, doubleSided: false, diffuseTexPath: $"{TexRoot}/T_MetalDark_Albedo.png", normalTexPath: $"{TexRoot}/T_MetalDark_Normal.png");
         EnsureV2Material(dict, "Mat_CarBodySilver", new Color(0.49f, 0.52f, 0.55f), 0.58f, 0.42f, doubleSided: false, diffuseTexPath: null, normalTexPath: null);
         EnsureV2Material(dict, "Mat_CarBodyOlive", new Color(0.27f, 0.33f, 0.25f), 0.50f, 0.30f, doubleSided: false, diffuseTexPath: null, normalTexPath: null);
         EnsureV2Material(dict, "Mat_CarBodyWhite", new Color(0.73f, 0.72f, 0.68f), 0.46f, 0.15f, doubleSided: false, diffuseTexPath: null, normalTexPath: null);

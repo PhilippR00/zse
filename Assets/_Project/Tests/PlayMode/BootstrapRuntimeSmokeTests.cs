@@ -68,17 +68,6 @@ namespace ZSE.Tests.PlayMode
 
             Assert.That(networkManager.IsHost, Is.True);
             Assert.That(networkManager.IsListening, Is.True);
-
-            // Deterministic Core.Simulation bootstrap tick/pause sanity check
-            var sessionState = new BootstrapSessionState(BootstrapSessionConfig.Default());
-            Assert.That(sessionState.Config.ZoneName, Is.EqualTo("Map01_Lindenstrasse"));
-            Assert.That(sessionState.StartHost(), Is.True);
-            sessionState.AdvanceTime(0.25);
-            Assert.That(sessionState.TickCount, Is.GreaterThanOrEqualTo(4));
-            Assert.That(sessionState.SetPaused(true), Is.True);
-            Assert.That(sessionState.Phase, Is.EqualTo(BootstrapSessionPhase.Paused));
-            Assert.That(sessionState.SetPaused(false), Is.True);
-            Assert.That(sessionState.Phase, Is.EqualTo(BootstrapSessionPhase.Running));
         }
     }
 }

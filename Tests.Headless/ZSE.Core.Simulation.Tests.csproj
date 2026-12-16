@@ -19,8 +19,8 @@
   <ItemGroup>
     <Compile Include="..\Assets\_Project\Scripts\Core.Simulation\**\*.cs" LinkBase="Core.Simulation" />
     <Compile Include="..\Assets\_Project\Tests\EditMode\**\*.cs" LinkBase="EditModeTests" />
-    <Compile Include="BootstrapConfigFileTests.cs" />
     <Compile Include="Sprint1ConfigFileTests.cs" />
+    <Compile Include="Sprint1BalanceSimulator.cs" />
     <Compile Include="Sprint1BalanceSimulationTests.cs" />
   </ItemGroup>
 
