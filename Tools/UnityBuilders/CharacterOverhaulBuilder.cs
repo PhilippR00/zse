@@ -15,6 +15,7 @@ public static class CharacterOverhaulBuilder
     private const string CharTexRoot = "Assets/_Project/Art/Textures/Characters";
     private const string CharMatRoot = "Assets/_Project/Art/Materials/Characters";
     private const string AnimRoot = "Assets/_Project/Art/Animations";
+    private const string MixamoAnimRoot = AnimRoot + "/Mixamo";
     private const string CharModelRoot = "Assets/_Project/Art/Models/CharactersAndWeapons";
     private const string PrefabEnemiesRoot = "Assets/_Project/Prefabs/Enemies";
     private const string ResourcesNetworkRoot = "Assets/_Project/Resources/Network";
@@ -46,19 +47,23 @@ public static class CharacterOverhaulBuilder
         EnsureFolder(CharTexRoot);
         EnsureFolder(CharMatRoot);
         EnsureFolder(AnimRoot);
+        EnsureFolder(MixamoAnimRoot + "/Survivor");
+        EnsureFolder(MixamoAnimRoot + "/Zombies");
+        EnsureFolder(MixamoAnimRoot + "/Raiders");
 
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
         ConfigureCharacterTextureImporters();
         Dictionary<string, Material> charMats = CreateOrUpdateSurvivorMaterials();
         ConfigureSurvivorFbxImport(charMats);
+        VerifyZeroPlasterNormalOnAssets(new[] { SurvivorFbxPath });
         AnimatorController survivorController = CreateOrUpdateSurvivorAnimatorController();
         UpdateHubBunkerSceneSurvivor(charMats, survivorController);
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        return $"CharacterOverhaulBuilder Phase 2A OK: {charMats.Count} Mat_Char_* URP PBR materials created, Char_Survivor_Hub.fbx configured as valid Unity Humanoid Avatar + Idle_Alert, AC_Survivor_Hub.controller built, and Hub_Bunker.unity updated.";
+        return $"CharacterOverhaulBuilder Phase 2A/V2 OK: {charMats.Count} Mat_Char_* URP PBR materials updated (0x plaster), Char_Survivor_Hub.fbx configured as valid Unity Humanoid Avatar + BlendShapes + Mixamo-ready AC_Survivor_Hub.controller, and Hub_Bunker.unity updated.";
     }
 
     public static string BuildPhase2B()
@@ -151,11 +156,19 @@ public static class CharacterOverhaulBuilder
             string fileName = Path.GetFileNameWithoutExtension(path);
             bool isSkinHero = fileName.IndexOf("_Skin", StringComparison.OrdinalIgnoreCase) >= 0;
             bool isEye = fileName.StartsWith("T_Char_Eye_", StringComparison.OrdinalIgnoreCase);
-            TextureWrapMode desiredWrap = (isSkinHero || isEye) ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+            bool isBakedCharUv = fileName.StartsWith("T_Char_Viktor_", StringComparison.OrdinalIgnoreCase);
+            bool isHairCard = fileName.IndexOf("_Hair", StringComparison.OrdinalIgnoreCase) >= 0;
+            TextureWrapMode desiredWrap = (isSkinHero || isEye || isBakedCharUv) ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
             int desiredMaxSize = (isSkinHero && !fileName.EndsWith("_AO", StringComparison.OrdinalIgnoreCase) && !fileName.EndsWith("_MetallicSmoothness", StringComparison.OrdinalIgnoreCase))
                 ? 2048
-                : (isEye ? 512 : 1024);
+                : ((isEye || isHairCard) ? 512 : 1024);
             bool dirty = false;
+
+            if (isHairCard && !importer.alphaIsTransparency)
+            {
+                importer.alphaIsTransparency = true;
+                dirty = true;
+            }
 
             if (fileName.EndsWith("_Normal", StringComparison.OrdinalIgnoreCase))
             {
@@ -203,17 +216,31 @@ public static class CharacterOverhaulBuilder
             "Mat_Char_Survivor_Eye", urpLit, "T_Char_Eye_Viktor",
             Color.white, metallic: 0.0f, smoothness: 0.90f, bumpScale: 0.0f, Vector2.one, occlusionStrength: 0.0f);
 
-        dict["Mat_Char_Survivor_Jacket"] = BuildCharLit(
-            "Mat_Char_Survivor_Jacket", urpLit, "T_Char_WaxedCanvas_Olive",
-            new Color(0.86f, 0.88f, 0.80f, 1f), metallic: 0.0f, smoothness: 0.24f, bumpScale: 0.75f, new Vector2(2.4f, 2.4f), occlusionStrength: 0.65f);
+        dict["Mat_Char_Survivor_Hair"] = BuildCharHairAlphaClip(
+            "Mat_Char_Survivor_Hair", urpLit, "T_Char_Viktor_Hair",
+            new Color(0.92f, 0.86f, 0.80f, 1f), smoothness: 0.18f, cutoff: 0.06f);
+
+        bool hasBakedViktorJacket = LoadCharTex("T_Char_Viktor_Jacket_Albedo") != null;
+        dict["Mat_Char_Survivor_Jacket"] = hasBakedViktorJacket
+            ? BuildCharLit(
+                "Mat_Char_Survivor_Jacket", urpLit, "T_Char_Viktor_Jacket",
+                Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.85f, Vector2.one, occlusionStrength: 0.65f)
+            : BuildCharLit(
+                "Mat_Char_Survivor_Jacket", urpLit, "T_Char_WaxedCanvas_Olive",
+                new Color(0.86f, 0.88f, 0.80f, 1f), metallic: 0.0f, smoothness: 0.24f, bumpScale: 0.75f, new Vector2(2.4f, 2.4f), occlusionStrength: 0.65f);
 
         dict["Mat_Char_Survivor_Collar"] = BuildCharLit(
             "Mat_Char_Survivor_Collar", urpLit, "T_Char_WaxedCanvas_Olive",
-            new Color(0.66f, 0.60f, 0.50f, 1f), metallic: 0.0f, smoothness: 0.20f, bumpScale: 0.70f, new Vector2(2.8f, 2.8f), occlusionStrength: 0.65f);
+            new Color(0.62f, 0.56f, 0.48f, 1f), metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.65f, new Vector2(2.8f, 2.8f), occlusionStrength: 0.65f);
 
-        dict["Mat_Char_Survivor_Pants"] = BuildCharLit(
-            "Mat_Char_Survivor_Pants", urpLit, "T_Char_RipstopCargo_Slate",
-            new Color(0.84f, 0.86f, 0.88f, 1f), metallic: 0.0f, smoothness: 0.20f, bumpScale: 0.70f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.60f);
+        bool hasBakedViktorPants = LoadCharTex("T_Char_Viktor_Pants_Albedo") != null;
+        dict["Mat_Char_Survivor_Pants"] = hasBakedViktorPants
+            ? BuildCharLit(
+                "Mat_Char_Survivor_Pants", urpLit, "T_Char_Viktor_Pants",
+                Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.80f, Vector2.one, occlusionStrength: 0.65f)
+            : BuildCharLit(
+                "Mat_Char_Survivor_Pants", urpLit, "T_Char_RipstopCargo_Slate",
+                new Color(0.84f, 0.86f, 0.88f, 1f), metallic: 0.0f, smoothness: 0.20f, bumpScale: 0.70f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.60f);
 
         dict["Mat_Char_Survivor_Rig"] = BuildCharLit(
             "Mat_Char_Survivor_Rig", urpLit, "T_Char_CorduraNylon_Slate",
@@ -223,9 +250,14 @@ public static class CharacterOverhaulBuilder
             "Mat_Char_Survivor_Pouch", urpLit, "T_Char_WaxedCanvas_Olive",
             new Color(0.94f, 0.92f, 0.82f, 1f), metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.72f, new Vector2(2.8f, 2.8f), occlusionStrength: 0.68f);
 
-        dict["Mat_Char_Survivor_PackLeather"] = BuildCharLit(
-            "Mat_Char_Survivor_PackLeather", urpLit, "T_Char_WornLeather_Rust",
-            new Color(0.84f, 0.76f, 0.70f, 1f), metallic: 0.02f, smoothness: 0.34f, bumpScale: 0.72f, new Vector2(2.2f, 2.2f), occlusionStrength: 0.68f);
+        bool hasBakedViktorPack = LoadCharTex("T_Char_Viktor_Pack_Albedo") != null;
+        dict["Mat_Char_Survivor_PackLeather"] = hasBakedViktorPack
+            ? BuildCharLit(
+                "Mat_Char_Survivor_PackLeather", urpLit, "T_Char_Viktor_Pack",
+                Color.white, metallic: 0.02f, smoothness: 0.28f, bumpScale: 0.0f, Vector2.one, occlusionStrength: 0.72f)
+            : BuildCharLit(
+                "Mat_Char_Survivor_PackLeather", urpLit, "T_Char_WornLeather_Rust",
+                new Color(0.84f, 0.76f, 0.70f, 1f), metallic: 0.02f, smoothness: 0.34f, bumpScale: 0.72f, new Vector2(2.2f, 2.2f), occlusionStrength: 0.68f);
 
         dict["Mat_Char_Survivor_BootLeather"] = BuildCharLit(
             "Mat_Char_Survivor_BootLeather", urpLit, "T_Char_WornLeather_Rust",
@@ -1117,16 +1149,102 @@ public static class CharacterOverhaulBuilder
         }
     }
 
-    private static AnimatorController CreateOrUpdateSurvivorAnimatorController()
+    private sealed class MixamoClipSpec
     {
-        AnimationClip idleClip = AssetDatabase.LoadAllAssetsAtPath(SurvivorFbxPath)
+        public string RelativeFbxPath;
+        public string TargetClipName;
+        public bool Loop;
+    }
+
+    private static AnimationClip TryConfigureAndLoadMixamoClip(MixamoClipSpec spec)
+    {
+        string fullPath = MixamoAnimRoot + "/" + spec.RelativeFbxPath;
+        var importer = AssetImporter.GetAtPath(fullPath) as ModelImporter;
+        if (importer == null)
+        {
+            return null;
+        }
+
+        bool dirty = false;
+        if (importer.animationType != ModelImporterAnimationType.Human)
+        {
+            importer.animationType = ModelImporterAnimationType.Human;
+            dirty = true;
+        }
+        if (importer.avatarSetup != ModelImporterAvatarSetup.CreateFromThisModel)
+        {
+            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            dirty = true;
+        }
+        if (!importer.importAnimation)
+        {
+            importer.importAnimation = true;
+            dirty = true;
+        }
+        if (dirty)
+        {
+            importer.SaveAndReimport();
+        }
+
+        ModelImporterClipAnimation[] defaults = importer.defaultClipAnimations;
+        if (defaults != null && defaults.Length > 0)
+        {
+            ModelImporterClipAnimation[] existing = importer.clipAnimations;
+            bool needsClipReimport = existing == null || existing.Length != defaults.Length
+                || !string.Equals(existing[0].name, spec.TargetClipName, StringComparison.Ordinal)
+                || existing[0].loopTime != spec.Loop
+                || !existing[0].lockRootPositionXZ;
+            if (needsClipReimport)
+            {
+                for (int i = 0; i < defaults.Length; i++)
+                {
+                    if (i == 0) defaults[i].name = spec.TargetClipName;
+                    defaults[i].loopTime = spec.Loop;
+                    defaults[i].loopPose = spec.Loop;
+                    defaults[i].lockRootRotation = true;
+                    defaults[i].lockRootHeightY = true;
+                    defaults[i].lockRootPositionXZ = true;
+                    defaults[i].keepOriginalOrientation = true;
+                    defaults[i].keepOriginalPositionY = true;
+                    defaults[i].keepOriginalPositionXZ = true;
+                }
+                importer.clipAnimations = defaults;
+                importer.SaveAndReimport();
+            }
+        }
+
+        return AssetDatabase.LoadAllAssetsAtPath(fullPath)
             .OfType<AnimationClip>()
             .FirstOrDefault(c => !c.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase));
+    }
 
-        if (idleClip == null)
+    private static Dictionary<string, AnimationClip> ResolveCharacterClips(string fallbackFbxPath, MixamoClipSpec[] mixamoSpecs)
+    {
+        Dictionary<string, AnimationClip> resolved = LoadClipsByName(fallbackFbxPath);
+        if (mixamoSpecs == null) return resolved;
+
+        for (int i = 0; i < mixamoSpecs.Length; i++)
         {
-            throw new Exception($"No AnimationClip found inside {SurvivorFbxPath}.");
+            AnimationClip mxClip = TryConfigureAndLoadMixamoClip(mixamoSpecs[i]);
+            if (mxClip != null)
+            {
+                resolved[mixamoSpecs[i].TargetClipName] = mxClip;
+            }
         }
+        return resolved;
+    }
+
+    private static AnimatorController CreateOrUpdateSurvivorAnimatorController()
+    {
+        var survivorMixamoSpecs = new[]
+        {
+            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Idle_Alert.fbx", TargetClipName = "Idle_Alert", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Walk.fbx", TargetClipName = "Walk", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Run.fbx", TargetClipName = "Run", Loop = true },
+        };
+
+        Dictionary<string, AnimationClip> clips = ResolveCharacterClips(SurvivorFbxPath, survivorMixamoSpecs);
+        AnimationClip idleClip = RequireClip(clips, "Idle_Alert");
 
         if (AssetDatabase.LoadAssetAtPath<AnimatorController>(SurvivorControllerPath) != null)
         {
@@ -1134,10 +1252,29 @@ public static class CharacterOverhaulBuilder
         }
 
         AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(SurvivorControllerPath);
+        controller.AddParameter(new AnimatorControllerParameter { name = "Speed", type = AnimatorControllerParameterType.Float, defaultFloat = 0f });
+
         AnimatorStateMachine sm = controller.layers[0].stateMachine;
         AnimatorState idleState = sm.AddState("Idle_Alert");
         idleState.motion = idleClip;
         sm.defaultState = idleState;
+
+        if (clips.TryGetValue("Walk", out AnimationClip walkClip))
+        {
+            AnimatorState walkState = sm.AddState("Walk");
+            walkState.motion = walkClip;
+            AddTransition(idleState, walkState, 0.14f, ("Speed", AnimatorConditionMode.Greater, 0.15f));
+            AddTransition(walkState, idleState, 0.16f, ("Speed", AnimatorConditionMode.Less, 0.12f));
+
+            if (clips.TryGetValue("Run", out AnimationClip runClip))
+            {
+                AnimatorState runState = sm.AddState("Run");
+                runState.motion = runClip;
+                AddTransition(walkState, runState, 0.12f, ("Speed", AnimatorConditionMode.Greater, 3.2f));
+                AddTransition(runState, walkState, 0.14f, ("Speed", AnimatorConditionMode.Less, 2.8f));
+                AddTransition(runState, idleState, 0.16f, ("Speed", AnimatorConditionMode.Less, 0.12f));
+            }
+        }
 
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
@@ -1194,6 +1331,7 @@ public static class CharacterOverhaulBuilder
 
         SurvivorAppearanceRig appearance = survivorInst.GetComponent<SurvivorAppearanceRig>() ?? survivorInst.AddComponent<SurvivorAppearanceRig>();
         appearance.AutoResolveReferencesIfNeeded();
+        appearance.SyncBlendShapesFromCurrentLayerStates();
         EditorUtility.SetDirty(appearance);
 
         // Tune Hub fill lights so Viktor's face, dark cargo pants, knee pads & laced boots read crisply without blown-out skin or crushed blacks
@@ -1300,6 +1438,35 @@ public static class CharacterOverhaulBuilder
         {
             mat.SetTexture("_OcclusionMap", null);
         }
+
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
+    private static Material BuildCharHairAlphaClip(string matName, Shader shader, string texPrefix, Color tint, float smoothness, float cutoff)
+    {
+        Material mat = LoadOrCreateMaterial(matName, shader);
+        mat.SetColor("_BaseColor", tint);
+        mat.SetFloat("_Metallic", 0.0f);
+        mat.SetFloat("_Smoothness", smoothness);
+        mat.SetFloat("_AlphaClip", 1.0f);
+        mat.SetFloat("_Cutoff", cutoff);
+        mat.SetFloat("_Cull", 0.0f); // Double-sided hair cards
+        mat.EnableKeyword("_ALPHATEST_ON");
+        mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+
+        Texture2D albedo = LoadCharTex(texPrefix + "_Albedo");
+        if (albedo != null)
+        {
+            mat.SetTexture("_BaseMap", albedo);
+            mat.SetTextureScale("_BaseMap", Vector2.one);
+        }
+
+        mat.SetTexture("_BumpMap", null);
+        mat.DisableKeyword("_NORMALMAP");
+        mat.SetTexture("_MetallicGlossMap", null);
+        mat.DisableKeyword("_METALLICSPECGLOSSMAP");
+        mat.SetTexture("_OcclusionMap", null);
 
         EditorUtility.SetDirty(mat);
         return mat;

@@ -83,6 +83,15 @@ namespace ZSE.Tests.PlayMode
             Assert.That(survivorRig.HasValidHumanoidAvatar, Is.True, "HubSurvivorHero must have a valid Unity Humanoid Avatar.");
             Assert.That(survivorRig.HasActiveAnimator, Is.True, "HubSurvivorHero must have an active Animator controller.");
             Assert.That(survivorRig.SkinnedLayerCount, Is.GreaterThanOrEqualTo(6), "HubSurvivorHero must expose L0..L4 skinned submeshes.");
+            Assert.That(survivorRig.HasCompressedUnderVestBlendShape, Is.True, "L2_Outer_FieldJacket must expose Compressed_UnderVest BlendShape.");
+
+            survivorRig.SetLayerVisibility(showJacket: true, showArmor: false, showPack: true, showHeadgear: false);
+            Assert.That(survivorRig.JacketUnderVestBlendShapeWeight, Is.EqualTo(0f).Within(0.1f), "Compressed_UnderVest should relax to 0 when armor is hidden.");
+            Assert.That(survivorRig.HairCompressedBlendShapeWeight, Is.EqualTo(0f).Within(0.1f), "Compressed_Hair should relax to 0 when headgear is hidden.");
+
+            survivorRig.SetLayerVisibility(showJacket: true, showArmor: true, showPack: true, showHeadgear: true);
+            Assert.That(survivorRig.JacketUnderVestBlendShapeWeight, Is.EqualTo(100f).Within(0.1f), "Compressed_UnderVest should engage to 100 when armor is shown.");
+            Assert.That(survivorRig.HairCompressedBlendShapeWeight, Is.EqualTo(100f).Within(0.1f), "Compressed_Hair should engage to 100 when headgear is shown.");
 
             survivorRig.ApplyLoadout(new LoadoutSelection(takeMelee: true, takeFirearm: false, ammoCount: 0, putAntidoteInSecureContainer: true));
             Assert.That(survivorRig.IsCrowbarVisible, Is.True, "Crowbar attachment should be visible when TakeMelee is true.");

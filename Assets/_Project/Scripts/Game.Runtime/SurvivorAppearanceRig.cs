@@ -24,6 +24,8 @@ namespace ZSE.Game.Runtime
         public const string AnchorHipPistolName = "Anchor_Hip_Pistol";
         public const string AnchorHandRightName = "Anchor_Hand_R";
         public const string AnchorHandLeftName = "Anchor_Hand_L";
+        public const string BlendShapeCompressedUnderVest = "Compressed_UnderVest";
+        public const string BlendShapeCompressedHair = "Compressed_Hair";
 
         [Header("Rig & Animator")]
         [SerializeField] private Animator _animator;
@@ -81,10 +83,15 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        public bool HasCompressedUnderVestBlendShape => TryGetBlendShapeIndex(_layer2Jacket, BlendShapeCompressedUnderVest, out _, out _);
+        public float JacketUnderVestBlendShapeWeight => TryGetBlendShapeIndex(_layer2Jacket, BlendShapeCompressedUnderVest, out SkinnedMeshRenderer smr, out int idx) ? smr.GetBlendShapeWeight(idx) : 0f;
+        public float HairCompressedBlendShapeWeight => TryGetBlendShapeIndex(_layer0Body, BlendShapeCompressedHair, out SkinnedMeshRenderer smr, out int idx) ? smr.GetBlendShapeWeight(idx) : 0f;
+
         private void Awake()
         {
             AutoResolveReferencesIfNeeded();
             ConfigureAnimator();
+            SyncBlendShapesFromCurrentLayerStates();
         }
 
         public void AutoResolveReferencesIfNeeded()
@@ -213,6 +220,48 @@ namespace ZSE.Game.Runtime
             if (_layer3Armor != null) _layer3Armor.SetActive(showArmor);
             if (_layer4Pack != null) _layer4Pack.SetActive(showPack);
             if (_layer4Head != null) _layer4Head.SetActive(showHeadgear);
+
+            SyncBlendShapes(showArmor, showHeadgear);
+        }
+
+        public void SyncBlendShapesFromCurrentLayerStates()
+        {
+            AutoResolveReferencesIfNeeded();
+            bool armorVisible = _layer3Armor != null && _layer3Armor.activeSelf;
+            bool headgearVisible = _layer4Head != null && _layer4Head.activeSelf;
+            SyncBlendShapes(armorVisible, headgearVisible);
+        }
+
+        private void SyncBlendShapes(bool armorVisible, bool headgearVisible)
+        {
+            if (TryGetBlendShapeIndex(_layer2Jacket, BlendShapeCompressedUnderVest, out SkinnedMeshRenderer jacketSmr, out int underVestIdx))
+            {
+                jacketSmr.SetBlendShapeWeight(underVestIdx, armorVisible ? 100f : 0f);
+            }
+
+            if (TryGetBlendShapeIndex(_layer0Body, BlendShapeCompressedHair, out SkinnedMeshRenderer bodySmr, out int hairIdx))
+            {
+                bodySmr.SetBlendShapeWeight(hairIdx, headgearVisible ? 100f : 0f);
+            }
+        }
+
+        private static bool TryGetBlendShapeIndex(GameObject layerObj, string shapeName, out SkinnedMeshRenderer smr, out int index)
+        {
+            smr = null;
+            index = -1;
+            if (layerObj == null || string.IsNullOrEmpty(shapeName))
+            {
+                return false;
+            }
+
+            smr = layerObj.GetComponent<SkinnedMeshRenderer>();
+            if (smr == null || smr.sharedMesh == null)
+            {
+                return false;
+            }
+
+            index = smr.sharedMesh.GetBlendShapeIndex(shapeName);
+            return index >= 0;
         }
 
         private void ApplyMeleeWorldWeapon(bool takeMelee, string meleeWeaponId)
