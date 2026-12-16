@@ -26,6 +26,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private TextAsset _bunkerAndCraftingConfigJson;
         [SerializeField] private TextAsset _crewAndSkillsConfigJson;
         [SerializeField] private TextAsset _weaponsConfigJson;
+        [SerializeField] private TextAsset _coopRaidConfigJson;
         [SerializeField] private string _hubSceneName = DefaultHubSceneName;
         [SerializeField] private string _customSaveRootOverride = string.Empty;
 
@@ -41,15 +42,20 @@ namespace ZSE.Game.Runtime
         private BunkerAndCraftingConfig _bunkerConfig;
         private CrewAndSkillsConfig _crewAndSkillsConfig;
         private WeaponCatalogConfig _weaponCatalog;
+        private CoopRaidConfig _coopRaidConfig;
         private HubRaidSession _session;
         private LoadoutSelection _selectedLoadout;
         private string _selectedSectorId = ProfileSaveRecord.DefaultSectorId;
         private RaidTimeOfDayPreset _selectedTimeOfDay = RaidTimeOfDayPreset.LateAutumnDay;
+        private SteamRuntimeManager _steamRuntime;
         private CoopSessionController _coopSession;
 
         public ProfileSaveStore SaveStore => _saveStore;
+        public SteamRuntimeManager SteamRuntime => EnsureSteamRuntime();
+        public SteamRuntimeManager SteamRuntimeOrNull => _steamRuntime;
         public CoopSessionController CoopSession => EnsureCoopSession();
         public CoopSessionController CoopSessionOrNull => _coopSession;
+        public CoopRaidConfig CoopRaidConfig => _coopRaidConfig ?? (_coopRaidConfig = JsonConfigLoader.LoadCoopRaidConfig(_coopRaidConfigJson));
         public bool CanEditLocalHubProfile => _session != null && _session.Phase != GameLoopPhase.InRaid;
         public ProfileCatalogState Catalog => _catalog;
         public ProfileSaveRecord ActiveProfile => _catalog != null ? _catalog.ActiveProfile : null;
@@ -136,6 +142,7 @@ namespace ZSE.Game.Runtime
             _traderCatalog = JsonConfigLoader.LoadTraderCatalog(_tradersConfigJson);
             _bunkerConfig = JsonConfigLoader.LoadBunkerAndCrafting(_bunkerAndCraftingConfigJson);
             _crewAndSkillsConfig = JsonConfigLoader.LoadCrewAndSkills(_crewAndSkillsConfigJson);
+            _coopRaidConfig = JsonConfigLoader.LoadCoopRaidConfig(_coopRaidConfigJson);
 
             _saveStore = string.IsNullOrWhiteSpace(_customSaveRootOverride)
                 ? new ProfileSaveStore()
@@ -143,13 +150,31 @@ namespace ZSE.Game.Runtime
 
             ReloadCatalogFromDisk();
             _initialized = true;
+            EnsureSteamRuntime();
             EnsureCoopSession();
+        }
+
+        public SteamRuntimeManager EnsureSteamRuntime()
+        {
+            if (_steamRuntime == null)
+            {
+                _steamRuntime = GetComponent<SteamRuntimeManager>();
+                if (_steamRuntime == null)
+                {
+                    _steamRuntime = gameObject.AddComponent<SteamRuntimeManager>();
+                }
+
+                _steamRuntime.InitializeIfNeeded(CoopRaidConfig);
+            }
+
+            return _steamRuntime;
         }
 
         public CoopSessionController EnsureCoopSession()
         {
             if (_coopSession == null)
             {
+                EnsureSteamRuntime();
                 _coopSession = GetComponent<CoopSessionController>();
                 if (_coopSession == null)
                 {

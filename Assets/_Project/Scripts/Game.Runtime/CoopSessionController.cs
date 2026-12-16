@@ -11,8 +11,8 @@ namespace ZSE.Game.Runtime
 {
     /// <summary>
     /// Persistent NGO 3.3.0 Listen-Server / Client Co-op Session Controller (2-4 friends PvE).
-    /// Respects DisableAutomaticBootstrap in NetcodeConfig.asset (never creates background worlds until invoked)
-    /// and guarantees clean UDP socket shutdown on leave/stop/destroy without Port-7979 conflicts.
+    /// Supports both Valve Steam Datagram Relay (SteamNetworkingSocketsTransport + Steam Lobbies)
+    /// and Direct-IP / LAN fallback (UnityTransport) without ever touching NetcodeConfig.asset auto-bootstrap.
     /// </summary>
     public sealed class CoopSessionController : MonoBehaviour
     {
@@ -20,27 +20,50 @@ namespace ZSE.Game.Runtime
 
         private readonly CoopLobbyState _lobbyState = new CoopLobbyState();
         private readonly DirectIpCoopTransportBackend _directIpBackend = new DirectIpCoopTransportBackend();
-        private readonly SteamP2pCoopTransportBackend _steamBackend = new SteamP2pCoopTransportBackend();
+        private readonly SteamP2pCoopTransportBackend _defaultSteamBackend = new SteamP2pCoopTransportBackend();
+        private readonly CoopJoinTimeoutTracker _joinTimeoutTracker = new CoopJoinTimeoutTracker();
+        private readonly List<CoopFriendLobbyInfo> _discoveredFriendLobbies = new List<CoopFriendLobbyInfo>(8);
 
         [SerializeField] private GameObject _coopLobbyNetworkPrefab;
 
         private ZseGameApp _app;
+        private ICoopInviteAndTransportBackend _steamBackend;
         private ICoopInviteAndTransportBackend _activeBackend;
+        private CoopTransportMode _preferredTransportMode = CoopTransportMode.DirectIp;
+        private bool _usingInjectedSteamBackend;
+
         private NetworkManager _managedNetworkManager;
         private NetworkManager _destroyingNetworkManager;
-        private UnityTransport _managedTransport;
+        private UnityTransport _managedUnityTransport;
+        private SteamNetworkingSocketsTransport _managedSteamTransport;
         private CoopLobbyNetworkState _lobbyNetState;
         private bool _ownsNetworkManagerGameObject;
         private bool _callbacksBound;
-        private string _lastFeedbackMessage = "Solo-Modus aktiv. Starte eine Freunde-Lobby oder tritt per IP & Port bei.";
+        private bool _isPendingSteamHost;
+        private bool _isPendingSteamJoin;
+        private string _lastFeedbackMessage = "Solo-Modus aktiv. Starte eine Freunde-Lobby oder tritt per Steam / IP bei.";
         private bool _lastFeedbackIsWarning;
 
         public CoopLobbyState LobbyState => _lobbyState;
+        public CoopRaidConfig CoopConfig => _app != null ? _app.CoopRaidConfig : CoopRaidConfig.Default();
+        public ICoopInviteAndTransportBackend ActiveSteamBackend => EnsureSteamBackend();
         public ICoopInviteAndTransportBackend ActiveTransportBackend => _activeBackend ?? (_activeBackend = ResolveInitialBackend());
+        public CoopTransportMode PreferredTransportMode => _preferredTransportMode;
         public CoopInviteDescriptor ActiveInviteDescriptor => _lobbyState.ActiveInvite;
         public string ActiveInviteToken => _lobbyState.IsLobbyActive ? _lobbyState.ActiveInvite.ToInviteToken() : string.Empty;
-        public string BackendStatusLabelDe => ActiveTransportBackend.BackendDisplayNameDe;
-        public bool IsSteamInviteAvailable => _steamBackend.IsAvailable;
+        public string BackendStatusLabelDe => ActiveSteamBackend.IsAvailable
+            ? ActiveSteamBackend.BackendDisplayNameDe
+            : _directIpBackend.BackendDisplayNameDe;
+        public string SteamDetailedStatusDe => ActiveSteamBackend.DetailedStatusDe;
+        public bool IsSteamInviteAvailable => ActiveSteamBackend.IsAvailable;
+        public bool IsSteamRelayReady => ActiveSteamBackend.IsRelayNetworkReady;
+        public bool IsConnectingOrPending =>
+            _isPendingSteamHost ||
+            _isPendingSteamJoin ||
+            _lobbyState.ConnectionPhase == CoopConnectionPhase.Connecting;
+        public float PendingTimeoutRemainingSeconds => _joinTimeoutTracker.RemainingSeconds;
+        public IReadOnlyList<CoopFriendLobbyInfo> DiscoveredFriendLobbies => _discoveredFriendLobbies;
+
         public NetworkManager ActiveNetworkManager
         {
             get
@@ -59,6 +82,7 @@ namespace ZSE.Game.Runtime
                 return null;
             }
         }
+
         public CoopLobbyNetworkState LobbyNetworkState => _lobbyNetState;
         public string LastFeedbackMessage => _lastFeedbackMessage;
         public bool LastFeedbackIsWarning => _lastFeedbackIsWarning;
@@ -68,26 +92,141 @@ namespace ZSE.Game.Runtime
 
         public event Action LobbyChanged;
 
-        private ICoopInviteAndTransportBackend ResolveInitialBackend()
+        private ICoopInviteAndTransportBackend EnsureSteamBackend()
         {
-            CoopRaidConfig cfg = JsonConfigLoader.LoadCoopRaidConfig(null);
-            if (cfg.SteamTransportEnabledByDefault && _steamBackend.IsAvailable)
+            if (_steamBackend == null)
             {
-                return _steamBackend;
+                BindSteamBackendEvents(_defaultSteamBackend);
+                _steamBackend = _defaultSteamBackend;
             }
 
-            return _directIpBackend;
+            return _steamBackend;
+        }
+
+        private ICoopInviteAndTransportBackend ResolveInitialBackend()
+        {
+            ICoopInviteAndTransportBackend steam = EnsureSteamBackend();
+            CoopTransportMode resolved = CoopTransportSelectionPolicy.ResolveDefaultTransport(
+                CoopConfig,
+                steam.IsAvailable,
+                Application.isBatchMode);
+            _preferredTransportMode = resolved;
+            return resolved == CoopTransportMode.SteamP2pLobby ? steam : _directIpBackend;
         }
 
         public void BindGameApp(ZseGameApp app)
         {
             _app = app;
-            _activeBackend ??= ResolveInitialBackend();
+            ICoopInviteAndTransportBackend steam = EnsureSteamBackend();
+            if (!_usingInjectedSteamBackend && ReferenceEquals(steam, _defaultSteamBackend) && _app != null)
+            {
+                _defaultSteamBackend.BindRuntime(_app.SteamRuntime, _app.CoopRaidConfig);
+            }
+
+            _activeBackend = ResolveInitialBackend();
             SyncLocalProfileToLobby();
+            NotifyLobbyChanged();
+        }
+
+        /// <summary>
+        /// Injects a deterministic mock/fake Steam backend for automated PlayMode tests without requiring
+        /// a live Steam client or Valve SDR network.
+        /// </summary>
+        public void InjectSteamBackendForTests(ICoopInviteAndTransportBackend fakeSteamBackend, bool selectIfAvailable = true)
+        {
+            UnbindSteamBackendEvents(_steamBackend);
+            _steamBackend = fakeSteamBackend ?? _defaultSteamBackend;
+            _usingInjectedSteamBackend = fakeSteamBackend != null;
+            BindSteamBackendEvents(_steamBackend);
+
+            if (selectIfAvailable && _steamBackend.IsAvailable)
+            {
+                _preferredTransportMode = CoopTransportMode.SteamP2pLobby;
+                _activeBackend = _steamBackend;
+            }
+            else
+            {
+                _activeBackend = ResolveInitialBackend();
+            }
+
+            NotifyLobbyChanged();
+        }
+
+        public CoopActionResult SetPreferredTransportMode(CoopTransportMode mode)
+        {
+            if (_lobbyState.IsLobbyActive || IsConnectingOrPending)
+            {
+                const string busyMsg = "Transport-Modus kann während einer aktiven Lobby oder Verbindung nicht gewechselt werden.";
+                SetFeedback(busyMsg, isWarning: true);
+                NotifyLobbyChanged();
+                return new CoopActionResult(false, "SESSION_ACTIVE", busyMsg);
+            }
+
+            if (mode == CoopTransportMode.SteamP2pLobby)
+            {
+                ICoopInviteAndTransportBackend steam = EnsureSteamBackend();
+                if (!steam.IsAvailable)
+                {
+                    _preferredTransportMode = CoopTransportMode.DirectIp;
+                    _activeBackend = _directIpBackend;
+                    const string offlineMsg = "Steam-Client nicht aktiv — bleibe im DIREKT-IP / LAN-Modus.";
+                    SetFeedback(offlineMsg, isWarning: true);
+                    NotifyLobbyChanged();
+                    return new CoopActionResult(false, "STEAM_SDK_UNAVAILABLE", offlineMsg);
+                }
+
+                _preferredTransportMode = CoopTransportMode.SteamP2pLobby;
+                _activeBackend = steam;
+                SetFeedback("Transport auf STEAM-SERVER (Valve SDR) umgestellt — kein Port-Forwarding nötig.", isWarning: false);
+                NotifyLobbyChanged();
+                return new CoopActionResult(true, "TRANSPORT_STEAM_SELECTED", _lastFeedbackMessage);
+            }
+
+            _preferredTransportMode = CoopTransportMode.DirectIp;
+            _activeBackend = _directIpBackend;
+            SetFeedback("Transport auf DIREKT-IP / LAN (UnityTransport) umgestellt.", isWarning: false);
+            NotifyLobbyChanged();
+            return new CoopActionResult(true, "TRANSPORT_DIRECT_IP_SELECTED", _lastFeedbackMessage);
+        }
+
+        public bool TryProcessPendingColdLaunchInvite()
+        {
+            if (_app == null || _app.SteamRuntimeOrNull == null)
+            {
+                return false;
+            }
+
+            if (!_app.SteamRuntimeOrNull.TryConsumePendingColdLaunchInvite(out CoopInviteDescriptor invite))
+            {
+                return false;
+            }
+
+            HandleExternalInviteJoinRequested(invite);
+            return true;
+        }
+
+        private void Update()
+        {
+            if (_joinTimeoutTracker.IsActive && _joinTimeoutTracker.Tick(Time.unscaledDeltaTime))
+            {
+                string target = string.IsNullOrWhiteSpace(_joinTimeoutTracker.TargetDescription)
+                    ? "Steam-Server"
+                    : _joinTimeoutTracker.TargetDescription;
+                ShutdownTransportAndLobby(silent: true);
+                SetFeedback(
+                    string.Format(
+                        CultureInfo.InvariantCulture,
+                        "Verbindung zu {0} hat das Zeitlimit ({1:0}s) überschritten. Bitte erneut versuchen oder DIREKT-IP nutzen.",
+                        target,
+                        _joinTimeoutTracker.TimeoutSeconds),
+                    isWarning: true);
+                NotifyLobbyChanged();
+            }
         }
 
         private void OnDestroy()
         {
+            UnbindSteamBackendEvents(_steamBackend);
             ShutdownTransportAndLobby(silent: true);
         }
 
@@ -98,18 +237,70 @@ namespace ZSE.Game.Runtime
 
         public CoopActionResult StartHostLobby(ushort port = CoopLobbyState.DefaultPort)
         {
+            if (_preferredTransportMode == CoopTransportMode.SteamP2pLobby && ActiveSteamBackend.IsAvailable)
+            {
+                return StartSteamHostLobby();
+            }
+
+            return StartDirectIpHostLobby(port);
+        }
+
+        public CoopActionResult StartSteamHostLobby()
+        {
+            ICoopInviteAndTransportBackend steam = EnsureSteamBackend();
+            if (!steam.IsAvailable)
+            {
+                const string offlineMsg = "Steam-Client ist nicht aktiv — starte Steam oder wechsle auf DIREKT-IP / LAN.";
+                SetFeedback(offlineMsg, isWarning: true);
+                NotifyLobbyChanged();
+                return new CoopActionResult(false, "STEAM_SDK_UNAVAILABLE", offlineMsg);
+            }
+
+            if (IsNgoListening || _lobbyState.IsLobbyActive || IsConnectingOrPending)
+            {
+                ShutdownTransportAndLobby(silent: true);
+            }
+
+            _preferredTransportMode = CoopTransportMode.SteamP2pLobby;
+            _activeBackend = steam;
+            _isPendingSteamHost = true;
+
+            CoopJoinRequest hostProfile = BuildLocalJoinRequest();
+            string sectorId = _app != null ? _app.SelectedSectorId : ProfileSaveRecord.DefaultSectorId;
+            RaidTimeOfDayPreset tod = _app != null ? _app.SelectedTimeOfDay : RaidTimeOfDayPreset.LateAutumnDay;
+
+            _joinTimeoutTracker.Begin(CoopConfig.SteamJoinTimeoutSeconds, "Steam-Lobby");
+            SetFeedback("Erstelle Steam-Freunde-Lobby über Valve-Server (SDR)...", isWarning: false);
+            NotifyLobbyChanged();
+
+            steam.BeginStartHost(
+                CoopLobbyState.DefaultAddress,
+                CoopConfig.DefaultDirectIpPort,
+                hostProfile.DisplayName,
+                sectorId,
+                tod,
+                CoopConfig.MaxPlayers);
+
+            return new CoopActionResult(true, "STEAM_HOST_STARTING", _lastFeedbackMessage);
+        }
+
+        public CoopActionResult StartDirectIpHostLobby(ushort port = CoopLobbyState.DefaultPort)
+        {
             if (!CoopLobbyState.TryValidateEndpoint(CoopLobbyState.DefaultAddress, port, out string ip, out ushort validPort, out string err))
             {
                 SetFeedback(err, isWarning: true);
                 return new CoopActionResult(false, "INVALID_ENDPOINT", err);
             }
 
-            if (IsNgoListening)
+            if (IsNgoListening || _lobbyState.IsLobbyActive || IsConnectingOrPending)
             {
                 ShutdownTransportAndLobby(silent: true);
             }
 
-            EnsureNetworkManagerAndTransport(ip, validPort, listenAllInterfaces: true);
+            _preferredTransportMode = CoopTransportMode.DirectIp;
+            _activeBackend = _directIpBackend;
+
+            EnsureNetworkManagerAndTransport(CoopTransportMode.DirectIp, ip, validPort, listenAllInterfaces: true, targetHostSteamId: 0UL);
             BindNetworkCallbacks(_managedNetworkManager);
 
             bool started = false;
@@ -138,8 +329,7 @@ namespace ZSE.Game.Runtime
             string sectorId = _app != null ? _app.SelectedSectorId : ProfileSaveRecord.DefaultSectorId;
             RaidTimeOfDayPreset tod = _app != null ? _app.SelectedTimeOfDay : RaidTimeOfDayPreset.LateAutumnDay;
 
-            ICoopInviteAndTransportBackend backend = ActiveTransportBackend;
-            CoopConnectionResult backendRes = backend.StartHost(ip, validPort, hostProfile.DisplayName, sectorId, CoopLobbyState.MaxPlayers);
+            CoopConnectionResult backendRes = _directIpBackend.StartHost(ip, validPort, hostProfile.DisplayName, sectorId, CoopConfig.MaxPlayers);
 
             CoopActionResult res = _lobbyState.StartHosting(
                 _managedNetworkManager.LocalClientId,
@@ -148,16 +338,14 @@ namespace ZSE.Game.Runtime
                 tod,
                 ip,
                 validPort,
-                backendRes.Succeeded ? backendRes.TransportMode : CoopTransportMode.DirectIp,
-                backendRes.Succeeded ? backendRes.InviteDescriptor.LobbyId : 0UL,
-                backendRes.Succeeded ? backendRes.InviteDescriptor.HostSteamId : 0UL);
+                CoopTransportMode.DirectIp,
+                lobbyId: 0UL,
+                hostSteamId: 0UL,
+                appId: 0U);
 
             if (backendRes.Succeeded)
             {
-                _lobbyState.SetTransportAndInvite(
-                    backendRes.TransportMode,
-                    backendRes.InviteDescriptor.LobbyId,
-                    backendRes.InviteDescriptor.HostSteamId);
+                _lobbyState.SetTransportAndInvite(CoopTransportMode.DirectIp, 0UL, 0UL, 0U);
             }
 
             PushLobbyToNetworkIfHost();
@@ -169,7 +357,10 @@ namespace ZSE.Game.Runtime
         public CoopActionResult JoinByInviteToken(string tokenOrAddress, ushort fallbackPort = CoopLobbyState.DefaultPort)
         {
             string trimmed = tokenOrAddress != null ? tokenOrAddress.Trim() : string.Empty;
-            if (!string.IsNullOrEmpty(trimmed) && !trimmed.Contains(":", StringComparison.Ordinal) && !trimmed.Contains("://", StringComparison.Ordinal))
+            if (!string.IsNullOrEmpty(trimmed) &&
+                !trimmed.StartsWith("+connect_lobby", StringComparison.OrdinalIgnoreCase) &&
+                !trimmed.Contains(":", StringComparison.Ordinal) &&
+                !trimmed.Contains("://", StringComparison.Ordinal))
             {
                 return JoinLobbyByAddress(trimmed, fallbackPort);
             }
@@ -183,22 +374,132 @@ namespace ZSE.Game.Runtime
 
             if (invite.TransportMode == CoopTransportMode.SteamP2pLobby)
             {
-                CoopConnectionResult steamRes = _steamBackend.JoinByInvite(invite);
-                SetFeedback(steamRes.MessageDe, isWarning: !steamRes.Succeeded);
-                NotifyLobbyChanged();
-                return new CoopActionResult(steamRes.Succeeded, steamRes.ReasonCode, steamRes.MessageDe);
+                return JoinSteamLobby(invite);
             }
 
             return JoinLobbyByAddress(invite.DirectIpAddress, invite.Port);
         }
 
+        public CoopActionResult JoinSteamLobby(CoopInviteDescriptor invite)
+        {
+            ICoopInviteAndTransportBackend steam = EnsureSteamBackend();
+            if (!steam.IsAvailable)
+            {
+                const string msg = "Steam-Beitritt benötigt einen laufenden Steam-Client. Lokal bitte Direkt-IP / zse-lan:// nutzen.";
+                SetFeedback(msg, isWarning: true);
+                NotifyLobbyChanged();
+                return new CoopActionResult(false, "STEAM_SDK_UNAVAILABLE", msg);
+            }
+
+            if (invite.LobbyId == 0UL)
+            {
+                const string msg = "Ungültige Steam-Lobby-ID im Einladungs-Link.";
+                SetFeedback(msg, isWarning: true);
+                NotifyLobbyChanged();
+                return new CoopActionResult(false, "INVALID_INVITE_TOKEN", msg);
+            }
+
+            if (IsNgoListening || _lobbyState.IsLobbyActive || IsConnectingOrPending)
+            {
+                ShutdownTransportAndLobby(silent: true);
+            }
+
+            _preferredTransportMode = CoopTransportMode.SteamP2pLobby;
+            _activeBackend = steam;
+            _isPendingSteamJoin = true;
+
+            uint effectiveAppId = invite.AppId != 0U ? invite.AppId : steam.ActiveAppId;
+            CoopJoinRequest localProfile = BuildLocalJoinRequest();
+            CoopActionResult beginRes = _lobbyState.BeginClientConnecting(
+                CoopLobbyState.DefaultAddress,
+                CoopConfig.DefaultDirectIpPort,
+                pendingLocalClientId: 1UL,
+                localProfile,
+                CoopTransportMode.SteamP2pLobby,
+                lobbyId: invite.LobbyId,
+                hostSteamId: invite.HostSteamId,
+                appId: effectiveAppId);
+
+            _joinTimeoutTracker.Begin(
+                CoopConfig.SteamJoinTimeoutSeconds,
+                string.Format(CultureInfo.InvariantCulture, "Steam-Lobby {0}", invite.LobbyId));
+
+            SetFeedback("Verbinde über Steam-Server (Valve SDR)...", isWarning: false);
+            NotifyLobbyChanged();
+
+            steam.BeginJoinByInvite(invite.WithAppId(effectiveAppId));
+            return beginRes;
+        }
+
+        public CoopActionResult JoinFriendLobby(CoopFriendLobbyInfo friendLobby)
+        {
+            CoopActionResult preCheck = CoopSteamLobbyValidator.ValidatePreJoinFriendLobby(friendLobby);
+            if (!preCheck.Succeeded)
+            {
+                SetFeedback(preCheck.MessageDe, isWarning: true);
+                NotifyLobbyChanged();
+                return preCheck;
+            }
+
+            return JoinSteamLobby(friendLobby.ToInviteDescriptor());
+        }
+
+        public void RefreshFriendLobbies()
+        {
+            ICoopInviteAndTransportBackend steam = EnsureSteamBackend();
+            if (!steam.IsAvailable)
+            {
+                _discoveredFriendLobbies.Clear();
+                SetFeedback("Steam-Client nicht aktiv — keine Steam-Freunde-Lobbies abrufbar.", isWarning: true);
+                NotifyLobbyChanged();
+                return;
+            }
+
+            steam.RequestRefreshFriendLobbies();
+        }
+
         public CoopActionResult RequestFriendInvite()
         {
-            ICoopInviteAndTransportBackend backend = _steamBackend.IsAvailable ? _steamBackend : ActiveTransportBackend;
+            ICoopInviteAndTransportBackend backend = (_lobbyState.TransportMode == CoopTransportMode.SteamP2pLobby && ActiveSteamBackend.IsAvailable)
+                ? ActiveSteamBackend
+                : (ActiveSteamBackend.IsAvailable && !_lobbyState.IsLobbyActive ? ActiveSteamBackend : _directIpBackend);
+
             CoopActionResult res = backend.RequestOpenFriendInviteOverlay(_lobbyState.ActiveInvite);
             SetFeedback(res.MessageDe, isWarning: !res.Succeeded);
             NotifyLobbyChanged();
             return res;
+        }
+
+        public CoopActionResult CopyActiveInviteTokenToClipboard()
+        {
+            string token = ActiveInviteToken;
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                const string noLobbyMsg = "Starte zuerst eine Co-op-Lobby, um einen Einladungs-Link zu kopieren.";
+                SetFeedback(noLobbyMsg, isWarning: true);
+                NotifyLobbyChanged();
+                return new CoopActionResult(false, "NO_ACTIVE_LOBBY", noLobbyMsg);
+            }
+
+            GUIUtility.systemCopyBuffer = token;
+            string okMsg = string.Format(CultureInfo.InvariantCulture, "Einladungs-Link in Zwischenablage kopiert: {0}", token);
+            SetFeedback(okMsg, isWarning: false);
+            NotifyLobbyChanged();
+            return new CoopActionResult(true, "INVITE_TOKEN_COPIED", okMsg);
+        }
+
+        public CoopActionResult CancelPendingConnection()
+        {
+            if (!IsConnectingOrPending)
+            {
+                return StopCoopSession();
+            }
+
+            ShutdownTransportAndLobby(silent: true);
+            const string msg = "Verbindungsvorgang abgebrochen — zurück im Solo-Modus.";
+            SetFeedback(msg, isWarning: false);
+            NotifyLobbyChanged();
+            return new CoopActionResult(true, "CONNECTION_CANCELLED", msg);
         }
 
         public CoopActionResult JoinLobbyByAddress(string ipAddress, ushort port = CoopLobbyState.DefaultPort)
@@ -209,12 +510,15 @@ namespace ZSE.Game.Runtime
                 return new CoopActionResult(false, "INVALID_ENDPOINT", err);
             }
 
-            if (IsNgoListening)
+            if (IsNgoListening || _lobbyState.IsLobbyActive || IsConnectingOrPending)
             {
                 ShutdownTransportAndLobby(silent: true);
             }
 
-            EnsureNetworkManagerAndTransport(ip, validPort, listenAllInterfaces: false);
+            _preferredTransportMode = CoopTransportMode.DirectIp;
+            _activeBackend = _directIpBackend;
+
+            EnsureNetworkManagerAndTransport(CoopTransportMode.DirectIp, ip, validPort, listenAllInterfaces: false, targetHostSteamId: 0UL);
             BindNetworkCallbacks(_managedNetworkManager);
 
             CoopJoinRequest localProfile = BuildLocalJoinRequest();
@@ -227,9 +531,6 @@ namespace ZSE.Game.Runtime
             }
             catch (Exception ex)
             {
-                _directIpBackend.Shutdown();
-            _steamBackend.Shutdown();
-            _lobbyState.ResetToSolo();
                 SetFeedback($"Verbindung fehlgeschlagen: {ex.Message}", isWarning: true);
                 ShutdownTransportAndLobby(silent: true);
                 return new CoopActionResult(false, "NGO_START_CLIENT_FAILED", _lastFeedbackMessage);
@@ -237,15 +538,13 @@ namespace ZSE.Game.Runtime
 
             if (!started)
             {
-                _directIpBackend.Shutdown();
-            _steamBackend.Shutdown();
-            _lobbyState.ResetToSolo();
                 string msg = $"Client-Start für {ip}:{validPort} fehlgeschlagen.";
                 SetFeedback(msg, isWarning: true);
                 ShutdownTransportAndLobby(silent: true);
                 return new CoopActionResult(false, "NGO_CLIENT_REFUSED", msg);
             }
 
+            _joinTimeoutTracker.Begin(CoopConfig.SteamJoinTimeoutSeconds, string.Format(CultureInfo.InvariantCulture, "{0}:{1}", ip, validPort));
             SetFeedback(beginRes.MessageDe, isWarning: false);
             NotifyLobbyChanged();
             return beginRes;
@@ -316,6 +615,7 @@ namespace ZSE.Game.Runtime
                 }
 
                 PushLobbyToNetworkIfHost();
+                PushActiveSteamMetadataIfHost();
             }
 
             SetFeedback(res.MessageDe, isWarning: !res.Succeeded);
@@ -334,6 +634,7 @@ namespace ZSE.Game.Runtime
             if (res.Succeeded)
             {
                 PushLobbyToNetworkIfHost();
+                PushActiveSteamMetadataIfHost();
                 NotifyLobbyChanged();
             }
         }
@@ -393,6 +694,7 @@ namespace ZSE.Game.Runtime
             }
 
             PushLobbyToNetworkIfHost();
+            PushActiveSteamMetadataIfHost();
             SetFeedback($"Trupp-Einsatz in {sector.DisplayName} gestartet!", isWarning: false);
             NotifyLobbyChanged();
 
@@ -419,6 +721,7 @@ namespace ZSE.Game.Runtime
                 _lobbyState.ReturnLobbyFromRaid();
                 SyncLocalProfileToLobby();
                 PushLobbyToNetworkIfHost();
+                PushActiveSteamMetadataIfHost();
                 NotifyLobbyChanged();
             }
         }
@@ -468,6 +771,7 @@ namespace ZSE.Game.Runtime
             NetworkManager nm = ActiveNetworkManager;
             if (nm != null && nm.IsConnectedClient && _lobbyNetState.IsSpawned)
             {
+                _joinTimeoutTracker.Complete();
                 CoopJoinRequest req = BuildLocalJoinRequest();
                 _lobbyNetState.SubmitClientProfileServerRpc(
                     req.DisplayName,
@@ -482,7 +786,261 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void EnsureNetworkManagerAndTransport(string address, ushort port, bool listenAllInterfaces)
+        private void BindSteamBackendEvents(ICoopInviteAndTransportBackend backend)
+        {
+            if (backend == null)
+            {
+                return;
+            }
+
+            backend.ExternalInviteJoinRequested -= HandleExternalInviteJoinRequested;
+            backend.HostStarted -= HandleSteamHostStarted;
+            backend.JoinCompleted -= HandleSteamJoinCompleted;
+            backend.FriendLobbiesRefreshed -= HandleFriendLobbiesRefreshed;
+            backend.StatusChanged -= HandleSteamBackendStatusChanged;
+
+            backend.ExternalInviteJoinRequested += HandleExternalInviteJoinRequested;
+            backend.HostStarted += HandleSteamHostStarted;
+            backend.JoinCompleted += HandleSteamJoinCompleted;
+            backend.FriendLobbiesRefreshed += HandleFriendLobbiesRefreshed;
+            backend.StatusChanged += HandleSteamBackendStatusChanged;
+        }
+
+        private void UnbindSteamBackendEvents(ICoopInviteAndTransportBackend backend)
+        {
+            if (backend == null)
+            {
+                return;
+            }
+
+            backend.ExternalInviteJoinRequested -= HandleExternalInviteJoinRequested;
+            backend.HostStarted -= HandleSteamHostStarted;
+            backend.JoinCompleted -= HandleSteamJoinCompleted;
+            backend.FriendLobbiesRefreshed -= HandleFriendLobbiesRefreshed;
+            backend.StatusChanged -= HandleSteamBackendStatusChanged;
+        }
+
+        private void HandleSteamBackendStatusChanged()
+        {
+            if (!_lobbyState.IsLobbyActive && !IsConnectingOrPending)
+            {
+                _activeBackend = ResolveInitialBackend();
+            }
+
+            NotifyLobbyChanged();
+        }
+
+        private void HandleExternalInviteJoinRequested(CoopInviteDescriptor invite)
+        {
+            if (invite.TransportMode == CoopTransportMode.SteamP2pLobby)
+            {
+                JoinSteamLobby(invite);
+            }
+            else if (invite.IsValid)
+            {
+                JoinLobbyByAddress(invite.DirectIpAddress, invite.Port);
+            }
+        }
+
+        private void HandleSteamHostStarted(CoopConnectionResult result)
+        {
+            if (!_isPendingSteamHost)
+            {
+                return;
+            }
+
+            _isPendingSteamHost = false;
+            _joinTimeoutTracker.Complete();
+
+            if (!result.Succeeded || !result.InviteDescriptor.IsValid)
+            {
+                ShutdownTransportAndLobby(silent: true);
+                SetFeedback(
+                    string.IsNullOrWhiteSpace(result.MessageDe)
+                        ? "Steam-Lobby konnte nicht erstellt werden."
+                        : result.MessageDe,
+                    isWarning: true);
+                NotifyLobbyChanged();
+                return;
+            }
+
+            CoopInviteDescriptor desc = result.InviteDescriptor;
+
+            // In real Steam sessions, switch NGO to SteamNetworkingSocketsTransport (Valve SDR).
+            // In isolated PlayMode tests with an injected fake Steam backend (no live Steam client),
+            // bind NGO locally on UnityTransport so NGO Host + LobbyNetworkState still run deterministically!
+            bool useLiveSdrTransport = !_usingInjectedSteamBackend;
+            if (useLiveSdrTransport)
+            {
+                EnsureNetworkManagerAndTransport(
+                    CoopTransportMode.SteamP2pLobby,
+                    CoopLobbyState.DefaultAddress,
+                    CoopConfig.DefaultDirectIpPort,
+                    listenAllInterfaces: true,
+                    targetHostSteamId: 0UL);
+            }
+            else
+            {
+                EnsureNetworkManagerAndTransport(
+                    CoopTransportMode.DirectIp,
+                    CoopLobbyState.DefaultAddress,
+                    0,
+                    listenAllInterfaces: false,
+                    targetHostSteamId: 0UL);
+            }
+
+            BindNetworkCallbacks(_managedNetworkManager);
+
+            bool started = false;
+            try
+            {
+                started = _managedNetworkManager.StartHost();
+            }
+            catch (Exception ex)
+            {
+                SetFeedback($"Steam-Host-Start fehlgeschlagen: {ex.Message}", isWarning: true);
+                ShutdownTransportAndLobby(silent: true);
+                NotifyLobbyChanged();
+                return;
+            }
+
+            if (!started)
+            {
+                SetFeedback("NGO-Host über Steam-Server (SDR) konnte nicht gestartet werden.", isWarning: true);
+                ShutdownTransportAndLobby(silent: true);
+                NotifyLobbyChanged();
+                return;
+            }
+
+            SpawnOrBindLobbyNetworkObjectAsHost();
+
+            CoopJoinRequest hostProfile = BuildLocalJoinRequest();
+            string sectorId = _app != null ? _app.SelectedSectorId : ProfileSaveRecord.DefaultSectorId;
+            RaidTimeOfDayPreset tod = _app != null ? _app.SelectedTimeOfDay : RaidTimeOfDayPreset.LateAutumnDay;
+
+            _lobbyState.StartHosting(
+                _managedNetworkManager.LocalClientId,
+                hostProfile,
+                sectorId,
+                tod,
+                CoopLobbyState.DefaultAddress,
+                CoopConfig.DefaultDirectIpPort,
+                CoopTransportMode.SteamP2pLobby,
+                lobbyId: desc.LobbyId,
+                hostSteamId: desc.HostSteamId,
+                appId: desc.AppId != 0U ? desc.AppId : ActiveSteamBackend.ActiveAppId);
+
+            PushLobbyToNetworkIfHost();
+            PushActiveSteamMetadataIfHost();
+            SetFeedback(result.MessageDe, isWarning: false);
+            NotifyLobbyChanged();
+        }
+
+        private void HandleSteamJoinCompleted(CoopConnectionResult result)
+        {
+            if (!_isPendingSteamJoin)
+            {
+                return;
+            }
+
+            _isPendingSteamJoin = false;
+
+            if (!result.Succeeded || result.InviteDescriptor.HostSteamId == 0UL)
+            {
+                _joinTimeoutTracker.Cancel();
+                ShutdownTransportAndLobby(silent: true);
+                SetFeedback(
+                    string.IsNullOrWhiteSpace(result.MessageDe)
+                        ? "Beitritt zur Steam-Lobby fehlgeschlagen."
+                        : result.MessageDe,
+                    isWarning: true);
+                NotifyLobbyChanged();
+                return;
+            }
+
+            CoopInviteDescriptor desc = result.InviteDescriptor;
+            _lobbyState.SetTransportAndInvite(
+                CoopTransportMode.SteamP2pLobby,
+                desc.LobbyId,
+                desc.HostSteamId,
+                desc.AppId != 0U ? desc.AppId : ActiveSteamBackend.ActiveAppId);
+
+            if (_usingInjectedSteamBackend)
+            {
+                // Fake backend test mode: keep Connecting + timeout tracker active without opening native Steam sockets.
+                SetFeedback(result.MessageDe, isWarning: false);
+                NotifyLobbyChanged();
+                return;
+            }
+
+            EnsureNetworkManagerAndTransport(
+                CoopTransportMode.SteamP2pLobby,
+                CoopLobbyState.DefaultAddress,
+                CoopConfig.DefaultDirectIpPort,
+                listenAllInterfaces: false,
+                targetHostSteamId: desc.HostSteamId);
+            BindNetworkCallbacks(_managedNetworkManager);
+
+            bool started = false;
+            try
+            {
+                started = _managedNetworkManager.StartClient();
+            }
+            catch (Exception ex)
+            {
+                SetFeedback($"Steam-SDR-Verbindung fehlgeschlagen: {ex.Message}", isWarning: true);
+                ShutdownTransportAndLobby(silent: true);
+                NotifyLobbyChanged();
+                return;
+            }
+
+            if (!started)
+            {
+                SetFeedback("Verbindung zum Steam-Host über Valve SDR abgelehnt.", isWarning: true);
+                ShutdownTransportAndLobby(silent: true);
+                NotifyLobbyChanged();
+                return;
+            }
+
+            SetFeedback(result.MessageDe, isWarning: false);
+            NotifyLobbyChanged();
+        }
+
+        private void HandleFriendLobbiesRefreshed(IReadOnlyList<CoopFriendLobbyInfo> lobbies)
+        {
+            _discoveredFriendLobbies.Clear();
+            if (lobbies != null)
+            {
+                for (int i = 0; i < lobbies.Count; i++)
+                {
+                    _discoveredFriendLobbies.Add(lobbies[i]);
+                }
+            }
+
+            NotifyLobbyChanged();
+        }
+
+        private void PushActiveSteamMetadataIfHost()
+        {
+            if (!_lobbyState.IsHost || _lobbyState.TransportMode != CoopTransportMode.SteamP2pLobby)
+            {
+                return;
+            }
+
+            ActiveSteamBackend.UpdateLobbyMetadata(
+                _lobbyState.SelectedSectorId,
+                _lobbyState.SelectedTimeOfDay,
+                _lobbyState.IsRaidInProgress,
+                _lobbyState.MemberCount,
+                CoopConfig.MaxPlayers);
+        }
+
+        private void EnsureNetworkManagerAndTransport(
+            CoopTransportMode transportMode,
+            string address,
+            ushort port,
+            bool listenAllInterfaces,
+            ulong targetHostSteamId)
         {
             NetworkManager nm = _managedNetworkManager;
             if (nm == null)
@@ -498,11 +1056,14 @@ namespace ZSE.Game.Runtime
             {
                 var nmGo = new GameObject("ZseCoopNetworkManager");
                 DontDestroyOnLoad(nmGo);
-                _managedTransport = nmGo.AddComponent<UnityTransport>();
+                _managedUnityTransport = nmGo.AddComponent<UnityTransport>();
+                _managedSteamTransport = nmGo.AddComponent<SteamNetworkingSocketsTransport>();
                 nm = nmGo.AddComponent<NetworkManager>();
                 nm.NetworkConfig = new NetworkConfig
                 {
-                    NetworkTransport = _managedTransport,
+                    NetworkTransport = transportMode == CoopTransportMode.SteamP2pLobby
+                        ? (NetworkTransport)_managedSteamTransport
+                        : _managedUnityTransport,
                     EnableSceneManagement = true,
                     ConnectionApproval = false
                 };
@@ -512,26 +1073,33 @@ namespace ZSE.Game.Runtime
             else
             {
                 _managedNetworkManager = nm;
-                _managedTransport = nm.GetComponent<UnityTransport>();
-                if (_managedTransport == null)
-                {
-                    _managedTransport = nm.gameObject.AddComponent<UnityTransport>();
-                }
+                _managedUnityTransport = nm.GetComponent<UnityTransport>() ?? nm.gameObject.AddComponent<UnityTransport>();
+                _managedSteamTransport = nm.GetComponent<SteamNetworkingSocketsTransport>() ?? nm.gameObject.AddComponent<SteamNetworkingSocketsTransport>();
 
                 if (nm.NetworkConfig != null)
                 {
-                    nm.NetworkConfig.NetworkTransport = _managedTransport;
+                    nm.NetworkConfig.NetworkTransport = transportMode == CoopTransportMode.SteamP2pLobby
+                        ? (NetworkTransport)_managedSteamTransport
+                        : _managedUnityTransport;
                     nm.NetworkConfig.EnableSceneManagement = true;
                 }
             }
 
-            if (listenAllInterfaces)
+            if (transportMode == CoopTransportMode.SteamP2pLobby)
             {
-                _managedTransport.SetConnectionData(address, port, "0.0.0.0");
+                _managedSteamTransport.MaxConnections = CoopConfig.MaxPlayers;
+                _managedSteamTransport.ConfigureClientTarget(targetHostSteamId, SteamNetworkingSocketsTransport.DefaultVirtualPort);
             }
             else
             {
-                _managedTransport.SetConnectionData(address, port);
+                if (listenAllInterfaces)
+                {
+                    _managedUnityTransport.SetConnectionData(address, port, "0.0.0.0");
+                }
+                else
+                {
+                    _managedUnityTransport.SetConnectionData(address, port);
+                }
             }
 
             RegisterCoopNetworkPrefabs(_managedNetworkManager);
@@ -688,6 +1256,7 @@ namespace ZSE.Game.Runtime
                     }
 
                     PushLobbyToNetworkIfHost();
+                    PushActiveSteamMetadataIfHost();
                     SetFeedback(addRes.MessageDe, isWarning: false);
                     NotifyLobbyChanged();
                 }
@@ -695,9 +1264,10 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            // Connected as remote Client -> find spawned CoopLobbyNetworkState and send profile
+            // Connected as remote Client -> complete timeout tracker, find spawned CoopLobbyNetworkState and send profile
             if (clientId == nm.LocalClientId)
             {
+                _joinTimeoutTracker.Complete();
                 if (_lobbyNetState == null)
                 {
                     _lobbyNetState = FindAnyObjectByType<CoopLobbyNetworkState>();
@@ -731,7 +1301,22 @@ namespace ZSE.Game.Runtime
                 if (clientId != nm.LocalClientId)
                 {
                     CoopActionResult res = _lobbyState.HandleMemberDisconnected(clientId);
+
+                    // Clean up active Raid participant & remote 3D avatar if disconnecting mid-raid or mid-load.
+                    RaidAuthorityNetworkState raidNet = FindAnyObjectByType<RaidAuthorityNetworkState>();
+                    if (raidNet != null)
+                    {
+                        raidNet.RemoveRemoteSquadPoseAsHost(clientId);
+                    }
+
+                    RaidGameCoordinator raidCoord = FindAnyObjectByType<RaidGameCoordinator>();
+                    if (raidCoord != null && raidCoord.ParticipantSystem != null)
+                    {
+                        raidCoord.ParticipantSystem.RemoveOrDisconnectParticipant(clientId);
+                    }
+
                     PushLobbyToNetworkIfHost();
+                    PushActiveSteamMetadataIfHost();
                     SetFeedback(res.MessageDe, isWarning: true);
                     NotifyLobbyChanged();
                 }
@@ -739,16 +1324,24 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            // Client lost connection to host
+            // Client lost connection to host (or Host closed lobby / cancelled raid)
             if (nm != null && clientId != nm.LocalClientId)
             {
                 return;
             }
 
             bool wasInRaid = _lobbyState.IsRaidInProgress ||
-                             !string.Equals(SceneManager.GetActiveScene().name, _app != null ? _app.HubSceneName : ZseGameApp.DefaultHubSceneName, StringComparison.Ordinal);
+                             !string.Equals(
+                                 SceneManager.GetActiveScene().name,
+                                 _app != null ? _app.HubSceneName : ZseGameApp.DefaultHubSceneName,
+                                 StringComparison.Ordinal);
+
             ShutdownTransportAndLobby(silent: true);
-            SetFeedback("Verbindung zum Host beendet — zurück im Solo-Modus.", isWarning: true);
+            SetFeedback(
+                wasInRaid
+                    ? "Verbindung zum Host während des Raids verloren — sichere Rückkehr zum Solo-Bunker."
+                    : "Host hat die Lobby geschlossen oder Verbindung getrennt — zurück im Solo-Modus.",
+                isWarning: true);
             NotifyLobbyChanged();
 
             if (wasInRaid && _app != null)
@@ -759,12 +1352,17 @@ namespace ZSE.Game.Runtime
 
         private void HandleNgoServerStopped(bool _)
         {
-            if (_lobbyState.IsLobbyActive)
+            if (_lobbyState.IsLobbyActive || IsConnectingOrPending)
             {
-                _directIpBackend.Shutdown();
-            _steamBackend.Shutdown();
-            _lobbyState.ResetToSolo();
+                bool wasClientInRaid = _lobbyState.IsClient && _lobbyState.IsRaidInProgress;
+                ShutdownTransportAndLobby(silent: true);
+                SetFeedback("Co-op-Sitzung beendet — zurück im Solo-Modus.", isWarning: true);
                 NotifyLobbyChanged();
+
+                if (wasClientInRaid && _app != null)
+                {
+                    _app.ReturnToHubBunker(loadScene: true);
+                }
             }
         }
 
@@ -777,6 +1375,7 @@ namespace ZSE.Game.Runtime
 
             CoopActionResult res = _lobbyState.TryAddClient(senderClientId, request);
             PushLobbyToNetworkIfHost();
+            PushActiveSteamMetadataIfHost();
             SetFeedback(res.MessageDe, isWarning: !res.Succeeded);
             NotifyLobbyChanged();
         }
@@ -830,6 +1429,10 @@ namespace ZSE.Game.Runtime
 
         private void ShutdownTransportAndLobby(bool silent)
         {
+            _isPendingSteamHost = false;
+            _isPendingSteamJoin = false;
+            _joinTimeoutTracker.Cancel();
+
             NetworkManager nm = _managedNetworkManager;
             UnbindNetworkCallbacks(nm);
 
@@ -860,17 +1463,23 @@ namespace ZSE.Game.Runtime
                 nm.Shutdown();
             }
 
+            if (_managedSteamTransport != null)
+            {
+                _managedSteamTransport.Shutdown();
+            }
+
             if (_ownsNetworkManagerGameObject && nm != null)
             {
                 _destroyingNetworkManager = nm;
                 Destroy(nm.gameObject);
                 _managedNetworkManager = null;
-                _managedTransport = null;
+                _managedUnityTransport = null;
+                _managedSteamTransport = null;
                 _ownsNetworkManagerGameObject = false;
             }
 
             _directIpBackend.Shutdown();
-            _steamBackend.Shutdown();
+            ActiveSteamBackend.Shutdown();
             _lobbyState.ResetToSolo();
 
             if (!silent)

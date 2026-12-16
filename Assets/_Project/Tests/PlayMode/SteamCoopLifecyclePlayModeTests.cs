@@ -1,0 +1,426 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using NUnit.Framework;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using ZSE.Core.Simulation;
+using ZSE.Game.Runtime;
+
+namespace ZSE.Tests.PlayMode
+{
+    /// <summary>
+    /// Deterministic injectable fake Steamworks backend for PlayMode CI verification
+    /// without requiring a live Steam desktop client or Valve SDR network connection.
+    /// </summary>
+    public sealed class FakeSteamCoopTransportBackend : ICoopInviteAndTransportBackend
+    {
+        public bool Available { get; set; } = true;
+        public bool RelayReady { get; set; } = true;
+        public string PersonaName { get; set; } = "PhilippSteam";
+        public ulong SteamId { get; set; } = 76561198000000777UL;
+        public uint AppId { get; set; } = 480U;
+        public ulong NextCreatedLobbyId { get; set; } = 109775249000123456UL;
+
+        public bool AutoCompleteHostAsync { get; set; } = true;
+        public bool AutoCompleteJoinAsync { get; set; } = true;
+        public CoopConnectionResult? NextHostOverride { get; set; }
+        public CoopConnectionResult? NextJoinOverride { get; set; }
+        public List<CoopFriendLobbyInfo> FakeFriendLobbies { get; } = new List<CoopFriendLobbyInfo>();
+
+        public int OverlayOpenCount { get; private set; }
+        public int ShutdownCount { get; private set; }
+        public int ClearRichPresenceCount { get; private set; }
+        public string LastRichPresenceStatus { get; private set; } = string.Empty;
+        public ulong LastRichPresenceLobbyId { get; private set; }
+        public bool LastMetadataInRaid { get; private set; }
+        public string LastMetadataSectorId { get; private set; } = string.Empty;
+        public int LastMetadataPlayerCount { get; private set; }
+        public ulong LastJoinRequestedLobbyId { get; private set; }
+
+        public CoopTransportMode Mode => CoopTransportMode.SteamP2pLobby;
+        public bool IsAvailable => Available;
+        public bool SupportsFriendInvites => Available;
+        public bool SupportsAsyncOperations => true;
+        public bool IsRelayNetworkReady => Available && RelayReady;
+        public string LocalPersonaName => Available ? PersonaName : string.Empty;
+        public ulong LocalSteamId => Available ? SteamId : 0UL;
+        public uint ActiveAppId => AppId;
+        public string BackendDisplayNameDe => Available
+            ? string.Format(CultureInfo.InvariantCulture, "STEAM-SERVER BEREIT · {0}", PersonaName)
+            : "STEAM OFFLINE · LAN-MODUS";
+        public string DetailedStatusDe => Available
+            ? (RelayReady ? "Steam-Server bereit (Valve SDR verbunden)" : "Steam-Server bereit (Valve SDR verbindet...)")
+            : "Steam offline — LAN-Fallback.";
+
+        public event Action<CoopInviteDescriptor> ExternalInviteJoinRequested;
+        public event Action<CoopConnectionResult> HostStarted;
+        public event Action<CoopConnectionResult> JoinCompleted;
+        public event Action<IReadOnlyList<CoopFriendLobbyInfo>> FriendLobbiesRefreshed;
+        public event Action StatusChanged;
+
+        public void RaiseStatusChanged() => StatusChanged?.Invoke();
+
+        public void SimulateExternalInvite(CoopInviteDescriptor invite)
+        {
+            ExternalInviteJoinRequested?.Invoke(invite);
+        }
+
+        public void CompletePendingHost(CoopConnectionResult result)
+        {
+            HostStarted?.Invoke(result);
+        }
+
+        public void CompletePendingJoin(CoopConnectionResult result)
+        {
+            JoinCompleted?.Invoke(result);
+        }
+
+        public CoopConnectionResult StartHost(string bindAddress, ushort port, string hostDisplayName, string sectorId, int maxPlayers)
+        {
+            if (!Available)
+            {
+                return new CoopConnectionResult(false, Mode, "STEAM_SDK_UNAVAILABLE", "Steam offline.");
+            }
+
+            if (NextHostOverride.HasValue)
+            {
+                return NextHostOverride.Value;
+            }
+
+            var desc = new CoopInviteDescriptor(
+                CoopTransportMode.SteamP2pLobby,
+                lobbyId: NextCreatedLobbyId,
+                hostSteamId: SteamId,
+                hostDisplayName: hostDisplayName,
+                sectorId: sectorId,
+                currentPlayers: 1,
+                maxPlayers: maxPlayers,
+                appId: AppId);
+            LastRichPresenceStatus = "In der Bunker-Lobby (1/4)";
+            LastRichPresenceLobbyId = desc.LobbyId;
+            return new CoopConnectionResult(true, Mode, "STEAM_LOBBY_HOST_READY", "Steam-Lobby aktiv: " + desc.ToInviteToken(), desc);
+        }
+
+        public void BeginStartHost(string bindAddress, ushort port, string hostDisplayName, string sectorId, RaidTimeOfDayPreset timeOfDay, int maxPlayers)
+        {
+            if (!AutoCompleteHostAsync)
+            {
+                return;
+            }
+
+            HostStarted?.Invoke(StartHost(bindAddress, port, hostDisplayName, sectorId, maxPlayers));
+        }
+
+        public CoopConnectionResult JoinByInvite(CoopInviteDescriptor invite)
+        {
+            LastJoinRequestedLobbyId = invite.LobbyId;
+            if (!Available)
+            {
+                return new CoopConnectionResult(false, Mode, "STEAM_SDK_UNAVAILABLE", "Steam offline.");
+            }
+
+            if (NextJoinOverride.HasValue)
+            {
+                return NextJoinOverride.Value;
+            }
+
+            var resolved = new CoopInviteDescriptor(
+                CoopTransportMode.SteamP2pLobby,
+                lobbyId: invite.LobbyId,
+                hostSteamId: invite.HostSteamId != 0UL ? invite.HostSteamId : 76561198000000999UL,
+                hostDisplayName: "LukasHost",
+                sectorId: "sector_01_lindenstrasse",
+                currentPlayers: 2,
+                maxPlayers: 4,
+                appId: invite.AppId != 0U ? invite.AppId : AppId);
+            return new CoopConnectionResult(true, Mode, "STEAM_LOBBY_ENTERED", "Verbinde über Steam-Server...", resolved);
+        }
+
+        public void BeginJoinByInvite(CoopInviteDescriptor invite)
+        {
+            LastJoinRequestedLobbyId = invite.LobbyId;
+            if (!AutoCompleteJoinAsync)
+            {
+                return;
+            }
+
+            JoinCompleted?.Invoke(JoinByInvite(invite));
+        }
+
+        public void UpdateLobbyMetadata(string sectorId, RaidTimeOfDayPreset timeOfDay, bool isRaidInProgress, int currentPlayers, int maxPlayers)
+        {
+            LastMetadataSectorId = sectorId ?? string.Empty;
+            LastMetadataInRaid = isRaidInProgress;
+            LastMetadataPlayerCount = currentPlayers;
+            LastRichPresenceStatus = isRaidInProgress ? "Im Einsatz" : "In der Bunker-Lobby";
+            LastRichPresenceLobbyId = isRaidInProgress ? 0UL : NextCreatedLobbyId;
+        }
+
+        public void RequestRefreshFriendLobbies()
+        {
+            FriendLobbiesRefreshed?.Invoke(FakeFriendLobbies.ToArray());
+        }
+
+        public void SetRichPresence(string statusTextDe, ulong lobbyId, int currentPlayers, int maxPlayers)
+        {
+            LastRichPresenceStatus = statusTextDe ?? string.Empty;
+            LastRichPresenceLobbyId = lobbyId;
+        }
+
+        public void ClearRichPresence()
+        {
+            ClearRichPresenceCount++;
+            LastRichPresenceStatus = string.Empty;
+            LastRichPresenceLobbyId = 0UL;
+        }
+
+        public CoopActionResult RequestOpenFriendInviteOverlay(CoopInviteDescriptor activeInvite)
+        {
+            if (!Available)
+            {
+                return new CoopActionResult(false, "STEAM_SDK_UNAVAILABLE", "Steam offline.");
+            }
+
+            OverlayOpenCount++;
+            return new CoopActionResult(true, "STEAM_INVITE_OVERLAY_OPENED", "Steam-Overlay geöffnet.");
+        }
+
+        public void Shutdown()
+        {
+            ShutdownCount++;
+            ClearRichPresence();
+        }
+    }
+
+    [TestFixture]
+    public sealed class SteamCoopLifecyclePlayModeTests
+    {
+        private const string HubScenePath = "Assets/_Project/Scenes/Hub_Bunker.unity";
+        private string _tempSaveRoot;
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            if (ZseGameApp.Instance != null && ZseGameApp.Instance.CoopSessionOrNull != null)
+            {
+                ZseGameApp.Instance.CoopSessionOrNull.StopCoopSession();
+            }
+
+            ZseGameApp.DestroySingletonForTests();
+            yield return PlayModeSceneTestHelper.ShutdownNetworkManagers();
+
+            if (!string.IsNullOrEmpty(_tempSaveRoot) && Directory.Exists(_tempSaveRoot))
+            {
+                try
+                {
+                    Directory.Delete(_tempSaveRoot, recursive: true);
+                }
+                catch (IOException)
+                {
+                }
+            }
+
+            _tempSaveRoot = null;
+        }
+
+        [UnityTest]
+        public IEnumerator SteamHostFlow_CreatesLobby_UpdatesMetadataAndRichPresence_AndTearsDownCleanly()
+        {
+            _tempSaveRoot = Path.Combine(Path.GetTempPath(), "zse_steam_host_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_tempSaveRoot);
+
+            yield return LoadSceneAsync(HubScenePath);
+
+            ZseGameApp app = ZseGameApp.Instance ?? UnityEngine.Object.FindAnyObjectByType<ZseGameApp>();
+            Assert.That(app, Is.Not.Null);
+            app.ConfigureIsolatedSaveStore(_tempSaveRoot, reloadCatalog: true);
+            app.CreateProfile("STEAM_HOST");
+            yield return null;
+
+            CoopSessionController coop = app.EnsureCoopSession();
+            var fakeSteam = new FakeSteamCoopTransportBackend
+            {
+                Available = true,
+                RelayReady = true,
+                PersonaName = "Philipp",
+                AppId = 480U,
+                NextCreatedLobbyId = 109775249000555111UL
+            };
+            coop.InjectSteamBackendForTests(fakeSteam, selectIfAvailable: true);
+
+            Assert.That(coop.PreferredTransportMode, Is.EqualTo(CoopTransportMode.SteamP2pLobby));
+            Assert.That(coop.IsSteamInviteAvailable, Is.True);
+            Assert.That(coop.IsNgoListening, Is.False);
+
+            CoopActionResult startRes = coop.StartSteamHostLobby();
+            yield return null;
+
+            Assert.That(startRes.Succeeded, Is.True);
+            Assert.That(coop.LobbyState.IsHost, Is.True);
+            Assert.That(coop.LobbyState.TransportMode, Is.EqualTo(CoopTransportMode.SteamP2pLobby));
+            Assert.That(coop.ActiveInviteToken, Is.EqualTo("steam://joinlobby/480/109775249000555111/76561198000000777"));
+            Assert.That(fakeSteam.LastRichPresenceLobbyId, Is.EqualTo(109775249000555111UL));
+            Assert.That(fakeSteam.LastMetadataInRaid, Is.False);
+
+            // Overlay invite action works
+            CoopActionResult overlayRes = coop.RequestFriendInvite();
+            Assert.That(overlayRes.Succeeded, Is.True);
+            Assert.That(fakeSteam.OverlayOpenCount, Is.EqualTo(1));
+
+            // Copy invite token works
+            CoopActionResult copyRes = coop.CopyActiveInviteTokenToClipboard();
+            Assert.That(copyRes.Succeeded, Is.True);
+            Assert.That(GUIUtility.systemCopyBuffer, Is.EqualTo(coop.ActiveInviteToken));
+
+            // Deploy raid marks Steam lobby as in-raid (not joinable)
+            SectorDefinition sec = app.GetSelectedSector();
+            SectorDeployCheck deployCheck = app.EvaluateSelectedSectorDeployment();
+            Assert.That(coop.TryDeployCoopSquad(sec, deployCheck, loadScene: false), Is.True);
+            Assert.That(fakeSteam.LastMetadataInRaid, Is.True);
+            Assert.That(fakeSteam.LastRichPresenceLobbyId, Is.EqualTo(0UL));
+
+            // Return to hub re-opens Steam lobby joinability
+            coop.NotifyReturnedToHub();
+            Assert.That(fakeSteam.LastMetadataInRaid, Is.False);
+            Assert.That(fakeSteam.LastRichPresenceLobbyId, Is.EqualTo(109775249000555111UL));
+
+            // Clean stop leaves Steam lobby, clears Rich Presence, and shuts down NGO
+            Assert.That(coop.StopCoopSession().Succeeded, Is.True);
+            yield return null;
+            Assert.That(coop.LobbyState.Role, Is.EqualTo(CoopSessionRole.Solo));
+            Assert.That(coop.IsNgoListening, Is.False);
+            Assert.That(fakeSteam.ShutdownCount, Is.GreaterThanOrEqualTo(1));
+            Assert.That(fakeSteam.ClearRichPresenceCount, Is.GreaterThanOrEqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator SteamExternalInvite_ColdLaunch_FailureCases_Cancel_AndOfflineFallback_AreDeterministic()
+        {
+            _tempSaveRoot = Path.Combine(Path.GetTempPath(), "zse_steam_join_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_tempSaveRoot);
+
+            yield return LoadSceneAsync(HubScenePath);
+
+            ZseGameApp app = ZseGameApp.Instance ?? UnityEngine.Object.FindAnyObjectByType<ZseGameApp>();
+            Assert.That(app, Is.Not.Null);
+            app.ConfigureIsolatedSaveStore(_tempSaveRoot, reloadCatalog: true);
+            app.CreateProfile("STEAM_CLIENT");
+            yield return null;
+
+            CoopSessionController coop = app.EnsureCoopSession();
+            var fakeSteam = new FakeSteamCoopTransportBackend { Available = true, RelayReady = true, AppId = 480U };
+            coop.InjectSteamBackendForTests(fakeSteam, selectIfAvailable: true);
+
+            // 1. External invite event triggers Steam client join flow
+            fakeSteam.SimulateExternalInvite(new CoopInviteDescriptor(
+                CoopTransportMode.SteamP2pLobby,
+                lobbyId: 109775249000222333UL,
+                hostSteamId: 76561198000000999UL,
+                appId: 480U));
+            yield return null;
+            Assert.That(fakeSteam.LastJoinRequestedLobbyId, Is.EqualTo(109775249000222333UL));
+            Assert.That(coop.IsConnectingOrPending, Is.True);
+
+            // Cancel pending connection cleanly returns to Solo
+            CoopActionResult cancelRes = coop.CancelPendingConnection();
+            Assert.That(cancelRes.Succeeded, Is.True);
+            Assert.That(coop.IsConnectingOrPending, Is.False);
+            Assert.That(coop.LobbyState.Role, Is.EqualTo(CoopSessionRole.Solo));
+
+            // 2. Cold-launch +connect_lobby CLI argument queues and auto-joins on processing
+            app.SteamRuntime.ParseCommandLineArgs(new[] { "ZSE.exe", "+connect_lobby", "109775249000444555" }, 480U);
+            Assert.That(app.SteamRuntime.HasPendingColdLaunchInvite, Is.True);
+            Assert.That(coop.TryProcessPendingColdLaunchInvite(), Is.True);
+            Assert.That(app.SteamRuntime.HasPendingColdLaunchInvite, Is.False);
+            Assert.That(fakeSteam.LastJoinRequestedLobbyId, Is.EqualTo(109775249000444555UL));
+            Assert.That(coop.IsConnectingOrPending, Is.True);
+            coop.CancelPendingConnection();
+
+            // 3. Full lobby error resets cleanly to Solo with German feedback
+            fakeSteam.NextJoinOverride = new CoopConnectionResult(false, CoopTransportMode.SteamP2pLobby, "LOBBY_FULL", "Steam-Lobby ist voll (maximal 4 Spieler).");
+            coop.JoinByInviteToken("steam://joinlobby/480/109775249000777888");
+            yield return null;
+            Assert.That(coop.LobbyState.Role, Is.EqualTo(CoopSessionRole.Solo));
+            Assert.That(coop.LastFeedbackIsWarning, Is.True);
+            Assert.That(coop.LastFeedbackMessage, Does.Contain("voll"));
+
+            // 4. Raid in progress error resets cleanly to Solo
+            fakeSteam.NextJoinOverride = new CoopConnectionResult(false, CoopTransportMode.SteamP2pLobby, "RAID_IN_PROGRESS", "Der Trupp befindet sich bereits in einem laufenden Raid.");
+            coop.JoinByInviteToken("steam://joinlobby/480/109775249000777889");
+            yield return null;
+            Assert.That(coop.LobbyState.Role, Is.EqualTo(CoopSessionRole.Solo));
+            Assert.That(coop.LastFeedbackMessage, Does.Contain("Raid"));
+            fakeSteam.NextJoinOverride = null;
+
+            // 5. Friend lobby list discovery works
+            fakeSteam.FakeFriendLobbies.Add(new CoopFriendLobbyInfo(
+                109775249000999111UL,
+                76561198000000999UL,
+                "Elena",
+                "sector_01_lindenstrasse",
+                RaidTimeOfDayPreset.LateAutumnDay,
+                currentPlayers: 1,
+                maxPlayers: 4,
+                inRaid: false));
+            coop.RefreshFriendLobbies();
+            Assert.That(coop.DiscoveredFriendLobbies.Count, Is.EqualTo(1));
+            Assert.That(coop.DiscoveredFriendLobbies[0].HostPersonaName, Is.EqualTo("Elena"));
+
+            // 6. Steam goes offline -> automatic LAN fallback works with zero errors
+            fakeSteam.Available = false;
+            fakeSteam.RaiseStatusChanged();
+            Assert.That(coop.PreferredTransportMode, Is.EqualTo(CoopTransportMode.DirectIp));
+            Assert.That(coop.SetPreferredTransportMode(CoopTransportMode.SteamP2pLobby).Succeeded, Is.False);
+            Assert.That(coop.StartHostLobby(7789).Succeeded, Is.True);
+            yield return null;
+            Assert.That(coop.ActiveInviteToken, Is.EqualTo("zse-lan://127.0.0.1:7789"));
+            Assert.That(coop.StopCoopSession().Succeeded, Is.True);
+        }
+
+        [Test]
+        public void SteamNetworkingSocketsTransport_MapsDeliveryAndMtuSafely_AndStaysIdleUntilStarted()
+        {
+            Assert.That(SteamNetworkingSocketsTransport.MapDeliveryToSteamSendFlags(NetworkDelivery.Unreliable, 256), Is.EqualTo(1));
+            Assert.That(SteamNetworkingSocketsTransport.MapDeliveryToSteamSendFlags(NetworkDelivery.Unreliable, 1400), Is.EqualTo(9),
+                "Oversized unreliable packets must auto-promote to reliable to avoid Valve SDR MTU drops.");
+            Assert.That(SteamNetworkingSocketsTransport.MapDeliveryToSteamSendFlags(NetworkDelivery.ReliableSequenced, 64), Is.EqualTo(9));
+            Assert.That(SteamNetworkingSocketsTransport.MapDeliveryToSteamSendFlags(NetworkDelivery.ReliableFragmentedSequenced, 32768), Is.EqualTo(9));
+
+            var go = new GameObject("IdleSteamTransportTest");
+            try
+            {
+                SteamNetworkingSocketsTransport transport = go.AddComponent<SteamNetworkingSocketsTransport>();
+                transport.Initialize(null);
+                Assert.That(transport.IsServerRunning, Is.False);
+                Assert.That(transport.IsClientRunning, Is.False);
+                Assert.That(transport.ServerClientId, Is.EqualTo(0UL));
+                Assert.That(transport.PollEvent(out _, out _, out _), Is.EqualTo(NetworkEvent.Nothing));
+                transport.Shutdown();
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        private static IEnumerator LoadSceneAsync(string scenePath)
+        {
+#if UNITY_EDITOR
+            AsyncOperation loadOp = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                scenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            while (!loadOp.isDone) yield return null;
+#else
+            SceneManager.LoadScene("Hub_Bunker", LoadSceneMode.Single);
+            yield return null;
+#endif
+            yield return null;
+            yield return null;
+        }
+    }
+}
