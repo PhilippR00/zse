@@ -90,6 +90,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 | **BUG-045** | P1 | Gameplay / In-Raid Waffenwechsel | Im Raid gefundene Nahkampf- & Schusswaffen (z. B. Feuerwehraxt, 12G Schrotflinte) zeigen `NICHT BENUTZBAR` und lassen sich nicht anlegen oder mit ausgerüsteten Waffen tauschen | `offen` | — | `2026-12-16_32`, `2026-12-16_33` |
 | **BUG-046** | P1 | Gameplay / World-Loot & Drop | Aus dem Inventar gedroppte Gegenstände (`ABLEGEN / DROPPEN`) werden spurlos gelöscht statt als wieder aufhebbares Welt-Objekt / Loot-Behältnis im Raid zu spawnen | `offen` | — | `2026-12-16_32` |
 | **BUG-047** | P2 | Build / App-Icon (Windows `.exe`) | Desktop-Verknüpfung / Windows-`.exe`-Icon (`zse.exe`) wirkt bei 48×48 / 32×32 px extrem unscharf und verwaschen | `offen` | — | `2026-12-16_34` |
+| **BUG-048** | P0 | Co-op / Spawn & Client-Start | Co-op-Client spawnt beim Raid-Start außerhalb/unterhalb der Map bei `(0,0,0)` im Nichts statt gemeinsam neben dem Host (+ `RAID-ZEIT: 00:00` & fehlende Client-Loadout-/Kamera-Init) | `offen` | — | `2026-12-16_35` |
 
 ---
 
@@ -578,6 +579,32 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
   - **Eigene, größenoptimierte & unkomprimierte App-Icon-Serie (`Assets/_Project/Art/UI/AppIcons/T_AppIcon_<size>.png`):** Aus dem scharfen 1024×1024-Master per Python/Pillow (`Lanczos` + kontrollierte Unsharp-Maske je Zielgröße, enger Crop auf ~94–96 % Canvas-Füllung, klarer dunkler Außenkontrast am Schildrand für helle & dunkle Desktops) dedizierte PNGs für **`1024`, `512`, `256`, `128`, `64`, `48`, `32`, `16`** erzeugen.
   - Alle `T_AppIcon_*.png` in Unity mit **`textureCompression = Uncompressed (RGBA32)`**, `mipmapEnabled = false`, `alphaIsTransparency = true` und exakter `maxTextureSize` importieren und in `ProjectSettings.asset` (`PlayerSettings.SetIcons` für `NamedBuildTarget.Standalone`) 1:1 dem jeweiligen Größen-Slot zuweisen (zusätzlich `Docs/Art/Logo/ZSE_DesktopIcon.ico` synchron neu bauen inkl. PNG-komprimiertem `256×256`-Layer und optional im `SteamBuildPostProcessor` gegen `zse.exe` verifizieren).
   - Nach Rebuild per PE-`RT_GROUP_ICON`-Extraktion visuell prüfen, dass `16×16`, `32×32`, `48×48`, `64×64` und `256×256` gestochen scharf sind (Hinweis für den Test auf Windows: Icon-Cache/Verknüpfung nach Rebuild neu laden).
+
+---
+
+### BUG-048 · Co-op-Client spawnt beim Raid-Start außerhalb/unterhalb der Map statt beim Host
+- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Blocker)` · **Gemeldet:** 2026-12-16 (Erster 2-PC-Steam-Live-Co-op-Playtest!)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-16_35_coop-client-spawnt-ausserhalb-map.jpg` (Steam-Lobby & Verbindung aktiv — `TRUPP-STATUS` zeigt `Tester 100/100 HP` & `Kikkinikki (DU) 100/100 HP` — aber der Client befindet sich unterhalb/außerhalb der schwebenden Map-Ecke im grauen Nichts und `RAID-ZEIT` steht fest auf `00:00`)
+- **Beobachtung (Philipp):** Im ersten 2-PC-Live-Co-op-Test funktionierten Steam-Lobby, Join und Verbindung sauber, aber beim Übergang in die Raid-Map spawnte der Mitspieler (Client) außerhalb/unterhalb der Map statt gemeinsam mit dem Host am selben Sektor-Spawnpunkt. Zusätzlich zeigt das Client-HUD im Screenshot `RAID-ZEIT: 00:00`.
+- **Bereits identifizierte Ursache im Code (`RaidGameCoordinator.cs`, `RaidAuthorityNetworkState.cs`, `RaidGameCoordinator.ActionsAndLoot.cs` & `HudAndLifecycle.cs`):**
+  1. **Client überspringt `InitializeSceneForActiveRaid()` und `ResetPlayerToSpawn()` komplett (`RaidGameCoordinator.cs`, Z. 221–254):**
+     - Beim Co-op-Start lädt der Host die Raid-Szene über NGO `NetworkSceneManager.LoadScene(...)`. Auf dem Client ist `ZseGameApp.HasPendingSceneRaid == false` **und** `IsAuthority == false`.
+     - Dadurch springt `RaidGameCoordinator.Start()` auf dem Client direkt in `else { SyncSceneState(); }` — `ResetPlayerToSpawn()` wird auf dem Client **nie aufgerufen**!
+     - `PlayerRig` steht in `Map01_Lindenstrasse.unity` / `Map02_Altstadt.unity` standardmäßig an der Prefab-Origin **`(0, 0, 0)`** (`PlayerRig.prefab`, Z. 594; `WorldCompilerEditor.cs`, Z. 618–625) — exakt an der äußersten Kartenecke **unterhalb** des Randhügel-Terrains (`y ≈ 15–20 m`)!
+  2. **Kein Host→Client-Spawn-Sync in `RaidAuthorityNetworkState.cs`:**
+     - Der Host wählt seinen Spawnpunkt zufällig über `_largeMapRuntime.TryPickSpawnPoint(Environment.TickCount, ...)` (`RaidGameCoordinator.HudAndLifecycle.cs`, Z. 263–268), repliziert diesen Spawnpunkt aber **nirgends** als `NetworkVariable<Vector3>` / `SpawnYaw` oder per `ClientRpc` an die Clients!
+     - Sobald der Client über `RefreshClientHudFromNetworkState()` (`RaidGameCoordinator.ActionsAndLoot.cs`, Z. 80–86) wieder Bewegungsfreiheit erhält (`_playerController.enabled = true`), fällt er sofort von `(0, 0, 0)` unter der Map ins Leere und meldet diese ungültige Position per `SubmitLocalClientPoseIfNeeded()` (Z. 1287–1327) zurück an den Host!
+  3. **Folgefehler beim Client-Raid-Start (ebenfalls im Screenshot sichtbar):**
+     - `SyncSceneState()` (Z. 288–297) schaltet auf dem Client initial `_raidCameraRig.SetActive(false)` (weil das lokale `_session.Phase` noch `Hub` ist) und `RefreshClientHudFromNetworkState()` aktiviert `_raidCameraRig` nicht wieder zuverlässig und initialisiert `_combatBridge` nicht mit dem gewählten Client-Loadout (`ZseGameApp.SelectedLoadout`).
+     - `RefreshClientRaidHudFromNetwork` (`RaidGameCoordinator.HudAndLifecycle.cs`, Z. 522–571) ruft **nie** `_raidHud.ApplyCombatState(...)` mit `netAuth.RaidRemainingSeconds.Value` + Client-`snap` (`Health`, `LegStamina`, `ArmStamina`, `AmmoInMag`, `AmmoReserve`) auf → `RAID-ZEIT` bleibt dauerhaft auf **`00:00`**!
+- **Geplanter Fix-Ansatz (noch nicht umgesetzt):**
+  - **Host-authoritative Squad-Spawn-Replikation (`RaidAuthorityNetworkState.cs`):**
+    - Neue Server-Write-`NetworkVariable<Vector3> SquadSpawnPosition`, `NetworkVariable<float> SquadSpawnYawDegrees` und `NetworkVariable<bool> HasValidSquadSpawn` (vom Host direkt nach `ResetPlayerToSpawn()` gesetzt).
+    - Auf dem Client bleibt `_playerController` (`CharacterController` + Gravity) **gesperrt** und es wird **keine** Client-Pose gesendet, bis `HasValidSquadSpawn.Value == true` ist!
+    - Sobald `HasValidSquadSpawn.Value == true` (oder per `TeleportClientToSquadSpawnClientRpc` beim Join), berechnet der Client deterministisch nach seinem Squad-Slot-Index (`1..3`) einen sauberen Formations-Versatz neben dem Host (`~1,8–2,2 m` seitlich/versetzt), führt ein **Boden-Raycast + Terrain-Height-Fallback** durch (`groundY + 0,08 m`), teleportiert `PlayerRig` mit temporär deaktiviertem `CharacterController` exakt neben den Host, ruft `SyncLookFromTransform()` auf, aktiviert `_raidCameraRig.SetActive(true)` und initialisiert `_combatBridge` sauber mit `ZseGameApp.SelectedLoadout`!
+    - **Sicherheitsnetz (`WorldCompilerEditor.cs`):** Zusätzlich den Default-Transform von `PlayerRig` in kompilierten Szenen direkt auf `_raidSpawnPosition` (`PlayerSpawns[0]`) statt `(0, 0, 0)` setzen, sodass `PlayerRig` niemals unterhalb der Karte startet.
+  - **Client-HUD-Parität (`RefreshClientRaidHudFromNetwork`):** `netAuth.RaidRemainingSeconds.Value`, Lebenspunkte, Bein-/Arm-Stamina, Magazin/Reserve & ausgerüstete Waffe aus `snap` + lokalem `CombatState` vollständig ans Client-HUD übergeben (`RAID-ZEIT` zählt live synchron zum Host!).
+  - **Automatisierter NGO-PlayMode-Test:** 2-Peer Host+Client-Test auf `Map01_Lindenstrasse` — verifizieren, dass der Client innerhalb von ≤ `3,5 m` Abstand neben dem Host **über dem Terrain** (nicht bei `(0,0,0)`) spawnt, beide Spieler einander per 3D-Avatar sehen und `RaidRemainingSeconds > 0` im Client-HUD ankommt.
 
 ---
 
