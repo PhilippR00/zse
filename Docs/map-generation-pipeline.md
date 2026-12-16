@@ -60,16 +60,27 @@ Tools/
 │   ├── validate_world.py                # Prüft POI-Abstände, Flat-Pad-Kollisionen, Exfil-/Spawn-Distanzen, Relief
 │   ├── validate_floorplan.py            # Flood-Fill / A* über alle Stockwerke + 2-Eingänge- & Treppen-Check
 │   ├── render_previews.py               # Matplotlib 2D-Koordinatenkarte & farbcodierte CAD-Grundrisse
-│   └── tests/test_worldgen.py           # 9 automatisierte WorldGen-Unit-/Integrations-Tests
+│   └── tests/test_worldgen.py           # 11 automatisierte WorldGen- & Single-Owner-Builder-Tests
 ├── Blender/
-│   ├── build_modular_kit_suburb.py      # 2m x 2m POI-Architektur-Kit v3 + 7 Fassaden-/Dach-Akzente + Innen-Props
+│   ├── blender_common.py                # Reine Geometrie-/UV-/FBX-Helper (0 FBX-Exporte)
+│   ├── build_modular_kit_suburb.py      # 2m x 2m POI-Architektur-Kit v3 + 7 Fassaden-/Dach-Akzente + Basis-Innen-Props
 │   ├── build_hero_landmarks_sectors.py  # Sektor-spezifische Hero-Fassaden & Wahrzeichen (Map01 + Map02)
 │   ├── build_suburb_buildings_v3.py     # 12 distinkte mitteleuropäische v3-Füllhaus-Archetypen (8 Material-Slots)
+│   ├── build_vegetation_v3.py           # 7 Alpha-Cutout-v3-Vegetations-FBXs (4 Bäume mit LODs, Busch, Gras, Farn)
 │   ├── build_vehicles_v3.py             # 7 europäische v3-Fahrzeug-FBXs (Hatchback/_Ajar, Sedan, Kombi, SUV, Van, RTW)
 │   ├── build_streetscape_details_v3.py  # 9 deutsche Streetscape-Micro-Details (Bushaltestelle, 4 StVO-Schilder, ...)
-│   └── build_interior_props_v3.py       # 8 flache, wandnahe Innenraum-Möbel (Aktenschrank, Werkbank, Bett, ...)
+│   ├── build_interior_props_v3.py       # 9 flache, wandnahe Innenraum-Möbel (Aktenschrank, Werkbank, Einzel-/Doppelbett, ...)
+│   ├── build_garden_and_fences.py       # 14 aktive Zaun-, Hecken-, Garten-, Block-Infill- & Park-/Gehweg-Props (V2)
+│   ├── build_gameplay_props.py          # 8 aktive Loot-Kisten-, Exfil-Landmark-, Barrikaden- & Straßenlaternen-Props
+│   ├── build_hub_bunker.py              # 3D-Hub-Bunker-Diorama (Env_HubBunker.fbx)
+│   ├── build_fp_weapons.py              # First-Person-Waffen (WP_Crowbar_Hero.fbx, WP_Pistol9mm_Hero.fbx)
+│   ├── build_characters_rigged.py       # MPFB-2.0.18 Humanoid-Survivor (Char_Survivor_Hub.fbx)
+│   ├── char_phase2b_builders.py         # MPFB-2.0.18 Zombies & Raider (Walker, Runner, Raider Firearm/Melee)
+│   └── char_skin_baker.py               # Prozeduraler Skin-/Material-Baker (0 FBX-Exporte)
 └── UnityBuilders/
-    └── WorldCompilerEditor.cs           # Vollautomatischer v3-Szenenbau (3D-Flächen, Palette, Decals, Probes, NavMesh)
+    ├── WorldCompilerEditor.cs           # Vollautomatischer v3-Szenenbau (3D-Flächen, Palette, Decals, Probes, NavMesh)
+    ├── CharacterOverhaulBuilder.cs      # Humanoid-Avatar-, Material-, Animator- & Prefab-Pipeline (Phase 2A/2B)
+    └── Milestone3FoundationBuilder.cs   # Hub_Bunker.unity-, Bunker-PBR-, UI- & ZseGameApp-Builder (Phase 2)
 
 Assets/_Project/
 ├── Data/Maps/<sector_id>/
@@ -275,5 +286,16 @@ Diese Regeln gelten verbindlich für `Map01_Lindenstrasse`, `Map02_Altstadt` sow
     - Alle geparkten Fahrzeuge nutzen **sauber geschlossene Türen** (kein `Ajar`-Modell im Spawn-Pool) und dunkles Autoglas (`Mat_VehicleGlass_Dark`, 0 Haus-Rolladen-Streifen `Mat_WindowDark`).
     - Mülltonnen-Garagen (`Prop_TrashBinEnclosure_V3.fbx`) nutzen fugenlosen Fertig-/Waschbeton (`Mat_PrecastConcrete_Box`) und 3D-Lattenholztüren (`Mat_TrashBox_DoorWood`).
     - Gartenhütten (`Prop_GardenShed.fbx`) nutzen eine klar lesbare verwitterte Holztür mit Z-Strebe und Beschlägen (`Mat_ShedDoorWood`).
+
+---
+
+## 8. Verbindliche Single-Owner-Regel für Builder (Anti-Regressions-Schutz · 2026-12-16)
+
+Um dauerhaft auszuschließen, dass ein älterer Generator jemals wieder neuere v3-Assets (wie Alpha-Cutout-Vegetation, v3-Gebäude, v3-Fahrzeuge oder Pass-2-Fixes) überschreibt, gilt verbindlich:
+
+1. **Genau ein Besitzer pro aktivem FBX:** Jede aktive `.fbx`-Datei unter `Assets/_Project/Art/Models/` wird von **exakt einem** aktiven Blender-Skript unter `Tools/Blender/` erzeugt. Gemeinsame Geometrie-/Export-Helper liegen ausschließlich im exportfreien Modul `Tools/Blender/blender_common.py`.
+2. **Sofortige Löschpflicht bei Ablösung:** Wird ein Asset oder ein ganzer Asset-Bereich durch einen neuen Builder abgelöst (z. B. v3-Vegetation durch `build_vegetation_v3.py`), werden die abgelösten Builder bzw. Generator-Funktionen **im selben Commit** aus `Tools/Blender/` und `Tools/UnityBuilders/` entfernt (kein Archivieren toter/auskommentierter oder Flag-geschützter Alt-Generatoren im Hauptordner — die Git-History bewahrt den Altstand).
+3. **Gezielte Teil-Exporte (`--only`):** Themen-Builder wie `build_garden_and_fences.py`, `build_gameplay_props.py` und `build_fp_weapons.py` unterstützen `--only <AssetName>` für minimale, isolierte Re-Exporte ohne Seiteneffekte.
+4. **Automatisierte Absicherung:** `Tools/WorldGen/tests/test_worldgen.py::test_blender_builders_have_single_fbx_owner` prüft per AST-Scan alle Skripte unter `Tools/Blender/` auf eindeutige FBX-Eigentümerschaft, verbotene Legacy-Builder/-Exporte sowie feste v3-Owner-Zuordnungen und schlägt bei jeder Verletzung sofort fehl.
 
 

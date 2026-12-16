@@ -10,11 +10,14 @@ Usage:
   python -m unittest Tools/WorldGen/tests/test_worldgen.py -v
 """
 
+import ast
 import copy
 import json
+import os
 import sys
 import tempfile
 import unittest
+from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -239,6 +242,203 @@ class TestWorldGenPipeline(unittest.TestCase):
                 self.assertAlmostEqual(bdata["worldPlacement"]["centerZ"], poi["center"][1], places=3)
                 checked += 1
         self.assertEqual(checked, 20)
+
+    def test_blender_builders_have_single_fbx_owner(self):
+        """Enforces the strict Single-Owner rule for all Blender scripts under Tools/Blender/.
+
+        Fails immediately if:
+          1. Any superseded legacy builder file reappears in Tools/Blender/.
+          2. Any two active Blender scripts export the same *.fbx filename.
+          3. Any active Blender script exports a forbidden superseded legacy FBX
+             (v1/v2 buildings, v1/v2 vehicles, old Sprint-2 vegetation/props).
+          4. Any protected v3 asset or refactored prop group loses its sole owner.
+          5. Any Blender script imports a deleted legacy builder module.
+        """
+        blender_dir = REPO_ROOT / "Tools" / "Blender"
+        self.assertTrue(blender_dir.exists(), f"Missing {blender_dir}")
+
+        forbidden_builder_files = {
+            "build_worldgen_v2_assets.py",
+            "build_suburb_environment.py",
+            "build_streetscape_details.py",
+            "build_characters_and_weapons.py",
+            "build_milestone36_assets.py",
+        }
+        forbidden_legacy_fbx_exports = {
+            "Env_Rowhouse_West.fbx",
+            "Env_Pharmacy_East.fbx",
+            "Env_Garage_NW.fbx",
+            "Env_House_SE.fbx",
+            "Env_BackdropHouse.fbx",
+            "Env_StreetMarkings.fbx",
+            "Prop_AbandonedCar.fbx",
+            "Prop_Car_Sedan_Silver.fbx",
+            "Prop_Car_Wagon_Olive.fbx",
+            "Prop_Van_Delivery_White.fbx",
+            "Prop_AutumnTree_Oak.fbx",
+            "Prop_AutumnTree_Pine.fbx",
+            "Prop_HedgeWall.fbx",
+            "Prop_PerimeterWall_10m.fbx",
+            "Prop_GarbageBin_DE.fbx",
+            "Prop_StreetSign_DE.fbx",
+            "Prop_Bollard_DE.fbx",
+        }
+        forbidden_imports = {Path(f).stem for f in forbidden_builder_files}
+
+        def extract_exported_fbxs(py_path: Path) -> set[str]:
+            src = py_path.read_text(encoding="utf-8")
+            tree = ast.parse(src, filename=str(py_path))
+
+            # Verify no script imports a deleted legacy builder
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        self.assertNotIn(
+                            alias.name,
+                            forbidden_imports,
+                            f"{py_path.name} imports forbidden legacy builder '{alias.name}'",
+                        )
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    self.assertNotIn(
+                        node.module,
+                        forbidden_imports,
+                        f"{py_path.name} imports from forbidden legacy builder '{node.module}'",
+                    )
+
+            # Collect docstring AST nodes so comments/docs mentioning other assets never cause false positives
+            docstring_nodes = set()
+            for node in ast.walk(tree):
+                for attr in ("body", "orelse", "finalbody"):
+                    lst = getattr(node, attr, None)
+                    if (
+                        isinstance(lst, list)
+                        and lst
+                        and isinstance(lst[0], ast.Expr)
+                        and isinstance(lst[0].value, ast.Constant)
+                        and isinstance(lst[0].value.value, str)
+                    ):
+                        docstring_nodes.add(lst[0].value)
+
+            found: set[str] = set()
+
+            # 1) Direct executable string literals ending with .fbx
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    if node in docstring_nodes:
+                        continue
+                    val = node.value.strip()
+                    if val.lower().endswith(".fbx"):
+                        base = os.path.basename(val)
+                        # Skip pure f-string suffix fragments like ".fbx" or "_2m.fbx"
+                        if base.lower() != ".fbx" and not base.startswith("_"):
+                            found.add(base)
+
+            # 2) Dynamic export helpers that append ".fbx" internally
+            helper_names = {
+                "export_building",
+                "export_vehicle",
+                "export_prop",
+                "export_furniture",
+                "build_traffic_sign",
+                "build_groundcover_clump",
+                "build_autumn_tree",
+            }
+            asset_prefixes = ("Env_", "Prop_", "Mod_", "Landmark_", "Char_", "WP_")
+
+            def _record_asset_str(val: str) -> None:
+                if val.startswith(asset_prefixes):
+                    found.add(val if val.lower().endswith(".fbx") else f"{val}.fbx")
+
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                fname = (
+                    node.func.id
+                    if isinstance(node.func, ast.Name)
+                    else (node.func.attr if isinstance(node.func, ast.Attribute) else "")
+                )
+                if fname in helper_names:
+                    for arg in node.args:
+                        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                            _record_asset_str(arg.value)
+                        elif isinstance(arg, ast.IfExp):
+                            for branch in (arg.body, arg.orelse):
+                                if isinstance(branch, ast.Constant) and isinstance(branch.value, str):
+                                    _record_asset_str(branch.value)
+                elif fname == "build_exterior_wall_set" and len(node.args) >= 2:
+                    if isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str):
+                        v = node.args[1].value
+                        for tmpl in (
+                            f"Mod_Wall_Ext_{v}_2m.fbx",
+                            f"Mod_Wall_Ext_Door_{v}_2m.fbx",
+                            f"Mod_Wall_Ext_Window_{v}_2m.fbx",
+                            f"Mod_Wall_Ext_WindowBoarded_{v}_2m.fbx",
+                            f"Mod_CornerPillar_{v}.fbx",
+                        ):
+                            found.add(tmpl)
+                elif fname == "build_shop_window" and len(node.args) >= 2:
+                    if isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str):
+                        found.add(f"Mod_Wall_Ext_ShopWindow_{node.args[1].value}_2m.fbx")
+
+            return found
+
+        py_files = sorted(blender_dir.glob("*.py"))
+        self.assertGreater(len(py_files), 8, "Expected active Blender builder scripts under Tools/Blender/")
+
+        present_names = {p.name for p in py_files}
+        reappeared = sorted(present_names & forbidden_builder_files)
+        self.assertEqual(
+            reappeared,
+            [],
+            f"Forbidden superseded legacy Blender builder(s) present in Tools/Blender/: {reappeared}",
+        )
+
+        fbx_owners: dict[str, list[str]] = defaultdict(list)
+        script_exports: dict[str, set[str]] = {}
+        legacy_violations: list[str] = []
+
+        for py_path in py_files:
+            exports = extract_exported_fbxs(py_path)
+            script_exports[py_path.name] = exports
+            for fbx in sorted(exports):
+                fbx_owners[fbx.lower()].append(f"{py_path.name}:{fbx}")
+                if fbx in forbidden_legacy_fbx_exports:
+                    legacy_violations.append(f"{py_path.name} -> {fbx}")
+
+        self.assertEqual(
+            legacy_violations,
+            [],
+            f"Forbidden legacy FBX export(s) detected in Tools/Blender/: {legacy_violations}",
+        )
+
+        duplicates = {k: v for k, v in sorted(fbx_owners.items()) if len(v) > 1}
+        self.assertEqual(
+            duplicates,
+            {},
+            f"Single-Owner violation! Multiple Blender builders export the same FBX: {duplicates}",
+        )
+
+        # Shared pure helper modules must export 0 FBXs
+        self.assertEqual(script_exports.get("blender_common.py"), set())
+        self.assertEqual(script_exports.get("char_skin_baker.py"), set())
+
+        # Pin critical v3 & refactored single-owner domains so ownership cannot drift
+        expected_v3_vegetation = {
+            "Prop_Tree_AutumnOak_V2.fbx",
+            "Prop_Tree_Birch_V2.fbx",
+            "Prop_Tree_Spruce_V2.fbx",
+            "Prop_Tree_BareAutumn_V2.fbx",
+            "Prop_Bush_AutumnCluster.fbx",
+            "Prop_GrassClump_Autumn.fbx",
+            "Prop_FernWeed_Clump.fbx",
+        }
+        self.assertEqual(script_exports.get("build_vegetation_v3.py"), expected_v3_vegetation)
+        self.assertEqual(len(script_exports.get("build_suburb_buildings_v3.py", set())), 12)
+        self.assertEqual(len(script_exports.get("build_vehicles_v3.py", set())), 7)
+        self.assertEqual(len(script_exports.get("build_streetscape_details_v3.py", set())), 9)
+        self.assertEqual(len(script_exports.get("build_interior_props_v3.py", set())), 9)
+        self.assertEqual(len(script_exports.get("build_garden_and_fences.py", set())), 14)
+        self.assertEqual(len(script_exports.get("build_gameplay_props.py", set())), 8)
 
 
 if __name__ == "__main__":

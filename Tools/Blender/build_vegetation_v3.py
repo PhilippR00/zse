@@ -21,7 +21,7 @@ import bmesh
 from mathutils import Vector, Matrix, Euler
 
 sys.path.insert(0, os.path.dirname(__file__))
-import build_suburb_environment as env
+import blender_common as env
 
 # UV quadrants in 2x2 atlas (with 0.015 inset margin to eliminate cross-quadrant mip bleed)
 QUAD_TL = (0.015, 0.515, 0.485, 0.985)  # Oak / Grass
