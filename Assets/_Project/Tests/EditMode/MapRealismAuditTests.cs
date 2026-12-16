@@ -1,6 +1,8 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Text;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
@@ -28,9 +30,9 @@ namespace ZSE.Tests.EditMode
             public Bounds WorldBounds;
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
-        public void PlayableMap_PassesZeroCollisionZeroFloatAndGrassOnlyRealismAudit(string scenePath)
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json")]
+        public void PlayableMap_PassesZeroCollisionZeroFloatAndGrassOnlyRealismAudit(string scenePath, string worldMasterPath)
         {
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
 
@@ -216,6 +218,126 @@ namespace ZSE.Tests.EditMode
                 grassViolations.Count,
                 Is.EqualTo(0),
                 $"{scenePath}: Found {grassViolations.Count} ground-cover violations:\n{FormatSample(grassViolations)}");
+
+            // 4. AP-1 / BUG-011 regression gate: zero curb vertices inside any road carriageway
+            List<RoadDef> roads = LoadRoadsFromWorldMaster(worldMasterPath);
+            Assert.That(roads.Count, Is.GreaterThan(0), $"{scenePath}: Failed to load roads from {worldMasterPath}.");
+
+            Transform curbsTf = env.transform.Find("SetDressing/StreetsAndVehicles/Curbs_AllRoads_3D");
+            Assert.That(curbsTf, Is.Not.Null, $"{scenePath}: Missing SetDressing/StreetsAndVehicles/Curbs_AllRoads_3D.");
+            MeshFilter curbMf = curbsTf.GetComponent<MeshFilter>();
+            Assert.That(curbMf != null && curbMf.sharedMesh != null, Is.True, $"{scenePath}: Curbs_AllRoads_3D has no mesh.");
+
+            Vector3[] curbVerts = curbMf.sharedMesh.vertices;
+            Assert.That(curbVerts.Length, Is.GreaterThan(100), $"{scenePath}: Curbs mesh unexpectedly sparse ({curbVerts.Length} verts).");
+            Matrix4x4 curbL2W = curbsTf.localToWorldMatrix;
+            var curbViolations = new List<string>();
+            for (int vi = 0; vi < curbVerts.Length; vi++)
+            {
+                Vector3 w = curbL2W.MultiplyPoint3x4(curbVerts[vi]);
+                Vector2 p = new Vector2(w.x, w.z);
+                for (int ri = 0; ri < roads.Count; ri++)
+                {
+                    RoadDef rd = roads[ri];
+                    float forbiddenDist = rd.Width * 0.5f - 0.18f;
+                    if (forbiddenDist <= 0f) continue;
+                    for (int si = 0; si < rd.Points.Count - 1; si++)
+                    {
+                        float d = DistToSegment2D(p, rd.Points[si], rd.Points[si + 1]);
+                        if (d < forbiddenDist)
+                        {
+                            curbViolations.Add($"Curb vertex #{vi} at ({w.x:F2},{w.z:F2}) intrudes road {rd.Id} (dist={d:F2}m < {forbiddenDist:F2}m)");
+                            break;
+                        }
+                    }
+                    if (curbViolations.Count >= 30) break;
+                }
+                if (curbViolations.Count >= 30) break;
+            }
+
+            Assert.That(
+                curbViolations.Count,
+                Is.EqualTo(0),
+                $"{scenePath}: Found curb vertices inside road carriageway (BUG-011):\n{FormatSample(curbViolations)}");
+
+            // 5. AP-3 / BUG-013 regression gate: 100% of street lamps orient overhang arm toward nearest road center
+            Transform streetDetails = env.transform.Find("SetDressing/StreetsAndVehicles");
+            Assert.That(streetDetails, Is.Not.Null, $"{scenePath}: Missing SetDressing/StreetsAndVehicles.");
+
+            int auditedLamps = 0;
+            var lampViolations = new List<string>();
+            foreach (Transform child in streetDetails)
+            {
+                if (!child.name.StartsWith("Lamp_", StringComparison.Ordinal)) continue;
+                auditedLamps++;
+
+                // Compute horizontal centroid of upper lamp head vertices (localY > 5.0m) in world space
+                Vector3 headSum = Vector3.zero;
+                int headCount = 0;
+                Matrix4x4 rootInv = child.worldToLocalMatrix;
+                foreach (MeshFilter mf in child.GetComponentsInChildren<MeshFilter>(false))
+                {
+                    if (mf.sharedMesh == null) continue;
+                    Matrix4x4 toRoot = rootInv * mf.transform.localToWorldMatrix;
+                    Matrix4x4 toWorld = mf.transform.localToWorldMatrix;
+                    Vector3[] verts = mf.sharedMesh.vertices;
+                    for (int vi = 0; vi < verts.Length; vi++)
+                    {
+                        Vector3 localPt = toRoot.MultiplyPoint3x4(verts[vi]);
+                        if (localPt.y > 5.0f)
+                        {
+                            headSum += toWorld.MultiplyPoint3x4(verts[vi]);
+                            headCount++;
+                        }
+                    }
+                }
+
+                if (headCount == 0)
+                {
+                    lampViolations.Add($"{child.name}: No upper lamp head vertices (>5m) found.");
+                    continue;
+                }
+
+                Vector3 headWorld = headSum / headCount;
+                Vector2 lampBase2D = new Vector2(child.position.x, child.position.z);
+                Vector2 armDir2D = new Vector2(headWorld.x - child.position.x, headWorld.z - child.position.z);
+                if (armDir2D.sqrMagnitude < 0.04f)
+                {
+                    lampViolations.Add($"{child.name}: Degenerate lamp arm offset ({armDir2D.magnitude:F2}m).");
+                    continue;
+                }
+                armDir2D.Normalize();
+
+                Vector2 nearestRoadPt = FindClosestPointOnCarriageways(lampBase2D, roads, out string nearestRoadId, out float nearestDist);
+                Vector2 toRoad2D = (nearestRoadPt - lampBase2D).normalized;
+                float dot = Vector2.Dot(armDir2D, toRoad2D);
+                if (dot <= 0.85f)
+                {
+                    lampViolations.Add(
+                        $"{child.name} at ({lampBase2D.x:F1},{lampBase2D.y:F1}) near {nearestRoadId} (d={nearestDist:F1}m): " +
+                        $"arm dot toRoad={dot:F2} <= 0.85 (arm=({armDir2D.x:F2},{armDir2D.y:F2}), toRoad=({toRoad2D.x:F2},{toRoad2D.y:F2}))");
+                }
+
+                // If lamp hosts a StreetSpot_* light, verify it sits under the overhang head rather than at the pole base
+                Light spot = child.GetComponentInChildren<Light>(true);
+                if (spot != null && spot.name.StartsWith("StreetSpot_", StringComparison.Ordinal))
+                {
+                    Vector2 spotOff2D = new Vector2(spot.transform.position.x - child.position.x, spot.transform.position.z - child.position.z);
+                    float spotReach = spotOff2D.magnitude;
+                    float spotDot = spotReach > 0.1f ? Vector2.Dot(spotOff2D / spotReach, toRoad2D) : 0f;
+                    if (spotReach < 1.1f || spotDot <= 0.85f)
+                    {
+                        lampViolations.Add(
+                            $"{child.name}/{spot.name}: StreetSpot offset={spotReach:F2}m dot={spotDot:F2} (must sit under LampBulb toward road).");
+                    }
+                }
+            }
+
+            Assert.That(auditedLamps, Is.GreaterThan(10), $"{scenePath}: Expected >10 street lamps, found {auditedLamps}.");
+            Assert.That(
+                lampViolations.Count,
+                Is.EqualTo(0),
+                $"{scenePath}: Found {lampViolations.Count} misoriented street lamps (BUG-013):\n{FormatSample(lampViolations)}");
         }
 
         private static float GetAuditMinimumClearance(PlacementCategory a, PlacementCategory b)
@@ -428,6 +550,200 @@ namespace ZSE.Tests.EditMode
             for (int i = 0; i < n; i++) sb.AppendLine("  - " + items[i]);
             if (items.Count > max) sb.AppendLine($"  ... and {items.Count - max} more.");
             return sb.ToString();
+        }
+
+        private sealed class RoadDef
+        {
+            public string Id;
+            public string Kind;
+            public float Width;
+            public List<Vector2> Points = new List<Vector2>();
+        }
+
+        private static float DistToSegment2D(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float l2 = ab.sqrMagnitude;
+            if (l2 < 1e-6f) return Vector2.Distance(p, a);
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / l2);
+            return Vector2.Distance(p, a + ab * t);
+        }
+
+        private static Vector2 ClosestPointOnSegment2D(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float l2 = ab.sqrMagnitude;
+            if (l2 < 1e-6f) return a;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / l2);
+            return a + ab * t;
+        }
+
+        private static Vector2 FindClosestPointOnCarriageways(Vector2 p, List<RoadDef> roads, out string bestRoadId, out float bestDist)
+        {
+            bestRoadId = string.Empty;
+            bestDist = float.MaxValue;
+            Vector2 bestPt = p;
+            for (int ri = 0; ri < roads.Count; ri++)
+            {
+                RoadDef rd = roads[ri];
+                if (rd.Kind != "main_road" && rd.Kind != "side_street") continue;
+                for (int si = 0; si < rd.Points.Count - 1; si++)
+                {
+                    Vector2 c = ClosestPointOnSegment2D(p, rd.Points[si], rd.Points[si + 1]);
+                    float edgeDist = Vector2.Distance(p, c) - rd.Width * 0.5f;
+                    if (edgeDist < bestDist)
+                    {
+                        bestDist = edgeDist;
+                        bestPt = c;
+                        bestRoadId = rd.Id;
+                    }
+                }
+            }
+            return bestPt;
+        }
+
+        private static List<RoadDef> LoadRoadsFromWorldMaster(string worldMasterRelPath)
+        {
+            Assert.That(File.Exists(worldMasterRelPath), Is.True, $"Missing world_master.json at {worldMasterRelPath}");
+            string json = File.ReadAllText(worldMasterRelPath, Encoding.UTF8);
+            var root = AuditJsonParser.Parse(json) as Dictionary<string, object>;
+            Assert.That(root, Is.Not.Null, $"Failed to parse JSON root: {worldMasterRelPath}");
+
+            var result = new List<RoadDef>();
+            if (!root.TryGetValue("roads", out object roadsObj) || !(roadsObj is List<object> roadsList))
+            {
+                return result;
+            }
+
+            foreach (object item in roadsList)
+            {
+                if (!(item is Dictionary<string, object> rd)) continue;
+                var def = new RoadDef
+                {
+                    Id = rd.TryGetValue("id", out object idObj) ? Convert.ToString(idObj, CultureInfo.InvariantCulture) : string.Empty,
+                    Kind = rd.TryGetValue("kind", out object kObj) ? Convert.ToString(kObj, CultureInfo.InvariantCulture) : string.Empty,
+                    Width = rd.TryGetValue("widthMeters", out object wObj) ? Convert.ToSingle(wObj, CultureInfo.InvariantCulture) : 7.5f,
+                };
+                if (rd.TryGetValue("points", out object ptsObj) && ptsObj is List<object> ptsList)
+                {
+                    foreach (object ptObj in ptsList)
+                    {
+                        if (ptObj is List<object> pair && pair.Count >= 2)
+                        {
+                            def.Points.Add(new Vector2(
+                                Convert.ToSingle(pair[0], CultureInfo.InvariantCulture),
+                                Convert.ToSingle(pair[1], CultureInfo.InvariantCulture)));
+                        }
+                    }
+                }
+                result.Add(def);
+            }
+            return result;
+        }
+
+        private sealed class AuditJsonParser
+        {
+            private readonly string _src;
+            private int _i;
+
+            private AuditJsonParser(string src) { _src = src; }
+
+            public static object Parse(string src)
+            {
+                var p = new AuditJsonParser(src);
+                return p.ParseValue();
+            }
+
+            private void SkipWs()
+            {
+                while (_i < _src.Length && char.IsWhiteSpace(_src[_i])) _i++;
+            }
+
+            private object ParseValue()
+            {
+                SkipWs();
+                if (_i >= _src.Length) return null;
+                char c = _src[_i];
+                if (c == '{') return ParseObject();
+                if (c == '[') return ParseArray();
+                if (c == '"') return ParseString();
+                if (c == 't') { _i += 4; return true; }
+                if (c == 'f') { _i += 5; return false; }
+                if (c == 'n') { _i += 4; return null; }
+                return ParseNumber();
+            }
+
+            private Dictionary<string, object> ParseObject()
+            {
+                var d = new Dictionary<string, object>();
+                _i++; // '{'
+                SkipWs();
+                if (_i < _src.Length && _src[_i] == '}') { _i++; return d; }
+                while (_i < _src.Length)
+                {
+                    SkipWs();
+                    string k = ParseString();
+                    SkipWs();
+                    if (_i < _src.Length && _src[_i] == ':') _i++;
+                    d[k] = ParseValue();
+                    SkipWs();
+                    if (_i < _src.Length && _src[_i] == ',') { _i++; continue; }
+                    if (_i < _src.Length && _src[_i] == '}') { _i++; break; }
+                    break;
+                }
+                return d;
+            }
+
+            private List<object> ParseArray()
+            {
+                var l = new List<object>();
+                _i++; // '['
+                SkipWs();
+                if (_i < _src.Length && _src[_i] == ']') { _i++; return l; }
+                while (_i < _src.Length)
+                {
+                    l.Add(ParseValue());
+                    SkipWs();
+                    if (_i < _src.Length && _src[_i] == ',') { _i++; continue; }
+                    if (_i < _src.Length && _src[_i] == ']') { _i++; break; }
+                    break;
+                }
+                return l;
+            }
+
+            private string ParseString()
+            {
+                _i++; // '"'
+                var sb = new StringBuilder();
+                while (_i < _src.Length)
+                {
+                    char c = _src[_i++];
+                    if (c == '"') break;
+                    if (c == '\\' && _i < _src.Length)
+                    {
+                        char e = _src[_i++];
+                        if (e == '"' || e == '\\' || e == '/') sb.Append(e);
+                        else if (e == 'n') sb.Append('\n');
+                        else if (e == 'r') sb.Append('\r');
+                        else if (e == 't') sb.Append('\t');
+                        else if (e == 'u' && _i + 4 <= _src.Length)
+                        {
+                            sb.Append((char)Convert.ToInt32(_src.Substring(_i, 4), 16));
+                            _i += 4;
+                        }
+                        else sb.Append(e);
+                    }
+                    else sb.Append(c);
+                }
+                return sb.ToString();
+            }
+
+            private double ParseNumber()
+            {
+                int start = _i;
+                while (_i < _src.Length && "0123456789+-eE.".IndexOf(_src[_i]) >= 0) _i++;
+                return double.Parse(_src.Substring(start, _i - start), CultureInfo.InvariantCulture);
+            }
         }
     }
 }

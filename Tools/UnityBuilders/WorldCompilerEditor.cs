@@ -692,6 +692,50 @@ public static class WorldCompilerEditor
         return localBounds.size.x > localBounds.size.z ? 90f : 0f;
     }
 
+    /// <summary>
+    /// Computes the horizontal local unit direction of a street lamp's overhanging arm &amp; head (localY &gt; 5.0m)
+    /// directly from mesh vertices so orientation is 100% immune to FBX export axis conventions.
+    /// </summary>
+    private static Vector3 GetStreetLampLocalArmDirection(string fbxPath)
+    {
+        GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+        if (asset == null)
+        {
+            throw new Exception($"Missing street lamp FBX asset: {fbxPath}");
+        }
+
+        Vector3 sum = Vector3.zero;
+        int count = 0;
+        Matrix4x4 rootInv = asset.transform.worldToLocalMatrix;
+        foreach (MeshFilter mf in asset.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (mf.sharedMesh == null) continue;
+            Matrix4x4 toRoot = rootInv * mf.transform.localToWorldMatrix;
+            Vector3[] verts = mf.sharedMesh.vertices;
+            for (int i = 0; i < verts.Length; i++)
+            {
+                Vector3 pt = toRoot.MultiplyPoint3x4(verts[i]);
+                if (pt.y > 5.0f)
+                {
+                    sum += pt;
+                    count++;
+                }
+            }
+        }
+
+        if (count > 0)
+        {
+            Vector3 avg = sum / count;
+            Vector3 horiz = new Vector3(avg.x, 0f, avg.z);
+            if (horiz.sqrMagnitude > 1e-4f)
+            {
+                return horiz.normalized;
+            }
+        }
+
+        return Vector3.left;
+    }
+
     private static WorldObb2D ComputeCandidateObb(Vector3 pos, Quaternion rot, Vector3 scale, Bounds localBounds)
     {
         Vector3 right3 = rot * Vector3.right;
@@ -2133,6 +2177,10 @@ public static class WorldCompilerEditor
         // C) STREET LAMPS, ALLEE-BÄUME, LOGICAL PARALLEL-PARKED CARS & SIDEWALK PROPS
         // =========================================================================
         int lampLightBudget = 16;
+        string lampFbxPath = $"{EnvModelRoot}/Prop_StreetLamp.fbx";
+        Vector3 localLampArmDir = GetStreetLampLocalArmDirection(lampFbxPath);
+        float localLampArmYawDeg = Mathf.Atan2(localLampArmDir.x, localLampArmDir.z) * Mathf.Rad2Deg;
+
         for (int ri = 0; ri < roads.Count; ri++)
         {
             var rd = roads[ri];
@@ -2165,7 +2213,8 @@ public static class WorldCompilerEditor
                 for (float d = 16f; d < len - 14f; d += spacing)
                 {
                     float side = (count % 2 == 0) ? 1f : -1f;
-                    Vector2 p = a + dir * d + perp * (side * lampOffset);
+                    Vector2 roadCenterPt = a + dir * d;
+                    Vector2 p = roadCenterPt + perp * (side * lampOffset);
                     if (!IsNearOtherRoadIntersection(p, ri, 5.0f) && IsClearOfPoisOnly(p.x, p.y, poiRects, 2.2f) && IsClearOfDriveways(p.x, p.y, 1.2f))
                     {
                         WorldObb2D lampObb = WorldObb2D.FromAxisAligned(p.x, p.y, 0.35f, 0.35f);
@@ -2173,7 +2222,10 @@ public static class WorldCompilerEditor
                         {
                             float y = terrain.SampleHeight(new Vector3(p.x, 0f, p.y)) - 0.04f;
                             string lampName = $"Lamp_{count}";
-                            GameObject lamp = SpawnModule($"{EnvModelRoot}/Prop_StreetLamp.fbx", lampName, streetNode, new Vector3(p.x, y, p.y), Quaternion.Euler(0f, angleDeg + (side > 0 ? 90f : -90f), 0f), mats, addCollider: false);
+                            Vector2 toRoad2D = (roadCenterPt - p).normalized;
+                            float targetYawDeg = Mathf.Atan2(toRoad2D.x, toRoad2D.y) * Mathf.Rad2Deg;
+                            Quaternion lampRot = Quaternion.Euler(0f, targetYawDeg - localLampArmYawDeg, 0f);
+                            GameObject lamp = SpawnModule(lampFbxPath, lampName, streetNode, new Vector3(p.x, y, p.y), lampRot, mats, addCollider: false);
                             MarkStaticModule(lamp);
                             registry.Register(lampName, in lampObb, PlacementCategory.StreetProp);
                             count++;
@@ -2182,7 +2234,8 @@ public static class WorldCompilerEditor
                             {
                                 var lgo = new GameObject($"StreetSpot_{outStreetLights.Count}");
                                 lgo.transform.SetParent(lamp.transform, false);
-                                lgo.transform.localPosition = new Vector3(0f, 5.2f, 0f);
+                                // Position directly underneath LampBulb at the tip of the swan-neck overhang arm
+                                lgo.transform.localPosition = localLampArmDir * 1.58f + Vector3.up * 6.00f;
                                 lgo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                                 Light sl = lgo.AddComponent<Light>();
                                 sl.type = LightType.Spot;
@@ -2674,40 +2727,66 @@ public static class WorldCompilerEditor
         var uvs = new List<Vector2>(8192);
         var tris = new List<int>(24576);
 
+        static Vector2 Slerp2D(Vector2 fromDir, Vector2 toDir, float t)
+        {
+            float angA = Mathf.Atan2(fromDir.y, fromDir.x);
+            float angB = Mathf.Atan2(toDir.y, toDir.x);
+            float delta = Mathf.DeltaAngle(angA * Mathf.Rad2Deg, angB * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+            float ang = angA + delta * t;
+            return new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+        }
+
         void EmitRibbon(List<(Vector2 pt, Vector2 rightDir)> run)
         {
             if (run.Count < 2) return;
-            float totalLen = 0f;
-            for (int k = 1; k < run.Count; k++) totalLen += Vector2.Distance(run[k - 1].pt, run[k].pt);
+            var cumDist = new float[run.Count];
+            cumDist[0] = 0f;
+            for (int k = 1; k < run.Count; k++)
+            {
+                cumDist[k] = cumDist[k - 1] + Vector2.Distance(run[k - 1].pt, run[k].pt);
+            }
+            float totalLen = cumDist[run.Count - 1];
             if (totalLen < 2.2f) return; // Skip tiny isolated curb stubs
 
-            // Build tapered profile with smooth 0.85m drop-ramps at both start & end (BUG-005!)
-            var profile = new List<(Vector2 pt, Vector2 rightDir, float hFactor)>(run.Count + 2);
+            // Build tapered profile with smooth 0.85m drop-ramps at both start & end (BUG-005 & AP-1)
             float rampLen = Mathf.Min(0.85f, totalLen * 0.30f);
+            float endRampStart = totalLen - rampLen;
+            var profile = new List<(Vector2 pt, Vector2 rightDir, float hFactor)>(run.Count + 4);
 
-            // Start ramp down to flush (-0.01m)
-            profile.Add((run[0].pt, run[0].rightDir, 0f));
-            float firstSegLen = Vector2.Distance(run[0].pt, run[1].pt);
-            if (firstSegLen > rampLen + 0.15f)
+            void AddProfileSample(Vector2 pt, Vector2 rDir, float s)
             {
-                float tStart = rampLen / firstSegLen;
-                profile.Add((Vector2.Lerp(run[0].pt, run[1].pt, tStart), run[0].rightDir, 1f));
+                float dEdge = Mathf.Min(s, totalLen - s);
+                float h = rampLen > 1e-4f ? Mathf.Clamp01(dEdge / rampLen) : 1f;
+                if (profile.Count > 0 && Vector2.Distance(profile[profile.Count - 1].pt, pt) < 0.03f)
+                {
+                    return;
+                }
+                profile.Add((pt, rDir.normalized, h));
             }
 
-            for (int k = 1; k < run.Count - 1; k++)
+            AddProfileSample(run[0].pt, run[0].rightDir, 0f);
+            for (int k = 1; k < run.Count; k++)
             {
-                profile.Add((run[k].pt, run[k].rightDir, 1f));
+                float sPrev = cumDist[k - 1];
+                float sCurr = cumDist[k];
+                float segD = sCurr - sPrev;
+                if (segD > 1e-4f)
+                {
+                    if (sPrev < rampLen - 0.05f && sCurr > rampLen + 0.05f)
+                    {
+                        float t = (rampLen - sPrev) / segD;
+                        AddProfileSample(Vector2.Lerp(run[k - 1].pt, run[k].pt, t), Slerp2D(run[k - 1].rightDir, run[k].rightDir, t), rampLen);
+                    }
+                    if (sPrev < endRampStart - 0.05f && sCurr > endRampStart + 0.05f)
+                    {
+                        float t = (endRampStart - sPrev) / segD;
+                        AddProfileSample(Vector2.Lerp(run[k - 1].pt, run[k].pt, t), Slerp2D(run[k - 1].rightDir, run[k].rightDir, t), endRampStart);
+                    }
+                }
+                AddProfileSample(run[k].pt, run[k].rightDir, sCurr);
             }
 
-            // End ramp down to flush (-0.01m)
-            int last = run.Count - 1;
-            float lastSegLen = Vector2.Distance(run[last - 1].pt, run[last].pt);
-            if (lastSegLen > rampLen + 0.15f)
-            {
-                float tEnd = 1f - (rampLen / lastSegLen);
-                profile.Add((Vector2.Lerp(run[last - 1].pt, run[last].pt, tEnd), run[last].rightDir, 1f));
-            }
-            profile.Add((run[last].pt, run[last].rightDir, 0f));
+            if (profile.Count < 2) return;
 
             float hw = curbWidth * 0.5f;
             float distAccum = 0f;
@@ -2762,80 +2841,201 @@ public static class WorldCompilerEditor
         }
 
         int ribbonCount = 0;
-        const float stepLen = 2.0f;
+        const float stepLen = 1.0f;
+        const float innerCornerFilletRadius = 1.2f;
+        float halfCurb = curbWidth * 0.5f;
+
+        bool IsCurbSampleBlocked(int selfRoadIdx, Vector2 p, Vector2 rightDir)
+        {
+            Vector2 edgeL = p - rightDir * halfCurb;
+            Vector2 edgeR = p + rightDir * halfCurb;
+
+            for (int oi = 0; oi < roads.Count; oi++)
+            {
+                var other = roads[oi];
+                float roadHalfW = other.width * 0.5f;
+                float centerLimit = oi == selfRoadIdx
+                    ? roadHalfW + halfCurb - 0.04f
+                    : roadHalfW + 1.8f;
+                float edgeLimit = roadHalfW - 0.04f;
+
+                for (int j = 0; j < other.pts.Count - 1; j++)
+                {
+                    Vector2 sa = other.pts[j];
+                    Vector2 sb = other.pts[j + 1];
+                    if (DistToSegment2D(p, sa, sb) < centerLimit) return true;
+                    if (DistToSegment2D(edgeL, sa, sb) < edgeLimit) return true;
+                    if (DistToSegment2D(edgeR, sa, sb) < edgeLimit) return true;
+                }
+            }
+
+            foreach (var bz in blockedSpecialZones)
+            {
+                if (bz.radius > 20f && Vector2.Distance(p, bz.pos) < bz.radius) return true;
+            }
+
+            foreach (var dc in drivewayCutouts)
+            {
+                if (Vector2.Distance(p, dc.pos) < dc.radius) return true;
+            }
+
+            if (!IsClearOfPoisOnly(p.x, p.y, poiRects, -1.5f))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
         for (int ri = 0; ri < roads.Count; ri++)
         {
             var rd = roads[ri];
             if (rd.kind != "main_road" && rd.kind != "side_street") continue;
-            float offset = rd.width * 0.5f + curbWidth * 0.5f;
+            float offset = rd.width * 0.5f + halfCurb;
 
-            for (int i = 0; i < rd.pts.Count - 1; i++)
+            // Filter consecutive duplicate points so every segment has positive length
+            var pts = new List<Vector2>(rd.pts.Count);
+            for (int i = 0; i < rd.pts.Count; i++)
             {
-                Vector2 a = rd.pts[i];
-                Vector2 b = rd.pts[i + 1];
-                float segLen = Vector2.Distance(a, b);
-                if (segLen < 4f) continue;
-                Vector2 dir = (b - a) / segLen;
-                Vector2 rightDir = new Vector2(dir.y, -dir.x);
-                int steps = Mathf.Max(2, Mathf.CeilToInt(segLen / stepLen));
-
-                for (int sideSign = -1; sideSign <= 1; sideSign += 2)
+                if (pts.Count == 0 || Vector2.Distance(pts[pts.Count - 1], rd.pts[i]) >= 0.5f)
                 {
-                    Vector2 outNorm = rightDir * sideSign;
-                    var currentRun = new List<(Vector2 pt, Vector2 rightDir)>();
+                    pts.Add(rd.pts[i]);
+                }
+            }
+            int segCount = pts.Count - 1;
+            if (segCount <= 0) continue;
 
-                    for (int s = 0; s <= steps; s++)
+            var segDirs = new Vector2[segCount];
+            var segRights = new Vector2[segCount];
+            var segLens = new float[segCount];
+            for (int i = 0; i < segCount; i++)
+            {
+                segLens[i] = Vector2.Distance(pts[i], pts[i + 1]);
+                segDirs[i] = (pts[i + 1] - pts[i]) / Mathf.Max(0.001f, segLens[i]);
+                segRights[i] = new Vector2(segDirs[i].y, -segDirs[i].x);
+            }
+
+            for (int sideSign = -1; sideSign <= 1; sideSign += 2)
+            {
+                var trimStart = new float[segCount];
+                var trimEnd = new float[segCount];
+                var cornerHasArc = new bool[segCount];
+                var cornerCenter = new Vector2[segCount];
+                var cornerRadius = new float[segCount];
+                var cornerStartVec = new Vector2[segCount];
+                var cornerEndVec = new Vector2[segCount];
+                var cornerIsInner = new bool[segCount];
+                var cornerTheta = new float[segCount];
+
+                for (int k = 1; k < segCount; k++)
+                {
+                    Vector2 dir0 = segDirs[k - 1];
+                    Vector2 dir1 = segDirs[k];
+                    Vector2 out0 = segRights[k - 1] * sideSign;
+                    Vector2 out1 = segRights[k] * sideSign;
+                    float dot = Mathf.Clamp(Vector2.Dot(dir0, dir1), -1f, 1f);
+                    float theta = Mathf.Acos(dot);
+                    if (theta < 0.03f || theta > 2.95f) continue;
+
+                    float cross = dir0.x * dir1.y - dir0.y * dir1.x;
+                    bool isInner = (sideSign * cross) < 0f;
+                    cornerTheta[k] = theta;
+                    cornerIsInner[k] = isInner;
+
+                    if (isInner)
                     {
-                        float t = s / (float)steps;
-                        Vector2 p = Vector2.Lerp(a, b, t) + outNorm * offset;
-                        bool blocked = false;
+                        float tanHalf = Mathf.Tan(theta * 0.5f);
+                        float maxSafeTrim = Mathf.Min(segLens[k - 1], segLens[k]) * 0.42f;
+                        float desiredTrim = (offset + innerCornerFilletRadius) * tanHalf;
+                        float trim = Mathf.Min(desiredTrim, maxSafeTrim);
+                        trimEnd[k - 1] = trim;
+                        trimStart[k] = trim;
 
-                        for (int oi = 0; oi < roads.Count; oi++)
+                        float rEff = Mathf.Max(0f, (trim / Mathf.Max(0.001f, tanHalf)) - offset);
+                        if (rEff > 0.15f)
                         {
-                            if (oi == ri) continue;
-                            var other = roads[oi];
-                            float hw = other.width * 0.5f + 1.8f;
-                            for (int j = 0; j < other.pts.Count - 1; j++)
-                            {
-                                if (DistToSegment2D(p, other.pts[j], other.pts[j + 1]) < hw) { blocked = true; break; }
-                            }
-                            if (blocked) break;
+                            Vector2 t0 = pts[k] + out0 * offset - dir0 * trim;
+                            cornerHasArc[k] = true;
+                            cornerCenter[k] = t0 + out0 * rEff;
+                            cornerRadius[k] = rEff;
+                            cornerStartVec[k] = -out0;
+                            cornerEndVec[k] = -out1;
                         }
+                    }
+                    else
+                    {
+                        // Outer bend wraps cleanly around vertex pts[k] at exact road edge offset
+                        cornerHasArc[k] = true;
+                        cornerCenter[k] = pts[k];
+                        cornerRadius[k] = offset;
+                        cornerStartVec[k] = out0;
+                        cornerEndVec[k] = out1;
+                    }
+                }
 
-                        if (!blocked)
-                        {
-                            foreach (var bz in blockedSpecialZones)
-                            {
-                                if (bz.radius > 20f && Vector2.Distance(p, bz.pos) < bz.radius) { blocked = true; break; }
-                            }
-                        }
+                // Assemble continuous side polyline (straight segments + rounded corner arcs)
+                var polylineSamples = new List<(Vector2 pt, Vector2 rightDir)>(256);
+                void AddSample(Vector2 pt, Vector2 rDir)
+                {
+                    if (polylineSamples.Count > 0 && Vector2.Distance(polylineSamples[polylineSamples.Count - 1].pt, pt) < 0.08f)
+                    {
+                        return;
+                    }
+                    polylineSamples.Add((pt, rDir));
+                }
 
-                        if (!blocked)
+                for (int i = 0; i < segCount; i++)
+                {
+                    if (segLens[i] < 4f) continue;
+                    Vector2 outNorm = segRights[i] * sideSign;
+                    float usableStart = trimStart[i];
+                    float usableEnd = segLens[i] - trimEnd[i];
+                    if (usableEnd > usableStart + 0.1f)
+                    {
+                        Vector2 segA = pts[i] + segDirs[i] * usableStart + outNorm * offset;
+                        Vector2 segB = pts[i] + segDirs[i] * usableEnd + outNorm * offset;
+                        float usableLen = usableEnd - usableStart;
+                        int steps = Mathf.Max(1, Mathf.CeilToInt(usableLen / stepLen));
+                        for (int s = 0; s <= steps; s++)
                         {
-                            foreach (var dc in drivewayCutouts)
-                            {
-                                if (Vector2.Distance(p, dc.pos) < dc.radius) { blocked = true; break; }
-                            }
-                        }
-
-                        if (!blocked && !IsClearOfPoisOnly(p.x, p.y, poiRects, -1.5f))
-                        {
-                            blocked = true;
-                        }
-
-                        if (blocked)
-                        {
-                            if (currentRun.Count >= 2) { EmitRibbon(currentRun); ribbonCount++; }
-                            currentRun.Clear();
-                        }
-                        else
-                        {
-                            currentRun.Add((p, rightDir));
+                            float t = s / (float)steps;
+                            AddSample(Vector2.Lerp(segA, segB, t), segRights[i]);
                         }
                     }
 
-                    if (currentRun.Count >= 2) { EmitRibbon(currentRun); ribbonCount++; }
+                    int nextCorner = i + 1;
+                    if (nextCorner < segCount && cornerHasArc[nextCorner])
+                    {
+                        float arcLen = cornerRadius[nextCorner] * cornerTheta[nextCorner];
+                        int arcSteps = Mathf.Clamp(Mathf.CeilToInt(arcLen / 0.75f), 3, 12);
+                        for (int aIdx = 1; aIdx < arcSteps; aIdx++)
+                        {
+                            float u = aIdx / (float)arcSteps;
+                            Vector2 radDir = Slerp2D(cornerStartVec[nextCorner], cornerEndVec[nextCorner], u);
+                            Vector2 arcPt = cornerCenter[nextCorner] + radDir * cornerRadius[nextCorner];
+                            Vector2 outU = cornerIsInner[nextCorner] ? -radDir : radDir;
+                            Vector2 rightU = outU * sideSign;
+                            AddSample(arcPt, rightU);
+                        }
+                    }
                 }
+
+                // Split continuous side polyline at intersections, driveways, plazas, POIs & self-overlaps
+                var currentRun = new List<(Vector2 pt, Vector2 rightDir)>();
+                for (int idx = 0; idx < polylineSamples.Count; idx++)
+                {
+                    var sample = polylineSamples[idx];
+                    if (IsCurbSampleBlocked(ri, sample.pt, sample.rightDir))
+                    {
+                        if (currentRun.Count >= 2) { EmitRibbon(currentRun); ribbonCount++; }
+                        currentRun.Clear();
+                    }
+                    else
+                    {
+                        currentRun.Add(sample);
+                    }
+                }
+                if (currentRun.Count >= 2) { EmitRibbon(currentRun); ribbonCount++; }
             }
         }
 
