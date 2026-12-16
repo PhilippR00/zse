@@ -238,13 +238,47 @@ def validate_building(json_path: Path):
         if not any(c in visited for c in cells):
             errors.append(f"Raum '{rid}' auf F{idx} ist komplett unerreichbar!")
 
-    # Verify anchors sit on walkable cells
+    # Collect hard DoorClearanceZone cells (both sides of every D_EXT/D_INT opening) and stair landing/run cells (BUG-028)
+    door_clearance_cells = {}
+    for idx, fl in floor_map.items():
+        dcells = set()
+        for op in fl.get("openings", []):
+            kind = op["kind"]
+            if kind in {"D_EXT", "D_INT"}:
+                ox, oz, dr = int(op["x"]), int(op["z"]), op["dir"]
+                dcells.add((ox, oz))
+                if kind == "D_INT" and dr in DIRS:
+                    dx, dz = DIRS[dr]
+                    nx, nz = ox + dx, oz + dz
+                    if in_bounds(nx, nz, w, d):
+                        dcells.add((nx, nz))
+        door_clearance_cells[idx] = dcells
+
+    stair_clearance_cells = {idx: set() for idx in floor_map}
+    for st in stairs:
+        f_from = int(st["fromFloor"])
+        f_to = int(st["toFloor"])
+        if f_from in stair_clearance_cells:
+            stair_clearance_cells[f_from].add(tuple(int(v) for v in st["bottomEntryCell"]))
+            for rc in st["runCells"]:
+                stair_clearance_cells[f_from].add((int(rc[0]), int(rc[1])))
+        if f_to in stair_clearance_cells:
+            stair_clearance_cells[f_to].add(tuple(int(v) for v in st["topLandingCell"]))
+
+    # Verify anchors sit on walkable cells AND never inside a DoorClearanceZone or stair clearance cell (BUG-028)
     for fl in floors:
         idx = int(fl["floorIndex"])
+        dcells = door_clearance_cells.get(idx, set())
+        scells = stair_clearance_cells.get(idx, set())
         for anc in fl.get("anchors", []):
             ax, az = int(anc["x"]), int(anc["z"])
+            lbl = anc.get("label", anc["kind"])
             if not in_bounds(ax, az, w, d) or (idx, ax, az) not in visited:
-                errors.append(f"Floor {idx}: Anchor '{anc.get('label', anc['kind'])}' bei ({ax},{az}) ist nicht begehbar/erreichbar.")
+                errors.append(f"Floor {idx}: Anchor '{lbl}' bei ({ax},{az}) ist nicht begehbar/erreichbar.")
+            elif (ax, az) in dcells:
+                errors.append(f"Floor {idx}: DoorClearanceZone verletzt! Anchor '{lbl}' bei ({ax},{az}) blockiert einen Türdurchgang (BUG-028).")
+            elif (ax, az) in scells:
+                errors.append(f"Floor {idx}: StairClearance verletzt! Anchor '{lbl}' bei ({ax},{az}) blockiert einen Treppen-An-/Austritt (BUG-028).")
 
     # Verify dynamic enemy spawn zones (random room-based spawning, no predictable fixed pins)
     ez = data.get("enemySpawnZones")

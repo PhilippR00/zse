@@ -254,8 +254,8 @@
       ],
       "anchors": [
         {
-          "x": 5,
-          "z": 4,
+          "x": 6,
+          "z": 5,
           "kind": "LOOT_MED",
           "label": "Hilfsstation-Antidot"
         },

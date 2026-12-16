@@ -238,7 +238,7 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
                 "anchors": [
                     {"x": 5, "z": 2, "kind": "LOOT_MED", "label": "Kühlschrank-Antidot"},
                     {"x": 1, "z": 4, "kind": "LOOT_MED", "label": "Behandlungs-Medkit"},
-                    {"x": 5, "z": 4, "kind": "LOOT_SUPPLY", "label": "Verbands-Lager"},
+                    {"x": 6, "z": 5, "kind": "LOOT_SUPPLY", "label": "Verbands-Lager"},
                 ],
             },
             {
@@ -868,7 +868,7 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
                     {"x": 5, "z": 3, "dir": "N", "kind": "D_INT"},
                 ],
                 "anchors": [
-                    {"x": 5, "z": 4, "kind": "LOOT_MED", "label": "Hilfsstation-Antidot"},
+                    {"x": 6, "z": 5, "kind": "LOOT_MED", "label": "Hilfsstation-Antidot"},
                     {"x": 5, "z": 2, "kind": "LOOT_SUPPLY", "label": "Suppenküchen-Konserven"},
                 ],
             },

@@ -289,8 +289,8 @@
           "label": "Behandlungs-Medkit"
         },
         {
-          "x": 5,
-          "z": 4,
+          "x": 6,
+          "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "Verbands-Lager"
         }

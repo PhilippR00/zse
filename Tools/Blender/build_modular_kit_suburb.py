@@ -208,13 +208,14 @@ def build_exterior_wall_set(mod_dir, variant_name: str, ext_mat: str, add_plinth
     ov = 0.04  # light-tight horizontal overlap
     w_tot = CS + ov
     h_tot = FH + 0.04
+    int_h_tot = FH - 0.08  # Ends cleanly inside CeilingSlab (3.32..3.48) — never pokes through F1 wood floor (BUG-024)!
     half_t = WT_EXT * 0.5
 
     # A) Solid Exterior Wall (unified v3 semantic slots: Slot_ExtWall, Slot_IntWall, Slot_IntTrim)
     clear_scene()
     objs = [
         make_box("ExtSkin", (w_tot, half_t, h_tot), (0, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
-        make_box("IntSkin", (w_tot, half_t, h_tot), (0, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("IntSkin", (w_tot, half_t, int_h_tot), (0, -half_t * 0.5, int_h_tot * 0.5), mat="Slot_IntWall", uv_scale=0.32),
         make_box("IntSkirting", (w_tot, 0.04, 0.12), (0, -half_t - 0.01, 0.06), mat="Slot_IntTrim"),
     ]
     if add_plinth:
@@ -226,15 +227,16 @@ def build_exterior_wall_set(mod_dir, variant_name: str, ext_mat: str, add_plinth
     side_w = (w_tot - DOOR_W) * 0.5
     side_x = (DOOR_W + side_w) * 0.5
     hdr_h = h_tot - DOOR_H
+    int_hdr_h = int_h_tot - DOOR_H
     objs = [
         # Left & Right pillars (ext + int skins)
         make_box("ExtL", (side_w, half_t, h_tot), (-side_x, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
-        make_box("IntL", (side_w, half_t, h_tot), (-side_x, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("IntL", (side_w, half_t, int_h_tot), (-side_x, -half_t * 0.5, int_h_tot * 0.5), mat="Slot_IntWall", uv_scale=0.32),
         make_box("ExtR", (side_w, half_t, h_tot), (side_x, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
-        make_box("IntR", (side_w, half_t, h_tot), (side_x, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("IntR", (side_w, half_t, int_h_tot), (side_x, -half_t * 0.5, int_h_tot * 0.5), mat="Slot_IntWall", uv_scale=0.32),
         # Header above door
         make_box("ExtHdr", (DOOR_W + 0.02, half_t, hdr_h), (0, half_t * 0.5, DOOR_H + hdr_h * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
-        make_box("IntHdr", (DOOR_W + 0.02, half_t, hdr_h), (0, -half_t * 0.5, DOOR_H + hdr_h * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("IntHdr", (DOOR_W + 0.02, half_t, int_hdr_h), (0, -half_t * 0.5, DOOR_H + int_hdr_h * 0.5), mat="Slot_IntWall", uv_scale=0.32),
         # Frame surround (Slot_WindowFrame)
         make_box("FrameL", (0.07, WT_EXT + 0.04, DOOR_H), (-DOOR_W * 0.5 + 0.035, 0, DOOR_H * 0.5), mat="Slot_WindowFrame"),
         make_box("FrameR", (0.07, WT_EXT + 0.04, DOOR_H), (DOOR_W * 0.5 - 0.035, 0, DOOR_H * 0.5), mat="Slot_WindowFrame"),
@@ -249,17 +251,18 @@ def build_exterior_wall_set(mod_dir, variant_name: str, ext_mat: str, add_plinth
     w_side = (w_tot - win_w) * 0.5
     w_sx = (win_w + w_side) * 0.5
     w_hdr = h_tot - win_top
+    int_w_hdr = int_h_tot - win_top
     clear_scene()
     objs = [
         # Left/Right/Bottom/Top
         make_box("ExtL", (w_side, half_t, h_tot), (-w_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
-        make_box("IntL", (w_side, half_t, h_tot), (-w_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("IntL", (w_side, half_t, int_h_tot), (-w_sx, -half_t * 0.5, int_h_tot * 0.5), mat="Slot_IntWall", uv_scale=0.32),
         make_box("ExtR", (w_side, half_t, h_tot), (w_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
-        make_box("IntR", (w_side, half_t, h_tot), (w_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("IntR", (w_side, half_t, int_h_tot), (w_sx, -half_t * 0.5, int_h_tot * 0.5), mat="Slot_IntWall", uv_scale=0.32),
         make_box("ExtBot", (win_w + 0.02, half_t, sill_h), (0, half_t * 0.5, sill_h * 0.5), mat="Slot_ExtWall", uv_scale=0.38),
         make_box("IntBot", (win_w + 0.02, half_t, sill_h), (0, -half_t * 0.5, sill_h * 0.5), mat="Slot_IntWall", uv_scale=0.32),
         make_box("ExtTop", (win_w + 0.02, half_t, w_hdr), (0, half_t * 0.5, win_top + w_hdr * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
-        make_box("IntTop", (win_w + 0.02, half_t, w_hdr), (0, -half_t * 0.5, win_top + w_hdr * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("IntTop", (win_w + 0.02, half_t, int_w_hdr), (0, -half_t * 0.5, win_top + int_w_hdr * 0.5), mat="Slot_IntWall", uv_scale=0.32),
         # Concrete exterior sill + window frame + center mullion + interior skirting
         make_box("WinSill", (win_w + 0.16, WT_EXT + 0.14, 0.09), (0, 0.04, sill_h + 0.02), mat="Mat_Concrete", bevel=0.01),
         make_box("WinFrameL", (0.07, WT_EXT + 0.02, win_h), (-win_w * 0.5 + 0.035, 0, sill_h + win_h * 0.5), mat="Slot_WindowFrame"),
@@ -276,13 +279,13 @@ def build_exterior_wall_set(mod_dir, variant_name: str, ext_mat: str, add_plinth
     clear_scene()
     objs = [
         make_box("ExtL", (w_side, half_t, h_tot), (-w_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
-        make_box("IntL", (w_side, half_t, h_tot), (-w_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("IntL", (w_side, half_t, int_h_tot), (-w_sx, -half_t * 0.5, int_h_tot * 0.5), mat="Slot_IntWall", uv_scale=0.32),
         make_box("ExtR", (w_side, half_t, h_tot), (w_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
-        make_box("IntR", (w_side, half_t, h_tot), (w_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("IntR", (w_side, half_t, int_h_tot), (w_sx, -half_t * 0.5, int_h_tot * 0.5), mat="Slot_IntWall", uv_scale=0.32),
         make_box("ExtBot", (win_w + 0.02, half_t, sill_h), (0, half_t * 0.5, sill_h * 0.5), mat="Slot_ExtWall", uv_scale=0.38),
         make_box("IntBot", (win_w + 0.02, half_t, sill_h), (0, -half_t * 0.5, sill_h * 0.5), mat="Slot_IntWall", uv_scale=0.32),
         make_box("ExtTop", (win_w + 0.02, half_t, w_hdr), (0, half_t * 0.5, win_top + w_hdr * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
-        make_box("IntTop", (win_w + 0.02, half_t, w_hdr), (0, -half_t * 0.5, win_top + w_hdr * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("IntTop", (win_w + 0.02, half_t, int_w_hdr), (0, -half_t * 0.5, win_top + int_w_hdr * 0.5), mat="Slot_IntWall", uv_scale=0.32),
         make_box("WinSill", (win_w + 0.16, WT_EXT + 0.14, 0.09), (0, 0.04, sill_h + 0.02), mat="Mat_Concrete"),
         make_box("IntSkirting", (w_tot, 0.04, 0.12), (0, -half_t - 0.01, 0.06), mat="Slot_IntTrim"),
         make_box("Board1", (win_w + 0.24, 0.06, 0.22), (0, half_t + 0.04, sill_h + 0.32), (0, 0.07, 0), mat="Mat_WoodWeathered"),
@@ -291,9 +294,9 @@ def build_exterior_wall_set(mod_dir, variant_name: str, ext_mat: str, add_plinth
     ]
     export_fbx(objs, os.path.join(mod_dir, f"Mod_Wall_Ext_WindowBoarded_{variant_name}_2m.fbx"), f"Mod_Wall_Ext_WindowBoarded_{variant_name}_2m")
 
-    # E) Corner Pillar (seals 90-degree outer junctions 100% light-tight)
+    # E) Corner Pillar (sized WT_EXT x WT_EXT; placed with +0.03m exterior offset so exterior seals 100% while interior stays 3cm behind IntSkin — zero clinker peek BUG-024!)
     clear_scene()
-    objs = [make_box("CornerPost", (WT_EXT + 0.06, WT_EXT + 0.06, h_tot), (0, 0, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38)]
+    objs = [make_box("CornerPost", (WT_EXT, WT_EXT, h_tot), (0, 0, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38)]
     export_fbx(objs, os.path.join(mod_dir, f"Mod_CornerPillar_{variant_name}.fbx"), f"Mod_CornerPillar_{variant_name}")
 
 
@@ -302,21 +305,23 @@ def build_shop_window(mod_dir, variant_name="Clinker", add_plinth=True):
     ov = 0.04
     w_tot = CS + ov
     h_tot = FH + 0.04
+    int_h_tot = FH - 0.08
     half_t = WT_EXT * 0.5
     sw_w, sw_sill, sw_top = 1.66, 0.62, 2.85
     sw_side = (w_tot - sw_w) * 0.5
     sw_sx = (sw_w + sw_side) * 0.5
     sw_hdr = h_tot - sw_top
+    int_sw_hdr = int_h_tot - sw_top
     clear_scene()
     objs = [
         make_box("ExtL", (sw_side, half_t, h_tot), (-sw_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
-        make_box("IntL", (sw_side, half_t, h_tot), (-sw_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("IntL", (sw_side, half_t, int_h_tot), (-sw_sx, -half_t * 0.5, int_h_tot * 0.5), mat="Slot_IntWall", uv_scale=0.32),
         make_box("ExtR", (sw_side, half_t, h_tot), (sw_sx, half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
-        make_box("IntR", (sw_side, half_t, h_tot), (sw_sx, -half_t * 0.5, h_tot * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("IntR", (sw_side, half_t, int_h_tot), (sw_sx, -half_t * 0.5, int_h_tot * 0.5), mat="Slot_IntWall", uv_scale=0.32),
         make_box("ExtBot", (sw_w + 0.02, half_t, sw_sill), (0, half_t * 0.5, sw_sill * 0.5), mat="Slot_ExtWall", uv_scale=0.38),
         make_box("IntBot", (sw_w + 0.02, half_t, sw_sill), (0, -half_t * 0.5, sw_sill * 0.5), mat="Slot_IntWall", uv_scale=0.32),
         make_box("ExtTop", (sw_w + 0.02, half_t, sw_hdr), (0, half_t * 0.5, sw_top + sw_hdr * 0.5 - 0.02), mat="Slot_ExtWall", uv_scale=0.38),
-        make_box("IntTop", (sw_w + 0.02, half_t, sw_hdr), (0, -half_t * 0.5, sw_top + sw_hdr * 0.5 - 0.02), mat="Slot_IntWall", uv_scale=0.32),
+        make_box("IntTop", (sw_w + 0.02, half_t, int_sw_hdr), (0, -half_t * 0.5, sw_top + int_sw_hdr * 0.5), mat="Slot_IntWall", uv_scale=0.32),
         make_box("ShopSill", (sw_w + 0.10, WT_EXT + 0.10, 0.09), (0, 0.03, sw_sill + 0.02), mat="Mat_Concrete"),
         make_box("ShopFrameL", (0.08, WT_EXT + 0.04, sw_top - sw_sill), (-sw_w * 0.5 + 0.04, 0, (sw_top + sw_sill) * 0.5), mat="Slot_WindowFrame"),
         make_box("ShopFrameR", (0.08, WT_EXT + 0.04, sw_top - sw_sill), (sw_w * 0.5 - 0.04, 0, (sw_top + sw_sill) * 0.5), mat="Slot_WindowFrame"),
@@ -338,7 +343,8 @@ def build_shop_window(mod_dir, variant_name="Clinker", add_plinth=True):
 def build_interior_and_stairs(mod_dir):
     ov = 0.04
     w_tot = CS + ov
-    h_tot = FH + 0.02
+    # Ends at Z = 3.42m (cleanly inside CeilingSlab 3.32..3.48m, 8cm BELOW upper FloorSlab top 3.50m — fixes BUG-024!)
+    h_tot = FH - 0.08
 
     # Solid Interior Wall (v3 slots: Slot_IntWall + Slot_IntTrim -> Mat_Wood_PaintedDoor, zero Mat_WoodWeathered!)
     clear_scene()

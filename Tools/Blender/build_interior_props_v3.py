@@ -163,15 +163,37 @@ def build_sofa_table(out_dir):
 
 
 def build_bed(out_dir):
+    """Single bed oriented headboard-against-wall (+Y) extending into room (-Y -> Unity +Z) (BUG-023)."""
     clear_scene()
     objs = [
-        make_box("Frame", (1.92, 0.82, 0.22), (0, 0, 0.24), mat="Mat_Furn_MutedWood", bevel=0.012),
-        make_box("Headboard", (0.08, 0.84, 0.68), (-0.92, 0, 0.34), mat="Mat_Furn_MutedWood", bevel=0.012),
-        make_box("Footboard", (0.07, 0.84, 0.44), (0.92, 0, 0.22), mat="Mat_Furn_MutedWood", bevel=0.012),
-        make_box("Mattress", (1.78, 0.76, 0.18), (0, 0, 0.42), mat="Mat_Furn_MutedFabric", bevel=0.035),
-        make_box("Pillow", (0.36, 0.58, 0.11), (-0.64, 0, 0.55), mat="Mat_Trim_WhitePVC", bevel=0.03),
+        make_box("Frame", (0.98, 1.92, 0.22), (0, 0, 0.24), mat="Mat_Furn_MutedWood", bevel=0.012),
+        make_box("Headboard", (1.02, 0.08, 0.78), (0, 0.92, 0.39), mat="Mat_Furn_MutedWood", bevel=0.012),
+        make_box("Footboard", (1.02, 0.07, 0.46), (0, -0.92, 0.23), mat="Mat_Furn_MutedWood", bevel=0.012),
+        make_box("Mattress", (0.90, 1.78, 0.18), (0, 0, 0.42), mat="Mat_Furn_MutedFabric", bevel=0.035),
+        make_box("Pillow", (0.64, 0.36, 0.11), (0, 0.64, 0.55), mat="Mat_Trim_WhitePVC", bevel=0.03),
     ]
+    for lx in (-0.44, 0.44):
+        for ly in (-0.88, 0.88):
+            objs.append(make_box(f"Leg_{lx}_{ly}", (0.06, 0.06, 0.14), (lx, ly, 0.07), mat="Mat_Furn_MutedWood"))
     export_furniture(objs, out_dir, "Prop_Bed_V3")
+
+
+def build_double_bed(out_dir):
+    """Double bed oriented headboard-against-wall (+Y) extending into room (-Y -> Unity +Z) (BUG-023)."""
+    clear_scene()
+    objs = [
+        make_box("Frame", (1.62, 1.94, 0.22), (0, 0, 0.24), mat="Mat_Furn_MutedWood", bevel=0.012),
+        make_box("Headboard", (1.68, 0.09, 0.84), (0, 0.93, 0.42), mat="Mat_Furn_MutedWood", bevel=0.014),
+        make_box("Footboard", (1.68, 0.07, 0.48), (0, -0.93, 0.24), mat="Mat_Furn_MutedWood", bevel=0.012),
+        make_box("Mattress", (1.54, 1.80, 0.19), (0, 0, 0.43), mat="Mat_Furn_MutedFabric", bevel=0.035),
+        make_box("BlanketFold", (1.56, 1.15, 0.06), (0, -0.26, 0.52), mat="Mat_Furn_SteelGrey", bevel=0.025),
+        make_box("PillowL", (0.64, 0.36, 0.11), (-0.38, 0.65, 0.56), mat="Mat_Trim_WhitePVC", bevel=0.03),
+        make_box("PillowR", (0.64, 0.36, 0.11), (0.38, 0.65, 0.56), mat="Mat_Trim_WhitePVC", bevel=0.03),
+    ]
+    for lx in (-0.76, 0.76):
+        for ly in (-0.89, 0.89):
+            objs.append(make_box(f"Leg_{lx}_{ly}", (0.07, 0.07, 0.14), (lx, ly, 0.07), mat="Mat_Furn_MutedWood"))
+    export_furniture(objs, out_dir, "Prop_DoubleBed_V3")
 
 
 def build_kitchen_counter(out_dir):
@@ -233,6 +255,7 @@ def main():
     build_workbench(out_dir)
     build_sofa_table(out_dir)
     build_bed(out_dir)
+    build_double_bed(out_dir)
     build_kitchen_counter(out_dir)
     build_pallet_stack(out_dir)
     build_locker_unit(out_dir)

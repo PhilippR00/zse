@@ -132,7 +132,17 @@ def make_prism_from_verts(name, verts_list, faces_list, loc=(0, 0, 0), mat="Slot
     bverts = [bm.verts.new(Vector(v)) for v in verts_list]
     for f in faces_list:
         bm.faces.new([bverts[i] for i in f])
+    bm.edges.ensure_lookup_table()
+    # Hard watertight manifold check (BUG-025): no open boundary edges allowed on roof/gable solids!
+    open_edges = [e for e in bm.edges if len(e.link_faces) != 2]
+    if open_edges:
+        bm.free()
+        raise RuntimeError(f"Non-manifold prism '{name}': {len(open_edges)} open/non-manifold edges!")
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # Verify outward normal orientation via signed volume (> 0)
+    signed_vol = bm.calc_volume(signed=True)
+    if signed_vol < 0.0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
@@ -144,7 +154,7 @@ def make_prism_from_verts(name, verts_list, faces_list, loc=(0, 0, 0), mat="Slot
     return obj
 
 
-SKIRT_DEPTH = 1.55  # Built-in silhouette-exact slope foundation depth below z=0 (eliminates rectangular protruding boxes!)
+SKIRT_DEPTH = 2.80  # Deep silhouette-exact slope foundation skirt below z=0 (supports maxFootprintTerrainY elevation on hills — BUG-018 & BUG-020!)
 
 
 def add_plinth_box(objs, name, sx, sy, top_z, cx=0.0, cy=0.0, bevel=0.02):
@@ -302,8 +312,9 @@ def add_half_hip_roof(objs, w, d, z_base, ridge_h, overhang=0.40,
     ]
     objs.append(make_prism_from_verts("HalfHipCore", g_verts, g_faces, (0, 0, z_base), mat=gable_mat, uv_scale=0.36))
 
-    # Main roof shell with clipped hip ends
-    ohip_y = ohy * (1.0 - 0.52)
+    # Main roof shell with clipped hip ends — 100% closed watertight manifold with planar faces, closed verges & soffit (BUG-025!)
+    # Compute exact planar Y at z = hip_z along the front/back slope from (z=-0.10, y=±ohy) to (z=ridge_h, y=0.0)
+    ohip_y = ohy * (ridge_h - hip_z) / max(0.05, ridge_h + 0.10)
     r_verts = [
         (-ohx, -ohy, -0.10), (ohx, -ohy, -0.10), (ohx, ohy, -0.10), (-ohx, ohy, -0.10),
         (-ohx, -ohip_y, hip_z), (-ohx, ohip_y, hip_z),
@@ -311,13 +322,19 @@ def add_half_hip_roof(objs, w, d, z_base, ridge_h, overhang=0.40,
         (-ridge_x, 0.0, ridge_h), (ridge_x, 0.0, ridge_h),
     ]
     r_faces = [
-        (0, 1, 6, 9, 8, 4),  # Front slope
-        (2, 3, 5, 8, 9, 7),  # Back slope
-        (4, 8, 5),           # Left half-hip
-        (6, 7, 9),           # Right half-hip
-        (3, 2, 1, 0),        # Underside
+        (0, 1, 6, 4),        # Front lower slope (planar)
+        (4, 6, 9, 8),        # Front upper slope (planar)
+        (2, 3, 5, 7),        # Back lower slope (planar)
+        (7, 5, 8, 9),        # Back upper slope (planar)
+        (3, 0, 4, 5),        # Left gable-verge end cap (closes left side!)
+        (1, 2, 7, 6),        # Right gable-verge end cap (closes right side!)
+        (4, 8, 5),           # Left upper half-hip
+        (6, 7, 9),           # Right upper half-hip
+        (3, 2, 1, 0),        # Closed horizontal soffit underside
     ]
     objs.append(make_prism_from_verts("HalfHipRoof", r_verts, r_faces, (0, 0, z_base), mat=roof_mat, uv_scale=0.42))
+    # Eaves fascia band around roof perimeter (clean closed Traufkasten)
+    objs.append(make_box("HalfHipFascia", (ohx * 2.0 + 0.04, ohy * 2.0 + 0.04, 0.16), (0, 0, z_base - 0.08), mat=trim_mat))
     objs.append(make_box("HalfHipRidge", (ridge_x * 2.0 + 0.16, 0.22, 0.14), (0, 0, z_base + ridge_h + 0.05), mat=roof_mat))
     for sy in (-1, 1):
         objs.append(make_cyl(f"HHGutter_{sy}", 0.06, ohx * 2.0 + 0.06, 8,
@@ -449,11 +466,15 @@ def add_entrance(objs, center, facing="-Y", w=1.18, h=2.24, steps=2, canopy=True
         for s in range(steps):
             st_h = (steps - s) * 0.18
             st_d = 0.42 + s * 0.32
-            objs.append(make_box(f"Step_{s}", (w + 0.62, st_d, st_h),
-                                 p(st_d * 0.5, 0, -cz + st_h * 0.5), (0, 0, rot_z), mat="Slot_Plinth", bevel=0.01))
-        # Metal handrail on one side
-        objs.append(make_box("StepRailPost", (0.05, 0.05, 0.92), p(0.85, w * 0.5 + 0.22, -cz + 0.55), (0, 0, rot_z), mat="Slot_TrimGutter"))
-        objs.append(make_box("StepRailBar", (0.05, 0.92, 0.05), p(0.45, w * 0.5 + 0.22, -cz + 1.02), (0.20, 0, rot_z), mat="Slot_TrimGutter"))
+            # Extend step foundation down to -SKIRT_DEPTH so steps NEVER float on sloped terrain (BUG-018)!
+            full_h = st_h + SKIRT_DEPTH
+            center_z = -cz + (st_h - SKIRT_DEPTH) * 0.5
+            objs.append(make_box(f"Step_{s}", (w + 0.62, st_d, full_h),
+                                 p(st_d * 0.5, 0, center_z), (0, 0, rot_z), mat="Slot_Plinth", bevel=0.01))
+        # Metal handrail anchored solidly into the bottom step masonry (never floats above ground — BUG-018!)
+        rail_out = 0.42 + (steps - 1) * 0.32 - 0.08
+        objs.append(make_box("StepRailPost", (0.055, 0.055, 1.18), p(rail_out, w * 0.5 + 0.22, -cz + 0.44), (0, 0, rot_z), mat="Slot_TrimGutter"))
+        objs.append(make_box("StepRailBar", (0.05, rail_out + 0.12, 0.05), p(rail_out * 0.5, w * 0.5 + 0.22, -cz + 1.02), (0.20, 0, rot_z), mat="Slot_TrimGutter"))
 
     if canopy:
         cw = awning_w if awning_w is not None else (w + 0.95)

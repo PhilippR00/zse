@@ -179,6 +179,16 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertTrue(pilot.exists())
         self.assertEqual(vf.validate_building(pilot), 0)
 
+    def test_floorplan_validator_rejects_loot_anchor_in_door_clearance_zone(self):
+        pilot = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps" / "pilot_linden_apotheke" / "building_linden_apotheke.json"
+        bdata = json.loads(pilot.read_text(encoding="utf-8"))
+        # Place a loot anchor directly inside an interior doorway cell (2,2) -> E
+        bdata["floors"][0]["anchors"].append({"x": 2, "z": 2, "kind": "LOOT_SUPPLY", "label": "BlockedDoorLoot"})
+        with tempfile.TemporaryDirectory() as tmp:
+            bad_path = Path(tmp) / "bad_building.json"
+            bad_path.write_text(json.dumps(bdata), encoding="utf-8")
+            self.assertNotEqual(vf.validate_building(bad_path), 0, "Validator must reject loot anchors inside DoorClearanceZone (BUG-028)")
+
     def test_real_sector_01_and_02_worlds_pass_validation(self):
         for sector_id in ("sector_01_lindenstrasse", "sector_02_altstadt"):
             world_json = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps" / sector_id / "world_master.json"
