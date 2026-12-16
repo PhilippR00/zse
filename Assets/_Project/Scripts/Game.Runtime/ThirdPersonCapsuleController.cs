@@ -110,9 +110,34 @@ namespace ZSE.Game.Runtime
 
         public void SyncLookFromTransform()
         {
+            _verticalVelocity = 0f;
             _yawDegrees = transform.eulerAngles.y;
             _pitchDegrees = _defaultPitchDegrees;
             ApplyCameraRigRotation();
+        }
+
+        public void TeleportTo(Vector3 worldPosition, Quaternion worldRotation)
+        {
+            if (_characterController == null)
+            {
+                _characterController = GetComponent<CharacterController>();
+            }
+
+            if (_characterController != null)
+            {
+                bool wasEnabled = _characterController.enabled;
+                _characterController.enabled = false;
+                transform.SetPositionAndRotation(worldPosition, worldRotation);
+                _verticalVelocity = 0f;
+                _characterController.enabled = wasEnabled;
+            }
+            else
+            {
+                transform.SetPositionAndRotation(worldPosition, worldRotation);
+                _verticalVelocity = 0f;
+            }
+
+            SyncLookFromTransform();
         }
 
         public void ApplyLookDelta(Vector2 deltaPixels)

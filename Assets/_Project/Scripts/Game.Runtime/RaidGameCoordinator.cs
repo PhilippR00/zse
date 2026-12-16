@@ -99,10 +99,25 @@ namespace ZSE.Game.Runtime
         public CoopSpectatorState SpectatorState => _spectatorState;
         public CoopSpectatorCameraController SpectatorCamera => _spectatorCamera;
         public bool IsSpectating => _spectatorState.IsSpectating;
-        public ulong LocalClientId => NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening
-            ? NetworkManager.Singleton.LocalClientId
-            : 0UL;
+        public ulong LocalClientId
+        {
+            get
+            {
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned && _cachedNetAuth.NetworkManager != null)
+                {
+                    return _cachedNetAuth.NetworkManager.LocalClientId;
+                }
+
+                return NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening
+                    ? NetworkManager.Singleton.LocalClientId
+                    : 0UL;
+            }
+        }
         public PlayerProgressionModifiers ActiveProgressionModifiers => _activeProgressionModifiers;
+        public Vector3 HostSquadSpawnPosition { get; private set; }
+        public float HostSquadSpawnYawDegrees { get; private set; }
+        public bool HasValidHostSquadSpawn { get; private set; }
+        public bool HasAppliedClientRaidInit { get; private set; }
 
         public event Action<float, EnemyArchetype> PlayerBitten;
 
@@ -110,8 +125,35 @@ namespace ZSE.Game.Runtime
         {
             get
             {
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                {
+                    return _cachedNetAuth.IsServer;
+                }
+
                 NetworkManager nm = NetworkManager.Singleton;
                 return nm == null || !nm.IsListening || nm.IsServer;
+            }
+        }
+
+        public void BindClientTestDependencies(
+            RaidAuthorityNetworkState netAuth,
+            ThirdPersonCapsuleController localController,
+            PlayerCombatBridge combatBridge,
+            RaidHudController raidHud,
+            GameObject raidCameraRig)
+        {
+            _cachedNetAuth = netAuth;
+            if (localController != null) _playerController = localController;
+            if (combatBridge != null) _combatBridge = combatBridge;
+            if (raidHud != null) _raidHud = raidHud;
+            if (raidCameraRig != null) _raidCameraRig = raidCameraRig;
+        }
+
+        public void ForceClientHudSyncTick()
+        {
+            if (!IsAuthority)
+            {
+                RefreshClientHudFromNetworkState();
             }
         }
 

@@ -62,6 +62,8 @@ namespace ZSE.Game.Runtime
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
             if (_cachedNetAuth == null || !_cachedNetAuth.IsSpawned)
             {
+                if (_playerController != null) _playerController.enabled = false;
+                if (_combatBridge != null) _combatBridge.enabled = false;
                 return;
             }
 
@@ -75,15 +77,46 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            // BUG-048: Keep client movement & gravity locked until authoritative SquadSpawnPosition is applied.
+            if (!_cachedNetAuth.ClientHasAppliedSquadSpawn)
+            {
+                _cachedNetAuth.TryApplyClientSquadSpawnIfReady();
+            }
+
+            bool inRaid = (GameLoopPhase)_cachedNetAuth.LoopPhase.Value == GameLoopPhase.InRaid;
+            if (!_cachedNetAuth.ClientHasAppliedSquadSpawn)
+            {
+                if (_playerController != null) _playerController.enabled = false;
+                if (_combatBridge != null) _combatBridge.enabled = false;
+                RefreshClientRaidHudFromNetwork(_cachedNetAuth);
+                return;
+            }
+
+            if (!HasAppliedClientRaidInit)
+            {
+                Vector3 curPos = _playerController != null ? _playerController.transform.position : _cachedNetAuth.SquadSpawnPosition.Value;
+                OnClientSquadSpawnApplied(curPos, _cachedNetAuth.SquadSpawnYawDegrees.Value);
+            }
+
             EvaluateSpectatorLifecycleClient(_cachedNetAuth);
 
+            if (_raidCameraRig != null && !_spectatorState.IsSpectating)
+            {
+                if (_raidCameraRig.activeSelf != inRaid)
+                {
+                    _raidCameraRig.SetActive(inRaid);
+                }
+            }
+
+            bool canMove = inRaid && !_spectatorState.IsSpectating;
             if (_cachedNetAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap))
             {
-                bool canMove = ((PlayerLifeState)snap.LifeState).CanMoveAndAct() && !_spectatorState.IsSpectating;
-                bool invOpen = _inventoryOverlay != null && _inventoryOverlay.IsOpen;
-                if (_playerController != null) _playerController.enabled = canMove && !invOpen;
-                if (_combatBridge != null) _combatBridge.enabled = canMove && !invOpen;
+                canMove = canMove && ((PlayerLifeState)snap.LifeState).CanMoveAndAct();
             }
+
+            bool invOpen = _inventoryOverlay != null && _inventoryOverlay.IsOpen;
+            if (_playerController != null) _playerController.enabled = canMove && !invOpen;
+            if (_combatBridge != null) _combatBridge.enabled = canMove && !invOpen;
 
             RefreshClientRaidHudFromNetwork(_cachedNetAuth);
         }
@@ -626,10 +659,14 @@ namespace ZSE.Game.Runtime
                     CoopLobbyMember member = coop.LobbyState.GetSlot(i);
                     if (member != null && member.ClientId != hostId)
                     {
+                        Vector3 memberPos = RaidAuthorityNetworkState.ComputeGroundedFormationSpawnPosition(
+                            hostPos,
+                            HostSquadSpawnYawDegrees,
+                            Math.Max(1, i));
                         _participantSystem.RegisterParticipant(
                             member.ClientId,
                             member.DisplayName,
-                            initialPosition: new SimVector3(hostPos.x, hostPos.y, hostPos.z));
+                            initialPosition: new SimVector3(memberPos.x, memberPos.y, memberPos.z));
                     }
                 }
             }

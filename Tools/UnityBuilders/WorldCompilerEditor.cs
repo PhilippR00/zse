@@ -5995,9 +5995,19 @@ public static class WorldCompilerEditor
         RaidGameCoordinator coord = UnityEngine.Object.FindAnyObjectByType<RaidGameCoordinator>();
         if (coord != null && worldRuntime.PlayerSpawns.Count > 0)
         {
+            Vector3 defaultSpawnPos = worldRuntime.PlayerSpawns[0].Position;
+            float defaultSpawnYaw = worldRuntime.PlayerSpawns[0].FacingDegrees;
             var so = new SerializedObject(coord);
-            so.FindProperty("_raidSpawnPosition").vector3Value = worldRuntime.PlayerSpawns[0].Position;
+            so.FindProperty("_raidSpawnPosition").vector3Value = defaultSpawnPos;
             so.ApplyModifiedPropertiesWithoutUndo();
+
+            // BUG-048 safety net: place PlayerRig at _raidSpawnPosition instead of (0,0,0) under perimeter terrain.
+            GameObject playerRig = GameObject.Find("PlayerRig");
+            if (playerRig != null)
+            {
+                playerRig.transform.SetPositionAndRotation(defaultSpawnPos, Quaternion.Euler(0f, defaultSpawnYaw, 0f));
+                EditorUtility.SetDirty(playerRig.transform);
+            }
         }
 
         SuburbAtmosphereController atmo = UnityEngine.Object.FindAnyObjectByType<SuburbAtmosphereController>();

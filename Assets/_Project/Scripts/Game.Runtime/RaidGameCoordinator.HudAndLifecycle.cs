@@ -267,20 +267,85 @@ namespace ZSE.Game.Runtime
                 targetRot = sectorSpawnRot;
             }
 
-            CharacterController cc = _playerController.GetComponent<CharacterController>();
-            if (cc != null)
+            _playerController.TeleportTo(targetPos, targetRot);
+
+            HostSquadSpawnPosition = targetPos;
+            HostSquadSpawnYawDegrees = Mathf.Repeat(targetRot.eulerAngles.y, 360f);
+            HasValidHostSquadSpawn = true;
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            _cachedNetAuth?.SetSquadSpawnAsHost(targetPos, HostSquadSpawnYawDegrees);
+        }
+
+        public void OnClientSquadSpawnApplied(Vector3 spawnPos, float yawDegrees)
+        {
+            if (IsAuthority)
             {
-                bool wasEnabled = cc.enabled;
-                cc.enabled = false;
-                _playerController.transform.SetPositionAndRotation(targetPos, targetRot);
-                cc.enabled = wasEnabled;
-            }
-            else
-            {
-                _playerController.transform.SetPositionAndRotation(targetPos, targetRot);
+                return;
             }
 
-            _playerController.SyncLookFromTransform();
+            if (_raidCameraRig != null && !_spectatorState.IsSpectating)
+            {
+                _raidCameraRig.SetActive(true);
+            }
+
+            LoadoutSelection clientSelection = ResolveClientRaidLoadoutSelection();
+            if (!_usingPersistentGameApp && _session != null && _session.Phase != GameLoopPhase.InRaid)
+            {
+                if (_weaponCatalog != null)
+                {
+                    _session.ConfigureWeaponCatalog(_weaponCatalog);
+                }
+
+                // Initialize client's local scene session mirror cleanly (does not touch persistent ZseGameApp stash)
+                if (!_session.TryStartRaid(clientSelection))
+                {
+                    _session.TryStartRaid(_session.Config.CreateDefaultLoadoutSelection());
+                }
+            }
+
+            if (_combatBridge != null)
+            {
+                _combatBridge.BindSharedNoiseBus(_noiseBus);
+                WeaponCatalogConfig catalog = _weaponCatalog ?? (_session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default());
+                if (_session != null && _session.CurrentRaid != null)
+                {
+                    string activeAmmoId = !string.IsNullOrWhiteSpace(_session.CurrentRaid.AmmoItemId)
+                        ? _session.CurrentRaid.AmmoItemId
+                        : _session.Config.AmmoItemId;
+                    _combatBridge.InitializeForRaid(_session.CurrentRaid, activeAmmoId, _activeProgressionModifiers, catalog);
+                }
+                else
+                {
+                    _combatBridge.InitializeForLoadoutSelection(clientSelection, _activeProgressionModifiers, catalog);
+                }
+            }
+
+            SyncTacticalLightToAtmosphere();
+            HasAppliedClientRaidInit = true;
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+            {
+                RefreshClientRaidHudFromNetwork(_cachedNetAuth);
+            }
+        }
+
+        private LoadoutSelection ResolveClientRaidLoadoutSelection()
+        {
+            ZseGameApp app = ZseGameApp.Instance;
+            if (app != null)
+            {
+                LoadoutSelection sel = app.SelectedLoadout;
+                if (sel.TakeMelee || sel.TakeFirearm || !string.IsNullOrWhiteSpace(sel.MeleeWeaponId) || !string.IsNullOrWhiteSpace(sel.FirearmWeaponId))
+                {
+                    return sel;
+                }
+            }
+
+            return _session != null
+                ? _session.Config.CreateDefaultLoadoutSelection()
+                : ItemsAndLoadoutsConfig.Default().CreateDefaultLoadoutSelection();
         }
 
         private void SyncSceneState()
@@ -526,8 +591,16 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            bool inRaid = (GameLoopPhase)netAuth.LoopPhase.Value == GameLoopPhase.InRaid;
+            double raidRemaining = Math.Max(0.0, netAuth.RaidRemainingSeconds.Value);
+            bool timerCritical = raidRemaining > 0.0 && raidRemaining <= 60.0;
+            int antidotes = _session != null && _session.CurrentRaid != null
+                ? _session.CurrentRaid.GetTotalCount(_session.Config.AntidoteItemId)
+                : 0;
+
             _raidHud.BeginBatchUpdate();
-            _raidHud.SetHudVisible((GameLoopPhase)netAuth.LoopPhase.Value == GameLoopPhase.InRaid);
+            _raidHud.SetHudVisible(inRaid);
+            _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || (_inventoryOverlay != null && _inventoryOverlay.IsOpen));
 
             if (netAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap))
             {
@@ -537,19 +610,73 @@ namespace ZSE.Game.Runtime
                     snap.BleedoutSeconds,
                     _coopRaidConfig != null ? _coopRaidConfig.BleedoutDurationSeconds : 30f,
                     snap.ReviveProgress01);
-                _raidHud.SetInfectionBanner(snap.Infected != 0, snap.InfectionSeconds, 0, snap.InfectionSeconds < 60f);
+
+                if (_combatBridge != null && _combatBridge.CombatState != null)
+                {
+                    ActiveWeaponSlot replicatedSlot = snap.WeaponIndex == 1
+                        ? ActiveWeaponSlot.Firearm
+                        : ActiveWeaponSlot.Melee;
+                    bool slotChanged = _combatBridge.CombatState.ApplyReplicatedParticipantSnapshot(
+                        Mathf.RoundToInt(snap.Health),
+                        Mathf.Max(1, Mathf.RoundToInt(snap.MaxHealth)),
+                        snap.LegStamina,
+                        snap.ArmStamina,
+                        snap.AmmoInMag,
+                        snap.AmmoReserve,
+                        replicatedSlot);
+                    if (slotChanged)
+                    {
+                        _combatBridge.SyncWeaponVisuals();
+                    }
+                }
+
+                _raidHud.SetInfectionBanner(snap.Infected != 0, snap.InfectionSeconds, antidotes, snap.InfectionSeconds > 0f && snap.InfectionSeconds < 60f);
+
+                SurvivalNeedLevel hungerLvl = snap.Hunger <= 20f ? SurvivalNeedLevel.Critical : (snap.Hunger <= 45f ? SurvivalNeedLevel.Warning : SurvivalNeedLevel.Normal);
+                SurvivalNeedLevel thirstLvl = snap.Thirst <= 20f ? SurvivalNeedLevel.Critical : (snap.Thirst <= 45f ? SurvivalNeedLevel.Warning : SurvivalNeedLevel.Normal);
+                float weightKg = _session != null && _session.CurrentRaid != null
+                    ? _session.CurrentRaid.ComputeTotalCarriedWeightKg(_session.Config, _weaponCatalog)
+                    : netAuth.PlayerWeightKg.Value;
+                EncumbranceLevel weightLvl = weightKg >= 30f ? EncumbranceLevel.Overweight : (weightKg >= 20f ? EncumbranceLevel.Heavy : EncumbranceLevel.Light);
+
                 _raidHud.SetSurvivalStatus(
                     snap.Hunger,
-                    SurvivalNeedLevel.Normal,
+                    hungerLvl,
                     snap.Thirst,
-                    SurvivalNeedLevel.Normal,
+                    thirstLvl,
                     snap.Bleeding,
-                    netAuth.PlayerWeightKg.Value,
-                    EncumbranceLevel.Light,
+                    weightKg,
+                    weightLvl,
                     false,
                     string.Empty,
                     0f,
                     0f);
+            }
+
+            // BUG-048: Always push replicated RaidRemainingSeconds + local CombatState to Client HUD!
+            _raidHud.ApplyCombatState(
+                _combatBridge != null ? _combatBridge.CombatState : null,
+                antidotes,
+                raidRemaining,
+                timerCritical);
+
+            if (_atmosphere != null)
+            {
+                _raidHud.SetAtmosphereStatus(_atmosphere.IsNight, _atmosphere.IsFlashlightOn, _atmosphere.BatteryPercent);
+            }
+
+            if (netAuth.ExtractionActive.Value)
+            {
+                _raidHud.SetExtractionBanner(
+                    true,
+                    netAuth.ExtractionIsLoud.Value ? "LAUTE EXTRAKTION" : "EXTRAKTION",
+                    netAuth.ExtractionIsLoud.Value,
+                    0.5f,
+                    0.0);
+            }
+            else
+            {
+                _raidHud.SetExtractionBanner(false, string.Empty, false, 0f, 0.0);
             }
 
             string downedName = string.Empty;

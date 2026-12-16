@@ -441,7 +441,9 @@ namespace ZSE.Game.Runtime
             EnsureInitialized();
             if (!IsAuthority)
             {
-                return _combatState.IsSprinting;
+                _isMovingForBob = isMoving;
+                _isSprintingForBob = isMoving && wantsSprint && _combatState.CurrentMoveStamina > 5f;
+                return _isSprintingForBob;
             }
 
             Vector3 pos = transform.position;
@@ -456,6 +458,22 @@ namespace ZSE.Game.Runtime
             EnsureInitialized();
             if (!IsAuthority)
             {
+                RaidAuthorityNetworkState netAuth = FindAnyObjectByType<RaidAuthorityNetworkState>();
+                if (netAuth != null && netAuth.IsSpawned)
+                {
+                    byte slotIdx = slot == ActiveWeaponSlot.Firearm ? (byte)1 : (byte)0;
+                    netAuth.RequestClientWeaponSwitchServerRpc(slotIdx);
+                    if (_combatState.SwitchWeapon(slot))
+                    {
+                        if (slot != ActiveWeaponSlot.Firearm)
+                        {
+                            _adsBlend01 = 0f;
+                            _isAdsActive = false;
+                        }
+                        SyncWeaponVisuals();
+                        return true;
+                    }
+                }
                 return false;
             }
 
@@ -479,6 +497,14 @@ namespace ZSE.Game.Runtime
             EnsureInitialized();
             if (!IsAuthority)
             {
+                RaidAuthorityNetworkState netAuth = FindAnyObjectByType<RaidAuthorityNetworkState>();
+                if (netAuth != null && netAuth.IsSpawned)
+                {
+                    netAuth.RequestClientReloadServerRpc();
+                    _adsBlend01 = 0f;
+                    _isAdsActive = false;
+                    return true;
+                }
                 return false;
             }
 
@@ -551,6 +577,24 @@ namespace ZSE.Game.Runtime
             EnsureInitialized();
             if (!IsAuthority)
             {
+                RaidAuthorityNetworkState netAuth = FindAnyObjectByType<RaidAuthorityNetworkState>();
+                if (netAuth != null && netAuth.IsSpawned)
+                {
+                    Vector3 clientDir = aimDirection.sqrMagnitude > 0.0001f ? aimDirection.normalized : transform.forward;
+                    Vector3 clientOrigin = _attackOriginOverride != null
+                        ? _attackOriginOverride.position
+                        : transform.position + (Vector3.up * _muzzleHeight);
+                    byte slotIdx = _combatState.ActiveSlot == ActiveWeaponSlot.Firearm ? (byte)1 : (byte)0;
+                    netAuth.RequestClientAttackServerRpc(clientOrigin, clientDir, slotIdx);
+                    if (slotIdx == 1)
+                    {
+                        _recoilTimer = BaseRecoilDuration;
+                    }
+                    else
+                    {
+                        _meleeSwingTimer = BaseMeleeSwingDuration;
+                    }
+                }
                 return new AttackAttemptResult(false, _combatState.ActiveSlot, 0, 0f, default, AttackFailureReason.Dead);
             }
 
@@ -878,7 +922,7 @@ namespace ZSE.Game.Runtime
             return hitAny;
         }
 
-        private void SyncWeaponVisuals()
+        public void SyncWeaponVisuals()
         {
             if (_combatState == null)
             {

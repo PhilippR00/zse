@@ -148,6 +148,7 @@ namespace ZSE.Game.Runtime
 
         public VisualElement Root { get; private set; }
         public bool IsHudVisible => _rootContainer != null && !_rootContainer.ClassListContains("hidden");
+        public string CurrentRaidTimerText => _raidTimerValue != null ? _raidTimerValue.text : string.Empty;
         public string CurrentWeaponText => _weaponNameValue != null ? _weaponNameValue.text : string.Empty;
         public string CurrentCaliberText => _weaponCaliberPill != null ? _weaponCaliberPill.text : string.Empty;
         public string CurrentAmmoText => _ammoValue != null ? _ammoValue.text : string.Empty;

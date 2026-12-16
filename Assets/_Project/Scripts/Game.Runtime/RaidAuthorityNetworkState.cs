@@ -384,6 +384,22 @@ namespace ZSE.Game.Runtime
         public readonly NetworkVariable<CoopParticipantSnapshotNetData> ParticipantSnapshot3 = new NetworkVariable<CoopParticipantSnapshotNetData>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
+        // --- BUG-048: Host-Authoritative Squad Spawn Sync (Server-Write Only) ---
+        public readonly NetworkVariable<Vector3> SquadSpawnPosition = new NetworkVariable<Vector3>(
+            Vector3.zero,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        public readonly NetworkVariable<float> SquadSpawnYawDegrees = new NetworkVariable<float>(
+            0f,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
+        public readonly NetworkVariable<bool> HasValidSquadSpawn = new NetworkVariable<bool>(
+            false,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
         // --- Host-Authoritative Enemy & Loot Snapshot ---
         public readonly NetworkVariable<CoopWorldEntitiesSnapshot> WorldEntitiesSnapshot = new NetworkVariable<CoopWorldEntitiesSnapshot>(
             new CoopWorldEntitiesSnapshot { Revision = 0, Enemies = Array.Empty<CoopEnemyNetEntry>(), LootedContainerIndices = Array.Empty<int>() },
@@ -405,6 +421,10 @@ namespace ZSE.Game.Runtime
         private float _clientPoseSendCooldown;
         private bool _hasSentClientPose;
         private bool _hasJoinedRaidParticipant;
+        private bool _clientHasAppliedSquadSpawn;
+        private bool _hasPendingHostSquadSpawn;
+        private Vector3 _pendingHostSquadSpawnPos;
+        private float _pendingHostSquadSpawnYaw;
         private Vector3 _lastSentClientPos;
         private float _lastSentClientYaw;
         private bool _lastSentClientMelee;
@@ -421,11 +441,185 @@ namespace ZSE.Game.Runtime
         public GameObject RemoteSurvivorAvatarTemplate => _remoteSurvivorAvatarTemplate;
         public RuntimeAnimatorController RemoteSurvivorAnimatorController => _remoteSurvivorAnimatorController;
         public IReadOnlyDictionary<ulong, CoopRemotePlayerAvatar> ActiveRemoteAvatars => _remoteAvatars;
+        public bool ClientHasAppliedSquadSpawn => IsServer || _clientHasAppliedSquadSpawn;
+
+        public void SetSquadSpawnAsHost(Vector3 worldPos, float yawDegrees)
+        {
+            float normYaw = Mathf.Repeat(yawDegrees, 360f);
+            _pendingHostSquadSpawnPos = worldPos;
+            _pendingHostSquadSpawnYaw = normYaw;
+            _hasPendingHostSquadSpawn = true;
+
+            if (!IsSpawned || !IsServer)
+            {
+                return;
+            }
+
+            SquadSpawnPosition.Value = worldPos;
+            SquadSpawnYawDegrees.Value = normYaw;
+            HasValidSquadSpawn.Value = true;
+        }
+
+        public static Vector3 ComputeSquadFormationOffset(int squadSlotIndex, float yawDegrees)
+        {
+            int normalizedSlot = ((Math.Max(1, squadSlotIndex) - 1) % 3) + 1;
+            Quaternion yawRot = Quaternion.Euler(0f, yawDegrees, 0f);
+            Vector3 localOffset = normalizedSlot switch
+            {
+                1 => new Vector3(1.9f, 0f, -0.55f),
+                2 => new Vector3(-1.9f, 0f, -0.55f),
+                _ => new Vector3(0.0f, 0f, -2.05f)
+            };
+            return yawRot * localOffset;
+        }
+
+        public static Vector3 ComputeGroundedFormationSpawnPosition(
+            Vector3 hostSpawnPos,
+            float hostYawDegrees,
+            int squadSlotIndex,
+            Transform ignorePlayerRoot = null)
+        {
+            int baseSlot = ((Math.Max(1, squadSlotIndex) - 1) % 3) + 1;
+            Quaternion yawRot = Quaternion.Euler(0f, hostYawDegrees, 0f);
+            Vector3[] candidates = new Vector3[6];
+            candidates[0] = hostSpawnPos + ComputeSquadFormationOffset(baseSlot, hostYawDegrees);
+            candidates[1] = hostSpawnPos + ComputeSquadFormationOffset((baseSlot % 3) + 1, hostYawDegrees);
+            candidates[2] = hostSpawnPos + ComputeSquadFormationOffset(((baseSlot + 1) % 3) + 1, hostYawDegrees);
+            candidates[3] = hostSpawnPos + (yawRot * new Vector3(1.35f, 0f, -0.35f));
+            candidates[4] = hostSpawnPos + (yawRot * new Vector3(-1.35f, 0f, -0.35f));
+            candidates[5] = hostSpawnPos + (yawRot * new Vector3(0.0f, 0f, -1.45f));
+
+            RaycastHit[] rayHits = new RaycastHit[16];
+            Collider[] overlapHits = new Collider[12];
+            Terrain activeTerrain = Terrain.activeTerrain;
+            Vector3 bestFallback = hostSpawnPos;
+
+            for (int c = 0; c < candidates.Length; c++)
+            {
+                Vector3 candidate = candidates[c];
+                bool hasTerrainHeight = TrySampleTerrainHeight(activeTerrain, candidate, out float terrainY);
+                float groundY = hasTerrainHeight ? terrainY : hostSpawnPos.y;
+                bool foundRayGround = false;
+                float bestRayY = float.MinValue;
+
+                Vector3 rayOrigin = new Vector3(candidate.x, Math.Max(hostSpawnPos.y, groundY) + 6.0f, candidate.z);
+                int hitCount = Physics.RaycastNonAlloc(
+                    rayOrigin,
+                    Vector3.down,
+                    rayHits,
+                    24.0f,
+                    Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore);
+
+                for (int i = 0; i < hitCount; i++)
+                {
+                    Collider col = rayHits[i].collider;
+                    if (col == null) continue;
+                    if (ignorePlayerRoot != null && (col.transform == ignorePlayerRoot || col.transform.IsChildOf(ignorePlayerRoot)))
+                    {
+                        continue;
+                    }
+
+                    float hy = rayHits[i].point.y;
+                    if (hasTerrainHeight && hy < terrainY - 0.5f)
+                    {
+                        continue;
+                    }
+
+                    if (hy > hostSpawnPos.y + 3.2f)
+                    {
+                        continue;
+                    }
+
+                    if (hy > bestRayY)
+                    {
+                        bestRayY = hy;
+                        foundRayGround = true;
+                    }
+                }
+
+                if (foundRayGround)
+                {
+                    groundY = bestRayY;
+                }
+
+                Vector3 grounded = new Vector3(candidate.x, groundY + 0.08f, candidate.z);
+                if (c == 0)
+                {
+                    bestFallback = grounded;
+                }
+
+                // Check player capsule clearance (ignore terrain & self)
+                Vector3 p0 = grounded + (Vector3.up * 0.55f);
+                Vector3 p1 = grounded + (Vector3.up * 1.55f);
+                int overlaps = Physics.OverlapCapsuleNonAlloc(
+                    p0,
+                    p1,
+                    0.34f,
+                    overlapHits,
+                    Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore);
+
+                bool blocked = false;
+                for (int i = 0; i < overlaps; i++)
+                {
+                    Collider col = overlapHits[i];
+                    if (col == null) continue;
+                    if (col is TerrainCollider) continue;
+                    if (ignorePlayerRoot != null && (col.transform == ignorePlayerRoot || col.transform.IsChildOf(ignorePlayerRoot)))
+                    {
+                        continue;
+                    }
+
+                    // Floor colliders below foot clearance do not block standing space
+                    if (col.bounds.max.y <= grounded.y + 0.18f)
+                    {
+                        continue;
+                    }
+
+                    blocked = true;
+                    break;
+                }
+
+                if (!blocked)
+                {
+                    return grounded;
+                }
+            }
+
+            return bestFallback;
+        }
+
+        private static bool TrySampleTerrainHeight(Terrain terrain, Vector3 worldPos, out float heightY)
+        {
+            heightY = 0f;
+            if (terrain == null || terrain.terrainData == null)
+            {
+                return false;
+            }
+
+            Vector3 tPos = terrain.transform.position;
+            Vector3 tSize = terrain.terrainData.size;
+            if (worldPos.x < tPos.x || worldPos.x > tPos.x + tSize.x ||
+                worldPos.z < tPos.z || worldPos.z > tPos.z + tSize.z)
+            {
+                return false;
+            }
+
+            heightY = terrain.SampleHeight(worldPos) + tPos.y;
+            return true;
+        }
 
         public void SetRemoteSurvivorAvatarTemplate(GameObject template, RuntimeAnimatorController controller)
         {
             _remoteSurvivorAvatarTemplate = template;
             _remoteSurvivorAnimatorController = controller;
+        }
+
+        public void BindRuntimeReferences(RaidGameCoordinator coordinator, ThirdPersonCapsuleController localController)
+        {
+            if (coordinator != null) _coordinator = coordinator;
+            if (localController != null) _cachedLocalController = localController;
         }
 
         private void Awake()
@@ -457,14 +651,35 @@ namespace ZSE.Game.Runtime
             if (IsServer)
             {
                 SubscribeServerDisconnect();
+                if (_hasPendingHostSquadSpawn)
+                {
+                    SquadSpawnPosition.Value = _pendingHostSquadSpawnPos;
+                    SquadSpawnYawDegrees.Value = _pendingHostSquadSpawnYaw;
+                    HasValidSquadSpawn.Value = true;
+                }
+                else if (_coordinator != null && _coordinator.HasValidHostSquadSpawn)
+                {
+                    SquadSpawnPosition.Value = _coordinator.HostSquadSpawnPosition;
+                    SquadSpawnYawDegrees.Value = _coordinator.HostSquadSpawnYawDegrees;
+                    HasValidSquadSpawn.Value = true;
+                }
+
                 PushAuthoritativeState();
             }
             else
             {
                 _hasSentClientPose = false;
                 _hasJoinedRaidParticipant = false;
+                _clientHasAppliedSquadSpawn = false;
                 _clientPoseSendCooldown = 0f;
+                if (_cachedLocalController != null)
+                {
+                    // BUG-048: Lock local client movement & gravity until authoritative squad spawn arrives.
+                    _cachedLocalController.enabled = false;
+                }
+
                 SubmitLocalParticipantRegistrationIfNeeded();
+                TryApplyClientSquadSpawnIfReady();
                 ApplyClientVisualReplicas();
             }
         }
@@ -477,6 +692,7 @@ namespace ZSE.Game.Runtime
             _lastAppliedEntityRevision = -1;
             _hasSentClientPose = false;
             _hasJoinedRaidParticipant = false;
+            _clientHasAppliedSquadSpawn = false;
             ClearRemoteAvatars();
             base.OnNetworkDespawn();
         }
@@ -549,7 +765,11 @@ namespace ZSE.Game.Runtime
             else
             {
                 SubmitLocalParticipantRegistrationIfNeeded();
-                SubmitLocalClientPoseIfNeeded();
+                TryApplyClientSquadSpawnIfReady();
+                if (_clientHasAppliedSquadSpawn)
+                {
+                    SubmitLocalClientPoseIfNeeded();
+                }
                 ApplyClientVisualReplicas();
             }
         }
@@ -619,6 +839,13 @@ namespace ZSE.Game.Runtime
 
             int phase = (int)_coordinator.CurrentPhase;
             if (LoopPhase.Value != phase) LoopPhase.Value = phase;
+
+            if (!HasValidSquadSpawn.Value && _coordinator.HasValidHostSquadSpawn)
+            {
+                SquadSpawnPosition.Value = _coordinator.HostSquadSpawnPosition;
+                SquadSpawnYawDegrees.Value = _coordinator.HostSquadSpawnYawDegrees;
+                HasValidSquadSpawn.Value = true;
+            }
 
             int hp = _coordinator.CombatBridge != null && _coordinator.CombatBridge.CombatState != null
                 ? _coordinator.CombatBridge.CombatState.CurrentHp
@@ -861,9 +1088,31 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            Vector3 initialPos = _serverClientPoses.TryGetValue(senderId, out CoopPlayerPoseNetData pose) && pose.Occupied
-                ? pose.Position
-                : Vector3.zero;
+            int assignedSlot = ResolveServerClientSquadSlot(senderId);
+            Vector3 initialPos;
+            if (_serverClientPoses.TryGetValue(senderId, out CoopPlayerPoseNetData pose) && pose.Occupied)
+            {
+                initialPos = pose.Position;
+            }
+            else if (HasValidSquadSpawn.Value)
+            {
+                initialPos = ComputeGroundedFormationSpawnPosition(
+                    SquadSpawnPosition.Value,
+                    SquadSpawnYawDegrees.Value,
+                    assignedSlot);
+            }
+            else if (_coordinator.HasValidHostSquadSpawn)
+            {
+                initialPos = ComputeGroundedFormationSpawnPosition(
+                    _coordinator.HostSquadSpawnPosition,
+                    _coordinator.HostSquadSpawnYawDegrees,
+                    assignedSlot);
+            }
+            else
+            {
+                initialPos = Vector3.zero;
+            }
+
             _coordinator.RegisterOrUpdateClientParticipantOnHost(
                 senderId,
                 displayName,
@@ -875,6 +1124,122 @@ namespace ZSE.Game.Runtime
                 hasMelee,
                 hasFirearm,
                 initialPos);
+
+            if (HasValidSquadSpawn.Value)
+            {
+                TeleportClientToSquadSpawnClientRpc(
+                    SquadSpawnPosition.Value,
+                    SquadSpawnYawDegrees.Value,
+                    assignedSlot,
+                    RpcTarget.Single(senderId, RpcTargetUse.Temp));
+            }
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void TeleportClientToSquadSpawnClientRpc(
+            Vector3 hostSpawnPos,
+            float hostSpawnYawDegrees,
+            int squadSlotIndex,
+            RpcParams rpcParams = default)
+        {
+            if (IsServer)
+            {
+                return;
+            }
+
+            ApplyClientSquadSpawn(hostSpawnPos, hostSpawnYawDegrees, squadSlotIndex);
+        }
+
+        public bool TryApplyClientSquadSpawnIfReady()
+        {
+            if (IsServer)
+            {
+                return true;
+            }
+
+            if (_clientHasAppliedSquadSpawn)
+            {
+                return true;
+            }
+
+            if (!IsSpawned || !HasValidSquadSpawn.Value)
+            {
+                return false;
+            }
+
+            int slotIndex = ResolveLocalClientSquadSlot();
+            ApplyClientSquadSpawn(SquadSpawnPosition.Value, SquadSpawnYawDegrees.Value, slotIndex);
+            return _clientHasAppliedSquadSpawn;
+        }
+
+        private void ApplyClientSquadSpawn(Vector3 hostSpawnPos, float hostSpawnYawDegrees, int squadSlotIndex)
+        {
+            if (IsServer || _clientHasAppliedSquadSpawn)
+            {
+                return;
+            }
+
+            if (_cachedLocalController == null)
+            {
+                _cachedLocalController = FindAnyObjectByType<ThirdPersonCapsuleController>();
+            }
+
+            if (_cachedLocalController == null)
+            {
+                return;
+            }
+
+            Vector3 groundedPos = ComputeGroundedFormationSpawnPosition(
+                hostSpawnPos,
+                hostSpawnYawDegrees,
+                squadSlotIndex,
+                _cachedLocalController.transform);
+            Quaternion spawnRot = Quaternion.Euler(0f, Mathf.Repeat(hostSpawnYawDegrees, 360f), 0f);
+            _cachedLocalController.TeleportTo(groundedPos, spawnRot);
+            _clientHasAppliedSquadSpawn = true;
+            _hasSentClientPose = false;
+            _clientPoseSendCooldown = 0f;
+
+            _coordinator?.OnClientSquadSpawnApplied(groundedPos, hostSpawnYawDegrees);
+        }
+
+        private int ResolveServerClientSquadSlot(ulong clientId)
+        {
+            CoopRaidParticipantSystem pSys = _coordinator != null ? _coordinator.ParticipantSystem : null;
+            ulong hostId = NetworkManager != null ? NetworkManager.LocalClientId : 0UL;
+            if (pSys != null)
+            {
+                int slot = 1;
+                for (int i = 0; i < pSys.Participants.Count; i++)
+                {
+                    CoopRaidParticipantState p = pSys.Participants[i];
+                    if (p == null || p.ClientId == hostId) continue;
+                    if (p.ClientId == clientId)
+                    {
+                        return Math.Clamp(slot, 1, 3);
+                    }
+
+                    slot++;
+                }
+
+                return Math.Clamp(slot, 1, 3);
+            }
+
+            return clientId > 0UL ? 1 + (int)((clientId - 1UL) % 3UL) : 1;
+        }
+
+        private int ResolveLocalClientSquadSlot()
+        {
+            ulong localId = NetworkManager != null ? NetworkManager.LocalClientId : 1UL;
+            if (SquadPose1.Value.Occupied && SquadPose1.Value.ClientId == localId) return 1;
+            if (SquadPose2.Value.Occupied && SquadPose2.Value.ClientId == localId) return 2;
+            if (SquadPose3.Value.Occupied && SquadPose3.Value.ClientId == localId) return 3;
+
+            if (ParticipantSnapshot1.Value.Occupied && ParticipantSnapshot1.Value.ClientId == localId) return 1;
+            if (ParticipantSnapshot2.Value.Occupied && ParticipantSnapshot2.Value.ClientId == localId) return 2;
+            if (ParticipantSnapshot3.Value.Occupied && ParticipantSnapshot3.Value.ClientId == localId) return 3;
+
+            return localId > 0UL ? 1 + (int)((localId - 1UL) % 3UL) : 1;
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -1262,6 +1627,11 @@ namespace ZSE.Game.Runtime
 
         private void SubmitLocalClientPoseIfNeeded()
         {
+            if (!_clientHasAppliedSquadSpawn || !HasValidSquadSpawn.Value)
+            {
+                return;
+            }
+
             _clientPoseSendCooldown -= Time.deltaTime;
             if (_clientPoseSendCooldown > 0f && _hasSentClientPose)
             {

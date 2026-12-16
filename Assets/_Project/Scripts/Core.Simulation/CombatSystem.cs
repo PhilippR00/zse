@@ -716,6 +716,54 @@ namespace ZSE.Core.Simulation
             }
         }
 
+        /// <summary>
+        /// Mirrors a Host-authoritative Co-op participant snapshot onto a connected Client's local
+        /// combat state strictly for HUD and first-person viewmodel presentation (BUG-048).
+        /// Does not run host combat/damage/reload simulation rules.
+        /// </summary>
+        public bool ApplyReplicatedParticipantSnapshot(
+            int currentHp,
+            int maxHp,
+            float legStamina,
+            float armStamina,
+            int ammoInMag,
+            int ammoReserve,
+            ActiveWeaponSlot targetSlot)
+        {
+            EffectiveMaxHp = Math.Clamp(maxHp, 1, Config.PlayerMaxHp);
+            CurrentHp = Math.Clamp(currentHp, 0, EffectiveMaxHp);
+            CurrentMoveStamina = SimMath.ClampFinite(legStamina, 0f, EffectiveMaxMoveStamina, CurrentMoveStamina);
+            CurrentCombatStamina = SimMath.ClampFinite(armStamina, 0f, EffectiveMaxCombatStamina, CurrentCombatStamina);
+            AmmoInMagazine = Math.Max(0, ammoInMag);
+            AmmoInReserve = Math.Max(0, ammoReserve);
+
+            ActiveWeaponSlot resolvedSlot;
+            if (targetSlot == ActiveWeaponSlot.Firearm && HasFirearm)
+            {
+                resolvedSlot = ActiveWeaponSlot.Firearm;
+            }
+            else if (targetSlot == ActiveWeaponSlot.Melee && HasMeleeWeapon)
+            {
+                resolvedSlot = ActiveWeaponSlot.Melee;
+            }
+            else if (HasMeleeWeapon)
+            {
+                resolvedSlot = ActiveWeaponSlot.Melee;
+            }
+            else if (HasFirearm)
+            {
+                resolvedSlot = ActiveWeaponSlot.Firearm;
+            }
+            else
+            {
+                resolvedSlot = ActiveWeaponSlot.Unarmed;
+            }
+
+            bool slotChanged = ActiveSlot != resolvedSlot;
+            ActiveSlot = resolvedSlot;
+            return slotChanged;
+        }
+
         public int ApplyDamage(int amount, bool applyArmorMitigation = false)
         {
             if (IsDead || amount <= 0)
