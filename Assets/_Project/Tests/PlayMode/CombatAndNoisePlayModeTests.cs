@@ -47,13 +47,16 @@ namespace ZSE.Tests.PlayMode
             Assert.That(coordinator.CurrentPhase, Is.EqualTo(GameLoopPhase.InRaid));
             Assert.That(raidHud.IsHudVisible, Is.True);
 
-            // 1) Test movement with simulated sprint input (time-based so framerate-independent)
+            // 1) Test movement with simulated sprint input (sim-time + min-frame guarded so slow frames never flake)
             Vector3 startPos = player.transform.position;
             player.SetSimulatedInput(new Vector2(0f, 1f), sprint: true);
-            float moveDeadline = Time.realtimeSinceStartup + 0.18f;
-            while (Time.realtimeSinceStartup < moveDeadline)
+            float simElapsed = 0f;
+            int simFrames = 0;
+            while ((simElapsed < 0.22f || simFrames < 5) && simFrames < 120)
             {
                 yield return null;
+                simElapsed += Time.deltaTime;
+                simFrames++;
             }
 
             player.ClearSimulatedInput();

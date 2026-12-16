@@ -75,6 +75,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(UnityEngine.Object.FindAnyObjectByType<HubBunkerUiController>(), Is.Not.Null, "HubBunkerUiController missing.");
             Assert.That(UnityEngine.Object.FindAnyObjectByType<HubBunkerSceneController>(), Is.Not.Null, "HubBunkerSceneController missing.");
             Assert.That(ZseGameApp.Instance, Is.Not.Null, "ZseGameApp singleton missing.");
+            ZseGameApp.Instance.ConfigureIsolatedSaveStore(_tempSaveRoot, reloadCatalog: true);
 
             // 2b. Rigged Unity-Humanoid Survivor L0..L4 & Loadout Weapon Attachment Verification
             SurvivorAppearanceRig survivorRig = survivorHero.GetComponent<SurvivorAppearanceRig>();

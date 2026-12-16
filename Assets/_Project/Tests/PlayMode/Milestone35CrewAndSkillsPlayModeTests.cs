@@ -220,11 +220,35 @@ namespace ZSE.Tests.PlayMode
     [TestFixture]
     public sealed class Milestone35EndToEndProgressionPlayModeTests
     {
+        private string _tempRoot;
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            ZseGameApp.DestroySingletonForTests();
+            yield return PlayModeSceneTestHelper.ShutdownNetworkManagers();
+
+            if (!string.IsNullOrEmpty(_tempRoot) && Directory.Exists(_tempRoot))
+            {
+                try
+                {
+                    Directory.Delete(_tempRoot, recursive: true);
+                }
+                catch (IOException)
+                {
+                    // Ignore transient OS temp lock
+                }
+            }
+
+            _tempRoot = null;
+        }
+
         [UnityTest]
         public IEnumerator HubBunkerToRaid_MigratesV3SaveToV4_AppliesCrewAndSkillModifiersLiveInHubAndRaid_AndConsumesPostRaidRations()
         {
             ZseGameApp.DestroySingletonForTests();
-            string tempRoot = Path.Combine(Path.GetTempPath(), "zse_m35_e2e_" + Guid.NewGuid().ToString("N"));
+            _tempRoot = Path.Combine(Path.GetTempPath(), "zse_m35_e2e_" + Guid.NewGuid().ToString("N"));
+            string tempRoot = _tempRoot;
             Directory.CreateDirectory(tempRoot);
 
             try

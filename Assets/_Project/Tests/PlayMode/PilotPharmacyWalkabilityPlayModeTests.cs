@@ -12,6 +12,13 @@ namespace ZSE.Tests.PlayMode
 {
     public sealed class PilotPharmacyWalkabilityPlayModeTests
     {
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            ZseGameApp.DestroySingletonForTests();
+            yield return PlayModeSceneTestHelper.ShutdownNetworkManagers();
+        }
+
         [UnityTest]
         public IEnumerator CompiledPharmacy_NavMeshReachesBothEntrancesAllRoomsAndUpperFloor()
         {

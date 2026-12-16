@@ -388,6 +388,8 @@ namespace ZSE.Tests.PlayMode
             yield return null;
             AssertSceneHasEconomyAndSurvivalLoot("Map01_Lindenstrasse");
 
+            yield return PlayModeSceneTestHelper.ShutdownNetworkManagers();
+
             AsyncOperation loadMap02 = SceneManager.LoadSceneAsync("Map02_Altstadt", LoadSceneMode.Single);
             while (!loadMap02.isDone) yield return null;
             yield return null;

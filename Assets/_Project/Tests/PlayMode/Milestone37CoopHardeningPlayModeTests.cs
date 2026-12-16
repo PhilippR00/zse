@@ -1,4 +1,6 @@
+using System;
 using System.Collections;
+using System.IO;
 using NUnit.Framework;
 using Unity.Netcode;
 using UnityEngine;
@@ -21,6 +23,7 @@ namespace ZSE.Tests.PlayMode
     {
         private const string HubScenePath = "Assets/_Project/Scenes/Hub_Bunker.unity";
         private const string Map01ScenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
+        private string _tempSaveRoot;
 
         [UnityTearDown]
         public IEnumerator TearDown()
@@ -32,15 +35,35 @@ namespace ZSE.Tests.PlayMode
 
             ZseGameApp.DestroySingletonForTests();
             yield return PlayModeSceneTestHelper.ShutdownNetworkManagers();
+
+            if (!string.IsNullOrEmpty(_tempSaveRoot) && Directory.Exists(_tempSaveRoot))
+            {
+                try
+                {
+                    Directory.Delete(_tempSaveRoot, recursive: true);
+                }
+                catch (IOException)
+                {
+                    // Ignore transient OS temp folder lock
+                }
+            }
+
+            _tempSaveRoot = null;
         }
 
         [UnityTest]
         public IEnumerator CoopSessionController_StartsHostsReplicatesLobby_AndStopsCleanlyWithoutPortLeak()
         {
+            _tempSaveRoot = Path.Combine(Path.GetTempPath(), "zse_m37_coop_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_tempSaveRoot);
+
             yield return LoadSceneAsync(HubScenePath, "Hub_Bunker");
 
-            ZseGameApp app = ZseGameApp.Instance ?? Object.FindAnyObjectByType<ZseGameApp>();
+            ZseGameApp app = ZseGameApp.Instance ?? UnityEngine.Object.FindAnyObjectByType<ZseGameApp>();
             Assert.That(app, Is.Not.Null);
+            app.ConfigureIsolatedSaveStore(_tempSaveRoot, reloadCatalog: true);
+            app.CreateProfile("COOP_TEST_HOST");
+            yield return null;
             CoopSessionController coop = app.EnsureCoopSession();
             Assert.That(coop, Is.Not.Null);
             Assert.That(coop.IsNgoListening, Is.False, "NGO must stay idle before hosting (DisableAutomaticBootstrap).");
@@ -70,7 +93,12 @@ namespace ZSE.Tests.PlayMode
 
             // Stop session -> clean socket shutdown & restart on same port succeeds!
             Assert.That(coop.StopCoopSession().Succeeded, Is.True);
-            yield return null;
+            float shutdownDeadline = Time.realtimeSinceStartup + 2.0f;
+            while (coop.IsNgoListening && Time.realtimeSinceStartup < shutdownDeadline)
+            {
+                yield return null;
+            }
+
             yield return null;
             Assert.That(coop.IsNgoListening, Is.False);
             Assert.That(coop.LobbyState.Role, Is.EqualTo(CoopSessionRole.Solo));
@@ -86,14 +114,14 @@ namespace ZSE.Tests.PlayMode
         {
             yield return LoadSceneAsync(Map01ScenePath, "Map01_Lindenstrasse");
 
-            RaidGameCoordinator coordinator = Object.FindAnyObjectByType<RaidGameCoordinator>();
-            RaidAuthorityNetworkState netState = Object.FindAnyObjectByType<RaidAuthorityNetworkState>();
+            RaidGameCoordinator coordinator = UnityEngine.Object.FindAnyObjectByType<RaidGameCoordinator>();
+            RaidAuthorityNetworkState netState = UnityEngine.Object.FindAnyObjectByType<RaidAuthorityNetworkState>();
             Assert.That(coordinator, Is.Not.Null);
             Assert.That(netState, Is.Not.Null);
             Assert.That(netState.RemoteSurvivorAvatarTemplate, Is.Not.Null, "Map01 RaidAuthorityNetworkState must reference Char_Survivor_Hub.");
 
             // Start NGO Host on isolated test port
-            NetworkManager nm = NetworkManager.Singleton ?? Object.FindAnyObjectByType<NetworkManager>();
+            NetworkManager nm = NetworkManager.Singleton ?? UnityEngine.Object.FindAnyObjectByType<NetworkManager>();
             if (nm == null)
             {
                 var nmGo = new GameObject("TestHostNm");

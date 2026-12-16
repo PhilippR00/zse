@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -65,12 +66,19 @@ namespace ZSE.Tests.Headless
             Assert.That(infectedEmergency.ExtractedInfectedCount + infectedEmergency.DiedCombatCount + infectedEmergency.DiedZombifiedCount, Is.EqualTo(250));
 
             string reportMarkdown = Sprint1BalanceSimulator.FormatMarkdownReport(summaries, totalRuns, sw.Elapsed.TotalMilliseconds);
-            string docsDir = Path.Combine(repoRoot, "Docs");
-            Directory.CreateDirectory(docsDir);
-            string reportPath = Path.Combine(docsDir, "sprint1-simulation-report.md");
+            bool writeTrackedDoc = string.Equals(
+                Environment.GetEnvironmentVariable("ZSE_WRITE_BALANCE_REPORT"),
+                "1",
+                StringComparison.Ordinal);
+            string reportDir = writeTrackedDoc
+                ? Path.Combine(repoRoot, "Docs")
+                : Path.Combine(Path.GetTempPath(), "zse_test_reports");
+            Directory.CreateDirectory(reportDir);
+            string reportPath = Path.Combine(reportDir, "sprint1-simulation-report.md");
             File.WriteAllText(reportPath, reportMarkdown);
 
             Assert.That(File.Exists(reportPath), Is.True);
+            Assert.That(reportMarkdown, Does.Contain("1000"));
             TestContext.Out.WriteLine(reportMarkdown);
         }
     }

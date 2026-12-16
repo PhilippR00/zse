@@ -8,10 +8,11 @@ namespace ZSE.Tests.Headless
     [TestFixture]
     public sealed class Sprint1ConfigFileTests
     {
+        // Strictly case-sensitive to match UnityEngine.JsonUtility runtime deserialization.
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
         {
             IncludeFields = true,
-            PropertyNameCaseInsensitive = true
+            PropertyNameCaseInsensitive = false
         };
 
         private static string GetDataPath(string fileName)
@@ -234,6 +235,44 @@ namespace ZSE.Tests.Headless
             Assert.That(config.GetSkillsByDiscipline(SkillDiscipline.StealthAndSurvival).Count, Is.EqualTo(3));
             Assert.That(config.GetSkillsByDiscipline(SkillDiscipline.CombatAndWeapons).Count, Is.EqualTo(3));
             Assert.That(config.GetSkillsByDiscipline(SkillDiscipline.ScavengingAndTech).Count, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void AtmosphereJson_DeserializesCaseSensitivelyAndValidates()
+        {
+            string path = GetDataPath("atmosphere.json");
+            Assert.That(File.Exists(path), Is.True, $"Missing config file at {path}");
+
+            string json = File.ReadAllText(path);
+            var data = JsonSerializer.Deserialize<AtmosphereConfigData>(json, JsonOptions);
+            Assert.That(data, Is.Not.Null);
+
+            var config = AtmosphereConfig.FromData(data);
+            Assert.That(config.DefaultTimeOfDay, Is.EqualTo(RaidTimeOfDayPreset.LateAutumnDay));
+            Assert.That(config.FlashlightDrainPerSecond, Is.EqualTo(0.45f).Within(0.001f));
+            Assert.That(config.FlashlightStartsOnAtNight, Is.True);
+            Assert.That(config.FlashlightStartsOnAtDay, Is.False);
+            Assert.That(config.NightSightMultiplierFlashlightOff, Is.EqualTo(0.58f).Within(0.001f));
+            Assert.That(config.NightSightMultiplierFlashlightOn, Is.EqualTo(1.15f).Within(0.001f));
+            Assert.That(config.DaySightMultiplier, Is.EqualTo(1.0f).Within(0.001f));
+        }
+
+        [Test]
+        public void SectorsJson_DeserializesAndValidates()
+        {
+            string path = GetDataPath("sectors.json");
+            Assert.That(File.Exists(path), Is.True, $"Missing config file at {path}");
+
+            string json = File.ReadAllText(path);
+            bool ok = SectorCatalogConfig.TryFromJson(json, out SectorCatalogConfig catalog, out string error);
+            Assert.That(ok, Is.True, $"sectors.json parse failed: {error}");
+            Assert.That(catalog, Is.Not.Null);
+            Assert.That(catalog.Sectors.Count, Is.EqualTo(6));
+            Assert.That(catalog.FindById("sector_01_lindenstrasse"), Is.Not.Null);
+            Assert.That(catalog.FindById("sector_01_lindenstrasse").IsPlayableInBuild, Is.True);
+            Assert.That(catalog.FindById("sector_02_altstadt"), Is.Not.Null);
+            Assert.That(catalog.FindById("sector_02_altstadt").IsPlayableInBuild, Is.True);
+            Assert.That(catalog.FindById("sector_04_klinik").TravelMode, Is.EqualTo(SectorTravelMode.Vehicle));
         }
     }
 }
