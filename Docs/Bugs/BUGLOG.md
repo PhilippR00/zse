@@ -91,6 +91,8 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 | **BUG-046** | P1 | Gameplay / World-Loot & Drop | Aus dem Inventar gedroppte Gegenstände (`ABLEGEN / DROPPEN`) werden spurlos gelöscht statt als wieder aufhebbares Welt-Objekt / Loot-Behältnis im Raid zu spawnen | `behoben` | `1d09290` | `2026-12-16_32` → `Pass4_Verify/03` |
 | **BUG-047** | P2 | Build / App-Icon (Windows `.exe`) | Desktop-Verknüpfung / Windows-`.exe`-Icon (`zse.exe`) wirkt bei 48×48 / 32×32 px extrem unscharf und verwaschen | `behoben` | `d0327d7` | `2026-12-16_34` → `Pass4_Verify/04`, `04b` |
 | **BUG-048** | P0 | Co-op / Spawn & Client-Start | Co-op-Client spawnt beim Raid-Start außerhalb/unterhalb der Map bei `(0,0,0)` im Nichts statt gemeinsam neben dem Host (+ `RAID-ZEIT: 00:00` & fehlende Client-Loadout-/Kamera-Init) | `behoben` | `3f52c96` | `2026-12-16_35` + NGO-2-Peer-PlayMode |
+| **BUG-049** | P1 | Feature / UI-Optionsfenster | Neues Optionsfenster (Hauptmenü, Hub & optional Raid-`[Esc]`): Kategorie **Grafik** (Vollbild ↔ Fenstermodus, persistent gespeichert) + Kategorie **Audio** (Tab/Button bereits angelegt, vorerst unbelegt) | `offen` | — | — |
+| **BUG-050** | P1 | Feature / Build, Installer & Updater | Windows-Installer & Auto-Updater für ZSE, um das Spiel einfach zu installieren und direkt aus Git (GitHub Releases / Git-Distributions-Repo) aktuell zu halten | `offen` | — | — |
 
 ---
 
@@ -536,6 +538,48 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
   - `WorldCompilerEditor.cs` + Szenen-Sicherheitsnetz: `PlayerRig` steht in `Map01_Lindenstrasse.unity` `(54, 9.3, 296)` und `Map02_Altstadt.unity` `(310, 8.1, 62)` jetzt direkt am Sektor-Spawnpunkt statt bei `(0,0,0)`.
   - `RaidGameCoordinator.HudAndLifecycle.cs` (`RefreshClientRaidHudFromNetwork`): Übergibt jetzt `netAuth.RaidRemainingSeconds.Value` + Client-`snap` (HP, Bein-/Arm-Stamina, Magazin/Reserve, aktive Waffe) per `ApplyCombatState` ans Client-HUD (`RAID-ZEIT: 00:00` behoben).
   - Abgesichert durch `Pass4Bug048CoopSpawnPlayModeTests` (2-Peer NGO Host+Client: Client spawnt ≤ `3,5 m` neben Host über Terrain, nicht bei `(0,0,0)`, und `RaidHud.CurrentRaidTimerText != "00:00"`).
+
+---
+
+### BUG-049 · Feature: Optionsfenster mit Grafik (Vollbild / Fenstermodus) & Audio-Platzhalter
+- **Status:** `offen` · **Priorität:** `P1 (Hoch · Feature / UX)` · **Gemeldet:** 2026-12-16 (Playtest-Feedback Philipp)
+- **Screenshots:** — *(Feature-Wunsch)*
+- **Beobachtung / Anforderung (Philipp):** Es fehlt bislang ein Optionsfenster für Grundeinstellungen. Vorerst sollen zwei Kategorien angelegt werden:
+  1. **Grafik:** Umschaltung zwischen **Vollbild** und **Fenstermodus** (persistent gespeichert und beim Spielstart automatisch wiederhergestellt).
+  2. **Audio:** Eigenen Tab-/Navigations-Button bereits mit anlegen, aber vorerst noch unbelegt lassen (sauberer Platzhalter-Hinweis).
+- **Bereits geprüfter Code-Bestand (read-only):**
+  1. **Kein Options-Button & kein Modal in der Hub-UI (`Assets/_Project/UI/Hub/HubBunkerScreen.uxml`, Z. 43–50 & Z. 68–100; `HubBunkerUiController.cs`):** Weder im Hauptmenü (`menu-footer`) noch in der persistenten Hub-Topbar (`hub-top-bar`) existiert ein Einstiegspunkt für Einstellungen.
+  2. **Kein In-Raid-Pause-/Options-Aufruf (`Assets/_Project/Scripts/Game.Runtime/RaidGameCoordinator.ActionsAndLoot.cs`, Z. 878–897 Host & Z. 1793–1812 Client):** `[Esc]` schließt aktuell ausschließlich das geöffnete In-Raid-Inventar (`_inventoryOverlay.IsOpen`); bei geschlossenem Inventar passiert bei `[Esc]` nichts.
+  3. **Kein profilübergreifender Settings-Store (`Assets/_Project/Scripts/Game.Runtime/ZseGameApp.cs`, Z. 132–155; `ProfileSaveStore.cs`, Z. 16–40):** Es werden nur Überlebenden-Profile (`ZSE_Profiles/catalog.json`) gespeichert — es gibt noch keinen zentralen `GameSettingsStore` (z. B. `ZSE_Settings/settings.json`), sodass Anzeige-Einstellungen beim Neustart verloren gehen würden.
+  4. **Fenstermodus in PlayerSettings eingeschränkt (`ProjectSettings/ProjectSettings.asset`, Z. 45–46, 114, 125–126):** Steht derzeit auf `fullscreenMode: 1` (`FullScreenWindow`), `defaultScreenWidth: 1024`, `defaultScreenHeight: 768` und **`resizableWindow: 0`** — im Fenstermodus lässt sich das Fenster so nicht skalieren und startet im 4:3-Format.
+- **Geplanter Umsetzungs-Ansatz (noch nicht umgesetzt):**
+  - **`Core.Simulation` (`GameSettingsState`):** Reines, serialisierbares C#-Datenmodell (z. B. `DisplayMode`: `Fullscreen` [Standard `FullScreenWindow`] vs. `Windowed`, `WindowWidth`/`WindowHeight` mit 16:9-Default `1280×720`, vorbereitete `Audio`-Sektion für spätere Lautstärke-Regler) inkl. JSON-Serializer & defensivem Fallback.
+  - **`Game.Runtime` (`GameSettingsStore` & `DisplaySettingsApplier`):** Atomares Laden/Speichern unter `Application.persistentDataPath/ZSE_Settings/settings.json` (analog `ProfileSaveStore`, profilübergreifend). Beim App-Start (`ZseGameApp.InitializeIfNeeded()`) automatisch anwenden; beim Wechsel auf `Fullscreen` native Monitorauflösung (`Display.main.systemWidth × systemHeight`, `FullScreenMode.FullScreenWindow`), bei `Windowed` saubere 16:9-Fensterauflösung (geclamped an die Desktop-Größe) setzen. In `ProjectSettings/ProjectSettings.asset` zusätzlich `resizableWindow: 1` und 16:9-Default (`1280×720`) setzen.
+  - **UI Toolkit (`Assets/_Project/UI/Shared/OptionsModal.uxml/.uss` + `OptionsModalController.cs`):** Wiederverwendbares Modal im Bunker-Stil (dunkles Glaspanel, Amber-Akzente) mit linker Kategorie-Leiste:
+    - **`GRAFIK` (aktiv):** Umschalter `VOLLBILD` / `FENSTERMODUS` mit direkter Vorschau/Anwendung + Übernehmen/Schließen (`[Esc]`).
+    - **`AUDIO` (angelegt, noch unbelegt):** Klickbarer Kategorie-Button, zeigt sauberen Hinweis (*„Audio-Einstellungen (Master, Effekte, Umgebung) folgen in einem kommenden Update.“*) ohne tote/fehlerhafte Controls.
+  - **Zugangspunkte:** `OPTIONEN`-Button im Hauptmenü (`main-menu-panel`) und in der Hub-Topbar (`flex-shrink: 0`, Layout-sicher bei 16:9 & Ultrawide); zusätzlich im Raid bei `[Esc]` (wenn Inventar zu) kleines Overlay mit `WEITERSPIELEN` / `OPTIONEN` (gibt Cursor frei & blockiert Kamera-Input, setzt aber im Co-op niemals `Time.timeScale = 0`).
+  - **Test-/Audit-Idee:** Headless-Unit-Tests (`dotnet test`) für `GameSettingsState`-Serialisierung & Clamp-Regeln + UITK-PlayMode-Test (`OptionsModalUiTests`: Öffnen aus Hauptmenü & Hub, Vollbild ↔ Fenstermodus inkl. JSON-Persistenz-Roundtrip, Klick auf `AUDIO`-Tab ohne Errors/Warnings, Hub-Header-Overlap-Check).
+
+---
+
+### BUG-050 · Feature: Windows-Installer & Git-basierter Auto-Updater für ZSE
+- **Status:** `offen` · **Priorität:** `P1 (Hoch · Build & Distribution)` · **Gemeldet:** 2026-12-16 (Playtest-Feedback Philipp)
+- **Screenshots:** — *(Feature-Wunsch)*
+- **Beobachtung / Anforderung (Philipp):** ZSE soll nicht mehr manuell als ~250-MB-ZIP verteilt werden (`Builds/ZSE_CoopTest_2026-12-16.zip`), sondern über einen eigenen **Installer** installiert und direkt **aus Git geupdatet** (aktuell gehalten) werden können — ideal für schnelles Ausrollen auf Philipps PC und bei Co-op-Freunden.
+- **Bereits geprüfter Repo- & Build-Bestand (read-only):**
+  1. **Kein Git-Remote konfiguriert:** `git -C C:\Atlas\code\zse remote -v` ist aktuell **leer** (nur lokaler Branch `main`). Für Online-Updates über Git/GitHub muss ein Ziel-Remote (GitHub-Repo für Releases oder separates schlankes Binary-Distributions-Repo) fest verdrahtet/konfigurierbar sein.
+  2. **Aktuelle Build-Struktur (`C:\Atlas\code\zse\Builds\`):** Standalone-Windows-x64-Output (`zse.exe`, `zse_Data/`, `MonoBleedingEdge/`, `D3D12/`, `UnityPlayer.dll`, `steam_appid.txt`; Gesamt-ZIP `~248 MB`). `Builds/` ist im Source-Repo über `.gitignore` ausgeschlossen (Quell-Repo enthält Roh-Assets/Unity-Projekt, nicht die kompilierten Binaries).
+  3. **Bestehende Build-Bausteine:** `Assets/_Project/Scripts/Editor/SteamBuildPostProcessor.cs` synchronisiert nach jedem Build automatisch `steam_appid.txt` aus `Assets/_Project/Data/coop_raid.json` und prüft `steam_api64.dll`; `ProjectSettings/ProjectSettings.asset` (Z. 162) führt `bundleVersion: 0.1.0`; `Docs/Art/Logo/ZSE_DesktopIcon.ico` liegt seit `BUG-047` scharf (7 Größen `16..256`) bereit. Auf dem Entwickler-PC sind `dotnet`, `git` und `python` installiert (`gh`, `iscc`/Inno Setup und `makensis`/NSIS derzeit nicht installiert).
+- **Geplanter Umsetzungs-Ansatz (noch nicht umgesetzt):**
+  - **Architektur-Vorabklärung mit Philipp vor Implementierung (1 Frage):** Ziel-Git-URL (GitHub-Repo privat oder öffentlich?) und bevorzugter Sync-Kanal:
+    - **Option A (Empfohlen · GitHub Releases + schlanker C#/.NET-Launcher & Installer):**
+      - Kleines .NET-8-Projekt unter `Tools/Launcher/` (`ZSE_Setup.exe` / `ZSE_Launcher.exe`, mit `ZSE_DesktopIcon.ico`):
+        1. **Installer-Modus:** Installiert nach `%LOCALAPPDATA%\ZSE\` (keine Admin-Rechte nötig), legt Desktop- & Startmenü-Verknüpfung (auf den Launcher) sowie Windows-Uninstall-Eintrag an und lädt das neueste Release.
+        2. **Updater-/Launcher-Modus:** Prüft beim Start die Remote-Version (GitHub Releases API `latest` + `release_manifest.json` mit Version & SHA-256-Hashes; optional Token-Support für private Repos), zeigt Fortschrittsbalken, lädt nur bei neuerer Version herunter, verifiziert SHA-256, tauscht das `Game/`-Verzeichnis atomar aus (**Savegames in `%USERPROFILE%\AppData\LocalLow\...\ZSE_Profiles` & `ZSE_Settings` bleiben unangetastet!**) und startet anschließend `zse.exe` (mit Offline-Start-Fallback).
+      - **1-Klick-Release-Skript (`Tools/Release/publish_release.ps1`):** Erhöht optional `bundleVersion`, baut Windows x64 über Unity CLI, prüft `steam_appid.txt`/`steam_api64.dll`, erstellt `release_manifest.json` + ZIP/Chunk-Paket und pusht den Git-Tag / das GitHub-Release.
+    - **Option B (Direktes Git-Binary-Repo via `git fetch --depth 1`):** Separates schlankes Build-Repo (nur fertiger `Builds/`-Stand), aus dem der Launcher/Installer per Git-Sync (`git clone --depth 1` / `git fetch --depth 1` + `git reset --hard`) aktualisiert — sinnvoll falls ohne GitHub-Releases direkt per Git-SSH/HTTPS gepullt werden soll (setzt allerdings Git-Client oder PortableGit auf Ziel-PCs voraus).
+  - **Test-/Audit-Idee:** Automatisierte .NET-Tests (`Tools/Launcher.Tests`) für Versionsvergleich (SemVer), `release_manifest.json`-Parsing, SHA-256-Integritätsprüfung, atomaren Update-Swap mit Rollback bei korruptem Download sowie Offline-Fallback gegen einen lokalen Mock-HTTP-/Bare-Git-Endpunkt; anschließender Dry-Run einer kompletten Neuinstallation + Update `0.1.0 → 0.1.1` in einem Temp-Ordner.
 
 ---
 
