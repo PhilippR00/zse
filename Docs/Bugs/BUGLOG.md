@@ -74,6 +74,16 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 | **BUG-029** | P1 | Gegner / NavMesh / Innenräume | Zombie spawnt/steht oben auf einem Bett (`Prop_DoubleBed_V3`) und sitzt dort ohne Weg zum Boden fest | `fix implementiert (M4.3-Verifikation ausstehend)` | — | `2026-12-16_15` |
 | **BUG-030** | P1 | Hub-UI / Layout (UITK) | Header im `CRAFTING`-Tab wird vertikal gequetscht (`CRAFTING-REZEPTE` schneidet Trennlinie, Status-Pills unten abgeschnitten) | `offen` | — | `2026-12-16_16` |
 | **BUG-031** | P1 | Gebäude / Architektur | Balkone am 3-stöckigen Mehrfamilienhaus (`Env_Suburb_MultiFamily_3F`) haben keine Balkontüren; Seitengeländer schneiden mitten in die Fenster | `offen` | — | `2026-12-16_17` |
+| **BUG-032** | P1 | In-Raid UI / Inventar (UITK) | Rucksack-Grid (6×5) bricht links/rechts aus dem Panel aus und überlappt Secure Container; Header-Text & `TRAGEGEWICHT`-Wert kollidieren/überlaufen | `offen` | — | `2026-12-16_18` |
+| **BUG-033** | P1 | Hub 2.0 / 3D-Kartentisch | 3D-Taktik-Kartentisch in die falsche Richtung gekippt (Beine stechen durch Platte, Frontleiste schwebt lose), Karte & Pins verdreht/gespiegelt und versetzt | `offen` | — | `2026-12-16_19` |
+| **BUG-034** | P2 | Hub 2.0 / Materialien & Props | Radio & weitere Hub-Hero-Objekte mischen generierte Frontplatten mit fremden/unpassenden Korpus-Materialien (Putz/Stahltür); zudem Radio-Knopf schwebend & Nadel übergroß — eigene Nano-Banana-Materialien je Objektfamilie nötig | `offen` | — | `2026-12-16_20` |
+| **BUG-035** | P1 | Hub 2.0 / Werkbank, Lampe & Tische | Waffe balanciert/steckt unnatürlich hochkant auf der Werkbank-Matte; Werkbank-Lampe am Gelenk auseinandergebrochen & massiver Kegel mit Kachel-Stahltextur; Werkbank & alle Hub-Tische brauchen neues Bau- & Nano-Banana-Materialkonzept | `offen` | — | `2026-12-16_21`, `2026-12-16_22` |
+| **BUG-036** | P2 | Hub 2.0 / CO-OP-Kamera & UI | CO-OP-Kamera näher & sauberer auf die 4 Luftschleusen-Lampen über der Bunkertür zoomen (ohne dass UI-Banner die Lampen anschneidet) + für jeden gejointen Spieler transparentes Namensfeld direkt über seiner Lampe einblenden | `offen` | — | `2026-12-16_23` |
+| **BUG-037** | P1 | Hub 2.0 / Raum-Kollision & Materialien | Aktenschrank (`DossierProp_FilingCabinet`) und stehende Dossier-Pinnwand (`DossierFrame`) stecken tief ineinander; gesamter Bunker-Raum braucht Zero-Interpenetration-Audit + eigene Nano-Banana-Oberflächenmaterialien | `offen` | — | `2026-12-16_24` |
+| **BUG-038** | P1 | Hub 2.0 / Deckenlampen & Realismus | Decken-Hängelampen stecken mitten im Lüftungsrohr (`VentDuct_West`) bzw. Deckenbalken (`CrossBeam`), schweben 22 cm unter der Decke ohne Aufhängung & wirken unrealistisch (flacher Kegel + schwebender Ring + Kachel-Stahl) | `offen` | — | `2026-12-16_25` |
+| **BUG-039** | P1 | Hub 2.0 / Crew-Ecke & Raum-Layout | Bett (`CrewProp_CotWest`) steht mitten in der engen Küchen-/Esstisch-Ecke und schneidet tief in den Esstisch (`Mod_Crew_MessTable`); Bett woanders/sauber getrennt platzieren (0 Überlappungen im Raum) | `offen` | — | `2026-12-16_26` |
+| **BUG-040** | P2 | Hub 2.0 / Sanitätsstation & Materialien | Medbay-Koffer, Wandschrank, Haube & Laborgeräte beibehalten, aber komplett überarbeiten: statt rauer Hauswand-Putztextur (`Mat_Plaster`) & klobiger 3D-Kreuzblöcke eigene klinische Nano-Banana-Materialien & saubere Prop-Details | `offen` | — | `2026-12-16_27`, `2026-12-16_28` |
+| **BUG-041** | P2 | Hub 2.0 / Bunkertür-Zarge & Säulen | Rahmen/Säulen der Bunkertür (`BlastFrame_L/R/T`) nutzen helle Gehwegplatten-/Fliesen-Textur (`Mat_Concrete`) mit Spalt zum Türblatt — als hochwertiges Zivilschutz-Drucktür-Hero-Portal mit eigenem Material neu gestalten | `offen` | — | `2026-12-16_29` |
 
 ---
 
@@ -376,6 +386,193 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
   - Echten `add_balcony_door(...)`-Helper in `Tools/Blender/build_suburb_buildings_v3.py` ergänzen (bodentief bis Balkon-Oberkante, Türrahmen + Griff/Klinke, ohne Fensterbrett).
   - In `build_05_suburb_multifamily_3f` im 1. & 2. OG pro Flügel eine saubere **Balkontür + ggf. Seitenfenster** mit realistischer Balkonbreite (`w` breiter als die Öffnung(en), ≥ `0,25 m` seitlicher Wandüberstand links/rechts, sodass alle Geländer-Anschlüsse sauber in der massiven Putzwand enden).
   - Im selben Zug auch den zweiten Balkon im Set (`build_04_suburb_efh_halfhip_bay`, Z. 718–720, `Env_Suburb_EFH_HalfHip_Bay`) auf bodenbündige Balkontür, saubere Brüstungshöhe und Wand-Anschluss der Geländer mitprüfen; danach betroffene FBXs in Blender 5.0 neu exportieren und visuell verifizieren.
+
+---
+
+### BUG-032 · In-Raid Inventar-Overlay (`[Tab]`/`[I]`): Rucksack-Grid & Texte überlappen Spaltenränder
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay / Sprint-4-Playtest)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-16_18_inventar-overlay-ueberlappung.jpg`
+- **Beobachtung:** Im In-Raid-Inventar (`RaidInventoryOverlay`) gerät das 3-Spalten-Layout massiv aus den Fugen:
+  1. Das `6×5`-Rucksack-Raster ragt links über den gesamten Dialogrand ins 3D-Spiel hinaus und rechts über seine Panel-Kante hinweg hinter/in die mittlere Spalte (`SECURE CONTAINER (2×2)` & `KÖRPERSTATUS & BELASTUNG`).
+  2. Im Kopf von `SECURE CONTAINER (2×2)` überlappt der Subtext `GESCHÜTZT · BLEIBT BEI TOD` direkt mit der Badge `1 / 4 ZELLEN`.
+  3. In `KÖRPERSTATUS & BELASTUNG` läuft der Wert von `TRAGEGEWICHT` (`Sprint ×1.35 · Tempo 100%`) rechts über den Kartenrand in die Spalte `GEGENSTAND-DETAILS` hinaus.
+- **Bereits identifizierte Ursache im Code:**
+  - `Assets/_Project/UI/HUD/RaidInventoryOverlay.uss` (Z. 36–38, Z. 199–212, Z. 269, Z. 470–494) & `Assets/_Project/Scripts/Game.Runtime/RaidInventoryOverlayController.cs` (Z. 18, Z. 429–430):
+    1. `.inv-modal` hat `width: 1080px` (Innenbreite `1040px`). In `.inv-body` haben `.inv-col-backpack` (`width: 396px`) und `.inv-col-middle` (`width: 288px`) **kein `flex-shrink: 0;`**, während `.inv-col-inspector` nur `flex-grow: 1;` **ohne `flex-basis: 0;` und ohne `min-width: 0;`** nutzt.
+    2. Durch `flex-basis: auto` (Yoga-Default) beansprucht `.inv-col-inspector` die einzeilige intrinsische Textbreite seiner langen Beschreibungen (`.inv-inspect-description`, ~`700+ px`). Damit übersteigt die Gesamtbreite die `1040px` des Modals → Yoga staucht `.inv-col-backpack` (~`396px → ~280px`) und `.inv-col-middle` (~`288px → ~210px`) massiv zusammen!
+    3. Das Rucksack-Grid `_backpackGridFrame` ist in `RaidInventoryOverlayController.cs` fest auf `6 × 58px = 348px` gesetzt und per `align-self: center;` zentriert → in der auf ~`280px` gestauchten Spalte bricht es symmetrisch links und rechts aus dem Panel aus.
+    4. Durch die gestauchte Mittelspalte (`~210px`) passen weder `GESCHÜTZT · BLEIBT BEI TOD` + `1 / 4 ZELLEN` noch `TRAGEGEWICHT` + `Sprint ×1.35 · Tempo 100%` nebeneinander (beide ohne `flex-shrink: 1; min-width: 0;` / Umbruch-Guard).
+- **Geplanter Fix-Ansatz (noch nicht umgesetzt):**
+  - `.inv-col-backpack` (`flex-shrink: 0;`) und `.inv-col-middle` (`width: 308px`–`320px`, `flex-shrink: 0;`) gegen Yoga-Stauchung sperren; `.inv-col-inspector` sauber mit `flex-grow: 1; flex-basis: 0; min-width: 280px;` (ggf. `.inv-modal` auf `1120px` erweitern) ausstatten.
+  - In `.inv-panel-header` dem linken Titel-Stack `flex-shrink: 1; min-width: 0;` und `.inv-meta-badge` `flex-shrink: 0;` geben; in `.inv-stat-row` `.inv-stat-value` gegen Overflow schützen (`flex-shrink: 1; -unity-text-align: middle-right; white-space: normal;` oder kompaktere `TRAGEGEWICHT`-Zeile).
+  - Automatisierter UITK-PlayMode-Layout-Test (`worldBound`-Containment- & Zero-Overlap-Prüfung für Grid-Frame, Panel-Header, Badges und Stat-Rows im `RaidInventoryOverlay`, auch bei mehreren Seitenverhältnissen/Auflösungen).
+
+---
+
+### BUG-033 · Hub 2.0 3D-Kartentisch falsch gekippt, Bauteile lose/durchdringend & Karte/Pins verdreht
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay / Hub-2.0-Playtest)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-16_19_hub-kartentisch-verdreht-falsch-gekippt.jpg`
+- **Beobachtung:** Am neuen 3D-Taktik-Kartentisch (`Env_HubBunker.fbx` / `EINSATZ`-Ansicht) stimmen Geometrie, Ausrichtung und Pin-Positionen nicht zusammen:
+  1. **Tisch in falsche Richtung gekippt & Bauteile stecken nicht aneinander:** Die Tischplatte kippt vom Betrachter weg statt ihm entgegen; die beiden hinteren Tischbeine stechen oben durch die beiden hinteren Ecken der Holzplatte, während die vordere gelbe Abschlussleiste und die Querstrebe/Vorderbeine abgelöst vor/unter dem Tisch schweben.
+  2. **Karte & Pins verdreht/spiegelverkehrt:** `BUNKER 04` und die West-/Fuß-Sektoren (`01`–`03`) stehen **rechts**, die Ost-/KFZ-Sektoren (`04`–`06`) stehen **links** — zusätzlich passt die Nord-/Süd-Lage der Pins nicht zur gedruckten Kartentextur (`03 Klärwerk` liegt unten, obwohl die Klärbecken auf der Karte oben hinter `02` sind; `06 Chemiepark` liegt unten links, die Tanks oben links).
+  3. **3D-Pins vs. Tischfläche & UI-Labels:** Durch die gegenläufige Neigung passen 3D-Stecknadeln und Routenbogen in der Höhe nicht sauber auf die Platte; UI-Sektorkarten verdecken zudem die 3D-Pins bzw. zeigen einen doppelten Marker-Punkt.
+- **Bereits identifizierte Ursache im Code (`Tools/Blender/build_hub_bunker.py` & `HubBunkerSceneController.cs`):**
+  1. **Invertiertes Pitch-Vorzeichen in `make_box_u` / `make_cyl_u` / `make_torus_u` / `make_empty_u` (`build_hub_bunker.py` Z. 214, 237, 272, 336):**
+     - `obj.rotation_euler = Euler((-math.radians(rx), math.radians(rz), urot_z(ry)), 'ZYX')` nutzt **`-rx`** statt **`+rx`**. Bei `u2b(x,y,z) = (-x,-z,y)` kippt aber erst **`+rx`** in Blender lokales Unity-`+Z` nach unten (`-Y`), wie es `MapLeg` (Z. 595) und `map_surface_point` (Z. 637) annehmen!
+     - Dadurch kippen `MapTable_Slab` (Z. 601), `Mod_MapTable_Surface` (Z. 625) und `MapTable_LipFront` (Z. 602) um **`14°` in die Gegenrichtung** → hintere Beine (`leg_h = 0,975 m`) stoßen durch die Tischplatte, `MapTable_LipFront` (`table_h - 0,155`) und vordere Streben hängen losgelöst davor/darunter, und die `Anchor_Map_*`-Ebene kreuzt die Tischplatte schief!
+     - *(Hinweis: Beim Fix-Pass auch alle weiteren `rot_deg_u` mit `rx != 0` in `build_hub_bunker.py` prüfen, damit kein anderes gekipptes Prop ungewollt mitkippt.)*
+  2. **Spiegelverkehrte Links/Rechts-Achse (`tyaw = 96°` in Z. 585 vs. Kamera im Osten in `HubBunkerSceneController.cs` Z. 46–48):**
+     - Die Kamera steht im Osten (`x = -1.55`) und blickt nach Westen (`x = -3.65`) → aus Betrachtersicht ist **Links = Süd (`-Z`)**, **Rechts = Nord (`+Z`)**.
+     - Bei `tyaw = 96°` zeigt lokales `+Z` zwar zum Betrachter (`+X`), aber lokales **`+X` (`mapX = 1`, Ost/KFZ)** zeigt nach **Süd (= Bildschirm-LINKS)** und lokales **`-X` (`mapX = 0`, West/Bunker 04)** nach **Nord (= Bildschirm-RECHTS)**! Dadurch sind alle West-/Ost-Positionen links↔rechts vertauscht.
+  3. **180°-verdrehte Karten-UVs in `apply_planar_uv_face_fit` (Z. 182–185):**
+     - `v = 1.0 - ((co.y - min_y) / span_y)` legt Textur-Nord (`v = 1`) auf Blender `-Y` (= Unity `+Z` = vordere/untere Tischkante!), während `Anchor_Map_TL/TR` (`v_topdown = 0`) auf lokales `-Z` (hintere/obere Tischkante!) gelegt sind → Kartentextur steht **auf dem Kopf (180°)**, während die Pins nur horizontal gespiegelt sind (deshalb stimmen Klärwerk/Chemiepark-Landmarks und Pins in Nord↔Süd überhaupt nicht überein).
+- **Geplanter Fix-Ansatz (noch nicht umgesetzt):**
+  - Kipp-Vorzeichen (`rx`) in `build_hub_bunker.py` sauber korrigieren (oder direkt konsistent für `MapTable_Slab`, `Mod_MapTable_Surface`, `MapTable_LipFront`, Beine, Querstrebe, Seiten-Props und `Anchor_Map_*` aus einer gemeinsamen Transformationsfunktion ableiten, sodass alle Bauteile bündig aneinander stecken — 0 durchstoßende Beine, 0 schwebende Leisten).
+  - Lokale Karten-Achsen für Betrachter aus Ost so ausrichten, dass **Bildschirm-Links = West (`mapX = 0`, `BUNKER 04` & `01`–`03` FUSS)**, **Bildschirm-Rechts = Ost (`mapX = 1`, `04`–`06` KFZ)**, **Bildschirm-Oben = Nord (`mapY = 0`, Textur `v = 1`)** und **Bildschirm-Unten = Süd (`mapY = 1`, Textur `v = 0`)** ist — und zwar **identisch** für `Mod_MapTable_Surface`-UVs **und** `Anchor_Map_TL/TR/BL/BR`!
+  - `HubBunkerLiveStageController` + `HubBunkerUiController` (`ApplyProjectedMapMarkers`): UI-Labels sauber mit Versatz neben/über den 3D-Pins positionieren (keine doppelten Marker / keine Verdeckung der 3D-Stecknadeln) und per Unit-/PlayMode-Test absichern, dass `Anchor_Map_TL` im Kamera-Viewport links-oben, `Anchor_Map_TR` rechts-oben, `Anchor_Map_BL` links-unten, `Anchor_Map_BR` rechts-unten liegt und die Tisch-Normale Richtung Kamera zeigt.
+
+---
+
+### BUG-034 · Hub 2.0 Hero-Objekte (Radio u. a.): Material-Bruch zwischen Frontplatte & Korpus — eigene Nano-Banana-Materialien pro Objekt
+- **Status:** `offen` · **Priorität:** `P2 (Mittel / Visuelle Einheitlichkeit)` · **Gemeldet:** 2026-12-16 (Live-Gameplay / Hub-2.0-Playtest)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-16_20_hub-radio-materialbruch-und-hero-materialien.jpg`
+- **Beobachtung (Philipp-Feedback):**
+  1. **Material-Bruch am Funkgerät & anderen Hub-Objekten:** Die generierte Radio-Frontplatte (`T_Bunker_RadioDial.png`) sieht stimmig aus, aber der Rest des Objekts nutzt völlig unpassende Standard-Materialien — das untere Gehäuse wirkt wie fremdes Türmetall mit mittiger Fuge, der obere Verstärker-Kasten (`Radio_TopAmp`) sieht wie ein rauer heller Putz-/Betonklotz mit überstrahltem weißem Balken aus.
+  2. **Grundsatz-Wunsch für alle Hub-Hero-Objekte:** Nicht nur die Frontfläche per Nano Banana generieren und den Korpus auf generische Wand-/Putz-/Stahl-Materialien legen — sondern **für das Radio und alle weiteren Hero-Objekte im Hub eigene, optisch stimmige PBR-Materialien mit Nano Banana generieren**, damit Korpus, Front, Bedienelemente und Gehäuse einheitlich wie aus einem Guss wirken.
+  3. **Zusätzliche Geometrie-Fehler direkt am Radio (im Screenshot sichtbar):**
+     - Der linke Drehknopf hängt außerhalb des Funkgeräte-Gehäuses frei in der Luft.
+     - Die orange Frequenznadel (`RadioNeedleBar`) ist ein klobiger Balken, der über fast die gesamte Frontplatte ragt statt fein im Skalenfenster zu laufen.
+- **Bereits identifizierte Ursache im Code (`Tools/Blender/build_hub_bunker.py` Z. 955–996):**
+  1. `Radio_Chassis` (Z. 956) nutzt generisches `Mat_MetalDark` (in Unity auf grob gemusterte Stahl-Textur gemappt), `Radio_TopAmp` (Z. 957) nutzt `Mat_Furn_SteelGrey` (erbt raue Putz-/Stuck-Normalmap statt glattem/hammerschlaglackiertem Geräteblech).
+  2. **Schwebender Knopf (Z. 963):** `Radio_Chassis` liegt bei lokal `lx = -0.10` (`[-0.48 .. +0.28]`), die 4 Knöpfe in Z. 963 nutzen aber `kx in (-0.36, -0.22, 0.14, 0.28)` **ohne `-0.10`-Zentrumsoffset** → `kx = +0.28` sitzt genau an der linken Außenkante und ragt seitlich über das Gehäuse hinaus.
+  3. **Übergroße Nadel & LED-Balken (Z. 990 & Z. 995):** `RadioNeedleBar` ist `0.016 × 0.21 m` hoch (gegenüber `0.24 m` Frontplatten-Höhe) statt fein auf das Skalenfenster (`~0.004 × 0.048 m`) begrenzt; `RadioStatusLedMesh` (`0.46 × 0.045 m`) strahlt als weißer Riesenbalken auf dem hellen `Radio_TopAmp`.
+- **Geplanter Fix-Ansatz (noch nicht umgesetzt):**
+  - **Eigene Nano-Banana-PBR-Materialien für Hub-Hero-Objekte** generieren und über die PBR-Bake-Pipeline (512/1024px komprimiert, RTX-3070-VRAM-Budget im Blick) einbinden — u. a.:
+    - Funkgeräte-/Elektronik-Gehäuse (olivgrüner Hammerschlag-Stahl passend zu `T_Bunker_RadioDial.png` + dunkles Geräte-Anthrazit/Lüftungsgitter für `Radio_TopAmp` + gerändelte Drehknöpfe).
+    - Konsistente eigene Gehäuse-/Oberflächen-Materialien für die weiteren Hub-Hero-Objekte (Sanitäts-Monitor/Med-Geräte, Werkbank-Geräte/Schraubstock/Bohrmaschine, Werkzeug-/Spind-Lackmetall, Pinwand-Kork, Funk-Mikrofon/Kopfhörer, Garage/Werkstatt-Komponenten) — **0× Putz-Normalmap auf Metall-/Geräte-Props**.
+  - Am Radio in `build_hub_bunker.py`: Drehknöpfe symmetrisch um `lx = -0.10` setzen (mit gerändelter Zylinder-Silhouette statt Kugel), Frequenznadel fein ins Skalenfenster einpassen und Status-LED als dezenten eingefassten Indikator bauen.
+
+---
+
+### BUG-035 · Hub 2.0 Werkbank-Waffe, gebrochene Gelenklampe & Material-/Bau-Konzept für alle Hub-Tische
+- **Status:** `offen` · **Priorität:** `P1 (Hoch / Visuelle Qualität & Realismus)` · **Gemeldet:** 2026-12-16 (Live-Gameplay / Hub-2.0-Playtest)
+- **Screenshots:**
+  - `Docs/Bugs/Screenshots/2026-12-16_21_hub-werkbank-waffe-schwebt-auf-matte.jpg` (9mm-Pistole steht/steckt hochkant im 22°-Winkel auf der Griff-Unterkante mitten auf der flachen schwarzen Matte)
+  - `Docs/Bugs/Screenshots/2026-12-16_22_hub-werkbank-lampe-gebrochen-und-tischmaterial.jpg` (Gelenklampe am Knick komplett auseinandergebrochen, unterer Arm lose, Lampenschirm massiver geschlossener Kegel mit Kachel-Kreuzmuster; Werkbank-Tischplatte mit stark gekachelter Holzkisten-Textur)
+- **Beobachtung (Philipp-Feedback):**
+  1. **Waffe auf Werkbank unrealistisch platziert:** Die Pistole steht/balanciert aufrecht auf ihrem Griff mitten auf der Werkbank-Matte (und steckt unten leicht drin) statt realistisch flach zu liegen oder sauber in einem sichtbaren Waffenhalter/Schraubstock zu sitzen.
+  2. **Werkbank-Lampe komplett kaputt & unrealistisch:** Die beiden Arme der Schreibtischlampe treffen sich nicht (sichtbarer Luftspalt am Gelenk und unten am Fuß); der Lampenschirm ist ein massiver geschlossener Kegel mit sichtbarer gekachelter Stahl-/Kreuz-Textur statt einer hohlen Emaille-/Metall-Lampenschale mit Glühbirne.
+  3. **Tisch-Konstruktion & Materialien im gesamten Hub überarbeiten:** Die Werkbank-Platte (und die anderen Hub-Tische: Kartentisch, Funk-Konsole, Sanitätstisch, Crew-Tisch) recyceln unpassende Bestands-Materialien (`Mat_BunkerWorkbench` wirkt wie grob gekachelte Kistenbretter mit abgeschnittenen Metallbeschlägen, `Mat_MetalDark` als Kachel-Stahl) auf simplen Boxen. Philipp wünscht sich ein **sauberes neues Bau- und Material-Konzept mit eigenen Nano-Banana-PBR-Materialien** für Tische, Lampe und Werkbank-Props statt Material-Recycling.
+- **Bereits identifizierte Ursache im Code:**
+  1. **Werkbank-Waffe (`Assets/_Project/Scripts/Game.Runtime/HubBunkerLiveStageController.cs` Z. 690–697):**
+     - Hartkodierte `localScale = 1.55f` (Pistole), `localPosition = (0, 0.06f, 0.02f)` (ohne reale Renderer-Bounds!) und `localRotation = Quaternion.Euler(0f, 0f, 22f)` (kippt die Waffe nur 22° statt sie flach auf die Matte zu legen oder auf einem physischen Waffenständer abzulegen).
+  2. **Gebrochene Gelenklampe (`Tools/Blender/build_hub_bunker.py` Z. 698–704):**
+     - `WorkLampBase`, `WorkLampArm1`, `WorkLampArm2`, `WorkLampShade` und `WorkLampBulb` sind als voneinander unabhängige Einzel-Zylinder mit geschätzten Positionen & Winkeln (`(-20, 0, -22)`, `(48, 0, -42)`, `(24, 0, -26)`) gebaut — verschärft durch den **`-rx`-Vorzeichenbug in `make_cyl_u` (Z. 237)**, wodurch `Arm1` und `Arm2` auseinanderkippen.
+     - `WorkLampShade` ist ein geschlossener `make_cyl_u`-Kegelstumpf mit `Mat_MetalDark` (Kachel-Stahl) statt einer hohlen Schirm-Geometrie mit reflektierender Innenseite, Fassung und sichtbarer Glühbirne.
+  3. **Recycelte Tisch-Materialien (`Tools/Blender/build_hub_bunker.py` Z. 601, 663, 760, 949, 1105):**
+     - Alle Hub-Tische nutzen dieselbe stark gekachelte `Mat_BunkerWorkbench`-/Box-UV-Platte bzw. `Mat_MetalDark` ohne objektspezifische Texturen, Zargen, Kantenprofile oder realistische Werkbank-/Büro-/Werkstatt-Materialien.
+- **Geplanter Fix-Ansatz (noch nicht umgesetzt):**
+  - **Waffen-Präsentation auf Werkbank:** Entweder **sauberer physischer Büchsenmacher-Waffenständer / gepolsterter Werkbank-Bock** (mit zwei sichtbaren Auflagen, auf denen Lauf/Griff über reale Mesh-Bounds exakt aufliegen — für Pistole, SMG, Schrotflinte, Karabiner & Nahkampf) **oder** exakt per Renderer-Bounds flach/seitlich (`90°`) auf einer hochwertigen, strukturierten Gunsmith-Gummimatte abgelegt (realistische 1,0×–1,15× Skalierung, 0 Clipping, 0 Schweben).
+  - **Gelenklampe komplett neu konstruieren (`build_hub_bunker.py`):** Exakte kinematische Punkt-zu-Punkt-Geometrie (`Base -> Joint1 -> Arm1 -> ElbowJoint -> Arm2 -> SwivelJoint -> HollowShade -> Socket -> Bulb`) mit echtem hohlem Reflektor-Schirm (Innen weiß/warm, außen eigenes Nano-Banana-Emaille-Metallmaterial) + Federn/Schrauben — 0 Luftspalte.
+  - **Neues Tisch- & Hub-Material-Konzept (zusammen mit `BUG-033` & `BUG-034`):** Dedizierte, per Nano Banana generierte & PBR-gebackene Materialien (512/1024px komprimiert, VRAM-konform) + sauber konstruierte Tisch-Baugruppen (Zarge, Gestell, Eckwinkel, Kanten-UVs statt verzerrter Box-UVs) für:
+    - **Werkbank:** Geölte/gebrauchte Massivholz-Multiplex-/Buchen-Arbeitsplatte (eigene Textur ohne Kisten-Beschläge), pulverbeschichteter Werkstatt-Stahl, strukturierte Gunsmith-Matte, eigener Werkzeugschrank-/Schraubstock-/Lampen-Lack.
+    - **Kartentisch / Funk-Tisch / Sanitätstisch / Crew-Tisch:** Jeweils eigenständige, zur Station passende Tisch-Materialien (z. B. Kartentisch-Eiche/Stahlrahmen, Funk-Konsole Lackblech/Linoleum, Sanitätstisch gebürsteter Edelstahl, Crew-Tisch verwittertes Holz).
+
+---
+
+### BUG-036 · Hub 2.0 CO-OP-Luftschleuse: Näherer Zoom auf die 4 Status-Lampen + transparente Spieler-Namensfelder darüber
+- **Status:** `offen` · **Priorität:** `P2 (UX / Polish & Feature-Wunsch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay / Hub-2.0-Playtest)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-16_23_hub-coop-lampen-zoom-und-spieler-namen.jpg`
+- **Beobachtung & Wunsch (Philipp):**
+  1. Die 4 runden Status-Lampen (`Mod_Coop_Lamp_0`–`3`) über der Bunkertür als Anzeige für die Lobby-Spielerzahl kommen sehr gut an — aktuell schneidet jedoch das obere halbtransparente UI-Banner den oberen Rand der Lampen an, und die Kamera (`_coopAirlockPose`) steht noch zu weit weg.
+  2. **Gewünschtes Verhalten im `CO-OP`-Tab:**
+     - Die Kamera zoomt **näher und sauber gerahmt** auf die 4 Lampen über der Bunkertür (mit freiem Platz über den Lampen, ohne dass UI-Leisten die Lampen überdecken).
+     - Über jeder Lampe, die einem **gejointen Spieler** entspricht, ploppt ein **halbtransparentes Namensfeld** direkt über dem jeweiligen grünen/aktiven Punkt auf, das den **Spielernamen** (optional inkl. Host-/Bereit-Indikator) anzeigt; freie Slots bleiben ohne Namensfeld.
+  3. **Material-Mitnahme (`BUG-034`/`BUG-035`):** Der Lampenträger-Balken (`AirlockLampBar`) nutzt aktuell noch das gekachelte `Mat_MetalDark` mit mittiger Kreuzfuge → im Material-Pass ebenfalls auf ein sauberes eigenes Geräte-/Stahl-Material umstellen.
+- **Bereits identifizierte Code-Stellen:**
+  - `Assets/_Project/Scripts/Game.Runtime/HubBunkerSceneController.cs` (`_coopAirlockPose` Z. 80 + neue 3D→2D-Projektion analog zu `UpdateProjectedMapPins` Z. 1127).
+  - `Tools/Blender/build_hub_bunker.py` (`AirlockLampBar` Z. 545 & `Mod_Coop_Lamp_0..3` Z. 1117–1125 — die 4 Lampen-Transforms existieren bereits exakt bei `(lx, 2.78, dz - 0.26)` und können direkt projiziert werden).
+  - `Assets/_Project/Scripts/Game.Runtime/HubBunkerLiveStageController.cs` + `HubBunkerUiController` + `HubBunkerScreen.uxml/.uss`: 4 projizierte, halbtransparente Namens-Chips über `Mod_Coop_Lamp_0..3`, live an `CoopLobbyState.Members` gekoppelt.
+
+---
+
+### BUG-037 · Hub 2.0 Raum-Kollisionen (Aktenschrank steckt in Dossier-Tafel) + Voll-Raum-Audit & Oberflächen-Materialien
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay / Hub-2.0-Playtest)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-16_24_hub-aktenschrank-in-pinnwand-und-raum-kollision.jpg`
+- **Beobachtung (Philipp):**
+  1. Der 4-Schubladen-Aktenschrank (`DossierProp_FilingCabinet`) und die freistehende Dossier-Pinnwand (`DossierFrame` inkl. linkem Standfuß) stehen tief ineinander — die untere linke Ecke der Tafel und ihr Fuß schneiden quer durch die rechte obere Ecke des Schranks.
+  2. **Gesamtraum-Prüfung gefordert:** Den **kompletten Bunker-Raum** systematisch prüfen, sodass **nirgends** im Hub zwei Objekte oder Möbel/Wände/Deckenbauteile ineinander stehen.
+  3. **Eigene Oberflächen-Materialien:** Neue, klar voneinander abgesetzte Nano-Banana-PBR-Materialien für die Oberflächen der Raum-Objekte (Aktenschrank, Spinde, Pinnwand-Rahmen, ABC-Filter/Rohre, Kisten, Tische, Geräte), damit sich alles sauber vom Beton abhebt und nicht in einem Einheitsgrau verschwimmt.
+- **Bereits identifizierte Ursache im Code:**
+  - `Tools/Blender/build_hub_bunker.py` (Z. 558–566): `DossierFrame` sitzt bei `(-1.25, 0, +2.38)` mit `w = 1.28 m` (reicht bis `x ≈ -1.86`).
+  - `Tools/UnityBuilders/Milestone3FoundationBuilder.cs` (Z. 465–466): `DossierProp_FilingCabinet` (`Prop_FilingCabinet_V3.fbx`) wird blind bei `(-2.12, 0.0, +2.28)` platziert (`0,87 m` Mittenabstand bei `~1,14 m` kombinierter Halbbreite → `~27 cm` direkte Durchdringung!), weil `Milestone3FoundationBuilder` alle v3-Props (`CrewProp_*`, `ArmoryProp_*`, `DossierProp_*`, `BunkerProp_*`, `GarageProp_*`) ohne gemeinsamen OBB-Kollisionscheck gegen die `Env_HubBunker`-Module setzt.
+- **Geplanter Fix-Ansatz (noch nicht umgesetzt):**
+  - `DossierProp_FilingCabinet` und `DossierFrame` sauber mit freiem Abstand platzieren **und** alle weiteren Möbel/Props/Module in `Hub_Bunker.unity` (`build_hub_bunker.py` + `Milestone3FoundationBuilder.cs`) auf 0 Überschneidungen prüfen (inkl. Crew-Ecke, Medbay, Werkbank, Radio-Ecke, Garage, Waffenregal, Rohre/Leitungen).
+  - Neuen automatisierten EditMode-Audit-Test **`HubBunkerRealismAuditTests`** anlegen, der in `Hub_Bunker.unity` prüft: **0 unerlaubte OBB-Überschneidungen** zwischen allen Raum-Props/Stationen, **0 Decken-/Rohr-Kollisionen**, **0 schwebende Möbel/Lampen**.
+  - Dedizierte Nano-Banana-PBR-Materialien für Raum-Möbel & Oberflächen (pulverbeschichtetes Büro-/Aktenschrank-Blech, Spind-Lack, Holz-Pinnwandrahmen, lackierte Industrie-Rohre/ABC-Filter etc.) ergänzen.
+
+---
+
+### BUG-038 · Hub 2.0 Decken-Hängelampen stecken in Lüftungsrohren/Deckenbalken & schweben ohne Aufhängung
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay / Hub-2.0-Playtest)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-16_25_hub-deckenlampe-steckt-in-decke-kanal.png`
+- **Beobachtung (Philipp):**
+  1. Deckenlampen stecken halb im Decken-Lüftungskanal bzw. in der Deckenkonstruktion drin statt frei und sauber an der Decke zu hängen.
+  2. Die Lampen selbst wirken unrealistisch: flacher geschlossener Kegel mit Kachel-Stahltextur, gelber flacher Zylinder darunter und ein dünner, frei schwebender Ring ohne Verbindung zum Schirm.
+  3. Auch die Deckenlampen brauchen eine realistische Hängekonstruktion (Deckenrosette → Pendelrohr/Kabel → hohler Industrie-Reflektorschirm → Glasglocke + echter Schutzkorb) und ein eigenes Nano-Banana-Material.
+- **Bereits identifizierte Ursache im Code (`Tools/Blender/build_hub_bunker.py` Z. 459, 439 & 499–512):**
+  1. **Kollision mit Lüftungsrohr `VentDuct_West` (Z. 459):** `VentDuct_West` verläuft entlang `X = -3.65, Y = 3.22` (`R = 0.20 m`, belegt `X ∈ [-3.85 .. -3.45]`, `Y ∈ [3.02 .. 3.42]`). Gleich drei Deckenlampen (`MapTable` bei `X = -3.45`, `Airlock` bei `X = -3.25`, `Crew` bei `X = -3.20`, alle `Y = 3.32` mit Schirmradius `0.30 m`) **schneiden direkt ins Lüftungsrohr**!
+  2. **Kollision mit Deckenbalken `CrossBeam_2` (Z. 439 & Z. 506):** `LampMount_Workbench` (`Z = -0.25`) schneidet in `CrossBeam_2` (`Z ∈ [-0.30 .. +0.10]`, `Y ∈ [3.47 .. 3.85]`).
+  3. **22 cm Luftspalt zur Decke (`Z. 500`):** `HALL_H = 3.85 m`, aber `LampMount` endet bei `uy + 0.22 + 0.09 = 3.63 m` — alle 6 Haupthallen-Lampen erreichen die Decke überhaupt nicht (kein Pendelrohr/Kabel bis `Y = 3.85 m`)!
+  4. **Primitive Geometrie & Material (`Z. 500–503`):** Massiver Kegel (`make_cyl_u` mit `Mat_MetalDark`), flache Käse-Glühbirne und einzeln schwebender Torus-Ring ohne Haltestreben.
+- **Geplanter Fix-Ansatz (noch nicht umgesetzt):**
+  - Alle 8 Hängelampen-Positionen (`Center`, `Workbench`, `MapTable`, `Airlock`, `Crew`, `Radio`, `GarageF`, `GarageB`) sauber in freie Deckenfelder zwischen `CrossBeam_*`, `CeilingStringer_*` und `VentDuct_*` legen (Mindestabstand ≥ `0,25 m` zu allen Rohren/Balken, abgesichert durch `HubBunkerRealismAuditTests`).
+  - `add_ceiling_cage_lamp` als realistische Industrie-Pendelleuchte neu konstruieren: Deckenrosette bündig an exakter Decken-Unterkante (`HALL_H = 3.85 m` bzw. `GAR_BAY_H = 3.65 m`), Pendelstange/Kabel, Fassung, **hohler** Industrie-Emaille-Reflektorschirm (eigenes Nano-Banana-Material, außen dunkelgrau/grün emailliert, innen weiß reflektierend), echte gerundete Glühbirne/Glasglocke und verbundener Draht-Schutzkorb (vertikale Bügel + Ringe).
+
+---
+
+### BUG-039 · Hub 2.0 Crew-Ecke: Bett schneidet in Esstisch & passt nicht in die Küchen-/Ess-Zone
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay / Hub-2.0-Playtest)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-16_26_hub-crew-ecke-bett-in-esstisch.jpg`
+- **Beobachtung (Philipp):**
+  1. In der südwestlichen Crew-Ecke stehen Esstisch (`Mod_Crew_MessTable`), Vorratsregal, Küche, Sofa und ein Bett (`CrewProp_CotWest`) völlig gedrängt aufeinander — die Tischplatte schneidet direkt quer in die Matratze neben dem Kissen.
+  2. **Räumliche Entscheidung:** Das Bett gehört nicht mitten in die Küchen-/Ess-Ecke („entweder Küche/Essbereich oder Schlafplatz — bei den übrigen Möbeln muss das Bett woanders hin, das stört da nur“).
+  3. **Harte Regel (gemeinsam mit `BUG-037`):** Im gesamten Hub-Bunker dürfen sich keinerlei Möbel oder Props überlappen; zudem profitieren Vorratsregal & Crew-Möbel ebenfalls vom neuen Hub-Material-Pass (`BUG-034`/`BUG-035`, weg von der stark gekachelten `Mat_BunkerWorkbench`-Holzkisten-Textur).
+- **Bereits identifizierte Ursache im Code:**
+  - `Tools/Blender/build_hub_bunker.py` (Z. 1105): `Mod_Crew_MessTable` (`1.28 × 0.78 m`) liegt bei `(-3.45, 0.0, -3.65)` → belegt `X ∈ [-4.09 .. -2.81]`, `Z ∈ [-4.04 .. -3.26]`.
+  - `Tools/UnityBuilders/Milestone3FoundationBuilder.cs` (Z. 455–460): `CrewProp_CotWest` (`Prop_Bed_V3.fbx`, `~2.0 m` lang mit `rotY = 90°`) wird direkt daneben bei `(-4.58, 0.0, -3.70)` platziert → ragt bis `X ≈ -3.58` und schneidet **`~50 cm` tief in den Esstisch**!
+- **Geplanter Fix-Ansatz (noch nicht umgesetzt):**
+  - `CrewProp_CotWest` aus der Küchen-/Esstisch-Ecke entfernen (bzw. nur dann behalten, wenn eine räumlich klar getrennte, kollisionsfreie Nische mit ≥ `0,60 m` Durchgangs-/Abstand vorhanden ist; sonst die Crew-Ecke sauber als großzügige **Bunker-Küche & Aufenthalts-/Vorrats-Ecke** mit Esstisch, Küchenzeile, Vorratsregal & Sitzecke gestalten).
+  - Durch das neue EditMode-Gate `HubBunkerRealismAuditTests` (`BUG-037`) dauerhaft 0 Möbel-/Prop-Überschneidungen in der gesamten Crew-Ecke und im gesamten Bunker erzwingen.
+
+---
+
+### BUG-040 · Hub 2.0 Sanitätsstation (Medbay): Objekte beibehalten, aber Geometrie & Materialien komplett überarbeiten
+- **Status:** `offen` · **Priorität:** `P2 (Mittel / Visuelle Qualität)` · **Gemeldet:** 2026-12-16 (Live-Gameplay / Hub-2.0-Playtest)
+- **Screenshots:**
+  - `Docs/Bugs/Screenshots/2026-12-16_27_hub-medbay-koffer-putztextur.jpg` (Erste-Hilfe-Koffer bestehen aus rauer Hauswand-Putztextur mit einfachem rotem Kreuz-Klotz)
+  - `Docs/Bugs/Screenshots/2026-12-16_28_hub-medbay-schrank-putztextur-und-klotzkreuz.jpg` (Medizin-Wandschrank mit grober Putz-Textur und 4 cm vorstehendem, neon-orangem 3D-Kreuzblock)
+- **Beobachtung (Philipp):**
+  - Aufbau und Objekte der Arzt-/Medizinstation sollen **beibehalten** werden, aber sämtliche Props und Oberflächen müssen sauber überarbeitet und mit **eigenen, neu erstellten Nano-Banana-Materialien** versehen werden (kein Recycling von rauer Wandputz- oder Kachel-Stahltextur).
+- **Bereits identifizierte Ursache im Code (`Tools/Blender/build_hub_bunker.py` Z. 755–820):**
+  - `MedBox_0/1` (Z. 766), `MedCabBody` (Z. 770), `ExamCot_Pillow` (Z. 784), `MedHood` (Z. 795) und `LabCentrifuge` (Z. 801) nutzen alle **`Mat_Plaster`** (raue Außenputz-Normalmap!), `MedTableTop` nutzt grob gekacheltes `Mat_MetalDark`, und `MedCabCrossV/H` (Z. 772–773) stehen als klobige 4 cm tiefe `Mat_EmissiveRedCross`-Quader vor dem Schrank.
+- **Geplanter Fix-Ansatz (noch nicht umgesetzt):**
+  - **Eigene klinische Nano-Banana-PBR-Materialien:** Glattes weißes/hellgraues klinisches Emaille-Lackmetall (für Schrank, Koffer, Zentrifuge, Lichthaube — 0× Putz-Normalmap), gebürsteter steriler Edelstahl (für `MedTableTop` & Instrumentenablage), medizinisches Kunstleder (für Untersuchungsliege) und saubere bedruckte/geprägte Erste-Hilfe-Frontgrafiken.
+  - **Geometrie-Polish:** Med-Koffer mit Griff, Deckelnaht & Schnappverschlüssen; Med-Wandschrank mit sauberer Türfuge, Griff, Schloss & bündigem, dezentem Rotkreuz-Emblem statt klobigem Leuchtblock.
+
+---
+
+### BUG-041 · Hub 2.0 Bunkertür-Säulen & Drucktür-Zarge (`BlastFrame_L/R/T`) als hochwertiges Hero-Portal neu gestalten
+- **Status:** `offen` · **Priorität:** `P2 (Mittel / Visuelles Hero-Highlight)` · **Gemeldet:** 2026-12-16 (Live-Gameplay / Hub-2.0-Playtest)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-16_29_hub-bunkertuer-rahmen-und-saeulen.jpg`
+- **Beobachtung (Philipp):**
+  - Die Säulen und der Sturz rund um die Bunkertür (`BlastFrame_L/R/T`) wirken wie helle, billige Gehwegplatten/Betonfliesen und fallen stark gegen die eigentliche Stahldrucktür (`BlastDoorLeaf`) ab; zudem klafft oben am Sturz ein sichtbarer Versatz/Spalt.
+  - Philipp wünscht sich hier eine **richtig starke, eigenständige Neugestaltung** der Bunkertür-Säulen & Druckzarge mit eigenem Nano-Banana-Material (Zivilschutz-Bunker-Look mit Charakter!).
+- **Bereits identifizierte Ursache im Code (`Tools/Blender/build_hub_bunker.py` Z. 518–546):**
+  - `BlastFrame_L`, `BlastFrame_R`, `BlastFrame_T` und `BlastSill` (Z. 522–525) nutzen schlichtes `make_box_u` mit **`Mat_Concrete`** (gefliestes Beton-/Gehwegmuster) ohne Stahl-Einfassung, Dichtungsprofil oder bündigen Türanschlag (`door_h - 0.10` hinterlässt einen unsauberen Spalt am Sturz).
+- **Geplanter Fix-Ansatz (noch nicht umgesetzt):**
+  - **Hero-Redesign der Luftschleusen-Druckzarge (`build_hub_bunker.py`):** Gestufte, schwere Zivilschutz-Schutzrahmung aus eigenem **Nano-Banana-PBR-Material** (schwerer verschraubter Anthrazit-/Panzerstahl-Zargenrahmen + gegossener monolithischer Bunker-Betonpfeiler ohne Fliesenfugen), echte Stahl-Kopfplatten/Ankerbolzen, umlaufende schwarze Gummi-Druckdichtung (bündig ums Türblatt, 0 Spalt), massive Scharnier-Konsolen, Warnstreifen-Sockel und aufgewertetes Handrad mit Verriegelungs-Gestänge.
+  - Direkt gekoppelt mit `BUG-036` (die 4 CO-OP-Statuslampen sitzen nahtlos auf dem neuen, hochwertigen Druckzargen-Sturz!).
 
 ---
 
