@@ -1,19 +1,25 @@
 using System;
-using Unity.Netcode;
+using System.Collections.Generic;
+using Unity.Cinemachine;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
+using Unity.Netcode;
 using ZSE.Core.Simulation;
 
 namespace ZSE.Game.Runtime
 {
     /// <summary>
-    /// Host-authoritative combat bridge connecting Unity physics/visuals to pure-C# <see cref="PlayerCombatState"/>
-    /// and the shared <see cref="NoiseEventBus"/>. Includes visible greybox weapon models, melee swing animation,
-    /// pistol recoil kick, and melee range detection.
+    /// Host-authoritative combat bridge connecting Unity physics/visuals to pure-C# <see cref="PlayerCombatState"/>,
+    /// <see cref="WeaponCatalogConfig"/>, and the shared <see cref="NoiseEventBus"/>.
+    /// Supports dynamic swapping of all 7 melee/firearm viewmodels, modular attachment mounting onto
+    /// Anchor_Muzzle / Anchor_Optic / Anchor_Mag / Anchor_Rail, strict ShadowCastingMode.Off (BUG-012),
+    /// smooth Right-Click ADS (pivot + FOV), weapon-specific recoil/spread, and zero-GC multi-pellet hitscan.
     /// </summary>
     public sealed class PlayerCombatBridge : MonoBehaviour
     {
         [SerializeField] private TextAsset _combatConfigJson;
+        [SerializeField] private TextAsset _weaponsConfigJson;
         [SerializeField] private float _muzzleHeight = 1.60f;
         [SerializeField] private float _tracerDurationSeconds = 0.10f;
         [SerializeField] private Transform _attackOriginOverride;
@@ -23,25 +29,134 @@ namespace ZSE.Game.Runtime
         [SerializeField] private GameObject _muzzleFlashObject;
         [SerializeField] private Transform _muzzleTip;
 
+        [Header("ADS & Weapon Feel")]
+        [SerializeField] private Vector3 _weaponPivotAdsLocalPos = new Vector3(0.06f, -0.155f, 0.36f);
+        [SerializeField] private Vector3 _weaponPivotOpticAdsOffset = new Vector3(0.0f, -0.018f, 0.02f);
+        [SerializeField] private float _adsBlendSpeed = 9.5f;
+        [SerializeField] private float _defaultBaseFov = 68f;
+        [SerializeField] private float _adsZoomDropDegrees = 14f;
+        [SerializeField] private float _opticAdsZoomDropDegrees = 18f;
+
+        private const int MaxTracerPoolSize = 8;
+        private const float BaseMeleeSwingDuration = 0.24f;
+        private const float BaseRecoilDuration = 0.11f;
+
         private CombatAndNoiseConfig _config;
+        private WeaponCatalogConfig _weaponCatalog;
         private PlayerCombatState _combatState;
         private NoiseEventBus _noiseBus;
-            // Managed by CombatTracerPresenter
+
+        private readonly Dictionary<string, GameObject> _weaponPrefabOverrides =
+            new Dictionary<string, GameObject>(StringComparer.Ordinal);
+        private readonly Dictionary<WeaponAttachmentFlags, GameObject> _attachmentPrefabOverrides =
+            new Dictionary<WeaponAttachmentFlags, GameObject>();
+        private readonly Dictionary<WeaponAttachmentFlags, GameObject> _mountedModsByFlag =
+            new Dictionary<WeaponAttachmentFlags, GameObject>();
+        private readonly Collider[] _meleeOverlapBuffer = new Collider[24];
+        private readonly RaycastHit[] _firearmRaycastBuffer = new RaycastHit[24];
+        private readonly CombatTracerPresenter[] _tracerPool = new CombatTracerPresenter[MaxTracerPoolSize];
+        private int _tracerPoolCursor;
+
+        private GameObject _dynamicMeleeInstance;
+        private GameObject _dynamicFirearmInstance;
+        private string _loadedMeleeWeaponId = string.Empty;
+        private string _loadedFirearmWeaponId = string.Empty;
+        private WeaponAttachmentFlags _mountedAttachmentFlags = WeaponAttachmentFlags.None;
+        private Transform _activeMuzzleTip;
+        private Vector3 _muzzleFlashBaseScale = new Vector3(0.11f, 0.11f, 0.16f);
 
         private Vector3 _weaponPivotBaseLocalPos = new Vector3(0.28f, -0.24f, 0.50f);
         private Quaternion _weaponPivotBaseLocalRot = Quaternion.identity;
+        private Vector3 _computedAdsPivotLocalPos = new Vector3(0.06f, -0.155f, 0.36f);
+        private bool _hasComputedAdsPivotLocalPos;
         private float _meleeSwingTimer;
-        private const float MeleeSwingDuration = 0.24f;
+        private float _activeMeleeSwingDuration = BaseMeleeSwingDuration;
         private float _recoilTimer;
-        private const float RecoilDuration = 0.11f;
+        private float _activeRecoilDuration = BaseRecoilDuration;
+        private float _activeRecoilScale = 1.0f;
         private float _muzzleFlashTimer;
         private float _bobPhase;
         private bool _isMovingForBob;
         private bool _isSprintingForBob;
 
+        private bool? _adsInputOverride;
+        private float _adsBlend01;
+        private bool _isAdsActive;
+        private float _baseFov = 68f;
+        private bool _baseFovCaptured;
+        private Camera _cachedMainCamera;
+        private CinemachineCamera _cachedCinemachineCamera;
+        private bool _searchedCameraRefs;
+        private ThirdPersonCapsuleController _cachedPlayerController;
+        private RaidInventoryOverlayController _cachedInventoryOverlay;
+        private bool _searchedUiRefs;
+        private int _shotSequence;
+
         public CombatAndNoiseConfig Config => _config;
+        public WeaponCatalogConfig WeaponCatalog => _weaponCatalog;
         public PlayerCombatState CombatState => _combatState;
         public NoiseEventBus NoiseBus => _noiseBus;
+
+        public string ActiveMeleeWeaponId => _combatState != null ? _combatState.ActiveMeleeWeaponId : "melee_crowbar";
+        public string ActiveFirearmWeaponId => _combatState != null ? _combatState.ActiveFirearmWeaponId : "gun_pistol_9mm";
+        public WeaponAttachmentFlags ActiveFirearmAttachments => _combatState != null ? _combatState.ActiveFirearmAttachments : WeaponAttachmentFlags.None;
+
+        public WeaponStatsSnapshot ActiveMeleeStats => _combatState != null
+            ? _combatState.GetWeaponStatsSnapshot(ActiveWeaponSlot.Melee)
+            : WeaponStatsSnapshot.FromCombatConfig(_config ?? CombatAndNoiseConfig.Default(), ActiveWeaponSlot.Melee);
+
+        public WeaponStatsSnapshot ActiveFirearmStats => _combatState != null
+            ? _combatState.GetWeaponStatsSnapshot(ActiveWeaponSlot.Firearm)
+            : WeaponStatsSnapshot.FromCombatConfig(_config ?? CombatAndNoiseConfig.Default(), ActiveWeaponSlot.Firearm);
+
+        public WeaponStatsSnapshot ActiveWeaponStats => _combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Firearm
+            ? ActiveFirearmStats
+            : ActiveMeleeStats;
+
+        public bool IsAimingDownSights => _isAdsActive;
+        public float AdsBlend01 => _adsBlend01;
+        public float BaseCameraFov => _baseFov;
+        public float CurrentCameraFov
+        {
+            get
+            {
+                if (_cachedCinemachineCamera != null)
+                {
+                    return _cachedCinemachineCamera.Lens.FieldOfView;
+                }
+
+                if (_cachedMainCamera != null)
+                {
+                    return _cachedMainCamera.fieldOfView;
+                }
+
+                return Mathf.Lerp(_baseFov, ComputeTargetAdsFov(), _adsBlend01);
+            }
+        }
+
+        public bool IsTacticalLightEquippedAndActive =>
+            _combatState != null &&
+            _combatState.HasFirearm &&
+            _combatState.ActiveSlot == ActiveWeaponSlot.Firearm &&
+            ActiveFirearmStats.HasTacticalLight;
+
+        public float ActiveTacticalLightRangeMultiplier =>
+            IsTacticalLightEquippedAndActive ? ActiveFirearmStats.TacticalLightRangeMultiplier : 1.0f;
+
+        public float ActiveTacticalLightDrainMultiplier =>
+            IsTacticalLightEquippedAndActive ? ActiveFirearmStats.TacticalLightDrainMultiplier : 1.0f;
+
+        public GameObject ActiveMeleeViewModel =>
+            _dynamicMeleeInstance != null ? _dynamicMeleeInstance : _meleeWeaponModel;
+
+        public GameObject ActiveFirearmViewModel =>
+            _dynamicFirearmInstance != null ? _dynamicFirearmInstance : _firearmWeaponModel;
+
+        public Transform ActiveWeaponPivot => _weaponPivot;
+        public Vector3 ActiveMuzzleWorldPosition => ResolveMuzzleWorldPosition();
+        public float LastMuzzleFlashScale { get; private set; } = 1.0f;
+        public bool LastFireWasSuppressed { get; private set; }
+        public int LastShotPelletCount { get; private set; }
 
         public bool IsAuthority
         {
@@ -56,13 +171,11 @@ namespace ZSE.Game.Runtime
         public event Action<int> PlayerDamaged;
         public event Action PlayerDied;
         public event Action TargetKilled;
+        public event Action WeaponStateChanged;
 
         private void Awake()
         {
-            _config = JsonConfigLoader.LoadCombatAndNoise(_combatConfigJson);
-            _combatState = new PlayerCombatState(_config);
-            _noiseBus = new NoiseEventBus();
-            EnsureTracerRenderer();
+            EnsureInitialized();
 
             if (_weaponPivot != null)
             {
@@ -70,16 +183,57 @@ namespace ZSE.Game.Runtime
                 _weaponPivotBaseLocalRot = _weaponPivot.localRotation;
             }
 
+            if (_muzzleFlashObject != null)
+            {
+                _muzzleFlashBaseScale = _muzzleFlashObject.transform.localScale;
+                if (_muzzleFlashBaseScale.sqrMagnitude < 0.0001f)
+                {
+                    _muzzleFlashBaseScale = new Vector3(0.11f, 0.11f, 0.16f);
+                }
+            }
+
+            _activeMuzzleTip = _muzzleTip;
             DisableViewmodelShadowCasting();
             SyncWeaponVisuals();
         }
 
-        private void DisableViewmodelShadowCasting()
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            for (int i = 0; i < _tracerPool.Length; i++)
+            {
+                _tracerPool[i]?.Tick(dt);
+            }
+
+            if (_muzzleFlashTimer > 0f && _muzzleFlashObject != null)
+            {
+                _muzzleFlashTimer -= dt;
+                if (_muzzleFlashTimer <= 0f)
+                {
+                    _muzzleFlashObject.SetActive(false);
+                }
+            }
+
+            UpdateAimDownSights(dt);
+            UpdateWeaponAnimation(dt);
+        }
+
+        public void DisableViewmodelShadowCasting()
         {
             DisableRendererShadows(_weaponPivot);
             if (_meleeWeaponModel != null) DisableRendererShadows(_meleeWeaponModel.transform);
             if (_firearmWeaponModel != null) DisableRendererShadows(_firearmWeaponModel.transform);
+            if (_dynamicMeleeInstance != null) DisableRendererShadows(_dynamicMeleeInstance.transform);
+            if (_dynamicFirearmInstance != null) DisableRendererShadows(_dynamicFirearmInstance.transform);
             if (_muzzleFlashObject != null) DisableRendererShadows(_muzzleFlashObject.transform);
+
+            foreach (KeyValuePair<WeaponAttachmentFlags, GameObject> kvp in _mountedModsByFlag)
+            {
+                if (kvp.Value != null)
+                {
+                    DisableRendererShadows(kvp.Value.transform);
+                }
+            }
         }
 
         private static void DisableRendererShadows(Transform root)
@@ -95,39 +249,185 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void Update()
-        {
-            _tracerPresenter.Tick(Time.deltaTime);
-
-            if (_muzzleFlashTimer > 0f && _muzzleFlashObject != null)
-            {
-                _muzzleFlashTimer -= Time.deltaTime;
-                if (_muzzleFlashTimer <= 0f)
-                {
-                    _muzzleFlashObject.SetActive(false);
-                }
-            }
-
-            UpdateWeaponAnimation(Time.deltaTime);
-        }
-
         public void BindSharedNoiseBus(NoiseEventBus sharedBus)
         {
             _noiseBus = sharedBus ?? new NoiseEventBus();
         }
 
-        public void InitializeForRaid(ActiveRaidLoadout loadout, string ammoItemId, PlayerProgressionModifiers progressionModifiers = null)
+        public void ConfigureWeaponCatalog(WeaponCatalogConfig weaponCatalog)
         {
             EnsureInitialized();
-            _combatState.ResetFromRaidLoadout(loadout, ammoItemId);
-            _combatState.ApplyProgressionModifiers(progressionModifiers);
-            _meleeSwingTimer = 0f;
-            _recoilTimer = 0f;
-            _muzzleFlashTimer = 0f;
-            if (_muzzleFlashObject != null) _muzzleFlashObject.SetActive(false);
-            _tracerPresenter.Hide();
+            _weaponCatalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+        }
 
+        public void RegisterWeaponPrefabOverride(string weaponId, GameObject prefab)
+        {
+            if (string.IsNullOrWhiteSpace(weaponId))
+            {
+                return;
+            }
+
+            string key = weaponId.Trim();
+            if (prefab == null)
+            {
+                _weaponPrefabOverrides.Remove(key);
+            }
+            else
+            {
+                _weaponPrefabOverrides[key] = prefab;
+            }
+
+            if (string.Equals(_loadedMeleeWeaponId, key, StringComparison.Ordinal))
+            {
+                _loadedMeleeWeaponId = string.Empty;
+            }
+
+            if (string.Equals(_loadedFirearmWeaponId, key, StringComparison.Ordinal))
+            {
+                _loadedFirearmWeaponId = string.Empty;
+            }
+        }
+
+        public void RegisterAttachmentPrefabOverride(WeaponAttachmentFlags flag, GameObject prefab)
+        {
+            if (flag == WeaponAttachmentFlags.None)
+            {
+                return;
+            }
+
+            if (prefab == null)
+            {
+                _attachmentPrefabOverrides.Remove(flag);
+            }
+            else
+            {
+                _attachmentPrefabOverrides[flag] = prefab;
+            }
+
+            _mountedAttachmentFlags &= ~flag;
+        }
+
+        public void SetAimDownSightsInput(bool? overrideAiming)
+        {
+            _adsInputOverride = overrideAiming;
+        }
+
+        public float GetCurrentSpreadDegrees()
+        {
+            EnsureInitialized();
+            if (_combatState.ActiveSlot != ActiveWeaponSlot.Firearm || !_combatState.HasFirearm)
+            {
+                return 0f;
+            }
+
+            WeaponStatsSnapshot stats = ActiveFirearmStats;
+            return Mathf.Lerp(stats.SpreadHipDegrees, stats.SpreadAdsDegrees, _adsBlend01);
+        }
+
+        public void InitializeForRaid(
+            ActiveRaidLoadout loadout,
+            string ammoItemId,
+            PlayerProgressionModifiers progressionModifiers = null)
+        {
+            InitializeForRaid(loadout, ammoItemId, progressionModifiers, _weaponCatalog);
+        }
+
+        public void InitializeForRaid(
+            ActiveRaidLoadout loadout,
+            string ammoItemId,
+            PlayerProgressionModifiers progressionModifiers,
+            WeaponCatalogConfig weaponCatalog)
+        {
+            EnsureInitialized();
+            if (weaponCatalog != null)
+            {
+                _weaponCatalog = weaponCatalog;
+            }
+
+            _combatState.ResetFromRaidLoadout(loadout, ammoItemId, _weaponCatalog);
+            _combatState.ApplyProgressionModifiers(progressionModifiers);
+            ResetTransientCombatTimers();
             SyncWeaponVisuals();
+        }
+
+        public void InitializeForLoadoutSelection(
+            LoadoutSelection selection,
+            PlayerProgressionModifiers progressionModifiers = null,
+            WeaponCatalogConfig weaponCatalog = null)
+        {
+            EnsureInitialized();
+            if (weaponCatalog != null)
+            {
+                _weaponCatalog = weaponCatalog;
+            }
+
+            var itemsCfg = ItemsAndLoadoutsConfig.Default();
+            var tempLoadout = new ActiveRaidLoadout(
+                selection.TakeMelee ? selection.MeleeWeaponId : string.Empty,
+                selection.TakeFirearm ? selection.FirearmWeaponId : string.Empty,
+                itemsCfg.SecureContainerCapacity,
+                itemsCfg,
+                itemsCfg.BackpackGridWidth,
+                itemsCfg.BackpackGridHeight,
+                itemsCfg.SecureGridWidth,
+                itemsCfg.SecureGridHeight,
+                selection.AmmoItemId,
+                selection.FirearmAttachments);
+
+            if (selection.AmmoCount > 0 && !string.IsNullOrWhiteSpace(tempLoadout.AmmoItemId))
+            {
+                tempLoadout.TryAddInitialBackpackItem(tempLoadout.AmmoItemId, selection.AmmoCount);
+            }
+
+            InitializeForRaid(tempLoadout, tempLoadout.AmmoItemId, progressionModifiers, _weaponCatalog);
+        }
+
+        public void EquipWeaponsAndAttachments(
+            string meleeWeaponId,
+            string firearmWeaponId,
+            WeaponAttachmentFlags attachments,
+            int totalAmmo = 30,
+            bool switchToFirearm = true)
+        {
+            EnsureInitialized();
+            bool hasMelee = !string.IsNullOrWhiteSpace(meleeWeaponId);
+            bool hasFirearm = !string.IsNullOrWhiteSpace(firearmWeaponId);
+            string resolvedAmmoId = "ammo_9mm";
+            if (hasFirearm && _weaponCatalog.TryGetWeapon(firearmWeaponId.Trim(), out WeaponDefinition firearmDef) &&
+                !string.IsNullOrWhiteSpace(firearmDef.AmmoItemId))
+            {
+                resolvedAmmoId = firearmDef.AmmoItemId;
+            }
+
+            var itemsCfg = ItemsAndLoadoutsConfig.Default();
+            var loadout = new ActiveRaidLoadout(
+                hasMelee ? meleeWeaponId.Trim() : string.Empty,
+                hasFirearm ? firearmWeaponId.Trim() : string.Empty,
+                itemsCfg.SecureContainerCapacity,
+                itemsCfg,
+                itemsCfg.BackpackGridWidth,
+                itemsCfg.BackpackGridHeight,
+                itemsCfg.SecureGridWidth,
+                itemsCfg.SecureGridHeight,
+                resolvedAmmoId,
+                attachments);
+
+            if (hasFirearm && totalAmmo > 0)
+            {
+                loadout.TryAddInitialBackpackItem(resolvedAmmoId, totalAmmo);
+            }
+
+            PlayerProgressionModifiers currentMods = _combatState.ProgressionModifiers;
+            InitializeForRaid(loadout, resolvedAmmoId, currentMods, _weaponCatalog);
+
+            if (switchToFirearm && hasFirearm)
+            {
+                RequestSwitchWeapon(ActiveWeaponSlot.Firearm);
+            }
+            else if (hasMelee)
+            {
+                RequestSwitchWeapon(ActiveWeaponSlot.Melee);
+            }
         }
 
         public void ApplyProgressionModifiers(PlayerProgressionModifiers modifiers)
@@ -162,6 +462,12 @@ namespace ZSE.Game.Runtime
             bool switched = _combatState.SwitchWeapon(slot);
             if (switched)
             {
+                if (slot != ActiveWeaponSlot.Firearm)
+                {
+                    _adsBlend01 = 0f;
+                    _isAdsActive = false;
+                }
+
                 SyncWeaponVisuals();
             }
 
@@ -176,11 +482,15 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            return _combatState.TryStartReload();
-        }
+            bool started = _combatState.TryStartReload();
+            if (started)
+            {
+                _adsBlend01 = 0f;
+                _isAdsActive = false;
+            }
 
-        private readonly Collider[] _meleeOverlapBuffer = new Collider[24];
-        private readonly RaycastHit[] _firearmRaycastBuffer = new RaycastHit[24];
+            return started;
+        }
 
         public bool HasLivingTargetInMeleeRange(out float closestDistance)
         {
@@ -192,7 +502,10 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            float range = _combatState.ActiveSlot == ActiveWeaponSlot.Melee ? _config.MeleeRangeMeters : 1.9f;
+            float range = _combatState.ActiveSlot == ActiveWeaponSlot.Melee
+                ? ActiveMeleeStats.RangeMeters
+                : 1.9f;
+
             Vector3 origin = transform.position + (Vector3.up * _muzzleHeight);
             Vector3 forward = transform.forward;
             forward.y = 0f;
@@ -258,18 +571,42 @@ namespace ZSE.Game.Runtime
             bool killedTarget;
             if (result.WeaponSlot == ActiveWeaponSlot.Firearm)
             {
-                _recoilTimer = RecoilDuration;
+                WeaponStatsSnapshot firearmStats = ActiveFirearmStats;
+                _activeRecoilScale = firearmStats.RecoilScale * Mathf.Lerp(1.0f, 0.62f, _adsBlend01);
+                _activeRecoilDuration = BaseRecoilDuration * Mathf.Clamp(firearmStats.RecoilScale, 0.75f, 1.75f);
+                _recoilTimer = _activeRecoilDuration;
+
+                LastFireWasSuppressed = firearmStats.IsSuppressed;
+                LastShotPelletCount = result.PelletCount;
+
                 if (_muzzleFlashObject != null)
                 {
+                    float scaleFactor = firearmStats.IsSuppressed
+                        ? 0.28f
+                        : (result.PelletCount > 1 ? 1.45f : 1.0f);
+                    LastMuzzleFlashScale = scaleFactor;
+                    _muzzleFlashObject.transform.localScale = _muzzleFlashBaseScale * scaleFactor;
+                    if (_activeMuzzleTip != null)
+                    {
+                        _muzzleFlashObject.transform.position = _activeMuzzleTip.position;
+                    }
+
                     _muzzleFlashObject.SetActive(true);
-                    _muzzleFlashTimer = 0.055f;
+                    _muzzleFlashTimer = firearmStats.IsSuppressed ? 0.024f : 0.055f;
+                }
+                else
+                {
+                    LastMuzzleFlashScale = firearmStats.IsSuppressed ? 0.28f : 1.0f;
                 }
 
-                hitTarget = ResolveFirearmHit(origin, dir, result, out killedTarget);
+                hitTarget = ResolveFirearmHit(origin, dir, result, firearmStats, out killedTarget);
             }
             else
             {
-                _meleeSwingTimer = MeleeSwingDuration;
+                _activeMeleeSwingDuration = ResolveMeleeSwingDuration(ActiveMeleeStats.WeaponId);
+                _meleeSwingTimer = _activeMeleeSwingDuration;
+                LastFireWasSuppressed = false;
+                LastShotPelletCount = 1;
                 hitTarget = ResolveMeleeHit(origin, dir, result, out killedTarget);
             }
 
@@ -291,6 +628,8 @@ namespace ZSE.Game.Runtime
                 PlayerDamaged?.Invoke(applied);
                 if (_combatState.IsDead)
                 {
+                    _adsBlend01 = 0f;
+                    _isAdsActive = false;
                     PlayerDied?.Invoke();
                 }
             }
@@ -300,22 +639,38 @@ namespace ZSE.Game.Runtime
 
         public void SyncRemainingAmmoToLoadout(ActiveRaidLoadout loadout, string ammoItemId)
         {
-            if (loadout == null || _combatState == null || string.IsNullOrWhiteSpace(ammoItemId))
+            if (loadout == null || _combatState == null)
             {
                 return;
             }
 
-            loadout.SyncAmmoCount(ammoItemId, _combatState.TotalAmmo);
+            string targetAmmo = !string.IsNullOrWhiteSpace(ammoItemId)
+                ? ammoItemId
+                : (!string.IsNullOrWhiteSpace(_combatState.ActiveAmmoItemId) ? _combatState.ActiveAmmoItemId : loadout.AmmoItemId);
+            if (string.IsNullOrWhiteSpace(targetAmmo))
+            {
+                return;
+            }
+
+            loadout.SyncAmmoCount(targetAmmo, _combatState.TotalAmmo);
         }
 
         public void SyncReserveAmmoFromLoadout(ActiveRaidLoadout loadout, string ammoItemId)
         {
-            if (loadout == null || _combatState == null || string.IsNullOrWhiteSpace(ammoItemId))
+            if (loadout == null || _combatState == null)
             {
                 return;
             }
 
-            int gridTotal = loadout.GetTotalCount(ammoItemId);
+            string targetAmmo = !string.IsNullOrWhiteSpace(ammoItemId)
+                ? ammoItemId
+                : (!string.IsNullOrWhiteSpace(_combatState.ActiveAmmoItemId) ? _combatState.ActiveAmmoItemId : loadout.AmmoItemId);
+            if (string.IsNullOrWhiteSpace(targetAmmo))
+            {
+                return;
+            }
+
+            int gridTotal = loadout.GetTotalCount(targetAmmo);
             int targetReserve = Math.Max(0, gridTotal - _combatState.AmmoInMagazine);
             int delta = targetReserve - _combatState.AmmoInReserve;
             if (delta > 0)
@@ -324,51 +679,140 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private bool ResolveFirearmHit(Vector3 origin, Vector3 direction, AttackAttemptResult result, out bool killedTarget)
+        public GameObject GetMountedAttachmentObject(WeaponAttachmentFlags singleFlag)
+        {
+            return _mountedModsByFlag.TryGetValue(singleFlag, out GameObject go) ? go : null;
+        }
+
+        public Transform FindActiveFirearmAnchor(string anchorName)
+        {
+            GameObject firearm = ActiveFirearmViewModel;
+            if (firearm == null || string.IsNullOrWhiteSpace(anchorName))
+            {
+                return null;
+            }
+
+            return FindDescendantByName(firearm.transform, anchorName);
+        }
+
+        private bool ResolveFirearmHit(
+            Vector3 origin,
+            Vector3 direction,
+            AttackAttemptResult result,
+            WeaponStatsSnapshot stats,
+            out bool killedTarget)
         {
             killedTarget = false;
-            Vector3 endPoint = origin + (direction * result.RangeMeters);
             bool hitAny = false;
+            int pellets = Math.Max(1, result.PelletCount);
+            float spreadDegrees = GetCurrentSpreadDegrees();
+            _shotSequence++;
 
-            int hitCount = Physics.RaycastNonAlloc(origin, direction, _firearmRaycastBuffer, result.RangeMeters, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            float bestDist = float.MaxValue;
-            RaycastHit closestHit = default;
-            bool foundHit = false;
-
-            for (int i = 0; i < hitCount; i++)
+            Vector3 tracerStart = ResolveMuzzleWorldPosition();
+            if (tracerStart.sqrMagnitude < 0.0001f)
             {
-                Transform ht = _firearmRaycastBuffer[i].transform;
-                if (ht == transform || ht.IsChildOf(transform))
-                {
-                    continue;
-                }
-
-                if (_firearmRaycastBuffer[i].distance < bestDist)
-                {
-                    bestDist = _firearmRaycastBuffer[i].distance;
-                    closestHit = _firearmRaycastBuffer[i];
-                    foundHit = true;
-                }
+                tracerStart = origin + (transform.right * 0.18f) - (Vector3.up * 0.12f);
             }
 
-            if (foundHit)
+            Color tracerColor = stats.IsSuppressed
+                ? new Color(0.75f, 0.78f, 0.80f, 0.45f)
+                : new Color(1.0f, 0.86f, 0.42f, 1.0f);
+            float tracerWidth = stats.IsSuppressed ? 0.014f : (pellets > 1 ? 0.024f : 0.032f);
+
+            for (int p = 0; p < pellets; p++)
             {
-                endPoint = closestHit.point;
-                IDamageableTarget target = closestHit.collider.GetComponentInParent<IDamageableTarget>();
-                if (target != null && target.IsAlive)
+                Vector3 pelletDir = ComputeSpreadDirection(direction, spreadDegrees, p, pellets);
+                Vector3 endPoint = origin + (pelletDir * result.RangeMeters);
+
+                int hitCount = Physics.RaycastNonAlloc(
+                    origin,
+                    pelletDir,
+                    _firearmRaycastBuffer,
+                    result.RangeMeters,
+                    Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore);
+
+                float bestDist = float.MaxValue;
+                RaycastHit closestHit = default;
+                bool foundHit = false;
+
+                for (int i = 0; i < hitCount; i++)
                 {
-                    hitAny = true;
-                    killedTarget = target.ApplyHostDamage(result.Damage, closestHit.point);
-                    if (killedTarget)
+                    Transform ht = _firearmRaycastBuffer[i].transform;
+                    if (ht == null || ht == transform || ht.IsChildOf(transform))
                     {
-                        TargetKilled?.Invoke();
+                        continue;
+                    }
+
+                    if (_firearmRaycastBuffer[i].distance < bestDist)
+                    {
+                        bestDist = _firearmRaycastBuffer[i].distance;
+                        closestHit = _firearmRaycastBuffer[i];
+                        foundHit = true;
                     }
                 }
+
+                if (foundHit)
+                {
+                    endPoint = closestHit.point;
+                    IDamageableTarget target = closestHit.collider.GetComponentInParent<IDamageableTarget>();
+                    if (target != null && target.IsAlive)
+                    {
+                        hitAny = true;
+                        bool pelletKilled = target.ApplyHostDamage(result.Damage, closestHit.point);
+                        if (pelletKilled && !killedTarget)
+                        {
+                            killedTarget = true;
+                            TargetKilled?.Invoke();
+                        }
+                    }
+                }
+
+                ShowTracer(tracerStart, endPoint, tracerColor, tracerWidth);
             }
 
-            Vector3 tracerStart = _muzzleTip != null ? _muzzleTip.position : (origin + (transform.right * 0.18f) - (Vector3.up * 0.12f));
-            ShowTracer(tracerStart, endPoint, new Color(1.0f, 0.86f, 0.42f, 1.0f), 0.032f);
             return hitAny;
+        }
+
+        private Vector3 ComputeSpreadDirection(Vector3 forward, float spreadDegrees, int pelletIndex, int totalPellets)
+        {
+            if (spreadDegrees <= 0.001f)
+            {
+                return forward;
+            }
+
+            float effectiveHalfAngle = totalPellets == 1
+                ? spreadDegrees * (_isMovingForBob ? 0.65f : 0.30f)
+                : spreadDegrees;
+
+            // Zero-GC deterministic golden-angle stratified cone distribution with subtle per-shot phase jitter
+            Vector3 upRef = Mathf.Abs(forward.y) > 0.94f ? Vector3.right : Vector3.up;
+            Vector3 right = Vector3.Cross(upRef, forward).normalized;
+            Vector3 up = Vector3.Cross(forward, right).normalized;
+
+            float radialFrac;
+            float angleRad;
+            if (totalPellets == 1)
+            {
+                radialFrac = _adsBlend01 > 0.5f ? 0.25f : 0.55f;
+                angleRad = (_shotSequence * 2.3999632f);
+            }
+            else if (pelletIndex == 0)
+            {
+                radialFrac = 0.18f;
+                angleRad = (_shotSequence * 1.1f);
+            }
+            else
+            {
+                float t = (float)pelletIndex / Math.Max(1, totalPellets - 1);
+                radialFrac = Mathf.Sqrt(0.25f + 0.75f * t);
+                angleRad = (pelletIndex * 2.3999632f) + (_shotSequence * 0.73f);
+            }
+
+            float coneRad = Mathf.Deg2Rad * effectiveHalfAngle * radialFrac;
+            float sinCone = Mathf.Sin(coneRad);
+            Vector3 offset = (right * Mathf.Cos(angleRad) + up * Mathf.Sin(angleRad)) * sinCone;
+            return ((forward * Mathf.Cos(coneRad)) + offset).normalized;
         }
 
         private bool ResolveMeleeHit(Vector3 origin, Vector3 direction, AttackAttemptResult result, out bool killedTarget)
@@ -427,7 +871,6 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            // Crisp melee swing arc line right across the strike zone
             Vector3 side = Vector3.Cross(Vector3.up, flatDir).normalized;
             Vector3 swingStart = origin + (side * -0.75f) + (flatDir * 0.75f) + (Vector3.up * 0.15f);
             Vector3 swingEnd = origin + (side * 0.75f) + (flatDir * (result.RangeMeters * 0.88f)) - (Vector3.up * 0.15f);
@@ -442,14 +885,399 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (_meleeWeaponModel != null)
+            SyncMeleeVisualModel();
+            SyncFirearmVisualModelAndAttachments();
+            DisableViewmodelShadowCasting();
+            WeaponStateChanged?.Invoke();
+        }
+
+        private void SyncMeleeVisualModel()
+        {
+            string meleeId = _combatState.ActiveMeleeWeaponId;
+            bool showMelee = _combatState.HasMeleeWeapon && _combatState.ActiveSlot == ActiveWeaponSlot.Melee;
+
+            if (_combatState.HasMeleeWeapon && _weaponPivot != null && !string.Equals(_loadedMeleeWeaponId, meleeId, StringComparison.Ordinal))
             {
-                _meleeWeaponModel.SetActive(_combatState.ActiveSlot == ActiveWeaponSlot.Melee);
+                GameObject prefab = ResolveWeaponPrefab(meleeId);
+                if (_dynamicMeleeInstance != null)
+                {
+                    DestroyRuntimeObject(_dynamicMeleeInstance);
+                    _dynamicMeleeInstance = null;
+                }
+
+                if (prefab != null)
+                {
+                    _dynamicMeleeInstance = Instantiate(prefab, _weaponPivot, false);
+                    _dynamicMeleeInstance.name = $"DynamicMelee_{meleeId}";
+                    StripCollidersAndLights(_dynamicMeleeInstance);
+                    _loadedMeleeWeaponId = meleeId;
+                }
+                else
+                {
+                    _loadedMeleeWeaponId = string.Empty;
+                }
             }
 
-            if (_firearmWeaponModel != null)
+            if (_dynamicMeleeInstance != null)
             {
-                _firearmWeaponModel.SetActive(_combatState.ActiveSlot == ActiveWeaponSlot.Firearm);
+                _dynamicMeleeInstance.SetActive(showMelee);
+                if (_meleeWeaponModel != null)
+                {
+                    _meleeWeaponModel.SetActive(false);
+                }
+            }
+            else if (_meleeWeaponModel != null)
+            {
+                _meleeWeaponModel.SetActive(showMelee);
+            }
+        }
+
+        private void SyncFirearmVisualModelAndAttachments()
+        {
+            string firearmId = _combatState.ActiveFirearmWeaponId;
+            WeaponAttachmentFlags targetAttachments = ActiveFirearmStats.Attachments;
+            bool showFirearm = _combatState.HasFirearm && _combatState.ActiveSlot == ActiveWeaponSlot.Firearm;
+
+            bool firearmModelReloaded = false;
+            if (_combatState.HasFirearm && _weaponPivot != null && !string.Equals(_loadedFirearmWeaponId, firearmId, StringComparison.Ordinal))
+            {
+                ClearMountedAttachments();
+                if (_dynamicFirearmInstance != null)
+                {
+                    DestroyRuntimeObject(_dynamicFirearmInstance);
+                    _dynamicFirearmInstance = null;
+                }
+
+                GameObject prefab = ResolveWeaponPrefab(firearmId);
+                if (prefab != null)
+                {
+                    _dynamicFirearmInstance = Instantiate(prefab, _weaponPivot, false);
+                    _dynamicFirearmInstance.name = $"DynamicFirearm_{firearmId}";
+                    StripCollidersAndLights(_dynamicFirearmInstance);
+                    _loadedFirearmWeaponId = firearmId;
+                    firearmModelReloaded = true;
+                }
+                else
+                {
+                    _loadedFirearmWeaponId = string.Empty;
+                }
+            }
+
+            if (_dynamicFirearmInstance != null)
+            {
+                _dynamicFirearmInstance.SetActive(showFirearm);
+                if (_firearmWeaponModel != null)
+                {
+                    if (_muzzleFlashObject != null && _weaponPivot != null &&
+                        _muzzleFlashObject.transform.IsChildOf(_firearmWeaponModel.transform))
+                    {
+                        _muzzleFlashObject.transform.SetParent(_weaponPivot, worldPositionStays: false);
+                    }
+
+                    _firearmWeaponModel.SetActive(false);
+                }
+            }
+            else if (_firearmWeaponModel != null)
+            {
+                _firearmWeaponModel.SetActive(showFirearm);
+            }
+
+            GameObject activeFirearmGo = ActiveFirearmViewModel;
+            if (activeFirearmGo != null && (firearmModelReloaded || _mountedAttachmentFlags != targetAttachments))
+            {
+                MountAttachmentsOnFirearm(activeFirearmGo.transform, targetAttachments);
+                _mountedAttachmentFlags = targetAttachments;
+            }
+
+            UpdateActiveMuzzleTip(activeFirearmGo);
+            RecomputeAdsPivotLocalPos(activeFirearmGo, targetAttachments);
+        }
+
+        private void MountAttachmentsOnFirearm(Transform firearmRoot, WeaponAttachmentFlags attachments)
+        {
+            ClearMountedAttachments();
+            if (firearmRoot == null || attachments == WeaponAttachmentFlags.None)
+            {
+                return;
+            }
+
+            WeaponAttachmentFlags[] singleFlags = WeaponCatalogConfig.GetSingleFlags();
+            for (int i = 0; i < singleFlags.Length; i++)
+            {
+                WeaponAttachmentFlags flag = singleFlags[i];
+                if ((attachments & flag) == 0)
+                {
+                    continue;
+                }
+
+                string anchorName = GetAnchorNameForFlag(flag);
+                Transform anchor = FindDescendantByName(firearmRoot, anchorName);
+                if (anchor == null)
+                {
+                    continue;
+                }
+
+                GameObject modPrefab = ResolveAttachmentPrefab(flag);
+                if (modPrefab == null)
+                {
+                    continue;
+                }
+
+                GameObject modInst = Instantiate(modPrefab, anchor, false);
+                modInst.name = $"Mounted_{flag}";
+                modInst.transform.localPosition = Vector3.zero;
+                modInst.transform.localRotation = Quaternion.identity;
+                modInst.transform.localScale = Vector3.one;
+                StripCollidersAndLights(modInst);
+                _mountedModsByFlag[flag] = modInst;
+            }
+        }
+
+        private void ClearMountedAttachments()
+        {
+            foreach (KeyValuePair<WeaponAttachmentFlags, GameObject> kvp in _mountedModsByFlag)
+            {
+                if (kvp.Value != null)
+                {
+                    DestroyRuntimeObject(kvp.Value);
+                }
+            }
+
+            _mountedModsByFlag.Clear();
+            _mountedAttachmentFlags = WeaponAttachmentFlags.None;
+        }
+
+        private void UpdateActiveMuzzleTip(GameObject firearmGo)
+        {
+            if (_mountedModsByFlag.TryGetValue(WeaponAttachmentFlags.Suppressor, out GameObject suppressorGo) && suppressorGo != null)
+            {
+                Transform supTip = FindDescendantByName(suppressorGo.transform, "Anchor_Muzzle")
+                    ?? FindDescendantByName(suppressorGo.transform, "MuzzleTip");
+                if (supTip != null)
+                {
+                    _activeMuzzleTip = supTip;
+                    return;
+                }
+            }
+
+            if (firearmGo != null)
+            {
+                Transform tip = FindDescendantByName(firearmGo.transform, "Anchor_Muzzle")
+                    ?? FindDescendantByName(firearmGo.transform, "MuzzleTip");
+                if (tip != null)
+                {
+                    _activeMuzzleTip = tip;
+                    return;
+                }
+            }
+
+            _activeMuzzleTip = _muzzleTip;
+        }
+
+        private void RecomputeAdsPivotLocalPos(GameObject firearmGo, WeaponAttachmentFlags attachments)
+        {
+            _hasComputedAdsPivotLocalPos = false;
+            if (_weaponPivot == null || firearmGo == null)
+            {
+                return;
+            }
+
+            Transform opticAnchor = FindDescendantByName(firearmGo.transform, "Anchor_Optic");
+            if (opticAnchor == null)
+            {
+                return;
+            }
+
+            bool hasOptic = (attachments & WeaponAttachmentFlags.Optic) != 0;
+            // WP_Mod_RedDot emitter dot sits +0.029m above Anchor_Optic; iron sight top sits ~+0.011m above Anchor_Optic.
+            Vector3 sightOffsetInOpticLocal = hasOptic
+                ? new Vector3(0f, 0.029f, -0.020f)
+                : new Vector3(0f, 0.011f, 0f);
+
+            Vector3 sightWorld = opticAnchor.TransformPoint(sightOffsetInOpticLocal);
+            Vector3 sightInPivot = _weaponPivot.InverseTransformPoint(sightWorld);
+
+            float targetZ = hasOptic ? _weaponPivotAdsLocalPos.z + _weaponPivotOpticAdsOffset.z : _weaponPivotAdsLocalPos.z;
+            _computedAdsPivotLocalPos = new Vector3(-sightInPivot.x, -sightInPivot.y, targetZ);
+            _hasComputedAdsPivotLocalPos = true;
+        }
+
+        public Vector3 GetActiveAdsSightWorldPosition()
+        {
+            GameObject firearmGo = ActiveFirearmViewModel;
+            if (firearmGo == null)
+            {
+                return _weaponPivot != null ? _weaponPivot.position : transform.position;
+            }
+
+            Transform opticAnchor = FindDescendantByName(firearmGo.transform, "Anchor_Optic");
+            if (opticAnchor == null)
+            {
+                return firearmGo.transform.position;
+            }
+
+            bool hasOptic = ActiveFirearmStats.HasOptic;
+            Vector3 sightOffsetInOpticLocal = hasOptic
+                ? new Vector3(0f, 0.029f, -0.020f)
+                : new Vector3(0f, 0.011f, 0f);
+            return opticAnchor.TransformPoint(sightOffsetInOpticLocal);
+        }
+
+        private Vector3 ResolveMuzzleWorldPosition()
+        {
+            if (_activeMuzzleTip != null)
+            {
+                return _activeMuzzleTip.position;
+            }
+
+            if (_muzzleTip != null)
+            {
+                return _muzzleTip.position;
+            }
+
+            if (_attackOriginOverride != null)
+            {
+                return _attackOriginOverride.position + (transform.right * 0.18f) - (Vector3.up * 0.12f);
+            }
+
+            return transform.position + (Vector3.up * _muzzleHeight) + (transform.right * 0.18f);
+        }
+
+        private GameObject ResolveWeaponPrefab(string weaponId)
+        {
+            if (string.IsNullOrWhiteSpace(weaponId))
+            {
+                return null;
+            }
+
+            if (_weaponPrefabOverrides.TryGetValue(weaponId, out GameObject custom))
+            {
+                return custom;
+            }
+
+            string path = GetFirstPersonWeaponResourcePath(weaponId);
+            return !string.IsNullOrEmpty(path) ? Resources.Load<GameObject>(path) : null;
+        }
+
+        private GameObject ResolveAttachmentPrefab(WeaponAttachmentFlags flag)
+        {
+            if (_attachmentPrefabOverrides.TryGetValue(flag, out GameObject custom))
+            {
+                return custom;
+            }
+
+            string path = GetAttachmentResourcePath(flag);
+            return !string.IsNullOrEmpty(path) ? Resources.Load<GameObject>(path) : null;
+        }
+
+        private void UpdateAimDownSights(float dt)
+        {
+            EnsureCameraAndUiReferences();
+
+            bool canAds = _combatState != null &&
+                          !_combatState.IsDead &&
+                          _combatState.HasFirearm &&
+                          _combatState.ActiveSlot == ActiveWeaponSlot.Firearm &&
+                          !_combatState.IsReloading &&
+                          (_cachedInventoryOverlay == null || !_cachedInventoryOverlay.IsOpen);
+
+            bool wantsAds = false;
+            if (canAds)
+            {
+                if (_adsInputOverride.HasValue)
+                {
+                    wantsAds = _adsInputOverride.Value;
+                }
+                else
+                {
+                    Mouse mouse = Mouse.current;
+                    bool playerDisabled = _cachedPlayerController != null && !_cachedPlayerController.enabled;
+                    wantsAds = mouse != null && mouse.rightButton.isPressed && !playerDisabled;
+                }
+            }
+
+            float speed = _adsBlendSpeed * (ActiveFirearmStats.HasOptic ? 1.15f : 1.0f);
+            _adsBlend01 = Mathf.MoveTowards(_adsBlend01, wantsAds ? 1f : 0f, dt * speed);
+            _isAdsActive = _adsBlend01 > 0.5f;
+
+            float targetAdsFov = ComputeTargetAdsFov();
+            float desiredFov = Mathf.Lerp(_baseFov, targetAdsFov, _adsBlend01);
+            ApplyCameraFov(desiredFov);
+        }
+
+        private float ComputeTargetAdsFov()
+        {
+            WeaponStatsSnapshot stats = ActiveFirearmStats;
+            float drop = stats.HasOptic ? _opticAdsZoomDropDegrees : _adsZoomDropDegrees;
+            if (string.Equals(stats.WeaponId, "gun_carbine_556", StringComparison.Ordinal))
+            {
+                drop += 2f;
+            }
+            else if (string.Equals(stats.WeaponId, "gun_shotgun_12g", StringComparison.Ordinal))
+            {
+                drop = Math.Max(8f, drop - 4f);
+            }
+
+            return Mathf.Max(36f, _baseFov - drop);
+        }
+
+        private void ApplyCameraFov(float fov)
+        {
+            if (_cachedCinemachineCamera != null)
+            {
+                LensSettings lens = _cachedCinemachineCamera.Lens;
+                if (Mathf.Abs(lens.FieldOfView - fov) > 0.005f)
+                {
+                    lens.FieldOfView = fov;
+                    _cachedCinemachineCamera.Lens = lens;
+                }
+            }
+
+            if (_cachedMainCamera != null && _cachedCinemachineCamera == null)
+            {
+                if (Mathf.Abs(_cachedMainCamera.fieldOfView - fov) > 0.005f)
+                {
+                    _cachedMainCamera.fieldOfView = fov;
+                }
+            }
+        }
+
+        private void EnsureCameraAndUiReferences()
+        {
+            if (_cachedMainCamera == null)
+            {
+                _cachedMainCamera = Camera.main;
+            }
+
+            if (!_searchedCameraRefs)
+            {
+                _searchedCameraRefs = true;
+                _cachedCinemachineCamera = FindAnyObjectByType<CinemachineCamera>();
+            }
+
+            if (!_searchedUiRefs)
+            {
+                _searchedUiRefs = true;
+                _cachedPlayerController = GetComponent<ThirdPersonCapsuleController>();
+                _cachedInventoryOverlay = FindAnyObjectByType<RaidInventoryOverlayController>();
+            }
+
+            if (!_baseFovCaptured)
+            {
+                if (_cachedCinemachineCamera != null)
+                {
+                    _baseFov = _cachedCinemachineCamera.Lens.FieldOfView > 10f
+                        ? _cachedCinemachineCamera.Lens.FieldOfView
+                        : _defaultBaseFov;
+                    _baseFovCaptured = true;
+                }
+                else if (_cachedMainCamera != null)
+                {
+                    _baseFov = _cachedMainCamera.fieldOfView > 10f
+                        ? _cachedMainCamera.fieldOfView
+                        : _defaultBaseFov;
+                    _baseFovCaptured = true;
+                }
             }
         }
 
@@ -460,12 +1288,20 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            // Subtle First-Person movement sway/bob
+            Vector3 adsPos = _hasComputedAdsPivotLocalPos ? _computedAdsPivotLocalPos : _weaponPivotAdsLocalPos;
+            if (!_hasComputedAdsPivotLocalPos && _combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Firearm && ActiveFirearmStats.HasOptic)
+            {
+                adsPos += _weaponPivotOpticAdsOffset;
+            }
+
+            Vector3 restingPos = Vector3.Lerp(_weaponPivotBaseLocalPos, adsPos, _adsBlend01);
+            Quaternion restingRot = Quaternion.Slerp(_weaponPivotBaseLocalRot, Quaternion.identity, _adsBlend01);
+
             Vector3 bobOffset = Vector3.zero;
             if (_isMovingForBob)
             {
                 float bobSpeed = _isSprintingForBob ? 12.5f : 8.0f;
-                float bobAmp = _isSprintingForBob ? 0.022f : 0.011f;
+                float bobAmp = (_isSprintingForBob ? 0.022f : 0.011f) * Mathf.Lerp(1.0f, 0.22f, _adsBlend01);
                 _bobPhase += dt * bobSpeed;
                 bobOffset = new Vector3(
                     Mathf.Cos(_bobPhase) * bobAmp,
@@ -480,32 +1316,61 @@ namespace ZSE.Game.Runtime
             if (_meleeSwingTimer > 0f)
             {
                 _meleeSwingTimer = Mathf.Max(0f, _meleeSwingTimer - dt);
-                float progress = 1f - (_meleeSwingTimer / MeleeSwingDuration);
+                float progress = 1f - (_meleeSwingTimer / Mathf.Max(0.05f, _activeMeleeSwingDuration));
                 float swingCurve = Mathf.Sin(progress * Mathf.PI);
 
-                // Punchy First-Person diagonal crowbar sweep across center screen
-                Quaternion swingRot = Quaternion.Euler(
-                    Mathf.Lerp(-12f, 48f, swingCurve),
-                    Mathf.Lerp(10f, -68f, swingCurve),
-                    Mathf.Lerp(5f, 52f, swingCurve));
-                Vector3 swingOffset = new Vector3(-0.34f * swingCurve, 0.06f * swingCurve, 0.22f * swingCurve);
+                bool isAxe = string.Equals(ActiveMeleeWeaponId, "melee_fire_axe", StringComparison.Ordinal);
+                bool isKnife = string.Equals(ActiveMeleeWeaponId, "melee_combat_knife", StringComparison.Ordinal);
 
-                _weaponPivot.localPosition = _weaponPivotBaseLocalPos + bobOffset + swingOffset;
-                _weaponPivot.localRotation = _weaponPivotBaseLocalRot * swingRot;
+                float pitchEnd = isAxe ? 64f : (isKnife ? 28f : 48f);
+                float yawEnd = isAxe ? -82f : (isKnife ? -44f : -68f);
+                float rollEnd = isAxe ? 68f : (isKnife ? 30f : 52f);
+                float lateralAmp = isKnife ? 0.22f : (isAxe ? 0.42f : 0.34f);
+
+                Quaternion swingRot = Quaternion.Euler(
+                    Mathf.Lerp(-12f, pitchEnd, swingCurve),
+                    Mathf.Lerp(10f, yawEnd, swingCurve),
+                    Mathf.Lerp(5f, rollEnd, swingCurve));
+                Vector3 swingOffset = new Vector3(-lateralAmp * swingCurve, 0.06f * swingCurve, 0.22f * swingCurve);
+
+                _weaponPivot.localPosition = restingPos + bobOffset + swingOffset;
+                _weaponPivot.localRotation = restingRot * swingRot;
                 return;
             }
 
             if (_recoilTimer > 0f)
             {
                 _recoilTimer = Mathf.Max(0f, _recoilTimer - dt);
-                float kick = Mathf.Sin((1f - (_recoilTimer / RecoilDuration)) * Mathf.PI);
-                _weaponPivot.localPosition = _weaponPivotBaseLocalPos + bobOffset + new Vector3(0f, 0.025f * kick, -0.085f * kick);
-                _weaponPivot.localRotation = _weaponPivotBaseLocalRot * Quaternion.Euler(-15f * kick, 0f, 0f);
+                float kick = Mathf.Sin((1f - (_recoilTimer / Mathf.Max(0.04f, _activeRecoilDuration))) * Mathf.PI);
+                float kickZ = -0.075f * _activeRecoilScale * kick;
+                float kickY = 0.020f * _activeRecoilScale * kick;
+                float kickPitch = -13f * _activeRecoilScale * kick;
+
+                _weaponPivot.localPosition = restingPos + bobOffset + new Vector3(0f, kickY, kickZ);
+                _weaponPivot.localRotation = restingRot * Quaternion.Euler(kickPitch, 0f, 0f);
                 return;
             }
 
-            _weaponPivot.localPosition = _weaponPivotBaseLocalPos + bobOffset;
-            _weaponPivot.localRotation = _weaponPivotBaseLocalRot;
+            _weaponPivot.localPosition = restingPos + bobOffset;
+            _weaponPivot.localRotation = restingRot;
+        }
+
+        private void ResetTransientCombatTimers()
+        {
+            _meleeSwingTimer = 0f;
+            _recoilTimer = 0f;
+            _muzzleFlashTimer = 0f;
+            _adsBlend01 = 0f;
+            _isAdsActive = false;
+            if (_muzzleFlashObject != null)
+            {
+                _muzzleFlashObject.SetActive(false);
+            }
+
+            for (int i = 0; i < _tracerPool.Length; i++)
+            {
+                _tracerPool[i]?.Hide();
+            }
         }
 
         private void EnsureInitialized()
@@ -513,6 +1378,11 @@ namespace ZSE.Game.Runtime
             if (_config == null)
             {
                 _config = JsonConfigLoader.LoadCombatAndNoise(_combatConfigJson);
+            }
+
+            if (_weaponCatalog == null)
+            {
+                _weaponCatalog = JsonConfigLoader.LoadWeaponCatalog(_weaponsConfigJson);
             }
 
             if (_combatState == null)
@@ -526,21 +1396,133 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private readonly CombatTracerPresenter _tracerPresenter = new CombatTracerPresenter("CombatTracerLine");
-
         private void OnDestroy()
         {
-            _tracerPresenter.Dispose();
-        }
-
-        private void EnsureTracerRenderer()
-        {
-            // Managed lazily by CombatTracerPresenter on first Show().
+            for (int i = 0; i < _tracerPool.Length; i++)
+            {
+                _tracerPool[i]?.Dispose();
+                _tracerPool[i] = null;
+            }
         }
 
         private void ShowTracer(Vector3 start, Vector3 end, Color color, float width)
         {
-            _tracerPresenter.Show(transform, start, end, color, width, _tracerDurationSeconds);
+            CombatTracerPresenter presenter = _tracerPool[_tracerPoolCursor];
+            if (presenter == null)
+            {
+                presenter = new CombatTracerPresenter($"CombatTracerLine_{_tracerPoolCursor}");
+                _tracerPool[_tracerPoolCursor] = presenter;
+            }
+
+            _tracerPoolCursor = (_tracerPoolCursor + 1) % _tracerPool.Length;
+            presenter.Show(transform, start, end, color, width, _tracerDurationSeconds);
+        }
+
+        private static float ResolveMeleeSwingDuration(string meleeWeaponId)
+        {
+            return meleeWeaponId switch
+            {
+                "melee_combat_knife" => 0.16f,
+                "melee_fire_axe" => 0.34f,
+                _ => BaseMeleeSwingDuration
+            };
+        }
+
+        public static string GetFirstPersonWeaponResourcePath(string weaponId)
+        {
+            return weaponId switch
+            {
+                "melee_crowbar" => "Weapons/FP/WP_Crowbar_Hero",
+                "melee_combat_knife" => "Weapons/FP/WP_CombatKnife_Hero",
+                "melee_fire_axe" => "Weapons/FP/WP_FireAxe_Hero",
+                "gun_pistol_9mm" => "Weapons/FP/WP_Pistol9mm_Hero",
+                "gun_smg_9mm" => "Weapons/FP/WP_Smg9mm_Hero",
+                "gun_shotgun_12g" => "Weapons/FP/WP_Shotgun12g_Hero",
+                "gun_carbine_556" => "Weapons/FP/WP_Carbine556_Hero",
+                _ => string.Empty
+            };
+        }
+
+        public static string GetAttachmentResourcePath(WeaponAttachmentFlags singleFlag)
+        {
+            return singleFlag switch
+            {
+                WeaponAttachmentFlags.Suppressor => "Weapons/Mods/WP_Mod_Suppressor",
+                WeaponAttachmentFlags.Optic => "Weapons/Mods/WP_Mod_RedDot",
+                WeaponAttachmentFlags.ExtendedMagazine => "Weapons/Mods/WP_Mod_ExtMag",
+                WeaponAttachmentFlags.TacticalLight => "Weapons/Mods/WP_Mod_TacLight",
+                _ => string.Empty
+            };
+        }
+
+        public static string GetAnchorNameForFlag(WeaponAttachmentFlags singleFlag)
+        {
+            return singleFlag switch
+            {
+                WeaponAttachmentFlags.Suppressor => "Anchor_Muzzle",
+                WeaponAttachmentFlags.Optic => "Anchor_Optic",
+                WeaponAttachmentFlags.ExtendedMagazine => "Anchor_Mag",
+                WeaponAttachmentFlags.TacticalLight => "Anchor_Rail",
+                _ => string.Empty
+            };
+        }
+
+        private static Transform FindDescendantByName(Transform root, string targetName)
+        {
+            if (root == null || string.IsNullOrEmpty(targetName))
+            {
+                return null;
+            }
+
+            Transform[] children = root.GetComponentsInChildren<Transform>(includeInactive: true);
+            for (int i = 0; i < children.Length; i++)
+            {
+                if (string.Equals(children[i].name, targetName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return children[i];
+                }
+            }
+
+            return null;
+        }
+
+        private static void StripCollidersAndLights(GameObject root)
+        {
+            if (root == null) return;
+
+            Collider[] cols = root.GetComponentsInChildren<Collider>(includeInactive: true);
+            for (int i = 0; i < cols.Length; i++)
+            {
+                if (cols[i] != null)
+                {
+                    cols[i].enabled = false;
+                    DestroyRuntimeObject(cols[i]);
+                }
+            }
+
+            // Strictly 1 active SpotLight (PlayerFlashlight on CameraTarget): strip any accidental light on weapon/mod FBX.
+            Light[] lights = root.GetComponentsInChildren<Light>(includeInactive: true);
+            for (int i = 0; i < lights.Length; i++)
+            {
+                if (lights[i] != null)
+                {
+                    lights[i].enabled = false;
+                    DestroyRuntimeObject(lights[i]);
+                }
+            }
+        }
+
+        private static void DestroyRuntimeObject(UnityEngine.Object obj)
+        {
+            if (obj == null) return;
+            if (Application.isPlaying)
+            {
+                Destroy(obj);
+            }
+            else
+            {
+                DestroyImmediate(obj);
+            }
         }
     }
 }

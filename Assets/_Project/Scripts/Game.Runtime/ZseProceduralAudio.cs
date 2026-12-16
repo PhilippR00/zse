@@ -6,8 +6,9 @@ namespace ZSE.Game.Runtime
 {
     /// <summary>
     /// Zero-dependency procedural survival audio synthesizer for ZSE.
-    /// Generates tactile foley & combat clips (9mm gunshot, crowbar swing/hit, footsteps, reload,
-    /// flashlight click, loot latch, bite crunch, extraction siren, late-autumn wind ambience).
+    /// Generates distinct tactile foley & combat clips: suppressed muted pffft, booming 12G shotgun,
+    /// snappy 9mm SMG, crisp 5.56 carbine, 9mm pistol, fast knife slash, heavy fire axe cleave,
+    /// crowbar swing/hit, footsteps, flashlight click, loot latch, bite crunch, extraction siren, wind.
     /// </summary>
     public sealed class ZseProceduralAudio : MonoBehaviour
     {
@@ -22,9 +23,17 @@ namespace ZSE.Game.Runtime
         private ThirdPersonCapsuleController _player;
 
         private AudioClip _clipGunshot;
+        private AudioClip _clipGunshotSuppressed;
+        private AudioClip _clipGunshotSmg9mm;
+        private AudioClip _clipGunshotShotgun12g;
+        private AudioClip _clipGunshotCarbine556;
         private AudioClip _clipRaiderGunshot;
         private AudioClip _clipMeleeSwing;
         private AudioClip _clipMeleeHit;
+        private AudioClip _clipKnifeSwing;
+        private AudioClip _clipKnifeHit;
+        private AudioClip _clipFireAxeSwing;
+        private AudioClip _clipFireAxeHit;
         private AudioClip _clipKillConfirm;
         private AudioClip _clipFootstep;
         private AudioClip _clipFlashlightClick;
@@ -35,6 +44,9 @@ namespace ZSE.Game.Runtime
 
         private float _footstepTimer;
         private int _lastAlarmPulseCount;
+
+        public string LastPlayedClipName { get; private set; } = string.Empty;
+        public float LastPlayedVolume { get; private set; }
 
         private void Awake()
         {
@@ -101,9 +113,17 @@ namespace ZSE.Game.Runtime
         private void OnDestroy()
         {
             DestroyClip(ref _clipGunshot);
+            DestroyClip(ref _clipGunshotSuppressed);
+            DestroyClip(ref _clipGunshotSmg9mm);
+            DestroyClip(ref _clipGunshotShotgun12g);
+            DestroyClip(ref _clipGunshotCarbine556);
             DestroyClip(ref _clipRaiderGunshot);
             DestroyClip(ref _clipMeleeSwing);
             DestroyClip(ref _clipMeleeHit);
+            DestroyClip(ref _clipKnifeSwing);
+            DestroyClip(ref _clipKnifeHit);
+            DestroyClip(ref _clipFireAxeSwing);
+            DestroyClip(ref _clipFireAxeHit);
             DestroyClip(ref _clipKillConfirm);
             DestroyClip(ref _clipFootstep);
             DestroyClip(ref _clipFlashlightClick);
@@ -156,6 +176,47 @@ namespace ZSE.Game.Runtime
         public void PlayRaiderGunshot() => PlayOneShotSafe(_clipRaiderGunshot, 0.58f, UnityEngine.Random.Range(0.92f, 1.06f));
         public void PlayRaiderMelee() => PlayOneShotSafe(_clipMeleeSwing, 0.42f, UnityEngine.Random.Range(0.88f, 1.04f));
 
+        public AudioClip SelectFirearmClip(string weaponId, bool isSuppressed, out float volume)
+        {
+            if (isSuppressed)
+            {
+                volume = 0.38f;
+                return _clipGunshotSuppressed;
+            }
+
+            switch (weaponId)
+            {
+                case "gun_shotgun_12g":
+                    volume = 0.92f;
+                    return _clipGunshotShotgun12g;
+                case "gun_smg_9mm":
+                    volume = 0.68f;
+                    return _clipGunshotSmg9mm;
+                case "gun_carbine_556":
+                    volume = 0.84f;
+                    return _clipGunshotCarbine556;
+                default:
+                    volume = 0.78f;
+                    return _clipGunshot;
+            }
+        }
+
+        public AudioClip SelectMeleeClip(string weaponId, bool hitTarget, out float volume)
+        {
+            switch (weaponId)
+            {
+                case "melee_combat_knife":
+                    volume = hitTarget ? 0.58f : 0.36f;
+                    return hitTarget ? _clipKnifeHit : _clipKnifeSwing;
+                case "melee_fire_axe":
+                    volume = hitTarget ? 0.84f : 0.56f;
+                    return hitTarget ? _clipFireAxeHit : _clipFireAxeSwing;
+                default:
+                    volume = hitTarget ? 0.72f : 0.48f;
+                    return hitTarget ? _clipMeleeHit : _clipMeleeSwing;
+            }
+        }
+
         private void HandleAttackResolved(AttackAttemptResult result, bool hitTarget, bool killedTarget)
         {
             if (!result.Succeeded)
@@ -165,11 +226,18 @@ namespace ZSE.Game.Runtime
 
             if (result.WeaponSlot == ActiveWeaponSlot.Firearm)
             {
-                PlayOneShotSafe(_clipGunshot, 0.78f, UnityEngine.Random.Range(0.95f, 1.05f));
+                WeaponStatsSnapshot stats = _combat != null ? _combat.ActiveFirearmStats : default;
+                AudioClip clip = SelectFirearmClip(stats.WeaponId, stats.IsSuppressed, out float vol);
+                float pitch = stats.IsSuppressed
+                    ? UnityEngine.Random.Range(0.96f, 1.04f)
+                    : UnityEngine.Random.Range(0.95f, 1.05f);
+                PlayOneShotSafe(clip, vol, pitch);
             }
             else
             {
-                PlayOneShotSafe(hitTarget ? _clipMeleeHit : _clipMeleeSwing, hitTarget ? 0.72f : 0.48f, UnityEngine.Random.Range(0.94f, 1.06f));
+                WeaponStatsSnapshot stats = _combat != null ? _combat.ActiveMeleeStats : default;
+                AudioClip clip = SelectMeleeClip(stats.WeaponId, hitTarget, out float vol);
+                PlayOneShotSafe(clip, vol, UnityEngine.Random.Range(0.94f, 1.06f));
             }
 
             if (killedTarget)
@@ -185,7 +253,15 @@ namespace ZSE.Game.Runtime
 
         private void PlayOneShotSafe(AudioClip clip, float volume, float pitch)
         {
-            if (_sfxPool == null || _sfxPool.Length == 0 || clip == null || Application.isBatchMode)
+            if (clip == null)
+            {
+                return;
+            }
+
+            LastPlayedClipName = clip.name;
+            LastPlayedVolume = volume;
+
+            if (_sfxPool == null || _sfxPool.Length == 0 || Application.isBatchMode)
             {
                 return;
             }
@@ -211,6 +287,42 @@ namespace ZSE.Game.Runtime
                 return Mathf.Clamp((crack * 0.72f + thump * 0.65f + tail) * 0.9f, -1f, 1f);
             });
 
+            // Muted suppressed pffft: tight baffled air-puff + crisp mechanical bolt click, zero booming tail
+            _clipGunshotSuppressed = SynthClip("ZSE_GunshotSuppressed", 0.14f, (t, rng) =>
+            {
+                float puff = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.42f * Mathf.Exp(-t * 42f);
+                float bolt = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(520f, 180f, Mathf.Min(1f, t * 22f))) * 0.28f * Mathf.Exp(-t * 48f);
+                return Mathf.Clamp(puff + bolt, -0.75f, 0.75f);
+            });
+
+            // Snappy 9mm SMG: tighter, higher-pitch rapid bark
+            _clipGunshotSmg9mm = SynthClip("ZSE_GunshotSmg9mm", 0.24f, (t, rng) =>
+            {
+                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 36f);
+                float punch = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(230f, 75f, Mathf.Min(1f, t * 14f))) * Mathf.Exp(-t * 24f);
+                float tail = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.16f * Mathf.Exp(-t * 12f);
+                return Mathf.Clamp((snap * 0.68f + punch * 0.58f + tail) * 0.88f, -1f, 1f);
+            });
+
+            // Booming 12G Shotgun: deep sub-bass chest thump + wide heavy blast tail
+            _clipGunshotShotgun12g = SynthClip("ZSE_GunshotShotgun12g", 0.54f, (t, rng) =>
+            {
+                float blast = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 15f);
+                float boom = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(145f, 34f, Mathf.Min(1f, t * 6.5f))) * Mathf.Exp(-t * 9.5f);
+                float tail = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.34f * Mathf.Exp(-t * 4.8f);
+                return Mathf.Clamp((blast * 0.78f + boom * 0.85f + tail), -1f, 1f);
+            });
+
+            // Crisp 5.56 Carbine: sharp supersonic rifle crack + tight mid-punch
+            _clipGunshotCarbine556 = SynthClip("ZSE_GunshotCarbine556", 0.38f, (t, rng) =>
+            {
+                float crack = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 24f);
+                float supersonic = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(420f, 110f, Mathf.Min(1f, t * 18f))) * 0.55f * Mathf.Exp(-t * 26f);
+                float thump = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(190f, 52f, Mathf.Min(1f, t * 10f))) * 0.55f * Mathf.Exp(-t * 16f);
+                float tail = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.25f * Mathf.Exp(-t * 7.0f);
+                return Mathf.Clamp((crack * 0.75f + supersonic + thump + tail) * 0.94f, -1f, 1f);
+            });
+
             _clipRaiderGunshot = SynthClip("ZSE_RaiderGunshot", 0.32f, (t, rng) =>
             {
                 float crack = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 24f);
@@ -232,6 +344,38 @@ namespace ZSE.Game.Runtime
                 float metallic = Mathf.Sin(t * 2f * Mathf.PI * 820f) * 0.24f * Mathf.Exp(-t * 26f);
                 float crunch = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.55f * Mathf.Exp(-t * 32f);
                 return Mathf.Clamp(impact * 0.8f + metallic + crunch, -1f, 1f);
+            });
+
+            // Fast Combat Knife slash/stab
+            _clipKnifeSwing = SynthClip("ZSE_KnifeSwing", 0.13f, (t, rng) =>
+            {
+                float env = Mathf.Sin(Mathf.Clamp01(t / 0.13f) * Mathf.PI);
+                float air = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.36f * env;
+                float shing = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(920f, 480f, t / 0.13f)) * 0.14f * env;
+                return Mathf.Clamp(air + shing, -1f, 1f);
+            });
+
+            _clipKnifeHit = SynthClip("ZSE_KnifeHit", 0.15f, (t, rng) =>
+            {
+                float slice = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.52f * Mathf.Exp(-t * 38f);
+                float ping = Mathf.Sin(t * 2f * Mathf.PI * 1180f) * 0.20f * Mathf.Exp(-t * 32f);
+                return Mathf.Clamp(slice + ping, -1f, 1f);
+            });
+
+            // Heavy Fire Axe cleave & impact
+            _clipFireAxeSwing = SynthClip("ZSE_FireAxeSwing", 0.34f, (t, rng) =>
+            {
+                float env = Mathf.Sin(Mathf.Clamp01(t / 0.34f) * Mathf.PI);
+                float heavyWhoosh = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.54f * env;
+                float lowAir = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(175f, 68f, t / 0.34f)) * 0.36f * env;
+                return Mathf.Clamp(heavyWhoosh + lowAir, -1f, 1f);
+            });
+
+            _clipFireAxeHit = SynthClip("ZSE_FireAxeHit", 0.30f, (t, rng) =>
+            {
+                float thud = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(150f, 38f, Mathf.Min(1f, t * 11f))) * Mathf.Exp(-t * 14f);
+                float chop = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.65f * Mathf.Exp(-t * 24f);
+                return Mathf.Clamp(thud * 0.90f + chop, -1f, 1f);
             });
 
             _clipKillConfirm = SynthClip("ZSE_KillThud", 0.16f, (t, _) =>
@@ -276,7 +420,6 @@ namespace ZSE.Game.Runtime
                 return Mathf.Clamp((saw + sine) * env, -1f, 1f);
             });
 
-            // Smooth low-passed late-autumn suburban wind ambience loop (3 seconds)
             _clipWindLoop = SynthWindLoop("ZSE_AutumnWind", 3.0f);
         }
 
@@ -310,7 +453,6 @@ namespace ZSE.Game.Runtime
                 samples[i] = Mathf.Clamp(lp * 2.6f * gust, -0.6f, 0.6f);
             }
 
-            // Crossfade seam for seamless looping
             int fade = SampleRate / 8;
             for (int i = 0; i < fade; i++)
             {

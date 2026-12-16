@@ -21,6 +21,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private TextAsset _atmosphereConfigJson;
         [SerializeField] private TextAsset _survivalConfigJson;
         [SerializeField] private TextAsset _crewAndSkillsConfigJson;
+        [SerializeField] private TextAsset _weaponsConfigJson;
         [SerializeField] private HubOverlayController _hubOverlay;
         [SerializeField] private RaidHudController _raidHud;
         [SerializeField] private RaidInventoryOverlayController _inventoryOverlay;
@@ -56,6 +57,7 @@ namespace ZSE.Game.Runtime
         private SectorDefinition _activeSector;
         private LargeMapWorldRuntime _largeMapRuntime;
         private ExtractionConfig _baseExtractionConfig;
+        private WeaponCatalogConfig _weaponCatalog;
         private PlayerProgressionModifiers _activeProgressionModifiers = PlayerProgressionModifiers.Identity;
 
         public HubRaidSession Session => _session;
@@ -77,6 +79,7 @@ namespace ZSE.Game.Runtime
         public int RaiderHitEventsReceived { get; private set; }
         public bool IsUsingPersistentGameApp => _usingPersistentGameApp;
         public SectorDefinition ActiveSector => _activeSector;
+        public WeaponCatalogConfig WeaponCatalog => _weaponCatalog;
         public PlayerProgressionModifiers ActiveProgressionModifiers => _activeProgressionModifiers;
 
         public event Action<float, EnemyArchetype> PlayerBitten;
@@ -94,7 +97,8 @@ namespace ZSE.Game.Runtime
         {
             ItemsAndLoadoutsConfig config = JsonConfigLoader.LoadItemsAndLoadouts(_itemsAndLoadoutsJson);
             CrewAndSkillsConfig crewAndSkillsCfg = JsonConfigLoader.LoadCrewAndSkills(_crewAndSkillsConfigJson);
-            _session = new HubRaidSession(config, crewAndSkillsCfg);
+            _weaponCatalog = JsonConfigLoader.LoadWeaponCatalog(_weaponsConfigJson);
+            _session = new HubRaidSession(config, crewAndSkillsCfg, _weaponCatalog);
             InfectionConfig infectionCfg = JsonConfigLoader.LoadInfection(_infectionConfigJson);
             _infection = new InfectionState(infectionCfg);
             _hubTreatmentCostCredits = infectionCfg.HubTreatmentCostCredits;
@@ -173,9 +177,11 @@ namespace ZSE.Game.Runtime
             if (_combatBridge != null)
             {
                 _combatBridge.BindSharedNoiseBus(_noiseBus);
+                _combatBridge.ConfigureWeaponCatalog(_weaponCatalog);
                 _combatBridge.AttackResolved += HandleAttackResolved;
                 _combatBridge.PlayerDied += HandlePlayerDied;
                 _combatBridge.TargetKilled += HandleTargetKilled;
+                _combatBridge.WeaponStateChanged += HandleWeaponStateChanged;
             }
         }
 
@@ -194,6 +200,10 @@ namespace ZSE.Game.Runtime
                 _usingPersistentGameApp = true;
                 _activeSector = selectedSector;
                 _session = persistentSession;
+                if (_weaponCatalog != null && _session != null)
+                {
+                    _session.ConfigureWeaponCatalog(_weaponCatalog);
+                }
 
                 InitializeSceneForActiveRaid(selectedTimeOfDay);
                 return;
@@ -247,7 +257,8 @@ namespace ZSE.Game.Runtime
                     return;
                 }
 
-                _atmosphere?.Tick(Time.deltaTime);
+                float flashlightDrainMul = _combatBridge != null ? _combatBridge.ActiveTacticalLightDrainMultiplier : 1.0f;
+                _atmosphere?.Tick(Time.deltaTime * flashlightDrainMul);
                 if (_largeMapRuntime != null && _playerController != null)
                 {
                     if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
@@ -288,6 +299,7 @@ namespace ZSE.Game.Runtime
                 _combatBridge.AttackResolved -= HandleAttackResolved;
                 _combatBridge.PlayerDied -= HandlePlayerDied;
                 _combatBridge.TargetKilled -= HandleTargetKilled;
+                _combatBridge.WeaponStateChanged -= HandleWeaponStateChanged;
             }
         }
 
@@ -379,8 +391,14 @@ namespace ZSE.Game.Runtime
             if (_combatBridge != null && _session != null)
             {
                 _combatBridge.BindSharedNoiseBus(_noiseBus);
-                _combatBridge.InitializeForRaid(_session.CurrentRaid, _session.Config.AmmoItemId, _activeProgressionModifiers);
+                string activeAmmoId = _session.CurrentRaid != null && !string.IsNullOrWhiteSpace(_session.CurrentRaid.AmmoItemId)
+                    ? _session.CurrentRaid.AmmoItemId
+                    : _session.Config.AmmoItemId;
+                WeaponCatalogConfig catalog = _weaponCatalog ?? _session.WeaponCatalog;
+                _combatBridge.InitializeForRaid(_session.CurrentRaid, activeAmmoId, _activeProgressionModifiers, catalog);
             }
+
+            SyncTacticalLightToAtmosphere();
 
             if (_survival != null && _session != null)
             {
@@ -401,7 +419,7 @@ namespace ZSE.Game.Runtime
             bool added = _session.TryAddRaidLoot(itemId, quantity, preferSecureContainer);
             if (added && _combatBridge != null)
             {
-                if (string.Equals(itemId, _session.Config.AmmoItemId, StringComparison.Ordinal))
+                if (string.Equals(itemId, GetActiveRaidAmmoItemId(), StringComparison.Ordinal))
                 {
                     _combatBridge.CombatState.AddReserveAmmo(quantity);
                 }
@@ -439,6 +457,37 @@ namespace ZSE.Game.Runtime
             }
 
             RefreshRaidHud();
+        }
+
+        private string GetActiveRaidAmmoItemId()
+        {
+            if (_combatBridge != null && _combatBridge.CombatState != null &&
+                !string.IsNullOrWhiteSpace(_combatBridge.CombatState.ActiveAmmoItemId))
+            {
+                return _combatBridge.CombatState.ActiveAmmoItemId;
+            }
+
+            if (_session != null && _session.CurrentRaid != null &&
+                !string.IsNullOrWhiteSpace(_session.CurrentRaid.AmmoItemId))
+            {
+                return _session.CurrentRaid.AmmoItemId;
+            }
+
+            return _session != null ? _session.Config.AmmoItemId : "ammo_9mm";
+        }
+
+        private void SyncTacticalLightToAtmosphere()
+        {
+            if (_atmosphereController == null)
+            {
+                return;
+            }
+
+            _atmosphereController.ClearManualTacticalLightOverride();
+            bool upgraded = _combatBridge != null && _combatBridge.IsTacticalLightEquippedAndActive;
+            float rangeMul = upgraded ? _combatBridge.ActiveTacticalLightRangeMultiplier : 1.0f;
+            _atmosphereController.SetTacticalLightUpgrade(upgraded, rangeMul, upgraded ? 1.30f : 1.0f);
+            _atmosphereController.ClearManualTacticalLightOverride();
         }
 
     }

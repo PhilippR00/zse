@@ -296,10 +296,11 @@ namespace ZSE.Game.Runtime
             }
 
             string name = _session.Config.GetDisplayName(dropped.ItemId);
+            string activeAmmoId = GetActiveRaidAmmoItemId();
             if (_combatBridge != null &&
-                string.Equals(dropped.ItemId, _session.Config.AmmoItemId, StringComparison.Ordinal))
+                string.Equals(dropped.ItemId, activeAmmoId, StringComparison.Ordinal))
             {
-                _combatBridge.SyncReserveAmmoFromLoadout(_session.CurrentRaid, _session.Config.AmmoItemId);
+                _combatBridge.SyncReserveAmmoFromLoadout(_session.CurrentRaid, activeAmmoId);
             }
 
             if (_survival != null)

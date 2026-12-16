@@ -4,8 +4,8 @@ using ZSE.Core.Simulation;
 namespace ZSE.Game.Runtime
 {
     /// <summary>
-    /// Spawns palette-disciplined URP particle VFX: drifting late-autumn leaves, combat impact bursts,
-    /// pistol muzzle smoke, and Quiet Exfil amber signal flare plume.
+    /// Spawns palette-disciplined URP particle VFX: combat impact bursts and weapon-aware muzzle smoke
+    /// (dimmed/reduced wisps when a Suppressor is mounted, fuller plume for 12G shotgun).
     /// </summary>
     public sealed class ZseCombatAndWorldVfx : MonoBehaviour
     {
@@ -17,6 +17,9 @@ namespace ZSE.Game.Runtime
         private Material _particleMat;
         private bool _ownsParticleMat;
         private Camera _cachedMainCamera;
+
+        public int LastMuzzleSmokeEmitCount { get; private set; }
+        public bool LastMuzzleSmokeSuppressed { get; private set; }
 
         private void Awake()
         {
@@ -88,12 +91,48 @@ namespace ZSE.Game.Runtime
 
             if (result.WeaponSlot == ActiveWeaponSlot.Firearm && _muzzleSmokePs != null)
             {
-                Camera cam = _cachedMainCamera;
-                Vector3 pos = cam != null
-                    ? cam.transform.position + cam.transform.forward * 0.72f + cam.transform.right * 0.18f - cam.transform.up * 0.14f
-                    : _combat.transform.position + Vector3.up * 1.55f + _combat.transform.forward * 0.75f;
+                WeaponStatsSnapshot stats = _combat.ActiveFirearmStats;
+                bool suppressed = stats.IsSuppressed;
+                bool isShotgun = result.PelletCount > 1;
+
+                Vector3 pos = _combat.ActiveMuzzleWorldPosition;
+                if (pos.sqrMagnitude < 0.0001f)
+                {
+                    Camera cam = _cachedMainCamera;
+                    pos = cam != null
+                        ? cam.transform.position + cam.transform.forward * 0.72f + cam.transform.right * 0.18f - cam.transform.up * 0.14f
+                        : _combat.transform.position + Vector3.up * 1.55f + _combat.transform.forward * 0.75f;
+                }
+
+                ParticleSystem.MainModule main = _muzzleSmokePs.main;
+                if (suppressed)
+                {
+                    main.startSize = 0.07f;
+                    main.startLifetime = 0.25f;
+                    main.startSpeed = 0.65f;
+                    main.startColor = ZseArtPalette.AsphaltSlate;
+                    LastMuzzleSmokeEmitCount = 2;
+                }
+                else if (isShotgun)
+                {
+                    main.startSize = 0.22f;
+                    main.startLifetime = 0.55f;
+                    main.startSpeed = 2.1f;
+                    main.startColor = ZseArtPalette.WeatheredPlaster;
+                    LastMuzzleSmokeEmitCount = 12;
+                }
+                else
+                {
+                    main.startSize = 0.16f;
+                    main.startLifetime = 0.45f;
+                    main.startSpeed = 1.6f;
+                    main.startColor = ZseArtPalette.WeatheredPlaster;
+                    LastMuzzleSmokeEmitCount = 7;
+                }
+
+                LastMuzzleSmokeSuppressed = suppressed;
                 _muzzleSmokePs.transform.position = pos;
-                _muzzleSmokePs.Emit(7);
+                _muzzleSmokePs.Emit(LastMuzzleSmokeEmitCount);
             }
 
             if (hitTarget)

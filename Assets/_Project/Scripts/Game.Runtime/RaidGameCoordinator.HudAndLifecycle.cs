@@ -25,7 +25,7 @@ namespace ZSE.Game.Runtime
 
             if (_combatBridge != null && _session.CurrentRaid != null)
             {
-                _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, _session.Config.AmmoItemId);
+                _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, GetActiveRaidAmmoItemId());
             }
 
             if (!_session.CompleteExtraction(isInfected, _currentRaidElapsedSeconds, _currentRaidKills))
@@ -191,6 +191,12 @@ namespace ZSE.Game.Runtime
             {
                 RequestCompleteDeath(RaidOutcome.Died);
             }
+        }
+
+        private void HandleWeaponStateChanged()
+        {
+            SyncTacticalLightToAtmosphere();
+            RefreshRaidHud();
         }
 
         private void ResetPlayerToSpawn()

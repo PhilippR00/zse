@@ -30,9 +30,32 @@ namespace ZSE.Game.Runtime
         private ColorAdjustments _runtimeColorAdj;
         private float _flickerClock;
         private RaidTimeOfDayPreset _appliedPreset = (RaidTimeOfDayPreset)(-1);
+        private float _baseFlashlightRange = 48.0f;
+        private bool _baseFlashlightRangeCaptured;
+        private bool _tacticalLightUpgraded;
+        private float _tacticalRangeMultiplier = 1.35f;
+        private float _tacticalIntensityMultiplier = 1.30f;
+        private bool _hasManualTacLightOverride;
 
         public AtmosphereAndFlashlightState State => _state;
         public Light PlayerFlashlight => _playerFlashlight;
+        public bool IsTacticalLightUpgradeActive => _tacticalLightUpgraded;
+        public float TacticalLightRangeMultiplier => _tacticalLightUpgraded ? _tacticalRangeMultiplier : 1.0f;
+        public float TacticalLightIntensityMultiplier => _tacticalLightUpgraded ? _tacticalIntensityMultiplier : 1.0f;
+
+        public void SetTacticalLightUpgrade(bool active, float rangeMultiplier = 1.35f, float intensityMultiplier = 1.30f)
+        {
+            _hasManualTacLightOverride = true;
+            _tacticalLightUpgraded = active;
+            _tacticalRangeMultiplier = Mathf.Max(1.0f, rangeMultiplier);
+            _tacticalIntensityMultiplier = Mathf.Max(1.0f, intensityMultiplier);
+            SyncFlashlightVisual();
+        }
+
+        public void ClearManualTacticalLightOverride()
+        {
+            _hasManualTacLightOverride = false;
+        }
 
         public void BindState(AtmosphereAndFlashlightState state, RaidGameCoordinator coordinator)
         {
@@ -73,6 +96,12 @@ namespace ZSE.Game.Runtime
                 _runtimeVolumeProfile.TryGet(out _runtimeVignette);
                 _runtimeVolumeProfile.TryGet(out _runtimeChromatic);
                 _runtimeVolumeProfile.TryGet(out _runtimeColorAdj);
+            }
+
+            if (_playerFlashlight != null && !_baseFlashlightRangeCaptured)
+            {
+                _baseFlashlightRange = _playerFlashlight.range > 1f ? _playerFlashlight.range : 48.0f;
+                _baseFlashlightRangeCaptured = true;
             }
 
             if (_skyboxMaterial != null)
@@ -200,6 +229,22 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            if (!_baseFlashlightRangeCaptured)
+            {
+                _baseFlashlightRange = _playerFlashlight.range > 1f ? _playerFlashlight.range : 48.0f;
+                _baseFlashlightRangeCaptured = true;
+            }
+
+            if (!_hasManualTacLightOverride && _coordinator != null && _coordinator.CombatBridge != null)
+            {
+                bool upgraded = _coordinator.CombatBridge.IsTacticalLightEquippedAndActive;
+                _tacticalLightUpgraded = upgraded;
+                _tacticalRangeMultiplier = upgraded
+                    ? Mathf.Max(1.0f, _coordinator.CombatBridge.ActiveTacticalLightRangeMultiplier)
+                    : 1.0f;
+                _tacticalIntensityMultiplier = upgraded ? 1.30f : 1.0f;
+            }
+
             bool shouldBeOn = _state != null && _state.IsFlashlightOn &&
                               (_coordinator == null || _coordinator.CurrentPhase == GameLoopPhase.InRaid);
             if (_playerFlashlight.enabled != shouldBeOn)
@@ -207,10 +252,18 @@ namespace ZSE.Game.Runtime
                 _playerFlashlight.enabled = shouldBeOn;
             }
 
+            float rangeMul = _tacticalLightUpgraded ? _tacticalRangeMultiplier : 1.0f;
+            float targetRange = _baseFlashlightRange * rangeMul;
+            if (Mathf.Abs(_playerFlashlight.range - targetRange) > 0.01f)
+            {
+                _playerFlashlight.range = targetRange;
+            }
+
             if (shouldBeOn)
             {
-                // Crisp high-candela URP Linear HDR tactical flashlight beam!
-                float intensity = _state.IsNight ? 145.0f : 48.0f;
+                // Crisp high-candela URP Linear HDR tactical flashlight beam (upgraded by TacticalLight attachment, strictly 1 SpotLight)!
+                float baseIntensity = _state.IsNight ? 145.0f : 48.0f;
+                float intensity = baseIntensity * (_tacticalLightUpgraded ? _tacticalIntensityMultiplier : 1.0f);
                 if (_state.BatteryPercent < 15f)
                 {
                     float flicker = Mathf.PerlinNoise(_flickerClock * 18f, 0.5f) > 0.32f ? 1f : 0.25f;
