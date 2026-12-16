@@ -554,6 +554,9 @@ namespace ZSE.Game.Runtime
             bool isHost = lobby != null && lobby.IsHost;
             bool isClient = lobby != null && lobby.IsClient;
             bool isActive = isHost || isClient;
+            bool isConnecting = _coopIsConnectingOrPending || (lobby != null && lobby.ConnectionPhase == CoopConnectionPhase.Connecting);
+            bool isSteamSession = isActive && lobby.TransportMode == CoopTransportMode.SteamP2pLobby;
+            bool isSteamModeSelected = _coopPreferredTransportMode == CoopTransportMode.SteamP2pLobby && _coopSteamAvailable;
             int memberCount = isActive ? lobby.MemberCount : 1;
 
             if (_coopModePill != null)
@@ -562,13 +565,23 @@ namespace ZSE.Game.Runtime
                 _coopModePill.RemoveFromClassList("micro-pill-amber");
                 if (isHost)
                 {
-                    _coopModePill.text = string.Format(CultureInfo.InvariantCulture, "HOST AKTIV · PORT {0}", lobby.EndpointPort);
+                    _coopModePill.text = isSteamSession
+                        ? "HOST AKTIV · STEAM SDR"
+                        : string.Format(CultureInfo.InvariantCulture, "HOST AKTIV · PORT {0}", lobby.EndpointPort);
                     _coopModePill.AddToClassList("micro-pill-moss");
+                }
+                else if (isConnecting)
+                {
+                    _coopModePill.text = isSteamModeSelected || isSteamSession
+                        ? "VERBINDE · STEAM-SERVER"
+                        : string.Format(CultureInfo.InvariantCulture, "VERBINDE · {0}:{1}", lobby != null ? lobby.EndpointAddress : "127.0.0.1", lobby != null ? lobby.EndpointPort : CoopLobbyState.DefaultPort);
+                    _coopModePill.AddToClassList("micro-pill-amber");
                 }
                 else if (isClient)
                 {
-                    string phaseTxt = lobby.ConnectionPhase == CoopConnectionPhase.Connecting ? "VERBINDE" : "CLIENT";
-                    _coopModePill.text = string.Format(CultureInfo.InvariantCulture, "{0} · {1}:{2}", phaseTxt, lobby.EndpointAddress, lobby.EndpointPort);
+                    _coopModePill.text = isSteamSession
+                        ? "CLIENT · STEAM SDR"
+                        : string.Format(CultureInfo.InvariantCulture, "CLIENT · {0}:{1}", lobby.EndpointAddress, lobby.EndpointPort);
                     _coopModePill.AddToClassList("micro-pill-amber");
                 }
                 else
@@ -584,24 +597,97 @@ namespace ZSE.Game.Runtime
 
             if (_coopTransportPill != null)
             {
-                _coopTransportPill.text = _coopSteamAvailable
-                    ? "STEAM-FREUNDE (BEREIT)"
-                    : string.Format(CultureInfo.InvariantCulture, "TRANSPORT: {0}", _coopTransportStatusText.ToUpperInvariant());
+                _coopTransportPill.text = _coopTransportStatusText.ToUpperInvariant();
                 _coopTransportPill.RemoveFromClassList("micro-pill-moss");
-                if (_coopSteamAvailable)
+                _coopTransportPill.RemoveFromClassList("micro-pill-amber");
+                _coopTransportPill.AddToClassList(_coopSteamAvailable ? "micro-pill-moss" : "micro-pill-amber");
+            }
+
+            if (_coopRelayPill != null)
+            {
+                _coopRelayPill.RemoveFromClassList("micro-pill-moss");
+                _coopRelayPill.RemoveFromClassList("micro-pill-amber");
+                if (_coopSteamAvailable && _coopSteamRelayReady)
                 {
-                    _coopTransportPill.AddToClassList("micro-pill-moss");
+                    _coopRelayPill.text = "VALVE SDR VERBUNDEN";
+                    _coopRelayPill.AddToClassList("micro-pill-moss");
                 }
+                else if (_coopSteamAvailable)
+                {
+                    _coopRelayPill.text = "VALVE SDR VERBINDET...";
+                    _coopRelayPill.AddToClassList("micro-pill-amber");
+                }
+                else
+                {
+                    _coopRelayPill.text = "LAN-FALLBACK";
+                }
+            }
+
+            if (_coopTransportSteamBtn != null)
+            {
+                _coopTransportSteamBtn.RemoveFromClassList("coop-mode-switch-active");
+                if (isSteamModeSelected)
+                {
+                    _coopTransportSteamBtn.AddToClassList("coop-mode-switch-active");
+                }
+
+                _coopTransportSteamBtn.SetEnabled(!isActive && !isConnecting);
+            }
+
+            if (_coopTransportLanBtn != null)
+            {
+                _coopTransportLanBtn.RemoveFromClassList("coop-mode-switch-active");
+                _coopTransportLanBtn.RemoveFromClassList("coop-mode-switch-active-lan");
+                if (!isSteamModeSelected)
+                {
+                    _coopTransportLanBtn.AddToClassList("coop-mode-switch-active-lan");
+                }
+
+                _coopTransportLanBtn.SetEnabled(!isActive && !isConnecting);
+            }
+
+            if (_coopSteamDetailLabel != null)
+            {
+                _coopSteamDetailLabel.text = _coopSteamDetailText;
+            }
+
+            SetVisible(_coopConnectingStrip, isConnecting);
+            if (_coopConnectingLabel != null && isConnecting)
+            {
+                _coopConnectingLabel.text = isSteamModeSelected || isSteamSession
+                    ? "VERBINDE ÜBER STEAM-SERVER..."
+                    : "VERBINDE MIT HOST...";
             }
 
             RenderFeedbackBanner(_coopFeedbackBanner, _coopFeedbackText, _coopFeedbackMessage, _coopFeedbackIsWarning);
 
-            SetVisible(_coopHostStartButton, !isActive);
-            SetVisible(_coopSessionStopButton, isActive);
+            SetVisible(_coopHostPortGroup, !isSteamModeSelected);
+            SetVisible(_coopJoinPortGroup, !isSteamModeSelected);
+            SetVisible(_coopHostStartButton, !isActive && !isConnecting);
+            SetVisible(_coopSessionStopButton, isActive && !isConnecting);
+
+            if (_coopHostStartButton != null)
+            {
+                _coopHostStartButton.text = isSteamModeSelected ? "STEAM-LOBBY HOSTEN" : "LOBBY HOSTEN";
+            }
+
+            if (_coopJoinInputCaption != null)
+            {
+                _coopJoinInputCaption.text = isSteamModeSelected ? "INVITE-LINK" : "IP / CODE";
+            }
+
             if (_coopInviteButton != null)
             {
+                _coopInviteButton.text = _coopSteamAvailable ? "STEAM-FREUNDE EINLADEN" : "FREUNDE EINLADEN";
                 _coopInviteButton.SetEnabled(isHost || _coopSteamAvailable);
             }
+
+            if (_coopCopyTokenButton != null)
+            {
+                bool hasToken = isActive && (!string.IsNullOrWhiteSpace(_coopActiveInviteToken) || lobby.ActiveInvite.IsValid);
+                _coopCopyTokenButton.SetEnabled(hasToken);
+            }
+
             if (_coopSessionStopButton != null)
             {
                 _coopSessionStopButton.text = isHost ? "LOBBY BEENDEN" : "TRENNEN";
@@ -609,20 +695,23 @@ namespace ZSE.Game.Runtime
 
             if (_coopJoinButton != null)
             {
-                _coopJoinButton.SetEnabled(!isActive);
+                _coopJoinButton.SetEnabled(!isActive && !isConnecting);
             }
             if (_coopHostPortInput != null)
             {
-                _coopHostPortInput.SetEnabled(!isActive);
+                _coopHostPortInput.SetEnabled(!isActive && !isConnecting);
             }
             if (_coopJoinIpInput != null)
             {
-                _coopJoinIpInput.SetEnabled(!isActive);
+                _coopJoinIpInput.SetEnabled(!isActive && !isConnecting);
             }
             if (_coopJoinPortInput != null)
             {
-                _coopJoinPortInput.SetEnabled(!isActive);
+                _coopJoinPortInput.SetEnabled(!isActive && !isConnecting);
             }
+
+            // Render active Steam Friends Lobbies strip
+            RenderCoopFriendLobbiesList(isActive || isConnecting);
 
             // Build dynamic 4-player squad cards
             if (_coopSlotsRow != null)
@@ -767,9 +856,24 @@ namespace ZSE.Game.Runtime
                         title.AddToClassList("coop-empty-title");
                         card.Add(title);
 
-                        string descText = isHost
-                            ? string.Format(CultureInfo.InvariantCulture, "Beitritt über Host-IP & Port {0}. Sichtbarer 3D-Survivor im Raid.", lobby.EndpointPort)
-                            : "Starte oben eine Lobby, damit bis zu 3 Freunde per IP & Port beitreten können.";
+                        string descText;
+                        if (isHost && isSteamSession)
+                        {
+                            descText = "Klicke oben auf STEAM-FREUNDE EINLADEN oder kopiere den Einladungs-Link (kein Port-Forwarding).";
+                        }
+                        else if (isHost)
+                        {
+                            descText = string.Format(CultureInfo.InvariantCulture, "Beitritt über Host-IP & Port {0}. Sichtbarer 3D-Survivor im Raid.", lobby.EndpointPort);
+                        }
+                        else if (isSteamModeSelected)
+                        {
+                            descText = "Starte oben eine Steam-Lobby, damit bis zu 3 Steam-Freunde ohne Port-Forwarding beitreten können.";
+                        }
+                        else
+                        {
+                            descText = "Starte oben eine Lobby, damit bis zu 3 Freunde per Steam-Einladung oder IP & Port beitreten können.";
+                        }
+
                         var desc = new Label(descText);
                         desc.AddToClassList("coop-empty-desc");
                         card.Add(desc);
@@ -832,6 +936,111 @@ namespace ZSE.Game.Runtime
                     _coopDeployButton.SetEnabled(secCheck.CanDeploy);
                     _coopDeployButton.text = "SOLO-EINSATZ STARTEN";
                 }
+            }
+        }
+
+        private void RenderCoopFriendLobbiesList(bool isBusy)
+        {
+            if (_coopFriendsCountPill != null)
+            {
+                int openCount = 0;
+                for (int i = 0; i < _coopFriendLobbies.Count; i++)
+                {
+                    if (_coopFriendLobbies[i].CanJoin)
+                    {
+                        openCount++;
+                    }
+                }
+
+                _coopFriendsCountPill.text = openCount == _coopFriendLobbies.Count
+                    ? string.Format(CultureInfo.InvariantCulture, "{0} OFFEN", openCount)
+                    : string.Format(CultureInfo.InvariantCulture, "{0} OFFEN · {1} AKTIV", openCount, _coopFriendLobbies.Count);
+            }
+
+            if (_coopFriendsRefreshButton != null)
+            {
+                _coopFriendsRefreshButton.SetEnabled(_coopSteamAvailable && !isBusy);
+            }
+
+            if (_coopFriendsList == null)
+            {
+                return;
+            }
+
+            _coopFriendsList.Clear();
+
+            if (!_coopSteamAvailable)
+            {
+                var offlineHint = new Label("Steam-Client nicht aktiv — starte Steam für die automatische Freunde-Lobby-Liste oder nutze rechts DIREKT-IP / LAN.");
+                offlineHint.name = "coop-friends-empty-label";
+                offlineHint.AddToClassList("coop-friends-empty");
+                _coopFriendsList.Add(offlineHint);
+                return;
+            }
+
+            if (_coopFriendLobbies.Count == 0)
+            {
+                var emptyHint = new Label("Keine offenen Steam-Freunde-Lobbies gefunden — klicke AKTUALISIEREN oder gib oben einen Steam-Einladungs-Link ein.");
+                emptyHint.name = "coop-friends-empty-label";
+                emptyHint.AddToClassList("coop-friends-empty");
+                _coopFriendsList.Add(emptyHint);
+                return;
+            }
+
+            SectorCatalogConfig secCatalog = _sectorCatalog ?? SectorCatalogConfig.Default();
+            for (int i = 0; i < _coopFriendLobbies.Count; i++)
+            {
+                CoopFriendLobbyInfo info = _coopFriendLobbies[i];
+                SectorDefinition sec = secCatalog.FindById(info.SectorId);
+                string secLabel = sec != null ? sec.DisplayName : info.SectorId;
+
+                var card = new VisualElement
+                {
+                    name = string.Format(CultureInfo.InvariantCulture, "coop-friend-card-{0}", info.LobbyId)
+                };
+                card.AddToClassList("coop-friend-card");
+                if (!info.CanJoin)
+                {
+                    card.AddToClassList("coop-friend-card-busy");
+                }
+
+                var meta = new VisualElement();
+                meta.AddToClassList("coop-friend-meta");
+                var hostNameLbl = new Label(info.HostPersonaName.ToUpperInvariant());
+                hostNameLbl.AddToClassList("coop-friend-name");
+
+                string stateSuffix = info.InRaid
+                    ? "IM RAID"
+                    : (info.CurrentPlayers >= info.MaxPlayers ? "VOLL" : "OFFEN");
+                var subLbl = new Label(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} · {1}/{2} · {3}",
+                    secLabel,
+                    info.CurrentPlayers,
+                    info.MaxPlayers,
+                    stateSuffix));
+                subLbl.AddToClassList("coop-friend-sub");
+
+                meta.Add(hostNameLbl);
+                meta.Add(subLbl);
+                card.Add(meta);
+
+                CoopFriendLobbyInfo capturedInfo = info;
+                var joinBtn = new Button(() =>
+                {
+                    EmitClickFeedback();
+                    CoopJoinFriendLobbyRequested?.Invoke(capturedInfo);
+                })
+                {
+                    name = string.Format(CultureInfo.InvariantCulture, "coop-friend-join-{0}", info.LobbyId),
+                    text = info.CanJoin ? "BEITRETEN" : stateSuffix
+                };
+                joinBtn.AddToClassList("secondary-button");
+                joinBtn.AddToClassList("coop-friend-join-btn");
+                joinBtn.SetEnabled(info.CanJoin && !isBusy);
+                card.Add(joinBtn);
+
+                _coopFriendsList.Add(card);
             }
         }
 

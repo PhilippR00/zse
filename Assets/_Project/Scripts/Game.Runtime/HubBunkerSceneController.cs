@@ -149,6 +149,11 @@ namespace ZSE.Game.Runtime
                 _uiController.SkillRespecRequested += HandleSkillRespecRequested;
                 _uiController.CoopHostStartRequested += HandleCoopHostStartRequested;
                 _uiController.CoopInviteRequested += HandleCoopInviteRequested;
+                _uiController.CoopCopyInviteTokenRequested += HandleCoopCopyInviteTokenRequested;
+                _uiController.CoopTransportModeSelected += HandleCoopTransportModeSelected;
+                _uiController.CoopRefreshFriendLobbiesRequested += HandleCoopRefreshFriendLobbiesRequested;
+                _uiController.CoopJoinFriendLobbyRequested += HandleCoopJoinFriendLobbyRequested;
+                _uiController.CoopCancelConnectRequested += HandleCoopCancelConnectRequested;
                 _uiController.CoopJoinRequested += HandleCoopJoinRequested;
                 _uiController.CoopJoinByTokenRequested += HandleCoopJoinByTokenRequested;
                 _uiController.CoopStopSessionRequested += HandleCoopStopSessionRequested;
@@ -166,12 +171,27 @@ namespace ZSE.Game.Runtime
             bool openHubDirectly = _app.StartInHubOnNextLoad && _app.ActiveProfile != null;
             _app.ConsumeStartInHubFlag();
 
+            CoopSessionController coop = _app.EnsureCoopSession();
+            bool coldLaunchJoinTriggered = coop != null && coop.TryProcessPendingColdLaunchInvite();
+            if (coldLaunchJoinTriggered && _app.ActiveProfile == null)
+            {
+                _app.CreateProfile(ProfileCatalogState.DefaultDisplayName);
+            }
+
             if (_uiController != null)
             {
-                _uiController.SetMainMenuVisible(!openHubDirectly);
-                if (openHubDirectly)
+                if (coldLaunchJoinTriggered)
                 {
-                    _uiController.SelectTab(HubBunkerTab.Deploy, notify: false);
+                    _uiController.SetMainMenuVisible(false);
+                    _uiController.SelectTab(HubBunkerTab.Coop, notify: false);
+                }
+                else
+                {
+                    _uiController.SetMainMenuVisible(!openHubDirectly);
+                    if (openHubDirectly)
+                    {
+                        _uiController.SelectTab(HubBunkerTab.Deploy, notify: false);
+                    }
                 }
 
                 PushStateToUi();
@@ -221,6 +241,11 @@ namespace ZSE.Game.Runtime
                 _uiController.SkillRespecRequested -= HandleSkillRespecRequested;
                 _uiController.CoopHostStartRequested -= HandleCoopHostStartRequested;
                 _uiController.CoopInviteRequested -= HandleCoopInviteRequested;
+                _uiController.CoopCopyInviteTokenRequested -= HandleCoopCopyInviteTokenRequested;
+                _uiController.CoopTransportModeSelected -= HandleCoopTransportModeSelected;
+                _uiController.CoopRefreshFriendLobbiesRequested -= HandleCoopRefreshFriendLobbiesRequested;
+                _uiController.CoopJoinFriendLobbyRequested -= HandleCoopJoinFriendLobbyRequested;
+                _uiController.CoopCancelConnectRequested -= HandleCoopCancelConnectRequested;
                 _uiController.CoopJoinRequested -= HandleCoopJoinRequested;
                 _uiController.CoopJoinByTokenRequested -= HandleCoopJoinByTokenRequested;
                 _uiController.CoopStopSessionRequested -= HandleCoopStopSessionRequested;
@@ -298,6 +323,14 @@ namespace ZSE.Game.Runtime
             if (coop != null)
             {
                 _uiController.SetCoopTransportStatus(coop.BackendStatusLabelDe, coop.IsSteamInviteAvailable);
+                _uiController.SetCoopSteamPresentationState(
+                    coop.PreferredTransportMode,
+                    coop.IsSteamInviteAvailable,
+                    coop.IsSteamRelayReady,
+                    coop.SteamDetailedStatusDe,
+                    coop.ActiveInviteToken,
+                    coop.IsConnectingOrPending,
+                    coop.DiscoveredFriendLobbies);
                 _uiController.SetCoopFeedback(coop.LastFeedbackMessage, coop.LastFeedbackIsWarning);
             }
             _uiController.SetSaveStatusText(_app.LastSaveStatusMessage, isWarning: false);
@@ -633,11 +666,7 @@ namespace ZSE.Game.Runtime
             if (_app == null) return;
             CoopSessionController coop = _app.EnsureCoopSession();
             CoopActionResult res = coop.StartHostLobby(port);
-            if (_uiController != null)
-            {
-                _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
-                _uiController.SetCoopLobbyState(coop.LobbyState);
-            }
+            PushCoopActionResultToUi(coop, res);
         }
 
         private void HandleCoopJoinRequested(string ipAddress, ushort port)
@@ -645,12 +674,7 @@ namespace ZSE.Game.Runtime
             if (_app == null) return;
             CoopSessionController coop = _app.EnsureCoopSession();
             CoopActionResult res = coop.JoinLobbyByAddress(ipAddress, port);
-            if (_uiController != null)
-            {
-                _uiController.SetCoopTransportStatus(coop.BackendStatusLabelDe, coop.IsSteamInviteAvailable);
-                _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
-                _uiController.SetCoopLobbyState(coop.LobbyState);
-            }
+            PushCoopActionResultToUi(coop, res);
         }
 
         private void HandleCoopInviteRequested()
@@ -658,12 +682,63 @@ namespace ZSE.Game.Runtime
             if (_app == null) return;
             CoopSessionController coop = _app.EnsureCoopSession();
             CoopActionResult res = coop.RequestFriendInvite();
-            if (_uiController != null)
-            {
-                _uiController.SetCoopTransportStatus(coop.BackendStatusLabelDe, coop.IsSteamInviteAvailable);
-                _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
-                _uiController.SetCoopLobbyState(coop.LobbyState);
-            }
+            PushCoopActionResultToUi(coop, res);
+        }
+
+        private void HandleCoopCopyInviteTokenRequested()
+        {
+            if (_app == null) return;
+            CoopSessionController coop = _app.EnsureCoopSession();
+            CoopActionResult res = coop.CopyActiveInviteTokenToClipboard();
+            PushCoopActionResultToUi(coop, res);
+        }
+
+        private void HandleCoopTransportModeSelected(CoopTransportMode mode)
+        {
+            if (_app == null) return;
+            CoopSessionController coop = _app.EnsureCoopSession();
+            CoopActionResult res = coop.SetPreferredTransportMode(mode);
+            PushCoopActionResultToUi(coop, res);
+        }
+
+        private void HandleCoopRefreshFriendLobbiesRequested()
+        {
+            if (_app == null) return;
+            CoopSessionController coop = _app.EnsureCoopSession();
+            coop.RefreshFriendLobbies();
+            PushStateToUi();
+        }
+
+        private void HandleCoopJoinFriendLobbyRequested(CoopFriendLobbyInfo info)
+        {
+            if (_app == null) return;
+            CoopSessionController coop = _app.EnsureCoopSession();
+            CoopActionResult res = coop.JoinFriendLobby(info);
+            PushCoopActionResultToUi(coop, res);
+        }
+
+        private void HandleCoopCancelConnectRequested()
+        {
+            if (_app == null) return;
+            CoopSessionController coop = _app.EnsureCoopSession();
+            CoopActionResult res = coop.CancelPendingConnection();
+            PushCoopActionResultToUi(coop, res);
+        }
+
+        private void PushCoopActionResultToUi(CoopSessionController coop, CoopActionResult res)
+        {
+            if (_uiController == null || coop == null) return;
+            _uiController.SetCoopTransportStatus(coop.BackendStatusLabelDe, coop.IsSteamInviteAvailable);
+            _uiController.SetCoopSteamPresentationState(
+                coop.PreferredTransportMode,
+                coop.IsSteamInviteAvailable,
+                coop.IsSteamRelayReady,
+                coop.SteamDetailedStatusDe,
+                coop.ActiveInviteToken,
+                coop.IsConnectingOrPending,
+                coop.DiscoveredFriendLobbies);
+            _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
+            _uiController.SetCoopLobbyState(coop.LobbyState);
         }
 
         private void HandleCoopJoinByTokenRequested(string token)
@@ -671,12 +746,7 @@ namespace ZSE.Game.Runtime
             if (_app == null) return;
             CoopSessionController coop = _app.EnsureCoopSession();
             CoopActionResult res = coop.JoinByInviteToken(token);
-            if (_uiController != null)
-            {
-                _uiController.SetCoopTransportStatus(coop.BackendStatusLabelDe, coop.IsSteamInviteAvailable);
-                _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
-                _uiController.SetCoopLobbyState(coop.LobbyState);
-            }
+            PushCoopActionResultToUi(coop, res);
         }
 
         private void HandleCoopStopSessionRequested()
@@ -684,11 +754,7 @@ namespace ZSE.Game.Runtime
             if (_app == null) return;
             CoopSessionController coop = _app.EnsureCoopSession();
             CoopActionResult res = coop.StopCoopSession();
-            if (_uiController != null)
-            {
-                _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
-                _uiController.SetCoopLobbyState(coop.LobbyState);
-            }
+            PushCoopActionResultToUi(coop, res);
         }
 
         private void HandleCoopReadyToggleRequested()
@@ -696,11 +762,7 @@ namespace ZSE.Game.Runtime
             if (_app == null) return;
             CoopSessionController coop = _app.EnsureCoopSession();
             CoopActionResult res = coop.ToggleLocalReady();
-            if (_uiController != null)
-            {
-                _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
-                _uiController.SetCoopLobbyState(coop.LobbyState);
-            }
+            PushCoopActionResultToUi(coop, res);
         }
 
         private void HandleCoopKickRequested(ulong targetClientId)
@@ -708,11 +770,7 @@ namespace ZSE.Game.Runtime
             if (_app == null) return;
             CoopSessionController coop = _app.EnsureCoopSession();
             CoopActionResult res = coop.KickMember(targetClientId);
-            if (_uiController != null)
-            {
-                _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
-                _uiController.SetCoopLobbyState(coop.LobbyState);
-            }
+            PushCoopActionResultToUi(coop, res);
         }
 
         private void HandleCoopDeployRequested()

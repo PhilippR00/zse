@@ -989,36 +989,55 @@
                 </ui:VisualElement>
 
                 <!-- =========================================================== -->
-                <!-- TAB 8: CO-OP (Interactive 2-4 Player P2P Host Squad Lobby)  -->
+                <!-- TAB 8: CO-OP (Interactive 2-4 Player Steam SDR & LAN Lobby) -->
                 <!-- =========================================================== -->
                 <ui:VisualElement name="view-coop" class="tab-view view-padded hidden">
                     <ui:VisualElement class="full-glass-container glass-panel">
                         <ui:VisualElement class="panel-header-row compact-header">
                             <ui:VisualElement class="panel-title-stack">
-                                <ui:Label text="FREUNDE-TRUPP // P2P LISTEN-SERVER (2–4 SPIELER · NGO 3.3)" class="panel-eyebrow" />
+                                <ui:Label text="FREUNDE-TRUPP // VALVE SDR &amp; P2P LISTEN-SERVER (2–4 SPIELER · NGO 3.3)" class="panel-eyebrow" />
                                 <ui:Label text="CO-OP EINSATZ-LOBBY" class="panel-heading" />
                             </ui:VisualElement>
                             <ui:VisualElement class="header-pill-group">
                                 <ui:Label name="coop-mode-pill" text="MODUS: SOLO" class="micro-pill" />
-                                <ui:Label name="coop-transport-pill" text="DIREKT-IP / LAN" class="micro-pill" />
-                                <ui:Label name="coop-player-count-pill" text="1 / 4 SPIELER" class="micro-pill micro-pill-amber" />
-                                <ui:Label text="REINES PVE · HOST-AUTHORITY" class="micro-pill micro-pill-moss micro-pill-last" />
+                                <ui:Label name="coop-transport-pill" text="STEAM OFFLINE · LAN-MODUS" class="micro-pill" />
+                                <ui:Label name="coop-relay-pill" text="LAN-FALLBACK" class="micro-pill" />
+                                <ui:Label name="coop-player-count-pill" text="1 / 4 SPIELER" class="micro-pill micro-pill-amber micro-pill-last" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Transport Switch (Steam Server SDR vs Direct-IP/LAN) + Live Connecting Strip -->
+                        <ui:VisualElement name="coop-transport-bar" class="coop-transport-bar">
+                            <ui:VisualElement class="coop-transport-switch-group">
+                                <ui:Label text="TRANSPORT" class="micro-label coop-ctrl-label" />
+                                <ui:Button name="coop-transport-steam-btn" text="STEAM-SERVER (SDR)" class="coop-mode-switch-btn" />
+                                <ui:Button name="coop-transport-lan-btn" text="DIREKT-IP / LAN" class="coop-mode-switch-btn coop-mode-switch-active coop-mode-switch-last" />
+                            </ui:VisualElement>
+
+                            <ui:Label name="coop-steam-detail-label" text="Kein Port-Forwarding über Valve-Server nötig · LAN jederzeit als Offline-Fallback nutzbar." class="coop-steam-detail-label" />
+
+                            <ui:VisualElement name="coop-connecting-strip" class="coop-connecting-strip hidden">
+                                <ui:Label name="coop-connecting-label" text="VERBINDE ÜBER STEAM-SERVER..." class="coop-connecting-label" />
+                                <ui:Button name="coop-cancel-connect-button" text="ABBRECHEN" class="danger-button coop-cancel-btn" />
                             </ui:VisualElement>
                         </ui:VisualElement>
 
                         <!-- Feedback Banner -->
                         <ui:VisualElement name="coop-feedback-banner" class="econ-feedback-banner">
-                            <ui:Label name="coop-feedback-text" text="Starte eine Freunde-Lobby als Listen-Server-Host oder tritt über Host-IP &amp; Port einem bestehenden Trupp bei." class="econ-feedback-text" />
+                            <ui:Label name="coop-feedback-text" text="Starte eine Freunde-Lobby über Steam-Server (SDR) oder tritt per Einladungs-Link / IP bei." class="econ-feedback-text" />
                         </ui:VisualElement>
 
                         <!-- Interactive Host & Client Connection Bar -->
                         <ui:VisualElement name="coop-controls-bar" class="coop-controls-bar">
                             <ui:VisualElement class="coop-control-group">
                                 <ui:Label text="LOBBY HOSTEN" class="micro-label coop-ctrl-label" />
-                                <ui:Label text="PORT" class="coop-field-caption" />
-                                <ui:TextField name="coop-host-port-input" class="coop-port-input" value="7777" max-length="5" />
+                                <ui:VisualElement name="coop-host-port-group" class="coop-port-group">
+                                    <ui:Label text="PORT" class="coop-field-caption" />
+                                    <ui:TextField name="coop-host-port-input" class="coop-port-input" value="7777" max-length="5" />
+                                </ui:VisualElement>
                                 <ui:Button name="coop-host-start-button" text="LOBBY HOSTEN" class="primary-button coop-action-btn" />
-                                <ui:Button name="coop-invite-button" text="FREUNDE EINLADEN" class="secondary-button coop-action-btn" />
+                                <ui:Button name="coop-invite-button" text="STEAM-FREUNDE EINLADEN" class="secondary-button coop-action-btn" />
+                                <ui:Button name="coop-copy-token-button" text="EINLADUNGS-LINK KOPIEREN" class="ghost-button coop-copy-btn" />
                                 <ui:Button name="coop-session-stop-button" text="LOBBY BEENDEN" class="danger-button coop-action-btn hidden" />
                             </ui:VisualElement>
 
@@ -1026,12 +1045,26 @@
 
                             <ui:VisualElement class="coop-control-group coop-control-group-right">
                                 <ui:Label text="FREUND BEITRETEN" class="micro-label coop-ctrl-label" />
-                                <ui:Label text="IP / CODE" class="coop-field-caption" />
-                                <ui:TextField name="coop-join-ip-input" class="coop-ip-input" value="127.0.0.1" max-length="96" />
-                                <ui:Label text="PORT" class="coop-field-caption" />
-                                <ui:TextField name="coop-join-port-input" class="coop-port-input" value="7777" max-length="5" />
-                                <ui:Button name="coop-join-button" text="BEITRETEN" class="secondary-button coop-action-btn" />
+                                <ui:Label name="coop-join-input-caption" text="IP / CODE" class="coop-field-caption" />
+                                <ui:TextField name="coop-join-ip-input" class="coop-ip-input" value="127.0.0.1" max-length="128" />
+                                <ui:VisualElement name="coop-join-port-group" class="coop-port-group">
+                                    <ui:Label text="PORT" class="coop-field-caption" />
+                                    <ui:TextField name="coop-join-port-input" class="coop-port-input" value="7777" max-length="5" />
+                                </ui:VisualElement>
+                                <ui:Button name="coop-join-button" text="BEITRETEN" class="secondary-button coop-action-btn coop-action-btn-last" />
                             </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Active Steam Friends Lobbies Discovery Strip -->
+                        <ui:VisualElement name="coop-friends-strip" class="coop-friends-strip">
+                            <ui:VisualElement class="coop-friends-header">
+                                <ui:VisualElement class="coop-friends-title-group">
+                                    <ui:Label text="AKTIVE FREUNDE-LOBBIES (STEAM)" class="micro-label coop-friends-eyebrow" />
+                                    <ui:Label name="coop-friends-count-pill" text="0 OFFEN" class="micro-pill coop-friends-count-pill" />
+                                </ui:VisualElement>
+                                <ui:Button name="coop-friends-refresh-button" text="AKTUALISIEREN" class="ghost-button coop-refresh-btn" />
+                            </ui:VisualElement>
+                            <ui:VisualElement name="coop-friends-list" class="coop-friends-list" />
                         </ui:VisualElement>
 
                         <!-- Dynamic 4-Player Squad Cards Row -->
@@ -1057,7 +1090,7 @@
                         </ui:VisualElement>
 
                         <ui:VisualElement class="info-strip coop-info-strip">
-                            <ui:Label name="coop-architecture-note" text="CO-OP-REGELN: Reines PvE (2–4 Freunde). Host ist einzige Simulation-Authority (Zombies, Raider, Loot, Exfil, POI-Streaming). Jeder Spieler bringt eigenes Profil/Loadout mit; Hardcore-Tod zählt individuell (Secure Container, Stash &amp; XP bleiben erhalten)." class="info-strip-text" />
+                            <ui:Label name="coop-architecture-note" text="CO-OP-REGELN: Reines PvE (2–4 Freunde) über Valve Steam Datagram Relay (SDR) ohne Port-Forwarding oder per LAN/Direkt-IP. Host ist einzige Simulation-Authority (Zombies, Raider, Loot, Exfil); Hardcore-Tod zählt individuell." class="info-strip-text" />
                         </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
