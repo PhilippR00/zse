@@ -736,12 +736,15 @@ namespace ZSE.Game.Runtime
 
             ClearWorkbenchWeapon();
 
-            // Always use the clean armless WP_*_World prefab (has full Anchor_Muzzle/Optic/Mag/Rail without FP sleeves!)
-            string worldPath = SurvivorAppearanceRig.GetWorldWeaponResourcePath(targetWeaponId);
+            // Always use the clean armless WP_*_World prefab via data-driven WeaponVisualCatalog
+            WeaponVisualCatalog visualCatalog = WeaponVisualCatalog.Shared;
+            visualCatalog.TryGetWeapon(targetWeaponId, out WeaponVisualEntry visualEntry);
+
+            string worldPath = visualCatalog.GetWorldResourcePath(targetWeaponId);
             GameObject prefab = !string.IsNullOrEmpty(worldPath) ? Resources.Load<GameObject>(worldPath) : null;
             if (prefab == null)
             {
-                string resPath = GetHeroWeaponResourcePath(targetWeaponId);
+                string resPath = visualCatalog.GetFirstPersonResourcePath(targetWeaponId);
                 prefab = !string.IsNullOrEmpty(resPath) ? Resources.Load<GameObject>(resPath) : null;
             }
 
@@ -754,18 +757,11 @@ namespace ZSE.Game.Runtime
             _benchWeaponInstance.name = $"WorkbenchShowcase_{targetWeaponId}";
             StripNonVisualComponents(_benchWeaponInstance);
 
-            // BUG-035: Lay ALL 7 weapons (firearms & melee) realistically FLAT on their side on the vulcanized rubber gunsmith mat,
-            // attach all active mods first, fit strictly within the 0.58m x 1.16m mat footprint, then seat lowest renderer bound flush (+2mm)!
-            bool isPistol = string.Equals(targetWeaponId, "gun_pistol_9mm", StringComparison.Ordinal);
-            bool isSmg = string.Equals(targetWeaponId, "gun_smg_9mm", StringComparison.Ordinal);
-            bool isMelee = targetWeaponId.StartsWith("melee_", StringComparison.Ordinal);
-            float scale = isPistol ? 1.22f : (isSmg ? 1.08f : (isMelee ? 0.98f : 1.00f));
+            float scale = visualEntry != null ? visualEntry.WorkbenchScale : 1.0f;
+            Vector3 benchEuler = visualEntry != null ? visualEntry.WorkbenchEuler : new Vector3(0f, 8f, 90f);
             _benchWeaponInstance.transform.localScale = Vector3.one * scale;
             _benchWeaponInstance.transform.localPosition = Vector3.zero;
-            // Melee weapons (local Y=shaft, Z=blade/hook, X=thickness ~3cm): roll X->Y first, then yaw +102° so shaft runs lengthwise along mat Z and blade lies 100% flat!
-            _benchWeaponInstance.transform.localRotation = isMelee
-                ? Quaternion.Euler(0f, 102f, 0f) * Quaternion.Euler(0f, 0f, 90f)
-                : Quaternion.Euler(0f, 8f, 90f);
+            _benchWeaponInstance.transform.localRotation = Quaternion.Euler(benchEuler);
 
             _benchWeaponId = targetWeaponId;
             _benchWeaponMods = targetMods;
@@ -778,11 +774,11 @@ namespace ZSE.Game.Runtime
                     WeaponAttachmentFlags flag = singleFlags[i];
                     if ((targetMods & flag) == 0) continue;
 
-                    string anchorName = PlayerCombatBridge.GetAnchorNameForFlag(flag);
+                    string anchorName = visualCatalog.GetMountAnchorName(flag);
                     Transform modAnchor = FindDescendant(_benchWeaponInstance.transform, anchorName);
                     if (modAnchor == null) continue;
 
-                    string modPath = PlayerCombatBridge.GetAttachmentResourcePath(flag);
+                    string modPath = visualCatalog.GetAttachmentResourcePath(flag);
                     GameObject modPrefab = !string.IsNullOrEmpty(modPath) ? Resources.Load<GameObject>(modPath) : null;
                     if (modPrefab == null) continue;
 
@@ -797,6 +793,39 @@ namespace ZSE.Game.Runtime
             }
 
             SeatInstanceFlushOnWorkbenchMat(_benchWeaponInstance, _workbenchWeaponAnchor.position);
+        }
+
+        public void SetWorkbenchWeaponWearAndDirt(float wearAmount01, float dirtAmount01)
+        {
+            if (_benchWeaponInstance == null) return;
+            var mpb = new MaterialPropertyBlock();
+            mpb.SetFloat("_WearAmount", Mathf.Clamp01(wearAmount01));
+            mpb.SetFloat("_DirtAmount", Mathf.Clamp01(dirtAmount01));
+            ApplyWearMpbRecursive(_benchWeaponInstance, mpb);
+        }
+
+        private static void ApplyWearMpbRecursive(GameObject root, MaterialPropertyBlock mpb)
+        {
+            Renderer[] rends = root.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < rends.Length; i++)
+            {
+                if (rends[i] == null) continue;
+                Material[] mats = rends[i].sharedMaterials;
+                bool hasWeaponPbr = false;
+                for (int m = 0; m < mats.Length; m++)
+                {
+                    if (mats[m] != null && mats[m].shader != null &&
+                        string.Equals(mats[m].shader.name, "ZSE/WeaponPBR", StringComparison.Ordinal))
+                    {
+                        hasWeaponPbr = true;
+                        break;
+                    }
+                }
+                if (hasWeaponPbr)
+                {
+                    rends[i].SetPropertyBlock(mpb);
+                }
+            }
         }
 
         private static void SeatInstanceFlushOnWorkbenchMat(GameObject instance, Vector3 matCenterWorldPos)
@@ -885,18 +914,10 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            string[] candidateWeapons =
-            {
-                "gun_carbine_556",
-                "gun_shotgun_12g",
-                "gun_smg_9mm",
-                "gun_pistol_9mm",
-                "melee_fire_axe",
-                "melee_crowbar"
-            };
+            IReadOnlyList<string> candidateWeapons = WeaponVisualCatalog.Shared.ArmoryRackOrderedWeaponIds;
 
             var owned = new List<string>(4);
-            for (int i = 0; i < candidateWeapons.Length && owned.Count < 4; i++)
+            for (int i = 0; i < candidateWeapons.Count && owned.Count < 4; i++)
             {
                 if (profile != null && profile.Stash.GetCount(candidateWeapons[i]) > 0)
                 {
@@ -921,7 +942,7 @@ namespace ZSE.Game.Runtime
             {
                 Transform anchor = _armoryWeaponAnchors[i];
                 if (anchor == null) continue;
-                string path = SurvivorAppearanceRig.GetWorldWeaponResourcePath(owned[i]);
+                string path = WeaponVisualCatalog.Shared.GetWorldResourcePath(owned[i]);
                 GameObject prefab = !string.IsNullOrEmpty(path) ? Resources.Load<GameObject>(path) : null;
                 if (prefab == null) continue;
 
@@ -1131,21 +1152,6 @@ namespace ZSE.Game.Runtime
         // =========================================================================
         // UTILITIES
         // =========================================================================
-
-        private static string GetHeroWeaponResourcePath(string weaponId)
-        {
-            return weaponId switch
-            {
-                "melee_crowbar" => "Weapons/FP/WP_Crowbar_Hero",
-                "melee_combat_knife" => "Weapons/FP/WP_CombatKnife_Hero",
-                "melee_fire_axe" => "Weapons/FP/WP_FireAxe_Hero",
-                "gun_pistol_9mm" => "Weapons/FP/WP_Pistol9mm_Hero",
-                "gun_smg_9mm" => "Weapons/FP/WP_Smg9mm_Hero",
-                "gun_shotgun_12g" => "Weapons/FP/WP_Shotgun12g_Hero",
-                "gun_carbine_556" => "Weapons/FP/WP_Carbine556_Hero",
-                _ => string.Empty
-            };
-        }
 
         private void RegisterSpecBay(string roleId, string objectName)
         {

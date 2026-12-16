@@ -747,7 +747,8 @@ namespace ZSE.Game.Runtime
 
             if (isWeapon)
             {
-                string resPath = PlayerCombatBridge.GetWorldWeaponResourcePath(itemId);
+                WeaponVisualCatalog visualCatalog = WeaponVisualCatalog.Shared;
+                string resPath = visualCatalog.GetWorldResourcePath(itemId);
                 GameObject weaponPrefab = !string.IsNullOrEmpty(resPath) ? Resources.Load<GameObject>(resPath) : null;
                 if (weaponPrefab != null)
                 {
@@ -755,11 +756,11 @@ namespace ZSE.Game.Runtime
                     visual.name = $"WorldDropWeapon_{itemId}";
                     StripDropVisualCollidersAndLights(visual);
 
-                    bool isMelee = def.Category == ItemCategory.MeleeWeapon;
+                    Vector3 dropEuler = visualCatalog.TryGetWeapon(itemId, out WeaponVisualEntry vEntry)
+                        ? vEntry.WorldDropEuler
+                        : (def.Category == ItemCategory.MeleeWeapon ? new Vector3(0f, 90f, 90f) : new Vector3(0f, 0f, 90f));
                     visual.transform.localPosition = Vector3.zero;
-                    visual.transform.localRotation = isMelee
-                        ? Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(0f, 0f, 90f)
-                        : Quaternion.Euler(0f, 0f, 90f);
+                    visual.transform.localRotation = Quaternion.Euler(dropEuler);
                     visual.transform.localScale = Vector3.one;
 
                     // Seat lowest mesh vertex cleanly flush on the ground (+1.5cm)

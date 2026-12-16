@@ -4,56 +4,30 @@ using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using ZSE.Core.Simulation;
 using ZSE.Game.Runtime;
 
 public static class WeaponVisualAssetBuilder
 {
     private const string ModelRoot = "Assets/_Project/Art/Models/CharactersAndWeapons";
     private const string MatRoot = "Assets/_Project/Art/Materials";
+    private const string WeaponMatRoot = "Assets/_Project/Art/Materials/Weapons";
+    private const string CharacterMatRoot = "Assets/_Project/Art/Materials/Characters";
+    private const string WeaponTexRoot = "Assets/_Project/Art/Textures/Weapons";
+    private const string DataVisualsPath = "Assets/_Project/Data/weapon_visuals.json";
     private const string ResourcesWeaponsRoot = "Assets/_Project/Resources/Weapons";
+    private const string ResourcesVisualsPath = ResourcesWeaponsRoot + "/weapon_visuals.json";
     private const string ResourcesFpRoot = ResourcesWeaponsRoot + "/FP";
     private const string ResourcesWorldRoot = ResourcesWeaponsRoot + "/World";
     private const string ResourcesModsRoot = ResourcesWeaponsRoot + "/Mods";
 
-    private sealed class WeaponPrefabSpec
+    private static readonly string[] LegacyHybridAnchorNames =
     {
-        public string FbxName;
-        public string OutputFolder;
-        public Vector3 ChildLocalPos;
-        public Vector3 ChildLocalEuler;
-        public float ChildScale;
-        public bool ForceShadowOff;
-    }
-
-    private static WeaponPrefabSpec[] BuildSpecs()
-    {
-        return new[]
-        {
-            // First-Person Hero Viewmodels (BUG-012: ShadowCastingMode.Off on all renderers)
-            new WeaponPrefabSpec { FbxName = "WP_Crowbar_Hero",     OutputFolder = ResourcesFpRoot,    ChildLocalPos = new Vector3(0.08f, -0.18f, 0.04f),  ChildLocalEuler = new Vector3(14.5f, 161.5f, 15.6f), ChildScale = 0.86f, ForceShadowOff = true },
-            new WeaponPrefabSpec { FbxName = "WP_CombatKnife_Hero", OutputFolder = ResourcesFpRoot,    ChildLocalPos = new Vector3(0.04f, -0.10f, 0.12f),  ChildLocalEuler = new Vector3(8f, 172f, 10f),      ChildScale = 1.00f, ForceShadowOff = true },
-            new WeaponPrefabSpec { FbxName = "WP_FireAxe_Hero",     OutputFolder = ResourcesFpRoot,    ChildLocalPos = new Vector3(0.08f, -0.18f, 0.04f),  ChildLocalEuler = new Vector3(12f, 165f, 14f),     ChildScale = 0.90f, ForceShadowOff = true },
-            new WeaponPrefabSpec { FbxName = "WP_Pistol9mm_Hero",   OutputFolder = ResourcesFpRoot,    ChildLocalPos = new Vector3(-0.08f, 0.06f, 0.08f),  ChildLocalEuler = new Vector3(0f, 180f, 0f),       ChildScale = 1.15f, ForceShadowOff = true },
-            new WeaponPrefabSpec { FbxName = "WP_Smg9mm_Hero",      OutputFolder = ResourcesFpRoot,    ChildLocalPos = new Vector3(-0.06f, 0.04f, 0.08f),  ChildLocalEuler = new Vector3(0f, 180f, 0f),       ChildScale = 1.05f, ForceShadowOff = true },
-            new WeaponPrefabSpec { FbxName = "WP_Shotgun12g_Hero",  OutputFolder = ResourcesFpRoot,    ChildLocalPos = new Vector3(-0.06f, 0.03f, 0.06f),  ChildLocalEuler = new Vector3(0f, 180f, 0f),       ChildScale = 1.00f, ForceShadowOff = true },
-            new WeaponPrefabSpec { FbxName = "WP_Carbine556_Hero",  OutputFolder = ResourcesFpRoot,    ChildLocalPos = new Vector3(-0.06f, 0.03f, 0.06f),  ChildLocalEuler = new Vector3(0f, 180f, 0f),       ChildScale = 1.00f, ForceShadowOff = true },
-
-            // 3rd-Person World Weapons (mounted onto SurvivorAppearanceRig anchors)
-            new WeaponPrefabSpec { FbxName = "WP_Crowbar_World",     OutputFolder = ResourcesWorldRoot, ChildLocalPos = Vector3.zero, ChildLocalEuler = Vector3.zero, ChildScale = 1.0f, ForceShadowOff = false },
-            new WeaponPrefabSpec { FbxName = "WP_CombatKnife_World", OutputFolder = ResourcesWorldRoot, ChildLocalPos = Vector3.zero, ChildLocalEuler = Vector3.zero, ChildScale = 1.0f, ForceShadowOff = false },
-            new WeaponPrefabSpec { FbxName = "WP_FireAxe_World",     OutputFolder = ResourcesWorldRoot, ChildLocalPos = Vector3.zero, ChildLocalEuler = Vector3.zero, ChildScale = 1.0f, ForceShadowOff = false },
-            new WeaponPrefabSpec { FbxName = "WP_Pistol9mm_World",   OutputFolder = ResourcesWorldRoot, ChildLocalPos = Vector3.zero, ChildLocalEuler = Vector3.zero, ChildScale = 1.0f, ForceShadowOff = false },
-            new WeaponPrefabSpec { FbxName = "WP_Smg9mm_World",      OutputFolder = ResourcesWorldRoot, ChildLocalPos = Vector3.zero, ChildLocalEuler = Vector3.zero, ChildScale = 1.0f, ForceShadowOff = false },
-            new WeaponPrefabSpec { FbxName = "WP_Shotgun12g_World",  OutputFolder = ResourcesWorldRoot, ChildLocalPos = Vector3.zero, ChildLocalEuler = Vector3.zero, ChildScale = 1.0f, ForceShadowOff = false },
-            new WeaponPrefabSpec { FbxName = "WP_Carbine556_World",  OutputFolder = ResourcesWorldRoot, ChildLocalPos = Vector3.zero, ChildLocalEuler = Vector3.zero, ChildScale = 1.0f, ForceShadowOff = false },
-
-            // Modular Attachments (mounted onto Anchor_Muzzle / Anchor_Optic / Anchor_Mag / Anchor_Rail)
-            new WeaponPrefabSpec { FbxName = "WP_Mod_Suppressor", OutputFolder = ResourcesModsRoot, ChildLocalPos = Vector3.zero, ChildLocalEuler = Vector3.zero, ChildScale = 1.0f, ForceShadowOff = true },
-            new WeaponPrefabSpec { FbxName = "WP_Mod_RedDot",     OutputFolder = ResourcesModsRoot, ChildLocalPos = Vector3.zero, ChildLocalEuler = Vector3.zero, ChildScale = 1.0f, ForceShadowOff = true },
-            new WeaponPrefabSpec { FbxName = "WP_Mod_ExtMag",     OutputFolder = ResourcesModsRoot, ChildLocalPos = Vector3.zero, ChildLocalEuler = Vector3.zero, ChildScale = 1.0f, ForceShadowOff = true },
-            new WeaponPrefabSpec { FbxName = "WP_Mod_TacLight",   OutputFolder = ResourcesModsRoot, ChildLocalPos = Vector3.zero, ChildLocalEuler = Vector3.zero, ChildScale = 1.0f, ForceShadowOff = true },
-        };
-    }
+        "Anchor_Muzzle",
+        "Anchor_Optic",
+        "Anchor_Mag",
+        "Anchor_Rail"
+    };
 
     public static string BuildAll()
     {
@@ -62,52 +36,315 @@ public static class WeaponVisualAssetBuilder
         EnsureFolder(ResourcesFpRoot);
         EnsureFolder(ResourcesWorldRoot);
         EnsureFolder(ResourcesModsRoot);
+        EnsureFolder(WeaponMatRoot);
+
+        // 1. Mirror Data/weapon_visuals.json -> Resources/Weapons/weapon_visuals.json (byte-identical)
+        WeaponVisualCatalog catalog = SyncAndLoadVisualCatalog();
 
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
-        Dictionary<string, Material> mats = LoadAndEnsureWeaponMaterials();
-        WeaponPrefabSpec[] specs = BuildSpecs();
+        // 2. Configure Weapon v2 baked texture importers (BC7/BC5, Linear MaskMap, 0x plaster)
+        ConfigureWeaponTextureImporters();
+
+        // 3. Load shared legacy & v2 weapon materials (NEVER modifies Characters/ materials!)
+        Dictionary<string, Material> mats = LoadAndEnsureWeaponMaterials(catalog);
+        Dictionary<string, Material> charMats = LoadCharacterMaterialsReadOnly();
+
+        bool anyV2Attachment = HasAnyV2Attachment(catalog);
 
         int builtCount = 0;
         var missingFbxs = new List<string>();
         var builtPrefabPaths = new List<string>();
 
-        for (int i = 0; i < specs.Length; i++)
+        // 4. Build central Viktor v2 FP Arm-Rig Prefab (Resources/Weapons/FP/FP_Viktor_Arms.prefab)
+        string fpArmsFbx = $"{ModelRoot}/FP_Viktor_Arms.fbx";
+        if (File.Exists(fpArmsFbx))
         {
-            WeaponPrefabSpec spec = specs[i];
-            string fbxPath = $"{ModelRoot}/{spec.FbxName}.fbx";
+            ConfigureFpArmsFbxImporter(fpArmsFbx, charMats);
+            string fpArmsPrefab = $"{ResourcesFpRoot}/FP_Viktor_Arms.prefab";
+            BuildFpArmsPrefab(fpArmsFbx, fpArmsPrefab, charMats);
+            builtPrefabPaths.Add(fpArmsPrefab);
+            builtCount++;
+        }
+        else
+        {
+            missingFbxs.Add("FP_Viktor_Arms");
+        }
+
+        // 5. Build all weapons (FP + World) data-driven from weapon_visuals.json
+        for (int i = 0; i < catalog.Weapons.Count; i++)
+        {
+            WeaponVisualEntry w = catalog.Weapons[i];
+            bool isV2 = w.AssetVersion >= 2;
+
+            string fpSourceFbxName = isV2 ? w.SourceFbxName : w.FpPrefabName;
+            string worldSourceFbxName = isV2 ? w.SourceFbxName : w.WorldPrefabName;
+            string fpFbxPath = $"{ModelRoot}/{fpSourceFbxName}.fbx";
+            string worldFbxPath = $"{ModelRoot}/{worldSourceFbxName}.fbx";
+
+            // Configure FBX importer(s)
+            if (!File.Exists(fpFbxPath))
+            {
+                missingFbxs.Add(fpSourceFbxName);
+            }
+            else
+            {
+                ConfigureWeaponFbxImporter(fpFbxPath, mats);
+                string fpPrefabPath = $"{ResourcesFpRoot}/{w.FpPrefabName}.prefab";
+                bool rotateLegacyAnchors = !isV2 && anyV2Attachment && w.Slot == ActiveWeaponSlot.Firearm;
+                BuildWeaponOrModPrefab(
+                    fpFbxPath,
+                    fpPrefabPath,
+                    w.FpPrefabName,
+                    w.FpChildPos,
+                    w.FpChildEuler,
+                    w.FpChildScale,
+                    forceShadowOff: true,
+                    rotateLegacyV1Anchors180Y: rotateLegacyAnchors,
+                    mats: mats);
+                builtPrefabPaths.Add(fpPrefabPath);
+                builtCount++;
+            }
+
+            if (!File.Exists(worldFbxPath))
+            {
+                if (!string.Equals(worldSourceFbxName, fpSourceFbxName, StringComparison.OrdinalIgnoreCase))
+                {
+                    missingFbxs.Add(worldSourceFbxName);
+                }
+            }
+            else
+            {
+                if (!string.Equals(worldFbxPath, fpFbxPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    ConfigureWeaponFbxImporter(worldFbxPath, mats);
+                }
+
+                string worldPrefabPath = $"{ResourcesWorldRoot}/{w.WorldPrefabName}.prefab";
+                bool rotateLegacyAnchors = !isV2 && anyV2Attachment && w.Slot == ActiveWeaponSlot.Firearm;
+                BuildWeaponOrModPrefab(
+                    worldFbxPath,
+                    worldPrefabPath,
+                    w.WorldPrefabName,
+                    Vector3.zero,
+                    Vector3.zero,
+                    1.0f,
+                    forceShadowOff: false,
+                    rotateLegacyV1Anchors180Y: rotateLegacyAnchors,
+                    mats: mats);
+                builtPrefabPaths.Add(worldPrefabPath);
+                builtCount++;
+            }
+        }
+
+        // 6. Build all modular attachments data-driven from weapon_visuals.json
+        for (int i = 0; i < catalog.Attachments.Count; i++)
+        {
+            AttachmentVisualEntry a = catalog.Attachments[i];
+            string fbxName = string.IsNullOrEmpty(a.SourceFbxName) ? a.PrefabName : a.SourceFbxName;
+            string fbxPath = $"{ModelRoot}/{fbxName}.fbx";
             if (!File.Exists(fbxPath))
             {
-                missingFbxs.Add(spec.FbxName);
+                missingFbxs.Add(fbxName);
                 continue;
             }
 
             ConfigureWeaponFbxImporter(fbxPath, mats);
-            string prefabPath = $"{spec.OutputFolder}/{spec.FbxName}.prefab";
-            BuildWeaponOrModPrefab(fbxPath, prefabPath, spec, mats);
+            string prefabPath = $"{ResourcesModsRoot}/{a.PrefabName}.prefab";
+            BuildWeaponOrModPrefab(
+                fbxPath,
+                prefabPath,
+                a.PrefabName,
+                Vector3.zero,
+                Vector3.zero,
+                1.0f,
+                forceShadowOff: true,
+                rotateLegacyV1Anchors180Y: false,
+                mats: mats);
             builtPrefabPaths.Add(prefabPath);
             builtCount++;
         }
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
+        WeaponVisualCatalog.ClearCache();
 
-        VerifyZeroPlasterNormalAndZeroLights(builtPrefabPaths);
+        VerifyBuiltPrefabs(builtPrefabPaths);
 
         if (missingFbxs.Count > 0)
         {
             throw new Exception($"WeaponVisualAssetBuilder: Missing {missingFbxs.Count} FBX asset(s) under {ModelRoot}: {string.Join(", ", missingFbxs)}");
         }
 
-        return $"WeaponVisualAssetBuilder OK: built {builtCount} Resources weapon/mod prefabs (FP=7, World=7, Mods=4), 0x plaster normal, 0x extra lights, ShadowCastingMode.Off on all FP/Mod renderers.";
+        return $"WeaponVisualAssetBuilder OK: built {builtCount} Resources weapon/mod/arm prefabs (data-driven via weapon_visuals.json), 0x plaster normal, 0x extra lights, ShadowCastingMode.Off on all FP/Mod/Arms renderers.";
     }
 
-    private static Dictionary<string, Material> LoadAndEnsureWeaponMaterials()
+    private static WeaponVisualCatalog SyncAndLoadVisualCatalog()
+    {
+        if (!File.Exists(DataVisualsPath))
+        {
+            throw new Exception($"WeaponVisualAssetBuilder: Missing source config {DataVisualsPath}");
+        }
+
+        byte[] sourceBytes = File.ReadAllBytes(DataVisualsPath);
+        bool needsWrite = !File.Exists(ResourcesVisualsPath);
+        if (!needsWrite)
+        {
+            byte[] existingBytes = File.ReadAllBytes(ResourcesVisualsPath);
+            if (existingBytes.Length != sourceBytes.Length)
+            {
+                needsWrite = true;
+            }
+            else
+            {
+                for (int i = 0; i < sourceBytes.Length; i++)
+                {
+                    if (existingBytes[i] != sourceBytes[i])
+                    {
+                        needsWrite = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (needsWrite)
+        {
+            File.WriteAllBytes(ResourcesVisualsPath, sourceBytes);
+            AssetDatabase.ImportAsset(ResourcesVisualsPath, ImportAssetOptions.ForceSynchronousImport);
+        }
+
+        string json = File.ReadAllText(DataVisualsPath);
+        WeaponVisualCatalog catalog = WeaponVisualCatalog.TryFromJson(json);
+        if (catalog == null)
+        {
+            throw new Exception($"WeaponVisualAssetBuilder: Failed to parse {DataVisualsPath}");
+        }
+
+        return catalog;
+    }
+
+    private static bool HasAnyV2Attachment(WeaponVisualCatalog catalog)
+    {
+        for (int i = 0; i < catalog.Attachments.Count; i++)
+        {
+            if (catalog.Attachments[i].AssetVersion >= 2)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void ConfigureWeaponTextureImporters()
+    {
+        if (!Directory.Exists(WeaponTexRoot))
+        {
+            return;
+        }
+
+        string[] pngs = Directory.GetFiles(WeaponTexRoot, "*.png", SearchOption.TopDirectoryOnly);
+        for (int i = 0; i < pngs.Length; i++)
+        {
+            string assetPath = pngs[i].Replace("\\", "/");
+            var ti = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (ti == null) continue;
+
+            string fname = Path.GetFileNameWithoutExtension(assetPath);
+            bool isMod = fname.IndexOf("_Mod_", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool isDetail = fname.IndexOf("DetailMicroGrain", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool isNormal = fname.EndsWith("_Normal", StringComparison.OrdinalIgnoreCase);
+            bool isMask = fname.EndsWith("_MaskMap", StringComparison.OrdinalIgnoreCase);
+
+            int targetMaxSize = isDetail ? 256 : (isMod ? 512 : 1024);
+            bool dirty = false;
+
+            if (ti.maxTextureSize != targetMaxSize)
+            {
+                ti.maxTextureSize = targetMaxSize;
+                dirty = true;
+            }
+
+            if (!ti.mipmapEnabled)
+            {
+                ti.mipmapEnabled = true;
+                dirty = true;
+            }
+
+            if (isNormal)
+            {
+                if (ti.textureType != TextureImporterType.NormalMap)
+                {
+                    ti.textureType = TextureImporterType.NormalMap;
+                    dirty = true;
+                }
+                if (ti.sRGBTexture)
+                {
+                    ti.sRGBTexture = false;
+                    dirty = true;
+                }
+                if (ti.textureCompression != TextureImporterCompression.Compressed)
+                {
+                    ti.textureCompression = TextureImporterCompression.Compressed;
+                    dirty = true;
+                }
+            }
+            else if (isMask)
+            {
+                if (ti.textureType != TextureImporterType.Default)
+                {
+                    ti.textureType = TextureImporterType.Default;
+                    dirty = true;
+                }
+                if (ti.sRGBTexture)
+                {
+                    ti.sRGBTexture = false;
+                    dirty = true;
+                }
+                if (ti.alphaSource != TextureImporterAlphaSource.FromInput)
+                {
+                    ti.alphaSource = TextureImporterAlphaSource.FromInput;
+                    dirty = true;
+                }
+                if (ti.textureCompression != TextureImporterCompression.CompressedHQ)
+                {
+                    ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                    dirty = true;
+                }
+            }
+            else
+            {
+                if (ti.textureType != TextureImporterType.Default)
+                {
+                    ti.textureType = TextureImporterType.Default;
+                    dirty = true;
+                }
+                if (!ti.sRGBTexture)
+                {
+                    ti.sRGBTexture = true;
+                    dirty = true;
+                }
+                if (ti.textureCompression != TextureImporterCompression.CompressedHQ)
+                {
+                    ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                    dirty = true;
+                }
+            }
+
+            if (dirty)
+            {
+                ti.SaveAndReimport();
+            }
+        }
+    }
+
+    private static Dictionary<string, Material> LoadCharacterMaterialsReadOnly()
     {
         var dict = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
+        if (!Directory.Exists(CharacterMatRoot)) return dict;
 
-        // Load top-level materials only — NEVER touch Assets/_Project/Art/Materials/Characters!
-        string[] files = Directory.GetFiles(MatRoot, "*.mat", SearchOption.TopDirectoryOnly);
+        string[] files = Directory.GetFiles(CharacterMatRoot, "*.mat", SearchOption.TopDirectoryOnly);
         for (int i = 0; i < files.Length; i++)
         {
             string assetPath = files[i].Replace("\\", "/");
@@ -118,12 +355,76 @@ public static class WeaponVisualAssetBuilder
             }
         }
 
+        return dict;
+    }
+
+    private static Dictionary<string, Material> LoadAndEnsureWeaponMaterials(WeaponVisualCatalog catalog)
+    {
+        var dict = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
+
+        // Load top-level legacy materials (NEVER touch Assets/_Project/Art/Materials/Characters!)
+        string[] topFiles = Directory.GetFiles(MatRoot, "*.mat", SearchOption.TopDirectoryOnly);
+        for (int i = 0; i < topFiles.Length; i++)
+        {
+            string assetPath = topFiles[i].Replace("\\", "/");
+            Material m = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+            if (m != null)
+            {
+                dict[Path.GetFileNameWithoutExtension(assetPath)] = m;
+            }
+        }
+
+        // Load existing v2 weapon materials under Materials/Weapons/
+        if (Directory.Exists(WeaponMatRoot))
+        {
+            string[] wpFiles = Directory.GetFiles(WeaponMatRoot, "*.mat", SearchOption.TopDirectoryOnly);
+            for (int i = 0; i < wpFiles.Length; i++)
+            {
+                string assetPath = wpFiles[i].Replace("\\", "/");
+                Material m = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+                if (m != null)
+                {
+                    dict[Path.GetFileNameWithoutExtension(assetPath)] = m;
+                }
+            }
+        }
+
         Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
         if (urpLit == null)
         {
             throw new Exception("URP Lit shader not found.");
         }
 
+        Shader weaponPbr = Shader.Find("ZSE/WeaponPBR");
+        Shader reflexGlass = Shader.Find("ZSE/ReflexGlass");
+        Shader reflexReticle = Shader.Find("ZSE/ReflexReticle");
+        if (weaponPbr == null || reflexGlass == null || reflexReticle == null)
+        {
+            throw new Exception($"WeaponVisualAssetBuilder: Missing v2 shader(s) — WeaponPBR={weaponPbr != null}, ReflexGlass={reflexGlass != null}, ReflexReticle={reflexReticle != null}.");
+        }
+
+        // Ensure shared Reflex Optic glass & reticle materials
+        EnsureReflexMaterials(dict, reflexGlass, reflexReticle);
+
+        // Ensure baked ZSE/WeaponPBR materials for every v2 weapon & attachment whose textures exist
+        Texture2D detailGrain = AssetDatabase.LoadAssetAtPath<Texture2D>($"{WeaponTexRoot}/T_WP_DetailMicroGrain_Normal.png");
+
+        for (int i = 0; i < catalog.Weapons.Count; i++)
+        {
+            WeaponVisualEntry w = catalog.Weapons[i];
+            EnsureBakedWeaponPbrMaterialIfTexturesExist(
+                dict, w.SourceFbxName, weaponPbr, detailGrain, w.DefaultWearAmount, w.DefaultDirtAmount);
+        }
+
+        for (int i = 0; i < catalog.Attachments.Count; i++)
+        {
+            AttachmentVisualEntry a = catalog.Attachments[i];
+            string fbxName = string.IsNullOrEmpty(a.SourceFbxName) ? a.PrefabName : a.SourceFbxName;
+            EnsureBakedWeaponPbrMaterialIfTexturesExist(
+                dict, fbxName, weaponPbr, detailGrain, a.DefaultWearAmount, a.DefaultDirtAmount);
+        }
+
+        // Keep legacy v1 solid materials available for non-migrated v1 weapons during Phase 0/1
         EnsureSolidMatIfMissing(dict, "Mat_WeaponSteel", urpLit, new Color(0.28f, 0.30f, 0.33f, 1f), metallic: 0.85f, smoothness: 0.56f);
         EnsureSolidMatIfMissing(dict, "Mat_WeaponGrip", urpLit, new Color(0.14f, 0.14f, 0.15f, 1f), metallic: 0.05f, smoothness: 0.28f);
         EnsureSolidMatIfMissing(dict, "Mat_WeaponAccentRed", urpLit, new Color(0.56f, 0.14f, 0.12f, 1f), metallic: 0.35f, smoothness: 0.44f);
@@ -140,12 +441,14 @@ public static class WeaponVisualAssetBuilder
         EnsureSolidMatIfMissing(dict, "Mat_Trim_WarmWood", urpLit, new Color(0.44f, 0.27f, 0.14f, 1f), metallic: 0.0f, smoothness: 0.36f);
         EnsureEmissiveMatIfMissing(dict, "Mat_EmissiveRedCross", urpLit, ZseArtPalette.MedicalInfectionRed, ZseArtPalette.MedicalInfectionRed * 3.2f);
 
-        // Strip any legacy T_Plaster_Normal from weapon/arm/grip materials (0x plaster normal guardrail)
+        // Strip any legacy T_Plaster_Normal ONLY from weapon/arm/grip materials (NEVER touch building/environment plaster!)
         string[] weaponMatNames =
         {
             "Mat_WeaponSteel", "Mat_MetalDark", "Mat_WeaponGrip", "Mat_WeaponAccentRed",
             "Mat_Trim_WarmWood", "Mat_RubberDark", "Mat_SurvivorJacket", "Mat_WindowDark",
-            "Mat_TritiumSight", "Mat_EmissiveRedCross", "Mat_LampEmissive"
+            "Mat_TritiumSight", "Mat_EmissiveRedCross", "Mat_LampEmissive",
+            "Mat_WeaponWood", "Mat_WeaponPolymer", "Mat_WeaponBlade", "Mat_WeaponBrass",
+            "Mat_OpticGlass", "Mat_OpticRedDot"
         };
         for (int i = 0; i < weaponMatNames.Length; i++)
         {
@@ -154,9 +457,117 @@ public static class WeaponVisualAssetBuilder
                 StripPlasterNormalMap(wMat);
             }
         }
+        foreach (KeyValuePair<string, Material> kvp in dict)
+        {
+            if (kvp.Key.StartsWith("Mat_WP_", StringComparison.OrdinalIgnoreCase))
+            {
+                StripPlasterNormalMap(kvp.Value);
+            }
+        }
 
         AssetDatabase.SaveAssets();
         return dict;
+    }
+
+    private static void EnsureReflexMaterials(Dictionary<string, Material> dict, Shader reflexGlass, Shader reflexReticle)
+    {
+        string glassPath = $"{WeaponMatRoot}/Mat_WP_ReflexGlass.mat";
+        Material glassMat = AssetDatabase.LoadAssetAtPath<Material>(glassPath);
+        if (glassMat == null)
+        {
+            glassMat = new Material(reflexGlass);
+            AssetDatabase.CreateAsset(glassMat, glassPath);
+        }
+        else if (glassMat.shader != reflexGlass)
+        {
+            glassMat.shader = reflexGlass;
+        }
+        glassMat.SetColor("_TintColor", new Color(0.28f, 0.62f, 0.68f, 0.10f));
+        glassMat.SetColor("_FresnelColor", new Color(0.48f, 0.80f, 0.88f, 1.0f));
+        glassMat.SetFloat("_FresnelPower", 4.0f);
+        glassMat.SetFloat("_FresnelStrength", 0.22f);
+        EditorUtility.SetDirty(glassMat);
+        dict["Mat_WP_ReflexGlass"] = glassMat;
+
+        string reticlePath = $"{WeaponMatRoot}/Mat_WP_ReflexReticle.mat";
+        Material reticleMat = AssetDatabase.LoadAssetAtPath<Material>(reticlePath);
+        if (reticleMat == null)
+        {
+            reticleMat = new Material(reflexReticle);
+            AssetDatabase.CreateAsset(reticleMat, reticlePath);
+        }
+        else if (reticleMat.shader != reflexReticle)
+        {
+            reticleMat.shader = reflexReticle;
+        }
+        Color hdrRed = ZseArtPalette.MedicalInfectionRed * 3.5f;
+        hdrRed.a = 1f;
+        reticleMat.SetColor("_ReticleColor", hdrRed);
+        reticleMat.SetFloat("_DotRadius", 0.042f);
+        reticleMat.SetFloat("_RingRadius", 0.26f);
+        reticleMat.SetFloat("_RingThickness", 0.016f);
+        reticleMat.SetFloat("_RingIntensity", 0.55f);
+        reticleMat.SetFloat("_ParallaxStrength", 0.10f);
+        EditorUtility.SetDirty(reticleMat);
+        dict["Mat_WP_ReflexReticle"] = reticleMat;
+    }
+
+    private static void EnsureBakedWeaponPbrMaterialIfTexturesExist(
+        Dictionary<string, Material> dict,
+        string fbxName,
+        Shader weaponPbr,
+        Texture2D detailGrain,
+        float defaultWear,
+        float defaultDirt)
+    {
+        if (string.IsNullOrEmpty(fbxName)) return;
+
+        string albPath = $"{WeaponTexRoot}/T_{fbxName}_Albedo.png";
+        string nrmPath = $"{WeaponTexRoot}/T_{fbxName}_Normal.png";
+        string mskPath = $"{WeaponTexRoot}/T_{fbxName}_MaskMap.png";
+        Texture2D alb = AssetDatabase.LoadAssetAtPath<Texture2D>(albPath);
+        if (alb == null) return;
+
+        Texture2D nrm = AssetDatabase.LoadAssetAtPath<Texture2D>(nrmPath);
+        Texture2D msk = AssetDatabase.LoadAssetAtPath<Texture2D>(mskPath);
+
+        string matName = $"Mat_{fbxName}";
+        string matPath = $"{WeaponMatRoot}/{matName}.mat";
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+        if (mat == null)
+        {
+            mat = new Material(weaponPbr);
+            AssetDatabase.CreateAsset(mat, matPath);
+        }
+        else if (mat.shader != weaponPbr)
+        {
+            mat.shader = weaponPbr;
+        }
+
+        mat.SetTexture("_BaseMap", alb);
+        mat.SetColor("_BaseColor", Color.white);
+        mat.SetTexture("_BumpMap", nrm);
+        mat.SetFloat("_BumpScale", 0.90f);
+        mat.SetTexture("_MaskMap", msk);
+        mat.SetFloat("_MetallicScale", 1.0f);
+        mat.SetFloat("_SmoothnessScale", 1.0f);
+        mat.SetFloat("_OcclusionStrength", 0.85f);
+        mat.SetFloat("_WearAmount", defaultWear);
+        mat.SetFloat("_DirtAmount", defaultDirt);
+        mat.SetColor("_WearEdgeColor", new Color(0.62f, 0.64f, 0.67f, 1f));
+        mat.SetColor("_DirtColor", new Color(0.24f, 0.21f, 0.17f, 1f));
+        if (detailGrain != null)
+        {
+            mat.SetTexture("_DetailBumpMap", detailGrain);
+            mat.SetFloat("_DetailTiling", 12.0f);
+            mat.SetFloat("_DetailBumpScale", 0.16f);
+        }
+        else
+        {
+            mat.SetFloat("_DetailBumpScale", 0.0f);
+        }
+        EditorUtility.SetDirty(mat);
+        dict[matName] = mat;
     }
 
     private static void StripPlasterNormalMap(Material mat)
@@ -168,6 +579,80 @@ public static class WeaponVisualAssetBuilder
             mat.SetTexture("_BumpMap", null);
             mat.DisableKeyword("_NORMALMAP");
             EditorUtility.SetDirty(mat);
+        }
+    }
+
+    private static void ConfigureFpArmsFbxImporter(string fbxPath, Dictionary<string, Material> charMats)
+    {
+        var importer = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+        if (importer == null) throw new Exception($"ModelImporter not found for {fbxPath}");
+
+        importer.animationType = ModelImporterAnimationType.Generic;
+        importer.importAnimation = false;
+        importer.addCollider = false;
+        importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+        importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
+
+        foreach (string slot in new[] { "Mat_Char_Survivor_Jacket", "Mat_Char_Survivor_Rig" })
+        {
+            if (charMats.TryGetValue(slot, out Material mat) && mat != null)
+            {
+                importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), slot), mat);
+            }
+        }
+
+        importer.SaveAndReimport();
+    }
+
+    private static void BuildFpArmsPrefab(string fbxPath, string prefabPath, Dictionary<string, Material> charMats)
+    {
+        GameObject fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+        if (fbxAsset == null) throw new Exception($"Failed to load FBX at {fbxPath}");
+
+        var root = new GameObject("FP_Viktor_Arms");
+        try
+        {
+            GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(fbxAsset, root.transform);
+            inst.name = "FP_Viktor_Arms_Rig";
+            inst.transform.localPosition = Vector3.zero;
+            inst.transform.localRotation = Quaternion.identity;
+            inst.transform.localScale = Vector3.one;
+
+            StripCollidersAndLights(root);
+
+            foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                if (r is SkinnedMeshRenderer smr)
+                {
+                    smr.updateWhenOffscreen = true;
+                }
+
+                Material[] shared = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < shared.Length; i++)
+                {
+                    Material cur = shared[i];
+                    if (cur == null) continue;
+                    string key = cur.name.Split('.')[0].Trim();
+                    if (charMats.TryGetValue(key, out Material replacement) && cur != replacement)
+                    {
+                        shared[i] = replacement;
+                        changed = true;
+                    }
+                }
+
+                if (changed)
+                {
+                    r.sharedMaterials = shared;
+                }
+            }
+
+            PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
         }
     }
 
@@ -197,7 +682,12 @@ public static class WeaponVisualAssetBuilder
     private static void BuildWeaponOrModPrefab(
         string fbxPath,
         string prefabPath,
-        WeaponPrefabSpec spec,
+        string prefabName,
+        Vector3 childLocalPos,
+        Vector3 childLocalEuler,
+        float childScale,
+        bool forceShadowOff,
+        bool rotateLegacyV1Anchors180Y,
         Dictionary<string, Material> mats)
     {
         GameObject fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
@@ -207,30 +697,39 @@ public static class WeaponVisualAssetBuilder
         }
 
         Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
-        var root = new GameObject(spec.FbxName);
+        var root = new GameObject(prefabName);
         try
         {
             GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(fbxAsset, root.transform);
-            inst.name = spec.FbxName + "_Model";
-            inst.transform.localPosition = spec.ChildLocalPos;
-            inst.transform.localRotation = Quaternion.Euler(spec.ChildLocalEuler);
-            inst.transform.localScale = Vector3.one * spec.ChildScale;
+            inst.name = prefabName + "_Model";
+            inst.transform.localPosition = childLocalPos;
+            inst.transform.localRotation = Quaternion.Euler(childLocalEuler);
+            inst.transform.localScale = Vector3.one * childScale;
 
-            // Strip any accidental colliders or lights from weapon/mod FBXs
-            foreach (Collider col in root.GetComponentsInChildren<Collider>(true))
-            {
-                UnityEngine.Object.DestroyImmediate(col);
-            }
+            StripCollidersAndLights(root);
 
-            foreach (Light l in root.GetComponentsInChildren<Light>(true))
+            // Phase-1 Hybrid Bridge: rotate legacy v1 firearm Anchor_* empties by 180 deg Y so v2 (+Z forward) mods align forward!
+            if (rotateLegacyV1Anchors180Y)
             {
-                UnityEngine.Object.DestroyImmediate(l);
+                Transform[] children = inst.GetComponentsInChildren<Transform>(true);
+                for (int i = 0; i < children.Length; i++)
+                {
+                    Transform t = children[i];
+                    for (int a = 0; a < LegacyHybridAnchorNames.Length; a++)
+                    {
+                        if (string.Equals(t.name, LegacyHybridAnchorNames[a], StringComparison.OrdinalIgnoreCase))
+                        {
+                            t.localRotation = t.localRotation * Quaternion.Euler(0f, 180f, 0f);
+                            break;
+                        }
+                    }
+                }
             }
 
             // Remap materials cleanly & enforce ShadowCastingMode.Off on FP/Mod renderers
             foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
             {
-                if (spec.ForceShadowOff)
+                if (forceShadowOff)
                 {
                     r.shadowCastingMode = ShadowCastingMode.Off;
                 }
@@ -275,7 +774,20 @@ public static class WeaponVisualAssetBuilder
         }
     }
 
-    private static void VerifyZeroPlasterNormalAndZeroLights(List<string> prefabPaths)
+    private static void StripCollidersAndLights(GameObject root)
+    {
+        foreach (Collider col in root.GetComponentsInChildren<Collider>(true))
+        {
+            UnityEngine.Object.DestroyImmediate(col);
+        }
+
+        foreach (Light l in root.GetComponentsInChildren<Light>(true))
+        {
+            UnityEngine.Object.DestroyImmediate(l);
+        }
+    }
+
+    private static void VerifyBuiltPrefabs(List<string> prefabPaths)
     {
         for (int p = 0; p < prefabPaths.Count; p++)
         {
@@ -286,14 +798,26 @@ public static class WeaponVisualAssetBuilder
                 throw new Exception($"WeaponVisualAssetBuilder: Missing built prefab {path}");
             }
 
-            Light[] lights = prefab.GetComponentsInChildren<Light>(true);
-            if (lights.Length > 0)
+            if (prefab.GetComponentsInChildren<Light>(true).Length > 0)
             {
-                throw new Exception($"WeaponVisualAssetBuilder: Prefab {path} must not contain any Light component (strictly 1 PlayerFlashlight SpotLight).");
+                throw new Exception($"WeaponVisualAssetBuilder: Prefab {path} must not contain any Light component.");
             }
+
+            if (prefab.GetComponentsInChildren<Collider>(true).Length > 0)
+            {
+                throw new Exception($"WeaponVisualAssetBuilder: Prefab {path} must not contain any Collider component.");
+            }
+
+            bool mustShadowOff = path.StartsWith(ResourcesFpRoot, StringComparison.OrdinalIgnoreCase) ||
+                                 path.StartsWith(ResourcesModsRoot, StringComparison.OrdinalIgnoreCase);
 
             foreach (Renderer r in prefab.GetComponentsInChildren<Renderer>(true))
             {
+                if (mustShadowOff && r.shadowCastingMode != ShadowCastingMode.Off)
+                {
+                    throw new Exception($"WeaponVisualAssetBuilder: Renderer '{r.name}' in {path} must have ShadowCastingMode.Off.");
+                }
+
                 foreach (Material m in r.sharedMaterials)
                 {
                     if (m == null) continue;

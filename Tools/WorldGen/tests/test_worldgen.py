@@ -421,6 +421,12 @@ class TestWorldGenPipeline(unittest.TestCase):
         # Shared pure helper modules must export 0 FBXs
         self.assertEqual(script_exports.get("blender_common.py"), set())
         self.assertEqual(script_exports.get("char_skin_baker.py"), set())
+        self.assertEqual(script_exports.get("weapon_v2_core.py"), set())
+        self.assertEqual(script_exports.get("weapon_v2_baker.py"), set())
+        self.assertEqual(script_exports.get("weapon_v2_preview.py"), set())
+
+        # Weapon v2 builder must own FP_Viktor_Arms.fbx
+        self.assertIn("FP_Viktor_Arms.fbx", script_exports.get("build_weapons_v2.py", set()))
 
         # Pin critical v3 & refactored single-owner domains so ownership cannot drift
         expected_v3_vegetation = {
@@ -439,6 +445,43 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertEqual(len(script_exports.get("build_interior_props_v3.py", set())), 9)
         self.assertEqual(len(script_exports.get("build_garden_and_fences.py", set())), 14)
         self.assertEqual(len(script_exports.get("build_gameplay_props.py", set())), 8)
+
+    def test_weapon_pipeline_v2_manifest_and_visuals_parity(self):
+        """Verifies weapon_pipeline_manifest.json <-> weapons.json <-> weapon_visuals.json parity."""
+        manifest_path = REPO_ROOT / "Tools" / "Blender" / "weapon_pipeline_manifest.json"
+        weapons_path = REPO_ROOT / "Assets" / "_Project" / "Data" / "weapons.json"
+        visuals_path = REPO_ROOT / "Assets" / "_Project" / "Data" / "weapon_visuals.json"
+
+        self.assertTrue(manifest_path.exists(), f"Missing {manifest_path}")
+        self.assertTrue(weapons_path.exists(), f"Missing {weapons_path}")
+        self.assertTrue(visuals_path.exists(), f"Missing {visuals_path}")
+
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        weapons_cfg = json.loads(weapons_path.read_text(encoding="utf-8"))
+        visuals_cfg = json.loads(visuals_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(manifest.get("schemaVersion"), "2.0")
+        self.assertEqual(visuals_cfg.get("schemaVersion"), "2.0")
+
+        sim_weapon_ids = {w["weaponId"] for w in weapons_cfg["weapons"]}
+        man_weapon_ids = {w["weaponId"] for w in manifest["weapons"]}
+        vis_weapon_ids = {w["weaponId"] for w in visuals_cfg["weapons"]}
+        self.assertEqual(man_weapon_ids, sim_weapon_ids, "Manifest weapons must match weapons.json 1:1")
+        self.assertEqual(vis_weapon_ids, sim_weapon_ids, "weapon_visuals.json must match weapons.json 1:1")
+
+        sim_att_ids = {a["itemId"] for a in weapons_cfg["attachments"]}
+        man_att_ids = {a["itemId"] for a in manifest["attachments"]}
+        vis_att_ids = {a["itemId"] for a in visuals_cfg["attachments"]}
+        self.assertEqual(man_att_ids, sim_att_ids, "Manifest attachments must match weapons.json 1:1")
+        self.assertEqual(vis_att_ids, sim_att_ids, "weapon_visuals.json attachments must match weapons.json 1:1")
+
+        # Verify zero profile=0.0 bevel mistakes in weapon_v2_core.py
+        core_src = (REPO_ROOT / "Tools" / "Blender" / "weapon_v2_core.py").read_text(encoding="utf-8")
+        tree = ast.parse(core_src)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "bevel":
+                kw_names = {kw.arg for kw in node.keywords}
+                self.assertIn("profile", kw_names, "Every bmesh.ops.bevel in weapon_v2_core.py MUST explicitly pass profile=0.5!")
 
 
 if __name__ == "__main__":

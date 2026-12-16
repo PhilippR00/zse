@@ -432,20 +432,15 @@ namespace ZSE.Game.Runtime
         {
             if (weaponTransform == null) return;
 
-            switch (meleeWeaponId)
+            if (WeaponVisualCatalog.Shared.TryGetWeapon(meleeWeaponId, out WeaponVisualEntry entry))
             {
-                case "melee_fire_axe":
-                    weaponTransform.localPosition = new Vector3(0.004f, -0.055f, -0.008f);
-                    weaponTransform.localRotation = Quaternion.identity;
-                    break;
-                case "melee_combat_knife":
-                    weaponTransform.localPosition = new Vector3(0f, -0.040f, 0f);
-                    weaponTransform.localRotation = Quaternion.identity;
-                    break;
-                default:
-                    weaponTransform.localPosition = Vector3.zero;
-                    weaponTransform.localRotation = Quaternion.identity;
-                    break;
+                weaponTransform.localPosition = entry.WorldBackpackPos;
+                weaponTransform.localRotation = Quaternion.Euler(entry.WorldBackpackEuler);
+            }
+            else
+            {
+                weaponTransform.localPosition = Vector3.zero;
+                weaponTransform.localRotation = Quaternion.identity;
             }
         }
 
@@ -453,35 +448,33 @@ namespace ZSE.Game.Runtime
         {
             if (weaponTransform == null) return;
 
+            WeaponVisualCatalog.Shared.TryGetWeapon(firearmWeaponId, out WeaponVisualEntry entry);
+
             if (heldInHand)
             {
-                weaponTransform.localPosition = Vector3.zero;
-                weaponTransform.localRotation = Quaternion.identity;
+                Vector3 handPos = entry != null ? entry.WorldHandPos : Vector3.zero;
+                Vector3 handEuler = entry != null ? entry.WorldHandEuler : Vector3.zero;
+                Transform gripR = FindDescendantTransform(weaponTransform, "Anchor_Grip_R");
+                if (gripR != null)
+                {
+                    handPos -= weaponTransform.InverseTransformPoint(gripR.position);
+                }
+
+                weaponTransform.localPosition = handPos;
+                weaponTransform.localRotation = Quaternion.Euler(handEuler);
                 return;
             }
 
-            // Anchor_Back_Firearm local space (on left side of backpack):
-            //   +X = toward pack center, +Y = forward (top rail/optic), +Z = down (buttstock), -Z = up (muzzle)
-            switch (firearmWeaponId)
+            // Anchor_Back_Firearm local space (on left side of backpack, Char_Survivor_Hub.fbx untouched):
+            if (entry != null)
             {
-                case "gun_pistol_9mm":
-                    // Compact sidearm mounted barrel-down along left backpack side, grip pointing backward for clean draw
-                    weaponTransform.localPosition = new Vector3(0f, 0f, -0.045f);
-                    weaponTransform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                    break;
-                case "gun_smg_9mm":
-                    weaponTransform.localPosition = new Vector3(-0.004f, 0f, 0.025f);
-                    weaponTransform.localRotation = Quaternion.identity;
-                    break;
-                case "gun_shotgun_12g":
-                case "gun_carbine_556":
-                    weaponTransform.localPosition = new Vector3(-0.006f, 0f, 0.045f);
-                    weaponTransform.localRotation = Quaternion.identity;
-                    break;
-                default:
-                    weaponTransform.localPosition = Vector3.zero;
-                    weaponTransform.localRotation = Quaternion.identity;
-                    break;
+                weaponTransform.localPosition = entry.WorldBackpackPos;
+                weaponTransform.localRotation = Quaternion.Euler(entry.WorldBackpackEuler);
+            }
+            else
+            {
+                weaponTransform.localPosition = Vector3.zero;
+                weaponTransform.localRotation = Quaternion.identity;
             }
         }
 
@@ -567,17 +560,7 @@ namespace ZSE.Game.Runtime
 
         public static string GetWorldWeaponResourcePath(string weaponId)
         {
-            return weaponId switch
-            {
-                "melee_crowbar" => "Weapons/World/WP_Crowbar_World",
-                "melee_combat_knife" => "Weapons/World/WP_CombatKnife_World",
-                "melee_fire_axe" => "Weapons/World/WP_FireAxe_World",
-                "gun_pistol_9mm" => "Weapons/World/WP_Pistol9mm_World",
-                "gun_smg_9mm" => "Weapons/World/WP_Smg9mm_World",
-                "gun_shotgun_12g" => "Weapons/World/WP_Shotgun12g_World",
-                "gun_carbine_556" => "Weapons/World/WP_Carbine556_World",
-                _ => string.Empty
-            };
+            return WeaponVisualCatalog.Shared.GetWorldResourcePath(weaponId);
         }
 
         private GameObject FindChildByName(string childName)

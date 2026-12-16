@@ -1,0 +1,202 @@
+{
+  "schemaVersion": "2.0",
+  "outputModelDir": "Assets/_Project/Art/Models/CharactersAndWeapons",
+  "outputTextureDir": "Assets/_Project/Art/Textures/Weapons",
+  "outputIconDir": "Assets/_Project/Art/UI",
+  "previewDir": "Docs/Art/Weapons/V2/Previews",
+  "fpArms": {
+    "fbxName": "FP_Viktor_Arms",
+    "minTris": 1800,
+    "maxTris": 5500,
+    "sourcePipeline": "char_v2_pipeline"
+  },
+  "weapons": [
+    {
+      "weaponId": "melee_crowbar",
+      "fbxName": "WP_Crowbar",
+      "category": "melee",
+      "sourceType": "blender_hardsurface",
+      "sourceFile": "",
+      "targetLengthMeters": 0.72,
+      "polyBudget": { "minTris": 1400, "maxTris": 2800 },
+      "textureSize": 1024,
+      "bakeSamples": 24,
+      "requiredAnchors": ["Anchor_Grip_R"],
+      "iconOutput": "T_UI_Icon_Crowbar.png",
+      "iconYawDeg": -32.0,
+      "iconPitchDeg": 12.0
+    },
+    {
+      "weaponId": "melee_combat_knife",
+      "fbxName": "WP_CombatKnife",
+      "category": "melee",
+      "sourceType": "blender_hardsurface",
+      "sourceFile": "",
+      "targetLengthMeters": 0.31,
+      "polyBudget": { "minTris": 1200, "maxTris": 2600 },
+      "textureSize": 1024,
+      "bakeSamples": 24,
+      "requiredAnchors": ["Anchor_Grip_R"],
+      "iconOutput": "T_UI_Icon_CombatKnife.png",
+      "iconYawDeg": -32.0,
+      "iconPitchDeg": 12.0
+    },
+    {
+      "weaponId": "melee_fire_axe",
+      "fbxName": "WP_FireAxe",
+      "category": "melee",
+      "sourceType": "blender_hardsurface",
+      "sourceFile": "",
+      "targetLengthMeters": 0.86,
+      "polyBudget": { "minTris": 1800, "maxTris": 3500 },
+      "textureSize": 1024,
+      "bakeSamples": 24,
+      "requiredAnchors": ["Anchor_Grip_R", "Anchor_Grip_L"],
+      "iconOutput": "T_UI_Icon_FireAxe.png",
+      "iconYawDeg": -32.0,
+      "iconPitchDeg": 12.0
+    },
+    {
+      "weaponId": "gun_pistol_9mm",
+      "fbxName": "WP_Pistol9mm",
+      "category": "firearm",
+      "sourceType": "cc0",
+      "sourceFile": "Tools/Blender/Assets/CC0_Weapons/cc0_pistol_9mm.obj",
+      "targetLengthMeters": 0.21,
+      "polyBudget": { "minTris": 2500, "maxTris": 5500 },
+      "textureSize": 1024,
+      "bakeSamples": 24,
+      "requiredAnchors": [
+        "Anchor_Grip_R",
+        "Anchor_Grip_L",
+        "Anchor_Muzzle",
+        "Anchor_Optic",
+        "Anchor_IronSight",
+        "Anchor_Mag",
+        "Anchor_Rail",
+        "Anchor_Eject"
+      ],
+      "iconOutput": "T_UI_Icon_Pistol.png",
+      "iconYawDeg": -32.0,
+      "iconPitchDeg": 12.0
+    },
+    {
+      "weaponId": "gun_smg_9mm",
+      "fbxName": "WP_Smg9mm",
+      "category": "firearm",
+      "sourceType": "cc0",
+      "sourceFile": "Tools/Blender/Assets/CC0_Weapons/cc0_smg_9mm.glb",
+      "targetLengthMeters": 0.62,
+      "polyBudget": { "minTris": 3000, "maxTris": 6800 },
+      "textureSize": 1024,
+      "bakeSamples": 24,
+      "requiredAnchors": [
+        "Anchor_Grip_R",
+        "Anchor_Grip_L",
+        "Anchor_Muzzle",
+        "Anchor_Optic",
+        "Anchor_IronSight",
+        "Anchor_Mag",
+        "Anchor_Rail",
+        "Anchor_Eject"
+      ],
+      "iconOutput": "T_UI_Icon_Smg9mm.png",
+      "iconYawDeg": -32.0,
+      "iconPitchDeg": 12.0
+    },
+    {
+      "weaponId": "gun_shotgun_12g",
+      "fbxName": "WP_Shotgun12g",
+      "category": "firearm",
+      "sourceType": "cc0",
+      "sourceFile": "Tools/Blender/Assets/CC0_Weapons/cc0_shotgun_12g.glb",
+      "targetLengthMeters": 0.96,
+      "polyBudget": { "minTris": 3000, "maxTris": 6800 },
+      "textureSize": 1024,
+      "bakeSamples": 24,
+      "requiredAnchors": [
+        "Anchor_Grip_R",
+        "Anchor_Grip_L",
+        "Anchor_Muzzle",
+        "Anchor_Optic",
+        "Anchor_IronSight",
+        "Anchor_Mag",
+        "Anchor_Rail",
+        "Anchor_Eject"
+      ],
+      "iconOutput": "T_UI_Icon_Shotgun12g.png",
+      "iconYawDeg": -32.0,
+      "iconPitchDeg": 12.0
+    },
+    {
+      "weaponId": "gun_carbine_556",
+      "fbxName": "WP_Carbine556",
+      "category": "firearm",
+      "sourceType": "cc0",
+      "sourceFile": "Tools/Blender/Assets/CC0_Weapons/cc0_carbine_556.fbx",
+      "targetLengthMeters": 0.82,
+      "polyBudget": { "minTris": 3500, "maxTris": 8000 },
+      "textureSize": 1024,
+      "bakeSamples": 24,
+      "requiredAnchors": [
+        "Anchor_Grip_R",
+        "Anchor_Grip_L",
+        "Anchor_Muzzle",
+        "Anchor_Optic",
+        "Anchor_IronSight",
+        "Anchor_Mag",
+        "Anchor_Rail",
+        "Anchor_Eject"
+      ],
+      "iconOutput": "T_UI_Icon_Carbine556.png",
+      "iconYawDeg": -32.0,
+      "iconPitchDeg": 12.0
+    }
+  ],
+  "attachments": [
+    {
+      "itemId": "mod_suppressor",
+      "flag": "Suppressor",
+      "fbxName": "WP_Mod_Suppressor",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 500, "maxTris": 1800 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": ["Anchor_Muzzle"],
+      "iconOutput": "T_UI_Icon_ModSuppressor.png"
+    },
+    {
+      "itemId": "mod_red_dot",
+      "flag": "Optic",
+      "fbxName": "WP_Mod_RedDot",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 500, "maxTris": 1800 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": ["Anchor_Reticle"],
+      "iconOutput": "T_UI_Icon_ModRedDot.png"
+    },
+    {
+      "itemId": "mod_extended_mag",
+      "flag": "ExtendedMagazine",
+      "fbxName": "WP_Mod_ExtMag",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 500, "maxTris": 1800 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": [],
+      "iconOutput": "T_UI_Icon_ModExtMag.png"
+    },
+    {
+      "itemId": "mod_tactical_light",
+      "flag": "TacticalLight",
+      "fbxName": "WP_Mod_TacLight",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 500, "maxTris": 1800 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": [],
+      "iconOutput": "T_UI_Icon_ModTacLight.png"
+    }
+  ]
+}

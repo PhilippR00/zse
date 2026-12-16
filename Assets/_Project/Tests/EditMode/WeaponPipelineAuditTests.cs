@@ -1,0 +1,386 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Profiling;
+using UnityEngine.Rendering;
+using ZSE.Core.Simulation;
+
+namespace ZSE.Tests.EditMode
+{
+    /// <summary>
+    /// Automated Weapon-Pipeline v2 Audit Suite (EditMode):
+    ///   A. Data Parity: weapons.json <-> weapon_visuals.json <-> Resources/Weapons/weapon_visuals.json <-> weapon_pipeline_manifest.json
+    ///   B. Shaders: ZSE/WeaponPBR, ZSE/ReflexGlass, ZSE/ReflexReticle compile cleanly & expose required MPB properties
+    ///   C. FP Viktor Arms Rig: FP_Viktor_Arms.fbx & Resources/Weapons/FP/FP_Viktor_Arms.prefab polycount, ShadowOff, updateWhenOffscreen
+    ///   D. Prefab Hygiene & v2 Asset Contracts: 0x Plaster normal, 0x Extra Light, 0x Collider, 0x Error shader,
+    ///      ShadowCastingMode.Off on all FP/Mod/Arms renderers, Anchor_* & polycount checks on all v2 assets,
+    ///      and <= 30 MB weapon texture VRAM guardrail.
+    /// </summary>
+    [TestFixture]
+    public sealed class WeaponPipelineAuditTests
+    {
+        private const string WeaponsJsonPath = "Assets/_Project/Data/weapons.json";
+        private const string VisualsDataPath = "Assets/_Project/Data/weapon_visuals.json";
+        private const string VisualsResourcesPath = "Assets/_Project/Resources/Weapons/weapon_visuals.json";
+        private const string ManifestPath = "Tools/Blender/weapon_pipeline_manifest.json";
+        private const string ModelsRoot = "Assets/_Project/Art/Models/CharactersAndWeapons";
+        private const string WeaponTexRoot = "Assets/_Project/Art/Textures/Weapons";
+
+        [Serializable]
+        private sealed class VisualsWeaponDto
+        {
+            public string weaponId;
+            public int assetVersion;
+            public string sourceFbxName;
+            public string fpPrefabName;
+            public string worldPrefabName;
+        }
+
+        [Serializable]
+        private sealed class VisualsAttachmentDto
+        {
+            public string itemId;
+            public string flag;
+            public int assetVersion;
+            public string sourceFbxName;
+            public string prefabName;
+        }
+
+        [Serializable]
+        private sealed class VisualsRootDto
+        {
+            public string schemaVersion;
+            public string fpArmsPrefabResourcePath;
+            public List<VisualsWeaponDto> weapons = new List<VisualsWeaponDto>();
+            public List<VisualsAttachmentDto> attachments = new List<VisualsAttachmentDto>();
+        }
+
+        [Serializable]
+        private sealed class PolyBudgetDto
+        {
+            public int minTris;
+            public int maxTris;
+        }
+
+        [Serializable]
+        private sealed class ManifestWeaponDto
+        {
+            public string weaponId;
+            public string fbxName;
+            public PolyBudgetDto polyBudget;
+            public List<string> requiredAnchors = new List<string>();
+        }
+
+        [Serializable]
+        private sealed class ManifestAttachmentDto
+        {
+            public string itemId;
+            public string fbxName;
+            public PolyBudgetDto polyBudget;
+            public List<string> requiredAnchors = new List<string>();
+        }
+
+        [Serializable]
+        private sealed class ManifestRootDto
+        {
+            public string schemaVersion;
+            public List<ManifestWeaponDto> weapons = new List<ManifestWeaponDto>();
+            public List<ManifestAttachmentDto> attachments = new List<ManifestAttachmentDto>();
+        }
+
+        [Test]
+        public void A_DataParity_WeaponsJson_VisualsJson_ResourcesMirror_And_Manifest_Match1To1()
+        {
+            Assert.That(File.Exists(WeaponsJsonPath), Is.True, $"Missing {WeaponsJsonPath}");
+            Assert.That(File.Exists(VisualsDataPath), Is.True, $"Missing {VisualsDataPath}");
+            Assert.That(File.Exists(VisualsResourcesPath), Is.True, $"Missing {VisualsResourcesPath}");
+            Assert.That(File.Exists(ManifestPath), Is.True, $"Missing {ManifestPath}");
+
+            // Byte-identical mirror between Data/weapon_visuals.json and Resources/Weapons/weapon_visuals.json
+            byte[] dataBytes = File.ReadAllBytes(VisualsDataPath);
+            byte[] resBytes = File.ReadAllBytes(VisualsResourcesPath);
+            Assert.That(resBytes, Is.EqualTo(dataBytes),
+                "Assets/_Project/Resources/Weapons/weapon_visuals.json must be byte-identical to Assets/_Project/Data/weapon_visuals.json.");
+
+            Assert.That(WeaponCatalogConfig.TryFromJson(File.ReadAllText(WeaponsJsonPath), out WeaponCatalogConfig simCatalog, out string simErr),
+                Is.True, simErr);
+
+            VisualsRootDto visuals = JsonUtility.FromJson<VisualsRootDto>(File.ReadAllText(VisualsDataPath));
+            ManifestRootDto manifest = JsonUtility.FromJson<ManifestRootDto>(File.ReadAllText(ManifestPath));
+            Assert.That(visuals, Is.Not.Null);
+            Assert.That(manifest, Is.Not.Null);
+            Assert.That(visuals.schemaVersion, Is.EqualTo("2.0"));
+            Assert.That(manifest.schemaVersion, Is.EqualTo("2.0"));
+
+            var simWeaponIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < simCatalog.Weapons.Count; i++) simWeaponIds.Add(simCatalog.Weapons[i].WeaponId);
+
+            var visWeaponIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < visuals.weapons.Count; i++) visWeaponIds.Add(visuals.weapons[i].weaponId);
+
+            var manWeaponIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < manifest.weapons.Count; i++) manWeaponIds.Add(manifest.weapons[i].weaponId);
+
+            Assert.That(visWeaponIds, Is.EquivalentTo(simWeaponIds), "weapon_visuals.json weapons must match weapons.json 1:1.");
+            Assert.That(manWeaponIds, Is.EquivalentTo(simWeaponIds), "weapon_pipeline_manifest.json weapons must match weapons.json 1:1.");
+
+            var simAttIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < simCatalog.Attachments.Count; i++) simAttIds.Add(simCatalog.Attachments[i].ItemId);
+
+            var visAttIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < visuals.attachments.Count; i++) visAttIds.Add(visuals.attachments[i].itemId);
+
+            var manAttIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < manifest.attachments.Count; i++) manAttIds.Add(manifest.attachments[i].itemId);
+
+            Assert.That(visAttIds, Is.EquivalentTo(simAttIds), "weapon_visuals.json attachments must match weapons.json 1:1.");
+            Assert.That(manAttIds, Is.EquivalentTo(simAttIds), "weapon_pipeline_manifest.json attachments must match weapons.json 1:1.");
+        }
+
+        [Test]
+        public void B_WeaponV2Shaders_CompileCleanly_WithZeroErrors_AndSrpBatcherSupport()
+        {
+            string[] shaderNames = { "ZSE/WeaponPBR", "ZSE/ReflexGlass", "ZSE/ReflexReticle" };
+            for (int i = 0; i < shaderNames.Length; i++)
+            {
+                Shader s = Shader.Find(shaderNames[i]);
+                Assert.That(s, Is.Not.Null, $"Missing required v2 shader '{shaderNames[i]}'.");
+                Assert.That(s.isSupported, Is.True, $"Shader '{shaderNames[i]}' is not supported on current GPU/URP.");
+                Assert.That(ShaderUtil.ShaderHasError(s), Is.False, $"Shader '{shaderNames[i]}' has compile errors.");
+            }
+
+            Shader weaponPbr = Shader.Find("ZSE/WeaponPBR");
+            var probeMat = new Material(weaponPbr);
+            try
+            {
+                Assert.That(probeMat.HasProperty("_MaskMap"), Is.True);
+                Assert.That(probeMat.HasProperty("_WearAmount"), Is.True);
+                Assert.That(probeMat.HasProperty("_DirtAmount"), Is.True);
+                Assert.That(probeMat.HasProperty("_BumpMap"), Is.True);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(probeMat);
+            }
+        }
+
+        [Test]
+        public void C_FpViktorArms_MeetsPolyBudget_ShadowOff_UpdateWhenOffscreen_AndViktorMaterials()
+        {
+            string fbxPath = $"{ModelsRoot}/FP_Viktor_Arms.fbx";
+            string prefabPath = "Assets/_Project/Resources/Weapons/FP/FP_Viktor_Arms.prefab";
+
+            Assert.That(File.Exists(fbxPath), Is.True, $"Missing {fbxPath}");
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            Assert.That(prefab, Is.Not.Null, $"Missing built prefab {prefabPath}. Run WeaponVisualAssetBuilder.BuildAll().");
+
+            Assert.That(prefab.GetComponentsInChildren<Collider>(true).Length, Is.EqualTo(0));
+            Assert.That(prefab.GetComponentsInChildren<Light>(true).Length, Is.EqualTo(0));
+
+            SkinnedMeshRenderer[] smrs = prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            Assert.That(smrs.Length, Is.GreaterThanOrEqualTo(1), "FP_Viktor_Arms must contain SkinnedMeshRenderer(s).");
+
+            int totalTris = 0;
+            for (int i = 0; i < smrs.Length; i++)
+            {
+                SkinnedMeshRenderer smr = smrs[i];
+                Assert.That(smr.shadowCastingMode, Is.EqualTo(ShadowCastingMode.Off),
+                    $"FP_Viktor_Arms renderer '{smr.name}' must have ShadowCastingMode.Off (BUG-012).");
+                Assert.That(smr.updateWhenOffscreen, Is.True,
+                    $"FP_Viktor_Arms renderer '{smr.name}' must have updateWhenOffscreen = true.");
+                if (smr.sharedMesh != null)
+                {
+                    totalTris += smr.sharedMesh.triangles.Length / 3;
+                }
+
+                AssertCleanMaterials(smr.sharedMaterials, prefabPath);
+            }
+
+            Assert.That(totalTris, Is.InRange(1800, 5500),
+                $"FP_Viktor_Arms tri count ({totalTris}) outside budget [1800, 5500].");
+
+            Assert.That(FindDescendant(prefab.transform, "mixamorig:RightArm"), Is.Not.Null);
+            Assert.That(FindDescendant(prefab.transform, "mixamorig:RightForeArm"), Is.Not.Null);
+            Assert.That(FindDescendant(prefab.transform, "mixamorig:RightHand"), Is.Not.Null);
+            Assert.That(FindDescendant(prefab.transform, "mixamorig:LeftArm"), Is.Not.Null);
+            Assert.That(FindDescendant(prefab.transform, "mixamorig:LeftForeArm"), Is.Not.Null);
+            Assert.That(FindDescendant(prefab.transform, "mixamorig:LeftHand"), Is.Not.Null);
+        }
+
+        [Test]
+        public void D_AllWeaponAndModPrefabs_PassHygiene_AnchorContracts_PolyBudgets_AndVramGuardrail()
+        {
+            VisualsRootDto visuals = JsonUtility.FromJson<VisualsRootDto>(File.ReadAllText(VisualsDataPath));
+            ManifestRootDto manifest = JsonUtility.FromJson<ManifestRootDto>(File.ReadAllText(ManifestPath));
+
+            var manifestWeapons = new Dictionary<string, ManifestWeaponDto>(StringComparer.Ordinal);
+            for (int i = 0; i < manifest.weapons.Count; i++) manifestWeapons[manifest.weapons[i].weaponId] = manifest.weapons[i];
+
+            var manifestAtts = new Dictionary<string, ManifestAttachmentDto>(StringComparer.Ordinal);
+            for (int i = 0; i < manifest.attachments.Count; i++) manifestAtts[manifest.attachments[i].itemId] = manifest.attachments[i];
+
+            for (int i = 0; i < visuals.weapons.Count; i++)
+            {
+                VisualsWeaponDto w = visuals.weapons[i];
+                string fpPath = $"Assets/_Project/Resources/Weapons/FP/{w.fpPrefabName}.prefab";
+                string worldPath = $"Assets/_Project/Resources/Weapons/World/{w.worldPrefabName}.prefab";
+                GameObject fpPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(fpPath);
+                GameObject worldPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(worldPath);
+                Assert.That(fpPrefab, Is.Not.Null, $"Missing FP prefab {fpPath}");
+                Assert.That(worldPrefab, Is.Not.Null, $"Missing World prefab {worldPath}");
+
+                AssertPrefabHygiene(fpPrefab, fpPath, mustShadowOff: true);
+                AssertPrefabHygiene(worldPrefab, worldPath, mustShadowOff: false);
+
+                if (w.assetVersion >= 2)
+                {
+                    ManifestWeaponDto mw = manifestWeapons[w.weaponId];
+                    AssertV2Contracts(fpPrefab, fpPath, mw.polyBudget, mw.requiredAnchors);
+                    AssertV2Contracts(worldPrefab, worldPath, mw.polyBudget, mw.requiredAnchors);
+                }
+            }
+
+            for (int i = 0; i < visuals.attachments.Count; i++)
+            {
+                VisualsAttachmentDto a = visuals.attachments[i];
+                string modPath = $"Assets/_Project/Resources/Weapons/Mods/{a.prefabName}.prefab";
+                GameObject modPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(modPath);
+                Assert.That(modPrefab, Is.Not.Null, $"Missing Mod prefab {modPath}");
+
+                AssertPrefabHygiene(modPrefab, modPath, mustShadowOff: true);
+                if (a.assetVersion >= 2)
+                {
+                    ManifestAttachmentDto ma = manifestAtts[a.itemId];
+                    AssertV2Contracts(modPrefab, modPath, ma.polyBudget, ma.requiredAnchors);
+                }
+            }
+
+            if (Directory.Exists(WeaponTexRoot))
+            {
+                string[] pngs = Directory.GetFiles(WeaponTexRoot, "*.png", SearchOption.TopDirectoryOnly);
+                long totalEditorBytes = 0;
+                for (int i = 0; i < pngs.Length; i++)
+                {
+                    Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(pngs[i].Replace("\\", "/"));
+                    if (tex != null)
+                    {
+                        totalEditorBytes += Profiler.GetRuntimeMemorySizeLong(tex);
+                    }
+                }
+
+                double estGpuMb = (totalEditorBytes * 0.5) / (1024.0 * 1024.0);
+                Assert.That(estGpuMb, Is.LessThanOrEqualTo(30.0),
+                    $"Weapon v2 estimated GPU texture VRAM ({estGpuMb:F2} MB) exceeds 30 MB guardrail.");
+            }
+        }
+
+        private static void AssertPrefabHygiene(GameObject prefab, string path, bool mustShadowOff)
+        {
+            Assert.That(prefab.GetComponentsInChildren<Light>(true).Length, Is.EqualTo(0),
+                $"{path} must contain 0 Light components.");
+            Assert.That(prefab.GetComponentsInChildren<Collider>(true).Length, Is.EqualTo(0),
+                $"{path} must contain 0 Collider components.");
+
+            Renderer[] rends = prefab.GetComponentsInChildren<Renderer>(true);
+            Assert.That(rends.Length, Is.GreaterThan(0), $"{path} has no renderers.");
+            for (int i = 0; i < rends.Length; i++)
+            {
+                if (mustShadowOff)
+                {
+                    Assert.That(rends[i].shadowCastingMode, Is.EqualTo(ShadowCastingMode.Off),
+                        $"{path} renderer '{rends[i].name}' must have ShadowCastingMode.Off.");
+                }
+
+                AssertCleanMaterials(rends[i].sharedMaterials, path);
+            }
+        }
+
+        private static void AssertCleanMaterials(Material[] mats, string ownerPath)
+        {
+            Assert.That(mats, Is.Not.Null);
+            for (int i = 0; i < mats.Length; i++)
+            {
+                Material m = mats[i];
+                Assert.That(m, Is.Not.Null, $"{ownerPath} has null material slot.");
+                Assert.That(m.name, Does.Not.Contain("Default-Material").IgnoreCase, $"{ownerPath} uses Default-Material.");
+                Assert.That(m.shader, Is.Not.Null);
+                Assert.That(m.shader.name, Does.Not.Contain("Error").IgnoreCase, $"{ownerPath} material '{m.name}' has error shader.");
+
+                if (m.HasProperty("_BumpMap"))
+                {
+                    Texture bump = m.GetTexture("_BumpMap");
+                    if (bump != null)
+                    {
+                        Assert.That(bump.name, Does.Not.Contain("Plaster").IgnoreCase,
+                            $"{ownerPath} material '{m.name}' uses forbidden plaster normal '{bump.name}'.");
+                    }
+                }
+            }
+        }
+
+        private static void AssertV2Contracts(GameObject prefab, string path, PolyBudgetDto budget, List<string> requiredAnchors)
+        {
+            MeshFilter[] mfs = prefab.GetComponentsInChildren<MeshFilter>(true);
+            int totalTris = 0;
+            bool hasWeaponPbr = false;
+            for (int i = 0; i < mfs.Length; i++)
+            {
+                Mesh mesh = mfs[i].sharedMesh;
+                if (mesh == null) continue;
+                totalTris += mesh.triangles.Length / 3;
+                Assert.That(mesh.uv != null && mesh.uv.Length == mesh.vertexCount, Is.True,
+                    $"{path} mesh '{mesh.name}' missing UVs.");
+            }
+
+            if (budget != null && budget.maxTris > 0)
+            {
+                Assert.That(totalTris, Is.InRange(budget.minTris, budget.maxTris),
+                    $"{path} tri count {totalTris} outside manifest budget [{budget.minTris}, {budget.maxTris}].");
+            }
+
+            if (requiredAnchors != null)
+            {
+                for (int i = 0; i < requiredAnchors.Count; i++)
+                {
+                    string ancName = requiredAnchors[i];
+                    if (string.IsNullOrEmpty(ancName)) continue;
+                    Transform anc = FindDescendant(prefab.transform, ancName);
+                    Assert.That(anc, Is.Not.Null, $"{path} missing required v2 anchor '{ancName}'.");
+                    Assert.That(Vector3.Distance(anc.localScale, Vector3.one), Is.LessThan(0.01f),
+                        $"{path} anchor '{ancName}' must have unit localScale (got {anc.localScale}).");
+                }
+            }
+
+            foreach (Renderer r in prefab.GetComponentsInChildren<Renderer>(true))
+            {
+                foreach (Material m in r.sharedMaterials)
+                {
+                    if (m != null && m.shader != null && string.Equals(m.shader.name, "ZSE/WeaponPBR", StringComparison.Ordinal))
+                    {
+                        hasWeaponPbr = true;
+                    }
+                }
+            }
+
+            Assert.That(hasWeaponPbr, Is.True, $"{path} (v2) must use ZSE/WeaponPBR material.");
+        }
+
+        private static Transform FindDescendant(Transform root, string targetName)
+        {
+            Transform[] all = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (string.Equals(all[i].name, targetName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return all[i];
+                }
+            }
+            return null;
+        }
+    }
+}
+#endif

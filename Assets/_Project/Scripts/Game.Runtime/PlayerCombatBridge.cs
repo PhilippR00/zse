@@ -59,6 +59,8 @@ namespace ZSE.Game.Runtime
 
         private GameObject _dynamicMeleeInstance;
         private GameObject _dynamicFirearmInstance;
+        private FpWeaponArmsController _fpArmsController;
+        private MaterialPropertyBlock _weaponWearMpb;
         private string _loadedMeleeWeaponId = string.Empty;
         private string _loadedFirearmWeaponId = string.Empty;
         private WeaponAttachmentFlags _mountedAttachmentFlags = WeaponAttachmentFlags.None;
@@ -153,6 +155,7 @@ namespace ZSE.Game.Runtime
             _dynamicFirearmInstance != null ? _dynamicFirearmInstance : _firearmWeaponModel;
 
         public Transform ActiveWeaponPivot => _weaponPivot;
+        public FpWeaponArmsController FpArmsController => _fpArmsController;
         public Vector3 ActiveMuzzleWorldPosition => ResolveMuzzleWorldPosition();
         public float LastMuzzleFlashScale { get; private set; } = 1.0f;
         public bool LastFireWasSuppressed { get; private set; }
@@ -952,8 +955,98 @@ namespace ZSE.Game.Runtime
 
             SyncMeleeVisualModel();
             SyncFirearmVisualModelAndAttachments();
+            SyncFpArmsAndWear();
             DisableViewmodelShadowCasting();
             WeaponStateChanged?.Invoke();
+        }
+
+        public void SetActiveWeaponWearAndDirt(float wearAmount01, float dirtAmount01)
+        {
+            if (_weaponWearMpb == null)
+            {
+                _weaponWearMpb = new MaterialPropertyBlock();
+            }
+
+            _weaponWearMpb.SetFloat("_WearAmount", Mathf.Clamp01(wearAmount01));
+            _weaponWearMpb.SetFloat("_DirtAmount", Mathf.Clamp01(dirtAmount01));
+
+            GameObject activeGo = _combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Firearm
+                ? ActiveFirearmViewModel
+                : (_combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Melee ? ActiveMeleeViewModel : null);
+            if (activeGo != null)
+            {
+                ApplyWeaponPbrPropertyBlock(activeGo, _weaponWearMpb);
+            }
+        }
+
+        private void SyncFpArmsAndWear()
+        {
+            if (_weaponPivot == null)
+            {
+                return;
+            }
+
+            if (_fpArmsController == null)
+            {
+                _fpArmsController = _weaponPivot.GetComponent<FpWeaponArmsController>();
+                if (_fpArmsController == null)
+                {
+                    _fpArmsController = _weaponPivot.gameObject.AddComponent<FpWeaponArmsController>();
+                }
+            }
+
+            GameObject activeGo = null;
+            string activeId = string.Empty;
+            if (_combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Firearm && _combatState.HasFirearm)
+            {
+                activeGo = ActiveFirearmViewModel;
+                activeId = _combatState.ActiveFirearmWeaponId;
+            }
+            else if (_combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Melee && _combatState.HasMeleeWeapon)
+            {
+                activeGo = ActiveMeleeViewModel;
+                activeId = _combatState.ActiveMeleeWeaponId;
+            }
+
+            WeaponVisualEntry entry = null;
+            if (!string.IsNullOrEmpty(activeId))
+            {
+                WeaponVisualCatalog.Shared.TryGetWeapon(activeId, out entry);
+            }
+
+            _fpArmsController.BindToWeapon(activeGo, entry);
+
+            if (activeGo != null && entry != null && entry.AssetVersion >= 2)
+            {
+                SetActiveWeaponWearAndDirt(entry.DefaultWearAmount, entry.DefaultDirtAmount);
+            }
+        }
+
+        private static void ApplyWeaponPbrPropertyBlock(GameObject root, MaterialPropertyBlock mpb)
+        {
+            if (root == null || mpb == null) return;
+            Renderer[] rends = root.GetComponentsInChildren<Renderer>(includeInactive: true);
+            for (int i = 0; i < rends.Length; i++)
+            {
+                Renderer r = rends[i];
+                if (r == null) continue;
+                Material[] mats = r.sharedMaterials;
+                bool hasWeaponPbr = false;
+                for (int m = 0; m < mats.Length; m++)
+                {
+                    if (mats[m] != null && mats[m].shader != null &&
+                        string.Equals(mats[m].shader.name, "ZSE/WeaponPBR", StringComparison.Ordinal))
+                    {
+                        hasWeaponPbr = true;
+                        break;
+                    }
+                }
+
+                if (hasWeaponPbr)
+                {
+                    r.SetPropertyBlock(mpb);
+                }
+            }
         }
 
         private void SyncMeleeVisualModel()
@@ -1147,22 +1240,24 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            Transform opticAnchor = FindDescendantByName(firearmGo.transform, "Anchor_Optic");
-            if (opticAnchor == null)
+            bool hasOptic = (attachments & WeaponAttachmentFlags.Optic) != 0;
+            if (!TryResolveAdsSightWorldPosition(firearmGo, hasOptic, out Vector3 sightWorld))
             {
                 return;
             }
 
-            bool hasOptic = (attachments & WeaponAttachmentFlags.Optic) != 0;
-            // WP_Mod_RedDot emitter dot sits +0.029m above Anchor_Optic; iron sight top sits ~+0.011m above Anchor_Optic.
-            Vector3 sightOffsetInOpticLocal = hasOptic
-                ? new Vector3(0f, 0.029f, -0.020f)
-                : new Vector3(0f, 0.011f, 0f);
-
-            Vector3 sightWorld = opticAnchor.TransformPoint(sightOffsetInOpticLocal);
             Vector3 sightInPivot = _weaponPivot.InverseTransformPoint(sightWorld);
 
-            float targetZ = hasOptic ? _weaponPivotAdsLocalPos.z + _weaponPivotOpticAdsOffset.z : _weaponPivotAdsLocalPos.z;
+            float targetZ;
+            if (WeaponVisualCatalog.Shared.TryGetWeapon(ActiveFirearmWeaponId, out WeaponVisualEntry vEntry))
+            {
+                targetZ = hasOptic ? vEntry.AdsOpticPivotZ : vEntry.AdsPivotZ;
+            }
+            else
+            {
+                targetZ = hasOptic ? _weaponPivotAdsLocalPos.z + _weaponPivotOpticAdsOffset.z : _weaponPivotAdsLocalPos.z;
+            }
+
             _computedAdsPivotLocalPos = new Vector3(-sightInPivot.x, -sightInPivot.y, targetZ);
             _hasComputedAdsPivotLocalPos = true;
         }
@@ -1175,17 +1270,69 @@ namespace ZSE.Game.Runtime
                 return _weaponPivot != null ? _weaponPivot.position : transform.position;
             }
 
+            bool hasOptic = ActiveFirearmStats.HasOptic;
+            if (TryResolveAdsSightWorldPosition(firearmGo, hasOptic, out Vector3 sightWorld))
+            {
+                return sightWorld;
+            }
+
+            return firearmGo.transform.position;
+        }
+
+        private bool TryResolveAdsSightWorldPosition(GameObject firearmGo, bool hasOptic, out Vector3 sightWorld)
+        {
+            sightWorld = Vector3.zero;
+            if (firearmGo == null)
+            {
+                return false;
+            }
+
+            // 1. Data-driven v2 Reflex Optic sightline via Anchor_Reticle (replaces legacy 0.029f hardcode)
+            if (hasOptic)
+            {
+                string reticleAnchorName = WeaponVisualCatalog.Shared.GetSightAnchorName(WeaponAttachmentFlags.Optic);
+                if (string.IsNullOrEmpty(reticleAnchorName)) reticleAnchorName = "Anchor_Reticle";
+
+                if (_mountedModsByFlag.TryGetValue(WeaponAttachmentFlags.Optic, out GameObject opticGo) && opticGo != null)
+                {
+                    Transform reticleAnchor = FindDescendantByName(opticGo.transform, reticleAnchorName);
+                    if (reticleAnchor != null)
+                    {
+                        sightWorld = reticleAnchor.position;
+                        return true;
+                    }
+                }
+
+                Transform reticleInWeapon = FindDescendantByName(firearmGo.transform, reticleAnchorName);
+                if (reticleInWeapon != null)
+                {
+                    sightWorld = reticleInWeapon.position;
+                    return true;
+                }
+            }
+            else
+            {
+                // 2. Data-driven v2 Iron Sights sightline via Anchor_IronSight (replaces legacy 0.011f hardcode)
+                Transform ironSightAnchor = FindDescendantByName(firearmGo.transform, "Anchor_IronSight");
+                if (ironSightAnchor != null)
+                {
+                    sightWorld = ironSightAnchor.position;
+                    return true;
+                }
+            }
+
+            // 3. Legacy v1 fallback using Anchor_Optic
             Transform opticAnchor = FindDescendantByName(firearmGo.transform, "Anchor_Optic");
             if (opticAnchor == null)
             {
-                return firearmGo.transform.position;
+                return false;
             }
 
-            bool hasOptic = ActiveFirearmStats.HasOptic;
             Vector3 sightOffsetInOpticLocal = hasOptic
                 ? new Vector3(0f, 0.029f, -0.020f)
                 : new Vector3(0f, 0.011f, 0f);
-            return opticAnchor.TransformPoint(sightOffsetInOpticLocal);
+            sightWorld = opticAnchor.TransformPoint(sightOffsetInOpticLocal);
+            return true;
         }
 
         private Vector3 ResolveMuzzleWorldPosition()
@@ -1274,13 +1421,9 @@ namespace ZSE.Game.Runtime
         {
             WeaponStatsSnapshot stats = ActiveFirearmStats;
             float drop = stats.HasOptic ? _opticAdsZoomDropDegrees : _adsZoomDropDegrees;
-            if (string.Equals(stats.WeaponId, "gun_carbine_556", StringComparison.Ordinal))
+            if (WeaponVisualCatalog.Shared.TryGetWeapon(stats.WeaponId, out WeaponVisualEntry entry))
             {
-                drop += 2f;
-            }
-            else if (string.Equals(stats.WeaponId, "gun_shotgun_12g", StringComparison.Ordinal))
-            {
-                drop = Math.Max(8f, drop - 4f);
+                drop = Math.Max(8f, drop + entry.AdsFovDropDelta);
             }
 
             return Mathf.Max(36f, _baseFov - drop);
@@ -1384,18 +1527,18 @@ namespace ZSE.Game.Runtime
                 float progress = 1f - (_meleeSwingTimer / Mathf.Max(0.05f, _activeMeleeSwingDuration));
                 float swingCurve = Mathf.Sin(progress * Mathf.PI);
 
-                bool isAxe = string.Equals(ActiveMeleeWeaponId, "melee_fire_axe", StringComparison.Ordinal);
-                bool isKnife = string.Equals(ActiveMeleeWeaponId, "melee_combat_knife", StringComparison.Ordinal);
-
-                float pitchEnd = isAxe ? 64f : (isKnife ? 28f : 48f);
-                float yawEnd = isAxe ? -82f : (isKnife ? -44f : -68f);
-                float rollEnd = isAxe ? 68f : (isKnife ? 30f : 52f);
-                float lateralAmp = isKnife ? 0.22f : (isAxe ? 0.42f : 0.34f);
+                Vector3 swingEnd = new Vector3(48f, -68f, 52f);
+                float lateralAmp = 0.34f;
+                if (WeaponVisualCatalog.Shared.TryGetWeapon(ActiveMeleeWeaponId, out WeaponVisualEntry mEntry))
+                {
+                    swingEnd = mEntry.MeleeSwingEndEuler;
+                    lateralAmp = mEntry.MeleeSwingLateralAmp;
+                }
 
                 Quaternion swingRot = Quaternion.Euler(
-                    Mathf.Lerp(-12f, pitchEnd, swingCurve),
-                    Mathf.Lerp(10f, yawEnd, swingCurve),
-                    Mathf.Lerp(5f, rollEnd, swingCurve));
+                    Mathf.Lerp(-12f, swingEnd.x, swingCurve),
+                    Mathf.Lerp(10f, swingEnd.y, swingCurve),
+                    Mathf.Lerp(5f, swingEnd.z, swingCurve));
                 Vector3 swingOffset = new Vector3(-lateralAmp * swingCurve, 0.06f * swingCurve, 0.22f * swingCurve);
 
                 _weaponPivot.localPosition = restingPos + bobOffset + swingOffset;
@@ -1485,66 +1628,29 @@ namespace ZSE.Game.Runtime
 
         private static float ResolveMeleeSwingDuration(string meleeWeaponId)
         {
-            return meleeWeaponId switch
-            {
-                "melee_combat_knife" => 0.16f,
-                "melee_fire_axe" => 0.34f,
-                _ => BaseMeleeSwingDuration
-            };
+            return WeaponVisualCatalog.Shared.TryGetWeapon(meleeWeaponId, out WeaponVisualEntry entry)
+                ? entry.MeleeSwingDuration
+                : BaseMeleeSwingDuration;
         }
 
         public static string GetFirstPersonWeaponResourcePath(string weaponId)
         {
-            return weaponId switch
-            {
-                "melee_crowbar" => "Weapons/FP/WP_Crowbar_Hero",
-                "melee_combat_knife" => "Weapons/FP/WP_CombatKnife_Hero",
-                "melee_fire_axe" => "Weapons/FP/WP_FireAxe_Hero",
-                "gun_pistol_9mm" => "Weapons/FP/WP_Pistol9mm_Hero",
-                "gun_smg_9mm" => "Weapons/FP/WP_Smg9mm_Hero",
-                "gun_shotgun_12g" => "Weapons/FP/WP_Shotgun12g_Hero",
-                "gun_carbine_556" => "Weapons/FP/WP_Carbine556_Hero",
-                _ => string.Empty
-            };
+            return WeaponVisualCatalog.Shared.GetFirstPersonResourcePath(weaponId);
         }
 
         public static string GetWorldWeaponResourcePath(string weaponId)
         {
-            return weaponId switch
-            {
-                "melee_crowbar" => "Weapons/World/WP_Crowbar_World",
-                "melee_combat_knife" => "Weapons/World/WP_CombatKnife_World",
-                "melee_fire_axe" => "Weapons/World/WP_FireAxe_World",
-                "gun_pistol_9mm" => "Weapons/World/WP_Pistol9mm_World",
-                "gun_smg_9mm" => "Weapons/World/WP_Smg9mm_World",
-                "gun_shotgun_12g" => "Weapons/World/WP_Shotgun12g_World",
-                "gun_carbine_556" => "Weapons/World/WP_Carbine556_World",
-                _ => string.Empty
-            };
+            return WeaponVisualCatalog.Shared.GetWorldResourcePath(weaponId);
         }
 
         public static string GetAttachmentResourcePath(WeaponAttachmentFlags singleFlag)
         {
-            return singleFlag switch
-            {
-                WeaponAttachmentFlags.Suppressor => "Weapons/Mods/WP_Mod_Suppressor",
-                WeaponAttachmentFlags.Optic => "Weapons/Mods/WP_Mod_RedDot",
-                WeaponAttachmentFlags.ExtendedMagazine => "Weapons/Mods/WP_Mod_ExtMag",
-                WeaponAttachmentFlags.TacticalLight => "Weapons/Mods/WP_Mod_TacLight",
-                _ => string.Empty
-            };
+            return WeaponVisualCatalog.Shared.GetAttachmentResourcePath(singleFlag);
         }
 
         public static string GetAnchorNameForFlag(WeaponAttachmentFlags singleFlag)
         {
-            return singleFlag switch
-            {
-                WeaponAttachmentFlags.Suppressor => "Anchor_Muzzle",
-                WeaponAttachmentFlags.Optic => "Anchor_Optic",
-                WeaponAttachmentFlags.ExtendedMagazine => "Anchor_Mag",
-                WeaponAttachmentFlags.TacticalLight => "Anchor_Rail",
-                _ => string.Empty
-            };
+            return WeaponVisualCatalog.Shared.GetMountAnchorName(singleFlag);
         }
 
         private static Transform FindDescendantByName(Transform root, string targetName)

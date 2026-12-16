@@ -227,6 +227,156 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_BlastArmorSteel
+    second: {fileID: 2100000, guid: dfde91d95f5e8704f86caa48ff4bfbfe, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_BrassAccent
+    second: {fileID: 2100000, guid: 4cbe0d2d620dc064686949c9de7b546f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_BrushedStainless
+    second: {fileID: 2100000, guid: 7375d343332604546a787bfcfde02bc4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_CabinetGrey
+    second: {fileID: 2100000, guid: 26ae88f2f51e9e245b2f3746c241de5e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_CrewWood
+    second: {fileID: 2100000, guid: ec551ae846a26b541b2cbd9b4aa76f5f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_DeviceAnthracite
+    second: {fileID: 2100000, guid: 7052016fed1f23348b4178b9a67ccf17, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_GunsmithMat
+    second: {fileID: 2100000, guid: f618ec638f6421844a5c3bd40e5af7dc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_LampEnamel
+    second: {fileID: 2100000, guid: fdbf3d5ef03b2d440a1c0af68c24f171, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_LampReflector
+    second: {fileID: 2100000, guid: 63e4aa90543ac844e959e4c6b43e05f1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_LockerBlue
+    second: {fileID: 2100000, guid: fa494494b7190094185d7c8c70de2310, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_MedEnamelWhite
+    second: {fileID: 2100000, guid: a36797a207349a94fb3671c7900f0e42, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_MedLeather
+    second: {fileID: 2100000, guid: 045a10cf7ff4da245b2b692afc59bd6a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_MonolithConcrete
+    second: {fileID: 2100000, guid: 8341ab4078300e5489ec135ab3a0ab01, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_RadioHammertone
+    second: {fileID: 2100000, guid: 795da4d7b5ef37646b98d2f3ec8f3f43, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_RedCrossEnamel
+    second: {fileID: 2100000, guid: 85c1c6c55c90cd4479c538aea3e93337, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_WorkbenchBeech
+    second: {fileID: 2100000, guid: 77dc0fd1b1ee4cb43b4afcf5cf8f9f4c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub20_WorkshopSteel
+    second: {fileID: 2100000, guid: 13a0316e2d3f1774c90c838636ae6ca8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub_DossierBoard
+    second: {fileID: 2100000, guid: 180f364be725f6142a03bb2012f0433d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub_HeadlightWarm
+    second: {fileID: 2100000, guid: e28a4ec9bed189a418a9739a34de1abb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub_MedMonitor
+    second: {fileID: 2100000, guid: ff3cc11d637bc0f479483bdaf2e43762, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub_RadioDial
+    second: {fileID: 2100000, guid: 61b936ebe10b79548ac42ba39a9aea8b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub_StatusLampAmber
+    second: {fileID: 2100000, guid: acfaac147554f2242bf6fbc7afc0c5eb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub_StatusLampGreen
+    second: {fileID: 2100000, guid: c9fd9bda21d7eab4682ea178eb2df45a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub_StatusLampIdle
+    second: {fileID: 2100000, guid: 608a0c14700d11e47b026cae4bf6481e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub_StatusLampRed
+    second: {fileID: 2100000, guid: 36836908ba1888342a0d0ff6dd09ce48, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub_TacticalMapTable
+    second: {fileID: 2100000, guid: 93dc3e5028bc57845ad8db15a6cfc360, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub_TraderMedic
+    second: {fileID: 2100000, guid: 0aee4cd5e4d9c9642a033a3c1df82b97, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub_TraderQuartermaster
+    second: {fileID: 2100000, guid: c21ca27c8566bdd46a195dcc76175c1c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub_TraderTech
+    second: {fileID: 2100000, guid: 61cd28647fb242f4d8d195b2c120877a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Hub_WorkbenchBlueprint
+    second: {fileID: 2100000, guid: dcc6a355e28c7474eb851f6663ca871d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_Interior_FloorConcrete
     second: {fileID: 2100000, guid: 85e0d741fd2c77a4f81dcf09d1be8678, type: 2}
   - first:
@@ -439,6 +589,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_VehicleGlass_Dark
     second: {fileID: 2100000, guid: 7460226613a38634fbc2366080f72ee7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_ReflexGlass
+    second: {fileID: 2100000, guid: 9f1a2404319f44d44bb1739523894072, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_ReflexReticle
+    second: {fileID: 2100000, guid: 69acedcfe41203a4db1bd2db0be9572b, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
