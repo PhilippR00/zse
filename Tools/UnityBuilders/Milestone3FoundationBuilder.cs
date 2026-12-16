@@ -18,6 +18,7 @@ public static class Milestone3FoundationBuilder
     private const string ZseGameAppPrefabPath = PrefabRoot + "/Core/ZseGameApp.prefab";
 
     private const string TexRoot = "Assets/_Project/Art/Textures";
+    private const string Hub20TexRoot = "Assets/_Project/Art/Textures/Hub20";
     private const string UiTexRoot = "Assets/_Project/Art/UI";
     private const string MatRoot = "Assets/_Project/Art/Materials";
     private const string EnvModelRoot = "Assets/_Project/Art/Models/Environment";
@@ -28,6 +29,18 @@ public static class Milestone3FoundationBuilder
     private const string PanelSettingsPath = "Assets/_Project/UI/PanelSettings/ZsePanelSettings.asset";
     private const string HubBunkerUxmlPath = "Assets/_Project/UI/Hub/HubBunkerScreen.uxml";
 
+    public static string BuildHub20MaterialsOnly()
+    {
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+        ConfigureBunkerPbrTextureImporters();
+        ConfigureHub20DiegeticTextureImporters();
+        ConfigureHub20HeroPbrTextureImporters();
+        LoadAndCreateBunkerMaterials();
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        return "Hub20 Pass 3 PBR materials configured & saved cleanly.";
+    }
+
     public static string BuildPhase2()
     {
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
@@ -35,6 +48,7 @@ public static class Milestone3FoundationBuilder
         ConfigureUiTextureImporters();
         ConfigureBunkerPbrTextureImporters();
         ConfigureHub20DiegeticTextureImporters();
+        ConfigureHub20HeroPbrTextureImporters();
 
         Dictionary<string, Material> mats = LoadAndCreateBunkerMaterials();
         VolumeProfile hubProfile = CreateOrUpdateHubVolumeProfile();
@@ -177,6 +191,57 @@ public static class Milestone3FoundationBuilder
         }
     }
 
+    private static void ConfigureHub20HeroPbrTextureImporters()
+    {
+        if (!AssetDatabase.IsValidFolder(Hub20TexRoot)) return;
+        string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { Hub20TexRoot });
+        foreach (string guid in guids)
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            string fileName = Path.GetFileNameWithoutExtension(path);
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null) continue;
+
+            bool isHero1K = fileName.StartsWith("T_Hub20_WorkbenchBeech", StringComparison.OrdinalIgnoreCase)
+                         || fileName.StartsWith("T_Hub20_BlastArmorSteel", StringComparison.OrdinalIgnoreCase)
+                         || fileName.StartsWith("T_Hub20_MonolithConcrete", StringComparison.OrdinalIgnoreCase);
+
+            bool isNormal = fileName.EndsWith("_Normal", StringComparison.OrdinalIgnoreCase);
+            bool isAux = fileName.EndsWith("_AO", StringComparison.OrdinalIgnoreCase)
+                      || fileName.EndsWith("_MetallicSmoothness", StringComparison.OrdinalIgnoreCase);
+
+            int targetMax = isAux ? (isHero1K ? 512 : 256) : (isHero1K ? 1024 : 512);
+            bool dirty = false;
+
+            if (isNormal)
+            {
+                if (importer.textureType != TextureImporterType.NormalMap) { importer.textureType = TextureImporterType.NormalMap; dirty = true; }
+                if (importer.sRGBTexture) { importer.sRGBTexture = false; dirty = true; }
+            }
+            else if (isAux)
+            {
+                if (importer.textureType != TextureImporterType.Default) { importer.textureType = TextureImporterType.Default; dirty = true; }
+                if (importer.sRGBTexture) { importer.sRGBTexture = false; dirty = true; }
+            }
+            else
+            {
+                if (importer.textureType != TextureImporterType.Default) { importer.textureType = TextureImporterType.Default; dirty = true; }
+                if (!importer.sRGBTexture) { importer.sRGBTexture = true; dirty = true; }
+            }
+
+            if (!importer.mipmapEnabled) { importer.mipmapEnabled = true; dirty = true; }
+            if (importer.wrapMode != TextureWrapMode.Repeat) { importer.wrapMode = TextureWrapMode.Repeat; dirty = true; }
+            if (importer.anisoLevel != (isAux ? 2 : 8)) { importer.anisoLevel = isAux ? 2 : 8; dirty = true; }
+            if (importer.textureCompression != TextureImporterCompression.Compressed) { importer.textureCompression = TextureImporterCompression.Compressed; dirty = true; }
+            if (importer.maxTextureSize != targetMax) { importer.maxTextureSize = targetMax; dirty = true; }
+
+            if (dirty)
+            {
+                importer.SaveAndReimport();
+            }
+        }
+    }
+
     private static Dictionary<string, Material> LoadAndCreateBunkerMaterials()
     {
         EnsureFolder(MatRoot);
@@ -283,6 +348,78 @@ public static class Milestone3FoundationBuilder
             new Color(1.0f, 0.94f, 0.82f, 1f),
             new Color(1.0f, 0.90f, 0.72f, 1f) * 3.6f,
             metallic: 0.0f, smoothness: 0.80f);
+
+        // Hub 2.0 Pass 3 — Dedicated Nano Banana Hero PBR Material Palette (ZERO recycled plaster/tile-concrete/tile-steel!)
+        dict["Mat_Hub20_RadioHammertone"] = BuildTexturedLitAt(
+            "Mat_Hub20_RadioHammertone", urpLit, Hub20TexRoot, "T_Hub20_RadioHammertone",
+            new Color(0.96f, 0.98f, 0.95f, 1f), metallic: 0.48f, smoothness: 0.50f, bumpScale: 0.75f, new Vector2(1.4f, 1.4f));
+
+        dict["Mat_Hub20_DeviceAnthracite"] = BuildTexturedLitAt(
+            "Mat_Hub20_DeviceAnthracite", urpLit, Hub20TexRoot, "T_Hub20_DeviceAnthracite",
+            new Color(0.95f, 0.96f, 0.98f, 1f), metallic: 0.52f, smoothness: 0.44f, bumpScale: 0.60f, new Vector2(1.5f, 1.5f));
+
+        dict["Mat_Hub20_WorkbenchBeech"] = BuildTexturedLitAt(
+            "Mat_Hub20_WorkbenchBeech", urpLit, Hub20TexRoot, "T_Hub20_WorkbenchBeech",
+            new Color(0.96f, 0.93f, 0.89f, 1f), metallic: 0.0f, smoothness: 0.36f, bumpScale: 0.75f, new Vector2(1.0f, 1.0f));
+
+        dict["Mat_Hub20_WorkshopSteel"] = BuildTexturedLitAt(
+            "Mat_Hub20_WorkshopSteel", urpLit, Hub20TexRoot, "T_Hub20_WorkshopSteel",
+            new Color(0.94f, 0.96f, 0.99f, 1f), metallic: 0.62f, smoothness: 0.46f, bumpScale: 0.60f, new Vector2(1.4f, 1.4f));
+
+        dict["Mat_Hub20_GunsmithMat"] = BuildTexturedLitAt(
+            "Mat_Hub20_GunsmithMat", urpLit, Hub20TexRoot, "T_Hub20_GunsmithMat",
+            new Color(0.92f, 0.93f, 0.95f, 1f), metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.75f, new Vector2(2.2f, 2.2f));
+
+        dict["Mat_Hub20_LampEnamel"] = BuildTexturedLitAt(
+            "Mat_Hub20_LampEnamel", urpLit, Hub20TexRoot, "T_Hub20_LampEnamel",
+            new Color(0.95f, 0.98f, 0.97f, 1f), metallic: 0.35f, smoothness: 0.68f, bumpScale: 0.45f, new Vector2(1.2f, 1.2f));
+
+        dict["Mat_Hub20_MedEnamelWhite"] = BuildTexturedLitAt(
+            "Mat_Hub20_MedEnamelWhite", urpLit, Hub20TexRoot, "T_Hub20_MedEnamelWhite",
+            new Color(0.97f, 0.98f, 0.97f, 1f), metallic: 0.14f, smoothness: 0.68f, bumpScale: 0.25f, new Vector2(1.2f, 1.2f));
+
+        dict["Mat_Hub20_BrushedStainless"] = BuildTexturedLitAt(
+            "Mat_Hub20_BrushedStainless", urpLit, Hub20TexRoot, "T_Hub20_BrushedStainless",
+            new Color(0.95f, 0.97f, 0.99f, 1f), metallic: 0.88f, smoothness: 0.66f, bumpScale: 0.50f, new Vector2(1.4f, 1.4f));
+
+        dict["Mat_Hub20_MedLeather"] = BuildTexturedLitAt(
+            "Mat_Hub20_MedLeather", urpLit, Hub20TexRoot, "T_Hub20_MedLeather",
+            new Color(0.96f, 0.98f, 0.98f, 1f), metallic: 0.0f, smoothness: 0.38f, bumpScale: 0.70f, new Vector2(2.0f, 2.0f));
+
+        dict["Mat_Hub20_BlastArmorSteel"] = BuildTexturedLitAt(
+            "Mat_Hub20_BlastArmorSteel", urpLit, Hub20TexRoot, "T_Hub20_BlastArmorSteel",
+            new Color(0.96f, 0.97f, 0.98f, 1f), metallic: 0.76f, smoothness: 0.48f, bumpScale: 0.90f, new Vector2(1.0f, 1.0f));
+
+        dict["Mat_Hub20_MonolithConcrete"] = BuildTexturedLitAt(
+            "Mat_Hub20_MonolithConcrete", urpLit, Hub20TexRoot, "T_Hub20_MonolithConcrete",
+            new Color(0.88f, 0.89f, 0.87f, 1f), metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.85f, new Vector2(1.0f, 1.0f));
+
+        dict["Mat_Hub20_CrewWood"] = BuildTexturedLitAt(
+            "Mat_Hub20_CrewWood", urpLit, Hub20TexRoot, "T_Hub20_CrewWood",
+            new Color(0.95f, 0.92f, 0.88f, 1f), metallic: 0.0f, smoothness: 0.34f, bumpScale: 0.70f, new Vector2(1.0f, 1.0f));
+
+        // Clean Smooth Accent / Furniture Paint Variants (reusing Hub20 non-plaster micro-grain normals)
+        dict["Mat_Hub20_LockerBlue"] = BuildTexturedLitAt(
+            "Mat_Hub20_LockerBlue", urpLit, Hub20TexRoot, "T_Hub20_WorkshopSteel",
+            new Color(0.58f, 0.74f, 0.86f, 1f), metallic: 0.45f, smoothness: 0.50f, bumpScale: 0.45f, new Vector2(1.4f, 1.4f));
+
+        dict["Mat_Hub20_CabinetGrey"] = BuildTexturedLitAt(
+            "Mat_Hub20_CabinetGrey", urpLit, Hub20TexRoot, "T_Hub20_MedEnamelWhite",
+            new Color(0.46f, 0.50f, 0.52f, 1f), metallic: 0.32f, smoothness: 0.48f, bumpScale: 0.25f, new Vector2(1.2f, 1.2f));
+
+        dict["Mat_Hub20_LampReflector"] = BuildEmissiveLit(
+            "Mat_Hub20_LampReflector", urpLit,
+            new Color(0.94f, 0.92f, 0.86f, 1f),
+            new Color(0.95f, 0.86f, 0.68f, 1f) * 0.22f,
+            metallic: 0.05f, smoothness: 0.78f);
+
+        dict["Mat_Hub20_RedCrossEnamel"] = BuildSmoothSolidLit(
+            "Mat_Hub20_RedCrossEnamel", urpLit,
+            new Color(0.72f, 0.14f, 0.11f, 1f), metallic: 0.08f, smoothness: 0.62f);
+
+        dict["Mat_Hub20_BrassAccent"] = BuildSmoothSolidLit(
+            "Mat_Hub20_BrassAccent", urpLit,
+            new Color(0.74f, 0.60f, 0.32f, 1f), metallic: 0.86f, smoothness: 0.62f);
 
         AssetDatabase.SaveAssets();
         return dict;
@@ -932,6 +1069,11 @@ public static class Milestone3FoundationBuilder
 
     private static Material BuildTexturedLit(string matName, Shader shader, string texPrefix, Color tint, float metallic, float smoothness, float bumpScale, Vector2 tiling)
     {
+        return BuildTexturedLitAt(matName, shader, TexRoot, texPrefix, tint, metallic, smoothness, bumpScale, tiling);
+    }
+
+    private static Material BuildTexturedLitAt(string matName, Shader shader, string folder, string texPrefix, Color tint, float metallic, float smoothness, float bumpScale, Vector2 tiling)
+    {
         Material mat = LoadOrCreateMaterial(matName, shader);
         mat.SetColor("_BaseColor", tint);
         mat.SetFloat("_Metallic", metallic);
@@ -939,10 +1081,10 @@ public static class Milestone3FoundationBuilder
         mat.SetFloat("_BumpScale", bumpScale);
         mat.SetFloat("_OcclusionStrength", 0.85f);
 
-        Texture2D albedo = LoadTex(texPrefix + "_Albedo");
-        Texture2D normal = LoadTex(texPrefix + "_Normal");
-        Texture2D ms = LoadTex(texPrefix + "_MetallicSmoothness");
-        Texture2D ao = LoadTex(texPrefix + "_AO");
+        Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>($"{folder}/{texPrefix}_Albedo.png");
+        Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{folder}/{texPrefix}_Normal.png");
+        Texture2D ms = AssetDatabase.LoadAssetAtPath<Texture2D>($"{folder}/{texPrefix}_MetallicSmoothness.png");
+        Texture2D ao = AssetDatabase.LoadAssetAtPath<Texture2D>($"{folder}/{texPrefix}_AO.png");
 
         if (albedo != null)
         {
@@ -970,6 +1112,24 @@ public static class Milestone3FoundationBuilder
             mat.SetTextureScale("_OcclusionMap", tiling);
         }
 
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
+    private static Material BuildSmoothSolidLit(string matName, Shader shader, Color baseColor, float metallic, float smoothness)
+    {
+        Material mat = LoadOrCreateMaterial(matName, shader);
+        mat.SetColor("_BaseColor", baseColor);
+        mat.SetFloat("_Metallic", metallic);
+        mat.SetFloat("_Smoothness", smoothness);
+        mat.SetTexture("_BaseMap", null);
+        mat.SetTexture("_BumpMap", null);
+        mat.SetTexture("_MetallicGlossMap", null);
+        mat.SetTexture("_OcclusionMap", null);
+        mat.DisableKeyword("_NORMALMAP");
+        mat.DisableKeyword("_METALLICSPECGLOSSMAP");
+        mat.DisableKeyword("_EMISSION");
+        mat.SetColor("_EmissionColor", Color.black);
         EditorUtility.SetDirty(mat);
         return mat;
     }
