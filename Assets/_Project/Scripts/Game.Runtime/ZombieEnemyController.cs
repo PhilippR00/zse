@@ -57,6 +57,9 @@ namespace ZSE.Game.Runtime
         private Camera _cachedMainCamera;
         private ZombieAnimatorIkRelay _ikRelay;
         private readonly RaycastHit[] _ikFootHitsBuffer = new RaycastHit[4];
+        private bool _isDeadCorpseSettling;
+        private float _deadCorpseElapsed;
+        private const float DeadCorpseFallDuration = 0.72f;
         private byte _animEventSeq;
         private byte _lastAnimEventKind;
         private byte _lastAppliedClientEventSeq;
@@ -331,6 +334,8 @@ namespace ZSE.Game.Runtime
             _hasLookAtTarget = false;
             _lookAtWeight = 0f;
             _smoothedPelvisOffset = 0f;
+            _isDeadCorpseSettling = false;
+            _deadCorpseElapsed = 0f;
             _previousYawDegrees = _spawnRotation.eulerAngles.y;
             ComputeDeterministicGaitIdentity();
             if (HasActiveAnimator)
@@ -544,6 +549,9 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            _isDeadCorpseSettling = true;
+            _deadCorpseElapsed = 0f;
+
             if (HasActiveAnimator)
             {
                 _animator.SetFloat(_hashSpeed, 0f);
@@ -553,9 +561,29 @@ namespace ZSE.Game.Runtime
             }
             else if (_visualRoot != null)
             {
-                _visualRoot.localRotation = Quaternion.Euler(85f, 0f, 0f);
-                _visualRoot.localPosition = new Vector3(0f, 0.22f, 0f);
+                EnemyCorpseGroundingHelper.ApplyDeadCorpseGrounding(
+                    transform, _visualRoot, null, _initialVisualLocalPos,
+                    DeadCorpseFallDuration, DeadCorpseFallDuration, _ikFootHitsBuffer);
             }
+        }
+
+        private void LateUpdate()
+        {
+            bool isDead = IsAuthority ? (_state != null && _state.IsDead) : _clientReplicatedDead;
+            if (!isDead || !_isDeadCorpseSettling || _visualRoot == null)
+            {
+                return;
+            }
+
+            _deadCorpseElapsed += Time.deltaTime;
+            EnemyCorpseGroundingHelper.ApplyDeadCorpseGrounding(
+                transform,
+                _visualRoot,
+                HasActiveAnimator ? _animator : null,
+                _initialVisualLocalPos,
+                _deadCorpseElapsed,
+                DeadCorpseFallDuration,
+                _ikFootHitsBuffer);
         }
 
         private void TriggerHitFlash()

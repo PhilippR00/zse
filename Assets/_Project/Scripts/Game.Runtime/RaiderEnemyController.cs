@@ -64,6 +64,10 @@ namespace ZSE.Game.Runtime
         private bool _clientReplicatedDead;
         private readonly List<AiTargetCandidate> _candidatesBuffer = new List<AiTargetCandidate>(16);
         private readonly List<ZombieEnemyController> _candidateZombiesBuffer = new List<ZombieEnemyController>(16);
+        private readonly RaycastHit[] _corpseGroundHitsBuffer = new RaycastHit[4];
+        private bool _isDeadCorpseSettling;
+        private float _deadCorpseElapsed;
+        private const float DeadCorpseFallDuration = 0.72f;
 
         private const float HitFlashDuration = 0.16f;
         private const float TracerDuration = 0.09f;
@@ -274,6 +278,8 @@ namespace ZSE.Game.Runtime
             _animEventSeq = 0;
             _lastAnimEventKind = 0;
             _hasClientReplicaState = false;
+            _isDeadCorpseSettling = false;
+            _deadCorpseElapsed = 0f;
             ResetAnimatorInstance(_firearmAnimator);
             ResetAnimatorInstance(_meleeAnimator);
 
@@ -576,6 +582,9 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            _isDeadCorpseSettling = true;
+            _deadCorpseElapsed = 0f;
+
             if (HasActiveAnimator)
             {
                 ActiveAnimator.SetFloat(_hashSpeed, 0f);
@@ -585,9 +594,29 @@ namespace ZSE.Game.Runtime
             }
             else if (_visualRoot != null)
             {
-                _visualRoot.localRotation = Quaternion.Euler(86f, 0f, 0f);
-                _visualRoot.localPosition = new Vector3(0f, 0.20f, 0f);
+                EnemyCorpseGroundingHelper.ApplyDeadCorpseGrounding(
+                    transform, _visualRoot, null, _initialVisualLocalPos,
+                    DeadCorpseFallDuration, DeadCorpseFallDuration, _corpseGroundHitsBuffer);
             }
+        }
+
+        private void LateUpdate()
+        {
+            bool isDead = IsAuthority ? (_state != null && _state.IsDead) : _clientReplicatedDead;
+            if (!isDead || !_isDeadCorpseSettling || _visualRoot == null)
+            {
+                return;
+            }
+
+            _deadCorpseElapsed += Time.deltaTime;
+            EnemyCorpseGroundingHelper.ApplyDeadCorpseGrounding(
+                transform,
+                _visualRoot,
+                HasActiveAnimator ? ActiveAnimator : null,
+                _initialVisualLocalPos,
+                _deadCorpseElapsed,
+                DeadCorpseFallDuration,
+                _corpseGroundHitsBuffer);
         }
 
         private void UpdateProceduralMotion(float dt, RaiderTickDecision decision)
