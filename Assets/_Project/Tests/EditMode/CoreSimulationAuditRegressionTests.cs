@@ -192,6 +192,33 @@ namespace ZSE.Tests.EditMode
             Assert.That(session.CurrentRaid.GetTotalCount("med_bandage"), Is.EqualTo(bandagesBefore));
         }
 
+        [Test]
+        public void Sprint4Readiness_WeaponStatsSnapshotAndSquadCompletionWorkDeterministically()
+        {
+            var combatCfg = CombatAndNoiseConfig.Default();
+            WeaponStatsSnapshot loud = WeaponStatsSnapshot.FromCombatConfig(combatCfg, ActiveWeaponSlot.Firearm, WeaponAttachmentFlags.None);
+            WeaponStatsSnapshot suppressed = WeaponStatsSnapshot.FromCombatConfig(
+                combatCfg,
+                ActiveWeaponSlot.Firearm,
+                WeaponAttachmentFlags.Suppressor | WeaponAttachmentFlags.ExtendedMagazine);
+
+            Assert.That(loud.IsSuppressed, Is.False);
+            Assert.That(suppressed.IsSuppressed, Is.True);
+            Assert.That(suppressed.NoiseRadiusMeters, Is.LessThan(loud.NoiseRadiusMeters * 0.5f));
+            Assert.That(suppressed.MagazineCapacity, Is.GreaterThan(loud.MagazineCapacity));
+
+            var lobby = new CoopLobbyState();
+            lobby.StartHosting(1UL, new CoopJoinRequest("HOST", 1, 0, 0, "Std", false), "sector_01_lindenstrasse", RaidTimeOfDayPreset.LateAutumnDay);
+            lobby.TryAddClient(2UL, new CoopJoinRequest("ALLY", 1, 0, 0, "Std", false));
+            Assert.That(lobby.AreAllSquadMembersFinished(), Is.False);
+
+            lobby.EvaluateMemberRaidOutcome(1UL, RaidOutcome.Died, false);
+            Assert.That(lobby.AreAllSquadMembersFinished(), Is.False, "Squad must stay active while teammate is still in raid.");
+
+            lobby.EvaluateMemberRaidOutcome(2UL, RaidOutcome.Extracted, false);
+            Assert.That(lobby.AreAllSquadMembersFinished(), Is.True);
+        }
+
         private static GridItemPlacement FindFirstPlacement(InventoryGrid grid, string itemId)
         {
             for (int i = 0; i < grid.Placements.Count; i++)

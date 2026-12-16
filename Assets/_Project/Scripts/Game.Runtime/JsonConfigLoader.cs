@@ -5,216 +5,75 @@ using ZSE.Core.Simulation;
 namespace ZSE.Game.Runtime
 {
     /// <summary>
-    /// Text-first JSON configuration loader for Sprint 1 configs with safe deterministic fallbacks.
+    /// Text-first JSON configuration loader with safe deterministic fallbacks.
     /// </summary>
     public static class JsonConfigLoader
     {
-        public static ItemsAndLoadoutsConfig LoadItemsAndLoadouts(TextAsset configAsset)
+        public static ItemsAndLoadoutsConfig LoadItemsAndLoadouts(TextAsset configAsset) =>
+            LoadConfig<ItemsAndLoadoutsConfigData, ItemsAndLoadoutsConfig>(
+                configAsset, "items_and_loadouts.json", ItemsAndLoadoutsConfig.FromData, ItemsAndLoadoutsConfig.Default);
+
+        public static CombatAndNoiseConfig LoadCombatAndNoise(TextAsset configAsset) =>
+            LoadConfig<CombatAndNoiseConfigData, CombatAndNoiseConfig>(
+                configAsset, "combat_and_noise.json", CombatAndNoiseConfig.FromData, CombatAndNoiseConfig.Default);
+
+        public static EnemiesConfig LoadEnemies(TextAsset configAsset) =>
+            LoadConfig<EnemiesConfigData, EnemiesConfig>(
+                configAsset, "enemies.json", EnemiesConfig.FromData, EnemiesConfig.Default);
+
+        public static InfectionConfig LoadInfection(TextAsset configAsset) =>
+            LoadConfig<InfectionConfigData, InfectionConfig>(
+                configAsset, "infection.json", InfectionConfig.FromData, InfectionConfig.Default);
+
+        public static ExtractionConfig LoadExtraction(TextAsset configAsset) =>
+            LoadConfig<ExtractionConfigData, ExtractionConfig>(
+                configAsset, "extraction.json", ExtractionConfig.FromData, ExtractionConfig.Default);
+
+        public static AtmosphereConfig LoadAtmosphere(TextAsset configAsset) =>
+            LoadConfig<AtmosphereConfigData, AtmosphereConfig>(
+                configAsset, "atmosphere.json", AtmosphereConfig.FromData, AtmosphereConfig.Default);
+
+        public static SectorCatalogConfig LoadSectorCatalog(TextAsset configAsset) =>
+            LoadConfig<SectorCatalogConfigData, SectorCatalogConfig>(
+                configAsset, "sectors.json", SectorCatalogConfig.FromData, SectorCatalogConfig.Default);
+
+        public static SurvivalConfig LoadSurvival(TextAsset configAsset) =>
+            LoadConfig<SurvivalConfigData, SurvivalConfig>(
+                configAsset, "survival.json", SurvivalConfig.FromData, SurvivalConfig.Default);
+
+        public static TraderCatalogConfig LoadTraderCatalog(TextAsset configAsset) =>
+            LoadConfig<TraderCatalogConfigData, TraderCatalogConfig>(
+                configAsset, "traders.json", TraderCatalogConfig.FromData, TraderCatalogConfig.Default);
+
+        public static BunkerAndCraftingConfig LoadBunkerAndCrafting(TextAsset configAsset) =>
+            LoadConfig<BunkerAndCraftingConfigData, BunkerAndCraftingConfig>(
+                configAsset, "bunker_and_crafting.json", BunkerAndCraftingConfig.FromData, BunkerAndCraftingConfig.Default);
+
+        public static CrewAndSkillsConfig LoadCrewAndSkills(TextAsset configAsset) =>
+            LoadConfig<CrewAndSkillsConfigData, CrewAndSkillsConfig>(
+                configAsset, "crew_and_skills.json", CrewAndSkillsConfig.FromData, CrewAndSkillsConfig.Default);
+
+        private static TConfig LoadConfig<TData, TConfig>(
+            TextAsset configAsset,
+            string fileName,
+            Func<TData, TConfig> fromData,
+            Func<TConfig> fallback)
+            where TData : class
         {
             if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
             {
-                return ItemsAndLoadoutsConfig.Default();
+                return fallback();
             }
 
             try
             {
-                ItemsAndLoadoutsConfigData data = JsonUtility.FromJson<ItemsAndLoadoutsConfigData>(configAsset.text);
-                return data != null ? ItemsAndLoadoutsConfig.FromData(data) : ItemsAndLoadoutsConfig.Default();
+                TData data = JsonUtility.FromJson<TData>(configAsset.text);
+                return data != null ? fromData(data) : fallback();
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[ZSE] Failed to parse items_and_loadouts.json; using defaults. {ex.Message}");
-                return ItemsAndLoadoutsConfig.Default();
-            }
-        }
-
-        public static CombatAndNoiseConfig LoadCombatAndNoise(TextAsset configAsset)
-        {
-            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
-            {
-                return CombatAndNoiseConfig.Default();
-            }
-
-            try
-            {
-                CombatAndNoiseConfigData data = JsonUtility.FromJson<CombatAndNoiseConfigData>(configAsset.text);
-                return data != null ? CombatAndNoiseConfig.FromData(data) : CombatAndNoiseConfig.Default();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[ZSE] Failed to parse combat_and_noise.json; using defaults. {ex.Message}");
-                return CombatAndNoiseConfig.Default();
-            }
-        }
-
-        public static EnemiesConfig LoadEnemies(TextAsset configAsset)
-        {
-            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
-            {
-                return EnemiesConfig.Default();
-            }
-
-            try
-            {
-                EnemiesConfigData data = JsonUtility.FromJson<EnemiesConfigData>(configAsset.text);
-                return data != null ? EnemiesConfig.FromData(data) : EnemiesConfig.Default();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[ZSE] Failed to parse enemies.json; using defaults. {ex.Message}");
-                return EnemiesConfig.Default();
-            }
-        }
-
-        public static InfectionConfig LoadInfection(TextAsset configAsset)
-        {
-            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
-            {
-                return InfectionConfig.Default();
-            }
-
-            try
-            {
-                InfectionConfigData data = JsonUtility.FromJson<InfectionConfigData>(configAsset.text);
-                return data != null ? InfectionConfig.FromData(data) : InfectionConfig.Default();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[ZSE] Failed to parse infection.json; using defaults. {ex.Message}");
-                return InfectionConfig.Default();
-            }
-        }
-
-        public static ExtractionConfig LoadExtraction(TextAsset configAsset)
-        {
-            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
-            {
-                return ExtractionConfig.Default();
-            }
-
-            try
-            {
-                ExtractionConfigData data = JsonUtility.FromJson<ExtractionConfigData>(configAsset.text);
-                return data != null ? ExtractionConfig.FromData(data) : ExtractionConfig.Default();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[ZSE] Failed to parse extraction.json; using defaults. {ex.Message}");
-                return ExtractionConfig.Default();
-            }
-        }
-
-        public static AtmosphereConfig LoadAtmosphere(TextAsset configAsset)
-        {
-            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
-            {
-                return AtmosphereConfig.Default();
-            }
-
-            try
-            {
-                AtmosphereConfigData data = JsonUtility.FromJson<AtmosphereConfigData>(configAsset.text);
-                return data != null ? AtmosphereConfig.FromData(data) : AtmosphereConfig.Default();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[ZSE] Failed to parse atmosphere.json; using defaults. {ex.Message}");
-                return AtmosphereConfig.Default();
-            }
-        }
-
-        public static SectorCatalogConfig LoadSectorCatalog(TextAsset configAsset)
-        {
-            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
-            {
-                return SectorCatalogConfig.Default();
-            }
-
-            try
-            {
-                SectorCatalogConfigData data = JsonUtility.FromJson<SectorCatalogConfigData>(configAsset.text);
-                return data != null ? SectorCatalogConfig.FromData(data) : SectorCatalogConfig.Default();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[ZSE] Failed to parse sectors.json; using defaults. {ex.Message}");
-                return SectorCatalogConfig.Default();
-            }
-        }
-
-        public static SurvivalConfig LoadSurvival(TextAsset configAsset)
-        {
-            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
-            {
-                return SurvivalConfig.Default();
-            }
-
-            try
-            {
-                SurvivalConfigData data = JsonUtility.FromJson<SurvivalConfigData>(configAsset.text);
-                return data != null ? SurvivalConfig.FromData(data) : SurvivalConfig.Default();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[ZSE] Failed to parse survival.json; using defaults. {ex.Message}");
-                return SurvivalConfig.Default();
-            }
-        }
-
-        public static TraderCatalogConfig LoadTraderCatalog(TextAsset configAsset)
-        {
-            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
-            {
-                return TraderCatalogConfig.Default();
-            }
-
-            try
-            {
-                TraderCatalogConfigData data = JsonUtility.FromJson<TraderCatalogConfigData>(configAsset.text);
-                return data != null ? TraderCatalogConfig.FromData(data) : TraderCatalogConfig.Default();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[ZSE] Failed to parse traders.json; using defaults. {ex.Message}");
-                return TraderCatalogConfig.Default();
-            }
-        }
-
-        public static BunkerAndCraftingConfig LoadBunkerAndCrafting(TextAsset configAsset)
-        {
-            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
-            {
-                return BunkerAndCraftingConfig.Default();
-            }
-
-            try
-            {
-                BunkerAndCraftingConfigData data = JsonUtility.FromJson<BunkerAndCraftingConfigData>(configAsset.text);
-                return data != null ? BunkerAndCraftingConfig.FromData(data) : BunkerAndCraftingConfig.Default();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[ZSE] Failed to parse bunker_and_crafting.json; using defaults. {ex.Message}");
-                return BunkerAndCraftingConfig.Default();
-            }
-        }
-
-        public static CrewAndSkillsConfig LoadCrewAndSkills(TextAsset configAsset)
-        {
-            if (configAsset == null || string.IsNullOrWhiteSpace(configAsset.text))
-            {
-                return CrewAndSkillsConfig.Default();
-            }
-
-            try
-            {
-                CrewAndSkillsConfigData data = JsonUtility.FromJson<CrewAndSkillsConfigData>(configAsset.text);
-                return data != null ? CrewAndSkillsConfig.FromData(data) : CrewAndSkillsConfig.Default();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogWarning($"[ZSE] Failed to parse crew_and_skills.json; using defaults. {ex.Message}");
-                return CrewAndSkillsConfig.Default();
+                Debug.LogWarning($"[ZSE] Failed to parse {fileName}; using defaults. {ex.Message}");
+                return fallback();
             }
         }
     }

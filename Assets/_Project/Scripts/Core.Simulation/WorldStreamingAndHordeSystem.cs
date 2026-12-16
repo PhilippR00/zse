@@ -280,12 +280,7 @@ namespace ZSE.Core.Simulation
 
         private double NextUnitDouble()
         {
-            uint x = _rngState;
-            x ^= x << 13;
-            x ^= x >> 17;
-            x ^= x << 5;
-            _rngState = x == 0 ? 0x5A5E3101u : x;
-            return (_rngState & 0x00FFFFFFu) / (double)0x01000000u;
+            return DeterministicRng.NextUnitDouble(ref _rngState);
         }
     }
 }

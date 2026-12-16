@@ -214,10 +214,8 @@ namespace ZSE.Core.Simulation
         public static RaiderCombatStyle SelectStyle(int seed, float firearmProbability = 0.55f)
         {
             float prob = Math.Clamp(firearmProbability, 0f, 1f);
-            uint x = unchecked((uint)(seed == 0 ? 0x52414944 : seed));
-            x ^= x << 13;
-            x ^= x >> 17;
-            x ^= x << 5;
+            uint x = DeterministicRng.NormalizeSeed(seed, 0x52414944u);
+            DeterministicRng.NextUInt(ref x);
             x = unchecked(x * 2654435761u);
             double roll = (x & 0x00FFFFFFu) / (double)0x01000000u;
             return roll < prob ? RaiderCombatStyle.FirearmLoud : RaiderCombatStyle.MeleeStealth;
@@ -245,10 +243,8 @@ namespace ZSE.Core.Simulation
         /// </summary>
         public static RaiderLootDropSpec RollDrop(RaiderCombatStyle style, int seed)
         {
-            uint x = unchecked((uint)(seed == 0 ? 0x524C4F54 : seed));
-            x ^= x << 13;
-            x ^= x >> 17;
-            x ^= x << 5;
+            uint x = DeterministicRng.MixSeed(seed, 0x524C4F54u);
+            DeterministicRng.NextUInt(ref x);
             int bucket = (int)(x % 100u);
 
             if (style == RaiderCombatStyle.FirearmLoud)

@@ -679,6 +679,27 @@ namespace ZSE.Core.Simulation
                 marksInfectedInHub: markInfected);
         }
 
+        public bool AreAllSquadMembersFinished()
+        {
+            bool anyMember = false;
+            for (int i = 0; i < MaxPlayers; i++)
+            {
+                CoopLobbyMember m = _slots[i];
+                if (m == null)
+                {
+                    continue;
+                }
+
+                anyMember = true;
+                if (m.RaidOutcome == CoopPlayerRaidOutcome.InLobby || m.RaidOutcome == CoopPlayerRaidOutcome.InRaid)
+                {
+                    return false;
+                }
+            }
+
+            return anyMember;
+        }
+
         public void ReturnLobbyFromRaid()
         {
             IsRaidInProgress = false;

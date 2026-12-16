@@ -237,7 +237,7 @@ namespace ZSE.Core.Simulation
             for (int i = 0; i < _placements.Count; i++)
             {
                 GridItemPlacement p = _placements[i];
-                float unitWeight = effective.TryGetItem(p.ItemId, out ItemDefinition def) ? def.WeightKg : 0.25f;
+                float unitWeight = effective.GetUnitWeightKg(p.ItemId);
                 total += unitWeight * p.Quantity;
             }
 

@@ -778,17 +778,7 @@ namespace ZSE.Core.Simulation
                     string.Format(CultureInfo.InvariantCulture, "Nur {0}× {1} im Stash vorhanden.", owned, itemDef.DisplayName));
             }
 
-            int unitPrice = trader.ComputeUnitSellPriceCredits(itemDef, repBefore);
-            if (progressionModifiers != null)
-            {
-                float mul = progressionModifiers.GetTraderSellPriceMultiplier(itemDef.Category);
-                if (mul > 1.001f)
-                {
-                    unitPrice = Math.Max(1, (int)Math.Round(unitPrice * mul, MidpointRounding.AwayFromZero));
-                }
-            }
-
-            int totalPayout = unitPrice * quantity;
+            int totalPayout = ComputeSellTotalCredits(profile, trader.TraderId, itemDef.Id, quantity, tCfg, iCfg, progressionModifiers);
 
             if (!profile.TryRemoveFromStash(itemDef.Id, quantity))
             {
