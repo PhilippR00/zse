@@ -25,6 +25,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private TextAsset _tradersConfigJson;
         [SerializeField] private TextAsset _bunkerAndCraftingConfigJson;
         [SerializeField] private TextAsset _crewAndSkillsConfigJson;
+        [SerializeField] private TextAsset _weaponsConfigJson;
         [SerializeField] private string _hubSceneName = DefaultHubSceneName;
         [SerializeField] private string _customSaveRootOverride = string.Empty;
 
@@ -39,6 +40,7 @@ namespace ZSE.Game.Runtime
         private TraderCatalogConfig _traderCatalog;
         private BunkerAndCraftingConfig _bunkerConfig;
         private CrewAndSkillsConfig _crewAndSkillsConfig;
+        private WeaponCatalogConfig _weaponCatalog;
         private HubRaidSession _session;
         private LoadoutSelection _selectedLoadout;
         private string _selectedSectorId = ProfileSaveRecord.DefaultSectorId;
@@ -57,6 +59,7 @@ namespace ZSE.Game.Runtime
         public TraderCatalogConfig TraderCatalog => _traderCatalog;
         public BunkerAndCraftingConfig BunkerConfig => _bunkerConfig;
         public CrewAndSkillsConfig CrewAndSkillsConfig => _crewAndSkillsConfig;
+        public WeaponCatalogConfig WeaponCatalog => _weaponCatalog;
         public HubRaidSession Session => _session;
         public PlayerProgressionModifiers CurrentProgressionModifiers =>
             _session != null ? _session.ComputeProgressionModifiers() : PlayerProgressionModifiers.Identity;
@@ -209,6 +212,11 @@ namespace ZSE.Game.Runtime
                 _crewAndSkillsConfig = JsonConfigLoader.LoadCrewAndSkills(_crewAndSkillsConfigJson);
             }
 
+            if (_weaponCatalog == null)
+            {
+                _weaponCatalog = JsonConfigLoader.LoadWeaponCatalog(_weaponsConfigJson);
+            }
+
             if (_saveStore == null)
             {
                 _saveStore = new ProfileSaveStore();
@@ -264,6 +272,111 @@ namespace ZSE.Game.Runtime
             SyncActiveProfileFromSessionAndSave("LOADOUT GESPEICHERT");
             _coopSession?.SyncLocalProfileToLobby();
             NotifyStateChanged();
+        }
+
+        public WeaponModdingActionResult TrySelectWeapon(ActiveWeaponSlot slot, string weaponId)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile)
+            {
+                return new WeaponModdingActionResult(
+                    false,
+                    WeaponModFailureReason.InvalidSessionOrPhase,
+                    "Waffenwahl nur im Bunker-Hub möglich.",
+                    weaponId ?? string.Empty,
+                    WeaponAttachmentFlags.None);
+            }
+
+            WeaponModdingActionResult result = _session.TrySelectWeapon(slot, weaponId);
+            if (result.Succeeded)
+            {
+                string activeAmmoId = _session.Profile.SelectedAmmoItemId;
+                int availAmmo = _session.Profile.Stash.GetCount(activeAmmoId);
+                int clampedAmmo = Math.Clamp(_selectedLoadout.AmmoCount, 0, Math.Min(_itemsConfig.MaxAmmoPerRaid, availAmmo));
+                _selectedLoadout = _session.CreateCurrentLoadoutSelection(
+                    _selectedLoadout.TakeMelee,
+                    _selectedLoadout.TakeFirearm,
+                    clampedAmmo,
+                    _selectedLoadout.PutAntidoteInSecureContainer,
+                    _selectedLoadout.BandageCount,
+                    _selectedLoadout.MedkitCount,
+                    _selectedLoadout.FoodCount,
+                    _selectedLoadout.WaterCount);
+
+                SyncActiveProfileFromSessionAndSave("WAFFE GEWECHSELT");
+                _coopSession?.SyncLocalProfileToLobby();
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public WeaponModdingActionResult TryAttachMod(string modItemId)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile)
+            {
+                return new WeaponModdingActionResult(
+                    false,
+                    WeaponModFailureReason.InvalidSessionOrPhase,
+                    "Modding ist nur im Bunker-Hub verfügbar.",
+                    _session?.Profile?.SelectedFirearmWeaponId ?? string.Empty,
+                    _session?.Profile?.EquippedFirearmAttachments ?? WeaponAttachmentFlags.None);
+            }
+
+            WeaponModdingActionResult result = _session.TryAttachMod(modItemId);
+            if (result.Succeeded)
+            {
+                _selectedLoadout = _session.CreateCurrentLoadoutSelection(
+                    _selectedLoadout.TakeMelee,
+                    _selectedLoadout.TakeFirearm,
+                    _selectedLoadout.AmmoCount,
+                    _selectedLoadout.PutAntidoteInSecureContainer,
+                    _selectedLoadout.BandageCount,
+                    _selectedLoadout.MedkitCount,
+                    _selectedLoadout.FoodCount,
+                    _selectedLoadout.WaterCount);
+
+                SyncActiveProfileFromSessionAndSave("MOD MONTIERT");
+                _coopSession?.SyncLocalProfileToLobby();
+                NotifyStateChanged();
+            }
+
+            return result;
+        }
+
+        public WeaponModdingActionResult TryDetachMod(WeaponAttachmentFlags flag)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile)
+            {
+                return new WeaponModdingActionResult(
+                    false,
+                    WeaponModFailureReason.InvalidSessionOrPhase,
+                    "Modding ist nur im Bunker-Hub verfügbar.",
+                    _session?.Profile?.SelectedFirearmWeaponId ?? string.Empty,
+                    _session?.Profile?.EquippedFirearmAttachments ?? WeaponAttachmentFlags.None);
+            }
+
+            WeaponModdingActionResult result = _session.TryDetachMod(flag);
+            if (result.Succeeded)
+            {
+                _selectedLoadout = _session.CreateCurrentLoadoutSelection(
+                    _selectedLoadout.TakeMelee,
+                    _selectedLoadout.TakeFirearm,
+                    _selectedLoadout.AmmoCount,
+                    _selectedLoadout.PutAntidoteInSecureContainer,
+                    _selectedLoadout.BandageCount,
+                    _selectedLoadout.MedkitCount,
+                    _selectedLoadout.FoodCount,
+                    _selectedLoadout.WaterCount);
+
+                SyncActiveProfileFromSessionAndSave("MOD ENTFERNT");
+                _coopSession?.SyncLocalProfileToLobby();
+                NotifyStateChanged();
+            }
+
+            return result;
         }
 
         public bool SelectSector(string sectorId)
@@ -726,7 +839,16 @@ namespace ZSE.Game.Runtime
             {
                 _session = _catalog.ApplyProfileToSession(active, _itemsConfig);
                 _session.ConfigureCrewAndSkills(_crewAndSkillsConfig);
-                _selectedLoadout = active.LastLoadout;
+                _session.ConfigureWeaponCatalog(_weaponCatalog);
+                _selectedLoadout = _session.CreateCurrentLoadoutSelection(
+                    active.LastLoadout.TakeMelee,
+                    active.LastLoadout.TakeFirearm,
+                    active.LastLoadout.AmmoCount,
+                    active.LastLoadout.PutAntidoteInSecureContainer,
+                    active.LastLoadout.BandageCount,
+                    active.LastLoadout.MedkitCount,
+                    active.LastLoadout.FoodCount,
+                    active.LastLoadout.WaterCount);
                 _selectedSectorId = _sectorCatalog.FindById(active.SelectedSectorId) != null
                     ? active.SelectedSectorId
                     : ProfileSaveRecord.DefaultSectorId;
@@ -735,6 +857,7 @@ namespace ZSE.Game.Runtime
             else
             {
                 _session = new HubRaidSession(_itemsConfig, _crewAndSkillsConfig);
+                _session.ConfigureWeaponCatalog(_weaponCatalog);
                 _selectedLoadout = _itemsConfig.CreateDefaultLoadoutSelection();
                 _selectedSectorId = ProfileSaveRecord.DefaultSectorId;
                 _selectedTimeOfDay = RaidTimeOfDayPreset.LateAutumnDay;

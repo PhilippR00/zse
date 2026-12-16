@@ -3791,3 +3791,194 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     padding-left: 16px;
     padding-right: 16px;
 }
+
+/* ========================================================================= */
+/* M4.3 LOADOUT WEAPON SELECTORS & 4-SLOT FIREARM MODDING PANEL              */
+/* ========================================================================= */
+
+.loadout-feedback-banner {
+    margin-bottom: 6px;
+}
+
+.loadout-right-scroll {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-bottom: 6px;
+}
+
+.loadout-weapon-selector-row {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.loadout-weapon-main-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.loadout-compact-toggle {
+    min-width: 84px;
+    height: 28px;
+    font-size: 10px;
+}
+
+.weapon-choice-strip {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+.weapon-choice-btn {
+    height: 24px;
+    padding-left: 8px;
+    padding-right: 8px;
+    margin-right: 5px;
+    margin-bottom: 3px;
+    background-color: rgba(20, 27, 34, 0.90);
+    border-width: 1px;
+    border-color: var(--zse-hairline-strong);
+    border-radius: var(--zse-radius-sm);
+    color: var(--zse-text-secondary);
+    font-size: 10px;
+    -unity-font-style: bold;
+}
+
+.weapon-choice-btn-active {
+    background-color: rgba(212, 146, 59, 0.22);
+    border-color: var(--zse-amber);
+    color: #FFE0AD;
+}
+
+.loadout-modding-panel {
+    background-color: rgba(14, 19, 25, 0.88);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-amber);
+    border-radius: var(--zse-radius-sm);
+    padding: 8px 10px;
+    margin-bottom: 8px;
+}
+
+.loadout-mod-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+.loadout-weapon-stats-row {
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: space-between;
+    margin-bottom: 7px;
+}
+
+.mod-stat-chip {
+    flex-grow: 1;
+    flex-basis: 0;
+    background-color: rgba(22, 29, 37, 0.86);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: 3px;
+    padding: 4px 5px;
+    margin-right: 4px;
+    align-items: center;
+}
+
+.mod-stat-chip-last {
+    margin-right: 0;
+}
+
+.mod-stat-caption {
+    color: var(--zse-text-muted);
+    font-size: 9px;
+    letter-spacing: 0.5px;
+}
+
+.mod-stat-val {
+    color: var(--zse-text-primary);
+    font-size: 11px;
+    -unity-font-style: bold;
+    margin-top: 1px;
+}
+
+.loadout-mod-slots-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+
+.mod-slot-card {
+    width: 49%;
+    background-color: rgba(23, 30, 38, 0.92);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: 3px;
+    padding: 6px;
+    margin-bottom: 5px;
+}
+
+.mod-slot-card-mounted {
+    border-color: var(--zse-moss-bright);
+    background-color: rgba(26, 42, 33, 0.88);
+}
+
+.mod-slot-card-incompat {
+    border-color: rgba(205, 84, 72, 0.50);
+    background-color: rgba(45, 22, 22, 0.72);
+}
+
+.mod-slot-card-top {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.mod-slot-icon {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    margin-right: 6px;
+    background-color: rgba(12, 17, 22, 0.90);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: 3px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.mod-slot-text-col {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.mod-slot-title {
+    color: var(--zse-text-secondary);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.7px;
+}
+
+.mod-slot-state {
+    color: var(--zse-text-primary);
+    font-size: 10px;
+    -unity-font-style: bold;
+}
+
+.mod-slot-action-btn {
+    height: 22px;
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+    padding-left: 6px;
+    padding-right: 6px;
+}
+
+.mod-slot-btn-incompat {
+    border-color: rgba(220, 92, 78, 0.75);
+    color: #FFACA4;
+}

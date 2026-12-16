@@ -131,6 +131,9 @@ namespace ZSE.Game.Runtime
                 _uiController.TabChanged += HandleTabChanged;
                 _uiController.SectorSelected += HandleSectorSelected;
                 _uiController.LoadoutChanged += HandleLoadoutChanged;
+                _uiController.WeaponSelectRequested += HandleWeaponSelectRequested;
+                _uiController.ModAttachRequested += HandleModAttachRequested;
+                _uiController.ModDetachRequested += HandleModDetachRequested;
                 _uiController.ToggleTimeOfDayRequested += HandleToggleTimeOfDayRequested;
                 _uiController.HubTreatmentRequested += HandleHubTreatmentRequested;
                 _uiController.StartRaidRequested += HandleStartRaidRequested;
@@ -198,6 +201,9 @@ namespace ZSE.Game.Runtime
                 _uiController.TabChanged -= HandleTabChanged;
                 _uiController.SectorSelected -= HandleSectorSelected;
                 _uiController.LoadoutChanged -= HandleLoadoutChanged;
+                _uiController.WeaponSelectRequested -= HandleWeaponSelectRequested;
+                _uiController.ModAttachRequested -= HandleModAttachRequested;
+                _uiController.ModDetachRequested -= HandleModDetachRequested;
                 _uiController.ToggleTimeOfDayRequested -= HandleToggleTimeOfDayRequested;
                 _uiController.HubTreatmentRequested -= HandleHubTreatmentRequested;
                 _uiController.StartRaidRequested -= HandleStartRaidRequested;
@@ -398,6 +404,63 @@ namespace ZSE.Game.Runtime
 
             if (_app == null) return;
             _app.UpdateSelectedLoadout(loadout);
+        }
+
+        private void HandleWeaponSelectRequested(ActiveWeaponSlot slot, string weaponId)
+        {
+            if (_app == null) return;
+            WeaponModdingActionResult result = _app.TrySelectWeapon(slot, weaponId);
+            if (_uiController != null)
+            {
+                _uiController.SetLoadoutModFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+
+            if (_survivorAppearance != null)
+            {
+                _survivorAppearance.ApplyLoadout(_app.SelectedLoadout);
+            }
+        }
+
+        private void HandleModAttachRequested(string modItemId)
+        {
+            if (_app == null) return;
+            WeaponModdingActionResult result = _app.TryAttachMod(modItemId);
+            if (_uiController != null)
+            {
+                _uiController.SetLoadoutModFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+
+            if (_survivorAppearance != null)
+            {
+                _survivorAppearance.ApplyLoadout(_app.SelectedLoadout);
+            }
+        }
+
+        private void HandleModDetachRequested(WeaponAttachmentFlags flag)
+        {
+            if (_app == null) return;
+            WeaponModdingActionResult result = _app.TryDetachMod(flag);
+            if (_uiController != null)
+            {
+                _uiController.SetLoadoutModFeedback(result.MessageDe, isWarning: !result.Succeeded);
+                if (!result.Succeeded)
+                {
+                    _uiController.SetSaveStatusText(result.MessageDe, isWarning: true);
+                }
+            }
+
+            if (_survivorAppearance != null)
+            {
+                _survivorAppearance.ApplyLoadout(_app.SelectedLoadout);
+            }
         }
 
         private void HandleToggleTimeOfDayRequested()

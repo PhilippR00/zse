@@ -189,7 +189,9 @@ public static class WorldCompilerEditor
         int totalLootCrates = 0;
         int totalBuildings = 0;
         int medCrateOrdinal = 0;
-        int techCrateOrdinal = 0;
+        int techVehicleOrdinal = 0;
+        int techHighValueOrdinal = 0;
+        int techStandardOrdinal = 0;
         int supplyCrateOrdinal = 0;
         Light primaryBeaconLight = null;
 
@@ -213,7 +215,7 @@ public static class WorldCompilerEditor
 
             (int mods, int crates, Light beacon, GameObject compiledRoot) = CompileBuilding(
                 bParent, bData, mats, enemyIdBase: 500 + i * 25, isMainPoi: isMainPoi, terrain: terrain,
-                ref medCrateOrdinal, ref techCrateOrdinal, ref supplyCrateOrdinal);
+                ref medCrateOrdinal, ref techVehicleOrdinal, ref techHighValueOrdinal, ref techStandardOrdinal, ref supplyCrateOrdinal);
             totalModules += mods;
             totalLootCrates += crates;
             totalBuildings++;
@@ -1458,7 +1460,9 @@ public static class WorldCompilerEditor
         bool isMainPoi,
         Terrain terrain,
         ref int medCrateOrdinal,
-        ref int techCrateOrdinal,
+        ref int techVehicleOrdinal,
+        ref int techHighValueOrdinal,
+        ref int techStandardOrdinal,
         ref int supplyCrateOrdinal)
     {
         string buildingId = Str(data["buildingId"]);
@@ -1838,7 +1842,18 @@ public static class WorldCompilerEditor
                     Vector3 safeLocalPos = ResolveSafeLootAnchorLocalPos(
                         ax, az, anchorRoom, fy, ox, oz, cs, gw, gd, tiles, rgrid, openings,
                         doorClearancesPerFloor[floorIdx], stairClearCenters, lootLocalPositionsPerFloor[floorIdx]);
-                    SpawnLootCrateFromAnchor(lootRoot.transform, kind, lbl, safeLocalPos, floorIdx, ref medCrateOrdinal, ref techCrateOrdinal, ref supplyCrateOrdinal);
+                    SpawnLootCrateFromAnchor(
+                        lootRoot.transform,
+                        buildingId,
+                        kind,
+                        lbl,
+                        safeLocalPos,
+                        floorIdx,
+                        ref medCrateOrdinal,
+                        ref techVehicleOrdinal,
+                        ref techHighValueOrdinal,
+                        ref techStandardOrdinal,
+                        ref supplyCrateOrdinal);
                     lootLocalPositionsPerFloor[floorIdx].Add(safeLocalPos);
                     lootCount++;
                 }
@@ -2673,6 +2688,7 @@ public static class WorldCompilerEditor
                             }
 
                             MarkStaticModule(prop);
+                            MarkNotWalkableNavMeshModifier(prop);
                             placedPropsFloor.Add(cand);
                             if (hasBounds) placedPropBoundsFloor.Add(unionWorldBounds);
                             if (propIsBed) roomHasBed = true;
@@ -6018,6 +6034,7 @@ public static class WorldCompilerEditor
         surface.voxelSize = 0.08f; // Mandatory Phase-0 indoor 1.52m doorway clearance!
         surface.overrideTileSize = true;
         surface.tileSize = 256;    // Bounded tile memory on 600x600m terrain
+        Physics.SyncTransforms();
         surface.BuildNavMesh();
     }
 
@@ -6530,33 +6547,80 @@ public static class WorldCompilerEditor
     {
         Vector3 At(float gx, float fy, float gz) => new Vector3(ox + gx * cs, fy, oz + gz * cs);
 
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_PharmacyCounter_2m.fbx", "Prop_SalesCounter_A", propsRoot, At(1.65f, 0f, 2.35f), Quaternion.Euler(0f, 90f, 0f), mats, true));
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_MedShelf_2m.fbx", "Prop_SalesShelf_A", propsRoot, At(0.32f, 0f, 4.75f), Quaternion.Euler(0f, 90f, 0f), mats, true));
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_MedShelf_2m.fbx", "Prop_SalesShelf_B", propsRoot, At(2.74f, 0f, 5.45f), Quaternion.Euler(0f, 270f, 0f), mats, true));
+        void PlaceProp(string fbx, string name, Vector3 pos, float yaw)
+        {
+            GameObject prop = SpawnModule($"{PropRoot}/{fbx}", name, propsRoot, pos, Quaternion.Euler(0f, yaw, 0f), mats, true);
+            MarkStaticModule(prop);
+            MarkNotWalkableNavMeshModifier(prop);
+        }
 
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_PharmacyCounter_2m.fbx", "Prop_LabBench", propsRoot, At(5.52f, 0f, 1.65f), Quaternion.Euler(0f, 270f, 0f), mats, true));
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_MedShelf_2m.fbx", "Prop_LabShelf", propsRoot, At(4.25f, 0f, 1.24f), Quaternion.Euler(0f, 0f, 0f), mats, true));
+        PlaceProp("Prop_PharmacyCounter_2m.fbx", "Prop_SalesCounter_A", At(1.65f, 0f, 2.35f), 90f);
+        PlaceProp("Prop_MedShelf_2m.fbx", "Prop_SalesShelf_A", At(0.32f, 0f, 4.75f), 90f);
+        PlaceProp("Prop_MedShelf_2m.fbx", "Prop_SalesShelf_B", At(2.74f, 0f, 5.45f), 270f);
 
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_StorageRack.fbx", "Prop_StorageRack_A", propsRoot, At(5.56f, 0f, 4.45f), Quaternion.Euler(0f, 270f, 0f), mats, true));
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_StorageRack.fbx", "Prop_StorageRack_B", propsRoot, At(3.55f, 0f, 5.62f), Quaternion.Euler(0f, 180f, 0f), mats, true));
+        PlaceProp("Prop_PharmacyCounter_2m.fbx", "Prop_LabBench", At(5.52f, 0f, 1.65f), 270f);
+        PlaceProp("Prop_MedShelf_2m.fbx", "Prop_LabShelf", At(4.25f, 0f, 1.24f), 0f);
 
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_ExamTable.fbx", "Prop_ClinicExamTable", propsRoot, At(0.85f, fh, 5.45f), Quaternion.Euler(0f, 0f, 0f), mats, true));
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_MedShelf_2m.fbx", "Prop_ClinicShelf", propsRoot, At(2.74f, fh, 5.40f), Quaternion.Euler(0f, 270f, 0f), mats, true));
+        PlaceProp("Prop_StorageRack.fbx", "Prop_StorageRack_A", At(5.56f, 0f, 4.45f), 270f);
+        PlaceProp("Prop_StorageRack.fbx", "Prop_StorageRack_B", At(3.55f, 0f, 5.62f), 180f);
 
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_OfficeDesk.fbx", "Prop_ArchiveDesk", propsRoot, At(3.70f, fh, 5.42f), Quaternion.Euler(0f, 180f, 0f), mats, true));
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_StorageRack.fbx", "Prop_ArchiveRack", propsRoot, At(5.56f, fh, 3.60f), Quaternion.Euler(0f, 270f, 0f), mats, true));
+        PlaceProp("Prop_ExamTable.fbx", "Prop_ClinicExamTable", At(0.85f, fh, 5.45f), 0f);
+        PlaceProp("Prop_MedShelf_2m.fbx", "Prop_ClinicShelf", At(2.74f, fh, 5.40f), 270f);
 
-        MarkStaticModule(SpawnModule($"{PropRoot}/Prop_OfficeDesk.fbx", "Prop_BreakTable", propsRoot, At(1.42f, fh, 0.62f), Quaternion.Euler(0f, 0f, 0f), mats, true));
+        PlaceProp("Prop_OfficeDesk.fbx", "Prop_ArchiveDesk", At(3.70f, fh, 5.42f), 180f);
+        PlaceProp("Prop_StorageRack.fbx", "Prop_ArchiveRack", At(5.56f, fh, 3.60f), 270f);
+
+        PlaceProp("Prop_OfficeDesk.fbx", "Prop_BreakTable", At(1.42f, fh, 0.62f), 0f);
+    }
+
+    /// <summary>
+    /// Marks solid interior furniture &amp; loot crates as NavMesh Not Walkable (area 1) so NavMeshSurface.BuildNavMesh()
+    /// never bakes isolated walkable islands on top of beds, tables, counters, shelves, or crates (BUG-029).
+    /// </summary>
+    private static void MarkNotWalkableNavMeshModifier(GameObject go)
+    {
+        if (go == null) return;
+        int notWalkableArea = NavMesh.GetAreaFromName("Not Walkable");
+        if (notWalkableArea < 0) notWalkableArea = 1;
+
+        NavMeshModifier mod = go.GetComponent<NavMeshModifier>();
+        if (mod == null) mod = go.AddComponent<NavMeshModifier>();
+        mod.overrideArea = true;
+        mod.area = notWalkableArea;
+        mod.applyToChildren = true;
+        mod.ignoreFromBuild = false;
+        EditorUtility.SetDirty(mod);
+    }
+
+    private static bool IsHighValueWeaponOrTechPoi(string buildingId)
+    {
+        if (string.IsNullOrEmpty(buildingId)) return false;
+        return buildingId.IndexOf("wachposten", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               buildingId.IndexOf("nordtor_wache", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               buildingId.IndexOf("rathaus", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               buildingId.IndexOf("apotheke", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               buildingId.IndexOf("arztpraxis", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               buildingId.IndexOf("sanitaetsstation", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               buildingId.IndexOf("lazarett", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               buildingId.IndexOf("nahkauf", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               buildingId.IndexOf("postamt", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               buildingId.IndexOf("werkstatt", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               buildingId.IndexOf("trafo", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               buildingId.IndexOf("eisenwaren", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               buildingId.IndexOf("garagenhof", StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
     private static void SpawnLootCrateFromAnchor(
         Transform lootRoot,
+        string buildingId,
         string kind,
         string label,
         Vector3 localPos,
         int floorIdx,
         ref int medCrateOrdinal,
-        ref int techCrateOrdinal,
+        ref int techVehicleOrdinal,
+        ref int techHighValueOrdinal,
+        ref int techStandardOrdinal,
         ref int supplyCrateOrdinal)
     {
         string prefabPath;
@@ -6603,52 +6667,119 @@ public static class WorldCompilerEditor
                                  label.IndexOf("Garage", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                  label.IndexOf("Werkstatt", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                  label.IndexOf("Fahrzeug", StringComparison.OrdinalIgnoreCase) >= 0;
-            int techBucket = (techCrateOrdinal++) % 3;
-            if (isVehicleSpot || techBucket == 0)
+            if (isVehicleSpot && ((techVehicleOrdinal++) % 2 == 0))
             {
                 itemId = "loot_vehicle_parts";
                 qty = 1;
             }
-            else if (techBucket == 1)
+            else if (IsHighValueWeaponOrTechPoi(buildingId))
             {
-                itemId = "loot_electronics";
-                qty = 2;
+                // High-value POIs (police, townhall, pharmacy, commercial, workshop, industrial)
+                // deterministically distribute Sprint 4 firearms & modular weapon attachments.
+                int hvBucket = (techHighValueOrdinal++) % 8;
+                switch (hvBucket)
+                {
+                    case 0:
+                        itemId = "gun_smg_9mm";
+                        qty = 1;
+                        break;
+                    case 1:
+                        itemId = "mod_suppressor";
+                        qty = 1;
+                        preferSecure = true;
+                        break;
+                    case 2:
+                        itemId = "gun_shotgun_12g";
+                        qty = 1;
+                        break;
+                    case 3:
+                        itemId = "mod_red_dot";
+                        qty = 1;
+                        preferSecure = true;
+                        break;
+                    case 4:
+                        itemId = "gun_carbine_556";
+                        qty = 1;
+                        break;
+                    case 5:
+                        itemId = "mod_extended_mag";
+                        qty = 1;
+                        preferSecure = true;
+                        break;
+                    case 6:
+                        itemId = "loot_electronics";
+                        qty = 2;
+                        break;
+                    default:
+                        itemId = "mod_tactical_light";
+                        qty = 1;
+                        preferSecure = true;
+                        break;
+                }
             }
             else
             {
-                itemId = "loot_scrap_metal";
-                qty = 3;
+                int stdBucket = (techStandardOrdinal++) % 3;
+                if (stdBucket == 0)
+                {
+                    itemId = "loot_vehicle_parts";
+                    qty = 1;
+                }
+                else if (stdBucket == 1)
+                {
+                    itemId = "loot_electronics";
+                    qty = 2;
+                }
+                else
+                {
+                    itemId = "loot_scrap_metal";
+                    qty = 3;
+                }
             }
         }
         else
         {
             prefabPath = $"{PrefabRoot}/Interactables/LootCrate_Supply.prefab";
-            // Deterministic round-robin ensures every sector contains the full modern survival & ammo loot pool
-            int bucket = (supplyCrateOrdinal++) % 5;
-            if (bucket == 0)
+            // Deterministic round-robin ensures every sector contains the full survival, ammo & melee loot pool
+            int bucket = (supplyCrateOrdinal++) % 9;
+            switch (bucket)
             {
-                itemId = "loot_water_bottle";
-                qty = 2;
-            }
-            else if (bucket == 1)
-            {
-                itemId = "loot_canned_food";
-                qty = 2;
-            }
-            else if (bucket == 2)
-            {
-                itemId = "med_bandage";
-                qty = 2;
-            }
-            else if (bucket == 3)
-            {
-                itemId = "ammo_9mm";
-                qty = 12;
-            }
-            else
-            {
-                itemId = "loot_scrap_metal";
-                qty = 3;
+                case 0:
+                    itemId = "loot_water_bottle";
+                    qty = 2;
+                    break;
+                case 1:
+                    itemId = "loot_canned_food";
+                    qty = 2;
+                    break;
+                case 2:
+                    itemId = "med_bandage";
+                    qty = 2;
+                    break;
+                case 3:
+                    itemId = "ammo_9mm";
+                    qty = 14;
+                    break;
+                case 4:
+                    itemId = "loot_scrap_metal";
+                    qty = 3;
+                    break;
+                case 5:
+                    itemId = "ammo_12g";
+                    qty = 8;
+                    break;
+                case 6:
+                    itemId = "melee_combat_knife";
+                    qty = 1;
+                    break;
+                case 7:
+                    itemId = "ammo_556";
+                    qty = 16;
+                    break;
+                default:
+                    itemId = "melee_fire_axe";
+                    qty = 1;
+                    break;
             }
         }
 
@@ -6658,6 +6789,7 @@ public static class WorldCompilerEditor
         GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, lootRoot);
         inst.name = $"Loot_{floorIdx}_{label.Replace(" ", "_")}";
         inst.transform.localPosition = localPos + new Vector3(0f, 0.35f, 0f);
+        MarkNotWalkableNavMeshModifier(inst);
 
         LootContainerInteractable lci = inst.GetComponent<LootContainerInteractable>();
         if (lci != null)

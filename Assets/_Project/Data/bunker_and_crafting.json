@@ -200,6 +200,95 @@
         { "itemId": "loot_scrap_metal", "quantity": 3 },
         { "itemId": "loot_electronics", "quantity": 2 }
       ]
+    },
+    {
+      "recipeId": "craft_combat_knife",
+      "displayName": "Kampfmesser (×1)",
+      "description": "Geschliffene Zivilschutz-Klinge für schnelle, extrem leise Nahkampfangriffe.",
+      "requiredStation": "Workbench",
+      "requiredStationLevel": 1,
+      "outputItemId": "melee_combat_knife",
+      "outputQuantity": 1,
+      "ingredients": [
+        { "itemId": "loot_scrap_metal", "quantity": 2 }
+      ]
+    },
+    {
+      "recipeId": "craft_ammo_12g",
+      "displayName": "12G Schrotpatronen (×8)",
+      "description": "Acht handgeladene Kaliber-12-Schrotpatronen für die Vorderschaft-Schrotflinte.",
+      "requiredStation": "Workbench",
+      "requiredStationLevel": 1,
+      "outputItemId": "ammo_12g",
+      "outputQuantity": 8,
+      "ingredients": [
+        { "itemId": "loot_scrap_metal", "quantity": 2 }
+      ]
+    },
+    {
+      "recipeId": "craft_ammo_556",
+      "displayName": "5.56mm NATO-Munition (×12)",
+      "description": "Zwölf präzisionsgeladene 5.56×45mm-Patronen für den Einsatzkarabiner.",
+      "requiredStation": "Workbench",
+      "requiredStationLevel": 2,
+      "outputItemId": "ammo_556",
+      "outputQuantity": 12,
+      "ingredients": [
+        { "itemId": "loot_scrap_metal", "quantity": 2 },
+        { "itemId": "loot_electronics", "quantity": 1 }
+      ]
+    },
+    {
+      "recipeId": "craft_mod_tactical_light",
+      "displayName": "Taktisches Waffenlicht [LGT] (×1)",
+      "description": "Rüstet den [F]-Scheinwerfer auf fokussierte Langstrecken-Optik mit halbiertem Akkuverbrauch.",
+      "requiredStation": "Workbench",
+      "requiredStationLevel": 2,
+      "outputItemId": "mod_tactical_light",
+      "outputQuantity": 1,
+      "ingredients": [
+        { "itemId": "loot_scrap_metal", "quantity": 1 },
+        { "itemId": "loot_electronics", "quantity": 2 }
+      ]
+    },
+    {
+      "recipeId": "craft_mod_extended_mag",
+      "displayName": "Erweitertes Magazin [MAG] (×1)",
+      "description": "Vergrößert die Magazinkapazität unterstützter Schusswaffen deutlich.",
+      "requiredStation": "Workbench",
+      "requiredStationLevel": 2,
+      "outputItemId": "mod_extended_mag",
+      "outputQuantity": 1,
+      "ingredients": [
+        { "itemId": "loot_scrap_metal", "quantity": 3 }
+      ]
+    },
+    {
+      "recipeId": "craft_mod_suppressor",
+      "displayName": "Schalldämpfer [SD] (×1)",
+      "description": "Reduziert Schusslärm um über 60% sowie Mündungsfeuer (nicht für 12G Schrotflinte).",
+      "requiredStation": "Workbench",
+      "requiredStationLevel": 3,
+      "outputItemId": "mod_suppressor",
+      "outputQuantity": 1,
+      "ingredients": [
+        { "itemId": "loot_scrap_metal", "quantity": 3 },
+        { "itemId": "loot_electronics", "quantity": 2 }
+      ]
+    },
+    {
+      "recipeId": "craft_smg_9mm",
+      "displayName": "9mm Maschinenpistole (×1)",
+      "description": "Fertigt eine vollautomatische 9mm-MP für schnellen Häuserkampf.",
+      "requiredStation": "Workbench",
+      "requiredStationLevel": 3,
+      "outputItemId": "gun_smg_9mm",
+      "outputQuantity": 1,
+      "ingredients": [
+        { "itemId": "loot_scrap_metal", "quantity": 4 },
+        { "itemId": "loot_electronics", "quantity": 2 },
+        { "itemId": "loot_vehicle_parts", "quantity": 1 }
+      ]
     }
   ]
 }

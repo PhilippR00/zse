@@ -369,6 +369,78 @@
     background-color: var(--zse-accent-amber);
 }
 
+.weapon-card-top-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    margin-bottom: 2px;
+}
+
+.weapon-caliber-pill {
+    margin-left: 8px;
+    padding-left: 6px;
+    padding-right: 6px;
+    padding-top: 1px;
+    padding-bottom: 1px;
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+    border-bottom-left-radius: 3px;
+    border-bottom-right-radius: 3px;
+    background-color: rgba(212, 146, 59, 0.18);
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-top-color: rgba(212, 146, 59, 0.55);
+    border-bottom-color: rgba(212, 146, 59, 0.55);
+    border-left-color: rgba(212, 146, 59, 0.55);
+    border-right-color: rgba(212, 146, 59, 0.55);
+    color: var(--zse-accent-amber);
+    font-size: 10px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+}
+
+.weapon-mod-badges-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    margin-top: 3px;
+}
+
+.weapon-mod-badge {
+    margin-left: 4px;
+    padding-left: 5px;
+    padding-right: 5px;
+    padding-top: 1px;
+    padding-bottom: 1px;
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+    border-bottom-left-radius: 3px;
+    border-bottom-right-radius: 3px;
+    background-color: rgba(114, 152, 200, 0.18);
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-top-color: rgba(114, 152, 200, 0.55);
+    border-bottom-color: rgba(114, 152, 200, 0.55);
+    border-left-color: rgba(114, 152, 200, 0.55);
+    border-right-color: rgba(114, 152, 200, 0.55);
+    color: #9CC2EC;
+    font-size: 10px;
+    -unity-font-style: bold;
+}
+
+.weapon-mod-badge-stealth {
+    background-color: rgba(107, 143, 113, 0.24);
+    border-top-color: rgba(139, 184, 145, 0.70);
+    border-bottom-color: rgba(139, 184, 145, 0.70);
+    border-left-color: rgba(139, 184, 145, 0.70);
+    border-right-color: rgba(139, 184, 145, 0.70);
+    color: #98D6A2;
+}
+
 .weapon-name {
     color: var(--zse-text-primary);
     font-size: 20px;
@@ -383,10 +455,25 @@
     margin-top: 2px;
 }
 
+.weapon-noise-profile {
+    font-size: 11px;
+    -unity-font-style: bold;
+    margin-top: 2px;
+    letter-spacing: 0.5px;
+}
+
+.weapon-noise-stealth {
+    color: #8FCF9A;
+}
+
+.weapon-noise-loud {
+    color: #E8954A;
+}
+
 .slot-hint {
     color: var(--zse-text-secondary);
     font-size: 11px;
-    margin-top: 6px;
+    margin-top: 4px;
 }
 
 .infection-card {

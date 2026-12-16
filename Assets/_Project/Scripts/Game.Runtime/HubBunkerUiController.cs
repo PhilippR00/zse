@@ -48,8 +48,19 @@ namespace ZSE.Game.Runtime
         [SerializeField] private Texture2D traderTechPortrait;
         [SerializeField] private Texture2D traderQuartermasterPortrait;
         [SerializeField] private Texture2D iconCrowbarTexture;
+        [SerializeField] private Texture2D iconCombatKnifeTexture;
+        [SerializeField] private Texture2D iconFireAxeTexture;
         [SerializeField] private Texture2D iconPistolTexture;
+        [SerializeField] private Texture2D iconSmg9mmTexture;
+        [SerializeField] private Texture2D iconShotgun12gTexture;
+        [SerializeField] private Texture2D iconCarbine556Texture;
         [SerializeField] private Texture2D iconAmmoTexture;
+        [SerializeField] private Texture2D iconAmmo12gTexture;
+        [SerializeField] private Texture2D iconAmmo556Texture;
+        [SerializeField] private Texture2D iconModSuppressorTexture;
+        [SerializeField] private Texture2D iconModRedDotTexture;
+        [SerializeField] private Texture2D iconModExtMagTexture;
+        [SerializeField] private Texture2D iconModTacLightTexture;
         [SerializeField] private Texture2D iconAntidoteTexture;
         [SerializeField] private Texture2D iconMedkitTexture;
         [SerializeField] private Texture2D iconBandageTexture;
@@ -59,6 +70,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private Texture2D iconVehiclePartsTexture;
         [SerializeField] private Texture2D iconMedSuppliesTexture;
 
+        private readonly ItemIconLookup _iconLookup = new ItemIconLookup();
         private PanelRenderer _panelRenderer;
         private int _lastReloadVersion = -1;
 
@@ -151,6 +163,24 @@ namespace ZSE.Game.Runtime
         private VisualElement _loadoutIconFirearm;
         private VisualElement _loadoutIconAmmo;
         private VisualElement _loadoutIconAntidote;
+        private VisualElement _loadoutModFeedbackBanner;
+        private Label _loadoutModFeedbackText;
+        private Label _loadoutMeleeTitle;
+        private Label _loadoutMeleeSub;
+        private VisualElement _loadoutMeleeChoices;
+        private Label _loadoutFirearmTitle;
+        private Label _loadoutFirearmSub;
+        private VisualElement _loadoutFirearmChoices;
+        private Label _loadoutAmmoTitle;
+        private VisualElement _loadoutModdingPanel;
+        private Label _loadoutModHeaderTitle;
+        private Label _loadoutModBadgesPill;
+        private Label _loadoutStatDamage;
+        private Label _loadoutStatMagazine;
+        private Label _loadoutStatReload;
+        private Label _loadoutStatNoise;
+        private Label _loadoutStatWeight;
+        private VisualElement _loadoutModSlotsGrid;
         private Button _toggleMeleeButton;
         private Button _toggleFirearmButton;
         private Label _ammoAvailSub;
@@ -277,6 +307,8 @@ namespace ZSE.Game.Runtime
         private CoopLobbyState _coopLobbyState;
         private string _coopFeedbackMessage = "Starte eine Freunde-Lobby als Listen-Server-Host oder tritt über Host-IP & Port einem bestehenden Trupp bei.";
         private bool _coopFeedbackIsWarning;
+        private string _loadoutModFeedbackMessage = string.Empty;
+        private bool _loadoutModFeedbackIsWarning;
 
         // Presentation state
         private ProfileCatalogState _catalog;
@@ -348,6 +380,9 @@ namespace ZSE.Game.Runtime
         public event Action HubTreatmentRequested;
         public event Action ToggleTimeOfDayRequested;
         public event Action<LoadoutSelection> LoadoutChanged;
+        public event Action<ActiveWeaponSlot, string> WeaponSelectRequested;
+        public event Action<string> ModAttachRequested;
+        public event Action<WeaponAttachmentFlags> ModDetachRequested;
         public event Action UiClickFeedbackRequested;
         public event Action<string, string> TraderBuyRequested;
         public event Action<string, string, int> TraderSellRequested;
@@ -494,6 +529,20 @@ namespace ZSE.Game.Runtime
             RenderFeedbackBanner(_coopFeedbackBanner, _coopFeedbackText, _coopFeedbackMessage, _coopFeedbackIsWarning);
         }
 
+        public void SetLoadoutModFeedback(string message, bool isWarning = false)
+        {
+            _loadoutModFeedbackMessage = message ?? string.Empty;
+            _loadoutModFeedbackIsWarning = isWarning;
+            bool show = !string.IsNullOrWhiteSpace(_loadoutModFeedbackMessage);
+            SetVisible(_loadoutModFeedbackBanner, show);
+            if (show)
+            {
+                RenderFeedbackBanner(_loadoutModFeedbackBanner, _loadoutModFeedbackText, _loadoutModFeedbackMessage, _loadoutModFeedbackIsWarning);
+            }
+        }
+
+        public string CurrentLoadoutModFeedback => _loadoutModFeedbackText != null ? _loadoutModFeedbackText.text : string.Empty;
+
         public void SetCoopLobbyState(CoopLobbyState lobbyState)
         {
             _coopLobbyState = lobbyState;
@@ -502,6 +551,20 @@ namespace ZSE.Game.Runtime
 
         public LoadoutSelection GetSelectedLoadout()
         {
+            ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            string meleeId = _session != null && _session.Profile != null
+                ? _session.Profile.SelectedMeleeWeaponId
+                : cfg.MeleeWeaponId;
+            string firearmId = _session != null && _session.Profile != null
+                ? _session.Profile.SelectedFirearmWeaponId
+                : cfg.FirearmWeaponId;
+            string ammoId = _session != null && _session.Profile != null
+                ? _session.Profile.SelectedAmmoItemId
+                : cfg.AmmoItemId;
+            WeaponAttachmentFlags attachments = _session != null && _session.Profile != null
+                ? _session.Profile.EquippedFirearmAttachments
+                : WeaponAttachmentFlags.None;
+
             return new LoadoutSelection(
                 _takeMelee,
                 _takeFirearm,
@@ -510,7 +573,11 @@ namespace ZSE.Game.Runtime
                 _bandageCount,
                 _medkitCount,
                 _foodCount,
-                _waterCount);
+                _waterCount,
+                meleeId,
+                firearmId,
+                ammoId,
+                attachments);
         }
 
         private int _batchDepth;
@@ -832,6 +899,24 @@ namespace ZSE.Game.Runtime
             _loadoutIconFirearm = Root.Q("loadout-icon-firearm");
             _loadoutIconAmmo = Root.Q("loadout-icon-ammo");
             _loadoutIconAntidote = Root.Q("loadout-icon-antidote");
+            _loadoutModFeedbackBanner = Root.Q("loadout-mod-feedback-banner");
+            _loadoutModFeedbackText = Root.Q<Label>("loadout-mod-feedback-text");
+            _loadoutMeleeTitle = Root.Q<Label>("loadout-melee-title");
+            _loadoutMeleeSub = Root.Q<Label>("loadout-melee-sub");
+            _loadoutMeleeChoices = Root.Q("loadout-melee-choices");
+            _loadoutFirearmTitle = Root.Q<Label>("loadout-firearm-title");
+            _loadoutFirearmSub = Root.Q<Label>("loadout-firearm-sub");
+            _loadoutFirearmChoices = Root.Q("loadout-firearm-choices");
+            _loadoutAmmoTitle = Root.Q<Label>("loadout-ammo-title");
+            _loadoutModdingPanel = Root.Q("loadout-modding-panel");
+            _loadoutModHeaderTitle = Root.Q<Label>("loadout-mod-header-title");
+            _loadoutModBadgesPill = Root.Q<Label>("loadout-mod-badges-pill");
+            _loadoutStatDamage = Root.Q<Label>("loadout-stat-damage");
+            _loadoutStatMagazine = Root.Q<Label>("loadout-stat-magazine");
+            _loadoutStatReload = Root.Q<Label>("loadout-stat-reload");
+            _loadoutStatNoise = Root.Q<Label>("loadout-stat-noise");
+            _loadoutStatWeight = Root.Q<Label>("loadout-stat-weight");
+            _loadoutModSlotsGrid = Root.Q("loadout-mod-slots-grid");
             _toggleMeleeButton = Root.Q<Button>("toggle-melee-button");
             _toggleFirearmButton = Root.Q<Button>("toggle-firearm-button");
             _ammoAvailSub = Root.Q<Label>("ammo-avail-sub");
@@ -1171,16 +1256,19 @@ namespace ZSE.Game.Runtime
             ApplyTextureWithFallback(_traderPortraitTech, _traderPortraitTechFallback, traderTechPortrait);
             ApplyTextureWithFallback(_traderPortraitQuartermaster, _traderPortraitQuartermasterFallback, traderQuartermasterPortrait);
 
-            ApplyTexture(_loadoutIconMelee, iconCrowbarTexture);
-            ApplyTexture(_loadoutIconFirearm, iconPistolTexture);
-            ApplyTexture(_loadoutIconAmmo, iconAmmoTexture);
-            ApplyTexture(_loadoutIconAntidote, iconAntidoteTexture);
-            ApplyTexture(_slotMeleeIcon, iconCrowbarTexture);
-            ApplyTexture(_slotFirearmIcon, iconPistolTexture);
-            ApplyTexture(_bunkerVehicleIcon, iconVehiclePartsTexture != null ? iconVehiclePartsTexture : iconScrapTexture);
-            ApplyTexture(_moddingWeaponPreview, iconPistolTexture);
-            ApplyTexture(_crewStockFoodIcon, iconFoodTexture != null ? iconFoodTexture : iconScrapTexture);
-            ApplyTexture(_crewStockWaterIcon, iconWaterTexture != null ? iconWaterTexture : iconScrapTexture);
+            string defaultMeleeId = _session != null ? _session.Config.MeleeWeaponId : "melee_crowbar";
+            string defaultFirearmId = _session != null ? _session.Config.FirearmWeaponId : "gun_pistol_9mm";
+            string defaultAmmoId = _session != null ? _session.Config.AmmoItemId : "ammo_9mm";
+            ApplyTexture(_loadoutIconMelee, ResolveItemIcon(defaultMeleeId, ItemCategory.MeleeWeapon));
+            ApplyTexture(_loadoutIconFirearm, ResolveItemIcon(defaultFirearmId, ItemCategory.Firearm));
+            ApplyTexture(_loadoutIconAmmo, ResolveItemIcon(defaultAmmoId, ItemCategory.Ammo));
+            ApplyTexture(_loadoutIconAntidote, ResolveItemIcon("med_antidote", ItemCategory.Antidote));
+            ApplyTexture(_slotMeleeIcon, ResolveItemIcon(defaultMeleeId, ItemCategory.MeleeWeapon));
+            ApplyTexture(_slotFirearmIcon, ResolveItemIcon(defaultFirearmId, ItemCategory.Firearm));
+            ApplyTexture(_bunkerVehicleIcon, ResolveItemIcon("loot_vehicle_parts", ItemCategory.Loot));
+            ApplyTexture(_moddingWeaponPreview, ResolveItemIcon(defaultFirearmId, ItemCategory.Firearm));
+            ApplyTexture(_crewStockFoodIcon, ResolveItemIcon("loot_canned_food", ItemCategory.Consumable));
+            ApplyTexture(_crewStockWaterIcon, ResolveItemIcon("loot_water_bottle", ItemCategory.Consumable));
         }
 
         private void HandleCreateProfile()
@@ -1388,8 +1476,11 @@ namespace ZSE.Game.Runtime
         private void HandleAmmoPlus()
         {
             EmitClickFeedback();
+            string activeAmmoId = _session != null && _session.Profile != null
+                ? _session.Profile.SelectedAmmoItemId
+                : "ammo_9mm";
             int maxAmmo = _session != null
-                ? Math.Min(_session.Config.MaxAmmoPerRaid, _session.Profile.Stash.GetCount(_session.Config.AmmoItemId))
+                ? Math.Min(_session.Config.MaxAmmoPerRaid, _session.Profile.Stash.GetCount(activeAmmoId))
                 : 48;
             _ammoCount = Math.Min(maxAmmo, _ammoCount + AmmoStep);
             Render();
@@ -1419,12 +1510,15 @@ namespace ZSE.Game.Runtime
 
             InventoryContainer stash = _session.Profile.Stash;
             ItemsAndLoadoutsConfig cfg = _session.Config;
+            string meleeId = _session.Profile.SelectedMeleeWeaponId;
+            string firearmId = _session.Profile.SelectedFirearmWeaponId;
+            string ammoId = _session.Profile.SelectedAmmoItemId;
 
-            if (stash.GetCount(cfg.MeleeWeaponId) <= 0) _takeMelee = false;
-            if (stash.GetCount(cfg.FirearmWeaponId) <= 0) _takeFirearm = false;
+            if (stash.GetCount(meleeId) <= 0) _takeMelee = false;
+            if (stash.GetCount(firearmId) <= 0) _takeFirearm = false;
             if (stash.GetCount(cfg.AntidoteItemId) <= 0) _secureAntidote = false;
 
-            int maxAmmo = Math.Min(cfg.MaxAmmoPerRaid, stash.GetCount(cfg.AmmoItemId));
+            int maxAmmo = Math.Min(cfg.MaxAmmoPerRaid, stash.GetCount(ammoId));
             _ammoCount = Math.Clamp(_ammoCount, 0, maxAmmo);
             _bandageCount = Math.Clamp(_bandageCount, 0, stash.GetCount(cfg.BandageItemId));
             _medkitCount = Math.Clamp(_medkitCount, 0, stash.GetCount(cfg.MedkitItemId));

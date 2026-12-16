@@ -30,6 +30,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private Texture2D _iconVehicleParts;
         [SerializeField] private Texture2D _iconMedSupplies;
 
+        private readonly ItemIconLookup _iconLookup = new ItemIconLookup();
         private PanelRenderer _panelRenderer;
         private int _lastReloadVersion = -1;
 
@@ -799,28 +800,24 @@ namespace ZSE.Game.Runtime
 
         private Texture2D ResolveIcon(string itemId, ItemCategory cat)
         {
-            if (string.Equals(itemId, "melee_crowbar", StringComparison.Ordinal)) return _iconCrowbar;
-            if (string.Equals(itemId, "gun_pistol_9mm", StringComparison.Ordinal)) return _iconPistol;
-            if (string.Equals(itemId, "ammo_9mm", StringComparison.Ordinal)) return _iconAmmo;
-            if (string.Equals(itemId, "med_antidote", StringComparison.Ordinal)) return _iconAntidote;
-            if (string.Equals(itemId, "med_bandage", StringComparison.Ordinal)) return _iconBandage != null ? _iconBandage : _iconMedkit;
-            if (string.Equals(itemId, "loot_med_kit", StringComparison.Ordinal)) return _iconMedkit;
-            if (string.Equals(itemId, "loot_canned_food", StringComparison.Ordinal)) return _iconFood != null ? _iconFood : _iconScrap;
-            if (string.Equals(itemId, "loot_water_bottle", StringComparison.Ordinal)) return _iconWater != null ? _iconWater : _iconScrap;
-            if (string.Equals(itemId, "loot_vehicle_parts", StringComparison.Ordinal)) return _iconVehicleParts != null ? _iconVehicleParts : _iconScrap;
-            if (string.Equals(itemId, "loot_med_supplies", StringComparison.Ordinal)) return _iconMedSupplies != null ? _iconMedSupplies : _iconMedkit;
-            if (string.Equals(itemId, "loot_scrap_metal", StringComparison.Ordinal)) return _iconScrap;
-            if (string.Equals(itemId, "loot_electronics", StringComparison.Ordinal)) return _iconScrap;
-
-            return cat switch
+            Texture2D serialized = itemId switch
             {
-                ItemCategory.MeleeWeapon => _iconCrowbar,
-                ItemCategory.Firearm => _iconPistol,
-                ItemCategory.Ammo => _iconAmmo,
-                ItemCategory.Antidote => _iconAntidote,
-                ItemCategory.Medical => _iconMedkit,
-                _ => _iconScrap
+                "melee_crowbar" => _iconCrowbar,
+                "gun_pistol_9mm" => _iconPistol,
+                "ammo_9mm" => _iconAmmo,
+                "med_antidote" => _iconAntidote,
+                "med_bandage" => _iconBandage,
+                "loot_med_kit" => _iconMedkit,
+                "loot_canned_food" => _iconFood,
+                "loot_water_bottle" => _iconWater,
+                "loot_vehicle_parts" => _iconVehicleParts,
+                "loot_med_supplies" => _iconMedSupplies,
+                "loot_scrap_metal" => _iconScrap,
+                "loot_electronics" => _iconScrap,
+                _ => null
             };
+
+            return _iconLookup.Resolve(itemId, cat, serialized);
         }
 
         private static string GetTileCategoryClass(ItemCategory cat)
@@ -842,6 +839,7 @@ namespace ZSE.Game.Runtime
                 ItemCategory.MeleeWeapon => "NAHKAMPFWAFFE",
                 ItemCategory.Firearm => "SCHUSSWAFFE",
                 ItemCategory.Ammo => "MUNITION",
+                ItemCategory.WeaponAttachment => "WAFFEN-MOD",
                 ItemCategory.Antidote => "GEGENMITTEL",
                 ItemCategory.Medical => "MEDIZIN",
                 ItemCategory.Consumable => "PROVIANT",

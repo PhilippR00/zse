@@ -71,7 +71,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 | **BUG-026** | P2 | Props / Fahrzeuge | Abgestelltes Auto (`Prop_AbandonedCar`) hat eine abstehende „offene“ Tür vor massiver Karosserie (+ Haus-Rolladen-Textur auf Autoscheiben) | `behoben` | `Pass-2 (#4)` | `2026-12-16_12` → `Pass2_Verify/07` |
 | **BUG-027** | P1 | Map-Realismus / Parzellen | Vorgartenmauer/-zaun verläuft durchgehend direkt vor integriertem Garagentor; keine gepflasterte Garageneinfahrt zur Straße | `behoben` | `6ffb0ed` | `2026-12-16_13` → `Pass2_Verify/01` |
 | **BUG-028** | P0 | Gebäude / Gameplay-Blocker | Loot-Kiste spawnt mitten vor Innentür und blockiert den Durchgang komplett (harte Doorway-Clearance-Sperrzone nötig) | `behoben` | `b2db7d4` + `6ffb0ed` | `2026-12-16_14` → `Pass2_Verify/11` |
-| **BUG-029** | P1 | Gegner / NavMesh / Innenräume | Zombie spawnt bzw. steht oben auf einem Bett (`Prop_DoubleBed_V3`) und sitzt dort ohne Weg zum Boden fest | `offen` | — | `2026-12-16_15` |
+| **BUG-029** | P1 | Gegner / NavMesh / Innenräume | Zombie spawnt bzw. steht oben auf einem Bett (`Prop_DoubleBed_V3`) und sitzt dort ohne Weg zum Boden fest | `fix implementiert (M4.3-Verifikation ausstehend)` | — | `2026-12-16_15` |
 
 ---
 
@@ -330,16 +330,16 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-029 · Zombie spawnt/steht auf Bett und kann sich nicht herunterbewegen
-- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Status:** `fix implementiert (M4.3-Verifikation nach Map-Rebuild ausstehend)` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
 - **Screenshot:** `Docs/Bugs/Screenshots/2026-12-16_15_zombie-steckt-auf-bett-fest.jpg`
 - **Beobachtung:** Ein Walker-Zombie steht in einem Schlafzimmer direkt oben auf dem Doppelbett (`Prop_DoubleBed_V3`, am Kopfende/Kissen) und ist dort gefangen — er kann sich vom Bett nicht mehr auf den Zimmerboden herunterbewegen.
-- **Vermutete Ursache:**
-  1. Flache Innenraum-Möbel (`Prop_DoubleBed_V3`, `Prop_Bed_V3`, Tische, Schreibtische, Theken, Sofas, Kisten) haben begehbare horizontale Collider-Oberflächen ohne `NavMeshModifier` (`Not Walkable`), sodass beim `NavMeshSurface`-Bake isolierte NavMesh-Inseln oben auf dem Möbelstück entstehen.
-  2. Beim dynamischen Gegner-Spawn in Räumen (`BuildingEnemySpawnZone` / `DynamicSpawnZonePlanner` / `NavMesh.SamplePosition`) landet der Spawn-Punkt auf so einer isolierten Möbel-NavMesh-Insel ohne Verbindung zum Zimmerboden.
-- **Soll-Zustand / Fix-Ansatz:**
-  1. **Möbel als `Not Walkable` im NavMesh:** Alle soliden Innenraum-Möbel (Betten, Tische, Theken, Regale, Sofas, Schränke, Loot-Kisten) beim Map-Compile systematisch mit `NavMeshModifier` (`overrideArea = true`, `area = Not Walkable`) versehen, damit Zombies sauber um Möbel herum navigieren und niemals begehbare NavMesh-Inseln *auf* Möbeln gebacken werden.
-  2. **Spawn-Validierung in Räumen:** `BuildingEnemySpawnZone` / Gegner-Spawner prüft, dass die gesampelte NavMesh-Position auf Raum-Bodenhöhe liegt (`|hit.y - roomFloorY| <= 0,25 m`), nicht in einem Möbel-Footprint steckt und per `NavMesh.CalculatePath` mit dem Raumzentrum / der Tür verbunden ist.
-  3. **Audit-Absicherung:** Regressions-Check ergänzen (keine begehbaren NavMesh-Inseln auf Innenraum-Möbeln / alle Raum-Spawn-Kandidaten erreichen den Boden).
+- **Identifizierte Ursache:**
+  1. Flache Innenraum-Möbel (`Prop_DoubleBed_V3`, `Prop_Bed_V3`, Tische, Schreibtische, Theken, Sofas, Kisten) hatten begehbare horizontale Collider-Oberflächen ohne `NavMeshModifier` (`Not Walkable`), sodass beim `NavMeshSurface`-Bake isolierte NavMesh-Inseln oben auf dem Möbelstück entstanden.
+  2. Beim dynamischen Gegner-Spawn in Räumen (`BuildingEnemySpawnZone`) fehlten Bodenhöhen-Validierung (`|hit.y - roomFloorY| <= 0,25 m`), Möbel-Collider-Ausschluss und Pfadprüfung (`NavMeshPathStatus.PathComplete`).
+- **Umgesetzter Fix (M4.3 Part B — vor Map-Rebuild & Verifikation):**
+  1. **`Tools/UnityBuilders/WorldCompilerEditor.cs`:** `MarkNotWalkableNavMeshModifier` setzt systematisch `NavMeshModifier` (`overrideArea = true`, `area = Not Walkable [1]`, `applyToChildren = true`) auf **alle** soliden Innenraum-Möbel (`PopulateSafeGenericInteriorProps` + `PopulatePharmacyInteriorProps`) sowie alle `Loot_*`-Kisten (`SpawnLootCrateFromAnchor`); `BakeLargeMapNavMesh` ruft vor `BuildNavMesh()` `Physics.SyncTransforms()` auf. Türen, Treppen und Bodenplatten bleiben unangetastet.
+  2. **`Assets/_Project/Scripts/Game.Runtime/BuildingEnemySpawnZone.cs`:** `TryValidateSpawnCandidate` + `RespawnForNewRaid` härten das dynamische Raum-Sampling (0-GC): Prüfung auf `|navHit.position.y - roomFloorY| <= 0,25 m`, horizontaler Möbel-Ausschluss via `Physics.OverlapCapsuleNonAlloc` + gecachten `InteriorProps`/`InteriorLoot`-Bounds und Pfadprüfung (`NavMesh.CalculatePath == PathComplete`) zum Raum-Anker (inkl. deterministischem Floor-Fallback nach Jitter).
+  3. **Automatisierte Absicherung:** Neuer EditMode-Audit **Check M** in `MapRealismAuditTests.cs` (prüft `NavMeshModifier: Not Walkable` auf allen Möbeln/Kisten sowie **0** begehbare NavMesh-Inseln auf Möbel-Oberflächen auf `Map01` & `Map02`) + neuer PlayMode-Test `Milestone43Bug029SpawnNavMeshPlayModeTests.cs` (synthetische erhöhte Bett-Insel-Ablehnung + 10/10 Gebäude auf `Map01` & `Map02`).
 
 ---
 

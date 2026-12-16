@@ -469,6 +469,12 @@ namespace ZSE.Game.Runtime
                     _craftingMaterialsSummary.Add(tile);
                 }
             }
+
+            if (_moddingWeaponPreview != null)
+            {
+                string firearmId = profile != null ? profile.SelectedFirearmWeaponId : iCfg.FirearmWeaponId;
+                ApplyTexture(_moddingWeaponPreview, ResolveItemIcon(firearmId, ItemCategory.Firearm));
+            }
         }
 
         private static void AddRequirementChip(VisualElement parent, string text, bool isMet)

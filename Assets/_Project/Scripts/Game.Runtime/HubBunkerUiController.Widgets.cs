@@ -11,28 +11,35 @@ namespace ZSE.Game.Runtime
     {
         private Texture2D ResolveItemIcon(string itemId, ItemCategory category)
         {
-            if (string.Equals(itemId, "melee_crowbar", StringComparison.Ordinal)) return iconCrowbarTexture;
-            if (string.Equals(itemId, "gun_pistol_9mm", StringComparison.Ordinal)) return iconPistolTexture;
-            if (string.Equals(itemId, "ammo_9mm", StringComparison.Ordinal)) return iconAmmoTexture;
-            if (string.Equals(itemId, "med_antidote", StringComparison.Ordinal)) return iconAntidoteTexture;
-            if (string.Equals(itemId, "med_bandage", StringComparison.Ordinal)) return iconBandageTexture != null ? iconBandageTexture : iconMedkitTexture;
-            if (string.Equals(itemId, "loot_med_kit", StringComparison.Ordinal)) return iconMedkitTexture;
-            if (string.Equals(itemId, "loot_canned_food", StringComparison.Ordinal)) return iconFoodTexture != null ? iconFoodTexture : iconScrapTexture;
-            if (string.Equals(itemId, "loot_water_bottle", StringComparison.Ordinal)) return iconWaterTexture != null ? iconWaterTexture : iconScrapTexture;
-            if (string.Equals(itemId, "loot_vehicle_parts", StringComparison.Ordinal)) return iconVehiclePartsTexture != null ? iconVehiclePartsTexture : iconScrapTexture;
-            if (string.Equals(itemId, "loot_med_supplies", StringComparison.Ordinal)) return iconMedSuppliesTexture != null ? iconMedSuppliesTexture : iconMedkitTexture;
-            if (string.Equals(itemId, "loot_scrap_metal", StringComparison.Ordinal)) return iconScrapTexture;
-
-            return category switch
+            Texture2D serialized = itemId switch
             {
-                ItemCategory.MeleeWeapon => iconCrowbarTexture,
-                ItemCategory.Firearm => iconPistolTexture,
-                ItemCategory.Ammo => iconAmmoTexture,
-                ItemCategory.Antidote => iconAntidoteTexture,
-                ItemCategory.Medical => iconMedkitTexture,
-                ItemCategory.Consumable => iconFoodTexture != null ? iconFoodTexture : iconScrapTexture,
-                _ => iconScrapTexture
+                "melee_crowbar" => iconCrowbarTexture,
+                "melee_combat_knife" => iconCombatKnifeTexture,
+                "melee_fire_axe" => iconFireAxeTexture,
+                "gun_pistol_9mm" => iconPistolTexture,
+                "gun_smg_9mm" => iconSmg9mmTexture,
+                "gun_shotgun_12g" => iconShotgun12gTexture,
+                "gun_carbine_556" => iconCarbine556Texture,
+                "ammo_9mm" => iconAmmoTexture,
+                "ammo_12g" => iconAmmo12gTexture,
+                "ammo_556" => iconAmmo556Texture,
+                "mod_suppressor" => iconModSuppressorTexture,
+                "mod_red_dot" => iconModRedDotTexture,
+                "mod_extended_mag" => iconModExtMagTexture,
+                "mod_tactical_light" => iconModTacLightTexture,
+                "med_antidote" => iconAntidoteTexture,
+                "med_bandage" => iconBandageTexture,
+                "loot_med_kit" => iconMedkitTexture,
+                "loot_canned_food" => iconFoodTexture,
+                "loot_water_bottle" => iconWaterTexture,
+                "loot_vehicle_parts" => iconVehiclePartsTexture,
+                "loot_med_supplies" => iconMedSuppliesTexture,
+                "loot_scrap_metal" => iconScrapTexture,
+                "loot_electronics" => iconScrapTexture,
+                _ => null
             };
+
+            return _iconLookup.Resolve(itemId, category, serialized);
         }
 
         private static bool IsMedicalItem(string itemId, ItemCategory category)
@@ -49,7 +56,9 @@ namespace ZSE.Game.Runtime
             return filter switch
             {
                 StashFilterCategory.All => true,
-                StashFilterCategory.Weapons => category == ItemCategory.MeleeWeapon || category == ItemCategory.Firearm,
+                StashFilterCategory.Weapons => category == ItemCategory.MeleeWeapon
+                    || category == ItemCategory.Firearm
+                    || category == ItemCategory.WeaponAttachment,
                 StashFilterCategory.Ammo => category == ItemCategory.Ammo,
                 StashFilterCategory.Meds => isMed,
                 StashFilterCategory.Loot => (category == ItemCategory.Loot || category == ItemCategory.Consumable) && !isMed,
@@ -64,6 +73,7 @@ namespace ZSE.Game.Runtime
                 ItemCategory.MeleeWeapon => quantity * 3,
                 ItemCategory.Firearm => quantity * 2,
                 ItemCategory.Ammo => Math.Max(1, (quantity + 23) / 24),
+                ItemCategory.WeaponAttachment => quantity,
                 ItemCategory.Antidote => quantity,
                 _ => Math.Max(1, quantity)
             };
@@ -80,6 +90,7 @@ namespace ZSE.Game.Runtime
             {
                 ItemCategory.MeleeWeapon => "stash-cat-weapon",
                 ItemCategory.Firearm => "stash-cat-weapon",
+                ItemCategory.WeaponAttachment => "stash-cat-weapon",
                 ItemCategory.Ammo => "stash-cat-ammo",
                 _ => "stash-cat-loot"
             };
@@ -96,6 +107,7 @@ namespace ZSE.Game.Runtime
             {
                 ItemCategory.MeleeWeapon => "Nahkampf",
                 ItemCategory.Firearm => "Schusswaffe",
+                ItemCategory.WeaponAttachment => "Waffen-Mod",
                 ItemCategory.Ammo => "Munition",
                 ItemCategory.Antidote => "Medizin / Antivirus",
                 ItemCategory.Medical => "Feldmedizin",
@@ -109,7 +121,8 @@ namespace ZSE.Game.Runtime
             return category switch
             {
                 ItemCategory.MeleeWeapon => "NAH",
-                ItemCategory.Firearm => "9MM",
+                ItemCategory.Firearm => "WAF",
+                ItemCategory.WeaponAttachment => "MOD",
                 ItemCategory.Ammo => "MUN",
                 ItemCategory.Antidote => "MED",
                 _ => "LOOT"

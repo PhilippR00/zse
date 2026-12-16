@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Unity.AI.Navigation;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
@@ -21,10 +22,17 @@ namespace ZSE.Game.Runtime
     /// <summary>
     /// Host-authoritative dynamic room-based enemy spawner for walkable buildings.
     /// Rolls unpredictable enemy counts, archetypes, and room positions on every raid start
-    /// via pure-C# <see cref="DynamicSpawnZonePlanner"/>.
+    /// via pure-C# <see cref="DynamicSpawnZonePlanner"/>, while enforcing BUG-029 floor-height,
+    /// solid-furniture clearance, and connected-NavMesh path validation (0-GC).
     /// </summary>
     public sealed class BuildingEnemySpawnZone : MonoBehaviour
     {
+        private const float MaxFloorHeightDeltaMeters = 0.25f;
+        private const float NavMeshSampleRadiusMeters = 0.90f;
+        private const float MaxHorizontalSnapMeters = 0.85f;
+        private const float FurnitureCapsuleRadiusMeters = 0.32f;
+        private const float FurnitureBoundsPaddingMeters = 0.22f;
+
         [SerializeField] private string _buildingId = "building_linden_apotheke";
         [SerializeField] private int _buildingMinEnemies = 1;
         [SerializeField] private int _buildingMaxEnemies = 4;
@@ -34,6 +42,21 @@ namespace ZSE.Game.Runtime
         [SerializeField] private List<SerializedRoomSpawnZone> _zones = new List<SerializedRoomSpawnZone>();
 
         private readonly List<ZombieEnemyController> _spawned = new List<ZombieEnemyController>();
+        private readonly Collider[] _overlapBuffer = new Collider[16];
+        private readonly List<Collider> _furnitureColliderCache = new List<Collider>(64);
+        private readonly List<RoomSpawnZoneSpec> _filteredSimZonesBuffer = new List<RoomSpawnZoneSpec>(16);
+        private readonly List<string> _validZoneIdsBuffer = new List<string>(16);
+        private readonly List<float> _validZoneFloorYBuffer = new List<float>(16);
+        private readonly List<Vector3> _validZoneAnchorBuffer = new List<Vector3>(16);
+        private readonly List<List<Vector3>> _validZoneCandidatesPool = new List<List<Vector3>>(16);
+        private readonly List<Vector3> _usedSpawnPointsBuffer = new List<Vector3>(16);
+
+        private NavMeshPath _reusablePath;
+        private Transform _structureRoot;
+        private Transform _interiorPropsRoot;
+        private Transform _interiorLootRoot;
+        private bool _hierarchyRootsCached;
+        private int _notWalkableAreaIndex = -1;
         private int _lastUsedSeed;
         private bool _hasSpawnedOnce;
         private bool _isStreamingActive = true;
@@ -44,6 +67,7 @@ namespace ZSE.Game.Runtime
         public bool IsStreamingActive => _isStreamingActive;
         public Vector3 ZoneCenterWorld => transform.position;
         public IReadOnlyList<ZombieEnemyController> SpawnedEnemies => _spawned;
+        public IReadOnlyList<SerializedRoomSpawnZone> Zones => _zones;
 
         public bool IsAuthority
         {
@@ -62,11 +86,18 @@ namespace ZSE.Game.Runtime
             }
 
             ClearSpawned();
+            RefreshHierarchyAndFurnitureCache();
 
             int seed = explicitSeed ?? unchecked(Environment.TickCount * 397 ^ Guid.NewGuid().GetHashCode());
             _lastUsedSeed = seed;
 
-            var simZones = new List<RoomSpawnZoneSpec>(_zones.Count);
+            _filteredSimZonesBuffer.Clear();
+            _validZoneIdsBuffer.Clear();
+            _validZoneFloorYBuffer.Clear();
+            _validZoneAnchorBuffer.Clear();
+            _usedSpawnPointsBuffer.Clear();
+
+            int activeZoneCount = 0;
             for (int i = 0; i < _zones.Count; i++)
             {
                 SerializedRoomSpawnZone sz = _zones[i];
@@ -75,23 +106,53 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
-                var pts = new List<SimVector3>(sz.CandidateWorldPositions.Count);
-                for (int p = 0; p < sz.CandidateWorldPositions.Count; p++)
+                float roomFloorY = ResolveZoneFloorY(sz.CandidateWorldPositions);
+                if (!TryResolveZoneWalkableAnchor(sz.CandidateWorldPositions, roomFloorY, out Vector3 roomAnchor))
                 {
-                    Vector3 v = sz.CandidateWorldPositions[p];
-                    pts.Add(new SimVector3(v.x, v.y, v.z));
+                    continue;
                 }
 
-                simZones.Add(new RoomSpawnZoneSpec(
+                List<Vector3> validFloorPoints = RentZoneCandidatesList(activeZoneCount);
+                validFloorPoints.Clear();
+                var simPts = new List<SimVector3>(sz.CandidateWorldPositions.Count);
+
+                for (int p = 0; p < sz.CandidateWorldPositions.Count; p++)
+                {
+                    Vector3 rawPos = sz.CandidateWorldPositions[p];
+                    if (TryValidateSpawnCandidate(rawPos, roomFloorY, roomAnchor, requirePathToAnchor: true, out Vector3 cleanPos))
+                    {
+                        validFloorPoints.Add(cleanPos);
+                        simPts.Add(new SimVector3(cleanPos.x, cleanPos.y, cleanPos.z));
+                    }
+                }
+
+                if (simPts.Count == 0)
+                {
+                    continue;
+                }
+
+                _validZoneIdsBuffer.Add(sz.ZoneId ?? string.Empty);
+                _validZoneFloorYBuffer.Add(roomFloorY);
+                _validZoneAnchorBuffer.Add(roomAnchor);
+                activeZoneCount++;
+
+                _filteredSimZonesBuffer.Add(new RoomSpawnZoneSpec(
                     sz.ZoneId,
                     sz.MinCount,
                     sz.MaxCount,
                     sz.WalkerWeight,
                     sz.RunnerWeight,
-                    pts));
+                    simPts));
             }
 
-            var spec = new BuildingSpawnSpec(_buildingMinEnemies, _buildingMaxEnemies, simZones, 0.35f);
+            if (_filteredSimZonesBuffer.Count == 0)
+            {
+                _hasSpawnedOnce = true;
+                _isStreamingActive = true;
+                return 0;
+            }
+
+            var spec = new BuildingSpawnSpec(_buildingMinEnemies, _buildingMaxEnemies, _filteredSimZonesBuffer, 0.35f);
             List<PlannedEnemySpawn> planned = DynamicSpawnZonePlanner.PlanSpawns(spec, seed);
 
             Transform container = GetOrCreateSpawnContainer();
@@ -104,11 +165,27 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
-                Vector3 targetPos = new Vector3(plan.Position.X, plan.Position.Y, plan.Position.Z);
-                if (NavMesh.SamplePosition(targetPos, out NavMeshHit hit, 1.8f, NavMesh.AllAreas))
+                int zoneIdx = FindValidatedZoneIndex(plan.ZoneId);
+                if (zoneIdx < 0)
                 {
-                    targetPos = hit.position;
+                    continue;
                 }
+
+                Vector3 desiredPos = new Vector3(plan.Position.X, plan.Position.Y, plan.Position.Z);
+                float roomFloorY = _validZoneFloorYBuffer[zoneIdx];
+                Vector3 roomAnchor = _validZoneAnchorBuffer[zoneIdx];
+                List<Vector3> fallbackPool = _validZoneCandidatesPool[zoneIdx];
+
+                Vector3 targetPos;
+                if (!TryValidateSpawnCandidate(desiredPos, roomFloorY, roomAnchor, requirePathToAnchor: true, out targetPos))
+                {
+                    if (!TryPickUnusedFallbackCandidate(fallbackPool, seed + i, out targetPos))
+                    {
+                        continue;
+                    }
+                }
+
+                _usedSpawnPointsBuffer.Add(targetPos);
 
                 GameObject instance = Instantiate(prefab, targetPos, Quaternion.Euler(0f, plan.YawDegrees, 0f), container);
                 instance.name = $"{_buildingId}_Dyn{plan.Archetype}_{i + 1:00}";
@@ -126,6 +203,313 @@ namespace ZSE.Game.Runtime
             _hasSpawnedOnce = true;
             _isStreamingActive = true;
             return _spawned.Count;
+        }
+
+        /// <summary>
+        /// Validates a room spawn candidate against NavMesh floor elevation, solid interior furniture
+        /// colliders (0-GC OverlapCapsuleNonAlloc + cached furniture bounds), and complete NavMesh path
+        /// connectivity to the room anchor (BUG-029).
+        /// </summary>
+        public bool TryValidateSpawnCandidate(
+            Vector3 candidateWorldPos,
+            float roomFloorY,
+            Vector3 roomAnchorWorldPos,
+            bool requirePathToAnchor,
+            out Vector3 validatedWorldPos)
+        {
+            validatedWorldPos = candidateWorldPos;
+            RefreshHierarchyAndFurnitureCache();
+
+            if (!NavMesh.SamplePosition(candidateWorldPos, out NavMeshHit navHit, NavMeshSampleRadiusMeters, NavMesh.AllAreas))
+            {
+                return false;
+            }
+
+            float dx = navHit.position.x - candidateWorldPos.x;
+            float dz = navHit.position.z - candidateWorldPos.z;
+            if ((dx * dx) + (dz * dz) > (MaxHorizontalSnapMeters * MaxHorizontalSnapMeters))
+            {
+                return false;
+            }
+
+            // BUG-029: Reject elevated NavMesh points on beds, tables, desks, counters, or crates.
+            if (Mathf.Abs(navHit.position.y - roomFloorY) > MaxFloorHeightDeltaMeters)
+            {
+                return false;
+            }
+
+            if (OverlapsInteriorFurniture(navHit.position, roomFloorY))
+            {
+                return false;
+            }
+
+            if (requirePathToAnchor)
+            {
+                _reusablePath ??= new NavMeshPath();
+                if (!NavMesh.CalculatePath(navHit.position, roomAnchorWorldPos, NavMesh.AllAreas, _reusablePath) ||
+                    _reusablePath.status != NavMeshPathStatus.PathComplete)
+                {
+                    return false;
+                }
+            }
+
+            validatedWorldPos = navHit.position;
+            return true;
+        }
+
+        private bool OverlapsInteriorFurniture(Vector3 floorNavPos, float roomFloorY)
+        {
+            // 1. Cached InteriorProps & InteriorLoot collider horizontal bounds check (0 GC)
+            for (int i = 0; i < _furnitureColliderCache.Count; i++)
+            {
+                Collider fc = _furnitureColliderCache[i];
+                if (fc == null || !fc.enabled || !fc.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                Bounds b = fc.bounds;
+                if (b.max.y < roomFloorY - 0.10f || b.min.y > roomFloorY + 1.85f)
+                {
+                    continue;
+                }
+
+                if (floorNavPos.x >= b.min.x - FurnitureBoundsPaddingMeters &&
+                    floorNavPos.x <= b.max.x + FurnitureBoundsPaddingMeters &&
+                    floorNavPos.z >= b.min.z - FurnitureBoundsPaddingMeters &&
+                    floorNavPos.z <= b.max.z + FurnitureBoundsPaddingMeters)
+                {
+                    return true;
+                }
+            }
+
+            // 2. NonAlloc Physics capsule check above floor slab (catches any runtime/unparented solid furniture)
+            Vector3 capsuleBottom = floorNavPos + Vector3.up * (FurnitureCapsuleRadiusMeters + 0.12f);
+            Vector3 capsuleTop = floorNavPos + Vector3.up * 1.65f;
+            int hitCount = Physics.OverlapCapsuleNonAlloc(
+                capsuleBottom,
+                capsuleTop,
+                FurnitureCapsuleRadiusMeters,
+                _overlapBuffer,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider hitCol = _overlapBuffer[i];
+                if (IsSolidObstacleForSpawn(hitCol))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool IsSolidObstacleForSpawn(Collider col)
+        {
+            if (col == null || col.isTrigger || col is TerrainCollider)
+            {
+                return false;
+            }
+
+            if (_structureRoot != null && col.transform.IsChildOf(_structureRoot))
+            {
+                return false;
+            }
+
+            if (col.GetComponentInParent<ZombieEnemyController>() != null ||
+                col.GetComponentInParent<RaiderEnemyController>() != null ||
+                col.GetComponentInParent<ThirdPersonCapsuleController>() != null)
+            {
+                return false;
+            }
+
+            if ((_interiorPropsRoot != null && col.transform.IsChildOf(_interiorPropsRoot)) ||
+                (_interiorLootRoot != null && col.transform.IsChildOf(_interiorLootRoot)))
+            {
+                return true;
+            }
+
+            NavMeshModifier mod = col.GetComponentInParent<NavMeshModifier>();
+            if (mod != null && mod.overrideArea && mod.area == _notWalkableAreaIndex)
+            {
+                return true;
+            }
+
+            string goName = col.gameObject.name;
+            if (goName.StartsWith("Floor_", StringComparison.Ordinal) ||
+                goName.StartsWith("Ceiling_", StringComparison.Ordinal) ||
+                goName.StartsWith("ExtWall_", StringComparison.Ordinal) ||
+                goName.StartsWith("IntWall_", StringComparison.Ordinal) ||
+                goName.StartsWith("Roof", StringComparison.Ordinal) ||
+                goName.StartsWith("PoiRoof_", StringComparison.Ordinal) ||
+                goName.StartsWith("Door", StringComparison.Ordinal) ||
+                goName.StartsWith("Stair", StringComparison.Ordinal) ||
+                goName.StartsWith("SolidUnderStair", StringComparison.Ordinal) ||
+                goName.StartsWith("Landmark_", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private void RefreshHierarchyAndFurnitureCache()
+        {
+            if (_notWalkableAreaIndex < 0)
+            {
+                int area = NavMesh.GetAreaFromName("Not Walkable");
+                _notWalkableAreaIndex = area >= 0 ? area : 1;
+            }
+
+            if (!_hierarchyRootsCached)
+            {
+                _structureRoot = transform.Find("Structure");
+                _interiorPropsRoot = transform.Find("InteriorProps");
+                _interiorLootRoot = transform.Find("InteriorLoot");
+                _hierarchyRootsCached = true;
+            }
+
+            _furnitureColliderCache.Clear();
+            if (_interiorPropsRoot != null)
+            {
+                _interiorPropsRoot.GetComponentsInChildren(false, _furnitureColliderCache);
+            }
+
+            if (_interiorLootRoot != null)
+            {
+                var lootCols = new List<Collider>(16);
+                _interiorLootRoot.GetComponentsInChildren(false, lootCols);
+                for (int i = 0; i < lootCols.Count; i++)
+                {
+                    _furnitureColliderCache.Add(lootCols[i]);
+                }
+            }
+        }
+
+        private static float ResolveZoneFloorY(List<Vector3> candidates)
+        {
+            float minY = candidates[0].y;
+            for (int i = 1; i < candidates.Count; i++)
+            {
+                if (candidates[i].y < minY)
+                {
+                    minY = candidates[i].y;
+                }
+            }
+
+            return minY - 0.05f;
+        }
+
+        private bool TryResolveZoneWalkableAnchor(List<Vector3> candidates, float roomFloorY, out Vector3 anchorWorldPos)
+        {
+            anchorWorldPos = Vector3.zero;
+            if (candidates.Count == 0)
+            {
+                return false;
+            }
+
+            float sumX = 0f;
+            float sumZ = 0f;
+            int floorLikeCount = 0;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (Mathf.Abs((candidates[i].y - 0.05f) - roomFloorY) <= MaxFloorHeightDeltaMeters)
+                {
+                    sumX += candidates[i].x;
+                    sumZ += candidates[i].z;
+                    floorLikeCount++;
+                }
+            }
+
+            if (floorLikeCount == 0)
+            {
+                return false;
+            }
+
+            float cx = sumX / floorLikeCount;
+            float cz = sumZ / floorLikeCount;
+
+            float bestDistSq = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                Vector3 cand = candidates[i];
+                if (!TryValidateSpawnCandidate(cand, roomFloorY, cand, requirePathToAnchor: false, out Vector3 validAnchor))
+                {
+                    continue;
+                }
+
+                float dx = validAnchor.x - cx;
+                float dz = validAnchor.z - cz;
+                float d2 = (dx * dx) + (dz * dz);
+                if (d2 < bestDistSq)
+                {
+                    bestDistSq = d2;
+                    anchorWorldPos = validAnchor;
+                    found = true;
+                }
+            }
+
+            return found;
+        }
+
+        private List<Vector3> RentZoneCandidatesList(int index)
+        {
+            while (_validZoneCandidatesPool.Count <= index)
+            {
+                _validZoneCandidatesPool.Add(new List<Vector3>(32));
+            }
+
+            return _validZoneCandidatesPool[index];
+        }
+
+        private int FindValidatedZoneIndex(string zoneId)
+        {
+            string target = zoneId ?? string.Empty;
+            for (int i = 0; i < _validZoneIdsBuffer.Count; i++)
+            {
+                if (string.Equals(_validZoneIdsBuffer[i], target, StringComparison.Ordinal))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private bool TryPickUnusedFallbackCandidate(List<Vector3> pool, int seedOffset, out Vector3 chosen)
+        {
+            chosen = Vector3.zero;
+            if (pool == null || pool.Count == 0)
+            {
+                return false;
+            }
+
+            int start = (seedOffset & int.MaxValue) % pool.Count;
+            for (int offset = 0; offset < pool.Count; offset++)
+            {
+                Vector3 cand = pool[(start + offset) % pool.Count];
+                bool alreadyUsed = false;
+                for (int u = 0; u < _usedSpawnPointsBuffer.Count; u++)
+                {
+                    if ((_usedSpawnPointsBuffer[u] - cand).sqrMagnitude < 0.09f)
+                    {
+                        alreadyUsed = true;
+                        break;
+                    }
+                }
+
+                if (!alreadyUsed)
+                {
+                    chosen = cand;
+                    return true;
+                }
+            }
+
+            chosen = pool[start];
+            return true;
         }
 
         public void SetStreamingActive(bool active, int? explicitSeed = null)

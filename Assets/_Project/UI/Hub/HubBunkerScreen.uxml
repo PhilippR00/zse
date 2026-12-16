@@ -379,83 +379,127 @@
                             <ui:Button name="hub-treat-button" text="BEHANDELN (200 CR)" class="danger-button" />
                         </ui:VisualElement>
 
-                        <!-- Functional Loadout Controls -->
-                        <ui:VisualElement class="loadout-controls-stack">
-                            <ui:VisualElement class="loadout-control-row">
-                                <ui:VisualElement name="loadout-icon-melee" class="control-item-icon" />
-                                <ui:VisualElement class="control-label-stack">
-                                    <ui:Label text="Brechstange" class="control-title" />
-                                    <ui:Label text="Nahkampf · Lautlos · Ausdauer" class="control-sub" />
-                                </ui:VisualElement>
-                                <ui:Button name="toggle-melee-button" text="AKTIV" class="toggle-button toggle-on" />
-                            </ui:VisualElement>
-
-                            <ui:VisualElement class="loadout-control-row">
-                                <ui:VisualElement name="loadout-icon-firearm" class="control-item-icon" />
-                                <ui:VisualElement class="control-label-stack">
-                                    <ui:Label text="9mm Pistole" class="control-title" />
-                                    <ui:Label text="Schusswaffe · Laut · Hohe Reichweite" class="control-sub" />
-                                </ui:VisualElement>
-                                <ui:Button name="toggle-firearm-button" text="AKTIV" class="toggle-button toggle-on" />
-                            </ui:VisualElement>
-
-                            <ui:VisualElement class="loadout-control-row">
-                                <ui:VisualElement name="loadout-icon-ammo" class="control-item-icon" />
-                                <ui:VisualElement class="control-label-stack">
-                                    <ui:Label text="9mm Munition" class="control-title" />
-                                    <ui:Label name="ammo-avail-sub" text="Verfügbar im Lager: 48" class="control-sub" />
-                                </ui:VisualElement>
-                                <ui:VisualElement class="stepper-group">
-                                    <ui:Button name="ammo-minus-button" text="-" class="stepper-button" />
-                                    <ui:Label name="ammo-count-value" text="24" class="stepper-value" />
-                                    <ui:Button name="ammo-plus-button" text="+" class="stepper-button" />
-                                </ui:VisualElement>
-                            </ui:VisualElement>
-
-                            <ui:VisualElement class="loadout-control-row secure-control-row">
-                                <ui:VisualElement name="loadout-icon-antidote" class="control-item-icon" />
-                                <ui:VisualElement class="control-label-stack">
-                                    <ui:Label text="Secure Container · Gegenmittel" class="control-title secure-title" />
-                                    <ui:Label text="Bleibt auch bei Tod erhalten" class="control-sub" />
-                                </ui:VisualElement>
-                                <ui:Button name="toggle-secure-antidote-button" text="GESCHÜTZT" class="toggle-button toggle-secure" />
-                            </ui:VisualElement>
-
-                            <ui:VisualElement class="loadout-control-row">
-                                <ui:VisualElement class="control-label-stack">
-                                    <ui:Label text="Einsatzzeit · Vorstadt" class="control-title" />
-                                    <ui:Label text="Nachts tödlicher · Taschenlampe [F]" class="control-sub" />
-                                </ui:VisualElement>
-                                <ui:Button name="toggle-timeofday-button" text="SPÄTHERBST-TAG" class="toggle-button toggle-day" />
-                            </ui:VisualElement>
+                        <!-- Modding & Weapon Feedback Toast Strip -->
+                        <ui:VisualElement name="loadout-mod-feedback-banner" class="econ-feedback-banner loadout-feedback-banner hidden">
+                            <ui:Label name="loadout-mod-feedback-text" text="" class="econ-feedback-text" />
                         </ui:VisualElement>
 
-                        <!-- Raid Backpack & Secure Container Tetris Grid Preview -->
-                        <ui:VisualElement name="hub-loadout-grids-row" class="hub-loadout-grids-row">
-                            <ui:VisualElement class="hub-grid-preview-card hub-grid-preview-card-bp">
-                                <ui:VisualElement class="capacity-header-row">
-                                    <ui:Label text="RUCKSACK (6×5)" class="micro-label" />
-                                    <ui:Label name="hub-backpack-cells-value" text="0 / 30" class="capacity-value" />
+                        <ui:ScrollView name="loadout-right-scroll" class="loadout-right-scroll">
+                            <!-- Functional Loadout Controls -->
+                            <ui:VisualElement class="loadout-controls-stack">
+                                <ui:VisualElement class="loadout-control-row loadout-weapon-selector-row">
+                                    <ui:VisualElement class="loadout-weapon-main-row">
+                                        <ui:VisualElement name="loadout-icon-melee" class="control-item-icon" />
+                                        <ui:VisualElement class="control-label-stack">
+                                            <ui:Label name="loadout-melee-title" text="Brechstange" class="control-title" />
+                                            <ui:Label name="loadout-melee-sub" text="Nahkampf · 34 DMG · 3 m" class="control-sub" />
+                                        </ui:VisualElement>
+                                        <ui:Button name="toggle-melee-button" text="AKTIV" class="toggle-button toggle-on loadout-compact-toggle" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement name="loadout-melee-choices" class="weapon-choice-strip" />
                                 </ui:VisualElement>
-                                <ui:VisualElement name="hub-backpack-grid-frame" class="hub-mini-grid-frame" />
+
+                                <ui:VisualElement class="loadout-control-row loadout-weapon-selector-row">
+                                    <ui:VisualElement class="loadout-weapon-main-row">
+                                        <ui:VisualElement name="loadout-icon-firearm" class="control-item-icon" />
+                                        <ui:VisualElement class="control-label-stack">
+                                            <ui:Label name="loadout-firearm-title" text="9mm Pistole" class="control-title" />
+                                            <ui:Label name="loadout-firearm-sub" text="Kaliber 9mm · 12 Schuss · 44 m" class="control-sub" />
+                                        </ui:VisualElement>
+                                        <ui:Button name="toggle-firearm-button" text="AKTIV" class="toggle-button toggle-on loadout-compact-toggle" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement name="loadout-firearm-choices" class="weapon-choice-strip" />
+                                </ui:VisualElement>
+
+                                <ui:VisualElement class="loadout-control-row">
+                                    <ui:VisualElement name="loadout-icon-ammo" class="control-item-icon" />
+                                    <ui:VisualElement class="control-label-stack">
+                                        <ui:Label name="loadout-ammo-title" text="9mm Munition" class="control-title" />
+                                        <ui:Label name="ammo-avail-sub" text="Verfügbar im Lager: 48" class="control-sub" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="stepper-group">
+                                        <ui:Button name="ammo-minus-button" text="-" class="stepper-button" />
+                                        <ui:Label name="ammo-count-value" text="24" class="stepper-value" />
+                                        <ui:Button name="ammo-plus-button" text="+" class="stepper-button" />
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+
+                                <!-- Interactive 4-Slot Firearm Modding + Live Stats -->
+                                <ui:VisualElement name="loadout-modding-panel" class="loadout-modding-panel">
+                                    <ui:VisualElement class="loadout-mod-header">
+                                        <ui:Label name="loadout-mod-header-title" text="WAFFEN-MODS · 9MM PISTOLE" class="section-eyebrow" />
+                                        <ui:Label name="loadout-mod-badges-pill" text="SERIE" class="micro-pill" />
+                                    </ui:VisualElement>
+
+                                    <ui:VisualElement name="loadout-weapon-stats-row" class="loadout-weapon-stats-row">
+                                        <ui:VisualElement class="mod-stat-chip">
+                                            <ui:Label text="SCHADEN" class="mod-stat-caption" />
+                                            <ui:Label name="loadout-stat-damage" text="45" class="mod-stat-val" />
+                                        </ui:VisualElement>
+                                        <ui:VisualElement class="mod-stat-chip">
+                                            <ui:Label text="MAGAZIN" class="mod-stat-caption" />
+                                            <ui:Label name="loadout-stat-magazine" text="12" class="mod-stat-val" />
+                                        </ui:VisualElement>
+                                        <ui:VisualElement class="mod-stat-chip">
+                                            <ui:Label text="RELOAD" class="mod-stat-caption" />
+                                            <ui:Label name="loadout-stat-reload" text="1.5 s" class="mod-stat-val" />
+                                        </ui:VisualElement>
+                                        <ui:VisualElement class="mod-stat-chip">
+                                            <ui:Label text="LÄRMRADIUS" class="mod-stat-caption" />
+                                            <ui:Label name="loadout-stat-noise" text="44 m" class="mod-stat-val stat-amber" />
+                                        </ui:VisualElement>
+                                        <ui:VisualElement class="mod-stat-chip mod-stat-chip-last">
+                                            <ui:Label text="WAFFE" class="mod-stat-caption" />
+                                            <ui:Label name="loadout-stat-weight" text="1.2 kg" class="mod-stat-val" />
+                                        </ui:VisualElement>
+                                    </ui:VisualElement>
+
+                                    <ui:VisualElement name="loadout-mod-slots-grid" class="loadout-mod-slots-grid" />
+                                </ui:VisualElement>
+
+                                <ui:VisualElement class="loadout-control-row secure-control-row">
+                                    <ui:VisualElement name="loadout-icon-antidote" class="control-item-icon" />
+                                    <ui:VisualElement class="control-label-stack">
+                                        <ui:Label text="Secure Container · Gegenmittel" class="control-title secure-title" />
+                                        <ui:Label text="Bleibt auch bei Tod erhalten" class="control-sub" />
+                                    </ui:VisualElement>
+                                    <ui:Button name="toggle-secure-antidote-button" text="GESCHÜTZT" class="toggle-button toggle-secure" />
+                                </ui:VisualElement>
+
+                                <ui:VisualElement class="loadout-control-row">
+                                    <ui:VisualElement class="control-label-stack">
+                                        <ui:Label text="Einsatzzeit · Vorstadt" class="control-title" />
+                                        <ui:Label text="Nachts tödlicher · Taschenlampe [F]" class="control-sub" />
+                                    </ui:VisualElement>
+                                    <ui:Button name="toggle-timeofday-button" text="SPÄTHERBST-TAG" class="toggle-button toggle-day" />
+                                </ui:VisualElement>
                             </ui:VisualElement>
 
-                            <ui:VisualElement class="hub-grid-preview-card hub-grid-preview-card-secure">
-                                <ui:VisualElement class="capacity-header-row">
-                                    <ui:Label text="SECURE (2×2)" class="micro-label secure-title" />
-                                    <ui:Label name="hub-secure-cells-value" text="1 / 4" class="capacity-value" />
+                            <!-- Raid Backpack & Secure Container Tetris Grid Preview -->
+                            <ui:VisualElement name="hub-loadout-grids-row" class="hub-loadout-grids-row">
+                                <ui:VisualElement class="hub-grid-preview-card hub-grid-preview-card-bp">
+                                    <ui:VisualElement class="capacity-header-row">
+                                        <ui:Label text="RUCKSACK (6×5)" class="micro-label" />
+                                        <ui:Label name="hub-backpack-cells-value" text="0 / 30" class="capacity-value" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement name="hub-backpack-grid-frame" class="hub-mini-grid-frame" />
                                 </ui:VisualElement>
-                                <ui:VisualElement name="hub-secure-grid-frame" class="hub-mini-grid-frame hub-mini-grid-secure" />
-                                <ui:Label text="Bleibt bei Tod erhalten" class="hub-grid-micro-hint" />
+
+                                <ui:VisualElement class="hub-grid-preview-card hub-grid-preview-card-secure">
+                                    <ui:VisualElement class="capacity-header-row">
+                                        <ui:Label text="SECURE (2×2)" class="micro-label secure-title" />
+                                        <ui:Label name="hub-secure-cells-value" text="1 / 4" class="capacity-value" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement name="hub-secure-grid-frame" class="hub-mini-grid-frame hub-mini-grid-secure" />
+                                    <ui:Label text="Bleibt bei Tod erhalten" class="hub-grid-micro-hint" />
+                                </ui:VisualElement>
                             </ui:VisualElement>
-                        </ui:VisualElement>
 
-                        <!-- Compact Hardcore Rule Strip -->
-                        <ui:VisualElement class="hardcore-callout hardcore-callout-compact">
-                            <ui:Label text="HARDCORE: Nur Stash, Secure Container &amp; XP bleiben bei Tod erhalten." class="hardcore-text" />
-                        </ui:VisualElement>
-
-                        <ui:VisualElement class="flex-spacer" />
+                            <!-- Compact Hardcore Rule Strip -->
+                            <ui:VisualElement class="hardcore-callout hardcore-callout-compact">
+                                <ui:Label text="HARDCORE: Nur Stash, Secure Container &amp; XP bleiben bei Tod erhalten." class="hardcore-text" />
+                            </ui:VisualElement>
+                        </ui:ScrollView>
 
                         <!-- Action Row -->
                         <ui:VisualElement class="loadout-cta-row">

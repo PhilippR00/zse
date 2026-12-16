@@ -8,6 +8,7 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.Profiling;
 using UnityEngine.Rendering;
 using ZSE.Core.Simulation;
@@ -1824,6 +1825,190 @@ namespace ZSE.Tests.EditMode
             Assert.That(checkedSheds, Is.GreaterThanOrEqualTo(3), $"{scenePath}: Expected >= 3 GardenShed_* props.");
             Assert.That(violations.Count, Is.EqualTo(0),
                 $"{scenePath}: Found {violations.Count} Pass-2 Roof/Vehicle/Prop/Garden violations:\n{FormatSample(violations)}");
+        }
+
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
+        public void PlayableMap_CheckM_InteriorFurnitureNotWalkableAndZeroNavMeshIslands(string scenePath)
+        {
+            // BUG-029 regression gate:
+            // (a) All solid interior furniture props & loot crates carry NavMeshModifier (overrideArea = true, area = Not Walkable [1])
+            // (b) Sampling NavMesh directly above furniture top surfaces finds ZERO walkable NavMesh islands (y > roomFloorY + 0.30f).
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+
+            var poiRoots = CollectPoiRoots(env);
+            Assert.That(poiRoots.Count, Is.EqualTo(10), $"{scenePath}: Expected 10 compiled POIs.");
+
+            NavMeshTriangulation tri = NavMesh.CalculateTriangulation();
+            Assert.That(tri.vertices != null && tri.vertices.Length > 100, Is.True,
+                $"{scenePath}: Scene NavMesh must be baked and active in EditMode.");
+
+            int notWalkableArea = NavMesh.GetAreaFromName("Not Walkable");
+            Assert.That(notWalkableArea, Is.EqualTo(1), "Expected Unity NavMesh area 'Not Walkable' to have index 1.");
+
+            int checkedProps = 0;
+            int checkedLootCrates = 0;
+            int checkedBeds = 0;
+            var violations = new List<string>();
+
+            foreach (GameObject poi in poiRoots)
+            {
+                var floorBounds = new List<Bounds>();
+                Transform structRoot = poi.transform.Find("Structure");
+                if (structRoot != null)
+                {
+                    foreach (Transform t in structRoot.GetComponentsInChildren<Transform>(true))
+                    {
+                        if (!t.name.StartsWith("Floor_", StringComparison.Ordinal)) continue;
+                        if (t.GetComponent<MeshRenderer>() == null) continue;
+                        floorBounds.Add(ComputeHierarchyBounds(t));
+                    }
+                }
+
+                Transform propsRoot = poi.transform.Find("InteriorProps");
+                if (propsRoot != null)
+                {
+                    foreach (Transform prop in propsRoot)
+                    {
+                        checkedProps++;
+                        string arch = ResolveArchetypeName(prop.gameObject);
+                        if (arch.IndexOf("Bed", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            prop.name.IndexOf("Bed", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            checkedBeds++;
+                        }
+
+                        AuditInteriorNavMeshModifierAndTopSurface(
+                            poi.name, prop, floorBounds, notWalkableArea, violations);
+                    }
+                }
+
+                Transform lootRoot = poi.transform.Find("InteriorLoot");
+                if (lootRoot != null)
+                {
+                    foreach (Transform crate in lootRoot)
+                    {
+                        checkedLootCrates++;
+                        AuditInteriorNavMeshModifierAndTopSurface(
+                            poi.name, crate, floorBounds, notWalkableArea, violations);
+                    }
+                }
+            }
+
+            Assert.That(checkedProps, Is.GreaterThanOrEqualTo(30),
+                $"{scenePath}: Expected >= 30 audited interior furniture props, found {checkedProps}.");
+            Assert.That(checkedLootCrates, Is.GreaterThanOrEqualTo(30),
+                $"{scenePath}: Expected >= 30 audited interior loot crates, found {checkedLootCrates}.");
+            Assert.That(checkedBeds, Is.GreaterThanOrEqualTo(1),
+                $"{scenePath}: Expected >= 1 audited bed prop (Prop_DoubleBed_V3 / Prop_Bed_V3).");
+            Assert.That(violations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {violations.Count} BUG-029 interior NavMeshModifier/island violations:\n{FormatSample(violations)}");
+        }
+
+        private static void AuditInteriorNavMeshModifierAndTopSurface(
+            string poiName,
+            Transform item,
+            List<Bounds> floorBounds,
+            int notWalkableArea,
+            List<string> violations)
+        {
+            Component mod = FindComponentByTypeName(item.gameObject, "NavMeshModifier");
+            if (mod == null)
+            {
+                violations.Add($"{poiName}/{item.name}: Missing NavMeshModifier (overrideArea=true, area=Not Walkable).");
+            }
+            else
+            {
+                using (var so = new SerializedObject(mod))
+                {
+                    SerializedProperty overrideAreaProp = so.FindProperty("m_OverrideArea");
+                    SerializedProperty areaProp = so.FindProperty("m_Area");
+                    SerializedProperty ignoreProp = so.FindProperty("m_IgnoreFromBuild");
+                    bool overrideArea = overrideAreaProp != null && overrideAreaProp.boolValue;
+                    int area = areaProp != null ? areaProp.intValue : -1;
+                    bool ignoreFromBuild = ignoreProp != null && ignoreProp.boolValue;
+
+                    if (!overrideArea || area != notWalkableArea || ignoreFromBuild)
+                    {
+                        violations.Add(
+                            $"{poiName}/{item.name}: Invalid NavMeshModifier (overrideArea={overrideArea}, area={area}, ignore={ignoreFromBuild}, expected area={notWalkableArea}).");
+                    }
+                }
+            }
+
+            Bounds b = ComputeHierarchyBounds(item);
+            if (b.size.sqrMagnitude < 1e-4f) return;
+
+            float roomFloorY = ResolveFloorTopBelow(b, floorBounds, b.min.y);
+            if (b.max.y <= roomFloorY + 0.35f) return;
+
+            float ex = Mathf.Max(0.05f, b.extents.x * 0.45f);
+            float ez = Mathf.Max(0.05f, b.extents.z * 0.45f);
+            float probeY = b.max.y + 0.05f;
+            Vector3[] probes =
+            {
+                new Vector3(b.center.x, probeY, b.center.z),
+                new Vector3(b.center.x - ex, probeY, b.center.z - ez),
+                new Vector3(b.center.x + ex, probeY, b.center.z - ez),
+                new Vector3(b.center.x - ex, probeY, b.center.z + ez),
+                new Vector3(b.center.x + ex, probeY, b.center.z + ez),
+            };
+
+            for (int pi = 0; pi < probes.Length; pi++)
+            {
+                if (NavMesh.SamplePosition(probes[pi], out NavMeshHit hit, 0.35f, NavMesh.AllAreas))
+                {
+                    if (hit.position.y > roomFloorY + 0.30f &&
+                        hit.position.y <= b.max.y + 0.35f &&
+                        hit.position.x >= b.min.x - 0.10f &&
+                        hit.position.x <= b.max.x + 0.10f &&
+                        hit.position.z >= b.min.z - 0.10f &&
+                        hit.position.z <= b.max.z + 0.10f)
+                    {
+                        violations.Add(
+                            $"{poiName}/{item.name}: Walkable NavMesh island on furniture top at ({hit.position.x:F2},{hit.position.y:F2},{hit.position.z:F2}) > floorY+0.30 ({roomFloorY + 0.30f:F2}), propMaxY={b.max.y:F2}");
+                        break;
+                    }
+                }
+            }
+        }
+
+        private static Component FindComponentByTypeName(GameObject go, string typeName)
+        {
+            if (go == null) return null;
+            Component[] comps = go.GetComponents<Component>();
+            for (int i = 0; i < comps.Length; i++)
+            {
+                Component c = comps[i];
+                if (c != null && string.Equals(c.GetType().Name, typeName, StringComparison.Ordinal))
+                {
+                    return c;
+                }
+            }
+            return null;
+        }
+
+        private static float ResolveFloorTopBelow(Bounds propBounds, List<Bounds> floorBounds, float fallbackY)
+        {
+            float bestFloorTop = float.MinValue;
+            for (int i = 0; i < floorBounds.Count; i++)
+            {
+                Bounds fb = floorBounds[i];
+                if (propBounds.center.x < fb.min.x - 0.15f || propBounds.center.x > fb.max.x + 0.15f ||
+                    propBounds.center.z < fb.min.z - 0.15f || propBounds.center.z > fb.max.z + 0.15f)
+                {
+                    continue;
+                }
+
+                if (fb.max.y <= propBounds.min.y + 0.25f && fb.max.y > bestFloorTop)
+                {
+                    bestFloorTop = fb.max.y;
+                }
+            }
+
+            return bestFloorTop > float.MinValue * 0.5f ? bestFloorTop : fallbackY;
         }
 
         private static Bounds ComputeHierarchyBounds(Transform root)

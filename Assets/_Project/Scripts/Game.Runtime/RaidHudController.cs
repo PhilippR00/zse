@@ -55,7 +55,13 @@ namespace ZSE.Game.Runtime
         private Label _weightStatusValue;
 
         private Label _weaponNameValue;
+        private Label _weaponCaliberPill;
+        private Label _weaponModSdBadge;
+        private Label _weaponModOptBadge;
+        private Label _weaponModMagBadge;
+        private Label _weaponModLgtBadge;
         private Label _ammoValue;
+        private Label _weaponNoiseProfileValue;
         private Label _weaponSlotHint;
         private VisualElement _crosshairReticle;
         private VisualElement _hitmarkerRing;
@@ -97,8 +103,24 @@ namespace ZSE.Game.Runtime
         public VisualElement Root { get; private set; }
         public bool IsHudVisible => _rootContainer != null && !_rootContainer.ClassListContains("hidden");
         public string CurrentWeaponText => _weaponNameValue != null ? _weaponNameValue.text : string.Empty;
+        public string CurrentCaliberText => _weaponCaliberPill != null ? _weaponCaliberPill.text : string.Empty;
         public string CurrentAmmoText => _ammoValue != null ? _ammoValue.text : string.Empty;
         public string CurrentNoiseText => _noiseValue != null ? _noiseValue.text : string.Empty;
+        public string CurrentNoiseProfileText => _weaponNoiseProfileValue != null ? _weaponNoiseProfileValue.text : string.Empty;
+        public string CurrentWeaponSlotHintText => _weaponSlotHint != null ? _weaponSlotHint.text : string.Empty;
+
+        public bool IsModBadgeVisible(WeaponAttachmentFlags flag)
+        {
+            Label badge = flag switch
+            {
+                WeaponAttachmentFlags.Suppressor => _weaponModSdBadge,
+                WeaponAttachmentFlags.Optic => _weaponModOptBadge,
+                WeaponAttachmentFlags.ExtendedMagazine => _weaponModMagBadge,
+                WeaponAttachmentFlags.TacticalLight => _weaponModLgtBadge,
+                _ => null
+            };
+            return badge != null && !badge.ClassListContains("hidden");
+        }
         public bool IsInfectionAlertVisible => _infectionAlertCard != null && !_infectionAlertCard.ClassListContains("hidden");
         public string CurrentInfectionCountdownText => _infectionCountdownValue != null ? _infectionCountdownValue.text : string.Empty;
         public bool IsExtractionVisible => _extractionCard != null && !_extractionCard.ClassListContains("hidden");
@@ -391,7 +413,13 @@ namespace ZSE.Game.Runtime
             _weightStatusValue = Root.Q<Label>("weight-status-value");
 
             _weaponNameValue = Root.Q<Label>("weapon-name-value");
+            _weaponCaliberPill = Root.Q<Label>("weapon-caliber-pill");
+            _weaponModSdBadge = Root.Q<Label>("weapon-mod-sd-badge");
+            _weaponModOptBadge = Root.Q<Label>("weapon-mod-opt-badge");
+            _weaponModMagBadge = Root.Q<Label>("weapon-mod-mag-badge");
+            _weaponModLgtBadge = Root.Q<Label>("weapon-mod-lgt-badge");
             _ammoValue = Root.Q<Label>("ammo-value");
+            _weaponNoiseProfileValue = Root.Q<Label>("weapon-noise-profile-value");
             _weaponSlotHint = Root.Q<Label>("weapon-slot-hint");
             _crosshairReticle = Root.Q("crosshair-reticle");
             _hitmarkerRing = Root.Q("hitmarker-ring");
@@ -640,6 +668,24 @@ namespace ZSE.Game.Runtime
                     _weaponNameValue.text = _combatState.GetActiveWeaponDisplayName();
                 }
 
+                WeaponStatsSnapshot activeWeaponStats = _combatState.GetWeaponStatsSnapshot(_combatState.ActiveSlot);
+                bool showFirearmDetails = _combatState.ActiveSlot == ActiveWeaponSlot.Firearm && _combatState.HasFirearm;
+                WeaponAttachmentFlags equippedMods = showFirearmDetails
+                    ? _combatState.ActiveFirearmAttachments
+                    : WeaponAttachmentFlags.None;
+
+                if (_weaponCaliberPill != null)
+                {
+                    _weaponCaliberPill.text = showFirearmDetails
+                        ? WeaponUiFormatter.GetCaliberLabel(_combatState.ActiveAmmoItemId)
+                        : "NAHKAMPF";
+                }
+
+                SetVisible(_weaponModSdBadge, (equippedMods & WeaponAttachmentFlags.Suppressor) != 0);
+                SetVisible(_weaponModOptBadge, (equippedMods & WeaponAttachmentFlags.Optic) != 0);
+                SetVisible(_weaponModMagBadge, (equippedMods & WeaponAttachmentFlags.ExtendedMagazine) != 0);
+                SetVisible(_weaponModLgtBadge, (equippedMods & WeaponAttachmentFlags.TacticalLight) != 0);
+
                 if (_ammoValue != null)
                 {
                     if (_combatState.ActiveSlot == ActiveWeaponSlot.Firearm)
@@ -654,10 +700,22 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
+                if (_weaponNoiseProfileValue != null)
+                {
+                    _weaponNoiseProfileValue.text = WeaponUiFormatter.FormatNoiseProfileDe(activeWeaponStats, out bool isStealthNoise);
+                    _weaponNoiseProfileValue.RemoveFromClassList("weapon-noise-stealth");
+                    _weaponNoiseProfileValue.RemoveFromClassList("weapon-noise-loud");
+                    _weaponNoiseProfileValue.AddToClassList(isStealthNoise ? "weapon-noise-stealth" : "weapon-noise-loud");
+                }
+
                 if (_weaponSlotHint != null)
                 {
-                    string meleeState = _combatState.HasMeleeWeapon ? "[1] Brechstange" : "[1] Fäuste";
-                    string gunState = _combatState.HasFirearm ? "[2] 9mm Pistole" : "[2] Keine Pistole";
+                    string meleeState = _combatState.HasMeleeWeapon
+                        ? $"[1] {WeaponUiFormatter.GetWeaponDisplayName(_combatState.ActiveMeleeWeaponId)}"
+                        : "[1] Fäuste";
+                    string gunState = _combatState.HasFirearm
+                        ? $"[2] {WeaponUiFormatter.GetWeaponDisplayName(_combatState.ActiveFirearmWeaponId)}"
+                        : "[2] Keine Pistole";
                     _weaponSlotHint.text = $"{meleeState}  |  {gunState}";
                 }
             }
