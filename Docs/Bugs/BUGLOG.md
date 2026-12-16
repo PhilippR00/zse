@@ -71,6 +71,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 | **BUG-026** | P2 | Props / Fahrzeuge | Abgestelltes Auto (`Prop_AbandonedCar`) hat eine abstehende „offene“ Tür vor massiver Karosserie (+ Haus-Rolladen-Textur auf Autoscheiben) | `behoben` | `Pass-2 (#4)` | `2026-12-16_12` → `Pass2_Verify/07` |
 | **BUG-027** | P1 | Map-Realismus / Parzellen | Vorgartenmauer/-zaun verläuft durchgehend direkt vor integriertem Garagentor; keine gepflasterte Garageneinfahrt zur Straße | `behoben` | `6ffb0ed` | `2026-12-16_13` → `Pass2_Verify/01` |
 | **BUG-028** | P0 | Gebäude / Gameplay-Blocker | Loot-Kiste spawnt mitten vor Innentür und blockiert den Durchgang komplett (harte Doorway-Clearance-Sperrzone nötig) | `behoben` | `b2db7d4` + `6ffb0ed` | `2026-12-16_14` → `Pass2_Verify/11` |
+| **BUG-029** | P1 | Gegner / NavMesh / Innenräume | Zombie spawnt bzw. steht oben auf einem Bett (`Prop_DoubleBed_V3`) und sitzt dort ohne Weg zum Boden fest | `offen` | — | `2026-12-16_15` |
 
 ---
 
@@ -325,6 +326,20 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ### BUG-028 · Loot-Kiste / Innenraum-Prop blockiert Türdurchgang (Gameplay-Blocker)
 - **Status:** `behoben` (Commits `b2db7d4`, `6ffb0ed`) · **Priorität:** `P0 (Kritisch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay) · **Verifiziert:** 2026-12-16 (`test_worldgen.py` 10/10 + `MapRealismAuditTests` Check E & G + `Pass2_Verify/11`)
 - **Umgesetzter Fix (`b2db7d4`, `6ffb0ed`):** Beidseitige `DoorClearanceZone` & Treppen-Freihaltung in `validate_floorplan.py`, `build_sector_floorplans.py` (Anker in `arztpraxis_nord` & `pfarrheim_ost` an freie Raumecken verlegt) und `WorldCompilerEditor.cs` (`ResolveSafeLootAnchorLocalPos` + `IsLocalBoxBlockedByDoorsOrStairs` + radiale `>= 1,18 m`-Türscharnier-Sperrzone). Abgesichert durch `MapRealismAuditTests` Check E & G (0 blockierte Durchgänge auf allen 20 POIs).
+
+---
+
+### BUG-029 · Zombie spawnt/steht auf Bett und kann sich nicht herunterbewegen
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-16_15_zombie-steckt-auf-bett-fest.jpg`
+- **Beobachtung:** Ein Walker-Zombie steht in einem Schlafzimmer direkt oben auf dem Doppelbett (`Prop_DoubleBed_V3`, am Kopfende/Kissen) und ist dort gefangen — er kann sich vom Bett nicht mehr auf den Zimmerboden herunterbewegen.
+- **Vermutete Ursache:**
+  1. Flache Innenraum-Möbel (`Prop_DoubleBed_V3`, `Prop_Bed_V3`, Tische, Schreibtische, Theken, Sofas, Kisten) haben begehbare horizontale Collider-Oberflächen ohne `NavMeshModifier` (`Not Walkable`), sodass beim `NavMeshSurface`-Bake isolierte NavMesh-Inseln oben auf dem Möbelstück entstehen.
+  2. Beim dynamischen Gegner-Spawn in Räumen (`BuildingEnemySpawnZone` / `DynamicSpawnZonePlanner` / `NavMesh.SamplePosition`) landet der Spawn-Punkt auf so einer isolierten Möbel-NavMesh-Insel ohne Verbindung zum Zimmerboden.
+- **Soll-Zustand / Fix-Ansatz:**
+  1. **Möbel als `Not Walkable` im NavMesh:** Alle soliden Innenraum-Möbel (Betten, Tische, Theken, Regale, Sofas, Schränke, Loot-Kisten) beim Map-Compile systematisch mit `NavMeshModifier` (`overrideArea = true`, `area = Not Walkable`) versehen, damit Zombies sauber um Möbel herum navigieren und niemals begehbare NavMesh-Inseln *auf* Möbeln gebacken werden.
+  2. **Spawn-Validierung in Räumen:** `BuildingEnemySpawnZone` / Gegner-Spawner prüft, dass die gesampelte NavMesh-Position auf Raum-Bodenhöhe liegt (`|hit.y - roomFloorY| <= 0,25 m`), nicht in einem Möbel-Footprint steckt und per `NavMesh.CalculatePath` mit dem Raumzentrum / der Tür verbunden ist.
+  3. **Audit-Absicherung:** Regressions-Check ergänzen (keine begehbaren NavMesh-Inseln auf Innenraum-Möbeln / alle Raum-Spawn-Kandidaten erreichen den Boden).
 
 ---
 
