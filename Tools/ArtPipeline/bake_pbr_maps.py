@@ -127,16 +127,76 @@ def bake_metallic_smoothness(
     return rgba
 
 
+def dilate_rgb_into_transparent(rgba: np.ndarray, iterations: int = 12) -> np.ndarray:
+    """Color-bleed opaque RGB into alpha==0 pixels so mipmaps of cutout atlases never fringe black/white."""
+    out = rgba.copy().astype(np.float32)
+    rgb = out[:, :, :3]
+    alpha = out[:, :, 3]
+    known = alpha > 16.0
+    for _ in range(iterations):
+        if np.all(known):
+            break
+        acc = np.zeros_like(rgb)
+        cnt = np.zeros((rgba.shape[0], rgba.shape[1]), dtype=np.float32)
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)):
+            s_known = np.roll(np.roll(known, dy, axis=0), dx, axis=1)
+            s_rgb = np.roll(np.roll(rgb, dy, axis=0), dx, axis=1)
+            mask = s_known & (~known)
+            if np.any(mask):
+                acc[mask] += s_rgb[mask]
+                cnt[mask] += 1.0
+        fill = cnt > 0.0
+        if not np.any(fill):
+            break
+        rgb[fill] = acc[fill] / cnt[fill, None]
+        known[fill] = True
+    out[:, :, :3] = np.clip(rgb, 0.0, 255.0)
+    return out.astype(np.uint8)
+
+
 def process_entry(entry: dict, out_dir: str) -> None:
     src = entry["src"]
     name = entry["name"]
     mode = entry.get("mode", "pbr_tile")
     size = entry.get("size", [1024, 1024])
+    aux_size = entry.get("aux_size", size)
 
     if not os.path.exists(src):
         raise FileNotFoundError(f"Missing Nano Banana source image: {src}")
 
     os.makedirs(out_dir, exist_ok=True)
+
+    if mode == "rgba_atlas":
+        img_rgba = Image.open(src).convert("RGBA")
+        if img_rgba.size != (size[0], size[1]):
+            img_rgba = img_rgba.resize((size[0], size[1]), Image.Resampling.LANCZOS)
+        rgba_arr = np.asarray(img_rgba, dtype=np.uint8)
+        if entry.get("dilate_alpha", True):
+            rgba_arr = dilate_rgb_into_transparent(rgba_arr, iterations=entry.get("dilate_iters", 16))
+        albedo_path = os.path.join(out_dir, f"{name}_Albedo.png")
+        Image.fromarray(rgba_arr, mode="RGBA").save(albedo_path, optimize=True)
+
+        height = compute_height(rgba_arr[:, :, :3].astype(np.float32))
+        normal = bake_normal_map(height, strength=entry.get("normal_strength", 2.0), periodic=False)
+        normal_path = os.path.join(out_dir, f"{name}_Normal.png")
+        Image.fromarray(normal, mode="RGB").save(normal_path, optimize=True)
+
+        if entry.get("bake_ms", False):
+            ms = bake_metallic_smoothness(
+                height,
+                metallic_base=entry.get("metallic", 0.0),
+                smooth_min=entry.get("smooth_min", 0.08),
+                smooth_max=entry.get("smooth_max", 0.24),
+                invert_smooth=entry.get("invert_smooth", False),
+            )
+            ms_img = Image.fromarray(ms, mode="RGBA")
+            if aux_size != size:
+                ms_img = ms_img.resize((aux_size[0], aux_size[1]), Image.Resampling.LANCZOS)
+            ms_img.save(os.path.join(out_dir, f"{name}_MetallicSmoothness.png"), optimize=True)
+
+        print(f"[OK] RGBA Atlas {name} -> Albedo(RGBA)/Normal ({size[0]}x{size[1]})")
+        return
+
     img = Image.open(src).convert("RGB")
     img = img.resize((size[0], size[1]), Image.Resampling.LANCZOS)
     arr = np.asarray(img, dtype=np.float32)
@@ -172,8 +232,11 @@ def process_entry(entry: dict, out_dir: str) -> None:
     Image.fromarray(normal, mode="RGB").save(normal_path, optimize=True)
 
     ao = bake_ao_map(height, ao_strength=entry.get("ao_strength", 0.55))
+    ao_img = Image.fromarray(ao, mode="L")
+    if aux_size != size:
+        ao_img = ao_img.resize((aux_size[0], aux_size[1]), Image.Resampling.LANCZOS)
     ao_path = os.path.join(out_dir, f"{name}_AO.png")
-    Image.fromarray(ao, mode="L").save(ao_path, optimize=True)
+    ao_img.save(ao_path, optimize=True)
 
     ms = bake_metallic_smoothness(
         height,
@@ -182,10 +245,13 @@ def process_entry(entry: dict, out_dir: str) -> None:
         smooth_max=entry.get("smooth_max", 0.38),
         invert_smooth=entry.get("invert_smooth", False),
     )
+    ms_img = Image.fromarray(ms, mode="RGBA")
+    if aux_size != size:
+        ms_img = ms_img.resize((aux_size[0], aux_size[1]), Image.Resampling.LANCZOS)
     ms_path = os.path.join(out_dir, f"{name}_MetallicSmoothness.png")
-    Image.fromarray(ms, mode="RGBA").save(ms_path, optimize=True)
+    ms_img.save(ms_path, optimize=True)
 
-    print(f"[OK] PBR Set {name} -> Albedo/Normal/AO/MetallicSmoothness ({size[0]}x{size[1]})")
+    print(f"[OK] PBR Set {name} -> Albedo/Normal ({size[0]}x{size[1]}), AO/MS ({aux_size[0]}x{aux_size[1]})")
 
 
 def main():

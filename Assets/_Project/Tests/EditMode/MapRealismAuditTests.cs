@@ -340,6 +340,149 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Found {lampViolations.Count} misoriented street lamps (BUG-013):\n{FormatSample(lampViolations)}");
         }
 
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json", false)]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json", true)]
+        public void PlayableMap_PassesMaterialHygieneAudit(string scenePath, string worldMasterPath, bool expectAltstadtCobble)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+
+            Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+            Assert.That(terrain, Is.Not.Null, $"{scenePath}: Missing Terrain.");
+            TerrainData td = terrain.terrainData;
+            Assert.That(td, Is.Not.Null, $"{scenePath}: Missing TerrainData.");
+            TerrainLayer[] layers = td.terrainLayers;
+            Assert.That(layers != null && layers.Length >= 4, Is.True, $"{scenePath}: Expected 4 TerrainLayers.");
+
+            // 1. Terrain layer semantic hygiene (no hedge leaves on grass, no plaster on soil, cobblestone on Altstadt!)
+            string grassTex = layers[1]?.diffuseTexture != null ? layers[1].diffuseTexture.name : string.Empty;
+            Assert.That(grassTex, Does.Not.Contain("Hedge").IgnoreCase, $"{scenePath}: Grass terrain layer must not use T_Hedge.");
+            Assert.That(grassTex, Does.Not.Contain("Plaster").IgnoreCase, $"{scenePath}: Grass terrain layer must not use T_Plaster.");
+            Assert.That(grassTex, Does.Contain("Grass").IgnoreCase, $"{scenePath}: Grass terrain layer must use a dedicated grass texture.");
+
+            string forestTex = layers[3]?.diffuseTexture != null ? layers[3].diffuseTexture.name : string.Empty;
+            Assert.That(forestTex, Does.Not.Contain("Plaster").IgnoreCase, $"{scenePath}: Forest/soil terrain layer must not use T_Plaster.");
+
+            string paveTex = layers[2]?.diffuseTexture != null ? layers[2].diffuseTexture.name : string.Empty;
+            if (expectAltstadtCobble)
+            {
+                Assert.That(paveTex, Does.Contain("Cobble").IgnoreCase, $"{scenePath}: Altstadt pavement layer must use Cobblestone, not sidewalk Concrete.");
+            }
+
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+
+            var hygieneViolations = new List<string>();
+            int checkedTrees = 0;
+            int checkedVehicles = 0;
+            int checkedDoors = 0;
+
+            foreach (MeshRenderer mr in env.GetComponentsInChildren<MeshRenderer>(false))
+            {
+                string goPath = mr.gameObject.name;
+                string rootName = goPath;
+                bool isTree = goPath.Contains("Tree");
+                bool isVehicle = goPath.StartsWith("DrivewayCar_", StringComparison.Ordinal) ||
+                                 goPath.StartsWith("CurbParkedCar_", StringComparison.Ordinal) ||
+                                 goPath.StartsWith("LotVehicle_", StringComparison.Ordinal);
+                bool isDoor = goPath.StartsWith("DoorLeaf_", StringComparison.Ordinal);
+
+                Transform p = mr.transform.parent;
+                while (p != null && p.gameObject != env && !isTree && !isVehicle && !isDoor)
+                {
+                    if (p.name.Contains("Tree")) { isTree = true; rootName = p.name; break; }
+                    if (p.name.StartsWith("DrivewayCar_", StringComparison.Ordinal) ||
+                        p.name.StartsWith("CurbParkedCar_", StringComparison.Ordinal) ||
+                        p.name.StartsWith("LotVehicle_", StringComparison.Ordinal))
+                    {
+                        isVehicle = true;
+                        rootName = p.name;
+                        break;
+                    }
+                    if (p.name.StartsWith("DoorLeaf_", StringComparison.Ordinal))
+                    {
+                        isDoor = true;
+                        rootName = p.name;
+                        break;
+                    }
+                    p = p.parent;
+                }
+
+                if (isTree) checkedTrees++;
+                if (isVehicle) checkedVehicles++;
+                if (isDoor) checkedDoors++;
+
+                Material[] mats = mr.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    Material m = mats[i];
+                    if (m == null)
+                    {
+                        hygieneViolations.Add($"Null material slot on {rootName}/{goPath}");
+                        continue;
+                    }
+
+                    if (m.shader == null || m.shader.name.IndexOf("Error", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        hygieneViolations.Add($"Broken/Error shader on {rootName}/{goPath} ({m.name})");
+                    }
+
+                    if (m.name.Equals("Default-Material", StringComparison.OrdinalIgnoreCase) ||
+                        m.name.Equals("Lit", StringComparison.OrdinalIgnoreCase))
+                    {
+                        hygieneViolations.Add($"Default/unassigned material '{m.name}' on {rootName}/{goPath}");
+                    }
+
+                    Texture baseMap = m.HasProperty("_BaseMap") ? m.GetTexture("_BaseMap") : null;
+                    string texName = baseMap != null ? baseMap.name : string.Empty;
+
+                    if (isTree)
+                    {
+                        if (m.name.Equals("Mat_Plaster", StringComparison.OrdinalIgnoreCase) ||
+                            m.name.Equals("Mat_WoodWeathered", StringComparison.OrdinalIgnoreCase) ||
+                            m.name.Equals("Mat_MetalDark", StringComparison.OrdinalIgnoreCase) ||
+                            texName.IndexOf("T_Plaster", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            texName.IndexOf("T_WoodWeathered", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            hygieneViolations.Add($"Forbidden bark material '{m.name}' (tex='{texName}') on tree {rootName}/{goPath}");
+                        }
+                    }
+
+                    if (isVehicle && m.name.StartsWith("Mat_CarBody", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (baseMap == null)
+                        {
+                            hygieneViolations.Add($"Untextured flat car paint '{m.name}' on vehicle {rootName}/{goPath}");
+                        }
+                    }
+
+                    if (isDoor && m.name.Equals("Mat_WoodWeathered", StringComparison.OrdinalIgnoreCase))
+                    {
+                        hygieneViolations.Add($"Fence-plank material 'Mat_WoodWeathered' on door {rootName}/{goPath} (expected Mat_Wood_PaintedDoor)");
+                    }
+
+                    if (m.name.Equals("Mat_WindowDark", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (baseMap == null)
+                        {
+                            hygieneViolations.Add($"Untextured flat Mat_WindowDark on {rootName}/{goPath}");
+                        }
+                        if (m.HasProperty("_Smoothness") && m.GetFloat("_Smoothness") < 0.70f)
+                        {
+                            hygieneViolations.Add($"Non-reflective Mat_WindowDark (smoothness={m.GetFloat("_Smoothness"):F2} < 0.70) on {rootName}/{goPath}");
+                        }
+                    }
+                }
+            }
+
+            Assert.That(checkedTrees, Is.GreaterThan(20), $"{scenePath}: Expected >20 audited trees.");
+            Assert.That(checkedVehicles, Is.GreaterThan(5), $"{scenePath}: Expected >5 audited vehicles.");
+            Assert.That(checkedDoors, Is.GreaterThan(5), $"{scenePath}: Expected >5 audited building doors.");
+            Assert.That(
+                hygieneViolations.Count,
+                Is.EqualTo(0),
+                $"{scenePath}: Found {hygieneViolations.Count} Material Hygiene violations:\n{FormatSample(hygieneViolations)}");
+        }
+
         private static float GetAuditMinimumClearance(PlacementCategory a, PlacementCategory b)
         {
             if ((int)a > (int)b)

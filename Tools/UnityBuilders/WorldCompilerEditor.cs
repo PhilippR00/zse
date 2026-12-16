@@ -97,8 +97,8 @@ public static class WorldCompilerEditor
         bool addToBuildSettings)
     {
         AssetDatabase.Refresh();
+        ConfigureV3TextureImporters();
         Dictionary<string, Material> mats = LoadAndEnsureMaterials();
-        TerrainLayer[] terrainLayers = EnsureTerrainLayers();
 
         if (!File.Exists(worldMasterRelPath))
         {
@@ -110,6 +110,18 @@ public static class WorldCompilerEditor
         string sectorId = Str(world["sectorId"]);
         float worldSize = Num(world["worldSizeMeters"]);
         int worldSeed = Int(world["seed"]);
+
+        string layerPreset = "suburb_autumn";
+        if (world.TryGetValue("terrain", out object tObj) && tObj is Dictionary<string, object> tDict
+            && tDict.TryGetValue("layerPreset", out object lpObj) && lpObj != null)
+        {
+            layerPreset = Str(lpObj);
+        }
+        else if (sectorId.IndexOf("altstadt", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            layerPreset = "altstadt_historic";
+        }
+        TerrainLayer[] terrainLayers = EnsureTerrainLayers(layerPreset);
 
         // Ensure target scene exists (100% prefab-based Raid scene creation, zero Greybox template dependency!)
         if (!File.Exists(targetScenePath))
@@ -1076,7 +1088,7 @@ public static class WorldCompilerEditor
                         solidBlock.transform.SetParent(floorNode.transform, false);
                         solidBlock.transform.localPosition = cellLocal + new Vector3(0f, fh * 0.5f, 0f);
                         solidBlock.transform.localScale = new Vector3(cs + 0.04f, fh, cs + 0.04f);
-                        solidBlock.GetComponent<MeshRenderer>().sharedMaterial = mats["Mat_Plaster"];
+                        solidBlock.GetComponent<MeshRenderer>().sharedMaterial = mats.TryGetValue("Mat_Interior_WallPlaster", out Material intWallMat) ? intWallMat : mats["Mat_Plaster"];
                         MarkStaticModule(solidBlock);
                         moduleCount++;
                     }
@@ -1085,6 +1097,8 @@ public static class WorldCompilerEditor
                         if (t == "F" || t == "STAIR_TOP" || (floorIdx == 0 && t.StartsWith("STAIR_RUN", StringComparison.Ordinal)))
                         {
                             GameObject floorObj = SpawnModule($"{ModRoot}/Mod_Floor_2x2.fbx", $"Floor_{x}_{z}", floorNode.transform, cellLocal, Quaternion.identity, mats, addCollider: true);
+                            Material roomFloorMat = PickInteriorFloorMaterial(buildingId, rid, mats);
+                            if (roomFloorMat != null) ReplaceWallOuterMaterial(floorObj, "Mat_Concrete", roomFloorMat);
                             MarkStaticModule(floorObj);
                             moduleCount++;
                         }
@@ -1185,6 +1199,8 @@ public static class WorldCompilerEditor
                                 bool isDoor = opKind == "D_INT";
                                 string fbxPath = isDoor ? $"{ModRoot}/Mod_Wall_Int_Door_2m.fbx" : $"{ModRoot}/Mod_Wall_Int_2m.fbx";
                                 GameObject iwall = SpawnModule(fbxPath, $"IntWall_{x}_{z}_{dr}", floorNode.transform, edgeLocal, edgeRot, mats, addCollider: true);
+                                Material intWallMat = PickInteriorWallMaterial(buildingId, rid, mats);
+                                if (intWallMat != null) ReplaceWallOuterMaterial(iwall, "Mat_Plaster", intWallMat);
                                 MarkStaticModule(iwall);
                                 moduleCount++;
 
@@ -1811,6 +1827,7 @@ public static class WorldCompilerEditor
             float ty = terrain.SampleHeight(new Vector3(tx, 0f, tz)) - 0.10f;
             string goName = $"{namePrefix}_{count}";
             GameObject tree = SpawnModule(fbx, goName, parent, new Vector3(tx, ty, tz), Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f), mats, addCollider: false);
+            SanitizeTreeBarkMaterials(tree, fbx, mats);
             float sc = minScale + (float)(rng.NextDouble() * (maxScale - minScale));
             tree.transform.localScale = Vector3.one * sc;
             CapsuleCollider trunkCol = tree.AddComponent<CapsuleCollider>();
@@ -2010,6 +2027,7 @@ public static class WorldCompilerEditor
                         string houseName = $"ParcelHouse_{placedParcelCount:00}";
                         GameObject house = SpawnModule(modelPath, houseName, parcelsNode, new Vector3(cand.x, hy, cand.y), houseRot, mats, addCollider: true);
                         house.transform.localScale = houseScale;
+                        ApplyDeterministicHouseMaterialVariant(house, mats, placedParcelCount, Str(world["sectorId"]).IndexOf("altstadt", StringComparison.OrdinalIgnoreCase) >= 0);
                         AttachSlopeFoundationPlinth(house, houseGroundB, minH, mats["Mat_Concrete"]);
                         MarkStaticModule(house);
                         registry.Register(houseName, in houseObb, PlacementCategory.FillerBuilding);
@@ -2614,6 +2632,7 @@ public static class WorldCompilerEditor
                                 string bName = $"CourtyardInfill_{count}";
                                 GameObject bld = SpawnModule(infillBuilding, bName, infillNode, new Vector3(jx, hy, jz), rot, mats, addCollider: true);
                                 bld.transform.localScale = scale;
+                                ApplyDeterministicHouseMaterialVariant(bld, mats, count, Str(world["sectorId"]).IndexOf("altstadt", StringComparison.OrdinalIgnoreCase) >= 0);
                                 AttachSlopeFoundationPlinth(bld, bGround, minH, mats["Mat_Concrete"]);
                                 MarkStaticModule(bld);
                                 registry.Register(bName, in bObb, PlacementCategory.FillerBuilding);
@@ -3652,16 +3671,49 @@ public static class WorldCompilerEditor
         EditorBuildSettings.scenes = scenes.ToArray();
     }
 
-    private static TerrainLayer[] EnsureTerrainLayers()
+    private static TerrainLayer[] EnsureTerrainLayers(string layerPreset = "suburb_autumn")
     {
         Directory.CreateDirectory(TerrainLayerRoot);
-        return new[]
-        {
-            LoadOrCreateTerrainLayer("TL_Asphalt", $"{TexRoot}/T_Asphalt_Albedo.png", $"{TexRoot}/T_Asphalt_Normal.png", new Vector2(7f, 7f), 0.16f),
-            LoadOrCreateTerrainLayer("TL_GrassMoss", $"{TexRoot}/T_Hedge_Albedo.png", $"{TexRoot}/T_Hedge_Normal.png", new Vector2(5.2f, 5.2f), 0.06f),
-            LoadOrCreateTerrainLayer("TL_ConcreteCobble", $"{TexRoot}/T_Concrete_Albedo.png", $"{TexRoot}/T_Concrete_Normal.png", new Vector2(5.5f, 5.5f), 0.12f),
-            LoadOrCreateTerrainLayer("TL_GravelSoil", $"{TexRoot}/T_Plaster_Albedo.png", $"{TexRoot}/T_Concrete_Normal.png", new Vector2(5f, 5f), 0.08f),
-        };
+        bool isAltstadt = string.Equals(layerPreset, "altstadt_historic", StringComparison.OrdinalIgnoreCase);
+
+        TerrainLayer asphalt = LoadOrCreateTerrainLayer(
+            "TL_Asphalt",
+            $"{TexRoot}/T_Asphalt_Albedo.png",
+            $"{TexRoot}/T_Asphalt_Normal.png",
+            new Vector2(7f, 7f),
+            0.10f);
+
+        // Dry late-autumn lawn grass (replaces legacy T_Hedge leaves!)
+        TerrainLayer grass = LoadOrCreateTerrainLayer(
+            "TL_GrassMoss",
+            $"{TexRoot}/T_Terrain_AutumnGrass_Albedo.png",
+            $"{TexRoot}/T_Terrain_AutumnGrass_Normal.png",
+            new Vector2(5.5f, 5.5f),
+            0.05f);
+
+        TerrainLayer pavement = isAltstadt
+            ? LoadOrCreateTerrainLayer(
+                "TL_AltstadtCobble",
+                $"{TexRoot}/T_Terrain_Cobblestone_Albedo.png",
+                $"{TexRoot}/T_Terrain_Cobblestone_Normal.png",
+                new Vector2(4.2f, 4.2f),
+                0.12f)
+            : LoadOrCreateTerrainLayer(
+                "TL_ConcreteCobble",
+                $"{TexRoot}/T_Concrete_Albedo.png",
+                $"{TexRoot}/T_Concrete_Normal.png",
+                new Vector2(5.2f, 5.2f),
+                0.10f);
+
+        // Dry forest floor & autumn humus (replaces legacy T_Plaster!)
+        TerrainLayer forestFloor = LoadOrCreateTerrainLayer(
+            "TL_GravelSoil",
+            $"{TexRoot}/T_Terrain_ForestFloor_Albedo.png",
+            $"{TexRoot}/T_Terrain_ForestFloor_Normal.png",
+            new Vector2(5.5f, 5.5f),
+            0.05f);
+
+        return new[] { asphalt, grass, pavement, forestFloor };
     }
 
     private static TerrainLayer LoadOrCreateTerrainLayer(string name, string diffusePath, string normalPath, Vector2 tileSize, float smoothness)
@@ -3798,6 +3850,10 @@ public static class WorldCompilerEditor
         Vector3 hingeOffset = edgeRot * new Vector3(jambX, 0f, 0f);
         Quaternion leafRot = edgeRot * Quaternion.Euler(0f, openAngleDeg, 0f);
         GameObject leaf = SpawnModule($"{ModRoot}/Mod_Door_Leaf.fbx", "DoorLeaf_Ajar", parent, edgeLocal + hingeOffset, leafRot, mats, addCollider: false);
+        if (mats.TryGetValue("Mat_Wood_PaintedDoor", out Material doorMat))
+        {
+            ReplaceWallOuterMaterial(leaf, "Mat_WoodWeathered", doorMat);
+        }
         MarkStaticModule(leaf);
     }
 
@@ -4022,6 +4078,100 @@ public static class WorldCompilerEditor
         return l;
     }
 
+    private static void ConfigureV3TextureImporters()
+    {
+        string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { TexRoot });
+        int modified = 0;
+        AssetDatabase.StartAssetEditing();
+        try
+        {
+            foreach (string guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (path.IndexOf("/Characters/", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                string fileName = Path.GetFileName(path);
+                if (!fileName.StartsWith("T_", StringComparison.Ordinal)) continue;
+
+                // Only configure v3 textures & atlases (leave already-tuned v1/v2 textures untouched unless needed)
+                bool isV3 =
+                    fileName.StartsWith("T_Terrain_", StringComparison.Ordinal) ||
+                    fileName.StartsWith("T_DrivewayPavers", StringComparison.Ordinal) ||
+                    fileName.StartsWith("T_Plaster_", StringComparison.Ordinal) ||
+                    fileName.StartsWith("T_Clinker_", StringComparison.Ordinal) ||
+                    fileName.StartsWith("T_HalfTimber_", StringComparison.Ordinal) ||
+                    fileName.StartsWith("T_CorrugatedMetal", StringComparison.Ordinal) ||
+                    fileName.StartsWith("T_RoofTiles_", StringComparison.Ordinal) ||
+                    fileName.StartsWith("T_Roof_BitumenFlat", StringComparison.Ordinal) ||
+                    fileName.StartsWith("T_Bark_", StringComparison.Ordinal) ||
+                    fileName.StartsWith("T_Interior_", StringComparison.Ordinal) ||
+                    fileName.StartsWith("T_Wood_PaintedDoor", StringComparison.Ordinal) ||
+                    fileName.StartsWith("T_CarPaint_", StringComparison.Ordinal) ||
+                    fileName.StartsWith("T_WindowGlass_", StringComparison.Ordinal) ||
+                    fileName.StartsWith("T_Foliage_", StringComparison.Ordinal) ||
+                    fileName.StartsWith("T_GroundCover_", StringComparison.Ordinal) ||
+                    fileName.StartsWith("T_Decal_", StringComparison.Ordinal);
+
+                if (!isV3) continue;
+
+                TextureImporter ti = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (ti == null) continue;
+
+                bool isAtlas = fileName.IndexOf("Atlas", StringComparison.OrdinalIgnoreCase) >= 0;
+                bool isCutoutAtlas = fileName.StartsWith("T_Foliage_", StringComparison.Ordinal) ||
+                                     fileName.StartsWith("T_GroundCover_", StringComparison.Ordinal);
+                bool isDecalAtlas = fileName.StartsWith("T_Decal_", StringComparison.Ordinal);
+                bool isNormal = fileName.EndsWith("_Normal.png", StringComparison.OrdinalIgnoreCase);
+                bool isLinearAux = fileName.EndsWith("_AO.png", StringComparison.OrdinalIgnoreCase) ||
+                                   fileName.EndsWith("_MetallicSmoothness.png", StringComparison.OrdinalIgnoreCase);
+
+                bool dirty = false;
+                TextureImporterType targetType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                if (ti.textureType != targetType) { ti.textureType = targetType; dirty = true; }
+
+                bool targetSrgb = !isNormal && !isLinearAux;
+                if (ti.sRGBTexture != targetSrgb) { ti.sRGBTexture = targetSrgb; dirty = true; }
+
+                if (!ti.mipmapEnabled) { ti.mipmapEnabled = true; dirty = true; }
+                if (!ti.streamingMipmaps) { ti.streamingMipmaps = true; dirty = true; }
+
+                int targetMax = isAtlas ? (isLinearAux ? 1024 : 2048) : (isLinearAux ? 512 : 1024);
+                if (fileName.StartsWith("T_WindowGlass_", StringComparison.Ordinal)) targetMax = 512;
+                if (ti.maxTextureSize != targetMax) { ti.maxTextureSize = targetMax; dirty = true; }
+
+                if (ti.textureCompression != TextureImporterCompression.Compressed)
+                {
+                    ti.textureCompression = TextureImporterCompression.Compressed;
+                    dirty = true;
+                }
+
+                int targetAniso = isLinearAux ? 1 : 8;
+                if (ti.anisoLevel != targetAniso) { ti.anisoLevel = targetAniso; dirty = true; }
+
+                if ((isCutoutAtlas || isDecalAtlas) && !isNormal && !isLinearAux)
+                {
+                    if (!ti.alphaIsTransparency) { ti.alphaIsTransparency = true; dirty = true; }
+                    if (isCutoutAtlas && !ti.mipMapsPreserveCoverage)
+                    {
+                        ti.mipMapsPreserveCoverage = true;
+                        ti.alphaTestReferenceValue = 0.45f;
+                        dirty = true;
+                    }
+                }
+
+                if (dirty)
+                {
+                    ti.SaveAndReimport();
+                    modified++;
+                }
+            }
+        }
+        finally
+        {
+            AssetDatabase.StopAssetEditing();
+        }
+        if (modified > 0) AssetDatabase.Refresh();
+    }
+
     private static Dictionary<string, Material> LoadAndEnsureMaterials()
     {
         var dict = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
@@ -4048,19 +4198,221 @@ public static class WorldCompilerEditor
             dict["Mat_MedicalRed"] = medMat;
         }
 
-        // WorldGen Pipeline v2 URP Lit materials (palette-locked, GPU instanced, zero Default-Material!)
+        // WorldGen Pipeline v3 dedicated PBR materials (dry late-autumn palette, GPU instanced, zero material misassignment!)
+        // Facades (6 new sets)
+        EnsurePbrMaterial(dict, "Mat_Plaster_WarmSand", "T_Plaster_WarmSand", Color.white, 0.16f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_Plaster_MutedSage", "T_Plaster_MutedSage", Color.white, 0.16f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_Plaster_OldTownCream", "T_Plaster_OldTownCream", Color.white, 0.16f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_Clinker_DarkBrown", "T_Clinker_DarkBrown", Color.white, 0.20f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_HalfTimber_Altstadt", "T_HalfTimber_Altstadt", Color.white, 0.18f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_CorrugatedMetal", "T_CorrugatedMetal", Color.white, 0.42f, 0.55f);
+
+        // Roofs (3 new sets)
+        EnsurePbrMaterial(dict, "Mat_RoofTiles_Terracotta", "T_RoofTiles_Terracotta", Color.white, 0.20f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_RoofTiles_WeatheredBrown", "T_RoofTiles_WeatheredBrown", Color.white, 0.20f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_Roof_BitumenFlat", "T_Roof_BitumenFlat", Color.white, 0.16f, 0.0f);
+
+        // Tree Barks (3 new sets; also upgrade Mat_BirchBark so zero plaster on trunks!)
+        EnsurePbrMaterial(dict, "Mat_Bark_OakDark", "T_Bark_OakDark", Color.white, 0.14f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_Bark_Birch", "T_Bark_Birch", Color.white, 0.16f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_BirchBark", "T_Bark_Birch", Color.white, 0.16f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_Bark_Pine", "T_Bark_Pine", Color.white, 0.14f, 0.0f);
+
+        // Ground, Pavers & Soil
+        EnsurePbrMaterial(dict, "Mat_DrivewayPavers", "T_DrivewayPavers", Color.white, 0.16f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_Cobblestone", "T_Terrain_Cobblestone", Color.white, 0.18f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_SoilDark", "T_Terrain_ForestFloor", new Color(0.75f, 0.72f, 0.68f), 0.10f, 0.0f);
+
+        // Interiors (room-specific walls, floors, painted doors)
+        EnsurePbrMaterial(dict, "Mat_Interior_WallPlaster", "T_Interior_WallPlaster", Color.white, 0.18f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_Interior_WallSage", "T_Interior_WallPlaster", new Color(0.84f, 0.90f, 0.85f), 0.18f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_Interior_WallWarm", "T_Interior_WallPlaster", new Color(0.95f, 0.92f, 0.85f), 0.18f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_Interior_FloorTile", "T_Interior_FloorTile", Color.white, 0.34f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_Interior_WoodFloor", "T_Interior_WoodFloor", Color.white, 0.26f, 0.0f);
+        EnsurePbrMaterial(dict, "Mat_Wood_PaintedDoor", "T_Wood_PaintedDoor", Color.white, 0.32f, 0.0f);
+
+        // Reflective Suburban Window Glass (replaces flat matte black rectangles!)
+        EnsurePbrMaterial(dict, "Mat_WindowDark", "T_WindowGlass_Suburb", new Color(0.88f, 0.93f, 0.98f), 0.86f, 0.10f);
+
+        // Vehicles (metallic paint + dry road dust — zero flat untextured toy paint!)
+        EnsurePbrMaterial(dict, "Mat_CarBody", "T_CarPaint_Detail", new Color(0.42f, 0.46f, 0.50f), 0.68f, 0.45f);
+        EnsurePbrMaterial(dict, "Mat_CarBodySilver", "T_CarPaint_Detail", new Color(0.74f, 0.77f, 0.80f), 0.74f, 0.55f);
+        EnsurePbrMaterial(dict, "Mat_CarBodyOlive", "T_CarPaint_Detail", new Color(0.42f, 0.49f, 0.38f), 0.66f, 0.40f);
+        EnsurePbrMaterial(dict, "Mat_CarBodyWhite", "T_CarPaint_Detail", new Color(0.88f, 0.87f, 0.83f), 0.64f, 0.25f);
+        EnsurePbrMaterial(dict, "Mat_CarBodyBurgundy", "T_CarPaint_Detail", new Color(0.54f, 0.24f, 0.24f), 0.70f, 0.48f);
+        EnsurePbrMaterial(dict, "Mat_CarBodySlateBlue", "T_CarPaint_Detail", new Color(0.32f, 0.42f, 0.52f), 0.70f, 0.48f);
+
+        // Legacy v2 Foliage & Prop materials (Foliage & GroundCover upgraded to alpha-cutout atlases in AP 2!)
         EnsureV2Material(dict, "Mat_AutumnFoliageGold", new Color(0.76f, 0.56f, 0.19f), 0.14f, 0.0f, doubleSided: false, diffuseTexPath: null, normalTexPath: null);
-        EnsureV2Material(dict, "Mat_BirchBark", new Color(0.78f, 0.76f, 0.71f), 0.12f, 0.0f, doubleSided: false, diffuseTexPath: $"{TexRoot}/T_Plaster_Albedo.png", normalTexPath: null);
-        EnsureV2Material(dict, "Mat_SoilDark", new Color(0.19f, 0.15f, 0.12f), 0.06f, 0.0f, doubleSided: false, diffuseTexPath: null, normalTexPath: $"{TexRoot}/T_Concrete_Normal.png");
         EnsureV2Material(dict, "Mat_GrassTuft", new Color(0.31f, 0.39f, 0.22f), 0.08f, 0.0f, doubleSided: true, diffuseTexPath: null, normalTexPath: null);
         EnsureV2Material(dict, "Mat_WeedRust", new Color(0.49f, 0.33f, 0.19f), 0.08f, 0.0f, doubleSided: true, diffuseTexPath: null, normalTexPath: null);
-        EnsureV2Material(dict, "Mat_CurbGranite", new Color(0.76f, 0.77f, 0.74f), 0.18f, 0.0f, doubleSided: false, diffuseTexPath: $"{TexRoot}/T_Concrete_Albedo.png", normalTexPath: $"{TexRoot}/T_Concrete_Normal.png");
-        EnsureV2Material(dict, "Mat_ContainerRust", new Color(0.24f, 0.35f, 0.37f), 0.28f, 0.35f, doubleSided: false, diffuseTexPath: $"{TexRoot}/T_MetalDark_Albedo.png", normalTexPath: $"{TexRoot}/T_MetalDark_Normal.png");
-        EnsureV2Material(dict, "Mat_CarBodySilver", new Color(0.49f, 0.52f, 0.55f), 0.58f, 0.42f, doubleSided: false, diffuseTexPath: null, normalTexPath: null);
-        EnsureV2Material(dict, "Mat_CarBodyOlive", new Color(0.27f, 0.33f, 0.25f), 0.50f, 0.30f, doubleSided: false, diffuseTexPath: null, normalTexPath: null);
-        EnsureV2Material(dict, "Mat_CarBodyWhite", new Color(0.73f, 0.72f, 0.68f), 0.46f, 0.15f, doubleSided: false, diffuseTexPath: null, normalTexPath: null);
+        EnsureV2Material(dict, "Mat_CurbGranite", new Color(0.76f, 0.77f, 0.74f), 0.16f, 0.0f, doubleSided: false, diffuseTexPath: $"{TexRoot}/T_Concrete_Albedo.png", normalTexPath: $"{TexRoot}/T_Concrete_Normal.png");
+        EnsureV2Material(dict, "Mat_ContainerRust", new Color(0.24f, 0.35f, 0.37f), 0.28f, 0.35f, doubleSided: false, diffuseTexPath: $"{TexRoot}/T_CorrugatedMetal_Albedo.png", normalTexPath: $"{TexRoot}/T_CorrugatedMetal_Normal.png");
 
         return dict;
+    }
+
+    private static void EnsurePbrMaterial(
+        Dictionary<string, Material> dict,
+        string matName,
+        string texPrefix,
+        Color baseColor,
+        float smoothness,
+        float metallic)
+    {
+        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+        if (!dict.TryGetValue(matName, out Material mat) || mat == null)
+        {
+            mat = new Material(urpLit) { name = matName, enableInstancing = true };
+            AssetDatabase.CreateAsset(mat, $"{MatRoot}/{matName}.mat");
+            dict[matName] = mat;
+        }
+        else
+        {
+            mat.enableInstancing = true;
+        }
+
+        mat.SetColor("_BaseColor", baseColor);
+        mat.SetFloat("_Smoothness", smoothness);
+        mat.SetFloat("_Metallic", metallic);
+
+        Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/{texPrefix}_Albedo.png");
+        if (albedo != null) mat.SetTexture("_BaseMap", albedo);
+
+        Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/{texPrefix}_Normal.png");
+        if (normal != null)
+        {
+            mat.SetTexture("_BumpMap", normal);
+            mat.SetFloat("_BumpScale", 1.0f);
+            mat.EnableKeyword("_NORMALMAP");
+        }
+
+        Texture2D ms = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/{texPrefix}_MetallicSmoothness.png");
+        if (ms != null)
+        {
+            mat.SetTexture("_MetallicGlossMap", ms);
+            mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+        }
+
+        Texture2D ao = AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexRoot}/{texPrefix}_AO.png");
+        if (ao != null)
+        {
+            mat.SetTexture("_OcclusionMap", ao);
+            mat.SetFloat("_OcclusionStrength", 0.72f);
+        }
+
+        EditorUtility.SetDirty(mat);
+    }
+
+    private static void SanitizeTreeBarkMaterials(GameObject tree, string fbxPath, Dictionary<string, Material> mats)
+    {
+        if (tree == null) return;
+        bool isSpruce = fbxPath.IndexOf("Spruce", StringComparison.OrdinalIgnoreCase) >= 0;
+        bool isBirch = fbxPath.IndexOf("Birch", StringComparison.OrdinalIgnoreCase) >= 0;
+        Material targetBark = isSpruce
+            ? (mats.TryGetValue("Mat_Bark_Pine", out Material pine) ? pine : null)
+            : (isBirch
+                ? (mats.TryGetValue("Mat_Bark_Birch", out Material birch) ? birch : null)
+                : (mats.TryGetValue("Mat_Bark_OakDark", out Material oak) ? oak : null));
+
+        if (targetBark == null) return;
+
+        foreach (MeshRenderer mr in tree.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            Material[] shared = mr.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < shared.Length; i++)
+            {
+                if (shared[i] == null) continue;
+                string mn = shared[i].name;
+                if (mn.Equals("Mat_WoodWeathered", StringComparison.OrdinalIgnoreCase) ||
+                    mn.Equals("Mat_Plaster", StringComparison.OrdinalIgnoreCase) ||
+                    mn.Equals("Mat_MetalDark", StringComparison.OrdinalIgnoreCase) ||
+                    mn.Equals("Mat_BirchBark", StringComparison.OrdinalIgnoreCase))
+                {
+                    shared[i] = targetBark;
+                    changed = true;
+                }
+            }
+            if (changed) mr.sharedMaterials = shared;
+        }
+    }
+
+    private static Material PickInteriorFloorMaterial(string buildingId, string roomId, Dictionary<string, Material> mats)
+    {
+        string combined = $"{buildingId}_{roomId}".ToLowerInvariant();
+        if (combined.Contains("werkstatt") || combined.Contains("garage") || combined.Contains("depot") ||
+            combined.Contains("checkpoint") || combined.Contains("turnhalle") || combined.Contains("storage") ||
+            combined.Contains("lager"))
+        {
+            return mats.TryGetValue("Mat_Concrete", out Material conc) ? conc : null;
+        }
+        if (combined.Contains("apotheke") || combined.Contains("arzt") || combined.Contains("clinic") ||
+            combined.Contains("praxis") || combined.Contains("nahkauf") || combined.Contains("markt") ||
+            combined.Contains("schule") || combined.Contains("rathaus") || combined.Contains("sales") ||
+            combined.Contains("corridor") || combined.Contains("flur") || combined.Contains("hall"))
+        {
+            return mats.TryGetValue("Mat_Interior_FloorTile", out Material tile) ? tile : null;
+        }
+        return mats.TryGetValue("Mat_Interior_WoodFloor", out Material wood) ? wood : null;
+    }
+
+    private static Material PickInteriorWallMaterial(string buildingId, string roomId, Dictionary<string, Material> mats)
+    {
+        string combined = $"{buildingId}_{roomId}".ToLowerInvariant();
+        if (combined.Contains("apotheke") || combined.Contains("arzt") || combined.Contains("clinic") || combined.Contains("praxis"))
+        {
+            return mats.TryGetValue("Mat_Interior_WallSage", out Material sage) ? sage : null;
+        }
+        if (combined.Contains("wohn") || combined.Contains("haus") || combined.Contains("living") ||
+            combined.Contains("pfarr") || combined.Contains("rathaus"))
+        {
+            return mats.TryGetValue("Mat_Interior_WallWarm", out Material warm) ? warm : null;
+        }
+        return mats.TryGetValue("Mat_Interior_WallPlaster", out Material plain) ? plain : null;
+    }
+
+    private static void ApplyDeterministicHouseMaterialVariant(GameObject house, Dictionary<string, Material> mats, int index, bool isAltstadt)
+    {
+        if (house == null) return;
+        string[] plasterChoices = isAltstadt
+            ? new[] { "Mat_Plaster_OldTownCream", "Mat_Plaster_WarmSand", "Mat_HalfTimber_Altstadt", "Mat_Plaster_MutedSage", "Mat_Plaster" }
+            : new[] { "Mat_Plaster_WarmSand", "Mat_Plaster_MutedSage", "Mat_Plaster_OldTownCream", "Mat_Plaster", "Mat_Plaster_WarmSand" };
+        string[] clinkerChoices = { "Mat_ClinkerBrick", "Mat_Clinker_DarkBrown", "Mat_ClinkerBrick" };
+        string[] roofChoices = isAltstadt
+            ? new[] { "Mat_RoofTiles_Terracotta", "Mat_RoofTiles_WeatheredBrown", "Mat_RoofTiles_Terracotta", "Mat_RoofSlate" }
+            : new[] { "Mat_RoofTiles_Terracotta", "Mat_RoofTiles_WeatheredBrown", "Mat_RoofSlate", "Mat_RoofTiles_Terracotta" };
+
+        Material chosenPlaster = mats.TryGetValue(plasterChoices[Math.Abs(index * 7 + 3) % plasterChoices.Length], out Material p) ? p : null;
+        Material chosenClinker = mats.TryGetValue(clinkerChoices[Math.Abs(index * 5 + 1) % clinkerChoices.Length], out Material c) ? c : null;
+        Material chosenRoof = mats.TryGetValue(roofChoices[Math.Abs(index * 11 + 2) % roofChoices.Length], out Material r) ? r : null;
+
+        foreach (MeshRenderer mr in house.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            Material[] shared = mr.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < shared.Length; i++)
+            {
+                if (shared[i] == null) continue;
+                string mn = shared[i].name;
+                if (mn.Equals("Mat_Plaster", StringComparison.OrdinalIgnoreCase) && chosenPlaster != null)
+                {
+                    shared[i] = chosenPlaster;
+                    changed = true;
+                }
+                else if (mn.Equals("Mat_ClinkerBrick", StringComparison.OrdinalIgnoreCase) && chosenClinker != null)
+                {
+                    shared[i] = chosenClinker;
+                    changed = true;
+                }
+                else if (mn.Equals("Mat_RoofSlate", StringComparison.OrdinalIgnoreCase) && chosenRoof != null)
+                {
+                    shared[i] = chosenRoof;
+                    changed = true;
+                }
+            }
+            if (changed) mr.sharedMaterials = shared;
+        }
     }
 
     private static void EnsureV2Material(

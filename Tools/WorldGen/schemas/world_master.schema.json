@@ -54,6 +54,7 @@
       "required": ["heightmapResolution", "maxElevationMeters", "baseElevationMeters"],
       "properties": {
         "heightmapResolution": { "type": "integer", "enum": [513, 1025, 2049] },
+        "layerPreset": { "type": "string", "enum": ["suburb_autumn", "altstadt_historic", "industrial_decay"] },
         "maxElevationMeters": { "type": "number", "minimum": 4, "maximum": 80 },
         "baseElevationMeters": { "type": "number", "minimum": 0.5, "maximum": 40 },
         "hillAmplitudeMeters": { "type": "number", "minimum": 0, "maximum": 25 },

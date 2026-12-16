@@ -23,6 +23,7 @@
   },
   "terrain": {
     "heightmapResolution": 1025,
+    "layerPreset": "suburb_autumn",
     "maxElevationMeters": 34.0,
     "baseElevationMeters": 9.5,
     "hillAmplitudeMeters": 4.6,

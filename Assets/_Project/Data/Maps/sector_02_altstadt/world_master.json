@@ -23,6 +23,7 @@
   },
   "terrain": {
     "heightmapResolution": 1025,
+    "layerPreset": "altstadt_historic",
     "maxElevationMeters": 36.0,
     "baseElevationMeters": 10.0,
     "hillAmplitudeMeters": 4.4,
