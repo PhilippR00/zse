@@ -53,6 +53,10 @@ namespace ZSE.Game.Runtime
             LoadConfig<CrewAndSkillsConfigData, CrewAndSkillsConfig>(
                 configAsset, "crew_and_skills.json", CrewAndSkillsConfig.FromData, CrewAndSkillsConfig.Default);
 
+        public static WeaponCatalogConfig LoadWeaponCatalog(TextAsset configAsset) =>
+            LoadConfig<WeaponCatalogConfigData, WeaponCatalogConfig>(
+                configAsset, "weapons.json", WeaponCatalogConfig.FromData, WeaponCatalogConfig.Default);
+
         private static TConfig LoadConfig<TData, TConfig>(
             TextAsset configAsset,
             string fileName,

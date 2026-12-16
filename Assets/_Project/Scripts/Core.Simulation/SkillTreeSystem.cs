@@ -257,8 +257,8 @@ namespace ZSE.Core.Simulation
                             displayName = "Klara Novak",
                             roleTitle = "Waffenspezialist",
                             specialty = "Ballistik, Nahkampf-Wartung & Nachlade-Drill",
-                            description = "Wartet Schuss- und Nahkampfwaffen zwischen Einsätzen: +10 % 9mm- & Brechstangen-Schaden sowie 10 % schnelleres Nachladen.",
-                            bonusSummaryDe = "+10% Waffen- & Nahkampfschaden · -10% Nachladezeit",
+                            description = "Wartet alle Nahkampf- und Schusswaffen zwischen Einsätzen: +10 % Nahkampf- & Schusswaffenschaden sowie 10 % schnelleres Nachladen.",
+                            bonusSummaryDe = "+10% Nahkampf- & Schusswaffenschaden · -10% Nachladezeit",
                             hireCostCredits = 350,
                             foodPerRaid = 0,
                             waterPerRaid = 1,
@@ -349,8 +349,8 @@ namespace ZSE.Core.Simulation
                     {
                         skillId = "skill_crowbar_impact",
                         discipline = "CombatAndWeapons",
-                        displayName = "Brechstangen-Wucht",
-                        description = "Erhöht den Nahkampf-Schaden der Brechstange um +10 % pro Rang.",
+                        displayName = "Nahkampf-Wucht",
+                        description = "Erhöht den Schaden aller Nahkampfwaffen um +10 % pro Rang.",
                         effectPerRankDe = "+10 % Nahkampf-Schaden / Rang",
                         maxRank = 3,
                         meleeDamageBonusPerRank = 0.10f
@@ -359,9 +359,9 @@ namespace ZSE.Core.Simulation
                     {
                         skillId = "skill_pistol_control",
                         discipline = "CombatAndWeapons",
-                        displayName = "9mm-Rückstoßkontrolle",
-                        description = "Erhöht 9mm-Schaden um +8 % und verkürzt die Nachladezeit um 8 % pro Rang.",
-                        effectPerRankDe = "+8 % 9mm-Schaden · -8 % Nachladezeit / Rang",
+                        displayName = "Schusswaffen-Beherrschung",
+                        description = "Erhöht den Schaden aller Schusswaffen um +8 % und verkürzt die Nachladezeit um 8 % pro Rang.",
+                        effectPerRankDe = "+8 % Schusswaffen-Schaden · -8 % Nachladezeit / Rang",
                         maxRank = 3,
                         firearmDamageBonusPerRank = 0.08f,
                         reloadSpeedBonusPerRank = 0.08f
@@ -687,7 +687,7 @@ namespace ZSE.Core.Simulation
 
             if (FirearmDamageMultiplier > 1.001f)
             {
-                lines.Add(string.Format(CultureInfo.InvariantCulture, "9mm-Schaden: +{0:0} %", (FirearmDamageMultiplier - 1f) * 100f));
+                lines.Add(string.Format(CultureInfo.InvariantCulture, "Schusswaffen-Schaden: +{0:0} %", (FirearmDamageMultiplier - 1f) * 100f));
             }
 
             if (ReloadDurationMultiplier < 0.999f)

@@ -11,7 +11,8 @@ namespace ZSE.Core.Simulation
         Antidote = 3,
         Loot = 4,
         Medical = 5,
-        Consumable = 6
+        Consumable = 6,
+        WeaponAttachment = 7
     }
 
     [Serializable]
@@ -411,19 +412,51 @@ namespace ZSE.Core.Simulation
             return TryGetItem(itemId, out ItemDefinition def) ? def.WeightKg : 0.25f;
         }
 
-        public float ComputeLoadoutPreviewWeightKg(LoadoutSelection selection, PlayerProfileState profile = null)
+        public float ComputeLoadoutPreviewWeightKg(
+            LoadoutSelection selection,
+            PlayerProfileState profile = null,
+            WeaponCatalogConfig weaponCatalog = null)
         {
+            string meleeId = selection.HasExplicitWeaponSelection
+                ? selection.MeleeWeaponId
+                : (profile != null && !string.IsNullOrWhiteSpace(profile.SelectedMeleeWeaponId) ? profile.SelectedMeleeWeaponId : MeleeWeaponId);
+            string firearmId = selection.HasExplicitWeaponSelection
+                ? selection.FirearmWeaponId
+                : (profile != null && !string.IsNullOrWhiteSpace(profile.SelectedFirearmWeaponId) ? profile.SelectedFirearmWeaponId : FirearmWeaponId);
+            string ammoId = selection.HasExplicitWeaponSelection
+                ? selection.AmmoItemId
+                : (profile != null && !string.IsNullOrWhiteSpace(profile.SelectedAmmoItemId) ? profile.SelectedAmmoItemId : AmmoItemId);
+            WeaponAttachmentFlags attachments = selection.HasExplicitWeaponSelection
+                ? (selection.FirearmAttachments | (profile != null ? profile.EquippedFirearmAttachments : WeaponAttachmentFlags.None))
+                : (profile != null ? profile.EquippedFirearmAttachments : WeaponAttachmentFlags.None);
+
             float weight = BaseGearWeightKg;
-            bool hasMelee = selection.TakeMelee && (profile == null || profile.Stash.GetCount(MeleeWeaponId) > 0);
-            bool hasFirearm = selection.TakeFirearm && (profile == null || profile.Stash.GetCount(FirearmWeaponId) > 0);
+            bool hasMelee = selection.TakeMelee && (profile == null || profile.Stash.GetCount(meleeId) > 0);
+            bool hasFirearm = selection.TakeFirearm && (profile == null || profile.Stash.GetCount(firearmId) > 0);
             bool hasAntidote = selection.PutAntidoteInSecureContainer && (profile == null || profile.Stash.GetCount(AntidoteItemId) > 0);
 
-            if (hasMelee) weight += GetUnitWeightKg(MeleeWeaponId);
-            if (hasFirearm) weight += GetUnitWeightKg(FirearmWeaponId);
+            if (hasMelee) weight += GetUnitWeightKg(meleeId);
+            if (hasFirearm)
+            {
+                weight += GetUnitWeightKg(firearmId);
+                if (attachments != WeaponAttachmentFlags.None)
+                {
+                    WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+                    if (catalog.TryGetWeapon(firearmId, out WeaponDefinition firearmDef))
+                    {
+                        weight += catalog.GetAttachmentWeightKg(attachments & firearmDef.SupportedAttachments, this);
+                    }
+                    else
+                    {
+                        weight += catalog.GetAttachmentWeightKg(attachments, this);
+                    }
+                }
+            }
+
             if (hasAntidote) weight += GetUnitWeightKg(AntidoteItemId);
 
-            int ammo = profile != null ? Math.Min(selection.AmmoCount, profile.Stash.GetCount(AmmoItemId)) : selection.AmmoCount;
-            if (ammo > 0) weight += ammo * GetUnitWeightKg(AmmoItemId);
+            int ammo = profile != null ? Math.Min(selection.AmmoCount, profile.Stash.GetCount(ammoId)) : selection.AmmoCount;
+            if (ammo > 0) weight += ammo * GetUnitWeightKg(ammoId);
 
             int bandages = profile != null ? Math.Min(selection.BandageCount, profile.Stash.GetCount(BandageItemId)) : selection.BandageCount;
             if (bandages > 0) weight += bandages * GetUnitWeightKg(BandageItemId);
@@ -450,7 +483,11 @@ namespace ZSE.Core.Simulation
                 DefaultBandageCount,
                 DefaultMedkitCount,
                 DefaultFoodCount,
-                DefaultWaterCount);
+                DefaultWaterCount,
+                MeleeWeaponId,
+                FirearmWeaponId,
+                AmmoItemId,
+                WeaponAttachmentFlags.None);
         }
 
         public static ItemsAndLoadoutsConfig FromData(ItemsAndLoadoutsConfigData data)
@@ -534,8 +571,19 @@ namespace ZSE.Core.Simulation
                 items = new List<ItemDefinitionData>
                 {
                     new ItemDefinitionData { id = "melee_crowbar", displayName = "Brechstange", category = "MeleeWeapon", valueCredits = 60, maxStack = 1, gridWidth = 1, gridHeight = 2, weightKg = 1.80f, description = "Robuste Stahl-Brechstange für leisen Nahkampf." },
+                    new ItemDefinitionData { id = "melee_combat_knife", displayName = "Kampfmesser", category = "MeleeWeapon", valueCredits = 95, maxStack = 1, gridWidth = 1, gridHeight = 1, weightKg = 0.45f, description = "Leichtes taktisches Kampfmesser. Sehr schnelle Schlagfolge bei minimalem Ausdauerverbrauch." },
+                    new ItemDefinitionData { id = "melee_fire_axe", displayName = "Feuerwehraxt", category = "MeleeWeapon", valueCredits = 165, maxStack = 1, gridWidth = 1, gridHeight = 3, weightKg = 2.65f, description = "Schwere Rettungsaxt mit hoher Reichweite und Durchschlagskraft, aber hohem Arm-Stamina-Verbrauch." },
                     new ItemDefinitionData { id = "gun_pistol_9mm", displayName = "9mm Pistole", category = "Firearm", valueCredits = 220, maxStack = 1, gridWidth = 2, gridHeight = 1, weightKg = 1.15f, description = "Kompakte 9mm-Dienstpistole. Laut, aber effektiv auf Distanz." },
+                    new ItemDefinitionData { id = "gun_smg_9mm", displayName = "9mm Maschinenpistole", category = "Firearm", valueCredits = 480, maxStack = 1, gridWidth = 2, gridHeight = 2, weightKg = 2.35f, description = "Kompakte 9mm-MP mit hoher Feuerrate für Nah- und Mitteldistanz. Ideal mit Schalldämpfer." },
+                    new ItemDefinitionData { id = "gun_shotgun_12g", displayName = "12G Pump-Action Schrotflinte", category = "Firearm", valueCredits = 560, maxStack = 1, gridWidth = 3, gridHeight = 1, weightKg = 3.20f, description = "Robuste 12-Gauge-Pumpgun mit verheerender Multi-Pellet-Stoppwirkung im Häuserkampf." },
+                    new ItemDefinitionData { id = "gun_carbine_556", displayName = "5.56 Karabiner", category = "Firearm", valueCredits = 780, maxStack = 1, gridWidth = 3, gridHeight = 2, weightKg = 3.05f, description = "Halbautomatischer 5.56×45mm-Karabiner mit hoher Präzision und Reichweite." },
                     new ItemDefinitionData { id = "ammo_9mm", displayName = "9mm Munition", category = "Ammo", valueCredits = 6, maxStack = 60, gridWidth = 1, gridHeight = 1, weightKg = 0.015f, description = "Standard-9x19mm-Patronen im kompakten Päckchen." },
+                    new ItemDefinitionData { id = "ammo_12g", displayName = "12G Schrotpatronen", category = "Ammo", valueCredits = 14, maxStack = 24, gridWidth = 1, gridHeight = 1, weightKg = 0.045f, description = "Schwere 12-Gauge-Schrotpatronen (Buckshot) für Pump-Action-Schrotflinten." },
+                    new ItemDefinitionData { id = "ammo_556", displayName = "5.56×45mm Munition", category = "Ammo", valueCredits = 12, maxStack = 60, gridWidth = 1, gridHeight = 1, weightKg = 0.013f, description = "Präzisionsgefertigte 5.56×45mm-Gewehrpatronen für Karabiner." },
+                    new ItemDefinitionData { id = "mod_suppressor", displayName = "Schalldämpfer", category = "WeaponAttachment", valueCredits = 290, maxStack = 1, gridWidth = 1, gridHeight = 1, weightKg = 0.32f, description = "Modularer Mündungsdämpfer. Senkt Schusslärm auf ~35 % und reduziert Mündungsfeuer." },
+                    new ItemDefinitionData { id = "mod_red_dot", displayName = "Rotpunkt-Optik", category = "WeaponAttachment", valueCredits = 240, maxStack = 1, gridWidth = 1, gridHeight = 1, weightKg = 0.22f, description = "Kompaktes Reflexvisier. Verbessert die ADS-Zielgenauigkeit und reduziert Streuung." },
+                    new ItemDefinitionData { id = "mod_extended_mag", displayName = "Erweitertes Magazin", category = "WeaponAttachment", valueCredits = 210, maxStack = 1, gridWidth = 1, gridHeight = 1, weightKg = 0.28f, description = "Vergrößertes Magazin für erhöhte Schusskapazität bei leicht höherem Gewicht." },
+                    new ItemDefinitionData { id = "mod_tactical_light", displayName = "Taktische Waffenlampe", category = "WeaponAttachment", valueCredits = 185, maxStack = 1, gridWidth = 1, gridHeight = 1, weightKg = 0.18f, description = "Schienenmontierte LED-Lampe. Wertet das bestehende [F]-Licht im Raid mit höherer Reichweite und geringerem Akkuverbrauch auf." },
                     new ItemDefinitionData { id = "med_antidote", displayName = "Gegenmittel", category = "Antidote", valueCredits = 250, maxStack = 2, gridWidth = 1, gridHeight = 1, weightKg = 0.25f, description = "Versiegelte Antivirus-Ampulle. Stoppt laufende Zombie-Infektion sofort.", isUsableInRaid = true, useDurationSeconds = 1.2f, curesInfection = true },
                     new ItemDefinitionData { id = "med_bandage", displayName = "Verband", category = "Medical", valueCredits = 35, maxStack = 4, gridWidth = 1, gridHeight = 1, weightKg = 0.15f, description = "Sterile Mullbinde. Stoppt aktive Blutungen und stabilisiert leichte Wunden.", isUsableInRaid = true, useDurationSeconds = 1.8f, healHp = 5, stopsBleeding = true },
                     new ItemDefinitionData { id = "loot_med_kit", displayName = "Erste-Hilfe-Medkit", category = "Medical", valueCredits = 90, maxStack = 2, gridWidth = 2, gridHeight = 1, weightKg = 0.75f, description = "Kompaktes Feld-Medkit. Stellt +45 HP über kurze Anwendungszeit wieder her.", isUsableInRaid = true, useDurationSeconds = 3.0f, healHp = 45, stopsBleeding = false },

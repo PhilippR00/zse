@@ -31,6 +31,10 @@ namespace ZSE.Core.Simulation
         public bool IsCrewUndersupplied { get; private set; }
         public InventoryContainer Stash { get; }
         public InventoryGrid StashGrid { get; private set; }
+        public string SelectedMeleeWeaponId { get; private set; }
+        public string SelectedFirearmWeaponId { get; private set; }
+        public string SelectedAmmoItemId { get; private set; }
+        public WeaponAttachmentFlags EquippedFirearmAttachments { get; private set; }
 
         public PlayerProfileState(ItemsAndLoadoutsConfig config)
         {
@@ -45,6 +49,10 @@ namespace ZSE.Core.Simulation
             SecureGridHeight = config.SecureGridHeight;
             Stash = new InventoryContainer();
             StashGrid = new InventoryGrid(config.StashGridWidth, config.StashGridHeight);
+            SelectedMeleeWeaponId = config.MeleeWeaponId;
+            SelectedFirearmWeaponId = config.FirearmWeaponId;
+            SelectedAmmoItemId = config.AmmoItemId;
+            EquippedFirearmAttachments = WeaponAttachmentFlags.None;
 
             for (int i = 0; i < config.StartingStash.Count; i++)
             {
@@ -119,6 +127,34 @@ namespace ZSE.Core.Simulation
         public void SetVehicleUnlocked(bool unlocked)
         {
             VehicleUnlocked = unlocked;
+        }
+
+        public void SetSelectedMeleeWeapon(string weaponId)
+        {
+            SelectedMeleeWeaponId = string.IsNullOrWhiteSpace(weaponId) ? _config.MeleeWeaponId : weaponId.Trim();
+        }
+
+        public void SetSelectedFirearmWeapon(string weaponId, string ammoItemId = null)
+        {
+            SelectedFirearmWeaponId = string.IsNullOrWhiteSpace(weaponId) ? _config.FirearmWeaponId : weaponId.Trim();
+            if (!string.IsNullOrWhiteSpace(ammoItemId))
+            {
+                SelectedAmmoItemId = ammoItemId.Trim();
+            }
+            else if (WeaponCatalogConfig.Default().TryGetWeapon(SelectedFirearmWeaponId, out WeaponDefinition def) &&
+                     !string.IsNullOrWhiteSpace(def.AmmoItemId))
+            {
+                SelectedAmmoItemId = def.AmmoItemId;
+            }
+            else
+            {
+                SelectedAmmoItemId = _config.AmmoItemId;
+            }
+        }
+
+        public void SetEquippedFirearmAttachments(WeaponAttachmentFlags attachments)
+        {
+            EquippedFirearmAttachments = attachments;
         }
 
         public int GetTraderVolume(string traderId)
@@ -501,6 +537,11 @@ namespace ZSE.Core.Simulation
                     Stash.TryAdd(fromGrid[i].ItemId, fromGrid[i].Quantity);
                 }
             }
+
+            SelectedMeleeWeaponId = _config.MeleeWeaponId;
+            SelectedFirearmWeaponId = _config.FirearmWeaponId;
+            SelectedAmmoItemId = _config.AmmoItemId;
+            EquippedFirearmAttachments = WeaponAttachmentFlags.None;
         }
 
         public void RestoreFromSave(ProfileSaveRecord record)
@@ -577,6 +618,10 @@ namespace ZSE.Core.Simulation
                     }
                 }
             }
+
+            SetSelectedMeleeWeapon(record.LastLoadout.MeleeWeaponId);
+            SetSelectedFirearmWeapon(record.LastLoadout.FirearmWeaponId, record.LastLoadout.AmmoItemId);
+            EquippedFirearmAttachments = record.LastLoadout.FirearmAttachments;
         }
     }
 }

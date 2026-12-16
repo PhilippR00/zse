@@ -32,7 +32,37 @@ namespace ZSE.Tests.Headless
             Assert.That(data, Is.Not.Null);
 
             var config = ItemsAndLoadoutsConfig.FromData(data);
-            Assert.That(config.ItemsById.Count, Is.EqualTo(12));
+            Assert.That(config.ItemsById.Count, Is.EqualTo(23));
+            Assert.That(config.TryGetItem("melee_combat_knife", out ItemDefinition knife), Is.True);
+            Assert.That(knife.Category, Is.EqualTo(ItemCategory.MeleeWeapon));
+            Assert.That(knife.GridWidth, Is.EqualTo(1));
+            Assert.That(knife.GridHeight, Is.EqualTo(1));
+            Assert.That(config.TryGetItem("melee_fire_axe", out ItemDefinition axe), Is.True);
+            Assert.That(axe.GridHeight, Is.EqualTo(3));
+            Assert.That(config.TryGetItem("gun_smg_9mm", out ItemDefinition smg), Is.True);
+            Assert.That(smg.GridWidth, Is.EqualTo(2));
+            Assert.That(smg.GridHeight, Is.EqualTo(2));
+            Assert.That(config.TryGetItem("gun_shotgun_12g", out ItemDefinition shotgun), Is.True);
+            Assert.That(shotgun.GridWidth, Is.EqualTo(3));
+            Assert.That(shotgun.GridHeight, Is.EqualTo(1));
+            Assert.That(config.TryGetItem("gun_carbine_556", out ItemDefinition carbine), Is.True);
+            Assert.That(carbine.GridWidth, Is.EqualTo(3));
+            Assert.That(carbine.GridHeight, Is.EqualTo(2));
+            Assert.That(config.TryGetItem("ammo_12g", out ItemDefinition ammo12g), Is.True);
+            Assert.That(ammo12g.MaxStack, Is.EqualTo(24));
+            Assert.That(config.TryGetItem("ammo_556", out ItemDefinition ammo556), Is.True);
+            Assert.That(ammo556.MaxStack, Is.EqualTo(60));
+            Assert.That(config.TryGetItem("mod_suppressor", out ItemDefinition modSup), Is.True);
+            Assert.That(modSup.Category, Is.EqualTo(ItemCategory.WeaponAttachment));
+            Assert.That(modSup.MaxStack, Is.EqualTo(1));
+            Assert.That(modSup.GridWidth, Is.EqualTo(1));
+            Assert.That(modSup.GridHeight, Is.EqualTo(1));
+            Assert.That(config.TryGetItem("mod_red_dot", out ItemDefinition modOpt), Is.True);
+            Assert.That(modOpt.Category, Is.EqualTo(ItemCategory.WeaponAttachment));
+            Assert.That(config.TryGetItem("mod_extended_mag", out ItemDefinition modMag), Is.True);
+            Assert.That(modMag.Category, Is.EqualTo(ItemCategory.WeaponAttachment));
+            Assert.That(config.TryGetItem("mod_tactical_light", out ItemDefinition modLgt), Is.True);
+            Assert.That(modLgt.Category, Is.EqualTo(ItemCategory.WeaponAttachment));
             Assert.That(config.TryGetItem("loot_scrap_metal", out ItemDefinition scrap), Is.True);
             Assert.That(scrap.GridWidth, Is.EqualTo(1));
             Assert.That(config.TryGetItem("loot_med_supplies", out ItemDefinition medSup), Is.True);
@@ -235,6 +265,31 @@ namespace ZSE.Tests.Headless
             Assert.That(config.GetSkillsByDiscipline(SkillDiscipline.StealthAndSurvival).Count, Is.EqualTo(3));
             Assert.That(config.GetSkillsByDiscipline(SkillDiscipline.CombatAndWeapons).Count, Is.EqualTo(3));
             Assert.That(config.GetSkillsByDiscipline(SkillDiscipline.ScavengingAndTech).Count, Is.EqualTo(3));
+            Assert.That(config.FindSkillById("skill_crowbar_impact"), Is.Not.Null);
+            Assert.That(config.FindSkillById("skill_pistol_control"), Is.Not.Null);
+        }
+
+        [Test]
+        public void WeaponsJson_DeserializesAndValidates()
+        {
+            string path = GetDataPath("weapons.json");
+            Assert.That(File.Exists(path), Is.True, $"Missing config file at {path}");
+
+            string json = File.ReadAllText(path);
+            var data = JsonSerializer.Deserialize<WeaponCatalogConfigData>(json, JsonOptions);
+            Assert.That(data, Is.Not.Null);
+
+            var config = WeaponCatalogConfig.FromData(data);
+            Assert.That(config.Weapons.Count, Is.EqualTo(7));
+            Assert.That(config.Attachments.Count, Is.EqualTo(4));
+            Assert.That(config.TryGetWeapon("gun_shotgun_12g", out WeaponDefinition shotgun), Is.True);
+            Assert.That(shotgun.AmmoItemId, Is.EqualTo("ammo_12g"));
+            Assert.That(shotgun.PelletCount, Is.EqualTo(8));
+            Assert.That(shotgun.SupportsAttachment(WeaponAttachmentFlags.Suppressor), Is.False);
+            Assert.That(shotgun.SupportsAttachment(WeaponAttachmentFlags.Optic), Is.True);
+            Assert.That(config.TryGetWeapon("gun_carbine_556", out WeaponDefinition carbine), Is.True);
+            Assert.That(carbine.AmmoItemId, Is.EqualTo("ammo_556"));
+            Assert.That(carbine.SupportsAttachment(WeaponAttachmentFlags.Suppressor), Is.True);
         }
 
         [Test]

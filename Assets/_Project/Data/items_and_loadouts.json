@@ -12,6 +12,28 @@
       "description": "Robuste Stahl-Brechstange für leisen Nahkampf."
     },
     {
+      "id": "melee_combat_knife",
+      "displayName": "Kampfmesser",
+      "category": "MeleeWeapon",
+      "valueCredits": 95,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.45,
+      "description": "Leichtes taktisches Kampfmesser. Sehr schnelle Schlagfolge bei minimalem Ausdauerverbrauch."
+    },
+    {
+      "id": "melee_fire_axe",
+      "displayName": "Feuerwehraxt",
+      "category": "MeleeWeapon",
+      "valueCredits": 165,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 3,
+      "weightKg": 2.65,
+      "description": "Schwere Rettungsaxt mit hoher Reichweite und Durchschlagskraft, aber hohem Arm-Stamina-Verbrauch."
+    },
+    {
       "id": "gun_pistol_9mm",
       "displayName": "9mm Pistole",
       "category": "Firearm",
@@ -23,6 +45,39 @@
       "description": "Kompakte 9mm-Dienstpistole. Laut, aber effektiv auf Distanz."
     },
     {
+      "id": "gun_smg_9mm",
+      "displayName": "9mm Maschinenpistole",
+      "category": "Firearm",
+      "valueCredits": 480,
+      "maxStack": 1,
+      "gridWidth": 2,
+      "gridHeight": 2,
+      "weightKg": 2.35,
+      "description": "Kompakte 9mm-MP mit hoher Feuerrate für Nah- und Mitteldistanz. Ideal mit Schalldämpfer."
+    },
+    {
+      "id": "gun_shotgun_12g",
+      "displayName": "12G Pump-Action Schrotflinte",
+      "category": "Firearm",
+      "valueCredits": 560,
+      "maxStack": 1,
+      "gridWidth": 3,
+      "gridHeight": 1,
+      "weightKg": 3.20,
+      "description": "Robuste 12-Gauge-Pumpgun mit verheerender Multi-Pellet-Stoppwirkung im Häuserkampf."
+    },
+    {
+      "id": "gun_carbine_556",
+      "displayName": "5.56 Karabiner",
+      "category": "Firearm",
+      "valueCredits": 780,
+      "maxStack": 1,
+      "gridWidth": 3,
+      "gridHeight": 2,
+      "weightKg": 3.05,
+      "description": "Halbautomatischer 5.56×45mm-Karabiner mit hoher Präzision und Reichweite."
+    },
+    {
       "id": "ammo_9mm",
       "displayName": "9mm Munition",
       "category": "Ammo",
@@ -32,6 +87,72 @@
       "gridHeight": 1,
       "weightKg": 0.015,
       "description": "Standard-9x19mm-Patronen im kompakten Päckchen."
+    },
+    {
+      "id": "ammo_12g",
+      "displayName": "12G Schrotpatronen",
+      "category": "Ammo",
+      "valueCredits": 14,
+      "maxStack": 24,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.045,
+      "description": "Schwere 12-Gauge-Schrotpatronen (Buckshot) für Pump-Action-Schrotflinten."
+    },
+    {
+      "id": "ammo_556",
+      "displayName": "5.56×45mm Munition",
+      "category": "Ammo",
+      "valueCredits": 12,
+      "maxStack": 60,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.013,
+      "description": "Präzisionsgefertigte 5.56×45mm-Gewehrpatronen für Karabiner."
+    },
+    {
+      "id": "mod_suppressor",
+      "displayName": "Schalldämpfer",
+      "category": "WeaponAttachment",
+      "valueCredits": 290,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.32,
+      "description": "Modularer Mündungsdämpfer. Senkt Schusslärm auf ~35 % und reduziert Mündungsfeuer."
+    },
+    {
+      "id": "mod_red_dot",
+      "displayName": "Rotpunkt-Optik",
+      "category": "WeaponAttachment",
+      "valueCredits": 240,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.22,
+      "description": "Kompaktes Reflexvisier. Verbessert die ADS-Zielgenauigkeit und reduziert Streuung."
+    },
+    {
+      "id": "mod_extended_mag",
+      "displayName": "Erweitertes Magazin",
+      "category": "WeaponAttachment",
+      "valueCredits": 210,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.28,
+      "description": "Vergrößertes Magazin für erhöhte Schusskapazität bei leicht höherem Gewicht."
+    },
+    {
+      "id": "mod_tactical_light",
+      "displayName": "Taktische Waffenlampe",
+      "category": "WeaponAttachment",
+      "valueCredits": 185,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.18,
+      "description": "Schienenmontierte LED-Lampe. Wertet das bestehende [F]-Licht im Raid mit höherer Reichweite und geringerem Akkuverbrauch auf."
     },
     {
       "id": "med_antidote",

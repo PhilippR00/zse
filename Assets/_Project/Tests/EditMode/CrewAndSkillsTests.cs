@@ -451,7 +451,7 @@ namespace ZSE.Tests.EditMode
             ProfileCatalogState restoredCat = ProfileSaveSerializer.DeserializeCatalog(v4JsonA);
             ProfileSaveRecord restored = restoredCat.FindById("drakton");
             Assert.That(restored, Is.Not.Null);
-            Assert.That(restored.SchemaVersion, Is.EqualTo(4));
+            Assert.That(restored.SchemaVersion, Is.EqualTo(ProfileSaveRecord.CurrentSchemaVersion));
             Assert.That(restored.RecruitedCrewRoles, Is.EqualTo(new List<string> { "crew_cook", "crew_medic" }));
             Assert.That(restored.IsCrewUndersupplied, Is.True);
             Assert.That(restored.SkillRanks.Count, Is.EqualTo(2));

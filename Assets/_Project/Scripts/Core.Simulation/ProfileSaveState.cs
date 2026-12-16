@@ -11,7 +11,7 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public sealed class ProfileSaveRecord
     {
-        public const int CurrentSchemaVersion = 4;
+        public const int CurrentSchemaVersion = 5;
         public const string DefaultSectorId = "sector_01_lindenstrasse";
 
         public string ProfileId { get; set; } = string.Empty;
@@ -34,7 +34,19 @@ namespace ZSE.Core.Simulation
         public int StashGridHeight { get; set; } = 12;
         public List<ItemStack> Stash { get; set; } = new List<ItemStack>();
         public List<GridPlacementSaveData> StashGridPlacements { get; set; } = new List<GridPlacementSaveData>();
-        public LoadoutSelection LastLoadout { get; set; } = new LoadoutSelection(true, true, 24, true, 1, 0, 1, 1);
+        public LoadoutSelection LastLoadout { get; set; } = new LoadoutSelection(
+            true,
+            true,
+            24,
+            true,
+            1,
+            0,
+            1,
+            1,
+            "melee_crowbar",
+            "gun_pistol_9mm",
+            "ammo_9mm",
+            WeaponAttachmentFlags.None);
         public string SelectedSectorId { get; set; } = DefaultSectorId;
         public RaidTimeOfDayPreset PreferredTimeOfDay { get; set; } = RaidTimeOfDayPreset.LateAutumnDay;
         public bool VehicleUnlocked { get; set; }
@@ -323,7 +335,21 @@ namespace ZSE.Core.Simulation
             target.StashGridHeight = Math.Max(4, session.Profile.StashGrid.Height);
             target.Stash = session.Profile.Stash.ToSortedList();
             target.StashGridPlacements = session.Profile.StashGrid.ExportPlacements();
-            target.LastLoadout = loadout;
+            target.LastLoadout = loadout.HasExplicitWeaponSelection
+                ? loadout
+                : new LoadoutSelection(
+                    loadout.TakeMelee,
+                    loadout.TakeFirearm,
+                    loadout.AmmoCount,
+                    loadout.PutAntidoteInSecureContainer,
+                    loadout.BandageCount,
+                    loadout.MedkitCount,
+                    loadout.FoodCount,
+                    loadout.WaterCount,
+                    session.Profile.SelectedMeleeWeaponId,
+                    session.Profile.SelectedFirearmWeaponId,
+                    session.Profile.SelectedAmmoItemId,
+                    session.Profile.EquippedFirearmAttachments);
             if (!string.IsNullOrWhiteSpace(sectorId))
             {
                 target.SelectedSectorId = sectorId.Trim();

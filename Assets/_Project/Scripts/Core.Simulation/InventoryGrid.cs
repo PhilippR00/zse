@@ -334,7 +334,68 @@ namespace ZSE.Core.Simulation
         }
 
         /// <summary>
-        /// Atomically stacks into existing partial stacks first, then auto-places remaining stacks (trying unrotated then rotated).
+        /// Atomically checks whether all items in the batch can be auto-added together without mutating the grid.
+        /// </summary>
+        public bool CanAutoAddBatch(IReadOnlyList<ItemStack> items, ItemsAndLoadoutsConfig config)
+        {
+            if (items == null || items.Count == 0)
+            {
+                return true;
+            }
+
+            bool[,] occupied = BuildOccupancyMatrix();
+            var simulatedRemainingCapacity = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < _placements.Count; i++)
+            {
+                GridItemPlacement p = _placements[i];
+                GetItemDimensions(p.ItemId, config, out _, out _, out int maxStack);
+                int room = Math.Max(0, maxStack - p.Quantity);
+                if (room > 0)
+                {
+                    simulatedRemainingCapacity[p.ItemId] =
+                        (simulatedRemainingCapacity.TryGetValue(p.ItemId, out int cur) ? cur : 0) + room;
+                }
+            }
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                ItemStack stack = items[i];
+                if (string.IsNullOrWhiteSpace(stack.ItemId) || stack.Quantity <= 0)
+                {
+                    continue;
+                }
+
+                string normalized = stack.ItemId.Trim();
+                GetItemDimensions(normalized, config, out int baseW, out int baseH, out int maxStack);
+
+                int remaining = stack.Quantity;
+                if (simulatedRemainingCapacity.TryGetValue(normalized, out int availRoom) && availRoom > 0)
+                {
+                    int usedRoom = Math.Min(availRoom, remaining);
+                    remaining -= usedRoom;
+                    simulatedRemainingCapacity[normalized] = availRoom - usedRoom;
+                }
+
+                while (remaining > 0)
+                {
+                    if (!TryFindAndMarkInMatrix(occupied, baseW, baseH, out _, out _, out _))
+                    {
+                        return false;
+                    }
+
+                    int chunk = Math.Min(maxStack, remaining);
+                    remaining -= chunk;
+                    if (chunk < maxStack)
+                    {
+                        int newRoom = maxStack - chunk;
+                        simulatedRemainingCapacity[normalized] =
+                            (simulatedRemainingCapacity.TryGetValue(normalized, out int cur) ? cur : 0) + newRoom;
+                    }
+                }
+            }
+
+            return true;
+        }
         /// Returns false with zero mutations if the full quantity cannot fit.
         /// </summary>
         public bool TryAutoAdd(string itemId, int quantity, ItemsAndLoadoutsConfig config)

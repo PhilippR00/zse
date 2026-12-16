@@ -173,6 +173,7 @@ namespace ZSE.Core.Simulation
         public float RangeMeters { get; }
         public NoiseEvent EmittedNoise { get; }
         public AttackFailureReason FailureReason { get; }
+        public int PelletCount { get; }
 
         public AttackAttemptResult(
             bool succeeded,
@@ -180,7 +181,8 @@ namespace ZSE.Core.Simulation
             int damage,
             float rangeMeters,
             NoiseEvent emittedNoise,
-            AttackFailureReason failureReason)
+            AttackFailureReason failureReason,
+            int pelletCount = 1)
         {
             Succeeded = succeeded;
             WeaponSlot = weaponSlot;
@@ -188,6 +190,7 @@ namespace ZSE.Core.Simulation
             RangeMeters = rangeMeters;
             EmittedNoise = emittedNoise;
             FailureReason = failureReason;
+            PelletCount = Math.Max(1, pelletCount);
         }
     }
 
@@ -204,6 +207,10 @@ namespace ZSE.Core.Simulation
         private float _combatStaminaRegenDelayRemaining;
         private float _footstepNoiseTimer;
         private bool _wasSprinting;
+        private WeaponStatsSnapshot _meleeStats;
+        private WeaponStatsSnapshot _firearmStats;
+        private string _meleeDisplayName;
+        private string _firearmDisplayName;
 
         public CombatAndNoiseConfig Config { get; }
         public int MaxHp => Config.PlayerMaxHp;
@@ -224,6 +231,11 @@ namespace ZSE.Core.Simulation
         public bool HasMeleeWeapon { get; private set; }
         public bool HasFirearm { get; private set; }
         public ActiveWeaponSlot ActiveSlot { get; private set; }
+        public string ActiveMeleeWeaponId => _meleeStats.WeaponId;
+        public string ActiveFirearmWeaponId => _firearmStats.WeaponId;
+        public string ActiveAmmoItemId => _firearmStats.AmmoItemId;
+        public WeaponAttachmentFlags ActiveFirearmAttachments => _firearmStats.Attachments;
+        public int ActiveFirearmMagazineCapacity => Math.Max(1, _firearmStats.MagazineCapacity);
 
         public int AmmoInMagazine { get; private set; }
         public int AmmoInReserve { get; private set; }
@@ -262,11 +274,15 @@ namespace ZSE.Core.Simulation
 
             HasMeleeWeapon = hasMelee;
             HasFirearm = hasFirearm;
+            _meleeStats = WeaponStatsSnapshot.FromCombatConfig(Config, ActiveWeaponSlot.Melee);
+            _firearmStats = WeaponStatsSnapshot.FromCombatConfig(Config, ActiveWeaponSlot.Firearm);
+            _meleeDisplayName = Config.MeleeDisplayName;
+            _firearmDisplayName = Config.FirearmDisplayName;
 
             int clampedAmmo = Math.Max(0, totalAmmo);
             if (hasFirearm)
             {
-                AmmoInMagazine = Math.Min(Config.FirearmMagazineCapacity, clampedAmmo);
+                AmmoInMagazine = Math.Min(_firearmStats.MagazineCapacity, clampedAmmo);
                 AmmoInReserve = clampedAmmo - AmmoInMagazine;
             }
             else
@@ -299,7 +315,7 @@ namespace ZSE.Core.Simulation
             LastNoiseSource = NoiseSourceType.FootstepWalk;
         }
 
-        public void ResetFromRaidLoadout(ActiveRaidLoadout loadout, string ammoItemId)
+        public void ResetFromRaidLoadout(ActiveRaidLoadout loadout, string ammoItemId = null, WeaponCatalogConfig weaponCatalog = null)
         {
             if (loadout == null)
             {
@@ -307,8 +323,112 @@ namespace ZSE.Core.Simulation
                 return;
             }
 
-            int totalAmmo = loadout.CarriedItems.GetCount(ammoItemId);
+            string effectiveAmmoId = !string.IsNullOrWhiteSpace(ammoItemId)
+                ? ammoItemId.Trim()
+                : (!string.IsNullOrWhiteSpace(loadout.AmmoItemId) ? loadout.AmmoItemId : "ammo_9mm");
+
+            bool useCatalog = weaponCatalog != null ||
+                              loadout.FirearmAttachments != WeaponAttachmentFlags.None ||
+                              (loadout.HasMeleeWeapon && !string.Equals(loadout.MeleeWeaponId, Config.MeleeWeaponId, StringComparison.Ordinal)) ||
+                              (loadout.HasFirearm && !string.Equals(loadout.FirearmWeaponId, Config.FirearmWeaponId, StringComparison.Ordinal));
+
+            WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+            WeaponStatsSnapshot meleeSnapshot = WeaponStatsSnapshot.FromCombatConfig(Config, ActiveWeaponSlot.Melee);
+            WeaponStatsSnapshot firearmSnapshot = WeaponStatsSnapshot.FromCombatConfig(Config, ActiveWeaponSlot.Firearm, loadout.FirearmAttachments);
+            string meleeName = Config.MeleeDisplayName;
+            string firearmName = Config.FirearmDisplayName;
+
+            if (useCatalog)
+            {
+                if (loadout.HasMeleeWeapon && catalog.TryGetWeapon(loadout.MeleeWeaponId, out WeaponDefinition meleeDef))
+                {
+                    meleeSnapshot = catalog.BuildWeaponStatsSnapshot(meleeDef.WeaponId);
+                    meleeName = meleeDef.DisplayName;
+                }
+
+                if (loadout.HasFirearm && catalog.TryGetWeapon(loadout.FirearmWeaponId, out WeaponDefinition firearmDef))
+                {
+                    firearmSnapshot = catalog.BuildWeaponStatsSnapshot(firearmDef.WeaponId, loadout.FirearmAttachments);
+                    firearmName = firearmDef.DisplayName;
+                    if (string.IsNullOrWhiteSpace(ammoItemId) && !string.IsNullOrWhiteSpace(firearmDef.AmmoItemId))
+                    {
+                        effectiveAmmoId = firearmDef.AmmoItemId;
+                    }
+                }
+            }
+
+            int totalAmmo = loadout.CarriedItems.GetCount(effectiveAmmoId);
             ResetForRaid(loadout.HasMeleeWeapon, loadout.HasFirearm, totalAmmo);
+
+            _meleeStats = meleeSnapshot;
+            _firearmStats = firearmSnapshot;
+            _meleeDisplayName = meleeName;
+            _firearmDisplayName = firearmName;
+
+            if (loadout.HasFirearm)
+            {
+                int clampedAmmo = Math.Max(0, totalAmmo);
+                AmmoInMagazine = Math.Min(Math.Max(1, _firearmStats.MagazineCapacity), clampedAmmo);
+                AmmoInReserve = clampedAmmo - AmmoInMagazine;
+            }
+        }
+
+        public WeaponStatsSnapshot GetWeaponStatsSnapshot(ActiveWeaponSlot slot)
+        {
+            WeaponStatsSnapshot baseStats = slot == ActiveWeaponSlot.Firearm ? _firearmStats : _meleeStats;
+            if (slot == ActiveWeaponSlot.Firearm)
+            {
+                int dmg = ProgressionModifiers.FirearmDamageMultiplier > 1.001f
+                    ? Math.Max(1, (int)Math.Round(baseStats.Damage * ProgressionModifiers.FirearmDamageMultiplier, MidpointRounding.AwayFromZero))
+                    : baseStats.Damage;
+                float reloadSec = Math.Max(0.25f, baseStats.ReloadSeconds * ProgressionModifiers.ReloadDurationMultiplier);
+                float armCost = baseStats.ArmStaminaCost * ProgressionModifiers.CombatArmStaminaCostMultiplier;
+                return new WeaponStatsSnapshot(
+                    baseStats.WeaponId,
+                    baseStats.Slot,
+                    dmg,
+                    baseStats.RangeMeters,
+                    baseStats.CooldownSeconds,
+                    baseStats.MagazineCapacity,
+                    reloadSec,
+                    baseStats.NoiseRadiusMeters,
+                    baseStats.NoiseIntensity,
+                    baseStats.Attachments,
+                    baseStats.AmmoItemId,
+                    baseStats.PelletCount,
+                    armCost,
+                    baseStats.SpreadHipDegrees,
+                    baseStats.SpreadAdsDegrees,
+                    baseStats.RecoilScale,
+                    baseStats.WeightKg,
+                    baseStats.TacticalLightRangeMultiplier,
+                    baseStats.TacticalLightDrainMultiplier);
+            }
+
+            int meleeDmg = ProgressionModifiers.MeleeDamageMultiplier > 1.001f
+                ? Math.Max(1, (int)Math.Round(baseStats.Damage * ProgressionModifiers.MeleeDamageMultiplier, MidpointRounding.AwayFromZero))
+                : baseStats.Damage;
+            float meleeStam = baseStats.ArmStaminaCost * ProgressionModifiers.CombatArmStaminaCostMultiplier;
+            return new WeaponStatsSnapshot(
+                baseStats.WeaponId,
+                baseStats.Slot,
+                meleeDmg,
+                baseStats.RangeMeters,
+                baseStats.CooldownSeconds,
+                0,
+                0f,
+                baseStats.NoiseRadiusMeters,
+                baseStats.NoiseIntensity,
+                WeaponAttachmentFlags.None,
+                string.Empty,
+                baseStats.PelletCount,
+                meleeStam,
+                baseStats.SpreadHipDegrees,
+                baseStats.SpreadAdsDegrees,
+                baseStats.RecoilScale,
+                baseStats.WeightKg,
+                1.0f,
+                1.0f);
         }
 
         public void ApplyProgressionModifiers(PlayerProgressionModifiers modifiers)
@@ -350,8 +470,8 @@ namespace ZSE.Core.Simulation
         {
             return ActiveSlot switch
             {
-                ActiveWeaponSlot.Melee => Config.MeleeDisplayName,
-                ActiveWeaponSlot.Firearm => Config.FirearmDisplayName,
+                ActiveWeaponSlot.Melee => string.IsNullOrWhiteSpace(_meleeDisplayName) ? Config.MeleeDisplayName : _meleeDisplayName,
+                ActiveWeaponSlot.Firearm => string.IsNullOrWhiteSpace(_firearmDisplayName) ? Config.FirearmDisplayName : _firearmDisplayName,
                 _ => "Fäuste (Not-Nahkampf)"
             };
         }
@@ -506,30 +626,38 @@ namespace ZSE.Core.Simulation
                 }
 
                 AmmoInMagazine--;
-                AttackCooldownRemaining = Config.FirearmCooldownSeconds;
+                AttackCooldownRemaining = _firearmStats.CooldownSeconds;
+                float firearmArmCost = _firearmStats.ArmStaminaCost * ProgressionModifiers.CombatArmStaminaCostMultiplier;
+                if (firearmArmCost > 0.001f)
+                {
+                    CurrentCombatStamina = Math.Max(0f, CurrentCombatStamina - firearmArmCost);
+                    _combatStaminaRegenDelayRemaining = Config.CombatStaminaRegenDelaySeconds;
+                }
 
                 NoiseEvent gunshotNoise = EmitNoise(
                     noiseBus,
                     origin,
-                    Config.FirearmNoiseRadiusMeters,
-                    Config.FirearmNoiseIntensity,
+                    _firearmStats.NoiseRadiusMeters,
+                    _firearmStats.NoiseIntensity,
                     NoiseSourceType.Gunshot);
 
                 int firearmDmg = ProgressionModifiers.FirearmDamageMultiplier > 1.001f
-                    ? Math.Max(1, (int)Math.Round(Config.FirearmDamage * ProgressionModifiers.FirearmDamageMultiplier, MidpointRounding.AwayFromZero))
-                    : Config.FirearmDamage;
+                    ? Math.Max(1, (int)Math.Round(_firearmStats.Damage * ProgressionModifiers.FirearmDamageMultiplier, MidpointRounding.AwayFromZero))
+                    : _firearmStats.Damage;
 
                 return new AttackAttemptResult(
                     succeeded: true,
                     weaponSlot: ActiveWeaponSlot.Firearm,
                     damage: firearmDmg,
-                    rangeMeters: Config.FirearmRangeMeters,
+                    rangeMeters: _firearmStats.RangeMeters,
                     emittedNoise: gunshotNoise,
-                    failureReason: AttackFailureReason.None);
+                    failureReason: AttackFailureReason.None,
+                    pelletCount: _firearmStats.PelletCount);
             }
 
             // Melee or Unarmed fallback -> uses Combat / Arm Stamina ONLY!
-            float effectiveMeleeStaminaCost = Config.MeleeStaminaCost * ProgressionModifiers.CombatArmStaminaCostMultiplier;
+            float baseStaminaCost = ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.ArmStaminaCost : Config.MeleeStaminaCost;
+            float effectiveMeleeStaminaCost = baseStaminaCost * ProgressionModifiers.CombatArmStaminaCostMultiplier;
             if (CurrentCombatStamina < effectiveMeleeStaminaCost)
             {
                 return FailedAttack(AttackFailureReason.InsufficientStamina);
@@ -537,19 +665,21 @@ namespace ZSE.Core.Simulation
 
             CurrentCombatStamina = Math.Max(0f, CurrentCombatStamina - effectiveMeleeStaminaCost);
             _combatStaminaRegenDelayRemaining = Config.CombatStaminaRegenDelaySeconds;
-            AttackCooldownRemaining = Config.MeleeCooldownSeconds;
+            AttackCooldownRemaining = ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.CooldownSeconds : Config.MeleeCooldownSeconds;
 
-            int baseMeleeDmg = ActiveSlot == ActiveWeaponSlot.Melee ? Config.MeleeDamage : UnarmedFallbackDamage;
+            int baseMeleeDmg = ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.Damage : UnarmedFallbackDamage;
             int dmg = ActiveSlot == ActiveWeaponSlot.Melee && ProgressionModifiers.MeleeDamageMultiplier > 1.001f
                 ? Math.Max(1, (int)Math.Round(baseMeleeDmg * ProgressionModifiers.MeleeDamageMultiplier, MidpointRounding.AwayFromZero))
                 : baseMeleeDmg;
-            float range = ActiveSlot == ActiveWeaponSlot.Melee ? Config.MeleeRangeMeters : UnarmedFallbackRange;
+            float range = ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.RangeMeters : UnarmedFallbackRange;
+            float meleeNoiseRad = ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.NoiseRadiusMeters : Config.MeleeNoiseRadiusMeters;
+            float meleeNoiseInt = ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.NoiseIntensity : Config.MeleeNoiseIntensity;
 
             NoiseEvent meleeNoise = EmitNoise(
                 noiseBus,
                 origin,
-                Config.MeleeNoiseRadiusMeters,
-                Config.MeleeNoiseIntensity,
+                meleeNoiseRad,
+                meleeNoiseInt,
                 NoiseSourceType.MeleeSwing);
 
             return new AttackAttemptResult(
@@ -568,13 +698,13 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            if (IsReloading || AmmoInMagazine >= Config.FirearmMagazineCapacity || AmmoInReserve <= 0)
+            if (IsReloading || AmmoInMagazine >= ActiveFirearmMagazineCapacity || AmmoInReserve <= 0)
             {
                 return false;
             }
 
             IsReloading = true;
-            ReloadRemainingSeconds = Math.Max(0.25f, Config.FirearmReloadSeconds * ProgressionModifiers.ReloadDurationMultiplier);
+            ReloadRemainingSeconds = Math.Max(0.25f, _firearmStats.ReloadSeconds * ProgressionModifiers.ReloadDurationMultiplier);
             return true;
         }
 
@@ -684,7 +814,7 @@ namespace ZSE.Core.Simulation
             IsReloading = false;
             ReloadRemainingSeconds = 0f;
 
-            int needed = Config.FirearmMagazineCapacity - AmmoInMagazine;
+            int needed = ActiveFirearmMagazineCapacity - AmmoInMagazine;
             int loaded = Math.Min(needed, AmmoInReserve);
             AmmoInMagazine += loaded;
             AmmoInReserve -= loaded;

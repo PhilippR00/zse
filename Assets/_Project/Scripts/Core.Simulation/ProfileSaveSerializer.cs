@@ -255,7 +255,7 @@ namespace ZSE.Core.Simulation
 
             sb.Append("],\n");
 
-            // Loadout
+            // Loadout (v1-v4 fields + v5 weapon IDs & attachments)
             SimpleJsonCodec.WriteIndent(sb, childIndent);
             sb.Append("\"lastLoadout\": {\n");
             SimpleJsonCodec.WriteBoolProperty(sb, "takeMelee", record.LastLoadout.TakeMelee, childIndent + 1, true);
@@ -265,7 +265,11 @@ namespace ZSE.Core.Simulation
             SimpleJsonCodec.WriteIntProperty(sb, "bandageCount", Math.Max(0, record.LastLoadout.BandageCount), childIndent + 1, true);
             SimpleJsonCodec.WriteIntProperty(sb, "medkitCount", Math.Max(0, record.LastLoadout.MedkitCount), childIndent + 1, true);
             SimpleJsonCodec.WriteIntProperty(sb, "foodCount", Math.Max(0, record.LastLoadout.FoodCount), childIndent + 1, true);
-            SimpleJsonCodec.WriteIntProperty(sb, "waterCount", Math.Max(0, record.LastLoadout.WaterCount), childIndent + 1, false);
+            SimpleJsonCodec.WriteIntProperty(sb, "waterCount", Math.Max(0, record.LastLoadout.WaterCount), childIndent + 1, true);
+            SimpleJsonCodec.WriteStringProperty(sb, "meleeWeaponId", record.LastLoadout.MeleeWeaponId, childIndent + 1, true);
+            SimpleJsonCodec.WriteStringProperty(sb, "firearmWeaponId", record.LastLoadout.FirearmWeaponId, childIndent + 1, true);
+            SimpleJsonCodec.WriteStringProperty(sb, "ammoItemId", record.LastLoadout.AmmoItemId, childIndent + 1, true);
+            SimpleJsonCodec.WriteIntProperty(sb, "firearmAttachments", (int)record.LastLoadout.FirearmAttachments, childIndent + 1, false);
             SimpleJsonCodec.WriteIndent(sb, childIndent);
             sb.Append("},\n");
 
@@ -566,6 +570,10 @@ namespace ZSE.Core.Simulation
             int medkitCount = 0;
             int foodCount = 0;
             int waterCount = 0;
+            string meleeWeaponId = "melee_crowbar";
+            string firearmWeaponId = "gun_pistol_9mm";
+            string ammoItemId = null;
+            WeaponAttachmentFlags firearmAttachments = WeaponAttachmentFlags.None;
             if (SimpleJsonCodec.TryGetObject(obj, "lastLoadout", out Dictionary<string, object> loadoutObj))
             {
                 if (SimpleJsonCodec.TryGetBool(loadoutObj, "takeMelee", out bool parsedMelee))
@@ -606,6 +614,44 @@ namespace ZSE.Core.Simulation
                 if (SimpleJsonCodec.TryGetInt(loadoutObj, "waterCount", out int parsedWater))
                 {
                     waterCount = Math.Max(0, parsedWater);
+                }
+
+                if (SimpleJsonCodec.TryGetString(loadoutObj, "meleeWeaponId", out string parsedMeleeId) &&
+                    !string.IsNullOrWhiteSpace(parsedMeleeId))
+                {
+                    meleeWeaponId = parsedMeleeId.Trim();
+                }
+
+                if (SimpleJsonCodec.TryGetString(loadoutObj, "firearmWeaponId", out string parsedFirearmId) &&
+                    !string.IsNullOrWhiteSpace(parsedFirearmId))
+                {
+                    firearmWeaponId = parsedFirearmId.Trim();
+                }
+
+                if (SimpleJsonCodec.TryGetString(loadoutObj, "ammoItemId", out string parsedAmmoId) &&
+                    !string.IsNullOrWhiteSpace(parsedAmmoId))
+                {
+                    ammoItemId = parsedAmmoId.Trim();
+                }
+
+                if (SimpleJsonCodec.TryGetInt(loadoutObj, "firearmAttachments", out int parsedAttachmentsMask))
+                {
+                    WeaponAttachmentFlags validMask = WeaponAttachmentFlags.Suppressor |
+                                                      WeaponAttachmentFlags.Optic |
+                                                      WeaponAttachmentFlags.TacticalLight |
+                                                      WeaponAttachmentFlags.ExtendedMagazine;
+                    firearmAttachments = (WeaponAttachmentFlags)parsedAttachmentsMask & validMask;
+                }
+                else if (SimpleJsonCodec.TryGetArray(loadoutObj, "firearmAttachments", out List<object> attachmentNames))
+                {
+                    for (int i = 0; i < attachmentNames.Count; i++)
+                    {
+                        if (attachmentNames[i] is string attStr &&
+                            Enum.TryParse(attStr.Trim(), ignoreCase: true, out WeaponAttachmentFlags parsedFlag))
+                        {
+                            firearmAttachments |= parsedFlag;
+                        }
+                    }
                 }
             }
 
@@ -713,7 +759,19 @@ namespace ZSE.Core.Simulation
                 StashGridHeight = stashH,
                 Stash = stashContainer.ToSortedList(),
                 StashGridPlacements = gridPlacements,
-                LastLoadout = new LoadoutSelection(takeMelee, takeFirearm, ammoCount, secureAntidote, bandageCount, medkitCount, foodCount, waterCount),
+                LastLoadout = new LoadoutSelection(
+                    takeMelee,
+                    takeFirearm,
+                    ammoCount,
+                    secureAntidote,
+                    bandageCount,
+                    medkitCount,
+                    foodCount,
+                    waterCount,
+                    meleeWeaponId,
+                    firearmWeaponId,
+                    ammoItemId,
+                    firearmAttachments),
                 SelectedSectorId = selectedSectorId,
                 PreferredTimeOfDay = timeOfDay,
                 VehicleUnlocked = vehicleUnlocked,

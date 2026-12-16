@@ -1,0 +1,1181 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace ZSE.Core.Simulation
+{
+    public enum WeaponModSlot
+    {
+        None = 0,
+        Muzzle = 1,
+        Optic = 2,
+        Magazine = 3,
+        Rail = 4
+    }
+
+    public enum WeaponModFailureReason
+    {
+        None = 0,
+        InvalidSessionOrPhase = 1,
+        UnknownWeapon = 2,
+        InvalidWeaponSlot = 3,
+        WeaponNotOwnedInStash = 4,
+        UnknownModItem = 5,
+        ModNotOwnedInStash = 6,
+        ModAlreadyAttached = 7,
+        ModNotAttached = 8,
+        ModIncompatibleWithWeapon = 9,
+        NoFirearmSelected = 10,
+        StashGridFull = 11,
+        IncompatibleModsDoNotFitInStash = 12
+    }
+
+    [Serializable]
+    public sealed class WeaponDefinitionData
+    {
+        public string weaponId = string.Empty;
+        public string displayName = string.Empty;
+        public string slot = "Firearm";
+        public string ammoItemId = string.Empty;
+        public int damage = 34;
+        public int pelletCount = 1;
+        public float rangeMeters = 34.0f;
+        public float cooldownSeconds = 0.26f;
+        public int magazineCapacity = 0;
+        public float reloadSeconds = 0f;
+        public float armStaminaCost = 0f;
+        public float spreadHipDegrees = 0f;
+        public float spreadAdsDegrees = 0f;
+        public float recoilScale = 1.0f;
+        public float noiseRadiusMeters = 44.0f;
+        public float noiseIntensity = 1.0f;
+        public float weightKg = 1.15f;
+        public List<string> supportedAttachments = new List<string>();
+    }
+
+    [Serializable]
+    public sealed class WeaponAttachmentDefinitionData
+    {
+        public string itemId = string.Empty;
+        public string flag = "None";
+        public string modSlot = "None";
+        public string displayName = string.Empty;
+        public float weightKg = 0.25f;
+        public float noiseRadiusMultiplier = 1.0f;
+        public float noiseIntensityMultiplier = 1.0f;
+        public float spreadHipMultiplier = 1.0f;
+        public float spreadAdsMultiplier = 1.0f;
+        public float recoilMultiplier = 1.0f;
+        public float reloadSecondsMultiplier = 1.0f;
+        public int extraMagazineMinBonus = 0;
+        public float extraMagazineRatio = 0f;
+        public float tacticalLightRangeMultiplier = 1.0f;
+        public float tacticalLightDrainMultiplier = 1.0f;
+    }
+
+    [Serializable]
+    public sealed class WeaponCatalogConfigData
+    {
+        public List<WeaponDefinitionData> weapons = new List<WeaponDefinitionData>();
+        public List<WeaponAttachmentDefinitionData> attachments = new List<WeaponAttachmentDefinitionData>();
+    }
+
+    public sealed class WeaponDefinition
+    {
+        public string WeaponId { get; }
+        public string DisplayName { get; }
+        public ActiveWeaponSlot Slot { get; }
+        public string AmmoItemId { get; }
+        public int Damage { get; }
+        public int PelletCount { get; }
+        public float RangeMeters { get; }
+        public float CooldownSeconds { get; }
+        public int MagazineCapacity { get; }
+        public float ReloadSeconds { get; }
+        public float ArmStaminaCost { get; }
+        public float SpreadHipDegrees { get; }
+        public float SpreadAdsDegrees { get; }
+        public float RecoilScale { get; }
+        public float NoiseRadiusMeters { get; }
+        public float NoiseIntensity { get; }
+        public float WeightKg { get; }
+        public WeaponAttachmentFlags SupportedAttachments { get; }
+
+        public WeaponDefinition(WeaponDefinitionData data)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            if (string.IsNullOrWhiteSpace(data.weaponId))
+            {
+                throw new ArgumentException("WeaponId must not be empty.", nameof(data));
+            }
+
+            WeaponId = data.weaponId.Trim();
+            DisplayName = string.IsNullOrWhiteSpace(data.displayName) ? WeaponId : data.displayName.Trim();
+            Slot = ParseSlot(data.slot);
+            AmmoItemId = Slot == ActiveWeaponSlot.Firearm && !string.IsNullOrWhiteSpace(data.ammoItemId)
+                ? data.ammoItemId.Trim()
+                : string.Empty;
+            Damage = Math.Max(1, data.damage);
+            PelletCount = Math.Max(1, data.pelletCount);
+            RangeMeters = Math.Max(0.5f, SimMath.SanitizeFinite(data.rangeMeters, 2.0f));
+            CooldownSeconds = Math.Max(0.05f, SimMath.SanitizeFinite(data.cooldownSeconds, 0.5f));
+            MagazineCapacity = Slot == ActiveWeaponSlot.Firearm ? Math.Max(1, data.magazineCapacity) : 0;
+            ReloadSeconds = Slot == ActiveWeaponSlot.Firearm ? Math.Max(0.25f, SimMath.SanitizeFinite(data.reloadSeconds, 1.5f)) : 0f;
+            ArmStaminaCost = Math.Max(0f, SimMath.SanitizeFinite(data.armStaminaCost, 0f));
+            SpreadHipDegrees = Math.Max(0f, SimMath.SanitizeFinite(data.spreadHipDegrees, 0f));
+            SpreadAdsDegrees = Math.Max(0f, SimMath.SanitizeFinite(data.spreadAdsDegrees, 0f));
+            RecoilScale = Math.Max(0.1f, SimMath.SanitizeFinite(data.recoilScale, 1.0f));
+            NoiseRadiusMeters = Math.Max(0f, SimMath.SanitizeFinite(data.noiseRadiusMeters, 0f));
+            NoiseIntensity = SimMath.ClampFinite(data.noiseIntensity, 0f, 1f, 0f);
+            WeightKg = Math.Max(0.05f, SimMath.SanitizeFinite(data.weightKg, 1.0f));
+            SupportedAttachments = Slot == ActiveWeaponSlot.Firearm
+                ? ParseAttachmentFlags(data.supportedAttachments)
+                : WeaponAttachmentFlags.None;
+        }
+
+        public bool SupportsAttachment(WeaponAttachmentFlags flag)
+        {
+            return flag != WeaponAttachmentFlags.None && (SupportedAttachments & flag) == flag;
+        }
+
+        private static ActiveWeaponSlot ParseSlot(string raw)
+        {
+            if (string.Equals(raw?.Trim(), "Melee", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(raw?.Trim(), "MeleeWeapon", StringComparison.OrdinalIgnoreCase))
+            {
+                return ActiveWeaponSlot.Melee;
+            }
+
+            if (string.Equals(raw?.Trim(), "Firearm", StringComparison.OrdinalIgnoreCase))
+            {
+                return ActiveWeaponSlot.Firearm;
+            }
+
+            throw new ArgumentException($"Invalid weapon slot '{raw}'.");
+        }
+
+        private static WeaponAttachmentFlags ParseAttachmentFlags(IReadOnlyList<string> rawFlags)
+        {
+            WeaponAttachmentFlags result = WeaponAttachmentFlags.None;
+            if (rawFlags == null)
+            {
+                return result;
+            }
+
+            for (int i = 0; i < rawFlags.Count; i++)
+            {
+                string token = rawFlags[i];
+                if (string.IsNullOrWhiteSpace(token))
+                {
+                    continue;
+                }
+
+                if (Enum.TryParse(token.Trim(), ignoreCase: true, out WeaponAttachmentFlags parsed))
+                {
+                    result |= parsed;
+                }
+            }
+
+            return result;
+        }
+    }
+
+    public sealed class WeaponAttachmentDefinition
+    {
+        public string ItemId { get; }
+        public WeaponAttachmentFlags Flag { get; }
+        public WeaponModSlot ModSlot { get; }
+        public string DisplayName { get; }
+        public float WeightKg { get; }
+        public float NoiseRadiusMultiplier { get; }
+        public float NoiseIntensityMultiplier { get; }
+        public float SpreadHipMultiplier { get; }
+        public float SpreadAdsMultiplier { get; }
+        public float RecoilMultiplier { get; }
+        public float ReloadSecondsMultiplier { get; }
+        public int ExtraMagazineMinBonus { get; }
+        public float ExtraMagazineRatio { get; }
+        public float TacticalLightRangeMultiplier { get; }
+        public float TacticalLightDrainMultiplier { get; }
+
+        public WeaponAttachmentDefinition(WeaponAttachmentDefinitionData data)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            if (string.IsNullOrWhiteSpace(data.itemId))
+            {
+                throw new ArgumentException("Attachment itemId must not be empty.", nameof(data));
+            }
+
+            if (!Enum.TryParse(data.flag?.Trim(), ignoreCase: true, out WeaponAttachmentFlags parsedFlag) ||
+                parsedFlag == WeaponAttachmentFlags.None)
+            {
+                throw new ArgumentException($"Invalid attachment flag '{data.flag}' for '{data.itemId}'.", nameof(data));
+            }
+
+            Enum.TryParse(data.modSlot?.Trim(), ignoreCase: true, out WeaponModSlot parsedSlot);
+
+            ItemId = data.itemId.Trim();
+            Flag = parsedFlag;
+            ModSlot = parsedSlot;
+            DisplayName = string.IsNullOrWhiteSpace(data.displayName) ? ItemId : data.displayName.Trim();
+            WeightKg = Math.Max(0f, SimMath.SanitizeFinite(data.weightKg, 0.2f));
+            NoiseRadiusMultiplier = SimMath.ClampFinite(data.noiseRadiusMultiplier, 0.1f, 2.0f, 1.0f);
+            NoiseIntensityMultiplier = SimMath.ClampFinite(data.noiseIntensityMultiplier, 0.1f, 2.0f, 1.0f);
+            SpreadHipMultiplier = SimMath.ClampFinite(data.spreadHipMultiplier, 0.2f, 2.0f, 1.0f);
+            SpreadAdsMultiplier = SimMath.ClampFinite(data.spreadAdsMultiplier, 0.2f, 2.0f, 1.0f);
+            RecoilMultiplier = SimMath.ClampFinite(data.recoilMultiplier, 0.3f, 2.0f, 1.0f);
+            ReloadSecondsMultiplier = SimMath.ClampFinite(data.reloadSecondsMultiplier, 0.5f, 2.0f, 1.0f);
+            ExtraMagazineMinBonus = Math.Max(0, data.extraMagazineMinBonus);
+            ExtraMagazineRatio = SimMath.ClampFinite(data.extraMagazineRatio, 0f, 2.0f, 0f);
+            TacticalLightRangeMultiplier = Math.Max(1.0f, SimMath.SanitizeFinite(data.tacticalLightRangeMultiplier, 1.0f));
+            TacticalLightDrainMultiplier = SimMath.ClampFinite(data.tacticalLightDrainMultiplier, 0.25f, 1.0f, 1.0f);
+        }
+    }
+
+    public sealed class WeaponCatalogConfig
+    {
+        private readonly Dictionary<string, WeaponDefinition> _weaponsById =
+            new Dictionary<string, WeaponDefinition>(StringComparer.Ordinal);
+        private readonly List<WeaponDefinition> _weapons = new List<WeaponDefinition>();
+        private readonly Dictionary<string, WeaponAttachmentDefinition> _attachmentsByItemId =
+            new Dictionary<string, WeaponAttachmentDefinition>(StringComparer.Ordinal);
+        private readonly Dictionary<WeaponAttachmentFlags, WeaponAttachmentDefinition> _attachmentsByFlag =
+            new Dictionary<WeaponAttachmentFlags, WeaponAttachmentDefinition>();
+        private readonly List<WeaponAttachmentDefinition> _attachments = new List<WeaponAttachmentDefinition>();
+
+        public IReadOnlyList<WeaponDefinition> Weapons => _weapons;
+        public IReadOnlyList<WeaponAttachmentDefinition> Attachments => _attachments;
+
+        private WeaponCatalogConfig(WeaponCatalogConfigData data)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+
+            if (data.weapons != null)
+            {
+                for (int i = 0; i < data.weapons.Count; i++)
+                {
+                    WeaponDefinitionData raw = data.weapons[i];
+                    if (raw == null || string.IsNullOrWhiteSpace(raw.weaponId))
+                    {
+                        continue;
+                    }
+
+                    var def = new WeaponDefinition(raw);
+                    if (_weaponsById.ContainsKey(def.WeaponId))
+                    {
+                        throw new ArgumentException($"Duplicate weapon id '{def.WeaponId}'.", nameof(data));
+                    }
+
+                    _weaponsById[def.WeaponId] = def;
+                    _weapons.Add(def);
+                }
+            }
+
+            if (_weapons.Count == 0)
+            {
+                throw new ArgumentException("Weapon catalog must contain at least one weapon.", nameof(data));
+            }
+
+            if (data.attachments != null)
+            {
+                for (int i = 0; i < data.attachments.Count; i++)
+                {
+                    WeaponAttachmentDefinitionData raw = data.attachments[i];
+                    if (raw == null || string.IsNullOrWhiteSpace(raw.itemId))
+                    {
+                        continue;
+                    }
+
+                    var att = new WeaponAttachmentDefinition(raw);
+                    if (_attachmentsByItemId.ContainsKey(att.ItemId))
+                    {
+                        throw new ArgumentException($"Duplicate attachment itemId '{att.ItemId}'.", nameof(data));
+                    }
+
+                    _attachmentsByItemId[att.ItemId] = att;
+                    _attachmentsByFlag[att.Flag] = att;
+                    _attachments.Add(att);
+                }
+            }
+        }
+
+        public bool TryGetWeapon(string weaponId, out WeaponDefinition weapon)
+        {
+            if (string.IsNullOrWhiteSpace(weaponId))
+            {
+                weapon = null;
+                return false;
+            }
+
+            return _weaponsById.TryGetValue(weaponId.Trim(), out weapon);
+        }
+
+        public List<WeaponDefinition> GetWeaponsBySlot(ActiveWeaponSlot slot)
+        {
+            var result = new List<WeaponDefinition>(4);
+            for (int i = 0; i < _weapons.Count; i++)
+            {
+                if (_weapons[i].Slot == slot)
+                {
+                    result.Add(_weapons[i]);
+                }
+            }
+
+            return result;
+        }
+
+        public bool TryGetAttachmentByItemId(string itemId, out WeaponAttachmentDefinition attachment)
+        {
+            if (string.IsNullOrWhiteSpace(itemId))
+            {
+                attachment = null;
+                return false;
+            }
+
+            return _attachmentsByItemId.TryGetValue(itemId.Trim(), out attachment);
+        }
+
+        public bool TryGetAttachmentByFlag(WeaponAttachmentFlags flag, out WeaponAttachmentDefinition attachment)
+        {
+            return _attachmentsByFlag.TryGetValue(flag, out attachment);
+        }
+
+        public string GetAttachmentItemId(WeaponAttachmentFlags singleFlag)
+        {
+            if (_attachmentsByFlag.TryGetValue(singleFlag, out WeaponAttachmentDefinition def))
+            {
+                return def.ItemId;
+            }
+
+            return singleFlag switch
+            {
+                WeaponAttachmentFlags.Suppressor => "mod_suppressor",
+                WeaponAttachmentFlags.Optic => "mod_red_dot",
+                WeaponAttachmentFlags.ExtendedMagazine => "mod_extended_mag",
+                WeaponAttachmentFlags.TacticalLight => "mod_tactical_light",
+                _ => string.Empty
+            };
+        }
+
+        public WeaponAttachmentFlags GetAttachmentFlagForItemId(string itemId)
+        {
+            if (TryGetAttachmentByItemId(itemId, out WeaponAttachmentDefinition def))
+            {
+                return def.Flag;
+            }
+
+            return itemId?.Trim() switch
+            {
+                "mod_suppressor" => WeaponAttachmentFlags.Suppressor,
+                "mod_red_dot" => WeaponAttachmentFlags.Optic,
+                "mod_extended_mag" => WeaponAttachmentFlags.ExtendedMagazine,
+                "mod_tactical_light" => WeaponAttachmentFlags.TacticalLight,
+                _ => WeaponAttachmentFlags.None
+            };
+        }
+
+        public float GetAttachmentWeightKg(WeaponAttachmentFlags attachments, ItemsAndLoadoutsConfig itemsConfig = null)
+        {
+            if (attachments == WeaponAttachmentFlags.None)
+            {
+                return 0f;
+            }
+
+            float total = 0f;
+            WeaponAttachmentFlags[] allFlags = GetSingleFlags();
+            for (int i = 0; i < allFlags.Length; i++)
+            {
+                WeaponAttachmentFlags f = allFlags[i];
+                if ((attachments & f) == 0)
+                {
+                    continue;
+                }
+
+                if (TryGetAttachmentByFlag(f, out WeaponAttachmentDefinition def))
+                {
+                    total += def.WeightKg;
+                }
+                else if (itemsConfig != null)
+                {
+                    string itemId = GetAttachmentItemId(f);
+                    if (!string.IsNullOrEmpty(itemId))
+                    {
+                        total += itemsConfig.GetUnitWeightKg(itemId);
+                    }
+                }
+            }
+
+            return Math.Max(0f, total);
+        }
+
+        public List<string> ExpandAttachmentItemIds(WeaponAttachmentFlags attachments)
+        {
+            var result = new List<string>(4);
+            if (attachments == WeaponAttachmentFlags.None)
+            {
+                return result;
+            }
+
+            WeaponAttachmentFlags[] allFlags = GetSingleFlags();
+            for (int i = 0; i < allFlags.Length; i++)
+            {
+                WeaponAttachmentFlags f = allFlags[i];
+                if ((attachments & f) != 0)
+                {
+                    string itemId = GetAttachmentItemId(f);
+                    if (!string.IsNullOrEmpty(itemId))
+                    {
+                        result.Add(itemId);
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        public WeaponStatsSnapshot BuildWeaponStatsSnapshot(
+            string weaponId,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None,
+            PlayerProgressionModifiers progressionModifiers = null)
+        {
+            PlayerProgressionModifiers mods = progressionModifiers ?? PlayerProgressionModifiers.Identity;
+
+            if (!TryGetWeapon(weaponId, out WeaponDefinition def))
+            {
+                return WeaponStatsSnapshot.FromCombatConfig(
+                    CombatAndNoiseConfig.Default(),
+                    ActiveWeaponSlot.Firearm,
+                    attachments,
+                    progressionModifiers: mods);
+            }
+
+            if (def.Slot == ActiveWeaponSlot.Melee)
+            {
+                int meleeDmg = mods.MeleeDamageMultiplier > 1.001f
+                    ? Math.Max(1, (int)Math.Round(def.Damage * mods.MeleeDamageMultiplier, MidpointRounding.AwayFromZero))
+                    : def.Damage;
+                float meleeStamina = def.ArmStaminaCost * mods.CombatArmStaminaCostMultiplier;
+
+                return new WeaponStatsSnapshot(
+                    def.WeaponId,
+                    ActiveWeaponSlot.Melee,
+                    meleeDmg,
+                    def.RangeMeters,
+                    def.CooldownSeconds,
+                    magazineCapacity: 0,
+                    reloadSeconds: 0f,
+                    def.NoiseRadiusMeters,
+                    def.NoiseIntensity,
+                    WeaponAttachmentFlags.None,
+                    ammoItemId: string.Empty,
+                    pelletCount: def.PelletCount,
+                    armStaminaCost: meleeStamina,
+                    spreadHipDegrees: def.SpreadHipDegrees,
+                    spreadAdsDegrees: def.SpreadAdsDegrees,
+                    recoilScale: def.RecoilScale,
+                    weightKg: def.WeightKg,
+                    tacticalLightRangeMultiplier: 1.0f,
+                    tacticalLightDrainMultiplier: 1.0f);
+            }
+
+            WeaponAttachmentFlags effectiveAttachments = attachments & def.SupportedAttachments;
+            float noiseRadiusMul = 1.0f;
+            float noiseIntensityMul = 1.0f;
+            float spreadHipMul = 1.0f;
+            float spreadAdsMul = 1.0f;
+            float recoilMul = 1.0f;
+            float reloadMul = 1.0f;
+            int magBonus = 0;
+            float tacRangeMul = 1.0f;
+            float tacDrainMul = 1.0f;
+            float attachmentWeight = 0f;
+
+            WeaponAttachmentFlags[] singleFlags = GetSingleFlags();
+            for (int i = 0; i < singleFlags.Length; i++)
+            {
+                WeaponAttachmentFlags flag = singleFlags[i];
+                if ((effectiveAttachments & flag) == 0)
+                {
+                    continue;
+                }
+
+                if (TryGetAttachmentByFlag(flag, out WeaponAttachmentDefinition att))
+                {
+                    noiseRadiusMul *= att.NoiseRadiusMultiplier;
+                    noiseIntensityMul *= att.NoiseIntensityMultiplier;
+                    spreadHipMul *= att.SpreadHipMultiplier;
+                    spreadAdsMul *= att.SpreadAdsMultiplier;
+                    recoilMul *= att.RecoilMultiplier;
+                    reloadMul *= att.ReloadSecondsMultiplier;
+                    attachmentWeight += att.WeightKg;
+                    if (att.ExtraMagazineMinBonus > 0 || att.ExtraMagazineRatio > 0f)
+                    {
+                        int ratioBonus = (int)Math.Floor(def.MagazineCapacity * att.ExtraMagazineRatio);
+                        magBonus += Math.Max(att.ExtraMagazineMinBonus, ratioBonus);
+                    }
+
+                    if (att.TacticalLightRangeMultiplier > tacRangeMul)
+                    {
+                        tacRangeMul = att.TacticalLightRangeMultiplier;
+                    }
+
+                    if (att.TacticalLightDrainMultiplier < tacDrainMul)
+                    {
+                        tacDrainMul = att.TacticalLightDrainMultiplier;
+                    }
+                }
+                else
+                {
+                    // Safe fallback multipliers if attachment list omitted an entry
+                    switch (flag)
+                    {
+                        case WeaponAttachmentFlags.Suppressor:
+                            noiseRadiusMul *= 0.35f;
+                            noiseIntensityMul *= 0.45f;
+                            spreadAdsMul *= 0.95f;
+                            recoilMul *= 0.90f;
+                            attachmentWeight += 0.32f;
+                            break;
+                        case WeaponAttachmentFlags.Optic:
+                            spreadHipMul *= 0.90f;
+                            spreadAdsMul *= 0.55f;
+                            recoilMul *= 0.92f;
+                            attachmentWeight += 0.22f;
+                            break;
+                        case WeaponAttachmentFlags.ExtendedMagazine:
+                            magBonus += Math.Max(3, def.MagazineCapacity / 3);
+                            reloadMul *= 1.12f;
+                            recoilMul *= 1.02f;
+                            attachmentWeight += 0.28f;
+                            break;
+                        case WeaponAttachmentFlags.TacticalLight:
+                            spreadHipMul *= 0.96f;
+                            recoilMul *= 0.95f;
+                            tacRangeMul = 1.35f;
+                            tacDrainMul = 0.75f;
+                            attachmentWeight += 0.18f;
+                            break;
+                    }
+                }
+            }
+
+            int firearmDmg = mods.FirearmDamageMultiplier > 1.001f
+                ? Math.Max(1, (int)Math.Round(def.Damage * mods.FirearmDamageMultiplier, MidpointRounding.AwayFromZero))
+                : def.Damage;
+            float effectiveReload = Math.Max(0.25f, def.ReloadSeconds * reloadMul * mods.ReloadDurationMultiplier);
+            float effectiveStamina = def.ArmStaminaCost * mods.CombatArmStaminaCostMultiplier;
+
+            return new WeaponStatsSnapshot(
+                def.WeaponId,
+                ActiveWeaponSlot.Firearm,
+                firearmDmg,
+                def.RangeMeters,
+                def.CooldownSeconds,
+                def.MagazineCapacity + magBonus,
+                effectiveReload,
+                def.NoiseRadiusMeters * noiseRadiusMul,
+                def.NoiseIntensity * noiseIntensityMul,
+                effectiveAttachments,
+                ammoItemId: def.AmmoItemId,
+                pelletCount: def.PelletCount,
+                armStaminaCost: effectiveStamina,
+                spreadHipDegrees: def.SpreadHipDegrees * spreadHipMul,
+                spreadAdsDegrees: def.SpreadAdsDegrees * spreadAdsMul,
+                recoilScale: def.RecoilScale * recoilMul,
+                weightKg: def.WeightKg + attachmentWeight,
+                tacticalLightRangeMultiplier: tacRangeMul,
+                tacticalLightDrainMultiplier: tacDrainMul);
+        }
+
+        public static WeaponCatalogConfig FromData(WeaponCatalogConfigData data) => new WeaponCatalogConfig(data);
+
+        public static bool TryFromJson(string json, out WeaponCatalogConfig config, out string error)
+        {
+            config = null;
+            error = string.Empty;
+
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                error = "Weapons JSON is empty.";
+                return false;
+            }
+
+            if (!SimpleJsonCodec.TryParseObject(json, out Dictionary<string, object> root, out string parseError))
+            {
+                error = parseError;
+                return false;
+            }
+
+            var data = new WeaponCatalogConfigData();
+
+            if (SimpleJsonCodec.TryGetArray(root, "weapons", out List<object> weaponsArray))
+            {
+                for (int i = 0; i < weaponsArray.Count; i++)
+                {
+                    if (!(weaponsArray[i] is Dictionary<string, object> wObj))
+                    {
+                        continue;
+                    }
+
+                    var w = new WeaponDefinitionData();
+                    if (SimpleJsonCodec.TryGetString(wObj, "weaponId", out string wId)) w.weaponId = wId;
+                    if (SimpleJsonCodec.TryGetString(wObj, "displayName", out string dName)) w.displayName = dName;
+                    if (SimpleJsonCodec.TryGetString(wObj, "slot", out string slot)) w.slot = slot;
+                    if (SimpleJsonCodec.TryGetString(wObj, "ammoItemId", out string ammoId)) w.ammoItemId = ammoId;
+                    if (SimpleJsonCodec.TryGetInt(wObj, "damage", out int dmg)) w.damage = dmg;
+                    if (SimpleJsonCodec.TryGetInt(wObj, "pelletCount", out int pellets)) w.pelletCount = pellets;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "rangeMeters", out float range)) w.rangeMeters = range;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "cooldownSeconds", out float cd)) w.cooldownSeconds = cd;
+                    if (SimpleJsonCodec.TryGetInt(wObj, "magazineCapacity", out int mag)) w.magazineCapacity = mag;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "reloadSeconds", out float reload)) w.reloadSeconds = reload;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "armStaminaCost", out float stam)) w.armStaminaCost = stam;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "spreadHipDegrees", out float sHip)) w.spreadHipDegrees = sHip;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "spreadAdsDegrees", out float sAds)) w.spreadAdsDegrees = sAds;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "recoilScale", out float rec)) w.recoilScale = rec;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "noiseRadiusMeters", out float nRad)) w.noiseRadiusMeters = nRad;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "noiseIntensity", out float nInt)) w.noiseIntensity = nInt;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "weightKg", out float wt)) w.weightKg = wt;
+
+                    if (SimpleJsonCodec.TryGetArray(wObj, "supportedAttachments", out List<object> attArray))
+                    {
+                        for (int j = 0; j < attArray.Count; j++)
+                        {
+                            if (attArray[j] is string s && !string.IsNullOrWhiteSpace(s))
+                            {
+                                w.supportedAttachments.Add(s.Trim());
+                            }
+                        }
+                    }
+
+                    data.weapons.Add(w);
+                }
+            }
+
+            if (SimpleJsonCodec.TryGetArray(root, "attachments", out List<object> attachmentsArray))
+            {
+                for (int i = 0; i < attachmentsArray.Count; i++)
+                {
+                    if (!(attachmentsArray[i] is Dictionary<string, object> aObj))
+                    {
+                        continue;
+                    }
+
+                    var a = new WeaponAttachmentDefinitionData();
+                    if (SimpleJsonCodec.TryGetString(aObj, "itemId", out string itemId)) a.itemId = itemId;
+                    if (SimpleJsonCodec.TryGetString(aObj, "flag", out string flag)) a.flag = flag;
+                    if (SimpleJsonCodec.TryGetString(aObj, "modSlot", out string modSlot)) a.modSlot = modSlot;
+                    if (SimpleJsonCodec.TryGetString(aObj, "displayName", out string dName)) a.displayName = dName;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "weightKg", out float wt)) a.weightKg = wt;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "noiseRadiusMultiplier", out float nr)) a.noiseRadiusMultiplier = nr;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "noiseIntensityMultiplier", out float ni)) a.noiseIntensityMultiplier = ni;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "spreadHipMultiplier", out float sh)) a.spreadHipMultiplier = sh;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "spreadAdsMultiplier", out float sa)) a.spreadAdsMultiplier = sa;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "recoilMultiplier", out float rc)) a.recoilMultiplier = rc;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "reloadSecondsMultiplier", out float rl)) a.reloadSecondsMultiplier = rl;
+                    if (SimpleJsonCodec.TryGetInt(aObj, "extraMagazineMinBonus", out int mb)) a.extraMagazineMinBonus = mb;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "extraMagazineRatio", out float mr)) a.extraMagazineRatio = mr;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "tacticalLightRangeMultiplier", out float tr)) a.tacticalLightRangeMultiplier = tr;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "tacticalLightDrainMultiplier", out float td)) a.tacticalLightDrainMultiplier = td;
+                    data.attachments.Add(a);
+                }
+            }
+
+            try
+            {
+                config = FromData(data);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        public static WeaponCatalogConfig Default()
+        {
+            var data = new WeaponCatalogConfigData
+            {
+                weapons = new List<WeaponDefinitionData>
+                {
+                    new WeaponDefinitionData
+                    {
+                        weaponId = "melee_crowbar",
+                        displayName = "Brechstange",
+                        slot = "Melee",
+                        ammoItemId = "",
+                        damage = 34,
+                        pelletCount = 1,
+                        rangeMeters = 2.4f,
+                        cooldownSeconds = 0.60f,
+                        magazineCapacity = 0,
+                        reloadSeconds = 0f,
+                        armStaminaCost = 20.0f,
+                        spreadHipDegrees = 0f,
+                        spreadAdsDegrees = 0f,
+                        recoilScale = 1.0f,
+                        noiseRadiusMeters = 7.0f,
+                        noiseIntensity = 0.35f,
+                        weightKg = 1.80f
+                    },
+                    new WeaponDefinitionData
+                    {
+                        weaponId = "melee_combat_knife",
+                        displayName = "Kampfmesser",
+                        slot = "Melee",
+                        ammoItemId = "",
+                        damage = 22,
+                        pelletCount = 1,
+                        rangeMeters = 1.85f,
+                        cooldownSeconds = 0.34f,
+                        magazineCapacity = 0,
+                        reloadSeconds = 0f,
+                        armStaminaCost = 9.0f,
+                        spreadHipDegrees = 0f,
+                        spreadAdsDegrees = 0f,
+                        recoilScale = 0.7f,
+                        noiseRadiusMeters = 4.5f,
+                        noiseIntensity = 0.22f,
+                        weightKg = 0.45f
+                    },
+                    new WeaponDefinitionData
+                    {
+                        weaponId = "melee_fire_axe",
+                        displayName = "Feuerwehraxt",
+                        slot = "Melee",
+                        ammoItemId = "",
+                        damage = 58,
+                        pelletCount = 1,
+                        rangeMeters = 2.75f,
+                        cooldownSeconds = 0.92f,
+                        magazineCapacity = 0,
+                        reloadSeconds = 0f,
+                        armStaminaCost = 32.0f,
+                        spreadHipDegrees = 0f,
+                        spreadAdsDegrees = 0f,
+                        recoilScale = 1.4f,
+                        noiseRadiusMeters = 9.0f,
+                        noiseIntensity = 0.45f,
+                        weightKg = 2.65f
+                    },
+                    new WeaponDefinitionData
+                    {
+                        weaponId = "gun_pistol_9mm",
+                        displayName = "9mm Pistole",
+                        slot = "Firearm",
+                        ammoItemId = "ammo_9mm",
+                        damage = 45,
+                        pelletCount = 1,
+                        rangeMeters = 34.0f,
+                        cooldownSeconds = 0.26f,
+                        magazineCapacity = 12,
+                        reloadSeconds = 1.5f,
+                        armStaminaCost = 0f,
+                        spreadHipDegrees = 3.2f,
+                        spreadAdsDegrees = 0.9f,
+                        recoilScale = 1.0f,
+                        noiseRadiusMeters = 44.0f,
+                        noiseIntensity = 1.0f,
+                        weightKg = 1.15f,
+                        supportedAttachments = new List<string> { "Suppressor", "Optic", "ExtendedMagazine", "TacticalLight" }
+                    },
+                    new WeaponDefinitionData
+                    {
+                        weaponId = "gun_smg_9mm",
+                        displayName = "9mm Maschinenpistole",
+                        slot = "Firearm",
+                        ammoItemId = "ammo_9mm",
+                        damage = 32,
+                        pelletCount = 1,
+                        rangeMeters = 30.0f,
+                        cooldownSeconds = 0.11f,
+                        magazineCapacity = 28,
+                        reloadSeconds = 1.95f,
+                        armStaminaCost = 1.0f,
+                        spreadHipDegrees = 4.2f,
+                        spreadAdsDegrees = 1.4f,
+                        recoilScale = 0.85f,
+                        noiseRadiusMeters = 40.0f,
+                        noiseIntensity = 0.92f,
+                        weightKg = 2.35f,
+                        supportedAttachments = new List<string> { "Suppressor", "Optic", "ExtendedMagazine", "TacticalLight" }
+                    },
+                    new WeaponDefinitionData
+                    {
+                        weaponId = "gun_shotgun_12g",
+                        displayName = "12G Pump-Action Schrotflinte",
+                        slot = "Firearm",
+                        ammoItemId = "ammo_12g",
+                        damage = 18,
+                        pelletCount = 8,
+                        rangeMeters = 18.0f,
+                        cooldownSeconds = 0.82f,
+                        magazineCapacity = 6,
+                        reloadSeconds = 2.45f,
+                        armStaminaCost = 4.5f,
+                        spreadHipDegrees = 7.5f,
+                        spreadAdsDegrees = 4.8f,
+                        recoilScale = 2.1f,
+                        noiseRadiusMeters = 58.0f,
+                        noiseIntensity = 1.0f,
+                        weightKg = 3.20f,
+                        supportedAttachments = new List<string> { "Optic", "ExtendedMagazine", "TacticalLight" }
+                    },
+                    new WeaponDefinitionData
+                    {
+                        weaponId = "gun_carbine_556",
+                        displayName = "5.56 Karabiner",
+                        slot = "Firearm",
+                        ammoItemId = "ammo_556",
+                        damage = 56,
+                        pelletCount = 1,
+                        rangeMeters = 58.0f,
+                        cooldownSeconds = 0.19f,
+                        magazineCapacity = 24,
+                        reloadSeconds = 2.15f,
+                        armStaminaCost = 2.5f,
+                        spreadHipDegrees = 3.8f,
+                        spreadAdsDegrees = 0.55f,
+                        recoilScale = 1.35f,
+                        noiseRadiusMeters = 52.0f,
+                        noiseIntensity = 1.0f,
+                        weightKg = 3.05f,
+                        supportedAttachments = new List<string> { "Suppressor", "Optic", "ExtendedMagazine", "TacticalLight" }
+                    }
+                },
+                attachments = new List<WeaponAttachmentDefinitionData>
+                {
+                    new WeaponAttachmentDefinitionData
+                    {
+                        itemId = "mod_suppressor",
+                        flag = "Suppressor",
+                        modSlot = "Muzzle",
+                        displayName = "Schalldämpfer",
+                        weightKg = 0.32f,
+                        noiseRadiusMultiplier = 0.35f,
+                        noiseIntensityMultiplier = 0.45f,
+                        spreadHipMultiplier = 1.0f,
+                        spreadAdsMultiplier = 0.95f,
+                        recoilMultiplier = 0.90f,
+                        reloadSecondsMultiplier = 1.0f
+                    },
+                    new WeaponAttachmentDefinitionData
+                    {
+                        itemId = "mod_red_dot",
+                        flag = "Optic",
+                        modSlot = "Optic",
+                        displayName = "Rotpunkt-Optik",
+                        weightKg = 0.22f,
+                        spreadHipMultiplier = 0.90f,
+                        spreadAdsMultiplier = 0.55f,
+                        recoilMultiplier = 0.92f
+                    },
+                    new WeaponAttachmentDefinitionData
+                    {
+                        itemId = "mod_extended_mag",
+                        flag = "ExtendedMagazine",
+                        modSlot = "Magazine",
+                        displayName = "Erweitertes Magazin",
+                        weightKg = 0.28f,
+                        recoilMultiplier = 1.02f,
+                        reloadSecondsMultiplier = 1.12f,
+                        extraMagazineMinBonus = 3,
+                        extraMagazineRatio = 0.3334f
+                    },
+                    new WeaponAttachmentDefinitionData
+                    {
+                        itemId = "mod_tactical_light",
+                        flag = "TacticalLight",
+                        modSlot = "Rail",
+                        displayName = "Taktische Waffenlampe",
+                        weightKg = 0.18f,
+                        spreadHipMultiplier = 0.96f,
+                        recoilMultiplier = 0.95f,
+                        tacticalLightRangeMultiplier = 1.35f,
+                        tacticalLightDrainMultiplier = 0.75f
+                    }
+                }
+            };
+
+            return FromData(data);
+        }
+
+        public static WeaponAttachmentFlags[] GetSingleFlags() => new[]
+        {
+            WeaponAttachmentFlags.Suppressor,
+            WeaponAttachmentFlags.Optic,
+            WeaponAttachmentFlags.ExtendedMagazine,
+            WeaponAttachmentFlags.TacticalLight
+        };
+    }
+
+    public sealed class WeaponModdingActionResult
+    {
+        public bool Succeeded { get; }
+        public WeaponModFailureReason FailureReason { get; }
+        public string MessageDe { get; }
+        public string WeaponId { get; }
+        public WeaponAttachmentFlags AttachmentsAfter { get; }
+        public IReadOnlyList<string> ReturnedModItemIds { get; }
+
+        public WeaponModdingActionResult(
+            bool succeeded,
+            WeaponModFailureReason failureReason,
+            string messageDe,
+            string weaponId,
+            WeaponAttachmentFlags attachmentsAfter,
+            IReadOnlyList<string> returnedModItemIds = null)
+        {
+            Succeeded = succeeded;
+            FailureReason = failureReason;
+            MessageDe = messageDe ?? string.Empty;
+            WeaponId = weaponId ?? string.Empty;
+            AttachmentsAfter = attachmentsAfter;
+            ReturnedModItemIds = returnedModItemIds ?? Array.Empty<string>();
+        }
+    }
+
+    /// <summary>
+    /// Pure deterministic weapon selection and attachment modding service.
+    /// Guarantees atomic StashGrid transfers, compatibility validation, and clean incompatible-mod return on swap.
+    /// </summary>
+    public static class WeaponModdingService
+    {
+        public static WeaponModdingActionResult TryAttachMod(
+            HubRaidSession session,
+            string modItemId,
+            WeaponCatalogConfig weaponCatalogOverride = null)
+        {
+            if (session == null || session.Phase != GameLoopPhase.Hub)
+            {
+                return Fail(WeaponModFailureReason.InvalidSessionOrPhase, "Modding ist nur im Bunker-Hub verfügbar.");
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalogOverride ?? session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            PlayerProfileState profile = session.Profile;
+            profile.ReconcileStashGridWithLegacyContainer();
+
+            if (string.IsNullOrWhiteSpace(modItemId) ||
+                !catalog.TryGetAttachmentByItemId(modItemId.Trim(), out WeaponAttachmentDefinition att))
+            {
+                return Fail(WeaponModFailureReason.UnknownModItem, "Unbekanntes Waffen-Attachment.");
+            }
+
+            string firearmId = profile.SelectedFirearmWeaponId;
+            if (string.IsNullOrWhiteSpace(firearmId) ||
+                !catalog.TryGetWeapon(firearmId, out WeaponDefinition weapon) ||
+                weapon.Slot != ActiveWeaponSlot.Firearm)
+            {
+                return Fail(WeaponModFailureReason.NoFirearmSelected, "Keine gültige Schusswaffe ausgewählt.");
+            }
+
+            if (profile.Stash.GetCount(weapon.WeaponId) <= 0)
+            {
+                return Fail(WeaponModFailureReason.WeaponNotOwnedInStash,
+                    string.Format(CultureInfo.InvariantCulture, "Ausgewählte Waffe '{0}' befindet sich nicht im Stash.", weapon.DisplayName),
+                    weapon.WeaponId,
+                    profile.EquippedFirearmAttachments);
+            }
+
+            if (!weapon.SupportsAttachment(att.Flag))
+            {
+                return Fail(WeaponModFailureReason.ModIncompatibleWithWeapon,
+                    string.Format(CultureInfo.InvariantCulture, "{0} ist mit {1} nicht kompatibel.", att.DisplayName, weapon.DisplayName),
+                    weapon.WeaponId,
+                    profile.EquippedFirearmAttachments);
+            }
+
+            if ((profile.EquippedFirearmAttachments & att.Flag) != 0)
+            {
+                return Fail(WeaponModFailureReason.ModAlreadyAttached,
+                    string.Format(CultureInfo.InvariantCulture, "{0} ist bereits montiert.", att.DisplayName),
+                    weapon.WeaponId,
+                    profile.EquippedFirearmAttachments);
+            }
+
+            if (profile.Stash.GetCount(att.ItemId) <= 0 || !profile.TryRemoveFromStash(att.ItemId, 1))
+            {
+                return Fail(WeaponModFailureReason.ModNotOwnedInStash,
+                    string.Format(CultureInfo.InvariantCulture, "{0} nicht im Stash vorhanden.", att.DisplayName),
+                    weapon.WeaponId,
+                    profile.EquippedFirearmAttachments);
+            }
+
+            WeaponAttachmentFlags updated = profile.EquippedFirearmAttachments | att.Flag;
+            profile.SetEquippedFirearmAttachments(updated);
+
+            return new WeaponModdingActionResult(
+                succeeded: true,
+                WeaponModFailureReason.None,
+                string.Format(CultureInfo.InvariantCulture, "{0} an {1} montiert.", att.DisplayName, weapon.DisplayName),
+                weapon.WeaponId,
+                updated);
+        }
+
+        public static WeaponModdingActionResult TryDetachMod(
+            HubRaidSession session,
+            WeaponAttachmentFlags flag,
+            WeaponCatalogConfig weaponCatalogOverride = null)
+        {
+            if (session == null || session.Phase != GameLoopPhase.Hub)
+            {
+                return Fail(WeaponModFailureReason.InvalidSessionOrPhase, "Modding ist nur im Bunker-Hub verfügbar.");
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalogOverride ?? session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            PlayerProfileState profile = session.Profile;
+            profile.ReconcileStashGridWithLegacyContainer();
+
+            if (flag == WeaponAttachmentFlags.None || !IsSingleFlag(flag) ||
+                !catalog.TryGetAttachmentByFlag(flag, out WeaponAttachmentDefinition att))
+            {
+                return Fail(WeaponModFailureReason.UnknownModItem, "Ungültiger Attachment-Slot.", profile.SelectedFirearmWeaponId, profile.EquippedFirearmAttachments);
+            }
+
+            if ((profile.EquippedFirearmAttachments & flag) == 0)
+            {
+                return Fail(WeaponModFailureReason.ModNotAttached,
+                    string.Format(CultureInfo.InvariantCulture, "{0} ist aktuell nicht montiert.", att.DisplayName),
+                    profile.SelectedFirearmWeaponId,
+                    profile.EquippedFirearmAttachments);
+            }
+
+            if (!profile.TryAddToStashAtomic(att.ItemId, 1))
+            {
+                return Fail(WeaponModFailureReason.StashGridFull,
+                    string.Format(CultureInfo.InvariantCulture, "Kein Platz im Stash-Grid für {0} (1×1).", att.DisplayName),
+                    profile.SelectedFirearmWeaponId,
+                    profile.EquippedFirearmAttachments);
+            }
+
+            WeaponAttachmentFlags updated = profile.EquippedFirearmAttachments & ~flag;
+            profile.SetEquippedFirearmAttachments(updated);
+
+            return new WeaponModdingActionResult(
+                succeeded: true,
+                WeaponModFailureReason.None,
+                string.Format(CultureInfo.InvariantCulture, "{0} abmontiert und ins Stash gelegt.", att.DisplayName),
+                profile.SelectedFirearmWeaponId,
+                updated,
+                new[] { att.ItemId });
+        }
+
+        public static WeaponModdingActionResult TrySelectWeapon(
+            HubRaidSession session,
+            ActiveWeaponSlot slot,
+            string weaponId,
+            WeaponCatalogConfig weaponCatalogOverride = null)
+        {
+            if (session == null || session.Phase != GameLoopPhase.Hub)
+            {
+                return Fail(WeaponModFailureReason.InvalidSessionOrPhase, "Waffenwahl ist nur im Bunker-Hub verfügbar.");
+            }
+
+            if (slot != ActiveWeaponSlot.Melee && slot != ActiveWeaponSlot.Firearm)
+            {
+                return Fail(WeaponModFailureReason.InvalidWeaponSlot, "Nur Nahkampf- oder Schusswaffen-Slot wählbar.");
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalogOverride ?? session.WeaponCatalog ?? WeaponCatalogConfig.Default();
+            PlayerProfileState profile = session.Profile;
+            profile.ReconcileStashGridWithLegacyContainer();
+
+            if (string.IsNullOrWhiteSpace(weaponId) || !catalog.TryGetWeapon(weaponId.Trim(), out WeaponDefinition targetWeapon))
+            {
+                return Fail(WeaponModFailureReason.UnknownWeapon, "Unbekannte Waffen-ID.", weaponId, profile.EquippedFirearmAttachments);
+            }
+
+            if (targetWeapon.Slot != slot)
+            {
+                return Fail(WeaponModFailureReason.InvalidWeaponSlot,
+                    string.Format(CultureInfo.InvariantCulture, "{0} passt nicht in den Slot {1}.", targetWeapon.DisplayName, slot),
+                    targetWeapon.WeaponId,
+                    profile.EquippedFirearmAttachments);
+            }
+
+            if (profile.Stash.GetCount(targetWeapon.WeaponId) <= 0)
+            {
+                return Fail(WeaponModFailureReason.WeaponNotOwnedInStash,
+                    string.Format(CultureInfo.InvariantCulture, "{0} ist nicht im Stash vorhanden.", targetWeapon.DisplayName),
+                    targetWeapon.WeaponId,
+                    profile.EquippedFirearmAttachments);
+            }
+
+            if (slot == ActiveWeaponSlot.Melee)
+            {
+                profile.SetSelectedMeleeWeapon(targetWeapon.WeaponId);
+                return new WeaponModdingActionResult(
+                    succeeded: true,
+                    WeaponModFailureReason.None,
+                    string.Format(CultureInfo.InvariantCulture, "Nahkampfwaffe gewechselt: {0}.", targetWeapon.DisplayName),
+                    targetWeapon.WeaponId,
+                    profile.EquippedFirearmAttachments);
+            }
+
+            // Firearm swap: check incompatible mounted mods and return them atomically to StashGrid if space suffices.
+            WeaponAttachmentFlags currentAttachments = profile.EquippedFirearmAttachments;
+            WeaponAttachmentFlags incompatible = currentAttachments & ~targetWeapon.SupportedAttachments;
+            var returnedModIds = new List<string>(4);
+
+            if (incompatible != WeaponAttachmentFlags.None)
+            {
+                List<string> incompatibleIds = catalog.ExpandAttachmentItemIds(incompatible);
+                var stacksToReturn = new List<ItemStack>(incompatibleIds.Count);
+                for (int i = 0; i < incompatibleIds.Count; i++)
+                {
+                    stacksToReturn.Add(new ItemStack(incompatibleIds[i], 1));
+                }
+
+                if (!profile.StashGrid.CanAutoAddBatch(stacksToReturn, session.Config))
+                {
+                    return Fail(WeaponModFailureReason.IncompatibleModsDoNotFitInStash,
+                        string.Format(
+                            CultureInfo.InvariantCulture,
+                            "Waffenwechsel zu {0} fehlgeschlagen: Kein Platz im Stash-Grid für {1} inkompatible Mod(s).",
+                            targetWeapon.DisplayName,
+                            stacksToReturn.Count),
+                        profile.SelectedFirearmWeaponId,
+                        currentAttachments);
+                }
+
+                for (int i = 0; i < incompatibleIds.Count; i++)
+                {
+                    profile.TryAddToStashAtomic(incompatibleIds[i], 1);
+                    returnedModIds.Add(incompatibleIds[i]);
+                }
+
+                currentAttachments &= ~incompatible;
+            }
+
+            profile.SetSelectedFirearmWeapon(targetWeapon.WeaponId, targetWeapon.AmmoItemId);
+            profile.SetEquippedFirearmAttachments(currentAttachments);
+
+            string msg = returnedModIds.Count > 0
+                ? string.Format(CultureInfo.InvariantCulture, "Schusswaffe gewechselt: {0} ({1} inkompatible Mod(s) ins Stash gelegt).", targetWeapon.DisplayName, returnedModIds.Count)
+                : string.Format(CultureInfo.InvariantCulture, "Schusswaffe gewechselt: {0}.", targetWeapon.DisplayName);
+
+            return new WeaponModdingActionResult(
+                succeeded: true,
+                WeaponModFailureReason.None,
+                msg,
+                targetWeapon.WeaponId,
+                currentAttachments,
+                returnedModIds);
+        }
+
+        private static bool IsSingleFlag(WeaponAttachmentFlags flag)
+        {
+            int raw = (int)flag;
+            return raw > 0 && (raw & (raw - 1)) == 0;
+        }
+
+        private static WeaponModdingActionResult Fail(
+            WeaponModFailureReason reason,
+            string messageDe,
+            string weaponId = "",
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
+        {
+            return new WeaponModdingActionResult(false, reason, messageDe, weaponId, attachments);
+        }
+    }
+}
