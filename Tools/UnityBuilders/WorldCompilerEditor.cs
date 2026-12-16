@@ -317,11 +317,55 @@ public static class WorldCompilerEditor
             });
     }
 
+    /// <summary>
+    /// Pipeline v3 (AP 6): Renders all 12 deterministic Final Showcase screenshots (6 Map01 + 6 Map02)
+    /// into Docs/Art/PipelineV3/ (matching before_* / gate_ap3_* camera angles 1:1 on Map01) and refreshes previews/.
+    /// </summary>
+    public static string CapturePipelineV3FinalShowcase()
+    {
+        string outDir = "Docs/Art/PipelineV3";
+
+        string r1 = CaptureSectorShowcase(
+            Map01ScenePath,
+            outDir,
+            "final_map01",
+            new (string name, Vector2 xz, float heightAboveGround, Vector2 lookXz, float lookHeightAboveGround, bool night)[]
+            {
+                ("01_overview_day", new Vector2(398f, 412f), 54f, new Vector2(280f, 275f), 4f, false),
+                ("02_linden_crossroads_day", new Vector2(308f, 346f), 2.5f, new Vector2(292f, 278f), 2.6f, false),
+                ("03_suburb_street_parcels_day", new Vector2(129f, 232f), 2.4f, new Vector2(142f, 316f), 2.4f, false),
+                ("04_arztpraxis_and_park_day", new Vector2(298f, 472f), 3.0f, new Vector2(332f, 438f), 3.0f, false),
+                ("05_street_closeup_day", new Vector2(128.5f, 250f), 1.85f, new Vector2(146f, 282f), 2.8f, false),
+                ("06_interior_night_flashlight", new Vector2(321.5f, 324.2f), 1.76f, new Vector2(328.5f, 320.2f), 1.38f, true),
+            },
+            includeShowcaseWord: false);
+
+        string r2 = CaptureSectorShowcase(
+            Map02ScenePath,
+            outDir,
+            "final_map02",
+            new (string name, Vector2 xz, float heightAboveGround, Vector2 lookXz, float lookHeightAboveGround, bool night)[]
+            {
+                ("01_overview_day", new Vector2(404f, 412f), 56f, new Vector2(286f, 290f), 4f, false),
+                ("02_marktplatz_rathaus_day", new Vector2(284f, 284f), 2.6f, new Vector2(346f, 348f), 5.5f, false),
+                ("03_schule_turnhalle_day", new Vector2(142f, 392f), 3.2f, new Vector2(182f, 424f), 5.5f, false),
+                ("04_kirchhuegel_street_day", new Vector2(465f, 224f), 2.6f, new Vector2(468f, 320f), 3.6f, false),
+                ("05_interior_altstadt_day", new Vector2(349.0f, 353.0f), 1.78f, new Vector2(357.0f, 359.5f), 1.45f, false),
+                ("06_marktplatz_night_flashlight", new Vector2(292f, 294f), 1.75f, new Vector2(314f, 309f), 2.2f, true),
+            },
+            includeShowcaseWord: false);
+
+        CaptureSector01Showcase();
+        CaptureSector02Showcase();
+        return $"PipelineV3 Final Showcase (12 shots) complete -> {outDir} | {r1} | {r2}";
+    }
+
     private static string CaptureSectorShowcase(
         string scenePath,
         string outDirRel,
         string prefix,
-        (string name, Vector2 xz, float heightAboveGround, Vector2 lookXz, float lookHeightAboveGround, bool night)[] shots)
+        (string name, Vector2 xz, float heightAboveGround, Vector2 lookXz, float lookHeightAboveGround, bool night)[] shots,
+        bool includeShowcaseWord = true)
     {
         EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
         string outDir = Path.GetFullPath(outDirRel);
@@ -387,7 +431,8 @@ public static class WorldCompilerEditor
                     float lookY = terrain != null ? terrain.SampleHeight(new Vector3(shot.lookXz.x, 0f, shot.lookXz.y)) : 0f;
                     Vector3 pos = new Vector3(shot.xz.x, baseY + shot.heightAboveGround, shot.xz.y);
                     Vector3 lookAt = new Vector3(shot.lookXz.x, lookY + shot.lookHeightAboveGround, shot.lookXz.y);
-                    RenderShot(cam, pos, lookAt, Path.Combine(outDir, $"{prefix}_showcase_{shot.name}.png"));
+                    string fileName = includeShowcaseWord ? $"{prefix}_showcase_{shot.name}.png" : $"{prefix}_{shot.name}.png";
+                    RenderShot(cam, pos, lookAt, Path.Combine(outDir, fileName));
                 }
             }
             finally
@@ -990,6 +1035,7 @@ public static class WorldCompilerEditor
                     alpha[z, x, 3] = c.a / sum; // Gravel / Forest Floor
                 }
             }
+            ApplyVectorExact1024RoadSplatPass(alpha, alphaRes, worldSize, ParseRoadPolylines(world));
             td.SetAlphamaps(0, 0, alpha);
         }
         finally
@@ -1015,6 +1061,153 @@ public static class WorldCompilerEditor
 
         MarkStaticModule(terrainGo);
         return terrain;
+    }
+
+    private static void ApplyVectorExact1024RoadSplatPass(
+        float[,,] alpha,
+        int alphaRes,
+        float worldSize,
+        List<(string kind, string surface, float width, List<Vector2> pts)> roads)
+    {
+        if (roads == null || roads.Count == 0) return;
+
+        // Pass 1: Clear blurred 513-upsampled concrete inside carriageway/curb bands & paint crisp native-1024 sidewalks
+        foreach (var rd in roads)
+        {
+            if (rd.kind != "main_road" && rd.kind != "side_street") continue;
+            float halfW = rd.width * 0.5f;
+            float swW = rd.kind == "main_road" ? 2.4f : 1.8f;
+            float outerPad = halfW + swW + 1.0f;
+
+            for (int si = 0; si < rd.pts.Count - 1; si++)
+            {
+                Vector2 a = rd.pts[si];
+                Vector2 b = rd.pts[si + 1];
+                int ix0 = Mathf.Clamp(Mathf.FloorToInt(((Mathf.Min(a.x, b.x) - outerPad) / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+                int ix1 = Mathf.Clamp(Mathf.CeilToInt(((Mathf.Max(a.x, b.x) + outerPad) / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+                int iz0 = Mathf.Clamp(Mathf.FloorToInt(((Mathf.Min(a.y, b.y) - outerPad) / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+                int iz1 = Mathf.Clamp(Mathf.CeilToInt(((Mathf.Max(a.y, b.y) + outerPad) / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+
+                for (int iz = iz0; iz <= iz1; iz++)
+                {
+                    float wz = (iz / (float)(alphaRes - 1)) * worldSize;
+                    for (int ix = ix0; ix <= ix1; ix++)
+                    {
+                        float wx = (ix / (float)(alphaRes - 1)) * worldSize;
+                        float d = DistToSegment2D(new Vector2(wx, wz), a, b);
+                        if (d > outerPad) continue;
+
+                        if (d <= halfW + 0.34f)
+                        {
+                            // Strip blurred concrete under curb/road edge (actual carriageway stamped cleanly in Pass 2/3)
+                            float prevC = alpha[iz, ix, 2];
+                            if (prevC > 0f)
+                            {
+                                alpha[iz, ix, 2] = 0f;
+                                alpha[iz, ix, 1] = Mathf.Clamp01(alpha[iz, ix, 1] + prevC);
+                            }
+                        }
+                        else if (d >= halfW + 0.36f && d <= halfW + swW - 0.08f)
+                        {
+                            float tIn = Mathf.Clamp01((d - (halfW + 0.36f)) / 0.22f);
+                            float tOut = 1f - Mathf.Clamp01((d - (halfW + swW - 0.26f)) / 0.18f);
+                            float swMask = (tIn * tIn * (3f - 2f * tIn)) * (tOut * tOut * (3f - 2f * tOut));
+                            float targetC = Mathf.Max(alpha[iz, ix, 2], swMask * 0.94f);
+                            float rem = 1f - targetC;
+                            float other = alpha[iz, ix, 0] + alpha[iz, ix, 1] + alpha[iz, ix, 3];
+                            if (other > 0.0001f)
+                            {
+                                float s = rem / other;
+                                alpha[iz, ix, 0] *= s;
+                                alpha[iz, ix, 1] *= s;
+                                alpha[iz, ix, 3] *= s;
+                            }
+                            else
+                            {
+                                alpha[iz, ix, 0] = 0f;
+                                alpha[iz, ix, 1] = rem;
+                                alpha[iz, ix, 3] = 0f;
+                            }
+                            alpha[iz, ix, 2] = targetC;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pass 2: Stamp razor-sharp pure asphalt carriageways (zero concrete bleed from crossings or POI pads!)
+        foreach (var rd in roads)
+        {
+            if ((rd.kind != "main_road" && rd.kind != "side_street") || !string.Equals(rd.surface, "asphalt", StringComparison.OrdinalIgnoreCase))
+                continue;
+            float halfW = rd.width * 0.5f;
+            float stampW = halfW + 0.14f;
+
+            for (int si = 0; si < rd.pts.Count - 1; si++)
+            {
+                Vector2 a = rd.pts[si];
+                Vector2 b = rd.pts[si + 1];
+                int ix0 = Mathf.Clamp(Mathf.FloorToInt(((Mathf.Min(a.x, b.x) - stampW - 0.6f) / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+                int ix1 = Mathf.Clamp(Mathf.CeilToInt(((Mathf.Max(a.x, b.x) + stampW + 0.6f) / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+                int iz0 = Mathf.Clamp(Mathf.FloorToInt(((Mathf.Min(a.y, b.y) - stampW - 0.6f) / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+                int iz1 = Mathf.Clamp(Mathf.CeilToInt(((Mathf.Max(a.y, b.y) + stampW + 0.6f) / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+
+                for (int iz = iz0; iz <= iz1; iz++)
+                {
+                    float wz = (iz / (float)(alphaRes - 1)) * worldSize;
+                    for (int ix = ix0; ix <= ix1; ix++)
+                    {
+                        float wx = (ix / (float)(alphaRes - 1)) * worldSize;
+                        float d = DistToSegment2D(new Vector2(wx, wz), a, b);
+                        if (d <= stampW)
+                        {
+                            alpha[iz, ix, 0] = 1f;
+                            alpha[iz, ix, 1] = 0f;
+                            alpha[iz, ix, 2] = 0f;
+                            alpha[iz, ix, 3] = 0f;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pass 3: Stamp cobble roads, alleys & cobblestone plazas cleanly on top at junctions
+        foreach (var rd in roads)
+        {
+            bool isCobbleRoad = (rd.kind == "main_road" || rd.kind == "side_street") &&
+                                (string.Equals(rd.surface, "cobble", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(rd.surface, "concrete", StringComparison.OrdinalIgnoreCase));
+            bool isAlleyOrPlaza = rd.kind == "alley" || rd.kind == "plaza";
+            if (!isCobbleRoad && !isAlleyOrPlaza) continue;
+
+            float stampW = rd.width * 0.5f + 0.08f;
+            for (int si = 0; si < rd.pts.Count - 1; si++)
+            {
+                Vector2 a = rd.pts[si];
+                Vector2 b = rd.pts[si + 1];
+                int ix0 = Mathf.Clamp(Mathf.FloorToInt(((Mathf.Min(a.x, b.x) - stampW - 0.6f) / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+                int ix1 = Mathf.Clamp(Mathf.CeilToInt(((Mathf.Max(a.x, b.x) + stampW + 0.6f) / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+                int iz0 = Mathf.Clamp(Mathf.FloorToInt(((Mathf.Min(a.y, b.y) - stampW - 0.6f) / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+                int iz1 = Mathf.Clamp(Mathf.CeilToInt(((Mathf.Max(a.y, b.y) + stampW + 0.6f) / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+
+                for (int iz = iz0; iz <= iz1; iz++)
+                {
+                    float wz = (iz / (float)(alphaRes - 1)) * worldSize;
+                    for (int ix = ix0; ix <= ix1; ix++)
+                    {
+                        float wx = (ix / (float)(alphaRes - 1)) * worldSize;
+                        float d = DistToSegment2D(new Vector2(wx, wz), a, b);
+                        if (d <= stampW)
+                        {
+                            alpha[iz, ix, 0] = 0f;
+                            alpha[iz, ix, 1] = 0.04f;
+                            alpha[iz, ix, 2] = 0.96f;
+                            alpha[iz, ix, 3] = 0f;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private static (int modules, int lootCrates, Light primaryBeacon, GameObject buildingRoot) CompileBuilding(
@@ -1232,8 +1425,9 @@ public static class WorldCompilerEditor
 
                             if (opKind == "D_EXT")
                             {
-                                SpawnAjarDoorLeaf(floorNode.transform, edgeLocal, edgeRot, mats, openAngleDeg: -82f);
+                                Vector3 extHinge = SpawnAjarDoorLeaf(floorNode.transform, edgeLocal, edgeRot, mats, openAngleDeg: -82f);
                                 doorLocalPositionsPerFloor[floorIdx].Add(edgeLocal);
+                                doorLocalPositionsPerFloor[floorIdx].Add(extHinge);
                                 if (floorIdx == 0 && accentEntranceCanopy && string.IsNullOrEmpty(heroLandmark))
                                 {
                                     GameObject canopy = SpawnModule($"{ModRoot}/Mod_EntranceCanopy_2m.fbx", $"EntranceCanopy_{x}_{z}_{dr}", floorNode.transform, edgeLocal, edgeRot, mats, addCollider: false);
@@ -1291,9 +1485,10 @@ public static class WorldCompilerEditor
                                 {
                                     doorLocalPositionsPerFloor[floorIdx].Add(edgeLocal);
                                     bool isStairDoor = (floorIdx == 0 && z == 0 && dr == "N");
-                                    SpawnAjarDoorLeaf(floorNode.transform, edgeLocal, edgeRot, mats,
+                                    Vector3 intHinge = SpawnAjarDoorLeaf(floorNode.transform, edgeLocal, edgeRot, mats,
                                         openAngleDeg: isStairDoor ? -82f : -78f,
                                         hingeOnOppositeJamb: isStairDoor);
+                                    doorLocalPositionsPerFloor[floorIdx].Add(intHinge);
                                 }
                             }
                         }
@@ -1611,6 +1806,12 @@ public static class WorldCompilerEditor
             }
 
             var placedPropsFloor = new List<Vector3>();
+            var placedPropBoundsFloor = new List<Bounds>();
+            var worldDoors = new List<Vector3>(doors.Count);
+            for (int i = 0; i < doors.Count; i++) worldDoors.Add(propsRoot.TransformPoint(doors[i]));
+            var worldLoots = new List<Vector3>(loots.Count);
+            for (int i = 0; i < loots.Count; i++) worldLoots.Add(propsRoot.TransformPoint(loots[i]));
+
             foreach (var rkv in roomCells)
             {
                 string rid = rkv.Key;
@@ -1660,42 +1861,101 @@ public static class WorldCompilerEditor
                         Vector3 cellCenter = new Vector3(ox + (cx + 0.5f) * cs, fy, oz + (cz + 0.5f) * cs);
                         Vector3 cand = cellCenter + new Vector3(wd.dx * 0.46f, 0f, wd.dz * 0.46f);
 
-                        // Hard clearance checks against Loot (>= 1.65m), Doors (>= 1.95m), Stairs (>= 2.05m), and Other Props (>= 1.85m)
-                        bool blocked = false;
+                        // Fast coarse pre-filter before exact AABB verification
+                        bool coarseBlocked = false;
                         for (int i = 0; i < loots.Count; i++)
                         {
-                            if (Vector2.Distance(new Vector2(cand.x, cand.z), new Vector2(loots[i].x, loots[i].z)) < 1.65f) { blocked = true; break; }
+                            if (Vector2.Distance(new Vector2(cand.x, cand.z), new Vector2(loots[i].x, loots[i].z)) < 1.55f) { coarseBlocked = true; break; }
                         }
-                        if (!blocked)
-                        {
-                            for (int i = 0; i < doors.Count; i++)
-                            {
-                                if (Vector2.Distance(new Vector2(cand.x, cand.z), new Vector2(doors[i].x, doors[i].z)) < 1.95f) { blocked = true; break; }
-                            }
-                        }
-                        if (!blocked)
+                        if (!coarseBlocked)
                         {
                             for (int i = 0; i < stairLocalPositions.Count; i++)
                             {
-                                if (Vector2.Distance(new Vector2(cand.x, cand.z), new Vector2(stairLocalPositions[i].x, stairLocalPositions[i].z)) < 2.05f) { blocked = true; break; }
+                                if (Vector2.Distance(new Vector2(cand.x, cand.z), new Vector2(stairLocalPositions[i].x, stairLocalPositions[i].z)) < 2.05f) { coarseBlocked = true; break; }
                             }
                         }
-                        if (!blocked)
+                        if (!coarseBlocked)
                         {
                             for (int i = 0; i < placedPropsFloor.Count; i++)
                             {
-                                if (Vector2.Distance(new Vector2(cand.x, cand.z), new Vector2(placedPropsFloor[i].x, placedPropsFloor[i].z)) < 1.85f) { blocked = true; break; }
+                                if (Vector2.Distance(new Vector2(cand.x, cand.z), new Vector2(placedPropsFloor[i].x, placedPropsFloor[i].z)) < 1.75f) { coarseBlocked = true; break; }
                             }
                         }
-                        if (blocked) continue;
+                        if (coarseBlocked) continue;
 
-                        string propFbx = palette[(placed + roomPlaced) % palette.Length];
-                        GameObject prop = SpawnModule(propFbx, $"Prop_{floorIdx}_{rid}_{placed}", propsRoot, cand, Quaternion.Euler(0f, wd.faceRoomYaw, 0f), mats, addCollider: true);
-                        MarkStaticModule(prop);
-                        placedPropsFloor.Add(cand);
-                        roomPlaced++;
-                        placed++;
-                        break;
+                        // Try room palette props in order; verify EXACT world AABB clearance to every door hinge, loot crate & prop!
+                        bool placedHere = false;
+                        int startIdx = (placed + roomPlaced) % palette.Length;
+                        for (int pi = 0; pi < palette.Length; pi++)
+                        {
+                            string propFbx = palette[(startIdx + pi) % palette.Length];
+                            GameObject prop = SpawnModule(propFbx, $"Prop_{floorIdx}_{rid}_{placed}", propsRoot, cand, Quaternion.Euler(0f, wd.faceRoomYaw, 0f), mats, addCollider: true);
+                            Physics.SyncTransforms();
+
+                            Collider[] pCols = prop.GetComponentsInChildren<Collider>(false);
+                            bool exactBlocked = pCols.Length == 0;
+                            Bounds unionBounds = new Bounds(prop.transform.position, Vector3.zero);
+                            bool hasBounds = false;
+
+                            foreach (Collider pc in pCols)
+                            {
+                                Bounds b = pc.bounds;
+                                if (!hasBounds) { unionBounds = b; hasBounds = true; }
+                                else unionBounds.Encapsulate(b);
+
+                                // 1. Strict >= 1.32m clear XZ passage distance from prop AABB to every door center & DoorLeaf hinge
+                                for (int di = 0; di < worldDoors.Count; di++)
+                                {
+                                    Vector3 doorPt = worldDoors[di];
+                                    float clx = Mathf.Clamp(doorPt.x, b.min.x, b.max.x);
+                                    float clz = Mathf.Clamp(doorPt.z, b.min.z, b.max.z);
+                                    if (Vector2.Distance(new Vector2(doorPt.x, doorPt.z), new Vector2(clx, clz)) < 1.32f)
+                                    {
+                                        exactBlocked = true;
+                                        break;
+                                    }
+                                }
+                                if (exactBlocked) break;
+
+                                // 2. Zero 3D AABB overlap & generous clearance against every loot crate
+                                for (int li = 0; li < worldLoots.Count; li++)
+                                {
+                                    Bounds lootB = new Bounds(worldLoots[li], new Vector3(1.10f, 0.85f, 0.90f));
+                                    if (b.Intersects(lootB))
+                                    {
+                                        exactBlocked = true;
+                                        break;
+                                    }
+                                }
+                                if (exactBlocked) break;
+
+                                // 3. Zero overlap against already-placed props
+                                for (int oi = 0; oi < placedPropBoundsFloor.Count; oi++)
+                                {
+                                    if (b.Intersects(placedPropBoundsFloor[oi]))
+                                    {
+                                        exactBlocked = true;
+                                        break;
+                                    }
+                                }
+                                if (exactBlocked) break;
+                            }
+
+                            if (exactBlocked)
+                            {
+                                UnityEngine.Object.DestroyImmediate(prop);
+                                continue;
+                            }
+
+                            MarkStaticModule(prop);
+                            placedPropsFloor.Add(cand);
+                            if (hasBounds) placedPropBoundsFloor.Add(unionBounds);
+                            roomPlaced++;
+                            placed++;
+                            placedHere = true;
+                            break;
+                        }
+                        if (placedHere) break;
                     }
                 }
             }
@@ -5125,7 +5385,7 @@ public static class WorldCompilerEditor
         }
     }
 
-    private static void SpawnAjarDoorLeaf(
+    private static Vector3 SpawnAjarDoorLeaf(
         Transform parent,
         Vector3 edgeLocal,
         Quaternion edgeRot,
@@ -5135,13 +5395,15 @@ public static class WorldCompilerEditor
     {
         float jambX = hingeOnOppositeJamb ? 0.69f : -0.69f;
         Vector3 hingeOffset = edgeRot * new Vector3(jambX, 0f, 0f);
+        Vector3 hingePos = edgeLocal + hingeOffset;
         Quaternion leafRot = edgeRot * Quaternion.Euler(0f, openAngleDeg, 0f);
-        GameObject leaf = SpawnModule($"{ModRoot}/Mod_Door_Leaf.fbx", "DoorLeaf_Ajar", parent, edgeLocal + hingeOffset, leafRot, mats, addCollider: false);
+        GameObject leaf = SpawnModule($"{ModRoot}/Mod_Door_Leaf.fbx", "DoorLeaf_Ajar", parent, hingePos, leafRot, mats, addCollider: false);
         if (mats.TryGetValue("Mat_Wood_PaintedDoor", out Material doorMat))
         {
             ReplaceWallOuterMaterial(leaf, "Mat_WoodWeathered", doorMat);
         }
         MarkStaticModule(leaf);
+        return hingePos;
     }
 
     private static void PopulatePharmacyInteriorProps(Transform propsRoot, float ox, float oz, float cs, float fh, Dictionary<string, Material> mats)

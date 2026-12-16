@@ -1,6 +1,7 @@
-# ZSE — World-Generation & Map-Design Pipeline (Konzept & Workflow)
+# ZSE — World-Generation & Map-Design Pipeline (Pipeline v3 · Konzept & Workflow)
 
-Stand: 2026-12-15 · Gültig für alle Raid-Sektoren (`Map01_Lindenstrasse` bis `Map06_Chemiepark`) im Repository `C:\Atlas\code\zse`.
+Stand: 2026-12-16 · **Pipeline v3 (AP 1–AP 6 produktiv)** · Gültig für alle Raid-Sektoren (`Map01_Lindenstrasse` bis `Map06_Chemiepark`) im Repository `C:\Atlas\code\zse`.
+Scorecard & Referenz-Screenshots: `Docs/Art/PipelineV3/SCORECARD_V3.md` (`Map01`: **4,50 / 5**, `Map02`: **4,48 / 5**, ~153 MB GPU-VRAM, 234/234 Tests grün).
 
 Dieses Dokument übersetzt den datengetriebenen 5-Phasen-Map-Ansatz (*„Code is Truth, Image is Preview“*) auf die konkrete Technik, Art-Bible und Architektur von **ZSE (Zombie Survival Extraction)** — ausgelegt für **große, detailreiche, vollständig begehbare Extraction-Maps (600×600 m bis 1000×1000 m)**.
 
@@ -49,29 +50,44 @@ Da ZSE-Maps auf **600×600 m bis 1000×1000 m** skalieren, werden die verknüpft
 
 ```text
 Tools/
+├── ArtPipeline/
+│   ├── bake_pbr_maps.py                 # 2K-PBR-Texturen (Albedo, Normal, MaskMap, Detail)
+│   └── build_street_signs_atlas_v3.py   # 512x512 StVO- & Kennzeichen-Atlas (T_StreetSigns_DE_Atlas_Albedo.png)
 ├── WorldGen/
-│   ├── schemas/                  # JSON-Schema-Referenz (world_master, building)
-│   ├── generate_terrain.py       # 16-Bit Heightmap (1025x1025) + Splatmap + Flat-Pads
-│   ├── validate_world.py         # Prüft POI-Abstände, Flat-Pad-Kollisionen, Exfil-/Spawn-Distanzen
-│   ├── validate_floorplan.py     # Flood-Fill / A* über alle Stockwerke + 2-Eingänge- & Treppen-Check
-│   └── render_previews.py        # Matplotlib 2D-Koordinatenkarte & farbcodierte CAD-Grundrisse
+│   ├── schemas/                         # JSON-Schema-Referenz (world_master, building v3 mit Dach-/Fassaden-Stil)
+│   ├── generate_terrain.py              # 16-Bit Heightmap (513/1025) + Splatmap + Flat-Pads + Perimeter Hills
+│   ├── build_sector_floorplans.py       # Erzeugt alle 20 begehbaren POI-Grundrisse + v3-Fassaden-/Dach-Metadaten
+│   ├── validate_world.py                # Prüft POI-Abstände, Flat-Pad-Kollisionen, Exfil-/Spawn-Distanzen, Relief
+│   ├── validate_floorplan.py            # Flood-Fill / A* über alle Stockwerke + 2-Eingänge- & Treppen-Check
+│   ├── render_previews.py               # Matplotlib 2D-Koordinatenkarte & farbcodierte CAD-Grundrisse
+│   └── tests/test_worldgen.py           # 9 automatisierte WorldGen-Unit-/Integrations-Tests
 ├── Blender/
-│   ├── build_modular_kit_suburb.py   # 2m x 2m Architektur-Kit (Putz, Klinker, Zweckbau, Industrie)
-│   └── build_hero_landmarks_*.py     # Sektor-spezifische Hero-Fassaden & Wahrzeichen
+│   ├── build_modular_kit_suburb.py      # 2m x 2m POI-Architektur-Kit v3 + 7 Fassaden-/Dach-Akzente + Innen-Props
+│   ├── build_hero_landmarks_sectors.py  # Sektor-spezifische Hero-Fassaden & Wahrzeichen (Map01 + Map02)
+│   ├── build_suburb_buildings_v3.py     # 12 distinkte mitteleuropäische v3-Füllhaus-Archetypen (8 Material-Slots)
+│   ├── build_vehicles_v3.py             # 7 europäische v3-Fahrzeug-FBXs (Hatchback/_Ajar, Sedan, Kombi, SUV, Van, RTW)
+│   ├── build_streetscape_details_v3.py  # 9 deutsche Streetscape-Micro-Details (Bushaltestelle, 4 StVO-Schilder, ...)
+│   └── build_interior_props_v3.py       # 8 flache, wandnahe Innenraum-Möbel (Aktenschrank, Werkbank, Bett, ...)
 └── UnityBuilders/
-    └── WorldCompilerEditor.cs    # Liest JSON + Heightmap → baut komplette Unity-Szene inkl. Prefabs & NavMesh
+    └── WorldCompilerEditor.cs           # Vollautomatischer v3-Szenenbau (3D-Flächen, Palette, Decals, Probes, NavMesh)
 
 Assets/_Project/
 ├── Data/Maps/<sector_id>/
-│   ├── world_master.json         # Makro-Welt: Größe, Terrain-Params, Straßen, POIs, Spawns, Exfils
+│   ├── world_master.json                # Makro-Welt: Größe, Terrain-Params, Straßen, POIs, Spawns, Exfils
 │   ├── buildings/
-│   │   └── building_<id>.json    # Exaktes 2m-Tile-Grid pro Stockwerk + room_type + Prop-Anchors
-│   ├── terrain_heightmap.raw     # 16-Bit Little-Endian (1025x1025)
-│   ├── terrain_splatmap.png      # RGBA-Maske (R=Asphalt, G=Gras/Erde, B=Beton/Gehweg, A=Schotter/Waldboden)
-│   └── previews/                 # Matplotlib-Kontrollkarte, CAD-Grundrisse, Nano-Banana-Taktikkarte
-└── Art/Models/Architecture/
-    ├── Modules/                  # Modulare 2m-FBX-Assets + Prefabs (Wände, Türen, Fenster, Treppen, Dächer)
-    └── Landmarks/                # Sektor-Hero-Assets
+│   │   └── building_<id>.json           # Exaktes 2m-Tile-Grid + room_type + v3-Stil (roofStyle, facadeAccents, ...)
+│   ├── terrain_heightmap.raw            # 16-Bit Little-Endian
+│   ├── terrain_splatmap.png             # RGBA-Basis-Splatmap (in Unity per 1024-Vector-Pass messerscharf veredelt)
+│   └── previews/                        # Matplotlib-Kontrollkarte, CAD-Grundrisse, Showcase-Previews
+└── Art/Models/
+    ├── Architecture/
+    │   ├── Modules/                     # 2m-POI-Module v3 inkl. ShopWindow, Chimney, Dormer, Shutters, Downspout, ...
+    │   ├── Landmarks/                   # Sektor-Hero-Assets (u. a. Linden-Apotheke, Arztpraxis, Markt-Apotheke)
+    │   └── InteriorProps/               # 5 Basis- + 8 neue wandnahe v3-Möbel mit gedeckten Muted-Materialien
+    └── Environment/V3/
+        ├── Buildings/                   # 12 mitteleuropäische v3-Gebäudeformen (6 Vorstadt, 3 Altstadt, 3 Gewerbe)
+        ├── Vehicles/                    # 7 europäische v3-Fahrzeuge (100% Ersatz für Legacy Prop_Car_*)
+        └── Streetscape/                 # 9 deutsche Alltags- & Quarantäne-Micro-Details
 ```
 
 ---
@@ -145,34 +161,39 @@ Erst nach Freigabe der 2D-Pläne wird 3D erzeugt — reproduzierbar per Blender-
 
 ---
 
-### Phase 4 — Vollautomatischer 3D-Weltbau in Unity (`WorldCompilerEditor.cs`)
-Ein deterministisches Editor-Skript (`Tools/UnityBuilders/WorldCompilerEditor.cs`), ausführbar per Unity CLI (`unity command ... --project-path C:\Atlas\code\zse`):
-1. **Material- & Prefab-Pipeline:**
-   - Bindet alle Module an die bestehenden URP-Lit-Materialien (`Assets/_Project/Art/Materials/`) und erstellt saubere Prefabs mit Box-/Mesh-Collidern, `LODGroup` und Static-Flags.
-2. **Terrain- & Straßen-Aufbau:**
-   - Importiert `terrain_heightmap.raw` (600–1000 m, exakte Höhenskala) und `terrain_splatmap.png` auf ein Unity-`Terrain` mit den ZSE-Terrain-Layern (Asphalt, Gras/Moos, Beton, Schotter).
-3. **Gebäude-Kompilierung, Parzellen, 3D-Bordsteine, Vegetation & Block-Infill (Pipeline v2 — Pflicht bei jeder neuen Map!):**
-   - Liest `world_master.json` + alle `building_<id>.json`, setzt Gebäude exakt auf ihre Flat-Pads und baut jedes Stockwerk Modul für Modul zusammen.
-   - **3D-Bordsteine & Straßen-Details (`curbs`):** Generiert exakt terrain-folgende **3D-Bordstein-Streifen (~13 cm hoch, begehbar)** entlang aller Haupt- und Nebenstraßen mit automatischen Absenkungen/Aussparungen an Kreuzungen und Haus-Einfahrten; ergänzt deutsche Mülltonnen, Verkehrsschilder, Bänke, Stromkästen, Poller, Pflanzkübel & Briefkästen entlang der Gehwege.
-   - **Grundstücks-/Parzellen-System (`parcels`):** Jedes Wohn-/Füllhaus erhält ein vollständiges Grundstück mit **gepflasterter Einfahrt** (im Terrain-Alphamap + **abgesenkter 0,85 m-Bordstein-Rampe**), dynamisch aus den realen Haus-Bounds berechnetem Einfahrt-Versatz (`houseExtent + 1,55 m + 1,65 m`), **logisch in Einfahrten, auf Parkplätzen oder längs am Straßenrand geparkten Fahrzeugen** (automatische Längsachsen-Korrektur, 4-Rad-Hang-Anpassung, niemals an Hauswänden/Marktplätzen/Türen), sowie **eingefassten Vorgärten & Hinterhöfen** (Holzlattenzäune, Stabmatten-/Metallzäune, niedrige Gartenmauern, Hecken mit exakter Welt-Orthonormal-Hangausrichtung & Tor-/Einfahrt-Lücken, Gartenhäuser/Schuppen, Carports, Hochbeete, Holzstapel, Obstbäume).
-   - **Zentrale 2D-OBB-Belegungs-Registry (`WorldPlacementRegistry` — Zero-Interpenetration-Pflicht):** Jedes solide Welt-Objekt (begehbare POIs, Füllhäuser inkl. Vordach/Sockel, Fahrzeuge, Schiffscontainer, Carports, Schuppen, Barrikaden, Marktstände, Zäune, Hecken, Mauern, Bäume, Büsche, Straßen-Props) prüft und registriert seine **reale, rotierte 2D-OBB** zentral in `ZSE.Core.Simulation.WorldPlacementRegistry`:
-     - **Harte Mindestabstände:** Gebäude ↔ Fahrzeug **≥ 1,25 m**, Fahrzeug ↔ Container / Fahrzeug **≥ 1,05 m**, Gebäude ↔ Container/Schuppen **≥ 1,00 m**, Gebäude ↔ Baum **≥ 3,40 m** (0 Dach-Clipping). Parkflächen (`parking_lot`) sind für Block-Infill (Container/Bäume/Häuser) gesperrt.
-   - **Ground-Contact-Garantie (Null schwebende Objekte):**
-     - Füllhaus-Sockel (`AttachSlopeFoundationPlinth`) werden dynamisch aus den realen lokalen Boden-Mesh-Bounds (`localY ≤ 1,6 m`, inkl. Vordach-Pfosten) und dem tiefsten der 4 Eck-Terrain-Samples (`minCornerY - 0,90 m`) erzeugt — keine hartkodierten Fixmaße.
-     - Zäune, Hecken & Mauern (`TrySpawnFenceSegment`) werden über eine exakte 3D-Orthonormalbasis entlang `pA → pB` ausgerichtet und auf `min(yMid, (yA+yB)/2) - 0,12 m` abgesenkt (0 schwebende Hang-Stufen).
-     - Büsche (`TrySpawnBush`) prüfen Splatmap, Straßen & OBB-Registry und versenken sich auf `minCornerY - 0,14 m` (0 schwebende Büsche).
-     - Bordsteine (`BuildCurbsMeshForRoads`) schließen an allen Aussparungen/Einfahrten mit 0,85 m-Absenkungsrampen & Endkappen ab.
-   - **Dichte Vegetation & strikte Wiese-Only-Regel für Bodenbewuchs (`GroundCover_3D`):** Mehrere organische Baum-Arten, Büsche/Unterholz, **Allee-Bäume** und `3×3`-gechunkter statischer 3D-Bodenbewuchs (`GroundCover_3D`, `ShadowCastingMode.Off`, double-sided URP/Lit; **keine** legacy Unity-`Terrain.detailPrototypes`, da `VertexLit` weiße/untexturierte Büschel erzeugen kann). Gräser **und** Herbstfarne spawnen **ausschließlich auf Wiesen-/Erdflächen** (kein `preferGravel`!), geprüft per **5-Punkt-Radius-Sampling (`≥ 1,0 m`)**, expliziter Straßen-/Gehweg-/Einfahrt-/Parkplatz-Sperre sowie `WorldPlacementRegistry.IsPointBlockedForGroundCover` (POIs & Füllhäuser `+0,90 m`, Container `+0,75 m`, Fahrzeuge/Schuppen `+0,65 m`, Zäune `+0,55 m`).
-   - **Automatisierter Map-Realismus-Audit (`MapRealismAuditTests.cs` — Pflicht-Gate für alle Maps):** EditMode-Test prüft automatisch nach jedem Map-Build für alle spielbaren Sektoren (`Map01_Lindenstrasse`, `Map02_Altstadt`, …) auf **0 verbotene OBB-Kollisionen**, **0 schwebende Häuser/Büsche/Zäune/Fahrzeuge**, **0 Legacy-Terrain-DetailPrototypes** und **0 Bodenbewuchs-Clumps auf Pflaster/Straßen oder innerhalb von Gebäuden/Fahrzeugen/Containern**.
-   - **Automatisches Block- & Freiflächen-Infill (`blockInfill` — Anti-Leere-Garantie):** Keine leeren grünen Rechtecke mehr! Jede freie Block-Innenfläche wird nach District-Thema automatisch befüllt: **Hinterhof-Gärten & Schrebergärten (Kleingärten mit Lauben/Zäunen/Beeten)** in Wohnvierteln, **zusätzliche Innenhof-Nebengebäude/Garagen/Mauern** im Ortskern, **dichte Spätherbst-Wäldchen & Gebüschgruppen** in Park-/Randbereichen, sowie **Container/Paletten/Industriezäune** im Gewerbe.
-4. **Native ZSE-Gameplay-Hooks (keine isolierten Dummy-Objekte!) & dynamische Gegner-Spawn-Zonen:**
-   - **Keine festen Gegner-Koordinaten:** Statt vorhersehbarer Einzelpunkte definieren Gebäude probabilistische `enemySpawnZones` (Raumbereiche mit `minCount`/`maxCount` & Walker-/Runner-Gewichtung). Der NGO-Host würfelt bei Raid-Start zufällig Anzahl und Positionen innerhalb der begehbaren Raumzellen — jeder Raum bleibt unberechenbar.
-   - Instanziiert die echten ZSE-Prefabs aus `Assets/_Project/Prefabs/`:
-     - `Core/RaidCoreSystems.prefab` & `Player/PlayerRig.prefab` (Spawnpunkte)
-     - `Interactables/LootCrate_Med.prefab`, `LootCrate_Supply.prefab`, `LootCrate_Tech.prefab` (gemäß `room_type` & `loot_tier`)
-     - `Interactables/ExfilZone_Quiet.prefab` & `ExfilZone_Loud.prefab`
-     - `Enemies/Zombie_Walker.prefab` & `Enemies/Zombie_Runner.prefab` über POI-Spawn-Zonen (Host-Authority / Distanz-Aktivierung für 600–1000 m Performance)
-   - Backt `NavMeshSurface` über Außenbereich + begehbare Innenräume & Treppen.
+### Phase 4 — Vollautomatischer 3D-Weltbau in Unity (`WorldCompilerEditor.cs` · Pipeline v3)
+Ein deterministisches Editor-Skript (`Tools/UnityBuilders/WorldCompilerEditor.cs`), ausführbar per Unity CLI (`unity command script run --project-path C:\Atlas\code\zse --file Tools/UnityBuilders/WorldCompilerEditor.cs --entry WorldCompilerEditor.CompileSector01`):
+1. **Material-, Shader-, Decal- & Probe-Pipeline (AP 1–AP 3):**
+   - 2K-PBR-Materialbibliothek inkl. **World-Space Detail/Plinth Shader (`ZSE/WorldLit`)**, **Alpha-Cutout-Vegetation (`ZSE/FoliageCutout`)** mit Wind-Sway, **URP DecalProjectors** (~460–540 pro Map: Asphalt-Risse, Herbstlaub, Ölflecken, Innenraum-Wand-Grime) und **8 gebackene 256³-Reflection-Probes** pro Sektor.
+   - **RTX 3070 · 8-GB-VRAM-Budget:** Gemessener Editor-Texturspeicher **305–306 MB (~153 MB GPU-VRAM)** über 165 eindeutige Texturen (`Check F` Guardrail ≤ 450 MB Editor).
+2. **Terrain & Messerscharfe Physische 3D-Flächen-Abgrenzung (AP 4 · Pflichtstandard!):**
+   - Importiert `terrain_heightmap.raw` (16-Bit) und `terrain_splatmap.png`, veredelt die Terrain-Alphamap aber direkt auf **nativer `1024×1024`-Auflösung** per vektor-exaktem Straßen-/Gehweg-Pass (`ApplyVectorExact1024RoadSplatPass`) — garantiert **0,00 Beton-Splat unter Bordsteinen auf Asphalt-Fahrbahnen**.
+   - Generiert zusätzlich **terrain-folgende, begehbare 3D-Flächen-Meshes mit `MeshCollider`** (`BuildSharpSurfaceMeshes`) in sauber gestaffelten Höhenschichten ohne Z-Fighting:
+     - `Roads_Asphalt_3D` / `Roads_Cobble_3D` / `Alleys_Cobble_3D` / `Plazas_Cobble_3D` strikt bis exakt an die Bordstein-Innenkante.
+     - `Curbs_AllRoads_3D` (~13 cm hoch mit 0,85 m-Absenkungsrampen an Kreuzungen & Einfahrten).
+     - `Sidewalks_AllRoads_3D` mit scharfer Kante am Bordstein + `LawnEdging_AllRoads_3D` (Beton-Rasenkantenstein zur Wiese).
+     - `Driveways_Pavers_3D` (`Mat_DrivewayPavers`) + `Driveways_Edging_3D` (Pflaster-Randsteine) für jede Haus-Einfahrt.
+3. **12 neue mitteleuropäische Gebäudeformen, `BuildingStylePalette` & 20 POI-Stil-Upgrades (AP 4):**
+   - **100 % Ersatz aller alten Block-Füllhäuser** (`Env_House_SE`, `Env_Rowhouse_West`, `Env_BackdropHouse`, `Env_Garage_NW`) durch **12 distinkte v3-Archetypen** (`build_suburb_buildings_v3.py` — 6 Vorstadt, 3 Altstadt, 3 Gewerbe/Randzone) mit je 8 semantischen Material-Slots (`Slot_ExtWall_Lower/Upper`, `Slot_Roof`, `Slot_Plinth`, `Slot_WindowFrame`, `Slot_Glass`, `Slot_TrimMetal`, `Slot_DoorWood`).
+   - Vierteltreue Stil-Palette (`ApplyBuildingStylePalette`: WarmSand/OldTownCream/KlinkerRot + Terrakotta-/Schieferdächer + helle PVC-/Holz-Fensterrahmen; Altstadt Fachwerk/Creme/Salbei; Gewerbe Wellblech/Beton/Bitumen) und strikte Höhen-Zonierung (1–2F in Wohnstraßen, 3F MFH/Eck-/Bürgerhäuser an Hauptachsen & Altstadtkern, Hallen/Garagen/Scheunen nur in Gewerbe/Randzone).
+   - **2 m-POI-Kit v3 für alle 20 begehbaren POIs (`Map01` & `Map02`):** Prozedurale Sattel-, **Walm- (`HipRoof`)** und Pultdächer mit 0,40 m Dachüberstand + 7 1:1-Akzentmodule (Schornstein, Dachgaube, Eck-Fallrohr, Dachrinne, Gurtgesims, Fensterläden, Eingangsvordach) + `Mod_Wall_Ext_ShopWindow_Plaster_2m` — bei **100 % unveränderten 2 m-Grundrissen, Türen, Treppen & NavMesh**.
+4. **Fahrzeuge v3, Streetscape-Micro-Details & Raumspezifische Innenräume (AP 5):**
+   - **100 % Ersatz der Legacy-Autos** durch 7 europäische v3-Modelle (`build_vehicles_v3.py`: Hatchback, Hatchback_Ajar, Sedan, Kombi, SUV, DeliveryVan + deterministische verlassene RTW-Krankenwagen `Prop_Veh_AmbulanceRTW_V3` an Medizin-POIs/Checkpoints) mit 6-Farben-Lackpalette, Radkästen, Felgen, Spiegeln, EU-Kennzeichen (`OE · ZS 412`), spiegelndem Dunkelglas, Öl-Decals & 18 % dezenter Plattfuß-Neigung.
+   - **Deutsches Streetscape-Set (`build_streetscape_details_v3.py` + `T_StreetSigns_DE_Atlas_Albedo.png`):** Bushaltestellen-Wartehäuschen (auf Rasenstreifen), 4 StVO-Verkehrszeichen (`Vorfahrt`, `Tempo 30`, `STOP`, `Ortseingang Lindenbach`), Briefkästen, Mülltonnen-Boxen (auf Parzellenwiese), Fahrradständer vor POIs & rot-weiße Absperrbaken an Checkpoints — bei strikt freier Gehweg-Laufspur (≥ 1,25 m / 1,65 m).
+   - **Raumspezifische Innenräume (`build_interior_props_v3.py`):** Raumtyp-gesteuerte Böden/Wände (Medizin/Klinik, Wohnen, Gewerbe/Werkstatt, Schule/Amt), lackierte Türzargen/Sockelleisten (`Mat_Wood_PaintedDoor`, 0 `Mat_WoodWeathered`) + 8 flache, wandnahe Low-Poly-Möbel in gedeckten Muted-Tönen (damit Loot-Kisten sofort herausstechen). Platzierung prüft exakte Welt-AABB-Abstände nach `Physics.SyncTransforms()` (**≥ 1,32 m** zu jedem Türscharnier & Türzentrum, **0 AABB-Überschneidungen** mit Loot-Kisten & Möbeln, **≥ 1,6 m** zentrale Kampfgasse).
+5. **Zentrale 2D-OBB-Registry, Wiese-Only-Vegetation & Erweiterte v3-Audits (AP 6):**
+   - `WorldPlacementRegistry` garantiert 0 OBB-Kollisionen, Bodenkontakt am Hang (dynamische Sockel, 3D-Orthonormal-Zäune/Hecken) und strikte Wiese-Only-Regel für `GroundCover_3D`.
+   - **Erweiterter Map-Realismus-Audit (`MapRealismAuditTests.cs` · Checks A–F × alle Maps):**
+     - **Check A:** 0 Legacy-Füllhäuser & ≥ 5 distinkte v3-Gebäude-Archetypen pro Map.
+     - **Check B:** 0 Legacy-Autos (`Prop_Car_*`), ≥ 4 distinkte v3-Fahrzeugtypen & ≥ 1 RTW pro Map.
+     - **Check C:** `alphamapResolution ≥ 1024`, alle 3D-Flächen-Meshes inkl. `MeshCollider`, 0 Concrete-Splat ≥ 0,08 auf Asphalt & 0 Gehweg-Vertex-Intrusionen auf Fahrbahnen.
+     - **Check D:** 10/10 POIs pro Map, ≥ 3 Innenboden- & ≥ 2 Innenwand-Materialien, 0 `Mat_WoodWeathered` innen, ≥ 1 Giebel- & ≥ 1 Walmdach-POI.
+     - **Check E:** 0 3D-AABB-Kollisionen zwischen Innen-Props & Loot-Kisten und ≥ 1,25 m Durchgangsfreiheit zu jeder Tür auf gleicher Etage.
+     - **Check F:** 8-GB-VRAM-Guardrail (deduplizierter `Profiler.GetRuntimeMemorySizeLong` aller Szenen-/Terrain-/Probe-Texturen ≤ 450 MB Editor).
+   - **Permanente 12-Shot-Showcase-Kamera (`WorldCompilerEditor.CapturePipelineV3FinalShowcase`):** Rendert je 6 Tag-/Nacht-/Innenraum-/Detail-Shots pro Sektor nach `Docs/Art/PipelineV3/`.
+6. **Native ZSE-Gameplay-Hooks & dynamische Gegner-Spawn-Zonen:**
+   - **Keine festen Gegner-Koordinaten:** Probabilistische `enemySpawnZones` pro Raum (`minCount`/`maxCount`, Walker-/Runner-Gewichtung, NGO-Host-Authority + Distanz-Streaming).
+   - Instanziiert alle echten ZSE-Prefabs (`RaidCoreSystems`, `PlayerRig`, `LootCrate_Med/Supply/Tech`, `ExfilZone_Quiet/Loud`, `Zombie_Walker/Runner`) und backt `NavMeshSurface` (`voxelSize = 0,08 m`, verifiziert durch PlayMode-NavMesh-Tests für `Map01` & `Map02`).
 
 ---
 
@@ -213,6 +234,8 @@ Diese Erkenntnisse aus dem Linden-Apotheke-Pilot-Gate sind verbindlicher Standar
   - Möbel/Regale: Rückwand auf Blender `+Y` → offene Vorderseite zeigt in Unity immer auf **`+Z` (`transform.forward`)**.
   - Türblätter: Scharnier am Origin `(0,0,0)`, Blatt entlang Blender `-X` → liegt in Unity sauber entlang `+X` im Rahmen.
 - **Mehrstock-Isolierung & Sockel:** Gebäude-Root immer `+0,04 m` über Terrain/Asphalt anheben (verhindert EG-Boden-Z-Fighting); `LootContainerInteractable` prüft vertikale Distanz (`|Δy| ≤ 2,2 m`); PlayMode-Test prüft automatisch auf 0 Bounding-Box-Überschneidungen zwischen Loot-Kisten und Innen-Props.
-- **Unity 6.7 LTS (`6000.7.0f1`) API-Hinweise:** `Object.GetInstanceID()` ist entfernt (`CS0619` → `GetEntityId()` / `Guid.NewGuid().GetHashCode()`); `StaticEditorFlags.OccluderStatic`/`OccludeeStatic` sind deprecated (`CS0618` → `BatchingStatic | ReflectionProbeStatic`).
-- **Windows-CLI-Daemon für Unity:** `unity open` in einer kurzlebigen Shell wird vom Windows Job Object beim Shell-Ende beendet — für mehrschrittige `unity command`-Sessions über einen Keepalive-Daemon starten.
+- **Unity 6.7 LTS (`6000.7.0f1`) API-Hinweise:** `Object.GetInstanceID()` ist entfernt (`CS0619` → `HashSet<Texture>` / `GetEntityId()` / `Guid.NewGuid().GetHashCode()`); `StaticEditorFlags.OccluderStatic`/`OccludeeStatic` sind deprecated (`CS0618` → `BatchingStatic | ReflectionProbeStatic`).
+- **Windows-CLI-Daemon & Async-PlayMode:** `unity open` in einer kurzlebigen Shell wird vom Windows Job Object beim Shell-Ende beendet — für mehrschrittige `unity command`-Sessions über einen Keepalive-Daemon starten. PlayMode-Tests unter Unity CLI 1.3.0 stets mit `--async-tests` starten und über `unity command test status --id <id>` abfragen.
+- **EditMode-Assembly-Grenze:** `ZSE.Tests.EditMode.asmdef` referenziert ausschließlich `ZSE.Core.Simulation` (nicht `ZSE.Game.Runtime`); Szenen-Audits in EditMode prüfen GameObjects/Components direkt über Unity-Core-APIs.
+- **Scharfe 1024-Splatmap vs. 513-Heightmap:** `terrain_splatmap.png` bleibt für Determinismus-Kompatibilität auf Heightmap-Auflösung (`513×513`), während `WorldCompilerEditor.ApplyVectorExact1024RoadSplatPass` die Unity-Terrain-Alphamap direkt auf nativen `1024×1024` vektor-exakt nachschärft (0 Bordstein-Bluten unter 3D-Fahrbahn-/Gehweg-Meshes).
 

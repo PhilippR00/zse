@@ -172,6 +172,44 @@ namespace ZSE.Tests.PlayMode
             AssertCompletePath(spawnNav, pharmacyOutside, "West Player Spawn -> Linden-Apotheke across 600m map");
         }
 
+        [UnityTest]
+        public IEnumerator Map02Altstadt_PlazaCobbleAndMultiPoiNavMeshAreVerified()
+        {
+            AsyncOperation loadOp = SceneManager.LoadSceneAsync("Map02_Altstadt", LoadSceneMode.Single);
+            while (loadOp != null && !loadOp.isDone)
+            {
+                yield return null;
+            }
+
+            yield return null;
+
+            GameObject plaza = GameObject.Find("Environment/SetDressing/StreetsAndVehicles/Plazas_Cobble_3D");
+            Assert.That(plaza, Is.Not.Null, "Map02_Altstadt must have 3D Plazas_Cobble_3D mesh.");
+            Assert.That(plaza.GetComponent<MeshCollider>(), Is.Not.Null, "Plazas_Cobble_3D must have MeshCollider for NavMesh walkability.");
+
+            LargeMapWorldRuntime runtime = Object.FindAnyObjectByType<LargeMapWorldRuntime>();
+            Assert.That(runtime, Is.Not.Null, "LargeMapWorldRuntime missing in Map02_Altstadt.");
+            Assert.That(runtime.PlayerSpawns.Count, Is.EqualTo(4));
+
+            Vector3 spawnNav = SampleOnNavMesh(runtime.PlayerSpawns[0].Position, "Map02 South Spawn");
+            Vector3 plazaNav = SampleOnNavMesh(new Vector3(304f, 10f, 305f), "Map02 Marktplatz Plazas_Cobble_3D");
+            GameObject rathaus = GameObject.Find("Environment/Buildings/Compiled_building_altstadt_rathaus");
+            GameObject apotheke = GameObject.Find("Environment/Buildings/Compiled_building_markt_apotheke");
+            GameObject schule = GameObject.Find("Environment/Buildings/Compiled_building_grundschule");
+            Assert.That(rathaus, Is.Not.Null);
+            Assert.That(apotheke, Is.Not.Null);
+            Assert.That(schule, Is.Not.Null);
+
+            Vector3 rathausNav = SampleOnNavMesh(rathaus.transform.position + new Vector3(-10.0f, 0f, -1.0f), "Altes Rathaus Entrance");
+            Vector3 apoNav = SampleOnNavMesh(apotheke.transform.position + new Vector3(9.0f, 0f, 1.0f), "Markt-Apotheke Entrance");
+            Vector3 schuleNav = SampleOnNavMesh(schule.transform.position + new Vector3(-12.0f, 0f, -2.0f), "Grundschule Entrance");
+
+            AssertCompletePath(spawnNav, plazaNav, "Map02 Spawn -> Marktplatz");
+            AssertCompletePath(plazaNav, rathausNav, "Map02 Marktplatz -> Altes Rathaus");
+            AssertCompletePath(plazaNav, apoNav, "Map02 Marktplatz -> Markt-Apotheke");
+            AssertCompletePath(plazaNav, schuleNav, "Map02 Marktplatz -> Grundschule");
+        }
+
         private static Vector3 SampleOnNavMesh(Vector3 target, string label)
         {
             bool found = NavMesh.SamplePosition(target, out NavMeshHit hit, 2.5f, NavMesh.AllAreas);

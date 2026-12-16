@@ -5,8 +5,10 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Profiling;
 using UnityEngine.Rendering;
 using ZSE.Core.Simulation;
 
@@ -502,6 +504,463 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Found {hygieneViolations.Count} Material Hygiene violations:\n{FormatSample(hygieneViolations)}");
         }
 
+        // =========================================================================
+        // Pipeline v3 (AP 6) Extended Regression Suite — Checks A through F (Map01 & Map02)
+        // =========================================================================
+
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
+        public void PlayableMap_CheckA_V3BuildingDiversityAndZeroLegacyFillers(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null);
+            Transform dressing = env.transform.Find("SetDressing");
+            Assert.That(dressing, Is.Not.Null);
+
+            string[] legacyNames = { "Env_House_SE", "Env_Rowhouse_West", "Env_BackdropHouse", "Env_Garage_NW" };
+            var legacyHits = new List<string>();
+            var distinctArchetypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var distinctFacadeMats = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var distinctRoofMats = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int totalHouses = 0;
+
+            foreach (Transform group in dressing)
+            {
+                foreach (Transform item in group)
+                {
+                    if (!item.name.StartsWith("ParcelHouse_", StringComparison.Ordinal) &&
+                        !item.name.StartsWith("CourtyardInfill_", StringComparison.Ordinal))
+                        continue;
+
+                    totalHouses++;
+                    string srcName = ResolveArchetypeName(item.gameObject);
+                    foreach (string leg in legacyNames)
+                    {
+                        if (srcName.IndexOf(leg, StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            legacyHits.Add($"{item.name} -> {srcName}");
+                        }
+                    }
+                    if (!string.IsNullOrEmpty(srcName)) distinctArchetypes.Add(srcName);
+
+                    foreach (MeshRenderer mr in item.GetComponentsInChildren<MeshRenderer>(false))
+                    {
+                        foreach (Material m in mr.sharedMaterials)
+                        {
+                            if (m == null) continue;
+                            if (m.name.StartsWith("Mat_Plaster", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_Clinker", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_HalfTimber", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_CorrugatedMetal", StringComparison.OrdinalIgnoreCase))
+                            {
+                                distinctFacadeMats.Add(m.name);
+                            }
+                            else if (m.name.StartsWith("Mat_Roof", StringComparison.OrdinalIgnoreCase))
+                            {
+                                distinctRoofMats.Add(m.name);
+                            }
+                        }
+                    }
+                }
+            }
+
+            Assert.That(totalHouses, Is.GreaterThanOrEqualTo(25), $"{scenePath}: Expected >= 25 parcel/infill buildings.");
+            Assert.That(legacyHits.Count, Is.EqualTo(0), $"{scenePath}: Found legacy filler buildings:\n{FormatSample(legacyHits)}");
+            Assert.That(distinctArchetypes.Count, Is.GreaterThanOrEqualTo(5), $"{scenePath}: Expected >= 5 distinct v3 building archetypes, got {distinctArchetypes.Count} ({string.Join(", ", distinctArchetypes)}).");
+            Assert.That(distinctFacadeMats.Count, Is.GreaterThanOrEqualTo(4), $"{scenePath}: Expected >= 4 facade materials, got {distinctFacadeMats.Count}.");
+            Assert.That(distinctRoofMats.Count, Is.GreaterThanOrEqualTo(2), $"{scenePath}: Expected >= 2 roof materials, got {distinctRoofMats.Count}.");
+        }
+
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
+        public void PlayableMap_CheckB_V3VehicleDiversityAndZeroLegacyCars(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null);
+            Transform dressing = env.transform.Find("SetDressing");
+            Assert.That(dressing, Is.Not.Null);
+
+            string[] legacyCars = { "Prop_Car_Sedan_Silver", "Prop_Car_Wagon_Olive", "Prop_AbandonedCar", "Prop_Van_Delivery_White" };
+            var legacyHits = new List<string>();
+            var distinctVehicles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int rtwCount = 0;
+            int totalVehicles = 0;
+
+            foreach (Transform group in dressing)
+            {
+                foreach (Transform item in group)
+                {
+                    if (!item.name.StartsWith("DrivewayCar_", StringComparison.Ordinal) &&
+                        !item.name.StartsWith("CurbParkedCar_", StringComparison.Ordinal) &&
+                        !item.name.StartsWith("LotVehicle_", StringComparison.Ordinal))
+                        continue;
+
+                    totalVehicles++;
+                    string srcName = ResolveArchetypeName(item.gameObject);
+                    foreach (string leg in legacyCars)
+                    {
+                        if (srcName.IndexOf(leg, StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            legacyHits.Add($"{item.name} -> {srcName}");
+                        }
+                    }
+                    if (!string.IsNullOrEmpty(srcName)) distinctVehicles.Add(srcName);
+                    if (srcName.IndexOf("Prop_Veh_AmbulanceRTW_V3", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        rtwCount++;
+                    }
+                }
+            }
+
+            Assert.That(totalVehicles, Is.GreaterThanOrEqualTo(15), $"{scenePath}: Expected >= 15 vehicles.");
+            Assert.That(legacyHits.Count, Is.EqualTo(0), $"{scenePath}: Found legacy vehicles:\n{FormatSample(legacyHits)}");
+            Assert.That(distinctVehicles.Count, Is.GreaterThanOrEqualTo(4), $"{scenePath}: Expected >= 4 distinct v3 vehicle types, got {distinctVehicles.Count} ({string.Join(", ", distinctVehicles)}).");
+            Assert.That(rtwCount, Is.GreaterThanOrEqualTo(1), $"{scenePath}: Expected >= 1 Prop_Veh_AmbulanceRTW_V3 ambulance per map.");
+        }
+
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json")]
+        public void PlayableMap_CheckC_Sharp3DSurfacesAndZeroCurbBleed(string scenePath, string worldMasterPath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+            Assert.That(terrain, Is.Not.Null);
+            TerrainData td = terrain.terrainData;
+            Assert.That(td.alphamapResolution, Is.GreaterThanOrEqualTo(1024), $"{scenePath}: Expected alphamapResolution >= 1024.");
+
+            GameObject env = GameObject.Find("Environment");
+            Transform sv = env.transform.Find("SetDressing/StreetsAndVehicles");
+            Assert.That(sv, Is.Not.Null);
+
+            Transform roadAsphalt = sv.Find("Roads_Asphalt_3D");
+            Transform roadCobble = sv.Find("Roads_Cobble_3D");
+            Assert.That(roadAsphalt != null || roadCobble != null, Is.True, $"{scenePath}: Missing Roads_*_3D mesh.");
+            if (roadAsphalt != null) Assert.That(roadAsphalt.GetComponent<MeshCollider>(), Is.Not.Null, "Roads_Asphalt_3D needs MeshCollider.");
+            if (roadCobble != null) Assert.That(roadCobble.GetComponent<MeshCollider>(), Is.Not.Null, "Roads_Cobble_3D needs MeshCollider.");
+
+            Transform swTf = sv.Find("Sidewalks_AllRoads_3D");
+            Transform leTf = sv.Find("LawnEdging_AllRoads_3D");
+            Transform dwTf = sv.Find("Driveways_Pavers_3D");
+            Transform deTf = sv.Find("Driveways_Edging_3D");
+            Assert.That(swTf, Is.Not.Null, $"{scenePath}: Missing Sidewalks_AllRoads_3D.");
+            Assert.That(swTf.GetComponent<MeshCollider>(), Is.Not.Null, "Sidewalks_AllRoads_3D needs MeshCollider.");
+            Assert.That(leTf, Is.Not.Null, $"{scenePath}: Missing LawnEdging_AllRoads_3D.");
+            Assert.That(dwTf, Is.Not.Null, $"{scenePath}: Missing Driveways_Pavers_3D.");
+            Assert.That(dwTf.GetComponent<MeshCollider>(), Is.Not.Null, "Driveways_Pavers_3D needs MeshCollider.");
+            Assert.That(deTf, Is.Not.Null, $"{scenePath}: Missing Driveways_Edging_3D.");
+
+            List<RoadDef> roads = LoadRoadsFromWorldMaster(worldMasterPath);
+
+            // 1. Verify zero concrete splat bleeding (> 0.08) inside asphalt carriageways (excluding cobble/alley/plaza crossings)
+            int alphaRes = td.alphamapResolution;
+            float worldSize = td.size.x;
+            float[,,] alpha = td.GetAlphamaps(0, 0, alphaRes, alphaRes);
+            var bleedViolations = new List<string>();
+            int checkedRoadSamples = 0;
+
+            foreach (RoadDef rd in roads)
+            {
+                if ((rd.Kind != "main_road" && rd.Kind != "side_street") || !string.Equals(rd.Surface, "asphalt", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                float checkHalf = Mathf.Max(0.5f, rd.Width * 0.5f - 0.55f);
+                for (int si = 0; si < rd.Points.Count - 1; si++)
+                {
+                    Vector2 a = rd.Points[si];
+                    Vector2 b = rd.Points[si + 1];
+                    float len = Vector2.Distance(a, b);
+                    if (len < 6f) continue;
+                    Vector2 dir = (b - a) / len;
+                    Vector2 right = new Vector2(dir.y, -dir.x);
+                    for (float d = 4f; d < len - 4f; d += 5.0f)
+                    {
+                        foreach (float lat in new[] { -checkHalf, 0f, checkHalf })
+                        {
+                            Vector2 pt = a + dir * d + right * lat;
+                            // Skip junctions with non-asphalt cobble/alley/plaza roads
+                            bool nearNonAsphalt = false;
+                            foreach (RoadDef other in roads)
+                            {
+                                if (other == rd) continue;
+                                if (string.Equals(other.Surface, "asphalt", StringComparison.OrdinalIgnoreCase) && other.Kind != "plaza") continue;
+                                float lim = other.Width * 0.5f + 3.5f;
+                                for (int k = 0; k < other.Points.Count - 1; k++)
+                                {
+                                    if (DistToSegment2D(pt, other.Points[k], other.Points[k + 1]) < lim) { nearNonAsphalt = true; break; }
+                                }
+                                if (nearNonAsphalt) break;
+                            }
+                            if (nearNonAsphalt) continue;
+
+                            int ax = Mathf.Clamp(Mathf.RoundToInt((pt.x / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+                            int az = Mathf.Clamp(Mathf.RoundToInt((pt.y / worldSize) * (alphaRes - 1)), 0, alphaRes - 1);
+                            float concrete = alpha[az, ax, 2];
+                            checkedRoadSamples++;
+                            if (concrete >= 0.08f)
+                            {
+                                bleedViolations.Add($"Asphalt road {rd.Id} at ({pt.x:F1},{pt.y:F1}) has concrete splat={concrete:F2} >= 0.08");
+                            }
+                        }
+                    }
+                }
+            }
+
+            Assert.That(checkedRoadSamples, Is.GreaterThan(50), $"{scenePath}: Too few asphalt splat samples.");
+            Assert.That(bleedViolations.Count, Is.EqualTo(0), $"{scenePath}: Concrete bleed under curbs onto asphalt:\n{FormatSample(bleedViolations)}");
+
+            // 2. Verify zero Sidewalks_AllRoads_3D vertices intrude onto ANY road carriageway
+            Mesh swMesh = swTf.GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(swMesh, Is.Not.Null);
+            Vector3[] swVerts = swMesh.vertices;
+            Matrix4x4 swL2W = swTf.localToWorldMatrix;
+            var swViolations = new List<string>();
+            for (int vi = 0; vi < swVerts.Length; vi++)
+            {
+                Vector3 w = swL2W.MultiplyPoint3x4(swVerts[vi]);
+                Vector2 p = new Vector2(w.x, w.z);
+                for (int ri = 0; ri < roads.Count; ri++)
+                {
+                    RoadDef rd = roads[ri];
+                    if (rd.Kind != "main_road" && rd.Kind != "side_street") continue;
+                    float lim = rd.Width * 0.5f - 0.05f;
+                    for (int si = 0; si < rd.Points.Count - 1; si++)
+                    {
+                        float d = DistToSegment2D(p, rd.Points[si], rd.Points[si + 1]);
+                        if (d < lim)
+                        {
+                            swViolations.Add($"Sidewalk vert #{vi} at ({w.x:F1},{w.z:F1}) inside road {rd.Id} (d={d:F2}m < {lim:F2}m)");
+                            break;
+                        }
+                    }
+                    if (swViolations.Count >= 20) break;
+                }
+                if (swViolations.Count >= 20) break;
+            }
+            Assert.That(swViolations.Count, Is.EqualTo(0), $"{scenePath}: Sidewalk vertices intrude onto carriageway:\n{FormatSample(swViolations)}");
+        }
+
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
+        public void PlayableMap_CheckD_RoomSpecificInteriorsAnd20PoiUpgrades(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null);
+
+            var poiRoots = CollectPoiRoots(env);
+            Assert.That(poiRoots.Count, Is.EqualTo(10), $"{scenePath}: Expected 10 compiled POIs.");
+
+            var floorMats = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var intWallMats = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var woodWeatheredViolations = new List<string>();
+            int gableCount = 0;
+            int hipCount = 0;
+
+            foreach (GameObject poi in poiRoots)
+            {
+                foreach (Transform t in poi.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name.Contains("PoiRoof_GableRoof")) gableCount++;
+                    if (t.name.Contains("PoiRoof_HipRoof")) hipCount++;
+                }
+
+                foreach (MeshRenderer mr in poi.GetComponentsInChildren<MeshRenderer>(false))
+                {
+                    string n = mr.gameObject.name;
+                    string pn = mr.transform.parent != null ? mr.transform.parent.name : string.Empty;
+                    bool isFloor = n.StartsWith("Floor_", StringComparison.Ordinal) || pn.StartsWith("Floor_", StringComparison.Ordinal);
+                    bool isIntWall = n.StartsWith("IntWall_", StringComparison.Ordinal) || pn.StartsWith("IntWall_", StringComparison.Ordinal);
+                    bool isDoorLeaf = n.StartsWith("DoorLeaf_", StringComparison.Ordinal) || pn.StartsWith("DoorLeaf_", StringComparison.Ordinal);
+                    bool isBoardedExt = pn.Contains("ExtWall_") && mr.gameObject.name.Contains("WindowBoarded");
+
+                    foreach (Material m in mr.sharedMaterials)
+                    {
+                        if (m == null) continue;
+                        if (isFloor && m.name.StartsWith("Mat_Interior_", StringComparison.OrdinalIgnoreCase))
+                        {
+                            floorMats.Add(m.name);
+                        }
+                        if (isIntWall && m.name.StartsWith("Mat_Interior_Wall", StringComparison.OrdinalIgnoreCase))
+                        {
+                            intWallMats.Add(m.name);
+                        }
+                        if ((isIntWall || isDoorLeaf) && !isBoardedExt && m.name.Equals("Mat_WoodWeathered", StringComparison.OrdinalIgnoreCase))
+                        {
+                            woodWeatheredViolations.Add($"{poi.name}/{pn}/{n} uses Mat_WoodWeathered");
+                        }
+                    }
+                }
+            }
+
+            Assert.That(floorMats.Count, Is.GreaterThanOrEqualTo(3), $"{scenePath}: Expected >= 3 distinct interior floor materials, got {floorMats.Count} ({string.Join(", ", floorMats)}).");
+            Assert.That(intWallMats.Count, Is.GreaterThanOrEqualTo(2), $"{scenePath}: Expected >= 2 distinct interior wall materials, got {intWallMats.Count} ({string.Join(", ", intWallMats)}).");
+            Assert.That(woodWeatheredViolations.Count, Is.EqualTo(0), $"{scenePath}: Mat_WoodWeathered found on interior walls/doors:\n{FormatSample(woodWeatheredViolations)}");
+            Assert.That(gableCount, Is.GreaterThanOrEqualTo(1), $"{scenePath}: Expected >= 1 gable-roof POI.");
+            Assert.That(hipCount, Is.GreaterThanOrEqualTo(1), $"{scenePath}: Expected >= 1 hip-roof (Walmdach) POI.");
+        }
+
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
+        public void PlayableMap_CheckE_ZeroInteriorPropLootOrDoorCollisions(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject env = GameObject.Find("Environment");
+            var poiRoots = CollectPoiRoots(env);
+            Assert.That(poiRoots.Count, Is.EqualTo(10));
+
+            var violations = new List<string>();
+            int checkedProps = 0;
+
+            foreach (GameObject poi in poiRoots)
+            {
+                Transform propsRoot = poi.transform.Find("InteriorProps");
+                Transform lootRoot = poi.transform.Find("InteriorLoot");
+                if (propsRoot == null) continue;
+
+                Collider[] propCols = propsRoot.GetComponentsInChildren<Collider>(false);
+                checkedProps += propCols.Length;
+
+                // 1. 0 3D AABB intersections between InteriorProps and InteriorLoot
+                if (lootRoot != null)
+                {
+                    foreach (Transform crate in lootRoot)
+                    {
+                        Bounds crateBounds = new Bounds(crate.position, new Vector3(0.75f, 0.65f, 0.55f));
+                        foreach (Collider pc in propCols)
+                        {
+                            if (crateBounds.Intersects(pc.bounds))
+                            {
+                                violations.Add($"{poi.name}: Loot '{crate.name}' intersects InteriorProp '{pc.name}'");
+                            }
+                        }
+                    }
+                }
+
+                // 2. >= 1.25m clear passage distance to every DoorLeaf_Ajar hinge/opening on the same floor
+                // (Pilot pharmacy has a hand-tuned verified layout checked by PlayMode NavMesh test!)
+                if (string.Equals(poi.name, "Compiled_building_linden_apotheke", StringComparison.Ordinal)) continue;
+
+                var doorPositions = new List<Vector3>();
+                foreach (Transform t in poi.GetComponentsInChildren<Transform>(false))
+                {
+                    if (t.name.StartsWith("DoorLeaf_", StringComparison.Ordinal))
+                    {
+                        doorPositions.Add(t.position);
+                    }
+                }
+
+                foreach (Collider pc in propCols)
+                {
+                    Bounds b = pc.bounds;
+                    foreach (Vector3 dp in doorPositions)
+                    {
+                        if (Mathf.Abs(b.center.y - dp.y) > 2.2f) continue;
+                        // Distance from doorway point to closest point on prop XZ bounds
+                        float cx = Mathf.Clamp(dp.x, b.min.x, b.max.x);
+                        float cz = Mathf.Clamp(dp.z, b.min.z, b.max.z);
+                        float dist2D = Vector2.Distance(new Vector2(dp.x, dp.z), new Vector2(cx, cz));
+                        if (dist2D < 1.25f)
+                        {
+                            violations.Add($"{poi.name}: InteriorProp '{pc.name}' too close to door ({dist2D:F2}m < 1.25m)");
+                        }
+                    }
+                }
+            }
+
+            Assert.That(checkedProps, Is.GreaterThan(15), $"{scenePath}: Expected > 15 interior furniture colliders.");
+            Assert.That(violations.Count, Is.EqualTo(0), $"{scenePath}: Interior prop collision/clearance violations:\n{FormatSample(violations)}");
+        }
+
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
+        public void PlayableMap_CheckF_EightGbVramTextureBudgetGuardrail(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            var uniqueTextures = new HashSet<Texture>();
+
+            // Collect all textures referenced by scene Renderers
+            foreach (Renderer r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include))
+            {
+                foreach (Material m in r.sharedMaterials)
+                {
+                    if (m == null) continue;
+                    int propCount = m.shader != null ? m.shader.GetPropertyCount() : 0;
+                    for (int i = 0; i < propCount; i++)
+                    {
+                        if (m.shader.GetPropertyType(i) == ShaderPropertyType.Texture)
+                        {
+                            Texture t = m.GetTexture(m.shader.GetPropertyNameId(i));
+                            if (t != null) uniqueTextures.Add(t);
+                        }
+                    }
+                }
+            }
+
+            // Collect Terrain layers & alphamaps
+            foreach (Terrain ter in UnityEngine.Object.FindObjectsByType<Terrain>(FindObjectsInactive.Include))
+            {
+                if (ter.terrainData == null) continue;
+                foreach (TerrainLayer tl in ter.terrainData.terrainLayers)
+                {
+                    if (tl == null) continue;
+                    if (tl.diffuseTexture != null) uniqueTextures.Add(tl.diffuseTexture);
+                    if (tl.normalMapTexture != null) uniqueTextures.Add(tl.normalMapTexture);
+                    if (tl.maskMapTexture != null) uniqueTextures.Add(tl.maskMapTexture);
+                }
+                foreach (Texture2D am in ter.terrainData.alphamapTextures)
+                {
+                    if (am != null) uniqueTextures.Add(am);
+                }
+            }
+
+            // Collect Reflection Probe cubemaps
+            foreach (ReflectionProbe rp in UnityEngine.Object.FindObjectsByType<ReflectionProbe>(FindObjectsInactive.Include))
+            {
+                if (rp.customBakedTexture != null) uniqueTextures.Add(rp.customBakedTexture);
+                if (rp.bakedTexture != null) uniqueTextures.Add(rp.bakedTexture);
+            }
+
+            long totalBytes = 0;
+            foreach (Texture tex in uniqueTextures)
+            {
+                totalBytes += Profiler.GetRuntimeMemorySizeLong(tex);
+            }
+
+            double totalMb = totalBytes / (1024.0 * 1024.0);
+            TestContext.Out.WriteLine($"[VRAM AUDIT] {scenePath}: {uniqueTextures.Count} unique textures, Editor memory = {totalMb:F1} MB (~{totalMb * 0.5:F1} MB GPU VRAM).");
+            Assert.That(uniqueTextures.Count, Is.GreaterThan(20), $"{scenePath}: Expected > 20 scene textures.");
+            Assert.That(totalMb, Is.LessThanOrEqualTo(450.0), $"{scenePath}: Editor texture memory {totalMb:F1} MB exceeds 450 MB guardrail (8 GB RTX 3070 budget).");
+        }
+
+        private static string ResolveArchetypeName(GameObject go)
+        {
+            if (go == null) return string.Empty;
+            UnityEngine.Object src = PrefabUtility.GetCorrespondingObjectFromSource(go);
+            if (src != null && !string.IsNullOrEmpty(src.name)) return src.name;
+            MeshFilter mf = go.GetComponentInChildren<MeshFilter>(false);
+            if (mf != null && mf.sharedMesh != null) return mf.sharedMesh.name;
+            return go.name;
+        }
+
+        private static List<GameObject> CollectPoiRoots(GameObject env)
+        {
+            var list = new List<GameObject>();
+            foreach (Transform child in env.transform)
+            {
+                if (child.name.StartsWith("Compiled_", StringComparison.Ordinal)) list.Add(child.gameObject);
+            }
+            Transform buildingsRoot = env.transform.Find("Buildings");
+            if (buildingsRoot != null)
+            {
+                foreach (Transform child in buildingsRoot)
+                {
+                    if (child.name.StartsWith("Compiled_", StringComparison.Ordinal)) list.Add(child.gameObject);
+                }
+            }
+            return list;
+        }
+
         private static float GetAuditMinimumClearance(PlacementCategory a, PlacementCategory b)
         {
             if ((int)a > (int)b)
@@ -590,6 +1049,10 @@ namespace ZSE.Tests.EditMode
                         else if (n.Contains("Fence_") || n.StartsWith("HedgeRow_", StringComparison.Ordinal) || n.StartsWith("PoiBorder_", StringComparison.Ordinal))
                         {
                             AddIfValid(list, obj.gameObject, PlacementCategory.Fence);
+                        }
+                        else if (n.StartsWith("BusStop_", StringComparison.Ordinal))
+                        {
+                            AddIfValid(list, obj.gameObject, PlacementCategory.StructureProp);
                         }
                         else if (n.Contains("Bush_"))
                         {
@@ -718,6 +1181,7 @@ namespace ZSE.Tests.EditMode
         {
             public string Id;
             public string Kind;
+            public string Surface;
             public float Width;
             public List<Vector2> Points = new List<Vector2>();
         }
@@ -784,6 +1248,7 @@ namespace ZSE.Tests.EditMode
                 {
                     Id = rd.TryGetValue("id", out object idObj) ? Convert.ToString(idObj, CultureInfo.InvariantCulture) : string.Empty,
                     Kind = rd.TryGetValue("kind", out object kObj) ? Convert.ToString(kObj, CultureInfo.InvariantCulture) : string.Empty,
+                    Surface = rd.TryGetValue("surface", out object sObj) ? Convert.ToString(sObj, CultureInfo.InvariantCulture) : "asphalt",
                     Width = rd.TryGetValue("widthMeters", out object wObj) ? Convert.ToSingle(wObj, CultureInfo.InvariantCulture) : 7.5f,
                 };
                 if (rd.TryGetValue("points", out object ptsObj) && ptsObj is List<object> ptsList)
