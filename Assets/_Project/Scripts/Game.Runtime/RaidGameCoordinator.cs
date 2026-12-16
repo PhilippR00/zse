@@ -61,6 +61,13 @@ namespace ZSE.Game.Runtime
         private WeaponCatalogConfig _weaponCatalog;
         private CoopRaidConfig _coopRaidConfig;
         private CoopRaidParticipantSystem _participantSystem;
+        private CoopRaidParticipantSystem _clientSpectatorMirror;
+        private readonly CoopSpectatorState _spectatorState = new CoopSpectatorState();
+        private CoopSpectatorCameraController _spectatorCamera;
+        private bool _hostPendingFinishWasExtraction;
+        private bool _hostPendingFinishIsInfected;
+        private RaidOutcome _hostPendingFinishDeathOutcome = RaidOutcome.Died;
+        private bool _hostPendingFinishRecorded;
         private bool _isHoldingRevive;
         private ulong _reviveTargetClientId = CoopRaidParticipantState.NoReviverClientId;
         private float _clientReviveSendCooldown;
@@ -89,6 +96,9 @@ namespace ZSE.Game.Runtime
         public WeaponCatalogConfig WeaponCatalog => _weaponCatalog;
         public CoopRaidConfig CoopRaidConfig => _coopRaidConfig;
         public CoopRaidParticipantSystem ParticipantSystem => _participantSystem;
+        public CoopSpectatorState SpectatorState => _spectatorState;
+        public CoopSpectatorCameraController SpectatorCamera => _spectatorCamera;
+        public bool IsSpectating => _spectatorState.IsSpectating;
         public ulong LocalClientId => NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening
             ? NetworkManager.Singleton.LocalClientId
             : 0UL;
@@ -171,7 +181,16 @@ namespace ZSE.Game.Runtime
             if (_raidHud != null)
             {
                 _raidHud.UseAntidoteRequested += HandleUseAntidoteRequested;
+                _raidHud.SpectatorLeaveRequested += HandleSpectatorLeaveRequested;
+                _raidHud.SpectatorHostEmergencyAbortRequested += OnSpectatorHostEmergencyAbortEvent;
             }
+
+            _spectatorCamera = GetComponent<CoopSpectatorCameraController>();
+            if (_spectatorCamera == null)
+            {
+                _spectatorCamera = gameObject.AddComponent<CoopSpectatorCameraController>();
+            }
+            _spectatorCamera.CycleTargetRequested += HandleSpectatorCycleTargetRequested;
 
             if (_inventoryOverlay != null)
             {
@@ -257,16 +276,21 @@ namespace ZSE.Game.Runtime
                 }
 
                 SyncHostParticipantToSystem();
+                EvaluateSpectatorLifecycleHost();
 
-                // Tick survival BEFORE infection so an antidote finishing on the exact same tick saves the player.
-                if (TickSurvival(Time.deltaTime))
+                // While Host is in Co-op Spectator mode, keep ticking active teammates/AI without killing the host again.
+                if (!_spectatorState.IsSpectating)
                 {
-                    return;
-                }
+                    // Tick survival BEFORE infection so an antidote finishing on the exact same tick saves the player.
+                    if (TickSurvival(Time.deltaTime))
+                    {
+                        return;
+                    }
 
-                if (TickInfection(Time.deltaTime))
-                {
-                    return;
+                    if (TickInfection(Time.deltaTime))
+                    {
+                        return;
+                    }
                 }
 
                 if (TickCoopParticipants(Time.deltaTime))
@@ -274,9 +298,12 @@ namespace ZSE.Game.Runtime
                     return;
                 }
 
-                if (TickExtractionAndRaidTimer(Time.deltaTime) != RaidTimerUpdateResult.Running)
+                if (!_spectatorState.IsSpectating)
                 {
-                    return;
+                    if (TickExtractionAndRaidTimer(Time.deltaTime) != RaidTimerUpdateResult.Running)
+                    {
+                        return;
+                    }
                 }
 
                 float flashlightDrainMul = _combatBridge != null ? _combatBridge.ActiveTacticalLightDrainMultiplier : 1.0f;
@@ -289,7 +316,11 @@ namespace ZSE.Game.Runtime
                         : null;
                     _largeMapRuntime.TickHost(Time.deltaTime, _playerController.transform.position, this, squadPos);
                 }
-                HandleInteractionInput();
+
+                if (!_spectatorState.IsSpectating)
+                {
+                    HandleInteractionInput();
+                }
                 RefreshRaidHud();
             }
         }
@@ -304,6 +335,14 @@ namespace ZSE.Game.Runtime
             if (_raidHud != null)
             {
                 _raidHud.UseAntidoteRequested -= HandleUseAntidoteRequested;
+                _raidHud.SpectatorLeaveRequested -= HandleSpectatorLeaveRequested;
+                _raidHud.SpectatorHostEmergencyAbortRequested -= OnSpectatorHostEmergencyAbortEvent;
+            }
+
+            if (_spectatorCamera != null)
+            {
+                _spectatorCamera.CycleTargetRequested -= HandleSpectatorCycleTargetRequested;
+                _spectatorCamera.ExitSpectatorMode();
             }
 
             if (_inventoryOverlay != null)

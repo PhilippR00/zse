@@ -78,6 +78,21 @@ namespace ZSE.Game.Runtime
         private Label _revivePctValue;
         private VisualElement _squadStatusCard;
         private VisualElement _squadStatusList;
+        private VisualElement _spectatorCard;
+        private Label _spectatorLifeStatePill;
+        private Label _spectatorTargetName;
+        private Label _spectatorHpValue;
+        private VisualElement _spectatorHpBarFill;
+        private Label _spectatorWeaponValue;
+        private Label _spectatorModSdBadge;
+        private Label _spectatorModOptBadge;
+        private Label _spectatorModMagBadge;
+        private Label _spectatorModLgtBadge;
+        private Button _spectatorClientLeaveButton;
+        private VisualElement _spectatorHostPanel;
+        private Label _spectatorHostWaitNote;
+        private Label _spectatorHostAbortWarning;
+        private Button _spectatorHostAbortButton;
 
         private bool _visible;
         private bool _crosshairSuppressed;
@@ -121,6 +136,15 @@ namespace ZSE.Game.Runtime
         private readonly List<CoopPlayerPoseNetData> _squadStatuses = new List<CoopPlayerPoseNetData>(4);
         private ulong _squadLocalClientId;
         private string _lastSquadSummary = string.Empty;
+        private bool _isSpectating;
+        private bool _spectatorIsHost;
+        private bool _spectatorHostAbortArmed;
+        private string _spectatorTargetNameText = string.Empty;
+        private int _spectatorTargetHp = 100;
+        private int _spectatorTargetMaxHp = 100;
+        private PlayerLifeState _spectatorTargetLifeState = PlayerLifeState.Alive;
+        private string _spectatorTargetWeaponName = string.Empty;
+        private WeaponAttachmentFlags _spectatorTargetAttachments;
 
         public VisualElement Root { get; private set; }
         public bool IsHudVisible => _rootContainer != null && !_rootContainer.ClassListContains("hidden");
@@ -160,8 +184,30 @@ namespace ZSE.Game.Runtime
         public string CurrentReviveLabelText => _reviveTargetLabel != null ? _reviveTargetLabel.text : string.Empty;
         public bool IsSquadStatusVisible => _squadStatusCard != null && !_squadStatusCard.ClassListContains("hidden");
         public string CurrentSquadStatusSummary => _lastSquadSummary;
+        public bool IsSpectatorCardVisible => _spectatorCard != null && !_spectatorCard.ClassListContains("hidden");
+        public string CurrentSpectatorTargetName => _spectatorTargetName != null ? _spectatorTargetName.text : string.Empty;
+        public string CurrentSpectatorLifeStateText => _spectatorLifeStatePill != null ? _spectatorLifeStatePill.text : string.Empty;
+        public string CurrentSpectatorWeaponText => _spectatorWeaponValue != null ? _spectatorWeaponValue.text : string.Empty;
+        public bool IsSpectatorClientLeaveButtonVisible => _spectatorClientLeaveButton != null && !_spectatorClientLeaveButton.ClassListContains("hidden");
+        public bool IsSpectatorHostPanelVisible => _spectatorHostPanel != null && !_spectatorHostPanel.ClassListContains("hidden");
+        public bool IsSpectatorHostAbortWarningVisible => _spectatorHostAbortWarning != null && !_spectatorHostAbortWarning.ClassListContains("hidden");
+
+        public bool IsSpectatorModBadgeVisible(WeaponAttachmentFlags flag)
+        {
+            Label badge = flag switch
+            {
+                WeaponAttachmentFlags.Suppressor => _spectatorModSdBadge,
+                WeaponAttachmentFlags.Optic => _spectatorModOptBadge,
+                WeaponAttachmentFlags.ExtendedMagazine => _spectatorModMagBadge,
+                WeaponAttachmentFlags.TacticalLight => _spectatorModLgtBadge,
+                _ => null
+            };
+            return badge != null && !badge.ClassListContains("hidden");
+        }
 
         public event Action UseAntidoteRequested;
+        public event Action SpectatorLeaveRequested;
+        public event Action SpectatorHostEmergencyAbortRequested;
 
         private void Awake()
         {
@@ -191,6 +237,14 @@ namespace ZSE.Game.Runtime
             if (_useAntidoteButton != null)
             {
                 _useAntidoteButton.clicked -= HandleUseAntidoteClicked;
+            }
+            if (_spectatorClientLeaveButton != null)
+            {
+                _spectatorClientLeaveButton.clicked -= HandleSpectatorClientLeaveClicked;
+            }
+            if (_spectatorHostAbortButton != null)
+            {
+                _spectatorHostAbortButton.clicked -= HandleSpectatorHostAbortClicked;
             }
 
             Root = null;
@@ -281,6 +335,29 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            RequestRender();
+        }
+
+        public void SetSpectatorStatus(
+            bool isSpectating,
+            bool isHost,
+            bool hostAbortArmed,
+            string observedDisplayName,
+            int observedHp,
+            int observedMaxHp,
+            PlayerLifeState observedLifeState,
+            string observedWeaponDisplayName,
+            WeaponAttachmentFlags observedAttachments)
+        {
+            _isSpectating = isSpectating;
+            _spectatorIsHost = isHost;
+            _spectatorHostAbortArmed = hostAbortArmed;
+            _spectatorTargetNameText = observedDisplayName ?? string.Empty;
+            _spectatorTargetHp = Math.Max(0, observedHp);
+            _spectatorTargetMaxHp = Math.Max(1, observedMaxHp);
+            _spectatorTargetLifeState = observedLifeState;
+            _spectatorTargetWeaponName = observedWeaponDisplayName ?? string.Empty;
+            _spectatorTargetAttachments = observedAttachments;
             RequestRender();
         }
 
@@ -430,6 +507,14 @@ namespace ZSE.Game.Runtime
             {
                 _useAntidoteButton.clicked -= HandleUseAntidoteClicked;
             }
+            if (_spectatorClientLeaveButton != null)
+            {
+                _spectatorClientLeaveButton.clicked -= HandleSpectatorClientLeaveClicked;
+            }
+            if (_spectatorHostAbortButton != null)
+            {
+                _spectatorHostAbortButton.clicked -= HandleSpectatorHostAbortClicked;
+            }
 
             _lastReloadVersion = version;
             Root = rootElement;
@@ -503,6 +588,29 @@ namespace ZSE.Game.Runtime
             _revivePctValue = Root.Q<Label>("revive-pct-value");
             _squadStatusCard = Root.Q("squad-status-card");
             _squadStatusList = Root.Q("squad-status-list");
+            _spectatorCard = Root.Q("spectator-card");
+            _spectatorLifeStatePill = Root.Q<Label>("spectator-lifestate-pill");
+            _spectatorTargetName = Root.Q<Label>("spectator-target-name");
+            _spectatorHpValue = Root.Q<Label>("spectator-hp-value");
+            _spectatorHpBarFill = Root.Q("spectator-hp-bar-fill");
+            _spectatorWeaponValue = Root.Q<Label>("spectator-weapon-value");
+            _spectatorModSdBadge = Root.Q<Label>("spectator-mod-sd-badge");
+            _spectatorModOptBadge = Root.Q<Label>("spectator-mod-opt-badge");
+            _spectatorModMagBadge = Root.Q<Label>("spectator-mod-mag-badge");
+            _spectatorModLgtBadge = Root.Q<Label>("spectator-mod-lgt-badge");
+            _spectatorClientLeaveButton = Root.Q<Button>("spectator-client-leave-button");
+            if (_spectatorClientLeaveButton != null)
+            {
+                _spectatorClientLeaveButton.clicked += HandleSpectatorClientLeaveClicked;
+            }
+            _spectatorHostPanel = Root.Q("spectator-host-panel");
+            _spectatorHostWaitNote = Root.Q<Label>("spectator-host-wait-note");
+            _spectatorHostAbortWarning = Root.Q<Label>("spectator-host-abort-warning");
+            _spectatorHostAbortButton = Root.Q<Button>("spectator-host-abort-button");
+            if (_spectatorHostAbortButton != null)
+            {
+                _spectatorHostAbortButton.clicked += HandleSpectatorHostAbortClicked;
+            }
 
             Render();
         }
@@ -805,7 +913,67 @@ namespace ZSE.Game.Runtime
 
         private void RenderCoopDownedReviveAndSquad()
         {
-            bool isDowned = _localLifeState == PlayerLifeState.Downed;
+            SetVisible(_spectatorCard, _isSpectating);
+            if (_isSpectating)
+            {
+                if (_spectatorTargetName != null)
+                {
+                    _spectatorTargetName.text = string.IsNullOrWhiteSpace(_spectatorTargetNameText)
+                        ? "Warte auf Trupp..."
+                        : _spectatorTargetNameText;
+                }
+
+                if (_spectatorLifeStatePill != null)
+                {
+                    bool targetDowned = _spectatorTargetLifeState == PlayerLifeState.Downed;
+                    _spectatorLifeStatePill.text = targetDowned ? "AM BODEN" : "AKTIV";
+                    _spectatorLifeStatePill.RemoveFromClassList("spectator-life-alive");
+                    _spectatorLifeStatePill.RemoveFromClassList("spectator-life-downed");
+                    _spectatorLifeStatePill.AddToClassList(targetDowned ? "spectator-life-downed" : "spectator-life-alive");
+                }
+
+                if (_spectatorHpValue != null)
+                {
+                    _spectatorHpValue.text = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0} / {1} HP",
+                        _spectatorTargetHp,
+                        _spectatorTargetMaxHp);
+                }
+
+                if (_spectatorHpBarFill != null)
+                {
+                    float pct = _spectatorTargetMaxHp > 0 ? Mathf.Clamp01((float)_spectatorTargetHp / _spectatorTargetMaxHp) : 0f;
+                    _spectatorHpBarFill.style.width = new Length(pct * 100f, LengthUnit.Percent);
+                }
+
+                if (_spectatorWeaponValue != null)
+                {
+                    _spectatorWeaponValue.text = string.IsNullOrWhiteSpace(_spectatorTargetWeaponName)
+                        ? "—"
+                        : _spectatorTargetWeaponName;
+                }
+
+                SetVisible(_spectatorModSdBadge, (_spectatorTargetAttachments & WeaponAttachmentFlags.Suppressor) != 0);
+                SetVisible(_spectatorModOptBadge, (_spectatorTargetAttachments & WeaponAttachmentFlags.Optic) != 0);
+                SetVisible(_spectatorModMagBadge, (_spectatorTargetAttachments & WeaponAttachmentFlags.ExtendedMagazine) != 0);
+                SetVisible(_spectatorModLgtBadge, (_spectatorTargetAttachments & WeaponAttachmentFlags.TacticalLight) != 0);
+
+                SetVisible(_spectatorClientLeaveButton, !_spectatorIsHost);
+                SetVisible(_spectatorHostPanel, _spectatorIsHost);
+                if (_spectatorIsHost)
+                {
+                    SetVisible(_spectatorHostAbortWarning, _spectatorHostAbortArmed);
+                    if (_spectatorHostAbortButton != null)
+                    {
+                        _spectatorHostAbortButton.text = _spectatorHostAbortArmed
+                            ? "JETZT ENDGÜLTIG ABBRECHEN"
+                            : "NOT-ABBRUCH (BEENDET CO-OP)";
+                    }
+                }
+            }
+
+            bool isDowned = !_isSpectating && _localLifeState == PlayerLifeState.Downed;
             SetVisible(_downedAlertCard, isDowned);
             if (isDowned)
             {
@@ -996,6 +1164,16 @@ namespace ZSE.Game.Runtime
             {
                 capOverlay.style.width = new Length(clamped * 100f, LengthUnit.Percent);
             }
+        }
+
+        private void HandleSpectatorClientLeaveClicked()
+        {
+            SpectatorLeaveRequested?.Invoke();
+        }
+
+        private void HandleSpectatorHostAbortClicked()
+        {
+            SpectatorHostEmergencyAbortRequested?.Invoke();
         }
 
         private static void SetVisible(VisualElement element, bool visible)

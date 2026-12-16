@@ -75,9 +75,11 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            EvaluateSpectatorLifecycleClient(_cachedNetAuth);
+
             if (_cachedNetAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap))
             {
-                bool canMove = ((PlayerLifeState)snap.LifeState).CanMoveAndAct();
+                bool canMove = ((PlayerLifeState)snap.LifeState).CanMoveAndAct() && !_spectatorState.IsSpectating;
                 bool invOpen = _inventoryOverlay != null && _inventoryOverlay.IsOpen;
                 if (_playerController != null) _playerController.enabled = canMove && !invOpen;
                 if (_combatBridge != null) _combatBridge.enabled = canMove && !invOpen;
@@ -579,6 +581,12 @@ namespace ZSE.Game.Runtime
                 _survival != null ? _survival.Config : null,
                 _infection != null ? _infection.Config : null,
                 _session != null ? _session.Config : null);
+            _spectatorState.Reset();
+            _spectatorCamera?.ExitSpectatorMode();
+            _hostPendingFinishRecorded = false;
+            _hostPendingFinishWasExtraction = false;
+            _hostPendingFinishIsInfected = false;
+            _hostPendingFinishDeathOutcome = RaidOutcome.Died;
             _isHoldingRevive = false;
             _reviveTargetClientId = CoopRaidParticipantState.NoReviverClientId;
 
@@ -1241,6 +1249,12 @@ namespace ZSE.Game.Runtime
 
         private void StopLocalReviveHold()
         {
+            _spectatorState.Reset();
+            _spectatorCamera?.ExitSpectatorMode();
+            _hostPendingFinishRecorded = false;
+            _hostPendingFinishWasExtraction = false;
+            _hostPendingFinishIsInfected = false;
+            _hostPendingFinishDeathOutcome = RaidOutcome.Died;
             _isHoldingRevive = false;
             _reviveTargetClientId = CoopRaidParticipantState.NoReviverClientId;
             if (IsAuthority)

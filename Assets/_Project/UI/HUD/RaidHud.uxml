@@ -51,6 +51,40 @@
                     </ui:VisualElement>
                     <ui:Label name="revive-pct-value" text="0%" class="revive-pct" />
                 </ui:VisualElement>
+
+                <!-- M4.5 CO-OP SPECTATOR MODE BANNER (Host & Client) -->
+                <ui:VisualElement name="spectator-card" class="spectator-card hidden">
+                    <ui:VisualElement class="spectator-top-row" picking-mode="Ignore">
+                        <ui:Label text="ZUSCHAUER-MODUS" class="spectator-eyebrow" />
+                        <ui:Label name="spectator-lifestate-pill" text="AKTIV" class="spectator-lifestate-pill spectator-life-alive" />
+                    </ui:VisualElement>
+                    <ui:Label name="spectator-target-name" text="Mitspieler" class="spectator-target-name" />
+                    <ui:VisualElement class="spectator-hp-row" picking-mode="Ignore">
+                        <ui:Label text="LEBEN" class="hud-caption" />
+                        <ui:Label name="spectator-hp-value" text="100 / 100 HP" class="spectator-hp-val" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="bar-track spectator-hp-track" picking-mode="Ignore">
+                        <ui:VisualElement name="spectator-hp-bar-fill" class="bar-fill bar-fill-hp" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="spectator-weapon-row" picking-mode="Ignore">
+                        <ui:Label name="spectator-weapon-value" text="9mm Pistole" class="spectator-weapon-name" />
+                        <ui:VisualElement class="spectator-mods-row" picking-mode="Ignore">
+                            <ui:Label name="spectator-mod-sd-badge" text="[SD]" class="weapon-mod-badge weapon-mod-badge-stealth hidden" />
+                            <ui:Label name="spectator-mod-opt-badge" text="[OPT]" class="weapon-mod-badge hidden" />
+                            <ui:Label name="spectator-mod-mag-badge" text="[MAG]" class="weapon-mod-badge hidden" />
+                            <ui:Label name="spectator-mod-lgt-badge" text="[LGT]" class="weapon-mod-badge hidden" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:Label name="spectator-cycle-hint" text="[Q] / [E] · KLICK: ZIEL WECHSELN" class="spectator-cycle-hint" />
+
+                    <ui:Button name="spectator-client-leave-button" text="ZURÜCK ZUM BUNKER" class="spectator-leave-btn hidden" />
+
+                    <ui:VisualElement name="spectator-host-panel" class="spectator-host-panel hidden">
+                        <ui:Label name="spectator-host-wait-note" text="HOST AKTIV — WARTE BIS ALLE MITSPIELER FERTIG SIND" class="spectator-host-wait-note" />
+                        <ui:Label name="spectator-host-abort-warning" text="WARNUNG: Beendet die P2P-Session für aktive Mitspieler!" class="spectator-host-abort-warn hidden" />
+                        <ui:Button name="spectator-host-abort-button" text="NOT-ABBRUCH (BEENDET CO-OP)" class="spectator-abort-btn" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
             </ui:VisualElement>
 
             <ui:VisualElement name="controls-card" class="hud-card controls-card" picking-mode="Ignore">
