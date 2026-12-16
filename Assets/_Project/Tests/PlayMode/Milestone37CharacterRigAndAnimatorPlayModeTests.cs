@@ -56,7 +56,26 @@ namespace ZSE.Tests.PlayMode
             Assert.That(walker, Is.Not.Null, "Expected at least one Walker on Map01.");
             Assert.That(runner, Is.Not.Null, "Expected at least one Runner on Map01.");
 
-            // Trigger hit & death via Host damage -> Animator must drive IsDead without flipping visualRoot 85 degrees!
+            // AP-4 Biomechanical Locomotion & Animator Overhaul assertions:
+            // 1. Distinct golden-ratio CycleOffsets & both MirrorGait orientations across horde
+            var uniqueOffsets = new System.Collections.Generic.HashSet<int>();
+            bool sawMirrorTrue = false;
+            bool sawMirrorFalse = false;
+            for (int i = 0; i < zombies.Length; i++)
+            {
+                uniqueOffsets.Add(Mathf.RoundToInt(zombies[i].CycleOffset * 1000f));
+                if (zombies[i].MirrorGait) sawMirrorTrue = true; else sawMirrorFalse = true;
+                Assert.That(zombies[i].CharacterAnimator.GetComponent<ZombieAnimatorIkRelay>(), Is.Not.Null,
+                    $"Zombie '{zombies[i].name}' Animator must host ZombieAnimatorIkRelay for LookAt & Slope Foot-IK.");
+            }
+            Assert.That(uniqueOffsets.Count, Is.GreaterThanOrEqualTo(4), "Horde zombies must have distinct deterministic CycleOffset phases.");
+            Assert.That(sawMirrorTrue && sawMirrorFalse, Is.True, "Horde zombies should exhibit both mirrored and unmirrored gaits.");
+
+            // 2. Verify AnimatorController parameters, 1D BlendTree clips (incl. new Runner Walk_Stalk & Hit_React), UpperBody layer & IK pass
+            AssertZombieOverhaulController(walker, expectRunner: false);
+            AssertZombieOverhaulController(runner, expectRunner: true);
+
+            // Trigger hit & death via Host damage -> Hit triggers stagger + UpperBody Hit_React, Death drives IsDead without flipping visualRoot 85 degrees!
             RaidGameCoordinator coordinator = UnityEngine.Object.FindAnyObjectByType<RaidGameCoordinator>();
             Assert.That(coordinator, Is.Not.Null);
             Assert.That(coordinator.CurrentPhase, Is.EqualTo(GameLoopPhase.InRaid));
@@ -66,15 +85,26 @@ namespace ZSE.Tests.PlayMode
             walker.ResetForNewRaid();
             yield return null;
             Assert.That(walker.CharacterAnimator.GetBool("IsDead"), Is.False);
+            Assert.That(walker.StaggerRemaining, Is.EqualTo(0f));
 
             walker.ApplyHostDamage(10, walker.transform.position + Vector3.up);
-            yield return null;
             Assert.That(walker.IsAlive, Is.True);
+            Assert.That(walker.StaggerRemaining, Is.GreaterThan(0.15f), "Non-lethal hit on Walker must trigger brief stagger impulse.");
+            yield return null;
 
             walker.ApplyHostDamage(300, walker.transform.position + Vector3.up);
             yield return null;
             Assert.That(walker.IsAlive, Is.False);
             Assert.That(walker.CharacterAnimator.GetBool("IsDead"), Is.True, "Killing a rigged Zombie must set Animator IsDead=true.");
+            Assert.That(walker.StaggerRemaining, Is.EqualTo(0f), "Dead zombie must clear stagger timer.");
+
+            runner.gameObject.SetActive(true);
+            runner.ResetForNewRaid();
+            yield return null;
+            runner.ApplyHostDamage(10, runner.transform.position + Vector3.up);
+            Assert.That(runner.IsAlive, Is.True);
+            Assert.That(runner.StaggerRemaining, Is.GreaterThan(0.08f).And.LessThanOrEqualTo(0.20f),
+                "Non-lethal hit on Runner must trigger short stagger impulse (~0.15s).");
 
             // Verify both Raider styles have valid Humanoid Animators, zero plaster normals, and hand/muzzle anchors
             RaiderEnemyController raider = raiders[0];
@@ -121,6 +151,68 @@ namespace ZSE.Tests.PlayMode
             {
                 Assert.That(raiders[i].HasValidHumanoidAnimator, Is.True, $"Map02 Raider '{raiders[i].name}' missing valid Humanoid Animator.");
             }
+        }
+
+        private static void AssertZombieOverhaulController(ZombieEnemyController z, bool expectRunner)
+        {
+            Animator anim = z.CharacterAnimator;
+            Assert.That(anim.layerCount, Is.GreaterThanOrEqualTo(2),
+                $"{z.name}: AnimatorController must expose Base Layer + UpperBody_Combat layer.");
+            Assert.That(anim.GetLayerName(1), Is.EqualTo("UpperBody_Combat"));
+
+            var paramNames = new System.Collections.Generic.HashSet<string>();
+            for (int p = 0; p < anim.parameterCount; p++)
+            {
+                paramNames.Add(anim.GetParameter(p).name);
+            }
+            Assert.That(paramNames.Contains("Speed"), Is.True);
+            Assert.That(paramNames.Contains("MoveAnimSpeed"), Is.True);
+            Assert.That(paramNames.Contains("CycleOffset"), Is.True);
+            Assert.That(paramNames.Contains("MirrorGait"), Is.True);
+            Assert.That(paramNames.Contains("IsChasing"), Is.True);
+            Assert.That(paramNames.Contains("Attack"), Is.True);
+            Assert.That(paramNames.Contains("Hit"), Is.True);
+            Assert.That(paramNames.Contains("IsDead"), Is.True);
+
+            AnimationClip[] clips = anim.runtimeAnimatorController.animationClips;
+            var clipNames = new System.Collections.Generic.HashSet<string>();
+            for (int c = 0; c < clips.Length; c++)
+            {
+                if (clips[c] != null) clipNames.Add(clips[c].name);
+            }
+
+            if (expectRunner)
+            {
+                Assert.That(clipNames.Contains("Idle_Twitch"), Is.True, "Runner missing Idle_Twitch.");
+                Assert.That(clipNames.Contains("Walk_Stalk"), Is.True, "Runner missing new Walk_Stalk patrol clip.");
+                Assert.That(clipNames.Contains("Sprint_Aggressive"), Is.True, "Runner missing Sprint_Aggressive.");
+                Assert.That(clipNames.Contains("Attack_Slash"), Is.True, "Runner missing Attack_Slash.");
+                Assert.That(clipNames.Contains("Hit_React"), Is.True, "Runner missing new Hit_React clip.");
+                Assert.That(clipNames.Contains("Death"), Is.True, "Runner missing Death.");
+            }
+            else
+            {
+                Assert.That(clipNames.Contains("Idle"), Is.True, "Walker missing Idle.");
+                Assert.That(clipNames.Contains("Walk_Shamble"), Is.True, "Walker missing Walk_Shamble.");
+                Assert.That(clipNames.Contains("Chase"), Is.True, "Walker missing Chase.");
+                Assert.That(clipNames.Contains("Attack_Bite"), Is.True, "Walker missing Attack_Bite.");
+                Assert.That(clipNames.Contains("Hit_React"), Is.True, "Walker missing Hit_React.");
+                Assert.That(clipNames.Contains("Death"), Is.True, "Walker missing Death.");
+            }
+
+#if UNITY_EDITOR
+            var editorAc = anim.runtimeAnimatorController as UnityEditor.Animations.AnimatorController;
+            if (editorAc != null)
+            {
+                Assert.That(editorAc.layers[0].iKPass, Is.True, $"{z.name}: Base Layer must have iKPass enabled for LookAt & Foot-IK.");
+                var defaultState = editorAc.layers[0].stateMachine.defaultState;
+                Assert.That(defaultState != null && defaultState.motion is UnityEditor.Animations.BlendTree, Is.True,
+                    $"{z.name}: Default locomotion state must be a 1D BlendTree.");
+                Assert.That(defaultState.speedParameterActive, Is.True, $"{z.name}: BlendTree must drive MoveAnimSpeed for stride matching.");
+                Assert.That(defaultState.cycleOffsetParameterActive, Is.True, $"{z.name}: BlendTree must drive CycleOffset.");
+                Assert.That(defaultState.mirrorParameterActive, Is.True, $"{z.name}: BlendTree must drive MirrorGait.");
+            }
+#endif
         }
 
         private static void AssertZeroPlasterNormal(GameObject root)

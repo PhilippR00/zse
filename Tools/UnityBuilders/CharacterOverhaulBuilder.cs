@@ -92,8 +92,10 @@ public static class CharacterOverhaulBuilder
             new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
             {
                 { "Idle_Twitch", true },
+                { "Walk_Stalk", true },
                 { "Sprint_Aggressive", true },
                 { "Attack_Slash", false },
+                { "Hit_React", false },
                 { "Death", false },
             });
 
@@ -150,7 +152,9 @@ public static class CharacterOverhaulBuilder
             bool isSkinHero = fileName.IndexOf("_Skin", StringComparison.OrdinalIgnoreCase) >= 0;
             bool isEye = fileName.StartsWith("T_Char_Eye_", StringComparison.OrdinalIgnoreCase);
             TextureWrapMode desiredWrap = (isSkinHero || isEye) ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
-            int desiredMaxSize = isSkinHero ? 2048 : (isEye ? 512 : 1024);
+            int desiredMaxSize = (isSkinHero && !fileName.EndsWith("_AO", StringComparison.OrdinalIgnoreCase) && !fileName.EndsWith("_MetallicSmoothness", StringComparison.OrdinalIgnoreCase))
+                ? 2048
+                : (isEye ? 512 : 1024);
             bool dirty = false;
 
             if (fileName.EndsWith("_Normal", StringComparison.OrdinalIgnoreCase))
@@ -164,7 +168,7 @@ public static class CharacterOverhaulBuilder
             {
                 if (importer.textureType != TextureImporterType.Default) { importer.textureType = TextureImporterType.Default; dirty = true; }
                 if (importer.sRGBTexture) { importer.sRGBTexture = false; dirty = true; }
-                if (importer.textureCompression != TextureImporterCompression.Uncompressed) { importer.textureCompression = TextureImporterCompression.Uncompressed; dirty = true; }
+                if (importer.textureCompression != TextureImporterCompression.Compressed) { importer.textureCompression = TextureImporterCompression.Compressed; dirty = true; }
             }
             else
             {
@@ -471,6 +475,33 @@ public static class CharacterOverhaulBuilder
         return clips.Values.First();
     }
 
+    private static AvatarMask CreateOrUpdateZombieUpperBodyMask()
+    {
+        const string maskPath = AnimRoot + "/Mask_Zombie_UpperBody.mask";
+        if (AssetDatabase.LoadAssetAtPath<AvatarMask>(maskPath) != null)
+        {
+            AssetDatabase.DeleteAsset(maskPath);
+        }
+
+        var mask = new AvatarMask();
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Root, false);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Body, true);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Head, true);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftLeg, false);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightLeg, false);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftArm, true);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightArm, true);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftFingers, true);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightFingers, true);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftFootIK, false);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightFootIK, false);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftHandIK, true);
+        mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightHandIK, true);
+
+        AssetDatabase.CreateAsset(mask, maskPath);
+        return mask;
+    }
+
     private static AnimatorController CreateOrUpdateZombieAnimatorController(string fbxPath, string controllerPath, bool isRunner)
     {
         Dictionary<string, AnimationClip> clips = LoadClipsByName(fbxPath);
@@ -479,69 +510,94 @@ public static class CharacterOverhaulBuilder
             AssetDatabase.DeleteAsset(controllerPath);
         }
 
+        AvatarMask upperBodyMask = CreateOrUpdateZombieUpperBodyMask();
         AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
-        controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
-        controller.AddParameter("IsChasing", AnimatorControllerParameterType.Bool);
-        controller.AddParameter("Attack", AnimatorControllerParameterType.Trigger);
-        controller.AddParameter("Hit", AnimatorControllerParameterType.Trigger);
-        controller.AddParameter("IsDead", AnimatorControllerParameterType.Bool);
+        controller.AddParameter(new AnimatorControllerParameter { name = "Speed", type = AnimatorControllerParameterType.Float, defaultFloat = 0f });
+        controller.AddParameter(new AnimatorControllerParameter { name = "MoveAnimSpeed", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
+        controller.AddParameter(new AnimatorControllerParameter { name = "CycleOffset", type = AnimatorControllerParameterType.Float, defaultFloat = 0f });
+        controller.AddParameter(new AnimatorControllerParameter { name = "MirrorGait", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+        controller.AddParameter(new AnimatorControllerParameter { name = "IsChasing", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+        controller.AddParameter(new AnimatorControllerParameter { name = "Attack", type = AnimatorControllerParameterType.Trigger });
+        controller.AddParameter(new AnimatorControllerParameter { name = "Hit", type = AnimatorControllerParameterType.Trigger });
+        controller.AddParameter(new AnimatorControllerParameter { name = "IsDead", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+
+        // Enable Base Layer IK pass (for Look-At & Slope Foot-IK)
+        AnimatorControllerLayer[] baseLayers = controller.layers;
+        baseLayers[0].iKPass = true;
+        controller.layers = baseLayers;
 
         AnimatorStateMachine sm = controller.layers[0].stateMachine;
 
+        // 1D Stride-Matched Locomotion BlendTree with Horde CycleOffset + MirrorGait
+        AnimatorState stLocomotion = controller.CreateBlendTreeInController("Locomotion", out BlendTree locoTree, 0);
+        locoTree.blendType = BlendTreeType.Simple1D;
+        locoTree.blendParameter = "Speed";
+        locoTree.useAutomaticThresholds = false;
+
         if (!isRunner)
         {
-            AnimatorState stIdle = sm.AddState("Idle");
-            stIdle.motion = RequireClip(clips, "Idle");
-            AnimatorState stWalk = sm.AddState("Walk_Shamble");
-            stWalk.motion = RequireClip(clips, "Walk_Shamble", "Idle");
-            AnimatorState stChase = sm.AddState("Chase");
-            stChase.motion = RequireClip(clips, "Chase", "Walk_Shamble");
-            AnimatorState stAttack = sm.AddState("Attack_Bite");
-            stAttack.motion = RequireClip(clips, "Attack_Bite", "Idle");
-            AnimatorState stHit = sm.AddState("Hit_React");
-            stHit.motion = RequireClip(clips, "Hit_React", "Idle");
-            AnimatorState stDeath = sm.AddState("Death");
-            stDeath.motion = RequireClip(clips, "Death", "Idle");
-
-            sm.defaultState = stIdle;
-
-            // Idle <-> Walk_Shamble <-> Chase
-            AddTransition(stIdle, stWalk, 0.14f, ("Speed", AnimatorConditionMode.Greater, 0.15f), ("IsChasing", AnimatorConditionMode.IfNot, 0f));
-            AddTransition(stIdle, stChase, 0.12f, ("Speed", AnimatorConditionMode.Greater, 0.15f), ("IsChasing", AnimatorConditionMode.If, 0f));
-            AddTransition(stWalk, stIdle, 0.16f, ("Speed", AnimatorConditionMode.Less, 0.12f));
-            AddTransition(stWalk, stChase, 0.12f, ("IsChasing", AnimatorConditionMode.If, 0f));
-            AddTransition(stChase, stWalk, 0.16f, ("IsChasing", AnimatorConditionMode.IfNot, 0f), ("Speed", AnimatorConditionMode.Greater, 0.15f));
-            AddTransition(stChase, stIdle, 0.16f, ("Speed", AnimatorConditionMode.Less, 0.12f));
-
-            // AnyState -> Attack / Hit / Death
-            AddAnyTransition(sm, stAttack, 0.08f, ("Attack", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
-            AddAnyTransition(sm, stHit, 0.06f, ("Hit", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
-            AddAnyTransition(sm, stDeath, 0.10f, ("IsDead", AnimatorConditionMode.If, 0f));
-
-            AddExitTransition(stAttack, stIdle, 0.12f);
-            AddExitTransition(stHit, stIdle, 0.10f);
+            locoTree.AddChild(RequireClip(clips, "Idle"), 0.0f);
+            locoTree.AddChild(RequireClip(clips, "Walk_Shamble", "Idle"), 1.10f);
+            locoTree.AddChild(RequireClip(clips, "Chase", "Walk_Shamble"), 1.85f);
         }
         else
         {
-            AnimatorState stIdle = sm.AddState("Idle_Twitch");
-            stIdle.motion = RequireClip(clips, "Idle_Twitch");
-            AnimatorState stSprint = sm.AddState("Sprint_Aggressive");
-            stSprint.motion = RequireClip(clips, "Sprint_Aggressive", "Idle_Twitch");
-            AnimatorState stAttack = sm.AddState("Attack_Slash");
-            stAttack.motion = RequireClip(clips, "Attack_Slash", "Idle_Twitch");
-            AnimatorState stDeath = sm.AddState("Death");
-            stDeath.motion = RequireClip(clips, "Death", "Idle_Twitch");
-
-            sm.defaultState = stIdle;
-
-            AddTransition(stIdle, stSprint, 0.10f, ("Speed", AnimatorConditionMode.Greater, 0.15f));
-            AddTransition(stSprint, stIdle, 0.14f, ("Speed", AnimatorConditionMode.Less, 0.12f));
-
-            AddAnyTransition(sm, stAttack, 0.06f, ("Attack", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
-            AddAnyTransition(sm, stDeath, 0.08f, ("IsDead", AnimatorConditionMode.If, 0f));
-
-            AddExitTransition(stAttack, stIdle, 0.10f);
+            locoTree.AddChild(RequireClip(clips, "Idle_Twitch"), 0.0f);
+            locoTree.AddChild(RequireClip(clips, "Walk_Stalk", "Idle_Twitch"), 1.90f);
+            locoTree.AddChild(RequireClip(clips, "Sprint_Aggressive", "Walk_Stalk"), 5.20f);
         }
+
+        stLocomotion.speedParameterActive = true;
+        stLocomotion.speedParameter = "MoveAnimSpeed";
+        stLocomotion.cycleOffsetParameterActive = true;
+        stLocomotion.cycleOffsetParameter = "CycleOffset";
+        stLocomotion.mirrorParameterActive = true;
+        stLocomotion.mirrorParameter = "MirrorGait";
+        sm.defaultState = stLocomotion;
+
+        string attackClipName = isRunner ? "Attack_Slash" : "Attack_Bite";
+        AnimatorState stAttack = sm.AddState(attackClipName);
+        stAttack.motion = RequireClip(clips, attackClipName, isRunner ? "Idle_Twitch" : "Idle");
+        stAttack.mirrorParameterActive = true;
+        stAttack.mirrorParameter = "MirrorGait";
+
+        AnimatorState stDeath = sm.AddState("Death");
+        stDeath.motion = RequireClip(clips, "Death", isRunner ? "Idle_Twitch" : "Idle");
+        stDeath.mirrorParameterActive = true;
+        stDeath.mirrorParameter = "MirrorGait";
+
+        AddAnyTransition(sm, stAttack, isRunner ? 0.06f : 0.08f, ("Attack", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddAnyTransition(sm, stDeath, isRunner ? 0.08f : 0.10f, ("IsDead", AnimatorConditionMode.If, 0f));
+        AddExitTransition(stAttack, stLocomotion, isRunner ? 0.10f : 0.12f);
+
+        // Layer 1: UpperBody_Combat (Additive/Override hit-flinch without freezing leg stride)
+        controller.AddLayer("UpperBody_Combat");
+        AnimatorControllerLayer[] layers = controller.layers;
+        layers[1].avatarMask = upperBodyMask;
+        layers[1].defaultWeight = 1f;
+        layers[1].blendingMode = AnimatorLayerBlendingMode.Override;
+        layers[1].iKPass = false;
+        controller.layers = layers;
+
+        AnimatorStateMachine upperSm = controller.layers[1].stateMachine;
+        AnimatorState stUpperEmpty = upperSm.AddState("UpperBody_Empty");
+        stUpperEmpty.motion = null;
+        upperSm.defaultState = stUpperEmpty;
+
+        AnimatorState stUpperHit = upperSm.AddState("Hit_React");
+        stUpperHit.motion = RequireClip(clips, "Hit_React", isRunner ? "Idle_Twitch" : "Idle");
+        stUpperHit.mirrorParameterActive = true;
+        stUpperHit.mirrorParameter = "MirrorGait";
+
+        AnimatorStateTransition anyToHit = upperSm.AddAnyStateTransition(stUpperHit);
+        anyToHit.hasExitTime = false;
+        anyToHit.canTransitionToSelf = true;
+        anyToHit.duration = 0.04f;
+        anyToHit.AddCondition(AnimatorConditionMode.If, 0f, "Hit");
+        anyToHit.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsDead");
+
+        AddExitTransition(stUpperHit, stUpperEmpty, 0.12f);
+        AddTransition(stUpperHit, stUpperEmpty, 0.05f, ("IsDead", AnimatorConditionMode.If, 0f));
 
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
@@ -677,7 +733,7 @@ public static class CharacterOverhaulBuilder
             agent.height = height;
             agent.speed = speed;
             agent.acceleration = accel;
-            agent.angularSpeed = 360f;
+            agent.angularSpeed = archetype == EnemyArchetype.Runner ? 290f : 175f;
             agent.stoppingDistance = 1.4f;
             agent.baseOffset = 0f;
             agent.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
@@ -706,6 +762,8 @@ public static class CharacterOverhaulBuilder
             anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
             var ctrl = root.AddComponent<ZombieEnemyController>();
+            var ikRelay = anim.gameObject.GetComponent<ZombieAnimatorIkRelay>() ?? anim.gameObject.AddComponent<ZombieAnimatorIkRelay>();
+            ikRelay.Bind(ctrl);
             var so = new SerializedObject(ctrl);
             so.FindProperty("_enemyId").intValue = archetype == EnemyArchetype.Runner ? 6 : 2;
             so.FindProperty("_archetype").enumValueIndex = (int)archetype;
@@ -821,6 +879,11 @@ public static class CharacterOverhaulBuilder
 
     private static void EnsureCoopLobbyNetworkPrefab()
     {
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(CoopLobbyNetworkPrefabPath) != null)
+        {
+            return;
+        }
+
         EnsureFolder(ResourcesNetworkRoot);
         var root = new GameObject("CoopLobbyNetworkState");
         try

@@ -245,7 +245,7 @@ ModelImporter:
       takeName: Char_Zombie_Walker_Rig|Chase
       internalID: 8714381759307159482
       firstFrame: 0
-      lastFrame: 32
+      lastFrame: 36
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -274,7 +274,7 @@ ModelImporter:
       takeName: Char_Zombie_Walker_Rig|Death
       internalID: 4201773464572670201
       firstFrame: 0
-      lastFrame: 35
+      lastFrame: 37
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -303,7 +303,7 @@ ModelImporter:
       takeName: Char_Zombie_Walker_Rig|Hit_React
       internalID: 6487979930501600878
       firstFrame: 0
-      lastFrame: 19
+      lastFrame: 17
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -332,7 +332,7 @@ ModelImporter:
       takeName: Char_Zombie_Walker_Rig|Idle
       internalID: -5057245536904998443
       firstFrame: 0
-      lastFrame: 90
+      lastFrame: 96
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -361,7 +361,7 @@ ModelImporter:
       takeName: Char_Zombie_Walker_Rig|Walk_Shamble
       internalID: 318768863512560775
       firstFrame: 0
-      lastFrame: 48
+      lastFrame: 54
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

@@ -48,7 +48,7 @@ NavMeshAgent:
   m_Speed: 1.9
   m_Acceleration: 12
   avoidancePriority: 50
-  m_AngularSpeed: 360
+  m_AngularSpeed: 290
   m_StoppingDistance: 1.4
   m_AutoTraverseOffMeshLink: 1
   m_AutoBraking: 1
@@ -193,8 +193,29 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: f29b14b3a6f5bb84aa178f4aebe8209e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7414901739970105181}
   m_SourcePrefab: {fileID: 100100000, guid: f29b14b3a6f5bb84aa178f4aebe8209e, type: 3}
+--- !u!1 &3730455914084589375 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: f29b14b3a6f5bb84aa178f4aebe8209e, type: 3}
+  m_PrefabInstance: {fileID: 4540846900123361902}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &7414901739970105181
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3730455914084589375}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 25cb25143c68614478b7c5ebd8d4e20d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.ZombieAnimatorIkRelay
+  _controller: {fileID: 6824799759723587478}
 --- !u!4 &4075455636441400709 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: f29b14b3a6f5bb84aa178f4aebe8209e, type: 3}

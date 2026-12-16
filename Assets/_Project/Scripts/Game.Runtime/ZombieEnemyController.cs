@@ -33,10 +33,30 @@ namespace ZSE.Game.Runtime
         private float _hitFlashRemaining;
         private float _animPhase;
         private int _hashSpeed;
+        private int _hashMoveAnimSpeed;
+        private int _hashCycleOffset;
+        private int _hashMirrorGait;
         private int _hashIsChasing;
         private int _hashAttack;
         private int _hashHit;
         private int _hashIsDead;
+        private float _cycleOffset;
+        private bool _mirrorGait;
+        private float _cadenceScale = 1f;
+        private float _smoothedSpeed;
+        private float _currentMoveAnimSpeed = 1f;
+        private float _gaitCyclePhase;
+        private float _staggerRemaining;
+        private float _previousYawDegrees;
+        private float _smoothedBankDegrees;
+        private bool _hasLookAtTarget;
+        private Vector3 _lookAtTargetPos;
+        private Vector3 _smoothedLookAtPos;
+        private float _lookAtWeight;
+        private float _smoothedPelvisOffset;
+        private Camera _cachedMainCamera;
+        private ZombieAnimatorIkRelay _ikRelay;
+        private readonly RaycastHit[] _ikFootHitsBuffer = new RaycastHit[4];
         private byte _animEventSeq;
         private byte _lastAnimEventKind;
         private byte _lastAppliedClientEventSeq;
@@ -47,6 +67,11 @@ namespace ZSE.Game.Runtime
         private bool _clientReplicatedChasing;
         private bool _clientReplicatedDead;
         private const float HitFlashDuration = 0.16f;
+        private const float WalkerStaggerDuration = 0.25f;
+        private const float RunnerStaggerDuration = 0.15f;
+        private const float StaggerSpeedMultiplier = 0.35f;
+        private const float LookAtIkMaxDistanceSq = 24f * 24f;
+        private const float FootIkMaxDistanceSq = 22f * 22f;
         private readonly List<AiTargetCandidate> _hostileTargetsBuffer = new List<AiTargetCandidate>(12);
         private readonly List<RaiderEnemyController> _candidateRaidersBuffer = new List<RaiderEnemyController>(12);
 
@@ -59,11 +84,18 @@ namespace ZSE.Game.Runtime
         public byte LastAnimEventKind => _lastAnimEventKind;
         public float CurrentMoveSpeed => _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
         public bool IsChasingOrAttacking => _state != null && (_state.State == EnemyAiState.Chase || _state.State == EnemyAiState.Attack);
+        public float CycleOffset => _cycleOffset;
+        public bool MirrorGait => _mirrorGait;
+        public float CadenceScale => _cadenceScale;
+        public float StaggerRemaining => _staggerRemaining;
+        public float CurrentMoveAnimSpeed => _currentMoveAnimSpeed;
 
         public void ConfigureDynamicEnemyId(int enemyId)
         {
             _enemyId = enemyId;
             _animPhase = _enemyId * 1.37f;
+            ComputeDeterministicGaitIdentity();
+            ApplyGaitIdentityToAnimator();
             if (_state != null)
             {
                 Vector3 pos = transform.position;
@@ -100,6 +132,9 @@ namespace ZSE.Game.Runtime
             }
 
             _hashSpeed = Animator.StringToHash("Speed");
+            _hashMoveAnimSpeed = Animator.StringToHash("MoveAnimSpeed");
+            _hashCycleOffset = Animator.StringToHash("CycleOffset");
+            _hashMirrorGait = Animator.StringToHash("MirrorGait");
             _hashIsChasing = Animator.StringToHash("IsChasing");
             _hashAttack = Animator.StringToHash("Attack");
             _hashHit = Animator.StringToHash("Hit");
@@ -115,11 +150,15 @@ namespace ZSE.Game.Runtime
             if (_animator != null)
             {
                 _animator.applyRootMotion = false;
+                EnsureAnimatorIkRelay();
             }
 
             _hitPropBlock = new MaterialPropertyBlock();
             _animPhase = _enemyId * 1.37f;
+            _previousYawDegrees = transform.eulerAngles.y;
+            ComputeDeterministicGaitIdentity();
             InitializeState();
+            ApplyGaitIdentityToAnimator();
         }
 
         private void Start()
@@ -160,8 +199,16 @@ namespace ZSE.Game.Runtime
                     _agent.isStopped = true;
                 }
 
-                UpdateAnimatorLocomotion(0f, false);
+                _hasLookAtTarget = false;
+                UpdateAnimatorLocomotion(0f, false, Time.deltaTime);
+                UpdateTurnBanking(0f, Time.deltaTime);
                 return;
+            }
+
+            float dt = Time.deltaTime;
+            if (_staggerRemaining > 0f)
+            {
+                _staggerRemaining = Mathf.Max(0f, _staggerRemaining - dt);
             }
 
             Vector3 selfPos = transform.position;
@@ -173,23 +220,25 @@ namespace ZSE.Game.Runtime
                 : _coordinator.CurrentRaidElapsedSeconds;
 
             EnemyTickDecision decision = _state.TickMultiTarget(
-                Time.deltaTime,
+                dt,
                 simClock,
                 new SimVector3(selfPos.x, selfPos.y, selfPos.z),
                 new SimVector3(selfForward.x, 0f, selfForward.z),
                 _hostileTargetsBuffer,
                 _coordinator.NoiseBus);
 
-            ApplyNavigationDecision(decision);
+            UpdateLookAtTargetFromDecision(decision, playerAlive);
+            ApplyNavigationDecision(decision, dt);
             if (HasActiveAnimator)
             {
                 float speed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
                 bool chasing = decision.State == EnemyAiState.Chase || decision.State == EnemyAiState.Attack;
-                UpdateAnimatorLocomotion(speed, chasing);
+                UpdateAnimatorLocomotion(speed, chasing, dt);
+                UpdateTurnBanking(speed, dt);
             }
             else
             {
-                UpdateProceduralLocomotionMotion(Time.deltaTime);
+                UpdateProceduralLocomotionMotion(dt);
             }
 
             if (decision.ShouldAttackPlayer && playerAlive)
@@ -231,11 +280,16 @@ namespace ZSE.Game.Runtime
 
             if (killed)
             {
+                _staggerRemaining = 0f;
+                _hasLookAtTarget = false;
                 ClearHitFlash();
                 EnterDeadPresentation();
             }
             else
             {
+                _staggerRemaining = _archetype == EnemyArchetype.Runner
+                    ? RunnerStaggerDuration
+                    : WalkerStaggerDuration;
                 TriggerHitFlash();
             }
 
@@ -269,12 +323,25 @@ namespace ZSE.Game.Runtime
             _animEventSeq = 0;
             _lastAnimEventKind = 0;
             _hasClientReplicaState = false;
+            _staggerRemaining = 0f;
+            _smoothedSpeed = 0f;
+            _currentMoveAnimSpeed = _cadenceScale;
+            _gaitCyclePhase = 0f;
+            _smoothedBankDegrees = 0f;
+            _hasLookAtTarget = false;
+            _lookAtWeight = 0f;
+            _smoothedPelvisOffset = 0f;
+            _previousYawDegrees = _spawnRotation.eulerAngles.y;
+            ComputeDeterministicGaitIdentity();
             if (HasActiveAnimator)
             {
                 _animator.Rebind();
                 _animator.SetBool(_hashIsDead, false);
                 _animator.SetBool(_hashIsChasing, false);
                 _animator.SetFloat(_hashSpeed, 0f);
+                _animator.SetFloat(_hashMoveAnimSpeed, _cadenceScale);
+                _animator.SetFloat(_hashCycleOffset, _cycleOffset);
+                _animator.SetBool(_hashMirrorGait, _mirrorGait);
                 _animator.ResetTrigger(_hashAttack);
                 _animator.ResetTrigger(_hashHit);
                 _animator.Update(0f);
@@ -302,7 +369,7 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void ApplyNavigationDecision(EnemyTickDecision decision)
+        private void ApplyNavigationDecision(EnemyTickDecision decision, float dt)
         {
             if (_agent == null || !_agent.enabled || !_agent.isOnNavMesh)
             {
@@ -316,7 +383,23 @@ namespace ZSE.Game.Runtime
             }
 
             _agent.isStopped = false;
-            _agent.speed = decision.DesiredMoveSpeed;
+
+            float desiredSpeed = decision.DesiredMoveSpeed;
+            if (_staggerRemaining > 0f)
+            {
+                desiredSpeed *= StaggerSpeedMultiplier;
+            }
+            else if (_archetype == EnemyArchetype.Walker && desiredSpeed > 0.25f)
+            {
+                // Subtle zero-mean gait-surge modulation (+-14%): strong drive on healthy leg, slight drag on limp leg
+                // Average speed over every stride cycle equals exact enemies.json balancing value!
+                float cycleDuration = decision.State == EnemyAiState.Chase ? 1.20f : 1.80f;
+                _gaitCyclePhase = (_gaitCyclePhase + (dt * _currentMoveAnimSpeed) / cycleDuration) % 1.0f;
+                float gaitWave = Mathf.Sin((_gaitCyclePhase + _cycleOffset) * (Mathf.PI * 2f));
+                desiredSpeed *= 1.0f + (0.14f * gaitWave);
+            }
+
+            _agent.speed = desiredSpeed;
 
             var dest = new Vector3(decision.TargetDestination.X, transform.position.y, decision.TargetDestination.Z);
             if ((_agent.destination - dest).sqrMagnitude > 0.16f || !_agent.hasPath)
@@ -500,15 +583,309 @@ namespace ZSE.Game.Runtime
             RecordAnimEvent(1);
         }
 
-        private void UpdateAnimatorLocomotion(float speed, bool isChasing)
+        private void UpdateAnimatorLocomotion(float speed, bool isChasing, float dt)
         {
             if (!HasActiveAnimator)
             {
                 return;
             }
 
-            _animator.SetFloat(_hashSpeed, speed);
+            float smoothBlend = dt > 0f ? (1f - Mathf.Exp(-8.5f * dt)) : 1f;
+            _smoothedSpeed = Mathf.Lerp(_smoothedSpeed, speed, smoothBlend);
+            _currentMoveAnimSpeed = ComputeStrideMatchedAnimSpeed(_smoothedSpeed);
+
+            _animator.SetFloat(_hashSpeed, _smoothedSpeed, 0.14f, dt);
+            _animator.SetFloat(_hashMoveAnimSpeed, _currentMoveAnimSpeed);
             _animator.SetBool(_hashIsChasing, isChasing);
+        }
+
+        private float ComputeStrideMatchedAnimSpeed(float actualSpeed)
+        {
+            if (actualSpeed < 0.12f)
+            {
+                return _cadenceScale;
+            }
+
+            float refSpeed;
+            if (_archetype == EnemyArchetype.Runner)
+            {
+                if (actualSpeed <= 1.90f)
+                {
+                    refSpeed = 1.90f;
+                }
+                else
+                {
+                    float t = Mathf.InverseLerp(1.90f, 5.20f, actualSpeed);
+                    refSpeed = Mathf.Lerp(1.90f, 5.10f, t);
+                }
+            }
+            else
+            {
+                if (actualSpeed <= 1.10f)
+                {
+                    refSpeed = 1.05f;
+                }
+                else
+                {
+                    float t = Mathf.InverseLerp(1.10f, 1.85f, actualSpeed);
+                    refSpeed = Mathf.Lerp(1.05f, 1.85f, t);
+                }
+            }
+
+            float rawRatio = (actualSpeed / Mathf.Max(0.25f, refSpeed)) * _cadenceScale;
+            return Mathf.Clamp(rawRatio, 0.72f, 1.38f);
+        }
+
+        private void ComputeDeterministicGaitIdentity()
+        {
+            // Golden-ratio fractional phase offset guarantees hordes never march in lockstep
+            float raw = _enemyId * 0.6180339887f;
+            _cycleOffset = raw - Mathf.Floor(raw);
+            _mirrorGait = (_enemyId & 1) == 1;
+            int hashByte = ((_enemyId * 37) ^ (_enemyId >> 3)) & 0xFF;
+            _cadenceScale = 0.92f + (hashByte / 255f) * 0.16f;
+        }
+
+        private void ApplyGaitIdentityToAnimator()
+        {
+            if (!HasActiveAnimator)
+            {
+                return;
+            }
+
+            _animator.SetFloat(_hashCycleOffset, _cycleOffset);
+            _animator.SetBool(_hashMirrorGait, _mirrorGait);
+            _animator.SetFloat(_hashMoveAnimSpeed, _cadenceScale);
+        }
+
+        private void EnsureAnimatorIkRelay()
+        {
+            if (_animator == null)
+            {
+                return;
+            }
+
+            _ikRelay = _animator.GetComponent<ZombieAnimatorIkRelay>();
+            if (_ikRelay == null)
+            {
+                _ikRelay = _animator.gameObject.AddComponent<ZombieAnimatorIkRelay>();
+            }
+            _ikRelay.Bind(this);
+        }
+
+        private void UpdateTurnBanking(float speed, float dt)
+        {
+            if (_visualRoot == null || _hitFlashRemaining > 0f || !HasActiveAnimator)
+            {
+                return;
+            }
+
+            float currentYaw = transform.eulerAngles.y;
+            float targetBank = 0f;
+            if (dt > 0.0001f && speed > 0.35f)
+            {
+                float yawRate = Mathf.DeltaAngle(_previousYawDegrees, currentYaw) / dt;
+                targetBank = Mathf.Clamp(-yawRate * 0.032f, -6.0f, 6.0f);
+            }
+            _previousYawDegrees = currentYaw;
+
+            float blend = dt > 0f ? (1f - Mathf.Exp(-9f * dt)) : 1f;
+            _smoothedBankDegrees = Mathf.Lerp(_smoothedBankDegrees, targetBank, blend);
+            _visualRoot.localRotation = Quaternion.Euler(0f, 0f, _smoothedBankDegrees);
+        }
+
+        private void UpdateLookAtTargetFromDecision(EnemyTickDecision decision, bool playerAlive)
+        {
+            bool activeTarget = decision.State == EnemyAiState.Chase ||
+                                decision.State == EnemyAiState.Attack ||
+                                decision.State == EnemyAiState.InvestigateNoise;
+            if (!activeTarget)
+            {
+                _hasLookAtTarget = false;
+                return;
+            }
+
+            if (decision.TargetFaction == CombatFaction.Player && playerAlive && _playerCombat != null)
+            {
+                _lookAtTargetPos = _playerCombat.transform.position + (Vector3.up * 1.55f);
+                _hasLookAtTarget = true;
+                return;
+            }
+
+            if (decision.TargetFaction == CombatFaction.Raider)
+            {
+                RaiderEnemyController raider = FindCandidateRaider(decision.TargetEntityId);
+                if (raider != null && raider.IsAlive)
+                {
+                    _lookAtTargetPos = raider.WorldPosition + (Vector3.up * 1.50f);
+                    _hasLookAtTarget = true;
+                    return;
+                }
+            }
+
+            _lookAtTargetPos = new Vector3(decision.TargetDestination.X, transform.position.y + 1.25f, decision.TargetDestination.Z);
+            _hasLookAtTarget = true;
+        }
+
+        /// <summary>
+        /// Zero-GC distance-gated Humanoid Look-At IK (&lt; 24m) and slope Foot-IK (&lt; 22m),
+        /// invoked via <see cref="ZombieAnimatorIkRelay"/> on Base Layer (<c>layerIndex == 0</c>).
+        /// </summary>
+        public void HandleAnimatorIK(int layerIndex)
+        {
+            if (layerIndex != 0 || !HasActiveAnimator || !HasValidHumanoidAnimator)
+            {
+                return;
+            }
+
+            bool alive = IsAuthority ? (_state != null && !_state.IsDead) : !_clientReplicatedDead;
+            if (!alive)
+            {
+                _animator.SetLookAtWeight(0f);
+                _animator.SetIKPositionWeight(AvatarIKGoal.LeftFoot, 0f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.LeftFoot, 0f);
+                _animator.SetIKPositionWeight(AvatarIKGoal.RightFoot, 0f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.RightFoot, 0f);
+                return;
+            }
+
+            if (_cachedMainCamera == null || !_cachedMainCamera.isActiveAndEnabled)
+            {
+                _cachedMainCamera = Camera.main;
+            }
+
+            float distSq = 0f;
+            if (_cachedMainCamera != null)
+            {
+                distSq = (_cachedMainCamera.transform.position - transform.position).sqrMagnitude;
+            }
+
+            float dt = Time.deltaTime;
+
+            // 1. Head / upper-body Look-At IK (< 24m)
+            bool wantLookAt = _hasLookAtTarget && distSq <= LookAtIkMaxDistanceSq;
+            float targetLookW = wantLookAt ? 1f : 0f;
+            _lookAtWeight = Mathf.MoveTowards(_lookAtWeight, targetLookW, dt * 4.5f);
+            if (_lookAtWeight > 0.005f)
+            {
+                if (_smoothedLookAtPos.sqrMagnitude < 0.01f)
+                {
+                    _smoothedLookAtPos = _lookAtTargetPos;
+                }
+                else
+                {
+                    _smoothedLookAtPos = Vector3.Lerp(_smoothedLookAtPos, _lookAtTargetPos, 1f - Mathf.Exp(-10f * dt));
+                }
+
+                _animator.SetLookAtWeight(_lookAtWeight, 0.25f, 0.85f, 0.50f, 0.60f);
+                _animator.SetLookAtPosition(_smoothedLookAtPos);
+            }
+            else
+            {
+                _animator.SetLookAtWeight(0f);
+            }
+
+            // 2. Slope-conforming Foot-IK (< 22m, 0-GC RaycastNonAlloc)
+            if (distSq > FootIkMaxDistanceSq)
+            {
+                _animator.SetIKPositionWeight(AvatarIKGoal.LeftFoot, 0f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.LeftFoot, 0f);
+                _animator.SetIKPositionWeight(AvatarIKGoal.RightFoot, 0f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.RightFoot, 0f);
+                return;
+            }
+
+            float rootY = transform.position.y;
+            float leftDelta = ApplyFootSlopeIk(AvatarIKGoal.LeftFoot, rootY, out bool leftHit);
+            float rightDelta = ApplyFootSlopeIk(AvatarIKGoal.RightFoot, rootY, out bool rightHit);
+
+            float targetPelvisOffset = 0f;
+            if (leftHit && rightHit)
+            {
+                targetPelvisOffset = Mathf.Clamp(Mathf.Min(leftDelta, rightDelta), -0.18f, 0.04f);
+            }
+            else if (leftHit)
+            {
+                targetPelvisOffset = Mathf.Clamp(leftDelta, -0.16f, 0.03f);
+            }
+            else if (rightHit)
+            {
+                targetPelvisOffset = Mathf.Clamp(rightDelta, -0.16f, 0.03f);
+            }
+
+            _smoothedPelvisOffset = Mathf.Lerp(_smoothedPelvisOffset, targetPelvisOffset, 1f - Mathf.Exp(-12f * dt));
+            if (Mathf.Abs(_smoothedPelvisOffset) > 0.002f)
+            {
+                Vector3 bodyPos = _animator.bodyPosition;
+                bodyPos.y += _smoothedPelvisOffset;
+                _animator.bodyPosition = bodyPos;
+            }
+        }
+
+        private float ApplyFootSlopeIk(AvatarIKGoal goal, float rootY, out bool hitGround)
+        {
+            hitGround = false;
+            Vector3 footPos = _animator.GetIKPosition(goal);
+            Quaternion footRot = _animator.GetIKRotation(goal);
+
+            float footHeightAboveRoot = footPos.y - rootY;
+            // Weight strongly during stance (near ground), fade cleanly to 0 during mid-swing so legs swing freely!
+            float stanceWeight = Mathf.Clamp01(1f - ((footHeightAboveRoot - 0.06f) / 0.22f));
+            if (stanceWeight <= 0.02f)
+            {
+                _animator.SetIKPositionWeight(goal, 0f);
+                _animator.SetIKRotationWeight(goal, 0f);
+                return 0f;
+            }
+
+            Vector3 rayOrigin = footPos + (Vector3.up * 0.55f);
+            int hitCount = Physics.RaycastNonAlloc(
+                rayOrigin,
+                Vector3.down,
+                _ikFootHitsBuffer,
+                1.15f,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+
+            float bestDist = float.MaxValue;
+            int bestIdx = -1;
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider c = _ikFootHitsBuffer[i].collider;
+                if (c == null || c.transform == transform || c.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                if (_ikFootHitsBuffer[i].distance < bestDist)
+                {
+                    bestDist = _ikFootHitsBuffer[i].distance;
+                    bestIdx = i;
+                }
+            }
+
+            if (bestIdx < 0)
+            {
+                _animator.SetIKPositionWeight(goal, 0f);
+                _animator.SetIKRotationWeight(goal, 0f);
+                return 0f;
+            }
+
+            hitGround = true;
+            RaycastHit hit = _ikFootHitsBuffer[bestIdx];
+            const float footSoleOffset = 0.075f;
+            Vector3 targetPos = hit.point + (hit.normal * footSoleOffset);
+            targetPos.x = footPos.x;
+            targetPos.z = footPos.z;
+            Quaternion slopeAlign = Quaternion.FromToRotation(Vector3.up, hit.normal);
+            Quaternion targetRot = slopeAlign * footRot;
+
+            _animator.SetIKPositionWeight(goal, stanceWeight * 0.85f);
+            _animator.SetIKRotationWeight(goal, stanceWeight * 0.70f);
+            _animator.SetIKPosition(goal, targetPos);
+            _animator.SetIKRotation(goal, targetRot);
+
+            return hit.point.y - rootY;
         }
 
         private void RecordAnimEvent(byte eventKind)
@@ -596,7 +973,18 @@ namespace ZSE.Game.Runtime
 
             if (!_clientReplicatedDead)
             {
-                UpdateAnimatorLocomotion(_clientReplicatedSpeed, _clientReplicatedChasing);
+                if (_clientReplicatedChasing && _playerCombat != null)
+                {
+                    _hasLookAtTarget = true;
+                    _lookAtTargetPos = _playerCombat.transform.position + (Vector3.up * 1.55f);
+                }
+                else
+                {
+                    _hasLookAtTarget = false;
+                }
+
+                UpdateAnimatorLocomotion(_clientReplicatedSpeed, _clientReplicatedChasing, dt);
+                UpdateTurnBanking(_clientReplicatedSpeed, dt);
             }
         }
 
@@ -669,6 +1057,7 @@ namespace ZSE.Game.Runtime
             if (_agent != null)
             {
                 _agent.speed = archetypeCfg.PatrolSpeed;
+                _agent.angularSpeed = _archetype == EnemyArchetype.Runner ? 290f : 175f;
                 _agent.stoppingDistance = Mathf.Max(1.0f, archetypeCfg.AttackRangeMeters - 0.35f);
             }
         }

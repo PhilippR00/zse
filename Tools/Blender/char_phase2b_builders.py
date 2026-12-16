@@ -2,7 +2,7 @@
 ZSE Character-Overhaul Phase 2B Builders (Blender 5.0 + MPFB 2.0.18 CC0)
 Shared 64-bone mixamo_unity Humanoid rig facing -Y in Blender (-> native +Z forward in Unity, ZERO 180-deg hack!):
   1. Char_Zombie_Walker.fbx  (6 animations: Idle, Walk_Shamble, Chase, Attack_Bite, Hit_React, Death)
-  2. Char_Zombie_Runner.fbx  (4 animations: Idle_Twitch, Sprint_Aggressive, Attack_Slash, Death)
+  2. Char_Zombie_Runner.fbx  (6 animations: Idle_Twitch, Walk_Stalk, Sprint_Aggressive, Attack_Slash, Hit_React, Death)
   3. Char_Raider_Firearm.fbx (7 animations + 9mm Pistol on Anchor_Hand_R + MuzzleAnchor)
   4. Char_Raider_Melee.fbx   (7 animations + Machete on Anchor_Hand_R + WeaponTipAnchor)
 """
@@ -576,188 +576,401 @@ def _build_jacket_or_hoodie(
 
 
 # ---------------------------------------------------------------------------
-# 10 Zombie Combat & Locomotion Animations (6 Walker + 4 Runner)
+# 12 Biomechanical Zombie Animations (6 Walker + 6 Runner)
 # ---------------------------------------------------------------------------
 
+def _eval_periodic_curve(u, keys):
+    """Smooth cosine-interpolated periodic lookup over normalized cycle u in [0, 1)."""
+    u = u % 1.0
+    n = len(keys)
+    for i in range(n):
+        t0, v0 = keys[i]
+        t1, v1 = keys[(i + 1) % n]
+        span = (t1 - t0) if i + 1 < n else (1.0 - t0 + t1)
+        rel = (u - t0) % 1.0
+        if rel <= span + 1e-6:
+            f = 0.0 if span <= 1e-6 else max(0.0, min(1.0, rel / span))
+            # Smooth Hermite ease between gait contact/down/passing/push-off landmarks
+            s = f * f * (3.0 - 2.0 * f)
+            return v0 + (v1 - v0) * s
+    return keys[0][1]
+
+
+def _sample_leg_gait(
+    u,
+    hip_contact,
+    hip_down,
+    hip_mid,
+    hip_push,
+    hip_swing_high,
+    knee_contact,
+    knee_down,
+    knee_mid,
+    knee_push,
+    knee_swing_peak,
+    foot_contact,
+    foot_push,
+    foot_swing,
+    toe_push,
+):
+    """4-phase biomechanical leg sampler: Contact -> Weight-Drop -> Passing -> Toe-Off -> Swing."""
+    hip_x = _eval_periodic_curve(
+        u,
+        [
+            (0.00, hip_contact),
+            (0.14, hip_down),
+            (0.30, hip_mid),
+            (0.48, hip_push),
+            (0.66, (hip_push + hip_swing_high) * 0.45),
+            (0.82, hip_swing_high),
+            (0.94, hip_contact * 0.96),
+        ],
+    )
+    knee_x = _eval_periodic_curve(
+        u,
+        [
+            (0.00, knee_contact),
+            (0.14, knee_down),
+            (0.30, knee_mid),
+            (0.48, knee_push),
+            (0.64, knee_swing_peak),
+            (0.82, knee_swing_peak * 0.58),
+            (0.95, knee_contact * 1.10),
+        ],
+    )
+    # Foot stays ground-flat through loading/mid-stance, rolls sharply into plantarflexion on toe-off
+    flat_down = -(hip_down + knee_down)
+    flat_mid = -(hip_mid + knee_mid)
+    foot_x = _eval_periodic_curve(
+        u,
+        [
+            (0.00, foot_contact),
+            (0.12, flat_down),
+            (0.30, flat_mid),
+            (0.48, foot_push),
+            (0.64, foot_swing),
+            (0.84, foot_contact * 0.85),
+        ],
+    )
+    toe_x = _eval_periodic_curve(
+        u,
+        [
+            (0.00, 0.0),
+            (0.32, 0.0),
+            (0.46, toe_push),
+            (0.56, toe_push * 0.45),
+            (0.68, 2.0),
+            (0.90, 0.0),
+        ],
+    )
+    return hip_x, knee_x, foot_x, toe_x
+
+
 def build_walker_animations(rig):
-    """Authors 6 distinct Blender-5.0 Slotted Actions for Char_Zombie_Walker."""
-    # 1. Idle (90f loop: hunched shambling sway)
-    act_idle = begin_action(rig, "Idle", 90)
-    for f in range(1, 92, 15):
-        ph = ((f - 1) / 90.0) * 2.0 * math.pi
-        s = math.sin(ph)
-        c = math.cos(ph)
+    """Authors 6 biomechanical Blender-5.0 Slotted Actions for Char_Zombie_Walker."""
+    # 1. Idle (96f loop: heavy asymmetric sway, labored breathing, slack shoulders, periodic head sag/twitch)
+    act_idle = begin_action(rig, "Idle", 96)
+    for step in range(25):
+        u = step / 24.0
+        f = 1 + int(round(u * 96))
+        ph = u * 2.0 * math.pi
+        sway = math.sin(ph)
+        sway_lag = math.sin(ph - 0.55)
+        breath = math.sin(ph * 2.0 - 0.3)
+        # Subtle irregular head sag around u=0.35 and slow partial recovery
+        head_sag = _eval_periodic_curve(u, [(0.0, 0.0), (0.28, 1.5), (0.42, 9.5), (0.56, 3.0), (0.76, -2.5), (0.90, 1.0)])
+        head_yaw = _eval_periodic_curve(u, [(0.0, 2.0), (0.25, -7.0), (0.46, -11.0), (0.68, 8.0), (0.86, 5.0)])
         key_pose_deg(
             rig,
             f,
             {
-                "mixamorig:Hips": (5.0 + s * 1.5, s * 3.0, -s * 2.5),
-                "mixamorig:Spine": (9.0 + c * 1.8, -s * 2.0, s * 3.0),
-                "mixamorig:Spine1": (11.0 + c * 2.0, 0.0, s * 2.0),
-                "mixamorig:Spine2": (8.0 + s * 1.5, s * 3.0, -2.0),
-                "mixamorig:Neck": (-8.0 + c * 2.5, s * 6.0, 5.0 + s * 3.0),
-                "mixamorig:Head": (-10.0 + s * 3.0, s * 9.0, 8.0 + c * 4.0),
-                "mixamorig:LeftShoulder": (4.0, 0.0, -5.0),
-                "mixamorig:RightShoulder": (4.0, 0.0, 5.0),
-                "mixamorig:LeftArm": (14.0 + s * 4.0, 6.0, -24.0),
-                "mixamorig:RightArm": (10.0 - s * 3.0, -4.0, 26.0),
-                "mixamorig:LeftForeArm": (-28.0 + c * 5.0, 0.0, -6.0),
-                "mixamorig:RightForeArm": (-22.0 - c * 4.0, 0.0, 8.0),
-                "mixamorig:LeftUpLeg": (-8.0, 2.0, 5.0),
-                "mixamorig:LeftLeg": (14.0, 0.0, 0.0),
-                "mixamorig:LeftFoot": (-6.0, 0.0, -5.0),
-                "mixamorig:RightUpLeg": (-5.0, -2.0, -5.0),
-                "mixamorig:RightLeg": (10.0, 0.0, 0.0),
-                "mixamorig:RightFoot": (-5.0, 0.0, 5.0),
+                "mixamorig:Hips": (6.0 + breath * 1.2, sway * 3.5, -sway * 3.2 - 1.5),
+                "mixamorig:Spine": (10.5 + breath * 2.2, -sway * 2.5, sway * 2.8 + 2.0),
+                "mixamorig:Spine1": (12.0 + breath * 2.6, -sway_lag * 2.0, sway_lag * 2.2 + 2.5),
+                "mixamorig:Spine2": (9.0 + breath * 1.8, sway_lag * 2.5, 1.5),
+                "mixamorig:Neck": (-10.0 + head_sag * 0.45, head_yaw * 0.45, 7.0 + sway_lag * 3.0),
+                "mixamorig:Head": (-11.0 + head_sag, head_yaw, 10.0 + sway_lag * 3.5),
+                "mixamorig:LeftShoulder": (5.0 + breath * 1.5, 0.0, -5.0 - breath * 1.5),
+                "mixamorig:RightShoulder": (7.0 + breath * 1.5, 0.0, 9.0 + breath * 1.5),
+                "mixamorig:LeftArm": (16.0 + sway_lag * 4.5, 6.0, -25.0 + breath * 1.8),
+                "mixamorig:RightArm": (12.0 - sway_lag * 3.5, -5.0, 29.0 - breath * 1.8),
+                "mixamorig:LeftForeArm": (-28.0 + sway_lag * 4.0, 0.0, -5.0),
+                "mixamorig:RightForeArm": (-22.0 - sway_lag * 3.0, 0.0, 7.0),
+                "mixamorig:LeftHand": (16.0, 0.0, -6.0),
+                "mixamorig:RightHand": (20.0, 0.0, 8.0),
+                "mixamorig:LeftUpLeg": (-9.0 - sway * 1.5, 3.0, 4.5),
+                "mixamorig:LeftLeg": (17.0 + breath * 1.2, 0.0, 0.0),
+                "mixamorig:LeftFoot": (-8.0, 0.0, -4.5),
+                "mixamorig:LeftToeBase": (0.0, 0.0, 0.0),
+                "mixamorig:RightUpLeg": (-6.0 + sway * 1.5, -5.0, -5.5),
+                "mixamorig:RightLeg": (12.0 - breath * 1.0, 0.0, 0.0),
+                "mixamorig:RightFoot": (-6.0, 0.0, 5.5),
+                "mixamorig:RightToeBase": (0.0, 0.0, 0.0),
             },
-            hips_loc=(s * 0.022, 0.0, -0.045 + c * 0.008),
+            hips_loc=(sway * 0.026, 0.0, -0.048 + breath * 0.008),
         )
         key_fingers(rig, f, curl_deg=26.0, claw=True)
     finalize_slotted_action(act_idle)
 
-    # 2. Walk_Shamble (48f loop: asymmetric dragging step)
-    act_walk = begin_action(rig, "Walk_Shamble", 48)
-    for f in range(1, 50, 8):
-        ph = ((f - 1) / 48.0) * 2.0 * math.pi
-        s = math.sin(ph)
-        c = math.cos(ph)
+    # 2. Walk_Shamble (54f loop, ~1.05 m/s: authentic asymmetric limp/drag gait with 4-phase mechanics & follow-through)
+    act_walk = begin_action(rig, "Walk_Shamble", 54)
+    for step in range(28):
+        u = step / 27.0
+        f = 1 + int(round(u * 54))
+        ph = u * 2.0 * math.pi
+
+        # Left leg: stronger primary weight-bearing leg (full contact -> weight drop -> toe-off roll)
+        l_hip, l_knee, l_foot, l_toe = _sample_leg_gait(
+            u,
+            hip_contact=-23.0, hip_down=-16.0, hip_mid=2.0, hip_push=15.0, hip_swing_high=-25.0,
+            knee_contact=9.0, knee_down=23.0, knee_mid=13.0, knee_push=21.0, knee_swing_peak=48.0,
+            foot_contact=-7.0, foot_push=20.0, foot_swing=8.0, toe_push=-24.0,
+        )
+
+        # Right leg: stiff injured dragging leg (offset by 0.54 for true limping timing + outward circumduction!)
+        u_r = (u + 0.54) % 1.0
+        r_hip, r_knee, r_foot, r_toe = _sample_leg_gait(
+            u_r,
+            hip_contact=-13.0, hip_down=-9.0, hip_mid=1.0, hip_push=9.0, hip_swing_high=-15.0,
+            knee_contact=12.0, knee_down=18.0, knee_mid=14.0, knee_push=17.0, knee_swing_peak=26.0,
+            foot_contact=-2.0, foot_push=12.0, foot_swing=13.0, toe_push=-12.0,
+        )
+        # Circumduction swing on injured right leg when off ground (u_r in 0.55..0.95)
+        r_circum = _eval_periodic_curve(u_r, [(0.0, 0.0), (0.48, 0.0), (0.72, 1.0), (0.95, 0.1)])
+
+        # Pelvis vertical weight-drop (asymmetric: deeper dip when landing on weak right leg at u~0.58)
+        hips_z = _eval_periodic_curve(
+            u,
+            [
+                (0.00, -0.056),
+                (0.14, -0.082),  # Left weight absorption
+                (0.32, -0.036),  # Left mid-stance vault
+                (0.46, -0.068),  # Right contact (weak leg)
+                (0.60, -0.104),  # Deep limp drop onto right leg!
+                (0.78, -0.052),  # Pulling up off right leg
+            ],
+        )
+        # Lateral weight shift directly over stance foot (+X is left in -Y facing Blender rig)
+        hips_x = _eval_periodic_curve(
+            u,
+            [
+                (0.00, 0.012),
+                (0.24, 0.048),   # Weight planted solidly over left foot
+                (0.46, -0.005),
+                (0.66, -0.036),  # Brief lean over injured right leg
+                (0.86, -0.012),
+            ],
+        )
+        pelvis_yaw = _eval_periodic_curve(u, [(0.0, 8.0), (0.25, 2.0), (0.50, -7.0), (0.78, -1.0)])
+        pelvis_roll = _eval_periodic_curve(u, [(0.0, -2.0), (0.24, -5.5), (0.58, 8.5), (0.82, 2.5)])
+
+        # Phase-delayed torso, arms & head for heavy necrotic inertia (3-5 frames lag)
+        u_arm = (u - 0.09) % 1.0
+        u_head = (u - 0.13) % 1.0
+        arm_swing = math.sin(u_arm * 2.0 * math.pi)
+        head_bob = math.cos(u_head * 4.0 * math.pi)
+        torso_yaw = -pelvis_yaw * 0.75
+
         key_pose_deg(
             rig,
             f,
             {
-                "mixamorig:Hips": (7.0, s * 6.0, s * 4.5),
-                "mixamorig:Spine": (12.0, -s * 5.0, -s * 5.0),
-                "mixamorig:Spine1": (12.0 + abs(s) * 3.0, -s * 4.0, 4.0),
-                "mixamorig:Spine2": (9.0, -s * 4.0, 3.0),
-                "mixamorig:Neck": (-12.0, s * 4.0, 6.0),
-                "mixamorig:Head": (-14.0 + c * 4.0, -s * 5.0, 9.0),
-                "mixamorig:LeftArm": (28.0 - s * 14.0, 8.0, -20.0),
-                "mixamorig:RightArm": (24.0 + s * 10.0, -8.0, 22.0),
-                "mixamorig:LeftForeArm": (-34.0, 0.0, -4.0),
-                "mixamorig:RightForeArm": (-28.0, 0.0, 6.0),
-                "mixamorig:LeftUpLeg": (-8.0 + s * 22.0, 0.0, 4.5),
-                "mixamorig:LeftLeg": (16.0 + max(0.0, -s) * 26.0, 0.0, 0.0),
-                "mixamorig:LeftFoot": (-8.0 - s * 10.0, 0.0, -4.5),
-                "mixamorig:RightUpLeg": (-6.0 - s * 18.0, 0.0, -4.5),
-                "mixamorig:RightLeg": (14.0 + max(0.0, s) * 22.0, 0.0, 0.0),
-                "mixamorig:RightFoot": (-8.0 + s * 8.0, 0.0, 4.5),
+                "mixamorig:Hips": (8.5 + math.sin(ph * 2.0) * 1.8, pelvis_yaw, pelvis_roll),
+                "mixamorig:Spine": (12.5 + math.sin((u - 0.05) * 4.0 * math.pi) * 2.2, torso_yaw * 0.55, -pelvis_roll * 0.45 + 3.0),
+                "mixamorig:Spine1": (13.0, torso_yaw * 0.45, 4.5 - pelvis_roll * 0.25),
+                "mixamorig:Spine2": (9.5, torso_yaw * 0.35, 3.0),
+                "mixamorig:Neck": (-12.0 + head_bob * 2.5, -torso_yaw * 0.35, 7.5 + math.sin(u_head * 2.0 * math.pi) * 3.5),
+                "mixamorig:Head": (-14.0 + head_bob * 3.8, -torso_yaw * 0.40, 11.0 + math.sin(u_head * 2.0 * math.pi) * 4.5),
+                "mixamorig:LeftShoulder": (5.0 - arm_swing * 3.0, 0.0, -5.0 - pelvis_roll * 0.3),
+                "mixamorig:RightShoulder": (9.0 + arm_swing * 2.5, 0.0, 11.0 + pelvis_roll * 0.4),
+                "mixamorig:LeftArm": (26.0 - arm_swing * 15.0, 8.0, -21.0),
+                "mixamorig:RightArm": (20.0 + arm_swing * 9.0, -9.0, 25.0),
+                "mixamorig:LeftForeArm": (-34.0 - math.sin((u - 0.16) * 2.0 * math.pi) * 8.0, 0.0, -4.0),
+                "mixamorig:RightForeArm": (-24.0 + math.sin((u - 0.16) * 2.0 * math.pi) * 6.0, 0.0, 7.0),
+                "mixamorig:LeftHand": (18.0 + math.sin((u - 0.22) * 2.0 * math.pi) * 7.0, 0.0, -6.0),
+                "mixamorig:RightHand": (24.0 - math.sin((u - 0.22) * 2.0 * math.pi) * 5.0, 0.0, 9.0),
+                "mixamorig:LeftUpLeg": (l_hip, 2.0, 4.0),
+                "mixamorig:LeftLeg": (l_knee, 0.0, 0.0),
+                "mixamorig:LeftFoot": (l_foot, 0.0, -4.0),
+                "mixamorig:LeftToeBase": (l_toe, 0.0, 0.0),
+                "mixamorig:RightUpLeg": (r_hip, -4.0 - r_circum * 8.0, -4.5 - r_circum * 7.5),
+                "mixamorig:RightLeg": (r_knee, 0.0, 0.0),
+                "mixamorig:RightFoot": (r_foot, 0.0, 4.5 + r_circum * 4.0),
+                "mixamorig:RightToeBase": (r_toe, 0.0, 0.0),
             },
-            hips_loc=(s * 0.032, 0.0, -0.055 - abs(s) * 0.025),
+            hips_loc=(hips_x, 0.0, hips_z),
         )
-        key_fingers(rig, f, curl_deg=28.0, claw=True)
+        key_fingers(rig, f, curl_deg=29.0, claw=True)
     finalize_slotted_action(act_walk)
 
-    # 3. Chase (32f loop: urgent lunging pursuit, reaching hands forward)
-    act_chase = begin_action(rig, "Chase", 32)
-    for f in range(1, 34, 4):
-        ph = ((f - 1) / 32.0) * 2.0 * math.pi
-        s = math.sin(ph)
-        c = math.cos(ph)
+    # 3. Chase (36f loop, ~1.85 m/s: urgent off-balance lunge-pursuit with reaching claws & heavy stomp)
+    act_chase = begin_action(rig, "Chase", 36)
+    for step in range(19):
+        u = step / 18.0
+        f = 1 + int(round(u * 36))
+        u_r = (u + 0.50) % 1.0
+
+        l_hip, l_knee, l_foot, l_toe = _sample_leg_gait(
+            u,
+            hip_contact=-31.0, hip_down=-22.0, hip_mid=2.0, hip_push=20.0, hip_swing_high=-34.0,
+            knee_contact=12.0, knee_down=29.0, knee_mid=16.0, knee_push=26.0, knee_swing_peak=60.0,
+            foot_contact=-10.0, foot_push=24.0, foot_swing=10.0, toe_push=-28.0,
+        )
+        r_hip, r_knee, r_foot, r_toe = _sample_leg_gait(
+            u_r,
+            hip_contact=-25.0, hip_down=-18.0, hip_mid=2.0, hip_push=16.0, hip_swing_high=-28.0,
+            knee_contact=14.0, knee_down=26.0, knee_mid=16.0, knee_push=22.0, knee_swing_peak=48.0,
+            foot_contact=-8.0, foot_push=20.0, foot_swing=10.0, toe_push=-22.0,
+        )
+
+        hips_z = _eval_periodic_curve(
+            u,
+            [(0.0, -0.072), (0.14, -0.106), (0.32, -0.056), (0.50, -0.078), (0.64, -0.114), (0.82, -0.062)],
+        )
+        hips_x = _eval_periodic_curve(u, [(0.0, 0.010), (0.24, 0.036), (0.50, -0.010), (0.74, -0.032)])
+        pelvis_yaw = math.sin(u * 2.0 * math.pi) * 10.5
+        pelvis_roll = math.sin(u * 2.0 * math.pi - 0.35) * 5.0
+        u_arm = (u - 0.08) % 1.0
+        arm_ph = math.sin(u_arm * 2.0 * math.pi)
+        head_bob = math.cos((u - 0.11) * 4.0 * math.pi)
+
         key_pose_deg(
             rig,
             f,
             {
-                "mixamorig:Hips": (10.0, s * 9.0, s * 4.0),
-                "mixamorig:Spine": (14.0, -s * 8.0, -s * 4.0),
-                "mixamorig:Spine1": (14.0, -s * 6.0, 0.0),
-                "mixamorig:Spine2": (10.0, -s * 6.0, 0.0),
-                "mixamorig:Neck": (-16.0, s * 4.0, 3.0),
-                "mixamorig:Head": (-18.0 + c * 4.0, 0.0, 4.0),
-                "mixamorig:LeftArm": (58.0 - s * 16.0, 14.0, -14.0),
-                "mixamorig:RightArm": (58.0 + s * 16.0, -14.0, 14.0),
-                "mixamorig:LeftForeArm": (-28.0 + s * 8.0, 0.0, 0.0),
-                "mixamorig:RightForeArm": (-28.0 - s * 8.0, 0.0, 0.0),
-                "mixamorig:LeftUpLeg": (-12.0 + s * 32.0, 0.0, 4.0),
-                "mixamorig:LeftLeg": (20.0 + max(0.0, -s) * 38.0, 0.0, 0.0),
-                "mixamorig:LeftFoot": (-8.0 - s * 12.0, 0.0, -4.0),
-                "mixamorig:RightUpLeg": (-12.0 - s * 32.0, 0.0, -4.0),
-                "mixamorig:RightLeg": (20.0 + max(0.0, s) * 38.0, 0.0, 0.0),
-                "mixamorig:RightFoot": (-8.0 + s * 12.0, 0.0, 4.0),
+                "mixamorig:Hips": (13.0, pelvis_yaw, pelvis_roll),
+                "mixamorig:Spine": (16.5, -pelvis_yaw * 0.60, -pelvis_roll * 0.55),
+                "mixamorig:Spine1": (15.5, -pelvis_yaw * 0.50, 2.0),
+                "mixamorig:Spine2": (11.5, -pelvis_yaw * 0.45, 0.0),
+                "mixamorig:Neck": (-19.0 + head_bob * 2.5, pelvis_yaw * 0.30, 3.0),
+                "mixamorig:Head": (-21.0 + head_bob * 3.5, -pelvis_yaw * 0.25, 4.5),
+                "mixamorig:LeftShoulder": (10.0 - arm_ph * 5.0, 0.0, -4.0),
+                "mixamorig:RightShoulder": (10.0 + arm_ph * 5.0, 0.0, 4.0),
+                "mixamorig:LeftArm": (62.0 - arm_ph * 18.0, 14.0, -14.0),
+                "mixamorig:RightArm": (58.0 + arm_ph * 18.0, -14.0, 14.0),
+                "mixamorig:LeftForeArm": (-28.0 + arm_ph * 10.0, 0.0, -4.0),
+                "mixamorig:RightForeArm": (-32.0 - arm_ph * 10.0, 0.0, 4.0),
+                "mixamorig:LeftHand": (10.0 - arm_ph * 8.0, 0.0, -5.0),
+                "mixamorig:RightHand": (10.0 + arm_ph * 8.0, 0.0, 5.0),
+                "mixamorig:LeftUpLeg": (l_hip, 0.0, 3.5),
+                "mixamorig:LeftLeg": (l_knee, 0.0, 0.0),
+                "mixamorig:LeftFoot": (l_foot, 0.0, -3.5),
+                "mixamorig:LeftToeBase": (l_toe, 0.0, 0.0),
+                "mixamorig:RightUpLeg": (r_hip, -3.0, -3.5),
+                "mixamorig:RightLeg": (r_knee, 0.0, 0.0),
+                "mixamorig:RightFoot": (r_foot, 0.0, 3.5),
+                "mixamorig:RightToeBase": (r_toe, 0.0, 0.0),
             },
-            hips_loc=(s * 0.025, 0.0, -0.075 - abs(s) * 0.032),
+            hips_loc=(hips_x, -0.025, hips_z),
         )
-        key_fingers(rig, f, curl_deg=34.0, claw=True)
+        key_fingers(rig, f, curl_deg=35.0, claw=True)
     finalize_slotted_action(act_chase)
 
-    # 4. Attack_Bite (30f one-shot: windup -> vicious lunge/grab/bite -> recover)
+    # 4. Attack_Bite (30f one-shot: readable telegraph -> explosive lunge/grab/bite -> heavy settle)
     act_atk = begin_action(rig, "Attack_Bite", 30)
     bite_keys = [
-        (1, 10.0, 50.0, -25.0, -14.0, -0.05),
-        (8, -6.0, 36.0, -55.0, -24.0, -0.03),
-        (16, 26.0, 78.0, -16.0, 12.0, -0.10),
-        (22, 22.0, 68.0, -24.0, 4.0, -0.08),
-        (30, 10.0, 48.0, -28.0, -12.0, -0.05),
+        # (f, torso_x, torso_y, arm_x, arm_z_open, fa_x, head_x, hip_y, hip_z, claw)
+        (1,  12.0,   0.0, 46.0, 14.0, -30.0, -14.0,  0.00, -0.06, 28.0),
+        (5,  -4.0,  -8.0, 32.0, 26.0, -56.0, -24.0,  0.04, -0.03, 22.0),
+        (9, -10.0, -12.0, 26.0, 32.0, -64.0, -28.0,  0.06, -0.02, 20.0),  # Peak telegraph
+        (13, 18.0,   6.0, 74.0,  8.0, -24.0,   4.0, -0.05, -0.08, 38.0),  # Snap forward
+        (16, 28.0,  10.0, 84.0,  4.0, -14.0,  16.0, -0.09, -0.11, 44.0),  # Bite impact!
+        (20, 24.0,   6.0, 72.0,  8.0, -22.0,   8.0, -0.07, -0.09, 40.0),
+        (25, 15.0,   2.0, 56.0, 12.0, -28.0,  -6.0, -0.02, -0.07, 32.0),
+        (30, 12.0,   0.0, 46.0, 14.0, -30.0, -14.0,  0.00, -0.06, 28.0),
     ]
-    for f, sp_x, arm_x, fa_x, head_x, hip_z in bite_keys:
+    for f, sp_x, sp_y, arm_x, arm_z, fa_x, head_x, hy, hz, claw in bite_keys:
         key_pose_deg(
             rig,
             f,
             {
-                "mixamorig:Hips": (8.0, 0.0, 0.0),
-                "mixamorig:Spine": (sp_x * 0.55, 0.0, 0.0),
-                "mixamorig:Spine1": (sp_x * 0.65, 0.0, 0.0),
-                "mixamorig:Spine2": (sp_x * 0.50, 0.0, 0.0),
-                "mixamorig:Neck": (head_x * 0.5, 0.0, 0.0),
-                "mixamorig:Head": (head_x, 0.0, 0.0),
-                "mixamorig:LeftArm": (arm_x, 18.0, -10.0),
-                "mixamorig:RightArm": (arm_x, -18.0, 10.0),
+                "mixamorig:Hips": (9.0 + sp_x * 0.2, sp_y * 0.4, 0.0),
+                "mixamorig:Spine": (sp_x * 0.55, sp_y * 0.7, 0.0),
+                "mixamorig:Spine1": (sp_x * 0.65, sp_y * 0.6, 0.0),
+                "mixamorig:Spine2": (sp_x * 0.50, sp_y * 0.5, 0.0),
+                "mixamorig:Neck": (head_x * 0.45, -sp_y * 0.4, 0.0),
+                "mixamorig:Head": (head_x, -sp_y * 0.5, 4.0),
+                "mixamorig:LeftShoulder": (8.0, 0.0, -4.0),
+                "mixamorig:RightShoulder": (8.0, 0.0, 4.0),
+                "mixamorig:LeftArm": (arm_x, 18.0, -arm_z),
+                "mixamorig:RightArm": (arm_x, -18.0, arm_z),
                 "mixamorig:LeftForeArm": (fa_x, 0.0, -8.0),
                 "mixamorig:RightForeArm": (fa_x, 0.0, 8.0),
-                "mixamorig:LeftUpLeg": (-14.0, 0.0, 4.0),
-                "mixamorig:LeftLeg": (24.0, 0.0, 0.0),
+                "mixamorig:LeftUpLeg": (-16.0, 0.0, 4.0),
+                "mixamorig:LeftLeg": (28.0, 0.0, 0.0),
+                "mixamorig:LeftFoot": (-12.0, 0.0, -4.0),
                 "mixamorig:RightUpLeg": (-10.0, 0.0, -4.0),
-                "mixamorig:RightLeg": (18.0, 0.0, 0.0),
+                "mixamorig:RightLeg": (20.0, 0.0, 0.0),
+                "mixamorig:RightFoot": (-10.0, 0.0, 4.0),
             },
-            hips_loc=(0.0, -0.06 if f == 16 else 0.0, hip_z),
+            hips_loc=(0.0, hy, hz),
         )
-        key_fingers(rig, f, curl_deg=38.0 if f == 16 else 26.0, claw=True)
+        key_fingers(rig, f, curl_deg=claw, claw=True)
     finalize_slotted_action(act_atk)
 
-    # 5. Hit_React (20f one-shot: sharp recoil backward then settle)
-    act_hit = begin_action(rig, "Hit_React", 20)
-    for f, k in ((1, 0.0), (5, 1.0), (12, 0.45), (20, 0.0)):
+    # 5. Hit_React (18f one-shot: crisp shoulder/torso recoil + delayed head whiplash; clean on UpperBody_Combat)
+    act_hit = begin_action(rig, "Hit_React", 18)
+    hit_keys = [
+        # (f, torso_k, head_k, arm_k)
+        (1,  0.00, 0.00, 0.00),
+        (4,  1.00, 0.55, 0.85),   # Instant impact shock on chest/shoulders
+        (7,  0.82, 1.00, 1.00),   # Delayed head whiplash peak
+        (11, 0.42, 0.58, 0.50),
+        (15, 0.14, 0.20, 0.16),
+        (18, 0.00, 0.00, 0.00),
+    ]
+    for f, tk, hk, ak in hit_keys:
         key_pose_deg(
             rig,
             f,
             {
-                "mixamorig:Hips": (4.0 - 10.0 * k, -6.0 * k, 0.0),
-                "mixamorig:Spine": (8.0 - 18.0 * k, -8.0 * k, 4.0 * k),
-                "mixamorig:Spine1": (8.0 - 16.0 * k, 0.0, 0.0),
-                "mixamorig:Head": (-10.0 - 24.0 * k, 12.0 * k, 8.0 * k),
-                "mixamorig:LeftArm": (16.0 - 18.0 * k, 0.0, -24.0 + 18.0 * k),
-                "mixamorig:RightArm": (14.0 - 14.0 * k, 0.0, 24.0 - 12.0 * k),
-                "mixamorig:LeftForeArm": (-28.0, 0.0, 0.0),
-                "mixamorig:RightForeArm": (-28.0, 0.0, 0.0),
-                "mixamorig:LeftUpLeg": (-8.0, 0.0, 4.0),
-                "mixamorig:LeftLeg": (16.0, 0.0, 0.0),
-                "mixamorig:RightUpLeg": (-8.0, 0.0, -4.0),
-                "mixamorig:RightLeg": (16.0, 0.0, 0.0),
+                "mixamorig:Hips": (6.0 - 8.0 * tk, -6.0 * tk, 3.0 * tk),
+                "mixamorig:Spine": (10.0 - 20.0 * tk, -10.0 * tk, 6.0 * tk),
+                "mixamorig:Spine1": (10.0 - 18.0 * tk, -8.0 * tk, 4.0 * tk),
+                "mixamorig:Spine2": (8.0 - 12.0 * tk, -6.0 * tk, 0.0),
+                "mixamorig:Neck": (-10.0 - 16.0 * hk, 8.0 * hk, 6.0 * hk),
+                "mixamorig:Head": (-12.0 - 26.0 * hk, 14.0 * hk, 10.0 * hk),
+                "mixamorig:LeftShoulder": (6.0 - 10.0 * ak, 0.0, -6.0 + 10.0 * ak),
+                "mixamorig:RightShoulder": (6.0 - 14.0 * ak, 0.0, 6.0 - 12.0 * ak),
+                "mixamorig:LeftArm": (22.0 - 22.0 * ak, 4.0, -22.0 + 14.0 * ak),
+                "mixamorig:RightArm": (20.0 - 26.0 * ak, -6.0, 22.0 - 18.0 * ak),
+                "mixamorig:LeftForeArm": (-32.0 + 12.0 * ak, 0.0, 0.0),
+                "mixamorig:RightForeArm": (-28.0 + 10.0 * ak, 0.0, 0.0),
+                "mixamorig:LeftUpLeg": (-9.0, 0.0, 4.0),
+                "mixamorig:LeftLeg": (18.0, 0.0, 0.0),
+                "mixamorig:LeftFoot": (-9.0, 0.0, -4.0),
+                "mixamorig:RightUpLeg": (-9.0, 0.0, -4.0),
+                "mixamorig:RightLeg": (18.0, 0.0, 0.0),
+                "mixamorig:RightFoot": (-9.0, 0.0, 4.0),
             },
-            hips_loc=(0.0, 0.08 * k, -0.05),
+            hips_loc=(0.0, 0.07 * tk, -0.055),
         )
     finalize_slotted_action(act_hit)
 
-    # 6. Death (36f one-shot: knees buckle -> collapse flat on ground)
-    act_death = begin_action(rig, "Death", 36)
+    # 6. Death (38f one-shot: knees buckle first -> heavy side-forward collapse -> arm/head settle)
+    act_death = begin_action(rig, "Death", 38)
     death_keys = [
-        (1, (0.0, 0.0, -0.04), 8.0, 12.0, 14.0, 20.0, -24.0),
-        (10, (0.0, 0.06, -0.26), 18.0, 24.0, 48.0, 32.0, -14.0),
-        (22, (0.04, 0.14, -0.62), 54.0, 18.0, 68.0, 42.0, -4.0),
-        (36, (0.06, 0.22, -0.86), 86.0, 6.0, 18.0, 26.0, 6.0),
+        (1,  (0.00, 0.00, -0.05),  8.0,  0.0,  0.0, 12.0, 16.0, 22.0, -24.0, -12.0),
+        (7,  (0.01, 0.03, -0.18), 14.0,  3.0,  2.0, 22.0, 44.0, 28.0, -18.0, -18.0),
+        (13, (0.02, 0.06, -0.36), 26.0,  6.0,  5.0, 26.0, 68.0, 36.0, -12.0, -10.0),  # Knees drop
+        (20, (0.04, 0.12, -0.60), 54.0, 10.0,  8.0, 18.0, 56.0, 46.0,  -4.0,   4.0),
+        (28, (0.06, 0.19, -0.84), 84.0, 12.0, 10.0,  8.0, 26.0, 34.0,   8.0,  14.0),  # Ground impact
+        (33, (0.07, 0.21, -0.82), 82.0, 12.0, 10.0, 10.0, 22.0, 30.0,  10.0,  10.0),  # Slight recoil bounce
+        (38, (0.07, 0.22, -0.86), 87.0, 12.0, 10.0,  5.0, 16.0, 26.0,  12.0,  12.0),  # Rest
     ]
-    for f, hloc, hip_x, sp_x, knee_x, arm_x, arm_z in death_keys:
+    for f, hloc, hip_x, hip_y, hip_z, sp_x, knee_x, arm_x, arm_z, head_x in death_keys:
         key_pose_deg(
             rig,
             f,
             {
-                "mixamorig:Hips": (hip_x, 8.0 if f >= 22 else 0.0, 6.0 if f >= 22 else 0.0),
+                "mixamorig:Hips": (hip_x, hip_y, hip_z),
                 "mixamorig:Spine": (sp_x, 0.0, 4.0),
-                "mixamorig:Spine1": (sp_x * 0.7, 0.0, 0.0),
-                "mixamorig:Head": (-14.0 if f < 22 else 8.0, 18.0 if f >= 22 else 0.0, 12.0),
+                "mixamorig:Spine1": (sp_x * 0.7, 0.0, 2.0),
+                "mixamorig:Head": (head_x, 18.0 if f >= 20 else 4.0, 14.0),
                 "mixamorig:LeftArm": (arm_x, 12.0, arm_z),
-                "mixamorig:RightArm": (arm_x * 0.85, -14.0, -arm_z),
-                "mixamorig:LeftForeArm": (-24.0, 0.0, 0.0),
-                "mixamorig:RightForeArm": (-18.0, 0.0, 0.0),
+                "mixamorig:RightArm": (arm_x * 0.80, -14.0, -arm_z),
+                "mixamorig:LeftForeArm": (-22.0, 0.0, 0.0),
+                "mixamorig:RightForeArm": (-16.0, 0.0, 0.0),
                 "mixamorig:LeftUpLeg": (-knee_x * 0.45, 0.0, 8.0),
                 "mixamorig:LeftLeg": (knee_x, 0.0, 0.0),
                 "mixamorig:RightUpLeg": (-knee_x * 0.35, 0.0, -8.0),
@@ -770,126 +983,272 @@ def build_walker_animations(rig):
 
 
 def build_runner_animations(rig):
-    """Authors 4 distinct Blender-5.0 Slotted Actions for Char_Zombie_Runner (total 10 zombie animations)."""
-    # 7. Idle_Twitch (60f loop: deep aggressive predator crouch with sharp nervous twitches)
-    act_idle = begin_action(rig, "Idle_Twitch", 60)
-    twitch_frames = [
-        (1, 0.0, 0.0, 0.0),
-        (12, 2.0, -8.0, -5.0),
-        (18, -3.0, 14.0, 9.0),
-        (24, 1.0, -4.0, -2.0),
-        (40, 2.5, 6.0, 4.0),
-        (46, -2.0, -15.0, -10.0),
-        (52, 1.0, 4.0, 2.0),
-        (61, 0.0, 0.0, 0.0),
+    """Authors 6 biomechanical Blender-5.0 Slotted Actions for Char_Zombie_Runner (incl. Walk_Stalk & Hit_React)."""
+    # 1. Idle_Twitch (64f loop: tense coiled predator stance — natural athletic knee bend + sharp erratic twitches)
+    act_idle = begin_action(rig, "Idle_Twitch", 64)
+    twitch_keys = [
+        (1,  0.0,   0.0,   0.0,  0.00),
+        (8,  1.2,  -4.0,  -2.0,  0.012),
+        (14, 2.0,  -9.0,  -6.0,  0.018),
+        (18, -2.5, 16.0,  11.0,  0.005),  # Sharp twitch right
+        (23, 0.8,  -3.0,  -2.0, -0.010),
+        (32, 1.8,   4.0,   3.0, -0.016),
+        (41, 2.2,   7.0,   5.0, -0.012),
+        (45, -2.2, -17.0, -11.0, 0.004),  # Sharp twitch left
+        (50, 0.6,   5.0,   3.0,  0.014),
+        (58, 1.0,  -2.0,  -1.0,  0.006),
+        (65, 0.0,   0.0,   0.0,  0.00),
     ]
-    for f, breath, head_y, head_z in twitch_frames:
+    for f, breath, head_y, head_z, shift_x in twitch_keys:
         key_pose_deg(
             rig,
             f,
             {
-                "mixamorig:Hips": (18.0, 0.0, 0.0),
-                "mixamorig:Spine": (18.0 + breath, 0.0, 0.0),
-                "mixamorig:Spine1": (16.0, 0.0, 0.0),
-                "mixamorig:Spine2": (10.0, 0.0, 0.0),
-                "mixamorig:Neck": (-22.0, head_y * 0.4, head_z * 0.4),
-                "mixamorig:Head": (-26.0, head_y, head_z),
-                "mixamorig:LeftArm": (34.0, 14.0, -12.0),
-                "mixamorig:RightArm": (34.0, -14.0, 12.0),
-                "mixamorig:LeftForeArm": (-48.0, 0.0, -10.0),
-                "mixamorig:RightForeArm": (-48.0, 0.0, 10.0),
-                "mixamorig:LeftUpLeg": (-26.0, 4.0, 1.5),
-                "mixamorig:LeftLeg": (44.0, 0.0, 0.0),
-                "mixamorig:LeftFoot": (-18.0, 0.0, -1.5),
-                "mixamorig:RightUpLeg": (-26.0, -4.0, -1.5),
-                "mixamorig:RightLeg": (44.0, 0.0, 0.0),
-                "mixamorig:RightFoot": (-18.0, 0.0, 1.5),
+                "mixamorig:Hips": (12.0, shift_x * 160.0, -shift_x * 120.0),
+                "mixamorig:Spine": (14.0 + breath, -shift_x * 110.0, shift_x * 80.0),
+                "mixamorig:Spine1": (13.0, 0.0, 0.0),
+                "mixamorig:Spine2": (9.0, head_y * 0.25, head_z * 0.25),
+                "mixamorig:Neck": (-16.0, head_y * 0.45, head_z * 0.45),
+                "mixamorig:Head": (-20.0, head_y, head_z),
+                "mixamorig:LeftShoulder": (6.0, 0.0, -5.0 + head_z * 0.3),
+                "mixamorig:RightShoulder": (6.0, 0.0, 5.0 + head_z * 0.3),
+                "mixamorig:LeftArm": (28.0, 12.0, -16.0),
+                "mixamorig:RightArm": (28.0, -12.0, 16.0),
+                "mixamorig:LeftForeArm": (-44.0, 0.0, -8.0),
+                "mixamorig:RightForeArm": (-44.0, 0.0, 8.0),
+                "mixamorig:LeftUpLeg": (-18.0, 3.0, 2.5),
+                "mixamorig:LeftLeg": (32.0, 0.0, 0.0),
+                "mixamorig:LeftFoot": (-14.0, 0.0, -2.5),
+                "mixamorig:LeftToeBase": (0.0, 0.0, 0.0),
+                "mixamorig:RightUpLeg": (-18.0, -3.0, -2.5),
+                "mixamorig:RightLeg": (32.0, 0.0, 0.0),
+                "mixamorig:RightFoot": (-14.0, 0.0, 2.5),
+                "mixamorig:RightToeBase": (0.0, 0.0, 0.0),
             },
-            hips_loc=(0.0, 0.0, -0.17 + breath * 0.004),
+            hips_loc=(shift_x, 0.0, -0.095 + breath * 0.004),
         )
-        key_fingers(rig, f, curl_deg=42.0, claw=True)
+        key_fingers(rig, f, curl_deg=40.0, claw=True)
     finalize_slotted_action(act_idle)
 
-    # 8. Sprint_Aggressive (22f loop: explosive low-slung sprint, wide reaching claws)
-    act_sprint = begin_action(rig, "Sprint_Aggressive", 22)
-    for idx, f in enumerate((1, 4, 7, 10, 13, 16, 19, 23)):
-        ph = ((f - 1) / 22.0) * 2.0 * math.pi
-        s = math.sin(ph)
-        c = math.cos(ph)
+    # 2. NEW: Walk_Stalk (36f loop, ~1.90 m/s: coiled predatory prowling walk for Patrol & Investigate)
+    act_stalk = begin_action(rig, "Walk_Stalk", 36)
+    for step in range(19):
+        u = step / 18.0
+        f = 1 + int(round(u * 36))
+        u_r = (u + 0.50) % 1.0
+
+        l_hip, l_knee, l_foot, l_toe = _sample_leg_gait(
+            u,
+            hip_contact=-32.0, hip_down=-22.0, hip_mid=0.0, hip_push=18.0, hip_swing_high=-35.0,
+            knee_contact=16.0, knee_down=32.0, knee_mid=22.0, knee_push=28.0, knee_swing_peak=64.0,
+            foot_contact=-10.0, foot_push=22.0, foot_swing=8.0, toe_push=-26.0,
+        )
+        r_hip, r_knee, r_foot, r_toe = _sample_leg_gait(
+            u_r,
+            hip_contact=-32.0, hip_down=-22.0, hip_mid=0.0, hip_push=18.0, hip_swing_high=-35.0,
+            knee_contact=16.0, knee_down=32.0, knee_mid=22.0, knee_push=28.0, knee_swing_peak=64.0,
+            foot_contact=-10.0, foot_push=22.0, foot_swing=8.0, toe_push=-26.0,
+        )
+
+        hips_z = _eval_periodic_curve(
+            u,
+            [(0.0, -0.092), (0.14, -0.118), (0.32, -0.074), (0.50, -0.092), (0.64, -0.118), (0.82, -0.074)],
+        )
+        hips_x = _eval_periodic_curve(u, [(0.0, 0.008), (0.24, 0.028), (0.50, -0.008), (0.74, -0.028)])
+        pelvis_yaw = math.sin(u * 2.0 * math.pi) * 11.0
+        pelvis_roll = math.sin(u * 2.0 * math.pi - 0.3) * 4.5
+        arm_ph = math.sin((u - 0.07) * 2.0 * math.pi)
+        head_bob = math.cos((u - 0.10) * 4.0 * math.pi)
+
         key_pose_deg(
             rig,
             f,
             {
-                "mixamorig:Hips": (22.0, s * 14.0, s * 5.0),
-                "mixamorig:Spine": (20.0, -s * 12.0, -s * 5.0),
-                "mixamorig:Spine1": (16.0, -s * 8.0, 0.0),
-                "mixamorig:Spine2": (10.0, -s * 8.0, 0.0),
-                "mixamorig:Neck": (-26.0, s * 6.0, 0.0),
-                "mixamorig:Head": (-28.0 + c * 5.0, -s * 4.0, 0.0),
-                "mixamorig:LeftArm": (42.0 - s * 42.0, 16.0, -10.0),
-                "mixamorig:RightArm": (42.0 + s * 42.0, -16.0, 10.0),
-                "mixamorig:LeftForeArm": (-52.0 - s * 18.0, 0.0, -6.0),
-                "mixamorig:RightForeArm": (-52.0 + s * 18.0, 0.0, 6.0),
-                "mixamorig:LeftUpLeg": (-22.0 + s * 46.0, 0.0, 2.0),
-                "mixamorig:LeftLeg": (32.0 + max(0.0, -s) * 56.0, 0.0, 0.0),
-                "mixamorig:LeftFoot": (-14.0 - s * 16.0, 0.0, -2.0),
-                "mixamorig:RightUpLeg": (-22.0 - s * 46.0, 0.0, -2.0),
-                "mixamorig:RightLeg": (32.0 + max(0.0, s) * 56.0, 0.0, 0.0),
-                "mixamorig:RightFoot": (-14.0 + s * 16.0, 0.0, 2.0),
+                "mixamorig:Hips": (14.0, pelvis_yaw, pelvis_roll),
+                "mixamorig:Spine": (15.5, -pelvis_yaw * 0.65, -pelvis_roll * 0.60),
+                "mixamorig:Spine1": (14.0, -pelvis_yaw * 0.50, 0.0),
+                "mixamorig:Spine2": (9.5, -pelvis_yaw * 0.40, 0.0),
+                "mixamorig:Neck": (-18.0 + head_bob * 2.0, pelvis_yaw * 0.25, 0.0),
+                "mixamorig:Head": (-22.0 + head_bob * 2.5, -pelvis_yaw * 0.20, 0.0),
+                "mixamorig:LeftShoulder": (8.0 - arm_ph * 4.0, 0.0, -5.0),
+                "mixamorig:RightShoulder": (8.0 + arm_ph * 4.0, 0.0, 5.0),
+                "mixamorig:LeftArm": (32.0 - arm_ph * 22.0, 14.0, -15.0),
+                "mixamorig:RightArm": (32.0 + arm_ph * 22.0, -14.0, 15.0),
+                "mixamorig:LeftForeArm": (-48.0 - arm_ph * 12.0, 0.0, -8.0),
+                "mixamorig:RightForeArm": (-48.0 + arm_ph * 12.0, 0.0, 8.0),
+                "mixamorig:LeftHand": (8.0, 0.0, -6.0),
+                "mixamorig:RightHand": (8.0, 0.0, 6.0),
+                "mixamorig:LeftUpLeg": (l_hip, 2.0, 2.5),
+                "mixamorig:LeftLeg": (l_knee, 0.0, 0.0),
+                "mixamorig:LeftFoot": (l_foot, 0.0, -2.5),
+                "mixamorig:LeftToeBase": (l_toe, 0.0, 0.0),
+                "mixamorig:RightUpLeg": (r_hip, -2.0, -2.5),
+                "mixamorig:RightLeg": (r_knee, 0.0, 0.0),
+                "mixamorig:RightFoot": (r_foot, 0.0, 2.5),
+                "mixamorig:RightToeBase": (r_toe, 0.0, 0.0),
             },
-            hips_loc=(0.0, 0.0, -0.19 - abs(s) * 0.045),
+            hips_loc=(hips_x, -0.02, hips_z),
+        )
+        key_fingers(rig, f, curl_deg=42.0, claw=True)
+    finalize_slotted_action(act_stalk)
+
+    # 3. Sprint_Aggressive (24f loop, ~5.10 m/s: explosive full-extension predator sprint with toe-off & high knee drive)
+    act_sprint = begin_action(rig, "Sprint_Aggressive", 24)
+    for step in range(17):
+        u = step / 16.0
+        f = 1 + int(round(u * 24))
+        u_r = (u + 0.50) % 1.0
+
+        l_hip, l_knee, l_foot, l_toe = _sample_leg_gait(
+            u,
+            hip_contact=-42.0, hip_down=-26.0, hip_mid=4.0, hip_push=28.0, hip_swing_high=-50.0,
+            knee_contact=16.0, knee_down=36.0, knee_mid=20.0, knee_push=24.0, knee_swing_peak=88.0,
+            foot_contact=-14.0, foot_push=30.0, foot_swing=12.0, toe_push=-34.0,
+        )
+        r_hip, r_knee, r_foot, r_toe = _sample_leg_gait(
+            u_r,
+            hip_contact=-42.0, hip_down=-26.0, hip_mid=4.0, hip_push=28.0, hip_swing_high=-50.0,
+            knee_contact=16.0, knee_down=36.0, knee_mid=20.0, knee_push=24.0, knee_swing_peak=88.0,
+            foot_contact=-14.0, foot_push=30.0, foot_swing=12.0, toe_push=-34.0,
+        )
+
+        # True flight/push-off vertical arc: lowest at loading (0.12/0.62), highest in flight after toe-off (0.40/0.90)
+        hips_z = _eval_periodic_curve(
+            u,
+            [(0.00, -0.095), (0.13, -0.145), (0.36, -0.035), (0.50, -0.095), (0.63, -0.145), (0.86, -0.035)],
+        )
+        hips_x = math.sin(u * 2.0 * math.pi) * 0.022
+        pelvis_yaw = math.sin(u * 2.0 * math.pi) * 16.0
+        pelvis_roll = math.sin(u * 2.0 * math.pi - 0.25) * 6.5
+        arm_ph = math.sin((u - 0.06) * 2.0 * math.pi)
+        head_bob = math.cos((u - 0.09) * 4.0 * math.pi)
+
+        key_pose_deg(
+            rig,
+            f,
+            {
+                "mixamorig:Hips": (18.0, pelvis_yaw, pelvis_roll),
+                "mixamorig:Spine": (18.0, -pelvis_yaw * 0.75, -pelvis_roll * 0.65),
+                "mixamorig:Spine1": (15.0, -pelvis_yaw * 0.60, 0.0),
+                "mixamorig:Spine2": (10.0, -pelvis_yaw * 0.50, 0.0),
+                "mixamorig:Neck": (-22.0 + head_bob * 3.0, pelvis_yaw * 0.30, 0.0),
+                "mixamorig:Head": (-26.0 + head_bob * 4.0, -pelvis_yaw * 0.20, 0.0),
+                "mixamorig:LeftShoulder": (12.0 - arm_ph * 8.0, 0.0, -4.0),
+                "mixamorig:RightShoulder": (12.0 + arm_ph * 8.0, 0.0, 4.0),
+                "mixamorig:LeftArm": (38.0 - arm_ph * 48.0, 14.0, -10.0),
+                "mixamorig:RightArm": (38.0 + arm_ph * 48.0, -14.0, 10.0),
+                "mixamorig:LeftForeArm": (-62.0 - arm_ph * 22.0, 0.0, -6.0),
+                "mixamorig:RightForeArm": (-62.0 + arm_ph * 22.0, 0.0, 6.0),
+                "mixamorig:LeftHand": (6.0, 0.0, -6.0),
+                "mixamorig:RightHand": (6.0, 0.0, 6.0),
+                "mixamorig:LeftUpLeg": (l_hip, 0.0, 2.0),
+                "mixamorig:LeftLeg": (l_knee, 0.0, 0.0),
+                "mixamorig:LeftFoot": (l_foot, 0.0, -2.0),
+                "mixamorig:LeftToeBase": (l_toe, 0.0, 0.0),
+                "mixamorig:RightUpLeg": (r_hip, 0.0, -2.0),
+                "mixamorig:RightLeg": (r_knee, 0.0, 0.0),
+                "mixamorig:RightFoot": (r_foot, 0.0, 2.0),
+                "mixamorig:RightToeBase": (r_toe, 0.0, 0.0),
+            },
+            hips_loc=(hips_x, -0.04, hips_z),
         )
         key_fingers(rig, f, curl_deg=44.0, claw=True)
     finalize_slotted_action(act_sprint)
 
-    # 9. Attack_Slash (24f one-shot: fast ferocious dual-claw lunge slash)
+    # 4. Attack_Slash (24f one-shot: explosive running cross-slash with strong torso torque)
     act_slash = begin_action(rig, "Attack_Slash", 24)
     slash_keys = [
-        (1, 0.0, 34.0, 34.0, -45.0, -0.17),
-        (6, -18.0, 65.0, 18.0, -68.0, -0.20),
-        (13, 24.0, 22.0, 84.0, -14.0, -0.14),
-        (18, 12.0, 56.0, 44.0, -32.0, -0.16),
-        (24, 0.0, 34.0, 34.0, -45.0, -0.17),
+        (1,   0.0, 34.0, 34.0, -46.0, -0.11,  0.00),
+        (5, -24.0, 62.0, 14.0, -72.0, -0.14,  0.03),   # Coiled windup
+        (9,  -8.0, 44.0, 58.0, -42.0, -0.12, -0.04),
+        (12, 28.0, 18.0, 88.0, -12.0, -0.09, -0.11),   # Explosive right claw slash
+        (16, 16.0, 68.0, 46.0, -26.0, -0.11, -0.08),   # Left follow-up tear
+        (20,  6.0, 44.0, 38.0, -40.0, -0.11, -0.03),
+        (24,  0.0, 34.0, 34.0, -46.0, -0.11,  0.00),
     ]
-    for f, twist, l_arm, r_arm, fa, hz in slash_keys:
+    for f, twist, l_arm, r_arm, fa, hz, hy in slash_keys:
         key_pose_deg(
             rig,
             f,
             {
-                "mixamorig:Hips": (18.0, twist * 0.5, 0.0),
-                "mixamorig:Spine": (18.0, twist, 0.0),
-                "mixamorig:Spine1": (16.0, twist * 0.8, 0.0),
-                "mixamorig:Head": (-26.0, -twist * 0.7, 0.0),
+                "mixamorig:Hips": (14.0, twist * 0.5, 0.0),
+                "mixamorig:Spine": (16.0, twist * 0.9, 0.0),
+                "mixamorig:Spine1": (14.0, twist * 0.8, 0.0),
+                "mixamorig:Spine2": (10.0, twist * 0.6, 0.0),
+                "mixamorig:Neck": (-18.0, -twist * 0.5, 0.0),
+                "mixamorig:Head": (-22.0, -twist * 0.7, 0.0),
                 "mixamorig:LeftArm": (l_arm, 18.0, -12.0),
                 "mixamorig:RightArm": (r_arm, -18.0, 12.0),
                 "mixamorig:LeftForeArm": (fa, 0.0, -8.0),
                 "mixamorig:RightForeArm": (fa, 0.0, 8.0),
-                "mixamorig:LeftUpLeg": (-26.0, 0.0, 2.0),
-                "mixamorig:LeftLeg": (44.0, 0.0, 0.0),
-                "mixamorig:RightUpLeg": (-26.0, 0.0, -2.0),
-                "mixamorig:RightLeg": (44.0, 0.0, 0.0),
+                "mixamorig:LeftUpLeg": (-22.0, 0.0, 2.0),
+                "mixamorig:LeftLeg": (38.0, 0.0, 0.0),
+                "mixamorig:LeftFoot": (-16.0, 0.0, -2.0),
+                "mixamorig:RightUpLeg": (-20.0, 0.0, -2.0),
+                "mixamorig:RightLeg": (36.0, 0.0, 0.0),
+                "mixamorig:RightFoot": (-16.0, 0.0, 2.0),
             },
-            hips_loc=(0.0, -0.10 if f == 13 else 0.0, hz),
+            hips_loc=(0.0, hy, hz),
         )
         key_fingers(rig, f, curl_deg=48.0, claw=True)
     finalize_slotted_action(act_slash)
 
-    # 10. Death (30f one-shot: violent forward skid collapse)
-    act_death = begin_action(rig, "Death", 30)
-    for f, hloc, hx, spx, kx in (
-        (1, (0.0, 0.0, -0.16), 20.0, 18.0, 42.0),
-        (10, (0.0, -0.12, -0.44), 56.0, 22.0, 62.0),
-        (20, (-0.06, -0.24, -0.76), 82.0, 10.0, 28.0),
-        (30, (-0.08, -0.30, -0.88), 90.0, 4.0, 12.0),
+    # 5. NEW: Hit_React (16f one-shot: snappy upper-torso & head flinch without killing sprint feel)
+    act_hit = begin_action(rig, "Hit_React", 16)
+    r_hit_keys = [
+        (1,  0.00, 0.00, 0.00),
+        (3,  1.00, 0.60, 0.90),
+        (6,  0.75, 1.00, 1.00),
+        (10, 0.35, 0.45, 0.40),
+        (13, 0.12, 0.15, 0.12),
+        (16, 0.00, 0.00, 0.00),
+    ]
+    for f, tk, hk, ak in r_hit_keys:
+        key_pose_deg(
+            rig,
+            f,
+            {
+                "mixamorig:Hips": (12.0 - 6.0 * tk, 8.0 * tk, -4.0 * tk),
+                "mixamorig:Spine": (14.0 - 18.0 * tk, 12.0 * tk, -5.0 * tk),
+                "mixamorig:Spine1": (12.0 - 16.0 * tk, 9.0 * tk, 0.0),
+                "mixamorig:Spine2": (8.0 - 12.0 * tk, 6.0 * tk, 0.0),
+                "mixamorig:Neck": (-16.0 - 14.0 * hk, -10.0 * hk, -6.0 * hk),
+                "mixamorig:Head": (-20.0 - 24.0 * hk, -16.0 * hk, -10.0 * hk),
+                "mixamorig:LeftShoulder": (6.0 - 12.0 * ak, 0.0, -6.0 + 10.0 * ak),
+                "mixamorig:RightShoulder": (6.0 - 10.0 * ak, 0.0, 6.0 - 10.0 * ak),
+                "mixamorig:LeftArm": (28.0 - 26.0 * ak, 10.0, -16.0 + 14.0 * ak),
+                "mixamorig:RightArm": (28.0 - 20.0 * ak, -10.0, 16.0 - 12.0 * ak),
+                "mixamorig:LeftForeArm": (-44.0 + 14.0 * ak, 0.0, -6.0),
+                "mixamorig:RightForeArm": (-44.0 + 14.0 * ak, 0.0, 6.0),
+                "mixamorig:LeftUpLeg": (-18.0, 0.0, 2.5),
+                "mixamorig:LeftLeg": (32.0, 0.0, 0.0),
+                "mixamorig:LeftFoot": (-14.0, 0.0, -2.5),
+                "mixamorig:RightUpLeg": (-18.0, 0.0, -2.5),
+                "mixamorig:RightLeg": (32.0, 0.0, 0.0),
+                "mixamorig:RightFoot": (-14.0, 0.0, 2.5),
+            },
+            hips_loc=(0.0, 0.05 * tk, -0.095),
+        )
+    finalize_slotted_action(act_hit)
+
+    # 6. Death (32f one-shot: forward momentum stumble -> violent skid collapse -> settle)
+    act_death = begin_action(rig, "Death", 32)
+    for f, hloc, hx, spx, kx, arm_l, head_x in (
+        (1,  (0.00,  0.00, -0.11), 18.0, 16.0, 36.0, 30.0, -20.0),
+        (6,  (0.00, -0.08, -0.22), 34.0, 24.0, 54.0, 44.0, -14.0),
+        (12, (-0.02, -0.18, -0.46), 58.0, 20.0, 62.0, 56.0,  -4.0),
+        (19, (-0.05, -0.26, -0.74), 80.0, 12.0, 34.0, 52.0,  10.0),
+        (26, (-0.08, -0.32, -0.87), 90.0,  5.0, 14.0, 46.0,  14.0),
+        (32, (-0.08, -0.33, -0.88), 90.0,  4.0, 12.0, 44.0,  12.0),
     ):
         key_pose_deg(
             rig,
             f,
             {
-                "mixamorig:Hips": (hx, -10.0 if f >= 20 else 0.0, -8.0 if f >= 20 else 0.0),
+                "mixamorig:Hips": (hx, -10.0 if f >= 19 else 0.0, -8.0 if f >= 19 else 0.0),
                 "mixamorig:Spine": (spx, 0.0, 0.0),
-                "mixamorig:Head": (-14.0 if f < 20 else 12.0, -16.0 if f >= 20 else 0.0, 0.0),
-                "mixamorig:LeftArm": (48.0 if f >= 20 else 28.0, 20.0, -8.0),
+                "mixamorig:Head": (head_x, -16.0 if f >= 19 else 0.0, 0.0),
+                "mixamorig:LeftArm": (arm_l, 20.0, -8.0),
                 "mixamorig:RightArm": (32.0, -20.0, 18.0),
                 "mixamorig:LeftForeArm": (-20.0, 0.0, 0.0),
                 "mixamorig:RightForeArm": (-28.0, 0.0, 0.0),
@@ -901,7 +1260,7 @@ def build_runner_animations(rig):
             hips_loc=hloc,
         )
     finalize_slotted_action(act_death)
-    return [act_idle, act_sprint, act_slash, act_death]
+    return [act_idle, act_stalk, act_sprint, act_slash, act_hit, act_death]
 
 
 # ---------------------------------------------------------------------------
