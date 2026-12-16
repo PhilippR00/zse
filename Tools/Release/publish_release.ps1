@@ -166,7 +166,7 @@ if (-not $SkipLauncherBuild) {
 
     Write-Host "[ZSE Release] Publishing ZSE Launcher (self-contained=$selfContainedArg)..."
     & dotnet publish $LauncherProject -c Release -r win-x64 --self-contained $selfContainedArg `
-        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
         -p:Version=$Version -o $launcherPublishDir
     if ($LASTEXITCODE -ne 0) {
         throw "dotnet publish for ZSE.Launcher failed with exit code $LASTEXITCODE."
