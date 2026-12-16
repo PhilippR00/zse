@@ -73,6 +73,7 @@ SHARED TYPOGRAPHY, PANELS, BUTTONS & PILLS =====================================
     margin-bottom: 12px;
     border-bottom-width: 1px;
     border-bottom-color: var(--zse-hairline);
+    flex-shrink: 0;
 }
 
 .compact-header {
@@ -82,6 +83,9 @@ SHARED TYPOGRAPHY, PANELS, BUTTONS & PILLS =====================================
 
 .panel-title-stack {
     flex-direction: column;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 8px;
 }
 
 .panel-eyebrow {
@@ -116,6 +120,7 @@ SHARED TYPOGRAPHY, PANELS, BUTTONS & PILLS =====================================
 .header-pill-group {
     flex-direction: row;
     align-items: center;
+    flex-shrink: 0;
 }
 
 .micro-pill {
@@ -132,6 +137,8 @@ SHARED TYPOGRAPHY, PANELS, BUTTONS & PILLS =====================================
     font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 0.9px;
+    flex-shrink: 0;
+    -unity-text-align: middle-center;
 }
 
 .micro-pill-amber {
@@ -161,6 +168,8 @@ SHARED TYPOGRAPHY, PANELS, BUTTONS & PILLS =====================================
     font-size: 10px;
     -unity-font-style: bold;
     letter-spacing: 1px;
+    flex-shrink: 0;
+    -unity-text-align: middle-center;
 }
 
 .status-pill-last {
@@ -429,7 +438,8 @@ MAIN MENU / PROFILE SELECTOR (Floating Left over 3D Bunker Diorama) ============
 
 .profile-list-scroll {
     flex-grow: 1;
-    min-height: 180px;
+    flex-basis: 0;
+    min-height: 0;
     margin-bottom: 14px;
 }
 
@@ -1593,6 +1603,7 @@ TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ====
 /* Stash Scroll & Item Cards */
 .stash-scroll {
     flex-grow: 1;
+    flex-basis: 0;
     min-height: 0;
     margin-bottom: 10px;
 }
@@ -3057,7 +3068,8 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
 .trade-workspace-row {
     flex-direction: row;
     flex-grow: 1;
-    min-height: 220px;
+    flex-basis: 0;
+    min-height: 0;
 }
 
 .trade-col-buy {
@@ -3069,6 +3081,7 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
     border-radius: var(--zse-radius-sm);
     padding: 10px 12px;
     flex-direction: column;
+    min-height: 0;
 }
 
 .trade-col-sell {
@@ -3080,6 +3093,7 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
     border-radius: var(--zse-radius-sm);
     padding: 10px 12px;
     flex-direction: column;
+    min-height: 0;
 }
 
 .trade-col-header {
@@ -3095,6 +3109,8 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
 
 .trade-scroll {
     flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
 }
 
 .trade-list {
@@ -3513,7 +3529,8 @@ MILESTONE 3.5: HUB ECONOMY II (INTERACTIVE NPC CREW & CHARACTER SKILLTREE) =====
 
 .char-bonuses-scroll {
     flex-grow: 1;
-    min-height: 80px;
+    flex-basis: 0;
+    min-height: 0;
     margin-bottom: 8px;
 }
 
@@ -3807,6 +3824,8 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
 .loadout-right-scroll {
     flex-grow: 1;
     flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
     margin-bottom: 6px;
 }
 
@@ -4532,6 +4551,7 @@ HUB-BUNKER 2.0 — 3D-STAGE-FIRST SPATIAL OVERHAUL STYLES
     flex-direction: column;
     padding: 10px 14px;
     background-color: rgba(15, 22, 29, 0.87);
+    min-height: 0;
 }
 
 .traders-right-drawer .trader-card-btn {
@@ -4562,6 +4582,7 @@ HUB-BUNKER 2.0 — 3D-STAGE-FIRST SPATIAL OVERHAUL STYLES
     flex-direction: column;
     padding: 10px 14px;
     background-color: rgba(15, 22, 29, 0.87);
+    min-height: 0;
 }
 
 .crafting-right-stage {
@@ -4641,6 +4662,8 @@ HUB-BUNKER 2.0 — 3D-STAGE-FIRST SPATIAL OVERHAUL STYLES
 
 .char-dossier-dock .char-bonuses-scroll {
     height: 76px;
+    flex-basis: 76px;
+    flex-grow: 0;
     min-height: 60px;
 }
 

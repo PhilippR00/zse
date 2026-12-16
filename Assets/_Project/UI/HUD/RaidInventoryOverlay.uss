@@ -34,7 +34,7 @@
 }
 
 .inv-modal {
-    width: 1080px;
+    width: 1120px;
     max-width: 100%;
     background-color: var(--inv-modal-bg);
     border-top-width: 3px;
@@ -198,17 +198,21 @@
 
 .inv-col-backpack {
     width: 396px;
+    flex-shrink: 0;
     margin-right: 14px;
 }
 
 .inv-col-middle {
-    width: 288px;
+    width: 320px;
+    flex-shrink: 0;
     margin-right: 14px;
     flex-direction: column;
 }
 
 .inv-col-inspector {
     flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
 }
 
 .inv-panel-header {
@@ -216,13 +220,22 @@
     justify-content: space-between;
     align-items: flex-start;
     margin-bottom: 10px;
+    flex-shrink: 0;
+}
+
+.inv-panel-header-left {
+    flex-direction: column;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 8px;
 }
 
 .inv-panel-eyebrow {
     color: var(--inv-text-secondary);
     font-size: 10px;
     -unity-font-style: bold;
-    letter-spacing: 1px;
+    letter-spacing: 0.8px;
+    white-space: normal;
 }
 
 .inv-eyebrow-secure {
@@ -234,6 +247,7 @@
     font-size: 15px;
     -unity-font-style: bold;
     margin-top: 2px;
+    white-space: normal;
 }
 
 .inv-meta-badge {
@@ -249,6 +263,8 @@
     border-top-right-radius: 3px;
     border-bottom-left-radius: 3px;
     border-bottom-right-radius: 3px;
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 
 .inv-meta-secure {
@@ -485,12 +501,18 @@
     color: var(--inv-text-secondary);
     font-size: 11px;
     -unity-font-style: bold;
+    flex-shrink: 0;
+    margin-right: 8px;
 }
 
 .inv-stat-value {
     color: var(--inv-text-primary);
     font-size: 12px;
     -unity-font-style: bold;
+    flex-shrink: 1;
+    min-width: 0;
+    -unity-text-align: middle-right;
+    white-space: normal;
 }
 
 .inv-val-ok {
@@ -538,6 +560,8 @@
 .inv-inspect-heading {
     flex-direction: column;
     flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
 }
 
 .inv-inspect-name {
@@ -561,6 +585,8 @@
 
 .inv-metric-box {
     flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
     background-color: rgba(16, 22, 29, 0.86);
     padding-left: 8px;
     padding-right: 8px;

@@ -23,7 +23,7 @@
                 <!-- COLUMN 1: BACKPACK 6x5 -->
                 <ui:VisualElement name="inv-backpack-panel" class="inv-panel inv-col-backpack">
                     <ui:VisualElement class="inv-panel-header">
-                        <ui:VisualElement>
+                        <ui:VisualElement class="inv-panel-header-left">
                             <ui:Label text="TRAGBAR · VERLUST BEI TOD" class="inv-panel-eyebrow" />
                             <ui:Label text="RUCKSACK (6×5)" class="inv-panel-title" />
                         </ui:VisualElement>
@@ -44,7 +44,7 @@
                     <!-- SECURE CONTAINER -->
                     <ui:VisualElement name="inv-secure-panel" class="inv-panel inv-secure-panel">
                         <ui:VisualElement class="inv-panel-header">
-                            <ui:VisualElement>
+                            <ui:VisualElement class="inv-panel-header-left">
                                 <ui:Label text="GESCHÜTZT · BLEIBT BEI TOD" class="inv-panel-eyebrow inv-eyebrow-secure" />
                                 <ui:Label text="SECURE CONTAINER (2×2)" class="inv-panel-title" />
                             </ui:VisualElement>
