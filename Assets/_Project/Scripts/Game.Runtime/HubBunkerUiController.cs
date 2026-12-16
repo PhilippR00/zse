@@ -333,6 +333,10 @@ namespace ZSE.Game.Runtime
         private Button _coopFriendsRefreshButton;
         private VisualElement _coopFriendsList;
         private VisualElement _coopSlotsRow;
+        private VisualElement _coopLampLabelsLayer;
+        private readonly VisualElement[] _coopLampChips = new VisualElement[4];
+        private readonly Label[] _coopLampNameLabels = new Label[4];
+        private readonly Label[] _coopLampStatusLabels = new Label[4];
         private Label _coopMissionSectorValue;
         private Label _coopMissionTodValue;
         private Button _coopReadyToggleButton;
@@ -590,6 +594,72 @@ namespace ZSE.Game.Runtime
                         pinBtn.style.top = Mathf.Clamp(py, 24f, canvasRect.height - 24f);
                     }
                 }
+            }
+        }
+
+        public void ApplyProjectedCoopLampLabels(Vector2[] lampViewportsTopDown01, CoopLobbyState lobby, bool localInfected)
+        {
+            if (Root == null || _coopLampLabelsLayer == null || lampViewportsTopDown01 == null || lampViewportsTopDown01.Length < 4)
+            {
+                return;
+            }
+
+            Rect rootRect = Root.worldBound;
+            Rect layerRect = _coopLampLabelsLayer.worldBound;
+            if (rootRect.width <= 1f || rootRect.height <= 1f || layerRect.width <= 1f || layerRect.height <= 1f)
+            {
+                return;
+            }
+
+            bool isActive = lobby != null && (lobby.IsHost || lobby.IsClient);
+            ProfileSaveRecord activeProfile = _catalog != null ? _catalog.ActiveProfile : null;
+            string localName = (activeProfile != null && !string.IsNullOrWhiteSpace(activeProfile.DisplayName))
+                ? activeProfile.DisplayName.Trim()
+                : "ÜBERLEBENDER";
+
+            for (int i = 0; i < 4; i++)
+            {
+                VisualElement chip = _coopLampChips[i];
+                if (chip == null) continue;
+
+                CoopLobbyMember member = isActive ? lobby.GetSlot(i) : null;
+                bool occupied = member != null || (!isActive && i == 0);
+                Vector2 vp = lampViewportsTopDown01[i];
+                bool onScreen = vp.x >= 0.02f && vp.x <= 0.98f && vp.y >= 0.02f && vp.y <= 0.98f;
+
+                if (!occupied || !onScreen)
+                {
+                    chip.AddToClassList("hidden");
+                    continue;
+                }
+
+                chip.RemoveFromClassList("hidden");
+                float lx = (vp.x * rootRect.width) - layerRect.xMin;
+                float ly = (vp.y * rootRect.height) - layerRect.yMin;
+                chip.style.left = Mathf.Clamp(lx, 54f, layerRect.width - 54f);
+                chip.style.top = Mathf.Clamp(ly, 38f, layerRect.height - 24f);
+
+                string playerName = member != null
+                    ? (string.IsNullOrWhiteSpace(member.DisplayName) ? $"SPIELER {i + 1}" : member.DisplayName.Trim())
+                    : localName;
+                bool isHost = member != null && member.IsHost;
+                bool isInf = member != null ? member.IsInfectedInHub : localInfected;
+                bool isReady = member != null ? member.IsReady : !localInfected;
+
+                if (_coopLampNameLabels[i] != null)
+                {
+                    _coopLampNameLabels[i].text = playerName.ToUpperInvariant();
+                }
+
+                if (_coopLampStatusLabels[i] != null)
+                {
+                    string prefix = !isActive ? "SOLO" : (isHost ? "HOST" : $"PLATZ {i + 1}");
+                    string state = isInf ? "INFIZIERT" : (isReady ? "BEREIT" : "WARTE");
+                    _coopLampStatusLabels[i].text = $"{prefix} · {state}";
+                }
+
+                chip.EnableInClassList("coop-lamp-chip-red", isInf);
+                chip.EnableInClassList("coop-lamp-chip-amber", !isInf && !isReady);
             }
         }
 
@@ -1206,6 +1276,13 @@ namespace ZSE.Game.Runtime
             _coopFriendsRefreshButton = Root.Q<Button>("coop-friends-refresh-button");
             _coopFriendsList = Root.Q("coop-friends-list");
             _coopSlotsRow = Root.Q("coop-slots-row");
+            _coopLampLabelsLayer = Root.Q("coop-lamp-labels-layer");
+            for (int i = 0; i < 4; i++)
+            {
+                _coopLampChips[i] = Root.Q($"coop-lamp-chip-{i}");
+                _coopLampNameLabels[i] = Root.Q<Label>($"coop-lamp-name-{i}");
+                _coopLampStatusLabels[i] = Root.Q<Label>($"coop-lamp-status-{i}");
+            }
             _coopMissionSectorValue = Root.Q<Label>("coop-mission-sector-value");
             _coopMissionTodValue = Root.Q<Label>("coop-mission-tod-value");
             _coopReadyToggleButton = Root.Q<Button>("coop-ready-toggle-button");

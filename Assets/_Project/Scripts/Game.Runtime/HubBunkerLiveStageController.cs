@@ -333,19 +333,19 @@ namespace ZSE.Game.Runtime
             Material ledMat;
             if (string.Equals(resolved, "trader_tech", StringComparison.Ordinal))
             {
-                _radioNeedleTargetOffset = -0.17f; // 88.4 MHz (left)
+                _radioNeedleTargetOffset = -0.15f; // 88.4 MHz (left inside glass window)
                 _radioTargetColor = new Color(0.95f, 0.68f, 0.18f, 1f); // Workshop Amber
                 ledMat = _matLampAmber;
             }
             else if (string.Equals(resolved, "trader_quartermaster", StringComparison.Ordinal))
             {
-                _radioNeedleTargetOffset = 0.19f; // 164.2 MHz (far right)
+                _radioNeedleTargetOffset = 0.14f; // 164.2 MHz (right inside glass window)
                 _radioTargetColor = new Color(0.88f, 0.30f, 0.22f, 1f); // Command Rust-Red
                 ledMat = _matLampRed;
             }
             else
             {
-                _radioNeedleTargetOffset = 0.04f; // 142.8 MHz (center-right)
+                _radioNeedleTargetOffset = 0.03f; // 142.8 MHz (center-right inside glass window)
                 _radioTargetColor = new Color(0.38f, 0.80f, 0.54f, 1f); // Clinical Moss-Green
                 ledMat = _matLampGreen;
             }
@@ -389,7 +389,8 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            Vector3 hp = cam.WorldToViewportPoint(_homebasePin3D.position + Vector3.up * 0.03f);
+            Vector3 normal = GetMapSurfaceNormal();
+            Vector3 hp = cam.WorldToViewportPoint(_homebasePin3D.position + normal * 0.072f);
             if (hp.z <= 0.1f)
             {
                 return false;
@@ -401,7 +402,7 @@ namespace ZSE.Game.Runtime
                 foreach (KeyValuePair<string, Transform> kvp in _sectorPins3D)
                 {
                     if (kvp.Value == null) continue;
-                    Vector3 vp = cam.WorldToViewportPoint(kvp.Value.position + Vector3.up * 0.04f);
+                    Vector3 vp = cam.WorldToViewportPoint(kvp.Value.position + normal * 0.078f);
                     if (vp.z > 0.1f)
                     {
                         sectorViewports01[kvp.Key] = new Vector2(vp.x, 1f - vp.y);
@@ -410,6 +411,73 @@ namespace ZSE.Game.Runtime
             }
 
             return true;
+        }
+
+        public bool TryGetMapTableCornerViewports(
+            Camera cam,
+            out Vector2 tlTopDown01,
+            out Vector2 trTopDown01,
+            out Vector2 blTopDown01,
+            out Vector2 brTopDown01,
+            out Vector3 surfaceNormal)
+        {
+            tlTopDown01 = trTopDown01 = blTopDown01 = brTopDown01 = Vector2.zero;
+            surfaceNormal = Vector3.up;
+            ResolveHierarchyIfNeeded();
+            if (cam == null || !HasMapTableAnchors)
+            {
+                return false;
+            }
+
+            Vector3 pTL = cam.WorldToViewportPoint(_mapAnchorTL.position);
+            Vector3 pTR = cam.WorldToViewportPoint(_mapAnchorTR.position);
+            Vector3 pBL = cam.WorldToViewportPoint(_mapAnchorBL.position);
+            Vector3 pBR = cam.WorldToViewportPoint(_mapAnchorBR.position);
+            if (pTL.z <= 0.05f || pTR.z <= 0.05f || pBL.z <= 0.05f || pBR.z <= 0.05f)
+            {
+                return false;
+            }
+
+            tlTopDown01 = new Vector2(pTL.x, 1f - pTL.y);
+            trTopDown01 = new Vector2(pTR.x, 1f - pTR.y);
+            blTopDown01 = new Vector2(pBL.x, 1f - pBL.y);
+            brTopDown01 = new Vector2(pBR.x, 1f - pBR.y);
+            surfaceNormal = GetMapSurfaceNormal();
+            return true;
+        }
+
+        public bool TryProjectCoopLampsToViewport(Camera cam, Vector2[] lampViewportsTopDown01)
+        {
+            ResolveHierarchyIfNeeded();
+            if (cam == null || lampViewportsTopDown01 == null || lampViewportsTopDown01.Length < 4)
+            {
+                return false;
+            }
+
+            bool anyVisible = false;
+            for (int i = 0; i < 4; i++)
+            {
+                if (_coopLamps[i] == null)
+                {
+                    lampViewportsTopDown01[i] = new Vector2(-1f, -1f);
+                    continue;
+                }
+
+                // Project slightly above each circular lamp housing so translucent name chips float directly over it (BUG-036)
+                Vector3 worldPos = _coopLamps[i].transform.position + Vector3.up * 0.145f;
+                Vector3 vp = cam.WorldToViewportPoint(worldPos);
+                if (vp.z > 0.1f)
+                {
+                    lampViewportsTopDown01[i] = new Vector2(vp.x, 1f - vp.y);
+                    anyVisible = true;
+                }
+                else
+                {
+                    lampViewportsTopDown01[i] = new Vector2(-1f, -1f);
+                }
+            }
+
+            return anyVisible;
         }
 
         public bool TryGetBunkerStationVisibility(BunkerStationType station, out bool lv1, out bool lv2, out bool lv3)
@@ -686,15 +754,16 @@ namespace ZSE.Game.Runtime
             _benchWeaponInstance.name = $"WorkbenchShowcase_{targetWeaponId}";
             StripNonVisualComponents(_benchWeaponInstance);
 
-            // Present weapon cleanly on the lit rubber gunsmith mat facing the Crafting camera (-X)
+            // BUG-035: Lay weapon realistically FLAT on its side on the vulcanized rubber gunsmith mat,
+            // attach all active mods first, then seat its exact lowest renderer bound flush onto the mat surface (0 float / 0 clip!).
             bool isPistol = string.Equals(targetWeaponId, "gun_pistol_9mm", StringComparison.Ordinal);
             bool isMelee = targetWeaponId.StartsWith("melee_", StringComparison.Ordinal);
-            float scale = isPistol ? 1.55f : (isMelee ? 1.15f : 1.38f);
+            float scale = isPistol ? 1.28f : (isMelee ? 1.05f : 1.16f);
             _benchWeaponInstance.transform.localScale = Vector3.one * scale;
-            _benchWeaponInstance.transform.localPosition = isPistol
-                ? new Vector3(0.0f, 0.06f, 0.02f)
-                : new Vector3(0.0f, 0.11f, 0.0f);
-            _benchWeaponInstance.transform.localRotation = Quaternion.Euler(0f, 0f, 22f);
+            _benchWeaponInstance.transform.localPosition = Vector3.zero;
+            _benchWeaponInstance.transform.localRotation = isMelee
+                ? Quaternion.Euler(90f, 12f, 0f)
+                : Quaternion.Euler(0f, 8f, 90f);
 
             _benchWeaponId = targetWeaponId;
             _benchWeaponMods = targetMods;
@@ -724,6 +793,45 @@ namespace ZSE.Game.Runtime
                     _benchModInstances.Add(modInst);
                 }
             }
+
+            SeatInstanceFlushOnWorkbenchMat(_benchWeaponInstance, _workbenchWeaponAnchor.position);
+        }
+
+        private static void SeatInstanceFlushOnWorkbenchMat(GameObject instance, Vector3 matCenterWorldPos)
+        {
+            if (instance == null)
+            {
+                return;
+            }
+
+            Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(includeInactive: false);
+            bool hasBounds = false;
+            Bounds combined = default;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null || !renderers[i].enabled) continue;
+                if (!hasBounds)
+                {
+                    combined = renderers[i].bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    combined.Encapsulate(renderers[i].bounds);
+                }
+            }
+
+            if (!hasBounds)
+            {
+                return;
+            }
+
+            // Center horizontally over the gunsmith mat anchor and rest lowest point flush on top of mat (+2mm clearance)
+            Vector3 delta = new Vector3(
+                matCenterWorldPos.x - combined.center.x,
+                (matCenterWorldPos.y + 0.002f) - combined.min.y,
+                matCenterWorldPos.z - combined.center.z);
+            instance.transform.position += delta;
         }
 
         private void ClearWorkbenchWeapon()
@@ -908,10 +1016,10 @@ namespace ZSE.Game.Runtime
         private void ApplyRadioNeedleTransform()
         {
             if (_radioNeedle == null || !_radioNeedleBaseRecorded) return;
-            // Slide horizontally along radio desk right-axis (-42° yaw in Unity)
+            // Slide horizontally along viewer-right axis of the radio dial (-42° yaw: viewer-right is local -X -> 80..180 MHz!)
             float rad = -42f * Mathf.Deg2Rad;
-            Vector3 rightAxis = new Vector3(Mathf.Cos(rad), 0f, -Mathf.Sin(rad));
-            _radioNeedle.localPosition = _radioNeedleBaseLocalPos + rightAxis * _radioNeedleCurrentOffset;
+            Vector3 viewerRightAxis = new Vector3(-Mathf.Cos(rad), 0f, Mathf.Sin(rad));
+            _radioNeedle.localPosition = _radioNeedleBaseLocalPos + viewerRightAxis * _radioNeedleCurrentOffset;
         }
 
         private void AnimateMapSelectionHalo()

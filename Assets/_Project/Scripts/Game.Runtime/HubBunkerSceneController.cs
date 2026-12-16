@@ -68,9 +68,9 @@ namespace ZSE.Game.Runtime
             42f);
 
         [SerializeField] private CameraPose _craftingWorkbenchPose = new CameraPose(
-            new Vector3(2.75f, 1.62f, -0.70f),
-            new Vector3(4.82f, 1.06f, -0.18f),
-            38f);
+            new Vector3(2.55f, 1.50f, 0.35f),
+            new Vector3(4.68f, 1.08f, 0.25f),
+            40f);
 
         [SerializeField] private CameraPose _characterPortraitPose = new CameraPose(
             new Vector3(-0.78f, 1.54f, -1.32f),
@@ -78,9 +78,9 @@ namespace ZSE.Game.Runtime
             32f);
 
         [SerializeField] private CameraPose _coopAirlockPose = new CameraPose(
-            new Vector3(-1.65f, 1.82f, -0.45f),
-            new Vector3(-3.35f, 2.18f, 4.45f),
-            46f);
+            new Vector3(-3.12f, 2.52f, 1.44f),
+            new Vector3(-3.35f, 2.84f, 4.35f),
+            42f);
 
         [Header("4 Dynamic Sub-Focus Camera Poses")]
         [SerializeField] private CameraPose _loadoutModFocusPose = new CameraPose(
@@ -89,13 +89,13 @@ namespace ZSE.Game.Runtime
             30f);
 
         [SerializeField] private CameraPose _bunkerWorkbenchFocusPose = new CameraPose(
-            new Vector3(2.15f, 1.72f, -1.35f),
-            new Vector3(4.85f, 1.18f, -0.25f),
+            new Vector3(1.98f, 1.66f, -1.30f),
+            new Vector3(4.68f, 1.14f, -0.25f),
             42f);
 
         [SerializeField] private CameraPose _bunkerMedbayFocusPose = new CameraPose(
-            new Vector3(-2.10f, 1.68f, 0.55f),
-            new Vector3(-4.85f, 1.26f, 2.05f),
+            new Vector3(-1.85f, 1.66f, -0.15f),
+            new Vector3(-4.68f, 1.24f, 1.25f),
             44f);
 
         [SerializeField] private CameraPose _bunkerGarageFocusPose = new CameraPose(
@@ -121,6 +121,7 @@ namespace ZSE.Game.Runtime
         private bool _loadoutModFocusActive;
         private readonly System.Collections.Generic.Dictionary<string, Vector2> _projectedSectorBuffer =
             new System.Collections.Generic.Dictionary<string, Vector2>(8, StringComparer.Ordinal);
+        private readonly Vector2[] _projectedCoopLampBuffer = new Vector2[4];
 
         public HubBunkerUiController UiController => _uiController;
         public HubBunkerLiveStageController LiveStage => _liveStage;
@@ -291,6 +292,7 @@ namespace ZSE.Game.Runtime
             UpdateTargetCameraPose();
             SnapCameraToTargetPose();
             UpdateProjectedMapPins();
+            UpdateProjectedCoopLampLabels();
         }
 
         private void OnDisable()
@@ -360,6 +362,7 @@ namespace ZSE.Game.Runtime
             UpdateSurvivorOrbit(dt);
             UpdateBunkerAmbience();
             UpdateProjectedMapPins();
+            UpdateProjectedCoopLampLabels();
         }
 
         public void SetCameraPresets(
@@ -1139,6 +1142,27 @@ namespace ZSE.Game.Runtime
             if (_liveStage.TryProjectMapMarkersToViewport(_hubCamera, out Vector2 homeVp, _projectedSectorBuffer))
             {
                 _uiController.ApplyProjectedMapMarkers(homeVp, _projectedSectorBuffer);
+            }
+        }
+
+        public void UpdateProjectedCoopLampLabels()
+        {
+            if (_uiController == null || _liveStage == null || _hubCamera == null)
+            {
+                return;
+            }
+
+            if (_uiController.IsMainMenuVisible || _uiController.ActiveTab != HubBunkerTab.Coop)
+            {
+                return;
+            }
+
+            if (_liveStage.TryProjectCoopLampsToViewport(_hubCamera, _projectedCoopLampBuffer))
+            {
+                CoopSessionController coop = _app != null ? _app.CoopSessionOrNull : null;
+                CoopLobbyState lobby = coop != null ? coop.LobbyState : null;
+                bool localInfected = _app != null && _app.Session != null && _app.Session.Profile != null && _app.Session.Profile.IsInfectedInHub;
+                _uiController.ApplyProjectedCoopLampLabels(_projectedCoopLampBuffer, lobby, localInfected);
             }
         }
 

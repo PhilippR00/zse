@@ -588,27 +588,27 @@ public static class Milestone3FoundationBuilder
             mats,
             carPaintOverride: mats.TryGetValue("Mat_CarBodyOlive", out Material olivePaint) ? olivePaint : null);
 
-        // Crew Quarters v3 Furnishings (South-West Wing)
-        InstantiateModelProp(V3InteriorPropRoot + "/Prop_Bed_V3.fbx", "CrewProp_CotWest", propsRoot.transform,
-            new Vector3(-4.58f, 0.0f, -3.70f), Quaternion.Euler(0f, 90f, 0f), mats);
+        // Crew Quarters v3 Furnishings (South-West Wing — BUG-039: CotWest removed so Kitchen & Mess Table have 0 overlaps!)
         InstantiateModelProp(V3InteriorPropRoot + "/Prop_KitchenCounter_V3.fbx", "CrewProp_KitchenCounter", propsRoot.transform,
-            new Vector3(-1.95f, 0.0f, -5.22f), Quaternion.Euler(0f, 0f, 0f), mats);
+            new Vector3(-1.68f, 0.0f, -5.06f), Quaternion.Euler(0f, 0f, 0f), mats, isHubV3Prop: true);
         InstantiateModelProp(V3InteriorPropRoot + "/Prop_SofaTable_V3.fbx", "CrewProp_Sofa", propsRoot.transform,
-            new Vector3(-2.15f, 0.0f, -3.55f), Quaternion.Euler(0f, -72f, 0f), mats);
+            new Vector3(-1.42f, 0.0f, -3.10f), Quaternion.Euler(0f, -78f, 0f), mats, isHubV3Prop: true);
 
-        // Armory & Personal Dossier v3 Props (Armory Lockers flush along East-North wall so Garage Bay sightline is 100% open!)
+        // Armory & Personal Dossier v3 Props (BUG-037: zero overlap with DossierFrame or East Pilasters!)
         InstantiateModelProp(V3InteriorPropRoot + "/Prop_LockerUnit_V3.fbx", "ArmoryProp_Lockers", propsRoot.transform,
-            new Vector3(5.05f, 0.0f, 2.85f), Quaternion.Euler(0f, -90f, 0f), mats);
+            new Vector3(4.96f, 0.0f, 3.35f), Quaternion.Euler(0f, -90f, 0f), mats,
+            isHubV3Prop: true, steelOverride: mats["Mat_Hub20_LockerBlue"]);
         InstantiateModelProp(V3InteriorPropRoot + "/Prop_FilingCabinet_V3.fbx", "DossierProp_FilingCabinet", propsRoot.transform,
-            new Vector3(-2.12f, 0.0f, 2.28f), Quaternion.Euler(0f, 148f, 0f), mats);
+            new Vector3(-0.55f, 0.0f, 4.08f), Quaternion.Euler(0f, 180f, 0f), mats,
+            isHubV3Prop: true, steelOverride: mats["Mat_Hub20_CabinetGrey"]);
 
-        // Atmospheric Supply Crates & Pallets (South & Garage Bay)
+        // Atmospheric Supply Crates & Pallets (South & Garage Bay — clear of South curb & SUV!)
         InstantiateModelProp(V3InteriorPropRoot + "/Prop_PalletStack_V3.fbx", "BunkerProp_PalletSouth", propsRoot.transform,
-            new Vector3(0.55f, 0.0f, -5.05f), Quaternion.Euler(0f, 6f, 0f), mats);
+            new Vector3(0.55f, 0.0f, -4.82f), Quaternion.Euler(0f, 4f, 0f), mats, isHubV3Prop: true);
         InstantiateModelProp(V3InteriorPropRoot + "/Prop_CardboardBoxes_V3.fbx", "BunkerProp_BoxesSouth", propsRoot.transform,
-            new Vector3(1.85f, 0.0f, -5.08f), Quaternion.Euler(0f, -14f, 0f), mats);
+            new Vector3(2.05f, 0.0f, -4.85f), Quaternion.Euler(0f, -12f, 0f), mats, isHubV3Prop: true);
         InstantiateModelProp(V3InteriorPropRoot + "/Prop_PalletStack_V3.fbx", "GarageProp_PalletBack", propsRoot.transform,
-            new Vector3(4.55f, 0.0f, 9.45f), Quaternion.Euler(0f, 84f, 0f), mats);
+            new Vector3(5.00f, 0.0f, 9.52f), Quaternion.Euler(0f, 90f, 0f), mats, isHubV3Prop: true);
 
         // 4. Rigged Unity-Humanoid 5-Layer Survivor Hero ("Viktor")
         GameObject survivorFbx = AssetDatabase.LoadAssetAtPath<GameObject>(CharModelRoot + "/Char_Survivor_Hub.fbx");
@@ -692,12 +692,12 @@ public static class Milestone3FoundationBuilder
         mapTableSpot.innerSpotAngle = 42f;
         mapTableSpot.shadowStrength = 0.65f;
 
-        // 6c. Gunsmith Workbench Gooseneck Spot (warm studio spotlight over WP_*_Hero weapon on rubber mat!)
+        // 6c. Gunsmith Workbench Gooseneck Spot (warm studio spotlight over flat weapon on rubber mat!)
         Light workbenchSpot = CreateSpotLight(
             "Light_WorkbenchAmber",
             lightsRoot.transform,
-            new Vector3(4.12f, 2.08f, -0.10f),
-            Quaternion.LookRotation((new Vector3(4.90f, 0.98f, -0.20f) - new Vector3(4.12f, 2.08f, -0.10f)).normalized, Vector3.up),
+            new Vector3(3.98f, 2.02f, -0.08f),
+            Quaternion.LookRotation((new Vector3(4.68f, 0.98f, -0.20f) - new Vector3(3.98f, 2.02f, -0.08f)).normalized, Vector3.up),
             ZseArtPalette.StreetLampWarm,
             intensity: 15.5f,
             range: 6.0f,
@@ -706,22 +706,22 @@ public static class Milestone3FoundationBuilder
         workbenchSpot.innerSpotAngle = 32f;
         workbenchSpot.shadowStrength = 0.68f;
 
-        // 6d. Medbay Clinical & Quarantine Infection Light
+        // 6d. Medbay Clinical & Quarantine Infection Light (centered over pilaster-clear Medbay at Z=+1.25!)
         Light medbayRed = CreatePointLight(
             "Light_MedbayRedAccent",
             lightsRoot.transform,
-            new Vector3(-4.15f, 2.05f, 2.05f),
+            new Vector3(-3.95f, 2.05f, 1.25f),
             ZseArtPalette.MedicalInfectionRed,
-            intensity: 4.0f,
+            intensity: 3.6f,
             range: 5.2f);
 
         CreatePointLight(
             "Light_MedbayClinicalFill",
             lightsRoot.transform,
-            new Vector3(-3.95f, 2.65f, 2.25f),
-            new Color(0.84f, 0.92f, 0.98f, 1f),
-            intensity: 4.5f,
-            range: 5.0f);
+            new Vector3(-3.75f, 2.65f, 1.35f),
+            new Color(0.88f, 0.94f, 0.99f, 1f),
+            intensity: 5.0f,
+            range: 5.2f);
 
         // 6e. North-East Garage Bay Industrial Flood + Zivilschutz SUV Warm Headlights
         Light garageBayLight = CreatePointLight(
@@ -885,17 +885,17 @@ public static class Milestone3FoundationBuilder
         SetCameraPoseProp(ctrlSo, "_crewQuartersPose",     new Vector3(-0.95f, 1.76f, -1.25f), new Vector3(-3.55f, 1.02f, -4.25f), 46f);
         // 6. Traders Radio Desk: Shortwave Radio & 3 Pinned Portraits framed cleanly in OPEN LEFT 40% (UI on right 58%!)
         SetCameraPoseProp(ctrlSo, "_tradersRadioPose",     new Vector3(2.55f, 1.48f, -2.12f), new Vector3(3.38f, 1.24f, -4.55f), 42f);
-        // 7. Crafting Workbench: Over-the-shoulder close-up of lit Gunsmith Mat, live Weapon & Blueprint Poster in OPEN RIGHT 55%!
-        SetCameraPoseProp(ctrlSo, "_craftingWorkbenchPose",new Vector3(2.75f, 1.50f, 0.42f), new Vector3(4.92f, 1.16f, 0.56f), 42f);
+        // 7. Crafting Workbench: Over-the-shoulder close-up of lit Gunsmith Mat, live Weapon & Gooseneck Lamp in OPEN RIGHT 55%!
+        SetCameraPoseProp(ctrlSo, "_craftingWorkbenchPose",new Vector3(2.55f, 1.50f, 0.35f), new Vector3(4.68f, 1.08f, 0.25f), 40f);
         // 8. Character Portrait: Intimate 3/4 portrait on Viktor centered in OPEN LEFT 37% with Dossier Board behind him!
         SetCameraPoseProp(ctrlSo, "_characterPortraitPose",new Vector3(-0.78f, 1.54f, -1.45f), new Vector3(0.62f, 1.40f, 0.25f), 34f);
-        // 9. Co-op Airlock: Heroic angle placing Blast Door + ALL 4 Glowing Readiness Lamps squarely in open middle window!
-        SetCameraPoseProp(ctrlSo, "_coopAirlockPose",      new Vector3(-1.65f, 1.82f, -0.45f), new Vector3(-3.35f, 2.18f, 4.45f), 46f);
+        // 9. Co-op Airlock (BUG-036): Closer hero framing placing Blast Door Portal + ALL 4 Glowing Readiness Lamps with space for name chips!
+        SetCameraPoseProp(ctrlSo, "_coopAirlockPose",      new Vector3(-3.12f, 2.52f, 1.44f), new Vector3(-3.35f, 2.84f, 4.35f), 42f);
 
         // 4 Dynamic Sub-Focus Poses
         SetCameraPoseProp(ctrlSo, "_loadoutModFocusPose",      new Vector3(0.32f, 1.26f, -1.72f), new Vector3(0.05f, 1.12f, 0.25f), 30f);
-        SetCameraPoseProp(ctrlSo, "_bunkerWorkbenchFocusPose", new Vector3(2.15f, 1.72f, -1.35f), new Vector3(4.85f, 1.18f, -0.25f), 42f);
-        SetCameraPoseProp(ctrlSo, "_bunkerMedbayFocusPose",    new Vector3(-1.95f, 1.72f, 0.45f), new Vector3(-4.85f, 1.28f, 2.05f), 44f);
+        SetCameraPoseProp(ctrlSo, "_bunkerWorkbenchFocusPose", new Vector3(1.98f, 1.66f, -1.30f), new Vector3(4.68f, 1.14f, -0.25f), 42f);
+        SetCameraPoseProp(ctrlSo, "_bunkerMedbayFocusPose",    new Vector3(-1.85f, 1.66f, -0.15f), new Vector3(-4.68f, 1.24f, 1.25f), 44f);
         SetCameraPoseProp(ctrlSo, "_bunkerGarageFocusPose",    new Vector3(2.15f, 2.04f, 1.45f), new Vector3(2.95f, 0.38f, 7.05f), 48f);
         ctrlSo.ApplyModifiedPropertiesWithoutUndo();
 
@@ -923,7 +923,9 @@ public static class Milestone3FoundationBuilder
         Vector3 position,
         Quaternion rotation,
         Dictionary<string, Material> mats,
-        Material carPaintOverride = null)
+        Material carPaintOverride = null,
+        bool isHubV3Prop = false,
+        Material steelOverride = null)
     {
         GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
         if (fbx == null)
@@ -936,7 +938,7 @@ public static class Milestone3FoundationBuilder
         inst.name = instanceName;
         inst.transform.position = position;
         inst.transform.rotation = rotation;
-        RemapMaterials(inst, mats, carPaintOverride);
+        RemapMaterials(inst, mats, carPaintOverride, isHubV3Prop, steelOverride);
         return inst;
     }
 
@@ -999,7 +1001,12 @@ public static class Milestone3FoundationBuilder
         p.FindPropertyRelative("FieldOfView").floatValue = fov;
     }
 
-    private static void RemapMaterials(GameObject root, Dictionary<string, Material> mats, Material carPaintOverride = null)
+    private static void RemapMaterials(
+        GameObject root,
+        Dictionary<string, Material> mats,
+        Material carPaintOverride = null,
+        bool isHubV3Prop = false,
+        Material steelOverride = null)
     {
         foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
         {
@@ -1018,6 +1025,10 @@ public static class Milestone3FoundationBuilder
                 {
                     mapped[i] = carPaintOverride;
                 }
+                else if (isHubV3Prop && TryRemapHubV3PropSlot(key, mats, steelOverride, out Material hubPropMat))
+                {
+                    mapped[i] = hubPropMat;
+                }
                 else if (mats.TryGetValue(key, out Material replacement))
                 {
                     mapped[i] = replacement;
@@ -1032,11 +1043,51 @@ public static class Milestone3FoundationBuilder
                 }
                 else
                 {
-                    mapped[i] = mats["Mat_Concrete"];
+                    mapped[i] = mats["Mat_Hub20_MonolithConcrete"];
                 }
             }
             renderer.sharedMaterials = mapped;
         }
+    }
+
+    private static bool TryRemapHubV3PropSlot(
+        string key,
+        Dictionary<string, Material> mats,
+        Material steelOverride,
+        out Material resolved)
+    {
+        resolved = null;
+        if (string.IsNullOrEmpty(key)) return false;
+
+        // Upgrade recycled exterior plaster/concrete/tiled-steel slots on Hub v3 props to dedicated Pass 3 Hub20 PBR materials
+        if (string.Equals(key, "Mat_Furn_SteelGrey", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(key, "Slot_Metal", StringComparison.OrdinalIgnoreCase))
+        {
+            resolved = steelOverride ?? mats["Mat_Hub20_CabinetGrey"];
+            return resolved != null;
+        }
+        if (string.Equals(key, "Mat_MetalDark", StringComparison.OrdinalIgnoreCase))
+        {
+            resolved = mats["Mat_Hub20_WorkshopSteel"];
+            return resolved != null;
+        }
+        if (string.Equals(key, "Mat_Plaster", StringComparison.OrdinalIgnoreCase))
+        {
+            resolved = mats["Mat_Hub20_MedEnamelWhite"];
+            return resolved != null;
+        }
+        if (string.Equals(key, "Mat_Concrete", StringComparison.OrdinalIgnoreCase))
+        {
+            resolved = mats["Mat_Hub20_MonolithConcrete"];
+            return resolved != null;
+        }
+        if (string.Equals(key, "Mat_WoodWeathered", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(key, "Mat_BunkerWorkbench", StringComparison.OrdinalIgnoreCase))
+        {
+            resolved = mats["Mat_Hub20_CrewWood"];
+            return resolved != null;
+        }
+        return false;
     }
 
     private static Material BuildDiegeticTextureMat(string matName, Shader shader, Texture2D tex, Color tint, float smoothness, float emissionMultiplier)

@@ -1006,6 +1006,26 @@
                 <!-- TAB 8: CO-OP (Stage-First Open Airlock + Top/Bottom Docks)  -->
                 <!-- =========================================================== -->
                 <ui:VisualElement name="view-coop" class="tab-view view-stage-coop hidden" picking-mode="Ignore">
+                    <!-- 3D->2D Projected Translucent Player Name Chips floating directly above Mod_Coop_Lamp_0..3 (BUG-036) -->
+                    <ui:VisualElement name="coop-lamp-labels-layer" class="coop-lamp-labels-layer" picking-mode="Ignore">
+                        <ui:VisualElement name="coop-lamp-chip-0" class="coop-lamp-chip hidden" picking-mode="Ignore">
+                            <ui:Label name="coop-lamp-name-0" text="SPIELER 1" class="coop-lamp-chip-name" picking-mode="Ignore" />
+                            <ui:Label name="coop-lamp-status-0" text="HOST · BEREIT" class="coop-lamp-chip-status" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="coop-lamp-chip-1" class="coop-lamp-chip hidden" picking-mode="Ignore">
+                            <ui:Label name="coop-lamp-name-1" text="SPIELER 2" class="coop-lamp-chip-name" picking-mode="Ignore" />
+                            <ui:Label name="coop-lamp-status-1" text="BEREIT" class="coop-lamp-chip-status" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="coop-lamp-chip-2" class="coop-lamp-chip hidden" picking-mode="Ignore">
+                            <ui:Label name="coop-lamp-name-2" text="SPIELER 3" class="coop-lamp-chip-name" picking-mode="Ignore" />
+                            <ui:Label name="coop-lamp-status-2" text="BEREIT" class="coop-lamp-chip-status" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="coop-lamp-chip-3" class="coop-lamp-chip hidden" picking-mode="Ignore">
+                            <ui:Label name="coop-lamp-name-3" text="SPIELER 4" class="coop-lamp-chip-name" picking-mode="Ignore" />
+                            <ui:Label name="coop-lamp-status-3" text="BEREIT" class="coop-lamp-chip-status" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
                     <!-- Compact Floating Top Connection & Steam SDR Strip -->
                     <ui:VisualElement class="coop-top-dock glass-panel">
                         <ui:VisualElement class="panel-header-row compact-header">
