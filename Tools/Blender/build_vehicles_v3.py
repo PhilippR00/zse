@@ -31,6 +31,7 @@ MAT_PREVIEW = {
     "Slot_CarPaint":           (0.45, 0.50, 0.56, 1.0),
     "Mat_CarBodyWhite":        (0.88, 0.87, 0.84, 1.0),
     "Mat_CarBodyRescueRed":    (0.76, 0.16, 0.14, 1.0),
+    "Mat_VehicleGlass_Dark":   (0.06, 0.08, 0.10, 1.0),
     "Mat_WindowDark":          (0.10, 0.14, 0.18, 1.0),
     "Mat_RubberDark":          (0.12, 0.12, 0.13, 1.0),
     "Mat_MetalDark":           (0.24, 0.25, 0.27, 1.0),
@@ -202,7 +203,7 @@ def add_cabin_glazing(objs, cabin_prof, cabin_w, cabin_taper_x, include_rear=Tru
         (y2 - 0.08, z2 - 0.07),
         (y3 - 0.14, z3 + 0.06),
     ]
-    objs.append(make_extruded_profile("SideGlass", side_prof, cabin_w + 0.044, top_taper_x=cabin_taper_x, mat="Mat_WindowDark", bevel=0.01))
+    objs.append(make_extruded_profile("SideGlass", side_prof, cabin_w + 0.044, top_taper_x=cabin_taper_x, mat="Mat_VehicleGlass_Dark", bevel=0.01))
 
     # 2. Front windshield slab protruding +0.028m outward along the sloped windshield normal (-Y, +Z), inset in X for A-pillars
     def make_sloped_glass(name, ya, za, yb, zb, out_sign_y):
@@ -248,7 +249,7 @@ def add_cabin_glazing(objs, cabin_prof, cabin_w, cabin_taper_x, include_rear=Tru
         bm.free()
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.collection.objects.link(obj)
-        assign_mat(obj, "Mat_WindowDark")
+        assign_mat(obj, "Mat_VehicleGlass_Dark")
         apply_box_uv(obj, 0.75)
         return obj
 
@@ -385,17 +386,8 @@ def build_hatchback(out_dir, ajar=False):
     for sx in (-1, 1):
         objs.append(make_box(f"BPillar_{sx}", (0.06, 0.12, 0.50), (sx * (w * 0.5 - 0.14), 0.22, 1.16), mat="Mat_MetalDark"))
 
-    if ajar:
-        # Subtle 11° ajar driver door on left side (Blender +X -> Unity -X = European left driver side!)
-        door_pivot = Vector((w * 0.5 - 0.02, -0.70, 0.72))
-        ang = math.radians(-11.5)
-        door_panel = make_box("AjarDoorLower", (0.09, 0.96, 0.64), (0, 0.48, 0), mat="Slot_CarPaint", bevel=0.02)
-        door_frame = make_box("AjarDoorGlass", (0.06, 0.84, 0.44), (-0.06, 0.52, 0.52), (0, -0.22, 0), mat="Mat_WindowDark")
-        for dpart in (door_panel, door_frame):
-            dpart.location.rotate(Euler((0, 0, ang), 'XYZ'))
-            dpart.location += door_pivot
-            dpart.rotation_euler.z += ang
-            objs.append(dpart)
+    # BUG-026: All parked cars keep cleanly CLOSED doors (no detached door flap against a solid closed body!).
+    # Note: Prop_Veh_Hatchback_V3_Ajar is exported cleanly closed as well for backwards compatibility.
 
     add_common_car_details(objs, w, 4.08, y_front=-2.04, y_rear=2.04, z_bumper=0.38, z_belt=0.90,
                            wheel_r=0.31, y_front_axle=-1.26, y_rear_axle=1.24, mirror_y=-0.68, mirror_z=0.96)
@@ -532,7 +524,7 @@ def build_ambulance_rtw(out_dir):
     objs.append(make_box("RTW_StripeHood", (w_cab - 0.25, 0.55, 0.06), (0, -2.35, 1.18), (0.35, 0, 0), mat="Mat_CarBodyRescueRed"))
     # Side & rear frosted medical windows + Red Cross markings
     for sx in (-1, 1):
-        objs.append(make_box(f"RTW_SideWin_{sx}", (0.05, 0.95, 0.56), (sx * (w_box * 0.5 + 0.01), 0.35, 1.88), mat="Mat_WindowDark"))
+        objs.append(make_box(f"RTW_SideWin_{sx}", (0.05, 0.95, 0.56), (sx * (w_box * 0.5 + 0.01), 0.35, 1.88), mat="Mat_VehicleGlass_Dark"))
         objs.append(make_box(f"RTW_CrossH_{sx}", (0.04, 0.72, 0.22), (sx * (w_box * 0.5 + 0.02), 1.65, 1.88), mat="Mat_EmissiveRedCross"))
         objs.append(make_box(f"RTW_CrossV_{sx}", (0.04, 0.22, 0.72), (sx * (w_box * 0.5 + 0.02), 1.65, 1.88), mat="Mat_EmissiveRedCross"))
     objs.append(make_box("RTW_RearCrossH", (0.72, 0.04, 0.22), (0, 2.72, 1.92), mat="Mat_EmissiveRedCross"))

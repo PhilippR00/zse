@@ -549,18 +549,18 @@ def build_abandoned_car(out_dir):
     objs.append(make_box("Hood", (1.35, 1.68, 0.24), (1.32, 0, 0.90), (0, 0.11, 0), mat="Mat_CarBody", bevel=0.06, uv_scale=0.6))
     # Cabin upper body
     objs.append(make_box("CabinRoof", (1.95, 1.54, 0.56), (-0.28, 0, 1.18), mat="Mat_CarBody", bevel=0.10, uv_scale=0.6))
-    # Windshield (angled) & rear glass
-    objs.append(make_box("Windshield", (0.10, 1.42, 0.62), (0.72, 0, 1.12), (0, -0.58, 0), mat="Mat_WindowDark", bevel=0.02))
-    objs.append(make_box("RearWindow", (0.10, 1.38, 0.56), (-1.36, 0, 1.14), (0, 0.42, 0), mat="Mat_WindowDark", bevel=0.02))
+    # Windshield (angled) & rear glass (clean dark automotive glass — zero house-blind stripes, BUG-026)
+    objs.append(make_box("Windshield", (0.10, 1.42, 0.62), (0.72, 0, 1.12), (0, -0.58, 0), mat="Mat_VehicleGlass_Dark", bevel=0.02))
+    objs.append(make_box("RearWindow", (0.10, 1.38, 0.56), (-1.36, 0, 1.14), (0, 0.42, 0), mat="Mat_VehicleGlass_Dark", bevel=0.02))
     # Side windows
     for sy in (-1, 1):
-        objs.append(make_box("SideGlass", (1.72, 0.08, 0.44), (-0.28, sy * 0.76, 1.16), mat="Mat_WindowDark"))
+        objs.append(make_box("SideGlass", (1.72, 0.08, 0.44), (-0.28, sy * 0.76, 1.16), mat="Mat_VehicleGlass_Dark"))
         objs.append(make_box("Mirror", (0.16, 0.18, 0.12), (0.68, sy * 0.92, 0.96), mat="Mat_MetalDark", bevel=0.02))
 
     # Front & Rear Bumpers + Grille + Headlights/Taillights
     objs.append(make_box("BumperF", (0.28, 1.80, 0.28), (2.02, 0, 0.44), mat="Mat_MetalDark", bevel=0.05))
     objs.append(make_box("BumperR", (0.28, 1.80, 0.30), (-2.00, 0, 0.46), mat="Mat_MetalDark", bevel=0.05))
-    objs.append(make_box("Grille", (0.08, 0.92, 0.24), (2.04, 0, 0.72), mat="Mat_WindowDark"))
+    objs.append(make_box("Grille", (0.08, 0.92, 0.24), (2.04, 0, 0.72), mat="Mat_MetalDark"))
     for sy in (-0.64, 0.64):
         objs.append(make_box("Headlight", (0.10, 0.34, 0.18), (2.03, sy, 0.74), mat="Mat_LampEmissive", bevel=0.02))
         objs.append(make_box("Taillight", (0.10, 0.32, 0.18), (-2.02, sy, 0.78), mat="Mat_EmissiveRedCross", bevel=0.02))

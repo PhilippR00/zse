@@ -235,19 +235,44 @@ def build_mailbox(out_dir):
 
 
 def build_trash_bin_enclosure(out_dir):
-    """Authentic German 2-bin concrete & wood Mülltonnen-Box."""
+    """Authentic German 2-bin Waschbeton / precast concrete & slatted timber Mülltonnen-Box (fixes BUG-015!)."""
     clear_scene()
     objs = []
     w, d, h = 1.48, 0.84, 1.20
-    objs.append(make_box("EnclBase", (w + 0.06, d + 0.06, 0.08), (0, 0, 0.04), mat="Mat_Concrete"))
-    objs.append(make_box("EnclBack", (w, 0.08, h), (0, d * 0.5 - 0.04, h * 0.5), mat="Mat_Concrete"))
+    # Seamless Waschbeton / precast concrete corpus (Mat_PrecastConcrete_Box — ZERO square sidewalk tile seams!)
+    objs.append(make_box("EnclBase", (w + 0.06, d + 0.06, 0.12), (0, 0, 0.02), mat="Mat_PrecastConcrete_Box", uv_scale=0.45))
+    objs.append(make_box("EnclBack", (w, 0.08, h), (0, d * 0.5 - 0.04, h * 0.5), mat="Mat_PrecastConcrete_Box", uv_scale=0.45))
     for sx in (-1, 0, 1):
-        objs.append(make_box(f"EnclWall_{sx}", (0.08, d, h), (sx * (w * 0.5 - 0.04), 0, h * 0.5), mat="Mat_Concrete"))
-    objs.append(make_box("EnclTop", (w + 0.08, d + 0.08, 0.09), (0, 0, h + 0.03), mat="Mat_Concrete", bevel=0.015))
-    # Twin slatted wood doors facing -Y
-    for bx in (-0.36, 0.36):
-        objs.append(make_box(f"Door_{bx}", (0.62, 0.05, h - 0.14), (bx, -d * 0.5 + 0.02, h * 0.5), mat="Mat_Trim_WarmWood", bevel=0.008))
-        objs.append(make_box(f"DoorHandle_{bx}", (0.04, 0.05, 0.14), (bx + 0.22, -d * 0.5 - 0.02, 0.72), mat="Mat_MetalDark"))
+        objs.append(make_box(f"EnclWall_{sx}", (0.08, d, h), (sx * (w * 0.5 - 0.04), 0, h * 0.5), mat="Mat_PrecastConcrete_Box", uv_scale=0.45))
+    objs.append(make_box("EnclTop", (w + 0.10, d + 0.10, 0.09), (0, 0, h + 0.03), mat="Mat_PrecastConcrete_Box", bevel=0.018, uv_scale=0.45))
+    # Galvanized zinc drip rim along top lid
+    objs.append(make_box("EnclTopRim", (w + 0.12, d + 0.12, 0.035), (0, 0, h + 0.08), mat="Mat_Trim_Zinc", bevel=0.008))
+
+    # Twin realistic slatted timber doors with steel framing, ventilation louvers, strap hinges & latch handles!
+    for idx_d, bx in enumerate((-0.36, 0.36)):
+        dw = 0.62
+        dh = h - 0.14
+        dy = -d * 0.5 + 0.02
+        # Dark recessed interior door backing + galvanized steel surround frame
+        objs.append(make_box(f"DoorBack_{idx_d}", (dw - 0.04, 0.025, dh - 0.04), (bx, dy + 0.025, h * 0.5), mat="Mat_MetalDark"))
+        objs.append(make_box(f"DoorFrameL_{idx_d}", (0.035, 0.055, dh), (bx - dw * 0.5 + 0.018, dy, h * 0.5), mat="Mat_Trim_Zinc"))
+        objs.append(make_box(f"DoorFrameR_{idx_d}", (0.035, 0.055, dh), (bx + dw * 0.5 - 0.018, dy, h * 0.5), mat="Mat_Trim_Zinc"))
+        objs.append(make_box(f"DoorFrameT_{idx_d}", (dw, 0.055, 0.035), (bx, dy, h * 0.5 + dh * 0.5 - 0.018), mat="Mat_Trim_Zinc"))
+        objs.append(make_box(f"DoorFrameB_{idx_d}", (dw, 0.055, 0.035), (bx, dy, h * 0.5 - dh * 0.5 + 0.018), mat="Mat_Trim_Zinc"))
+        # 6 horizontal weathered timber slats (real 3D slat relief + visible grain!)
+        n_slats = 6
+        slat_span = dh - 0.10
+        for si in range(n_slats):
+            sz = (h * 0.5 - slat_span * 0.5) + (si + 0.5) * (slat_span / n_slats)
+            objs.append(make_box(f"DoorSlat_{idx_d}_{si}", (dw - 0.08, 0.032, (slat_span / n_slats) - 0.022),
+                                 (bx, dy - 0.012, sz), mat="Mat_TrashBox_DoorWood", bevel=0.005, uv_scale=0.85))
+        # Metal latch handle + hinges
+        handle_x = bx + (0.21 if idx_d == 0 else -0.21)
+        hinge_x = bx + (-0.25 if idx_d == 0 else 0.25)
+        objs.append(make_box(f"DoorHandlePlate_{idx_d}", (0.05, 0.035, 0.16), (handle_x, dy - 0.028, 0.72), mat="Mat_MetalDark"))
+        objs.append(make_box(f"DoorHandleGrip_{idx_d}", (0.035, 0.05, 0.11), (handle_x, dy - 0.050, 0.72), mat="Mat_Trim_Zinc"))
+        for hz in (0.30, 0.94):
+            objs.append(make_box(f"DoorHinge_{idx_d}_{hz:.2f}", (0.08, 0.04, 0.045), (hinge_x, dy - 0.025, hz), mat="Mat_MetalDark"))
     export_prop(objs, out_dir, "Prop_TrashBinEnclosure_V3")
 
 

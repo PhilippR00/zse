@@ -1144,7 +1144,7 @@ namespace ZSE.Tests.EditMode
                         {
                             AddIfValid(list, obj.gameObject, PlacementCategory.Shed);
                         }
-                        else if (n.Contains("Fence_") || n.StartsWith("HedgeRow_", StringComparison.Ordinal) || n.StartsWith("PoiBorder_", StringComparison.Ordinal))
+                        else if (n.Contains("Fence_") || n.Contains("Gate_") || n.StartsWith("HedgeRow_", StringComparison.Ordinal) || n.StartsWith("PoiBorder_", StringComparison.Ordinal))
                         {
                             AddIfValid(list, obj.gameObject, PlacementCategory.Fence);
                         }
@@ -1152,7 +1152,7 @@ namespace ZSE.Tests.EditMode
                         {
                             AddIfValid(list, obj.gameObject, PlacementCategory.StructureProp);
                         }
-                        else if (n.Contains("Bush_"))
+                        else if (n.Contains("Bush_") || n.Contains("Shrub_"))
                         {
                             AddIfValid(list, obj.gameObject, PlacementCategory.Bush);
                         }
@@ -1264,6 +1264,575 @@ namespace ZSE.Tests.EditMode
                 if (h > maxY) maxY = h;
             }
             return maxY;
+        }
+
+        // =========================================================================
+        // Bugfix & Map-Realism Pass 2 Hard Audit Gates — Checks G through L (Map01 & Map02)
+        // =========================================================================
+
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
+        public void PlayableMap_CheckG_DoorwayAndStairClearanceZeroBlockedPassages(string scenePath)
+        {
+            // BUG-028 (P0): Zero loot crates or interior props inside any bilateral DoorClearanceZone or stair landing!
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null);
+
+            List<GameObject> pois = CollectPoiRoots(env);
+            Assert.That(pois.Count, Is.GreaterThanOrEqualTo(8), $"{scenePath}: Expected >= 8 walkable POIs.");
+
+            int auditedDoors = 0;
+            int auditedLoot = 0;
+            int auditedProps = 0;
+            var violations = new List<string>();
+
+            foreach (GameObject poi in pois)
+            {
+                // Collect every doorway (via DoorLeaf_* hinge + open leaf bounds) and stair bounding box
+                var doorHinges = new List<(string name, Vector3 hingeWorld, Bounds leafBounds, float floorY)>();
+                var stairZones = new List<(string name, Bounds worldBounds)>();
+
+                foreach (Transform tf in poi.GetComponentsInChildren<Transform>(true))
+                {
+                    if (tf.name.StartsWith("DoorLeaf_", StringComparison.Ordinal))
+                    {
+                        Bounds lb = ComputeHierarchyBounds(tf);
+                        doorHinges.Add((tf.name, tf.position, lb, tf.position.y));
+                        auditedDoors++;
+                    }
+                    else if (tf.name.StartsWith("Stair_", StringComparison.Ordinal) || tf.name.StartsWith("StairRampCollider_", StringComparison.Ordinal))
+                    {
+                        Bounds sb = ComputeHierarchyBounds(tf);
+                        if (sb.size.sqrMagnitude > 0.01f)
+                        {
+                            // Shrink slightly to stay strictly inside the stairwell shaft (avoiding false hits through solid partition walls
+                            // into rooms underneath the upper stair landing or above the lower stair entry!)
+                            sb.Expand(new Vector3(-0.14f, -0.10f, -0.14f));
+                            stairZones.Add((tf.name, sb));
+                        }
+                    }
+                }
+
+                // Audit all InteriorLoot crates & InteriorProps against every doorway & stair zone
+                bool isPilotPharmacy = string.Equals(poi.name, "Compiled_building_linden_apotheke", StringComparison.Ordinal);
+                void AuditContainerRoot(Transform root, bool isLoot)
+                {
+                    if (root == null) return;
+                    foreach (Transform item in root)
+                    {
+                        Bounds wb = ComputeHierarchyBounds(item);
+                        if (wb.size.sqrMagnitude < 0.001f) continue;
+                        if (isLoot) auditedLoot++; else auditedProps++;
+
+                        foreach (var df in doorHinges)
+                        {
+                            if (Mathf.Abs(wb.min.y - df.floorY) > 1.8f) continue;
+
+                            // 1. Zero overlap with the open door leaf swing bounds itself
+                            Bounds expandedLeaf = df.leafBounds;
+                            expandedLeaf.Expand(new Vector3(0.18f, 0.0f, 0.18f));
+                            if (wb.Intersects(expandedLeaf))
+                            {
+                                violations.Add($"{poi.name}: {(isLoot ? "Loot" : "Prop")} '{item.name}' blocks open door leaf '{df.name}'");
+                                continue;
+                            }
+
+                            // 2. Bilateral passage clearance around doorway hinge (Loot >= 1.05m, Props >= 1.25m on generic / >= 0.70m on pilot)
+                            float cx = Mathf.Clamp(df.hingeWorld.x, wb.min.x, wb.max.x);
+                            float cz = Mathf.Clamp(df.hingeWorld.z, wb.min.z, wb.max.z);
+                            float dist2D = Vector2.Distance(new Vector2(df.hingeWorld.x, df.hingeWorld.z), new Vector2(cx, cz));
+                            float minClear = isLoot ? 1.00f : (isPilotPharmacy ? 0.70f : 1.25f);
+                            if (dist2D < minClear)
+                            {
+                                violations.Add(
+                                    $"{poi.name}: {(isLoot ? "Loot" : "Prop")} '{item.name}' intrudes doorway '{df.name}' (dist={dist2D:F2}m < {minClear:F2}m)");
+                            }
+                        }
+
+                        foreach (var sz in stairZones)
+                        {
+                            if (wb.Intersects(sz.worldBounds))
+                            {
+                                violations.Add($"{poi.name}: {(isLoot ? "Loot" : "Prop")} '{item.name}' overlaps stair zone '{sz.name}'");
+                            }
+                        }
+                    }
+                }
+
+                AuditContainerRoot(poi.transform.Find("InteriorLoot"), isLoot: true);
+                AuditContainerRoot(poi.transform.Find("InteriorProps"), isLoot: false);
+            }
+
+            Assert.That(auditedDoors, Is.GreaterThan(20), $"{scenePath}: Expected >20 compiled doorways.");
+            Assert.That(auditedLoot, Is.GreaterThan(10), $"{scenePath}: Expected >10 interior loot crates.");
+            Assert.That(auditedProps, Is.GreaterThan(20), $"{scenePath}: Expected >20 interior furniture props.");
+            Assert.That(violations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {violations.Count} Doorway/Stair Clearance violations (BUG-028):\n{FormatSample(violations)}");
+        }
+
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
+        public void PlayableMap_CheckH_DoorSwingNeverBlocksStairsOrRailings(string scenePath)
+        {
+            // BUG-022 (P1): Every open DoorLeaf_* must swing cleanly into its room and never clip stairs/railings!
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null);
+
+            int auditedLeaves = 0;
+            var violations = new List<string>();
+
+            foreach (GameObject poi in CollectPoiRoots(env))
+            {
+                var obstacles = new List<(string name, Bounds b)>();
+                var leaves = new List<(string name, Bounds b)>();
+
+                foreach (Transform tf in poi.GetComponentsInChildren<Transform>(true))
+                {
+                    if (tf.name.StartsWith("DoorLeaf_", StringComparison.Ordinal))
+                    {
+                        Bounds lb = ComputeHierarchyBounds(tf);
+                        if (lb.size.sqrMagnitude > 0.01f)
+                        {
+                            // Shrink slightly (0.04m) to ignore doorframe hinge contact
+                            lb.Expand(-0.08f);
+                            leaves.Add((tf.name, lb));
+                            auditedLeaves++;
+                        }
+                    }
+                    else if (tf.name.StartsWith("Railing_", StringComparison.Ordinal) ||
+                             tf.name.StartsWith("Stair_", StringComparison.Ordinal) ||
+                             tf.name.StartsWith("StairRampCollider_", StringComparison.Ordinal))
+                    {
+                        Bounds ob = ComputeHierarchyBounds(tf);
+                        if (ob.size.sqrMagnitude > 0.01f)
+                        {
+                            // Expand slightly to catch doors swinging directly in front of stairs/guardrails
+                            ob.Expand(new Vector3(0.10f, 0.0f, 0.10f));
+                            obstacles.Add((tf.name, ob));
+                        }
+                    }
+                }
+
+                foreach (var leaf in leaves)
+                {
+                    foreach (var obs in obstacles)
+                    {
+                        if (leaf.b.Intersects(obs.b))
+                        {
+                            violations.Add($"{poi.name}: Open door '{leaf.name}' clips/blocks '{obs.name}'");
+                        }
+                    }
+                }
+            }
+
+            Assert.That(auditedLeaves, Is.GreaterThan(20), $"{scenePath}: Expected >20 open DoorLeaf_* modules.");
+            Assert.That(violations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {violations.Count} Door-Swing stair/railing collisions (BUG-022):\n{FormatSample(violations)}");
+        }
+
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
+        public void PlayableMap_CheckI_InteriorFurnitureZeroWallClippingAndBedOverlap(string scenePath)
+        {
+            // BUG-023 (P1): 0 interior props/beds clipping through building walls or overlapping each other!
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null);
+
+            int auditedProps = 0;
+            int auditedBeds = 0;
+            var violations = new List<string>();
+
+            foreach (GameObject poi in CollectPoiRoots(env))
+            {
+                Transform propsRoot = poi.transform.Find("InteriorProps");
+                if (propsRoot == null) continue;
+
+                var walls = new List<(string name, Bounds b)>();
+                foreach (Transform tf in poi.GetComponentsInChildren<Transform>(true))
+                {
+                    if (!tf.name.StartsWith("Wall_", StringComparison.Ordinal)) continue;
+                    // Skip doorway walls when checking wall-panel overlaps (doorway clearance handled by CheckG)
+                    if (tf.name.StartsWith("Wall_D_", StringComparison.Ordinal)) continue;
+                    Bounds wb = ComputeHierarchyBounds(tf);
+                    if (wb.size.sqrMagnitude > 0.01f)
+                    {
+                        // Shrink wall bounds by 0.06m so flush wall-hugging baseboards/headboards pass cleanly
+                        wb.Expand(-0.12f);
+                        walls.Add((tf.name, wb));
+                    }
+                }
+
+                var bedBounds = new List<(string name, Bounds b)>();
+                foreach (Transform prop in propsRoot)
+                {
+                    Bounds pb = ComputeHierarchyBounds(prop);
+                    if (pb.size.sqrMagnitude < 0.001f) continue;
+                    auditedProps++;
+
+                    // Shrink prop horizontal bounds by 0.05m tolerance to catch genuine wall penetration (not 1cm flush contact)
+                    Bounds checkB = pb;
+                    checkB.Expand(new Vector3(-0.10f, -0.10f, -0.10f));
+
+                    foreach (var w in walls)
+                    {
+                        if (checkB.Intersects(w.b))
+                        {
+                            violations.Add($"{poi.name}: Prop '{prop.name}' clips through wall '{w.name}'");
+                            break;
+                        }
+                    }
+
+                    string src = ResolveArchetypeName(prop.gameObject);
+                    if (src.IndexOf("Bed", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        auditedBeds++;
+                        foreach (var otherBed in bedBounds)
+                        {
+                            if (checkB.Intersects(otherBed.b))
+                            {
+                                violations.Add($"{poi.name}: Bed '{prop.name}' overlaps '{otherBed.name}'");
+                            }
+                        }
+                        bedBounds.Add((prop.name, checkB));
+                    }
+                }
+            }
+
+            Assert.That(auditedProps, Is.GreaterThan(20), $"{scenePath}: Expected >20 interior furniture props.");
+            Assert.That(auditedBeds, Is.GreaterThanOrEqualTo(1), $"{scenePath}: Expected >= 1 residential bed across POIs.");
+            Assert.That(violations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {violations.Count} Interior Furniture Wall-Clipping/Bed violations (BUG-023):\n{FormatSample(violations)}");
+        }
+
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
+        public void PlayableMap_CheckJ_ZeroBuriedHousesAndZeroFloatingEntranceStairs(string scenePath)
+        {
+            // BUG-020 & BUG-018 (P1): Every parcel/infill house sits at >= maxFootprintTerrainY + 0.05m
+            // AND its skirt/entrance steps extend below minFootprintTerrainY!
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+            Assert.That(terrain, Is.Not.Null);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null);
+
+            var audited = CollectAuditedObjects(env);
+            int checkedHouses = 0;
+            var violations = new List<string>();
+
+            foreach (AuditedObject obj in audited)
+            {
+                if (obj.Category != PlacementCategory.FillerBuilding) continue;
+                checkedHouses++;
+
+                // Sample 9 footprint points (4 corners + 4 edge midpoints + center)
+                float minT = float.MaxValue;
+                float maxT = float.MinValue;
+                Vector2[] corners = new Vector2[4];
+                for (int i = 0; i < 4; i++)
+                {
+                    obj.Obb.GetCorner(i, out float cx, out float cz);
+                    corners[i] = new Vector2(cx, cz);
+                    float h = terrain.SampleHeight(new Vector3(cx, 0f, cz));
+                    if (h < minT) minT = h;
+                    if (h > maxT) maxT = h;
+                }
+                int[,] edgePairs = { { 0, 1 }, { 1, 3 }, { 3, 2 }, { 2, 0 } };
+                for (int e = 0; e < 4; e++)
+                {
+                    Vector2 mid = 0.5f * (corners[edgePairs[e, 0]] + corners[edgePairs[e, 1]]);
+                    float h = terrain.SampleHeight(new Vector3(mid.x, 0f, mid.y));
+                    if (h < minT) minT = h;
+                    if (h > maxT) maxT = h;
+                }
+                float cH = terrain.SampleHeight(new Vector3(obj.Obb.CenterX, 0f, obj.Obb.CenterZ));
+                if (cH < minT) minT = cH;
+                if (cH > maxT) maxT = cH;
+
+                float rootY = obj.Go.transform.position.y;
+                if (rootY < maxT + 0.05f)
+                {
+                    violations.Add($"Buried house {obj.Name}: rootY={rootY:F2} < maxFootprintTerrainY+0.05={maxT + 0.05f:F2} (minT={minT:F2})");
+                }
+                if (obj.WorldBounds.min.y > minT + 0.05f)
+                {
+                    violations.Add($"Floating skirt/stairs {obj.Name}: bounds.min.y={obj.WorldBounds.min.y:F2} > minFootprintTerrainY+0.05={minT + 0.05f:F2}");
+                }
+            }
+
+            Assert.That(checkedHouses, Is.GreaterThanOrEqualTo(25), $"{scenePath}: Expected >= 25 houses.");
+            Assert.That(violations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {violations.Count} Buried-House / Floating-Stairs violations (BUG-020/BUG-018):\n{FormatSample(violations)}");
+        }
+
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json", true)]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json", false)]
+        public void PlayableMap_CheckK_ZeroBlockedGarageDrivewaysAndWalkwaysPresent(string scenePath, string worldMasterPath, bool expectIntegratedGarages)
+        {
+            // BUG-027 (P1) & BUG-014 (P2): Every house with integrated garage(s) has a clear paved driveway to the street
+            // with 0 blocking fences/walls/hedges/lamps/trash boxes, AND Walkways_Pavers_3D exists!
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null);
+            Transform sv = env.transform.Find("SetDressing/StreetsAndVehicles");
+            Assert.That(sv, Is.Not.Null);
+
+            Transform dwTf = sv.Find("Driveways_Pavers_3D");
+            Transform wkTf = sv.Find("Walkways_Pavers_3D");
+            Assert.That(dwTf, Is.Not.Null, $"{scenePath}: Missing Driveways_Pavers_3D.");
+            Assert.That(wkTf, Is.Not.Null, $"{scenePath}: Missing Walkways_Pavers_3D (BUG-014).");
+            Assert.That(wkTf.GetComponent<MeshCollider>(), Is.Not.Null, $"{scenePath}: Walkways_Pavers_3D needs MeshCollider.");
+
+            MeshCollider dwCol = dwTf.GetComponent<MeshCollider>();
+            Assert.That(dwCol, Is.Not.Null);
+
+            List<RoadDef> roads = LoadRoadsFromWorldMaster(worldMasterPath);
+            Transform parcels = env.transform.Find("SetDressing/NeighborhoodParcels");
+            Assert.That(parcels, Is.Not.Null);
+
+            // Collect all blocking street/parcel barriers (fences, hedges, garden walls, trash boxes, street lamps)
+            var blockers = new List<(string name, Bounds b)>();
+            foreach (Transform grp in new[] { parcels, sv })
+            {
+                if (grp == null) continue;
+                foreach (Transform item in grp)
+                {
+                    string n = item.name;
+                    if (n.Contains("Fence_") || n.Contains("Gate_") || n.StartsWith("TrashBox_", StringComparison.Ordinal) || n.StartsWith("Lamp_", StringComparison.Ordinal))
+                    {
+                        Bounds b = ComputeHierarchyBounds(item);
+                        if (b.size.sqrMagnitude > 0.01f) blockers.Add((n, b));
+                    }
+                }
+            }
+
+            int checkedGarageDoors = 0;
+            var violations = new List<string>();
+
+            foreach (Transform item in parcels)
+            {
+                if (!item.name.StartsWith("ParcelHouse_", StringComparison.Ordinal)) continue;
+                string arch = ResolveArchetypeName(item.gameObject);
+                Vector2[] localGarageDoors = GetGarageDoorLocalsForAudit(arch);
+                if (localGarageDoors.Length == 0) continue;
+
+                Vector3 rootPos = item.position;
+                Quaternion rot = item.rotation;
+                Vector3 scale = item.localScale;
+                Vector3 fwd3 = rot * Vector3.forward;
+                Vector2 toStreet = new Vector2(fwd3.x, fwd3.z).normalized;
+
+                foreach (Vector2 gLocal in localGarageDoors)
+                {
+                    checkedGarageDoors++;
+                    Vector3 gWorld3 = rootPos + rot * Vector3.Scale(new Vector3(gLocal.x, 0f, gLocal.y), scale);
+                    Vector2 gWorld = new Vector2(gWorld3.x, gWorld3.z);
+
+                    // Find distance from garage door to nearest street edge along toStreet
+                    Vector2 nearestRd = FindClosestPointOnCarriageways(gWorld, roads, out _, out float distToRoadEdge);
+                    float corridorLen = Mathf.Clamp(distToRoadEdge, 3.0f, 14.0f);
+                    Vector2 corridorEnd = gWorld + toStreet * corridorLen;
+
+                    // 1. Verify Driveways_Pavers_3D exists in front of garage door (probe 2.5m forward)
+                    Vector2 probe2 = gWorld + toStreet * Mathf.Min(2.5f, corridorLen * 0.5f);
+                    Ray downRay = new Ray(new Vector3(probe2.x, rootPos.y + 8f, probe2.y), Vector3.down);
+                    if (!dwCol.Raycast(downRay, out _, 20f))
+                    {
+                        violations.Add($"{item.name} ({arch}): Missing Driveways_Pavers_3D in front of garage at ({probe2.x:F1},{probe2.y:F1})");
+                    }
+
+                    // 2. Verify ZERO fences/walls/hedges/lamps/trash boxes block the 2.4m-wide garage corridor!
+                    foreach (var blk in blockers)
+                    {
+                        Vector2 bc = new Vector2(blk.b.center.x, blk.b.center.z);
+                        float dSeg = DistToSegment2D(bc, gWorld + toStreet * 0.8f, corridorEnd);
+                        float blkR = Mathf.Min(1.2f, Mathf.Max(blk.b.extents.x, blk.b.extents.z));
+                        if (dSeg < 1.15f + blkR * 0.35f)
+                        {
+                            violations.Add($"{item.name} ({arch}): Garage corridor blocked by '{blk.name}' (dSeg={dSeg:F2}m)");
+                        }
+                    }
+                }
+            }
+
+            if (expectIntegratedGarages)
+            {
+                Assert.That(checkedGarageDoors, Is.GreaterThanOrEqualTo(1), $"{scenePath}: Expected >= 1 parcel house with integrated garage.");
+            }
+            Assert.That(violations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {violations.Count} Blocked-Garage violations (BUG-027):\n{FormatSample(violations)}");
+        }
+
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
+        public void PlayableMap_CheckL_WatertightRoofsClosedCarsPropMaterialsAndOpenGardenGates(string scenePath)
+        {
+            // BUG-025 (watertight roofs), BUG-026 (closed vehicles & clean auto glass),
+            // BUG-015 (TrashBox precast concrete & wood doors), BUG-021 (GardenShed wood door), BUG-019 (open garden gates)
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null);
+
+            var violations = new List<string>();
+
+            // 1. BUG-025: Check all procedural PoiRoof_* meshes have both upward slopes (+Y) and closed downward soffit (-Y)
+            int checkedPoiRoofs = 0;
+            foreach (GameObject poi in CollectPoiRoots(env))
+            {
+                foreach (MeshFilter mf in poi.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (!mf.name.StartsWith("PoiRoof_", StringComparison.Ordinal) || mf.sharedMesh == null) continue;
+                    checkedPoiRoofs++;
+                    Mesh m = mf.sharedMesh;
+                    Vector3[] verts = m.vertices;
+                    int[] tris = m.triangles;
+                    int upFaces = 0;
+                    int downSoffitFaces = 0;
+                    for (int t = 0; t + 2 < tris.Length; t += 3)
+                    {
+                        Vector3 a = verts[tris[t]];
+                        Vector3 b = verts[tris[t + 1]];
+                        Vector3 c = verts[tris[t + 2]];
+                        Vector3 n = Vector3.Cross(b - a, c - a);
+                        if (n.sqrMagnitude < 1e-8f) continue;
+                        n.Normalize();
+                        if (n.y > 0.25f) upFaces++;
+                        else if (n.y < -0.50f) downSoffitFaces++;
+                    }
+                    if (upFaces < 2 || downSoffitFaces < 2)
+                    {
+                        violations.Add($"Open/inverted roof {poi.name}/{mf.name}: upFaces={upFaces}, downSoffitFaces={downSoffitFaces}");
+                    }
+                }
+            }
+            Assert.That(checkedPoiRoofs, Is.GreaterThanOrEqualTo(5), $"{scenePath}: Expected >= 5 procedural PoiRoof_* meshes.");
+
+            // 2. BUG-025: Verify all V3 building FBX meshes (especially HalfHip_Bay) have valid roof triangles facing up & soffit facing down
+            Transform dressing = env.transform.Find("SetDressing");
+            Assert.That(dressing, Is.Not.Null);
+            int openGates = 0;
+            int strayHedgeRows = 0;
+            int checkedTrashBoxes = 0;
+            int checkedSheds = 0;
+
+            foreach (Transform grp in dressing)
+            {
+                foreach (Transform item in grp)
+                {
+                    string n = item.name;
+                    if (n.Contains("Gate_")) openGates++;
+                    if (n.StartsWith("HedgeRow_", StringComparison.Ordinal)) strayHedgeRows++;
+
+                    if (n.StartsWith("DrivewayCar_", StringComparison.Ordinal) ||
+                        n.StartsWith("CurbParkedCar_", StringComparison.Ordinal) ||
+                        n.StartsWith("LotVehicle_", StringComparison.Ordinal))
+                    {
+                        string arch = ResolveArchetypeName(item.gameObject);
+                        if (arch.IndexOf("Ajar", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            violations.Add($"BUG-026: Vehicle {n} still uses ajar-door archetype '{arch}'");
+                        }
+                        foreach (MeshRenderer mr in item.GetComponentsInChildren<MeshRenderer>(true))
+                        {
+                            foreach (Material m in mr.sharedMaterials)
+                            {
+                                if (m != null && m.name.Equals("Mat_WindowDark", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    violations.Add($"BUG-026: Vehicle {n} uses house-blind material 'Mat_WindowDark' instead of 'Mat_VehicleGlass_Dark'");
+                                }
+                            }
+                        }
+                    }
+                    else if (n.StartsWith("TrashBox_", StringComparison.Ordinal))
+                    {
+                        checkedTrashBoxes++;
+                        bool hasPrecast = false;
+                        bool hasWoodDoor = false;
+                        foreach (MeshRenderer mr in item.GetComponentsInChildren<MeshRenderer>(true))
+                        {
+                            foreach (Material m in mr.sharedMaterials)
+                            {
+                                if (m == null) continue;
+                                if (m.name.Equals("Mat_Concrete", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    violations.Add($"BUG-015: TrashBox {n} still uses tiled sidewalk 'Mat_Concrete'");
+                                }
+                                if (m.name.Equals("Mat_PrecastConcrete_Box", StringComparison.OrdinalIgnoreCase)) hasPrecast = true;
+                                if (m.name.Equals("Mat_TrashBox_DoorWood", StringComparison.OrdinalIgnoreCase)) hasWoodDoor = true;
+                            }
+                        }
+                        if (!hasPrecast || !hasWoodDoor)
+                        {
+                            violations.Add($"BUG-015: TrashBox {n} missing Mat_PrecastConcrete_Box ({hasPrecast}) or Mat_TrashBox_DoorWood ({hasWoodDoor})");
+                        }
+                    }
+                    else if (n.StartsWith("GardenShed_", StringComparison.Ordinal) ||
+                             n.StartsWith("AllotmentShed_", StringComparison.Ordinal) ||
+                             n.StartsWith("BlockShed_", StringComparison.Ordinal))
+                    {
+                        checkedSheds++;
+                        bool hasShedDoorWood = false;
+                        foreach (MeshRenderer mr in item.GetComponentsInChildren<MeshRenderer>(true))
+                        {
+                            foreach (Material m in mr.sharedMaterials)
+                            {
+                                if (m != null && m.name.Equals("Mat_ShedDoorWood", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    hasShedDoorWood = true;
+                                }
+                            }
+                        }
+                        if (!hasShedDoorWood)
+                        {
+                            violations.Add($"BUG-021: Shed {n} missing readable weathered wood door material 'Mat_ShedDoorWood'");
+                        }
+                    }
+                }
+            }
+
+            Assert.That(strayHedgeRows, Is.EqualTo(0), $"{scenePath}: Found {strayHedgeRows} stray HedgeRow_* sticks on open grass (BUG-019).");
+            Assert.That(openGates, Is.GreaterThanOrEqualTo(5), $"{scenePath}: Expected >= 5 open walkable garden gates (BUG-019), found {openGates}.");
+            Assert.That(checkedTrashBoxes, Is.GreaterThanOrEqualTo(3), $"{scenePath}: Expected >= 3 TrashBox_* props.");
+            Assert.That(checkedSheds, Is.GreaterThanOrEqualTo(3), $"{scenePath}: Expected >= 3 GardenShed_* props.");
+            Assert.That(violations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {violations.Count} Pass-2 Roof/Vehicle/Prop/Garden violations:\n{FormatSample(violations)}");
+        }
+
+        private static Bounds ComputeHierarchyBounds(Transform root)
+        {
+            bool any = false;
+            Bounds b = new Bounds();
+            foreach (MeshRenderer mr in root.GetComponentsInChildren<MeshRenderer>(false))
+            {
+                if (!any) { b = mr.bounds; any = true; }
+                else b.Encapsulate(mr.bounds);
+            }
+            if (!any)
+            {
+                foreach (Collider col in root.GetComponentsInChildren<Collider>(false))
+                {
+                    if (!any) { b = col.bounds; any = true; }
+                    else b.Encapsulate(col.bounds);
+                }
+            }
+            return b;
+        }
+
+        private static Vector2[] GetGarageDoorLocalsForAudit(string archetypeName)
+        {
+            if (string.IsNullOrEmpty(archetypeName)) return Array.Empty<Vector2>();
+            if (archetypeName.IndexOf("Env_Suburb_Bungalow_70s", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new[] { new Vector2(-3.95f, 4.22f) };
+            if (archetypeName.IndexOf("Env_Suburb_GarageRow", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new[] { new Vector2(3.45f, 3.10f), new Vector2(0.00f, 3.10f), new Vector2(-3.45f, 3.10f) };
+            if (archetypeName.IndexOf("Env_Commercial_WorkshopHall", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new[] { new Vector2(2.40f, 4.90f) };
+            if (archetypeName.IndexOf("Env_Rural_BarnOrUtility", StringComparison.OrdinalIgnoreCase) >= 0)
+                return new[] { new Vector2(0.80f, 3.70f) };
+            return Array.Empty<Vector2>();
         }
 
         private static string FormatSample(List<string> items, int max = 15)

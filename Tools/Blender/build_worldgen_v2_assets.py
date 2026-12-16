@@ -383,6 +383,55 @@ def build_hedge_trimmed_4m(out_dir):
 # 3. GARDENS, BACKYARD & BLOCK INFILL PROPS
 # ---------------------------------------------------------------------------
 
+def build_garden_gate_open_4m(out_dir):
+    """4.0m modular wooden fence segment with two sturdy posts & a 110-deg open swung garden gate leaf (BUG-019)."""
+    env.clear_scene()
+    objs = []
+    # Left & right short fence wings (-2.0..-0.86 and +0.86..+2.0) -> leaves 1.56m wide clear NavMesh opening!
+    for side_sign in (-1.0, 1.0):
+        outer_x = side_sign * 1.94
+        gate_post_x = side_sign * 0.84
+        # Outer concrete post & sturdy timber gate post (extending -0.50m into slope)
+        objs.append(env.make_box(f"EndPost_{side_sign}", (0.12, 0.12, 1.66), (outer_x, 0.0, 0.34), mat="Mat_Concrete", bevel=0.01))
+        objs.append(env.make_box(f"GatePost_{side_sign}", (0.14, 0.14, 1.82), (gate_post_x, 0.0, 0.42), mat="Mat_Concrete", bevel=0.012))
+        objs.append(env.make_box(f"GatePostCap_{side_sign}", (0.18, 0.18, 0.06), (gate_post_x, 0.0, 1.34), mat="Mat_Concrete", bevel=0.008))
+        wing_cx = side_sign * 1.39
+        wing_w = 1.06
+        for rz in (0.34, 0.88):
+            objs.append(env.make_box(f"WingRail_{side_sign}_{rz}", (wing_w, 0.06, 0.09), (wing_cx, 0.05, rz), mat="Mat_WoodWeathered"))
+        for k in range(5):
+            sx = side_sign * (1.02 + k * 0.19)
+            objs.append(env.make_box(f"WingSlat_{side_sign}_{k}", (0.13, 0.035, 1.12), (sx, 0.09, 0.60), mat="Mat_WoodWeathered"))
+
+    # Swung-open wooden garden gate leaf hinged on left gate post (-0.77, 0.0) opened 108 deg inward (+Y)
+    pivot = Vector((-0.77, 0.06, 0.0))
+    open_ang = math.radians(108.0)
+    gate_w = 1.18
+    gate_parts = [
+        env.make_box("GateStileL", (0.08, 0.055, 1.10), (0.04, 0.0, 0.62), mat="Mat_ShedDoorWood", bevel=0.006),
+        env.make_box("GateStileR", (0.08, 0.055, 1.10), (gate_w - 0.04, 0.0, 0.62), mat="Mat_ShedDoorWood", bevel=0.006),
+        env.make_box("GateRailTop", (gate_w, 0.055, 0.08), (gate_w * 0.5, 0.0, 1.08), mat="Mat_ShedDoorWood"),
+        env.make_box("GateRailBot", (gate_w, 0.055, 0.08), (gate_w * 0.5, 0.0, 0.24), mat="Mat_ShedDoorWood"),
+        env.make_box("GateBrace", (1.22, 0.04, 0.075), (gate_w * 0.5, -0.02, 0.66), rot=(0.0, -0.62, 0.0), mat="Mat_ShedDoorWood"),
+        env.make_box("GateHingeTop", (0.28, 0.07, 0.045), (0.14, 0.0, 1.02), mat="Mat_MetalDark"),
+        env.make_box("GateHingeBot", (0.28, 0.07, 0.045), (0.14, 0.0, 0.30), mat="Mat_MetalDark"),
+        env.make_box("GateLatch", (0.09, 0.09, 0.05), (gate_w - 0.08, 0.0, 0.92), mat="Mat_MetalDark"),
+    ]
+    for k in range(6):
+        px = 0.14 + k * 0.18
+        gate_parts.append(env.make_box(f"GatePicket_{k}", (0.12, 0.032, 1.08), (px, 0.035, 0.64), mat="Mat_ShedDoorWood"))
+
+    rot_m = Euler((0.0, 0.0, open_ang), 'XYZ')
+    for gp in gate_parts:
+        v = gp.location.copy()
+        v.rotate(rot_m)
+        gp.location = pivot + v
+        gp.rotation_euler.z += open_ang
+        objs.append(gp)
+
+    env.join_and_export(objs, os.path.join(out_dir, "Prop_GardenGate_Open_4m.fbx"), "Prop_GardenGate_Open_4m")
+
+
 def build_garden_shed(out_dir):
     env.clear_scene()
     objs = []
@@ -393,10 +442,38 @@ def build_garden_shed(out_dir):
     objs.append(env.make_box("ShedBody", (w, d, h), (0, 0, h * 0.5 + 0.10), mat="Mat_WoodWeathered", uv_scale=0.5))
     # Pitched gable roof with porch overhang
     objs.append(env.make_gable_prism("ShedRoof", w + 0.55, d + 0.85, 0.95, (0, -0.15, h + 0.10), ridge_along_y=False, mat="Mat_RoofSlate", uv_scale=0.45))
-    # Door & small window on front (-Y -> Unity +Z)
-    objs.append(env.make_box("ShedDoor", (0.86, 0.10, 1.88), (-0.55, -d * 0.5 - 0.03, 1.08), mat="Mat_MetalDark"))
-    objs.append(env.make_box("ShedWinFrame", (0.88, 0.12, 0.78), (0.75, -d * 0.5 - 0.03, 1.48), mat="Mat_WoodWeathered"))
-    objs.append(env.make_box("ShedWinGlass", (0.72, 0.14, 0.62), (0.75, -d * 0.5 - 0.04, 1.48), mat="Mat_WindowDark"))
+
+    # Readable weathered wooden shed door with planks, Z-brace, strap hinges & latch (fixes BUG-021 pitch-black door!)
+    door_cx = -0.55
+    door_y = -d * 0.5 - 0.03
+    door_w, door_h = 0.90, 1.90
+    # Door jamb surround frame
+    objs.append(env.make_box("ShedDoorFrameL", (0.06, 0.10, door_h + 0.06), (door_cx - door_w * 0.5 - 0.02, door_y, 1.10), mat="Mat_Trim_WarmWood"))
+    objs.append(env.make_box("ShedDoorFrameR", (0.06, 0.10, door_h + 0.06), (door_cx + door_w * 0.5 + 0.02, door_y, 1.10), mat="Mat_Trim_WarmWood"))
+    objs.append(env.make_box("ShedDoorFrameT", (door_w + 0.14, 0.10, 0.07), (door_cx, door_y, 1.10 + door_h * 0.5 + 0.01), mat="Mat_Trim_WarmWood"))
+    # Vertical wooden planks (5 slightly beveled slats in lighter weathered shed-door timber)
+    n_planks = 5
+    plank_w = (door_w - 0.02) / n_planks
+    for pi in range(n_planks):
+        px = door_cx - (door_w - 0.02) * 0.5 + (pi + 0.5) * plank_w
+        objs.append(env.make_box(f"ShedDoorPlank_{pi}", (plank_w - 0.008, 0.06, door_h), (px, door_y, 1.08), mat="Mat_ShedDoorWood", bevel=0.006, uv_scale=0.75))
+    # Horizontal top/bottom ledges + classic diagonal Z-brace
+    objs.append(env.make_box("ShedDoorLedgeTop", (door_w - 0.04, 0.045, 0.11), (door_cx, door_y - 0.035, 1.78), mat="Mat_Trim_WarmWood", bevel=0.005))
+    objs.append(env.make_box("ShedDoorLedgeBot", (door_w - 0.04, 0.045, 0.11), (door_cx, door_y - 0.035, 0.42), mat="Mat_Trim_WarmWood", bevel=0.005))
+    objs.append(env.make_box("ShedDoorZBrace", (0.10, 0.04, 1.48), (door_cx, door_y - 0.032, 1.10), rot=(0.0, 0.50, 0.0), mat="Mat_Trim_WarmWood", bevel=0.005))
+    # Iron strap hinges on left side + latch handle on right side
+    objs.append(env.make_box("ShedHingeTop", (0.34, 0.03, 0.055), (door_cx - door_w * 0.5 + 0.18, door_y - 0.055, 1.78), mat="Mat_MetalDark"))
+    objs.append(env.make_box("ShedHingeBot", (0.34, 0.03, 0.055), (door_cx - door_w * 0.5 + 0.18, door_y - 0.055, 0.42), mat="Mat_MetalDark"))
+    objs.append(env.make_box("ShedHandlePlate", (0.05, 0.035, 0.18), (door_cx + door_w * 0.5 - 0.10, door_y - 0.055, 1.06), mat="Mat_MetalDark"))
+    objs.append(env.make_box("ShedHandleLever", (0.13, 0.045, 0.035), (door_cx + door_w * 0.5 - 0.14, door_y - 0.085, 1.08), mat="Mat_Trim_Zinc"))
+
+    # Lighter framed window with cross-mullions + subtle weathered wood shutter slats
+    win_cx = 0.75
+    win_z = 1.48
+    objs.append(env.make_box("ShedWinFrame", (0.92, 0.12, 0.82), (win_cx, door_y, win_z), mat="Mat_Trim_WarmWood"))
+    objs.append(env.make_box("ShedWinGlass", (0.76, 0.13, 0.66), (win_cx, door_y - 0.01, win_z), mat="Mat_ShedDoorWood"))
+    objs.append(env.make_box("ShedWinMulV", (0.05, 0.15, 0.68), (win_cx, door_y - 0.02, win_z), mat="Mat_Trim_WarmWood"))
+    objs.append(env.make_box("ShedWinMulH", (0.78, 0.15, 0.05), (win_cx, door_y - 0.02, win_z), mat="Mat_Trim_WarmWood"))
     env.join_and_export(objs, os.path.join(out_dir, "Prop_GardenShed.fbx"), "Prop_GardenShed")
 
 
@@ -537,9 +614,9 @@ def _build_vehicle_common(out_dir, filename, obj_name, body_mat, body_size, cabi
     objs.append(env.make_box("Chassis", (bw, bd, bh), (0, 0, 0.34 + bh * 0.5), mat=body_mat, bevel=0.08, uv_scale=0.5))
     # Upper cabin
     objs.append(env.make_box("Cabin", (cw, cd, ch), cabin_loc, mat=body_mat, bevel=0.07, uv_scale=0.5))
-    # Darkened windows wrap
-    objs.append(env.make_box("GlassSide", (cw + 0.04, cd - 0.28, ch * 0.62), (cabin_loc[0], cabin_loc[1], cabin_loc[2] + 0.03), mat="Mat_WindowDark"))
-    objs.append(env.make_box("GlassFrontBack", (cw - 0.24, cd + 0.04, ch * 0.60), (cabin_loc[0], cabin_loc[1], cabin_loc[2] + 0.02), mat="Mat_WindowDark"))
+    # Darkened windows wrap (clean automotive glass, zero house blind stripes — BUG-026)
+    objs.append(env.make_box("GlassSide", (cw + 0.04, cd - 0.28, ch * 0.62), (cabin_loc[0], cabin_loc[1], cabin_loc[2] + 0.03), mat="Mat_VehicleGlass_Dark"))
+    objs.append(env.make_box("GlassFrontBack", (cw - 0.24, cd + 0.04, ch * 0.60), (cabin_loc[0], cabin_loc[1], cabin_loc[2] + 0.02), mat="Mat_VehicleGlass_Dark"))
     # Bumpers & grille
     objs.append(env.make_box("BumperF", (bw + 0.04, 0.20, 0.26), (0, -bd * 0.5 - 0.02, 0.42), mat="Mat_RubberDark", bevel=0.03))
     objs.append(env.make_box("BumperR", (bw + 0.04, 0.20, 0.26), (0, bd * 0.5 + 0.02, 0.42), mat="Mat_RubberDark", bevel=0.03))
@@ -596,6 +673,7 @@ def main():
     build_fence_metal_mesh(out_dir)
     build_wall_garden_low(out_dir)
     build_hedge_trimmed_4m(out_dir)
+    build_garden_gate_open_4m(out_dir)
 
     # 3. Gardens & Infill
     build_garden_shed(out_dir)

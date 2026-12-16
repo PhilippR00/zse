@@ -239,3 +239,41 @@ Diese Erkenntnisse aus dem Linden-Apotheke-Pilot-Gate sind verbindlicher Standar
 - **EditMode-Assembly-Grenze:** `ZSE.Tests.EditMode.asmdef` referenziert ausschließlich `ZSE.Core.Simulation` (nicht `ZSE.Game.Runtime`); Szenen-Audits in EditMode prüfen GameObjects/Components direkt über Unity-Core-APIs.
 - **Scharfe 1024-Splatmap vs. 513-Heightmap:** `terrain_splatmap.png` bleibt für Determinismus-Kompatibilität auf Heightmap-Auflösung (`513×513`), während `WorldCompilerEditor.ApplyVectorExact1024RoadSplatPass` die Unity-Terrain-Alphamap direkt auf nativen `1024×1024` vektor-exakt nachschärft (0 Bordstein-Bluten unter 3D-Fahrbahn-/Gehweg-Meshes).
 
+---
+
+## 7. Verbindliche Pass-2-Regeln (Bugfix & Map-Realismus-Standard · `BUG-014`–`BUG-028`)
+
+Diese Regeln gelten verbindlich für `Map01_Lindenstrasse`, `Map02_Altstadt` sowie **alle** künftigen ZSE-Sektoren und werden durch `validate_floorplan.py` sowie `MapRealismAuditTests.cs` (**Checks G–L**) automatisch erzwungen:
+
+1. **Beidseitige `DoorClearanceZone` & Treppen-Freihaltung (`BUG-028` · Check G):**
+   - `validate_floorplan.py` und `WorldCompilerEditor.cs` erzwingen um **jede** Außen- und Innentür eine harte beidseitige No-Spawn-Zone (`≥ 1,6 m × 1,8 m` inkl. Schwenkbereich) sowie freie Treppen-An-/Austritte.
+   - Loot-Kisten und Innenraum-Props dürfen niemals einen Türdurchgang oder Treppenabsatz blockieren (automatischer Fallback an freie Raumwände/Raumecken).
+2. **Systematische Tür-Schwenklogik (`BUG-022` · Check H):**
+   - Außentüren schwingen stets nach innen; Innentüren schwingen **immer in den jeweiligen Zielraum hinein** gegen eine freie Seitenwand — niemals in enge Flure, Treppenhäuser oder vor Treppengeländer (`0` Türblatt-Treppen-/Geländer-Kollisionen).
+3. **Schlafzimmer-Betten & Interior-Wall-Clipping (`BUG-023` · Check I):**
+   - Betten (`Prop_DoubleBed_V3.fbx` & `Prop_Bed_V3.fbx`) stehen mit dem Kopfteil sauber an der Wand (in Blender `+Y` → Unity `-Z`, Fußende in den Raum `+Z`) mit begehbarem Abstand; max. 1 Bett pro Schlafzimmer; **0 Möbel-in-Wand-Überschneidungen** über alle POIs.
+4. **Innenwände, OG-Böden & Gebäudeecken (`BUG-024`):**
+   - Innenwände (`Mod_Wall_Int_2m`, `Mod_Wall_Int_Door_2m`) und Innenputz-Lagen der Außenwände enden bei `FH - 0,08 m` (`3,42 m`, bündig in der Deckenplatte `3,32..3,48 m`), sodass keine EG-Wand durch OG-Holzböden sticht.
+   - Äußere Eckpfeiler (`Mod_CornerPillar_*`) sind `WT_EXT` (`0,28 m`) breit und `±0,03 m` nach außen versetzt — wasserdichte Außenkante bei `0` durchblitzendem Klinker in Putz-Innenecken.
+5. **Wasserdichte Dach-Geometrie (`BUG-025` · Check L):**
+   - Alle Blender-Gebäudedächer (`build_suburb_buildings_v3.py`, inkl. Krüppelwalmdach `HalfHipRoof`) werden per Manifold- und positivem Signed-Volume-Assert exportiert (geschlossene Ortgang-, Traufkasten-/Soffit- und Dachflächen).
+   - Alle prozeduralen POI-Dächer (`BuildProceduralPoiRoof`: Sattel-, Walm- und Pultdach) erzeugen konsistente Außen-Normalen in beiden First-Ausrichtungen (`ridgeAlongX` & `!ridgeAlongX`) inkl. geschlossener Untersicht (Soffit) und Stirnbretter.
+6. **Gegner-Todes-Bodenkontakt (`BUG-017` · PlayMode-Test `ZombieDeathGroundContactPlayModeTests`):**
+   - `EnemyCorpseGroundingHelper` gleicht in `ZombieEnemyController.LateUpdate()` und `RaiderEnemyController.LateUpdate()` Unitys Humanoid-`lockRootHeightY` aus und senkt tote Gegner per 2-Punkt-Ground-Raycast (inkl. Hang-Neigung ±28° und Terrain-Fallback) zuverlässig auf Asphalt, Gehwege, Treppen und Hänge ab.
+7. **Bündige 3D-Bürgersteige & saubere Splat-Grenzen (`BUG-016`):**
+   - `Sidewalks_AllRoads_3D` reichen bündig bis direkt an die Fahrbahnkante (`halfW + 0,02 m`, unter `Curbs_AllRoads_3D`) und werden mit `0,45 m`-Sampling + 6-stufiger Binärsuche exakt (`0,00 m` Lücke) an jede `Driveways_Pavers_3D`-Kante herangeführt. Terrain-Beton-Splat bleibt strikt unter den 3D-Platten.
+8. **Keine im Hang versunkenen Häuser & keine schwebenden Eingangstreppen (`BUG-020` & `BUG-018` · Check J):**
+   - Jedes Parzellen-/Füllhaus prüft alle 9 Footprint-Punkte (4 Ecken + 4 Kantenmitten + Zentrum), lehnt Steilhänge `> 1,95 m` ab und setzt `houseBaseY = maxFootprintTerrainY + 0,12 m`.
+   - Alle Gebäudesockel und Eingangstreppen inkl. Geländerpfosten reichen bis `-SKIRT_DEPTH = -2,80 m` in den Hang hinein (`0` schwebende Stufen/Pfosten).
+9. **Garagen-Zufahrts-Regel & Haustür-Zugangswege (`BUG-027` & `BUG-014` · Check K):**
+   - `GetBuildingAccessMetadata` hinterlegt lokale Haustür- und Garagentor-Positionen aller 12 v3-Archetypen.
+   - Jede integrierte Garage erhält zwingend eine durchgehende gepflasterte Einfahrt (`Driveways_Pavers_3D`) bis zur Straße — Vorgartenzäune, Mauern, Hecken, Laternen, Bäume und Mülltonnenboxen werden im gesamten Korridor ausgespart (`0` blockierte Garagen).
+   - Jedes Parzellenhaus erhält einen `1,44 m` breiten gepflasterten 3D-Zugangsweg (`Walkways_Pavers_3D` + `Walkways_Edging_3D`, mit `MeshCollider`) vom Gehweg durch die Zaunöffnung bis zu den Haustürstufen.
+10. **Geschlossene Gärten mit offenem Gartentor (`BUG-019` · Check L):**
+    - Hinterhöfe, Schrebergärten (`allotment_gardens`) und Blockgärten erhalten geschlossene 4-seitige Einfriedungen mit jeweils einem begehbaren offenen Gartentor (`Prop_GardenGate_Open_4m.fbx`, exakter `MeshCollider`). Isolierte lose Zaun-/Hecken-Sticks (`HedgeRow_*`) auf offener Wiese sind verboten (ersetzt durch organische Buschgruppen).
+11. **Props, Texturen & geschlossene Fahrzeuge (`BUG-015`, `BUG-021`, `BUG-026` · Check L):**
+    - Alle geparkten Fahrzeuge nutzen **sauber geschlossene Türen** (kein `Ajar`-Modell im Spawn-Pool) und dunkles Autoglas (`Mat_VehicleGlass_Dark`, 0 Haus-Rolladen-Streifen `Mat_WindowDark`).
+    - Mülltonnen-Garagen (`Prop_TrashBinEnclosure_V3.fbx`) nutzen fugenlosen Fertig-/Waschbeton (`Mat_PrecastConcrete_Box`) und 3D-Lattenholztüren (`Mat_TrashBox_DoorWood`).
+    - Gartenhütten (`Prop_GardenShed.fbx`) nutzen eine klar lesbare verwitterte Holztür mit Z-Strebe und Beschlägen (`Mat_ShedDoorWood`).
+
+
