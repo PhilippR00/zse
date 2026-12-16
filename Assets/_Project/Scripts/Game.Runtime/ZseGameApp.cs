@@ -29,11 +29,15 @@ namespace ZSE.Game.Runtime
         [SerializeField] private TextAsset _coopRaidConfigJson;
         [SerializeField] private string _hubSceneName = DefaultHubSceneName;
         [SerializeField] private string _customSaveRootOverride = string.Empty;
+        [SerializeField] private string _customSettingsRootOverride = string.Empty;
 
         public static ZseGameApp Instance { get; private set; }
 
         private bool _initialized;
         private ProfileSaveStore _saveStore;
+        private GameSettingsStore _settingsStore;
+        private GameSettingsState _gameSettings;
+        private DisplayApplyOutcome _lastAppliedDisplay;
         private ProfileCatalogState _catalog;
         private ItemsAndLoadoutsConfig _itemsConfig;
         private InfectionConfig _infectionConfig;
@@ -51,6 +55,9 @@ namespace ZSE.Game.Runtime
         private CoopSessionController _coopSession;
 
         public ProfileSaveStore SaveStore => _saveStore;
+        public GameSettingsStore SettingsStore => _settingsStore;
+        public GameSettingsState GameSettings => _gameSettings ?? (_gameSettings = GameSettingsState.CreateDefault());
+        public DisplayApplyOutcome LastAppliedDisplay => _lastAppliedDisplay;
         public SteamRuntimeManager SteamRuntime => EnsureSteamRuntime();
         public SteamRuntimeManager SteamRuntimeOrNull => _steamRuntime;
         public CoopSessionController CoopSession => EnsureCoopSession();
@@ -93,6 +100,7 @@ namespace ZSE.Game.Runtime
         public string LastSaveStatusMessage { get; private set; } = "BEREIT";
 
         public event Action StateChanged;
+        public event Action<GameSettingsState> SettingsChanged;
 
         public bool IsAuthority
         {
@@ -148,6 +156,12 @@ namespace ZSE.Game.Runtime
                 ? new ProfileSaveStore()
                 : new ProfileSaveStore(_customSaveRootOverride);
 
+            _settingsStore = string.IsNullOrWhiteSpace(_customSettingsRootOverride)
+                ? new GameSettingsStore()
+                : new GameSettingsStore(_customSettingsRootOverride);
+            _gameSettings = _settingsStore.Load();
+            _lastAppliedDisplay = DisplaySettingsApplier.Apply(_gameSettings);
+
             ReloadCatalogFromDisk();
             _initialized = true;
             EnsureSteamRuntime();
@@ -199,6 +213,13 @@ namespace ZSE.Game.Runtime
                 ? new ProfileSaveStore()
                 : new ProfileSaveStore(_customSaveRootOverride);
 
+            if (!string.IsNullOrWhiteSpace(_customSaveRootOverride) && string.IsNullOrWhiteSpace(_customSettingsRootOverride))
+            {
+                _settingsStore = new GameSettingsStore(System.IO.Path.Combine(_customSaveRootOverride, "_Settings"));
+                _gameSettings = _settingsStore.Load();
+                _lastAppliedDisplay = DisplaySettingsApplier.Apply(_gameSettings);
+            }
+
             HasPendingSceneRaid = false;
             StartInHubOnNextLoad = false;
 
@@ -208,6 +229,59 @@ namespace ZSE.Game.Runtime
             }
 
             NotifyStateChanged();
+        }
+
+        /// <summary>
+        /// Redirects profile-independent settings persistence to a custom directory (primarily for isolated tests).
+        /// </summary>
+        public void ConfigureIsolatedSettingsStore(string settingsRootDirectoryPath, bool reloadSettings = true)
+        {
+            InitializeIfNeeded();
+            _customSettingsRootOverride = settingsRootDirectoryPath ?? string.Empty;
+            _settingsStore = string.IsNullOrWhiteSpace(_customSettingsRootOverride)
+                ? new GameSettingsStore()
+                : new GameSettingsStore(_customSettingsRootOverride);
+
+            if (reloadSettings)
+            {
+                _gameSettings = _settingsStore.Load();
+                _lastAppliedDisplay = DisplaySettingsApplier.Apply(_gameSettings);
+            }
+
+            SettingsChanged?.Invoke(_gameSettings);
+            NotifyStateChanged();
+        }
+
+        public DisplayApplyOutcome SetDisplayMode(GameDisplayMode mode)
+        {
+            InitializeIfNeeded();
+            GameSettingsState next = (_gameSettings != null ? _gameSettings.Clone() : GameSettingsState.CreateDefault());
+            next.DisplayMode = mode;
+            return ApplyAndSaveGameSettings(next);
+        }
+
+        public DisplayApplyOutcome ApplyAndSaveGameSettings(GameSettingsState updated)
+        {
+            InitializeIfNeeded();
+            GameSettingsState normalized = updated != null ? updated.Clone() : GameSettingsState.CreateDefault();
+            normalized.Normalize();
+            _gameSettings = normalized;
+
+            if (_settingsStore == null)
+            {
+                _settingsStore = string.IsNullOrWhiteSpace(_customSettingsRootOverride)
+                    ? new GameSettingsStore()
+                    : new GameSettingsStore(_customSettingsRootOverride);
+            }
+
+            _settingsStore.Save(_gameSettings);
+            _lastAppliedDisplay = DisplaySettingsApplier.Apply(_gameSettings);
+
+            string hhmm = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
+            LastSaveStatusMessage = string.Format(CultureInfo.InvariantCulture, "EINSTELLUNGEN GESPEICHERT · {0}", hhmm);
+            SettingsChanged?.Invoke(_gameSettings);
+            NotifyStateChanged();
+            return _lastAppliedDisplay;
         }
 
         public void ReloadCatalogFromDisk()

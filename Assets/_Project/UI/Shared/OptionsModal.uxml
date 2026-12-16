@@ -1,0 +1,103 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="OptionsModal.uss" />
+    <ui:VisualElement name="options-modal-backdrop" class="options-backdrop hidden">
+
+        <!-- ===================================================================== -->
+        <!-- COMPACT IN-RAID [ESC] PAUSE CARD (Never pauses Time.timeScale!)       -->
+        <!-- ===================================================================== -->
+        <ui:VisualElement name="options-raid-pause-card" class="raid-pause-card hidden">
+            <ui:VisualElement class="options-top-accent" />
+
+            <ui:VisualElement class="raid-pause-header">
+                <ui:Label text="ZSE // EINSATZ-MENÜ" class="options-eyebrow" />
+                <ui:Label text="EINSATZ AKTIV" class="options-title" />
+                <ui:Label text="Kamera &amp; Steuerung entsperrt · Simulation läuft im Co-op live weiter." class="raid-pause-subtitle" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="raid-pause-actions">
+                <ui:Button name="raid-pause-resume-button" text="WEITERSPIELEN [ESC]" class="opt-primary-btn raid-pause-btn" />
+                <ui:Button name="raid-pause-options-button" text="OPTIONEN" class="opt-secondary-btn raid-pause-btn raid-pause-btn-last" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- ===================================================================== -->
+        <!-- MAIN OPTIONS MODAL (Graphics DisplayMode + Audio Placeholder Tab)     -->
+        <!-- ===================================================================== -->
+        <ui:VisualElement name="options-modal-card" class="options-modal-card hidden">
+            <ui:VisualElement class="options-top-accent" />
+
+            <!-- Header -->
+            <ui:VisualElement class="options-header">
+                <ui:VisualElement class="options-header-copy">
+                    <ui:Label text="ZSE // SYSTEM-KONFIGURATION" class="options-eyebrow" />
+                    <ui:Label text="OPTIONEN" class="options-title" />
+                </ui:VisualElement>
+                <ui:Button name="options-btn-close" text="SCHLIESSEN [ESC]" class="opt-ghost-btn" />
+            </ui:VisualElement>
+
+            <!-- Body: Category Rail + Content Pane -->
+            <ui:VisualElement class="options-body">
+                <!-- Left Category Sidebar -->
+                <ui:VisualElement name="options-nav-rail" class="options-nav-rail">
+                    <ui:Label text="KATEGORIEN" class="options-rail-heading" />
+                    <ui:Button name="options-tab-graphics" text="GRAFIK" class="options-cat-btn options-cat-btn-active" />
+                    <ui:Button name="options-tab-audio" text="AUDIO" class="options-cat-btn options-cat-btn-last" />
+                </ui:VisualElement>
+
+                <!-- Right Active Panel -->
+                <ui:VisualElement name="options-content-pane" class="options-content-pane">
+
+                    <!-- CATEGORY 1: GRAFIK -->
+                    <ui:VisualElement name="options-panel-graphics" class="options-panel">
+                        <ui:VisualElement class="options-section-header">
+                            <ui:Label text="ANZEIGE &amp; BILDSCHIRM" class="options-section-title" />
+                            <ui:Label name="options-display-active-pill" text="VOLLBILD" class="options-pill options-pill-amber" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="ANZEIGEMODUS" class="options-setting-label" />
+                                <ui:Label text="Vollbild (Randlos) nutzt die native Monitorauflösung. Fenstermodus startet ein skalierbares 16:9-Fenster." class="options-setting-desc" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="options-segment-group">
+                                <ui:Button name="options-display-fullscreen-btn" text="VOLLBILD" class="options-segment-btn options-segment-btn-active" />
+                                <ui:Button name="options-display-windowed-btn" text="FENSTERMODUS" class="options-segment-btn options-segment-btn-last" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-info-callout">
+                            <ui:Label text="AKTIVER STATUS" class="options-micro-label" />
+                            <ui:Label name="options-display-status-label" text="Vollbild (Randlos · native Auflösung) — wird profilübergreifend gespeichert." class="options-info-text" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <!-- CATEGORY 2: AUDIO (Placeholder) -->
+                    <ui:VisualElement name="options-panel-audio" class="options-panel hidden">
+                        <ui:VisualElement class="options-section-header">
+                            <ui:Label text="AUDIO &amp; SOUND" class="options-section-title" />
+                            <ui:Label text="IN VORBEREITUNG" class="options-pill options-pill-muted" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement name="options-audio-placeholder" class="options-placeholder-card">
+                            <ui:Label text="AUDIO-KATEGORIE ANGELEGT" class="options-eyebrow" />
+                            <ui:Label name="options-audio-placeholder-text" text="Audio-Einstellungen folgen in einem kommenden Update." class="options-placeholder-title" />
+                            <ui:Label text="Geplant für das kommende Audio-Update: Master-Lautstärke, Effekte (Waffen, Treffer &amp; Zombies) sowie Bunker- und Umgebungs-Atmosphäre." class="options-placeholder-desc" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- Footer -->
+            <ui:VisualElement class="options-footer">
+                <ui:Label name="options-save-status-label" text="Einstellungen werden sofort übernommen und lokal gespeichert." class="options-footer-status" />
+                <ui:VisualElement class="options-footer-actions">
+                    <ui:Button name="options-btn-back-pause" text="ZURÜCK" class="opt-secondary-btn options-footer-btn hidden" />
+                    <ui:Button name="options-btn-done" text="FERTIG" class="opt-primary-btn options-footer-btn options-footer-btn-last" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>

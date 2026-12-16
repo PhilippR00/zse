@@ -26,6 +26,7 @@ namespace ZSE.Game.Runtime
         [SerializeField] private HubOverlayController _hubOverlay;
         [SerializeField] private RaidHudController _raidHud;
         [SerializeField] private RaidInventoryOverlayController _inventoryOverlay;
+        [SerializeField] private OptionsModalController _optionsModal;
         [SerializeField] private ThirdPersonCapsuleController _playerController;
         [SerializeField] private PlayerCombatBridge _combatBridge;
         [SerializeField] private SuburbAtmosphereController _atmosphereController;
@@ -83,6 +84,9 @@ namespace ZSE.Game.Runtime
         public AtmosphereAndFlashlightState Atmosphere => _atmosphere;
         public PlayerSurvivalState Survival => _survival;
         public RaidInventoryOverlayController InventoryOverlay => _inventoryOverlay;
+        public OptionsModalController OptionsModal => _optionsModal;
+        public bool IsOptionsModalOpen => _optionsModal != null && _optionsModal.IsOpen;
+        private bool IsAnyRaidModalOpen => (_inventoryOverlay != null && _inventoryOverlay.IsOpen) || IsOptionsModalOpen;
         public NoiseEventBus NoiseBus => _noiseBus;
         public ThirdPersonCapsuleController PlayerController => _playerController;
         public PlayerCombatBridge CombatBridge => _combatBridge;
@@ -211,6 +215,7 @@ namespace ZSE.Game.Runtime
             if (_hubOverlay == null) _hubOverlay = FindAnyObjectByType<HubOverlayController>();
             if (_raidHud == null) _raidHud = FindAnyObjectByType<RaidHudController>();
             if (_inventoryOverlay == null) _inventoryOverlay = FindAnyObjectByType<RaidInventoryOverlayController>();
+            if (_optionsModal == null) _optionsModal = FindAnyObjectByType<OptionsModalController>();
             if (_playerController == null) _playerController = FindAnyObjectByType<ThirdPersonCapsuleController>();
             if (_combatBridge == null) _combatBridge = FindAnyObjectByType<PlayerCombatBridge>();
             if (_atmosphereController == null) _atmosphereController = FindAnyObjectByType<SuburbAtmosphereController>();
@@ -248,6 +253,12 @@ namespace ZSE.Game.Runtime
                 _inventoryOverlay.MoveItemRequested += HandleInventoryMoveItemRequested;
                 _inventoryOverlay.TransferItemRequested += HandleInventoryTransferItemRequested;
                 _inventoryOverlay.DropItemRequested += HandleInventoryDropItemRequested;
+            }
+
+            if (_optionsModal != null)
+            {
+                _optionsModal.DisplayModeSelected += HandleRaidOptionsDisplayModeSelected;
+                _optionsModal.Closed += HandleRaidOptionsClosed;
             }
 
             if (_atmosphere != null && _raidHud != null)
@@ -404,6 +415,12 @@ namespace ZSE.Game.Runtime
                 _inventoryOverlay.DropItemRequested -= HandleInventoryDropItemRequested;
             }
 
+            if (_optionsModal != null)
+            {
+                _optionsModal.DisplayModeSelected -= HandleRaidOptionsDisplayModeSelected;
+                _optionsModal.Closed -= HandleRaidOptionsClosed;
+            }
+
             if (_combatBridge != null)
             {
                 _combatBridge.AttackResolved -= HandleAttackResolved;
@@ -446,6 +463,7 @@ namespace ZSE.Game.Runtime
             _survival?.ResetForRaid();
             _survival?.ApplyProgressionModifiers(_activeProgressionModifiers);
             SetInventoryOverlayOpen(false);
+            SetOptionsModalOpen(false);
             _largeMapRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
 
             // Honor per-sector RaidDurationSeconds on 600–1000m maps

@@ -618,6 +618,12 @@ MAIN MENU / PROFILE SELECTOR (Floating Left over 3D Bunker Diorama) ============
     letter-spacing: 2px;
 }
 
+.menu-options-btn {
+    height: 36px;
+    margin-top: 8px;
+    flex-shrink: 0;
+}
+
 .menu-status-row {
     flex-direction: row;
     justify-content: space-between;
@@ -844,6 +850,14 @@ HUB SHELL: TOP BAR, CONTENT STAGE & BOTTOM BAR =================================
 
 .resource-badge-last {
     margin-right: 0;
+}
+
+.topbar-options-btn {
+    height: 30px;
+    padding-left: 11px;
+    padding-right: 11px;
+    margin-left: 8px;
+    flex-shrink: 0;
 }
 
 /* Main Content Stage */
@@ -1770,6 +1784,7 @@ TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ====
 
 .paperdoll-open-window {
     flex-grow: 1;
+    align-self: stretch;
     height: 100%;
     background-color: transparent;
 }

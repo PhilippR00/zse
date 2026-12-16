@@ -839,6 +839,18 @@ public static class Milestone3FoundationBuilder
         SetObjProp(uiSo, "iconMedSuppliesTexture", TryLoadUiTex("T_UI_Icon_MedSupplies"));
         uiSo.ApplyModifiedPropertiesWithoutUndo();
 
+        // 8b. OptionsModalUI (Shared Graphics/Audio options modal on top of Hub UI)
+        var optionsGo = new GameObject("OptionsModalUI");
+        PanelRenderer optionsPr = optionsGo.AddComponent<PanelRenderer>();
+        var optionsPrSo = new SerializedObject(optionsPr);
+        optionsPrSo.FindProperty("m_PanelSettings").objectReferenceValue =
+            AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
+        optionsPrSo.FindProperty("sourceAsset").objectReferenceValue =
+            AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/_Project/UI/Shared/OptionsModal.uxml");
+        optionsPrSo.FindProperty("m_SortingOrder").intValue = 40;
+        optionsPrSo.ApplyModifiedPropertiesWithoutUndo();
+        OptionsModalController optionsModal = optionsGo.AddComponent<OptionsModalController>();
+
         // 9. HubBunkerLiveStageController (drives all live 3D progression & reactive hardware!)
         var liveStageGo = new GameObject("HubBunkerLiveStageController");
         HubBunkerLiveStageController liveStage = liveStageGo.AddComponent<HubBunkerLiveStageController>();
@@ -865,6 +877,7 @@ public static class Milestone3FoundationBuilder
         HubBunkerSceneController sceneCtrl = sceneCtrlGo.AddComponent<HubBunkerSceneController>();
         var ctrlSo = new SerializedObject(sceneCtrl);
         SetObjProp(ctrlSo, "_uiController", uiController);
+        SetObjProp(ctrlSo, "_optionsModal", optionsModal);
         SetObjProp(ctrlSo, "_liveStage", liveStage);
         SetObjProp(ctrlSo, "_hubCamera", hubCam);
         SetObjProp(ctrlSo, "_survivorRoot", survivorInst.transform);

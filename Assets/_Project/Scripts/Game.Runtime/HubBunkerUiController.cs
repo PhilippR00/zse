@@ -88,6 +88,7 @@ namespace ZSE.Game.Runtime
         private Button _profileCreateButton;
         private Label _profileFeedbackLabel;
         private Button _enterHubButton;
+        private Button _menuOptionsButton;
         private Label _menuActiveProfileHint;
 
         // Top bar & footer
@@ -95,6 +96,7 @@ namespace ZSE.Game.Runtime
         private Label _hubEmblemFallback;
         private Label _hubProfileName;
         private Button _returnMainMenuButton;
+        private Button _hubOptionsButton;
         private Button _hubInfectionPill;
         private Label _hubCreditsValue;
         private Label _hubXpValue;
@@ -124,6 +126,7 @@ namespace ZSE.Game.Runtime
         private VisualElement _paperdollOpenWindow;
         private bool _loadoutModZoomActive;
         private bool _isDraggingSurvivor;
+        private int _survivorDragPointerId = -1;
         private float _lastSurvivorDragX;
         private Button _bunkerFocusOverviewBtn;
         private Button _bunkerFocusWorkbenchBtn;
@@ -428,6 +431,7 @@ namespace ZSE.Game.Runtime
         public event Action<string> ProfileDeleteRequested;
         public event Action EnterHubRequested;
         public event Action ReturnToMainMenuRequested;
+        public event Action OptionsRequested;
         public event Action<HubBunkerTab> TabChanged;
         public event Action<string> SectorSelected;
         public event Action<string, LoadoutSelection> StartRaidRequested;
@@ -1067,12 +1071,14 @@ namespace ZSE.Game.Runtime
             _profileCreateButton = Root.Q<Button>("profile-create-button");
             _profileFeedbackLabel = Root.Q<Label>("profile-feedback-label");
             _enterHubButton = Root.Q<Button>("enter-hub-button");
+            _menuOptionsButton = Root.Q<Button>("menu-options-button");
             _menuActiveProfileHint = Root.Q<Label>("menu-active-profile-hint");
 
             _hubEmblem = Root.Q("hub-emblem");
             _hubEmblemFallback = Root.Q<Label>("hub-emblem-fallback");
             _hubProfileName = Root.Q<Label>("hub-profile-name");
             _returnMainMenuButton = Root.Q<Button>("return-main-menu-button");
+            _hubOptionsButton = Root.Q<Button>("hub-options-button");
             _hubInfectionPill = Root.Q<Button>("hub-infection-pill");
             _hubCreditsValue = Root.Q<Label>("hub-credits-value");
             _hubXpValue = Root.Q<Label>("hub-xp-value");
@@ -1351,7 +1357,9 @@ namespace ZSE.Game.Runtime
         {
             if (_profileCreateButton != null) _profileCreateButton.clicked += HandleCreateProfile;
             if (_enterHubButton != null) _enterHubButton.clicked += HandleEnterHub;
+            if (_menuOptionsButton != null) _menuOptionsButton.clicked += HandleOpenOptions;
             if (_returnMainMenuButton != null) _returnMainMenuButton.clicked += HandleReturnToMainMenu;
+            if (_hubOptionsButton != null) _hubOptionsButton.clicked += HandleOpenOptions;
             if (_hubInfectionPill != null) _hubInfectionPill.clicked += HandleJumpToMedbay;
             if (_footerQuickDeployButton != null) _footerQuickDeployButton.clicked += HandleQuickDeploy;
             if (_deployTimeOfDayButton != null) _deployTimeOfDayButton.clicked += HandleToggleTimeOfDay;
@@ -1448,7 +1456,9 @@ namespace ZSE.Game.Runtime
         {
             if (_profileCreateButton != null) _profileCreateButton.clicked -= HandleCreateProfile;
             if (_enterHubButton != null) _enterHubButton.clicked -= HandleEnterHub;
+            if (_menuOptionsButton != null) _menuOptionsButton.clicked -= HandleOpenOptions;
             if (_returnMainMenuButton != null) _returnMainMenuButton.clicked -= HandleReturnToMainMenu;
+            if (_hubOptionsButton != null) _hubOptionsButton.clicked -= HandleOpenOptions;
             if (_hubInfectionPill != null) _hubInfectionPill.clicked -= HandleJumpToMedbay;
             if (_footerQuickDeployButton != null) _footerQuickDeployButton.clicked -= HandleQuickDeploy;
             if (_deployTimeOfDayButton != null) _deployTimeOfDayButton.clicked -= HandleToggleTimeOfDay;
@@ -1672,6 +1682,12 @@ namespace ZSE.Game.Runtime
             ReturnToMainMenuRequested?.Invoke();
         }
 
+        private void HandleOpenOptions()
+        {
+            EmitClickFeedback();
+            OptionsRequested?.Invoke();
+        }
+
         private void HandleJumpToMedbay()
         {
             EmitClickFeedback();
@@ -1818,36 +1834,44 @@ namespace ZSE.Game.Runtime
 
         private void OnSurvivorStagePointerDown(PointerDownEvent evt)
         {
-            if (evt.button != 0 || _paperdollOpenWindow == null) return;
+            if (evt == null || evt.button != 1 || _paperdollOpenWindow == null) return;
             _isDraggingSurvivor = true;
+            _survivorDragPointerId = evt.pointerId;
             _lastSurvivorDragX = evt.position.x;
             _paperdollOpenWindow.CapturePointer(evt.pointerId);
+            evt.StopPropagation();
         }
 
         private void OnSurvivorStagePointerMove(PointerMoveEvent evt)
         {
-            if (!_isDraggingSurvivor) return;
+            if (!_isDraggingSurvivor || evt == null || evt.pointerId != _survivorDragPointerId) return;
             float dx = evt.position.x - _lastSurvivorDragX;
             _lastSurvivorDragX = evt.position.x;
             if (Mathf.Abs(dx) > 0.25f)
             {
                 SurvivorRotateDeltaRequested?.Invoke(-dx * 0.55f);
             }
+            evt.StopPropagation();
         }
 
         private void OnSurvivorStagePointerUp(PointerUpEvent evt)
         {
-            if (!_isDraggingSurvivor) return;
+            if (!_isDraggingSurvivor || evt == null || evt.pointerId != _survivorDragPointerId || evt.button != 1) return;
             _isDraggingSurvivor = false;
+            _survivorDragPointerId = -1;
             if (_paperdollOpenWindow != null && _paperdollOpenWindow.HasPointerCapture(evt.pointerId))
             {
                 _paperdollOpenWindow.ReleasePointer(evt.pointerId);
             }
+            evt.StopPropagation();
         }
 
         private void OnSurvivorStagePointerCaptureOut(PointerCaptureOutEvent evt)
         {
+            if (!_isDraggingSurvivor) return;
+            if (evt != null && _survivorDragPointerId >= 0 && evt.pointerId != _survivorDragPointerId) return;
             _isDraggingSurvivor = false;
+            _survivorDragPointerId = -1;
         }
 
         private void HandleCrewResupply()

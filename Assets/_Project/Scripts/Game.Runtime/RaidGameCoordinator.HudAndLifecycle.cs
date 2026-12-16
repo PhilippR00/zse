@@ -370,7 +370,7 @@ namespace ZSE.Game.Runtime
             if (_raidHud != null)
             {
                 _raidHud.SetHudVisible(inRaid);
-                _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || (_inventoryOverlay != null && _inventoryOverlay.IsOpen));
+                _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen);
                 if (inRaid)
                 {
                     RefreshRaidHud();
@@ -380,6 +380,7 @@ namespace ZSE.Game.Runtime
             if (!inRaid)
             {
                 SetInventoryOverlayOpen(false);
+                SetOptionsModalOpen(false);
             }
         }
 
@@ -603,7 +604,7 @@ namespace ZSE.Game.Runtime
 
             _raidHud.BeginBatchUpdate();
             _raidHud.SetHudVisible(inRaid);
-            _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || (_inventoryOverlay != null && _inventoryOverlay.IsOpen));
+            _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen);
 
             if (netAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap))
             {
@@ -839,7 +840,7 @@ namespace ZSE.Game.Runtime
                     _spectatorCamera.ExitSpectatorMode();
                 }
 
-                _raidHud?.SetCrosshairSuppressed(_inventoryOverlay != null && _inventoryOverlay.IsOpen);
+                _raidHud?.SetCrosshairSuppressed(IsAnyRaidModalOpen);
                 return;
             }
 
@@ -943,7 +944,7 @@ namespace ZSE.Game.Runtime
             _spectatorState.Reset();
             _spectatorCamera?.ExitSpectatorMode();
             _raidHud?.SetSpectatorStatus(false, IsAuthority, false, string.Empty, 0, 100, PlayerLifeState.Alive, string.Empty, WeaponAttachmentFlags.None);
-            _raidHud?.SetCrosshairSuppressed(_inventoryOverlay != null && _inventoryOverlay.IsOpen);
+            _raidHud?.SetCrosshairSuppressed(IsAnyRaidModalOpen);
         }
 
         public void CycleSpectatorTarget(int direction) => HandleSpectatorCycleTargetRequested(direction);

@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using ZSE.Core.Simulation;
 
 namespace ZSE.Game.Runtime
@@ -28,6 +29,7 @@ namespace ZSE.Game.Runtime
 
         [Header("Scene References")]
         [SerializeField] private HubBunkerUiController _uiController;
+        [SerializeField] private OptionsModalController _optionsModal;
         [SerializeField] private HubBunkerLiveStageController _liveStage;
         [SerializeField] private Camera _hubCamera;
         [SerializeField] private Transform _survivorRoot;
@@ -124,10 +126,14 @@ namespace ZSE.Game.Runtime
         private readonly Vector2[] _projectedCoopLampBuffer = new Vector2[4];
 
         public HubBunkerUiController UiController => _uiController;
+        public OptionsModalController OptionsModal => _optionsModal;
         public HubBunkerLiveStageController LiveStage => _liveStage;
         public Camera HubCamera => _hubCamera;
         public ZseGameApp GameApp => _app;
+        public Transform SurvivorRoot => _survivorRoot;
         public SurvivorAppearanceRig SurvivorAppearance => _survivorAppearance;
+        public float SurvivorOrbitYawOffset => _survivorOrbitYawOffset;
+        public float SurvivorOrbitTargetYawOffset => _survivorOrbitTargetYawOffset;
         public CameraPose TargetCameraPose => _targetPose;
         public BunkerStationType? ActiveBunkerCameraFocus => _bunkerCameraFocus;
 
@@ -136,6 +142,11 @@ namespace ZSE.Game.Runtime
             if (_uiController == null)
             {
                 _uiController = FindAnyObjectByType<HubBunkerUiController>();
+            }
+
+            if (_optionsModal == null)
+            {
+                _optionsModal = FindAnyObjectByType<OptionsModalController>();
             }
 
             if (_liveStage == null)
@@ -185,6 +196,16 @@ namespace ZSE.Game.Runtime
                 coop.ExternalInviteAccepted += HandleCoopExternalInviteAccepted;
             }
 
+            if (_optionsModal == null)
+            {
+                _optionsModal = FindAnyObjectByType<OptionsModalController>();
+            }
+
+            if (_optionsModal != null)
+            {
+                _optionsModal.DisplayModeSelected += HandleOptionsDisplayModeSelected;
+            }
+
             if (_uiController != null)
             {
                 _uiController.ProfileCreateRequested += HandleProfileCreateRequested;
@@ -192,6 +213,7 @@ namespace ZSE.Game.Runtime
                 _uiController.ProfileDeleteRequested += HandleProfileDeleteRequested;
                 _uiController.EnterHubRequested += HandleEnterHubRequested;
                 _uiController.ReturnToMainMenuRequested += HandleReturnToMainMenuRequested;
+                _uiController.OptionsRequested += HandleOptionsRequested;
                 _uiController.TabChanged += HandleTabChanged;
                 _uiController.SectorSelected += HandleSectorSelected;
                 _uiController.LoadoutChanged += HandleLoadoutChanged;
@@ -308,6 +330,11 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            if (_optionsModal != null)
+            {
+                _optionsModal.DisplayModeSelected -= HandleOptionsDisplayModeSelected;
+            }
+
             if (_uiController != null)
             {
                 _uiController.ProfileCreateRequested -= HandleProfileCreateRequested;
@@ -315,6 +342,7 @@ namespace ZSE.Game.Runtime
                 _uiController.ProfileDeleteRequested -= HandleProfileDeleteRequested;
                 _uiController.EnterHubRequested -= HandleEnterHubRequested;
                 _uiController.ReturnToMainMenuRequested -= HandleReturnToMainMenuRequested;
+                _uiController.OptionsRequested -= HandleOptionsRequested;
                 _uiController.TabChanged -= HandleTabChanged;
                 _uiController.SectorSelected -= HandleSectorSelected;
                 _uiController.LoadoutChanged -= HandleLoadoutChanged;
@@ -356,6 +384,15 @@ namespace ZSE.Game.Runtime
 
         private void Update()
         {
+            if (_optionsModal != null && _optionsModal.IsOpen)
+            {
+                Keyboard kb = Keyboard.current;
+                if (kb != null && kb.escapeKey.wasPressedThisFrame)
+                {
+                    _optionsModal.Close();
+                }
+            }
+
             float dt = Time.deltaTime;
             _ambienceClock += dt;
             BlendCamera(dt);
@@ -564,6 +601,42 @@ namespace ZSE.Game.Runtime
             _uiController.SetMainMenuVisible(true);
             PushStateToUi();
             UpdateTargetCameraPose();
+        }
+
+        private void HandleOptionsRequested()
+        {
+            if (_optionsModal == null)
+            {
+                _optionsModal = FindAnyObjectByType<OptionsModalController>();
+                if (_optionsModal != null)
+                {
+                    _optionsModal.DisplayModeSelected -= HandleOptionsDisplayModeSelected;
+                    _optionsModal.DisplayModeSelected += HandleOptionsDisplayModeSelected;
+                }
+            }
+
+            if (_optionsModal == null)
+            {
+                return;
+            }
+
+            _app = EnsureGameApp();
+            _app.InitializeIfNeeded();
+            _optionsModal.OpenOptions(_app.GameSettings, openedFromRaid: false);
+        }
+
+        private void HandleOptionsDisplayModeSelected(GameDisplayMode mode)
+        {
+            _app = EnsureGameApp();
+            _app.InitializeIfNeeded();
+            _app.SetDisplayMode(mode);
+            if (_optionsModal != null)
+            {
+                string status = mode == GameDisplayMode.Windowed
+                    ? "Fenstermodus (16:9) übernommen und gespeichert."
+                    : "Vollbild (Randlos) übernommen und gespeichert.";
+                _optionsModal.ApplySettingsState(_app.GameSettings, status);
+            }
         }
 
         private void HandleTabChanged(HubBunkerTab tab)
@@ -1198,7 +1271,7 @@ namespace ZSE.Game.Runtime
                 float breatheY = Mathf.Sin(_ambienceClock * 1.6f) * 0.008f;
                 float yawSway = Mathf.Sin(_ambienceClock * 0.65f) * 1.6f;
                 _survivorRoot.localPosition = _survivorBasePos + new Vector3(0f, breatheY, 0f);
-                _survivorRoot.localRotation = _survivorBaseRot * Quaternion.Euler(0f, yawSway, 0f);
+                _survivorRoot.localRotation = _survivorBaseRot * Quaternion.Euler(0f, _survivorOrbitYawOffset + yawSway, 0f);
             }
         }
     }

@@ -696,6 +696,23 @@ public static class WorldCompilerEditor
             soInv.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        // 6b. OptionsModalUI (Shared In-Raid [Esc] Pause & Options modal)
+        GameObject optGo = GameObject.Find("OptionsModalUI");
+        if (optGo == null)
+        {
+            optGo = new GameObject("OptionsModalUI");
+            PanelRenderer optPr = optGo.AddComponent<PanelRenderer>();
+            var soOptPr = new SerializedObject(optPr);
+            soOptPr.FindProperty("m_PanelSettings").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<PanelSettings>("Assets/_Project/UI/PanelSettings/ZsePanelSettings.asset");
+            soOptPr.FindProperty("sourceAsset").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/_Project/UI/Shared/OptionsModal.uxml");
+            soOptPr.FindProperty("m_SortingOrder").intValue = 40;
+            soOptPr.ApplyModifiedPropertiesWithoutUndo();
+
+            optGo.AddComponent<OptionsModalController>();
+        }
+
         // 7. RaidCoreSystems Prefab + Scene wiring
         GameObject coreGo = GameObject.Find("RaidCoreSystems");
         if (coreGo == null)
@@ -710,6 +727,7 @@ public static class WorldCompilerEditor
             {
                 var so = new SerializedObject(coord);
                 so.FindProperty("_inventoryOverlay").objectReferenceValue = invGo.GetComponent<RaidInventoryOverlayController>();
+                so.FindProperty("_optionsModal").objectReferenceValue = optGo.GetComponent<OptionsModalController>();
                 so.FindProperty("_playerController").objectReferenceValue = playerGo.GetComponent<ThirdPersonCapsuleController>();
                 so.FindProperty("_combatBridge").objectReferenceValue = playerGo.GetComponent<PlayerCombatBridge>();
                 so.FindProperty("_raidCameraRig").objectReferenceValue = cmCamGo;

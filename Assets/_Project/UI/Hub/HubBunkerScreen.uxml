@@ -43,6 +43,7 @@
                 <!-- Enter Bunker Primary CTA -->
                 <ui:VisualElement class="menu-footer">
                     <ui:Button name="enter-hub-button" text="BUNKER BETRETEN" class="primary-button enter-hub-btn" />
+                    <ui:Button name="menu-options-button" text="OPTIONEN" class="secondary-button menu-options-btn" />
                     <ui:VisualElement class="menu-status-row">
                         <ui:Label name="menu-active-profile-hint" text="AKTIV: —" class="menu-status-left" />
                         <ui:Label text="SOLO &amp; P2P CO-OP BEREIT" class="menu-status-right" />
@@ -96,6 +97,7 @@
                     <ui:Label name="hub-credits-value" text="450 CR" class="resource-badge resource-credits" />
                     <ui:Label name="hub-xp-value" text="0 XP" class="resource-badge resource-xp" />
                     <ui:Label name="hub-raids-value" text="RAIDS 0" class="resource-badge resource-raids resource-badge-last" />
+                    <ui:Button name="hub-options-button" text="OPTIONEN" class="ghost-button topbar-options-btn" />
                 </ui:VisualElement>
             </ui:VisualElement>
 
@@ -316,8 +318,8 @@
                                 </ui:VisualElement>
                             </ui:VisualElement>
 
-                            <!-- Completely open center for 3D Survivor visibility (supports pointer drag orbit!) -->
-                            <ui:VisualElement name="paperdoll-open-window" class="paperdoll-open-window" />
+                            <!-- Completely open center for 3D Survivor visibility (supports right-click pointer drag orbit!) -->
+                            <ui:VisualElement name="paperdoll-open-window" class="paperdoll-open-window" picking-mode="Position" />
 
                             <ui:VisualElement class="paperdoll-rail" picking-mode="Ignore">
                                 <ui:VisualElement name="slot-vest" class="paperdoll-slot">

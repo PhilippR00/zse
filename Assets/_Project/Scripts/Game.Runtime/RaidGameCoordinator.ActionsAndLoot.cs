@@ -315,8 +315,11 @@ namespace ZSE.Game.Runtime
         public void SetInventoryOverlayOpen(bool open)
         {
             bool effectiveOpen = open && _session != null && _session.Phase == GameLoopPhase.InRaid;
-            _playerController?.SetInventoryOverlayOpen(effectiveOpen);
-            _raidHud?.SetCrosshairSuppressed(effectiveOpen);
+            if (effectiveOpen && IsOptionsModalOpen)
+            {
+                _optionsModal.Close(notify: false);
+            }
+
             if (_inventoryOverlay != null)
             {
                 _inventoryOverlay.SetOpen(effectiveOpen);
@@ -325,6 +328,102 @@ namespace ZSE.Game.Runtime
                     RefreshInventoryOverlay();
                 }
             }
+
+            bool anyModalOpen = IsAnyRaidModalOpen;
+            _playerController?.SetInventoryOverlayOpen(anyModalOpen);
+            _raidHud?.SetCrosshairSuppressed(_spectatorState.IsSpectating || anyModalOpen);
+        }
+
+        public void SetOptionsModalOpen(bool open, bool directToOptions = false)
+        {
+            if (_optionsModal == null)
+            {
+                _optionsModal = FindAnyObjectByType<OptionsModalController>();
+                if (_optionsModal != null)
+                {
+                    _optionsModal.DisplayModeSelected -= HandleRaidOptionsDisplayModeSelected;
+                    _optionsModal.DisplayModeSelected += HandleRaidOptionsDisplayModeSelected;
+                    _optionsModal.Closed -= HandleRaidOptionsClosed;
+                    _optionsModal.Closed += HandleRaidOptionsClosed;
+                }
+            }
+
+            bool canOpenInRaid = !IsAuthority || (_session != null && _session.Phase == GameLoopPhase.InRaid);
+            bool effectiveOpen = open && canOpenInRaid && _optionsModal != null;
+
+            if (effectiveOpen)
+            {
+                if (_inventoryOverlay != null && _inventoryOverlay.IsOpen)
+                {
+                    _inventoryOverlay.SetOpen(false);
+                }
+
+                GameSettingsState settings = ResolveCurrentGameSettings();
+                if (directToOptions)
+                {
+                    _optionsModal.OpenOptions(settings, openedFromRaid: true);
+                }
+                else
+                {
+                    _optionsModal.OpenRaidPauseMenu(settings);
+                }
+            }
+            else if (_optionsModal != null && _optionsModal.IsOpen)
+            {
+                _optionsModal.Close(notify: false);
+            }
+
+            bool anyModalOpen = IsAnyRaidModalOpen;
+            _playerController?.SetInventoryOverlayOpen(anyModalOpen);
+            _raidHud?.SetCrosshairSuppressed(_spectatorState.IsSpectating || anyModalOpen);
+        }
+
+        private GameSettingsState ResolveCurrentGameSettings()
+        {
+            ZseGameApp app = ZseGameApp.Instance;
+            if (app != null)
+            {
+                app.InitializeIfNeeded();
+                return app.GameSettings;
+            }
+
+            var fallbackStore = new GameSettingsStore();
+            return fallbackStore.Load();
+        }
+
+        private void HandleRaidOptionsDisplayModeSelected(GameDisplayMode mode)
+        {
+            ZseGameApp app = ZseGameApp.Instance;
+            GameSettingsState updated;
+            if (app != null)
+            {
+                app.InitializeIfNeeded();
+                app.SetDisplayMode(mode);
+                updated = app.GameSettings;
+            }
+            else
+            {
+                var fallbackStore = new GameSettingsStore();
+                updated = fallbackStore.Load();
+                updated.DisplayMode = mode;
+                fallbackStore.Save(updated);
+                DisplaySettingsApplier.Apply(updated);
+            }
+
+            if (_optionsModal != null)
+            {
+                string status = mode == GameDisplayMode.Windowed
+                    ? "Fenstermodus (16:9) übernommen und gespeichert."
+                    : "Vollbild (Randlos) übernommen und gespeichert.";
+                _optionsModal.ApplySettingsState(updated, status);
+            }
+        }
+
+        private void HandleRaidOptionsClosed()
+        {
+            bool anyModalOpen = IsAnyRaidModalOpen;
+            _playerController?.SetInventoryOverlayOpen(anyModalOpen);
+            _raidHud?.SetCrosshairSuppressed(_spectatorState.IsSpectating || anyModalOpen);
         }
 
         public ItemUseResult RequestUseRaidItem(
@@ -875,6 +974,16 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            if (IsOptionsModalOpen)
+            {
+                if (kb.escapeKey.wasPressedThisFrame)
+                {
+                    SetOptionsModalOpen(false);
+                }
+
+                return;
+            }
+
             if (kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame)
             {
                 ToggleInventoryOverlay();
@@ -893,6 +1002,12 @@ namespace ZSE.Game.Runtime
                     _inventoryOverlay.TriggerRotateSelected();
                 }
 
+                return;
+            }
+
+            if (kb.escapeKey.wasPressedThisFrame)
+            {
+                SetOptionsModalOpen(true);
                 return;
             }
 
@@ -1790,6 +1905,16 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            if (IsOptionsModalOpen)
+            {
+                if (kb.escapeKey.wasPressedThisFrame)
+                {
+                    SetOptionsModalOpen(false);
+                }
+
+                return;
+            }
+
             if (kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame)
             {
                 ToggleInventoryOverlay();
@@ -1808,6 +1933,12 @@ namespace ZSE.Game.Runtime
                     _inventoryOverlay.TriggerRotateSelected();
                 }
 
+                return;
+            }
+
+            if (kb.escapeKey.wasPressedThisFrame)
+            {
+                SetOptionsModalOpen(true);
                 return;
             }
 
