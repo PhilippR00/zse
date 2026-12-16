@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>ZSE_Launcher</AssemblyName>
+    <RootNamespace>ZSE.Launcher</RootNamespace>
+    <ApplicationIcon>..\..\..\Docs\Art\Logo\ZSE_DesktopIcon.ico</ApplicationIcon>
+    <Version>0.1.0</Version>
+    <Product>ZSE — Zombie Survival Extraction Launcher</Product>
+    <Company>Philipp (ZSE)</Company>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ZSE.Launcher.Core\ZSE.Launcher.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="launcher_config.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\Docs\Art\Logo\ZSE_DesktopIcon.ico" Link="ZSE_DesktopIcon.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+</Project>

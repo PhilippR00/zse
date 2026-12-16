@@ -1,0 +1,9 @@
+{
+  "githubOwner": "PhilippR00",
+  "githubRepo": "zse",
+  "releaseApiBaseUrl": "https://api.github.com",
+  "manifestAssetName": "release_manifest.json",
+  "gameExeRelativePath": "zse.exe",
+  "authToken": "",
+  "installDirectory": ""
+}
