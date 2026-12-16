@@ -1,5 +1,28 @@
 @import url("unity-theme://default");
 
+:root {
+    /* Canonical ZSE Art Palette Single Source of Truth (ZseArtPalette) */
+    --zse-shadow-deep: #0E141A;
+    --zse-shadow-base: #161E26;
+    --zse-asphalt: #2D3238;
+    --zse-plaster: #8D8E88;
+    --zse-rust: #734232;
+    --zse-moss: #374636;
+    --zse-moss-bright: #6EA16B;
+    --zse-amber: #D9A426;
+    --zse-amber-hover: #E9B93C;
+    --zse-amber-dark: #A67B18;
+    --zse-red: #C7382B;
+    --zse-red-hover: #DD4A3C;
+    --zse-red-soft: #FF8E84;
+    --zse-text-primary: #ECEEEB;
+    --zse-text-secondary: #B4B8B1;
+    --zse-text-muted: #7F8580;
+    --zse-text-dark: #141B22;
+    --zse-radius-sm: 2px;
+    --zse-radius-md: 4px;
+}
+
 VisualElement {
     -unity-font-definition: url("project://database/Assets/_Project/UI/Fonts/ZseUiFont_Regular_SDF.asset");
 }
