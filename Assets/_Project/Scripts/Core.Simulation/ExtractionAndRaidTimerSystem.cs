@@ -18,11 +18,11 @@ namespace ZSE.Core.Simulation
     [Serializable]
     public sealed class ExtractionZoneConfigData
     {
-        public string zoneId = "exfil_quiet_north";
-        public string displayName = "RUHIGE EXTRAKTION";
+        public string zoneId = "exfil_quiet_edge";
+        public string displayName = "RUHIGE RAND-EXTRAKTION";
         public string zoneType = "QuietEdge";
-        public double countdownSeconds = 7.0;
-        public float zoneRadiusMeters = 3.5f;
+        public double countdownSeconds = 8.0;
+        public float zoneRadiusMeters = 4.2f;
         public float alarmNoiseRadiusMeters = 0.0f;
         public float alarmNoiseIntensity = 0.0f;
         public double alarmPulseIntervalSeconds = 0.0;
@@ -31,17 +31,17 @@ namespace ZSE.Core.Simulation
     [Serializable]
     public sealed class ExtractionConfigData
     {
-        public double raidDurationSeconds = 480.0;
-        public double raidTimerCriticalSeconds = 60.0;
+        public double raidDurationSeconds = 1500.0;
+        public double raidTimerCriticalSeconds = 180.0;
         public ExtractionZoneConfigData quietExtraction = new ExtractionZoneConfigData();
         public ExtractionZoneConfigData loudExtraction = new ExtractionZoneConfigData
         {
-            zoneId = "exfil_loud_mid",
+            zoneId = "exfil_loud_early",
             displayName = "LAUTE KURZ-EXTRAKTION · ALARM!",
             zoneType = "LoudEarly",
-            countdownSeconds = 9.0,
-            zoneRadiusMeters = 3.5f,
-            alarmNoiseRadiusMeters = 42.0f,
+            countdownSeconds = 10.0,
+            zoneRadiusMeters = 4.0f,
+            alarmNoiseRadiusMeters = 58.0f,
             alarmNoiseIntensity = 1.0f,
             alarmPulseIntervalSeconds = 2.5
         };
@@ -212,7 +212,25 @@ namespace ZSE.Core.Simulation
             }
 
             _tickCounter++;
+            double remainingRaidBeforeTick = Math.Max(0.0, Config.RaidDurationSeconds - RaidElapsedSeconds);
             RaidElapsedSeconds += deltaSeconds;
+
+            // Simultaneous extraction completion beats raid-timer expiry when player finishes extraction on or before timer expiry.
+            if (IsExtracting &&
+                ActiveZone != null &&
+                playerInsideZoneType.HasValue &&
+                ActiveZone.ZoneType == playerInsideZoneType.Value)
+            {
+                double remainingExfilBeforeTick = Math.Max(0.0, ActiveZone.CountdownSeconds - ExtractionElapsedSeconds);
+                if (deltaSeconds >= remainingExfilBeforeTick && remainingExfilBeforeTick <= remainingRaidBeforeTick + 1e-6)
+                {
+                    RaidElapsedSeconds = Math.Min(RaidElapsedSeconds, Config.RaidDurationSeconds);
+                    ExtractionElapsedSeconds = ActiveZone.CountdownSeconds;
+                    HasCompletedExtraction = true;
+                    IsExtracting = false;
+                    return RaidTimerUpdateResult.Extracted;
+                }
+            }
 
             if (RaidElapsedSeconds >= Config.RaidDurationSeconds)
             {
@@ -258,7 +276,7 @@ namespace ZSE.Core.Simulation
                     _alarmPulseCooldown -= deltaSeconds;
                     if (_alarmPulseCooldown <= 0.0)
                     {
-                        _alarmPulseCooldown += zoneCfg.AlarmPulseIntervalSeconds;
+                        _alarmPulseCooldown = Math.Max(0.05, zoneCfg.AlarmPulseIntervalSeconds);
                         EmitAlarmPulse(zoneCfg, activeZoneWorldPosition, noiseBus, noiseTimestampSeconds);
                     }
                 }

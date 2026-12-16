@@ -144,12 +144,13 @@ namespace ZSE.Core.Simulation
 
         public void Tick(double deltaSeconds)
         {
-            if (deltaSeconds <= 0.0 || !IsFlashlightOn)
+            double safeDt = SimMath.SanitizeDelta(deltaSeconds);
+            if (safeDt <= 0.0 || !IsFlashlightOn)
             {
                 return;
             }
 
-            float drain = Math.Max(0f, _config.FlashlightDrainPerSecond) * (float)deltaSeconds;
+            float drain = Math.Max(0f, _config.FlashlightDrainPerSecond) * (float)safeDt;
             BatteryPercent = Math.Max(0f, BatteryPercent - drain);
             if (BatteryPercent <= 0.01f)
             {

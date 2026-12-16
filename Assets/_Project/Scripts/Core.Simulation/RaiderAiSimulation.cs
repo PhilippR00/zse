@@ -347,15 +347,17 @@ namespace ZSE.Core.Simulation
             SimVector3 selfPosition,
             SimVector3 selfForwardXZ,
             SimVector3 targetPosition,
-            bool hasUnobstructedLineOfSight)
+            bool hasUnobstructedLineOfSight,
+            float sightRangeMultiplier = 1.0f)
         {
             if (!hasUnobstructedLineOfSight)
             {
                 return false;
             }
 
+            float mul = SimMath.IsFinite(sightRangeMultiplier) && sightRangeMultiplier > 0f ? sightRangeMultiplier : 1.0f;
             float dist = SimVector3.DistanceXZ(selfPosition, targetPosition);
-            if (dist > Config.SightRangeMeters)
+            if (dist > Config.SightRangeMeters * mul)
             {
                 return false;
             }
@@ -392,7 +394,7 @@ namespace ZSE.Core.Simulation
             }
 
             _tickCounter++;
-            float dt = (float)Math.Max(0.0, deltaSeconds);
+            float dt = (float)SimMath.SanitizeDelta(deltaSeconds);
             if (_attackCooldownRemaining > 0f)
             {
                 _attackCooldownRemaining = Math.Max(0f, _attackCooldownRemaining - dt);
@@ -659,7 +661,7 @@ namespace ZSE.Core.Simulation
                     continue;
                 }
 
-                if (!CanSeeTarget(selfPosition, selfForwardXZ, c.Position, c.HasLineOfSight))
+                if (!CanSeeTarget(selfPosition, selfForwardXZ, c.Position, c.HasLineOfSight, c.SightRangeMultiplier))
                 {
                     continue;
                 }

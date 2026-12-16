@@ -238,6 +238,15 @@ namespace ZSE.Core.Simulation
             InventoryGrid source = fromSecureContainer ? SecureGrid : BackpackGrid;
             InventoryGrid dest = fromSecureContainer ? BackpackGrid : SecureGrid;
 
+            if (!fromSecureContainer)
+            {
+                GridItemPlacement candidate = source.FindByInstanceId(instanceId);
+                if (candidate == null || !SecureContainer.CanAdd(candidate.ItemId, candidate.Quantity))
+                {
+                    return false;
+                }
+            }
+
             if (!InventoryGrid.TryTransfer(source, instanceId, dest, _config, targetX, targetY, targetRotated))
             {
                 return false;
@@ -672,9 +681,37 @@ namespace ZSE.Core.Simulation
                 }
             }
 
-            if (differs)
+            if (!differs)
             {
-                StashGrid.ImportPlacements(null, expected, _config);
+                return;
+            }
+
+            // Reconcile incrementally first so manual 2D placements survive overflow or minor additions.
+            var expectedById = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < expected.Count; i++)
+            {
+                expectedById[expected[i].ItemId] = expected[i].Quantity;
+            }
+
+            // 1) Trim items in StashGrid that exceed or no longer exist in legacy Stash.
+            for (int i = 0; i < actual.Count; i++)
+            {
+                int targetQty = expectedById.TryGetValue(actual[i].ItemId, out int q) ? q : 0;
+                if (actual[i].Quantity > targetQty)
+                {
+                    StashGrid.RemoveUpToByItemId(actual[i].ItemId, actual[i].Quantity - targetQty);
+                }
+            }
+
+            // 2) Add missing quantities incrementally without wiping existing player placements.
+            for (int i = 0; i < expected.Count; i++)
+            {
+                int currentQty = StashGrid.GetCount(expected[i].ItemId);
+                int missing = expected[i].Quantity - currentQty;
+                if (missing > 0)
+                {
+                    StashGrid.TryAutoAdd(expected[i].ItemId, missing, _config);
+                }
             }
         }
 

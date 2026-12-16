@@ -39,11 +39,11 @@ namespace ZSE.Core.Simulation
         public string weaponId = "gun_pistol_9mm";
         public string displayName = "9mm Pistole";
         public int damage = 45;
-        public float rangeMeters = 28.0f;
+        public float rangeMeters = 34.0f;
         public float cooldownSeconds = 0.26f;
         public int magazineCapacity = 12;
         public float reloadSeconds = 1.5f;
-        public float noiseRadiusMeters = 32.0f;
+        public float noiseRadiusMeters = 44.0f;
         public float noiseIntensity = 1.0f;
     }
 
@@ -52,17 +52,17 @@ namespace ZSE.Core.Simulation
     {
         public int playerMaxHp = 100;
         public float playerMaxMoveStamina = 100.0f;
-        public float sprintStaminaPerSecond = 22.0f;
-        public float moveStaminaRegenPerSecond = 16.0f;
-        public float moveStaminaRegenDelaySeconds = 0.75f;
+        public float sprintStaminaPerSecond = 15.0f;
+        public float moveStaminaRegenPerSecond = 20.0f;
+        public float moveStaminaRegenDelaySeconds = 0.65f;
         public float sprintMinStaminaToStart = 10.0f;
         public float playerMaxCombatStamina = 100.0f;
         public float combatStaminaRegenPerSecond = 20.0f;
         public float combatStaminaRegenDelaySeconds = 0.65f;
-        public float walkNoiseRadiusMeters = 4.0f;
+        public float walkNoiseRadiusMeters = 5.0f;
         public float walkNoiseIntensity = 0.25f;
-        public float sprintNoiseRadiusMeters = 11.0f;
-        public float sprintNoiseIntensity = 0.60f;
+        public float sprintNoiseRadiusMeters = 15.0f;
+        public float sprintNoiseIntensity = 0.62f;
         public float footstepNoiseIntervalSeconds = 0.55f;
         public MeleeWeaponConfigData melee = new MeleeWeaponConfigData();
         public FirearmWeaponConfigData firearm = new FirearmWeaponConfigData();
@@ -629,9 +629,9 @@ namespace ZSE.Core.Simulation
             float sprintStaminaCostMultiplier)
         {
             EffectiveMaxHp = Math.Clamp(effectiveMaxHp, 1, Config.PlayerMaxHp);
-            EffectiveMaxMoveStamina = Math.Clamp(effectiveMaxMoveStamina, 1f, Config.PlayerMaxMoveStamina);
-            EffectiveMaxCombatStamina = Math.Clamp(effectiveMaxCombatStamina, 1f, Config.PlayerMaxCombatStamina);
-            SprintStaminaCostMultiplier = Math.Max(0.5f, sprintStaminaCostMultiplier);
+            EffectiveMaxMoveStamina = SimMath.ClampFinite(effectiveMaxMoveStamina, 1f, Config.PlayerMaxMoveStamina, Config.PlayerMaxMoveStamina);
+            EffectiveMaxCombatStamina = SimMath.ClampFinite(effectiveMaxCombatStamina, 1f, Config.PlayerMaxCombatStamina, Config.PlayerMaxCombatStamina);
+            SprintStaminaCostMultiplier = SimMath.ClampFinite(sprintStaminaCostMultiplier, 0.5f, 10f, 1.0f);
 
             if (!IsDead && CurrentHp > EffectiveMaxHp)
             {

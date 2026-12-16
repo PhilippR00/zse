@@ -301,8 +301,8 @@ namespace ZSE.Core.Simulation
         /// </summary>
         public void SetVitalsForTesting(float hunger, float thirst, int bleedStacks = 0)
         {
-            Hunger = Math.Clamp(hunger, 0f, Config.MaxHunger);
-            Thirst = Math.Clamp(thirst, 0f, Config.MaxThirst);
+            Hunger = SimMath.ClampFinite(hunger, 0f, Config.MaxHunger, Config.MaxHunger);
+            Thirst = SimMath.ClampFinite(thirst, 0f, Config.MaxThirst, Config.MaxThirst);
             BleedStacks = Math.Clamp(bleedStacks, 0, Config.MaxBleedStacks);
             if (BleedStacks == 0)
             {
@@ -336,6 +336,11 @@ namespace ZSE.Core.Simulation
 
         public bool ApplyBiteBleedWithRoll(float bleedChance, double roll01)
         {
+            if (!SimMath.IsFinite(bleedChance) || !SimMath.IsFinite(roll01))
+            {
+                return false;
+            }
+
             float clamped = Math.Clamp(bleedChance, 0f, 1f);
             if (clamped <= 0f || roll01 >= clamped)
             {
@@ -439,7 +444,7 @@ namespace ZSE.Core.Simulation
 
         public void ComputeWeightModifiers(float totalWeightKg, out float sprintStaminaMultiplier, out float moveSpeedMultiplier)
         {
-            float w = Math.Max(0f, totalWeightKg);
+            float w = Math.Max(0f, SimMath.SanitizeFinite(totalWeightKg, 0f));
             if (w <= Config.ComfortableWeightKg)
             {
                 sprintStaminaMultiplier = 1.0f;
@@ -781,6 +786,11 @@ namespace ZSE.Core.Simulation
                     session.CurrentRaid != null ? session.CurrentRaid.ComputeTotalCarriedWeightKg(session.Config) : CurrentCarryWeightKg);
                 PushModifiersToCombat(combat);
                 return new ItemUseResult(true, false, def.Id, "Gegenmittel injiziert — Infektion geheilt!");
+            }
+
+            if (!CanItemHaveEffect(def, combat, infection, out string noEffectReason))
+            {
+                return new ItemUseResult(false, false, def.Id, noEffectReason);
             }
 
             bool consumed = !string.IsNullOrWhiteSpace(instanceId)

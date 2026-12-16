@@ -44,6 +44,7 @@ namespace ZSE.Core.Simulation
         public bool IsAlive { get; }
         public bool HasLineOfSight { get; }
         public float ThreatWeight { get; }
+        public float SightRangeMultiplier { get; }
 
         public AiTargetCandidate(
             int targetId,
@@ -51,14 +52,16 @@ namespace ZSE.Core.Simulation
             SimVector3 position,
             bool isAlive,
             bool hasLineOfSight,
-            float threatWeight = 1.0f)
+            float threatWeight = 1.0f,
+            float sightRangeMultiplier = 1.0f)
         {
             TargetId = targetId;
             Faction = faction;
             Position = position;
             IsAlive = isAlive;
             HasLineOfSight = hasLineOfSight;
-            ThreatWeight = threatWeight > 0f ? threatWeight : 1.0f;
+            ThreatWeight = SimMath.IsFinite(threatWeight) && threatWeight > 0f ? threatWeight : 1.0f;
+            SightRangeMultiplier = SimMath.IsFinite(sightRangeMultiplier) && sightRangeMultiplier > 0f ? sightRangeMultiplier : 1.0f;
         }
     }
 
@@ -289,15 +292,17 @@ namespace ZSE.Core.Simulation
             SimVector3 selfPosition,
             SimVector3 selfForwardXZ,
             SimVector3 playerPosition,
-            bool hasUnobstructedLineOfSight)
+            bool hasUnobstructedLineOfSight,
+            float sightRangeMultiplier = 1.0f)
         {
             if (!hasUnobstructedLineOfSight)
             {
                 return false;
             }
 
+            float mul = SimMath.IsFinite(sightRangeMultiplier) && sightRangeMultiplier > 0f ? sightRangeMultiplier : 1.0f;
             float dist = SimVector3.DistanceXZ(selfPosition, playerPosition);
-            if (dist > Config.SightRangeMeters)
+            if (dist > Config.SightRangeMeters * mul)
             {
                 return false;
             }
@@ -360,7 +365,7 @@ namespace ZSE.Core.Simulation
                 return new EnemyTickDecision(EnemyAiState.Dead, selfPosition, 0f, false, CombatFaction.Player, -1, 0, 0f);
             }
 
-            float dt = (float)Math.Max(0.0, deltaSeconds);
+            float dt = (float)SimMath.SanitizeDelta(deltaSeconds);
             if (_attackCooldownRemaining > 0f)
             {
                 _attackCooldownRemaining = Math.Max(0f, _attackCooldownRemaining - dt);
@@ -382,7 +387,7 @@ namespace ZSE.Core.Simulation
                     }
 
                     anyLivingTarget = true;
-                    if (!CanSeePlayer(selfPosition, selfForwardXZ, cand.Position, cand.HasLineOfSight))
+                    if (!CanSeePlayer(selfPosition, selfForwardXZ, cand.Position, cand.HasLineOfSight, cand.SightRangeMultiplier))
                     {
                         continue;
                     }

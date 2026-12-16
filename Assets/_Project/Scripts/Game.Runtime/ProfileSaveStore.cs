@@ -47,25 +47,46 @@ namespace ZSE.Game.Runtime
 
         public ProfileCatalogState LoadCatalog()
         {
-            if (File.Exists(CatalogFilePath))
+            if (TryLoadCatalogFromPath(CatalogFilePath, out ProfileCatalogState loaded, out string error))
             {
-                try
-                {
-                    string json = File.ReadAllText(CatalogFilePath, _utf8NoBom);
-                    if (ProfileSaveSerializer.TryDeserializeCatalog(json, out ProfileCatalogState loaded, out string error))
-                    {
-                        return loaded;
-                    }
+                return loaded;
+            }
 
-                    Debug.LogWarning($"[ZSE] Profile catalog at '{CatalogFilePath}' is invalid ({error}); attempting profile recovery.");
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogWarning($"[ZSE] Failed to read profile catalog at '{CatalogFilePath}': {ex.Message}");
-                }
+            string backupPath = CatalogFilePath + ".bak";
+            if (TryLoadCatalogFromPath(backupPath, out ProfileCatalogState fromBackup, out _))
+            {
+                Debug.Log($"[ZSE] Recovered profile catalog from backup '{backupPath}'.");
+                return fromBackup;
+            }
+
+            if (File.Exists(CatalogFilePath) && !string.IsNullOrEmpty(error))
+            {
+                Debug.LogWarning($"[ZSE] Profile catalog at '{CatalogFilePath}' is invalid ({error}); attempting profile recovery.");
             }
 
             return RecoverCatalogFromProfileFiles();
+        }
+
+        private bool TryLoadCatalogFromPath(string path, out ProfileCatalogState catalog, out string error)
+        {
+            catalog = null;
+            error = string.Empty;
+            if (!File.Exists(path))
+            {
+                return false;
+            }
+
+            try
+            {
+                string json = File.ReadAllText(path, _utf8NoBom);
+                return ProfileSaveSerializer.TryDeserializeCatalog(json, out catalog, out error);
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                Debug.LogWarning($"[ZSE] Failed to read profile catalog at '{path}': {ex.Message}");
+                return false;
+            }
         }
 
         public void SaveCatalog(ProfileCatalogState catalog)
@@ -92,6 +113,10 @@ namespace ZSE.Game.Runtime
                 WriteAllTextAtomic(profilePath, profileJson);
             }
 
+            // Commit catalog.json atomically BEFORE pruning stale profile files so crashes never orphan the catalog.
+            string catalogJson = ProfileSaveSerializer.SerializeCatalog(catalog);
+            WriteAllTextAtomic(CatalogFilePath, catalogJson);
+
             // Clean up stale profile files that are no longer part of the catalog.
             if (Directory.Exists(ProfilesDirectoryPath))
             {
@@ -102,12 +127,10 @@ namespace ZSE.Game.Runtime
                     if (!validFileNames.Contains(fileName))
                     {
                         TryDeleteFile(existingFiles[i]);
+                        TryDeleteFile(existingFiles[i] + ".bak");
                     }
                 }
             }
-
-            string catalogJson = ProfileSaveSerializer.SerializeCatalog(catalog);
-            WriteAllTextAtomic(CatalogFilePath, catalogJson);
         }
 
         public void SaveProfile(ProfileSaveRecord profile)
@@ -170,25 +193,48 @@ namespace ZSE.Game.Runtime
 
             for (int i = 0; i < files.Length; i++)
             {
-                try
+                if (TryLoadProfileFromPath(files[i], out ProfileSaveRecord profile, out string error))
                 {
-                    string json = File.ReadAllText(files[i], _utf8NoBom);
-                    if (ProfileSaveSerializer.TryDeserializeProfile(json, out ProfileSaveRecord profile, out string error))
-                    {
-                        recovered.UpsertProfile(profile, selectIfNoneActive: true);
-                    }
-                    else
-                    {
-                        Debug.LogWarning($"[ZSE] Skipping invalid profile file '{files[i]}': {error}");
-                    }
+                    recovered.UpsertProfile(profile, selectIfNoneActive: true);
+                    continue;
                 }
-                catch (Exception ex)
+
+                string backupPath = files[i] + ".bak";
+                if (TryLoadProfileFromPath(backupPath, out ProfileSaveRecord backupProfile, out _))
                 {
-                    Debug.LogWarning($"[ZSE] Failed to read profile file '{files[i]}': {ex.Message}");
+                    recovered.UpsertProfile(backupProfile, selectIfNoneActive: true);
+                    continue;
+                }
+
+                if (!string.IsNullOrEmpty(error))
+                {
+                    Debug.LogWarning($"[ZSE] Skipping invalid profile file '{files[i]}': {error}");
                 }
             }
 
             return recovered;
+        }
+
+        private bool TryLoadProfileFromPath(string path, out ProfileSaveRecord profile, out string error)
+        {
+            profile = null;
+            error = string.Empty;
+            if (!File.Exists(path))
+            {
+                return false;
+            }
+
+            try
+            {
+                string json = File.ReadAllText(path, _utf8NoBom);
+                return ProfileSaveSerializer.TryDeserializeProfile(json, out profile, out error);
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                Debug.LogWarning($"[ZSE] Failed to read profile file '{path}': {ex.Message}");
+                return false;
+            }
         }
 
         private void EnsureDirectoriesExist()
@@ -212,24 +258,27 @@ namespace ZSE.Game.Runtime
                 Directory.CreateDirectory(directory);
             }
 
-            string tempPath = targetPath + ".tmp";
+            string tempPath = targetPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string backupPath = targetPath + ".bak";
             try
             {
-                File.WriteAllText(tempPath, content, _utf8NoBom);
+                byte[] bytes = _utf8NoBom.GetBytes(content ?? string.Empty);
+                using (var fs = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
+                {
+                    fs.Write(bytes, 0, bytes.Length);
+                    fs.Flush(flushToDisk: true);
+                }
 
                 if (File.Exists(targetPath))
                 {
                     try
                     {
-                        File.Replace(tempPath, targetPath, null);
+                        File.Replace(tempPath, targetPath, backupPath, ignoreMetadataErrors: true);
                     }
-                    catch (IOException)
+                    catch (Exception ex) when (ex is IOException || ex is PlatformNotSupportedException)
                     {
-                        File.Delete(targetPath);
-                        File.Move(tempPath, targetPath);
-                    }
-                    catch (PlatformNotSupportedException)
-                    {
+                        // Preserve last-known-good copy in .bak before fallback move so target is never lost.
+                        File.Copy(targetPath, backupPath, overwrite: true);
                         File.Delete(targetPath);
                         File.Move(tempPath, targetPath);
                     }
@@ -292,7 +341,44 @@ namespace ZSE.Game.Runtime
             }
 
             string result = sb.ToString().Trim('_');
-            return string.IsNullOrEmpty(result) ? "profile" : result;
+            if (string.IsNullOrEmpty(result))
+            {
+                return "profile";
+            }
+
+            if (IsWindowsReservedDeviceName(result))
+            {
+                return "p_" + result;
+            }
+
+            return result;
+        }
+
+        private static bool IsWindowsReservedDeviceName(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return false;
+            }
+
+            if (name.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals("NUL", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (name.Length == 4 && name[3] >= '1' && name[3] <= '9')
+            {
+                if (name.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
+                    name.StartsWith("LPT", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }

@@ -313,6 +313,11 @@ namespace ZSE.Game.Runtime
             _candidatesBuffer.Clear();
             _candidateZombiesBuffer.Clear();
 
+            float playerSightMul = _coordinator != null && _coordinator.Atmosphere != null
+                ? _coordinator.Atmosphere.EnemySightRangeMultiplier
+                : 1.0f;
+            float maxPlayerSight = (_state.Config.SightRangeMeters * Mathf.Max(0.25f, playerSightMul)) + 4f;
+            float maxPlayerSightSq = maxPlayerSight * maxPlayerSight;
             float maxSightSq = (_state.Config.SightRangeMeters + 4f) * (_state.Config.SightRangeMeters + 4f);
 
             // 1. Player candidate
@@ -322,14 +327,15 @@ namespace ZSE.Game.Runtime
                 Vector3 playerPos = _playerCombat.transform.position;
                 Vector3 d = playerPos - selfPos;
                 d.y = 0f;
-                bool hasLos = d.sqrMagnitude <= maxSightSq && CheckLineOfSight(selfPos, playerPos, _playerCombat.transform);
+                bool hasLos = d.sqrMagnitude <= maxPlayerSightSq && CheckLineOfSight(selfPos, playerPos, _playerCombat.transform);
                 _candidatesBuffer.Add(new AiTargetCandidate(
                     0,
                     CombatFaction.Player,
                     new SimVector3(playerPos.x, playerPos.y, playerPos.z),
                     true,
                     hasLos,
-                    1.0f));
+                    1.0f,
+                    playerSightMul));
             }
 
             // 2. Living Zombie candidates (true 3-faction combat!)

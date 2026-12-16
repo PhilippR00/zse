@@ -337,13 +337,18 @@ namespace ZSE.Game.Runtime
             if (playerAlive)
             {
                 Vector3 playerPos = _playerCombat.transform.position;
+                float playerSightMul = _coordinator != null && _coordinator.Atmosphere != null
+                    ? _coordinator.Atmosphere.EnemySightRangeMultiplier
+                    : 1.0f;
                 bool hasLos = CheckLineOfSight(selfPos, playerPos, _playerCombat.transform);
                 _hostileTargetsBuffer.Add(new AiTargetCandidate(
                     0,
                     CombatFaction.Player,
                     new SimVector3(playerPos.x, playerPos.y, playerPos.z),
                     true,
-                    hasLos));
+                    hasLos,
+                    1.0f,
+                    playerSightMul));
             }
 
             if (_coordinator != null)

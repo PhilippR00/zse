@@ -638,6 +638,11 @@ namespace ZSE.Core.Simulation
                     keepsGear = true;
                     markInfected = extractedInfected;
                     break;
+                case RaidOutcome.ExtractedInfected:
+                    coopOutcome = CoopPlayerRaidOutcome.ExtractedInfected;
+                    keepsGear = true;
+                    markInfected = true;
+                    break;
                 case RaidOutcome.DiedZombified:
                     coopOutcome = CoopPlayerRaidOutcome.DiedZombified;
                     keepsGear = false;

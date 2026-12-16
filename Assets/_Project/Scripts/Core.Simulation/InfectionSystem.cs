@@ -14,9 +14,9 @@ namespace ZSE.Core.Simulation
     public sealed class InfectionConfigData
     {
         public float defaultBiteInfectionChance = 0.35f;
-        public double infectionTimerSeconds = 120.0;
-        public double criticalStageThresholdSeconds = 35.0;
-        public double subsequentBiteTimePenaltySeconds = 12.0;
+        public double infectionTimerSeconds = 420.0;
+        public double criticalStageThresholdSeconds = 90.0;
+        public double subsequentBiteTimePenaltySeconds = 25.0;
         public string antidoteItemId = "med_antidote";
         public int hubTreatmentCostCredits = 200;
         public int deterministicSeed = 20261215;
@@ -128,7 +128,7 @@ namespace ZSE.Core.Simulation
         /// </summary>
         public bool ApplyBiteWithRoll(float biteChance, double roll01)
         {
-            if (IsZombified)
+            if (IsZombified || !SimMath.IsFinite(biteChance) || !SimMath.IsFinite(roll01))
             {
                 return false;
             }
@@ -164,7 +164,11 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            RemainingSeconds = EffectiveMaxTimerSeconds;
+            if (Stage == InfectionStage.Clean)
+            {
+                RemainingSeconds = EffectiveMaxTimerSeconds;
+            }
+
             BiteInfectionsTriggered++;
             UpdateStageFromRemaining();
             return true;

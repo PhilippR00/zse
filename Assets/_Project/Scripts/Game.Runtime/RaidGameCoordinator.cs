@@ -205,12 +205,13 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
-                if (TickInfection(Time.deltaTime))
+                // Tick survival BEFORE infection so an antidote finishing on the exact same tick saves the player.
+                if (TickSurvival(Time.deltaTime))
                 {
                     return;
                 }
 
-                if (TickSurvival(Time.deltaTime))
+                if (TickInfection(Time.deltaTime))
                 {
                     return;
                 }
