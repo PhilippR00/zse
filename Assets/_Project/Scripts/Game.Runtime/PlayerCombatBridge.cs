@@ -1,6 +1,7 @@
 using System;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.Rendering;
 using ZSE.Core.Simulation;
 
 namespace ZSE.Game.Runtime
@@ -69,7 +70,29 @@ namespace ZSE.Game.Runtime
                 _weaponPivotBaseLocalRot = _weaponPivot.localRotation;
             }
 
+            DisableViewmodelShadowCasting();
             SyncWeaponVisuals();
+        }
+
+        private void DisableViewmodelShadowCasting()
+        {
+            DisableRendererShadows(_weaponPivot);
+            if (_meleeWeaponModel != null) DisableRendererShadows(_meleeWeaponModel.transform);
+            if (_firearmWeaponModel != null) DisableRendererShadows(_firearmWeaponModel.transform);
+            if (_muzzleFlashObject != null) DisableRendererShadows(_muzzleFlashObject.transform);
+        }
+
+        private static void DisableRendererShadows(Transform root)
+        {
+            if (root == null) return;
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(includeInactive: true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] != null && renderers[i].shadowCastingMode != ShadowCastingMode.Off)
+                {
+                    renderers[i].shadowCastingMode = ShadowCastingMode.Off;
+                }
+            }
         }
 
         private void Update()
