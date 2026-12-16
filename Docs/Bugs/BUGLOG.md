@@ -71,7 +71,9 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 | **BUG-026** | P2 | Props / Fahrzeuge | Abgestelltes Auto (`Prop_AbandonedCar`) hat eine abstehende „offene“ Tür vor massiver Karosserie (+ Haus-Rolladen-Textur auf Autoscheiben) | `behoben` | `Pass-2 (#4)` | `2026-12-16_12` → `Pass2_Verify/07` |
 | **BUG-027** | P1 | Map-Realismus / Parzellen | Vorgartenmauer/-zaun verläuft durchgehend direkt vor integriertem Garagentor; keine gepflasterte Garageneinfahrt zur Straße | `behoben` | `6ffb0ed` | `2026-12-16_13` → `Pass2_Verify/01` |
 | **BUG-028** | P0 | Gebäude / Gameplay-Blocker | Loot-Kiste spawnt mitten vor Innentür und blockiert den Durchgang komplett (harte Doorway-Clearance-Sperrzone nötig) | `behoben` | `b2db7d4` + `6ffb0ed` | `2026-12-16_14` → `Pass2_Verify/11` |
-| **BUG-029** | P1 | Gegner / NavMesh / Innenräume | Zombie spawnt bzw. steht oben auf einem Bett (`Prop_DoubleBed_V3`) und sitzt dort ohne Weg zum Boden fest | `fix implementiert (M4.3-Verifikation ausstehend)` | — | `2026-12-16_15` |
+| **BUG-029** | P1 | Gegner / NavMesh / Innenräume | Zombie spawnt/steht oben auf einem Bett (`Prop_DoubleBed_V3`) und sitzt dort ohne Weg zum Boden fest | `fix implementiert (M4.3-Verifikation ausstehend)` | — | `2026-12-16_15` |
+| **BUG-030** | P1 | Hub-UI / Layout (UITK) | Header im `CRAFTING`-Tab wird vertikal gequetscht (`CRAFTING-REZEPTE` schneidet Trennlinie, Status-Pills unten abgeschnitten) | `offen` | — | `2026-12-16_16` |
+| **BUG-031** | P1 | Gebäude / Architektur | Balkone am 3-stöckigen Mehrfamilienhaus (`Env_Suburb_MultiFamily_3F`) haben keine Balkontüren; Seitengeländer schneiden mitten in die Fenster | `offen` | — | `2026-12-16_17` |
 
 ---
 
@@ -340,6 +342,40 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
   1. **`Tools/UnityBuilders/WorldCompilerEditor.cs`:** `MarkNotWalkableNavMeshModifier` setzt systematisch `NavMeshModifier` (`overrideArea = true`, `area = Not Walkable [1]`, `applyToChildren = true`) auf **alle** soliden Innenraum-Möbel (`PopulateSafeGenericInteriorProps` + `PopulatePharmacyInteriorProps`) sowie alle `Loot_*`-Kisten (`SpawnLootCrateFromAnchor`); `BakeLargeMapNavMesh` ruft vor `BuildNavMesh()` `Physics.SyncTransforms()` auf. Türen, Treppen und Bodenplatten bleiben unangetastet.
   2. **`Assets/_Project/Scripts/Game.Runtime/BuildingEnemySpawnZone.cs`:** `TryValidateSpawnCandidate` + `RespawnForNewRaid` härten das dynamische Raum-Sampling (0-GC): Prüfung auf `|navHit.position.y - roomFloorY| <= 0,25 m`, horizontaler Möbel-Ausschluss via `Physics.OverlapCapsuleNonAlloc` + gecachten `InteriorProps`/`InteriorLoot`-Bounds und Pfadprüfung (`NavMesh.CalculatePath == PathComplete`) zum Raum-Anker (inkl. deterministischem Floor-Fallback nach Jitter).
   3. **Automatisierte Absicherung:** Neuer EditMode-Audit **Check M** in `MapRealismAuditTests.cs` (prüft `NavMeshModifier: Not Walkable` auf allen Möbeln/Kisten sowie **0** begehbare NavMesh-Inseln auf Möbel-Oberflächen auf `Map01` & `Map02`) + neuer PlayMode-Test `Milestone43Bug029SpawnNavMeshPlayModeTests.cs` (synthetische erhöhte Bett-Insel-Ablehnung + 10/10 Gebäude auf `Map01` & `Map02`).
+
+---
+
+### BUG-030 · Hub-UI Header wird vertikal zusammengedrückt (`CRAFTING`-Tab & ScrollView-Geschwister)
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay / Sprint-4-Playtest)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-16_16_hub-crafting-header-ui-wegdruecken.png`
+- **Beobachtung:** Im Hub-Tab `CRAFTING` (linke Spalte `BUNKER-WERKSTATT // HERSTELLUNG`) drückt sich die Kopfzeile vertikal zusammen:
+  - Die Überschrift `CRAFTING-REZEPTE` rutscht direkt auf/über die untere Trennlinie.
+  - Die drei rechten Status-Pills (`WERKBANK ST. 1`, `MEDBAY ST. 1`, `FREI: 104/120`) sind vertikal gestaucht, sodass ihr Text gegen den unteren Rand gedrückt und abgeschnitten wird.
+- **Bereits identifizierte Ursache im Code:**
+  - `Assets/_Project/UI/Hub/HubBunkerScreen.uxml` (Z. 813–833) & `Assets/_Project/UI/Hub/HubBunkerScreen.uss`:
+    1. In `.split-col-60` (Spalte mit fester Höhe aus `.split-two-col { height: 100%; }`) stehen drei Flex-Kinder untereinander: `.panel-header-row`, `.econ-feedback-banner` (`flex-shrink: 0;` in Z. 2805) und `.trade-scroll` (`ScrollView`).
+    2. **`.panel-header-row`** (Z. 68–76) setzt **kein `flex-shrink: 0;`** (Yoga-Standard ist `flex-shrink: 1`).
+    3. **`.trade-scroll`** (Z. 3096–3098) hat nur `flex-grow: 1;` **ohne `min-height: 0;` und ohne `flex-basis: 0;`**. Da die Rezeptliste (`Assets/_Project/Data/bunker_and_crafting.json`) in Sprint 4 auf **14 Rezepte** gewachsen ist, meldet der `ScrollView` seine volle Inhaltshöhe als Basisgröße → Yoga staucht alle Geschwister mit `flex-shrink: 1`, also `.panel-header-row` (und damit Überschrift + `.micro-pill`-Badges).
+- **Geplanter Fix-Ansatz (noch nicht umgesetzt):**
+  - `.panel-header-row` (und `.micro-pill` / `.header-pill-group`) fest mit `flex-shrink: 0;` schützen (`-unity-text-align: middle-center;` auf `.micro-pill` prüfen).
+  - Alle vertikalen `ScrollView`-Klassen in `HubBunkerScreen.uss` (`.trade-scroll`, `.stash-scroll`, `.loadout-right-scroll`, `.profile-list-scroll`, `.char-bonuses-scroll`) auf `flex-grow: 1; flex-basis: 0; min-height: 0;` härten und alle 8 Hub-Tabs auf ähnliche Flex-Stauchungen prüfen.
+  - Automatisierter UITK-PlayMode-Regressions-Test (`worldBound`-Overlap-/Clipping-Prüfung für Header, Pills & Banner über alle 8 Hub-Tabs).
+
+---
+
+### BUG-031 · Mehrfamilienhaus-Balkone ohne Balkontür & Geländer clippen in Fenster (`Env_Suburb_MultiFamily_3F`)
+- **Status:** `offen` · **Priorität:** `P1 (Hoch)` · **Gemeldet:** 2026-12-16 (Live-Gameplay / Sprint-4-Playtest)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-16_17_balkone-keine-balkontuer-gelaender-in-fenster.jpg`
+- **Beobachtung:** Am 3-stöckigen Mehrfamilienhaus (`Env_Suburb_MultiFamily_3F`) fehlen an allen 4 Balkonen im 1. und 2. OG die Balkontüren — hinter jedem Balkon befinden sich lediglich zwei normale Brüstungsfenster. Zusätzlich stimmen Breite und Proportionen nicht: die seitlichen Balkongeländer enden mitten in den Fensterscheiben statt an der Hauswand.
+- **Bereits identifizierte Ursache im Code:**
+  - `Tools/Blender/build_suburb_buildings_v3.py` (`build_05_suburb_multifamily_3f`, Z. 748–792 & `add_balcony`, Z. 487–505):
+    1. **Keine Balkontür (Z. 776–783):** Alle 3 Stockwerke (`fi in range(3)`) setzen identische Standard-Fenster (`add_window(..., fz + 1.42, w=1.42, h=1.38)` bei `sx = -4.6, -2.5, 2.5, 4.6`), ohne auf `fi >= 1` eine bodentiefe Balkontür zu verbauen.
+    2. **Mathematischer Breiten-/Positions-Fehler:** Die beiden Fenster pro Flügel spannen auf X von `[-5.31, -1.79]` bzw. `[+1.79, +5.31]` (Gesamtbreite **`3,52 m`**, Mitte `±3,55 m`), der Balkon sitzt aber bei `±3,60 m` mit nur **`w = 3,20 m`** (`[-5.20, -2.00]` / `[+2.00, +5.20]`). Dadurch laufen `BalcSideL` (`-5.16`) und `BalcSideR` (`-2.04`) **15–25 cm mitten in beide Fensterscheiben**.
+    3. **Proportion & Konstruktion:** Die normale Fenster-Brüstung (`fz + 0.73 m`) liegt unterhalb des Geländer-Handlaufs (`fz + 1.08 m`), wodurch das Geländer quer über die Scheiben schneidet; zudem fehlen an `add_balcony` seitliche Mittelstreben/Wandpfosten.
+- **Geplanter Fix-Ansatz (noch nicht umgesetzt):**
+  - Echten `add_balcony_door(...)`-Helper in `Tools/Blender/build_suburb_buildings_v3.py` ergänzen (bodentief bis Balkon-Oberkante, Türrahmen + Griff/Klinke, ohne Fensterbrett).
+  - In `build_05_suburb_multifamily_3f` im 1. & 2. OG pro Flügel eine saubere **Balkontür + ggf. Seitenfenster** mit realistischer Balkonbreite (`w` breiter als die Öffnung(en), ≥ `0,25 m` seitlicher Wandüberstand links/rechts, sodass alle Geländer-Anschlüsse sauber in der massiven Putzwand enden).
+  - Im selben Zug auch den zweiten Balkon im Set (`build_04_suburb_efh_halfhip_bay`, Z. 718–720, `Env_Suburb_EFH_HalfHip_Bay`) auf bodenbündige Balkontür, saubere Brüstungshöhe und Wand-Anschluss der Geländer mitprüfen; danach betroffene FBXs in Blender 5.0 neu exportieren und visuell verifizieren.
 
 ---
 
