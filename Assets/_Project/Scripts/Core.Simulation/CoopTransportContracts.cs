@@ -22,6 +22,7 @@ namespace ZSE.Core.Simulation
         public const string TimeOfDay = "zse_time_of_day";
         public const string ProtocolVersion = "zse_protocol_version";
         public const string InRaid = "zse_in_raid";
+        public const string PlayerCount = "zse_player_count";
         public const string MaxPlayers = "zse_max_players";
         public const string RichPresenceConnectKey = "connect";
         public const string RichPresenceGroupKey = "steam_player_group";
@@ -524,6 +525,16 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public static class CoopSteamLobbyValidator
     {
+        public static int ResolveEffectivePlayerCount(int steamReportedMembers, int metadataPlayerCount)
+        {
+            if (steamReportedMembers > 0)
+            {
+                return steamReportedMembers;
+            }
+
+            return metadataPlayerCount > 0 ? metadataPlayerCount : 1;
+        }
+
         public static CoopActionResult ValidateJoinMetadata(
             CoopSteamLobbyMetadataSnapshot meta,
             string expectedProtocolVersion = CoopSteamLobbyMetadataKeys.CurrentProtocolVersion,

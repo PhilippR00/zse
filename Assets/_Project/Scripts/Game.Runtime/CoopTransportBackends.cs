@@ -432,6 +432,7 @@ namespace ZSE.Game.Runtime
                     SteamMatchmaking.SetLobbyData(lobbySteamId, CoopSteamLobbyMetadataKeys.SectorId, normalizedSector);
                     SteamMatchmaking.SetLobbyData(lobbySteamId, CoopSteamLobbyMetadataKeys.TimeOfDay, ((int)timeOfDay).ToString(CultureInfo.InvariantCulture));
                     SteamMatchmaking.SetLobbyData(lobbySteamId, CoopSteamLobbyMetadataKeys.InRaid, isRaidInProgress ? "1" : "0");
+                    SteamMatchmaking.SetLobbyData(lobbySteamId, CoopSteamLobbyMetadataKeys.PlayerCount, clampedPlayers.ToString(CultureInfo.InvariantCulture));
                     SteamMatchmaking.SetLobbyData(lobbySteamId, CoopSteamLobbyMetadataKeys.MaxPlayers, clampedMax.ToString(CultureInfo.InvariantCulture));
                     SteamMatchmaking.SetLobbyData(lobbySteamId, CoopSteamLobbyMetadataKeys.ProtocolVersion, CoopSteamLobbyMetadataKeys.CurrentProtocolVersion);
                 }
@@ -680,6 +681,7 @@ namespace ZSE.Game.Runtime
                 SteamMatchmaking.SetLobbyData(lobbySteamId, CoopSteamLobbyMetadataKeys.TimeOfDay, ((int)_pendingTimeOfDay).ToString(CultureInfo.InvariantCulture));
                 SteamMatchmaking.SetLobbyData(lobbySteamId, CoopSteamLobbyMetadataKeys.ProtocolVersion, CoopSteamLobbyMetadataKeys.CurrentProtocolVersion);
                 SteamMatchmaking.SetLobbyData(lobbySteamId, CoopSteamLobbyMetadataKeys.InRaid, "0");
+                SteamMatchmaking.SetLobbyData(lobbySteamId, CoopSteamLobbyMetadataKeys.PlayerCount, "1");
                 SteamMatchmaking.SetLobbyData(lobbySteamId, CoopSteamLobbyMetadataKeys.MaxPlayers, _pendingMaxPlayers.ToString(CultureInfo.InvariantCulture));
             }
             catch (Exception ex)
@@ -812,6 +814,10 @@ namespace ZSE.Game.Runtime
                           string.Equals(inRaidRaw, "true", StringComparison.OrdinalIgnoreCase);
 
             int currentMembers = SteamMatchmaking.GetNumLobbyMembers(lobbySteamId);
+            string playerCountRaw = SteamMatchmaking.GetLobbyData(lobbySteamId, CoopSteamLobbyMetadataKeys.PlayerCount);
+            int.TryParse(playerCountRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int metaPlayerCount);
+            int effectivePlayers = CoopSteamLobbyValidator.ResolveEffectivePlayerCount(currentMembers, metaPlayerCount);
+
             int limit = SteamMatchmaking.GetLobbyMemberLimit(lobbySteamId);
             string maxPlayersRaw = SteamMatchmaking.GetLobbyData(lobbySteamId, CoopSteamLobbyMetadataKeys.MaxPlayers);
             if (int.TryParse(maxPlayersRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int metaMax) && metaMax > 0)
@@ -833,7 +839,7 @@ namespace ZSE.Game.Runtime
                 timeOfDay: tod,
                 protocolVersion: protocolVersion,
                 inRaid: inRaid,
-                currentPlayers: currentMembers,
+                currentPlayers: effectivePlayers,
                 maxPlayers: limit,
                 appId: ActiveAppId);
         }

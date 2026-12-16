@@ -141,6 +141,13 @@ namespace ZSE.Tests.PlayMode
             Assert.That(directIpJoinClicked, Is.False);
             Assert.That(rootVisualElement.Q<Label>("coop-feedback-text").text, Does.Contain("Steam-Einladungs-Link"));
 
+            // Clicking Join with invalid non-link garbage in Steam mode warns instead of falling back to Direct-IP
+            joinInput.value = "not-a-valid-steam-link";
+            simulate.Click(rootVisualElement.Q<Button>("coop-join-button"));
+            simulate.FrameUpdate();
+            Assert.That(directIpJoinClicked, Is.False, "Invalid text in Steam mode must not silently trigger Direct-IP join.");
+            Assert.That(rootVisualElement.Q<Label>("coop-feedback-text").text, Does.Contain("Ungültiger Steam-Einladungs-Link"));
+
             // Pasting a raw numeric Steam Lobby ID routes through token join
             joinInput.value = "109775249000555999";
             simulate.Click(rootVisualElement.Q<Button>("coop-join-button"));

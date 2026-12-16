@@ -400,6 +400,14 @@ namespace ZSE.Tests.PlayMode
                 Assert.That(transport.IsClientRunning, Is.False);
                 Assert.That(transport.ServerClientId, Is.EqualTo(0UL));
                 Assert.That(transport.PollEvent(out _, out _, out _), Is.EqualTo(NetworkEvent.Nothing));
+
+                // Without an initialized SteamRuntimeManager, StartServer/StartClient must safely refuse without native crash.
+                transport.ConfigureClientTarget(76561198000000999UL);
+                Assert.That(transport.StartServer(), Is.False);
+                Assert.That(transport.StartClient(), Is.False);
+                Assert.That(transport.IsServerRunning, Is.False);
+                Assert.That(transport.IsClientRunning, Is.False);
+
                 transport.Shutdown();
             }
             finally
@@ -505,6 +513,39 @@ namespace ZSE.Tests.PlayMode
             Assert.That(fakeSteam.LastRichPresenceLobbyId, Is.EqualTo(clientLobbyId),
                 "Client NotifyReturnedToHub must restore Steam Rich Presence lobby joinability.");
             Assert.That(fakeSteam.LastRichPresenceStatus, Does.Contain("In der Bunker-Lobby"));
+
+            // 5. NGO Scene transition back to Hub_Bunker for a Co-op Client (without StartInHubOnNextLoad set)
+            //    must hide Main Menu, open the CO-OP tab directly, unlock Hub editing, and restore Client Rich Presence.
+            coop.LobbyState.ApplyHostSnapshotAsClient(
+                localClientId: 2UL,
+                hostClientId: 0UL,
+                sectorId: "sector_01_lindenstrasse",
+                timeOfDay: RaidTimeOfDayPreset.LateAutumnDay,
+                isRaidInProgress: true,
+                replicatedSlots: new[]
+                {
+                    new CoopLobbyMember(0, 0UL, true, new CoopJoinRequest("Host", 2, 500, 1, "Pistole", false), true),
+                    new CoopLobbyMember(1, 2UL, false, coop.BuildLocalJoinRequest(), true)
+                });
+            fakeSteam.SetRichPresence("Im Einsatz (2/4)", 0UL, 2, 4);
+            Assert.That(app.Session.TryStartRaid(app.SelectedLoadout), Is.True);
+            Assert.That(app.CanEditLocalHubProfile, Is.False);
+            app.ConsumeStartInHubFlag();
+            Assert.That(app.StartInHubOnNextLoad, Is.False);
+
+            yield return LoadSceneAsync(HubScenePath);
+
+            HubBunkerUiController reloadedUi = UnityEngine.Object.FindAnyObjectByType<HubBunkerUiController>();
+            Assert.That(reloadedUi, Is.Not.Null);
+            Assert.That(reloadedUi.IsMainMenuVisible, Is.False,
+                "Co-op Client returning to Hub_Bunker via NGO SceneManager must NOT be dumped onto Main Menu.");
+            Assert.That(reloadedUi.ActiveTab, Is.EqualTo(HubBunkerTab.Coop),
+                "Co-op Client returning to Hub_Bunker must land directly on the CO-OP tab.");
+            Assert.That(app.CanEditLocalHubProfile, Is.True,
+                "Client local session phase must unlock back to Hub on Hub_Bunker load.");
+            Assert.That(fakeSteam.LastRichPresenceLobbyId, Is.EqualTo(clientLobbyId),
+                "Hub_Bunker load must restore Client Steam Rich Presence lobby joinability.");
+
             coop.StopCoopSession();
             yield return null;
         }

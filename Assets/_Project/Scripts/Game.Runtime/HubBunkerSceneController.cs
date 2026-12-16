@@ -167,22 +167,44 @@ namespace ZSE.Game.Runtime
 
         private void Start()
         {
+            Time.timeScale = 1f;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+
             _app = EnsureGameApp();
             _app.InitializeIfNeeded();
+
+            if (_app.Session != null)
+            {
+                if (_app.Session.Phase == GameLoopPhase.InRaid)
+                {
+                    _app.Session.AbortRaidSafelyToHub();
+                }
+                else if (_app.Session.Phase == GameLoopPhase.RaidSummary)
+                {
+                    _app.Session.ReturnToHub();
+                }
+            }
 
             bool openHubDirectly = _app.StartInHubOnNextLoad && _app.ActiveProfile != null;
             _app.ConsumeStartInHubFlag();
 
             CoopSessionController coop = _app.EnsureCoopSession();
             bool coldLaunchJoinTriggered = coop != null && coop.TryProcessPendingColdLaunchInvite();
-            if (coldLaunchJoinTriggered && _app.ActiveProfile == null)
+            bool hasActiveCoopSession = coop != null && (coop.LobbyState.IsLobbyActive || coop.IsConnectingOrPending);
+            if ((coldLaunchJoinTriggered || hasActiveCoopSession) && _app.ActiveProfile == null)
             {
                 _app.CreateProfile(ProfileCatalogState.DefaultDisplayName);
             }
 
+            if (coop != null && coop.LobbyState.IsLobbyActive)
+            {
+                coop.NotifyReturnedToHub();
+            }
+
             if (_uiController != null)
             {
-                if (coldLaunchJoinTriggered)
+                if (coldLaunchJoinTriggered || hasActiveCoopSession)
                 {
                     _uiController.SetMainMenuVisible(false);
                     _uiController.SelectTab(HubBunkerTab.Coop, notify: false);

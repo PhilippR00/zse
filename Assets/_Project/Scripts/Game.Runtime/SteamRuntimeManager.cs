@@ -31,6 +31,7 @@ namespace ZSE.Game.Runtime
         private string _relayStatusSummaryDe = "Valve SDR inaktiv";
         private bool _hasPendingColdLaunchInvite;
         private CoopInviteDescriptor _pendingColdLaunchInvite;
+        private bool _isPumpingCallbacks;
 
 #if ZSE_STEAMWORKS && !DISABLESTEAMWORKS
         private Callback<SteamRelayNetworkStatus_t> _relayStatusCallback;
@@ -134,11 +135,10 @@ namespace ZSE.Game.Runtime
                 if (runtimeAppId != 0U)
                 {
                     _activeAppId = runtimeAppId;
-                }
-
-                if (_hasPendingColdLaunchInvite && _pendingColdLaunchInvite.AppId == 0U)
-                {
-                    _pendingColdLaunchInvite = _pendingColdLaunchInvite.WithAppId(_activeAppId);
+                    if (_hasPendingColdLaunchInvite && _pendingColdLaunchInvite.AppId != _activeAppId)
+                    {
+                        _pendingColdLaunchInvite = _pendingColdLaunchInvite.WithAppId(_activeAppId);
+                    }
                 }
 
                 _relayStatusCallback = Callback<SteamRelayNetworkStatus_t>.Create(HandleRelayNetworkStatusChanged);
@@ -214,21 +214,38 @@ namespace ZSE.Game.Runtime
             return true;
         }
 
-        private void Update()
+        /// <summary>
+        /// Safely drains pending Steamworks callbacks on the Unity main thread with re-entrancy protection.
+        /// Invoked both by Update() and by SteamNetworkingSocketsTransport.OnEarlyUpdate() before message polling
+        /// so SDR Connect/Disconnect callbacks strictly precede inbound Data packets for NGO 3.3.0.
+        /// </summary>
+        public void PumpCallbacks()
         {
 #if ZSE_STEAMWORKS && !DISABLESTEAMWORKS
-            if (_isSteamInitialized)
+            if (!_isSteamInitialized || _isPumpingCallbacks)
             {
-                try
-                {
-                    SteamAPI.RunCallbacks();
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogWarning("[ZSE SteamRuntime] RunCallbacks exception: " + ex.Message);
-                }
+                return;
+            }
+
+            _isPumpingCallbacks = true;
+            try
+            {
+                SteamAPI.RunCallbacks();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[ZSE SteamRuntime] RunCallbacks exception: " + ex.Message);
+            }
+            finally
+            {
+                _isPumpingCallbacks = false;
             }
 #endif
+        }
+
+        private void Update()
+        {
+            PumpCallbacks();
         }
 
         private void OnApplicationQuit()

@@ -172,6 +172,14 @@ namespace ZSE.Tests.EditMode
             Assert.That(nonZseSpacewar.IsProtocolCompatible, Is.False);
             Assert.That(nonZseSpacewar.CanJoin, Is.False);
             Assert.That(CoopSteamLobbyValidator.ValidatePreJoinFriendLobby(nonZseSpacewar).ReasonCode, Is.EqualTo("NON_ZSE_LOBBY"));
+
+            // Remote friend lobby discovery: GetNumLobbyMembers returns 0 when local user is not in lobby,
+            // so ResolveEffectivePlayerCount falls back to zse_player_count metadata (accurately detecting 4/4 full).
+            Assert.That(CoopSteamLobbyMetadataKeys.PlayerCount, Is.EqualTo("zse_player_count"));
+            Assert.That(CoopSteamLobbyValidator.ResolveEffectivePlayerCount(steamReportedMembers: 0, metadataPlayerCount: 4), Is.EqualTo(4));
+            Assert.That(CoopSteamLobbyValidator.ResolveEffectivePlayerCount(steamReportedMembers: 0, metadataPlayerCount: 2), Is.EqualTo(2));
+            Assert.That(CoopSteamLobbyValidator.ResolveEffectivePlayerCount(steamReportedMembers: 3, metadataPlayerCount: 2), Is.EqualTo(3));
+            Assert.That(CoopSteamLobbyValidator.ResolveEffectivePlayerCount(steamReportedMembers: 0, metadataPlayerCount: 0), Is.EqualTo(1));
         }
 
         [Test]

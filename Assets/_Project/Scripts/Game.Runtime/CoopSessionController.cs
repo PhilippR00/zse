@@ -1378,12 +1378,10 @@ namespace ZSE.Game.Runtime
             }
 
             bool wasConnecting = _lobbyState.ConnectionPhase == CoopConnectionPhase.Connecting;
-            bool wasInRaid = _lobbyState.IsRaidInProgress ||
+            bool wasInRaid = !wasConnecting && (
+                             _lobbyState.IsRaidInProgress ||
                              (_app != null && _app.Session != null && _app.Session.Phase == GameLoopPhase.InRaid) ||
-                             !string.Equals(
-                                 SceneManager.GetActiveScene().name,
-                                 _app != null ? _app.HubSceneName : ZseGameApp.DefaultHubSceneName,
-                                 StringComparison.Ordinal);
+                             IsActiveSceneARaidSectorScene());
             string disconnectDetail = nm != null && nm.NetworkConfig != null && nm.NetworkConfig.NetworkTransport != null
                 ? nm.NetworkConfig.NetworkTransport.DisconnectEventMessage
                 : string.Empty;
@@ -1555,6 +1553,31 @@ namespace ZSE.Game.Runtime
             {
                 NotifyLobbyChanged();
             }
+        }
+
+        private bool IsActiveSceneARaidSectorScene()
+        {
+            string activeScene = SceneManager.GetActiveScene().name;
+            if (string.IsNullOrWhiteSpace(activeScene))
+            {
+                return false;
+            }
+
+            SectorCatalogConfig catalog = _app != null ? _app.SectorCatalog : null;
+            if (catalog != null && catalog.Sectors != null)
+            {
+                for (int i = 0; i < catalog.Sectors.Count; i++)
+                {
+                    if (string.Equals(catalog.Sectors[i].SceneName, activeScene, StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            return activeScene.StartsWith("Map", StringComparison.Ordinal);
         }
 
         private void SetFeedback(string message, bool isWarning)

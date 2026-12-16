@@ -1588,6 +1588,14 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            if (isSteamModeSelected &&
+                !string.Equals(trimmedIp, "localhost", StringComparison.OrdinalIgnoreCase) &&
+                !trimmedIp.Contains(".", StringComparison.Ordinal))
+            {
+                SetCoopFeedback("Ungültiger Steam-Einladungs-Link (erwartet: steam://joinlobby/..., Lobby-ID oder zse-lan://ip:port).", isWarning: true);
+                return;
+            }
+
             string err = string.Empty;
             if (!int.TryParse(rawPort, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedPort) ||
                 !CoopLobbyState.TryValidateEndpoint(rawIp, parsedPort, out string normalizedIp, out ushort validPort, out err))

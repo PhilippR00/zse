@@ -131,7 +131,7 @@ namespace ZSE.Game.Runtime
 #if ZSE_STEAMWORKS && !DISABLESTEAMWORKS
             if (!IsSteamSocketsReadyForStart())
             {
-                Debug.LogWarning("[ZSE SteamTransport] StartServer aborted: Steamworks runtime is not initialized.");
+                Debug.Log("[ZSE SteamTransport] StartServer aborted: Steamworks runtime is not initialized.");
                 return false;
             }
 
@@ -185,7 +185,7 @@ namespace ZSE.Game.Runtime
 
             if (!IsSteamSocketsReadyForStart())
             {
-                Debug.LogWarning("[ZSE SteamTransport] StartClient aborted: Steamworks runtime is not initialized.");
+                Debug.Log("[ZSE SteamTransport] StartClient aborted: Steamworks runtime is not initialized.");
                 return false;
             }
 
@@ -298,6 +298,19 @@ namespace ZSE.Game.Runtime
         protected override void OnEarlyUpdate()
         {
 #if ZSE_STEAMWORKS && !DISABLESTEAMWORKS
+            if (!_isServerRunning && !_isClientRunning)
+            {
+                return;
+            }
+
+            // Pump Steamworks callbacks inside NGO's EarlyUpdate BEFORE polling sockets so
+            // Connecting/Connected/ClosedByPeer transitions strictly precede NetworkEvent.Data.
+            SteamRuntimeManager runtime = SteamRuntimeManager.Instance;
+            if (runtime != null && runtime.IsSteamInitialized)
+            {
+                runtime.PumpCallbacks();
+            }
+
             if (!_isServerRunning && !_isClientRunning)
             {
                 return;
@@ -508,7 +521,7 @@ namespace ZSE.Game.Runtime
         private static bool IsSteamSocketsReadyForStart()
         {
             SteamRuntimeManager runtime = SteamRuntimeManager.Instance;
-            if (runtime != null && !runtime.IsSteamInitialized)
+            if (runtime == null || !runtime.IsSteamInitialized || !CallbackDispatcher.IsInitialized)
             {
                 return false;
             }
@@ -544,6 +557,11 @@ namespace ZSE.Game.Runtime
 
                 try
                 {
+                    if (isServer ? !_isServerRunning : !_isClientRunning)
+                    {
+                        continue;
+                    }
+
                     SteamNetworkingMessage_t msg = SteamNetworkingMessage_t.FromIntPtr(msgPtr);
                     int size = msg.m_cbSize;
                     if (size <= 0 || msg.m_pData == IntPtr.Zero)
@@ -554,14 +572,15 @@ namespace ZSE.Game.Runtime
                     ulong senderClientId;
                     if (isServer)
                     {
-                        if (!_connectionToClientId.TryGetValue(msg.m_conn, out senderClientId))
+                        if (!_connectionToClientId.TryGetValue(msg.m_conn, out senderClientId) ||
+                            !_connectedClientIds.Contains(senderClientId))
                         {
                             continue;
                         }
                     }
                     else
                     {
-                        if (msg.m_conn != _clientConnection)
+                        if (msg.m_conn != _clientConnection || !_clientConnected)
                         {
                             continue;
                         }
