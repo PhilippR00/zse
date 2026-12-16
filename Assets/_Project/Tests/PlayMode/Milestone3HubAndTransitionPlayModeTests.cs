@@ -77,31 +77,41 @@ namespace ZSE.Tests.PlayMode
             Assert.That(ZseGameApp.Instance, Is.Not.Null, "ZseGameApp singleton missing.");
             ZseGameApp.Instance.ConfigureIsolatedSaveStore(_tempSaveRoot, reloadCatalog: true);
 
-            // 2b. Rigged Unity-Humanoid Survivor L0..L4 & Loadout Weapon Attachment Verification
+            // 2b. Rigged Unity-Humanoid Survivor clean survival layers (no plate carrier/gaiter/holster) & bilateral backpack weapon anchors
             SurvivorAppearanceRig survivorRig = survivorHero.GetComponent<SurvivorAppearanceRig>();
             Assert.That(survivorRig, Is.Not.Null, "HubSurvivorHero must have SurvivorAppearanceRig.");
             Assert.That(survivorRig.HasValidHumanoidAvatar, Is.True, "HubSurvivorHero must have a valid Unity Humanoid Avatar.");
             Assert.That(survivorRig.HasActiveAnimator, Is.True, "HubSurvivorHero must have an active Animator controller.");
-            Assert.That(survivorRig.SkinnedLayerCount, Is.GreaterThanOrEqualTo(6), "HubSurvivorHero must expose L0..L4 skinned submeshes.");
-            Assert.That(survivorRig.HasCompressedUnderVestBlendShape, Is.True, "L2_Outer_FieldJacket must expose Compressed_UnderVest BlendShape.");
+            Assert.That(survivorRig.SkinnedLayerCount, Is.EqualTo(5), "HubSurvivorHero must expose 5 clean L0..L4 survival skinned submeshes (without tactical armor rig).");
+            Assert.That(survivorRig.HasArmorLayer, Is.False, "Pilot Viktor must not have L3_Armor_PlateCarrierRig.");
+            Assert.That(survivorHero.transform.Find(SurvivorAppearanceRig.Layer3ArmorName), Is.Null, "L3_Armor_PlateCarrierRig must be removed from Pilot Viktor.");
+            Assert.That(survivorRig.AnchorBackMelee, Is.Not.Null, "Anchor_Back_Crowbar must exist on Spine2 backpack side.");
+            Assert.That(survivorRig.AnchorBackFirearm, Is.Not.Null, "Anchor_Back_Firearm must exist on opposite Spine2 backpack side.");
+            Assert.That(survivorRig.AnchorHipPistol, Is.Null, "Anchor_Hip_Pistol must be removed (all firearms mount on backpack side).");
+            Assert.That(survivorRig.HasCompressedUnderVestBlendShape, Is.True, "L2_Outer_FieldJacket must retain Compressed_UnderVest BlendShape for future modular armor.");
 
             survivorRig.SetLayerVisibility(showJacket: true, showArmor: false, showPack: true, showHeadgear: false);
-            Assert.That(survivorRig.JacketUnderVestBlendShapeWeight, Is.EqualTo(0f).Within(0.1f), "Compressed_UnderVest should relax to 0 when armor is hidden.");
-            Assert.That(survivorRig.HairCompressedBlendShapeWeight, Is.EqualTo(0f).Within(0.1f), "Compressed_Hair should relax to 0 when headgear is hidden.");
+            Assert.That(survivorRig.JacketUnderVestBlendShapeWeight, Is.EqualTo(0f).Within(0.1f), "Compressed_UnderVest must stay relaxed at 0 when no armor is equipped.");
+            Assert.That(survivorRig.HairCompressedBlendShapeWeight, Is.EqualTo(0f).Within(0.1f), "Compressed_Hair should relax to 0 when beanie is hidden.");
 
             survivorRig.SetLayerVisibility(showJacket: true, showArmor: true, showPack: true, showHeadgear: true);
-            Assert.That(survivorRig.JacketUnderVestBlendShapeWeight, Is.EqualTo(100f).Within(0.1f), "Compressed_UnderVest should engage to 100 when armor is shown.");
-            Assert.That(survivorRig.HairCompressedBlendShapeWeight, Is.EqualTo(100f).Within(0.1f), "Compressed_Hair should engage to 100 when headgear is shown.");
+            Assert.That(survivorRig.JacketUnderVestBlendShapeWeight, Is.EqualTo(0f).Within(0.1f), "Compressed_UnderVest stays 0 without an active L3 armor mesh.");
+            Assert.That(survivorRig.HairCompressedBlendShapeWeight, Is.EqualTo(100f).Within(0.1f), "Compressed_Hair should engage to 100 when beanie is shown.");
 
             survivorRig.ApplyLoadout(new LoadoutSelection(takeMelee: true, takeFirearm: false, ammoCount: 0, putAntidoteInSecureContainer: true));
             Assert.That(survivorRig.IsCrowbarVisible, Is.True, "Crowbar attachment should be visible when TakeMelee is true.");
             Assert.That(survivorRig.IsPistolVisible, Is.False, "Pistol attachment should hide when TakeFirearm is false.");
+            Assert.That(survivorRig.ActiveMeleeWorldObject.transform.parent, Is.EqualTo(survivorRig.AnchorBackMelee), "Melee weapon must mount on Anchor_Back_Crowbar.");
 
             survivorRig.ApplyLoadout(new LoadoutSelection(takeMelee: false, takeFirearm: true, ammoCount: 24, putAntidoteInSecureContainer: true));
             Assert.That(survivorRig.IsCrowbarVisible, Is.False, "Crowbar attachment should hide when TakeMelee is false.");
             Assert.That(survivorRig.IsPistolVisible, Is.True, "Pistol attachment should be visible when TakeFirearm is true.");
+            Assert.That(survivorRig.ActiveFirearmWorldObject.transform.parent, Is.EqualTo(survivorRig.AnchorBackFirearm), "9mm Pistol must mount on Anchor_Back_Firearm (backpack side, not hip).");
 
             survivorRig.ApplyLoadout(new LoadoutSelection(takeMelee: true, takeFirearm: true, ammoCount: 24, putAntidoteInSecureContainer: true));
+            Vector3 meleeLocal = survivorHero.transform.InverseTransformPoint(survivorRig.AnchorBackMelee.position);
+            Vector3 firearmLocal = survivorHero.transform.InverseTransformPoint(survivorRig.AnchorBackFirearm.position);
+            Assert.That(meleeLocal.x * firearmLocal.x, Is.LessThan(0f), "Melee and Firearm anchors must sit on opposite left/right sides of the backpack.");
 
             // 3. URP Post-Processing & Zero Default-Material / Zero Plaster-Normal-On-Characters gate
             Camera cam = Camera.main;

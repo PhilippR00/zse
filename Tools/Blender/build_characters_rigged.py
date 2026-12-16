@@ -822,17 +822,42 @@ def build_cargo_pants_and_gloves(body_ref, rig, mat_pants, mat_glove, mat_knuckl
     return l1_obj
 
 
-def build_loadout_weapon_attachments(rig, mat_metal, mat_crowbar_red, mat_grip):
+def _unity_basis_to_blender_rot4(u_right, u_up, u_fwd):
     """
-    Creates clean Bone-Parented Weapon Anchors on the Humanoid rig plus modular 3D world-space
-    Loadout weapons (toggled live via LoadoutSelection in HubBunkerSceneController):
-      - Anchor_Back_Crowbar -> Attach_Weapon_Crowbar (tucked on right side of backpack)
-      - Anchor_Hip_Pistol   -> Attach_Weapon_Pistol9mm (seated cleanly in right hip holster)
-      - Anchor_Hand_R / Anchor_Hand_L (future Co-op third-person weapon holding)
+    Converts a desired Unity Hero-space orthonormal basis (u_right, u_up, u_fwd)
+    where Unity (+X=right, +Y=up, +Z=forward) and cross(u_up, u_fwd) == u_right
+    into the exact Blender 4x4 rotation matrix for a bone-parented Empty exported
+    with axis_forward='-Z', axis_up='Y', bake_space_transform=False.
+    Verified mapping:
+      Unity R (+X_local) = (+eX_b.x, -eX_b.z, +eX_b.y)
+      Unity U (+Y_local) = (-eY_b.x, +eY_b.z, -eY_b.y)
+      Unity F (+Z_local) = (-eZ_b.x, +eZ_b.z, -eZ_b.y)
+    """
+    eX_b = Vector((+u_right.x, +u_right.z, -u_right.y)).normalized()
+    eY_b = Vector((-u_up.x,    -u_up.z,    +u_up.y)).normalized()
+    eZ_b = Vector((-u_fwd.x,   -u_fwd.z,   +u_fwd.y)).normalized()
+    return Matrix((
+        (eX_b.x, eY_b.x, eZ_b.x, 0.0),
+        (eX_b.y, eY_b.y, eZ_b.y, 0.0),
+        (eX_b.z, eY_b.z, eZ_b.z, 0.0),
+        (0.0,    0.0,    0.0,    1.0),
+    ))
+
+
+def build_loadout_weapon_attachments(rig, mat_metal, mat_crowbar_red, mat_grip, pack_bounds=None):
+    """
+    Creates exact Unity-axis-calibrated Bone-Parented Weapon Anchors on mixamorig:Spine2
+    directly on BOTH sides of Viktor's Survival Backpack (ZERO hip holster, ZERO clipping!):
+      - Anchor_Back_Crowbar (RIGHT side of pack, Blender -X / Unity +X): ALL Melee World weapons
+        (WP_Crowbar_World, WP_CombatKnife_World, WP_FireAxe_World; shaft +Y up, claw/blade -Z back)
+      - Anchor_Back_Firearm (LEFT side of pack, Blender +X / Unity -X): ALL Firearm World weapons
+        (WP_Pistol9mm_World, WP_Smg9mm_World, WP_Shotgun12g_World, WP_Carbine556_World;
+         top rail +Y forward behind arm, grip/mag -Y backward, barrel -Z up for long guns / flipped down for pistol)
+      - Anchor_Hand_R / Anchor_Hand_L (Co-op third-person weapon holding)
     """
     anchors = {}
 
-    def make_bone_anchor(name, bone_name, world_pos, world_rot_euler):
+    def make_bone_anchor_mat(name, bone_name, world_pos, rot_mat4):
         emp = bpy.data.objects.new(name, None)
         emp.empty_display_type = "ARROWS"
         emp.empty_display_size = 0.06
@@ -840,58 +865,83 @@ def build_loadout_weapon_attachments(rig, mat_metal, mat_crowbar_red, mat_grip):
         emp.parent = rig
         emp.parent_type = "BONE"
         emp.parent_bone = bone_name
-        # Convert desired world transform into bone-tail local space
         bone = rig.data.bones[bone_name]
         bone_mat = rig.matrix_world @ bone.matrix_local
         tail_offset = Matrix.Translation((0.0, bone.length, 0.0))
         parent_world = bone_mat @ tail_offset
-        desired_world = Matrix.Translation(world_pos) @ Euler(world_rot_euler, "XYZ").to_matrix().to_4x4()
+        desired_world = Matrix.Translation(world_pos) @ rot_mat4
         emp.matrix_basis = parent_world.inverted() @ desired_world
         anchors[name] = emp
         return emp
 
-    # Back crowbar anchor tucked diagonally along the right side of the backpack (-X, +Y back)
-    anc_crowbar = make_bone_anchor(
+    if pack_bounds:
+        pack_min_x = pack_bounds["min_x"]
+        pack_max_x = pack_bounds["max_x"]
+        pack_side_y = pack_bounds["side_y"]
+    else:
+        pack_min_x = -0.175
+        pack_max_x = 0.175
+        pack_side_y = 0.215
+
+    rake = math.radians(5.0)
+    cos_r = math.cos(rake)
+    sin_r = math.sin(rake)
+
+    # 1. RIGHT side of backpack (Blender -X = Unity +X): Melee weapons (shaft +Y up, claw/blade -Z backward!)
+    melee_rot4 = _unity_basis_to_blender_rot4(
+        u_right=Vector((1.0, 0.0, 0.0)),
+        u_up=Vector((0.0, cos_r, -sin_r)),
+        u_fwd=Vector((0.0, sin_r, cos_r)),
+    )
+    anc_crowbar = make_bone_anchor_mat(
         "Anchor_Back_Crowbar",
         "mixamorig:Spine2",
-        Vector((-0.190, 0.205, 1.19)),
-        (0.24, 0.12, 0.20),
+        Vector((pack_min_x - 0.017, pack_side_y, 1.235)),
+        melee_rot4,
     )
-    # Right hip holster anchor (-X = Viktor's right hip)
-    anc_pistol = make_bone_anchor(
-        "Anchor_Hip_Pistol",
-        "mixamorig:Hips",
-        Vector((-0.232, -0.024, 0.935)),
-        (math.radians(-78.0), 0.0, math.radians(-10.0)),
+
+    # 2. LEFT side of backpack (Blender +X = Unity -X): ALL Firearms (top rail +Y forward, grip/mag -Y back, muzzle -Z up!)
+    firearm_rot4 = _unity_basis_to_blender_rot4(
+        u_right=Vector((1.0, 0.0, 0.0)),
+        u_up=Vector((0.0, sin_r, cos_r)),
+        u_fwd=Vector((0.0, -cos_r, sin_r)),
     )
-    # Future Co-op hand anchors
+    anc_firearm = make_bone_anchor_mat(
+        "Anchor_Back_Firearm",
+        "mixamorig:Spine2",
+        Vector((pack_max_x + 0.022, pack_side_y + 0.010, 1.225)),
+        firearm_rot4,
+    )
+
+    # Co-op hand anchors (preserved untouched)
     rh = rig.data.bones["mixamorig:RightHand"]
     lh = rig.data.bones["mixamorig:LeftHand"]
-    make_bone_anchor("Anchor_Hand_R", "mixamorig:RightHand", Vector(rh.tail_local), (0.0, 0.0, 0.0))
-    make_bone_anchor("Anchor_Hand_L", "mixamorig:LeftHand", Vector(lh.tail_local), (0.0, 0.0, 0.0))
+    make_bone_anchor_mat("Anchor_Hand_R", "mixamorig:RightHand", Vector(rh.tail_local), Matrix.Identity(4))
+    make_bone_anchor_mat("Anchor_Hand_L", "mixamorig:LeftHand", Vector(lh.tail_local), Matrix.Identity(4))
 
-    # 1. Attach_Weapon_Crowbar (compact forged steel crowbar in local anchor space, Z along shaft)
+    # 3. Preview fallback Attach_Weapon_Crowbar in EXACT WP_Crowbar_World local space (+Y shaft up, -Z claw back, seamlessly welded!)
     cb_parts = []
-    cb_parts.append(make_beveled_box("CB_ShaftLower", (0.022, 0.020, 0.24), loc=(0, 0, -0.14), bevel=0.004, segments=1, mat=mat_grip, uv_scale=5.0))
-    cb_parts.append(make_beveled_box("CB_ShaftMid", (0.020, 0.018, 0.26), loc=(0, 0, 0.10), bevel=0.004, segments=1, mat=mat_crowbar_red, uv_scale=5.0))
-    cb_parts.append(make_beveled_box("CB_Hook1", (0.020, 0.018, 0.095), loc=(0, 0.032, 0.255), rot=(0.68, 0, 0), bevel=0.004, segments=1, mat=mat_metal, uv_scale=6.0))
-    cb_parts.append(make_beveled_box("CB_Hook2", (0.022, 0.014, 0.090), loc=(0, 0.088, 0.275), rot=(1.42, 0, 0), bevel=0.003, segments=1, mat=mat_metal, uv_scale=6.0))
-    cb_parts.append(make_beveled_box("CB_Chisel", (0.028, 0.010, 0.065), loc=(0, -0.014, -0.285), rot=(-0.38, 0, 0), bevel=0.002, segments=1, mat=mat_metal, uv_scale=6.0))
+    cb_parts.append(make_beveled_box("CB_ShaftLower", (0.020, 0.28, 0.020), loc=(0, -0.14, 0), bevel=0.004, segments=1, mat=mat_grip, uv_scale=5.0))
+    cb_parts.append(make_beveled_box("CB_ShaftMid", (0.019, 0.30, 0.019), loc=(0, 0.14, 0), bevel=0.004, segments=1, mat=mat_crowbar_red, uv_scale=5.0))
+    cb_parts.append(make_beveled_box("CB_Hook1", (0.019, 0.095, 0.019), loc=(0, 0.312, -0.024), rot=(-0.62, 0, 0), bevel=0.004, segments=1, mat=mat_metal, uv_scale=6.0))
+    cb_parts.append(make_beveled_box("CB_Hook2", (0.020, 0.095, 0.015), loc=(0, 0.342, -0.084), rot=(-1.35, 0, 0), bevel=0.003, segments=1, mat=mat_metal, uv_scale=6.0))
+    cb_parts.append(make_beveled_box("CB_HookTip", (0.028, 0.014, 0.068), loc=(0, 0.320, -0.145), rot=(-0.48, 0, 0), bevel=0.002, segments=1, mat=mat_metal, uv_scale=6.0))
+    cb_parts.append(make_beveled_box("CB_Chisel", (0.026, 0.068, 0.012), loc=(0, -0.302, 0.008), rot=(-0.28, 0, 0), bevel=0.002, segments=1, mat=mat_metal, uv_scale=6.0))
     cb_obj = join_objects(cb_parts, "Attach_Weapon_Crowbar")
     cb_obj.parent = anc_crowbar
     cb_obj.matrix_parent_inverse = Matrix.Identity(4)
 
-    # 2. Attach_Weapon_Pistol9mm (compact 9mm service pistol seated in right holster!)
+    # 4. Preview fallback Attach_Weapon_Pistol9mm on LEFT side of backpack (barrel down +Z_anchor, grip back -Y_anchor)
     p_parts = []
-    p_parts.append(make_beveled_box("P9_Slide", (0.030, 0.195, 0.034), loc=(0, 0.045, 0.038), bevel=0.005, segments=1, mat=mat_metal, uv_scale=6.0))
-    p_parts.append(make_beveled_box("P9_Frame", (0.028, 0.180, 0.022), loc=(0, 0.040, 0.014), bevel=0.004, segments=1, mat=mat_grip, uv_scale=6.0))
-    p_parts.append(make_beveled_box("P9_Grip", (0.029, 0.048, 0.105), loc=(0, -0.025, -0.042), rot=(-0.22, 0, 0), bevel=0.005, segments=1, mat=mat_grip, uv_scale=6.0))
-    p_parts.append(make_beveled_box("P9_TriggerGuard", (0.012, 0.048, 0.026), loc=(0, 0.034, -0.008), bevel=0.002, segments=1, mat=mat_grip, uv_scale=6.0))
+    p_parts.append(make_beveled_box("P9_Slide", (0.032, 0.038, 0.220), loc=(0, 0.044, 0.035), bevel=0.005, segments=1, mat=mat_metal, uv_scale=6.0))
+    p_parts.append(make_beveled_box("P9_Frame", (0.030, 0.024, 0.200), loc=(0, 0.018, 0.028), bevel=0.004, segments=1, mat=mat_grip, uv_scale=6.0))
+    p_parts.append(make_beveled_box("P9_Grip", (0.030, 0.115, 0.052), loc=(0, -0.044, -0.060), rot=(-0.22, 0, 0), bevel=0.005, segments=1, mat=mat_grip, uv_scale=6.0))
+    p_parts.append(make_beveled_box("P9_TriggerGuard", (0.014, 0.028, 0.052), loc=(0, -0.008, 0.008), bevel=0.002, segments=1, mat=mat_grip, uv_scale=6.0))
     p_obj = join_objects(p_parts, "Attach_Weapon_Pistol9mm")
-    p_obj.parent = anc_pistol
+    p_obj.parent = anc_firearm
     p_obj.matrix_parent_inverse = Matrix.Identity(4)
 
-    return anc_crowbar, anc_pistol, cb_obj, p_obj
+    return anc_crowbar, anc_firearm, cb_obj, p_obj
 
 
 # ---------------------------------------------------------------------------
@@ -1072,6 +1122,7 @@ def render_preview_views(out_dir, prefix, pose_frame=1):
     views = [
         ("Front", (0.0, -2.75, 0.96), (0.0, 0.0, 0.93), 50.0, (900, 1200)),
         ("Side", (-2.75, -0.05, 0.96), (0.0, 0.03, 0.93), 50.0, (900, 1200)),
+        ("Back", (0.35, 2.55, 1.12), (0.0, 0.08, 1.05), 50.0, (900, 1200)),
         ("ThreeQuarter", (1.65, -2.25, 1.02), (0.0, 0.0, 0.94), 50.0, (900, 1200)),
         ("HeadCloseup", (0.22, -0.78, 1.66), (0.0, -0.02, 1.63), 65.0, (900, 900)),
     ]
@@ -1116,11 +1167,11 @@ def build_survivor_hub_rigged(out_dir, tex_dir, preview_dir=None):
     l0_obj = parts["l0"]
     l1_obj = parts["l1"]
     l2_obj = parts["l2"]
-    l3_obj = parts["l3"]
+    l3_obj = parts.get("l3")
     l4_pack = parts["l4_pack"]
     l4_head = parts["l4_head"]
     anc_cb = parts["anc_cb"]
-    anc_p9 = parts["anc_p9"]
+    anc_fa = parts["anc_fa"]
     wp_cb = parts["wp_cb"]
     wp_p9 = parts["wp_p9"]
 
@@ -1128,7 +1179,7 @@ def build_survivor_hub_rigged(out_dir, tex_dir, preview_dir=None):
     build_survivor_idle_alert_action(rig)
 
     # Report exact polycount & ShapeKey breakdown!
-    export_meshes = [l0_obj, l1_obj, l2_obj, l3_obj, l4_pack, l4_head, wp_cb, wp_p9]
+    export_meshes = [o for o in (l0_obj, l1_obj, l2_obj, l3_obj, l4_pack, l4_head, wp_cb, wp_p9) if o is not None]
     total_tris = 0
     print("\n=== [ZSE SURVIVOR V2 POLYCOUNT & SHAPEKEY REPORT] ===")
     for o in export_meshes:
@@ -1138,24 +1189,16 @@ def build_survivor_hub_rigged(out_dir, tex_dir, preview_dir=None):
         print(f"  {o.name:28s}: {tris:6d} tris | shape_keys={sks} | mats={[m.name for m in o.data.materials]}")
     print(f"  TOTAL                       : {total_tris:6d} tris (target: 10,000 - 16,000)\n")
 
-    # Visual Quality Gate: Render Cycles Studio Previews (Full Gear + Unarmored/No-Beanie check!)
+    # Visual Quality Gate: Render Cycles Studio Previews (Full Survival Look + No-Beanie Hair/Collar Check!)
     if preview_dir:
         render_preview_views(preview_dir, "Preview_Survivor_Hub", pose_frame=16)
 
-        # Render quick Unarmored + No-Beanie check to verify Compressed_UnderVest=0 & MPFB2 hair!
-        l3_obj.hide_render = True
-        l4_pack.hide_render = True
+        # Render No-Beanie check to verify clean neck/collar, MPFB2 short04 hair & bilateral pack weapons!
         l4_head.hide_render = True
-        if l2_obj.data.shape_keys and "Compressed_UnderVest" in l2_obj.data.shape_keys.key_blocks:
-            l2_obj.data.shape_keys.key_blocks["Compressed_UnderVest"].value = 0.0
         if l0_obj.data.shape_keys and "Compressed_Hair" in l0_obj.data.shape_keys.key_blocks:
             l0_obj.data.shape_keys.key_blocks["Compressed_Hair"].value = 0.0
-        render_preview_views(preview_dir, "Preview_Survivor_BaseNoGear", pose_frame=16)
+        render_preview_views(preview_dir, "Preview_Survivor_NoBeanie", pose_frame=16)
 
-        # Reset all ShapeKeys to 0.0 (Basis) before FBX export so Unity receives the full
-        # uncompressed rest mesh as 0 and clean positive deltas at 100!
-        l3_obj.hide_render = False
-        l4_pack.hide_render = False
         l4_head.hide_render = False
 
     # Always reset ShapeKeys to 0.0 (Basis) before FBX export (even when preview_dir is None!)
@@ -1171,8 +1214,9 @@ def build_survivor_hub_rigged(out_dir, tex_dir, preview_dir=None):
     os.makedirs(out_dir, exist_ok=True)
     fbx_path = os.path.join(out_dir, "Char_Survivor_Hub.fbx")
     bpy.ops.object.select_all(action="DESELECT")
-    for o in [rig, l0_obj, l1_obj, l2_obj, l3_obj, l4_pack, l4_head, anc_cb, anc_p9, wp_cb, wp_p9]:
-        o.select_set(True)
+    for o in [rig, l0_obj, l1_obj, l2_obj, l3_obj, l4_pack, l4_head, anc_cb, anc_fa, wp_cb, wp_p9]:
+        if o is not None:
+            o.select_set(True)
     for hand_anc in ("Anchor_Hand_R", "Anchor_Hand_L"):
         ho = bpy.data.objects.get(hand_anc)
         if ho:

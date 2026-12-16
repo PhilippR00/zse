@@ -3,9 +3,10 @@ ZSE Character-Pipeline v2 Core Module (Export-Free Helper)
 Implements the 3-Pillar Character Pipeline on Blender 5.0 + MPFB 2.0 CC0:
   - Pillar 1: Official MPFB2 CC0 .mhclo clothing, boots, gloves, hair & eyes
               with automatic delete_group body-masking and ZERO face decimation.
-  - Pillar 2: Modular tactical Hero-Gear (curated CC0 Quaternius Backpack,
-              contoured Plate Carrier, ribbed Beanie & Gaiter), Compressed_UnderVest
-              & Compressed_Hair ShapeKeys, and Multi-Bone DATA_TRANSFER weighting.
+  - Pillar 2: Clean survivalist Hero-Gear (curated CC0 Quaternius Backpack with
+              surface-conformed shoulder straps & bilateral side weapon compression straps,
+              ribbed Beanie without neck gaiter), Compressed_UnderVest (ready for future
+              armor slots) & Compressed_Hair ShapeKeys, and Multi-Bone DATA_TRANSFER weighting.
   - Cycles PBR Baking directly on real clothing/gear UVs (AO + Weathering).
 
 Note: Strictly export-free (contains no FBX export calls; build_characters_rigged.py
@@ -400,6 +401,7 @@ def add_compressed_hair_shapekey(l0_obj, hair_vert_start_idx, rig, default_value
 
     eye_l = Vector(rig.data.bones["mixamorig:LeftEye"].head_local)
     head_center = Vector((0.0, eye_l.y + 0.085, eye_l.z + 0.015))
+    skull_back_y = eye_l.y + 0.095
 
     for i, v in enumerate(l0_obj.data.vertices):
         p = v.co.copy()
@@ -408,9 +410,12 @@ def add_compressed_hair_shapekey(l0_obj, hair_vert_start_idx, rig, default_value
             to_center = head_center - p
             dist = to_center.length
             if dist > 0.02:
-                # Pull both upper crown & lower rear nape hair cleanly inside skull/beanie
-                pull = 0.014 + 0.016 * t_up
+                # Pull upper crown AND lower rear nape hair cleanly inside skull/beanie
+                pull = 0.016 + 0.016 * t_up
                 p = p + (to_center / dist) * pull
+                # Lift very low rear nape strands up slightly so nothing pokes below the beanie rim
+                if p.y > skull_back_y and p.z < eye_l.z - 0.005:
+                    p.z += 0.022
         sk.data[i].co = p
 
     sk.value = default_value
@@ -433,8 +438,10 @@ def build_cc0_survival_backpack(
     """
     Imports curated CC0 Quaternius_Backpack_Survival_CC0.glb (survival rucksack + top bedroll
     + front/side pockets + buckles) from Tools/Blender/Assets/CC0_Gear/, aligns its flat back
-    panel FLUSH against Viktor's Plate Carrier back (ZERO gap, ZERO floating rods!), applies
-    clean Smart-UV projection for Cycles AO baking, and adds snug Multi-Bone DATA_TRANSFER straps.
+    panel FLUSH directly against Viktor's Field Jacket back (ZERO armor spacer, ZERO gap!),
+    applies clean Smart-UV projection for Cycles AO baking, adds bilateral side weapon lashing
+    straps, and conforms padded shoulder straps directly to the jacket surface via Multi-Bone
+    DATA_TRANSFER weighting.
     """
     glb_path = os.path.join(CC0_GEAR_DIR, "Quaternius_Backpack_Survival_CC0.glb")
     if not os.path.exists(glb_path):
@@ -467,26 +474,48 @@ def build_cc0_survival_backpack(
     cz = 0.5 * (min_z + max_z)
     dx, dy, dz = max(1e-4, max_x - min_x), max(1e-4, max_y - min_y), max(1e-4, max_z - min_z)
 
-    # Measure exact rear face of Viktor's Plate Carrier back (+Y in Blender is BACK!)
-    back_plate = bpy.data.objects.get("L3_Armor_PlateCarrierRig")
-    if back_plate is not None:
-        bp_ys = [v.co.y for v in back_plate.data.vertices if 1.12 <= v.co.z <= 1.44 and abs(v.co.x) < 0.13]
-        back_y = max(bp_ys) - 0.008 if bp_ys else 0.165
+    # Measure exact rear face of Viktor's uncompressed Field Jacket back (+Y in Blender is BACK!)
+    jacket_back_ys = sorted(
+        v.co.y for v in jacket_obj.data.vertices
+        if 1.12 <= v.co.z <= 1.44 and abs(v.co.x) < 0.13 and v.co.y > 0.02
+    )
+    if jacket_back_ys:
+        p90_idx = min(len(jacket_back_ys) - 1, int(len(jacket_back_ys) * 0.90))
+        back_y = jacket_back_ys[p90_idx] - 0.008
     else:
-        back_y = max(v.co.y for v in jacket_obj.data.vertices if 1.08 <= v.co.z <= 1.44 and abs(v.co.x) < 0.14) + 0.020
+        back_y = 0.118
 
-    # Target realistic survival pack + top bedroll: width=0.35m, depth=0.19m, height=0.49m
+    # Target realistic survival pack + top bedroll: width=0.355m, depth=0.185m, height=0.485m
     sx = 0.355 / dx
-    sy = 0.190 / dy
-    sz = 0.490 / dz
-    # Rotate 180 deg around Z so flat back (+Y local) faces -Y (snug on Viktor's back) and pockets face +Y outward!
+    sy = 0.185 / dy
+    sz = 0.485 / dz
+    # Rotate 180 deg around Z so flat back (+Y local) faces -Y (snug on Viktor's jacket) and pockets face +Y outward!
     # Shift so local max_y (flat back) maps to y_rot = 0 -> flush at back_y!
     for v in pack_obj.data.vertices:
         rx = -(v.co.x - cx) * sx
-        ry = (max_y - v.co.y) * sy   # 0 at flat back panel -> +0.19m at outer rear pockets!
+        ry = (max_y - v.co.y) * sy   # 0 at flat back panel -> +0.185m at outer rear pockets!
         rz = (v.co.z - cz) * sz
         v.co = Vector((rx, back_y + ry, 1.255 + rz))
     pack_obj.data.update()
+
+    # Measure exact world-space side envelope of the main pack body (1.06 <= z <= 1.38) for bilateral weapon mounts!
+    side_verts = [v.co for v in pack_obj.data.vertices if 1.06 <= v.co.z <= 1.38]
+    pack_min_x = min(p.x for p in side_verts) if side_verts else -0.175
+    pack_max_x = max(p.x for p in side_verts) if side_verts else 0.175
+    pack_min_y = min(v.co.y for v in pack_obj.data.vertices)
+    pack_max_y = max(v.co.y for v in pack_obj.data.vertices)
+    pack_min_z = min(v.co.z for v in pack_obj.data.vertices)
+    pack_max_z = max(v.co.z for v in pack_obj.data.vertices)
+    pack_bounds = {
+        "min_x": pack_min_x,
+        "max_x": pack_max_x,
+        "min_y": pack_min_y,
+        "max_y": pack_max_y,
+        "side_y": back_y + 0.095,
+        "min_z": pack_min_z,
+        "max_z": pack_max_z,
+        "back_y": back_y,
+    }
 
     bcr.set_smooth(pack_obj, True)
 
@@ -503,364 +532,146 @@ def build_cc0_survival_backpack(
     bpy.ops.object.mode_set(mode="OBJECT")
     bcr.assign_mat(pack_obj, mat_pack_main)
 
-    # Add Quarantine-Amber rescue tag tucked neatly on right side (-X) of backpack
+    # Quarantine-Amber rescue tag tucked cleanly onto the lower rear outer face of the pack (clear of side weapon mounts!)
     amber_tag = bcr.make_beveled_box(
         "Backpack_AmberRescueTag",
-        (0.012, 0.048, 0.084),
-        loc=(-0.172, back_y + 0.095, 1.155),
-        rot=(0.06, 0.08, 0.0),
-        bevel=0.004,
+        (0.036, 0.008, 0.062),
+        loc=(0.072, pack_max_y - 0.006, 1.135),
+        rot=(0.06, 0.0, 0.04),
+        bevel=0.002,
         segments=1,
         mat=mat_amber_tag,
         uv_scale=6.0,
     )
 
-    # Add snug shoulder-hugging harness straps anchored directly from pack back into shoulder straps (ZERO floating rods!)
+    # Bilateral side weapon lashing / compression straps (right side = Melee, left side = Firearm)
+    side_strap_parts = [amber_tag]
+    for sign, side in ((-1.0, "R"), (1.0, "L")):
+        sx_wall = pack_min_x if sign < 0 else pack_max_x
+        for idx, sz_bar in enumerate((1.145, 1.325)):
+            # Compact Cordura compression strap hugging the pack side with subtle brass buckle
+            strap_band = bcr.make_beveled_box(
+                f"PackSideLash_{side}_{idx}",
+                (0.010, 0.092, 0.020),
+                loc=(sx_wall + sign * 0.003, back_y + 0.095, sz_bar),
+                bevel=0.0025,
+                segments=1,
+                mat=mat_rig_cordura,
+                uv_scale=4.5,
+            )
+            buckle_tab = bcr.make_beveled_box(
+                f"PackSideBuckle_{side}_{idx}",
+                (0.013, 0.018, 0.024),
+                loc=(sx_wall + sign * 0.005, back_y + 0.112, sz_bar),
+                bevel=0.002,
+                segments=1,
+                mat=mat_brass,
+                uv_scale=6.0,
+            )
+            side_strap_parts.extend([strap_band, buckle_tab])
+
+    pack_extras_obj = bcr.join_objects(side_strap_parts, "Backpack_Extras")
+
+    # Surface-conformed padded shoulder harness straps hugging the OUTSIDE of Viktor's Field Jacket
+    # via outside-in ray_cast (never dips inside jacket lapels or chest pockets!)
     harness_parts = []
     for sign, side in ((1.0, "L"), (-1.0, "R")):
-        h_pts = [
-            (sign * 0.105, back_y + 0.012, 1.405),
-            (sign * 0.108, back_y - 0.045, 1.470),
-            (sign * 0.110, 0.010, 1.522),
-            (sign * 0.108, -0.075, 1.488),
-            (sign * 0.112, -0.120, 1.405),
-            (sign * 0.125, -0.080, 1.245),
-            (sign * 0.145, 0.030, 1.135),
-            (sign * 0.122, back_y + 0.012, 1.075),
+        # Dense guide spline: upper pack -> over shoulder -> down outer chest -> around ribs under arm -> lower pack
+        # Each tuple: (ray_target_on_body, ray_from_dir, should_raycast, half_width, half_thick)
+        raw_guides = [
+            (Vector((sign * 0.100, back_y + 0.018, 1.405)), Vector((0.0,  1.0,  0.0)), False, 0.017, 0.0045),
+            (Vector((sign * 0.106, back_y - 0.015, 1.448)), Vector((0.0,  0.8,  0.6)), True,  0.019, 0.0050),
+            (Vector((sign * 0.114,  0.055,         1.495)), Vector((0.0,  0.4,  0.9)), True,  0.020, 0.0050),
+            (Vector((sign * 0.120,  0.000,         1.515)), Vector((0.0,  0.0,  1.0)), True,  0.020, 0.0050),
+            (Vector((sign * 0.124, -0.055,         1.495)), Vector((0.0, -0.5,  0.85)), True, 0.020, 0.0050),
+            (Vector((sign * 0.128, -0.105,         1.455)), Vector((0.0, -0.85, 0.5)), True,  0.020, 0.0050),
+            (Vector((sign * 0.132, -0.135,         1.405)), Vector((sign * 0.1, -1.0, 0.1)), True, 0.020, 0.0050),
+            (Vector((sign * 0.136, -0.145,         1.350)), Vector((sign * 0.15, -1.0, 0.0)), True, 0.019, 0.0050),
+            (Vector((sign * 0.140, -0.142,         1.295)), Vector((sign * 0.2, -1.0, 0.0)), True, 0.019, 0.0048),
+            (Vector((sign * 0.145, -0.130,         1.240)), Vector((sign * 0.35, -0.95, 0.0)), True, 0.018, 0.0045),
+            (Vector((sign * 0.152, -0.105,         1.190)), Vector((sign * 0.55, -0.80, 0.0)), True, 0.017, 0.0042),
+            (Vector((sign * 0.162, -0.060,         1.152)), Vector((sign * 0.80, -0.55, 0.0)), True, 0.016, 0.0040),
+            (Vector((sign * 0.168, -0.005,         1.125)), Vector((sign * 1.00,  0.00, 0.0)), True, 0.015, 0.0038),
+            (Vector((sign * 0.160,  0.055,         1.105)), Vector((sign * 0.85,  0.50, 0.0)), True, 0.015, 0.0038),
+            (Vector((sign * 0.142, back_y - 0.015, 1.090)), Vector((sign * 0.45,  0.90, 0.0)), True, 0.015, 0.0038),
+            (Vector((sign * 0.118, back_y + 0.018, 1.078)), Vector((0.0,  1.0,  0.0)), False, 0.015, 0.0038),
         ]
+
+        centers = []
+        normals = []
+        widths = []
+        thicks = []
+        for g_pt, ray_out, should_cast, hw, hth in raw_guides:
+            out_dir = ray_out.normalized()
+            if should_cast:
+                # Cast from outside (0.28m away) inward onto the outermost jacket surface (clears lapels & pockets!)
+                ray_origin = g_pt + out_dir * 0.28
+                hit, loc, norm, _ = jacket_obj.ray_cast(ray_origin, -out_dir)
+                if not hit:
+                    hit, loc, norm, _ = jacket_obj.closest_point_on_mesh(g_pt)
+                if hit:
+                    if norm.dot(out_dir) < 0.0:
+                        norm = -norm
+                    # Blend surface normal with outward guide direction so strap stays smooth over pocket edges
+                    n_blend = (norm.normalized() * 0.60 + out_dir * 0.40).normalized()
+                    centers.append(loc + n_blend * (hth + 0.0042))
+                    normals.append(n_blend)
+                else:
+                    centers.append(g_pt)
+                    normals.append(out_dir)
+            else:
+                centers.append(g_pt)
+                normals.append(out_dir)
+            widths.append(hw)
+            thicks.append(hth)
+
+        # Gently smooth intermediate centerline points (1 pass) so strap drapes cleanly without kinks
+        smoothed = list(centers)
+        for i in range(1, len(centers) - 1):
+            smoothed[i] = centers[i] * 0.65 + (centers[i - 1] + centers[i + 1]) * 0.175
+        centers = smoothed
+
         h_rings = []
-        for hx, hy, hz in h_pts:
-            w = 0.013
-            t = 0.005
+        n_pts = len(centers)
+        for i in range(n_pts):
+            if i == 0:
+                tang = (centers[1] - centers[0]).normalized()
+            elif i == n_pts - 1:
+                tang = (centers[-1] - centers[-2]).normalized()
+            else:
+                tang = (centers[i + 1] - centers[i - 1]).normalized()
+            nrm = normals[i]
+            nrm = nrm - tang * nrm.dot(tang)
+            if nrm.length < 1e-4:
+                nrm = Vector((0.0, 1.0, 0.0))
+            nrm.normalize()
+            binorm = tang.cross(nrm).normalized()
+            hw = widths[i]
+            hth = thicks[i]
+            c = centers[i]
             h_rings.append([
-                Vector((hx - w, hy - t, hz)),
-                Vector((hx + w, hy - t, hz)),
-                Vector((hx + w, hy + t, hz)),
-                Vector((hx - w, hy + t, hz)),
+                c - binorm * hw - nrm * hth,
+                c + binorm * hw - nrm * hth,
+                c + binorm * hw + nrm * hth,
+                c - binorm * hw + nrm * hth,
             ])
+
         hstrap = bcr.make_lofted_tube(
-            f"Backpack_Harness_{side}", h_rings, closed_ends=True, mat=mat_rig_cordura, uv_scale=3.8
+            f"Backpack_Harness_{side}", h_rings, closed_ends=True, mat=mat_rig_cordura, uv_scale=4.0
         )
         harness_parts.append(hstrap)
 
     harness_obj = bcr.join_objects(harness_parts, "L4_Pack_Harness")
     bind_multi_bone_gear(harness_obj, jacket_obj, rig, smooth_iters=4, smooth_factor=0.55)
 
-    return pack_obj, amber_tag, harness_obj
+    return pack_obj, pack_extras_obj, harness_obj, pack_bounds
 
 
-def build_plate_carrier_v2(
-    bcr,
-    jacket_obj,
-    pants_obj,
-    body_ref,
-    rig,
-    mat_rig_cordura,
-    mat_pouch_olive,
-    mat_leather_dark,
-    mat_metal,
-    mat_brass_amber,
-    mat_lamp_lens,
-):
+def build_beanie_v2(bcr, body_ref, rig, mat_wool):
     """
-    Builds L3_Armor_PlateCarrierRig on Pillar 2:
-      - Hard SAPI front/back ballistic plates + MOLLE + mag pouches + flashlight (Spine2/Spine1)
-      - Multi-Bone DATA_TRANSFER weighted shoulder straps, side cummerbund, duty belt,
-        holster & tactical knee pads/straps -> ZERO clipping into soft clothing!
-    Note: jacket_obj MUST have Compressed_UnderVest active (value=1.0) when calling this
-    so the vest hugs the compressed jacket cleanly!
+    Builds L4_Head_Beanie (ribbed knit survival beanie ONLY — neck gaiter completely removed
+    so Viktor's neck and field jacket collar read cleanly!). Bound cleanly to mixamorig:Head.
     """
-    # Evaluate jacket_obj in its Compressed_UnderVest state as conform target
-    deps = bpy.context.evaluated_depsgraph_get()
-    eval_j = jacket_obj.evaluated_get(deps)
-    j_mesh = bpy.data.meshes.new_from_object(eval_j)
-    j_target = bpy.data.objects.new("_JacketCompressedTarget", j_mesh)
-    bpy.context.collection.objects.link(j_target)
-
-    core_plate_parts = []
-    soft_torso_parts = []
-    belt_parts = []
-    knee_parts = []
-
-    try:
-        front_plate = bcr.make_conformed_patch(
-            "PlateCarrier_Front",
-            j_target,
-            u_range=(-0.140, 0.140),
-            z_range=(1.115, 1.440),
-            is_front=True,
-            nx=6,
-            nz=6,
-            offset=0.015,
-            thickness=0.015,
-            taper_top=0.32,
-            bevel_corners=True,
-            mat=mat_rig_cordura,
-            uv_scale=3.4,
-        )
-        back_plate = bcr.make_conformed_patch(
-            "PlateCarrier_Back",
-            j_target,
-            u_range=(-0.140, 0.140),
-            z_range=(1.115, 1.448),
-            is_front=False,
-            nx=6,
-            nz=6,
-            offset=0.014,
-            thickness=0.015,
-            taper_top=0.28,
-            bevel_corners=True,
-            mat=mat_rig_cordura,
-            uv_scale=3.4,
-        )
-        core_plate_parts.extend([front_plate, back_plate])
-
-        # Horizontal MOLLE webbing bars across upper front plate
-        for mz in (1.28, 1.32, 1.36, 1.40):
-            half_w = 0.115 if mz < 1.35 else 0.092
-            molle = bcr.make_conformed_patch(
-                f"MOLLE_{mz:.2f}",
-                front_plate,
-                u_range=(-half_w, half_w),
-                z_range=(mz - 0.007, mz + 0.007),
-                is_front=True,
-                nx=4,
-                nz=1,
-                offset=0.004,
-                thickness=0.0045,
-                bevel_corners=False,
-                mat=mat_rig_cordura,
-                uv_scale=4.5,
-            )
-            core_plate_parts.append(molle)
-
-        # Three magazine pouches across lower front plate
-        front_y = min(v.co.y for v in front_plate.data.vertices if 1.12 <= v.co.z <= 1.26 and abs(v.co.x) < 0.05)
-        for idx, px in enumerate((-0.088, 0.0, 0.088)):
-            curve_y = front_y + 0.016 * (abs(px) / 0.088)
-            pouch = bcr.make_beveled_box(
-                f"MagPouch_{idx}",
-                (0.076, 0.048, 0.136),
-                loc=(px, curve_y - 0.016, 1.182),
-                rot=(0.04, 0.0, -px * 1.4),
-                bevel=0.009,
-                segments=2,
-                mat=mat_pouch_olive,
-                uv_scale=3.5,
-            )
-            flap = bcr.make_beveled_box(
-                f"MagPouchFlap_{idx}",
-                (0.080, 0.054, 0.046),
-                loc=(px, curve_y - 0.018, 1.234),
-                rot=(0.08, 0.0, -px * 1.4),
-                bevel=0.007,
-                segments=2,
-                mat=mat_pouch_olive,
-                uv_scale=3.5,
-            )
-            core_plate_parts.extend([pouch, flap])
-
-        # Clipped left-shoulder tactical flashlight
-        fl_body = bcr.make_beveled_box(
-            "ShoulderFlashlight_Body",
-            (0.028, 0.030, 0.102),
-            loc=(0.088, front_y - 0.004, 1.385),
-            rot=(0.06, 0.0, -0.10),
-            bevel=0.007,
-            segments=2,
-            mat=mat_metal,
-            uv_scale=6.0,
-        )
-        fl_head = bcr.make_beveled_box(
-            "ShoulderFlashlight_Head",
-            (0.034, 0.040, 0.032),
-            loc=(0.088, front_y - 0.015, 1.423),
-            rot=(0.0, 0.0, -0.10),
-            bevel=0.008,
-            segments=2,
-            mat=mat_metal,
-            uv_scale=6.0,
-        )
-        fl_lens = bcr.make_beveled_box(
-            "ShoulderFlashlight_Lens",
-            (0.022, 0.008, 0.022),
-            loc=(0.088, front_y - 0.034, 1.423),
-            bevel=0.004,
-            segments=2,
-            mat=mat_lamp_lens,
-            uv_scale=6.0,
-        )
-        core_plate_parts.extend([fl_body, fl_head, fl_lens])
-
-        # Soft-weighted Side Cummerbund Panels & Padded Shoulder Straps (Multi-Bone DATA_TRANSFER!)
-        for sign, side in ((1.0, "L"), (-1.0, "R")):
-            # Hug ribs snugly inside arm hang width (ZERO boxy side protrusion under elbows!)
-            side_pts = [v.co for v in j_target.data.vertices if 1.12 <= v.co.z <= 1.26 and v.co.x * sign > 0.08 and abs(v.co.x) < 0.21]
-            sx_edge = min(0.158, max(abs(p.x) for p in side_pts)) if side_pts else 0.150
-            cb = bcr.make_beveled_box(
-                f"Cummerbund_{side}",
-                (0.022, 0.220, 0.126),
-                loc=(sign * (sx_edge + 0.002), 0.004, 1.185),
-                bevel=0.005,
-                segments=1,
-                mat=mat_rig_cordura,
-                uv_scale=3.8,
-            )
-            soft_torso_parts.append(cb)
-
-            strap_rings = []
-            pts = [
-                (sign * 0.092, -0.140, 1.420),
-                (sign * 0.106, -0.090, 1.508),
-                (sign * 0.110, -0.005, 1.538),
-                (sign * 0.106, 0.082, 1.515),
-                (sign * 0.092, 0.144, 1.428),
-            ]
-            for px, py, pz in pts:
-                w = 0.024
-                t = 0.007
-                strap_rings.append([
-                    Vector((px - w, py, pz - t)),
-                    Vector((px + w, py, pz - t)),
-                    Vector((px + w, py, pz + t)),
-                    Vector((px - w, py, pz + t)),
-                ])
-            strap = bcr.make_lofted_tube(f"RigShoulderStrap_{side}", strap_rings, closed_ends=True, mat=mat_rig_cordura, uv_scale=4.0)
-            soft_torso_parts.append(strap)
-
-        # Tactical Utility Belt + Brass Cobra Buckle + Left Dump Pouch + Right Pistol Holster
-        belt_z = 0.995
-        belt_pts = [v.co for v in j_target.data.vertices if abs(v.co.z - belt_z) < 0.045 and abs(v.co.x) < 0.24]
-        belt_rx = (max(abs(p.x) for p in belt_pts) + 0.018) if belt_pts else 0.205
-        belt_ry_f = (abs(min(p.y for p in belt_pts)) + 0.018) if belt_pts else 0.150
-        belt_ry_b = (abs(max(p.y for p in belt_pts)) + 0.018) if belt_pts else 0.145
-        belt_rings = []
-        n_seg = 24
-        for dz, r_off in ((-0.026, 0.0), (-0.026, 0.012), (0.026, 0.012), (0.026, 0.0)):
-            ring = []
-            for i in range(n_seg):
-                a = 2.0 * math.pi * i / n_seg
-                ca, sa = math.cos(a), math.sin(a)
-                ry = belt_ry_f if sa < 0 else belt_ry_b
-                ring.append(Vector((ca * (belt_rx + r_off), sa * (ry + r_off), belt_z + dz)))
-            belt_rings.append(ring)
-        belt = bcr.make_lofted_tube("UtilityBelt", belt_rings, closed_ends=False, mat=mat_leather_dark, uv_scale=4.0)
-        buckle = bcr.make_beveled_box(
-            "BeltBuckle_Cobra",
-            (0.068, 0.020, 0.054),
-            loc=(0.0, -(belt_ry_f + 0.014), belt_z),
-            bevel=0.005,
-            segments=1,
-            mat=mat_brass_amber,
-            uv_scale=6.0,
-        )
-        hip_pouch_l = bcr.make_beveled_box(
-            "HipPouch_Left",
-            (0.050, 0.088, 0.098),
-            loc=(belt_rx + 0.020, -0.015, belt_z - 0.015),
-            bevel=0.008,
-            segments=1,
-            mat=mat_pouch_olive,
-            uv_scale=3.8,
-        )
-        holster = bcr.make_beveled_box(
-            "PistolHolster_Right",
-            (0.050, 0.096, 0.156),
-            loc=(-(belt_rx + 0.018), -0.022, belt_z - 0.075),
-            rot=(0.14, -0.06, 0.0),
-            bevel=0.010,
-            segments=1,
-            mat=mat_leather_dark,
-            uv_scale=4.2,
-        )
-        holster_strap = bcr.make_beveled_box(
-            "HolsterMountStrap",
-            (0.022, 0.048, 0.080),
-            loc=(-(belt_rx + 0.004), -0.018, belt_z - 0.014),
-            bevel=0.004,
-            segments=1,
-            mat=mat_rig_cordura,
-            uv_scale=4.2,
-        )
-        belt_parts.extend([belt, buckle, hip_pouch_l, holster, holster_strap])
-
-        # Contoured Tactical Knee Pads + Elastic Straps (Multi-Bone DATA_TRANSFER from pants!)
-        for sign, side in ((1.0, "L"), (-1.0, "R")):
-            knee_b = rig.data.bones[f"mixamorig:{'Left' if side == 'L' else 'Right'}Leg"]
-            kpos = Vector(knee_b.head_local)
-            k_pts = [v.co for v in pants_obj.data.vertices if abs(v.co.z - kpos.z) < 0.065 and v.co.x * sign > 0.01]
-            kcx = 0.5 * (min(p.x for p in k_pts) + max(p.x for p in k_pts)) if k_pts else kpos.x
-            kcy = 0.5 * (min(p.y for p in k_pts) + max(p.y for p in k_pts)) if k_pts else kpos.y
-            krx = 0.5 * (max(p.x for p in k_pts) - min(p.x for p in k_pts)) if k_pts else 0.070
-            kry = 0.5 * (max(p.y for p in k_pts) - min(p.y for p in k_pts)) if k_pts else 0.074
-
-            bm_k = bmesh.new()
-            bmesh.ops.create_uvsphere(bm_k, u_segments=10, v_segments=6, radius=1.0)
-            to_del = [f for f in bm_k.faces if f.calc_center_median().y > 0.15]
-            bmesh.ops.delete(bm_k, geom=to_del, context="FACES")
-            for v in bm_k.verts:
-                v.co.x = kcx + v.co.x * (krx * 0.90)
-                v.co.y = (kcy - kry * 0.58) + v.co.y * (kry * 0.62)
-                v.co.z = kpos.z + v.co.z * 0.068
-            kmesh = bpy.data.meshes.new(f"KneePad_{side}_Mesh")
-            bm_k.to_mesh(kmesh)
-            bm_k.free()
-            kpad = bpy.data.objects.new(f"KneePad_{side}", kmesh)
-            bpy.context.collection.objects.link(kpad)
-            bcr.add_solidify_rim(kpad, thickness=0.008, offset=1.0)
-            bcr.set_smooth(kpad, True)
-            bcr.apply_triplanar_uv(kpad, scale=4.5)
-            bcr.assign_mat(kpad, mat_rig_cordura)
-            knee_parts.append(kpad)
-
-            for sz in (kpos.z - 0.038, kpos.z + 0.036):
-                s_rings = []
-                for dz in (-0.010, 0.010):
-                    ring = [
-                        Vector((
-                            kcx + math.cos(2 * math.pi * i / 14) * (krx + 0.0055),
-                            kcy + math.sin(2 * math.pi * i / 14) * (kry + 0.0055),
-                            sz + dz,
-                        ))
-                        for i in range(14)
-                    ]
-                    s_rings.append(ring)
-                kstrap = bcr.make_lofted_tube(f"KneeStrap_{side}_{sz:.2f}", s_rings, closed_ends=False, mat=mat_leather_dark, uv_scale=5.0)
-                bcr.add_solidify_rim(kstrap, thickness=0.0045, offset=1.0)
-                knee_parts.append(kstrap)
-    finally:
-        bpy.data.objects.remove(j_target, do_unlink=True)
-
-    # Bind hard ballistic plates to Spine2/Spine1, and ALL straps/cummerbund/belt/kneepads via Multi-Bone DATA_TRANSFER!
-    core_obj = bcr.join_objects(core_plate_parts, "L3_Sub_CorePlates")
-    bcr.bind_rigid_to_bones(core_obj, rig, [("mixamorig:Spine2", 0.85), ("mixamorig:Spine1", 0.15)])
-
-    soft_obj = bcr.join_objects(soft_torso_parts, "L3_Sub_SoftStraps")
-    bind_multi_bone_gear(soft_obj, jacket_obj, rig, smooth_iters=4, smooth_factor=0.50)
-
-    belt_obj = bcr.join_objects(belt_parts, "L3_Sub_Belt")
-    bind_multi_bone_gear(belt_obj, body_ref, rig, smooth_iters=3, smooth_factor=0.45)
-
-    knee_obj = bcr.join_objects(knee_parts, "L3_Sub_Knees")
-    bind_multi_bone_gear(knee_obj, pants_obj, rig, smooth_iters=3, smooth_factor=0.45)
-
-    for sub in (core_obj, soft_obj, belt_obj, knee_obj):
-        sub.modifiers.clear()
-        sub.parent = None
-    l3_obj = bcr.join_objects([core_obj, soft_obj, belt_obj, knee_obj], "L3_Armor_PlateCarrierRig")
-    l3_obj.parent = rig
-    arm = l3_obj.modifiers.new("Armature", "ARMATURE")
-    arm.object = rig
-    arm.use_vertex_groups = True
-    return l3_obj
-
-
-def build_beanie_and_gaiter_v2(bcr, body_ref, rig, mat_wool):
-    """
-    Builds L4_Head_BeanieGaiter with smooth Multi-Bone DATA_TRANSFER weights across
-    Head/Neck/Spine2 so the pleated neck gaiter never clips when turning the head.
-    """
-    neck_b = rig.data.bones["mixamorig:Neck"]
     eye_l = Vector(rig.data.bones["mixamorig:LeftEye"].head_local)
     eye_z = eye_l.z
 
@@ -905,10 +716,10 @@ def build_beanie_and_gaiter_v2(bcr, body_ref, rig, mat_wool):
         jn = (j + 1) % n_seg
         bm_b.faces.new((v_rings[-1][j], v_rings[-1][jn], top_v))
     bmesh.ops.recalc_face_normals(bm_b, faces=bm_b.faces)
-    bmesh_data = bpy.data.meshes.new("BeanieV2_Mesh")
+    bmesh_data = bpy.data.meshes.new("L4_Head_Beanie_Mesh")
     bm_b.to_mesh(bmesh_data)
     bm_b.free()
-    beanie = bpy.data.objects.new("L4_Sub_Beanie", bmesh_data)
+    beanie = bpy.data.objects.new("L4_Head_Beanie", bmesh_data)
     bpy.context.collection.objects.link(beanie)
     bcr.add_solidify_rim(beanie, thickness=0.005, offset=-1.0)
     bcr.smooth_mesh(beanie, iterations=2, factor=0.35)
@@ -916,44 +727,7 @@ def build_beanie_and_gaiter_v2(bcr, body_ref, rig, mat_wool):
     bcr.apply_cylindrical_uv(beanie, center_xy=(0.0, skull_cy), scale_u=2.8, scale_v=3.6)
     bcr.assign_mat(beanie, mat_wool)
     bcr.bind_rigid_to_bones(beanie, rig, [("mixamorig:Head", 1.0)])
-
-    # Pleated knit neck gaiter weighted smoothly via Multi-Bone DATA_TRANSFER!
-    gaiter_rings = []
-    n_gseg = 20
-    neck_c = Vector(neck_b.head_local)
-    gaiter_specs = [
-        (neck_c.z - 0.028, 0.078, 0.076),
-        (neck_c.z - 0.008, 0.073, 0.072),
-        (neck_c.z + 0.012, 0.070, 0.070),
-        (neck_c.z + 0.028, 0.072, 0.072),
-        (neck_c.z + 0.042, 0.068, 0.068),
-    ]
-    for idx, (gz, rx, ry) in enumerate(gaiter_specs):
-        pleat = 1.0 + (0.040 if idx % 2 == 1 else -0.018)
-        ring = [
-            Vector((
-                neck_c.x + math.cos(2 * math.pi * i / n_gseg) * rx * pleat,
-                neck_c.y - 0.012 + math.sin(2 * math.pi * i / n_gseg) * ry * pleat,
-                gz,
-            ))
-            for i in range(n_gseg)
-        ]
-        gaiter_rings.append(ring)
-    gaiter = bcr.make_lofted_tube("NeckGaiter", gaiter_rings, closed_ends=False, mat=mat_wool, uv_scale=3.8)
-    bcr.add_solidify_rim(gaiter, thickness=0.004, offset=0.0)
-    bcr.apply_cylindrical_uv(gaiter, center_xy=(neck_c.x, neck_c.y), scale_u=2.4, scale_v=4.2)
-    bcr.assign_mat(gaiter, mat_wool)
-    bind_multi_bone_gear(gaiter, body_ref, rig, smooth_iters=3, smooth_factor=0.50)
-
-    for sub in (beanie, gaiter):
-        sub.modifiers.clear()
-        sub.parent = None
-    l4_head = bcr.join_objects([beanie, gaiter], "L4_Head_BeanieGaiter")
-    l4_head.parent = rig
-    arm = l4_head.modifiers.new("Armature", "ARMATURE")
-    arm.object = rig
-    arm.use_vertex_groups = True
-    return l4_head
+    return beanie
 
 
 # ---------------------------------------------------------------------------
@@ -1300,32 +1074,32 @@ def build_viktor_v2_assembly(bcr, tex_dir):
     bm_g.free()
     gloves_obj.data.update()
 
-    # Add slim contoured cargo thigh pockets on pants_base (preserving pants UV on main mesh)
+    # Add slim contoured cargo thigh pockets on pants_base (tucked flat on outer thighs, clear of hands!)
     body_verts = [v.co for v in pants_base.data.vertices]
     cargo_pockets = []
     for sign, side in ((1.0, "L"), (-1.0, "R")):
-        pts = [p for p in body_verts if abs(p.z - 0.69) <= 0.04 and p.x * sign > 0.01]
+        pts = [p for p in body_verts if abs(p.z - 0.72) <= 0.04 and p.x * sign > 0.01]
         if pts:
             cy_p = 0.5 * (min(p.y for p in pts) + max(p.y for p in pts))
             outer_x = max(abs(p.x) for p in pts)
         else:
             cy_p, outer_x = 0.0, 0.19
-        px = sign * (outer_x + 0.005)
+        px = sign * (outer_x - 0.004)
         pocket = bcr.make_beveled_box(
             f"CargoPocket_{side}",
-            (0.022, 0.110, 0.140),
-            loc=(px, cy_p, 0.69),
+            (0.013, 0.096, 0.122),
+            loc=(px, cy_p, 0.72),
             rot=(0.0, sign * -0.05, 0.0),
-            bevel=0.006,
+            bevel=0.004,
             segments=1,
             uv_scale=2.8,
         )
         flap = bcr.make_beveled_box(
             f"CargoPocketFlap_{side}",
-            (0.026, 0.114, 0.034),
-            loc=(px + sign * 0.003, cy_p, 0.752),
+            (0.016, 0.100, 0.028),
+            loc=(px + sign * 0.0015, cy_p, 0.774),
             rot=(0.0, sign * -0.08, 0.0),
-            bevel=0.004,
+            bevel=0.003,
             segments=1,
             uv_scale=2.8,
         )
@@ -1396,7 +1170,7 @@ def build_viktor_v2_assembly(bcr, tex_dir):
         base_tint=(0.24, 0.05, 0.04, 1.0), metallic=0.38, roughness=0.46,
     )
 
-    # 6. Assemble L2_Outer_FieldJacket + Compressed_UnderVest ShapeKey!
+    # 6. Assemble L2_Outer_FieldJacket + Compressed_UnderVest ShapeKey (default=0.0: relaxed clean survival jacket!)
     # Keep jacket_outer & collar_shirt joined cleanly with 2 material slots
     bcr.assign_mat(collar_shirt, mat_collar)
     # Placeholder jacket mat before Cycles bake
@@ -1406,9 +1180,9 @@ def build_viktor_v2_assembly(bcr, tex_dir):
     bcr.clean_bone_only_vgroups(l2_obj)
     # Refresh clean weights via DATA_TRANSFER from body_ref for smooth elbow/shoulder bends
     bind_multi_bone_gear(l2_obj, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
-    add_compressed_undervest_shapekey(l2_obj, body_ref, default_value=1.0)
+    add_compressed_undervest_shapekey(l2_obj, body_ref, default_value=0.0)
 
-    # 7. Assemble L1_Base_CargoPantsBoots (MPFB2 pants + cargo pockets + shoes03 boots + toigo_gloves_short)
+    # 7. Assemble L1_Base_CargoPantsBoots (MPFB2 pants + slim cargo pockets + shoes03 boots + toigo_gloves_short)
     mat_pants_tmp = bpy.data.materials.new("_TmpPantsMat")
     # Assign pocket material using tiled ripstop/cordura (so baked 1:1 pants UVMap stays 100% overlap-free!)
     bcr.assign_mat(pants_base, mat_pants_tmp)
@@ -1417,15 +1191,10 @@ def build_viktor_v2_assembly(bcr, tex_dir):
     bcr.assign_mat(boots_obj, mat_leather_dark)
     bcr.assign_mat(gloves_obj, mat_rig)
 
-    # Build L3 Plate Carrier BEFORE Cycles bake so vest-on-jacket contact occlusion is physically accurate!
-    l3_obj = build_plate_carrier_v2(
-        bcr, l2_obj, pants_base, body_ref, rig,
-        mat_rig, mat_pouch, mat_leather_dark, mat_metal, mat_brass, mat_lamp_lens,
-    )
-
-    # Import & place CC0 Backpack core first (keeping Smart-UV 100% overlap-free during Cycles AO bake!)
+    # Clean survivalist Pilot Viktor: NO Plate Carrier / Vest / Utility Belt / Holster / Knee Pads!
+    # Import & place CC0 Backpack flush directly on Viktor's Field Jacket back!
     mat_pack_tmp = bpy.data.materials.new("_TmpPackMat")
-    pack_core_only, pack_amber_tag, pack_harness_obj = build_cc0_survival_backpack(
+    pack_core_only, pack_extras_obj, pack_harness_obj, pack_bounds = build_cc0_survival_backpack(
         bcr, l2_obj, rig, mat_pack_tmp, mat_rig, mat_amber_tag, mat_brass,
     )
 
@@ -1452,21 +1221,17 @@ def build_viktor_v2_assembly(bcr, tex_dir):
     arm0.use_vertex_groups = True
     add_compressed_hair_shapekey(l0_obj, hair_start_idx, rig, default_value=1.0)
 
-    # 9. Build L4_Head_BeanieGaiter (Multi-Bone weighted across Head/Neck/Spine2!)
-    l4_head = build_beanie_and_gaiter_v2(bcr, body_ref, rig, mat_wool)
+    # 9. Build L4_Head_Beanie (clean ribbed beanie ONLY — no neck gaiter!)
+    l4_head = build_beanie_v2(bcr, body_ref, rig, mat_wool)
 
     # 10. Cycles PBR Baking Pass on REAL UVs (Jacket, Pants, CC0 Backpack Core)!
-    # Hide removable modular gear (L3 Armor, L4 Pack, L4 Head) & body_ref during Jacket/Pants AO bake
-    # so unarmored Viktor has ZERO dark "ghost shadows" from hidden Plate Carrier/Belt/KneePads!
+    # Hide removable modular gear (L4 Pack, L4 Head) & body_ref during Jacket/Pants AO bake
+    # so base clothing has clean self-AO with ZERO ghost shadows!
     body_ref.hide_render = True
     body_ref.hide_viewport = True
-    for mod_gear in (l3_obj, pack_core_only, pack_amber_tag, pack_harness_obj, l4_head):
+    for mod_gear in (pack_core_only, pack_extras_obj, pack_harness_obj, l4_head):
         mod_gear.hide_render = True
-    # Relax jacket to Basis (uncompressed) for clean self-AO bake, then restore Compressed_UnderVest=1.0
-    if l2_obj.data.shape_keys and "Compressed_UnderVest" in l2_obj.data.shape_keys.key_blocks:
-        l2_obj.data.shape_keys.key_blocks["Compressed_UnderVest"].value = 0.0
 
-    # Bake Jacket & Pants pure self-AO, then unhide pack for its own AO bake!
     os.makedirs(tex_dir, exist_ok=True)
     mh_norm = os.path.join(suit_dir, "male_casualsuit05_normal.png")
     mh_ao = os.path.join(suit_dir, "male_casualsuit05_ao.png")
@@ -1490,10 +1255,8 @@ def build_viktor_v2_assembly(bcr, tex_dir):
         weave_tex_path=ripstop_weave, size=1024, grime_strength=0.22, edge_wear=0.12,
     )
 
-    for mod_gear in (l3_obj, pack_core_only, pack_amber_tag, pack_harness_obj, l4_head):
+    for mod_gear in (pack_core_only, pack_extras_obj, pack_harness_obj, l4_head):
         mod_gear.hide_render = False
-    if l2_obj.data.shape_keys and "Compressed_UnderVest" in l2_obj.data.shape_keys.key_blocks:
-        l2_obj.data.shape_keys.key_blocks["Compressed_UnderVest"].value = 1.0
 
     bk_ao_tmp = os.path.join(tex_dir, "T_Char_Viktor_Pack_AO.png")
     _bake_single_mesh_ao(pack_core_only, bk_ao_tmp, size=1024, samples=16)
@@ -1529,13 +1292,13 @@ def build_viktor_v2_assembly(bcr, tex_dir):
     for tmp_m in (mat_jacket_tmp, mat_pants_tmp, mat_pack_tmp):
         bpy.data.materials.remove(tmp_m)
 
-    # Finalize L4_Pack_SurvivalBackpack (join baked CC0 core + amber tag + soft-weighted harness!)
+    # Finalize L4_Pack_SurvivalBackpack (join baked CC0 core + rescue tag + side lashing straps + soft-weighted harness!)
     bcr.bind_rigid_to_bones(pack_core_only, rig, [("mixamorig:Spine2", 0.88), ("mixamorig:Spine1", 0.12)])
-    bcr.bind_rigid_to_bones(pack_amber_tag, rig, [("mixamorig:Spine2", 0.88), ("mixamorig:Spine1", 0.12)])
-    for sub in (pack_core_only, pack_amber_tag, pack_harness_obj):
+    bcr.bind_rigid_to_bones(pack_extras_obj, rig, [("mixamorig:Spine2", 0.88), ("mixamorig:Spine1", 0.12)])
+    for sub in (pack_core_only, pack_extras_obj, pack_harness_obj):
         sub.modifiers.clear()
         sub.parent = None
-    l4_pack = bcr.join_objects([pack_core_only, pack_amber_tag, pack_harness_obj], "L4_Pack_SurvivalBackpack")
+    l4_pack = bcr.join_objects([pack_core_only, pack_extras_obj, pack_harness_obj], "L4_Pack_SurvivalBackpack")
     l4_pack.parent = rig
     arm_p = l4_pack.modifiers.new("Armature", "ARMATURE")
     arm_p.object = rig
@@ -1546,8 +1309,10 @@ def build_viktor_v2_assembly(bcr, tex_dir):
     l1_obj = bcr.join_objects([pants_base] + cargo_pockets + [boots_obj, gloves_obj], "L1_Base_CargoPantsBoots")
     bind_multi_bone_gear(l1_obj, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
 
-    # 12. Build preserved Bone-Parented Weapon Anchors + Fallback Loadout Weapons
-    anc_cb, anc_p9, wp_cb, wp_p9 = bcr.build_loadout_weapon_attachments(rig, mat_metal, mat_crowbar_red, mat_sole)
+    # 12. Build bilateral Spine2 Backpack Weapon Anchors (Right=Melee, Left=Firearm) + Fallback Loadout Weapons
+    anc_cb, anc_fa, wp_cb, wp_p9 = bcr.build_loadout_weapon_attachments(
+        rig, mat_metal, mat_crowbar_red, mat_sole, pack_bounds=pack_bounds
+    )
 
     # Remove temporary reference body mesh
     bpy.data.objects.remove(body_ref, do_unlink=True)
@@ -1557,11 +1322,11 @@ def build_viktor_v2_assembly(bcr, tex_dir):
         "l0": l0_obj,
         "l1": l1_obj,
         "l2": l2_obj,
-        "l3": l3_obj,
+        "l3": None,
         "l4_pack": l4_pack,
         "l4_head": l4_head,
         "anc_cb": anc_cb,
-        "anc_p9": anc_p9,
+        "anc_fa": anc_fa,
         "wp_cb": wp_cb,
         "wp_p9": wp_p9,
     }

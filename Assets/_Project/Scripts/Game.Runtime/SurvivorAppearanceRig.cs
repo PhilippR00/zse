@@ -17,10 +17,12 @@ namespace ZSE.Game.Runtime
         public const string Layer2JacketName = "L2_Outer_FieldJacket";
         public const string Layer3ArmorName = "L3_Armor_PlateCarrierRig";
         public const string Layer4PackName = "L4_Pack_SurvivalBackpack";
-        public const string Layer4HeadName = "L4_Head_BeanieGaiter";
+        public const string Layer4HeadName = "L4_Head_Beanie";
+        public const string LegacyLayer4HeadName = "L4_Head_BeanieGaiter";
         public const string WeaponCrowbarName = "Attach_Weapon_Crowbar";
         public const string WeaponPistolName = "Attach_Weapon_Pistol9mm";
         public const string AnchorBackMeleeName = "Anchor_Back_Crowbar";
+        public const string AnchorBackFirearmName = "Anchor_Back_Firearm";
         public const string AnchorHipPistolName = "Anchor_Hip_Pistol";
         public const string AnchorHandRightName = "Anchor_Hand_R";
         public const string AnchorHandLeftName = "Anchor_Hand_L";
@@ -73,6 +75,10 @@ namespace ZSE.Game.Runtime
         public WeaponAttachmentFlags ActiveFirearmAttachments => _activeFirearmAttachments;
         public GameObject ActiveMeleeWorldObject => _dynamicMeleeInstance != null ? _dynamicMeleeInstance : _crowbarAttachment;
         public GameObject ActiveFirearmWorldObject => _dynamicFirearmInstance != null ? _dynamicFirearmInstance : _pistolAttachment;
+        public bool HasArmorLayer => _layer3Armor != null;
+        public Transform AnchorBackMelee => _anchorBackMelee;
+        public Transform AnchorBackFirearm => _anchorBackFirearm;
+        public Transform AnchorHipPistol => _anchorHipPistol;
 
         public int SkinnedLayerCount
         {
@@ -106,11 +112,12 @@ namespace ZSE.Game.Runtime
             if (_layer2Jacket == null) _layer2Jacket = FindChildByName(Layer2JacketName);
             if (_layer3Armor == null) _layer3Armor = FindChildByName(Layer3ArmorName);
             if (_layer4Pack == null) _layer4Pack = FindChildByName(Layer4PackName);
-            if (_layer4Head == null) _layer4Head = FindChildByName(Layer4HeadName);
+            if (_layer4Head == null) _layer4Head = FindChildByName(Layer4HeadName) ?? FindChildByName(LegacyLayer4HeadName);
             if (_crowbarAttachment == null) _crowbarAttachment = FindChildByName(WeaponCrowbarName);
             if (_pistolAttachment == null) _pistolAttachment = FindChildByName(WeaponPistolName);
 
             if (_anchorBackMelee == null) _anchorBackMelee = FindChildTransformByName(AnchorBackMeleeName);
+            if (_anchorBackFirearm == null) _anchorBackFirearm = FindChildTransformByName(AnchorBackFirearmName);
             if (_anchorHipPistol == null) _anchorHipPistol = FindChildTransformByName(AnchorHipPistolName);
             if (_anchorHandR == null) _anchorHandR = FindChildTransformByName(AnchorHandRightName);
         }
@@ -175,8 +182,7 @@ namespace ZSE.Game.Runtime
                 if (anchor != null)
                 {
                     _dynamicFirearmInstance.transform.SetParent(anchor, worldPositionStays: false);
-                    _dynamicFirearmInstance.transform.localPosition = Vector3.zero;
-                    _dynamicFirearmInstance.transform.localRotation = Quaternion.identity;
+                    ApplyFirearmAnchorPose(_activeFirearmWeaponId, _dynamicFirearmInstance.transform, _holdFirearmInHand && anchor == _anchorHandR);
                 }
             }
         }
@@ -221,7 +227,8 @@ namespace ZSE.Game.Runtime
             if (_layer4Pack != null) _layer4Pack.SetActive(showPack);
             if (_layer4Head != null) _layer4Head.SetActive(showHeadgear);
 
-            SyncBlendShapes(showArmor, showHeadgear);
+            bool effectiveArmorVisible = showArmor && _layer3Armor != null;
+            SyncBlendShapes(effectiveArmorVisible, showHeadgear);
         }
 
         public void SyncBlendShapesFromCurrentLayerStates()
@@ -293,8 +300,7 @@ namespace ZSE.Game.Runtime
             {
                 _dynamicMeleeInstance = Instantiate(prefab, anchor, worldPositionStays: false);
                 _dynamicMeleeInstance.name = $"WorldMelee_{resolvedId}";
-                _dynamicMeleeInstance.transform.localPosition = Vector3.zero;
-                _dynamicMeleeInstance.transform.localRotation = Quaternion.identity;
+                ApplyMeleeAnchorPose(resolvedId, _dynamicMeleeInstance.transform);
                 _dynamicMeleeInstance.transform.localScale = Vector3.one;
                 StripCollidersAndLights(_dynamicMeleeInstance);
                 _activeMeleeWeaponId = resolvedId;
@@ -358,8 +364,7 @@ namespace ZSE.Game.Runtime
             {
                 _dynamicFirearmInstance = Instantiate(prefab, anchor, worldPositionStays: false);
                 _dynamicFirearmInstance.name = $"WorldFirearm_{resolvedId}";
-                _dynamicFirearmInstance.transform.localPosition = Vector3.zero;
-                _dynamicFirearmInstance.transform.localRotation = Quaternion.identity;
+                ApplyFirearmAnchorPose(resolvedId, _dynamicFirearmInstance.transform, _holdFirearmInHand && anchor == _anchorHandR);
                 _dynamicFirearmInstance.transform.localScale = Vector3.one;
                 StripCollidersAndLights(_dynamicFirearmInstance);
 
@@ -390,40 +395,94 @@ namespace ZSE.Game.Runtime
                 return _anchorHandR;
             }
 
-            bool isCompactSidearm = string.Equals(firearmWeaponId, "gun_pistol_9mm", StringComparison.Ordinal);
-            if (isCompactSidearm)
+            // ALL firearms (9mm pistol, SMG, shotgun, carbine) mount cleanly on the opposite (left) side
+            // of the Survival Backpack under mixamorig:Spine2 (no hip holster).
+            if (_anchorBackFirearm == null)
             {
-                return _anchorHipPistol != null
-                    ? _anchorHipPistol
-                    : (_pistolAttachment != null ? _pistolAttachment.transform.parent : transform);
+                _anchorBackFirearm = FindChildTransformByName(AnchorBackFirearmName);
             }
 
-            // Long firearms (SMG, Shotgun, Carbine) sling cleanly across the left/back side of the backpack/Spine2.
             if (_anchorBackFirearm == null)
             {
                 Transform spineParent = _anchorBackMelee != null && _anchorBackMelee.parent != null
                     ? _anchorBackMelee.parent
                     : (_anchorBackMelee != null ? _anchorBackMelee : transform);
 
-                var slingGo = new GameObject("Anchor_Back_Firearm");
+                var slingGo = new GameObject(AnchorBackFirearmName);
                 slingGo.transform.SetParent(spineParent, worldPositionStays: false);
                 if (_anchorBackMelee != null)
                 {
-                    // Mirror to left side of backpack and angle diagonally upward across torso back
                     Vector3 refPos = _anchorBackMelee.localPosition;
                     slingGo.transform.localPosition = new Vector3(-refPos.x, refPos.y, refPos.z);
-                    slingGo.transform.localRotation = Quaternion.Euler(-72f, 12f, 28f);
+                    slingGo.transform.localRotation = _anchorBackMelee.localRotation * Quaternion.Euler(90f, 0f, 0f);
                 }
                 else
                 {
-                    slingGo.transform.localPosition = new Vector3(0.18f, 0.12f, -0.18f);
-                    slingGo.transform.localRotation = Quaternion.Euler(-72f, 12f, 28f);
+                    slingGo.transform.localPosition = new Vector3(-0.20f, 0.04f, -0.22f);
+                    slingGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                 }
 
                 _anchorBackFirearm = slingGo.transform;
             }
 
             return _anchorBackFirearm;
+        }
+
+        private static void ApplyMeleeAnchorPose(string meleeWeaponId, Transform weaponTransform)
+        {
+            if (weaponTransform == null) return;
+
+            switch (meleeWeaponId)
+            {
+                case "melee_fire_axe":
+                    weaponTransform.localPosition = new Vector3(0.004f, -0.055f, -0.008f);
+                    weaponTransform.localRotation = Quaternion.identity;
+                    break;
+                case "melee_combat_knife":
+                    weaponTransform.localPosition = new Vector3(0f, -0.040f, 0f);
+                    weaponTransform.localRotation = Quaternion.identity;
+                    break;
+                default:
+                    weaponTransform.localPosition = Vector3.zero;
+                    weaponTransform.localRotation = Quaternion.identity;
+                    break;
+            }
+        }
+
+        private static void ApplyFirearmAnchorPose(string firearmWeaponId, Transform weaponTransform, bool heldInHand)
+        {
+            if (weaponTransform == null) return;
+
+            if (heldInHand)
+            {
+                weaponTransform.localPosition = Vector3.zero;
+                weaponTransform.localRotation = Quaternion.identity;
+                return;
+            }
+
+            // Anchor_Back_Firearm local space (on left side of backpack):
+            //   +X = toward pack center, +Y = forward (top rail/optic), +Z = down (buttstock), -Z = up (muzzle)
+            switch (firearmWeaponId)
+            {
+                case "gun_pistol_9mm":
+                    // Compact sidearm mounted barrel-down along left backpack side, grip pointing backward for clean draw
+                    weaponTransform.localPosition = new Vector3(0f, 0f, -0.045f);
+                    weaponTransform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                    break;
+                case "gun_smg_9mm":
+                    weaponTransform.localPosition = new Vector3(-0.004f, 0f, 0.025f);
+                    weaponTransform.localRotation = Quaternion.identity;
+                    break;
+                case "gun_shotgun_12g":
+                case "gun_carbine_556":
+                    weaponTransform.localPosition = new Vector3(-0.006f, 0f, 0.045f);
+                    weaponTransform.localRotation = Quaternion.identity;
+                    break;
+                default:
+                    weaponTransform.localPosition = Vector3.zero;
+                    weaponTransform.localRotation = Quaternion.identity;
+                    break;
+            }
         }
 
         private void MountAttachments(Transform firearmRoot, WeaponAttachmentFlags attachments)

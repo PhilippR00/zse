@@ -1317,7 +1317,7 @@ public static class CharacterOverhaulBuilder
         GameObject survivorInst = (GameObject)PrefabUtility.InstantiatePrefab(survivorFbx, envRoot.transform);
         survivorInst.name = "HubSurvivorHero";
         survivorInst.transform.position = new Vector3(0.0f, 0.0f, 0.0f);
-        // Native +Z forward FBX -> Y=158 deg shows Viktor 3/4 toward the -Z Hub camera (highlighting holster, rig & pack!)
+        // Native +Z forward FBX -> Y=158 deg shows Viktor 3/4 toward the -Z Hub camera (clean survival look + bilateral backpack weapons!)
         survivorInst.transform.rotation = Quaternion.Euler(0f, 158f, 0f);
         survivorInst.transform.localScale = Vector3.one;
 
@@ -1351,7 +1351,7 @@ public static class CharacterOverhaulBuilder
         appearance.SyncBlendShapesFromCurrentLayerStates();
         EditorUtility.SetDirty(appearance);
 
-        // Tune Hub fill lights so Viktor's face, dark cargo pants, knee pads & laced boots read crisply without blown-out skin or crushed blacks
+        // Tune Hub fill lights so Viktor's face, field jacket, cargo pants, laced boots & backpack read crisply without blown-out skin or crushed blacks
         UpdateLight("Light_SurvivorFillFront", new Vector3(0.82f, 1.65f, -1.78f), 2.4f, 5.8f, new Color(0.96f, 0.93f, 0.90f, 1f));
         UpdateLight("Light_SurvivorLowerFill", new Vector3(-0.35f, 0.56f, -1.80f), 6.0f, 5.2f, new Color(0.85f, 0.90f, 0.98f, 1f));
 
