@@ -9,6 +9,9 @@ namespace ZSE.Core.Simulation
         public int maxPlayers = 4;
         public int defaultDirectIpPort = 7777;
         public bool steamTransportEnabledByDefault = false;
+        public int steamAppId = 480;
+        public float steamJoinTimeoutSeconds = 20.0f;
+        public bool preferSteamWhenAvailable = true;
         public float bleedoutDurationSeconds = 30.0f;
         public float reviveHoldDurationSeconds = 4.5f;
         public float reviveRangeMeters = 2.5f;
@@ -24,9 +27,15 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public sealed class CoopRaidConfig
     {
+        public const uint DefaultSteamAppId = 480U;
+        public const float DefaultSteamJoinTimeoutSeconds = 20.0f;
+
         public int MaxPlayers { get; }
         public ushort DefaultDirectIpPort { get; }
         public bool SteamTransportEnabledByDefault { get; }
+        public uint SteamAppId { get; }
+        public float SteamJoinTimeoutSeconds { get; }
+        public bool PreferSteamWhenAvailable { get; }
         public float BleedoutDurationSeconds { get; }
         public float ReviveHoldDurationSeconds { get; }
         public float ReviveRangeMeters { get; }
@@ -45,6 +54,9 @@ namespace ZSE.Core.Simulation
                 ? (ushort)rawPort
                 : CoopLobbyState.DefaultPort;
             SteamTransportEnabledByDefault = data.steamTransportEnabledByDefault;
+            SteamAppId = data.steamAppId > 0 ? (uint)data.steamAppId : DefaultSteamAppId;
+            SteamJoinTimeoutSeconds = Math.Max(3.0f, SimMath.SanitizeFinite(data.steamJoinTimeoutSeconds, DefaultSteamJoinTimeoutSeconds));
+            PreferSteamWhenAvailable = data.preferSteamWhenAvailable;
             BleedoutDurationSeconds = Math.Max(3.0f, SimMath.SanitizeFinite(data.bleedoutDurationSeconds, 30.0f));
             ReviveHoldDurationSeconds = Math.Max(0.5f, SimMath.SanitizeFinite(data.reviveHoldDurationSeconds, 4.5f));
             ReviveRangeMeters = Math.Max(0.75f, SimMath.SanitizeFinite(data.reviveRangeMeters, 2.5f));
@@ -78,6 +90,9 @@ namespace ZSE.Core.Simulation
             if (SimpleJsonCodec.TryGetInt(root, "maxPlayers", out int maxP)) data.maxPlayers = maxP;
             if (SimpleJsonCodec.TryGetInt(root, "defaultDirectIpPort", out int port)) data.defaultDirectIpPort = port;
             if (SimpleJsonCodec.TryGetBool(root, "steamTransportEnabledByDefault", out bool steamDef)) data.steamTransportEnabledByDefault = steamDef;
+            if (SimpleJsonCodec.TryGetInt(root, "steamAppId", out int appId)) data.steamAppId = appId;
+            if (SimpleJsonCodec.TryGetFloat(root, "steamJoinTimeoutSeconds", out float joinTimeout)) data.steamJoinTimeoutSeconds = joinTimeout;
+            if (SimpleJsonCodec.TryGetBool(root, "preferSteamWhenAvailable", out bool preferSteam)) data.preferSteamWhenAvailable = preferSteam;
             if (SimpleJsonCodec.TryGetFloat(root, "bleedoutDurationSeconds", out float bleed)) data.bleedoutDurationSeconds = bleed;
             if (SimpleJsonCodec.TryGetFloat(root, "reviveHoldDurationSeconds", out float hold)) data.reviveHoldDurationSeconds = hold;
             if (SimpleJsonCodec.TryGetFloat(root, "reviveRangeMeters", out float range)) data.reviveRangeMeters = range;

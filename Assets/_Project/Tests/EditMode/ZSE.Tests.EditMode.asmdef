@@ -4,7 +4,8 @@
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "ZSE.Core.Simulation"
+        "ZSE.Core.Simulation",
+        "ZSE.Game.Editor"
     ],
     "includePlatforms": [
         "Editor"

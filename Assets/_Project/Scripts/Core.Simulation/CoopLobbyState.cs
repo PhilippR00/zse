@@ -315,7 +315,8 @@ namespace ZSE.Core.Simulation
             ushort port = DefaultPort,
             CoopTransportMode transportMode = CoopTransportMode.DirectIp,
             ulong lobbyId = 0UL,
-            ulong hostSteamId = 0UL)
+            ulong hostSteamId = 0UL,
+            uint appId = 0U)
         {
             if (!TryValidateEndpoint(bindAddress, port, out string ip, out ushort validPort, out string err))
             {
@@ -344,17 +345,18 @@ namespace ZSE.Core.Simulation
                 hostProfile.DisplayName,
                 SelectedSectorId,
                 currentPlayers: 1,
-                maxPlayers: MaxPlayers);
+                maxPlayers: MaxPlayers,
+                appId: appId);
             StateRevision++;
 
             string hostMsg = transportMode == CoopTransportMode.SteamP2pLobby
-                ? "Co-op-Lobby über Steam P2P gestartet — Freunde können per Einladung beitreten."
+                ? "Co-op-Lobby über Steam-Server (SDR) gestartet — Freunde können per Steam-Einladung beitreten."
                 : string.Format(CultureInfo.InvariantCulture, "Co-op-Lobby gestartet (Port {0}) — Freunde können per IP beitreten.", validPort);
 
             return new CoopActionResult(true, "HOST_STARTED", hostMsg);
         }
 
-        public void SetTransportAndInvite(CoopTransportMode transportMode, ulong lobbyId = 0UL, ulong hostSteamId = 0UL)
+        public void SetTransportAndInvite(CoopTransportMode transportMode, ulong lobbyId = 0UL, ulong hostSteamId = 0UL, uint appId = 0U)
         {
             TransportMode = transportMode;
             string hostName = _slots[0] != null ? _slots[0].DisplayName : "Host";
@@ -367,7 +369,8 @@ namespace ZSE.Core.Simulation
                 hostName,
                 SelectedSectorId,
                 currentPlayers: Math.Max(1, MemberCount),
-                maxPlayers: MaxPlayers);
+                maxPlayers: MaxPlayers,
+                appId: appId);
             StateRevision++;
         }
 
@@ -378,7 +381,8 @@ namespace ZSE.Core.Simulation
             CoopJoinRequest localProfile,
             CoopTransportMode transportMode = CoopTransportMode.DirectIp,
             ulong lobbyId = 0UL,
-            ulong hostSteamId = 0UL)
+            ulong hostSteamId = 0UL,
+            uint appId = 0U)
         {
             if (!TryValidateEndpoint(hostAddress, port, out string ip, out ushort validPort, out string err))
             {
@@ -404,11 +408,12 @@ namespace ZSE.Core.Simulation
                 "Host",
                 SelectedSectorId,
                 currentPlayers: 1,
-                maxPlayers: MaxPlayers);
+                maxPlayers: MaxPlayers,
+                appId: appId);
             StateRevision++;
 
             string connectMsg = transportMode == CoopTransportMode.SteamP2pLobby
-                ? string.Format(CultureInfo.InvariantCulture, "Verbinde mit Steam-Lobby {0}...", lobbyId)
+                ? string.Format(CultureInfo.InvariantCulture, "Verbinde über Steam-Server mit Lobby {0}...", lobbyId)
                 : string.Format(CultureInfo.InvariantCulture, "Verbinde mit Host {0}:{1}...", ip, validPort);
 
             return new CoopActionResult(true, "CLIENT_CONNECTING", connectMsg);

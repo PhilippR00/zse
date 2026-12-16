@@ -34,6 +34,12 @@ namespace ZSE.Tests.Headless
             Assert.That(fromData.MaxPlayers, Is.EqualTo(def.MaxPlayers));
             Assert.That(fromData.DefaultDirectIpPort, Is.EqualTo(def.DefaultDirectIpPort));
             Assert.That(fromData.SteamTransportEnabledByDefault, Is.EqualTo(def.SteamTransportEnabledByDefault));
+            Assert.That(fromData.SteamAppId, Is.EqualTo(480U));
+            Assert.That(fromData.SteamAppId, Is.EqualTo(def.SteamAppId));
+            Assert.That(fromData.SteamJoinTimeoutSeconds, Is.EqualTo(20.0f).Within(0.001f));
+            Assert.That(fromData.SteamJoinTimeoutSeconds, Is.EqualTo(def.SteamJoinTimeoutSeconds).Within(0.001f));
+            Assert.That(fromData.PreferSteamWhenAvailable, Is.True);
+            Assert.That(fromData.PreferSteamWhenAvailable, Is.EqualTo(def.PreferSteamWhenAvailable));
             Assert.That(fromData.BleedoutDurationSeconds, Is.EqualTo(def.BleedoutDurationSeconds).Within(0.001f));
             Assert.That(fromData.ReviveHoldDurationSeconds, Is.EqualTo(def.ReviveHoldDurationSeconds).Within(0.001f));
             Assert.That(fromData.ReviveRangeMeters, Is.EqualTo(def.ReviveRangeMeters).Within(0.001f));
@@ -42,6 +48,9 @@ namespace ZSE.Tests.Headless
             Assert.That(fromData.ZombiesIgnoreDownedPlayers, Is.EqualTo(def.ZombiesIgnoreDownedPlayers));
             Assert.That(fromData.ReviveInterruptedOnRescuerDamage, Is.EqualTo(def.ReviveInterruptedOnRescuerDamage));
 
+            Assert.That(fromSimpleJson.SteamAppId, Is.EqualTo(480U));
+            Assert.That(fromSimpleJson.SteamJoinTimeoutSeconds, Is.EqualTo(20.0f).Within(0.001f));
+            Assert.That(fromSimpleJson.PreferSteamWhenAvailable, Is.True);
             Assert.That(fromSimpleJson.BleedoutDurationSeconds, Is.EqualTo(30.0f).Within(0.001f));
             Assert.That(fromSimpleJson.ReviveHoldDurationSeconds, Is.EqualTo(4.5f).Within(0.001f));
         }

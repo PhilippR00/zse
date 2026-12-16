@@ -1,0 +1,25 @@
+{
+    "name": "ZSE.Game.Editor",
+    "rootNamespace": "ZSE.Game.Editor",
+    "references": [
+        "ZSE.Core.Simulation",
+        "ZSE.Game.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.rlabrecque.steamworks.net",
+            "expression": "0.0.1",
+            "define": "ZSE_STEAMWORKS"
+        }
+    ],
+    "noEngineReferences": false
+}

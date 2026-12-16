@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using ZSE.Core.Simulation;
 
@@ -13,11 +14,21 @@ namespace ZSE.Game.Runtime
         public CoopTransportMode Mode => CoopTransportMode.DirectIp;
         public bool IsAvailable => true;
         public bool SupportsFriendInvites => false;
+        public bool SupportsAsyncOperations => false;
+        public bool IsRelayNetworkReady => false;
+        public string LocalPersonaName => string.Empty;
+        public ulong LocalSteamId => 0UL;
+        public uint ActiveAppId => 0U;
         public string BackendDisplayNameDe => "DIREKT-IP / LAN (UnityTransport)";
+        public string DetailedStatusDe => "Direkt-IP / LAN aktiv (UDP, kein Steam erforderlich).";
 
 #pragma warning disable CS0067
         public event Action<CoopInviteDescriptor> ExternalInviteJoinRequested;
+        public event Action StatusChanged;
 #pragma warning restore CS0067
+        public event Action<CoopConnectionResult> HostStarted;
+        public event Action<CoopConnectionResult> JoinCompleted;
+        public event Action<IReadOnlyList<CoopFriendLobbyInfo>> FriendLobbiesRefreshed;
 
         public CoopConnectionResult StartHost(
             string bindAddress,
@@ -50,6 +61,18 @@ namespace ZSE.Game.Runtime
                 descriptor);
         }
 
+        public void BeginStartHost(
+            string bindAddress,
+            ushort port,
+            string hostDisplayName,
+            string sectorId,
+            RaidTimeOfDayPreset timeOfDay,
+            int maxPlayers)
+        {
+            CoopConnectionResult res = StartHost(bindAddress, port, hostDisplayName, sectorId, maxPlayers);
+            HostStarted?.Invoke(res);
+        }
+
         public CoopConnectionResult JoinByInvite(CoopInviteDescriptor invite)
         {
             if (invite.TransportMode != CoopTransportMode.DirectIp)
@@ -58,7 +81,7 @@ namespace ZSE.Game.Runtime
                     false,
                     Mode,
                     "UNSUPPORTED_TRANSPORT_MODE",
-                    "Dieses Token benötigt Steam P2P — im Offline-/LAN-Modus bitte Direkt-IP oder zse-lan:// nutzen.");
+                    "Dieses Token benötigt Steam-Server — im Offline-/LAN-Modus bitte Direkt-IP oder zse-lan:// nutzen.");
             }
 
             if (!CoopLobbyState.TryValidateEndpoint(invite.DirectIpAddress, invite.Port, out string ip, out ushort validPort, out string err))
@@ -83,6 +106,34 @@ namespace ZSE.Game.Runtime
                 normalized);
         }
 
+        public void BeginJoinByInvite(CoopInviteDescriptor invite)
+        {
+            CoopConnectionResult res = JoinByInvite(invite);
+            JoinCompleted?.Invoke(res);
+        }
+
+        public void UpdateLobbyMetadata(
+            string sectorId,
+            RaidTimeOfDayPreset timeOfDay,
+            bool isRaidInProgress,
+            int currentPlayers,
+            int maxPlayers)
+        {
+        }
+
+        public void RequestRefreshFriendLobbies()
+        {
+            FriendLobbiesRefreshed?.Invoke(Array.Empty<CoopFriendLobbyInfo>());
+        }
+
+        public void SetRichPresence(string statusTextDe, ulong lobbyId, int currentPlayers, int maxPlayers)
+        {
+        }
+
+        public void ClearRichPresence()
+        {
+        }
+
         public CoopActionResult RequestOpenFriendInviteOverlay(CoopInviteDescriptor activeInvite)
         {
             if (!activeInvite.IsValid)
@@ -98,7 +149,7 @@ namespace ZSE.Game.Runtime
                 "LAN_INVITE_TOKEN_READY",
                 string.Format(
                     CultureInfo.InvariantCulture,
-                    "LAN-Code zum Teilen: {0} (Steam-Overlay benötigt ZSE_STEAMWORKS-Build).",
+                    "LAN-Code zum Teilen: {0} (Steam-Overlay benötigt aktiven Steam-Client).",
                     activeInvite.ToInviteToken()));
         }
 
@@ -108,32 +159,35 @@ namespace ZSE.Game.Runtime
     }
 
     /// <summary>
-    /// Steamworks P2P Lobby &amp; Friend-Invite backend adapter.
-    /// Ready for drop-in Steamworks.NET + SteamNetworkingSockets activation via ZSE_STEAMWORKS scripting define.
+    /// Steamworks SDR &amp; Lobby backend adapter (expanded with full async lifecycle in Step 2).
     /// </summary>
     public sealed class SteamP2pCoopTransportBackend : ICoopInviteAndTransportBackend
     {
         public CoopTransportMode Mode => CoopTransportMode.SteamP2pLobby;
 
-        public bool IsAvailable
-        {
-            get
-            {
-#if ZSE_STEAMWORKS
-                return true;
-#else
-                return false;
-#endif
-            }
-        }
-
+        public bool IsAvailable => false;
         public bool SupportsFriendInvites => IsAvailable;
+        public bool SupportsAsyncOperations => true;
+        public bool IsRelayNetworkReady => false;
+        public string LocalPersonaName => string.Empty;
+        public ulong LocalSteamId => 0UL;
+        public uint ActiveAppId => CoopRaidConfig.DefaultSteamAppId;
 
         public string BackendDisplayNameDe => IsAvailable
-            ? "STEAM-FREUNDE (P2P)"
-            : "STEAM-FREUNDE (BEREIT · DIREKT-IP AKTIV)";
+            ? "STEAM-SERVER (SDR)"
+            : "STEAM OFFLINE · LAN-MODUS";
+
+        public string DetailedStatusDe => IsAvailable
+            ? "Steam-Server bereit (Valve SDR)."
+            : "Steam nicht aktiv — automatischer LAN-/Direkt-IP-Fallback.";
 
         public event Action<CoopInviteDescriptor> ExternalInviteJoinRequested;
+        public event Action<CoopConnectionResult> HostStarted;
+        public event Action<CoopConnectionResult> JoinCompleted;
+        public event Action<IReadOnlyList<CoopFriendLobbyInfo>> FriendLobbiesRefreshed;
+#pragma warning disable CS0067
+        public event Action StatusChanged;
+#pragma warning restore CS0067
 
         public CoopConnectionResult StartHost(
             string bindAddress,
@@ -142,69 +196,68 @@ namespace ZSE.Game.Runtime
             string sectorId,
             int maxPlayers)
         {
-            if (!IsAvailable)
-            {
-                return new CoopConnectionResult(
-                    false,
-                    Mode,
-                    "STEAM_SDK_UNAVAILABLE",
-                    "Steamworks-SDK ist in diesem lokalen Build nicht aktiv. Verwende Direkt-IP / LAN.");
-            }
-
-            var descriptor = new CoopInviteDescriptor(
-                CoopTransportMode.SteamP2pLobby,
-                lobbyId: 109775240000001UL,
-                hostSteamId: 76561198000000001UL,
-                directIpAddress: bindAddress,
-                port: port,
-                hostDisplayName: hostDisplayName,
-                sectorId: sectorId,
-                currentPlayers: 1,
-                maxPlayers: maxPlayers);
-
             return new CoopConnectionResult(
-                true,
+                false,
                 Mode,
-                "STEAM_LOBBY_HOST_READY",
-                string.Format(CultureInfo.InvariantCulture, "Steam-Lobby erstellt ({0}).", descriptor.ToInviteToken()),
-                descriptor);
+                "STEAM_SDK_UNAVAILABLE",
+                "Steam-Client ist nicht aktiv. Verwende Direkt-IP / LAN oder starte Steam.");
+        }
+
+        public void BeginStartHost(
+            string bindAddress,
+            ushort port,
+            string hostDisplayName,
+            string sectorId,
+            RaidTimeOfDayPreset timeOfDay,
+            int maxPlayers)
+        {
+            HostStarted?.Invoke(StartHost(bindAddress, port, hostDisplayName, sectorId, maxPlayers));
         }
 
         public CoopConnectionResult JoinByInvite(CoopInviteDescriptor invite)
         {
-            if (!IsAvailable)
-            {
-                return new CoopConnectionResult(
-                    false,
-                    Mode,
-                    "STEAM_SDK_UNAVAILABLE",
-                    "Steam-Beitritt benötigt das Steamworks-SDK (ZSE_STEAMWORKS). Lokal bitte Direkt-IP / zse-lan:// nutzen.");
-            }
-
             return new CoopConnectionResult(
-                true,
+                false,
                 Mode,
-                "STEAM_JOIN_READY",
-                string.Format(CultureInfo.InvariantCulture, "Trete Steam-Lobby {0} bei...", invite.LobbyId),
-                invite);
+                "STEAM_SDK_UNAVAILABLE",
+                "Steam-Beitritt benötigt einen laufenden Steam-Client. Lokal bitte Direkt-IP / zse-lan:// nutzen.");
+        }
+
+        public void BeginJoinByInvite(CoopInviteDescriptor invite)
+        {
+            JoinCompleted?.Invoke(JoinByInvite(invite));
+        }
+
+        public void UpdateLobbyMetadata(
+            string sectorId,
+            RaidTimeOfDayPreset timeOfDay,
+            bool isRaidInProgress,
+            int currentPlayers,
+            int maxPlayers)
+        {
+        }
+
+        public void RequestRefreshFriendLobbies()
+        {
+            FriendLobbiesRefreshed?.Invoke(Array.Empty<CoopFriendLobbyInfo>());
+        }
+
+        public void SetRichPresence(string statusTextDe, ulong lobbyId, int currentPlayers, int maxPlayers)
+        {
+        }
+
+        public void ClearRichPresence()
+        {
         }
 
         public CoopActionResult RequestOpenFriendInviteOverlay(CoopInviteDescriptor activeInvite)
         {
-            if (!IsAvailable)
-            {
-                return new CoopActionResult(
-                    false,
-                    "STEAM_SDK_UNAVAILABLE",
-                    activeInvite.IsValid
-                        ? string.Format(CultureInfo.InvariantCulture, "Steam-Overlay lokal inaktiv — teile stattdessen: {0}", activeInvite.ToInviteToken())
-                        : "Steam-Overlay im Offline-Build deaktiviert. Starte eine LAN-Lobby für Direkt-IP-Beitritt.");
-            }
-
             return new CoopActionResult(
-                true,
-                "STEAM_INVITE_OVERLAY_OPENED",
-                "Steam-Freundeseinladungs-Overlay geöffnet.");
+                false,
+                "STEAM_SDK_UNAVAILABLE",
+                activeInvite.IsValid
+                    ? string.Format(CultureInfo.InvariantCulture, "Steam-Overlay lokal inaktiv — teile stattdessen: {0}", activeInvite.ToInviteToken())
+                    : "Steam-Overlay im Offline-Modus deaktiviert. Starte eine LAN-Lobby für Direkt-IP-Beitritt.");
         }
 
         public bool ForwardRawExternalInviteToken(string token)
