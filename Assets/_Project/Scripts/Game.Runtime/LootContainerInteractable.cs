@@ -24,6 +24,8 @@ namespace ZSE.Game.Runtime
         public bool PreferSecureContainer => _preferSecureContainer;
         public float InteractRangeMeters => _interactRangeMeters;
         public bool IsLooted { get; private set; }
+        public bool DestroyOnLoot { get; private set; }
+        public int DynamicDropId { get; private set; }
 
         private void Awake()
         {
@@ -61,9 +63,35 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            IsLooted = true;
-            ApplyVisualState();
+            ConsumeAndCleanup(coordinator);
             return true;
+        }
+
+        /// <summary>
+        /// Marks this container/drop as picked up by a remote Co-op client on Host without inserting the item into Host's own backpack.
+        /// </summary>
+        public bool TryConsumeForRemoteClient(RaidGameCoordinator coordinator)
+        {
+            if (IsLooted)
+            {
+                return false;
+            }
+
+            ConsumeAndCleanup(coordinator);
+            return true;
+        }
+
+        private void ConsumeAndCleanup(RaidGameCoordinator coordinator)
+        {
+            IsLooted = true;
+            if (DestroyOnLoot)
+            {
+                coordinator?.NotifyDynamicDropPickedUp(this);
+                Destroy(gameObject);
+                return;
+            }
+
+            ApplyVisualState();
         }
 
         public void ResetForNewRaid()
@@ -88,16 +116,17 @@ namespace ZSE.Game.Runtime
             string itemId,
             int quantity,
             bool preferSecure = false,
-            Renderer highlightRenderer = null)
+            Renderer highlightRenderer = null,
+            bool destroyOnLoot = false,
+            int dynamicDropId = 0)
         {
             _containerLabel = string.IsNullOrWhiteSpace(containerLabel) ? "Plünderer-Tasche" : containerLabel.Trim();
             _itemId = string.IsNullOrWhiteSpace(itemId) ? "ammo_9mm" : itemId.Trim();
             _quantity = Mathf.Max(1, quantity);
             _preferSecureContainer = preferSecure;
-            if (highlightRenderer != null)
-            {
-                _highlightRenderer = highlightRenderer;
-            }
+            _highlightRenderer = highlightRenderer;
+            DestroyOnLoot = destroyOnLoot;
+            DynamicDropId = dynamicDropId;
 
             IsLooted = false;
             ApplyVisualState();

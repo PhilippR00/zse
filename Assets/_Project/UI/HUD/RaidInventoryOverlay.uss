@@ -738,3 +738,194 @@
     background-color: var(--inv-red);
     color: #FFFFFF;
 }
+
+.inv-action-equip {
+    background-color: var(--inv-amber);
+    color: #10161D;
+    border-top-color: #F4C75C;
+    border-bottom-color: #F4C75C;
+    border-left-color: #F4C75C;
+    border-right-color: #F4C75C;
+}
+
+.inv-action-equip:hover {
+    background-color: #F4C75C;
+    color: #10161D;
+}
+
+/* BUG-045: Active Equipment Slots Strip */
+.inv-equip-strip {
+    flex-direction: row;
+    align-items: stretch;
+    margin-bottom: 12px;
+    flex-shrink: 0;
+}
+
+.inv-equip-slot {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+    flex-direction: row;
+    align-items: center;
+    background-color: rgba(24, 31, 40, 0.96);
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    border-left-width: 3px;
+    border-right-width: 1px;
+    border-top-color: var(--inv-border);
+    border-bottom-color: var(--inv-border);
+    border-left-color: var(--inv-amber);
+    border-right-color: var(--inv-border);
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+    border-bottom-left-radius: 4px;
+    border-bottom-right-radius: 4px;
+    padding-left: 10px;
+    padding-right: 12px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+    margin-right: 12px;
+}
+
+.inv-equip-slot-last {
+    margin-right: 0;
+}
+
+.inv-equip-slot-drop-valid {
+    background-color: rgba(110, 161, 107, 0.28);
+    border-top-color: #82D97E;
+    border-bottom-color: #82D97E;
+    border-left-color: #82D97E;
+    border-right-color: #82D97E;
+}
+
+.inv-equip-slot-drop-invalid {
+    background-color: rgba(199, 56, 43, 0.26);
+    border-top-color: #FF7B70;
+    border-bottom-color: #FF7B70;
+    border-left-color: #FF7B70;
+    border-right-color: #FF7B70;
+}
+
+.inv-equip-icon {
+    width: 44px;
+    height: 36px;
+    background-color: #10161D;
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-top-color: rgba(141, 142, 136, 0.35);
+    border-bottom-color: rgba(141, 142, 136, 0.35);
+    border-left-color: rgba(141, 142, 136, 0.35);
+    border-right-color: rgba(141, 142, 136, 0.35);
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+    border-bottom-left-radius: 3px;
+    border-bottom-right-radius: 3px;
+    margin-right: 10px;
+    flex-shrink: 0;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.inv-equip-text {
+    flex-direction: column;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 8px;
+}
+
+.inv-equip-eyebrow {
+    color: var(--inv-text-secondary);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+}
+
+.inv-equip-name {
+    color: var(--inv-text-primary);
+    font-size: 13px;
+    -unity-font-style: bold;
+    margin-top: 1px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.inv-equip-hint {
+    color: rgba(181, 184, 178, 0.72);
+    font-size: 10px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.inv-equip-meta {
+    background-color: rgba(16, 22, 29, 0.90);
+    color: var(--inv-amber);
+    font-size: 10px;
+    -unity-font-style: bold;
+    padding-left: 7px;
+    padding-right: 7px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+    border-bottom-left-radius: 3px;
+    border-bottom-right-radius: 3px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+/* BUG-044: Tarkov Drag & Drop Ghost and Target-Cell Preview */
+.inv-item-tile-dragging {
+    opacity: 0.32;
+}
+
+.inv-drop-preview {
+    position: absolute;
+    border-top-width: 2px;
+    border-bottom-width: 2px;
+    border-left-width: 2px;
+    border-right-width: 2px;
+    border-top-left-radius: 2px;
+    border-top-right-radius: 2px;
+    border-bottom-left-radius: 2px;
+    border-bottom-right-radius: 2px;
+}
+
+.inv-drop-preview-valid {
+    background-color: rgba(110, 161, 107, 0.38);
+    border-top-color: #82D97E;
+    border-bottom-color: #82D97E;
+    border-left-color: #82D97E;
+    border-right-color: #82D97E;
+}
+
+.inv-drop-preview-invalid {
+    background-color: rgba(199, 56, 43, 0.38);
+    border-top-color: #FF7B70;
+    border-bottom-color: #FF7B70;
+    border-left-color: #FF7B70;
+    border-right-color: #FF7B70;
+}
+
+.inv-drag-ghost {
+    position: absolute;
+    background-color: rgba(46, 58, 72, 0.88);
+    border-top-width: 2px;
+    border-bottom-width: 2px;
+    border-left-width: 2px;
+    border-right-width: 2px;
+    border-top-color: var(--inv-amber);
+    border-bottom-color: var(--inv-amber);
+    border-left-color: var(--inv-amber);
+    border-right-color: var(--inv-amber);
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+    border-bottom-left-radius: 3px;
+    border-bottom-right-radius: 3px;
+    opacity: 0.90;
+    overflow: hidden;
+}

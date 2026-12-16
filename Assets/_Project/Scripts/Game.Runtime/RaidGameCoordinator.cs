@@ -47,6 +47,10 @@ namespace ZSE.Game.Runtime
         private RaiderEnemyController[] _raiders = Array.Empty<RaiderEnemyController>();
         private LootContainerInteractable[] _lootContainers = Array.Empty<LootContainerInteractable>();
         private readonly List<LootContainerInteractable> _dynamicLootContainers = new List<LootContainerInteractable>();
+        private int _nextDynamicDropId = 1;
+        private int _worldDropSequence;
+        private Material _worldDropPouchBodyMaterial;
+        private Material _worldDropPouchTrimMaterial;
         private ExtractionZoneBehaviour[] _extractionZones = Array.Empty<ExtractionZoneBehaviour>();
         private float _meleeRangeCheckCooldown;
         private bool _cachedMeleeTargetInRange;
@@ -86,6 +90,7 @@ namespace ZSE.Game.Runtime
         public IReadOnlyList<ZombieEnemyController> ActiveZombies => _zombies;
         public IReadOnlyList<RaiderEnemyController> ActiveRaiders => _raiders;
         public IReadOnlyList<LootContainerInteractable> LootContainers => _lootContainers;
+        public IReadOnlyList<LootContainerInteractable> DynamicLootContainers => _dynamicLootContainers;
         public GameLoopPhase CurrentPhase => _session != null ? _session.Phase : GameLoopPhase.Hub;
         public double CurrentRaidElapsedSeconds => _currentRaidElapsedSeconds;
         public int CurrentRaidKills => _currentRaidKills;
@@ -238,6 +243,7 @@ namespace ZSE.Game.Runtime
             {
                 _inventoryOverlay.CloseRequested += HandleInventoryCloseRequested;
                 _inventoryOverlay.UseItemRequested += HandleInventoryUseItemRequested;
+                _inventoryOverlay.EquipWeaponRequested += HandleInventoryEquipWeaponRequested;
                 _inventoryOverlay.RotateItemRequested += HandleInventoryRotateItemRequested;
                 _inventoryOverlay.MoveItemRequested += HandleInventoryMoveItemRequested;
                 _inventoryOverlay.TransferItemRequested += HandleInventoryTransferItemRequested;
@@ -391,6 +397,7 @@ namespace ZSE.Game.Runtime
             {
                 _inventoryOverlay.CloseRequested -= HandleInventoryCloseRequested;
                 _inventoryOverlay.UseItemRequested -= HandleInventoryUseItemRequested;
+                _inventoryOverlay.EquipWeaponRequested -= HandleInventoryEquipWeaponRequested;
                 _inventoryOverlay.RotateItemRequested -= HandleInventoryRotateItemRequested;
                 _inventoryOverlay.MoveItemRequested -= HandleInventoryMoveItemRequested;
                 _inventoryOverlay.TransferItemRequested -= HandleInventoryTransferItemRequested;
@@ -538,6 +545,33 @@ namespace ZSE.Game.Runtime
             if (container != null && !_dynamicLootContainers.Contains(container))
             {
                 _dynamicLootContainers.Add(container);
+            }
+        }
+
+        public void UnregisterDynamicLootContainer(LootContainerInteractable container)
+        {
+            if (container != null)
+            {
+                _dynamicLootContainers.Remove(container);
+            }
+        }
+
+        public void NotifyDynamicDropPickedUp(LootContainerInteractable container)
+        {
+            UnregisterDynamicLootContainer(container);
+            if (_lastPromptContainer == container)
+            {
+                _lastPromptContainer = null;
+                _cachedContainerPrompt = string.Empty;
+            }
+
+            if (IsAuthority)
+            {
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                {
+                    _cachedNetAuth.PushEnemyAndLootSnapshot();
+                }
             }
         }
 

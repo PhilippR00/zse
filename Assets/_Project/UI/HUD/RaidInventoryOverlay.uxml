@@ -17,6 +17,27 @@
                 </ui:VisualElement>
             </ui:VisualElement>
 
+            <!-- EQUIPMENT SLOTS STRIP (BUG-045: Active Melee & Firearm + Drag-Drop Targets) -->
+            <ui:VisualElement name="inv-equip-strip" class="inv-equip-strip">
+                <ui:VisualElement name="inv-equip-slot-melee" class="inv-equip-slot">
+                    <ui:VisualElement name="inv-equip-melee-icon" class="inv-equip-icon" picking-mode="Ignore" />
+                    <ui:VisualElement class="inv-equip-text" picking-mode="Ignore">
+                        <ui:Label text="[1] NAHKAMPF · AKTIV" class="inv-equip-eyebrow" picking-mode="Ignore" />
+                        <ui:Label name="inv-equip-melee-name" text="Brechstange" class="inv-equip-name" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label name="inv-equip-melee-hint" text="Hierher ziehen zum Tauschen" class="inv-equip-hint" picking-mode="Ignore" />
+                </ui:VisualElement>
+
+                <ui:VisualElement name="inv-equip-slot-firearm" class="inv-equip-slot inv-equip-slot-last">
+                    <ui:VisualElement name="inv-equip-firearm-icon" class="inv-equip-icon" picking-mode="Ignore" />
+                    <ui:VisualElement class="inv-equip-text" picking-mode="Ignore">
+                        <ui:Label text="[2] SCHUSSWAFFE · AKTIV" class="inv-equip-eyebrow inv-eyebrow-secure" picking-mode="Ignore" />
+                        <ui:Label name="inv-equip-firearm-name" text="9mm Pistole" class="inv-equip-name" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label name="inv-equip-firearm-meta" text="9mm · Standard" class="inv-equip-meta" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
             <!-- BODY: 3 COLUMNS (Backpack Grid | Secure Container + Survival | Inspector + Actions) -->
             <ui:VisualElement class="inv-body">
 
@@ -32,10 +53,11 @@
 
                     <ui:VisualElement name="inv-backpack-grid-frame" class="inv-grid-frame">
                         <ui:VisualElement name="inv-backpack-cells-layer" class="inv-grid-cells-layer" />
+                        <ui:VisualElement name="inv-backpack-drop-preview" class="inv-drop-preview hidden" picking-mode="Ignore" />
                         <ui:VisualElement name="inv-backpack-items-layer" class="inv-grid-items-layer" picking-mode="Ignore" />
                     </ui:VisualElement>
 
-                    <ui:Label name="inv-grid-hint" text="Klick: Auswählen · Klick auf leere Zelle: Verschieben · [R]: Drehen" class="inv-grid-hint" />
+                    <ui:Label name="inv-grid-hint" text="Ziehen (Drag &amp; Drop): Verschieben / Ausrüsten · [R]: Drehen (auch beim Ziehen)" class="inv-grid-hint" />
                 </ui:VisualElement>
 
                 <!-- COLUMN 2: SECURE CONTAINER 2x2 + SURVIVAL VITALS -->
@@ -54,6 +76,7 @@
                         <ui:VisualElement class="inv-secure-grid-center">
                             <ui:VisualElement name="inv-secure-grid-frame" class="inv-grid-frame inv-grid-frame-secure">
                                 <ui:VisualElement name="inv-secure-cells-layer" class="inv-grid-cells-layer" />
+                                <ui:VisualElement name="inv-secure-drop-preview" class="inv-drop-preview hidden" picking-mode="Ignore" />
                                 <ui:VisualElement name="inv-secure-items-layer" class="inv-grid-items-layer" picking-mode="Ignore" />
                             </ui:VisualElement>
                         </ui:VisualElement>
@@ -138,6 +161,14 @@
 
             </ui:VisualElement>
 
+        </ui:VisualElement>
+
+        <!-- FLOATING DRAG GHOST (BUG-044) -->
+        <ui:VisualElement name="inv-drag-ghost" class="inv-drag-ghost hidden" picking-mode="Ignore">
+            <ui:VisualElement name="inv-drag-ghost-icon" class="inv-tile-icon" picking-mode="Ignore" />
+            <ui:Label name="inv-drag-ghost-name" text="" class="inv-tile-name" picking-mode="Ignore" />
+            <ui:Label name="inv-drag-ghost-qty" text="" class="inv-tile-qty hidden" picking-mode="Ignore" />
+            <ui:Label name="inv-drag-ghost-rot" text="R" class="inv-tile-rot hidden" picking-mode="Ignore" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

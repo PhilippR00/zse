@@ -430,6 +430,27 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        /// <summary>
+        /// Live in-raid weapon swap (BUG-045): switches active Melee or Firearm stats, mag/reserve ammo,
+        /// first-person viewmodel & attachments WITHOUT resetting HP, stamina, or infection.
+        /// </summary>
+        public void SwapActiveWeaponInRaid(
+            ActiveRaidLoadout loadout,
+            ActiveWeaponSlot swappedSlot,
+            bool switchToSwappedSlot = true)
+        {
+            EnsureInitialized();
+            if (loadout == null)
+            {
+                return;
+            }
+
+            _combatState.SwapActiveWeaponInRaid(loadout, swappedSlot, _weaponCatalog, switchToSwappedSlot);
+            _adsBlend01 = 0f;
+            _isAdsActive = false;
+            SyncWeaponVisuals();
+        }
+
         public void ApplyProgressionModifiers(PlayerProgressionModifiers modifiers)
         {
             EnsureInitialized();
@@ -1483,6 +1504,21 @@ namespace ZSE.Game.Runtime
                 "gun_smg_9mm" => "Weapons/FP/WP_Smg9mm_Hero",
                 "gun_shotgun_12g" => "Weapons/FP/WP_Shotgun12g_Hero",
                 "gun_carbine_556" => "Weapons/FP/WP_Carbine556_Hero",
+                _ => string.Empty
+            };
+        }
+
+        public static string GetWorldWeaponResourcePath(string weaponId)
+        {
+            return weaponId switch
+            {
+                "melee_crowbar" => "Weapons/World/WP_Crowbar_World",
+                "melee_combat_knife" => "Weapons/World/WP_CombatKnife_World",
+                "melee_fire_axe" => "Weapons/World/WP_FireAxe_World",
+                "gun_pistol_9mm" => "Weapons/World/WP_Pistol9mm_World",
+                "gun_smg_9mm" => "Weapons/World/WP_Smg9mm_World",
+                "gun_shotgun_12g" => "Weapons/World/WP_Shotgun12g_World",
+                "gun_carbine_556" => "Weapons/World/WP_Carbine556_World",
                 _ => string.Empty
             };
         }

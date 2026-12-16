@@ -186,14 +186,44 @@ namespace ZSE.Game.Runtime
         }
     }
 
+    public struct CoopWorldDropNetEntry : INetworkSerializable, IEquatable<CoopWorldDropNetEntry>
+    {
+        public int DropId;
+        public string ItemId;
+        public int Quantity;
+        public Vector3 Position;
+        public float YawDegrees;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref DropId);
+            string id = ItemId ?? string.Empty;
+            serializer.SerializeValue(ref id);
+            ItemId = id;
+            serializer.SerializeValue(ref Quantity);
+            serializer.SerializeValue(ref Position);
+            serializer.SerializeValue(ref YawDegrees);
+        }
+
+        public bool Equals(CoopWorldDropNetEntry other)
+        {
+            return DropId == other.DropId &&
+                   string.Equals(ItemId ?? string.Empty, other.ItemId ?? string.Empty, StringComparison.Ordinal) &&
+                   Quantity == other.Quantity &&
+                   (Position - other.Position).sqrMagnitude < 0.0004f &&
+                   Mathf.Abs(YawDegrees - other.YawDegrees) < 1.0f;
+        }
+    }
+
     /// <summary>
-    /// Compact Host-authoritative snapshot of active enemies & looted container indices pushed at fixed cadence.
+    /// Compact Host-authoritative snapshot of active enemies, looted container indices & dynamic world drops pushed at fixed cadence.
     /// </summary>
     public struct CoopWorldEntitiesSnapshot : INetworkSerializable, IEquatable<CoopWorldEntitiesSnapshot>
     {
         public int Revision;
         public CoopEnemyNetEntry[] Enemies;
         public int[] LootedContainerIndices;
+        public CoopWorldDropNetEntry[] DynamicDrops;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -230,6 +260,23 @@ namespace ZSE.Game.Runtime
                 if (serializer.IsReader)
                 {
                     LootedContainerIndices[i] = idx;
+                }
+            }
+
+            int dropCount = DynamicDrops != null ? DynamicDrops.Length : 0;
+            serializer.SerializeValue(ref dropCount);
+            if (serializer.IsReader)
+            {
+                DynamicDrops = dropCount > 0 ? new CoopWorldDropNetEntry[dropCount] : Array.Empty<CoopWorldDropNetEntry>();
+            }
+
+            for (int i = 0; i < dropCount; i++)
+            {
+                CoopWorldDropNetEntry drop = DynamicDrops[i];
+                drop.NetworkSerialize(serializer);
+                if (serializer.IsReader)
+                {
+                    DynamicDrops[i] = drop;
                 }
             }
         }
@@ -402,14 +449,18 @@ namespace ZSE.Game.Runtime
 
         // --- Host-Authoritative Enemy & Loot Snapshot ---
         public readonly NetworkVariable<CoopWorldEntitiesSnapshot> WorldEntitiesSnapshot = new NetworkVariable<CoopWorldEntitiesSnapshot>(
-            new CoopWorldEntitiesSnapshot { Revision = 0, Enemies = Array.Empty<CoopEnemyNetEntry>(), LootedContainerIndices = Array.Empty<int>() },
+            new CoopWorldEntitiesSnapshot { Revision = 0, Enemies = Array.Empty<CoopEnemyNetEntry>(), LootedContainerIndices = Array.Empty<int>(), DynamicDrops = Array.Empty<CoopWorldDropNetEntry>() },
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
         private readonly Dictionary<ulong, CoopPlayerPoseNetData> _serverClientPoses = new Dictionary<ulong, CoopPlayerPoseNetData>(4);
         private readonly Dictionary<ulong, CoopRemotePlayerAvatar> _remoteAvatars = new Dictionary<ulong, CoopRemotePlayerAvatar>(4);
+        private readonly Dictionary<int, LootContainerInteractable> _clientReplicatedDrops = new Dictionary<int, LootContainerInteractable>(16);
         private readonly List<CoopEnemyNetEntry> _enemyPushBuffer = new List<CoopEnemyNetEntry>(MaxReplicatedEnemies);
         private readonly List<int> _lootedIdxBuffer = new List<int>(64);
+        private readonly List<CoopWorldDropNetEntry> _worldDropsPushBuffer = new List<CoopWorldDropNetEntry>(32);
+        private readonly HashSet<int> _seenClientDropIdsScratch = new HashSet<int>();
+        private readonly List<int> _removeClientDropIdsScratch = new List<int>(16);
         private readonly List<Vector3> _squadPositionsBuffer = new List<Vector3>(4);
         private readonly CoopPlayerPoseNetData[] _posesScratch = new CoopPlayerPoseNetData[4];
         private readonly HashSet<ulong> _seenRemoteIdsScratch = new HashSet<ulong>();
@@ -694,6 +745,7 @@ namespace ZSE.Game.Runtime
             _hasJoinedRaidParticipant = false;
             _clientHasAppliedSquadSpawn = false;
             ClearRemoteAvatars();
+            ClearClientReplicatedDrops();
             base.OnNetworkDespawn();
         }
 
@@ -1001,12 +1053,33 @@ namespace ZSE.Game.Runtime
                 LootedContainersCount.Value = _lootedIdxBuffer.Count;
             }
 
+            _worldDropsPushBuffer.Clear();
+            IReadOnlyList<LootContainerInteractable> dynDrops = _coordinator.DynamicLootContainers;
+            for (int i = 0; i < dynDrops.Count && _worldDropsPushBuffer.Count < 32; i++)
+            {
+                LootContainerInteractable d = dynDrops[i];
+                if (d == null || d.IsLooted || !d.DestroyOnLoot || d.DynamicDropId <= 0)
+                {
+                    continue;
+                }
+
+                _worldDropsPushBuffer.Add(new CoopWorldDropNetEntry
+                {
+                    DropId = d.DynamicDropId,
+                    ItemId = d.ItemId,
+                    Quantity = d.Quantity,
+                    Position = d.transform.position,
+                    YawDegrees = d.transform.eulerAngles.y
+                });
+            }
+
             _entitySnapshotRevision++;
             WorldEntitiesSnapshot.Value = new CoopWorldEntitiesSnapshot
             {
                 Revision = _entitySnapshotRevision,
                 Enemies = _enemyPushBuffer.ToArray(),
-                LootedContainerIndices = _lootedIdxBuffer.ToArray()
+                LootedContainerIndices = _lootedIdxBuffer.ToArray(),
+                DynamicDrops = _worldDropsPushBuffer.ToArray()
             };
         }
 
@@ -1407,7 +1480,99 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            _coordinator.TryLootNearestContainerAtPosition(authoritativePos);
+            if (NetworkManager != null && senderId == NetworkManager.LocalClientId)
+            {
+                _coordinator.TryLootNearestContainerAtPosition(authoritativePos);
+                return;
+            }
+
+            if (_coordinator.TryLootNearestContainerForClientOnHost(
+                senderId,
+                authoritativePos,
+                out string lootedItemId,
+                out int lootedQty,
+                out bool preferSecure))
+            {
+                GrantClientLootPickupClientRpc(
+                    lootedItemId,
+                    lootedQty,
+                    preferSecure,
+                    RpcTarget.Single(senderId, RpcTargetUse.Temp));
+                PushEnemyAndLootSnapshot();
+            }
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void GrantClientLootPickupClientRpc(
+            string itemId,
+            int quantity,
+            bool preferSecure,
+            RpcParams rpcParams = default)
+        {
+            if (IsServer || _coordinator == null)
+            {
+                return;
+            }
+
+            _coordinator.ApplyClientGrantedLootPickup(itemId, quantity, preferSecure);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientDropWorldItemServerRpc(
+            string itemId,
+            int quantity,
+            Vector3 clientPosition,
+            Vector3 forwardDirection,
+            RpcParams rpcParams = default)
+        {
+            if (_coordinator == null || _coordinator.CurrentPhase != GameLoopPhase.InRaid)
+            {
+                return;
+            }
+
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
+            {
+                return;
+            }
+
+            if (!ValidateClientLootRequestOnServer(senderId, clientPosition, out Vector3 authoritativePos))
+            {
+                return;
+            }
+
+            Vector3 safeForward = SimMath.IsFinite(forwardDirection.x) && SimMath.IsFinite(forwardDirection.z) && forwardDirection.sqrMagnitude > 0.001f
+                ? forwardDirection.normalized
+                : Vector3.forward;
+
+            _coordinator.SpawnWorldDropItemOnHost(itemId.Trim(), Math.Clamp(quantity, 1, 999), authoritativePos, safeForward);
+            PushEnemyAndLootSnapshot();
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientSwapWeaponServerRpc(
+            string meleeWeaponId,
+            string firearmWeaponId,
+            string ammoItemId,
+            ushort attachmentFlags,
+            int totalAmmo,
+            byte activeSlotIndex,
+            RpcParams rpcParams = default)
+        {
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (_coordinator == null || (NetworkManager != null && senderId == NetworkManager.LocalClientId))
+            {
+                return;
+            }
+
+            _coordinator.ApplyClientWeaponLoadoutSwapOnHost(
+                senderId,
+                meleeWeaponId,
+                firearmWeaponId,
+                ammoItemId,
+                (WeaponAttachmentFlags)attachmentFlags,
+                Math.Max(0, totalAmmo),
+                activeSlotIndex);
         }
 
         public bool ValidateClientLootRequestOnServer(ulong senderId, Vector3 claimedPosition, out Vector3 authoritativePos)
@@ -1661,8 +1826,10 @@ namespace ZSE.Game.Runtime
             bool hasMelee = app == null || loadout.TakeMelee;
             bool hasFirearm = app == null || loadout.TakeFirearm;
             PlayerCombatState combatState = _coordinator != null && _coordinator.CombatBridge != null ? _coordinator.CombatBridge.CombatState : null;
+            string meleeId = combatState != null ? combatState.ActiveMeleeWeaponId : (loadout.MeleeWeaponId ?? "melee_crowbar");
+            string firearmId = combatState != null ? combatState.ActiveFirearmWeaponId : (loadout.FirearmWeaponId ?? "gun_pistol_9mm");
             byte weaponIdx = combatState != null ? (combatState.ActiveSlot == ActiveWeaponSlot.Firearm ? (byte)1 : (byte)0) : (hasFirearm ? (byte)1 : (byte)0);
-            ushort attachments = (ushort)loadout.FirearmAttachments;
+            ushort attachments = combatState != null ? (ushort)combatState.ActiveFirearmAttachments : (ushort)loadout.FirearmAttachments;
 
             if (_hasSentClientPose &&
                 (pos - _lastSentClientPos).sqrMagnitude < 0.0025f &&
@@ -1692,8 +1859,8 @@ namespace ZSE.Game.Runtime
                 hasFirearm,
                 weaponIdx,
                 attachments,
-                loadout.MeleeWeaponId ?? "melee_crowbar",
-                loadout.FirearmWeaponId ?? "gun_pistol_9mm",
+                meleeId,
+                firearmId,
                 name);
         }
 
@@ -1755,6 +1922,77 @@ namespace ZSE.Game.Runtime
                     }
                 }
             }
+
+            SyncClientReplicatedWorldDrops(snap.DynamicDrops);
+        }
+
+        private void SyncClientReplicatedWorldDrops(CoopWorldDropNetEntry[] drops)
+        {
+            _seenClientDropIdsScratch.Clear();
+            if (drops != null && _coordinator != null)
+            {
+                for (int i = 0; i < drops.Length; i++)
+                {
+                    CoopWorldDropNetEntry d = drops[i];
+                    if (d.DropId <= 0 || string.IsNullOrWhiteSpace(d.ItemId))
+                    {
+                        continue;
+                    }
+
+                    _seenClientDropIdsScratch.Add(d.DropId);
+                    if (!_clientReplicatedDrops.TryGetValue(d.DropId, out LootContainerInteractable existing) || existing == null)
+                    {
+                        LootContainerInteractable created = _coordinator.SpawnClientReplicatedWorldDrop(
+                            d.DropId,
+                            d.ItemId,
+                            d.Quantity,
+                            d.Position,
+                            d.YawDegrees);
+                        if (created != null)
+                        {
+                            _clientReplicatedDrops[d.DropId] = created;
+                        }
+                    }
+                }
+            }
+
+            if (_clientReplicatedDrops.Count > _seenClientDropIdsScratch.Count)
+            {
+                _removeClientDropIdsScratch.Clear();
+                foreach (KeyValuePair<int, LootContainerInteractable> kvp in _clientReplicatedDrops)
+                {
+                    if (!_seenClientDropIdsScratch.Contains(kvp.Key))
+                    {
+                        _removeClientDropIdsScratch.Add(kvp.Key);
+                    }
+                }
+
+                for (int i = 0; i < _removeClientDropIdsScratch.Count; i++)
+                {
+                    int id = _removeClientDropIdsScratch[i];
+                    if (_clientReplicatedDrops.TryGetValue(id, out LootContainerInteractable stale) && stale != null)
+                    {
+                        _coordinator?.UnregisterDynamicLootContainer(stale);
+                        Destroy(stale.gameObject);
+                    }
+
+                    _clientReplicatedDrops.Remove(id);
+                }
+            }
+        }
+
+        private void ClearClientReplicatedDrops()
+        {
+            foreach (KeyValuePair<int, LootContainerInteractable> kvp in _clientReplicatedDrops)
+            {
+                if (kvp.Value != null)
+                {
+                    _coordinator?.UnregisterDynamicLootContainer(kvp.Value);
+                    Destroy(kvp.Value.gameObject);
+                }
+            }
+
+            _clientReplicatedDrops.Clear();
         }
 
         private void SyncRemotePlayerAvatars(ulong localClientId)

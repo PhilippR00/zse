@@ -116,6 +116,44 @@ namespace ZSE.Core.Simulation
         }
     }
 
+    public readonly struct WeaponEquipSwapResult
+    {
+        public bool Succeeded { get; }
+        public ActiveWeaponSlot SwappedSlot { get; }
+        public string NewWeaponId { get; }
+        public string PreviousWeaponId { get; }
+        public string NewAmmoItemId { get; }
+        public string PreviousAmmoItemId { get; }
+        public WeaponAttachmentFlags NewAttachments { get; }
+        public WeaponAttachmentFlags DetachedPreviousAttachments { get; }
+        public bool PreviousWeaponPlacedInGrid { get; }
+        public string FeedbackDe { get; }
+
+        public WeaponEquipSwapResult(
+            bool succeeded,
+            ActiveWeaponSlot swappedSlot,
+            string newWeaponId,
+            string previousWeaponId,
+            string newAmmoItemId,
+            string previousAmmoItemId,
+            WeaponAttachmentFlags newAttachments,
+            WeaponAttachmentFlags detachedPreviousAttachments,
+            bool previousWeaponPlacedInGrid,
+            string feedbackDe)
+        {
+            Succeeded = succeeded;
+            SwappedSlot = swappedSlot;
+            NewWeaponId = newWeaponId ?? string.Empty;
+            PreviousWeaponId = previousWeaponId ?? string.Empty;
+            NewAmmoItemId = newAmmoItemId ?? string.Empty;
+            PreviousAmmoItemId = previousAmmoItemId ?? string.Empty;
+            NewAttachments = newAttachments;
+            DetachedPreviousAttachments = detachedPreviousAttachments;
+            PreviousWeaponPlacedInGrid = previousWeaponPlacedInGrid;
+            FeedbackDe = feedbackDe ?? string.Empty;
+        }
+    }
+
     public sealed class ActiveRaidLoadout
     {
         private readonly ItemsAndLoadoutsConfig _config;
@@ -282,6 +320,243 @@ namespace ZSE.Core.Simulation
 
             SyncLegacyMirrors();
             return true;
+        }
+
+        /// <summary>
+        /// Atomically equips a MeleeWeapon or Firearm from the Backpack or Secure grid into the active weapon slot (BUG-045).
+        /// Reconciles the previous firearm's remaining magazine+reserve ammo into the backpack, preserves compatible mods
+        /// (detaching incompatible mods safely into the backpack with rollback if no room), and returns the previous weapon
+        /// to the freed grid space (or outputs it as an overflow drop when <paramref name="allowOverflowPreviousWeaponDrop"/> is true).
+        /// </summary>
+        public WeaponEquipSwapResult TryEquipWeaponFromGrid(
+            string instanceId,
+            bool fromSecureContainer,
+            WeaponCatalogConfig weaponCatalog,
+            out GridItemPlacement overflowDroppedPreviousWeapon,
+            int? currentTotalAmmoForPreviousFirearm = null,
+            bool allowOverflowPreviousWeaponDrop = false)
+        {
+            overflowDroppedPreviousWeapon = null;
+            InventoryGrid sourceGrid = fromSecureContainer ? SecureGrid : BackpackGrid;
+            GridItemPlacement target = sourceGrid.FindByInstanceId(instanceId);
+            if (target == null)
+            {
+                return new WeaponEquipSwapResult(false, ActiveWeaponSlot.Unarmed, string.Empty, string.Empty, AmmoItemId, AmmoItemId, FirearmAttachments, WeaponAttachmentFlags.None, false, "Waffe nicht im Inventar gefunden.");
+            }
+
+            if (!_config.TryGetItem(target.ItemId, out ItemDefinition targetDef) ||
+                (targetDef.Category != ItemCategory.MeleeWeapon && targetDef.Category != ItemCategory.Firearm))
+            {
+                return new WeaponEquipSwapResult(false, ActiveWeaponSlot.Unarmed, string.Empty, string.Empty, AmmoItemId, AmmoItemId, FirearmAttachments, WeaponAttachmentFlags.None, false, "Gegenstand ist keine ausrüstbare Waffe.");
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+            bool isFirearm = targetDef.Category == ItemCategory.Firearm;
+            ActiveWeaponSlot targetSlot = isFirearm ? ActiveWeaponSlot.Firearm : ActiveWeaponSlot.Melee;
+
+            string newWeaponId = target.ItemId;
+            string oldWeaponId = isFirearm ? (HasFirearm ? FirearmWeaponId : string.Empty) : (HasMeleeWeapon ? MeleeWeaponId : string.Empty);
+            string oldAmmoId = AmmoItemId;
+            WeaponAttachmentFlags oldAttachments = FirearmAttachments;
+
+            if (!string.IsNullOrEmpty(oldWeaponId) && string.Equals(oldWeaponId, newWeaponId, StringComparison.Ordinal))
+            {
+                return new WeaponEquipSwapResult(false, targetSlot, newWeaponId, oldWeaponId, oldAmmoId, oldAmmoId, oldAttachments, WeaponAttachmentFlags.None, false, "Diese Waffe ist bereits ausgerüstet.");
+            }
+
+            // Capture full grid snapshots for guaranteed atomic rollback on any failure.
+            List<GridPlacementSaveData> bpSnapshot = BackpackGrid.ExportPlacements();
+            List<GridPlacementSaveData> secSnapshot = SecureGrid.ExportPlacements();
+            int freedX = target.X;
+            int freedY = target.Y;
+            bool freedRot = target.IsRotated;
+
+            // Step 1: If swapping away from a firearm, reconcile its live total ammo (mag + reserve) back into backpack before mutating grids.
+            if (isFirearm && HasFirearm && currentTotalAmmoForPreviousFirearm.HasValue && !string.IsNullOrWhiteSpace(oldAmmoId))
+            {
+                SyncAmmoCount(oldAmmoId, Math.Max(0, currentTotalAmmoForPreviousFirearm.Value));
+            }
+
+            // Step 2: Remove the new weapon from its source grid (immediately frees its cells for the swap!).
+            if (!sourceGrid.TryRemoveInstance(instanceId, 1, out _))
+            {
+                RestoreGridsFromSnapshot(bpSnapshot, secSnapshot);
+                return new WeaponEquipSwapResult(false, targetSlot, string.Empty, oldWeaponId, oldAmmoId, oldAmmoId, oldAttachments, WeaponAttachmentFlags.None, false, "Waffe konnte nicht aus dem Raster entnommen werden.");
+            }
+
+            // Step 3: For firearm swaps, transfer compatible mods and safely store incompatible mods in the backpack.
+            string newAmmoId = oldAmmoId;
+            WeaponAttachmentFlags newAttachments = oldAttachments;
+            WeaponAttachmentFlags detachedMods = WeaponAttachmentFlags.None;
+            if (isFirearm)
+            {
+                WeaponAttachmentFlags supportedMask = ~WeaponAttachmentFlags.None;
+                if (catalog.TryGetWeapon(newWeaponId, out WeaponDefinition newFirearmDef))
+                {
+                    supportedMask = newFirearmDef.SupportedAttachments;
+                    if (!string.IsNullOrWhiteSpace(newFirearmDef.AmmoItemId))
+                    {
+                        newAmmoId = newFirearmDef.AmmoItemId;
+                    }
+                }
+
+                if (HasFirearm && oldAttachments != WeaponAttachmentFlags.None)
+                {
+                    newAttachments = oldAttachments & supportedMask;
+                    detachedMods = oldAttachments & ~supportedMask;
+                    if (detachedMods != WeaponAttachmentFlags.None)
+                    {
+                        List<string> detachedModItemIds = catalog.ExpandAttachmentItemIds(detachedMods);
+                        for (int i = 0; i < detachedModItemIds.Count; i++)
+                        {
+                            if (!BackpackGrid.TryAutoAdd(detachedModItemIds[i], 1, _config))
+                            {
+                                RestoreGridsFromSnapshot(bpSnapshot, secSnapshot);
+                                return new WeaponEquipSwapResult(
+                                    false,
+                                    targetSlot,
+                                    string.Empty,
+                                    oldWeaponId,
+                                    oldAmmoId,
+                                    oldAmmoId,
+                                    oldAttachments,
+                                    WeaponAttachmentFlags.None,
+                                    false,
+                                    "Kein Platz im Rucksack für demontierte Waffen-Mods.");
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    newAttachments = WeaponAttachmentFlags.None;
+                }
+            }
+
+            // Step 4: Place the previously equipped weapon back into the freed slot / backpack (or overflow drop if allowed).
+            bool prevPlacedInGrid = true;
+            if (!string.IsNullOrEmpty(oldWeaponId))
+            {
+                bool placed = false;
+                if (!fromSecureContainer)
+                {
+                    // Prefer the exact cells just freed by the newly equipped weapon (both orientations).
+                    if (BackpackGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, freedRot, _config, out _) ||
+                        BackpackGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, !freedRot, _config, out _) ||
+                        BackpackGrid.TryAutoAdd(oldWeaponId, 1, _config))
+                    {
+                        placed = true;
+                    }
+                }
+                else
+                {
+                    if (BackpackGrid.TryAutoAdd(oldWeaponId, 1, _config))
+                    {
+                        placed = true;
+                    }
+                    else if (SecureContainer.CanAdd(oldWeaponId, 1) &&
+                             (SecureGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, freedRot, _config, out _) ||
+                              SecureGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, !freedRot, _config, out _) ||
+                              SecureGrid.TryAutoAdd(oldWeaponId, 1, _config)))
+                    {
+                        placed = true;
+                    }
+                }
+
+                if (!placed)
+                {
+                    if (!allowOverflowPreviousWeaponDrop)
+                    {
+                        RestoreGridsFromSnapshot(bpSnapshot, secSnapshot);
+                        return new WeaponEquipSwapResult(
+                            false,
+                            targetSlot,
+                            string.Empty,
+                            oldWeaponId,
+                            oldAmmoId,
+                            oldAmmoId,
+                            oldAttachments,
+                            WeaponAttachmentFlags.None,
+                            false,
+                            "Kein Platz im Rucksack für die bisherige Waffe.");
+                    }
+
+                    prevPlacedInGrid = false;
+                    int ow = 1;
+                    int oh = 1;
+                    if (_config.TryGetItem(oldWeaponId, out ItemDefinition oldDef))
+                    {
+                        ow = oldDef.GridWidth;
+                        oh = oldDef.GridHeight;
+                    }
+
+                    overflowDroppedPreviousWeapon = new GridItemPlacement(
+                        "swap_drop_" + oldWeaponId,
+                        oldWeaponId,
+                        1,
+                        0,
+                        0,
+                        ow,
+                        oh,
+                        false);
+                }
+            }
+
+            // Step 5: Commit active equipment slot fields.
+            if (isFirearm)
+            {
+                HasFirearm = true;
+                FirearmWeaponId = newWeaponId;
+                AmmoItemId = newAmmoId;
+                FirearmAttachments = newAttachments;
+            }
+            else
+            {
+                HasMeleeWeapon = true;
+                MeleeWeaponId = newWeaponId;
+            }
+
+            SyncLegacyMirrors();
+
+            string newName = _config.GetDisplayName(newWeaponId);
+            string feedback;
+            if (string.IsNullOrEmpty(oldWeaponId))
+            {
+                feedback = $"Ausgerüstet: {newName}.";
+            }
+            else if (prevPlacedInGrid)
+            {
+                string oldName = _config.GetDisplayName(oldWeaponId);
+                feedback = detachedMods != WeaponAttachmentFlags.None
+                    ? $"Ausgerüstet: {newName} ({oldName} & inkompatible Mods im Rucksack)."
+                    : $"Ausgerüstet: {newName} ({oldName} im Rucksack).";
+            }
+            else
+            {
+                string oldName = _config.GetDisplayName(oldWeaponId);
+                feedback = $"Ausgerüstet: {newName} ({oldName} vor dir abgelegt).";
+            }
+
+            return new WeaponEquipSwapResult(
+                true,
+                targetSlot,
+                newWeaponId,
+                oldWeaponId,
+                AmmoItemId,
+                oldAmmoId,
+                FirearmAttachments,
+                detachedMods,
+                prevPlacedInGrid,
+                feedback);
+        }
+
+        private void RestoreGridsFromSnapshot(
+            List<GridPlacementSaveData> backpackSnapshot,
+            List<GridPlacementSaveData> secureSnapshot)
+        {
+            BackpackGrid.ImportPlacements(backpackSnapshot, null, _config);
+            SecureGrid.ImportPlacements(secureSnapshot, null, _config);
+            SyncLegacyMirrors();
         }
 
         public bool TryMoveInGrid(bool inSecureContainer, string instanceId, int targetX, int targetY, bool targetRotated)
@@ -812,6 +1087,28 @@ namespace ZSE.Core.Simulation
             }
 
             return CurrentRaid.TryDropInstance(instanceId, fromSecureContainer, out dropped);
+        }
+
+        public WeaponEquipSwapResult TryEquipRaidWeapon(
+            string instanceId,
+            bool fromSecureContainer,
+            out GridItemPlacement overflowDroppedPreviousWeapon,
+            int? currentTotalAmmoForPreviousFirearm = null,
+            bool allowOverflowPreviousWeaponDrop = false)
+        {
+            overflowDroppedPreviousWeapon = null;
+            if (Phase != GameLoopPhase.InRaid || CurrentRaid == null)
+            {
+                return new WeaponEquipSwapResult(false, ActiveWeaponSlot.Unarmed, string.Empty, string.Empty, string.Empty, string.Empty, WeaponAttachmentFlags.None, WeaponAttachmentFlags.None, false, "Nur im laufenden Raid ausrüstbar.");
+            }
+
+            return CurrentRaid.TryEquipWeaponFromGrid(
+                instanceId,
+                fromSecureContainer,
+                WeaponCatalog,
+                out overflowDroppedPreviousWeapon,
+                currentTotalAmmoForPreviousFirearm,
+                allowOverflowPreviousWeaponDrop);
         }
 
         public bool CompleteExtraction(bool isInfected, double raidDurationSeconds, int kills)

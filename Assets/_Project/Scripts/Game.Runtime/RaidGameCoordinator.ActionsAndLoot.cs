@@ -57,6 +57,85 @@ namespace ZSE.Game.Runtime
             return true;
         }
 
+        public bool TryLootNearestContainerForClientOnHost(
+            ulong clientId,
+            Vector3 worldPosition,
+            out string itemId,
+            out int quantity,
+            out bool preferSecure)
+        {
+            itemId = string.Empty;
+            quantity = 0;
+            preferSecure = false;
+            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return false;
+            }
+
+            LootContainerInteractable nearest = FindNearestAvailableLoot(worldPosition);
+            if (nearest == null)
+            {
+                return false;
+            }
+
+            itemId = nearest.ItemId;
+            quantity = nearest.Quantity;
+            preferSecure = nearest.PreferSecureContainer;
+            if (!nearest.TryConsumeForRemoteClient(this))
+            {
+                return false;
+            }
+
+            if (_participantSystem != null && _participantSystem.TryGetParticipant(clientId, out CoopRaidParticipantState p) && p.Loadout != null)
+            {
+                p.Loadout.TryAddFoundLoot(itemId, quantity, preferSecure);
+            }
+
+            return true;
+        }
+
+        public void ApplyClientGrantedLootPickup(string itemId, int quantity, bool preferSecure)
+        {
+            if (IsAuthority || _session == null || _session.CurrentRaid == null || string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
+            {
+                return;
+            }
+
+            if (_session.TryAddRaidLoot(itemId, quantity, preferSecure))
+            {
+                string itemName = _session.Config.GetDisplayName(itemId);
+                string dest = preferSecure ? " (Secure)" : string.Empty;
+                _proceduralAudio?.PlayLootPickup();
+                ShowToast(string.Format(CultureInfo.InvariantCulture, "Aufgehoben: {0} x{1}{2}", itemName, quantity, dest), 2.5f);
+                RefreshInventoryOverlay();
+            }
+        }
+
+        public void ApplyClientWeaponLoadoutSwapOnHost(
+            ulong clientId,
+            string meleeWeaponId,
+            string firearmWeaponId,
+            string ammoItemId,
+            WeaponAttachmentFlags attachments,
+            int totalAmmo,
+            byte activeSlotIndex)
+        {
+            if (!IsAuthority || _participantSystem == null || !_participantSystem.TryGetParticipant(clientId, out CoopRaidParticipantState p))
+            {
+                return;
+            }
+
+            WeaponCatalogConfig wCfg = _weaponCatalog ?? WeaponCatalogConfig.Default();
+            WeaponStatsSnapshot gunStats = wCfg.BuildWeaponStatsSnapshot(firearmWeaponId, attachments);
+            int magCap = Math.Max(1, gunStats.MagazineCapacity);
+            int inMag = Math.Min(totalAmmo, magCap);
+            int reserve = Math.Max(0, totalAmmo - inMag);
+            byte normalizedSlot = activeSlotIndex == 1 ? (byte)1 : (byte)0;
+
+            _participantSystem.UpdateWeaponState(clientId, normalizedSlot, meleeWeaponId, firearmWeaponId, attachments);
+            _participantSystem.UpdateAmmoAndSurvival(clientId, inMag, reserve, p.LegStamina, p.ArmStamina);
+        }
+
         private void RefreshClientHudFromNetworkState()
         {
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
@@ -254,9 +333,26 @@ namespace ZSE.Game.Runtime
             bool fromSecureContainer = false,
             bool completeImmediately = false)
         {
-            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid || _survival == null)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _survival == null)
             {
                 return new ItemUseResult(false, false, itemId, "Nur im laufenden Raid nutzbar.");
+            }
+
+            if (!IsAuthority)
+            {
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                {
+                    _cachedNetAuth.RequestClientUseItemServerRpc(itemId);
+                    _session.TryConsumeRaidInstance(instanceId, fromSecureContainer, 1);
+                    string usedName = _session.Config.GetDisplayName(itemId);
+                    string fb = $"{usedName} angewendet.";
+                    ShowToast(fb, 2.2f);
+                    _inventoryOverlay?.SetFeedback(fb);
+                    RefreshInventoryOverlay();
+                    return new ItemUseResult(true, false, itemId, fb);
+                }
+                return new ItemUseResult(false, false, itemId, "Keine Verbindung zum Host.");
             }
 
             PlayerCombatState combat = _combatBridge != null ? _combatBridge.CombatState : null;
@@ -272,9 +368,97 @@ namespace ZSE.Game.Runtime
             return result;
         }
 
+        public WeaponEquipSwapResult RequestEquipRaidWeapon(
+            string instanceId,
+            bool fromSecureContainer,
+            bool allowOverflowDrop = true)
+        {
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null)
+            {
+                return new WeaponEquipSwapResult(false, ActiveWeaponSlot.Unarmed, string.Empty, string.Empty, string.Empty, string.Empty, WeaponAttachmentFlags.None, WeaponAttachmentFlags.None, false, "Nur im laufenden Raid ausrüstbar.");
+            }
+
+            int? prevTotalAmmo = _combatBridge != null && _combatBridge.CombatState != null && _session.CurrentRaid.HasFirearm
+                ? (int?)_combatBridge.CombatState.TotalAmmo
+                : null;
+
+            WeaponEquipSwapResult swapRes = _session.TryEquipRaidWeapon(
+                instanceId,
+                fromSecureContainer,
+                out GridItemPlacement overflowDrop,
+                currentTotalAmmoForPreviousFirearm: prevTotalAmmo,
+                allowOverflowPreviousWeaponDrop: allowOverflowDrop);
+
+            if (!swapRes.Succeeded)
+            {
+                if (!string.IsNullOrEmpty(swapRes.FeedbackDe))
+                {
+                    ShowToast(swapRes.FeedbackDe, 2.2f);
+                    _inventoryOverlay?.SetFeedback(swapRes.FeedbackDe);
+                }
+
+                RefreshInventoryOverlay();
+                return swapRes;
+            }
+
+            // If previous weapon didn't fit in full backpack, drop it as a pickable World-Drop right in front of player (BUG-046)!
+            if (overflowDrop != null)
+            {
+                DispatchWorldDropForPlayer(overflowDrop.ItemId, overflowDrop.Quantity);
+            }
+
+            if (_combatBridge != null)
+            {
+                _combatBridge.SwapActiveWeaponInRaid(_session.CurrentRaid, swapRes.SwappedSlot, switchToSwappedSlot: true);
+            }
+
+            SyncTacticalLightToAtmosphere();
+
+            if (IsAuthority && _survival != null)
+            {
+                SurvivalTickResult r = _survival.Tick(0.0, _session, _combatBridge != null ? _combatBridge.CombatState : null, _infection);
+                _playerController?.SetMoveSpeedMultiplier(r.MoveSpeedMultiplier);
+            }
+            else if (!IsAuthority)
+            {
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                {
+                    int newTotalAmmo = _combatBridge != null && _combatBridge.CombatState != null ? _combatBridge.CombatState.TotalAmmo : 0;
+                    byte slotIdx = swapRes.SwappedSlot == ActiveWeaponSlot.Firearm ? (byte)1 : (byte)0;
+                    _cachedNetAuth.RequestClientSwapWeaponServerRpc(
+                        _session.CurrentRaid.MeleeWeaponId,
+                        _session.CurrentRaid.FirearmWeaponId,
+                        _session.CurrentRaid.AmmoItemId,
+                        (ushort)_session.CurrentRaid.FirearmAttachments,
+                        newTotalAmmo,
+                        slotIdx);
+                }
+            }
+
+            _proceduralAudio?.PlayLootPickup();
+            if (!string.IsNullOrEmpty(swapRes.FeedbackDe))
+            {
+                ShowToast(swapRes.FeedbackDe, 2.6f);
+                _inventoryOverlay?.SetFeedback(swapRes.FeedbackDe);
+            }
+
+            if (IsAuthority)
+            {
+                RefreshRaidHud();
+            }
+            else if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+            {
+                RefreshClientRaidHudFromNetwork(_cachedNetAuth);
+            }
+
+            RefreshInventoryOverlay();
+            return swapRes;
+        }
+
         public bool RequestRotateRaidItem(bool inSecureContainer, string instanceId)
         {
-            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid)
             {
                 return false;
             }
@@ -287,7 +471,7 @@ namespace ZSE.Game.Runtime
 
         public bool RequestMoveRaidItem(bool inSecureContainer, string instanceId, int targetX, int targetY, bool targetRotated)
         {
-            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid)
             {
                 return false;
             }
@@ -313,7 +497,7 @@ namespace ZSE.Game.Runtime
             int? targetY = null,
             bool? targetRotated = null)
         {
-            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid)
             {
                 return false;
             }
@@ -323,14 +507,17 @@ namespace ZSE.Game.Runtime
             _inventoryOverlay?.SetFeedback(moved
                 ? $"In {destName} verschoben."
                 : $"Kein freier Platz im {destName}.");
-            RefreshRaidHud();
+            if (IsAuthority)
+            {
+                RefreshRaidHud();
+            }
             RefreshInventoryOverlay();
             return moved;
         }
 
         public bool RequestDropRaidItem(string instanceId, bool fromSecureContainer)
         {
-            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid)
             {
                 return false;
             }
@@ -348,18 +535,292 @@ namespace ZSE.Game.Runtime
                 _combatBridge.SyncReserveAmmoFromLoadout(_session.CurrentRaid, activeAmmoId);
             }
 
-            if (_survival != null)
+            // BUG-046: Spawn grounded, pickable World-Drop (3D weapon prefab or tactical yellow pouch) instead of deleting!
+            DispatchWorldDropForPlayer(dropped.ItemId, dropped.Quantity);
+
+            if (IsAuthority && _survival != null)
             {
                 SurvivalTickResult r = _survival.Tick(0.0, _session, _combatBridge != null ? _combatBridge.CombatState : null, _infection);
                 _playerController?.SetMoveSpeedMultiplier(r.MoveSpeedMultiplier);
             }
 
-            string msg = string.Format(CultureInfo.InvariantCulture, "Abgelegt: {0} x{1}", name, dropped.Quantity);
-            ShowToast(msg, 2.2f);
+            string msg = string.Format(CultureInfo.InvariantCulture, "Abgelegt: {0} x{1} ([E] zum Aufheben)", name, dropped.Quantity);
+            ShowToast(msg, 2.4f);
             _inventoryOverlay?.SetFeedback(msg);
-            RefreshRaidHud();
+            if (IsAuthority)
+            {
+                RefreshRaidHud();
+            }
             RefreshInventoryOverlay();
             return true;
+        }
+
+        private void DispatchWorldDropForPlayer(string itemId, int quantity)
+        {
+            Vector3 dropperPos = _playerController != null ? _playerController.transform.position : _raidSpawnPosition;
+            Vector3 dropperForward = _playerController != null ? _playerController.transform.forward : Vector3.forward;
+
+            if (IsAuthority)
+            {
+                SpawnWorldDropItemOnHost(itemId, quantity, dropperPos, dropperForward);
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                {
+                    _cachedNetAuth.PushEnemyAndLootSnapshot();
+                }
+            }
+            else
+            {
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                {
+                    _cachedNetAuth.RequestClientDropWorldItemServerRpc(itemId, quantity, dropperPos, dropperForward);
+                }
+            }
+        }
+
+        public LootContainerInteractable SpawnWorldDropItemOnHost(
+            string itemId,
+            int quantity,
+            Vector3 dropperPos,
+            Vector3 dropperForward)
+        {
+            if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
+            {
+                return null;
+            }
+
+            Vector3 flatFwd = new Vector3(dropperForward.x, 0f, dropperForward.z);
+            if (flatFwd.sqrMagnitude < 0.001f) flatFwd = Vector3.forward;
+            flatFwd.Normalize();
+
+            // Deterministic gentle radial spread for multi-drops (~0.85m forward + lateral fan)
+            int seq = _worldDropSequence++;
+            float[] angleOffsets = { 0f, -26f, 26f, -48f, 48f };
+            float spreadAngle = angleOffsets[seq % angleOffsets.Length];
+            float forwardDist = 0.85f + ((seq / angleOffsets.Length) % 2) * 0.22f;
+            Vector3 offsetDir = Quaternion.Euler(0f, spreadAngle, 0f) * flatFwd;
+            Vector3 candidate = dropperPos + (offsetDir * forwardDist);
+
+            float groundY = ResolveWorldDropGroundHeight(candidate, dropperPos.y);
+            Vector3 groundedPos = new Vector3(candidate.x, groundY, candidate.z);
+            float yaw = Mathf.Repeat(Mathf.Atan2(flatFwd.x, flatFwd.z) * Mathf.Rad2Deg + spreadAngle + 18f, 360f);
+
+            int dropId = _nextDynamicDropId++;
+            return CreateWorldDropGameObject(dropId, itemId.Trim(), quantity, groundedPos, yaw);
+        }
+
+        public LootContainerInteractable SpawnClientReplicatedWorldDrop(
+            int dropId,
+            string itemId,
+            int quantity,
+            Vector3 worldPos,
+            float yawDegrees)
+        {
+            if (dropId <= 0 || string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
+            {
+                return null;
+            }
+
+            return CreateWorldDropGameObject(dropId, itemId.Trim(), quantity, worldPos, yawDegrees);
+        }
+
+        private LootContainerInteractable CreateWorldDropGameObject(
+            int dropId,
+            string itemId,
+            int quantity,
+            Vector3 groundedPos,
+            float yawDegrees)
+        {
+            ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            string displayName = cfg.GetDisplayName(itemId);
+            string label = quantity > 1
+                ? string.Format(CultureInfo.InvariantCulture, "{0} (x{1})", displayName, quantity)
+                : displayName;
+
+            var dropRoot = new GameObject($"WorldDrop_{dropId}_{itemId}");
+            dropRoot.transform.SetPositionAndRotation(groundedPos, Quaternion.Euler(0f, yawDegrees, 0f));
+
+            bool isWeapon = cfg.TryGetItem(itemId, out ItemDefinition def) &&
+                            (def.Category == ItemCategory.MeleeWeapon || def.Category == ItemCategory.Firearm);
+            Renderer pouchHighlightRenderer = null;
+            bool spawnedWeaponMesh = false;
+
+            if (isWeapon)
+            {
+                string resPath = PlayerCombatBridge.GetWorldWeaponResourcePath(itemId);
+                GameObject weaponPrefab = !string.IsNullOrEmpty(resPath) ? Resources.Load<GameObject>(resPath) : null;
+                if (weaponPrefab != null)
+                {
+                    GameObject visual = Instantiate(weaponPrefab, dropRoot.transform, false);
+                    visual.name = $"WorldDropWeapon_{itemId}";
+                    StripDropVisualCollidersAndLights(visual);
+
+                    bool isMelee = def.Category == ItemCategory.MeleeWeapon;
+                    visual.transform.localPosition = Vector3.zero;
+                    visual.transform.localRotation = isMelee
+                        ? Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(0f, 0f, 90f)
+                        : Quaternion.Euler(0f, 0f, 90f);
+                    visual.transform.localScale = Vector3.one;
+
+                    // Seat lowest mesh vertex cleanly flush on the ground (+1.5cm)
+                    if (TryComputeCombinedRendererBounds(visual, out Bounds wb))
+                    {
+                        float liftY = (groundedPos.y + 0.015f) - wb.min.y;
+                        visual.transform.position += new Vector3(0f, liftY, 0f);
+                    }
+
+                    spawnedWeaponMesh = true;
+                }
+            }
+
+            if (!spawnedWeaponMesh)
+            {
+                EnsureWorldDropPouchMaterials();
+
+                // Compact ZSE quarantine-amber tactical drop pouch (analogous to Raider drop, cleanly grounded)
+                GameObject body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                body.name = "DropPouchBody";
+                body.transform.SetParent(dropRoot.transform, false);
+                body.transform.localPosition = new Vector3(0f, 0.095f, 0f);
+                body.transform.localScale = new Vector3(0.34f, 0.19f, 0.24f);
+                StripDropVisualCollidersAndLights(body);
+                pouchHighlightRenderer = body.GetComponent<Renderer>();
+                if (pouchHighlightRenderer != null && _worldDropPouchBodyMaterial != null)
+                {
+                    pouchHighlightRenderer.sharedMaterial = _worldDropPouchBodyMaterial;
+                }
+
+                GameObject strap = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                strap.name = "DropPouchStrap";
+                strap.transform.SetParent(dropRoot.transform, false);
+                strap.transform.localPosition = new Vector3(0f, 0.105f, 0f);
+                strap.transform.localScale = new Vector3(0.355f, 0.055f, 0.08f);
+                StripDropVisualCollidersAndLights(strap);
+                Renderer strapR = strap.GetComponent<Renderer>();
+                if (strapR != null && _worldDropPouchTrimMaterial != null)
+                {
+                    strapR.sharedMaterial = _worldDropPouchTrimMaterial;
+                }
+            }
+
+            LootContainerInteractable interactable = dropRoot.AddComponent<LootContainerInteractable>();
+            interactable.ConfigureRuntimeDrop(
+                label,
+                itemId,
+                quantity,
+                preferSecure: false,
+                highlightRenderer: pouchHighlightRenderer,
+                destroyOnLoot: true,
+                dynamicDropId: dropId);
+            RegisterDynamicLootContainer(interactable);
+            return interactable;
+        }
+
+        private float ResolveWorldDropGroundHeight(Vector3 candidate, float fallbackY)
+        {
+            Terrain terrain = Terrain.activeTerrain;
+            bool hasTerrain = false;
+            float terrainY = fallbackY;
+            if (terrain != null && terrain.terrainData != null)
+            {
+                Vector3 tPos = terrain.transform.position;
+                Vector3 tSize = terrain.terrainData.size;
+                if (candidate.x >= tPos.x && candidate.x <= tPos.x + tSize.x &&
+                    candidate.z >= tPos.z && candidate.z <= tPos.z + tSize.z)
+                {
+                    terrainY = terrain.SampleHeight(candidate) + tPos.y;
+                    hasTerrain = true;
+                }
+            }
+
+            RaycastHit[] hits = new RaycastHit[12];
+            Vector3 origin = new Vector3(candidate.x, Math.Max(fallbackY, terrainY) + 1.8f, candidate.z);
+            int count = Physics.RaycastNonAlloc(origin, Vector3.down, hits, 8.0f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            Transform playerRoot = _playerController != null ? _playerController.transform : null;
+            float bestY = float.MinValue;
+            bool foundHit = false;
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = hits[i].collider;
+                if (col == null) continue;
+                if (playerRoot != null && (col.transform == playerRoot || col.transform.IsChildOf(playerRoot))) continue;
+                float hy = hits[i].point.y;
+                if (hasTerrain && hy < terrainY - 0.35f) continue;
+                if (hy > fallbackY + 1.4f) continue;
+                if (hy > bestY)
+                {
+                    bestY = hy;
+                    foundHit = true;
+                }
+            }
+
+            if (foundHit) return bestY;
+            return hasTerrain ? terrainY : fallbackY;
+        }
+
+        private void EnsureWorldDropPouchMaterials()
+        {
+            if (_worldDropPouchBodyMaterial == null)
+            {
+                Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+                if (urpLit != null)
+                {
+                    _worldDropPouchBodyMaterial = new Material(urpLit);
+                    _worldDropPouchBodyMaterial.SetColor("_BaseColor", ZseArtPalette.QuarantineAmber);
+                    _worldDropPouchBodyMaterial.SetFloat("_Smoothness", 0.25f);
+                }
+            }
+
+            if (_worldDropPouchTrimMaterial == null)
+            {
+                Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+                if (urpLit != null)
+                {
+                    _worldDropPouchTrimMaterial = new Material(urpLit);
+                    _worldDropPouchTrimMaterial.SetColor("_BaseColor", new Color(0.16f, 0.18f, 0.20f, 1f));
+                    _worldDropPouchTrimMaterial.SetFloat("_Smoothness", 0.30f);
+                }
+            }
+        }
+
+        private static void StripDropVisualCollidersAndLights(GameObject root)
+        {
+            if (root == null) return;
+            Collider[] cols = root.GetComponentsInChildren<Collider>(includeInactive: true);
+            for (int i = 0; i < cols.Length; i++)
+            {
+                if (cols[i] != null) Destroy(cols[i]);
+            }
+
+            Light[] lights = root.GetComponentsInChildren<Light>(includeInactive: true);
+            for (int i = 0; i < lights.Length; i++)
+            {
+                if (lights[i] != null) Destroy(lights[i]);
+            }
+        }
+
+        private static bool TryComputeCombinedRendererBounds(GameObject root, out Bounds combined)
+        {
+            combined = default;
+            if (root == null) return false;
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(includeInactive: false);
+            bool any = false;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null || !renderers[i].enabled) continue;
+                if (!any)
+                {
+                    combined = renderers[i].bounds;
+                    any = true;
+                }
+                else
+                {
+                    combined.Encapsulate(renderers[i].bounds);
+                }
+            }
+
+            return any;
         }
 
         public RaidTimerUpdateResult TickExtractionAndRaidTimer(double deltaSeconds)
@@ -1313,12 +1774,38 @@ namespace ZSE.Game.Runtime
             }
 
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth != null && !_cachedNetAuth.ClientHasAppliedSquadSpawn)
+            {
+                return;
+            }
+
             if (_cachedNetAuth != null && _cachedNetAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap) &&
                 !((PlayerLifeState)snap.LifeState).CanMoveAndAct())
             {
                 if (_isHoldingRevive)
                 {
                     StopLocalReviveHold();
+                }
+
+                return;
+            }
+
+            if (kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame)
+            {
+                ToggleInventoryOverlay();
+                return;
+            }
+
+            bool invOpen = _inventoryOverlay != null && _inventoryOverlay.IsOpen;
+            if (invOpen)
+            {
+                if (kb.escapeKey.wasPressedThisFrame)
+                {
+                    SetInventoryOverlayOpen(false);
+                }
+                else if (kb.rKey.wasPressedThisFrame)
+                {
+                    _inventoryOverlay.TriggerRotateSelected();
                 }
 
                 return;

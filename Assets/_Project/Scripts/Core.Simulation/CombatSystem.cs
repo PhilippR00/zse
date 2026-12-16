@@ -373,6 +373,85 @@ namespace ZSE.Core.Simulation
             }
         }
 
+        /// <summary>
+        /// Live in-raid weapon swap (BUG-045): switches Melee or Firearm weapon stats, ammo caliber/mag/reserve,
+        /// and active slot WITHOUT resetting HP, split stamina, timers, or progression modifiers.
+        /// </summary>
+        public void SwapActiveWeaponInRaid(
+            ActiveRaidLoadout loadout,
+            ActiveWeaponSlot swappedSlot,
+            WeaponCatalogConfig weaponCatalog = null,
+            bool switchToSwappedSlot = true)
+        {
+            if (loadout == null)
+            {
+                return;
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+            CancelReload();
+            AttackCooldownRemaining = 0f;
+
+            if (swappedSlot == ActiveWeaponSlot.Melee)
+            {
+                HasMeleeWeapon = loadout.HasMeleeWeapon;
+                if (HasMeleeWeapon && catalog.TryGetWeapon(loadout.MeleeWeaponId, out WeaponDefinition meleeDef))
+                {
+                    _meleeStats = catalog.BuildWeaponStatsSnapshot(meleeDef.WeaponId);
+                    _meleeDisplayName = meleeDef.DisplayName;
+                }
+                else
+                {
+                    _meleeStats = WeaponStatsSnapshot.FromCombatConfig(Config, ActiveWeaponSlot.Melee);
+                    _meleeDisplayName = Config.MeleeDisplayName;
+                }
+
+                if (switchToSwappedSlot)
+                {
+                    ActiveSlot = HasMeleeWeapon ? ActiveWeaponSlot.Melee : ActiveWeaponSlot.Unarmed;
+                }
+
+                return;
+            }
+
+            if (swappedSlot == ActiveWeaponSlot.Firearm)
+            {
+                HasFirearm = loadout.HasFirearm;
+                string newAmmoId = !string.IsNullOrWhiteSpace(loadout.AmmoItemId) ? loadout.AmmoItemId : "ammo_9mm";
+                if (HasFirearm && catalog.TryGetWeapon(loadout.FirearmWeaponId, out WeaponDefinition firearmDef))
+                {
+                    _firearmStats = catalog.BuildWeaponStatsSnapshot(firearmDef.WeaponId, loadout.FirearmAttachments);
+                    _firearmDisplayName = firearmDef.DisplayName;
+                    if (!string.IsNullOrWhiteSpace(firearmDef.AmmoItemId))
+                    {
+                        newAmmoId = firearmDef.AmmoItemId;
+                    }
+                }
+                else
+                {
+                    _firearmStats = WeaponStatsSnapshot.FromCombatConfig(Config, ActiveWeaponSlot.Firearm, loadout.FirearmAttachments);
+                    _firearmDisplayName = Config.FirearmDisplayName;
+                }
+
+                int totalAmmoForCaliber = HasFirearm ? Math.Max(0, loadout.GetTotalCount(newAmmoId)) : 0;
+                if (HasFirearm)
+                {
+                    AmmoInMagazine = Math.Min(Math.Max(1, _firearmStats.MagazineCapacity), totalAmmoForCaliber);
+                    AmmoInReserve = totalAmmoForCaliber - AmmoInMagazine;
+                }
+                else
+                {
+                    AmmoInMagazine = 0;
+                    AmmoInReserve = 0;
+                }
+
+                if (switchToSwappedSlot && HasFirearm)
+                {
+                    ActiveSlot = ActiveWeaponSlot.Firearm;
+                }
+            }
+        }
+
         public WeaponStatsSnapshot GetWeaponStatsSnapshot(ActiveWeaponSlot slot)
         {
             WeaponStatsSnapshot baseStats = slot == ActiveWeaponSlot.Firearm ? _firearmStats : _meleeStats;

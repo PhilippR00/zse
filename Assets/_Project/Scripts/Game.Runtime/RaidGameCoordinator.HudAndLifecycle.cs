@@ -202,6 +202,7 @@ namespace ZSE.Game.Runtime
         private void HandleTargetKilled() => RecordKill();
         private void HandleInventoryCloseRequested() => SetInventoryOverlayOpen(false);
         private void HandleInventoryUseItemRequested(string itemId, string instanceId, bool fromSecure) => RequestUseRaidItem(itemId, instanceId, fromSecure);
+        private void HandleInventoryEquipWeaponRequested(string instanceId, bool fromSecure) => RequestEquipRaidWeapon(instanceId, fromSecure);
         private void HandleInventoryRotateItemRequested(bool inSecure, string instanceId) => RequestRotateRaidItem(inSecure, instanceId);
         private void HandleInventoryMoveItemRequested(bool inSecure, string instanceId, int x, int y, bool rot) => RequestMoveRaidItem(inSecure, instanceId, x, y, rot);
         private void HandleInventoryTransferItemRequested(string instanceId, bool fromSecure, int? x, int? y, bool? rot) => RequestTransferRaidItem(instanceId, fromSecure, x, y, rot);
@@ -503,7 +504,9 @@ namespace ZSE.Game.Runtime
                         if (near != _lastPromptContainer)
                         {
                             _lastPromptContainer = near;
-                            _cachedContainerPrompt = $"[E] Durchsuchen: {near.ContainerLabel}";
+                            _cachedContainerPrompt = near.DestroyOnLoot
+                                ? $"[E] Aufheben: {near.ContainerLabel}"
+                                : $"[E] Durchsuchen: {near.ContainerLabel}";
                         }
 
                         prompt = _cachedContainerPrompt;
@@ -694,6 +697,19 @@ namespace ZSE.Game.Runtime
             netAuth.GatherSquadPosesNonAlloc(_hudSquadPosesBuffer);
             _raidHud.SetSquadStatusList(_hudSquadPosesBuffer, LocalClientId);
             ApplySpectatorHudState(isHost: false, system: _clientSpectatorMirror);
+
+            string clientPrompt = _toastMessage;
+            if (string.IsNullOrEmpty(clientPrompt) && !_spectatorState.IsSpectating && _playerController != null)
+            {
+                LootContainerInteractable nearDrop = FindNearestAvailableLoot(_playerController.transform.position);
+                if (nearDrop != null)
+                {
+                    clientPrompt = nearDrop.DestroyOnLoot
+                        ? $"[E] Aufheben: {nearDrop.ContainerLabel}"
+                        : $"[E] Durchsuchen: {nearDrop.ContainerLabel}";
+                }
+            }
+            _raidHud.SetInteractionPrompt(clientPrompt);
             _raidHud.EndBatchUpdate();
         }
 

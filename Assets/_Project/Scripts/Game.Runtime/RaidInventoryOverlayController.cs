@@ -16,6 +16,7 @@ namespace ZSE.Game.Runtime
     public sealed class RaidInventoryOverlayController : MonoBehaviour
     {
         private const int CellPixelSize = 58;
+        private const float DragStartThresholdPixels = 5.0f;
 
         [Header("Item Icons (optional graceful fallbacks if unset)")]
         [SerializeField] private Texture2D _iconCrowbar;
@@ -42,12 +43,29 @@ namespace ZSE.Game.Runtime
         private Label _backpackCellsLabel;
         private VisualElement _backpackGridFrame;
         private VisualElement _backpackCellsLayer;
+        private VisualElement _backpackDropPreview;
         private VisualElement _backpackItemsLayer;
 
         private Label _secureCellsLabel;
         private VisualElement _secureGridFrame;
         private VisualElement _secureCellsLayer;
+        private VisualElement _secureDropPreview;
         private VisualElement _secureItemsLayer;
+
+        private VisualElement _equipMeleeSlot;
+        private VisualElement _equipMeleeIcon;
+        private Label _equipMeleeName;
+        private Label _equipMeleeHint;
+        private VisualElement _equipFirearmSlot;
+        private VisualElement _equipFirearmIcon;
+        private Label _equipFirearmName;
+        private Label _equipFirearmMeta;
+
+        private VisualElement _dragGhost;
+        private VisualElement _dragGhostIcon;
+        private Label _dragGhostName;
+        private Label _dragGhostQty;
+        private Label _dragGhostRot;
 
         private Label _statHp;
         private Label _statHunger;
@@ -85,13 +103,49 @@ namespace ZSE.Game.Runtime
         private int _builtSecW;
         private int _builtSecH;
 
+        // BUG-044: Tarkov-style Drag & Drop state (zero static mutable fields)
+        private enum DragTargetKind
+        {
+            None = 0,
+            BackpackGrid = 1,
+            SecureGrid = 2,
+            EquipMeleeSlot = 3,
+            EquipFirearmSlot = 4
+        }
+
+        private bool _dragPending;
+        private bool _dragActive;
+        private int _dragPointerId = -1;
+        private Vector2 _dragStartPanelPos;
+        private Vector2 _dragLastPanelPos;
+        private string _dragInstanceId = string.Empty;
+        private string _dragItemId = string.Empty;
+        private int _dragQuantity;
+        private bool _dragSourceInSecure;
+        private int _dragBaseW = 1;
+        private int _dragBaseH = 1;
+        private bool _dragRotated;
+        private int _dragGrabCellX;
+        private int _dragGrabCellY;
+        private VisualElement _dragSourceTile;
+        private DragTargetKind _dragHoverTarget = DragTargetKind.None;
+        private int _dragHoverTargetX;
+        private int _dragHoverTargetY;
+        private bool _dragHoverIsMerge;
+        private bool _dragHoverValid;
+        private bool _suppressNextTileClick;
+
         public VisualElement Root { get; private set; }
         public bool IsOpen => _isOpen;
         public string SelectedInstanceId => _selectedInstanceId;
         public bool SelectedInSecureContainer => _selectedInSecure;
+        public bool IsDragging => _dragActive;
+        public bool DragIsRotated => _dragRotated;
+        public bool DragPreviewIsValid => _dragActive && _dragHoverTarget != DragTargetKind.None && _dragHoverValid;
 
         public event Action CloseRequested;
         public event Action<string, string, bool> UseItemRequested;
+        public event Action<string, bool> EquipWeaponRequested;
         public event Action<bool, string> RotateItemRequested;
         public event Action<bool, string, int, int, bool> MoveItemRequested;
         public event Action<string, bool, int?, int?, bool?> TransferItemRequested;
@@ -158,6 +212,7 @@ namespace ZSE.Game.Runtime
             _isOpen = open;
             if (!open)
             {
+                CancelActiveDrag();
                 _feedbackMessage = string.Empty;
             }
 
@@ -179,7 +234,19 @@ namespace ZSE.Game.Runtime
 
         public void TriggerRotateSelected()
         {
-            if (!_isOpen || string.IsNullOrEmpty(_selectedInstanceId))
+            if (!_isOpen)
+            {
+                return;
+            }
+
+            // BUG-044: Pressing [R] during an active drag rotates the Drag Ghost & target-cell preview LIVE!
+            if (_dragActive)
+            {
+                ToggleLiveDragRotation();
+                return;
+            }
+
+            if (string.IsNullOrEmpty(_selectedInstanceId))
             {
                 return;
             }
@@ -251,12 +318,29 @@ namespace ZSE.Game.Runtime
             _backpackCellsLabel = Root.Q<Label>("inv-backpack-cells");
             _backpackGridFrame = Root.Q("inv-backpack-grid-frame");
             _backpackCellsLayer = Root.Q("inv-backpack-cells-layer");
+            _backpackDropPreview = Root.Q("inv-backpack-drop-preview");
             _backpackItemsLayer = Root.Q("inv-backpack-items-layer");
 
             _secureCellsLabel = Root.Q<Label>("inv-secure-cells");
             _secureGridFrame = Root.Q("inv-secure-grid-frame");
             _secureCellsLayer = Root.Q("inv-secure-cells-layer");
+            _secureDropPreview = Root.Q("inv-secure-drop-preview");
             _secureItemsLayer = Root.Q("inv-secure-items-layer");
+
+            _equipMeleeSlot = Root.Q("inv-equip-slot-melee");
+            _equipMeleeIcon = Root.Q("inv-equip-melee-icon");
+            _equipMeleeName = Root.Q<Label>("inv-equip-melee-name");
+            _equipMeleeHint = Root.Q<Label>("inv-equip-melee-hint");
+            _equipFirearmSlot = Root.Q("inv-equip-slot-firearm");
+            _equipFirearmIcon = Root.Q("inv-equip-firearm-icon");
+            _equipFirearmName = Root.Q<Label>("inv-equip-firearm-name");
+            _equipFirearmMeta = Root.Q<Label>("inv-equip-firearm-meta");
+
+            _dragGhost = Root.Q("inv-drag-ghost");
+            _dragGhostIcon = Root.Q("inv-drag-ghost-icon");
+            _dragGhostName = Root.Q<Label>("inv-drag-ghost-name");
+            _dragGhostQty = Root.Q<Label>("inv-drag-ghost-qty");
+            _dragGhostRot = Root.Q<Label>("inv-drag-ghost-rot");
 
             _statHp = Root.Q<Label>("inv-stat-hp");
             _statHunger = Root.Q<Label>("inv-stat-hunger");
@@ -291,15 +375,32 @@ namespace ZSE.Game.Runtime
             if (_btnRotate != null) _btnRotate.clicked += HandleRotateClicked;
             if (_btnTransfer != null) _btnTransfer.clicked += HandleTransferClicked;
             if (_btnDrop != null) _btnDrop.clicked += HandleDropClicked;
+
+            if (_backdrop != null)
+            {
+                _backdrop.RegisterCallback<PointerMoveEvent>(OnBackdropPointerMove);
+                _backdrop.RegisterCallback<PointerUpEvent>(OnBackdropPointerUp);
+                _backdrop.RegisterCallback<PointerCancelEvent>(OnBackdropPointerCancel);
+                _backdrop.RegisterCallback<KeyDownEvent>(OnBackdropKeyDown);
+            }
         }
 
         private void UnbindButtons()
         {
+            CancelActiveDrag();
             if (_closeButton != null) _closeButton.clicked -= HandleCloseClicked;
             if (_btnUse != null) _btnUse.clicked -= HandleUseClicked;
             if (_btnRotate != null) _btnRotate.clicked -= HandleRotateClicked;
             if (_btnTransfer != null) _btnTransfer.clicked -= HandleTransferClicked;
             if (_btnDrop != null) _btnDrop.clicked -= HandleDropClicked;
+
+            if (_backdrop != null)
+            {
+                _backdrop.UnregisterCallback<PointerMoveEvent>(OnBackdropPointerMove);
+                _backdrop.UnregisterCallback<PointerUpEvent>(OnBackdropPointerUp);
+                _backdrop.UnregisterCallback<PointerCancelEvent>(OnBackdropPointerCancel);
+                _backdrop.UnregisterCallback<KeyDownEvent>(OnBackdropKeyDown);
+            }
         }
 
         private void HandleCloseClicked() => CloseRequested?.Invoke();
@@ -307,10 +408,20 @@ namespace ZSE.Game.Runtime
         private void HandleUseClicked()
         {
             GridItemPlacement sel = GetSelectedPlacement();
-            if (sel != null)
+            if (sel == null)
             {
-                UseItemRequested?.Invoke(sel.ItemId, sel.InstanceId, _selectedInSecure);
+                return;
             }
+
+            ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            if (cfg.TryGetItem(sel.ItemId, out ItemDefinition def) &&
+                (def.Category == ItemCategory.MeleeWeapon || def.Category == ItemCategory.Firearm))
+            {
+                EquipWeaponRequested?.Invoke(sel.InstanceId, _selectedInSecure);
+                return;
+            }
+
+            UseItemRequested?.Invoke(sel.ItemId, sel.InstanceId, _selectedInSecure);
         }
 
         private void HandleRotateClicked()
@@ -403,10 +514,67 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            RenderEquipmentSlots(raid, cfg);
             RenderHeaderWeightAndUse(raid, cfg);
             RenderSurvivalStats();
             RenderInspector(cfg);
             RenderFeedback();
+        }
+
+        private void RenderEquipmentSlots(ActiveRaidLoadout raid, ItemsAndLoadoutsConfig cfg)
+        {
+            if (_equipMeleeName != null)
+            {
+                bool hasMelee = raid != null && raid.HasMeleeWeapon;
+                string meleeId = hasMelee ? raid.MeleeWeaponId : string.Empty;
+                _equipMeleeName.text = hasMelee ? cfg.GetDisplayName(meleeId) : "Keine Nahkampfwaffe";
+                if (_equipMeleeIcon != null)
+                {
+                    Texture2D tex = hasMelee ? ResolveIcon(meleeId, ItemCategory.MeleeWeapon) : null;
+                    _equipMeleeIcon.style.backgroundImage = tex != null ? new StyleBackground(tex) : StyleKeyword.None;
+                }
+                if (_equipMeleeHint != null)
+                {
+                    _equipMeleeHint.text = hasMelee ? "Ziehen zum Tauschen" : "Waffe hierher ziehen";
+                }
+            }
+
+            if (_equipFirearmName != null)
+            {
+                bool hasGun = raid != null && raid.HasFirearm;
+                string gunId = hasGun ? raid.FirearmWeaponId : string.Empty;
+                _equipFirearmName.text = hasGun ? cfg.GetDisplayName(gunId) : "Keine Schusswaffe";
+                if (_equipFirearmIcon != null)
+                {
+                    Texture2D tex = hasGun ? ResolveIcon(gunId, ItemCategory.Firearm) : null;
+                    _equipFirearmIcon.style.backgroundImage = tex != null ? new StyleBackground(tex) : StyleKeyword.None;
+                }
+                if (_equipFirearmMeta != null)
+                {
+                    if (!hasGun)
+                    {
+                        _equipFirearmMeta.text = "LEER";
+                    }
+                    else
+                    {
+                        string cal = WeaponUiFormatter.GetCaliberLabel(raid.AmmoItemId);
+                        int modCount = CountAttachmentFlags(raid.FirearmAttachments);
+                        _equipFirearmMeta.text = modCount > 0
+                            ? string.Format(CultureInfo.InvariantCulture, "{0} · {1} Mods", cal, modCount)
+                            : cal;
+                    }
+                }
+            }
+        }
+
+        private static int CountAttachmentFlags(WeaponAttachmentFlags flags)
+        {
+            int count = 0;
+            if ((flags & WeaponAttachmentFlags.Suppressor) != 0) count++;
+            if ((flags & WeaponAttachmentFlags.Optic) != 0) count++;
+            if ((flags & WeaponAttachmentFlags.ExtendedMagazine) != 0) count++;
+            if ((flags & WeaponAttachmentFlags.TacticalLight) != 0) count++;
+            return count;
         }
 
         private void EnsureGridCellsBuilt(InventoryGrid grid, bool isSecure)
@@ -484,9 +652,22 @@ namespace ZSE.Game.Runtime
 
                 string capturedId = p.InstanceId;
                 bool capturedSec = isSecure;
+                string capturedItemId = p.ItemId;
+                int capturedQty = p.Quantity;
+                int capturedBaseW = p.BaseWidth;
+                int capturedBaseH = p.BaseHeight;
+                bool capturedRot = p.IsRotated;
+                int capturedW = p.Width;
+                int capturedH = p.Height;
 
                 var tile = new Button(() =>
                 {
+                    if (_suppressNextTileClick)
+                    {
+                        _suppressNextTileClick = false;
+                        return;
+                    }
+
                     // If clicking a DIFFERENT stack of the same item while another is selected -> merge/move!
                     if (!string.IsNullOrEmpty(_selectedInstanceId) &&
                         !(string.Equals(_selectedInstanceId, capturedId, StringComparison.Ordinal) && _selectedInSecure == capturedSec))
@@ -503,6 +684,32 @@ namespace ZSE.Game.Runtime
 
                     SelectItem(capturedId, capturedSec);
                 });
+
+                // BUG-044: Register TrickleDown PointerDown so Button's Clickable doesn't swallow drag initiation!
+                tile.RegisterCallback<PointerDownEvent>(evt =>
+                {
+                    if (evt.button != 0)
+                    {
+                        return;
+                    }
+
+                    Vector2 localPos = evt.localPosition;
+                    int grabX = Mathf.Clamp(Mathf.FloorToInt(localPos.x / CellPixelSize), 0, Math.Max(0, capturedW - 1));
+                    int grabY = Mathf.Clamp(Mathf.FloorToInt(localPos.y / CellPixelSize), 0, Math.Max(0, capturedH - 1));
+                    BeginPendingDrag(
+                        evt.pointerId,
+                        evt.position,
+                        tile,
+                        capturedId,
+                        capturedItemId,
+                        capturedQty,
+                        capturedSec,
+                        capturedBaseW,
+                        capturedBaseH,
+                        capturedRot,
+                        grabX,
+                        grabY);
+                }, TrickleDown.TrickleDown);
 
                 tile.name = prefix + p.InstanceId;
                 tile.AddToClassList("inv-item-tile");
@@ -671,7 +878,7 @@ namespace ZSE.Game.Runtime
                 if (_inspectDescription != null) _inspectDescription.text = "Klicke auf einen Gegenstand im Rucksack oder Secure Container, um ihn zu benutzen, zu drehen [R], zu verschieben oder abzulegen.";
                 SetVisible(_inspectEffect, false);
 
-                if (_btnUse != null) { _btnUse.SetEnabled(false); _btnUse.text = "BENUTZEN"; }
+                if (_btnUse != null) { _btnUse.SetEnabled(false); _btnUse.text = "BENUTZEN"; _btnUse.RemoveFromClassList("inv-action-equip"); }
                 if (_btnRotate != null) _btnRotate.SetEnabled(false);
                 if (_btnTransfer != null) { _btnTransfer.SetEnabled(false); _btnTransfer.text = "→ SECURE"; }
                 if (_btnDrop != null) _btnDrop.SetEnabled(false);
@@ -733,11 +940,26 @@ namespace ZSE.Game.Runtime
 
             if (_btnUse != null)
             {
-                bool canUse = selectedDef.IsUsableInRaid && (_survival == null || !_survival.IsUsingItem);
-                _btnUse.SetEnabled(canUse);
-                _btnUse.text = selectedDef.IsUsableInRaid
-                    ? string.Format(CultureInfo.InvariantCulture, "BENUTZEN ({0:0.0}s)", selectedDef.UseDurationSeconds)
-                    : "NICHT BENUTZBAR";
+                _btnUse.RemoveFromClassList("inv-action-equip");
+                bool isWeapon = selectedDef.Category == ItemCategory.MeleeWeapon || selectedDef.Category == ItemCategory.Firearm;
+                if (isWeapon)
+                {
+                    ActiveRaidLoadout raid = _session != null ? _session.CurrentRaid : null;
+                    bool hasSlotWeapon = selectedDef.Category == ItemCategory.Firearm
+                        ? (raid != null && raid.HasFirearm)
+                        : (raid != null && raid.HasMeleeWeapon);
+                    _btnUse.SetEnabled(true);
+                    _btnUse.text = hasSlotWeapon ? "AUSRÜSTEN / TAUSCHEN" : "AUSRÜSTEN";
+                    _btnUse.AddToClassList("inv-action-equip");
+                }
+                else
+                {
+                    bool canUse = selectedDef.IsUsableInRaid && (_survival == null || !_survival.IsUsingItem);
+                    _btnUse.SetEnabled(canUse);
+                    _btnUse.text = selectedDef.IsUsableInRaid
+                        ? string.Format(CultureInfo.InvariantCulture, "BENUTZEN ({0:0.0}s)", selectedDef.UseDurationSeconds)
+                        : "NICHT BENUTZBAR";
+                }
             }
 
             if (_btnRotate != null)
@@ -796,6 +1018,438 @@ namespace ZSE.Game.Runtime
 
             InventoryGrid grid = _selectedInSecure ? _session.CurrentRaid.SecureGrid : _session.CurrentRaid.BackpackGrid;
             return grid.FindByInstanceId(_selectedInstanceId);
+        }
+
+        private int CurrentDragWidth => _dragRotated ? _dragBaseH : _dragBaseW;
+        private int CurrentDragHeight => _dragRotated ? _dragBaseW : _dragBaseH;
+
+        private void BeginPendingDrag(
+            int pointerId,
+            Vector2 panelPos,
+            VisualElement sourceTile,
+            string instanceId,
+            string itemId,
+            int quantity,
+            bool sourceInSecure,
+            int baseW,
+            int baseH,
+            bool rotated,
+            int grabCellX,
+            int grabCellY)
+        {
+            CancelActiveDrag();
+            _dragPending = true;
+            _dragActive = false;
+            _dragPointerId = pointerId;
+            _dragStartPanelPos = panelPos;
+            _dragLastPanelPos = panelPos;
+            _dragSourceTile = sourceTile;
+            _dragInstanceId = instanceId ?? string.Empty;
+            _dragItemId = itemId ?? string.Empty;
+            _dragQuantity = quantity;
+            _dragSourceInSecure = sourceInSecure;
+            _dragBaseW = Math.Max(1, baseW);
+            _dragBaseH = Math.Max(1, baseH);
+            _dragRotated = rotated;
+            _dragGrabCellX = grabCellX;
+            _dragGrabCellY = grabCellY;
+        }
+
+        private void OnBackdropPointerMove(PointerMoveEvent evt)
+        {
+            if ((!_dragPending && !_dragActive) || evt.pointerId != _dragPointerId)
+            {
+                return;
+            }
+
+            _dragLastPanelPos = evt.position;
+
+            if (!_dragActive)
+            {
+                if (Vector2.Distance(_dragStartPanelPos, evt.position) < DragStartThresholdPixels)
+                {
+                    return;
+                }
+
+                ActivateDragVisuals(evt.pointerId);
+            }
+
+            UpdateDragGhostAndDropPreview(evt.position);
+        }
+
+        private void OnBackdropPointerUp(PointerUpEvent evt)
+        {
+            if ((!_dragPending && !_dragActive) || evt.pointerId != _dragPointerId)
+            {
+                return;
+            }
+
+            if (_backdrop != null && _backdrop.HasPointerCapture(_dragPointerId))
+            {
+                _backdrop.ReleasePointer(_dragPointerId);
+            }
+
+            if (!_dragActive)
+            {
+                _dragPending = false;
+                _dragPointerId = -1;
+                return;
+            }
+
+            _dragLastPanelPos = evt.position;
+            UpdateDragGhostAndDropPreview(evt.position);
+            CommitActiveDragDrop();
+        }
+
+        private void OnBackdropPointerCancel(PointerCancelEvent evt)
+        {
+            if ((_dragPending || _dragActive) && evt.pointerId == _dragPointerId)
+            {
+                CancelActiveDrag();
+            }
+        }
+
+        private void OnBackdropKeyDown(KeyDownEvent evt)
+        {
+            if (_dragActive && evt.keyCode == KeyCode.R)
+            {
+                ToggleLiveDragRotation();
+                evt.StopPropagation();
+            }
+            else if (_dragActive && evt.keyCode == KeyCode.Escape)
+            {
+                CancelActiveDrag();
+                evt.StopPropagation();
+            }
+        }
+
+        private void ToggleLiveDragRotation()
+        {
+            if (!_dragActive)
+            {
+                return;
+            }
+
+            _dragRotated = !_dragRotated;
+            int newW = CurrentDragWidth;
+            int newH = CurrentDragHeight;
+            _dragGrabCellX = Mathf.Clamp(_dragGrabCellX, 0, Math.Max(0, newW - 1));
+            _dragGrabCellY = Mathf.Clamp(_dragGrabCellY, 0, Math.Max(0, newH - 1));
+            RefreshDragGhostGeometry();
+            UpdateDragGhostAndDropPreview(_dragLastPanelPos);
+        }
+
+        private void ActivateDragVisuals(int pointerId)
+        {
+            _dragPending = false;
+            _dragActive = true;
+            _suppressNextTileClick = true;
+
+            if (_backdrop != null && pointerId >= 0)
+            {
+                _backdrop.CapturePointer(pointerId);
+            }
+
+            // Select the dragged item in Inspector immediately without destroying tiles mid-drag
+            _selectedInstanceId = _dragInstanceId;
+            _selectedInSecure = _dragSourceInSecure;
+            ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            RenderInspector(cfg);
+
+            if (_dragSourceTile != null)
+            {
+                _dragSourceTile.AddToClassList("inv-item-tile-dragging");
+            }
+
+            if (_dragGhost != null)
+            {
+                bool hasDef = cfg.TryGetItem(_dragItemId, out ItemDefinition def);
+                ItemCategory cat = hasDef ? def.Category : ItemCategory.Loot;
+                if (_dragGhostIcon != null)
+                {
+                    Texture2D tex = ResolveIcon(_dragItemId, cat);
+                    _dragGhostIcon.style.backgroundImage = tex != null ? new StyleBackground(tex) : StyleKeyword.None;
+                }
+
+                if (_dragGhostName != null)
+                {
+                    _dragGhostName.text = GetShortItemName(hasDef ? def.DisplayName : _dragItemId, CurrentDragWidth);
+                }
+
+                if (_dragGhostQty != null)
+                {
+                    bool showQty = _dragQuantity > 1;
+                    SetVisible(_dragGhostQty, showQty);
+                    if (showQty)
+                    {
+                        _dragGhostQty.text = string.Format(CultureInfo.InvariantCulture, "x{0}", _dragQuantity);
+                    }
+                }
+
+                RefreshDragGhostGeometry();
+                SetVisible(_dragGhost, true);
+            }
+        }
+
+        private void RefreshDragGhostGeometry()
+        {
+            if (_dragGhost == null)
+            {
+                return;
+            }
+
+            int w = CurrentDragWidth;
+            int h = CurrentDragHeight;
+            _dragGhost.style.width = (w * CellPixelSize) - 4;
+            _dragGhost.style.height = (h * CellPixelSize) - 4;
+            SetVisible(_dragGhostRot, _dragRotated);
+            if (_dragGhostName != null)
+            {
+                ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+                _dragGhostName.text = GetShortItemName(cfg.GetDisplayName(_dragItemId), w);
+            }
+        }
+
+        private void UpdateDragGhostAndDropPreview(Vector2 panelPos)
+        {
+            if (!_dragActive)
+            {
+                return;
+            }
+
+            if (_dragGhost != null && _backdrop != null)
+            {
+                Rect backdropB = _backdrop.worldBound;
+                float ghostLeft = (panelPos.x - backdropB.xMin) - ((_dragGrabCellX + 0.5f) * CellPixelSize);
+                float ghostTop = (panelPos.y - backdropB.yMin) - ((_dragGrabCellY + 0.5f) * CellPixelSize);
+                _dragGhost.style.left = ghostLeft;
+                _dragGhost.style.top = ghostTop;
+            }
+
+            EvaluateDropTargetAtPanelPos(panelPos);
+            RenderDropPreviewVisuals();
+        }
+
+        private void EvaluateDropTargetAtPanelPos(Vector2 panelPos)
+        {
+            _dragHoverTarget = DragTargetKind.None;
+            _dragHoverValid = false;
+            _dragHoverIsMerge = false;
+            _dragHoverTargetX = 0;
+            _dragHoverTargetY = 0;
+
+            ActiveRaidLoadout raid = _session != null ? _session.CurrentRaid : null;
+            ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            if (raid == null)
+            {
+                return;
+            }
+
+            cfg.TryGetItem(_dragItemId, out ItemDefinition draggedDef);
+
+            // 1. Check Equipment Slot drop targets first (BUG-045)
+            if (_equipMeleeSlot != null && _equipMeleeSlot.worldBound.Contains(panelPos))
+            {
+                _dragHoverTarget = DragTargetKind.EquipMeleeSlot;
+                _dragHoverValid = draggedDef != null && draggedDef.Category == ItemCategory.MeleeWeapon;
+                return;
+            }
+
+            if (_equipFirearmSlot != null && _equipFirearmSlot.worldBound.Contains(panelPos))
+            {
+                _dragHoverTarget = DragTargetKind.EquipFirearmSlot;
+                _dragHoverValid = draggedDef != null && draggedDef.Category == ItemCategory.Firearm;
+                return;
+            }
+
+            // 2. Check Backpack Grid & Secure Grid (BUG-044)
+            if (_backpackGridFrame != null && _backpackGridFrame.worldBound.Contains(panelPos))
+            {
+                EvaluateGridDropTarget(raid, cfg, draggedDef, isTargetSecure: false, _backpackGridFrame.worldBound, panelPos);
+                return;
+            }
+
+            if (_secureGridFrame != null && _secureGridFrame.worldBound.Contains(panelPos))
+            {
+                EvaluateGridDropTarget(raid, cfg, draggedDef, isTargetSecure: true, _secureGridFrame.worldBound, panelPos);
+            }
+        }
+
+        private void EvaluateGridDropTarget(
+            ActiveRaidLoadout raid,
+            ItemsAndLoadoutsConfig cfg,
+            ItemDefinition draggedDef,
+            bool isTargetSecure,
+            Rect frameBounds,
+            Vector2 panelPos)
+        {
+            InventoryGrid targetGrid = isTargetSecure ? raid.SecureGrid : raid.BackpackGrid;
+            if (targetGrid == null)
+            {
+                return;
+            }
+
+            _dragHoverTarget = isTargetSecure ? DragTargetKind.SecureGrid : DragTargetKind.BackpackGrid;
+            int hoverX = Mathf.Clamp(Mathf.FloorToInt((panelPos.x - frameBounds.xMin) / CellPixelSize), 0, targetGrid.Width - 1);
+            int hoverY = Mathf.Clamp(Mathf.FloorToInt((panelPos.y - frameBounds.yMin) / CellPixelSize), 0, targetGrid.Height - 1);
+
+            bool sameGrid = isTargetSecure == _dragSourceInSecure;
+
+            // Check stack merge on hovered cell first
+            GridItemPlacement occupant = targetGrid.GetItemAtCell(hoverX, hoverY);
+            if (occupant != null &&
+                !(sameGrid && string.Equals(occupant.InstanceId, _dragInstanceId, StringComparison.Ordinal)) &&
+                string.Equals(occupant.ItemId, _dragItemId, StringComparison.Ordinal) &&
+                draggedDef != null && draggedDef.MaxStack > 1 &&
+                occupant.Quantity < draggedDef.MaxStack)
+            {
+                bool secureAllowed = !isTargetSecure || sameGrid || raid.SecureContainer.CanAdd(_dragItemId, _dragQuantity);
+                _dragHoverTargetX = occupant.X;
+                _dragHoverTargetY = occupant.Y;
+                _dragHoverIsMerge = true;
+                _dragHoverValid = secureAllowed;
+                return;
+            }
+
+            int targetX = hoverX - _dragGrabCellX;
+            int targetY = hoverY - _dragGrabCellY;
+            int w = CurrentDragWidth;
+            int h = CurrentDragHeight;
+
+            bool fitsRect = targetGrid.CanPlaceRect(targetX, targetY, w, h, ignoreInstanceId: sameGrid ? _dragInstanceId : null);
+            bool secureCapOk = !isTargetSecure || sameGrid || raid.SecureContainer.CanAdd(_dragItemId, _dragQuantity);
+
+            _dragHoverTargetX = targetX;
+            _dragHoverTargetY = targetY;
+            _dragHoverIsMerge = false;
+            _dragHoverValid = fitsRect && secureCapOk;
+        }
+
+        private void RenderDropPreviewVisuals()
+        {
+            ClearSlotDropHighlights();
+            SetVisible(_backpackDropPreview, false);
+            SetVisible(_secureDropPreview, false);
+
+            if (!_dragActive || _dragHoverTarget == DragTargetKind.None)
+            {
+                return;
+            }
+
+            if (_dragHoverTarget == DragTargetKind.EquipMeleeSlot && _equipMeleeSlot != null)
+            {
+                _equipMeleeSlot.AddToClassList(_dragHoverValid ? "inv-equip-slot-drop-valid" : "inv-equip-slot-drop-invalid");
+                return;
+            }
+
+            if (_dragHoverTarget == DragTargetKind.EquipFirearmSlot && _equipFirearmSlot != null)
+            {
+                _equipFirearmSlot.AddToClassList(_dragHoverValid ? "inv-equip-slot-drop-valid" : "inv-equip-slot-drop-invalid");
+                return;
+            }
+
+            bool isSec = _dragHoverTarget == DragTargetKind.SecureGrid;
+            VisualElement preview = isSec ? _secureDropPreview : _backpackDropPreview;
+            ActiveRaidLoadout raid = _session != null ? _session.CurrentRaid : null;
+            InventoryGrid grid = raid != null ? (isSec ? raid.SecureGrid : raid.BackpackGrid) : null;
+            if (preview == null || grid == null)
+            {
+                return;
+            }
+
+            int px = Mathf.Clamp(_dragHoverTargetX, 0, Math.Max(0, grid.Width - 1));
+            int py = Mathf.Clamp(_dragHoverTargetY, 0, Math.Max(0, grid.Height - 1));
+            int pw = _dragHoverIsMerge ? 1 : CurrentDragWidth;
+            int ph = _dragHoverIsMerge ? 1 : CurrentDragHeight;
+            int clampedW = Mathf.Clamp(pw, 1, Math.Max(1, grid.Width - px));
+            int clampedH = Mathf.Clamp(ph, 1, Math.Max(1, grid.Height - py));
+
+            preview.style.left = (px * CellPixelSize) + 1;
+            preview.style.top = (py * CellPixelSize) + 1;
+            preview.style.width = (clampedW * CellPixelSize) - 2;
+            preview.style.height = (clampedH * CellPixelSize) - 2;
+            preview.RemoveFromClassList("inv-drop-preview-valid");
+            preview.RemoveFromClassList("inv-drop-preview-invalid");
+            preview.AddToClassList(_dragHoverValid ? "inv-drop-preview-valid" : "inv-drop-preview-invalid");
+            SetVisible(preview, true);
+        }
+
+        private void CommitActiveDragDrop()
+        {
+            DragTargetKind target = _dragHoverTarget;
+            bool valid = _dragHoverValid;
+            string instId = _dragInstanceId;
+            bool srcSecure = _dragSourceInSecure;
+            int tx = _dragHoverTargetX;
+            int ty = _dragHoverTargetY;
+            bool rot = _dragRotated;
+
+            CancelActiveDrag();
+
+            if (!valid || string.IsNullOrEmpty(instId))
+            {
+                return;
+            }
+
+            if (target == DragTargetKind.EquipMeleeSlot || target == DragTargetKind.EquipFirearmSlot)
+            {
+                EquipWeaponRequested?.Invoke(instId, srcSecure);
+                return;
+            }
+
+            if (target == DragTargetKind.BackpackGrid || target == DragTargetKind.SecureGrid)
+            {
+                bool destSecure = target == DragTargetKind.SecureGrid;
+                if (destSecure == srcSecure)
+                {
+                    MoveItemRequested?.Invoke(destSecure, instId, tx, ty, rot);
+                }
+                else
+                {
+                    TransferItemRequested?.Invoke(instId, srcSecure, tx, ty, rot);
+                }
+            }
+        }
+
+        private void CancelActiveDrag()
+        {
+            if (_backdrop != null && _dragPointerId >= 0 && _backdrop.HasPointerCapture(_dragPointerId))
+            {
+                _backdrop.ReleasePointer(_dragPointerId);
+            }
+
+            if (_dragSourceTile != null)
+            {
+                _dragSourceTile.RemoveFromClassList("inv-item-tile-dragging");
+                _dragSourceTile = null;
+            }
+
+            _dragPending = false;
+            _dragActive = false;
+            _dragPointerId = -1;
+            _dragHoverTarget = DragTargetKind.None;
+            _dragHoverValid = false;
+            _dragHoverIsMerge = false;
+
+            SetVisible(_dragGhost, false);
+            SetVisible(_backpackDropPreview, false);
+            SetVisible(_secureDropPreview, false);
+            ClearSlotDropHighlights();
+        }
+
+        private void ClearSlotDropHighlights()
+        {
+            if (_equipMeleeSlot != null)
+            {
+                _equipMeleeSlot.RemoveFromClassList("inv-equip-slot-drop-valid");
+                _equipMeleeSlot.RemoveFromClassList("inv-equip-slot-drop-invalid");
+            }
+
+            if (_equipFirearmSlot != null)
+            {
+                _equipFirearmSlot.RemoveFromClassList("inv-equip-slot-drop-valid");
+                _equipFirearmSlot.RemoveFromClassList("inv-equip-slot-drop-invalid");
+            }
         }
 
         private Texture2D ResolveIcon(string itemId, ItemCategory cat)
