@@ -1,6 +1,6 @@
 # ZSE — Live-Gameplay Buglog & Map-Realismus-Backlog
 
-Stand: 2026-12-16 · Projekt: **ZSE (Zombie Survival Extraction)** (`C:\Atlas\code\zse`)
+Stand: 2026-12-17 · Projekt: **ZSE (Zombie Survival Extraction)** (`C:\Atlas\code\zse`)
 Zweck: Zentrale, laufend gepflegte Sammlung aller Bugs aus Live-Gameplay-Playtests (inkl. Screenshot-Beweisen unter `Docs/Bugs/Screenshots/`), damit wir **parallel zum laufenden Milestone-Bau** passiv Fehler sammeln und sie anschließend in einem sauberen Fix-Pass systematisch beheben und per automatisierten Pipeline-Regeln dauerhaft verhindern können.
 
 ---
@@ -93,14 +93,14 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 | **BUG-048** | P0 | Co-op / Spawn & Client-Start | Co-op-Client spawnt beim Raid-Start außerhalb/unterhalb der Map bei `(0,0,0)` im Nichts statt gemeinsam neben dem Host (+ `RAID-ZEIT: 00:00` & fehlende Client-Loadout-/Kamera-Init) | `behoben` | `3f52c96` | `2026-12-16_35` + NGO-2-Peer-PlayMode |
 | **BUG-049** | P1 | Feature / UI-Optionsfenster | Neues Optionsfenster (Hauptmenü, Hub & Raid-`[Esc]`): Kategorie **Grafik** (Vollbild ↔ Fenstermodus, persistent gespeichert) + Kategorie **Audio** (Tab/Button angelegt, Platzhalter-Hinweis) | `behoben` | `0f59ce8` | `Pass5_Verify/01`–`04` |
 | **BUG-050** | P1 | Feature / Build, Installer & Updater | Windows-Installer & GitHub-Releases Auto-Updater (`Tools/Launcher/`) + 1-Klick-Release-Skript (`Tools/Release/publish_release.ps1`) ohne Admin-Rechte & mit Savegame-Schutz | `behoben` | `55242bf` | `ZSE.Launcher.Tests` 8/8 + Dry-Run |
-| **BUG-051** | P1 | Co-op / Avatar-Grounding | Im Co-op-Modus schweben Remote-Mitspieler für den jeweils anderen Spieler ~1,08 m über dem Boden (Kapsel-Zentrum statt Fußsohlen-Pivot repliziert) | `offen` | — | `2026-12-17_01` |
-| **BUG-052** | P0 | Co-op / Kampf & Munitions-Sync | Co-op-Client kann Pistole nicht nutzen / nicht nachladen (`RegisterParticipant` verwirft Client-Loadout & -Munition durch Lobby-Vorregistrierung → `0/0` Ammo; gelootete Munition nicht als Reserve verbucht) | `offen` | — | Live-Co-op (2026-12-17) |
-| **BUG-053** | P0 | Co-op / Items & Client-Input | Co-op-Client kann aufgehobenen Verband & Verbrauchsgüter nicht nutzen (`[B]`/`[V]`/`[H]`/`[F]` fehlen in `HandleClientInteractionInput`; `RequestUseAntidote` blockt Clients; Host-Item-Sync ohne Start-Consumables, Food/Water & Result-RPC) | `offen` | — | Live-Co-op (2026-12-17) |
-| **BUG-054** | P0 | Co-op / Gegner-Replikation | Co-op-Client sieht keine dynamischen Zombies (POI-Gebäude & Horden spawnen nur am Host; `ApplyClientVisualReplicas` spawnt keine Client-Replicas für unbekannte `EntityId`s; `MaxReplicatedEnemies = 36` ohne Distanz-Prio) | `offen` | — | Live-Co-op (2026-12-17) |
-| **BUG-055** | P2 | Feature / UI-Optionsfenster | Optionsfenster erweitern: **Audio**-Regler (**Gesamtlautstärke**, **Sounds** [Schritte/Schüsse/Schläge/Treffer], **Musik**) + neuer Reiter **Steuerung** mit **Mausempfindlichkeit** als vorausgefülltes Zahlen-Textfeld (inkl. Standardwert) | `offen` | — | — |
-| **BUG-056** | P1 | Co-op / Player-Animationen | Remote-Co-op-Spieler gleitet ohne Lauf-/Sprint-/Kampf-Animationen durch die Welt (`AC_Survivor_Hub.controller` hat nur `Idle_Alert`; `CoopRemotePlayerAvatar.cs` treibt keine Animator-Parameter) | `offen` | — | `2026-12-17_01` + Live-Co-op |
-| **BUG-057** | P0 | Co-op / Loot-, Kisten- & Drop-Sync | Komplett-Audit Kisten/Drops: unsortierte `FindObjectsByType`-Container-Indizes (Desync zwischen PCs), Item-Verlust bei vollem Client-Rucksack, Raider-Drops nie an Clients repliziert, Client-Drops nicht aus Host-`p.Loadout` entfernt | `offen` | — | Code-Audit (2026-12-17) |
-| **BUG-058** | P0 | Co-op / Extraktion, Save & Revive-Audit | Komplett-Audit Raid-Loop: Clients können nie extrahieren (`RequestClientExtractServerRpc` unbenutzt → Host-Spectator-Softlock), Client-Loot/XP/Credits gehen im Hub verloren (Wegwerf-Session statt `ZseGameApp`-Save), Taschenlampe auf Client gesperrt & `StopLocalReviveHold`-Flag-Reset | `offen` | — | Code-Audit (2026-12-17) |
+| **BUG-051** | P1 | Co-op / Avatar-Grounding | Im Co-op-Modus schweben Remote-Mitspieler für den jeweils anderen Spieler ~1,08 m über dem Boden (Kapsel-Zentrum statt Fußsohlen-Pivot repliziert) | `behoben` | `41d4e16` | `2026-12-17_01` → `Pass6_Verify/01` |
+| **BUG-052** | P0 | Co-op / Kampf & Munitions-Sync | Co-op-Client kann Pistole nicht nutzen / nicht nachladen (`RegisterParticipant` verwirft Client-Loadout & -Munition durch Lobby-Vorregistrierung → `0/0` Ammo; gelootete Munition nicht als Reserve verbucht) | `behoben` | `a9e9205` | `Pass6CoopCombatAndItemsPlayModeTests` + `CoopDownedAndParticipantTests` |
+| **BUG-053** | P0 | Co-op / Items & Client-Input | Co-op-Client kann aufgehobenen Verband & Verbrauchsgüter nicht nutzen (`[B]`/`[V]`/`[H]`/`[F]` fehlen in `HandleClientInteractionInput`; `RequestUseAntidote` blockt Clients; Host-Item-Sync ohne Start-Consumables, Food/Water & Result-RPC) | `behoben` | `a9e9205` | `Pass6CoopCombatAndItemsPlayModeTests` + `CoopDownedAndParticipantTests` |
+| **BUG-054** | P0 | Co-op / Gegner-Replikation | Co-op-Client sieht keine dynamischen Zombies (POI-Gebäude & Horden spawnen nur am Host; `ApplyClientVisualReplicas` spawnt keine Client-Replicas für unbekannte `EntityId`s; `MaxReplicatedEnemies = 36` ohne Distanz-Prio) | `behoben` | `004cc87` | `Pass6DynamicEnemyReplicationPlayModeTests` |
+| **BUG-055** | P2 | Feature / UI-Optionsfenster | Optionsfenster erweitern: **Audio**-Regler (**Gesamtlautstärke**, **Sounds** [Schritte/Schüsse/Schläge/Treffer], **Musik**) + neuer Reiter **Steuerung** mit **Mausempfindlichkeit** als vorausgefülltes Zahlen-Textfeld (inkl. Standardwert) | `behoben` | `210a77e` | `Pass6_Verify/02`, `03` |
+| **BUG-056** | P1 | Co-op / Player-Animationen | Remote-Co-op-Spieler gleitet ohne Lauf-/Sprint-/Kampf-Animationen durch die Welt (`AC_Survivor_Hub.controller` hat nur `Idle_Alert`; `CoopRemotePlayerAvatar.cs` treibt keine Animator-Parameter) | `behoben` | `41d4e16` | `2026-12-17_01` → `Pass6_Verify/01` + `Pass6AvatarGroundingAndAnimPlayModeTests` |
+| **BUG-057** | P0 | Co-op / Loot-, Kisten- & Drop-Sync | Komplett-Audit Kisten/Drops: unsortierte `FindObjectsByType`-Container-Indizes (Desync zwischen PCs), Item-Verlust bei vollem Client-Rucksack, Raider-Drops nie an Clients repliziert, Client-Drops nicht aus Host-`p.Loadout` entfernt | `behoben` | `ebae501` | `Pass6LootExfilAndPersistencePlayModeTests` |
+| **BUG-058** | P0 | Co-op / Extraktion, Save & Revive-Audit | Komplett-Audit Raid-Loop: Clients können nie extrahieren (`RequestClientExtractServerRpc` unbenutzt → Host-Spectator-Softlock), Client-Loot/XP/Credits gehen im Hub verloren (Wegwerf-Session statt `ZseGameApp`-Save), Taschenlampe auf Client gesperrt & `StopLocalReviveHold`-Flag-Reset | `behoben` | `ebae501` | `Pass6LootExfilAndPersistencePlayModeTests` |
 
 ---
 
@@ -572,7 +572,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-051 · Co-op: Remote-Mitspieler schweben jeweils ~1,08 m über dem Boden
-- **Status:** `offen` · **Priorität:** `P1 (Hoch · Co-op-Realismus & Trefferbild)` · **Gemeldet:** 2026-12-17 (Live-Co-op-Playtest)
+- **Status:** `behoben` (Commit `41d4e16`) · **Priorität:** `P1 (Hoch · Co-op-Realismus & Trefferbild)` · **Gemeldet:** 2026-12-17 (Live-Co-op-Playtest) · **Verifiziert:** 2026-12-17 (`Pass6AvatarGroundingAndAnimPlayModeTests` 2/2 + `Pass4Bug048CoopSpawnPlayModeTests` 2/2 + `Docs/Bugs/Screenshots/Pass6_Verify/01_bug051_bug056_coop_avatar_grounded.png`)
 - **Screenshot:** `Docs/Bugs/Screenshots/2026-12-17_01_coop-charaktere-schweben-ueber-boden.jpg` (Mitspieler schwebt aufrecht ca. 1 m über dem Waldboden, Schatten liegt deutlich darunter/versetzt)
 - **Beobachtung:** Im Co-op-Modus schwebt jeder Spieler aus Sicht des anderen permanent ca. 1 Meter über dem Terrain (gilt symmetrisch für Host aus Client-Sicht und Client aus Host-Sicht).
 - **Bereits geprüfte Code-/Asset-Ursache (read-only):**
@@ -594,7 +594,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-052 · Co-op-Client: Pistole unbenutzbar / Munition nicht nachladbar (Host überschreibt Client-Ammo mit `0/0`)
-- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Blocker)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest)
+- **Status:** `behoben` (Commit `a9e9205`) · **Priorität:** `P0 (Kritisch · Co-op Blocker)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest) · **Verifiziert:** 2026-12-17 (`CoopDownedAndParticipantTests` 8/8 + `Pass6CoopCombatAndItemsPlayModeTests` 2/2)
 - **Screenshots:** — *(Live-Co-op-Beobachtung)*
 - **Beobachtung:** Der gejointe Co-op-Spieler hat im Loadout eine Pistole samt Ausrüstung dabei, kann die Pistole aber nicht abfeuern und die Munition nicht nachladen.
 - **Bereits geprüfte Code-Ursache (read-only):**
@@ -619,7 +619,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-053 · Co-op-Client: Aufgehobene Verbände & Verbrauchsgüter nicht benutzbar (fehlende Hotkeys & lückenhafte Host-Item-Sync)
-- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Blocker)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest)
+- **Status:** `behoben` (Commit `a9e9205`) · **Priorität:** `P0 (Kritisch · Co-op Blocker)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest) · **Verifiziert:** 2026-12-17 (`CoopDownedAndParticipantTests` 8/8 + `Pass6CoopCombatAndItemsPlayModeTests` 2/2)
 - **Screenshots:** — *(Live-Co-op-Beobachtung)*
 - **Beobachtung:** Der gejointe Co-op-Spieler hebt im Raid einen Verband auf, kann ihn anschließend aber nicht benutzen.
 - **Bereits geprüfte Code-Ursache (read-only):**
@@ -644,7 +644,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-054 · Co-op-Client: Zombies auf dem Client unsichtbar (dynamische POI- & Horden-Spawns nicht repliziert)
-- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Blocker)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest)
+- **Status:** `behoben` (Commit `004cc87`) · **Priorität:** `P0 (Kritisch · Co-op Blocker)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest) · **Verifiziert:** 2026-12-17 (`Pass6DynamicEnemyReplicationPlayModeTests` 1/1 auf `Map01_Lindenstrasse`)
 - **Screenshots:** — *(Live-Co-op-Beobachtung)*
 - **Beobachtung:** Im Co-op-Modus sieht der gejointe Client die Zombies nicht — Gegner sind für den Client nicht synchronisiert/sichtbar (während sie auf dem Host existieren und kämpfen).
 - **Bereits geprüfte Code-Ursache (read-only):**
@@ -670,7 +670,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-055 · Feature: Optionsfenster um Audio-Regler (Gesamt/Sounds/Musik) & Reiter „Steuerung“ (Mausempfindlichkeit) erweitern
-- **Status:** `offen` · **Priorität:** `P2 (Mittel · Feature / UX)` · **Gemeldet:** 2026-12-17 (Playtest-Feedback Philipp)
+- **Status:** `behoben` (Commit `210a77e`) · **Priorität:** `P2 (Mittel · Feature / UX)` · **Gemeldet:** 2026-12-17 (Playtest-Feedback Philipp) · **Verifiziert:** 2026-12-17 (`GameSettingsStateTests` 8/8 + `Bug049OptionsModalUiTests` 1/1 + `Bug049OptionsIntegrationPlayModeTests` 3/3 + `Docs/Bugs/Screenshots/Pass6_Verify/02_bug055_options_audio_sliders.png` & `03_bug055_options_controls_mouse_sens.png`)
 - **Screenshots:** — *(Feature-Wunsch auf Basis von `BUG-049`)*
 - **Beobachtung / Anforderung (Philipp):**
   1. **Reiter `AUDIO` (bisher Platzhalter aus `BUG-049`):** Funktionale Lautstärke-Regler einbauen für:
@@ -703,7 +703,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-056 · Co-op: Keine Player-Animationen (Mitspieler gleitet steif ohne Lauf-/Sprint-/Kampf-Animation durch die Welt)
-- **Status:** `offen` · **Priorität:** `P1 (Hoch · Co-op-Immersion & Lesbarkeit)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest)
+- **Status:** `behoben` (Commit `41d4e16`) · **Priorität:** `P1 (Hoch · Co-op-Immersion & Lesbarkeit)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest) · **Verifiziert:** 2026-12-17 (`Pass6AvatarGroundingAndAnimPlayModeTests` 2/2 + `AC_Survivor_Coop.controller` in `RaidCoreSystems.prefab`, `Map01_Lindenstrasse`, `Map02_Altstadt` + `Docs/Bugs/Screenshots/Pass6_Verify/01_bug051_bug056_coop_avatar_grounded.png`)
 - **Screenshot / Bezug:** `Docs/Bugs/Screenshots/2026-12-17_01_coop-charaktere-schweben-ueber-boden.jpg` + Live-Beobachtung beim Laufen im Co-op
 - **Beobachtung:** Remote-Co-op-Charaktere laufen ohne jegliche Lauf-, Sprint- oder Kampf-Animation durch die Welt — das 3D-Modell gleitet starr in der aufrechten Stand-Pose über das Terrain.
 - **Bereits geprüfte Code-/Asset-Ursache (read-only):**
@@ -722,7 +722,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-057 · Co-op-Audit: Kisten-Loot, Raider-Drops & Inventar-Drops nicht vollständig synchronisiert
-- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Loot-Integrität)` · **Gemeldet:** 2026-12-17 (Systematisches Co-op-Sync-Audit auf Philipps Wunsch)
+- **Status:** `behoben` (Commit `ebae501`) · **Priorität:** `P0 (Kritisch · Co-op Loot-Integrität)` · **Gemeldet:** 2026-12-17 (Systematisches Co-op-Sync-Audit auf Philipps Wunsch) · **Verifiziert:** 2026-12-17 (`Pass6LootExfilAndPersistencePlayModeTests` 2/2 + `Milestone36RaidersPlayModeTests` 3/3)
 - **Screenshots:** — *(Read-Only-Code-Audit)*
 - **Beobachtung / Audit-Befund:** Beim Durchprüfen aller Loot- und Drop-Pfade im Co-op zeigen sich **5 konkrete Synchronisations-Lücken**:
   1. **Nicht-deterministische Kisten-Indizes zwischen 2 PCs (`RaidGameCoordinator.HudAndLifecycle.cs`, Z. 155 & `RaidAuthorityNetworkState.cs`, Z. 1042–1049, Z. 1913–1924):**
@@ -745,7 +745,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-058 · Co-op-Audit: Client-Extraktion fehlt komplett (Softlock), Client-Raid-Fortschritt wird nicht gespeichert & Taschenlampe/Revive-Bugs
-- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Raid-Loop & Progression)` · **Gemeldet:** 2026-12-17 (Systematisches Co-op-Sync-Audit auf Philipps Wunsch)
+- **Status:** `behoben` (Commit `ebae501`) · **Priorität:** `P0 (Kritisch · Co-op Raid-Loop & Progression)` · **Gemeldet:** 2026-12-17 (Systematisches Co-op-Sync-Audit auf Philipps Wunsch) · **Verifiziert:** 2026-12-17 (`Pass6LootExfilAndPersistencePlayModeTests` 2/2 + `Milestone45SpectatorAndSprint4GatePlayModeTests` 2/2)
 - **Screenshots:** — *(Read-Only-Code-Audit)*
 - **Beobachtung / Audit-Befund:** Über Kampf, Items & Loot hinaus zeigen sich im Co-op-Raid-Lebenszyklus **4 weitere zentrale Sync-Lücken**:
   1. **Co-op-Clients können nicht extrahieren → Host-Spectator-Softlock (`RaidGameCoordinator.ActionsAndLoot.cs`, Z. 925–956 & `RaidAuthorityNetworkState.cs`, Z. 1361):**
