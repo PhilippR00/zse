@@ -2,6 +2,9 @@
     <ui:Style src="RaidHud.uss" />
     <ui:VisualElement name="raid-hud-root" class="raid-hud-root hidden" picking-mode="Ignore">
 
+        <!-- Issue #32: Fullscreen Low-HP & Damage Blood Splatter Vignette (Nano Banana RGBA texture, clear center sightline) -->
+        <ui:VisualElement name="low-hp-blood-overlay" class="low-hp-blood-overlay hidden" picking-mode="Ignore" />
+
         <!-- TOP BAR: Raid timer, Infection alert, Extraction progress, Active Use, Controls -->
         <ui:VisualElement class="top-row" picking-mode="Ignore">
             <ui:VisualElement name="raid-timer-card" class="hud-card compact-card" picking-mode="Ignore">

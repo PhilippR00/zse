@@ -776,17 +776,15 @@ namespace ZSE.Game.Runtime
             bool vehicle = session != null && session.Profile != null && session.Profile.VehicleUnlocked;
 
             LoadoutSelection loadout = _app != null ? _app.SelectedLoadout : default;
-            var parts = new List<string>(4);
-            if (loadout.TakeMelee) parts.Add(WeaponUiFormatter.GetWeaponDisplayName(loadout.MeleeWeaponId));
-            if (loadout.TakeFirearm)
-            {
-                string gunName = WeaponUiFormatter.GetWeaponDisplayName(loadout.FirearmWeaponId);
-                string modTags = WeaponUiFormatter.FormatAttachmentBadgesSummary(loadout.FirearmAttachments);
-                parts.Add(loadout.FirearmAttachments != WeaponAttachmentFlags.None ? $"{gunName} ({modTags})" : gunName);
-            }
-            if (loadout.AmmoCount > 0) parts.Add(string.Format(CultureInfo.InvariantCulture, "{0} Schuss", loadout.AmmoCount));
-            if (loadout.PutAntidoteInSecureContainer) parts.Add("Secure: Gegenmittel");
-            string summary = parts.Count > 0 ? string.Join(" · ", parts) : "Basis-Ausrüstung";
+            ItemsAndLoadoutsConfig cfg = session != null ? session.Config : ItemsAndLoadoutsConfig.Default();
+            // Issue #20: List strictly Melee weapon (line 1) and Firearm + mods (line 2), nothing else.
+            string summary = WeaponUiFormatter.FormatCoopWeaponsLoadoutSummary(
+                loadout.TakeMelee,
+                loadout.MeleeWeaponId,
+                loadout.TakeFirearm,
+                loadout.FirearmWeaponId,
+                loadout.FirearmAttachments,
+                cfg);
 
             return new CoopJoinRequest(displayName, level, xp, raids, summary, infected, vehicle);
         }

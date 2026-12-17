@@ -555,7 +555,21 @@ namespace ZSE.Game.Runtime
             int localLevel = coopSkillsCfg.ComputePlayerLevel(localXp);
             int localRaids = _session != null ? _session.Profile.RaidsCompleted : (active != null ? active.RaidsCompleted : 0);
             bool localInfected = IsCurrentlyInfected();
-            string localLoadout = BuildLoadoutSummaryText();
+            // Issue #20: Co-op Active Loadout displays strictly Melee (line 1) + Firearm with mods (line 2).
+            ItemsAndLoadoutsConfig coopItemsCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            PlayerProfileState coopProfile = _session != null ? _session.Profile : null;
+            string coopMeleeId = coopProfile != null ? coopProfile.SelectedMeleeWeaponId : coopItemsCfg.MeleeWeaponId;
+            string coopFirearmId = coopProfile != null ? coopProfile.SelectedFirearmWeaponId : coopItemsCfg.FirearmWeaponId;
+            WeaponAttachmentFlags coopMods = coopProfile != null ? coopProfile.EquippedFirearmAttachments : WeaponAttachmentFlags.None;
+            bool hasMeleeOwned = _takeMelee && !string.IsNullOrWhiteSpace(coopMeleeId) && (coopProfile == null || coopProfile.Stash.GetCount(coopMeleeId) > 0);
+            bool hasFirearmOwned = _takeFirearm && !string.IsNullOrWhiteSpace(coopFirearmId) && (coopProfile == null || coopProfile.Stash.GetCount(coopFirearmId) > 0);
+            string localLoadout = WeaponUiFormatter.FormatCoopWeaponsLoadoutSummary(
+                hasMeleeOwned,
+                coopMeleeId,
+                hasFirearmOwned,
+                coopFirearmId,
+                coopMods,
+                coopItemsCfg);
 
             CoopLobbyState lobby = _coopLobbyState;
             bool isHost = lobby != null && lobby.IsHost;

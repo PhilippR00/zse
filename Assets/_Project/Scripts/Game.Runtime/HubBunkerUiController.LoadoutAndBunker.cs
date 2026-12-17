@@ -738,8 +738,11 @@ namespace ZSE.Game.Runtime
                 _hubSecureCellsValue.text = string.Format(CultureInfo.InvariantCulture, "{0} / {1}", secGrid.UsedCells, secGrid.TotalCells);
             }
 
-            RenderInteractiveGrid(_hubBackpackGridFrame, bpGrid, cfg, cellSizePx: 26, maxRowsToDisplay: bpGrid.Height, gridKind: 2);
-            RenderInteractiveGrid(_hubSecureGridFrame, secGrid, cfg, cellSizePx: 32, maxRowsToDisplay: secGrid.Height, gridKind: 3);
+            // Issue #21: Generous 34px backpack/secure grid cells so 1x1 item icons stay crisp and readable!
+            const int LoadoutBackpackCellPx = 34;
+            const int LoadoutSecureCellPx = 34;
+            RenderInteractiveGrid(_hubBackpackGridFrame, bpGrid, cfg, cellSizePx: LoadoutBackpackCellPx, maxRowsToDisplay: bpGrid.Height, gridKind: 2);
+            RenderInteractiveGrid(_hubSecureGridFrame, secGrid, cfg, cellSizePx: LoadoutSecureCellPx, maxRowsToDisplay: secGrid.Height, gridKind: 3);
             RenderSelectedLoadoutTileBar(cfg);
         }
 
@@ -1083,7 +1086,7 @@ namespace ZSE.Game.Runtime
             if (_session == null) return;
 
             // Check drop on Backpack grid
-            if (TryGetGridCellAtPointer(_hubBackpackGridFrame, _session.Profile.LoadoutBackpackGrid, 26, pointerPos, out int bpX, out int bpY))
+            if (TryGetGridCellAtPointer(_hubBackpackGridFrame, _session.Profile.LoadoutBackpackGrid, 34, pointerPos, out int bpX, out int bpY))
             {
                 if (srcKind == 0)
                 {
@@ -1119,7 +1122,7 @@ namespace ZSE.Game.Runtime
             }
 
             // Check drop on Secure grid
-            if (TryGetGridCellAtPointer(_hubSecureGridFrame, _session.Profile.LoadoutSecureGrid, 32, pointerPos, out int secX, out int secY))
+            if (TryGetGridCellAtPointer(_hubSecureGridFrame, _session.Profile.LoadoutSecureGrid, 34, pointerPos, out int secX, out int secY))
             {
                 if (srcKind == 0)
                 {

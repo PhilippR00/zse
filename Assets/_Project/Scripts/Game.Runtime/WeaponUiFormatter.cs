@@ -110,6 +110,39 @@ namespace ZSE.Game.Runtime
             return string.Join(" ", tags);
         }
 
+        /// <summary>
+        /// Issue #20: Formats Co-op lobby active loadout strictly as two stacked lines:
+        /// Line 1 = Melee weapon, Line 2 = Firearm + mounted attachment tags (no ammo/extras).
+        /// </summary>
+        public static string FormatCoopWeaponsLoadoutSummary(
+            bool takeMelee,
+            string meleeWeaponId,
+            bool takeFirearm,
+            string firearmWeaponId,
+            WeaponAttachmentFlags firearmAttachments,
+            ItemsAndLoadoutsConfig itemsConfig = null)
+        {
+            string meleeLine = takeMelee && !string.IsNullOrWhiteSpace(meleeWeaponId)
+                ? GetWeaponDisplayName(meleeWeaponId, itemsConfig)
+                : "Keine Nahkampfwaffe";
+
+            string firearmLine;
+            if (takeFirearm && !string.IsNullOrWhiteSpace(firearmWeaponId))
+            {
+                string gunName = GetWeaponDisplayName(firearmWeaponId, itemsConfig);
+                string modTags = FormatAttachmentBadgesSummary(firearmAttachments);
+                firearmLine = firearmAttachments != WeaponAttachmentFlags.None
+                    ? $"{gunName} {modTags}"
+                    : gunName;
+            }
+            else
+            {
+                firearmLine = "Keine Fernkampfwaffe";
+            }
+
+            return $"{meleeLine}\n{firearmLine}";
+        }
+
         public static string FormatNoiseProfileDe(WeaponStatsSnapshot snapshot, out bool isStealth)
         {
             if (snapshot.Slot == ActiveWeaponSlot.Melee)

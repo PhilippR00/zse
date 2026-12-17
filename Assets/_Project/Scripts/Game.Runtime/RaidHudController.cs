@@ -18,6 +18,12 @@ namespace ZSE.Game.Runtime
         private int _lastReloadVersion = -1;
 
         private VisualElement _rootContainer;
+        private VisualElement _lowHpBloodOverlay;
+        private Texture2D _lowHpBloodTexture;
+        private int _lastObservedHp = -1;
+        private float _damageFlashAlpha;
+        private float _lowHpPulsePhase;
+        private float _currentLowHpBloodOpacity;
         private Label _raidTimerValue;
         private VisualElement _infectionAlertCard;
         private Label _infectionAlertTitle;
@@ -151,6 +157,8 @@ namespace ZSE.Game.Runtime
 
         public VisualElement Root { get; private set; }
         public bool IsHudVisible => _rootContainer != null && !_rootContainer.ClassListContains("hidden");
+        public float CurrentLowHpBloodOpacity => _currentLowHpBloodOpacity;
+        public bool IsLowHpBloodOverlayVisible => _lowHpBloodOverlay != null && !_lowHpBloodOverlay.ClassListContains("hidden") && _currentLowHpBloodOpacity > 0.01f;
         public string CurrentRaidTimerText => _raidTimerValue != null ? _raidTimerValue.text : string.Empty;
         public string CurrentWeaponText => _weaponNameValue != null ? _weaponNameValue.text : string.Empty;
         public string CurrentCaliberText => _weaponCaliberPill != null ? _weaponCaliberPill.text : string.Empty;
@@ -271,6 +279,22 @@ namespace ZSE.Game.Runtime
                 {
                     RenderCrosshairFeedback();
                 }
+            }
+
+            bool bloodNeedsTick = _damageFlashAlpha > 0.001f ||
+                                  (_visible && !_isSpectating &&
+                                   ((_combatState != null && _combatState.MaxHp > 0 && ((float)_combatState.CurrentHp / _combatState.MaxHp) <= 0.50f) ||
+                                    _bleedStacks > 0 ||
+                                    _localLifeState != PlayerLifeState.Alive));
+            if (bloodNeedsTick)
+            {
+                if (_damageFlashAlpha > 0f)
+                {
+                    _damageFlashAlpha = Mathf.Max(0f, _damageFlashAlpha - (Time.deltaTime * 2.4f));
+                }
+
+                _lowHpPulsePhase += Time.deltaTime * 5.2f;
+                UpdateLowHpBloodOverlayVisual();
             }
         }
 
@@ -559,6 +583,19 @@ namespace ZSE.Game.Runtime
             }
 
             _rootContainer = Root.Q("raid-hud-root");
+            _lowHpBloodOverlay = Root.Q("low-hp-blood-overlay");
+            if (_lowHpBloodOverlay != null)
+            {
+                if (_lowHpBloodTexture == null)
+                {
+                    _lowHpBloodTexture = Resources.Load<Texture2D>("Art/UI/T_UI_LowHpBloodOverlay");
+                }
+
+                if (_lowHpBloodTexture != null)
+                {
+                    _lowHpBloodOverlay.style.backgroundImage = new StyleBackground(_lowHpBloodTexture);
+                }
+            }
             _raidTimerValue = Root.Q<Label>("raid-timer-value");
             _infectionAlertCard = Root.Q("infection-alert-card");
             _infectionAlertTitle = Root.Q<Label>("infection-alert-title");
@@ -816,6 +853,13 @@ namespace ZSE.Game.Runtime
 
             if (_combatState != null)
             {
+                if (_lastObservedHp > 0 && _combatState.CurrentHp < _lastObservedHp)
+                {
+                    int lostHp = _lastObservedHp - _combatState.CurrentHp;
+                    _damageFlashAlpha = Mathf.Clamp01(Mathf.Max(_damageFlashAlpha, 0.35f + (lostHp / 60f)));
+                }
+                _lastObservedHp = _combatState.CurrentHp;
+
                 float hpPct = _combatState.MaxHp > 0 ? (float)_combatState.CurrentHp / _combatState.MaxHp : 0f;
                 int hpCapLoss = Math.Max(0, _combatState.MaxHp - _combatState.EffectiveMaxHp);
                 if (_hpValue != null)
@@ -949,6 +993,67 @@ namespace ZSE.Game.Runtime
 
             RenderCrosshairFeedback();
             RenderCoopDownedReviveAndSquad();
+            UpdateLowHpBloodOverlayVisual();
+        }
+
+        /// <summary>
+        /// Issue #32: Drives the fullscreen Nano Banana low-HP blood splatter &amp; vein screen-edge vignette.
+        /// Keeps central sightline 100% unobstructed while making low HP (e.g. 10/100) unmistakably visceral.
+        /// </summary>
+        private void UpdateLowHpBloodOverlayVisual()
+        {
+            if (_lowHpBloodOverlay == null)
+            {
+                _currentLowHpBloodOpacity = 0f;
+                return;
+            }
+
+            if (!_visible || _isSpectating || _combatState == null || _combatState.MaxHp <= 0)
+            {
+                _currentLowHpBloodOpacity = 0f;
+                SetVisible(_lowHpBloodOverlay, false);
+                return;
+            }
+
+            float hpPct = Mathf.Clamp01((float)_combatState.CurrentHp / _combatState.MaxHp);
+            float baseOpacity = 0f;
+
+            if (_localLifeState == PlayerLifeState.Downed || _localLifeState == PlayerLifeState.Dead || _combatState.CurrentHp <= 0)
+            {
+                baseOpacity = 0.94f;
+            }
+            else if (hpPct <= 0.50f)
+            {
+                // Smooth steep ramp: 50% -> 0.16, 30% -> 0.50, 15% -> 0.78, 10% -> 0.88, 1% -> 0.96
+                float severity = Mathf.Clamp01((0.50f - hpPct) / 0.50f);
+                baseOpacity = Mathf.Lerp(0.16f, 0.96f, Mathf.Pow(severity, 0.82f));
+            }
+
+            if (_bleedStacks > 0)
+            {
+                baseOpacity = Mathf.Max(baseOpacity, _bleedStacks >= 2 ? 0.42f : 0.26f);
+            }
+
+            float pulse = 0f;
+            if (hpPct <= 0.35f || _bleedStacks > 0 || _localLifeState == PlayerLifeState.Downed)
+            {
+                float s = Mathf.Sin(_lowHpPulsePhase);
+                float amp = hpPct <= 0.20f ? 0.10f : 0.06f;
+                pulse = s * amp;
+            }
+
+            float finalOpacity = Mathf.Clamp01(Mathf.Max(baseOpacity + pulse, _damageFlashAlpha));
+            _currentLowHpBloodOpacity = finalOpacity;
+
+            if (finalOpacity <= 0.01f)
+            {
+                SetVisible(_lowHpBloodOverlay, false);
+            }
+            else
+            {
+                SetVisible(_lowHpBloodOverlay, true);
+                _lowHpBloodOverlay.style.opacity = finalOpacity;
+            }
         }
 
         private void RenderCoopDownedReviveAndSquad()

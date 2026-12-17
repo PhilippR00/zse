@@ -2683,6 +2683,7 @@ TAB 8: CO-OP LOBBY =============================================================
     font-size: 12px;
     margin-top: 3px;
     white-space: normal;
+    -unity-text-align: upper-left;
 }
 
 .coop-footnote {
@@ -2797,10 +2798,10 @@ Milestone 3.3 — Compact Tetris Grid Previews in Hub AUSRÜSTUNG Tab ==========
 
 .hub-mini-tile-icon {
     position: absolute;
-    left: 2px;
-    right: 2px;
-    top: 2px;
-    bottom: 2px;
+    left: 1px;
+    right: 1px;
+    top: 1px;
+    bottom: 1px;
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;
@@ -2810,12 +2811,20 @@ Milestone 3.3 — Compact Tetris Grid Previews in Hub AUSRÜSTUNG Tab ==========
     position: absolute;
     right: 1px;
     bottom: 0px;
-    color: #F4C75C;
-    font-size: 8px;
-    -unity-font-style: bold;
-    background-color: rgba(14, 20, 26, 0.86);
+    margin-left: 0;
+    margin-right: 0;
+    margin-top: 0;
+    margin-bottom: 0;
     padding-left: 2px;
     padding-right: 2px;
+    padding-top: 0;
+    padding-bottom: 0;
+    color: #F4C75C;
+    font-size: 9px;
+    -unity-font-style: bold;
+    -unity-text-align: lower-right;
+    background-color: rgba(11, 15, 19, 0.72);
+    border-radius: 2px;
 }
 
 .hub-grid-micro-hint {

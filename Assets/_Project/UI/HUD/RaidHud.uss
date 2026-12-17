@@ -28,6 +28,17 @@
     padding-bottom: 18px;
 }
 
+.low-hp-blood-overlay {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
 .top-row {
     flex-direction: row;
     justify-content: space-between;
