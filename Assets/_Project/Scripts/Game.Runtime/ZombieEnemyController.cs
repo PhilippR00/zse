@@ -1035,9 +1035,16 @@ namespace ZSE.Game.Runtime
             if (!isDead && eventSeq != _lastAppliedClientEventSeq)
             {
                 _lastAppliedClientEventSeq = eventSeq;
-                if (eventKind == 1 && HasActiveAnimator)
+                if (eventKind == 1)
                 {
-                    _animator.SetTrigger(_hashAttack);
+                    if (HasActiveAnimator)
+                    {
+                        _animator.SetTrigger(_hashAttack);
+                    }
+
+                    // BUG-064: Replicate distance-attenuated zombie bite/attack audio on Co-op Clients
+                    ZseProceduralAudio audio = _coordinator != null ? _coordinator.ProceduralAudio : FindAnyObjectByType<ZseProceduralAudio>();
+                    audio?.PlayWorldBite(transform.position);
                 }
                 else if (eventKind == 2)
                 {

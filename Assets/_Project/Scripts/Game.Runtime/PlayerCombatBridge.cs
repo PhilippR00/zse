@@ -81,6 +81,9 @@ namespace ZSE.Game.Runtime
         private float _bobPhase;
         private bool _isMovingForBob;
         private bool _isSprintingForBob;
+        private bool _hasPendingClientWeaponSwitch;
+        private ActiveWeaponSlot _pendingClientWeaponSlot;
+        private float _pendingClientWeaponSwitchDeadline;
 
         private bool? _adsInputOverride;
         private float _adsBlend01;
@@ -552,6 +555,22 @@ namespace ZSE.Game.Runtime
             return sprinting;
         }
 
+        public ActiveWeaponSlot ResolveEffectiveReplicatedWeaponSlot(ActiveWeaponSlot hostReplicatedSlot)
+        {
+            if (!_hasPendingClientWeaponSwitch)
+            {
+                return hostReplicatedSlot;
+            }
+
+            if (hostReplicatedSlot == _pendingClientWeaponSlot || Time.unscaledTime >= _pendingClientWeaponSwitchDeadline)
+            {
+                _hasPendingClientWeaponSwitch = false;
+                return hostReplicatedSlot;
+            }
+
+            return _pendingClientWeaponSlot;
+        }
+
         public bool RequestSwitchWeapon(ActiveWeaponSlot slot)
         {
             EnsureInitialized();
@@ -564,6 +583,10 @@ namespace ZSE.Game.Runtime
                     netAuth.RequestClientWeaponSwitchServerRpc(slotIdx);
                     if (_combatState.SwitchWeapon(slot))
                     {
+                        // BUG-062: Protect optimistic client switch against stale 1-frame snapshot snap-back
+                        _hasPendingClientWeaponSwitch = true;
+                        _pendingClientWeaponSlot = slot;
+                        _pendingClientWeaponSwitchDeadline = Time.unscaledTime + 0.45f;
                         if (slot != ActiveWeaponSlot.Firearm)
                         {
                             _adsBlend01 = 0f;

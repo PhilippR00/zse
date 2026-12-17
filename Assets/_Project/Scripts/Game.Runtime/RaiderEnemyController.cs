@@ -883,7 +883,7 @@ namespace ZSE.Game.Runtime
                     Vector3 tracerEnd = muzzleOrigin + (transform.forward * 28f);
                     ShowTracer(muzzleOrigin, tracerEnd, new Color(1.0f, 0.72f, 0.25f, 1.0f), 0.036f);
                     ZseProceduralAudio audio = _coordinator != null ? _coordinator.ProceduralAudio : FindAnyObjectByType<ZseProceduralAudio>();
-                    audio?.PlayRaiderGunshot();
+                    audio?.PlayRaiderGunshot(transform.position);
                 }
                 else if (eventKind == 4)
                 {
@@ -897,7 +897,7 @@ namespace ZSE.Game.Runtime
                         : transform.position + (Vector3.up * 1.25f) + (transform.forward * 0.35f);
                     ShowTracer(swingOrigin, swingOrigin + (transform.forward * 1.6f), new Color(0.85f, 0.88f, 0.92f, 0.9f), 0.07f);
                     ZseProceduralAudio audio = _coordinator != null ? _coordinator.ProceduralAudio : FindAnyObjectByType<ZseProceduralAudio>();
-                    audio?.PlayRaiderMelee();
+                    audio?.PlayRaiderMelee(transform.position);
                 }
                 else if (eventKind == 2)
                 {

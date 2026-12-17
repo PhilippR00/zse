@@ -50,6 +50,9 @@ namespace ZSE.Game.Runtime
 
         private float _footstepTimer;
         private int _lastAlarmPulseCount;
+        private float _clientAlarmTimer;
+        private float _lastClientObservedHp = -1f;
+        private RaidAuthorityNetworkState _cachedNetAuth;
 
         public string LastPlayedClipName { get; private set; } = string.Empty;
         public float LastPlayedVolume { get; private set; }
@@ -195,13 +198,68 @@ namespace ZSE.Game.Runtime
 
         private void Update()
         {
-            if (Application.isBatchMode || _coordinator == null || _coordinator.CurrentPhase != GameLoopPhase.InRaid)
+            if (Application.isBatchMode)
             {
-                _lastAlarmPulseCount = 0;
                 return;
             }
 
-            if (_player != null && _player.CurrentMoveInput.sqrMagnitude > 0.04f)
+            // BUG-064: Lazy re-bind in case ZseProceduralAudio.OnEnable() ran before Coordinator/Player/Combat init on Co-op Clients
+            if (_coordinator == null)
+            {
+                _coordinator = FindAnyObjectByType<RaidGameCoordinator>();
+                if (_coordinator != null)
+                {
+                    _coordinator.PlayerBitten -= HandlePlayerBitten;
+                    _coordinator.PlayerBitten += HandlePlayerBitten;
+                }
+            }
+
+            if (_combat == null)
+            {
+                _combat = _coordinator != null && _coordinator.CombatBridge != null
+                    ? _coordinator.CombatBridge
+                    : FindAnyObjectByType<PlayerCombatBridge>();
+                if (_combat != null)
+                {
+                    _combat.AttackResolved -= HandleAttackResolved;
+                    _combat.AttackResolved += HandleAttackResolved;
+                }
+            }
+
+            if (_player == null)
+            {
+                _player = _coordinator != null && _coordinator.PlayerController != null
+                    ? _coordinator.PlayerController
+                    : FindAnyObjectByType<ThirdPersonCapsuleController>();
+            }
+
+            if (_coordinator == null)
+            {
+                return;
+            }
+
+            bool isClientActiveInRaid = !_coordinator.IsAuthority &&
+                                        (_coordinator.HasAppliedClientRaidInit || _coordinator.CurrentPhase == GameLoopPhase.InRaid);
+            bool inRaid = _coordinator.CurrentPhase == GameLoopPhase.InRaid || isClientActiveInRaid;
+            if (!inRaid)
+            {
+                _lastAlarmPulseCount = 0;
+                _clientAlarmTimer = 0f;
+                _lastClientObservedHp = -1f;
+                return;
+            }
+
+            // BUG-064: Defensive AudioListener guard on Co-op clients so audio is never silently muted
+            if (AudioListener.pause)
+            {
+                AudioListener.pause = false;
+            }
+            if (AudioListener.volume <= 0.001f)
+            {
+                AudioListener.volume = 1f;
+            }
+
+            if (_player != null && _player.enabled && _player.CurrentMoveInput.sqrMagnitude > 0.04f)
             {
                 _footstepTimer -= Time.deltaTime;
                 if (_footstepTimer <= 0f)
@@ -215,10 +273,41 @@ namespace ZSE.Game.Runtime
                 _footstepTimer = 0.10f;
             }
 
-            if (_coordinator.Extraction != null && _coordinator.Extraction.AlarmPulsesEmitted > _lastAlarmPulseCount)
+            if (_coordinator.IsAuthority)
             {
-                _lastAlarmPulseCount = _coordinator.Extraction.AlarmPulsesEmitted;
-                PlayOneShotSafe(_clipAlarmPulse, 0.58f, 1.0f);
+                if (_coordinator.Extraction != null && _coordinator.Extraction.AlarmPulsesEmitted > _lastAlarmPulseCount)
+                {
+                    _lastAlarmPulseCount = _coordinator.Extraction.AlarmPulsesEmitted;
+                    PlayExtractionAlarmPulse();
+                }
+            }
+            else
+            {
+                // BUG-064: Replicate Loud-Exfil siren & damage/bite audio on Co-op Clients from ParticipantSnapshot
+                if (_cachedNetAuth == null) _cachedNetAuth = _coordinator.GetComponent<RaidAuthorityNetworkState>();
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned &&
+                    _cachedNetAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap))
+                {
+                    if (snap.Extracting == 2)
+                    {
+                        _clientAlarmTimer -= Time.deltaTime;
+                        if (_clientAlarmTimer <= 0f)
+                        {
+                            _clientAlarmTimer = 2.6f;
+                            PlayExtractionAlarmPulse();
+                        }
+                    }
+                    else
+                    {
+                        _clientAlarmTimer = 0f;
+                    }
+
+                    if (_lastClientObservedHp >= 0f && snap.Health < _lastClientObservedHp - 0.5f)
+                    {
+                        PlayOneShotSafe(_clipBite, 0.58f, UnityEngine.Random.Range(0.92f, 1.06f));
+                    }
+                    _lastClientObservedHp = snap.Health;
+                }
             }
         }
 
@@ -226,8 +315,86 @@ namespace ZSE.Game.Runtime
         public void PlayLootPickup() => PlayOneShotSafe(_clipLootPickup, 0.50f, 1.0f);
         public void PlayReloadClick() => PlayOneShotSafe(_clipReloadClick, 0.52f, 1.0f);
         public void PlayEmptyClick() => PlayOneShotSafe(_clipEmptyClick, 0.46f, 1.0f);
+        public void PlayExtractionAlarmPulse() => PlayOneShotSafe(_clipAlarmPulse, 0.58f, 1.0f);
         public void PlayRaiderGunshot() => PlayOneShotSafe(_clipRaiderGunshot, 0.58f, UnityEngine.Random.Range(0.92f, 1.06f));
         public void PlayRaiderMelee() => PlayOneShotSafe(_clipMeleeSwing, 0.42f, UnityEngine.Random.Range(0.88f, 1.04f));
+
+        public void PlayRaiderGunshot(Vector3 worldPos)
+        {
+            float atten = ComputeWorldAttenuation(worldPos, 70f);
+            if (atten > 0.02f)
+            {
+                PlayOneShotSafe(_clipRaiderGunshot, 0.58f * atten, UnityEngine.Random.Range(0.92f, 1.06f));
+            }
+        }
+
+        public void PlayRaiderMelee(Vector3 worldPos)
+        {
+            float atten = ComputeWorldAttenuation(worldPos, 24f);
+            if (atten > 0.02f)
+            {
+                PlayOneShotSafe(_clipMeleeSwing, 0.42f * atten, UnityEngine.Random.Range(0.88f, 1.04f));
+            }
+        }
+
+        public void PlayWorldFirearmShot(string weaponId, bool isSuppressed, Vector3 worldPos)
+        {
+            float maxDist = isSuppressed ? 34f : 75f;
+            float atten = ComputeWorldAttenuation(worldPos, maxDist);
+            if (atten <= 0.02f) return;
+
+            AudioClip clip = SelectFirearmClip(weaponId, isSuppressed, out float baseVol);
+            PlayOneShotSafe(clip, baseVol * atten * 0.85f, UnityEngine.Random.Range(0.95f, 1.05f));
+        }
+
+        public void PlayWorldMeleeSwing(string weaponId, Vector3 worldPos)
+        {
+            float atten = ComputeWorldAttenuation(worldPos, 24f);
+            if (atten <= 0.02f) return;
+
+            AudioClip clip = SelectMeleeClip(weaponId, hitTarget: false, out float baseVol);
+            PlayOneShotSafe(clip, baseVol * atten * 0.85f, UnityEngine.Random.Range(0.94f, 1.06f));
+        }
+
+        public void PlayWorldBite(Vector3 worldPos)
+        {
+            float atten = ComputeWorldAttenuation(worldPos, 22f);
+            if (atten <= 0.02f) return;
+
+            PlayOneShotSafe(_clipBite, 0.60f * atten, UnityEngine.Random.Range(0.90f, 1.08f));
+        }
+
+        public void PlayWorldFootstep(Vector3 worldPos, bool isSprinting)
+        {
+            float atten = ComputeWorldAttenuation(worldPos, isSprinting ? 26f : 18f);
+            if (atten <= 0.02f) return;
+
+            PlayOneShotSafe(_clipFootstep, (isSprinting ? 0.36f : 0.22f) * atten, UnityEngine.Random.Range(0.90f, 1.10f));
+        }
+
+        private float ComputeWorldAttenuation(Vector3 worldPos, float maxDistance)
+        {
+            Vector3 listenerPos;
+            Camera mainCam = Camera.main;
+            if (mainCam != null)
+            {
+                listenerPos = mainCam.transform.position;
+            }
+            else if (_player != null)
+            {
+                listenerPos = _player.transform.position;
+            }
+            else
+            {
+                return 0.75f;
+            }
+
+            float dist = Vector3.Distance(listenerPos, worldPos);
+            if (dist <= 4.0f) return 1.0f;
+            if (dist >= maxDistance) return 0f;
+            float t = 1f - ((dist - 4.0f) / Mathf.Max(1f, maxDistance - 4.0f));
+            return Mathf.Clamp01(t * t);
+        }
 
         public AudioClip SelectFirearmClip(string weaponId, bool isSuppressed, out float volume)
         {

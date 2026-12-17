@@ -865,9 +865,10 @@ namespace ZSE.Game.Runtime
 
                 if (_combatBridge != null && _combatBridge.CombatState != null)
                 {
-                    ActiveWeaponSlot replicatedSlot = snap.WeaponIndex == 1
+                    ActiveWeaponSlot rawReplicatedSlot = snap.WeaponIndex == 1
                         ? ActiveWeaponSlot.Firearm
                         : ActiveWeaponSlot.Melee;
+                    ActiveWeaponSlot effectiveSlot = _combatBridge.ResolveEffectiveReplicatedWeaponSlot(rawReplicatedSlot);
                     bool slotChanged = _combatBridge.CombatState.ApplyReplicatedParticipantSnapshot(
                         Mathf.RoundToInt(snap.Health),
                         Mathf.Max(1, Mathf.RoundToInt(snap.MaxHealth)),
@@ -875,7 +876,7 @@ namespace ZSE.Game.Runtime
                         snap.ArmStamina,
                         snap.AmmoInMag,
                         snap.AmmoReserve,
-                        replicatedSlot);
+                        effectiveSlot);
                     if (slotChanged)
                     {
                         _combatBridge.SyncWeaponVisuals();

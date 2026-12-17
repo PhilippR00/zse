@@ -81,6 +81,8 @@ namespace ZSE.Game.Runtime
         private string _lastFirearmId = string.Empty;
         private WeaponAttachmentFlags _lastAttachments;
         private byte _lastWeaponIndex = 255;
+        private ZseProceduralAudio _proceduralAudio;
+        private float _remoteFootstepTimer;
 
         public ulong ClientId => _clientId;
         public string DisplayName => _displayName;
@@ -354,19 +356,33 @@ namespace ZSE.Game.Runtime
             else if (actionEventSeq != _lastActionEventSeq)
             {
                 _lastActionEventSeq = actionEventSeq;
-                if (lifeState == PlayerLifeState.Alive && HasActiveAnimator)
+                if (lifeState == PlayerLifeState.Alive)
                 {
-                    if (actionEventKind == 1 && _hasAnimFireParam)
+                    if (HasActiveAnimator)
                     {
-                        _animator.SetTrigger(_hashFire);
+                        if (actionEventKind == 1 && _hasAnimFireParam)
+                        {
+                            _animator.SetTrigger(_hashFire);
+                        }
+                        else if (actionEventKind == 2 && _hasAnimAttackMeleeParam)
+                        {
+                            _animator.SetTrigger(_hashAttackMelee);
+                        }
+                        else if (actionEventKind == 3 && _hasAnimHitParam)
+                        {
+                            _animator.SetTrigger(_hashHit);
+                        }
                     }
-                    else if (actionEventKind == 2 && _hasAnimAttackMeleeParam)
+
+                    // BUG-064: Play distance-attenuated Co-op teammate weapon shots & melee swings
+                    if (actionEventKind == 1)
                     {
-                        _animator.SetTrigger(_hashAttackMelee);
+                        bool suppressed = (_attachmentFlags & WeaponAttachmentFlags.Suppressor) != 0;
+                        ResolveProceduralAudio()?.PlayWorldFirearmShot(_firearmWeaponId, suppressed, transform.position);
                     }
-                    else if (actionEventKind == 3 && _hasAnimHitParam)
+                    else if (actionEventKind == 2)
                     {
-                        _animator.SetTrigger(_hashHit);
+                        ResolveProceduralAudio()?.PlayWorldMeleeSwing(_meleeWeaponId, transform.position);
                     }
                 }
             }
@@ -734,6 +750,21 @@ namespace ZSE.Game.Runtime
             {
                 _currentMoveAnimSpeed = ComputeStrideMatchedAnimSpeed(_smoothedSpeed);
 
+                if (_smoothedSpeed > 0.65f)
+                {
+                    _remoteFootstepTimer -= Time.deltaTime;
+                    if (_remoteFootstepTimer <= 0f)
+                    {
+                        bool sprinting = _smoothedSpeed > 4.2f;
+                        _remoteFootstepTimer = sprinting ? 0.32f : 0.50f;
+                        ResolveProceduralAudio()?.PlayWorldFootstep(transform.position, sprinting);
+                    }
+                }
+                else
+                {
+                    _remoteFootstepTimer = 0.12f;
+                }
+
                 if (_visualModelTransform != null)
                 {
                     _visualModelTransform.localRotation = Quaternion.Euler(0f, 0f, _smoothedBankDegrees);
@@ -772,6 +803,15 @@ namespace ZSE.Game.Runtime
                     }
                 }
             }
+        }
+
+        private ZseProceduralAudio ResolveProceduralAudio()
+        {
+            if (_proceduralAudio == null)
+            {
+                _proceduralAudio = FindAnyObjectByType<ZseProceduralAudio>();
+            }
+            return _proceduralAudio;
         }
 
         private void LateUpdate()

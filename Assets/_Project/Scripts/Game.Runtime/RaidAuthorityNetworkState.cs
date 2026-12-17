@@ -1254,12 +1254,13 @@ namespace ZSE.Game.Runtime
                     _coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState) &&
                     pState.CanMoveAndAct)
                 {
-                    _coordinator.ParticipantSystem.UpdateWeaponState(
-                        senderId,
-                        weaponIndex,
-                        meleeWeaponId,
-                        firearmWeaponId,
-                        (WeaponAttachmentFlags)attachmentFlags);
+                    // BUG-062: Single Writer for weapon slots on Host — NEVER let an Unreliable pose packet
+                    // overwrite authoritative weapon switches; mirror Host's authoritative slot onto pose instead.
+                    pose.WeaponIndex = pState.EquippedWeaponIndex;
+                    pose.AttachmentFlags = (ushort)pState.ActiveAttachments;
+                    pose.MeleeWeaponId = pState.ActiveMeleeWeaponId ?? string.Empty;
+                    pose.FirearmWeaponId = pState.ActiveFirearmWeaponId ?? string.Empty;
+                    _serverClientPoses[senderId] = pose;
                 }
             }
         }
@@ -1302,12 +1303,13 @@ namespace ZSE.Game.Runtime
                     _coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState) &&
                     pState.CanMoveAndAct)
                 {
-                    _coordinator.ParticipantSystem.UpdateWeaponState(
-                        senderId,
-                        weaponIndex,
-                        meleeWeaponId,
-                        firearmWeaponId,
-                        (WeaponAttachmentFlags)attachmentFlags);
+                    // BUG-062: Single Writer for weapon slots on Host — NEVER let an Unreliable pose packet
+                    // overwrite authoritative weapon switches; mirror Host's authoritative slot onto pose instead.
+                    pose.WeaponIndex = pState.EquippedWeaponIndex;
+                    pose.AttachmentFlags = (ushort)pState.ActiveAttachments;
+                    pose.MeleeWeaponId = pState.ActiveMeleeWeaponId ?? string.Empty;
+                    pose.FirearmWeaponId = pState.ActiveFirearmWeaponId ?? string.Empty;
+                    _serverClientPoses[senderId] = pose;
                 }
             }
         }
