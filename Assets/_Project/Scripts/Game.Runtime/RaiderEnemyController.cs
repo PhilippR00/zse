@@ -79,7 +79,7 @@ namespace ZSE.Game.Runtime
         private const float TracerDuration = 0.09f;
 
         public int RaiderId => _raiderId;
-        public RaiderCombatStyle ActiveStyle => _state != null ? _state.Style : _explicitStyle;
+        public RaiderCombatStyle ActiveStyle => !IsAuthority ? _explicitStyle : (_state != null ? _state.Style : _explicitStyle);
         public RaiderAgentState State => _state;
         public NavMeshAgent NavAgent => _agent;
         public float DeadCorpseElapsed => _deadCorpseElapsed;

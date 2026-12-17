@@ -101,15 +101,15 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 | **BUG-056** | P1 | Co-op / Player-Animationen | Remote-Co-op-Spieler gleitet ohne Lauf-/Sprint-/Kampf-Animationen durch die Welt (`AC_Survivor_Hub.controller` hat nur `Idle_Alert`; `CoopRemotePlayerAvatar.cs` treibt keine Animator-Parameter) | `behoben` | `41d4e16` | `2026-12-17_01` → `Pass6_Verify/01` + `Pass6AvatarGroundingAndAnimPlayModeTests` |
 | **BUG-057** | P0 | Co-op / Loot-, Kisten- & Drop-Sync | Komplett-Audit Kisten/Drops: unsortierte `FindObjectsByType`-Container-Indizes (Desync zwischen PCs), Item-Verlust bei vollem Client-Rucksack, Raider-Drops nie an Clients repliziert, Client-Drops nicht aus Host-`p.Loadout` entfernt | `behoben` | `ebae501` | `Pass6LootExfilAndPersistencePlayModeTests` |
 | **BUG-058** | P0 | Co-op / Extraktion, Save & Revive-Audit | Komplett-Audit Raid-Loop: Clients können nie extrahieren (`RequestClientExtractServerRpc` unbenutzt → Host-Spectator-Softlock), Client-Loot/XP/Credits gehen im Hub verloren (Wegwerf-Session statt `ZseGameApp`-Save), Taschenlampe auf Client gesperrt & `StopLocalReviveHold`-Flag-Reset | `behoben` | `ebae501` | `Pass6LootExfilAndPersistencePlayModeTests` |
-| **BUG-059** | P2 | Hub 2.0 / Waffenschrank & Placement | Waffen im Hintergrund-Waffenschrank überlappen (Schusswaffe quer, Brechstange senkrecht direkt in deren Griff) — alle Schrankwaffen einheitlich vertikal & sauber nebeneinander aufhängen | `offen` | — | `2026-12-17_02` |
-| **BUG-060** | P1 | In-Raid HUD / ADS-Fadenkreuz | Beim Reinvisieren (ADS) bleibt das weiße Hüftfeuer-Fadenkreuz über dem Visier sichtbar statt auszublenden *(Visier-Geometrie selbst erst nach laufender Pipeline bewerten)* | `offen` | — | `2026-12-17_03` |
-| **BUG-061** | P0 | Co-op / Gegner-Replikation (Ghost-Duplikat) | Am Spawn-Punkt von Straßen-Zombies bleibt ein stehendes „Leermodell“ zurück — unabhängig davon, wohin der echte Zombie läuft oder wo er getötet wird (`OnNetworkSpawn` baut `_sceneZombiesById`/`_sceneRaidersById` vor `RefreshSceneCaches()` leer → statisches Original friert am Spawn ein, `else`-Zweig spawnt Duplikat!) | `offen` | — | `2026-12-17_04` |
-| **BUG-062** | P1 | Co-op / Client-Waffenwechsel | Waffenwechsel beim gejointen Co-op-Client unsauber/klemmt: optimistischer `[1]`/`[2]`-Wechsel wird 1 Frame später vom alten `ParticipantSnapshot` zurückgeschnappt, Host pusht nach Switch nicht sofort & `Unreliable`-Pose-RPC überschreibt den Wechsel zurück | `offen` | — | Live-Co-op (2026-12-17) |
-| **BUG-063** | P0 | Co-op / Raider-Replikation (Unsichtbar) | Co-op-Client sieht Raider nicht an ihrer echten Position (`EnsureSceneEnemyLookups` friert `_sceneRaidersById` mit 0 Einträgen vor `RefreshSceneCaches()` ein → 100 % der Raider-Host-Updates werden verworfen; zudem kein Client-Tracer/Audio bei Raider-Schüssen) | `offen` | — | Live-Co-op (2026-12-17) |
-| **BUG-064** | P1 | Co-op / Audio (Client stumm) | Co-op-Mitspieler hört keine Sounds (Remote-Mitspieler, Raider, Zombie-Bisse & Exfil-Alarm haben 0 Client-Audio; eigene Client-Schüsse hängen rein am Host-RPC + `AudioListener`/`ZseProceduralAudio`-Client-Audit nötig) | `offen` | — | Live-Co-op (2026-12-17) |
-| **BUG-065** | P2 | Feature / Inventar (Stapel teilen) | Stapel im In-Raid Tetris-Inventar lassen sich nicht teilen/halbieren (`InventoryGrid` & `RaidInventoryOverlay` fehlt `TrySplitStack` + `HALBIEREN`-Button / `Strg+Drag`-Shortcut) | `offen` | — | Live-Playtest (2026-12-17) |
-| **BUG-066** | P0 | Co-op / Post-Exfil Summary & Spectator | Co-op-Client bleibt nach Extraktion ohne Raid-Übersicht (Loot/XP/Kills/Dauer), ohne HUD und ohne Zuschauer-Modus mit eingefrorener FP-Pistole am Exfil-Tor hängen (`ApplyAuthoritativeClientRaidOutcome` zeigt `_hubOverlay` nie an; umschaltbarer Summary ↔ Spectator-Flow fehlt) | `offen` | — | `2026-12-17_05` |
-| **BUG-067** | P2 | Feature / UI (Spiel beenden) | Es fehlt im gesamten Spiel ein „Spiel beenden“-Button (`Application.Quit()` existiert nirgends) — in Profilauswahl unter `OPTIONEN` sowie im Optionsfenster (& In-Raid-`[Esc]`-Menü) mit sauberem Save-/Co-op-Shutdown nachrüsten | `offen` | — | — |
+| **BUG-059** | P2 | Hub 2.0 / Waffenschrank & Placement | Waffen im Hintergrund-Waffenschrank überlappen (Schusswaffe quer, Brechstange senkrecht direkt in deren Griff) — alle Schrankwaffen einheitlich vertikal & sauber nebeneinander aufhängen | `behoben` | `df8640c` | `2026-12-17_02` → `Pass7_Verify/01` + `Pass7AdsCrosshairAndArmoryRackPlayModeTests` |
+| **BUG-060** | P1 | In-Raid HUD / ADS-Fadenkreuz | Beim Reinvisieren (ADS) bleibt das weiße Hüftfeuer-Fadenkreuz über dem Visier sichtbar statt auszublenden *(Visier-Geometrie selbst erst nach laufender Pipeline bewerten)* | `behoben` | `df8640c` | `2026-12-17_03` → `Pass7_Verify/02` + `Pass7AdsCrosshairAndArmoryRackPlayModeTests` |
+| **BUG-061** | P0 | Co-op / Gegner-Replikation (Ghost-Duplikat) | Am Spawn-Punkt von Straßen-Zombies bleibt ein stehendes „Leermodell“ zurück — unabhängig davon, wohin der echte Zombie läuft oder wo er getötet wird (`OnNetworkSpawn` baut `_sceneZombiesById`/`_sceneRaidersById` vor `RefreshSceneCaches()` leer → statisches Original friert am Spawn ein, `else`-Zweig spawnt Duplikat!) | `behoben` | `c159fde` | `2026-12-17_04` + `Pass7CoopStaticZombieAndRaiderReplicationPlayModeTests` |
+| **BUG-062** | P1 | Co-op / Client-Waffenwechsel | Waffenwechsel beim gejointen Co-op-Client unsauber/klemmt: optimistischer `[1]`/`[2]`-Wechsel wird 1 Frame später vom alten `ParticipantSnapshot` zurückgeschnappt, Host pusht nach Switch nicht sofort & `Unreliable`-Pose-RPC überschreibt den Wechsel zurück | `behoben` | `8a4e2a2` | `Pass7CoopWeaponSwitchAndAudioPlayModeTests` |
+| **BUG-063** | P0 | Co-op / Raider-Replikation (Unsichtbar) | Co-op-Client sieht Raider nicht an ihrer echten Position (`EnsureSceneEnemyLookups` friert `_sceneRaidersById` mit 0 Einträgen vor `RefreshSceneCaches()` ein → 100 % der Raider-Host-Updates werden verworfen; zudem kein Client-Tracer/Audio bei Raider-Schüssen) | `behoben` | `c159fde` | `Pass7CoopStaticZombieAndRaiderReplicationPlayModeTests` |
+| **BUG-064** | P1 | Co-op / Audio (Client stumm) | Co-op-Mitspieler hört keine Sounds (Remote-Mitspieler, Raider, Zombie-Bisse & Exfil-Alarm haben 0 Client-Audio; eigene Client-Schüsse hängen rein am Host-RPC + `AudioListener`/`ZseProceduralAudio`-Client-Audit nötig) | `behoben` | `8a4e2a2` | `Pass7CoopWeaponSwitchAndAudioPlayModeTests` |
+| **BUG-065** | P2 | Feature / Inventar (Stapel teilen) | Stapel im In-Raid Tetris-Inventar lassen sich nicht teilen/halbieren (`InventoryGrid` & `RaidInventoryOverlay` fehlt `TrySplitStack` + `HALBIEREN`-Button / `Strg+Drag`-Shortcut) | `behoben` | `61bce7f` | `Pass7_Verify/03` + `InventoryStackSplitTests` & `Pass7StackSplitAndQuitButtonPlayModeTests` |
+| **BUG-066** | P0 | Co-op / Post-Exfil Summary & Spectator | Co-op-Client bleibt nach Extraktion ohne Raid-Übersicht (Loot/XP/Kills/Dauer), ohne HUD und ohne Zuschauer-Modus mit eingefrorener FP-Pistole am Exfil-Tor hängen (`ApplyAuthoritativeClientRaidOutcome` zeigt `_hubOverlay` nie an; umschaltbarer Summary ↔ Spectator-Flow fehlt) | `behoben` | `987684b` | `2026-12-17_05` → `Pass7_Verify/04` + `Pass7CoopClientPostExfilSummaryAndSpectatorPlayModeTests` |
+| **BUG-067** | P2 | Feature / UI (Spiel beenden) | Es fehlt im gesamten Spiel ein „Spiel beenden“-Button (`Application.Quit()` existiert nirgends) — in Profilauswahl unter `OPTIONEN` sowie im Optionsfenster (& In-Raid-`[Esc]`-Menü) mit sauberem Save-/Co-op-Shutdown nachrüsten | `behoben` | `61bce7f` | `Pass7_Verify/05` + `Pass7StackSplitAndQuitButtonPlayModeTests` |
 
 ---
 
@@ -780,7 +780,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-059 · Hub 2.0: Waffen im Hintergrund-Waffenschrank überlappen (vertikal nebeneinander statt gekreuzt übereinander)
-- **Status:** `offen` · **Priorität:** `P2 (Mittel · Hub-Optik & Zero-Interpenetration)` · **Gemeldet:** 2026-12-17 (Live-Playtest Philipp)
+- **Status:** `behoben` (Commit `df8640c`) · **Priorität:** `P2 (Mittel · Hub-Optik & Zero-Interpenetration)` · **Gemeldet:** 2026-12-17 (Live-Playtest Philipp) · **Verifiziert:** 2026-12-17 (`Pass7AdsCrosshairAndArmoryRackPlayModeTests` + `Pass7_Verify/01`)
 - **Screenshot:** `Docs/Bugs/Screenshots/2026-12-17_02_hub-waffenschrank-waffen-ueberlappen.jpg` (im Reiter `AUSRÜSTUNG` hängen im offenen Waffenschrank hinter Viktor die MP5 waagerecht und die Brechstange senkrecht direkt darunter, sodass der Brechstangen-Schaft direkt in den Pistolengriff der MP5 schneidet)
 - **Beobachtung / Wunsch (Philipp):** Die Waffen im Hintergrund-Waffenschrank überlappen sich. Wenn sie dort aufgehängt werden, sollen alle Waffen **einheitlich vertikal und sauber nebeneinander** hängen (mit klarer Trennung statt Überschneidung).
 - **Bereits geprüfte Code-/Asset-Ursache (read-only):**
@@ -800,7 +800,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-060 · In-Raid HUD: Hüftfeuer-Fadenkreuz verschwindet beim Reinvisieren (ADS) nicht
-- **Status:** `offen` · **Priorität:** `P1 (Hoch · Gunplay-Immersion & Sichtbarkeit)` · **Gemeldet:** 2026-12-17 (Live-Playtest Philipp)
+- **Status:** `behoben` (Commit `df8640c`) · **Priorität:** `P1 (Hoch · Gunplay-Immersion & Sichtbarkeit)` · **Gemeldet:** 2026-12-17 (Live-Playtest Philipp) · **Verifiziert:** 2026-12-17 (`Pass7AdsCrosshairAndArmoryRackPlayModeTests` + `Pass7_Verify/02`)
 - **Screenshot:** `Docs/Bugs/Screenshots/2026-12-17_03_ads-fadenkreuz-bleibt-sichtbar.jpg` (im ADS mit der 9mm-MP liegt das weiße 4-Strich-Hüftfeuer-Fadenkreuz inklusive Mittelpunkt dauerhaft genau über dem Visier/Korn)
 - **Beobachtung / Hinweis (Philipp):**
   - Beim Reinvisieren (ADS) mit Schusswaffen muss das HUD-Fadenkreuz verschwinden.
@@ -825,7 +825,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-061 · Co-op: Nach Zombie-Kill durch Mitspieler bleibt ein stehendes „Leermodell“ (Ghost-Duplikat) auf der Map zurück
-- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Gegner-Sync & Ghost-Duplikate)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest Philipp)
+- **Status:** `behoben` (Commit `c159fde`) · **Priorität:** `P0 (Kritisch · Co-op Gegner-Sync & Ghost-Duplikate)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest Philipp) · **Verifiziert:** 2026-12-17 (`Pass7CoopStaticZombieAndRaiderReplicationPlayModeTests` 2/2)
 - **Screenshot:** `Docs/Bugs/Screenshots/2026-12-17_04_coop-zombie-duplikat-leermodell.jpg` *(eindeutiger Bildbeweis: links auf dem Asphalt liegt der getötete `ClientReplica`-Zombie, direkt daneben steht das identische statische `StreetPatrol`-Duplikat in steifer Pose als „Leermodell“)*
 - **Beobachtung:** Auf dem Co-op-Client bleibt direkt am **Spawn-Punkt** des Zombies dauerhaft ein stehendes, unbewegliches „Leermodell“ zurück — **unabhängig davon**, wohin der echte Zombie läuft oder wo er vom Mitspieler getötet wird.
 - **Bereits geprüfte Code-Ursache (read-only — 100 % reproduzierbare Initialisierungs-Race + Duplikat-Fallback):**
@@ -852,7 +852,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-062 · Co-op-Client: Waffenwechsel (`[1]`/`[2]` & Inventar-Swap) springt zurück / klemmt (Ping-Pong-Desync)
-- **Status:** `offen` · **Priorität:** `P1 (Hoch · Co-op-Kampfgefühl & Zuverlässigkeit)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest Philipp)
+- **Status:** `behoben` (Commit `8a4e2a2`) · **Priorität:** `P1 (Hoch · Co-op-Kampfgefühl & Zuverlässigkeit)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest Philipp) · **Verifiziert:** 2026-12-17 (`Pass7CoopWeaponSwitchAndAudioPlayModeTests`)
 - **Screenshots:** — *(Live-Co-op-Beobachtung am Client)*
 - **Beobachtung:** Beim gejointen Co-op-Mitspieler funktioniert das Wechseln der Waffen nicht sauber (springt zurück, hakt oder reagiert erst nach mehrfachem Drücken).
 - **Bereits geprüfte Code-Ursache (read-only — 3 ineinandergreifende Ping-Pong-Ursachen):**
@@ -875,7 +875,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-063 · Co-op-Client: Raider für den Mitspieler komplett unsichtbar (an Spawnpunkt eingefroren)
-- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Gegner-Sichtbarkeit)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest Philipp)
+- **Status:** `behoben` (Commit `c159fde`) · **Priorität:** `P0 (Kritisch · Co-op Gegner-Sichtbarkeit)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest Philipp) · **Verifiziert:** 2026-12-17 (`Pass7CoopStaticZombieAndRaiderReplicationPlayModeTests` 2/2)
 - **Screenshots:** — *(Live-Co-op-Beobachtung: Host kämpft gegen Raider, Mitspieler sieht keinen Raider)*
 - **Beobachtung:** Im Co-op-Modus konnte der gejointe Mitspieler die Raider nicht sehen, während sie auf dem Host aktiv waren und kämpften.
 - **Bereits geprüfte Code-Ursache (read-only):**
@@ -897,7 +897,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-064 · Co-op-Client: Mitspieler hört keine Sounds (fehlende Remote-/Welt-Audio-Replikation & Client-Audio-Audit)
-- **Status:** `offen` · **Priorität:** `P1 (Hoch · Co-op-Atmosphäre & Kampf-Lesbarkeit)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest Philipp)
+- **Status:** `behoben` (Commit `8a4e2a2`) · **Priorität:** `P1 (Hoch · Co-op-Atmosphäre & Kampf-Lesbarkeit)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest Philipp) · **Verifiziert:** 2026-12-17 (`Pass7CoopWeaponSwitchAndAudioPlayModeTests`)
 - **Screenshots:** — *(Live-Co-op-Beobachtung am Client)*
 - **Beobachtung:** Der gejointe Co-op-Mitspieler hört im Raid keine Sounds.
 - **Bereits geprüfte Code-Ursache (read-only):**
@@ -924,7 +924,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-065 · Feature / UX: Stapel im Inventar teilen / halbieren (Stack-Splitting)
-- **Status:** `offen` · **Priorität:** `P2 (Mittel · Inventar-Komfort & Survival-UX)` · **Gemeldet:** 2026-12-17 (Live-Playtest Philipp)
+- **Status:** `behoben` (Commit `61bce7f`) · **Priorität:** `P2 (Mittel · Inventar-Komfort & Survival-UX)` · **Gemeldet:** 2026-12-17 (Live-Playtest Philipp) · **Verifiziert:** 2026-12-17 (`InventoryStackSplitTests` 5/5 + `Pass7StackSplitAndQuitButtonPlayModeTests` + `Pass7_Verify/03`)
 - **Screenshots:** — *(Feature-/UX-Wunsch aus Live-Playtest)*
 - **Beobachtung / Wunsch (Philipp):** Im Inventar lassen sich gestapelte Items (z. B. Munition, Verbände, Schrott, Konserven) bisher nicht teilen — man sollte Stapel sauber **halbieren** können (z. B. um die Hälfte in den Secure Container zu legen, einem Co-op-Mitspieler abzugeben/zu droppen oder Platz im Tetris-Raster zu schaffen).
 - **Bereits geprüfter Code-Bestand (read-only):**
@@ -948,7 +948,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-066 · Co-op-Client: Nach Extraktion am Exfil-Tor ohne Raid-Übersicht, ohne HUD & ohne Zuschauer-Modus eingefroren
-- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Exfil-Flow & UX)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest Philipp)
+- **Status:** `behoben` (Commit `987684b`) · **Priorität:** `P0 (Kritisch · Co-op Exfil-Flow & UX)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest Philipp) · **Verifiziert:** 2026-12-17 (`Pass7CoopClientPostExfilSummaryAndSpectatorPlayModeTests` + `Pass7_Verify/04`)
 - **Screenshot:** `Docs/Bugs/Screenshots/2026-12-17_05_coop-client-nach-exfil-stuck-ohne-summary-und-spectator.jpg` (Client hat am Exfil-Tor `SPERRZONE SEKTOR 01 · EVAKUIERUNG · EXFIL` extrahiert, steht aber bewegungsunfähig ohne jegliches HUD, ohne Raid-Auswertung und mit noch sichtbarer First-Person-Pistole am Tor fest)
 - **Beobachtung / Wunsch (Philipp):**
   - Nach der Extraktion sieht der Co-op-Mitspieler **keinerlei Raid-Übersicht** (gelootete Items, gesammelte XP, Eliminierungen, Raid-Dauer usw.) und ist im leeren Exfil-Bildschirm „stuck“, während er auf den noch aktiven Host wartet.
@@ -979,7 +979,7 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 ---
 
 ### BUG-067 · Feature / UX: „Spiel beenden“-Button im Hauptmenü (Profilauswahl) & im Optionsfenster
-- **Status:** `offen` · **Priorität:** `P2 (Mittel · Basis-UX / Vollbild-Bedienbarkeit)` · **Gemeldet:** 2026-12-17 (Live-Playtest Philipp)
+- **Status:** `behoben` (Commit `61bce7f`) · **Priorität:** `P2 (Mittel · Basis-UX / Vollbild-Bedienbarkeit)` · **Gemeldet:** 2026-12-17 (Live-Playtest Philipp) · **Verifiziert:** 2026-12-17 (`Pass7StackSplitAndQuitButtonPlayModeTests` + `Pass7_Verify/05`)
 - **Screenshots:** — *(Feature-/UX-Lücke — aktuell nur per `Alt+F4` oder Fenster-`X` beendbar)*
 - **Beobachtung / Wunsch (Philipp):**
   - Dem Spiel fehlt aktuell jeglicher Knopf zum Beenden des Spiels (im Vollbildmodus kommt man gar nicht regulär aus dem Spiel).
