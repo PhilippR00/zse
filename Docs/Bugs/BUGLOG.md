@@ -101,6 +101,15 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 | **BUG-056** | P1 | Co-op / Player-Animationen | Remote-Co-op-Spieler gleitet ohne Lauf-/Sprint-/Kampf-Animationen durch die Welt (`AC_Survivor_Hub.controller` hat nur `Idle_Alert`; `CoopRemotePlayerAvatar.cs` treibt keine Animator-Parameter) | `behoben` | `41d4e16` | `2026-12-17_01` → `Pass6_Verify/01` + `Pass6AvatarGroundingAndAnimPlayModeTests` |
 | **BUG-057** | P0 | Co-op / Loot-, Kisten- & Drop-Sync | Komplett-Audit Kisten/Drops: unsortierte `FindObjectsByType`-Container-Indizes (Desync zwischen PCs), Item-Verlust bei vollem Client-Rucksack, Raider-Drops nie an Clients repliziert, Client-Drops nicht aus Host-`p.Loadout` entfernt | `behoben` | `ebae501` | `Pass6LootExfilAndPersistencePlayModeTests` |
 | **BUG-058** | P0 | Co-op / Extraktion, Save & Revive-Audit | Komplett-Audit Raid-Loop: Clients können nie extrahieren (`RequestClientExtractServerRpc` unbenutzt → Host-Spectator-Softlock), Client-Loot/XP/Credits gehen im Hub verloren (Wegwerf-Session statt `ZseGameApp`-Save), Taschenlampe auf Client gesperrt & `StopLocalReviveHold`-Flag-Reset | `behoben` | `ebae501` | `Pass6LootExfilAndPersistencePlayModeTests` |
+| **BUG-059** | P2 | Hub 2.0 / Waffenschrank & Placement | Waffen im Hintergrund-Waffenschrank überlappen (Schusswaffe quer, Brechstange senkrecht direkt in deren Griff) — alle Schrankwaffen einheitlich vertikal & sauber nebeneinander aufhängen | `offen` | — | `2026-12-17_02` |
+| **BUG-060** | P1 | In-Raid HUD / ADS-Fadenkreuz | Beim Reinvisieren (ADS) bleibt das weiße Hüftfeuer-Fadenkreuz über dem Visier sichtbar statt auszublenden *(Visier-Geometrie selbst erst nach laufender Pipeline bewerten)* | `offen` | — | `2026-12-17_03` |
+| **BUG-061** | P0 | Co-op / Gegner-Replikation (Ghost-Duplikat) | Am Spawn-Punkt von Straßen-Zombies bleibt ein stehendes „Leermodell“ zurück — unabhängig davon, wohin der echte Zombie läuft oder wo er getötet wird (`OnNetworkSpawn` baut `_sceneZombiesById`/`_sceneRaidersById` vor `RefreshSceneCaches()` leer → statisches Original friert am Spawn ein, `else`-Zweig spawnt Duplikat!) | `offen` | — | `2026-12-17_04` |
+| **BUG-062** | P1 | Co-op / Client-Waffenwechsel | Waffenwechsel beim gejointen Co-op-Client unsauber/klemmt: optimistischer `[1]`/`[2]`-Wechsel wird 1 Frame später vom alten `ParticipantSnapshot` zurückgeschnappt, Host pusht nach Switch nicht sofort & `Unreliable`-Pose-RPC überschreibt den Wechsel zurück | `offen` | — | Live-Co-op (2026-12-17) |
+| **BUG-063** | P0 | Co-op / Raider-Replikation (Unsichtbar) | Co-op-Client sieht Raider nicht an ihrer echten Position (`EnsureSceneEnemyLookups` friert `_sceneRaidersById` mit 0 Einträgen vor `RefreshSceneCaches()` ein → 100 % der Raider-Host-Updates werden verworfen; zudem kein Client-Tracer/Audio bei Raider-Schüssen) | `offen` | — | Live-Co-op (2026-12-17) |
+| **BUG-064** | P1 | Co-op / Audio (Client stumm) | Co-op-Mitspieler hört keine Sounds (Remote-Mitspieler, Raider, Zombie-Bisse & Exfil-Alarm haben 0 Client-Audio; eigene Client-Schüsse hängen rein am Host-RPC + `AudioListener`/`ZseProceduralAudio`-Client-Audit nötig) | `offen` | — | Live-Co-op (2026-12-17) |
+| **BUG-065** | P2 | Feature / Inventar (Stapel teilen) | Stapel im In-Raid Tetris-Inventar lassen sich nicht teilen/halbieren (`InventoryGrid` & `RaidInventoryOverlay` fehlt `TrySplitStack` + `HALBIEREN`-Button / `Strg+Drag`-Shortcut) | `offen` | — | Live-Playtest (2026-12-17) |
+| **BUG-066** | P0 | Co-op / Post-Exfil Summary & Spectator | Co-op-Client bleibt nach Extraktion ohne Raid-Übersicht (Loot/XP/Kills/Dauer), ohne HUD und ohne Zuschauer-Modus mit eingefrorener FP-Pistole am Exfil-Tor hängen (`ApplyAuthoritativeClientRaidOutcome` zeigt `_hubOverlay` nie an; umschaltbarer Summary ↔ Spectator-Flow fehlt) | `offen` | — | `2026-12-17_05` |
+| **BUG-067** | P2 | Feature / UI (Spiel beenden) | Es fehlt im gesamten Spiel ein „Spiel beenden“-Button (`Application.Quit()` existiert nirgends) — in Profilauswahl unter `OPTIONEN` sowie im Optionsfenster (& In-Raid-`[Esc]`-Menü) mit sauberem Save-/Co-op-Shutdown nachrüsten | `offen` | — | — |
 
 ---
 
@@ -767,6 +776,232 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
   3. **Client-Taschenlampe `[F]` freigeben:** Lokale Taschenlampe (`_atmosphere.ToggleFlashlight()` + `SuburbAtmosphereController` + Audio) für Clients zulassen (ohne Host-Simulation zu mutieren; Tag/Nacht-Preset bleibt Host-authoritativ).
   4. **`StopLocalReviveHold()` bereinigen:** Nur `_isHoldingRevive = false`, `_reviveTargetClientId = NoReviverClientId` und `ApplyReviveCancelOnHost` / `RequestClientReviveCancelServerRpc` ausführen (keine Spectator-/Finish-Flags anfassen!); Distanzcheck in `FindNearestDownedTeammateInRange` einheitlich auf `FootWorldPosition`.
   5. **Test-/Audit-Idee:** 2-Peer-NGO-PlayMode-Test (`CoopClientExtractionAndPersistencePlayModeTests`): Client läuft in Quiet-Edge-Exfil-Zone → Client-HUD zeigt Exfil-Banner & Countdown → Client extrahiert erfolgreich → Host extrahiert ebenfalls → beide Profile speichern Loot & XP persistent in `ZseGameApp` ohne Softlock; zusätzlich Test für Client-`[F]`-Taschenlampe & Revive-Cancel ohne Spectator-Reset.
+
+---
+
+### BUG-059 · Hub 2.0: Waffen im Hintergrund-Waffenschrank überlappen (vertikal nebeneinander statt gekreuzt übereinander)
+- **Status:** `offen` · **Priorität:** `P2 (Mittel · Hub-Optik & Zero-Interpenetration)` · **Gemeldet:** 2026-12-17 (Live-Playtest Philipp)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-17_02_hub-waffenschrank-waffen-ueberlappen.jpg` (im Reiter `AUSRÜSTUNG` hängen im offenen Waffenschrank hinter Viktor die MP5 waagerecht und die Brechstange senkrecht direkt darunter, sodass der Brechstangen-Schaft direkt in den Pistolengriff der MP5 schneidet)
+- **Beobachtung / Wunsch (Philipp):** Die Waffen im Hintergrund-Waffenschrank überlappen sich. Wenn sie dort aufgehängt werden, sollen alle Waffen **einheitlich vertikal und sauber nebeneinander** hängen (mit klarer Trennung statt Überschneidung).
+- **Bereits geprüfte Code-/Asset-Ursache (read-only):**
+  1. **4 übereinander gestapelte Horizontal-Anker bei nur `0,28 m` Zeilenabstand (`Tools/Blender/build_hub_bunker.py`, Z. 732–742 & Z. 815–818):**
+     - Alle 4 Anker `Anchor_ArmoryWeapon_0..3` liegen an derselben horizontalen Mitte (`lx = 0.0`) eng übereinander (`ly = 1.64, 1.36, 1.08, 0.82`, `lz_off = -0.06`, Rotation `(0, ayaw + 90°, 0)`), obwohl die Lochwand `ArmoryRack_Peg` (`Z. 738`) **`1,30 m` breit** und über dem unteren Holzregal + Deko (`ArmoryRack_BaseShelf` bei `y = 0,44 m`, Munitionskisten/Helm bis `y ≈ 0,69 m`) ca. **`1,25 m` frei hoch** (`y ≈ 0,72..1,97 m`) ist.
+  2. **Unterschiedliche lokale Längsachsen der `WP_*_World`-Prefabs + blinde `Quaternion.identity`-Montage (`Assets/_Project/Scripts/Game.Runtime/HubBunkerLiveStageController.cs`, Z. 917–964, `UpdateArmoryWeaponRack` & `Assets/_Project/Data/weapon_visuals.json`, Z. 6–207):**
+     - `UpdateArmoryWeaponRack` lädt bis zu 4 Stash-Waffen in Prioritätsreihenfolge (`ArmoryRackOrderedWeaponIds`) und setzt sie pauschal mit `localPosition = Vector3.zero` und `localRotation = Quaternion.identity` auf `Anchor_ArmoryWeapon_0..3` (Z. 958–960) — ganz ohne `armoryRackEuler` oder Bounds-Prüfung (anders als `SeatInstanceFlushOnWorkbenchMat` auf der Werkbank in Z. 833–893).
+     - Da alle Schusswaffen (`gun_pistol_9mm`, `gun_smg_9mm`, `gun_shotgun_12g`, `gun_carbine_556`) ihre Lauf-Längsachse entlang lokal **`+Z`** haben, hängen sie auf dem Anker **waagerecht**; alle Nahkampfwaffen (`melee_crowbar`, `melee_fire_axe`, `melee_combat_knife`) haben ihre Stiel-Längsachse hingegen entlang lokal **`+Y`** und stehen daher **senkrecht** direkt in den darüberliegenden Slot hinein.
+- **Sauberer Fix-Ansatz:**
+  1. **Anker im Waffenschrank auf 4 vertikale Spalten nebeneinander umbauen (`Tools/Blender/build_hub_bunker.py`, Z. 815–818 → `Env_HubBunker.fbx` neu exportieren):**
+     - `Anchor_ArmoryWeapon_0..3` nebeneinander über die `1,30 m` breite Lochwand verteilen (z. B. `lx = -0.45, -0.15, +0.15, +0.45`, gemeinsame Mitte `ly = 1.34`, `lz_off = -0.06`, `rot_deg_u = (0.0, ayaw, 0.0)` mit Front Richtung Schranköffnung) — ergibt `0,30 m` Spaltenbreite pro Waffe und `0,20 m` Randabstand zu `ArmoryRack_SideL/R`.
+  2. **Datengetriebene Vertikal-Ausrichtung + Bounds-Zentrierung (`Assets/_Project/Data/weapon_visuals.json`, `WeaponVisualCatalog.cs`, `HubBunkerLiveStageController.cs`):**
+     - `WeaponVisualEntry` um `armoryRackEuler` erweitern, sodass **sowohl Schusswaffen (`+Z` → vertikal, z. B. Lauf nach oben & Profil flach parallel zur Lochwand) als auch Nahkampfwaffen (`+Y` → vertikal & Profil flach parallel zur Lochwand)** einheitlich senkrecht hängen.
+     - In `UpdateArmoryWeaponRack` analog zu `SeatInstanceFlushOnWorkbenchMat` eine kurze Helper-Methode `SeatArmoryWeaponInVerticalSlot(...)` ergänzen, die jede Instanz anhand realer Renderer-Bounds exakt mittig in ihrer Spalte zentriert, bündig vor der Lochwand (`ArmoryRack_Peg`) ausrichtet und innerhalb der freien Innenhöhe (`y ∈ [0.74, 1.94]`) hält.
+  3. **Test-/Audit-Idee:** In `HubBunker20OverhaulPlayModeTests.cs` (oder `HubBunkerRealismAuditTests.cs`) einen Test mit gemischter 4-Waffen-Bestückung (z. B. `gun_carbine_556`, `gun_shotgun_12g`, `gun_smg_9mm`, `melee_crowbar`) ergänzen, der verifiziert: (a) alle aktiven `ArmoryRack_*`-Instanzen hängen vertikal (`bounds.size.y > bounds.size.x` & `> bounds.size.z`), (b) paarweise **0 Bounds-Überschneidungen** mit Mindestabstand `≥ 0,03 m`, (c) alle Bounds liegen komplett im offenen Schrank-Innenraum oberhalb von Regal/Deko (`min.y > 0,70 m`, `max.y < 1,99 m`).
+
+---
+
+### BUG-060 · In-Raid HUD: Hüftfeuer-Fadenkreuz verschwindet beim Reinvisieren (ADS) nicht
+- **Status:** `offen` · **Priorität:** `P1 (Hoch · Gunplay-Immersion & Sichtbarkeit)` · **Gemeldet:** 2026-12-17 (Live-Playtest Philipp)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-17_03_ads-fadenkreuz-bleibt-sichtbar.jpg` (im ADS mit der 9mm-MP liegt das weiße 4-Strich-Hüftfeuer-Fadenkreuz inklusive Mittelpunkt dauerhaft genau über dem Visier/Korn)
+- **Beobachtung / Hinweis (Philipp):**
+  - Beim Reinvisieren (ADS) mit Schusswaffen muss das HUD-Fadenkreuz verschwinden.
+  - *Bewusst zurückgestellte Randnotiz:* Das noch nicht ganz saubere Visierbild/Sight-Alignment der Waffe selbst wird **vorerst nicht separat angefasst** — hier erst die Ergebnisse der parallelen Waffen-/Asset-Pipeline abwarten.
+- **Bereits geprüfte Code-Ursache (read-only):**
+  1. **Keine Verdrahtung von `PlayerCombatBridge.AdsBlend01` / `IsAimingDownSights` zum `RaidHudController`:**
+     - `Assets/_Project/Scripts/Game.Runtime/PlayerCombatBridge.cs` (Z. 121–122 & Z. 1604–1606) berechnet zwar jeden Frame exakt `_adsBlend01` (`0..1`) und `IsAimingDownSights` (`_adsBlend01 > 0.5f`), reicht diesen Zustand aber an keiner Stelle an das HUD weiter.
+  2. **`RaidHudController` unterdrückt das Fadenkreuz nur bei Spectator/Modals — und koppelt den Hitmarker daran (`Assets/_Project/Scripts/Game.Runtime/RaidHudController.cs`, Z. 292–301 & Z. 1094–1118):**
+     - `SetCrosshairSuppressed(bool)` wird ausschließlich von `RaidGameCoordinator` für Spectator-Modus und offene Modals (`Inventar` / `Optionen`) aufgerufen (`RaidGameCoordinator.HudAndLifecycle.cs`, Z. 465, 699, 944, 976, 1048 sowie `RaidGameCoordinator.ActionsAndLoot.cs`, Z. 374, 420, 499).
+     - Zudem blendet `RenderCrosshairFeedback()` (Z. 1096–1109) über dasselbe Flag `_crosshairSuppressed` auch den **Hitmarker (`_hitmarkerRing`, Z. 1108)** aus — bloßes Wiederverwenden von `SetCrosshairSuppressed(true)` im ADS würde also Treffer-Feedback beim Zielen abschalten!
+- **Sauberer Fix-Ansatz:**
+  1. **`RaidHudController.cs` (Z. 98, 292–301 & 1094–1118):**
+     - Eigenes Feld `_adsCrosshairBlend01` + Methode `SetAdsCrosshairBlend(float adsBlend01)` (geclamped `0..1`, mit Schwellwert-/Änderungsschutz gegen unnötige UI-Updates) ergänzen.
+     - In `RenderCrosshairFeedback()`:
+       - `_crosshairReticle` nur anzeigen, wenn `!_crosshairSuppressed && _adsCrosshairBlend01 < 0.85f` (oder noch sauberer: bei `_adsCrosshairBlend01 > 0.05f` per `style.opacity = Mathf.Clamp01(1f - _adsCrosshairBlend01 * 2.5f)` zügig ausblenden und ab `>= 0.40f` hart auf `DisplayStyle.None` setzen, sodass das Fadenkreuz bereits während des Anlegens spürbar verschwindet).
+       - `_meleeRangeBadge` im ADS ebenfalls ausblenden (`!_crosshairSuppressed && _meleeTargetInRange && _adsCrosshairBlend01 < 0.25f`).
+       - **`_hitmarkerRing` unabhängig von ADS sichtbar lassen** (`bool showHit = !_crosshairSuppressed && _hitmarkerRemainingSeconds > 0f;`), damit Treffer/Kills über Kimme/Korn & Red-Dot weiterhin klares Feedback geben.
+  2. **`RaidGameCoordinator.cs` / `RaidGameCoordinator.HudAndLifecycle.cs`:**
+     - Jeden Frame in **sowohl Solo-/Host-Update als auch Co-op-Client-Update** `_raidHud?.SetAdsCrosshairBlend(_combatBridge != null ? _combatBridge.AdsBlend01 : 0f);` pushen (und bei Tod/Phase-Wechsel/Reset auf `0f` zurücksetzen).
+  3. **Test-/Audit-Idee:** In `Milestone42WeaponsAndModdingPlayModeTests.cs` (oder einem eigenen `RaidHudAdsCrosshairPlayModeTests`) per `_combatBridge.SetAdsInputOverride(true)` ins ADS wechseln → nach Blend-Frames prüfen, dass `_crosshairReticle.resolvedStyle.display == DisplayStyle.None` (bzw. `opacity == 0`), ein ausgelöster `TriggerHitmarker(isKill: false)` aber im ADS weiterhin sichtbar bleibt, und nach `SetAdsInputOverride(false)` das Hüftfeuer-Fadenkreuz wieder sauber erscheint.
+
+---
+
+### BUG-061 · Co-op: Nach Zombie-Kill durch Mitspieler bleibt ein stehendes „Leermodell“ (Ghost-Duplikat) auf der Map zurück
+- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Gegner-Sync & Ghost-Duplikate)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest Philipp)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-17_04_coop-zombie-duplikat-leermodell.jpg` *(eindeutiger Bildbeweis: links auf dem Asphalt liegt der getötete `ClientReplica`-Zombie, direkt daneben steht das identische statische `StreetPatrol`-Duplikat in steifer Pose als „Leermodell“)*
+- **Beobachtung:** Auf dem Co-op-Client bleibt direkt am **Spawn-Punkt** des Zombies dauerhaft ein stehendes, unbewegliches „Leermodell“ zurück — **unabhängig davon**, wohin der echte Zombie läuft oder wo er vom Mitspieler getötet wird.
+- **Bereits geprüfte Code-Ursache (read-only — 100 % reproduzierbare Initialisierungs-Race + Duplikat-Fallback):**
+  1. **Kritische Startup-Reihenfolge (`RaidAuthorityNetworkState.OnNetworkSpawn` läuft vor `RaidGameCoordinator.Start`):**
+     - `Assets/_Project/Scripts/Game.Runtime/RaidGameCoordinator.cs` ruft `RefreshSceneCaches()` erst in **`Start()` (Z. 305)** auf — in `Awake()` (Z. 191–212) bleibt `_zombies` (`ActiveZombies`) komplett **leer (`Count == 0`)** und `_raiders` (`ActiveRaiders`) ebenfalls leer.
+     - Lädt ein Co-op-Client die Raid-Map per NGO `SceneManager.LoadScene`, feuert NGO **`RaidAuthorityNetworkState.OnNetworkSpawn()` (Z. 754–799)** jedoch **vor** `RaidGameCoordinator.Start()`.
+     - Dort ruft Z. 797 sofort `ApplyClientVisualReplicas()` → **`EnsureSceneEnemyLookups()` (`RaidAuthorityNetworkState.cs`, Z. 2260 & Z. 2427–2456)** auf.
+     - `EnsureSceneEnemyLookups()` setzt sofort **`_sceneEnemyLookupBuilt = true;` (Z. 2434)**, obwohl `_coordinator.ActiveZombies.Count == 0` ist — damit bleiben **`_sceneZombiesById` und `_sceneRaidersById` für den gesamten Raid permanent leer (0 Einträge)!**
+  2. **Duplikat-Spawn statt Matching für alle statischen Straßen-Zombies (`RaidAuthorityNetworkState.cs`, Z. 2269–2296):**
+     - Alle `StreetPatrol_Walker_*` / `StreetPatrol_Runner_*` der Szene (`WorldCompilerEditor.cs`, Z. 5864: `_enemyId = 101..1XX`, also `< DynamicEnemyIdThreshold [500]`) scheitern in `ApplyClientVisualReplicas()` an `_sceneZombiesById.TryGetValue(e.EntityId, ...)` (Z. 2270) und rutschen in den **`else`-Zweig (Z. 2275–2296)**!
+     - Der `else`-Zweig instanziiert für jeden statischen Straßen-Zombie ein **zweites Duplikat (`ClientReplica_Walker_10X`)**, das sich bewegt und beim Kill durch den Mitspieler stirbt/umfällt — während der **ursprüngliche statische Szenen-Zombie (`StreetPatrol_*`) komplett ungesteuert, aufrecht stehend und mit aktivem Collider als totes „Leermodell“ an seinem Spawn-Punkt verbleibt!**
+     - **Nebeneffekt auf Raider:** Weil `_sceneRaidersById` in derselben leeren `EnsureSceneEnemyLookups()`-Runde mit 0 Einträgen eingefroren wird (Z. 2446–2455), bleiben auch alle **Raider auf Co-op-Clients** an ihren Spawnpunkten eingefroren statt `ApplyClientReplicatedState` zu erhalten.
+  3. **Zusätzliche Absicherung gegen Distanz-Drop bei Kills > 35 m (`PushEnemyAndLootSnapshot`, Z. 1097):**
+     - `score = (!z.IsAlive && minSq > 1225f) ? minSq + 25000f : minSq` stuft tote Gegner > 35 m sofort ans Listenende ab — fällt ein statischer Zombie dadurch in dichten Zonen aus den Top 64, bevor der Client einmal `IsDead == true` empfangen hat, bliebe sein statisches Modell ebenfalls lebendig stehen.
+- **Sauberer Fix-Ansatz:**
+  1. **Startup-Reihenfolge & Cache-Invalidierung (`RaidGameCoordinator.cs` + `RaidAuthorityNetworkState.cs`):**
+     - `EnsureSceneEnemyLookups()` (Z. 2427–2456) darf `_sceneEnemyLookupBuilt = true` **niemals** bei leeren Caches dauerhaft einfrieren: wenn `_coordinator.ActiveZombies.Count == 0 && _coordinator.ActiveRaiders.Count == 0`, direkt `_coordinator.RefreshSceneCaches()` anstoßen (und zusätzlich `RefreshSceneCaches()` in `RaidGameCoordinator.Awake()` ausführen bzw. `InvalidateSceneEnemyLookups()` auf `RaidAuthorityNetworkState` melden).
+  2. **Kein Duplikat-Spawn für statische Szenen-IDs (`ApplyClientVisualReplicas`, Z. 2269–2296):**
+     - Den `if`/`else`-Zweig sauber nach `if (e.EntityId < DynamicEnemyIdThreshold)` vs. `else` (`>= DynamicEnemyIdThreshold`) trennen: für statische IDs (`< 500`) bei einem Lookup-Miss einmalig `RebuildSceneEnemyLookups()` versuchen und **niemals** eine zweite `ClientReplica_*` über einen vorhandenen Szenen-Zombie instanziieren!
+  3. **Garantierte Todes-Zustellung für Kills außerhalb 35 m (`PushEnemyAndLootSnapshot`, Z. 1097):**
+     - Frisch getötete Gegner (`DeadCorpseElapsed < 3.0f` o. Ä.) mindestens einige Sekunden ohne `+25000f`-Strafscore priorisieren (oder tote statische IDs kompakt als `DeadStaticEnemyIds` mitführen), damit kein Client eine `IsDead = true`-Transition verpasst.
+  4. **Test-/Audit-Idee:** 2-Peer-NGO-PlayMode-Test (`Pass7CoopStaticZombieNoGhostDuplicatePlayModeTests`): Simuliert explizit die echte NGO-Startup-Reihenfolge (`OnNetworkSpawn()` + erster `WorldEntitiesSnapshot` **vor** `RaidGameCoordinator.Start()` / `RefreshSceneCaches()`), tötet einen statischen `StreetPatrol`-Zombie (`EnemyId = 101`) sowie einen Raider auf dem Host → prüfen, dass auf dem Client (a) **0** `ClientReplica_*` für `EntityId < 500` gespawnt wurden, (b) `StreetPatrol_101` exakt `IsAlive == false` + `Collider.enabled == false` ist und (c) keine doppelten oder stehenden Ghost-Zombie-Instanzen mit gleicher `EnemyId` existieren.
+
+---
+
+### BUG-062 · Co-op-Client: Waffenwechsel (`[1]`/`[2]` & Inventar-Swap) springt zurück / klemmt (Ping-Pong-Desync)
+- **Status:** `offen` · **Priorität:** `P1 (Hoch · Co-op-Kampfgefühl & Zuverlässigkeit)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest Philipp)
+- **Screenshots:** — *(Live-Co-op-Beobachtung am Client)*
+- **Beobachtung:** Beim gejointen Co-op-Mitspieler funktioniert das Wechseln der Waffen nicht sauber (springt zurück, hakt oder reagiert erst nach mehrfachem Drücken).
+- **Bereits geprüfte Code-Ursache (read-only — 3 ineinandergreifende Ping-Pong-Ursachen):**
+  1. **Sofortiges 1-Frame-Snap-Back auf dem Client (`PlayerCombatBridge.cs`, Z. 538–560 vs. `RaidGameCoordinator.HudAndLifecycle.cs`, Z. 710–727):**
+     - Bei `[1]`/`[2]` sendet `PlayerCombatBridge.RequestSwitchWeapon()` (`Z. 547`) `RequestClientWeaponSwitchServerRpc(slotIdx)` und wechselt lokal optimistisch sofort `_combatState.SwitchWeapon(slot)` + `SyncWeaponVisuals()` (`Z. 548–556`).
+     - Bereits im **nächsten Frame (16 ms später — noch bevor die Server-Antwort zurück sein kann)** ruft `RefreshClientHudFromNetworkState()` (`RaidGameCoordinator.HudAndLifecycle.cs`, Z. 710–727) blind `ApplyReplicatedParticipantSnapshot(..., replicatedSlot)` mit dem noch **alten** `snap.WeaponIndex` auf → **der Client schnappt sofort wieder auf die alte Waffe zurück!**
+  2. **Fehlender Sofort-Push am Host nach Waffenwechsel (`RaidGameCoordinator.ActionsAndLoot.cs`, Z. 1840–1854):**
+     - `ApplyClientWeaponSwitchOnHost()` aktualisiert `_participantSystem.UpdateWeaponState(...)` (Z. 1853), ruft danach aber — anders als `ApplyClientReloadOnHost` (Z. 1900) — **kein** `_cachedNetAuth.PushAuthoritativeState()` auf. Dadurch bleibt der alte `WeaponIndex` bis zum nächsten periodischen Tick im Snapshot stehen.
+  3. **Unreliable-Pose-RPC macht den gewollten Wechsel auf dem Host rückgängig (`RaidAuthorityNetworkState.cs`, Z. 1262–1307 & Z. 2199–2242):**
+     - `SubmitClientCombatPoseServerRpc` (`Delivery = RpcDelivery.Unreliable`, Z. 1262) schreibt in **Z. 1300** ebenfalls direkt `_coordinator.ParticipantSystem.UpdateWeaponState(senderId, weaponIndex, ...)`.
+     - Sobald Ursache #1 den lokalen Client-Slot nach 16 ms zurückgeschnappt hat, schickt der nächste Pose-Tick (`Z. 2199`) wieder den **alten** `weaponIdx` an den Host und **überschreibt damit auf dem Host den per Reliable-RPC angeforderten Waffenwechsel zurück auf die alte Waffe!** Ergebnis: echtes Ping-Pong / Klemmverhalten.
+- **Sauberer Fix-Ansatz:**
+  1. **Single Writer für Waffen-Slots am Host (`RaidAuthorityNetworkState.cs`, Z. 1296–1306 & `RaidGameCoordinator.ActionsAndLoot.cs`, Z. 1840–1854):**
+     - In `SubmitClientCombatPoseServerRpc` **niemals** `_coordinator.ParticipantSystem.UpdateWeaponState(...)` mit einem `Unreliable`-Pose-Paket überschreiben (Waffenwechsel laufen ausschließlich autoritativ über `RequestClientWeaponSwitchServerRpc` und `RequestClientSwapWeaponServerRpc` — der Host spiegelt den autoritativen `p.EquippedWeaponIndex` einfach in `SquadPose`).
+     - In `ApplyClientWeaponSwitchOnHost` validieren (`HasMelee`/`HasFirearm` prüfen) und sofort `_cachedNetAuth.PushAuthoritativeState()` aufrufen (gleiches sicherstellen bei `ApplyClientWeaponLoadoutSwapOnHost`).
+  2. **Client-seitiges Pending-Switch-Fenster / Sequence-Schutz (`PlayerCombatBridge.cs` + `RaidGameCoordinator.HudAndLifecycle.cs`, Z. 710–727):**
+     - Beim lokalen `RequestSwitchWeapon(slot)` (und `RequestEquipRaidWeapon`) ein kurzes Pending-Fenster (z. B. `_pendingWeaponSlot` + Timeout `0,40 s` oder explizite `WeaponSwitchSeq`-Bestätigung im `ParticipantSnapshot`) merken: solange der Host den neuen Slot noch nicht bestätigt hat (und der Timeout nicht abgelaufen ist), darf `RefreshClientHudFromNetworkState()` den lokalen `ActiveSlot` nicht mit dem veralteten Snapshot-Wert überschreiben; bei Bestätigung (oder Timeout) wird das Pending-Flag sauber geräumt.
+  3. **Test-/Audit-Idee:** 2-Peer-NGO-PlayMode-Test (`Pass7CoopClientWeaponSwitchPlayModeTests`): Client drückt wiederholt `[1]` ↔ `[2]` (auch unmittelbar gefolgt von `ForceClientHudSyncTick()` + `SubmitClientCombatPoseServerRpc` mit altem Pose-Paket vor Host-Roundtrip) → prüfen, dass (a) das lokale Viewmodel & `ActiveSlot` zu **0 Frames** zurückschnappen, (b) Host & Client innerhalb eines Ticks auf demselben `WeaponIndex` konvergieren und (c) ein direkter Angriff/Schuss im neuen Slot sofort mit der richtigen Waffe auf dem Host ausgeführt wird.
+
+---
+
+### BUG-063 · Co-op-Client: Raider für den Mitspieler komplett unsichtbar (an Spawnpunkt eingefroren)
+- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Gegner-Sichtbarkeit)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest Philipp)
+- **Screenshots:** — *(Live-Co-op-Beobachtung: Host kämpft gegen Raider, Mitspieler sieht keinen Raider)*
+- **Beobachtung:** Im Co-op-Modus konnte der gejointe Mitspieler die Raider nicht sehen, während sie auf dem Host aktiv waren und kämpften.
+- **Bereits geprüfte Code-Ursache (read-only):**
+  1. **Gleiche Startup-Race wie `BUG-061` lässt `_sceneRaidersById` permanent leer (`RaidAuthorityNetworkState.cs`, Z. 797, 2260, 2298–2304 & Z. 2427–2456; `RaidGameCoordinator.cs`, Z. 305):**
+     - Alle 6 Raider (`RaiderPatrol_01..06`, `_raiderId = 2000 + (seed & 0xFF) + 1..6` aus `WorldCompilerEditor.cs`, Z. 5875–5945) sind statische Szenen-Objekte.
+     - Weil `RaidAuthorityNetworkState.OnNetworkSpawn()` (Z. 797) auf dem Client **vor** `RaidGameCoordinator.Start()` → `RefreshSceneCaches()` (Z. 305) läuft, sieht `EnsureSceneEnemyLookups()` (Z. 2446–2455) ein leeres `_coordinator.ActiveRaiders` (`Length == 0`) und sperrt künftige Aufrufe permanent über `_sceneEnemyLookupBuilt = true` (Z. 2434).
+     - In `ApplyClientVisualReplicas()` (Z. 2298–2304) läuft `_sceneRaidersById.TryGetValue(e.EntityId, out RaiderEnemyController raider)` daher für **100 % aller Raider-Updates ins Leere**!
+     - Anders als bei Zombies hat `e.Kind == 1` keinen Dynamic-Replica-Fallback — die 6 Raider-Modelle bleiben auf dem Client völlig starr an ihren weit entfernten Spawnpunkten kleben, während die echten Host-Raider längst patrouillieren und die Spieler angreifen (für den Client unsichtbare Gegner!).
+  2. **Fehlende Client-Kampf-VFX/-Audio für Raider (`RaiderEnemyController.cs`, Z. 867–883 vs. Z. 444–455):**
+     - Selbst nach Reparatur des Lookups triggert `ApplyClientReplicatedState()` bei `eventKind == 1` (Schuss) / `4` (Nahkampf) nur die Animator-Trigger `_hashFire`/`_hashAttackMelee`, aber weder Muzzle-Flash/Tracer (`ShowTracer`) noch Schuss-/Nahkampf-Audio (`_proceduralAudio`).
+- **Sauberer Fix-Ansatz:**
+  1. **Gemeinsamer Root-Cause-Fix mit `BUG-061` (`RaidGameCoordinator.cs` + `RaidAuthorityNetworkState.cs`):**
+     - `EnsureSceneEnemyLookups()` füllt bei leerem `_coordinator.ActiveZombies` / `_coordinator.ActiveRaiders` automatisch `_coordinator.RefreshSceneCaches()` nach (und `RaidGameCoordinator.Awake()` / `RefreshSceneCaches()` invalidiert `_sceneEnemyLookupBuilt`), sodass alle 6 `RaiderPatrol_01..06` garantiert mit ihren `RaiderId`s in `_sceneRaidersById` registriert sind.
+     - Optional zusätzlich ein defensiver Dynamic-Raider-Fallback für unbekannte `e.Kind == 1`-IDs (falls künftig dynamische Raider-Spawns hinzukommen).
+  2. **Raider-Kampf-Feedback auf Clients (`RaiderEnemyController.cs`, Z. 867–883):**
+     - Bei `eventKind == 1` (Schuss) auf dem Client zusätzlich kurzen Muzzle-Tracer entlang `transform.forward` + Schuss-Audio abspielen, damit Raider-Gefechte für alle Squad-Mitglieder klar sichtbar und hörbar sind.
+  3. **Test-/Audit-Idee:** 2-Peer-NGO-PlayMode-Test (`Pass7CoopRaiderReplicationPlayModeTests` auf `Map01_Lindenstrasse`, mit echter `OnNetworkSpawn()`-vor-`Start()`-Reihenfolge): Host bewegt einen `RaiderPatrol_01` um 25 m Richtung Spieler, lässt ihn zielen/feuern und tötet ihn → prüfen, dass derselbe Raider auf dem Client (a) exakt die neue Position + Yaw + Stil (`Firearm`/`Melee`) übernimmt, (b) `IsAiming` / `_hashFire` auslöst und (c) nach Kill `IsAlive == false` + liegend mit deaktiviertem Collider ankommt.
+
+---
+
+### BUG-064 · Co-op-Client: Mitspieler hört keine Sounds (fehlende Remote-/Welt-Audio-Replikation & Client-Audio-Audit)
+- **Status:** `offen` · **Priorität:** `P1 (Hoch · Co-op-Atmosphäre & Kampf-Lesbarkeit)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest Philipp)
+- **Screenshots:** — *(Live-Co-op-Beobachtung am Client)*
+- **Beobachtung:** Der gejointe Co-op-Mitspieler hört im Raid keine Sounds.
+- **Bereits geprüfte Code-Ursache (read-only):**
+  1. **Remote-Mitspieler / Host erzeugen 0 Audio (`CoopRemotePlayerAvatar.cs`, Z. 280–450):**
+     - `CoopRemotePlayerAvatar` empfängt zwar `ActionEventSeq`, `ActionEventKind` (`1 = Schuss`, `2 = Nahkampf`), `FirearmWeaponId`, `MeleeWeaponId`, `AttachmentFlags` und Bewegungsgeschwindigkeit — besitzt aber **keine `AudioSource`** und ruft `ZseProceduralAudio` an **keiner einzigen Stelle** auf. Schüsse, Nahkampfschläge und Schritte von Mitspielern/Host sind für den jeweils anderen Spieler komplett stumm!
+  2. **Gegner- & Welt-Sounds laufen ausschließlich Host-seitig:**
+     - **Raider (`RaiderEnemyController.cs`, Z. 449/454 vs. Z. 867–883):** `PlayRaiderGunshot()` und `PlayRaiderMelee()` laufen nur im Host-Only `ShowAttackVisualAndAudio()` — in `ApplyClientReplicatedState()` fehlt jeglicher Sound-Aufruf.
+     - **Zombie-Bisse / Treffer (`RaidGameCoordinator.ActionsAndLoot.cs`, Z. 1730–1734 & `ZombieEnemyController.cs`, Z. 1033–1044):** `NotifyPlayerBitten()` (`PlayerBitten` → `ZseProceduralAudio.HandlePlayerBitten`) feuert nur bei `targetClientId == LocalClientId` (Host); auf Clients wird kein Biss-/Angriffs-Sound ausgelöst.
+     - **Lauter Extraktions-Alarm (`ZseProceduralAudio.cs`, Z. 218–222):** Prüft `_coordinator.Extraction.AlarmPulsesEmitted`, was nur am Host inkrementiert — Clients hören keine Exfil-Sirene.
+  3. **Client-Init-, RPC- & `AudioListener`-Risiken für lokale Client-Sounds (`ZseProceduralAudio.cs`, Z. 103–136, 196–223 & `RaidGameCoordinator.ActionsAndLoot.cs`, Z. 1928–1932):**
+     - `ZseProceduralAudio.Update()` (Z. 198) spielt eigene Schritte nur bei `_coordinator.CurrentPhase == GameLoopPhase.InRaid` (hängt auf Clients am Abschluss von `OnClientSquadSpawnApplied`).
+     - Eigene Client-Schuss-/Nahkampf-Sounds hängen 100 % am Host-Rücklauf `NotifyClientCombatFeedbackClientRpc` (`PlayerCombatBridge.cs`, Z. 743–846) — wenn `ApplyClientAttackOnHost` wegen Positionsversatz (`(origin - pPos).sqrMagnitude > 20f`, Z. 1929) oder Waffen-Slot-Desync (`BUG-062`) abbricht, bleibt sogar der eigene Schuss stumm.
+     - Zusätzlich beim Fix-Pass auf dem Client verifizieren: genau ein aktiver, unpausierter `AudioListener` (`AudioListener.pause == false`, `AudioListener.volume > 0f`), lazy Re-Bind von `_coordinator`/`_combat`/`_player` in `ZseProceduralAudio` (falls `OnEnable()` vor Partner-Init lief) sowie gültige `settings.json`-Defaults auf Client-PCs.
+- **Sauberer Fix-Ansatz:**
+  1. **Räumliche/Distanz-gedämpfte Co-op-Welt-Sounds in `ZseProceduralAudio.cs` (z. B. `PlayWorldFirearmShot(weaponId, suppressed, worldPos)`, `PlayWorldMeleeSwing(weaponId, worldPos)`, `PlayWorldBite(worldPos)`, `PlayWorldFootstep(worldPos)`):**
+     - Berechnet saubere Distanz-Dämpfung zur `Camera.main` (oder nutzt 3D-`AudioSource`-Pool mit `spatialBlend = 0.85f`, `minDistance = 4f`, `maxDistance = 65f` + `_effectsGain`-Skalierung).
+  2. **Verdrahtung aller fehlenden Co-op-Quellen:**
+     - `CoopRemotePlayerAvatar`: bei neuem `ActionEventSeq` Schuss-/Nahkampf-Audio (mit Waffe & Schalldämpfer-Status) sowie laufabhängige Schritte abspielen.
+     - `RaiderEnemyController.ApplyClientReplicatedState`: bei `eventKind == 1` `PlayRaiderGunshot` (distanzgedämpft), bei `eventKind == 4` `PlayRaiderMelee` abspielen.
+     - `ZombieEnemyController.ApplyClientReplicatedState` + Client-Damage-Feedback (`ParticipantSnapshot`-HP-Drop / `NotifyClientBitten`): Biss-/Treffer-Sound auf dem Client abspielen.
+     - `ZseProceduralAudio.Update()`: für Clients zusätzlich bei `snap.Extracting == 2` (Loud-Exfil) den periodischen Sirenen-Puls abspielen **und** fehlende `_coordinator`/`_combat`/`_player`-Referenzen + `AudioListener`-Zustand defensiv absichern.
+  3. **Test-/Audit-Idee:** 2-Peer-NGO-PlayMode-Test (`Pass7CoopClientAudioPlayModeTests`): Verifiziert auf einem verbundenen Client (a) genau 1 aktiver `AudioListener` mit `volume > 0f`, (b) eigene Schritte & bestätigter Schuss/Nachladen erhöhen `ZseProceduralAudio.LastPlayedClipName` / `LastPlayedVolume > 0f`, (c) Remote-Host-Schuss (`ActionEventSeq++` auf `CoopRemotePlayerAvatar`) und Raider-Schuss (`eventKind == 1`) triggern hörbares Audio am Client.
+
+---
+
+### BUG-065 · Feature / UX: Stapel im Inventar teilen / halbieren (Stack-Splitting)
+- **Status:** `offen` · **Priorität:** `P2 (Mittel · Inventar-Komfort & Survival-UX)` · **Gemeldet:** 2026-12-17 (Live-Playtest Philipp)
+- **Screenshots:** — *(Feature-/UX-Wunsch aus Live-Playtest)*
+- **Beobachtung / Wunsch (Philipp):** Im Inventar lassen sich gestapelte Items (z. B. Munition, Verbände, Schrott, Konserven) bisher nicht teilen — man sollte Stapel sauber **halbieren** können (z. B. um die Hälfte in den Secure Container zu legen, einem Co-op-Mitspieler abzugeben/zu droppen oder Platz im Tetris-Raster zu schaffen).
+- **Bereits geprüfter Code-Bestand (read-only):**
+  1. **`Assets/_Project/Scripts/Core.Simulation/InventoryGrid.cs` (Z. 108–620) & `RaidLifecycleState.cs` (Z. 1046–1090):**
+     - `InventoryGrid` beherrscht bereits `TryMove`, `TryRotateInPlace`, `TryRemoveInstance`, `TryPlaceNew` und `TryFindFreePlacement`, bietet aber noch **keine `TrySplitStack`-Methode**.
+     - `HubRaidSession` (`RaidLifecycleState.cs`, Z. 1046–1090) hat analog noch kein `TrySplitRaidItem(...)`.
+  2. **`Assets/_Project/UI/HUD/RaidInventoryOverlay.uxml` (Z. 151–159) & `RaidInventoryOverlayController.cs` (Z. 86–90, 146–153):**
+     - Der Aktionsblock im Item-Inspector enthält bislang nur `BENUTZEN`, `DREHEN [R]`, `→ SECURE` und `ABLEGEN / DROPPEN` — kein `HALBIEREN`-Button und kein Split-Shortcut beim Drag & Drop.
+- **Sauberer Fix-Ansatz:**
+  1. **`Core.Simulation` (`InventoryGrid.cs` + `ActiveRaidLoadout` + `HubRaidSession` in `RaidLifecycleState.cs`):**
+     - Neue deterministische Methode `InventoryGrid.TrySplitStack(string instanceId, ItemsAndLoadoutsConfig config, out GridItemPlacement splitStack, int? explicitSplitQuantity = null, int? targetX = null, int? targetY = null, bool? targetRotated = null)`:
+       - Verlangt `source != null && source.Quantity >= 2`.
+       - Default-Menge beim Halbieren: `int moveQty = explicitSplitQuantity ?? (source.Quantity / 2)` (z. B. `10 → 5 + 5`, `7 → 4 + 3`, `2 → 1 + 1`, sicher geclamped auf `[1, source.Quantity - 1]`).
+       - Prüft Zielzelle (falls angegeben) bzw. sucht per `TryFindFreePlacement(...)` einen freien Platz im selben Grid; erst wenn ein freier Slot garantiert ist, wird `source.Quantity -= moveQty` reduziert und `TryPlaceNew(...)` angelegt (**atomar, 0 Item-Verlust bei vollem Grid**).
+     - `HubRaidSession.TrySplitRaidItem(bool inSecureContainer, string instanceId, out GridItemPlacement newStack, int? targetX = null, int? targetY = null, bool? targetRotated = null)` delegiert direkt an das gewählte Grid.
+  2. **UI Toolkit & Steuerung (`RaidInventoryOverlay.uxml/.uss`, `RaidInventoryOverlayController.cs`, `RaidGameCoordinator.ActionsAndLoot.cs`):**
+     - Im Inspector-Aktionsblock Button **`HALBIEREN`** (`inv-btn-split`, z. B. dynamisches Label `HALBIEREN (15 → 8 + 7)`) neben `DREHEN [R]` / `→ SECURE` ergänzen; nur aktiviert bei `selected.Quantity >= 2` (sonst deaktiviert / Hinweis bei vollem Grid: *„Kein freier Platz zum Teilen!“*).
+     - Komfort-Shortcut zusätzlich: **`Strg + Drag` (oder `Shift + Drag`)** auf einen Stapel zieht direkt die **halbe Menge** in einen freien Zielslot (innerhalb desselben Grids oder direkt in den Secure Container!).
+  3. **Test-/Audit-Idee:** Headless-Unit-Tests (`InventoryGridTests`: gerader Stapel `10 → 5+5`, ungerader Stapel `7 → 4+3`, Einzel-Item `1 → false`, volles Grid → `false` ohne Mengenverlust, Gesamtmenge invariant) + UITK-PlayMode-Test (`RaidInventoryOverlayUiTests`: Stapel auswählen → Klick auf `inv-btn-split` erzeugt zweiten sichtbaren Tile mit halber Menge und Gesamtmenge bleibt exakt gleich).
+
+---
+
+### BUG-066 · Co-op-Client: Nach Extraktion am Exfil-Tor ohne Raid-Übersicht, ohne HUD & ohne Zuschauer-Modus eingefroren
+- **Status:** `offen` · **Priorität:** `P0 (Kritisch · Co-op Exfil-Flow & UX)` · **Gemeldet:** 2026-12-17 (Live-2-PC-Co-op-Playtest Philipp)
+- **Screenshot:** `Docs/Bugs/Screenshots/2026-12-17_05_coop-client-nach-exfil-stuck-ohne-summary-und-spectator.jpg` (Client hat am Exfil-Tor `SPERRZONE SEKTOR 01 · EVAKUIERUNG · EXFIL` extrahiert, steht aber bewegungsunfähig ohne jegliches HUD, ohne Raid-Auswertung und mit noch sichtbarer First-Person-Pistole am Tor fest)
+- **Beobachtung / Wunsch (Philipp):**
+  - Nach der Extraktion sieht der Co-op-Mitspieler **keinerlei Raid-Übersicht** (gelootete Items, gesammelte XP, Eliminierungen, Raid-Dauer usw.) und ist im leeren Exfil-Bildschirm „stuck“, während er auf den noch aktiven Host wartet.
+  - Es ist völlig sinnvoll, dass er noch auf den Host wartet — er sollte aber **sofort seine eigene Raid-Übersicht sehen** und zusätzlich einen **Zuschauer-Modus** nutzen können, um dem noch aktiven Mitspieler solange zuzuschauen (und zwischen Übersicht & Zuschauer-Modus wechseln zu können).
+- **Bereits geprüfte Code-Ursache (read-only):**
+  1. **`ApplyAuthoritativeClientRaidOutcome()` öffnet `_hubOverlay` (Raid-Summary) überhaupt nicht (`RaidGameCoordinator.HudAndLifecycle.cs`, Z. 386–425 & `HubOverlayController.cs`, Z. 74–78, 134–148):**
+     - Beim Client-Exfil sendet der Host `NotifyClientRaidOutcomeClientRpc` (`RaidGameCoordinator.ActionsAndLoot.cs`, Z. 2229–2269).
+     - `ApplyAuthoritativeClientRaidOutcome()` ruft zwar `_session.CompleteExtraction(...)` auf (wechselt `_session.Phase` auf `GameLoopPhase.RaidSummary`, füllt `_session.LastSummary` und speichert persistent), ruft danach aber **niemals `_hubOverlay?.ApplySessionState(_session)`** auf und gibt den Mauscursor nicht frei!
+     - Dadurch bleibt `HubOverlayController._summaryScreen` dauerhaft `hidden` — der Client bekommt seine Auswertung (Loot, XP, Credits, Kills, Dauer) nie zu Gesicht.
+  2. **Client bleibt am Exfil-Tor bewegungsunfähig, ohne HUD und mit sichtbarer FP-Waffe stecken (`RaidGameCoordinator.ActionsAndLoot.cs`, Z. 209–229 & `RaidGameCoordinator.HudAndLifecycle.cs`, Z. 690–699, 867–977 & `CoopSpectatorCameraController.cs`, Z. 237–253):**
+     - Sobald `snap.LifeState == Extracted`, sperrt `RaidGameCoordinator.ActionsAndLoot.cs` (Z. 219–227) korrekt `_playerController.enabled = false` und `_combatBridge.enabled = false`.
+     - Sobald `netAuth.LoopPhase.Value != InRaid` (oder ein HUD-Ausblendpfad greift), setzt `RefreshClientRaidHudFromNetwork()` (Z. 690–698) `_raidHud.SetHudVisible(false)` → das gesamte HUD inkl. Spectator-Banner verschwindet, während `_hubOverlay` nie eingeblendet wurde!
+     - Gleichzeitig schaltet `CoopSpectatorCameraController` die First-Person-Waffe/Arme nur über `_combatBridge.ActiveWeaponPivot` aus (Z. 241–246) — wenn Spectator gar nicht erst aktiv wird (z. B. wegen fehlender/verzögerter `SquadPose`-Synchronisation in `EvaluateSpectatorLifecycleClient`, Z. 874–933) oder wenn das FP-Arm-Rig separat neben `ActiveWeaponPivot` hängt, bleiben Pistole & Arme eingefroren vor dem Exfil-Tor im Bild.
+  3. **Kein Umschalten zwischen Raid-Übersicht & Zuschauer-Modus + Kill-Zähler (`HubAndSummaryOverlay.uxml`, `HubOverlayController.cs` & `RaidGameCoordinator.ActionsAndLoot.cs`, Z. 2267):**
+     - `HubOverlayController` kennt bisher nur den Button `ZURÜCK ZUM BUNKER` (kein Button `MITSPIELER ZUSCHAUEN`, kein Status-Banner *„Warte auf aktive Mitspieler“*), und das Spectator-HUD kennt keinen Button `RAID-ÜBERSICHT ANZEIGEN`.
+     - `SendClientRaidOutcomeNotification()` (Z. 2267) sendet pauschal `_currentRaidKills` (Host-/Gesamt-Kills) statt sauberer per-Participant-Kills (`CoopRaidParticipantState.Kills`).
+- **Sauberer Fix-Ansatz:**
+  1. **Sofortige Client-Raid-Übersicht nach Extraktion (`RaidGameCoordinator.HudAndLifecycle.cs`, Z. 386–425 & `HubOverlayController.cs`):**
+     - In `ApplyAuthoritativeClientRaidOutcome()` unmittelbar `_hubOverlay?.ApplySessionState(_session)` aufrufen, Mauscursor entsperren (`Cursor.lockState = CursorLockMode.None; Cursor.visible = true;`), lokale FP-Arme/Waffe ausblenden und auf `HubOverlayController` einen klaren Wartestatus (*„EXTRAHIERT · Warte auf aktive Mitspieler …“*) anzeigen, solange noch Squad-Mitglieder im Raid sind.
+     - Per-Participant-`Kills` in `CoopRaidParticipantState` (bei Client-Kills in `ApplyClientAttackOnHost` hochzählen) tracken und in `SendClientRaidOutcomeNotification()` übergeben, damit jeder Spieler exakt seine eigenen Eliminierungen sieht.
+  2. **Nahtloser, umschaltbarer Zuschauer-Modus (`HubOverlayController.cs` + `RaidHudController.cs` + `RaidGameCoordinator.HudAndLifecycle.cs`):**
+     - Solange noch mindestens 1 Teammate aktiv im Raid ist (`!AreAllSquadMembersFinished()`):
+       - Auf dem Summary-Overlay einen primären Button **`MITSPIELER ZUSCHAUEN`** einblenden → blendet Summary temporär aus, schaltet `CoopSpectatorCameraController` zuverlässig auf den lebenden Host/Teammate (inkl. Ausblenden aller FP-Waffen- & FP-Arm-Renderer!) und zeigt das Spectator-HUD (`[Q]`/`[E]` Ziel wechseln, HP/Waffe des Mitspielers) inkl. Button **`RAID-ÜBERSICHT`** (`[Tab]`/Button) zum jederzeitigen Zurückwechseln.
+       - Sicherstellen, dass `EvaluateSpectatorLifecycleClient()` auch über `ParticipantSnapshot` / `SquadPose0` (Host-Pose) robust erkennt, dass der Client `Extracted` und der Host noch `Alive` ist (und `RaidHud` im Spectator-Modus sichtbar bleibt!).
+     - Sobald alle Squad-Mitglieder fertig sind (oder Host zurück in den Hub wechselt), wechselt der Zuschauer-Modus automatisch sauber auf die fertige Raid-Übersicht bzw. zurück in `Hub_Bunker`.
+  3. **Test-/Audit-Idee:** 2-Peer-NGO-PlayMode-Test (`Pass7CoopClientPostExfilSummaryAndSpectatorPlayModeTests`): Client extrahiert, während Host weiter aktiv auf `Map01_Lindenstrasse` spielt → prüfen: (a) `_hubOverlay.IsSummaryVisible == true` direkt nach Extraktion mit korrektem Loot, XP, Dauer & Client-Kills, (b) Klick auf `MITSPIELER ZUSCHAUEN` aktiviert `_spectatorCamera.IsSpectating == true` auf dem Host-Avatar + versteckt alle FP-Waffen-/Arm-Renderer + zeigt Spectator-HUD, (c) Klick auf `RAID-ÜBERSICHT` zeigt Summary wieder an, (d) sobald Host ebenfalls extrahiert, ist kein Spieler stuck und beide landen sauber mit gespeichertem Fortschritt im Summary/Hub.
+
+---
+
+### BUG-067 · Feature / UX: „Spiel beenden“-Button im Hauptmenü (Profilauswahl) & im Optionsfenster
+- **Status:** `offen` · **Priorität:** `P2 (Mittel · Basis-UX / Vollbild-Bedienbarkeit)` · **Gemeldet:** 2026-12-17 (Live-Playtest Philipp)
+- **Screenshots:** — *(Feature-/UX-Lücke — aktuell nur per `Alt+F4` oder Fenster-`X` beendbar)*
+- **Beobachtung / Wunsch (Philipp):**
+  - Dem Spiel fehlt aktuell jeglicher Knopf zum Beenden des Spiels (im Vollbildmodus kommt man gar nicht regulär aus dem Spiel).
+  - Gewünschte Stellen:
+    1. Im **ersten Fenster (Profilauswahl / Hauptmenü)** direkt **unterhalb des `OPTIONEN`-Buttons**.
+    2. Im **Optionsfenster** (sowie sinnvoll auch in der In-Raid-`[Esc]`-Pause-Karte), damit das Spiel sowohl aus dem Hub als auch aus dem laufenden Raid sauber beendet werden kann.
+- **Bereits geprüfter Code-Bestand (read-only):**
+  1. **Kein `Application.Quit()` im gesamten Projekt:** Suche über `Assets/_Project/Scripts/Game.Runtime/*.cs` liefert **0 Treffer** für `Application.Quit`.
+  2. **Profilauswahl / Hauptmenü (`Assets/_Project/UI/Hub/HubBunkerScreen.uxml`, Z. 44–51 & `HubBunkerUiController.cs` / `HubBunkerUiController.MainMenuAndDeploy.cs`):**
+     - `.menu-footer` enthält aktuell `enter-hub-button` (`BUNKER BETRETEN`, Z. 45) und darunter `menu-options-button` (`OPTIONEN`, Z. 46) — darunter ist direkt sauber Platz für `menu-quit-button` (`SPIEL BEENDEN`).
+  3. **Optionsfenster & In-Raid-`[Esc]`-Menü (`Assets/_Project/UI/Shared/OptionsModal.uxml`, Z. 17–20, 41–46, 140–146 & `OptionsModalController.cs`):**
+     - `options-raid-pause-card` hat `raid-pause-resume-button` und `raid-pause-options-button` (Z. 18–19); `options-modal-card` hat die linke Kategorie-Leiste `options-nav-rail` (Z. 41–46) sowie `.options-footer-actions` (Z. 142–145).
+- **Sauberer Fix-Ansatz:**
+  1. **Zentraler, sauberer Shutdown in `ZseGameApp.cs` (`RequestQuitApplication()`):**
+     - Speichert aktives Profil & `GameSettings` atomar auf Disk, verlässt/beendet eine aktive Co-op-Lobby / NGO-Verbindung sauber (ohne hängende Sockets) und ruft `Application.Quit()` auf (im Editor `#if UNITY_EDITOR UnityEditor.EditorApplication.isPlaying = false; #endif`, mit optionalem Test-Override-Delegate für automatisierte Tests!).
+  2. **Profilauswahl (`HubBunkerScreen.uxml/.uss` + `HubBunkerUiController`):**
+     - Unter `menu-options-button` den Button **`menu-quit-button`** (`SPIEL BEENDEN`, dezenter Danger-/Red-Ghost-Stil) ergänzen und an `ZseGameApp.Instance.RequestQuitApplication()` verdrahten.
+  3. **Optionsfenster & In-Raid-`[Esc]`-Menü (`OptionsModal.uxml/.uss` + `OptionsModalController.cs` + `HubBunkerUiController` / `RaidGameCoordinator`):**
+     - Event `QuitGameRequested` an `OptionsModalController`.
+     - Button **`options-btn-quit`** (`SPIEL BEENDEN`) sauber unten in `options-nav-rail` (oder `.options-footer-actions`) sowie **`raid-pause-quit-button`** unter `OPTIONEN` in `options-raid-pause-card`.
+     - Im laufenden Raid optional kurzer **2-Klick-Bestätigungsschutz** (*„WIRKLICH BEENDEN? (RAID-FORTSCHRITT)“*, Reset bei Schließen), damit im Gefecht kein versehentlicher Klick das Spiel schließt.
+  4. **Test-/Audit-Idee:** UITK-PlayMode-Tests (`Bug049OptionsModalUiTests` & `HubBunkerUiTests`): Prüfen, dass (a) `menu-quit-button` in der Profilauswahl direkt unter `menu-options-button` sichtbar, ohne Overlap und klickbar ist, (b) `options-btn-quit` im Optionsfenster sowie `raid-pause-quit-button` im Raid-`[Esc]`-Menü sichtbar sind und den injizierten Quit-Callback (inkl. Save-Flush-Check) zuverlässig auslösen, ohne den Unity-Testrunner zu beenden.
 
 ---
 
