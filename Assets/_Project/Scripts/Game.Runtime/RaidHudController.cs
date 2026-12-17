@@ -97,6 +97,7 @@ namespace ZSE.Game.Runtime
 
         private bool _visible;
         private bool _crosshairSuppressed;
+        private float _adsCrosshairBlend01;
         private bool _meleeTargetInRange;
         private float _hitmarkerRemainingSeconds;
         private bool _hitmarkerIsKill;
@@ -308,6 +309,24 @@ namespace ZSE.Game.Runtime
             RenderCrosshairFeedback();
         }
 
+        /// <summary>
+        /// BUG-060: Smoothly fades and hides the hipfire crosshair reticle during ADS while keeping hitmarkers active.
+        /// </summary>
+        public void SetAdsCrosshairBlend(float adsBlend01)
+        {
+            float clamped = Mathf.Clamp01(adsBlend01);
+            if (Mathf.Abs(clamped - _adsCrosshairBlend01) < 0.005f)
+            {
+                return;
+            }
+
+            _adsCrosshairBlend01 = clamped;
+            if (Root != null && Root.panel != null)
+            {
+                RenderCrosshairFeedback();
+            }
+        }
+
         public void SetLocalLifeState(
             PlayerLifeState lifeState,
             float bleedoutRemainingSeconds,
@@ -477,6 +496,7 @@ namespace ZSE.Game.Runtime
         public void ResetState()
         {
             _visible = true;
+            _adsCrosshairBlend01 = 0f;
             _combatState = new PlayerCombatState(CombatAndNoiseConfig.Default());
             _antidoteCount = 1;
             _timerDisplaySeconds = 0.0;
@@ -1113,9 +1133,12 @@ namespace ZSE.Game.Runtime
 
         private void RenderCrosshairFeedback()
         {
-            SetVisible(_crosshairReticle, !_crosshairSuppressed);
+            bool showReticle = !_crosshairSuppressed && _adsCrosshairBlend01 < 0.40f;
+            SetVisible(_crosshairReticle, showReticle);
             if (_crosshairReticle != null)
             {
+                float reticleOpacity = showReticle ? Mathf.Clamp01(1f - (_adsCrosshairBlend01 * 2.5f)) : 0f;
+                _crosshairReticle.style.opacity = reticleOpacity;
                 _crosshairReticle.RemoveFromClassList("crosshair-melee-ready");
                 if (_meleeTargetInRange)
                 {
@@ -1123,8 +1146,9 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            SetVisible(_meleeRangeBadge, !_crosshairSuppressed && _meleeTargetInRange);
+            SetVisible(_meleeRangeBadge, !_crosshairSuppressed && _meleeTargetInRange && _adsCrosshairBlend01 < 0.25f);
 
+            // BUG-060: Hitmarker stays visible during ADS so aimed shots retain clear hit/kill feedback
             bool showHit = !_crosshairSuppressed && _hitmarkerRemainingSeconds > 0f;
             SetVisible(_hitmarkerRing, showHit);
             if (_hitmarkerRing != null)

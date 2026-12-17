@@ -949,6 +949,7 @@ namespace ZSE.Game.Runtime
             {
                 Transform anchor = _armoryWeaponAnchors[i];
                 if (anchor == null) continue;
+                WeaponVisualCatalog.Shared.TryGetWeapon(owned[i], out WeaponVisualEntry entry);
                 string path = WeaponVisualCatalog.Shared.GetWorldResourcePath(owned[i]);
                 GameObject prefab = !string.IsNullOrEmpty(path) ? Resources.Load<GameObject>(path) : null;
                 if (prefab == null) continue;
@@ -956,10 +957,93 @@ namespace ZSE.Game.Runtime
                 GameObject inst = Instantiate(prefab, anchor, worldPositionStays: false);
                 inst.name = $"ArmoryRack_{owned[i]}";
                 inst.transform.localPosition = Vector3.zero;
-                inst.transform.localRotation = Quaternion.identity;
+                Vector3 rackEuler = entry != null
+                    ? entry.ArmoryRackEuler
+                    : (owned[i].StartsWith("melee_", StringComparison.Ordinal) ? new Vector3(0f, 90f, 0f) : new Vector3(-90f, 90f, 0f));
+                inst.transform.localRotation = Quaternion.Euler(rackEuler);
                 inst.transform.localScale = Vector3.one;
                 StripNonVisualComponents(inst);
+                SeatArmoryWeaponInVerticalSlot(inst, anchor);
                 _armoryWeaponInstances.Add(inst);
+            }
+        }
+
+        /// <summary>
+        /// BUG-059: Centers each armory rack weapon cleanly in its vertical pegboard column
+        /// with uniform vertical orientation, bounded within the open cabinet interior above the shelf/helmet.
+        /// </summary>
+        private static void SeatArmoryWeaponInVerticalSlot(GameObject instance, Transform anchor)
+        {
+            if (instance == null || anchor == null)
+            {
+                return;
+            }
+
+            Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(includeInactive: false);
+            bool hasBounds = false;
+            Bounds combined = default;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null || !renderers[i].enabled) continue;
+                if (!hasBounds)
+                {
+                    combined = renderers[i].bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    combined.Encapsulate(renderers[i].bounds);
+                }
+            }
+
+            if (!hasBounds)
+            {
+                return;
+            }
+
+            // Fit cleanly inside a 0.25m wide x 1.14m tall vertical column so adjacent weapons never overlap
+            const float maxSlotWidth = 0.25f;
+            const float maxSlotHeight = 1.14f;
+            Vector3 localSizeX = anchor.InverseTransformVector(new Vector3(combined.size.x, 0f, 0f));
+            Vector3 localSizeZ = anchor.InverseTransformVector(new Vector3(0f, 0f, combined.size.z));
+            float widthAcrossRack = Mathf.Abs(localSizeX.x) + Mathf.Abs(localSizeZ.x);
+            float heightInRack = combined.size.y;
+            if (widthAcrossRack > maxSlotWidth || heightInRack > maxSlotHeight)
+            {
+                float fit = Mathf.Min(
+                    maxSlotWidth / Mathf.Max(0.001f, widthAcrossRack),
+                    maxSlotHeight / Mathf.Max(0.001f, heightInRack));
+                instance.transform.localScale *= Mathf.Clamp(fit, 0.55f, 1.0f);
+                hasBounds = false;
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    if (renderers[i] == null || !renderers[i].enabled) continue;
+                    if (!hasBounds)
+                    {
+                        combined = renderers[i].bounds;
+                        hasBounds = true;
+                    }
+                    else
+                    {
+                        combined.Encapsulate(renderers[i].bounds);
+                    }
+                }
+            }
+
+            // Center geometric bounds on the anchor point
+            Vector3 delta = anchor.position - combined.center;
+            instance.transform.position += delta;
+
+            // Clamp vertical world bounds strictly inside open pegboard interior [0.74m .. 1.94m]
+            float minY = combined.min.y + delta.y;
+            float maxY = combined.max.y + delta.y;
+            if (minY < 0.74f)
+            {
+                instance.transform.position += Vector3.up * (0.74f - minY);
+            }
+            else if (maxY > 1.94f)
+            {
+                instance.transform.position -= Vector3.up * (maxY - 1.94f);
             }
         }
 

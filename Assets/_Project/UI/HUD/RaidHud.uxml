@@ -113,8 +113,8 @@
                 <ui:VisualElement name="crosshair-left" class="crosshair-tick crosshair-tick-h crosshair-left" picking-mode="Ignore" />
                 <ui:VisualElement name="crosshair-right" class="crosshair-tick crosshair-tick-h crosshair-right" picking-mode="Ignore" />
                 <ui:VisualElement name="crosshair-dot" class="crosshair-dot" picking-mode="Ignore" />
-                <ui:VisualElement name="hitmarker-ring" class="hitmarker-ring hidden" picking-mode="Ignore" />
             </ui:VisualElement>
+            <ui:VisualElement name="hitmarker-ring" class="hitmarker-ring hidden" picking-mode="Ignore" />
             <ui:Label name="melee-range-badge" text="NAHKAMPF-TREFFERBEREICH" class="melee-range-badge hidden" picking-mode="Ignore" />
         </ui:VisualElement>
 

@@ -11,25 +11,66 @@
       "worldPrefabName": "WP_Crowbar_World",
       "iconResourcePath": "Art/UI/T_UI_Icon_Crowbar",
       "gripType": "OneHandMelee",
-      "fpChildPos": [-0.07, 0.08, -0.02],
-      "fpChildEuler": [18.0, -14.0, 12.0],
-      "fpChildScale": 0.90,
+      "fpChildPos": [
+        -0.07,
+        0.08,
+        -0.02
+      ],
+      "fpChildEuler": [
+        18.0,
+        -14.0,
+        12.0
+      ],
+      "fpChildScale": 0.9,
       "adsFovDropDelta": 0.0,
       "adsPivotZ": 0.36,
       "adsOpticPivotZ": 0.38,
       "meleeSwingDuration": 0.24,
-      "meleeSwingEndEuler": [48.0, -68.0, 52.0],
+      "meleeSwingEndEuler": [
+        48.0,
+        -68.0,
+        52.0
+      ],
       "meleeSwingLateralAmp": 0.34,
-      "worldBackpackPos": [0.004, -0.04, -0.006],
-      "worldBackpackEuler": [0.0, 180.0, 0.0],
-      "worldHandPos": [0.0, 0.0, 0.0],
-      "worldHandEuler": [0.0, 0.0, 0.0],
+      "worldBackpackPos": [
+        0.004,
+        -0.04,
+        -0.006
+      ],
+      "worldBackpackEuler": [
+        0.0,
+        180.0,
+        0.0
+      ],
+      "worldHandPos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "worldHandEuler": [
+        0.0,
+        0.0,
+        0.0
+      ],
       "workbenchScale": 0.98,
-      "workbenchEuler": [0.0, 102.0, 90.0],
-      "worldDropEuler": [0.0, 90.0, 90.0],
+      "workbenchEuler": [
+        0.0,
+        102.0,
+        90.0
+      ],
+      "worldDropEuler": [
+        0.0,
+        90.0,
+        90.0
+      ],
       "armoryRackPriority": 6,
       "defaultWearAmount": 0.34,
-      "defaultDirtAmount": 0.26
+      "defaultDirtAmount": 0.26,
+      "armoryRackEuler": [
+        0.0,
+        90.0,
+        0.0
+      ]
     },
     {
       "weaponId": "melee_combat_knife",
@@ -40,25 +81,66 @@
       "worldPrefabName": "WP_CombatKnife_World",
       "iconResourcePath": "Art/UI/T_UI_Icon_CombatKnife",
       "gripType": "OneHandMelee",
-      "fpChildPos": [-0.09, 0.11, -0.04],
-      "fpChildEuler": [16.0, -16.0, 14.0],
-      "fpChildScale": 1.00,
+      "fpChildPos": [
+        -0.09,
+        0.11,
+        -0.04
+      ],
+      "fpChildEuler": [
+        16.0,
+        -16.0,
+        14.0
+      ],
+      "fpChildScale": 1.0,
       "adsFovDropDelta": 0.0,
       "adsPivotZ": 0.36,
       "adsOpticPivotZ": 0.38,
       "meleeSwingDuration": 0.16,
-      "meleeSwingEndEuler": [28.0, -44.0, 30.0],
+      "meleeSwingEndEuler": [
+        28.0,
+        -44.0,
+        30.0
+      ],
       "meleeSwingLateralAmp": 0.22,
-      "worldBackpackPos": [0.0, -0.04, 0.0],
-      "worldBackpackEuler": [0.0, 180.0, 0.0],
-      "worldHandPos": [0.0, 0.0, 0.0],
-      "worldHandEuler": [0.0, 0.0, 0.0],
+      "worldBackpackPos": [
+        0.0,
+        -0.04,
+        0.0
+      ],
+      "worldBackpackEuler": [
+        0.0,
+        180.0,
+        0.0
+      ],
+      "worldHandPos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "worldHandEuler": [
+        0.0,
+        0.0,
+        0.0
+      ],
       "workbenchScale": 1.05,
-      "workbenchEuler": [0.0, 102.0, 90.0],
-      "worldDropEuler": [0.0, 90.0, 90.0],
+      "workbenchEuler": [
+        0.0,
+        102.0,
+        90.0
+      ],
+      "worldDropEuler": [
+        0.0,
+        90.0,
+        90.0
+      ],
       "armoryRackPriority": 0,
       "defaultWearAmount": 0.24,
-      "defaultDirtAmount": 0.18
+      "defaultDirtAmount": 0.18,
+      "armoryRackEuler": [
+        0.0,
+        90.0,
+        0.0
+      ]
     },
     {
       "weaponId": "melee_fire_axe",
@@ -69,25 +151,66 @@
       "worldPrefabName": "WP_FireAxe_World",
       "iconResourcePath": "Art/UI/T_UI_Icon_FireAxe",
       "gripType": "TwoHandMelee",
-      "fpChildPos": [-0.07, -0.05, 0.04],
-      "fpChildEuler": [22.0, -14.0, 10.0],
+      "fpChildPos": [
+        -0.07,
+        -0.05,
+        0.04
+      ],
+      "fpChildEuler": [
+        22.0,
+        -14.0,
+        10.0
+      ],
       "fpChildScale": 0.92,
       "adsFovDropDelta": 0.0,
       "adsPivotZ": 0.36,
       "adsOpticPivotZ": 0.38,
       "meleeSwingDuration": 0.34,
-      "meleeSwingEndEuler": [64.0, -82.0, 68.0],
+      "meleeSwingEndEuler": [
+        64.0,
+        -82.0,
+        68.0
+      ],
       "meleeSwingLateralAmp": 0.42,
-      "worldBackpackPos": [0.004, -0.18, -0.008],
-      "worldBackpackEuler": [0.0, 180.0, 0.0],
-      "worldHandPos": [0.0, 0.0, 0.0],
-      "worldHandEuler": [0.0, 0.0, 0.0],
+      "worldBackpackPos": [
+        0.004,
+        -0.18,
+        -0.008
+      ],
+      "worldBackpackEuler": [
+        0.0,
+        180.0,
+        0.0
+      ],
+      "worldHandPos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "worldHandEuler": [
+        0.0,
+        0.0,
+        0.0
+      ],
       "workbenchScale": 0.98,
-      "workbenchEuler": [0.0, 102.0, 90.0],
-      "worldDropEuler": [0.0, 90.0, 90.0],
+      "workbenchEuler": [
+        0.0,
+        102.0,
+        90.0
+      ],
+      "worldDropEuler": [
+        0.0,
+        90.0,
+        90.0
+      ],
       "armoryRackPriority": 5,
       "defaultWearAmount": 0.32,
-      "defaultDirtAmount": 0.24
+      "defaultDirtAmount": 0.24,
+      "armoryRackEuler": [
+        0.0,
+        90.0,
+        0.0
+      ]
     },
     {
       "weaponId": "gun_pistol_9mm",
@@ -98,25 +221,66 @@
       "worldPrefabName": "WP_Pistol9mm_World",
       "iconResourcePath": "Art/UI/T_UI_Icon_Pistol",
       "gripType": "OneHandPistol",
-      "fpChildPos": [-0.11, 0.11, -0.02],
-      "fpChildEuler": [0.0, 0.0, 0.0],
+      "fpChildPos": [
+        -0.11,
+        0.11,
+        -0.02
+      ],
+      "fpChildEuler": [
+        0.0,
+        0.0,
+        0.0
+      ],
       "fpChildScale": 1.05,
       "adsFovDropDelta": 0.0,
       "adsPivotZ": 0.36,
       "adsOpticPivotZ": 0.38,
       "meleeSwingDuration": 0.24,
-      "meleeSwingEndEuler": [48.0, -68.0, 52.0],
+      "meleeSwingEndEuler": [
+        48.0,
+        -68.0,
+        52.0
+      ],
       "meleeSwingLateralAmp": 0.34,
-      "worldBackpackPos": [0.0, 0.0, -0.045],
-      "worldBackpackEuler": [0.0, 180.0, 0.0],
-      "worldHandPos": [0.0, 0.0, 0.0],
-      "worldHandEuler": [345.6, 131.1, 108.7],
+      "worldBackpackPos": [
+        0.0,
+        0.0,
+        -0.045
+      ],
+      "worldBackpackEuler": [
+        0.0,
+        180.0,
+        0.0
+      ],
+      "worldHandPos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "worldHandEuler": [
+        345.6,
+        131.1,
+        108.7
+      ],
       "workbenchScale": 1.22,
-      "workbenchEuler": [0.0, 8.0, 90.0],
-      "worldDropEuler": [0.0, 0.0, 90.0],
+      "workbenchEuler": [
+        0.0,
+        8.0,
+        90.0
+      ],
+      "worldDropEuler": [
+        0.0,
+        0.0,
+        90.0
+      ],
       "armoryRackPriority": 4,
       "defaultWearAmount": 0.24,
-      "defaultDirtAmount": 0.18
+      "defaultDirtAmount": 0.18,
+      "armoryRackEuler": [
+        -90.0,
+        90.0,
+        0.0
+      ]
     },
     {
       "weaponId": "gun_smg_9mm",
@@ -127,25 +291,66 @@
       "worldPrefabName": "WP_Smg9mm_World",
       "iconResourcePath": "Art/UI/T_UI_Icon_Smg9mm",
       "gripType": "TwoHandRifle",
-      "fpChildPos": [-0.10, 0.09, -0.02],
-      "fpChildEuler": [0.0, 0.0, 0.0],
-      "fpChildScale": 1.00,
+      "fpChildPos": [
+        -0.1,
+        0.09,
+        -0.02
+      ],
+      "fpChildEuler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "fpChildScale": 1.0,
       "adsFovDropDelta": 0.0,
       "adsPivotZ": 0.32,
       "adsOpticPivotZ": 0.34,
       "meleeSwingDuration": 0.24,
-      "meleeSwingEndEuler": [48.0, -68.0, 52.0],
+      "meleeSwingEndEuler": [
+        48.0,
+        -68.0,
+        52.0
+      ],
       "meleeSwingLateralAmp": 0.34,
-      "worldBackpackPos": [-0.004, 0.0, 0.025],
-      "worldBackpackEuler": [0.0, 180.0, 0.0],
-      "worldHandPos": [0.0, 0.0, 0.0],
-      "worldHandEuler": [15.0, 148.0, 149.0],
+      "worldBackpackPos": [
+        -0.004,
+        0.0,
+        0.025
+      ],
+      "worldBackpackEuler": [
+        0.0,
+        180.0,
+        0.0
+      ],
+      "worldHandPos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "worldHandEuler": [
+        15.0,
+        148.0,
+        149.0
+      ],
       "workbenchScale": 1.04,
-      "workbenchEuler": [0.0, 8.0, 90.0],
-      "worldDropEuler": [0.0, 0.0, 90.0],
+      "workbenchEuler": [
+        0.0,
+        8.0,
+        90.0
+      ],
+      "worldDropEuler": [
+        0.0,
+        0.0,
+        90.0
+      ],
       "armoryRackPriority": 3,
       "defaultWearAmount": 0.26,
-      "defaultDirtAmount": 0.20
+      "defaultDirtAmount": 0.2,
+      "armoryRackEuler": [
+        -90.0,
+        90.0,
+        0.0
+      ]
     },
     {
       "weaponId": "gun_shotgun_12g",
@@ -156,25 +361,66 @@
       "worldPrefabName": "WP_Shotgun12g_World",
       "iconResourcePath": "Art/UI/T_UI_Icon_Shotgun12g",
       "gripType": "TwoHandShotgun",
-      "fpChildPos": [-0.10, 0.08, -0.10],
-      "fpChildEuler": [0.0, 0.0, 0.0],
-      "fpChildScale": 1.00,
+      "fpChildPos": [
+        -0.1,
+        0.08,
+        -0.1
+      ],
+      "fpChildEuler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "fpChildScale": 1.0,
       "adsFovDropDelta": -4.0,
       "adsPivotZ": 0.26,
-      "adsOpticPivotZ": 0.30,
+      "adsOpticPivotZ": 0.3,
       "meleeSwingDuration": 0.24,
-      "meleeSwingEndEuler": [48.0, -68.0, 52.0],
+      "meleeSwingEndEuler": [
+        48.0,
+        -68.0,
+        52.0
+      ],
       "meleeSwingLateralAmp": 0.34,
-      "worldBackpackPos": [-0.006, 0.0, 0.045],
-      "worldBackpackEuler": [0.0, 180.0, 0.0],
-      "worldHandPos": [0.0, 0.0, 0.0],
-      "worldHandEuler": [15.0, 148.0, 149.0],
-      "workbenchScale": 1.00,
-      "workbenchEuler": [0.0, 8.0, 90.0],
-      "worldDropEuler": [0.0, 0.0, 90.0],
+      "worldBackpackPos": [
+        -0.006,
+        0.0,
+        0.045
+      ],
+      "worldBackpackEuler": [
+        0.0,
+        180.0,
+        0.0
+      ],
+      "worldHandPos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "worldHandEuler": [
+        15.0,
+        148.0,
+        149.0
+      ],
+      "workbenchScale": 1.0,
+      "workbenchEuler": [
+        0.0,
+        8.0,
+        90.0
+      ],
+      "worldDropEuler": [
+        0.0,
+        0.0,
+        90.0
+      ],
       "armoryRackPriority": 2,
-      "defaultWearAmount": 0.30,
-      "defaultDirtAmount": 0.24
+      "defaultWearAmount": 0.3,
+      "defaultDirtAmount": 0.24,
+      "armoryRackEuler": [
+        -90.0,
+        90.0,
+        0.0
+      ]
     },
     {
       "weaponId": "gun_carbine_556",
@@ -185,25 +431,66 @@
       "worldPrefabName": "WP_Carbine556_World",
       "iconResourcePath": "Art/UI/T_UI_Icon_Carbine556",
       "gripType": "TwoHandRifle",
-      "fpChildPos": [-0.10, 0.10, -0.02],
-      "fpChildEuler": [0.0, 0.0, 0.0],
-      "fpChildScale": 1.00,
+      "fpChildPos": [
+        -0.1,
+        0.1,
+        -0.02
+      ],
+      "fpChildEuler": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "fpChildScale": 1.0,
       "adsFovDropDelta": 2.0,
-      "adsPivotZ": 0.30,
+      "adsPivotZ": 0.3,
       "adsOpticPivotZ": 0.32,
       "meleeSwingDuration": 0.24,
-      "meleeSwingEndEuler": [48.0, -68.0, 52.0],
+      "meleeSwingEndEuler": [
+        48.0,
+        -68.0,
+        52.0
+      ],
       "meleeSwingLateralAmp": 0.34,
-      "worldBackpackPos": [-0.006, 0.0, 0.045],
-      "worldBackpackEuler": [0.0, 180.0, 0.0],
-      "worldHandPos": [0.043, -0.138, -0.041],
-      "worldHandEuler": [15.0, 148.0, 149.0],
-      "workbenchScale": 1.00,
-      "workbenchEuler": [0.0, 8.0, 90.0],
-      "worldDropEuler": [0.0, 0.0, 90.0],
+      "worldBackpackPos": [
+        -0.006,
+        0.0,
+        0.045
+      ],
+      "worldBackpackEuler": [
+        0.0,
+        180.0,
+        0.0
+      ],
+      "worldHandPos": [
+        0.043,
+        -0.138,
+        -0.041
+      ],
+      "worldHandEuler": [
+        15.0,
+        148.0,
+        149.0
+      ],
+      "workbenchScale": 1.0,
+      "workbenchEuler": [
+        0.0,
+        8.0,
+        90.0
+      ],
+      "worldDropEuler": [
+        0.0,
+        0.0,
+        90.0
+      ],
       "armoryRackPriority": 1,
       "defaultWearAmount": 0.28,
-      "defaultDirtAmount": 0.22
+      "defaultDirtAmount": 0.22,
+      "armoryRackEuler": [
+        -90.0,
+        90.0,
+        0.0
+      ]
     }
   ],
   "attachments": [
@@ -226,7 +513,7 @@
       "prefabName": "WP_Mod_RedDot",
       "mountAnchorName": "Anchor_Optic",
       "sightAnchorName": "Anchor_Reticle",
-      "defaultWearAmount": 0.20,
+      "defaultWearAmount": 0.2,
       "defaultDirtAmount": 0.15
     },
     {
@@ -248,7 +535,7 @@
       "prefabName": "WP_Mod_TacLight",
       "mountAnchorName": "Anchor_Rail",
       "sightAnchorName": "",
-      "defaultWearAmount": 0.20,
+      "defaultWearAmount": 0.2,
       "defaultDirtAmount": 0.16
     }
   ]

@@ -42,6 +42,7 @@ namespace ZSE.Game.Runtime
         public float workbenchScale = 1.0f;
         public List<float> workbenchEuler = new List<float>();
         public List<float> worldDropEuler = new List<float>();
+        public List<float> armoryRackEuler = new List<float>();
         public int armoryRackPriority = 0;
         public float defaultWearAmount = 0.25f;
         public float defaultDirtAmount = 0.20f;
@@ -98,6 +99,7 @@ namespace ZSE.Game.Runtime
         public float WorkbenchScale { get; }
         public Vector3 WorkbenchEuler { get; }
         public Vector3 WorldDropEuler { get; }
+        public Vector3 ArmoryRackEuler { get; }
         public int ArmoryRackPriority { get; }
         public float DefaultWearAmount { get; }
         public float DefaultDirtAmount { get; }
@@ -135,6 +137,9 @@ namespace ZSE.Game.Runtime
             WorkbenchScale = data.workbenchScale > 0.01f ? data.workbenchScale : 1.0f;
             WorkbenchEuler = ToVec3(data.workbenchEuler, new Vector3(0f, 8f, 90f));
             WorldDropEuler = ToVec3(data.worldDropEuler, new Vector3(0f, 0f, 90f));
+            ArmoryRackEuler = ToVec3(
+                data.armoryRackEuler,
+                Slot == ActiveWeaponSlot.Melee ? new Vector3(0f, 90f, 0f) : new Vector3(-90f, 90f, 0f));
             ArmoryRackPriority = Math.Max(0, data.armoryRackPriority);
             DefaultWearAmount = Mathf.Clamp01(data.defaultWearAmount);
             DefaultDirtAmount = Mathf.Clamp01(data.defaultDirtAmount);

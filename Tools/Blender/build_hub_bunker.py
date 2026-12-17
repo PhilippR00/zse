@@ -812,10 +812,11 @@ def build_shell_and_mep(root_empty):
     build_ceiling_pendant_lamp("GarageF",   2.95, 3.06,  7.20, GAR_BAY_H)
     build_ceiling_pendant_lamp("GarageB",   2.95, 3.06,  9.35, GAR_BAY_H)
 
-    # Armory Weapon Rack Anchors (4 horizontal weapon slots mounted cleanly inside open rack in front of recessed pegboard)
-    for i, (ly, lz_off) in enumerate([(1.64, -0.06), (1.36, -0.06), (1.08, -0.06), (0.82, -0.06)]):
-        pos = local_to_world_u((ax, 0, az), ayaw, 0.0, ly, lz_off)
-        make_empty_u(f"Anchor_ArmoryWeapon_{i}", pos, (0.0, ayaw + 90.0, 0.0), parent=root_empty)
+    # BUG-059: Armory Weapon Rack Anchors — 4 vertical columns side-by-side across the 1.30m pegboard
+    # (0.30m column spacing, 0.20m side margin, centered vertically above shelf/ammo/helmet at y=1.34m)
+    for i, lx in enumerate([-0.45, -0.15, 0.15, 0.45]):
+        pos = local_to_world_u((ax, 0, az), ayaw, lx, 1.34, -0.06)
+        make_empty_u(f"Anchor_ArmoryWeapon_{i}", pos, (0.0, ayaw, 0.0), parent=root_empty)
 
 
 # ---------------------------------------------------------------------------

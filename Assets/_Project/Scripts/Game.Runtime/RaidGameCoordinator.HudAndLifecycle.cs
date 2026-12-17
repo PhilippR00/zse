@@ -617,6 +617,10 @@ namespace ZSE.Game.Runtime
             {
                 _raidHud.SetHudVisible(inRaid);
                 _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen);
+                if (!inRaid)
+                {
+                    _raidHud.SetAdsCrosshairBlend(0f);
+                }
                 if (inRaid)
                 {
                     RefreshRaidHud();
@@ -719,6 +723,7 @@ namespace ZSE.Game.Runtime
 
             if (_combatBridge != null)
             {
+                _raidHud.SetAdsCrosshairBlend(!_spectatorState.IsSpectating && _combatBridge.enabled ? _combatBridge.AdsBlend01 : 0f);
                 _meleeRangeCheckCooldown -= Time.deltaTime;
                 if (_meleeRangeCheckCooldown <= 0f)
                 {
@@ -853,6 +858,7 @@ namespace ZSE.Game.Runtime
             _raidHud.BeginBatchUpdate();
             _raidHud.SetHudVisible(showHud);
             _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen);
+            _raidHud.SetAdsCrosshairBlend(showHud && !_spectatorState.IsSpectating && _combatBridge != null && _combatBridge.enabled ? _combatBridge.AdsBlend01 : 0f);
 
             if (netAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap))
             {
