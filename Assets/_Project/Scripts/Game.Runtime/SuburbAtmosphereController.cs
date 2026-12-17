@@ -37,11 +37,25 @@ namespace ZSE.Game.Runtime
         private float _tacticalIntensityMultiplier = 1.30f;
         private bool _hasManualTacLightOverride;
 
+        private const float DayBaseFlashlightIntensity = 18.0f;
+        private const float NightBaseFlashlightIntensity = 72.0f;
+        private const float DayCloseRangeMaxIrradiance = 1.65f;
+        private const float NightCloseRangeMaxIrradiance = 5.40f;
+        private const float FlashlightProximityCheckDistance = 5.5f;
+        private const float FlashlightProximityMinScale = 0.12f;
+
+        private readonly RaycastHit[] _flashlightProximityHits = new RaycastHit[8];
+        private RaidAuthorityNetworkState _cachedNetAuth;
+        private float _smoothedFlashlightProximityScale = 1.0f;
+        private bool _wasFlashlightOn;
+
         public AtmosphereAndFlashlightState State => _state;
         public Light PlayerFlashlight => _playerFlashlight;
         public bool IsTacticalLightUpgradeActive => _tacticalLightUpgraded;
         public float TacticalLightRangeMultiplier => _tacticalLightUpgraded ? _tacticalRangeMultiplier : 1.0f;
         public float TacticalLightIntensityMultiplier => _tacticalLightUpgraded ? _tacticalIntensityMultiplier : 1.0f;
+        public float CurrentFlashlightProximityScale => _smoothedFlashlightProximityScale;
+        public float CurrentFlashlightIntensity => _playerFlashlight != null ? _playerFlashlight.intensity : 0f;
 
         public void SetTacticalLightUpgrade(bool active, float rangeMultiplier = 1.35f, float intensityMultiplier = 1.30f)
         {
@@ -61,8 +75,9 @@ namespace ZSE.Game.Runtime
         {
             _state = state;
             _coordinator = coordinator;
+            _cachedNetAuth = coordinator != null ? coordinator.GetComponent<RaidAuthorityNetworkState>() : null;
             ApplyPresetImmediate(state != null ? state.TimeOfDay : RaidTimeOfDayPreset.LateAutumnDay);
-            SyncFlashlightVisual();
+            SyncFlashlightVisual(snapProximity: true);
         }
 
         private void Awake()
@@ -102,6 +117,11 @@ namespace ZSE.Game.Runtime
             {
                 _baseFlashlightRange = _playerFlashlight.range > 1f ? _playerFlashlight.range : 48.0f;
                 _baseFlashlightRangeCaptured = true;
+            }
+
+            if (_playerFlashlight != null && _playerFlashlight.type == LightType.Spot)
+            {
+                _playerFlashlight.innerSpotAngle = Mathf.Min(_playerFlashlight.innerSpotAngle, 20f);
             }
 
             ZseRenderingLayers.ConfigureFlashlight(_playerFlashlight);
@@ -225,7 +245,7 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void SyncFlashlightVisual()
+        private void SyncFlashlightVisual(bool snapProximity = false)
         {
             if (_playerFlashlight == null)
             {
@@ -252,6 +272,8 @@ namespace ZSE.Game.Runtime
 
             bool shouldBeOn = _state != null && _state.IsFlashlightOn &&
                               (_coordinator == null || _coordinator.CurrentPhase == GameLoopPhase.InRaid);
+            bool justTurnedOn = shouldBeOn && !_wasFlashlightOn;
+            _wasFlashlightOn = shouldBeOn;
             if (_playerFlashlight.enabled != shouldBeOn)
             {
                 _playerFlashlight.enabled = shouldBeOn;
@@ -266,9 +288,25 @@ namespace ZSE.Game.Runtime
 
             if (shouldBeOn)
             {
-                // Crisp high-candela URP Linear HDR tactical flashlight beam (strictly 1 SpotLight; FP viewmodels excluded via Rendering Layers).
-                float baseIntensity = _state.IsNight ? 122.0f : 44.0f;
-                float intensity = baseIntensity * (_tacticalLightUpgraded ? _tacticalIntensityMultiplier : 1.0f);
+                // Calibrated URP Linear HDR tactical flashlight with close-range proximity dampening
+                // so shining directly at teammates, enemies, or walls at 1-3.5m never blows out skin/clothing to HDR white (Issue #30).
+                bool isNight = _state.IsNight;
+                float baseIntensity = isNight ? NightBaseFlashlightIntensity : DayBaseFlashlightIntensity;
+                float targetProximityScale = EvaluateFlashlightProximityScale(isNight, baseIntensity);
+                if (snapProximity || justTurnedOn || Time.deltaTime <= 0f)
+                {
+                    _smoothedFlashlightProximityScale = targetProximityScale;
+                }
+                else
+                {
+                    _smoothedFlashlightProximityScale = Mathf.MoveTowards(
+                        _smoothedFlashlightProximityScale,
+                        targetProximityScale,
+                        Time.deltaTime * 4.5f);
+                }
+
+                float intensity = baseIntensity * _smoothedFlashlightProximityScale *
+                                  (_tacticalLightUpgraded ? _tacticalIntensityMultiplier : 1.0f);
                 if (_state.BatteryPercent < 15f)
                 {
                     float flicker = Mathf.PerlinNoise(_flickerClock * 18f, 0.5f) > 0.32f ? 1f : 0.25f;
@@ -277,6 +315,100 @@ namespace ZSE.Game.Runtime
 
                 _playerFlashlight.intensity = intensity;
             }
+        }
+
+        /// <summary>
+        /// Zero-GC close-range auto-exposure check for the tactical flashlight beam.
+        /// Samples both Physics colliders (zombies, raiders, walls, props) and colliderless Co-op teammate avatars
+        /// so inverse-square falloff never clips nearby character faces/jackets into HDR Bloom white.
+        /// </summary>
+        private float EvaluateFlashlightProximityScale(bool isNight, float baseIntensity)
+        {
+            if (_playerFlashlight == null || baseIntensity <= 0.01f)
+            {
+                return 1.0f;
+            }
+
+            Transform lightTf = _playerFlashlight.transform;
+            Vector3 origin = lightTf.position;
+            Vector3 forward = lightTf.forward;
+            Transform localRoot = lightTf.root;
+            float nearestDist = FlashlightProximityCheckDistance;
+
+            int hitCount = Physics.SphereCastNonAlloc(
+                origin,
+                0.22f,
+                forward,
+                _flashlightProximityHits,
+                FlashlightProximityCheckDistance,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider col = _flashlightProximityHits[i].collider;
+                if (col == null)
+                {
+                    continue;
+                }
+
+                if (localRoot != null && col.transform.root == localRoot)
+                {
+                    continue;
+                }
+
+                float hitDist = Mathf.Max(0.75f, _flashlightProximityHits[i].distance);
+                if (hitDist < nearestDist)
+                {
+                    nearestDist = hitDist;
+                }
+            }
+
+            if (_cachedNetAuth == null && _coordinator != null)
+            {
+                _cachedNetAuth = _coordinator.GetComponent<RaidAuthorityNetworkState>();
+            }
+
+            if (_cachedNetAuth != null && _cachedNetAuth.ActiveRemoteAvatars != null && _cachedNetAuth.ActiveRemoteAvatars.Count > 0)
+            {
+                float halfAngleCos = Mathf.Cos(Mathf.Deg2Rad * Mathf.Clamp(_playerFlashlight.spotAngle * 0.62f, 15f, 65f));
+                foreach (var kvp in _cachedNetAuth.ActiveRemoteAvatars)
+                {
+                    CoopRemotePlayerAvatar avatar = kvp.Value;
+                    if (avatar == null || avatar.LifeState == PlayerLifeState.Extracted)
+                    {
+                        continue;
+                    }
+
+                    float targetHeight = avatar.LifeState == PlayerLifeState.Alive ? 1.25f : 0.38f;
+                    Vector3 targetPos = avatar.transform.position + Vector3.up * targetHeight;
+                    Vector3 delta = targetPos - origin;
+                    float dist = delta.magnitude;
+                    if (dist <= 0.05f || dist >= nearestDist)
+                    {
+                        continue;
+                    }
+
+                    float dot = Vector3.Dot(delta / dist, forward);
+                    if (dot >= halfAngleCos)
+                    {
+                        float surfaceDist = Mathf.Max(0.75f, dist - 0.35f);
+                        if (surfaceDist < nearestDist)
+                        {
+                            nearestDist = surfaceDist;
+                        }
+                    }
+                }
+            }
+
+            if (nearestDist >= FlashlightProximityCheckDistance - 0.01f)
+            {
+                return 1.0f;
+            }
+
+            float maxIrradiance = isNight ? NightCloseRangeMaxIrradiance : DayCloseRangeMaxIrradiance;
+            float maxSafeBaseIntensity = maxIrradiance * nearestDist * nearestDist;
+            return Mathf.Clamp(maxSafeBaseIntensity / baseIntensity, FlashlightProximityMinScale, 1.0f);
         }
 
         private void UpdateBeaconAndLampMotion()
