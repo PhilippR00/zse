@@ -246,11 +246,52 @@ def build_cardboard_boxes(out_dir):
     export_furniture(objs, out_dir, "Prop_CardboardBoxes_V3")
 
 
+def build_school_desk_row(out_dir):
+    """German 2-seat classroom desk with tubular-steel frame & two wooden chairs (Issue #16)."""
+    clear_scene()
+    objs = [
+        # Beechwood desktop (1.36 x 0.56m at height 0.74m)
+        make_box("DeskTop", (1.36, 0.56, 0.045), (0, 0.14, 0.74), mat="Mat_Furn_MutedWood", bevel=0.008),
+        make_box("ModestyPanel", (1.26, 0.03, 0.28), (0, 0.36, 0.56), mat="Mat_Furn_MutedWood", bevel=0.005),
+        make_box("BookShelf", (1.24, 0.36, 0.025), (0, 0.18, 0.58), mat="Mat_Furn_SteelGrey", bevel=0.004),
+    ]
+    for lx in (-0.62, 0.62):
+        for ly in (-0.10, 0.36):
+            objs.append(make_box(f"DeskLeg_{lx}_{ly}", (0.04, 0.04, 0.72), (lx, ly, 0.36), mat="Mat_Furn_SteelGrey", bevel=0.004))
+    # Two tucked classroom chairs facing the desk
+    for cx in (-0.34, 0.34):
+        objs.append(make_box(f"Seat_{cx}", (0.40, 0.38, 0.035), (cx, -0.22, 0.44), mat="Mat_Furn_MutedWood", bevel=0.006))
+        objs.append(make_box(f"Back_{cx}", (0.38, 0.03, 0.24), (cx, -0.39, 0.70), mat="Mat_Furn_MutedWood", bevel=0.006))
+        for clx in (-0.16, 0.16):
+            objs.append(make_box(f"ChairLegF_{cx}_{clx}", (0.03, 0.03, 0.43), (cx + clx, -0.06, 0.215), mat="Mat_Furn_SteelGrey"))
+            objs.append(make_box(f"ChairLegB_{cx}_{clx}", (0.03, 0.03, 0.78), (cx + clx, -0.38, 0.39), mat="Mat_Furn_SteelGrey"))
+    export_furniture(objs, out_dir, "Prop_SchoolDeskRow_V3")
+
+
+def build_school_chalkboard(out_dir):
+    """Wall-hugging German green classroom chalkboard (Schultafel) with wooden frame & chalk tray (Issue #16)."""
+    clear_scene()
+    objs = [
+        # Support frame feet hugging back wall (+Y)
+        make_box("FootL", (0.08, 0.34, 0.06), (-0.78, 0.0, 0.03), mat="Mat_Furn_SteelGrey", bevel=0.006),
+        make_box("FootR", (0.08, 0.34, 0.06), (0.78, 0.0, 0.03), mat="Mat_Furn_SteelGrey", bevel=0.006),
+        make_box("PostL", (0.06, 0.06, 1.84), (-0.78, 0.08, 0.94), mat="Mat_Furn_SteelGrey", bevel=0.005),
+        make_box("PostR", (0.06, 0.06, 1.84), (0.78, 0.08, 0.94), mat="Mat_Furn_SteelGrey", bevel=0.005),
+        # Wooden outer frame + classic dark-green writing slate
+        make_box("BoardFrame", (1.84, 0.07, 1.12), (0.0, 0.04, 1.38), mat="Mat_Furn_MutedWood", bevel=0.01),
+        make_box("SlateSurface", (1.72, 0.03, 0.98), (0.0, -0.005, 1.38), mat="Mat_Hedge", bevel=0.004),
+        # Chalk & sponge ledge at bottom of board
+        make_box("ChalkTray", (1.78, 0.14, 0.04), (0.0, -0.06, 0.84), mat="Mat_Furn_MutedWood", bevel=0.006),
+        make_box("Sponge", (0.14, 0.08, 0.06), (0.42, -0.07, 0.89), mat="Mat_QuarantineYellow", bevel=0.006),
+    ]
+    export_furniture(objs, out_dir, "Prop_SchoolChalkboard_V3")
+
+
 def main():
     argv = sys.argv
     out_dir = argv[argv.index("--") + 1] if "--" in argv else os.path.abspath("Assets/_Project/Art/Models/Architecture/InteriorProps")
     os.makedirs(out_dir, exist_ok=True)
-    print(f"[ZSE BLENDER v3] Building 8 wall-hugging interior furniture props -> {out_dir}")
+    print(f"[ZSE BLENDER v3] Building 11 wall-hugging interior furniture props -> {out_dir}")
     build_filing_cabinet(out_dir)
     build_workbench(out_dir)
     build_sofa_table(out_dir)
@@ -260,7 +301,9 @@ def main():
     build_pallet_stack(out_dir)
     build_locker_unit(out_dir)
     build_cardboard_boxes(out_dir)
-    print("[ZSE BLENDER v3] All 8 interior furniture props exported cleanly!")
+    build_school_desk_row(out_dir)
+    build_school_chalkboard(out_dir)
+    print("[ZSE BLENDER v3] All 11 interior furniture props exported cleanly!")
 
 
 if __name__ == "__main__":

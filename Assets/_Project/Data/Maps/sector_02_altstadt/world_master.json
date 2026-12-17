@@ -164,7 +164,23 @@
       "kind": "footpath",
       "widthMeters": 4.2,
       "surface": "gravel",
-      "points": [[140, 415], [205, 520], [310, 552], [415, 518], [465, 415]]
+      "points": [[140, 415], [205, 520], [310, 558], [415, 518], [465, 415]]
+    },
+    {
+      "id": "r_lazarett_zufahrt",
+      "name": "Lazarett-Zufahrt (Medizinische Station)",
+      "kind": "alley",
+      "widthMeters": 5.5,
+      "surface": "concrete",
+      "points": [[137, 355], [119, 355]]
+    },
+    {
+      "id": "r_schulhof_zugang",
+      "name": "Schulhof-Zugang (Grundschule)",
+      "kind": "alley",
+      "widthMeters": 6.0,
+      "surface": "concrete",
+      "points": [[140, 415], [156, 424], [170, 424]]
     }
   ],
   "pois": [
@@ -348,23 +364,23 @@
   "exfils": [
     {
       "id": "ex_quiet_schulhof_west",
-      "name": "Schulhof Westtor (Ruhig)",
+      "name": "Westtunnel Schulring (Ruhig)",
       "kind": "quiet_edge",
-      "position": [60, 305],
+      "position": [48, 305],
       "radiusMeters": 4.2,
       "countdownSeconds": 8.0,
       "alarmNoiseRadiusMeters": 0.0,
-      "description": "Ruhiger Ausgang durch das westliche Schulhof-Tor Richtung Vorstadt-Grünstreifen."
+      "description": "Ruhiger Evakuierungstunnel am westlichen Straßenende Richtung Vorstadt."
     },
     {
       "id": "ex_quiet_nordwall",
-      "name": "Nordwall-Durchlass (Ruhig)",
+      "name": "Nordwall-Tunnel (Ruhig)",
       "kind": "quiet_edge",
-      "position": [310, 552],
+      "position": [310, 562],
       "radiusMeters": 4.2,
       "countdownSeconds": 8.0,
       "alarmNoiseRadiusMeters": 0.0,
-      "description": "Verdeckter Durchbruch in der alten Stadtmauer am Nordwall."
+      "description": "Verdeckter Evakuierungstunnel am nördlichen Ende der Rathausstraße."
     },
     {
       "id": "ex_loud_marktbrunnen",

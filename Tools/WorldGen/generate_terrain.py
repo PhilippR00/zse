@@ -221,11 +221,34 @@ def generate_terrain(world_json_path: Path) -> dict:
     splat_a = np.zeros((res, res), dtype=np.float64)  # Gravel / Forest floor
 
     # First pass: compute subdivided road distance fields for splatmap + corridor grading
+    plaza_pad_records = []
     for road in data.get("roads", []):
         raw_pts = road["points"]
         half_w = float(road["widthMeters"]) * 0.5
         kind = road["kind"]
         surface = road["surface"]
+
+        # Full interior flattening & cobble splat for rectangular plazas (e.g., Map02 Marktplatz — Issue #15)
+        if kind == "plaza" and len(raw_pts) >= 3:
+            xs = [float(p[0]) for p in raw_pts]
+            zs = [float(p[1]) for p in raw_pts]
+            min_x, max_x = min(xs) - half_w, max(xs) + half_w
+            min_z, max_z = min(zs) - half_w, max(zs) + half_w
+            pcx = 0.5 * (min_x + max_x)
+            pcz = 0.5 * (min_z + max_z)
+            phw = 0.5 * (max_x - min_x)
+            phd = 0.5 * (max_z - min_z)
+            plaza_sdf = _oriented_rect_sdf(wx, wz, pcx, pcz, phw, phd, 0.0)
+            target_plaza_h = round(_sample_height_bilinear(heights, world_size, pcx, pcz) * 20.0) / 20.0
+            target_plaza_h = float(np.clip(target_plaza_h, 0.5, max_elev - 0.5))
+            plaza_w = 1.0 - _smoothstep(0.5, 9.5, plaza_sdf)
+            heights = heights * (1.0 - plaza_w) + target_plaza_h * plaza_w
+            heights[plaza_sdf <= 0.5] = target_plaza_h
+            road_mask_all = np.maximum(road_mask_all, plaza_w)
+            plaza_paint = 1.0 - _smoothstep(-0.2, 0.8, plaza_sdf)
+            splat_b = np.maximum(splat_b, plaza_paint)
+            plaza_pad_records.append((target_plaza_h, plaza_sdf))
+            continue
 
         # Subdivide long road segments every ~22m so roads follow hills smoothly
         pts = [[float(raw_pts[0][0]), float(raw_pts[0][1])]]
@@ -331,7 +354,9 @@ def generate_terrain(world_json_path: Path) -> dict:
             "padElevationMeters": round(target_h, 4),
         }
 
-    # Re-enforce exact flatness for every POI pad (handles any neighboring blend overlap)
+    # Re-enforce exact flatness for every plaza & POI pad (handles any neighboring blend overlap)
+    for target_plaza_h, plaza_sdf in plaza_pad_records:
+        heights[plaza_sdf <= 0.5] = target_plaza_h
     for poi_id, target_h, sdf, _, _ in poi_pad_records:
         heights[sdf <= pad_buffer] = target_h
 
@@ -339,6 +364,8 @@ def generate_terrain(world_json_path: Path) -> dict:
     poi_protected = np.zeros((res, res), dtype=bool)
     for _, _, sdf, _, _ in poi_pad_records:
         poi_protected |= (sdf <= pad_buffer + 0.5)
+    for _, plaza_sdf in plaza_pad_records:
+        poi_protected |= (plaza_sdf <= 1.0)
 
     for sp in data.get("playerSpawns", []):
         sx, sz = float(sp["position"][0]), float(sp["position"][1])
@@ -366,25 +393,48 @@ def generate_terrain(world_json_path: Path) -> dict:
         }
 
     # 5. Subtle organic noise on grass/gravel in dressing zones + slope/meadow variation so open ground never looks flat
+    parking_lot_mask = np.zeros((res, res), dtype=bool)
     for dz in data.get("dressingZones", []):
         dcx, dcz = float(dz["center"][0]), float(dz["center"][1])
         drad = float(dz["radiusMeters"])
         dkind = dz["kind"]
+        if dkind == "parking_lot":
+            # Issue #33: Flat rectangular 32m x 28m asphalt parking lot pad (zero cars on bare grass!)
+            lot_sdf = _oriented_rect_sdf(wx, wz, dcx, dcz, 16.0, 14.0, 0.0)
+            lot_h = round(_sample_height_bilinear(heights, world_size, dcx, dcz) * 20.0) / 20.0
+            lot_h = float(np.clip(lot_h, 0.5, max_elev - 0.5))
+            lot_w = (1.0 - _smoothstep(0.5, 9.5, lot_sdf)) * (~poi_protected)
+            heights = heights * (1.0 - lot_w) + lot_h * lot_w
+            inside_lot = (lot_sdf <= 0.4) & (~poi_protected)
+            heights[inside_lot] = lot_h
+            parking_lot_mask |= (lot_sdf <= 2.5)
+            lot_asphalt = (1.0 - _smoothstep(-0.3, 0.35, lot_sdf)) * (~poi_protected)
+            splat_r = np.maximum(splat_r, lot_asphalt)
+            continue
         dist = np.hypot(wx - dcx, wz - dcz)
         mask = 1.0 - _smoothstep(drad * 0.5, drad, dist)
-        if dkind in {"quarantine_barricade", "construction_yard", "parking_lot", "market_stalls"}:
+        if dkind in {"quarantine_barricade", "construction_yard", "market_stalls"}:
             splat_a = np.maximum(splat_a, mask * 0.6)
         elif dkind in {"park_trees", "allotment_gardens", "forest_edge"}:
-            splat_a = np.maximum(splat_a, mask * 0.34)
+            splat_a = np.maximum(splat_a, mask * 0.42)
 
-    # Organic slope- & meadow-aware soil/moss variation (breaks up large green stretches)
+    # Issue #25: Rich multi-scale organic ground variation (autumn leaf mulch, worn earth pockets & gentle micro-undulation on open meadows)
+    open_meadow_mask = (~poi_protected) & (~parking_lot_mask) & (road_mask_all < 0.08)
+    micro_relief = _fbm_noise(nx, nz, world_size, 26.0, seed + 51507) * 0.16
+    meadow_fade = np.clip(1.0 - road_mask_all * 2.5, 0.0, 1.0) * (~poi_protected) * (~parking_lot_mask)
+    heights = np.clip(heights + micro_relief * meadow_fade, 0.5, max_elev - 0.5)
+
     cell_step_pre = world_size / (res - 1)
     dz_pre, dx_pre = np.gradient(heights, cell_step_pre, cell_step_pre)
     slope_deg_pre = np.degrees(np.arctan(np.hypot(dx_pre, dz_pre)))
-    slope_gravel = _smoothstep(10.0, 22.0, slope_deg_pre) * 0.52
-    meadow_noise = _fbm_noise(nx, nz, world_size, 55.0, seed + 90210)
-    meadow_patch = _smoothstep(0.18, 0.72, meadow_noise) * 0.28
-    splat_a = np.maximum(splat_a, np.maximum(slope_gravel, meadow_patch))
+    slope_gravel = _smoothstep(9.0, 20.0, slope_deg_pre) * 0.58
+    meadow_macro = _fbm_noise(nx, nz, world_size, 42.0, seed + 90210)
+    meadow_detail = _fbm_noise(nx, nz, world_size, 17.0, seed + 13379)
+    meadow_combined = 0.62 * meadow_macro + 0.38 * meadow_detail
+    meadow_patch = _smoothstep(0.06, 0.58, meadow_combined) * 0.56
+    trail_ribbons = (1.0 - np.abs(_fbm_noise(nx, nz, world_size, 32.0, seed + 42424)))
+    trail_patch = _smoothstep(0.84, 0.96, trail_ribbons) * 0.46
+    splat_a = np.maximum(splat_a, np.maximum(slope_gravel, np.maximum(meadow_patch, trail_patch) * open_meadow_mask))
 
     # 6. Normalize splatmap channels with clear priority: Asphalt (R) > Concrete/Sidewalk (B) > Gravel (A) > Grass (G)
     r_final = np.clip(splat_r, 0.0, 1.0)

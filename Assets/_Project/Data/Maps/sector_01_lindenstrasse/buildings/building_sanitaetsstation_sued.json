@@ -16,13 +16,13 @@
     "frontStreetLabel": "Checkpoint Süd (Lindenstraße)"
   },
   "style": {
-    "groundExteriorMaterial": "Mat_CorrugatedMetal",
-    "upperExteriorMaterial": "Mat_CorrugatedMetal",
+    "groundExteriorMaterial": "Mat_Plaster_OldTownCream",
+    "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
     "interiorWallMaterial": "Mat_Interior_WallSage",
     "floorMaterial": "Mat_Interior_FloorTile",
-    "roofStyle": "industrial_flat",
+    "roofStyle": "flat_parapet",
     "roofMaterial": "Mat_Roof_BitumenFlat",
-    "windowFrameMaterial": "Mat_MetalDark",
+    "windowFrameMaterial": "Mat_Trim_WhitePVC",
     "facadeAccents": {
       "downspouts": true
     },
@@ -30,13 +30,13 @@
   },
   "rooms": {
     "triage_ward": {
-      "label": "Triage & Quarantäne",
+      "label": "Empfang & Triage",
       "roomType": "triage_ward",
       "lootTier": "med_high",
       "antidoteEligible": true
     },
     "triage_supply": {
-      "label": "Medizin-Container",
+      "label": "Behandlung & Medikamente",
       "roomType": "triage_supply",
       "lootTier": "med_high",
       "antidoteEligible": true
@@ -46,7 +46,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "Erdgeschoss (Sanitäts-Container)",
+      "label": "Erdgeschoss (Sanitätsstation & Behandlung)",
       "tiles": [
         [
           "F",
@@ -91,96 +91,108 @@
       ],
       "roomGrid": [
         [
-          "triage_ward",
-          "triage_ward",
-          "triage_ward",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply",
           "triage_ward",
           "triage_ward",
           "triage_ward"
         ],
         [
-          "triage_ward",
-          "triage_ward",
-          "triage_ward",
+          "triage_supply",
+          "triage_supply",
+          "triage_supply",
           "triage_ward",
           "triage_ward",
           "triage_ward"
         ],
         [
-          "triage_ward",
-          "triage_ward",
-          "triage_ward",
           "triage_supply",
           "triage_supply",
-          "triage_supply"
+          "triage_supply",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward"
         ],
         [
-          "triage_ward",
-          "triage_ward",
-          "triage_ward",
           "triage_supply",
           "triage_supply",
-          "triage_supply"
+          "triage_supply",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward"
         ],
         [
-          "triage_ward",
-          "triage_ward",
-          "triage_ward",
           "triage_supply",
           "triage_supply",
-          "triage_supply"
+          "triage_supply",
+          "triage_ward",
+          "triage_ward",
+          "triage_ward"
         ]
       ],
       "openings": [
         {
           "x": 5,
-          "z": 1,
+          "z": 2,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Schleuse Ost"
+          "label": "Praxis-Haupteingang Ost"
         },
         {
-          "x": 1,
+          "x": 2,
           "z": 4,
           "dir": "N",
           "kind": "D_EXT",
           "label": "Nord-Zugang"
         },
         {
+          "x": 5,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
           "x": 0,
-          "z": 2,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
           "dir": "W",
           "kind": "WIN"
         },
         {
           "x": 4,
-          "z": 4,
-          "dir": "N",
-          "kind": "WIN_BOARDED"
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
         },
         {
           "x": 2,
-          "z": 3,
+          "z": 2,
           "dir": "E",
-          "kind": "D_INT"
-        },
-        {
-          "x": 4,
-          "z": 1,
-          "dir": "N",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 1,
-          "z": 1,
+          "x": 4,
+          "z": 0,
           "kind": "LOOT_MED",
           "label": "Feld-Triage-Kiste"
         },
         {
-          "x": 4,
-          "z": 3,
+          "x": 1,
+          "z": 1,
           "kind": "LOOT_MED",
           "label": "Quarantäne-Antidot"
         },

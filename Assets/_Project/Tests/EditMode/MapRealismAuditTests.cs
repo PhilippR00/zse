@@ -96,6 +96,122 @@ namespace ZSE.Tests.EditMode
             Assert.That(decalCount, Is.GreaterThan(50), $"{scenePath}: Expected compiled world decals > 50.");
         }
 
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", true)]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", false)]
+        public void PlayableMap_PassesPass9WorldGenAndLandmarkAudit(string scenePath, bool isMap01)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+            Assert.That(terrain, Is.Not.Null, $"{scenePath}: Missing Terrain.");
+
+            // Issue #29: Every Quiet Exfil must have an Evacuation Tunnel Portal + boosted flare smoke & zero crosswalks within 22m
+            GameObject exfilRoot = GameObject.Find("ExfilZones");
+            Assert.That(exfilRoot, Is.Not.Null, $"{scenePath}: Missing ExfilZones root.");
+            var exfilPositions = new List<Vector2>();
+            int quietTunnels = 0;
+            foreach (Transform exTf in exfilRoot.transform)
+            {
+                exfilPositions.Add(new Vector2(exTf.position.x, exTf.position.z));
+                bool isQuiet = exTf.name.IndexOf("quiet", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (isQuiet)
+                {
+                    bool foundPortal = false;
+                    foreach (Transform c in exTf.GetComponentsInChildren<Transform>(true))
+                    {
+                        if (c.name.StartsWith("ExfilTunnelPortal_", StringComparison.Ordinal)) { foundPortal = true; break; }
+                    }
+                    Assert.That(foundPortal, Is.True, $"{scenePath}: Quiet exfil '{exTf.name}' missing Evacuation Tunnel Portal (Issue #29).");
+                    quietTunnels++;
+                }
+
+                ParticleSystem ps = exTf.GetComponentInChildren<ParticleSystem>(true);
+                Assert.That(ps, Is.Not.Null, $"{scenePath}: Exfil '{exTf.name}' missing flare smoke ParticleSystem (Issue #29).");
+                Assert.That(ps.emission.rateOverTime.constant, Is.GreaterThanOrEqualTo(20f),
+                    $"{scenePath}: Exfil '{exTf.name}' flare smoke rate too sparse (Issue #29).");
+            }
+            Assert.That(quietTunnels, Is.GreaterThanOrEqualTo(2), $"{scenePath}: Expected >= 2 Quiet Evacuation Tunnel Portals (Issue #29).");
+
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null);
+            foreach (Transform t in env.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.StartsWith("Decal_Crosswalk_", StringComparison.Ordinal))
+                {
+                    Vector2 dp = new Vector2(t.position.x, t.position.z);
+                    for (int i = 0; i < exfilPositions.Count; i++)
+                    {
+                        float d = Vector2.Distance(dp, exfilPositions[i]);
+                        Assert.That(d, Is.GreaterThanOrEqualTo(20.0f),
+                            $"{scenePath}: Crosswalk '{t.name}' overlaps exfil zone (dist={d:F1}m < 20m — Issue #29).");
+                    }
+                }
+            }
+
+            // Issue #24: Driveways_Pavers_3D top surface must stay cleanly above terrain (zero concrete terrain humps poking through)
+            Transform drivewaysTf = env.transform.Find("SetDressing/StreetsAndVehicles/Driveways_Pavers_3D");
+            if (drivewaysTf != null && drivewaysTf.TryGetComponent(out MeshFilter dwMf) && dwMf.sharedMesh != null)
+            {
+                Vector3[] verts = dwMf.sharedMesh.vertices;
+                int topChecked = 0;
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    Vector3 v = verts[i];
+                    float ty = terrain.SampleHeight(new Vector3(v.x, 0f, v.z));
+                    if (v.y < ty - 0.05f) continue; // vertical skirt bottom vertex
+                    topChecked++;
+                    Assert.That(v.y, Is.GreaterThanOrEqualTo(ty + 0.020f),
+                        $"{scenePath}: Driveway top vertex at ({v.x:F1},{v.z:F1}) sunk into terrain ({v.y:F3} < {ty + 0.020f:F3} — Issue #24).");
+                }
+                Assert.That(topChecked, Is.GreaterThan(50));
+            }
+
+            if (isMap01)
+            {
+                // Issue #33: Paved Parking Lot with asphalt apron, bay lines, curbs & corner streetlamps
+                Transform sv = env.transform.Find("SetDressing/StreetsAndVehicles");
+                Assert.That(sv != null && sv.Find("ParkingLot_Asphalt_3D") != null, Is.True, "Map01 missing ParkingLot_Asphalt_3D (Issue #33).");
+                Assert.That(sv.Find("ParkingLot_Lines_3D") != null, Is.True, "Map01 missing ParkingLot_Lines_3D (Issue #33).");
+                Assert.That(sv.Find("ParkingLot_Curbs_3D") != null, Is.True, "Map01 missing ParkingLot_Curbs_3D (Issue #33).");
+                Assert.That(sv.Find("ParkingLot_Lamp_0") != null, Is.True, "Map01 missing ParkingLot_Lamp_0 (Issue #33).");
+            }
+            else
+            {
+                // Issue #15: Marktplatz cobble plaza must sit cleanly above flattened terrain across entire interior
+                Transform plazaTf = env.transform.Find("SetDressing/StreetsAndVehicles/Plazas_Cobble_3D");
+                Assert.That(plazaTf, Is.Not.Null, "Map02 missing Plazas_Cobble_3D (Issue #15).");
+                Mesh plazaMesh = plazaTf.GetComponent<MeshFilter>()?.sharedMesh;
+                Assert.That(plazaMesh, Is.Not.Null);
+                Vector3[] pVerts = plazaMesh.vertices;
+                Assert.That(pVerts.Length, Is.GreaterThan(1500), "Map02 Plazas_Cobble_3D must use fine 1.0m grid resolution (Issue #15).");
+                for (int i = 0; i < pVerts.Length; i++)
+                {
+                    float ty = terrain.SampleHeight(new Vector3(pVerts[i].x, 0f, pVerts[i].z));
+                    Assert.That(pVerts[i].y, Is.GreaterThanOrEqualTo(ty + 0.045f),
+                        $"Map02 Plaza vertex at ({pVerts[i].x:F1},{pVerts[i].z:F1}) sunk below clearance ({pVerts[i].y:F3} vs terrain {ty:F3} — Issue #15).");
+                }
+
+                // Issue #16: Grundschule must have Schulschild (SchoolSign_Face) & ZERO yellow QuarantineStencil on its schoolyard
+                Transform schoolTf = env.transform.Find("Buildings/Compiled_building_grundschule");
+                Assert.That(schoolTf, Is.Not.Null, "Map02 missing Compiled_building_grundschule (Issue #16).");
+                bool foundSchoolSign = false;
+                foreach (Transform c in schoolTf.GetComponentsInChildren<Transform>(true))
+                {
+                    if (c.name.IndexOf("SchoolSign_Face", StringComparison.OrdinalIgnoreCase) >= 0) { foundSchoolSign = true; break; }
+                }
+                Assert.That(foundSchoolSign, Is.True, "Map02 Grundschule missing SchoolSign_Face Schulschild (Issue #16).");
+
+                Vector2 schoolPos = new Vector2(182f, 424f);
+                foreach (Transform t in env.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name.StartsWith("Decal_QuarantineStencil_", StringComparison.Ordinal))
+                    {
+                        float dist = Vector2.Distance(new Vector2(t.position.x, t.position.z), schoolPos);
+                        Assert.That(dist, Is.GreaterThan(18.0f), $"Map02 Grundschule must not have QuarantineStencil on schoolyard (dist={dist:F1}m — Issue #16).");
+                    }
+                }
+            }
+        }
+
         [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json")]
         [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json")]
         public void PlayableMap_PassesZeroCollisionZeroFloatAndGrassOnlyRealismAudit(string scenePath, string worldMasterPath)

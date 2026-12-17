@@ -3,10 +3,10 @@
   "worldSizeMeters": 600.0,
   "heightmapResolution": 1025,
   "maxElevationMeters": 34.0,
-  "minHeightMeters": 3.6672,
-  "maxHeightMeters": 23.874,
-  "maxTerrainSlopeDegrees": 29.91,
-  "meanTerrainSlopeDegrees": 4.29,
+  "minHeightMeters": 3.633,
+  "maxHeightMeters": 23.9206,
+  "maxTerrainSlopeDegrees": 29.88,
+  "meanTerrainSlopeDegrees": 4.3,
   "heightmapFile": "terrain_heightmap.raw",
   "splatmapFile": "terrain_splatmap.png",
   "pois": {
@@ -165,16 +165,16 @@
     "ex_quiet_nordpark": {
       "position": [
         300.0,
-        558.0
+        567.0
       ],
-      "elevationMeters": 11.25
+      "elevationMeters": 11.05
     },
     "ex_quiet_ostbruecke": {
       "position": [
-        556.0,
+        566.0,
         296.0
       ],
-      "elevationMeters": 11.0
+      "elevationMeters": 11.2
     },
     "ex_loud_kreuzung": {
       "position": [

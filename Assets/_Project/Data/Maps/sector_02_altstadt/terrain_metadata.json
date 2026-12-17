@@ -3,10 +3,10 @@
   "worldSizeMeters": 600.0,
   "heightmapResolution": 1025,
   "maxElevationMeters": 36.0,
-  "minHeightMeters": 4.6144,
-  "maxHeightMeters": 24.2795,
-  "maxTerrainSlopeDegrees": 30.62,
-  "meanTerrainSlopeDegrees": 4.81,
+  "minHeightMeters": 4.6195,
+  "maxHeightMeters": 24.2343,
+  "maxTerrainSlopeDegrees": 30.74,
+  "meanTerrainSlopeDegrees": 4.83,
   "heightmapFile": "terrain_heightmap.raw",
   "splatmapFile": "terrain_splatmap.png",
   "pois": {
@@ -164,24 +164,24 @@
   "exfils": {
     "ex_quiet_schulhof_west": {
       "position": [
-        60.0,
+        48.0,
         305.0
       ],
-      "elevationMeters": 8.2
+      "elevationMeters": 8.15
     },
     "ex_quiet_nordwall": {
       "position": [
         310.0,
-        552.0
+        562.0
       ],
-      "elevationMeters": 16.95
+      "elevationMeters": 16.75
     },
     "ex_loud_marktbrunnen": {
       "position": [
         310.0,
         305.0
       ],
-      "elevationMeters": 9.8
+      "elevationMeters": 9.9
     },
     "ex_loud_kirchplatz": {
       "position": [

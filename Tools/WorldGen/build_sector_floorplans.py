@@ -465,31 +465,43 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
         [{"zoneId": "f0_garage", "floorIndex": 0, "rooms": ["garage_bay", "workshop_parts"], "minCount": 1, "maxCount": 2, "walkerWeight": 0.75, "runnerWeight": 0.25}],
     )
 
-    # 8. Sanitätsstation Checkpoint (6x5, 1G, Antidot)
+    # 8. Sanitätsstation Checkpoint (6x5, 1G, Antidot) — Unified German Medical Station Concept (Issue #26)
     p = pois["poi_sanitaetszelt_sued"]
     t0, r0 = _rect_grid(6, 5, "triage_ward")
-    _fill_room(r0, 3, 2, 5, 4, "triage_supply")
+    _fill_room(r0, 0, 0, 2, 4, "triage_supply")
     out[p["id"]] = _make_building(
         sid, p, pads[p["id"]], "E", "Checkpoint Süd (Lindenstraße)",
-        {"groundExteriorMaterial": "Mat_CorrugatedMetal", "upperExteriorMaterial": "Mat_CorrugatedMetal", "interiorWallMaterial": "Mat_Interior_WallSage", "floorMaterial": "Mat_Interior_FloorTile", "roofStyle": "industrial_flat", "roofMaterial": "Mat_Roof_BitumenFlat", "windowFrameMaterial": "Mat_MetalDark", "facadeAccents": {"downspouts": True}, "heroLandmark": "Checkpoint_QuarantineArch"},
         {
-            "triage_ward": {"label": "Triage & Quarantäne", "roomType": "triage_ward", "lootTier": "med_high", "antidoteEligible": True},
-            "triage_supply": {"label": "Medizin-Container", "roomType": "triage_supply", "lootTier": "med_high", "antidoteEligible": True},
+            "groundExteriorMaterial": "Mat_Plaster_OldTownCream",
+            "upperExteriorMaterial": "Mat_Plaster_OldTownCream",
+            "interiorWallMaterial": "Mat_Interior_WallSage",
+            "floorMaterial": "Mat_Interior_FloorTile",
+            "roofStyle": "flat_parapet",
+            "roofMaterial": "Mat_Roof_BitumenFlat",
+            "windowFrameMaterial": "Mat_Trim_WhitePVC",
+            "facadeAccents": {"downspouts": True},
+            "heroLandmark": "Checkpoint_QuarantineArch",
+        },
+        {
+            "triage_ward": {"label": "Empfang & Triage", "roomType": "triage_ward", "lootTier": "med_high", "antidoteEligible": True},
+            "triage_supply": {"label": "Behandlung & Medikamente", "roomType": "triage_supply", "lootTier": "med_high", "antidoteEligible": True},
         },
         [{
-            "floorIndex": 0, "code": "F0", "label": "Erdgeschoss (Sanitäts-Container)",
+            "floorIndex": 0, "code": "F0", "label": "Erdgeschoss (Sanitätsstation & Behandlung)",
             "tiles": t0, "roomGrid": r0,
             "openings": [
-                {"x": 5, "z": 1, "dir": "E", "kind": "D_EXT", "label": "Schleuse Ost"},
-                {"x": 1, "z": 4, "dir": "N", "kind": "D_EXT", "label": "Nord-Zugang"},
-                {"x": 0, "z": 2, "dir": "W", "kind": "WIN"},
-                {"x": 4, "z": 4, "dir": "N", "kind": "WIN_BOARDED"},
-                {"x": 2, "z": 3, "dir": "E", "kind": "D_INT"},
-                {"x": 4, "z": 1, "dir": "N", "kind": "D_INT"},
+                {"x": 5, "z": 2, "dir": "E", "kind": "D_EXT", "label": "Praxis-Haupteingang Ost"},
+                {"x": 2, "z": 4, "dir": "N", "kind": "D_EXT", "label": "Nord-Zugang"},
+                {"x": 5, "z": 0, "dir": "E", "kind": "WIN"},
+                {"x": 5, "z": 4, "dir": "E", "kind": "WIN"},
+                {"x": 0, "z": 1, "dir": "W", "kind": "WIN"},
+                {"x": 0, "z": 3, "dir": "W", "kind": "WIN"},
+                {"x": 4, "z": 0, "dir": "S", "kind": "WIN"},
+                {"x": 2, "z": 2, "dir": "E", "kind": "D_INT"},
             ],
             "anchors": [
-                {"x": 1, "z": 1, "kind": "LOOT_MED", "label": "Feld-Triage-Kiste"},
-                {"x": 4, "z": 3, "kind": "LOOT_MED", "label": "Quarantäne-Antidot"},
+                {"x": 4, "z": 0, "kind": "LOOT_MED", "label": "Feld-Triage-Kiste"},
+                {"x": 1, "z": 1, "kind": "LOOT_MED", "label": "Quarantäne-Antidot"},
                 {"x": 1, "z": 3, "kind": "LOOT_SUPPLY", "label": "Notrationen"},
             ],
         }],
@@ -591,13 +603,18 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
                 "floorIndex": 0, "code": "F0", "label": "Erdgeschoss (Schulfoyer, Klassen & Sekretariat)",
                 "tiles": t0, "roomGrid": r0,
                 "openings": [
-                    {"x": 0, "z": 2, "dir": "W", "kind": "D_EXT", "label": "Schulhof-Portal"},
+                    {"x": 0, "z": 3, "dir": "W", "kind": "D_EXT", "label": "Schulhof-Portal"},
                     {"x": 9, "z": 3, "dir": "E", "kind": "D_EXT", "label": "Ost-Ausgang"},
                     {"x": 3, "z": 6, "dir": "N", "kind": "D_EXT", "label": "Nordwall-Tür"},
+                    {"x": 0, "z": 1, "dir": "W", "kind": "WIN"},
                     {"x": 0, "z": 5, "dir": "W", "kind": "WIN"},
                     {"x": 1, "z": 6, "dir": "N", "kind": "WIN"},
+                    {"x": 5, "z": 6, "dir": "N", "kind": "WIN"},
                     {"x": 7, "z": 6, "dir": "N", "kind": "WIN"},
+                    {"x": 8, "z": 6, "dir": "N", "kind": "WIN"},
+                    {"x": 9, "z": 1, "dir": "E", "kind": "WIN"},
                     {"x": 9, "z": 5, "dir": "E", "kind": "WIN"},
+                    {"x": 7, "z": 0, "dir": "S", "kind": "WIN"},
                     {"x": 8, "z": 0, "dir": "S", "kind": "WIN"},
                     {"x": 1, "z": 1, "dir": "S", "kind": "D_INT"},
                     {"x": 6, "z": 2, "dir": "N", "kind": "D_INT"},
@@ -616,11 +633,15 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
                 "tiles": t1, "roomGrid": r1,
                 "openings": rails + [
                     {"x": 0, "z": 1, "dir": "W", "kind": "WIN"},
+                    {"x": 0, "z": 3, "dir": "W", "kind": "WIN"},
                     {"x": 0, "z": 5, "dir": "W", "kind": "WIN"},
-                    {"x": 2, "z": 6, "dir": "N", "kind": "WIN"},
-                    {"x": 7, "z": 6, "dir": "N", "kind": "WIN"},
+                    {"x": 1, "z": 6, "dir": "N", "kind": "WIN"},
+                    {"x": 3, "z": 6, "dir": "N", "kind": "WIN"},
+                    {"x": 6, "z": 6, "dir": "N", "kind": "WIN"},
+                    {"x": 8, "z": 6, "dir": "N", "kind": "WIN"},
                     {"x": 9, "z": 5, "dir": "E", "kind": "WIN"},
                     {"x": 9, "z": 2, "dir": "E", "kind": "WIN"},
+                    {"x": 7, "z": 0, "dir": "S", "kind": "WIN"},
                     {"x": 1, "z": 2, "dir": "E", "kind": "D_INT"},
                     {"x": 2, "z": 3, "dir": "N", "kind": "D_INT"},
                     {"x": 7, "z": 3, "dir": "N", "kind": "D_INT"},

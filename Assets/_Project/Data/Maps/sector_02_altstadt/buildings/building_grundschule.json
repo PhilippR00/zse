@@ -242,7 +242,7 @@
       "openings": [
         {
           "x": 0,
-          "z": 2,
+          "z": 3,
           "dir": "W",
           "kind": "D_EXT",
           "label": "Schulhof-Portal"
@@ -263,6 +263,12 @@
         },
         {
           "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
           "z": 5,
           "dir": "W",
           "kind": "WIN"
@@ -274,15 +280,39 @@
           "kind": "WIN"
         },
         {
+          "x": 5,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
           "x": 7,
           "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
+          "x": 8,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 9,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
           "x": 9,
           "z": 5,
           "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "S",
           "kind": "WIN"
         },
         {
@@ -546,18 +576,36 @@
         },
         {
           "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
           "z": 5,
           "dir": "W",
           "kind": "WIN"
         },
         {
-          "x": 2,
+          "x": 1,
           "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 7,
+          "x": 3,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 6,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
           "z": 6,
           "dir": "N",
           "kind": "WIN"
@@ -572,6 +620,12 @@
           "x": 9,
           "z": 2,
           "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 7,
+          "z": 0,
+          "dir": "S",
           "kind": "WIN"
         },
         {

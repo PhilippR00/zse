@@ -141,7 +141,7 @@
       "kind": "footpath",
       "widthMeters": 4.0,
       "surface": "gravel",
-      "points": [[75, 462], [125, 462], [210, 520], [300, 558]]
+      "points": [[75, 462], [125, 462], [210, 520], [300, 560]]
     },
     {
       "id": "r_parkpfad_ne",
@@ -149,7 +149,7 @@
       "kind": "footpath",
       "widthMeters": 4.0,
       "surface": "gravel",
-      "points": [[300, 558], [395, 522], [465, 468]]
+      "points": [[300, 560], [395, 522], [465, 468]]
     },
     {
       "id": "r_nordgasse_apotheke",
@@ -158,6 +158,14 @@
       "widthMeters": 5.0,
       "surface": "concrete",
       "points": [[296, 344], [360, 344], [360, 296]]
+    },
+    {
+      "id": "r_parkplatz_einfahrt",
+      "name": "Gewerbe-Parkplatzzufahrt",
+      "kind": "alley",
+      "widthMeters": 6.5,
+      "surface": "asphalt",
+      "points": [[465, 245], [479, 245]]
     }
   ],
   "pois": [
@@ -295,7 +303,7 @@
       "walkableInterior": true,
       "floorsPlanned": 1,
       "heroLandmark": "Checkpoint_QuarantineArch",
-      "facadeStyle": "quarantine_container",
+      "facadeStyle": "plaster_medical",
       "enemyBudget": { "min": 2, "max": 4, "walkerWeight": 0.6, "runnerWeight": 0.4 }
     },
     {
@@ -342,23 +350,23 @@
   "exfils": [
     {
       "id": "ex_quiet_nordpark",
-      "name": "Nordpark-Tor (Ruhig)",
+      "name": "Nordpark-Tunnel (Ruhig)",
       "kind": "quiet_edge",
-      "position": [300, 558],
+      "position": [300, 567],
       "radiusMeters": 4.2,
       "countdownSeconds": 8.0,
       "alarmNoiseRadiusMeters": 0.0,
-      "description": "Verdeckter Durchlass am Nordrand des Lindenparks. Sicher und leise für geplante Extraktionen."
+      "description": "Evakuierungstunnel am nördlichen Straßenende. Sicher und leise für geplante Extraktionen."
     },
     {
       "id": "ex_quiet_ostbruecke",
-      "name": "Gewerbe-Ostausfahrt (Ruhig)",
+      "name": "Gewerbe-Osttunnel (Ruhig)",
       "kind": "quiet_edge",
-      "position": [556, 296],
+      "position": [566, 296],
       "radiusMeters": 4.2,
       "countdownSeconds": 8.0,
       "alarmNoiseRadiusMeters": 0.0,
-      "description": "Ruhiger Fluchtweg hinter dem Gewerbehof entlang der Bahnböschung."
+      "description": "Ruhiger Fluchttunnel am östlichen Ende der Gewerbeallee."
     },
     {
       "id": "ex_loud_kreuzung",
@@ -391,7 +399,8 @@
     { "id": "dz_wald_sw", "kind": "forest_edge", "center": [65, 185], "radiusMeters": 58.0, "density": 0.85 },
     { "id": "dz_wald_no", "kind": "forest_edge", "center": [530, 465], "radiusMeters": 62.0, "density": 0.85 },
     { "id": "dz_checkpoint_barricade", "kind": "quarantine_barricade", "center": [296, 130], "radiusMeters": 45.0, "density": 0.9 },
-    { "id": "dz_gewerbe_cars", "kind": "parking_lot", "center": [495, 245], "radiusMeters": 45.0, "density": 0.8 }
+    { "id": "dz_gewerbe_cars", "kind": "parking_lot", "center": [495, 245], "radiusMeters": 45.0, "density": 0.8 },
+    { "id": "dz_sued_meadow_shrubs", "kind": "hedge_rows", "center": [355, 82], "radiusMeters": 62.0, "density": 0.78 }
   ],
   "worldDetails": {
     "minReliefMeters": 14.0,

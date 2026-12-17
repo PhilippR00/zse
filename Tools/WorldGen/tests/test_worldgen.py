@@ -485,7 +485,10 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertEqual(len(script_exports.get("build_suburb_buildings_v3.py", set())), 12)
         self.assertEqual(len(script_exports.get("build_vehicles_v3.py", set())), 7)
         self.assertEqual(len(script_exports.get("build_streetscape_details_v3.py", set())), 9)
-        self.assertEqual(len(script_exports.get("build_interior_props_v3.py", set())), 9)
+        self.assertEqual(len(script_exports.get("build_interior_props_v3.py", set())), 11)
+        self.assertIn("Prop_SchoolDeskRow_V3.fbx", script_exports.get("build_interior_props_v3.py", set()))
+        self.assertIn("Prop_SchoolChalkboard_V3.fbx", script_exports.get("build_interior_props_v3.py", set()))
+        self.assertIn("Landmark_ExfilTunnel_Portal.fbx", script_exports.get("build_hero_landmarks_sectors.py", set()))
         self.assertEqual(len(script_exports.get("build_garden_and_fences.py", set())), 14)
         self.assertEqual(len(script_exports.get("build_gameplay_props.py", set())), 8)
 
