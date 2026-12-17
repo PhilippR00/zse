@@ -450,6 +450,7 @@ namespace ZSE.Core.Simulation
             int freedX = target.X;
             int freedY = target.Y;
             bool freedRot = target.IsRotated;
+            WeaponAttachmentFlags targetBoundAttachments = target.Attachments;
 
             // Step 1: If swapping away from a firearm, reconcile its live total ammo (mag + reserve) back into backpack before mutating grids.
             if (isFirearm && HasFirearm && currentTotalAmmoForPreviousFirearm.HasValue && !string.IsNullOrWhiteSpace(oldAmmoId))
@@ -464,9 +465,11 @@ namespace ZSE.Core.Simulation
                 return new WeaponEquipSwapResult(false, targetSlot, string.Empty, oldWeaponId, oldAmmoId, oldAmmoId, oldAttachments, WeaponAttachmentFlags.None, false, "Waffe konnte nicht aus dem Raster entnommen werden.");
             }
 
-            // Step 3: For firearm swaps, transfer compatible mods and safely store incompatible mods in the backpack.
+            // Step 3 (Issue #18): Weapon modifications are strictly bound to their own weapon!
+            // The newly equipped firearm receives ONLY its own bound attachments (never inherited from oldWeaponId),
+            // while oldWeaponId keeps oldAttachments bound to its GridItemPlacement when placed back in the bag.
             string newAmmoId = oldAmmoId;
-            WeaponAttachmentFlags newAttachments = oldAttachments;
+            WeaponAttachmentFlags newAttachments = WeaponAttachmentFlags.None;
             WeaponAttachmentFlags detachedMods = WeaponAttachmentFlags.None;
             if (isFirearm)
             {
@@ -480,40 +483,11 @@ namespace ZSE.Core.Simulation
                     }
                 }
 
-                if (HasFirearm && oldAttachments != WeaponAttachmentFlags.None)
-                {
-                    newAttachments = oldAttachments & supportedMask;
-                    detachedMods = oldAttachments & ~supportedMask;
-                    if (detachedMods != WeaponAttachmentFlags.None)
-                    {
-                        List<string> detachedModItemIds = catalog.ExpandAttachmentItemIds(detachedMods);
-                        for (int i = 0; i < detachedModItemIds.Count; i++)
-                        {
-                            if (!BackpackGrid.TryAutoAdd(detachedModItemIds[i], 1, _config))
-                            {
-                                RestoreGridsFromSnapshot(bpSnapshot, secSnapshot);
-                                return new WeaponEquipSwapResult(
-                                    false,
-                                    targetSlot,
-                                    string.Empty,
-                                    oldWeaponId,
-                                    oldAmmoId,
-                                    oldAmmoId,
-                                    oldAttachments,
-                                    WeaponAttachmentFlags.None,
-                                    false,
-                                    "Kein Platz im Rucksack für demontierte Waffen-Mods.");
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    newAttachments = WeaponAttachmentFlags.None;
-                }
+                newAttachments = targetBoundAttachments & supportedMask;
             }
 
-            // Step 4: Place the previously equipped weapon back into the freed slot / backpack (or overflow drop if allowed).
+            // Step 4: Place the previously equipped weapon back into the freed slot / backpack (preserving its bound mods!).
+            WeaponAttachmentFlags prevWeaponBoundAttachments = isFirearm ? oldAttachments : WeaponAttachmentFlags.None;
             bool prevPlacedInGrid = true;
             if (!string.IsNullOrEmpty(oldWeaponId))
             {
@@ -521,23 +495,23 @@ namespace ZSE.Core.Simulation
                 if (!fromSecureContainer)
                 {
                     // Prefer the exact cells just freed by the newly equipped weapon (both orientations).
-                    if (BackpackGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, freedRot, _config, out _) ||
-                        BackpackGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, !freedRot, _config, out _) ||
-                        BackpackGrid.TryAutoAdd(oldWeaponId, 1, _config))
+                    if (BackpackGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, freedRot, _config, out _, prevWeaponBoundAttachments) ||
+                        BackpackGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, !freedRot, _config, out _, prevWeaponBoundAttachments) ||
+                        BackpackGrid.TryAutoAdd(oldWeaponId, 1, _config, prevWeaponBoundAttachments))
                     {
                         placed = true;
                     }
                 }
                 else
                 {
-                    if (BackpackGrid.TryAutoAdd(oldWeaponId, 1, _config))
+                    if (BackpackGrid.TryAutoAdd(oldWeaponId, 1, _config, prevWeaponBoundAttachments))
                     {
                         placed = true;
                     }
                     else if (SecureContainer.CanAdd(oldWeaponId, 1) &&
-                             (SecureGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, freedRot, _config, out _) ||
-                              SecureGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, !freedRot, _config, out _) ||
-                              SecureGrid.TryAutoAdd(oldWeaponId, 1, _config)))
+                             (SecureGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, freedRot, _config, out _, prevWeaponBoundAttachments) ||
+                              SecureGrid.TryPlaceNew(oldWeaponId, 1, freedX, freedY, !freedRot, _config, out _, prevWeaponBoundAttachments) ||
+                              SecureGrid.TryAutoAdd(oldWeaponId, 1, _config, prevWeaponBoundAttachments)))
                     {
                         placed = true;
                     }
@@ -578,7 +552,8 @@ namespace ZSE.Core.Simulation
                         0,
                         ow,
                         oh,
-                        false);
+                        false,
+                        prevWeaponBoundAttachments);
                 }
             }
 
@@ -737,13 +712,14 @@ namespace ZSE.Core.Simulation
                 }
             }
 
-            total += BackpackGrid.ComputeTotalWeightKg(cfg);
-            total += SecureGrid.ComputeTotalWeightKg(cfg);
+            total += BackpackGrid.ComputeTotalWeightKg(cfg, weaponCatalog);
+            total += SecureGrid.ComputeTotalWeightKg(cfg, weaponCatalog);
             return Math.Max(0f, total);
         }
 
         public List<ItemStack> BuildAllCarriedAndEquipmentStacks(bool includeAttachedMods = true, WeaponCatalogConfig weaponCatalog = null)
         {
+            WeaponCatalogConfig catalog = includeAttachedMods ? (weaponCatalog ?? WeaponCatalogConfig.Default()) : null;
             var merged = new InventoryContainer();
             if (HasMeleeWeapon)
             {
@@ -755,7 +731,6 @@ namespace ZSE.Core.Simulation
                 merged.TryAdd(FirearmWeaponId, 1);
                 if (includeAttachedMods && FirearmAttachments != WeaponAttachmentFlags.None)
                 {
-                    WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
                     List<string> modIds = catalog.ExpandAttachmentItemIds(FirearmAttachments);
                     for (int i = 0; i < modIds.Count; i++)
                     {
@@ -764,10 +739,18 @@ namespace ZSE.Core.Simulation
                 }
             }
 
-            List<ItemStack> carried = BackpackGrid.ToSortedAggregatedStacks();
-            for (int i = 0; i < carried.Count; i++)
+            for (int i = 0; i < BackpackGrid.Placements.Count; i++)
             {
-                merged.TryAdd(carried[i].ItemId, carried[i].Quantity);
+                GridItemPlacement p = BackpackGrid.Placements[i];
+                merged.TryAdd(p.ItemId, p.Quantity);
+                if (includeAttachedMods && p.Attachments != WeaponAttachmentFlags.None)
+                {
+                    List<string> modIds = catalog.ExpandAttachmentItemIds(p.Attachments);
+                    for (int j = 0; j < modIds.Count; j++)
+                    {
+                        merged.TryAdd(modIds[j], 1);
+                    }
+                }
             }
 
             return merged.ToSortedList();
@@ -993,19 +976,20 @@ namespace ZSE.Core.Simulation
 
             string firearmId = string.Empty;
             WeaponAttachmentFlags activeAttachments = WeaponAttachmentFlags.None;
-            if (selection.TakeFirearm && !string.IsNullOrWhiteSpace(selectedFirearmId) && Profile.TryRemoveFromStash(selectedFirearmId, 1))
+            if (selection.TakeFirearm &&
+                !string.IsNullOrWhiteSpace(selectedFirearmId) &&
+                Profile.TryTakeFirearmFromStashForRaid(selectedFirearmId, out WeaponAttachmentFlags boundFirearmMods))
             {
                 firearmId = selectedFirearmId;
                 WeaponAttachmentFlags supportedMask = WeaponCatalog.TryGetWeapon(firearmId, out WeaponDefinition firearmDef)
                     ? firearmDef.SupportedAttachments
                     : ~WeaponAttachmentFlags.None;
 
-                // Move compatible mods already mounted in Hub onto the active raid weapon.
-                WeaponAttachmentFlags mountedCompatible = Profile.EquippedFirearmAttachments & supportedMask;
+                // Issue #18: Move the weapon's own bound mods into the active raid weapon.
+                WeaponAttachmentFlags mountedCompatible = boundFirearmMods & supportedMask;
                 if (mountedCompatible != WeaponAttachmentFlags.None)
                 {
                     activeAttachments |= mountedCompatible;
-                    Profile.SetEquippedFirearmAttachments(Profile.EquippedFirearmAttachments & ~mountedCompatible);
                 }
 
                 // If explicit selection asked for extra compatible mods from stash, consume them atomically too.
@@ -1250,25 +1234,43 @@ namespace ZSE.Core.Simulation
             int safeKills = Math.Max(0, kills);
             double safeDuration = Math.Max(0.0, raidDurationSeconds);
 
-            List<ItemStack> carriedAndEquip = CurrentRaid.BuildAllCarriedAndEquipmentStacks(includeAttachedMods: false, WeaponCatalog);
-            List<ItemStack> secureItems = CurrentRaid.SecureGrid.ToSortedAggregatedStacks();
-
             var returnedMerged = new InventoryContainer();
-            for (int i = 0; i < carriedAndEquip.Count; i++)
+            if (CurrentRaid.HasMeleeWeapon)
             {
-                Profile.AddToStash(carriedAndEquip[i].ItemId, carriedAndEquip[i].Quantity);
-                returnedMerged.TryAdd(carriedAndEquip[i].ItemId, carriedAndEquip[i].Quantity);
+                Profile.AddToStash(CurrentRaid.MeleeWeaponId, 1);
+                returnedMerged.TryAdd(CurrentRaid.MeleeWeaponId, 1);
             }
 
-            if (CurrentRaid.HasFirearm && CurrentRaid.FirearmAttachments != WeaponAttachmentFlags.None)
+            if (CurrentRaid.HasFirearm)
             {
-                Profile.SetEquippedFirearmAttachments(Profile.EquippedFirearmAttachments | CurrentRaid.FirearmAttachments);
+                Profile.AddToStash(CurrentRaid.FirearmWeaponId, 1, CurrentRaid.FirearmAttachments);
+                returnedMerged.TryAdd(CurrentRaid.FirearmWeaponId, 1);
             }
 
-            for (int i = 0; i < secureItems.Count; i++)
+            // Issue #18: Return every backpack & secure placement preserving weapon-bound attachments!
+            for (int i = 0; i < CurrentRaid.BackpackGrid.Placements.Count; i++)
             {
-                Profile.AddToStash(secureItems[i].ItemId, secureItems[i].Quantity);
-                returnedMerged.TryAdd(secureItems[i].ItemId, secureItems[i].Quantity);
+                GridItemPlacement p = CurrentRaid.BackpackGrid.Placements[i];
+                Profile.AddToStash(p.ItemId, p.Quantity, p.Attachments);
+                returnedMerged.TryAdd(p.ItemId, p.Quantity);
+            }
+
+            List<ItemStack> secureItems = CurrentRaid.SecureGrid.ToSortedAggregatedStacks();
+            for (int i = 0; i < CurrentRaid.SecureGrid.Placements.Count; i++)
+            {
+                GridItemPlacement p = CurrentRaid.SecureGrid.Placements[i];
+                Profile.AddToStash(p.ItemId, p.Quantity, p.Attachments);
+                returnedMerged.TryAdd(p.ItemId, p.Quantity);
+            }
+
+            if (CurrentRaid.HasFirearm)
+            {
+                Profile.SetSelectedFirearmWeapon(CurrentRaid.FirearmWeaponId, CurrentRaid.AmmoItemId);
+                Profile.SetEquippedFirearmAttachments(CurrentRaid.FirearmAttachments);
+            }
+            else if (!string.IsNullOrWhiteSpace(Profile.SelectedFirearmWeaponId))
+            {
+                Profile.SetSelectedFirearmWeapon(Profile.SelectedFirearmWeaponId, Profile.SelectedAmmoItemId);
             }
 
             PlayerProgressionModifiers modifiers = ComputeProgressionModifiers();
@@ -1326,11 +1328,12 @@ namespace ZSE.Core.Simulation
             // Hardcore rule: all equipped gear (including attached weapon mods) and BackpackGrid contents are permanently lost.
             List<ItemStack> lostItems = CurrentRaid.BuildAllCarriedAndEquipmentStacks(includeAttachedMods: true, WeaponCatalog);
 
-            // SecureGrid contents always survive and return to StashGrid & Stash.
+            // SecureGrid contents always survive and return to StashGrid & Stash (preserving weapon-bound mods).
             List<ItemStack> secureItems = CurrentRaid.SecureGrid.ToSortedAggregatedStacks();
-            for (int i = 0; i < secureItems.Count; i++)
+            for (int i = 0; i < CurrentRaid.SecureGrid.Placements.Count; i++)
             {
-                Profile.AddToStash(secureItems[i].ItemId, secureItems[i].Quantity);
+                GridItemPlacement p = CurrentRaid.SecureGrid.Placements[i];
+                Profile.AddToStash(p.ItemId, p.Quantity, p.Attachments);
             }
 
             // Existing XP stays and minimal raid XP from survival attempt/kills is still kept.
@@ -1390,21 +1393,32 @@ namespace ZSE.Core.Simulation
 
             if (CurrentRaid != null)
             {
-                List<ItemStack> carriedAndEquip = CurrentRaid.BuildAllCarriedAndEquipmentStacks(includeAttachedMods: false, WeaponCatalog);
-                for (int i = 0; i < carriedAndEquip.Count; i++)
+                if (CurrentRaid.HasMeleeWeapon)
                 {
-                    Profile.AddToStash(carriedAndEquip[i].ItemId, carriedAndEquip[i].Quantity);
+                    Profile.AddToStash(CurrentRaid.MeleeWeaponId, 1);
                 }
 
-                if (CurrentRaid.HasFirearm && CurrentRaid.FirearmAttachments != WeaponAttachmentFlags.None)
+                if (CurrentRaid.HasFirearm)
                 {
-                    Profile.SetEquippedFirearmAttachments(Profile.EquippedFirearmAttachments | CurrentRaid.FirearmAttachments);
+                    Profile.AddToStash(CurrentRaid.FirearmWeaponId, 1, CurrentRaid.FirearmAttachments);
                 }
 
-                List<ItemStack> secureItems = CurrentRaid.SecureGrid.ToSortedAggregatedStacks();
-                for (int i = 0; i < secureItems.Count; i++)
+                for (int i = 0; i < CurrentRaid.BackpackGrid.Placements.Count; i++)
                 {
-                    Profile.AddToStash(secureItems[i].ItemId, secureItems[i].Quantity);
+                    GridItemPlacement p = CurrentRaid.BackpackGrid.Placements[i];
+                    Profile.AddToStash(p.ItemId, p.Quantity, p.Attachments);
+                }
+
+                for (int i = 0; i < CurrentRaid.SecureGrid.Placements.Count; i++)
+                {
+                    GridItemPlacement p = CurrentRaid.SecureGrid.Placements[i];
+                    Profile.AddToStash(p.ItemId, p.Quantity, p.Attachments);
+                }
+
+                if (CurrentRaid.HasFirearm)
+                {
+                    Profile.SetSelectedFirearmWeapon(CurrentRaid.FirearmWeaponId, CurrentRaid.AmmoItemId);
+                    Profile.SetEquippedFirearmAttachments(CurrentRaid.FirearmAttachments);
                 }
             }
 

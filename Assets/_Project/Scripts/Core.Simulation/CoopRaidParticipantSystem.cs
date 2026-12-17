@@ -194,6 +194,9 @@ namespace ZSE.Core.Simulation
         public float MaxHealth { get; internal set; }
         public float LegStamina { get; internal set; }
         public float ArmStamina { get; internal set; }
+        public float MaxLegStamina { get; internal set; } = 100f;
+        public float MaxArmStamina { get; internal set; } = 100f;
+        public float ArmStaminaRegenDelayRemaining { get; internal set; }
         public PlayerLifeState LifeState { get; internal set; }
         public float BleedoutRemainingSeconds { get; internal set; }
         public ulong ActiveReviverClientId { get; internal set; } = NoReviverClientId;
@@ -259,8 +262,11 @@ namespace ZSE.Core.Simulation
 
             MaxHealth = Math.Max(1f, SimMath.SanitizeFinite(maxHealth, 100f));
             Health = MaxHealth;
-            LegStamina = Math.Max(0f, SimMath.SanitizeFinite(maxLegStamina, 100f));
-            ArmStamina = Math.Max(0f, SimMath.SanitizeFinite(maxArmStamina, 100f));
+            MaxLegStamina = Math.Max(1f, SimMath.SanitizeFinite(maxLegStamina, 100f));
+            MaxArmStamina = Math.Max(1f, SimMath.SanitizeFinite(maxArmStamina, 100f));
+            LegStamina = MaxLegStamina;
+            ArmStamina = MaxArmStamina;
+            ArmStaminaRegenDelayRemaining = 0f;
             LifeState = PlayerLifeState.Alive;
             BleedoutRemainingSeconds = 0f;
             ActiveReviverClientId = NoReviverClientId;
@@ -840,10 +846,35 @@ namespace ZSE.Core.Simulation
             return cancelled;
         }
 
-        public CoopRaidTickResult Tick(double deltaSeconds)
+        /// <summary>
+        /// Issue #23: Authoritatively consumes combat/arm stamina on a Co-op participant and sets the
+        /// regeneration delay timer so ArmStamina recovers deterministically on subsequent Tick() calls.
+        /// </summary>
+        public bool ConsumeArmStamina(ulong clientId, float amount, float regenDelaySeconds = 0.65f)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || p.LifeState != PlayerLifeState.Alive || float.IsNaN(amount) || float.IsInfinity(amount) || amount <= 0f)
+            {
+                return false;
+            }
+
+            if (p.ArmStamina < amount)
+            {
+                return false;
+            }
+
+            p.ArmStamina = Math.Max(0f, p.ArmStamina - amount);
+            p.ArmStaminaRegenDelayRemaining = Math.Max(0f, SimMath.SanitizeFinite(regenDelaySeconds, 0.65f));
+            return true;
+        }
+
+        public CoopRaidTickResult Tick(
+            double deltaSeconds,
+            float armStaminaRegenPerSecond = 20.0f)
         {
             double safeDt = SimMath.SanitizeDelta(deltaSeconds);
             int expired = 0;
+            float safeRegenRate = Math.Max(0f, SimMath.SanitizeFinite(armStaminaRegenPerSecond, 20.0f));
 
             if (safeDt > 0.0)
             {
@@ -851,6 +882,45 @@ namespace ZSE.Core.Simulation
                 for (int i = 0; i < _participants.Count; i++)
                 {
                     CoopRaidParticipantState p = _participants[i];
+                    if (p.LifeState == PlayerLifeState.Alive)
+                    {
+                        // Issue #23: Regenerate combat/arm stamina after regen delay for living Co-op participants.
+                        float cap = p.MaxArmStamina > 1f ? p.MaxArmStamina : 100f;
+                        if (p.Survival != null && p.Survival.EffectiveMaxCombatStamina > 0.5f)
+                        {
+                            cap = Math.Clamp(p.Survival.EffectiveMaxCombatStamina, 1f, cap);
+                        }
+
+                        if (p.ArmStamina > cap)
+                        {
+                            p.ArmStamina = cap;
+                        }
+                        else if (p.ArmStamina < cap && safeRegenRate > 0f)
+                        {
+                            float regenDt = dt;
+                            if (p.ArmStaminaRegenDelayRemaining > 0f)
+                            {
+                                if (regenDt <= p.ArmStaminaRegenDelayRemaining)
+                                {
+                                    p.ArmStaminaRegenDelayRemaining -= regenDt;
+                                    regenDt = 0f;
+                                }
+                                else
+                                {
+                                    regenDt -= p.ArmStaminaRegenDelayRemaining;
+                                    p.ArmStaminaRegenDelayRemaining = 0f;
+                                }
+                            }
+
+                            if (regenDt > 0f)
+                            {
+                                p.ArmStamina = Math.Min(cap, p.ArmStamina + (safeRegenRate * regenDt));
+                            }
+                        }
+
+                        continue;
+                    }
+
                     if (p.LifeState != PlayerLifeState.Downed)
                     {
                         continue;

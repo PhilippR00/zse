@@ -149,30 +149,32 @@ namespace ZSE.Tests.EditMode
             Assert.That(detachFull.FailureReason, Is.EqualTo(WeaponModFailureReason.StashGridFull));
             Assert.That(profile.EquippedFirearmAttachments, Is.EqualTo(WeaponAttachmentFlags.Suppressor | WeaponAttachmentFlags.Optic));
 
-            // Swapping to Shotgun (incompatible with Suppressor) fails atomically when StashGrid has no space for returned Suppressor!
-            WeaponModdingActionResult swapFull = session.TrySelectWeapon(ActiveWeaponSlot.Firearm, "gun_shotgun_12g");
-            Assert.That(swapFull.Succeeded, Is.False);
-            Assert.That(swapFull.FailureReason, Is.EqualTo(WeaponModFailureReason.IncompatibleModsDoNotFitInStash));
-            Assert.That(profile.SelectedFirearmWeaponId, Is.EqualTo("gun_pistol_9mm"));
-            Assert.That(profile.EquippedFirearmAttachments, Is.EqualTo(WeaponAttachmentFlags.Suppressor | WeaponAttachmentFlags.Optic));
-
-            // Free 1 cell in StashGrid -> Swap to Shotgun now succeeds, returns Suppressor to StashGrid, and keeps compatible Optic!
-            Assert.That(profile.TryRemoveFromStash("mod_tactical_light", 1), Is.True);
-            WeaponModdingActionResult swapOk = session.TrySelectWeapon(ActiveWeaponSlot.Firearm, "gun_shotgun_12g");
-            Assert.That(swapOk.Succeeded, Is.True);
+            // Issue #18: Weapon mods stay bound to each weapon instance in StashGrid!
+            // Swapping to Shotgun succeeds even when StashGrid is full: Pistol retains Suppressor + Optic in Stash,
+            // while Shotgun starts with its own bound attachments (None).
+            WeaponModdingActionResult swapToShotgun = session.TrySelectWeapon(ActiveWeaponSlot.Firearm, "gun_shotgun_12g");
+            Assert.That(swapToShotgun.Succeeded, Is.True);
             Assert.That(profile.SelectedFirearmWeaponId, Is.EqualTo("gun_shotgun_12g"));
             Assert.That(profile.SelectedAmmoItemId, Is.EqualTo("ammo_12g"));
-            Assert.That(profile.EquippedFirearmAttachments, Is.EqualTo(WeaponAttachmentFlags.Optic));
-            Assert.That(profile.Stash.GetCount("mod_suppressor"), Is.EqualTo(1));
-            Assert.That(profile.StashGrid.GetCount("mod_suppressor"), Is.EqualTo(1));
-            Assert.That(swapOk.ReturnedModItemIds, Is.EqualTo(new List<string> { "mod_suppressor" }));
+            Assert.That(profile.EquippedFirearmAttachments, Is.EqualTo(WeaponAttachmentFlags.None));
+            Assert.That(profile.GetBoundAttachmentsForWeapon("gun_pistol_9mm"),
+                Is.EqualTo(WeaponAttachmentFlags.Suppressor | WeaponAttachmentFlags.Optic));
+            Assert.That(profile.Stash.GetCount("mod_suppressor"), Is.EqualTo(0));
 
-            // Attempting to attach Suppressor directly to Shotgun is rejected
+            // Attempting to attach Suppressor directly to Shotgun is still rejected
+            Assert.That(profile.TryRemoveFromStash("mod_tactical_light", 1), Is.True);
+            profile.AddToStash("mod_suppressor", 1);
             WeaponModdingActionResult incompatAttach = session.TryAttachMod("mod_suppressor");
             Assert.That(incompatAttach.Succeeded, Is.False);
             Assert.That(incompatAttach.FailureReason, Is.EqualTo(WeaponModFailureReason.ModIncompatibleWithWeapon));
 
-            // Detaching Optic fails while StashGrid is full again (occupied by returned Suppressor), then succeeds after freeing 1 cell
+            // Switching BACK to Pistol restores its bound Suppressor + Optic cleanly!
+            WeaponModdingActionResult swapBackToPistol = session.TrySelectWeapon(ActiveWeaponSlot.Firearm, "gun_pistol_9mm");
+            Assert.That(swapBackToPistol.Succeeded, Is.True);
+            Assert.That(profile.EquippedFirearmAttachments,
+                Is.EqualTo(WeaponAttachmentFlags.Suppressor | WeaponAttachmentFlags.Optic));
+
+            // Detaching Optic fails while StashGrid is full, then succeeds after freeing 1 cell
             WeaponModdingActionResult detachFull2 = session.TryDetachMod(WeaponAttachmentFlags.Optic);
             Assert.That(detachFull2.Succeeded, Is.False);
             Assert.That(detachFull2.FailureReason, Is.EqualTo(WeaponModFailureReason.StashGridFull));
@@ -180,7 +182,7 @@ namespace ZSE.Tests.EditMode
             Assert.That(profile.TryRemoveFromStash("mod_tactical_light", 1), Is.True);
             WeaponModdingActionResult detachOk = session.TryDetachMod(WeaponAttachmentFlags.Optic);
             Assert.That(detachOk.Succeeded, Is.True);
-            Assert.That(profile.EquippedFirearmAttachments, Is.EqualTo(WeaponAttachmentFlags.None));
+            Assert.That(profile.EquippedFirearmAttachments, Is.EqualTo(WeaponAttachmentFlags.Suppressor));
             Assert.That(profile.Stash.GetCount("mod_red_dot"), Is.EqualTo(1));
         }
 

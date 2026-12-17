@@ -153,13 +153,14 @@ namespace ZSE.Tests.EditMode
             Assert.That(session.CurrentRaid.BackpackGrid.GetCount("ammo_9mm"), Is.EqualTo(20),
                 "Previous firearm's magazine + reserve 9mm ammo must be cleanly preserved in backpack.");
 
-            // Verify every mod that was on the pistol is either mounted on shotgun or safely inside backpack (zero lost!)
-            int suppressorsTotal = ((session.CurrentRaid.FirearmAttachments & WeaponAttachmentFlags.Suppressor) != 0 ? 1 : 0)
-                                   + session.CurrentRaid.BackpackGrid.GetCount("mod_suppressor");
-            int opticsTotal = ((session.CurrentRaid.FirearmAttachments & WeaponAttachmentFlags.Optic) != 0 ? 1 : 0)
-                              + session.CurrentRaid.BackpackGrid.GetCount("mod_red_dot");
-            Assert.That(suppressorsTotal, Is.EqualTo(1), "Suppressor must never be lost on weapon swap.");
-            Assert.That(opticsTotal, Is.EqualTo(1), "Optic must never be lost on weapon swap.");
+            // Issue #18: Mods stay bound to their own weapon! Freshly looted shotgun starts unmodded,
+            // while the previously equipped pistol in the backpack retains its Suppressor + Optic (zero mods lost!).
+            GridItemPlacement pistolInBag = FindPlacement(session.CurrentRaid.BackpackGrid, "gun_pistol_9mm");
+            Assert.That(pistolInBag, Is.Not.Null);
+            Assert.That(session.CurrentRaid.FirearmAttachments, Is.EqualTo(WeaponAttachmentFlags.None),
+                "Freshly looted shotgun must NOT inherit mods from the previous pistol.");
+            Assert.That(pistolInBag.Attachments, Is.EqualTo(WeaponAttachmentFlags.Suppressor | WeaponAttachmentFlags.Optic),
+                "Pistol's mounted Suppressor & Optic must remain bound to the pistol inside the backpack.");
 
             combat.SwapActiveWeaponInRaid(session.CurrentRaid, gunRes.SwappedSlot, wCat, switchToSwappedSlot: true);
             Assert.That(combat.ActiveFirearmWeaponId, Is.EqualTo("gun_shotgun_12g"));

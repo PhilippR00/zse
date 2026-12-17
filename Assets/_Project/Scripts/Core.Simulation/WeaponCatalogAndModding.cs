@@ -1112,55 +1112,24 @@ namespace ZSE.Core.Simulation
                     profile.EquippedFirearmAttachments);
             }
 
-            // Firearm swap: check incompatible mounted mods and return them atomically to StashGrid if space suffices.
-            WeaponAttachmentFlags currentAttachments = profile.EquippedFirearmAttachments;
-            WeaponAttachmentFlags incompatible = currentAttachments & ~targetWeapon.SupportedAttachments;
-            var returnedModIds = new List<string>(4);
-
-            if (incompatible != WeaponAttachmentFlags.None)
+            // Issue #18: Weapon modifications are strictly bound to each weapon instance in StashGrid.
+            // Switching firearms NEVER transfers or detaches mods from the previous weapon; the previous
+            // weapon keeps its mounted mods in Stash, and the newly selected weapon loads its own bound mods.
+            profile.SetSelectedFirearmWeapon(targetWeapon.WeaponId, targetWeapon.AmmoItemId);
+            WeaponAttachmentFlags targetAttachments = profile.EquippedFirearmAttachments & targetWeapon.SupportedAttachments;
+            if (targetAttachments != profile.EquippedFirearmAttachments)
             {
-                List<string> incompatibleIds = catalog.ExpandAttachmentItemIds(incompatible);
-                var stacksToReturn = new List<ItemStack>(incompatibleIds.Count);
-                for (int i = 0; i < incompatibleIds.Count; i++)
-                {
-                    stacksToReturn.Add(new ItemStack(incompatibleIds[i], 1));
-                }
-
-                if (!profile.StashGrid.CanAutoAddBatch(stacksToReturn, session.Config))
-                {
-                    return Fail(WeaponModFailureReason.IncompatibleModsDoNotFitInStash,
-                        string.Format(
-                            CultureInfo.InvariantCulture,
-                            "Waffenwechsel zu {0} fehlgeschlagen: Kein Platz im Stash-Grid für {1} inkompatible Mod(s).",
-                            targetWeapon.DisplayName,
-                            stacksToReturn.Count),
-                        profile.SelectedFirearmWeaponId,
-                        currentAttachments);
-                }
-
-                for (int i = 0; i < incompatibleIds.Count; i++)
-                {
-                    profile.TryAddToStashAtomic(incompatibleIds[i], 1);
-                    returnedModIds.Add(incompatibleIds[i]);
-                }
-
-                currentAttachments &= ~incompatible;
+                profile.SetEquippedFirearmAttachments(targetAttachments);
             }
 
-            profile.SetSelectedFirearmWeapon(targetWeapon.WeaponId, targetWeapon.AmmoItemId);
-            profile.SetEquippedFirearmAttachments(currentAttachments);
-
-            string msg = returnedModIds.Count > 0
-                ? string.Format(CultureInfo.InvariantCulture, "Schusswaffe gewechselt: {0} ({1} inkompatible Mod(s) ins Stash gelegt).", targetWeapon.DisplayName, returnedModIds.Count)
-                : string.Format(CultureInfo.InvariantCulture, "Schusswaffe gewechselt: {0}.", targetWeapon.DisplayName);
+            string msg = string.Format(CultureInfo.InvariantCulture, "Schusswaffe gewechselt: {0}.", targetWeapon.DisplayName);
 
             return new WeaponModdingActionResult(
                 succeeded: true,
                 WeaponModFailureReason.None,
                 msg,
                 targetWeapon.WeaponId,
-                currentAttachments,
-                returnedModIds);
+                targetAttachments);
         }
 
         private static bool IsSingleFlag(WeaponAttachmentFlags flag)

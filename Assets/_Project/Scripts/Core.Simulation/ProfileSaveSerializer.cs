@@ -390,6 +390,11 @@ namespace ZSE.Core.Simulation
                     sb.Append(p.Y.ToString(CultureInfo.InvariantCulture));
                     sb.Append(", \"rotated\": ");
                     sb.Append(p.IsRotated ? "true" : "false");
+                    if (p.Attachments != WeaponAttachmentFlags.None)
+                    {
+                        sb.Append(", \"attachments\": ");
+                        sb.Append(((int)p.Attachments).ToString(CultureInfo.InvariantCulture));
+                    }
                     sb.Append('}');
                     if (i < sortedPlacements.Count - 1)
                     {
@@ -421,7 +426,10 @@ namespace ZSE.Core.Simulation
                         int px = SimpleJsonCodec.TryGetInt(pObj, "x", out int parsedX) ? Math.Max(0, parsedX) : 0;
                         int py = SimpleJsonCodec.TryGetInt(pObj, "y", out int parsedY) ? Math.Max(0, parsedY) : 0;
                         bool pRot = SimpleJsonCodec.TryGetBool(pObj, "rotated", out bool parsedRot) && parsedRot;
-                        list.Add(new GridPlacementSaveData(pItemId.Trim(), pQty, px, py, pRot));
+                        WeaponAttachmentFlags pAtt = SimpleJsonCodec.TryGetInt(pObj, "attachments", out int parsedAtt) && parsedAtt > 0
+                            ? (WeaponAttachmentFlags)parsedAtt
+                            : WeaponAttachmentFlags.None;
+                        list.Add(new GridPlacementSaveData(pItemId.Trim(), pQty, px, py, pRot, pAtt));
                     }
                 }
             }

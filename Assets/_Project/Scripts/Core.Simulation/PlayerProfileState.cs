@@ -55,6 +55,7 @@ namespace ZSE.Core.Simulation
         public string SelectedFirearmWeaponId { get; private set; }
         public string SelectedAmmoItemId { get; private set; }
         public WeaponAttachmentFlags EquippedFirearmAttachments { get; private set; }
+        private string _selectedFirearmInstanceId = string.Empty;
 
         public PlayerProfileState(ItemsAndLoadoutsConfig config)
         {
@@ -83,7 +84,7 @@ namespace ZSE.Core.Simulation
             }
         }
 
-        public void AddToStash(string itemId, int quantity)
+        public void AddToStash(string itemId, int quantity, WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
             {
@@ -91,13 +92,13 @@ namespace ZSE.Core.Simulation
             }
 
             Stash.TryAdd(itemId, quantity);
-            StashGrid.TryAutoAdd(itemId, quantity, _config);
+            StashGrid.TryAutoAdd(itemId, quantity, _config, attachments);
         }
 
         /// <summary>
         /// Atomically verifies 2D StashGrid space before adding to both StashGrid and legacy Stash container.
         /// </summary>
-        public bool TryAddToStashAtomic(string itemId, int quantity)
+        public bool TryAddToStashAtomic(string itemId, int quantity, WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
             {
@@ -110,7 +111,7 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            if (!StashGrid.TryAutoAdd(itemId, quantity, _config))
+            if (!StashGrid.TryAutoAdd(itemId, quantity, _config, attachments))
             {
                 return false;
             }
@@ -163,7 +164,13 @@ namespace ZSE.Core.Simulation
 
         public void SetSelectedFirearmWeapon(string weaponId, string ammoItemId = null)
         {
+            string prevId = SelectedFirearmWeaponId;
             SelectedFirearmWeaponId = string.IsNullOrWhiteSpace(weaponId) ? string.Empty : weaponId.Trim();
+            if (!string.Equals(prevId, SelectedFirearmWeaponId, StringComparison.Ordinal))
+            {
+                _selectedFirearmInstanceId = string.Empty;
+            }
+
             if (!string.IsNullOrWhiteSpace(ammoItemId))
             {
                 SelectedAmmoItemId = ammoItemId.Trim();
@@ -178,16 +185,113 @@ namespace ZSE.Core.Simulation
             {
                 SelectedAmmoItemId = _config.AmmoItemId;
             }
+
+            // Issue #18: Synchronize EquippedFirearmAttachments with the newly selected weapon's own bound mods.
+            if (string.IsNullOrEmpty(SelectedFirearmWeaponId))
+            {
+                _selectedFirearmInstanceId = string.Empty;
+                EquippedFirearmAttachments = WeaponAttachmentFlags.None;
+            }
+            else
+            {
+                GridItemPlacement placement = StashGrid.FindWeaponPlacement(SelectedFirearmWeaponId, _selectedFirearmInstanceId);
+                if (placement != null)
+                {
+                    _selectedFirearmInstanceId = placement.InstanceId;
+                    EquippedFirearmAttachments = placement.Attachments;
+                }
+                else if (!string.Equals(prevId, SelectedFirearmWeaponId, StringComparison.Ordinal))
+                {
+                    EquippedFirearmAttachments = WeaponAttachmentFlags.None;
+                }
+            }
         }
 
         public void ClearSelectedFirearmWeapon()
         {
             SelectedFirearmWeaponId = string.Empty;
+            _selectedFirearmInstanceId = string.Empty;
+            EquippedFirearmAttachments = WeaponAttachmentFlags.None;
         }
 
         public void SetEquippedFirearmAttachments(WeaponAttachmentFlags attachments)
         {
             EquippedFirearmAttachments = attachments;
+            if (!string.IsNullOrWhiteSpace(SelectedFirearmWeaponId))
+            {
+                GridItemPlacement placement = StashGrid.FindWeaponPlacement(SelectedFirearmWeaponId, _selectedFirearmInstanceId);
+                if (placement != null)
+                {
+                    _selectedFirearmInstanceId = placement.InstanceId;
+                    placement.Attachments = attachments;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Issue #18: Takes the selected firearm placement out of Stash into an active raid,
+        /// returning the attachments bound to that specific weapon without altering other weapons in Stash.
+        /// </summary>
+        public bool TryTakeFirearmFromStashForRaid(string firearmWeaponId, out WeaponAttachmentFlags boundAttachments)
+        {
+            boundAttachments = WeaponAttachmentFlags.None;
+            if (string.IsNullOrWhiteSpace(firearmWeaponId))
+            {
+                return false;
+            }
+
+            string normalized = firearmWeaponId.Trim();
+            ReconcileStashGridWithLegacyContainer();
+            if (Stash.GetCount(normalized) <= 0)
+            {
+                return false;
+            }
+
+            string preferredInst = string.Equals(normalized, SelectedFirearmWeaponId, StringComparison.Ordinal)
+                ? _selectedFirearmInstanceId
+                : null;
+
+            if (StashGrid.TryRemovePreferredWeaponInstance(normalized, preferredInst, out GridItemPlacement removed))
+            {
+                Stash.TryRemove(normalized, 1);
+                boundAttachments = removed.Attachments;
+                if (string.Equals(normalized, SelectedFirearmWeaponId, StringComparison.Ordinal))
+                {
+                    _selectedFirearmInstanceId = string.Empty;
+                    EquippedFirearmAttachments = WeaponAttachmentFlags.None;
+                }
+
+                return true;
+            }
+
+            if (!TryRemoveFromStash(normalized, 1))
+            {
+                return false;
+            }
+
+            if (string.Equals(normalized, SelectedFirearmWeaponId, StringComparison.Ordinal))
+            {
+                boundAttachments = EquippedFirearmAttachments;
+                _selectedFirearmInstanceId = string.Empty;
+                EquippedFirearmAttachments = WeaponAttachmentFlags.None;
+            }
+
+            return true;
+        }
+
+        public WeaponAttachmentFlags GetBoundAttachmentsForWeapon(string firearmWeaponId)
+        {
+            if (string.IsNullOrWhiteSpace(firearmWeaponId))
+            {
+                return WeaponAttachmentFlags.None;
+            }
+
+            ReconcileStashGridWithLegacyContainer();
+            string preferredInst = string.Equals(firearmWeaponId.Trim(), SelectedFirearmWeaponId, StringComparison.Ordinal)
+                ? _selectedFirearmInstanceId
+                : null;
+            GridItemPlacement p = StashGrid.FindWeaponPlacement(firearmWeaponId, preferredInst);
+            return p != null ? p.Attachments : WeaponAttachmentFlags.None;
         }
 
         /// <summary>
@@ -778,13 +882,19 @@ namespace ZSE.Core.Simulation
 
         public bool TryRemoveFromStash(string itemId, int quantity)
         {
+            return TryRemoveFromStash(itemId, quantity, out _);
+        }
+
+        public bool TryRemoveFromStash(string itemId, int quantity, out WeaponAttachmentFlags removedBoundAttachments)
+        {
+            removedBoundAttachments = WeaponAttachmentFlags.None;
             ReconcileStashGridWithLegacyContainer();
             if (!Stash.TryRemove(itemId, quantity))
             {
                 return false;
             }
 
-            StashGrid.RemoveUpToByItemId(itemId, quantity);
+            StashGrid.RemoveUpToByItemId(itemId, quantity, out removedBoundAttachments);
             return true;
         }
 
@@ -1078,7 +1188,14 @@ namespace ZSE.Core.Simulation
 
             SetSelectedMeleeWeapon(record.LastLoadout.MeleeWeaponId);
             SetSelectedFirearmWeapon(record.LastLoadout.FirearmWeaponId, record.LastLoadout.AmmoItemId);
-            EquippedFirearmAttachments = record.LastLoadout.FirearmAttachments;
+            // Issue #18: Migrate legacy v5 saves where mods were stored only on LastLoadout.FirearmAttachments
+            // onto the selected firearm placement in StashGrid if that placement has no per-weapon mods yet.
+            if (EquippedFirearmAttachments == WeaponAttachmentFlags.None &&
+                record.LastLoadout.FirearmAttachments != WeaponAttachmentFlags.None &&
+                !string.IsNullOrWhiteSpace(SelectedFirearmWeaponId))
+            {
+                SetEquippedFirearmAttachments(record.LastLoadout.FirearmAttachments);
+            }
             ReconcileEquippedWeaponsWithStash();
         }
     }

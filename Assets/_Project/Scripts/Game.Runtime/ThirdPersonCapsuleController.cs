@@ -35,6 +35,10 @@ namespace ZSE.Game.Runtime
         private bool _inventoryOverlayOpen;
         private float _moveSpeedMultiplier = 1.0f;
         private float _mouseSensitivityMultiplier = ControlsSettingsState.DefaultMouseSensitivity;
+        private Vector3 _standingCameraTargetLocalPos;
+        private bool _hasCapturedStandingCameraPos;
+        private float _cameraRollDegrees;
+        private PlayerLifeState _cameraLifeState = PlayerLifeState.Alive;
 
         private bool _useSimulatedInput;
         private Vector2 _simulatedMoveInput;
@@ -49,6 +53,9 @@ namespace ZSE.Game.Runtime
         public float MoveSpeedMultiplier => _moveSpeedMultiplier;
         public float MouseSensitivityMultiplier => _mouseSensitivityMultiplier;
         public Vector3 AimDirection => ComputeCrosshairAimDirection();
+        public PlayerLifeState CameraLifeState => _cameraLifeState;
+        public float CurrentCameraRollDegrees => _cameraRollDegrees;
+        public Vector3 CurrentCameraTargetLocalPosition => _cameraTarget != null ? _cameraTarget.localPosition : Vector3.zero;
 
         /// <summary>
         /// BUG-051: Exact vertical offset from the player's foot sole to the CharacterController transform pivot.
@@ -86,7 +93,17 @@ namespace ZSE.Game.Runtime
                 _cameraTarget = transform.Find("CameraTarget");
             }
 
+            CaptureStandingCameraPosIfNeeded();
             _yawDegrees = transform.eulerAngles.y;
+        }
+
+        private void CaptureStandingCameraPosIfNeeded()
+        {
+            if (!_hasCapturedStandingCameraPos && _cameraTarget != null)
+            {
+                _standingCameraTargetLocalPos = _cameraTarget.localPosition;
+                _hasCapturedStandingCameraPos = true;
+            }
         }
 
         private void OnEnable()
@@ -177,6 +194,70 @@ namespace ZSE.Game.Runtime
             }
 
             SyncLookFromTransform();
+            ApplyLifeStateCameraPose(PlayerLifeState.Alive, 0f, immediate: true);
+        }
+
+        /// <summary>
+        /// Issue #34: Lowers and tilts the First-Person camera rig cleanly onto the ground while Downed or Dead
+        /// so a downed/dead player never visually remains standing upright at full eye height.
+        /// </summary>
+        public void ApplyLifeStateCameraPose(PlayerLifeState lifeState, float deltaTime, bool immediate = false)
+        {
+            if (_cameraTarget == null)
+            {
+                _cameraTarget = transform.Find("CameraTarget");
+            }
+
+            if (_cameraTarget == null)
+            {
+                _cameraLifeState = lifeState;
+                return;
+            }
+
+            CaptureStandingCameraPosIfNeeded();
+            _cameraLifeState = lifeState;
+
+            float capsuleCenterH = CapsuleCenterHeightAboveFeet;
+            Vector3 targetPos = _standingCameraTargetLocalPos;
+            float targetRoll = 0f;
+            float targetPitchOverride = _pitchDegrees;
+
+            if (lifeState == PlayerLifeState.Downed)
+            {
+                // Lie close to the ground (~0.34m above feet) with a clear Dutch roll and slight upward tilt
+                float downedLocalY = -capsuleCenterH + 0.34f;
+                targetPos = new Vector3(
+                    _standingCameraTargetLocalPos.x,
+                    Mathf.Min(_standingCameraTargetLocalPos.y - 0.85f, downedLocalY),
+                    _standingCameraTargetLocalPos.z);
+                targetRoll = 24f;
+                targetPitchOverride = Mathf.Clamp(_pitchDegrees, -25f, 12f);
+            }
+            else if (lifeState == PlayerLifeState.Dead)
+            {
+                // Collapsed flat on the ground (~0.16m above feet) with heavy roll
+                float deadLocalY = -capsuleCenterH + 0.16f;
+                targetPos = new Vector3(
+                    _standingCameraTargetLocalPos.x,
+                    Mathf.Min(_standingCameraTargetLocalPos.y - 1.05f, deadLocalY),
+                    _standingCameraTargetLocalPos.z);
+                targetRoll = 62f;
+                targetPitchOverride = -10f;
+            }
+
+            if (immediate || deltaTime <= 0f)
+            {
+                _cameraTarget.localPosition = targetPos;
+                _cameraRollDegrees = targetRoll;
+            }
+            else
+            {
+                float alpha = 1f - Mathf.Exp(-7.5f * Mathf.Max(0.0001f, deltaTime));
+                _cameraTarget.localPosition = Vector3.Lerp(_cameraTarget.localPosition, targetPos, alpha);
+                _cameraRollDegrees = Mathf.Lerp(_cameraRollDegrees, targetRoll, alpha);
+            }
+
+            _cameraTarget.localRotation = Quaternion.Euler(targetPitchOverride, 0f, _cameraRollDegrees);
         }
 
         public void SetMouseSensitivityMultiplier(float multiplier)
@@ -379,7 +460,7 @@ namespace ZSE.Game.Runtime
             transform.rotation = Quaternion.Euler(0f, _yawDegrees, 0f);
             if (_cameraTarget != null)
             {
-                _cameraTarget.localRotation = Quaternion.Euler(_pitchDegrees, 0f, 0f);
+                _cameraTarget.localRotation = Quaternion.Euler(_pitchDegrees, 0f, _cameraRollDegrees);
             }
         }
 

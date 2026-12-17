@@ -781,14 +781,26 @@ namespace ZSE.Core.Simulation
 
             int totalPayout = ComputeSellTotalCredits(profile, trader.TraderId, itemDef.Id, quantity, tCfg, iCfg, progressionModifiers);
 
-            if (!profile.TryRemoveFromStash(itemDef.Id, quantity))
+            if (!profile.TryRemoveFromStash(itemDef.Id, quantity, out WeaponAttachmentFlags soldBoundMods))
             {
                 return new TradeTransactionResult(false, false, TradeFailureReason.InsufficientItemQuantity,
                     trader.TraderId, itemDef.Id, 0, 0, repBefore, repBefore, "Konnte Gegenstand nicht aus Stash entfernen.");
             }
 
-            // Issue #1: Immediately clear sold weapon from Einsatz-Loadout and safely return any mounted mods to Stash.
+            // Issue #1 & #18: Immediately clear sold weapon from Einsatz-Loadout and safely return any mounted mods to Stash.
             WeaponReconcileResult weaponReconcile = profile.ReconcileEquippedWeaponsWithStash(weaponCatalog);
+            int extraReturnedMods = 0;
+            if (soldBoundMods != WeaponAttachmentFlags.None && !weaponReconcile.FirearmCleared)
+            {
+                WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+                List<string> modIds = catalog.ExpandAttachmentItemIds(soldBoundMods);
+                for (int i = 0; i < modIds.Count; i++)
+                {
+                    profile.AddToStash(modIds[i], 1);
+                    extraReturnedMods++;
+                }
+            }
+            int totalReturnedMods = weaponReconcile.ReturnedModsCount + extraReturnedMods;
 
             profile.AddCredits(totalPayout);
             profile.AddTraderVolume(trader.TraderId, totalPayout);
@@ -812,12 +824,19 @@ namespace ZSE.Core.Simulation
 
             if (weaponReconcile.AnyCleared)
             {
-                msg += weaponReconcile.ReturnedModsCount > 0
+                msg += totalReturnedMods > 0
                     ? string.Format(
                         CultureInfo.InvariantCulture,
                         " Aus Einsatz-Loadout entfernt ({0} Mod(s) im Stash gesichert).",
-                        weaponReconcile.ReturnedModsCount)
+                        totalReturnedMods)
                     : " Aus Einsatz-Loadout entfernt.";
+            }
+            else if (extraReturnedMods > 0)
+            {
+                msg += string.Format(
+                    CultureInfo.InvariantCulture,
+                    " ({0} montierte Mod(s) im Stash gesichert).",
+                    extraReturnedMods);
             }
 
             return new TradeTransactionResult(

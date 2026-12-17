@@ -14,14 +14,22 @@ namespace ZSE.Core.Simulation
         public int X { get; }
         public int Y { get; }
         public bool IsRotated { get; }
+        public WeaponAttachmentFlags Attachments { get; }
 
-        public GridPlacementSaveData(string itemId, int quantity, int x, int y, bool isRotated)
+        public GridPlacementSaveData(
+            string itemId,
+            int quantity,
+            int x,
+            int y,
+            bool isRotated,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             ItemId = string.IsNullOrWhiteSpace(itemId) ? string.Empty : itemId.Trim();
             Quantity = Math.Max(0, quantity);
             X = Math.Max(0, x);
             Y = Math.Max(0, y);
             IsRotated = isRotated;
+            Attachments = attachments;
         }
 
         public bool Equals(GridPlacementSaveData other) =>
@@ -29,15 +37,17 @@ namespace ZSE.Core.Simulation
             Quantity == other.Quantity &&
             X == other.X &&
             Y == other.Y &&
-            IsRotated == other.IsRotated;
+            IsRotated == other.IsRotated &&
+            Attachments == other.Attachments;
 
         public override bool Equals(object obj) => obj is GridPlacementSaveData other && Equals(other);
 
-        public override int GetHashCode() => HashCode.Combine(ItemId, Quantity, X, Y, IsRotated);
+        public override int GetHashCode() => HashCode.Combine(ItemId, Quantity, X, Y, IsRotated, Attachments);
     }
 
     /// <summary>
-    /// Live item stack placed on a 2D Tetris inventory grid with coordinates, dimensions, and rotation.
+    /// Live item stack placed on a 2D Tetris inventory grid with coordinates, dimensions, rotation,
+    /// and optional weapon-bound attachments (Issue #18).
     /// </summary>
     public sealed class GridItemPlacement
     {
@@ -49,6 +59,7 @@ namespace ZSE.Core.Simulation
         public int BaseWidth { get; }
         public int BaseHeight { get; }
         public bool IsRotated { get; internal set; }
+        public WeaponAttachmentFlags Attachments { get; internal set; }
 
         public int Width => IsRotated ? BaseHeight : BaseWidth;
         public int Height => IsRotated ? BaseWidth : BaseHeight;
@@ -62,7 +73,8 @@ namespace ZSE.Core.Simulation
             int y,
             int baseWidth,
             int baseHeight,
-            bool isRotated)
+            bool isRotated,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             if (string.IsNullOrWhiteSpace(instanceId))
             {
@@ -87,6 +99,7 @@ namespace ZSE.Core.Simulation
             BaseWidth = Math.Max(1, baseWidth);
             BaseHeight = Math.Max(1, baseHeight);
             IsRotated = isRotated;
+            Attachments = attachments;
         }
 
         public bool OccupiesCell(int cx, int cy)
@@ -96,7 +109,7 @@ namespace ZSE.Core.Simulation
 
         public GridPlacementSaveData ToSaveData()
         {
-            return new GridPlacementSaveData(ItemId, Quantity, X, Y, IsRotated);
+            return new GridPlacementSaveData(ItemId, Quantity, X, Y, IsRotated, Attachments);
         }
     }
 
@@ -230,15 +243,21 @@ namespace ZSE.Core.Simulation
             return total;
         }
 
-        public float ComputeTotalWeightKg(ItemsAndLoadoutsConfig config)
+        public float ComputeTotalWeightKg(ItemsAndLoadoutsConfig config, WeaponCatalogConfig weaponCatalog = null)
         {
             ItemsAndLoadoutsConfig effective = config ?? ItemsAndLoadoutsConfig.Default();
+            WeaponCatalogConfig wCatalog = null;
             float total = 0f;
             for (int i = 0; i < _placements.Count; i++)
             {
                 GridItemPlacement p = _placements[i];
                 float unitWeight = effective.GetUnitWeightKg(p.ItemId);
                 total += unitWeight * p.Quantity;
+                if (p.Attachments != WeaponAttachmentFlags.None)
+                {
+                    wCatalog ??= weaponCatalog ?? WeaponCatalogConfig.Default();
+                    total += wCatalog.GetAttachmentWeightKg(p.Attachments, effective);
+                }
             }
 
             return Math.Max(0f, total);
@@ -398,7 +417,11 @@ namespace ZSE.Core.Simulation
         }
         /// Returns false with zero mutations if the full quantity cannot fit.
         /// </summary>
-        public bool TryAutoAdd(string itemId, int quantity, ItemsAndLoadoutsConfig config)
+        public bool TryAutoAdd(
+            string itemId,
+            int quantity,
+            ItemsAndLoadoutsConfig config,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             if (!CanAutoAdd(itemId, quantity, config))
             {
@@ -409,14 +432,19 @@ namespace ZSE.Core.Simulation
             GetItemDimensions(normalized, config, out int baseW, out int baseH, out int maxStack);
 
             int remaining = quantity;
-            for (int i = 0; i < _placements.Count && remaining > 0; i++)
+            if (attachments == WeaponAttachmentFlags.None)
             {
-                GridItemPlacement p = _placements[i];
-                if (string.Equals(p.ItemId, normalized, StringComparison.Ordinal) && p.Quantity < maxStack)
+                for (int i = 0; i < _placements.Count && remaining > 0; i++)
                 {
-                    int add = Math.Min(maxStack - p.Quantity, remaining);
-                    p.Quantity += add;
-                    remaining -= add;
+                    GridItemPlacement p = _placements[i];
+                    if (string.Equals(p.ItemId, normalized, StringComparison.Ordinal) &&
+                        p.Attachments == WeaponAttachmentFlags.None &&
+                        p.Quantity < maxStack)
+                    {
+                        int add = Math.Min(maxStack - p.Quantity, remaining);
+                        p.Quantity += add;
+                        remaining -= add;
+                    }
                 }
             }
 
@@ -436,7 +464,8 @@ namespace ZSE.Core.Simulation
                     fy,
                     baseW,
                     baseH,
-                    fRot));
+                    fRot,
+                    attachments));
                 remaining -= chunk;
             }
 
@@ -450,7 +479,8 @@ namespace ZSE.Core.Simulation
             int y,
             bool rotated,
             ItemsAndLoadoutsConfig config,
-            out GridItemPlacement placed)
+            out GridItemPlacement placed,
+            WeaponAttachmentFlags attachments = WeaponAttachmentFlags.None)
         {
             placed = null;
             if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
@@ -468,7 +498,7 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            placed = new GridItemPlacement(AllocateInstanceId(), normalized, clampedQty, x, y, baseW, baseH, rotated);
+            placed = new GridItemPlacement(AllocateInstanceId(), normalized, clampedQty, x, y, baseW, baseH, rotated, attachments);
             _placements.Add(placed);
             return true;
         }
@@ -651,7 +681,8 @@ namespace ZSE.Core.Simulation
                 item.Y,
                 item.BaseWidth,
                 item.BaseHeight,
-                item.IsRotated);
+                item.IsRotated,
+                item.Attachments);
 
             item.Quantity -= quantity;
             if (item.Quantity <= 0)
@@ -679,6 +710,12 @@ namespace ZSE.Core.Simulation
 
         public int RemoveUpToByItemId(string itemId, int maxQuantity)
         {
+            return RemoveUpToByItemId(itemId, maxQuantity, out _);
+        }
+
+        public int RemoveUpToByItemId(string itemId, int maxQuantity, out WeaponAttachmentFlags removedCombinedAttachments)
+        {
+            removedCombinedAttachments = WeaponAttachmentFlags.None;
             if (string.IsNullOrWhiteSpace(itemId) || maxQuantity <= 0)
             {
                 return 0;
@@ -687,11 +724,12 @@ namespace ZSE.Core.Simulation
             string normalized = itemId.Trim();
             int remaining = maxQuantity;
 
-            // Remove from last/smallest stacks first for clean grid ergonomics
+            // Pass 1: Remove unmodded stacks first so selling/consuming a stock copy preserves modded weapons (Issue #18).
             for (int i = _placements.Count - 1; i >= 0 && remaining > 0; i--)
             {
                 GridItemPlacement p = _placements[i];
-                if (!string.Equals(p.ItemId, normalized, StringComparison.Ordinal))
+                if (!string.Equals(p.ItemId, normalized, StringComparison.Ordinal) ||
+                    p.Attachments != WeaponAttachmentFlags.None)
                 {
                     continue;
                 }
@@ -705,7 +743,85 @@ namespace ZSE.Core.Simulation
                 }
             }
 
+            // Pass 2: Remove modded placements if more units are required.
+            for (int i = _placements.Count - 1; i >= 0 && remaining > 0; i--)
+            {
+                GridItemPlacement p = _placements[i];
+                if (!string.Equals(p.ItemId, normalized, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                int take = Math.Min(p.Quantity, remaining);
+                p.Quantity -= take;
+                remaining -= take;
+                removedCombinedAttachments |= p.Attachments;
+                if (p.Quantity <= 0)
+                {
+                    _placements.RemoveAt(i);
+                }
+            }
+
             return maxQuantity - remaining;
+        }
+
+        /// <summary>
+        /// Issue #18: Finds a placed weapon instance in this grid, preferring an explicit instanceId,
+        /// then a modded copy, then the first matching copy.
+        /// </summary>
+        public GridItemPlacement FindWeaponPlacement(string weaponId, string preferredInstanceId = null)
+        {
+            if (string.IsNullOrWhiteSpace(weaponId))
+            {
+                return null;
+            }
+
+            string normalized = weaponId.Trim();
+            if (!string.IsNullOrWhiteSpace(preferredInstanceId))
+            {
+                GridItemPlacement exact = FindByInstanceId(preferredInstanceId);
+                if (exact != null && string.Equals(exact.ItemId, normalized, StringComparison.Ordinal))
+                {
+                    return exact;
+                }
+            }
+
+            GridItemPlacement firstMatch = null;
+            for (int i = 0; i < _placements.Count; i++)
+            {
+                GridItemPlacement p = _placements[i];
+                if (!string.Equals(p.ItemId, normalized, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (firstMatch == null)
+                {
+                    firstMatch = p;
+                }
+
+                if (p.Attachments != WeaponAttachmentFlags.None)
+                {
+                    return p;
+                }
+            }
+
+            return firstMatch;
+        }
+
+        public bool TryRemovePreferredWeaponInstance(
+            string weaponId,
+            string preferredInstanceId,
+            out GridItemPlacement removedPlacement)
+        {
+            removedPlacement = null;
+            GridItemPlacement target = FindWeaponPlacement(weaponId, preferredInstanceId);
+            if (target == null)
+            {
+                return false;
+            }
+
+            return TryRemoveInstance(target.InstanceId, 1, out removedPlacement);
         }
 
         /// <summary>
@@ -756,7 +872,7 @@ namespace ZSE.Core.Simulation
                     return true;
                 }
 
-                if (!destination.TryPlaceNew(item.ItemId, item.Quantity, targetX.Value, targetY.Value, rot, config, out _))
+                if (!destination.TryPlaceNew(item.ItemId, item.Quantity, targetX.Value, targetY.Value, rot, config, out _, item.Attachments))
                 {
                     return false;
                 }
@@ -765,7 +881,7 @@ namespace ZSE.Core.Simulation
                 return true;
             }
 
-            if (!destination.TryAutoAdd(item.ItemId, item.Quantity, config))
+            if (!destination.TryAutoAdd(item.ItemId, item.Quantity, config, item.Attachments))
             {
                 return false;
             }
@@ -832,9 +948,9 @@ namespace ZSE.Core.Simulation
                         continue;
                     }
 
-                    if (!TryPlaceNew(entry.ItemId, entry.Quantity, entry.X, entry.Y, entry.IsRotated, effective, out _))
+                    if (!TryPlaceNew(entry.ItemId, entry.Quantity, entry.X, entry.Y, entry.IsRotated, effective, out _, entry.Attachments))
                     {
-                        TryAutoAdd(entry.ItemId, entry.Quantity, effective);
+                        TryAutoAdd(entry.ItemId, entry.Quantity, effective, entry.Attachments);
                     }
                 }
 

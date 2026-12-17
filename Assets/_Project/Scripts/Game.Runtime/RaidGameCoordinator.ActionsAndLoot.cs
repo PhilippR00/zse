@@ -260,14 +260,25 @@ namespace ZSE.Game.Runtime
             }
 
             bool canMove = inRaid && !_spectatorState.IsSpectating;
+            PlayerLifeState clientLifeState = PlayerLifeState.Alive;
             if (_cachedNetAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap))
             {
-                canMove = canMove && ((PlayerLifeState)snap.LifeState).CanMoveAndAct();
+                clientLifeState = (PlayerLifeState)snap.LifeState;
+                canMove = canMove && clientLifeState.CanMoveAndAct();
             }
 
             bool invOpen = _inventoryOverlay != null && _inventoryOverlay.IsOpen;
-            if (_playerController != null) _playerController.enabled = canMove && !invOpen;
-            if (_combatBridge != null) _combatBridge.enabled = canMove && !invOpen;
+            if (_playerController != null)
+            {
+                _playerController.enabled = canMove && !invOpen;
+                // Issue #34: Drop first-person camera onto the ground while Downed/Dead!
+                _playerController.ApplyLifeStateCameraPose(clientLifeState, Time.deltaTime);
+            }
+            if (_combatBridge != null)
+            {
+                _combatBridge.enabled = canMove && !invOpen;
+                _combatBridge.SetFirstPersonViewmodelsVisible(inRaid && clientLifeState == PlayerLifeState.Alive && !_spectatorState.IsSpectating);
+            }
 
             RefreshClientRaidHudFromNetwork(_cachedNetAuth);
         }
@@ -1674,8 +1685,17 @@ namespace ZSE.Game.Runtime
 
             bool canAct = hostState.CanMoveAndAct;
             bool invOpen = _inventoryOverlay != null && _inventoryOverlay.IsOpen;
-            if (_playerController != null) _playerController.enabled = canAct && !invOpen;
-            if (_combatBridge != null) _combatBridge.enabled = canAct && !invOpen;
+            if (_playerController != null)
+            {
+                _playerController.enabled = canAct && !invOpen;
+                // Issue #34: Drop first-person camera onto the ground when Host is Downed/Dead!
+                _playerController.ApplyLifeStateCameraPose(hostState.LifeState, Time.deltaTime);
+            }
+            if (_combatBridge != null)
+            {
+                _combatBridge.enabled = canAct && !invOpen;
+                _combatBridge.SetFirstPersonViewmodelsVisible(hostState.LifeState == PlayerLifeState.Alive && !_spectatorState.IsSpectating);
+            }
         }
 
         private bool TickCoopParticipants(double deltaSeconds)
@@ -1685,7 +1705,10 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            CoopRaidTickResult res = _participantSystem.Tick(deltaSeconds);
+            float armRegenRate = _combatBridge != null && _combatBridge.Config != null
+                ? _combatBridge.Config.CombatStaminaRegenPerSecond
+                : 20.0f;
+            CoopRaidTickResult res = _participantSystem.Tick(deltaSeconds, armRegenRate);
             if (res.NewlyExpiredToDeadCount > 0 || res.TriggeredSquadWipe)
             {
                 CoopSessionController coop = ZseGameApp.Instance != null ? ZseGameApp.Instance.CoopSessionOrNull : null;
@@ -2054,7 +2077,10 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                _participantSystem.UpdateAmmoAndSurvival(clientId, p.AmmoInMag, p.AmmoReserve, p.LegStamina, Math.Max(0f, p.ArmStamina - snap.ArmStaminaCost));
+                float armRegenDelay = _combatBridge != null && _combatBridge.Config != null
+                    ? _combatBridge.Config.CombatStaminaRegenDelaySeconds
+                    : 0.65f;
+                _participantSystem.ConsumeArmStamina(clientId, snap.ArmStaminaCost, armRegenDelay);
             }
 
             long tickCount = _combatBridge != null && _combatBridge.CombatState != null ? _combatBridge.CombatState.TickCount : 0L;
