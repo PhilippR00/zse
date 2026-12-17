@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using ZSE.Core.Simulation;
 
@@ -17,6 +18,7 @@ namespace ZSE.Game.Runtime
 
         private readonly RaycastHit[] _groundHits = new RaycastHit[4];
         private readonly RaycastHit[] _ikFootHitsBuffer = new RaycastHit[4];
+        private readonly List<Renderer> _renderersBuffer = new List<Renderer>(16);
 
         private int _hashSpeed;
         private int _hashMoveAnimSpeed;
@@ -106,19 +108,21 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            Renderer[] renderers = _visualModelTransform.GetComponentsInChildren<Renderer>(includeInactive: false);
+            _renderersBuffer.Clear();
+            _visualModelTransform.GetComponentsInChildren(includeInactive: false, _renderersBuffer);
             bool any = false;
-            for (int i = 0; i < renderers.Length; i++)
+            for (int i = 0; i < _renderersBuffer.Count; i++)
             {
-                if (renderers[i] == null || !renderers[i].enabled) continue;
+                Renderer r = _renderersBuffer[i];
+                if (r == null || !r.enabled) continue;
                 if (!any)
                 {
-                    combined = renderers[i].bounds;
+                    combined = r.bounds;
                     any = true;
                 }
                 else
                 {
-                    combined.Encapsulate(renderers[i].bounds);
+                    combined.Encapsulate(r.bounds);
                 }
             }
 
@@ -272,7 +276,8 @@ namespace ZSE.Game.Runtime
                 _displayName = displayName.Trim();
             }
 
-            if (!_hasPose)
+            bool firstPose = !_hasPose;
+            if (firstPose)
             {
                 transform.position = worldPosition;
                 transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
@@ -335,7 +340,7 @@ namespace ZSE.Game.Runtime
                 _lastHasFirearm = hasFirearm;
             }
 
-            if (_appearanceRig != null && _lastWeaponIndex != _weaponIndex)
+            if (_appearanceRig != null && (_lastWeaponIndex != _weaponIndex || weaponDirty))
             {
                 _appearanceRig.SetHoldFirearmInHand(_weaponIndex == 1 && hasFirearm);
                 _lastWeaponIndex = _weaponIndex;
@@ -366,10 +371,10 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            UpdateLifeStatePose();
+            UpdateLifeStatePose(lifeStateChanged: firstPose || lifeState != prevLifeState);
         }
 
-        private void UpdateLifeStatePose()
+        private void UpdateLifeStatePose(bool lifeStateChanged)
         {
             transform.localScale = Vector3.one;
             bool extractedHidden = _lifeState == PlayerLifeState.Extracted;
@@ -390,10 +395,13 @@ namespace ZSE.Game.Runtime
                 if (hasController)
                 {
                     if (!_animator.enabled) _animator.enabled = true;
-                    if (_hasAnimSpeedParam) _animator.SetFloat(_hashSpeed, 0f);
-                    if (_hasAnimIsAimingParam) _animator.SetBool(_hashIsAiming, false);
-                    if (_hasAnimIsDownedParam) _animator.SetBool(_hashIsDowned, false);
-                    if (_hasAnimIsDeadParam) _animator.SetBool(_hashIsDead, true);
+                    if (HasActiveAnimator)
+                    {
+                        if (_hasAnimSpeedParam) _animator.SetFloat(_hashSpeed, 0f);
+                        if (_hasAnimIsAimingParam) _animator.SetBool(_hashIsAiming, false);
+                        if (_hasAnimIsDownedParam) _animator.SetBool(_hashIsDowned, false);
+                        if (_hasAnimIsDeadParam) _animator.SetBool(_hashIsDead, true);
+                    }
                 }
                 else
                 {
@@ -415,11 +423,18 @@ namespace ZSE.Game.Runtime
                 if (hasController)
                 {
                     if (!_animator.enabled) _animator.enabled = true;
-                    if (_hasAnimSpeedParam) _animator.SetFloat(_hashSpeed, 0f);
-                    if (_hasAnimIsAimingParam) _animator.SetBool(_hashIsAiming, false);
-                    if (_hasAnimIsDeadParam) _animator.SetBool(_hashIsDead, false);
-                    if (_hasAnimIsDownedParam) _animator.SetBool(_hashIsDowned, true);
-                    ApplyDownedGroundContact(immediate: true);
+                    if (HasActiveAnimator)
+                    {
+                        if (_hasAnimSpeedParam) _animator.SetFloat(_hashSpeed, 0f);
+                        if (_hasAnimIsAimingParam) _animator.SetBool(_hashIsAiming, false);
+                        if (_hasAnimIsDeadParam) _animator.SetBool(_hashIsDead, false);
+                        if (_hasAnimIsDownedParam) _animator.SetBool(_hashIsDowned, true);
+                    }
+
+                    if (lifeStateChanged)
+                    {
+                        ApplyDownedGroundContact(immediate: true);
+                    }
                 }
                 else
                 {
@@ -436,7 +451,7 @@ namespace ZSE.Game.Runtime
                 _animator.enabled = true;
             }
 
-            if (hasController)
+            if (HasActiveAnimator)
             {
                 if (_hasAnimIsDeadParam) _animator.SetBool(_hashIsDead, false);
                 if (_hasAnimIsDownedParam) _animator.SetBool(_hashIsDowned, false);
@@ -445,7 +460,10 @@ namespace ZSE.Game.Runtime
             }
 
             _visualModelTransform.localRotation = Quaternion.Euler(0f, 0f, _smoothedBankDegrees);
-            ApplyAliveGroundContact(immediate: true);
+            if (lifeStateChanged)
+            {
+                ApplyAliveGroundContact(immediate: true);
+            }
         }
 
         private void ApplyAliveGroundContact(bool immediate)
@@ -710,7 +728,7 @@ namespace ZSE.Game.Runtime
                     _deadCorpseElapsed += dt;
                 }
 
-                UpdateLifeStatePose();
+                UpdateLifeStatePose(lifeStateChanged: false);
             }
             else if (_lifeState == PlayerLifeState.Alive)
             {
