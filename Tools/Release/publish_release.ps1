@@ -245,7 +245,9 @@ $releaseBody = @{
 } | ConvertTo-Json
 
 Write-Host "[ZSE Release] Creating GitHub Release $tagName on $GitHubOwner/$GitHubRepo..."
-$releaseResp = Invoke-RestMethod -Method Post -Uri $releaseApiUrl -Headers $headers -Body $releaseBody -ContentType "application/json"
+[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
+$releaseBodyBytes = [System.Text.Encoding]::UTF8.GetBytes($releaseBody)
+$releaseResp = Invoke-RestMethod -Method Post -Uri $releaseApiUrl -Headers $headers -Body $releaseBodyBytes -ContentType "application/json; charset=utf-8"
 $uploadBaseUrl = ($releaseResp.upload_url -replace '\{\?name,label\}$', '')
 
 $assetsToUpload = @(
