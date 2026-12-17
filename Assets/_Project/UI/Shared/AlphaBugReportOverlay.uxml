@@ -1,0 +1,142 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="AlphaBugReportOverlay.uss" />
+    <ui:VisualElement name="bug-overlay-root" class="bug-overlay-root" picking-mode="Ignore">
+
+        <!-- PERSISTENT COMPACT CORNER TRIGGER PILL (Main Menu, Hub & In-Raid) -->
+        <ui:Button name="bug-trigger-pill" class="bug-trigger-pill" tooltip="Alpha Bug melden (F8)">
+            <ui:VisualElement class="bug-trigger-dot" picking-mode="Ignore" />
+            <ui:Label name="bug-trigger-label" text="BUG [F8]" class="bug-trigger-label" picking-mode="Ignore" />
+        </ui:Button>
+
+        <!-- MODAL BACKDROP & DIALOG -->
+        <ui:VisualElement name="bug-modal-backdrop" class="bug-modal-backdrop hidden" picking-mode="Ignore">
+            <ui:VisualElement name="bug-modal-card" class="bug-modal-card">
+                <ui:VisualElement class="bug-top-accent" picking-mode="Ignore" />
+
+                <!-- HEADER -->
+                <ui:VisualElement class="bug-header">
+                    <ui:VisualElement class="bug-header-copy">
+                        <ui:Label text="ZSE ALPHA // GITHUB ISSUE-MELDER" class="bug-eyebrow" />
+                        <ui:Label text="BUG MELDEN" class="bug-title" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="bug-header-actions">
+                        <ui:Label name="bug-target-pill" text="PhilippR00/zse · alpha-bug-reports" class="bug-pill bug-pill-muted" />
+                        <ui:Button name="bug-setup-toggle-btn" text="GITHUB-SETUP" class="bug-ghost-btn bug-header-btn" />
+                        <ui:Button name="bug-close-btn" text="SCHLIESSEN [ESC]" class="bug-ghost-btn bug-header-btn-last" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- COLLAPSIBLE GITHUB CONFIGURATION DRAWER (Local only, never in Git) -->
+                <ui:VisualElement name="bug-setup-drawer" class="bug-setup-drawer hidden">
+                    <ui:VisualElement class="bug-setup-header-row">
+                        <ui:Label text="LOKALE GITHUB-KONFIGURATION (NIEMALS IM GIT-REPO)" class="bug-micro-label" />
+                        <ui:Label name="bug-token-status-pill" text="TOKEN: NICHT GESETZT" class="bug-pill bug-pill-warn" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="bug-setup-grid">
+                        <ui:VisualElement class="bug-setup-col">
+                            <ui:Label text="GITHUB OWNER" class="bug-field-label" />
+                            <ui:TextField name="bug-cfg-owner" value="PhilippR00" max-length="64" class="bug-text-input" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="bug-setup-col">
+                            <ui:Label text="GITHUB REPO" class="bug-field-label" />
+                            <ui:TextField name="bug-cfg-repo" value="zse" max-length="80" class="bug-text-input" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="bug-setup-col">
+                            <ui:Label text="ARTEFAKT-BRANCH" class="bug-field-label" />
+                            <ui:TextField name="bug-cfg-branch" value="alpha-bug-reports" max-length="80" class="bug-text-input" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="bug-setup-col bug-setup-col-last">
+                            <ui:Label text="MELDER-NAME" class="bug-field-label" />
+                            <ui:TextField name="bug-cfg-reporter" value="" max-length="48" class="bug-text-input" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="bug-setup-token-row">
+                        <ui:VisualElement class="bug-setup-token-wrap">
+                            <ui:Label text="PERSONAL ACCESS TOKEN (CONTENTS: R/W + ISSUES: R/W — ODER ENV: ZSE_GITHUB_TOKEN)" class="bug-field-label" />
+                            <ui:TextField name="bug-cfg-token" value="" password="true" max-length="200" class="bug-text-input" />
+                        </ui:VisualElement>
+                        <ui:Button name="bug-cfg-save-btn" text="CONFIG SPEICHERN" class="bug-secondary-btn bug-cfg-save-btn" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- MAIN TWO-COLUMN CONTENT -->
+                <ui:VisualElement class="bug-body">
+                    <!-- LEFT COLUMN: USER FORM -->
+                    <ui:VisualElement class="bug-form-col">
+                        <ui:Label text="KURZTITEL (OPTIONAL — SONST AUS BESCHREIBUNG)" class="bug-field-label" />
+                        <ui:TextField name="bug-title-input" value="" max-length="120" class="bug-text-input bug-title-input" />
+
+                        <ui:Label text="KATEGORIE" class="bug-field-label bug-label-spaced" />
+                        <ui:VisualElement name="bug-category-row" class="bug-chip-row">
+                            <ui:Button name="bug-cat-gameplay" text="GAMEPLAY" class="bug-chip-btn bug-chip-btn-active" />
+                            <ui:Button name="bug-cat-ui" text="UI / HUD" class="bug-chip-btn" />
+                            <ui:Button name="bug-cat-graphics" text="GRAFIK" class="bug-chip-btn" />
+                            <ui:Button name="bug-cat-audio" text="AUDIO" class="bug-chip-btn" />
+                            <ui:Button name="bug-cat-coop" text="CO-OP" class="bug-chip-btn" />
+                            <ui:Button name="bug-cat-performance" text="PERF" class="bug-chip-btn" />
+                            <ui:Button name="bug-cat-other" text="SONST." class="bug-chip-btn bug-chip-btn-last" />
+                        </ui:VisualElement>
+
+                        <ui:Label text="PRIORITÄT" class="bug-field-label bug-label-spaced" />
+                        <ui:VisualElement name="bug-severity-row" class="bug-chip-row">
+                            <ui:Button name="bug-sev-low" text="NIEDRIG" class="bug-chip-btn" />
+                            <ui:Button name="bug-sev-medium" text="MITTEL" class="bug-chip-btn bug-chip-btn-active" />
+                            <ui:Button name="bug-sev-high" text="HOCH" class="bug-chip-btn" />
+                            <ui:Button name="bug-sev-blocker" text="BLOCKER" class="bug-chip-btn bug-chip-btn-last" />
+                        </ui:VisualElement>
+
+                        <ui:Label text="BESCHREIBUNG (WAS IST PASSIERT? WIE REPRODUZIEREN?)" class="bug-field-label bug-label-spaced" />
+                        <ui:TextField name="bug-desc-input" value="" multiline="true" max-length="4000" class="bug-textarea-input" />
+                    </ui:VisualElement>
+
+                    <!-- RIGHT COLUMN: SCREENSHOT PREVIEW & CAPTURED TELEMETRY SNAPSHOT -->
+                    <ui:VisualElement class="bug-context-col">
+                        <ui:VisualElement class="bug-context-header">
+                            <ui:Label text="ERFASSTER SCREENSHOT" class="bug-micro-label" />
+                            <ui:Label name="bug-shot-size-pill" text="BEREIT" class="bug-pill bug-pill-amber" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement name="bug-screenshot-frame" class="bug-screenshot-frame">
+                            <ui:VisualElement name="bug-screenshot-preview" class="bug-screenshot-preview" />
+                            <ui:Label name="bug-screenshot-empty-label" text="Kein Screenshot erfasst" class="bug-screenshot-empty" />
+                        </ui:VisualElement>
+
+                        <ui:Button name="bug-recapture-btn" text="SCREENSHOT &amp; SNAPSHOT NEU AUFNEHMEN" class="bug-ghost-btn bug-recapture-btn" />
+
+                        <ui:VisualElement class="bug-snapshot-box">
+                            <ui:VisualElement class="bug-snapshot-header">
+                                <ui:Label text="GAME-SNAPSHOT &amp; LOGS" class="bug-micro-label" />
+                                <ui:Label name="bug-ticket-id-label" text="zse-..." class="bug-ticket-id" />
+                            </ui:VisualElement>
+                            <ui:Label name="bug-snapshot-summary" text="Wird beim Öffnen automatisch erfasst..." class="bug-snapshot-summary" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="bug-attachments-box">
+                            <ui:Label text="ANHÄNGE IM ISSUE" class="bug-micro-label" />
+                            <ui:Toggle name="bug-toggle-screenshot" label="Vollbild-Screenshot (.jpg)" value="true" class="bug-toggle" />
+                            <ui:Toggle name="bug-toggle-snapshot" label="Game-Snapshot (.json + Tabelle)" value="true" class="bug-toggle" />
+                            <ui:Toggle name="bug-toggle-logs" label="Unity-Logs (Ringpuffer)" value="true" class="bug-toggle bug-toggle-last" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- FOOTER -->
+                <ui:VisualElement class="bug-footer">
+                    <ui:VisualElement class="bug-footer-status-wrap">
+                        <ui:Label name="bug-status-label" text="Bereit · Screenshot &amp; Game-Snapshot werden direkt mitgesendet." class="bug-footer-status" />
+                        <ui:Button name="bug-open-issue-btn" text="ISSUE ÖFFNEN" class="bug-ghost-btn bug-open-issue-btn hidden" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="bug-footer-actions">
+                        <ui:Button name="bug-save-local-btn" text="LOKAL SICHERN" class="bug-secondary-btn bug-footer-btn" />
+                        <ui:Button name="bug-submit-btn" text="AN GITHUB SENDEN" class="bug-primary-btn bug-footer-btn bug-footer-btn-last" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>

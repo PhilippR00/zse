@@ -167,6 +167,7 @@ namespace ZSE.Game.Runtime
             _initialized = true;
             EnsureSteamRuntime();
             EnsureCoopSession();
+            AlphaBugReportController.EnsurePersistentInstance();
         }
 
         public SteamRuntimeManager EnsureSteamRuntime()

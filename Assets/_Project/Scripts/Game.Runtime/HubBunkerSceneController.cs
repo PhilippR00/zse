@@ -386,7 +386,9 @@ namespace ZSE.Game.Runtime
 
         private void Update()
         {
-            if (_optionsModal != null && _optionsModal.IsOpen)
+            if (_optionsModal != null && _optionsModal.IsOpen &&
+                !AlphaBugReportController.IsAnyModalOpenOrCapturing &&
+                !AlphaBugReportController.DidConsumeEscapeThisFrame)
             {
                 Keyboard kb = Keyboard.current;
                 if (kb != null && kb.escapeKey.wasPressedThisFrame)

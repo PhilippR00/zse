@@ -1898,7 +1898,17 @@ namespace ZSE.Game.Runtime
             }
 
             byte normalized = slotIndex == 0 ? (byte)0 : (byte)1;
+            if (p.Loadout != null)
+            {
+                if (normalized == 1 && !p.Loadout.HasFirearm) normalized = 0;
+                else if (normalized == 0 && !p.Loadout.HasMeleeWeapon && p.Loadout.HasFirearm) normalized = 1;
+            }
+
             _participantSystem.UpdateWeaponState(clientId, normalized, p.ActiveMeleeWeaponId, p.ActiveFirearmWeaponId, p.ActiveAttachments);
+
+            // BUG-062: Push authoritative state immediately so Client receives confirmation within 1 tick
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            _cachedNetAuth?.PushAuthoritativeState();
         }
 
         public void ApplyClientReloadOnHost(ulong clientId)

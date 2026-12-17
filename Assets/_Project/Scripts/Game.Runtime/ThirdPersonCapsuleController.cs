@@ -245,18 +245,22 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            bool uiModalBlocked = _inventoryOverlayOpen ||
+                                  AlphaBugReportController.IsAnyModalOpenOrCapturing ||
+                                  AlphaBugReportController.DidConsumeEscapeThisFrame;
+
             bool consumedClickForRelock = false;
-            if (!_useSimulatedInput && !_inventoryOverlayOpen)
+            if (!_useSimulatedInput && !uiModalBlocked)
             {
                 consumedClickForRelock = HandleCursorLockAndMouseLook();
             }
 
-            Vector2 moveInput = _inventoryOverlayOpen
+            Vector2 moveInput = uiModalBlocked
                 ? Vector2.zero
                 : (_useSimulatedInput
                     ? _simulatedMoveInput
                     : (_moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero));
-            bool wantsSprint = !_inventoryOverlayOpen && (_useSimulatedInput
+            bool wantsSprint = !uiModalBlocked && (_useSimulatedInput
                 ? _simulatedSprint
                 : (_sprintAction != null && _sprintAction.IsPressed()));
 
@@ -285,7 +289,7 @@ namespace ZSE.Game.Runtime
             velocity.y = _verticalVelocity;
             _characterController.Move(velocity * Time.deltaTime);
 
-            if (!_useSimulatedInput && !_inventoryOverlayOpen && !consumedClickForRelock)
+            if (!_useSimulatedInput && !uiModalBlocked && !consumedClickForRelock)
             {
                 HandleCombatInputs();
             }
