@@ -133,19 +133,23 @@ namespace ZSE.Tests.PlayMode
             };
 
             controller.SetMainMenuVisible(false);
+            controller.SelectTab(HubBunkerTab.Deploy, notify: false);
+            RefreshUi();
+            for (int i = 0; i < 3; i++) simulate.FrameUpdate();
+
+            Button startBtn = rootVisualElement.Q<Button>("deploy-start-raid-button");
+            Assert.That(startBtn, Is.Not.Null);
+            Assert.That(startBtn.enabledSelf, Is.False, "EINSATZ STARTEN must be disabled while infected in Hub.");
+
             controller.SelectTab(HubBunkerTab.Loadout, notify: false);
             RefreshUi();
             for (int i = 0; i < 3; i++) simulate.FrameUpdate();
 
             VisualElement banner = rootVisualElement.Q("hub-infection-banner");
             Button treatBtn = rootVisualElement.Q<Button>("hub-treat-button");
-            Button startBtn = rootVisualElement.Q<Button>("loadout-start-raid-button");
-
             Assert.That(banner, Is.Not.Null);
             Assert.That(treatBtn, Is.Not.Null);
-            Assert.That(startBtn, Is.Not.Null);
             Assert.That(banner.ClassListContains("hidden"), Is.False, "Hub Bunker infection banner should be visible.");
-            Assert.That(startBtn.enabledSelf, Is.False, "EINSATZ STARTEN must be disabled while infected in Hub.");
             Assert.That(treatBtn.enabledSelf, Is.True);
 
             int creditsBefore = session.Profile.Credits;
@@ -155,6 +159,10 @@ namespace ZSE.Tests.PlayMode
             Assert.That(session.Profile.IsInfectedInHub, Is.False);
             Assert.That(session.Profile.Credits, Is.EqualTo(creditsBefore - infCfg.HubTreatmentCostCredits));
             Assert.That(banner.ClassListContains("hidden"), Is.True);
+
+            controller.SelectTab(HubBunkerTab.Deploy, notify: false);
+            RefreshUi();
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
             Assert.That(startBtn.enabledSelf, Is.True);
 
             UnityEngine.Object.Destroy(hubGo);

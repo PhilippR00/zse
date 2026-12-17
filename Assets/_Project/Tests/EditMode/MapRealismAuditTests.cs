@@ -33,6 +33,69 @@ namespace ZSE.Tests.EditMode
             public Bounds WorldBounds;
         }
 
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
+        public void PlayableMap_PassesPass8ShadowAtlasDecalLayersAndStairHandrailAudit(string scenePath)
+        {
+            // Issue #7: Mod_Stair_Flight_6m.fbx must NOT contain the wall-clipping HandrailN / Post_0..4 submeshes
+            const string stairFbxPath = "Assets/_Project/Art/Models/Architecture/Modules/Mod_Stair_Flight_6m.fbx";
+            GameObject stairAsset = AssetDatabase.LoadAssetAtPath<GameObject>(stairFbxPath);
+            Assert.That(stairAsset, Is.Not.Null, $"Missing {stairFbxPath}");
+            foreach (Transform t in stairAsset.GetComponentsInChildren<Transform>(true))
+            {
+                Assert.That(t.name.StartsWith("Handrail", StringComparison.OrdinalIgnoreCase), Is.False,
+                    $"Mod_Stair_Flight_6m.fbx still contains wall-clipping handrail child '{t.name}' (Issue #7).");
+                Assert.That(t.name.StartsWith("Post_", StringComparison.OrdinalIgnoreCase), Is.False,
+                    $"Mod_Stair_Flight_6m.fbx still contains wall-clipping handrail post '{t.name}' (Issue #7).");
+            }
+
+            // Issue #5: URP PC_Renderer.asset must enable Decal Layers (decalLayers: 1) so decals respect Rendering Layer masks
+            string rendererYaml = File.ReadAllText("Assets/Settings/PC_Renderer.asset");
+            Assert.That(rendererYaml, Does.Contain("decalLayers: 1"),
+                "Assets/Settings/PC_Renderer.asset must have DecalRendererFeature decalLayers: 1 so decals never project onto characters/corpses (Issue #5).");
+
+            // Issue #4: URP PC_RPAsset.asset must keep tight shadow biases & light layers enabled
+            string rpYaml = File.ReadAllText("Assets/Settings/PC_RPAsset.asset");
+            Assert.That(rpYaml, Does.Contain("m_SupportsLightLayers: 1"),
+                "Assets/Settings/PC_RPAsset.asset must have m_SupportsLightLayers: 1 (Issues #2/#3).");
+            Assert.That(rpYaml, Does.Contain("m_ShadowDepthBias: 0.05"),
+                "Assets/Settings/PC_RPAsset.asset should keep tight m_ShadowDepthBias (0.05) for crisp character shadows (Issue #4).");
+
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+
+            // Issue #4: At most 1 punctual (Point/Spot) light may cast shadows (PlayerFlashlight) so URP never shrinks shadow atlas by 4x!
+            Light[] lights = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Include);
+            var punctualShadowCasters = new List<string>();
+            for (int i = 0; i < lights.Length; i++)
+            {
+                Light l = lights[i];
+                if (l == null) continue;
+                if ((l.type == LightType.Point || l.type == LightType.Spot) && l.shadows != LightShadows.None)
+                {
+                    punctualShadowCasters.Add($"{l.name} ({l.type})");
+                }
+            }
+            Assert.That(punctualShadowCasters.Count, Is.LessThanOrEqualTo(1),
+                $"{scenePath}: Found {punctualShadowCasters.Count} punctual shadow-casting lights ({string.Join(", ", punctualShadowCasters)}). " +
+                "Only PlayerFlashlight may cast punctual shadows to prevent 4x URP shadow-atlas downgrade (Issue #4).");
+
+            // Issue #5: All DecalProjector components in compiled maps must target Environment Bit 0 (m_RenderingLayerMask == 1)
+            Component[] allComponents = UnityEngine.Object.FindObjectsByType<Component>(FindObjectsInactive.Include);
+            int decalCount = 0;
+            for (int i = 0; i < allComponents.Length; i++)
+            {
+                Component c = allComponents[i];
+                if (c == null || c.GetType().Name != "DecalProjector") continue;
+                decalCount++;
+                var so = new SerializedObject(c);
+                SerializedProperty maskProp = so.FindProperty("m_RenderingLayerMask");
+                Assert.That(maskProp, Is.Not.Null, $"{scenePath}: DecalProjector '{c.name}' missing m_RenderingLayerMask.");
+                Assert.That(maskProp.uintValue, Is.EqualTo(1u),
+                    $"{scenePath}: DecalProjector '{c.name}' must target Environment Layer 0 only (mask=1), found {maskProp.uintValue} (Issue #5).");
+            }
+            Assert.That(decalCount, Is.GreaterThan(50), $"{scenePath}: Expected compiled world decals > 50.");
+        }
+
         [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json")]
         [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json")]
         public void PlayableMap_PassesZeroCollisionZeroFloatAndGrassOnlyRealismAudit(string scenePath, string worldMasterPath)

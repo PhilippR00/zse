@@ -177,9 +177,13 @@ namespace ZSE.Tests.PlayMode
 
             ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_silent_step"));
             simulate.FrameUpdate();
+            ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_infection_resistance"));
+            simulate.FrameUpdate();
+            ClickButton(rootVisualElement.Q<Button>("skill-tab-combat"));
+            simulate.FrameUpdate();
             ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_crowbar_impact"));
             simulate.FrameUpdate();
-            ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_infection_resistance"));
+            ClickButton(rootVisualElement.Q<Button>("skill-tab-tech"));
             simulate.FrameUpdate();
             ClickButton(rootVisualElement.Q<Button>("skill-learn-skill_fast_scavenge"));
             simulate.FrameUpdate();

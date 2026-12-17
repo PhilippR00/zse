@@ -47,6 +47,8 @@ namespace ZSE.Tests.PlayMode
         public IEnumerator Bug062_TwoPeerNgo_ClientWeaponSwitchNeverSnapsBackAndPoseRpcCannotOverwriteHost()
         {
 #if UNITY_EDITOR
+            // Ensure no lingering Hub ZseGameApp singleton from earlier tests overrides the direct-Map01 default loadout
+            ZseGameApp.DestroySingletonForTests();
             AsyncOperation loadOp = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
                 Map01ScenePath,
                 new LoadSceneParameters(LoadSceneMode.Single));

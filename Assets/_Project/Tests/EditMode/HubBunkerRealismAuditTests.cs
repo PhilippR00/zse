@@ -563,6 +563,51 @@ namespace ZSE.Tests.EditMode
             return Mathf.Sqrt(dx * dx + dy * dy + dz * dz);
         }
 
+        [Test]
+        public void HubBunker_Check6_CrewQuartersUpgradeAndViktorCameraPoses()
+        {
+            Scene scene = EditorSceneManager.OpenScene(HubScenePath, OpenSceneMode.Single);
+            Assert.That(scene.IsValid(), Is.True, "Could not open Hub_Bunker.unity.");
+
+            Transform bunkerInst = FindRootChild(scene, "BunkerDiorama", "Env_HubBunker");
+            Assert.That(bunkerInst, Is.Not.Null, "Missing Env_HubBunker in Hub_Bunker.unity.");
+
+            // Issue #14: Upgraded Crew Quarters must include Mod_Crew_WallDecor + chairs/tabletop detail on Mod_Crew_MessTable
+            Transform wallDecor = FindDescendant(bunkerInst, "Mod_Crew_WallDecor");
+            Assert.That(wallDecor, Is.Not.Null, "Env_HubBunker missing Mod_Crew_WallDecor for Crew Quarters upgrade (Issue #14).");
+
+            Transform messTable = FindDescendant(bunkerInst, "Mod_Crew_MessTable");
+            Assert.That(messTable, Is.Not.Null, "Env_HubBunker missing Mod_Crew_MessTable.");
+            MeshFilter messMf = messTable.GetComponent<MeshFilter>();
+            Assert.That(messMf != null && messMf.sharedMesh != null, Is.True);
+            Assert.That(messMf.sharedMesh.vertexCount, Is.GreaterThan(600),
+                $"Mod_Crew_MessTable should include 4 bunker dining chairs + rug + tabletop details (Issue #14), found only {messMf.sharedMesh.vertexCount} verts.");
+
+            // Issues #10 & #12: Bunker Overview & Character Portrait camera poses must look toward Viktor (around X=0, Z=0.25)
+            Component sceneCtrl = null;
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (Component c in root.GetComponentsInChildren<Component>(true))
+                {
+                    if (c != null && c.GetType().Name == "HubBunkerSceneController")
+                    {
+                        sceneCtrl = c;
+                        break;
+                    }
+                }
+                if (sceneCtrl != null) break;
+            }
+            Assert.That(sceneCtrl, Is.Not.Null, "Missing HubBunkerSceneController in Hub_Bunker.unity.");
+
+            var so = new SerializedObject(sceneCtrl);
+            Vector3 bunkerLook = so.FindProperty("_bunkerOverviewPose").FindPropertyRelative("LookTarget").vector3Value;
+            Assert.That(Mathf.Abs(bunkerLook.x), Is.LessThan(0.5f), $"_bunkerOverviewPose must frame Viktor near X=0, got {bunkerLook} (Issue #10).");
+            Assert.That(bunkerLook.z, Is.InRange(-0.5f, 1.0f), $"_bunkerOverviewPose must look at Viktor in the hall, not the Garage shutter, got {bunkerLook} (Issue #10).");
+
+            Vector3 charLook = so.FindProperty("_characterPortraitPose").FindPropertyRelative("LookTarget").vector3Value;
+            Assert.That(Mathf.Abs(charLook.x), Is.LessThan(0.25f), $"_characterPortraitPose must center Viktor horizontally, got {charLook} (Issue #12).");
+        }
+
         private static string FormatBounds(Bounds b)
         {
             return $"[({b.min.x:F2},{b.min.y:F2},{b.min.z:F2})..({b.max.x:F2},{b.max.y:F2},{b.max.z:F2})]";

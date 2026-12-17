@@ -299,8 +299,10 @@ namespace ZSE.Tests.PlayMode
             Assert.That(secGrid.childCount, Is.GreaterThan(0), "Hub Secure Container grid preview must render cells & items.");
             Assert.That(GameObject.Find("HubSurvivorHero"), Is.Not.Null, "3D Survivor Showcase must stay intact.");
 
-            // 2. Deploy to Map01_Lindenstrasse -> verify InventoryOverlay, Survival, and 10-building loot pool coverage
-            ClickButton(hubUi.Root.Q<Button>("loadout-start-raid-button"));
+            // 2. Deploy to Map01_Lindenstrasse via EINSATZ tab (Issue #13: single deploy button) -> verify InventoryOverlay, Survival, and 10-building loot pool coverage
+            ClickButton(hubUi.Root.Q<Button>("tab-deploy"));
+            yield return null;
+            ClickButton(hubUi.Root.Q<Button>("deploy-start-raid-button"));
             float deadline = Time.realtimeSinceStartup + 12f;
             while (SceneManager.GetActiveScene().name != "Map01_Lindenstrasse" && Time.realtimeSinceStartup < deadline)
             {

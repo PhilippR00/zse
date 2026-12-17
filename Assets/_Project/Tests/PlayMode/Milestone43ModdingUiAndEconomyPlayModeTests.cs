@@ -219,8 +219,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(session.Profile.SelectedMeleeWeaponId, Is.EqualTo("melee_combat_knife"));
             Assert.That(session.Profile.SelectedFirearmWeaponId, Is.EqualTo("gun_shotgun_12g"));
             Assert.That(session.Profile.SelectedAmmoItemId, Is.EqualTo("ammo_12g"));
-            Assert.That(rootVisualElement.Q<Label>("loadout-ammo-title").text, Does.Contain("12G"));
-            Assert.That(rootVisualElement.Q<Label>("ammo-avail-sub").text, Does.Contain("12G"));
+            Assert.That(rootVisualElement.Q<Label>("hub-loadout-weight-pill"), Is.Not.Null);
             Assert.That(rootVisualElement.Q<Label>("slot-melee-value").text, Does.Contain("Kampfmesser"));
             Assert.That(rootVisualElement.Q<Label>("slot-firearm-value").text, Does.Contain("Schrotflinte"));
             Assert.That(rootVisualElement.Q<Label>("loadout-stat-damage").text, Does.Contain("×8"));
@@ -230,7 +229,7 @@ namespace ZSE.Tests.PlayMode
             simulate.Click(carbineBtn);
             for (int i = 0; i < 3; i++) simulate.FrameUpdate();
             Assert.That(session.Profile.SelectedAmmoItemId, Is.EqualTo("ammo_556"));
-            Assert.That(rootVisualElement.Q<Label>("loadout-ammo-title").text, Does.Contain("5.56"));
+            Assert.That(rootVisualElement.Q<Label>("slot-firearm-value").text, Does.Contain("Karabiner"));
         }
 
         [UnityTest]

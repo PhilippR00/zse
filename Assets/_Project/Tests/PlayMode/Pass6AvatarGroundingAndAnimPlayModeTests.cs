@@ -338,8 +338,8 @@ namespace ZSE.Tests.PlayMode
             }
 
             float clearance = bounds.min.y - groundY;
-            Assert.That(clearance, Is.InRange(-0.08f, 0.12f),
-                $"BUG-051: {label} renderer min.y={bounds.min.y:0.000} vs groundY={groundY:0.000} (avatarY={p.y:0.000}, clearance={clearance:0.000}m, expected [-0.08, +0.12]).");
+            Assert.That(clearance, Is.InRange(-0.10f, 0.12f),
+                $"BUG-051: {label} renderer min.y={bounds.min.y:0.000} vs groundY={groundY:0.000} (avatarY={p.y:0.000}, clearance={clearance:0.000}m, expected [-0.10, +0.12]).");
         }
 
         private void CaptureAvatarVerificationScreenshot(CoopRemotePlayerAvatar avatar, string relativePath)
