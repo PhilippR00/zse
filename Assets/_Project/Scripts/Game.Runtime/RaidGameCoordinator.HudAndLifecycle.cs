@@ -159,6 +159,7 @@ namespace ZSE.Game.Runtime
             // so Host and Co-op Clients always agree on array indices across different machines!
             Array.Sort(_lootContainers, CompareBehavioursDeterministically);
             Array.Sort(_extractionZones, CompareBehavioursDeterministically);
+            _cachedNetAuth?.InvalidateSceneEnemyLookups();
         }
 
         private static int CompareBehavioursDeterministically(MonoBehaviour a, MonoBehaviour b)

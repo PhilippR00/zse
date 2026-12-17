@@ -209,6 +209,9 @@ namespace ZSE.Game.Runtime
             _noiseBus = new NoiseEventBus();
             _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
             DeduplicateSceneNetworkManagerIfPersistentCoopActive();
+            // BUG-061 / BUG-063: Populate scene enemy & loot caches in Awake so NGO OnNetworkSpawn()
+            // (which can fire before Start() on Co-op clients) never freezes empty lookup tables.
+            RefreshSceneCaches();
         }
 
         private static void DeduplicateSceneNetworkManagerIfPersistentCoopActive()

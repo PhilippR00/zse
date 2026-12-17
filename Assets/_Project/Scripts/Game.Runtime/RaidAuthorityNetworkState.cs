@@ -1093,8 +1093,11 @@ namespace ZSE.Game.Runtime
                 ZombieEnemyController z = zombies[i];
                 if (z == null || !z.isActiveAndEnabled || z.IsClientReplicaOnly) continue;
                 float minSq = ComputeMinSquaredDistanceToSquad(z.transform.position, squadPositions);
-                // Keep nearby corpses visible while preventing distant dead bodies from crowding out live threats
-                float score = (!z.IsAlive && minSq > 1225f) ? minSq + 25000f : minSq;
+                // BUG-061: Prioritize freshly killed enemies for 4s even beyond 35m so Clients never miss IsDead=true;
+                // afterwards deprioritize distant corpses so they don't crowd out live threats.
+                float score = !z.IsAlive
+                    ? (z.DeadCorpseElapsed < 4.0f ? minSq * 0.25f : (minSq > 1225f ? minSq + 25000f : minSq))
+                    : minSq;
                 _zombieDistScratch.Add(new ScoredZombie { Controller = z, PriorityScoreSq = score });
             }
             _zombieDistScratch.Sort(CompareScoredZombies);
@@ -1106,7 +1109,9 @@ namespace ZSE.Game.Runtime
                 RaiderEnemyController r = raiders[i];
                 if (r == null || !r.isActiveAndEnabled) continue;
                 float minSq = ComputeMinSquaredDistanceToSquad(r.transform.position, squadPositions);
-                float score = (!r.IsAlive && minSq > 1225f) ? minSq + 25000f : minSq;
+                float score = !r.IsAlive
+                    ? (r.DeadCorpseElapsed < 4.0f ? minSq * 0.25f : (minSq > 1225f ? minSq + 25000f : minSq))
+                    : minSq;
                 _raiderDistScratch.Add(new ScoredRaider { Controller = r, PriorityScoreSq = score });
             }
             _raiderDistScratch.Sort(CompareScoredRaiders);
@@ -2258,6 +2263,7 @@ namespace ZSE.Game.Runtime
             if (snap.Enemies != null)
             {
                 EnsureSceneEnemyLookups();
+                bool rebuiltLookupsThisSnapshot = false;
                 _seenClientDynamicZombieIdsScratch.Clear();
 
                 for (int i = 0; i < snap.Enemies.Length; i++)
@@ -2265,15 +2271,26 @@ namespace ZSE.Game.Runtime
                     CoopEnemyNetEntry e = snap.Enemies[i];
                     if (e.Kind == 0)
                     {
-                        // BUG-054: Dynamic POI (>= 500) & Horde (>= 9000) zombies spawn as pure visual Client replicas.
-                        if (e.EntityId < DynamicEnemyIdThreshold &&
-                            _sceneZombiesById.TryGetValue(e.EntityId, out ZombieEnemyController staticZombie) &&
-                            staticZombie != null)
+                        // BUG-061: Strictly separate static scene zombies (< DynamicEnemyIdThreshold) from dynamic POI/Horde zombies.
+                        // Static scene IDs must NEVER spawn a ClientReplica_* duplicate!
+                        if (e.EntityId < DynamicEnemyIdThreshold)
                         {
-                            staticZombie.ApplyClientReplicatedState(e.Position, e.YawDegrees, e.MoveSpeed, e.IsAlertOrAiming, e.IsDead, e.EventSeq, e.EventKind);
+                            if ((!_sceneZombiesById.TryGetValue(e.EntityId, out ZombieEnemyController staticZombie) || staticZombie == null) &&
+                                !rebuiltLookupsThisSnapshot)
+                            {
+                                rebuiltLookupsThisSnapshot = true;
+                                RebuildSceneEnemyLookups();
+                                _sceneZombiesById.TryGetValue(e.EntityId, out staticZombie);
+                            }
+
+                            if (staticZombie != null)
+                            {
+                                staticZombie.ApplyClientReplicatedState(e.Position, e.YawDegrees, e.MoveSpeed, e.IsAlertOrAiming, e.IsDead, e.EventSeq, e.EventKind);
+                            }
                         }
                         else
                         {
+                            // BUG-054: Dynamic POI (>= 500) & Horde (>= 9000) zombies spawn as pure visual Client replicas.
                             _seenClientDynamicZombieIdsScratch.Add(e.EntityId);
                             if (!_clientDynamicZombiesById.TryGetValue(e.EntityId, out ZombieEnemyController dynReplica) || dynReplica == null)
                             {
@@ -2297,7 +2314,16 @@ namespace ZSE.Game.Runtime
                     }
                     else
                     {
-                        if (_sceneRaidersById.TryGetValue(e.EntityId, out RaiderEnemyController raider) && raider != null)
+                        // BUG-063: Rebuild lookups if a Raider was missed (e.g., OnNetworkSpawn before Start)
+                        if ((!_sceneRaidersById.TryGetValue(e.EntityId, out RaiderEnemyController raider) || raider == null) &&
+                            !rebuiltLookupsThisSnapshot)
+                        {
+                            rebuiltLookupsThisSnapshot = true;
+                            RebuildSceneEnemyLookups();
+                            _sceneRaidersById.TryGetValue(e.EntityId, out raider);
+                        }
+
+                        if (raider != null)
                         {
                             raider.ApplyClientReplicatedState((RaiderCombatStyle)e.StyleOrArchetype, e.Position, e.YawDegrees, e.MoveSpeed, e.IsAlertOrAiming, e.IsDead, e.EventSeq, e.EventKind);
                         }
@@ -2424,6 +2450,21 @@ namespace ZSE.Game.Runtime
             return minSq;
         }
 
+        public void InvalidateSceneEnemyLookups()
+        {
+            _sceneEnemyLookupBuilt = false;
+        }
+
+        private void RebuildSceneEnemyLookups()
+        {
+            _sceneEnemyLookupBuilt = false;
+            if (_coordinator != null)
+            {
+                _coordinator.RefreshSceneCaches();
+            }
+            EnsureSceneEnemyLookups();
+        }
+
         private void EnsureSceneEnemyLookups()
         {
             if (_sceneEnemyLookupBuilt || _coordinator == null)
@@ -2431,7 +2472,11 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            _sceneEnemyLookupBuilt = true;
+            if (_coordinator.ActiveZombies.Count == 0 && _coordinator.ActiveRaiders.Count == 0)
+            {
+                _coordinator.RefreshSceneCaches();
+            }
+
             _sceneZombiesById.Clear();
             IReadOnlyList<ZombieEnemyController> zombies = _coordinator.ActiveZombies;
             for (int i = 0; i < zombies.Count; i++)
@@ -2453,6 +2498,9 @@ namespace ZSE.Game.Runtime
                     _sceneRaidersById[r.RaiderId] = r;
                 }
             }
+
+            // BUG-061 / BUG-063: Never freeze an empty lookup table when scene enemies are not yet cached.
+            _sceneEnemyLookupBuilt = _sceneZombiesById.Count > 0 || _sceneRaidersById.Count > 0;
         }
 
         private GameObject ResolveZombieReplicaPrefab(EnemyArchetype archetype)

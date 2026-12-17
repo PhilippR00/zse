@@ -82,7 +82,8 @@ namespace ZSE.Game.Runtime
         public RaiderCombatStyle ActiveStyle => _state != null ? _state.Style : _explicitStyle;
         public RaiderAgentState State => _state;
         public NavMeshAgent NavAgent => _agent;
-        public bool IsAlive => _state != null && !_state.IsDead;
+        public float DeadCorpseElapsed => _deadCorpseElapsed;
+        public bool IsAlive => !IsAuthority ? !_clientReplicatedDead : (_state != null && !_state.IsDead);
         public Vector3 WorldPosition => transform.position;
         public Animator ActiveAnimator => ActiveStyle == RaiderCombatStyle.FirearmLoud ? _firearmAnimator : _meleeAnimator;
         public Transform ActiveWeaponOriginAnchor => ActiveStyle == RaiderCombatStyle.FirearmLoud ? _firearmMuzzleAnchor : _meleeWeaponAnchor;
@@ -868,13 +869,35 @@ namespace ZSE.Game.Runtime
             if (!isDead && eventSeq != _lastAppliedClientEventSeq)
             {
                 _lastAppliedClientEventSeq = eventSeq;
-                if (eventKind == 1 && HasActiveAnimator)
+                if (eventKind == 1)
                 {
-                    ActiveAnimator.SetTrigger(_hashFire);
+                    if (HasActiveAnimator)
+                    {
+                        ActiveAnimator.SetTrigger(_hashFire);
+                    }
+
+                    // BUG-063: Replicate muzzle tracer & shot audio on Co-op clients
+                    Vector3 muzzleOrigin = ActiveWeaponOriginAnchor != null
+                        ? ActiveWeaponOriginAnchor.position
+                        : transform.position + (Vector3.up * 1.42f) + (transform.forward * 0.45f);
+                    Vector3 tracerEnd = muzzleOrigin + (transform.forward * 28f);
+                    ShowTracer(muzzleOrigin, tracerEnd, new Color(1.0f, 0.72f, 0.25f, 1.0f), 0.036f);
+                    ZseProceduralAudio audio = _coordinator != null ? _coordinator.ProceduralAudio : FindAnyObjectByType<ZseProceduralAudio>();
+                    audio?.PlayRaiderGunshot();
                 }
-                else if (eventKind == 4 && HasActiveAnimator)
+                else if (eventKind == 4)
                 {
-                    ActiveAnimator.SetTrigger(_hashAttackMelee);
+                    if (HasActiveAnimator)
+                    {
+                        ActiveAnimator.SetTrigger(_hashAttackMelee);
+                    }
+
+                    Vector3 swingOrigin = ActiveWeaponOriginAnchor != null
+                        ? ActiveWeaponOriginAnchor.position
+                        : transform.position + (Vector3.up * 1.25f) + (transform.forward * 0.35f);
+                    ShowTracer(swingOrigin, swingOrigin + (transform.forward * 1.6f), new Color(0.85f, 0.88f, 0.92f, 0.9f), 0.07f);
+                    ZseProceduralAudio audio = _coordinator != null ? _coordinator.ProceduralAudio : FindAnyObjectByType<ZseProceduralAudio>();
+                    audio?.PlayRaiderMelee();
                 }
                 else if (eventKind == 2)
                 {

@@ -111,7 +111,8 @@ namespace ZSE.Game.Runtime
         public EnemyAgentState State => _state;
         public NavMeshAgent NavAgent => _agent;
         public bool IsClientReplicaOnly => _isClientReplicaOnly;
-        public bool IsAlive => _isClientReplicaOnly ? !_clientReplicatedDead : (_state != null && !_state.IsDead);
+        public float DeadCorpseElapsed => _deadCorpseElapsed;
+        public bool IsAlive => (!IsAuthority || _isClientReplicaOnly) ? !_clientReplicatedDead : (_state != null && !_state.IsDead);
         public Vector3 WorldPosition => transform.position;
 
         public bool IsAuthority
