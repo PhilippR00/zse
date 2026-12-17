@@ -1030,6 +1030,19 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 
 ---
 
+### Pass 9 (BUG-082 .. BUG-101 · GitHub Alpha-Issues `#15`–`#34` · 2026-12-17)
+- **Status:** Alle 20 offenen GitHub-Issues aus `PhilippR00/zse` (`#15`–`#34`, inkl. Bug-Reporter-Artefakten auf `origin/alpha-bug-reports`) vollständig analysiert, behoben, getestet, visuell abgenommen, gepusht und Queue geleert (`0` offene Issues, `0` Tickets auf `alpha-bug-reports` via `466efeb`/`f536c19`, kein Release-Build).
+- **Commits:**
+  - `9e6a2c4` (`#18`, `#23`, `#34`): Waffen-gebundene Mods auf `GridItemPlacement` inkl. JSON-Save-Persistenz, Co-op-Client-Arm-Stamina-Regeneration in `CoopRaidParticipantSystem.Tick()`, Downed/Dead-Bodenhöhen-Kamera mit Dutch-Roll & ausgeblendeten FP-Viewmodels sowie `Pass9GameplayAndCoopSimulationTests`.
+  - `76cca44` (`#19`, `#22`, `#27`, `#28`, `#31`): Steam-Overlay-Prüfung, Invite-Link-Fallback & Online-Freundesliste mit `InviteUserToLobby`, Remote-Co-op-Waffenmontage in der Hand (Nahkampf & Schusswaffen), Remote-Client-Hunger/Durst/Blutung & Infektions-Countdown bis `DiedZombified` sowie Pistolen-Reservemunition-Sync aus Hub-Loadout-Grids.
+  - `c7277cc` (`#20`, `#21`, `#32`): 2-zeilige Waffen-Übersicht im Co-op-Active-Loadout, kompakte randfreie Bottom-Right-Qty-Pill auf Hub-Loadout-Tiles und Nano-Banana-RGBA-Blut-Vignette (`T_UI_LowHpBloodOverlay.png`) im Raid-HUD.
+  - `5aee721` (`#30`): Kalibrierte Taschenlampen-Intensitäten (`18` Tag / `72` Nacht, `PlayerRig.prefab` Default `72` / `innerSpotAngle 20`) + 0-GC-Nahbereichs-Dämpfung (`Physics.SphereCastNonAlloc` + `ActiveRemoteAvatars`).
+  - `84492d1` (`#15`, `#16`, `#17`, `#24`, `#25`, `#26`, `#29`, `#33`): Map02-Marktplatz vollflächig eingeebnet + 1,0m-Pflastermesh, Grundschule Am Wall komplett neu gestaltet (Fassade, Portal, Schulschild, Schulhofweg, Klassenzimmer-Props), Zufahrt `r_lazarett_zufahrt`, Querschnitts-Terrain-Subdivision gegen Garageneinfahrt-Buckel, belebte Wiesen (fBm-Laubsplat, Mikro-Relief, 28k Gras/10,5k Farne, ~95 Decals), klinische Map01-Sanitätsstation & bündiges Arztpraxis-Vordach, Straßenende-Exfils mit Evakuierungs-Tunnelportal (`Landmark_ExfilTunnel_Portal.fbx`) ohne Sackgassen-Zebrastreifen + verstärktem Flare-Rauch sowie ausgebauter 32×28m-Gewerbe-Parkplatz inkl. `PlayableMap_PassesPass9WorldGenAndLandmarkAudit`.
+  - `63bcc73` (Phase-3-Verifikation & Map-Recompile): Rekompilierte `Map01_Lindenstrasse.unity` & `Map02_Altstadt.unity`, Asphalt-Alley-Curb-Bleed-Fix, Tunnel-Schild-UV-Fix, Hub-Loadout-USS-Feinschliff & `Pass9IssuesRegressionPlayModeTests`.
+- **Verifikation:** 149/149 Headless .NET (0 Warnings) · 12/12 Python WorldGen · 174/174 Unity EditMode (inkl. `MapRealismAuditTests` Pass 8+9) · 116/116 Unity PlayMode/UITK/NGO · Console `0 Errors / 0 Warnings` · `netcode list_worlds == []` · alle 7 Map-Fixes per Screenshot visuell abgenommen.
+
+---
+
 ## 4. Arbeitsablauf für weitere passive Playtest-Funde
 
 Während ein Milestone gebaut wird, können jederzeit neue Screenshots oder Beobachtungen hier ergänzt werden:
