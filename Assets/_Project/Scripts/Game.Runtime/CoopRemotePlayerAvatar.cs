@@ -11,19 +11,49 @@ namespace ZSE.Game.Runtime
     /// </summary>
     public sealed class CoopRemotePlayerAvatar : MonoBehaviour
     {
+        private const float LookAtIkMaxDistanceSq = 24f * 24f;
+        private const float FootIkMaxDistanceSq = 22f * 22f;
+        private const float DeadCorpseFallDuration = 0.72f;
+
         private readonly RaycastHit[] _groundHits = new RaycastHit[4];
+        private readonly RaycastHit[] _ikFootHitsBuffer = new RaycastHit[4];
 
         private int _hashSpeed;
         private int _hashMoveAnimSpeed;
+        private int _hashWeaponStance;
         private int _hashIsAiming;
+        private int _hashFire;
+        private int _hashAttackMelee;
+        private int _hashHit;
+        private int _hashIsDowned;
         private int _hashIsDead;
         private bool _hasAnimSpeedParam;
         private bool _hasAnimMoveSpeedParam;
+        private bool _hasAnimWeaponStanceParam;
         private bool _hasAnimIsAimingParam;
+        private bool _hasAnimFireParam;
+        private bool _hasAnimAttackMeleeParam;
+        private bool _hasAnimHitParam;
+        private bool _hasAnimIsDownedParam;
         private bool _hasAnimIsDeadParam;
+
         private float _smoothedSpeed;
+        private float _currentMoveAnimSpeed = 1f;
         private Vector3 _lastFramePosition;
         private float _aliveGroundOffsetY;
+        private float _downedGroundOffsetY;
+        private float _previousYawDegrees;
+        private float _yawVelocity;
+        private float _smoothedBankDegrees;
+        private float _deadCorpseElapsed;
+        private bool _isAiming;
+        private bool _hasActionSeqSeeded;
+        private byte _lastActionEventSeq;
+        private SurvivorAnimatorIkRelay _ikRelay;
+        private Camera _cachedMainCamera;
+        private Vector3 _smoothedLookAtPos;
+        private float _lookAtWeight;
+        private float _smoothedPelvisOffset;
 
         private ulong _clientId;
         private string _displayName = "Mitspieler";
@@ -62,7 +92,11 @@ namespace ZSE.Game.Runtime
         public byte EquippedWeaponIndex => _weaponIndex;
         public WeaponAttachmentFlags AttachmentFlags => _attachmentFlags;
         public Animator CharacterAnimator => _animator;
+        public bool HasActiveAnimator => _animator != null && _animator.isActiveAndEnabled && _animator.runtimeAnimatorController != null;
         public float SmoothedMoveSpeed => _smoothedSpeed;
+        public float CurrentMoveAnimSpeed => _currentMoveAnimSpeed;
+        public int CurrentWeaponStance => ResolveWeaponStance(_lastHasFirearm);
+        public bool IsAiming => _isAiming;
 
         public bool TryComputeWorldRendererBounds(out Bounds combined)
         {
@@ -138,6 +172,10 @@ namespace ZSE.Game.Runtime
                     _animator.applyRootMotion = false;
                     _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                     CacheAnimatorParameters();
+
+                    _ikRelay = _animator.gameObject.GetComponent<SurvivorAnimatorIkRelay>()
+                        ?? _animator.gameObject.AddComponent<SurvivorAnimatorIkRelay>();
+                    _ikRelay.Bind(this);
                 }
 
                 _appearanceRig = model.GetComponent<SurvivorAppearanceRig>() ?? model.AddComponent<SurvivorAppearanceRig>();
@@ -194,6 +232,41 @@ namespace ZSE.Game.Runtime
             string firearmWeaponId,
             string displayName)
         {
+            ApplyReplicatedState(
+                worldPosition,
+                yawDegrees,
+                hasMelee,
+                hasFirearm,
+                lifeState,
+                bleedoutPct,
+                revivePct,
+                weaponIndex,
+                attachments,
+                meleeWeaponId,
+                firearmWeaponId,
+                isAiming: false,
+                actionEventSeq: 0,
+                actionEventKind: 0,
+                displayName: displayName);
+        }
+
+        public void ApplyReplicatedState(
+            Vector3 worldPosition,
+            float yawDegrees,
+            bool hasMelee,
+            bool hasFirearm,
+            PlayerLifeState lifeState,
+            byte bleedoutPct,
+            byte revivePct,
+            byte weaponIndex,
+            WeaponAttachmentFlags attachments,
+            string meleeWeaponId,
+            string firearmWeaponId,
+            bool isAiming,
+            byte actionEventSeq,
+            byte actionEventKind,
+            string displayName)
+        {
             if (!string.IsNullOrWhiteSpace(displayName))
             {
                 _displayName = displayName.Trim();
@@ -204,10 +277,15 @@ namespace ZSE.Game.Runtime
                 transform.position = worldPosition;
                 transform.rotation = Quaternion.Euler(0f, yawDegrees, 0f);
                 _lastFramePosition = worldPosition;
+                _previousYawDegrees = yawDegrees;
+                _yawVelocity = 0f;
+                _smoothedBankDegrees = 0f;
                 _smoothedSpeed = 0f;
+                _currentMoveAnimSpeed = 1f;
                 _hasPose = true;
             }
 
+            PlayerLifeState prevLifeState = _lifeState;
             _targetPosition = worldPosition;
             _targetYawDegrees = yawDegrees;
             _lifeState = lifeState;
@@ -218,6 +296,16 @@ namespace ZSE.Game.Runtime
             _meleeWeaponId = string.IsNullOrWhiteSpace(meleeWeaponId) ? "melee_crowbar" : meleeWeaponId.Trim();
             _firearmWeaponId = string.IsNullOrWhiteSpace(firearmWeaponId) ? "gun_pistol_9mm" : firearmWeaponId.Trim();
             _isDead = lifeState == PlayerLifeState.Dead;
+            _isAiming = lifeState == PlayerLifeState.Alive && isAiming && _weaponIndex == 1 && hasFirearm;
+
+            if (lifeState == PlayerLifeState.Dead && prevLifeState != PlayerLifeState.Dead)
+            {
+                _deadCorpseElapsed = 0f;
+            }
+            else if (lifeState != PlayerLifeState.Dead)
+            {
+                _deadCorpseElapsed = 0f;
+            }
 
             bool weaponDirty = !_hasAppliedLoadout ||
                                _lastHasMelee != hasMelee ||
@@ -241,11 +329,41 @@ namespace ZSE.Game.Runtime
                 _lastFirearmId = _firearmWeaponId;
                 _lastAttachments = _attachmentFlags;
             }
+            else if (_appearanceRig == null)
+            {
+                _lastHasMelee = hasMelee;
+                _lastHasFirearm = hasFirearm;
+            }
 
             if (_appearanceRig != null && _lastWeaponIndex != _weaponIndex)
             {
                 _appearanceRig.SetHoldFirearmInHand(_weaponIndex == 1 && hasFirearm);
                 _lastWeaponIndex = _weaponIndex;
+            }
+
+            if (!_hasActionSeqSeeded)
+            {
+                _hasActionSeqSeeded = true;
+                _lastActionEventSeq = actionEventSeq;
+            }
+            else if (actionEventSeq != _lastActionEventSeq)
+            {
+                _lastActionEventSeq = actionEventSeq;
+                if (lifeState == PlayerLifeState.Alive && HasActiveAnimator)
+                {
+                    if (actionEventKind == 1 && _hasAnimFireParam)
+                    {
+                        _animator.SetTrigger(_hashFire);
+                    }
+                    else if (actionEventKind == 2 && _hasAnimAttackMeleeParam)
+                    {
+                        _animator.SetTrigger(_hashAttackMelee);
+                    }
+                    else if (actionEventKind == 3 && _hasAnimHitParam)
+                    {
+                        _animator.SetTrigger(_hashHit);
+                    }
+                }
             }
 
             UpdateLifeStatePose();
@@ -265,35 +383,69 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (_lifeState == PlayerLifeState.Downed || _lifeState == PlayerLifeState.Dead)
+            bool hasController = _animator != null && _animator.runtimeAnimatorController != null;
+
+            if (_lifeState == PlayerLifeState.Dead)
             {
-                float groundDelta = ResolveGroundOffsetY(transform.position);
-                float bodyThicknessOffset = _lifeState == PlayerLifeState.Downed ? 0.16f : 0.12f;
-                float pitch = _lifeState == PlayerLifeState.Downed ? 82f : 90f;
-                _visualModelTransform.localPosition = new Vector3(0f, groundDelta + bodyThicknessOffset, 0f);
-                _visualModelTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
-                if (_animator != null && _animator.enabled)
+                if (hasController)
                 {
-                    if (_hasAnimIsDeadParam) _animator.SetBool(_hashIsDead, _lifeState == PlayerLifeState.Dead);
+                    if (!_animator.enabled) _animator.enabled = true;
                     if (_hasAnimSpeedParam) _animator.SetFloat(_hashSpeed, 0f);
-                    _animator.enabled = false;
+                    if (_hasAnimIsAimingParam) _animator.SetBool(_hashIsAiming, false);
+                    if (_hasAnimIsDownedParam) _animator.SetBool(_hashIsDowned, false);
+                    if (_hasAnimIsDeadParam) _animator.SetBool(_hashIsDead, true);
                 }
+                else
+                {
+                    EnemyCorpseGroundingHelper.ApplyDeadCorpseGrounding(
+                        transform,
+                        _visualModelTransform,
+                        null,
+                        Vector3.zero,
+                        DeadCorpseFallDuration,
+                        DeadCorpseFallDuration,
+                        _groundHits);
+                }
+
+                return;
             }
-            else
+
+            if (_lifeState == PlayerLifeState.Downed)
             {
-                _visualModelTransform.localRotation = Quaternion.identity;
-                if (_animator != null && !_animator.enabled)
+                if (hasController)
                 {
-                    _animator.enabled = true;
+                    if (!_animator.enabled) _animator.enabled = true;
+                    if (_hasAnimSpeedParam) _animator.SetFloat(_hashSpeed, 0f);
+                    if (_hasAnimIsAimingParam) _animator.SetBool(_hashIsAiming, false);
+                    if (_hasAnimIsDeadParam) _animator.SetBool(_hashIsDead, false);
+                    if (_hasAnimIsDownedParam) _animator.SetBool(_hashIsDowned, true);
+                    ApplyDownedGroundContact(immediate: true);
+                }
+                else
+                {
+                    float groundDelta = ResolveGroundOffsetY(transform.position);
+                    _visualModelTransform.localPosition = new Vector3(0f, groundDelta + 0.16f, 0f);
+                    _visualModelTransform.localRotation = Quaternion.Euler(82f, 0f, 0f);
                 }
 
-                if (_animator != null && _hasAnimIsDeadParam)
-                {
-                    _animator.SetBool(_hashIsDead, false);
-                }
-
-                ApplyAliveGroundContact(immediate: true);
+                return;
             }
+
+            if (_animator != null && !_animator.enabled)
+            {
+                _animator.enabled = true;
+            }
+
+            if (hasController)
+            {
+                if (_hasAnimIsDeadParam) _animator.SetBool(_hashIsDead, false);
+                if (_hasAnimIsDownedParam) _animator.SetBool(_hashIsDowned, false);
+                if (_hasAnimWeaponStanceParam) _animator.SetInteger(_hashWeaponStance, ResolveWeaponStance(_lastHasFirearm));
+                if (_hasAnimIsAimingParam) _animator.SetBool(_hashIsAiming, _isAiming);
+            }
+
+            _visualModelTransform.localRotation = Quaternion.Euler(0f, 0f, _smoothedBankDegrees);
+            ApplyAliveGroundContact(immediate: true);
         }
 
         private void ApplyAliveGroundContact(bool immediate)
@@ -330,15 +482,136 @@ namespace ZSE.Game.Runtime
             _visualModelTransform.localPosition = new Vector3(0f, _aliveGroundOffsetY, 0f);
         }
 
+        private void ApplyDownedGroundContact(bool immediate)
+        {
+            if (_visualModelTransform == null || _lifeState != PlayerLifeState.Downed)
+            {
+                return;
+            }
+
+            bool hasHit = EnemyCorpseGroundingHelper.SampleGroundSurface(
+                transform.position,
+                transform,
+                _groundHits,
+                out float groundY,
+                out Vector3 groundNormal);
+            if (!hasHit)
+            {
+                groundY = transform.position.y + ResolveGroundOffsetY(transform.position);
+                groundNormal = Vector3.up;
+            }
+
+            Vector3 clampedNormal = Vector3.RotateTowards(Vector3.up, groundNormal, 18f * Mathf.Deg2Rad, 0f);
+            Quaternion worldSlopeDelta = Quaternion.FromToRotation(Vector3.up, clampedNormal);
+            _visualModelTransform.localRotation = Quaternion.Inverse(transform.rotation) * worldSlopeDelta * transform.rotation;
+
+            float desiredOffset = Mathf.Clamp(groundY - transform.position.y, -0.45f, 0.35f);
+            if (_animator != null && _animator.isHuman)
+            {
+                float minContactY = float.MaxValue;
+                Transform lf = _animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                Transform rf = _animator.GetBoneTransform(HumanBodyBones.RightFoot);
+                Transform lk = _animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+                Transform rk = _animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+                if (lf != null) minContactY = Mathf.Min(minContactY, lf.position.y - 0.06f);
+                if (rf != null) minContactY = Mathf.Min(minContactY, rf.position.y - 0.06f);
+                if (lk != null) minContactY = Mathf.Min(minContactY, lk.position.y - 0.07f);
+                if (rk != null) minContactY = Mathf.Min(minContactY, rk.position.y - 0.07f);
+
+                if (minContactY < float.MaxValue)
+                {
+                    float rawMinY = minContactY - _visualModelTransform.localPosition.y;
+                    desiredOffset = Mathf.Clamp(groundY - rawMinY, -0.45f, 0.35f);
+                }
+            }
+            else if (TryComputeWorldRendererBounds(out Bounds wb))
+            {
+                float rawMinY = wb.min.y - _visualModelTransform.localPosition.y;
+                desiredOffset = Mathf.Clamp(groundY - rawMinY, -0.45f, 0.35f);
+            }
+
+            if (immediate)
+            {
+                _downedGroundOffsetY = desiredOffset;
+            }
+            else
+            {
+                float dt = Mathf.Max(0.0001f, Time.deltaTime);
+                _downedGroundOffsetY = Mathf.Lerp(_downedGroundOffsetY, desiredOffset, 1f - Mathf.Exp(-14f * dt));
+            }
+
+            _visualModelTransform.localPosition = new Vector3(0f, _downedGroundOffsetY, 0f);
+        }
+
+        private int ResolveWeaponStance(bool hasFirearm)
+        {
+            if (_weaponIndex != 1 || !hasFirearm)
+            {
+                return 0;
+            }
+
+            if (WeaponVisualCatalog.Shared.TryGetWeapon(_firearmWeaponId, out WeaponVisualEntry entry))
+            {
+                if (entry.GripType == WeaponGripType.TwoHandRifle || entry.GripType == WeaponGripType.TwoHandShotgun)
+                {
+                    return 2;
+                }
+
+                return 1;
+            }
+
+            if (!string.IsNullOrEmpty(_firearmWeaponId) &&
+                (_firearmWeaponId.IndexOf("smg", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 _firearmWeaponId.IndexOf("shotgun", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 _firearmWeaponId.IndexOf("carbine", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 _firearmWeaponId.IndexOf("rifle", StringComparison.OrdinalIgnoreCase) >= 0))
+            {
+                return 2;
+            }
+
+            return 1;
+        }
+
+        private static float ComputeStrideMatchedAnimSpeed(float actualSpeed)
+        {
+            if (actualSpeed < 0.18f)
+            {
+                return 1.0f;
+            }
+
+            if (actualSpeed <= 1.80f)
+            {
+                return Mathf.Clamp(actualSpeed / 1.80f, 0.78f, 1.25f);
+            }
+
+            if (actualSpeed <= 5.20f)
+            {
+                return 1.0f;
+            }
+
+            return Mathf.Clamp(actualSpeed / 5.20f, 1.0f, 1.38f);
+        }
+
         private void CacheAnimatorParameters()
         {
             _hashSpeed = Animator.StringToHash("Speed");
             _hashMoveAnimSpeed = Animator.StringToHash("MoveAnimSpeed");
+            _hashWeaponStance = Animator.StringToHash("WeaponStance");
             _hashIsAiming = Animator.StringToHash("IsAiming");
+            _hashFire = Animator.StringToHash("Fire");
+            _hashAttackMelee = Animator.StringToHash("AttackMelee");
+            _hashHit = Animator.StringToHash("Hit");
+            _hashIsDowned = Animator.StringToHash("IsDowned");
             _hashIsDead = Animator.StringToHash("IsDead");
+
             _hasAnimSpeedParam = false;
             _hasAnimMoveSpeedParam = false;
+            _hasAnimWeaponStanceParam = false;
             _hasAnimIsAimingParam = false;
+            _hasAnimFireParam = false;
+            _hasAnimAttackMeleeParam = false;
+            _hasAnimHitParam = false;
+            _hasAnimIsDownedParam = false;
             _hasAnimIsDeadParam = false;
 
             if (_animator == null || _animator.runtimeAnimatorController == null)
@@ -352,7 +625,12 @@ namespace ZSE.Game.Runtime
                 int hash = parameters[i].nameHash;
                 if (hash == _hashSpeed) _hasAnimSpeedParam = true;
                 else if (hash == _hashMoveAnimSpeed) _hasAnimMoveSpeedParam = true;
+                else if (hash == _hashWeaponStance) _hasAnimWeaponStanceParam = true;
                 else if (hash == _hashIsAiming) _hasAnimIsAimingParam = true;
+                else if (hash == _hashFire) _hasAnimFireParam = true;
+                else if (hash == _hashAttackMelee) _hasAnimAttackMeleeParam = true;
+                else if (hash == _hashHit) _hasAnimHitParam = true;
+                else if (hash == _hashIsDowned) _hasAnimIsDownedParam = true;
                 else if (hash == _hashIsDead) _hasAnimIsDeadParam = true;
             }
         }
@@ -404,7 +682,9 @@ namespace ZSE.Game.Runtime
             }
 
             transform.position = nextPos;
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, _targetYawDegrees, 0f), blend);
+            float currentYaw = transform.eulerAngles.y;
+            float nextYaw = Mathf.SmoothDampAngle(currentYaw, _targetYawDegrees, ref _yawVelocity, 0.08f, 720f, dt);
+            transform.rotation = Quaternion.Euler(0f, nextYaw, 0f);
             _lastFramePosition = nextPos;
 
             float smoothAlpha = 1f - Mathf.Exp(-12f * dt);
@@ -414,14 +694,34 @@ namespace ZSE.Game.Runtime
                 _smoothedSpeed = 0f;
             }
 
+            float targetBank = 0f;
+            if (_lifeState == PlayerLifeState.Alive && _smoothedSpeed > 0.35f)
+            {
+                float yawRate = Mathf.DeltaAngle(_previousYawDegrees, nextYaw) / dt;
+                targetBank = Mathf.Clamp(-yawRate * 0.025f, -5.0f, 5.0f);
+            }
+            _previousYawDegrees = nextYaw;
+            _smoothedBankDegrees = Mathf.Lerp(_smoothedBankDegrees, targetBank, 1f - Mathf.Exp(-10f * dt));
+
             if (_lifeState == PlayerLifeState.Downed || _lifeState == PlayerLifeState.Dead)
             {
+                if (_lifeState == PlayerLifeState.Dead)
+                {
+                    _deadCorpseElapsed += dt;
+                }
+
                 UpdateLifeStatePose();
             }
             else if (_lifeState == PlayerLifeState.Alive)
             {
-                // BUG-056: Drive AC_Survivor_Coop humanoid locomotion & combat parameters
-                if (_animator != null && _animator.isActiveAndEnabled && _animator.runtimeAnimatorController != null)
+                _currentMoveAnimSpeed = ComputeStrideMatchedAnimSpeed(_smoothedSpeed);
+
+                if (_visualModelTransform != null)
+                {
+                    _visualModelTransform.localRotation = Quaternion.Euler(0f, 0f, _smoothedBankDegrees);
+                }
+
+                if (HasActiveAnimator)
                 {
                     if (_hasAnimSpeedParam)
                     {
@@ -430,16 +730,22 @@ namespace ZSE.Game.Runtime
 
                     if (_hasAnimMoveSpeedParam)
                     {
-                        float moveAnimSpeed = _smoothedSpeed > 4.8f
-                            ? Mathf.Clamp(_smoothedSpeed / 6.8f, 0.85f, 1.35f)
-                            : (_smoothedSpeed > 0.25f ? Mathf.Clamp(_smoothedSpeed / 4.2f, 0.75f, 1.40f) : 1.0f);
-                        _animator.SetFloat(_hashMoveAnimSpeed, moveAnimSpeed);
+                        _animator.SetFloat(_hashMoveAnimSpeed, _currentMoveAnimSpeed);
+                    }
+
+                    if (_hasAnimWeaponStanceParam)
+                    {
+                        _animator.SetInteger(_hashWeaponStance, ResolveWeaponStance(_lastHasFirearm));
                     }
 
                     if (_hasAnimIsAimingParam)
                     {
-                        bool aimingAtRest = _weaponIndex == 1 && _smoothedSpeed < 0.22f;
-                        _animator.SetBool(_hashIsAiming, aimingAtRest);
+                        _animator.SetBool(_hashIsAiming, _isAiming);
+                    }
+
+                    if (_hasAnimIsDownedParam)
+                    {
+                        _animator.SetBool(_hashIsDowned, false);
                     }
 
                     if (_hasAnimIsDeadParam)
@@ -452,13 +758,192 @@ namespace ZSE.Game.Runtime
 
         private void LateUpdate()
         {
-            if (!_hasPose || _lifeState != PlayerLifeState.Alive)
+            if (!_hasPose || _visualModelTransform == null || _lifeState == PlayerLifeState.Extracted)
             {
+                return;
+            }
+
+            if (_lifeState == PlayerLifeState.Dead)
+            {
+                float settleElapsed = HasActiveAnimator ? Mathf.Max(0f, _deadCorpseElapsed - 0.55f) : DeadCorpseFallDuration;
+                EnemyCorpseGroundingHelper.ApplyDeadCorpseGrounding(
+                    transform,
+                    _visualModelTransform,
+                    HasActiveAnimator ? _animator : null,
+                    Vector3.zero,
+                    settleElapsed,
+                    DeadCorpseFallDuration,
+                    _groundHits);
+                return;
+            }
+
+            if (_lifeState == PlayerLifeState.Downed)
+            {
+                if (HasActiveAnimator)
+                {
+                    ApplyDownedGroundContact(immediate: false);
+                }
                 return;
             }
 
             // Apply ground contact AFTER Animator evaluates bones so boot soles sit strictly flush on terrain!
             ApplyAliveGroundContact(immediate: false);
+        }
+
+        /// <summary>
+        /// Zero-GC distance-gated Humanoid Look-At IK (&lt; 24m) and slope Foot-IK (&lt; 22m),
+        /// invoked via <see cref="SurvivorAnimatorIkRelay"/> on Base Layer (<c>layerIndex == 0</c>).
+        /// Cleanly disabled when Downed or Dead.
+        /// </summary>
+        public void HandleAnimatorIK(int layerIndex)
+        {
+            if (layerIndex != 0 || !HasActiveAnimator || _animator.avatar == null || !_animator.avatar.isValid || !_animator.avatar.isHuman)
+            {
+                return;
+            }
+
+            if (_lifeState != PlayerLifeState.Alive)
+            {
+                _lookAtWeight = 0f;
+                _smoothedPelvisOffset = 0f;
+                _animator.SetLookAtWeight(0f);
+                _animator.SetIKPositionWeight(AvatarIKGoal.LeftFoot, 0f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.LeftFoot, 0f);
+                _animator.SetIKPositionWeight(AvatarIKGoal.RightFoot, 0f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.RightFoot, 0f);
+                return;
+            }
+
+            if (_cachedMainCamera == null || !_cachedMainCamera.isActiveAndEnabled)
+            {
+                _cachedMainCamera = Camera.main;
+            }
+
+            float distSq = _cachedMainCamera != null
+                ? (_cachedMainCamera.transform.position - transform.position).sqrMagnitude
+                : 0f;
+            float dt = Time.deltaTime;
+
+            // 1. Subtle gaze Look-At IK (< 24m)
+            float targetLookW = distSq <= LookAtIkMaxDistanceSq ? (_isAiming ? 0.72f : 0.45f) : 0f;
+            _lookAtWeight = Mathf.MoveTowards(_lookAtWeight, targetLookW, dt * 5f);
+            if (_lookAtWeight > 0.005f)
+            {
+                Vector3 desiredLookPos = transform.position + (Vector3.up * 1.58f) + (transform.forward * 6.0f);
+                _smoothedLookAtPos = _smoothedLookAtPos.sqrMagnitude < 0.01f
+                    ? desiredLookPos
+                    : Vector3.Lerp(_smoothedLookAtPos, desiredLookPos, 1f - Mathf.Exp(-10f * dt));
+                _animator.SetLookAtWeight(_lookAtWeight, 0.20f, 0.70f, 0.45f, 0.55f);
+                _animator.SetLookAtPosition(_smoothedLookAtPos);
+            }
+            else
+            {
+                _animator.SetLookAtWeight(0f);
+            }
+
+            // 2. Slope/Stair Foot-IK (< 22m, 0-GC RaycastNonAlloc)
+            if (distSq > FootIkMaxDistanceSq)
+            {
+                _animator.SetIKPositionWeight(AvatarIKGoal.LeftFoot, 0f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.LeftFoot, 0f);
+                _animator.SetIKPositionWeight(AvatarIKGoal.RightFoot, 0f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.RightFoot, 0f);
+                return;
+            }
+
+            float rootY = transform.position.y;
+            float leftDelta = ApplyFootSlopeIk(AvatarIKGoal.LeftFoot, rootY, out bool leftHit);
+            float rightDelta = ApplyFootSlopeIk(AvatarIKGoal.RightFoot, rootY, out bool rightHit);
+
+            float targetPelvisOffset = 0f;
+            if (leftHit && rightHit)
+            {
+                targetPelvisOffset = Mathf.Clamp(Mathf.Min(leftDelta, rightDelta), -0.18f, 0.04f);
+            }
+            else if (leftHit)
+            {
+                targetPelvisOffset = Mathf.Clamp(leftDelta, -0.16f, 0.03f);
+            }
+            else if (rightHit)
+            {
+                targetPelvisOffset = Mathf.Clamp(rightDelta, -0.16f, 0.03f);
+            }
+
+            _smoothedPelvisOffset = Mathf.Lerp(_smoothedPelvisOffset, targetPelvisOffset, 1f - Mathf.Exp(-12f * dt));
+            if (Mathf.Abs(_smoothedPelvisOffset) > 0.002f)
+            {
+                Vector3 bodyPos = _animator.bodyPosition;
+                bodyPos.y += _smoothedPelvisOffset;
+                _animator.bodyPosition = bodyPos;
+            }
+        }
+
+        private float ApplyFootSlopeIk(AvatarIKGoal goal, float rootY, out bool hitGround)
+        {
+            hitGround = false;
+            Vector3 footPos = _animator.GetIKPosition(goal);
+            Quaternion footRot = _animator.GetIKRotation(goal);
+
+            float footHeightAboveRoot = footPos.y - rootY;
+            float stanceWeight = Mathf.Clamp01(1f - ((footHeightAboveRoot - 0.06f) / 0.22f));
+            if (stanceWeight <= 0.02f)
+            {
+                _animator.SetIKPositionWeight(goal, 0f);
+                _animator.SetIKRotationWeight(goal, 0f);
+                return 0f;
+            }
+
+            Vector3 rayOrigin = footPos + (Vector3.up * 0.55f);
+            int hitCount = Physics.RaycastNonAlloc(
+                rayOrigin,
+                Vector3.down,
+                _ikFootHitsBuffer,
+                1.15f,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+
+            float bestDist = float.MaxValue;
+            int bestIdx = -1;
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider c = _ikFootHitsBuffer[i].collider;
+                if (c == null ||
+                    c.transform == transform ||
+                    c.transform.IsChildOf(transform) ||
+                    c is CharacterController)
+                {
+                    continue;
+                }
+
+                if (_ikFootHitsBuffer[i].distance < bestDist)
+                {
+                    bestDist = _ikFootHitsBuffer[i].distance;
+                    bestIdx = i;
+                }
+            }
+
+            if (bestIdx < 0)
+            {
+                _animator.SetIKPositionWeight(goal, 0f);
+                _animator.SetIKRotationWeight(goal, 0f);
+                return 0f;
+            }
+
+            hitGround = true;
+            RaycastHit hit = _ikFootHitsBuffer[bestIdx];
+            const float footSoleOffset = 0.075f;
+            Vector3 targetPos = hit.point + (hit.normal * footSoleOffset);
+            targetPos.x = footPos.x;
+            targetPos.z = footPos.z;
+            Quaternion slopeAlign = Quaternion.FromToRotation(Vector3.up, hit.normal);
+            Quaternion targetRot = slopeAlign * footRot;
+
+            _animator.SetIKPositionWeight(goal, stanceWeight * 0.85f);
+            _animator.SetIKRotationWeight(goal, stanceWeight * 0.70f);
+            _animator.SetIKPosition(goal, targetPos);
+            _animator.SetIKRotation(goal, targetRot);
+
+            return hit.point.y - rootY;
         }
     }
 }

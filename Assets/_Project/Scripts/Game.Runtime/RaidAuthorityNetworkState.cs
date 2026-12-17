@@ -26,6 +26,9 @@ namespace ZSE.Game.Runtime
         public ushort AttachmentFlags;
         public string MeleeWeaponId;
         public string FirearmWeaponId;
+        public bool IsAiming;
+        public byte ActionEventSeq;
+        public byte ActionEventKind; // 0 = None, 1 = Fire, 2 = Melee, 3 = Hit
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -53,6 +56,9 @@ namespace ZSE.Game.Runtime
             string firearmId = FirearmWeaponId ?? string.Empty;
             serializer.SerializeValue(ref firearmId);
             FirearmWeaponId = firearmId;
+            serializer.SerializeValue(ref IsAiming);
+            serializer.SerializeValue(ref ActionEventSeq);
+            serializer.SerializeValue(ref ActionEventKind);
         }
 
         public bool Equals(CoopPlayerPoseNetData other)
@@ -74,7 +80,10 @@ namespace ZSE.Game.Runtime
                    WeaponIndex == other.WeaponIndex &&
                    AttachmentFlags == other.AttachmentFlags &&
                    string.Equals(MeleeWeaponId ?? string.Empty, other.MeleeWeaponId ?? string.Empty, StringComparison.Ordinal) &&
-                   string.Equals(FirearmWeaponId ?? string.Empty, other.FirearmWeaponId ?? string.Empty, StringComparison.Ordinal);
+                   string.Equals(FirearmWeaponId ?? string.Empty, other.FirearmWeaponId ?? string.Empty, StringComparison.Ordinal) &&
+                   IsAiming == other.IsAiming &&
+                   ActionEventSeq == other.ActionEventSeq &&
+                   ActionEventKind == other.ActionEventKind;
         }
     }
 
@@ -524,6 +533,16 @@ namespace ZSE.Game.Runtime
         private bool _lastSentClientFirearm;
         private byte _lastSentWeaponIndex;
         private ushort _lastSentAttachments;
+        private bool _lastSentIsAiming;
+        private byte _lastSentActionSeq;
+        private byte _lastHostCombatActionSeq;
+        private byte _hostOverlayEventSeq;
+        private byte _hostOverlayEventKind;
+        private int _lastHostPoseHp = -1;
+        private readonly Dictionary<ulong, int> _lastClientPoseHpById = new Dictionary<ulong, int>(4);
+        private readonly Dictionary<ulong, byte> _serverClientLastActionSeq = new Dictionary<ulong, byte>(4);
+        private readonly Dictionary<ulong, byte> _serverClientEffectiveEventSeq = new Dictionary<ulong, byte>(4);
+        private readonly Dictionary<ulong, byte> _serverClientEffectiveEventKind = new Dictionary<ulong, byte>(4);
         private int _entitySnapshotRevision;
         private int _lastAppliedEntityRevision = -1;
         private Transform _remoteAvatarsRoot;
@@ -788,6 +807,16 @@ namespace ZSE.Game.Runtime
             _hasSentClientPose = false;
             _hasJoinedRaidParticipant = false;
             _clientHasAppliedSquadSpawn = false;
+            _lastSentIsAiming = false;
+            _lastSentActionSeq = 0;
+            _lastHostCombatActionSeq = 0;
+            _hostOverlayEventSeq = 0;
+            _hostOverlayEventKind = 0;
+            _lastHostPoseHp = -1;
+            _lastClientPoseHpById.Clear();
+            _serverClientLastActionSeq.Clear();
+            _serverClientEffectiveEventSeq.Clear();
+            _serverClientEffectiveEventKind.Clear();
             ClearRemoteAvatars();
             ClearClientReplicatedDrops();
             ClearClientDynamicZombies();
@@ -829,6 +858,11 @@ namespace ZSE.Game.Runtime
 
         public bool RemoveRemoteSquadPoseAsHost(ulong clientId)
         {
+            _lastClientPoseHpById.Remove(clientId);
+            _serverClientLastActionSeq.Remove(clientId);
+            _serverClientEffectiveEventSeq.Remove(clientId);
+            _serverClientEffectiveEventKind.Remove(clientId);
+
             if (!_serverClientPoses.Remove(clientId))
             {
                 return false;
@@ -1225,6 +1259,54 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone, Delivery = RpcDelivery.Unreliable)]
+        public void SubmitClientCombatPoseServerRpc(
+            Vector3 worldPosition,
+            float yawDegrees,
+            bool hasMelee,
+            bool hasFirearm,
+            byte weaponIndex,
+            ushort attachmentFlags,
+            string meleeWeaponId,
+            string firearmWeaponId,
+            bool isAiming,
+            byte actionEventSeq,
+            byte actionEventKind,
+            string displayName,
+            RpcParams rpcParams = default)
+        {
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (NetworkManager != null && senderId == NetworkManager.LocalClientId)
+            {
+                return;
+            }
+
+            if (ApplyValidatedClientPoseOnServer(senderId, worldPosition, yawDegrees, hasMelee, hasFirearm, displayName) &&
+                _serverClientPoses.TryGetValue(senderId, out CoopPlayerPoseNetData pose))
+            {
+                pose.WeaponIndex = weaponIndex;
+                pose.AttachmentFlags = attachmentFlags;
+                pose.MeleeWeaponId = meleeWeaponId ?? string.Empty;
+                pose.FirearmWeaponId = firearmWeaponId ?? string.Empty;
+                pose.IsAiming = isAiming;
+                pose.ActionEventSeq = actionEventSeq;
+                pose.ActionEventKind = actionEventKind;
+                _serverClientPoses[senderId] = pose;
+
+                if (_coordinator != null && _coordinator.ParticipantSystem != null &&
+                    _coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState) &&
+                    pState.CanMoveAndAct)
+                {
+                    _coordinator.ParticipantSystem.UpdateWeaponState(
+                        senderId,
+                        weaponIndex,
+                        meleeWeaponId,
+                        firearmWeaponId,
+                        (WeaponAttachmentFlags)attachmentFlags);
+                }
+            }
+        }
+
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RequestClientJoinRaidParticipantServerRpc(
             string displayName,
@@ -1566,6 +1648,9 @@ namespace ZSE.Game.Runtime
             ushort attachments = 0;
             string meleeId = "melee_crowbar";
             string firearmId = "gun_pistol_9mm";
+            bool isAiming = false;
+            byte actionEventSeq = 0;
+            byte actionEventKind = 0;
 
             CoopRaidParticipantSystem pSys = _coordinator != null ? _coordinator.ParticipantSystem : null;
             if (pSys != null && pSys.TryGetParticipant(senderId, out CoopRaidParticipantState pState))
@@ -1591,19 +1676,26 @@ namespace ZSE.Game.Runtime
                 meleeId = pState.ActiveMeleeWeaponId;
                 firearmId = pState.ActiveFirearmWeaponId;
             }
-            else if (_serverClientPoses.TryGetValue(senderId, out CoopPlayerPoseNetData existing) && existing.Occupied)
+            if (_serverClientPoses.TryGetValue(senderId, out CoopPlayerPoseNetData existing) && existing.Occupied)
             {
-                hp = existing.Hp;
-                maxHp = existing.MaxHp > 0 ? existing.MaxHp : 100;
-                isDead = existing.IsDead;
-                isInfected = existing.IsInfected;
-                lifeStateByte = existing.LifeState;
-                bleedPct = existing.BleedoutPct;
-                revivePct = existing.RevivePct;
-                weaponIdx = existing.WeaponIndex;
-                attachments = existing.AttachmentFlags;
-                meleeId = existing.MeleeWeaponId ?? meleeId;
-                firearmId = existing.FirearmWeaponId ?? firearmId;
+                if (pSys == null || !pSys.TryGetParticipant(senderId, out _))
+                {
+                    hp = existing.Hp;
+                    maxHp = existing.MaxHp > 0 ? existing.MaxHp : 100;
+                    isDead = existing.IsDead;
+                    isInfected = existing.IsInfected;
+                    lifeStateByte = existing.LifeState;
+                    bleedPct = existing.BleedoutPct;
+                    revivePct = existing.RevivePct;
+                    weaponIdx = existing.WeaponIndex;
+                    attachments = existing.AttachmentFlags;
+                    meleeId = existing.MeleeWeaponId ?? meleeId;
+                    firearmId = existing.FirearmWeaponId ?? firearmId;
+                }
+
+                isAiming = existing.IsAiming;
+                actionEventSeq = existing.ActionEventSeq;
+                actionEventKind = existing.ActionEventKind;
             }
 
             _serverClientPoses[senderId] = new CoopPlayerPoseNetData
@@ -1625,7 +1717,10 @@ namespace ZSE.Game.Runtime
                 WeaponIndex = weaponIdx,
                 AttachmentFlags = attachments,
                 MeleeWeaponId = meleeId,
-                FirearmWeaponId = firearmId
+                FirearmWeaponId = firearmId,
+                IsAiming = isAiming,
+                ActionEventSeq = actionEventSeq,
+                ActionEventKind = actionEventKind
             };
             return true;
         }
@@ -1825,12 +1920,29 @@ namespace ZSE.Game.Runtime
                 ? ZseGameApp.Instance.ActiveProfile.DisplayName
                 : "Host";
 
-            PlayerCombatState combatState = _coordinator != null && _coordinator.CombatBridge != null
-                ? _coordinator.CombatBridge.CombatState
-                : null;
+            PlayerCombatBridge combatBridge = _coordinator != null ? _coordinator.CombatBridge : null;
+            PlayerCombatState combatState = combatBridge != null ? combatBridge.CombatState : null;
             CoopRaidParticipantSystem pSys = _coordinator != null ? _coordinator.ParticipantSystem : null;
             CoopRaidConfig coopCfg = _coordinator != null ? _coordinator.CoopRaidConfig : null;
             CoopRaidParticipantState hostParticipant = pSys != null ? pSys.GetParticipant(hostId) : null;
+
+            int hostHp = hostParticipant != null ? Mathf.RoundToInt(hostParticipant.Health) : PlayerHp.Value;
+            PlayerLifeState hostLife = hostParticipant != null
+                ? hostParticipant.LifeState
+                : (PlayerHp.Value <= 0 ? PlayerLifeState.Dead : PlayerLifeState.Alive);
+
+            if (combatBridge != null && combatBridge.CurrentActionEventSeq != _lastHostCombatActionSeq)
+            {
+                _lastHostCombatActionSeq = combatBridge.CurrentActionEventSeq;
+                _hostOverlayEventKind = combatBridge.CurrentActionEventKind;
+                unchecked { _hostOverlayEventSeq++; }
+            }
+            else if (_lastHostPoseHp > 0 && hostHp < _lastHostPoseHp && hostLife == PlayerLifeState.Alive)
+            {
+                _hostOverlayEventKind = 3;
+                unchecked { _hostOverlayEventSeq++; }
+            }
+            _lastHostPoseHp = hostHp;
 
             var hostPose = new CoopPlayerPoseNetData
             {
@@ -1839,19 +1951,22 @@ namespace ZSE.Game.Runtime
                 DisplayName = hostParticipant != null ? hostParticipant.DisplayName : hostName,
                 Position = hostPos,
                 YawDegrees = hostYaw,
-                Hp = hostParticipant != null ? Mathf.RoundToInt(hostParticipant.Health) : PlayerHp.Value,
+                Hp = hostHp,
                 MaxHp = hostParticipant != null ? Mathf.Max(1, Mathf.RoundToInt(hostParticipant.MaxHealth)) : Mathf.Max(1, PlayerEffectiveMaxHp.Value),
-                IsDead = hostParticipant != null ? hostParticipant.LifeState == PlayerLifeState.Dead : PlayerHp.Value <= 0,
+                IsDead = hostLife == PlayerLifeState.Dead,
                 IsInfected = PlayerInfected.Value,
                 HasMelee = hasMelee,
                 HasFirearm = hasFirearm,
-                LifeState = hostParticipant != null ? (byte)hostParticipant.LifeState : (byte)(PlayerHp.Value <= 0 ? PlayerLifeState.Dead : PlayerLifeState.Alive),
+                LifeState = (byte)hostLife,
                 BleedoutPct = EncodeBleedoutByte(hostParticipant, coopCfg),
                 RevivePct = hostParticipant != null ? EncodeNormalizedByte(hostParticipant.ReviveProgress01) : (byte)0,
                 WeaponIndex = combatState != null && combatState.ActiveSlot == ActiveWeaponSlot.Firearm ? (byte)1 : (byte)0,
                 AttachmentFlags = combatState != null ? (ushort)combatState.ActiveFirearmAttachments : (ushort)0,
                 MeleeWeaponId = combatState != null ? combatState.ActiveMeleeWeaponId : "melee_crowbar",
-                FirearmWeaponId = combatState != null ? combatState.ActiveFirearmWeaponId : "gun_pistol_9mm"
+                FirearmWeaponId = combatState != null ? combatState.ActiveFirearmWeaponId : "gun_pistol_9mm",
+                IsAiming = combatBridge != null && combatBridge.IsAimingDownSights && hostLife == PlayerLifeState.Alive,
+                ActionEventSeq = _hostOverlayEventSeq,
+                ActionEventKind = _hostOverlayEventKind
             };
             WritePoseIfChanged(SquadPose0, hostPose);
 
@@ -1870,6 +1985,33 @@ namespace ZSE.Game.Runtime
                     CoopPlayerPoseNetData existingPose = default;
                     _serverClientPoses.TryGetValue(p.ClientId, out existingPose);
 
+                    int clientHp = Mathf.RoundToInt(p.Health);
+                    _serverClientEffectiveEventSeq.TryGetValue(p.ClientId, out byte effSeq);
+                    _serverClientEffectiveEventKind.TryGetValue(p.ClientId, out byte effKind);
+
+                    if (existingPose.Occupied)
+                    {
+                        _serverClientLastActionSeq.TryGetValue(p.ClientId, out byte lastCliSeq);
+                        if (existingPose.ActionEventSeq != lastCliSeq)
+                        {
+                            _serverClientLastActionSeq[p.ClientId] = existingPose.ActionEventSeq;
+                            effKind = existingPose.ActionEventKind;
+                            unchecked { effSeq++; }
+                            _serverClientEffectiveEventSeq[p.ClientId] = effSeq;
+                            _serverClientEffectiveEventKind[p.ClientId] = effKind;
+                        }
+                    }
+
+                    if (_lastClientPoseHpById.TryGetValue(p.ClientId, out int prevCliHp) &&
+                        prevCliHp > 0 && clientHp < prevCliHp && p.LifeState == PlayerLifeState.Alive)
+                    {
+                        effKind = 3;
+                        unchecked { effSeq++; }
+                        _serverClientEffectiveEventSeq[p.ClientId] = effSeq;
+                        _serverClientEffectiveEventKind[p.ClientId] = effKind;
+                    }
+                    _lastClientPoseHpById[p.ClientId] = clientHp;
+
                     CoopPlayerPoseNetData slotPose = new CoopPlayerPoseNetData
                     {
                         Occupied = true,
@@ -1877,7 +2019,7 @@ namespace ZSE.Game.Runtime
                         DisplayName = p.DisplayName,
                         Position = existingPose.Occupied ? existingPose.Position : new Vector3(p.PosX, p.PosY, p.PosZ),
                         YawDegrees = existingPose.Occupied ? existingPose.YawDegrees : 0f,
-                        Hp = Mathf.RoundToInt(p.Health),
+                        Hp = clientHp,
                         MaxHp = Mathf.Max(1, Mathf.RoundToInt(p.MaxHealth)),
                         IsDead = p.LifeState == PlayerLifeState.Dead,
                         IsInfected = p.Infection != null && p.Infection.IsInfected,
@@ -1889,7 +2031,10 @@ namespace ZSE.Game.Runtime
                         WeaponIndex = p.EquippedWeaponIndex,
                         AttachmentFlags = (ushort)p.ActiveAttachments,
                         MeleeWeaponId = p.ActiveMeleeWeaponId,
-                        FirearmWeaponId = p.ActiveFirearmWeaponId
+                        FirearmWeaponId = p.ActiveFirearmWeaponId,
+                        IsAiming = existingPose.Occupied && existingPose.IsAiming && p.LifeState == PlayerLifeState.Alive,
+                        ActionEventSeq = effSeq,
+                        ActionEventKind = effKind
                     };
 
                     if (idx == 0) p1 = slotPose;
@@ -2047,11 +2192,15 @@ namespace ZSE.Game.Runtime
             LoadoutSelection loadout = app != null ? app.SelectedLoadout : default;
             bool hasMelee = app == null || loadout.TakeMelee;
             bool hasFirearm = app == null || loadout.TakeFirearm;
-            PlayerCombatState combatState = _coordinator != null && _coordinator.CombatBridge != null ? _coordinator.CombatBridge.CombatState : null;
+            PlayerCombatBridge combatBridge = _coordinator != null ? _coordinator.CombatBridge : null;
+            PlayerCombatState combatState = combatBridge != null ? combatBridge.CombatState : null;
             string meleeId = combatState != null ? combatState.ActiveMeleeWeaponId : (loadout.MeleeWeaponId ?? "melee_crowbar");
             string firearmId = combatState != null ? combatState.ActiveFirearmWeaponId : (loadout.FirearmWeaponId ?? "gun_pistol_9mm");
             byte weaponIdx = combatState != null ? (combatState.ActiveSlot == ActiveWeaponSlot.Firearm ? (byte)1 : (byte)0) : (hasFirearm ? (byte)1 : (byte)0);
             ushort attachments = combatState != null ? (ushort)combatState.ActiveFirearmAttachments : (ushort)loadout.FirearmAttachments;
+            bool isAiming = combatBridge != null && combatBridge.IsAimingDownSights;
+            byte actionEventSeq = combatBridge != null ? combatBridge.CurrentActionEventSeq : (byte)0;
+            byte actionEventKind = combatBridge != null ? combatBridge.CurrentActionEventKind : (byte)0;
 
             if (_hasSentClientPose &&
                 (pos - _lastSentClientPos).sqrMagnitude < 0.0025f &&
@@ -2059,7 +2208,9 @@ namespace ZSE.Game.Runtime
                 hasMelee == _lastSentClientMelee &&
                 hasFirearm == _lastSentClientFirearm &&
                 weaponIdx == _lastSentWeaponIndex &&
-                attachments == _lastSentAttachments)
+                attachments == _lastSentAttachments &&
+                isAiming == _lastSentIsAiming &&
+                actionEventSeq == _lastSentActionSeq)
             {
                 return;
             }
@@ -2073,8 +2224,10 @@ namespace ZSE.Game.Runtime
             _lastSentClientFirearm = hasFirearm;
             _lastSentWeaponIndex = weaponIdx;
             _lastSentAttachments = attachments;
+            _lastSentIsAiming = isAiming;
+            _lastSentActionSeq = actionEventSeq;
 
-            SubmitClientEquippedPoseServerRpc(
+            SubmitClientCombatPoseServerRpc(
                 pos,
                 yaw,
                 hasMelee,
@@ -2083,6 +2236,9 @@ namespace ZSE.Game.Runtime
                 attachments,
                 meleeId,
                 firearmId,
+                isAiming,
+                actionEventSeq,
+                actionEventKind,
                 name);
         }
 
@@ -2438,6 +2594,9 @@ namespace ZSE.Game.Runtime
                     (WeaponAttachmentFlags)pose.AttachmentFlags,
                     pose.MeleeWeaponId,
                     pose.FirearmWeaponId,
+                    pose.IsAiming,
+                    pose.ActionEventSeq,
+                    pose.ActionEventKind,
                     pose.DisplayName);
             }
 

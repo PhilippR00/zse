@@ -186,18 +186,6 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -7021621676920689625, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
-      propertyPath: m_UpdateWhenOffscreen
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -6161403949991764176, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0.16324653
-      objectReference: {fileID: 0}
-    - target: {fileID: -6161403949991764176, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0.04881309
-      objectReference: {fileID: 0}
     - target: {fileID: -5004568197308865742, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
@@ -205,6 +193,14 @@ PrefabInstance:
     - target: {fileID: -3887950523315046628, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -3651241616807327699, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.014325623
+      objectReference: {fileID: 0}
+    - target: {fileID: -3651241616807327699, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0.0150783695
       objectReference: {fileID: 0}
     - target: {fileID: -146971036919862358, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
       propertyPath: m_UpdateWhenOffscreen
@@ -218,6 +214,14 @@ PrefabInstance:
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 5603063254908024957, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.014325623
+      objectReference: {fileID: 0}
+    - target: {fileID: 5603063254908024957, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.0150783695
+      objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
       propertyPath: m_Controller
       value: 
@@ -229,6 +233,10 @@ PrefabInstance:
     - target: {fileID: 6168380856047900035, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6168380856047900035, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
+      propertyPath: 'm_BlendShapeWeights.Array.data[0]'
+      value: 100
       objectReference: {fileID: 0}
     - target: {fileID: 7377960323680073565, guid: dddf7ca83f551e840b92b9ed2094b8c9, type: 3}
       propertyPath: m_UpdateWhenOffscreen
@@ -335,6 +343,10 @@ PrefabInstance:
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 6701158167056281786, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
+      propertyPath: 'm_BlendShapeWeights.Array.data[0]'
+      value: 100
+      objectReference: {fileID: 0}
     - target: {fileID: 6977642135477516627, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
@@ -343,7 +355,7 @@ PrefabInstance:
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: 7898083585857123336, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
+    - target: {fileID: 9087971231156098372, guid: 4e0939e1d6d73df4f8ed4dab2f40e8d2, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}

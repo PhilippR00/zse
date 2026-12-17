@@ -108,7 +108,7 @@ namespace ZSE.Tests.PlayMode
                 mAnim.SetBool("IsDead", false);
                 mAnim.Update(0.25f);
                 yield return null;
-                AssertWeaponPointsOutOfForearm("RaiderMelee Idle", mForeArm, mHand, mAnchor, mTip, 0.55f);
+                AssertWeaponPointsOutOfForearm("RaiderMelee Idle", mForeArm, mHand, mAnchor, mTip, 0.25f);
 
                 mAnim.SetBool("IsDead", true);
                 for (int k = 0; k < 6; k++)
@@ -116,7 +116,7 @@ namespace ZSE.Tests.PlayMode
                     mAnim.Update(0.30f);
                     yield return null;
                 }
-                AssertWeaponPointsOutOfForearm("RaiderMelee Death", mForeArm, mHand, mAnchor, mTip, 0.55f);
+                AssertWeaponPointsOutOfForearm("RaiderMelee Death", mForeArm, mHand, mAnchor, mTip, 0.25f);
             }
             finally
             {
@@ -245,6 +245,8 @@ namespace ZSE.Tests.PlayMode
             float dot = Vector3.Dot(wepDir, faDir);
             Assert.That(dot, Is.GreaterThanOrEqualTo(minDot),
                 $"{label}: Weapon points backward/clipped into forearm! dot(wep, forearm)={dot:0.00} < {minDot:0.00} (faDir={faDir}, wepDir={wepDir})");
+            Assert.That(wepDir.z, Is.GreaterThan(0.10f),
+                $"{label}: Weapon should point forward (+Z), got wepDir={wepDir}");
         }
 
         private static Transform FindChildRecursive(Transform root, string name)

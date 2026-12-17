@@ -48,11 +48,16 @@ namespace ZSE.Game.Runtime
         private bool _lootDroppedThisRaid;
         private readonly CombatTracerPresenter _tracerPresenter = new CombatTracerPresenter("RaiderTracerLine");
         private int _hashSpeed;
+        private int _hashMoveAnimSpeed;
         private int _hashIsAiming;
         private int _hashFire;
         private int _hashAttackMelee;
         private int _hashHit;
         private int _hashIsDead;
+        private float _smoothedSpeed;
+        private float _currentMoveAnimSpeed = 1f;
+        private float _previousYawDegrees;
+        private float _smoothedBankDegrees;
         private byte _animEventSeq;
         private byte _lastAnimEventKind;
         private byte _lastAppliedClientEventSeq;
@@ -86,6 +91,7 @@ namespace ZSE.Game.Runtime
         public byte CurrentAnimEventSeq => _animEventSeq;
         public byte LastAnimEventKind => _lastAnimEventKind;
         public float CurrentMoveSpeed => _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
+        public float CurrentMoveAnimSpeed => _currentMoveAnimSpeed;
         public bool IsAimingOrEngaging => _state != null && (_state.State == RaiderAiState.HoldDistance || _state.State == RaiderAiState.Engage);
 
         public bool IsAuthority
@@ -122,6 +128,7 @@ namespace ZSE.Game.Runtime
             }
 
             _hashSpeed = Animator.StringToHash("Speed");
+            _hashMoveAnimSpeed = Animator.StringToHash("MoveAnimSpeed");
             _hashIsAiming = Animator.StringToHash("IsAiming");
             _hashFire = Animator.StringToHash("Fire");
             _hashAttackMelee = Animator.StringToHash("AttackMelee");
@@ -130,6 +137,7 @@ namespace ZSE.Game.Runtime
 
             _hitPropBlock = new MaterialPropertyBlock();
             _animPhase = _raiderId * 1.13f;
+            _previousYawDegrees = transform.eulerAngles.y;
             InitializeState(_raiderId ^ 0x52414944);
         }
 
@@ -173,7 +181,8 @@ namespace ZSE.Game.Runtime
                     _agent.isStopped = true;
                 }
 
-                UpdateAnimatorLocomotion(0f, false);
+                UpdateAnimatorLocomotion(0f, false, Time.deltaTime);
+                UpdateTurnBanking(0f, Time.deltaTime);
                 return;
             }
 
@@ -198,7 +207,8 @@ namespace ZSE.Game.Runtime
             {
                 float speed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
                 bool aiming = decision.State == RaiderAiState.HoldDistance || decision.State == RaiderAiState.Engage;
-                UpdateAnimatorLocomotion(speed, aiming);
+                UpdateAnimatorLocomotion(speed, aiming, Time.deltaTime);
+                UpdateTurnBanking(speed, Time.deltaTime);
             }
             else
             {
@@ -280,6 +290,10 @@ namespace ZSE.Game.Runtime
             _animEventSeq = 0;
             _lastAnimEventKind = 0;
             _hasClientReplicaState = false;
+            _smoothedSpeed = 0f;
+            _currentMoveAnimSpeed = 1f;
+            _smoothedBankDegrees = 0f;
+            _previousYawDegrees = _spawnRotation.eulerAngles.y;
             _isDeadCorpseSettling = false;
             _deadCorpseElapsed = 0f;
             ResetAnimatorInstance(_firearmAnimator);
@@ -647,12 +661,13 @@ namespace ZSE.Game.Runtime
             }
 
             _deadCorpseElapsed += Time.deltaTime;
+            float settleElapsed = HasActiveAnimator ? Mathf.Max(0f, _deadCorpseElapsed - 0.55f) : DeadCorpseFallDuration;
             EnemyCorpseGroundingHelper.ApplyDeadCorpseGrounding(
                 transform,
                 _visualRoot,
                 HasActiveAnimator ? ActiveAnimator : null,
                 _initialVisualLocalPos,
-                _deadCorpseElapsed,
+                settleElapsed,
                 DeadCorpseFallDuration,
                 _corpseGroundHitsBuffer);
         }
@@ -709,15 +724,62 @@ namespace ZSE.Game.Runtime
             RecordAnimEvent(isRanged ? (byte)1 : (byte)4);
         }
 
-        private void UpdateAnimatorLocomotion(float speed, bool isAiming)
+        private void UpdateAnimatorLocomotion(float speed, bool isAiming, float dt)
         {
             if (!HasActiveAnimator)
             {
                 return;
             }
 
-            ActiveAnimator.SetFloat(_hashSpeed, speed);
+            float smoothBlend = dt > 0f ? (1f - Mathf.Exp(-10f * dt)) : 1f;
+            _smoothedSpeed = Mathf.Lerp(_smoothedSpeed, speed, smoothBlend);
+            _currentMoveAnimSpeed = ComputeStrideMatchedAnimSpeed(_smoothedSpeed);
+
+            ActiveAnimator.SetFloat(_hashSpeed, _smoothedSpeed, 0.12f, dt);
+            ActiveAnimator.SetFloat(_hashMoveAnimSpeed, _currentMoveAnimSpeed);
             ActiveAnimator.SetBool(_hashIsAiming, isAiming);
+        }
+
+        private static float ComputeStrideMatchedAnimSpeed(float actualSpeed)
+        {
+            if (actualSpeed < 0.12f)
+            {
+                return 1.0f;
+            }
+
+            float refSpeed;
+            if (actualSpeed <= 1.90f)
+            {
+                refSpeed = 1.90f;
+            }
+            else
+            {
+                float t = Mathf.InverseLerp(1.90f, 4.00f, actualSpeed);
+                refSpeed = Mathf.Lerp(1.90f, 4.00f, t);
+            }
+
+            return Mathf.Clamp(actualSpeed / Mathf.Max(0.25f, refSpeed), 0.78f, 1.35f);
+        }
+
+        private void UpdateTurnBanking(float speed, float dt)
+        {
+            if (_visualRoot == null || _hitFlashRemaining > 0f || !HasActiveAnimator)
+            {
+                return;
+            }
+
+            float currentYaw = transform.eulerAngles.y;
+            float targetBank = 0f;
+            if (dt > 0.0001f && speed > 0.35f)
+            {
+                float yawRate = Mathf.DeltaAngle(_previousYawDegrees, currentYaw) / dt;
+                targetBank = Mathf.Clamp(-yawRate * 0.025f, -5.0f, 5.0f);
+            }
+            _previousYawDegrees = currentYaw;
+
+            float blend = dt > 0f ? (1f - Mathf.Exp(-9f * dt)) : 1f;
+            _smoothedBankDegrees = Mathf.Lerp(_smoothedBankDegrees, targetBank, blend);
+            _visualRoot.localRotation = Quaternion.Euler(0f, 0f, _smoothedBankDegrees);
         }
 
         private void ResetAnimatorInstance(Animator anim)
@@ -734,6 +796,7 @@ namespace ZSE.Game.Runtime
                 anim.SetBool(_hashIsDead, false);
                 anim.SetBool(_hashIsAiming, false);
                 anim.SetFloat(_hashSpeed, 0f);
+                anim.SetFloat(_hashMoveAnimSpeed, 1f);
                 anim.ResetTrigger(_hashFire);
                 anim.ResetTrigger(_hashAttackMelee);
                 anim.ResetTrigger(_hashHit);
@@ -833,7 +896,8 @@ namespace ZSE.Game.Runtime
 
             if (!_clientReplicatedDead)
             {
-                UpdateAnimatorLocomotion(_clientReplicatedSpeed, _clientReplicatedAiming);
+                UpdateAnimatorLocomotion(_clientReplicatedSpeed, _clientReplicatedAiming, dt);
+                UpdateTurnBanking(_clientReplicatedSpeed, dt);
             }
         }
 

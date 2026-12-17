@@ -630,12 +630,13 @@ namespace ZSE.Game.Runtime
             }
 
             _deadCorpseElapsed += Time.deltaTime;
+            float settleElapsed = HasActiveAnimator ? Mathf.Max(0f, _deadCorpseElapsed - 0.55f) : DeadCorpseFallDuration;
             EnemyCorpseGroundingHelper.ApplyDeadCorpseGrounding(
                 transform,
                 _visualRoot,
                 HasActiveAnimator ? _animator : null,
                 _initialVisualLocalPos,
-                _deadCorpseElapsed,
+                settleElapsed,
                 DeadCorpseFallDuration,
                 _ikFootHitsBuffer);
         }
@@ -698,7 +699,7 @@ namespace ZSE.Game.Runtime
                 else
                 {
                     float t = Mathf.InverseLerp(1.90f, 5.20f, actualSpeed);
-                    refSpeed = Mathf.Lerp(1.90f, 5.10f, t);
+                    refSpeed = Mathf.Lerp(1.90f, 5.20f, t);
                 }
             }
             else

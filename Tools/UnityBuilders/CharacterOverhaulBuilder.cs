@@ -44,6 +44,17 @@ public static class CharacterOverhaulBuilder
     private const string Map01ScenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
     private const string Map02ScenePath = "Assets/_Project/Scenes/Map02_Altstadt.unity";
 
+    public static string BuildAllV2CharactersAndMixamoAnimators()
+    {
+        Dictionary<string, AnimationClip> mixamoClips = ConfigureAndLoadAllMixamoClips();
+        string p2a = BuildPhase2A();
+        string p2b = BuildPhase2B();
+        string coop = BuildCoopSurvivorAnimatorController();
+        string report = BuildMixamoClipDiagnosticsReport(mixamoClips);
+        Debug.Log(report);
+        return $"{p2a}\n{p2b}\n{coop}\n{report}";
+    }
+
     public static string BuildPhase2A()
     {
         EnsureFolder(CharTexRoot);
@@ -65,7 +76,7 @@ public static class CharacterOverhaulBuilder
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        return $"CharacterOverhaulBuilder Phase 2A/V2 OK: {charMats.Count} Mat_Char_* URP PBR materials updated (0x plaster), Char_Survivor_Hub.fbx configured as valid Unity Humanoid Avatar + BlendShapes + Mixamo-ready AC_Survivor_Hub.controller, and Hub_Bunker.unity updated.";
+        return $"CharacterOverhaulBuilder Phase 2A/V2 OK: {charMats.Count} Mat_Char_* URP PBR materials updated (0x plaster), Char_Survivor_Hub.fbx configured as valid Unity Humanoid Avatar + BlendShapes + Mixamo-only AC_Survivor_Hub.controller, and Hub_Bunker.unity updated.";
     }
 
     public static string BuildPhase2B()
@@ -158,17 +169,33 @@ public static class CharacterOverhaulBuilder
             string fileName = Path.GetFileNameWithoutExtension(path);
             bool isSkinHero = fileName.IndexOf("_Skin", StringComparison.OrdinalIgnoreCase) >= 0;
             bool isEye = fileName.StartsWith("T_Char_Eye_", StringComparison.OrdinalIgnoreCase);
-            bool isBakedCharUv = fileName.StartsWith("T_Char_Viktor_", StringComparison.OrdinalIgnoreCase);
-            bool isHairCard = fileName.IndexOf("_Hair", StringComparison.OrdinalIgnoreCase) >= 0;
-            TextureWrapMode desiredWrap = (isSkinHero || isEye || isBakedCharUv) ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
-            int desiredMaxSize = (isSkinHero && !fileName.EndsWith("_AO", StringComparison.OrdinalIgnoreCase) && !fileName.EndsWith("_MetallicSmoothness", StringComparison.OrdinalIgnoreCase))
-                ? 2048
-                : ((isEye || isHairCard) ? 512 : 1024);
+            bool isHairCard = fileName.IndexOf("_Hair", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                              fileName.IndexOf("_Eyebrow", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool isBakedCharUv = fileName.StartsWith("T_Char_Viktor_", StringComparison.OrdinalIgnoreCase) ||
+                                 fileName.StartsWith("T_Char_Zombie_Walker_", StringComparison.OrdinalIgnoreCase) ||
+                                 fileName.StartsWith("T_Char_Zombie_Runner_", StringComparison.OrdinalIgnoreCase) ||
+                                 fileName.StartsWith("T_Char_Zombie_Eyebrow", StringComparison.OrdinalIgnoreCase) ||
+                                 fileName.StartsWith("T_Char_Raider_Firearm_", StringComparison.OrdinalIgnoreCase) ||
+                                 fileName.StartsWith("T_Char_Raider_Melee_", StringComparison.OrdinalIgnoreCase);
+            bool isLinearAoOrMs = fileName.EndsWith("_AO", StringComparison.OrdinalIgnoreCase) ||
+                                  fileName.EndsWith("_MetallicSmoothness", StringComparison.OrdinalIgnoreCase);
+            TextureWrapMode desiredWrap = (isSkinHero || isEye || isHairCard || isBakedCharUv)
+                ? TextureWrapMode.Clamp
+                : TextureWrapMode.Repeat;
+            int desiredMaxSize = (isEye || isHairCard)
+                ? 512
+                : ((isSkinHero && !isLinearAoOrMs) ? 2048 : 1024);
             bool dirty = false;
 
             if (isHairCard && !importer.alphaIsTransparency)
             {
                 importer.alphaIsTransparency = true;
+                dirty = true;
+            }
+
+            if (importer.textureCompression != TextureImporterCompression.Compressed)
+            {
+                importer.textureCompression = TextureImporterCompression.Compressed;
                 dirty = true;
             }
 
@@ -178,12 +205,10 @@ public static class CharacterOverhaulBuilder
                 if (importer.sRGBTexture) { importer.sRGBTexture = false; dirty = true; }
                 if (importer.anisoLevel != 8) { importer.anisoLevel = 8; dirty = true; }
             }
-            else if (fileName.EndsWith("_MetallicSmoothness", StringComparison.OrdinalIgnoreCase) ||
-                     fileName.EndsWith("_AO", StringComparison.OrdinalIgnoreCase))
+            else if (isLinearAoOrMs)
             {
                 if (importer.textureType != TextureImporterType.Default) { importer.textureType = TextureImporterType.Default; dirty = true; }
                 if (importer.sRGBTexture) { importer.sRGBTexture = false; dirty = true; }
-                if (importer.textureCompression != TextureImporterCompression.Compressed) { importer.textureCompression = TextureImporterCompression.Compressed; dirty = true; }
             }
             else
             {
@@ -300,67 +325,95 @@ public static class CharacterOverhaulBuilder
         Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
         if (urpLit == null) throw new Exception("URP Lit shader not found.");
 
-        // --- Zombie Walker & Runner Materials (Clean-Gritty Stylized PBR, 0x Plaster Normal!) ---
+        // --- Zombie Walker & Runner v2 Materials (Cycles-baked UV-PBR + Alpha-Clip Hair/Eyebrows, 0x Plaster Normal!) ---
         dict["Mat_Char_Zombie_Walker_Skin"] = BuildCharLit(
             "Mat_Char_Zombie_Walker_Skin", urpLit, "T_Char_Zombie_Walker_Skin",
-            new Color(0.92f, 0.94f, 0.88f, 1f), metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.42f, Vector2.one, occlusionStrength: 0.55f);
+            new Color(0.94f, 0.95f, 0.90f, 1f), metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.45f, Vector2.one, occlusionStrength: 0.58f);
 
         dict["Mat_Char_Zombie_Runner_Skin"] = BuildCharLit(
             "Mat_Char_Zombie_Runner_Skin", urpLit, "T_Char_Zombie_Runner_Skin",
-            new Color(0.94f, 0.93f, 0.90f, 1f), metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.45f, Vector2.one, occlusionStrength: 0.55f);
+            new Color(0.95f, 0.94f, 0.91f, 1f), metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.48f, Vector2.one, occlusionStrength: 0.58f);
 
         dict["Mat_Char_Zombie_Eye"] = BuildCharLit(
             "Mat_Char_Zombie_Eye", urpLit, "T_Char_Eye_Zombie",
             Color.white, metallic: 0.0f, smoothness: 0.82f, bumpScale: 0.0f, Vector2.one, occlusionStrength: 0.0f);
 
-        dict["Mat_Char_Zombie_Hair"] = BuildCharLit(
-            "Mat_Char_Zombie_Hair", urpLit, "T_Char_KnitWool_Charcoal",
-            new Color(0.46f, 0.43f, 0.38f, 1f), metallic: 0.0f, smoothness: 0.12f, bumpScale: 0.55f, new Vector2(4.0f, 4.0f), occlusionStrength: 0.60f);
+        dict["Mat_Char_Zombie_Hair"] = BuildCharHairAlphaClip(
+            "Mat_Char_Zombie_Hair", urpLit, "T_Char_Zombie_Walker_Hair",
+            new Color(0.94f, 0.90f, 0.86f, 1f), smoothness: 0.14f, cutoff: 0.12f);
+
+        dict["Mat_Char_Zombie_Runner_Hair"] = BuildCharHairAlphaClip(
+            "Mat_Char_Zombie_Runner_Hair", urpLit, "T_Char_Zombie_Runner_Hair",
+            new Color(0.94f, 0.90f, 0.86f, 1f), smoothness: 0.14f, cutoff: 0.12f);
+
+        dict["Mat_Char_Zombie_Eyebrow"] = BuildCharHairAlphaClip(
+            "Mat_Char_Zombie_Eyebrow", urpLit, "T_Char_Zombie_Eyebrow",
+            Color.white, smoothness: 0.14f, cutoff: 0.12f);
 
         dict["Mat_Char_Zombie_Walker_Parka"] = BuildCharLit(
-            "Mat_Char_Zombie_Walker_Parka", urpLit, "T_Char_WaxedCanvas_Olive",
-            new Color(0.76f, 0.72f, 0.58f, 1f), metallic: 0.0f, smoothness: 0.16f, bumpScale: 0.78f, new Vector2(2.4f, 2.4f), occlusionStrength: 0.68f);
+            "Mat_Char_Zombie_Walker_Parka", urpLit, "T_Char_Zombie_Walker_Parka",
+            Color.white, metallic: 0.0f, smoothness: 0.16f, bumpScale: 0.78f, Vector2.one, occlusionStrength: 0.68f);
 
         dict["Mat_Char_Zombie_Walker_Shirt"] = BuildCharLit(
-            "Mat_Char_Zombie_Walker_Shirt", urpLit, "T_Char_RipstopCargo_Slate",
-            new Color(0.84f, 0.72f, 0.62f, 1f), metallic: 0.0f, smoothness: 0.14f, bumpScale: 0.58f, new Vector2(2.8f, 2.8f), occlusionStrength: 0.62f);
+            "Mat_Char_Zombie_Walker_Shirt", urpLit, "T_Char_Zombie_Walker_Shirt",
+            Color.white, metallic: 0.0f, smoothness: 0.14f, bumpScale: 0.65f, Vector2.one, occlusionStrength: 0.65f);
 
         dict["Mat_Char_Zombie_Walker_Jeans"] = BuildCharLit(
-            "Mat_Char_Zombie_Walker_Jeans", urpLit, "T_Char_RipstopCargo_Slate",
-            new Color(0.56f, 0.64f, 0.78f, 1f), metallic: 0.0f, smoothness: 0.16f, bumpScale: 0.70f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.62f);
+            "Mat_Char_Zombie_Walker_Jeans", urpLit, "T_Char_Zombie_Walker_Jeans",
+            Color.white, metallic: 0.0f, smoothness: 0.16f, bumpScale: 0.72f, Vector2.one, occlusionStrength: 0.65f);
 
         dict["Mat_Char_Zombie_BootLeather"] = BuildCharLit(
-            "Mat_Char_Zombie_BootLeather", urpLit, "T_Char_WornLeather_Rust",
-            new Color(0.58f, 0.50f, 0.42f, 1f), metallic: 0.02f, smoothness: 0.26f, bumpScale: 0.68f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.62f);
+            "Mat_Char_Zombie_BootLeather", urpLit, "T_Char_Zombie_Walker_Boots",
+            Color.white, metallic: 0.02f, smoothness: 0.26f, bumpScale: 0.70f, Vector2.one, occlusionStrength: 0.65f);
 
         dict["Mat_Char_Zombie_Runner_Hoodie"] = BuildCharLit(
-            "Mat_Char_Zombie_Runner_Hoodie", urpLit, "T_Char_RipstopCargo_Slate",
-            new Color(0.96f, 0.34f, 0.28f, 1f), metallic: 0.0f, smoothness: 0.15f, bumpScale: 0.72f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.65f);
+            "Mat_Char_Zombie_Runner_Hoodie", urpLit, "T_Char_Zombie_Runner_Hoodie",
+            Color.white, metallic: 0.0f, smoothness: 0.15f, bumpScale: 0.72f, Vector2.one, occlusionStrength: 0.68f);
 
         dict["Mat_Char_Zombie_Runner_Pants"] = BuildCharLit(
-            "Mat_Char_Zombie_Runner_Pants", urpLit, "T_Char_KnitWool_Charcoal",
-            new Color(0.64f, 0.68f, 0.74f, 1f), metallic: 0.0f, smoothness: 0.14f, bumpScale: 0.64f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.62f);
+            "Mat_Char_Zombie_Runner_Pants", urpLit, "T_Char_Zombie_Runner_Pants",
+            Color.white, metallic: 0.0f, smoothness: 0.14f, bumpScale: 0.58f, Vector2.one, occlusionStrength: 0.65f);
 
         dict["Mat_Char_Zombie_Runner_Stripe"] = BuildCharLit(
             "Mat_Char_Zombie_Runner_Stripe", urpLit, "T_Char_RipstopCargo_Slate",
             new Color(0.90f, 0.90f, 0.86f, 1f), metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.35f, new Vector2(3.0f, 3.0f), occlusionStrength: 0.45f);
 
         dict["Mat_Char_Zombie_Runner_Sneaker"] = BuildCharLit(
-            "Mat_Char_Zombie_Runner_Sneaker", urpLit, "T_Char_RipstopCargo_Slate",
-            new Color(0.86f, 0.82f, 0.72f, 1f), metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.55f, new Vector2(3.2f, 3.2f), occlusionStrength: 0.55f);
+            "Mat_Char_Zombie_Runner_Sneaker", urpLit, "T_Char_Zombie_Runner_Sneaker",
+            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.42f, Vector2.one, occlusionStrength: 0.65f);
 
-        // --- Hostile Raider Firearm & Melee Materials (0x Plaster Normal!) ---
+        // --- Hostile Raider Firearm & Melee v2 Materials (Cycles-baked UV-PBR, 0x Plaster Normal!) ---
         dict["Mat_Char_Raider_Skin"] = BuildCharLit(
             "Mat_Char_Raider_Skin", urpLit, "T_Char_Raider_Skin",
-            new Color(0.84f, 0.78f, 0.73f, 1f), metallic: 0.0f, smoothness: 0.16f, bumpScale: 0.28f, Vector2.one, occlusionStrength: 0.45f);
+            Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.45f, Vector2.one, occlusionStrength: 0.55f);
 
         dict["Mat_Char_Raider_Firearm_Parka"] = BuildCharLit(
-            "Mat_Char_Raider_Firearm_Parka", urpLit, "T_Char_RipstopCargo_Slate",
-            new Color(0.98f, 0.54f, 0.28f, 1f), metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.72f, new Vector2(2.4f, 2.4f), occlusionStrength: 0.65f);
+            "Mat_Char_Raider_Firearm_Parka", urpLit, "T_Char_Raider_Firearm_Parka",
+            Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.80f, Vector2.one, occlusionStrength: 0.68f);
+
+        dict["Mat_Char_Raider_Firearm_Pants"] = BuildCharLit(
+            "Mat_Char_Raider_Firearm_Pants", urpLit, "T_Char_Raider_Firearm_Pants",
+            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.65f);
+
+        dict["Mat_Char_Raider_Firearm_Rig"] = BuildCharLit(
+            "Mat_Char_Raider_Firearm_Rig", urpLit, "T_Char_Raider_Firearm_Vest",
+            Color.white, metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.0f, Vector2.one, occlusionStrength: 0.70f);
 
         dict["Mat_Char_Raider_Melee_Hoodie"] = BuildCharLit(
-            "Mat_Char_Raider_Melee_Hoodie", urpLit, "T_Char_RipstopCargo_Slate",
-            new Color(0.48f, 0.58f, 0.78f, 1f), metallic: 0.0f, smoothness: 0.20f, bumpScale: 0.72f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.65f);
+            "Mat_Char_Raider_Melee_Hoodie", urpLit, "T_Char_Raider_Melee_Hoodie",
+            Color.white, metallic: 0.0f, smoothness: 0.20f, bumpScale: 0.78f, Vector2.one, occlusionStrength: 0.68f);
+
+        dict["Mat_Char_Raider_Melee_Hood"] = BuildCharLit(
+            "Mat_Char_Raider_Melee_Hood", urpLit, "T_Char_RipstopCargo_Slate",
+            new Color(0.36f, 0.42f, 0.48f, 1f), metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.72f, new Vector2(2.6f, 2.6f), occlusionStrength: 0.65f);
+
+        dict["Mat_Char_Raider_Melee_Pants"] = BuildCharLit(
+            "Mat_Char_Raider_Melee_Pants", urpLit, "T_Char_Raider_Melee_Pants",
+            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.65f);
+
+        dict["Mat_Char_Raider_Melee_Rig"] = BuildCharLit(
+            "Mat_Char_Raider_Melee_Rig", urpLit, "T_Char_Raider_Melee_Vest",
+            Color.white, metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.0f, Vector2.one, occlusionStrength: 0.70f);
 
         dict["Mat_Char_Raider_Collar"] = BuildCharLit(
             "Mat_Char_Raider_Collar", urpLit, "T_Char_CorduraNylon_Slate",
@@ -375,12 +428,15 @@ public static class CharacterOverhaulBuilder
             new Color(0.60f, 0.64f, 0.68f, 1f), metallic: 0.04f, smoothness: 0.28f, bumpScale: 0.74f, new Vector2(3.0f, 3.0f), occlusionStrength: 0.64f);
 
         dict["Mat_Char_Raider_Mask"] = BuildCharLit(
-            "Mat_Char_Raider_Mask", urpLit, "T_Char_KnitWool_Charcoal",
-            new Color(0.56f, 0.58f, 0.62f, 1f), metallic: 0.0f, smoothness: 0.14f, bumpScale: 0.84f, new Vector2(2.8f, 2.8f), occlusionStrength: 0.65f);
+            "Mat_Char_Raider_Mask", urpLit, "T_Char_Raider_Firearm_Mask",
+            Color.white, metallic: 0.0f, smoothness: 0.14f, bumpScale: 0.72f, Vector2.one, occlusionStrength: 0.65f);
 
         dict["Mat_Char_Raider_Bandana"] = BuildCharLit(
-            "Mat_Char_Raider_Bandana", urpLit, "T_Char_KnitWool_Charcoal",
-            new Color(0.84f, 0.28f, 0.24f, 1f), metallic: 0.0f, smoothness: 0.16f, bumpScale: 0.78f, new Vector2(2.8f, 2.8f), occlusionStrength: 0.60f);
+            "Mat_Char_Raider_Bandana", urpLit, "T_Char_Raider_Melee_Bandana",
+            Color.white, metallic: 0.05f, smoothness: 0.32f, bumpScale: 0.0f, Vector2.one, occlusionStrength: 0.68f);
+
+        dict["Mat_Char_Raider_Visor"] = BuildCharSolid(
+            "Mat_Char_Raider_Visor", urpLit, new Color(0.06f, 0.07f, 0.09f, 1f), metallic: 0.18f, smoothness: 0.78f);
 
         AssetDatabase.SaveAssets();
         return dict;
@@ -480,44 +536,16 @@ public static class CharacterOverhaulBuilder
         }
     }
 
-    private static Dictionary<string, AnimationClip> LoadClipsByName(string fbxPath)
+    private static AvatarMask CreateOrUpdateUpperBodyMask(string maskFileName)
     {
-        var clips = new Dictionary<string, AnimationClip>(StringComparer.OrdinalIgnoreCase);
-        foreach (AnimationClip clip in AssetDatabase.LoadAllAssetsAtPath(fbxPath).OfType<AnimationClip>())
+        string maskPath = AnimRoot + "/" + maskFileName;
+        AvatarMask mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(maskPath);
+        bool isNew = mask == null;
+        if (isNew)
         {
-            if (clip.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase)) continue;
-            clips[clip.name] = clip;
+            mask = new AvatarMask();
         }
 
-        if (clips.Count == 0)
-        {
-            throw new Exception($"No AnimationClips found in {fbxPath}");
-        }
-
-        return clips;
-    }
-
-    private static AnimationClip RequireClip(Dictionary<string, AnimationClip> clips, string preferred, string fallback = null)
-    {
-        if (clips.TryGetValue(preferred, out AnimationClip c)) return c;
-        foreach (KeyValuePair<string, AnimationClip> kvp in clips)
-        {
-            if (kvp.Key.IndexOf(preferred, StringComparison.OrdinalIgnoreCase) >= 0) return kvp.Value;
-        }
-
-        if (!string.IsNullOrEmpty(fallback) && clips.TryGetValue(fallback, out AnimationClip fb)) return fb;
-        return clips.Values.First();
-    }
-
-    private static AvatarMask CreateOrUpdateZombieUpperBodyMask()
-    {
-        const string maskPath = AnimRoot + "/Mask_Zombie_UpperBody.mask";
-        if (AssetDatabase.LoadAssetAtPath<AvatarMask>(maskPath) != null)
-        {
-            AssetDatabase.DeleteAsset(maskPath);
-        }
-
-        var mask = new AvatarMask();
         mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Root, false);
         mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Body, true);
         mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Head, true);
@@ -532,20 +560,64 @@ public static class CharacterOverhaulBuilder
         mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftHandIK, true);
         mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightHandIK, true);
 
-        AssetDatabase.CreateAsset(mask, maskPath);
+        if (isNew)
+        {
+            AssetDatabase.CreateAsset(mask, maskPath);
+        }
+        else
+        {
+            EditorUtility.SetDirty(mask);
+        }
+
         return mask;
+    }
+
+    private static AnimatorController LoadOrResetAnimatorController(string controllerPath)
+    {
+        AnimatorController existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
+        if (existing == null)
+        {
+            return AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
+        }
+
+        UnityEngine.Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath(controllerPath);
+        for (int i = 0; i < subAssets.Length; i++)
+        {
+            if (subAssets[i] != null && subAssets[i] != existing)
+            {
+                AssetDatabase.RemoveObjectFromAsset(subAssets[i]);
+                UnityEngine.Object.DestroyImmediate(subAssets[i], allowDestroyingAssets: true);
+            }
+        }
+
+        for (int i = existing.layers.Length - 1; i >= 1; i--)
+        {
+            existing.RemoveLayer(i);
+        }
+
+        for (int i = existing.parameters.Length - 1; i >= 0; i--)
+        {
+            existing.RemoveParameter(i);
+        }
+
+        var freshSm = new AnimatorStateMachine
+        {
+            name = "Base Layer",
+            hideFlags = HideFlags.HideInHierarchy
+        };
+        AssetDatabase.AddObjectToAsset(freshSm, existing);
+        AnimatorControllerLayer[] layers = existing.layers;
+        layers[0].stateMachine = freshSm;
+        existing.layers = layers;
+        EditorUtility.SetDirty(existing);
+        return existing;
     }
 
     private static AnimatorController CreateOrUpdateZombieAnimatorController(string fbxPath, string controllerPath, bool isRunner)
     {
-        Dictionary<string, AnimationClip> clips = LoadClipsByName(fbxPath);
-        if (AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath) != null)
-        {
-            AssetDatabase.DeleteAsset(controllerPath);
-        }
-
-        AvatarMask upperBodyMask = CreateOrUpdateZombieUpperBodyMask();
-        AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
+        Dictionary<string, AnimationClip> clips = ConfigureAndLoadAllMixamoClips();
+        AvatarMask upperBodyMask = CreateOrUpdateUpperBodyMask("Mask_Zombie_UpperBody.mask");
+        AnimatorController controller = LoadOrResetAnimatorController(controllerPath);
         controller.AddParameter(new AnimatorControllerParameter { name = "Speed", type = AnimatorControllerParameterType.Float, defaultFloat = 0f });
         controller.AddParameter(new AnimatorControllerParameter { name = "MoveAnimSpeed", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
         controller.AddParameter(new AnimatorControllerParameter { name = "CycleOffset", type = AnimatorControllerParameterType.Float, defaultFloat = 0f });
@@ -562,7 +634,7 @@ public static class CharacterOverhaulBuilder
 
         AnimatorStateMachine sm = controller.layers[0].stateMachine;
 
-        // 1D Stride-Matched Locomotion BlendTree with Horde CycleOffset + MirrorGait
+        // 1D Stride-Matched Locomotion BlendTree with Horde CycleOffset + MirrorGait (100% Mixamo)
         AnimatorState stLocomotion = controller.CreateBlendTreeInController("Locomotion", out BlendTree locoTree, 0);
         locoTree.blendType = BlendTreeType.Simple1D;
         locoTree.blendParameter = "Speed";
@@ -570,17 +642,18 @@ public static class CharacterOverhaulBuilder
 
         if (!isRunner)
         {
-            locoTree.AddChild(RequireClip(clips, "Idle"), 0.0f);
-            locoTree.AddChild(RequireClip(clips, "Walk_Shamble", "Idle"), 1.10f);
-            locoTree.AddChild(RequireClip(clips, "Chase", "Walk_Shamble"), 1.85f);
+            locoTree.AddChild(RequireMixamoClip(clips, "Idle"), 0.0f);
+            locoTree.AddChild(RequireMixamoClip(clips, "Walk_Shamble"), 1.10f);
+            locoTree.AddChild(RequireMixamoClip(clips, "Chase"), 1.85f);
         }
         else
         {
-            locoTree.AddChild(RequireClip(clips, "Idle_Twitch"), 0.0f);
-            locoTree.AddChild(RequireClip(clips, "Walk_Stalk", "Idle_Twitch"), 1.90f);
-            locoTree.AddChild(RequireClip(clips, "Sprint_Aggressive", "Walk_Stalk"), 5.20f);
+            locoTree.AddChild(RequireMixamoClip(clips, "Idle_Twitch"), 0.0f);
+            locoTree.AddChild(RequireMixamoClip(clips, "Walk_Stalk"), 1.90f);
+            locoTree.AddChild(RequireMixamoClip(clips, "Sprint_Aggressive"), 5.20f);
         }
 
+        stLocomotion.iKOnFeet = true;
         stLocomotion.speedParameterActive = true;
         stLocomotion.speedParameter = "MoveAnimSpeed";
         stLocomotion.cycleOffsetParameterActive = true;
@@ -591,20 +664,23 @@ public static class CharacterOverhaulBuilder
 
         string attackClipName = isRunner ? "Attack_Slash" : "Attack_Bite";
         AnimatorState stAttack = sm.AddState(attackClipName);
-        stAttack.motion = RequireClip(clips, attackClipName, isRunner ? "Idle_Twitch" : "Idle");
+        stAttack.motion = RequireMixamoClip(clips, attackClipName);
+        stAttack.iKOnFeet = true;
         stAttack.mirrorParameterActive = true;
         stAttack.mirrorParameter = "MirrorGait";
 
         AnimatorState stDeath = sm.AddState("Death");
-        stDeath.motion = RequireClip(clips, "Death", isRunner ? "Idle_Twitch" : "Idle");
+        stDeath.motion = RequireMixamoClip(clips, "Death");
+        stDeath.speed = 1.75f;
         stDeath.mirrorParameterActive = true;
         stDeath.mirrorParameter = "MirrorGait";
 
-        AddAnyTransition(sm, stAttack, isRunner ? 0.06f : 0.08f, ("Attack", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
-        AddAnyTransition(sm, stDeath, isRunner ? 0.08f : 0.10f, ("IsDead", AnimatorConditionMode.If, 0f));
-        AddExitTransition(stAttack, stLocomotion, isRunner ? 0.10f : 0.12f);
+        AddAnyTransition(sm, stAttack, 0.12f, ("Attack", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddAnyTransition(sm, stDeath, 0.14f, ("IsDead", AnimatorConditionMode.If, 0f));
+        AddExitTransition(stAttack, stLocomotion, 0.16f);
+        AddTransition(stDeath, stLocomotion, 0.18f, ("IsDead", AnimatorConditionMode.IfNot, 0f));
 
-        // Layer 1: UpperBody_Combat (Additive/Override hit-flinch without freezing leg stride)
+        // Layer 1: UpperBody_Combat (Override hit-flinch without freezing leg stride)
         controller.AddLayer("UpperBody_Combat");
         AnimatorControllerLayer[] layers = controller.layers;
         layers[1].avatarMask = upperBodyMask;
@@ -619,18 +695,19 @@ public static class CharacterOverhaulBuilder
         upperSm.defaultState = stUpperEmpty;
 
         AnimatorState stUpperHit = upperSm.AddState("Hit_React");
-        stUpperHit.motion = RequireClip(clips, "Hit_React", isRunner ? "Idle_Twitch" : "Idle");
+        stUpperHit.motion = RequireMixamoClip(clips, "Hit_React");
+        stUpperHit.iKOnFeet = true;
         stUpperHit.mirrorParameterActive = true;
         stUpperHit.mirrorParameter = "MirrorGait";
 
         AnimatorStateTransition anyToHit = upperSm.AddAnyStateTransition(stUpperHit);
         anyToHit.hasExitTime = false;
         anyToHit.canTransitionToSelf = true;
-        anyToHit.duration = 0.04f;
+        anyToHit.duration = 0.06f;
         anyToHit.AddCondition(AnimatorConditionMode.If, 0f, "Hit");
         anyToHit.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsDead");
 
-        AddExitTransition(stUpperHit, stUpperEmpty, 0.12f);
+        AddExitTransition(stUpperHit, stUpperEmpty, 0.14f);
         AddTransition(stUpperHit, stUpperEmpty, 0.05f, ("IsDead", AnimatorConditionMode.If, 0f));
 
         EditorUtility.SetDirty(controller);
@@ -639,10 +716,10 @@ public static class CharacterOverhaulBuilder
     }
 
     /// <summary>
-    /// BUG-056: Builds dedicated AC_Survivor_Coop.controller using Unity Humanoid Retargeting
-    /// (Idle_Alert from Char_Survivor_Hub + Walk_Patrol / Run_Flank / Aim_Fire_Pistol / Melee_Slash / Hit / Death
-    /// from existing mixamo_unity Humanoid clips) without modifying AC_Survivor_Hub.controller or Viktor-v2 meshes,
-    /// and wires it onto RaidCoreSystems.prefab, Map01_Lindenstrasse.unity, and Map02_Altstadt.unity.
+    /// Builds dedicated AC_Survivor_Coop.controller using 100% Adobe Mixamo Humanoid clips:
+    /// Base Layer (iKPass=true): 1D Locomotion BlendTree + 1D Locomotion_Rifle BlendTree + Downed_Idle + Death.
+    /// Layer 1 UpperBody_Combat (Mask_Survivor_UpperBody.mask, Override): Aim_Pistol, Aim_Rifle,
+    /// Fire_Pistol, Fire_Rifle, Melee_Swing, Hit_React — cleanly cleared on Downed/Dead.
     /// </summary>
     public static string BuildCoopSurvivorAnimatorController()
     {
@@ -675,6 +752,8 @@ public static class CharacterOverhaulBuilder
             {
                 PrefabUtility.UnloadPrefabContents(prefabRoot);
             }
+
+            AssetDatabase.ImportAsset(RaidCorePrefabPath, ImportAssetOptions.ForceUpdate);
         }
 
         // 2. Wire RaidAuthorityNetworkState in Map01_Lindenstrasse & Map02_Altstadt
@@ -705,81 +784,160 @@ public static class CharacterOverhaulBuilder
 
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        return $"BUG-056 OK: Created {SurvivorCoopControllerPath} ({coopAc.layers[0].stateMachine.states.Length} states) and wired RaidCoreSystems.prefab + {scenesWired} raid scenes.";
+        return $"Mixamo Overhaul OK: Created {SurvivorCoopControllerPath} ({coopAc.layers[0].stateMachine.states.Length} Base states + UpperBody_Combat) and wired RaidCoreSystems.prefab + {scenesWired} raid scenes.";
     }
 
     private static AnimatorController CreateOrUpdateCoopSurvivorAnimatorController()
     {
-        Dictionary<string, AnimationClip> survivorClips = LoadClipsByName(SurvivorFbxPath);
-        Dictionary<string, AnimationClip> firearmClips = LoadClipsByName(RaiderFirearmFbxPath);
-        Dictionary<string, AnimationClip> meleeClips = LoadClipsByName(RaiderMeleeFbxPath);
-
-        if (AssetDatabase.LoadAssetAtPath<AnimatorController>(SurvivorCoopControllerPath) != null)
-        {
-            AssetDatabase.DeleteAsset(SurvivorCoopControllerPath);
-        }
-
-        AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(SurvivorCoopControllerPath);
+        Dictionary<string, AnimationClip> clips = ConfigureAndLoadAllMixamoClips();
+        AvatarMask upperBodyMask = CreateOrUpdateUpperBodyMask("Mask_Survivor_UpperBody.mask");
+        AnimatorController controller = LoadOrResetAnimatorController(SurvivorCoopControllerPath);
         controller.AddParameter(new AnimatorControllerParameter { name = "Speed", type = AnimatorControllerParameterType.Float, defaultFloat = 0f });
         controller.AddParameter(new AnimatorControllerParameter { name = "MoveAnimSpeed", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
+        controller.AddParameter(new AnimatorControllerParameter { name = "WeaponStance", type = AnimatorControllerParameterType.Int, defaultInt = 0 });
         controller.AddParameter(new AnimatorControllerParameter { name = "IsAiming", type = AnimatorControllerParameterType.Bool, defaultBool = false });
         controller.AddParameter(new AnimatorControllerParameter { name = "Fire", type = AnimatorControllerParameterType.Trigger });
         controller.AddParameter(new AnimatorControllerParameter { name = "AttackMelee", type = AnimatorControllerParameterType.Trigger });
         controller.AddParameter(new AnimatorControllerParameter { name = "Hit", type = AnimatorControllerParameterType.Trigger });
+        controller.AddParameter(new AnimatorControllerParameter { name = "IsDowned", type = AnimatorControllerParameterType.Bool, defaultBool = false });
         controller.AddParameter(new AnimatorControllerParameter { name = "IsDead", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+
+        // Base Layer (iKPass = true for LookAt & Slope Foot-IK)
+        AnimatorControllerLayer[] baseLayers = controller.layers;
+        baseLayers[0].iKPass = true;
+        controller.layers = baseLayers;
 
         AnimatorStateMachine sm = controller.layers[0].stateMachine;
 
-        AnimatorState stIdle = sm.AddState("Idle_Alert");
-        stIdle.motion = RequireClip(survivorClips, "Idle_Alert");
+        AnimatorState stLocomotion = controller.CreateBlendTreeInController("Locomotion", out BlendTree locoTree, 0);
+        locoTree.blendType = BlendTreeType.Simple1D;
+        locoTree.blendParameter = "Speed";
+        locoTree.useAutomaticThresholds = false;
+        locoTree.AddChild(RequireMixamoClip(clips, "Idle_Alert"), 0.0f);
+        locoTree.AddChild(RequireMixamoClip(clips, "Walk"), 1.8f);
+        locoTree.AddChild(RequireMixamoClip(clips, "Run"), 5.2f);
+        stLocomotion.iKOnFeet = true;
+        stLocomotion.speedParameterActive = true;
+        stLocomotion.speedParameter = "MoveAnimSpeed";
+        sm.defaultState = stLocomotion;
 
-        AnimatorState stWalk = sm.AddState("Walk_Patrol");
-        stWalk.motion = RequireClip(firearmClips, "Walk_Patrol", "Idle_Combat");
-        stWalk.speedParameterActive = true;
-        stWalk.speedParameter = "MoveAnimSpeed";
+        AnimatorState stLocoRifle = controller.CreateBlendTreeInController("Locomotion_Rifle", out BlendTree rifleTree, 0);
+        rifleTree.blendType = BlendTreeType.Simple1D;
+        rifleTree.blendParameter = "Speed";
+        rifleTree.useAutomaticThresholds = false;
+        rifleTree.AddChild(RequireMixamoClip(clips, "Rifle_Idle"), 0.0f);
+        rifleTree.AddChild(RequireMixamoClip(clips, "Rifle_Walk"), 1.8f);
+        rifleTree.AddChild(RequireMixamoClip(clips, "Rifle_Run"), 5.2f);
+        stLocoRifle.iKOnFeet = true;
+        stLocoRifle.speedParameterActive = true;
+        stLocoRifle.speedParameter = "MoveAnimSpeed";
 
-        AnimatorState stRun = sm.AddState("Run_Flank");
-        stRun.motion = RequireClip(firearmClips, "Run_Flank", "Walk_Patrol");
-        stRun.speedParameterActive = true;
-        stRun.speedParameter = "MoveAnimSpeed";
-
-        AnimatorState stFire = sm.AddState("Aim_Fire_Pistol");
-        stFire.motion = RequireClip(firearmClips, "Aim_Fire_Pistol", "Idle_Combat");
-
-        AnimatorState stMelee = sm.AddState("Melee_Slash");
-        stMelee.motion = RequireClip(meleeClips, "Attack_Melee", "Idle_Combat");
-
-        AnimatorState stHit = sm.AddState("Hit");
-        stHit.motion = RequireClip(firearmClips, "Hit_React", "Idle_Combat");
+        AnimatorState stDowned = sm.AddState("Downed_Idle");
+        stDowned.motion = RequireMixamoClip(clips, "Downed_Idle");
 
         AnimatorState stDeath = sm.AddState("Death");
-        stDeath.motion = RequireClip(firearmClips, "Death", "Idle_Combat");
+        stDeath.motion = RequireMixamoClip(clips, "Survivor_Death");
+        stDeath.speed = 1.65f;
 
-        sm.defaultState = stIdle;
+        // Stance transitions (2H Rifle/SMG/Shotgun vs 1H Pistol/Melee)
+        AddTransition(stLocomotion, stLocoRifle, 0.14f, ("WeaponStance", AnimatorConditionMode.Equals, 2f));
+        AddTransition(stLocoRifle, stLocomotion, 0.14f, ("WeaponStance", AnimatorConditionMode.NotEqual, 2f));
 
-        // Locomotion transitions: Idle_Alert <-> Walk_Patrol (Speed > 0.25) <-> Run_Flank (Speed > 4.8)
-        AddTransition(stIdle, stWalk, 0.12f, ("Speed", AnimatorConditionMode.Greater, 0.25f), ("Speed", AnimatorConditionMode.Less, 4.8f));
-        AddTransition(stIdle, stRun, 0.12f, ("Speed", AnimatorConditionMode.Greater, 4.8f));
-        AddTransition(stWalk, stIdle, 0.14f, ("Speed", AnimatorConditionMode.Less, 0.20f));
-        AddTransition(stWalk, stRun, 0.12f, ("Speed", AnimatorConditionMode.Greater, 4.8f));
-        AddTransition(stRun, stWalk, 0.14f, ("Speed", AnimatorConditionMode.Less, 4.5f), ("Speed", AnimatorConditionMode.Greater, 0.20f));
-        AddTransition(stRun, stIdle, 0.14f, ("Speed", AnimatorConditionMode.Less, 0.20f));
+        // Downed & Death transitions
+        AddAnyTransition(sm, stDowned, 0.14f, ("IsDowned", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddTransition(stDowned, stLocomotion, 0.16f, ("IsDowned", AnimatorConditionMode.IfNot, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddAnyTransition(sm, stDeath, 0.10f, ("IsDead", AnimatorConditionMode.If, 0f));
+        AddTransition(stDeath, stLocomotion, 0.15f, ("IsDead", AnimatorConditionMode.IfNot, 0f));
 
-        // Aiming stance at rest (with smooth break-out into Walk/Run as soon as player moves!)
-        AddTransition(stIdle, stFire, 0.10f, ("IsAiming", AnimatorConditionMode.If, 0f), ("Speed", AnimatorConditionMode.Less, 0.25f));
-        AddTransition(stFire, stIdle, 0.12f, ("IsAiming", AnimatorConditionMode.IfNot, 0f));
-        AddTransition(stFire, stWalk, 0.10f, ("Speed", AnimatorConditionMode.Greater, 0.25f), ("Speed", AnimatorConditionMode.Less, 4.8f));
-        AddTransition(stFire, stRun, 0.10f, ("Speed", AnimatorConditionMode.Greater, 4.8f));
+        // Layer 1: UpperBody_Combat (Override)
+        controller.AddLayer("UpperBody_Combat");
+        AnimatorControllerLayer[] layers = controller.layers;
+        layers[1].avatarMask = upperBodyMask;
+        layers[1].defaultWeight = 1f;
+        layers[1].blendingMode = AnimatorLayerBlendingMode.Override;
+        layers[1].iKPass = false;
+        controller.layers = layers;
 
-        // Combat triggers & Death/Revive
-        AddAnyTransition(sm, stFire, 0.06f, ("Fire", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
-        AddAnyTransition(sm, stMelee, 0.06f, ("AttackMelee", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
-        AddAnyTransition(sm, stHit, 0.05f, ("Hit", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
-        AddAnyTransition(sm, stDeath, 0.08f, ("IsDead", AnimatorConditionMode.If, 0f));
-        AddTransition(stDeath, stIdle, 0.15f, ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AnimatorStateMachine upperSm = controller.layers[1].stateMachine;
+        AnimatorState stUpperEmpty = upperSm.AddState("UpperBody_Empty");
+        stUpperEmpty.motion = null;
+        upperSm.defaultState = stUpperEmpty;
 
-        AddExitTransition(stMelee, stIdle, 0.10f);
-        AddExitTransition(stHit, stIdle, 0.08f);
+        AnimatorState stAimPistol = upperSm.AddState("Aim_Pistol");
+        stAimPistol.motion = RequireMixamoClip(clips, "Pistol_Aim");
+        stAimPistol.iKOnFeet = true;
+
+        AnimatorState stAimRifle = upperSm.AddState("Aim_Rifle");
+        stAimRifle.motion = RequireMixamoClip(clips, "Rifle_Idle");
+        stAimRifle.iKOnFeet = true;
+
+        AnimatorState stFirePistol = upperSm.AddState("Fire_Pistol");
+        stFirePistol.motion = RequireMixamoClip(clips, "Pistol_Shoot");
+        stFirePistol.iKOnFeet = true;
+
+        AnimatorState stFireRifle = upperSm.AddState("Fire_Rifle");
+        stFireRifle.motion = RequireMixamoClip(clips, "Rifle_Aim_Fire");
+        stFireRifle.iKOnFeet = true;
+
+        AnimatorState stMeleeSwing = upperSm.AddState("Melee_Swing");
+        stMeleeSwing.motion = RequireMixamoClip(clips, "Melee_Swing");
+        stMeleeSwing.iKOnFeet = true;
+
+        AnimatorState stHitReact = upperSm.AddState("Hit_React");
+        stHitReact.motion = RequireMixamoClip(clips, "Hit_React");
+        stHitReact.iKOnFeet = true;
+
+        // Aiming transitions
+        AddTransition(stUpperEmpty, stAimPistol, 0.10f,
+            ("WeaponStance", AnimatorConditionMode.Equals, 1f),
+            ("IsAiming", AnimatorConditionMode.If, 0f),
+            ("IsDowned", AnimatorConditionMode.IfNot, 0f),
+            ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddTransition(stAimPistol, stUpperEmpty, 0.12f, ("IsAiming", AnimatorConditionMode.IfNot, 0f));
+        AddTransition(stAimPistol, stUpperEmpty, 0.10f, ("WeaponStance", AnimatorConditionMode.NotEqual, 1f));
+
+        AddTransition(stUpperEmpty, stAimRifle, 0.10f,
+            ("WeaponStance", AnimatorConditionMode.Equals, 2f),
+            ("IsAiming", AnimatorConditionMode.If, 0f),
+            ("IsDowned", AnimatorConditionMode.IfNot, 0f),
+            ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddTransition(stAimRifle, stUpperEmpty, 0.12f, ("IsAiming", AnimatorConditionMode.IfNot, 0f));
+        AddTransition(stAimRifle, stUpperEmpty, 0.10f, ("WeaponStance", AnimatorConditionMode.NotEqual, 2f));
+
+        // One-shot combat triggers (AnyState -> UpperBody action -> UpperBody_Empty)
+        AddAnyTransitionAllowSelf(upperSm, stFirePistol, 0.04f,
+            ("Fire", AnimatorConditionMode.If, 0f),
+            ("WeaponStance", AnimatorConditionMode.Equals, 1f),
+            ("IsDowned", AnimatorConditionMode.IfNot, 0f),
+            ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddExitTransition(stFirePistol, stUpperEmpty, 0.08f);
+
+        AddAnyTransitionAllowSelf(upperSm, stFireRifle, 0.04f,
+            ("Fire", AnimatorConditionMode.If, 0f),
+            ("WeaponStance", AnimatorConditionMode.Equals, 2f),
+            ("IsDowned", AnimatorConditionMode.IfNot, 0f),
+            ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddExitTransition(stFireRifle, stUpperEmpty, 0.08f);
+
+        AddAnyTransitionAllowSelf(upperSm, stMeleeSwing, 0.05f,
+            ("AttackMelee", AnimatorConditionMode.If, 0f),
+            ("IsDowned", AnimatorConditionMode.IfNot, 0f),
+            ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddExitTransition(stMeleeSwing, stUpperEmpty, 0.10f);
+
+        AddAnyTransitionAllowSelf(upperSm, stHitReact, 0.04f,
+            ("Hit", AnimatorConditionMode.If, 0f),
+            ("IsDowned", AnimatorConditionMode.IfNot, 0f),
+            ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddExitTransition(stHitReact, stUpperEmpty, 0.10f);
+
+        // Immediate clear on Downed or Dead from every active upper-body state
+        AnimatorState[] upperStates = { stAimPistol, stAimRifle, stFirePistol, stFireRifle, stMeleeSwing, stHitReact };
+        for (int i = 0; i < upperStates.Length; i++)
+        {
+            AddTransition(upperStates[i], stUpperEmpty, 0.05f, ("IsDowned", AnimatorConditionMode.If, 0f));
+            AddTransition(upperStates[i], stUpperEmpty, 0.05f, ("IsDead", AnimatorConditionMode.If, 0f));
+        }
 
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
@@ -788,64 +946,117 @@ public static class CharacterOverhaulBuilder
 
     private static AnimatorController CreateOrUpdateRaiderAnimatorController(string fbxPath, string controllerPath, bool isFirearm)
     {
-        Dictionary<string, AnimationClip> clips = LoadClipsByName(fbxPath);
-        if (AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath) != null)
-        {
-            AssetDatabase.DeleteAsset(controllerPath);
-        }
+        Dictionary<string, AnimationClip> clips = ConfigureAndLoadAllMixamoClips();
+        AvatarMask upperBodyMask = CreateOrUpdateUpperBodyMask("Mask_Raider_UpperBody.mask");
+        AnimatorController controller = LoadOrResetAnimatorController(controllerPath);
+        controller.AddParameter(new AnimatorControllerParameter { name = "Speed", type = AnimatorControllerParameterType.Float, defaultFloat = 0f });
+        controller.AddParameter(new AnimatorControllerParameter { name = "MoveAnimSpeed", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
+        controller.AddParameter(new AnimatorControllerParameter { name = "IsAiming", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+        controller.AddParameter(new AnimatorControllerParameter { name = "Fire", type = AnimatorControllerParameterType.Trigger });
+        controller.AddParameter(new AnimatorControllerParameter { name = "AttackMelee", type = AnimatorControllerParameterType.Trigger });
+        controller.AddParameter(new AnimatorControllerParameter { name = "Hit", type = AnimatorControllerParameterType.Trigger });
+        controller.AddParameter(new AnimatorControllerParameter { name = "IsDead", type = AnimatorControllerParameterType.Bool, defaultBool = false });
 
-        AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
-        controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
-        controller.AddParameter("IsAiming", AnimatorControllerParameterType.Bool);
-        controller.AddParameter("Fire", AnimatorControllerParameterType.Trigger);
-        controller.AddParameter("AttackMelee", AnimatorControllerParameterType.Trigger);
-        controller.AddParameter("Hit", AnimatorControllerParameterType.Trigger);
-        controller.AddParameter("IsDead", AnimatorControllerParameterType.Bool);
+        // Base Layer (iKPass = true) with 1D Stride-Matched Locomotion BlendTree + Death
+        AnimatorControllerLayer[] baseLayers = controller.layers;
+        baseLayers[0].iKPass = true;
+        controller.layers = baseLayers;
 
         AnimatorStateMachine sm = controller.layers[0].stateMachine;
 
-        AnimatorState stIdle = sm.AddState("Idle_Combat");
-        stIdle.motion = RequireClip(clips, "Idle_Combat");
-        AnimatorState stWalk = sm.AddState("Walk_Patrol");
-        stWalk.motion = RequireClip(clips, "Walk_Patrol", "Idle_Combat");
-        AnimatorState stRun = sm.AddState("Run_Flank");
-        stRun.motion = RequireClip(clips, "Run_Flank", "Walk_Patrol");
-        AnimatorState stFire = sm.AddState("Aim_Fire_Pistol");
-        stFire.motion = RequireClip(clips, "Aim_Fire_Pistol", "Idle_Combat");
-        AnimatorState stMelee = sm.AddState("Attack_Melee");
-        stMelee.motion = RequireClip(clips, "Attack_Melee", "Idle_Combat");
-        AnimatorState stHit = sm.AddState("Hit_React");
-        stHit.motion = RequireClip(clips, "Hit_React", "Idle_Combat");
+        AnimatorState stLocomotion = controller.CreateBlendTreeInController("Locomotion", out BlendTree locoTree, 0);
+        locoTree.blendType = BlendTreeType.Simple1D;
+        locoTree.blendParameter = "Speed";
+        locoTree.useAutomaticThresholds = false;
+        if (isFirearm)
+        {
+            locoTree.AddChild(RequireMixamoClip(clips, "Idle_Combat"), 0.0f);
+            locoTree.AddChild(RequireMixamoClip(clips, "Walk_Patrol"), 1.9f);
+            locoTree.AddChild(RequireMixamoClip(clips, "Run_Flank"), 4.0f);
+        }
+        else
+        {
+            locoTree.AddChild(RequireMixamoClip(clips, "Idle_Alert"), 0.0f);
+            locoTree.AddChild(RequireMixamoClip(clips, "Walk"), 1.8f);
+            locoTree.AddChild(RequireMixamoClip(clips, "Run"), 4.5f);
+        }
+        stLocomotion.iKOnFeet = true;
+        stLocomotion.speedParameterActive = true;
+        stLocomotion.speedParameter = "MoveAnimSpeed";
+        sm.defaultState = stLocomotion;
+
         AnimatorState stDeath = sm.AddState("Death");
-        stDeath.motion = RequireClip(clips, "Death", "Idle_Combat");
+        stDeath.motion = RequireMixamoClip(clips, "Death");
+        stDeath.speed = 1.75f;
 
-        sm.defaultState = stIdle;
+        AddAnyTransition(sm, stDeath, 0.12f, ("IsDead", AnimatorConditionMode.If, 0f));
+        AddTransition(stDeath, stLocomotion, 0.15f, ("IsDead", AnimatorConditionMode.IfNot, 0f));
 
-        AddTransition(stIdle, stWalk, 0.12f, ("Speed", AnimatorConditionMode.Greater, 0.15f), ("Speed", AnimatorConditionMode.Less, 2.9f));
-        AddTransition(stIdle, stRun, 0.12f, ("Speed", AnimatorConditionMode.Greater, 2.9f));
-        AddTransition(stWalk, stIdle, 0.14f, ("Speed", AnimatorConditionMode.Less, 0.12f));
-        AddTransition(stWalk, stRun, 0.12f, ("Speed", AnimatorConditionMode.Greater, 2.9f));
-        AddTransition(stRun, stWalk, 0.14f, ("Speed", AnimatorConditionMode.Less, 2.6f), ("Speed", AnimatorConditionMode.Greater, 0.12f));
-        AddTransition(stRun, stIdle, 0.14f, ("Speed", AnimatorConditionMode.Less, 0.12f));
+        // Layer 1: UpperBody_Combat (Mask_Raider_UpperBody.mask, Override, weight = 1.0)
+        controller.AddLayer("UpperBody_Combat");
+        AnimatorControllerLayer[] layers = controller.layers;
+        layers[1].avatarMask = upperBodyMask;
+        layers[1].defaultWeight = 1f;
+        layers[1].blendingMode = AnimatorLayerBlendingMode.Override;
+        layers[1].iKPass = false;
+        controller.layers = layers;
+
+        AnimatorStateMachine upperSm = controller.layers[1].stateMachine;
+        AnimatorState stUpperEmpty = upperSm.AddState("UpperBody_Empty");
+        stUpperEmpty.motion = null;
+        upperSm.defaultState = stUpperEmpty;
+
+        AnimatorState stAimFire = upperSm.AddState("Aim_Fire_Pistol");
+        stAimFire.motion = RequireMixamoClip(clips, "Aim_Fire_Pistol");
+        stAimFire.iKOnFeet = true;
+
+        AnimatorState stAttackMelee = upperSm.AddState("Attack_Melee");
+        stAttackMelee.motion = RequireMixamoClip(clips, "Attack_Melee");
+        stAttackMelee.iKOnFeet = true;
+
+        AnimatorState stHitReact = upperSm.AddState("Hit_React");
+        stHitReact.motion = RequireMixamoClip(clips, "Hit_React");
+        stHitReact.iKOnFeet = true;
 
         if (isFirearm)
         {
-            AddTransition(stIdle, stFire, 0.10f, ("IsAiming", AnimatorConditionMode.If, 0f));
-            AddTransition(stFire, stIdle, 0.12f, ("IsAiming", AnimatorConditionMode.IfNot, 0f));
+            AddTransition(stUpperEmpty, stAimFire, 0.10f,
+                ("IsAiming", AnimatorConditionMode.If, 0f),
+                ("IsDead", AnimatorConditionMode.IfNot, 0f));
+            AddTransition(stAimFire, stUpperEmpty, 0.12f, ("IsAiming", AnimatorConditionMode.IfNot, 0f));
         }
 
-        AddAnyTransition(sm, stFire, 0.06f, ("Fire", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
-        AddAnyTransition(sm, stMelee, 0.06f, ("AttackMelee", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
-        AddAnyTransition(sm, stHit, 0.05f, ("Hit", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
-        AddAnyTransition(sm, stDeath, 0.08f, ("IsDead", AnimatorConditionMode.If, 0f));
+        AddAnyTransitionAllowSelf(upperSm, stAimFire, 0.05f, ("Fire", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddAnyTransitionAllowSelf(upperSm, stAttackMelee, 0.05f, ("AttackMelee", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddAnyTransitionAllowSelf(upperSm, stHitReact, 0.04f, ("Hit", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
 
-        AddExitTransition(stFire, stIdle, 0.10f);
-        AddExitTransition(stMelee, stIdle, 0.10f);
-        AddExitTransition(stHit, stIdle, 0.08f);
+        AddExitTransition(stAimFire, stUpperEmpty, 0.10f);
+        AddExitTransition(stAttackMelee, stUpperEmpty, 0.12f);
+        AddExitTransition(stHitReact, stUpperEmpty, 0.10f);
+
+        AddTransition(stAimFire, stUpperEmpty, 0.05f, ("IsDead", AnimatorConditionMode.If, 0f));
+        AddTransition(stAttackMelee, stUpperEmpty, 0.05f, ("IsDead", AnimatorConditionMode.If, 0f));
+        AddTransition(stHitReact, stUpperEmpty, 0.05f, ("IsDead", AnimatorConditionMode.If, 0f));
 
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();
         return controller;
+    }
+
+    private static void AddAnyTransitionAllowSelf(
+        AnimatorStateMachine sm,
+        AnimatorState to,
+        float duration,
+        params (string param, AnimatorConditionMode mode, float threshold)[] conditions)
+    {
+        AnimatorStateTransition tr = sm.AddAnyStateTransition(to);
+        tr.hasExitTime = false;
+        tr.canTransitionToSelf = true;
+        tr.duration = duration;
+        for (int i = 0; i < conditions.Length; i++)
+        {
+            tr.AddCondition(conditions[i].mode, conditions[i].threshold, conditions[i].param);
+        }
     }
 
     private static void AddTransition(
@@ -935,6 +1146,23 @@ public static class CharacterOverhaulBuilder
             modelInst.transform.localRotation = Quaternion.identity;
             modelInst.transform.localScale = Vector3.one;
             ApplyCharMaterials(modelInst, charMats);
+            if (archetype == EnemyArchetype.Runner && charMats.TryGetValue("Mat_Char_Zombie_Runner_Hair", out Material runnerHairMat))
+            {
+                foreach (Renderer r in modelInst.GetComponentsInChildren<Renderer>(true))
+                {
+                    Material[] mats = r.sharedMaterials;
+                    bool changed = false;
+                    for (int m = 0; m < mats.Length; m++)
+                    {
+                        if (mats[m] != null && string.Equals(mats[m].name, "Mat_Char_Zombie_Hair", StringComparison.OrdinalIgnoreCase))
+                        {
+                            mats[m] = runnerHairMat;
+                            changed = true;
+                        }
+                    }
+                    if (changed) r.sharedMaterials = mats;
+                }
+            }
             EnableSkinnedMeshOffscreenUpdates(modelInst);
 
             Animator anim = modelInst.GetComponent<Animator>() ?? modelInst.GetComponentInChildren<Animator>(true);
@@ -1007,6 +1235,7 @@ public static class CharacterOverhaulBuilder
             firearmInst.transform.localRotation = Quaternion.identity;
             firearmInst.transform.localScale = Vector3.one;
             ApplyCharMaterials(firearmInst, charMats);
+            ApplyCompressedUnderVestBlendShape(firearmInst);
             EnableSkinnedMeshOffscreenUpdates(firearmInst);
 
             Animator firearmAnim = firearmInst.GetComponent<Animator>() ?? firearmInst.GetComponentInChildren<Animator>(true);
@@ -1022,6 +1251,7 @@ public static class CharacterOverhaulBuilder
             meleeInst.transform.localRotation = Quaternion.identity;
             meleeInst.transform.localScale = Vector3.one;
             ApplyCharMaterials(meleeInst, charMats);
+            ApplyCompressedUnderVestBlendShape(meleeInst);
             EnableSkinnedMeshOffscreenUpdates(meleeInst);
 
             Animator meleeAnim = meleeInst.GetComponent<Animator>() ?? meleeInst.GetComponentInChildren<Animator>(true);
@@ -1059,6 +1289,20 @@ public static class CharacterOverhaulBuilder
         finally
         {
             UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    private static void ApplyCompressedUnderVestBlendShape(GameObject root)
+    {
+        if (root == null) return;
+        foreach (SkinnedMeshRenderer smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            if (smr == null || smr.sharedMesh == null) continue;
+            int idx = smr.sharedMesh.GetBlendShapeIndex("Compressed_UnderVest");
+            if (idx >= 0)
+            {
+                smr.SetBlendShapeWeight(idx, 100f);
+            }
         }
     }
 
@@ -1322,15 +1566,55 @@ public static class CharacterOverhaulBuilder
         public string RelativeFbxPath;
         public string TargetClipName;
         public bool Loop;
+        public float RotationOffsetY = 0f;
     }
 
-    private static AnimationClip TryConfigureAndLoadMixamoClip(MixamoClipSpec spec)
+    private static MixamoClipSpec[] GetAllMixamoClipSpecs()
+    {
+        return new[]
+        {
+            // Survivor (12 clips)
+            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Idle_Alert.fbx", TargetClipName = "Idle_Alert", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Walk.fbx", TargetClipName = "Walk", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Run.fbx", TargetClipName = "Run", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Rifle_Idle.fbx", TargetClipName = "Rifle_Idle", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Rifle_Walk.fbx", TargetClipName = "Rifle_Walk", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Rifle_Run.fbx", TargetClipName = "Rifle_Run", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Rifle_Aim.fbx", TargetClipName = "Rifle_Aim_Fire", Loop = false },
+            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Pistol_Aim.fbx", TargetClipName = "Pistol_Aim", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Pistol_Shoot.fbx", TargetClipName = "Pistol_Shoot", Loop = false },
+            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Melee_Swing.fbx", TargetClipName = "Melee_Swing", Loop = false },
+            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Downed_Idle.fbx", TargetClipName = "Downed_Idle", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Death.fbx", TargetClipName = "Survivor_Death", Loop = false },
+
+            // Zombies & Shared (10 clips)
+            new MixamoClipSpec { RelativeFbxPath = "Zombies/MX_Zombie_Walker_Idle.fbx", TargetClipName = "Idle", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Zombies/MX_Zombie_Walker_Walk.fbx", TargetClipName = "Walk_Shamble", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Zombies/MX_Zombie_Walker_Chase.fbx", TargetClipName = "Chase", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Zombies/MX_Zombie_Walker_Attack.fbx", TargetClipName = "Attack_Bite", Loop = false },
+            new MixamoClipSpec { RelativeFbxPath = "Zombies/MX_Zombie_Runner_Idle.fbx", TargetClipName = "Idle_Twitch", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Zombies/MX_Zombie_Runner_Stalk.fbx", TargetClipName = "Walk_Stalk", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Zombies/MX_Zombie_Runner_Sprint.fbx", TargetClipName = "Sprint_Aggressive", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Zombies/MX_Zombie_Runner_Attack.fbx", TargetClipName = "Attack_Slash", Loop = false },
+            new MixamoClipSpec { RelativeFbxPath = "Zombies/MX_Shared_Hit_React.fbx", TargetClipName = "Hit_React", Loop = false },
+            new MixamoClipSpec { RelativeFbxPath = "Zombies/MX_Shared_Death.fbx", TargetClipName = "Death", Loop = false },
+
+            // Raiders (5 clips)
+            new MixamoClipSpec { RelativeFbxPath = "Raiders/MX_Raider_Pistol_Idle.fbx", TargetClipName = "Idle_Combat", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Raiders/MX_Raider_Pistol_Walk.fbx", TargetClipName = "Walk_Patrol", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Raiders/MX_Raider_Run_Flank.fbx", TargetClipName = "Run_Flank", Loop = true },
+            new MixamoClipSpec { RelativeFbxPath = "Raiders/MX_Raider_Pistol_Shoot.fbx", TargetClipName = "Aim_Fire_Pistol", Loop = false },
+            new MixamoClipSpec { RelativeFbxPath = "Raiders/MX_Raider_Melee_Slash.fbx", TargetClipName = "Attack_Melee", Loop = false },
+        };
+    }
+
+    private static AnimationClip ConfigureAndLoadMixamoClip(MixamoClipSpec spec)
     {
         string fullPath = MixamoAnimRoot + "/" + spec.RelativeFbxPath;
         var importer = AssetImporter.GetAtPath(fullPath) as ModelImporter;
         if (importer == null)
         {
-            return null;
+            throw new Exception($"Missing mandatory Mixamo FBX at {fullPath}. Run Mixamo import before building animators.");
         }
 
         bool dirty = false;
@@ -1354,95 +1638,132 @@ public static class CharacterOverhaulBuilder
             importer.SaveAndReimport();
         }
 
+        bool keepOrigOrient = Mathf.Abs(spec.RotationOffsetY) <= 0.01f;
+        float desiredRotOffsetY = keepOrigOrient ? 0f : spec.RotationOffsetY;
+
         ModelImporterClipAnimation[] defaults = importer.defaultClipAnimations;
-        if (defaults != null && defaults.Length > 0)
+        if (defaults == null || defaults.Length == 0)
         {
-            ModelImporterClipAnimation[] existing = importer.clipAnimations;
-            bool needsClipReimport = existing == null || existing.Length != defaults.Length
-                || !string.Equals(existing[0].name, spec.TargetClipName, StringComparison.Ordinal)
-                || existing[0].loopTime != spec.Loop
-                || !existing[0].lockRootPositionXZ;
-            if (needsClipReimport)
-            {
-                for (int i = 0; i < defaults.Length; i++)
-                {
-                    if (i == 0) defaults[i].name = spec.TargetClipName;
-                    defaults[i].loopTime = spec.Loop;
-                    defaults[i].loopPose = spec.Loop;
-                    defaults[i].lockRootRotation = true;
-                    defaults[i].lockRootHeightY = true;
-                    defaults[i].lockRootPositionXZ = true;
-                    defaults[i].keepOriginalOrientation = true;
-                    defaults[i].keepOriginalPositionY = true;
-                    defaults[i].keepOriginalPositionXZ = true;
-                }
-                importer.clipAnimations = defaults;
-                importer.SaveAndReimport();
-            }
+            throw new Exception($"Mixamo FBX {fullPath} contains no default animation clips.");
         }
 
-        return AssetDatabase.LoadAllAssetsAtPath(fullPath)
+        ModelImporterClipAnimation[] existing = importer.clipAnimations;
+        bool needsClipReimport = existing == null || existing.Length != defaults.Length
+            || !string.Equals(existing[0].name, spec.TargetClipName, StringComparison.Ordinal)
+            || existing[0].loopTime != spec.Loop
+            || existing[0].loopPose != spec.Loop
+            || !existing[0].lockRootRotation
+            || !existing[0].lockRootHeightY
+            || !existing[0].lockRootPositionXZ
+            || existing[0].keepOriginalOrientation != keepOrigOrient
+            || Mathf.Abs(existing[0].rotationOffset - desiredRotOffsetY) > 0.01f
+            || !existing[0].keepOriginalPositionY
+            || !existing[0].keepOriginalPositionXZ;
+
+        if (needsClipReimport)
+        {
+            for (int i = 0; i < defaults.Length; i++)
+            {
+                if (i == 0) defaults[i].name = spec.TargetClipName;
+                defaults[i].loopTime = spec.Loop;
+                defaults[i].loopPose = spec.Loop;
+                defaults[i].lockRootRotation = true;
+                defaults[i].lockRootHeightY = true;
+                defaults[i].lockRootPositionXZ = true;
+                defaults[i].keepOriginalOrientation = keepOrigOrient;
+                defaults[i].rotationOffset = desiredRotOffsetY;
+                defaults[i].keepOriginalPositionY = true;
+                defaults[i].keepOriginalPositionXZ = true;
+            }
+            importer.clipAnimations = defaults;
+            importer.SaveAndReimport();
+        }
+
+        Avatar avatar = AssetDatabase.LoadAllAssetsAtPath(fullPath).OfType<Avatar>().FirstOrDefault();
+        if (avatar == null || !avatar.isValid || !avatar.isHuman)
+        {
+            throw new Exception($"Invalid Humanoid Avatar on Mixamo FBX {fullPath} (avatar={avatar}, isValid={avatar?.isValid}, isHuman={avatar?.isHuman}).");
+        }
+
+        AnimationClip clip = AssetDatabase.LoadAllAssetsAtPath(fullPath)
             .OfType<AnimationClip>()
             .FirstOrDefault(c => !c.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase));
+        if (clip == null)
+        {
+            throw new Exception($"No AnimationClip asset found inside Mixamo FBX {fullPath}.");
+        }
+
+        return clip;
     }
 
-    private static Dictionary<string, AnimationClip> ResolveCharacterClips(string fallbackFbxPath, MixamoClipSpec[] mixamoSpecs)
+    private static Dictionary<string, AnimationClip> ConfigureAndLoadAllMixamoClips()
     {
-        Dictionary<string, AnimationClip> resolved = LoadClipsByName(fallbackFbxPath);
-        if (mixamoSpecs == null) return resolved;
-
-        for (int i = 0; i < mixamoSpecs.Length; i++)
+        MixamoClipSpec[] specs = GetAllMixamoClipSpecs();
+        var clips = new Dictionary<string, AnimationClip>(specs.Length, StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < specs.Length; i++)
         {
-            AnimationClip mxClip = TryConfigureAndLoadMixamoClip(mixamoSpecs[i]);
-            if (mxClip != null)
-            {
-                resolved[mixamoSpecs[i].TargetClipName] = mxClip;
-            }
+            clips[specs[i].TargetClipName] = ConfigureAndLoadMixamoClip(specs[i]);
         }
-        return resolved;
+
+        return clips;
+    }
+
+    private static AnimationClip RequireMixamoClip(Dictionary<string, AnimationClip> clips, string clipName)
+    {
+        if (clips != null && clips.TryGetValue(clipName, out AnimationClip clip) && clip != null)
+        {
+            return clip;
+        }
+
+        throw new Exception($"Strict Mixamo clip '{clipName}' missing! Fallback to embedded character FBX clips is forbidden.");
+    }
+
+    private static string BuildMixamoClipDiagnosticsReport(Dictionary<string, AnimationClip> clips)
+    {
+        MixamoClipSpec[] specs = GetAllMixamoClipSpecs();
+        var sb = new System.Text.StringBuilder(1024);
+        sb.AppendLine($"=== [MIXAMO 27-CLIP DIAGNOSTICS ({specs.Length} clips)] ===");
+        for (int i = 0; i < specs.Length; i++)
+        {
+            MixamoClipSpec spec = specs[i];
+            AnimationClip c = RequireMixamoClip(clips, spec.TargetClipName);
+            float avgSpeed = c.averageSpeed.magnitude;
+            sb.AppendLine($"  {spec.TargetClipName,-20} | len={c.length:F3}s | avgSpeed={avgSpeed:F3} m/s ({c.averageSpeed}) | loop={spec.Loop} | rotY={spec.RotationOffsetY:F1}");
+        }
+
+        return sb.ToString();
     }
 
     private static AnimatorController CreateOrUpdateSurvivorAnimatorController()
     {
-        var survivorMixamoSpecs = new[]
-        {
-            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Idle_Alert.fbx", TargetClipName = "Idle_Alert", Loop = true },
-            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Walk.fbx", TargetClipName = "Walk", Loop = true },
-            new MixamoClipSpec { RelativeFbxPath = "Survivor/MX_Survivor_Run.fbx", TargetClipName = "Run", Loop = true },
-        };
+        Dictionary<string, AnimationClip> clips = ConfigureAndLoadAllMixamoClips();
+        AnimationClip idleClip = RequireMixamoClip(clips, "Idle_Alert");
 
-        Dictionary<string, AnimationClip> clips = ResolveCharacterClips(SurvivorFbxPath, survivorMixamoSpecs);
-        AnimationClip idleClip = RequireClip(clips, "Idle_Alert");
-
-        if (AssetDatabase.LoadAssetAtPath<AnimatorController>(SurvivorControllerPath) != null)
-        {
-            AssetDatabase.DeleteAsset(SurvivorControllerPath);
-        }
-
-        AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(SurvivorControllerPath);
+        AnimatorController controller = LoadOrResetAnimatorController(SurvivorControllerPath);
         controller.AddParameter(new AnimatorControllerParameter { name = "Speed", type = AnimatorControllerParameterType.Float, defaultFloat = 0f });
+
+        AnimatorControllerLayer[] baseLayers = controller.layers;
+        baseLayers[0].iKPass = true;
+        controller.layers = baseLayers;
 
         AnimatorStateMachine sm = controller.layers[0].stateMachine;
         AnimatorState idleState = sm.AddState("Idle_Alert");
         idleState.motion = idleClip;
+        idleState.iKOnFeet = true;
         sm.defaultState = idleState;
 
-        if (clips.TryGetValue("Walk", out AnimationClip walkClip))
-        {
-            AnimatorState walkState = sm.AddState("Walk");
-            walkState.motion = walkClip;
-            AddTransition(idleState, walkState, 0.14f, ("Speed", AnimatorConditionMode.Greater, 0.15f));
-            AddTransition(walkState, idleState, 0.16f, ("Speed", AnimatorConditionMode.Less, 0.12f));
+        AnimatorState walkState = sm.AddState("Walk");
+        walkState.motion = RequireMixamoClip(clips, "Walk");
+        walkState.iKOnFeet = true;
+        AddTransition(idleState, walkState, 0.14f, ("Speed", AnimatorConditionMode.Greater, 0.15f));
+        AddTransition(walkState, idleState, 0.16f, ("Speed", AnimatorConditionMode.Less, 0.12f));
 
-            if (clips.TryGetValue("Run", out AnimationClip runClip))
-            {
-                AnimatorState runState = sm.AddState("Run");
-                runState.motion = runClip;
-                AddTransition(walkState, runState, 0.12f, ("Speed", AnimatorConditionMode.Greater, 3.2f));
-                AddTransition(runState, walkState, 0.14f, ("Speed", AnimatorConditionMode.Less, 2.8f));
-                AddTransition(runState, idleState, 0.16f, ("Speed", AnimatorConditionMode.Less, 0.12f));
-            }
-        }
+        AnimatorState runState = sm.AddState("Run");
+        runState.motion = RequireMixamoClip(clips, "Run");
+        runState.iKOnFeet = true;
+        AddTransition(walkState, runState, 0.12f, ("Speed", AnimatorConditionMode.Greater, 3.2f));
+        AddTransition(runState, walkState, 0.14f, ("Speed", AnimatorConditionMode.Less, 2.8f));
+        AddTransition(runState, idleState, 0.16f, ("Speed", AnimatorConditionMode.Less, 0.12f));
 
         EditorUtility.SetDirty(controller);
         AssetDatabase.SaveAssets();

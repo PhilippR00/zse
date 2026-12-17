@@ -178,17 +178,25 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -2579539806779678085, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.77223504
+    - target: {fileID: -6874950968814935562, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.044748083
       objectReference: {fileID: 0}
-    - target: {fileID: -2579539806779678085, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0.04043867
+    - target: {fileID: -6874950968814935562, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.046233203
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
       propertyPath: m_Name
       value: Char_Zombie_Walker
+      objectReference: {fileID: 0}
+    - target: {fileID: 4405043093417593172, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.044748083
+      objectReference: {fileID: 0}
+    - target: {fileID: 4405043093417593172, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0.046233203
       objectReference: {fileID: 0}
     - target: {fileID: 4580987918559930941, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
       propertyPath: m_UpdateWhenOffscreen

@@ -17,8 +17,8 @@ namespace ZSE.Tests.PlayMode
     /// - BUG-051: 2-Peer NGO Host + Client on Map01_Lindenstrasse verifies both Remote Avatars
     ///   have world renderer bounds min.y within [-0.08m, +0.12m] above ground/terrain (0 floating!),
     ///   and captures a verification screenshot under Docs/Bugs/Screenshots/Pass6_Verify/.
-    /// - BUG-056: Verifies AC_Survivor_Coop.controller Humanoid retargeting & CoopRemotePlayerAvatar
-    ///   smoothly transitions Idle_Alert <-> Walk_Patrol <-> Run_Flank based on replicated movement speed.
+    /// - BUG-056: Verifies AC_Survivor_Coop.controller Mixamo 1D BlendTree (Locomotion: Idle_Alert / Walk / Run)
+    ///   & CoopRemotePlayerAvatar smoothly drive Speed & stride-matched MoveAnimSpeed across Idle -> Walk -> Sprint -> Idle.
     /// </summary>
     [TestFixture]
     public sealed class Pass6AvatarGroundingAndAnimPlayModeTests
@@ -249,63 +249,68 @@ namespace ZSE.Tests.PlayMode
             Assert.That(avatar.CharacterAnimator, Is.Not.Null);
             Assert.That(avatar.CharacterAnimator.runtimeAnimatorController, Is.SameAs(coopAc));
 
-            // 1. Initial rest state -> Idle_Alert (hold melee slot 0 so IsAiming stays false)
+            // 1. Initial rest state -> Locomotion 1D BlendTree at Speed ~= 0 (hold melee slot 0 so IsAiming stays false)
             Vector3 pos = new Vector3(0f, 0f, 0f);
             avatar.ApplyReplicatedState(pos, 0f, true, true, PlayerLifeState.Alive, 0, 0, 0, WeaponAttachmentFlags.None, "melee_crowbar", "gun_pistol_9mm", "Jonas");
             yield return null;
             yield return null;
-            Assert.That(avatar.CharacterAnimator.GetCurrentAnimatorStateInfo(0).IsName("Idle_Alert"), Is.True,
-                "Initial rest state must be Idle_Alert.");
+            Assert.That(avatar.CharacterAnimator.GetCurrentAnimatorStateInfo(0).IsName("Locomotion"), Is.True,
+                "Initial rest state must be the Mixamo Locomotion 1D BlendTree.");
+            Assert.That(avatar.CharacterAnimator.GetFloat("Speed"), Is.LessThan(0.15f));
+            Assert.That(avatar.CharacterAnimator.GetFloat("MoveAnimSpeed"), Is.EqualTo(1.0f).Within(0.05f));
 
-            // 2. Simulate Walk at ~3.5 m/s -> Speed rises & state switches to Walk_Patrol
+            // 2. Simulate Walk at ~3.5 m/s -> Speed rises in Locomotion BlendTree with stride-matched MoveAnimSpeed
             float walkStart = Time.realtimeSinceStartup;
             while (Time.realtimeSinceStartup - walkStart < 1.0f)
             {
                 pos += Vector3.forward * (3.5f * Time.deltaTime);
                 avatar.ApplyReplicatedState(pos, 0f, true, true, PlayerLifeState.Alive, 0, 0, 0, WeaponAttachmentFlags.None, "melee_crowbar", "gun_pistol_9mm", "Jonas");
                 yield return null;
-                if (avatar.CharacterAnimator.GetFloat("Speed") > 2.2f &&
-                    avatar.CharacterAnimator.GetCurrentAnimatorStateInfo(0).IsName("Walk_Patrol"))
+                if (avatar.CharacterAnimator.GetFloat("Speed") > 2.2f)
                 {
                     break;
                 }
             }
             Assert.That(avatar.CharacterAnimator.GetFloat("Speed"), Is.GreaterThan(1.5f), "Walking must drive Animator Speed.");
-            Assert.That(avatar.CharacterAnimator.GetCurrentAnimatorStateInfo(0).IsName("Walk_Patrol"), Is.True,
-                "BUG-056: Walking remote avatar must transition into Walk_Patrol.");
+            Assert.That(avatar.CharacterAnimator.GetFloat("MoveAnimSpeed"), Is.InRange(0.75f, 1.35f),
+                "BUG-056: Walking remote avatar must drive stride-matched MoveAnimSpeed.");
+            Assert.That(avatar.CharacterAnimator.GetCurrentAnimatorStateInfo(0).IsName("Locomotion"), Is.True,
+                "BUG-056: Walking remote avatar must remain in Mixamo Locomotion BlendTree.");
 
-            // 3. Simulate Sprint at ~7.2 m/s -> Speed > 4.8 & state switches to Run_Flank
+            // 3. Simulate Sprint at ~7.2 m/s -> Speed > 4.8 & MoveAnimSpeed > 1.04 in Locomotion BlendTree
             float runStart = Time.realtimeSinceStartup;
             while (Time.realtimeSinceStartup - runStart < 1.2f)
             {
                 pos += Vector3.forward * (7.2f * Time.deltaTime);
                 avatar.ApplyReplicatedState(pos, 0f, true, true, PlayerLifeState.Alive, 0, 0, 0, WeaponAttachmentFlags.None, "melee_crowbar", "gun_pistol_9mm", "Jonas");
                 yield return null;
-                if (avatar.CharacterAnimator.GetFloat("Speed") > 5.0f &&
-                    avatar.CharacterAnimator.GetCurrentAnimatorStateInfo(0).IsName("Run_Flank"))
+                if (avatar.CharacterAnimator.GetFloat("Speed") > 5.4f &&
+                    avatar.CharacterAnimator.GetFloat("MoveAnimSpeed") > 1.04f)
                 {
                     break;
                 }
             }
             Assert.That(avatar.CharacterAnimator.GetFloat("Speed"), Is.GreaterThan(4.8f), "Sprinting must drive Animator Speed > 4.8.");
-            Assert.That(avatar.CharacterAnimator.GetCurrentAnimatorStateInfo(0).IsName("Run_Flank"), Is.True,
-                "BUG-056: Sprinting remote avatar must transition into Run_Flank.");
+            Assert.That(avatar.CharacterAnimator.GetFloat("MoveAnimSpeed"), Is.GreaterThan(1.02f),
+                "BUG-056: Sprinting > 5.2 m/s must scale MoveAnimSpeed > 1.0 for Mixamo Run stride matching.");
+            Assert.That(avatar.CharacterAnimator.GetCurrentAnimatorStateInfo(0).IsName("Locomotion"), Is.True,
+                "BUG-056: Sprinting remote avatar must blend smoothly inside Mixamo Locomotion BlendTree.");
 
-            // 4. Stop moving -> Speed drops to 0 & state returns cleanly to Idle_Alert
+            // 4. Stop moving -> Speed drops to 0 & MoveAnimSpeed resets to 1.0 inside Locomotion
             float stopStart = Time.realtimeSinceStartup;
-            while (Time.realtimeSinceStartup - stopStart < 1.5f)
+            while (Time.realtimeSinceStartup - stopStart < 1.8f)
             {
                 avatar.ApplyReplicatedState(pos, 0f, true, true, PlayerLifeState.Alive, 0, 0, 0, WeaponAttachmentFlags.None, "melee_crowbar", "gun_pistol_9mm", "Jonas");
                 yield return null;
-                if (avatar.CharacterAnimator.GetFloat("Speed") < 0.2f &&
-                    avatar.CharacterAnimator.GetCurrentAnimatorStateInfo(0).IsName("Idle_Alert"))
+                if (avatar.CharacterAnimator.GetFloat("Speed") < 0.15f)
                 {
                     break;
                 }
             }
             Assert.That(avatar.CharacterAnimator.GetFloat("Speed"), Is.LessThan(0.25f));
-            Assert.That(avatar.CharacterAnimator.GetCurrentAnimatorStateInfo(0).IsName("Idle_Alert"), Is.True,
-                "BUG-056: Stopped remote avatar must transition back to Idle_Alert.");
+            Assert.That(avatar.CharacterAnimator.GetFloat("MoveAnimSpeed"), Is.EqualTo(1.0f).Within(0.05f));
+            Assert.That(avatar.CharacterAnimator.GetCurrentAnimatorStateInfo(0).IsName("Locomotion"), Is.True,
+                "BUG-056: Stopped remote avatar must settle cleanly back to Idle inside Locomotion BlendTree.");
 #else
             Assert.Ignore("Editor-only AssetDatabase prefab lookup.");
             yield break;

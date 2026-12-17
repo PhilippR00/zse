@@ -94,6 +94,8 @@ namespace ZSE.Game.Runtime
         private RaidInventoryOverlayController _cachedInventoryOverlay;
         private bool _searchedUiRefs;
         private int _shotSequence;
+        private byte _actionEventSeq;
+        private byte _actionEventKind;
 
         public CombatAndNoiseConfig Config => _config;
         public WeaponCatalogConfig WeaponCatalog => _weaponCatalog;
@@ -161,6 +163,17 @@ namespace ZSE.Game.Runtime
         public float LastMuzzleFlashScale { get; private set; } = 1.0f;
         public bool LastFireWasSuppressed { get; private set; }
         public int LastShotPelletCount { get; private set; }
+        public byte CurrentActionEventSeq => _actionEventSeq;
+        public byte CurrentActionEventKind => _actionEventKind;
+
+        public void RecordActionEvent(byte eventKind)
+        {
+            _actionEventKind = eventKind;
+            unchecked
+            {
+                _actionEventSeq++;
+            }
+        }
 
         public bool IsAuthority
         {
@@ -707,6 +720,7 @@ namespace ZSE.Game.Runtime
                 }
 
                 hitTarget = ResolveFirearmHit(origin, dir, result, firearmStats, out killedTarget);
+                RecordActionEvent(1);
             }
             else
             {
@@ -715,6 +729,7 @@ namespace ZSE.Game.Runtime
                 LastFireWasSuppressed = false;
                 LastShotPelletCount = 1;
                 hitTarget = ResolveMeleeHit(origin, dir, result, out killedTarget);
+                RecordActionEvent(2);
             }
 
             AttackResolved?.Invoke(result, hitTarget, killedTarget);
@@ -795,6 +810,7 @@ namespace ZSE.Game.Runtime
                     AttackFailureReason.None,
                     LastShotPelletCount);
                 AttackResolved?.Invoke(confirmed, hitTarget, killedTarget);
+                RecordActionEvent(1);
             }
             else
             {
@@ -825,6 +841,7 @@ namespace ZSE.Game.Runtime
                     AttackFailureReason.None,
                     1);
                 AttackResolved?.Invoke(confirmed, hitTarget, killedTarget);
+                RecordActionEvent(2);
             }
         }
 
@@ -839,6 +856,11 @@ namespace ZSE.Game.Runtime
             int applied = _combatState.ApplyDamage(damage, applyArmorMitigation);
             if (applied > 0)
             {
+                if (!_combatState.IsDead)
+                {
+                    RecordActionEvent(3);
+                }
+
                 PlayerDamaged?.Invoke(applied);
                 if (_combatState.IsDead)
                 {
@@ -1741,6 +1763,8 @@ namespace ZSE.Game.Runtime
             _muzzleFlashTimer = 0f;
             _adsBlend01 = 0f;
             _isAdsActive = false;
+            _actionEventSeq = 0;
+            _actionEventKind = 0;
             if (_muzzleFlashObject != null)
             {
                 _muzzleFlashObject.SetActive(false);
