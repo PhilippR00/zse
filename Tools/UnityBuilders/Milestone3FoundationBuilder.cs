@@ -893,16 +893,16 @@ public static class Milestone3FoundationBuilder
         SetCameraPoseProp(ctrlSo, "_deployMapTablePose",   new Vector3(-1.62f, 2.28f, -0.78f), new Vector3(-3.65f, 0.88f, -0.26f), 44f);
         // 3. Loadout: Centered Hero stage on Viktor + Armory Rack behind him
         SetCameraPoseProp(ctrlSo, "_loadoutSurvivorPose",  new Vector3(0.00f, 1.24f, -3.15f), new Vector3(0.00f, 1.04f, 0.25f), 40f);
-        // 4. Bunker Overview: Clear unobstructed infrastructure view into Garage Roll-Up Shutter / SUV + Workbench edge
-        SetCameraPoseProp(ctrlSo, "_bunkerOverviewPose",   new Vector3(1.45f, 1.98f, 0.65f), new Vector3(2.95f, 1.08f, 6.65f), 48f);
-        // 5. Crew Quarters: Warm diagonal angle into Living Mess, Kitchenette & Dynamic Supply Shelf (upper 60% clear!)
-        SetCameraPoseProp(ctrlSo, "_crewQuartersPose",     new Vector3(-0.95f, 1.76f, -1.25f), new Vector3(-3.55f, 1.02f, -4.25f), 46f);
+        // 4. Bunker Overview (Issue #10): Frames Viktor in the center of the main bunker hall instead of empty Garage shutter!
+        SetCameraPoseProp(ctrlSo, "_bunkerOverviewPose",   new Vector3(-0.22f, 1.54f, -3.55f), new Vector3(0.00f, 1.12f, 0.25f), 42f);
+        // 5. Crew Quarters (Issue #14): Warm diagonal angle showing Mess Table + Chairs + Kitchenette Shelf + Pantry + Sofa edge!
+        SetCameraPoseProp(ctrlSo, "_crewQuartersPose",     new Vector3(-0.45f, 1.88f, -1.35f), new Vector3(-3.45f, 1.06f, -4.15f), 48f);
         // 6. Traders Radio Desk: Shortwave Radio & 3 Pinned Portraits framed cleanly in OPEN LEFT 40% (UI on right 58%!)
         SetCameraPoseProp(ctrlSo, "_tradersRadioPose",     new Vector3(2.55f, 1.48f, -2.12f), new Vector3(3.38f, 1.24f, -4.55f), 42f);
         // 7. Crafting Workbench: Over-the-shoulder close-up of lit Gunsmith Mat, live Weapon & Gooseneck Lamp in OPEN RIGHT 55%!
         SetCameraPoseProp(ctrlSo, "_craftingWorkbenchPose",new Vector3(2.55f, 1.50f, 0.35f), new Vector3(4.68f, 1.08f, 0.25f), 40f);
-        // 8. Character Portrait: Intimate 3/4 portrait on Viktor centered in OPEN LEFT 37% with Dossier Board behind him!
-        SetCameraPoseProp(ctrlSo, "_characterPortraitPose",new Vector3(-0.78f, 1.54f, -1.45f), new Vector3(0.62f, 1.40f, 0.25f), 34f);
+        // 8. Character Portrait (Issue #12): Centers Viktor squarely in the open middle gap between Dossier (left) & Fähigkeiten (right)!
+        SetCameraPoseProp(ctrlSo, "_characterPortraitPose",new Vector3(0.00f, 1.34f, -2.62f), new Vector3(0.00f, 1.16f, 0.25f), 36f);
         // 9. Co-op Airlock (BUG-036): Closer hero framing placing Blast Door Portal + ALL 4 Glowing Readiness Lamps cleanly between top & bottom docks with generous clearance for name chips!
         SetCameraPoseProp(ctrlSo, "_coopAirlockPose",      new Vector3(-3.14f, 2.46f, 1.28f), new Vector3(-3.35f, 2.88f, 4.35f), 44f);
 

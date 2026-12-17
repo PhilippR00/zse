@@ -329,19 +329,54 @@ namespace ZSE.Game.Runtime
 
             RenderFeedbackBanner(_craftingFeedbackBanner, _craftingFeedbackText, _craftingFeedbackMessage, _craftingFeedbackIsWarning);
 
+            if (_craftingFilterAllBtn != null) _craftingFilterAllBtn.EnableInClassList("filter-pill-active", _craftingStationFilter == CraftingStationFilter.All);
+            if (_craftingFilterWorkbenchBtn != null) _craftingFilterWorkbenchBtn.EnableInClassList("filter-pill-active", _craftingStationFilter == CraftingStationFilter.Workbench);
+            if (_craftingFilterMedbayBtn != null) _craftingFilterMedbayBtn.EnableInClassList("filter-pill-active", _craftingStationFilter == CraftingStationFilter.Medbay);
+
             if (_craftingRecipeList != null)
             {
                 _craftingRecipeList.Clear();
+
+                // Issue #11: Filter & sort recipes cleanly by workstation (Werkbank vs Medbay)
+                var orderedRecipes = new List<CraftingRecipeDefinition>(bCfg.Recipes.Count);
                 for (int i = 0; i < bCfg.Recipes.Count; i++)
                 {
-                    CraftingRecipeDefinition recipe = bCfg.Recipes[i];
+                    CraftingRecipeDefinition r = bCfg.Recipes[i];
+                    if (_craftingStationFilter == CraftingStationFilter.Workbench && r.RequiredStation != BunkerStationType.Workbench)
+                    {
+                        continue;
+                    }
+                    if (_craftingStationFilter == CraftingStationFilter.Medbay && r.RequiredStation != BunkerStationType.Medbay)
+                    {
+                        continue;
+                    }
+                    orderedRecipes.Add(r);
+                }
+
+                orderedRecipes.Sort((a, b) =>
+                {
+                    int sA = a.RequiredStation == BunkerStationType.Workbench ? 0 : 1;
+                    int sB = b.RequiredStation == BunkerStationType.Workbench ? 0 : 1;
+                    int cmp = sA.CompareTo(sB);
+                    if (cmp != 0) return cmp;
+                    int lvl = a.RequiredStationLevel.CompareTo(b.RequiredStationLevel);
+                    if (lvl != 0) return lvl;
+                    return string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase);
+                });
+
+                for (int i = 0; i < orderedRecipes.Count; i++)
+                {
+                    CraftingRecipeDefinition recipe = orderedRecipes[i];
                     CraftCheckResult check = CraftingSystem.EvaluateRecipe(profile, recipe.RecipeId, bCfg, iCfg);
                     bool stationMet = profile != null && profile.GetBunkerStationLevel(recipe.RequiredStation) >= recipe.RequiredStationLevel;
+                    bool isMedbay = recipe.RequiredStation == BunkerStationType.Medbay;
                     bool hasOut = iCfg.TryGetItem(recipe.OutputItemId, out ItemDefinition outDef);
                     ItemCategory outCat = hasOut ? outDef.Category : ItemCategory.Loot;
 
                     var card = new VisualElement();
+                    card.name = "craft-card-" + recipe.RecipeId;
                     card.AddToClassList("craft-card-live");
+                    card.AddToClassList(isMedbay ? "craft-card-medbay" : "craft-card-workbench");
                     if (!stationMet)
                     {
                         card.AddToClassList("craft-card-locked");
@@ -385,12 +420,12 @@ namespace ZSE.Game.Runtime
                     string stationTag = string.Format(
                         CultureInfo.InvariantCulture,
                         "{0} ST. {1}",
-                        recipe.RequiredStation == BunkerStationType.Medbay ? "MEDBAY" : "WERKBANK",
+                        isMedbay ? "MEDBAY" : "WERKBANK",
                         recipe.RequiredStationLevel);
                     var stationPill = new Label(stationTag);
                     stationPill.AddToClassList("status-pill");
                     stationPill.AddToClassList("status-pill-last");
-                    stationPill.AddToClassList(stationMet ? "pill-ready" : "pill-vehicle");
+                    stationPill.AddToClassList(!stationMet ? "pill-vehicle" : (isMedbay ? "pill-ready" : "pill-workbench"));
                     actionCol.Add(stationPill);
 
                     string capturedRecipeId = recipe.RecipeId;

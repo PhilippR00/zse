@@ -560,11 +560,49 @@ namespace ZSE.Game.Runtime
 
         private string BuildLoadoutSummaryText()
         {
-            var parts = new List<string>(4);
-            if (_takeMelee) parts.Add("Brechstange");
-            if (_takeFirearm) parts.Add("9mm Pistole");
-            if (_ammoCount > 0) parts.Add(string.Format(CultureInfo.InvariantCulture, "{0} Schuss", _ammoCount));
-            if (_secureAntidote) parts.Add("Secure: Gegenmittel");
+            ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            PlayerProfileState profile = _session != null ? _session.Profile : null;
+            var parts = new List<string>(5);
+
+            string meleeId = profile != null ? profile.SelectedMeleeWeaponId : cfg.MeleeWeaponId;
+            string firearmId = profile != null ? profile.SelectedFirearmWeaponId : cfg.FirearmWeaponId;
+            string ammoId = profile != null ? profile.SelectedAmmoItemId : cfg.AmmoItemId;
+
+            if (_takeMelee && !string.IsNullOrWhiteSpace(meleeId) && (profile == null || profile.Stash.GetCount(meleeId) > 0))
+            {
+                parts.Add(WeaponUiFormatter.GetWeaponDisplayName(meleeId, cfg));
+            }
+
+            if (_takeFirearm && !string.IsNullOrWhiteSpace(firearmId) && (profile == null || profile.Stash.GetCount(firearmId) > 0))
+            {
+                parts.Add(WeaponUiFormatter.GetWeaponDisplayName(firearmId, cfg));
+            }
+
+            if (profile != null && profile.HasPackedHubLoadoutItems)
+            {
+                int packedAmmo = profile.GetTotalPackedLoadoutCount(ammoId);
+                if (packedAmmo > 0)
+                {
+                    parts.Add(string.Format(CultureInfo.InvariantCulture, "{0} Schuss", packedAmmo));
+                }
+
+                int bpItems = profile.LoadoutBackpackGrid.Placements.Count;
+                int secItems = profile.LoadoutSecureGrid.Placements.Count;
+                if (bpItems > 0)
+                {
+                    parts.Add(string.Format(CultureInfo.InvariantCulture, "Rucksack: {0} Posten", bpItems));
+                }
+                if (secItems > 0)
+                {
+                    parts.Add(string.Format(CultureInfo.InvariantCulture, "Secure: {0}", secItems));
+                }
+            }
+            else
+            {
+                if (_ammoCount > 0) parts.Add(string.Format(CultureInfo.InvariantCulture, "{0} Schuss", _ammoCount));
+                if (_secureAntidote) parts.Add("Secure: Gegenmittel");
+            }
+
             return parts.Count > 0 ? string.Join(" · ", parts) : "Unbewaffnet (Nur Basis-Ausrüstung)";
         }
 

@@ -28,6 +28,13 @@ namespace ZSE.Game.Runtime
         Loot = 4
     }
 
+    public enum CraftingStationFilter
+    {
+        All = 0,
+        Workbench = 1,
+        Medbay = 2
+    }
+
     /// <summary>
     /// Thin UI Toolkit presentation controller for the Main Menu / Profile Selector
     /// and the full-window 8-tab Tarkov-style Bunker Hub.
@@ -167,6 +174,26 @@ namespace ZSE.Game.Runtime
         private Label _hubBackpackCellsValue;
         private VisualElement _hubSecureGridFrame;
         private Label _hubSecureCellsValue;
+        private Label _hubLoadoutWeightPill;
+        private VisualElement _hubLoadoutTileBar;
+        private Label _hubLoadoutTileLabel;
+        private Button _hubTileUnpackBtn;
+        private Button _hubTileSplitBtn;
+        private Button _hubTileRotateBtn;
+        private Button _hubTileTransferBtn;
+        private VisualElement _hubStashPanel;
+        private string _selectedLoadoutTileId = string.Empty;
+        private bool _selectedLoadoutTileInSecure;
+        private bool _isDraggingHubItem;
+        private int _hubDragPointerId = -1;
+        private int _hubDragSourceKind; // 0=StashItemCard, 1=StashGridTile, 2=LoadoutBackpack, 3=LoadoutSecure
+        private string _hubDragItemId = string.Empty;
+        private string _hubDragInstanceId = string.Empty;
+        private int _hubDragQuantity;
+        private bool _hubDragRotated;
+        private bool _hubDragSplitMode;
+        private VisualElement _hubDragGhost;
+        private VisualElement _hubDropPreviewTile;
         private VisualElement _slotMelee;
         private VisualElement _slotMeleeIcon;
         private Label _slotMeleeValue;
@@ -287,6 +314,10 @@ namespace ZSE.Game.Runtime
         private VisualElement _craftingRecipeList;
         private VisualElement _craftingMaterialsSummary;
         private VisualElement _moddingWeaponPreview;
+        private Button _craftingFilterAllBtn;
+        private Button _craftingFilterWorkbenchBtn;
+        private Button _craftingFilterMedbayBtn;
+        private CraftingStationFilter _craftingStationFilter = CraftingStationFilter.All;
 
         // Tab 7: Character
         private Label _charProfileName;
@@ -304,9 +335,16 @@ namespace ZSE.Game.Runtime
         private Button _charRespecButton;
         private VisualElement _charFeedbackBanner;
         private Label _charFeedbackText;
+        private Button _skillTabStealthBtn;
+        private Button _skillTabCombatBtn;
+        private Button _skillTabTechBtn;
+        private VisualElement _skillBranchPanelStealth;
+        private VisualElement _skillBranchPanelCombat;
+        private VisualElement _skillBranchPanelTech;
         private VisualElement _skillBranchStealth;
         private VisualElement _skillBranchCombat;
         private VisualElement _skillBranchTech;
+        private SkillDiscipline _activeSkillDiscipline = SkillDiscipline.StealthAndSurvival;
 
         // Tab 8: Interactive Co-op Lobby
         private Label _coopModePill;
@@ -440,6 +478,13 @@ namespace ZSE.Game.Runtime
         public event Action HubTreatmentRequested;
         public event Action ToggleTimeOfDayRequested;
         public event Action<LoadoutSelection> LoadoutChanged;
+        public event Action<string, int, bool, int?, int?, bool?> PackItemToLoadoutRequested;
+        public event Action<string, bool, int?, int?, int?, bool?> PackStashInstanceToLoadoutRequested;
+        public event Action<string, bool, int?, int?, int?, bool?> UnpackLoadoutInstanceRequested;
+        public event Action<bool, string, int, int, bool> MoveLoadoutItemRequested;
+        public event Action<bool, string> RotateLoadoutItemRequested;
+        public event Action<string, bool, int?, int?, bool?> TransferLoadoutItemRequested;
+        public event Action<bool, string, int?, int?, int?, bool?, bool?> SplitLoadoutItemRequested;
         public event Action<ActiveWeaponSlot, string> WeaponSelectRequested;
         public event Action<string> ModAttachRequested;
         public event Action<WeaponAttachmentFlags> ModDetachRequested;
@@ -1148,6 +1193,7 @@ namespace ZSE.Game.Runtime
             RegisterFilterButton(StashFilterCategory.Meds, "stash-filter-meds");
             RegisterFilterButton(StashFilterCategory.Loot, "stash-filter-loot");
             _stashList = Root.Q("stash-list");
+            _hubStashPanel = Root.Q("stash-panel");
             _hubStashGridFrame = Root.Q("hub-stash-grid-frame");
             _stashCapacityValue = Root.Q<Label>("stash-capacity-value");
             _stashCapacityFill = Root.Q("stash-capacity-fill");
@@ -1155,6 +1201,13 @@ namespace ZSE.Game.Runtime
             _hubBackpackCellsValue = Root.Q<Label>("hub-backpack-cells-value");
             _hubSecureGridFrame = Root.Q("hub-secure-grid-frame");
             _hubSecureCellsValue = Root.Q<Label>("hub-secure-cells-value");
+            _hubLoadoutWeightPill = Root.Q<Label>("hub-loadout-weight-pill");
+            _hubLoadoutTileBar = Root.Q("hub-loadout-tile-bar");
+            _hubLoadoutTileLabel = Root.Q<Label>("hub-loadout-tile-label");
+            _hubTileUnpackBtn = Root.Q<Button>("hub-tile-unpack-btn");
+            _hubTileSplitBtn = Root.Q<Button>("hub-tile-split-btn");
+            _hubTileRotateBtn = Root.Q<Button>("hub-tile-rotate-btn");
+            _hubTileTransferBtn = Root.Q<Button>("hub-tile-transfer-btn");
             _slotMelee = Root.Q("slot-melee");
             _slotMeleeIcon = Root.Q("slot-melee-icon");
             _slotMeleeValue = Root.Q<Label>("slot-melee-value");
@@ -1273,6 +1326,9 @@ namespace ZSE.Game.Runtime
             _craftingRecipeList = Root.Q("crafting-recipe-list");
             _craftingMaterialsSummary = Root.Q("crafting-materials-summary");
             _moddingWeaponPreview = Root.Q("modding-weapon-preview");
+            _craftingFilterAllBtn = Root.Q<Button>("crafting-filter-all");
+            _craftingFilterWorkbenchBtn = Root.Q<Button>("crafting-filter-workbench");
+            _craftingFilterMedbayBtn = Root.Q<Button>("crafting-filter-medbay");
 
             _charProfileName = Root.Q<Label>("char-profile-name");
             _charStatusPill = Root.Q<Label>("char-status-pill");
@@ -1289,6 +1345,12 @@ namespace ZSE.Game.Runtime
             _charRespecButton = Root.Q<Button>("char-respec-button");
             _charFeedbackBanner = Root.Q("char-feedback-banner");
             _charFeedbackText = Root.Q<Label>("char-feedback-text");
+            _skillTabStealthBtn = Root.Q<Button>("skill-tab-stealth");
+            _skillTabCombatBtn = Root.Q<Button>("skill-tab-combat");
+            _skillTabTechBtn = Root.Q<Button>("skill-tab-tech");
+            _skillBranchPanelStealth = Root.Q("skill-branch-panel-stealth");
+            _skillBranchPanelCombat = Root.Q("skill-branch-panel-combat");
+            _skillBranchPanelTech = Root.Q("skill-branch-panel-tech");
             _skillBranchStealth = Root.Q("skill-branch-stealth");
             _skillBranchCombat = Root.Q("skill-branch-combat");
             _skillBranchTech = Root.Q("skill-branch-tech");
@@ -1399,6 +1461,22 @@ namespace ZSE.Game.Runtime
             }
             if (_crewResupplyButton != null) _crewResupplyButton.clicked += HandleCrewResupply;
             if (_charRespecButton != null) _charRespecButton.clicked += HandleSkillRespec;
+            if (_craftingFilterAllBtn != null) _craftingFilterAllBtn.clicked += HandleCraftingFilterAll;
+            if (_craftingFilterWorkbenchBtn != null) _craftingFilterWorkbenchBtn.clicked += HandleCraftingFilterWorkbench;
+            if (_craftingFilterMedbayBtn != null) _craftingFilterMedbayBtn.clicked += HandleCraftingFilterMedbay;
+            if (_skillTabStealthBtn != null) _skillTabStealthBtn.clicked += HandleSkillTabStealth;
+            if (_skillTabCombatBtn != null) _skillTabCombatBtn.clicked += HandleSkillTabCombat;
+            if (_skillTabTechBtn != null) _skillTabTechBtn.clicked += HandleSkillTabTech;
+            if (_hubTileUnpackBtn != null) _hubTileUnpackBtn.clicked += HandleSelectedLoadoutTileUnpack;
+            if (_hubTileSplitBtn != null) _hubTileSplitBtn.clicked += HandleSelectedLoadoutTileSplit;
+            if (_hubTileRotateBtn != null) _hubTileRotateBtn.clicked += HandleSelectedLoadoutTileRotate;
+            if (_hubTileTransferBtn != null) _hubTileTransferBtn.clicked += HandleSelectedLoadoutTileTransfer;
+            if (Root != null)
+            {
+                Root.RegisterCallback<PointerMoveEvent>(OnHubDragPointerMove);
+                Root.RegisterCallback<PointerUpEvent>(OnHubDragPointerUp);
+                Root.RegisterCallback<KeyDownEvent>(OnHubDragKeyDown);
+            }
             if (_coopTransportSteamBtn != null) _coopTransportSteamBtn.clicked += HandleCoopSelectSteamTransport;
             if (_coopTransportLanBtn != null) _coopTransportLanBtn.clicked += HandleCoopSelectLanTransport;
             if (_coopCancelConnectButton != null) _coopCancelConnectButton.clicked += HandleCoopCancelConnect;
@@ -1499,6 +1577,23 @@ namespace ZSE.Game.Runtime
             }
             if (_crewResupplyButton != null) _crewResupplyButton.clicked -= HandleCrewResupply;
             if (_charRespecButton != null) _charRespecButton.clicked -= HandleSkillRespec;
+            if (_craftingFilterAllBtn != null) _craftingFilterAllBtn.clicked -= HandleCraftingFilterAll;
+            if (_craftingFilterWorkbenchBtn != null) _craftingFilterWorkbenchBtn.clicked -= HandleCraftingFilterWorkbench;
+            if (_craftingFilterMedbayBtn != null) _craftingFilterMedbayBtn.clicked -= HandleCraftingFilterMedbay;
+            if (_skillTabStealthBtn != null) _skillTabStealthBtn.clicked -= HandleSkillTabStealth;
+            if (_skillTabCombatBtn != null) _skillTabCombatBtn.clicked -= HandleSkillTabCombat;
+            if (_skillTabTechBtn != null) _skillTabTechBtn.clicked -= HandleSkillTabTech;
+            if (_hubTileUnpackBtn != null) _hubTileUnpackBtn.clicked -= HandleSelectedLoadoutTileUnpack;
+            if (_hubTileSplitBtn != null) _hubTileSplitBtn.clicked -= HandleSelectedLoadoutTileSplit;
+            if (_hubTileRotateBtn != null) _hubTileRotateBtn.clicked -= HandleSelectedLoadoutTileRotate;
+            if (_hubTileTransferBtn != null) _hubTileTransferBtn.clicked -= HandleSelectedLoadoutTileTransfer;
+            if (Root != null)
+            {
+                Root.UnregisterCallback<PointerMoveEvent>(OnHubDragPointerMove);
+                Root.UnregisterCallback<PointerUpEvent>(OnHubDragPointerUp);
+                Root.UnregisterCallback<KeyDownEvent>(OnHubDragKeyDown);
+            }
+            CancelHubItemDrag();
             if (_coopTransportSteamBtn != null) _coopTransportSteamBtn.clicked -= HandleCoopSelectSteamTransport;
             if (_coopTransportLanBtn != null) _coopTransportLanBtn.clicked -= HandleCoopSelectLanTransport;
             if (_coopCancelConnectButton != null) _coopCancelConnectButton.clicked -= HandleCoopCancelConnect;
@@ -1897,6 +1992,58 @@ namespace ZSE.Game.Runtime
             SkillRespecRequested?.Invoke();
         }
 
+        public void SetCraftingStationFilter(CraftingStationFilter filter)
+        {
+            _craftingStationFilter = filter;
+            RenderCraftingView();
+        }
+
+        public CraftingStationFilter ActiveCraftingStationFilter => _craftingStationFilter;
+
+        public void SetActiveSkillDiscipline(SkillDiscipline discipline)
+        {
+            _activeSkillDiscipline = discipline;
+            RenderCharacterView();
+        }
+
+        public SkillDiscipline ActiveSkillDiscipline => _activeSkillDiscipline;
+
+        private void HandleCraftingFilterAll()
+        {
+            EmitClickFeedback();
+            SetCraftingStationFilter(CraftingStationFilter.All);
+        }
+
+        private void HandleCraftingFilterWorkbench()
+        {
+            EmitClickFeedback();
+            SetCraftingStationFilter(CraftingStationFilter.Workbench);
+        }
+
+        private void HandleCraftingFilterMedbay()
+        {
+            EmitClickFeedback();
+            SetCraftingStationFilter(CraftingStationFilter.Medbay);
+        }
+
+        private void HandleSkillTabStealth()
+        {
+            EmitClickFeedback();
+            SetActiveSkillDiscipline(SkillDiscipline.StealthAndSurvival);
+        }
+
+        private void HandleSkillTabCombat()
+        {
+            EmitClickFeedback();
+            SetActiveSkillDiscipline(SkillDiscipline.CombatAndWeapons);
+        }
+
+        private void HandleSkillTabTech()
+        {
+            EmitClickFeedback();
+            SetActiveSkillDiscipline(SkillDiscipline.ScavengingAndTech);
+        }
+
         private void HandleCoopSelectSteamTransport()
         {
             EmitClickFeedback();
@@ -2099,11 +2246,11 @@ namespace ZSE.Game.Runtime
             string firearmId = _session.Profile.SelectedFirearmWeaponId;
             string ammoId = _session.Profile.SelectedAmmoItemId;
 
-            if (stash.GetCount(meleeId) <= 0) _takeMelee = false;
-            if (stash.GetCount(firearmId) <= 0) _takeFirearm = false;
+            if (string.IsNullOrWhiteSpace(meleeId) || stash.GetCount(meleeId) <= 0) _takeMelee = false;
+            if (string.IsNullOrWhiteSpace(firearmId) || stash.GetCount(firearmId) <= 0) _takeFirearm = false;
             if (stash.GetCount(cfg.AntidoteItemId) <= 0) _secureAntidote = false;
 
-            int maxAmmo = Math.Min(cfg.MaxAmmoPerRaid, stash.GetCount(ammoId));
+            int maxAmmo = stash.GetCount(ammoId);
             _ammoCount = Math.Clamp(_ammoCount, 0, maxAmmo);
             _bandageCount = Math.Clamp(_bandageCount, 0, stash.GetCount(cfg.BandageItemId));
             _medkitCount = Math.Clamp(_medkitCount, 0, stash.GetCount(cfg.MedkitItemId));

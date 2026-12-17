@@ -3264,10 +3264,47 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
     border-top-color: var(--zse-hairline);
     border-right-color: var(--zse-hairline);
     border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-moss-bright);
+    border-left-color: var(--zse-plaster);
     border-radius: var(--zse-radius-sm);
     padding: 10px 12px;
     margin-bottom: 8px;
+}
+
+.craft-card-medbay {
+    border-left-color: var(--zse-moss-bright);
+    border-top-color: rgba(78, 138, 88, 0.42);
+    border-right-color: rgba(78, 138, 88, 0.34);
+    border-bottom-color: rgba(78, 138, 88, 0.34);
+}
+
+.craft-card-workbench {
+    border-left-color: var(--zse-amber);
+    border-top-color: rgba(217, 164, 38, 0.42);
+    border-right-color: rgba(217, 164, 38, 0.34);
+    border-bottom-color: rgba(217, 164, 38, 0.34);
+}
+
+.pill-workbench {
+    background-color: rgba(217, 164, 38, 0.22);
+    border-color: rgba(217, 164, 38, 0.72);
+    color: #F4C75C;
+}
+
+.crafting-filter-bar {
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.crafting-pill-workbench.filter-pill-active {
+    background-color: rgba(217, 164, 38, 0.28);
+    border-color: var(--zse-amber);
+    color: #F4C75C;
+}
+
+.crafting-pill-medbay.filter-pill-active {
+    background-color: rgba(78, 138, 88, 0.28);
+    border-color: var(--zse-moss-bright);
+    color: #A7DFB0;
 }
 
 .craft-card-locked {
@@ -4760,6 +4797,237 @@ HUB-BUNKER 2.0 — 3D-STAGE-FIRST SPATIAL OVERHAUL STYLES
     flex-direction: column;
     padding: 10px 14px;
     background-color: rgba(15, 22, 29, 0.87);
+}
+
+.loadout-map-btn-full {
+    flex-grow: 1;
+    width: auto;
+    margin-right: 0;
+}
+
+/* Issue #8: Interactive Hub Loadout Packing & Stash Quick-Pack Controls */
+.hub-loadout-pack-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+    margin-bottom: 6px;
+}
+
+.hub-drop-grid {
+    border-width: 1px;
+    border-color: rgba(141, 142, 136, 0.38);
+}
+
+.hub-drop-grid-hover {
+    border-color: var(--zse-amber);
+    background-color: rgba(217, 164, 38, 0.12);
+}
+
+.hub-mini-tile-selected {
+    border-color: #F4C75C;
+    border-width: 2px;
+}
+
+.hub-mini-tile-drag-valid {
+    position: absolute;
+    background-color: rgba(78, 138, 88, 0.36);
+    border-width: 1px;
+    border-color: #7AD68B;
+}
+
+.hub-mini-tile-drag-invalid {
+    position: absolute;
+    background-color: rgba(199, 56, 43, 0.36);
+    border-width: 1px;
+    border-color: #E35A4D;
+}
+
+.hub-drag-ghost {
+    position: absolute;
+    background-color: rgba(20, 29, 38, 0.90);
+    border-width: 1px;
+    border-color: var(--zse-amber);
+    border-radius: 2px;
+    justify-content: center;
+    align-items: center;
+    padding: 2px;
+}
+
+.hub-loadout-tile-bar {
+    flex-direction: column;
+    background-color: rgba(14, 21, 28, 0.92);
+    border-width: 1px;
+    border-color: var(--zse-amber-border);
+    border-radius: 3px;
+    padding: 6px 8px;
+    margin-top: 6px;
+}
+
+.hub-tile-bar-label {
+    color: #F4C75C;
+    font-size: 10px;
+    -unity-font-style: bold;
+    margin-bottom: 4px;
+}
+
+.hub-tile-bar-actions {
+    flex-direction: row;
+    align-items: center;
+}
+
+.hub-tile-action-btn {
+    flex-grow: 1;
+    height: 24px;
+    font-size: 9px;
+    margin-right: 4px;
+    padding-left: 4px;
+    padding-right: 4px;
+}
+
+.hub-tile-action-btn-last {
+    margin-right: 0;
+}
+
+.hub-pack-hint {
+    color: var(--zse-text-dim);
+    font-size: 9px;
+    white-space: normal;
+    margin-top: 4px;
+}
+
+.stash-pack-actions {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    margin-left: 6px;
+}
+
+.stash-pack-btn {
+    height: 22px;
+    min-width: 28px;
+    padding-left: 5px;
+    padding-right: 5px;
+    margin-left: 3px;
+    font-size: 9px;
+    -unity-font-style: bold;
+    background-color: rgba(24, 34, 44, 0.94);
+    border-width: 1px;
+    border-color: rgba(217, 164, 38, 0.48);
+    border-radius: 2px;
+    color: #F4C75C;
+}
+
+.stash-pack-btn:hover {
+    background-color: rgba(217, 164, 38, 0.25);
+    border-color: var(--zse-amber);
+}
+
+.stash-pack-btn-sec {
+    border-color: rgba(78, 138, 88, 0.55);
+    color: #9EDCA8;
+}
+
+.stash-pack-btn-sec:hover {
+    background-color: rgba(78, 138, 88, 0.25);
+    border-color: var(--zse-moss-bright);
+}
+
+/* Issue #12: 3-Column Character Tab (Full-Height Left Dossier | Open Center Viktor | Narrow Single-Col Fähigkeiten) */
+.char-three-col {
+    flex-direction: row;
+    flex-grow: 1;
+    width: 100%;
+    height: 100%;
+}
+
+.char-left-dossier {
+    width: 30%;
+    min-width: 340px;
+    flex-shrink: 0;
+    flex-direction: column;
+    padding: 12px 14px;
+    background-color: rgba(14, 21, 28, 0.90);
+}
+
+.char-center-stage-open {
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.char-bonuses-box-tall {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.char-bonuses-scroll-tall {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    max-height: none;
+}
+
+.char-right-skills-narrow {
+    width: 32%;
+    min-width: 360px;
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-direction: column;
+    padding: 12px 14px;
+    background-color: rgba(15, 22, 29, 0.90);
+}
+
+.char-skills-top-header {
+    flex-direction: column;
+    flex-shrink: 0;
+    margin-bottom: 8px;
+}
+
+.char-skills-points-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 6px;
+}
+
+.skill-discipline-tabs {
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.skill-tab-stealth.filter-pill-active {
+    background-color: rgba(78, 138, 88, 0.28);
+    border-color: var(--zse-moss-bright);
+    color: #A7DFB0;
+}
+
+.skill-tab-combat.filter-pill-active {
+    background-color: rgba(199, 56, 43, 0.28);
+    border-color: var(--zse-red);
+    color: #F2A29B;
+}
+
+.skill-tab-tech.filter-pill-active {
+    background-color: rgba(217, 164, 38, 0.28);
+    border-color: var(--zse-amber);
+    color: #F4C75C;
+}
+
+.skill-single-column-host {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    flex-direction: column;
+}
+
+.skill-branch-single {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    margin-right: 0;
 }
 
 /* --- TAB 8: CO-OP (TOP COMPACT BAR + OPEN AIRLOCK STAGE + BOTTOM SQUAD DOCK) --- */

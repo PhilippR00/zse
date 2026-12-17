@@ -55,14 +55,14 @@ namespace ZSE.Game.Runtime
             40f);
 
         [SerializeField] private CameraPose _bunkerOverviewPose = new CameraPose(
-            new Vector3(0.25f, 1.88f, -0.35f),
-            new Vector3(2.85f, 1.32f, 5.45f),
-            48f);
+            new Vector3(-0.22f, 1.54f, -3.55f),
+            new Vector3(0.0f, 1.12f, 0.25f),
+            42f);
 
         [SerializeField] private CameraPose _crewQuartersPose = new CameraPose(
-            new Vector3(-1.05f, 1.72f, -1.35f),
-            new Vector3(-3.60f, 1.08f, -4.15f),
-            45f);
+            new Vector3(-0.75f, 1.78f, -1.05f),
+            new Vector3(-3.75f, 0.96f, -4.15f),
+            48f);
 
         [SerializeField] private CameraPose _tradersRadioPose = new CameraPose(
             new Vector3(2.30f, 1.52f, -2.05f),
@@ -75,9 +75,9 @@ namespace ZSE.Game.Runtime
             40f);
 
         [SerializeField] private CameraPose _characterPortraitPose = new CameraPose(
-            new Vector3(-0.78f, 1.54f, -1.32f),
-            new Vector3(0.28f, 1.44f, 0.35f),
-            32f);
+            new Vector3(0.0f, 1.34f, -2.62f),
+            new Vector3(0.0f, 1.16f, 0.25f),
+            36f);
 
         [SerializeField] private CameraPose _coopAirlockPose = new CameraPose(
             new Vector3(-3.14f, 2.46f, 1.28f),
@@ -220,6 +220,13 @@ namespace ZSE.Game.Runtime
                 _uiController.TabChanged += HandleTabChanged;
                 _uiController.SectorSelected += HandleSectorSelected;
                 _uiController.LoadoutChanged += HandleLoadoutChanged;
+                _uiController.PackItemToLoadoutRequested += HandlePackItemToLoadoutRequested;
+                _uiController.PackStashInstanceToLoadoutRequested += HandlePackStashInstanceToLoadoutRequested;
+                _uiController.UnpackLoadoutInstanceRequested += HandleUnpackLoadoutInstanceRequested;
+                _uiController.MoveLoadoutItemRequested += HandleMoveLoadoutItemRequested;
+                _uiController.RotateLoadoutItemRequested += HandleRotateLoadoutItemRequested;
+                _uiController.TransferLoadoutItemRequested += HandleTransferLoadoutItemRequested;
+                _uiController.SplitLoadoutItemRequested += HandleSplitLoadoutItemRequested;
                 _uiController.WeaponSelectRequested += HandleWeaponSelectRequested;
                 _uiController.ModAttachRequested += HandleModAttachRequested;
                 _uiController.ModDetachRequested += HandleModDetachRequested;
@@ -352,6 +359,13 @@ namespace ZSE.Game.Runtime
                 _uiController.TabChanged -= HandleTabChanged;
                 _uiController.SectorSelected -= HandleSectorSelected;
                 _uiController.LoadoutChanged -= HandleLoadoutChanged;
+                _uiController.PackItemToLoadoutRequested -= HandlePackItemToLoadoutRequested;
+                _uiController.PackStashInstanceToLoadoutRequested -= HandlePackStashInstanceToLoadoutRequested;
+                _uiController.UnpackLoadoutInstanceRequested -= HandleUnpackLoadoutInstanceRequested;
+                _uiController.MoveLoadoutItemRequested -= HandleMoveLoadoutItemRequested;
+                _uiController.RotateLoadoutItemRequested -= HandleRotateLoadoutItemRequested;
+                _uiController.TransferLoadoutItemRequested -= HandleTransferLoadoutItemRequested;
+                _uiController.SplitLoadoutItemRequested -= HandleSplitLoadoutItemRequested;
                 _uiController.WeaponSelectRequested -= HandleWeaponSelectRequested;
                 _uiController.ModAttachRequested -= HandleModAttachRequested;
                 _uiController.ModDetachRequested -= HandleModDetachRequested;
@@ -735,6 +749,75 @@ namespace ZSE.Game.Runtime
 
             if (_app == null) return;
             _app.UpdateSelectedLoadout(loadout);
+        }
+
+        private void HandlePackItemToLoadoutRequested(string itemId, int quantity, bool toSecure, int? targetX, int? targetY, bool? targetRot)
+        {
+            if (_app == null) return;
+            bool ok = _app.TryPackItemToHubLoadout(itemId, quantity, toSecure, targetX, targetY, targetRot);
+            if (!ok && _uiController != null)
+            {
+                _uiController.SetLoadoutModFeedback(
+                    toSecure ? "Kein Platz im Secure Container (2×2)." : "Kein Platz im Einsatz-Rucksack (6×5).",
+                    isWarning: true);
+            }
+        }
+
+        private void HandlePackStashInstanceToLoadoutRequested(string instanceId, bool toSecure, int? qty, int? targetX, int? targetY, bool? targetRot)
+        {
+            if (_app == null) return;
+            bool ok = _app.TryPackStashInstanceToHubLoadout(instanceId, toSecure, qty, targetX, targetY, targetRot);
+            if (!ok && _uiController != null)
+            {
+                _uiController.SetLoadoutModFeedback(
+                    toSecure ? "Passt nicht in den Secure Container." : "Kein Platz im Einsatz-Rucksack.",
+                    isWarning: true);
+            }
+        }
+
+        private void HandleUnpackLoadoutInstanceRequested(string instanceId, bool fromSecure, int? qty, int? targetX, int? targetY, bool? targetRot)
+        {
+            if (_app == null) return;
+            bool ok = _app.TryUnpackHubLoadoutInstanceToStash(instanceId, fromSecure, qty, targetX, targetY, targetRot);
+            if (!ok && _uiController != null)
+            {
+                _uiController.SetLoadoutModFeedback("Kein Platz im Stash-Raster.", isWarning: true);
+            }
+        }
+
+        private void HandleMoveLoadoutItemRequested(bool inSecure, string instanceId, int targetX, int targetY, bool targetRot)
+        {
+            if (_app == null) return;
+            _app.TryMoveHubLoadoutItem(inSecure, instanceId, targetX, targetY, targetRot);
+        }
+
+        private void HandleRotateLoadoutItemRequested(bool inSecure, string instanceId)
+        {
+            if (_app == null) return;
+            if (!_app.TryRotateHubLoadoutItem(inSecure, instanceId) && _uiController != null)
+            {
+                _uiController.SetLoadoutModFeedback("Drehen an dieser Position nicht möglich.", isWarning: true);
+            }
+        }
+
+        private void HandleTransferLoadoutItemRequested(string instanceId, bool fromSecure, int? targetX, int? targetY, bool? targetRot)
+        {
+            if (_app == null) return;
+            if (!_app.TryTransferHubLoadoutItem(instanceId, fromSecure, targetX, targetY, targetRot) && _uiController != null)
+            {
+                _uiController.SetLoadoutModFeedback(
+                    fromSecure ? "Kein Platz im Einsatz-Rucksack." : "Kein Platz im Secure Container.",
+                    isWarning: true);
+            }
+        }
+
+        private void HandleSplitLoadoutItemRequested(bool inSecure, string instanceId, int? qty, int? targetX, int? targetY, bool? targetRot, bool? targetInSecure)
+        {
+            if (_app == null) return;
+            if (!_app.TrySplitHubLoadoutItem(inSecure, instanceId, qty, targetX, targetY, targetRot, targetInSecure) && _uiController != null)
+            {
+                _uiController.SetLoadoutModFeedback("Stapel konnte nicht halbiert werden (kein freier Platz).", isWarning: true);
+            }
         }
 
         private void HandleWeaponSelectRequested(ActiveWeaponSlot slot, string weaponId)

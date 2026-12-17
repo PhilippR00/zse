@@ -295,10 +295,6 @@
 
                     <!-- CENTER (~34%): OPEN TRANSPARENT WINDOW TO 3D BUNKER SURVIVOR -->
                     <ui:VisualElement name="character-stage-column" class="loadout-col-center" picking-mode="Ignore">
-                        <ui:VisualElement class="stage-top-pill" picking-mode="Ignore">
-                            <ui:Label text="PROTAGONIST · 5-LAYER-AUSRÜSTUNG" class="stage-pill-text" picking-mode="Ignore" />
-                        </ui:VisualElement>
-
                         <!-- Floating Paper-Doll Slots flanking the open center -->
                         <ui:VisualElement class="paperdoll-arena" picking-mode="Ignore">
                             <ui:VisualElement class="paperdoll-rail" picking-mode="Ignore">
@@ -420,18 +416,41 @@
                                     <ui:VisualElement name="loadout-firearm-choices" class="weapon-choice-strip" />
                                 </ui:VisualElement>
 
-                                <ui:VisualElement class="loadout-control-row">
-                                    <ui:VisualElement name="loadout-icon-ammo" class="control-item-icon" />
-                                    <ui:VisualElement class="control-label-stack">
-                                        <ui:Label name="loadout-ammo-title" text="9mm Munition" class="control-title" />
-                                        <ui:Label name="ammo-avail-sub" text="Verfügbar im Lager: 48" class="control-sub" />
+                                <!-- Interactive Raid Backpack & Secure Container Tetris Grids (Issue #8 — immediately visible above fold for Drag & Drop!) -->
+                                <ui:VisualElement name="hub-loadout-pack-header" class="hub-loadout-pack-header">
+                                    <ui:Label text="RAID-INVENTAR · ZIEHE ITEMS &amp; MUNITION AUS DEM LAGER" class="section-eyebrow" />
+                                    <ui:Label name="hub-loadout-weight-pill" text="8.4 / 28.0 kg" class="micro-pill micro-pill-amber" />
+                                </ui:VisualElement>
+                                <ui:VisualElement name="hub-loadout-grids-row" class="hub-loadout-grids-row">
+                                    <ui:VisualElement class="hub-grid-preview-card hub-grid-preview-card-bp">
+                                        <ui:VisualElement class="capacity-header-row">
+                                            <ui:Label text="RUCKSACK (6×5)" class="micro-label" />
+                                            <ui:Label name="hub-backpack-cells-value" text="0 / 30" class="capacity-value" />
+                                        </ui:VisualElement>
+                                        <ui:VisualElement name="hub-backpack-grid-frame" class="hub-mini-grid-frame hub-drop-grid" />
                                     </ui:VisualElement>
-                                    <ui:VisualElement class="stepper-group">
-                                        <ui:Button name="ammo-minus-button" text="-" class="stepper-button" />
-                                        <ui:Label name="ammo-count-value" text="24" class="stepper-value" />
-                                        <ui:Button name="ammo-plus-button" text="+" class="stepper-button" />
+
+                                    <ui:VisualElement class="hub-grid-preview-card hub-grid-preview-card-secure">
+                                        <ui:VisualElement class="capacity-header-row">
+                                            <ui:Label text="SECURE (2×2)" class="micro-label secure-title" />
+                                            <ui:Label name="hub-secure-cells-value" text="0 / 4" class="capacity-value" />
+                                        </ui:VisualElement>
+                                        <ui:VisualElement name="hub-secure-grid-frame" class="hub-mini-grid-frame hub-mini-grid-secure hub-drop-grid" />
+                                        <ui:Label text="Bleibt bei Tod erhalten" class="hub-grid-micro-hint" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
+
+                                <!-- Selected Loadout Tile Quick Actions (Split / Rotate / Transfer / Unpack) -->
+                                <ui:VisualElement name="hub-loadout-tile-bar" class="hub-loadout-tile-bar hidden">
+                                    <ui:Label name="hub-loadout-tile-label" text="" class="hub-tile-bar-label" />
+                                    <ui:VisualElement class="hub-tile-bar-actions">
+                                        <ui:Button name="hub-tile-unpack-btn" text="← LAGER" class="ghost-button hub-tile-action-btn" />
+                                        <ui:Button name="hub-tile-split-btn" text="HALBIEREN" class="ghost-button hub-tile-action-btn" />
+                                        <ui:Button name="hub-tile-rotate-btn" text="DREHEN [R]" class="ghost-button hub-tile-action-btn" />
+                                        <ui:Button name="hub-tile-transfer-btn" text="↔ SECURE" class="ghost-button hub-tile-action-btn hub-tile-action-btn-last" />
+                                    </ui:VisualElement>
+                                </ui:VisualElement>
+                                <ui:Label text="Tipp: Drag &amp; Drop aus Lager · Strg+Drag halbiert Stapel · [R] dreht · Rechtsklick legt zurück ins Lager." class="hub-pack-hint" />
 
                                 <!-- Interactive 4-Slot Firearm Modding + Live Stats -->
                                 <ui:VisualElement name="loadout-modding-panel" class="loadout-modding-panel">
@@ -466,15 +485,6 @@
                                     <ui:VisualElement name="loadout-mod-slots-grid" class="loadout-mod-slots-grid" />
                                 </ui:VisualElement>
 
-                                <ui:VisualElement class="loadout-control-row secure-control-row">
-                                    <ui:VisualElement name="loadout-icon-antidote" class="control-item-icon" />
-                                    <ui:VisualElement class="control-label-stack">
-                                        <ui:Label text="Secure Container · Gegenmittel" class="control-title secure-title" />
-                                        <ui:Label text="Bleibt auch bei Tod erhalten" class="control-sub" />
-                                    </ui:VisualElement>
-                                    <ui:Button name="toggle-secure-antidote-button" text="GESCHÜTZT" class="toggle-button toggle-secure" />
-                                </ui:VisualElement>
-
                                 <ui:VisualElement class="loadout-control-row">
                                     <ui:VisualElement class="control-label-stack">
                                         <ui:Label text="Einsatzzeit · Vorstadt" class="control-title" />
@@ -484,36 +494,15 @@
                                 </ui:VisualElement>
                             </ui:VisualElement>
 
-                            <!-- Raid Backpack & Secure Container Tetris Grid Preview -->
-                            <ui:VisualElement name="hub-loadout-grids-row" class="hub-loadout-grids-row">
-                                <ui:VisualElement class="hub-grid-preview-card hub-grid-preview-card-bp">
-                                    <ui:VisualElement class="capacity-header-row">
-                                        <ui:Label text="RUCKSACK (6×5)" class="micro-label" />
-                                        <ui:Label name="hub-backpack-cells-value" text="0 / 30" class="capacity-value" />
-                                    </ui:VisualElement>
-                                    <ui:VisualElement name="hub-backpack-grid-frame" class="hub-mini-grid-frame" />
-                                </ui:VisualElement>
-
-                                <ui:VisualElement class="hub-grid-preview-card hub-grid-preview-card-secure">
-                                    <ui:VisualElement class="capacity-header-row">
-                                        <ui:Label text="SECURE (2×2)" class="micro-label secure-title" />
-                                        <ui:Label name="hub-secure-cells-value" text="1 / 4" class="capacity-value" />
-                                    </ui:VisualElement>
-                                    <ui:VisualElement name="hub-secure-grid-frame" class="hub-mini-grid-frame hub-mini-grid-secure" />
-                                    <ui:Label text="Bleibt bei Tod erhalten" class="hub-grid-micro-hint" />
-                                </ui:VisualElement>
-                            </ui:VisualElement>
-
                             <!-- Compact Hardcore Rule Strip -->
                             <ui:VisualElement class="hardcore-callout hardcore-callout-compact">
                                 <ui:Label text="HARDCORE: Nur Stash, Secure Container &amp; XP bleiben bei Tod erhalten." class="hardcore-text" />
                             </ui:VisualElement>
                         </ui:ScrollView>
 
-                        <!-- Action Row -->
+                        <!-- Action Row (Issue #13: Only navigate to Sektorkarte; deploy exclusively from EINSATZ or active CO-OP) -->
                         <ui:VisualElement class="loadout-cta-row">
-                            <ui:Button name="loadout-to-map-button" text="SEKTORKARTE" class="secondary-button loadout-map-btn" />
-                            <ui:Button name="loadout-start-raid-button" text="EINSATZ STARTEN" class="primary-button loadout-deploy-btn" />
+                            <ui:Button name="loadout-to-map-button" text="ZUR SEKTORKARTE (EINSATZ)" class="secondary-button loadout-map-btn loadout-map-btn-full" />
                         </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
@@ -861,6 +850,13 @@
                                 <ui:Label name="crafting-feedback-text" text="Stelle Munition, Medizin, Gegenmittel und Fahrzeugteile direkt in dein 2D-Stash-Raster her." class="econ-feedback-text" />
                             </ui:VisualElement>
 
+                            <!-- Station Filter & Sort Bar (Issue #11) -->
+                            <ui:VisualElement name="crafting-station-filter-bar" class="filter-bar crafting-filter-bar">
+                                <ui:Button name="crafting-filter-all" text="ALLE (NACH STATION)" class="filter-pill filter-pill-active" />
+                                <ui:Button name="crafting-filter-workbench" text="WERKBANK" class="filter-pill crafting-pill-workbench" />
+                                <ui:Button name="crafting-filter-medbay" text="MEDBAY" class="filter-pill crafting-pill-medbay filter-pill-last" />
+                            </ui:VisualElement>
+
                             <ui:ScrollView name="crafting-recipe-scroll" class="trade-scroll">
                                 <ui:VisualElement name="crafting-recipe-list" class="recipe-list" />
                             </ui:ScrollView>
@@ -893,20 +889,12 @@
                 </ui:VisualElement>
 
                 <!-- =========================================================== -->
-                <!-- TAB 7: CHARAKTER (Stage-First 3/4 Portrait + Right Skills)  -->
+                <!-- TAB 7: CHARAKTER (3-Col: Full-Height Dossier | Center Hero | Single-Col Fähigkeiten) -->
                 <!-- =========================================================== -->
                 <ui:VisualElement name="view-character" class="tab-view view-stage-character hidden" picking-mode="Ignore">
-                    <ui:VisualElement class="split-two-col" picking-mode="Ignore">
-                        <!-- Left (38%): Open Upper 3/4 Viktor Portrait + Compact Bottom Dossier Card -->
-                        <ui:VisualElement class="char-left-stage" picking-mode="Ignore">
-                            <ui:VisualElement class="char-portrait-open" picking-mode="Ignore">
-                                <ui:VisualElement class="stage-corner-badge" picking-mode="Ignore">
-                                    <ui:Label text="DIENSTAKTE // BUNKER 04" class="panel-eyebrow" picking-mode="Ignore" />
-                                    <ui:Label text="PROTAGONISTEN-PROFIL &amp; SPEZIALISIERUNG" class="stamp-sub" picking-mode="Ignore" />
-                                </ui:VisualElement>
-                            </ui:VisualElement>
-
-                            <ui:VisualElement class="char-dossier-dock glass-panel">
+                    <ui:VisualElement class="char-three-col" picking-mode="Ignore">
+                        <!-- Left (30%): Full-Height Protagonisten-Akte + All Combined Bonuses -->
+                        <ui:VisualElement class="char-left-dossier glass-panel">
                             <ui:VisualElement class="panel-header-row compact-header">
                                 <ui:VisualElement class="panel-title-stack">
                                     <ui:Label text="PROTAGONISTEN-AKTE" class="panel-eyebrow" />
@@ -948,13 +936,13 @@
                                 </ui:VisualElement>
                             </ui:VisualElement>
 
-                            <!-- Live Active Combined Bonuses (Crew + Skills) -->
-                            <ui:VisualElement name="char-bonuses-box" class="traits-box char-bonuses-box">
+                            <!-- Live Active Combined Bonuses (Crew + Skills) — Full-height stretch! -->
+                            <ui:VisualElement name="char-bonuses-box" class="traits-box char-bonuses-box char-bonuses-box-tall">
                                 <ui:VisualElement class="char-bonuses-header">
                                     <ui:Label text="AKTIVE GESAMT-BONI (CREW + SKILLS)" class="section-eyebrow" />
                                     <ui:Label name="char-crew-bonus-badge" text="CREW: 0 AKTIV" class="status-pill pill-upcoming status-pill-last" />
                                 </ui:VisualElement>
-                                <ui:ScrollView name="char-active-bonuses-scroll" class="char-bonuses-scroll">
+                                <ui:ScrollView name="char-active-bonuses-scroll" class="char-bonuses-scroll char-bonuses-scroll-tall">
                                     <ui:VisualElement name="char-active-bonuses-list" class="char-bonuses-list" />
                                 </ui:ScrollView>
                                 <ui:VisualElement class="char-origin-strip">
@@ -963,40 +951,47 @@
                                 </ui:VisualElement>
                             </ui:VisualElement>
                         </ui:VisualElement>
-                        </ui:VisualElement>
 
-                        <!-- Right: Interactive 3-Column Skilltree -->
-                        <ui:VisualElement class="char-right-skills glass-panel">
-                            <ui:VisualElement class="panel-header-row compact-header">
-                                <ui:VisualElement class="panel-title-stack">
-                                    <ui:Label text="SPEZIALISIERUNG // PROGRESSION" class="panel-eyebrow" />
-                                    <ui:Label text="SKILLTREE (3 DISZIPLINEN)" class="panel-heading" />
-                                </ui:VisualElement>
-                                <ui:VisualElement class="header-pill-group">
+                        <!-- Center (Open ~38%): Unobstructed Center Frame for Viktor -->
+                        <ui:VisualElement class="char-center-stage-open" picking-mode="Ignore" />
+
+                        <!-- Right (32%): Narrow Single-Column Fähigkeiten with Discipline Switcher (Issue #12) -->
+                        <ui:VisualElement class="char-right-skills char-right-skills-narrow glass-panel">
+                            <ui:VisualElement class="char-skills-top-header">
+                                <ui:Label text="SPEZIALISIERUNG // PROGRESSION" class="panel-eyebrow" />
+                                <ui:Label text="FÄHIGKEITEN" class="panel-heading" />
+                                <ui:VisualElement class="char-skills-points-row">
                                     <ui:Label name="char-skillpoints-pill" text="FREIE PUNKTE: 1" class="micro-pill micro-pill-amber" />
                                     <ui:Button name="char-respec-button" text="ZURÜCKSETZEN (150 CR)" class="ghost-button char-respec-btn" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
 
-                            <ui:VisualElement name="char-feedback-banner" class="econ-feedback-banner">
-                                <ui:Label name="char-feedback-text" text="Investiere Skillpunkte (1 SP pro Spieler-Stufe, ab Stufe 1) in 3 Disziplinen. Alle Boni wirken direkt im Hub und im Raid." class="econ-feedback-text" />
+                            <!-- Discipline Switcher Tabs (1 single column active at a time) -->
+                            <ui:VisualElement name="skill-discipline-tabs" class="filter-bar skill-discipline-tabs">
+                                <ui:Button name="skill-tab-stealth" text="STEALTH" class="filter-pill filter-pill-active skill-tab-stealth" />
+                                <ui:Button name="skill-tab-combat" text="KAMPF" class="filter-pill skill-tab-combat" />
+                                <ui:Button name="skill-tab-tech" text="TECHNIK" class="filter-pill skill-tab-tech filter-pill-last" />
                             </ui:VisualElement>
 
-                            <ui:VisualElement class="skill-columns">
+                            <ui:VisualElement name="char-feedback-banner" class="econ-feedback-banner compact-feedback-banner">
+                                <ui:Label name="char-feedback-text" text="Investiere Skillpunkte (1 SP pro Spieler-Stufe, ab Stufe 1). Alle Boni wirken direkt im Hub und im Raid." class="econ-feedback-text" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="skill-single-column-host">
                                 <!-- Branch 1 -->
-                                <ui:VisualElement class="skill-branch">
+                                <ui:VisualElement name="skill-branch-panel-stealth" class="skill-branch skill-branch-single">
                                     <ui:Label text="STEALTH &amp; ÜBERLEBEN" class="branch-header branch-moss" />
                                     <ui:VisualElement name="skill-branch-stealth" class="skill-branch-nodes" />
                                 </ui:VisualElement>
 
                                 <!-- Branch 2 -->
-                                <ui:VisualElement class="skill-branch">
+                                <ui:VisualElement name="skill-branch-panel-combat" class="skill-branch skill-branch-single hidden">
                                     <ui:Label text="KAMPF &amp; WAFFEN" class="branch-header branch-red" />
                                     <ui:VisualElement name="skill-branch-combat" class="skill-branch-nodes" />
                                 </ui:VisualElement>
 
                                 <!-- Branch 3 -->
-                                <ui:VisualElement class="skill-branch skill-branch-last">
+                                <ui:VisualElement name="skill-branch-panel-tech" class="skill-branch skill-branch-single skill-branch-last hidden">
                                     <ui:Label text="PLÜNDERN &amp; TECHNIK" class="branch-header branch-amber" />
                                     <ui:VisualElement name="skill-branch-tech" class="skill-branch-nodes" />
                                 </ui:VisualElement>
@@ -1140,14 +1135,13 @@
 
             </ui:VisualElement>
 
-            <!-- PERSISTENT BOTTOM STATUS & QUICK-DEPLOY FOOTER -->
+            <!-- PERSISTENT BOTTOM STATUS FOOTER (Issue #13: No global Quick-Deploy button) -->
             <ui:VisualElement name="hub-bottom-bar" class="hub-bottom-bar">
                 <ui:VisualElement class="footer-left">
                     <ui:VisualElement class="footer-status-dot" />
                     <ui:Label name="footer-deployment-summary" text="SEKTOR 01 · LINDENSTRASSE · SPÄTHERBST-TAG" class="footer-deploy-text" />
                 </ui:VisualElement>
                 <ui:Label name="footer-save-status" text="PROFIL GESPEICHERT · BEREIT FÜR EINSATZ" class="footer-save-text" />
-                <ui:Button name="footer-quick-deploy-button" text="EINSATZ STARTEN" class="primary-button footer-cta-btn" />
             </ui:VisualElement>
         </ui:VisualElement>
 

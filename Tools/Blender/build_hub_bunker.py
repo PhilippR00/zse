@@ -1405,26 +1405,43 @@ def build_crew_quarters_modules(root_empty):
             rack.append(make_box_u(f"CrewRackPost_{px}_{pz}", (0.048, rh, 0.048), (sx_r + px, rh * 0.5, sz_r + pz), mat="Mat_Hub20_WorkshopSteel"))
     for sy in (0.18, 0.72, 1.26, 1.80):
         rack.append(make_box_u(f"CrewRackShelf_{sy}", (rw - 0.04, 0.04, rd - 0.04), (sx_r, sy, sz_r), mat="Mat_Hub20_CrewWood", bevel=0.006))
+    # Bottom-shelf wooden ration crates & rolled spare blankets on top shelf so the rack looks lived-in (Issue #14)
+    for ci, (cx_off, cw, ch, cmat) in enumerate([
+        (-0.56, 0.52, 0.34, "Mat_Hub20_CrewWood"),
+        (0.02,  0.48, 0.30, "Mat_Hub20_RadioHammertone"),
+        (0.58,  0.46, 0.32, "Mat_Hub20_CrewWood"),
+    ]):
+        rack.append(make_box_u(f"CrewBottomCrate_{ci}", (cw, ch, 0.40), (sx_r + cx_off, 0.20 + ch * 0.5, sz_r), mat=cmat, bevel=0.010))
+        rack.append(make_box_u(f"CrewBottomCrateTrim_{ci}", (cw + 0.012, 0.035, 0.412), (sx_r + cx_off, 0.20 + ch - 0.04, sz_r), mat="Mat_Hub20_WorkshopSteel"))
+    for bi, (bx_off, bmat) in enumerate([(-0.56, "Mat_Hub20_MedLeather"), (-0.18, "Mat_Hub20_RadioHammertone"), (0.28, "Mat_Hub20_LockerBlue")]):
+        rack.append(make_cyl_u(f"CrewBlanketRoll_{bi}", 0.095, 0.38, (sx_r + bx_off, 1.915, sz_r), axis='Z', mat=bmat))
+        rack.append(make_box_u(f"CrewBlanketStrap_{bi}", (0.20, 0.02, 0.04), (sx_r + bx_off, 1.915, sz_r), mat="Mat_Hub20_BrassAccent"))
+    rack.append(make_box_u("CrewTopTinBox", (0.34, 0.18, 0.28), (sx_r + 0.66, 1.91, sz_r), mat="Mat_Hub20_CabinetGrey", bevel=0.012))
     rack.append(make_box_u("CrewDutyBoard", (0.58, 0.44, 0.03), (sx_r + 0.58, 2.36, HALL_Z_MIN + 0.04), mat="Mat_Hub20_CrewWood", bevel=0.008))
     rack.append(make_box_u("CrewDutyPaper", (0.48, 0.34, 0.034), (sx_r + 0.58, 2.36, HALL_Z_MIN + 0.05), mat="Mat_Hub20_MedEnamelWhite"))
     join_group(rack, "Mod_Crew_SupplyRack", (sx_r, 0.0, sz_r), parent=root_empty)
 
-    # 6 Dynamic Food Can Clusters
+    # 6 Dynamic Food Can Clusters (metallic lids + varied survival ration labels — Issue #14)
+    can_label_mats = ("Mat_Hub20_RedCrossEnamel", "Mat_Hub20_RadioHammertone", "Mat_QuarantineYellow")
     for i in range(6):
         fx = sx_r - 0.68 + i * 0.27
         cans = []
-        for cx, cz_o in [(-0.05, -0.05), (0.05, -0.04), (0.0, 0.06), (0.0, -0.04)]:
-            cy = 1.475 if (cx == 0.0 and cz_o == -0.04) else 1.345
-            cans.append(make_cyl_u(f"FoodCan_{i}_{cx}_{cz_o}", 0.042, 0.11, (fx + cx, cy, sz_r + cz_o), axis='Y', mat="Mat_QuarantineYellow"))
+        for ci, (cx, cz_o) in enumerate([(-0.052, -0.055), (0.052, -0.045), (0.0, 0.058), (0.0, -0.045)]):
+            cy = 1.465 if (cx == 0.0 and cz_o == -0.045) else 1.340
+            lmat = can_label_mats[(i + ci) % len(can_label_mats)]
+            cans.append(make_cyl_u(f"FoodCanBody_{i}_{ci}", 0.041, 0.112, (fx + cx, cy, sz_r + cz_o), axis='Y', mat="Mat_Hub20_BrushedStainless"))
+            cans.append(make_cyl_u(f"FoodCanLabel_{i}_{ci}", 0.0425, 0.082, (fx + cx, cy, sz_r + cz_o), axis='Y', mat=lmat))
         join_group(cans, f"Mod_Crew_Food_{i}", (fx, 1.30, sz_r), parent=root_empty)
 
-    # 6 Dynamic Water Bottle / Jug Clusters
+    # 6 Dynamic Water Bottle / Jug Clusters (molded canister handles + clean caps)
     for i in range(6):
         wx_w = sx_r - 0.68 + i * 0.27
         jugs = [
-            make_box_u(f"WaterJug_{i}", (0.16, 0.28, 0.18), (wx_w, 0.89, sz_r), mat="Mat_Hub20_LockerBlue", bevel=0.024),
-            make_cyl_u(f"WaterCap_{i}", 0.03, 0.05, (wx_w, 1.05, sz_r), axis='Y', mat="Mat_Hub20_MedEnamelWhite"),
-            make_cyl_u(f"WaterBot_{i}", 0.036, 0.22, (wx_w + 0.11, 0.85, sz_r + 0.09), axis='Y', mat="Mat_TritiumSight"),
+            make_box_u(f"WaterJug_{i}", (0.155, 0.27, 0.175), (wx_w, 0.885, sz_r), mat="Mat_Hub20_LockerBlue", bevel=0.024),
+            make_box_u(f"WaterHandle_{i}", (0.09, 0.025, 0.032), (wx_w - 0.015, 1.04, sz_r), mat="Mat_Hub20_LockerBlue", bevel=0.008),
+            make_cyl_u(f"WaterCap_{i}", 0.028, 0.048, (wx_w + 0.035, 1.045, sz_r), axis='Y', mat="Mat_Hub20_MedEnamelWhite"),
+            make_cyl_u(f"WaterBot_{i}", 0.034, 0.21, (wx_w + 0.108, 0.845, sz_r + 0.085), axis='Y', mat="Mat_Hub20_BrushedStainless"),
+            make_cyl_u(f"WaterBotCap_{i}", 0.024, 0.028, (wx_w + 0.108, 0.96, sz_r + 0.085), axis='Y', mat="Mat_Hub20_DeviceAnthracite"),
         ]
         join_group(jugs, f"Mod_Crew_Water_{i}", (wx_w, 0.75, sz_r), parent=root_empty)
 
@@ -1435,16 +1452,94 @@ def build_crew_quarters_modules(root_empty):
     ]
     join_group(cwarn, "Mod_Crew_WarnBeacon", (sx_r, 2.38, HALL_Z_MIN + 0.10), parent=root_empty)
 
-    # Dedicated Rugged Crew Mess Table (centered cleanly at (-3.85, 0, -3.55) with ZERO bed overlap — BUG-039!)
+    # Dedicated Rugged Crew Mess Table + 4 Tucked Bunker Dining Chairs + Warm Tabletop Details (Issue #14!)
+    # Kept strictly inside X in [-4.58, -3.12], Z in [-4.12, -2.98] -> >= 15 cm clear of Spec_Weapons, Spec_Armor, Spec_Mechanic!
     mt_x, mt_z, mt_yaw = -3.85, -3.55, 6.0
     mt = [
+        # Woven low-profile bunker floor mat under table & chairs
+        make_box_u("CrewMessRugOuter", (1.36, 0.008, 0.94), (mt_x, 0.004, mt_z), rot_deg_u=(0, mt_yaw, 0), mat="Mat_Hub20_MedLeather", bevel=0.002),
+        make_box_u("CrewMessRugInner", (1.22, 0.010, 0.80), (mt_x, 0.005, mt_z), rot_deg_u=(0, mt_yaw, 0), mat="Mat_Hub20_RadioHammertone", bevel=0.002),
         make_box_u("CrewMessTop", (1.28, 0.055, 0.78), (mt_x, 0.76, mt_z), rot_deg_u=(0, mt_yaw, 0), mat="Mat_Hub20_CrewWood", bevel=0.010),
         make_box_u("CrewMessApron", (1.16, 0.050, 0.66), (mt_x, 0.71, mt_z), rot_deg_u=(0, mt_yaw, 0), mat="Mat_Hub20_WorkshopSteel"),
     ]
     for sx in (-0.56, 0.56):
         for sz in (-0.32, 0.32):
             mt.append(make_box_u(f"CrewMessLeg_{sx}_{sz}", (0.045, 0.74, 0.045), local_to_world_u((mt_x, 0, mt_z), mt_yaw, sx, 0.37, sz), rot_deg_u=(0, mt_yaw, 0), mat="Mat_Hub20_WorkshopSteel"))
+
+    # 4 Sturdy Bunker Dining Chairs (2 North, 2 South, tucked neatly under tabletop — zero floor prop overlaps!)
+    chair_specs = [
+        ("ChairNW", -0.34,  0.34, 180.0 + mt_yaw - 4.0),
+        ("ChairNE",  0.34,  0.34, 180.0 + mt_yaw + 6.0),
+        ("ChairSW", -0.34, -0.34, mt_yaw + 5.0),
+        ("ChairSE",  0.34, -0.34, mt_yaw - 7.0),
+    ]
+    for cname, clx, clz, cyaw in chair_specs:
+        cpos = local_to_world_u((mt_x, 0.0, mt_z), mt_yaw, clx, 0.0, clz)
+        # Seat cushion & wooden seat base (Y = 0.45m)
+        mt.append(make_box_u(f"{cname}_Seat", (0.38, 0.036, 0.36), (cpos[0], 0.445, cpos[2]), rot_deg_u=(0, cyaw, 0), mat="Mat_Hub20_CrewWood", bevel=0.008))
+        mt.append(make_box_u(f"{cname}_Pad", (0.34, 0.024, 0.32), (cpos[0], 0.472, cpos[2]), rot_deg_u=(0, cyaw, 0), mat="Mat_Hub20_MedLeather", bevel=0.008))
+        # 4 steel chair legs
+        for lx in (-0.16, 0.16):
+            for lz in (-0.15, 0.15):
+                leg_h = 0.84 if lz < 0 else 0.44
+                mt.append(make_box_u(f"{cname}_Leg_{lx}_{lz}", (0.026, leg_h, 0.026), local_to_world_u((cpos[0], 0.0, cpos[2]), cyaw, lx, leg_h * 0.5, lz), rot_deg_u=(0, cyaw, 0), mat="Mat_Hub20_WorkshopSteel"))
+        # Ergonomic curved wooden backrest slat
+        mt.append(make_box_u(f"{cname}_Back", (0.36, 0.22, 0.030), local_to_world_u((cpos[0], 0.0, cpos[2]), cyaw, 0.0, 0.74, -0.155), rot_deg_u=(0, cyaw, 0), mat="Mat_Hub20_CrewWood", bevel=0.007))
+        mt.append(make_box_u(f"{cname}_Rail", (0.34, 0.024, 0.024), local_to_world_u((cpos[0], 0.0, cpos[2]), cyaw, 0.0, 0.56, -0.155), rot_deg_u=(0, cyaw, 0), mat="Mat_Hub20_WorkshopSteel"))
+
+    # Lived-in Tabletop Storytelling on East half of MessTable (clear of Mod_Crew_Spec_Medic on West half!)
+    # Enamel coffee pot + 2 enamel mugs + 2 dinner plates + warm glowing tabletop storm lantern + folded notebook
+    mt.append(make_cyl_u("MessCoffeePotBody", 0.068, 0.175, local_to_world_u((mt_x, 0.0, mt_z), mt_yaw, 0.34, 0.875, -0.06), axis='Y', mat="Mat_Hub20_LockerBlue"))
+    mt.append(make_cyl_u("MessCoffeePotLid", 0.056, 0.024, local_to_world_u((mt_x, 0.0, mt_z), mt_yaw, 0.34, 0.972, -0.06), axis='Y', mat="Mat_Hub20_BrushedStainless"))
+    for mi, (mlx, mlz, mmat) in enumerate([(0.20, 0.14, "Mat_Hub20_MedEnamelWhite"), (0.44, 0.16, "Mat_Hub20_BrassAccent")]):
+        mt.append(make_cyl_u(f"MessMug_{mi}", 0.040, 0.088, local_to_world_u((mt_x, 0.0, mt_z), mt_yaw, mlx, 0.832, mlz), axis='Y', mat=mmat))
+    for pi, (plx, plz) in enumerate([(0.24, -0.22), (-0.42, 0.20)]):
+        mt.append(make_cyl_u(f"MessPlate_{pi}", 0.105, 0.016, local_to_world_u((mt_x, 0.0, mt_z), mt_yaw, plx, 0.796, plz), axis='Y', mat="Mat_Hub20_MedEnamelWhite"))
+    # Warm Brass Camp Lantern on table corner
+    mt.append(make_cyl_u("MessLanternBase", 0.058, 0.055, local_to_world_u((mt_x, 0.0, mt_z), mt_yaw, 0.48, 0.815, -0.20), axis='Y', mat="Mat_Hub20_BrassAccent"))
+    mt.append(make_cyl_u("MessLanternGlass", 0.044, 0.115, local_to_world_u((mt_x, 0.0, mt_z), mt_yaw, 0.48, 0.898, -0.20), axis='Y', mat="Mat_AmberEmissive"))
+    mt.append(make_cyl_u("MessLanternCap", 0.062, 0.024, local_to_world_u((mt_x, 0.0, mt_z), mt_yaw, 0.48, 0.968, -0.20), axis='Y', mat="Mat_Hub20_WorkshopSteel"))
+    mt.append(make_box_u("MessLogbook", (0.20, 0.018, 0.15), local_to_world_u((mt_x, 0.0, mt_z), mt_yaw, 0.14, 0.797, -0.02), rot_deg_u=(0, mt_yaw + 14.0, 0), mat="Mat_Hub20_WorkbenchBeech", bevel=0.003))
     join_group(mt, "Mod_Crew_MessTable", (mt_x, 0.0, mt_z), parent=root_empty)
+
+    # Cozy Wall-Mounted Kitchenette Upper Shelf, Hanging Utensils & West-Wall Sconce/Poster (Y >= 1.48m, zero floor collision — Issue #14!)
+    wall_decor = []
+    # Kitchenette upper spice/dish shelf mounted on South Wall above CrewProp_KitchenCounter (X = -1.68, Z = -5.42)
+    kx, kz_wall = -1.68, HALL_Z_MIN + 0.16
+    wall_decor.append(make_box_u("KitchenUpperShelf", (1.42, 0.036, 0.28), (kx, 1.88, kz_wall), mat="Mat_Hub20_CrewWood", bevel=0.006))
+    wall_decor.append(make_box_u("KitchenShelfUnderGlow", (1.28, 0.018, 0.035), (kx, 1.855, kz_wall - 0.06), mat="Mat_AmberEmissive"))
+    for bx in (-0.58, 0.0, 0.58):
+        wall_decor.append(make_box_u(f"KitchenShelfBracket_{bx}", (0.032, 0.18, 0.24), (kx + bx, 1.78, kz_wall - 0.01), mat="Mat_Hub20_WorkshopSteel"))
+    # Stacked bowls, spice jars & kettle on Kitchenette upper shelf
+    for si, sx_off in enumerate((-0.46, -0.34, -0.22)):
+        wall_decor.append(make_cyl_u(f"KitchenJar_{si}", 0.038, 0.11, (kx + sx_off, 1.955, kz_wall), axis='Y', mat="Mat_Hub20_MedEnamelWhite"))
+        wall_decor.append(make_cyl_u(f"KitchenJarLid_{si}", 0.040, 0.022, (kx + sx_off, 2.02, kz_wall), axis='Y', mat="Mat_Hub20_BrassAccent"))
+    wall_decor.append(make_cyl_u("KitchenKettle", 0.088, 0.145, (kx + 0.18, 1.97, kz_wall), axis='Y', mat="Mat_Hub20_BrushedStainless"))
+    wall_decor.append(make_box_u("KitchenTinCaddy", (0.24, 0.15, 0.18), (kx + 0.48, 1.975, kz_wall), mat="Mat_Hub20_RadioHammertone", bevel=0.008))
+    # Stainless wall rail + hanging frying pan & soup pot beneath upper shelf (Y = 1.48..1.72)
+    wall_decor.append(make_cyl_u("KitchenHookRail", 0.012, 1.18, (kx, 1.68, HALL_Z_MIN + 0.06), axis='X', mat="Mat_Hub20_BrushedStainless"))
+    wall_decor.append(make_cyl_u("KitchenHangPan", 0.115, 0.026, (kx - 0.26, 1.50, HALL_Z_MIN + 0.07), axis='Z', mat="Mat_Hub20_DeviceAnthracite"))
+    wall_decor.append(make_box_u("KitchenHangPanHandle", (0.026, 0.16, 0.018), (kx - 0.26, 1.62, HALL_Z_MIN + 0.07), mat="Mat_Hub20_CrewWood"))
+    wall_decor.append(make_cyl_u("KitchenHangPotLid", 0.095, 0.022, (kx + 0.06, 1.53, HALL_Z_MIN + 0.07), axis='Z', mat="Mat_Hub20_BrushedStainless"))
+    wall_decor.append(make_cyl_u("KitchenHangMug1", 0.036, 0.078, (kx + 0.30, 1.58, HALL_Z_MIN + 0.07), axis='Y', mat="Mat_Hub20_RedCrossEnamel"))
+    wall_decor.append(make_cyl_u("KitchenHangMug2", 0.036, 0.078, (kx + 0.42, 1.58, HALL_Z_MIN + 0.07), axis='Y', mat="Mat_Hub20_LockerBlue"))
+
+    # West Wall Cozy Details (between Pilaster_0 at Z=-5.0 and Pilaster_1 at Z=-2.55 -> Z in [-4.55, -3.05], X = -5.52)
+    wx_wall = HALL_X_MIN + 0.04  # -5.56
+    # Framed Bunker Sector Pinboard / Safe-House Photo Frame
+    wall_decor.append(make_box_u("CrewWallFrame", (0.042, 0.68, 0.96), (wx_wall + 0.02, 1.82, -3.72), mat="Mat_Hub20_CrewWood", bevel=0.008))
+    wall_decor.append(make_box_u("CrewWallPoster", (0.046, 0.56, 0.84), (wx_wall + 0.024, 1.82, -3.72), mat="Mat_Hub20_WorkbenchBeech"))
+    wall_decor.append(make_box_u("CrewWallNote1", (0.050, 0.20, 0.26), (wx_wall + 0.028, 1.90, -3.90), mat="Mat_Hub20_MedEnamelWhite"))
+    wall_decor.append(make_box_u("CrewWallNote2", (0.050, 0.18, 0.22), (wx_wall + 0.028, 1.72, -3.52), mat="Mat_QuarantineYellow"))
+    # Warm Bunker Wall Sconce Lantern above pinboard (Y = 2.34m)
+    wall_decor.append(make_box_u("CrewWallSconceBack", (0.06, 0.18, 0.12), (wx_wall + 0.03, 2.34, -3.72), mat="Mat_Hub20_WorkshopSteel", bevel=0.008))
+    wall_decor.append(make_cyl_u("CrewWallSconceGlow", 0.055, 0.14, (wx_wall + 0.12, 2.34, -3.72), axis='Y', mat="Mat_AmberEmissive"))
+    wall_decor.append(make_cyl_u("CrewWallSconceHood", 0.095, 0.035, (wx_wall + 0.12, 2.43, -3.72), axis='Y', mat="Mat_Hub20_LampEnamel"))
+    # Small Wall Coat-Hook Bar with hanging gear strap at Z = -4.45
+    wall_decor.append(make_box_u("CrewCoatBar", (0.036, 0.08, 0.58), (wx_wall + 0.02, 1.72, -4.45), mat="Mat_Hub20_CrewWood", bevel=0.006))
+    for hi, hz in enumerate((-4.64, -4.45, -4.26)):
+        wall_decor.append(make_cyl_u(f"CrewCoatPeg_{hi}", 0.014, 0.07, (wx_wall + 0.06, 1.72, hz), axis='X', mat="Mat_Hub20_BrassAccent"))
+    join_group(wall_decor, "Mod_Crew_WallDecor", (-3.50, 1.85, -4.55), parent=root_empty)
 
     # 5 Specialist Personal Gear Bays (all cleanly collision-free!)
     # 1) Medic: Smooth Clinical Trauma Kit resting squarely on top of Mess Table (Y_top = 0.788m!)
@@ -1480,13 +1575,13 @@ def build_crew_quarters_modules(root_empty):
     ]
     join_group(c_bay, "Mod_Crew_Spec_Cook", (-1.68, 0.92, -5.06), parent=root_empty)
 
-    # 5) Mechanic: Red Diagnostic Toolbox & Car Battery Charger cleanly between Pantry & Mess Table
+    # 5) Mechanic: Red Diagnostic Toolbox & Car Battery Charger cleanly between Pantry, KitchenCounter & Mess Table
     me_bay = [
-        make_box_u("SpecMechBox", (0.48, 0.25, 0.26), (-3.12, 0.125, -4.38), rot_deg_u=(0, 14, 0), mat="Mat_WeaponAccentRed", bevel=0.014),
-        make_box_u("SpecMechBatt", (0.26, 0.21, 0.19), (-2.62, 0.105, -4.42), rot_deg_u=(0, -8, 0), mat="Mat_Hub20_GunsmithMat", bevel=0.01),
-        make_box_u("SpecMechLed", (0.055, 0.035, 0.035), (-2.62, 0.22, -4.34), rot_deg_u=(0, -8, 0), mat="Mat_TritiumSight"),
+        make_box_u("SpecMechBox", (0.44, 0.25, 0.24), (-3.28, 0.125, -4.48), rot_deg_u=(0, 8, 0), mat="Mat_WeaponAccentRed", bevel=0.014),
+        make_box_u("SpecMechBatt", (0.24, 0.21, 0.18), (-2.84, 0.105, -4.48), rot_deg_u=(0, -6, 0), mat="Mat_Hub20_GunsmithMat", bevel=0.01),
+        make_box_u("SpecMechLed", (0.055, 0.035, 0.035), (-2.84, 0.22, -4.40), rot_deg_u=(0, -6, 0), mat="Mat_TritiumSight"),
     ]
-    join_group(me_bay, "Mod_Crew_Spec_Mechanic", (-2.88, 0.0, -4.40), parent=root_empty)
+    join_group(me_bay, "Mod_Crew_Spec_Mechanic", (-3.08, 0.0, -4.48), parent=root_empty)
 
 
 # ---------------------------------------------------------------------------

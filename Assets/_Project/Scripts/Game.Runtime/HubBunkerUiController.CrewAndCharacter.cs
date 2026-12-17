@@ -432,10 +432,17 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            // Populate all 3 Skilltree Disciplines dynamically
+            // Populate all 3 Skilltree Disciplines dynamically and show only the selected single-column tab (Issue #12)
             RenderSkillBranch(_skillBranchStealth, SkillDiscipline.StealthAndSurvival, profile, csCfg);
             RenderSkillBranch(_skillBranchCombat, SkillDiscipline.CombatAndWeapons, profile, csCfg);
             RenderSkillBranch(_skillBranchTech, SkillDiscipline.ScavengingAndTech, profile, csCfg);
+
+            if (_skillTabStealthBtn != null) _skillTabStealthBtn.EnableInClassList("filter-pill-active", _activeSkillDiscipline == SkillDiscipline.StealthAndSurvival);
+            if (_skillTabCombatBtn != null) _skillTabCombatBtn.EnableInClassList("filter-pill-active", _activeSkillDiscipline == SkillDiscipline.CombatAndWeapons);
+            if (_skillTabTechBtn != null) _skillTabTechBtn.EnableInClassList("filter-pill-active", _activeSkillDiscipline == SkillDiscipline.ScavengingAndTech);
+            SetVisible(_skillBranchPanelStealth, _activeSkillDiscipline == SkillDiscipline.StealthAndSurvival);
+            SetVisible(_skillBranchPanelCombat, _activeSkillDiscipline == SkillDiscipline.CombatAndWeapons);
+            SetVisible(_skillBranchPanelTech, _activeSkillDiscipline == SkillDiscipline.ScavengingAndTech);
         }
 
         private void RenderSkillBranch(
@@ -948,8 +955,9 @@ namespace ZSE.Game.Runtime
                 }
                 else
                 {
-                    _coopDeployButton.SetEnabled(secCheck.CanDeploy);
-                    _coopDeployButton.text = "SOLO-EINSATZ STARTEN";
+                    // Issue #13: Solo deploys exclusively via the EINSATZ tab — never start solo from CO-OP tab!
+                    _coopDeployButton.SetEnabled(false);
+                    _coopDeployButton.text = "TRUPP-EINSATZ (LOBBY NÖTIG)";
                 }
             }
         }
