@@ -347,7 +347,10 @@ namespace ZSE.Game.Runtime
 
             if (_appearanceRig != null && (_lastWeaponIndex != _weaponIndex || weaponDirty))
             {
-                _appearanceRig.SetHoldFirearmInHand(_weaponIndex == 1 && hasFirearm);
+                // Issue #22: Hold EITHER the active Melee weapon (slot 0) OR active Firearm (slot 1) in hand!
+                bool holdFirearm = _weaponIndex == 1 && hasFirearm;
+                bool holdMelee = !holdFirearm && hasMelee;
+                _appearanceRig.SetHeldWeaponSlots(holdMeleeInHand: holdMelee, holdFirearmInHand: holdFirearm);
                 _lastWeaponIndex = _weaponIndex;
             }
 

@@ -964,20 +964,35 @@ namespace ZSE.Game.Runtime
 
         private void RenderCoopFriendLobbiesList(bool isBusy)
         {
+            bool hostingSteamLobby = _coopLobbyState != null &&
+                                     _coopLobbyState.IsLobbyActive &&
+                                     _coopLobbyState.IsLocalHost &&
+                                     _coopLobbyState.TransportMode == CoopTransportMode.SteamP2pLobby;
+
             if (_coopFriendsCountPill != null)
             {
-                int openCount = 0;
-                for (int i = 0; i < _coopFriendLobbies.Count; i++)
+                if (hostingSteamLobby && _coopSteamAvailable)
                 {
-                    if (_coopFriendLobbies[i].CanJoin)
-                    {
-                        openCount++;
-                    }
+                    _coopFriendsCountPill.text = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0} FREUNDE ONLINE",
+                        _coopOnlineSteamFriends.Count);
                 }
+                else
+                {
+                    int openCount = 0;
+                    for (int i = 0; i < _coopFriendLobbies.Count; i++)
+                    {
+                        if (_coopFriendLobbies[i].CanJoin)
+                        {
+                            openCount++;
+                        }
+                    }
 
-                _coopFriendsCountPill.text = openCount == _coopFriendLobbies.Count
-                    ? string.Format(CultureInfo.InvariantCulture, "{0} OFFEN", openCount)
-                    : string.Format(CultureInfo.InvariantCulture, "{0} OFFEN · {1} AKTIV", openCount, _coopFriendLobbies.Count);
+                    _coopFriendsCountPill.text = openCount == _coopFriendLobbies.Count
+                        ? string.Format(CultureInfo.InvariantCulture, "{0} OFFEN", openCount)
+                        : string.Format(CultureInfo.InvariantCulture, "{0} OFFEN · {1} AKTIV", openCount, _coopFriendLobbies.Count);
+                }
             }
 
             if (_coopFriendsRefreshButton != null)
@@ -998,6 +1013,64 @@ namespace ZSE.Game.Runtime
                 offlineHint.name = "coop-friends-empty-label";
                 offlineHint.AddToClassList("coop-friends-empty");
                 _coopFriendsList.Add(offlineHint);
+                return;
+            }
+
+            // Issue #19: While hosting a Steam Lobby, surface online Steam friends directly for 1-click
+            // SteamMatchmaking.InviteUserToLobby invitations (works cleanly even when Shift+Tab Overlay isn't injected!).
+            if (hostingSteamLobby)
+            {
+                if (_coopOnlineSteamFriends.Count == 0)
+                {
+                    var noFriendsHint = new Label("Keine Steam-Freunde online gefunden — klicke AKTUALISIEREN oder kopiere oben den Einladungs-Link.");
+                    noFriendsHint.name = "coop-friends-empty-label";
+                    noFriendsHint.AddToClassList("coop-friends-empty");
+                    _coopFriendsList.Add(noFriendsHint);
+                    return;
+                }
+
+                for (int i = 0; i < _coopOnlineSteamFriends.Count; i++)
+                {
+                    CoopSteamFriendInfo friend = _coopOnlineSteamFriends[i];
+                    var card = new VisualElement
+                    {
+                        name = string.Format(CultureInfo.InvariantCulture, "coop-steam-friend-card-{0}", friend.SteamId)
+                    };
+                    card.AddToClassList("coop-friend-card");
+
+                    var meta = new VisualElement();
+                    meta.AddToClassList("coop-friend-meta");
+                    var friendNameLbl = new Label(friend.PersonaName.ToUpperInvariant());
+                    friendNameLbl.AddToClassList("coop-friend-name");
+
+                    string statusText = friend.IsPlayingSameGame
+                        ? "IM SPIEL (ZSE)"
+                        : (friend.IsInGame ? "IM SPIEL" : "ONLINE");
+                    var subLbl = new Label(statusText);
+                    subLbl.AddToClassList("coop-friend-sub");
+
+                    meta.Add(friendNameLbl);
+                    meta.Add(subLbl);
+                    card.Add(meta);
+
+                    CoopSteamFriendInfo capturedFriend = friend;
+                    var inviteBtn = new Button(() =>
+                    {
+                        EmitClickFeedback();
+                        CoopInviteSteamFriendRequested?.Invoke(capturedFriend);
+                    })
+                    {
+                        name = string.Format(CultureInfo.InvariantCulture, "coop-steam-friend-invite-{0}", friend.SteamId),
+                        text = "EINLADEN"
+                    };
+                    inviteBtn.AddToClassList("secondary-button");
+                    inviteBtn.AddToClassList("coop-friend-join-btn");
+                    inviteBtn.SetEnabled(!isBusy);
+                    card.Add(inviteBtn);
+
+                    _coopFriendsList.Add(card);
+                }
+
                 return;
             }
 

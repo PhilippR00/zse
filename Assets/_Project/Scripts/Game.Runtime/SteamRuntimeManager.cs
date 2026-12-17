@@ -24,6 +24,7 @@ namespace ZSE.Game.Runtime
         private bool _initAttempted;
         private bool _isSteamInitialized;
         private bool _isRelayNetworkReady;
+        private bool _isOverlayActive;
         private ulong _localSteamId;
         private string _localPersonaName = string.Empty;
         private uint _activeAppId = CoopRaidConfig.DefaultSteamAppId;
@@ -36,10 +37,25 @@ namespace ZSE.Game.Runtime
 #if ZSE_STEAMWORKS && !DISABLESTEAMWORKS
         private Callback<SteamRelayNetworkStatus_t> _relayStatusCallback;
         private Callback<GameLobbyJoinRequested_t> _lobbyJoinRequestedCallback;
+        private Callback<GameOverlayActivated_t> _overlayActivatedCallback;
 #endif
 
         public bool IsSteamInitialized => _isSteamInitialized;
         public bool IsRelayNetworkReady => _isRelayNetworkReady;
+        public bool IsOverlayActive => _isOverlayActive;
+        public bool IsOverlayEnabled
+        {
+            get
+            {
+#if ZSE_STEAMWORKS && !DISABLESTEAMWORKS
+                if (!_isSteamInitialized) return false;
+                try { return SteamUtils.IsOverlayEnabled(); }
+                catch { return false; }
+#else
+                return false;
+#endif
+            }
+        }
         public ulong LocalSteamId => _localSteamId;
         public string LocalPersonaName => _localPersonaName;
         public uint ActiveAppId => _activeAppId;
@@ -143,6 +159,7 @@ namespace ZSE.Game.Runtime
 
                 _relayStatusCallback = Callback<SteamRelayNetworkStatus_t>.Create(HandleRelayNetworkStatusChanged);
                 _lobbyJoinRequestedCallback = Callback<GameLobbyJoinRequested_t>.Create(HandleGameLobbyJoinRequested);
+                _overlayActivatedCallback = Callback<GameOverlayActivated_t>.Create(HandleGameOverlayActivated);
 
                 SteamNetworkingUtils.InitRelayNetworkAccess();
                 ESteamNetworkingAvailability avail = SteamNetworkingUtils.GetRelayNetworkStatus(out SteamRelayNetworkStatus_t relayStatus);
@@ -277,6 +294,13 @@ namespace ZSE.Game.Runtime
                 _lobbyJoinRequestedCallback = null;
             }
 
+            if (_overlayActivatedCallback != null)
+            {
+                _overlayActivatedCallback.Dispose();
+                _overlayActivatedCallback = null;
+            }
+            _isOverlayActive = false;
+
             if (_isSteamInitialized)
             {
                 _isSteamInitialized = false;
@@ -381,6 +405,11 @@ namespace ZSE.Game.Runtime
                     _relayStatusSummaryDe = "Valve SDR initialisiert...";
                     break;
             }
+        }
+
+        private void HandleGameOverlayActivated(GameOverlayActivated_t evt)
+        {
+            _isOverlayActive = evt.m_bActive != 0;
         }
 
         private void HandleGameLobbyJoinRequested(GameLobbyJoinRequested_t evt)

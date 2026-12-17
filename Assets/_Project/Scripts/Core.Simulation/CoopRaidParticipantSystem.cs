@@ -181,6 +181,26 @@ namespace ZSE.Core.Simulation
         }
     }
 
+    public readonly struct CoopRemoteSurvivalTickResult
+    {
+        public int NewlyZombifiedCount { get; }
+        public int NewlyBleedDownedOrDeadCount { get; }
+        public bool TriggeredSquadWipe { get; }
+        public bool AllMembersFinished { get; }
+
+        public CoopRemoteSurvivalTickResult(
+            int newlyZombifiedCount,
+            int newlyBleedDownedOrDeadCount,
+            bool triggeredSquadWipe,
+            bool allMembersFinished)
+        {
+            NewlyZombifiedCount = newlyZombifiedCount;
+            NewlyBleedDownedOrDeadCount = newlyBleedDownedOrDeadCount;
+            TriggeredSquadWipe = triggeredSquadWipe;
+            AllMembersFinished = allMembersFinished;
+        }
+    }
+
     /// <summary>
     /// Host-authoritative state container for a single Co-op participant (up to 4 slots).
     /// </summary>
@@ -941,6 +961,93 @@ namespace ZSE.Core.Simulation
 
             bool wiped = CheckAndApplySquadWipe();
             return new CoopRaidTickResult(expired, wiped, AreAllSquadMembersFinished());
+        }
+
+        /// <summary>
+        /// Issues #27 &amp; #28: Host-authoritatively ticks Hunger, Thirst, Bleeding DoT, and Infection timers
+        /// for all remote (non-host) living Co-op participants so Client survival and zombification timers never freeze.
+        /// </summary>
+        public CoopRemoteSurvivalTickResult TickRemoteSurvivalAndInfection(
+            ulong hostClientId,
+            double deltaSeconds,
+            List<ulong> newlyZombifiedOut = null,
+            List<ulong> newlyBleedDeadOut = null,
+            WeaponCatalogConfig weaponCatalog = null)
+        {
+            newlyZombifiedOut?.Clear();
+            newlyBleedDeadOut?.Clear();
+
+            double safeDt = SimMath.SanitizeDelta(deltaSeconds);
+            if (safeDt <= 0.0)
+            {
+                return new CoopRemoteSurvivalTickResult(0, 0, IsSquadWiped, AreAllSquadMembersFinished());
+            }
+
+            int zombifiedCount = 0;
+            int bleedDownedOrDead = 0;
+            bool wiped = false;
+
+            for (int i = 0; i < _participants.Count; i++)
+            {
+                CoopRaidParticipantState p = _participants[i];
+                if (p == null || p.ClientId == hostClientId || p.LifeState != PlayerLifeState.Alive)
+                {
+                    continue;
+                }
+
+                // 1) Survival: Hunger, Thirst, EffectiveMaxHp/Stamina caps, Bleeding DoT
+                if (p.Survival != null)
+                {
+                    SurvivalTickResult surv = p.Survival.TickRemoteParticipant(safeDt, p.Loadout, p.Infection, _itemsConfig, weaponCatalog);
+                    p.MaxHealth = Math.Clamp(surv.EffectiveMaxHp, 1, 100);
+                    if (p.Health > p.MaxHealth)
+                    {
+                        p.Health = p.MaxHealth;
+                    }
+
+                    if (surv.BleedDamageApplied > 0)
+                    {
+                        CoopDamageResult dmg = ApplyDamage(
+                            p.ClientId,
+                            surv.BleedDamageApplied,
+                            causesBleed: false,
+                            causesInfection: false,
+                            deathOutcomeIfFatal: RaidOutcome.Died);
+                        if (dmg.TransitionedToDowned || dmg.TransitionedToDead)
+                        {
+                            bleedDownedOrDead++;
+                            if (dmg.TransitionedToDead)
+                            {
+                                newlyBleedDeadOut?.Add(p.ClientId);
+                            }
+                        }
+
+                        if (dmg.TriggeredSquadWipe)
+                        {
+                            wiped = true;
+                        }
+                    }
+                }
+
+                // 2) Infection: tick countdown and trigger DiedZombified when reaching 0
+                if (p.LifeState == PlayerLifeState.Alive && p.Infection != null && p.Infection.IsInfected)
+                {
+                    bool zombified = p.Infection.Tick(safeDt);
+                    if (zombified)
+                    {
+                        MarkDead(p.ClientId, RaidOutcome.DiedZombified);
+                        zombifiedCount++;
+                        newlyZombifiedOut?.Add(p.ClientId);
+                    }
+                }
+            }
+
+            if (CheckAndApplySquadWipe())
+            {
+                wiped = true;
+            }
+
+            return new CoopRemoteSurvivalTickResult(zombifiedCount, bleedDownedOrDead, wiped, AreAllSquadMembersFinished());
         }
 
         public bool CheckAndApplySquadWipe()

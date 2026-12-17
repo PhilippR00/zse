@@ -555,11 +555,29 @@ namespace ZSE.Game.Runtime
 #if ZSE_STEAMWORKS && !DISABLESTEAMWORKS
             try
             {
-                SteamFriends.ActivateGameOverlayInviteDialog(new CSteamID(targetLobby));
+                // Issue #19: Verify SteamUtils.IsOverlayEnabled() before claiming the Steam Overlay opened!
+                // When launched outside Steam (e.g. ZSE Launcher), GameOverlayRenderer64.dll is not injected,
+                // so ActivateGameOverlayInviteDialog is a silent no-op — provide direct in-game Steam Friend
+                // invites (SteamMatchmaking.InviteUserToLobby) + clipboard invite link fallback instead!
+                if (SteamUtils.IsOverlayEnabled())
+                {
+                    SteamFriends.ActivateGameOverlayInviteDialog(new CSteamID(targetLobby));
+                    return new CoopActionResult(
+                        true,
+                        "STEAM_INVITE_OVERLAY_OPENED",
+                        "Steam-Freundeseinladungs-Overlay geöffnet (Shift+Tab).");
+                }
+
+                string inviteToken = activeInvite.IsValid ? activeInvite.ToInviteToken() : string.Empty;
+                if (!string.IsNullOrWhiteSpace(inviteToken))
+                {
+                    GUIUtility.systemCopyBuffer = inviteToken;
+                }
+
                 return new CoopActionResult(
                     true,
-                    "STEAM_INVITE_OVERLAY_OPENED",
-                    "Steam-Freundeseinladungs-Overlay geöffnet (Shift+Tab).");
+                    "STEAM_OVERLAY_FALLBACK_DIRECT_LIST",
+                    "Steam-Overlay (Shift+Tab) nur bei Start über Steam verfügbar — wähle Freunde direkt in der Liste unten zum Einladen! Link zusätzlich kopiert.");
             }
             catch (Exception ex)
             {
@@ -567,6 +585,96 @@ namespace ZSE.Game.Runtime
                     false,
                     "STEAM_OVERLAY_FAILED",
                     "Steam-Overlay konnte nicht geöffnet werden: " + ex.Message);
+            }
+#else
+            return new CoopActionResult(false, "STEAM_SDK_UNAVAILABLE", "Steamworks-SDK ist in diesem Build deaktiviert.");
+#endif
+        }
+
+        /// <summary>
+        /// Issue #19: Enumerates online/in-game Steam friends for 1-click in-game lobby invitations
+        /// via SteamMatchmaking.InviteUserToLobby (works even without Steam Overlay injection!).
+        /// </summary>
+        public List<CoopSteamFriendInfo> CollectOnlineSteamFriends()
+        {
+            var result = new List<CoopSteamFriendInfo>(16);
+#if ZSE_STEAMWORKS && !DISABLESTEAMWORKS
+            if (!IsAvailable)
+            {
+                return result;
+            }
+
+            try
+            {
+                uint myAppId = _runtime != null ? _runtime.ActiveAppId : CoopRaidConfig.DefaultSteamAppId;
+                int count = SteamFriends.GetFriendCount(EFriendFlags.k_EFriendFlagImmediate);
+                for (int i = 0; i < count; i++)
+                {
+                    CSteamID friendId = SteamFriends.GetFriendByIndex(i, EFriendFlags.k_EFriendFlagImmediate);
+                    if (!friendId.IsValid()) continue;
+
+                    EPersonaState personaState = SteamFriends.GetFriendPersonaState(friendId);
+                    bool online = personaState != EPersonaState.k_EPersonaStateOffline &&
+                                  personaState != EPersonaState.k_EPersonaStateInvisible;
+                    if (!online) continue;
+
+                    string name = SteamFriends.GetFriendPersonaName(friendId);
+                    bool inGame = SteamFriends.GetFriendGamePlayed(friendId, out FriendGameInfo_t gameInfo);
+                    bool sameGame = inGame && gameInfo.m_gameID.AppID().m_AppId == myAppId;
+
+                    result.Add(new CoopSteamFriendInfo(friendId.m_SteamID, name, true, inGame, sameGame));
+                }
+
+                result.Sort((a, b) =>
+                {
+                    int sameCmp = b.IsPlayingSameGame.CompareTo(a.IsPlayingSameGame);
+                    if (sameCmp != 0) return sameCmp;
+                    int inGameCmp = b.IsInGame.CompareTo(a.IsInGame);
+                    if (inGameCmp != 0) return inGameCmp;
+                    return string.Compare(a.PersonaName, b.PersonaName, StringComparison.OrdinalIgnoreCase);
+                });
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[ZSE SteamBackend] CollectOnlineSteamFriends failed: " + ex.Message);
+            }
+#endif
+            return result;
+        }
+
+        /// <summary>
+        /// Issue #19: Sends a native Steam Chat Lobby Invite directly via SteamMatchmaking.InviteUserToLobby,
+        /// requiring zero Steam Overlay injection.
+        /// </summary>
+        public CoopActionResult TryInviteSteamFriendToActiveLobby(ulong friendSteamId, string friendName)
+        {
+            if (!IsAvailable)
+            {
+                return new CoopActionResult(false, "STEAM_SDK_UNAVAILABLE", "Steam-Client ist nicht aktiv.");
+            }
+
+            if (_activeLobbyId == 0UL)
+            {
+                return new CoopActionResult(false, "NO_ACTIVE_STEAM_LOBBY", "Starte zuerst eine Steam-Lobby, um Freunde einzuladen.");
+            }
+
+            if (friendSteamId == 0UL)
+            {
+                return new CoopActionResult(false, "INVALID_FRIEND_ID", "Ungültige Steam-Freund-ID.");
+            }
+
+#if ZSE_STEAMWORKS && !DISABLESTEAMWORKS
+            try
+            {
+                bool sent = SteamMatchmaking.InviteUserToLobby(new CSteamID(_activeLobbyId), new CSteamID(friendSteamId));
+                string safeName = string.IsNullOrWhiteSpace(friendName) ? $"Freund #{friendSteamId}" : friendName.Trim();
+                return sent
+                    ? new CoopActionResult(true, "STEAM_DIRECT_INVITE_SENT", string.Format(CultureInfo.InvariantCulture, "Steam-Einladung direkt an {0} gesendet!", safeName))
+                    : new CoopActionResult(false, "STEAM_DIRECT_INVITE_FAILED", string.Format(CultureInfo.InvariantCulture, "Steam-Einladung an {0} konnte nicht gesendet werden.", safeName));
+            }
+            catch (Exception ex)
+            {
+                return new CoopActionResult(false, "STEAM_DIRECT_INVITE_EXCEPTION", "Steam-Einladung fehlgeschlagen: " + ex.Message);
             }
 #else
             return new CoopActionResult(false, "STEAM_SDK_UNAVAILABLE", "Steamworks-SDK ist in diesem Build deaktiviert.");

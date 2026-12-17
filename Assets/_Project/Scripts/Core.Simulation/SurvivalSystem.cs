@@ -561,6 +561,69 @@ namespace ZSE.Core.Simulation
         }
 
         /// <summary>
+        /// Issue #27: Advances Hunger, Thirst, Bleeding DoT, and effective Max-HP/Max-Stamina caps
+        /// for a remote Host-authoritative Co-op participant (who has no local PlayerCombatState on the Host).
+        /// </summary>
+        public SurvivalTickResult TickRemoteParticipant(
+            double deltaSeconds,
+            ActiveRaidLoadout loadout,
+            InfectionState infection,
+            ItemsAndLoadoutsConfig itemsConfig = null,
+            WeaponCatalogConfig weaponCatalog = null)
+        {
+            InfectionStage stage = infection != null ? infection.Stage : InfectionStage.Clean;
+            float weightKg = loadout != null
+                ? loadout.ComputeTotalCarriedWeightKg(itemsConfig, weaponCatalog)
+                : CurrentCarryWeightKg;
+
+            if (double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds) || deltaSeconds <= 0.0)
+            {
+                RecalculateDerivedStats(null, stage, weightKg);
+                return new SurvivalTickResult(
+                    0,
+                    EffectiveMaxHp,
+                    EffectiveMaxMoveStamina,
+                    EffectiveMaxCombatStamina,
+                    CurrentSprintStaminaMultiplier,
+                    CurrentMoveSpeedMultiplier,
+                    completedItemUse: false,
+                    completedItemId: string.Empty,
+                    completedFeedbackDe: string.Empty);
+            }
+
+            float dt = (float)deltaSeconds;
+            float drainMul = ProgressionModifiers.HungerThirstDrainMultiplier;
+            Hunger = Math.Max(0f, Hunger - (Config.HungerDrainPerSecond * drainMul * dt));
+            Thirst = Math.Max(0f, Thirst - (Config.ThirstDrainPerSecond * drainMul * dt));
+
+            RecalculateDerivedStats(null, stage, weightKg);
+
+            int bleedApplied = 0;
+            if (BleedStacks > 0 && Config.BleedDamagePerSecond > 0f)
+            {
+                float rate = Config.BleedDamagePerSecond * (BleedStacks > 1 ? Config.HeavyBleedMultiplier : 1.0f);
+                _bleedDamageAccumulator += rate * dt;
+                int wholeDmg = (int)Math.Floor(_bleedDamageAccumulator);
+                if (wholeDmg > 0)
+                {
+                    _bleedDamageAccumulator -= wholeDmg;
+                    bleedApplied = wholeDmg;
+                }
+            }
+
+            return new SurvivalTickResult(
+                bleedApplied,
+                EffectiveMaxHp,
+                EffectiveMaxMoveStamina,
+                EffectiveMaxCombatStamina,
+                CurrentSprintStaminaMultiplier,
+                CurrentMoveSpeedMultiplier,
+                completedItemUse: false,
+                completedItemId: string.Empty,
+                completedFeedbackDe: string.Empty);
+        }
+
+        /// <summary>
         /// Advances Hunger, Thirst, Bleeding DoT, effective Max-HP/Max-Stamina caps, carry-weight modifiers,
         /// and any active timed item consumption, and pushes caps/multipliers into PlayerCombatState.
         /// </summary>

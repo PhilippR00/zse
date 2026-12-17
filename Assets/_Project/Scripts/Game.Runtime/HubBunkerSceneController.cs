@@ -252,6 +252,7 @@ namespace ZSE.Game.Runtime
                 _uiController.CoopCopyInviteTokenRequested += HandleCoopCopyInviteTokenRequested;
                 _uiController.CoopTransportModeSelected += HandleCoopTransportModeSelected;
                 _uiController.CoopRefreshFriendLobbiesRequested += HandleCoopRefreshFriendLobbiesRequested;
+                _uiController.CoopInviteSteamFriendRequested += HandleCoopInviteSteamFriendRequested;
                 _uiController.CoopJoinFriendLobbyRequested += HandleCoopJoinFriendLobbyRequested;
                 _uiController.CoopCancelConnectRequested += HandleCoopCancelConnectRequested;
                 _uiController.CoopJoinRequested += HandleCoopJoinRequested;
@@ -391,6 +392,7 @@ namespace ZSE.Game.Runtime
                 _uiController.CoopCopyInviteTokenRequested -= HandleCoopCopyInviteTokenRequested;
                 _uiController.CoopTransportModeSelected -= HandleCoopTransportModeSelected;
                 _uiController.CoopRefreshFriendLobbiesRequested -= HandleCoopRefreshFriendLobbiesRequested;
+                _uiController.CoopInviteSteamFriendRequested -= HandleCoopInviteSteamFriendRequested;
                 _uiController.CoopJoinFriendLobbyRequested -= HandleCoopJoinFriendLobbyRequested;
                 _uiController.CoopCancelConnectRequested -= HandleCoopCancelConnectRequested;
                 _uiController.CoopJoinRequested -= HandleCoopJoinRequested;
@@ -530,7 +532,8 @@ namespace ZSE.Game.Runtime
                     coop.SteamDetailedStatusDe,
                     coop.ActiveInviteToken,
                     coop.IsConnectingOrPending,
-                    coop.DiscoveredFriendLobbies);
+                    coop.DiscoveredFriendLobbies,
+                    coop.OnlineSteamFriends);
                 _uiController.SetCoopFeedback(coop.LastFeedbackMessage, coop.LastFeedbackIsWarning);
             }
             _uiController.SetSaveStatusText(_app.LastSaveStatusMessage, isWarning: false);
@@ -1130,6 +1133,14 @@ namespace ZSE.Game.Runtime
             PushStateToUi();
         }
 
+        private void HandleCoopInviteSteamFriendRequested(CoopSteamFriendInfo friend)
+        {
+            if (_app == null) return;
+            CoopSessionController coop = _app.EnsureCoopSession();
+            CoopActionResult res = coop.InviteSteamFriend(friend.SteamId, friend.PersonaName);
+            PushCoopActionResultToUi(coop, res);
+        }
+
         private void HandleCoopJoinFriendLobbyRequested(CoopFriendLobbyInfo info)
         {
             if (_app == null) return;
@@ -1157,7 +1168,8 @@ namespace ZSE.Game.Runtime
                 coop.SteamDetailedStatusDe,
                 coop.ActiveInviteToken,
                 coop.IsConnectingOrPending,
-                coop.DiscoveredFriendLobbies);
+                coop.DiscoveredFriendLobbies,
+                coop.OnlineSteamFriends);
             _uiController.SetCoopFeedback(res.MessageDe, isWarning: !res.Succeeded);
             _uiController.SetCoopLobbyState(coop.LobbyState);
         }

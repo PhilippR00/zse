@@ -437,6 +437,8 @@ namespace ZSE.Game.Runtime
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
             if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
             {
+                // Issue #31: Re-sync actual unpacked CurrentRaid ammo & consumables to Host!
+                _cachedNetAuth.ResyncLocalParticipantRegistrationFromActiveRaid();
                 RefreshClientRaidHudFromNetwork(_cachedNetAuth);
             }
         }

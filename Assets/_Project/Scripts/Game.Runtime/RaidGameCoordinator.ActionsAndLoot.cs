@@ -163,6 +163,12 @@ namespace ZSE.Game.Runtime
 
             _participantSystem.UpdateWeaponState(clientId, normalizedSlot, meleeWeaponId, firearmWeaponId, attachments);
             _participantSystem.UpdateAmmoAndSurvival(clientId, inMag, reserve, p.LegStamina, p.ArmStamina);
+            if (p.Loadout != null && !string.IsNullOrWhiteSpace(ammoItemId))
+            {
+                p.Loadout.SyncAmmoCount(ammoItemId, totalAmmo);
+            }
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            _cachedNetAuth?.PushAuthoritativeState();
         }
 
         private void RefreshClientHudFromNetworkState()
@@ -1698,6 +1704,9 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private readonly List<ulong> _coopNewlyZombifiedScratch = new List<ulong>(4);
+        private readonly List<ulong> _coopNewlyBleedDeadScratch = new List<ulong>(4);
+
         private bool TickCoopParticipants(double deltaSeconds)
         {
             if (_participantSystem == null)
@@ -1709,7 +1718,24 @@ namespace ZSE.Game.Runtime
                 ? _combatBridge.Config.CombatStaminaRegenPerSecond
                 : 20.0f;
             CoopRaidTickResult res = _participantSystem.Tick(deltaSeconds, armRegenRate);
-            if (res.NewlyExpiredToDeadCount > 0 || res.TriggeredSquadWipe)
+
+            // Issues #27 & #28: Host-authoritatively tick Hunger, Thirst, Bleeding, and Infection timers
+            // for all non-host Co-op participants so Client survival and zombification timers never freeze!
+            ulong hostId = LocalClientId;
+            CoopRemoteSurvivalTickResult survRes = _participantSystem.TickRemoteSurvivalAndInfection(
+                hostId,
+                deltaSeconds,
+                _coopNewlyZombifiedScratch,
+                _coopNewlyBleedDeadScratch,
+                _weaponCatalog);
+
+            bool anyDeathOrWipe = res.NewlyExpiredToDeadCount > 0 ||
+                                  res.TriggeredSquadWipe ||
+                                  survRes.NewlyZombifiedCount > 0 ||
+                                  survRes.NewlyBleedDownedOrDeadCount > 0 ||
+                                  survRes.TriggeredSquadWipe;
+
+            if (anyDeathOrWipe)
             {
                 CoopSessionController coop = ZseGameApp.Instance != null ? ZseGameApp.Instance.CoopSessionOrNull : null;
                 if (coop != null)
@@ -1717,11 +1743,20 @@ namespace ZSE.Game.Runtime
                     _participantSystem.SyncOutcomesToLobby(coop.LobbyState);
                 }
 
-                ulong hostId = LocalClientId;
+                for (int i = 0; i < _coopNewlyZombifiedScratch.Count; i++)
+                {
+                    SendClientRaidOutcomeNotification(
+                        _coopNewlyZombifiedScratch[i],
+                        extracted: false,
+                        isInfected: true,
+                        RaidOutcome.DiedZombified);
+                }
+
                 for (int i = 0; i < _participantSystem.Participants.Count; i++)
                 {
                     CoopRaidParticipantState p = _participantSystem.Participants[i];
-                    if (p != null && p.ClientId != hostId && p.LifeState == PlayerLifeState.Dead)
+                    if (p != null && p.ClientId != hostId && p.LifeState == PlayerLifeState.Dead &&
+                        !_coopNewlyZombifiedScratch.Contains(p.ClientId))
                     {
                         SendClientRaidOutcomeNotification(p.ClientId, extracted: false, isInfected: false, RaidOutcome.Died);
                     }
@@ -1961,6 +1996,23 @@ namespace ZSE.Game.Runtime
             }
 
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            WeaponCatalogConfig wCfg = _weaponCatalog ?? WeaponCatalogConfig.Default();
+            WeaponStatsSnapshot snap = wCfg.BuildWeaponStatsSnapshot(p.ActiveFirearmWeaponId, p.ActiveAttachments);
+
+            // Issue #31: Reconcile authoritative reserve ammo from participant's backpack/secure grid
+            // in case ammo was packed into Hub Loadout grids or looted under the weapon's caliber.
+            string effectiveAmmoId = !string.IsNullOrWhiteSpace(snap.AmmoItemId)
+                ? snap.AmmoItemId
+                : (p.Loadout != null ? p.Loadout.AmmoItemId : "ammo_9mm");
+            if (p.AmmoReserve <= 0 && p.Loadout != null && !string.IsNullOrWhiteSpace(effectiveAmmoId))
+            {
+                int totalInBags = p.Loadout.GetTotalCount(effectiveAmmoId);
+                if (totalInBags > p.AmmoInMag)
+                {
+                    _participantSystem.UpdateAmmoAndSurvival(clientId, p.AmmoInMag, totalInBags - p.AmmoInMag, p.LegStamina, p.ArmStamina);
+                }
+            }
+
             if (p.AmmoReserve <= 0)
             {
                 if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
@@ -1978,16 +2030,14 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            WeaponCatalogConfig wCfg = _weaponCatalog ?? WeaponCatalogConfig.Default();
-            WeaponStatsSnapshot snap = wCfg.BuildWeaponStatsSnapshot(p.ActiveFirearmWeaponId, p.ActiveAttachments);
             int needed = Math.Max(0, snap.MagazineCapacity - p.AmmoInMag);
             int load = Math.Min(needed, p.AmmoReserve);
             if (load > 0)
             {
                 _participantSystem.UpdateAmmoAndSurvival(clientId, p.AmmoInMag + load, p.AmmoReserve - load, p.LegStamina, p.ArmStamina);
-                if (p.Loadout != null && !string.IsNullOrWhiteSpace(p.Loadout.AmmoItemId))
+                if (p.Loadout != null && !string.IsNullOrWhiteSpace(effectiveAmmoId))
                 {
-                    p.Loadout.SyncAmmoCount(p.Loadout.AmmoItemId, p.AmmoInMag + p.AmmoReserve);
+                    p.Loadout.SyncAmmoCount(effectiveAmmoId, p.AmmoInMag + p.AmmoReserve);
                 }
 
                 if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)

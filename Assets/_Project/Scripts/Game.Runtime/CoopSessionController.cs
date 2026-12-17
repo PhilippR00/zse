@@ -23,6 +23,7 @@ namespace ZSE.Game.Runtime
         private readonly SteamP2pCoopTransportBackend _defaultSteamBackend = new SteamP2pCoopTransportBackend();
         private readonly CoopJoinTimeoutTracker _joinTimeoutTracker = new CoopJoinTimeoutTracker();
         private readonly List<CoopFriendLobbyInfo> _discoveredFriendLobbies = new List<CoopFriendLobbyInfo>(8);
+        private readonly List<CoopSteamFriendInfo> _onlineSteamFriends = new List<CoopSteamFriendInfo>(16);
 
         [SerializeField] private GameObject _coopLobbyNetworkPrefab;
 
@@ -63,6 +64,7 @@ namespace ZSE.Game.Runtime
             _lobbyState.ConnectionPhase == CoopConnectionPhase.Connecting;
         public float PendingTimeoutRemainingSeconds => _joinTimeoutTracker.RemainingSeconds;
         public IReadOnlyList<CoopFriendLobbyInfo> DiscoveredFriendLobbies => _discoveredFriendLobbies;
+        public IReadOnlyList<CoopSteamFriendInfo> OnlineSteamFriends => _onlineSteamFriends;
 
         public NetworkManager ActiveNetworkManager
         {
@@ -271,6 +273,7 @@ namespace ZSE.Game.Runtime
             RaidTimeOfDayPreset tod = _app != null ? _app.SelectedTimeOfDay : RaidTimeOfDayPreset.LateAutumnDay;
 
             _joinTimeoutTracker.Begin(CoopConfig.SteamJoinTimeoutSeconds, "Steam-Lobby");
+            RefreshOnlineSteamFriends();
             SetFeedback("Erstelle Steam-Freunde-Lobby über Valve-Server (SDR)...", isWarning: false);
             NotifyLobbyChanged();
 
@@ -451,12 +454,43 @@ namespace ZSE.Game.Runtime
             if (!steam.IsAvailable)
             {
                 _discoveredFriendLobbies.Clear();
+                _onlineSteamFriends.Clear();
                 SetFeedback("Steam-Client nicht aktiv — keine Steam-Freunde-Lobbies abrufbar.", isWarning: true);
                 NotifyLobbyChanged();
                 return;
             }
 
+            RefreshOnlineSteamFriends();
             steam.RequestRefreshFriendLobbies();
+        }
+
+        public void RefreshOnlineSteamFriends()
+        {
+            _onlineSteamFriends.Clear();
+            if (ActiveSteamBackend is SteamP2pLobbyTransportBackend realSteam && realSteam.IsAvailable)
+            {
+                List<CoopSteamFriendInfo> friends = realSteam.CollectOnlineSteamFriends();
+                for (int i = 0; i < friends.Count; i++)
+                {
+                    _onlineSteamFriends.Add(friends[i]);
+                }
+            }
+        }
+
+        public CoopActionResult InviteSteamFriend(ulong friendSteamId, string friendName)
+        {
+            if (ActiveSteamBackend is SteamP2pLobbyTransportBackend realSteam)
+            {
+                CoopActionResult res = realSteam.TryInviteSteamFriendToActiveLobby(friendSteamId, friendName);
+                SetFeedback(res.MessageDe, isWarning: !res.Succeeded);
+                NotifyLobbyChanged();
+                return res;
+            }
+
+            const string noRealSteam = "Direkt-Einladung über Steam-Freundesliste ist nur im aktiven Steam-Modus verfügbar.";
+            SetFeedback(noRealSteam, isWarning: true);
+            NotifyLobbyChanged();
+            return new CoopActionResult(false, "STEAM_BACKEND_NOT_REAL", noRealSteam);
         }
 
         public CoopActionResult RequestFriendInvite()
@@ -465,6 +499,7 @@ namespace ZSE.Game.Runtime
                 ? ActiveSteamBackend
                 : (ActiveSteamBackend.IsAvailable && !_lobbyState.IsLobbyActive ? ActiveSteamBackend : _directIpBackend);
 
+            RefreshOnlineSteamFriends();
             CoopActionResult res = backend.RequestOpenFriendInviteOverlay(_lobbyState.ActiveInvite);
             SetFeedback(res.MessageDe, isWarning: !res.Succeeded);
             NotifyLobbyChanged();

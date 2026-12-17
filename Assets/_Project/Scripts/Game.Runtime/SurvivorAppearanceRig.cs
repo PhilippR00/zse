@@ -61,6 +61,7 @@ namespace ZSE.Game.Runtime
         private string _activeMeleeWeaponId = string.Empty;
         private string _activeFirearmWeaponId = string.Empty;
         private WeaponAttachmentFlags _activeFirearmAttachments = WeaponAttachmentFlags.None;
+        private bool _holdMeleeInHand;
         private bool _holdFirearmInHand;
 
         public Animator Animator => _animator;
@@ -68,6 +69,8 @@ namespace ZSE.Game.Runtime
         public bool HasActiveAnimator => _animator != null && _animator.enabled && _animator.runtimeAnimatorController != null;
         public bool IsMeleeVisible => (_dynamicMeleeInstance != null && _dynamicMeleeInstance.activeSelf) || (_crowbarAttachment != null && _crowbarAttachment.activeSelf);
         public bool IsFirearmVisible => (_dynamicFirearmInstance != null && _dynamicFirearmInstance.activeSelf) || (_pistolAttachment != null && _pistolAttachment.activeSelf);
+        public bool IsMeleeHeldInHand => _holdMeleeInHand && _dynamicMeleeInstance != null && _anchorHandR != null && _dynamicMeleeInstance.transform.parent == _anchorHandR;
+        public bool IsFirearmHeldInHand => _holdFirearmInHand && _dynamicFirearmInstance != null && _anchorHandR != null && _dynamicFirearmInstance.transform.parent == _anchorHandR;
         public bool IsCrowbarVisible => IsMeleeVisible;
         public bool IsPistolVisible => IsFirearmVisible;
         public string ActiveMeleeWeaponId => _activeMeleeWeaponId;
@@ -120,6 +123,11 @@ namespace ZSE.Game.Runtime
             if (_anchorBackFirearm == null) _anchorBackFirearm = FindChildTransformByName(AnchorBackFirearmName);
             if (_anchorHipPistol == null) _anchorHipPistol = FindChildTransformByName(AnchorHipPistolName);
             if (_anchorHandR == null) _anchorHandR = FindChildTransformByName(AnchorHandRightName);
+            // Issue #22: Fallback to Unity Humanoid RightHand bone if Anchor_Hand_R empty is absent on rig.
+            if (_anchorHandR == null && _animator != null && _animator.isHuman)
+            {
+                _anchorHandR = _animator.GetBoneTransform(HumanBodyBones.RightHand);
+            }
         }
 
         public void ConfigureAnimator()
@@ -170,19 +178,44 @@ namespace ZSE.Game.Runtime
 
         public void SetHoldFirearmInHand(bool holdInHand)
         {
-            if (_holdFirearmInHand == holdInHand)
+            SetHeldWeaponSlots(holdMeleeInHand: _holdMeleeInHand && !holdInHand, holdFirearmInHand: holdInHand);
+        }
+
+        /// <summary>
+        /// Issue #22: Mounts either the active Melee weapon OR the active Firearm into Anchor_Hand_R
+        /// while stowing the inactive weapon on the backpack anchors.
+        /// </summary>
+        public void SetHeldWeaponSlots(bool holdMeleeInHand, bool holdFirearmInHand)
+        {
+            AutoResolveReferencesIfNeeded();
+            _holdMeleeInHand = holdMeleeInHand && !holdFirearmInHand;
+            _holdFirearmInHand = holdFirearmInHand;
+
+            if (!string.IsNullOrEmpty(_activeMeleeWeaponId) && _dynamicMeleeInstance != null)
             {
-                return;
+                Transform meleeAnchor = ResolveMeleeAnchor();
+                if (meleeAnchor != null)
+                {
+                    if (_dynamicMeleeInstance.transform.parent != meleeAnchor)
+                    {
+                        _dynamicMeleeInstance.transform.SetParent(meleeAnchor, worldPositionStays: false);
+                    }
+
+                    ApplyMeleeAnchorPose(_activeMeleeWeaponId, _dynamicMeleeInstance.transform, _holdMeleeInHand && meleeAnchor == _anchorHandR);
+                }
             }
 
-            _holdFirearmInHand = holdInHand;
             if (!string.IsNullOrEmpty(_activeFirearmWeaponId) && _dynamicFirearmInstance != null)
             {
-                Transform anchor = ResolveFirearmAnchor(_activeFirearmWeaponId);
-                if (anchor != null)
+                Transform firearmAnchor = ResolveFirearmAnchor(_activeFirearmWeaponId);
+                if (firearmAnchor != null)
                 {
-                    _dynamicFirearmInstance.transform.SetParent(anchor, worldPositionStays: false);
-                    ApplyFirearmAnchorPose(_activeFirearmWeaponId, _dynamicFirearmInstance.transform, _holdFirearmInHand && anchor == _anchorHandR);
+                    if (_dynamicFirearmInstance.transform.parent != firearmAnchor)
+                    {
+                        _dynamicFirearmInstance.transform.SetParent(firearmAnchor, worldPositionStays: false);
+                    }
+
+                    ApplyFirearmAnchorPose(_activeFirearmWeaponId, _dynamicFirearmInstance.transform, _holdFirearmInHand && firearmAnchor == _anchorHandR);
                 }
             }
         }
@@ -292,15 +325,13 @@ namespace ZSE.Game.Runtime
 
             DestroyDynamicObject(ref _dynamicMeleeInstance);
             GameObject prefab = ResolveWorldWeaponPrefab(resolvedId);
-            Transform anchor = _anchorBackMelee != null
-                ? _anchorBackMelee
-                : (_crowbarAttachment != null ? _crowbarAttachment.transform.parent : transform);
+            Transform anchor = ResolveMeleeAnchor();
 
             if (prefab != null && anchor != null)
             {
                 _dynamicMeleeInstance = Instantiate(prefab, anchor, worldPositionStays: false);
                 _dynamicMeleeInstance.name = $"WorldMelee_{resolvedId}";
-                ApplyMeleeAnchorPose(resolvedId, _dynamicMeleeInstance.transform);
+                ApplyMeleeAnchorPose(resolvedId, _dynamicMeleeInstance.transform, _holdMeleeInHand && anchor == _anchorHandR);
                 _dynamicMeleeInstance.transform.localScale = Vector3.one;
                 StripCollidersAndLights(_dynamicMeleeInstance);
                 _activeMeleeWeaponId = resolvedId;
@@ -428,11 +459,42 @@ namespace ZSE.Game.Runtime
             return _anchorBackFirearm;
         }
 
-        private static void ApplyMeleeAnchorPose(string meleeWeaponId, Transform weaponTransform)
+        private Transform ResolveMeleeAnchor()
+        {
+            if (_holdMeleeInHand && _anchorHandR != null)
+            {
+                return _anchorHandR;
+            }
+
+            return _anchorBackMelee != null
+                ? _anchorBackMelee
+                : (_crowbarAttachment != null ? _crowbarAttachment.transform.parent : transform);
+        }
+
+        private static void ApplyMeleeAnchorPose(string meleeWeaponId, Transform weaponTransform, bool heldInHand = false)
         {
             if (weaponTransform == null) return;
 
-            if (WeaponVisualCatalog.Shared.TryGetWeapon(meleeWeaponId, out WeaponVisualEntry entry))
+            WeaponVisualCatalog.Shared.TryGetWeapon(meleeWeaponId, out WeaponVisualEntry entry);
+
+            if (heldInHand)
+            {
+                Vector3 handPos = entry != null ? entry.WorldHandPos : Vector3.zero;
+                Vector3 handEuler = entry != null && entry.WorldHandEuler.sqrMagnitude > 0.01f
+                    ? entry.WorldHandEuler
+                    : new Vector3(-75f, 90f, 0f);
+                Transform gripR = FindDescendantTransform(weaponTransform, "Anchor_Grip_R");
+                if (gripR != null)
+                {
+                    handPos -= weaponTransform.InverseTransformPoint(gripR.position);
+                }
+
+                weaponTransform.localPosition = handPos;
+                weaponTransform.localRotation = Quaternion.Euler(handEuler);
+                return;
+            }
+
+            if (entry != null)
             {
                 weaponTransform.localPosition = entry.WorldBackpackPos;
                 weaponTransform.localRotation = Quaternion.Euler(entry.WorldBackpackEuler);

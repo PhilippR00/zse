@@ -2131,7 +2131,32 @@ namespace ZSE.Game.Runtime
             }
 
             _hasJoinedRaidParticipant = true;
+            SendLocalParticipantRegistrationRpc();
+        }
+
+        /// <summary>
+        /// Issue #31: Re-submits the Client's actual unpacked CurrentRaid weapons, ammo, and supplies
+        /// to the Host right after OnClientSquadSpawnApplied finishes unpacking Hub Loadout grids.
+        /// Prevents 0/0 ammo desync when ammo was packed directly into Hub Backpack/Secure grids (Issue #8).
+        /// </summary>
+        public void ResyncLocalParticipantRegistrationFromActiveRaid()
+        {
+            if (!IsSpawned || IsServer || NetworkManager == null || !NetworkManager.IsConnectedClient)
+            {
+                return;
+            }
+
+            _hasJoinedRaidParticipant = true;
+            SendLocalParticipantRegistrationRpc();
+        }
+
+        private void SendLocalParticipantRegistrationRpc()
+        {
             ZseGameApp app = ZseGameApp.Instance;
+            ItemsAndLoadoutsConfig iCfg = _coordinator != null && _coordinator.Session != null
+                ? _coordinator.Session.Config
+                : (app != null && app.Session != null ? app.Session.Config : ItemsAndLoadoutsConfig.Default());
+
             LoadoutSelection loadout;
             if (app != null && (app.SelectedLoadout.TakeMelee || app.SelectedLoadout.TakeFirearm || app.SelectedLoadout.AmmoCount > 0))
             {
@@ -2143,24 +2168,69 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                loadout = ItemsAndLoadoutsConfig.Default().CreateDefaultLoadoutSelection();
+                loadout = iCfg.CreateDefaultLoadoutSelection();
+            }
+
+            string meleeId = loadout.MeleeWeaponId ?? "melee_crowbar";
+            string firearmId = loadout.FirearmWeaponId ?? "gun_pistol_9mm";
+            string ammoId = loadout.AmmoItemId ?? iCfg.AmmoItemId;
+            ushort attachments = (ushort)loadout.FirearmAttachments;
+            bool takeMelee = loadout.TakeMelee;
+            bool takeFirearm = loadout.TakeFirearm;
+            int totalAmmo = loadout.AmmoCount;
+            int bandages = loadout.BandageCount;
+            int medkits = loadout.MedkitCount;
+            int food = loadout.FoodCount;
+            int water = loadout.WaterCount;
+            bool hasAntidoteInSecure = loadout.PutAntidoteInSecureContainer;
+
+            // Issue #31: Prefer the Client's actual ActiveRaidLoadout (or packed Hub Loadout grids) so
+            // ammo & consumables packed into Hub 2D grids (where SelectedLoadout.AmmoCount == 0!) are accurately synced!
+            ActiveRaidLoadout activeRaid = _coordinator != null && _coordinator.Session != null && _coordinator.Session.CurrentRaid != null
+                ? _coordinator.Session.CurrentRaid
+                : (app != null && app.Session != null ? app.Session.CurrentRaid : null);
+
+            if (activeRaid != null)
+            {
+                takeMelee = activeRaid.HasMeleeWeapon;
+                takeFirearm = activeRaid.HasFirearm;
+                meleeId = activeRaid.MeleeWeaponId ?? string.Empty;
+                firearmId = activeRaid.FirearmWeaponId ?? string.Empty;
+                ammoId = !string.IsNullOrWhiteSpace(activeRaid.AmmoItemId) ? activeRaid.AmmoItemId : ammoId;
+                attachments = (ushort)activeRaid.FirearmAttachments;
+                totalAmmo = activeRaid.GetTotalCount(ammoId);
+                bandages = activeRaid.GetTotalCount(iCfg.BandageItemId);
+                medkits = activeRaid.GetTotalCount(iCfg.MedkitItemId);
+                food = activeRaid.GetTotalCount(iCfg.FoodItemId);
+                water = activeRaid.GetTotalCount(iCfg.WaterItemId);
+                hasAntidoteInSecure = activeRaid.GetTotalCount(iCfg.AntidoteItemId) > 0;
+            }
+            else if (app != null && app.Session != null && app.Session.Profile != null && app.Session.Profile.HasPackedHubLoadoutItems)
+            {
+                PlayerProfileState prof = app.Session.Profile;
+                totalAmmo = prof.GetTotalPackedLoadoutCount(ammoId);
+                bandages = prof.GetTotalPackedLoadoutCount(iCfg.BandageItemId);
+                medkits = prof.GetTotalPackedLoadoutCount(iCfg.MedkitItemId);
+                food = prof.GetTotalPackedLoadoutCount(iCfg.FoodItemId);
+                water = prof.GetTotalPackedLoadoutCount(iCfg.WaterItemId);
+                hasAntidoteInSecure = prof.GetTotalPackedLoadoutCount(iCfg.AntidoteItemId) > 0;
             }
 
             string displayName = app != null && app.ActiveProfile != null ? app.ActiveProfile.DisplayName : "Mitspieler";
             RequestClientJoinRaidParticipantServerRpc(
                 displayName,
-                loadout.MeleeWeaponId ?? "melee_crowbar",
-                loadout.FirearmWeaponId ?? "gun_pistol_9mm",
-                loadout.AmmoItemId ?? "ammo_9mm",
-                (ushort)loadout.FirearmAttachments,
-                loadout.AmmoCount,
-                loadout.TakeMelee,
-                loadout.TakeFirearm,
-                loadout.BandageCount,
-                loadout.MedkitCount,
-                loadout.FoodCount,
-                loadout.WaterCount,
-                loadout.PutAntidoteInSecureContainer);
+                meleeId,
+                firearmId,
+                ammoId,
+                attachments,
+                totalAmmo,
+                takeMelee,
+                takeFirearm,
+                bandages,
+                medkits,
+                food,
+                water,
+                hasAntidoteInSecure);
         }
 
         private void SubmitLocalClientPoseIfNeeded()

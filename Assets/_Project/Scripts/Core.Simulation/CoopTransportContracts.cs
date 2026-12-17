@@ -11,6 +11,43 @@ namespace ZSE.Core.Simulation
     }
 
     /// <summary>
+    /// Issue #19: Online/in-game Steam friend entry for direct in-game SteamMatchmaking.InviteUserToLobby
+    /// when the native Steam Overlay (Shift+Tab) is not injected (e.g., launching standalone outside Steam).
+    /// </summary>
+    public readonly struct CoopSteamFriendInfo : IEquatable<CoopSteamFriendInfo>
+    {
+        public ulong SteamId { get; }
+        public string PersonaName { get; }
+        public bool IsOnline { get; }
+        public bool IsInGame { get; }
+        public bool IsPlayingSameGame { get; }
+
+        public CoopSteamFriendInfo(
+            ulong steamId,
+            string personaName,
+            bool isOnline,
+            bool isInGame,
+            bool isPlayingSameGame)
+        {
+            SteamId = steamId;
+            PersonaName = string.IsNullOrWhiteSpace(personaName) ? "Steam-Freund" : personaName.Trim();
+            IsOnline = isOnline;
+            IsInGame = isInGame;
+            IsPlayingSameGame = isPlayingSameGame;
+        }
+
+        public bool Equals(CoopSteamFriendInfo other) =>
+            SteamId == other.SteamId &&
+            string.Equals(PersonaName, other.PersonaName, StringComparison.Ordinal) &&
+            IsOnline == other.IsOnline &&
+            IsInGame == other.IsInGame &&
+            IsPlayingSameGame == other.IsPlayingSameGame;
+
+        public override bool Equals(object obj) => obj is CoopSteamFriendInfo other && Equals(other);
+        public override int GetHashCode() => HashCode.Combine(SteamId, PersonaName, IsOnline, IsInGame, IsPlayingSameGame);
+    }
+
+    /// <summary>
     /// Canonical Steam Lobby metadata keys and protocol constants shared between Host and Clients.
     /// </summary>
     public static class CoopSteamLobbyMetadataKeys

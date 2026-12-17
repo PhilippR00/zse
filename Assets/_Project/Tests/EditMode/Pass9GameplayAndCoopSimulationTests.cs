@@ -121,5 +121,59 @@ namespace ZSE.Tests.EditMode
                 "Co-op client arm stamina must recover fully to 100%.");
             Assert.That(sys.ConsumeArmStamina(1UL, 20f, regenDelaySeconds: 0.65f), Is.True);
         }
+
+        [Test]
+        public void Issue27_And_Issue28_RemoteCoopParticipant_DrainsHungerThirst_AndTicksInfectionToZombification()
+        {
+            var survivalCfg = SurvivalConfig.Default();
+            var infectionCfg = InfectionConfig.Default();
+            var sys = new CoopRaidParticipantSystem(CoopRaidConfig.Default(), survivalCfg, infectionCfg, ItemsAndLoadoutsConfig.Default());
+            CoopRaidParticipantState host = sys.RegisterParticipant(0UL, "Host");
+            CoopRaidParticipantState client = sys.RegisterParticipant(1UL, "John");
+
+            Assert.That(client.Survival.Hunger, Is.EqualTo(100f).Within(0.01f));
+            Assert.That(client.Survival.Thirst, Is.EqualTo(100f).Within(0.01f));
+
+            // Bite client with guaranteed infection (roll 0.0 < chance)
+            CoopDamageResult bite = sys.ApplyDamage(1UL, 12f, causesBleed: false, causesInfection: true, infectionRoll01: 0.0);
+            Assert.That(bite.Applied, Is.True);
+            Assert.That(client.Infection.IsInfected, Is.True);
+            double initialInfRemaining = client.Infection.RemainingSeconds;
+            Assert.That(initialInfRemaining, Is.GreaterThan(60.0));
+
+            // Tick 120 seconds on Host -> Host skipped (ticked separately), Client Hunger/Thirst AND Infection MUST decrease!
+            var zombifiedIds = new System.Collections.Generic.List<ulong>();
+            CoopRemoteSurvivalTickResult res1 = sys.TickRemoteSurvivalAndInfection(0UL, 120.0, zombifiedIds);
+            Assert.That(res1.NewlyZombifiedCount, Is.EqualTo(0));
+            Assert.That(host.Survival.Hunger, Is.EqualTo(100f).Within(0.01f), "Host survival is ticked by RaidGameCoordinator, not remote loop.");
+            Assert.That(client.Survival.Hunger, Is.LessThan(95f), "Issue #27: Remote co-op client Hunger must decay over time.");
+            Assert.That(client.Survival.Thirst, Is.LessThan(92f), "Issue #27: Remote co-op client Thirst must decay over time.");
+            Assert.That(client.Infection.RemainingSeconds, Is.EqualTo(initialInfRemaining - 120.0).Within(0.1),
+                "Issue #28: Remote co-op client Zombification timer must count down cleanly instead of freezing.");
+
+            // Tick remaining infection time -> client dies zombified
+            CoopRemoteSurvivalTickResult res2 = sys.TickRemoteSurvivalAndInfection(0UL, initialInfRemaining, zombifiedIds);
+            Assert.That(res2.NewlyZombifiedCount, Is.EqualTo(1));
+            Assert.That(zombifiedIds, Contains.Item(1UL));
+            Assert.That(client.LifeState, Is.EqualTo(PlayerLifeState.Dead));
+            Assert.That(client.Outcome, Is.EqualTo(CoopPlayerRaidOutcome.DiedZombified));
+        }
+
+        [Test]
+        public void Issue31_PackedHubLoadoutAmmo_TotalPackedCountMatchesRealGridNotZeroLegacyField()
+        {
+            ItemsAndLoadoutsConfig itemsCfg = ItemsAndLoadoutsConfig.Default();
+            var session = new HubRaidSession(itemsCfg);
+            Assert.That(session.Profile.TryPackItemFromStashToLoadout("ammo_9mm", 36, toSecureContainer: false), Is.True);
+
+            // When packed in Hub Loadout Grid, legacy LoadoutSelection.AmmoCount is 0,
+            // while Profile.GetTotalPackedLoadoutCount & ActiveRaidLoadout.GetTotalCount report the true 36 rounds!
+            LoadoutSelection sel = session.CreateCurrentLoadoutSelection(takeMelee: true, takeFirearm: true);
+            Assert.That(sel.AmmoCount, Is.EqualTo(0));
+            Assert.That(session.Profile.GetTotalPackedLoadoutCount("ammo_9mm"), Is.EqualTo(36));
+
+            Assert.That(session.TryStartRaid(sel), Is.True);
+            Assert.That(session.CurrentRaid.GetTotalCount("ammo_9mm"), Is.EqualTo(36));
+        }
     }
 }

@@ -397,6 +397,7 @@ namespace ZSE.Game.Runtime
         private string _coopActiveInviteToken = string.Empty;
         private bool _coopIsConnectingOrPending;
         private readonly List<CoopFriendLobbyInfo> _coopFriendLobbies = new List<CoopFriendLobbyInfo>(8);
+        private readonly List<CoopSteamFriendInfo> _coopOnlineSteamFriends = new List<CoopSteamFriendInfo>(16);
         private string _loadoutModFeedbackMessage = string.Empty;
         private bool _loadoutModFeedbackIsWarning;
 
@@ -508,6 +509,7 @@ namespace ZSE.Game.Runtime
         public event Action CoopCopyInviteTokenRequested;
         public event Action<CoopTransportMode> CoopTransportModeSelected;
         public event Action CoopRefreshFriendLobbiesRequested;
+        public event Action<CoopSteamFriendInfo> CoopInviteSteamFriendRequested;
         public event Action<CoopFriendLobbyInfo> CoopJoinFriendLobbyRequested;
         public event Action CoopCancelConnectRequested;
         public event Action<string, ushort> CoopJoinRequested;
@@ -832,7 +834,8 @@ namespace ZSE.Game.Runtime
             string detailText,
             string activeInviteToken,
             bool isConnectingOrPending,
-            IReadOnlyList<CoopFriendLobbyInfo> friendLobbies)
+            IReadOnlyList<CoopFriendLobbyInfo> friendLobbies,
+            IReadOnlyList<CoopSteamFriendInfo> onlineSteamFriends = null)
         {
             _coopPreferredTransportMode = preferredMode;
             _coopSteamAvailable = steamAvailable;
@@ -848,6 +851,15 @@ namespace ZSE.Game.Runtime
                 for (int i = 0; i < friendLobbies.Count; i++)
                 {
                     _coopFriendLobbies.Add(friendLobbies[i]);
+                }
+            }
+
+            _coopOnlineSteamFriends.Clear();
+            if (onlineSteamFriends != null)
+            {
+                for (int i = 0; i < onlineSteamFriends.Count; i++)
+                {
+                    _coopOnlineSteamFriends.Add(onlineSteamFriends[i]);
                 }
             }
 
