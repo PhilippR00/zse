@@ -187,6 +187,7 @@ namespace ZSE.Game.Runtime
                 _appearanceRig = model.GetComponent<SurvivorAppearanceRig>() ?? model.AddComponent<SurvivorAppearanceRig>();
                 _appearanceRig.AutoResolveReferencesIfNeeded();
                 _appearanceRig.ConfigureAnimator();
+                ZseRenderingLayers.ApplyRendererLayerMask(model.transform, ZseRenderingLayers.CharacterMask);
             }
             else
             {
@@ -198,6 +199,7 @@ namespace ZSE.Game.Runtime
                 Collider col = fallback.GetComponent<Collider>();
                 if (col != null) Destroy(col);
                 _visualModelTransform = fallback.transform;
+                ZseRenderingLayers.ApplyRendererLayerMask(fallback.transform, ZseRenderingLayers.CharacterMask);
             }
         }
 
@@ -329,6 +331,7 @@ namespace ZSE.Game.Runtime
                     hasFirearm,
                     _firearmWeaponId,
                     _attachmentFlags);
+                ZseRenderingLayers.ApplyRendererLayerMask(_visualModelTransform, ZseRenderingLayers.CharacterMask);
                 _hasAppliedLoadout = true;
                 _lastHasMelee = hasMelee;
                 _lastHasFirearm = hasFirearm;

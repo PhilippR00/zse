@@ -323,9 +323,15 @@ namespace ZSE.Game.Runtime
             Renderer[] renderers = root.GetComponentsInChildren<Renderer>(includeInactive: true);
             for (int i = 0; i < renderers.Length; i++)
             {
-                if (renderers[i] != null && renderers[i].shadowCastingMode != ShadowCastingMode.Off)
+                Renderer r = renderers[i];
+                if (r == null) continue;
+                if (r.shadowCastingMode != ShadowCastingMode.Off)
                 {
-                    renderers[i].shadowCastingMode = ShadowCastingMode.Off;
+                    r.shadowCastingMode = ShadowCastingMode.Off;
+                }
+                if (r.renderingLayerMask != ZseRenderingLayers.FirstPersonViewmodelMask)
+                {
+                    r.renderingLayerMask = ZseRenderingLayers.FirstPersonViewmodelMask;
                 }
             }
         }

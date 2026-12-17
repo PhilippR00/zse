@@ -623,6 +623,7 @@ namespace ZSE.Game.Runtime
             foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
             {
                 r.shadowCastingMode = ShadowCastingMode.Off;
+                r.renderingLayerMask = ZseRenderingLayers.FirstPersonViewmodelMask;
                 if (r is SkinnedMeshRenderer smr)
                 {
                     smr.updateWhenOffscreen = true;

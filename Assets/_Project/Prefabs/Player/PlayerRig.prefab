@@ -476,6 +476,7 @@ GameObject:
   m_Component:
   - component: {fileID: 5662437415780174789}
   - component: {fileID: 374106744190378456}
+  - component: {fileID: 7210640104388191065}
   m_Layer: 0
   m_Name: PlayerFlashlight
   m_TagString: Untagged
@@ -516,11 +517,11 @@ Light:
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 2
-    m_Resolution: -1
+    m_Resolution: 3
     m_CustomResolution: -1
-    m_Strength: 1
-    m_Bias: 0.04
-    m_NormalBias: 0.35
+    m_Strength: 0.88
+    m_Bias: 0.025
+    m_NormalBias: 0.18
     m_NearPlane: 0.15
     m_CullingMatrixOverride:
       e00: 1
@@ -547,7 +548,7 @@ Light:
   m_CullingMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 3
   m_Lightmapping: 4
   m_LightShadowCasterMode: 0
   m_AreaSize: {x: 1, y: 1}
@@ -563,6 +564,35 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!114 &7210640104388191065
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4108088992583079417}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 3
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 3
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &4313793804671741782
 GameObject:
   m_ObjectHideFlags: 0
@@ -660,6 +690,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.PlayerCombatBridge
   _combatConfigJson: {fileID: 4900000, guid: a94c022f756d345429b7cd5e10a65d4f, type: 3}
+  _weaponsConfigJson: {fileID: 0}
   _muzzleHeight: 1.25
   _tracerDurationSeconds: 0.12
   _attackOriginOverride: {fileID: 398954391335882246}
@@ -668,6 +699,12 @@ MonoBehaviour:
   _firearmWeaponModel: {fileID: 996259773034289454}
   _muzzleFlashObject: {fileID: 3269071100730299445}
   _muzzleTip: {fileID: 3030177254200463862}
+  _weaponPivotAdsLocalPos: {x: 0.06, y: -0.155, z: 0.36}
+  _weaponPivotOpticAdsOffset: {x: 0, y: -0.018, z: 0.02}
+  _adsBlendSpeed: 9.5
+  _defaultBaseFov: 68
+  _adsZoomDropDegrees: 14
+  _opticAdsZoomDropDegrees: 18
 --- !u!1 &4393756146419895284
 GameObject:
   m_ObjectHideFlags: 0

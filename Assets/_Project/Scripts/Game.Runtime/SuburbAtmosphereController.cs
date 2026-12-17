@@ -104,6 +104,9 @@ namespace ZSE.Game.Runtime
                 _baseFlashlightRangeCaptured = true;
             }
 
+            ZseRenderingLayers.ConfigureFlashlight(_playerFlashlight);
+            ZseRenderingLayers.ConfigureAllWorldLightsInActiveScene(_playerFlashlight);
+
             if (_skyboxMaterial != null)
             {
                 _runtimeSkyboxMaterial = new Material(_skyboxMaterial) { name = _skyboxMaterial.name };
@@ -235,6 +238,8 @@ namespace ZSE.Game.Runtime
                 _baseFlashlightRangeCaptured = true;
             }
 
+            ZseRenderingLayers.ConfigureFlashlight(_playerFlashlight);
+
             if (!_hasManualTacLightOverride && _coordinator != null && _coordinator.CombatBridge != null)
             {
                 bool upgraded = _coordinator.CombatBridge.IsTacticalLightEquippedAndActive;
@@ -242,7 +247,7 @@ namespace ZSE.Game.Runtime
                 _tacticalRangeMultiplier = upgraded
                     ? Mathf.Max(1.0f, _coordinator.CombatBridge.ActiveTacticalLightRangeMultiplier)
                     : 1.0f;
-                _tacticalIntensityMultiplier = upgraded ? 1.30f : 1.0f;
+                _tacticalIntensityMultiplier = upgraded ? 1.22f : 1.0f;
             }
 
             bool shouldBeOn = _state != null && _state.IsFlashlightOn &&
@@ -261,8 +266,8 @@ namespace ZSE.Game.Runtime
 
             if (shouldBeOn)
             {
-                // Crisp high-candela URP Linear HDR tactical flashlight beam (upgraded by TacticalLight attachment, strictly 1 SpotLight)!
-                float baseIntensity = _state.IsNight ? 145.0f : 48.0f;
+                // Crisp high-candela URP Linear HDR tactical flashlight beam (strictly 1 SpotLight; FP viewmodels excluded via Rendering Layers).
+                float baseIntensity = _state.IsNight ? 122.0f : 44.0f;
                 float intensity = baseIntensity * (_tacticalLightUpgraded ? _tacticalIntensityMultiplier : 1.0f);
                 if (_state.BatteryPercent < 15f)
                 {

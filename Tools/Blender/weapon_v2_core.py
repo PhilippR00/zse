@@ -1218,10 +1218,12 @@ def build_fire_axe(weapon_entry):
 
     smart_unwrap_uv(axe_obj, angle_deg=56.0, margin=0.014)
 
-    # Exact hand grip anchors (Grip_R at lower grip origin, Grip_L upper mid-haft)
+    # Exact hand grip anchors (right-handed ready stance, Issue #6):
+    # Grip_R (dominant hand) holds upper-mid hickory shaft near balance point;
+    # Grip_L (support hand) holds lower rubber grip so the left arm NEVER crosses over the right arm!
     anchors = {
-        "Anchor_Grip_R": ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
-        "Anchor_Grip_L": ((0.0, -0.008 * sf, 0.30 * sf), (0.0, 0.0, 0.0)),
+        "Anchor_Grip_R": ((0.0, -0.006 * sf, 0.22 * sf), (0.0, 0.0, 0.0)),
+        "Anchor_Grip_L": ((0.0, 0.002 * sf, -0.04 * sf), (0.0, 0.0, 0.0)),
     }
     anchor_objs = create_anchor_empties(axe_obj, anchors)
     print(f"[WEAPON V2 CORE] Built {axe_obj.name} (Hard-Surface): {count_tris(axe_obj)} tris, len={target_len:.2f}m")

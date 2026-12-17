@@ -83,6 +83,8 @@ Shader "ZSE/WeaponPBR"
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile _ _LIGHT_LAYERS
+            #pragma multi_compile_fragment _ _WRITE_RENDERING_LAYERS
             #pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
@@ -141,7 +143,13 @@ Shader "ZSE/WeaponPBR"
                 return output;
             }
 
-            half4 WeaponFrag(Varyings input) : SV_Target
+            void WeaponFrag(
+                Varyings input,
+                out half4 outColor : SV_Target0
+            #ifdef _WRITE_RENDERING_LAYERS
+                , out uint outRenderingLayers : SV_Target1
+            #endif
+            )
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
@@ -223,7 +231,10 @@ Shader "ZSE/WeaponPBR"
 
                 half4 color = UniversalFragmentPBR(inputData, surfaceData);
                 color.rgb = MixFog(color.rgb, inputData.fogCoord);
-                return half4(color.rgb, 1.0h);
+                outColor = half4(color.rgb, 1.0h);
+            #ifdef _WRITE_RENDERING_LAYERS
+                outRenderingLayers = EncodeMeshRenderingLayer();
+            #endif
             }
             ENDHLSL
         }
@@ -338,6 +349,7 @@ Shader "ZSE/WeaponPBR"
             #pragma target 4.5
             #pragma vertex DepthNormalsVert
             #pragma fragment DepthNormalsFrag
+            #pragma multi_compile_fragment _ _WRITE_RENDERING_LAYERS
             #pragma multi_compile_instancing
 
             struct Attributes
@@ -372,7 +384,13 @@ Shader "ZSE/WeaponPBR"
                 return output;
             }
 
-            half4 DepthNormalsFrag(Varyings input) : SV_Target
+            void DepthNormalsFrag(
+                Varyings input,
+                out half4 outNormalWS : SV_Target0
+            #ifdef _WRITE_RENDERING_LAYERS
+                , out uint outRenderingLayers : SV_Target1
+            #endif
+            )
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 half3 normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv), _BumpScale);
@@ -380,7 +398,10 @@ Shader "ZSE/WeaponPBR"
                 half3 tWS = NormalizeNormalPerPixel(input.tangentWS.xyz);
                 half3 bWS = cross(nWS, tWS) * input.tangentWS.w;
                 half3 finalN = NormalizeNormalPerPixel(TransformTangentToWorld(normalTS, half3x3(tWS, bWS, nWS)));
-                return half4(finalN, 0.0h);
+                outNormalWS = half4(finalN, 0.0h);
+            #ifdef _WRITE_RENDERING_LAYERS
+                outRenderingLayers = EncodeMeshRenderingLayer();
+            #endif
             }
             ENDHLSL
         }

@@ -126,6 +126,11 @@ namespace ZSE.Game.Runtime
                 _initialVisualLocalPos = _visualRoot.localPosition;
                 _visualRenderers = _visualRoot.GetComponentsInChildren<Renderer>(includeInactive: true);
                 EnableSkinnedMeshOffscreenBounds();
+                ZseRenderingLayers.ApplyRendererLayerMask(_visualRenderers, ZseRenderingLayers.CharacterMask);
+            }
+            else
+            {
+                ZseRenderingLayers.ApplyRendererLayerMask(transform, ZseRenderingLayers.CharacterMask);
             }
 
             _hashSpeed = Animator.StringToHash("Speed");
