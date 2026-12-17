@@ -1,0 +1,35 @@
+ZSE (Zombie Survival Extraction) - Suno AI Prompts für Hauptmenü / Hub-Bunker
+===========================================================================
+
+Stimmung: Mitteleuropäischer Spätherbst, "Controlled Decay", Zivilschutz-Bunker,
+taktisch-melancholisch & ruhig (Tarkov- / Last-of-Us-Vibe), keine hektischen Drums,
+damit man beim Verwalten im Stash / Loadout entspannt zuhören kann.
+
+WICHTIG IN SUNO AI:
+- Schalter "Instrumental" auf AN stellen (keine Vocals).
+- Falls Custom Mode genutzt wird: "Style of Music" unten einfügen und im
+  Lyrics-Feld nur die Struktur-Tags (oder leer lassen bei Simple/Instrumental).
+- Für das Menü am besten nach dem Export Anfang & Ende kurz crossfaden (1-2 Sek.),
+  damit es sauber loopt.
+
+
+---------------------------------------------------------------------------
+VARIANTE 1 (Empfohlen): Taktisch & Melancholisch (Hub & Stash)
+---------------------------------------------------------------------------
+
+Style of Music (Copy & Paste):
+Dark ambient tactical survival soundtrack, slow tempo 72 bpm, melancholic muted acoustic guitar, warm analog synth pads, deep sub bass pulse, subtle vinyl crackle and distant radio static, sparse piano notes, moody post-apocalyptic autumn atmosphere, cinematic, loopable, no drums
+
+Optionale Struktur-Tags für Custom Mode (Lyrics-Feld):
+[Intro: distant wind, subtle bunker hum, warm analog pad]
+[Verse: sparse muted acoustic guitar, deep slow sub bass]
+[Bridge: lonely echoed piano notes, melancholic cello drone]
+[Outro: fading synth pad, subtle radio static, seamless loop]
+
+
+---------------------------------------------------------------------------
+VARIANTE 2 (Alternative): Düsterer Bunker & Quarantäne-Spannung
+---------------------------------------------------------------------------
+
+Style of Music (Copy & Paste):
+Gritty post-apocalyptic dark ambient, 68 bpm, solo cello drone, cold industrial textures, minimal reverbed electric guitar, deep pulsing bassline, eerie yet grounded survival tension, Nordic noir meets Tarkov menu music, atmospheric, instrumental
