@@ -19,11 +19,14 @@ namespace ZSE.Tests.EditMode
             Assert.That(def.Audio.MasterVolume, Is.EqualTo(1.0f).Within(0.001f));
             Assert.That(def.Audio.EffectsVolume, Is.EqualTo(1.0f).Within(0.001f));
             Assert.That(def.Audio.AmbientVolume, Is.EqualTo(1.0f).Within(0.001f));
+            Assert.That(def.Audio.MusicVolume, Is.EqualTo(1.0f).Within(0.001f));
             Assert.That(def.Audio.Muted, Is.False);
+            Assert.That(def.Controls, Is.Not.Null);
+            Assert.That(def.Controls.MouseSensitivity, Is.EqualTo(1.0f).Within(0.001f));
         }
 
         [Test]
-        public void SerializeAndDeserialize_WindowedAndAudioSection_RoundTripsLosslessly()
+        public void SerializeAndDeserialize_WindowedAudioAndControlsSection_RoundTripsLosslessly()
         {
             var original = new GameSettingsState
             {
@@ -35,13 +38,21 @@ namespace ZSE.Tests.EditMode
                     MasterVolume = 0.75f,
                     EffectsVolume = 0.6f,
                     AmbientVolume = 0.45f,
+                    MusicVolume = 0.35f,
                     Muted = true
+                },
+                Controls = new ControlsSettingsState
+                {
+                    MouseSensitivity = 1.75f
                 }
             };
 
             string json = GameSettingsSerializer.Serialize(original);
             Assert.That(json, Does.Contain("\"displayMode\": \"Windowed\""));
             Assert.That(json, Does.Contain("\"audio\""));
+            Assert.That(json, Does.Contain("\"musicVolume\""));
+            Assert.That(json, Does.Contain("\"controls\""));
+            Assert.That(json, Does.Contain("\"mouseSensitivity\""));
 
             bool ok = GameSettingsSerializer.TryDeserialize(json, out GameSettingsState restored, out string error);
             Assert.That(ok, Is.True, error);
@@ -52,12 +63,14 @@ namespace ZSE.Tests.EditMode
             Assert.That(restored.Audio.MasterVolume, Is.EqualTo(0.75f).Within(0.001f));
             Assert.That(restored.Audio.EffectsVolume, Is.EqualTo(0.60f).Within(0.001f));
             Assert.That(restored.Audio.AmbientVolume, Is.EqualTo(0.45f).Within(0.001f));
+            Assert.That(restored.Audio.MusicVolume, Is.EqualTo(0.35f).Within(0.001f));
             Assert.That(restored.Audio.Muted, Is.True);
+            Assert.That(restored.Controls.MouseSensitivity, Is.EqualTo(1.75f).Within(0.001f));
             Assert.That(original.SettingsEqual(restored), Is.True);
         }
 
         [Test]
-        public void Normalize_ClampsOutOfRangeWindowDimensionsAndVolumes()
+        public void Normalize_ClampsOutOfRangeWindowDimensionsVolumesAndMouseSensitivity()
         {
             var broken = new GameSettingsState
             {
@@ -70,7 +83,12 @@ namespace ZSE.Tests.EditMode
                     MasterVolume = 5.0f,
                     EffectsVolume = -2.0f,
                     AmbientVolume = float.NaN,
+                    MusicVolume = -0.5f,
                     Muted = false
+                },
+                Controls = new ControlsSettingsState
+                {
+                    MouseSensitivity = 12.5f
                 }
             };
 
@@ -83,6 +101,42 @@ namespace ZSE.Tests.EditMode
             Assert.That(broken.Audio.MasterVolume, Is.EqualTo(1.0f).Within(0.001f));
             Assert.That(broken.Audio.EffectsVolume, Is.EqualTo(0.0f).Within(0.001f));
             Assert.That(broken.Audio.AmbientVolume, Is.EqualTo(1.0f).Within(0.001f));
+            Assert.That(broken.Audio.MusicVolume, Is.EqualTo(0.0f).Within(0.001f));
+            Assert.That(broken.Controls.MouseSensitivity, Is.EqualTo(ControlsSettingsState.MaxMouseSensitivity).Within(0.001f));
+        }
+
+        [Test]
+        public void ControlsSettingsState_ParseAndFormat_SupportsDotCommaClampingAndInvalidRejection()
+        {
+            Assert.That(ControlsSettingsState.TryParseMouseSensitivity("1.75", out float v1), Is.True);
+            Assert.That(v1, Is.EqualTo(1.75f).Within(0.001f));
+
+            Assert.That(ControlsSettingsState.TryParseMouseSensitivity("0,50", out float v2), Is.True);
+            Assert.That(v2, Is.EqualTo(0.50f).Within(0.001f));
+
+            Assert.That(ControlsSettingsState.TryParseMouseSensitivity("0.01", out float vMin), Is.True);
+            Assert.That(vMin, Is.EqualTo(ControlsSettingsState.MinMouseSensitivity).Within(0.001f));
+
+            Assert.That(ControlsSettingsState.TryParseMouseSensitivity("9,99", out float vMax), Is.True);
+            Assert.That(vMax, Is.EqualTo(ControlsSettingsState.MaxMouseSensitivity).Within(0.001f));
+
+            Assert.That(ControlsSettingsState.TryParseMouseSensitivity("", out _), Is.False);
+            Assert.That(ControlsSettingsState.TryParseMouseSensitivity("abc", out _), Is.False);
+            Assert.That(ControlsSettingsState.FormatMouseSensitivity(1.0f), Is.EqualTo("1.00"));
+            Assert.That(ControlsSettingsState.FormatMouseSensitivity(0.5f), Is.EqualTo("0.50"));
+        }
+
+        [Test]
+        public void TryDeserialize_LegacyJsonWithoutMusicOrControls_DefaultsCleanly()
+        {
+            const string legacyJson = "{\"schemaVersion\":1,\"displayMode\":\"Fullscreen\",\"windowWidth\":1280,\"windowHeight\":720,\"audio\":{\"masterVolume\":0.8,\"effectsVolume\":0.6,\"ambientVolume\":0.5,\"muted\":false}}";
+            bool ok = GameSettingsSerializer.TryDeserialize(legacyJson, out GameSettingsState state, out string error);
+
+            Assert.That(ok, Is.True, error);
+            Assert.That(state.Audio.MasterVolume, Is.EqualTo(0.8f).Within(0.001f));
+            Assert.That(state.Audio.EffectsVolume, Is.EqualTo(0.6f).Within(0.001f));
+            Assert.That(state.Audio.MusicVolume, Is.EqualTo(1.0f).Within(0.001f));
+            Assert.That(state.Controls.MouseSensitivity, Is.EqualTo(1.0f).Within(0.001f));
         }
 
         [Test]

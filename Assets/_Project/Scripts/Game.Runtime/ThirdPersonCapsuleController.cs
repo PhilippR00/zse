@@ -34,6 +34,7 @@ namespace ZSE.Game.Runtime
         private bool _cursorLockedForRaid;
         private bool _inventoryOverlayOpen;
         private float _moveSpeedMultiplier = 1.0f;
+        private float _mouseSensitivityMultiplier = ControlsSettingsState.DefaultMouseSensitivity;
 
         private bool _useSimulatedInput;
         private Vector2 _simulatedMoveInput;
@@ -46,6 +47,7 @@ namespace ZSE.Game.Runtime
         public bool IsCursorLocked => _cursorLockedForRaid;
         public bool IsInventoryOverlayOpen => _inventoryOverlayOpen;
         public float MoveSpeedMultiplier => _moveSpeedMultiplier;
+        public float MouseSensitivityMultiplier => _mouseSensitivityMultiplier;
         public Vector3 AimDirection => ComputeCrosshairAimDirection();
 
         /// <summary>
@@ -118,10 +120,24 @@ namespace ZSE.Game.Runtime
             {
                 SetCursorLock(true);
             }
+
+            ZseGameApp app = ZseGameApp.Instance;
+            if (app != null)
+            {
+                app.SettingsChanged -= HandleGameSettingsChanged;
+                app.SettingsChanged += HandleGameSettingsChanged;
+                ApplySettingsFromApp(app.GameSettings);
+            }
         }
 
         private void OnDisable()
         {
+            ZseGameApp app = ZseGameApp.Instance;
+            if (app != null)
+            {
+                app.SettingsChanged -= HandleGameSettingsChanged;
+            }
+
             SetCursorLock(false);
 
             if (_inputActions != null)
@@ -163,10 +179,29 @@ namespace ZSE.Game.Runtime
             SyncLookFromTransform();
         }
 
+        public void SetMouseSensitivityMultiplier(float multiplier)
+        {
+            _mouseSensitivityMultiplier = ControlsSettingsState.ClampMouseSensitivity(multiplier);
+        }
+
+        private void ApplySettingsFromApp(GameSettingsState settings)
+        {
+            if (settings?.Controls != null)
+            {
+                SetMouseSensitivityMultiplier(settings.Controls.MouseSensitivity);
+            }
+        }
+
+        private void HandleGameSettingsChanged(GameSettingsState settings)
+        {
+            ApplySettingsFromApp(settings);
+        }
+
         public void ApplyLookDelta(Vector2 deltaPixels)
         {
-            _yawDegrees = Mathf.Repeat(_yawDegrees + (deltaPixels.x * _mouseSensitivityX), 360f);
-            _pitchDegrees = Mathf.Clamp(_pitchDegrees - (deltaPixels.y * _mouseSensitivityY), _minPitchDegrees, _maxPitchDegrees);
+            float scale = _mouseSensitivityMultiplier;
+            _yawDegrees = Mathf.Repeat(_yawDegrees + (deltaPixels.x * _mouseSensitivityX * scale), 360f);
+            _pitchDegrees = Mathf.Clamp(_pitchDegrees - (deltaPixels.y * _mouseSensitivityY * scale), _minPitchDegrees, _maxPitchDegrees);
             ApplyCameraRigRotation();
         }
 

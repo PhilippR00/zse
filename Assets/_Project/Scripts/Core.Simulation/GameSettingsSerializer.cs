@@ -31,7 +31,14 @@ namespace ZSE.Core.Simulation
             WriteFloatProperty(sb, "masterVolume", normalized.Audio.MasterVolume, 2, trailingComma: true);
             WriteFloatProperty(sb, "effectsVolume", normalized.Audio.EffectsVolume, 2, trailingComma: true);
             WriteFloatProperty(sb, "ambientVolume", normalized.Audio.AmbientVolume, 2, trailingComma: true);
+            WriteFloatProperty(sb, "musicVolume", normalized.Audio.MusicVolume, 2, trailingComma: true);
             SimpleJsonCodec.WriteBoolProperty(sb, "muted", normalized.Audio.Muted, 2, trailingComma: false);
+            SimpleJsonCodec.WriteIndent(sb, 1);
+            sb.Append("},\n");
+
+            SimpleJsonCodec.WriteIndent(sb, 1);
+            sb.Append("\"controls\": {\n");
+            WriteFloatProperty(sb, "mouseSensitivity", normalized.Controls.MouseSensitivity, 2, trailingComma: false);
             SimpleJsonCodec.WriteIndent(sb, 1);
             sb.Append("}\n");
 
@@ -118,9 +125,22 @@ namespace ZSE.Core.Simulation
                     parsed.Audio.AmbientVolume = ambient;
                 }
 
+                if (SimpleJsonCodec.TryGetFloat(audioObj, "musicVolume", out float music))
+                {
+                    parsed.Audio.MusicVolume = music;
+                }
+
                 if (SimpleJsonCodec.TryGetBool(audioObj, "muted", out bool muted))
                 {
                     parsed.Audio.Muted = muted;
+                }
+            }
+
+            if (SimpleJsonCodec.TryGetObject(root, "controls", out Dictionary<string, object> controlsObj) && controlsObj != null)
+            {
+                if (SimpleJsonCodec.TryGetFloat(controlsObj, "mouseSensitivity", out float mouseSensitivity))
+                {
+                    parsed.Controls.MouseSensitivity = mouseSensitivity;
                 }
             }
 

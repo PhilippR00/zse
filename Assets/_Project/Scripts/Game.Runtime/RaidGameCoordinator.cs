@@ -280,6 +280,7 @@ namespace ZSE.Game.Runtime
             if (_optionsModal != null)
             {
                 _optionsModal.DisplayModeSelected += HandleRaidOptionsDisplayModeSelected;
+                _optionsModal.SettingsChanged += HandleRaidOptionsSettingsChanged;
                 _optionsModal.Closed += HandleRaidOptionsClosed;
             }
 
@@ -452,6 +453,7 @@ namespace ZSE.Game.Runtime
             if (_optionsModal != null)
             {
                 _optionsModal.DisplayModeSelected -= HandleRaidOptionsDisplayModeSelected;
+                _optionsModal.SettingsChanged -= HandleRaidOptionsSettingsChanged;
                 _optionsModal.Closed -= HandleRaidOptionsClosed;
             }
 

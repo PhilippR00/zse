@@ -21,7 +21,7 @@
         </ui:VisualElement>
 
         <!-- ===================================================================== -->
-        <!-- MAIN OPTIONS MODAL (Graphics DisplayMode + Audio Placeholder Tab)     -->
+        <!-- MAIN OPTIONS MODAL (Grafik + Audio + Steuerung)                       -->
         <!-- ===================================================================== -->
         <ui:VisualElement name="options-modal-card" class="options-modal-card hidden">
             <ui:VisualElement class="options-top-accent" />
@@ -41,7 +41,8 @@
                 <ui:VisualElement name="options-nav-rail" class="options-nav-rail">
                     <ui:Label text="KATEGORIEN" class="options-rail-heading" />
                     <ui:Button name="options-tab-graphics" text="GRAFIK" class="options-cat-btn options-cat-btn-active" />
-                    <ui:Button name="options-tab-audio" text="AUDIO" class="options-cat-btn options-cat-btn-last" />
+                    <ui:Button name="options-tab-audio" text="AUDIO" class="options-cat-btn" />
+                    <ui:Button name="options-tab-controls" text="STEUERUNG" class="options-cat-btn options-cat-btn-last" />
                 </ui:VisualElement>
 
                 <!-- Right Active Panel -->
@@ -72,17 +73,63 @@
                         </ui:VisualElement>
                     </ui:VisualElement>
 
-                    <!-- CATEGORY 2: AUDIO (Placeholder) -->
+                    <!-- CATEGORY 2: AUDIO (Live Sliders) -->
                     <ui:VisualElement name="options-panel-audio" class="options-panel hidden">
                         <ui:VisualElement class="options-section-header">
                             <ui:Label text="AUDIO &amp; SOUND" class="options-section-title" />
-                            <ui:Label text="IN VORBEREITUNG" class="options-pill options-pill-muted" />
+                            <ui:Label name="options-audio-status-pill" text="LIVE" class="options-pill options-pill-amber" />
                         </ui:VisualElement>
 
-                        <ui:VisualElement name="options-audio-placeholder" class="options-placeholder-card">
-                            <ui:Label text="AUDIO-KATEGORIE ANGELEGT" class="options-eyebrow" />
-                            <ui:Label name="options-audio-placeholder-text" text="Audio-Einstellungen folgen in einem kommenden Update." class="options-placeholder-title" />
-                            <ui:Label text="Geplant für das kommende Audio-Update: Master-Lautstärke, Effekte (Waffen, Treffer &amp; Zombies) sowie Bunker- und Umgebungs-Atmosphäre." class="options-placeholder-desc" />
+                        <ui:VisualElement class="options-slider-row">
+                            <ui:VisualElement class="options-slider-header">
+                                <ui:Label text="GESAMTLAUTSTÄRKE" class="options-setting-label" />
+                                <ui:Label name="options-audio-master-value" text="100 %" class="options-value-badge" />
+                            </ui:VisualElement>
+                            <ui:Label text="Regelt den gesamten Spielpegel über alle Kanäle." class="options-setting-desc options-slider-desc" />
+                            <ui:Slider name="options-audio-master-slider" low-value="0" high-value="100" value="100" class="options-slider" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-slider-row">
+                            <ui:VisualElement class="options-slider-header">
+                                <ui:Label text="SOUNDS" class="options-setting-label" />
+                                <ui:Label name="options-audio-effects-value" text="100 %" class="options-value-badge" />
+                            </ui:VisualElement>
+                            <ui:Label text="Schritte, Schüsse, Schläge, Treffer, Loot &amp; Umgebungsgeräusche." class="options-setting-desc options-slider-desc" />
+                            <ui:Slider name="options-audio-effects-slider" low-value="0" high-value="100" value="100" class="options-slider" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-slider-row options-slider-row-last">
+                            <ui:VisualElement class="options-slider-header">
+                                <ui:Label text="MUSIK" class="options-setting-label" />
+                                <ui:Label name="options-audio-music-value" text="100 %" class="options-value-badge" />
+                            </ui:VisualElement>
+                            <ui:Label text="Lautstärke für Menü-, Bunker- und Hintergrundmusik." class="options-setting-desc options-slider-desc" />
+                            <ui:Slider name="options-audio-music-slider" low-value="0" high-value="100" value="100" class="options-slider" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <!-- CATEGORY 3: STEUERUNG -->
+                    <ui:VisualElement name="options-panel-controls" class="options-panel hidden">
+                        <ui:VisualElement class="options-section-header">
+                            <ui:Label text="STEUERUNG &amp; KAMERA" class="options-section-title" />
+                            <ui:Label name="options-controls-status-pill" text="1.00×" class="options-pill options-pill-amber" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="MAUSEMPFINDLICHKEIT" class="options-setting-label" />
+                                <ui:Label text="Multiplikator für Kamera- und Zielbewegung (Standard: 1.00 · Bereich: 0.10 – 5.00)." class="options-setting-desc" />
+                            </ui:VisualElement>
+
+                            <ui:VisualElement class="options-input-group">
+                                <ui:TextField name="options-controls-mouse-sens-field" value="1.00" max-length="8" class="options-number-field" />
+                                <ui:Button name="options-controls-mouse-sens-reset-btn" text="STANDARD" class="opt-secondary-btn options-reset-btn" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-info-callout">
+                            <ui:Label text="HINWEIS" class="options-micro-label" />
+                            <ui:Label name="options-controls-status-label" text="Aktive Mausempfindlichkeit: 1.00× (Standard: 1.00). Eingabe mit Punkt oder Komma; Enter oder Fokuswechsel übernimmt sofort." class="options-info-text" />
                         </ui:VisualElement>
                     </ui:VisualElement>
 

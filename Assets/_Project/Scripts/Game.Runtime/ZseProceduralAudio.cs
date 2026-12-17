@@ -14,6 +14,8 @@ namespace ZSE.Game.Runtime
     {
         private const int SampleRate = 22050;
         private const int SfxPoolSize = 4;
+        private const float BaseSfxSourceVolume = 0.72f;
+        private const float BaseAmbienceVolume = 0.14f;
 
         private AudioSource[] _sfxPool;
         private int _sfxPoolIndex;
@@ -21,6 +23,8 @@ namespace ZSE.Game.Runtime
         private RaidGameCoordinator _coordinator;
         private PlayerCombatBridge _combat;
         private ThirdPersonCapsuleController _player;
+        private float _effectsGain = 1.0f;
+        private float _musicGain = 1.0f;
 
         private AudioClip _clipGunshot;
         private AudioClip _clipGunshotSuppressed;
@@ -49,6 +53,31 @@ namespace ZSE.Game.Runtime
 
         public string LastPlayedClipName { get; private set; } = string.Empty;
         public float LastPlayedVolume { get; private set; }
+        public float CurrentEffectsGain => _effectsGain;
+        public float CurrentMusicGain => _musicGain;
+
+        public void ApplyAudioSettings(GameSettingsState settings)
+        {
+            AudioSettingsState audio = settings?.Audio;
+            _effectsGain = audio != null ? audio.EffectiveEffectsGain : 1.0f;
+            _musicGain = audio != null ? audio.EffectiveMusicGain : 1.0f;
+
+            if (_sfxPool != null)
+            {
+                for (int i = 0; i < _sfxPool.Length; i++)
+                {
+                    if (_sfxPool[i] != null)
+                    {
+                        _sfxPool[i].volume = BaseSfxSourceVolume * _effectsGain;
+                    }
+                }
+            }
+
+            if (_ambienceSource != null)
+            {
+                _ambienceSource.volume = BaseAmbienceVolume * _effectsGain;
+            }
+        }
 
         private void Awake()
         {
@@ -87,6 +116,18 @@ namespace ZSE.Game.Runtime
                 _coordinator.PlayerBitten += HandlePlayerBitten;
             }
 
+            ZseGameApp app = ZseGameApp.Instance;
+            if (app != null)
+            {
+                app.SettingsChanged -= HandleGameSettingsChanged;
+                app.SettingsChanged += HandleGameSettingsChanged;
+                ApplyAudioSettings(app.GameSettings);
+            }
+            else
+            {
+                ApplyAudioSettings(null);
+            }
+
             if (_ambienceSource != null && _clipWindLoop != null && !Application.isBatchMode)
             {
                 _ambienceSource.clip = _clipWindLoop;
@@ -96,6 +137,12 @@ namespace ZSE.Game.Runtime
 
         private void OnDisable()
         {
+            ZseGameApp app = ZseGameApp.Instance;
+            if (app != null)
+            {
+                app.SettingsChanged -= HandleGameSettingsChanged;
+            }
+
             if (_combat != null)
             {
                 _combat.AttackResolved -= HandleAttackResolved;
@@ -252,6 +299,11 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private void HandleGameSettingsChanged(GameSettingsState settings)
+        {
+            ApplyAudioSettings(settings);
+        }
+
         private void HandlePlayerBitten(float chance, EnemyArchetype source)
         {
             PlayOneShotSafe(_clipBite, 0.76f, source == EnemyArchetype.Runner ? 1.15f : 0.92f);
@@ -265,7 +317,7 @@ namespace ZSE.Game.Runtime
             }
 
             LastPlayedClipName = clip.name;
-            LastPlayedVolume = volume;
+            LastPlayedVolume = volume * _effectsGain;
 
             if (_sfxPool == null || _sfxPool.Length == 0 || Application.isBatchMode)
             {

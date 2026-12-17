@@ -383,6 +383,8 @@ namespace ZSE.Game.Runtime
                 {
                     _optionsModal.DisplayModeSelected -= HandleRaidOptionsDisplayModeSelected;
                     _optionsModal.DisplayModeSelected += HandleRaidOptionsDisplayModeSelected;
+                    _optionsModal.SettingsChanged -= HandleRaidOptionsSettingsChanged;
+                    _optionsModal.SettingsChanged += HandleRaidOptionsSettingsChanged;
                     _optionsModal.Closed -= HandleRaidOptionsClosed;
                     _optionsModal.Closed += HandleRaidOptionsClosed;
                 }
@@ -456,6 +458,37 @@ namespace ZSE.Game.Runtime
                     ? "Fenstermodus (16:9) übernommen und gespeichert."
                     : "Vollbild (Randlos) übernommen und gespeichert.";
                 _optionsModal.ApplySettingsState(updated, status);
+            }
+        }
+
+        private void HandleRaidOptionsSettingsChanged(GameSettingsState updated, string statusMessage)
+        {
+            ZseGameApp app = ZseGameApp.Instance;
+            GameSettingsState saved;
+            if (app != null)
+            {
+                app.InitializeIfNeeded();
+                app.ApplyAndSaveGameSettings(updated);
+                saved = app.GameSettings;
+            }
+            else
+            {
+                saved = updated != null ? updated.Clone() : GameSettingsState.CreateDefault();
+                saved.Normalize();
+                var fallbackStore = new GameSettingsStore();
+                fallbackStore.Save(saved);
+                DisplaySettingsApplier.Apply(saved);
+                AudioSettingsApplier.Apply(saved);
+                _proceduralAudio?.ApplyAudioSettings(saved);
+                if (saved.Controls != null)
+                {
+                    _playerController?.SetMouseSensitivityMultiplier(saved.Controls.MouseSensitivity);
+                }
+            }
+
+            if (_optionsModal != null)
+            {
+                _optionsModal.ApplySettingsState(saved, statusMessage);
             }
         }
 

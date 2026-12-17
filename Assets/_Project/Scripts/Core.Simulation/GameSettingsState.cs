@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace ZSE.Core.Simulation
 {
@@ -14,14 +15,19 @@ namespace ZSE.Core.Simulation
     }
 
     /// <summary>
-    /// Prepared audio settings data model for upcoming master/SFX/ambient volume sliders.
+    /// Persistent audio settings data model for Master, Effects/Sounds, Ambient and Music volume sliders (0..1).
     /// </summary>
     public sealed class AudioSettingsState
     {
         public float MasterVolume { get; set; } = 1.0f;
         public float EffectsVolume { get; set; } = 1.0f;
         public float AmbientVolume { get; set; } = 1.0f;
+        public float MusicVolume { get; set; } = 1.0f;
         public bool Muted { get; set; }
+
+        public float EffectiveMasterGain => Muted ? 0f : ClampUnit(MasterVolume, 1.0f);
+        public float EffectiveEffectsGain => Muted ? 0f : ClampUnit(EffectsVolume, 1.0f);
+        public float EffectiveMusicGain => Muted ? 0f : ClampUnit(MusicVolume, 1.0f);
 
         public static AudioSettingsState CreateDefault()
         {
@@ -30,6 +36,7 @@ namespace ZSE.Core.Simulation
                 MasterVolume = 1.0f,
                 EffectsVolume = 1.0f,
                 AmbientVolume = 1.0f,
+                MusicVolume = 1.0f,
                 Muted = false
             };
         }
@@ -39,6 +46,7 @@ namespace ZSE.Core.Simulation
             MasterVolume = ClampUnit(MasterVolume, 1.0f);
             EffectsVolume = ClampUnit(EffectsVolume, 1.0f);
             AmbientVolume = ClampUnit(AmbientVolume, 1.0f);
+            MusicVolume = ClampUnit(MusicVolume, 1.0f);
         }
 
         public AudioSettingsState Clone()
@@ -48,6 +56,7 @@ namespace ZSE.Core.Simulation
                 MasterVolume = MasterVolume,
                 EffectsVolume = EffectsVolume,
                 AmbientVolume = AmbientVolume,
+                MusicVolume = MusicVolume,
                 Muted = Muted
             };
         }
@@ -62,6 +71,7 @@ namespace ZSE.Core.Simulation
             return Math.Abs(MasterVolume - other.MasterVolume) < 0.0005f
                    && Math.Abs(EffectsVolume - other.EffectsVolume) < 0.0005f
                    && Math.Abs(AmbientVolume - other.AmbientVolume) < 0.0005f
+                   && Math.Abs(MusicVolume - other.MusicVolume) < 0.0005f
                    && Muted == other.Muted;
         }
 
@@ -79,7 +89,91 @@ namespace ZSE.Core.Simulation
     }
 
     /// <summary>
-    /// Profile-independent persistent game settings model (Graphics display mode + prepared Audio section).
+    /// Persistent player controls settings (BUG-055: Mouse sensitivity multiplier, default 1.00, range 0.10..5.00).
+    /// Pure deterministic C# with zero UnityEngine dependencies.
+    /// </summary>
+    public sealed class ControlsSettingsState
+    {
+        public const float DefaultMouseSensitivity = 1.0f;
+        public const float MinMouseSensitivity = 0.10f;
+        public const float MaxMouseSensitivity = 5.00f;
+
+        public float MouseSensitivity { get; set; } = DefaultMouseSensitivity;
+
+        public static ControlsSettingsState CreateDefault()
+        {
+            return new ControlsSettingsState
+            {
+                MouseSensitivity = DefaultMouseSensitivity
+            };
+        }
+
+        public void Normalize()
+        {
+            MouseSensitivity = ClampMouseSensitivity(MouseSensitivity);
+        }
+
+        public ControlsSettingsState Clone()
+        {
+            return new ControlsSettingsState
+            {
+                MouseSensitivity = ClampMouseSensitivity(MouseSensitivity)
+            };
+        }
+
+        public bool SettingsEqual(ControlsSettingsState other)
+        {
+            if (other == null)
+            {
+                return false;
+            }
+
+            return Math.Abs(MouseSensitivity - other.MouseSensitivity) < 0.0005f;
+        }
+
+        public static float ClampMouseSensitivity(float value)
+        {
+            if (float.IsNaN(value) || float.IsInfinity(value))
+            {
+                return DefaultMouseSensitivity;
+            }
+
+            if (value < MinMouseSensitivity) return MinMouseSensitivity;
+            if (value > MaxMouseSensitivity) return MaxMouseSensitivity;
+            return (float)Math.Round(value, 2, MidpointRounding.AwayFromZero);
+        }
+
+        public static bool TryParseMouseSensitivity(string raw, out float normalizedValue)
+        {
+            normalizedValue = DefaultMouseSensitivity;
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return false;
+            }
+
+            string cleaned = raw.Trim().Replace(',', '.');
+            if (!float.TryParse(cleaned, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed))
+            {
+                return false;
+            }
+
+            if (float.IsNaN(parsed) || float.IsInfinity(parsed))
+            {
+                return false;
+            }
+
+            normalizedValue = ClampMouseSensitivity(parsed);
+            return true;
+        }
+
+        public static string FormatMouseSensitivity(float value)
+        {
+            return ClampMouseSensitivity(value).ToString("0.00", CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>
+    /// Profile-independent persistent game settings model (Graphics display mode, Audio sliders, Controls).
     /// Pure deterministic C# with zero UnityEngine dependencies.
     /// </summary>
     public sealed class GameSettingsState
@@ -97,6 +191,7 @@ namespace ZSE.Core.Simulation
         public int WindowWidth { get; set; } = DefaultWindowWidth;
         public int WindowHeight { get; set; } = DefaultWindowHeight;
         public AudioSettingsState Audio { get; set; } = AudioSettingsState.CreateDefault();
+        public ControlsSettingsState Controls { get; set; } = ControlsSettingsState.CreateDefault();
 
         public static GameSettingsState CreateDefault()
         {
@@ -106,7 +201,8 @@ namespace ZSE.Core.Simulation
                 DisplayMode = GameDisplayMode.Fullscreen,
                 WindowWidth = DefaultWindowWidth,
                 WindowHeight = DefaultWindowHeight,
-                Audio = AudioSettingsState.CreateDefault()
+                Audio = AudioSettingsState.CreateDefault(),
+                Controls = ControlsSettingsState.CreateDefault()
             };
         }
 
@@ -133,6 +229,15 @@ namespace ZSE.Core.Simulation
             {
                 Audio.Normalize();
             }
+
+            if (Controls == null)
+            {
+                Controls = ControlsSettingsState.CreateDefault();
+            }
+            else
+            {
+                Controls.Normalize();
+            }
         }
 
         public GameSettingsState Clone()
@@ -143,7 +248,8 @@ namespace ZSE.Core.Simulation
                 DisplayMode = DisplayMode,
                 WindowWidth = WindowWidth,
                 WindowHeight = WindowHeight,
-                Audio = Audio != null ? Audio.Clone() : AudioSettingsState.CreateDefault()
+                Audio = Audio != null ? Audio.Clone() : AudioSettingsState.CreateDefault(),
+                Controls = Controls != null ? Controls.Clone() : ControlsSettingsState.CreateDefault()
             };
             copy.Normalize();
             return copy;
@@ -161,7 +267,10 @@ namespace ZSE.Core.Simulation
                    && WindowHeight == other.WindowHeight
                    && (Audio == null
                        ? other.Audio == null
-                       : Audio.SettingsEqual(other.Audio));
+                       : Audio.SettingsEqual(other.Audio))
+                   && (Controls == null
+                       ? other.Controls == null
+                       : Controls.SettingsEqual(other.Controls));
         }
 
         /// <summary>

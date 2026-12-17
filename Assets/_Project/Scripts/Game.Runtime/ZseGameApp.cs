@@ -161,6 +161,7 @@ namespace ZSE.Game.Runtime
                 : new GameSettingsStore(_customSettingsRootOverride);
             _gameSettings = _settingsStore.Load();
             _lastAppliedDisplay = DisplaySettingsApplier.Apply(_gameSettings);
+            AudioSettingsApplier.Apply(_gameSettings);
 
             ReloadCatalogFromDisk();
             _initialized = true;
@@ -218,6 +219,7 @@ namespace ZSE.Game.Runtime
                 _settingsStore = new GameSettingsStore(System.IO.Path.Combine(_customSaveRootOverride, "_Settings"));
                 _gameSettings = _settingsStore.Load();
                 _lastAppliedDisplay = DisplaySettingsApplier.Apply(_gameSettings);
+                AudioSettingsApplier.Apply(_gameSettings);
             }
 
             HasPendingSceneRaid = false;
@@ -246,6 +248,7 @@ namespace ZSE.Game.Runtime
             {
                 _gameSettings = _settingsStore.Load();
                 _lastAppliedDisplay = DisplaySettingsApplier.Apply(_gameSettings);
+                AudioSettingsApplier.Apply(_gameSettings);
             }
 
             SettingsChanged?.Invoke(_gameSettings);
@@ -258,6 +261,28 @@ namespace ZSE.Game.Runtime
             GameSettingsState next = (_gameSettings != null ? _gameSettings.Clone() : GameSettingsState.CreateDefault());
             next.DisplayMode = mode;
             return ApplyAndSaveGameSettings(next);
+        }
+
+        public void SetAudioSettings(float masterVolume, float effectsVolume, float musicVolume)
+        {
+            InitializeIfNeeded();
+            GameSettingsState next = (_gameSettings != null ? _gameSettings.Clone() : GameSettingsState.CreateDefault());
+            if (next.Audio == null) next.Audio = AudioSettingsState.CreateDefault();
+            next.Audio.MasterVolume = masterVolume;
+            next.Audio.EffectsVolume = effectsVolume;
+            next.Audio.AmbientVolume = effectsVolume;
+            next.Audio.MusicVolume = musicVolume;
+            next.Audio.Muted = false;
+            ApplyAndSaveGameSettings(next);
+        }
+
+        public void SetMouseSensitivity(float mouseSensitivity)
+        {
+            InitializeIfNeeded();
+            GameSettingsState next = (_gameSettings != null ? _gameSettings.Clone() : GameSettingsState.CreateDefault());
+            if (next.Controls == null) next.Controls = ControlsSettingsState.CreateDefault();
+            next.Controls.MouseSensitivity = mouseSensitivity;
+            ApplyAndSaveGameSettings(next);
         }
 
         public DisplayApplyOutcome ApplyAndSaveGameSettings(GameSettingsState updated)
@@ -276,6 +301,7 @@ namespace ZSE.Game.Runtime
 
             _settingsStore.Save(_gameSettings);
             _lastAppliedDisplay = DisplaySettingsApplier.Apply(_gameSettings);
+            AudioSettingsApplier.Apply(_gameSettings);
 
             string hhmm = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
             LastSaveStatusMessage = string.Format(CultureInfo.InvariantCulture, "EINSTELLUNGEN GESPEICHERT · {0}", hhmm);

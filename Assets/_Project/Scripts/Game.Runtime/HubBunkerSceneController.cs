@@ -204,6 +204,7 @@ namespace ZSE.Game.Runtime
             if (_optionsModal != null)
             {
                 _optionsModal.DisplayModeSelected += HandleOptionsDisplayModeSelected;
+                _optionsModal.SettingsChanged += HandleOptionsSettingsChanged;
             }
 
             if (_uiController != null)
@@ -333,6 +334,7 @@ namespace ZSE.Game.Runtime
             if (_optionsModal != null)
             {
                 _optionsModal.DisplayModeSelected -= HandleOptionsDisplayModeSelected;
+                _optionsModal.SettingsChanged -= HandleOptionsSettingsChanged;
             }
 
             if (_uiController != null)
@@ -612,6 +614,8 @@ namespace ZSE.Game.Runtime
                 {
                     _optionsModal.DisplayModeSelected -= HandleOptionsDisplayModeSelected;
                     _optionsModal.DisplayModeSelected += HandleOptionsDisplayModeSelected;
+                    _optionsModal.SettingsChanged -= HandleOptionsSettingsChanged;
+                    _optionsModal.SettingsChanged += HandleOptionsSettingsChanged;
                 }
             }
 
@@ -636,6 +640,17 @@ namespace ZSE.Game.Runtime
                     ? "Fenstermodus (16:9) übernommen und gespeichert."
                     : "Vollbild (Randlos) übernommen und gespeichert.";
                 _optionsModal.ApplySettingsState(_app.GameSettings, status);
+            }
+        }
+
+        private void HandleOptionsSettingsChanged(GameSettingsState updated, string statusMessage)
+        {
+            _app = EnsureGameApp();
+            _app.InitializeIfNeeded();
+            _app.ApplyAndSaveGameSettings(updated);
+            if (_optionsModal != null)
+            {
+                _optionsModal.ApplySettingsState(_app.GameSettings, statusMessage);
             }
         }
 
