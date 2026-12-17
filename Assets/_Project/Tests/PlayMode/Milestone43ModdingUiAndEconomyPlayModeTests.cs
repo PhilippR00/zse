@@ -256,9 +256,12 @@ namespace ZSE.Tests.PlayMode
             simulate.Click(rootVisualElement.Q<Button>("select-weapon-gun_shotgun_12g"));
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
 
+            ScrollView loadoutScroll = rootVisualElement.Q<ScrollView>("loadout-right-scroll");
             Button muzzleBtn = rootVisualElement.Q<Button>("mod-slot-btn-Muzzle");
             Assert.That(muzzleBtn, Is.Not.Null);
             Assert.That(muzzleBtn.enabledSelf, Is.True, "Owned incompatible suppressor button stays clickable to emit incompatibility error.");
+            loadoutScroll?.ScrollTo(muzzleBtn);
+            simulate.FrameUpdate();
             simulate.Click(muzzleBtn);
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
 
@@ -267,7 +270,10 @@ namespace ZSE.Tests.PlayMode
             Assert.That(ui.CurrentLoadoutModFeedback, Does.Contain("nicht kompatibel"));
 
             // 2. Switch to 5.56 Carbine and mount all 4 mods from StashGrid, verifying live stats + [SD] stealth readout
-            simulate.Click(rootVisualElement.Q<Button>("select-weapon-gun_carbine_556"));
+            Button carbineBtn = rootVisualElement.Q<Button>("select-weapon-gun_carbine_556");
+            loadoutScroll?.ScrollTo(carbineBtn);
+            simulate.FrameUpdate();
+            simulate.Click(carbineBtn);
             for (int i = 0; i < 2; i++) simulate.FrameUpdate();
 
             string[] modSlotButtons =
@@ -281,6 +287,8 @@ namespace ZSE.Tests.PlayMode
             {
                 Button btn = rootVisualElement.Q<Button>(modSlotButtons[m]);
                 Assert.That(btn, Is.Not.Null, $"Missing mod button '{modSlotButtons[m]}'.");
+                loadoutScroll?.ScrollTo(btn);
+                simulate.FrameUpdate();
                 simulate.Click(btn);
                 for (int f = 0; f < 2; f++) simulate.FrameUpdate();
             }

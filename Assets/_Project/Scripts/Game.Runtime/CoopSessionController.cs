@@ -467,7 +467,7 @@ namespace ZSE.Game.Runtime
         public void RefreshOnlineSteamFriends()
         {
             _onlineSteamFriends.Clear();
-            if (ActiveSteamBackend is SteamP2pLobbyTransportBackend realSteam && realSteam.IsAvailable)
+            if (ActiveSteamBackend is SteamP2pCoopTransportBackend realSteam && realSteam.IsAvailable)
             {
                 List<CoopSteamFriendInfo> friends = realSteam.CollectOnlineSteamFriends();
                 for (int i = 0; i < friends.Count; i++)
@@ -479,7 +479,7 @@ namespace ZSE.Game.Runtime
 
         public CoopActionResult InviteSteamFriend(ulong friendSteamId, string friendName)
         {
-            if (ActiveSteamBackend is SteamP2pLobbyTransportBackend realSteam)
+            if (ActiveSteamBackend is SteamP2pCoopTransportBackend realSteam)
             {
                 CoopActionResult res = realSteam.TryInviteSteamFriendToActiveLobby(friendSteamId, friendName);
                 SetFeedback(res.MessageDe, isWarning: !res.Succeeded);

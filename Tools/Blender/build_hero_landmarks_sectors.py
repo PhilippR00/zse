@@ -142,8 +142,8 @@ def make_sign_box(name, size, loc=(0, 0, 0), face_axis='+X', mat="Mat_SignSchule
                 v = (co.z / max(sz, 1e-4)) + 0.5
                 loop[uv_layer].uv = (u, v)
             elif face_axis == '-Y' and n.y < -0.5:
-                # Viewed from Blender -Y (Unity +Z looking -Z): left = +X (Unity -X), right = -X (Unity +X)
-                u = 0.5 - (co.x / max(sx, 1e-4))
+                # Viewed from Blender -Y (Unity +Z looking -Z): left = -X (Unity +X), right = +X (Unity -X)
+                u = (co.x / max(sx, 1e-4)) + 0.5
                 v = (co.z / max(sz, 1e-4)) + 0.5
                 loop[uv_layer].uv = (u, v)
             else:

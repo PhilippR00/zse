@@ -2723,8 +2723,8 @@ Milestone 3.3 — Compact Tetris Grid Previews in Hub AUSRÜSTUNG Tab ==========
 
 .hub-loadout-grids-row {
     flex-direction: row;
-    margin-top: 8px;
-    margin-bottom: 6px;
+    margin-top: 4px;
+    margin-bottom: 4px;
 }
 
 .hub-grid-preview-card {
@@ -2732,7 +2732,7 @@ Milestone 3.3 — Compact Tetris Grid Previews in Hub AUSRÜSTUNG Tab ==========
     border-width: 1px;
     border-color: rgba(141, 142, 136, 0.28);
     border-radius: 4px;
-    padding: 6px 8px;
+    padding: 4px 8px;
     align-items: center;
 }
 
@@ -2752,8 +2752,8 @@ Milestone 3.3 — Compact Tetris Grid Previews in Hub AUSRÜSTUNG Tab ==========
     background-color: #10161D;
     border-width: 1px;
     border-color: rgba(141, 142, 136, 0.35);
-    margin-top: 4px;
-    margin-bottom: 6px;
+    margin-top: 2px;
+    margin-bottom: 3px;
     align-self: center;
     overflow: hidden;
 }
@@ -2820,7 +2820,7 @@ Milestone 3.3 — Compact Tetris Grid Previews in Hub AUSRÜSTUNG Tab ==========
     padding-top: 0;
     padding-bottom: 0;
     color: #F4C75C;
-    font-size: 9px;
+    font-size: 8px;
     -unity-font-style: bold;
     -unity-text-align: lower-right;
     background-color: rgba(11, 15, 19, 0.72);
@@ -3958,8 +3958,8 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     border-bottom-color: var(--zse-hairline);
     border-left-color: var(--zse-amber);
     border-radius: var(--zse-radius-sm);
-    padding: 6px 8px;
-    margin-bottom: 6px;
+    padding: 4px 8px;
+    margin-bottom: 4px;
 }
 
 .loadout-mod-header {
@@ -4017,8 +4017,8 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     border-width: 1px;
     border-color: var(--zse-hairline);
     border-radius: 3px;
-    padding: 4px 6px;
-    margin-bottom: 4px;
+    padding: 3px 6px;
+    margin-bottom: 3px;
 }
 
 .mod-slot-card-mounted {
@@ -4070,7 +4070,7 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
 }
 
 .mod-slot-action-btn {
-    height: 22px;
+    height: 20px;
     font-size: 9px;
     -unity-font-style: bold;
     letter-spacing: 0.6px;
@@ -4902,7 +4902,8 @@ HUB-BUNKER 2.0 — 3D-STAGE-FIRST SPATIAL OVERHAUL STYLES
     color: var(--zse-text-dim);
     font-size: 9px;
     white-space: normal;
-    margin-top: 4px;
+    margin-top: 2px;
+    margin-bottom: 2px;
 }
 
 .stash-pack-actions {

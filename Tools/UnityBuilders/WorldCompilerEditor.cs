@@ -1398,10 +1398,10 @@ public static class WorldCompilerEditor
             }
         }
 
-        // Pass 2: Stamp razor-sharp pure asphalt carriageways (zero concrete bleed from crossings or POI pads!)
+        // Pass 2: Stamp razor-sharp pure asphalt carriageways (incl. asphalt parking-lot entrances; zero concrete bleed!)
         foreach (var rd in roads)
         {
-            if ((rd.kind != "main_road" && rd.kind != "side_street") || !string.Equals(rd.surface, "asphalt", StringComparison.OrdinalIgnoreCase))
+            if ((rd.kind != "main_road" && rd.kind != "side_street" && rd.kind != "alley") || !string.Equals(rd.surface, "asphalt", StringComparison.OrdinalIgnoreCase))
                 continue;
             float halfW = rd.width * 0.5f;
             float stampW = halfW + 0.14f;
@@ -1440,7 +1440,7 @@ public static class WorldCompilerEditor
             bool isCobbleRoad = (rd.kind == "main_road" || rd.kind == "side_street") &&
                                 (string.Equals(rd.surface, "cobble", StringComparison.OrdinalIgnoreCase) ||
                                  string.Equals(rd.surface, "concrete", StringComparison.OrdinalIgnoreCase));
-            bool isAlleyOrPlaza = rd.kind == "alley" || rd.kind == "plaza";
+            bool isAlleyOrPlaza = (rd.kind == "alley" && !string.Equals(rd.surface, "asphalt", StringComparison.OrdinalIgnoreCase)) || rd.kind == "plaza";
             if (!isCobbleRoad && !isAlleyOrPlaza) continue;
 
             float stampW = rd.width * 0.5f + 0.08f;
@@ -5360,7 +5360,9 @@ public static class WorldCompilerEditor
             else if (rd.kind == "alley")
             {
                 var samples = SampleContinuousRoadPolyline(rd.pts, 2.0f, 0.40f);
-                if (isCobble)
+                if (string.Equals(rd.surface, "asphalt", StringComparison.OrdinalIgnoreCase))
+                    EmitCrownedStrip(roadAsphaltV, roadAsphaltU, roadAsphaltT, samples, halfW, 0.028f, 0.032f, 0.08f, 0.18f);
+                else if (isCobble)
                     EmitCrownedStrip(alleyCobbleV, alleyCobbleU, alleyCobbleT, samples, halfW, 0.022f, 0.024f, 0.08f, 0.30f);
                 else
                     EmitCrownedStrip(alleyConcV, alleyConcU, alleyConcT, samples, halfW, 0.022f, 0.024f, 0.08f, 0.26f);

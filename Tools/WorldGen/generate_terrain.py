@@ -312,7 +312,10 @@ def generate_terrain(world_json_path: Path) -> dict:
                 splat_a = np.maximum(splat_a, core_mask)
         elif kind in {"alley", "plaza"}:
             core_mask = 1.0 - _smoothstep(max(0.4, half_w - 0.16), half_w + 0.06, seg_min_dist)
-            splat_b = np.maximum(splat_b, core_mask * 0.95)
+            if surface == "asphalt":
+                splat_r = np.maximum(splat_r, core_mask)
+            else:
+                splat_b = np.maximum(splat_b, core_mask * 0.95)
             shoulder = 1.0 - _smoothstep(half_w + 0.15, half_w + 1.1, seg_min_dist)
             splat_a = np.maximum(splat_a, shoulder * 0.25)
         else:  # footpath

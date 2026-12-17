@@ -980,7 +980,7 @@ namespace ZSE.Game.Runtime
         {
             bool hostingSteamLobby = _coopLobbyState != null &&
                                      _coopLobbyState.IsLobbyActive &&
-                                     _coopLobbyState.IsLocalHost &&
+                                     _coopLobbyState.IsHost &&
                                      _coopLobbyState.TransportMode == CoopTransportMode.SteamP2pLobby;
 
             if (_coopFriendsCountPill != null)
