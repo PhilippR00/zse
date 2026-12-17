@@ -21,13 +21,7 @@ public static class WeaponVisualAssetBuilder
     private const string ResourcesWorldRoot = ResourcesWeaponsRoot + "/World";
     private const string ResourcesModsRoot = ResourcesWeaponsRoot + "/Mods";
 
-    private static readonly string[] LegacyHybridAnchorNames =
-    {
-        "Anchor_Muzzle",
-        "Anchor_Optic",
-        "Anchor_Mag",
-        "Anchor_Rail"
-    };
+    // Pure Weapon-Pipeline v2: all 7 weapons & 4 mods use native +Z Forward shared FBXs (legacy 180-deg bridge retired in Phase 2).
 
     public static string BuildAll()
     {
@@ -49,8 +43,6 @@ public static class WeaponVisualAssetBuilder
         // 3. Load shared legacy & v2 weapon materials (NEVER modifies Characters/ materials!)
         Dictionary<string, Material> mats = LoadAndEnsureWeaponMaterials(catalog);
         Dictionary<string, Material> charMats = LoadCharacterMaterialsReadOnly();
-
-        bool anyV2Attachment = HasAnyV2Attachment(catalog);
 
         int builtCount = 0;
         var missingFbxs = new List<string>();
@@ -91,7 +83,6 @@ public static class WeaponVisualAssetBuilder
             {
                 ConfigureWeaponFbxImporter(fpFbxPath, mats);
                 string fpPrefabPath = $"{ResourcesFpRoot}/{w.FpPrefabName}.prefab";
-                bool rotateLegacyAnchors = !isV2 && anyV2Attachment && w.Slot == ActiveWeaponSlot.Firearm;
                 BuildWeaponOrModPrefab(
                     fpFbxPath,
                     fpPrefabPath,
@@ -100,7 +91,6 @@ public static class WeaponVisualAssetBuilder
                     w.FpChildEuler,
                     w.FpChildScale,
                     forceShadowOff: true,
-                    rotateLegacyV1Anchors180Y: rotateLegacyAnchors,
                     mats: mats);
                 builtPrefabPaths.Add(fpPrefabPath);
                 builtCount++;
@@ -121,7 +111,6 @@ public static class WeaponVisualAssetBuilder
                 }
 
                 string worldPrefabPath = $"{ResourcesWorldRoot}/{w.WorldPrefabName}.prefab";
-                bool rotateLegacyAnchors = !isV2 && anyV2Attachment && w.Slot == ActiveWeaponSlot.Firearm;
                 BuildWeaponOrModPrefab(
                     worldFbxPath,
                     worldPrefabPath,
@@ -130,7 +119,6 @@ public static class WeaponVisualAssetBuilder
                     Vector3.zero,
                     1.0f,
                     forceShadowOff: false,
-                    rotateLegacyV1Anchors180Y: rotateLegacyAnchors,
                     mats: mats);
                 builtPrefabPaths.Add(worldPrefabPath);
                 builtCount++;
@@ -159,7 +147,6 @@ public static class WeaponVisualAssetBuilder
                 Vector3.zero,
                 1.0f,
                 forceShadowOff: true,
-                rotateLegacyV1Anchors180Y: false,
                 mats: mats);
             builtPrefabPaths.Add(prefabPath);
             builtCount++;
@@ -222,19 +209,6 @@ public static class WeaponVisualAssetBuilder
         }
 
         return catalog;
-    }
-
-    private static bool HasAnyV2Attachment(WeaponVisualCatalog catalog)
-    {
-        for (int i = 0; i < catalog.Attachments.Count; i++)
-        {
-            if (catalog.Attachments[i].AssetVersion >= 2)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static void ConfigureWeaponTextureImporters()
@@ -325,9 +299,14 @@ public static class WeaponVisualAssetBuilder
                     ti.sRGBTexture = true;
                     dirty = true;
                 }
-                if (ti.textureCompression != TextureImporterCompression.CompressedHQ)
+                if (ti.alphaSource != TextureImporterAlphaSource.None)
                 {
-                    ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                    ti.alphaSource = TextureImporterAlphaSource.None;
+                    dirty = true;
+                }
+                if (ti.textureCompression != TextureImporterCompression.Compressed)
+                {
+                    ti.textureCompression = TextureImporterCompression.Compressed;
                     dirty = true;
                 }
             }
@@ -687,7 +666,6 @@ public static class WeaponVisualAssetBuilder
         Vector3 childLocalEuler,
         float childScale,
         bool forceShadowOff,
-        bool rotateLegacyV1Anchors180Y,
         Dictionary<string, Material> mats)
     {
         GameObject fbxAsset = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
@@ -707,24 +685,6 @@ public static class WeaponVisualAssetBuilder
             inst.transform.localScale = Vector3.one * childScale;
 
             StripCollidersAndLights(root);
-
-            // Phase-1 Hybrid Bridge: rotate legacy v1 firearm Anchor_* empties by 180 deg Y so v2 (+Z forward) mods align forward!
-            if (rotateLegacyV1Anchors180Y)
-            {
-                Transform[] children = inst.GetComponentsInChildren<Transform>(true);
-                for (int i = 0; i < children.Length; i++)
-                {
-                    Transform t = children[i];
-                    for (int a = 0; a < LegacyHybridAnchorNames.Length; a++)
-                    {
-                        if (string.Equals(t.name, LegacyHybridAnchorNames[a], StringComparison.OrdinalIgnoreCase))
-                        {
-                            t.localRotation = t.localRotation * Quaternion.Euler(0f, 180f, 0f);
-                            break;
-                        }
-                    }
-                }
-            }
 
             // Remap materials cleanly & enforce ShadowCastingMode.Off on FP/Mod renderers
             foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))

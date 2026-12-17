@@ -263,6 +263,7 @@ class TestWorldGenPipeline(unittest.TestCase):
             "build_streetscape_details.py",
             "build_characters_and_weapons.py",
             "build_milestone36_assets.py",
+            "build_fp_weapons.py",
         }
         forbidden_legacy_fbx_exports = {
             "Env_Rowhouse_West.fbx",
@@ -286,6 +287,16 @@ class TestWorldGenPipeline(unittest.TestCase):
             "WP_Carbine556_World.fbx",
             "WP_FireAxe_Hero.fbx",
             "WP_FireAxe_World.fbx",
+            "WP_Pistol9mm_Hero.fbx",
+            "WP_Pistol9mm_World.fbx",
+            "WP_Smg9mm_Hero.fbx",
+            "WP_Smg9mm_World.fbx",
+            "WP_Shotgun12g_Hero.fbx",
+            "WP_Shotgun12g_World.fbx",
+            "WP_CombatKnife_Hero.fbx",
+            "WP_CombatKnife_World.fbx",
+            "WP_Crowbar_Hero.fbx",
+            "WP_Crowbar_World.fbx",
         }
         forbidden_imports = {Path(f).stem for f in forbidden_builder_files}
 
@@ -429,17 +440,22 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertEqual(script_exports.get("weapon_v2_baker.py"), set())
         self.assertEqual(script_exports.get("weapon_v2_preview.py"), set())
 
-        # Weapon v2 builder must own all Phase-1 Pilot FBXs (7 assets)
-        expected_weapons_v2_phase1 = {
+        # Weapon v2 builder must own ALL 12 official Phase-2 FBXs (1 FP Arms + 7 Weapons + 4 Mods)
+        expected_weapons_v2_all = {
             "FP_Viktor_Arms.fbx",
             "WP_Carbine556.fbx",
             "WP_FireAxe.fbx",
+            "WP_Pistol9mm.fbx",
+            "WP_Smg9mm.fbx",
+            "WP_Shotgun12g.fbx",
+            "WP_CombatKnife.fbx",
+            "WP_Crowbar.fbx",
             "WP_Mod_Suppressor.fbx",
             "WP_Mod_RedDot.fbx",
             "WP_Mod_ExtMag.fbx",
             "WP_Mod_TacLight.fbx",
         }
-        self.assertEqual(script_exports.get("build_weapons_v2.py"), expected_weapons_v2_phase1)
+        self.assertEqual(script_exports.get("build_weapons_v2.py"), expected_weapons_v2_all)
 
         # Pin critical v3 & refactored single-owner domains so ownership cannot drift
         expected_v3_vegetation = {

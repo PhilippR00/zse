@@ -597,6 +597,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_WP_CombatKnife
+    second: {fileID: 2100000, guid: e1b3c2505091e3b4aafa2cea3b5f8a76, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Crowbar
+    second: {fileID: 2100000, guid: 85ce0addb359c6c4db8339a79a7e1166, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_WP_FireAxe
     second: {fileID: 2100000, guid: 8d5b2ca532517b44f81a34f45c15bd8d, type: 2}
   - first:
@@ -622,6 +632,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_WP_Pistol9mm
+    second: {fileID: 2100000, guid: 6fd05618d464e4e4bb199a5db84b4cde, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_WP_ReflexGlass
     second: {fileID: 2100000, guid: 9f1a2404319f44d44bb1739523894072, type: 2}
   - first:
@@ -629,6 +644,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_WP_ReflexReticle
     second: {fileID: 2100000, guid: 69acedcfe41203a4db1bd2db0be9572b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Shotgun12g
+    second: {fileID: 2100000, guid: 9b4b64e4a7f48ba4b8a0ab6bbacddefa, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Smg9mm
+    second: {fileID: 2100000, guid: 8e52746cd9320164794d74f84d5b5b74, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

@@ -484,7 +484,7 @@ namespace ZSE.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Phase1Pilot_Carbine556AndFireAxe_UseFpViktorArms_TransparentReflex_PreciseAds_AndWearMpb()
+        public IEnumerator Phase2All7Weapons_UseFpViktorArms_LockPalmsInHipAndAds_TransparentReflex_PreciseAds_AndWearMpb()
         {
             yield return LoadSceneAsync(Map01ScenePath, "Map01_Lindenstrasse");
 
@@ -496,23 +496,87 @@ namespace ZSE.Tests.PlayMode
                                             WeaponAttachmentFlags.ExtendedMagazine |
                                             WeaponAttachmentFlags.TacticalLight;
 
-            // 1) v2 Carbine 5.56 + all 4 mods -> FP_Viktor_Arms visible, ShadowCastingMode.Off, updateWhenOffscreen == true
+            // 1) Verify all 3 v2 Melee weapons show FP_Viktor_Arms & lock palm(s) tightly onto Anchor_Grip_R (/L)
+            string[] meleeIds = { "melee_crowbar", "melee_combat_knife", "melee_fire_axe" };
+            for (int i = 0; i < meleeIds.Length; i++)
+            {
+                combat.EquipWeaponsAndAttachments(meleeIds[i], "gun_carbine_556", WeaponAttachmentFlags.None, 30, switchToFirearm: false);
+                yield return null;
+
+                Assert.That(combat.FpArmsController, Is.Not.Null);
+                Assert.That(combat.FpArmsController.HasValidRig, Is.True);
+                Assert.That(combat.FpArmsController.IsArmsVisible, Is.True, $"FP_Viktor_Arms must be visible on v2 {meleeIds[i]}.");
+                AssertAllLocalRenderersShadowOff(combat.gameObject, $"Phase2_{meleeIds[i]}");
+
+                Transform gripR = FindDescendantByName(combat.ActiveMeleeViewModel.transform, "Anchor_Grip_R");
+                Assert.That(gripR, Is.Not.Null, $"{meleeIds[i]} missing Anchor_Grip_R.");
+                float rErr = Vector3.Distance(combat.FpArmsController.RightPalmWorldPosition, gripR.position);
+                Assert.That(rErr, Is.LessThan(0.035f), $"{meleeIds[i]} right palm drifted from Anchor_Grip_R ({rErr:F4}m).");
+
+                Transform gripL = FindDescendantByName(combat.ActiveMeleeViewModel.transform, "Anchor_Grip_L");
+                if (gripL != null)
+                {
+                    float lErr = Vector3.Distance(combat.FpArmsController.LeftPalmWorldPosition, gripL.position);
+                    Assert.That(lErr, Is.LessThan(0.035f), $"{meleeIds[i]} left palm drifted from Anchor_Grip_L ({lErr:F4}m).");
+                }
+            }
+
+            // 2) Verify all 4 v2 Firearms lock BOTH palms tightly onto Anchor_Grip_R & Anchor_Grip_L in HIP and FULL ADS + < 4mm sightline!
+            string[] firearmIds = { "gun_pistol_9mm", "gun_smg_9mm", "gun_shotgun_12g", "gun_carbine_556" };
+            Transform camTarget = combat.ActiveWeaponPivot != null ? combat.ActiveWeaponPivot.parent : null;
+            Assert.That(camTarget, Is.Not.Null);
+
+            for (int i = 0; i < firearmIds.Length; i++)
+            {
+                string fid = firearmIds[i];
+                combat.EquipWeaponsAndAttachments("melee_fire_axe", fid, allMods, 60, switchToFirearm: true);
+                combat.SetAimDownSightsInput(false);
+                yield return null;
+                yield return null;
+
+                Assert.That(combat.FpArmsController.IsArmsVisible, Is.True, $"FP_Viktor_Arms must be visible on v2 {fid}.");
+                SkinnedMeshRenderer[] armSmrs = combat.FpArmsController.ArmsInstance.GetComponentsInChildren<SkinnedMeshRenderer>(includeInactive: true);
+                Assert.That(armSmrs.Length, Is.GreaterThanOrEqualTo(1));
+                for (int s = 0; s < armSmrs.Length; s++)
+                {
+                    Assert.That(armSmrs[s].shadowCastingMode, Is.EqualTo(ShadowCastingMode.Off));
+                    Assert.That(armSmrs[s].updateWhenOffscreen, Is.True);
+                }
+                AssertAllLocalRenderersShadowOff(combat.gameObject, $"Phase2_{fid}_Hip");
+
+                Transform gripR = combat.FindActiveFirearmAnchor("Anchor_Grip_R");
+                Transform gripL = combat.FindActiveFirearmAnchor("Anchor_Grip_L");
+                Assert.That(gripR, Is.Not.Null, $"{fid} missing Anchor_Grip_R.");
+                Assert.That(gripL, Is.Not.Null, $"{fid} missing Anchor_Grip_L.");
+
+                float hipRErr = Vector3.Distance(combat.FpArmsController.RightPalmWorldPosition, gripR.position);
+                float hipLErr = Vector3.Distance(combat.FpArmsController.LeftPalmWorldPosition, gripL.position);
+                Assert.That(hipRErr, Is.LessThan(0.035f), $"{fid} HIP right palm drifted ({hipRErr:F4}m).");
+                Assert.That(hipLErr, Is.LessThan(0.035f), $"{fid} HIP left palm drifted ({hipLErr:F4}m).");
+
+                // Enter FULL ADS and verify BOTH sightline < 4mm AND hands track weapon cleanly into ADS!
+                combat.SetAimDownSightsInput(true);
+                float deadline = Time.realtimeSinceStartup + 1.5f;
+                while (Time.realtimeSinceStartup < deadline && combat.AdsBlend01 < 0.99f)
+                {
+                    yield return null;
+                }
+                yield return null;
+
+                Vector3 opticSight = camTarget.InverseTransformPoint(combat.GetActiveAdsSightWorldPosition());
+                Assert.That(Mathf.Abs(opticSight.x), Is.LessThan(0.004f), $"{fid} ADS optic X drift: {opticSight.x:F5}m");
+                Assert.That(Mathf.Abs(opticSight.y), Is.LessThan(0.004f), $"{fid} ADS optic Y drift: {opticSight.y:F5}m");
+
+                float adsRErr = Vector3.Distance(combat.FpArmsController.RightPalmWorldPosition, gripR.position);
+                float adsLErr = Vector3.Distance(combat.FpArmsController.LeftPalmWorldPosition, gripL.position);
+                Assert.That(adsRErr, Is.LessThan(0.035f), $"{fid} ADS right palm failed to follow grip ({adsRErr:F4}m).");
+                Assert.That(adsLErr, Is.LessThan(0.035f), $"{fid} ADS left palm failed to follow forend ({adsLErr:F4}m).");
+                combat.SetAimDownSightsInput(false);
+            }
+
+            // 3) Verify RedDot uses transparent ZSE/ReflexGlass + ZSE/ReflexReticle (never opaque Mat_WindowDark)
             combat.EquipWeaponsAndAttachments("melee_fire_axe", "gun_carbine_556", allMods, 60, switchToFirearm: true);
             yield return null;
-
-            Assert.That(combat.FpArmsController, Is.Not.Null, "FP_Viktor_Arms controller must be initialized for v2 weapons.");
-            Assert.That(combat.FpArmsController.HasValidRig, Is.True, "FP_Viktor_Arms bone rig must be valid.");
-            Assert.That(combat.FpArmsController.IsArmsVisible, Is.True, "FP_Viktor_Arms must be visible on v2 gun_carbine_556.");
-            SkinnedMeshRenderer[] armSmrs = combat.FpArmsController.ArmsInstance.GetComponentsInChildren<SkinnedMeshRenderer>(includeInactive: true);
-            Assert.That(armSmrs.Length, Is.GreaterThanOrEqualTo(1));
-            for (int i = 0; i < armSmrs.Length; i++)
-            {
-                Assert.That(armSmrs[i].shadowCastingMode, Is.EqualTo(ShadowCastingMode.Off));
-                Assert.That(armSmrs[i].updateWhenOffscreen, Is.True);
-            }
-            AssertAllLocalRenderersShadowOff(combat.gameObject, "Phase1_Carbine556_AllMods");
-
-            // 2) Verify RedDot uses transparent ZSE/ReflexGlass + ZSE/ReflexReticle (never opaque Mat_WindowDark)
             GameObject redDotGo = combat.GetMountedAttachmentObject(WeaponAttachmentFlags.Optic);
             Assert.That(redDotGo, Is.Not.Null);
             bool foundGlassShader = false;
@@ -533,24 +597,11 @@ namespace ZSE.Tests.PlayMode
             Assert.That(foundGlassShader, Is.True, "WP_Mod_RedDot must render glass with ZSE/ReflexGlass.");
             Assert.That(foundReticleShader, Is.True, "WP_Mod_RedDot must render reticle with ZSE/ReflexReticle.");
 
-            // 3) ADS sightline precision < 0.004m with RedDot (Anchor_Reticle)
-            combat.SetAimDownSightsInput(true);
-            float deadline = Time.realtimeSinceStartup + 1.5f;
-            while (Time.realtimeSinceStartup < deadline && combat.AdsBlend01 < 0.99f)
-            {
-                yield return null;
-            }
-            Transform camTarget = combat.ActiveWeaponPivot != null ? combat.ActiveWeaponPivot.parent : null;
-            Assert.That(camTarget, Is.Not.Null);
-            Vector3 redDotSight = camTarget.InverseTransformPoint(combat.GetActiveAdsSightWorldPosition());
-            Assert.That(Mathf.Abs(redDotSight.x), Is.LessThan(0.004f), $"RedDot ADS X drift too large: {redDotSight.x:F5}m");
-            Assert.That(Mathf.Abs(redDotSight.y), Is.LessThan(0.004f), $"RedDot ADS Y drift too large: {redDotSight.y:F5}m");
-
-            // 4) ADS sightline precision < 0.004m without optic (Anchor_IronSight)
+            // 4) IronSight ADS sightline precision < 0.004m without optic
             combat.EquipWeaponsAndAttachments("melee_fire_axe", "gun_carbine_556", WeaponAttachmentFlags.None, 30, switchToFirearm: true);
             combat.SetAimDownSightsInput(true);
-            deadline = Time.realtimeSinceStartup + 1.5f;
-            while (Time.realtimeSinceStartup < deadline && combat.AdsBlend01 < 0.99f)
+            float ironDeadline = Time.realtimeSinceStartup + 1.5f;
+            while (Time.realtimeSinceStartup < ironDeadline && combat.AdsBlend01 < 0.99f)
             {
                 yield return null;
             }
@@ -569,16 +620,20 @@ namespace ZSE.Tests.PlayMode
             carbineRenderer.GetPropertyBlock(mpbCheck);
             Assert.That(mpbCheck.GetFloat("_WearAmount"), Is.EqualTo(0.72f).Within(0.001f));
             Assert.That(mpbCheck.GetFloat("_DirtAmount"), Is.EqualTo(0.38f).Within(0.001f));
+        }
 
-            // 6) v2 FireAxe keeps FP_Viktor_Arms visible; v1 Pistol/Crowbar hide FP_Viktor_Arms (zero double arms)
-            combat.EquipWeaponsAndAttachments("melee_fire_axe", "gun_carbine_556", WeaponAttachmentFlags.None, 30, switchToFirearm: false);
-            yield return null;
-            Assert.That(combat.FpArmsController.IsArmsVisible, Is.True, "FP_Viktor_Arms must be visible on v2 melee_fire_axe.");
-            AssertAllLocalRenderersShadowOff(combat.gameObject, "Phase1_FireAxe");
-
-            combat.EquipWeaponsAndAttachments("melee_crowbar", "gun_pistol_9mm", WeaponAttachmentFlags.None, 24, switchToFirearm: true);
-            yield return null;
-            Assert.That(combat.FpArmsController.IsArmsVisible, Is.False, "FP_Viktor_Arms must auto-hide on legacy v1 gun_pistol_9mm.");
+        private static Transform FindDescendantByName(Transform root, string name)
+        {
+            if (root == null) return null;
+            Transform[] all = root.GetComponentsInChildren<Transform>(includeInactive: true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (string.Equals(all[i].name, name, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return all[i];
+                }
+            }
+            return null;
         }
 
         private static void AssertAllLocalRenderersShadowOff(GameObject playerRig, string label)

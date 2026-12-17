@@ -30,11 +30,16 @@ import weapon_v2_core as core
 import weapon_v2_baker as baker
 import weapon_v2_preview as preview
 
-# Explicit Single-Owner FBX manifest for Phase 1 Pilot (verified by test_worldgen.py)
+# Explicit Single-Owner FBX manifest for ALL 12 v2 Weapon-Pipeline assets (verified by test_worldgen.py)
 OWNED_V2_FBX_FILES = (
     "FP_Viktor_Arms.fbx",
     "WP_Carbine556.fbx",
     "WP_FireAxe.fbx",
+    "WP_Pistol9mm.fbx",
+    "WP_Smg9mm.fbx",
+    "WP_Shotgun12g.fbx",
+    "WP_CombatKnife.fbx",
+    "WP_Crowbar.fbx",
     "WP_Mod_Suppressor.fbx",
     "WP_Mod_RedDot.fbx",
     "WP_Mod_ExtMag.fbx",
@@ -211,12 +216,18 @@ def main():
             "fp_arms",
             "carbine_556",
             "fire_axe",
+            "pistol_9mm",
+            "smg_9mm",
+            "shotgun_12g",
+            "combat_knife",
+            "crowbar",
             "mod_suppressor",
             "mod_red_dot",
             "mod_extended_mag",
             "mod_tactical_light",
             "mods",
             "pilot",
+            "phase2",
             "all",
         ],
     )
@@ -236,6 +247,21 @@ def main():
 
     if args.only in ("fire_axe", "pilot", "all"):
         build_and_export_weapon(manifest, weapons_by_id["melee_fire_axe"], args.skip_bake, args.skip_preview)
+
+    if args.only in ("pistol_9mm", "phase2", "all"):
+        build_and_export_weapon(manifest, weapons_by_id["gun_pistol_9mm"], args.skip_bake, args.skip_preview)
+
+    if args.only in ("smg_9mm", "phase2", "all"):
+        build_and_export_weapon(manifest, weapons_by_id["gun_smg_9mm"], args.skip_bake, args.skip_preview)
+
+    if args.only in ("shotgun_12g", "phase2", "all"):
+        build_and_export_weapon(manifest, weapons_by_id["gun_shotgun_12g"], args.skip_bake, args.skip_preview)
+
+    if args.only in ("combat_knife", "phase2", "all"):
+        build_and_export_weapon(manifest, weapons_by_id["melee_combat_knife"], args.skip_bake, args.skip_preview)
+
+    if args.only in ("crowbar", "phase2", "all"):
+        build_and_export_weapon(manifest, weapons_by_id["melee_crowbar"], args.skip_bake, args.skip_preview)
 
     if args.only in ("mods", "pilot", "all"):
         for att in manifest["attachments"]:

@@ -231,6 +231,18 @@ namespace ZSE.Game.Runtime
 
             UpdateAimDownSights(dt);
             UpdateWeaponAnimation(dt);
+            if (_fpArmsController != null && _fpArmsController.IsArmsVisible)
+            {
+                _fpArmsController.SolveArmsNow(_adsBlend01);
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (_fpArmsController != null && _fpArmsController.IsArmsVisible)
+            {
+                _fpArmsController.SolveArmsNow(_adsBlend01);
+            }
         }
 
         public void DisableViewmodelShadowCasting()
