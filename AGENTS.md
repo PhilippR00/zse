@@ -32,3 +32,7 @@ Spielkonzept & Art-Bible: `C:\Atlas\brain\projects\zombie-extraction-rpg\README.
 - **Hardware-Guardrail (RTX 3070 · 8 GB VRAM):** URP **Forward+** + **Adaptive Probe Volumes (APV)** als Standard; kein blindes SCGI aktivieren (erst nach VRAM-Benchmark in Stufe 2).
 - **Multiplayer (NGO Listen-Server / P2P-Host, 2–4 Freunde):** Host ist einzige Authority (*One writer per value*); Clients senden Inputs/Requests. Bei NGO 3.x bleibt `com.unity.netcode` Auto-Bootstrap dauerhaft **deaktiviert**, um Port-7979-Konflikte mit Multiplayer Play Mode (MPPM) auszuschließen.
 - **Unity-Skills & CLI:** Vor Unity-Schritten die installierten Skills (`using-unity`, `unity-cli`, `unity-pipeline`, `create-ui`, `build-multiplayer-game`, `unity-package-management`) nutzen; `Packages/manifest.json` nie blind von Hand editieren; immer `--project-path C:\Atlas\code\zse` übergeben.
+
+## 5. GitHub Alpha-Bug-Queue (Standard-Workflow)
+- **Wiederverwendbarer Master-Prompt:** Sobald Philipp auf offene GitHub-Issues / den Bugfix-Prompt verweist, strikt nach `Docs/Bugs/GITHUB_BUGFIX_PROMPT.md` arbeiten.
+- **Token-effiziente CLI:** Ausschließlich `python Tools/Bugs/github_bug_queue.py` (`triage`, `show`, `close`, `purge-artifacts`, `status --clean-temp`) nutzen — am Ende müssen alle behobenen Issues geschlossen **und** ihre Artefakte auf dem Branch `alpha-bug-reports` bereinigt sein.
