@@ -42,8 +42,18 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Firearm_Pants
+    second: {fileID: 2100000, guid: 37765e16b26c7ec41ae898a02c6035e8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_Char_Raider_Firearm_Parka
     second: {fileID: 2100000, guid: 70bc35225adfb754388b458564945075, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Firearm_Rig
+    second: {fileID: 2100000, guid: da9a1d05dec2a6c4faf2bcd803851fb8, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -52,8 +62,23 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Melee_Hood
+    second: {fileID: 2100000, guid: 4d7d7c96bef2ad943826ee122da968fe, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_Char_Raider_Melee_Hoodie
     second: {fileID: 2100000, guid: d440f2bcc29fbca4681a200aba89e8c6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Melee_Pants
+    second: {fileID: 2100000, guid: c51eaad7457eab84c95efbed361308ca, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Melee_Rig
+    second: {fileID: 2100000, guid: 3282893854f29424fa5eb1338d4f2b79, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -69,6 +94,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_Char_Raider_Skin
     second: {fileID: 2100000, guid: 948529fdf4ba0c7418f430d5d0669a68, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Raider_Visor
+    second: {fileID: 2100000, guid: 6388baaea8447fa4a99cc1b547e458d3, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -142,8 +172,18 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Eyebrow
+    second: {fileID: 2100000, guid: 395cc9949a834fb4aa5c684adccbd2f9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_Char_Zombie_Hair
     second: {fileID: 2100000, guid: 151e276afefb59744a6e53e7f8197a43, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Char_Zombie_Runner_Hair
+    second: {fileID: 2100000, guid: 2d78b164e6a0571449055876f1c1f613, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
