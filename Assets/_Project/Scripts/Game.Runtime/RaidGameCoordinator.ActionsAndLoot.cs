@@ -206,6 +206,49 @@ namespace ZSE.Game.Runtime
                 OnClientSquadSpawnApplied(curPos, _cachedNetAuth.SquadSpawnYawDegrees.Value);
             }
 
+            if (_clientOutcomeRecorded)
+            {
+                if (_playerController != null) _playerController.enabled = false;
+                if (_combatBridge != null)
+                {
+                    _combatBridge.enabled = false;
+                    _combatBridge.SetFirstPersonViewmodelsVisible(false);
+                }
+
+                EvaluateSpectatorLifecycleClient(_cachedNetAuth);
+                bool hasActiveTeammates = HasActiveCoopTeammatesForClient();
+                string waitHint = hasActiveTeammates
+                    ? (_session?.LastSummary?.Survived == true
+                        ? "EXTRAHIERT · Warte auf aktive Mitspieler … (Fortschritt gespeichert)"
+                        : "GEFALLEN · Warte auf aktive Mitspieler … (Fortschritt gespeichert)")
+                    : "Alle Mitspieler fertig · Stash & Profil aktualisiert";
+                _hubOverlay?.SetCoopSpectateAvailability(hasActiveTeammates, waitHint);
+
+                if (_clientViewingSpectatorInsteadOfSummary && !hasActiveTeammates)
+                {
+                    SwitchClientPostOutcomeToSummary();
+                }
+
+                if (_clientViewingSpectatorInsteadOfSummary)
+                {
+                    RefreshClientRaidHudFromNetwork(_cachedNetAuth);
+                }
+                else
+                {
+                    _raidHud?.SetHudVisible(false);
+                    if (_hubOverlay != null && _session != null && !_hubOverlay.IsSummaryVisible)
+                    {
+                        _hubOverlay.SetSummaryTemporarilyHiddenForSpectator(false);
+                        _hubOverlay.ApplySessionState(_session);
+                    }
+
+                    UnityEngine.Cursor.lockState = CursorLockMode.None;
+                    UnityEngine.Cursor.visible = true;
+                }
+
+                return;
+            }
+
             EvaluateSpectatorLifecycleClient(_cachedNetAuth);
 
             if (_raidCameraRig != null && !_spectatorState.IsSpectating)
@@ -1119,6 +1162,11 @@ namespace ZSE.Game.Runtime
 
         private void HandleInteractionInput()
         {
+            if (AlphaBugReportController.IsAnyModalOpenOrCapturing || AlphaBugReportController.DidConsumeEscapeThisFrame)
+            {
+                return;
+            }
+
             Keyboard kb = Keyboard.current;
             if (kb == null)
             {
@@ -2030,7 +2078,7 @@ namespace ZSE.Game.Runtime
                             if (zombie.ApplyHostDamage(snap.Damage, hit.point, pPos))
                             {
                                 killedAny = true;
-                                RecordKill();
+                                _participantSystem?.RecordKill(clientId);
                             }
 
                             continue;
@@ -2043,7 +2091,7 @@ namespace ZSE.Game.Runtime
                             if (raider.ApplyHostDamage(snap.Damage, hit.point, pPos, CombatFaction.Player, (int)clientId))
                             {
                                 killedAny = true;
-                                RecordKill();
+                                _participantSystem?.RecordKill(clientId);
                             }
                         }
                     }
@@ -2108,7 +2156,7 @@ namespace ZSE.Game.Runtime
                     if (bestZombie.ApplyHostDamage(snap.Damage, bestPoint, pPos))
                     {
                         killedAny = true;
-                        RecordKill();
+                        _participantSystem?.RecordKill(clientId);
                     }
                 }
                 else if (bestRaider != null)
@@ -2118,7 +2166,7 @@ namespace ZSE.Game.Runtime
                     if (bestRaider.ApplyHostDamage(snap.Damage, bestPoint, pPos, CombatFaction.Player, (int)clientId))
                     {
                         killedAny = true;
-                        RecordKill();
+                        _participantSystem?.RecordKill(clientId);
                     }
                 }
             }
@@ -2259,12 +2307,14 @@ namespace ZSE.Game.Runtime
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
             if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
             {
+                CoopRaidParticipantState participant = _participantSystem != null ? _participantSystem.GetParticipant(clientId) : null;
+                int participantKills = participant != null ? participant.Kills : 0;
                 _cachedNetAuth.NotifyClientRaidOutcomeClientRpc(
                     extracted,
                     isInfected,
                     (byte)deathOutcome,
                     _currentRaidElapsedSeconds,
-                    _currentRaidKills,
+                    participantKills,
                     _cachedNetAuth.RpcTarget.Single(clientId, RpcTargetUse.Temp));
             }
         }
@@ -2404,6 +2454,16 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            if (_clientOutcomeRecorded)
+            {
+                if (_clientViewingSpectatorInsteadOfSummary && kb.tabKey.wasPressedThisFrame)
+                {
+                    HandleSpectatorShowSummaryRequested();
+                }
+
+                return;
+            }
+
             if (_cachedNetAuth != null && _cachedNetAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap) &&
                 !((PlayerLifeState)snap.LifeState).CanMoveAndAct())
             {
@@ -2412,6 +2472,11 @@ namespace ZSE.Game.Runtime
                     StopLocalReviveHold();
                 }
 
+                return;
+            }
+
+            if (AlphaBugReportController.IsAnyModalOpenOrCapturing || AlphaBugReportController.DidConsumeEscapeThisFrame)
+            {
                 return;
             }
 

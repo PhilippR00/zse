@@ -755,6 +755,19 @@
     margin-bottom: 6px;
 }
 
+.spectator-summary-btn {
+    height: 30px;
+    margin-bottom: 6px;
+    background-color: rgba(217, 164, 38, 0.90);
+    border-width: 1px;
+    border-color: #F3D17A;
+    border-radius: 3px;
+    color: #161E26;
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+}
+
 .spectator-leave-btn {
     height: 30px;
     background-color: rgba(92, 146, 102, 0.88);
@@ -1200,6 +1213,19 @@
     font-size: 10px;
     letter-spacing: 0.7px;
     margin-bottom: 6px;
+}
+
+.spectator-summary-btn {
+    height: 30px;
+    margin-bottom: 6px;
+    background-color: rgba(217, 164, 38, 0.90);
+    border-width: 1px;
+    border-color: #F3D17A;
+    border-radius: 3px;
+    color: #161E26;
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
 }
 
 .spectator-leave-btn {

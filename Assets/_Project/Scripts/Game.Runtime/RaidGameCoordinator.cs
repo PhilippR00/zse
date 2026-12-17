@@ -74,6 +74,7 @@ namespace ZSE.Game.Runtime
         private RaidOutcome _hostPendingFinishDeathOutcome = RaidOutcome.Died;
         private bool _hostPendingFinishRecorded;
         private bool _clientOutcomeRecorded;
+        private bool _clientViewingSpectatorInsteadOfSummary;
         private bool _isHoldingRevive;
         private ulong _reviveTargetClientId = CoopRaidParticipantState.NoReviverClientId;
         private float _clientReviveSendCooldown;
@@ -85,9 +86,10 @@ namespace ZSE.Game.Runtime
         public AtmosphereAndFlashlightState Atmosphere => _atmosphere;
         public PlayerSurvivalState Survival => _survival;
         public RaidInventoryOverlayController InventoryOverlay => _inventoryOverlay;
+        public HubOverlayController HubOverlay => _hubOverlay;
         public OptionsModalController OptionsModal => _optionsModal;
         public bool IsOptionsModalOpen => _optionsModal != null && _optionsModal.IsOpen;
-        private bool IsAnyRaidModalOpen => (_inventoryOverlay != null && _inventoryOverlay.IsOpen) || IsOptionsModalOpen;
+        private bool IsAnyRaidModalOpen => (_inventoryOverlay != null && _inventoryOverlay.IsOpen) || IsOptionsModalOpen || AlphaBugReportController.IsAnyModalOpenOrCapturing;
         public NoiseEventBus NoiseBus => _noiseBus;
         public ThirdPersonCapsuleController PlayerController => _playerController;
         public PlayerCombatBridge CombatBridge => _combatBridge;
@@ -167,7 +169,8 @@ namespace ZSE.Game.Runtime
             ThirdPersonCapsuleController localController,
             PlayerCombatBridge combatBridge,
             RaidHudController raidHud,
-            GameObject raidCameraRig)
+            GameObject raidCameraRig,
+            HubOverlayController hubOverlay = null)
         {
             _cachedNetAuth = netAuth;
             if (localController != null) _playerController = localController;
@@ -178,6 +181,19 @@ namespace ZSE.Game.Runtime
             }
             if (raidHud != null) _raidHud = raidHud;
             if (raidCameraRig != null) _raidCameraRig = raidCameraRig;
+            if (hubOverlay != null)
+            {
+                if (_hubOverlay != null && _hubOverlay != hubOverlay)
+                {
+                    _hubOverlay.ReturnToHubRequested -= HandleReturnToHubRequested;
+                    _hubOverlay.SpectateSquadRequested -= HandleClientSpectateSquadRequested;
+                }
+                _hubOverlay = hubOverlay;
+                _hubOverlay.ReturnToHubRequested -= HandleReturnToHubRequested;
+                _hubOverlay.ReturnToHubRequested += HandleReturnToHubRequested;
+                _hubOverlay.SpectateSquadRequested -= HandleClientSpectateSquadRequested;
+                _hubOverlay.SpectateSquadRequested += HandleClientSpectateSquadRequested;
+            }
         }
 
         public void ForceClientHudSyncTick()
@@ -253,11 +269,13 @@ namespace ZSE.Game.Runtime
             if (_hubOverlay != null)
             {
                 _hubOverlay.ReturnToHubRequested += HandleReturnToHubRequested;
+                _hubOverlay.SpectateSquadRequested += HandleClientSpectateSquadRequested;
             }
 
             if (_raidHud != null)
             {
                 _raidHud.UseAntidoteRequested += HandleUseAntidoteRequested;
+                _raidHud.SpectatorShowSummaryRequested += HandleSpectatorShowSummaryRequested;
                 _raidHud.SpectatorLeaveRequested += HandleSpectatorLeaveRequested;
                 _raidHud.SpectatorHostEmergencyAbortRequested += OnSpectatorHostEmergencyAbortEvent;
             }
@@ -305,6 +323,7 @@ namespace ZSE.Game.Runtime
 
         private void Start()
         {
+            AlphaBugReportController.EnsurePersistentInstance();
             RefreshSceneCaches();
 
             ZseGameApp app = ZseGameApp.Instance;
@@ -427,11 +446,13 @@ namespace ZSE.Game.Runtime
             if (_hubOverlay != null)
             {
                 _hubOverlay.ReturnToHubRequested -= HandleReturnToHubRequested;
+                _hubOverlay.SpectateSquadRequested -= HandleClientSpectateSquadRequested;
             }
 
             if (_raidHud != null)
             {
                 _raidHud.UseAntidoteRequested -= HandleUseAntidoteRequested;
+                _raidHud.SpectatorShowSummaryRequested -= HandleSpectatorShowSummaryRequested;
                 _raidHud.SpectatorLeaveRequested -= HandleSpectatorLeaveRequested;
                 _raidHud.SpectatorHostEmergencyAbortRequested -= OnSpectatorHostEmergencyAbortEvent;
             }

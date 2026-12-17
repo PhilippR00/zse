@@ -238,16 +238,28 @@ namespace ZSE.Game.Runtime
         {
             if (suppress)
             {
-                if (_combatBridge != null && _combatBridge.ActiveWeaponPivot != null)
+                if (_combatBridge != null)
                 {
-                    _suppressedWeaponPivot = _combatBridge.ActiveWeaponPivot.gameObject;
-                    _wasWeaponPivotActive = _suppressedWeaponPivot.activeSelf;
-                    _suppressedWeaponPivot.SetActive(false);
+                    if (_combatBridge.ActiveWeaponPivot != null)
+                    {
+                        _suppressedWeaponPivot = _combatBridge.ActiveWeaponPivot.gameObject;
+                        _wasWeaponPivotActive = _suppressedWeaponPivot.activeSelf;
+                    }
+
+                    _combatBridge.SetFirstPersonViewmodelsVisible(false);
                 }
             }
             else if (_suppressedWeaponPivot != null)
             {
-                _suppressedWeaponPivot.SetActive(_wasWeaponPivotActive);
+                if (_combatBridge != null)
+                {
+                    _combatBridge.SetFirstPersonViewmodelsVisible(_wasWeaponPivotActive);
+                }
+                else
+                {
+                    _suppressedWeaponPivot.SetActive(_wasWeaponPivotActive);
+                }
+
                 _suppressedWeaponPivot = null;
             }
         }

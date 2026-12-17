@@ -50,7 +50,10 @@
 
                 <ui:VisualElement class="modal-footer">
                     <ui:Label name="summary-footer-hint" text="Stash &amp; Profil aktualisiert" class="footer-hint" />
-                    <ui:Button name="return-hub-button" text="ZURÜCK ZUM HUB" class="primary-button" />
+                    <ui:VisualElement class="footer-actions">
+                        <ui:Button name="spectate-squad-button" text="MITSPIELER ZUSCHAUEN" class="secondary-button hidden" />
+                        <ui:Button name="return-hub-button" text="ZURÜCK ZUM HUB" class="primary-button" />
+                    </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>

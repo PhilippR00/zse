@@ -95,8 +95,38 @@ namespace ZSE.Game.Runtime
 
         public bool RequestReturnToHub()
         {
-            if (!IsAuthority || _session == null)
+            if (_session == null)
             {
+                return false;
+            }
+
+            if (!IsAuthority)
+            {
+                // BUG-066: Allow extracted/dead Co-op clients to return cleanly from their Summary overlay.
+                if (!_clientOutcomeRecorded && _session.Phase != GameLoopPhase.RaidSummary)
+                {
+                    return false;
+                }
+
+                _clientViewingSpectatorInsteadOfSummary = false;
+                ExitSpectatorModeIfActive();
+                if (ZseGameApp.Instance != null)
+                {
+                    ZseGameApp.Instance.CoopSessionOrNull?.StopCoopSession();
+                }
+
+                if (_usingPersistentGameApp && ZseGameApp.Instance != null)
+                {
+                    ZseGameApp.Instance.ReturnToHubBunker();
+                    return true;
+                }
+
+                if (_session.ReturnToHub())
+                {
+                    SyncSceneState();
+                    return true;
+                }
+
                 return false;
             }
 
@@ -309,6 +339,10 @@ namespace ZSE.Game.Runtime
             }
 
             _clientOutcomeRecorded = false;
+            _clientViewingSpectatorInsteadOfSummary = false;
+            _hubOverlay?.SetSummaryTemporarilyHiddenForSpectator(false);
+            _hubOverlay?.SetCoopSpectateAvailability(false);
+            _combatBridge?.SetFirstPersonViewmodelsVisible(true);
             if (_raidCameraRig != null && !_spectatorState.IsSpectating)
             {
                 _raidCameraRig.SetActive(true);
@@ -402,27 +436,146 @@ namespace ZSE.Game.Runtime
                 _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, GetActiveRaidAmmoItemId());
             }
 
-            if (_session != null && _session.Phase == GameLoopPhase.InRaid)
+            if (_session != null)
             {
-                if (extracted)
+                if (_session.Phase == GameLoopPhase.Hub)
                 {
-                    _session.CompleteExtraction(isInfected, elapsedSeconds, kills);
+                    LoadoutSelection fallbackSel = ResolveClientRaidLoadoutSelection();
+                    if (!_session.TryStartRaid(fallbackSel))
+                    {
+                        _session.TryStartRaid(_session.Config.CreateDefaultLoadoutSelection());
+                    }
                 }
-                else
+
+                if (_session.Phase == GameLoopPhase.InRaid)
                 {
-                    _session.CompleteDeath(deathOutcome, elapsedSeconds, kills);
+                    if (extracted)
+                    {
+                        _session.CompleteExtraction(isInfected, elapsedSeconds, kills);
+                    }
+                    else
+                    {
+                        _session.CompleteDeath(deathOutcome, elapsedSeconds, kills);
+                    }
                 }
             }
+
+            if (_hubOverlay == null) _hubOverlay = FindAnyObjectByType<HubOverlayController>();
 
             if (_usingPersistentGameApp && ZseGameApp.Instance != null)
             {
                 ZseGameApp.Instance.RecordRaidCompletedAndSave();
             }
 
+            // BUG-066: Immediately present personal Raid Summary, unlock cursor, hide FP viewmodels,
+            // and offer seamless toggle into Spectator Mode while teammates remain active in the raid.
+            _clientViewingSpectatorInsteadOfSummary = false;
+            SetInventoryOverlayOpen(false);
+            SetOptionsModalOpen(false);
+            if (_playerController != null) _playerController.enabled = false;
+            if (_combatBridge != null)
+            {
+                _combatBridge.enabled = false;
+                _combatBridge.SetFirstPersonViewmodelsVisible(false);
+            }
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            EvaluateSpectatorLifecycleClient(_cachedNetAuth);
+            bool hasActiveTeammates = HasActiveCoopTeammatesForClient();
+            string waitHint = hasActiveTeammates
+                ? (extracted
+                    ? "EXTRAHIERT · Warte auf aktive Mitspieler … (Fortschritt gespeichert)"
+                    : "GEFALLEN · Warte auf aktive Mitspieler … (Fortschritt gespeichert)")
+                : "Alle Mitspieler fertig · Stash & Profil aktualisiert";
+
+            _raidHud?.SetHudVisible(false);
+            if (_hubOverlay != null && _session != null)
+            {
+                _hubOverlay.SetSummaryTemporarilyHiddenForSpectator(false);
+                _hubOverlay.SetCoopSpectateAvailability(hasActiveTeammates, waitHint);
+                _hubOverlay.ApplySessionState(_session);
+            }
+
+            UnityEngine.Cursor.lockState = CursorLockMode.None;
+            UnityEngine.Cursor.visible = true;
+
             string msg = extracted
                 ? (isInfected ? "EXTRAHIERT (INFIZIERT) · Fortschritt gespeichert!" : "EXTRAKTION ERFOLGREICH · Beute & XP gespeichert!")
                 : "GEFALLEN · Raid-Ergebnis gespeichert.";
             ShowToast(msg, 4.0f);
+        }
+
+        public void HandleClientSpectateSquadRequested()
+        {
+            if (IsAuthority || !_clientOutcomeRecorded)
+            {
+                return;
+            }
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            EvaluateSpectatorLifecycleClient(_cachedNetAuth);
+            if (!HasActiveCoopTeammatesForClient())
+            {
+                ShowToast("Keine aktiven Mitspieler mehr im Raid.", 2.2f);
+                _hubOverlay?.SetCoopSpectateAvailability(false, "Alle Mitspieler fertig · Stash & Profil aktualisiert");
+                return;
+            }
+
+            _clientViewingSpectatorInsteadOfSummary = true;
+            _hubOverlay?.SetSummaryTemporarilyHiddenForSpectator(true);
+            EvaluateSpectatorLifecycleClient(_cachedNetAuth);
+            ApplySpectatorHudState(isHost: false, system: _clientSpectatorMirror);
+            _raidHud?.SetHudVisible(true);
+            UnityEngine.Cursor.lockState = CursorLockMode.None;
+            UnityEngine.Cursor.visible = true;
+        }
+
+        public void HandleSpectatorShowSummaryRequested()
+        {
+            if (IsAuthority || !_clientOutcomeRecorded)
+            {
+                return;
+            }
+
+            SwitchClientPostOutcomeToSummary();
+        }
+
+        private void SwitchClientPostOutcomeToSummary()
+        {
+            _clientViewingSpectatorInsteadOfSummary = false;
+            _spectatorState.Reset();
+            _spectatorCamera?.ExitSpectatorMode();
+            _combatBridge?.SetFirstPersonViewmodelsVisible(false);
+            _raidHud?.SetSpectatorStatus(false, false, false, string.Empty, 0, 100, PlayerLifeState.Alive, string.Empty, WeaponAttachmentFlags.None);
+            _raidHud?.SetHudVisible(false);
+            if (_hubOverlay != null && _session != null)
+            {
+                _hubOverlay.SetSummaryTemporarilyHiddenForSpectator(false);
+                _hubOverlay.ApplySessionState(_session);
+            }
+
+            UnityEngine.Cursor.lockState = CursorLockMode.None;
+            UnityEngine.Cursor.visible = true;
+        }
+
+        private bool HasActiveCoopTeammatesForClient()
+        {
+            if (_clientSpectatorMirror == null)
+            {
+                return false;
+            }
+
+            IReadOnlyList<CoopRaidParticipantState> participants = _clientSpectatorMirror.Participants;
+            for (int i = 0; i < participants.Count; i++)
+            {
+                CoopRaidParticipantState p = participants[i];
+                if (p != null && p.ClientId != LocalClientId && !p.IsFinished)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private LoadoutSelection ResolveClientRaidLoadoutSelection()
@@ -689,6 +842,8 @@ namespace ZSE.Game.Runtime
             }
 
             bool inRaid = (GameLoopPhase)netAuth.LoopPhase.Value == GameLoopPhase.InRaid;
+            bool showHud = (inRaid && (!_clientOutcomeRecorded || _clientViewingSpectatorInsteadOfSummary)) ||
+                           (_clientOutcomeRecorded && _clientViewingSpectatorInsteadOfSummary);
             double raidRemaining = Math.Max(0.0, netAuth.RaidRemainingSeconds.Value);
             bool timerCritical = raidRemaining > 0.0 && raidRemaining <= 60.0;
             int antidotes = _session != null && _session.CurrentRaid != null
@@ -696,7 +851,7 @@ namespace ZSE.Game.Runtime
                 : 0;
 
             _raidHud.BeginBatchUpdate();
-            _raidHud.SetHudVisible(inRaid);
+            _raidHud.SetHudVisible(showHud);
             _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen);
 
             if (netAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap))
@@ -929,6 +1084,37 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            // Mirror authoritative local participant outcome even if SquadPoses lags by a frame
+            CoopRaidParticipantState localMirror = _clientSpectatorMirror.GetParticipant(LocalClientId);
+            if (localMirror == null && _clientOutcomeRecorded)
+            {
+                localMirror = _clientSpectatorMirror.RegisterParticipant(LocalClientId, "Client", maxHealth: 100f);
+            }
+            if (localMirror != null && _clientOutcomeRecorded && !localMirror.IsFinished)
+            {
+                bool survived = _session?.LastSummary?.Survived ?? true;
+                if (survived)
+                {
+                    _clientSpectatorMirror.MarkExtracted(LocalClientId, _session?.LastSummary?.Outcome == RaidOutcome.ExtractedInfected);
+                }
+                else
+                {
+                    _clientSpectatorMirror.MarkDead(LocalClientId);
+                }
+            }
+
+            // BUG-066: When client already received outcome and is viewing the Summary overlay,
+            // keep _clientSpectatorMirror updated without taking over the camera until user clicks MITSPIELER ZUSCHAUEN.
+            if (_clientOutcomeRecorded && !_clientViewingSpectatorInsteadOfSummary)
+            {
+                if (_spectatorCamera != null && _spectatorCamera.IsSpectating)
+                {
+                    _spectatorCamera.ExitSpectatorMode();
+                }
+
+                return;
+            }
+
             CoopSpectatorEvaluationResult eval = _spectatorState.EvaluateLifecycle(_clientSpectatorMirror, LocalClientId, isHost: false);
             UpdateSpectatorCameraFromState(_clientSpectatorMirror, eval.IsSpectating, eval.ObservedClientId);
         }
@@ -1012,7 +1198,8 @@ namespace ZSE.Game.Runtime
                 observedMaxHp: maxHp,
                 observedLifeState: targetLife,
                 observedWeaponDisplayName: weaponDisplay,
-                observedAttachments: mods);
+                observedAttachments: mods,
+                showSummaryButton: !isHost && _clientOutcomeRecorded);
         }
 
         private void CompletePendingHostFinishIntoSummary()

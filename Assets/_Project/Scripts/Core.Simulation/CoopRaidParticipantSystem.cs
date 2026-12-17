@@ -205,6 +205,7 @@ namespace ZSE.Core.Simulation
         public WeaponAttachmentFlags ActiveAttachments { get; internal set; }
         public int AmmoInMag { get; internal set; }
         public int AmmoReserve { get; internal set; }
+        public int Kills { get; internal set; }
 
         public PlayerSurvivalState Survival { get; }
         public InfectionState Infection { get; }
@@ -616,6 +617,15 @@ namespace ZSE.Core.Simulation
             }
 
             return null;
+        }
+
+        public void RecordKill(ulong clientId)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p != null)
+            {
+                p.Kills++;
+            }
         }
 
         public bool TryGetParticipant(ulong clientId, out CoopRaidParticipantState participant)

@@ -77,6 +77,7 @@
                     </ui:VisualElement>
                     <ui:Label name="spectator-cycle-hint" text="[Q] / [E] · KLICK: ZIEL WECHSELN" class="spectator-cycle-hint" />
 
+                    <ui:Button name="spectator-show-summary-button" text="RAID-ÜBERSICHT [TAB]" class="spectator-summary-btn hidden" />
                     <ui:Button name="spectator-client-leave-button" text="ZURÜCK ZUM BUNKER" class="spectator-leave-btn hidden" />
 
                     <ui:VisualElement name="spectator-host-panel" class="spectator-host-panel hidden">

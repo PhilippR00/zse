@@ -159,6 +159,23 @@ namespace ZSE.Game.Runtime
 
         public Transform ActiveWeaponPivot => _weaponPivot;
         public FpWeaponArmsController FpArmsController => _fpArmsController;
+
+        /// <summary>
+        /// BUG-066: Hides or restores both the active weapon pivot and the First-Person arms rig
+        /// (e.g., when a Co-op client extracts or enters Spectator mode).
+        /// </summary>
+        public void SetFirstPersonViewmodelsVisible(bool visible)
+        {
+            if (_weaponPivot != null)
+            {
+                _weaponPivot.gameObject.SetActive(visible);
+            }
+
+            if (_fpArmsController != null)
+            {
+                _fpArmsController.SetArmsVisible(visible);
+            }
+        }
         public Vector3 ActiveMuzzleWorldPosition => ResolveMuzzleWorldPosition();
         public float LastMuzzleFlashScale { get; private set; } = 1.0f;
         public bool LastFireWasSuppressed { get; private set; }

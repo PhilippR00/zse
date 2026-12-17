@@ -88,6 +88,7 @@ namespace ZSE.Game.Runtime
         private Label _spectatorModOptBadge;
         private Label _spectatorModMagBadge;
         private Label _spectatorModLgtBadge;
+        private Button _spectatorShowSummaryButton;
         private Button _spectatorClientLeaveButton;
         private VisualElement _spectatorHostPanel;
         private Label _spectatorHostWaitNote;
@@ -139,6 +140,7 @@ namespace ZSE.Game.Runtime
         private bool _isSpectating;
         private bool _spectatorIsHost;
         private bool _spectatorHostAbortArmed;
+        private bool _spectatorShowSummaryButtonVisible;
         private string _spectatorTargetNameText = string.Empty;
         private int _spectatorTargetHp = 100;
         private int _spectatorTargetMaxHp = 100;
@@ -189,6 +191,7 @@ namespace ZSE.Game.Runtime
         public string CurrentSpectatorTargetName => _spectatorTargetName != null ? _spectatorTargetName.text : string.Empty;
         public string CurrentSpectatorLifeStateText => _spectatorLifeStatePill != null ? _spectatorLifeStatePill.text : string.Empty;
         public string CurrentSpectatorWeaponText => _spectatorWeaponValue != null ? _spectatorWeaponValue.text : string.Empty;
+        public bool IsSpectatorShowSummaryButtonVisible => _spectatorShowSummaryButton != null && !_spectatorShowSummaryButton.ClassListContains("hidden");
         public bool IsSpectatorClientLeaveButtonVisible => _spectatorClientLeaveButton != null && !_spectatorClientLeaveButton.ClassListContains("hidden");
         public bool IsSpectatorHostPanelVisible => _spectatorHostPanel != null && !_spectatorHostPanel.ClassListContains("hidden");
         public bool IsSpectatorHostAbortWarningVisible => _spectatorHostAbortWarning != null && !_spectatorHostAbortWarning.ClassListContains("hidden");
@@ -207,6 +210,7 @@ namespace ZSE.Game.Runtime
         }
 
         public event Action UseAntidoteRequested;
+        public event Action SpectatorShowSummaryRequested;
         public event Action SpectatorLeaveRequested;
         public event Action SpectatorHostEmergencyAbortRequested;
 
@@ -238,6 +242,10 @@ namespace ZSE.Game.Runtime
             if (_useAntidoteButton != null)
             {
                 _useAntidoteButton.clicked -= HandleUseAntidoteClicked;
+            }
+            if (_spectatorShowSummaryButton != null)
+            {
+                _spectatorShowSummaryButton.clicked -= HandleSpectatorShowSummaryClicked;
             }
             if (_spectatorClientLeaveButton != null)
             {
@@ -348,11 +356,13 @@ namespace ZSE.Game.Runtime
             int observedMaxHp,
             PlayerLifeState observedLifeState,
             string observedWeaponDisplayName,
-            WeaponAttachmentFlags observedAttachments)
+            WeaponAttachmentFlags observedAttachments,
+            bool showSummaryButton = false)
         {
             _isSpectating = isSpectating;
             _spectatorIsHost = isHost;
             _spectatorHostAbortArmed = hostAbortArmed;
+            _spectatorShowSummaryButtonVisible = showSummaryButton;
             _spectatorTargetNameText = observedDisplayName ?? string.Empty;
             _spectatorTargetHp = Math.Max(0, observedHp);
             _spectatorTargetMaxHp = Math.Max(1, observedMaxHp);
@@ -508,6 +518,10 @@ namespace ZSE.Game.Runtime
             {
                 _useAntidoteButton.clicked -= HandleUseAntidoteClicked;
             }
+            if (_spectatorShowSummaryButton != null)
+            {
+                _spectatorShowSummaryButton.clicked -= HandleSpectatorShowSummaryClicked;
+            }
             if (_spectatorClientLeaveButton != null)
             {
                 _spectatorClientLeaveButton.clicked -= HandleSpectatorClientLeaveClicked;
@@ -599,6 +613,11 @@ namespace ZSE.Game.Runtime
             _spectatorModOptBadge = Root.Q<Label>("spectator-mod-opt-badge");
             _spectatorModMagBadge = Root.Q<Label>("spectator-mod-mag-badge");
             _spectatorModLgtBadge = Root.Q<Label>("spectator-mod-lgt-badge");
+            _spectatorShowSummaryButton = Root.Q<Button>("spectator-show-summary-button");
+            if (_spectatorShowSummaryButton != null)
+            {
+                _spectatorShowSummaryButton.clicked += HandleSpectatorShowSummaryClicked;
+            }
             _spectatorClientLeaveButton = Root.Q<Button>("spectator-client-leave-button");
             if (_spectatorClientLeaveButton != null)
             {
@@ -960,6 +979,7 @@ namespace ZSE.Game.Runtime
                 SetVisible(_spectatorModMagBadge, (_spectatorTargetAttachments & WeaponAttachmentFlags.ExtendedMagazine) != 0);
                 SetVisible(_spectatorModLgtBadge, (_spectatorTargetAttachments & WeaponAttachmentFlags.TacticalLight) != 0);
 
+                SetVisible(_spectatorShowSummaryButton, !_spectatorIsHost && _spectatorShowSummaryButtonVisible);
                 SetVisible(_spectatorClientLeaveButton, !_spectatorIsHost);
                 SetVisible(_spectatorHostPanel, _spectatorIsHost);
                 if (_spectatorIsHost)
@@ -1165,6 +1185,11 @@ namespace ZSE.Game.Runtime
             {
                 capOverlay.style.width = new Length(clamped * 100f, LengthUnit.Percent);
             }
+        }
+
+        private void HandleSpectatorShowSummaryClicked()
+        {
+            SpectatorShowSummaryRequested?.Invoke();
         }
 
         private void HandleSpectatorClientLeaveClicked()
