@@ -323,6 +323,81 @@ namespace ZSE.Core.Simulation
         }
 
         /// <summary>
+        /// BUG-065: Atomically splits a stack within Backpack or Secure Container (or across grids via Ctrl+Drag).
+        /// </summary>
+        public bool TrySplitInGrid(
+            bool inSecureContainer,
+            string instanceId,
+            out GridItemPlacement splitStack,
+            int? explicitSplitQuantity = null,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null,
+            bool? targetInSecureContainer = null)
+        {
+            splitStack = null;
+            bool destSecure = targetInSecureContainer ?? inSecureContainer;
+            if (destSecure == inSecureContainer)
+            {
+                InventoryGrid grid = inSecureContainer ? SecureGrid : BackpackGrid;
+                if (!grid.TrySplitStack(instanceId, _config, out splitStack, explicitSplitQuantity, targetX, targetY, targetRotated))
+                {
+                    return false;
+                }
+
+                SyncLegacyMirrors();
+                return true;
+            }
+
+            InventoryGrid sourceGrid = inSecureContainer ? SecureGrid : BackpackGrid;
+            InventoryGrid destGrid = destSecure ? SecureGrid : BackpackGrid;
+            GridItemPlacement source = sourceGrid.FindByInstanceId(instanceId);
+            if (source == null || source.Quantity < 2)
+            {
+                return false;
+            }
+
+            int moveQty = explicitSplitQuantity.HasValue
+                ? Math.Clamp(explicitSplitQuantity.Value, 1, source.Quantity - 1)
+                : Math.Max(1, source.Quantity / 2);
+
+            if (destSecure && !SecureContainer.CanAdd(source.ItemId, moveQty))
+            {
+                return false;
+            }
+
+            int destX;
+            int destY;
+            bool destRot;
+            if (targetX.HasValue && targetY.HasValue)
+            {
+                destRot = targetRotated ?? source.IsRotated;
+                int w = destRot ? source.BaseHeight : source.BaseWidth;
+                int h = destRot ? source.BaseWidth : source.BaseHeight;
+                if (!destGrid.CanPlaceRect(targetX.Value, targetY.Value, w, h))
+                {
+                    return false;
+                }
+
+                destX = targetX.Value;
+                destY = targetY.Value;
+            }
+            else if (!destGrid.TryFindFreePlacement(source.ItemId, _config, out destX, out destY, out destRot))
+            {
+                return false;
+            }
+
+            if (!destGrid.TryPlaceNew(source.ItemId, moveQty, destX, destY, destRot, _config, out splitStack))
+            {
+                return false;
+            }
+
+            source.Quantity -= moveQty;
+            SyncLegacyMirrors();
+            return true;
+        }
+
+        /// <summary>
         /// Atomically equips a MeleeWeapon or Firearm from the Backpack or Secure grid into the active weapon slot (BUG-045).
         /// Reconciles the previous firearm's remaining magazine+reserve ammo into the backpack, preserves compatible mods
         /// (detaching incompatible mods safely into the backpack with rollback if no room), and returns the previous weapon
@@ -1087,6 +1162,33 @@ namespace ZSE.Core.Simulation
             }
 
             return CurrentRaid.TryDropInstance(instanceId, fromSecureContainer, out dropped);
+        }
+
+        public bool TrySplitRaidItem(
+            bool inSecureContainer,
+            string instanceId,
+            out GridItemPlacement newStack,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null,
+            bool? targetInSecureContainer = null,
+            int? explicitSplitQuantity = null)
+        {
+            newStack = null;
+            if (Phase != GameLoopPhase.InRaid || CurrentRaid == null)
+            {
+                return false;
+            }
+
+            return CurrentRaid.TrySplitInGrid(
+                inSecureContainer,
+                instanceId,
+                out newStack,
+                explicitSplitQuantity,
+                targetX,
+                targetY,
+                targetRotated,
+                targetInSecureContainer);
         }
 
         public WeaponEquipSwapResult TryEquipRaidWeapon(

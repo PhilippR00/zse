@@ -430,6 +430,8 @@ namespace ZSE.Game.Runtime
                     _optionsModal.SettingsChanged += HandleRaidOptionsSettingsChanged;
                     _optionsModal.Closed -= HandleRaidOptionsClosed;
                     _optionsModal.Closed += HandleRaidOptionsClosed;
+                    _optionsModal.QuitGameRequested -= HandleRaidOptionsQuitGameRequested;
+                    _optionsModal.QuitGameRequested += HandleRaidOptionsQuitGameRequested;
                 }
             }
 
@@ -540,6 +542,18 @@ namespace ZSE.Game.Runtime
             bool anyModalOpen = IsAnyRaidModalOpen;
             _playerController?.SetInventoryOverlayOpen(anyModalOpen);
             _raidHud?.SetCrosshairSuppressed(_spectatorState.IsSpectating || anyModalOpen);
+        }
+
+        private void HandleRaidOptionsQuitGameRequested()
+        {
+            if (ZseGameApp.Instance != null)
+            {
+                ZseGameApp.Instance.RequestQuitApplication();
+            }
+            else
+            {
+                Application.Quit();
+            }
         }
 
         public ItemUseResult RequestUseRaidItem(

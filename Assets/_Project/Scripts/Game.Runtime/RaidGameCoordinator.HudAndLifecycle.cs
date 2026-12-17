@@ -259,7 +259,34 @@ namespace ZSE.Game.Runtime
         private void HandleInventoryRotateItemRequested(bool inSecure, string instanceId) => RequestRotateRaidItem(inSecure, instanceId);
         private void HandleInventoryMoveItemRequested(bool inSecure, string instanceId, int x, int y, bool rot) => RequestMoveRaidItem(inSecure, instanceId, x, y, rot);
         private void HandleInventoryTransferItemRequested(string instanceId, bool fromSecure, int? x, int? y, bool? rot) => RequestTransferRaidItem(instanceId, fromSecure, x, y, rot);
+        private void HandleInventorySplitItemRequested(bool inSecure, string instanceId, int? x, int? y, bool? rot, bool? targetInSecure) => RequestSplitRaidItem(inSecure, instanceId, x, y, rot, targetInSecure);
         private void HandleInventoryDropItemRequested(string instanceId, bool fromSecure) => RequestDropRaidItem(instanceId, fromSecure);
+
+        public bool RequestSplitRaidItem(
+            bool inSecureContainer,
+            string instanceId,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null,
+            bool? targetInSecureContainer = null)
+        {
+            if (_session == null || _session.CurrentRaid == null || string.IsNullOrWhiteSpace(instanceId))
+            {
+                return false;
+            }
+
+            if (!_session.TrySplitRaidItem(inSecureContainer, instanceId, out GridItemPlacement newStack, targetX, targetY, targetRotated, targetInSecureContainer))
+            {
+                _inventoryOverlay?.SetFeedback("Kein freier Platz zum Teilen!");
+                return false;
+            }
+
+            _proceduralAudio?.PlayLootPickup();
+            string itemName = _session.Config.GetDisplayName(newStack.ItemId);
+            _inventoryOverlay?.SetFeedback(string.Format(CultureInfo.InvariantCulture, "Geteilt: {0} (x{1})", itemName, newStack.Quantity));
+            RefreshInventoryOverlay();
+            return true;
+        }
 
         private void HandleAttackResolved(AttackAttemptResult result, bool hitTarget, bool killedTarget)
         {

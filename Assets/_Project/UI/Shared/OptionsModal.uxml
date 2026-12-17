@@ -16,7 +16,8 @@
 
             <ui:VisualElement class="raid-pause-actions">
                 <ui:Button name="raid-pause-resume-button" text="WEITERSPIELEN [ESC]" class="opt-primary-btn raid-pause-btn" />
-                <ui:Button name="raid-pause-options-button" text="OPTIONEN" class="opt-secondary-btn raid-pause-btn raid-pause-btn-last" />
+                <ui:Button name="raid-pause-options-button" text="OPTIONEN" class="opt-secondary-btn raid-pause-btn" />
+                <ui:Button name="raid-pause-quit-button" text="SPIEL BEENDEN" class="opt-danger-btn raid-pause-btn raid-pause-btn-last" />
             </ui:VisualElement>
         </ui:VisualElement>
 
@@ -140,6 +141,7 @@
             <ui:VisualElement class="options-footer">
                 <ui:Label name="options-save-status-label" text="Einstellungen werden sofort übernommen und lokal gespeichert." class="options-footer-status" />
                 <ui:VisualElement class="options-footer-actions">
+                    <ui:Button name="options-btn-quit" text="SPIEL BEENDEN" class="opt-danger-btn options-footer-btn" />
                     <ui:Button name="options-btn-back-pause" text="ZURÜCK" class="opt-secondary-btn options-footer-btn hidden" />
                     <ui:Button name="options-btn-done" text="FERTIG" class="opt-primary-btn options-footer-btn options-footer-btn-last" />
                 </ui:VisualElement>

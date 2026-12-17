@@ -89,6 +89,7 @@ namespace ZSE.Game.Runtime
         private Label _profileFeedbackLabel;
         private Button _enterHubButton;
         private Button _menuOptionsButton;
+        private Button _menuQuitButton;
         private Label _menuActiveProfileHint;
 
         // Top bar & footer
@@ -432,6 +433,7 @@ namespace ZSE.Game.Runtime
         public event Action EnterHubRequested;
         public event Action ReturnToMainMenuRequested;
         public event Action OptionsRequested;
+        public event Action QuitGameRequested;
         public event Action<HubBunkerTab> TabChanged;
         public event Action<string> SectorSelected;
         public event Action<string, LoadoutSelection> StartRaidRequested;
@@ -1072,6 +1074,7 @@ namespace ZSE.Game.Runtime
             _profileFeedbackLabel = Root.Q<Label>("profile-feedback-label");
             _enterHubButton = Root.Q<Button>("enter-hub-button");
             _menuOptionsButton = Root.Q<Button>("menu-options-button");
+            _menuQuitButton = Root.Q<Button>("menu-quit-button");
             _menuActiveProfileHint = Root.Q<Label>("menu-active-profile-hint");
 
             _hubEmblem = Root.Q("hub-emblem");
@@ -1358,6 +1361,7 @@ namespace ZSE.Game.Runtime
             if (_profileCreateButton != null) _profileCreateButton.clicked += HandleCreateProfile;
             if (_enterHubButton != null) _enterHubButton.clicked += HandleEnterHub;
             if (_menuOptionsButton != null) _menuOptionsButton.clicked += HandleOpenOptions;
+            if (_menuQuitButton != null) _menuQuitButton.clicked += HandleQuitGame;
             if (_returnMainMenuButton != null) _returnMainMenuButton.clicked += HandleReturnToMainMenu;
             if (_hubOptionsButton != null) _hubOptionsButton.clicked += HandleOpenOptions;
             if (_hubInfectionPill != null) _hubInfectionPill.clicked += HandleJumpToMedbay;
@@ -1457,6 +1461,7 @@ namespace ZSE.Game.Runtime
             if (_profileCreateButton != null) _profileCreateButton.clicked -= HandleCreateProfile;
             if (_enterHubButton != null) _enterHubButton.clicked -= HandleEnterHub;
             if (_menuOptionsButton != null) _menuOptionsButton.clicked -= HandleOpenOptions;
+            if (_menuQuitButton != null) _menuQuitButton.clicked -= HandleQuitGame;
             if (_returnMainMenuButton != null) _returnMainMenuButton.clicked -= HandleReturnToMainMenu;
             if (_hubOptionsButton != null) _hubOptionsButton.clicked -= HandleOpenOptions;
             if (_hubInfectionPill != null) _hubInfectionPill.clicked -= HandleJumpToMedbay;
@@ -1686,6 +1691,12 @@ namespace ZSE.Game.Runtime
         {
             EmitClickFeedback();
             OptionsRequested?.Invoke();
+        }
+
+        private void HandleQuitGame()
+        {
+            EmitClickFeedback();
+            QuitGameRequested?.Invoke();
         }
 
         private void HandleJumpToMedbay()

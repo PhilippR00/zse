@@ -44,6 +44,7 @@
                 <ui:VisualElement class="menu-footer">
                     <ui:Button name="enter-hub-button" text="BUNKER BETRETEN" class="primary-button enter-hub-btn" />
                     <ui:Button name="menu-options-button" text="OPTIONEN" class="secondary-button menu-options-btn" />
+                    <ui:Button name="menu-quit-button" text="SPIEL BEENDEN" class="secondary-button menu-quit-btn" />
                     <ui:VisualElement class="menu-status-row">
                         <ui:Label name="menu-active-profile-hint" text="AKTIV: —" class="menu-status-left" />
                         <ui:Label text="SOLO &amp; P2P CO-OP BEREIT" class="menu-status-right" />

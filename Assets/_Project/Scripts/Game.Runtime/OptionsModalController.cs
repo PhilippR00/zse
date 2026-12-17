@@ -30,6 +30,7 @@ namespace ZSE.Game.Runtime
         private VisualElement _raidPauseCard;
         private Button _raidPauseResumeBtn;
         private Button _raidPauseOptionsBtn;
+        private Button _raidPauseQuitBtn;
 
         private VisualElement _optionsCard;
         private Button _btnClose;
@@ -58,12 +59,14 @@ namespace ZSE.Game.Runtime
         private Label _controlsStatusLabel;
 
         private Label _saveStatusLabel;
+        private Button _btnQuit;
         private Button _btnBackPause;
         private Button _btnDone;
 
         private bool _isOpen;
         private bool _showRaidPauseCard;
         private bool _openedFromRaid;
+        private bool _raidQuitArmed;
         private OptionsCategory _activeCategory = OptionsCategory.Graphics;
         private GameSettingsState _currentSettings = GameSettingsState.CreateDefault();
         private string _statusMessage = "Einstellungen werden sofort übernommen und lokal gespeichert.";
@@ -79,6 +82,7 @@ namespace ZSE.Game.Runtime
         public event Action<GameSettingsState, string> SettingsChanged;
         public event Action Closed;
         public event Action ResumeRaidRequested;
+        public event Action QuitGameRequested;
         public event Action UiClickFeedbackRequested;
 
         private void Awake()
@@ -116,6 +120,7 @@ namespace ZSE.Game.Runtime
             _currentSettings = settings != null ? settings.Clone() : GameSettingsState.CreateDefault();
             _openedFromRaid = openedFromRaid;
             _showRaidPauseCard = false;
+            _raidQuitArmed = false;
             _isOpen = true;
             _activeCategory = OptionsCategory.Graphics;
             _statusMessage = "Einstellungen werden sofort übernommen und lokal gespeichert.";
@@ -127,6 +132,7 @@ namespace ZSE.Game.Runtime
             _currentSettings = settings != null ? settings.Clone() : GameSettingsState.CreateDefault();
             _openedFromRaid = true;
             _showRaidPauseCard = true;
+            _raidQuitArmed = false;
             _isOpen = true;
             _activeCategory = OptionsCategory.Graphics;
             Render();
@@ -138,6 +144,7 @@ namespace ZSE.Game.Runtime
             bool wasOpen = _isOpen;
             _isOpen = false;
             _showRaidPauseCard = false;
+            _raidQuitArmed = false;
             _openedFromRaid = false;
             Render();
 
@@ -236,6 +243,7 @@ namespace ZSE.Game.Runtime
             _raidPauseCard = Root.Q("options-raid-pause-card");
             _raidPauseResumeBtn = Root.Q<Button>("raid-pause-resume-button");
             _raidPauseOptionsBtn = Root.Q<Button>("raid-pause-options-button");
+            _raidPauseQuitBtn = Root.Q<Button>("raid-pause-quit-button");
 
             _optionsCard = Root.Q("options-modal-card");
             _btnClose = Root.Q<Button>("options-btn-close");
@@ -264,6 +272,7 @@ namespace ZSE.Game.Runtime
             _controlsStatusLabel = Root.Q<Label>("options-controls-status-label");
 
             _saveStatusLabel = Root.Q<Label>("options-save-status-label");
+            _btnQuit = Root.Q<Button>("options-btn-quit");
             _btnBackPause = Root.Q<Button>("options-btn-back-pause");
             _btnDone = Root.Q<Button>("options-btn-done");
         }
@@ -272,7 +281,9 @@ namespace ZSE.Game.Runtime
         {
             if (_raidPauseResumeBtn != null) _raidPauseResumeBtn.clicked += HandleResumeRaid;
             if (_raidPauseOptionsBtn != null) _raidPauseOptionsBtn.clicked += HandleOpenOptionsFromPause;
+            if (_raidPauseQuitBtn != null) _raidPauseQuitBtn.clicked += HandleQuitGameClicked;
             if (_btnClose != null) _btnClose.clicked += HandleClose;
+            if (_btnQuit != null) _btnQuit.clicked += HandleQuitGameClicked;
             if (_btnDone != null) _btnDone.clicked += HandleClose;
             if (_btnBackPause != null) _btnBackPause.clicked += HandleBackToPauseMenu;
             if (_tabGraphicsBtn != null) _tabGraphicsBtn.clicked += HandleSelectGraphicsTab;
@@ -298,7 +309,9 @@ namespace ZSE.Game.Runtime
         {
             if (_raidPauseResumeBtn != null) _raidPauseResumeBtn.clicked -= HandleResumeRaid;
             if (_raidPauseOptionsBtn != null) _raidPauseOptionsBtn.clicked -= HandleOpenOptionsFromPause;
+            if (_raidPauseQuitBtn != null) _raidPauseQuitBtn.clicked -= HandleQuitGameClicked;
             if (_btnClose != null) _btnClose.clicked -= HandleClose;
+            if (_btnQuit != null) _btnQuit.clicked -= HandleQuitGameClicked;
             if (_btnDone != null) _btnDone.clicked -= HandleClose;
             if (_btnBackPause != null) _btnBackPause.clicked -= HandleBackToPauseMenu;
             if (_tabGraphicsBtn != null) _tabGraphicsBtn.clicked -= HandleSelectGraphicsTab;
@@ -347,6 +360,21 @@ namespace ZSE.Game.Runtime
         {
             UiClickFeedbackRequested?.Invoke();
             Close(notify: true);
+        }
+
+        private void HandleQuitGameClicked()
+        {
+            UiClickFeedbackRequested?.Invoke();
+            if (_openedFromRaid && !_raidQuitArmed)
+            {
+                // BUG-067: 2-click safety guard inside active raids so players don't lose loot by misclick
+                _raidQuitArmed = true;
+                Render();
+                return;
+            }
+
+            _raidQuitArmed = false;
+            QuitGameRequested?.Invoke();
         }
 
         private void HandleSelectGraphicsTab()
@@ -521,6 +549,18 @@ namespace ZSE.Game.Runtime
 
             SetVisible(_raidPauseCard, _showRaidPauseCard);
             SetVisible(_optionsCard, !_showRaidPauseCard);
+
+            if (_raidPauseQuitBtn != null)
+            {
+                _raidPauseQuitBtn.text = _raidQuitArmed ? "WIRKLICH BEENDEN?" : "SPIEL BEENDEN";
+                _raidPauseQuitBtn.EnableInClassList("opt-danger-btn-armed", _raidQuitArmed);
+            }
+
+            if (_btnQuit != null)
+            {
+                _btnQuit.text = (_openedFromRaid && _raidQuitArmed) ? "WIRKLICH BEENDEN?" : "SPIEL BEENDEN";
+                _btnQuit.EnableInClassList("opt-danger-btn-armed", _openedFromRaid && _raidQuitArmed);
+            }
 
             if (_showRaidPauseCard)
             {

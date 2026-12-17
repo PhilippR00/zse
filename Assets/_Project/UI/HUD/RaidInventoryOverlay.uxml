@@ -155,6 +155,7 @@
                             <ui:Button name="inv-btn-rotate" text="DREHEN [R]" class="inv-action-btn inv-action-half" />
                             <ui:Button name="inv-btn-transfer" text="→ SECURE" class="inv-action-btn inv-action-half inv-action-half-last" />
                         </ui:VisualElement>
+                        <ui:Button name="inv-btn-split" text="HALBIEREN" class="inv-action-btn" />
                         <ui:Button name="inv-btn-drop" text="ABLEGEN / DROPPEN" class="inv-action-btn inv-action-danger" />
                     </ui:VisualElement>
                 </ui:VisualElement>

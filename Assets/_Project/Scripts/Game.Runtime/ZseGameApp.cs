@@ -942,6 +942,32 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        /// <summary>
+        /// Injectable test hook so PlayMode tests can verify quit behavior without terminating the Unity Editor.
+        /// </summary>
+        public Action QuitActionOverride { get; set; }
+
+        /// <summary>
+        /// BUG-067: Centralized graceful application shutdown — flushes profile &amp; game settings,
+        /// cleanly stops any active Co-op session, and terminates the application.
+        /// </summary>
+        public void RequestQuitApplication()
+        {
+            InitializeIfNeeded();
+            SyncActiveProfileFromSessionAndSave("SPIELSTAND VOR BEENDEN GESPEICHERT");
+            _settingsStore?.Save(GameSettings);
+            _coopSession?.StopCoopSession();
+            Time.timeScale = 1f;
+
+            if (QuitActionOverride != null)
+            {
+                QuitActionOverride.Invoke();
+                return;
+            }
+
+            Application.Quit();
+        }
+
         public void ConsumeStartInHubFlag()
         {
             StartInHubOnNextLoad = false;

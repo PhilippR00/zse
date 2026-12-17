@@ -624,6 +624,20 @@ MAIN MENU / PROFILE SELECTOR (Floating Left over 3D Bunker Diorama) ============
     flex-shrink: 0;
 }
 
+.menu-quit-btn {
+    height: 36px;
+    margin-top: 8px;
+    flex-shrink: 0;
+    background-color: rgba(128, 38, 32, 0.78);
+    border-color: rgba(230, 108, 96, 0.65);
+    color: #FFE4E0;
+}
+
+.menu-quit-btn:hover {
+    background-color: rgba(168, 48, 40, 0.94);
+    border-color: #FFA59B;
+}
+
 .menu-status-row {
     flex-direction: row;
     justify-content: space-between;

@@ -86,6 +86,7 @@ namespace ZSE.Game.Runtime
         private Button _btnUse;
         private Button _btnRotate;
         private Button _btnTransfer;
+        private Button _btnSplit;
         private Button _btnDrop;
 
         private bool _isOpen;
@@ -149,6 +150,7 @@ namespace ZSE.Game.Runtime
         public event Action<bool, string> RotateItemRequested;
         public event Action<bool, string, int, int, bool> MoveItemRequested;
         public event Action<string, bool, int?, int?, bool?> TransferItemRequested;
+        public event Action<bool, string, int?, int?, bool?, bool?> SplitItemRequested;
         public event Action<string, bool> DropItemRequested;
 
         private void Awake()
@@ -362,6 +364,7 @@ namespace ZSE.Game.Runtime
             _btnUse = Root.Q<Button>("inv-btn-use");
             _btnRotate = Root.Q<Button>("inv-btn-rotate");
             _btnTransfer = Root.Q<Button>("inv-btn-transfer");
+            _btnSplit = Root.Q<Button>("inv-btn-split");
             _btnDrop = Root.Q<Button>("inv-btn-drop");
 
             BindButtons();
@@ -374,6 +377,7 @@ namespace ZSE.Game.Runtime
             if (_btnUse != null) _btnUse.clicked += HandleUseClicked;
             if (_btnRotate != null) _btnRotate.clicked += HandleRotateClicked;
             if (_btnTransfer != null) _btnTransfer.clicked += HandleTransferClicked;
+            if (_btnSplit != null) _btnSplit.clicked += HandleSplitClicked;
             if (_btnDrop != null) _btnDrop.clicked += HandleDropClicked;
 
             if (_backdrop != null)
@@ -392,6 +396,7 @@ namespace ZSE.Game.Runtime
             if (_btnUse != null) _btnUse.clicked -= HandleUseClicked;
             if (_btnRotate != null) _btnRotate.clicked -= HandleRotateClicked;
             if (_btnTransfer != null) _btnTransfer.clicked -= HandleTransferClicked;
+            if (_btnSplit != null) _btnSplit.clicked -= HandleSplitClicked;
             if (_btnDrop != null) _btnDrop.clicked -= HandleDropClicked;
 
             if (_backdrop != null)
@@ -437,6 +442,14 @@ namespace ZSE.Game.Runtime
             if (!string.IsNullOrEmpty(_selectedInstanceId))
             {
                 TransferItemRequested?.Invoke(_selectedInstanceId, _selectedInSecure, null, null, null);
+            }
+        }
+
+        private void HandleSplitClicked()
+        {
+            if (!string.IsNullOrEmpty(_selectedInstanceId))
+            {
+                SplitItemRequested?.Invoke(_selectedInSecure, _selectedInstanceId, null, null, null, null);
             }
         }
 
@@ -881,6 +894,7 @@ namespace ZSE.Game.Runtime
                 if (_btnUse != null) { _btnUse.SetEnabled(false); _btnUse.text = "BENUTZEN"; _btnUse.RemoveFromClassList("inv-action-equip"); }
                 if (_btnRotate != null) _btnRotate.SetEnabled(false);
                 if (_btnTransfer != null) { _btnTransfer.SetEnabled(false); _btnTransfer.text = "→ SECURE"; }
+                if (_btnSplit != null) { _btnSplit.SetEnabled(false); _btnSplit.text = "HALBIEREN"; }
                 if (_btnDrop != null) _btnDrop.SetEnabled(false);
                 return;
             }
@@ -971,6 +985,27 @@ namespace ZSE.Game.Runtime
             {
                 _btnTransfer.SetEnabled(true);
                 _btnTransfer.text = _selectedInSecure ? "→ RUCKSACK" : "→ SECURE";
+            }
+
+            if (_btnSplit != null)
+            {
+                bool canSplit = sel.Quantity >= 2;
+                _btnSplit.SetEnabled(canSplit);
+                if (canSplit)
+                {
+                    int splitQty = Math.Max(1, sel.Quantity / 2);
+                    int remainQty = sel.Quantity - splitQty;
+                    _btnSplit.text = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "HALBIEREN ({0} → {1} + {2})",
+                        sel.Quantity,
+                        remainQty,
+                        splitQty);
+                }
+                else
+                {
+                    _btnSplit.text = "HALBIEREN";
+                }
             }
 
             if (_btnDrop != null)
@@ -1098,7 +1133,8 @@ namespace ZSE.Game.Runtime
 
             _dragLastPanelPos = evt.position;
             UpdateDragGhostAndDropPreview(evt.position);
-            CommitActiveDragDrop();
+            bool splitHalf = (evt.ctrlKey || evt.shiftKey) && _dragQuantity >= 2;
+            CommitActiveDragDrop(splitHalf);
         }
 
         private void OnBackdropPointerCancel(PointerCancelEvent evt)
@@ -1374,7 +1410,7 @@ namespace ZSE.Game.Runtime
             SetVisible(preview, true);
         }
 
-        private void CommitActiveDragDrop()
+        private void CommitActiveDragDrop(bool splitHalfRequested = false)
         {
             DragTargetKind target = _dragHoverTarget;
             bool valid = _dragHoverValid;
@@ -1383,6 +1419,7 @@ namespace ZSE.Game.Runtime
             int tx = _dragHoverTargetX;
             int ty = _dragHoverTargetY;
             bool rot = _dragRotated;
+            int qty = _dragQuantity;
 
             CancelActiveDrag();
 
@@ -1400,7 +1437,11 @@ namespace ZSE.Game.Runtime
             if (target == DragTargetKind.BackpackGrid || target == DragTargetKind.SecureGrid)
             {
                 bool destSecure = target == DragTargetKind.SecureGrid;
-                if (destSecure == srcSecure)
+                if (splitHalfRequested && qty >= 2)
+                {
+                    SplitItemRequested?.Invoke(srcSecure, instId, tx, ty, rot, destSecure);
+                }
+                else if (destSecure == srcSecure)
                 {
                     MoveItemRequested?.Invoke(destSecure, instId, tx, ty, rot);
                 }

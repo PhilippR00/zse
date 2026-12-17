@@ -419,6 +419,31 @@ MAIN OPTIONS MODAL CARD
     padding: 0;
 }
 
+.opt-danger-btn {
+    height: 36px;
+    padding-left: 16px;
+    padding-right: 16px;
+    background-color: rgba(140, 42, 34, 0.88);
+    border-width: 1px;
+    border-color: rgba(235, 114, 102, 0.72);
+    border-radius: 3px;
+    color: #FFEAE7;
+    font-size: 12px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+}
+
+.opt-danger-btn:hover {
+    background-color: rgba(178, 52, 42, 0.96);
+    border-color: #FFABA2;
+}
+
+.opt-danger-btn-armed {
+    background-color: rgba(204, 46, 36, 0.98);
+    border-color: #FFD0CA;
+    color: #FFFFFF;
+}
+
 .options-slider .unity-base-slider__input {
     min-height: 22px;
 }

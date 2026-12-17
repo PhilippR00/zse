@@ -295,6 +295,7 @@ namespace ZSE.Game.Runtime
                 _inventoryOverlay.RotateItemRequested += HandleInventoryRotateItemRequested;
                 _inventoryOverlay.MoveItemRequested += HandleInventoryMoveItemRequested;
                 _inventoryOverlay.TransferItemRequested += HandleInventoryTransferItemRequested;
+                _inventoryOverlay.SplitItemRequested += HandleInventorySplitItemRequested;
                 _inventoryOverlay.DropItemRequested += HandleInventoryDropItemRequested;
             }
 
@@ -302,6 +303,7 @@ namespace ZSE.Game.Runtime
             {
                 _optionsModal.DisplayModeSelected += HandleRaidOptionsDisplayModeSelected;
                 _optionsModal.SettingsChanged += HandleRaidOptionsSettingsChanged;
+                _optionsModal.QuitGameRequested += HandleRaidOptionsQuitGameRequested;
                 _optionsModal.Closed += HandleRaidOptionsClosed;
             }
 
@@ -471,6 +473,7 @@ namespace ZSE.Game.Runtime
                 _inventoryOverlay.RotateItemRequested -= HandleInventoryRotateItemRequested;
                 _inventoryOverlay.MoveItemRequested -= HandleInventoryMoveItemRequested;
                 _inventoryOverlay.TransferItemRequested -= HandleInventoryTransferItemRequested;
+                _inventoryOverlay.SplitItemRequested -= HandleInventorySplitItemRequested;
                 _inventoryOverlay.DropItemRequested -= HandleInventoryDropItemRequested;
             }
 
@@ -478,6 +481,7 @@ namespace ZSE.Game.Runtime
             {
                 _optionsModal.DisplayModeSelected -= HandleRaidOptionsDisplayModeSelected;
                 _optionsModal.SettingsChanged -= HandleRaidOptionsSettingsChanged;
+                _optionsModal.QuitGameRequested -= HandleRaidOptionsQuitGameRequested;
                 _optionsModal.Closed -= HandleRaidOptionsClosed;
             }
 

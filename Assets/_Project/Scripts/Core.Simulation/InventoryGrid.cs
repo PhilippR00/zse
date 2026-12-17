@@ -565,6 +565,70 @@ namespace ZSE.Core.Simulation
             return false;
         }
 
+        /// <summary>
+        /// BUG-065: Atomically splits a stack (Quantity >= 2) into two placements in this grid.
+        /// Default split quantity is half (source.Quantity / 2, e.g. 10 -> 5+5, 7 -> 4+3, 2 -> 1+1).
+        /// Guarantees zero item loss when no free slot is available.
+        /// </summary>
+        public bool TrySplitStack(
+            string instanceId,
+            ItemsAndLoadoutsConfig config,
+            out GridItemPlacement splitStack,
+            int? explicitSplitQuantity = null,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null)
+        {
+            splitStack = null;
+            GridItemPlacement source = FindByInstanceId(instanceId);
+            if (source == null || source.Quantity < 2)
+            {
+                return false;
+            }
+
+            int moveQty = explicitSplitQuantity.HasValue
+                ? Math.Clamp(explicitSplitQuantity.Value, 1, source.Quantity - 1)
+                : Math.Max(1, source.Quantity / 2);
+
+            int destX;
+            int destY;
+            bool destRot;
+
+            if (targetX.HasValue && targetY.HasValue)
+            {
+                destRot = targetRotated ?? source.IsRotated;
+                int w = destRot ? source.BaseHeight : source.BaseWidth;
+                int h = destRot ? source.BaseWidth : source.BaseHeight;
+                if (!CanPlaceRect(targetX.Value, targetY.Value, w, h, ignoreInstanceId: null))
+                {
+                    return false;
+                }
+
+                destX = targetX.Value;
+                destY = targetY.Value;
+            }
+            else
+            {
+                if (!TryFindFreePlacementForRect(source.BaseWidth, source.BaseHeight, out destX, out destY, out destRot, ignoreInstanceId: null))
+                {
+                    return false;
+                }
+            }
+
+            source.Quantity -= moveQty;
+            splitStack = new GridItemPlacement(
+                AllocateInstanceId(),
+                source.ItemId,
+                moveQty,
+                destX,
+                destY,
+                source.BaseWidth,
+                source.BaseHeight,
+                destRot);
+            _placements.Add(splitStack);
+            return true;
+        }
+
         public bool TryRemoveInstance(string instanceId, int quantity, out GridItemPlacement removedSnapshot)
         {
             removedSnapshot = null;

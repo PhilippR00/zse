@@ -205,6 +205,7 @@ namespace ZSE.Game.Runtime
             {
                 _optionsModal.DisplayModeSelected += HandleOptionsDisplayModeSelected;
                 _optionsModal.SettingsChanged += HandleOptionsSettingsChanged;
+                _optionsModal.QuitGameRequested += HandleQuitGameRequested;
             }
 
             if (_uiController != null)
@@ -215,6 +216,7 @@ namespace ZSE.Game.Runtime
                 _uiController.EnterHubRequested += HandleEnterHubRequested;
                 _uiController.ReturnToMainMenuRequested += HandleReturnToMainMenuRequested;
                 _uiController.OptionsRequested += HandleOptionsRequested;
+                _uiController.QuitGameRequested += HandleQuitGameRequested;
                 _uiController.TabChanged += HandleTabChanged;
                 _uiController.SectorSelected += HandleSectorSelected;
                 _uiController.LoadoutChanged += HandleLoadoutChanged;
@@ -335,6 +337,7 @@ namespace ZSE.Game.Runtime
             {
                 _optionsModal.DisplayModeSelected -= HandleOptionsDisplayModeSelected;
                 _optionsModal.SettingsChanged -= HandleOptionsSettingsChanged;
+                _optionsModal.QuitGameRequested -= HandleQuitGameRequested;
             }
 
             if (_uiController != null)
@@ -345,6 +348,7 @@ namespace ZSE.Game.Runtime
                 _uiController.EnterHubRequested -= HandleEnterHubRequested;
                 _uiController.ReturnToMainMenuRequested -= HandleReturnToMainMenuRequested;
                 _uiController.OptionsRequested -= HandleOptionsRequested;
+                _uiController.QuitGameRequested -= HandleQuitGameRequested;
                 _uiController.TabChanged -= HandleTabChanged;
                 _uiController.SectorSelected -= HandleSectorSelected;
                 _uiController.LoadoutChanged -= HandleLoadoutChanged;
@@ -618,6 +622,8 @@ namespace ZSE.Game.Runtime
                     _optionsModal.DisplayModeSelected += HandleOptionsDisplayModeSelected;
                     _optionsModal.SettingsChanged -= HandleOptionsSettingsChanged;
                     _optionsModal.SettingsChanged += HandleOptionsSettingsChanged;
+                    _optionsModal.QuitGameRequested -= HandleQuitGameRequested;
+                    _optionsModal.QuitGameRequested += HandleQuitGameRequested;
                 }
             }
 
@@ -629,6 +635,19 @@ namespace ZSE.Game.Runtime
             _app = EnsureGameApp();
             _app.InitializeIfNeeded();
             _optionsModal.OpenOptions(_app.GameSettings, openedFromRaid: false);
+        }
+
+        private void HandleQuitGameRequested()
+        {
+            _app = EnsureGameApp();
+            if (_app != null)
+            {
+                _app.RequestQuitApplication();
+            }
+            else
+            {
+                Application.Quit();
+            }
         }
 
         private void HandleOptionsDisplayModeSelected(GameDisplayMode mode)
