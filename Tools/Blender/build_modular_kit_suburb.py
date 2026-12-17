@@ -398,18 +398,13 @@ def build_interior_and_stairs(mod_dir):
         # Dark nosing strip on step edge
         objs.append(make_box(f"Nose_{i}", (0.04, CS - 0.08, 0.025), (-(i * step_d + 0.02), 0, top_z - 0.01), mat="Mat_MetalDark"))
 
-    # Sloped steel/concrete side stringers + handrail on interior (+Y -> Unity +Z) side
+    # Sloped steel/concrete side stringers (Issue #7: removed interior HandrailN/Post_0..4 which mapped to Unity -Z
+    # and clipped inside the exterior stairwell wall; upper-floor safety railing is provided by Mod_Railing_2m.)
     slope_len = math.hypot(run_len, FH)
     slope_ang = math.atan2(FH, run_len)  # positive angle: climbing as X decreases -> rotate around Y by +slope_ang!
     # Check: vector (-1, 0, 0) rotated around Y by +ang -> (-cos(ang), 0, +sin(ang))! YES, climbs +Z as X goes negative!
     objs.append(make_box("StringerN", (slope_len, 0.10, 0.34), (-run_len * 0.5, CS * 0.5 - 0.08, FH * 0.5 - 0.10), (0, slope_ang, 0), mat="Mat_Concrete"))
     objs.append(make_box("StringerS", (slope_len, 0.10, 0.34), (-run_len * 0.5, -CS * 0.5 + 0.08, FH * 0.5 - 0.10), (0, slope_ang, 0), mat="Mat_Concrete"))
-    objs.append(make_box("HandrailN", (slope_len, 0.055, 0.055), (-run_len * 0.5, CS * 0.5 - 0.12, FH * 0.5 + 0.96), (0, slope_ang, 0), mat="Mat_MetalDark"))
-    for p in range(5):
-        frac = p / 4.0
-        px = -frac * run_len
-        pz = frac * FH
-        objs.append(make_box(f"Post_{p}", (0.05, 0.05, 0.98), (px, CS * 0.5 - 0.12, pz + 0.49), mat="Mat_MetalDark"))
     export_fbx(objs, os.path.join(mod_dir, "Mod_Stair_Flight_6m.fbx"), "Mod_Stair_Flight_6m")
 
     # Stairwell Safety Railing 2m (1.05m tall, centered along X)

@@ -275,6 +275,9 @@ public static class WorldCompilerEditor
         // 10. Bake NavMeshSurface across entire 600x600m terrain + all 10 walkable multi-story interiors!
         BakeLargeMapNavMesh(envRoot, worldSize);
 
+        // 10b. Bake URP Rendering Layers onto all compiled lights & PlayerFlashlight (Issues #2, #3, #4, #5)
+        ZseRenderingLayers.ConfigureAllWorldLightsInActiveScene(null);
+
         // 11. Save scene & ensure it's registered in Build Settings
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         EditorSceneManager.SaveOpenScenes();
@@ -2024,7 +2027,8 @@ public static class WorldCompilerEditor
             PopulateSafeGenericInteriorProps(propsRoot.transform, data, ox, oz, cs, fh, mats, lootLocalPositionsPerFloor, doorClearancesPerFloor);
         }
 
-        // I) Interior Emergency Lights (Forward+ friendly: mounted 0.70m below ceiling for even wall/furniture wash!)
+        // I) Interior Emergency Lights (Forward+ friendly: mounted 0.70m below ceiling; non-shadow-casting so
+        // PlayerFlashlight keeps full 1024px resolution in the 2048px additional-light shadow atlas — Issue #4!)
         Light beacon = CreateInteriorEmergencyLight(
             lightsRoot.transform,
             $"Light_{buildingId}_EG",
@@ -2032,7 +2036,7 @@ public static class WorldCompilerEditor
             isMainPoi ? new Color(1.0f, 0.84f, 0.62f) : new Color(0.96f, 0.85f, 0.68f),
             isMainPoi ? 6.2f : 4.0f,
             12.0f,
-            castShadows: isMainPoi);
+            castShadows: false);
 
         if (floors.Count > 1)
         {
@@ -7402,6 +7406,7 @@ public static class WorldCompilerEditor
             go.transform.rotation = Quaternion.Euler(pitchDeg, yawDeg, 0f);
             DecalProjector dp = go.AddComponent<DecalProjector>();
             dp.material = decalMat;
+            dp.renderingLayerMask = ZseRenderingLayers.DecalMask;
             dp.size = size;
             dp.uvScale = new Vector2(0.242f, 0.484f);
             dp.uvBias = new Vector2(col * 0.25f + 0.004f, (1 - row) * 0.50f + 0.008f);
