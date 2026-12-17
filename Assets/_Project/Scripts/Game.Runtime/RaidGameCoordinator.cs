@@ -153,7 +153,11 @@ namespace ZSE.Game.Runtime
         {
             _cachedNetAuth = netAuth;
             if (localController != null) _playerController = localController;
-            if (combatBridge != null) _combatBridge = combatBridge;
+            if (combatBridge != null)
+            {
+                _combatBridge = combatBridge;
+                _combatBridge.BindNetworkAuthority(netAuth);
+            }
             if (raidHud != null) _raidHud = raidHud;
             if (raidCameraRig != null) _raidCameraRig = raidCameraRig;
         }
@@ -317,6 +321,15 @@ namespace ZSE.Game.Runtime
             if (!IsAuthority)
             {
                 // Connected NGO clients never mutate host simulation state (One writer per value).
+                if (_toastRemainingSeconds > 0f)
+                {
+                    _toastRemainingSeconds = Mathf.Max(0f, _toastRemainingSeconds - Time.deltaTime);
+                    if (_toastRemainingSeconds <= 0f)
+                    {
+                        _toastMessage = string.Empty;
+                    }
+                }
+
                 HandleClientInteractionInput();
                 RefreshClientHudFromNetworkState();
                 return;

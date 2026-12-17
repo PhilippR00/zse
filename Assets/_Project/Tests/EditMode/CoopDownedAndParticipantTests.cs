@@ -229,5 +229,101 @@ namespace ZSE.Tests.EditMode
             Assert.That(p2.AmmoInMag, Is.EqualTo(19));
             Assert.That(p2.AmmoReserve, Is.EqualTo(41));
         }
+
+        [Test]
+        public void Bug052_LobbyPreRegistrationZeroAmmo_RegisterOrUpdateOverwritesLoadoutAndAmmo()
+        {
+            ItemsAndLoadoutsConfig iCfg = ItemsAndLoadoutsConfig.Default();
+            var sys = new CoopRaidParticipantSystem(CoopRaidConfig.Default(), SurvivalConfig.Default(), InfectionConfig.Default(), iCfg);
+
+            // Simulate InitializeCoopParticipantSystemForRaid pre-registering a lobby member with 0/0 ammo
+            CoopRaidParticipantState preReg = sys.RegisterParticipant(2UL, "Jonas", initialPosition: new SimVector3(10f, 1f, 10f));
+            Assert.That(preReg.AmmoInMag, Is.EqualTo(0));
+            Assert.That(preReg.AmmoReserve, Is.EqualTo(0));
+
+            // Now Client sends Join RPC with real pistol loadout + 30 rounds of 9mm + starting bandage
+            var realLoadout = new ActiveRaidLoadout("melee_crowbar", "gun_pistol_9mm", iCfg.SecureContainerCapacity, iCfg, ammoItemId: "ammo_9mm");
+            realLoadout.SyncAmmoCount("ammo_9mm", 30);
+            realLoadout.TryAddInitialBackpackItem(iCfg.BandageItemId, 2);
+
+            CoopRaidParticipantState updated = sys.RegisterOrUpdateParticipant(
+                2UL,
+                "Jonas",
+                realLoadout,
+                maxHealth: 100f,
+                maxLegStamina: 100f,
+                maxArmStamina: 100f,
+                ammoInMag: 12,
+                ammoReserve: 18,
+                initialPosition: new SimVector3(12f, 1f, 10f),
+                equippedWeaponIndex: 1);
+
+            Assert.That(updated, Is.SameAs(preReg));
+            Assert.That(updated.AmmoInMag, Is.EqualTo(12));
+            Assert.That(updated.AmmoReserve, Is.EqualTo(18));
+            Assert.That(updated.EquippedWeaponIndex, Is.EqualTo(1));
+            Assert.That(updated.ActiveFirearmWeaponId, Is.EqualTo("gun_pistol_9mm"));
+            Assert.That(updated.Loadout.GetTotalCount(iCfg.BandageItemId), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Bug053_ClientConsumables_ValidateBeforeConsume_AndSupportBandageMedkitAntidoteFoodWater()
+        {
+            ItemsAndLoadoutsConfig iCfg = ItemsAndLoadoutsConfig.Default();
+            var sys = new CoopRaidParticipantSystem(CoopRaidConfig.Default(), SurvivalConfig.Default(), InfectionConfig.Default(), iCfg);
+            sys.RegisterParticipant(0UL, "Host");
+
+            var loadout = new ActiveRaidLoadout("melee_crowbar", "gun_pistol_9mm", iCfg.SecureContainerCapacity, iCfg);
+            loadout.TryAddInitialBackpackItem(iCfg.BandageItemId, 1);
+            loadout.TryAddInitialBackpackItem(iCfg.MedkitItemId, 1);
+            loadout.TryAddInitialBackpackItem(iCfg.FoodItemId, 1);
+            loadout.TryAddInitialBackpackItem(iCfg.WaterItemId, 1);
+            loadout.TryAddInitialSecureItem(iCfg.AntidoteItemId, 1);
+
+            CoopRaidParticipantState client = sys.RegisterOrUpdateParticipant(2UL, "Jonas", loadout, maxHealth: 100f, ammoInMag: 12, ammoReserve: 18);
+
+            // 1. Reject Bandage when healthy and not bleeding — must NOT consume item!
+            Assert.That(sys.TryUseConsumableItem(2UL, iCfg.BandageItemId, out string rejectBandage), Is.False);
+            Assert.That(rejectBandage, Is.Not.Empty);
+            Assert.That(client.Loadout.GetTotalCount(iCfg.BandageItemId), Is.EqualTo(1));
+
+            // 2. Reject Antidote when not infected — must NOT consume item!
+            Assert.That(sys.TryUseConsumableItem(2UL, iCfg.AntidoteItemId, out _), Is.False);
+            Assert.That(client.Loadout.GetTotalCount(iCfg.AntidoteItemId), Is.EqualTo(1));
+
+            // 3. Inflict damage + bleed + infection + lower hunger/thirst
+            sys.ApplyDamage(2UL, 55f, causesBleed: true, causesInfection: true, bleedRoll01: 0.0, infectionRoll01: 0.0);
+            client.Survival.SetVitalsForTesting(hunger: 50f, thirst: 45f, bleedStacks: 1);
+            Assert.That(client.Survival.IsBleeding, Is.True);
+            Assert.That(client.Infection.IsInfected, Is.True);
+            Assert.That(client.Health, Is.EqualTo(45f).Within(0.01f));
+
+            // 4. Bandage stops bleed + heals + consumes 1
+            Assert.That(sys.TryUseConsumableItem(2UL, iCfg.BandageItemId, out string fbBandage), Is.True);
+            Assert.That(fbBandage, Does.Contain("Blutung"));
+            Assert.That(client.Survival.IsBleeding, Is.False);
+            Assert.That(client.Health, Is.GreaterThan(45f));
+            Assert.That(client.Loadout.GetTotalCount(iCfg.BandageItemId), Is.EqualTo(0));
+
+            // 5. Medkit heals further + consumes 1
+            float hpBeforeMed = client.Health;
+            Assert.That(sys.TryUseConsumableItem(2UL, iCfg.MedkitItemId, out _), Is.True);
+            Assert.That(client.Health, Is.GreaterThan(hpBeforeMed));
+            Assert.That(client.Loadout.GetTotalCount(iCfg.MedkitItemId), Is.EqualTo(0));
+
+            // 6. Food & Water restore Hunger & Thirst + consume 1 each
+            Assert.That(sys.TryUseConsumableItem(2UL, iCfg.FoodItemId, out _), Is.True);
+            Assert.That(client.Survival.Hunger, Is.GreaterThan(50f));
+            Assert.That(client.Loadout.GetTotalCount(iCfg.FoodItemId), Is.EqualTo(0));
+
+            Assert.That(sys.TryUseConsumableItem(2UL, iCfg.WaterItemId, out _), Is.True);
+            Assert.That(client.Survival.Thirst, Is.GreaterThan(45f));
+            Assert.That(client.Loadout.GetTotalCount(iCfg.WaterItemId), Is.EqualTo(0));
+
+            // 7. Antidote cures infection + consumes 1
+            Assert.That(sys.TryUseConsumableItem(2UL, iCfg.AntidoteItemId, out _), Is.True);
+            Assert.That(client.Infection.IsInfected, Is.False);
+            Assert.That(client.Loadout.GetTotalCount(iCfg.AntidoteItemId), Is.EqualTo(0));
+        }
     }
 }

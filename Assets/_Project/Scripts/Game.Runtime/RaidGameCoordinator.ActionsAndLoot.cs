@@ -88,7 +88,21 @@ namespace ZSE.Game.Runtime
 
             if (_participantSystem != null && _participantSystem.TryGetParticipant(clientId, out CoopRaidParticipantState p) && p.Loadout != null)
             {
-                p.Loadout.TryAddFoundLoot(itemId, quantity, preferSecure);
+                if (p.Loadout.TryAddFoundLoot(itemId, quantity, preferSecure))
+                {
+                    // BUG-052: Book looted ammo directly onto authoritative AmmoReserve so Clients can reload immediately.
+                    if (string.Equals(itemId, p.Loadout.AmmoItemId, StringComparison.Ordinal))
+                    {
+                        _participantSystem.UpdateAmmoAndSurvival(
+                            clientId,
+                            p.AmmoInMag,
+                            p.AmmoReserve + quantity,
+                            p.LegStamina,
+                            p.ArmStamina);
+                        if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                        _cachedNetAuth?.PushAuthoritativeState();
+                    }
+                }
             }
 
             return true;
@@ -240,7 +254,18 @@ namespace ZSE.Game.Runtime
 
         public bool RequestUseAntidote()
         {
-            if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid || _infection == null)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return false;
+            }
+
+            // BUG-053: Co-op clients route [H] / HUD antidote button through host-authoritative RequestUseRaidItem.
+            if (!IsAuthority)
+            {
+                return RequestUseRaidItem(_session.Config.AntidoteItemId).Succeeded;
+            }
+
+            if (_infection == null)
             {
                 return false;
             }
@@ -439,18 +464,40 @@ namespace ZSE.Game.Runtime
 
             if (!IsAuthority)
             {
+                if (_session.CurrentRaid == null || string.IsNullOrWhiteSpace(itemId))
+                {
+                    return new ItemUseResult(false, false, itemId, "Gegenstand nicht verfügbar.");
+                }
+
+                // BUG-053: Verify locally that item exists before RPC, but NEVER delete optimistically until Host confirms!
+                if (!string.IsNullOrWhiteSpace(instanceId))
+                {
+                    InventoryGrid grid = fromSecureContainer ? _session.CurrentRaid.SecureGrid : _session.CurrentRaid.BackpackGrid;
+                    GridItemPlacement placed = grid.FindByInstanceId(instanceId);
+                    if (placed == null || !string.Equals(placed.ItemId, itemId, StringComparison.Ordinal))
+                    {
+                        string missingMsg = "Gegenstand nicht mehr im Slot.";
+                        ShowToast(missingMsg, 2.0f);
+                        _inventoryOverlay?.SetFeedback(missingMsg);
+                        return new ItemUseResult(false, false, itemId, missingMsg);
+                    }
+                }
+                else if (_session.CurrentRaid.GetTotalCount(itemId) <= 0)
+                {
+                    string itemName = _session.Config.GetDisplayName(itemId);
+                    string missingMsg = $"Kein {itemName} im Inventar.";
+                    ShowToast(missingMsg, 2.0f);
+                    _inventoryOverlay?.SetFeedback(missingMsg);
+                    return new ItemUseResult(false, false, itemId, missingMsg);
+                }
+
                 if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
                 if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
                 {
-                    _cachedNetAuth.RequestClientUseItemServerRpc(itemId);
-                    _session.TryConsumeRaidInstance(instanceId, fromSecureContainer, 1);
-                    string usedName = _session.Config.GetDisplayName(itemId);
-                    string fb = $"{usedName} angewendet.";
-                    ShowToast(fb, 2.2f);
-                    _inventoryOverlay?.SetFeedback(fb);
-                    RefreshInventoryOverlay();
-                    return new ItemUseResult(true, false, itemId, fb);
+                    _cachedNetAuth.RequestClientUseItemServerRpc(itemId, instanceId ?? string.Empty, fromSecureContainer);
+                    return new ItemUseResult(true, true, itemId, string.Empty);
                 }
+
                 return new ItemUseResult(false, false, itemId, "Keine Verbindung zum Host.");
             }
 
@@ -1249,6 +1296,85 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        public void ApplyClientCombatFeedback(
+            byte feedbackKind,
+            byte weaponSlot,
+            bool hitTarget,
+            bool killedTarget,
+            Vector3 impactPoint,
+            string messageDe)
+        {
+            if (IsAuthority)
+            {
+                return;
+            }
+
+            if (feedbackKind == 0)
+            {
+                _combatBridge?.PlayClientReplicatedCombatFeedback(feedbackKind, weaponSlot, hitTarget, killedTarget, impactPoint);
+                if (hitTarget && _raidHud != null)
+                {
+                    _raidHud.TriggerHitmarker(killedTarget);
+                }
+            }
+            else if (feedbackKind == 1)
+            {
+                _combatBridge?.PlayClientReplicatedCombatFeedback(feedbackKind, weaponSlot, false, false, Vector3.zero);
+                _proceduralAudio?.PlayReloadClick();
+                if (!string.IsNullOrEmpty(messageDe))
+                {
+                    ShowToast(messageDe, 1.5f);
+                }
+            }
+            else
+            {
+                _proceduralAudio?.PlayEmptyClick();
+                if (!string.IsNullOrEmpty(messageDe))
+                {
+                    ShowToast(messageDe, 1.8f);
+                }
+            }
+        }
+
+        public void ApplyClientItemUseResult(
+            bool succeeded,
+            string itemId,
+            string instanceId,
+            bool fromSecure,
+            string feedbackDe)
+        {
+            if (IsAuthority)
+            {
+                return;
+            }
+
+            if (succeeded && _session != null && _session.CurrentRaid != null && !string.IsNullOrWhiteSpace(itemId))
+            {
+                bool consumed = !string.IsNullOrWhiteSpace(instanceId)
+                    ? _session.TryConsumeRaidInstance(instanceId, fromSecure, 1)
+                    : _session.TryConsumeRaidItem(itemId, 1);
+                if (!consumed && !string.IsNullOrWhiteSpace(instanceId))
+                {
+                    _session.TryConsumeRaidItem(itemId, 1);
+                }
+
+                _proceduralAudio?.PlayLootPickup();
+            }
+
+            if (!string.IsNullOrEmpty(feedbackDe))
+            {
+                ShowToast(feedbackDe, 2.5f);
+                _inventoryOverlay?.SetFeedback(feedbackDe);
+            }
+
+            RefreshInventoryOverlay();
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+            {
+                RefreshClientRaidHudFromNetwork(_cachedNetAuth);
+            }
+        }
+
         public void RegisterOrUpdateClientParticipantOnHost(
             ulong clientId,
             string displayName,
@@ -1259,7 +1385,12 @@ namespace ZSE.Game.Runtime
             int totalAmmo,
             bool hasMelee,
             bool hasFirearm,
-            Vector3 worldPosition)
+            Vector3 worldPosition,
+            int bandageCount = 0,
+            int medkitCount = 0,
+            int foodCount = 0,
+            int waterCount = 0,
+            bool hasAntidoteInSecure = false)
         {
             if (!IsAuthority || _participantSystem == null)
             {
@@ -1269,7 +1400,7 @@ namespace ZSE.Game.Runtime
             WeaponCatalogConfig wCfg = _weaponCatalog ?? (_session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default());
             WeaponStatsSnapshot gunStats = wCfg.BuildWeaponStatsSnapshot(firearmWeaponId, attachments);
             int magCap = hasFirearm ? Math.Max(1, gunStats.MagazineCapacity) : 0;
-            int inMag = Math.Min(totalAmmo, magCap);
+            int inMag = Math.Min(Math.Max(0, totalAmmo), magCap);
             int reserve = Math.Max(0, totalAmmo - inMag);
 
             ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
@@ -1285,7 +1416,16 @@ namespace ZSE.Game.Runtime
                 clientLoadout.SyncAmmoCount(ammoItemId, totalAmmo);
             }
 
-            _participantSystem.RegisterParticipant(
+            // BUG-053: Mirror Client's starting consumables on Host-side authoritative loadout.
+            if (bandageCount > 0) clientLoadout.TryAddInitialBackpackItem(iCfg.BandageItemId, bandageCount);
+            if (medkitCount > 0) clientLoadout.TryAddInitialBackpackItem(iCfg.MedkitItemId, medkitCount);
+            if (foodCount > 0) clientLoadout.TryAddInitialBackpackItem(iCfg.FoodItemId, foodCount);
+            if (waterCount > 0) clientLoadout.TryAddInitialBackpackItem(iCfg.WaterItemId, waterCount);
+            if (hasAntidoteInSecure) clientLoadout.TryAddInitialSecureItem(iCfg.AntidoteItemId, 1);
+
+            byte initialSlot = hasFirearm ? (byte)1 : (byte)0;
+            // BUG-052: RegisterOrUpdateParticipant cleanly overwrites lobby pre-registration (0/0 ammo)!
+            _participantSystem.RegisterOrUpdateParticipant(
                 clientId,
                 displayName,
                 clientLoadout,
@@ -1294,13 +1434,11 @@ namespace ZSE.Game.Runtime
                 100f,
                 inMag,
                 reserve,
-                new SimVector3(worldPosition.x, worldPosition.y, worldPosition.z));
-            _participantSystem.UpdateWeaponState(
-                clientId,
-                hasFirearm ? (byte)1 : (byte)0,
-                meleeWeaponId,
-                firearmWeaponId,
-                attachments);
+                new SimVector3(worldPosition.x, worldPosition.y, worldPosition.z),
+                equippedWeaponIndex: initialSlot);
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            _cachedNetAuth?.PushAuthoritativeState();
         }
 
         public void NotifyClientDisconnectedOnHost(ulong clientId)
@@ -1580,8 +1718,26 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (!p.CanMoveAndAct || p.AmmoReserve <= 0)
+            if (!p.CanMoveAndAct)
             {
+                return;
+            }
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (p.AmmoReserve <= 0)
+            {
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                {
+                    _cachedNetAuth.NotifyClientCombatFeedbackClientRpc(
+                        2,
+                        1,
+                        false,
+                        false,
+                        Vector3.zero,
+                        "Keine Reserve-Munition!",
+                        _cachedNetAuth.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+                }
+
                 return;
             }
 
@@ -1592,8 +1748,28 @@ namespace ZSE.Game.Runtime
             if (load > 0)
             {
                 _participantSystem.UpdateAmmoAndSurvival(clientId, p.AmmoInMag + load, p.AmmoReserve - load, p.LegStamina, p.ArmStamina);
+                if (p.Loadout != null && !string.IsNullOrWhiteSpace(p.Loadout.AmmoItemId))
+                {
+                    p.Loadout.SyncAmmoCount(p.Loadout.AmmoItemId, p.AmmoInMag + p.AmmoReserve);
+                }
+
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                {
+                    _cachedNetAuth.PushAuthoritativeState();
+                    _cachedNetAuth.NotifyClientCombatFeedbackClientRpc(
+                        1,
+                        1,
+                        false,
+                        false,
+                        Vector3.zero,
+                        "Nachgeladen.",
+                        _cachedNetAuth.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+                }
             }
         }
+
+        private readonly Collider[] _clientMeleeOverlapBuffer = new Collider[24];
+        private int _clientShotSequence;
 
         public void ApplyClientAttackOnHost(ulong clientId, Vector3 origin, Vector3 direction, byte weaponIndex)
         {
@@ -1608,11 +1784,12 @@ namespace ZSE.Game.Runtime
             }
 
             Vector3 pPos = new Vector3(p.PosX, p.PosY, p.PosZ);
-            if ((origin - pPos).sqrMagnitude > 16f)
+            if ((origin - pPos).sqrMagnitude > 20f)
             {
                 return;
             }
 
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
             WeaponCatalogConfig wCfg = _weaponCatalog ?? WeaponCatalogConfig.Default();
             bool isFirearm = weaponIndex == 1 && (p.Loadout == null || p.Loadout.HasFirearm);
             WeaponStatsSnapshot snap = isFirearm
@@ -1623,13 +1800,42 @@ namespace ZSE.Game.Runtime
             {
                 if (p.AmmoInMag <= 0)
                 {
+                    if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                    {
+                        string msg = p.AmmoReserve > 0 ? "Magazin leer — [R] Nachladen!" : "Keine Munition!";
+                        _cachedNetAuth.NotifyClientCombatFeedbackClientRpc(
+                            2,
+                            1,
+                            false,
+                            false,
+                            Vector3.zero,
+                            msg,
+                            _cachedNetAuth.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+                    }
+
                     return;
                 }
 
                 _participantSystem.UpdateAmmoAndSurvival(clientId, p.AmmoInMag - 1, p.AmmoReserve, p.LegStamina, p.ArmStamina);
+                if (p.Loadout != null && !string.IsNullOrWhiteSpace(p.Loadout.AmmoItemId))
+                {
+                    p.Loadout.SyncAmmoCount(p.Loadout.AmmoItemId, p.AmmoInMag + p.AmmoReserve);
+                }
             }
             else if (p.ArmStamina < snap.ArmStaminaCost)
             {
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                {
+                    _cachedNetAuth.NotifyClientCombatFeedbackClientRpc(
+                        2,
+                        0,
+                        false,
+                        false,
+                        Vector3.zero,
+                        "Keine Arm-Ausdauer!",
+                        _cachedNetAuth.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+                }
+
                 return;
             }
             else
@@ -1646,59 +1852,173 @@ namespace ZSE.Game.Runtime
                 _currentRaidElapsedSeconds,
                 tickCount);
 
-            if (Physics.Raycast(origin, direction.normalized, out RaycastHit hit, snap.RangeMeters, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            Vector3 normDir = direction.normalized;
+            bool hitAny = false;
+            bool killedAny = false;
+            Vector3 lastImpactPoint = origin + (normDir * snap.RangeMeters);
+
+            if (isFirearm)
             {
-                ZombieEnemyController zombie = hit.collider != null ? hit.collider.GetComponentInParent<ZombieEnemyController>() : null;
-                if (zombie != null && zombie.IsAlive)
+                int pellets = Math.Max(1, snap.PelletCount);
+                float spreadDeg = pellets > 1 ? Math.Max(2.5f, snap.SpreadHipDegrees) : 0f;
+                _clientShotSequence++;
+
+                for (int pellet = 0; pellet < pellets; pellet++)
                 {
-                    if (zombie.ApplyHostDamage(snap.Damage, hit.point, pPos))
+                    Vector3 rayDir = normDir;
+                    if (pellets > 1 && spreadDeg > 0.01f)
                     {
-                        RecordKill();
+                        Vector3 upRef = Mathf.Abs(normDir.y) > 0.94f ? Vector3.right : Vector3.up;
+                        Vector3 right = Vector3.Cross(upRef, normDir).normalized;
+                        Vector3 up = Vector3.Cross(normDir, right).normalized;
+                        float radialFrac = pellet == 0 ? 0.18f : Mathf.Sqrt(0.25f + 0.75f * ((float)pellet / Math.Max(1, pellets - 1)));
+                        float angleRad = (pellet * 2.3999632f) + (_clientShotSequence * 0.73f);
+                        float coneRad = Mathf.Deg2Rad * spreadDeg * radialFrac;
+                        float sinCone = Mathf.Sin(coneRad);
+                        rayDir = ((normDir * Mathf.Cos(coneRad)) + (right * Mathf.Cos(angleRad) + up * Mathf.Sin(angleRad)) * sinCone).normalized;
                     }
 
-                    return;
+                    if (Physics.Raycast(origin, rayDir, out RaycastHit hit, snap.RangeMeters, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    {
+                        lastImpactPoint = hit.point;
+                        ZombieEnemyController zombie = hit.collider != null ? hit.collider.GetComponentInParent<ZombieEnemyController>() : null;
+                        if (zombie != null && zombie.IsAlive)
+                        {
+                            hitAny = true;
+                            if (zombie.ApplyHostDamage(snap.Damage, hit.point, pPos))
+                            {
+                                killedAny = true;
+                                RecordKill();
+                            }
+
+                            continue;
+                        }
+
+                        RaiderEnemyController raider = hit.collider != null ? hit.collider.GetComponentInParent<RaiderEnemyController>() : null;
+                        if (raider != null && raider.IsAlive)
+                        {
+                            hitAny = true;
+                            if (raider.ApplyHostDamage(snap.Damage, hit.point, pPos, CombatFaction.Player, (int)clientId))
+                            {
+                                killedAny = true;
+                                RecordKill();
+                            }
+                        }
+                    }
+                }
+            }
+            else
+            {
+                // Melee overlap sphere matching Host ResolveMeleeHit feel
+                Vector3 flatDir = new Vector3(normDir.x, 0f, normDir.z);
+                if (flatDir.sqrMagnitude < 0.001f) flatDir = Vector3.forward;
+                flatDir.Normalize();
+                Vector3 center = origin + (flatDir * (snap.RangeMeters * 0.50f));
+                int hitCount = Physics.OverlapSphereNonAlloc(center, snap.RangeMeters * 0.72f, _clientMeleeOverlapBuffer, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+
+                ZombieEnemyController bestZombie = null;
+                RaiderEnemyController bestRaider = null;
+                float bestDistSq = float.MaxValue;
+                Vector3 bestPoint = origin + (flatDir * snap.RangeMeters);
+
+                for (int i = 0; i < hitCount; i++)
+                {
+                    Collider col = _clientMeleeOverlapBuffer[i];
+                    if (col == null) continue;
+
+                    ZombieEnemyController z = col.GetComponentInParent<ZombieEnemyController>();
+                    if (z != null && z.IsAlive)
+                    {
+                        Vector3 diff = z.transform.position - pPos;
+                        diff.y = 0f;
+                        float dSq = diff.sqrMagnitude;
+                        if (dSq <= snap.RangeMeters * snap.RangeMeters && dSq < bestDistSq)
+                        {
+                            bestDistSq = dSq;
+                            bestZombie = z;
+                            bestRaider = null;
+                            bestPoint = z.transform.position + Vector3.up;
+                        }
+
+                        continue;
+                    }
+
+                    RaiderEnemyController r = col.GetComponentInParent<RaiderEnemyController>();
+                    if (r != null && r.IsAlive)
+                    {
+                        Vector3 diff = r.transform.position - pPos;
+                        diff.y = 0f;
+                        float dSq = diff.sqrMagnitude;
+                        if (dSq <= snap.RangeMeters * snap.RangeMeters && dSq < bestDistSq)
+                        {
+                            bestDistSq = dSq;
+                            bestRaider = r;
+                            bestZombie = null;
+                            bestPoint = r.transform.position + Vector3.up;
+                        }
+                    }
                 }
 
-                RaiderEnemyController raider = hit.collider != null ? hit.collider.GetComponentInParent<RaiderEnemyController>() : null;
-                if (raider != null && raider.IsAlive)
+                if (bestZombie != null)
                 {
-                    if (raider.ApplyHostDamage(snap.Damage, hit.point, pPos, CombatFaction.Player, (int)clientId))
+                    hitAny = true;
+                    lastImpactPoint = bestPoint;
+                    if (bestZombie.ApplyHostDamage(snap.Damage, bestPoint, pPos))
                     {
+                        killedAny = true;
                         RecordKill();
                     }
                 }
+                else if (bestRaider != null)
+                {
+                    hitAny = true;
+                    lastImpactPoint = bestPoint;
+                    if (bestRaider.ApplyHostDamage(snap.Damage, bestPoint, pPos, CombatFaction.Player, (int)clientId))
+                    {
+                        killedAny = true;
+                        RecordKill();
+                    }
+                }
+            }
+
+            if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+            {
+                _cachedNetAuth.PushAuthoritativeState();
+                _cachedNetAuth.NotifyClientCombatFeedbackClientRpc(
+                    0,
+                    isFirearm ? (byte)1 : (byte)0,
+                    hitAny,
+                    killedAny,
+                    lastImpactPoint,
+                    string.Empty,
+                    _cachedNetAuth.RpcTarget.Single(clientId, RpcTargetUse.Temp));
             }
         }
 
-        public void ApplyClientUseItemOnHost(ulong clientId, string itemId)
+        public void ApplyClientUseItemOnHost(ulong clientId, string itemId, string instanceId = null, bool fromSecure = false)
         {
-            if (!IsAuthority || _participantSystem == null || !_participantSystem.TryGetParticipant(clientId, out CoopRaidParticipantState p))
+            if (!IsAuthority || _participantSystem == null)
             {
                 return;
             }
 
-            if (!p.CanMoveAndAct || p.Loadout == null || string.IsNullOrWhiteSpace(itemId))
-            {
-                return;
-            }
+            bool succeeded = _participantSystem.TryUseConsumableItem(clientId, itemId, out string feedbackDe);
 
-            if (!p.Loadout.TryConsumeItemFromAnyContainer(itemId, 1))
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
             {
-                return;
-            }
+                if (succeeded)
+                {
+                    _cachedNetAuth.PushAuthoritativeState();
+                }
 
-            if (string.Equals(itemId, _session?.Config.MedkitItemId, StringComparison.Ordinal))
-            {
-                _participantSystem.HealParticipant(clientId, 45f);
-            }
-            else if (string.Equals(itemId, _session?.Config.BandageItemId, StringComparison.Ordinal))
-            {
-                p.Survival?.StopBleeding();
-                _participantSystem.HealParticipant(clientId, 10f);
-            }
-            else if (string.Equals(itemId, _session?.Config.AntidoteItemId, StringComparison.Ordinal))
-            {
-                p.Infection?.ForceCureFromExternalConsumption();
+                _cachedNetAuth.NotifyClientItemUseResultClientRpc(
+                    succeeded,
+                    itemId ?? string.Empty,
+                    instanceId ?? string.Empty,
+                    fromSecure,
+                    feedbackDe ?? string.Empty,
+                    _cachedNetAuth.RpcTarget.Single(clientId, RpcTargetUse.Temp));
             }
         }
 
@@ -1956,6 +2276,27 @@ namespace ZSE.Game.Runtime
             if (kb.eKey.wasPressedThisFrame)
             {
                 TryLootNearestContainer();
+            }
+
+            // BUG-053: Mirror Host quick-use hotkeys on Co-op clients ([H] Antidote, [B] Bandage, [V] Medkit, [F] Flashlight).
+            if (kb.hKey.wasPressedThisFrame)
+            {
+                RequestUseAntidote();
+            }
+
+            if (kb.bKey.wasPressedThisFrame && _session != null)
+            {
+                RequestUseRaidItem(_session.Config.BandageItemId);
+            }
+
+            if (kb.vKey.wasPressedThisFrame && _session != null)
+            {
+                RequestUseRaidItem(_session.Config.MedkitItemId);
+            }
+
+            if (kb.fKey.wasPressedThisFrame)
+            {
+                RequestToggleFlashlight();
             }
         }
 

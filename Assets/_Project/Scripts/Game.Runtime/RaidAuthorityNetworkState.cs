@@ -1153,6 +1153,11 @@ namespace ZSE.Game.Runtime
             int totalAmmo,
             bool hasMelee,
             bool hasFirearm,
+            int bandageCount,
+            int medkitCount,
+            int foodCount,
+            int waterCount,
+            bool hasAntidoteInSecure,
             RpcParams rpcParams = default)
         {
             ulong senderId = rpcParams.Receive.SenderClientId;
@@ -1196,7 +1201,14 @@ namespace ZSE.Game.Runtime
                 totalAmmo,
                 hasMelee,
                 hasFirearm,
-                initialPos);
+                initialPos,
+                bandageCount,
+                medkitCount,
+                foodCount,
+                waterCount,
+                hasAntidoteInSecure);
+
+            PushAuthoritativeState();
 
             if (HasValidSquadSpawn.Value)
             {
@@ -1337,10 +1349,56 @@ namespace ZSE.Game.Runtime
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-        public void RequestClientUseItemServerRpc(string itemId, RpcParams rpcParams = default)
+        public void RequestClientUseItemServerRpc(string itemId, string instanceId, bool fromSecure, RpcParams rpcParams = default)
         {
             ulong senderId = rpcParams.Receive.SenderClientId;
-            _coordinator?.ApplyClientUseItemOnHost(senderId, itemId);
+            _coordinator?.ApplyClientUseItemOnHost(senderId, itemId, instanceId, fromSecure);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void NotifyClientCombatFeedbackClientRpc(
+            byte feedbackKind,
+            byte weaponSlot,
+            bool hitTarget,
+            bool killedTarget,
+            Vector3 impactPoint,
+            string messageDe,
+            RpcParams rpcParams = default)
+        {
+            if (IsServer || _coordinator == null)
+            {
+                return;
+            }
+
+            _coordinator.ApplyClientCombatFeedback(feedbackKind, weaponSlot, hitTarget, killedTarget, impactPoint, messageDe);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void NotifyClientItemUseResultClientRpc(
+            bool succeeded,
+            string itemId,
+            string instanceId,
+            bool fromSecure,
+            string feedbackDe,
+            RpcParams rpcParams = default)
+        {
+            if (IsServer || _coordinator == null)
+            {
+                return;
+            }
+
+            _coordinator.ApplyClientItemUseResult(succeeded, itemId, instanceId, fromSecure, feedbackDe);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void NotifyClientToastClientRpc(string messageDe, float durationSeconds, RpcParams rpcParams = default)
+        {
+            if (IsServer || _coordinator == null)
+            {
+                return;
+            }
+
+            _coordinator.ShowToast(messageDe, durationSeconds);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -1777,7 +1835,20 @@ namespace ZSE.Game.Runtime
 
             _hasJoinedRaidParticipant = true;
             ZseGameApp app = ZseGameApp.Instance;
-            LoadoutSelection loadout = app != null ? app.SelectedLoadout : default;
+            LoadoutSelection loadout;
+            if (app != null && (app.SelectedLoadout.TakeMelee || app.SelectedLoadout.TakeFirearm || app.SelectedLoadout.AmmoCount > 0))
+            {
+                loadout = app.SelectedLoadout;
+            }
+            else if (_coordinator != null && _coordinator.Session != null)
+            {
+                loadout = _coordinator.Session.Config.CreateDefaultLoadoutSelection();
+            }
+            else
+            {
+                loadout = ItemsAndLoadoutsConfig.Default().CreateDefaultLoadoutSelection();
+            }
+
             string displayName = app != null && app.ActiveProfile != null ? app.ActiveProfile.DisplayName : "Mitspieler";
             RequestClientJoinRaidParticipantServerRpc(
                 displayName,
@@ -1787,7 +1858,12 @@ namespace ZSE.Game.Runtime
                 (ushort)loadout.FirearmAttachments,
                 loadout.AmmoCount,
                 loadout.TakeMelee,
-                loadout.TakeFirearm);
+                loadout.TakeFirearm,
+                loadout.BandageCount,
+                loadout.MedkitCount,
+                loadout.FoodCount,
+                loadout.WaterCount,
+                loadout.PutAntidoteInSecureContainer);
         }
 
         private void SubmitLocalClientPoseIfNeeded()

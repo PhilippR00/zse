@@ -208,7 +208,7 @@ namespace ZSE.Core.Simulation
 
         public PlayerSurvivalState Survival { get; }
         public InfectionState Infection { get; }
-        public ActiveRaidLoadout Loadout { get; }
+        public ActiveRaidLoadout Loadout { get; internal set; }
         public CoopPlayerRaidOutcome Outcome { get; internal set; }
 
         public float PosX { get; internal set; }
@@ -331,6 +331,261 @@ namespace ZSE.Core.Simulation
 
             _participants.Add(participant);
             return participant;
+        }
+
+        /// <summary>
+        /// BUG-052: Registers a new participant OR cleanly overwrites a lobby pre-registration (0/0 ammo, default loadout)
+        /// with the authoritative client loadout, starting consumables, magazine/reserve ammo, and weapon state.
+        /// </summary>
+        public CoopRaidParticipantState RegisterOrUpdateParticipant(
+            ulong clientId,
+            string displayName,
+            ActiveRaidLoadout loadout = null,
+            float maxHealth = 100f,
+            float maxLegStamina = 100f,
+            float maxArmStamina = 100f,
+            int ammoInMag = 0,
+            int ammoReserve = 0,
+            SimVector3? initialPosition = null,
+            byte? equippedWeaponIndex = null)
+        {
+            CoopRaidParticipantState existing = GetParticipant(clientId);
+            if (existing == null)
+            {
+                CoopRaidParticipantState created = RegisterParticipant(
+                    clientId,
+                    displayName,
+                    loadout,
+                    maxHealth,
+                    maxLegStamina,
+                    maxArmStamina,
+                    ammoInMag,
+                    ammoReserve,
+                    initialPosition);
+                if (created != null && equippedWeaponIndex.HasValue)
+                {
+                    created.EquippedWeaponIndex = equippedWeaponIndex.Value == 1 ? (byte)1 : (byte)0;
+                }
+
+                return created;
+            }
+
+            ApplyParticipantLoadoutAndAmmo(
+                clientId,
+                displayName,
+                loadout,
+                ammoInMag,
+                ammoReserve,
+                equippedWeaponIndex,
+                maxHealth,
+                maxLegStamina,
+                maxArmStamina,
+                initialPosition);
+            return existing;
+        }
+
+        public bool ApplyParticipantLoadoutAndAmmo(
+            ulong clientId,
+            string displayName,
+            ActiveRaidLoadout loadout,
+            int ammoInMag,
+            int ammoReserve,
+            byte? equippedWeaponIndex = null,
+            float? maxHealthOverride = null,
+            float? legStaminaOverride = null,
+            float? armStaminaOverride = null,
+            SimVector3? positionOverride = null)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null)
+            {
+                return false;
+            }
+
+            if (!string.IsNullOrWhiteSpace(displayName))
+            {
+                p.DisplayName = CoopJoinRequest.SanitizeName(displayName);
+            }
+
+            if (loadout != null)
+            {
+                p.Loadout = loadout;
+                p.ActiveMeleeWeaponId = loadout.MeleeWeaponId ?? string.Empty;
+                p.ActiveFirearmWeaponId = loadout.FirearmWeaponId ?? string.Empty;
+                p.ActiveAttachments = loadout.FirearmAttachments;
+                p.EquippedWeaponIndex = equippedWeaponIndex.HasValue
+                    ? (equippedWeaponIndex.Value == 1 ? (byte)1 : (byte)0)
+                    : (byte)(loadout.HasFirearm ? 1 : 0);
+            }
+            else if (equippedWeaponIndex.HasValue)
+            {
+                p.EquippedWeaponIndex = equippedWeaponIndex.Value == 1 ? (byte)1 : (byte)0;
+            }
+
+            p.AmmoInMag = Math.Max(0, ammoInMag);
+            p.AmmoReserve = Math.Max(0, ammoReserve);
+
+            if (maxHealthOverride.HasValue && p.LifeState == PlayerLifeState.Alive)
+            {
+                float oldMax = p.MaxHealth;
+                float newMax = Math.Max(1f, SimMath.SanitizeFinite(maxHealthOverride.Value, oldMax));
+                bool wasFull = p.Health >= oldMax - 0.01f;
+                p.MaxHealth = newMax;
+                p.Health = wasFull ? newMax : Math.Min(p.Health, newMax);
+            }
+
+            if (legStaminaOverride.HasValue)
+            {
+                p.LegStamina = Math.Max(0f, SimMath.SanitizeFinite(legStaminaOverride.Value, p.LegStamina));
+            }
+
+            if (armStaminaOverride.HasValue)
+            {
+                p.ArmStamina = Math.Max(0f, SimMath.SanitizeFinite(armStaminaOverride.Value, p.ArmStamina));
+            }
+
+            if (positionOverride.HasValue && p.LifeState == PlayerLifeState.Alive)
+            {
+                SimVector3 pos = positionOverride.Value;
+                if (SimMath.IsFinite(pos.X) && SimMath.IsFinite(pos.Y) && SimMath.IsFinite(pos.Z))
+                {
+                    p.PosX = pos.X;
+                    p.PosY = pos.Y;
+                    p.PosZ = pos.Z;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// BUG-053: Authoritative host-side consumable validation & application for remote Co-op clients
+        /// (Bandage, Medkit, Antidote, Food, Water). Never consumes an item unless it can have an effect.
+        /// </summary>
+        public bool TryUseConsumableItem(ulong clientId, string itemId, out string feedbackDe)
+        {
+            feedbackDe = string.Empty;
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || !p.CanMoveAndAct || p.Loadout == null)
+            {
+                feedbackDe = "Aktion nicht möglich.";
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(itemId) || !_itemsConfig.TryGetItem(itemId.Trim(), out ItemDefinition def) || !def.IsUsableInRaid)
+            {
+                feedbackDe = "Gegenstand ist im Raid nicht direkt benutzbar.";
+                return false;
+            }
+
+            if (p.Loadout.GetTotalCount(def.Id) <= 0)
+            {
+                feedbackDe = $"Kein {def.DisplayName} im Inventar.";
+                return false;
+            }
+
+            if (def.CuresInfection)
+            {
+                if (p.Infection == null || !p.Infection.IsInfected)
+                {
+                    feedbackDe = "Keine aktive Infektion vorhanden.";
+                    return false;
+                }
+
+                if (!p.Loadout.TryConsumeItemFromAnyContainer(def.Id, 1))
+                {
+                    feedbackDe = $"Kein {def.DisplayName} im Inventar.";
+                    return false;
+                }
+
+                p.Infection.ForceCureFromExternalConsumption();
+                feedbackDe = "Gegenmittel injiziert — Infektion geheilt!";
+                return true;
+            }
+
+            bool isBleeding = p.Survival != null && p.Survival.IsBleeding;
+            bool canHeal = def.HealHp > 0 && p.Health < p.MaxHealth - 0.01f;
+            bool canEat = def.RestoreHunger > 0f && p.Survival != null && p.Survival.Hunger < p.Survival.Config.MaxHunger - 0.5f;
+            bool canDrink = def.RestoreThirst > 0f && p.Survival != null && p.Survival.Thirst < p.Survival.Config.MaxThirst - 0.5f;
+            bool useful = (def.StopsBleeding && isBleeding) || canHeal || canEat || canDrink;
+
+            if (!useful)
+            {
+                if (def.StopsBleeding && !isBleeding && def.HealHp <= 0)
+                {
+                    feedbackDe = "Keine aktive Blutung.";
+                }
+                else if (def.HealHp > 0)
+                {
+                    feedbackDe = "Gesundheit ist bereits am Maximum.";
+                }
+                else if (def.RestoreHunger > 0f)
+                {
+                    feedbackDe = "Du bist bereits satt.";
+                }
+                else if (def.RestoreThirst > 0f)
+                {
+                    feedbackDe = "Kein Durst vorhanden.";
+                }
+                else
+                {
+                    feedbackDe = "Aktuell nicht erforderlich.";
+                }
+
+                return false;
+            }
+
+            if (!p.Loadout.TryConsumeItemFromAnyContainer(def.Id, 1))
+            {
+                feedbackDe = $"Kein {def.DisplayName} im Inventar.";
+                return false;
+            }
+
+            bool stoppedBleed = def.StopsBleeding && p.Survival != null && p.Survival.StopBleeding();
+            if (def.RestoreHunger > 0f && p.Survival != null)
+            {
+                p.Survival.RestoreHunger(def.RestoreHunger);
+            }
+
+            if (def.RestoreThirst > 0f && p.Survival != null)
+            {
+                p.Survival.RestoreThirst(def.RestoreThirst);
+            }
+
+            int healed = 0;
+            if (def.HealHp > 0)
+            {
+                float hpBefore = p.Health;
+                HealParticipant(clientId, def.HealHp);
+                healed = (int)Math.Round(p.Health - hpBefore, MidpointRounding.AwayFromZero);
+            }
+
+            if (stoppedBleed && healed > 0)
+            {
+                feedbackDe = $"{def.DisplayName} angelegt — Blutung gestoppt (+{healed} HP).";
+            }
+            else if (stoppedBleed)
+            {
+                feedbackDe = $"{def.DisplayName} angelegt — Blutung gestoppt.";
+            }
+            else if (healed > 0)
+            {
+                feedbackDe = $"{def.DisplayName} genutzt (+{healed} HP).";
+            }
+            else if (def.RestoreHunger > 0f)
+            {
+                feedbackDe = $"{def.DisplayName} gegessen (+{def.RestoreHunger:0} Hunger).";
+            }
+            else if (def.RestoreThirst > 0f)
+            {
+                feedbackDe = $"{def.DisplayName} getrunken (+{def.RestoreThirst:0} Durst).";
+            }
+            else
+            {
+                feedbackDe = $"{def.DisplayName} verwendet.";
+            }
+
+            return true;
         }
 
         public CoopRaidParticipantState GetParticipant(ulong clientId)

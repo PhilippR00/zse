@@ -41,6 +41,8 @@ namespace ZSE.Game.Runtime
         private AudioClip _clipBite;
         private AudioClip _clipAlarmPulse;
         private AudioClip _clipWindLoop;
+        private AudioClip _clipReloadClick;
+        private AudioClip _clipEmptyClick;
 
         private float _footstepTimer;
         private int _lastAlarmPulseCount;
@@ -131,6 +133,8 @@ namespace ZSE.Game.Runtime
             DestroyClip(ref _clipBite);
             DestroyClip(ref _clipAlarmPulse);
             DestroyClip(ref _clipWindLoop);
+            DestroyClip(ref _clipReloadClick);
+            DestroyClip(ref _clipEmptyClick);
         }
 
         private static void DestroyClip(ref AudioClip clip)
@@ -173,6 +177,8 @@ namespace ZSE.Game.Runtime
 
         public void PlayFlashlightClick() => PlayOneShotSafe(_clipFlashlightClick, 0.45f, 1.0f);
         public void PlayLootPickup() => PlayOneShotSafe(_clipLootPickup, 0.50f, 1.0f);
+        public void PlayReloadClick() => PlayOneShotSafe(_clipReloadClick, 0.52f, 1.0f);
+        public void PlayEmptyClick() => PlayOneShotSafe(_clipEmptyClick, 0.46f, 1.0f);
         public void PlayRaiderGunshot() => PlayOneShotSafe(_clipRaiderGunshot, 0.58f, UnityEngine.Random.Range(0.92f, 1.06f));
         public void PlayRaiderMelee() => PlayOneShotSafe(_clipMeleeSwing, 0.42f, UnityEngine.Random.Range(0.88f, 1.04f));
 
@@ -421,6 +427,22 @@ namespace ZSE.Game.Runtime
             });
 
             _clipWindLoop = SynthWindLoop("ZSE_AutumnWind", 3.0f);
+
+            _clipReloadClick = SynthClip("ZSE_ReloadSlide", 0.20f, (t, rng) =>
+            {
+                float magClick = Mathf.Sin(t * 2f * Mathf.PI * 640f) * Mathf.Exp(-t * 42f);
+                float slideRack = t > 0.085f
+                    ? (Mathf.Sin((t - 0.085f) * 2f * Mathf.PI * 1120f) * 0.55f + (float)(rng.NextDouble() * 2.0 - 1.0) * 0.35f) * Mathf.Exp(-(t - 0.085f) * 34f)
+                    : 0f;
+                return Mathf.Clamp((magClick * 0.50f + slideRack) * 0.72f, -1f, 1f);
+            });
+
+            _clipEmptyClick = SynthClip("ZSE_DryFireClick", 0.055f, (t, rng) =>
+            {
+                float pin = Mathf.Sin(t * 2f * Mathf.PI * 2250f) * Mathf.Exp(-t * 125f);
+                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.25f * Mathf.Exp(-t * 110f);
+                return Mathf.Clamp((pin * 0.62f + snap) * 0.7f, -1f, 1f);
+            });
         }
 
         private static AudioClip SynthClip(string name, float durationSeconds, Func<float, System.Random, float> generator)

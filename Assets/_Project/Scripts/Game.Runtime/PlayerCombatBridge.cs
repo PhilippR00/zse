@@ -45,6 +45,7 @@ namespace ZSE.Game.Runtime
         private WeaponCatalogConfig _weaponCatalog;
         private PlayerCombatState _combatState;
         private NoiseEventBus _noiseBus;
+        private RaidAuthorityNetworkState _boundNetAuth;
 
         private readonly Dictionary<string, GameObject> _weaponPrefabOverrides =
             new Dictionary<string, GameObject>(StringComparer.Ordinal);
@@ -165,9 +166,29 @@ namespace ZSE.Game.Runtime
         {
             get
             {
+                if (_boundNetAuth != null && _boundNetAuth.IsSpawned)
+                {
+                    return _boundNetAuth.IsServer;
+                }
+
                 NetworkManager nm = NetworkManager.Singleton;
                 return nm == null || !nm.IsListening || nm.IsServer;
             }
+        }
+
+        public void BindNetworkAuthority(RaidAuthorityNetworkState netAuth)
+        {
+            _boundNetAuth = netAuth;
+        }
+
+        private RaidAuthorityNetworkState ResolveClientNetAuth()
+        {
+            if (_boundNetAuth != null)
+            {
+                return _boundNetAuth;
+            }
+
+            return FindAnyObjectByType<RaidAuthorityNetworkState>();
         }
 
         public event Action<AttackAttemptResult, bool, bool> AttackResolved;
@@ -506,7 +527,7 @@ namespace ZSE.Game.Runtime
             EnsureInitialized();
             if (!IsAuthority)
             {
-                RaidAuthorityNetworkState netAuth = FindAnyObjectByType<RaidAuthorityNetworkState>();
+                RaidAuthorityNetworkState netAuth = ResolveClientNetAuth();
                 if (netAuth != null && netAuth.IsSpawned)
                 {
                     byte slotIdx = slot == ActiveWeaponSlot.Firearm ? (byte)1 : (byte)0;
@@ -545,7 +566,7 @@ namespace ZSE.Game.Runtime
             EnsureInitialized();
             if (!IsAuthority)
             {
-                RaidAuthorityNetworkState netAuth = FindAnyObjectByType<RaidAuthorityNetworkState>();
+                RaidAuthorityNetworkState netAuth = ResolveClientNetAuth();
                 if (netAuth != null && netAuth.IsSpawned)
                 {
                     netAuth.RequestClientReloadServerRpc();
@@ -625,7 +646,7 @@ namespace ZSE.Game.Runtime
             EnsureInitialized();
             if (!IsAuthority)
             {
-                RaidAuthorityNetworkState netAuth = FindAnyObjectByType<RaidAuthorityNetworkState>();
+                RaidAuthorityNetworkState netAuth = ResolveClientNetAuth();
                 if (netAuth != null && netAuth.IsSpawned)
                 {
                     Vector3 clientDir = aimDirection.sqrMagnitude > 0.0001f ? aimDirection.normalized : transform.forward;
@@ -634,15 +655,9 @@ namespace ZSE.Game.Runtime
                         : transform.position + (Vector3.up * _muzzleHeight);
                     byte slotIdx = _combatState.ActiveSlot == ActiveWeaponSlot.Firearm ? (byte)1 : (byte)0;
                     netAuth.RequestClientAttackServerRpc(clientOrigin, clientDir, slotIdx);
-                    if (slotIdx == 1)
-                    {
-                        _recoilTimer = BaseRecoilDuration;
-                    }
-                    else
-                    {
-                        _meleeSwingTimer = BaseMeleeSwingDuration;
-                    }
+                    return new AttackAttemptResult(true, _combatState.ActiveSlot, 0, ActiveWeaponStats.RangeMeters, default, AttackFailureReason.None);
                 }
+
                 return new AttackAttemptResult(false, _combatState.ActiveSlot, 0, 0f, default, AttackFailureReason.Dead);
             }
 
@@ -704,6 +719,113 @@ namespace ZSE.Game.Runtime
 
             AttackResolved?.Invoke(result, hitTarget, killedTarget);
             return result;
+        }
+
+        /// <summary>
+        /// BUG-052: Plays authoritative combat VFX, recoil/swing animation, tracer, and fires AttackResolved
+        /// (for ZseProceduralAudio + Hitmarker) on a remote Co-op client when the Host confirms a shot/swing/reload.
+        /// </summary>
+        public void PlayClientReplicatedCombatFeedback(
+            byte feedbackKind,
+            byte weaponSlot,
+            bool hitTarget,
+            bool killedTarget,
+            Vector3 impactPoint)
+        {
+            EnsureInitialized();
+            if (feedbackKind == 1)
+            {
+                // Reload confirmed by host
+                _adsBlend01 = 0f;
+                _isAdsActive = false;
+                return;
+            }
+
+            if (feedbackKind != 0)
+            {
+                return;
+            }
+
+            if (weaponSlot == 1)
+            {
+                WeaponStatsSnapshot firearmStats = ActiveFirearmStats;
+                _activeRecoilScale = firearmStats.RecoilScale * Mathf.Lerp(1.0f, 0.62f, _adsBlend01);
+                _activeRecoilDuration = BaseRecoilDuration * Mathf.Clamp(firearmStats.RecoilScale, 0.75f, 1.75f);
+                _recoilTimer = _activeRecoilDuration;
+                LastFireWasSuppressed = firearmStats.IsSuppressed;
+                LastShotPelletCount = Math.Max(1, firearmStats.PelletCount);
+
+                if (_muzzleFlashObject != null)
+                {
+                    float scaleFactor = firearmStats.IsSuppressed
+                        ? 0.28f
+                        : (LastShotPelletCount > 1 ? 1.45f : 1.0f);
+                    LastMuzzleFlashScale = scaleFactor;
+                    _muzzleFlashObject.transform.localScale = _muzzleFlashBaseScale * scaleFactor;
+                    if (_activeMuzzleTip != null)
+                    {
+                        _muzzleFlashObject.transform.position = _activeMuzzleTip.position;
+                    }
+
+                    _muzzleFlashObject.SetActive(true);
+                    _muzzleFlashTimer = firearmStats.IsSuppressed ? 0.024f : 0.055f;
+                }
+
+                Vector3 tracerStart = ResolveMuzzleWorldPosition();
+                if (tracerStart.sqrMagnitude < 0.0001f)
+                {
+                    tracerStart = transform.position + (Vector3.up * _muzzleHeight) + (transform.right * 0.18f);
+                }
+
+                Vector3 tracerEnd = impactPoint.sqrMagnitude > 0.001f
+                    ? impactPoint
+                    : tracerStart + (transform.forward * firearmStats.RangeMeters);
+                Color tracerColor = firearmStats.IsSuppressed
+                    ? new Color(0.75f, 0.78f, 0.80f, 0.45f)
+                    : new Color(1.0f, 0.86f, 0.42f, 1.0f);
+                float tracerWidth = firearmStats.IsSuppressed ? 0.014f : (LastShotPelletCount > 1 ? 0.024f : 0.032f);
+                ShowTracer(tracerStart, tracerEnd, tracerColor, tracerWidth);
+
+                var confirmed = new AttackAttemptResult(
+                    true,
+                    ActiveWeaponSlot.Firearm,
+                    firearmStats.Damage,
+                    firearmStats.RangeMeters,
+                    default,
+                    AttackFailureReason.None,
+                    LastShotPelletCount);
+                AttackResolved?.Invoke(confirmed, hitTarget, killedTarget);
+            }
+            else
+            {
+                WeaponStatsSnapshot meleeStats = ActiveMeleeStats;
+                _activeMeleeSwingDuration = ResolveMeleeSwingDuration(meleeStats.WeaponId);
+                _meleeSwingTimer = _activeMeleeSwingDuration;
+                LastFireWasSuppressed = false;
+                LastShotPelletCount = 1;
+
+                Vector3 origin = _attackOriginOverride != null
+                    ? _attackOriginOverride.position
+                    : transform.position + (Vector3.up * _muzzleHeight);
+                Vector3 flatDir = transform.forward;
+                flatDir.y = 0f;
+                if (flatDir.sqrMagnitude < 0.001f) flatDir = Vector3.forward;
+                flatDir.Normalize();
+                Vector3 side = Vector3.Cross(Vector3.up, flatDir).normalized;
+                Vector3 swingStart = origin + (side * -0.75f) + (flatDir * 0.75f) + (Vector3.up * 0.15f);
+                Vector3 swingEnd = origin + (side * 0.75f) + (flatDir * (meleeStats.RangeMeters * 0.88f)) - (Vector3.up * 0.15f);
+                ShowTracer(swingStart, swingEnd, hitTarget ? new Color(0.95f, 0.28f, 0.22f, 1f) : new Color(0.90f, 0.86f, 0.70f, 0.95f), 0.10f);
+
+                var confirmed = new AttackAttemptResult(
+                    true,
+                    ActiveWeaponSlot.Melee,
+                    meleeStats.Damage,
+                    meleeStats.RangeMeters,
+                    default,
+                    AttackFailureReason.None,
+                    1);
+                AttackResolved?.Invoke(confirmed, hitTarget, killedTarget);
+            }
         }
 
         public int RequestApplyDamage(int damage, bool applyArmorMitigation = true)

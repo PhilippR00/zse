@@ -307,6 +307,8 @@ namespace ZSE.Game.Runtime
 
             if (_combatBridge != null)
             {
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                _combatBridge.BindNetworkAuthority(_cachedNetAuth);
                 _combatBridge.BindSharedNoiseBus(_noiseBus);
                 WeaponCatalogConfig catalog = _weaponCatalog ?? (_session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default());
                 if (_session != null && _session.CurrentRaid != null)
