@@ -431,8 +431,8 @@ namespace ZSE.Core.Simulation
                 : (profile != null ? profile.EquippedFirearmAttachments : WeaponAttachmentFlags.None);
 
             float weight = BaseGearWeightKg;
-            bool hasMelee = selection.TakeMelee && (profile == null || profile.Stash.GetCount(meleeId) > 0);
-            bool hasFirearm = selection.TakeFirearm && (profile == null || profile.Stash.GetCount(firearmId) > 0);
+            bool hasMelee = selection.TakeMelee && !string.IsNullOrWhiteSpace(meleeId) && (profile == null || profile.Stash.GetCount(meleeId) > 0);
+            bool hasFirearm = selection.TakeFirearm && !string.IsNullOrWhiteSpace(firearmId) && (profile == null || profile.Stash.GetCount(firearmId) > 0);
             bool hasAntidote = selection.PutAntidoteInSecureContainer && (profile == null || profile.Stash.GetCount(AntidoteItemId) > 0);
 
             if (hasMelee) weight += GetUnitWeightKg(meleeId);
@@ -451,6 +451,14 @@ namespace ZSE.Core.Simulation
                         weight += catalog.GetAttachmentWeightKg(attachments, this);
                     }
                 }
+            }
+
+            // Issue #8: When the player has packed items directly into Hub Loadout grids, weigh those exact grids.
+            if (profile != null && profile.HasPackedHubLoadoutItems)
+            {
+                weight += profile.LoadoutBackpackGrid.ComputeTotalWeightKg(this);
+                weight += profile.LoadoutSecureGrid.ComputeTotalWeightKg(this);
+                return Math.Max(0f, weight);
             }
 
             if (hasAntidote) weight += GetUnitWeightKg(AntidoteItemId);

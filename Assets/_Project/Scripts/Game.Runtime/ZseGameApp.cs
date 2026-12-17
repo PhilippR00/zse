@@ -418,10 +418,14 @@ namespace ZSE.Game.Runtime
             {
                 string activeAmmoId = _session.Profile.SelectedAmmoItemId;
                 int availAmmo = _session.Profile.Stash.GetCount(activeAmmoId);
-                int clampedAmmo = Math.Clamp(_selectedLoadout.AmmoCount, 0, Math.Min(_itemsConfig.MaxAmmoPerRaid, availAmmo));
+                int clampedAmmo = _session.Profile.HasPackedHubLoadoutItems
+                    ? 0
+                    : Math.Clamp(_selectedLoadout.AmmoCount, 0, availAmmo);
+                bool takeMelee = slot == ActiveWeaponSlot.Melee ? true : _selectedLoadout.TakeMelee;
+                bool takeFirearm = slot == ActiveWeaponSlot.Firearm ? true : _selectedLoadout.TakeFirearm;
                 _selectedLoadout = _session.CreateCurrentLoadoutSelection(
-                    _selectedLoadout.TakeMelee,
-                    _selectedLoadout.TakeFirearm,
+                    takeMelee,
+                    takeFirearm,
                     clampedAmmo,
                     _selectedLoadout.PutAntidoteInSecureContainer,
                     _selectedLoadout.BandageCount,
@@ -600,16 +604,175 @@ namespace ZSE.Game.Runtime
                 quantity,
                 _traderCatalog,
                 _itemsConfig,
-                CurrentProgressionModifiers);
+                CurrentProgressionModifiers,
+                _weaponCatalog);
 
             if (result.Succeeded)
             {
+                // Issue #1: Immediately refresh _selectedLoadout if an equipped weapon was sold & cleared.
+                ReconcileSelectedLoadoutWithProfile();
                 SyncActiveProfileFromSessionAndSave(result.RepLeveledUp ? "RUF-AUFSTIEG GESPEICHERT" : "VERKAUF GESPEICHERT");
                 _coopSession?.SyncLocalProfileToLobby();
                 NotifyStateChanged();
             }
 
             return result;
+        }
+
+        // Issue #8: Hub Loadout Grid Packing Operations (Stash <-> LoadoutBackpackGrid <-> LoadoutSecureGrid)
+        public bool TryPackItemToHubLoadout(
+            string itemId,
+            int quantity,
+            bool toSecureContainer,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null) return false;
+            if (!_session.Profile.TryPackItemFromStashToLoadout(itemId, quantity, toSecureContainer, targetX, targetY, targetRotated))
+            {
+                return false;
+            }
+
+            ReconcileSelectedLoadoutWithProfile();
+            SyncActiveProfileFromSessionAndSave("LOADOUT GEPACKT");
+            _coopSession?.SyncLocalProfileToLobby();
+            NotifyStateChanged();
+            return true;
+        }
+
+        public bool TryPackStashInstanceToHubLoadout(
+            string stashInstanceId,
+            bool toSecureContainer,
+            int? explicitQuantity = null,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null) return false;
+            if (!_session.Profile.TryPackStashInstanceToLoadout(stashInstanceId, toSecureContainer, explicitQuantity, targetX, targetY, targetRotated))
+            {
+                return false;
+            }
+
+            ReconcileSelectedLoadoutWithProfile();
+            SyncActiveProfileFromSessionAndSave("LOADOUT GEPACKT");
+            _coopSession?.SyncLocalProfileToLobby();
+            NotifyStateChanged();
+            return true;
+        }
+
+        public bool TryUnpackHubLoadoutInstanceToStash(
+            string loadoutInstanceId,
+            bool fromSecureContainer,
+            int? explicitQuantity = null,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null) return false;
+            if (!_session.Profile.TryUnpackLoadoutInstanceToStash(loadoutInstanceId, fromSecureContainer, explicitQuantity, targetX, targetY, targetRotated))
+            {
+                return false;
+            }
+
+            ReconcileSelectedLoadoutWithProfile();
+            SyncActiveProfileFromSessionAndSave("INS LAGER GELEGT");
+            _coopSession?.SyncLocalProfileToLobby();
+            NotifyStateChanged();
+            return true;
+        }
+
+        public bool TryMoveHubLoadoutItem(bool inSecureContainer, string instanceId, int targetX, int targetY, bool targetRotated)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null) return false;
+            if (!_session.Profile.TryMoveInLoadoutGrid(inSecureContainer, instanceId, targetX, targetY, targetRotated))
+            {
+                return false;
+            }
+
+            SyncActiveProfileFromSessionAndSave("LOADOUT SORTIERT");
+            NotifyStateChanged();
+            return true;
+        }
+
+        public bool TryRotateHubLoadoutItem(bool inSecureContainer, string instanceId)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null) return false;
+            if (!_session.Profile.TryRotateInLoadoutGrid(inSecureContainer, instanceId))
+            {
+                return false;
+            }
+
+            SyncActiveProfileFromSessionAndSave("ITEM GEDREHT");
+            NotifyStateChanged();
+            return true;
+        }
+
+        public bool TryTransferHubLoadoutItem(
+            string instanceId,
+            bool fromSecureContainer,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null) return false;
+            if (!_session.Profile.TryTransferBetweenLoadoutGrids(instanceId, fromSecureContainer, targetX, targetY, targetRotated))
+            {
+                return false;
+            }
+
+            ReconcileSelectedLoadoutWithProfile();
+            SyncActiveProfileFromSessionAndSave("LOADOUT AKTUALISIERT");
+            _coopSession?.SyncLocalProfileToLobby();
+            NotifyStateChanged();
+            return true;
+        }
+
+        public bool TrySplitHubLoadoutItem(
+            bool inSecureContainer,
+            string instanceId,
+            int? explicitQuantity = null,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null,
+            bool? targetInSecureContainer = null)
+        {
+            InitializeIfNeeded();
+            if (!CanEditLocalHubProfile || _session == null) return false;
+            if (!_session.Profile.TrySplitInLoadoutGrid(inSecureContainer, instanceId, out _, explicitQuantity, targetX, targetY, targetRotated, targetInSecureContainer))
+            {
+                return false;
+            }
+
+            SyncActiveProfileFromSessionAndSave("STAPEL HALBIERT");
+            NotifyStateChanged();
+            return true;
+        }
+
+        private void ReconcileSelectedLoadoutWithProfile()
+        {
+            if (_session == null || _session.Profile == null) return;
+            PlayerProfileState p = _session.Profile;
+            bool hasMelee = !string.IsNullOrWhiteSpace(p.SelectedMeleeWeaponId) && p.Stash.GetCount(p.SelectedMeleeWeaponId) > 0;
+            bool hasFirearm = !string.IsNullOrWhiteSpace(p.SelectedFirearmWeaponId) && p.Stash.GetCount(p.SelectedFirearmWeaponId) > 0;
+            bool packedMode = p.HasPackedHubLoadoutItems;
+
+            _selectedLoadout = _session.CreateCurrentLoadoutSelection(
+                _selectedLoadout.TakeMelee && hasMelee,
+                _selectedLoadout.TakeFirearm && hasFirearm,
+                packedMode ? 0 : Math.Min(_selectedLoadout.AmmoCount, p.Stash.GetCount(p.SelectedAmmoItemId)),
+                packedMode ? false : _selectedLoadout.PutAntidoteInSecureContainer,
+                packedMode ? 0 : _selectedLoadout.BandageCount,
+                packedMode ? 0 : _selectedLoadout.MedkitCount,
+                packedMode ? 0 : _selectedLoadout.FoodCount,
+                packedMode ? 0 : _selectedLoadout.WaterCount);
         }
 
         public BunkerActionResult TryUpgradeBunkerStation(

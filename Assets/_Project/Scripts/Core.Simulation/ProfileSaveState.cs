@@ -34,6 +34,8 @@ namespace ZSE.Core.Simulation
         public int StashGridHeight { get; set; } = 12;
         public List<ItemStack> Stash { get; set; } = new List<ItemStack>();
         public List<GridPlacementSaveData> StashGridPlacements { get; set; } = new List<GridPlacementSaveData>();
+        public List<GridPlacementSaveData> LoadoutBackpackPlacements { get; set; } = new List<GridPlacementSaveData>();
+        public List<GridPlacementSaveData> LoadoutSecurePlacements { get; set; } = new List<GridPlacementSaveData>();
         public LoadoutSelection LastLoadout { get; set; } = new LoadoutSelection(
             true,
             true,
@@ -90,6 +92,24 @@ namespace ZSE.Core.Simulation
                 }
             }
 
+            var bpCopy = new List<GridPlacementSaveData>(LoadoutBackpackPlacements != null ? LoadoutBackpackPlacements.Count : 0);
+            if (LoadoutBackpackPlacements != null)
+            {
+                for (int i = 0; i < LoadoutBackpackPlacements.Count; i++)
+                {
+                    bpCopy.Add(LoadoutBackpackPlacements[i]);
+                }
+            }
+
+            var secCopy = new List<GridPlacementSaveData>(LoadoutSecurePlacements != null ? LoadoutSecurePlacements.Count : 0);
+            if (LoadoutSecurePlacements != null)
+            {
+                for (int i = 0; i < LoadoutSecurePlacements.Count; i++)
+                {
+                    secCopy.Add(LoadoutSecurePlacements[i]);
+                }
+            }
+
             var traderCopy = new List<TraderProgressSaveData>(TraderReputation != null ? TraderReputation.Count : 0);
             if (TraderReputation != null)
             {
@@ -142,6 +162,8 @@ namespace ZSE.Core.Simulation
                 StashGridHeight = Math.Max(4, StashGridHeight),
                 Stash = stashCopy,
                 StashGridPlacements = gridCopy,
+                LoadoutBackpackPlacements = bpCopy,
+                LoadoutSecurePlacements = secCopy,
                 LastLoadout = LastLoadout,
                 SelectedSectorId = string.IsNullOrWhiteSpace(SelectedSectorId) ? DefaultSectorId : SelectedSectorId.Trim(),
                 PreferredTimeOfDay = PreferredTimeOfDay,
@@ -335,6 +357,8 @@ namespace ZSE.Core.Simulation
             target.StashGridHeight = Math.Max(4, session.Profile.StashGrid.Height);
             target.Stash = session.Profile.Stash.ToSortedList();
             target.StashGridPlacements = session.Profile.StashGrid.ExportPlacements();
+            target.LoadoutBackpackPlacements = session.Profile.LoadoutBackpackGrid.ExportPlacements();
+            target.LoadoutSecurePlacements = session.Profile.LoadoutSecureGrid.ExportPlacements();
             target.LastLoadout = loadout.HasExplicitWeaponSelection
                 ? loadout
                 : new LoadoutSelection(

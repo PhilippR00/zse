@@ -4,6 +4,21 @@ using System.Globalization;
 
 namespace ZSE.Core.Simulation
 {
+    public readonly struct WeaponReconcileResult
+    {
+        public bool MeleeCleared { get; }
+        public bool FirearmCleared { get; }
+        public int ReturnedModsCount { get; }
+        public bool AnyCleared => MeleeCleared || FirearmCleared;
+
+        public WeaponReconcileResult(bool meleeCleared, bool firearmCleared, int returnedModsCount)
+        {
+            MeleeCleared = meleeCleared;
+            FirearmCleared = firearmCleared;
+            ReturnedModsCount = Math.Max(0, returnedModsCount);
+        }
+    }
+
     public sealed class PlayerProfileState
     {
         private readonly ItemsAndLoadoutsConfig _config;
@@ -31,6 +46,11 @@ namespace ZSE.Core.Simulation
         public bool IsCrewUndersupplied { get; private set; }
         public InventoryContainer Stash { get; }
         public InventoryGrid StashGrid { get; private set; }
+        public InventoryGrid LoadoutBackpackGrid { get; private set; }
+        public InventoryGrid LoadoutSecureGrid { get; private set; }
+        public bool HasPackedHubLoadoutItems =>
+            (LoadoutBackpackGrid != null && !LoadoutBackpackGrid.IsEmpty) ||
+            (LoadoutSecureGrid != null && !LoadoutSecureGrid.IsEmpty);
         public string SelectedMeleeWeaponId { get; private set; }
         public string SelectedFirearmWeaponId { get; private set; }
         public string SelectedAmmoItemId { get; private set; }
@@ -49,6 +69,8 @@ namespace ZSE.Core.Simulation
             SecureGridHeight = config.SecureGridHeight;
             Stash = new InventoryContainer();
             StashGrid = new InventoryGrid(config.StashGridWidth, config.StashGridHeight);
+            LoadoutBackpackGrid = new InventoryGrid(config.BackpackGridWidth, config.BackpackGridHeight);
+            LoadoutSecureGrid = new InventoryGrid(config.SecureGridWidth, config.SecureGridHeight);
             SelectedMeleeWeaponId = config.MeleeWeaponId;
             SelectedFirearmWeaponId = config.FirearmWeaponId;
             SelectedAmmoItemId = config.AmmoItemId;
@@ -131,30 +153,452 @@ namespace ZSE.Core.Simulation
 
         public void SetSelectedMeleeWeapon(string weaponId)
         {
-            SelectedMeleeWeaponId = string.IsNullOrWhiteSpace(weaponId) ? _config.MeleeWeaponId : weaponId.Trim();
+            SelectedMeleeWeaponId = string.IsNullOrWhiteSpace(weaponId) ? string.Empty : weaponId.Trim();
+        }
+
+        public void ClearSelectedMeleeWeapon()
+        {
+            SelectedMeleeWeaponId = string.Empty;
         }
 
         public void SetSelectedFirearmWeapon(string weaponId, string ammoItemId = null)
         {
-            SelectedFirearmWeaponId = string.IsNullOrWhiteSpace(weaponId) ? _config.FirearmWeaponId : weaponId.Trim();
+            SelectedFirearmWeaponId = string.IsNullOrWhiteSpace(weaponId) ? string.Empty : weaponId.Trim();
             if (!string.IsNullOrWhiteSpace(ammoItemId))
             {
                 SelectedAmmoItemId = ammoItemId.Trim();
             }
-            else if (WeaponCatalogConfig.Default().TryGetWeapon(SelectedFirearmWeaponId, out WeaponDefinition def) &&
+            else if (!string.IsNullOrEmpty(SelectedFirearmWeaponId) &&
+                     WeaponCatalogConfig.Default().TryGetWeapon(SelectedFirearmWeaponId, out WeaponDefinition def) &&
                      !string.IsNullOrWhiteSpace(def.AmmoItemId))
             {
                 SelectedAmmoItemId = def.AmmoItemId;
             }
-            else
+            else if (string.IsNullOrWhiteSpace(SelectedAmmoItemId))
             {
                 SelectedAmmoItemId = _config.AmmoItemId;
             }
         }
 
+        public void ClearSelectedFirearmWeapon()
+        {
+            SelectedFirearmWeaponId = string.Empty;
+        }
+
         public void SetEquippedFirearmAttachments(WeaponAttachmentFlags attachments)
         {
             EquippedFirearmAttachments = attachments;
+        }
+
+        /// <summary>
+        /// Issue #1: Ensures no sold or lost weapon remains lingering in the Hub Einsatz-Loadout.
+        /// If the equipped firearm is no longer present in Stash, any mounted attachments are safely
+        /// returned to Stash before clearing the firearm slot so no mods are orphaned or lost.
+        /// </summary>
+        public WeaponReconcileResult ReconcileEquippedWeaponsWithStash(WeaponCatalogConfig weaponCatalog = null)
+        {
+            bool meleeCleared = false;
+            bool firearmCleared = false;
+            int returnedMods = 0;
+
+            if (!string.IsNullOrWhiteSpace(SelectedMeleeWeaponId) &&
+                Stash.GetCount(SelectedMeleeWeaponId) <= 0)
+            {
+                SelectedMeleeWeaponId = string.Empty;
+                meleeCleared = true;
+            }
+
+            if (!string.IsNullOrWhiteSpace(SelectedFirearmWeaponId) &&
+                Stash.GetCount(SelectedFirearmWeaponId) <= 0)
+            {
+                if (EquippedFirearmAttachments != WeaponAttachmentFlags.None)
+                {
+                    WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+                    List<string> modIds = catalog.ExpandAttachmentItemIds(EquippedFirearmAttachments);
+                    for (int i = 0; i < modIds.Count; i++)
+                    {
+                        AddToStash(modIds[i], 1);
+                        returnedMods++;
+                    }
+
+                    EquippedFirearmAttachments = WeaponAttachmentFlags.None;
+                }
+
+                SelectedFirearmWeaponId = string.Empty;
+                firearmCleared = true;
+            }
+
+            return new WeaponReconcileResult(meleeCleared, firearmCleared, returnedMods);
+        }
+
+        /// <summary>
+        /// Issue #8: Atomically packs an item quantity from Stash into the Hub Loadout Backpack or Secure grid.
+        /// </summary>
+        public bool TryPackItemFromStashToLoadout(
+            string itemId,
+            int quantity,
+            bool toSecureContainer,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null)
+        {
+            if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0 || !_config.TryGetItem(itemId, out ItemDefinition def))
+            {
+                return false;
+            }
+
+            ReconcileStashGridWithLegacyContainer();
+            if (Stash.GetCount(def.Id) < quantity)
+            {
+                return false;
+            }
+
+            InventoryGrid dest = toSecureContainer ? LoadoutSecureGrid : LoadoutBackpackGrid;
+            if (toSecureContainer && !CanLoadoutSecureAccept(def.Id))
+            {
+                return false;
+            }
+
+            if (targetX.HasValue && targetY.HasValue)
+            {
+                bool rot = targetRotated ?? false;
+                if (!CanPlaceOrMergeInGrid(dest, def.Id, quantity, targetX.Value, targetY.Value, rot))
+                {
+                    return false;
+                }
+
+                if (!TryRemoveFromStash(def.Id, quantity))
+                {
+                    return false;
+                }
+
+                if (!TryPlaceOrMergeIntoGrid(dest, def.Id, quantity, targetX.Value, targetY.Value, rot))
+                {
+                    AddToStash(def.Id, quantity);
+                    return false;
+                }
+
+                return true;
+            }
+
+            if (!dest.CanAutoAdd(def.Id, quantity, _config))
+            {
+                return false;
+            }
+
+            if (!TryRemoveFromStash(def.Id, quantity))
+            {
+                return false;
+            }
+
+            if (!dest.TryAutoAdd(def.Id, quantity, _config))
+            {
+                AddToStash(def.Id, quantity);
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Issue #8: Atomically packs a specific StashGrid tile (or a split portion of it) into Loadout Backpack/Secure.
+        /// </summary>
+        public bool TryPackStashInstanceToLoadout(
+            string stashInstanceId,
+            bool toSecureContainer,
+            int? explicitQuantity = null,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null)
+        {
+            ReconcileStashGridWithLegacyContainer();
+            GridItemPlacement src = StashGrid.FindByInstanceId(stashInstanceId);
+            if (src == null || src.Quantity <= 0)
+            {
+                return false;
+            }
+
+            int moveQty = explicitQuantity.HasValue
+                ? Math.Clamp(explicitQuantity.Value, 1, src.Quantity)
+                : src.Quantity;
+
+            InventoryGrid dest = toSecureContainer ? LoadoutSecureGrid : LoadoutBackpackGrid;
+            if (toSecureContainer && !CanLoadoutSecureAccept(src.ItemId))
+            {
+                return false;
+            }
+
+            bool rot = targetRotated ?? src.IsRotated;
+            if (targetX.HasValue && targetY.HasValue)
+            {
+                if (!CanPlaceOrMergeInGrid(dest, src.ItemId, moveQty, targetX.Value, targetY.Value, rot))
+                {
+                    return false;
+                }
+            }
+            else if (!dest.CanAutoAdd(src.ItemId, moveQty, _config))
+            {
+                return false;
+            }
+
+            string itemId = src.ItemId;
+            if (!StashGrid.TryRemoveInstance(stashInstanceId, moveQty, out _))
+            {
+                return false;
+            }
+
+            Stash.TryRemove(itemId, moveQty);
+
+            bool placed = (targetX.HasValue && targetY.HasValue)
+                ? TryPlaceOrMergeIntoGrid(dest, itemId, moveQty, targetX.Value, targetY.Value, rot)
+                : dest.TryAutoAdd(itemId, moveQty, _config);
+
+            if (!placed)
+            {
+                AddToStash(itemId, moveQty);
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Issue #8: Atomically unpacks an item tile from Loadout Backpack or Secure back into Stash.
+        /// </summary>
+        public bool TryUnpackLoadoutInstanceToStash(
+            string loadoutInstanceId,
+            bool fromSecureContainer,
+            int? explicitQuantity = null,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null)
+        {
+            ReconcileStashGridWithLegacyContainer();
+            InventoryGrid srcGrid = fromSecureContainer ? LoadoutSecureGrid : LoadoutBackpackGrid;
+            GridItemPlacement src = srcGrid.FindByInstanceId(loadoutInstanceId);
+            if (src == null || src.Quantity <= 0)
+            {
+                return false;
+            }
+
+            int moveQty = explicitQuantity.HasValue
+                ? Math.Clamp(explicitQuantity.Value, 1, src.Quantity)
+                : src.Quantity;
+
+            bool rot = targetRotated ?? src.IsRotated;
+            if (targetX.HasValue && targetY.HasValue)
+            {
+                if (!CanPlaceOrMergeInGrid(StashGrid, src.ItemId, moveQty, targetX.Value, targetY.Value, rot))
+                {
+                    return false;
+                }
+            }
+            else if (!StashGrid.CanAutoAdd(src.ItemId, moveQty, _config))
+            {
+                return false;
+            }
+
+            string itemId = src.ItemId;
+            int oldX = src.X;
+            int oldY = src.Y;
+            bool oldRot = src.IsRotated;
+            if (!srcGrid.TryRemoveInstance(loadoutInstanceId, moveQty, out _))
+            {
+                return false;
+            }
+
+            bool placed = (targetX.HasValue && targetY.HasValue)
+                ? TryPlaceOrMergeIntoGrid(StashGrid, itemId, moveQty, targetX.Value, targetY.Value, rot)
+                : StashGrid.TryAutoAdd(itemId, moveQty, _config);
+
+            if (!placed)
+            {
+                if (!srcGrid.TryPlaceNew(itemId, moveQty, oldX, oldY, oldRot, _config, out _))
+                {
+                    srcGrid.TryAutoAdd(itemId, moveQty, _config);
+                }
+
+                return false;
+            }
+
+            Stash.TryAdd(itemId, moveQty);
+            return true;
+        }
+
+        public bool TryMoveInLoadoutGrid(bool inSecureContainer, string instanceId, int targetX, int targetY, bool targetRotated)
+        {
+            InventoryGrid grid = inSecureContainer ? LoadoutSecureGrid : LoadoutBackpackGrid;
+            return grid.TryMove(instanceId, targetX, targetY, targetRotated, _config);
+        }
+
+        public bool TryRotateInLoadoutGrid(bool inSecureContainer, string instanceId)
+        {
+            InventoryGrid grid = inSecureContainer ? LoadoutSecureGrid : LoadoutBackpackGrid;
+            return grid.TryRotateInPlace(instanceId, _config);
+        }
+
+        public bool TryTransferBetweenLoadoutGrids(
+            string instanceId,
+            bool fromSecureContainer,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null)
+        {
+            InventoryGrid src = fromSecureContainer ? LoadoutSecureGrid : LoadoutBackpackGrid;
+            InventoryGrid dst = fromSecureContainer ? LoadoutBackpackGrid : LoadoutSecureGrid;
+            if (!fromSecureContainer)
+            {
+                GridItemPlacement cand = src.FindByInstanceId(instanceId);
+                if (cand == null || !CanLoadoutSecureAccept(cand.ItemId))
+                {
+                    return false;
+                }
+            }
+
+            return InventoryGrid.TryTransfer(src, instanceId, dst, _config, targetX, targetY, targetRotated);
+        }
+
+        public bool TrySplitInLoadoutGrid(
+            bool inSecureContainer,
+            string instanceId,
+            out GridItemPlacement splitStack,
+            int? explicitSplitQuantity = null,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null,
+            bool? targetInSecureContainer = null)
+        {
+            splitStack = null;
+            bool destSecure = targetInSecureContainer ?? inSecureContainer;
+            if (destSecure == inSecureContainer)
+            {
+                InventoryGrid grid = inSecureContainer ? LoadoutSecureGrid : LoadoutBackpackGrid;
+                return grid.TrySplitStack(instanceId, _config, out splitStack, explicitSplitQuantity, targetX, targetY, targetRotated);
+            }
+
+            InventoryGrid sourceGrid = inSecureContainer ? LoadoutSecureGrid : LoadoutBackpackGrid;
+            InventoryGrid destGrid = destSecure ? LoadoutSecureGrid : LoadoutBackpackGrid;
+            GridItemPlacement source = sourceGrid.FindByInstanceId(instanceId);
+            if (source == null || source.Quantity < 2)
+            {
+                return false;
+            }
+
+            if (destSecure && !CanLoadoutSecureAccept(source.ItemId))
+            {
+                return false;
+            }
+
+            int moveQty = explicitSplitQuantity.HasValue
+                ? Math.Clamp(explicitSplitQuantity.Value, 1, source.Quantity - 1)
+                : Math.Max(1, source.Quantity / 2);
+
+            int destX;
+            int destY;
+            bool destRot;
+            if (targetX.HasValue && targetY.HasValue)
+            {
+                destRot = targetRotated ?? source.IsRotated;
+                int w = destRot ? source.BaseHeight : source.BaseWidth;
+                int h = destRot ? source.BaseWidth : source.BaseHeight;
+                if (!destGrid.CanPlaceRect(targetX.Value, targetY.Value, w, h))
+                {
+                    return false;
+                }
+
+                destX = targetX.Value;
+                destY = targetY.Value;
+            }
+            else if (!destGrid.TryFindFreePlacement(source.ItemId, _config, out destX, out destY, out destRot))
+            {
+                return false;
+            }
+
+            if (!destGrid.TryPlaceNew(source.ItemId, moveQty, destX, destY, destRot, _config, out splitStack))
+            {
+                return false;
+            }
+
+            source.Quantity -= moveQty;
+            return true;
+        }
+
+        public bool TrySplitInStashGrid(
+            string instanceId,
+            out GridItemPlacement splitStack,
+            int? explicitSplitQuantity = null,
+            int? targetX = null,
+            int? targetY = null,
+            bool? targetRotated = null)
+        {
+            ReconcileStashGridWithLegacyContainer();
+            return StashGrid.TrySplitStack(instanceId, _config, out splitStack, explicitSplitQuantity, targetX, targetY, targetRotated);
+        }
+
+        public int GetTotalPackedLoadoutCount(string itemId)
+        {
+            if (string.IsNullOrWhiteSpace(itemId))
+            {
+                return 0;
+            }
+
+            return LoadoutBackpackGrid.GetCount(itemId) + LoadoutSecureGrid.GetCount(itemId);
+        }
+
+        private bool CanLoadoutSecureAccept(string itemId)
+        {
+            if (string.IsNullOrWhiteSpace(itemId))
+            {
+                return false;
+            }
+
+            if (LoadoutSecureGrid.GetCount(itemId) > 0)
+            {
+                return true;
+            }
+
+            return LoadoutSecureGrid.DistinctItemCount < Math.Max(1, SecureContainerCapacity);
+        }
+
+        private bool CanPlaceOrMergeInGrid(InventoryGrid grid, string itemId, int quantity, int x, int y, bool rotated)
+        {
+            if (grid == null || string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
+            {
+                return false;
+            }
+
+            GridItemPlacement occupant = grid.GetItemAtCell(x, y);
+            if (occupant != null && string.Equals(occupant.ItemId, itemId, StringComparison.Ordinal))
+            {
+                int maxStack = _config.TryGetItem(itemId, out ItemDefinition def) ? def.MaxStack : 1;
+                if (occupant.Quantity + quantity <= maxStack)
+                {
+                    return true;
+                }
+            }
+
+            return grid.CanPlaceAt(itemId, x, y, rotated, _config);
+        }
+
+        private bool TryPlaceOrMergeIntoGrid(InventoryGrid grid, string itemId, int quantity, int x, int y, bool rotated)
+        {
+            if (grid == null || string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
+            {
+                return false;
+            }
+
+            GridItemPlacement occupant = grid.GetItemAtCell(x, y);
+            if (occupant != null && string.Equals(occupant.ItemId, itemId, StringComparison.Ordinal))
+            {
+                int maxStack = _config.TryGetItem(itemId, out ItemDefinition def) ? def.MaxStack : 1;
+                if (occupant.Quantity + quantity <= maxStack)
+                {
+                    occupant.Quantity += quantity;
+                    return true;
+                }
+            }
+
+            return grid.TryPlaceNew(itemId, quantity, x, y, rotated, _config, out _);
         }
 
         public int GetTraderVolume(string traderId)
@@ -513,6 +957,9 @@ namespace ZSE.Core.Simulation
                 StashGrid = new InventoryGrid(targetStashW, targetStashH);
             }
 
+            LoadoutBackpackGrid = new InventoryGrid(BackpackGridWidth, BackpackGridHeight);
+            LoadoutSecureGrid = new InventoryGrid(SecureGridWidth, SecureGridHeight);
+
             Stash.Clear();
             if (stash != null)
             {
@@ -619,9 +1066,20 @@ namespace ZSE.Core.Simulation
                 }
             }
 
+            if (record.LoadoutBackpackPlacements != null && record.LoadoutBackpackPlacements.Count > 0)
+            {
+                LoadoutBackpackGrid.ImportPlacements(record.LoadoutBackpackPlacements, null, _config);
+            }
+
+            if (record.LoadoutSecurePlacements != null && record.LoadoutSecurePlacements.Count > 0)
+            {
+                LoadoutSecureGrid.ImportPlacements(record.LoadoutSecurePlacements, null, _config);
+            }
+
             SetSelectedMeleeWeapon(record.LastLoadout.MeleeWeaponId);
             SetSelectedFirearmWeapon(record.LastLoadout.FirearmWeaponId, record.LastLoadout.AmmoItemId);
             EquippedFirearmAttachments = record.LastLoadout.FirearmAttachments;
+            ReconcileEquippedWeaponsWithStash();
         }
     }
 }

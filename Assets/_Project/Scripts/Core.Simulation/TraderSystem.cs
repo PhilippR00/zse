@@ -739,7 +739,8 @@ namespace ZSE.Core.Simulation
             int quantity,
             TraderCatalogConfig tradersConfig,
             ItemsAndLoadoutsConfig itemsConfig,
-            PlayerProgressionModifiers progressionModifiers = null)
+            PlayerProgressionModifiers progressionModifiers = null,
+            WeaponCatalogConfig weaponCatalog = null)
         {
             if (profile == null)
             {
@@ -786,6 +787,9 @@ namespace ZSE.Core.Simulation
                     trader.TraderId, itemDef.Id, 0, 0, repBefore, repBefore, "Konnte Gegenstand nicht aus Stash entfernen.");
             }
 
+            // Issue #1: Immediately clear sold weapon from Einsatz-Loadout and safely return any mounted mods to Stash.
+            WeaponReconcileResult weaponReconcile = profile.ReconcileEquippedWeaponsWithStash(weaponCatalog);
+
             profile.AddCredits(totalPayout);
             profile.AddTraderVolume(trader.TraderId, totalPayout);
             int repAfter = trader.GetReputationLevel(profile.GetTraderVolume(trader.TraderId));
@@ -805,6 +809,16 @@ namespace ZSE.Core.Simulation
                     quantity,
                     itemDef.DisplayName,
                     totalPayout);
+
+            if (weaponReconcile.AnyCleared)
+            {
+                msg += weaponReconcile.ReturnedModsCount > 0
+                    ? string.Format(
+                        CultureInfo.InvariantCulture,
+                        " Aus Einsatz-Loadout entfernt ({0} Mod(s) im Stash gesichert).",
+                        weaponReconcile.ReturnedModsCount)
+                    : " Aus Einsatz-Loadout entfernt.";
+            }
 
             return new TradeTransactionResult(
                 succeeded: true,

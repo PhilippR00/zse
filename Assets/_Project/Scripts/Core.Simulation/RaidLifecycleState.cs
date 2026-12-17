@@ -35,8 +35,12 @@ namespace ZSE.Core.Simulation
         public int MedkitCount { get; }
         public int FoodCount { get; }
         public int WaterCount { get; }
-        public string MeleeWeaponId => string.IsNullOrWhiteSpace(_meleeWeaponId) ? "melee_crowbar" : _meleeWeaponId;
-        public string FirearmWeaponId => string.IsNullOrWhiteSpace(_firearmWeaponId) ? "gun_pistol_9mm" : _firearmWeaponId;
+        public string MeleeWeaponId => _hasExplicitWeaponSelection
+            ? (_meleeWeaponId ?? string.Empty)
+            : (string.IsNullOrWhiteSpace(_meleeWeaponId) ? "melee_crowbar" : _meleeWeaponId);
+        public string FirearmWeaponId => _hasExplicitWeaponSelection
+            ? (_firearmWeaponId ?? string.Empty)
+            : (string.IsNullOrWhiteSpace(_firearmWeaponId) ? "gun_pistol_9mm" : _firearmWeaponId);
         public string AmmoItemId => string.IsNullOrWhiteSpace(_ammoItemId) ? "ammo_9mm" : _ammoItemId;
         public WeaponAttachmentFlags FirearmAttachments { get; }
         internal bool HasExplicitWeaponSelection => _hasExplicitWeaponSelection;
@@ -94,14 +98,15 @@ namespace ZSE.Core.Simulation
             FoodCount = Math.Max(0, foodCount);
             WaterCount = Math.Max(0, waterCount);
 
-            _meleeWeaponId = string.IsNullOrWhiteSpace(meleeWeaponId) ? "melee_crowbar" : meleeWeaponId.Trim();
-            _firearmWeaponId = string.IsNullOrWhiteSpace(firearmWeaponId) ? "gun_pistol_9mm" : firearmWeaponId.Trim();
+            _meleeWeaponId = meleeWeaponId == null ? "melee_crowbar" : meleeWeaponId.Trim();
+            _firearmWeaponId = firearmWeaponId == null ? "gun_pistol_9mm" : firearmWeaponId.Trim();
 
             if (!string.IsNullOrWhiteSpace(ammoItemId))
             {
                 _ammoItemId = ammoItemId.Trim();
             }
-            else if (WeaponCatalogConfig.Default().TryGetWeapon(_firearmWeaponId, out WeaponDefinition firearmDef) &&
+            else if (!string.IsNullOrEmpty(_firearmWeaponId) &&
+                     WeaponCatalogConfig.Default().TryGetWeapon(_firearmWeaponId, out WeaponDefinition firearmDef) &&
                      !string.IsNullOrWhiteSpace(firearmDef.AmmoItemId))
             {
                 _ammoItemId = firearmDef.AmmoItemId;
@@ -915,23 +920,22 @@ namespace ZSE.Core.Simulation
             int foodCount = -1,
             int waterCount = -1)
         {
-            string meleeId = !string.IsNullOrWhiteSpace(Profile.SelectedMeleeWeaponId)
-                ? Profile.SelectedMeleeWeaponId
-                : Config.MeleeWeaponId;
-            string firearmId = !string.IsNullOrWhiteSpace(Profile.SelectedFirearmWeaponId)
-                ? Profile.SelectedFirearmWeaponId
-                : Config.FirearmWeaponId;
+            string meleeId = Profile.SelectedMeleeWeaponId ?? string.Empty;
+            string firearmId = Profile.SelectedFirearmWeaponId ?? string.Empty;
             string ammoId = ResolveFirearmAmmoItemId(firearmId, Profile.SelectedAmmoItemId);
 
+            bool effectiveTakeMelee = takeMelee && !string.IsNullOrWhiteSpace(meleeId);
+            bool effectiveTakeFirearm = takeFirearm && !string.IsNullOrWhiteSpace(firearmId);
+
             return new LoadoutSelection(
-                takeMelee,
-                takeFirearm,
-                ammoCount ?? Config.DefaultAmmoCount,
+                effectiveTakeMelee,
+                effectiveTakeFirearm,
+                ammoCount ?? (Profile.HasPackedHubLoadoutItems ? 0 : Config.DefaultAmmoCount),
                 putAntidoteInSecureContainer,
-                bandageCount >= 0 ? bandageCount : Config.DefaultBandageCount,
-                medkitCount >= 0 ? medkitCount : Config.DefaultMedkitCount,
-                foodCount >= 0 ? foodCount : Config.DefaultFoodCount,
-                waterCount >= 0 ? waterCount : Config.DefaultWaterCount,
+                bandageCount >= 0 ? bandageCount : (Profile.HasPackedHubLoadoutItems ? 0 : Config.DefaultBandageCount),
+                medkitCount >= 0 ? medkitCount : (Profile.HasPackedHubLoadoutItems ? 0 : Config.DefaultMedkitCount),
+                foodCount >= 0 ? foodCount : (Profile.HasPackedHubLoadoutItems ? 0 : Config.DefaultFoodCount),
+                waterCount >= 0 ? waterCount : (Profile.HasPackedHubLoadoutItems ? 0 : Config.DefaultWaterCount),
                 meleeId,
                 firearmId,
                 ammoId,
@@ -973,23 +977,23 @@ namespace ZSE.Core.Simulation
 
             string selectedMeleeId = selection.HasExplicitWeaponSelection
                 ? selection.MeleeWeaponId
-                : (!string.IsNullOrWhiteSpace(Profile.SelectedMeleeWeaponId) ? Profile.SelectedMeleeWeaponId : Config.MeleeWeaponId);
+                : (Profile.SelectedMeleeWeaponId ?? string.Empty);
             string selectedFirearmId = selection.HasExplicitWeaponSelection
                 ? selection.FirearmWeaponId
-                : (!string.IsNullOrWhiteSpace(Profile.SelectedFirearmWeaponId) ? Profile.SelectedFirearmWeaponId : Config.FirearmWeaponId);
+                : (Profile.SelectedFirearmWeaponId ?? string.Empty);
             string selectedAmmoId = ResolveFirearmAmmoItemId(
                 selectedFirearmId,
                 selection.HasExplicitWeaponSelection ? selection.AmmoItemId : Profile.SelectedAmmoItemId);
 
             string meleeId = string.Empty;
-            if (selection.TakeMelee && Profile.TryRemoveFromStash(selectedMeleeId, 1))
+            if (selection.TakeMelee && !string.IsNullOrWhiteSpace(selectedMeleeId) && Profile.TryRemoveFromStash(selectedMeleeId, 1))
             {
                 meleeId = selectedMeleeId;
             }
 
             string firearmId = string.Empty;
             WeaponAttachmentFlags activeAttachments = WeaponAttachmentFlags.None;
-            if (selection.TakeFirearm && Profile.TryRemoveFromStash(selectedFirearmId, 1))
+            if (selection.TakeFirearm && !string.IsNullOrWhiteSpace(selectedFirearmId) && Profile.TryRemoveFromStash(selectedFirearmId, 1))
             {
                 firearmId = selectedFirearmId;
                 WeaponAttachmentFlags supportedMask = WeaponCatalog.TryGetWeapon(firearmId, out WeaponDefinition firearmDef)
@@ -1038,29 +1042,52 @@ namespace ZSE.Core.Simulation
                 selectedAmmoId,
                 activeAttachments);
 
-            if (selection.AmmoCount > 0)
+            // Issue #8: If the player packed items directly into Hub Loadout grids (Backpack/Secure),
+            // transfer those exact placements (preserving X/Y/Rotation and unlimited ammo/supplies) into the raid.
+            if (Profile.HasPackedHubLoadoutItems)
             {
-                int clampedAmmo = Math.Min(selection.AmmoCount, Config.MaxAmmoPerRaid);
-                int takenAmmo = Profile.RemoveUpToFromStash(selectedAmmoId, clampedAmmo);
-                if (takenAmmo > 0 && !raidLoadout.TryAddInitialBackpackItem(selectedAmmoId, takenAmmo))
+                List<GridPlacementSaveData> bpPacked = Profile.LoadoutBackpackGrid.ExportPlacements();
+                if (bpPacked.Count > 0)
                 {
-                    Profile.AddToStash(selectedAmmoId, takenAmmo);
+                    raidLoadout.BackpackGrid.ImportPlacements(bpPacked, null, Config);
+                    Profile.LoadoutBackpackGrid.Clear();
                 }
-            }
 
-            if (selection.PutAntidoteInSecureContainer &&
-                Profile.TryRemoveFromStash(Config.AntidoteItemId, 1))
+                List<GridPlacementSaveData> secPacked = Profile.LoadoutSecureGrid.ExportPlacements();
+                if (secPacked.Count > 0)
+                {
+                    raidLoadout.SecureGrid.ImportPlacements(secPacked, null, Config);
+                    Profile.LoadoutSecureGrid.Clear();
+                }
+
+                raidLoadout.SyncLegacyMirrors();
+            }
+            else
             {
-                if (!raidLoadout.TryAddInitialSecureItem(Config.AntidoteItemId, 1))
+                if (selection.AmmoCount > 0)
                 {
-                    Profile.AddToStash(Config.AntidoteItemId, 1);
+                    // Issue #8: Remove artificial MaxAmmoPerRaid cap — grid space & carry weight are the natural limits.
+                    int takenAmmo = Profile.RemoveUpToFromStash(selectedAmmoId, selection.AmmoCount);
+                    if (takenAmmo > 0 && !raidLoadout.TryAddInitialBackpackItem(selectedAmmoId, takenAmmo))
+                    {
+                        Profile.AddToStash(selectedAmmoId, takenAmmo);
+                    }
                 }
-            }
 
-            TakeOptionalSupplyIntoBackpack(raidLoadout, Config.BandageItemId, selection.BandageCount);
-            TakeOptionalSupplyIntoBackpack(raidLoadout, Config.MedkitItemId, selection.MedkitCount);
-            TakeOptionalSupplyIntoBackpack(raidLoadout, Config.FoodItemId, selection.FoodCount);
-            TakeOptionalSupplyIntoBackpack(raidLoadout, Config.WaterItemId, selection.WaterCount);
+                if (selection.PutAntidoteInSecureContainer &&
+                    Profile.TryRemoveFromStash(Config.AntidoteItemId, 1))
+                {
+                    if (!raidLoadout.TryAddInitialSecureItem(Config.AntidoteItemId, 1))
+                    {
+                        Profile.AddToStash(Config.AntidoteItemId, 1);
+                    }
+                }
+
+                TakeOptionalSupplyIntoBackpack(raidLoadout, Config.BandageItemId, selection.BandageCount);
+                TakeOptionalSupplyIntoBackpack(raidLoadout, Config.MedkitItemId, selection.MedkitCount);
+                TakeOptionalSupplyIntoBackpack(raidLoadout, Config.FoodItemId, selection.FoodCount);
+                TakeOptionalSupplyIntoBackpack(raidLoadout, Config.WaterItemId, selection.WaterCount);
+            }
 
             CurrentRaid = raidLoadout;
             LastSummary = null;
@@ -1315,6 +1342,7 @@ namespace ZSE.Core.Simulation
             Profile.AddXp(xpGained);
             Profile.SetInfectedInHub(false);
             Profile.RecordRaidResult(survived: false);
+            Profile.ReconcileEquippedWeaponsWithStash(WeaponCatalog);
             LastCrewUpkeep = CrewSystem.ConsumePostRaidUpkeep(Profile, CrewAndSkillsConfig);
 
             LastSummary = new RaidSummarySnapshot(
@@ -1416,14 +1444,21 @@ namespace ZSE.Core.Simulation
             backpackPreview = new InventoryGrid(Profile.BackpackGridWidth, Profile.BackpackGridHeight);
             securePreview = new InventoryGrid(Profile.SecureGridWidth, Profile.SecureGridHeight);
 
+            if (Profile.HasPackedHubLoadoutItems)
+            {
+                backpackPreview.ImportPlacements(Profile.LoadoutBackpackGrid.ExportPlacements(), null, Config);
+                securePreview.ImportPlacements(Profile.LoadoutSecureGrid.ExportPlacements(), null, Config);
+                return;
+            }
+
             string selectedFirearmId = selection.HasExplicitWeaponSelection
                 ? selection.FirearmWeaponId
-                : (!string.IsNullOrWhiteSpace(Profile.SelectedFirearmWeaponId) ? Profile.SelectedFirearmWeaponId : Config.FirearmWeaponId);
+                : (Profile.SelectedFirearmWeaponId ?? string.Empty);
             string effectiveAmmoId = ResolveFirearmAmmoItemId(
                 selectedFirearmId,
                 selection.HasExplicitWeaponSelection ? selection.AmmoItemId : Profile.SelectedAmmoItemId);
 
-            int ammo = Math.Min(Math.Min(selection.AmmoCount, Config.MaxAmmoPerRaid), Profile.Stash.GetCount(effectiveAmmoId));
+            int ammo = Math.Min(selection.AmmoCount, Profile.Stash.GetCount(effectiveAmmoId));
             if (ammo > 0) backpackPreview.TryAutoAdd(effectiveAmmoId, ammo, Config);
 
             int bandages = Math.Min(selection.BandageCount, Profile.Stash.GetCount(Config.BandageItemId));

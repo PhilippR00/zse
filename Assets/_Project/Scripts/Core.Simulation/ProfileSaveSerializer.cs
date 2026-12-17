@@ -221,39 +221,10 @@ namespace ZSE.Core.Simulation
             sb.Append("],\n");
 
             // Deterministic 2D stash grid placements (v2)
-            var sortedPlacements = BuildSortedPlacements(record.StashGridPlacements);
-            SimpleJsonCodec.WriteIndent(sb, childIndent);
-            sb.Append("\"stashGridPlacements\": [");
-            if (sortedPlacements.Count > 0)
-            {
-                sb.Append('\n');
-                for (int i = 0; i < sortedPlacements.Count; i++)
-                {
-                    GridPlacementSaveData p = sortedPlacements[i];
-                    SimpleJsonCodec.WriteIndent(sb, childIndent + 1);
-                    sb.Append("{\"itemId\": \"");
-                    SimpleJsonCodec.AppendEscaped(sb, p.ItemId);
-                    sb.Append("\", \"quantity\": ");
-                    sb.Append(p.Quantity.ToString(CultureInfo.InvariantCulture));
-                    sb.Append(", \"x\": ");
-                    sb.Append(p.X.ToString(CultureInfo.InvariantCulture));
-                    sb.Append(", \"y\": ");
-                    sb.Append(p.Y.ToString(CultureInfo.InvariantCulture));
-                    sb.Append(", \"rotated\": ");
-                    sb.Append(p.IsRotated ? "true" : "false");
-                    sb.Append('}');
-                    if (i < sortedPlacements.Count - 1)
-                    {
-                        sb.Append(',');
-                    }
-
-                    sb.Append('\n');
-                }
-
-                SimpleJsonCodec.WriteIndent(sb, childIndent);
-            }
-
-            sb.Append("],\n");
+            WritePlacementsArrayProperty(sb, "stashGridPlacements", record.StashGridPlacements, childIndent, trailingComma: true);
+            // Deterministic 2D Hub-packed loadout placements (Issue #8, backward-compatible optional fields)
+            WritePlacementsArrayProperty(sb, "loadoutBackpackPlacements", record.LoadoutBackpackPlacements, childIndent, trailingComma: true);
+            WritePlacementsArrayProperty(sb, "loadoutSecurePlacements", record.LoadoutSecurePlacements, childIndent, trailingComma: true);
 
             // Loadout (v1-v4 fields + v5 weapon IDs & attachments)
             SimpleJsonCodec.WriteIndent(sb, childIndent);
@@ -388,6 +359,74 @@ namespace ZSE.Core.Simulation
             }
 
             return container.ToSortedList();
+        }
+
+        private static void WritePlacementsArrayProperty(
+            StringBuilder sb,
+            string propertyName,
+            List<GridPlacementSaveData> placements,
+            int indentLevel,
+            bool trailingComma)
+        {
+            var sortedPlacements = BuildSortedPlacements(placements);
+            SimpleJsonCodec.WriteIndent(sb, indentLevel);
+            sb.Append('"');
+            sb.Append(propertyName);
+            sb.Append("\": [");
+            if (sortedPlacements.Count > 0)
+            {
+                sb.Append('\n');
+                for (int i = 0; i < sortedPlacements.Count; i++)
+                {
+                    GridPlacementSaveData p = sortedPlacements[i];
+                    SimpleJsonCodec.WriteIndent(sb, indentLevel + 1);
+                    sb.Append("{\"itemId\": \"");
+                    SimpleJsonCodec.AppendEscaped(sb, p.ItemId);
+                    sb.Append("\", \"quantity\": ");
+                    sb.Append(p.Quantity.ToString(CultureInfo.InvariantCulture));
+                    sb.Append(", \"x\": ");
+                    sb.Append(p.X.ToString(CultureInfo.InvariantCulture));
+                    sb.Append(", \"y\": ");
+                    sb.Append(p.Y.ToString(CultureInfo.InvariantCulture));
+                    sb.Append(", \"rotated\": ");
+                    sb.Append(p.IsRotated ? "true" : "false");
+                    sb.Append('}');
+                    if (i < sortedPlacements.Count - 1)
+                    {
+                        sb.Append(',');
+                    }
+
+                    sb.Append('\n');
+                }
+
+                SimpleJsonCodec.WriteIndent(sb, indentLevel);
+            }
+
+            sb.Append(trailingComma ? "],\n" : "]\n");
+        }
+
+        private static List<GridPlacementSaveData> ParsePlacementsArray(Dictionary<string, object> obj, string propertyName)
+        {
+            var list = new List<GridPlacementSaveData>();
+            if (SimpleJsonCodec.TryGetArray(obj, propertyName, out List<object> placementsArray))
+            {
+                for (int i = 0; i < placementsArray.Count; i++)
+                {
+                    if (placementsArray[i] is Dictionary<string, object> pObj &&
+                        SimpleJsonCodec.TryGetString(pObj, "itemId", out string pItemId) &&
+                        !string.IsNullOrWhiteSpace(pItemId) &&
+                        SimpleJsonCodec.TryGetInt(pObj, "quantity", out int pQty) &&
+                        pQty > 0)
+                    {
+                        int px = SimpleJsonCodec.TryGetInt(pObj, "x", out int parsedX) ? Math.Max(0, parsedX) : 0;
+                        int py = SimpleJsonCodec.TryGetInt(pObj, "y", out int parsedY) ? Math.Max(0, parsedY) : 0;
+                        bool pRot = SimpleJsonCodec.TryGetBool(pObj, "rotated", out bool parsedRot) && parsedRot;
+                        list.Add(new GridPlacementSaveData(pItemId.Trim(), pQty, px, py, pRot));
+                    }
+                }
+            }
+
+            return list;
         }
 
         private static List<GridPlacementSaveData> BuildSortedPlacements(List<GridPlacementSaveData> placements)
@@ -543,24 +582,9 @@ namespace ZSE.Core.Simulation
                 }
             }
 
-            var gridPlacements = new List<GridPlacementSaveData>();
-            if (SimpleJsonCodec.TryGetArray(obj, "stashGridPlacements", out List<object> placementsArray))
-            {
-                for (int i = 0; i < placementsArray.Count; i++)
-                {
-                    if (placementsArray[i] is Dictionary<string, object> pObj &&
-                        SimpleJsonCodec.TryGetString(pObj, "itemId", out string pItemId) &&
-                        !string.IsNullOrWhiteSpace(pItemId) &&
-                        SimpleJsonCodec.TryGetInt(pObj, "quantity", out int pQty) &&
-                        pQty > 0)
-                    {
-                        int px = SimpleJsonCodec.TryGetInt(pObj, "x", out int parsedX) ? Math.Max(0, parsedX) : 0;
-                        int py = SimpleJsonCodec.TryGetInt(pObj, "y", out int parsedY) ? Math.Max(0, parsedY) : 0;
-                        bool pRot = SimpleJsonCodec.TryGetBool(pObj, "rotated", out bool parsedRot) && parsedRot;
-                        gridPlacements.Add(new GridPlacementSaveData(pItemId.Trim(), pQty, px, py, pRot));
-                    }
-                }
-            }
+            List<GridPlacementSaveData> gridPlacements = ParsePlacementsArray(obj, "stashGridPlacements");
+            List<GridPlacementSaveData> loadoutBpPlacements = ParsePlacementsArray(obj, "loadoutBackpackPlacements");
+            List<GridPlacementSaveData> loadoutSecPlacements = ParsePlacementsArray(obj, "loadoutSecurePlacements");
 
             bool takeMelee = true;
             bool takeFirearm = true;
@@ -616,16 +640,14 @@ namespace ZSE.Core.Simulation
                     waterCount = Math.Max(0, parsedWater);
                 }
 
-                if (SimpleJsonCodec.TryGetString(loadoutObj, "meleeWeaponId", out string parsedMeleeId) &&
-                    !string.IsNullOrWhiteSpace(parsedMeleeId))
+                if (SimpleJsonCodec.TryGetString(loadoutObj, "meleeWeaponId", out string parsedMeleeId))
                 {
-                    meleeWeaponId = parsedMeleeId.Trim();
+                    meleeWeaponId = parsedMeleeId != null ? parsedMeleeId.Trim() : string.Empty;
                 }
 
-                if (SimpleJsonCodec.TryGetString(loadoutObj, "firearmWeaponId", out string parsedFirearmId) &&
-                    !string.IsNullOrWhiteSpace(parsedFirearmId))
+                if (SimpleJsonCodec.TryGetString(loadoutObj, "firearmWeaponId", out string parsedFirearmId))
                 {
-                    firearmWeaponId = parsedFirearmId.Trim();
+                    firearmWeaponId = parsedFirearmId != null ? parsedFirearmId.Trim() : string.Empty;
                 }
 
                 if (SimpleJsonCodec.TryGetString(loadoutObj, "ammoItemId", out string parsedAmmoId) &&
@@ -759,6 +781,8 @@ namespace ZSE.Core.Simulation
                 StashGridHeight = stashH,
                 Stash = stashContainer.ToSortedList(),
                 StashGridPlacements = gridPlacements,
+                LoadoutBackpackPlacements = loadoutBpPlacements,
+                LoadoutSecurePlacements = loadoutSecPlacements,
                 LastLoadout = new LoadoutSelection(
                     takeMelee,
                     takeFirearm,
