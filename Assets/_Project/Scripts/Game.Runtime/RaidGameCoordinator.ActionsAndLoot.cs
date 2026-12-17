@@ -81,28 +81,43 @@ namespace ZSE.Game.Runtime
             itemId = nearest.ItemId;
             quantity = nearest.Quantity;
             preferSecure = nearest.PreferSecureContainer;
+
+            // BUG-057: Check & insert into authoritative Client loadout BEFORE consuming the container!
+            // If Client's backpack is full, send a toast RPC and leave the container/drop intact.
+            CoopRaidParticipantState p = null;
+            if (_participantSystem != null && _participantSystem.TryGetParticipant(clientId, out p) && p.Loadout != null)
+            {
+                if (!p.Loadout.TryAddFoundLoot(itemId, quantity, preferSecure))
+                {
+                    if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                    if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                    {
+                        _cachedNetAuth.NotifyClientToastClientRpc(
+                            "Rucksack voll!",
+                            2.2f,
+                            _cachedNetAuth.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+                    }
+
+                    return false;
+                }
+            }
+
             if (!nearest.TryConsumeForRemoteClient(this))
             {
                 return false;
             }
 
-            if (_participantSystem != null && _participantSystem.TryGetParticipant(clientId, out CoopRaidParticipantState p) && p.Loadout != null)
+            if (p != null && p.Loadout != null && string.Equals(itemId, p.Loadout.AmmoItemId, StringComparison.Ordinal))
             {
-                if (p.Loadout.TryAddFoundLoot(itemId, quantity, preferSecure))
-                {
-                    // BUG-052: Book looted ammo directly onto authoritative AmmoReserve so Clients can reload immediately.
-                    if (string.Equals(itemId, p.Loadout.AmmoItemId, StringComparison.Ordinal))
-                    {
-                        _participantSystem.UpdateAmmoAndSurvival(
-                            clientId,
-                            p.AmmoInMag,
-                            p.AmmoReserve + quantity,
-                            p.LegStamina,
-                            p.ArmStamina);
-                        if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
-                        _cachedNetAuth?.PushAuthoritativeState();
-                    }
-                }
+                // BUG-052: Book looted ammo directly onto authoritative AmmoReserve so Clients can reload immediately.
+                _participantSystem.UpdateAmmoAndSurvival(
+                    clientId,
+                    p.AmmoInMag,
+                    p.AmmoReserve + quantity,
+                    p.LegStamina,
+                    p.ArmStamina);
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                _cachedNetAuth?.PushAuthoritativeState();
             }
 
             return true;
@@ -977,7 +992,17 @@ namespace ZSE.Game.Runtime
                 return RaidTimerUpdateResult.Running;
             }
 
-            ExtractionZoneBehaviour activeZone = _playerController != null
+            double simClock = _combatBridge != null && _combatBridge.CombatState != null
+                ? _combatBridge.CombatState.ElapsedTimeSeconds
+                : _currentRaidElapsedSeconds;
+
+            ulong hostId = LocalClientId;
+            bool hostCanExtract = !_spectatorState.IsSpectating &&
+                                  (_participantSystem == null ||
+                                   !_participantSystem.TryGetParticipant(hostId, out CoopRaidParticipantState hp) ||
+                                   hp.CanMoveAndAct);
+
+            ExtractionZoneBehaviour activeZone = hostCanExtract && _playerController != null
                 ? FindActiveExtractionZone(_playerController.transform.position)
                 : null;
 
@@ -986,18 +1011,63 @@ namespace ZSE.Game.Runtime
                 ? new SimVector3(activeZone.transform.position.x, activeZone.transform.position.y, activeZone.transform.position.z)
                 : SimVector3.Zero;
 
-            double simClock = _combatBridge != null && _combatBridge.CombatState != null
-                ? _combatBridge.CombatState.ElapsedTimeSeconds
-                : _currentRaidElapsedSeconds;
-
             RaidTimerUpdateResult result = _extraction.Tick(deltaSeconds, insideType, zonePos, _noiseBus, simClock);
             if (result == RaidTimerUpdateResult.ExpiredMia)
             {
+                if (_participantSystem != null)
+                {
+                    for (int i = 0; i < _participantSystem.Participants.Count; i++)
+                    {
+                        CoopRaidParticipantState p = _participantSystem.Participants[i];
+                        if (p == null || p.ClientId == hostId || p.IsFinished) continue;
+                        _participantSystem.MarkDead(p.ClientId, RaidOutcome.DiedMia);
+                        SendClientRaidOutcomeNotification(p.ClientId, extracted: false, isInfected: false, RaidOutcome.DiedMia);
+                    }
+                }
+
                 RequestCompleteDeath(RaidOutcome.DiedMia);
+                return result;
             }
-            else if (result == RaidTimerUpdateResult.Extracted)
+
+            if (result == RaidTimerUpdateResult.Extracted && hostCanExtract)
             {
                 RequestCompleteExtraction();
+                if (_session == null || _session.Phase != GameLoopPhase.InRaid)
+                {
+                    return result;
+                }
+            }
+
+            // BUG-058: Host-authoritative Per-Participant extraction for ALL living Co-op clients
+            // (including Loud-Exfil alarm pulses on _noiseBus and personal HUD countdown replication).
+            if (_participantSystem != null && !_participantSystem.IsSoloSession)
+            {
+                for (int i = 0; i < _participantSystem.Participants.Count; i++)
+                {
+                    CoopRaidParticipantState p = _participantSystem.Participants[i];
+                    if (p == null || p.ClientId == hostId || p.LifeState != PlayerLifeState.Alive)
+                    {
+                        continue;
+                    }
+
+                    if (p.ExtractionState == null)
+                    {
+                        p.ConfigureExtraction(_extraction.Config);
+                    }
+
+                    Vector3 pPos = new Vector3(p.PosX, p.PosY, p.PosZ);
+                    ExtractionZoneBehaviour cZone = FindActiveExtractionZone(pPos);
+                    ExtractionZoneType? cType = cZone != null ? cZone.ZoneType : (ExtractionZoneType?)null;
+                    SimVector3 cZonePos = cZone != null
+                        ? new SimVector3(cZone.transform.position.x, cZone.transform.position.y, cZone.transform.position.z)
+                        : SimVector3.Zero;
+
+                    RaidTimerUpdateResult cRes = p.ExtractionState.Tick(deltaSeconds, cType, cZonePos, _noiseBus, simClock);
+                    if (cRes == RaidTimerUpdateResult.Extracted)
+                    {
+                        ApplyClientExtractOnHost(p.ClientId);
+                    }
+                }
             }
 
             return result;
@@ -1102,11 +1172,24 @@ namespace ZSE.Game.Runtime
 
         public bool RequestToggleFlashlight()
         {
-            if (!IsAuthority || _atmosphere == null) return false;
+            // BUG-058: Allow Co-op Clients to toggle their own local flashlight ([F]) during raids.
+            if (_atmosphere == null) return false;
             bool isOn = _atmosphere.ToggleFlashlight();
             _proceduralAudio?.PlayFlashlightClick();
             ShowToast(isOn ? "Taschenlampe EIN (Achtung: Sichtbarkeit erhöht)" : "Taschenlampe AUS", 1.8f);
-            RefreshRaidHud();
+            if (IsAuthority)
+            {
+                RefreshRaidHud();
+            }
+            else
+            {
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                {
+                    RefreshClientRaidHudFromNetwork(_cachedNetAuth);
+                }
+            }
+
             return isOn;
         }
 
@@ -1516,7 +1599,23 @@ namespace ZSE.Game.Runtime
                     _participantSystem.SyncOutcomesToLobby(coop.LobbyState);
                 }
 
-                CoopRaidParticipantState hostState = _participantSystem.GetParticipant(LocalClientId);
+                ulong hostId = LocalClientId;
+                for (int i = 0; i < _participantSystem.Participants.Count; i++)
+                {
+                    CoopRaidParticipantState p = _participantSystem.Participants[i];
+                    if (p != null && p.ClientId != hostId && p.LifeState == PlayerLifeState.Dead)
+                    {
+                        SendClientRaidOutcomeNotification(p.ClientId, extracted: false, isInfected: false, RaidOutcome.Died);
+                    }
+                }
+
+                if (_hostPendingFinishRecorded && _participantSystem.AreAllSquadMembersFinished())
+                {
+                    CompletePendingHostFinishIntoSummary();
+                    return true;
+                }
+
+                CoopRaidParticipantState hostState = _participantSystem.GetParticipant(hostId);
                 if (hostState != null && hostState.LifeState == PlayerLifeState.Dead && _participantSystem.AreAllSquadMembersFinished())
                 {
                     RequestCompleteDeath(RaidOutcome.Died);
@@ -1686,6 +1785,16 @@ namespace ZSE.Game.Runtime
                 if (coop != null)
                 {
                     _participantSystem.SyncOutcomesToLobby(coop.LobbyState);
+                }
+
+                ulong hostId = LocalClientId;
+                for (int i = 0; i < _participantSystem.Participants.Count; i++)
+                {
+                    CoopRaidParticipantState p = _participantSystem.Participants[i];
+                    if (p != null && p.ClientId != hostId && p.LifeState == PlayerLifeState.Dead)
+                    {
+                        SendClientRaidOutcomeNotification(p.ClientId, extracted: false, isInfected: false, RaidOutcome.Died);
+                    }
                 }
 
                 ShowToast("TRUPP AUSGELÖSCHT — SQUAD WIPE!", 4.0f);
@@ -2066,12 +2175,64 @@ namespace ZSE.Game.Runtime
             }
 
             CoopRaidParticipantState p = _participantSystem.GetParticipant(clientId);
-            bool infected = p != null && p.Infection != null && p.Infection.IsInfected;
-            _participantSystem.MarkExtracted(clientId, infected);
+            if (p == null || p.IsFinished)
+            {
+                return;
+            }
+
+            bool infected = p.Infection != null && p.Infection.IsInfected;
+            if (!_participantSystem.MarkExtracted(clientId, infected))
+            {
+                return;
+            }
+
             CoopSessionController coop = ZseGameApp.Instance != null ? ZseGameApp.Instance.CoopSessionOrNull : null;
             if (coop != null)
             {
                 _participantSystem.SyncOutcomesToLobby(coop.LobbyState);
+            }
+
+            // BUG-058: Notify extracted client so its persistent profile saves Loot, XP, Credits & Infection!
+            SendClientRaidOutcomeNotification(
+                clientId,
+                extracted: true,
+                isInfected: infected,
+                deathOutcome: infected ? RaidOutcome.ExtractedInfected : RaidOutcome.Extracted);
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            _cachedNetAuth?.PushAuthoritativeState();
+
+            ShowToast(string.Format(CultureInfo.InvariantCulture, "{0} hat extrahiert!", p.DisplayName), 2.8f);
+
+            // Prevent Host-Spectator softlock: if Host already extracted/died and all squad members are now finished,
+            // transition cleanly into the Raid Summary!
+            if (_hostPendingFinishRecorded && _participantSystem.AreAllSquadMembersFinished())
+            {
+                CompletePendingHostFinishIntoSummary();
+            }
+        }
+
+        private void SendClientRaidOutcomeNotification(
+            ulong clientId,
+            bool extracted,
+            bool isInfected,
+            RaidOutcome deathOutcome)
+        {
+            if (!IsAuthority || clientId == LocalClientId)
+            {
+                return;
+            }
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+            {
+                _cachedNetAuth.NotifyClientRaidOutcomeClientRpc(
+                    extracted,
+                    isInfected,
+                    (byte)deathOutcome,
+                    _currentRaidElapsedSeconds,
+                    _currentRaidKills,
+                    _cachedNetAuth.RpcTarget.Single(clientId, RpcTargetUse.Temp));
             }
         }
 
@@ -2183,12 +2344,7 @@ namespace ZSE.Game.Runtime
 
         private void StopLocalReviveHold()
         {
-            _spectatorState.Reset();
-            _spectatorCamera?.ExitSpectatorMode();
-            _hostPendingFinishRecorded = false;
-            _hostPendingFinishWasExtraction = false;
-            _hostPendingFinishIsInfected = false;
-            _hostPendingFinishDeathOutcome = RaidOutcome.Died;
+            // BUG-058: Only cancel revive hold state — NEVER reset Spectator or Host-Pending-Finish flags!
             _isHoldingRevive = false;
             _reviveTargetClientId = CoopRaidParticipantState.NoReviverClientId;
             if (IsAuthority)

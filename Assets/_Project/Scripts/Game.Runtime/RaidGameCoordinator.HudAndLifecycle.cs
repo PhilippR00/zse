@@ -154,6 +154,28 @@ namespace ZSE.Game.Runtime
             _raiders = FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include);
             _lootContainers = FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include);
             _extractionZones = FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Include);
+
+            // BUG-057: Sort loot containers & extraction zones deterministically by world position + name
+            // so Host and Co-op Clients always agree on array indices across different machines!
+            Array.Sort(_lootContainers, CompareBehavioursDeterministically);
+            Array.Sort(_extractionZones, CompareBehavioursDeterministically);
+        }
+
+        private static int CompareBehavioursDeterministically(MonoBehaviour a, MonoBehaviour b)
+        {
+            if (ReferenceEquals(a, b)) return 0;
+            if (a == null) return 1;
+            if (b == null) return -1;
+
+            Vector3 pa = a.transform.position;
+            Vector3 pb = b.transform.position;
+            int cmp = Mathf.RoundToInt(pa.x * 10f).CompareTo(Mathf.RoundToInt(pb.x * 10f));
+            if (cmp != 0) return cmp;
+            cmp = Mathf.RoundToInt(pa.y * 10f).CompareTo(Mathf.RoundToInt(pb.y * 10f));
+            if (cmp != 0) return cmp;
+            cmp = Mathf.RoundToInt(pa.z * 10f).CompareTo(Mathf.RoundToInt(pb.z * 10f));
+            if (cmp != 0) return cmp;
+            return string.CompareOrdinal(a.gameObject.name, b.gameObject.name);
         }
 
         private void ResetArenaEntities()
@@ -285,20 +307,43 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            _clientOutcomeRecorded = false;
             if (_raidCameraRig != null && !_spectatorState.IsSpectating)
             {
                 _raidCameraRig.SetActive(true);
             }
 
-            LoadoutSelection clientSelection = ResolveClientRaidLoadoutSelection();
-            if (!_usingPersistentGameApp && _session != null && _session.Phase != GameLoopPhase.InRaid)
+            // BUG-058: When Client deployed from persistent Hub_Bunker via Co-op, bind directly to ZseGameApp.Instance.Session
+            // so extracted loot, XP, credits & infection persist into the Client's real profile save!
+            ZseGameApp app = ZseGameApp.Instance;
+            if (!_usingPersistentGameApp && app != null)
             {
+                app.InitializeIfNeeded();
+                if (app.Session != null && app.Session.Phase != GameLoopPhase.InRaid)
+                {
+                    _usingPersistentGameApp = true;
+                    _session = app.Session;
+                    _activeSector = app.GetSelectedSector();
+                    if (_weaponCatalog != null)
+                    {
+                        _session.ConfigureWeaponCatalog(_weaponCatalog);
+                    }
+                }
+            }
+
+            LoadoutSelection clientSelection = ResolveClientRaidLoadoutSelection();
+            if (_session != null && _session.Phase != GameLoopPhase.InRaid)
+            {
+                if (_session.Phase == GameLoopPhase.RaidSummary)
+                {
+                    _session.ReturnToHub();
+                }
+
                 if (_weaponCatalog != null)
                 {
                     _session.ConfigureWeaponCatalog(_weaponCatalog);
                 }
 
-                // Initialize client's local scene session mirror cleanly (does not touch persistent ZseGameApp stash)
                 if (!_session.TryStartRaid(clientSelection))
                 {
                     _session.TryStartRaid(_session.Config.CreateDefaultLoadoutSelection());
@@ -332,6 +377,51 @@ namespace ZSE.Game.Runtime
             {
                 RefreshClientRaidHudFromNetwork(_cachedNetAuth);
             }
+        }
+
+        /// <summary>
+        /// BUG-058: Authoritative Host->Client raid completion handler. Finalizes the Client's raid session
+        /// (CompleteExtraction / CompleteDeath) and saves Loot, XP, Credits & Infection into ZseGameApp!
+        /// </summary>
+        public void ApplyAuthoritativeClientRaidOutcome(
+            bool extracted,
+            bool isInfected,
+            RaidOutcome deathOutcome,
+            double elapsedSeconds,
+            int kills)
+        {
+            if (IsAuthority || _clientOutcomeRecorded)
+            {
+                return;
+            }
+
+            _clientOutcomeRecorded = true;
+            if (_combatBridge != null && _session != null && _session.CurrentRaid != null)
+            {
+                _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, GetActiveRaidAmmoItemId());
+            }
+
+            if (_session != null && _session.Phase == GameLoopPhase.InRaid)
+            {
+                if (extracted)
+                {
+                    _session.CompleteExtraction(isInfected, elapsedSeconds, kills);
+                }
+                else
+                {
+                    _session.CompleteDeath(deathOutcome, elapsedSeconds, kills);
+                }
+            }
+
+            if (_usingPersistentGameApp && ZseGameApp.Instance != null)
+            {
+                ZseGameApp.Instance.RecordRaidCompletedAndSave();
+            }
+
+            string msg = extracted
+                ? (isInfected ? "EXTRAHIERT (INFIZIERT) · Fortschritt gespeichert!" : "EXTRAKTION ERFOLGREICH · Beute & XP gespeichert!")
+                : "GEFALLEN · Raid-Ergebnis gespeichert.";
+            ShowToast(msg, 4.0f);
         }
 
         private LoadoutSelection ResolveClientRaidLoadoutSelection()
@@ -657,6 +747,29 @@ namespace ZSE.Game.Runtime
                     string.Empty,
                     0f,
                     0f);
+
+                // BUG-058: Personal per-client extraction banner driven by Host-authoritative participant snapshot!
+                if (snap.Extracting != 0)
+                {
+                    bool isLoud = snap.Extracting == 2;
+                    string exLabel = !string.IsNullOrEmpty(snap.ExtractionZoneLabel)
+                        ? snap.ExtractionZoneLabel
+                        : (isLoud ? "LAUTE KURZ-EXTRAKTION · ALARM!" : "RUHIGE RAND-EXTRAKTION");
+                    _raidHud.SetExtractionBanner(
+                        true,
+                        exLabel,
+                        isLoud,
+                        snap.ExtractionProgress01,
+                        snap.ExtractionRemainingSeconds);
+                }
+                else
+                {
+                    _raidHud.SetExtractionBanner(false, string.Empty, false, 0f, 0.0);
+                }
+            }
+            else
+            {
+                _raidHud.SetExtractionBanner(false, string.Empty, false, 0f, 0.0);
             }
 
             // BUG-048: Always push replicated RaidRemainingSeconds + local CombatState to Client HUD!
@@ -669,20 +782,6 @@ namespace ZSE.Game.Runtime
             if (_atmosphere != null)
             {
                 _raidHud.SetAtmosphereStatus(_atmosphere.IsNight, _atmosphere.IsFlashlightOn, _atmosphere.BatteryPercent);
-            }
-
-            if (netAuth.ExtractionActive.Value)
-            {
-                _raidHud.SetExtractionBanner(
-                    true,
-                    netAuth.ExtractionIsLoud.Value ? "LAUTE EXTRAKTION" : "EXTRAKTION",
-                    netAuth.ExtractionIsLoud.Value,
-                    0.5f,
-                    0.0);
-            }
-            else
-            {
-                _raidHud.SetExtractionBanner(false, string.Empty, false, 0f, 0.0);
             }
 
             string downedName = string.Empty;
@@ -974,21 +1073,29 @@ namespace ZSE.Game.Runtime
 
             ExitSpectatorModeIfActive();
 
-            if (_session != null && _session.Phase == GameLoopPhase.InRaid)
+            if (!_clientOutcomeRecorded)
             {
-                if (extracted)
+                _clientOutcomeRecorded = true;
+                if (_session != null && _session.Phase == GameLoopPhase.InRaid)
                 {
-                    _session.CompleteExtraction(infected, _currentRaidElapsedSeconds, _currentRaidKills);
+                    if (extracted)
+                    {
+                        _session.CompleteExtraction(infected, _currentRaidElapsedSeconds, _currentRaidKills);
+                    }
+                    else
+                    {
+                        _session.CompleteDeath(RaidOutcome.Died, _currentRaidElapsedSeconds, _currentRaidKills);
+                    }
                 }
-                else
+
+                if (_usingPersistentGameApp && ZseGameApp.Instance != null)
                 {
-                    _session.CompleteDeath(RaidOutcome.Died, _currentRaidElapsedSeconds, _currentRaidKills);
+                    ZseGameApp.Instance.RecordRaidCompletedAndSave();
                 }
             }
 
             if (ZseGameApp.Instance != null)
             {
-                ZseGameApp.Instance.RecordRaidCompletedAndSave();
                 ZseGameApp.Instance.CoopSessionOrNull?.StopCoopSession();
             }
 

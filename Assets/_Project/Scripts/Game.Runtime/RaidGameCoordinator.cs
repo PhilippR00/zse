@@ -73,6 +73,7 @@ namespace ZSE.Game.Runtime
         private bool _hostPendingFinishIsInfected;
         private RaidOutcome _hostPendingFinishDeathOutcome = RaidOutcome.Died;
         private bool _hostPendingFinishRecorded;
+        private bool _clientOutcomeRecorded;
         private bool _isHoldingRevive;
         private ulong _reviveTargetClientId = CoopRaidParticipantState.NoReviverClientId;
         private float _clientReviveSendCooldown;
@@ -127,6 +128,23 @@ namespace ZSE.Game.Runtime
         public float HostSquadSpawnYawDegrees { get; private set; }
         public bool HasValidHostSquadSpawn { get; private set; }
         public bool HasAppliedClientRaidInit { get; private set; }
+        public bool ClientOutcomeRecorded => _clientOutcomeRecorded;
+
+        public int AllocateNextDynamicDropId() => _nextDynamicDropId++;
+
+        public void NotifyDynamicDropSpawnedOnHost()
+        {
+            if (!IsAuthority)
+            {
+                return;
+            }
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+            {
+                _cachedNetAuth.PushEnemyAndLootSnapshot();
+            }
+        }
 
         public event Action<float, EnemyArchetype> PlayerBitten;
 
@@ -330,6 +348,10 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
+                // BUG-058: Keep client's local flashlight battery & spotlight ticking cleanly
+                float clientFlashlightDrainMul = _combatBridge != null ? _combatBridge.ActiveTacticalLightDrainMultiplier : 1.0f;
+                _atmosphere?.Tick(Time.deltaTime * clientFlashlightDrainMul);
+
                 HandleClientInteractionInput();
                 RefreshClientHudFromNetworkState();
                 return;
@@ -370,12 +392,11 @@ namespace ZSE.Game.Runtime
                     return;
                 }
 
-                if (!_spectatorState.IsSpectating)
+                // BUG-058: Always tick extraction & raid timer even while Host is in Spectator mode
+                // so remaining living Co-op Clients can extract (prevents Host-Spectator softlock!).
+                if (TickExtractionAndRaidTimer(Time.deltaTime) != RaidTimerUpdateResult.Running)
                 {
-                    if (TickExtractionAndRaidTimer(Time.deltaTime) != RaidTimerUpdateResult.Running)
-                    {
-                        return;
-                    }
+                    return;
                 }
 
                 float flashlightDrainMul = _combatBridge != null ? _combatBridge.ActiveTacticalLightDrainMultiplier : 1.0f;

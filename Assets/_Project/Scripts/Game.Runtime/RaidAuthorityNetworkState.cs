@@ -98,6 +98,10 @@ namespace ZSE.Game.Runtime
         public float ReviveProgress01;
         public byte WeaponIndex;
         public ushort AttachmentFlags;
+        public byte Extracting; // 0 = none, 1 = quiet, 2 = loud
+        public float ExtractionRemainingSeconds;
+        public float ExtractionProgress01;
+        public string ExtractionZoneLabel;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -119,6 +123,12 @@ namespace ZSE.Game.Runtime
             serializer.SerializeValue(ref ReviveProgress01);
             serializer.SerializeValue(ref WeaponIndex);
             serializer.SerializeValue(ref AttachmentFlags);
+            serializer.SerializeValue(ref Extracting);
+            serializer.SerializeValue(ref ExtractionRemainingSeconds);
+            serializer.SerializeValue(ref ExtractionProgress01);
+            string exLabel = ExtractionZoneLabel ?? string.Empty;
+            serializer.SerializeValue(ref exLabel);
+            ExtractionZoneLabel = exLabel;
         }
 
         public bool Equals(CoopParticipantSnapshotNetData other)
@@ -140,7 +150,11 @@ namespace ZSE.Game.Runtime
                    Mathf.Abs(BleedoutSeconds - other.BleedoutSeconds) < 0.08f &&
                    Mathf.Abs(ReviveProgress01 - other.ReviveProgress01) < 0.01f &&
                    WeaponIndex == other.WeaponIndex &&
-                   AttachmentFlags == other.AttachmentFlags;
+                   AttachmentFlags == other.AttachmentFlags &&
+                   Extracting == other.Extracting &&
+                   Mathf.Abs(ExtractionRemainingSeconds - other.ExtractionRemainingSeconds) < 0.05f &&
+                   Mathf.Abs(ExtractionProgress01 - other.ExtractionProgress01) < 0.01f &&
+                   string.Equals(ExtractionZoneLabel ?? string.Empty, other.ExtractionZoneLabel ?? string.Empty, StringComparison.Ordinal);
         }
     }
 
@@ -1469,6 +1483,28 @@ namespace ZSE.Game.Runtime
             _coordinator.ShowToast(messageDe, durationSeconds);
         }
 
+        [Rpc(SendTo.SpecifiedInParams)]
+        public void NotifyClientRaidOutcomeClientRpc(
+            bool extracted,
+            bool isInfected,
+            byte deathOutcome,
+            double elapsedSeconds,
+            int kills,
+            RpcParams rpcParams = default)
+        {
+            if (IsServer || _coordinator == null)
+            {
+                return;
+            }
+
+            _coordinator.ApplyAuthoritativeClientRaidOutcome(
+                extracted,
+                isInfected,
+                (RaidOutcome)deathOutcome,
+                elapsedSeconds,
+                kills);
+        }
+
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RequestClientReviveHoldServerRpc(ulong targetClientId, float deltaSeconds, RpcParams rpcParams = default)
         {
@@ -1667,11 +1703,45 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            string trimmedId = itemId.Trim();
+            int safeQty = Math.Clamp(quantity, 1, 999);
+
+            // BUG-057: Remove dropped item from Host authoritative Client loadout & sync ammo reserve!
+            CoopRaidParticipantSystem pSys = _coordinator.ParticipantSystem;
+            if (pSys != null && pSys.TryGetParticipant(senderId, out CoopRaidParticipantState pState))
+            {
+                if (!pState.CanMoveAndAct || pState.Loadout == null)
+                {
+                    return;
+                }
+
+                bool removed = pState.Loadout.TryConsumeItemFromAnyContainer(trimmedId, safeQty);
+                if (!removed)
+                {
+                    // Allow weapon-swap overflow drop (previous equipped weapon wasn't in backpack grid)
+                    ItemsAndLoadoutsConfig iCfg = _coordinator.Session != null ? _coordinator.Session.Config : ItemsAndLoadoutsConfig.Default();
+                    bool isWeaponOverflow = iCfg.TryGetItem(trimmedId, out ItemDefinition def) &&
+                                            (def.Category == ItemCategory.MeleeWeapon || def.Category == ItemCategory.Firearm);
+                    if (!isWeaponOverflow)
+                    {
+                        return;
+                    }
+                }
+                else if (string.Equals(trimmedId, pState.Loadout.AmmoItemId, StringComparison.Ordinal))
+                {
+                    int remainingTotal = pState.Loadout.GetTotalCount(trimmedId);
+                    int nextReserve = Math.Max(0, remainingTotal - pState.AmmoInMag);
+                    int nextMag = Math.Min(pState.AmmoInMag, remainingTotal);
+                    pSys.UpdateAmmoAndSurvival(senderId, nextMag, nextReserve, pState.LegStamina, pState.ArmStamina);
+                    PushAuthoritativeState();
+                }
+            }
+
             Vector3 safeForward = SimMath.IsFinite(forwardDirection.x) && SimMath.IsFinite(forwardDirection.z) && forwardDirection.sqrMagnitude > 0.001f
                 ? forwardDirection.normalized
                 : Vector3.forward;
 
-            _coordinator.SpawnWorldDropItemOnHost(itemId.Trim(), Math.Clamp(quantity, 1, 999), authoritativePos, safeForward);
+            _coordinator.SpawnWorldDropItemOnHost(trimmedId, safeQty, authoritativePos, safeForward);
             PushEnemyAndLootSnapshot();
         }
 
@@ -1875,7 +1945,11 @@ namespace ZSE.Game.Runtime
                         BleedoutSeconds = (float)p.BleedoutRemainingSeconds,
                         ReviveProgress01 = p.ReviveProgress01,
                         WeaponIndex = p.EquippedWeaponIndex,
-                        AttachmentFlags = (ushort)p.ActiveAttachments
+                        AttachmentFlags = (ushort)p.ActiveAttachments,
+                        Extracting = (byte)(p.IsExtracting ? (p.IsExtractingLoud ? 2 : 1) : 0),
+                        ExtractionRemainingSeconds = p.ExtractionRemainingSeconds,
+                        ExtractionProgress01 = p.ExtractionProgress01,
+                        ExtractionZoneLabel = p.IsExtracting ? p.ExtractionZoneLabel : string.Empty
                     };
                 }
 

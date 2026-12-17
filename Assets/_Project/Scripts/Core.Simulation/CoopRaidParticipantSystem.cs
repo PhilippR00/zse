@@ -209,7 +209,24 @@ namespace ZSE.Core.Simulation
         public PlayerSurvivalState Survival { get; }
         public InfectionState Infection { get; }
         public ActiveRaidLoadout Loadout { get; internal set; }
+        public RaidExtractionState ExtractionState { get; internal set; }
         public CoopPlayerRaidOutcome Outcome { get; internal set; }
+
+        public bool IsExtracting => ExtractionState != null && ExtractionState.IsExtracting;
+        public bool IsExtractingLoud => IsExtracting && ExtractionState.ActiveZone != null && ExtractionState.ActiveZone.EmitsAlarmNoise;
+        public float ExtractionProgress01 => ExtractionState != null ? ExtractionState.ExtractionProgress01 : 0f;
+        public float ExtractionRemainingSeconds => ExtractionState != null ? (float)ExtractionState.ExtractionRemainingSeconds : 0f;
+        public string ExtractionZoneLabel => IsExtracting && ExtractionState.ActiveZone != null ? ExtractionState.ActiveZone.DisplayName : string.Empty;
+
+        public void ConfigureExtraction(ExtractionConfig config)
+        {
+            if (config == null)
+            {
+                return;
+            }
+
+            ExtractionState = new RaidExtractionState(config);
+        }
 
         public float PosX { get; internal set; }
         public float PosY { get; internal set; }
@@ -933,6 +950,7 @@ namespace ZSE.Core.Simulation
             }
 
             CancelReviveForRescuer(clientId);
+            p.ExtractionState?.CancelExtraction();
             p.LifeState = PlayerLifeState.Extracted;
             p.BleedoutRemainingSeconds = 0f;
             p.ActiveReviverClientId = CoopRaidParticipantState.NoReviverClientId;
@@ -954,6 +972,7 @@ namespace ZSE.Core.Simulation
             }
 
             CancelReviveForRescuer(clientId);
+            p.ExtractionState?.CancelExtraction();
             p.Health = 0f;
             p.LifeState = PlayerLifeState.Dead;
             p.BleedoutRemainingSeconds = 0f;

@@ -565,8 +565,18 @@ namespace ZSE.Game.Runtime
             }
 
             LootContainerInteractable interactable = pouchGo.AddComponent<LootContainerInteractable>();
-            interactable.ConfigureRuntimeDrop(drop.ContainerLabel, drop.ItemId, drop.Quantity, preferSecure: false, highlightRenderer: r);
+            int dropId = _coordinator != null ? _coordinator.AllocateNextDynamicDropId() : 0;
+            // BUG-057: Raider drops use destroyOnLoot=true + unique dynamicDropId so Clients see & pick them up!
+            interactable.ConfigureRuntimeDrop(
+                drop.ContainerLabel,
+                drop.ItemId,
+                drop.Quantity,
+                preferSecure: false,
+                highlightRenderer: r,
+                destroyOnLoot: true,
+                dynamicDropId: dropId);
             _coordinator?.RegisterDynamicLootContainer(interactable);
+            _coordinator?.NotifyDynamicDropSpawnedOnHost();
         }
 
         private void EnableSkinnedMeshOffscreenBounds()
