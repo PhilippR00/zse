@@ -61,6 +61,8 @@ namespace ZSE.Game.Runtime
         public int SpawnedHordeWaves => _hordeSpawner != null ? _hordeSpawner.WavesSpawned : 0;
         public IReadOnlyList<LargeMapSpawnPoint> PlayerSpawns => _playerSpawns;
         public IReadOnlyList<ZombieEnemyController> SpawnedHordeZombies => _hordeZombies;
+        public GameObject WalkerPrefab => _walkerPrefab;
+        public GameObject RunnerPrefab => _runnerPrefab;
 
         public bool IsAuthority
         {
@@ -190,11 +192,16 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void SpawnHordeWave(PlannedHordeWave wave, RaidGameCoordinator coordinator)
+        public int SpawnHordeWaveImmediate(PlannedHordeWave wave, RaidGameCoordinator coordinator)
+        {
+            return SpawnHordeWave(wave, coordinator);
+        }
+
+        private int SpawnHordeWave(PlannedHordeWave wave, RaidGameCoordinator coordinator)
         {
             if (wave == null || wave.Members.Count == 0)
             {
-                return;
+                return 0;
             }
 
             Transform container = GetOrCreateHordeContainer();
@@ -242,6 +249,8 @@ namespace ZSE.Game.Runtime
             {
                 coordinator.ShowToast("Unruhe in der Umgebung — eine Gruppe Infizierter streift durch den Sektor!", 3.2f);
             }
+
+            return spawnedCount;
         }
 
         private Transform _hordeContainer;

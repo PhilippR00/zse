@@ -69,6 +69,7 @@ namespace ZSE.Game.Runtime
         private float _clientReplicatedSpeed;
         private bool _clientReplicatedChasing;
         private bool _clientReplicatedDead;
+        private bool _isClientReplicaOnly;
         private const float HitFlashDuration = 0.16f;
         private const float WalkerStaggerDuration = 0.25f;
         private const float RunnerStaggerDuration = 0.15f;
@@ -109,15 +110,38 @@ namespace ZSE.Game.Runtime
         }
         public EnemyAgentState State => _state;
         public NavMeshAgent NavAgent => _agent;
-        public bool IsAlive => _state != null && !_state.IsDead;
+        public bool IsClientReplicaOnly => _isClientReplicaOnly;
+        public bool IsAlive => _isClientReplicaOnly ? !_clientReplicatedDead : (_state != null && !_state.IsDead);
         public Vector3 WorldPosition => transform.position;
 
         public bool IsAuthority
         {
             get
             {
+                if (_isClientReplicaOnly)
+                {
+                    return false;
+                }
+
                 NetworkManager nm = NetworkManager.Singleton;
                 return nm == null || !nm.IsListening || nm.IsServer;
+            }
+        }
+
+        /// <summary>
+        /// BUG-054: Marks a dynamically spawned client-side zombie visual replica so it disables NavMeshAgent,
+        /// skips host AI simulation, and purely interpolates/animates from Host WorldEntitiesSnapshot.
+        /// </summary>
+        public void ConfigureAsClientReplica(int enemyId, EnemyArchetype archetype)
+        {
+            _isClientReplicaOnly = true;
+            _archetype = archetype;
+            _clientReplicatedDead = false;
+            _hasClientReplicaState = false;
+            ConfigureDynamicEnemyId(enemyId);
+            if (_agent != null && _agent.enabled)
+            {
+                _agent.enabled = false;
             }
         }
 

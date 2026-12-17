@@ -68,6 +68,8 @@ namespace ZSE.Game.Runtime
         public Vector3 ZoneCenterWorld => transform.position;
         public IReadOnlyList<ZombieEnemyController> SpawnedEnemies => _spawned;
         public IReadOnlyList<SerializedRoomSpawnZone> Zones => _zones;
+        public GameObject WalkerPrefab => _walkerPrefab;
+        public GameObject RunnerPrefab => _runnerPrefab;
 
         public bool IsAuthority
         {

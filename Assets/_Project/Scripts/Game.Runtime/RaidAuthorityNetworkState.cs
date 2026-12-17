@@ -296,7 +296,9 @@ namespace ZSE.Game.Runtime
     [RequireComponent(typeof(NetworkObject))]
     public sealed class RaidAuthorityNetworkState : NetworkBehaviour
     {
-        private const int MaxReplicatedEnemies = 36;
+        private const int MaxReplicatedEnemies = 64;
+        private const int GuaranteedRaiderSlots = 12;
+        private const int DynamicEnemyIdThreshold = 500;
         private const float EntitySyncIntervalSeconds = 0.08f;
 
         [SerializeField] private RaidGameCoordinator _coordinator;
@@ -456,6 +458,13 @@ namespace ZSE.Game.Runtime
         private readonly Dictionary<ulong, CoopPlayerPoseNetData> _serverClientPoses = new Dictionary<ulong, CoopPlayerPoseNetData>(4);
         private readonly Dictionary<ulong, CoopRemotePlayerAvatar> _remoteAvatars = new Dictionary<ulong, CoopRemotePlayerAvatar>(4);
         private readonly Dictionary<int, LootContainerInteractable> _clientReplicatedDrops = new Dictionary<int, LootContainerInteractable>(16);
+        private readonly Dictionary<int, ZombieEnemyController> _sceneZombiesById = new Dictionary<int, ZombieEnemyController>(64);
+        private readonly Dictionary<int, RaiderEnemyController> _sceneRaidersById = new Dictionary<int, RaiderEnemyController>(24);
+        private readonly Dictionary<int, ZombieEnemyController> _clientDynamicZombiesById = new Dictionary<int, ZombieEnemyController>(64);
+        private readonly HashSet<int> _seenClientDynamicZombieIdsScratch = new HashSet<int>();
+        private readonly List<int> _removeClientDynamicZombieIdsScratch = new List<int>(32);
+        private readonly List<ScoredZombie> _zombieDistScratch = new List<ScoredZombie>(128);
+        private readonly List<ScoredRaider> _raiderDistScratch = new List<ScoredRaider>(32);
         private readonly List<CoopEnemyNetEntry> _enemyPushBuffer = new List<CoopEnemyNetEntry>(MaxReplicatedEnemies);
         private readonly List<int> _lootedIdxBuffer = new List<int>(64);
         private readonly List<CoopWorldDropNetEntry> _worldDropsPushBuffer = new List<CoopWorldDropNetEntry>(32);
@@ -465,6 +474,25 @@ namespace ZSE.Game.Runtime
         private readonly CoopPlayerPoseNetData[] _posesScratch = new CoopPlayerPoseNetData[4];
         private readonly HashSet<ulong> _seenRemoteIdsScratch = new HashSet<ulong>();
         private readonly List<ulong> _removeRemoteIdsScratch = new List<ulong>(4);
+        private bool _sceneEnemyLookupBuilt;
+        private Transform _clientDynamicZombiesRoot;
+        private GameObject _cachedWalkerPrefab;
+        private GameObject _cachedRunnerPrefab;
+
+        private struct ScoredZombie
+        {
+            public ZombieEnemyController Controller;
+            public float PriorityScoreSq;
+        }
+
+        private struct ScoredRaider
+        {
+            public RaiderEnemyController Controller;
+            public float PriorityScoreSq;
+        }
+
+        private static int CompareScoredZombies(ScoredZombie a, ScoredZombie b) => a.PriorityScoreSq.CompareTo(b.PriorityScoreSq);
+        private static int CompareScoredRaiders(ScoredRaider a, ScoredRaider b) => a.PriorityScoreSq.CompareTo(b.PriorityScoreSq);
         private const float ClientPoseSendIntervalSeconds = 0.05f;
         private const float MaxClientLootDistanceFromServerPoseMeters = 6.0f;
         private const float MaxValidWorldCoordAbs = 10000.0f;
@@ -492,6 +520,7 @@ namespace ZSE.Game.Runtime
         public GameObject RemoteSurvivorAvatarTemplate => _remoteSurvivorAvatarTemplate;
         public RuntimeAnimatorController RemoteSurvivorAnimatorController => _remoteSurvivorAnimatorController;
         public IReadOnlyDictionary<ulong, CoopRemotePlayerAvatar> ActiveRemoteAvatars => _remoteAvatars;
+        public IReadOnlyDictionary<int, ZombieEnemyController> ClientDynamicZombies => _clientDynamicZombiesById;
         public bool ClientHasAppliedSquadSpawn => IsServer || _clientHasAppliedSquadSpawn;
 
         public void SetSquadSpawnAsHost(Vector3 worldPos, float yawDegrees)
@@ -685,6 +714,7 @@ namespace ZSE.Game.Runtime
         {
             UnsubscribeServerDisconnect();
             ClearRemoteAvatars();
+            ClearClientDynamicZombies();
             base.OnDestroy();
         }
 
@@ -746,6 +776,10 @@ namespace ZSE.Game.Runtime
             _clientHasAppliedSquadSpawn = false;
             ClearRemoteAvatars();
             ClearClientReplicatedDrops();
+            ClearClientDynamicZombies();
+            _sceneZombiesById.Clear();
+            _sceneRaidersById.Clear();
+            _sceneEnemyLookupBuilt = false;
             base.OnNetworkDespawn();
         }
 
@@ -997,12 +1031,46 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            _enemyPushBuffer.Clear();
+            // BUG-054: Prioritize enemies by minimum distance to ANY active squad member (Host + Clients)
+            // with a guaranteed Raider quota and scaled capacity (64) while staying well inside NGO/SDR packet limits.
+            Vector3 hostPos = _cachedLocalController != null
+                ? _cachedLocalController.transform.position
+                : (_coordinator.PlayerController != null ? _coordinator.PlayerController.transform.position : Vector3.zero);
+            IReadOnlyList<Vector3> squadPositions = GatherActiveSquadPositions(hostPos);
+
+            _zombieDistScratch.Clear();
             IReadOnlyList<ZombieEnemyController> zombies = _coordinator.ActiveZombies;
-            for (int i = 0; i < zombies.Count && _enemyPushBuffer.Count < MaxReplicatedEnemies; i++)
+            for (int i = 0; i < zombies.Count; i++)
             {
                 ZombieEnemyController z = zombies[i];
-                if (z == null || !z.isActiveAndEnabled) continue;
+                if (z == null || !z.isActiveAndEnabled || z.IsClientReplicaOnly) continue;
+                float minSq = ComputeMinSquaredDistanceToSquad(z.transform.position, squadPositions);
+                // Keep nearby corpses visible while preventing distant dead bodies from crowding out live threats
+                float score = (!z.IsAlive && minSq > 1225f) ? minSq + 25000f : minSq;
+                _zombieDistScratch.Add(new ScoredZombie { Controller = z, PriorityScoreSq = score });
+            }
+            _zombieDistScratch.Sort(CompareScoredZombies);
+
+            _raiderDistScratch.Clear();
+            IReadOnlyList<RaiderEnemyController> raiders = _coordinator.ActiveRaiders;
+            for (int i = 0; i < raiders.Count; i++)
+            {
+                RaiderEnemyController r = raiders[i];
+                if (r == null || !r.isActiveAndEnabled) continue;
+                float minSq = ComputeMinSquaredDistanceToSquad(r.transform.position, squadPositions);
+                float score = (!r.IsAlive && minSq > 1225f) ? minSq + 25000f : minSq;
+                _raiderDistScratch.Add(new ScoredRaider { Controller = r, PriorityScoreSq = score });
+            }
+            _raiderDistScratch.Sort(CompareScoredRaiders);
+
+            _enemyPushBuffer.Clear();
+            int reservedRaiders = Math.Min(_raiderDistScratch.Count, GuaranteedRaiderSlots);
+            int maxZombies = Math.Max(0, MaxReplicatedEnemies - reservedRaiders);
+            int zombieTake = Math.Min(_zombieDistScratch.Count, maxZombies);
+
+            for (int i = 0; i < zombieTake; i++)
+            {
+                ZombieEnemyController z = _zombieDistScratch[i].Controller;
                 _enemyPushBuffer.Add(new CoopEnemyNetEntry
                 {
                     EntityId = z.EnemyId,
@@ -1018,11 +1086,11 @@ namespace ZSE.Game.Runtime
                 });
             }
 
-            IReadOnlyList<RaiderEnemyController> raiders = _coordinator.ActiveRaiders;
-            for (int i = 0; i < raiders.Count && _enemyPushBuffer.Count < MaxReplicatedEnemies; i++)
+            int remainingForRaiders = Math.Max(0, MaxReplicatedEnemies - _enemyPushBuffer.Count);
+            int raiderTake = Math.Min(_raiderDistScratch.Count, remainingForRaiders);
+            for (int i = 0; i < raiderTake; i++)
             {
-                RaiderEnemyController r = raiders[i];
-                if (r == null || !r.isActiveAndEnabled) continue;
+                RaiderEnemyController r = _raiderDistScratch[i].Controller;
                 _enemyPushBuffer.Add(new CoopEnemyNetEntry
                 {
                     EntityId = r.RaiderId,
@@ -1955,35 +2023,80 @@ namespace ZSE.Game.Runtime
 
             if (snap.Enemies != null)
             {
-                IReadOnlyList<ZombieEnemyController> zombies = _coordinator.ActiveZombies;
-                IReadOnlyList<RaiderEnemyController> raiders = _coordinator.ActiveRaiders;
+                EnsureSceneEnemyLookups();
+                _seenClientDynamicZombieIdsScratch.Clear();
 
                 for (int i = 0; i < snap.Enemies.Length; i++)
                 {
                     CoopEnemyNetEntry e = snap.Enemies[i];
                     if (e.Kind == 0)
                     {
-                        for (int z = 0; z < zombies.Count; z++)
+                        // BUG-054: Dynamic POI (>= 500) & Horde (>= 9000) zombies spawn as pure visual Client replicas.
+                        if (e.EntityId < DynamicEnemyIdThreshold &&
+                            _sceneZombiesById.TryGetValue(e.EntityId, out ZombieEnemyController staticZombie) &&
+                            staticZombie != null)
                         {
-                            if (zombies[z] != null && zombies[z].EnemyId == e.EntityId)
+                            staticZombie.ApplyClientReplicatedState(e.Position, e.YawDegrees, e.MoveSpeed, e.IsAlertOrAiming, e.IsDead, e.EventSeq, e.EventKind);
+                        }
+                        else
+                        {
+                            _seenClientDynamicZombieIdsScratch.Add(e.EntityId);
+                            if (!_clientDynamicZombiesById.TryGetValue(e.EntityId, out ZombieEnemyController dynReplica) || dynReplica == null)
                             {
-                                zombies[z].ApplyClientReplicatedState(e.Position, e.YawDegrees, e.MoveSpeed, e.IsAlertOrAiming, e.IsDead, e.EventSeq, e.EventKind);
-                                break;
+                                dynReplica = SpawnClientDynamicZombieReplica(e);
+                                if (dynReplica != null)
+                                {
+                                    _clientDynamicZombiesById[e.EntityId] = dynReplica;
+                                }
+                            }
+
+                            if (dynReplica != null)
+                            {
+                                if (!dynReplica.gameObject.activeSelf)
+                                {
+                                    dynReplica.gameObject.SetActive(true);
+                                }
+
+                                dynReplica.ApplyClientReplicatedState(e.Position, e.YawDegrees, e.MoveSpeed, e.IsAlertOrAiming, e.IsDead, e.EventSeq, e.EventKind);
                             }
                         }
                     }
                     else
                     {
-                        for (int r = 0; r < raiders.Count; r++)
+                        if (_sceneRaidersById.TryGetValue(e.EntityId, out RaiderEnemyController raider) && raider != null)
                         {
-                            if (raiders[r] != null && raiders[r].RaiderId == e.EntityId)
-                            {
-                                raiders[r].ApplyClientReplicatedState((RaiderCombatStyle)e.StyleOrArchetype, e.Position, e.YawDegrees, e.MoveSpeed, e.IsAlertOrAiming, e.IsDead, e.EventSeq, e.EventKind);
-                                break;
-                            }
+                            raider.ApplyClientReplicatedState((RaiderCombatStyle)e.StyleOrArchetype, e.Position, e.YawDegrees, e.MoveSpeed, e.IsAlertOrAiming, e.IsDead, e.EventSeq, e.EventKind);
                         }
                     }
                 }
+
+                // Clean up dynamic client zombie replicas that were despawned / streamed out on Host
+                if (_clientDynamicZombiesById.Count > _seenClientDynamicZombieIdsScratch.Count)
+                {
+                    _removeClientDynamicZombieIdsScratch.Clear();
+                    foreach (KeyValuePair<int, ZombieEnemyController> kvp in _clientDynamicZombiesById)
+                    {
+                        if (!_seenClientDynamicZombieIdsScratch.Contains(kvp.Key))
+                        {
+                            _removeClientDynamicZombieIdsScratch.Add(kvp.Key);
+                        }
+                    }
+
+                    for (int i = 0; i < _removeClientDynamicZombieIdsScratch.Count; i++)
+                    {
+                        int staleId = _removeClientDynamicZombieIdsScratch[i];
+                        if (_clientDynamicZombiesById.TryGetValue(staleId, out ZombieEnemyController stale) && stale != null)
+                        {
+                            Destroy(stale.gameObject);
+                        }
+
+                        _clientDynamicZombiesById.Remove(staleId);
+                    }
+                }
+            }
+            else if (_clientDynamicZombiesById.Count > 0)
+            {
+                ClearClientDynamicZombies();
             }
 
             if (snap.LootedContainerIndices != null)
@@ -2054,6 +2167,140 @@ namespace ZSE.Game.Runtime
 
                     _clientReplicatedDrops.Remove(id);
                 }
+            }
+        }
+
+        private static float ComputeMinSquaredDistanceToSquad(Vector3 worldPos, IReadOnlyList<Vector3> squadPositions)
+        {
+            if (squadPositions == null || squadPositions.Count == 0)
+            {
+                return 0f;
+            }
+
+            float minSq = float.MaxValue;
+            for (int i = 0; i < squadPositions.Count; i++)
+            {
+                float dSq = (worldPos - squadPositions[i]).sqrMagnitude;
+                if (dSq < minSq)
+                {
+                    minSq = dSq;
+                }
+            }
+
+            return minSq;
+        }
+
+        private void EnsureSceneEnemyLookups()
+        {
+            if (_sceneEnemyLookupBuilt || _coordinator == null)
+            {
+                return;
+            }
+
+            _sceneEnemyLookupBuilt = true;
+            _sceneZombiesById.Clear();
+            IReadOnlyList<ZombieEnemyController> zombies = _coordinator.ActiveZombies;
+            for (int i = 0; i < zombies.Count; i++)
+            {
+                ZombieEnemyController z = zombies[i];
+                if (z != null && !z.IsClientReplicaOnly && z.EnemyId > 0 && z.EnemyId < DynamicEnemyIdThreshold)
+                {
+                    _sceneZombiesById[z.EnemyId] = z;
+                }
+            }
+
+            _sceneRaidersById.Clear();
+            IReadOnlyList<RaiderEnemyController> raiders = _coordinator.ActiveRaiders;
+            for (int i = 0; i < raiders.Count; i++)
+            {
+                RaiderEnemyController r = raiders[i];
+                if (r != null && r.RaiderId > 0)
+                {
+                    _sceneRaidersById[r.RaiderId] = r;
+                }
+            }
+        }
+
+        private GameObject ResolveZombieReplicaPrefab(EnemyArchetype archetype)
+        {
+            if (_cachedWalkerPrefab == null || _cachedRunnerPrefab == null)
+            {
+                if (_cachedLargeMapRuntime == null)
+                {
+                    _cachedLargeMapRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
+                }
+
+                if (_cachedLargeMapRuntime != null)
+                {
+                    if (_cachedWalkerPrefab == null) _cachedWalkerPrefab = _cachedLargeMapRuntime.WalkerPrefab;
+                    if (_cachedRunnerPrefab == null) _cachedRunnerPrefab = _cachedLargeMapRuntime.RunnerPrefab;
+                }
+
+                if (_cachedWalkerPrefab == null || _cachedRunnerPrefab == null)
+                {
+                    BuildingEnemySpawnZone[] zones = FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Include);
+                    for (int i = 0; i < zones.Length; i++)
+                    {
+                        if (zones[i] == null) continue;
+                        if (_cachedWalkerPrefab == null) _cachedWalkerPrefab = zones[i].WalkerPrefab;
+                        if (_cachedRunnerPrefab == null) _cachedRunnerPrefab = zones[i].RunnerPrefab;
+                        if (_cachedWalkerPrefab != null && _cachedRunnerPrefab != null) break;
+                    }
+                }
+            }
+
+            return archetype == EnemyArchetype.Runner
+                ? (_cachedRunnerPrefab != null ? _cachedRunnerPrefab : _cachedWalkerPrefab)
+                : (_cachedWalkerPrefab != null ? _cachedWalkerPrefab : _cachedRunnerPrefab);
+        }
+
+        private ZombieEnemyController SpawnClientDynamicZombieReplica(CoopEnemyNetEntry entry)
+        {
+            var archetype = (EnemyArchetype)entry.StyleOrArchetype;
+            GameObject prefab = ResolveZombieReplicaPrefab(archetype);
+            if (prefab == null)
+            {
+                return null;
+            }
+
+            if (_clientDynamicZombiesRoot == null)
+            {
+                var rootGo = new GameObject("ClientReplicatedZombies");
+                _clientDynamicZombiesRoot = rootGo.transform;
+            }
+
+            GameObject inst = Instantiate(
+                prefab,
+                entry.Position,
+                Quaternion.Euler(0f, entry.YawDegrees, 0f),
+                _clientDynamicZombiesRoot);
+            inst.name = $"ClientReplica_{archetype}_{entry.EntityId}";
+            ZombieEnemyController ctrl = inst.GetComponent<ZombieEnemyController>();
+            if (ctrl == null)
+            {
+                Destroy(inst);
+                return null;
+            }
+
+            ctrl.ConfigureAsClientReplica(entry.EntityId, archetype);
+            return ctrl;
+        }
+
+        private void ClearClientDynamicZombies()
+        {
+            foreach (KeyValuePair<int, ZombieEnemyController> kvp in _clientDynamicZombiesById)
+            {
+                if (kvp.Value != null)
+                {
+                    Destroy(kvp.Value.gameObject);
+                }
+            }
+
+            _clientDynamicZombiesById.Clear();
+            if (_clientDynamicZombiesRoot != null)
+            {
+                Destroy(_clientDynamicZombiesRoot.gameObject);
+                _clientDynamicZombiesRoot = null;
             }
         }
 
