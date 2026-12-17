@@ -264,6 +264,7 @@ class TestWorldGenPipeline(unittest.TestCase):
             "build_characters_and_weapons.py",
             "build_milestone36_assets.py",
             "build_fp_weapons.py",
+            "char_phase2b_builders.py",
         }
         forbidden_legacy_fbx_exports = {
             "Env_Rowhouse_West.fbx",
@@ -436,9 +437,22 @@ class TestWorldGenPipeline(unittest.TestCase):
         # Shared pure helper modules must export 0 FBXs
         self.assertEqual(script_exports.get("blender_common.py"), set())
         self.assertEqual(script_exports.get("char_skin_baker.py"), set())
+        self.assertEqual(script_exports.get("char_v2_pipeline.py"), set())
+        self.assertEqual(script_exports.get("char_v2_zombies.py"), set())
+        self.assertEqual(script_exports.get("char_v2_raiders.py"), set())
         self.assertEqual(script_exports.get("weapon_v2_core.py"), set())
         self.assertEqual(script_exports.get("weapon_v2_baker.py"), set())
         self.assertEqual(script_exports.get("weapon_v2_preview.py"), set())
+
+        # Single character builder must own ALL 5 official Humanoid character FBXs
+        expected_characters_all = {
+            "Char_Survivor_Hub.fbx",
+            "Char_Zombie_Walker.fbx",
+            "Char_Zombie_Runner.fbx",
+            "Char_Raider_Firearm.fbx",
+            "Char_Raider_Melee.fbx",
+        }
+        self.assertEqual(script_exports.get("build_characters_rigged.py"), expected_characters_all)
 
         # Weapon v2 builder must own ALL 12 official Phase-2 FBXs (1 FP Arms + 7 Weapons + 4 Mods)
         expected_weapons_v2_all = {
