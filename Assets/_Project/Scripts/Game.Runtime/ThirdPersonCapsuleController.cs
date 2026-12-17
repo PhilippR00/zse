@@ -48,6 +48,29 @@ namespace ZSE.Game.Runtime
         public float MoveSpeedMultiplier => _moveSpeedMultiplier;
         public Vector3 AimDirection => ComputeCrosshairAimDirection();
 
+        /// <summary>
+        /// BUG-051: Exact vertical offset from the player's foot sole to the CharacterController transform pivot.
+        /// </summary>
+        public float CapsuleCenterHeightAboveFeet
+        {
+            get
+            {
+                CharacterController cc = _characterController != null ? _characterController : GetComponent<CharacterController>();
+                if (cc != null)
+                {
+                    return Mathf.Max(0f, (cc.height * 0.5f) + cc.skinWidth - cc.center.y);
+                }
+
+                return 1.08f;
+            }
+        }
+
+        /// <summary>
+        /// BUG-051: World position at the player's feet (ground contact level), used consistently
+        /// for Co-op pose replication, Remote Avatars, Spectator camera, Loot/Drop/Revive RPCs.
+        /// </summary>
+        public Vector3 FootWorldPosition => transform.position - (Vector3.up * CapsuleCenterHeightAboveFeet);
+
         private void Awake()
         {
             _characterController = GetComponent<CharacterController>();

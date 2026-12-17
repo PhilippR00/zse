@@ -18,7 +18,7 @@ namespace ZSE.Game.Runtime
                 if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
                 if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned && _playerController != null)
                 {
-                    _cachedNetAuth.RequestClientLootNearestServerRpc(_playerController.transform.position);
+                    _cachedNetAuth.RequestClientLootNearestServerRpc(_playerController.FootWorldPosition);
                 }
 
                 return false;
@@ -718,7 +718,7 @@ namespace ZSE.Game.Runtime
 
         private void DispatchWorldDropForPlayer(string itemId, int quantity)
         {
-            Vector3 dropperPos = _playerController != null ? _playerController.transform.position : _raidSpawnPosition;
+            Vector3 dropperPos = _playerController != null ? _playerController.FootWorldPosition : _raidSpawnPosition;
             Vector3 dropperForward = _playerController != null ? _playerController.transform.forward : Vector3.forward;
 
             if (IsAuthority)
@@ -1345,7 +1345,7 @@ namespace ZSE.Game.Runtime
             float armStam = combat != null ? combat.EffectiveMaxCombatStamina : 100f;
             int mag = combat != null ? combat.AmmoInMagazine : 0;
             int reserve = combat != null ? combat.AmmoInReserve : 0;
-            Vector3 hostPos = _playerController != null ? _playerController.transform.position : _raidSpawnPosition;
+            Vector3 hostPos = _playerController != null ? _playerController.FootWorldPosition : _raidSpawnPosition;
 
             _participantSystem.RegisterParticipant(
                 hostId,
@@ -1550,7 +1550,7 @@ namespace ZSE.Game.Runtime
 
             if (_playerController != null && hostState.CanMoveAndAct)
             {
-                Vector3 pos = _playerController.transform.position;
+                Vector3 pos = _playerController.FootWorldPosition;
                 _participantSystem.UpdateValidatedPosition(hostId, pos.x, pos.y, pos.z);
             }
 
@@ -2309,7 +2309,7 @@ namespace ZSE.Game.Runtime
             }
 
             if (!FindNearestDownedTeammateInRange(
-                _playerController.transform.position,
+                _playerController.FootWorldPosition,
                 out ulong targetId,
                 out _,
                 out _,

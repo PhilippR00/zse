@@ -57,9 +57,12 @@ MonoBehaviour:
   _atmosphereConfigJson: {fileID: 4900000, guid: b8793de495bf04e44a6277d9690b0696, type: 3}
   _survivalConfigJson: {fileID: 4900000, guid: 5a20921ca402828499e15e2e8914b617, type: 3}
   _crewAndSkillsConfigJson: {fileID: 4900000, guid: 49697e996a430c7439562419f26d8795, type: 3}
+  _weaponsConfigJson: {fileID: 0}
+  _coopRaidConfigJson: {fileID: 0}
   _hubOverlay: {fileID: 6497648629914784959}
   _raidHud: {fileID: 7048325118285128919}
   _inventoryOverlay: {fileID: 0}
+  _optionsModal: {fileID: 0}
   _playerController: {fileID: 0}
   _combatBridge: {fileID: 0}
   _atmosphereController: {fileID: 6122778651417276703}
@@ -112,8 +115,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ZSE.Game.Runtime::ZSE.Game.Runtime.RaidAuthorityNetworkState
   ShowTopMostFoldoutHeaderGroup: 1
   _coordinator: {fileID: 4442965548954244049}
-  _remoteSurvivorAvatarTemplate: {fileID: 0}
-  _remoteSurvivorAnimatorController: {fileID: 0}
+  _remoteSurvivorAvatarTemplate: {fileID: 919132149155446097, guid: 772283663f6258548bb5d574d7f9dbc0, type: 3}
+  _remoteSurvivorAnimatorController: {fileID: 9100000, guid: e13376eb22a0dd4488e47ff21065a819, type: 2}
 --- !u!114 &6122778651417276703
 MonoBehaviour:
   m_ObjectHideFlags: 0

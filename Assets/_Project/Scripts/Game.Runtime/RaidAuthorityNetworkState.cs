@@ -1356,18 +1356,20 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            Vector3 groundedPos = ComputeGroundedFormationSpawnPosition(
+            Vector3 groundedFootPos = ComputeGroundedFormationSpawnPosition(
                 hostSpawnPos,
                 hostSpawnYawDegrees,
                 squadSlotIndex,
                 _cachedLocalController.transform);
+            // BUG-051: Lift by CapsuleCenterHeightAboveFeet so CharacterController sits flush on ground with 0 depenetration pop!
+            Vector3 capsuleSpawnPos = groundedFootPos + (Vector3.up * _cachedLocalController.CapsuleCenterHeightAboveFeet);
             Quaternion spawnRot = Quaternion.Euler(0f, Mathf.Repeat(hostSpawnYawDegrees, 360f), 0f);
-            _cachedLocalController.TeleportTo(groundedPos, spawnRot);
+            _cachedLocalController.TeleportTo(capsuleSpawnPos, spawnRot);
             _clientHasAppliedSquadSpawn = true;
             _hasSentClientPose = false;
             _clientPoseSendCooldown = 0f;
 
-            _coordinator?.OnClientSquadSpawnApplied(groundedPos, hostSpawnYawDegrees);
+            _coordinator?.OnClientSquadSpawnApplied(capsuleSpawnPos, hostSpawnYawDegrees);
         }
 
         private int ResolveServerClientSquadSlot(ulong clientId)
@@ -1812,7 +1814,8 @@ namespace ZSE.Game.Runtime
 
             if (_cachedLocalController != null)
             {
-                hostPos = _cachedLocalController.transform.position;
+                // BUG-051: Replicate foot-level world position (matches Char_Survivor_Hub foot pivot & Spectator camera eye offset)
+                hostPos = _cachedLocalController.FootWorldPosition;
                 hostYaw = _cachedLocalController.transform.eulerAngles.y;
             }
 
@@ -2037,7 +2040,8 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            Vector3 pos = _cachedLocalController.transform.position;
+            // BUG-051: Send foot-level world position so Host's Remote Avatar stands flush on terrain instead of floating +1.08m
+            Vector3 pos = _cachedLocalController.FootWorldPosition;
             float yaw = _cachedLocalController.transform.eulerAngles.y;
             ZseGameApp app = ZseGameApp.Instance;
             LoadoutSelection loadout = app != null ? app.SelectedLoadout : default;

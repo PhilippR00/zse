@@ -29,6 +29,8 @@ public static class CharacterOverhaulBuilder
     private const string RaiderMeleeFbxPath = CharModelRoot + "/Char_Raider_Melee.fbx";
 
     private const string SurvivorControllerPath = AnimRoot + "/AC_Survivor_Hub.controller";
+    private const string SurvivorCoopControllerPath = AnimRoot + "/AC_Survivor_Coop.controller";
+    private const string RaidCorePrefabPath = "Assets/_Project/Prefabs/Core/RaidCoreSystems.prefab";
     private const string WalkerControllerPath = AnimRoot + "/AC_Zombie_Walker.controller";
     private const string RunnerControllerPath = AnimRoot + "/AC_Zombie_Runner.controller";
     private const string RaiderFirearmControllerPath = AnimRoot + "/AC_Raider_Firearm.controller";
@@ -636,6 +638,154 @@ public static class CharacterOverhaulBuilder
         return controller;
     }
 
+    /// <summary>
+    /// BUG-056: Builds dedicated AC_Survivor_Coop.controller using Unity Humanoid Retargeting
+    /// (Idle_Alert from Char_Survivor_Hub + Walk_Patrol / Run_Flank / Aim_Fire_Pistol / Melee_Slash / Hit / Death
+    /// from existing mixamo_unity Humanoid clips) without modifying AC_Survivor_Hub.controller or Viktor-v2 meshes,
+    /// and wires it onto RaidCoreSystems.prefab, Map01_Lindenstrasse.unity, and Map02_Altstadt.unity.
+    /// </summary>
+    public static string BuildCoopSurvivorAnimatorController()
+    {
+        AnimatorController coopAc = CreateOrUpdateCoopSurvivorAnimatorController();
+        GameObject survivorFbx = AssetDatabase.LoadAssetAtPath<GameObject>(SurvivorFbxPath);
+        if (survivorFbx == null)
+        {
+            throw new Exception($"Survivor FBX not found at {SurvivorFbxPath}");
+        }
+
+        // 1. Wire RaidCoreSystems.prefab
+        if (File.Exists(RaidCorePrefabPath))
+        {
+            GameObject prefabRoot = PrefabUtility.LoadPrefabContents(RaidCorePrefabPath);
+            try
+            {
+                RaidAuthorityNetworkState netAuth = prefabRoot.GetComponent<RaidAuthorityNetworkState>();
+                if (netAuth != null)
+                {
+                    var so = new SerializedObject(netAuth);
+                    so.FindProperty("_remoteSurvivorAvatarTemplate").objectReferenceValue = survivorFbx;
+                    so.FindProperty("_remoteSurvivorAnimatorController").objectReferenceValue = coopAc;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(netAuth);
+                }
+
+                PrefabUtility.SaveAsPrefabAsset(prefabRoot, RaidCorePrefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(prefabRoot);
+            }
+        }
+
+        // 2. Wire RaidAuthorityNetworkState in Map01_Lindenstrasse & Map02_Altstadt
+        int scenesWired = 0;
+        string[] raidScenes = { Map01ScenePath, Map02ScenePath };
+        foreach (string scenePath in raidScenes)
+        {
+            if (!File.Exists(scenePath)) continue;
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            bool modified = false;
+            foreach (RaidAuthorityNetworkState netState in UnityEngine.Object.FindObjectsByType<RaidAuthorityNetworkState>(FindObjectsInactive.Include))
+            {
+                var so = new SerializedObject(netState);
+                so.FindProperty("_remoteSurvivorAvatarTemplate").objectReferenceValue = survivorFbx;
+                so.FindProperty("_remoteSurvivorAnimatorController").objectReferenceValue = coopAc;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(netState);
+                modified = true;
+            }
+
+            if (modified)
+            {
+                EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+                EditorSceneManager.SaveOpenScenes();
+                scenesWired++;
+            }
+        }
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        return $"BUG-056 OK: Created {SurvivorCoopControllerPath} ({coopAc.layers[0].stateMachine.states.Length} states) and wired RaidCoreSystems.prefab + {scenesWired} raid scenes.";
+    }
+
+    private static AnimatorController CreateOrUpdateCoopSurvivorAnimatorController()
+    {
+        Dictionary<string, AnimationClip> survivorClips = LoadClipsByName(SurvivorFbxPath);
+        Dictionary<string, AnimationClip> firearmClips = LoadClipsByName(RaiderFirearmFbxPath);
+        Dictionary<string, AnimationClip> meleeClips = LoadClipsByName(RaiderMeleeFbxPath);
+
+        if (AssetDatabase.LoadAssetAtPath<AnimatorController>(SurvivorCoopControllerPath) != null)
+        {
+            AssetDatabase.DeleteAsset(SurvivorCoopControllerPath);
+        }
+
+        AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(SurvivorCoopControllerPath);
+        controller.AddParameter(new AnimatorControllerParameter { name = "Speed", type = AnimatorControllerParameterType.Float, defaultFloat = 0f });
+        controller.AddParameter(new AnimatorControllerParameter { name = "MoveAnimSpeed", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
+        controller.AddParameter(new AnimatorControllerParameter { name = "IsAiming", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+        controller.AddParameter(new AnimatorControllerParameter { name = "Fire", type = AnimatorControllerParameterType.Trigger });
+        controller.AddParameter(new AnimatorControllerParameter { name = "AttackMelee", type = AnimatorControllerParameterType.Trigger });
+        controller.AddParameter(new AnimatorControllerParameter { name = "Hit", type = AnimatorControllerParameterType.Trigger });
+        controller.AddParameter(new AnimatorControllerParameter { name = "IsDead", type = AnimatorControllerParameterType.Bool, defaultBool = false });
+
+        AnimatorStateMachine sm = controller.layers[0].stateMachine;
+
+        AnimatorState stIdle = sm.AddState("Idle_Alert");
+        stIdle.motion = RequireClip(survivorClips, "Idle_Alert");
+
+        AnimatorState stWalk = sm.AddState("Walk_Patrol");
+        stWalk.motion = RequireClip(firearmClips, "Walk_Patrol", "Idle_Combat");
+        stWalk.speedParameterActive = true;
+        stWalk.speedParameter = "MoveAnimSpeed";
+
+        AnimatorState stRun = sm.AddState("Run_Flank");
+        stRun.motion = RequireClip(firearmClips, "Run_Flank", "Walk_Patrol");
+        stRun.speedParameterActive = true;
+        stRun.speedParameter = "MoveAnimSpeed";
+
+        AnimatorState stFire = sm.AddState("Aim_Fire_Pistol");
+        stFire.motion = RequireClip(firearmClips, "Aim_Fire_Pistol", "Idle_Combat");
+
+        AnimatorState stMelee = sm.AddState("Melee_Slash");
+        stMelee.motion = RequireClip(meleeClips, "Attack_Melee", "Idle_Combat");
+
+        AnimatorState stHit = sm.AddState("Hit");
+        stHit.motion = RequireClip(firearmClips, "Hit_React", "Idle_Combat");
+
+        AnimatorState stDeath = sm.AddState("Death");
+        stDeath.motion = RequireClip(firearmClips, "Death", "Idle_Combat");
+
+        sm.defaultState = stIdle;
+
+        // Locomotion transitions: Idle_Alert <-> Walk_Patrol (Speed > 0.25) <-> Run_Flank (Speed > 4.8)
+        AddTransition(stIdle, stWalk, 0.12f, ("Speed", AnimatorConditionMode.Greater, 0.25f), ("Speed", AnimatorConditionMode.Less, 4.8f));
+        AddTransition(stIdle, stRun, 0.12f, ("Speed", AnimatorConditionMode.Greater, 4.8f));
+        AddTransition(stWalk, stIdle, 0.14f, ("Speed", AnimatorConditionMode.Less, 0.20f));
+        AddTransition(stWalk, stRun, 0.12f, ("Speed", AnimatorConditionMode.Greater, 4.8f));
+        AddTransition(stRun, stWalk, 0.14f, ("Speed", AnimatorConditionMode.Less, 4.5f), ("Speed", AnimatorConditionMode.Greater, 0.20f));
+        AddTransition(stRun, stIdle, 0.14f, ("Speed", AnimatorConditionMode.Less, 0.20f));
+
+        // Aiming stance at rest (with smooth break-out into Walk/Run as soon as player moves!)
+        AddTransition(stIdle, stFire, 0.10f, ("IsAiming", AnimatorConditionMode.If, 0f), ("Speed", AnimatorConditionMode.Less, 0.25f));
+        AddTransition(stFire, stIdle, 0.12f, ("IsAiming", AnimatorConditionMode.IfNot, 0f));
+        AddTransition(stFire, stWalk, 0.10f, ("Speed", AnimatorConditionMode.Greater, 0.25f), ("Speed", AnimatorConditionMode.Less, 4.8f));
+        AddTransition(stFire, stRun, 0.10f, ("Speed", AnimatorConditionMode.Greater, 4.8f));
+
+        // Combat triggers & Death/Revive
+        AddAnyTransition(sm, stFire, 0.06f, ("Fire", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddAnyTransition(sm, stMelee, 0.06f, ("AttackMelee", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddAnyTransition(sm, stHit, 0.05f, ("Hit", AnimatorConditionMode.If, 0f), ("IsDead", AnimatorConditionMode.IfNot, 0f));
+        AddAnyTransition(sm, stDeath, 0.08f, ("IsDead", AnimatorConditionMode.If, 0f));
+        AddTransition(stDeath, stIdle, 0.15f, ("IsDead", AnimatorConditionMode.IfNot, 0f));
+
+        AddExitTransition(stMelee, stIdle, 0.10f);
+        AddExitTransition(stHit, stIdle, 0.08f);
+
+        EditorUtility.SetDirty(controller);
+        AssetDatabase.SaveAssets();
+        return controller;
+    }
+
     private static AnimatorController CreateOrUpdateRaiderAnimatorController(string fbxPath, string controllerPath, bool isFirearm)
     {
         Dictionary<string, AnimationClip> clips = LoadClipsByName(fbxPath);
@@ -1061,12 +1211,13 @@ public static class CharacterOverhaulBuilder
 
         // 4. Wire Remote Co-op 3D Survivor Avatar template onto RaidAuthorityNetworkState in every Raid scene
         GameObject survivorFbx = AssetDatabase.LoadAssetAtPath<GameObject>(SurvivorFbxPath);
-        RuntimeAnimatorController survivorAc = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(SurvivorControllerPath);
+        RuntimeAnimatorController survivorCoopAc = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(SurvivorCoopControllerPath)
+            ?? AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(SurvivorControllerPath);
         foreach (RaidAuthorityNetworkState netState in UnityEngine.Object.FindObjectsByType<RaidAuthorityNetworkState>(FindObjectsInactive.Include))
         {
             var so = new SerializedObject(netState);
             so.FindProperty("_remoteSurvivorAvatarTemplate").objectReferenceValue = survivorFbx;
-            so.FindProperty("_remoteSurvivorAnimatorController").objectReferenceValue = survivorAc;
+            so.FindProperty("_remoteSurvivorAnimatorController").objectReferenceValue = survivorCoopAc;
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(netState);
         }

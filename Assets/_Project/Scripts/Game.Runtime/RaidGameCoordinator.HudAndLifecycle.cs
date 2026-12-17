@@ -581,7 +581,7 @@ namespace ZSE.Game.Runtime
             if (string.IsNullOrEmpty(prompt) && _playerController != null)
             {
                 if (FindNearestDownedTeammateInRange(
-                    _playerController.transform.position,
+                    _playerController.FootWorldPosition,
                     out _,
                     out string downedName,
                     out _,
@@ -645,7 +645,7 @@ namespace ZSE.Game.Runtime
             bool showReviveHint = _playerController != null &&
                                   (localP == null || localP.CanMoveAndAct) &&
                                   FindNearestDownedTeammateInRange(
-                                      _playerController.transform.position,
+                                      _playerController.FootWorldPosition,
                                       out _,
                                       out downedName,
                                       out reviveProg,
@@ -789,7 +789,7 @@ namespace ZSE.Game.Runtime
             bool showReviveHint = !_spectatorState.IsSpectating &&
                                   _playerController != null &&
                                   FindNearestDownedTeammateInRange(
-                                      _playerController.transform.position,
+                                      _playerController.FootWorldPosition,
                                       out _,
                                       out downedName,
                                       out reviveProg,
