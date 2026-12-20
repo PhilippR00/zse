@@ -1,0 +1,113 @@
+{
+  "schemaVersion": "1.0",
+  "items": [
+    {
+      "itemId": "ammo_9mm",
+      "fbxName": "Item_Ammo_9mm",
+      "prefabName": "Item_Ammo_9mm",
+      "materialName": "Mat_Item_Ammo_9mm",
+      "worldScale": 1.0,
+      "worldDropEuler": [0.0, 0.0, 0.0],
+      "groundLiftMeters": 0.005
+    },
+    {
+      "itemId": "ammo_12g",
+      "fbxName": "Item_Ammo_12g",
+      "prefabName": "Item_Ammo_12g",
+      "materialName": "Mat_Item_Ammo_12g",
+      "worldScale": 1.0,
+      "worldDropEuler": [0.0, 0.0, 0.0],
+      "groundLiftMeters": 0.005
+    },
+    {
+      "itemId": "ammo_556",
+      "fbxName": "Item_Ammo_556",
+      "prefabName": "Item_Ammo_556",
+      "materialName": "Mat_Item_Ammo_556",
+      "worldScale": 1.0,
+      "worldDropEuler": [0.0, 0.0, 0.0],
+      "groundLiftMeters": 0.005
+    },
+    {
+      "itemId": "med_antidote",
+      "fbxName": "Item_Med_Antidote",
+      "prefabName": "Item_Med_Antidote",
+      "materialName": "Mat_Item_Med_Antidote",
+      "worldScale": 1.0,
+      "worldDropEuler": [0.0, 0.0, 0.0],
+      "groundLiftMeters": 0.005
+    },
+    {
+      "itemId": "med_bandage",
+      "fbxName": "Item_Med_Bandage",
+      "prefabName": "Item_Med_Bandage",
+      "materialName": "Mat_Item_Med_Bandage",
+      "worldScale": 1.0,
+      "worldDropEuler": [0.0, 0.0, 0.0],
+      "groundLiftMeters": 0.005
+    },
+    {
+      "itemId": "loot_med_kit",
+      "fbxName": "Item_MedKit",
+      "prefabName": "Item_MedKit",
+      "materialName": "Mat_Item_MedKit",
+      "worldScale": 1.0,
+      "worldDropEuler": [0.0, 0.0, 0.0],
+      "groundLiftMeters": 0.005
+    },
+    {
+      "itemId": "loot_electronics",
+      "fbxName": "Item_Electronics",
+      "prefabName": "Item_Electronics",
+      "materialName": "Mat_Item_Electronics",
+      "worldScale": 1.0,
+      "worldDropEuler": [0.0, 0.0, 0.0],
+      "groundLiftMeters": 0.005
+    },
+    {
+      "itemId": "loot_canned_food",
+      "fbxName": "Item_CannedFood",
+      "prefabName": "Item_CannedFood",
+      "materialName": "Mat_Item_CannedFood",
+      "worldScale": 1.0,
+      "worldDropEuler": [0.0, 0.0, 0.0],
+      "groundLiftMeters": 0.005
+    },
+    {
+      "itemId": "loot_water_bottle",
+      "fbxName": "Item_WaterBottle",
+      "prefabName": "Item_WaterBottle",
+      "materialName": "Mat_Item_WaterBottle",
+      "worldScale": 1.0,
+      "worldDropEuler": [0.0, 0.0, 0.0],
+      "groundLiftMeters": 0.005
+    },
+    {
+      "itemId": "loot_scrap_metal",
+      "fbxName": "Item_ScrapMetal",
+      "prefabName": "Item_ScrapMetal",
+      "materialName": "Mat_Item_ScrapMetal",
+      "worldScale": 1.0,
+      "worldDropEuler": [0.0, 0.0, 0.0],
+      "groundLiftMeters": 0.005
+    },
+    {
+      "itemId": "loot_med_supplies",
+      "fbxName": "Item_MedSupplies",
+      "prefabName": "Item_MedSupplies",
+      "materialName": "Mat_Item_MedSupplies",
+      "worldScale": 1.0,
+      "worldDropEuler": [0.0, 0.0, 0.0],
+      "groundLiftMeters": 0.005
+    },
+    {
+      "itemId": "loot_vehicle_parts",
+      "fbxName": "Item_VehicleParts",
+      "prefabName": "Item_VehicleParts",
+      "materialName": "Mat_Item_VehicleParts",
+      "worldScale": 1.0,
+      "worldDropEuler": [0.0, 0.0, 0.0],
+      "groundLiftMeters": 0.005
+    }
+  ]
+}
