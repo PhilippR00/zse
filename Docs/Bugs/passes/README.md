@@ -20,4 +20,4 @@ Dadurch bleiben parallele `/zse-bugs`- und `/zse-feature`-Worktrees merge-konfli
 | `#43` | UI / Hub | Kurzbeschreibung | `<sha>` | PlayMode + Screenshot |
 ```
 
-`Docs/Bugs/BUGLOG.md` bleibt das historische Gesamtarchiv (Regeln §1 & Pässe 1–10) und wird bei Parallelbetrieb **nicht** auf Arbeits-Branches geändert.
+`Docs/Bugs/BUGLOG.md` bleibt das historische Gesamtarchiv (Regeln §1 & Pässe 1–11) und wird bei Parallelbetrieb **nicht** auf Arbeits-Branches geändert.

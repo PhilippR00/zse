@@ -16,14 +16,17 @@ Workflow:
   4. lock        Acquire the shared atomic Unity/Main mutex (.git/zse-unity.lock,
                  outside Temp/ because `unity close` wipes Temp/).
   5. unlock      Release the Unity/Main mutex (owner-checked unless --force).
-  6. gate        Under the Unity lock, merge origin/main + <branch> onto a
-                 temporary integrate/<slug> branch in the main checkout.
-  7. gate-abort  Abort an active gate and switch main checkout back to `main`.
-  8. land        Verify zero drift vs. gated SHAs, merge via GitHub PR API
-                 (default --mode pr) or fast-forward (--mode ff), confirm the
-                 commit is on origin/main, clean up worktree/branch/claim, and
-                 release the lock.
-  9. cleanup     Safely remove a merged or explicitly abandoned worktree/claim.
+  6. gate          Under the Unity lock, merge origin/main + <branch> onto a
+                   temporary integrate/<slug> branch in the main checkout.
+  7. gate-capture  Under the Unity lock, capture local Unity/scene/asset changes
+                   from the main checkout back onto <branch>, push, clean main,
+                   and run a fresh gate.
+  8. gate-abort    Abort an active gate and switch main checkout back to `main`.
+  9. land          Verify zero drift vs. gated SHAs, merge via GitHub PR API
+                   (default --mode pr) or fast-forward (--mode ff), confirm the
+                   commit is on origin/main, clean up worktree/branch/claim, and
+                   release the lock.
+  10. cleanup      Safely remove a merged or explicitly abandoned worktree/claim.
 """
 
 from __future__ import annotations
@@ -102,16 +105,11 @@ HARD_PREFIXES = (
     "Tools/ArtPipeline/",
     "Assets/_Project/Scenes/",
     "ProjectSettings/",
-    "Docs/Bugs/BUGLOG.md",
-    "Packages/manifest.json",
-    "Packages/packages-lock.json",
+    "Packages/",
 )
 
 HARD_EXACT_FILES = {
-    "Tools/UnityBuilders/WorldCompilerEditor.cs",
     "Docs/Bugs/BUGLOG.md",
-    "Packages/manifest.json",
-    "Packages/packages-lock.json",
 }
 
 EXIT_OK = 0
@@ -197,21 +195,30 @@ def is_pid_alive(pid: int) -> bool | None:
     if pid <= 0:
         return None
     if sys.platform == "win32":
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+        kernel32.OpenProcess.restype = ctypes.c_void_p
+        kernel32.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+        kernel32.GetExitCodeProcess.restype = ctypes.c_int
+        kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+        kernel32.CloseHandle.restype = ctypes.c_int
+
         process_query_limited_info = 0x1000
         still_active = 259
-        handle = ctypes.windll.kernel32.OpenProcess(process_query_limited_info, False, pid)
+        ctypes.set_last_error(0)
+        handle = kernel32.OpenProcess(process_query_limited_info, 0, pid)
         if not handle:
             err = ctypes.get_last_error()
-            # Access denied means it exists.
+            # ERROR_ACCESS_DENIED (5) means the process exists.
             return True if err == 5 else False
         try:
-            exit_code = ctypes.c_ulong()
-            ok = ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
+            exit_code = ctypes.c_uint32()
+            ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
             if not ok:
                 return None
             return exit_code.value == still_active
         finally:
-            ctypes.windll.kernel32.CloseHandle(handle)
+            kernel32.CloseHandle(handle)
     try:
         os.kill(pid, 0)
         return True
@@ -371,8 +378,9 @@ def git_current_branch(repo_dir: Path) -> str:
     return run_git(repo_dir, ["rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip()
 
 
-def git_status_lines(repo_dir: Path) -> list[str]:
-    proc = run_git(repo_dir, ["status", "--porcelain"])
+def git_status_lines(repo_dir: Path, untracked_all: bool = False) -> list[str]:
+    args = ["status", "--porcelain", "-uall"] if untracked_all else ["status", "--porcelain"]
+    proc = run_git(repo_dir, args)
     return [line for line in proc.stdout.splitlines() if line.strip()]
 
 
@@ -400,7 +408,7 @@ def git_changed_files(repo_dir: Path, base_ref: str, target_ref: str) -> list[st
 
 def git_uncommitted_files(worktree_dir: Path) -> list[str]:
     files: set[str] = set()
-    for line in git_status_lines(worktree_dir):
+    for line in git_status_lines(worktree_dir, untracked_all=True):
         if len(line) >= 4:
             raw = line[3:].strip()
             if " -> " in raw:
@@ -461,14 +469,30 @@ def parse_github_owner_repo(repo_dir: Path, owner_override: str, repo_override: 
 # Overlap / Conflict detection
 # ---------------------------------------------------------------------------
 
+def _cmp_path(path: str) -> str:
+    return path.lower() if sys.platform == "win32" else path
+
+
+def _strip_meta(path: str) -> str:
+    if path.lower().endswith(".meta"):
+        return path[:-5]
+    return path
+
+
 def is_hard_path(path: str) -> bool:
     p = norm_rel_path(path)
-    if p in HARD_EXACT_FILES:
+    if not p:
+        return False
+    base_p = _strip_meta(p)
+    cmp_p = _cmp_path(base_p)
+    cmp_exact = {_cmp_path(f) for f in HARD_EXACT_FILES}
+    if cmp_p in cmp_exact:
         return True
-    if any(p == pref.rstrip("/") or p.startswith(pref) for pref in HARD_PREFIXES):
-        return True
-    check_name = p[:-5] if p.endswith(".meta") else p
-    ext = Path(check_name).suffix.lower()
+    for pref in HARD_PREFIXES:
+        pref_dir = _cmp_path(pref).rstrip("/")
+        if cmp_p == pref_dir or cmp_p.startswith(pref_dir + "/"):
+            return True
+    ext = Path(base_p).suffix.lower()
     if ext in HARD_EXTENSIONS:
         return True
     return False
@@ -479,16 +503,16 @@ def paths_overlap(a: str, b: str) -> bool:
     pb = norm_rel_path(b)
     if not pa or not pb:
         return False
-    # Normalize .meta to its asset path so asset vs. asset.meta collides cleanly.
-    ba = pa[:-5] if pa.endswith(".meta") else pa
-    bb = pb[:-5] if pb.endswith(".meta") else pb
-    if ba == bb:
+    # Normalize .meta to its asset/folder path and compare on segment boundaries.
+    sa = _cmp_path(_strip_meta(pa)).rstrip("/")
+    sb = _cmp_path(_strip_meta(pb)).rstrip("/")
+    if not sa or not sb:
+        return False
+    if sa == sb:
         return True
-    a_dir = pa.endswith("/")
-    b_dir = pb.endswith("/")
-    if a_dir and bb.startswith(ba):
+    if sb.startswith(sa + "/"):
         return True
-    if b_dir and ba.startswith(bb):
+    if sa.startswith(sb + "/"):
         return True
     return False
 
@@ -509,10 +533,13 @@ def compare_target_against_other(
                 continue
             label = f"{tp} <-> {op}" if tp != op else tp
             both_real = target_is_real_files and other_is_real_files
+            tp_base = _strip_meta(norm_rel_path(tp))
+            op_base = _strip_meta(norm_rel_path(op))
             is_exact_file = (
                 not tp.endswith("/")
                 and not op.endswith("/")
-                and (tp[:-5] if tp.endswith(".meta") else tp) == (op[:-5] if op.endswith(".meta") else op)
+                and _cmp_path(tp_base) == _cmp_path(op_base)
+                and (target_is_real_files or other_is_real_files or bool(Path(tp_base).suffix))
             )
             if both_real or is_exact_file or is_hard_path(tp) or is_hard_path(op):
                 hard.add(label)
@@ -521,9 +548,18 @@ def compare_target_against_other(
 
     # Secondary soft warning when both touch different files inside the same folder prefix.
     if target_is_real_files and other_is_real_files and not hard:
-        t_dirs = {str(Path(p).parent).replace("\\", "/") for p in target_paths if "/" in p}
-        o_dirs = {str(Path(p).parent).replace("\\", "/") for p in other_paths if "/" in p}
-        for common in sorted(t_dirs & o_dirs):
+        t_dirs = {
+            _cmp_path(str(Path(p).parent).replace("\\", "/")): str(Path(p).parent).replace("\\", "/")
+            for p in target_paths
+            if "/" in p and not p.endswith("/")
+        }
+        o_dirs = {
+            _cmp_path(str(Path(p).parent).replace("\\", "/"))
+            for p in other_paths
+            if "/" in p and not p.endswith("/")
+        }
+        for common_key in sorted(set(t_dirs) & o_dirs):
+            common = t_dirs[common_key]
             if common and common != ".":
                 soft.add(f"gleicher Ordner: {common}/")
 
@@ -543,11 +579,20 @@ def collect_branch_footprint(ctx: RepoContext, branch: str, base_ref: str) -> tu
     wt = get_worktree_for_branch(ctx.main_root, branch)
     if wt and wt.exists():
         files.update(git_uncommitted_files(wt))
-    if files:
-        return sorted(files), True
     claim = read_json_file(ctx.claim_path(branch))
-    if claim and isinstance(claim.get("scopes"), list):
-        return [norm_rel_path(str(s)) for s in claim["scopes"] if str(s).strip()], False
+    claim_scopes = (
+        [norm_rel_path(str(s)) for s in claim["scopes"] if str(s).strip()]
+        if claim and isinstance(claim.get("scopes"), list)
+        else []
+    )
+    if files:
+        # Preserve declared hard scopes even after the branch starts editing other files.
+        for s in claim_scopes:
+            if is_hard_path(s):
+                files.add(s)
+        return sorted(files), True
+    if claim_scopes:
+        return claim_scopes, False
     return [], False
 
 
@@ -609,7 +654,31 @@ def read_lock_status(ctx: RepoContext, stale_minutes: int = DEFAULT_STALE_MINUTE
     data = read_json_file(ctx.lock_file)
     if not data:
         if ctx.lock_file.exists():
-            return {"locked": True, "corrupt": True, "stale": True, "dead_pid": False}
+            try:
+                st = ctx.lock_file.stat()
+                age_sec = max(0.0, dt.datetime.now(dt.timezone.utc).timestamp() - st.st_mtime)
+                if st.st_size == 0 and age_sec <= 5.0:
+                    return {
+                        "locked": True,
+                        "corrupt": False,
+                        "initializing": True,
+                        "stale": False,
+                        "dead_pid": False,
+                        "owner": "(initializing)",
+                        "branch": "",
+                        "age_minutes": 0.0,
+                    }
+            except OSError:
+                pass
+            return {
+                "locked": True,
+                "corrupt": True,
+                "stale": True,
+                "dead_pid": False,
+                "owner": "",
+                "branch": "",
+                "age_minutes": None,
+            }
         return {"locked": False}
     acquired = parse_iso_utc(str(data.get("acquired_at", "")))
     age_min: float | None = None
@@ -661,11 +730,31 @@ def acquire_lock(
             return payload
         except FileExistsError:
             cur = read_lock_status(ctx, stale_minutes=stale_minutes)
-            if cur.get("owner") == owner.strip() and cur.get("branch", "") == branch.strip():
+            if (
+                not cur.get("corrupt")
+                and not cur.get("initializing")
+                and cur.get("owner") == owner.strip()
+                and cur.get("branch", "") == branch.strip()
+            ):
                 return cur
             if force_stale and cur.get("stale") and attempt == 0:
-                ctx.lock_file.unlink(missing_ok=True)
-                continue
+                stale_tmp = ctx.lock_file.with_name(
+                    f"{ctx.lock_file.name}.stale.{os.getpid()}.{dt.datetime.now(dt.timezone.utc).timestamp():.6f}"
+                )
+                try:
+                    os.rename(ctx.lock_file, stale_tmp)
+                except FileNotFoundError:
+                    continue
+                except OSError:
+                    pass
+                else:
+                    stale_tmp.unlink(missing_ok=True)
+                    continue
+            if cur.get("corrupt"):
+                raise SyncError(
+                    f"Unity-Lock ist korrupt ({ctx.lock_file}) — ggf. --force-stale.",
+                    code=EXIT_CONFLICT,
+                )
             hint = " (STALE/tote PID — ggf. --force-stale)" if cur.get("stale") else ""
             raise SyncError(
                 f"Unity-Lock ist bereits belegt von '{cur.get('owner')}' "
@@ -726,11 +815,16 @@ def github_pr_find_or_create(
             "Für --mode pr wird ein Token mit `Pull requests: Read and write` benötigt."
         )
     query = urllib.parse.urlencode({"state": "open", "head": f"{owner}:{branch}", "base": base})
-    _, existing, _ = ghq.github_request(
-        "GET",
-        f"{ghq.API_BASE}/repos/{owner}/{repo}/pulls?{query}",
-        tok,
-    )
+    try:
+        _, existing, _ = ghq.github_request(
+            "GET",
+            f"{ghq.API_BASE}/repos/{owner}/{repo}/pulls?{query}",
+            tok,
+        )
+    except (RuntimeError, urllib.error.URLError, TimeoutError) as exc:
+        raise SyncError(
+            f"PR-Suche fehlgeschlagen (prüfe `Pull requests: Read and write` auf ZSE_GITHUB_TOKEN / Netzwerk): {exc}"
+        ) from exc
     if isinstance(existing, list) and existing:
         return existing[0]
     try:
@@ -746,7 +840,7 @@ def github_pr_find_or_create(
             },
         )
         return created
-    except RuntimeError as exc:
+    except (RuntimeError, urllib.error.URLError, TimeoutError) as exc:
         raise SyncError(
             f"PR-Erstellung fehlgeschlagen (prüfe `Pull requests: Read and write` auf ZSE_GITHUB_TOKEN): {exc}"
         ) from exc
@@ -777,7 +871,7 @@ def github_pr_merge(
             payload=payload,
         )
         return result
-    except RuntimeError as exc:
+    except (RuntimeError, urllib.error.URLError, TimeoutError) as exc:
         raise SyncError(
             f"PR #{pr_number} Merge fehlgeschlagen (prüfe `Pull requests: Read and write` / Conflicts): {exc}"
         ) from exc
@@ -789,9 +883,14 @@ def github_delete_remote_branch(
     repo: str,
     branch: str,
     token: str = "",
+    already_fetched: bool = False,
 ) -> bool:
     if branch in ("main", "alpha-bug-reports"):
         return False
+    if not already_fetched and run_git(repo_dir, ["remote", "get-url", "origin"], check=False).returncode == 0:
+        run_git(repo_dir, ["fetch", "--prune", "origin"], check=False)
+    if not git_has_ref(repo_dir, f"refs/remotes/origin/{branch}"):
+        return True
     # Try git push --delete first (works with credential helper / SSH / PAT).
     proc = run_git(repo_dir, ["push", "origin", "--delete", branch], check=False)
     if proc.returncode == 0:
@@ -799,7 +898,7 @@ def github_delete_remote_branch(
     tok = token or ghq.resolve_github_token()
     if not tok:
         return False
-    encoded = urllib.parse.quote(branch, safe="")
+    encoded = urllib.parse.quote(branch, safe="/")
     try:
         ghq.github_request(
             "DELETE",
@@ -807,7 +906,7 @@ def github_delete_remote_branch(
             tok,
         )
         return True
-    except RuntimeError:
+    except (RuntimeError, urllib.error.URLError, TimeoutError):
         return False
 
 
@@ -832,6 +931,8 @@ def cmd_start(args: argparse.Namespace) -> int:
         raise SyncError(f"Worktree-Pfad existiert bereits: {wt_path}")
     if git_has_ref(ctx.main_root, f"refs/heads/{branch}"):
         raise SyncError(f"Lokaler Branch existiert bereits: {branch}")
+    if git_has_ref(ctx.main_root, f"refs/remotes/origin/{branch}"):
+        raise SyncError(f"Remote-Branch existiert bereits auf origin: origin/{branch}")
 
     scopes = expand_scopes(args.scope)
     if not scopes:
@@ -869,18 +970,21 @@ def cmd_start(args: argparse.Namespace) -> int:
     write_json_atomic(ctx.claim_path(branch), claim)
 
     dotnet_out = wt_path / "Temp" / "bin_worker"
+    dotnet_obj = wt_path / "Temp" / "obj_worker"
     payload = {
         "ok": True,
         "claim": claim,
         "overlap": overlap,
         "dotnet_test_hint": (
             f"dotnet test \"{wt_path / 'Tests.Headless' / 'ZSE.Core.Simulation.Tests.csproj'}\" "
-            f"-p:BaseOutputPath=\"{dotnet_out}\\\\\""
+            f"-p:BaseOutputPath=\"{dotnet_out}\\\\\" "
+            f"-p:BaseIntermediateOutputPath=\"{dotnet_obj}\\\\\""
         ),
     }
     lines = [
         f"WORKTREE={wt_path}",
         f"BRANCH={branch}",
+        f"OWNER={claim['owner']}",
         f"BASE={base_ref} ({base_sha[:7]})",
         f"PUSHED={pushed}",
         f"SCOPES={', '.join(scopes)}",
@@ -954,11 +1058,14 @@ def cmd_status(args: argparse.Namespace) -> int:
         f"Main-Checkout: {ctx.main_root} | Branch: {main_branch} | Dirty: {main_dirty} | {base_ref}: {base_sha[:7]}",
     ]
     if lock_info["locked"]:
-        extra = " [STALE]" if lock_info.get("stale") else ""
-        lines.append(
-            f"Unity-Lock: BELEGT durch '{lock_info.get('owner')}' "
-            f"(Branch: {lock_info.get('branch') or '-'}, Alter: {lock_info.get('age_minutes')} min){extra}"
-        )
+        if lock_info.get("corrupt"):
+            lines.append(f"Unity-Lock: KORRUPT ({ctx.lock_file}) [CORRUPT/STALE]")
+        else:
+            extra = " [STALE]" if lock_info.get("stale") else ""
+            lines.append(
+                f"Unity-Lock: BELEGT durch '{lock_info.get('owner')}' "
+                f"(Branch: {lock_info.get('branch') or '-'}, Alter: {lock_info.get('age_minutes')} min){extra}"
+            )
     else:
         lines.append("Unity-Lock: FREI")
     if not branch_rows:
@@ -979,7 +1086,12 @@ def cmd_overlap(args: argparse.Namespace) -> int:
     ctx = RepoContext()
     git_fetch_origin(ctx.main_root, args.no_fetch)
     base_ref = resolve_base_ref(ctx.main_root)
-    branch = args.branch or git_current_branch(Path.cwd())
+    if args.branch:
+        branch = args.branch
+    else:
+        if run_git(Path.cwd(), ["rev-parse", "--git-dir"], check=False).returncode != 0:
+            raise SyncError("Außerhalb eines Git-Repositories: bitte --branch <name> angeben oder aus einem Arbeits-Worktree aufrufen.")
+        branch = git_current_branch(Path.cwd())
     if branch in ("main", "HEAD", "(detached)"):
         raise SyncError("Bitte --branch <name> angeben oder aus einem Arbeits-Worktree aufrufen.")
     target_paths, target_real = collect_branch_footprint(ctx, branch, base_ref)
@@ -1027,10 +1139,15 @@ def cmd_unlock(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def cmd_gate(args: argparse.Namespace) -> int:
-    ctx = RepoContext()
-    require_lock_owner(ctx, owner=args.owner, branch=args.branch)
-    git_fetch_origin(ctx.main_root, args.no_fetch)
+def _run_gate(
+    ctx: RepoContext,
+    branch: str,
+    owner: str,
+    no_fetch: bool = False,
+    allow_local: bool = False,
+) -> tuple[int, dict[str, Any], list[str]]:
+    require_lock_owner(ctx, owner=owner, branch=branch)
+    git_fetch_origin(ctx.main_root, no_fetch)
 
     if git_status_lines(ctx.main_root):
         raise SyncError(
@@ -1039,13 +1156,12 @@ def cmd_gate(args: argparse.Namespace) -> int:
 
     base_ref = resolve_base_ref(ctx.main_root)
     base_sha = git_sha(ctx.main_root, base_ref)
-    branch = args.branch
     has_local = git_has_ref(ctx.main_root, f"refs/heads/{branch}")
     has_remote = git_has_ref(ctx.main_root, f"refs/remotes/origin/{branch}")
     if not has_local and not has_remote:
         raise SyncError(f"Branch '{branch}' weder lokal noch auf origin gefunden.")
 
-    if has_local and has_remote and not args.allow_local:
+    if has_local and has_remote and not allow_local:
         local_sha = git_sha(ctx.main_root, f"refs/heads/{branch}")
         remote_sha = git_sha(ctx.main_root, f"refs/remotes/origin/{branch}")
         if local_sha != remote_sha:
@@ -1054,16 +1170,16 @@ def cmd_gate(args: argparse.Namespace) -> int:
                 f"(local {local_sha[:7]} vs remote {remote_sha[:7]}). Bitte zuerst pushen!"
             )
         branch_sha = remote_sha
-    elif has_remote and not args.allow_local:
+    elif has_remote and not allow_local:
         branch_sha = git_sha(ctx.main_root, f"refs/remotes/origin/{branch}")
-    elif not args.allow_local and run_git(ctx.main_root, ["remote", "get-url", "origin"], check=False).returncode == 0:
+    elif not allow_local and run_git(ctx.main_root, ["remote", "get-url", "origin"], check=False).returncode == 0:
         raise SyncError(
             f"Branch '{branch}' ist noch nicht auf origin gepusht. Bitte zuerst pushen (`git push -u origin {branch}`)."
         )
     else:
         branch_sha = git_sha(ctx.main_root, f"refs/heads/{branch}")
 
-    if branch_sha == base_sha:
+    if git_is_ancestor(ctx.main_root, branch_sha, base_sha):
         raise SyncError(f"Branch '{branch}' hat keine neuen Commits gegenüber {base_ref}.")
 
     integrate_branch = f"integrate/{branch_to_slug(branch)}"
@@ -1080,14 +1196,13 @@ def cmd_gate(args: argparse.Namespace) -> int:
             if line.strip()
         ]
         run_git(ctx.main_root, ["merge", "--abort"], check=False)
-        run_git(ctx.main_root, ["checkout", "main"], check=False)
+        run_git(ctx.main_root, ["checkout", "main"], check=True)
         run_git(ctx.main_root, ["branch", "-D", integrate_branch], check=False)
         lines = [f"MERGE_CONFLICT beim Gate für '{branch}' gegen {base_ref} ({base_sha[:7]}):"]
         for c in conflicts:
             lines.append(f"  - {c}")
         lines.append("Konflikt im Worktree (merge/rebase origin/main) lösen, pushen und `gate` erneut starten.")
-        emit({"ok": False, "conflicts": conflicts, "base_sha": base_sha, "branch_sha": branch_sha}, args.json, lines)
-        return EXIT_CONFLICT
+        return EXIT_CONFLICT, {"ok": False, "conflicts": conflicts, "base_sha": base_sha, "branch_sha": branch_sha}, lines
 
     integrate_sha = git_sha(ctx.main_root, "HEAD")
     gate_data = {
@@ -1097,7 +1212,7 @@ def cmd_gate(args: argparse.Namespace) -> int:
         "base_sha": base_sha,
         "branch_sha": branch_sha,
         "integrate_sha": integrate_sha,
-        "owner": args.owner,
+        "owner": owner,
         "created_at": utc_now_iso(),
     }
     write_json_atomic(ctx.gate_path(branch), gate_data)
@@ -1106,15 +1221,150 @@ def cmd_gate(args: argparse.Namespace) -> int:
         f"BASE_SHA={base_sha[:7]} | BRANCH_SHA={branch_sha[:7]} | INTEGRATE_SHA={integrate_sha[:7]}",
         f"MAIN_CHECKOUT={ctx.main_root} steht jetzt auf '{integrate_branch}' für Unity-Tests + neon-verifier.",
     ]
-    emit({"ok": True, "gate": gate_data}, args.json, lines)
-    return EXIT_OK
+    return EXIT_OK, {"ok": True, "gate": gate_data}, lines
+
+
+def cmd_gate(args: argparse.Namespace) -> int:
+    ctx = RepoContext()
+    rc, payload, lines = _run_gate(
+        ctx,
+        branch=args.branch,
+        owner=args.owner,
+        no_fetch=args.no_fetch,
+        allow_local=args.allow_local,
+    )
+    emit(payload, args.json, lines)
+    return rc
+
+
+def cmd_gate_capture(args: argparse.Namespace) -> int:
+    ctx = RepoContext()
+    require_lock_owner(ctx, owner=args.owner, branch=args.branch)
+    branch = args.branch
+    message = args.message.strip()
+    if not message:
+        raise SyncError("--message darf nicht leer sein.")
+
+    gate = read_json_file(ctx.gate_path(branch))
+    if not gate:
+        raise SyncError(f"Kein aktiver Gate-Eintrag für '{branch}'. Bitte zuerst `zse_sync.py gate` ausführen.")
+
+    integrate_branch = str(gate["integrate_branch"])
+    gate_integrate_sha = str(gate["integrate_sha"])
+    cur_main_branch = git_current_branch(ctx.main_root)
+    if cur_main_branch != integrate_branch:
+        raise SyncError(
+            f"Main-Checkout {ctx.main_root} steht auf '{cur_main_branch}' statt auf '{integrate_branch}'.",
+            code=EXIT_DRIFT,
+        )
+    if git_has_ref(ctx.main_root, "MERGE_HEAD"):
+        raise SyncError(f"Main-Checkout {ctx.main_root} befindet sich mitten in einem Merge. Bitte erst auflösen oder `gate-abort`.")
+
+    wt = get_worktree_for_branch(ctx.main_root, branch)
+    if not wt or not wt.exists():
+        raise SyncError(f"Kein aktiver Worktree für Branch '{branch}' gefunden.")
+    if git_status_lines(wt):
+        raise SyncError(f"Worktree {wt} hat uncommittete Änderungen. Bitte zuerst committen oder bereinigen.")
+
+    orig_head = git_sha(ctx.main_root, "HEAD")
+    if orig_head != gate_integrate_sha and not git_is_ancestor(ctx.main_root, gate_integrate_sha, orig_head):
+        raise SyncError(
+            f"DRIFT: '{integrate_branch}' ({orig_head[:7]}) basiert nicht mehr auf dem Gate-Stand ({gate_integrate_sha[:7]}).",
+            code=EXIT_DRIFT,
+        )
+
+    dirty_lines = git_status_lines(ctx.main_root)
+    has_extra_commits = orig_head != gate_integrate_sha
+    if not dirty_lines and not has_extra_commits:
+        raise SyncError(
+            f"Keine lokalen Änderungen oder neuen Commits auf '{integrate_branch}' in {ctx.main_root} zum Übernehmen."
+        )
+
+    made_temp_commit = False
+    try:
+        if dirty_lines:
+            run_git(ctx.main_root, ["add", "-A"])
+            if run_git(ctx.main_root, ["diff", "--cached", "--quiet"], check=False).returncode != 0:
+                run_git(ctx.main_root, ["commit", "--no-verify", "-m", "chore(gate-capture): temporary snapshot"])
+                made_temp_commit = True
+        capture_tip = git_sha(ctx.main_root, "HEAD")
+        if capture_tip == gate_integrate_sha:
+            raise SyncError("Keine effektiven Dateiänderungen nach Staging gefunden.")
+
+        squashed_sha = run_git(
+            ctx.main_root,
+            ["commit-tree", f"{capture_tip}^{{tree}}", "-p", gate_integrate_sha, "-m", message],
+        ).stdout.strip()
+
+        cp_proc = run_git(wt, ["cherry-pick", "--no-commit", squashed_sha], check=False)
+        if cp_proc.returncode != 0:
+            conflicts = [
+                norm_rel_path(line)
+                for line in run_git(wt, ["diff", "--name-only", "--diff-filter=U"], check=False).stdout.splitlines()
+                if line.strip()
+            ]
+            run_git(wt, ["cherry-pick", "--abort"], check=False)
+            if made_temp_commit:
+                run_git(ctx.main_root, ["reset", "--mixed", orig_head], check=False)
+            lines = [f"GATE_CAPTURE_CONFLICT beim Übernehmen nach '{branch}' ({wt}):"]
+            for c in conflicts:
+                lines.append(f"  - {c}")
+            if not conflicts:
+                err_txt = (cp_proc.stderr or cp_proc.stdout).strip()
+                if err_txt:
+                    lines.append(f"  {err_txt}")
+            emit({"ok": False, "branch": branch, "conflicts": conflicts}, args.json, lines)
+            return EXIT_CONFLICT
+
+        if not git_status_lines(wt):
+            if made_temp_commit:
+                run_git(ctx.main_root, ["reset", "--mixed", orig_head], check=False)
+            raise SyncError("Keine effektiven Änderungen im Worktree nach `gate-capture`.")
+
+        run_git(wt, ["commit", "-m", message])
+        new_branch_sha = git_sha(wt, "HEAD")
+        pushed = False
+        if not args.allow_local and run_git(ctx.main_root, ["remote", "get-url", "origin"], check=False).returncode == 0:
+            run_git(wt, ["push", "-u", "origin", branch])
+            pushed = True
+    except SyncError:
+        if made_temp_commit:
+            run_git(ctx.main_root, ["reset", "--mixed", orig_head], check=False)
+        raise
+
+    # Changes are safely committed (and pushed) on <branch>: clean main_root cleanly (leaves gitignored Library/Temp intact).
+    run_git(ctx.main_root, ["reset", "--hard", gate_integrate_sha])
+
+    rc, gate_payload, gate_lines = _run_gate(
+        ctx,
+        branch=branch,
+        owner=args.owner,
+        no_fetch=args.no_fetch,
+        allow_local=args.allow_local,
+    )
+    payload: dict[str, Any] = {
+        **gate_payload,
+        "branch": branch,
+        "captured_sha": new_branch_sha,
+        "pushed": pushed,
+    }
+    lines = [
+        f"GATE_CAPTURED branch={branch} commit={new_branch_sha[:7]} pushed={pushed}",
+        *gate_lines,
+    ]
+    emit(payload, args.json, lines)
+    return rc
 
 
 def _abort_gate_checkout(ctx: RepoContext, branch: str, remove_gate: bool = True) -> None:
     gate = read_json_file(ctx.gate_path(branch))
     integrate_branch = str(gate.get("integrate_branch") or f"integrate/{branch_to_slug(branch)}") if gate else f"integrate/{branch_to_slug(branch)}"
+    if git_has_ref(ctx.main_root, "MERGE_HEAD"):
+        run_git(ctx.main_root, ["merge", "--abort"])
     if git_current_branch(ctx.main_root) != "main":
-        run_git(ctx.main_root, ["checkout", "main"], check=False)
+        run_git(ctx.main_root, ["checkout", "main"], check=True)
+    if git_current_branch(ctx.main_root) != "main":
+        raise SyncError(f"Konnte Main-Checkout {ctx.main_root} nicht sauber auf 'main' zurückwechseln.")
     if git_has_ref(ctx.main_root, f"refs/heads/{integrate_branch}"):
         run_git(ctx.main_root, ["branch", "-D", integrate_branch], check=False)
     if remove_gate:
@@ -1140,6 +1390,7 @@ def _remove_worktree_and_refs(
     ctx: RepoContext,
     branch: str,
     force: bool = False,
+    base_ref: str = "",
 ) -> dict[str, Any]:
     removed_wt = ""
     wt = get_worktree_for_branch(ctx.main_root, branch)
@@ -1154,10 +1405,19 @@ def _remove_worktree_and_refs(
 
     deleted_local_branch = False
     if git_has_ref(ctx.main_root, f"refs/heads/{branch}"):
-        flag = "-D" if force else "-d"
-        proc = run_git(ctx.main_root, ["branch", flag, branch], check=False)
-        if proc.returncode != 0:
+        if force:
             run_git(ctx.main_root, ["branch", "-D", branch])
+        else:
+            proc = run_git(ctx.main_root, ["branch", "-d", branch], check=False)
+            if proc.returncode != 0:
+                verify_ref = base_ref or resolve_base_ref(ctx.main_root)
+                if git_is_ancestor(ctx.main_root, f"refs/heads/{branch}", verify_ref):
+                    run_git(ctx.main_root, ["branch", "-D", branch])
+                else:
+                    raise SyncError(
+                        f"Lokaler Branch '{branch}' ist nicht in '{verify_ref}' enthalten — "
+                        f"wird ohne --force nicht gelöscht."
+                    )
         deleted_local_branch = True
 
     ctx.claim_path(branch).unlink(missing_ok=True)
@@ -1179,6 +1439,19 @@ def cmd_land(args: argparse.Namespace) -> int:
     if git_status_lines(ctx.main_root):
         raise SyncError(f"Main-Checkout {ctx.main_root} hat uncommittete Änderungen. Abbruch vor `land`.")
 
+    integrate_branch = str(gate["integrate_branch"])
+    integrate_sha = str(gate["integrate_sha"])
+    cur_main_branch = git_current_branch(ctx.main_root)
+    cur_main_sha = git_sha(ctx.main_root, "HEAD")
+    if cur_main_branch != integrate_branch or cur_main_sha != integrate_sha:
+        raise SyncError(
+            f"DRIFT erkannt: Main-Checkout {ctx.main_root} steht auf '{cur_main_branch}' ({cur_main_sha[:7]}) "
+            f"statt auf dem geprüften Gate '{integrate_branch}' ({integrate_sha[:7]}). "
+            f"Falls im Unity-Gate Szenen/Assets gebaut wurden, zuerst `zse_sync.py gate-capture` "
+            f"(oder erneut `gate`) ausführen, damit keine Änderungen beim Merge verloren gehen!",
+            code=EXIT_DRIFT,
+        )
+
     wt_branch = get_worktree_for_branch(ctx.main_root, branch)
     if wt_branch and wt_branch.exists() and git_status_lines(wt_branch):
         raise SyncError(f"Worktree {wt_branch} hat uncommittete Änderungen. Bitte zuerst committen oder bereinigen.")
@@ -1193,6 +1466,14 @@ def cmd_land(args: argparse.Namespace) -> int:
             code=EXIT_DRIFT,
         )
 
+    if git_has_ref(ctx.main_root, "refs/heads/main") and git_has_ref(ctx.main_root, "refs/remotes/origin/main"):
+        if not git_is_ancestor(ctx.main_root, "refs/heads/main", "refs/remotes/origin/main"):
+            raise SyncError(
+                "Lokaler Branch 'main' enthält Commits, die nicht auf origin/main liegen (divergent). "
+                "Abbruch vor dem Merge, damit `main` sauber fast-forwardbar bleibt.",
+                code=EXIT_DRIFT,
+            )
+
     if git_has_ref(ctx.main_root, f"refs/heads/{branch}"):
         cur_branch_sha = git_sha(ctx.main_root, f"refs/heads/{branch}")
     else:
@@ -1205,8 +1486,6 @@ def cmd_land(args: argparse.Namespace) -> int:
         )
 
     branch_sha = str(gate["branch_sha"])
-    integrate_branch = str(gate["integrate_branch"])
-    integrate_sha = str(gate["integrate_sha"])
     pr_number: int | None = None
     pr_url = ""
     owner_gh, repo_gh = parse_github_owner_repo(ctx.main_root, args.github_owner, args.github_repo)
@@ -1251,7 +1530,9 @@ def cmd_land(args: argparse.Namespace) -> int:
             raise SyncError(f"Sicherheitsabbruch: {branch_sha[:7]} ist nach PR #{pr_number} nicht auf origin/main sichtbar!")
         run_git(ctx.main_root, ["checkout", "main"])
         run_git(ctx.main_root, ["merge", "--ff-only", "origin/main"])
-        deleted_remote = github_delete_remote_branch(ctx.main_root, owner_gh, repo_gh, branch)
+        deleted_remote = github_delete_remote_branch(
+            ctx.main_root, owner_gh, repo_gh, branch, already_fetched=True
+        )
     else:
         run_git(ctx.main_root, ["checkout", "main"])
         if git_has_ref(ctx.main_root, "refs/remotes/origin/main"):
@@ -1262,12 +1543,14 @@ def cmd_land(args: argparse.Namespace) -> int:
         final_main_sha = git_sha(ctx.main_root, "refs/remotes/origin/main")
         if not git_is_ancestor(ctx.main_root, branch_sha, final_main_sha):
             raise SyncError(f"Sicherheitsabbruch: {branch_sha[:7]} ist nach Push nicht auf origin/main sichtbar!")
-        deleted_remote = github_delete_remote_branch(ctx.main_root, owner_gh, repo_gh, branch)
+        deleted_remote = github_delete_remote_branch(
+            ctx.main_root, owner_gh, repo_gh, branch, already_fetched=True
+        )
 
     if git_has_ref(ctx.main_root, f"refs/heads/{integrate_branch}"):
         run_git(ctx.main_root, ["branch", "-D", integrate_branch], check=False)
 
-    cleanup_info = _remove_worktree_and_refs(ctx, branch, force=False)
+    cleanup_info = _remove_worktree_and_refs(ctx, branch, force=False, base_ref=final_main_sha)
     unlocked = False
     if not args.keep_lock:
         unlocked = release_lock(ctx, owner=args.owner)
@@ -1303,28 +1586,50 @@ def cmd_cleanup(args: argparse.Namespace) -> int:
     if branch in ("main", "alpha-bug-reports"):
         raise SyncError(f"Geschützter Branch '{branch}' darf nicht bereinigt werden.")
 
-    ref = ""
-    if git_has_ref(ctx.main_root, f"refs/heads/{branch}"):
-        ref = f"refs/heads/{branch}"
-    elif git_has_ref(ctx.main_root, f"refs/remotes/origin/{branch}"):
-        ref = f"refs/remotes/origin/{branch}"
-    if ref and not git_is_ancestor(ctx.main_root, ref, base_ref) and not args.force:
-        raise SyncError(
-            f"Branch '{branch}' enthält Commits, die noch nicht in {base_ref} liegen. "
-            f"Abbruch (nutze --force nur zum bewussten Verwerfen)."
-        )
+    if not args.force:
+        refs_to_check: list[str] = []
+        if git_has_ref(ctx.main_root, f"refs/heads/{branch}"):
+            refs_to_check.append(f"refs/heads/{branch}")
+        if args.delete_remote and git_has_ref(ctx.main_root, f"refs/remotes/origin/{branch}"):
+            refs_to_check.append(f"refs/remotes/origin/{branch}")
+        elif not refs_to_check and git_has_ref(ctx.main_root, f"refs/remotes/origin/{branch}"):
+            refs_to_check.append(f"refs/remotes/origin/{branch}")
+        for ref in refs_to_check:
+            if not git_is_ancestor(ctx.main_root, ref, base_ref):
+                raise SyncError(
+                    f"Branch '{branch}' ({ref}) enthält Commits, die noch nicht in {base_ref} liegen. "
+                    f"Abbruch (nutze --force nur zum bewussten Verwerfen)."
+                )
 
     gate = read_json_file(ctx.gate_path(branch))
-    if gate and git_current_branch(ctx.main_root) == gate.get("integrate_branch"):
-        run_git(ctx.main_root, ["checkout", "main"], check=False)
-    if gate and gate.get("integrate_branch") and git_has_ref(ctx.main_root, f"refs/heads/{gate['integrate_branch']}"):
-        run_git(ctx.main_root, ["branch", "-D", str(gate["integrate_branch"])], check=False)
+    integrate_branch = (
+        str(gate.get("integrate_branch"))
+        if gate and gate.get("integrate_branch")
+        else f"integrate/{branch_to_slug(branch)}"
+    )
+    if git_current_branch(ctx.main_root) == integrate_branch:
+        lock_info = read_lock_status(ctx)
+        if lock_info.get("locked") and not args.force:
+            lock_owner = str(lock_info.get("owner") or "")
+            if not args.owner or lock_owner != args.owner.strip():
+                raise SyncError(
+                    f"Main-Checkout steht auf '{integrate_branch}' und Unity-Lock gehört '{lock_owner or '?'}'. "
+                    f"Bitte zuerst `gate-abort` / `unlock` ausführen oder passenden --owner angeben.",
+                    code=EXIT_CONFLICT,
+                )
+        if git_has_ref(ctx.main_root, "MERGE_HEAD"):
+            run_git(ctx.main_root, ["merge", "--abort"])
+        run_git(ctx.main_root, ["checkout", "main"], check=True)
+    if git_has_ref(ctx.main_root, f"refs/heads/{integrate_branch}"):
+        run_git(ctx.main_root, ["branch", "-D", integrate_branch], check=False)
 
-    cleanup_info = _remove_worktree_and_refs(ctx, branch, force=args.force)
+    cleanup_info = _remove_worktree_and_refs(ctx, branch, force=args.force, base_ref=base_ref)
     deleted_remote = False
     if args.delete_remote:
         owner_gh, repo_gh = parse_github_owner_repo(ctx.main_root, "", "")
-        deleted_remote = github_delete_remote_branch(ctx.main_root, owner_gh, repo_gh, branch)
+        deleted_remote = github_delete_remote_branch(
+            ctx.main_root, owner_gh, repo_gh, branch, already_fetched=not args.no_fetch
+        )
     emit(
         {"ok": True, "branch": branch, "deleted_remote_branch": deleted_remote, **cleanup_info},
         args.json,
@@ -1391,6 +1696,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_gate.add_argument("--json", action="store_true")
     p_gate.set_defaults(func=cmd_gate)
 
+    p_gc = sub.add_parser(
+        "gate-capture",
+        help="Capture local Unity/scene/asset changes from main checkout onto branch, push, and re-gate",
+    )
+    p_gc.add_argument("--branch", required=True)
+    p_gc.add_argument("--owner", required=True)
+    p_gc.add_argument("--message", required=True, help="Commit message for captured changes on <branch>")
+    p_gc.add_argument("--no-fetch", action="store_true")
+    p_gc.add_argument("--allow-local", action="store_true")
+    p_gc.add_argument("--json", action="store_true")
+    p_gc.set_defaults(func=cmd_gate_capture)
+
     p_ga = sub.add_parser("gate-abort", help="Abort active gate and return main checkout to main")
     p_ga.add_argument("--branch", required=True)
     p_ga.add_argument("--owner", required=True)
@@ -1414,6 +1731,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_cl = sub.add_parser("cleanup", help="Safely remove merged/abandoned worktree & claim")
     p_cl.add_argument("--branch", required=True)
+    p_cl.add_argument("--owner", default="")
     p_cl.add_argument("--force", action="store_true")
     p_cl.add_argument("--delete-remote", action="store_true")
     p_cl.add_argument("--no-fetch", action="store_true")

@@ -38,7 +38,7 @@ Dein Ziel: **Alle offenen GitHub-Issues (bzw. Philipps gewählten Filter) nachha
    python <worktree>\Tools\Bugs\github_bug_queue.py triage
    ```
    Das Skript holt `origin/alpha-bug-reports`, lädt alle offenen Issues kompakt nach `<worktree>\Temp\BugTriage\` (git-ignoriert) und extrahiert Screenshots lokal nach `<worktree>\Temp\BugTriage\screenshots\<nr>.jpg`.
-3. **Sonderfall `Offen: 0`:** Prüfe, ob noch verwaiste Ticket-Ordner auf `alpha-bug-reports` liegen → falls ja, per `purge-artifacts` + `status --clean-temp` bereinigen, Worktree via `zse_sync.py cleanup --branch fix/<slug>` entfernen, „Queue ist leer“ melden und fertig.
+3. **Sonderfall `Offen: 0`:** Prüfe, ob noch verwaiste Ticket-Ordner auf `alpha-bug-reports` liegen → falls ja, per `purge-artifacts` + `status --clean-temp` bereinigen, Worktree via `zse_sync.py cleanup --branch fix/<slug> --delete-remote` entfernen, „Queue ist leer“ melden und fertig.
 
 ---
 
@@ -66,9 +66,9 @@ Für jeden Block nacheinander:
 
 1. **Block-Issues kompakt laden:**
    ```powershell
-   python C:\Atlas\code\zse\Tools\Bugs\github_bug_queue.py show 1 8 9
+   python <worktree>\Tools\Bugs\github_bug_queue.py show 1 8 9
    ```
-   Nur bei visuellen/UI-/Map-/3D-Issues zusätzlich `Temp/BugTriage/screenshots/<nr>.jpg` per `read_file` öffnen. `Temp/BugTriage/snapshots/<nr>.json` nur öffnen, wenn Detailwerte fehlen.
+   Nur bei visuellen/UI-/Map-/3D-Issues zusätzlich `<worktree>\Temp\BugTriage\screenshots\<nr>.jpg` per `read_file` öffnen. `<worktree>\Temp\BugTriage\snapshots\<nr>.json` nur öffnen, wenn Detailwerte fehlen.
 2. **Root Cause sauber beheben:**
    - Spiellogik zuerst in `Core.Simulation` (ohne `UnityEngine`), `Game.Runtime` dünn halten, keine doppelte Logik.
    - UI strikt in `UXML`/`USS` (`background-size` statt deprecated `-unity-background-scale-mode`; Flexbox-Schutz `flex-shrink: 0` / `min-height: 0`).
@@ -78,7 +78,7 @@ Für jeden Block nacheinander:
    - Logik/Save/Loadout → `Tests.Headless` + `Assets/_Project/Tests/EditMode/`
    - UI/Runtime/Co-op/Animation → `Assets/_Project/Tests/PlayMode/` (`RuntimeUITestFixture` nie mit `LoadSceneAsync(Single)` in derselben Klasse mischen!)
    - Map/Builder → `MapRealismAuditTests.cs` bzw. `Tools/WorldGen/tests/test_worldgen.py`
-4. **Schnellen Block-Check ausführen** (z. B. `dotnet test` mit `-p:BaseOutputPath=<worktree>\Temp\bin_<worker>\` / `test_worldgen.py` / gefilterte Tests) und **1 sauberen Git-Commit pro Block** auf dem Worktree-Branch `fix/<slug>` erstellen:
+4. **Schnellen Block-Check ausführen** (z. B. `dotnet test` mit `-p:BaseOutputPath=<worktree>\Temp\bin_<worker>\ -p:BaseIntermediateOutputPath=<worktree>\Temp\obj_<worker>\` / `test_worldgen.py` / gefilterte Tests) und **1 sauberen Git-Commit pro Block** auf dem Worktree-Branch `fix/<slug>` erstellen:
    - Commit-Message mit Issue-Referenzen, z. B.: `fix(ui): compact skilltree layout and fix Hub action dock (Fixes #9, #12, #13)`
    - Pass-Zusammenfassung in **`Docs/Bugs/passes/YYYY-MM-DD-<slug>.md`** anlegen (`Docs/Bugs/BUGLOG.md` auf parallelen Arbeits-Branches **nicht** editieren!).
    - Danach pushen: `git -C <worktree> push -u origin fix/<slug>`
@@ -94,7 +94,11 @@ Für jeden Block nacheinander:
    python C:\Atlas\code\zse\Tools\Workflow\zse_sync.py gate --branch fix/<slug> --owner bugs-<slug>
    ```
    *(Niemals zwei Unity-Editoren gleichzeitig starten! Bei Merge-Konflikt im Worktree auflösen, pushen und `gate` erneut ausführen.)*
-2. Falls Block E Maps/Hub/Assets geändert hat: betroffene Szenen (`Hub_Bunker`, `Map01_Lindenstrasse`, `Map02_Altstadt`) in `C:\Atlas\code\zse` **einmal gebündelt** neu bauen/kompilieren (inkl. NavMesh & 8-GB-VRAM-Check).
+2. Falls Block E Maps/Hub/Assets geändert hat: betroffene Szenen (`Hub_Bunker`, `Map01_Lindenstrasse`, `Map02_Altstadt`) in `C:\Atlas\code\zse` **einmal gebündelt** neu bauen/kompilieren (inkl. NavMesh & 8-GB-VRAM-Check). Anschließend die im Gate erzeugten Szenen-/Asset-Änderungen **verlustfrei auf `fix/<slug>` zurückübernehmen**, pushen und frisch gaten:
+   ```powershell
+   python C:\Atlas\code\zse\Tools\Workflow\zse_sync.py gate-capture --branch fix/<slug> --owner bugs-<slug> --message "build(scenes): recompile affected scenes/assets"
+   ```
+   *(Ohne `gate-capture` blockt `land` mit `DRIFT`, damit gebaute `.unity`/NavMesh-Assets niemals still beim PR-Merge verworfen werden.)*
 3. **Vollständige Test-Suite 100 % grün prüfen:**
    - `dotnet test C:\Atlas\code\zse\Tests.Headless\ZSE.Core.Simulation.Tests.csproj`
    - `dotnet test C:\Atlas\code\zse\Tools\Launcher.Tests\ZSE.Launcher.Tests.csproj` *(falls Launcher berührt)*
@@ -109,13 +113,17 @@ Für jeden Block nacheinander:
 
 > **Wichtig:** Erst schließen & bereinigen, wenn alle Fixes per PR auf `origin/main` gelandet sind (`LANDED_ON_ORIGIN_MAIN=true`)!
 
-1. **Über `zse_sync.py` als GitHub-PR auf `origin/main` landen** (prüft Zero-Drift, synchronisiert `main`, entfernt Worktree/Branch/Claim und gibt `.git/zse-unity.lock` frei):
+1. **Unity-Editor sauber schließen** (verhindert Datei-Locks beim Branch-Wechsel auf `main`; löscht `Temp/`):
+   ```powershell
+   unity close C:\Atlas\code\zse
+   ```
+2. **Über `zse_sync.py` als GitHub-PR auf `origin/main` landen** (prüft Zero-Drift, synchronisiert `main`, entfernt Worktree/Branch/Claim und gibt `.git/zse-unity.lock` frei):
    ```powershell
    python C:\Atlas\code\zse\Tools\Workflow\zse_sync.py land --branch fix/<slug> --owner bugs-<slug> --mode pr --title "fix(bugs): <kurztitel>"
    ```
-   *(Bei `DRIFT` zuerst erneut `gate` + Verifikation!)*
-2. **Alle behobenen Issues (und Duplikate) in einem Batch schließen:**
-   Schreibe `C:\Atlas\code\zse\Temp\BugTriage\close_batch.json` (erst nach `unity close`!) im Format:
+   *(Bei `DRIFT` zuerst erneut `gate` bzw. `gate-capture` + Verifikation!)*
+3. **Alle behobenen Issues (und Duplikate) in einem Batch schließen:**
+   Lege `C:\Atlas\code\zse\Temp\BugTriage\` nach `unity close` ggf. neu an (`New-Item -ItemType Directory -Force C:\Atlas\code\zse\Temp\BugTriage`), schreibe `C:\Atlas\code\zse\Temp\BugTriage\close_batch.json` im Format:
    ```json
    [
      {
@@ -137,12 +145,12 @@ Für jeden Block nacheinander:
    python C:\Atlas\code\zse\Tools\Bugs\github_bug_queue.py close --batch C:\Atlas\code\zse\Temp\BugTriage\close_batch.json
    ```
    *(Das Skript löst `ZSE_GITHUB_TOKEN` automatisch aus Prozess- oder Windows-User-Umgebungsvariablen auf und gibt niemals Tokens aus.)*
-3. **Aufgelöste Screenshot-/Snapshot-Artefakte auf `alpha-bug-reports` in 1 Commit löschen:**
+4. **Aufgelöste Screenshot-/Snapshot-Artefakte auf `alpha-bug-reports` in 1 Commit löschen:**
    ```powershell
    python C:\Atlas\code\zse\Tools\Bugs\github_bug_queue.py purge-artifacts
    ```
    *(Prüft live gegen offene Issues — Artefakte bewusst noch offener Issues bleiben geschützt; alle geschlossenen/verwaisten `tickets/<ticketId>/`-Ordner werden atomar per GitHub Git Data API entfernt, ohne `main` anzufassen.)*
-4. **Endkontrolle & Temp-Cleanup:**
+5. **Endkontrolle & Temp-Cleanup:**
    ```powershell
    python C:\Atlas\code\zse\Tools\Bugs\github_bug_queue.py status --clean-temp
    ```
