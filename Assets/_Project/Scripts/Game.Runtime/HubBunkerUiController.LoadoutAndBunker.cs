@@ -9,6 +9,9 @@ namespace ZSE.Game.Runtime
 {
     public sealed partial class HubBunkerUiController
     {
+        private const int LoadoutBackpackCellPx = 27;
+        private const int LoadoutSecureCellPx = 32;
+
         private void RenderLoadoutView()
         {
             RenderStashFilterPills();
@@ -762,10 +765,8 @@ namespace ZSE.Game.Runtime
                 _hubSecureCellsValue.text = string.Format(CultureInfo.InvariantCulture, "{0} / {1}", secGrid.UsedCells, secGrid.TotalCells);
             }
 
-            // Issue #21: 26px backpack / 32px secure grid cells paired with zero-margin 8px corner qty pill
-            // (keeps 1x1 item icons clearly visible while keeping the 4-slot modding panel 100% inside the viewport!)
-            const int LoadoutBackpackCellPx = 26;
-            const int LoadoutSecureCellPx = 32;
+            // Issue #21: 27px backpack (25px inner tile so subpixel DPI rounding never drops below 24px) / 32px secure grid cells
+            // paired with zero-margin 8px corner qty pill (keeps 1x1 icons crisp while keeping the 4-slot modding panel 100% in viewport!)
             RenderInteractiveGrid(_hubBackpackGridFrame, bpGrid, cfg, cellSizePx: LoadoutBackpackCellPx, maxRowsToDisplay: bpGrid.Height, gridKind: 2);
             RenderInteractiveGrid(_hubSecureGridFrame, secGrid, cfg, cellSizePx: LoadoutSecureCellPx, maxRowsToDisplay: secGrid.Height, gridKind: 3);
             RenderSelectedLoadoutTileBar(cfg);
@@ -1155,7 +1156,7 @@ namespace ZSE.Game.Runtime
             if (_session == null) return;
 
             // Check drop on Backpack grid
-            if (TryGetGridCellAtPointer(_hubBackpackGridFrame, _session.Profile.LoadoutBackpackGrid, 26, pointerPos, out int bpX, out int bpY))
+            if (TryGetGridCellAtPointer(_hubBackpackGridFrame, _session.Profile.LoadoutBackpackGrid, LoadoutBackpackCellPx, pointerPos, out int bpX, out int bpY))
             {
                 if (srcKind == 0)
                 {
@@ -1191,7 +1192,7 @@ namespace ZSE.Game.Runtime
             }
 
             // Check drop on Secure grid
-            if (TryGetGridCellAtPointer(_hubSecureGridFrame, _session.Profile.LoadoutSecureGrid, 32, pointerPos, out int secX, out int secY))
+            if (TryGetGridCellAtPointer(_hubSecureGridFrame, _session.Profile.LoadoutSecureGrid, LoadoutSecureCellPx, pointerPos, out int secX, out int secY))
             {
                 if (srcKind == 0)
                 {
