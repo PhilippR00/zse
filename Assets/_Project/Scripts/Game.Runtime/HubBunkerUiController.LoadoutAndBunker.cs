@@ -28,18 +28,20 @@ namespace ZSE.Game.Runtime
 
             bool hasMelee = !string.IsNullOrWhiteSpace(selectedMeleeId) && profile != null && profile.Stash.GetCount(selectedMeleeId) > 0;
             bool hasFirearm = !string.IsNullOrWhiteSpace(selectedFirearmId) && profile != null && profile.Stash.GetCount(selectedFirearmId) > 0;
+            bool meleeEquipped = _takeMelee && hasMelee;
+            bool firearmEquipped = _takeFirearm && hasFirearm;
             bool hasAntidote = profile != null && profile.Stash.GetCount(cfg.AntidoteItemId) > 0;
             int availAmmo = profile != null ? profile.Stash.GetCount(selectedAmmoId) : 0;
             int packedAmmo = profile != null ? profile.GetTotalPackedLoadoutCount(selectedAmmoId) : 0;
             bool infected = IsCurrentlyInfected();
             int credits = profile != null ? profile.Credits : 0;
 
-            WeaponStatsSnapshot meleeStats = hasMelee
+            WeaponStatsSnapshot meleeStats = meleeEquipped
                 ? (_session != null
                     ? _session.GetSelectedWeaponStatsSnapshot(ActiveWeaponSlot.Melee)
                     : wCfg.BuildWeaponStatsSnapshot(selectedMeleeId, WeaponAttachmentFlags.None))
                 : wCfg.BuildWeaponStatsSnapshot(cfg.MeleeWeaponId, WeaponAttachmentFlags.None);
-            WeaponStatsSnapshot firearmStats = hasFirearm
+            WeaponStatsSnapshot firearmStats = firearmEquipped
                 ? (_session != null
                     ? _session.GetSelectedWeaponStatsSnapshot(ActiveWeaponSlot.Firearm)
                     : wCfg.BuildWeaponStatsSnapshot(selectedFirearmId, equippedMods))
@@ -75,63 +77,74 @@ namespace ZSE.Game.Runtime
                     : string.Format(CultureInfo.InvariantCulture, "Nicht genug Credits ({0} CR für Behandlung erforderlich).", _hubTreatmentCostCredits);
             }
 
-            // Dynamic weapon & ammo rows (Issue #1: clean empty state when no weapon is equipped/owned)
-            string meleeName = hasMelee ? WeaponUiFormatter.GetWeaponDisplayName(selectedMeleeId, cfg) : "Keine Nahkampfwaffe";
-            string firearmName = hasFirearm ? WeaponUiFormatter.GetWeaponDisplayName(selectedFirearmId, cfg) : "Keine Schusswaffe";
-            ApplyTexture(_loadoutIconMelee, hasMelee ? ResolveItemIcon(selectedMeleeId, ItemCategory.MeleeWeapon) : null);
-            ApplyTexture(_loadoutIconFirearm, hasFirearm ? ResolveItemIcon(selectedFirearmId, ItemCategory.Firearm) : null);
+            // Dynamic weapon drop-slots (Issue #42: placeholder when empty, equipped state after drag & drop — no AKTIV toggle!)
+            string meleeName = meleeEquipped ? WeaponUiFormatter.GetWeaponDisplayName(selectedMeleeId, cfg) : "Keine Nahkampfwaffe";
+            string firearmName = firearmEquipped ? WeaponUiFormatter.GetWeaponDisplayName(selectedFirearmId, cfg) : "Keine Schusswaffe";
+            ApplyTexture(_loadoutIconMelee, meleeEquipped ? ResolveItemIcon(selectedMeleeId, ItemCategory.MeleeWeapon) : null);
+            ApplyTexture(_loadoutIconFirearm, firearmEquipped ? ResolveItemIcon(selectedFirearmId, ItemCategory.Firearm) : null);
             ApplyTexture(_loadoutIconAmmo, ResolveItemIcon(selectedAmmoId, ItemCategory.Ammo));
-            ApplyTexture(_slotMeleeIcon, hasMelee ? ResolveItemIcon(selectedMeleeId, ItemCategory.MeleeWeapon) : null);
-            ApplyTexture(_slotFirearmIcon, hasFirearm ? ResolveItemIcon(selectedFirearmId, ItemCategory.Firearm) : null);
+            ApplyTexture(_slotMeleeIcon, meleeEquipped ? ResolveItemIcon(selectedMeleeId, ItemCategory.MeleeWeapon) : null);
+            ApplyTexture(_slotFirearmIcon, firearmEquipped ? ResolveItemIcon(selectedFirearmId, ItemCategory.Firearm) : null);
 
-            if (_loadoutMeleeTitle != null) _loadoutMeleeTitle.text = meleeName;
-            if (_loadoutMeleeSub != null)
+            string meleeSubText = meleeEquipped
+                ? string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Nahkampf · {0} DMG · {1:0} m Lärm",
+                    meleeStats.Damage,
+                    meleeStats.EffectiveNoiseRadius)
+                : "Nahkampfwaffe hierhin ziehen";
+            RenderWeaponDropSlot(
+                _loadoutMeleeDropSlot,
+                _loadoutMeleeEmptyGlyph,
+                _loadoutMeleeTitle,
+                _loadoutMeleeSub,
+                _loadoutMeleeStatusPill,
+                _loadoutMeleeUnequipButton,
+                meleeEquipped,
+                meleeName,
+                "Platzhalter · Leer",
+                meleeSubText);
+
+            string firearmSubText;
+            if (firearmEquipped)
             {
-                _loadoutMeleeSub.text = hasMelee
-                    ? string.Format(
-                        CultureInfo.InvariantCulture,
-                        "Nahkampf · {0} DMG · {1:0} m Lärm",
-                        meleeStats.Damage,
-                        meleeStats.EffectiveNoiseRadius)
-                    : "Leer · Wähle unten eine Nahkampfwaffe aus dem Lager";
+                string dmgText = firearmStats.PelletCount > 1
+                    ? string.Format(CultureInfo.InvariantCulture, "{0}×{1} DMG", firearmStats.Damage, firearmStats.PelletCount)
+                    : string.Format(CultureInfo.InvariantCulture, "{0} DMG", firearmStats.Damage);
+                string ammoInfo = profile != null && profile.HasPackedHubLoadoutItems
+                    ? string.Format(CultureInfo.InvariantCulture, " · Im Rucksack: {0}", packedAmmo)
+                    : string.Format(CultureInfo.InvariantCulture, " · Lager: {0}", availAmmo);
+                firearmSubText = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Kaliber {0} · {1} · {2} Schuss{3}",
+                    WeaponUiFormatter.GetCaliberLabel(selectedAmmoId),
+                    dmgText,
+                    firearmStats.MagazineCapacity,
+                    ammoInfo);
+            }
+            else
+            {
+                firearmSubText = "Schusswaffe hierhin ziehen";
             }
 
-            if (_loadoutFirearmTitle != null) _loadoutFirearmTitle.text = firearmName;
-            if (_loadoutFirearmSub != null)
-            {
-                if (hasFirearm)
-                {
-                    string dmgText = firearmStats.PelletCount > 1
-                        ? string.Format(CultureInfo.InvariantCulture, "{0}×{1} DMG", firearmStats.Damage, firearmStats.PelletCount)
-                        : string.Format(CultureInfo.InvariantCulture, "{0} DMG", firearmStats.Damage);
-                    string ammoInfo = profile != null && profile.HasPackedHubLoadoutItems
-                        ? string.Format(CultureInfo.InvariantCulture, " · Im Rucksack: {0}", packedAmmo)
-                        : string.Format(CultureInfo.InvariantCulture, " · Lager: {0}", availAmmo);
-                    _loadoutFirearmSub.text = string.Format(
-                        CultureInfo.InvariantCulture,
-                        "Kaliber {0} · {1} · {2} Schuss{3}",
-                        WeaponUiFormatter.GetCaliberLabel(selectedAmmoId),
-                        dmgText,
-                        firearmStats.MagazineCapacity,
-                        ammoInfo);
-                }
-                else
-                {
-                    _loadoutFirearmSub.text = "Leer · Wähle unten eine Schusswaffe aus dem Lager";
-                }
-            }
-
-            RenderWeaponChoiceStrip(_loadoutMeleeChoices, ActiveWeaponSlot.Melee, hasMelee ? selectedMeleeId : string.Empty, wCfg, cfg, profile);
-            RenderWeaponChoiceStrip(_loadoutFirearmChoices, ActiveWeaponSlot.Firearm, hasFirearm ? selectedFirearmId : string.Empty, wCfg, cfg, profile);
+            RenderWeaponDropSlot(
+                _loadoutFirearmDropSlot,
+                _loadoutFirearmEmptyGlyph,
+                _loadoutFirearmTitle,
+                _loadoutFirearmSub,
+                _loadoutFirearmStatusPill,
+                _loadoutFirearmUnequipButton,
+                firearmEquipped,
+                firearmName,
+                "Platzhalter · Leer",
+                firearmSubText);
 
             if (_loadoutAmmoTitle != null)
             {
                 _loadoutAmmoTitle.text = cfg.GetDisplayName(selectedAmmoId);
             }
 
-            // Loadout toggles & stepper (legacy stepper elements remain null-safe if absent)
-            UpdateToggle(_toggleMeleeButton, _takeMelee && hasMelee, hasMelee, "AKTIV", "OHNE", "toggle-on");
-            UpdateToggle(_toggleFirearmButton, _takeFirearm && hasFirearm, hasFirearm, "AKTIV", "OHNE", "toggle-on");
+            // Legacy stepper & secure toggle controls remain null-safe if absent
             UpdateToggle(_toggleSecureAntidoteButton, _secureAntidote && hasAntidote, hasAntidote, "GESCHÜTZT", "NICHT DABEI", "toggle-secure");
 
             if (_ammoAvailSub != null)
@@ -159,17 +172,14 @@ namespace ZSE.Game.Runtime
                 ApplyTimeOfDayButtonStyle(_toggleTimeOfDayButton, _timeOfDayPreset == RaidTimeOfDayPreset.QuarantineNight);
             }
 
-            // Interactive 4-Slot Firearm Modding Panel & Live Stats (Issue #1: Hide when no firearm owned!)
-            SetVisible(_loadoutModdingPanel, hasFirearm);
-            if (hasFirearm)
+            // Interactive 4-Slot Firearm Modding Panel & Live Stats (Issues #1 & #42: Hide when no firearm is equipped!)
+            SetVisible(_loadoutModdingPanel, firearmEquipped);
+            if (firearmEquipped)
             {
                 RenderFirearmModdingPanel(selectedFirearmId, equippedMods, firearmStats, hasFirearm, wCfg, cfg, profile);
             }
 
             // Paper-Doll live slots & Gear Stats
-            bool meleeEquipped = _takeMelee && hasMelee;
-            bool firearmEquipped = _takeFirearm && hasFirearm;
-
             UpdatePaperDollSlot(_slotMelee, _slotMeleeValue, meleeEquipped, meleeName, "Leer");
             string modTagSummary = WeaponUiFormatter.FormatAttachmentBadgesSummary(equippedMods);
             string firearmSlotText = equippedMods != WeaponAttachmentFlags.None
@@ -242,57 +252,208 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void RenderWeaponChoiceStrip(
-            VisualElement container,
-            ActiveWeaponSlot slot,
-            string selectedWeaponId,
-            WeaponCatalogConfig weaponCatalog,
-            ItemsAndLoadoutsConfig itemsConfig,
-            PlayerProfileState profile)
+        private static void RenderWeaponDropSlot(
+            VisualElement slotElement,
+            Label emptyGlyph,
+            Label titleLabel,
+            Label subLabel,
+            Label statusPill,
+            Button unequipButton,
+            bool equipped,
+            string equippedTitle,
+            string emptyTitle,
+            string subText)
         {
-            if (container == null)
+            if (slotElement != null)
+            {
+                slotElement.EnableInClassList("loadout-weapon-drop-slot-equipped", equipped);
+                slotElement.EnableInClassList("loadout-weapon-drop-slot-empty", !equipped);
+            }
+
+            SetVisible(emptyGlyph, !equipped);
+
+            if (titleLabel != null)
+            {
+                titleLabel.text = equipped ? equippedTitle : emptyTitle;
+                titleLabel.EnableInClassList("loadout-slot-title-empty", !equipped);
+            }
+
+            if (subLabel != null)
+            {
+                subLabel.text = subText;
+            }
+
+            if (statusPill != null)
+            {
+                statusPill.text = equipped ? "AUSGERÜSTET" : "LEER";
+                statusPill.EnableInClassList("micro-pill-moss", equipped);
+            }
+
+            SetVisible(unequipButton, equipped);
+        }
+
+        private void OnMeleeDropSlotPointerDown(PointerDownEvent evt)
+        {
+            HandleWeaponDropSlotPointerDown(evt, ActiveWeaponSlot.Melee);
+        }
+
+        private void OnFirearmDropSlotPointerDown(PointerDownEvent evt)
+        {
+            HandleWeaponDropSlotPointerDown(evt, ActiveWeaponSlot.Firearm);
+        }
+
+        private void HandleWeaponDropSlotPointerDown(PointerDownEvent evt, ActiveWeaponSlot slot)
+        {
+            if (evt == null || _session == null || _session.Profile == null)
             {
                 return;
             }
 
-            container.Clear();
-            List<WeaponDefinition> weapons = weaponCatalog.GetWeaponsBySlot(slot);
-            int ownedCount = 0;
-
-            for (int i = 0; i < weapons.Count; i++)
+            string weaponId = slot == ActiveWeaponSlot.Melee
+                ? _session.Profile.SelectedMeleeWeaponId
+                : _session.Profile.SelectedFirearmWeaponId;
+            bool isEquipped = (slot == ActiveWeaponSlot.Melee ? _takeMelee : _takeFirearm) &&
+                              !string.IsNullOrWhiteSpace(weaponId) &&
+                              _session.Profile.Stash.GetCount(weaponId) > 0;
+            if (!isEquipped)
             {
-                WeaponDefinition def = weapons[i];
-                bool isOwned = profile != null && profile.Stash.GetCount(def.WeaponId) > 0;
-                if (!isOwned)
-                {
-                    continue;
-                }
-
-                ownedCount++;
-                bool isSelected = string.Equals(def.WeaponId, selectedWeaponId, StringComparison.Ordinal);
-                string capturedWeaponId = def.WeaponId;
-                var btn = new Button(() =>
-                {
-                    EmitClickFeedback();
-                    WeaponSelectRequested?.Invoke(slot, capturedWeaponId);
-                });
-                btn.name = "select-weapon-" + def.WeaponId;
-                btn.text = WeaponUiFormatter.GetWeaponDisplayName(def.WeaponId, itemsConfig);
-                btn.AddToClassList("weapon-choice-btn");
-                if (isSelected)
-                {
-                    btn.AddToClassList("weapon-choice-btn-active");
-                }
-
-                container.Add(btn);
+                return;
             }
 
-            if (ownedCount == 0)
+            if (evt.button == 1)
             {
-                var empty = new Label("Keine Waffe im Stash");
-                empty.AddToClassList("control-sub");
-                container.Add(empty);
+                UnequipWeaponSlot(slot);
+                evt.StopPropagation();
+                return;
             }
+
+            if (evt.button != 0 || evt.target is Button)
+            {
+                return;
+            }
+
+            int srcKind = slot == ActiveWeaponSlot.Melee ? 4 : 5;
+            BeginHubItemDrag(evt, srcKind, weaponId, string.Empty, quantity: 1, rotated: false, splitMode: false);
+            evt.StopPropagation();
+        }
+
+        private bool TryEvaluateWeaponDrop(
+            ActiveWeaponSlot targetSlot,
+            string itemId,
+            int srcKind,
+            out WeaponDefinition weaponDef,
+            out string errorMessageDe)
+        {
+            weaponDef = null;
+            errorMessageDe = string.Empty;
+
+            if (string.IsNullOrWhiteSpace(itemId))
+            {
+                errorMessageDe = "Ungültiger Gegenstand.";
+                return false;
+            }
+
+            WeaponCatalogConfig wCfg = _session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default();
+            ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            if (!wCfg.TryGetWeapon(itemId, out weaponDef))
+            {
+                errorMessageDe = targetSlot == ActiveWeaponSlot.Melee
+                    ? "Nur Nahkampfwaffen können in den Nahkampf-Slot gezogen werden."
+                    : "Nur Schusswaffen können in den Schusswaffen-Slot gezogen werden.";
+                return false;
+            }
+
+            string displayName = WeaponUiFormatter.GetWeaponDisplayName(weaponDef.WeaponId, iCfg);
+            if (weaponDef.Slot != targetSlot)
+            {
+                errorMessageDe = targetSlot == ActiveWeaponSlot.Melee
+                    ? string.Format(CultureInfo.InvariantCulture, "{0} ist eine Schusswaffe und passt nicht in den Nahkampf-Slot.", displayName)
+                    : string.Format(CultureInfo.InvariantCulture, "{0} ist eine Nahkampfwaffe und passt nicht in den Schusswaffen-Slot.", displayName);
+                return false;
+            }
+
+            if (srcKind == 2 || srcKind == 3)
+            {
+                errorMessageDe = string.Format(CultureInfo.InvariantCulture, "{0} zuerst zurück ins Lager legen.", displayName);
+                return false;
+            }
+
+            if (_session == null || _session.Profile == null || _session.Profile.Stash.GetCount(weaponDef.WeaponId) <= 0)
+            {
+                errorMessageDe = string.Format(CultureInfo.InvariantCulture, "{0} ist nicht im Lager vorhanden.", displayName);
+                return false;
+            }
+
+            return true;
+        }
+
+        private void EquipWeaponInSlot(ActiveWeaponSlot slot, WeaponDefinition weaponDef)
+        {
+            if (weaponDef == null)
+            {
+                return;
+            }
+
+            bool wasSameWeapon = _session != null && _session.Profile != null &&
+                string.Equals(
+                    slot == ActiveWeaponSlot.Melee ? _session.Profile.SelectedMeleeWeaponId : _session.Profile.SelectedFirearmWeaponId,
+                    weaponDef.WeaponId,
+                    StringComparison.Ordinal);
+            bool wasEquipped = slot == ActiveWeaponSlot.Melee ? _takeMelee : _takeFirearm;
+
+            if (slot == ActiveWeaponSlot.Melee)
+            {
+                _takeMelee = true;
+            }
+            else
+            {
+                _takeFirearm = true;
+            }
+
+            EmitClickFeedback();
+
+            if (wasSameWeapon && wasEquipped)
+            {
+                return;
+            }
+
+            if (WeaponSelectRequested != null)
+            {
+                WeaponSelectRequested.Invoke(slot, weaponDef.WeaponId);
+                return;
+            }
+
+            ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            string name = WeaponUiFormatter.GetWeaponDisplayName(weaponDef.WeaponId, cfg);
+            SetLoadoutModFeedback(string.Format(CultureInfo.InvariantCulture, "{0} ausgerüstet.", name), isWarning: false);
+            Render();
+            LoadoutChanged?.Invoke(GetSelectedLoadout());
+        }
+
+        private void UnequipWeaponSlot(ActiveWeaponSlot slot)
+        {
+            ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            if (slot == ActiveWeaponSlot.Melee)
+            {
+                if (!_takeMelee) return;
+                string prevId = _session != null && _session.Profile != null ? _session.Profile.SelectedMeleeWeaponId : string.Empty;
+                _takeMelee = false;
+                string label = !string.IsNullOrWhiteSpace(prevId) ? WeaponUiFormatter.GetWeaponDisplayName(prevId, cfg) : "Nahkampfwaffe";
+                SetLoadoutModFeedback(string.Format(CultureInfo.InvariantCulture, "{0} abgelegt (verbleibt im Lager).", label), isWarning: false);
+            }
+            else
+            {
+                if (!_takeFirearm) return;
+                string prevId = _session != null && _session.Profile != null ? _session.Profile.SelectedFirearmWeaponId : string.Empty;
+                _takeFirearm = false;
+                string label = !string.IsNullOrWhiteSpace(prevId) ? WeaponUiFormatter.GetWeaponDisplayName(prevId, cfg) : "Schusswaffe";
+                SetLoadoutModFeedback(string.Format(CultureInfo.InvariantCulture, "{0} abgelegt (verbleibt im Lager).", label), isWarning: false);
+            }
+
+            EmitClickFeedback();
+            ClampLoadoutToStash();
+            Render();
+            LoadoutChanged?.Invoke(GetSelectedLoadout());
         }
 
         private void RenderFirearmModdingPanel(
@@ -533,9 +694,11 @@ namespace ZSE.Game.Runtime
 
             _stashList.Clear();
             ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
-            List<ItemStack> allItems = _session != null ? _session.Profile.Stash.ToSortedList() : new List<ItemStack>();
+            PlayerProfileState profile = _session != null ? _session.Profile : null;
+            List<ItemStack> allItems = profile != null ? profile.Stash.ToSortedList() : new List<ItemStack>();
+            string equippedMeleeId = _takeMelee && profile != null ? (profile.SelectedMeleeWeaponId ?? string.Empty) : string.Empty;
+            string equippedFirearmId = _takeFirearm && profile != null ? (profile.SelectedFirearmWeaponId ?? string.Empty) : string.Empty;
 
-            int totalCellsUsed = 0;
             int visibleCount = 0;
 
             for (int i = 0; i < allItems.Count; i++)
@@ -543,7 +706,6 @@ namespace ZSE.Game.Runtime
                 ItemStack stack = allItems[i];
                 bool hasDef = cfg.TryGetItem(stack.ItemId, out ItemDefinition def);
                 ItemCategory cat = hasDef ? def.Category : ItemCategory.Loot;
-                totalCellsUsed += EstimateGridCells(cat, stack.Quantity);
 
                 if (!MatchesStashFilter(stack.ItemId, cat, _stashFilter))
                 {
@@ -551,9 +713,18 @@ namespace ZSE.Game.Runtime
                 }
 
                 visibleCount++;
+                bool isEquippedWeapon =
+                    (cat == ItemCategory.MeleeWeapon && !string.IsNullOrEmpty(equippedMeleeId) && string.Equals(stack.ItemId, equippedMeleeId, StringComparison.Ordinal)) ||
+                    (cat == ItemCategory.Firearm && !string.IsNullOrEmpty(equippedFirearmId) && string.Equals(stack.ItemId, equippedFirearmId, StringComparison.Ordinal));
+
                 var card = new VisualElement();
+                card.name = "stash-item-" + stack.ItemId;
                 card.AddToClassList("stash-item-card");
                 card.AddToClassList(GetStashCategoryClass(stack.ItemId, cat));
+                if (isEquippedWeapon)
+                {
+                    card.AddToClassList("stash-item-card-equipped");
+                }
 
                 var iconBox = new VisualElement();
                 iconBox.AddToClassList("stash-item-icon");
@@ -572,8 +743,18 @@ namespace ZSE.Game.Runtime
                 var copy = new VisualElement();
                 copy.AddToClassList("stash-item-copy");
 
+                var nameRow = new VisualElement();
+                nameRow.AddToClassList("stash-item-name-row");
                 var nameLabel = new Label(hasDef ? def.DisplayName : stack.ItemId);
                 nameLabel.AddToClassList("stash-item-name");
+                nameRow.Add(nameLabel);
+                if (isEquippedWeapon)
+                {
+                    var equippedBadge = new Label("AUSGERÜSTET");
+                    equippedBadge.name = "stash-equipped-badge-" + stack.ItemId;
+                    equippedBadge.AddToClassList("stash-equipped-badge");
+                    nameRow.Add(equippedBadge);
+                }
 
                 int unitValue = hasDef ? def.ValueCredits : 0;
                 string dimText = hasDef ? string.Format(CultureInfo.InvariantCulture, "{0}×{1}", def.GridWidth, def.GridHeight) : "1×1";
@@ -587,7 +768,7 @@ namespace ZSE.Game.Runtime
                     unitValue));
                 metaLabel.AddToClassList("stash-item-meta");
 
-                copy.Add(nameLabel);
+                copy.Add(nameRow);
                 copy.Add(metaLabel);
 
                 var qtyBadge = new Label(string.Format(CultureInfo.InvariantCulture, "x{0}", stack.Quantity));
@@ -673,26 +854,6 @@ namespace ZSE.Game.Runtime
             if (_loadoutStashSummary != null)
             {
                 _loadoutStashSummary.text = string.Format(CultureInfo.InvariantCulture, "{0} POSTEN", allItems.Count);
-            }
-
-            int totalGridCells = _session != null ? _session.Profile.StashGrid.TotalCells : StashGridTotalCells;
-            int usedGridCells = _session != null ? _session.Profile.StashGrid.UsedCells : totalCellsUsed;
-            int clampedCells = Math.Clamp(usedGridCells, 0, totalGridCells);
-            if (_stashCapacityValue != null)
-            {
-                _stashCapacityValue.text = string.Format(CultureInfo.InvariantCulture, "{0} / {1}", clampedCells, totalGridCells);
-            }
-
-            if (_stashCapacityFill != null)
-            {
-                float pct = (clampedCells / (float)Math.Max(1, totalGridCells)) * 100f;
-                _stashCapacityFill.style.width = Length.Percent(Math.Clamp(pct, 4f, 100f));
-            }
-
-            if (_session != null)
-            {
-                _session.Profile.ReconcileStashGridWithLegacyContainer();
-                RenderInteractiveGrid(_hubStashGridFrame, _session.Profile.StashGrid, cfg, cellSizePx: 26, maxRowsToDisplay: 4, gridKind: 1);
             }
         }
 
@@ -1107,6 +1268,7 @@ namespace ZSE.Game.Runtime
 
             Root.Add(_hubDragGhost);
             UpdateHubDragGhostPosition(evt.position);
+            UpdateHubDropHoverVisual(evt.position);
             Root.CapturePointer(evt.pointerId);
         }
 
@@ -1154,6 +1316,57 @@ namespace ZSE.Game.Runtime
             CancelHubItemDrag();
 
             if (_session == null) return;
+
+            // Check drop on Melee weapon slot (Issue #42)
+            if (_loadoutMeleeDropSlot != null && _loadoutMeleeDropSlot.worldBound.Contains(pointerPos))
+            {
+                if (srcKind == 4)
+                {
+                    return;
+                }
+
+                if (TryEvaluateWeaponDrop(ActiveWeaponSlot.Melee, itemId, srcKind, out WeaponDefinition meleeDef, out string meleeErr))
+                {
+                    EquipWeaponInSlot(ActiveWeaponSlot.Melee, meleeDef);
+                }
+                else
+                {
+                    SetLoadoutModFeedback(meleeErr, isWarning: true);
+                }
+                return;
+            }
+
+            // Check drop on Firearm weapon slot (Issue #42)
+            if (_loadoutFirearmDropSlot != null && _loadoutFirearmDropSlot.worldBound.Contains(pointerPos))
+            {
+                if (srcKind == 5)
+                {
+                    return;
+                }
+
+                if (TryEvaluateWeaponDrop(ActiveWeaponSlot.Firearm, itemId, srcKind, out WeaponDefinition firearmDef, out string firearmErr))
+                {
+                    EquipWeaponInSlot(ActiveWeaponSlot.Firearm, firearmDef);
+                }
+                else
+                {
+                    SetLoadoutModFeedback(firearmErr, isWarning: true);
+                }
+                return;
+            }
+
+            // Dragging an equipped weapon out of its slot (onto stash panel or anywhere outside weapon slots) unequips it
+            if (srcKind == 4)
+            {
+                UnequipWeaponSlot(ActiveWeaponSlot.Melee);
+                return;
+            }
+
+            if (srcKind == 5)
+            {
+                UnequipWeaponSlot(ActiveWeaponSlot.Firearm);
+                return;
+            }
 
             // Check drop on Backpack grid
             if (TryGetGridCellAtPointer(_hubBackpackGridFrame, _session.Profile.LoadoutBackpackGrid, LoadoutBackpackCellPx, pointerPos, out int bpX, out int bpY))
@@ -1246,14 +1459,39 @@ namespace ZSE.Game.Runtime
 
         private void UpdateHubDropHoverVisual(Vector2 pointerPos)
         {
+            bool draggingFromWeaponSlot = _hubDragSourceKind == 4 || _hubDragSourceKind == 5;
             if (_hubBackpackGridFrame != null)
             {
-                _hubBackpackGridFrame.EnableInClassList("hub-drop-grid-hover", _hubBackpackGridFrame.worldBound.Contains(pointerPos));
+                _hubBackpackGridFrame.EnableInClassList("hub-drop-grid-hover", !draggingFromWeaponSlot && _hubBackpackGridFrame.worldBound.Contains(pointerPos));
             }
             if (_hubSecureGridFrame != null)
             {
-                _hubSecureGridFrame.EnableInClassList("hub-drop-grid-hover", _hubSecureGridFrame.worldBound.Contains(pointerPos));
+                _hubSecureGridFrame.EnableInClassList("hub-drop-grid-hover", !draggingFromWeaponSlot && _hubSecureGridFrame.worldBound.Contains(pointerPos));
             }
+            if (_hubStashPanel != null)
+            {
+                _hubStashPanel.EnableInClassList("stash-panel-drop-hover", _hubDragSourceKind >= 2 && _hubStashPanel.worldBound.Contains(pointerPos));
+            }
+
+            UpdateWeaponSlotHoverVisual(_loadoutMeleeDropSlot, ActiveWeaponSlot.Melee, sourceKindForSlot: 4, pointerPos);
+            UpdateWeaponSlotHoverVisual(_loadoutFirearmDropSlot, ActiveWeaponSlot.Firearm, sourceKindForSlot: 5, pointerPos);
+        }
+
+        private void UpdateWeaponSlotHoverVisual(VisualElement slotElement, ActiveWeaponSlot targetSlot, int sourceKindForSlot, Vector2 pointerPos)
+        {
+            if (slotElement == null)
+            {
+                return;
+            }
+
+            bool isSourceSlot = _hubDragSourceKind == sourceKindForSlot;
+            bool isOver = slotElement.worldBound.Contains(pointerPos);
+            bool compatible = !isSourceSlot && TryEvaluateWeaponDrop(targetSlot, _hubDragItemId, _hubDragSourceKind, out _, out _);
+
+            slotElement.EnableInClassList("loadout-drop-slot-valid", compatible && !isOver);
+            slotElement.EnableInClassList("loadout-drop-slot-hover", compatible && isOver);
+            slotElement.EnableInClassList("loadout-drop-slot-invalid", !isSourceSlot && !compatible && isOver);
+            slotElement.EnableInClassList("loadout-drop-slot-dim", !isSourceSlot && !compatible && !isOver);
         }
 
         private static bool TryGetGridCellAtPointer(
@@ -1298,6 +1536,22 @@ namespace ZSE.Game.Runtime
             }
             if (_hubBackpackGridFrame != null) _hubBackpackGridFrame.RemoveFromClassList("hub-drop-grid-hover");
             if (_hubSecureGridFrame != null) _hubSecureGridFrame.RemoveFromClassList("hub-drop-grid-hover");
+            if (_hubStashPanel != null) _hubStashPanel.RemoveFromClassList("stash-panel-drop-hover");
+            ClearWeaponSlotHoverVisual(_loadoutMeleeDropSlot);
+            ClearWeaponSlotHoverVisual(_loadoutFirearmDropSlot);
+        }
+
+        private static void ClearWeaponSlotHoverVisual(VisualElement slotElement)
+        {
+            if (slotElement == null)
+            {
+                return;
+            }
+
+            slotElement.RemoveFromClassList("loadout-drop-slot-valid");
+            slotElement.RemoveFromClassList("loadout-drop-slot-hover");
+            slotElement.RemoveFromClassList("loadout-drop-slot-invalid");
+            slotElement.RemoveFromClassList("loadout-drop-slot-dim");
         }
 
         private void RenderBunkerView()

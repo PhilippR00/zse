@@ -66,19 +66,6 @@ namespace ZSE.Game.Runtime
             };
         }
 
-        private static int EstimateGridCells(ItemCategory category, int quantity)
-        {
-            return category switch
-            {
-                ItemCategory.MeleeWeapon => quantity * 3,
-                ItemCategory.Firearm => quantity * 2,
-                ItemCategory.Ammo => Math.Max(1, (quantity + 23) / 24),
-                ItemCategory.WeaponAttachment => quantity,
-                ItemCategory.Antidote => quantity,
-                _ => Math.Max(1, quantity)
-            };
-        }
-
         private static string GetStashCategoryClass(string itemId, ItemCategory category)
         {
             if (IsMedicalItem(itemId, category))

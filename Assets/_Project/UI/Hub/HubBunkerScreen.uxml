@@ -279,18 +279,6 @@
                         <ui:ScrollView name="stash-scroll" class="stash-scroll">
                             <ui:VisualElement name="stash-list" class="stash-list" />
                         </ui:ScrollView>
-
-                        <!-- Compact Stash Tetris Grid Preview -->
-                        <ui:VisualElement name="stash-grid-preview-box" class="hub-grid-preview-box">
-                            <ui:VisualElement class="capacity-header-row">
-                                <ui:Label text="STASH-RASTER · VORSCHAU (10×12)" class="micro-label" />
-                                <ui:Label name="stash-capacity-value" text="18 / 120" class="capacity-value" />
-                            </ui:VisualElement>
-                            <ui:VisualElement name="hub-stash-grid-frame" class="hub-mini-grid-frame" />
-                            <ui:VisualElement class="progress-track">
-                                <ui:VisualElement name="stash-capacity-fill" class="progress-fill progress-fill-amber" />
-                            </ui:VisualElement>
-                        </ui:VisualElement>
                     </ui:VisualElement>
 
                     <!-- CENTER (~34%): OPEN TRANSPARENT WINDOW TO 3D BUNKER SURVIVOR -->
@@ -392,28 +380,34 @@
                         <ui:ScrollView name="loadout-right-scroll" class="loadout-right-scroll">
                             <!-- Functional Loadout Controls -->
                             <ui:VisualElement class="loadout-controls-stack">
-                                <ui:VisualElement class="loadout-control-row loadout-weapon-selector-row">
-                                    <ui:VisualElement class="loadout-weapon-main-row">
-                                        <ui:VisualElement name="loadout-icon-melee" class="control-item-icon" />
-                                        <ui:VisualElement class="control-label-stack">
-                                            <ui:Label name="loadout-melee-title" text="Brechstange" class="control-title" />
-                                            <ui:Label name="loadout-melee-sub" text="Nahkampf · 34 DMG · 3 m" class="control-sub" />
-                                        </ui:VisualElement>
-                                        <ui:Button name="toggle-melee-button" text="AKTIV" class="toggle-button toggle-on loadout-compact-toggle" />
+                                <ui:VisualElement name="loadout-melee-drop-slot" class="loadout-control-row loadout-weapon-drop-slot loadout-weapon-drop-slot-equipped">
+                                    <ui:VisualElement name="loadout-icon-melee" class="control-item-icon loadout-slot-icon" picking-mode="Ignore">
+                                        <ui:Label name="loadout-melee-empty-glyph" text="+" class="loadout-slot-empty-glyph hidden" picking-mode="Ignore" />
                                     </ui:VisualElement>
-                                    <ui:VisualElement name="loadout-melee-choices" class="weapon-choice-strip" />
+                                    <ui:VisualElement class="control-label-stack" picking-mode="Ignore">
+                                        <ui:Label name="loadout-melee-slot-caption" text="NAHKAMPF-SLOT" class="loadout-slot-caption" picking-mode="Ignore" />
+                                        <ui:Label name="loadout-melee-title" text="Brechstange" class="control-title" picking-mode="Ignore" />
+                                        <ui:Label name="loadout-melee-sub" text="Nahkampf · 34 DMG · 3 m" class="control-sub" picking-mode="Ignore" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="loadout-slot-actions">
+                                        <ui:Label name="loadout-melee-status-pill" text="AUSGERÜSTET" class="micro-pill micro-pill-moss loadout-slot-status-pill" picking-mode="Ignore" />
+                                        <ui:Button name="loadout-melee-unequip-button" text="×" tooltip="Waffe ablegen (verbleibt im Lager)" class="ghost-button loadout-slot-unequip-btn" />
+                                    </ui:VisualElement>
                                 </ui:VisualElement>
 
-                                <ui:VisualElement class="loadout-control-row loadout-weapon-selector-row">
-                                    <ui:VisualElement class="loadout-weapon-main-row">
-                                        <ui:VisualElement name="loadout-icon-firearm" class="control-item-icon" />
-                                        <ui:VisualElement class="control-label-stack">
-                                            <ui:Label name="loadout-firearm-title" text="9mm Pistole" class="control-title" />
-                                            <ui:Label name="loadout-firearm-sub" text="Kaliber 9mm · 12 Schuss · 44 m" class="control-sub" />
-                                        </ui:VisualElement>
-                                        <ui:Button name="toggle-firearm-button" text="AKTIV" class="toggle-button toggle-on loadout-compact-toggle" />
+                                <ui:VisualElement name="loadout-firearm-drop-slot" class="loadout-control-row loadout-weapon-drop-slot loadout-weapon-drop-slot-equipped">
+                                    <ui:VisualElement name="loadout-icon-firearm" class="control-item-icon loadout-slot-icon" picking-mode="Ignore">
+                                        <ui:Label name="loadout-firearm-empty-glyph" text="+" class="loadout-slot-empty-glyph hidden" picking-mode="Ignore" />
                                     </ui:VisualElement>
-                                    <ui:VisualElement name="loadout-firearm-choices" class="weapon-choice-strip" />
+                                    <ui:VisualElement class="control-label-stack" picking-mode="Ignore">
+                                        <ui:Label name="loadout-firearm-slot-caption" text="SCHUSSWAFFEN-SLOT" class="loadout-slot-caption" picking-mode="Ignore" />
+                                        <ui:Label name="loadout-firearm-title" text="9mm Pistole" class="control-title" picking-mode="Ignore" />
+                                        <ui:Label name="loadout-firearm-sub" text="Kaliber 9mm · 12 Schuss · 44 m" class="control-sub" picking-mode="Ignore" />
+                                    </ui:VisualElement>
+                                    <ui:VisualElement class="loadout-slot-actions">
+                                        <ui:Label name="loadout-firearm-status-pill" text="AUSGERÜSTET" class="micro-pill micro-pill-moss loadout-slot-status-pill" picking-mode="Ignore" />
+                                        <ui:Button name="loadout-firearm-unequip-button" text="×" tooltip="Waffe ablegen (verbleibt im Lager)" class="ghost-button loadout-slot-unequip-btn" />
+                                    </ui:VisualElement>
                                 </ui:VisualElement>
 
                                 <!-- Interactive Raid Backpack & Secure Container Tetris Grids (Issue #8 — immediately visible above fold for Drag & Drop!) -->
@@ -452,7 +446,7 @@
                                         <ui:Button name="hub-tile-transfer-btn" text="↔ SECURE" class="ghost-button hub-tile-action-btn hub-tile-action-btn-last" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
-                                <ui:Label text="Tipp: +1 / +½ / ALLE packen Teilmengen in Rucksack (BP) oder Secure (SEC) · Drag &amp; Drop aus Lager · Strg+Drag halbiert Stapel · [R] dreht · Rechtsklick legt zurück ins Lager." class="hub-pack-hint" />
+                                <ui:Label text="Tipp: Waffen aus dem Lager oben in die Slots ziehen (×, Rausziehen oder Rechtsklick legt ab) · +1 / +½ / ALLE packen in BP / SEC · Strg+Drag halbiert · [R] dreht · Rechtsklick legt ins Lager zurück." class="hub-pack-hint" />
 
                                 <!-- Interactive 4-Slot Firearm Modding + Live Stats -->
                                 <ui:VisualElement name="loadout-modding-panel" class="loadout-modding-panel">

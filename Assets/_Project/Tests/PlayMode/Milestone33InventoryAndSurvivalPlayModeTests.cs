@@ -288,13 +288,21 @@ namespace ZSE.Tests.PlayMode
             ClickButton(hubUi.Root.Q<Button>("tab-loadout"));
             yield return null;
 
-            VisualElement stashGrid = hubUi.Root.Q("hub-stash-grid-frame");
+            // Issue #41: Stash grid preview box removed so the item list fills the left panel cleanly
+            Assert.That(hubUi.Root.Q("stash-grid-preview-box"), Is.Null, "Stash grid preview box must be removed (Issue #41).");
+            Assert.That(hubUi.Root.Q("hub-stash-grid-frame"), Is.Null, "Hub Stash grid preview frame must be removed (Issue #41).");
+            Assert.That(hubUi.Root.Q("stash-capacity-value"), Is.Null, "Stash capacity preview value must be removed (Issue #41).");
+            Assert.That(hubUi.Root.Q("stash-capacity-fill"), Is.Null, "Stash capacity preview fill must be removed (Issue #41).");
+
+            ScrollView stashScroll = hubUi.Root.Q<ScrollView>("stash-scroll");
+            VisualElement stashList = hubUi.Root.Q("stash-list");
             VisualElement bpGrid = hubUi.Root.Q("hub-backpack-grid-frame");
             VisualElement secGrid = hubUi.Root.Q("hub-secure-grid-frame");
-            Assert.That(stashGrid, Is.Not.Null);
+            Assert.That(stashScroll, Is.Not.Null, "Stash scroll view must remain present (Issue #41).");
+            Assert.That(stashList, Is.Not.Null, "Stash item list must remain present (Issue #41).");
+            Assert.That(stashList.childCount, Is.GreaterThan(0), "Stash item list must render item cards (Issue #41).");
             Assert.That(bpGrid, Is.Not.Null);
             Assert.That(secGrid, Is.Not.Null);
-            Assert.That(stashGrid.childCount, Is.GreaterThan(0), "Hub Stash grid preview must render cells & items.");
             Assert.That(bpGrid.childCount, Is.GreaterThan(0), "Hub Backpack grid preview must render cells & items.");
             Assert.That(secGrid.childCount, Is.GreaterThan(0), "Hub Secure Container grid preview must render cells & items.");
             Assert.That(GameObject.Find("HubSurvivorHero"), Is.Not.Null, "3D Survivor Showcase must stay intact.");

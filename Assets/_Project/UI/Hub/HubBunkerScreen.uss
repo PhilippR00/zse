@@ -1634,7 +1634,7 @@ TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ====
     flex-grow: 1;
     flex-basis: 0;
     min-height: 0;
-    margin-bottom: 10px;
+    margin-bottom: 0;
 }
 
 .stash-list {
@@ -1697,6 +1697,37 @@ TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ====
 .stash-item-copy {
     flex-grow: 1;
     flex-direction: column;
+}
+
+.stash-item-card-equipped {
+    background-color: rgba(34, 46, 38, 0.88);
+    border-top-color: var(--zse-moss-border);
+    border-right-color: var(--zse-moss-border);
+    border-bottom-color: var(--zse-moss-border);
+    border-left-color: var(--zse-moss-bright);
+}
+
+.stash-item-name-row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.stash-equipped-badge {
+    margin-left: 6px;
+    padding: 1px 5px;
+    background-color: rgba(55, 70, 54, 0.82);
+    border-width: 1px;
+    border-color: var(--zse-moss-border);
+    border-radius: var(--zse-radius-sm);
+    color: #CFEAD0;
+    font-size: 8px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+}
+
+.stash-panel-drop-hover {
+    border-color: var(--zse-amber-border);
 }
 
 .stash-item-name {
@@ -2713,14 +2744,7 @@ TAB 8: CO-OP LOBBY =============================================================
 }
 
 /* ============================================================================
-Milestone 3.3 — Compact Tetris Grid Previews in Hub AUSRÜSTUNG Tab ============================================================================ */  .hub-grid-preview-box {
-    margin-top: 8px;
-    padding: 8px 10px;
-    background-color: rgba(14, 20, 26, 0.85);
-    border-width: 1px;
-    border-color: rgba(141, 142, 136, 0.28);
-    border-radius: 4px;
-}
+Milestone 3.3 — Compact Tetris Grid Previews in Hub AUSRÜSTUNG Tab ============================================================================ */
 
 .hub-loadout-grids-row {
     flex-direction: row;
@@ -3907,48 +3931,144 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     margin-bottom: 5px;
 }
 
-.loadout-weapon-selector-row {
-    flex-direction: column;
-    align-items: stretch;
-}
-
-.loadout-weapon-main-row {
+.loadout-weapon-drop-slot {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
+    min-height: 44px;
+    padding: 4px 9px;
+    margin-bottom: 4px;
+    border-width: 1px 1px 1px 3px;
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color, border-left-color;
+    transition-duration: 120ms;
 }
 
-.loadout-compact-toggle {
-    min-width: 84px;
-    height: 26px;
+.loadout-weapon-drop-slot .control-label-stack {
+    margin-right: 6px;
+    padding: 0;
+}
+
+.loadout-weapon-drop-slot .control-title {
+    font-size: 12px;
+    margin: 0;
+    padding: 0;
+}
+
+.loadout-weapon-drop-slot .control-sub {
     font-size: 10px;
+    margin-top: 0;
+    padding: 0;
 }
 
-.weapon-choice-strip {
-    flex-direction: row;
-    flex-wrap: wrap;
-    margin-top: 4px;
+.loadout-weapon-drop-slot-equipped {
+    background-color: var(--zse-card-bg);
+    border-top-color: var(--zse-hairline-strong);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-amber);
 }
 
-.weapon-choice-btn {
-    height: 22px;
-    padding-left: 8px;
-    padding-right: 8px;
-    margin-right: 5px;
-    margin-bottom: 2px;
-    background-color: rgba(20, 27, 34, 0.90);
-    border-width: 1px;
-    border-color: var(--zse-hairline-strong);
-    border-radius: var(--zse-radius-sm);
-    color: var(--zse-text-secondary);
-    font-size: 10px;
+.loadout-weapon-drop-slot-empty {
+    background-color: rgba(11, 16, 22, 0.64);
+    border-top-color: rgba(141, 142, 136, 0.30);
+    border-right-color: rgba(141, 142, 136, 0.30);
+    border-bottom-color: rgba(141, 142, 136, 0.30);
+    border-left-color: rgba(141, 142, 136, 0.42);
+}
+
+.loadout-slot-icon {
+    width: 34px;
+    height: 34px;
+    margin-right: 8px;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.loadout-weapon-drop-slot-empty .loadout-slot-icon {
+    background-color: rgba(10, 14, 19, 0.72);
+    border-color: rgba(141, 142, 136, 0.28);
+}
+
+.loadout-slot-empty-glyph {
+    color: var(--zse-text-muted);
+    font-size: 18px;
     -unity-font-style: bold;
+    -unity-text-align: middle-center;
 }
 
-.weapon-choice-btn-active {
-    background-color: rgba(212, 146, 59, 0.22);
-    border-color: var(--zse-amber);
-    color: #FFE0AD;
+.loadout-slot-caption {
+    color: var(--zse-text-muted);
+    font-size: 8px;
+    -unity-font-style: bold;
+    letter-spacing: 0.9px;
+    margin: 0;
+    padding: 0;
+}
+
+.loadout-slot-title-empty {
+    color: var(--zse-text-muted);
+    -unity-font-style: italic;
+}
+
+.loadout-slot-actions {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.loadout-slot-status-pill {
+    font-size: 9px;
+    padding: 3px 7px;
+    margin-right: 0;
+    flex-shrink: 0;
+}
+
+.loadout-slot-unequip-btn {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    padding: 0;
+    margin-left: 6px;
+    font-size: 14px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    flex-shrink: 0;
+    color: var(--zse-text-secondary);
+}
+
+.loadout-slot-unequip-btn:hover {
+    color: var(--zse-red-soft);
+    border-color: var(--zse-red-border);
+    background-color: rgba(199, 56, 43, 0.18);
+}
+
+.loadout-drop-slot-valid {
+    border-top-color: var(--zse-moss-border);
+    border-right-color: var(--zse-moss-border);
+    border-bottom-color: var(--zse-moss-border);
+    border-left-color: var(--zse-moss-bright);
+    background-color: rgba(55, 70, 54, 0.24);
+}
+
+.loadout-drop-slot-hover {
+    border-top-color: var(--zse-amber);
+    border-right-color: var(--zse-amber);
+    border-bottom-color: var(--zse-amber);
+    border-left-color: var(--zse-amber);
+    background-color: rgba(217, 164, 38, 0.16);
+}
+
+.loadout-drop-slot-invalid {
+    border-top-color: var(--zse-red);
+    border-right-color: var(--zse-red);
+    border-bottom-color: var(--zse-red);
+    border-left-color: var(--zse-red);
+    background-color: rgba(199, 56, 43, 0.18);
+}
+
+.loadout-drop-slot-dim {
+    opacity: 0.62;
 }
 
 .loadout-modding-panel {
@@ -4905,11 +5025,11 @@ HUB-BUNKER 2.0 — 3D-STAGE-FIRST SPATIAL OVERHAUL STYLES
 }
 
 .hub-pack-hint {
-    color: var(--zse-text-dim);
+    color: var(--zse-text-secondary);
     font-size: 9px;
     white-space: normal;
     margin-top: 2px;
-    margin-bottom: 2px;
+    margin-bottom: 3px;
 }
 
 .stash-pack-actions {

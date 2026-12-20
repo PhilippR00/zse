@@ -167,9 +167,6 @@ namespace ZSE.Game.Runtime
         private readonly Dictionary<StashFilterCategory, Button> _stashFilterButtons = new Dictionary<StashFilterCategory, Button>(5);
         private readonly Dictionary<StashFilterCategory, Action> _stashFilterHandlers = new Dictionary<StashFilterCategory, Action>(5);
         private VisualElement _stashList;
-        private VisualElement _hubStashGridFrame;
-        private Label _stashCapacityValue;
-        private VisualElement _stashCapacityFill;
         private VisualElement _hubBackpackGridFrame;
         private Label _hubBackpackCellsValue;
         private VisualElement _hubSecureGridFrame;
@@ -188,7 +185,7 @@ namespace ZSE.Game.Runtime
         private bool _selectedLoadoutTileInSecure;
         private bool _isDraggingHubItem;
         private int _hubDragPointerId = -1;
-        private int _hubDragSourceKind; // 0=StashItemCard, 1=StashGridTile, 2=LoadoutBackpack, 3=LoadoutSecure
+        private int _hubDragSourceKind; // 0=StashItemCard, 1=StashGridTile, 2=LoadoutBackpack, 3=LoadoutSecure, 4=MeleeSlot, 5=FirearmSlot
         private string _hubDragItemId = string.Empty;
         private string _hubDragInstanceId = string.Empty;
         private int _hubDragQuantity;
@@ -214,12 +211,18 @@ namespace ZSE.Game.Runtime
         private VisualElement _loadoutIconAntidote;
         private VisualElement _loadoutModFeedbackBanner;
         private Label _loadoutModFeedbackText;
+        private VisualElement _loadoutMeleeDropSlot;
+        private Label _loadoutMeleeEmptyGlyph;
         private Label _loadoutMeleeTitle;
         private Label _loadoutMeleeSub;
-        private VisualElement _loadoutMeleeChoices;
+        private Label _loadoutMeleeStatusPill;
+        private Button _loadoutMeleeUnequipButton;
+        private VisualElement _loadoutFirearmDropSlot;
+        private Label _loadoutFirearmEmptyGlyph;
         private Label _loadoutFirearmTitle;
         private Label _loadoutFirearmSub;
-        private VisualElement _loadoutFirearmChoices;
+        private Label _loadoutFirearmStatusPill;
+        private Button _loadoutFirearmUnequipButton;
         private Label _loadoutAmmoTitle;
         private VisualElement _loadoutModdingPanel;
         private Label _loadoutModHeaderTitle;
@@ -230,8 +233,6 @@ namespace ZSE.Game.Runtime
         private Label _loadoutStatNoise;
         private Label _loadoutStatWeight;
         private VisualElement _loadoutModSlotsGrid;
-        private Button _toggleMeleeButton;
-        private Button _toggleFirearmButton;
         private Label _ammoAvailSub;
         private Button _ammoMinusButton;
         private Label _ammoCountValue;
@@ -1208,9 +1209,6 @@ namespace ZSE.Game.Runtime
             RegisterFilterButton(StashFilterCategory.Loot, "stash-filter-loot");
             _stashList = Root.Q("stash-list");
             _hubStashPanel = Root.Q("stash-panel");
-            _hubStashGridFrame = Root.Q("hub-stash-grid-frame");
-            _stashCapacityValue = Root.Q<Label>("stash-capacity-value");
-            _stashCapacityFill = Root.Q("stash-capacity-fill");
             _hubBackpackGridFrame = Root.Q("hub-backpack-grid-frame");
             _hubBackpackCellsValue = Root.Q<Label>("hub-backpack-cells-value");
             _hubSecureGridFrame = Root.Q("hub-secure-grid-frame");
@@ -1242,12 +1240,18 @@ namespace ZSE.Game.Runtime
             _loadoutIconAntidote = Root.Q("loadout-icon-antidote");
             _loadoutModFeedbackBanner = Root.Q("loadout-mod-feedback-banner");
             _loadoutModFeedbackText = Root.Q<Label>("loadout-mod-feedback-text");
+            _loadoutMeleeDropSlot = Root.Q("loadout-melee-drop-slot");
+            _loadoutMeleeEmptyGlyph = Root.Q<Label>("loadout-melee-empty-glyph");
             _loadoutMeleeTitle = Root.Q<Label>("loadout-melee-title");
             _loadoutMeleeSub = Root.Q<Label>("loadout-melee-sub");
-            _loadoutMeleeChoices = Root.Q("loadout-melee-choices");
+            _loadoutMeleeStatusPill = Root.Q<Label>("loadout-melee-status-pill");
+            _loadoutMeleeUnequipButton = Root.Q<Button>("loadout-melee-unequip-button");
+            _loadoutFirearmDropSlot = Root.Q("loadout-firearm-drop-slot");
+            _loadoutFirearmEmptyGlyph = Root.Q<Label>("loadout-firearm-empty-glyph");
             _loadoutFirearmTitle = Root.Q<Label>("loadout-firearm-title");
             _loadoutFirearmSub = Root.Q<Label>("loadout-firearm-sub");
-            _loadoutFirearmChoices = Root.Q("loadout-firearm-choices");
+            _loadoutFirearmStatusPill = Root.Q<Label>("loadout-firearm-status-pill");
+            _loadoutFirearmUnequipButton = Root.Q<Button>("loadout-firearm-unequip-button");
             _loadoutAmmoTitle = Root.Q<Label>("loadout-ammo-title");
             _loadoutModdingPanel = Root.Q("loadout-modding-panel");
             _loadoutModHeaderTitle = Root.Q<Label>("loadout-mod-header-title");
@@ -1258,8 +1262,6 @@ namespace ZSE.Game.Runtime
             _loadoutStatNoise = Root.Q<Label>("loadout-stat-noise");
             _loadoutStatWeight = Root.Q<Label>("loadout-stat-weight");
             _loadoutModSlotsGrid = Root.Q("loadout-mod-slots-grid");
-            _toggleMeleeButton = Root.Q<Button>("toggle-melee-button");
-            _toggleFirearmButton = Root.Q<Button>("toggle-firearm-button");
             _ammoAvailSub = Root.Q<Label>("ammo-avail-sub");
             _ammoMinusButton = Root.Q<Button>("ammo-minus-button");
             _ammoCountValue = Root.Q<Label>("ammo-count-value");
@@ -1449,8 +1451,10 @@ namespace ZSE.Game.Runtime
             if (_deployStartRaidButton != null) _deployStartRaidButton.clicked += HandleStartRaid;
             if (_hubTreatButton != null) _hubTreatButton.clicked += HandleHubTreat;
             if (_bunkerMedbayTreatButton != null) _bunkerMedbayTreatButton.clicked += HandleHubTreat;
-            if (_toggleMeleeButton != null) _toggleMeleeButton.clicked += HandleToggleMelee;
-            if (_toggleFirearmButton != null) _toggleFirearmButton.clicked += HandleToggleFirearm;
+            if (_loadoutMeleeUnequipButton != null) _loadoutMeleeUnequipButton.clicked += HandleUnequipMelee;
+            if (_loadoutFirearmUnequipButton != null) _loadoutFirearmUnequipButton.clicked += HandleUnequipFirearm;
+            if (_loadoutMeleeDropSlot != null) _loadoutMeleeDropSlot.RegisterCallback<PointerDownEvent>(OnMeleeDropSlotPointerDown);
+            if (_loadoutFirearmDropSlot != null) _loadoutFirearmDropSlot.RegisterCallback<PointerDownEvent>(OnFirearmDropSlotPointerDown);
             if (_ammoMinusButton != null) _ammoMinusButton.clicked += HandleAmmoMinus;
             if (_ammoPlusButton != null) _ammoPlusButton.clicked += HandleAmmoPlus;
             if (_toggleSecureAntidoteButton != null) _toggleSecureAntidoteButton.clicked += HandleToggleSecureAntidote;
@@ -1567,8 +1571,10 @@ namespace ZSE.Game.Runtime
             if (_deployStartRaidButton != null) _deployStartRaidButton.clicked -= HandleStartRaid;
             if (_hubTreatButton != null) _hubTreatButton.clicked -= HandleHubTreat;
             if (_bunkerMedbayTreatButton != null) _bunkerMedbayTreatButton.clicked -= HandleHubTreat;
-            if (_toggleMeleeButton != null) _toggleMeleeButton.clicked -= HandleToggleMelee;
-            if (_toggleFirearmButton != null) _toggleFirearmButton.clicked -= HandleToggleFirearm;
+            if (_loadoutMeleeUnequipButton != null) _loadoutMeleeUnequipButton.clicked -= HandleUnequipMelee;
+            if (_loadoutFirearmUnequipButton != null) _loadoutFirearmUnequipButton.clicked -= HandleUnequipFirearm;
+            if (_loadoutMeleeDropSlot != null) _loadoutMeleeDropSlot.UnregisterCallback<PointerDownEvent>(OnMeleeDropSlotPointerDown);
+            if (_loadoutFirearmDropSlot != null) _loadoutFirearmDropSlot.UnregisterCallback<PointerDownEvent>(OnFirearmDropSlotPointerDown);
             if (_ammoMinusButton != null) _ammoMinusButton.clicked -= HandleAmmoMinus;
             if (_ammoPlusButton != null) _ammoPlusButton.clicked -= HandleAmmoPlus;
             if (_toggleSecureAntidoteButton != null) _toggleSecureAntidoteButton.clicked -= HandleToggleSecureAntidote;
@@ -2199,22 +2205,14 @@ namespace ZSE.Game.Runtime
             ToggleTimeOfDayRequested?.Invoke();
         }
 
-        private void HandleToggleMelee()
+        private void HandleUnequipMelee()
         {
-            EmitClickFeedback();
-            _takeMelee = !_takeMelee;
-            ClampLoadoutToStash();
-            Render();
-            LoadoutChanged?.Invoke(GetSelectedLoadout());
+            UnequipWeaponSlot(ActiveWeaponSlot.Melee);
         }
 
-        private void HandleToggleFirearm()
+        private void HandleUnequipFirearm()
         {
-            EmitClickFeedback();
-            _takeFirearm = !_takeFirearm;
-            ClampLoadoutToStash();
-            Render();
-            LoadoutChanged?.Invoke(GetSelectedLoadout());
+            UnequipWeaponSlot(ActiveWeaponSlot.Firearm);
         }
 
         private void HandleAmmoMinus()
