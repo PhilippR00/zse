@@ -1,6 +1,6 @@
 # ZSE — Live-Gameplay Buglog & Map-Realismus-Backlog
 
-Stand: 2026-12-17 · Projekt: **ZSE (Zombie Survival Extraction)** (`C:\Atlas\code\zse`)
+Stand: 2026-12-20 · Projekt: **ZSE (Zombie Survival Extraction)** (`C:\Atlas\code\zse`)
 Zweck: Zentrale, laufend gepflegte Sammlung aller Bugs aus Live-Gameplay-Playtests (inkl. Screenshot-Beweisen unter `Docs/Bugs/Screenshots/`), damit wir **parallel zum laufenden Milestone-Bau** passiv Fehler sammeln und sie anschließend in einem sauberen Fix-Pass systematisch beheben und per automatisierten Pipeline-Regeln dauerhaft verhindern können.
 
 ---
@@ -124,6 +124,12 @@ Diese Regeln sind nach Abschluss des laufenden Milestones **verbindlich** in `Do
 | **BUG-079** | P2 | Hub-UI & Kamera (`#12`) | Charakter-Tab 3-spaltig umbauen (volle Akte links, zentrierter Viktor mittig, schmaleres `FÄHIGKEITEN`-Panel rechts mit Einzel-Disziplin-Tabs) | `behoben` | `47538a3` | `HubBunkerRealismAuditTests` + `Pass8IssuesRegressionPlayModeTests` + Verifikations-Shot `#12` |
 | **BUG-080** | P2 | Hub-UI (`#13`) | Redundante Einsatz-Start-Buttons aus Footer & Ausrüstung entfernen; Co-op-Startbutton im Solo-Modus klar deaktivieren (`TRUPP-EINSATZ (LOBBY NÖTIG)`) | `behoben` | `47538a3` | `Pass8IssuesRegressionPlayModeTests` + Verifikations-Shot `#13` |
 | **BUG-081** | P3 | Hub 3D / Crew-Ecke (`#14`) | Crew-Wohn-/Küchen-Ecke in `Env_HubBunker.fbx` wohnlich aufwerten (4 Esstisch-Stühle, Teppich, Tisch-Details/Laterne, Küchen-Oberschrank + Pfannen/Becher, gefülltes Vorratsregal, Westwand-Pinnwand/Wandleuchte) | `behoben` | `47538a3` | `HubBunkerRealismAuditTests` (6/6) + Verifikations-Shot `#14` |
+| **Pass-10 (`GH-#35`)** | P2 | Einstellungen / UI & Grafik (`#35`) | Einstellungsmenü auf PC-Spiel-Niveau mit 5 Tabs (`ANZEIGE` bis 4K+/`3840×2160` + native Monitorauflösungen, Fenstermodus, VSync, FPS-Limit, FOV; `GRAFIK` URP-Presets/RenderScale/Schatten/MSAA/Texturen/Anisotrop/LOD; `AUDIO` 5 Kanäle + Hintergrund-Mute; `STEUERUNG` Maus/ADS/Invert-Y/Hold-Toggle + Keybinds; `GAMEPLAY` FPS/Crosshair/Headbob/HUD-Scale; Reset & Schema-v2-Migration) | `behoben` | `9d00ed8`, `e60a6a3` | `GameSettingsStateTests` + `Bug049OptionsModalPlayModeTests` (5/5 + Screenshot-Verify) |
+| **Pass-10 (`GH-#36`)** | P2 | Hub-Loadout / Inventar (`#36`) | Teilmengen-Transfer (`+1`/`+½`/`ALLE` Richtung Rucksack & Secure + Rücktransfer `← 1`/`← ½`) über `StackTransferRules` für alle Nicht-Waffen (`Qty >= 2`); Waffen ausgeschlossen; `MaxStack`-Clamp gegen stillen Item-Verlust bei Cell-Drop; Backpack-Zelle `27px` | `behoben` | `1f521f5`, `4c6c42f` | `InventoryStackSplitTests` + `Pass7StackSplitAndQuitButtonPlayModeTests` + `Pass9IssuesRegressionPlayModeTests` |
+| **Pass-10 (`GH-#37`)** | P2 | Co-op / Gameplay (`#37`) | Friendly Fire im Co-op standardmäßig in `coop_raid.json` aktiviert; Host-Authority für Schusswaffen (inkl. World-Occlusion & Blutung) und Nahkampf-Arc, kein Selbstschaden, regulärer Downed/Squad-Wipe-Pfad | `behoben` | `587f579` | `CoopDownedAndParticipantTests` + `CoopAuthorityPlayModeTests` |
+| **Pass-10 (`GH-#38`)** | P2 | Gameplay / Co-op Stamina (`#38`) | Sprint-Stamina-Verbrauch im Co-op repariert: geteilte `LegStaminaRules.Step`, Client-Vorhersage + Host-authoritativer Remote-Drain über replizierten `sprintRequested`-Intent (Keep-Alive & 0.35s-Timeout) + Stop/Sperre bei 0 | `behoben` | `587f579` | `SurvivalSystemTests` + `Pass9IssuesRegressionPlayModeTests` |
+| **Pass-10 (`GH-#39`)** | P2 | Co-op / Spectator-HUD (`#39`) | Spectator-Zielwechsel repariert: UI-Hit-Test verhindert Doppel-Switch bei freiem Cursor; klickbare Buttons (`< VORHERIGER` / `NÄCHSTER >`) & Zielzähler (`1 / 2`) in `RaidHud` + `Q`/`E` | `behoben` | `587f579` | `CoopSpectatorStateTests` + `Milestone45SpectatorAndSprint4GatePlayModeTests` |
+| **Pass-10 (`GH-#40`)** | P1 | Hub / Profilverwaltung (`#40`) | Profilwechsel nach Erstellung im Hauptmenü abgesichert: Session-Flush vor `CreateProfile`/`SelectProfile` (`CaptureActiveProfileFromSession`), gesamte inaktive Profilkarte + `LADEN`-Button klickbar, Fehlerfeedback & `min-height: 112px` | `behoben` | `1f521f5` | `ProfileSaveAndSectorTests` + `ProfileSaveStoreTests` |
 
 ---
 
