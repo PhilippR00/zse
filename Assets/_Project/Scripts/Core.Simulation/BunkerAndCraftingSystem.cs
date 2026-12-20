@@ -44,7 +44,7 @@ namespace ZSE.Core.Simulation
         public int requiredGarageLevel = 1;
         public int creditsCost = 600;
         public List<ItemStackData> requiredMaterials = new List<ItemStackData>();
-        public string displayName = "Geländewagen · Zivilschutz-Pritsche";
+        public string displayName = "Zivilschutz-Geländewagen (SUV)";
         public string effectSummaryDe = "Schaltet die äußeren Sperrzonen (Sektoren 04–06) dauerhaft frei.";
     }
 
@@ -486,7 +486,7 @@ namespace ZSE.Core.Simulation
                         new ItemStackData { itemId = "loot_vehicle_parts", quantity = 2 },
                         new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 }
                     },
-                    displayName = "Geländewagen · Zivilschutz-Pritsche",
+                    displayName = "Zivilschutz-Geländewagen (SUV)",
                     effectSummaryDe = "Hebt die Fahrzeug-Sperre für die äußeren Sektoren 04–06 dauerhaft auf."
                 },
                 recipes = new List<CraftingRecipeData>

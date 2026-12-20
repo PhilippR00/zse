@@ -111,11 +111,11 @@ namespace ZSE.Tests.PlayMode
             WeaponCatalogConfig weaponCatalog = WeaponCatalogConfig.Default();
             ItemsAndLoadoutsConfig itemsConfig = ItemsAndLoadoutsConfig.Default();
 
-            // 1. Controls card lists X / Feuermodus
-            VisualElement controlsCard = rootVisualElement.Q("controls-card");
-            Assert.That(controlsCard, Is.Not.Null);
+            // 1. Controls help panel [F1] lists X / Feuermodus
+            VisualElement controlsHelpPanel = rootVisualElement.Q("controls-help-panel");
+            Assert.That(controlsHelpPanel, Is.Not.Null);
             bool hasFireModeHint = false;
-            foreach (Label lbl in controlsCard.Query<Label>().ToList())
+            foreach (Label lbl in controlsHelpPanel.Query<Label>().ToList())
             {
                 if (!string.IsNullOrEmpty(lbl.text) &&
                     lbl.text.Contains("X") &&
@@ -125,7 +125,7 @@ namespace ZSE.Tests.PlayMode
                     break;
                 }
             }
-            Assert.That(hasFireModeHint, Is.True, "Steuerungshilfe muss 'X' und 'Feuermodus' enthalten.");
+            Assert.That(hasFireModeHint, Is.True, "Steuerungshilfe ([F1]) muss 'X' und 'Feuermodus' enthalten.");
 
             // 2. Melee active (cleave weapon: Baseballschläger) -> badge hidden, ammo text preserved, noise profile shows reach & cleave
             var pistolLoadout = new ActiveRaidLoadout("melee_baseball_bat", "gun_pistol_9mm", 2, itemsConfig, ammoItemId: "ammo_9mm");

@@ -4,6 +4,7 @@ using System.Globalization;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 using ZSE.Core.Simulation;
 
@@ -93,6 +94,12 @@ namespace ZSE.Game.Runtime
         private string _lastCreatedIssueUrl = string.Empty;
         private float _smoothedFps = 60f;
         private bool _triggerVisible = true;
+        private bool _isInRaidPlacement;
+        private bool _placementExplicitlySet;
+        private bool _isHoveringTriggerPill;
+        private bool _hasAppliedPlacement;
+        private bool _lastAppliedInRaidPlacement;
+        private bool _lastAppliedHoverState;
 
         public VisualElement Root { get; private set; }
         public bool IsModalOpen => _isModalOpen;
@@ -183,10 +190,13 @@ namespace ZSE.Game.Runtime
             {
                 _panelRenderer.RegisterUIReloadCallback(OnUIReloaded);
             }
+
+            SceneManager.sceneLoaded += HandleSceneLoaded;
         }
 
         private void OnDisable()
         {
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
             if (_panelRenderer != null)
             {
                 _panelRenderer.UnregisterUIReloadCallback(OnUIReloaded);
@@ -195,6 +205,7 @@ namespace ZSE.Game.Runtime
             UnbindControls();
             Root = null;
             _lastReloadVersion = -1;
+            _hasAppliedPlacement = false;
         }
 
         private void OnDestroy()
@@ -212,6 +223,18 @@ namespace ZSE.Game.Runtime
             {
                 float instant = 1f / Time.unscaledDeltaTime;
                 _smoothedFps = Mathf.Lerp(_smoothedFps, instant, 0.1f);
+            }
+
+            if (!_placementExplicitlySet)
+            {
+                bool appInRaid = ZseGameApp.Instance != null &&
+                                 ZseGameApp.Instance.Session != null &&
+                                 ZseGameApp.Instance.Session.Phase == GameLoopPhase.InRaid;
+                if (appInRaid != _isInRaidPlacement)
+                {
+                    _isInRaidPlacement = appInRaid;
+                    ApplyTriggerPlacement();
+                }
             }
 
             Keyboard kb = Keyboard.current;
@@ -252,6 +275,72 @@ namespace ZSE.Game.Runtime
         {
             _triggerVisible = visible;
             Render();
+        }
+
+        public void SetInRaidPlacement(bool inRaid)
+        {
+            _placementExplicitlySet = true;
+            _isInRaidPlacement = inRaid;
+            ApplyTriggerPlacement();
+        }
+
+        private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            _placementExplicitlySet = false;
+            _isHoveringTriggerPill = false;
+            _isInRaidPlacement = ZseGameApp.Instance != null &&
+                                 ZseGameApp.Instance.Session != null &&
+                                 ZseGameApp.Instance.Session.Phase == GameLoopPhase.InRaid;
+            ApplyTriggerPlacement(force: true);
+        }
+
+        private void HandleTriggerPointerEnter(PointerEnterEvent evt)
+        {
+            _isHoveringTriggerPill = true;
+            ApplyTriggerPlacement();
+        }
+
+        private void HandleTriggerPointerLeave(PointerLeaveEvent evt)
+        {
+            _isHoveringTriggerPill = false;
+            ApplyTriggerPlacement();
+        }
+
+        private void ApplyTriggerPlacement(bool force = false)
+        {
+            if (_triggerPill == null)
+            {
+                return;
+            }
+
+            if (!force &&
+                _hasAppliedPlacement &&
+                _lastAppliedInRaidPlacement == _isInRaidPlacement &&
+                _lastAppliedHoverState == _isHoveringTriggerPill)
+            {
+                return;
+            }
+
+            _hasAppliedPlacement = true;
+            _lastAppliedInRaidPlacement = _isInRaidPlacement;
+            _lastAppliedHoverState = _isHoveringTriggerPill;
+
+            if (_isInRaidPlacement)
+            {
+                _triggerPill.style.right = StyleKeyword.Auto;
+                _triggerPill.style.left = Length.Percent(50f);
+                _triggerPill.style.marginLeft = -46f;
+                _triggerPill.style.bottom = 10f;
+                _triggerPill.style.opacity = _isHoveringTriggerPill ? 1f : 0.65f;
+            }
+            else
+            {
+                _triggerPill.style.right = StyleKeyword.Null;
+                _triggerPill.style.left = StyleKeyword.Null;
+                _triggerPill.style.marginLeft = StyleKeyword.Null;
+                _triggerPill.style.bottom = StyleKeyword.Null;
+                _triggerPill.style.opacity = _isHoveringTriggerPill ? 1f : StyleKeyword.Null;
+            }
         }
 
         public void TriggerCaptureAndOpen()
@@ -722,7 +811,12 @@ namespace ZSE.Game.Runtime
 
         private void BindControls()
         {
-            if (_triggerPill != null) _triggerPill.clicked += HandleTriggerClicked;
+            if (_triggerPill != null)
+            {
+                _triggerPill.clicked += HandleTriggerClicked;
+                _triggerPill.RegisterCallback<PointerEnterEvent>(HandleTriggerPointerEnter);
+                _triggerPill.RegisterCallback<PointerLeaveEvent>(HandleTriggerPointerLeave);
+            }
             if (_setupToggleBtn != null) _setupToggleBtn.clicked += HandleSetupToggleClicked;
             if (_closeBtn != null) _closeBtn.clicked += HandleCloseClicked;
             if (_cfgSaveBtn != null) _cfgSaveBtn.clicked += HandleSaveConfigClicked;
@@ -753,7 +847,12 @@ namespace ZSE.Game.Runtime
 
         private void UnbindControls()
         {
-            if (_triggerPill != null) _triggerPill.clicked -= HandleTriggerClicked;
+            if (_triggerPill != null)
+            {
+                _triggerPill.clicked -= HandleTriggerClicked;
+                _triggerPill.UnregisterCallback<PointerEnterEvent>(HandleTriggerPointerEnter);
+                _triggerPill.UnregisterCallback<PointerLeaveEvent>(HandleTriggerPointerLeave);
+            }
             if (_setupToggleBtn != null) _setupToggleBtn.clicked -= HandleSetupToggleClicked;
             if (_closeBtn != null) _closeBtn.clicked -= HandleCloseClicked;
             if (_cfgSaveBtn != null) _cfgSaveBtn.clicked -= HandleSaveConfigClicked;
@@ -821,6 +920,7 @@ namespace ZSE.Game.Runtime
 
             bool showTrigger = AlphaBugReporterEnabled && _triggerVisible && !_isModalOpen && !_isCapturing;
             SetVisible(_triggerPill, showTrigger);
+            ApplyTriggerPlacement(force: true);
             SetVisible(_backdrop, _isModalOpen);
             if (_backdrop != null)
             {

@@ -32,6 +32,7 @@ namespace ZSE.Launcher.Core
         public int RangeRequestCount { get; }
         public int ReusedChunkCount { get; }
         public int DownloadedChunkCount { get; }
+        public bool BlockedByRunningProcess { get; }
         public bool CanLaunchGame => !string.IsNullOrWhiteSpace(GameExecutablePath) && File.Exists(GameExecutablePath);
 
         public UpdateOutcome(
@@ -44,7 +45,8 @@ namespace ZSE.Launcher.Core
             long downloadedBytes = 0,
             int rangeRequestCount = 0,
             int reusedChunkCount = 0,
-            int downloadedChunkCount = 0)
+            int downloadedChunkCount = 0,
+            bool blockedByRunningProcess = false)
         {
             Status = status;
             InstalledVersion = installedVersion;
@@ -56,6 +58,7 @@ namespace ZSE.Launcher.Core
             RangeRequestCount = rangeRequestCount;
             ReusedChunkCount = reusedChunkCount;
             DownloadedChunkCount = downloadedChunkCount;
+            BlockedByRunningProcess = blockedByRunningProcess;
         }
     }
 
@@ -71,6 +74,9 @@ namespace ZSE.Launcher.Core
         public const string BackupSubFolderName = "Game.bak";
         public const int DefaultMaxParallelRangeRequests = 4;
 
+        public const string GameRunningErrorMessage =
+            "ZSE läuft noch! Bitte beende ZSE (zse.exe) vollständig, bevor das Update installiert wird.";
+
         private readonly string _installRoot;
         private readonly IReleaseFeedClient _feedClient;
         private readonly InstalledStateStore _stateStore;
@@ -78,6 +84,7 @@ namespace ZSE.Launcher.Core
         private readonly Action<string, string>? _directoryMoveOverride;
         private readonly Action<string, string>? _fileMoveOverride;
         private readonly int _maxParallelRangeRequests;
+        private readonly IGameProcessChecker? _processChecker;
 
         public string InstallRoot => _installRoot;
         public string GameDirectory => Path.Combine(_installRoot, GameSubFolderName);
@@ -90,7 +97,8 @@ namespace ZSE.Launcher.Core
             string defaultExeRelativePath = LauncherConfig.DefaultGameExeRelativePath,
             Action<string, string>? directoryMoveOverride = null,
             Action<string, string>? fileMoveOverride = null,
-            int maxParallelRangeRequests = DefaultMaxParallelRangeRequests)
+            int maxParallelRangeRequests = DefaultMaxParallelRangeRequests,
+            IGameProcessChecker? processChecker = null)
         {
             if (string.IsNullOrWhiteSpace(installRoot))
             {
@@ -106,7 +114,10 @@ namespace ZSE.Launcher.Core
             _directoryMoveOverride = directoryMoveOverride;
             _fileMoveOverride = fileMoveOverride;
             _maxParallelRangeRequests = Math.Clamp(maxParallelRangeRequests, 1, 8);
+            _processChecker = processChecker;
         }
+
+        public InstalledGameState? LoadInstalledState() => _stateStore.Load();
 
         public string GetInstalledExecutablePath(InstalledGameState? state = null)
         {
@@ -126,6 +137,15 @@ namespace ZSE.Launcher.Core
 
         public async Task<UpdateOutcome> EnsureUpToDateAsync(
             ResolvedReleaseInfo? prefetchedRelease,
+            IProgress<UpdateProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            return await EnsureUpToDateAsync(prefetchedRelease, forceRepair: false, progress, cancellationToken).ConfigureAwait(false);
+        }
+
+        public async Task<UpdateOutcome> EnsureUpToDateAsync(
+            ResolvedReleaseInfo? prefetchedRelease,
+            bool forceRepair,
             IProgress<UpdateProgress>? progress = null,
             CancellationToken cancellationToken = default)
         {
@@ -193,9 +213,9 @@ namespace ZSE.Launcher.Core
             }
 
             SemanticVersion remoteSemVer = SemanticVersion.Parse(latest.Manifest.Version);
-            bool needsIntegrityRepair = false;
+            bool needsIntegrityRepair = forceRepair;
 
-            if (hasExistingInstall && hasInstalledVer && remoteSemVer <= installedSemVer)
+            if (!forceRepair && hasExistingInstall && hasInstalledVer && remoteSemVer <= installedSemVer)
             {
                 // For delta-managed installations, verify local files against installed_chunks.json
                 // so missing or corrupted files are repaired seamlessly.
@@ -563,6 +583,18 @@ namespace ZSE.Launcher.Core
                 }
 
                 // 5. Fast atomic in-place swap with full rollback (handles replaced, added, and deleted files)
+                if (hasExistingInstall && _processChecker != null && _processChecker.IsGameRunning(existingExePath))
+                {
+                    return new UpdateOutcome(
+                        UpdateOutcomeStatus.Failed,
+                        installedVersionLabel,
+                        latest.Manifest.Version,
+                        File.Exists(existingExePath) ? existingExePath : string.Empty,
+                        GameRunningErrorMessage,
+                        usedDeltaUpdate: true,
+                        blockedByRunningProcess: true);
+                }
+
                 progress?.Report(new UpdateProgress("Wende Update atomar an...", 94));
                 PerformIncrementalAtomicSwapWithRollback(stagedFilesDir, filesToBuild, filesToDelete);
 
@@ -1091,6 +1123,18 @@ namespace ZSE.Launcher.Core
                         latest.Manifest.Version,
                         hasExistingInstall ? existingExePath : string.Empty,
                         $"Update-Archiv enthält '{latest.Manifest.ExecutableRelativePath}' nicht. Update abgebrochen.");
+                }
+
+                if (hasExistingInstall && _processChecker != null && _processChecker.IsGameRunning(existingExePath))
+                {
+                    return new UpdateOutcome(
+                        UpdateOutcomeStatus.Failed,
+                        installedVersionLabel,
+                        latest.Manifest.Version,
+                        File.Exists(existingExePath) ? existingExePath : string.Empty,
+                        GameRunningErrorMessage,
+                        usedDeltaUpdate: false,
+                        blockedByRunningProcess: true);
                 }
 
                 progress?.Report(new UpdateProgress("Installiere Update atomar...", 94));

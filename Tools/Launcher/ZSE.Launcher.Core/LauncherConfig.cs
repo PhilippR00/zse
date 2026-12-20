@@ -40,6 +40,9 @@ namespace ZSE.Launcher.Core
         [JsonPropertyName("installDirectory")]
         public string InstallDirectory { get; set; } = string.Empty;
 
+        [JsonPropertyName("autoLaunch")]
+        public bool AutoLaunch { get; set; } = true;
+
         public string ResolveInstallDirectory()
         {
             if (!string.IsNullOrWhiteSpace(InstallDirectory))

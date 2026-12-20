@@ -1,0 +1,236 @@
+/* ============================================================================
+ZSE — SCENE LOADING OVERLAY
+Clean-Gritty Civil-Defense Command Console (strictly ZseDefaultTheme.tss tokens)
+============================================================================ */
+
+.hidden {
+    display: none;
+}
+
+.loading-root {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-color: var(--zse-shadow-deep);
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+}
+
+.loading-backdrop-art {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-size: cover;
+    background-repeat: no-repeat;
+    background-position: center;
+    opacity: 0.78;
+}
+
+.loading-scrim-full {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-color: var(--zse-overlay-60);
+}
+
+.loading-top-accent {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 3px;
+    background-color: var(--zse-amber);
+}
+
+/* Upper branding bar */
+.loading-header {
+    flex-direction: row;
+    align-items: center;
+    padding: var(--zse-space-4) var(--zse-space-8);
+    background-color: var(--zse-overlay-60);
+    border-bottom-width: 1px;
+    border-bottom-color: var(--zse-border-subtle);
+    flex-shrink: 0;
+}
+
+.loading-emblem {
+    width: 64px;
+    height: 64px;
+    margin-right: var(--zse-space-4);
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    flex-shrink: 0;
+}
+
+.loading-brand-copy {
+    flex-direction: column;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.loading-eyebrow {
+    color: var(--zse-amber);
+    font-size: var(--zse-font-sm);
+    -unity-font-style: bold;
+    letter-spacing: 2px;
+    margin: 0 0 var(--zse-space-1) 0;
+}
+
+.loading-brand-title {
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-lg);
+    -unity-font-style: bold;
+    letter-spacing: 2.5px;
+    margin: 0;
+    opacity: 0.88;
+}
+
+/* Bottom command dock */
+.loading-bottom-dock {
+    width: 100%;
+    padding: var(--zse-space-6) var(--zse-space-8) var(--zse-space-8);
+    background-color: var(--zse-overlay-88);
+    border-top-width: 1px;
+    border-top-color: var(--zse-border-default);
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.loading-meta-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: var(--zse-space-3);
+}
+
+.loading-sector-block {
+    flex-direction: column;
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+    margin-right: var(--zse-space-5);
+}
+
+.loading-pill-row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: var(--zse-space-2);
+}
+
+.loading-pill {
+    padding: 3px var(--zse-space-2);
+    margin-right: var(--zse-space-2);
+    border-width: 1px;
+    border-radius: var(--zse-radius-sm);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 1.2px;
+}
+
+.loading-pill-amber {
+    background-color: var(--zse-amber-wash);
+    border-color: var(--zse-border-amber-soft);
+    color: var(--zse-amber);
+}
+
+.loading-pill-neutral {
+    background-color: var(--zse-surface-card);
+    border-color: var(--zse-border-default);
+    color: var(--zse-text-secondary);
+}
+
+.loading-pill-moss {
+    background-color: var(--zse-moss-wash);
+    border-color: var(--zse-border-moss-soft);
+    color: var(--zse-moss-bright);
+}
+
+.loading-pill-night {
+    background-color: var(--zse-info-wash);
+    border-color: var(--zse-info-border);
+    color: var(--zse-info-text);
+}
+
+.loading-sector-name {
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-3xl);
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    margin: 0;
+}
+
+.loading-status-block {
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+}
+
+.loading-status-label {
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 1.5px;
+    margin: 0 0 var(--zse-space-1) 0;
+}
+
+.loading-progress-pct {
+    color: var(--zse-amber);
+    font-size: var(--zse-font-xl);
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    margin: 0;
+}
+
+/* Progress track & bar */
+.loading-bar-track {
+    width: 100%;
+    height: 4px;
+    background-color: var(--zse-surface-input);
+    border-radius: var(--zse-radius-pill);
+    overflow: hidden;
+    margin-bottom: var(--zse-space-3);
+}
+
+.loading-bar-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background-color: var(--zse-amber);
+    border-radius: var(--zse-radius-pill);
+}
+
+/* Tip line */
+.loading-tip-row {
+    flex-direction: row;
+    align-items: center;
+    padding-top: var(--zse-space-2);
+    border-top-width: 1px;
+    border-top-color: var(--zse-border-subtle);
+}
+
+.loading-tip-tag {
+    color: var(--zse-amber);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 1.2px;
+    margin-right: var(--zse-space-3);
+    flex-shrink: 0;
+}
+
+.loading-tip-label {
+    color: var(--zse-text-dim);
+    font-size: var(--zse-font-base);
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: normal;
+}

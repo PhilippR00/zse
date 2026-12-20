@@ -187,7 +187,7 @@ namespace ZSE.Game.Runtime
 
             _preferredTransportMode = CoopTransportMode.DirectIp;
             _activeBackend = _directIpBackend;
-            SetFeedback("Transport auf DIREKT-IP / LAN (UnityTransport) umgestellt.", isWarning: false);
+            SetFeedback("Transport auf DIREKTVERBINDUNG (IP / LAN) umgestellt.", isWarning: false);
             NotifyLobbyChanged();
             return new CoopActionResult(true, "TRANSPORT_DIRECT_IP_SELECTED", _lastFeedbackMessage);
         }
@@ -736,14 +736,17 @@ namespace ZSE.Game.Runtime
 
             if (loadScene && sector != null && !string.IsNullOrWhiteSpace(sector.SceneName))
             {
+                RaidTimeOfDayPreset tod = _app != null ? _app.SelectedTimeOfDay : _lobbyState.SelectedTimeOfDay;
                 NetworkManager nm = ActiveNetworkManager;
                 if (nm != null && nm.IsListening && nm.IsServer && nm.SceneManager != null)
                 {
-                    nm.SceneManager.LoadScene(sector.SceneName, LoadSceneMode.Single);
+                    SceneLoadingContext loadingCtx = SceneLoadingContext.CreateForSectorDeploy(sector, tod, isCoop: true);
+                    SceneLoadingOverlayController.BeginCoopSceneTransition(nm, sector.SceneName, loadingCtx);
                 }
                 else
                 {
-                    SceneManager.LoadScene(sector.SceneName, LoadSceneMode.Single);
+                    SceneLoadingContext loadingCtx = SceneLoadingContext.CreateForSectorDeploy(sector, tod, isCoop: false);
+                    SceneLoadingOverlayController.LoadSoloScene(sector.SceneName, loadingCtx);
                 }
             }
 

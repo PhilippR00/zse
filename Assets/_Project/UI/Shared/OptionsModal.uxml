@@ -17,6 +17,7 @@
             <ui:VisualElement class="raid-pause-actions">
                 <ui:Button name="raid-pause-resume-button" text="WEITERSPIELEN [ESC]" class="opt-primary-btn raid-pause-btn" />
                 <ui:Button name="raid-pause-options-button" text="OPTIONEN" class="opt-secondary-btn raid-pause-btn" />
+                <ui:Button name="raid-pause-bug-report-button" text="BUG MELDEN [F8]" class="opt-ghost-btn raid-pause-btn" style="height: 34px;" />
                 <ui:Button name="raid-pause-quit-button" text="SPIEL BEENDEN" class="opt-danger-btn raid-pause-btn raid-pause-btn-last" />
             </ui:VisualElement>
         </ui:VisualElement>
@@ -357,6 +358,14 @@
                                     <ui:Label text="ESC" class="options-key-badge" />
                                     <ui:Label text="Menü / Maus entsperren" class="options-key-action" />
                                 </ui:VisualElement>
+                                <ui:VisualElement class="options-keybind-item">
+                                    <ui:Label text="F1" class="options-key-badge" />
+                                    <ui:Label text="Steuerungshinweise" class="options-key-action" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="options-keybind-item">
+                                    <ui:Label text="F8" class="options-key-badge" />
+                                    <ui:Label text="Bug melden" class="options-key-action" />
+                                </ui:VisualElement>
                             </ui:VisualElement>
                         </ui:VisualElement>
                     </ui:VisualElement>
@@ -382,6 +391,22 @@
                                 <ui:Label text="Schaltet das zentrale Hüftfeuer-Fadenkreuz im Raid ein oder aus." class="options-setting-desc" />
                             </ui:VisualElement>
                             <ui:Toggle name="options-gameplay-crosshair-toggle" text="AN" value="true" class="options-toggle" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="STEUERUNGSHINWEISE [F1]" class="options-setting-label" />
+                                <ui:Label text="Zeigt die vollständige Tasten-Referenz im Einsatz-HUD an (sonst kompakt per [F1])." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:Toggle name="options-gameplay-controls-hint-toggle" text="AUS" value="false" class="options-toggle" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="KOMPASS-STREIFEN" class="options-setting-label" />
+                                <ui:Label text="Zeigt oben im Einsatz-HUD den Kompass mit Exfil-Richtungsmarken an." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:Toggle name="options-gameplay-compass-toggle" text="AN" value="true" class="options-toggle" />
                         </ui:VisualElement>
 
                         <ui:VisualElement class="options-slider-row">

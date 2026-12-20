@@ -1,0 +1,47 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="LoadingOverlay.uss" />
+    <ui:VisualElement name="loading-overlay-root" class="loading-root hidden" picking-mode="Position">
+
+        <!-- Fullscreen atmospheric key art backdrop + calm dark scrims -->
+        <ui:VisualElement name="loading-backdrop-art" class="loading-backdrop-art" picking-mode="Ignore" />
+        <ui:VisualElement class="loading-scrim-full" picking-mode="Ignore" />
+        <ui:VisualElement class="loading-top-accent" picking-mode="Ignore" />
+
+        <!-- Upper branding header -->
+        <ui:VisualElement class="loading-header" picking-mode="Ignore">
+            <ui:VisualElement name="loading-emblem" class="loading-emblem" picking-mode="Ignore" />
+            <ui:VisualElement class="loading-brand-copy" picking-mode="Ignore">
+                <ui:Label name="loading-eyebrow" text="ZIVILSCHUTZ-BUNKER 04 // EINSATZÜBERGANG" class="loading-eyebrow" />
+                <ui:Label text="ZOMBIE SURVIVAL EXTRACTION" class="loading-brand-title" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Bottom console dock: Sector context, tip, status & progress bar -->
+        <ui:VisualElement class="loading-bottom-dock" picking-mode="Ignore">
+            <ui:VisualElement class="loading-meta-row" picking-mode="Ignore">
+                <ui:VisualElement class="loading-sector-block" picking-mode="Ignore">
+                    <ui:VisualElement class="loading-pill-row" picking-mode="Ignore">
+                        <ui:Label name="loading-sector-code" text="SEKTOR 01" class="loading-pill loading-pill-amber" />
+                        <ui:Label name="loading-tod-pill" text="SPÄTHERBST-TAG" class="loading-pill loading-pill-neutral" />
+                    </ui:VisualElement>
+                    <ui:Label name="loading-sector-name" text="Lindenstraße" class="loading-sector-name" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="loading-status-block" picking-mode="Ignore">
+                    <ui:Label name="loading-status-label" text="SZENE WIRD GELADEN..." class="loading-status-label" />
+                    <ui:Label name="loading-progress-pct" text="0 %" class="loading-progress-pct" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement name="loading-bar-track" class="loading-bar-track" picking-mode="Ignore">
+                <ui:VisualElement name="loading-bar-fill" class="loading-bar-fill" picking-mode="Ignore" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="loading-tip-row" picking-mode="Ignore">
+                <ui:Label text="EINSATZ-HINWEIS" class="loading-tip-tag" />
+                <ui:Label name="loading-tip-label" text="Ruhige Rand-Extraktionen dauern etwas länger, lösen aber keinen Alarm aus." class="loading-tip-label" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>

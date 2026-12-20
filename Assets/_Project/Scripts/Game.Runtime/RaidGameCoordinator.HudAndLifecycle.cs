@@ -569,6 +569,8 @@ namespace ZSE.Game.Runtime
                 : "Alle Mitspieler fertig · Stash & Profil aktualisiert";
 
             _raidHud?.SetHudVisible(false);
+            AlphaBugReportController.Instance?.SetInRaidPlacement(false);
+            PushSectorAndSummaryContext(force: true);
             if (_hubOverlay != null && _session != null)
             {
                 _hubOverlay.SetSummaryTemporarilyHiddenForSpectator(false);
@@ -628,6 +630,8 @@ namespace ZSE.Game.Runtime
             _combatBridge?.SetFirstPersonViewmodelsVisible(false);
             _raidHud?.SetSpectatorStatus(false, false, false, string.Empty, 0, 100, PlayerLifeState.Alive, string.Empty, WeaponAttachmentFlags.None);
             _raidHud?.SetHudVisible(false);
+            AlphaBugReportController.Instance?.SetInRaidPlacement(false);
+            PushSectorAndSummaryContext(force: true);
             if (_hubOverlay != null && _session != null)
             {
                 _hubOverlay.SetSummaryTemporarilyHiddenForSpectator(false);
@@ -678,6 +682,7 @@ namespace ZSE.Game.Runtime
         private void SyncSceneState()
         {
             bool inRaid = _session != null && _session.Phase == GameLoopPhase.InRaid;
+            EnsureGameSettingsSubscription();
             if (_playerController != null)
             {
                 _playerController.enabled = inRaid;
@@ -688,6 +693,9 @@ namespace ZSE.Game.Runtime
                 _raidCameraRig.SetActive(inRaid);
             }
 
+            PushSectorAndSummaryContext(force: true);
+            AlphaBugReportController.Instance?.SetInRaidPlacement(inRaid);
+
             if (_hubOverlay != null && _session != null)
             {
                 _hubOverlay.ApplySessionState(_session);
@@ -697,6 +705,15 @@ namespace ZSE.Game.Runtime
             {
                 _raidHud.SetHudVisible(inRaid);
                 _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen);
+                if (ZseGameApp.Instance != null)
+                {
+                    SyncHudPreferencesFromSettings(ZseGameApp.Instance.GameSettings);
+                }
+                else if (!_hasPushedHudPrefs)
+                {
+                    SyncHudPreferencesFromSettings(ResolveCurrentGameSettings());
+                }
+
                 if (!inRaid)
                 {
                     _raidHud.SetAdsCrosshairBlend(0f);
@@ -750,6 +767,13 @@ namespace ZSE.Game.Runtime
             bool timerCritical = _extraction != null && _extraction.IsRaidTimerCritical;
 
             _raidHud.BeginBatchUpdate();
+            EnsureGameSettingsSubscription();
+            if (ZseGameApp.Instance != null)
+            {
+                SyncHudPreferencesFromSettings(ZseGameApp.Instance.GameSettings);
+            }
+            PushSectorAndSummaryContext(force: false);
+            PushCompassHeadingToHud();
             _raidHud.ApplyCombatState(
                 _combatBridge != null ? _combatBridge.CombatState : null,
                 antidotes,
@@ -863,6 +887,167 @@ namespace ZSE.Game.Runtime
         }
 
         private readonly List<CoopPlayerPoseNetData> _hudSquadPosesBuffer = new List<CoopPlayerPoseNetData>(4);
+        private ZseGameApp _subscribedSettingsApp;
+        private bool _hasPushedHudPrefs;
+        private bool _lastPushedControlsHint;
+        private bool _lastPushedCompassStrip;
+        private bool _hasPushedSectorContext;
+        private string _lastPushedSectorCode = string.Empty;
+        private string _lastPushedSectorName = string.Empty;
+        private bool _lastPushedIsNight;
+
+        private void EnsureGameSettingsSubscription()
+        {
+            ZseGameApp app = ZseGameApp.Instance;
+            if (ReferenceEquals(app, _subscribedSettingsApp))
+            {
+                return;
+            }
+
+            if (_subscribedSettingsApp != null)
+            {
+                _subscribedSettingsApp.SettingsChanged -= HandleCoordinatorGameSettingsChanged;
+            }
+
+            _subscribedSettingsApp = app;
+            if (_subscribedSettingsApp != null)
+            {
+                _subscribedSettingsApp.SettingsChanged += HandleCoordinatorGameSettingsChanged;
+            }
+        }
+
+        private void HandleCoordinatorGameSettingsChanged(GameSettingsState settings)
+        {
+            if (this == null)
+            {
+                if (_subscribedSettingsApp != null)
+                {
+                    _subscribedSettingsApp.SettingsChanged -= HandleCoordinatorGameSettingsChanged;
+                    _subscribedSettingsApp = null;
+                }
+
+                return;
+            }
+
+            SyncHudPreferencesFromSettings(settings);
+        }
+
+        private void SyncHudPreferencesFromSettings(GameSettingsState settings)
+        {
+            if (_raidHud == null || settings == null || settings.Gameplay == null)
+            {
+                return;
+            }
+
+            bool showControlsHint = settings.Gameplay.ShowControlsHint;
+            bool showCompassStrip = settings.Gameplay.ShowCompassStrip;
+            if (_hasPushedHudPrefs &&
+                _lastPushedControlsHint == showControlsHint &&
+                _lastPushedCompassStrip == showCompassStrip)
+            {
+                return;
+            }
+
+            _hasPushedHudPrefs = true;
+            _lastPushedControlsHint = showControlsHint;
+            _lastPushedCompassStrip = showCompassStrip;
+            _raidHud.SetHudPreferences(showControlsHint, showCompassStrip);
+        }
+
+        private void PushSectorAndSummaryContext(bool force)
+        {
+            SectorDefinition sector = _activeSector;
+            if (sector == null && ZseGameApp.Instance != null)
+            {
+                CoopSessionController coop = ZseGameApp.Instance.CoopSessionOrNull;
+                if (coop != null &&
+                    coop.LobbyState != null &&
+                    coop.LobbyState.IsClient &&
+                    !string.IsNullOrWhiteSpace(coop.LobbyState.SelectedSectorId) &&
+                    ZseGameApp.Instance.SectorCatalog != null)
+                {
+                    sector = ZseGameApp.Instance.SectorCatalog.FindById(coop.LobbyState.SelectedSectorId);
+                }
+
+                if (sector == null)
+                {
+                    sector = ZseGameApp.Instance.GetSelectedSector();
+                }
+            }
+
+            string sectorCode = sector != null && !string.IsNullOrWhiteSpace(sector.Code) ? sector.Code : string.Empty;
+            string sectorName = sector != null && !string.IsNullOrWhiteSpace(sector.DisplayName) ? sector.DisplayName : string.Empty;
+            bool isNight = _atmosphere != null && _atmosphere.IsNight;
+
+            if (!force &&
+                _hasPushedSectorContext &&
+                _lastPushedIsNight == isNight &&
+                string.Equals(_lastPushedSectorCode, sectorCode, StringComparison.Ordinal) &&
+                string.Equals(_lastPushedSectorName, sectorName, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _hasPushedSectorContext = true;
+            _lastPushedSectorCode = sectorCode;
+            _lastPushedSectorName = sectorName;
+            _lastPushedIsNight = isNight;
+
+            _raidHud?.SetSectorContext(sectorCode, sectorName, isNight);
+            _hubOverlay?.SetRaidContext(sectorCode, sectorName, isNight);
+        }
+
+        private void PushCompassHeadingToHud()
+        {
+            if (_raidHud == null || _playerController == null)
+            {
+                return;
+            }
+
+            float playerYaw = Mathf.Repeat(_playerController.CurrentYawDegrees, 360f);
+            float quietBearing = float.NaN;
+            float loudBearing = float.NaN;
+
+            if (_extractionZones != null && _extractionZones.Length > 0)
+            {
+                Vector3 playerPos = _playerController.transform.position;
+                float bestQuietSqr = float.MaxValue;
+                float bestLoudSqr = float.MaxValue;
+
+                for (int i = 0; i < _extractionZones.Length; i++)
+                {
+                    ExtractionZoneBehaviour zone = _extractionZones[i];
+                    if (zone == null)
+                    {
+                        continue;
+                    }
+
+                    Vector3 zonePos = zone.transform.position;
+                    float dx = zonePos.x - playerPos.x;
+                    float dz = zonePos.z - playerPos.z;
+                    float distSqr = (dx * dx) + (dz * dz);
+
+                    if (zone.ZoneType == ExtractionZoneType.LoudEarly)
+                    {
+                        if (distSqr < bestLoudSqr)
+                        {
+                            bestLoudSqr = distSqr;
+                            loudBearing = Mathf.Repeat(Mathf.Atan2(dx, dz) * Mathf.Rad2Deg, 360f);
+                        }
+                    }
+                    else
+                    {
+                        if (distSqr < bestQuietSqr)
+                        {
+                            bestQuietSqr = distSqr;
+                            quietBearing = Mathf.Repeat(Mathf.Atan2(dx, dz) * Mathf.Rad2Deg, 360f);
+                        }
+                    }
+                }
+            }
+
+            _raidHud.SetCompassHeading(playerYaw, quietBearing, loudBearing);
+        }
 
         private void ApplyCoopParticipantAndSquadToHud()
         {
@@ -945,6 +1130,21 @@ namespace ZSE.Game.Runtime
                 : 0;
 
             _raidHud.BeginBatchUpdate();
+            EnsureGameSettingsSubscription();
+            if (ZseGameApp.Instance != null)
+            {
+                SyncHudPreferencesFromSettings(ZseGameApp.Instance.GameSettings);
+            }
+            else if (!_hasPushedHudPrefs)
+            {
+                SyncHudPreferencesFromSettings(ResolveCurrentGameSettings());
+            }
+            PushSectorAndSummaryContext(force: false);
+            AlphaBugReportController.Instance?.SetInRaidPlacement(showHud);
+            if (showHud)
+            {
+                PushCompassHeadingToHud();
+            }
             _raidHud.SetHudVisible(showHud);
             _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen);
             _raidHud.SetAdsCrosshairBlend(showHud && !_spectatorState.IsSpectating && _combatBridge != null && _combatBridge.enabled ? _combatBridge.AdsBlend01 : 0f);

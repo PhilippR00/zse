@@ -237,6 +237,7 @@ namespace ZSE.Tests.Headless
             Assert.That(config.GetHubTreatmentCostCredits(2), Is.EqualTo(140));
             Assert.That(config.GetHubTreatmentCostCredits(3), Is.EqualTo(90));
             Assert.That(config.VehicleUnlock.RequiredGarageLevel, Is.EqualTo(1));
+            Assert.That(config.VehicleUnlock.DisplayName, Is.EqualTo("Zivilschutz-Geländewagen (SUV)"));
             Assert.That(config.Recipes.Count, Is.GreaterThanOrEqualTo(7));
 
             for (int r = 0; r < config.Recipes.Count; r++)
@@ -365,6 +366,11 @@ namespace ZSE.Tests.Headless
             Assert.That(catalog.FindById("sector_02_altstadt"), Is.Not.Null);
             Assert.That(catalog.FindById("sector_02_altstadt").IsPlayableInBuild, Is.True);
             Assert.That(catalog.FindById("sector_04_klinik").TravelMode, Is.EqualTo(SectorTravelMode.Vehicle));
+            var profileWithVehicle = new ProfileSaveRecord { VehicleUnlocked = true };
+            SectorDeployCheck lockedCheck = catalog.EvaluateDeployment("sector_04_klinik", profileWithVehicle, isInfectedInHub: false);
+            Assert.That(lockedCheck.CanDeploy, Is.False);
+            Assert.That(lockedCheck.ReasonMessageDe, Does.Not.Contain("Sprint"));
+            Assert.That(lockedCheck.ReasonMessageDe, Does.Contain("Abgeriegelt"));
         }
     }
 }

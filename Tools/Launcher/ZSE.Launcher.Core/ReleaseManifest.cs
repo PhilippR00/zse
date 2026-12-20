@@ -75,7 +75,7 @@ namespace ZSE.Launcher.Core
         public int SchemaVersion { get; set; } = SchemaVersionV1;
 
         [JsonPropertyName("version")]
-        public string Version { get; set; } = "0.1.0";
+        public string Version { get; set; } = LauncherVersionHelper.FallbackVersion;
 
         [JsonPropertyName("publishedAtUtc")]
         public string PublishedAtUtc { get; set; } = string.Empty;

@@ -18,10 +18,16 @@ namespace ZSE.Launcher.Core
         void DeleteEntry(string uninstallKeyName);
     }
 
+    public sealed class InstallOptions
+    {
+        public bool CreateDesktopShortcut { get; set; } = true;
+        public bool CreateStartMenuShortcut { get; set; } = true;
+    }
+
     public sealed class UninstallRegistration
     {
         public string DisplayName { get; set; } = "ZSE — Zombie Survival Extraction";
-        public string DisplayVersion { get; set; } = "0.1.0";
+        public string DisplayVersion { get; set; } = LauncherVersionHelper.FallbackVersion;
         public string Publisher { get; set; } = "Philipp (ZSE)";
         public string InstallLocation { get; set; } = string.Empty;
         public string DisplayIcon { get; set; } = string.Empty;
@@ -133,12 +139,14 @@ namespace ZSE.Launcher.Core
         private readonly IUninstallRegistryWriter _registry;
         private readonly string _desktopFolder;
         private readonly string _startMenuProgramsFolder;
+        private readonly IGameProcessChecker? _processChecker;
 
         public WindowsInstallerService(
             IShortcutCreator shortcuts,
             IUninstallRegistryWriter registry,
             string? desktopFolderOverride = null,
-            string? startMenuProgramsFolderOverride = null)
+            string? startMenuProgramsFolderOverride = null,
+            IGameProcessChecker? processChecker = null)
         {
             _shortcuts = shortcuts ?? throw new ArgumentNullException(nameof(shortcuts));
             _registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -148,6 +156,7 @@ namespace ZSE.Launcher.Core
             _startMenuProgramsFolder = string.IsNullOrWhiteSpace(startMenuProgramsFolderOverride)
                 ? Environment.GetFolderPath(Environment.SpecialFolder.Programs)
                 : startMenuProgramsFolderOverride;
+            _processChecker = processChecker;
         }
 
         public string DesktopShortcutPath => Path.Combine(_desktopFolder, "ZSE.lnk");
@@ -162,6 +171,24 @@ namespace ZSE.Launcher.Core
             LauncherConfig config,
             string displayVersion)
         {
+            return InstallLauncherFilesAndShortcuts(
+                installRoot,
+                sourceLauncherExePath,
+                sourceIconPath,
+                config,
+                displayVersion,
+                options: null);
+        }
+
+        public string InstallLauncherFilesAndShortcuts(
+            string installRoot,
+            string sourceLauncherExePath,
+            string? sourceIconPath,
+            LauncherConfig config,
+            string displayVersion,
+            InstallOptions? options)
+        {
+            InstallOptions effectiveOptions = options ?? new InstallOptions();
             string fullInstallRoot = Path.GetFullPath(installRoot);
             Directory.CreateDirectory(fullInstallRoot);
 
@@ -190,34 +217,40 @@ namespace ZSE.Launcher.Core
             string configPath = Path.Combine(fullInstallRoot, LauncherConfig.DefaultConfigFileName);
             config.Save(configPath);
 
-            _shortcuts.CreateShortcut(
-                DesktopShortcutPath,
-                installedLauncherPath,
-                string.Empty,
-                fullInstallRoot,
-                "ZSE — Zombie Survival Extraction (Auto-Updater & Launcher)",
-                iconRef);
+            if (effectiveOptions.CreateDesktopShortcut)
+            {
+                _shortcuts.CreateShortcut(
+                    DesktopShortcutPath,
+                    installedLauncherPath,
+                    string.Empty,
+                    fullInstallRoot,
+                    "ZSE — Zombie Survival Extraction (Auto-Updater & Launcher)",
+                    iconRef);
+            }
 
-            _shortcuts.CreateShortcut(
-                StartMenuShortcutPath,
-                installedLauncherPath,
-                string.Empty,
-                fullInstallRoot,
-                "ZSE — Zombie Survival Extraction",
-                iconRef);
+            if (effectiveOptions.CreateStartMenuShortcut)
+            {
+                _shortcuts.CreateShortcut(
+                    StartMenuShortcutPath,
+                    installedLauncherPath,
+                    string.Empty,
+                    fullInstallRoot,
+                    "ZSE — Zombie Survival Extraction",
+                    iconRef);
 
-            _shortcuts.CreateShortcut(
-                StartMenuUninstallShortcutPath,
-                installedLauncherPath,
-                "--uninstall",
-                fullInstallRoot,
-                "ZSE deinstallieren (Spielstände bleiben erhalten)",
-                iconRef);
+                _shortcuts.CreateShortcut(
+                    StartMenuUninstallShortcutPath,
+                    installedLauncherPath,
+                    "--uninstall",
+                    fullInstallRoot,
+                    "ZSE deinstallieren (Spielstände bleiben erhalten)",
+                    iconRef);
+            }
 
             _registry.WriteEntry(UninstallRegistryKeyName, new UninstallRegistration
             {
                 DisplayName = "ZSE — Zombie Survival Extraction",
-                DisplayVersion = string.IsNullOrWhiteSpace(displayVersion) ? "0.1.0" : displayVersion,
+                DisplayVersion = LauncherVersionHelper.NormalizeOrFallback(displayVersion),
                 Publisher = "Philipp (ZSE)",
                 InstallLocation = fullInstallRoot,
                 DisplayIcon = iconRef,
@@ -225,6 +258,22 @@ namespace ZSE.Launcher.Core
             });
 
             return installedLauncherPath;
+        }
+
+        public bool TryUninstall(string installRoot, out string error)
+        {
+            error = string.Empty;
+            string fullInstallRoot = Path.GetFullPath(installRoot);
+            string gameExePath = Path.Combine(fullInstallRoot, AtomicGameUpdater.GameSubFolderName, LauncherConfig.DefaultGameExeRelativePath);
+
+            if (_processChecker != null && _processChecker.IsGameRunning(gameExePath))
+            {
+                error = "ZSE läuft noch! Bitte beende ZSE (zse.exe) vollständig, bevor du das Spiel deinstallierst.";
+                return false;
+            }
+
+            Uninstall(fullInstallRoot);
+            return true;
         }
 
         public void Uninstall(string installRoot)
@@ -256,8 +305,104 @@ namespace ZSE.Launcher.Core
             TryDeleteFile(Path.Combine(fullInstallRoot, InstalledStateStore.ChunkCacheFileName));
             TryDeleteFile(Path.Combine(fullInstallRoot, LauncherConfig.DefaultConfigFileName));
             TryDeleteFile(Path.Combine(fullInstallRoot, InstalledIconFileName));
+            TryDeleteFile(Path.Combine(fullInstallRoot, LauncherLogger.LogFileName));
+            TryDeleteFile(Path.Combine(fullInstallRoot, LauncherLogger.LogFileName + ".1"));
             TryDeleteFile(Path.Combine(fullInstallRoot, InstalledLauncherExeName + LauncherSelfUpdater.OldBinarySuffix));
             TryDeleteFile(Path.Combine(fullInstallRoot, InstalledLauncherExeName + LauncherSelfUpdater.NewBinarySuffix));
+        }
+
+        public static string ResolveSavegamesDirectory(string? userProfileOverride = null)
+        {
+            string userProfile = string.IsNullOrWhiteSpace(userProfileOverride)
+                ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+                : userProfileOverride;
+            string localLow = Path.Combine(userProfile, "AppData", "LocalLow");
+            string defaultDir = Path.Combine(localLow, "DefaultCompany", "zse");
+
+            if (Directory.Exists(defaultDir))
+            {
+                return defaultDir;
+            }
+
+            try
+            {
+                if (Directory.Exists(localLow))
+                {
+                    foreach (string companyDir in Directory.EnumerateDirectories(localLow))
+                    {
+                        string candidate = Path.Combine(companyDir, "zse");
+                        if (Directory.Exists(Path.Combine(candidate, "ZSE_Profiles")) ||
+                            Directory.Exists(Path.Combine(candidate, "ZSE_Settings")))
+                        {
+                            return candidate;
+                        }
+                    }
+
+                    return defaultDir;
+                }
+            }
+            catch
+            {
+            }
+
+            return defaultDir;
+        }
+
+        public static string? BuildSelfDeleteCommandLine(string exePath, string installRoot)
+        {
+            if (string.IsNullOrWhiteSpace(exePath) || string.IsNullOrWhiteSpace(installRoot))
+            {
+                return null;
+            }
+
+            string fullExe;
+            string fullRoot;
+            try
+            {
+                fullExe = Path.GetFullPath(exePath);
+                fullRoot = Path.GetFullPath(installRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            }
+            catch
+            {
+                return null;
+            }
+
+            string rootPrefix = fullRoot + Path.DirectorySeparatorChar;
+            if (!fullExe.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                // Safety guard: never schedule deletion for binaries outside the install root.
+                return null;
+            }
+
+            // ping gives the exiting process ~2 seconds to release its file lock; rmdir (without /s) only removes an empty folder.
+            return $"/c ping 127.0.0.1 -n 3 > nul & del /f /q \"{fullExe}\" & rmdir \"{fullRoot}\" 2>nul";
+        }
+
+        public static bool ScheduleSelfDelete(string exePath, string installRoot)
+        {
+            string? args = BuildSelfDeleteCommandLine(exePath, installRoot);
+            if (string.IsNullOrEmpty(args))
+            {
+                return false;
+            }
+
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "cmd.exe",
+                    Arguments = args,
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                    WindowStyle = ProcessWindowStyle.Hidden
+                };
+                Process.Start(psi);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private static void TryDeleteDir(string path)

@@ -599,7 +599,7 @@ namespace ZSE.Core.Simulation
     }
 
     /// <summary>
-    /// Persistent gameplay &amp; HUD preferences (FPS counter, crosshair toggle, camera/headbob intensity, HUD scale).
+    /// Persistent gameplay &amp; HUD preferences (FPS counter, crosshair toggle, compact controls hint, compass strip, camera/headbob intensity, HUD scale).
     /// Pure deterministic C# with zero UnityEngine dependencies.
     /// </summary>
     public sealed class GameplaySettingsState
@@ -611,6 +611,8 @@ namespace ZSE.Core.Simulation
 
         public bool ShowFpsCounter { get; set; }
         public bool ShowCrosshair { get; set; } = true;
+        public bool ShowControlsHint { get; set; } = false;
+        public bool ShowCompassStrip { get; set; } = true;
         public float CameraBobIntensity { get; set; } = DefaultCameraBobIntensity;
         public float HudScale { get; set; } = HudScaleStandard;
 
@@ -620,6 +622,8 @@ namespace ZSE.Core.Simulation
             {
                 ShowFpsCounter = false,
                 ShowCrosshair = true,
+                ShowControlsHint = false,
+                ShowCompassStrip = true,
                 CameraBobIntensity = DefaultCameraBobIntensity,
                 HudScale = HudScaleStandard
             };
@@ -637,6 +641,8 @@ namespace ZSE.Core.Simulation
             {
                 ShowFpsCounter = ShowFpsCounter,
                 ShowCrosshair = ShowCrosshair,
+                ShowControlsHint = ShowControlsHint,
+                ShowCompassStrip = ShowCompassStrip,
                 CameraBobIntensity = CameraBobIntensity,
                 HudScale = HudScale
             };
@@ -653,6 +659,8 @@ namespace ZSE.Core.Simulation
 
             return ShowFpsCounter == other.ShowFpsCounter
                    && ShowCrosshair == other.ShowCrosshair
+                   && ShowControlsHint == other.ShowControlsHint
+                   && ShowCompassStrip == other.ShowCompassStrip
                    && Math.Abs(CameraBobIntensity - other.CameraBobIntensity) < 0.005f
                    && Math.Abs(HudScale - other.HudScale) < 0.005f;
         }

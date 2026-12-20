@@ -16,7 +16,7 @@
                 <!-- HEADER -->
                 <ui:VisualElement class="bug-header">
                     <ui:VisualElement class="bug-header-copy">
-                        <ui:Label text="ZSE ALPHA // GITHUB ISSUE-MELDER" class="bug-eyebrow" />
+                        <ui:Label text="ZSE ALPHA // BUG-MELDER" class="bug-eyebrow" />
                         <ui:Label text="BUG MELDEN" class="bug-title" />
                     </ui:VisualElement>
 
@@ -108,7 +108,7 @@
 
                         <ui:VisualElement class="bug-snapshot-box">
                             <ui:VisualElement class="bug-snapshot-header">
-                                <ui:Label text="GAME-SNAPSHOT &amp; LOGS" class="bug-micro-label" />
+                                <ui:Label text="DIAGNOSE &amp; LOGS" class="bug-micro-label" />
                                 <ui:Label name="bug-ticket-id-label" text="zse-..." class="bug-ticket-id" />
                             </ui:VisualElement>
                             <ui:Label name="bug-snapshot-summary" text="Wird beim Öffnen automatisch erfasst..." class="bug-snapshot-summary" />
@@ -117,8 +117,8 @@
                         <ui:VisualElement class="bug-attachments-box">
                             <ui:Label text="ANHÄNGE IM ISSUE" class="bug-micro-label" />
                             <ui:Toggle name="bug-toggle-screenshot" label="Vollbild-Screenshot (.jpg)" value="true" class="bug-toggle" />
-                            <ui:Toggle name="bug-toggle-snapshot" label="Game-Snapshot (.json + Tabelle)" value="true" class="bug-toggle" />
-                            <ui:Toggle name="bug-toggle-logs" label="Unity-Logs (Ringpuffer)" value="true" class="bug-toggle bug-toggle-last" />
+                            <ui:Toggle name="bug-toggle-snapshot" label="Spielzustand-Snapshot (.json)" value="true" class="bug-toggle" />
+                            <ui:Toggle name="bug-toggle-logs" label="Ereignis-Logs (Ringpuffer)" value="true" class="bug-toggle bug-toggle-last" />
                         </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
@@ -126,7 +126,7 @@
                 <!-- FOOTER -->
                 <ui:VisualElement class="bug-footer">
                     <ui:VisualElement class="bug-footer-status-wrap">
-                        <ui:Label name="bug-status-label" text="Bereit · Screenshot &amp; Game-Snapshot werden direkt mitgesendet." class="bug-footer-status" />
+                        <ui:Label name="bug-status-label" text="Bereit · Screenshot &amp; Spielzustand werden mitgesendet." class="bug-footer-status" />
                         <ui:Button name="bug-open-issue-btn" text="ISSUE ÖFFNEN" class="bug-ghost-btn bug-open-issue-btn hidden" />
                     </ui:VisualElement>
 

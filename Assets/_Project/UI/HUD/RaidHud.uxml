@@ -2,18 +2,34 @@
     <ui:Style src="RaidHud.uss" />
     <ui:VisualElement name="raid-hud-root" class="raid-hud-root hidden" picking-mode="Ignore">
 
-        <!-- Issue #32: Fullscreen Low-HP & Damage Blood Splatter Vignette (Nano Banana RGBA texture, clear center sightline) -->
+        <!-- Fullscreen Low-HP & Damage Blood Splatter Vignette -->
         <ui:VisualElement name="low-hp-blood-overlay" class="low-hp-blood-overlay hidden" picking-mode="Ignore" />
 
-        <!-- TOP BAR: Raid timer, Infection alert, Extraction progress, Active Use, Controls -->
-        <ui:Label name="hud-fps-counter" text="0 FPS" class="hud-fps-counter hidden" picking-mode="Ignore" />
+        <!-- TOP BAR: Sector+Timer (Left), Compass+Alerts (Center), Status-Cluster+Optional Help (Right) -->
         <ui:VisualElement class="top-row" picking-mode="Ignore">
-            <ui:VisualElement name="raid-timer-card" class="hud-card compact-card" picking-mode="Ignore">
-                <ui:Label text="RAID-ZEIT" class="hud-caption" />
-                <ui:Label name="raid-timer-value" text="00:00" class="hud-timer-value" />
+            <ui:VisualElement class="top-left-group" picking-mode="Ignore">
+                <ui:VisualElement name="raid-timer-card" class="hud-card compact-card" picking-mode="Ignore">
+                    <ui:Label name="raid-sector-label" text="" class="hud-sector-label hidden" />
+                    <ui:VisualElement class="timer-header-row" picking-mode="Ignore">
+                        <ui:Label text="RAID-ZEIT" class="hud-caption" />
+                        <ui:Label name="raid-timer-value" text="00:00" class="hud-timer-value" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:Label name="hud-fps-counter" text="0 FPS" class="hud-fps-counter hidden" picking-mode="Ignore" />
             </ui:VisualElement>
 
             <ui:VisualElement name="top-center-stack" class="top-center-stack" picking-mode="Ignore">
+                <!-- COMPACT COMPASS STRIP (toggled by ShowCompassStrip) -->
+                <ui:VisualElement name="compass-strip-card" class="compass-strip-card" picking-mode="Ignore">
+                    <ui:VisualElement name="compass-viewport" class="compass-viewport" picking-mode="Ignore">
+                        <ui:VisualElement name="compass-tape" class="compass-tape" picking-mode="Ignore" />
+                        <ui:Label name="compass-exfil-quiet" text="▲ EX-R" class="compass-exfil-marker compass-exfil-quiet hidden" picking-mode="Ignore" />
+                        <ui:Label name="compass-exfil-loud" text="▲ EX-L" class="compass-exfil-marker compass-exfil-loud hidden" picking-mode="Ignore" />
+                        <ui:VisualElement name="compass-center-pip" class="compass-center-pip" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label name="compass-heading-value" text="000°" class="compass-heading-value" picking-mode="Ignore" />
+                </ui:VisualElement>
+
                 <ui:VisualElement name="infection-alert-card" class="infection-card hidden">
                     <ui:Label name="infection-alert-title" text="INFIZIERT · ZOMBIFIZIERUNG IN" class="infection-alert-title" />
                     <ui:Label name="infection-countdown-value" text="02:00" class="infection-countdown" />
@@ -71,7 +87,7 @@
                         <ui:VisualElement name="spectator-hp-bar-fill" class="bar-fill bar-fill-hp" />
                     </ui:VisualElement>
                     <ui:VisualElement class="spectator-weapon-row" picking-mode="Ignore">
-                        <ui:Label name="spectator-weapon-value" text="9mm Pistole" class="spectator-weapon-name" />
+                        <ui:Label name="spectator-weapon-value" text="—" class="spectator-weapon-name" />
                         <ui:VisualElement class="spectator-mods-row" picking-mode="Ignore">
                             <ui:Label name="spectator-mod-sd-badge" text="[SD]" class="weapon-mod-badge weapon-mod-badge-stealth hidden" />
                             <ui:Label name="spectator-mod-opt-badge" text="[OPT]" class="weapon-mod-badge hidden" />
@@ -80,7 +96,6 @@
                         </ui:VisualElement>
                     </ui:VisualElement>
                     <ui:Label name="spectator-cycle-hint" text="[Q] / [E] · LINKS-/RECHTSKLICK: ZIEL WECHSELN" class="spectator-cycle-hint" />
-                    <!-- Issue #39: Clickable target switching directly in the Spectator card -->
                     <ui:VisualElement name="spectator-cycle-row" class="spectator-cycle-row hidden">
                         <ui:Button name="spectator-prev-button" text="&lt; VORHERIGER" class="spectator-cycle-btn" />
                         <ui:Label name="spectator-target-index" text="1 / 1" class="spectator-target-index" picking-mode="Ignore" />
@@ -98,14 +113,49 @@
                 </ui:VisualElement>
             </ui:VisualElement>
 
-            <ui:VisualElement name="controls-card" class="hud-card controls-card" picking-mode="Ignore">
-                <ui:Label text="STEUERUNG" class="hud-caption" />
-                <ui:Label text="WASD Laufen · SHIFT Sprint · Maus Zielen" class="control-line" />
-                <ui:Label text="1 Nahkampf · 2 Waffe · R Laden · X Feuermodus · LMB Angriff" class="control-line" />
-                <ui:Label text="TAB / I Inventar · E Looten · B Verband · V Medkit" class="control-line" />
-                <ui:Label text="H Gegenmittel · F Lampe · N Tag/Nacht · ESC Maus" class="control-line" />
-                <ui:Label name="antidote-status-value" text="Gegenmittel: 1 (Secure)" class="control-line control-accent" />
-                <ui:Label name="flashlight-status-value" text="TAG · [F] Lampe AUS (100%)" class="control-line control-lamp" />
+            <!-- TOP RIGHT: Compact Iconic Status-Cluster + Collapsible Controls Reference [F1] -->
+            <ui:VisualElement class="top-right-stack" picking-mode="Ignore">
+                <ui:VisualElement name="status-cluster-card" class="hud-card status-cluster-card" picking-mode="Ignore">
+                    <ui:VisualElement class="status-cluster-row" picking-mode="Ignore">
+                        <ui:Label name="time-of-day-pill" text="TAG" class="status-tod-pill status-tod-day" />
+                        <ui:VisualElement name="flashlight-pill" class="flashlight-pill" picking-mode="Ignore">
+                            <ui:VisualElement name="flashlight-dot" class="flashlight-dot" picking-mode="Ignore" />
+                            <ui:Label name="flashlight-status-value" text="[F] AUS" class="flashlight-pill-text" />
+                            <ui:VisualElement class="battery-track" picking-mode="Ignore">
+                                <ui:VisualElement name="flashlight-battery-bar-fill" class="battery-fill" />
+                            </ui:VisualElement>
+                            <ui:Label name="flashlight-battery-value" text="100%" class="flashlight-battery-pct" />
+                        </ui:VisualElement>
+                        <ui:Button name="controls-help-chip" text="[F1] HILFE" class="help-toggle-chip" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="quickslots-row" picking-mode="Ignore">
+                        <ui:VisualElement name="quickslot-bandage-card" class="quickslot-chip" picking-mode="Ignore">
+                            <ui:Label text="B" class="quickslot-key" />
+                            <ui:VisualElement name="quickslot-bandage-icon" class="quickslot-icon" picking-mode="Ignore" />
+                            <ui:Label name="quickslot-bandage-count" text="0" class="quickslot-count" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="quickslot-medkit-card" class="quickslot-chip" picking-mode="Ignore">
+                            <ui:Label text="V" class="quickslot-key" />
+                            <ui:VisualElement name="quickslot-medkit-icon" class="quickslot-icon" picking-mode="Ignore" />
+                            <ui:Label name="quickslot-medkit-count" text="0" class="quickslot-count" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="quickslot-antidote-card" class="quickslot-chip quickslot-chip-last" picking-mode="Ignore">
+                            <ui:Label text="H" class="quickslot-key" />
+                            <ui:VisualElement name="quickslot-antidote-icon" class="quickslot-icon" picking-mode="Ignore" />
+                            <ui:Label name="quickslot-antidote-count" text="0" class="quickslot-count" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement name="controls-help-panel" class="hud-card controls-help-panel hidden" picking-mode="Ignore">
+                    <ui:Label text="STEUERUNG · [F1] AUSBLENDEN" class="hud-caption controls-help-title" />
+                    <ui:Label text="WASD Laufen · SHIFT Sprint · C Ducken" class="control-line" />
+                    <ui:Label text="1 Nahkampf · 2 Waffe · R Laden · X Feuermodus · LMB" class="control-line" />
+                    <ui:Label text="TAB / I Inventar · E Looten · F Lampe" class="control-line" />
+                    <ui:Label text="B Verband · V Medkit · H Gegenmittel" class="control-line" />
+                    <ui:Label text="N Tag/Nacht · ESC Menü / Maus · F8 Bug" class="control-line" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 
@@ -131,14 +181,22 @@
         <!-- BOTTOM BAR: Vitals & Survival (Left) + Weapon & Ammo (Right) -->
         <ui:VisualElement class="bottom-row" picking-mode="Ignore">
             <ui:VisualElement name="vitals-card" class="hud-card vitals-card" picking-mode="Ignore">
-                <ui:VisualElement name="bleeding-alert-badge" class="bleeding-badge hidden" picking-mode="Ignore">
-                    <ui:VisualElement class="bleeding-drop-dot" picking-mode="Ignore" />
-                    <ui:Label name="bleeding-alert-text" text="BLUTUNG · [B] VERBAND" class="bleeding-badge-text" />
+                <ui:VisualElement name="vitals-alerts-row" class="vitals-alerts-row hidden" picking-mode="Ignore">
+                    <ui:VisualElement name="bleeding-alert-badge" class="alert-badge alert-badge-bleed hidden" picking-mode="Ignore">
+                        <ui:VisualElement class="bleeding-drop-dot" picking-mode="Ignore" />
+                        <ui:Label name="bleeding-alert-text" text="BLUTUNG · [B] VERBAND" class="alert-badge-text" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="infection-vital-badge" class="alert-badge alert-badge-infect hidden" picking-mode="Ignore">
+                        <ui:Label name="infection-vital-text" text="INFIZIERT · [H]" class="alert-badge-text" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="overweight-alert-badge" class="alert-badge alert-badge-weight hidden" picking-mode="Ignore">
+                        <ui:Label name="overweight-alert-text" text="SCHWER" class="alert-badge-text-amber" />
+                    </ui:VisualElement>
                 </ui:VisualElement>
 
                 <ui:VisualElement class="bar-group">
                     <ui:VisualElement class="bar-label-row">
-                        <ui:Label text="GESUNDHEIT" class="hud-caption" />
+                        <ui:Label text="GESUNDHEIT" class="hud-caption-tight" />
                         <ui:Label name="hp-value" text="100 / 100" class="hud-stat-value" />
                     </ui:VisualElement>
                     <ui:VisualElement name="hp-bar-track" class="bar-track">
@@ -149,10 +207,10 @@
 
                 <ui:VisualElement class="bar-group">
                     <ui:VisualElement class="bar-label-row">
-                        <ui:Label text="LAUF-STAMINA" class="hud-caption" />
+                        <ui:Label text="LAUF-STAMINA" class="hud-caption-tight" />
                         <ui:Label name="move-stamina-value" text="100%" class="hud-stat-value" />
                     </ui:VisualElement>
-                    <ui:VisualElement name="move-stamina-bar-track" class="bar-track">
+                    <ui:VisualElement name="move-stamina-bar-track" class="bar-track bar-track-slim">
                         <ui:VisualElement name="move-stamina-bar-fill" class="bar-fill bar-fill-stamina" />
                         <ui:VisualElement name="move-stamina-bar-cap-lock" class="bar-cap-lock hidden" />
                     </ui:VisualElement>
@@ -160,10 +218,10 @@
 
                 <ui:VisualElement class="bar-group">
                     <ui:VisualElement class="bar-label-row">
-                        <ui:Label text="KAMPF-STAMINA" class="hud-caption" />
+                        <ui:Label text="KAMPF-STAMINA" class="hud-caption-tight" />
                         <ui:Label name="combat-stamina-value" text="100%" class="hud-stat-value" />
                     </ui:VisualElement>
-                    <ui:VisualElement name="combat-stamina-bar-track" class="bar-track">
+                    <ui:VisualElement name="combat-stamina-bar-track" class="bar-track bar-track-slim">
                         <ui:VisualElement name="combat-stamina-bar-fill" class="bar-fill bar-fill-combat-stamina" />
                         <ui:VisualElement name="combat-stamina-bar-cap-lock" class="bar-cap-lock hidden" />
                     </ui:VisualElement>
@@ -194,10 +252,10 @@
 
                 <ui:VisualElement class="bar-group bar-group-last">
                     <ui:VisualElement class="bar-label-row">
-                        <ui:Label text="LÄRMPEGEL" class="hud-caption" />
-                        <ui:Label name="noise-value" text="STILL (0m)" class="hud-stat-value" />
+                        <ui:Label text="LÄRMPEGEL" class="hud-caption-tight" />
+                        <ui:Label name="noise-value" text="LEISE (0m)" class="hud-stat-value" />
                     </ui:VisualElement>
-                    <ui:VisualElement name="noise-bar-track" class="bar-track">
+                    <ui:VisualElement name="noise-bar-track" class="bar-track bar-track-slim">
                         <ui:VisualElement name="noise-bar-fill" class="bar-fill bar-fill-noise" />
                     </ui:VisualElement>
                 </ui:VisualElement>
@@ -209,21 +267,32 @@
             </ui:VisualElement>
 
             <ui:VisualElement name="weapon-card" class="hud-card weapon-card" picking-mode="Ignore">
-                <ui:VisualElement class="weapon-card-top-row" picking-mode="Ignore">
-                    <ui:Label text="AKTIVE WAFFE" class="hud-caption" />
-                    <ui:Label name="weapon-caliber-pill" text="NAHKAMPF" class="weapon-caliber-pill" />
-                    <ui:Label name="weapon-firemode-badge" text="EINZEL" class="weapon-firemode-badge hidden" />
+                <ui:VisualElement class="weapon-main-row" picking-mode="Ignore">
+                    <ui:VisualElement name="weapon-icon-frame" class="weapon-icon-frame" picking-mode="Ignore">
+                        <ui:VisualElement name="weapon-icon" class="weapon-icon" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="weapon-info-col" picking-mode="Ignore">
+                        <ui:VisualElement class="weapon-card-top-row" picking-mode="Ignore">
+                            <ui:Label text="AKTIVE WAFFE" class="hud-caption-tight" />
+                            <ui:Label name="weapon-caliber-pill" text="NAHKAMPF" class="weapon-caliber-pill" />
+                            <ui:Label name="weapon-firemode-badge" text="EINZEL" class="weapon-firemode-badge hidden" />
+                        </ui:VisualElement>
+                        <ui:Label name="weapon-name-value" text="Brechstange" class="weapon-name" />
+                        <ui:Label name="ammo-value" text="NAHKAMPF · LEISE" class="ammo-readout" />
+                    </ui:VisualElement>
                 </ui:VisualElement>
-                <ui:Label name="weapon-name-value" text="Brechstange" class="weapon-name" />
-                <ui:VisualElement name="weapon-mod-badges-row" class="weapon-mod-badges-row" picking-mode="Ignore">
-                    <ui:Label name="weapon-mod-sd-badge" text="[SD]" class="weapon-mod-badge weapon-mod-badge-stealth hidden" />
-                    <ui:Label name="weapon-mod-opt-badge" text="[OPT]" class="weapon-mod-badge hidden" />
-                    <ui:Label name="weapon-mod-mag-badge" text="[MAG]" class="weapon-mod-badge hidden" />
-                    <ui:Label name="weapon-mod-lgt-badge" text="[LGT]" class="weapon-mod-badge hidden" />
+
+                <ui:VisualElement class="weapon-meta-row" picking-mode="Ignore">
+                    <ui:VisualElement name="weapon-mod-badges-row" class="weapon-mod-badges-row" picking-mode="Ignore">
+                        <ui:Label name="weapon-mod-sd-badge" text="[SD]" class="weapon-mod-badge weapon-mod-badge-stealth hidden" />
+                        <ui:Label name="weapon-mod-opt-badge" text="[OPT]" class="weapon-mod-badge hidden" />
+                        <ui:Label name="weapon-mod-mag-badge" text="[MAG]" class="weapon-mod-badge hidden" />
+                        <ui:Label name="weapon-mod-lgt-badge" text="[LGT]" class="weapon-mod-badge hidden" />
+                    </ui:VisualElement>
+                    <ui:Label name="weapon-noise-profile-value" text="LEISE · 3 m" class="weapon-noise-profile weapon-noise-stealth" />
                 </ui:VisualElement>
-                <ui:Label name="ammo-value" text="NAHKAMPF · LEISE" class="ammo-readout" />
-                <ui:Label name="weapon-noise-profile-value" text="LEISE · 3 m" class="weapon-noise-profile weapon-noise-stealth" />
-                <ui:Label name="weapon-slot-hint" text="[1] Brechstange  |  [2] 9mm Pistole" class="slot-hint" />
+
+                <ui:Label name="weapon-slot-hint" text="[1] —  |  [2] —" class="slot-hint" />
             </ui:VisualElement>
         </ui:VisualElement>
 
