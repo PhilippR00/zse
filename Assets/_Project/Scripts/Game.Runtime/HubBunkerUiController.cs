@@ -252,6 +252,10 @@ namespace ZSE.Game.Runtime
         private Label _loadoutStatReload;
         private Label _loadoutStatNoise;
         private Label _loadoutStatWeight;
+        private Label _loadoutStatEffRange;
+        private Label _loadoutStatMaxRange;
+        private Label _loadoutStatVelocity;
+        private Label _loadoutStatZoom;
         private VisualElement _loadoutModSlotsGrid;
         private Label _ammoAvailSub;
         private Label _ammoCountValue;
@@ -1305,6 +1309,10 @@ namespace ZSE.Game.Runtime
             _loadoutStatReload = Root.Q<Label>("loadout-stat-reload");
             _loadoutStatNoise = Root.Q<Label>("loadout-stat-noise");
             _loadoutStatWeight = Root.Q<Label>("loadout-stat-weight");
+            _loadoutStatEffRange = Root.Q<Label>("loadout-stat-eff-range");
+            _loadoutStatMaxRange = Root.Q<Label>("loadout-stat-max-range");
+            _loadoutStatVelocity = Root.Q<Label>("loadout-stat-velocity");
+            _loadoutStatZoom = Root.Q<Label>("loadout-stat-zoom");
             _loadoutModSlotsGrid = Root.Q("loadout-mod-slots-grid");
             _ammoAvailSub = Root.Q<Label>("ammo-avail-sub");
             _ammoCountValue = Root.Q<Label>("ammo-count-value");

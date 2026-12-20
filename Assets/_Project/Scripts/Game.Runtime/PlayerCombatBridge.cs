@@ -67,6 +67,7 @@ namespace ZSE.Game.Runtime
         private readonly List<MeleeTargetCandidate> _meleeCandidatesScratch = new List<MeleeTargetCandidate>(8);
         private readonly HashSet<IDamageableTarget> _meleeSeenTargetsScratch = new HashSet<IDamageableTarget>();
         private readonly RaycastHit[] _firearmRaycastBuffer = new RaycastHit[24];
+        private readonly Vector3[] _tracerPathBuffer = new Vector3[64];
         private readonly CombatTracerPresenter[] _tracerPool = new CombatTracerPresenter[MaxTracerPoolSize];
         private int _tracerPoolCursor;
 
@@ -103,6 +104,7 @@ namespace ZSE.Game.Runtime
         private int _clientBurstShotsRemaining;
 
         private bool? _adsInputOverride;
+        private bool? _crouchOverrideForTest;
         private InputHoldToggleMode _adsMode = InputHoldToggleMode.Hold;
         private bool _adsToggleActive;
         private float _cameraBobIntensity = GameplaySettingsState.DefaultCameraBobIntensity;
@@ -148,6 +150,44 @@ namespace ZSE.Game.Runtime
         public bool IsAimingDownSights => _isAdsActive;
         public float AdsBlend01 => _adsBlend01;
         public float BaseCameraFov => _baseFov;
+        public float TargetAdsFov => ComputeTargetAdsFov();
+        public float ActiveAdsZoomSensitivityScale
+        {
+            get
+            {
+                if (_adsBlend01 <= 0.001f)
+                {
+                    return 1.0f;
+                }
+
+                float baseHalfRad = Mathf.Max(20f, _baseFov) * 0.5f * Mathf.Deg2Rad;
+                float curHalfRad = Mathf.Clamp(CurrentCameraFov, 1f, 170f) * 0.5f * Mathf.Deg2Rad;
+                float baseTan = Mathf.Tan(baseHalfRad);
+                if (baseTan <= 0.0001f)
+                {
+                    return 1.0f;
+                }
+
+                return Mathf.Clamp(Mathf.Tan(curHalfRad) / baseTan, 0.15f, 1.0f);
+            }
+        }
+        public bool IsCrouchingForCombat
+        {
+            get
+            {
+                if (_crouchOverrideForTest.HasValue)
+                {
+                    return _crouchOverrideForTest.Value;
+                }
+
+                if (_cachedPlayerController == null && !_searchedUiRefs)
+                {
+                    _cachedPlayerController = GetComponent<ThirdPersonCapsuleController>();
+                }
+
+                return _cachedPlayerController != null && _cachedPlayerController.IsCrouching;
+            }
+        }
         public InputHoldToggleMode AdsMode => _adsMode;
         public float CameraBobIntensity => _cameraBobIntensity;
         public float CurrentCameraFov
@@ -509,10 +549,18 @@ namespace ZSE.Game.Runtime
             _adsInputOverride = overrideAiming;
         }
 
+        public void SetCrouchOverrideForTest(bool? crouching) => _crouchOverrideForTest = crouching;
+
         public float GetCurrentSpreadDegrees()
         {
             EnsureInitialized();
-            return _combatState.GetEffectiveSpreadDegrees(_adsBlend01);
+            return _combatState.GetEffectiveSpreadDegrees(_adsBlend01, IsCrouchingForCombat);
+        }
+
+        public float GetCurrentRecoilScale()
+        {
+            EnsureInitialized();
+            return _combatState.GetEffectiveRecoilScale(_adsBlend01, IsCrouchingForCombat);
         }
 
         public void InitializeForRaid(
@@ -1061,7 +1109,8 @@ namespace ZSE.Game.Runtime
                 : transform.position + (Vector3.up * _muzzleHeight);
             var simOrigin = new SimVector3(origin.x, origin.y, origin.z);
 
-            AttackAttemptResult result = _combatState.TryAttack(simOrigin, _noiseBus);
+            bool isCrouching = IsCrouchingForCombat;
+            AttackAttemptResult result = _combatState.TryAttack(simOrigin, _noiseBus, isCrouching);
             if (!result.Succeeded)
             {
                 AttackResolved?.Invoke(result, false, false);
@@ -1073,7 +1122,7 @@ namespace ZSE.Game.Runtime
             if (result.WeaponSlot == ActiveWeaponSlot.Firearm)
             {
                 WeaponStatsSnapshot firearmStats = ActiveFirearmStats;
-                _activeRecoilScale = _combatState.GetEffectiveRecoilScale(_adsBlend01);
+                _activeRecoilScale = _combatState.GetEffectiveRecoilScale(_adsBlend01, isCrouching);
                 _activeRecoilDuration = BaseRecoilDuration * Mathf.Clamp(firearmStats.RecoilScale, 0.75f, 1.75f);
                 _recoilTimer = _activeRecoilDuration;
 
@@ -1148,7 +1197,7 @@ namespace ZSE.Game.Runtime
             if (weaponSlot == 1)
             {
                 WeaponStatsSnapshot firearmStats = ActiveFirearmStats;
-                _activeRecoilScale = _combatState.GetEffectiveRecoilScale(_adsBlend01);
+                _activeRecoilScale = _combatState.GetEffectiveRecoilScale(_adsBlend01, IsCrouchingForCombat);
                 _activeRecoilDuration = BaseRecoilDuration * Mathf.Clamp(firearmStats.RecoilScale, 0.75f, 1.75f);
                 _recoilTimer = _activeRecoilDuration;
                 LastFireWasSuppressed = firearmStats.IsSuppressed;
@@ -1339,69 +1388,136 @@ namespace ZSE.Game.Runtime
                 : new Color(1.0f, 0.86f, 0.42f, 1.0f);
             float tracerWidth = stats.IsSuppressed ? 0.014f : (pellets > 1 ? 0.024f : 0.032f);
 
+            float effRange = stats.EffectiveRangeMeters;
+            float maxRange = stats.MaxBallisticRangeMeters;
+            float v0 = stats.MuzzleVelocityMps;
+            float gScale = stats.BulletDropGravityScale;
+            float zeroRange = stats.ZeroingRangeMeters;
+            float minFalloff = stats.MinDamageFalloffMultiplier;
+            float segLen = BallisticsRules.GetRecommendedSegmentLengthMeters(maxRange, v0);
+            int segCount = BallisticsRules.GetSegmentCount(maxRange, segLen);
+            var simOrigin = new SimVector3(origin.x, origin.y, origin.z);
+
             for (int p = 0; p < pellets; p++)
             {
                 Vector3 pelletDir = ComputeSpreadDirection(direction, spreadDegrees, p, pellets);
-                Vector3 endPoint = origin + (pelletDir * result.RangeMeters);
+                var simDir = new SimVector3(pelletDir.x, pelletDir.y, pelletDir.z);
+                Vector3 endPoint = origin + (pelletDir * maxRange);
+                float hitTravelDist = 0f;
+                bool terminatedByHit = false;
 
-                int hitCount = Physics.RaycastNonAlloc(
-                    origin,
-                    pelletDir,
-                    _firearmRaycastBuffer,
-                    result.RangeMeters,
-                    Physics.DefaultRaycastLayers,
-                    QueryTriggerInteraction.Ignore);
+                _tracerPathBuffer[0] = tracerStart;
+                int pathCount = 1;
 
-                float bestDist = float.MaxValue;
-                RaycastHit closestHit = default;
-                bool foundHit = false;
-
-                for (int i = 0; i < hitCount; i++)
+                for (int s = 0; s < segCount; s++)
                 {
-                    Transform ht = _firearmRaycastBuffer[i].transform;
-                    if (ht == null || ht == transform || ht.IsChildOf(transform) ||
-                        (_friendlyFireAuthority != null && ht.GetComponentInParent<CoopRemotePlayerAvatar>() != null))
+                    float d0 = s * segLen;
+                    float d1 = Math.Min(maxRange, (s + 1) * segLen);
+                    BallisticsRules.SampleBallisticSegment(simOrigin, simDir, d0, d1, v0, gScale, zeroRange, out SimVector3 simP0, out SimVector3 simP1);
+                    var p0 = new Vector3(simP0.X, simP0.Y, simP0.Z);
+                    var p1 = new Vector3(simP1.X, simP1.Y, simP1.Z);
+                    Vector3 segDelta = p1 - p0;
+                    float segDist = segDelta.magnitude;
+                    if (segDist <= 0.0001f)
                     {
                         continue;
                     }
 
-                    if (_firearmRaycastBuffer[i].distance < bestDist)
-                    {
-                        bestDist = _firearmRaycastBuffer[i].distance;
-                        closestHit = _firearmRaycastBuffer[i];
-                        foundHit = true;
-                    }
-                }
+                    Vector3 segDir = segDelta / segDist;
+                    endPoint = p1;
+                    hitTravelDist = d1;
 
-                if (foundHit)
-                {
-                    endPoint = closestHit.point;
-                }
+                    int hitCount = Physics.RaycastNonAlloc(
+                        p0,
+                        segDir,
+                        _firearmRaycastBuffer,
+                        segDist,
+                        Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore);
 
-                // Issue #37: A Co-op teammate standing in front of the first world hit takes the bullet (friendly fire).
-                float worldDist = foundHit ? bestDist : result.RangeMeters;
-                if (TryResolveHostFriendlyFireRay(origin, pelletDir, worldDist, out ulong ffTarget, out float ffDist))
-                {
-                    hitAny = true;
-                    endPoint = origin + (pelletDir * ffDist);
-                    _friendlyFireAuthority.ApplyFriendlyFireOnHost(_friendlyFireAuthority.LocalClientId, ffTarget, result.Damage, isFirearm: true);
-                }
-                else if (foundHit)
-                {
-                    IDamageableTarget target = closestHit.collider.GetComponentInParent<IDamageableTarget>();
-                    if (target != null && target.IsAlive)
+                    float bestDist = float.MaxValue;
+                    RaycastHit closestHit = default;
+                    bool foundHit = false;
+
+                    for (int i = 0; i < hitCount; i++)
                     {
-                        hitAny = true;
-                        bool pelletKilled = target.ApplyHostDamage(result.Damage, closestHit.point);
-                        if (pelletKilled && !killedTarget)
+                        Transform ht = _firearmRaycastBuffer[i].transform;
+                        if (ht == null || ht == transform || ht.IsChildOf(transform) ||
+                            (_friendlyFireAuthority != null && ht.GetComponentInParent<CoopRemotePlayerAvatar>() != null))
                         {
-                            killedTarget = true;
-                            TargetKilled?.Invoke();
+                            continue;
+                        }
+
+                        if (_firearmRaycastBuffer[i].distance < bestDist)
+                        {
+                            bestDist = _firearmRaycastBuffer[i].distance;
+                            closestHit = _firearmRaycastBuffer[i];
+                            foundHit = true;
                         }
                     }
+
+                    // Issue #37: A Co-op teammate standing in front of the first world hit takes the bullet (friendly fire).
+                    float worldSegDist = foundHit ? bestDist : segDist;
+                    if (TryResolveHostFriendlyFireRay(p0, segDir, worldSegDist, out ulong ffTarget, out float ffDist))
+                    {
+                        hitAny = true;
+                        float distRatio = Mathf.Clamp01(ffDist / segDist);
+                        hitTravelDist = d0 + ((d1 - d0) * distRatio);
+                        endPoint = p0 + (segDir * ffDist);
+                        int finalDmg = BallisticsRules.EvaluateDamageAtDistance(result.Damage, hitTravelDist, effRange, maxRange, minFalloff);
+                        _friendlyFireAuthority.ApplyFriendlyFireOnHost(_friendlyFireAuthority.LocalClientId, ffTarget, finalDmg, isFirearm: true);
+                        terminatedByHit = true;
+                        break;
+                    }
+
+                    if (foundHit)
+                    {
+                        float distRatio = Mathf.Clamp01(bestDist / segDist);
+                        hitTravelDist = d0 + ((d1 - d0) * distRatio);
+                        endPoint = closestHit.point;
+                        IDamageableTarget target = closestHit.collider.GetComponentInParent<IDamageableTarget>();
+                        if (target != null && target.IsAlive)
+                        {
+                            hitAny = true;
+                            int finalDmg = BallisticsRules.EvaluateDamageAtDistance(result.Damage, hitTravelDist, effRange, maxRange, minFalloff);
+                            bool pelletKilled = target.ApplyHostDamage(finalDmg, closestHit.point);
+                            if (pelletKilled && !killedTarget)
+                            {
+                                killedTarget = true;
+                                TargetKilled?.Invoke();
+                            }
+                        }
+
+                        terminatedByHit = true;
+                        break;
+                    }
+
+                    if (pathCount < _tracerPathBuffer.Length - 1)
+                    {
+                        _tracerPathBuffer[pathCount++] = p1;
+                    }
                 }
 
-                ShowTracer(tracerStart, endPoint, tracerColor, tracerWidth);
+                if (terminatedByHit || pathCount == 1 || (_tracerPathBuffer[pathCount - 1] - endPoint).sqrMagnitude > 0.0001f)
+                {
+                    if (pathCount < _tracerPathBuffer.Length)
+                    {
+                        _tracerPathBuffer[pathCount++] = endPoint;
+                    }
+                    else
+                    {
+                        _tracerPathBuffer[_tracerPathBuffer.Length - 1] = endPoint;
+                    }
+                }
+
+                if (hitTravelDist > 25f && pathCount >= 3)
+                {
+                    ShowTracerPath(_tracerPathBuffer, pathCount, tracerColor, tracerWidth);
+                }
+                else
+                {
+                    ShowTracer(tracerStart, endPoint, tracerColor, tracerWidth);
+                }
             }
 
             return hitAny;
@@ -1824,7 +1940,19 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
+                if (!_attachmentPrefabOverrides.ContainsKey(flag) &&
+                    WeaponVisualCatalog.Shared.TryGetAttachment(flag, out AttachmentVisualEntry visual) &&
+                    (string.IsNullOrWhiteSpace(visual.ResourcePath) || string.IsNullOrWhiteSpace(visual.MountAnchorName)))
+                {
+                    continue;
+                }
+
                 string anchorName = GetAnchorNameForFlag(flag);
+                if (string.IsNullOrWhiteSpace(anchorName))
+                {
+                    continue;
+                }
+
                 Transform anchor = FindDescendantByName(firearmRoot, anchorName);
                 if (anchor == null)
                 {
@@ -1897,8 +2025,12 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            bool hasOptic = (attachments & WeaponAttachmentFlags.Optic) != 0;
-            if (!TryResolveAdsSightWorldPosition(firearmGo, hasOptic, out Vector3 sightWorld))
+            WeaponAttachmentFlags activeOpticFlag =
+                (attachments & WeaponAttachmentFlags.Scope6x) != 0 ? WeaponAttachmentFlags.Scope6x :
+                ((attachments & WeaponAttachmentFlags.Scope3x) != 0 ? WeaponAttachmentFlags.Scope3x :
+                ((attachments & WeaponAttachmentFlags.Optic) != 0 ? WeaponAttachmentFlags.Optic : WeaponAttachmentFlags.None));
+            bool hasOptic = activeOpticFlag != WeaponAttachmentFlags.None;
+            if (!TryResolveAdsSightWorldPosition(firearmGo, activeOpticFlag, out Vector3 sightWorld))
             {
                 return;
             }
@@ -1927,8 +2059,8 @@ namespace ZSE.Game.Runtime
                 return _weaponPivot != null ? _weaponPivot.position : transform.position;
             }
 
-            bool hasOptic = ActiveFirearmStats.HasOptic;
-            if (TryResolveAdsSightWorldPosition(firearmGo, hasOptic, out Vector3 sightWorld))
+            WeaponAttachmentFlags activeOpticFlag = ActiveFirearmStats.ActiveOpticFlag;
+            if (TryResolveAdsSightWorldPosition(firearmGo, activeOpticFlag, out Vector3 sightWorld))
             {
                 return sightWorld;
             }
@@ -1936,7 +2068,7 @@ namespace ZSE.Game.Runtime
             return firearmGo.transform.position;
         }
 
-        private bool TryResolveAdsSightWorldPosition(GameObject firearmGo, bool hasOptic, out Vector3 sightWorld)
+        private bool TryResolveAdsSightWorldPosition(GameObject firearmGo, WeaponAttachmentFlags activeOpticFlag, out Vector3 sightWorld)
         {
             sightWorld = Vector3.zero;
             if (firearmGo == null)
@@ -1944,13 +2076,14 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            // 1. Data-driven v2 Reflex Optic sightline via Anchor_Reticle (replaces legacy 0.029f hardcode)
+            bool hasOptic = activeOpticFlag != WeaponAttachmentFlags.None;
+            // 1. Data-driven v2 Reflex / Scope Optic sightline via Anchor_Reticle (replaces legacy 0.029f hardcode)
             if (hasOptic)
             {
-                string reticleAnchorName = WeaponVisualCatalog.Shared.GetSightAnchorName(WeaponAttachmentFlags.Optic);
+                string reticleAnchorName = WeaponVisualCatalog.Shared.GetSightAnchorName(activeOpticFlag);
                 if (string.IsNullOrEmpty(reticleAnchorName)) reticleAnchorName = "Anchor_Reticle";
 
-                if (_mountedModsByFlag.TryGetValue(WeaponAttachmentFlags.Optic, out GameObject opticGo) && opticGo != null)
+                if (_mountedModsByFlag.TryGetValue(activeOpticFlag, out GameObject opticGo) && opticGo != null)
                 {
                     Transform reticleAnchor = FindDescendantByName(opticGo.transform, reticleAnchorName);
                     if (reticleAnchor != null)
@@ -2089,7 +2222,7 @@ namespace ZSE.Game.Runtime
                 _adsToggleActive = false;
             }
 
-            float speed = _adsBlendSpeed * (ActiveFirearmStats.HasOptic ? 1.15f : 1.0f);
+            float speed = _adsBlendSpeed * Mathf.Clamp(ActiveFirearmStats.AdsSpeedMultiplier, 0.4f, 2.0f);
             _adsBlend01 = Mathf.MoveTowards(_adsBlend01, wantsAds ? 1f : 0f, dt * speed);
             _isAdsActive = _adsBlend01 > 0.5f;
 
@@ -2101,13 +2234,16 @@ namespace ZSE.Game.Runtime
         private float ComputeTargetAdsFov()
         {
             WeaponStatsSnapshot stats = ActiveFirearmStats;
-            float drop = stats.HasOptic ? _opticAdsZoomDropDegrees : _adsZoomDropDegrees;
-            if (WeaponVisualCatalog.Shared.TryGetWeapon(stats.WeaponId, out WeaponVisualEntry entry))
+            float drop = stats.AdsZoomFovDropDegrees > 0.1f
+                ? stats.AdsZoomFovDropDegrees
+                : (stats.HasOptic ? _opticAdsZoomDropDegrees : _adsZoomDropDegrees);
+            if (!stats.HasScope3x && !stats.HasScope6x &&
+                WeaponVisualCatalog.Shared.TryGetWeapon(stats.WeaponId, out WeaponVisualEntry entry))
             {
                 drop = Math.Max(8f, drop + entry.AdsFovDropDelta);
             }
 
-            return Mathf.Max(36f, _baseFov - drop);
+            return Mathf.Max(18f, _baseFov - drop);
         }
 
         private void ApplyCameraFov(float fov)
@@ -2315,6 +2451,19 @@ namespace ZSE.Game.Runtime
 
             _tracerPoolCursor = (_tracerPoolCursor + 1) % _tracerPool.Length;
             presenter.Show(transform, start, end, color, width, _tracerDurationSeconds);
+        }
+
+        private void ShowTracerPath(Vector3[] points, int pointCount, Color color, float width)
+        {
+            CombatTracerPresenter presenter = _tracerPool[_tracerPoolCursor];
+            if (presenter == null)
+            {
+                presenter = new CombatTracerPresenter($"CombatTracerLine_{_tracerPoolCursor}");
+                _tracerPool[_tracerPoolCursor] = presenter;
+            }
+
+            _tracerPoolCursor = (_tracerPoolCursor + 1) % _tracerPool.Length;
+            presenter.ShowPath(transform, points, pointCount, _tracerDurationSeconds, color, width);
         }
 
         private static float ResolveMeleeSwingDuration(string meleeWeaponId)

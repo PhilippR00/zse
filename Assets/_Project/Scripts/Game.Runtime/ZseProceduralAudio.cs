@@ -7,8 +7,9 @@ namespace ZSE.Game.Runtime
     /// <summary>
     /// Zero-dependency procedural survival audio synthesizer for ZSE.
     /// Generates distinct tactile foley & combat clips: suppressed muted pffft, booming 12G shotgun,
-    /// snappy 9mm SMG, crisp 5.56 carbine, 9mm pistol, fast knife slash, heavy fire axe cleave,
-    /// crowbar swing/hit, footsteps, flashlight click, loot latch, bite crunch, extraction siren, wind.
+    /// snappy 9mm SMG, crisp 5.56 carbine, punchy 7.62 DMR, heavy .308 bolt-action sniper, 9mm pistol,
+    /// fast knife slash, heavy fire axe cleave, crowbar swing/hit, footsteps, flashlight click,
+    /// loot latch, bite crunch, extraction siren, wind.
     /// </summary>
     public sealed class ZseProceduralAudio : MonoBehaviour
     {
@@ -37,6 +38,8 @@ namespace ZSE.Game.Runtime
         private AudioClip _clipGunshotSmg9mm;
         private AudioClip _clipGunshotShotgun12g;
         private AudioClip _clipGunshotCarbine556;
+        private AudioClip _clipGunshotDmrSks;
+        private AudioClip _clipGunshotSniper308;
         private AudioClip _clipRaiderGunshot;
         private AudioClip _clipMeleeSwing;
         private AudioClip _clipMeleeHit;
@@ -195,6 +198,8 @@ namespace ZSE.Game.Runtime
             DestroyClip(ref _clipGunshotSmg9mm);
             DestroyClip(ref _clipGunshotShotgun12g);
             DestroyClip(ref _clipGunshotCarbine556);
+            DestroyClip(ref _clipGunshotDmrSks);
+            DestroyClip(ref _clipGunshotSniper308);
             DestroyClip(ref _clipRaiderGunshot);
             DestroyClip(ref _clipMeleeSwing);
             DestroyClip(ref _clipMeleeHit);
@@ -477,6 +482,12 @@ namespace ZSE.Game.Runtime
                 case "gun_carbine_556":
                     volume = 0.84f;
                     return _clipGunshotCarbine556;
+                case "gun_dmr_sks":
+                    volume = 0.88f;
+                    return _clipGunshotDmrSks;
+                case "gun_sniper_308":
+                    volume = 0.96f;
+                    return _clipGunshotSniper308;
                 default:
                     volume = 0.78f;
                     return _clipGunshot;
@@ -628,6 +639,46 @@ namespace ZSE.Game.Runtime
                 float thump = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(190f, 52f, Mathf.Min(1f, t * 10f))) * 0.55f * Mathf.Exp(-t * 16f);
                 float tail = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.25f * Mathf.Exp(-t * 7.0f);
                 return Mathf.Clamp((crack * 0.75f + supersonic + thump + tail) * 0.94f, -1f, 1f);
+            });
+
+            // Punchy 7.62x39 DMR (SKS): deeper mid-low rifle bark + dry metallic receiver ring
+            _clipGunshotDmrSks = SynthClip("ZSE_GunshotDmrSks", 0.48f, (t, rng) =>
+            {
+                float crack = (float)(rng.NextDouble() * 2.0 - 1.0) * Mathf.Exp(-t * 21f);
+                float midLowPunch = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(210f, 42f, Mathf.Min(1f, t * 9f))) * 0.76f * Mathf.Exp(-t * 13f);
+                float bark = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(330f, 95f, Mathf.Min(1f, t * 15f))) * 0.42f * Mathf.Exp(-t * 22f);
+                float metalRing = (Mathf.Sin(t * 2f * Mathf.PI * 1180f) * 0.14f + Mathf.Sin(t * 2f * Mathf.PI * 760f) * 0.10f) * Mathf.Exp(-t * 26f);
+                float tail = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.26f * Mathf.Exp(-t * 6.2f);
+                return Mathf.Clamp((crack * 0.78f + midLowPunch + bark + metalRing + tail) * 0.95f, -1f, 1f);
+            });
+
+            // Heavy .308 Win bolt-action sniper (AWP): thunderous sub-bass crack + distinct metallic bolt cycle ("klack-klack" ~0.42-0.62s)
+            _clipGunshotSniper308 = SynthClip("ZSE_GunshotSniper308", 0.78f, (t, rng) =>
+            {
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float blast = noise * Mathf.Exp(-t * 14f);
+                float subBass = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(155f, 28f, Mathf.Min(1f, t * 6.5f))) * 0.92f * Mathf.Exp(-t * 8.2f);
+                float crack = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(460f, 98f, Mathf.Min(1f, t * 16f))) * 0.58f * Mathf.Exp(-t * 17f);
+                float tail = noise * 0.34f * Mathf.Exp(-t * 4.4f);
+
+                float boltCycle = 0f;
+                if (t >= 0.42f)
+                {
+                    float dtOpen = t - 0.42f;
+                    float openMetal = (Mathf.Sin(dtOpen * 2f * Mathf.PI * 1320f) * 0.32f + Mathf.Sin(dtOpen * 2f * Mathf.PI * 860f) * 0.24f) * Mathf.Exp(-dtOpen * 68f);
+                    float openSlide = noise * 0.30f * Mathf.Exp(-dtOpen * 52f);
+                    boltCycle += openMetal + openSlide;
+                }
+
+                if (t >= 0.56f)
+                {
+                    float dtLock = t - 0.56f;
+                    float lockMetal = (Mathf.Sin(dtLock * 2f * Mathf.PI * 1680f) * 0.36f + Mathf.Sin(dtLock * 2f * Mathf.PI * 980f) * 0.22f) * Mathf.Exp(-dtLock * 74f);
+                    float lockSnap = noise * 0.26f * Mathf.Exp(-dtLock * 62f);
+                    boltCycle += lockMetal + lockSnap;
+                }
+
+                return Mathf.Clamp((blast * 0.82f + subBass + crack + tail) * 0.96f + boltCycle, -1f, 1f);
             });
 
             _clipRaiderGunshot = SynthClip("ZSE_RaiderGunshot", 0.32f, (t, rng) =>

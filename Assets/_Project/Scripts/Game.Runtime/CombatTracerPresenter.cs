@@ -35,8 +35,52 @@ namespace ZSE.Game.Runtime
                 _runtimeMaterial.color = color;
             }
 
+            _line.positionCount = 2;
             _line.SetPosition(0, start);
             _line.SetPosition(1, end);
+            _line.enabled = true;
+            _remainingSeconds = Mathf.Max(0.01f, durationSeconds);
+        }
+
+        public void ShowPath(Vector3[] points, int pointCount, float durationSeconds, Color color, float width)
+        {
+            ShowPath(null, points, pointCount, durationSeconds, color, width);
+        }
+
+        public void ShowPath(Transform parent, Vector3[] points, int pointCount, float durationSeconds, Color color, float width)
+        {
+            if (points == null || pointCount < 2)
+            {
+                return;
+            }
+
+            int clampedCount = Mathf.Min(pointCount, points.Length);
+            if (clampedCount < 2)
+            {
+                return;
+            }
+
+            EnsureRenderer(parent);
+            if (_line == null)
+            {
+                return;
+            }
+
+            _line.startWidth = width;
+            _line.endWidth = width * 0.5f;
+            _line.startColor = color;
+            _line.endColor = color;
+            if (_runtimeMaterial != null)
+            {
+                _runtimeMaterial.color = color;
+            }
+
+            _line.positionCount = clampedCount;
+            for (int i = 0; i < clampedCount; i++)
+            {
+                _line.SetPosition(i, points[i]);
+            }
+
             _line.enabled = true;
             _remainingSeconds = Mathf.Max(0.01f, durationSeconds);
         }

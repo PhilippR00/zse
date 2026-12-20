@@ -17,6 +17,8 @@ namespace ZSE.Game.Runtime
             {
                 "ammo_12g" => "12G",
                 "ammo_556" => "5.56mm",
+                "ammo_762" => "7.62",
+                "ammo_308" => ".308",
                 "ammo_9mm" => "9mm",
                 _ => "—"
             };
@@ -48,6 +50,8 @@ namespace ZSE.Game.Runtime
                 "gun_smg_9mm" => "9mm Maschinenpistole",
                 "gun_shotgun_12g" => "12G Schrotflinte",
                 "gun_carbine_556" => "5.56 Karabiner",
+                "gun_dmr_sks" => "7.62 SKS",
+                "gun_sniper_308" => ".308 AWP",
                 _ => weaponId
             };
         }
@@ -102,6 +106,8 @@ namespace ZSE.Game.Runtime
                 "gun_smg_9mm" => "9mm MP",
                 "gun_shotgun_12g" => "12G Flinte",
                 "gun_carbine_556" => "5.56 Kar.",
+                "gun_dmr_sks" => "7.62 SKS",
+                "gun_sniper_308" => ".308 AWP",
                 _ => null
             };
             if (byId != null)
@@ -126,6 +132,8 @@ namespace ZSE.Game.Runtime
                 "12G Schrotflinte" => "12G Flinte",
                 "5.56 Karabiner" => "5.56 Kar.",
                 "5.56mm Einsatzkarabiner" => "5.56 Kar.",
+                "7.62 SKS" => "7.62 SKS",
+                ".308 AWP" => ".308 AWP",
                 _ => null
             };
             if (byName != null)
@@ -170,6 +178,8 @@ namespace ZSE.Game.Runtime
                 WeaponModSlot.Optic => "OPTIK",
                 WeaponModSlot.Magazine => "MAGAZIN",
                 WeaponModSlot.Rail => "SCHIENE",
+                WeaponModSlot.Underbarrel => "UNTERLAUF",
+                WeaponModSlot.Stock => "SCHAFT",
                 _ => "MOD"
             };
         }
@@ -179,9 +189,17 @@ namespace ZSE.Game.Runtime
             return flag switch
             {
                 WeaponAttachmentFlags.Suppressor => "[SD]",
+                WeaponAttachmentFlags.MuzzleBrake => "[MB]",
                 WeaponAttachmentFlags.Optic => "[OPT]",
+                WeaponAttachmentFlags.Scope3x => "[3X]",
+                WeaponAttachmentFlags.Scope6x => "[6X]",
                 WeaponAttachmentFlags.ExtendedMagazine => "[MAG]",
+                WeaponAttachmentFlags.QuickMag => "[QMG]",
                 WeaponAttachmentFlags.TacticalLight => "[LGT]",
+                WeaponAttachmentFlags.LaserSight => "[LSR]",
+                WeaponAttachmentFlags.VerticalGrip => "[GRP]",
+                WeaponAttachmentFlags.Bipod => "[BIP]",
+                WeaponAttachmentFlags.TacticalStock => "[STK]",
                 _ => string.Empty
             };
         }
@@ -191,9 +209,17 @@ namespace ZSE.Game.Runtime
             return flag switch
             {
                 WeaponAttachmentFlags.Suppressor => "mod_suppressor",
+                WeaponAttachmentFlags.MuzzleBrake => "mod_muzzle_brake",
                 WeaponAttachmentFlags.Optic => "mod_red_dot",
+                WeaponAttachmentFlags.Scope3x => "mod_scope_3x",
+                WeaponAttachmentFlags.Scope6x => "mod_scope_6x",
                 WeaponAttachmentFlags.ExtendedMagazine => "mod_extended_mag",
+                WeaponAttachmentFlags.QuickMag => "mod_quick_mag",
                 WeaponAttachmentFlags.TacticalLight => "mod_tactical_light",
+                WeaponAttachmentFlags.LaserSight => "mod_laser_sight",
+                WeaponAttachmentFlags.VerticalGrip => "mod_vertical_grip",
+                WeaponAttachmentFlags.Bipod => "mod_bipod",
+                WeaponAttachmentFlags.TacticalStock => "mod_tactical_stock",
                 _ => string.Empty
             };
         }
@@ -206,6 +232,8 @@ namespace ZSE.Game.Runtime
                 WeaponModSlot.Optic => WeaponAttachmentFlags.Optic,
                 WeaponModSlot.Magazine => WeaponAttachmentFlags.ExtendedMagazine,
                 WeaponModSlot.Rail => WeaponAttachmentFlags.TacticalLight,
+                WeaponModSlot.Underbarrel => WeaponAttachmentFlags.VerticalGrip,
+                WeaponModSlot.Stock => WeaponAttachmentFlags.TacticalStock,
                 _ => WeaponAttachmentFlags.None
             };
         }
@@ -217,12 +245,28 @@ namespace ZSE.Game.Runtime
                 return "SERIE";
             }
 
-            var tags = new List<string>(4);
+            var tags = new List<string>(6);
             if ((flags & WeaponAttachmentFlags.Suppressor) != 0) tags.Add("[SD]");
+            if ((flags & WeaponAttachmentFlags.MuzzleBrake) != 0) tags.Add("[MB]");
             if ((flags & WeaponAttachmentFlags.Optic) != 0) tags.Add("[OPT]");
+            if ((flags & WeaponAttachmentFlags.Scope3x) != 0) tags.Add("[3X]");
+            if ((flags & WeaponAttachmentFlags.Scope6x) != 0) tags.Add("[6X]");
             if ((flags & WeaponAttachmentFlags.ExtendedMagazine) != 0) tags.Add("[MAG]");
+            if ((flags & WeaponAttachmentFlags.QuickMag) != 0) tags.Add("[QMG]");
             if ((flags & WeaponAttachmentFlags.TacticalLight) != 0) tags.Add("[LGT]");
-            return string.Join(" ", tags);
+            if ((flags & WeaponAttachmentFlags.LaserSight) != 0) tags.Add("[LSR]");
+            if ((flags & WeaponAttachmentFlags.VerticalGrip) != 0) tags.Add("[GRP]");
+            if ((flags & WeaponAttachmentFlags.Bipod) != 0) tags.Add("[BIP]");
+            if ((flags & WeaponAttachmentFlags.TacticalStock) != 0) tags.Add("[STK]");
+            return tags.Count > 0 ? string.Join(" ", tags) : "SERIE";
+        }
+
+        public static string GetZoomLabelDe(WeaponStatsSnapshot stats)
+        {
+            if (stats.HasScope6x) return "6×";
+            if (stats.HasScope3x) return "3×";
+            if (stats.HasRedDot) return "1× OPT";
+            return "KIMME";
         }
 
         /// <summary>

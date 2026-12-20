@@ -330,9 +330,20 @@ namespace ZSE.Game.Runtime
 
         public void ApplyLookDelta(Vector2 deltaPixels)
         {
-            float adsFactor = (_combatBridge != null && _combatBridge.IsAimingDownSights)
-                ? _adsSensitivityMultiplier
-                : 1.0f;
+            float adsFactor = 1.0f;
+            if (_combatBridge != null)
+            {
+                if (_combatBridge.IsAimingDownSights)
+                {
+                    adsFactor = _adsSensitivityMultiplier;
+                }
+
+                if (_combatBridge.AdsBlend01 > 0.01f)
+                {
+                    adsFactor *= _combatBridge.ActiveAdsZoomSensitivityScale;
+                }
+            }
+
             float scale = _mouseSensitivityMultiplier * adsFactor;
             float ySign = _invertYAxis ? 1f : -1f;
             _yawDegrees = Mathf.Repeat(_yawDegrees + (deltaPixels.x * _mouseSensitivityX * scale), 360f);

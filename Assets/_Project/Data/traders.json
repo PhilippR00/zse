@@ -125,6 +125,20 @@
           "requiredRepLevel": 1
         },
         {
+          "offerId": "tech_mod_quickmag",
+          "itemId": "mod_quick_mag",
+          "bundleQuantity": 1,
+          "priceCredits": 260,
+          "requiredRepLevel": 1
+        },
+        {
+          "offerId": "tech_mod_lasersight",
+          "itemId": "mod_laser_sight",
+          "bundleQuantity": 1,
+          "priceCredits": 320,
+          "requiredRepLevel": 1
+        },
+        {
           "offerId": "tech_electronics",
           "itemId": "loot_electronics",
           "bundleQuantity": 1,
@@ -139,10 +153,24 @@
           "requiredRepLevel": 2
         },
         {
+          "offerId": "tech_mod_vertgrip",
+          "itemId": "mod_vertical_grip",
+          "bundleQuantity": 1,
+          "priceCredits": 290,
+          "requiredRepLevel": 2
+        },
+        {
           "offerId": "tech_ammo_12",
           "itemId": "ammo_9mm",
           "bundleQuantity": 12,
           "priceCredits": 85,
+          "requiredRepLevel": 2
+        },
+        {
+          "offerId": "tech_ammo_762_10",
+          "itemId": "ammo_762",
+          "bundleQuantity": 10,
+          "priceCredits": 195,
           "requiredRepLevel": 2
         },
         {
@@ -172,7 +200,7 @@
       "traderId": "trader_quartermaster",
       "displayName": "Hagen Brandt",
       "factionName": "ZIVILSCHUTZ-KOMMANDO",
-      "specialty": "Waffen · Kaliber 9mm/12G/5.56 · Mods",
+      "specialty": "Waffen · Kaliber 9mm/12G/5.56/7.62/.308 · Mods",
       "portraitKey": "quartermaster",
       "repLevel2VolumeCredits": 400,
       "repLevel3VolumeCredits": 1100,
@@ -237,6 +265,13 @@
           "requiredRepLevel": 1
         },
         {
+          "offerId": "qm_mod_muzzle_brake",
+          "itemId": "mod_muzzle_brake",
+          "bundleQuantity": 1,
+          "priceCredits": 295,
+          "requiredRepLevel": 1
+        },
+        {
           "offerId": "qm_pistol",
           "itemId": "gun_pistol_9mm",
           "bundleQuantity": 1,
@@ -272,6 +307,13 @@
           "requiredRepLevel": 2
         },
         {
+          "offerId": "qm_dmr_sks",
+          "itemId": "gun_dmr_sks",
+          "bundleQuantity": 1,
+          "priceCredits": 890,
+          "requiredRepLevel": 2
+        },
+        {
           "offerId": "qm_ammo_24",
           "itemId": "ammo_9mm",
           "bundleQuantity": 24,
@@ -283,6 +325,13 @@
           "itemId": "ammo_556",
           "bundleQuantity": 12,
           "priceCredits": 165,
+          "requiredRepLevel": 2
+        },
+        {
+          "offerId": "qm_ammo_762_10",
+          "itemId": "ammo_762",
+          "bundleQuantity": 10,
+          "priceCredits": 190,
           "requiredRepLevel": 2
         },
         {
@@ -300,10 +349,52 @@
           "requiredRepLevel": 2
         },
         {
+          "offerId": "qm_mod_scope_3x",
+          "itemId": "mod_scope_3x",
+          "bundleQuantity": 1,
+          "priceCredits": 460,
+          "requiredRepLevel": 2
+        },
+        {
+          "offerId": "qm_mod_bipod",
+          "itemId": "mod_bipod",
+          "bundleQuantity": 1,
+          "priceCredits": 380,
+          "requiredRepLevel": 2
+        },
+        {
+          "offerId": "qm_mod_tactical_stock",
+          "itemId": "mod_tactical_stock",
+          "bundleQuantity": 1,
+          "priceCredits": 355,
+          "requiredRepLevel": 2
+        },
+        {
           "offerId": "qm_carbine_556",
           "itemId": "gun_carbine_556",
           "bundleQuantity": 1,
           "priceCredits": 780,
+          "requiredRepLevel": 3
+        },
+        {
+          "offerId": "qm_sniper_308",
+          "itemId": "gun_sniper_308",
+          "bundleQuantity": 1,
+          "priceCredits": 1420,
+          "requiredRepLevel": 3
+        },
+        {
+          "offerId": "qm_ammo_308_10",
+          "itemId": "ammo_308",
+          "bundleQuantity": 10,
+          "priceCredits": 340,
+          "requiredRepLevel": 3
+        },
+        {
+          "offerId": "qm_mod_scope_6x",
+          "itemId": "mod_scope_6x",
+          "bundleQuantity": 1,
+          "priceCredits": 660,
           "requiredRepLevel": 3
         },
         {

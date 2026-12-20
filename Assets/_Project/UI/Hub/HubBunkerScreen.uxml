@@ -445,7 +445,7 @@
                                 </ui:VisualElement>
                                 <ui:Label text="Tipp: Waffen aus dem Lager oben in die Slots ziehen (×, Rausziehen oder Rechtsklick legt ab) · +1 / +½ / ALLE packen in BP / SEC · Strg+Drag halbiert · [R] dreht · Rechtsklick legt ins Lager zurück." class="hub-pack-hint" />
 
-                                <!-- Interactive 4-Slot Firearm Modding + Live Stats -->
+                                <!-- Interactive 6-Slot Firearm Modding + Live Stats & Ballistics -->
                                 <ui:VisualElement name="loadout-modding-panel" class="loadout-modding-panel">
                                     <ui:VisualElement class="loadout-mod-header">
                                         <ui:Label name="loadout-mod-header-title" text="WAFFEN-MODS · 9MM PISTOLE" class="section-eyebrow" />
@@ -472,6 +472,25 @@
                                         <ui:VisualElement class="mod-stat-chip mod-stat-chip-last">
                                             <ui:Label text="WAFFE" class="mod-stat-caption" />
                                             <ui:Label name="loadout-stat-weight" text="1.2 kg" class="mod-stat-val" />
+                                        </ui:VisualElement>
+                                    </ui:VisualElement>
+
+                                    <ui:VisualElement name="loadout-weapon-ballistics-row" class="loadout-weapon-stats-row loadout-weapon-ballistics-row">
+                                        <ui:VisualElement class="mod-stat-chip">
+                                            <ui:Label text="EFF. REICHW." class="mod-stat-caption" />
+                                            <ui:Label name="loadout-stat-eff-range" text="35 m" class="mod-stat-val" />
+                                        </ui:VisualElement>
+                                        <ui:VisualElement class="mod-stat-chip">
+                                            <ui:Label text="MAX. FLUGW." class="mod-stat-caption" />
+                                            <ui:Label name="loadout-stat-max-range" text="120 m" class="mod-stat-val" />
+                                        </ui:VisualElement>
+                                        <ui:VisualElement class="mod-stat-chip">
+                                            <ui:Label text="GESCHW. v0" class="mod-stat-caption" />
+                                            <ui:Label name="loadout-stat-velocity" text="360 m/s" class="mod-stat-val" />
+                                        </ui:VisualElement>
+                                        <ui:VisualElement class="mod-stat-chip mod-stat-chip-last">
+                                            <ui:Label text="OPTIK / ZOOM" class="mod-stat-caption" />
+                                            <ui:Label name="loadout-stat-zoom" text="KIMME · 25 m" class="mod-stat-val" />
                                         </ui:VisualElement>
                                     </ui:VisualElement>
 

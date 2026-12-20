@@ -103,7 +103,7 @@ namespace ZSE.Tests.PlayMode
 
             WeaponCatalogConfig catalog = combat.WeaponCatalog ?? WeaponCatalogConfig.Default();
             WeaponVisualCatalog visuals = WeaponVisualCatalog.Shared;
-            Assert.That(catalog.Weapons.Count, Is.EqualTo(12));
+            Assert.That(catalog.Weapons.Count, Is.EqualTo(14));
 
             string[] meleeIds =
             {
@@ -122,7 +122,9 @@ namespace ZSE.Tests.PlayMode
                 "gun_pistol_9mm",
                 "gun_smg_9mm",
                 "gun_shotgun_12g",
-                "gun_carbine_556"
+                "gun_carbine_556",
+                "gun_dmr_sks",
+                "gun_sniper_308"
             };
 
             for (int i = 0; i < meleeIds.Length; i++)

@@ -16,10 +16,10 @@ namespace ZSE.Tests.EditMode
             WeaponCatalogConfig catalog = WeaponCatalogConfig.Default();
             ItemsAndLoadoutsConfig itemsCfg = ItemsAndLoadoutsConfig.Default();
 
-            Assert.That(catalog.Weapons.Count, Is.EqualTo(12));
-            Assert.That(catalog.Attachments.Count, Is.EqualTo(4));
+            Assert.That(catalog.Weapons.Count, Is.EqualTo(14));
+            Assert.That(catalog.Attachments.Count, Is.EqualTo(12));
             Assert.That(catalog.GetWeaponsBySlot(ActiveWeaponSlot.Melee).Count, Is.EqualTo(8));
-            Assert.That(catalog.GetWeaponsBySlot(ActiveWeaponSlot.Firearm).Count, Is.EqualTo(4));
+            Assert.That(catalog.GetWeaponsBySlot(ActiveWeaponSlot.Firearm).Count, Is.EqualTo(6));
 
             for (int i = 0; i < catalog.Weapons.Count; i++)
             {
@@ -40,6 +40,7 @@ namespace ZSE.Tests.EditMode
 
             Assert.That(catalog.TryGetWeapon("gun_pistol_9mm", out WeaponDefinition pistol), Is.True);
             Assert.That(pistol.AmmoItemId, Is.EqualTo("ammo_9mm"));
+            Assert.That(pistol.RangeMeters, Is.EqualTo(35.0f).Within(0.001f));
             Assert.That(pistol.SupportedFireModeFlags, Is.EqualTo(WeaponFireModeFlags.Semi));
             Assert.That(pistol.DefaultFireMode, Is.EqualTo(WeaponFireMode.Semi));
             Assert.That(pistol.SupportsAttachment(WeaponAttachmentFlags.Suppressor), Is.True);
@@ -70,6 +71,22 @@ namespace ZSE.Tests.EditMode
             Assert.That(carbine.SupportedFireModeFlags, Is.EqualTo(WeaponFireModeFlags.Semi | WeaponFireModeFlags.FullAuto));
             Assert.That(carbine.DefaultFireMode, Is.EqualTo(WeaponFireMode.Semi));
             Assert.That(carbine.SupportsAttachment(WeaponAttachmentFlags.Suppressor), Is.True);
+
+            Assert.That(catalog.TryGetWeapon("gun_dmr_sks", out WeaponDefinition sks), Is.True);
+            Assert.That(sks.AmmoItemId, Is.EqualTo("ammo_762"));
+            Assert.That(sks.RangeMeters, Is.EqualTo(165.0f).Within(0.001f));
+            Assert.That(sks.MaxBallisticRangeMeters, Is.EqualTo(420.0f).Within(0.001f));
+            Assert.That(sks.MuzzleVelocityMps, Is.EqualTo(760.0f).Within(0.001f));
+            Assert.That(sks.SupportsAttachment(WeaponAttachmentFlags.Scope6x), Is.True);
+            Assert.That(sks.SupportsAttachment(WeaponAttachmentFlags.Bipod), Is.True);
+
+            Assert.That(catalog.TryGetWeapon("gun_sniper_308", out WeaponDefinition awp), Is.True);
+            Assert.That(awp.AmmoItemId, Is.EqualTo("ammo_308"));
+            Assert.That(awp.RangeMeters, Is.EqualTo(260.0f).Within(0.001f));
+            Assert.That(awp.MaxBallisticRangeMeters, Is.EqualTo(580.0f).Within(0.001f));
+            Assert.That(awp.MuzzleVelocityMps, Is.EqualTo(920.0f).Within(0.001f));
+            Assert.That(awp.SupportsAttachment(WeaponAttachmentFlags.Scope6x), Is.True);
+            Assert.That(awp.SupportsAttachment(WeaponAttachmentFlags.Bipod), Is.True);
         }
 
         [Test]
@@ -387,6 +404,51 @@ namespace ZSE.Tests.EditMode
             finally
             {
                 Thread.CurrentThread.CurrentCulture = prev;
+            }
+        }
+
+        [Test]
+        public void ProfileSaveSerializer_V5RoundTrip_PreservesAll12AttachmentFlags()
+        {
+            WeaponAttachmentFlags[] allFlags = WeaponCatalogConfig.GetSingleFlags();
+            Assert.That(allFlags.Length, Is.EqualTo(12));
+
+            for (int i = 0; i < allFlags.Length; i++)
+            {
+                WeaponAttachmentFlags flag = allFlags[i];
+                var record = new ProfileSaveRecord
+                {
+                    ProfileId = "modflag_" + i,
+                    DisplayName = "FlagTest" + i,
+                    SchemaVersion = ProfileSaveRecord.CurrentSchemaVersion,
+                    CreatedUtc = "2026-12-20T12:00:00Z",
+                    LastPlayedUtc = "2026-12-20T12:00:00Z",
+                    Credits = 500,
+                    Stash = new List<ItemStack> { new ItemStack("gun_sniper_308", 1) },
+                    StashGridPlacements = new List<GridPlacementSaveData>
+                    {
+                        new GridPlacementSaveData("gun_sniper_308", 1, 0, 0, false, flag)
+                    },
+                    LastLoadout = new LoadoutSelection(
+                        takeMelee: true,
+                        takeFirearm: true,
+                        ammoCount: 5,
+                        putAntidoteInSecureContainer: false,
+                        bandageCount: 1,
+                        medkitCount: 0,
+                        foodCount: 1,
+                        waterCount: 1,
+                        meleeWeaponId: "melee_crowbar",
+                        firearmWeaponId: "gun_sniper_308",
+                        ammoItemId: "ammo_308",
+                        firearmAttachments: flag)
+                };
+
+                string json = ProfileSaveSerializer.SerializeProfile(record);
+                Assert.That(ProfileSaveSerializer.TryDeserializeProfile(json, out ProfileSaveRecord restored, out string err), Is.True, err);
+                Assert.That(restored.LastLoadout.FirearmAttachments, Is.EqualTo(flag), $"Lost flag {flag} in LastLoadout V5 roundtrip.");
+                Assert.That(restored.StashGridPlacements.Count, Is.EqualTo(1));
+                Assert.That(restored.StashGridPlacements[0].Attachments, Is.EqualTo(flag), $"Lost flag {flag} in StashGridPlacements V5 roundtrip.");
             }
         }
     }

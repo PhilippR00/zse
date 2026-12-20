@@ -740,6 +740,141 @@ namespace ZSE.Core.Simulation
                             new ItemStackData { itemId = "loot_electronics", quantity = 2 },
                             new ItemStackData { itemId = "loot_vehicle_parts", quantity = 1 }
                         }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_ammo_762",
+                        displayName = "7.62×39mm Munition (×10)",
+                        description = "Zehn präzisionsgeladene 7.62×39mm-Patronen für das SKS-DMR.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 2,
+                        outputItemId = "ammo_762",
+                        outputQuantity = 10,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 },
+                            new ItemStackData { itemId = "loot_electronics", quantity = 1 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_mod_muzzle_brake",
+                        displayName = "Kompensator [MB] (×1)",
+                        description = "Reduziert Rückstoß und Dauerfeuer-Streuung deutlich, macht den Schuss aber hörbar lauter.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 2,
+                        outputItemId = "mod_muzzle_brake",
+                        outputQuantity = 1,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_mod_quick_mag",
+                        displayName = "Schnellwechsel-Magazin [QM] (×1)",
+                        description = "Griffiges Wechselmagazin für merklich kürzere Nachladezeiten.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 2,
+                        outputItemId = "mod_quick_mag",
+                        outputQuantity = 1,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 },
+                            new ItemStackData { itemId = "loot_electronics", quantity = 1 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_mod_vertical_grip",
+                        displayName = "Vertikaler Frontgriff [VG] (×1)",
+                        description = "Ergonomischer Unterlaufgriff gegen Rückstoß, Hüftstreuung und Bloom.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 2,
+                        outputItemId = "mod_vertical_grip",
+                        outputQuantity = 1,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 },
+                            new ItemStackData { itemId = "loot_electronics", quantity = 1 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_mod_bipod",
+                        displayName = "Klapp-Zweibein [BP] (×1)",
+                        description = "Stabiles Zweibein — reduziert Rückstoß, Streuung und Bloom im Hocken stark.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 2,
+                        outputItemId = "mod_bipod",
+                        outputQuantity = 1,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 },
+                            new ItemStackData { itemId = "loot_vehicle_parts", quantity = 1 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_mod_tactical_stock",
+                        displayName = "Taktischer Schaft [STK] (×1)",
+                        description = "Verbessert ADS-Tempo, Rückstoß und reduziert Arm-Ausdauerverbrauch beim Feuern.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 2,
+                        outputItemId = "mod_tactical_stock",
+                        outputQuantity = 1,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 },
+                            new ItemStackData { itemId = "loot_electronics", quantity = 1 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_ammo_308",
+                        displayName = ".308 Win Match-Munition (×10)",
+                        description = "Zehn hochpräzise .308-Matchpatronen für das AWP-Scharfschützengewehr.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 3,
+                        outputItemId = "ammo_308",
+                        outputQuantity = 10,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 },
+                            new ItemStackData { itemId = "loot_electronics", quantity = 1 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_mod_scope_3x",
+                        displayName = "3× Taktik-Zielfernrohr [3×] (×1)",
+                        description = "Präzisionsoptik für mittlere bis weite Distanzen mit starker ADS-Streuungsreduktion.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 3,
+                        outputItemId = "mod_scope_3x",
+                        outputQuantity = 1,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 },
+                            new ItemStackData { itemId = "loot_electronics", quantity = 3 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_dmr_sks",
+                        displayName = "7.62 SKS (×1)",
+                        description = "Fertigt ein halbautomatisches 7.62×39mm-Präzisionsgewehr (DMR) für weite Feuergefechte.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 3,
+                        outputItemId = "gun_dmr_sks",
+                        outputQuantity = 1,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 5 },
+                            new ItemStackData { itemId = "loot_electronics", quantity = 2 },
+                            new ItemStackData { itemId = "loot_vehicle_parts", quantity = 1 }
+                        }
                     }
                 }
             };

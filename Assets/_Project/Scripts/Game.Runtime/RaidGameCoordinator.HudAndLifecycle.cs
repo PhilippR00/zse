@@ -717,6 +717,7 @@ namespace ZSE.Game.Runtime
                 if (!inRaid)
                 {
                     _raidHud.SetAdsCrosshairBlend(0f);
+                    _raidHud.SetScopeZoomState(default, 0f);
                 }
                 if (inRaid)
                 {
@@ -834,7 +835,10 @@ namespace ZSE.Game.Runtime
 
             if (_combatBridge != null)
             {
-                _raidHud.SetAdsCrosshairBlend(!_spectatorState.IsSpectating && _combatBridge.enabled ? _combatBridge.AdsBlend01 : 0f);
+                float adsBlend = !_spectatorState.IsSpectating && _combatBridge.enabled ? _combatBridge.AdsBlend01 : 0f;
+                bool firearmActive = _combatBridge.CombatState != null && _combatBridge.CombatState.ActiveSlot == ActiveWeaponSlot.Firearm;
+                _raidHud.SetAdsCrosshairBlend(adsBlend);
+                _raidHud.SetScopeZoomState(firearmActive ? _combatBridge.ActiveFirearmStats : default, firearmActive ? adsBlend : 0f);
                 _meleeRangeCheckCooldown -= Time.deltaTime;
                 if (_meleeRangeCheckCooldown <= 0f)
                 {
@@ -1147,7 +1151,10 @@ namespace ZSE.Game.Runtime
             }
             _raidHud.SetHudVisible(showHud);
             _raidHud.SetCrosshairSuppressed(_spectatorState.IsSpectating || IsAnyRaidModalOpen);
-            _raidHud.SetAdsCrosshairBlend(showHud && !_spectatorState.IsSpectating && _combatBridge != null && _combatBridge.enabled ? _combatBridge.AdsBlend01 : 0f);
+            float clientAdsBlend = showHud && !_spectatorState.IsSpectating && _combatBridge != null && _combatBridge.enabled ? _combatBridge.AdsBlend01 : 0f;
+            bool clientFirearmActive = _combatBridge != null && _combatBridge.CombatState != null && _combatBridge.CombatState.ActiveSlot == ActiveWeaponSlot.Firearm;
+            _raidHud.SetAdsCrosshairBlend(clientAdsBlend);
+            _raidHud.SetScopeZoomState(clientFirearmActive ? _combatBridge.ActiveFirearmStats : default, clientFirearmActive ? clientAdsBlend : 0f);
 
             if (netAuth.TryGetLocalParticipantSnapshot(out CoopParticipantSnapshotNetData snap))
             {

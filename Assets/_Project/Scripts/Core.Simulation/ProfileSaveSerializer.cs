@@ -666,11 +666,7 @@ namespace ZSE.Core.Simulation
 
                 if (SimpleJsonCodec.TryGetInt(loadoutObj, "firearmAttachments", out int parsedAttachmentsMask))
                 {
-                    WeaponAttachmentFlags validMask = WeaponAttachmentFlags.Suppressor |
-                                                      WeaponAttachmentFlags.Optic |
-                                                      WeaponAttachmentFlags.TacticalLight |
-                                                      WeaponAttachmentFlags.ExtendedMagazine;
-                    firearmAttachments = (WeaponAttachmentFlags)parsedAttachmentsMask & validMask;
+                    firearmAttachments = (WeaponAttachmentFlags)parsedAttachmentsMask & WeaponAttachmentFlags.AllAttachmentsMask;
                 }
                 else if (SimpleJsonCodec.TryGetArray(loadoutObj, "firearmAttachments", out List<object> attachmentNames))
                 {

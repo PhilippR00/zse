@@ -163,7 +163,7 @@ namespace ZSE.Game.Runtime
                 _ammoCountValue.text = _ammoCount.ToString(CultureInfo.InvariantCulture);
             }
 
-            // Interactive 4-Slot Firearm Modding Panel & Live Stats (Issues #1 & #42: Hide when no firearm is equipped!)
+            // Interactive 6-Slot Firearm Modding Panel & Live Stats (Issues #1 & #42: Hide when no firearm is equipped!)
             SetVisible(_loadoutModdingPanel, firearmEquipped);
             if (firearmEquipped)
             {
@@ -220,18 +220,33 @@ namespace ZSE.Game.Runtime
                 _statBleedMitigationValue.EnableInClassList("stat-moss", bleedMitPct > 0);
             }
 
-            // Show cross-link to Crafting when ammo is low or any compatible mod is missing
+            // Show cross-link to Crafting when ammo is low or any compatible mod slot is missing
             if (_loadoutToCraftingButton != null)
             {
                 bool needsCraft = firearmEquipped && (packedAmmo + availAmmo < 24);
                 if (!needsCraft && firearmEquipped && wCfg.TryGetWeapon(selectedFirearmId, out WeaponDefinition eqWepDef))
                 {
-                    for (int s = (int)WeaponModSlot.Muzzle; s <= (int)WeaponModSlot.Rail; s++)
+                    for (int s = (int)WeaponModSlot.Muzzle; s <= (int)WeaponModSlot.Stock; s++)
                     {
-                        WeaponAttachmentFlags flag = WeaponUiFormatter.GetFlagForSlot((WeaponModSlot)s);
-                        if (!eqWepDef.SupportsAttachment(flag)) continue;
-                        string modItemId = wCfg.GetAttachmentItemId(flag);
-                        if ((equippedMods & flag) == 0 && (profile == null || profile.Stash.GetCount(modItemId) <= 0))
+                        WeaponModSlot slot = (WeaponModSlot)s;
+                        if (wCfg.GetMountedFlagInSlot(equippedMods, slot) != WeaponAttachmentFlags.None) continue;
+
+                        List<WeaponAttachmentDefinition> slotDefs = wCfg.GetAttachmentsForSlot(slot);
+                        bool hasCompatibleDef = false;
+                        bool ownsAnyCompatible = false;
+                        for (int d = 0; d < slotDefs.Count; d++)
+                        {
+                            WeaponAttachmentDefinition attDef = slotDefs[d];
+                            if (!eqWepDef.SupportsAttachment(attDef.Flag)) continue;
+                            hasCompatibleDef = true;
+                            if (profile != null && profile.Stash.GetCount(attDef.ItemId) > 0)
+                            {
+                                ownsAnyCompatible = true;
+                                break;
+                            }
+                        }
+
+                        if (hasCompatibleDef && !ownsAnyCompatible)
                         {
                             needsCraft = true;
                             break;
@@ -581,6 +596,31 @@ namespace ZSE.Game.Runtime
                 _loadoutStatWeight.text = string.Format(CultureInfo.InvariantCulture, "{0:0.0} kg", stats.WeightKg);
             }
 
+            if (_loadoutStatEffRange != null)
+            {
+                _loadoutStatEffRange.text = string.Format(CultureInfo.InvariantCulture, "{0:0} m", stats.EffectiveRangeMeters);
+            }
+
+            if (_loadoutStatMaxRange != null)
+            {
+                _loadoutStatMaxRange.text = string.Format(CultureInfo.InvariantCulture, "{0:0} m", stats.MaxBallisticRangeMeters);
+            }
+
+            if (_loadoutStatVelocity != null)
+            {
+                _loadoutStatVelocity.text = string.Format(CultureInfo.InvariantCulture, "{0:0} m/s", stats.MuzzleVelocityMps);
+            }
+
+            if (_loadoutStatZoom != null)
+            {
+                _loadoutStatZoom.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} · {1:0} m",
+                    WeaponUiFormatter.GetZoomLabelDe(stats),
+                    stats.ZeroingRangeMeters);
+                _loadoutStatZoom.EnableInClassList("mod-stat-val-optic", stats.HasScope3x || stats.HasScope6x);
+            }
+
             if (_loadoutModSlotsGrid == null)
             {
                 return;
@@ -589,7 +629,7 @@ namespace ZSE.Game.Runtime
             _loadoutModSlotsGrid.Clear();
             weaponCatalog.TryGetWeapon(selectedFirearmId, out WeaponDefinition weaponDef);
 
-            for (int s = (int)WeaponModSlot.Muzzle; s <= (int)WeaponModSlot.Rail; s++)
+            for (int s = (int)WeaponModSlot.Muzzle; s <= (int)WeaponModSlot.Stock; s++)
             {
                 WeaponModSlot modSlot = (WeaponModSlot)s;
                 AddModSlotCard(_loadoutModSlotsGrid, modSlot, weaponDef, equippedMods, hasFirearmInStash, weaponCatalog, itemsConfig, profile);
@@ -606,15 +646,97 @@ namespace ZSE.Game.Runtime
             ItemsAndLoadoutsConfig itemsConfig,
             PlayerProfileState profile)
         {
-            WeaponAttachmentFlags flag = WeaponUiFormatter.GetFlagForSlot(modSlot);
-            string modItemId = weaponCatalog.GetAttachmentItemId(flag);
-            string modName = weaponCatalog.TryGetAttachmentByFlag(flag, out WeaponAttachmentDefinition attDef)
-                ? attDef.DisplayName
-                : itemsConfig.GetDisplayName(modItemId);
+            WeaponAttachmentFlags mountedFlag = weaponCatalog.GetMountedFlagInSlot(equippedMods, modSlot);
+            bool isMounted = mountedFlag != WeaponAttachmentFlags.None;
+            List<WeaponAttachmentDefinition> slotDefs = weaponCatalog.GetAttachmentsForSlot(modSlot);
+            WeaponAttachmentFlags preferredSlotFlag = WeaponUiFormatter.GetFlagForSlot(modSlot);
 
-            bool isMounted = (equippedMods & flag) != 0;
-            bool isSupported = weaponDef != null && weaponDef.SupportsAttachment(flag);
-            int stashCount = profile != null ? profile.Stash.GetCount(modItemId) : 0;
+            WeaponAttachmentDefinition mountedDef = null;
+            if (isMounted)
+            {
+                weaponCatalog.TryGetAttachmentByFlag(mountedFlag, out mountedDef);
+            }
+
+            var ownedCompatible = new List<WeaponAttachmentDefinition>(slotDefs.Count);
+            WeaponAttachmentDefinition anyCompatibleDef = null;
+            WeaponAttachmentDefinition ownedIncompatibleDef = null;
+
+            for (int i = 0; i < slotDefs.Count; i++)
+            {
+                WeaponAttachmentDefinition candidate = slotDefs[i];
+                bool supported = weaponDef != null && weaponDef.SupportsAttachment(candidate.Flag);
+                int count = profile != null ? profile.Stash.GetCount(candidate.ItemId) : 0;
+
+                if (supported)
+                {
+                    if (anyCompatibleDef == null || candidate.Flag == preferredSlotFlag)
+                    {
+                        anyCompatibleDef = candidate;
+                    }
+
+                    if (candidate.Flag != mountedFlag && count > 0)
+                    {
+                        ownedCompatible.Add(candidate);
+                    }
+                }
+                else if (count > 0)
+                {
+                    bool isPreferredMuzzle = modSlot == WeaponModSlot.Muzzle &&
+                                             string.Equals(candidate.ItemId, "mod_suppressor", StringComparison.Ordinal);
+                    if (ownedIncompatibleDef == null || isPreferredMuzzle || candidate.Flag == preferredSlotFlag)
+                    {
+                        if (ownedIncompatibleDef == null ||
+                            isPreferredMuzzle ||
+                            (modSlot != WeaponModSlot.Muzzle && candidate.Flag == preferredSlotFlag) ||
+                            !string.Equals(ownedIncompatibleDef.ItemId, "mod_suppressor", StringComparison.Ordinal))
+                        {
+                            ownedIncompatibleDef = candidate;
+                        }
+                    }
+                }
+            }
+
+            WeaponAttachmentDefinition primaryTargetDef = null;
+            if (!isMounted && ownedCompatible.Count > 0)
+            {
+                if (modSlot == WeaponModSlot.Muzzle)
+                {
+                    for (int i = 0; i < ownedCompatible.Count; i++)
+                    {
+                        if (string.Equals(ownedCompatible[i].ItemId, "mod_suppressor", StringComparison.Ordinal))
+                        {
+                            primaryTargetDef = ownedCompatible[i];
+                            break;
+                        }
+                    }
+                }
+
+                if (primaryTargetDef == null)
+                {
+                    for (int i = 0; i < ownedCompatible.Count; i++)
+                    {
+                        if (ownedCompatible[i].Flag == preferredSlotFlag)
+                        {
+                            primaryTargetDef = ownedCompatible[i];
+                            break;
+                        }
+                    }
+                }
+
+                if (primaryTargetDef == null)
+                {
+                    primaryTargetDef = ownedCompatible[0];
+                }
+            }
+
+            WeaponAttachmentDefinition displayDef = mountedDef ?? primaryTargetDef ?? ownedIncompatibleDef ?? anyCompatibleDef;
+            WeaponAttachmentFlags displayFlag = isMounted
+                ? mountedFlag
+                : (displayDef != null ? displayDef.Flag : preferredSlotFlag);
+            string displayModItemId = displayDef != null ? displayDef.ItemId : weaponCatalog.GetAttachmentItemId(displayFlag);
+            string displayModName = displayDef != null ? displayDef.DisplayName : itemsConfig.GetDisplayName(displayModItemId);
+            int displayStashCount = profile != null ? profile.Stash.GetCount(displayModItemId) : 0;
+            bool slotHasCompatible = anyCompatibleDef != null;
 
             var card = new VisualElement();
             card.name = "mod-slot-card-" + modSlot;
@@ -623,7 +745,7 @@ namespace ZSE.Game.Runtime
             {
                 card.AddToClassList("mod-slot-card-mounted");
             }
-            else if (!isSupported && stashCount > 0)
+            else if (primaryTargetDef == null && ownedIncompatibleDef != null)
             {
                 card.AddToClassList("mod-slot-card-incompat");
             }
@@ -633,10 +755,18 @@ namespace ZSE.Game.Runtime
 
             var icon = new VisualElement();
             icon.AddToClassList("mod-slot-icon");
-            Texture2D iconTex = ResolveItemIcon(modItemId, ItemCategory.WeaponAttachment);
+            Texture2D iconTex = ResolveItemIcon(displayModItemId, ItemCategory.WeaponAttachment);
             if (iconTex != null)
             {
                 icon.style.backgroundImage = new StyleBackground(iconTex);
+            }
+            else
+            {
+                string shortTag = WeaponUiFormatter.GetAttachmentBadgeTag(displayFlag).Trim('[', ']');
+                var fallback = new Label(string.IsNullOrEmpty(shortTag) ? "MOD" : shortTag);
+                fallback.AddToClassList("mod-slot-icon-fallback");
+                fallback.pickingMode = PickingMode.Ignore;
+                icon.Add(fallback);
             }
 
             var textCol = new VisualElement();
@@ -646,21 +776,21 @@ namespace ZSE.Game.Runtime
                 CultureInfo.InvariantCulture,
                 "{0} {1}",
                 WeaponUiFormatter.GetSlotLabelDe(modSlot),
-                WeaponUiFormatter.GetAttachmentBadgeTag(flag)));
+                WeaponUiFormatter.GetAttachmentBadgeTag(displayFlag)));
             slotLbl.AddToClassList("mod-slot-title");
 
             string stateText;
             if (isMounted)
             {
-                stateText = string.Format(CultureInfo.InvariantCulture, "AKTIV · {0}", modName);
+                stateText = string.Format(CultureInfo.InvariantCulture, "AKTIV · {0}", displayModName);
             }
-            else if (!isSupported)
+            else if (primaryTargetDef != null)
+            {
+                stateText = string.Format(CultureInfo.InvariantCulture, "{0} (×{1})", displayModName, displayStashCount);
+            }
+            else if (ownedIncompatibleDef != null || !slotHasCompatible)
             {
                 stateText = "NICHT KOMPATIBEL";
-            }
-            else if (stashCount > 0)
-            {
-                stateText = string.Format(CultureInfo.InvariantCulture, "{0} (×{1})", modName, stashCount);
             }
             else
             {
@@ -679,7 +809,7 @@ namespace ZSE.Game.Runtime
             Button actionBtn;
             if (isMounted)
             {
-                WeaponAttachmentFlags capturedFlag = flag;
+                WeaponAttachmentFlags capturedFlag = mountedFlag;
                 actionBtn = new Button(() =>
                 {
                     EmitClickFeedback();
@@ -689,46 +819,85 @@ namespace ZSE.Game.Runtime
                 actionBtn.AddToClassList("ghost-button");
                 actionBtn.SetEnabled(true);
             }
-            else
+            else if (primaryTargetDef != null)
             {
-                string capturedModId = modItemId;
+                string capturedModId = primaryTargetDef.ItemId;
                 actionBtn = new Button(() =>
                 {
                     EmitClickFeedback();
                     ModAttachRequested?.Invoke(capturedModId);
                 });
-
-                if (!isSupported && stashCount > 0)
+                actionBtn.text = "MONTIEREN";
+                actionBtn.AddToClassList("secondary-button");
+                actionBtn.AddToClassList("station-upgrade-btn-ready");
+                actionBtn.SetEnabled(hasFirearmInStash);
+            }
+            else if (ownedIncompatibleDef != null)
+            {
+                string capturedModId = ownedIncompatibleDef.ItemId;
+                actionBtn = new Button(() =>
                 {
-                    actionBtn.text = "INKOMPATIBEL";
-                    actionBtn.AddToClassList("secondary-button");
-                    actionBtn.AddToClassList("mod-slot-btn-incompat");
-                    actionBtn.SetEnabled(hasFirearmInStash);
-                }
-                else if (!isSupported)
-                {
-                    actionBtn.text = "INKOMPATIBEL";
-                    actionBtn.AddToClassList("ghost-button");
-                    actionBtn.SetEnabled(false);
-                }
-                else if (stashCount > 0)
-                {
-                    actionBtn.text = "MONTIEREN";
-                    actionBtn.AddToClassList("secondary-button");
-                    actionBtn.AddToClassList("station-upgrade-btn-ready");
-                    actionBtn.SetEnabled(hasFirearmInStash);
-                }
-                else
-                {
-                    actionBtn.text = "NICHT IM STASH";
-                    actionBtn.AddToClassList("ghost-button");
-                    actionBtn.SetEnabled(false);
-                }
+                    EmitClickFeedback();
+                    ModAttachRequested?.Invoke(capturedModId);
+                });
+                actionBtn.text = "INKOMPATIBEL";
+                actionBtn.AddToClassList("secondary-button");
+                actionBtn.AddToClassList("mod-slot-btn-incompat");
+                actionBtn.SetEnabled(hasFirearmInStash);
+            }
+            else if (!slotHasCompatible)
+            {
+                actionBtn = new Button();
+                actionBtn.text = "INKOMPATIBEL";
+                actionBtn.AddToClassList("ghost-button");
+                actionBtn.SetEnabled(false);
+            }
+            else
+            {
+                actionBtn = new Button();
+                actionBtn.text = "NICHT IM STASH";
+                actionBtn.AddToClassList("ghost-button");
+                actionBtn.SetEnabled(false);
             }
 
             actionBtn.name = "mod-slot-btn-" + modSlot;
             actionBtn.AddToClassList("mod-slot-action-btn");
             card.Add(actionBtn);
+
+            bool showOptionsRow = ownedCompatible.Count > (isMounted ? 0 : 1);
+            if (showOptionsRow)
+            {
+                var optionsRow = new VisualElement();
+                optionsRow.AddToClassList("mod-slot-options-row");
+                for (int i = 0; i < ownedCompatible.Count; i++)
+                {
+                    WeaponAttachmentDefinition altDef = ownedCompatible[i];
+                    string capturedAltId = altDef.ItemId;
+                    int altCount = profile != null ? profile.Stash.GetCount(altDef.ItemId) : 0;
+                    var altBtn = new Button(() =>
+                    {
+                        EmitClickFeedback();
+                        ModAttachRequested?.Invoke(capturedAltId);
+                    });
+                    altBtn.name = "mod-slot-opt-" + altDef.ItemId;
+                    altBtn.text = WeaponUiFormatter.GetAttachmentBadgeTag(altDef.Flag);
+                    altBtn.tooltip = string.Format(CultureInfo.InvariantCulture, "{0} (×{1})", altDef.DisplayName, altCount);
+                    altBtn.AddToClassList("mod-slot-option-btn");
+                    if (altDef.Flag == WeaponAttachmentFlags.Suppressor)
+                    {
+                        altBtn.AddToClassList("mod-slot-option-btn-stealth");
+                    }
+                    else if (altDef.Flag == WeaponAttachmentFlags.Scope3x || altDef.Flag == WeaponAttachmentFlags.Scope6x)
+                    {
+                        altBtn.AddToClassList("mod-slot-option-btn-optic");
+                    }
+                    altBtn.SetEnabled(hasFirearmInStash);
+                    optionsRow.Add(altBtn);
+                }
+
+                card.Add(optionsRow);
+            }
+
             grid.Add(card);
         }
 

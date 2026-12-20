@@ -114,10 +114,9 @@ namespace ZSE.Game.Runtime
         private Label _weaponNameValue;
         private Label _weaponCaliberPill;
         private Label _weaponFireModeBadge;
-        private Label _weaponModSdBadge;
-        private Label _weaponModOptBadge;
-        private Label _weaponModMagBadge;
-        private Label _weaponModLgtBadge;
+        private VisualElement _weaponModBadgesRow;
+        private WeaponAttachmentFlags _lastRenderedWeaponModFlags;
+        private bool _hasRenderedWeaponModBadges;
         private Label _ammoValue;
         private Label _weaponNoiseProfileValue;
         private Label _weaponSlotHint;
@@ -125,6 +124,10 @@ namespace ZSE.Game.Runtime
         private VisualElement _crosshairReticle;
         private VisualElement _hitmarkerRing;
         private Label _meleeRangeBadge;
+        private Label _scopeZoomIndicator;
+        private bool _scopeZoomActive;
+        private string _scopeZoomText = string.Empty;
+        private bool _hasExplicitScopeZoom;
         private VisualElement _downedAlertCard;
         private Label _downedAlertTitle;
         private Label _downedCountdownValue;
@@ -142,10 +145,9 @@ namespace ZSE.Game.Runtime
         private Label _spectatorHpValue;
         private VisualElement _spectatorHpBarFill;
         private Label _spectatorWeaponValue;
-        private Label _spectatorModSdBadge;
-        private Label _spectatorModOptBadge;
-        private Label _spectatorModMagBadge;
-        private Label _spectatorModLgtBadge;
+        private VisualElement _spectatorModsRow;
+        private WeaponAttachmentFlags _lastRenderedSpectatorModFlags;
+        private bool _hasRenderedSpectatorModBadges;
         private Button _spectatorShowSummaryButton;
         private Button _spectatorClientLeaveButton;
         private VisualElement _spectatorHostPanel;
@@ -269,16 +271,17 @@ namespace ZSE.Game.Runtime
 
         public bool IsModBadgeVisible(WeaponAttachmentFlags flag)
         {
-            Label badge = flag switch
+            if (_weaponModBadgesRow == null || flag == WeaponAttachmentFlags.None)
             {
-                WeaponAttachmentFlags.Suppressor => _weaponModSdBadge,
-                WeaponAttachmentFlags.Optic => _weaponModOptBadge,
-                WeaponAttachmentFlags.ExtendedMagazine => _weaponModMagBadge,
-                WeaponAttachmentFlags.TacticalLight => _weaponModLgtBadge,
-                _ => null
-            };
+                return false;
+            }
+
+            Label badge = _weaponModBadgesRow.Q<Label>("weapon-mod-badge-" + flag);
             return badge != null && !badge.ClassListContains("hidden");
         }
+
+        public bool IsScopeZoomIndicatorVisible => _scopeZoomIndicator != null && !_scopeZoomIndicator.ClassListContains("hidden");
+        public string CurrentScopeZoomIndicatorText => _scopeZoomIndicator != null ? _scopeZoomIndicator.text : string.Empty;
 
         public bool IsInfectionAlertVisible => _infectionAlertCard != null && !_infectionAlertCard.ClassListContains("hidden");
         public string CurrentInfectionCountdownText => _infectionCountdownValue != null ? _infectionCountdownValue.text : string.Empty;
@@ -310,14 +313,12 @@ namespace ZSE.Game.Runtime
 
         public bool IsSpectatorModBadgeVisible(WeaponAttachmentFlags flag)
         {
-            Label badge = flag switch
+            if (_spectatorModsRow == null || flag == WeaponAttachmentFlags.None)
             {
-                WeaponAttachmentFlags.Suppressor => _spectatorModSdBadge,
-                WeaponAttachmentFlags.Optic => _spectatorModOptBadge,
-                WeaponAttachmentFlags.ExtendedMagazine => _spectatorModMagBadge,
-                WeaponAttachmentFlags.TacticalLight => _spectatorModLgtBadge,
-                _ => null
-            };
+                return false;
+            }
+
+            Label badge = _spectatorModsRow.Q<Label>("spectator-mod-badge-" + flag);
             return badge != null && !badge.ClassListContains("hidden");
         }
 
@@ -603,6 +604,34 @@ namespace ZSE.Game.Runtime
             }
 
             _adsCrosshairBlend01 = clamped;
+            if (!_hasExplicitScopeZoom && _combatState != null)
+            {
+                ApplyDerivedScopeZoomState(_adsCrosshairBlend01);
+            }
+            else if (clamped < 0.45f)
+            {
+                _scopeZoomActive = false;
+                _scopeZoomText = string.Empty;
+            }
+
+            if (Root != null && Root.panel != null)
+            {
+                RenderCrosshairFeedback();
+            }
+        }
+
+        public void SetScopeZoomState(WeaponStatsSnapshot firearmStats, float adsBlend01)
+        {
+            _hasExplicitScopeZoom = true;
+            EvaluateScopeZoomState(firearmStats, adsBlend01, out bool shouldShow, out string nextText);
+
+            if (_scopeZoomActive == shouldShow && string.Equals(_scopeZoomText, nextText, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _scopeZoomActive = shouldShow;
+            _scopeZoomText = nextText;
             if (Root != null && Root.panel != null)
             {
                 RenderCrosshairFeedback();
@@ -779,6 +808,11 @@ namespace ZSE.Game.Runtime
         {
             _visible = true;
             _adsCrosshairBlend01 = 0f;
+            _scopeZoomActive = false;
+            _scopeZoomText = string.Empty;
+            _hasExplicitScopeZoom = false;
+            _hasRenderedWeaponModBadges = false;
+            _hasRenderedSpectatorModBadges = false;
             _combatState = new PlayerCombatState(CombatAndNoiseConfig.Default());
             _antidoteCount = 1;
             _bandageCount = 0;
@@ -937,10 +971,8 @@ namespace ZSE.Game.Runtime
             _weaponNameValue = Root.Q<Label>("weapon-name-value");
             _weaponCaliberPill = Root.Q<Label>("weapon-caliber-pill");
             _weaponFireModeBadge = Root.Q<Label>("weapon-firemode-badge");
-            _weaponModSdBadge = Root.Q<Label>("weapon-mod-sd-badge");
-            _weaponModOptBadge = Root.Q<Label>("weapon-mod-opt-badge");
-            _weaponModMagBadge = Root.Q<Label>("weapon-mod-mag-badge");
-            _weaponModLgtBadge = Root.Q<Label>("weapon-mod-lgt-badge");
+            _weaponModBadgesRow = Root.Q("weapon-mod-badges-row");
+            _hasRenderedWeaponModBadges = false;
             _ammoValue = Root.Q<Label>("ammo-value");
             _weaponNoiseProfileValue = Root.Q<Label>("weapon-noise-profile-value");
             _weaponSlotHint = Root.Q<Label>("weapon-slot-hint");
@@ -949,6 +981,7 @@ namespace ZSE.Game.Runtime
             _crosshairReticle = Root.Q("crosshair-reticle");
             _hitmarkerRing = Root.Q("hitmarker-ring");
             _meleeRangeBadge = Root.Q<Label>("melee-range-badge");
+            _scopeZoomIndicator = Root.Q<Label>("scope-zoom-indicator");
             _downedAlertCard = Root.Q("downed-alert-card");
             _downedAlertTitle = Root.Q<Label>("downed-alert-title");
             _downedCountdownValue = Root.Q<Label>("downed-countdown-value");
@@ -966,10 +999,8 @@ namespace ZSE.Game.Runtime
             _spectatorHpValue = Root.Q<Label>("spectator-hp-value");
             _spectatorHpBarFill = Root.Q("spectator-hp-bar-fill");
             _spectatorWeaponValue = Root.Q<Label>("spectator-weapon-value");
-            _spectatorModSdBadge = Root.Q<Label>("spectator-mod-sd-badge");
-            _spectatorModOptBadge = Root.Q<Label>("spectator-mod-opt-badge");
-            _spectatorModMagBadge = Root.Q<Label>("spectator-mod-mag-badge");
-            _spectatorModLgtBadge = Root.Q<Label>("spectator-mod-lgt-badge");
+            _spectatorModsRow = Root.Q("spectator-mods-row");
+            _hasRenderedSpectatorModBadges = false;
             _spectatorShowSummaryButton = Root.Q<Button>("spectator-show-summary-button");
             if (_spectatorShowSummaryButton != null)
             {
@@ -1555,10 +1586,17 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
-                SetVisible(_weaponModSdBadge, (equippedMods & WeaponAttachmentFlags.Suppressor) != 0);
-                SetVisible(_weaponModOptBadge, (equippedMods & WeaponAttachmentFlags.Optic) != 0);
-                SetVisible(_weaponModMagBadge, (equippedMods & WeaponAttachmentFlags.ExtendedMagazine) != 0);
-                SetVisible(_weaponModLgtBadge, (equippedMods & WeaponAttachmentFlags.TacticalLight) != 0);
+                RebuildModBadgesRow(
+                    _weaponModBadgesRow,
+                    equippedMods,
+                    "weapon-mod-badge-",
+                    ref _lastRenderedWeaponModFlags,
+                    ref _hasRenderedWeaponModBadges);
+
+                if (!_hasExplicitScopeZoom)
+                {
+                    ApplyDerivedScopeZoomState(_adsCrosshairBlend01);
+                }
 
                 if (_ammoValue != null)
                 {
@@ -1827,10 +1865,12 @@ namespace ZSE.Game.Runtime
                         : _spectatorTargetWeaponName;
                 }
 
-                SetVisible(_spectatorModSdBadge, (_spectatorTargetAttachments & WeaponAttachmentFlags.Suppressor) != 0);
-                SetVisible(_spectatorModOptBadge, (_spectatorTargetAttachments & WeaponAttachmentFlags.Optic) != 0);
-                SetVisible(_spectatorModMagBadge, (_spectatorTargetAttachments & WeaponAttachmentFlags.ExtendedMagazine) != 0);
-                SetVisible(_spectatorModLgtBadge, (_spectatorTargetAttachments & WeaponAttachmentFlags.TacticalLight) != 0);
+                RebuildModBadgesRow(
+                    _spectatorModsRow,
+                    _spectatorTargetAttachments,
+                    "spectator-mod-badge-",
+                    ref _lastRenderedSpectatorModFlags,
+                    ref _hasRenderedSpectatorModBadges);
 
                 SetVisible(_spectatorShowSummaryButton, !_spectatorIsHost && _spectatorShowSummaryButtonVisible);
                 SetVisible(_spectatorCycleRow, _spectatorTargetCount > 1);
@@ -1990,6 +2030,13 @@ namespace ZSE.Game.Runtime
 
             SetVisible(_meleeRangeBadge, _showCrosshairSetting && !_crosshairSuppressed && _meleeTargetInRange && _adsCrosshairBlend01 < 0.25f);
 
+            bool showScopeZoom = _scopeZoomActive && !_crosshairSuppressed;
+            SetVisible(_scopeZoomIndicator, showScopeZoom);
+            if (_scopeZoomIndicator != null && showScopeZoom && !string.Equals(_scopeZoomIndicator.text, _scopeZoomText, StringComparison.Ordinal))
+            {
+                _scopeZoomIndicator.text = _scopeZoomText;
+            }
+
             bool showHit = !_crosshairSuppressed && _hitmarkerRemainingSeconds > 0f;
             SetVisible(_hitmarkerRing, showHit);
             if (_hitmarkerRing != null)
@@ -1999,6 +2046,96 @@ namespace ZSE.Game.Runtime
                 {
                     _hitmarkerRing.AddToClassList("hitmarker-kill");
                 }
+            }
+        }
+
+        private void ApplyDerivedScopeZoomState(float adsBlend01)
+        {
+            if (_combatState != null && _combatState.ActiveSlot == ActiveWeaponSlot.Firearm && _combatState.HasFirearm)
+            {
+                WeaponStatsSnapshot stats = _combatState.GetWeaponStatsSnapshot(ActiveWeaponSlot.Firearm);
+                EvaluateScopeZoomState(stats, adsBlend01, out _scopeZoomActive, out _scopeZoomText);
+            }
+            else
+            {
+                _scopeZoomActive = false;
+                _scopeZoomText = string.Empty;
+            }
+        }
+
+        private static void EvaluateScopeZoomState(
+            WeaponStatsSnapshot firearmStats,
+            float adsBlend01,
+            out bool shouldShow,
+            out string labelText)
+        {
+            bool hasMagnifiedOptic = firearmStats.Slot == ActiveWeaponSlot.Firearm &&
+                                     (firearmStats.HasScope3x || firearmStats.HasScope6x);
+            shouldShow = hasMagnifiedOptic && adsBlend01 >= 0.45f;
+            labelText = shouldShow
+                ? string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} OPTIK · ZERO {1:0} m",
+                    WeaponUiFormatter.GetZoomLabelDe(firearmStats),
+                    firearmStats.ZeroingRangeMeters)
+                : string.Empty;
+        }
+
+        private static void RebuildModBadgesRow(
+            VisualElement container,
+            WeaponAttachmentFlags flags,
+            string namePrefix,
+            ref WeaponAttachmentFlags lastFlags,
+            ref bool hasRendered)
+        {
+            if (container == null)
+            {
+                return;
+            }
+
+            if (hasRendered && lastFlags == flags)
+            {
+                return;
+            }
+
+            hasRendered = true;
+            lastFlags = flags;
+            container.Clear();
+
+            if (flags == WeaponAttachmentFlags.None)
+            {
+                return;
+            }
+
+            WeaponAttachmentFlags[] orderedFlags = WeaponCatalogConfig.GetSingleFlags();
+            for (int i = 0; i < orderedFlags.Length; i++)
+            {
+                WeaponAttachmentFlags flag = orderedFlags[i];
+                if ((flags & flag) == 0)
+                {
+                    continue;
+                }
+
+                string tag = WeaponUiFormatter.GetAttachmentBadgeTag(flag);
+                if (string.IsNullOrEmpty(tag))
+                {
+                    continue;
+                }
+
+                var badge = new Label(tag);
+                badge.name = namePrefix + flag;
+                badge.AddToClassList("weapon-mod-badge");
+                if (flag == WeaponAttachmentFlags.Suppressor)
+                {
+                    badge.AddToClassList("weapon-mod-badge-stealth");
+                }
+                else if (flag == WeaponAttachmentFlags.Scope3x || flag == WeaponAttachmentFlags.Scope6x)
+                {
+                    badge.AddToClassList("weapon-mod-badge-optic");
+                }
+
+                badge.pickingMode = PickingMode.Ignore;
+                container.Add(badge);
             }
         }
 
