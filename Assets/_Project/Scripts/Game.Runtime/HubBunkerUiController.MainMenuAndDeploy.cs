@@ -153,6 +153,25 @@ namespace ZSE.Game.Runtime
 
                 card.Add(topRow);
                 card.Add(statsRow);
+
+                // Issue #40: the WHOLE profile card is a selection target (not only the small LADEN button), so a click
+                // anywhere on an inactive card activates that profile. Inner buttons (LADEN / LÖSCHEN) keep their own handlers.
+                if (!isSelected)
+                {
+                    card.AddToClassList("profile-card-selectable");
+                    card.RegisterCallback<ClickEvent>(evt =>
+                    {
+                        if (evt.target is Button || (evt.target is VisualElement hit && hit.GetFirstAncestorOfType<Button>() != null))
+                        {
+                            return;
+                        }
+
+                        EmitClickFeedback();
+                        _pendingDeleteProfileId = string.Empty;
+                        ProfileSelectRequested?.Invoke(capturedId);
+                    });
+                }
+
                 _profileList.Add(card);
             }
         }

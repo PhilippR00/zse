@@ -355,6 +355,7 @@ namespace ZSE.Game.Runtime
         public ProfileSaveRecord CreateProfile(string displayName)
         {
             InitializeIfNeeded();
+            CaptureActiveProfileBeforeSwitch();
             ProfileSaveRecord created = _catalog.CreateProfile(displayName, _itemsConfig, DateTime.UtcNow);
             HydrateRuntimeFromActiveProfile();
             PersistCatalogToDisk("PROFIL GESPEICHERT");
@@ -365,6 +366,14 @@ namespace ZSE.Game.Runtime
         public bool SelectProfile(string profileId)
         {
             InitializeIfNeeded();
+            if (_catalog.FindById(profileId) == null)
+            {
+                return false;
+            }
+
+            // Issue #40: flush the live session into the previously active profile BEFORE swapping, so switching
+            // back and forth between profiles never discards state of either profile.
+            CaptureActiveProfileBeforeSwitch();
             if (!_catalog.TrySelectProfile(profileId))
             {
                 return false;
@@ -374,6 +383,21 @@ namespace ZSE.Game.Runtime
             PersistCatalogToDisk("PROFIL GELADEN");
             NotifyStateChanged();
             return true;
+        }
+
+        private void CaptureActiveProfileBeforeSwitch()
+        {
+            if (_catalog == null || _session == null || !CanEditLocalHubProfile)
+            {
+                return;
+            }
+
+            _catalog.CaptureActiveProfileFromSession(
+                _session,
+                _selectedLoadout,
+                _selectedSectorId,
+                _selectedTimeOfDay,
+                DateTime.UtcNow);
         }
 
         public bool DeleteProfile(string profileId)

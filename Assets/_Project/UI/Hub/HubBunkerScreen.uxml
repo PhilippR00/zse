@@ -445,12 +445,14 @@
                                     <ui:Label name="hub-loadout-tile-label" text="" class="hub-tile-bar-label" />
                                     <ui:VisualElement class="hub-tile-bar-actions">
                                         <ui:Button name="hub-tile-unpack-btn" text="← LAGER" class="ghost-button hub-tile-action-btn" />
+                                        <ui:Button name="hub-tile-unpack-one-btn" text="← 1" class="ghost-button hub-tile-action-btn hub-tile-action-btn-narrow" />
+                                        <ui:Button name="hub-tile-unpack-half-btn" text="← ½" class="ghost-button hub-tile-action-btn hub-tile-action-btn-narrow" />
                                         <ui:Button name="hub-tile-split-btn" text="HALBIEREN" class="ghost-button hub-tile-action-btn" />
                                         <ui:Button name="hub-tile-rotate-btn" text="DREHEN [R]" class="ghost-button hub-tile-action-btn" />
                                         <ui:Button name="hub-tile-transfer-btn" text="↔ SECURE" class="ghost-button hub-tile-action-btn hub-tile-action-btn-last" />
                                     </ui:VisualElement>
                                 </ui:VisualElement>
-                                <ui:Label text="Tipp: Drag &amp; Drop aus Lager · Strg+Drag halbiert Stapel · [R] dreht · Rechtsklick legt zurück ins Lager." class="hub-pack-hint" />
+                                <ui:Label text="Tipp: +1 / +½ / ALLE packen Teilmengen in Rucksack (BP) oder Secure (SEC) · Drag &amp; Drop aus Lager · Strg+Drag halbiert Stapel · [R] dreht · Rechtsklick legt zurück ins Lager." class="hub-pack-hint" />
 
                                 <!-- Interactive 4-Slot Firearm Modding + Live Stats -->
                                 <ui:VisualElement name="loadout-modding-panel" class="loadout-modding-panel">

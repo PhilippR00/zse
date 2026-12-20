@@ -365,6 +365,9 @@ namespace ZSE.Core.Simulation
 
             if (targetX.HasValue && targetY.HasValue)
             {
+                // Issue #36: A single target cell can only hold one stack (<= MaxStack). Clamp BEFORE removing from the
+                // stash so dragging a big aggregated stash stack onto a cell never silently destroys the overflow.
+                quantity = Math.Min(quantity, Math.Max(1, def.MaxStack));
                 bool rot = targetRotated ?? false;
                 if (!CanPlaceOrMergeInGrid(dest, def.Id, quantity, targetX.Value, targetY.Value, rot))
                 {

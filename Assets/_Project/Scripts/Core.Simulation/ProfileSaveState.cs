@@ -287,6 +287,26 @@ namespace ZSE.Core.Simulation
             return true;
         }
 
+        /// <summary>
+        /// Issue #40: Writes the live hub session back into the CURRENTLY active profile record.
+        /// Must run BEFORE <see cref="CreateProfile"/> / <see cref="TrySelectProfile"/> swap the active profile,
+        /// otherwise any unsaved session state of the previous profile is lost once the session is re-hydrated.
+        /// </summary>
+        public bool CaptureActiveProfileFromSession(
+            HubRaidSession session,
+            LoadoutSelection loadout,
+            string sectorId,
+            RaidTimeOfDayPreset timeOfDay,
+            DateTime utcNow)
+        {
+            if (session == null || string.IsNullOrEmpty(ActiveProfileId))
+            {
+                return false;
+            }
+
+            return UpdateProfileFromSession(ActiveProfileId, session, loadout, sectorId, timeOfDay, utcNow);
+        }
+
         public bool TryDeleteProfile(string profileId)
         {
             if (string.IsNullOrWhiteSpace(profileId))

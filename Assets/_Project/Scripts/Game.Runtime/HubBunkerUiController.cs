@@ -178,6 +178,8 @@ namespace ZSE.Game.Runtime
         private VisualElement _hubLoadoutTileBar;
         private Label _hubLoadoutTileLabel;
         private Button _hubTileUnpackBtn;
+        private Button _hubTileUnpackOneBtn;
+        private Button _hubTileUnpackHalfBtn;
         private Button _hubTileSplitBtn;
         private Button _hubTileRotateBtn;
         private Button _hubTileTransferBtn;
@@ -1217,6 +1219,8 @@ namespace ZSE.Game.Runtime
             _hubLoadoutTileBar = Root.Q("hub-loadout-tile-bar");
             _hubLoadoutTileLabel = Root.Q<Label>("hub-loadout-tile-label");
             _hubTileUnpackBtn = Root.Q<Button>("hub-tile-unpack-btn");
+            _hubTileUnpackOneBtn = Root.Q<Button>("hub-tile-unpack-one-btn");
+            _hubTileUnpackHalfBtn = Root.Q<Button>("hub-tile-unpack-half-btn");
             _hubTileSplitBtn = Root.Q<Button>("hub-tile-split-btn");
             _hubTileRotateBtn = Root.Q<Button>("hub-tile-rotate-btn");
             _hubTileTransferBtn = Root.Q<Button>("hub-tile-transfer-btn");
@@ -1480,6 +1484,8 @@ namespace ZSE.Game.Runtime
             if (_skillTabCombatBtn != null) _skillTabCombatBtn.clicked += HandleSkillTabCombat;
             if (_skillTabTechBtn != null) _skillTabTechBtn.clicked += HandleSkillTabTech;
             if (_hubTileUnpackBtn != null) _hubTileUnpackBtn.clicked += HandleSelectedLoadoutTileUnpack;
+            if (_hubTileUnpackOneBtn != null) _hubTileUnpackOneBtn.clicked += HandleSelectedLoadoutTileUnpackOne;
+            if (_hubTileUnpackHalfBtn != null) _hubTileUnpackHalfBtn.clicked += HandleSelectedLoadoutTileUnpackHalf;
             if (_hubTileSplitBtn != null) _hubTileSplitBtn.clicked += HandleSelectedLoadoutTileSplit;
             if (_hubTileRotateBtn != null) _hubTileRotateBtn.clicked += HandleSelectedLoadoutTileRotate;
             if (_hubTileTransferBtn != null) _hubTileTransferBtn.clicked += HandleSelectedLoadoutTileTransfer;
@@ -1596,6 +1602,8 @@ namespace ZSE.Game.Runtime
             if (_skillTabCombatBtn != null) _skillTabCombatBtn.clicked -= HandleSkillTabCombat;
             if (_skillTabTechBtn != null) _skillTabTechBtn.clicked -= HandleSkillTabTech;
             if (_hubTileUnpackBtn != null) _hubTileUnpackBtn.clicked -= HandleSelectedLoadoutTileUnpack;
+            if (_hubTileUnpackOneBtn != null) _hubTileUnpackOneBtn.clicked -= HandleSelectedLoadoutTileUnpackOne;
+            if (_hubTileUnpackHalfBtn != null) _hubTileUnpackHalfBtn.clicked -= HandleSelectedLoadoutTileUnpackHalf;
             if (_hubTileSplitBtn != null) _hubTileSplitBtn.clicked -= HandleSelectedLoadoutTileSplit;
             if (_hubTileRotateBtn != null) _hubTileRotateBtn.clicked -= HandleSelectedLoadoutTileRotate;
             if (_hubTileTransferBtn != null) _hubTileTransferBtn.clicked -= HandleSelectedLoadoutTileTransfer;

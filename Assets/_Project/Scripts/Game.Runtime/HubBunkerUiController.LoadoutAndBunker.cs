@@ -590,46 +590,24 @@ namespace ZSE.Game.Runtime
                 var qtyBadge = new Label(string.Format(CultureInfo.InvariantCulture, "x{0}", stack.Quantity));
                 qtyBadge.AddToClassList("stash-qty-badge");
 
-                // Issue #8: Quick-Pack buttons (1-click pack to Backpack/Secure + Split/All for ammo/stacks) & Drag source!
+
+                // Issue #8 / #36: Quick-Pack buttons (+1 / half / ALL) for EVERY non-weapon stack (ammo, medical, consumables, loot, ...),
+                // routed to the Backpack AND (if it physically fits) the Secure container. Weapons keep single-item pack buttons.
                 string capturedItemId = stack.ItemId;
-                int capturedQty = stack.Quantity;
-                bool fitsSecure = hasDef && def.GridWidth <= 2 && def.GridHeight <= 2;
+                bool fitsSecure = StackTransferRules.FitsSecureContainer(hasDef ? def : null);
+                int[] quickAmounts = StackTransferRules.GetQuickTransferAmounts(hasDef ? def : null, stack.Quantity);
 
                 var packActions = new VisualElement();
                 packActions.AddToClassList("stash-pack-actions");
 
-                if (cat == ItemCategory.Ammo && stack.Quantity > 1)
+                if (quickAmounts.Length > 1)
                 {
-                    int halfQty = Math.Max(1, stack.Quantity / 2);
-                    var btnOne = new Button(() =>
+                    packActions.AddToClassList("stash-pack-actions-stacked");
+                    AddStashPackRow(packActions, capturedItemId, stack.Quantity, quickAmounts, toSecure: false);
+                    if (fitsSecure)
                     {
-                        EmitClickFeedback();
-                        PackItemToLoadoutRequested?.Invoke(capturedItemId, 1, false, null, null, null);
-                    });
-                    btnOne.name = "stash-pack-one-" + stack.ItemId;
-                    btnOne.text = "+1";
-                    btnOne.AddToClassList("stash-pack-btn");
-                    packActions.Add(btnOne);
-
-                    var btnHalf = new Button(() =>
-                    {
-                        EmitClickFeedback();
-                        PackItemToLoadoutRequested?.Invoke(capturedItemId, halfQty, false, null, null, null);
-                    });
-                    btnHalf.name = "stash-pack-half-" + stack.ItemId;
-                    btnHalf.text = string.Format(CultureInfo.InvariantCulture, "+{0}", halfQty);
-                    btnHalf.AddToClassList("stash-pack-btn");
-                    packActions.Add(btnHalf);
-
-                    var btnAll = new Button(() =>
-                    {
-                        EmitClickFeedback();
-                        PackItemToLoadoutRequested?.Invoke(capturedItemId, capturedQty, false, null, null, null);
-                    });
-                    btnAll.name = "stash-pack-all-" + stack.ItemId;
-                    btnAll.text = "ALLE";
-                    btnAll.AddToClassList("stash-pack-btn");
-                    packActions.Add(btnAll);
+                        AddStashPackRow(packActions, capturedItemId, stack.Quantity, quickAmounts, toSecure: true);
+                    }
                 }
                 else
                 {
@@ -664,14 +642,18 @@ namespace ZSE.Game.Runtime
                 card.Add(packActions);
 
                 // Drag directly from Stash list card into Loadout Backpack / Secure grids
+                int capturedQty = stack.Quantity;
+                int maxPerCell = hasDef ? Math.Max(1, def.MaxStack) : 1;
+                bool partialCapable = StackTransferRules.SupportsPartialTransfer(hasDef ? def : null, capturedQty);
                 card.RegisterCallback<PointerDownEvent>(evt =>
                 {
                     if (evt.button != 0) return;
                     if (evt.target is Button) return;
-                    bool split = evt.ctrlKey || evt.commandKey;
-                    int dragQty = (cat == ItemCategory.Ammo || (hasDef && def.MaxStack > 1))
-                        ? (split && capturedQty >= 2 ? Math.Max(1, capturedQty / 2) : capturedQty)
-                        : 1;
+                    bool split = (evt.ctrlKey || evt.commandKey) && partialCapable;
+                    int dragQty = split
+                        ? StackTransferRules.HalfQuantity(capturedQty)
+                        : (partialCapable ? capturedQty : 1);
+                    dragQty = Math.Min(dragQty, maxPerCell);
                     BeginHubItemDrag(evt, sourceKind: 0, itemId: capturedItemId, instanceId: string.Empty, quantity: dragQty, rotated: false, splitMode: split);
                 });
 
@@ -709,6 +691,48 @@ namespace ZSE.Game.Runtime
                 _session.Profile.ReconcileStashGridWithLegacyContainer();
                 RenderInteractiveGrid(_hubStashGridFrame, _session.Profile.StashGrid, cfg, cellSizePx: 26, maxRowsToDisplay: 4, gridKind: 1);
             }
+        }
+
+        /// <summary>
+        /// Issue #36: One row of quick-pack buttons (+1 / +half / ALLE) for a stash stack, targeting the Backpack (BP) or Secure (SEC).
+        /// Button names: "stash-pack-{one|half|all}-{itemId}" (BP) and "stash-pack-sec-{one|half|all}-{itemId}" (SEC).
+        /// </summary>
+        private void AddStashPackRow(VisualElement parent, string itemId, int totalQuantity, int[] amounts, bool toSecure)
+        {
+            var row = new VisualElement();
+            row.name = (toSecure ? "stash-pack-row-sec-" : "stash-pack-row-bp-") + itemId;
+            row.AddToClassList("stash-pack-row");
+
+            var tag = new Label(toSecure ? "SEC" : "BP");
+            tag.AddToClassList("stash-pack-row-tag");
+            if (toSecure)
+            {
+                tag.AddToClassList("stash-pack-row-tag-sec");
+            }
+            tag.pickingMode = PickingMode.Ignore;
+            row.Add(tag);
+
+            for (int a = 0; a < amounts.Length; a++)
+            {
+                int amount = amounts[a];
+                string kind = amount >= totalQuantity ? "all" : (amount == 1 ? "one" : "half");
+                var btn = new Button(() =>
+                {
+                    EmitClickFeedback();
+                    PackItemToLoadoutRequested?.Invoke(itemId, amount, toSecure, null, null, null);
+                });
+                btn.name = (toSecure ? "stash-pack-sec-" : "stash-pack-") + kind + "-" + itemId;
+                btn.text = kind == "all" ? "ALLE" : string.Format(CultureInfo.InvariantCulture, "+{0}", amount);
+                btn.AddToClassList("stash-pack-btn");
+                if (toSecure)
+                {
+                    btn.AddToClassList("stash-pack-btn-sec");
+                }
+
+                row.Add(btn);
+            }
+
+            parent.Add(row);
         }
 
         private void RenderLoadoutPreviewGrids(ItemsAndLoadoutsConfig cfg)
@@ -940,9 +964,25 @@ namespace ZSE.Game.Runtime
                     _selectedLoadoutTileInSecure ? "SECURE" : "RUCKSACK");
             }
 
+            bool selPartial = cfg.TryGetItem(sel.ItemId, out ItemDefinition selDef) &&
+                              StackTransferRules.SupportsPartialTransfer(selDef, sel.Quantity);
             if (_hubTileSplitBtn != null)
             {
                 _hubTileSplitBtn.SetEnabled(sel.Quantity >= 2);
+            }
+
+            // Issue #36: partial return (1 / half) from Rucksack/Secure back into the stash for every non-weapon stack.
+            if (_hubTileUnpackOneBtn != null)
+            {
+                _hubTileUnpackOneBtn.SetEnabled(selPartial);
+            }
+
+            if (_hubTileUnpackHalfBtn != null)
+            {
+                _hubTileUnpackHalfBtn.text = selPartial
+                    ? string.Format(CultureInfo.InvariantCulture, "← {0}", StackTransferRules.HalfQuantity(sel.Quantity))
+                    : "← ½";
+                _hubTileUnpackHalfBtn.SetEnabled(selPartial && StackTransferRules.HalfQuantity(sel.Quantity) > 1);
             }
 
             if (_hubTileRotateBtn != null)
@@ -964,6 +1004,34 @@ namespace ZSE.Game.Runtime
             bool sec = _selectedLoadoutTileInSecure;
             _selectedLoadoutTileId = string.Empty;
             UnpackLoadoutInstanceRequested?.Invoke(id, sec, null, null, null, null);
+        }
+
+        private void HandleSelectedLoadoutTileUnpackOne()
+        {
+            UnpackSelectedLoadoutTilePartial(half: false);
+        }
+
+        private void HandleSelectedLoadoutTileUnpackHalf()
+        {
+            UnpackSelectedLoadoutTilePartial(half: true);
+        }
+
+        private void UnpackSelectedLoadoutTilePartial(bool half)
+        {
+            if (string.IsNullOrEmpty(_selectedLoadoutTileId) || _session == null) return;
+            InventoryGrid grid = _selectedLoadoutTileInSecure
+                ? _session.Profile.LoadoutSecureGrid
+                : _session.Profile.LoadoutBackpackGrid;
+            GridItemPlacement sel = grid.FindByInstanceId(_selectedLoadoutTileId);
+            if (sel == null || !_session.Config.TryGetItem(sel.ItemId, out ItemDefinition def) ||
+                !StackTransferRules.SupportsPartialTransfer(def, sel.Quantity))
+            {
+                return;
+            }
+
+            EmitClickFeedback();
+            int qty = half ? StackTransferRules.HalfQuantity(sel.Quantity) : 1;
+            UnpackLoadoutInstanceRequested?.Invoke(_selectedLoadoutTileId, _selectedLoadoutTileInSecure, qty, null, null, null);
         }
 
         private void HandleSelectedLoadoutTileSplit()

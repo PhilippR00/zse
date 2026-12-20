@@ -186,6 +186,60 @@ namespace ZSE.Core.Simulation
         }
     }
 
+    /// <summary>
+    /// Issue #36: Deterministic rules for partial (1 / half / all) stash &lt;-&gt; loadout transfers.
+    /// Every non-weapon stack with Quantity &gt; 1 (ammo, medical, consumables, loot, antidotes, attachments)
+    /// supports partial transfers; weapons always move as single, whole items.
+    /// </summary>
+    public static class StackTransferRules
+    {
+        public static bool IsWeaponCategory(ItemCategory category)
+        {
+            return category == ItemCategory.MeleeWeapon || category == ItemCategory.Firearm;
+        }
+
+        public static bool SupportsPartialTransfer(ItemDefinition definition, int quantity)
+        {
+            return definition != null && quantity >= 2 && !IsWeaponCategory(definition.Category);
+        }
+
+        /// <summary>Secure container (2x2 grid) only accepts items that physically fit into it.</summary>
+        public static bool FitsSecureContainer(ItemDefinition definition)
+        {
+            return definition != null && definition.GridWidth <= 2 && definition.GridHeight <= 2;
+        }
+
+        public static int HalfQuantity(int quantity)
+        {
+            return Math.Max(1, quantity / 2);
+        }
+
+        /// <summary>
+        /// Returns the distinct, ascending quick-transfer amounts for a stack: {1, half, all}.
+        /// Weapons and single items only offer a single whole-item amount.
+        /// </summary>
+        public static int[] GetQuickTransferAmounts(ItemDefinition definition, int quantity)
+        {
+            if (quantity <= 0)
+            {
+                return Array.Empty<int>();
+            }
+
+            if (!SupportsPartialTransfer(definition, quantity))
+            {
+                return new[] { 1 };
+            }
+
+            int half = HalfQuantity(quantity);
+            if (half <= 1)
+            {
+                return new[] { 1, quantity };
+            }
+
+            return half >= quantity ? new[] { 1, quantity } : new[] { 1, half, quantity };
+        }
+    }
+
     public readonly struct ItemStack : IEquatable<ItemStack>
     {
         public string ItemId { get; }

@@ -593,6 +593,10 @@ namespace ZSE.Game.Runtime
                     _uiController.SetProfileFeedback($"Profil '{active.DisplayName}' aktiv.", isWarning: false);
                 }
             }
+            else if (_uiController != null)
+            {
+                _uiController.SetProfileFeedback("Profil konnte nicht geladen werden.", isWarning: true);
+            }
         }
 
         private void HandleProfileDeleteRequested(string profileId)

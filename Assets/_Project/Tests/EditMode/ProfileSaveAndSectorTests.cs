@@ -85,6 +85,68 @@ namespace ZSE.Tests.EditMode
         }
 
         [Test]
+        public void ProfileCatalog_CreateSecondProfile_KeepsFirstSelectableAndFlushesLiveSessionStateBeforeSwitching()
+        {
+            // Issue #40: after creating a new profile the previous profile must stay fully selectable and keep ALL of its state.
+            var config = ItemsAndLoadoutsConfig.Default();
+            var catalog = new ProfileCatalogState();
+            ProfileSaveRecord tester = catalog.CreateProfile("Tester", config, FixedUtc);
+            HubRaidSession testerSession = catalog.ApplyProfileToSession(tester, config);
+
+            // Unsaved live session progress of the currently active profile ...
+            testerSession.Profile.AddCredits(1234);
+            testerSession.Profile.AddToStash("loot_scrap_metal", 3);
+            LoadoutSelection loadout = config.CreateDefaultLoadoutSelection();
+
+            // ... must be flushed into its record before the new profile becomes active.
+            Assert.That(catalog.CaptureActiveProfileFromSession(testerSession, loadout, "sector_01_lindenstrasse", RaidTimeOfDayPreset.LateAutumnDay, FixedUtc.AddMinutes(1)), Is.True);
+            ProfileSaveRecord drakton = catalog.CreateProfile("Drakton", config, FixedUtc.AddMinutes(2));
+
+            Assert.That(catalog.Profiles.Count, Is.EqualTo(2), "Creating a profile must never replace/overwrite existing profiles.");
+            Assert.That(catalog.ActiveProfileId, Is.EqualTo(drakton.ProfileId));
+            Assert.That(catalog.FindById(tester.ProfileId), Is.SameAs(tester));
+            Assert.That(tester.Credits, Is.EqualTo(config.StartingCredits + 1234));
+            Assert.That(drakton.Credits, Is.EqualTo(config.StartingCredits));
+
+            // Round-trip through disk format: both profiles survive and either can be activated afterwards.
+            ProfileCatalogState reloaded = ProfileSaveSerializer.DeserializeCatalog(ProfileSaveSerializer.SerializeCatalog(catalog));
+            Assert.That(reloaded.Profiles.Count, Is.EqualTo(2));
+            Assert.That(reloaded.ActiveProfileId, Is.EqualTo(drakton.ProfileId));
+
+            for (int round = 0; round < 3; round++)
+            {
+                Assert.That(reloaded.TrySelectProfile(tester.ProfileId), Is.True);
+                HubRaidSession backToTester = reloaded.ApplyProfileToSession(reloaded.ActiveProfile, config);
+                Assert.That(backToTester.Profile.Credits, Is.EqualTo(config.StartingCredits + 1234 + round));
+                Assert.That(backToTester.Profile.Stash.GetCount("loot_scrap_metal"), Is.GreaterThanOrEqualTo(3));
+
+                backToTester.Profile.AddCredits(1);
+                Assert.That(reloaded.CaptureActiveProfileFromSession(backToTester, loadout, "sector_01_lindenstrasse", RaidTimeOfDayPreset.LateAutumnDay, FixedUtc.AddMinutes(10 + round)), Is.True);
+
+                Assert.That(reloaded.TrySelectProfile(drakton.ProfileId), Is.True);
+                HubRaidSession drakSession = reloaded.ApplyProfileToSession(reloaded.ActiveProfile, config);
+                Assert.That(drakSession.Profile.Credits, Is.EqualTo(config.StartingCredits));
+            }
+
+            Assert.That(reloaded.FindById(tester.ProfileId).Credits, Is.EqualTo(config.StartingCredits + 1234 + 3));
+        }
+
+        [Test]
+        public void ProfileCatalog_CaptureActiveProfile_WithoutActiveProfileOrSession_IsNoOp()
+        {
+            var config = ItemsAndLoadoutsConfig.Default();
+            var empty = new ProfileCatalogState();
+            HubRaidSession session = new HubRaidSession(config);
+            LoadoutSelection loadout = config.CreateDefaultLoadoutSelection();
+
+            Assert.That(empty.CaptureActiveProfileFromSession(session, loadout, "sector_01_lindenstrasse", RaidTimeOfDayPreset.LateAutumnDay, FixedUtc), Is.False);
+
+            var catalog = new ProfileCatalogState();
+            catalog.CreateProfile("Solo", config, FixedUtc);
+            Assert.That(catalog.CaptureActiveProfileFromSession(null, loadout, "sector_01_lindenstrasse", RaidTimeOfDayPreset.LateAutumnDay, FixedUtc), Is.False);
+        }
+
+        [Test]
         public void ProfileSaveSerializer_RoundTripsCatalogAndProfile_DeterministicallyAcrossCultures()
         {
             CultureInfo originalCulture = Thread.CurrentThread.CurrentCulture;

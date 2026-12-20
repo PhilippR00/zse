@@ -77,6 +77,124 @@ namespace ZSE.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Issue36_HubStashList_OffersOneHalfAllForEveryNonWeaponStack_ToBackpackAndSecure()
+        {
+#if UNITY_EDITOR
+            string tempRoot = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "zse_issue36_" + System.Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(tempRoot);
+            try
+            {
+                AsyncOperation loadOp = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                    HubBunkerScenePath,
+                    new LoadSceneParameters(LoadSceneMode.Single));
+                Assert.That(loadOp, Is.Not.Null);
+                while (!loadOp.isDone) yield return null;
+                yield return null;
+
+                ZseGameApp app = ZseGameApp.Instance;
+                HubBunkerUiController ui = Object.FindAnyObjectByType<HubBunkerUiController>();
+                HubBunkerSceneController sceneCtrl = Object.FindAnyObjectByType<HubBunkerSceneController>();
+                Assert.That(app, Is.Not.Null);
+                Assert.That(ui, Is.Not.Null);
+                Assert.That(sceneCtrl, Is.Not.Null);
+
+                app.ConfigureIsolatedSaveStore(tempRoot, reloadCatalog: true);
+                app.CreateProfile("Splitter");
+                PlayerProfileState profile = app.Session.Profile;
+
+                // Deterministic stash: stackable non-weapon items (ammo, medical, consumable, loot) + one weapon.
+                string[] stackables = { "ammo_9mm", "med_bandage", "loot_canned_food", "loot_scrap_metal" };
+                for (int i = 0; i < stackables.Length; i++)
+                {
+                    profile.RemoveUpToFromStash(stackables[i], profile.Stash.GetCount(stackables[i]));
+                }
+
+                profile.AddToStash("ammo_9mm", 40);
+                profile.AddToStash("med_bandage", 8);
+                profile.AddToStash("loot_canned_food", 6);
+                profile.AddToStash("loot_scrap_metal", 9);
+                profile.AddToStash("melee_combat_knife", 1);
+
+                ui.SetMainMenuVisible(false);
+                ui.SelectTab(HubBunkerTab.Loadout, notify: false);
+                sceneCtrl.PushStateToUi();
+                yield return null;
+
+                // 1. Every non-weapon stack (not only ammo) exposes +1 / +half / ALLE for Backpack AND Secure.
+                for (int i = 0; i < stackables.Length; i++)
+                {
+                    string id = stackables[i];
+                    Assert.That(ui.Root.Q<Button>("stash-pack-one-" + id), Is.Not.Null, "Missing BP +1 for " + id);
+                    Assert.That(ui.Root.Q<Button>("stash-pack-half-" + id), Is.Not.Null, "Missing BP +half for " + id);
+                    Assert.That(ui.Root.Q<Button>("stash-pack-all-" + id), Is.Not.Null, "Missing BP ALLE for " + id);
+                    Assert.That(ui.Root.Q<Button>("stash-pack-sec-one-" + id), Is.Not.Null, "Missing SEC +1 for " + id);
+                    Assert.That(ui.Root.Q<Button>("stash-pack-sec-half-" + id), Is.Not.Null, "Missing SEC +half for " + id);
+                    Assert.That(ui.Root.Q<Button>("stash-pack-sec-all-" + id), Is.Not.Null, "Missing SEC ALLE for " + id);
+                }
+
+                // 2. Weapons keep single whole-item pack buttons only.
+                Assert.That(ui.Root.Q<Button>("stash-pack-bp-melee_combat_knife"), Is.Not.Null);
+                Assert.That(ui.Root.Q<Button>("stash-pack-half-melee_combat_knife"), Is.Null);
+                Assert.That(ui.Root.Q<Button>("stash-pack-one-melee_combat_knife"), Is.Null);
+
+                // 3. Real button clicks move exactly 1 / half / all with strictly invariant totals (scrap: 9 in stash).
+                const string scrap = "loot_scrap_metal";
+                ClickSubmit(ui.Root.Q<Button>("stash-pack-one-" + scrap));
+                yield return null;
+                Assert.That(profile.LoadoutBackpackGrid.GetCount(scrap), Is.EqualTo(1));
+                Assert.That(profile.Stash.GetCount(scrap), Is.EqualTo(8));
+
+                ClickSubmit(ui.Root.Q<Button>("stash-pack-half-" + scrap));
+                yield return null;
+                Assert.That(profile.LoadoutBackpackGrid.GetCount(scrap), Is.EqualTo(5));
+                Assert.That(profile.Stash.GetCount(scrap), Is.EqualTo(4));
+
+                ClickSubmit(ui.Root.Q<Button>("stash-pack-sec-one-" + scrap));
+                yield return null;
+                Assert.That(profile.LoadoutSecureGrid.GetCount(scrap), Is.EqualTo(1));
+                Assert.That(profile.Stash.GetCount(scrap), Is.EqualTo(3));
+
+                ClickSubmit(ui.Root.Q<Button>("stash-pack-sec-all-" + scrap));
+                yield return null;
+                Assert.That(profile.LoadoutSecureGrid.GetCount(scrap), Is.EqualTo(4));
+                Assert.That(profile.Stash.GetCount(scrap), Is.EqualTo(0));
+                Assert.That(profile.GetTotalPackedLoadoutCount(scrap), Is.EqualTo(9));
+
+                // 4. Return path: partial unpack buttons for the selected loadout tile exist; core return keeps totals.
+                Assert.That(ui.Root.Q<Button>("hub-tile-unpack-one-btn"), Is.Not.Null);
+                Assert.That(ui.Root.Q<Button>("hub-tile-unpack-half-btn"), Is.Not.Null);
+                GridItemPlacement secTile = profile.LoadoutSecureGrid.Placements[0];
+                Assert.That(app.TryUnpackHubLoadoutInstanceToStash(secTile.InstanceId, true, 1, null, null, null), Is.True);
+                Assert.That(profile.Stash.GetCount(scrap), Is.EqualTo(1));
+                Assert.That(profile.GetTotalPackedLoadoutCount(scrap), Is.EqualTo(8));
+            }
+            finally
+            {
+                try
+                {
+                    System.IO.Directory.Delete(tempRoot, recursive: true);
+                }
+                catch (System.IO.IOException)
+                {
+                    // transient OS temp lock
+                }
+            }
+#else
+            yield return null;
+#endif
+        }
+
+        private static void ClickSubmit(Button button)
+        {
+            Assert.That(button, Is.Not.Null, "Attempted to click a null UI Toolkit Button.");
+            using (var evt = NavigationSubmitEvent.GetPooled())
+            {
+                evt.target = button;
+                button.SendEvent(evt);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Bug067_QuitButtons_ExistInMainMenuAndOptionsAndGuardInRaid()
         {
 #if UNITY_EDITOR
