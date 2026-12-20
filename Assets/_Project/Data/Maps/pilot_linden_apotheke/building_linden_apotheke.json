@@ -117,7 +117,6 @@
         { "x": 4, "z": 3, "dir": "N", "kind": "D_INT", "label": "Rezeptur <-> Lager" }
       ],
       "anchors": [
-        { "x": 1, "z": 3, "kind": "LOOT_MED", "label": "Theken-Medkit" },
         { "x": 4, "z": 2, "kind": "LOOT_MED", "label": "Rezeptur-Gegenmittel" },
         { "x": 5, "z": 5, "kind": "LOOT_SUPPLY", "label": "Lager-Vorräte" }
       ]
@@ -162,8 +161,7 @@
       ],
       "anchors": [
         { "x": 1, "z": 4, "kind": "LOOT_MED", "label": "Praxis-Medizinschrank" },
-        { "x": 4, "z": 4, "kind": "LOOT_TECH", "label": "Büro-Elektronik" },
-        { "x": 0, "z": 1, "kind": "LOOT_SUPPLY", "label": "Pausenraum-Kiste" }
+        { "x": 4, "z": 4, "kind": "LOOT_TECH", "label": "Büro-Elektronik" }
       ]
     }
   ],

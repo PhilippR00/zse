@@ -283,12 +283,6 @@
           "label": "Kühlschrank-Antidot"
         },
         {
-          "x": 1,
-          "z": 4,
-          "kind": "LOOT_MED",
-          "label": "Behandlungs-Medkit"
-        },
-        {
           "x": 6,
           "z": 5,
           "kind": "LOOT_SUPPLY",
@@ -504,12 +498,6 @@
           "z": 4,
           "kind": "LOOT_TECH",
           "label": "Diagnose-PC"
-        },
-        {
-          "x": 0,
-          "z": 1,
-          "kind": "LOOT_SUPPLY",
-          "label": "Bereitschafts-Spind"
         }
       ]
     }

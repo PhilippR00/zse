@@ -354,12 +354,6 @@
       ],
       "anchors": [
         {
-          "x": 2,
-          "z": 5,
-          "kind": "LOOT_SUPPLY",
-          "label": "Hilfsgüter-Tische"
-        },
-        {
           "x": 8,
           "z": 1,
           "kind": "LOOT_TECH",
@@ -665,12 +659,6 @@
           "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "Rucksack-Depot"
-        },
-        {
-          "x": 8,
-          "z": 5,
-          "kind": "LOOT_SUPPLY",
-          "label": "Lehrer-Spinde"
         }
       ]
     }

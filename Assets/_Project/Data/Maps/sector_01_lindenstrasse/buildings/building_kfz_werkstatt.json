@@ -303,12 +303,6 @@
       ],
       "anchors": [
         {
-          "x": 2,
-          "z": 4,
-          "kind": "LOOT_TECH",
-          "label": "Motorblock-Werkbank"
-        },
-        {
           "x": 7,
           "z": 1,
           "kind": "LOOT_TECH",
@@ -564,12 +558,6 @@
           "z": 5,
           "kind": "LOOT_TECH",
           "label": "Batterien & Kabel"
-        },
-        {
-          "x": 7,
-          "z": 5,
-          "kind": "LOOT_TECH",
-          "label": "Werkstatt-Funk"
         },
         {
           "x": 0,

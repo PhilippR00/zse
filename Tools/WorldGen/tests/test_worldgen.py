@@ -240,8 +240,14 @@ class TestWorldGenPipeline(unittest.TestCase):
                 self.assertAlmostEqual(bdata["gridDepth"] * bdata["gridCellSizeMeters"], poi["footprintMeters"][1], places=3)
                 self.assertAlmostEqual(bdata["worldPlacement"]["centerX"], poi["center"][0], places=3)
                 self.assertAlmostEqual(bdata["worldPlacement"]["centerZ"], poi["center"][1], places=3)
+                total_loot_anchors = sum(len(fl.get("anchors", [])) for fl in bdata["floors"])
+                self.assertTrue(2 <= total_loot_anchors <= 4, f"{bpath.name}: expected 2..4 loot anchors, got {total_loot_anchors}")
                 checked += 1
         self.assertEqual(checked, 20)
+        pilot = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps" / "pilot_linden_apotheke" / "building_linden_apotheke.json"
+        pilot_data = json.loads(pilot.read_text(encoding="utf-8"))
+        pilot_loot_anchors = sum(len(fl.get("anchors", [])) for fl in pilot_data["floors"])
+        self.assertTrue(2 <= pilot_loot_anchors <= 4, f"{pilot.name}: expected 2..4 loot anchors, got {pilot_loot_anchors}")
 
     def test_blender_builders_have_single_fbx_owner(self):
         """Enforces the strict Single-Owner rule for all Blender scripts under Tools/Blender/.
@@ -359,7 +365,7 @@ class TestWorldGenPipeline(unittest.TestCase):
                 "build_groundcover_clump",
                 "build_autumn_tree",
             }
-            asset_prefixes = ("Env_", "Prop_", "Mod_", "Landmark_", "Char_", "WP_")
+            asset_prefixes = ("Env_", "Prop_", "Mod_", "Landmark_", "Char_", "WP_", "Item_")
 
             def _record_asset_str(val: str) -> None:
                 if val.startswith(asset_prefixes):
@@ -470,6 +476,23 @@ class TestWorldGenPipeline(unittest.TestCase):
             "WP_Mod_TacLight.fbx",
         }
         self.assertEqual(script_exports.get("build_weapons_v2.py"), expected_weapons_v2_all)
+
+        # World items builder must own ALL 12 bespoke non-weapon/non-mod pickup FBXs
+        expected_world_items_all = {
+            "Item_Med_Antidote.fbx",
+            "Item_Med_Bandage.fbx",
+            "Item_MedKit.fbx",
+            "Item_CannedFood.fbx",
+            "Item_WaterBottle.fbx",
+            "Item_MedSupplies.fbx",
+            "Item_Ammo_9mm.fbx",
+            "Item_Ammo_12g.fbx",
+            "Item_Ammo_556.fbx",
+            "Item_Electronics.fbx",
+            "Item_ScrapMetal.fbx",
+            "Item_VehicleParts.fbx",
+        }
+        self.assertEqual(script_exports.get("build_world_items.py"), expected_world_items_all)
 
         # Pin critical v3 & refactored single-owner domains so ownership cannot drift
         expected_v3_vegetation = {
