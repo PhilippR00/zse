@@ -266,6 +266,24 @@ namespace ZSE.Game.Runtime
             return null;
         }
 
+        public static void DestroySingletonForTests()
+        {
+            if (Instance != null)
+            {
+                GameObject go = Instance.gameObject;
+                Instance.Hide();
+                Instance = null;
+                if (Application.isPlaying)
+                {
+                    Destroy(go);
+                }
+                else
+                {
+                    DestroyImmediate(go);
+                }
+            }
+        }
+
         private void Awake()
         {
             if (Instance != null && Instance != this)
@@ -575,6 +593,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            rootElement.pickingMode = PickingMode.Ignore;
             _rootElement = rootElement.Q("loading-overlay-root") ?? rootElement;
             _backdropArt = rootElement.Q("loading-backdrop-art");
             _emblem = rootElement.Q("loading-emblem");

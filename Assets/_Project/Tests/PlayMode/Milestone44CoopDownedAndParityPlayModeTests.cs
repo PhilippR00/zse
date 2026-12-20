@@ -384,6 +384,7 @@ namespace ZSE.Tests.PlayMode
 #endif
             HubBunkerUiController ui = _uiGo.AddComponent<HubBunkerUiController>();
             _uiGo.SetActive(true);
+            pr.sortingOrder = 500;
             yield return null;
 
             SetPanelRenderer(pr);

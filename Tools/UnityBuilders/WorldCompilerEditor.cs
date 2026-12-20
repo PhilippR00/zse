@@ -8240,8 +8240,9 @@ public static class WorldCompilerEditor
             else if (IsHighValueWeaponOrTechPoi(buildingId))
             {
                 // High-value POIs (police, townhall, pharmacy, commercial, workshop, industrial)
-                // deterministically distribute Sprint 4 firearms & modular weapon attachments.
-                int hvBucket = (techHighValueOrdinal++) % 8;
+                // deterministically distribute all 7 Sprint 4 firearms & base weapon attachments
+                // across the 2–4 crates/building cap (loot_electronics stays guaranteed in standard tech crates).
+                int hvBucket = (techHighValueOrdinal++) % 7;
                 switch (hvBucket)
                 {
                     case 0:
@@ -8270,10 +8271,6 @@ public static class WorldCompilerEditor
                         itemId = "mod_extended_mag";
                         qty = 1;
                         preferSecure = true;
-                        break;
-                    case 6:
-                        itemId = "loot_electronics";
-                        qty = 2;
                         break;
                     default:
                         itemId = "mod_tactical_light";

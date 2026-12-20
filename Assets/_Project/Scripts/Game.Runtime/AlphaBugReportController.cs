@@ -749,6 +749,8 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            Root.pickingMode = PickingMode.Ignore;
+
             QueryElements();
             BindControls();
             Render();

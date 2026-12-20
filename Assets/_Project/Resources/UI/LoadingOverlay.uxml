@@ -1,6 +1,6 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Style src="LoadingOverlay.uss" />
-    <ui:VisualElement name="loading-overlay-root" class="loading-root hidden" picking-mode="Position">
+    <ui:VisualElement name="loading-overlay-root" class="loading-root hidden" picking-mode="Ignore">
 
         <!-- Fullscreen atmospheric key art backdrop + calm dark scrims -->
         <ui:VisualElement name="loading-backdrop-art" class="loading-backdrop-art" picking-mode="Ignore" />
