@@ -356,6 +356,11 @@ namespace ZSE.Tests.PlayMode
                 // Deploy into Map01_Lindenstrasse and verify LIVE modifier wiring in RaidGameCoordinator!
                 Assert.That(app.SelectSector("sector_01_lindenstrasse"), Is.True);
                 Assert.That(app.DeployToSelectedSector(loadScene: true), Is.True);
+                float loadDeadline = Time.realtimeSinceStartup + 10f;
+                while (SceneManager.GetActiveScene().name != "Map01_Lindenstrasse" && Time.realtimeSinceStartup < loadDeadline)
+                {
+                    yield return null;
+                }
                 yield return null;
                 yield return null;
 

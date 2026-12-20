@@ -91,7 +91,7 @@ namespace ZSE.Game.Runtime
                     "Nahkampf · {0} DMG · {1:0} m Lärm",
                     meleeStats.Damage,
                     meleeStats.EffectiveNoiseRadius)
-                : "Waffe aus dem Lager hierher ziehen";
+                : "Waffe aus dem Lager hierhin ziehen";
             RenderWeaponDropSlot(
                 _loadoutMeleeDropSlot,
                 _loadoutMeleeEmptyGlyph,
@@ -123,7 +123,7 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                firearmSubText = "Waffe aus dem Lager hierher ziehen";
+                firearmSubText = "Waffe aus dem Lager hierhin ziehen";
             }
 
             RenderWeaponDropSlot(
