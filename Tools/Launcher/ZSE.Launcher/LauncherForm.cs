@@ -815,6 +815,7 @@ namespace ZSE.Launcher
                 Text = "ERNEUT VERSUCHEN",
                 Variant = ZseButtonVariant.PrimaryAmber,
                 Size = new Size(154, 28),
+                Visible = false,
                 Font = new Font("Segoe UI", 7.75f, FontStyle.Bold),
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Right
             };

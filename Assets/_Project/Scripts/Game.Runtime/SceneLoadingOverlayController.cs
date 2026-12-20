@@ -96,7 +96,7 @@ namespace ZSE.Game.Runtime
     [DefaultExecutionOrder(-80)]
     [RequireComponent(typeof(PanelRenderer))]
     [AutoStaticsCleanup]
-    public sealed class SceneLoadingOverlayController : MonoBehaviour
+    public sealed partial class SceneLoadingOverlayController : MonoBehaviour
     {
         public const string UxmlResourcePath = "UI/LoadingOverlay";
         public const string KeyArtResourcePath = "UI/T_UI_LoadingKeyArt";
