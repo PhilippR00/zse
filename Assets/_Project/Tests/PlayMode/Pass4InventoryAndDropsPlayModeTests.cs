@@ -359,11 +359,11 @@ namespace ZSE.Tests.PlayMode
             }
 
             Assert.That(axeDrop, Is.Not.Null, "Dropped weapon must spawn a pickable World-Drop.");
-            Assert.That(foodDrop, Is.Not.Null, "Dropped item must spawn a pickable tactical pouch World-Drop.");
+            Assert.That(foodDrop, Is.Not.Null, "Dropped item must spawn a pickable World-Drop.");
             Assert.That(axeDrop.transform.Find("WorldDropWeapon_melee_fire_axe"), Is.Not.Null,
                 "Dropped weapon must instantiate its WP_*_World.prefab 3D mesh.");
-            Assert.That(foodDrop.transform.Find("DropPouchBody"), Is.Not.Null,
-                "Dropped non-weapon item must spawn compact yellow DropPouchBody.");
+            Assert.That(foodDrop.transform.Find("WorldDropItem_loot_canned_food"), Is.Not.Null,
+                "Dropped non-weapon item must instantiate its Item_* 3D mesh prefab.");
 
             // Verify grounded in front of player & offset from each other
             float axeDist = Vector3.Distance(new Vector3(axeDrop.transform.position.x, playerPos.y, axeDrop.transform.position.z), playerPos);
@@ -385,7 +385,7 @@ namespace ZSE.Tests.PlayMode
             yield return null;
 
             Assert.That(axeDropGo == null, Is.True, "Picked-up weapon drop GameObject must be destroyed cleanly.");
-            Assert.That(foodDropGo == null, Is.True, "Picked-up pouch drop GameObject must be destroyed cleanly.");
+            Assert.That(foodDropGo == null, Is.True, "Picked-up item drop GameObject must be destroyed cleanly.");
             Assert.That(coord.Session.CurrentRaid.BackpackGrid.GetCount("melee_fire_axe"), Is.EqualTo(1));
             Assert.That(coord.Session.CurrentRaid.BackpackGrid.GetCount("loot_canned_food"), Is.GreaterThanOrEqualTo(foodQtyDropped));
             Assert.That(coord.DynamicLootContainers.Count, Is.EqualTo(0), "DynamicLootContainers must unregister despawned drops.");

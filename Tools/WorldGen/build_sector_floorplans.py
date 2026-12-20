@@ -178,7 +178,6 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
                 {"x": 6, "z": 4, "dir": "N", "kind": "D_INT"},
             ],
             "anchors": [
-                {"x": 2, "z": 1, "kind": "LOOT_SUPPLY", "label": "Konserven-Regal"},
                 {"x": 7, "z": 1, "kind": "LOOT_SUPPLY", "label": "Kassen-Vorräte"},
                 {"x": 1, "z": 5, "kind": "LOOT_SUPPLY", "label": "Paletten-Lager"},
                 {"x": 7, "z": 5, "kind": "LOOT_TECH", "label": "Büro-Elektronik"},
@@ -237,7 +236,6 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
                 ],
                 "anchors": [
                     {"x": 5, "z": 2, "kind": "LOOT_MED", "label": "Kühlschrank-Antidot"},
-                    {"x": 1, "z": 4, "kind": "LOOT_MED", "label": "Behandlungs-Medkit"},
                     {"x": 6, "z": 5, "kind": "LOOT_SUPPLY", "label": "Verbands-Lager"},
                 ],
             },
@@ -259,7 +257,6 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
                 "anchors": [
                     {"x": 1, "z": 4, "kind": "LOOT_MED", "label": "OP-Schrank"},
                     {"x": 5, "z": 4, "kind": "LOOT_TECH", "label": "Diagnose-PC"},
-                    {"x": 0, "z": 1, "kind": "LOOT_SUPPLY", "label": "Bereitschafts-Spind"},
                 ],
             },
         ],
@@ -309,7 +306,6 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
                     {"x": 7, "z": 3, "dir": "N", "kind": "D_INT"},
                 ],
                 "anchors": [
-                    {"x": 2, "z": 4, "kind": "LOOT_TECH", "label": "Motorblock-Werkbank"},
                     {"x": 7, "z": 1, "kind": "LOOT_TECH", "label": "KFZ-Ersatzteile"},
                     {"x": 7, "z": 5, "kind": "LOOT_SUPPLY", "label": "Werkzeugkoffer"},
                 ],
@@ -330,7 +326,6 @@ def _build_sector_01_buildings(world: dict, meta: dict) -> dict:
                 ],
                 "anchors": [
                     {"x": 1, "z": 5, "kind": "LOOT_TECH", "label": "Batterien & Kabel"},
-                    {"x": 7, "z": 5, "kind": "LOOT_TECH", "label": "Werkstatt-Funk"},
                     {"x": 0, "z": 1, "kind": "LOOT_MED", "label": "Betriebs-Verbandkasten"},
                 ],
             },
@@ -623,7 +618,6 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
                     {"x": 4, "z": 5, "dir": "E", "kind": "D_INT"},
                 ],
                 "anchors": [
-                    {"x": 2, "z": 5, "kind": "LOOT_SUPPLY", "label": "Hilfsgüter-Tische"},
                     {"x": 8, "z": 1, "kind": "LOOT_TECH", "label": "Sekretariat-Funk"},
                     {"x": 7, "z": 5, "kind": "LOOT_MED", "label": "Schul-Sanitätskasten"},
                 ],
@@ -650,7 +644,6 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
                 "anchors": [
                     {"x": 0, "z": 1, "kind": "LOOT_TECH", "label": "Lehrmittel-Elektronik"},
                     {"x": 1, "z": 5, "kind": "LOOT_SUPPLY", "label": "Rucksack-Depot"},
-                    {"x": 8, "z": 5, "kind": "LOOT_SUPPLY", "label": "Lehrer-Spinde"},
                 ],
             },
         ],
@@ -744,7 +737,6 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
                 ],
                 "anchors": [
                     {"x": 1, "z": 5, "kind": "LOOT_TECH", "label": "Krisenstab-Funk"},
-                    {"x": 6, "z": 5, "kind": "LOOT_TECH", "label": "Bürgeramt-Tresor"},
                     {"x": 6, "z": 1, "kind": "LOOT_SUPPLY", "label": "Notfall-Vorrat"},
                 ],
             },
@@ -818,7 +810,6 @@ def _build_sector_02_buildings(world: dict, meta: dict) -> dict:
                     {"x": 1, "z": 3, "dir": "N", "kind": "D_INT"},
                 ],
                 "anchors": [
-                    {"x": 4, "z": 3, "kind": "LOOT_MED", "label": "Apotheken-Theke"},
                     {"x": 1, "z": 2, "kind": "LOOT_MED", "label": "Rezeptur-Antidot"},
                     {"x": 1, "z": 5, "kind": "LOOT_SUPPLY", "label": "Drogerie-Vorräte"},
                 ],

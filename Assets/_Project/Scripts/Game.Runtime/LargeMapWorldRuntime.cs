@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
@@ -14,6 +15,28 @@ namespace ZSE.Game.Runtime
         public string DisplayName;
         public Vector3 Position;
         public float FacingDegrees;
+    }
+
+    [Serializable]
+    public struct OutdoorLootCrateAnchor
+    {
+        public int AnchorId;
+        public string Label;
+        public int Archetype;
+        public Vector3 Position;
+        public float YawDegrees;
+        public int SectorRiskTier;
+    }
+
+    [Serializable]
+    public struct LooseWorldItemAnchor
+    {
+        public int AnchorId;
+        public int ZoneKind;
+        public Vector3 Position;
+        public float YawDegrees;
+        public string BuildingId;
+        public int SectorRiskTier;
     }
 
     /// <summary>
@@ -43,13 +66,23 @@ namespace ZSE.Game.Runtime
         [Header("Sector Player Spawns")]
         [SerializeField] private List<LargeMapSpawnPoint> _playerSpawns = new List<LargeMapSpawnPoint>();
 
+        [Header("Seeded World Loot Spawning")]
+        [SerializeField] private List<OutdoorLootCrateAnchor> _outdoorCrateAnchors = new List<OutdoorLootCrateAnchor>();
+        [SerializeField] private List<LooseWorldItemAnchor> _looseItemAnchors = new List<LooseWorldItemAnchor>();
+        [SerializeField] private GameObject _supplyCratePrefab;
+        [SerializeField] private GameObject _medCratePrefab;
+        [SerializeField] private GameObject _techCratePrefab;
+
         private BuildingEnemySpawnZone[] _poiZones = Array.Empty<BuildingEnemySpawnZone>();
         private PoiStreamingPlanner _streamingPlanner;
         private RandomHordeSpawnerState _hordeSpawner;
         private readonly List<SimVector3> _playerPosBuffer = new List<SimVector3>(4);
         private readonly List<ZombieEnemyController> _hordeZombies = new List<ZombieEnemyController>();
+        private readonly RaycastHit[] _lootGroundHits = new RaycastHit[12];
         private int _raidSeed;
         private float _streamEvalCooldown;
+        private Transform _worldLootContainer;
+        private Material _secretSmokeMaterial;
         private const float StreamEvalIntervalSeconds = 0.5f;
 
         public string SectorId => _sectorId;
@@ -60,6 +93,9 @@ namespace ZSE.Game.Runtime
         public int TotalPoiZoneCount => _poiZones.Length;
         public int SpawnedHordeWaves => _hordeSpawner != null ? _hordeSpawner.WavesSpawned : 0;
         public IReadOnlyList<LargeMapSpawnPoint> PlayerSpawns => _playerSpawns;
+        public IReadOnlyList<OutdoorLootCrateAnchor> OutdoorCrateAnchors => _outdoorCrateAnchors;
+        public IReadOnlyList<LooseWorldItemAnchor> LooseItemAnchors => _looseItemAnchors;
+        public int ActiveWorldLootSeed { get; private set; }
         public IReadOnlyList<ZombieEnemyController> SpawnedHordeZombies => _hordeZombies;
         public GameObject WalkerPrefab => _walkerPrefab;
         public GameObject RunnerPrefab => _runnerPrefab;
@@ -97,6 +133,11 @@ namespace ZSE.Game.Runtime
             }
 
             _raidSeed = explicitSeed ?? unchecked(Environment.TickCount * 397 ^ Guid.NewGuid().GetHashCode());
+            if (_raidSeed == 0)
+            {
+                _raidSeed = 1;
+            }
+            ActiveWorldLootSeed = _raidSeed;
             ClearHordeZombies();
 
             _poiZones = FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
@@ -189,6 +230,377 @@ namespace ZSE.Game.Runtime
                 {
                     _poiZones[idx].SetStreamingActive(false);
                 }
+            }
+        }
+
+        public int SpawnSeededWorldLoot(RaidGameCoordinator coordinator, int? explicitSeed = null)
+        {
+            if (coordinator == null)
+            {
+                return 0;
+            }
+
+            int seed = explicitSeed ?? (ActiveWorldLootSeed != 0 ? ActiveWorldLootSeed : (_raidSeed != 0 ? _raidSeed : 1));
+            if (seed == 0)
+            {
+                seed = 1;
+            }
+            ActiveWorldLootSeed = seed;
+
+            ClearSeededWorldLoot(coordinator);
+
+            int crateAnchorCount = _outdoorCrateAnchors != null ? _outdoorCrateAnchors.Count : 0;
+            int looseAnchorCount = _looseItemAnchors != null ? _looseItemAnchors.Count : 0;
+            if (crateAnchorCount == 0 && looseAnchorCount == 0)
+            {
+                return 0;
+            }
+
+            var crateSpecs = new List<WorldLootCrateAnchorSpec>(crateAnchorCount);
+            for (int i = 0; i < crateAnchorCount; i++)
+            {
+                OutdoorLootCrateAnchor a = _outdoorCrateAnchors[i];
+                var archetype = Enum.IsDefined(typeof(OutdoorCacheArchetype), a.Archetype)
+                    ? (OutdoorCacheArchetype)a.Archetype
+                    : OutdoorCacheArchetype.Roadside;
+                crateSpecs.Add(new WorldLootCrateAnchorSpec(
+                    a.AnchorId,
+                    a.Label ?? string.Empty,
+                    archetype,
+                    new SimVector3(a.Position.x, a.Position.y, a.Position.z),
+                    a.YawDegrees,
+                    Math.Max(1, a.SectorRiskTier)));
+            }
+
+            var looseSpecs = new List<WorldLooseItemAnchorSpec>(looseAnchorCount);
+            for (int i = 0; i < looseAnchorCount; i++)
+            {
+                LooseWorldItemAnchor a = _looseItemAnchors[i];
+                var zoneKind = Enum.IsDefined(typeof(LooseItemZoneKind), a.ZoneKind)
+                    ? (LooseItemZoneKind)a.ZoneKind
+                    : LooseItemZoneKind.OutdoorRoadside;
+                looseSpecs.Add(new WorldLooseItemAnchorSpec(
+                    a.AnchorId,
+                    zoneKind,
+                    new SimVector3(a.Position.x, a.Position.y, a.Position.z),
+                    a.YawDegrees,
+                    a.BuildingId ?? string.Empty,
+                    Math.Max(1, a.SectorRiskTier)));
+            }
+
+            WorldLootPlanResult plan = WorldLootSpawnPlanner.Plan(seed, _worldSizeMeters, crateSpecs, looseSpecs);
+            Transform lootRoot = GetOrCreateWorldLootContainer();
+            ItemsAndLoadoutsConfig itemsCfg = coordinator.Session != null
+                ? coordinator.Session.Config
+                : ItemsAndLoadoutsConfig.Default();
+
+            int spawnedCount = 0;
+            for (int i = 0; i < plan.OutdoorCrates.Count; i++)
+            {
+                PlannedWorldCrateSpawn planned = plan.OutdoorCrates[i];
+                GameObject prefab = ResolveCratePrefab(planned.CrateKind);
+                if (prefab == null)
+                {
+                    continue;
+                }
+
+                Vector3 rawPos = new Vector3(planned.Position.X, planned.Position.Y, planned.Position.Z);
+                float groundY = ResolveSeededGroundHeight(rawPos, isCounterSurface: false, isOutdoor: true);
+                Vector3 groundedPos = new Vector3(rawPos.x, groundY, rawPos.z);
+
+                GameObject inst = Instantiate(prefab, groundedPos, Quaternion.Euler(0f, planned.YawDegrees, 0f), lootRoot);
+                inst.name = $"SeededCrate_{planned.SpawnSlotId}_{planned.Archetype}";
+
+                // Seat lowest enabled renderer vertex flush on ground (+5mm) regardless of prefab pivot offset.
+                if (TryComputeEnabledRendererBounds(inst, out Bounds crateBounds))
+                {
+                    inst.transform.position += new Vector3(0f, (groundedPos.y + 0.005f) - crateBounds.min.y, 0f);
+                }
+
+                LootContainerInteractable lci = inst.GetComponent<LootContainerInteractable>();
+                if (lci == null)
+                {
+                    lci = inst.AddComponent<LootContainerInteractable>();
+                }
+
+                string itemName = itemsCfg.GetDisplayName(planned.ItemId);
+                string labelPrefix = string.IsNullOrWhiteSpace(planned.Label)
+                    ? (planned.IsSecretHighTier ? "Verstecktes Depot" : "Vorratskiste")
+                    : planned.Label.Trim();
+                string label = string.Format(CultureInfo.InvariantCulture, "{0} ({1})", labelPrefix, itemName);
+
+                Renderer highlight = lci.HighlightRenderer != null ? lci.HighlightRenderer : FindFirstEnabledRenderer(inst);
+                lci.ConfigureSeededWorldLoot(
+                    label,
+                    planned.ItemId,
+                    planned.Quantity,
+                    planned.PreferSecure,
+                    highlight,
+                    destroyOnLoot: false,
+                    worldLootSlotId: planned.SpawnSlotId);
+
+                if (planned.IsSecretHighTier)
+                {
+                    AttachSecretCacheSmokeWisp(inst.transform);
+                }
+
+                coordinator.RegisterWorldSeedLootContainer(lci);
+                spawnedCount++;
+            }
+
+            for (int i = 0; i < plan.LooseItems.Count; i++)
+            {
+                PlannedLooseItemSpawn planned = plan.LooseItems[i];
+                bool isCounter = planned.ZoneKind == LooseItemZoneKind.HouseCounter;
+                bool isIndoor = planned.ZoneKind == LooseItemZoneKind.HouseFloor || isCounter;
+                Vector3 rawPos = new Vector3(planned.Position.X, planned.Position.Y, planned.Position.Z);
+                float groundY = ResolveSeededGroundHeight(rawPos, isCounterSurface: isCounter, isOutdoor: !isIndoor);
+                Vector3 groundedPos = new Vector3(rawPos.x, groundY, rawPos.z);
+
+                LootContainerInteractable itemLci = coordinator.CreateSeededLooseWorldItemGameObject(
+                    planned.SpawnSlotId,
+                    planned.ItemId,
+                    planned.Quantity,
+                    planned.PreferSecure,
+                    groundedPos,
+                    planned.YawDegrees,
+                    lootRoot);
+                if (itemLci != null)
+                {
+                    spawnedCount++;
+                }
+            }
+
+            return spawnedCount;
+        }
+
+        public void ClearSeededWorldLoot(RaidGameCoordinator coordinator = null)
+        {
+            Transform container = _worldLootContainer != null ? _worldLootContainer : transform.Find("DynamicWorldLoot");
+            if (container != null)
+            {
+                for (int i = container.childCount - 1; i >= 0; i--)
+                {
+                    Destroy(container.GetChild(i).gameObject);
+                }
+            }
+
+            coordinator?.ClearWorldSeedLootContainers();
+        }
+
+        private GameObject ResolveCratePrefab(string crateKind)
+        {
+            if (string.Equals(crateKind, "Med", StringComparison.OrdinalIgnoreCase) && _medCratePrefab != null)
+            {
+                return _medCratePrefab;
+            }
+
+            if (string.Equals(crateKind, "Tech", StringComparison.OrdinalIgnoreCase) && _techCratePrefab != null)
+            {
+                return _techCratePrefab;
+            }
+
+            if (_supplyCratePrefab != null) return _supplyCratePrefab;
+            if (_medCratePrefab != null) return _medCratePrefab;
+            return _techCratePrefab;
+        }
+
+        private float ResolveSeededGroundHeight(Vector3 anchorPos, bool isCounterSurface, bool isOutdoor)
+        {
+            Terrain activeTerrain = Terrain.activeTerrain;
+            bool hasTerrain = false;
+            float terrainY = anchorPos.y;
+            if (isOutdoor && activeTerrain != null && activeTerrain.terrainData != null)
+            {
+                Vector3 tPos = activeTerrain.transform.position;
+                Vector3 tSize = activeTerrain.terrainData.size;
+                if (anchorPos.x >= tPos.x && anchorPos.x <= tPos.x + tSize.x &&
+                    anchorPos.z >= tPos.z && anchorPos.z <= tPos.z + tSize.z)
+                {
+                    terrainY = activeTerrain.SampleHeight(anchorPos) + tPos.y;
+                    hasTerrain = true;
+                }
+            }
+
+            float rayUp = isCounterSurface ? 0.35f : 1.25f;
+            float rayLen = isCounterSurface ? 0.85f : 3.25f;
+            Vector3 origin = anchorPos + Vector3.up * rayUp;
+            int hitCount = Physics.RaycastNonAlloc(origin, Vector3.down, _lootGroundHits, rayLen, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+
+            float bestY = float.MinValue;
+            bool foundHit = false;
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider col = _lootGroundHits[i].collider;
+                if (col == null) continue;
+                float hy = _lootGroundHits[i].point.y;
+                if (hasTerrain && hy < terrainY - 0.25f) continue;
+                if (isCounterSurface && Math.Abs(hy - anchorPos.y) > 0.35f) continue;
+                if (hy > bestY)
+                {
+                    bestY = hy;
+                    foundHit = true;
+                }
+            }
+
+            if (foundHit) return bestY;
+            if (hasTerrain && Math.Abs(terrainY - anchorPos.y) < 3.0f) return terrainY;
+            return anchorPos.y;
+        }
+
+        private void AttachSecretCacheSmokeWisp(Transform parent)
+        {
+            Material mat = GetOrCreateSecretSmokeMaterial();
+            if (mat == null)
+            {
+                return;
+            }
+
+            // Subtle ambient amber/olive vertical wisp (0 lights) so observant players spot secret caches from ridges.
+            var wispGo = new GameObject("SecretCacheSmokeWisp");
+            wispGo.transform.SetParent(parent, false);
+            wispGo.transform.localPosition = new Vector3(0f, 0.72f, 0f);
+            wispGo.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+
+            ParticleSystem ps = wispGo.AddComponent<ParticleSystem>();
+            ParticleSystem.MainModule main = ps.main;
+            main.playOnAwake = true;
+            main.loop = true;
+            main.startLifetime = 3.2f;
+            main.startSpeed = 0.55f;
+            main.startSize = 0.26f;
+            main.startColor = new Color(0.76f, 0.62f, 0.28f, 0.24f);
+            main.gravityModifier = -0.04f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 14;
+
+            ParticleSystem.EmissionModule emission = ps.emission;
+            emission.rateOverTime = 2.2f;
+
+            ParticleSystem.ShapeModule shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 8f;
+            shape.radius = 0.14f;
+
+            ParticleSystem.ColorOverLifetimeModule colOverLife = ps.colorOverLifetime;
+            colOverLife.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[]
+                {
+                    new GradientColorKey(new Color(0.78f, 0.62f, 0.26f), 0f),
+                    new GradientColorKey(new Color(0.55f, 0.56f, 0.44f), 1f)
+                },
+                new[]
+                {
+                    new GradientAlphaKey(0f, 0f),
+                    new GradientAlphaKey(0.28f, 0.22f),
+                    new GradientAlphaKey(0f, 1f)
+                });
+            colOverLife.color = grad;
+
+            ParticleSystem.SizeOverLifetimeModule sizeOverLife = ps.sizeOverLifetime;
+            sizeOverLife.enabled = true;
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.7f, 1f, 2.4f));
+
+            ParticleSystemRenderer psr = wispGo.GetComponent<ParticleSystemRenderer>();
+            if (psr != null)
+            {
+                psr.sharedMaterial = mat;
+                psr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                psr.receiveShadows = false;
+            }
+        }
+
+        private Material GetOrCreateSecretSmokeMaterial()
+        {
+            if (_secretSmokeMaterial != null)
+            {
+                return _secretSmokeMaterial;
+            }
+
+            Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (shader == null) return null;
+
+            _secretSmokeMaterial = new Material(shader);
+            _secretSmokeMaterial.SetColor("_BaseColor", new Color(0.78f, 0.64f, 0.30f, 0.32f));
+            if (_secretSmokeMaterial.HasProperty("_Surface"))
+            {
+                _secretSmokeMaterial.SetFloat("_Surface", 1f);
+                _secretSmokeMaterial.renderQueue = 3000;
+                _secretSmokeMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                _secretSmokeMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                _secretSmokeMaterial.SetInt("_ZWrite", 0);
+                _secretSmokeMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            }
+            return _secretSmokeMaterial;
+        }
+
+        private static bool TryComputeEnabledRendererBounds(GameObject root, out Bounds combined)
+        {
+            combined = default;
+            if (root == null) return false;
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(includeInactive: false);
+            bool any = false;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null || !renderers[i].enabled || renderers[i] is ParticleSystemRenderer) continue;
+                if (!any)
+                {
+                    combined = renderers[i].bounds;
+                    any = true;
+                }
+                else
+                {
+                    combined.Encapsulate(renderers[i].bounds);
+                }
+            }
+
+            return any;
+        }
+
+        private static Renderer FindFirstEnabledRenderer(GameObject root)
+        {
+            if (root == null) return null;
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(includeInactive: false);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] != null && renderers[i].enabled && !(renderers[i] is ParticleSystemRenderer))
+                {
+                    return renderers[i];
+                }
+            }
+
+            return null;
+        }
+
+        private Transform GetOrCreateWorldLootContainer()
+        {
+            if (_worldLootContainer != null)
+            {
+                return _worldLootContainer;
+            }
+
+            Transform existing = transform.Find("DynamicWorldLoot");
+            if (existing != null)
+            {
+                _worldLootContainer = existing;
+                return _worldLootContainer;
+            }
+
+            var go = new GameObject("DynamicWorldLoot");
+            go.transform.SetParent(transform, false);
+            _worldLootContainer = go.transform;
+            return _worldLootContainer;
+        }
+
+        private void OnDestroy()
+        {
+            if (_secretSmokeMaterial != null)
+            {
+                Destroy(_secretSmokeMaterial);
+                _secretSmokeMaterial = null;
             }
         }
 

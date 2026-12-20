@@ -249,6 +249,7 @@ namespace ZSE.Game.Runtime
         public int Revision;
         public CoopEnemyNetEntry[] Enemies;
         public int[] LootedContainerIndices;
+        public int[] LootedWorldSeedSlotIds;
         public CoopWorldDropNetEntry[] DynamicDrops;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
@@ -286,6 +287,23 @@ namespace ZSE.Game.Runtime
                 if (serializer.IsReader)
                 {
                     LootedContainerIndices[i] = idx;
+                }
+            }
+
+            int seedLootCount = LootedWorldSeedSlotIds != null ? LootedWorldSeedSlotIds.Length : 0;
+            serializer.SerializeValue(ref seedLootCount);
+            if (serializer.IsReader)
+            {
+                LootedWorldSeedSlotIds = seedLootCount > 0 ? new int[seedLootCount] : Array.Empty<int>();
+            }
+
+            for (int i = 0; i < seedLootCount; i++)
+            {
+                int slotId = LootedWorldSeedSlotIds[i];
+                serializer.SerializeValue(ref slotId);
+                if (serializer.IsReader)
+                {
+                    LootedWorldSeedSlotIds[i] = slotId;
                 }
             }
 
@@ -433,6 +451,11 @@ namespace ZSE.Game.Runtime
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
+        public readonly NetworkVariable<int> RaidLootSeed = new NetworkVariable<int>(
+            0,
+            NetworkVariableReadPermission.Everyone,
+            NetworkVariableWritePermission.Server);
+
         // --- 4-Player Squad Poses (Drives Remote 3D Char_Survivor_Hub Avatars) ---
         public readonly NetworkVariable<CoopPlayerPoseNetData> SquadPose0 = new NetworkVariable<CoopPlayerPoseNetData>(
             default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -477,7 +500,7 @@ namespace ZSE.Game.Runtime
 
         // --- Host-Authoritative Enemy & Loot Snapshot ---
         public readonly NetworkVariable<CoopWorldEntitiesSnapshot> WorldEntitiesSnapshot = new NetworkVariable<CoopWorldEntitiesSnapshot>(
-            new CoopWorldEntitiesSnapshot { Revision = 0, Enemies = Array.Empty<CoopEnemyNetEntry>(), LootedContainerIndices = Array.Empty<int>(), DynamicDrops = Array.Empty<CoopWorldDropNetEntry>() },
+            new CoopWorldEntitiesSnapshot { Revision = 0, Enemies = Array.Empty<CoopEnemyNetEntry>(), LootedContainerIndices = Array.Empty<int>(), LootedWorldSeedSlotIds = Array.Empty<int>(), DynamicDrops = Array.Empty<CoopWorldDropNetEntry>() },
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
@@ -493,6 +516,7 @@ namespace ZSE.Game.Runtime
         private readonly List<ScoredRaider> _raiderDistScratch = new List<ScoredRaider>(32);
         private readonly List<CoopEnemyNetEntry> _enemyPushBuffer = new List<CoopEnemyNetEntry>(MaxReplicatedEnemies);
         private readonly List<int> _lootedIdxBuffer = new List<int>(64);
+        private readonly List<int> _lootedSeedSlotIdsBuffer = new List<int>(64);
         private readonly List<CoopWorldDropNetEntry> _worldDropsPushBuffer = new List<CoopWorldDropNetEntry>(32);
         private readonly HashSet<int> _seenClientDropIdsScratch = new HashSet<int>();
         private readonly List<int> _removeClientDropIdsScratch = new List<int>(16);
@@ -549,6 +573,7 @@ namespace ZSE.Game.Runtime
         private readonly Dictionary<ulong, byte> _serverClientEffectiveEventKind = new Dictionary<ulong, byte>(4);
         private int _entitySnapshotRevision;
         private int _lastAppliedEntityRevision = -1;
+        private int _lastSpawnedClientLootSeed;
         private Transform _remoteAvatarsRoot;
         private LargeMapWorldRuntime _cachedLargeMapRuntime;
         private ThirdPersonCapsuleController _cachedLocalController;
@@ -790,6 +815,7 @@ namespace ZSE.Game.Runtime
                 _hasJoinedRaidParticipant = false;
                 _clientHasAppliedSquadSpawn = false;
                 _clientPoseSendCooldown = 0f;
+                _lastSpawnedClientLootSeed = 0;
                 if (_cachedLocalController != null)
                 {
                     // BUG-048: Lock local client movement & gravity until authoritative squad spawn arrives.
@@ -808,6 +834,11 @@ namespace ZSE.Game.Runtime
             _serverClientPoses.Clear();
             _entitySnapshotRevision = 0;
             _lastAppliedEntityRevision = -1;
+            _lastSpawnedClientLootSeed = 0;
+            if (!IsServer && _cachedLargeMapRuntime != null)
+            {
+                _cachedLargeMapRuntime.ClearSeededWorldLoot(_coordinator);
+            }
             _hasSentClientPose = false;
             _hasJoinedRaidParticipant = false;
             _clientHasAppliedSquadSpawn = false;
@@ -1039,6 +1070,7 @@ namespace ZSE.Game.Runtime
             {
                 if (ActivePoiZonesCount.Value != _cachedLargeMapRuntime.ActivePoiZoneCount) ActivePoiZonesCount.Value = _cachedLargeMapRuntime.ActivePoiZoneCount;
                 if (SpawnedHordeWaves.Value != _cachedLargeMapRuntime.SpawnedHordeWaves) SpawnedHordeWaves.Value = _cachedLargeMapRuntime.SpawnedHordeWaves;
+                if (RaidLootSeed.Value != _cachedLargeMapRuntime.ActiveWorldLootSeed) RaidLootSeed.Value = _cachedLargeMapRuntime.ActiveWorldLootSeed;
             }
 
             int aliveZombies = 0;
@@ -1179,6 +1211,9 @@ namespace ZSE.Game.Runtime
                 LootedContainersCount.Value = _lootedIdxBuffer.Count;
             }
 
+            _lootedSeedSlotIdsBuffer.Clear();
+            _coordinator.FillLootedWorldSeedSlotIds(_lootedSeedSlotIdsBuffer);
+
             _worldDropsPushBuffer.Clear();
             IReadOnlyList<LootContainerInteractable> dynDrops = _coordinator.DynamicLootContainers;
             for (int i = 0; i < dynDrops.Count && _worldDropsPushBuffer.Count < 32; i++)
@@ -1205,6 +1240,7 @@ namespace ZSE.Game.Runtime
                 Revision = _entitySnapshotRevision,
                 Enemies = _enemyPushBuffer.ToArray(),
                 LootedContainerIndices = _lootedIdxBuffer.ToArray(),
+                LootedWorldSeedSlotIds = _lootedSeedSlotIdsBuffer.ToArray(),
                 DynamicDrops = _worldDropsPushBuffer.ToArray()
             };
         }
@@ -2357,8 +2393,25 @@ namespace ZSE.Game.Runtime
             ulong localId = NetworkManager != null ? NetworkManager.LocalClientId : ulong.MaxValue;
             SyncRemotePlayerAvatars(localId);
 
+            int replicatedSeed = RaidLootSeed.Value;
+            bool spawnedSeedLootNow = false;
+            if (replicatedSeed != 0 && _lastSpawnedClientLootSeed != replicatedSeed && _coordinator != null)
+            {
+                if (_cachedLargeMapRuntime == null)
+                {
+                    _cachedLargeMapRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
+                }
+
+                if (_cachedLargeMapRuntime != null)
+                {
+                    _cachedLargeMapRuntime.SpawnSeededWorldLoot(_coordinator, replicatedSeed);
+                    _lastSpawnedClientLootSeed = replicatedSeed;
+                    spawnedSeedLootNow = true;
+                }
+            }
+
             CoopWorldEntitiesSnapshot snap = WorldEntitiesSnapshot.Value;
-            if (snap.Revision == _lastAppliedEntityRevision || _coordinator == null)
+            if (snap.Revision == _lastAppliedEntityRevision && !spawnedSeedLootNow || _coordinator == null)
             {
                 return;
             }
@@ -2475,6 +2528,11 @@ namespace ZSE.Game.Runtime
                         containers[idx].ApplyClientReplicatedLootedState(true);
                     }
                 }
+            }
+
+            if (snap.LootedWorldSeedSlotIds != null && snap.LootedWorldSeedSlotIds.Length > 0)
+            {
+                _coordinator.ApplyClientReplicatedWorldSeedLootedIds(snap.LootedWorldSeedSlotIds);
             }
 
             SyncClientReplicatedWorldDrops(snap.DynamicDrops);

@@ -278,12 +278,6 @@
       ],
       "anchors": [
         {
-          "x": 4,
-          "z": 3,
-          "kind": "LOOT_MED",
-          "label": "Apotheken-Theke"
-        },
-        {
           "x": 1,
           "z": 2,
           "kind": "LOOT_MED",

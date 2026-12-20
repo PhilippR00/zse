@@ -48,6 +48,8 @@ namespace ZSE.Game.Runtime
         private RaiderEnemyController[] _raiders = Array.Empty<RaiderEnemyController>();
         private LootContainerInteractable[] _lootContainers = Array.Empty<LootContainerInteractable>();
         private readonly List<LootContainerInteractable> _dynamicLootContainers = new List<LootContainerInteractable>();
+        private readonly List<LootContainerInteractable> _worldSeedLootContainers = new List<LootContainerInteractable>();
+        private readonly HashSet<int> _lootedWorldSeedSlotIds = new HashSet<int>();
         private int _nextDynamicDropId = 1;
         private int _worldDropSequence;
         private Material _worldDropPouchBodyMaterial;
@@ -98,6 +100,7 @@ namespace ZSE.Game.Runtime
         public IReadOnlyList<RaiderEnemyController> ActiveRaiders => _raiders;
         public IReadOnlyList<LootContainerInteractable> LootContainers => _lootContainers;
         public IReadOnlyList<LootContainerInteractable> DynamicLootContainers => _dynamicLootContainers;
+        public IReadOnlyList<LootContainerInteractable> WorldSeedLootContainers => _worldSeedLootContainers;
         public GameLoopPhase CurrentPhase => _session != null ? _session.Phase : GameLoopPhase.Hub;
         public double CurrentRaidElapsedSeconds => _currentRaidElapsedSeconds;
         public int CurrentRaidKills => _currentRaidKills;
@@ -581,6 +584,10 @@ namespace ZSE.Game.Runtime
 
             RefreshSceneCaches();
             ResetArenaEntities();
+            if (_largeMapRuntime != null)
+            {
+                _largeMapRuntime.SpawnSeededWorldLoot(this, _largeMapRuntime.ActiveWorldLootSeed);
+            }
 
             if (_atmosphere != null && _raidHud != null)
             {

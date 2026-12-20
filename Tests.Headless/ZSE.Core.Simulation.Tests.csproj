@@ -26,6 +26,7 @@
     <Compile Include="WeaponBallisticsAndModdingV2Tests.cs" />
     <Compile Include="CoopDownedAndParticipantTests.cs" />
     <Compile Include="Sprint4BalancingSimulationTests.cs" />
+    <Compile Include="WorldLootSpawnPlannerTests.cs" />
   </ItemGroup>
 
 </Project>

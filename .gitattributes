@@ -40,3 +40,7 @@
 *.ttf binary
 *.otf binary
 *.dll binary
+
+# Binary-serialized Unity large scenes & TerrainData (never apply eol=lf text conversion!)
+Assets/_Project/Scenes/Map*.unity binary
+Assets/_Project/Data/Maps/**/TerrainData_*.asset binary

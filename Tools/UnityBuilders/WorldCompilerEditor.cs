@@ -266,8 +266,18 @@ public static class WorldCompilerEditor
         // 7b. Hostile Human Raider Patrols (3-Faction Sandbox: Player <-> Raiders <-> Zombies)
         int raiderCount = SpawnRaiderPatrols(raiderPatrolsRoot.transform, world, terrain, worldSeed);
 
-        // 8. Wire LargeMapWorldRuntime (POI distance streaming + Random Hordes + 4 Sector Player Spawns)
-        LargeMapWorldRuntime worldRuntime = ConfigureLargeMapRuntime(world, terrain);
+        // 8. Wire LargeMapWorldRuntime (POI distance streaming + Random Hordes + 4 Sector Player Spawns + Seeded Outdoor/Loose World Loot Pools)
+        BuildWorldLootAnchorPools(
+            envRoot.transform,
+            dressingRoot.transform,
+            world,
+            terrain,
+            roadPolylines,
+            placementRegistry,
+            worldSeed,
+            out List<OutdoorLootCrateAnchor> outdoorCrateAnchors,
+            out List<LooseWorldItemAnchor> looseItemAnchors);
+        LargeMapWorldRuntime worldRuntime = ConfigureLargeMapRuntime(world, terrain, outdoorCrateAnchors, looseItemAnchors);
 
         // 9. Update RaidGameCoordinator default spawn + SuburbAtmosphereController lights
         WireCoordinatorAndAtmosphere(worldRuntime, streetLights, primaryBeaconLight, loudExfilLight, quietExfilLight);
@@ -288,7 +298,7 @@ public static class WorldCompilerEditor
             EnsureSceneInBuildSettings(targetScenePath);
         }
 
-        return $"WorldCompilerEditor OK ({sectorId}): {worldSize:0}x{worldSize:0}m Terrain + {totalBuildings} walkable buildings ({totalModules} modules, {totalLootCrates} loot crates) + {dressingCount} set-dressing props + {decalCount} decals + {probeCount} probes + {exfilCount} exfils + {patrolCount} street patrols + {raiderCount} raiders + NavMesh (0.08m) compiled into {targetScenePath}.";
+        return $"WorldCompilerEditor OK ({sectorId}): {worldSize:0}x{worldSize:0}m Terrain + {totalBuildings} walkable buildings ({totalModules} modules, {totalLootCrates} loot crates) + {outdoorCrateAnchors.Count} outdoor cache anchors + {looseItemAnchors.Count} loose item anchors + {dressingCount} set-dressing props + {decalCount} decals + {probeCount} probes + {exfilCount} exfils + {patrolCount} street patrols + {raiderCount} raiders + NavMesh (0.08m) compiled into {targetScenePath}.";
     }
 
     public static string CaptureSector01Showcase()
@@ -1567,8 +1577,31 @@ public static class WorldCompilerEditor
 
         var roomWalkableWorld = new Dictionary<(int, string), List<Vector3>>();
         var lootLocalPositionsPerFloor = new Dictionary<int, List<Vector3>>();
+        var lootLocalBoundsPerFloor = new Dictionary<int, List<Bounds>>();
         var doorLocalPositionsPerFloor = new Dictionary<int, List<Vector3>>();
         var doorClearancesPerFloor = new Dictionary<int, List<DoorClearanceSpec>>();
+        var fixedPropLocalBoundsPerFloor = new Dictionary<int, List<Bounds>>();
+        var crateMetricsCache = new Dictionary<string, LootCrateMetrics>(StringComparer.OrdinalIgnoreCase);
+
+        // Place hand-tuned pilot pharmacy props BEFORE loot crates so pharmacy crates avoid all 12 counters/shelves/desks!
+        bool isPilotPharmacy = string.Equals(buildingId, "building_linden_apotheke", StringComparison.Ordinal);
+        if (isPilotPharmacy)
+        {
+            PopulatePharmacyInteriorProps(propsRoot.transform, ox, oz, cs, fh, mats);
+            Physics.SyncTransforms();
+            Matrix4x4 worldToBuildingLocal = buildingRoot.transform.worldToLocalMatrix;
+            foreach (Collider pc in propsRoot.GetComponentsInChildren<Collider>(false))
+            {
+                Bounds lb = TransformBounds(worldToBuildingLocal, pc.bounds);
+                int pFloor = lb.center.y >= fh * 0.55f ? 1 : 0;
+                if (!fixedPropLocalBoundsPerFloor.TryGetValue(pFloor, out List<Bounds> propList))
+                {
+                    propList = new List<Bounds>();
+                    fixedPropLocalBoundsPerFloor[pFloor] = propList;
+                }
+                propList.Add(lb);
+            }
+        }
 
         // Pre-index stair clearance cells per floor (bottomEntry, runCells, topLanding) for BUG-028 & BUG-022
         var stairCellsByFloor = new Dictionary<int, HashSet<(int x, int z)>>();
@@ -1617,6 +1650,7 @@ public static class WorldCompilerEditor
             }
 
             lootLocalPositionsPerFloor[floorIdx] = new List<Vector3>();
+            lootLocalBoundsPerFloor[floorIdx] = new List<Bounds>();
             doorLocalPositionsPerFloor[floorIdx] = new List<Vector3>();
             doorClearancesPerFloor[floorIdx] = new List<DoorClearanceSpec>();
 
@@ -1850,6 +1884,7 @@ public static class WorldCompilerEditor
                     }
                 }
 
+                fixedPropLocalBoundsPerFloor.TryGetValue(floorIdx, out List<Bounds> floorFixedProps);
                 foreach (object a in ancList)
                 {
                     var anc = (Dictionary<string, object>)a;
@@ -1860,15 +1895,22 @@ public static class WorldCompilerEditor
                     string lbl = anc.TryGetValue("label", out object lo) ? Str(lo) : kind;
                     string anchorRoom = (az >= 0 && az < gd && ax >= 0 && ax < gw) ? rgrid[az][ax] : string.Empty;
 
-                    Vector3 safeLocalPos = ResolveSafeLootAnchorLocalPos(
+                    string cratePrefabPath = ResolveLootCratePrefabPath(kind);
+                    LootCrateMetrics crateMetrics = MeasureLootCrateMetrics(cratePrefabPath, crateMetricsCache);
+
+                    (Vector3 safeLocalPos, float yawDegrees, Bounds placedLocalBounds) = ResolveSafeLootAnchorLocalPos(
                         ax, az, anchorRoom, fy, ox, oz, cs, gw, gd, tiles, rgrid, openings,
-                        doorClearancesPerFloor[floorIdx], stairClearCenters, lootLocalPositionsPerFloor[floorIdx]);
+                        doorClearancesPerFloor[floorIdx], stairClearCenters,
+                        lootLocalPositionsPerFloor[floorIdx], lootLocalBoundsPerFloor[floorIdx],
+                        floorFixedProps, crateMetrics);
                     SpawnLootCrateFromAnchor(
                         lootRoot.transform,
                         buildingId,
                         kind,
                         lbl,
                         safeLocalPos,
+                        yawDegrees,
+                        crateMetrics,
                         floorIdx,
                         ref medCrateOrdinal,
                         ref techVehicleOrdinal,
@@ -1876,6 +1918,7 @@ public static class WorldCompilerEditor
                         ref techStandardOrdinal,
                         ref supplyCrateOrdinal);
                     lootLocalPositionsPerFloor[floorIdx].Add(safeLocalPos);
+                    lootLocalBoundsPerFloor[floorIdx].Add(placedLocalBounds);
                     lootCount++;
                 }
             }
@@ -2017,14 +2060,10 @@ public static class WorldCompilerEditor
             MarkStaticModule(lm);
         }
 
-        // H) Interior Props (hand-tuned for pilot pharmacy, collision-verified auto-placement for all other 19 buildings!)
-        if (string.Equals(buildingId, "building_linden_apotheke", StringComparison.Ordinal))
+        // H) Interior Props (pilot pharmacy props were already placed before loot crates; collision-verified auto-placement for all other 19 buildings!)
+        if (!isPilotPharmacy)
         {
-            PopulatePharmacyInteriorProps(propsRoot.transform, ox, oz, cs, fh, mats);
-        }
-        else
-        {
-            PopulateSafeGenericInteriorProps(propsRoot.transform, data, ox, oz, cs, fh, mats, lootLocalPositionsPerFloor, doorClearancesPerFloor);
+            PopulateSafeGenericInteriorProps(propsRoot.transform, data, ox, oz, cs, fh, mats, lootLocalPositionsPerFloor, lootLocalBoundsPerFloor, doorClearancesPerFloor);
         }
 
         // I) Interior Emergency Lights (Forward+ friendly: mounted 0.70m below ceiling; non-shadow-casting so
@@ -2315,7 +2354,148 @@ public static class WorldCompilerEditor
         return true;
     }
 
-    private static Vector3 ResolveSafeLootAnchorLocalPos(
+    private struct LootCrateMetrics
+    {
+        public float WidthX;
+        public float DepthZ;
+        public float HeightY;
+        public float HalfWidthX;
+        public float HalfDepthZ;
+        public float BottomOffset;
+    }
+
+    private static string ResolveLootCratePrefabPath(string kind)
+    {
+        if (kind == "LOOT_MED") return $"{PrefabRoot}/Interactables/LootCrate_Med.prefab";
+        if (kind == "LOOT_TECH") return $"{PrefabRoot}/Interactables/LootCrate_Tech.prefab";
+        return $"{PrefabRoot}/Interactables/LootCrate_Supply.prefab";
+    }
+
+    private static LootCrateMetrics MeasureLootCrateMetrics(string prefabPath, Dictionary<string, LootCrateMetrics> cache)
+    {
+        if (cache != null && cache.TryGetValue(prefabPath, out LootCrateMetrics cached))
+        {
+            return cached;
+        }
+
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        if (prefab == null)
+        {
+            throw new Exception($"Missing ZSE loot prefab for metrics measurement: {prefabPath}");
+        }
+
+        // Preserve prefab root scale (e.g. 0.95x0.90x0.95) while removing root position/rotation so bounds are in world-meter units relative to root!
+        Matrix4x4 rootNoScaleInv = Matrix4x4.TRS(prefab.transform.position, prefab.transform.rotation, Vector3.one).inverse;
+        Bounds b = new Bounds();
+        bool hasBounds = false;
+
+        foreach (MeshRenderer mr in prefab.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            if (mr == null || !mr.enabled) continue;
+            MeshFilter mf = mr.GetComponent<MeshFilter>();
+            if (mf == null || mf.sharedMesh == null) continue;
+            Bounds mb = mf.sharedMesh.bounds;
+            Matrix4x4 toRootWorldScaled = rootNoScaleInv * mf.transform.localToWorldMatrix;
+            Vector3 c = mb.center;
+            Vector3 e = mb.extents;
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                for (int sy = -1; sy <= 1; sy += 2)
+                {
+                    for (int sz = -1; sz <= 1; sz += 2)
+                    {
+                        Vector3 pt = toRootWorldScaled.MultiplyPoint3x4(new Vector3(c.x + sx * e.x, c.y + sy * e.y, c.z + sz * e.z));
+                        if (!hasBounds) { b = new Bounds(pt, Vector3.zero); hasBounds = true; }
+                        else b.Encapsulate(pt);
+                    }
+                }
+            }
+        }
+
+        if (!hasBounds)
+        {
+            BoxCollider bc = prefab.GetComponent<BoxCollider>();
+            if (bc != null)
+            {
+                Vector3 scaledSize = Vector3.Scale(bc.size, prefab.transform.localScale);
+                Vector3 scaledCenter = Vector3.Scale(bc.center, prefab.transform.localScale);
+                b = new Bounds(scaledCenter, new Vector3(Mathf.Abs(scaledSize.x), Mathf.Abs(scaledSize.y), Mathf.Abs(scaledSize.z)));
+            }
+            else
+            {
+                b = new Bounds(Vector3.zero, new Vector3(1.10f, 0.75f, 0.78f));
+            }
+        }
+
+        var metrics = new LootCrateMetrics
+        {
+            WidthX = Mathf.Max(0.40f, b.size.x),
+            DepthZ = Mathf.Max(0.40f, b.size.z),
+            HeightY = Mathf.Max(0.35f, b.size.y),
+            HalfWidthX = Mathf.Max(0.20f, b.extents.x),
+            HalfDepthZ = Mathf.Max(0.20f, b.extents.z),
+            BottomOffset = -b.min.y,
+        };
+
+        if (cache != null) cache[prefabPath] = metrics;
+        return metrics;
+    }
+
+    private static string OppositeDir(string dir)
+    {
+        if (dir == "N") return "S";
+        if (dir == "S") return "N";
+        if (dir == "E") return "W";
+        return "E";
+    }
+
+    private static bool TryGetSolidBackingWall(
+        int cx,
+        int cz,
+        string dir,
+        int dx,
+        int dz,
+        string anchorRoom,
+        int gw,
+        int gd,
+        string[][] tiles,
+        string[][] rgrid,
+        Dictionary<(int, int, string), string> openings,
+        out float wallHalfThick,
+        out bool isWindow)
+    {
+        wallHalfThick = 0.12f;
+        isWindow = false;
+        int nx = cx + dx;
+        int nz = cz + dz;
+
+        bool isExterior = nx < 0 || nx >= gw || nz < 0 || nz >= gd || tiles[nz][nx] == "0";
+        bool isSolidBlock = !isExterior && tiles[nz][nx] == "SOLID";
+        bool isDiffRoom = !isExterior && tiles[nz][nx] == "F" && rgrid[nz][nx] != anchorRoom;
+        if (!isExterior && !isSolidBlock && !isDiffRoom)
+        {
+            return false;
+        }
+
+        string opKind = null;
+        if (openings.TryGetValue((cx, cz, dir), out string opA)) opKind = opA;
+        if (opKind == null && nx >= 0 && nx < gw && nz >= 0 && nz < gd &&
+            openings.TryGetValue((nx, nz, OppositeDir(dir)), out string opB))
+        {
+            opKind = opB;
+        }
+
+        if (opKind == "D_EXT" || opKind == "D_INT" || opKind == "OPEN" || opKind == "WIN_SHOP" || opKind == "RAILING")
+        {
+            return false;
+        }
+
+        wallHalfThick = isExterior ? 0.16f : 0.12f;
+        isWindow = opKind == "WIN";
+        return true;
+    }
+
+    private static (Vector3 localPos, float yawDegrees, Bounds placedLocalBounds) ResolveSafeLootAnchorLocalPos(
         int ax,
         int az,
         string anchorRoom,
@@ -2330,35 +2510,50 @@ public static class WorldCompilerEditor
         Dictionary<(int, int, string), string> openings,
         List<DoorClearanceSpec> doors,
         List<Vector3> stairCenters,
-        List<Vector3> existingLoots)
+        List<Vector3> existingLoots,
+        List<Bounds> existingLootBounds,
+        List<Bounds> fixedPropLocalBounds,
+        LootCrateMetrics metrics)
     {
-        Vector3 crateHalf = new Vector3(0.42f, 0.35f, 0.36f);
+        const float wallBreathingMargin = 0.08f;
         Vector3 fallback = new Vector3(ox + (ax + 0.5f) * cs, fy, oz + (az + 0.5f) * cs);
+        Bounds fallbackBounds = new Bounds(fallback + Vector3.up * (metrics.HeightY * 0.5f), new Vector3(metrics.WidthX, metrics.HeightY, metrics.DepthZ));
 
-        // Candidate offsets within a cell: prefer neat wall/corner snaps before center so crates never float in walkways
-        Vector2[] cellOffsets =
+        (string dir, int dx, int dz, float faceRoomYaw)[] wallDirs =
         {
-            new Vector2( 0.00f,  0.00f),
-            new Vector2( 0.38f,  0.38f),
-            new Vector2(-0.38f,  0.38f),
-            new Vector2( 0.38f, -0.38f),
-            new Vector2(-0.38f, -0.38f),
-            new Vector2( 0.42f,  0.00f),
-            new Vector2(-0.42f,  0.00f),
-            new Vector2( 0.00f,  0.42f),
-            new Vector2( 0.00f, -0.42f),
+            ("N",  0,  1, 180f), // Back against North (+Z), front latch/cross (+Z) faces South (-Z)
+            ("S",  0, -1,   0f), // Back against South (-Z), front latch/cross (+Z) faces North (+Z)
+            ("E",  1,  0, 270f), // Back against East (+X),  front latch/cross (+Z) faces West (-X)
+            ("W", -1,  0,  90f), // Back against West (-X),  front latch/cross (+Z) faces East (+X)
         };
 
-        bool IsValidLootCand(Vector3 cand, bool strictDoor)
+        (int wA, int wB)[] cornerPairs =
         {
-            Bounds box = new Bounds(cand + Vector3.up * 0.35f, crateHalf * 2f);
+            (0, 2), // N + E
+            (0, 3), // N + W
+            (1, 2), // S + E
+            (1, 3), // S + W
+        };
+
+        Bounds BuildCrateBounds(Vector3 candPos, float yawDeg)
+        {
+            bool swapped = Mathf.Abs(Mathf.Sin(yawDeg * Mathf.Deg2Rad)) > 0.5f;
+            float hx = swapped ? metrics.HalfDepthZ : metrics.HalfWidthX;
+            float hz = swapped ? metrics.HalfWidthX : metrics.HalfDepthZ;
+            return new Bounds(candPos + Vector3.up * (metrics.HeightY * 0.5f), new Vector3(hx * 2f, metrics.HeightY, hz * 2f));
+        }
+
+        bool IsValidLootCand(Vector3 cand, float yawDeg, bool strictDoor, out Bounds box)
+        {
+            box = BuildCrateBounds(cand, yawDeg);
             if (!IsLocalFootprintInsideRoom(box, anchorRoom, ox, oz, cs, gw, gd, tiles, rgrid, wallClearanceMargin: 0.14f))
                 return false;
             float dw = strictDoor ? 0.90f : 0.78f;
             float dd = strictDoor ? 1.65f : 1.35f;
             if (IsLocalBoxBlockedByDoorsOrStairs(box, doors, stairCenters, doorHalfWidth: dw, doorHalfDepth: dd))
                 return false;
-            // Enforce radial clearance from EVERY door center AND hinge (strictly >= 1.15m in strict pass, >= 1.05m fallback — BUG-028!)
+
+            // Enforce radial clearance from EVERY door center AND hinge (strictly >= 1.18m strict, >= 1.06m fallback — BUG-028!)
             float minRadial = strictDoor ? 1.18f : 1.06f;
             for (int di = 0; di < doors.Count; di++)
             {
@@ -2372,15 +2567,49 @@ public static class WorldCompilerEditor
                 if (Vector2.Distance(new Vector2(fd.HingeLocal.x, fd.HingeLocal.z), new Vector2(cxH, czH)) < minRadial)
                     return false;
             }
+
+            // Avoid all hand-tuned fixed props (e.g. pharmacy counters/shelves/desks/exam table)
+            if (fixedPropLocalBounds != null)
+            {
+                for (int pi = 0; pi < fixedPropLocalBounds.Count; pi++)
+                {
+                    Bounds pb = fixedPropLocalBounds[pi];
+                    pb.Expand(new Vector3(0.16f, 0.08f, 0.16f));
+                    if (box.Intersects(pb))
+                        return false;
+                }
+            }
+
+            // Avoid overlap with already-placed loot crates (>= 1.25m center spacing + AABB breathing room)
             for (int i = 0; i < existingLoots.Count; i++)
             {
-                if (Vector2.Distance(new Vector2(cand.x, cand.z), new Vector2(existingLoots[i].x, existingLoots[i].z)) < 1.15f)
+                if (Vector2.Distance(new Vector2(cand.x, cand.z), new Vector2(existingLoots[i].x, existingLoots[i].z)) < 1.25f)
                     return false;
+            }
+            if (existingLootBounds != null)
+            {
+                for (int i = 0; i < existingLootBounds.Count; i++)
+                {
+                    Bounds eb = existingLootBounds[i];
+                    eb.Expand(new Vector3(0.18f, 0.04f, 0.18f));
+                    if (box.Intersects(eb))
+                        return false;
+                }
             }
             return true;
         }
 
-        // Gather candidate cells: anchor cell first, then all other cells of the same room ordered by distance from anchor
+        bool HasOpenRoomCellAhead(int cx, int cz, int backDx, int backDz)
+        {
+            int fx = cx - backDx;
+            int fz = cz - backDz;
+            if (fx < 0 || fx >= gw || fz < 0 || fz >= gd) return false;
+            if (tiles[fz][fx] != "F") return false;
+            if (!string.IsNullOrEmpty(anchorRoom) && rgrid[fz][fx] != anchorRoom) return false;
+            return true;
+        }
+
+        // Gather ALL walkable cells of anchorRoom ordered by distance from anchor
         var roomCells = new List<(int x, int z)>();
         if (ax >= 0 && ax < gw && az >= 0 && az < gd && tiles[az][ax] == "F")
             roomCells.Add((ax, az));
@@ -2405,21 +2634,130 @@ public static class WorldCompilerEditor
             });
         }
 
+        float[] wallLateralShifts = { 0f, -0.22f, 0.22f };
+
+        foreach (bool strict in new[] { true, false })
+        {
+            bool foundAny = false;
+            float bestScore = float.NegativeInfinity;
+            Vector3 bestPos = fallback;
+            float bestYaw = 0f;
+            Bounds bestBounds = fallbackBounds;
+
+            for (int ci = 0; ci < roomCells.Count; ci++)
+            {
+                var cell = roomCells[ci];
+                Vector3 cc = new Vector3(ox + (cell.x + 0.5f) * cs, fy, oz + (cell.z + 0.5f) * cs);
+                float cellDist = Mathf.Sqrt((cell.x - ax) * (cell.x - ax) + (cell.z - az) * (cell.z - az));
+
+                bool[] isSolid = new bool[4];
+                float[] halfThick = new float[4];
+                bool[] isWin = new bool[4];
+                for (int w = 0; w < 4; w++)
+                {
+                    isSolid[w] = TryGetSolidBackingWall(
+                        cell.x, cell.z, wallDirs[w].dir, wallDirs[w].dx, wallDirs[w].dz,
+                        anchorRoom, gw, gd, tiles, rgrid, openings,
+                        out halfThick[w], out isWin[w]);
+                }
+
+                // Priority 1: Room Corners (2 perpendicular solid walls, front facing straight into room!)
+                for (int p = 0; p < cornerPairs.Length; p++)
+                {
+                    int wA = cornerPairs[p].wA;
+                    int wB = cornerPairs[p].wB;
+                    if (!isSolid[wA] || !isSolid[wB]) continue;
+
+                    // Try both orientations: back against wallA, OR back against wallB
+                    int[] backOpts = { wA, wB };
+                    int[] sideOpts = { wB, wA };
+                    for (int oi = 0; oi < 2; oi++)
+                    {
+                        int bIdx = backOpts[oi];
+                        int sIdx = sideOpts[oi];
+                        var backW = wallDirs[bIdx];
+                        var sideW = wallDirs[sIdx];
+
+                        float backOff = Mathf.Max(0f, (cs * 0.5f) - halfThick[bIdx] - metrics.HalfDepthZ - wallBreathingMargin);
+                        float sideOff = Mathf.Max(0f, (cs * 0.5f) - halfThick[sIdx] - metrics.HalfWidthX - wallBreathingMargin);
+                        Vector3 cand = cc + new Vector3(
+                            backW.dx * backOff + sideW.dx * sideOff,
+                            0f,
+                            backW.dz * backOff + sideW.dz * sideOff);
+
+                        if (!IsValidLootCand(cand, backW.faceRoomYaw, strict, out Bounds candBox))
+                            continue;
+
+                        float score = 1000f;
+                        if (!isWin[bIdx]) score += 60f;
+                        if (!isWin[sIdx]) score += 40f;
+                        if (HasOpenRoomCellAhead(cell.x, cell.z, backW.dx, backW.dz)) score += 25f;
+                        score -= cellDist * 6f;
+
+                        if (!foundAny || score > bestScore)
+                        {
+                            foundAny = true;
+                            bestScore = score;
+                            bestPos = cand;
+                            bestYaw = backW.faceRoomYaw;
+                            bestBounds = candBox;
+                        }
+                    }
+                }
+
+                // Priority 2: Wall-Flush (1 solid wall, rotated so front latch/cross faces straight into room!)
+                for (int w = 0; w < 4; w++)
+                {
+                    if (!isSolid[w]) continue;
+                    var wd = wallDirs[w];
+                    float backOff = Mathf.Max(0f, (cs * 0.5f) - halfThick[w] - metrics.HalfDepthZ - wallBreathingMargin);
+                    Vector3 tangent = new Vector3(wd.dz, 0f, wd.dx); // perpendicular horizontal axis along the wall
+
+                    for (int si = 0; si < wallLateralShifts.Length; si++)
+                    {
+                        float shift = wallLateralShifts[si];
+                        Vector3 cand = cc + new Vector3(wd.dx * backOff, 0f, wd.dz * backOff) + tangent * shift;
+                        if (!IsValidLootCand(cand, wd.faceRoomYaw, strict, out Bounds candBox))
+                            continue;
+
+                        float score = 500f;
+                        if (!isWin[w]) score += 80f;
+                        if (HasOpenRoomCellAhead(cell.x, cell.z, wd.dx, wd.dz)) score += 25f;
+                        if (Mathf.Abs(shift) < 0.01f) score += 5f;
+                        score -= cellDist * 6f;
+
+                        if (!foundAny || score > bestScore)
+                        {
+                            foundAny = true;
+                            bestScore = score;
+                            bestPos = cand;
+                            bestYaw = wd.faceRoomYaw;
+                            bestBounds = candBox;
+                        }
+                    }
+                }
+            }
+
+            if (foundAny)
+            {
+                return (bestPos, bestYaw, bestBounds);
+            }
+        }
+
+        // Priority 3: Center fallback ONLY if literally zero wall/corner spots exist anywhere in the room
         foreach (bool strict in new[] { true, false })
         {
             foreach (var cell in roomCells)
             {
                 Vector3 cc = new Vector3(ox + (cell.x + 0.5f) * cs, fy, oz + (cell.z + 0.5f) * cs);
-                foreach (Vector2 off in cellOffsets)
+                if (IsValidLootCand(cc, 0f, strict, out Bounds candBox))
                 {
-                    Vector3 cand = cc + new Vector3(off.x, 0f, off.y);
-                    if (IsValidLootCand(cand, strict))
-                        return cand;
+                    return (cc, 0f, candBox);
                 }
             }
         }
 
-        return fallback;
+        return (fallback, 0f, fallbackBounds);
     }
 
     private static void PopulateSafeGenericInteriorProps(
@@ -2431,6 +2769,7 @@ public static class WorldCompilerEditor
         float fh,
         Dictionary<string, Material> mats,
         Dictionary<int, List<Vector3>> lootPositions,
+        Dictionary<int, List<Bounds>> lootLocalBoundsPerFloor,
         Dictionary<int, List<DoorClearanceSpec>> doorClearancesPerFloor)
     {
         int gw = Int(data["gridWidth"]);
@@ -2449,6 +2788,7 @@ public static class WorldCompilerEditor
             var rgrid = ReadStringMatrix((List<object>)fl["roomGrid"]);
 
             List<Vector3> loots = lootPositions.TryGetValue(floorIdx, out var lp) ? lp : new List<Vector3>();
+            List<Bounds> lootBoundsLocal = (lootLocalBoundsPerFloor != null && lootLocalBoundsPerFloor.TryGetValue(floorIdx, out var lbList)) ? lbList : null;
             List<DoorClearanceSpec> floorDoors = doorClearancesPerFloor.TryGetValue(floorIdx, out var dc) ? dc : new List<DoorClearanceSpec>();
 
             // Collect stair local positions on this floor for guaranteed clearance
@@ -2517,8 +2857,24 @@ public static class WorldCompilerEditor
 
             var placedPropsFloor = new List<Vector3>();
             var placedPropBoundsFloor = new List<Bounds>();
-            var worldLoots = new List<Vector3>(loots.Count);
-            for (int i = 0; i < loots.Count; i++) worldLoots.Add(propsRoot.TransformPoint(loots[i]));
+            var worldLootBounds = new List<Bounds>(loots.Count);
+            if (lootBoundsLocal != null && lootBoundsLocal.Count > 0)
+            {
+                Matrix4x4 buildingLocalToWorld = propsRoot.localToWorldMatrix;
+                for (int i = 0; i < lootBoundsLocal.Count; i++)
+                {
+                    Bounds lb = TransformBounds(buildingLocalToWorld, lootBoundsLocal[i]);
+                    lb.Expand(new Vector3(0.16f, 0.08f, 0.16f));
+                    worldLootBounds.Add(lb);
+                }
+            }
+            else
+            {
+                for (int i = 0; i < loots.Count; i++)
+                {
+                    worldLootBounds.Add(new Bounds(propsRoot.TransformPoint(loots[i]), new Vector3(1.22f, 0.85f, 1.22f)));
+                }
+            }
             Matrix4x4 worldToBuildingLocal = propsRoot.worldToLocalMatrix;
 
             foreach (var rkv in roomCells)
@@ -2678,13 +3034,12 @@ public static class WorldCompilerEditor
                                     }
                                 }
 
-                                // 4. Zero 3D AABB overlap against every loot crate
+                                // 4. Zero 3D AABB overlap against every rotated loot crate footprint
                                 if (!exactBlocked)
                                 {
-                                    for (int li = 0; li < worldLoots.Count; li++)
+                                    for (int li = 0; li < worldLootBounds.Count; li++)
                                     {
-                                        Bounds lootB = new Bounds(worldLoots[li], new Vector3(1.10f, 0.85f, 0.90f));
-                                        if (unionWorldBounds.Intersects(lootB))
+                                        if (unionWorldBounds.Intersects(worldLootBounds[li]))
                                         {
                                             exactBlocked = true;
                                             break;
@@ -6319,7 +6674,781 @@ public static class WorldCompilerEditor
         return count;
     }
 
-    private static LargeMapWorldRuntime ConfigureLargeMapRuntime(Dictionary<string, object> world, Terrain terrain)
+    private static void BuildWorldLootAnchorPools(
+        Transform envRoot,
+        Transform dressingRoot,
+        Dictionary<string, object> world,
+        Terrain terrain,
+        List<(string kind, string surface, float width, List<Vector2> pts)> roads,
+        WorldPlacementRegistry registry,
+        int seed,
+        out List<OutdoorLootCrateAnchor> outCrateAnchors,
+        out List<LooseWorldItemAnchor> outLooseAnchors)
+    {
+        Physics.SyncTransforms();
+        var crateAnchors = new List<OutdoorLootCrateAnchor>(44);
+        var looseAnchors = new List<LooseWorldItemAnchor>(116);
+
+        var rng = new System.Random(seed ^ 0x4C007A11);
+        float worldSize = Num(world["worldSizeMeters"]);
+        float halfWorld = worldSize * 0.5f;
+        string sectorId = Str(world["sectorId"]);
+        int sectorRiskTier = sectorId.IndexOf("altstadt", StringComparison.OrdinalIgnoreCase) >= 0 ? 2 : 1;
+
+        var playerSpawns = new List<Vector2>();
+        if (world.TryGetValue("playerSpawns", out object spObj) && spObj is List<object> spList)
+        {
+            foreach (object o in spList)
+            {
+                var p = (List<object>)((Dictionary<string, object>)o)["position"];
+                playerSpawns.Add(new Vector2(Num(p[0]), Num(p[1])));
+            }
+        }
+
+        var exfilPositions = new List<Vector2>();
+        if (world.TryGetValue("exfils", out object exObj) && exObj is List<object> exList)
+        {
+            foreach (object o in exList)
+            {
+                var p = (List<object>)((Dictionary<string, object>)o)["position"];
+                exfilPositions.Add(new Vector2(Num(p[0]), Num(p[1])));
+            }
+        }
+
+        var natureZones = new List<(string kind, Vector2 center, float radius)>();
+        if (world.TryGetValue("dressingZones", out object dzObj) && dzObj is List<object> dzList)
+        {
+            foreach (object o in dzList)
+            {
+                var dz = (Dictionary<string, object>)o;
+                string kind = Str(dz["kind"]);
+                if (kind == "park_trees" || kind == "forest_edge" || kind == "allotment_gardens" || kind == "parking_lot" || kind == "market_stalls")
+                {
+                    var c = (List<object>)dz["center"];
+                    natureZones.Add((kind, new Vector2(Num(c[0]), Num(c[1])), Num(dz["radiusMeters"])));
+                }
+            }
+        }
+
+        int GetQuadrant(Vector2 pt)
+        {
+            int qx = pt.x >= halfWorld ? 1 : 0;
+            int qz = pt.y >= halfWorld ? 2 : 0;
+            return qx + qz; // 0=SW, 1=SE, 2=NW, 3=NE
+        }
+
+        string GetQuadrantLabel(int q)
+        {
+            switch (q)
+            {
+                case 0: return "Südwest";
+                case 1: return "Südost";
+                case 2: return "Nordwest";
+                default: return "Nordost";
+            }
+        }
+
+        float MinDistToRoadEdge(Vector2 pt)
+        {
+            float best = float.MaxValue;
+            for (int ri = 0; ri < roads.Count; ri++)
+            {
+                var rd = roads[ri];
+                float hw = rd.width * 0.5f;
+                for (int si = 0; si < rd.pts.Count - 1; si++)
+                {
+                    float d = DistToSegment2D(pt, rd.pts[si], rd.pts[si + 1]) - hw;
+                    if (d < best) best = d;
+                }
+            }
+            return best;
+        }
+
+        bool IsFarEnough(Vector2 pt, List<Vector2> list, float minDist)
+        {
+            float m2 = minDist * minDist;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if ((pt - list[i]).sqrMagnitude < m2) return false;
+            }
+            return true;
+        }
+
+        bool TryGroundOutdoorPoint(
+            Vector2 pt,
+            float halfW,
+            float halfD,
+            float yawDeg,
+            float minSpawnDist,
+            float minExfilDist,
+            float minRoadEdgePad,
+            out Vector3 groundedPos)
+        {
+            groundedPos = Vector3.zero;
+            if (pt.x < 16f || pt.x > worldSize - 16f || pt.y < 16f || pt.y > worldSize - 16f) return false;
+            if (!IsFarEnough(pt, playerSpawns, minSpawnDist)) return false;
+            if (!IsFarEnough(pt, exfilPositions, minExfilDist)) return false;
+            if (MinDistToRoadEdge(pt) < minRoadEdgePad) return false;
+
+            float slopeDeg = Vector3.Angle(Vector3.up, terrain.terrainData.GetInterpolatedNormal(pt.x / worldSize, pt.y / worldSize));
+            if (slopeDeg > 24f) return false;
+
+            WorldObb2D obb = WorldObb2D.FromCenterExtentsYaw(pt.x, pt.y, halfW, halfD, yawDeg);
+            if (!registry.CanPlace(in obb, PlacementCategory.StreetProp)) return false;
+
+            float terrainY = terrain.SampleHeight(new Vector3(pt.x, 0f, pt.y));
+            float bestY = terrainY;
+            RaycastHit[] hits = Physics.RaycastAll(new Vector3(pt.x, terrainY + 10f, pt.y), Vector3.down, 20f, ~0, QueryTriggerInteraction.Ignore);
+            float bestHitDist = float.MaxValue;
+            for (int hi = 0; hi < hits.Length; hi++)
+            {
+                RaycastHit h = hits[hi];
+                if (h.collider == null) continue;
+                string hn = h.collider.gameObject.name;
+                bool isValidGround = h.collider is TerrainCollider
+                    || hn.StartsWith("ParkingLot_Asphalt", StringComparison.Ordinal)
+                    || hn.StartsWith("Plazas_Cobble", StringComparison.Ordinal)
+                    || hn.StartsWith("Driveways_Pavers", StringComparison.Ordinal)
+                    || hn.StartsWith("Walkways_Pavers", StringComparison.Ordinal)
+                    || hn.IndexOf("Sidewalk", StringComparison.OrdinalIgnoreCase) >= 0
+                    || hn.IndexOf("Roads_Asphalt", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!isValidGround) continue;
+                if (h.point.y < terrainY - 0.12f || h.point.y > terrainY + 0.45f) continue;
+                if (Vector3.Angle(Vector3.up, h.normal) > 24f) continue;
+                if (h.distance < bestHitDist)
+                {
+                    bestHitDist = h.distance;
+                    bestY = h.point.y;
+                }
+            }
+
+            groundedPos = new Vector3(pt.x, bestY, pt.y);
+            return true;
+        }
+
+        Bounds ComputePropWorldBounds(Transform tr)
+        {
+            Bounds b = new Bounds(tr.position, new Vector3(1.0f, 1.0f, 1.0f));
+            bool any = false;
+            foreach (MeshRenderer mr in tr.GetComponentsInChildren<MeshRenderer>(false))
+            {
+                if (!mr.enabled) continue;
+                if (!any) { b = mr.bounds; any = true; }
+                else b.Encapsulate(mr.bounds);
+            }
+            return b;
+        }
+
+        bool IsUtilityBoxOrBench(Transform tr, bool wantUtilityBox, bool wantBench)
+        {
+            string n = tr.name;
+            GameObject src = PrefabUtility.GetCorrespondingObjectFromSource(tr.gameObject);
+            string arch = src != null ? src.name : string.Empty;
+            if (wantUtilityBox && arch.IndexOf("UtilityBox", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            if (wantBench && (n.StartsWith("PlazaDetail_", StringComparison.Ordinal) || n.StartsWith("PoiYardProp_", StringComparison.Ordinal) ||
+                arch.IndexOf("ParkBench", StringComparison.OrdinalIgnoreCase) >= 0 || arch.IndexOf("PlanterBox", StringComparison.OrdinalIgnoreCase) >= 0))
+            {
+                return true;
+            }
+            foreach (MeshFilter mf in tr.GetComponentsInChildren<MeshFilter>(false))
+            {
+                if (mf.sharedMesh == null) continue;
+                string mn = mf.sharedMesh.name;
+                if (wantUtilityBox && mn.IndexOf("UtilityBox", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+                if (wantBench && (mn.IndexOf("ParkBench", StringComparison.OrdinalIgnoreCase) >= 0 || mn.IndexOf("PlanterBox", StringComparison.OrdinalIgnoreCase) >= 0)) return true;
+            }
+            return false;
+        }
+
+        // Collect real placed SetDressing landmarks bucketed by archetype
+        var roadsideProps = new List<(Transform tr, string label)>();
+        var gardenProps = new List<(Transform tr, string label)>();
+        var industrialProps = new List<(Transform tr, string label)>();
+        var parkProps = new List<(Transform tr, string label)>();
+        var treeProps = new List<(Transform tr, string label)>();
+
+        if (dressingRoot != null)
+        {
+            foreach (Transform grp in dressingRoot)
+            {
+                if (grp.name == "GroundCover_3D") continue;
+                foreach (Transform item in grp)
+                {
+                    string n = item.name;
+                    if (n.StartsWith("CurbParkedCar_RTW", StringComparison.Ordinal)) roadsideProps.Add((item, "Rettungswagen-Depot"));
+                    else if (n.StartsWith("BusStop_", StringComparison.Ordinal)) roadsideProps.Add((item, "Bushaltestellen-Kiste"));
+                    else if (n.StartsWith("WarnBarrier_", StringComparison.Ordinal) || n.StartsWith("Barricade_", StringComparison.Ordinal)) roadsideProps.Add((item, "Sperrposten-Kiste"));
+                    else if (n.StartsWith("DrivewayCar_", StringComparison.Ordinal) || n.StartsWith("CurbParkedCar_", StringComparison.Ordinal)) roadsideProps.Add((item, "Straßenrand-Kiste"));
+                    else if (n.StartsWith("LotVehicle_", StringComparison.Ordinal))
+                    {
+                        roadsideProps.Add((item, "Parkplatz-Kiste"));
+                        industrialProps.Add((item, "Lieferfahrzeug-Cache"));
+                    }
+                    else if (n.StartsWith("GardenShed_", StringComparison.Ordinal) || n.StartsWith("AllotmentShed_", StringComparison.Ordinal) || n.StartsWith("BlockShed_", StringComparison.Ordinal)) gardenProps.Add((item, "Gartenhaus-Vorrat"));
+                    else if (n.StartsWith("AllotmentProp_", StringComparison.Ordinal) || n.StartsWith("GardenProp_", StringComparison.Ordinal) || n.StartsWith("AllotmentBed_", StringComparison.Ordinal) || n.StartsWith("BlockBed_", StringComparison.Ordinal)) gardenProps.Add((item, "Parzellen-Versteck"));
+                    else if (n.StartsWith("InfillContainer_", StringComparison.Ordinal)) industrialProps.Add((item, "Container-Depot"));
+                    else if (n.StartsWith("IndPallet_", StringComparison.Ordinal)) industrialProps.Add((item, "Lagerplatz-Kiste"));
+                    else if (n.StartsWith("TrashBox_", StringComparison.Ordinal)) industrialProps.Add((item, "Sammelbox-Cache"));
+                    else if (n.StartsWith("MarketStall_", StringComparison.Ordinal)) industrialProps.Add((item, "Marktstand-Depot"));
+                    else if (n.StartsWith("Nordwall_StoneWall_", StringComparison.Ordinal)) industrialProps.Add((item, "Stadtmauer-Cache"));
+                    else if (n.StartsWith("ParkTree_", StringComparison.Ordinal) || n.StartsWith("InfillWoodTree_", StringComparison.Ordinal) || n.StartsWith("PerimeterForestTree_", StringComparison.Ordinal) || n.StartsWith("GroveTree", StringComparison.Ordinal)) treeProps.Add((item, "Waldlager-Kiste"));
+                    else if (n.StartsWith("StreetProp_", StringComparison.Ordinal) || n.StartsWith("PlazaDetail_", StringComparison.Ordinal) || n.StartsWith("PoiYardProp_", StringComparison.Ordinal))
+                    {
+                        if (IsUtilityBoxOrBench(item, wantUtilityBox: true, wantBench: false)) industrialProps.Add((item, "Versorgungsbox-Depot"));
+                        else if (IsUtilityBoxOrBench(item, wantUtilityBox: false, wantBench: true)) parkProps.Add((item, "Parkbank-Spot"));
+                    }
+                }
+            }
+        }
+
+        void Shuffle<T>(List<T> list)
+        {
+            for (int i = list.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                T tmp = list[i];
+                list[i] = list[j];
+                list[j] = tmp;
+            }
+        }
+
+        Shuffle(roadsideProps);
+        Shuffle(gardenProps);
+        Shuffle(industrialProps);
+        Shuffle(parkProps);
+        Shuffle(treeProps);
+
+        var placedCrateXZ = new List<Vector2>(44);
+        int[] crateQuadCount = new int[4];
+        int nextCrateId = 1001;
+
+        bool TryAddCrateAroundProp(
+            Transform propTr,
+            int archetype,
+            string label,
+            float halfOffsetMin,
+            float halfOffsetMax,
+            float minRoadEdgePad,
+            float minCrateSpacing)
+        {
+            Bounds b = ComputePropWorldBounds(propTr);
+            Vector2 center = new Vector2(b.center.x, b.center.z);
+            float extX = Mathf.Max(0.4f, b.extents.x);
+            float extZ = Mathf.Max(0.4f, b.extents.z);
+            Vector2[] dirs = { Vector2.right, Vector2.left, Vector2.up, Vector2.down };
+            int startDir = rng.Next(4);
+
+            for (int di = 0; di < 4; di++)
+            {
+                Vector2 dir = dirs[(startDir + di) % 4];
+                float pad = Mathf.Lerp(halfOffsetMin, halfOffsetMax, (float)rng.NextDouble());
+                float reach = (Mathf.Abs(dir.x) > 0.5f ? extX : extZ) + pad;
+                Vector2 cand = center + dir * reach;
+                if (!IsFarEnough(cand, placedCrateXZ, minCrateSpacing)) continue;
+                float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg; // front latch faces outward away from prop/car/wall!
+
+                if (TryGroundOutdoorPoint(cand, 0.58f, 0.44f, yaw, minSpawnDist: 22f, minExfilDist: 16f, minRoadEdgePad: minRoadEdgePad, out Vector3 grounded))
+                {
+                    placedCrateXZ.Add(cand);
+                    crateQuadCount[GetQuadrant(cand)]++;
+                    crateAnchors.Add(new OutdoorLootCrateAnchor
+                    {
+                        AnchorId = nextCrateId++,
+                        Label = label,
+                        Archetype = archetype,
+                        Position = grounded,
+                        YawDegrees = yaw,
+                        SectorRiskTier = sectorRiskTier,
+                    });
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        int FillArchetypeFromProps(List<(Transform tr, string label)> source, int archetype, int targetCount, float minRoadPad, float spacing)
+        {
+            int added = 0;
+            // Pass 0: balanced round-robin picking the least-populated quadrant first until no quadrant can fit more!
+            var quadExhausted = new bool[4];
+            while (added < targetCount)
+            {
+                int targetQuad = -1;
+                int minQ = int.MaxValue;
+                for (int q = 0; q < 4; q++)
+                {
+                    if (!quadExhausted[q] && crateQuadCount[q] < minQ)
+                    {
+                        minQ = crateQuadCount[q];
+                        targetQuad = q;
+                    }
+                }
+                if (targetQuad < 0) break;
+
+                bool placedInQuad = false;
+                for (int i = 0; i < source.Count; i++)
+                {
+                    var entry = source[i];
+                    Vector2 p2 = new Vector2(entry.tr.position.x, entry.tr.position.z);
+                    if (GetQuadrant(p2) != targetQuad) continue;
+                    if (TryAddCrateAroundProp(entry.tr, archetype, entry.label, 1.6f, 2.3f, minRoadPad, spacing))
+                    {
+                        added++;
+                        placedInQuad = true;
+                        break;
+                    }
+                }
+                if (!placedInQuad) quadExhausted[targetQuad] = true;
+            }
+
+            // Pass 1: relaxed spacing across any quadrant if target wasn't reached yet
+            float relaxedSpacing = Mathf.Max(12f, spacing * 0.72f);
+            for (int i = 0; i < source.Count && added < targetCount; i++)
+            {
+                var entry = source[i];
+                if (TryAddCrateAroundProp(entry.tr, archetype, entry.label, 1.6f, 2.3f, minRoadPad, relaxedSpacing))
+                {
+                    added++;
+                }
+            }
+            return added;
+        }
+
+        // 1) Archetype 4: SecretHighTier (8 outer-edge / ridge / remote woodland spots > 180m from map center, 2 per quadrant!)
+        int secretAdded = 0;
+        const int secretTarget = 8;
+        string[] secretSuffixes = { "Kamm", "Dickicht", "Waldrand", "Mulde" };
+        for (int q = 0; q < 4; q++)
+        {
+            int qAdded = 0;
+            float baseAng = q == 0 ? Mathf.PI * 1.25f : (q == 1 ? Mathf.PI * 1.75f : (q == 2 ? Mathf.PI * 0.75f : Mathf.PI * 0.25f));
+            for (int attempt = 0; attempt < 180 && qAdded < 2 && secretAdded < secretTarget; attempt++)
+            {
+                float ang = baseAng + (float)(rng.NextDouble() * 0.85 - 0.425);
+                float dist = 192f + (float)(rng.NextDouble() * 88f); // strictly > 180m from (300,300)
+                Vector2 cand = new Vector2(halfWorld + Mathf.Cos(ang) * dist, halfWorld + Mathf.Sin(ang) * dist);
+                if (GetQuadrant(cand) != q) continue;
+                if (Vector2.Distance(cand, new Vector2(halfWorld, halfWorld)) <= 184f) continue;
+                if (!IsFarEnough(cand, placedCrateXZ, attempt < 100 ? 34f : 22f)) continue;
+                float yaw = Mathf.Atan2(halfWorld - cand.x, halfWorld - cand.y) * Mathf.Rad2Deg;
+                float roadPad = attempt < 120 ? 18f : 8f;
+
+                if (TryGroundOutdoorPoint(cand, 0.58f, 0.44f, yaw, minSpawnDist: 24f, minExfilDist: 18f, minRoadEdgePad: roadPad, out Vector3 grounded))
+                {
+                    placedCrateXZ.Add(cand);
+                    crateQuadCount[q]++;
+                    string suf = secretSuffixes[(secretAdded) % secretSuffixes.Length];
+                    crateAnchors.Add(new OutdoorLootCrateAnchor
+                    {
+                        AnchorId = nextCrateId++,
+                        Label = $"Geheimversteck ({GetQuadrantLabel(q)}-{suf})",
+                        Archetype = 4,
+                        Position = grounded,
+                        YawDegrees = yaw,
+                        SectorRiskTier = sectorRiskTier,
+                    });
+                    qAdded++;
+                    secretAdded++;
+                }
+            }
+        }
+
+        // 2) Archetype 0: Roadside (target 9)
+        int roadAdded = FillArchetypeFromProps(roadsideProps, 0, targetCount: 9, minRoadPad: 0.9f, spacing: 26f);
+
+        // 3) Archetype 1: Garden (target 9)
+        int gardenAdded = FillArchetypeFromProps(gardenProps, 1, targetCount: 9, minRoadPad: 2.2f, spacing: 24f);
+
+        // 4) Archetype 3: Industrial (target 7)
+        int indAdded = FillArchetypeFromProps(industrialProps, 3, targetCount: 7, minRoadPad: 1.5f, spacing: 22f);
+
+        // 5) Archetype 2: ForestCamp (target 9, pulled from park_trees / forest_edge clearings & real woodland trees!)
+        int forestAdded = 0;
+        const int forestTarget = 9;
+        var forestZones = new List<(string kind, Vector2 center, float radius)>();
+        foreach (var nz in natureZones)
+        {
+            if (nz.kind == "park_trees" || nz.kind == "forest_edge") forestZones.Add(nz);
+        }
+        for (int zi = 0; zi < forestZones.Count && forestAdded < forestTarget; zi++)
+        {
+            var fz = forestZones[zi];
+            for (int attempt = 0; attempt < 40 && forestAdded < forestTarget; attempt++)
+            {
+                float ang = (float)(rng.NextDouble() * Math.PI * 2.0);
+                float r = 10f + (float)(rng.NextDouble() * Mathf.Max(12f, fz.radius - 10f));
+                Vector2 cand = fz.center + new Vector2(Mathf.Cos(ang) * r, Mathf.Sin(ang) * r);
+                if (!IsFarEnough(cand, placedCrateXZ, attempt < 25 ? 24f : 14f)) continue;
+                float yaw = (float)(rng.NextDouble() * 360.0);
+                if (TryGroundOutdoorPoint(cand, 0.58f, 0.44f, yaw, minSpawnDist: 22f, minExfilDist: 16f, minRoadEdgePad: 10f, out Vector3 grounded))
+                {
+                    placedCrateXZ.Add(cand);
+                    crateQuadCount[GetQuadrant(cand)]++;
+                    crateAnchors.Add(new OutdoorLootCrateAnchor
+                    {
+                        AnchorId = nextCrateId++,
+                        Label = fz.kind == "park_trees" ? "Parkrand-Versteck" : "Waldlager-Kiste",
+                        Archetype = 2,
+                        Position = grounded,
+                        YawDegrees = yaw,
+                        SectorRiskTier = sectorRiskTier,
+                    });
+                    forestAdded++;
+                    if (forestAdded % 2 == 0) break; // spread across multiple zones
+                }
+            }
+        }
+        if (forestAdded < forestTarget)
+        {
+            forestAdded += FillArchetypeFromProps(treeProps, 2, targetCount: forestTarget - forestAdded, minRoadPad: 8f, spacing: 24f);
+        }
+
+        // Balance safety fill if total outdoor crates < 38 (ensures 38..44 and every quadrant represented even on denser layouts)
+        int safetyTry = 0;
+        while (crateAnchors.Count < 38 && safetyTry < 260)
+        {
+            safetyTry++;
+            int q = safetyTry % 4;
+            float bx = (q % 2 == 0) ? Mathf.Lerp(28f, halfWorld - 24f, (float)rng.NextDouble()) : Mathf.Lerp(halfWorld + 24f, worldSize - 28f, (float)rng.NextDouble());
+            float bz = (q < 2) ? Mathf.Lerp(28f, halfWorld - 24f, (float)rng.NextDouble()) : Mathf.Lerp(halfWorld + 24f, worldSize - 28f, (float)rng.NextDouble());
+            Vector2 cand = new Vector2(bx, bz);
+            if (!IsFarEnough(cand, placedCrateXZ, 16f)) continue;
+            float yaw = (float)(rng.NextDouble() * 360.0);
+            if (TryGroundOutdoorPoint(cand, 0.58f, 0.44f, yaw, minSpawnDist: 22f, minExfilDist: 16f, minRoadEdgePad: 5f, out Vector3 grounded))
+            {
+                int arch = indAdded < 6 ? 3 : (gardenAdded < 7 ? 1 : (roadAdded < 7 ? 0 : 2));
+                if (arch == 3) indAdded++;
+                else if (arch == 1) gardenAdded++;
+                else if (arch == 0) roadAdded++;
+                else forestAdded++;
+                placedCrateXZ.Add(cand);
+                crateQuadCount[q]++;
+                crateAnchors.Add(new OutdoorLootCrateAnchor
+                {
+                    AnchorId = nextCrateId++,
+                    Label = arch == 3 ? "Gewerbehof-Cache" : (arch == 1 ? "Parzellen-Versteck" : (arch == 0 ? "Straßenrand-Kiste" : "Lichtungs-Depot")),
+                    Archetype = arch,
+                    Position = grounded,
+                    YawDegrees = yaw,
+                    SectorRiskTier = sectorRiskTier,
+                });
+            }
+        }
+
+        // =========================================================================
+        // LOOSE WORLD ITEM CANDIDATE POOL (~90–120 spots: ~44–50 indoor + ~56–64 outdoor)
+        // =========================================================================
+        int nextLooseId = 2001;
+        var placedOutdoorLooseXZ = new List<Vector2>(72);
+
+        // A) Indoor loose spots across ALL 10 compiled buildings (both floors, zero clipping with props/crates/doors/stairs!)
+        BuildingEnemySpawnZone[] allPois = UnityEngine.Object.FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
+        Array.Sort(allPois, (a, b) => string.CompareOrdinal(a.gameObject.name, b.gameObject.name));
+
+        for (int bi = 0; bi < allPois.Length; bi++)
+        {
+            GameObject poi = allPois[bi].gameObject;
+            string bId = poi.name.StartsWith("Compiled_", StringComparison.Ordinal) ? poi.name.Substring("Compiled_".Length) : poi.name;
+            Transform structRoot = poi.transform.Find("Structure");
+            Transform propsRoot = poi.transform.Find("InteriorProps");
+            Transform lootRoot = poi.transform.Find("InteriorLoot");
+            if (structRoot == null) continue;
+
+            var propBounds = new List<Bounds>();
+            var counterSurfaces = new List<Bounds>();
+            if (propsRoot != null)
+            {
+                foreach (Collider pc in propsRoot.GetComponentsInChildren<Collider>(false))
+                {
+                    Bounds pb = pc.bounds;
+                    propBounds.Add(pb);
+                    Transform propOwner = pc.transform;
+                    while (propOwner.parent != null && propOwner.parent != propsRoot)
+                    {
+                        propOwner = propOwner.parent;
+                    }
+                    GameObject srcObj = PrefabUtility.GetCorrespondingObjectFromSource(propOwner.gameObject);
+                    string pn = propOwner.name + " " + (srcObj != null ? srcObj.name : string.Empty);
+                    if (pn.IndexOf("Counter", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        pn.IndexOf("Desk", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        pn.IndexOf("LabBench", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        pn.IndexOf("Workbench", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        pn.IndexOf("ExamTable", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        pn.IndexOf("Kitchen", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        pn.IndexOf("BreakTable", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        counterSurfaces.Add(pb);
+                    }
+                }
+            }
+
+            var crateBounds = new List<Bounds>();
+            if (lootRoot != null)
+            {
+                foreach (Transform cr in lootRoot)
+                {
+                    crateBounds.Add(new Bounds(cr.position, new Vector3(1.15f, 0.90f, 1.15f)));
+                }
+            }
+
+            var doorPts = new List<Vector3>();
+            var stairBounds = new List<Bounds>();
+            var floorSlabs = new List<Bounds>();
+            foreach (Transform t in structRoot.GetComponentsInChildren<Transform>(false))
+            {
+                if (t.name.StartsWith("DoorLeaf_", StringComparison.Ordinal))
+                {
+                    doorPts.Add(t.position);
+                }
+                else if (t.name.StartsWith("Stair", StringComparison.Ordinal))
+                {
+                    Collider sc = t.GetComponent<Collider>();
+                    if (sc != null)
+                    {
+                        Bounds sb = sc.bounds;
+                        sb.Expand(new Vector3(0.45f, 0.25f, 0.45f));
+                        stairBounds.Add(sb);
+                    }
+                }
+                else if (t.name.StartsWith("Floor_", StringComparison.Ordinal) && t.GetComponent<MeshRenderer>() != null)
+                {
+                    floorSlabs.Add(ComputePropWorldBounds(t));
+                }
+            }
+
+            var buildingLoosePts = new List<Vector3>();
+
+            // Try up to 1 HouseCounter spot per building (verified downward raycast onto flat counter/desk top!)
+            Shuffle(counterSurfaces);
+            int counterAdded = 0;
+            for (int ci = 0; ci < counterSurfaces.Count && counterAdded < 1 && buildingLoosePts.Count < 5; ci++)
+            {
+                Bounds cb = counterSurfaces[ci];
+                float floorBelow = poi.transform.position.y;
+                float bestDiff = float.MaxValue;
+                for (int fi = 0; fi < floorSlabs.Count; fi++)
+                {
+                    float fy = floorSlabs[fi].max.y;
+                    if (fy <= cb.min.y + 0.25f && (cb.min.y - fy) < bestDiff)
+                    {
+                        bestDiff = cb.min.y - fy;
+                        floorBelow = fy;
+                    }
+                }
+                float surfaceH = cb.max.y - floorBelow;
+                if (surfaceH < 0.60f || surfaceH > 1.25f) continue;
+
+                Vector3 probeTop = new Vector3(cb.center.x, cb.max.y + 0.65f, cb.center.z);
+                if (!Physics.Raycast(probeTop, Vector3.down, out RaycastHit hit, 1.0f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                if (Vector3.Angle(Vector3.up, hit.normal) > 12f) continue;
+                if (Mathf.Abs(hit.point.y - cb.max.y) > 0.14f) continue;
+                // Ensure headroom clear
+                if (Physics.CheckSphere(hit.point + Vector3.up * 0.28f, 0.14f, ~0, QueryTriggerInteraction.Ignore)) continue;
+
+                buildingLoosePts.Add(hit.point);
+                looseAnchors.Add(new LooseWorldItemAnchor
+                {
+                    AnchorId = nextLooseId++,
+                    ZoneKind = 1, // HouseCounter
+                    Position = hit.point + Vector3.up * 0.005f,
+                    YawDegrees = (float)(rng.NextDouble() * 360.0),
+                    BuildingId = bId,
+                    SectorRiskTier = sectorRiskTier,
+                });
+                counterAdded++;
+            }
+
+            // Add 3–4 HouseFloor spots spread across available floor slabs (preferring upper & lower floors!)
+            Shuffle(floorSlabs);
+            int targetPerBuilding = (bi % 2 == 0) ? 5 : 4; // 45 indoor spots across 10 buildings!
+            Vector2[] floorOffsets = { new Vector2(0.45f, 0.45f), new Vector2(-0.45f, 0.45f), new Vector2(0.45f, -0.45f), new Vector2(-0.45f, -0.45f), Vector2.zero };
+            for (int fi = 0; fi < floorSlabs.Count && buildingLoosePts.Count < targetPerBuilding; fi++)
+            {
+                Bounds fb = floorSlabs[fi];
+                float fTopY = fb.max.y;
+                for (int oi = 0; oi < floorOffsets.Length; oi++)
+                {
+                    Vector2 off = floorOffsets[(oi + fi) % floorOffsets.Length];
+                    Vector3 cand = new Vector3(fb.center.x + off.x, fTopY + 0.005f, fb.center.z + off.y);
+
+                    // Confirm solid floor slab directly underneath (never STAIR_VOID!)
+                    if (!Physics.Raycast(new Vector3(cand.x, fTopY + 0.55f, cand.z), Vector3.down, out RaycastHit fHit, 0.85f, ~0, QueryTriggerInteraction.Ignore))
+                        continue;
+                    if (Mathf.Abs(fHit.point.y - fTopY) > 0.12f || Vector3.Angle(Vector3.up, fHit.normal) > 15f)
+                        continue;
+
+                    Bounds itemProbe = new Bounds(cand + Vector3.up * 0.16f, new Vector3(0.48f, 0.30f, 0.48f));
+                    bool blocked = false;
+                    for (int pi = 0; pi < propBounds.Count; pi++)
+                    {
+                        Bounds exp = propBounds[pi];
+                        exp.Expand(new Vector3(0.24f, 0.05f, 0.24f));
+                        if (itemProbe.Intersects(exp)) { blocked = true; break; }
+                    }
+                    if (blocked) continue;
+                    for (int ci = 0; ci < crateBounds.Count; ci++)
+                    {
+                        if (itemProbe.Intersects(crateBounds[ci])) { blocked = true; break; }
+                    }
+                    if (blocked) continue;
+                    for (int si = 0; si < stairBounds.Count; si++)
+                    {
+                        if (itemProbe.Intersects(stairBounds[si])) { blocked = true; break; }
+                    }
+                    if (blocked) continue;
+                    for (int di = 0; di < doorPts.Count; di++)
+                    {
+                        if (Mathf.Abs(doorPts[di].y - fTopY) > 1.8f) continue;
+                        if (Vector2.Distance(new Vector2(cand.x, cand.z), new Vector2(doorPts[di].x, doorPts[di].z)) < 1.15f)
+                        {
+                            blocked = true;
+                            break;
+                        }
+                    }
+                    if (blocked) continue;
+                    for (int li = 0; li < buildingLoosePts.Count; li++)
+                    {
+                        if (Mathf.Abs(buildingLoosePts[li].y - cand.y) < 1.5f &&
+                            Vector2.Distance(new Vector2(cand.x, cand.z), new Vector2(buildingLoosePts[li].x, buildingLoosePts[li].z)) < 1.85f)
+                        {
+                            blocked = true;
+                            break;
+                        }
+                    }
+                    if (blocked) continue;
+
+                    buildingLoosePts.Add(cand);
+                    looseAnchors.Add(new LooseWorldItemAnchor
+                    {
+                        AnchorId = nextLooseId++,
+                        ZoneKind = 0, // HouseFloor
+                        Position = fHit.point + Vector3.up * 0.005f,
+                        YawDegrees = (float)(rng.NextDouble() * 360.0),
+                        BuildingId = bId,
+                        SectorRiskTier = sectorRiskTier,
+                    });
+                    break;
+                }
+            }
+        }
+
+        // B) Outdoor loose spots across Roadside (2), Garden (3), Forest (4), Industrial (5), Park (6) — target ~62 outdoor spots!
+        void FillOutdoorLooseFromProps(List<(Transform tr, string label)> source, int zoneKind, int targetCount, float minRoadPad)
+        {
+            int added = 0;
+            for (int i = 0; i < source.Count && added < targetCount; i++)
+            {
+                Bounds b = ComputePropWorldBounds(source[i].tr);
+                Vector2 center = new Vector2(b.center.x, b.center.z);
+                float extX = Mathf.Max(0.3f, b.extents.x);
+                float extZ = Mathf.Max(0.3f, b.extents.z);
+                Vector2[] dirs = { Vector2.right, Vector2.left, Vector2.up, Vector2.down };
+                int sd = rng.Next(4);
+
+                for (int di = 0; di < 4; di++)
+                {
+                    Vector2 dir = dirs[(sd + di) % 4];
+                    float reach = (Mathf.Abs(dir.x) > 0.5f ? extX : extZ) + Mathf.Lerp(1.3f, 2.5f, (float)rng.NextDouble());
+                    Vector2 cand = center + dir * reach;
+                    if (!IsFarEnough(cand, placedCrateXZ, 1.9f)) continue;
+                    if (!IsFarEnough(cand, placedOutdoorLooseXZ, 6.8f)) continue;
+                    float yaw = (float)(rng.NextDouble() * 360.0);
+                    if (TryGroundOutdoorPoint(cand, 0.28f, 0.28f, yaw, minSpawnDist: 16f, minExfilDist: 12f, minRoadEdgePad: minRoadPad, out Vector3 grounded))
+                    {
+                        placedOutdoorLooseXZ.Add(cand);
+                        looseAnchors.Add(new LooseWorldItemAnchor
+                        {
+                            AnchorId = nextLooseId++,
+                            ZoneKind = zoneKind,
+                            Position = grounded + Vector3.up * 0.005f,
+                            YawDegrees = yaw,
+                            BuildingId = string.Empty,
+                            SectorRiskTier = sectorRiskTier,
+                        });
+                        added++;
+                        break;
+                    }
+                }
+            }
+        }
+
+        FillOutdoorLooseFromProps(roadsideProps, 2, targetCount: 14, minRoadPad: 0.8f);
+        FillOutdoorLooseFromProps(gardenProps, 3, targetCount: 13, minRoadPad: 1.8f);
+        FillOutdoorLooseFromProps(industrialProps, 5, targetCount: 11, minRoadPad: 1.2f);
+        FillOutdoorLooseFromProps(parkProps, 6, targetCount: 12, minRoadPad: 1.0f);
+
+        // OutdoorForest (4) from park_trees / forest_edge clearings + woodland trees
+        int forestLooseAdded = 0;
+        for (int zi = 0; zi < forestZones.Count && forestLooseAdded < 14; zi++)
+        {
+            var fz = forestZones[zi];
+            for (int att = 0; att < 50 && forestLooseAdded < 14; att++)
+            {
+                float ang = (float)(rng.NextDouble() * Math.PI * 2.0);
+                float r = 6f + (float)(rng.NextDouble() * Mathf.Max(10f, fz.radius - 6f));
+                Vector2 cand = fz.center + new Vector2(Mathf.Cos(ang) * r, Mathf.Sin(ang) * r);
+                if (!IsFarEnough(cand, placedCrateXZ, 2.0f)) continue;
+                if (!IsFarEnough(cand, placedOutdoorLooseXZ, 7.0f)) continue;
+                float yaw = (float)(rng.NextDouble() * 360.0);
+                if (TryGroundOutdoorPoint(cand, 0.28f, 0.28f, yaw, minSpawnDist: 16f, minExfilDist: 12f, minRoadEdgePad: 6f, out Vector3 grounded))
+                {
+                    placedOutdoorLooseXZ.Add(cand);
+                    looseAnchors.Add(new LooseWorldItemAnchor
+                    {
+                        AnchorId = nextLooseId++,
+                        ZoneKind = 4, // OutdoorForest
+                        Position = grounded + Vector3.up * 0.005f,
+                        YawDegrees = yaw,
+                        BuildingId = string.Empty,
+                        SectorRiskTier = sectorRiskTier,
+                    });
+                    forestLooseAdded++;
+                    if (forestLooseAdded % 4 == 0) break;
+                }
+            }
+        }
+        if (forestLooseAdded < 12)
+        {
+            FillOutdoorLooseFromProps(treeProps, 4, targetCount: 12 - forestLooseAdded, minRoadPad: 5.0f);
+        }
+
+        // Guarantee >= 100 total loose anchors even if a map has fewer street benches/industrial props
+        int looseSafety = 0;
+        while (looseAnchors.Count < 104 && looseSafety < 320)
+        {
+            looseSafety++;
+            int q = looseSafety % 4;
+            float bx = (q % 2 == 0) ? Mathf.Lerp(26f, halfWorld - 18f, (float)rng.NextDouble()) : Mathf.Lerp(halfWorld + 18f, worldSize - 26f, (float)rng.NextDouble());
+            float bz = (q < 2) ? Mathf.Lerp(26f, halfWorld - 18f, (float)rng.NextDouble()) : Mathf.Lerp(halfWorld + 18f, worldSize - 26f, (float)rng.NextDouble());
+            Vector2 cand = new Vector2(bx, bz);
+            if (!IsFarEnough(cand, placedCrateXZ, 2.0f)) continue;
+            if (!IsFarEnough(cand, placedOutdoorLooseXZ, 6.5f)) continue;
+            float yaw = (float)(rng.NextDouble() * 360.0);
+            if (TryGroundOutdoorPoint(cand, 0.28f, 0.28f, yaw, minSpawnDist: 16f, minExfilDist: 12f, minRoadEdgePad: 2.0f, out Vector3 grounded))
+            {
+                placedOutdoorLooseXZ.Add(cand);
+                int zk = 2 + (looseSafety % 5);
+                looseAnchors.Add(new LooseWorldItemAnchor
+                {
+                    AnchorId = nextLooseId++,
+                    ZoneKind = zk,
+                    Position = grounded + Vector3.up * 0.005f,
+                    YawDegrees = yaw,
+                    BuildingId = string.Empty,
+                    SectorRiskTier = sectorRiskTier,
+                });
+            }
+        }
+
+        outCrateAnchors = crateAnchors;
+        outLooseAnchors = looseAnchors;
+    }
+
+    private static LargeMapWorldRuntime ConfigureLargeMapRuntime(
+        Dictionary<string, object> world,
+        Terrain terrain,
+        List<OutdoorLootCrateAnchor> outdoorCrateAnchors,
+        List<LooseWorldItemAnchor> looseItemAnchors)
     {
         var go = new GameObject("LargeMapWorldRuntime");
         var rt = go.AddComponent<LargeMapWorldRuntime>();
@@ -6328,6 +7457,9 @@ public static class WorldCompilerEditor
         var horde = (Dictionary<string, object>)bal["hordeSpawnConfig"];
         GameObject walkerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Enemies/Zombie_Walker.prefab");
         GameObject runnerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Enemies/Zombie_Runner.prefab");
+        GameObject supplyCratePrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Interactables/LootCrate_Supply.prefab");
+        GameObject medCratePrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Interactables/LootCrate_Med.prefab");
+        GameObject techCratePrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabRoot}/Interactables/LootCrate_Tech.prefab");
 
         var so = new SerializedObject(rt);
         so.FindProperty("_sectorId").stringValue = Str(world["sectorId"]);
@@ -6343,6 +7475,9 @@ public static class WorldCompilerEditor
         so.FindProperty("_hordeWalkerRatio").floatValue = Num(horde["walkerRatio"]);
         so.FindProperty("_walkerPrefab").objectReferenceValue = walkerPrefab;
         so.FindProperty("_runnerPrefab").objectReferenceValue = runnerPrefab;
+        so.FindProperty("_supplyCratePrefab").objectReferenceValue = supplyCratePrefab;
+        so.FindProperty("_medCratePrefab").objectReferenceValue = medCratePrefab;
+        so.FindProperty("_techCratePrefab").objectReferenceValue = techCratePrefab;
 
         SerializedProperty spawnsProp = so.FindProperty("_playerSpawns");
         spawnsProp.ClearArray();
@@ -6361,6 +7496,42 @@ public static class WorldCompilerEditor
             elem.FindPropertyRelative("DisplayName").stringValue = Str(sp["name"]);
             elem.FindPropertyRelative("Position").vector3Value = new Vector3(sx, sy, sz);
             elem.FindPropertyRelative("FacingDegrees").floatValue = Num(sp["facingDegrees"]);
+        }
+
+        SerializedProperty cratesProp = so.FindProperty("_outdoorCrateAnchors");
+        if (cratesProp != null && outdoorCrateAnchors != null)
+        {
+            cratesProp.ClearArray();
+            for (int i = 0; i < outdoorCrateAnchors.Count; i++)
+            {
+                OutdoorLootCrateAnchor ca = outdoorCrateAnchors[i];
+                cratesProp.InsertArrayElementAtIndex(i);
+                SerializedProperty elem = cratesProp.GetArrayElementAtIndex(i);
+                elem.FindPropertyRelative("AnchorId").intValue = ca.AnchorId;
+                elem.FindPropertyRelative("Label").stringValue = ca.Label ?? string.Empty;
+                elem.FindPropertyRelative("Archetype").intValue = ca.Archetype;
+                elem.FindPropertyRelative("Position").vector3Value = ca.Position;
+                elem.FindPropertyRelative("YawDegrees").floatValue = ca.YawDegrees;
+                elem.FindPropertyRelative("SectorRiskTier").intValue = ca.SectorRiskTier;
+            }
+        }
+
+        SerializedProperty looseProp = so.FindProperty("_looseItemAnchors");
+        if (looseProp != null && looseItemAnchors != null)
+        {
+            looseProp.ClearArray();
+            for (int i = 0; i < looseItemAnchors.Count; i++)
+            {
+                LooseWorldItemAnchor la = looseItemAnchors[i];
+                looseProp.InsertArrayElementAtIndex(i);
+                SerializedProperty elem = looseProp.GetArrayElementAtIndex(i);
+                elem.FindPropertyRelative("AnchorId").intValue = la.AnchorId;
+                elem.FindPropertyRelative("ZoneKind").intValue = la.ZoneKind;
+                elem.FindPropertyRelative("Position").vector3Value = la.Position;
+                elem.FindPropertyRelative("YawDegrees").floatValue = la.YawDegrees;
+                elem.FindPropertyRelative("BuildingId").stringValue = la.BuildingId ?? string.Empty;
+                elem.FindPropertyRelative("SectorRiskTier").intValue = la.SectorRiskTier;
+            }
         }
 
         so.ApplyModifiedPropertiesWithoutUndo();
@@ -7008,6 +8179,8 @@ public static class WorldCompilerEditor
         string kind,
         string label,
         Vector3 localPos,
+        float yawDegrees,
+        LootCrateMetrics crateMetrics,
         int floorIdx,
         ref int medCrateOrdinal,
         ref int techVehicleOrdinal,
@@ -7180,7 +8353,8 @@ public static class WorldCompilerEditor
 
         GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, lootRoot);
         inst.name = $"Loot_{floorIdx}_{label.Replace(" ", "_")}";
-        inst.transform.localPosition = localPos + new Vector3(0f, 0.35f, 0f);
+        inst.transform.localPosition = new Vector3(localPos.x, localPos.y + crateMetrics.BottomOffset + 0.005f, localPos.z);
+        inst.transform.localRotation = Quaternion.Euler(0f, yawDegrees, 0f);
         MarkNotWalkableNavMeshModifier(inst);
 
         LootContainerInteractable lci = inst.GetComponent<LootContainerInteractable>();

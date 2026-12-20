@@ -23,9 +23,11 @@ namespace ZSE.Game.Runtime
         public int Quantity => _quantity;
         public bool PreferSecureContainer => _preferSecureContainer;
         public float InteractRangeMeters => _interactRangeMeters;
+        public Renderer HighlightRenderer => _highlightRenderer;
         public bool IsLooted { get; private set; }
         public bool DestroyOnLoot { get; private set; }
         public int DynamicDropId { get; private set; }
+        public int WorldLootSlotId { get; private set; }
 
         private void Awake()
         {
@@ -84,6 +86,19 @@ namespace ZSE.Game.Runtime
         private void ConsumeAndCleanup(RaidGameCoordinator coordinator)
         {
             IsLooted = true;
+            if (WorldLootSlotId > 0)
+            {
+                coordinator?.NotifyWorldSeedLootCollected(this);
+                if (DestroyOnLoot)
+                {
+                    Destroy(gameObject);
+                    return;
+                }
+
+                ApplyVisualState();
+                return;
+            }
+
             if (DestroyOnLoot)
             {
                 coordinator?.NotifyDynamicDropPickedUp(this);
@@ -120,6 +135,7 @@ namespace ZSE.Game.Runtime
             bool destroyOnLoot = false,
             int dynamicDropId = 0)
         {
+            ClearHighlightTintIfChanged(highlightRenderer);
             _containerLabel = string.IsNullOrWhiteSpace(containerLabel) ? "Plünderer-Tasche" : containerLabel.Trim();
             _itemId = string.IsNullOrWhiteSpace(itemId) ? "ammo_9mm" : itemId.Trim();
             _quantity = Mathf.Max(1, quantity);
@@ -127,9 +143,42 @@ namespace ZSE.Game.Runtime
             _highlightRenderer = highlightRenderer;
             DestroyOnLoot = destroyOnLoot;
             DynamicDropId = dynamicDropId;
+            WorldLootSlotId = 0;
 
             IsLooted = false;
             ApplyVisualState();
+        }
+
+        public void ConfigureSeededWorldLoot(
+            string containerLabel,
+            string itemId,
+            int quantity,
+            bool preferSecure = false,
+            Renderer highlightRenderer = null,
+            bool destroyOnLoot = false,
+            int worldLootSlotId = 0)
+        {
+            ClearHighlightTintIfChanged(highlightRenderer);
+            _containerLabel = string.IsNullOrWhiteSpace(containerLabel) ? "Vorratskiste" : containerLabel.Trim();
+            _itemId = string.IsNullOrWhiteSpace(itemId) ? "loot_canned_food" : itemId.Trim();
+            _quantity = Mathf.Max(1, quantity);
+            _preferSecureContainer = preferSecure;
+            _highlightRenderer = highlightRenderer;
+            DestroyOnLoot = destroyOnLoot;
+            DynamicDropId = 0;
+            WorldLootSlotId = worldLootSlotId;
+
+            IsLooted = false;
+            ApplyVisualState();
+        }
+
+        private void ClearHighlightTintIfChanged(Renderer nextRenderer)
+        {
+            if (_highlightRenderer != null && _highlightRenderer != nextRenderer)
+            {
+                // Avoid leaving an Awake()-applied _BaseColor property block tint on real 3D pickup meshes.
+                _highlightRenderer.SetPropertyBlock(null);
+            }
         }
 
         private void ApplyVisualState()
