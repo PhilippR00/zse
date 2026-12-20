@@ -293,12 +293,24 @@ namespace ZSE.Tests.Headless
             var secretAllowed = new HashSet<string>(StringComparer.Ordinal)
             {
                 "gun_carbine_556",
+                "gun_dmr_sks",
+                "gun_sniper_308",
                 "gun_shotgun_12g",
                 "gun_smg_9mm",
+                "ammo_762",
+                "ammo_308",
                 "mod_suppressor",
+                "mod_muzzle_brake",
                 "mod_red_dot",
+                "mod_scope_3x",
+                "mod_scope_6x",
                 "mod_extended_mag",
+                "mod_quick_mag",
                 "mod_tactical_light",
+                "mod_laser_sight",
+                "mod_vertical_grip",
+                "mod_bipod",
+                "mod_tactical_stock",
                 "med_antidote",
                 "loot_vehicle_parts"
             };

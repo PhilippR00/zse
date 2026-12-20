@@ -193,6 +193,18 @@ namespace ZSE.Game.Runtime
                 return true;
             }
 
+            if ((string.Equals(itemId.Trim(), "ammo_762", StringComparison.Ordinal) ||
+                 string.Equals(itemId.Trim(), "ammo_308", StringComparison.Ordinal)) &&
+                TryGetItem("ammo_556", out ItemVisualEntry ammoFallback) &&
+                !string.IsNullOrEmpty(ammoFallback.WorldResourcePath))
+            {
+                resourcePath = ammoFallback.WorldResourcePath;
+                dropEuler = ammoFallback.WorldDropEuler;
+                worldScale = ammoFallback.WorldScale;
+                groundLift = ammoFallback.GroundLiftMeters;
+                return true;
+            }
+
             WeaponVisualCatalog weaponCatalog = WeaponVisualCatalog.Shared;
             if (weaponCatalog.TryGetWeapon(itemId, out WeaponVisualEntry weaponEntry) &&
                 !string.IsNullOrEmpty(weaponEntry.WorldResourcePath))
@@ -204,10 +216,11 @@ namespace ZSE.Game.Runtime
                 return true;
             }
 
-            if (weaponCatalog.TryGetAttachmentByItemId(itemId, out AttachmentVisualEntry attachmentEntry) &&
-                !string.IsNullOrEmpty(attachmentEntry.ResourcePath))
+            if (weaponCatalog.TryGetAttachmentByItemId(itemId, out AttachmentVisualEntry attachmentEntry))
             {
-                resourcePath = attachmentEntry.ResourcePath;
+                resourcePath = !string.IsNullOrEmpty(attachmentEntry.ResourcePath)
+                    ? attachmentEntry.ResourcePath
+                    : "Weapons/Mods/WP_Mod_TacLight";
                 dropEuler = Vector3.zero;
                 worldScale = 1.0f;
                 groundLift = 0.008f;
