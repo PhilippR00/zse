@@ -6686,8 +6686,8 @@ public static class WorldCompilerEditor
         out List<LooseWorldItemAnchor> outLooseAnchors)
     {
         Physics.SyncTransforms();
-        outCrateAnchors = new List<OutdoorLootCrateAnchor>(44);
-        outLooseAnchors = new List<LooseWorldItemAnchor>(116);
+        var crateAnchors = new List<OutdoorLootCrateAnchor>(44);
+        var looseAnchors = new List<LooseWorldItemAnchor>(116);
 
         var rng = new System.Random(seed ^ 0x4C007A11);
         float worldSize = Num(world["worldSizeMeters"]);
@@ -6951,7 +6951,7 @@ public static class WorldCompilerEditor
                 {
                     placedCrateXZ.Add(cand);
                     crateQuadCount[GetQuadrant(cand)]++;
-                    outCrateAnchors.Add(new OutdoorLootCrateAnchor
+                    crateAnchors.Add(new OutdoorLootCrateAnchor
                     {
                         AnchorId = nextCrateId++,
                         Label = label,
@@ -7038,7 +7038,7 @@ public static class WorldCompilerEditor
                     placedCrateXZ.Add(cand);
                     crateQuadCount[q]++;
                     string suf = secretSuffixes[(secretAdded) % secretSuffixes.Length];
-                    outCrateAnchors.Add(new OutdoorLootCrateAnchor
+                    crateAnchors.Add(new OutdoorLootCrateAnchor
                     {
                         AnchorId = nextCrateId++,
                         Label = $"Geheimversteck ({GetQuadrantLabel(q)}-{suf})",
@@ -7084,7 +7084,7 @@ public static class WorldCompilerEditor
                 {
                     placedCrateXZ.Add(cand);
                     crateQuadCount[GetQuadrant(cand)]++;
-                    outCrateAnchors.Add(new OutdoorLootCrateAnchor
+                    crateAnchors.Add(new OutdoorLootCrateAnchor
                     {
                         AnchorId = nextCrateId++,
                         Label = fz.kind == "park_trees" ? "Parkrand-Versteck" : "Waldlager-Kiste",
@@ -7105,7 +7105,7 @@ public static class WorldCompilerEditor
 
         // Balance safety fill if total outdoor crates < 38 (ensures 38..44 and every quadrant represented even on denser layouts)
         int safetyTry = 0;
-        while (outCrateAnchors.Count < 38 && safetyTry < 260)
+        while (crateAnchors.Count < 38 && safetyTry < 260)
         {
             safetyTry++;
             int q = safetyTry % 4;
@@ -7123,7 +7123,7 @@ public static class WorldCompilerEditor
                 else forestAdded++;
                 placedCrateXZ.Add(cand);
                 crateQuadCount[q]++;
-                outCrateAnchors.Add(new OutdoorLootCrateAnchor
+                crateAnchors.Add(new OutdoorLootCrateAnchor
                 {
                     AnchorId = nextCrateId++,
                     Label = arch == 3 ? "Gewerbehof-Cache" : (arch == 1 ? "Parzellen-Versteck" : (arch == 0 ? "Straßenrand-Kiste" : "Lichtungs-Depot")),
@@ -7246,7 +7246,7 @@ public static class WorldCompilerEditor
                 if (Physics.CheckSphere(hit.point + Vector3.up * 0.28f, 0.14f, ~0, QueryTriggerInteraction.Ignore)) continue;
 
                 buildingLoosePts.Add(hit.point);
-                outLooseAnchors.Add(new LooseWorldItemAnchor
+                looseAnchors.Add(new LooseWorldItemAnchor
                 {
                     AnchorId = nextLooseId++,
                     ZoneKind = 1, // HouseCounter
@@ -7318,7 +7318,7 @@ public static class WorldCompilerEditor
                     if (blocked) continue;
 
                     buildingLoosePts.Add(cand);
-                    outLooseAnchors.Add(new LooseWorldItemAnchor
+                    looseAnchors.Add(new LooseWorldItemAnchor
                     {
                         AnchorId = nextLooseId++,
                         ZoneKind = 0, // HouseFloor
@@ -7356,7 +7356,7 @@ public static class WorldCompilerEditor
                     if (TryGroundOutdoorPoint(cand, 0.28f, 0.28f, yaw, minSpawnDist: 16f, minExfilDist: 12f, minRoadEdgePad: minRoadPad, out Vector3 grounded))
                     {
                         placedOutdoorLooseXZ.Add(cand);
-                        outLooseAnchors.Add(new LooseWorldItemAnchor
+                        looseAnchors.Add(new LooseWorldItemAnchor
                         {
                             AnchorId = nextLooseId++,
                             ZoneKind = zoneKind,
@@ -7393,7 +7393,7 @@ public static class WorldCompilerEditor
                 if (TryGroundOutdoorPoint(cand, 0.28f, 0.28f, yaw, minSpawnDist: 16f, minExfilDist: 12f, minRoadEdgePad: 6f, out Vector3 grounded))
                 {
                     placedOutdoorLooseXZ.Add(cand);
-                    outLooseAnchors.Add(new LooseWorldItemAnchor
+                    looseAnchors.Add(new LooseWorldItemAnchor
                     {
                         AnchorId = nextLooseId++,
                         ZoneKind = 4, // OutdoorForest
@@ -7414,7 +7414,7 @@ public static class WorldCompilerEditor
 
         // Guarantee >= 100 total loose anchors even if a map has fewer street benches/industrial props
         int looseSafety = 0;
-        while (outLooseAnchors.Count < 104 && looseSafety < 320)
+        while (looseAnchors.Count < 104 && looseSafety < 320)
         {
             looseSafety++;
             int q = looseSafety % 4;
@@ -7428,7 +7428,7 @@ public static class WorldCompilerEditor
             {
                 placedOutdoorLooseXZ.Add(cand);
                 int zk = 2 + (looseSafety % 5);
-                outLooseAnchors.Add(new LooseWorldItemAnchor
+                looseAnchors.Add(new LooseWorldItemAnchor
                 {
                     AnchorId = nextLooseId++,
                     ZoneKind = zk,
@@ -7439,6 +7439,9 @@ public static class WorldCompilerEditor
                 });
             }
         }
+
+        outCrateAnchors = crateAnchors;
+        outLooseAnchors = looseAnchors;
     }
 
     private static LargeMapWorldRuntime ConfigureLargeMapRuntime(

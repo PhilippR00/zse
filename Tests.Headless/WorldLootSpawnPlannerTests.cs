@@ -282,10 +282,10 @@ namespace ZSE.Tests.Headless
         }
 
         [Test]
-        public void Plan_OnlyRollsValidItemsFromConfig_AndCoversAll23AcrossSeeds()
+        public void Plan_OnlyRollsValidItemsFromConfig_AndCoversAllItemsAcrossSeeds()
         {
             ItemsAndLoadoutsConfig itemsCfg = LoadItemsConfig();
-            Assert.That(itemsCfg.ItemsById.Count, Is.EqualTo(23));
+            Assert.That(itemsCfg.ItemsById.Count, Is.GreaterThanOrEqualTo(23));
 
             List<WorldLootCrateAnchorSpec> crates = BuildRealisticCrateAnchors(riskTier: 2);
             List<WorldLooseItemAnchorSpec> loose = BuildRealisticLooseAnchors(riskTier: 2);

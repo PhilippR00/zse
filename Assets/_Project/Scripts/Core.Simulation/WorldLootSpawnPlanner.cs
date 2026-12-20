@@ -722,6 +722,8 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("loot_canned_food", 16f, 0.00f, 1, 2),
                         new WeightedLootEntry("loot_scrap_metal", 16f, 0.00f, 1, 3),
                         new WeightedLootEntry("melee_crowbar", 10f, 0.00f, 1, 1),
+                        new WeightedLootEntry("melee_police_baton", 7f, 0.25f, 1, 1),
+                        new WeightedLootEntry("melee_pipe_wrench", 6f, 0.30f, 1, 1),
                         new WeightedLootEntry("gun_pistol_9mm", 5f, 0.55f, 1, 1)
                     };
 
@@ -734,6 +736,8 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("med_bandage", 16f, 0.00f, 1, 2),
                         new WeightedLootEntry("melee_fire_axe", 7f, 0.35f, 1, 1),
                         new WeightedLootEntry("melee_combat_knife", 8f, 0.25f, 1, 1),
+                        new WeightedLootEntry("melee_baseball_bat", 7f, 0.20f, 1, 1),
+                        new WeightedLootEntry("melee_machete", 5f, 0.40f, 1, 1),
                         new WeightedLootEntry("loot_vehicle_parts", 10f, 0.25f, 1, 1)
                     };
 
@@ -748,6 +752,7 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("med_bandage", 14f, 0.00f, 1, 2),
                         new WeightedLootEntry("loot_med_kit", 12f, 0.15f, 1, 2),
                         new WeightedLootEntry("med_antidote", 5f, 0.60f, 1, 1),
+                        new WeightedLootEntry("melee_machete", 6f, 0.40f, 1, 1),
                         new WeightedLootEntry("gun_shotgun_12g", 6f, 0.55f, 1, 1),
                         new WeightedLootEntry("mod_tactical_light", 6f, 0.50f, 1, 1)
                     };
@@ -762,6 +767,8 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("ammo_9mm", 14f, 0.10f, 6, 12),
                         new WeightedLootEntry("mod_suppressor", 5f, 0.65f, 1, 1),
                         new WeightedLootEntry("mod_extended_mag", 6f, 0.55f, 1, 1),
+                        new WeightedLootEntry("melee_pipe_wrench", 7f, 0.25f, 1, 1),
+                        new WeightedLootEntry("melee_sledgehammer", 5f, 0.45f, 1, 1),
                         new WeightedLootEntry("gun_smg_9mm", 6f, 0.60f, 1, 1)
                     };
 
@@ -804,6 +811,9 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("ammo_12g", 8f, 0.20f, 4, 8),
                         new WeightedLootEntry("melee_crowbar", 7f, 0.00f, 1, 1),
                         new WeightedLootEntry("melee_fire_axe", 4f, 0.35f, 1, 1),
+                        new WeightedLootEntry("melee_baseball_bat", 5f, 0.20f, 1, 1),
+                        new WeightedLootEntry("melee_machete", 4f, 0.35f, 1, 1),
+                        new WeightedLootEntry("melee_pipe_wrench", 4.5f, 0.25f, 1, 1),
                         new WeightedLootEntry("loot_electronics", 7f, 0.20f, 1, 1),
                         new WeightedLootEntry("loot_med_supplies", 8f, 0.15f, 1, 2),
                         new WeightedLootEntry("loot_vehicle_parts", 5f, 0.20f, 1, 1),
@@ -837,6 +847,8 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("ammo_12g", 8f, 0.20f, 4, 8),
                         new WeightedLootEntry("med_bandage", 11f, 0.00f, 1, 2),
                         new WeightedLootEntry("melee_crowbar", 7f, 0.00f, 1, 1),
+                        new WeightedLootEntry("melee_police_baton", 5f, 0.25f, 1, 1),
+                        new WeightedLootEntry("melee_pipe_wrench", 4.5f, 0.25f, 1, 1),
                         new WeightedLootEntry("loot_med_kit", 6f, 0.20f, 1, 1),
                         new WeightedLootEntry("gun_pistol_9mm", 3f, 0.55f, 1, 1)
                     };
@@ -851,6 +863,8 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("loot_med_supplies", 8f, 0.15f, 1, 2),
                         new WeightedLootEntry("melee_fire_axe", 6f, 0.30f, 1, 1),
                         new WeightedLootEntry("melee_combat_knife", 7f, 0.25f, 1, 1),
+                        new WeightedLootEntry("melee_baseball_bat", 6f, 0.20f, 1, 1),
+                        new WeightedLootEntry("melee_machete", 4.5f, 0.35f, 1, 1),
                         new WeightedLootEntry("loot_vehicle_parts", 7f, 0.20f, 1, 1)
                     };
 
@@ -868,7 +882,8 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("gun_shotgun_12g", 3.5f, 0.55f, 1, 1),
                         new WeightedLootEntry("gun_carbine_556", 2.5f, 0.70f, 1, 1),
                         new WeightedLootEntry("mod_red_dot", 3.5f, 0.55f, 1, 1),
-                        new WeightedLootEntry("mod_tactical_light", 4f, 0.50f, 1, 1)
+                        new WeightedLootEntry("mod_tactical_light", 4f, 0.50f, 1, 1),
+                        new WeightedLootEntry("melee_machete", 4.5f, 0.40f, 1, 1)
                     };
 
                 case LooseItemZoneKind.OutdoorIndustrial:
@@ -881,6 +896,8 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("ammo_9mm", 11f, 0.10f, 4, 12),
                         new WeightedLootEntry("loot_med_supplies", 8f, 0.20f, 1, 2),
                         new WeightedLootEntry("melee_crowbar", 7f, 0.00f, 1, 1),
+                        new WeightedLootEntry("melee_pipe_wrench", 6f, 0.25f, 1, 1),
+                        new WeightedLootEntry("melee_sledgehammer", 4.5f, 0.45f, 1, 1),
                         new WeightedLootEntry("med_bandage", 8f, 0.00f, 1, 2),
                         new WeightedLootEntry("mod_suppressor", 3.5f, 0.65f, 1, 1),
                         new WeightedLootEntry("mod_extended_mag", 4f, 0.55f, 1, 1),
@@ -899,6 +916,8 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("loot_electronics", 6f, 0.20f, 1, 1),
                         new WeightedLootEntry("ammo_9mm", 10f, 0.15f, 4, 10),
                         new WeightedLootEntry("melee_combat_knife", 6f, 0.25f, 1, 1),
+                        new WeightedLootEntry("melee_police_baton", 4.5f, 0.25f, 1, 1),
+                        new WeightedLootEntry("melee_baseball_bat", 5f, 0.20f, 1, 1),
                         new WeightedLootEntry("mod_tactical_light", 4f, 0.50f, 1, 1)
                     };
 
