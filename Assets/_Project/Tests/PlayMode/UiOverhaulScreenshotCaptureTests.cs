@@ -309,7 +309,7 @@ namespace ZSE.Tests.PlayMode
         private static void Click(Button btn)
         {
             if (btn == null) return;
-            using var ev = ClickEvent.GetPooled();
+            using var ev = NavigationSubmitEvent.GetPooled();
             ev.target = btn;
             btn.SendEvent(ev);
         }

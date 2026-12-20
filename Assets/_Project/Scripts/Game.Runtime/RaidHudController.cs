@@ -327,6 +327,7 @@ namespace ZSE.Game.Runtime
         private void Awake()
         {
             _panelRenderer = GetComponent<PanelRenderer>();
+            if (_panelRenderer != null) _panelRenderer.sortingOrder = 10;
             EnsureDegreeLabels();
         }
 
@@ -426,9 +427,14 @@ namespace ZSE.Game.Runtime
 
         public void SetSectorContext(string sectorCode, string sectorName, bool isNight)
         {
-            _sectorCode = sectorCode != null ? sectorCode.Trim() : string.Empty;
-            _sectorName = sectorName != null ? sectorName.Trim() : string.Empty;
-            _hasSectorContext = !string.IsNullOrEmpty(_sectorCode) || !string.IsNullOrEmpty(_sectorName);
+            string newCode = sectorCode != null ? sectorCode.Trim() : string.Empty;
+            string newName = sectorName != null ? sectorName.Trim() : string.Empty;
+            if (!string.IsNullOrEmpty(newCode) || !string.IsNullOrEmpty(newName))
+            {
+                _sectorCode = newCode;
+                _sectorName = newName;
+                _hasSectorContext = true;
+            }
             _isNightMode = isNight;
             RequestRender();
         }

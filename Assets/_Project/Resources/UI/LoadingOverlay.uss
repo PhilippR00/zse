@@ -53,7 +53,10 @@ Clean-Gritty Civil-Defense Command Console (strictly ZseDefaultTheme.tss tokens)
 .loading-header {
     flex-direction: row;
     align-items: center;
-    padding: var(--zse-space-8) var(--zse-space-8) 0;
+    padding: var(--zse-space-4) var(--zse-space-8);
+    background-color: var(--zse-overlay-60);
+    border-bottom-width: 1px;
+    border-bottom-color: var(--zse-border-subtle);
     flex-shrink: 0;
 }
 

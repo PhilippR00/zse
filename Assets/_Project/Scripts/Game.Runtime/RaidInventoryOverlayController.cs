@@ -164,6 +164,7 @@ namespace ZSE.Game.Runtime
         private void Awake()
         {
             _panelRenderer = GetComponent<PanelRenderer>();
+            if (_panelRenderer != null) _panelRenderer.sortingOrder = 40;
         }
 
         private void OnEnable()
@@ -171,6 +172,7 @@ namespace ZSE.Game.Runtime
             if (_panelRenderer == null)
             {
                 _panelRenderer = GetComponent<PanelRenderer>();
+            if (_panelRenderer != null) _panelRenderer.sortingOrder = 40;
             }
 
             if (_panelRenderer != null)
