@@ -1,66 +1,25 @@
 /* ============================================================================
-ZSE — BUNKER HUB & MAIN MENU STYLESHEET Visual Direction: Clean-Gritty Tactical Civil-Defense Command Console Palette Single Source of Truth: ZseArtPalette (#2D3238, #161E26, #8D8E88, #734232, #374636, #D9A426, #C7382B) ============================================================================ */  :root {
-    --zse-shadow-deep: #0E141A;
-    --zse-shadow-base: #161E26;
-    --zse-asphalt: #2D3238;
-    --zse-plaster: #8D8E88;
-    --zse-rust: #734232;
-    --zse-moss: #374636;
-    --zse-moss-bright: #6EA16B;
-    --zse-amber: #D9A426;
-    --zse-amber-hover: #E9B93C;
-    --zse-amber-dark: #A67B18;
-    --zse-red: #C7382B;
-    --zse-red-hover: #DD4A3C;
-    --zse-red-soft: #FF8E84;
-    --zse-bar-bg: rgba(13, 19, 25, 0.95);
-    --zse-glass-panel: rgba(20, 27, 34, 0.87);
-    --zse-glass-strong: rgba(16, 22, 29, 0.93);
-    --zse-glass-light: rgba(22, 30, 38, 0.72);
-    --zse-card-bg: rgba(31, 38, 46, 0.84);
-    --zse-card-hover: rgba(42, 50, 60, 0.92);
-    --zse-card-elevated: rgba(45, 53, 62, 0.94);
-    --zse-hairline: rgba(141, 142, 136, 0.28);
-    --zse-hairline-strong: rgba(141, 142, 136, 0.48);
-    --zse-amber-border: rgba(217, 164, 38, 0.72);
-    --zse-red-border: rgba(199, 56, 43, 0.78);
-    --zse-moss-border: rgba(110, 161, 107, 0.68);
-    --zse-text-primary: #ECEEEB;
-    --zse-text-secondary: #B4B8B1;
-    --zse-text-muted: #7F8580;
-    --zse-text-dark: #141B22;
-    --zse-radius-sm: 2px;
-    --zse-radius-md: 4px;
-    --zse-space-xs: 6px;
-    --zse-space-sm: 10px;
-    --zse-space-md: 16px;
-    --zse-space-lg: 22px;
-}
-
-.bunker-ui-root {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    bottom: 0;
-}
-
-.hidden {
-    display: none;
-}
-
-.flex-spacer {
-    flex-grow: 1;
-}
+ZSE — BUNKER HUB & MAIN MENU STYLESHEET
+Visual Direction: Clean-Gritty Civil-Defense Command Console
+Single Source of Truth: Assets/_Project/UI/Theme/ZseDefaultTheme.tss (--zse-*)
+Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
+============================================================================ */
 
 /* ============================================================================
-SHARED TYPOGRAPHY, PANELS, BUTTONS & PILLS ============================================================================ */  .glass-panel {
+   01. GLOBAL SHELL, TOPBAR, FOOTER, SCROLLVIEW & SHARED UTILITIES
+   ============================================================================ */
+
+.hidden { display: none; }
+
+.flex-spacer { flex-grow: 1; }
+
+.glass-panel {
     background-color: var(--zse-glass-panel);
     border-width: 1px;
-    border-top-color: var(--zse-hairline-strong);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-hairline);
+    border-top-color: var(--zse-border-default);
+    border-right-color: var(--zse-border-subtle);
+    border-bottom-color: var(--zse-border-subtle);
+    border-left-color: var(--zse-border-subtle);
     border-radius: var(--zse-radius-md);
     padding: 14px var(--zse-space-md);
 }
@@ -74,11 +33,13 @@ SHARED TYPOGRAPHY, PANELS, BUTTONS & PILLS =====================================
     border-bottom-width: 1px;
     border-bottom-color: var(--zse-hairline);
     flex-shrink: 0;
+    min-height: 36px;
 }
 
 .compact-header {
     padding-bottom: 8px;
     margin-bottom: 10px;
+    flex-shrink: 0;
 }
 
 .panel-title-stack {
@@ -139,6 +100,7 @@ SHARED TYPOGRAPHY, PANELS, BUTTONS & PILLS =====================================
     letter-spacing: 0.9px;
     flex-shrink: 0;
     -unity-text-align: middle-center;
+    min-height: 22px;
 }
 
 .micro-pill-amber {
@@ -156,9 +118,7 @@ SHARED TYPOGRAPHY, PANELS, BUTTONS & PILLS =====================================
     color: var(--zse-red-soft);
 }
 
-.micro-pill-last {
-    margin-right: 0;
-}
+.micro-pill-last { margin-right: 0; }
 
 .status-pill {
     padding: 3px 8px;
@@ -170,32 +130,31 @@ SHARED TYPOGRAPHY, PANELS, BUTTONS & PILLS =====================================
     letter-spacing: 1px;
     flex-shrink: 0;
     -unity-text-align: middle-center;
+    min-height: 20px;
 }
 
-.status-pill-last {
-    margin-right: 0;
-}
+.status-pill-last { margin-right: 0; }
 
 .pill-ready {
-    background-color: rgba(55, 70, 54, 0.72);
+    background-color: var(--zse-moss);
     border-color: var(--zse-moss-bright);
-    color: #D7EED5;
+    color: var(--zse-moss-pale);
 }
 
 .pill-foot {
-    background-color: rgba(217, 164, 38, 0.22);
+    background-color: var(--zse-amber-wash-strong);
     border-color: var(--zse-amber);
     color: var(--zse-amber);
 }
 
 .pill-vehicle {
-    background-color: rgba(199, 56, 43, 0.24);
+    background-color: var(--zse-red-20);
     border-color: var(--zse-red);
     color: var(--zse-red-soft);
 }
 
 .pill-upcoming {
-    background-color: rgba(45, 50, 56, 0.75);
+    background-color: var(--zse-surface-track);
     border-color: var(--zse-hairline-strong);
     color: var(--zse-text-secondary);
 }
@@ -210,7 +169,7 @@ SHARED TYPOGRAPHY, PANELS, BUTTONS & PILLS =====================================
     -unity-font-style: bold;
     letter-spacing: 1.6px;
     border-width: 1px 1px 2px;
-    border-top-color: #F3D175;
+    border-top-color: var(--zse-amber-highlight);
     border-right-color: var(--zse-amber);
     border-bottom-color: var(--zse-amber-dark);
     border-left-color: var(--zse-amber);
@@ -222,7 +181,7 @@ SHARED TYPOGRAPHY, PANELS, BUTTONS & PILLS =====================================
 
 .primary-button:hover {
     background-color: var(--zse-amber-hover);
-    border-top-color: #FFF0BE;
+    border-top-color: var(--zse-amber-highlight);
 }
 
 .primary-button:active {
@@ -231,8 +190,8 @@ SHARED TYPOGRAPHY, PANELS, BUTTONS & PILLS =====================================
 }
 
 .primary-button:disabled {
-    background-color: rgba(105, 110, 112, 0.34);
-    color: rgba(236, 238, 235, 0.42);
+    background-color: var(--zse-surface-disabled);
+    color: var(--zse-ink-40);
     border-color: var(--zse-hairline);
 }
 
@@ -246,40 +205,38 @@ SHARED TYPOGRAPHY, PANELS, BUTTONS & PILLS =====================================
     -unity-font-style: bold;
     letter-spacing: 1.2px;
     border-width: 1px;
-    border-color: var(--zse-hairline-strong);
+    border-color: var(--zse-border-default);
     border-radius: var(--zse-radius-sm);
     transition-property: background-color, border-top-color, border-bottom-color, border-left-color, border-right-color, color;
     transition-duration: 120ms;
 }
 
 .secondary-button:hover {
-    background-color: rgba(65, 75, 86, 0.96);
+    background-color: var(--zse-surface-active);
     border-color: var(--zse-amber);
     color: var(--zse-amber);
 }
 
-.secondary-button:active {
-    background-color: var(--zse-shadow-base);
-}
+.secondary-button:active { background-color: var(--zse-shadow-base); }
 
 .ghost-button {
     height: 30px;
     padding-left: 10px;
     padding-right: 10px;
-    background-color: rgba(22, 30, 38, 0.55);
+    background-color: var(--zse-overlay-60);
     color: var(--zse-text-secondary);
     font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 1px;
     border-width: 1px;
-    border-color: var(--zse-hairline);
+    border-color: var(--zse-border-subtle);
     border-radius: var(--zse-radius-sm);
     transition-property: background-color, border-top-color, border-bottom-color, border-left-color, border-right-color, color;
     transition-duration: 120ms;
 }
 
 .ghost-button:hover {
-    background-color: rgba(45, 53, 62, 0.88);
+    background-color: var(--zse-surface-hover);
     border-color: var(--zse-amber);
     color: var(--zse-text-primary);
 }
@@ -296,321 +253,33 @@ SHARED TYPOGRAPHY, PANELS, BUTTONS & PILLS =====================================
     border-width: 1px;
     border-top-color: var(--zse-red-soft);
     border-right-color: var(--zse-red);
-    border-bottom-color: #821D15;
+    border-bottom-color: var(--zse-red-deep);
     border-left-color: var(--zse-red);
     border-radius: var(--zse-radius-sm);
     transition-property: background-color;
     transition-duration: 120ms;
 }
 
-.danger-button:hover {
-    background-color: var(--zse-red-hover);
-}
+.danger-button:hover { background-color: var(--zse-red-hover); }
 
 .danger-button:disabled {
-    background-color: rgba(141, 142, 136, 0.28);
-    color: rgba(236, 238, 235, 0.42);
+    background-color: var(--zse-border-subtle);
+    color: var(--zse-ink-40);
     border-color: var(--zse-hairline);
 }
 
-/* Sleek ScrollView Chrome */
-.unity-scroller--vertical {
-    width: 8px;
-}
+.unity-scroller--vertical { width: 8px; }
 
-.unity-scroller__low-button, .unity-scroller__high-button {
-    display: none;
-}
+.unity-scroller__low-button, .unity-scroller__high-button { display: none; }
 
 .unity-base-slider__tracker {
-    background-color: rgba(14, 20, 26, 0.6);
+    background-color: var(--zse-overlay-60);
     border-width: 0;
 }
 
 .unity-base-slider__dragger {
-    background-color: rgba(141, 142, 136, 0.52);
+    background-color: var(--zse-border-strong);
     border-radius: 3px;
-}
-
-/* ============================================================================
-MAIN MENU / PROFILE SELECTOR (Floating Left over 3D Bunker Diorama) ============================================================================ */  .main-menu-screen {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    bottom: 0;
-    flex-direction: row;
-    align-items: stretch;
-    padding: 38px 42px;
-}
-
-.main-menu-panel {
-    width: 530px;
-    flex-shrink: 0;
-    background-color: var(--zse-glass-strong);
-    border-width: 1px;
-    border-top-color: var(--zse-hairline-strong);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-hairline);
-    border-radius: var(--zse-radius-md);
-    padding: 22px 24px 20px;
-    flex-direction: column;
-}
-
-.menu-top-accent {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    height: 3px;
-    background-color: var(--zse-amber);
-}
-
-.menu-brand-header {
-    flex-direction: column;
-    align-items: center;
-    padding-top: 0px;
-    padding-bottom: 12px;
-    margin-bottom: 12px;
-    border-bottom-width: 1px;
-    border-bottom-color: var(--zse-hairline);
-}
-
-.menu-emblem {
-    width: 100%;
-    height: 184px;
-    min-height: 56px;
-    flex-shrink: 1;
-    margin-bottom: 6px;
-    background-color: transparent;
-    border-width: 0;
-    justify-content: center;
-    align-items: center;
-    background-size: contain;
-    background-repeat: no-repeat;
-    background-position: center;
-}
-
-.emblem-fallback-text {
-    color: var(--zse-amber);
-    font-size: 36px;
-    -unity-font-style: bold;
-    letter-spacing: 4px;
-}
-
-.menu-brand-copy {
-    flex-direction: column;
-    align-items: center;
-    flex-shrink: 1;
-}
-
-.menu-eyebrow {
-    color: var(--zse-amber);
-    font-size: 11px;
-    -unity-font-style: bold;
-    letter-spacing: 2.2px;
-    -unity-text-align: middle-center;
-}
-
-.menu-title {
-    color: var(--zse-text-primary);
-    font-size: 32px;
-    -unity-font-style: bold;
-    letter-spacing: 2.2px;
-    margin-top: 1px;
-}
-
-.menu-subtitle {
-    color: var(--zse-text-secondary);
-    font-size: 10px;
-    letter-spacing: 1.6px;
-    margin-top: 3px;
-    white-space: normal;
-    -unity-text-align: middle-center;
-}
-
-.menu-section-bar {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 10px;
-}
-
-.profile-list-scroll {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-height: 112px;
-    margin-bottom: 14px;
-}
-
-.profile-list {
-    flex-direction: column;
-    padding-right: 4px;
-}
-
-.profile-card {
-    background-color: var(--zse-card-bg);
-    border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-plaster);
-    border-radius: var(--zse-radius-sm);
-    padding: 10px 12px 10px 14px;
-    margin-bottom: 8px;
-    transition-property: background-color, border-left-color, border-top-color, border-bottom-color, border-right-color;
-    transition-duration: 120ms;
-}
-
-.profile-card:hover {
-    background-color: var(--zse-card-hover);
-    border-top-color: var(--zse-hairline-strong);
-    border-right-color: var(--zse-hairline-strong);
-    border-bottom-color: var(--zse-hairline-strong);
-}
-
-.profile-card-selected {
-    background-color: rgba(45, 53, 62, 0.95);
-    border-top-color: var(--zse-amber-border);
-    border-right-color: var(--zse-amber-border);
-    border-bottom-color: var(--zse-amber-border);
-    border-left-color: var(--zse-amber);
-}
-
-.profile-card-top {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 6px;
-}
-
-.profile-card-name-group {
-    flex-direction: row;
-    align-items: center;
-    flex-shrink: 1;
-}
-
-.profile-card-name {
-    color: var(--zse-text-primary);
-    font-size: 16px;
-    -unity-font-style: bold;
-    letter-spacing: 0.6px;
-    margin-right: 8px;
-}
-
-.profile-card-actions {
-    flex-direction: row;
-    align-items: center;
-}
-
-.profile-select-btn {
-    height: 26px;
-    padding-left: 10px;
-    padding-right: 10px;
-    margin-right: 6px;
-    font-size: 10px;
-}
-
-.profile-delete-btn {
-    height: 26px;
-    padding-left: 9px;
-    padding-right: 9px;
-    background-color: rgba(199, 56, 43, 0.16);
-    color: var(--zse-red-soft);
-    font-size: 10px;
-    -unity-font-style: bold;
-    letter-spacing: 0.8px;
-    border-width: 1px;
-    border-color: rgba(199, 56, 43, 0.45);
-    border-radius: var(--zse-radius-sm);
-}
-
-.profile-delete-btn:hover {
-    background-color: var(--zse-red);
-    color: var(--zse-text-primary);
-}
-
-.profile-delete-confirm {
-    background-color: var(--zse-red);
-    color: var(--zse-text-primary);
-    border-color: var(--zse-red-soft);
-}
-
-.profile-card-stats {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.profile-stat-text {
-    color: var(--zse-text-secondary);
-    font-size: 12px;
-}
-
-.profile-stat-amber {
-    color: var(--zse-amber);
-    -unity-font-style: bold;
-}
-
-.profile-create-box {
-    background-color: rgba(14, 20, 26, 0.72);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
-    border-radius: var(--zse-radius-sm);
-    padding: 10px 12px;
-    margin-bottom: 16px;
-}
-
-.profile-create-row {
-    flex-direction: row;
-    align-items: center;
-    margin-top: 8px;
-}
-
-.profile-input {
-    flex-grow: 1;
-    margin: 0 8px 0 0;
-}
-
-.profile-input .unity-base-field__label {
-    display: none;
-}
-
-.profile-input .unity-text-field__input {
-    height: 38px;
-    background-color: rgba(22, 30, 38, 0.96);
-    color: var(--zse-text-primary);
-    font-size: 14px;
-    padding-left: 10px;
-    padding-right: 10px;
-    border-width: 1px;
-    border-color: var(--zse-hairline-strong);
-    border-radius: var(--zse-radius-sm);
-}
-
-.profile-input:focus .unity-text-field__input {
-    border-color: var(--zse-amber);
-}
-
-.profile-create-btn {
-    width: 126px;
-    flex-shrink: 0;
-}
-
-.profile-feedback {
-    color: var(--zse-text-secondary);
-    font-size: 11px;
-    margin-top: 6px;
-    white-space: normal;
-}
-
-.profile-feedback-warn {
-    color: var(--zse-amber);
-}
-
-.menu-footer {
-    flex-direction: column;
 }
 
 .enter-hub-btn {
@@ -619,55 +288,8 @@ MAIN MENU / PROFILE SELECTOR (Floating Left over 3D Bunker Diorama) ============
     letter-spacing: 2px;
 }
 
-.menu-options-btn {
-    height: 36px;
-    margin-top: 8px;
-    flex-shrink: 0;
-}
-
-.menu-quit-btn {
-    height: 36px;
-    margin-top: 8px;
-    flex-shrink: 0;
-    background-color: rgba(128, 38, 32, 0.78);
-    border-color: rgba(230, 108, 96, 0.65);
-    color: #FFE4E0;
-}
-
-.menu-quit-btn:hover {
-    background-color: rgba(168, 48, 40, 0.94);
-    border-color: #FFA59B;
-}
-
-.menu-status-row {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 10px;
-}
-
-.menu-status-left {
-    color: var(--zse-text-secondary);
-    font-size: 11px;
-    -unity-font-style: bold;
-    letter-spacing: 0.8px;
-}
-
-.menu-status-right {
-    color: var(--zse-moss-bright);
-    font-size: 11px;
-    -unity-font-style: bold;
-    letter-spacing: 0.8px;
-}
-
-.main-menu-stage-open {
-    flex-grow: 1;
-    justify-content: flex-end;
-    align-items: flex-end;
-}
-
 .stage-corner-stamp {
-    background-color: rgba(14, 20, 26, 0.72);
+    background-color: var(--zse-overlay-75);
     border-width: 1px 3px 1px 1px;
     border-right-color: var(--zse-amber);
     border-top-color: var(--zse-hairline);
@@ -691,8 +313,7 @@ MAIN MENU / PROFILE SELECTOR (Floating Left over 3D Bunker Diorama) ============
     margin-top: 2px;
 }
 
-/* ============================================================================
-HUB SHELL: TOP BAR, CONTENT STAGE & BOTTOM BAR ============================================================================ */  .hub-shell {
+.hub-shell {
     position: absolute;
     left: 0;
     right: 0;
@@ -763,13 +384,13 @@ HUB SHELL: TOP BAR, CONTENT STAGE & BOTTOM BAR =================================
     padding-right: 10px;
 }
 
-/* 8 Navigation Tabs */
 .hub-nav-strip {
     flex-direction: row;
     align-items: stretch;
     height: 100%;
     margin-left: 10px;
     margin-right: 10px;
+    flex-shrink: 0;
 }
 
 .nav-tab {
@@ -787,29 +408,27 @@ HUB SHELL: TOP BAR, CONTENT STAGE & BOTTOM BAR =================================
     border-radius: 0;
     transition-property: background-color, color, border-bottom-color;
     transition-duration: 120ms;
+    flex-shrink: 0;
 }
 
-.nav-tab-last {
-    margin-right: 0;
-}
+.nav-tab-last { margin-right: 0; }
 
 .nav-tab:hover {
-    background-color: rgba(45, 53, 62, 0.55);
+    background-color: var(--zse-surface-card-alt);
     color: var(--zse-text-primary);
 }
 
 .nav-tab-active {
-    background-color: rgba(217, 164, 38, 0.12);
+    background-color: var(--zse-amber-08);
     color: var(--zse-amber);
     border-bottom-color: var(--zse-amber);
 }
 
 .nav-tab-active:hover {
-    background-color: rgba(217, 164, 38, 0.16);
+    background-color: var(--zse-amber-wash);
     color: var(--zse-amber-hover);
 }
 
-/* Right Resources */
 .topbar-resources {
     flex-direction: row;
     align-items: center;
@@ -831,9 +450,7 @@ HUB SHELL: TOP BAR, CONTENT STAGE & BOTTOM BAR =================================
     border-radius: var(--zse-radius-sm);
 }
 
-.infection-pill:hover {
-    background-color: var(--zse-red-hover);
-}
+.infection-pill:hover { background-color: var(--zse-red-hover); }
 
 .resource-badge {
     padding: 6px 10px;
@@ -855,17 +472,11 @@ HUB SHELL: TOP BAR, CONTENT STAGE & BOTTOM BAR =================================
     color: var(--zse-amber);
 }
 
-.resource-xp {
-    border-left-color: var(--zse-moss-bright);
-}
+.resource-xp { border-left-color: var(--zse-moss-bright); }
 
-.resource-raids {
-    border-left-color: var(--zse-plaster);
-}
+.resource-raids { border-left-color: var(--zse-plaster); }
 
-.resource-badge-last {
-    margin-right: 0;
-}
+.resource-badge-last { margin-right: 0; }
 
 .topbar-options-btn {
     height: 30px;
@@ -875,7 +486,6 @@ HUB SHELL: TOP BAR, CONTENT STAGE & BOTTOM BAR =================================
     flex-shrink: 0;
 }
 
-/* Main Content Stage */
 .hub-content-stage {
     flex-grow: 1;
     min-height: 0;
@@ -890,16 +500,6 @@ HUB SHELL: TOP BAR, CONTENT STAGE & BOTTOM BAR =================================
     bottom: 0;
 }
 
-.view-padded {
-    padding: 14px 18px;
-}
-
-.full-glass-container {
-    flex-grow: 1;
-    flex-direction: column;
-}
-
-/* Persistent Bottom Footer */
 .hub-bottom-bar {
     height: 46px;
     flex-shrink: 0;
@@ -940,40 +540,11 @@ HUB SHELL: TOP BAR, CONTENT STAGE & BOTTOM BAR =================================
     letter-spacing: 1px;
 }
 
-.footer-save-warn {
-    color: var(--zse-red-soft);
-}
+.footer-save-warn { color: var(--zse-red-soft); }
 
-.footer-cta-btn {
-    height: 32px;
-    font-size: 12px;
-    padding-left: 16px;
-    padding-right: 16px;
-    letter-spacing: 1.4px;
-}
-
-/* ============================================================================
-TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER ============================================================================ */  .view-deploy {
+.view-deploy {
     flex-direction: row;
     padding: 14px 18px;
-}
-
-.deploy-map-column {
-    flex-grow: 1;
-    flex-basis: 0;
-    margin-right: 14px;
-    flex-direction: column;
-}
-
-.deploy-dossier-column {
-    width: 560px;
-    flex-shrink: 0;
-    flex-direction: column;
-}
-
-.map-legend-row {
-    flex-direction: row;
-    align-items: center;
 }
 
 .legend-chip {
@@ -981,15 +552,13 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
     align-items: center;
     padding: 4px 8px;
     margin-right: 8px;
-    background-color: rgba(14, 20, 26, 0.72);
+    background-color: var(--zse-overlay-75);
     border-width: 1px;
     border-color: var(--zse-hairline);
     border-radius: var(--zse-radius-sm);
 }
 
-.legend-chip-last {
-    margin-right: 0;
-}
+.legend-chip-last { margin-right: 0; }
 
 .legend-home {
     border-left-width: 2px;
@@ -1013,17 +582,11 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
     border-radius: 4px;
 }
 
-.legend-dot-home {
-    background-color: var(--zse-moss-bright);
-}
+.legend-dot-home { background-color: var(--zse-moss-bright); }
 
-.legend-dot-foot {
-    background-color: var(--zse-amber);
-}
+.legend-dot-foot { background-color: var(--zse-amber); }
 
-.legend-dot-vehicle {
-    background-color: var(--zse-red);
-}
+.legend-dot-vehicle { background-color: var(--zse-red); }
 
 .legend-text {
     color: var(--zse-text-secondary);
@@ -1032,10 +595,1104 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
     letter-spacing: 0.8px;
 }
 
+.intel-cell {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 8px;
+    background-color: var(--zse-card-bg);
+    padding: 8px 10px;
+    border-radius: var(--zse-radius-sm);
+    border-left-width: 2px;
+    border-left-color: var(--zse-hairline-strong);
+}
+
+.intel-cell-right { margin-right: 0; }
+
+.intel-wide-cell {
+    background-color: var(--zse-card-bg);
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    border-radius: var(--zse-radius-sm);
+    border-left-width: 2px;
+    border-left-color: var(--zse-hairline-strong);
+}
+
+.intel-value {
+    color: var(--zse-text-primary);
+    font-size: 13px;
+    -unity-font-style: bold;
+    margin-top: 3px;
+}
+
+.intel-value-wrap {
+    color: var(--zse-text-primary);
+    font-size: 12px;
+    margin-top: 3px;
+    white-space: normal;
+}
+
+.tod-copy {
+    flex-direction: column;
+    flex-shrink: 1;
+    margin-right: 10px;
+}
+
+.tod-sub {
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    margin-top: 2px;
+}
+
+.mini-ghost-btn {
+    height: 24px;
+    font-size: 10px;
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+.blocker-banner {
+    background-color: var(--zse-red-20);
+    border-width: 1px 1px 1px 4px;
+    border-color: var(--zse-red);
+    border-radius: var(--zse-radius-sm);
+    padding: 8px 12px;
+    margin-bottom: 10px;
+}
+
+.blocker-banner-info {
+    background-color: var(--zse-amber-16);
+    border-top-color: var(--zse-amber-border);
+    border-right-color: var(--zse-amber-border);
+    border-bottom-color: var(--zse-amber-border);
+    border-left-color: var(--zse-amber);
+}
+
+.blocker-title {
+    color: var(--zse-red-soft);
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+}
+
+.blocker-banner-info .blocker-title { color: var(--zse-amber); }
+
+.blocker-text {
+    color: var(--zse-text-primary);
+    font-size: 12px;
+    margin-top: 2px;
+    white-space: normal;
+}
+
+.view-loadout {
+    flex-direction: row;
+    padding: 14px 18px;
+    background-color: transparent;
+}
+
+.filter-bar {
+    flex-direction: row;
+    margin-bottom: 10px;
+}
+
+.empty-hint {
+    color: var(--zse-text-muted);
+    font-size: 12px;
+    -unity-font-style: italic;
+    padding-top: 10px;
+}
+
+.capacity-header-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.capacity-value {
+    color: var(--zse-amber);
+    font-size: 11px;
+    -unity-font-style: bold;
+}
+
+.progress-track {
+    height: 7px;
+    background-color: var(--zse-bg-backdrop-strong);
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    width: 24%;
+}
+
+.progress-fill-amber { background-color: var(--zse-amber); }
+
+.progress-fill-moss { background-color: var(--zse-moss-bright); }
+
+.stage-top-pill {
+    align-self: center;
+    background-color: var(--zse-overlay-75);
+    border-width: 1px;
+    border-top-color: var(--zse-amber-border);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-hairline);
+    padding: 5px 14px;
+    border-radius: var(--zse-radius-sm);
+}
+
+.gear-stats-bar {
+    flex-direction: row;
+    background-color: var(--zse-surface-glass);
+    border-width: 1px;
+    border-top-color: var(--zse-hairline-strong);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-sm);
+    padding: 8px 10px;
+}
+
+.gear-stat-chip {
+    flex-grow: 1;
+    flex-basis: 0;
+    align-items: center;
+    border-right-width: 1px;
+    border-right-color: var(--zse-hairline);
+}
+
+.gear-stat-chip-last { border-right-width: 0; }
+
+.gear-stat-caption {
+    color: var(--zse-text-muted);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+}
+
+.gear-stat-value {
+    color: var(--zse-text-primary);
+    font-size: 13px;
+    -unity-font-style: bold;
+    margin-top: 2px;
+}
+
+.stat-amber { color: var(--zse-amber); }
+
+.stat-moss { color: var(--zse-moss-bright); }
+
+.stat-red { color: var(--zse-red-soft); }
+
+.infection-banner {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    background-color: var(--zse-red-20);
+    border-width: 1px 1px 1px 4px;
+    border-color: var(--zse-red);
+    border-radius: var(--zse-radius-sm);
+    padding: 9px 10px 9px 12px;
+    margin-bottom: 10px;
+}
+
+.infection-banner-copy {
+    flex-direction: column;
+    flex-shrink: 1;
+    margin-right: 10px;
+}
+
+.infection-banner-title {
+    color: var(--zse-red-soft);
+    font-size: 12px;
+    -unity-font-style: bold;
+    letter-spacing: 0.9px;
+}
+
+.infection-banner-text {
+    color: var(--zse-text-primary);
+    font-size: 11px;
+    margin-top: 2px;
+    white-space: normal;
+}
+
+.control-item-icon {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    margin-right: 10px;
+    background-color: var(--zse-overlay-88);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-sm);
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.control-label-stack {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-right: 10px;
+}
+
+.control-title {
+    color: var(--zse-text-primary);
+    font-size: 13px;
+    -unity-font-style: bold;
+}
+
+.control-sub {
+    color: var(--zse-text-muted);
+    font-size: 11px;
+    margin-top: 2px;
+}
+
+.toggle-button {
+    min-width: 122px;
+    height: 32px;
+    flex-shrink: 0;
+    background-color: var(--zse-card-elevated);
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 0.9px;
+    border-width: 1px;
+    border-color: var(--zse-hairline-strong);
+    border-radius: var(--zse-radius-sm);
+    transition-property: background-color, color, border-top-color, border-bottom-color, border-left-color, border-right-color;
+    transition-duration: 120ms;
+}
+
+.toggle-secure {
+    background-color: var(--zse-moss);
+    color: var(--zse-moss-pale);
+    border-color: var(--zse-moss-bright);
+}
+
+.hardcore-callout {
+    background-color: var(--zse-overlay-75);
+    border-left-width: 3px;
+    border-left-color: var(--zse-red);
+    padding: 8px 12px;
+}
+
+.hardcore-text {
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    white-space: normal;
+}
+
+.card-grid-row {
+    flex-direction: row;
+    flex-grow: 1;
+    margin-bottom: 12px;
+}
+
+.level-bars {
+    flex-direction: row;
+    height: 6px;
+    margin-bottom: 12px;
+}
+
+.level-seg {
+    flex-grow: 1;
+    margin-right: 5px;
+    background-color: var(--zse-overlay-88);
+    border-radius: 2px;
+}
+
+.level-seg-last { margin-right: 0; }
+
+.level-seg-on { background-color: var(--zse-moss-bright); }
+
+.level-seg-amber { background-color: var(--zse-amber); }
+
+.medbay-action-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.medbay-treat-btn {
+    height: 30px;
+    font-size: 11px;
+    padding-left: 12px;
+    padding-right: 12px;
+    flex-shrink: 0;
+}
+
+.info-strip-text {
+    color: var(--zse-text-secondary);
+    font-size: 12px;
+    white-space: normal;
+}
+
+.portrait-fallback {
+    color: var(--zse-text-muted);
+    font-size: 16px;
+    -unity-font-style: bold;
+    letter-spacing: 2px;
+}
+
+.rep-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+}
+
+.rep-value {
+    color: var(--zse-text-primary);
+    font-size: 11px;
+    -unity-font-style: bold;
+}
+
+.split-two-col {
+    flex-direction: row;
+    flex-grow: 1;
+    height: 100%;
+    min-height: 0;
+}
+
+.hub-grid-preview-card {
+    background-color: var(--zse-overlay-88);
+    border-width: 1px;
+    border-color: var(--zse-border-subtle);
+    border-radius: 4px;
+    padding: 4px 8px;
+    align-items: center;
+}
+
+.hub-grid-preview-card-bp {
+    flex-grow: 1;
+    margin-right: 8px;
+}
+
+.hub-grid-preview-card-secure {
+    width: 130px;
+    border-top-width: 2px;
+    border-top-color: var(--zse-amber);
+}
+
+.hub-mini-grid-frame {
+    position: relative;
+    background-color: var(--zse-shadow-deep);
+    border-width: 1px;
+    border-color: var(--zse-border-default);
+    margin-top: 2px;
+    margin-bottom: 3px;
+    align-self: center;
+    overflow: hidden;
+}
+
+.hub-mini-grid-secure { border-color: var(--zse-amber); }
+
+.hub-mini-cell {
+    position: absolute;
+    border-width: 1px;
+    border-color: var(--zse-line-16);
+}
+
+.hub-grid-micro-hint {
+    color: var(--zse-text-secondary);
+    font-size: 9px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.hardcore-callout-compact {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    margin-top: 2px;
+}
+
+.econ-feedback-banner {
+    background-color: var(--zse-bg-backdrop);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-moss-bright);
+    border-radius: var(--zse-radius-sm);
+    padding: 7px 12px;
+    margin-bottom: 10px;
+    flex-shrink: 0;
+}
+
+.econ-feedback-warn {
+    border-left-color: var(--zse-amber);
+    background-color: var(--zse-amber-wash);
+}
+
+.econ-feedback-text {
+    color: var(--zse-text-primary);
+    font-size: 12px;
+    -unity-font-style: bold;
+    letter-spacing: 0.4px;
+    white-space: normal;
+}
+
+.future-heading { margin-bottom: 6px; }
+
+.pill-workbench {
+    background-color: var(--zse-amber-wash-strong);
+    border-color: var(--zse-border-amber);
+    color: var(--zse-amber-highlight);
+}
+
+.mod-stat-chip {
+    flex-grow: 1;
+    flex-basis: 0;
+    background-color: var(--zse-surface-card);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: 3px;
+    padding: 3px 4px;
+    margin-right: 4px;
+    align-items: center;
+}
+
+.mod-stat-chip-last { margin-right: 0; }
+
+.mod-stat-caption {
+    color: var(--zse-text-muted);
+    font-size: 9px;
+    letter-spacing: 0.5px;
+}
+
+.mod-stat-val {
+    color: var(--zse-text-primary);
+    font-size: 11px;
+    -unity-font-style: bold;
+    margin-top: 1px;
+}
+
+.panel-heading-sm { font-size: 16px; }
+
+.compact-feedback-banner {
+    padding: 5px 10px;
+    margin-bottom: 6px;
+}
+
+.stage-corner-badge {
+    align-self: flex-start;
+    background-color: var(--zse-overlay-60);
+    border-width: 1px 1px 1px 2px;
+    border-top-color: var(--zse-line-16);
+    border-right-color: var(--zse-line-16);
+    border-bottom-color: var(--zse-line-16);
+    border-left-color: var(--zse-amber-45);
+    border-radius: var(--zse-radius-xs);
+    padding: 4px 8px;
+    opacity: 0.78;
+}
+
+.stage-corner-badge-right {
+    align-self: flex-end;
+    border-width: 1px 2px 1px 1px;
+    border-left-color: var(--zse-line-16);
+    border-right-color: var(--zse-amber-45);
+    align-items: flex-end;
+}
+
+.stage-floating-top-bar {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 14px;
+    margin-bottom: 0;
+    flex-shrink: 0;
+    background-color: var(--zse-surface-glass);
+}
+
+.stage-focus-strip {
+    flex-direction: row;
+    align-items: center;
+}
+
+.stage-focus-pill {
+    height: 28px;
+    padding-left: 10px;
+    padding-right: 10px;
+    margin-right: 6px;
+    font-size: 10px;
+    letter-spacing: 1px;
+    background-color: var(--zse-glass-light);
+    border-color: var(--zse-hairline-strong);
+    color: var(--zse-text-secondary);
+}
+
+.stage-focus-pill-last { margin-right: 0; }
+
+.stage-focus-pill-active {
+    background-color: var(--zse-amber-wash-strong);
+    border-color: var(--zse-amber);
+    color: var(--zse-amber);
+}
+
+.stage-open-spacer {
+    flex-grow: 1;
+    min-height: 120px;
+}
+
+.stage-orbit-controls {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.view-stage-bottom {
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px 16px;
+}
+
+.primary-button:focus { border-color: var(--zse-amber-highlight); }
+
+.secondary-button:focus {
+    border-color: var(--zse-border-amber);
+    color: var(--zse-text-primary);
+}
+
+.secondary-button:disabled {
+    background-color: var(--zse-surface-disabled);
+    color: var(--zse-ink-40);
+    border-color: var(--zse-border-subtle);
+}
+
+.ghost-button:focus {
+    border-color: var(--zse-border-amber);
+    color: var(--zse-text-primary);
+}
+
+.ghost-button:disabled {
+    background-color: var(--zse-surface-disabled);
+    color: var(--zse-ink-40);
+    border-color: var(--zse-border-subtle);
+}
+
+.danger-button:focus { border-color: var(--zse-red-border-bright); }
+
+.nav-tab:focus { color: var(--zse-amber-highlight); }
+
+.tab-alert-dot {
+    position: absolute;
+    top: 8px;
+    right: 7px;
+    width: 6px;
+    height: 6px;
+    border-radius: var(--zse-radius-pill);
+    background-color: var(--zse-amber);
+    border-width: 1px;
+    border-color: var(--zse-shadow-deep);
+}
+
+.tab-alert-dot-red { background-color: var(--zse-red-hover); }
+
+.tab-alert-dot-moss { background-color: var(--zse-moss-bright); }
+
+.cross-link-btn {
+    height: 24px;
+    padding: 0 var(--zse-space-2);
+    flex-shrink: 0;
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+    color: var(--zse-amber);
+    background-color: var(--zse-amber-08);
+    border-width: 1px;
+    border-color: var(--zse-border-amber-soft);
+    border-radius: var(--zse-radius-xs);
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color, border-left-color, color;
+    transition-duration: 120ms;
+}
+
+.cross-link-btn:hover {
+    background-color: var(--zse-amber-wash-strong);
+    border-color: var(--zse-border-amber);
+    color: var(--zse-amber-highlight);
+}
+
+.cross-link-btn:active { background-color: var(--zse-amber-28); }
+
+.cross-link-btn:focus { border-color: var(--zse-amber-highlight); }
+
+.cross-link-btn:disabled {
+    background-color: var(--zse-surface-disabled);
+    border-color: var(--zse-border-subtle);
+    color: var(--zse-ink-40);
+}
+
+.blocker-action-btn {
+    height: 26px;
+    padding: 0 10px;
+    margin-left: var(--zse-space-2);
+    flex-shrink: 0;
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 0.9px;
+    color: var(--zse-text-primary);
+    background-color: var(--zse-red-surface);
+    border-width: 1px;
+    border-color: var(--zse-border-red-soft);
+    border-radius: var(--zse-radius-xs);
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color, border-left-color;
+    transition-duration: 120ms;
+}
+
+.blocker-action-btn:hover {
+    background-color: var(--zse-red-surface-hover);
+    border-color: var(--zse-red-border-bright);
+}
+
+.blocker-action-btn:active { background-color: var(--zse-red-surface-armed); }
+
+.blocker-action-btn:focus { border-color: var(--zse-red-border-armed); }
+
+.blocker-action-btn:disabled {
+    background-color: var(--zse-surface-disabled);
+    border-color: var(--zse-border-subtle);
+    color: var(--zse-ink-40);
+}
+
+.filter-chip-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    flex-shrink: 0;
+    margin-bottom: 6px;
+}
+
+.filter-chip {
+    height: 24px;
+    padding: 0 var(--zse-space-2);
+    margin-right: var(--zse-space-1);
+    margin-bottom: 3px;
+    flex-shrink: 0;
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 0.7px;
+    color: var(--zse-text-secondary);
+    background-color: var(--zse-surface-card-alt);
+    border-width: 1px;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-xs);
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color, border-left-color, color;
+    transition-duration: 120ms;
+}
+
+.filter-chip:hover {
+    background-color: var(--zse-surface-hover);
+    border-color: var(--zse-border-strong);
+    color: var(--zse-text-primary);
+}
+
+.filter-chip:focus { border-color: var(--zse-border-amber); }
+
+.filter-chip-active {
+    color: var(--zse-amber);
+    background-color: var(--zse-amber-wash);
+    border-color: var(--zse-border-amber);
+}
+
+.filter-chip-active:hover {
+    background-color: var(--zse-amber-wash-strong);
+    color: var(--zse-amber-highlight);
+}
+
+.item-status-tag {
+    padding: 1px 5px;
+    margin-left: var(--zse-space-1);
+    flex-shrink: 0;
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+    color: var(--zse-text-secondary);
+    background-color: var(--zse-surface-card-alt);
+    border-width: 1px;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-xs);
+}
+
+.item-status-equipped {
+    color: var(--zse-moss-pale);
+    background-color: var(--zse-moss-24);
+    border-color: var(--zse-border-moss-soft);
+}
+
+.item-status-needed {
+    color: var(--zse-amber-highlight);
+    background-color: var(--zse-amber-16);
+    border-color: var(--zse-border-amber-soft);
+}
+
+
+/* ============================================================================
+   02. MAIN MENU & PROFILE SELECTOR
+   ============================================================================ */
+
+.main-menu-screen {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    flex-direction: row;
+    align-items: stretch;
+    padding: 38px 42px;
+}
+
+.main-menu-panel {
+    width: 468px;
+    flex-shrink: 0;
+    background-color: var(--zse-surface-glass);
+    border-width: 1px;
+    border-top-color: var(--zse-hairline-strong);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-md);
+    padding: 22px 24px 20px;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.menu-top-accent {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 3px;
+    background-color: var(--zse-amber);
+}
+
+.menu-brand-header {
+    flex-direction: column;
+    align-items: center;
+    padding-top: 0px;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--zse-hairline);
+    flex-shrink: 0;
+}
+
+.menu-emblem {
+    width: 100%;
+    height: 184px;
+    min-height: 56px;
+    flex-shrink: 1;
+    margin-bottom: 6px;
+    background-color: transparent;
+    border-width: 0;
+    justify-content: center;
+    align-items: center;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.emblem-fallback-text {
+    color: var(--zse-amber);
+    font-size: 36px;
+    -unity-font-style: bold;
+    letter-spacing: 4px;
+}
+
+.menu-brand-copy {
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 1;
+}
+
+.menu-eyebrow {
+    color: var(--zse-amber);
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 2.2px;
+    -unity-text-align: middle-center;
+}
+
+.menu-subtitle {
+    color: var(--zse-text-secondary);
+    font-size: 10px;
+    letter-spacing: 1.6px;
+    margin-top: 3px;
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+.menu-section-bar {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    flex-shrink: 0;
+}
+
+.profile-list-scroll {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    margin-bottom: 14px;
+}
+
+.profile-list {
+    flex-direction: column;
+    padding-right: 4px;
+}
+
+.profile-card {
+    background-color: var(--zse-card-bg);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-plaster);
+    border-radius: var(--zse-radius-sm);
+    padding: 10px 12px 10px 14px;
+    margin-bottom: 8px;
+    transition-property: background-color, border-left-color, border-top-color, border-bottom-color, border-right-color;
+    transition-duration: 120ms;
+}
+
+.profile-card:hover {
+    background-color: var(--zse-card-hover);
+    border-top-color: var(--zse-hairline-strong);
+    border-right-color: var(--zse-hairline-strong);
+    border-bottom-color: var(--zse-hairline-strong);
+}
+
+.profile-card-selected {
+    background-color: var(--zse-surface-hover);
+    border-top-color: var(--zse-amber-border);
+    border-right-color: var(--zse-amber-border);
+    border-bottom-color: var(--zse-amber-border);
+    border-left-color: var(--zse-amber);
+}
+
+.profile-card-top {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.profile-card-name-group {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 1;
+}
+
+.profile-card-name {
+    color: var(--zse-text-primary);
+    font-size: 16px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+    margin-right: 8px;
+}
+
+.profile-card-actions {
+    flex-direction: row;
+    align-items: center;
+}
+
+.profile-select-btn {
+    height: 26px;
+    padding-left: 10px;
+    padding-right: 10px;
+    margin-right: 6px;
+    font-size: 10px;
+}
+
+.profile-delete-btn {
+    height: 26px;
+    padding-left: 9px;
+    padding-right: 9px;
+    background-color: var(--zse-red-wash);
+    color: var(--zse-red-soft);
+    font-size: 10px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+    border-width: 1px;
+    border-color: var(--zse-red-55);
+    border-radius: var(--zse-radius-sm);
+}
+
+.profile-delete-btn:hover {
+    background-color: var(--zse-red);
+    color: var(--zse-text-primary);
+}
+
+.profile-delete-confirm {
+    background-color: var(--zse-red);
+    color: var(--zse-text-primary);
+    border-color: var(--zse-red-soft);
+}
+
+.profile-card-stats {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.profile-stat-text {
+    color: var(--zse-text-secondary);
+    font-size: 12px;
+}
+
+.profile-stat-amber {
+    color: var(--zse-amber);
+    -unity-font-style: bold;
+}
+
+.profile-create-box {
+    background-color: var(--zse-overlay-75);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-sm);
+    padding: 10px 12px;
+    margin-bottom: 16px;
+}
+
+.profile-create-row {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 8px;
+}
+
+.profile-input {
+    flex-grow: 1;
+    margin: 0 8px 0 0;
+}
+
+.profile-input .unity-base-field__label { display: none; }
+
+.profile-input .unity-text-field__input {
+    height: 38px;
+    background-color: var(--zse-surface-2);
+    color: var(--zse-text-primary);
+    font-size: 14px;
+    padding-left: 10px;
+    padding-right: 10px;
+    border-width: 1px;
+    border-color: var(--zse-hairline-strong);
+    border-radius: var(--zse-radius-sm);
+}
+
+.profile-input:focus .unity-text-field__input { border-color: var(--zse-amber); }
+
+.profile-create-btn {
+    width: 126px;
+    flex-shrink: 0;
+}
+
+.profile-feedback {
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    margin-top: 6px;
+    white-space: normal;
+}
+
+.profile-feedback-warn { color: var(--zse-amber); }
+
+.menu-footer {
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.menu-options-btn {
+    height: 36px;
+    margin-top: 8px;
+    flex-shrink: 0;
+}
+
+.menu-quit-btn {
+    height: 36px;
+    margin-top: 8px;
+    flex-shrink: 0;
+    background-color: var(--zse-red-surface);
+    border-color: var(--zse-border-red-soft);
+    color: var(--zse-red-text);
+}
+
+.menu-quit-btn:hover {
+    background-color: var(--zse-red-surface-hover);
+    border-color: var(--zse-red-pale);
+}
+
+.menu-status-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 10px;
+}
+
+.menu-status-left {
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+}
+
+.menu-status-right {
+    color: var(--zse-moss-bright);
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+}
+
+.main-menu-stage-open {
+    flex-grow: 1;
+    justify-content: flex-end;
+    align-items: flex-end;
+}
+
+.menu-version-badge {
+    align-self: flex-start;
+    padding: 3px var(--zse-space-2);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    color: var(--zse-text-muted);
+    background-color: var(--zse-overlay-60);
+    border-width: 1px;
+    border-color: var(--zse-line-16);
+    border-radius: var(--zse-radius-xs);
+}
+
+
+/* ============================================================================
+   03. TAB 1 · EINSATZ (3D TACTICAL MAP & DOSSIER)
+   ============================================================================ */
+
+.deploy-map-column {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 14px;
+    flex-direction: column;
+}
+
+.deploy-dossier-column {
+    width: 32%;
+    flex-shrink: 0;
+    flex-direction: column;
+    min-width: 370px;
+    background-color: var(--zse-surface-glass);
+    min-height: 0;
+}
+
+.map-legend-row {
+    flex-direction: row;
+    align-items: center;
+}
+
 .sector-map-frame {
     flex-grow: 1;
     min-height: 0;
-    background-color: #10161C;
+    background-color: var(--zse-shadow-deep);
     border-width: 1px;
     border-color: var(--zse-hairline-strong);
     justify-content: center;
@@ -1047,7 +1704,7 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
     width: 100%;
     height: 100%;
     position: relative;
-    background-color: #18212A;
+    background-color: var(--zse-shadow-base);
     background-size: 100% 100%;
     background-repeat: no-repeat;
     background-position: center;
@@ -1099,7 +1756,7 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
 
 .map-coord-tag {
     position: absolute;
-    background-color: rgba(14, 20, 26, 0.78);
+    background-color: var(--zse-overlay-75);
     color: var(--zse-text-secondary);
     font-size: 10px;
     -unity-font-style: bold;
@@ -1129,7 +1786,7 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
     font-size: 11px;
     -unity-font-style: bold;
     letter-spacing: 1.5px;
-    background-color: rgba(14, 20, 26, 0.72);
+    background-color: var(--zse-overlay-75);
     padding: 3px 8px;
 }
 
@@ -1143,7 +1800,6 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
     color: var(--zse-red-soft);
 }
 
-/* Home Base Marker */
 .map-homebase-marker {
     position: absolute;
     left: 10%;
@@ -1157,26 +1813,25 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
     height: 14px;
     background-color: var(--zse-moss-bright);
     border-width: 2px;
-    border-color: #ECEEEB;
+    border-color: var(--zse-text-primary);
     rotate: 45deg;
 }
 
 .homebase-tag {
     margin-top: 6px;
     padding: 2px 7px;
-    background-color: rgba(20, 29, 24, 0.92);
+    background-color: var(--zse-overlay-95);
     border-width: 1px 1px 1px 2px;
     border-color: var(--zse-moss-bright);
 }
 
 .homebase-tag-text {
-    color: #D7EED5;
+    color: var(--zse-moss-pale);
     font-size: 10px;
     -unity-font-style: bold;
     letter-spacing: 1px;
 }
 
-/* Dynamic Sector Pins */
 .sector-pins-layer {
     position: absolute;
     left: 0;
@@ -1199,42 +1854,34 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
     transition-timing-function: ease-out;
 }
 
-.sector-pin:hover {
-    scale: 1.06 1.06;
-}
+.sector-pin:hover { scale: 1.06 1.06; }
 
-.sector-pin-selected {
-    scale: 1.08 1.08;
-}
+.sector-pin-selected { scale: 1.08 1.08; }
 
 .sector-pin-node {
     width: 16px;
     height: 16px;
     border-radius: 8px;
     border-width: 2px;
-    border-color: #ECEEEB;
+    border-color: var(--zse-text-primary);
     background-color: var(--zse-amber);
     margin-bottom: 4px;
 }
 
-.sector-pin-upcoming .sector-pin-node {
-    background-color: #7D8790;
-}
+.sector-pin-upcoming .sector-pin-node { background-color: var(--zse-text-muted); }
 
-.sector-pin-vehicle .sector-pin-node {
-    background-color: var(--zse-red);
-}
+.sector-pin-vehicle .sector-pin-node { background-color: var(--zse-red); }
 
 .sector-pin-selected .sector-pin-node {
     width: 20px;
     height: 20px;
     border-radius: 10px;
-    border-color: #FFFFFF;
+    border-color: var(--zse-white);
     background-color: var(--zse-amber);
 }
 
 .sector-pin-card {
-    background-color: rgba(16, 22, 29, 0.92);
+    background-color: var(--zse-surface-1);
     border-width: 1px 1px 1px 3px;
     border-top-color: var(--zse-hairline-strong);
     border-right-color: var(--zse-hairline-strong);
@@ -1245,24 +1892,16 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
     min-width: 118px;
 }
 
-.sector-pin-playable .sector-pin-card {
-    border-left-color: var(--zse-amber);
-}
+.sector-pin-playable .sector-pin-card { border-left-color: var(--zse-amber); }
 
-.sector-pin-playable .sector-pin-node {
-    background-color: var(--zse-amber);
-}
+.sector-pin-playable .sector-pin-node { background-color: var(--zse-amber); }
 
-.sector-pin-upcoming .sector-pin-card {
-    border-left-color: var(--zse-plaster);
-}
+.sector-pin-upcoming .sector-pin-card { border-left-color: var(--zse-plaster); }
 
-.sector-pin-vehicle .sector-pin-card {
-    border-left-color: var(--zse-red);
-}
+.sector-pin-vehicle .sector-pin-card { border-left-color: var(--zse-red); }
 
 .sector-pin-selected .sector-pin-card {
-    background-color: rgba(24, 32, 42, 0.98);
+    background-color: var(--zse-surface-2);
     border-color: var(--zse-amber);
 }
 
@@ -1289,13 +1928,13 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
 }
 
 .pin-badge-foot {
-    background-color: rgba(55, 70, 54, 0.82);
-    color: #D7EED5;
+    background-color: var(--zse-moss);
+    color: var(--zse-moss-pale);
 }
 
 .pin-badge-kfz {
-    background-color: rgba(199, 56, 43, 0.72);
-    color: #FFE4DF;
+    background-color: var(--zse-red-75);
+    color: var(--zse-red-text);
 }
 
 .sector-pin-name {
@@ -1322,16 +1961,14 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
     letter-spacing: 0.9px;
 }
 
-.map-strip-warn {
-    color: var(--zse-amber);
-}
+.map-strip-warn { color: var(--zse-amber); }
 
-/* Sector Dossier (Right Column) */
 .dossier-header {
     padding-bottom: 10px;
     margin-bottom: 10px;
     border-bottom-width: 1px;
     border-bottom-color: var(--zse-hairline);
+    flex-shrink: 0;
 }
 
 .dossier-eyebrow-row {
@@ -1380,6 +2017,7 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
     justify-content: space-between;
     align-items: center;
     margin-bottom: 6px;
+    flex-shrink: 0;
 }
 
 .risk-text {
@@ -1389,9 +2027,7 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
     letter-spacing: 1px;
 }
 
-.risk-text-high {
-    color: var(--zse-red-soft);
-}
+.risk-text-high { color: var(--zse-red-soft); }
 
 .risk-bars-row {
     flex-direction: row;
@@ -1402,74 +2038,28 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
     flex-grow: 1;
     height: 100%;
     margin-right: 5px;
-    background-color: rgba(14, 20, 26, 0.85);
+    background-color: var(--zse-overlay-88);
     border-radius: 2px;
 }
 
-.risk-bar-last {
-    margin-right: 0;
-}
+.risk-bar-last { margin-right: 0; }
 
-.risk-bar-low {
-    background-color: var(--zse-moss-bright);
-}
+.risk-bar-low { background-color: var(--zse-moss-bright); }
 
-.risk-bar-mid {
-    background-color: var(--zse-amber);
-}
+.risk-bar-mid { background-color: var(--zse-amber); }
 
-.risk-bar-high {
-    background-color: var(--zse-red);
-}
+.risk-bar-high { background-color: var(--zse-red); }
 
 .dossier-intel-grid {
     flex-direction: row;
     margin-bottom: 8px;
 }
 
-.intel-cell {
-    flex-grow: 1;
-    flex-basis: 0;
-    margin-right: 8px;
-    background-color: var(--zse-card-bg);
-    padding: 8px 10px;
-    border-radius: var(--zse-radius-sm);
-    border-left-width: 2px;
-    border-left-color: var(--zse-hairline-strong);
-}
-
-.intel-cell-right {
-    margin-right: 0;
-}
-
-.intel-wide-cell {
-    background-color: var(--zse-card-bg);
-    padding: 8px 10px;
-    margin-bottom: 8px;
-    border-radius: var(--zse-radius-sm);
-    border-left-width: 2px;
-    border-left-color: var(--zse-hairline-strong);
-}
-
-.intel-value {
-    color: var(--zse-text-primary);
-    font-size: 13px;
-    -unity-font-style: bold;
-    margin-top: 3px;
-}
-
-.intel-value-wrap {
-    color: var(--zse-text-primary);
-    font-size: 12px;
-    margin-top: 3px;
-    white-space: normal;
-}
-
 .dossier-tod-row {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    background-color: rgba(14, 20, 26, 0.72);
+    background-color: var(--zse-overlay-75);
     border-width: 1px;
     border-color: var(--zse-hairline);
     border-radius: var(--zse-radius-sm);
@@ -1477,20 +2067,8 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
     margin-bottom: 8px;
 }
 
-.tod-copy {
-    flex-direction: column;
-    flex-shrink: 1;
-    margin-right: 10px;
-}
-
-.tod-sub {
-    color: var(--zse-text-secondary);
-    font-size: 11px;
-    margin-top: 2px;
-}
-
 .dossier-loadout-box {
-    background-color: rgba(14, 20, 26, 0.72);
+    background-color: var(--zse-overlay-75);
     border-width: 1px 1px 1px 3px;
     border-top-color: var(--zse-hairline);
     border-right-color: var(--zse-hairline);
@@ -1506,55 +2084,7 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
     justify-content: space-between;
     align-items: center;
     margin-bottom: 4px;
-}
-
-.mini-ghost-btn {
-    height: 24px;
-    font-size: 10px;
-    padding-left: 8px;
-    padding-right: 8px;
-}
-
-.loadout-summary-text {
-    color: var(--zse-text-primary);
-    font-size: 12px;
-    -unity-font-style: bold;
-    white-space: normal;
-}
-
-.blocker-banner {
-    background-color: rgba(199, 56, 43, 0.22);
-    border-width: 1px 1px 1px 4px;
-    border-color: var(--zse-red);
-    border-radius: var(--zse-radius-sm);
-    padding: 8px 12px;
-    margin-bottom: 10px;
-}
-
-.blocker-banner-info {
-    background-color: rgba(217, 164, 38, 0.14);
-    border-top-color: var(--zse-amber-border);
-    border-right-color: var(--zse-amber-border);
-    border-bottom-color: var(--zse-amber-border);
-    border-left-color: var(--zse-amber);
-}
-
-.blocker-title {
-    color: var(--zse-red-soft);
-    font-size: 11px;
-    -unity-font-style: bold;
-    letter-spacing: 1px;
-}
-
-.blocker-banner-info .blocker-title {
-    color: var(--zse-amber);
-}
-
-.blocker-text {
-    color: var(--zse-text-primary);
-    font-size: 12px;
-    margin-top: 2px;
-    white-space: normal;
+    flex-shrink: 0;
 }
 
 .deploy-cta-btn {
@@ -1563,39 +2093,122 @@ TAB 1: EINSATZ — TOP-DOWN 6-SECTOR MAP & DOSSIER =============================
     letter-spacing: 2px;
 }
 
-/* ============================================================================
-TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ============================================================================ */  .view-loadout {
-    flex-direction: row;
-    padding: 14px 18px;
+.toggle-day {
+    background-color: var(--zse-amber);
+    color: var(--zse-text-dark);
+    border-color: var(--zse-amber);
+}
+
+.toggle-night {
+    background-color: var(--zse-info-btn-bg);
+    color: var(--zse-info-text);
+    border-color: var(--zse-info);
+}
+
+.map-strip-ready { color: var(--zse-moss-bright); }
+
+.sector-pin-vehicle-unlocked .sector-pin-node { background-color: var(--zse-moss-bright); }
+
+.sector-pin-vehicle-unlocked .sector-pin-card { border-left-color: var(--zse-moss-bright); }
+
+.pin-badge-kfz-ready {
+    background-color: var(--zse-moss);
+    color: var(--zse-moss-pale);
+}
+
+.deploy-map-column-3d-stage {
     background-color: transparent;
+    border-width: 0;
+    padding: 0;
+}
+
+.deploy-map-column-3d-stage .deploy-floating-header {
+    background-color: var(--zse-bg-backdrop);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-md);
+    padding: 8px 14px;
+    margin-bottom: 6px;
+    flex-shrink: 0;
+}
+
+.deploy-map-column-3d-stage .map-bottom-strip {
+    background-color: var(--zse-bg-backdrop);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-sm);
+    padding: 6px 12px;
+    margin-top: 6px;
+}
+
+.sector-map-frame-3d-stage {
+    background-color: transparent;
+    border-width: 0;
+    padding: 0;
+}
+
+.sector-map-canvas-3d-stage {
+    background-color: transparent;
+    border-width: 0;
+}
+
+.sector-map-canvas-3d-stage .map-zone-watermark { display: none; }
+
+.sector-map-canvas-3d-stage .sector-pin-card { background-color: var(--zse-overlay-88); }
+
+.sector-map-canvas-3d-stage .sector-pin {
+    translate: -50% -100%;
+    margin-top: -6px;
+}
+
+.sector-map-canvas-3d-stage .sector-pin-node { display: none; }
+
+.sector-map-canvas-3d-stage .map-homebase-marker {
+    translate: -50% -100%;
+    margin-top: -6px;
+}
+
+.sector-map-canvas-3d-stage .homebase-diamond { display: none; }
+
+.sector-map-canvas-3d-stage .homebase-tag { margin-top: 0; }
+
+
+/* ============================================================================
+   04. TAB 2 · AUSRÜSTUNG (STASH, LOADOUT, PAPER-DOLL & MODDING)
+   ============================================================================ */
+
+.loadout-summary-text {
+    color: var(--zse-text-primary);
+    font-size: 12px;
+    -unity-font-style: bold;
+    white-space: normal;
 }
 
 .loadout-col-left {
-    width: 33%;
+    width: 28.5%;
     flex-shrink: 0;
     flex-direction: column;
+    background-color: var(--zse-surface-glass);
+    min-height: 0;
 }
 
 .loadout-col-center {
-    width: 34%;
+    width: 41%;
     flex-shrink: 0;
     flex-direction: column;
     justify-content: space-between;
     padding-left: 14px;
     padding-right: 14px;
     background-color: transparent;
+    min-height: 0;
 }
 
 .loadout-col-right {
-    width: 33%;
+    width: 29.5%;
     flex-shrink: 0;
     flex-direction: column;
-}
-
-/* Filter Pills */
-.filter-bar {
-    flex-direction: row;
-    margin-bottom: 10px;
+    background-color: var(--zse-surface-glass);
+    min-height: 0;
 }
 
 .filter-pill {
@@ -1604,7 +2217,7 @@ TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ====
     margin: 0 5px 0 0;
     padding-left: 4px;
     padding-right: 4px;
-    background-color: rgba(14, 20, 26, 0.72);
+    background-color: var(--zse-overlay-75);
     color: var(--zse-text-secondary);
     font-size: 10px;
     -unity-font-style: bold;
@@ -1614,9 +2227,7 @@ TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ====
     border-radius: var(--zse-radius-sm);
 }
 
-.filter-pill-last {
-    margin-right: 0;
-}
+.filter-pill-last { margin-right: 0; }
 
 .filter-pill:hover {
     color: var(--zse-text-primary);
@@ -1624,12 +2235,11 @@ TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ====
 }
 
 .filter-pill-active {
-    background-color: rgba(217, 164, 38, 0.22);
+    background-color: var(--zse-amber-wash-strong);
     color: var(--zse-amber);
     border-color: var(--zse-amber);
 }
 
-/* Stash Scroll & Item Cards */
 .stash-scroll {
     flex-grow: 1;
     flex-basis: 0;
@@ -1656,28 +2266,20 @@ TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ====
     margin-bottom: 7px;
 }
 
-.stash-cat-weapon {
-    border-left-color: var(--zse-amber);
-}
+.stash-cat-weapon { border-left-color: var(--zse-amber); }
 
-.stash-cat-ammo {
-    border-left-color: #C49B45;
-}
+.stash-cat-ammo { border-left-color: var(--zse-ochre); }
 
-.stash-cat-med {
-    border-left-color: var(--zse-moss-bright);
-}
+.stash-cat-med { border-left-color: var(--zse-moss-bright); }
 
-.stash-cat-loot {
-    border-left-color: #7D95A8;
-}
+.stash-cat-loot { border-left-color: var(--zse-info-border); }
 
 .stash-item-icon {
     width: 44px;
     height: 44px;
     flex-shrink: 0;
     margin-right: 12px;
-    background-color: rgba(14, 20, 26, 0.88);
+    background-color: var(--zse-overlay-88);
     border-width: 1px;
     border-color: var(--zse-hairline);
     border-radius: var(--zse-radius-sm);
@@ -1700,7 +2302,7 @@ TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ====
 }
 
 .stash-item-card-equipped {
-    background-color: rgba(34, 46, 38, 0.88);
+    background-color: var(--zse-moss-24);
     border-top-color: var(--zse-moss-border);
     border-right-color: var(--zse-moss-border);
     border-bottom-color: var(--zse-moss-border);
@@ -1716,19 +2318,17 @@ TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ====
 .stash-equipped-badge {
     margin-left: 6px;
     padding: 1px 5px;
-    background-color: rgba(55, 70, 54, 0.82);
+    background-color: var(--zse-moss);
     border-width: 1px;
     border-color: var(--zse-moss-border);
     border-radius: var(--zse-radius-sm);
-    color: #CFEAD0;
+    color: var(--zse-moss-pale);
     font-size: 8px;
     -unity-font-style: bold;
     letter-spacing: 0.6px;
 }
 
-.stash-panel-drop-hover {
-    border-color: var(--zse-amber-border);
-}
+.stash-panel-drop-hover { border-color: var(--zse-amber-border); }
 
 .stash-item-name {
     color: var(--zse-text-primary);
@@ -1744,75 +2344,11 @@ TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ====
 
 .stash-qty-badge {
     padding: 4px 9px;
-    background-color: rgba(14, 20, 26, 0.82);
+    background-color: var(--zse-bg-backdrop);
     border-radius: var(--zse-radius-sm);
     color: var(--zse-amber);
     font-size: 13px;
     -unity-font-style: bold;
-}
-
-.empty-hint {
-    color: var(--zse-text-muted);
-    font-size: 12px;
-    -unity-font-style: italic;
-    padding-top: 10px;
-}
-
-.capacity-header-row {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 6px;
-}
-
-.capacity-value {
-    color: var(--zse-amber);
-    font-size: 11px;
-    -unity-font-style: bold;
-}
-
-.progress-track {
-    height: 7px;
-    background-color: rgba(12, 17, 22, 0.92);
-    border-radius: 2px;
-    overflow: hidden;
-}
-
-.progress-fill {
-    height: 100%;
-    width: 24%;
-}
-
-.progress-fill-amber {
-    background-color: var(--zse-amber);
-}
-
-.progress-fill-moss {
-    background-color: var(--zse-moss-bright);
-}
-
-.progress-fill-red {
-    background-color: var(--zse-red);
-}
-
-/* Center Open 3D Survivor Stage */
-.stage-top-pill {
-    align-self: center;
-    background-color: rgba(14, 20, 26, 0.74);
-    border-width: 1px;
-    border-top-color: var(--zse-amber-border);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-hairline);
-    padding: 5px 14px;
-    border-radius: var(--zse-radius-sm);
-}
-
-.stage-pill-text {
-    color: var(--zse-amber);
-    font-size: 11px;
-    -unity-font-style: bold;
-    letter-spacing: 1.4px;
 }
 
 .paperdoll-arena {
@@ -1836,7 +2372,7 @@ TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ====
 }
 
 .paperdoll-slot {
-    background-color: rgba(16, 22, 29, 0.76);
+    background-color: var(--zse-overlay-75);
     border-width: 1px 1px 1px 2px;
     border-top-color: var(--zse-hairline);
     border-right-color: var(--zse-hairline);
@@ -1847,18 +2383,14 @@ TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ====
     margin-bottom: 12px;
 }
 
-.paperdoll-slot-active {
-    border-left-color: var(--zse-amber);
-}
+.paperdoll-slot-active { border-left-color: var(--zse-amber); }
 
 .paperdoll-slot-inactive {
     opacity: 0.62;
     border-left-color: var(--zse-hairline);
 }
 
-.paperdoll-slot-last {
-    margin-bottom: 0;
-}
+.paperdoll-slot-last { margin-bottom: 0; }
 
 .slot-header-with-icon {
     flex-direction: row;
@@ -1888,89 +2420,6 @@ TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ====
     margin-top: 3px;
 }
 
-.gear-stats-bar {
-    flex-direction: row;
-    background-color: rgba(16, 22, 29, 0.84);
-    border-width: 1px;
-    border-top-color: var(--zse-hairline-strong);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-hairline);
-    border-radius: var(--zse-radius-sm);
-    padding: 8px 10px;
-}
-
-.gear-stat-chip {
-    flex-grow: 1;
-    flex-basis: 0;
-    align-items: center;
-    border-right-width: 1px;
-    border-right-color: var(--zse-hairline);
-}
-
-.gear-stat-chip-last {
-    border-right-width: 0;
-}
-
-.gear-stat-caption {
-    color: var(--zse-text-muted);
-    font-size: 9px;
-    -unity-font-style: bold;
-    letter-spacing: 0.8px;
-}
-
-.gear-stat-value {
-    color: var(--zse-text-primary);
-    font-size: 13px;
-    -unity-font-style: bold;
-    margin-top: 2px;
-}
-
-.stat-amber {
-    color: var(--zse-amber);
-}
-
-.stat-moss {
-    color: var(--zse-moss-bright);
-}
-
-.stat-red {
-    color: var(--zse-red-soft);
-}
-
-/* Right Column Loadout Controls */
-.infection-banner {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    background-color: rgba(199, 56, 43, 0.24);
-    border-width: 1px 1px 1px 4px;
-    border-color: var(--zse-red);
-    border-radius: var(--zse-radius-sm);
-    padding: 9px 10px 9px 12px;
-    margin-bottom: 10px;
-}
-
-.infection-banner-copy {
-    flex-direction: column;
-    flex-shrink: 1;
-    margin-right: 10px;
-}
-
-.infection-banner-title {
-    color: var(--zse-red-soft);
-    font-size: 12px;
-    -unity-font-style: bold;
-    letter-spacing: 0.9px;
-}
-
-.infection-banner-text {
-    color: var(--zse-text-primary);
-    font-size: 11px;
-    margin-top: 2px;
-    white-space: normal;
-}
-
 .loadout-controls-stack {
     flex-direction: column;
     margin-bottom: 10px;
@@ -1991,124 +2440,7 @@ TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ====
     margin-bottom: 5px;
 }
 
-.secure-control-row {
-    border-left-width: 3px;
-    border-left-color: var(--zse-moss-bright);
-}
-
-.control-item-icon {
-    width: 32px;
-    height: 32px;
-    flex-shrink: 0;
-    margin-right: 10px;
-    background-color: rgba(14, 20, 26, 0.85);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
-    border-radius: var(--zse-radius-sm);
-    background-size: contain;
-    background-repeat: no-repeat;
-    background-position: center;
-}
-
-.control-label-stack {
-    flex-grow: 1;
-    flex-shrink: 1;
-    margin-right: 10px;
-}
-
-.control-title {
-    color: var(--zse-text-primary);
-    font-size: 13px;
-    -unity-font-style: bold;
-}
-
-.secure-title {
-    color: #CDE6CB;
-}
-
-.control-sub {
-    color: var(--zse-text-muted);
-    font-size: 11px;
-    margin-top: 2px;
-}
-
-.toggle-button {
-    min-width: 122px;
-    height: 32px;
-    flex-shrink: 0;
-    background-color: var(--zse-card-elevated);
-    color: var(--zse-text-secondary);
-    font-size: 11px;
-    -unity-font-style: bold;
-    letter-spacing: 0.9px;
-    border-width: 1px;
-    border-color: var(--zse-hairline-strong);
-    border-radius: var(--zse-radius-sm);
-    transition-property: background-color, color, border-top-color, border-bottom-color, border-left-color, border-right-color;
-    transition-duration: 120ms;
-}
-
-.toggle-on, .toggle-day {
-    background-color: var(--zse-amber);
-    color: var(--zse-text-dark);
-    border-color: var(--zse-amber);
-}
-
-.toggle-secure {
-    background-color: var(--zse-moss);
-    color: #E2F3E0;
-    border-color: var(--zse-moss-bright);
-}
-
-.toggle-night {
-    background-color: #1B2C3F;
-    color: #CBE0F7;
-    border-color: #5C89B8;
-}
-
-.stepper-group {
-    flex-direction: row;
-    align-items: center;
-    flex-shrink: 0;
-}
-
-.stepper-button {
-    width: 32px;
-    height: 32px;
-    background-color: var(--zse-card-elevated);
-    color: var(--zse-text-primary);
-    font-size: 16px;
-    -unity-font-style: bold;
-    border-width: 1px;
-    border-color: var(--zse-hairline-strong);
-    border-radius: var(--zse-radius-sm);
-}
-
-.stepper-button:hover {
-    border-color: var(--zse-amber);
-    color: var(--zse-amber);
-}
-
-.stepper-value {
-    min-width: 44px;
-    -unity-text-align: middle-center;
-    color: var(--zse-amber);
-    font-size: 15px;
-    -unity-font-style: bold;
-}
-
-.hardcore-callout {
-    background-color: rgba(14, 20, 26, 0.78);
-    border-left-width: 3px;
-    border-left-color: var(--zse-red);
-    padding: 8px 12px;
-}
-
-.hardcore-text {
-    color: var(--zse-text-secondary);
-    font-size: 11px;
-    white-space: normal;
-}
+.secure-title { color: var(--zse-moss-pale); }
 
 .loadout-cta-row {
     flex-direction: row;
@@ -2123,703 +2455,31 @@ TAB 2: AUSRÜSTUNG — 3-COL TARKOV LAYOUT WITH LIVE 3D SURVIVOR IN CENTER! ====
     flex-shrink: 0;
 }
 
-.loadout-deploy-btn {
-    flex-grow: 1;
-}
-
-/* ============================================================================
-TAB 3: BUNKER — 6 STATION MODULE CARDS ============================================================================ */  .card-grid-row {
-    flex-direction: row;
-    flex-grow: 1;
-    margin-bottom: 12px;
-}
-
-.module-card {
-    flex-grow: 1;
-    flex-basis: 0;
-    margin-right: 12px;
-    background-color: var(--zse-card-bg);
-    border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-plaster);
-    border-radius: var(--zse-radius-sm);
-    padding: 14px 16px;
-    flex-direction: column;
-    justify-content: space-between;
-}
-
-.module-card-last {
-    margin-right: 0;
-}
-
-.module-card-active {
-    border-left-color: var(--zse-moss-bright);
-}
-
-.module-card-highlight {
-    border-left-color: var(--zse-amber);
-    border-top-color: var(--zse-amber-border);
-    background-color: rgba(44, 41, 34, 0.72);
-}
-
-.module-card-top {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 8px;
-}
-
-.module-title {
-    color: var(--zse-text-primary);
-    font-size: 15px;
-    -unity-font-style: bold;
-    letter-spacing: 0.9px;
-}
-
-.level-bars {
-    flex-direction: row;
-    height: 6px;
-    margin-bottom: 12px;
-}
-
-.level-seg {
-    flex-grow: 1;
-    margin-right: 5px;
-    background-color: rgba(14, 20, 26, 0.85);
-    border-radius: 2px;
-}
-
-.level-seg-last {
-    margin-right: 0;
-}
-
-.level-seg-on {
-    background-color: var(--zse-moss-bright);
-}
-
-.level-seg-amber {
-    background-color: var(--zse-amber);
-}
-
-.module-desc {
-    color: var(--zse-text-secondary);
-    font-size: 13px;
-    white-space: normal;
-    flex-grow: 1;
-    margin-bottom: 10px;
-}
-
-.module-meta {
-    color: var(--zse-moss-bright);
-    font-size: 11px;
-    -unity-font-style: bold;
-    letter-spacing: 0.8px;
-    white-space: normal;
-}
-
-.module-meta-amber {
-    color: var(--zse-amber);
-}
-
-.module-meta-danger {
-    color: var(--zse-red-soft);
-}
-
-.medbay-action-row {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.medbay-treat-btn {
-    height: 30px;
-    font-size: 11px;
-    padding-left: 12px;
-    padding-right: 12px;
-    flex-shrink: 0;
-}
-
-/* ============================================================================
-TAB 4: CREW ============================================================================ */  .info-strip {
-    background-color: rgba(14, 20, 26, 0.72);
-    border-left-width: 3px;
-    border-left-color: var(--zse-amber);
-    padding: 9px 14px;
-    margin-bottom: 14px;
-}
-
-.info-strip-text {
-    color: var(--zse-text-secondary);
-    font-size: 12px;
-    white-space: normal;
-}
-
-.crew-grid-row {
-    flex-direction: row;
-    flex-grow: 1;
-    margin-bottom: 12px;
-}
-
-.crew-grid-row-last {
-    margin-bottom: 0;
-}
-
-.crew-card-last {
-    margin-right: 0;
-}
-
-.crew-cost {
-    color: var(--zse-amber);
-    font-size: 11px;
-    -unity-font-style: bold;
-    letter-spacing: 0.8px;
-}
-
-/* ============================================================================
-TAB 5: HÄNDLER (3 Nano-Banana Portraits + Contracts) ============================================================================ */  .traders-row {
-    flex-direction: row;
-    margin-bottom: 16px;
-}
-
-.trader-card {
-    flex-grow: 1;
-    flex-basis: 0;
-    margin-right: 14px;
-    background-color: var(--zse-card-bg);
-    border-width: 2px 1px 1px;
-    border-top-color: var(--zse-amber-border);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-hairline);
-    border-radius: var(--zse-radius-sm);
-    padding: 14px;
-}
-
-.trader-card-last {
-    margin-right: 0;
-}
-
-.trader-top {
-    flex-direction: row;
-    align-items: center;
-    margin-bottom: 14px;
-}
-
-.trader-portrait {
-    width: 116px;
-    height: 116px;
-    flex-shrink: 0;
-    margin-right: 14px;
-    background-color: #121920;
-    border-width: 1px;
-    border-top-color: var(--zse-amber-border);
-    border-right-color: var(--zse-hairline-strong);
-    border-bottom-color: var(--zse-hairline-strong);
-    border-left-color: var(--zse-hairline-strong);
-    border-radius: var(--zse-radius-sm);
-    background-size: cover;
-    background-repeat: no-repeat;
-    background-position: center;
-    justify-content: center;
-    align-items: center;
-}
-
-.portrait-fallback {
-    color: var(--zse-text-muted);
-    font-size: 16px;
-    -unity-font-style: bold;
-    letter-spacing: 2px;
-}
-
-.trader-identity {
-    flex-direction: column;
-    flex-shrink: 1;
-}
-
-.trader-faction {
-    color: var(--zse-amber);
-    font-size: 10px;
-    -unity-font-style: bold;
-    letter-spacing: 1.2px;
-}
-
-.trader-name {
-    color: var(--zse-text-primary);
-    font-size: 19px;
-    -unity-font-style: bold;
-    margin-top: 2px;
-}
-
-.trader-spec {
-    color: var(--zse-text-secondary);
-    font-size: 12px;
-    margin-top: 5px;
-    white-space: normal;
-}
-
-.rep-row {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 5px;
-}
-
-.rep-value {
-    color: var(--zse-text-primary);
-    font-size: 11px;
-    -unity-font-style: bold;
-}
-
-/* ============================================================================
-TAB 6: CRAFTING & WEAPON MODDING ============================================================================ */  .split-two-col {
-    flex-direction: row;
-    flex-grow: 1;
-    height: 100%;
-}
-
-.split-col-36 {
-    width: 36%;
-    margin-right: 14px;
-    flex-direction: column;
-}
-
-.split-col-64 {
-    flex-grow: 1;
-    flex-direction: column;
-}
-
-.recipe-list {
-    flex-direction: column;
-    flex-grow: 1;
-}
-
-.recipe-icon {
-    width: 48px;
-    height: 48px;
-    flex-shrink: 0;
-    margin-right: 14px;
-    background-color: rgba(14, 20, 26, 0.88);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
-    background-size: contain;
-    background-repeat: no-repeat;
-    background-position: center;
-}
-
-.recipe-copy {
-    flex-grow: 1;
-    flex-shrink: 1;
-    margin-right: 10px;
-}
-
-.recipe-title {
-    color: var(--zse-text-primary);
-    font-size: 14px;
-    -unity-font-style: bold;
-}
-
-.recipe-sub {
-    color: var(--zse-text-secondary);
-    font-size: 12px;
-    margin-top: 3px;
-    white-space: normal;
-}
-
-.modding-hero-box {
-    flex-direction: row;
-    align-items: center;
-    background-color: rgba(14, 20, 26, 0.82);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
-    padding: 16px;
-    margin-bottom: 14px;
-}
-
-.modding-weapon-preview {
-    width: 160px;
-    height: 160px;
-    flex-shrink: 0;
-    margin-right: 18px;
-    background-color: rgba(22, 30, 38, 0.9);
-    border-width: 1px;
-    border-top-color: var(--zse-amber-border);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-hairline);
-    background-size: contain;
-    background-repeat: no-repeat;
-    background-position: center;
-}
-
-.modding-stats-col {
-    flex-grow: 1;
-    flex-direction: column;
-}
-
-.mod-stat-row {
-    margin-bottom: 10px;
-}
-
-.mod-stat-row-last {
-    margin-bottom: 0;
-}
-
-.mod-track {
-    margin-top: 4px;
-}
-
-.w-68 {
-    width: 68%;
-}.w-82 {
-    width: 82%;
-}.w-95 {
-    width: 95%;
-}
-
-.mod-slots-list {
-    flex-direction: column;
-}
-
-.mod-slot-row {
-    background-color: var(--zse-card-bg);
-    border-left-width: 3px;
-    border-left-color: var(--zse-plaster);
-    padding: 10px 12px;
-    margin-bottom: 8px;
-}
-
-.mod-slot-row-last {
-    margin-bottom: 0;
-}
-
-.mod-slot-label {
-    color: var(--zse-amber);
-    font-size: 10px;
-    -unity-font-style: bold;
-    letter-spacing: 1px;
-}
-
-.mod-slot-val {
-    color: var(--zse-text-secondary);
-    font-size: 12px;
-    margin-top: 3px;
-    white-space: normal;
-}
-
-.mod-slot-active {
-    color: var(--zse-moss-bright);
-    -unity-font-style: bold;
-}
-
-/* ============================================================================
-TAB 7: CHARAKTER & SKILLTREE ============================================================================ */  .char-level-box {
-    background-color: rgba(14, 20, 26, 0.78);
-    padding: 10px 12px;
-    margin-bottom: 12px;
-    border-left-width: 3px;
-    border-left-color: var(--zse-moss-bright);
-}
-
-.char-level-title {
-    color: var(--zse-text-primary);
-    font-size: 12px;
-    -unity-font-style: bold;
-    letter-spacing: 0.8px;
-}
-
-.char-metrics-row {
-    flex-direction: row;
-    margin-bottom: 8px;
-}
-
-.char-metric-box {
-    flex-grow: 1;
-    flex-basis: 0;
-    margin-right: 8px;
-    background-color: var(--zse-card-bg);
-    padding: 10px 12px;
-    border-top-width: 1px;
-    border-top-color: var(--zse-hairline);
-}
-
-.char-metric-box-last {
-    margin-right: 0;
-}
-
-.char-metric-val {
-    color: var(--zse-text-primary);
-    font-size: 22px;
-    -unity-font-style: bold;
-    margin-top: 2px;
-}
-
-.traits-box {
-    margin-top: 6px;
-    background-color: rgba(14, 20, 26, 0.72);
-    padding: 10px 12px;
-    flex-grow: 1;
-}
-
-.trait-name {
-    color: var(--zse-text-primary);
-    font-size: 12px;
-    -unity-font-style: bold;
-    letter-spacing: 0.8px;
-}
-
-.trait-amber {
-    color: var(--zse-amber);
-}
-
-.trait-desc {
-    color: var(--zse-text-secondary);
-    font-size: 12px;
-    margin-top: 2px;
-    white-space: normal;
-}
-
-.skill-columns {
-    flex-direction: row;
-    flex-grow: 1;
-}
-
-.skill-branch {
-    flex-grow: 1;
-    flex-basis: 0;
-    margin-right: 12px;
-    flex-direction: column;
-}
-
-.skill-branch-last {
-    margin-right: 0;
-}
-
-.branch-header {
-    padding: 8px 10px;
-    margin-bottom: 10px;
-    background-color: rgba(14, 20, 26, 0.85);
-    color: var(--zse-text-primary);
-    font-size: 12px;
-    -unity-font-style: bold;
-    letter-spacing: 1px;
-    border-bottom-width: 2px;
-}
-
-.branch-moss {
-    border-bottom-color: var(--zse-moss-bright);
-}
-
-.branch-red {
-    border-bottom-color: var(--zse-red);
-}
-
-.branch-amber {
-    border-bottom-color: var(--zse-amber);
-}
-
-.skill-node-last {
-    margin-bottom: 0;
-}
-
-.skill-node-top {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 6px;
-}
-
-.skill-title {
-    color: var(--zse-text-primary);
-    font-size: 13px;
-    -unity-font-style: bold;
-}
-
-.skill-rank {
-    color: var(--zse-amber);
-    font-size: 11px;
-    -unity-font-style: bold;
-}
-
-.skill-desc {
-    color: var(--zse-text-secondary);
-    font-size: 12px;
-    white-space: normal;
-}
-
-/* ============================================================================
-TAB 8: CO-OP LOBBY ============================================================================ */  .coop-slots-row {
-    flex-direction: row;
-    flex-grow: 1;
-    margin-bottom: 14px;
-}
-
-.coop-slot {
-    flex-grow: 1;
-    flex-basis: 0;
-    margin-right: 12px;
-    background-color: var(--zse-card-bg);
-    border-width: 2px 1px 1px;
-    border-top-color: var(--zse-hairline-strong);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-hairline);
-    padding: 14px 16px;
-    flex-direction: column;
-}
-
-.coop-slot-last {
-    margin-right: 0;
-}
-
-.coop-slot-host {
-    border-top-color: var(--zse-amber);
-    background-color: rgba(34, 42, 50, 0.90);
-}
-
-.coop-slot-empty {
-    background-color: rgba(20, 27, 34, 0.65);
-}
-
-.coop-slot-header {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 14px;
-}
-
-.coop-player-name {
-    color: var(--zse-text-primary);
-    font-size: 20px;
-    -unity-font-style: bold;
-    letter-spacing: 0.8px;
-}
-
-.coop-player-meta {
-    color: var(--zse-amber);
-    font-size: 12px;
-    -unity-font-style: bold;
-    margin-top: 4px;
-    margin-bottom: 16px;
-}
-
-.coop-loadout-box {
-    background-color: rgba(14, 20, 26, 0.72);
-    padding: 8px 10px;
-    margin-bottom: 12px;
-}
-
-.coop-loadout-text {
-    color: var(--zse-text-primary);
-    font-size: 12px;
-    margin-top: 3px;
-    white-space: normal;
-    -unity-text-align: upper-left;
-}
-
-.coop-footnote {
-    color: var(--zse-moss-bright);
-    font-size: 11px;
-    margin-top: auto;
-}
-
-.coop-empty-title {
-    color: var(--zse-text-secondary);
-    font-size: 16px;
-    -unity-font-style: bold;
-    letter-spacing: 1px;
-    margin-top: 24px;
-}
-
-.coop-empty-desc {
-    color: var(--zse-text-muted);
-    font-size: 12px;
-    white-space: normal;
-    margin-top: 8px;
-}
-
-.coop-info-strip {
-    margin-bottom: 0;
-}
-
-/* ============================================================================
-Milestone 3.3 — Compact Tetris Grid Previews in Hub AUSRÜSTUNG Tab ============================================================================ */
-
 .hub-loadout-grids-row {
     flex-direction: row;
     margin-top: 4px;
     margin-bottom: 4px;
 }
 
-.hub-grid-preview-card {
-    background-color: rgba(14, 20, 26, 0.85);
-    border-width: 1px;
-    border-color: rgba(141, 142, 136, 0.28);
-    border-radius: 4px;
-    padding: 4px 8px;
-    align-items: center;
-}
-
-.hub-grid-preview-card-bp {
-    flex-grow: 1;
-    margin-right: 8px;
-}
-
-.hub-grid-preview-card-secure {
-    width: 130px;
-    border-top-width: 2px;
-    border-top-color: #D9A426;
-}
-
-.hub-mini-grid-frame {
-    position: relative;
-    background-color: #10161D;
-    border-width: 1px;
-    border-color: rgba(141, 142, 136, 0.35);
-    margin-top: 2px;
-    margin-bottom: 3px;
-    align-self: center;
-    overflow: hidden;
-}
-
-.hub-mini-grid-secure {
-    border-color: #D9A426;
-}
-
-.hub-mini-cell {
-    position: absolute;
-    border-width: 1px;
-    border-color: rgba(141, 142, 136, 0.16);
-}
-
 .hub-mini-tile {
     position: absolute;
-    background-color: rgba(42, 56, 70, 0.94);
+    background-color: var(--zse-info-btn-bg);
     border-width: 2px 1px 1px;
-    border-top-color: #8D8E88;
-    border-right-color: rgba(141, 142, 136, 0.45);
-    border-bottom-color: rgba(141, 142, 136, 0.45);
-    border-left-color: rgba(141, 142, 136, 0.45);
+    border-top-color: var(--zse-plaster);
+    border-right-color: var(--zse-border-strong);
+    border-bottom-color: var(--zse-border-strong);
+    border-left-color: var(--zse-border-strong);
     border-radius: 2px;
     overflow: hidden;
 }
 
-.hub-mini-tile-med {
-    border-top-color: #C7382B;
-}
+.hub-mini-tile-med { border-top-color: var(--zse-red); }
 
-.hub-mini-tile-antidote {
-    border-top-color: #D9A426;
-}
+.hub-mini-tile-antidote { border-top-color: var(--zse-amber); }
 
-.hub-mini-tile-consumable {
-    border-top-color: #6EA16B;
-}
+.hub-mini-tile-consumable { border-top-color: var(--zse-moss-bright); }
 
-.hub-mini-tile-ammo {
-    border-top-color: #5A9EC2;
-}
+.hub-mini-tile-ammo { border-top-color: var(--zse-info); }
 
 .hub-mini-tile-icon {
     position: absolute;
@@ -2844,55 +2504,494 @@ Milestone 3.3 — Compact Tetris Grid Previews in Hub AUSRÜSTUNG Tab ==========
     padding-right: 2px;
     padding-top: 0;
     padding-bottom: 0;
-    color: #F4C75C;
+    color: var(--zse-amber-highlight);
     font-size: 8px;
     -unity-font-style: bold;
     -unity-text-align: lower-right;
-    background-color: rgba(11, 15, 19, 0.72);
+    background-color: var(--zse-overlay-75);
     border-radius: 2px;
 }
 
-.hub-grid-micro-hint {
-    color: #B5B8B2;
-    font-size: 9px;
+.loadout-feedback-banner {
+    margin-bottom: 4px;
+    padding: 4px 10px;
+    flex-shrink: 0;
+}
+
+.loadout-right-scroll {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+    margin-bottom: 5px;
+}
+
+.loadout-weapon-drop-slot {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 4px 9px;
+    margin-bottom: 4px;
+    border-width: 1px 1px 1px 3px;
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color, border-left-color;
+    transition-duration: 120ms;
+}
+
+.loadout-weapon-drop-slot .control-label-stack {
+    margin-right: 6px;
+    padding: 0;
+}
+
+.loadout-weapon-drop-slot .control-title {
+    font-size: 12px;
+    margin: 0;
+    padding: 0;
+}
+
+.loadout-weapon-drop-slot .control-sub {
+    font-size: 10px;
+    margin-top: 0;
+    padding: 0;
+}
+
+.loadout-weapon-drop-slot-equipped {
+    background-color: var(--zse-card-bg);
+    border-top-color: var(--zse-hairline-strong);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-amber);
+}
+
+.loadout-weapon-drop-slot-empty {
+    background-color: var(--zse-bg-backdrop-soft);
+    border-top-color: var(--zse-border-subtle);
+    border-right-color: var(--zse-border-subtle);
+    border-bottom-color: var(--zse-border-subtle);
+    border-left-color: var(--zse-border-default);
+}
+
+.loadout-slot-icon {
+    width: 34px;
+    height: 34px;
+    margin-right: 8px;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.loadout-weapon-drop-slot-empty .loadout-slot-icon {
+    background-color: var(--zse-overlay-75);
+    border-color: var(--zse-border-subtle);
+}
+
+.loadout-slot-empty-glyph {
+    color: var(--zse-text-muted);
+    font-size: 18px;
+    -unity-font-style: bold;
     -unity-text-align: middle-center;
-    white-space: normal;
 }
 
-.hardcore-callout-compact {
-    padding-top: 6px;
-    padding-bottom: 6px;
-    margin-top: 2px;
+.loadout-slot-caption {
+    color: var(--zse-text-muted);
+    font-size: 8px;
+    -unity-font-style: bold;
+    letter-spacing: 0.9px;
+    margin: 0;
+    padding: 0;
 }
 
-/* ============================================================================
-MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) ============================================================================ */  .econ-feedback-banner {
-    background-color: rgba(14, 20, 26, 0.80);
+.loadout-slot-title-empty {
+    color: var(--zse-text-muted);
+    -unity-font-style: italic;
+}
+
+.loadout-slot-actions {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.loadout-slot-status-pill {
+    font-size: 9px;
+    padding: 3px 7px;
+    margin-right: 0;
+    flex-shrink: 0;
+}
+
+.loadout-slot-unequip-btn {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    padding: 0;
+    margin-left: 6px;
+    font-size: 14px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    flex-shrink: 0;
+    color: var(--zse-text-secondary);
+}
+
+.loadout-slot-unequip-btn:hover {
+    color: var(--zse-red-soft);
+    border-color: var(--zse-red-border);
+    background-color: var(--zse-red-wash);
+}
+
+.loadout-drop-slot-valid {
+    border-top-color: var(--zse-moss-border);
+    border-right-color: var(--zse-moss-border);
+    border-bottom-color: var(--zse-moss-border);
+    border-left-color: var(--zse-moss-bright);
+    background-color: var(--zse-moss-24);
+}
+
+.loadout-drop-slot-hover {
+    border-top-color: var(--zse-amber);
+    border-right-color: var(--zse-amber);
+    border-bottom-color: var(--zse-amber);
+    border-left-color: var(--zse-amber);
+    background-color: var(--zse-amber-wash);
+}
+
+.loadout-drop-slot-invalid {
+    border-top-color: var(--zse-red);
+    border-right-color: var(--zse-red);
+    border-bottom-color: var(--zse-red);
+    border-left-color: var(--zse-red);
+    background-color: var(--zse-red-wash);
+}
+
+.loadout-drop-slot-dim { opacity: 0.62; }
+
+.loadout-modding-panel {
+    background-color: var(--zse-overlay-88);
     border-width: 1px 1px 1px 3px;
     border-top-color: var(--zse-hairline);
     border-right-color: var(--zse-hairline);
     border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-moss-bright);
+    border-left-color: var(--zse-amber);
     border-radius: var(--zse-radius-sm);
-    padding: 7px 12px;
-    margin-bottom: 10px;
+    padding: 4px 8px;
+    margin-bottom: 4px;
+}
+
+.loadout-mod-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
     flex-shrink: 0;
 }
 
-.econ-feedback-warn {
-    border-left-color: var(--zse-amber);
-    background-color: rgba(58, 42, 16, 0.45);
+.loadout-weapon-stats-row {
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: space-between;
+    margin-bottom: 5px;
 }
 
-.econ-feedback-text {
-    color: var(--zse-text-primary);
-    font-size: 12px;
+.loadout-mod-slots-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+
+.mod-slot-card {
+    width: 49%;
+    background-color: var(--zse-surface-1);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: 3px;
+    padding: 3px 6px;
+    margin-bottom: 3px;
+}
+
+.mod-slot-card-mounted {
+    border-color: var(--zse-moss-bright);
+    background-color: var(--zse-moss-24);
+}
+
+.mod-slot-card-incompat {
+    border-color: var(--zse-red-55);
+    background-color: var(--zse-red-wash-strong);
+}
+
+.mod-slot-card-top {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 3px;
+}
+
+.mod-slot-icon {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    margin-right: 6px;
+    background-color: var(--zse-bg-backdrop-strong);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: 3px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.mod-slot-text-col {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.mod-slot-title {
+    color: var(--zse-text-secondary);
+    font-size: 9px;
     -unity-font-style: bold;
-    letter-spacing: 0.4px;
+    letter-spacing: 0.7px;
+}
+
+.mod-slot-state {
+    color: var(--zse-text-primary);
+    font-size: 10px;
+    -unity-font-style: bold;
+}
+
+.mod-slot-action-btn {
+    height: 20px;
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+    padding-left: 6px;
+    padding-right: 6px;
+}
+
+.mod-slot-btn-incompat {
+    border-color: var(--zse-red-75);
+    color: var(--zse-red-pale);
+}
+
+.loadout-col-center .paperdoll-slot .slot-value {
+    white-space: normal;
+    font-size: 11px;
+}
+
+.loadout-map-btn-full {
+    flex-grow: 1;
+    width: auto;
+    margin-right: 0;
+}
+
+.hub-loadout-pack-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+    margin-bottom: 6px;
+    flex-shrink: 0;
+}
+
+.hub-drop-grid {
+    border-width: 1px;
+    border-color: var(--zse-line-36);
+}
+
+.hub-drop-grid-hover {
+    border-color: var(--zse-amber);
+    background-color: var(--zse-amber-08);
+}
+
+.hub-mini-tile-selected {
+    border-color: var(--zse-amber-highlight);
+    border-width: 2px;
+}
+
+.hub-drag-ghost {
+    position: absolute;
+    background-color: var(--zse-surface-1);
+    border-width: 1px;
+    border-color: var(--zse-amber);
+    border-radius: 2px;
+    justify-content: center;
+    align-items: center;
+    padding: 2px;
+}
+
+.hub-loadout-tile-bar {
+    flex-direction: column;
+    background-color: var(--zse-surface-1);
+    border-width: 1px;
+    border-color: var(--zse-amber-border);
+    border-radius: 3px;
+    padding: 6px 8px;
+    margin-top: 6px;
+}
+
+.hub-tile-bar-label {
+    color: var(--zse-amber-highlight);
+    font-size: 10px;
+    -unity-font-style: bold;
+    margin-bottom: 4px;
+}
+
+.hub-tile-bar-actions {
+    flex-direction: row;
+    align-items: center;
+}
+
+.hub-tile-action-btn {
+    flex-grow: 1;
+    height: 24px;
+    font-size: 9px;
+    margin-right: 4px;
+    padding-left: 4px;
+    padding-right: 4px;
+}
+
+.hub-tile-action-btn-last { margin-right: 0; }
+
+.hub-tile-action-btn-narrow {
+    flex-grow: 0;
+    min-width: 34px;
+}
+
+.hub-pack-hint {
+    color: var(--zse-text-secondary);
+    font-size: 9px;
+    white-space: normal;
+    margin-top: 2px;
+    margin-bottom: 3px;
+}
+
+.stash-pack-actions {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    margin-left: 6px;
+}
+
+.stash-pack-actions-stacked {
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.stash-pack-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    margin-bottom: 2px;
+}
+
+.stash-pack-row-tag {
+    width: 24px;
+    font-size: 8px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-right;
+    color: var(--zse-amber-70);
+}
+
+.stash-pack-row-tag-sec { color: var(--zse-moss-pale); }
+
+.stash-pack-btn {
+    height: 22px;
+    min-width: 28px;
+    padding-left: 5px;
+    padding-right: 5px;
+    margin-left: 3px;
+    font-size: 9px;
+    -unity-font-style: bold;
+    background-color: var(--zse-surface-elevated);
+    border-width: 1px;
+    border-color: var(--zse-amber-45);
+    border-radius: 2px;
+    color: var(--zse-amber-highlight);
+}
+
+.stash-pack-btn:hover {
+    background-color: var(--zse-amber-28);
+    border-color: var(--zse-amber);
+}
+
+.stash-pack-btn-sec {
+    border-color: var(--zse-moss-65);
+    color: var(--zse-moss-pale);
+}
+
+.stash-pack-btn-sec:hover {
+    background-color: var(--zse-moss-24);
+    border-color: var(--zse-moss-bright);
+}
+
+
+/* ============================================================================
+   05. TAB 3 · BUNKER (STATION MODULES & VEHICLE ASSEMBLY)
+   ============================================================================ */
+
+.bunker-ui-root {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}
+
+.module-card {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 12px;
+    background-color: var(--zse-card-bg);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-plaster);
+    border-radius: var(--zse-radius-sm);
+    padding: 14px 16px;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.module-card-last { margin-right: 0; }
+
+.module-card-active { border-left-color: var(--zse-moss-bright); }
+
+.module-card-highlight {
+    border-left-color: var(--zse-amber);
+    border-top-color: var(--zse-amber-border);
+    background-color: var(--zse-amber-wash);
+}
+
+.module-card-top {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.module-title {
+    color: var(--zse-text-primary);
+    font-size: 15px;
+    -unity-font-style: bold;
+    letter-spacing: 0.9px;
+}
+
+.module-desc {
+    color: var(--zse-text-secondary);
+    font-size: 13px;
+    white-space: normal;
+    flex-grow: 1;
+    margin-bottom: 10px;
+}
+
+.module-meta {
+    color: var(--zse-moss-bright);
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
     white-space: normal;
 }
 
-/* --- TAB 3: BUNKER INTERACTIVE STATIONS & VEHICLE ASSEMBLY --- */
+.module-meta-amber { color: var(--zse-amber); }
+
+.module-meta-danger { color: var(--zse-red-soft); }
 
 .bunker-core-row {
     flex-grow: 1;
@@ -2911,6 +3010,7 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
     border-top-width: 1px;
     border-top-color: var(--zse-hairline);
     margin-top: 6px;
+    flex-shrink: 0;
 }
 
 .station-req-text {
@@ -2925,14 +3025,14 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
 }
 
 .station-upgrade-btn-ready {
-    background-color: rgba(55, 70, 54, 0.85);
+    background-color: var(--zse-moss);
     border-color: var(--zse-moss-bright);
-    color: #E2F5E0;
+    color: var(--zse-moss-pale);
 }
 
 .station-upgrade-btn-ready:hover {
-    background-color: rgba(74, 102, 72, 0.96);
-    color: #FFFFFF;
+    background-color: var(--zse-moss-65);
+    color: var(--zse-white);
 }
 
 .bunker-bottom-split {
@@ -2944,7 +3044,7 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
 .vehicle-assembly-panel {
     width: 60%;
     margin-right: 12px;
-    background-color: rgba(34, 38, 42, 0.90);
+    background-color: var(--zse-surface-card);
     border-width: 2px 1px 1px 3px;
     border-top-color: var(--zse-amber-border);
     border-right-color: var(--zse-hairline);
@@ -2959,7 +3059,7 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
 .vehicle-assembly-unlocked {
     border-top-color: var(--zse-moss-border);
     border-left-color: var(--zse-moss-bright);
-    background-color: rgba(29, 44, 34, 0.78);
+    background-color: var(--zse-moss-24);
 }
 
 .vehicle-body-row {
@@ -2973,7 +3073,7 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
     height: 72px;
     flex-shrink: 0;
     margin-right: 14px;
-    background-color: rgba(14, 20, 26, 0.90);
+    background-color: var(--zse-overlay-88);
     border-width: 1px;
     border-top-color: var(--zse-amber-border);
     border-right-color: var(--zse-hairline-strong);
@@ -3010,19 +3110,19 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
 }
 
 .req-chip-ok {
-    background-color: rgba(55, 70, 54, 0.65);
-    border-top-color: rgba(110, 161, 107, 0.55);
-    border-right-color: rgba(110, 161, 107, 0.55);
-    border-bottom-color: rgba(110, 161, 107, 0.55);
+    background-color: var(--zse-moss-65);
+    border-top-color: var(--zse-moss-65);
+    border-right-color: var(--zse-moss-65);
+    border-bottom-color: var(--zse-moss-65);
     border-left-color: var(--zse-moss-bright);
-    color: #D7EED5;
+    color: var(--zse-moss-pale);
 }
 
 .req-chip-miss {
-    background-color: rgba(199, 56, 43, 0.18);
-    border-top-color: rgba(199, 56, 43, 0.45);
-    border-right-color: rgba(199, 56, 43, 0.45);
-    border-bottom-color: rgba(199, 56, 43, 0.45);
+    background-color: var(--zse-red-wash);
+    border-top-color: var(--zse-red-55);
+    border-right-color: var(--zse-red-55);
+    border-bottom-color: var(--zse-red-55);
     border-left-color: var(--zse-red);
     color: var(--zse-red-soft);
 }
@@ -3038,17 +3138,13 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
 .bunker-future-col {
     flex-grow: 1;
     flex-basis: 0;
-    background-color: rgba(14, 20, 26, 0.68);
+    background-color: var(--zse-surface-card-alt);
     border-width: 1px;
     border-color: var(--zse-hairline);
     border-radius: var(--zse-radius-sm);
     padding: 10px 12px;
     flex-direction: column;
     justify-content: space-between;
-}
-
-.future-heading {
-    margin-bottom: 6px;
 }
 
 .future-station-row {
@@ -3058,7 +3154,7 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
     padding-top: 6px;
     padding-bottom: 6px;
     border-bottom-width: 1px;
-    border-bottom-color: rgba(141, 142, 136, 0.16);
+    border-bottom-color: var(--zse-line-16);
 }
 
 .future-station-row-last {
@@ -3085,7 +3181,418 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
     margin-top: 1px;
 }
 
-/* --- TAB 5: INTERACTIVE TRADERS --- */
+.bunker-bottom-dock {
+    flex-direction: column;
+    flex-shrink: 0;
+    padding: 8px 12px;
+    background-color: var(--zse-surface-glass);
+}
+
+.bunker-bottom-dock .bunker-core-row {
+    margin-bottom: 6px;
+    flex-grow: 0;
+}
+
+.bunker-bottom-dock .module-card {
+    padding: 7px 10px;
+    min-height: 118px;
+}
+
+.bunker-bottom-dock .module-desc-compact {
+    font-size: 10px;
+    margin-bottom: 3px;
+}
+
+.bunker-bottom-dock .station-req-text {
+    font-size: 9.5px;
+    margin-bottom: 4px;
+}
+
+.bunker-bottom-dock .station-upgrade-btn {
+    height: 28px;
+    font-size: 10px;
+}
+
+.bunker-bottom-dock .bunker-bottom-split {
+    margin-top: 0;
+    flex-grow: 0;
+}
+
+.bunker-bottom-dock .vehicle-assembly-panel { padding: 6px 10px; }
+
+.bunker-bottom-dock .bunker-future-col { padding: 5px 8px; }
+
+.bunker-bottom-dock .future-station-row {
+    padding: 2px 6px;
+    margin-bottom: 2px;
+}
+
+.bunker-bottom-dock .future-station-sub { display: none; }
+
+
+/* ============================================================================
+   06. TAB 4 · CREW (SPECIALISTS, PORTRAITS & SUPPLY LEDGER)
+   ============================================================================ */
+
+.crew-grid-row {
+    flex-direction: row;
+    flex-grow: 1;
+    margin-bottom: 12px;
+}
+
+.crew-grid-row-last { margin-bottom: 0; }
+
+.crew-card-last { margin-right: 0; }
+
+.crew-cost {
+    color: var(--zse-amber);
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+}
+
+.crew-supply-strip {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    background-color: var(--zse-bg-backdrop);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-amber);
+    border-radius: var(--zse-radius-sm);
+    padding: 7px 12px;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.crew-supply-strip-warn {
+    border-left-color: var(--zse-red);
+    background-color: var(--zse-red-wash-strong);
+}
+
+.crew-stock-group {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.crew-stock-heading { margin-right: 10px; }
+
+.crew-stock-chip {
+    flex-direction: row;
+    align-items: center;
+    background-color: var(--zse-surface-card);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-sm);
+    padding: 3px 10px 3px 7px;
+    margin-right: 8px;
+}
+
+.crew-stock-icon {
+    width: 22px;
+    height: 22px;
+    margin-right: 6px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.crew-stock-val {
+    color: var(--zse-text-primary);
+    font-size: 12px;
+    -unity-font-style: bold;
+}
+
+.crew-resupply-btn {
+    height: 32px;
+    min-width: 170px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding-left: 12px;
+    padding-right: 12px;
+    flex-shrink: 0;
+}
+
+.crew-live-row {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-bottom: 10px;
+}
+
+.crew-card-live {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 10px;
+    background-color: var(--zse-card-bg);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-hairline);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-plaster);
+    border-radius: var(--zse-radius-sm);
+    padding: 11px 14px;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.crew-card-supplied {
+    border-left-color: var(--zse-moss-bright);
+    border-top-color: var(--zse-border-moss-soft);
+    background-color: var(--zse-moss-24);
+}
+
+.crew-card-undersupplied {
+    border-left-color: var(--zse-red);
+    border-top-color: var(--zse-red-55);
+    background-color: var(--zse-red-wash-strong);
+}
+
+.crew-card-summary {
+    border-left-color: var(--zse-amber);
+    background-color: var(--zse-surface-glass);
+}
+
+.crew-role-eyebrow {
+    color: var(--zse-amber);
+    font-size: 10px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+}
+
+.crew-role-name {
+    color: var(--zse-text-primary);
+    font-size: 15px;
+    -unity-font-style: bold;
+    margin-top: 1px;
+}
+
+.crew-role-desc {
+    color: var(--zse-text-secondary);
+    font-size: 11px;
+    white-space: normal;
+    margin-top: 6px;
+    margin-bottom: 6px;
+}
+
+.crew-role-bonus {
+    color: var(--zse-moss-bright);
+    font-size: 11px;
+    -unity-font-style: bold;
+    white-space: normal;
+    margin-bottom: 8px;
+}
+
+.crew-role-bonus-paused { color: var(--zse-red-soft); }
+
+.crew-card-actions {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 8px;
+    border-top-width: 1px;
+    border-top-color: var(--zse-hairline);
+}
+
+.crew-action-btn {
+    height: 30px;
+    min-width: 138px;
+    font-size: 10px;
+    letter-spacing: 0.9px;
+    padding-left: 10px;
+    padding-right: 10px;
+}
+
+.crew-summary-list {
+    flex-direction: column;
+    flex-grow: 1;
+    margin-top: 4px;
+}
+
+.crew-summary-line {
+    color: var(--zse-moss-pale);
+    font-size: 11px;
+    -unity-font-style: bold;
+    margin-bottom: 4px;
+    white-space: normal;
+}
+
+.crew-summary-line-warn { color: var(--zse-red-soft); }
+
+.stage-open-spacer-crew {
+    flex-grow: 1;
+    min-height: 140px;
+}
+
+.crew-bottom-dock {
+    flex-direction: column;
+    flex-shrink: 0;
+    padding: 8px 12px;
+    background-color: var(--zse-surface-glass);
+}
+
+.crew-supply-strip-compact {
+    padding: 5px 10px;
+    margin-bottom: 5px;
+    flex-shrink: 0;
+}
+
+.crew-live-row-compact {
+    margin-bottom: 6px;
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-basis: 136px;
+    min-height: 136px;
+    height: 136px;
+}
+
+.crew-bottom-dock .crew-card-live {
+    padding: 6px 9px;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+}
+
+.crew-bottom-dock .crew-role-name { font-size: 13px; }
+
+.crew-bottom-dock .crew-role-desc { display: none; }
+
+.crew-bottom-dock .crew-role-bonus {
+    font-size: 10px;
+    margin-top: 3px;
+    white-space: normal;
+}
+
+.crew-bottom-dock .crew-action-btn {
+    height: 25px;
+    font-size: 10px;
+}
+
+.crew-bottom-dock .crew-summary-list {
+    margin-top: 2px;
+    overflow: hidden;
+}
+
+.crew-bottom-dock .crew-summary-line {
+    font-size: 9.5px;
+    margin-bottom: 2px;
+}
+
+.crew-portrait-frame {
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+    margin-right: 10px;
+    overflow: hidden;
+    background-color: var(--zse-surface-0);
+    border-width: 1px;
+    border-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-xs);
+    justify-content: center;
+    align-items: center;
+}
+
+.crew-portrait-img {
+    width: 100%;
+    height: 100%;
+    background-size: cover;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.crew-balance-card {
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    background-color: var(--zse-surface-1);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-border-subtle);
+    border-right-color: var(--zse-border-subtle);
+    border-bottom-color: var(--zse-border-subtle);
+    border-left-color: var(--zse-amber);
+    border-radius: var(--zse-radius-xs);
+    padding: 6px 9px;
+}
+
+
+/* ============================================================================
+   07. TAB 5 · HÄNDLER (TRADERS, OFFERS, SELL & FILTERS)
+   ============================================================================ */
+
+.traders-row {
+    flex-direction: row;
+    margin-bottom: 16px;
+}
+
+.trader-card {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 14px;
+    background-color: var(--zse-card-bg);
+    border-width: 2px 1px 1px;
+    border-top-color: var(--zse-amber-border);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-hairline);
+    border-radius: var(--zse-radius-sm);
+    padding: 14px;
+}
+
+.trader-card-last { margin-right: 0; }
+
+.trader-top {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+.trader-portrait {
+    width: 116px;
+    height: 116px;
+    flex-shrink: 0;
+    margin-right: 14px;
+    background-color: var(--zse-shadow-deep);
+    border-width: 1px;
+    border-top-color: var(--zse-amber-border);
+    border-right-color: var(--zse-hairline-strong);
+    border-bottom-color: var(--zse-hairline-strong);
+    border-left-color: var(--zse-hairline-strong);
+    border-radius: var(--zse-radius-sm);
+    background-size: cover;
+    background-repeat: no-repeat;
+    background-position: center;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+}
+
+.trader-identity {
+    flex-direction: column;
+    flex-shrink: 1;
+}
+
+.trader-faction {
+    color: var(--zse-amber);
+    font-size: 10px;
+    -unity-font-style: bold;
+    letter-spacing: 1.2px;
+}
+
+.trader-name {
+    color: var(--zse-text-primary);
+    font-size: 19px;
+    -unity-font-style: bold;
+    margin-top: 2px;
+}
+
+.trader-spec {
+    color: var(--zse-text-secondary);
+    font-size: 12px;
+    margin-top: 5px;
+    white-space: normal;
+}
 
 .traders-row-compact {
     margin-bottom: 10px;
@@ -3106,7 +3613,7 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
 }
 
 .trader-card-selected {
-    background-color: rgba(46, 54, 62, 0.96);
+    background-color: var(--zse-surface-active);
     border-top-width: 2px;
     border-top-color: var(--zse-amber);
     border-right-color: var(--zse-amber-border);
@@ -3114,9 +3621,7 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
     border-left-color: var(--zse-amber-border);
 }
 
-.trader-top-compact {
-    margin-bottom: 8px;
-}
+.trader-top-compact { margin-bottom: 8px; }
 
 .trader-portrait-compact {
     width: 74px;
@@ -3124,9 +3629,7 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
     margin-right: 12px;
 }
 
-.trader-name-compact {
-    font-size: 16px;
-}
+.trader-name-compact { font-size: 16px; }
 
 .trade-workspace-row {
     flex-direction: row;
@@ -3138,7 +3641,7 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
 .trade-col-buy {
     width: 54%;
     margin-right: 12px;
-    background-color: rgba(14, 20, 26, 0.68);
+    background-color: var(--zse-surface-card-alt);
     border-width: 1px;
     border-color: var(--zse-hairline);
     border-radius: var(--zse-radius-sm);
@@ -3150,7 +3653,7 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
 .trade-col-sell {
     flex-grow: 1;
     flex-basis: 0;
-    background-color: rgba(14, 20, 26, 0.68);
+    background-color: var(--zse-surface-card-alt);
     border-width: 1px;
     border-color: var(--zse-hairline);
     border-radius: var(--zse-radius-sm);
@@ -3198,19 +3701,17 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
 .trade-item-row-locked {
     opacity: 0.62;
     border-left-color: var(--zse-plaster);
-    background-color: rgba(24, 30, 36, 0.72);
+    background-color: var(--zse-glass-light);
 }
 
-.trade-item-row-preferred {
-    border-left-color: var(--zse-moss-bright);
-}
+.trade-item-row-preferred { border-left-color: var(--zse-moss-bright); }
 
 .trade-item-icon {
     width: 40px;
     height: 40px;
     flex-shrink: 0;
     margin-right: 10px;
-    background-color: rgba(14, 20, 26, 0.90);
+    background-color: var(--zse-overlay-88);
     border-width: 1px;
     border-color: var(--zse-hairline);
     background-size: contain;
@@ -3276,18 +3777,98 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
     padding-right: 8px;
 }
 
-/* --- TAB 6: INTERACTIVE CRAFTING --- */
-
-.split-col-60 {
-    width: 60%;
-    margin-right: 14px;
-    flex-direction: column;
+.view-stage-right {
+    flex-direction: row;
+    align-items: stretch;
+    padding: 10px 16px;
 }
 
-.split-col-40 {
+.traders-stage-open {
+    width: 40%;
+    flex-shrink: 0;
+    padding-right: 12px;
+    justify-content: flex-end;
+    align-items: flex-start;
+}
+
+.traders-right-drawer {
     flex-grow: 1;
-    flex-basis: 0;
+    width: 60%;
     flex-direction: column;
+    padding: 10px 14px;
+    background-color: var(--zse-surface-glass);
+    min-height: 0;
+}
+
+.traders-right-drawer .trader-card-btn { padding: 7px 8px; }
+
+.traders-right-drawer .trader-portrait-compact {
+    width: 42px;
+    height: 42px;
+}
+
+.traders-right-drawer .trader-name-compact { font-size: 13px; }
+
+.traders-right-drawer .trader-spec { font-size: 9.5px; }
+
+.trader-portrait-fallback-hidden { display: none; }
+
+
+/* ============================================================================
+   08. TAB 6 · CRAFTING & WEAPON WORKBENCH
+   ============================================================================ */
+
+.recipe-list {
+    flex-direction: column;
+    flex-grow: 1;
+}
+
+.recipe-icon {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    margin-right: 14px;
+    background-color: var(--zse-overlay-88);
+    border-width: 1px;
+    border-color: var(--zse-hairline);
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.recipe-copy {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-right: 10px;
+}
+
+.recipe-title {
+    color: var(--zse-text-primary);
+    font-size: 14px;
+    -unity-font-style: bold;
+}
+
+.recipe-sub {
+    color: var(--zse-text-secondary);
+    font-size: 12px;
+    margin-top: 3px;
+    white-space: normal;
+}
+
+.modding-weapon-preview {
+    width: 160px;
+    height: 160px;
+    flex-shrink: 0;
+    margin-right: 18px;
+    background-color: var(--zse-surface-1);
+    border-width: 1px;
+    border-top-color: var(--zse-amber-border);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-hairline);
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
 }
 
 .craft-card-live {
@@ -3306,22 +3887,16 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
 
 .craft-card-medbay {
     border-left-color: var(--zse-moss-bright);
-    border-top-color: rgba(78, 138, 88, 0.42);
-    border-right-color: rgba(78, 138, 88, 0.34);
-    border-bottom-color: rgba(78, 138, 88, 0.34);
+    border-top-color: var(--zse-moss-40);
+    border-right-color: var(--zse-border-moss-soft);
+    border-bottom-color: var(--zse-border-moss-soft);
 }
 
 .craft-card-workbench {
     border-left-color: var(--zse-amber);
-    border-top-color: rgba(217, 164, 38, 0.42);
-    border-right-color: rgba(217, 164, 38, 0.34);
-    border-bottom-color: rgba(217, 164, 38, 0.34);
-}
-
-.pill-workbench {
-    background-color: rgba(217, 164, 38, 0.22);
-    border-color: rgba(217, 164, 38, 0.72);
-    color: #F4C75C;
+    border-top-color: var(--zse-border-amber-soft);
+    border-right-color: var(--zse-amber-selection);
+    border-bottom-color: var(--zse-amber-selection);
 }
 
 .crafting-filter-bar {
@@ -3330,15 +3905,15 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
 }
 
 .crafting-pill-workbench.filter-pill-active {
-    background-color: rgba(217, 164, 38, 0.28);
+    background-color: var(--zse-amber-28);
     border-color: var(--zse-amber);
-    color: #F4C75C;
+    color: var(--zse-amber-highlight);
 }
 
 .crafting-pill-medbay.filter-pill-active {
-    background-color: rgba(78, 138, 88, 0.28);
+    background-color: var(--zse-moss-wash-strong);
     border-color: var(--zse-moss-bright);
-    color: #A7DFB0;
+    color: var(--zse-moss-pale);
 }
 
 .craft-card-locked {
@@ -3381,7 +3956,7 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
     margin-bottom: 8px;
     flex-direction: row;
     align-items: center;
-    background-color: rgba(14, 20, 26, 0.78);
+    background-color: var(--zse-overlay-75);
     border-width: 1px 1px 1px 2px;
     border-top-color: var(--zse-hairline);
     border-right-color: var(--zse-hairline);
@@ -3412,207 +3987,171 @@ MILESTONE 3.4: HUB ECONOMY I (TRADERS, BUNKER UPGRADES, VEHICLE, CRAFTING) =====
     -unity-font-style: bold;
 }
 
-.modding-sub-header {
-    margin-top: 2px;
+.view-stage-crafting { padding: 10px 16px; }
+
+.crafting-left-panel {
+    width: 43%;
+    margin-right: 14px;
+    flex-direction: column;
+    padding: 10px 14px;
+    background-color: var(--zse-surface-glass);
+    min-height: 0;
 }
 
-/* --- DEPLOY MAP VEHICLE UNLOCKED STATE --- */
-
-.map-strip-ready {
-    color: var(--zse-moss-bright);
-}
-
-.sector-pin-vehicle-unlocked .sector-pin-node {
-    background-color: var(--zse-moss-bright);
-}
-
-.sector-pin-vehicle-unlocked .sector-pin-card {
-    border-left-color: var(--zse-moss-bright);
-}
-
-.pin-badge-kfz-ready {
-    background-color: rgba(55, 70, 54, 0.85);
-    color: #D7EED5;
-}
-
-/* ============================================================================
-MILESTONE 3.5: HUB ECONOMY II (INTERACTIVE NPC CREW & CHARACTER SKILLTREE) ============================================================================ */  .crew-supply-strip {
-    flex-direction: row;
+.crafting-right-stage {
+    flex-grow: 1;
+    width: 55%;
+    flex-direction: column;
     justify-content: space-between;
-    align-items: center;
-    background-color: rgba(14, 20, 26, 0.82);
-    border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-amber);
-    border-radius: var(--zse-radius-sm);
-    padding: 7px 12px;
-    margin-bottom: 8px;
+}
+
+.crafting-stage-open {
+    flex-grow: 1;
+    justify-content: flex-start;
+    align-items: flex-end;
+}
+
+.crafting-materials-dock {
     flex-shrink: 0;
+    padding: 9px 12px;
+    background-color: var(--zse-surface-glass);
 }
 
-.crew-supply-strip-warn {
-    border-left-color: var(--zse-red);
-    background-color: rgba(74, 24, 20, 0.45);
-}
-
-.crew-stock-group {
-    flex-direction: row;
-    align-items: center;
-    flex-wrap: wrap;
-}
-
-.crew-stock-heading {
-    margin-right: 10px;
-}
-
-.crew-stock-chip {
-    flex-direction: row;
-    align-items: center;
-    background-color: rgba(24, 32, 40, 0.90);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
-    border-radius: var(--zse-radius-sm);
-    padding: 3px 10px 3px 7px;
-    margin-right: 8px;
-}
-
-.crew-stock-icon {
-    width: 22px;
+.modding-weapon-mini-icon {
+    width: 30px;
     height: 22px;
-    margin-right: 6px;
+    margin-right: 8px;
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;
 }
 
-.crew-stock-val {
+.craft-materials-grid-3col .craft-mat-tile {
+    width: 32%;
+    margin-bottom: 5px;
+    padding: 5px 8px;
+}
+
+
+/* ============================================================================
+   09. TAB 7 · CHARAKTER & SKILLTREE (3-COLUMN LAYOUT)
+   ============================================================================ */
+
+.char-level-box {
+    background-color: var(--zse-overlay-75);
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    border-left-width: 3px;
+    border-left-color: var(--zse-moss-bright);
+}
+
+.char-level-title {
     color: var(--zse-text-primary);
     font-size: 12px;
     -unity-font-style: bold;
+    letter-spacing: 0.8px;
 }
 
-.crew-resupply-btn {
-    height: 32px;
-    min-width: 170px;
-    font-size: 11px;
-    letter-spacing: 1px;
-    padding-left: 12px;
-    padding-right: 12px;
-    flex-shrink: 0;
-}
-
-.crew-live-row {
-    flex-grow: 1;
-    flex-basis: 0;
-    margin-bottom: 10px;
-}
-
-.crew-card-live {
-    flex-grow: 1;
-    flex-basis: 0;
-    margin-right: 10px;
-    background-color: var(--zse-card-bg);
-    border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-plaster);
-    border-radius: var(--zse-radius-sm);
-    padding: 11px 14px;
-    flex-direction: column;
-    justify-content: space-between;
-}
-
-.crew-card-supplied {
-    border-left-color: var(--zse-moss-bright);
-    border-top-color: rgba(110, 161, 107, 0.35);
-    background-color: rgba(29, 41, 34, 0.84);
-}
-
-.crew-card-undersupplied {
-    border-left-color: var(--zse-red);
-    border-top-color: rgba(199, 56, 43, 0.45);
-    background-color: rgba(54, 26, 24, 0.78);
-}
-
-.crew-card-summary {
-    border-left-color: var(--zse-amber);
-    background-color: rgba(16, 22, 29, 0.86);
-}
-
-.crew-role-eyebrow {
-    color: var(--zse-amber);
-    font-size: 10px;
-    -unity-font-style: bold;
-    letter-spacing: 1px;
-}
-
-.crew-role-name {
-    color: var(--zse-text-primary);
-    font-size: 15px;
-    -unity-font-style: bold;
-    margin-top: 1px;
-}
-
-.crew-role-desc {
-    color: var(--zse-text-secondary);
-    font-size: 11px;
-    white-space: normal;
-    margin-top: 6px;
-    margin-bottom: 6px;
-}
-
-.crew-role-bonus {
-    color: var(--zse-moss-bright);
-    font-size: 11px;
-    -unity-font-style: bold;
-    white-space: normal;
+.char-metrics-row {
+    flex-direction: row;
     margin-bottom: 8px;
 }
 
-.crew-role-bonus-paused {
-    color: var(--zse-red-soft);
-}
-
-.crew-card-actions {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    padding-top: 8px;
+.char-metric-box {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 8px;
+    background-color: var(--zse-card-bg);
+    padding: 10px 12px;
     border-top-width: 1px;
     border-top-color: var(--zse-hairline);
 }
 
-.crew-action-btn {
-    height: 30px;
-    min-width: 138px;
-    font-size: 10px;
-    letter-spacing: 0.9px;
-    padding-left: 10px;
-    padding-right: 10px;
-}
+.char-metric-box-last { margin-right: 0; }
 
-.crew-summary-list {
-    flex-direction: column;
-    flex-grow: 1;
-    margin-top: 4px;
-}
-
-.crew-summary-line {
-    color: #D7EED5;
-    font-size: 11px;
+.char-metric-val {
+    color: var(--zse-text-primary);
+    font-size: 22px;
     -unity-font-style: bold;
-    margin-bottom: 4px;
+    margin-top: 2px;
+}
+
+.traits-box {
+    margin-top: 6px;
+    background-color: var(--zse-overlay-75);
+    padding: 10px 12px;
+    flex-grow: 1;
+}
+
+.trait-name {
+    color: var(--zse-text-primary);
+    font-size: 12px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+}
+
+.trait-amber { color: var(--zse-amber); }
+
+.trait-desc {
+    color: var(--zse-text-secondary);
+    font-size: 12px;
+    margin-top: 2px;
     white-space: normal;
 }
 
-.crew-summary-line-warn {
-    color: var(--zse-red-soft);
+.skill-branch {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 12px;
+    flex-direction: column;
 }
 
-/* --- TAB 7: INTERACTIVE CHARACTER SKILLTREE & ACTIVE BONUSES --- */
+.skill-branch-last { margin-right: 0; }
+
+.branch-header {
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    background-color: var(--zse-overlay-88);
+    color: var(--zse-text-primary);
+    font-size: 12px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    border-bottom-width: 2px;
+    flex-shrink: 0;
+}
+
+.branch-moss { border-bottom-color: var(--zse-moss-bright); }
+
+.branch-red { border-bottom-color: var(--zse-red); }
+
+.branch-amber { border-bottom-color: var(--zse-amber); }
+
+.skill-node-last { margin-bottom: 0; }
+
+.skill-node-top {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.skill-title {
+    color: var(--zse-text-primary);
+    font-size: 13px;
+    -unity-font-style: bold;
+}
+
+.skill-rank {
+    color: var(--zse-amber);
+    font-size: 11px;
+    -unity-font-style: bold;
+}
+
+.skill-desc {
+    color: var(--zse-text-secondary);
+    font-size: 12px;
+    white-space: normal;
+}
 
 .char-bonuses-box {
     flex-direction: column;
@@ -3640,7 +4179,7 @@ MILESTONE 3.5: HUB ECONOMY II (INTERACTIVE NPC CREW & CHARACTER SKILLTREE) =====
 }
 
 .char-bonus-row {
-    background-color: rgba(24, 34, 42, 0.85);
+    background-color: var(--zse-surface-card);
     border-left-width: 2px;
     border-left-color: var(--zse-moss-bright);
     padding: 4px 8px;
@@ -3648,7 +4187,7 @@ MILESTONE 3.5: HUB ECONOMY II (INTERACTIVE NPC CREW & CHARACTER SKILLTREE) =====
 }
 
 .char-bonus-text {
-    color: #D7EED5;
+    color: var(--zse-moss-pale);
     font-size: 11px;
     -unity-font-style: bold;
     white-space: normal;
@@ -3693,12 +4232,12 @@ MILESTONE 3.5: HUB ECONOMY II (INTERACTIVE NPC CREW & CHARACTER SKILLTREE) =====
 
 .skill-node-invested {
     border-left-color: var(--zse-amber);
-    background-color: rgba(34, 41, 48, 0.90);
+    background-color: var(--zse-surface-card);
 }
 
 .skill-node-maxed {
     border-left-color: var(--zse-moss-bright);
-    background-color: rgba(29, 43, 35, 0.88);
+    background-color: var(--zse-moss-wash-strong);
 }
 
 .skill-rank-bars {
@@ -3710,21 +4249,15 @@ MILESTONE 3.5: HUB ECONOMY II (INTERACTIVE NPC CREW & CHARACTER SKILLTREE) =====
 .skill-rank-seg {
     flex-grow: 1;
     margin-right: 4px;
-    background-color: rgba(12, 17, 22, 0.90);
+    background-color: var(--zse-bg-backdrop-strong);
     border-radius: 2px;
 }
 
-.skill-rank-seg-last {
-    margin-right: 0;
-}
+.skill-rank-seg-last { margin-right: 0; }
 
-.skill-rank-seg-on {
-    background-color: var(--zse-amber);
-}
+.skill-rank-seg-on { background-color: var(--zse-amber); }
 
-.skill-rank-seg-max {
-    background-color: var(--zse-moss-bright);
-}
+.skill-rank-seg-max { background-color: var(--zse-moss-bright); }
 
 .skill-effect-meta {
     color: var(--zse-moss-bright);
@@ -3743,12 +4276,212 @@ MILESTONE 3.5: HUB ECONOMY II (INTERACTIVE NPC CREW & CHARACTER SKILLTREE) =====
     padding-right: 8px;
 }
 
-/* ============================================================================
-MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ============================================================================ */  .coop-controls-bar {
+.view-stage-character { padding: 10px 16px; }
+
+.char-right-skills {
+    flex-grow: 1;
+    width: 61%;
+    flex-direction: column;
+    padding: 10px 14px;
+    background-color: var(--zse-surface-glass);
+}
+
+.char-three-col {
+    flex-direction: row;
+    flex-grow: 1;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+.char-left-dossier {
+    width: 30%;
+    min-width: 340px;
+    flex-shrink: 0;
+    flex-direction: column;
+    padding: 12px 14px;
+    background-color: var(--zse-overlay-88);
+    min-height: 0;
+}
+
+.char-center-stage-open {
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.char-bonuses-box-tall {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.char-bonuses-scroll-tall {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    max-height: none;
+}
+
+.char-right-skills-narrow {
+    width: 32%;
+    min-width: 360px;
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-direction: column;
+    padding: 12px 14px;
+    background-color: var(--zse-surface-1);
+    min-height: 0;
+}
+
+.char-skills-top-header {
+    flex-direction: column;
+    flex-shrink: 0;
+    margin-bottom: 8px;
+}
+
+.char-skills-points-row {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    background-color: rgba(14, 20, 26, 0.86);
+    margin-top: 6px;
+}
+
+.skill-discipline-tabs {
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.skill-tab-stealth.filter-pill-active {
+    background-color: var(--zse-moss-wash-strong);
+    border-color: var(--zse-moss-bright);
+    color: var(--zse-moss-pale);
+}
+
+.skill-tab-combat.filter-pill-active {
+    background-color: var(--zse-red-wash-strong);
+    border-color: var(--zse-red);
+    color: var(--zse-red-pale);
+}
+
+.skill-tab-tech.filter-pill-active {
+    background-color: var(--zse-amber-28);
+    border-color: var(--zse-amber);
+    color: var(--zse-amber-highlight);
+}
+
+.skill-single-column-host {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    flex-direction: column;
+}
+
+.skill-branch-single {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    margin-right: 0;
+}
+
+
+/* ============================================================================
+   10. TAB 8 · CO-OP LOBBY (COMPACT TOP DOCK, LAMPS & SQUAD)
+   ============================================================================ */
+
+.coop-slots-row {
+    flex-direction: row;
+    flex-grow: 1;
+    margin-bottom: 14px;
+}
+
+.coop-slot {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 12px;
+    background-color: var(--zse-card-bg);
+    border-width: 2px 1px 1px;
+    border-top-color: var(--zse-hairline-strong);
+    border-right-color: var(--zse-hairline);
+    border-bottom-color: var(--zse-hairline);
+    border-left-color: var(--zse-hairline);
+    padding: 14px 16px;
+    flex-direction: column;
+}
+
+.coop-slot-last { margin-right: 0; }
+
+.coop-slot-host {
+    border-top-color: var(--zse-amber);
+    background-color: var(--zse-surface-card);
+}
+
+.coop-slot-empty { background-color: var(--zse-surface-card-alt); }
+
+.coop-slot-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    flex-shrink: 0;
+}
+
+.coop-player-name {
+    color: var(--zse-text-primary);
+    font-size: 20px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+}
+
+.coop-player-meta {
+    color: var(--zse-amber);
+    font-size: 12px;
+    -unity-font-style: bold;
+    margin-top: 4px;
+    margin-bottom: 16px;
+}
+
+.coop-loadout-box {
+    background-color: var(--zse-overlay-75);
+    padding: 8px 10px;
+    margin-bottom: 12px;
+}
+
+.coop-loadout-text {
+    color: var(--zse-text-primary);
+    font-size: 12px;
+    margin-top: 3px;
+    white-space: normal;
+    -unity-text-align: upper-left;
+}
+
+.coop-footnote {
+    color: var(--zse-moss-bright);
+    font-size: 11px;
+    margin-top: auto;
+}
+
+.coop-empty-title {
+    color: var(--zse-text-secondary);
+    font-size: 16px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    margin-top: 24px;
+}
+
+.coop-empty-desc {
+    color: var(--zse-text-muted);
+    font-size: 12px;
+    white-space: normal;
+    margin-top: 8px;
+}
+
+.coop-controls-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    background-color: var(--zse-overlay-88);
     border-width: 1px 1px 1px 3px;
     border-top-color: var(--zse-hairline);
     border-right-color: var(--zse-hairline);
@@ -3766,9 +4499,7 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     flex-wrap: nowrap;
 }
 
-.coop-control-group-right {
-    justify-content: flex-end;
-}
+.coop-control-group-right { justify-content: flex-end; }
 
 .coop-control-divider {
     width: 1px;
@@ -3804,7 +4535,7 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
 }
 
 .coop-ip-input > .unity-text-field__input, .coop-port-input > .unity-text-field__input {
-    background-color: rgba(10, 15, 20, 0.95);
+    background-color: var(--zse-overlay-95);
     color: var(--zse-text-primary);
     border-width: 1px;
     border-color: var(--zse-hairline-strong);
@@ -3831,17 +4562,17 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
 
 .coop-slot-client-ready {
     border-left-color: var(--zse-moss-bright);
-    background-color: rgba(29, 43, 35, 0.84);
+    background-color: var(--zse-moss-24);
 }
 
 .coop-slot-client-waiting {
     border-left-color: var(--zse-amber);
-    background-color: rgba(26, 33, 41, 0.86);
+    background-color: var(--zse-surface-card);
 }
 
 .coop-slot-infected {
     border-left-color: var(--zse-red);
-    background-color: rgba(54, 24, 22, 0.80);
+    background-color: var(--zse-red-wash-strong);
 }
 
 .coop-kick-btn {
@@ -3857,7 +4588,7 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    background-color: rgba(16, 22, 29, 0.90);
+    background-color: var(--zse-surface-1);
     border-width: 1px 1px 1px 3px;
     border-top-color: var(--zse-hairline);
     border-right-color: var(--zse-hairline);
@@ -3874,13 +4605,9 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     align-items: center;
 }
 
-.coop-mission-chip {
-    margin-right: 22px;
-}
+.coop-mission-chip { margin-right: 22px; }
 
-.coop-mission-chip-last {
-    margin-right: 0;
-}
+.coop-mission-chip-last { margin-right: 0; }
 
 .coop-mission-val {
     color: var(--zse-text-primary);
@@ -3913,306 +4640,11 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     padding-right: 16px;
 }
 
-/* ========================================================================= */
-/* M4.3 LOADOUT WEAPON SELECTORS & 4-SLOT FIREARM MODDING PANEL              */
-/* ========================================================================= */
-
-.loadout-feedback-banner {
-    margin-bottom: 4px;
-    padding: 4px 10px;
-    flex-shrink: 0;
-}
-
-.loadout-right-scroll {
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-basis: 0;
-    min-height: 0;
-    margin-bottom: 5px;
-}
-
-.loadout-weapon-drop-slot {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 44px;
-    padding: 4px 9px;
-    margin-bottom: 4px;
-    border-width: 1px 1px 1px 3px;
-    transition-property: background-color, border-top-color, border-right-color, border-bottom-color, border-left-color;
-    transition-duration: 120ms;
-}
-
-.loadout-weapon-drop-slot .control-label-stack {
-    margin-right: 6px;
-    padding: 0;
-}
-
-.loadout-weapon-drop-slot .control-title {
-    font-size: 12px;
-    margin: 0;
-    padding: 0;
-}
-
-.loadout-weapon-drop-slot .control-sub {
-    font-size: 10px;
-    margin-top: 0;
-    padding: 0;
-}
-
-.loadout-weapon-drop-slot-equipped {
-    background-color: var(--zse-card-bg);
-    border-top-color: var(--zse-hairline-strong);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-amber);
-}
-
-.loadout-weapon-drop-slot-empty {
-    background-color: rgba(11, 16, 22, 0.64);
-    border-top-color: rgba(141, 142, 136, 0.30);
-    border-right-color: rgba(141, 142, 136, 0.30);
-    border-bottom-color: rgba(141, 142, 136, 0.30);
-    border-left-color: rgba(141, 142, 136, 0.42);
-}
-
-.loadout-slot-icon {
-    width: 34px;
-    height: 34px;
-    margin-right: 8px;
-    justify-content: center;
-    align-items: center;
-    flex-shrink: 0;
-}
-
-.loadout-weapon-drop-slot-empty .loadout-slot-icon {
-    background-color: rgba(10, 14, 19, 0.72);
-    border-color: rgba(141, 142, 136, 0.28);
-}
-
-.loadout-slot-empty-glyph {
-    color: var(--zse-text-muted);
-    font-size: 18px;
-    -unity-font-style: bold;
-    -unity-text-align: middle-center;
-}
-
-.loadout-slot-caption {
-    color: var(--zse-text-muted);
-    font-size: 8px;
-    -unity-font-style: bold;
-    letter-spacing: 0.9px;
-    margin: 0;
-    padding: 0;
-}
-
-.loadout-slot-title-empty {
-    color: var(--zse-text-muted);
-    -unity-font-style: italic;
-}
-
-.loadout-slot-actions {
-    flex-direction: row;
-    align-items: center;
-    flex-shrink: 0;
-}
-
-.loadout-slot-status-pill {
-    font-size: 9px;
-    padding: 3px 7px;
-    margin-right: 0;
-    flex-shrink: 0;
-}
-
-.loadout-slot-unequip-btn {
-    width: 24px;
-    height: 24px;
-    min-width: 24px;
-    padding: 0;
-    margin-left: 6px;
-    font-size: 14px;
-    -unity-font-style: bold;
-    -unity-text-align: middle-center;
-    flex-shrink: 0;
-    color: var(--zse-text-secondary);
-}
-
-.loadout-slot-unequip-btn:hover {
-    color: var(--zse-red-soft);
-    border-color: var(--zse-red-border);
-    background-color: rgba(199, 56, 43, 0.18);
-}
-
-.loadout-drop-slot-valid {
-    border-top-color: var(--zse-moss-border);
-    border-right-color: var(--zse-moss-border);
-    border-bottom-color: var(--zse-moss-border);
-    border-left-color: var(--zse-moss-bright);
-    background-color: rgba(55, 70, 54, 0.24);
-}
-
-.loadout-drop-slot-hover {
-    border-top-color: var(--zse-amber);
-    border-right-color: var(--zse-amber);
-    border-bottom-color: var(--zse-amber);
-    border-left-color: var(--zse-amber);
-    background-color: rgba(217, 164, 38, 0.16);
-}
-
-.loadout-drop-slot-invalid {
-    border-top-color: var(--zse-red);
-    border-right-color: var(--zse-red);
-    border-bottom-color: var(--zse-red);
-    border-left-color: var(--zse-red);
-    background-color: rgba(199, 56, 43, 0.18);
-}
-
-.loadout-drop-slot-dim {
-    opacity: 0.62;
-}
-
-.loadout-modding-panel {
-    background-color: rgba(14, 19, 25, 0.88);
-    border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-amber);
-    border-radius: var(--zse-radius-sm);
-    padding: 4px 8px;
-    margin-bottom: 4px;
-}
-
-.loadout-mod-header {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 4px;
-}
-
-.loadout-weapon-stats-row {
-    flex-direction: row;
-    align-items: stretch;
-    justify-content: space-between;
-    margin-bottom: 5px;
-}
-
-.mod-stat-chip {
-    flex-grow: 1;
-    flex-basis: 0;
-    background-color: rgba(22, 29, 37, 0.86);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
-    border-radius: 3px;
-    padding: 3px 4px;
-    margin-right: 4px;
-    align-items: center;
-}
-
-.mod-stat-chip-last {
-    margin-right: 0;
-}
-
-.mod-stat-caption {
-    color: var(--zse-text-muted);
-    font-size: 9px;
-    letter-spacing: 0.5px;
-}
-
-.mod-stat-val {
-    color: var(--zse-text-primary);
-    font-size: 11px;
-    -unity-font-style: bold;
-    margin-top: 1px;
-}
-
-.loadout-mod-slots-grid {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: space-between;
-}
-
-.mod-slot-card {
-    width: 49%;
-    background-color: rgba(23, 30, 38, 0.92);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
-    border-radius: 3px;
-    padding: 3px 6px;
-    margin-bottom: 3px;
-}
-
-.mod-slot-card-mounted {
-    border-color: var(--zse-moss-bright);
-    background-color: rgba(26, 42, 33, 0.88);
-}
-
-.mod-slot-card-incompat {
-    border-color: rgba(205, 84, 72, 0.50);
-    background-color: rgba(45, 22, 22, 0.72);
-}
-
-.mod-slot-card-top {
-    flex-direction: row;
-    align-items: center;
-    margin-bottom: 3px;
-}
-
-.mod-slot-icon {
-    width: 22px;
-    height: 22px;
-    flex-shrink: 0;
-    margin-right: 6px;
-    background-color: rgba(12, 17, 22, 0.90);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
-    border-radius: 3px;
-    background-size: contain;
-    background-repeat: no-repeat;
-    background-position: center;
-}
-
-.mod-slot-text-col {
-    flex-grow: 1;
-    flex-shrink: 1;
-}
-
-.mod-slot-title {
-    color: var(--zse-text-secondary);
-    font-size: 9px;
-    -unity-font-style: bold;
-    letter-spacing: 0.7px;
-}
-
-.mod-slot-state {
-    color: var(--zse-text-primary);
-    font-size: 10px;
-    -unity-font-style: bold;
-}
-
-.mod-slot-action-btn {
-    height: 20px;
-    font-size: 9px;
-    -unity-font-style: bold;
-    letter-spacing: 0.6px;
-    padding-left: 6px;
-    padding-right: 6px;
-}
-
-.mod-slot-btn-incompat {
-    border-color: rgba(220, 92, 78, 0.75);
-    color: #FFACA4;
-}
-
-/* ========================================================================= */
-/* STEAM SDR CO-OP LOBBY: TRANSPORT SWITCH, FRIENDS DISCOVERY & CONNECTING   */
-/* ========================================================================= */
-
 .coop-transport-bar {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    background-color: rgba(14, 20, 26, 0.84);
+    background-color: var(--zse-overlay-88);
     border-width: 1px 1px 1px 3px;
     border-top-color: var(--zse-hairline);
     border-right-color: var(--zse-hairline);
@@ -4237,7 +4669,7 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     padding-left: 12px;
     padding-right: 12px;
     margin: 0 6px 0 0;
-    background-color: rgba(20, 27, 34, 0.86);
+    background-color: var(--zse-surface-glass);
     color: var(--zse-text-secondary);
     font-size: 11px;
     -unity-font-style: bold;
@@ -4255,20 +4687,18 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
 }
 
 .coop-mode-switch-active {
-    background-color: rgba(55, 70, 54, 0.78);
-    color: #E3F5E1;
+    background-color: var(--zse-moss);
+    color: var(--zse-moss-pale);
     border-color: var(--zse-moss-bright);
 }
 
 .coop-mode-switch-active-lan {
-    background-color: rgba(217, 164, 38, 0.24);
-    color: #FFE5A3;
+    background-color: var(--zse-amber-wash-strong);
+    color: var(--zse-amber-highlight);
     border-color: var(--zse-amber);
 }
 
-.coop-mode-switch-last {
-    margin-right: 0;
-}
+.coop-mode-switch-last { margin-right: 0; }
 
 .coop-steam-detail-label {
     color: var(--zse-text-secondary);
@@ -4284,7 +4714,7 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
 .coop-connecting-strip {
     flex-direction: row;
     align-items: center;
-    background-color: rgba(217, 164, 38, 0.16);
+    background-color: var(--zse-amber-wash);
     border-width: 1px;
     border-color: var(--zse-amber);
     border-radius: var(--zse-radius-sm);
@@ -4332,12 +4762,10 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     flex-shrink: 0;
 }
 
-.coop-action-btn-last {
-    margin-right: 0;
-}
+.coop-action-btn-last { margin-right: 0; }
 
 .coop-friends-strip {
-    background-color: rgba(15, 21, 28, 0.86);
+    background-color: var(--zse-surface-glass);
     border-width: 1px;
     border-color: var(--zse-hairline);
     border-radius: var(--zse-radius-sm);
@@ -4351,6 +4779,7 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     align-items: center;
     justify-content: space-between;
     margin-bottom: 6px;
+    flex-shrink: 0;
 }
 
 .coop-friends-title-group {
@@ -4363,9 +4792,7 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     margin-right: 8px;
 }
 
-.coop-friends-count-pill {
-    margin-right: 0;
-}
+.coop-friends-count-pill { margin-right: 0; }
 
 .coop-refresh-btn {
     height: 24px;
@@ -4394,10 +4821,7 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     margin-top: 3px;
 }
 
-.coop-friends-scroll .unity-scroller--horizontal .unity-scroller__low-button,
-.coop-friends-scroll .unity-scroller--horizontal .unity-scroller__high-button {
-    display: none;
-}
+.coop-friends-scroll .unity-scroller--horizontal .unity-scroller__low-button, .coop-friends-scroll .unity-scroller--horizontal .unity-scroller__high-button { display: none; }
 
 .coop-friends-scroll .unity-scroller--horizontal .unity-base-slider--horizontal {
     margin-left: 0;
@@ -4409,7 +4833,7 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
 .coop-friends-scroll .unity-scroller--horizontal .unity-base-slider__tracker {
     height: 6px;
     top: 1px;
-    background-color: rgba(14, 20, 26, 0.85);
+    background-color: var(--zse-overlay-88);
     border-width: 0;
     border-radius: 3px;
 }
@@ -4417,7 +4841,7 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
 .coop-friends-scroll .unity-scroller--horizontal .unity-base-slider__dragger {
     height: 6px;
     top: 1px;
-    background-color: rgba(141, 142, 136, 0.55);
+    background-color: var(--zse-border-strong);
     border-width: 0;
     border-radius: 3px;
 }
@@ -4488,709 +4912,6 @@ MILESTONE 3.7: INTERACTIVE CO-OP LOBBY (2-4 PLAYER LISTEN-SERVER) ==============
     flex-shrink: 0;
 }
 
-
-/* ============================================================================
-HUB-BUNKER 2.0 — 3D-STAGE-FIRST SPATIAL OVERHAUL STYLES
-============================================================================ */
-
-.main-menu-panel {
-    width: 468px;
-    background-color: rgba(15, 21, 28, 0.88);
-}
-
-.panel-heading-sm {
-    font-size: 16px;
-}
-
-.compact-feedback-banner {
-    padding: 5px 10px;
-    margin-bottom: 6px;
-}
-
-.stage-corner-badge {
-    align-self: flex-start;
-    background-color: rgba(14, 20, 26, 0.72);
-    border-width: 1px 1px 1px 3px;
-    border-top-color: var(--zse-hairline);
-    border-right-color: var(--zse-hairline);
-    border-bottom-color: var(--zse-hairline);
-    border-left-color: var(--zse-amber);
-    border-radius: var(--zse-radius-sm);
-    padding: 7px 12px;
-}
-
-.stage-corner-badge-right {
-    align-self: flex-end;
-    border-width: 1px 3px 1px 1px;
-    border-left-color: var(--zse-hairline);
-    border-right-color: var(--zse-amber);
-    align-items: flex-end;
-}
-
-.stage-floating-top-bar {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    padding: 8px 14px;
-    margin-bottom: 0;
-    flex-shrink: 0;
-    background-color: rgba(16, 23, 30, 0.84);
-}
-
-.stage-focus-strip {
-    flex-direction: row;
-    align-items: center;
-}
-
-.stage-focus-pill {
-    height: 28px;
-    padding-left: 10px;
-    padding-right: 10px;
-    margin-right: 6px;
-    font-size: 10px;
-    letter-spacing: 1px;
-    background-color: rgba(20, 28, 36, 0.78);
-    border-color: var(--zse-hairline-strong);
-    color: var(--zse-text-secondary);
-}
-
-.stage-focus-pill-last {
-    margin-right: 0;
-}
-
-.stage-focus-pill-active {
-    background-color: rgba(217, 164, 38, 0.24);
-    border-color: var(--zse-amber);
-    color: var(--zse-amber);
-}
-
-.stage-open-spacer {
-    flex-grow: 1;
-    min-height: 120px;
-}
-
-/* --- TAB 1: EINSATZ (HYBRID 3D TACTICAL MAP TABLE) --- */
-.deploy-map-column-3d-stage {
-    background-color: transparent;
-    border-width: 0;
-    padding: 0;
-}
-
-.deploy-map-column-3d-stage .deploy-floating-header {
-    background-color: rgba(14, 20, 26, 0.82);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
-    border-radius: var(--zse-radius-md);
-    padding: 8px 14px;
-    margin-bottom: 6px;
-}
-
-.deploy-map-column-3d-stage .map-bottom-strip {
-    background-color: rgba(14, 20, 26, 0.82);
-    border-width: 1px;
-    border-color: var(--zse-hairline);
-    border-radius: var(--zse-radius-sm);
-    padding: 6px 12px;
-    margin-top: 6px;
-}
-
-.sector-map-frame-3d-stage {
-    background-color: transparent;
-    border-width: 0;
-    padding: 0;
-}
-
-.sector-map-canvas-3d-stage {
-    background-color: transparent;
-    border-width: 0;
-}
-
-.sector-map-canvas-3d-stage .map-zone-watermark {
-    display: none;
-}
-
-.sector-map-canvas-3d-stage .sector-pin-card {
-    background-color: rgba(14, 20, 26, 0.90);
-}
-
-.deploy-dossier-column {
-    width: 32%;
-    min-width: 370px;
-    background-color: rgba(16, 23, 30, 0.86);
-}
-
-/* --- TAB 2: AUSRÜSTUNG (WIDER 3D HERO STAGE + ORBIT CONTROLS) --- */
-.loadout-col-left {
-    width: 28.5%;
-    background-color: rgba(16, 23, 30, 0.84);
-}
-
-.loadout-col-center {
-    width: 41%;
-}
-
-.loadout-col-right {
-    width: 29.5%;
-    background-color: rgba(16, 23, 30, 0.84);
-}
-
-.loadout-col-center .paperdoll-slot .slot-value {
-    white-space: normal;
-    font-size: 11px;
-}
-
-.stage-orbit-controls {
-    flex-direction: row;
-    justify-content: center;
-    align-items: center;
-    margin-bottom: 6px;
-}
-
-/* --- TAB 3: BUNKER (STAGE-FIRST BOTTOM COMMAND DOCK) --- */
-.view-stage-bottom {
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 10px 16px;
-}
-
-.bunker-bottom-dock {
-    flex-direction: column;
-    flex-shrink: 0;
-    padding: 8px 12px;
-    background-color: rgba(15, 22, 29, 0.86);
-}
-
-.bunker-bottom-dock .bunker-core-row {
-    margin-bottom: 6px;
-    flex-grow: 0;
-}
-
-.bunker-bottom-dock .module-card {
-    padding: 7px 10px;
-    min-height: 118px;
-}
-
-.bunker-bottom-dock .module-desc-compact {
-    font-size: 10px;
-    margin-bottom: 3px;
-}
-
-.bunker-bottom-dock .station-req-text {
-    font-size: 9.5px;
-    margin-bottom: 4px;
-}
-
-.bunker-bottom-dock .station-upgrade-btn {
-    height: 28px;
-    font-size: 10px;
-}
-
-.bunker-bottom-dock .bunker-bottom-split {
-    margin-top: 0;
-    flex-grow: 0;
-}
-
-.bunker-bottom-dock .vehicle-assembly-panel {
-    padding: 6px 10px;
-}
-
-.bunker-bottom-dock .bunker-future-col {
-    padding: 5px 8px;
-}
-
-.bunker-bottom-dock .future-station-row {
-    padding: 2px 6px;
-    margin-bottom: 2px;
-}
-
-.bunker-bottom-dock .future-station-sub {
-    display: none;
-}
-
-/* --- TAB 4: CREW (OPEN QUARTERS TOP + COMPACT BOTTOM CREW DOCK) --- */
-.stage-open-spacer-crew {
-    flex-grow: 1;
-    min-height: 140px;
-}
-
-.crew-bottom-dock {
-    flex-direction: column;
-    flex-shrink: 0;
-    padding: 8px 12px;
-    background-color: rgba(15, 22, 29, 0.88);
-}
-
-.crew-supply-strip-compact {
-    padding: 5px 10px;
-    margin-bottom: 5px;
-    flex-shrink: 0;
-}
-
-.crew-live-row-compact {
-    margin-bottom: 6px;
-    flex-grow: 0;
-    flex-shrink: 0;
-    flex-basis: 122px;
-    min-height: 122px;
-    height: 122px;
-}
-
-.crew-bottom-dock .crew-card-live {
-    padding: 6px 9px;
-    min-height: 0;
-    height: 100%;
-    overflow: hidden;
-}
-
-.crew-bottom-dock .crew-role-name {
-    font-size: 13px;
-}
-
-.crew-bottom-dock .crew-role-desc {
-    display: none;
-}
-
-.crew-bottom-dock .crew-role-bonus {
-    font-size: 10px;
-    margin-top: 3px;
-    white-space: normal;
-}
-
-.crew-bottom-dock .crew-action-btn {
-    height: 25px;
-    font-size: 10px;
-}
-
-.crew-bottom-dock .crew-summary-list {
-    margin-top: 2px;
-    overflow: hidden;
-}
-
-.crew-bottom-dock .crew-summary-line {
-    font-size: 9.5px;
-    margin-bottom: 2px;
-}
-
-/* --- TAB 5: HÄNDLER (OPEN RADIO LEFT 40% + TRADE CONSOLE RIGHT 58%) --- */
-.view-stage-right {
-    flex-direction: row;
-    align-items: stretch;
-    padding: 10px 16px;
-}
-
-.traders-stage-open {
-    width: 40%;
-    flex-shrink: 0;
-    padding-right: 12px;
-    justify-content: flex-end;
-    align-items: flex-start;
-}
-
-.traders-right-drawer {
-    flex-grow: 1;
-    width: 60%;
-    flex-direction: column;
-    padding: 10px 14px;
-    background-color: rgba(15, 22, 29, 0.87);
-    min-height: 0;
-}
-
-.traders-right-drawer .trader-card-btn {
-    padding: 7px 8px;
-}
-
-.traders-right-drawer .trader-portrait-compact {
-    width: 42px;
-    height: 42px;
-}
-
-.traders-right-drawer .trader-name-compact {
-    font-size: 13px;
-}
-
-.traders-right-drawer .trader-spec {
-    font-size: 9.5px;
-}
-
-/* --- TAB 6: CRAFTING (LEFT RECIPES 43% + RIGHT OPEN WORKBENCH & BOTTOM MATS) --- */
-.view-stage-crafting {
-    padding: 10px 16px;
-}
-
-.crafting-left-panel {
-    width: 43%;
-    margin-right: 14px;
-    flex-direction: column;
-    padding: 10px 14px;
-    background-color: rgba(15, 22, 29, 0.87);
-    min-height: 0;
-}
-
-.crafting-right-stage {
-    flex-grow: 1;
-    width: 55%;
-    flex-direction: column;
-    justify-content: space-between;
-}
-
-.crafting-stage-open {
-    flex-grow: 1;
-    justify-content: flex-start;
-    align-items: flex-end;
-}
-
-.crafting-materials-dock {
-    flex-shrink: 0;
-    padding: 9px 12px;
-    background-color: rgba(15, 22, 29, 0.85);
-}
-
-.modding-weapon-mini-icon {
-    width: 30px;
-    height: 22px;
-    margin-right: 8px;
-    background-size: contain;
-    background-repeat: no-repeat;
-    background-position: center;
-}
-
-.craft-materials-grid-3col .craft-mat-tile {
-    width: 32%;
-    margin-bottom: 5px;
-    padding: 5px 8px;
-}
-
-/* --- TAB 7: CHARAKTER (LEFT 3/4 PORTRAIT + BOTTOM DOSSIER | RIGHT SKILLTREE) --- */
-.view-stage-character {
-    padding: 10px 16px;
-}
-
-.char-left-stage {
-    width: 37%;
-    margin-right: 14px;
-    flex-direction: column;
-    justify-content: space-between;
-}
-
-.char-portrait-open {
-    flex-grow: 1;
-    min-height: 190px;
-    justify-content: flex-start;
-    align-items: flex-start;
-}
-
-.char-dossier-dock {
-    flex-shrink: 0;
-    padding: 10px 12px;
-    background-color: rgba(15, 22, 29, 0.88);
-}
-
-.char-dossier-dock .char-level-box {
-    flex-shrink: 0;
-    padding: 6px 8px;
-    margin-bottom: 6px;
-}
-
-.char-dossier-dock .char-metrics-row {
-    flex-shrink: 0;
-    margin-bottom: 5px;
-}
-
-.char-dossier-dock .char-bonuses-box {
-    flex-shrink: 0;
-    padding: 6px 8px;
-}
-
-.char-dossier-dock .char-bonuses-scroll {
-    height: 76px;
-    flex-basis: 76px;
-    flex-grow: 0;
-    min-height: 60px;
-}
-
-.char-dossier-dock .char-metric-box {
-    padding: 4px 8px;
-    min-height: 40px;
-}
-
-.char-dossier-dock .char-metric-val {
-    font-size: 15px;
-}
-
-.char-dossier-dock .char-origin-strip {
-    display: none;
-}
-
-.char-right-skills {
-    flex-grow: 1;
-    width: 61%;
-    flex-direction: column;
-    padding: 10px 14px;
-    background-color: rgba(15, 22, 29, 0.87);
-}
-
-.loadout-map-btn-full {
-    flex-grow: 1;
-    width: auto;
-    margin-right: 0;
-}
-
-/* Issue #8: Interactive Hub Loadout Packing & Stash Quick-Pack Controls */
-.hub-loadout-pack-header {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 8px;
-    margin-bottom: 6px;
-}
-
-.hub-drop-grid {
-    border-width: 1px;
-    border-color: rgba(141, 142, 136, 0.38);
-}
-
-.hub-drop-grid-hover {
-    border-color: var(--zse-amber);
-    background-color: rgba(217, 164, 38, 0.12);
-}
-
-.hub-mini-tile-selected {
-    border-color: #F4C75C;
-    border-width: 2px;
-}
-
-.hub-mini-tile-drag-valid {
-    position: absolute;
-    background-color: rgba(78, 138, 88, 0.36);
-    border-width: 1px;
-    border-color: #7AD68B;
-}
-
-.hub-mini-tile-drag-invalid {
-    position: absolute;
-    background-color: rgba(199, 56, 43, 0.36);
-    border-width: 1px;
-    border-color: #E35A4D;
-}
-
-.hub-drag-ghost {
-    position: absolute;
-    background-color: rgba(20, 29, 38, 0.90);
-    border-width: 1px;
-    border-color: var(--zse-amber);
-    border-radius: 2px;
-    justify-content: center;
-    align-items: center;
-    padding: 2px;
-}
-
-.hub-loadout-tile-bar {
-    flex-direction: column;
-    background-color: rgba(14, 21, 28, 0.92);
-    border-width: 1px;
-    border-color: var(--zse-amber-border);
-    border-radius: 3px;
-    padding: 6px 8px;
-    margin-top: 6px;
-}
-
-.hub-tile-bar-label {
-    color: #F4C75C;
-    font-size: 10px;
-    -unity-font-style: bold;
-    margin-bottom: 4px;
-}
-
-.hub-tile-bar-actions {
-    flex-direction: row;
-    align-items: center;
-}
-
-.hub-tile-action-btn {
-    flex-grow: 1;
-    height: 24px;
-    font-size: 9px;
-    margin-right: 4px;
-    padding-left: 4px;
-    padding-right: 4px;
-}
-
-.hub-tile-action-btn-last {
-    margin-right: 0;
-}
-
-.hub-tile-action-btn-narrow {
-    flex-grow: 0;
-    min-width: 34px;
-}
-
-.hub-pack-hint {
-    color: var(--zse-text-secondary);
-    font-size: 9px;
-    white-space: normal;
-    margin-top: 2px;
-    margin-bottom: 3px;
-}
-
-.stash-pack-actions {
-    flex-direction: row;
-    align-items: center;
-    flex-shrink: 0;
-    margin-left: 6px;
-}
-
-.stash-pack-actions-stacked {
-    flex-direction: column;
-    align-items: flex-end;
-}
-
-.stash-pack-row {
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-end;
-    margin-bottom: 2px;
-}
-
-.stash-pack-row-tag {
-    width: 24px;
-    font-size: 8px;
-    -unity-font-style: bold;
-    -unity-text-align: middle-right;
-    color: rgba(244, 199, 92, 0.72);
-}
-
-.stash-pack-row-tag-sec {
-    color: rgba(158, 220, 168, 0.8);
-}
-
-.stash-pack-btn {
-    height: 22px;
-    min-width: 28px;
-    padding-left: 5px;
-    padding-right: 5px;
-    margin-left: 3px;
-    font-size: 9px;
-    -unity-font-style: bold;
-    background-color: rgba(24, 34, 44, 0.94);
-    border-width: 1px;
-    border-color: rgba(217, 164, 38, 0.48);
-    border-radius: 2px;
-    color: #F4C75C;
-}
-
-.stash-pack-btn:hover {
-    background-color: rgba(217, 164, 38, 0.25);
-    border-color: var(--zse-amber);
-}
-
-.stash-pack-btn-sec {
-    border-color: rgba(78, 138, 88, 0.55);
-    color: #9EDCA8;
-}
-
-.stash-pack-btn-sec:hover {
-    background-color: rgba(78, 138, 88, 0.25);
-    border-color: var(--zse-moss-bright);
-}
-
-/* Issue #12: 3-Column Character Tab (Full-Height Left Dossier | Open Center Viktor | Narrow Single-Col Fähigkeiten) */
-.char-three-col {
-    flex-direction: row;
-    flex-grow: 1;
-    width: 100%;
-    height: 100%;
-}
-
-.char-left-dossier {
-    width: 30%;
-    min-width: 340px;
-    flex-shrink: 0;
-    flex-direction: column;
-    padding: 12px 14px;
-    background-color: rgba(14, 21, 28, 0.90);
-}
-
-.char-center-stage-open {
-    flex-grow: 1;
-    flex-basis: 0;
-}
-
-.char-bonuses-box-tall {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-}
-
-.char-bonuses-scroll-tall {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-height: 0;
-    max-height: none;
-}
-
-.char-right-skills-narrow {
-    width: 32%;
-    min-width: 360px;
-    flex-grow: 0;
-    flex-shrink: 0;
-    flex-direction: column;
-    padding: 12px 14px;
-    background-color: rgba(15, 22, 29, 0.90);
-}
-
-.char-skills-top-header {
-    flex-direction: column;
-    flex-shrink: 0;
-    margin-bottom: 8px;
-}
-
-.char-skills-points-row {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 6px;
-}
-
-.skill-discipline-tabs {
-    margin-bottom: 8px;
-    flex-shrink: 0;
-}
-
-.skill-tab-stealth.filter-pill-active {
-    background-color: rgba(78, 138, 88, 0.28);
-    border-color: var(--zse-moss-bright);
-    color: #A7DFB0;
-}
-
-.skill-tab-combat.filter-pill-active {
-    background-color: rgba(199, 56, 43, 0.28);
-    border-color: var(--zse-red);
-    color: #F2A29B;
-}
-
-.skill-tab-tech.filter-pill-active {
-    background-color: rgba(217, 164, 38, 0.28);
-    border-color: var(--zse-amber);
-    color: #F4C75C;
-}
-
-.skill-single-column-host {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-height: 0;
-    flex-direction: column;
-}
-
-.skill-branch-single {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-height: 0;
-    margin-right: 0;
-}
-
-/* --- TAB 8: CO-OP (TOP COMPACT BAR + OPEN AIRLOCK STAGE + BOTTOM SQUAD DOCK) --- */
 .view-stage-coop {
     flex-direction: column;
     justify-content: space-between;
@@ -5199,53 +4920,53 @@ HUB-BUNKER 2.0 — 3D-STAGE-FIRST SPATIAL OVERHAUL STYLES
 
 .coop-top-dock {
     flex-shrink: 0;
-    padding: 5px 10px;
-    background-color: rgba(15, 22, 29, 0.84);
+    padding: 4px 10px;
+    background-color: var(--zse-surface-glass);
 }
 
 .coop-top-dock .panel-header-row {
     padding-bottom: 3px;
     margin-bottom: 4px;
+    flex-shrink: 0;
+    min-height: 34px;
 }
 
 .coop-transport-bar-compact {
-    padding: 3px 8px;
-    margin-bottom: 3px;
+    padding: 2px 8px;
+    margin-bottom: 2px;
 }
 
 .coop-controls-bar-compact {
-    padding: 3px 8px;
-    margin-bottom: 3px;
+    padding: 2px 8px;
+    margin-bottom: 2px;
 }
 
 .coop-friends-strip-compact {
-    padding: 3px 8px;
+    padding: 2px 8px;
     margin-bottom: 0;
 }
 
-.coop-friends-strip-compact .coop-friends-header {
-    margin-bottom: 3px;
-}
+.coop-friends-strip-compact .coop-friends-header { margin-bottom: 2px; }
 
 .coop-friends-strip-compact .coop-friends-scroll {
     min-height: 18px;
-    max-height: 50px;
+    max-height: 40px;
+    flex-grow: 0;
+    flex-shrink: 0;
 }
 
-.coop-friends-strip-compact .coop-friends-list {
-    min-height: 18px;
-}
+.coop-friends-strip-compact .coop-friends-list { min-height: 18px; }
 
 .stage-open-spacer-coop {
     flex-grow: 1;
     flex-basis: 0;
-    min-height: 96px;
+    min-height: 120px;
 }
 
 .coop-bottom-dock {
     flex-shrink: 0;
     padding: 6px 10px;
-    background-color: rgba(15, 22, 29, 0.86);
+    background-color: var(--zse-surface-glass);
 }
 
 .coop-slots-row-compact {
@@ -5259,9 +4980,7 @@ HUB-BUNKER 2.0 — 3D-STAGE-FIRST SPATIAL OVERHAUL STYLES
     min-height: 100px;
 }
 
-.coop-bottom-dock .coop-slot-header {
-    margin-bottom: 6px;
-}
+.coop-bottom-dock .coop-slot-header { margin-bottom: 6px; }
 
 .coop-bottom-dock .coop-player-meta {
     margin-top: 2px;
@@ -5283,35 +5002,7 @@ HUB-BUNKER 2.0 — 3D-STAGE-FIRST SPATIAL OVERHAUL STYLES
     margin-top: 4px;
 }
 
-.coop-arch-compact {
-    display: none;
-}
-
-/* ============================================================================
-PASS 3: 3D MAP PROJECTED LABEL OFFSET (BUG-033) & CO-OP LAMP NAME CHIPS (BUG-036)
-============================================================================ */
-
-.sector-map-canvas-3d-stage .sector-pin {
-    translate: -50% -100%;
-    margin-top: -6px;
-}
-
-.sector-map-canvas-3d-stage .sector-pin-node {
-    display: none;
-}
-
-.sector-map-canvas-3d-stage .map-homebase-marker {
-    translate: -50% -100%;
-    margin-top: -6px;
-}
-
-.sector-map-canvas-3d-stage .homebase-diamond {
-    display: none;
-}
-
-.sector-map-canvas-3d-stage .homebase-tag {
-    margin-top: 0;
-}
+.coop-arch-compact { display: none; }
 
 .coop-lamp-labels-layer {
     position: absolute;
@@ -5326,11 +5017,11 @@ PASS 3: 3D MAP PROJECTED LABEL OFFSET (BUG-033) & CO-OP LAMP NAME CHIPS (BUG-036
     translate: -50% -100%;
     margin-top: -6px;
     padding: 4px 8px;
-    background-color: rgba(14, 21, 28, 0.80);
+    background-color: var(--zse-bg-backdrop);
     border-width: 1px 1px 1px 3px;
-    border-top-color: rgba(141, 142, 136, 0.45);
-    border-right-color: rgba(141, 142, 136, 0.35);
-    border-bottom-color: rgba(141, 142, 136, 0.35);
+    border-top-color: var(--zse-border-strong);
+    border-right-color: var(--zse-border-default);
+    border-bottom-color: var(--zse-border-default);
     border-left-color: var(--zse-moss-bright);
     border-radius: var(--zse-radius-sm);
     align-items: center;
@@ -5340,13 +5031,9 @@ PASS 3: 3D MAP PROJECTED LABEL OFFSET (BUG-033) & CO-OP LAMP NAME CHIPS (BUG-036
     overflow: hidden;
 }
 
-.coop-lamp-chip-amber {
-    border-left-color: var(--zse-amber);
-}
+.coop-lamp-chip-amber { border-left-color: var(--zse-amber); }
 
-.coop-lamp-chip-red {
-    border-left-color: var(--zse-red);
-}
+.coop-lamp-chip-red { border-left-color: var(--zse-red); }
 
 .coop-lamp-chip-name {
     color: var(--zse-text-primary);
@@ -5371,10 +5058,6 @@ PASS 3: 3D MAP PROJECTED LABEL OFFSET (BUG-033) & CO-OP LAMP NAME CHIPS (BUG-036
     text-overflow: ellipsis;
 }
 
-.coop-lamp-chip-amber .coop-lamp-chip-status {
-    color: var(--zse-amber);
-}
+.coop-lamp-chip-amber .coop-lamp-chip-status { color: var(--zse-amber); }
 
-.coop-lamp-chip-red .coop-lamp-chip-status {
-    color: var(--zse-red-soft);
-}
+.coop-lamp-chip-red .coop-lamp-chip-status { color: var(--zse-red-soft); }

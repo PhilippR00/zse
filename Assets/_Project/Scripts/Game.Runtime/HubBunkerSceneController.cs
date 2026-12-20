@@ -101,9 +101,9 @@ namespace ZSE.Game.Runtime
             44f);
 
         [SerializeField] private CameraPose _bunkerGarageFocusPose = new CameraPose(
-            new Vector3(2.15f, 2.04f, 1.45f),
-            new Vector3(2.95f, 0.38f, 7.05f),
-            48f);
+            new Vector3(1.85f, 1.92f, 0.35f),
+            new Vector3(2.85f, 1.15f, 6.20f),
+            52f);
 
         [SerializeField] private float _cameraBlendSpeed = 3.4f;
 
@@ -121,6 +121,7 @@ namespace ZSE.Game.Runtime
         private float _survivorOrbitTargetYawOffset;
         private BunkerStationType? _bunkerCameraFocus;
         private bool _loadoutModFocusActive;
+        private Light _garageFocusWorkLight;
         private readonly System.Collections.Generic.Dictionary<string, Vector2> _projectedSectorBuffer =
             new System.Collections.Generic.Dictionary<string, Vector2>(8, StringComparer.Ordinal);
         private readonly Vector2[] _projectedCoopLampBuffer = new Vector2[4];
@@ -180,6 +181,41 @@ namespace ZSE.Game.Runtime
                 _survivorAppearance.AutoResolveReferencesIfNeeded();
                 _survivorAppearance.ConfigureAnimator();
             }
+
+            // Pull serialized Garage focus pose slightly back/up so Lv0 shutter & beacon read cleanly instead of a dark wall block.
+            if (_bunkerGarageFocusPose.LookTarget.y < 0.8f)
+            {
+                _bunkerGarageFocusPose = new CameraPose(
+                    new Vector3(1.85f, 1.92f, 0.35f),
+                    new Vector3(2.85f, 1.15f, 6.20f),
+                    52f);
+            }
+
+            EnsureGarageFocusWorkLight();
+        }
+
+        private void EnsureGarageFocusWorkLight()
+        {
+            if (_garageFocusWorkLight != null)
+            {
+                return;
+            }
+
+            var lightGo = new GameObject("Runtime_GarageFocusWorkLight");
+            lightGo.transform.SetParent(transform, worldPositionStays: false);
+            lightGo.transform.position = new Vector3(1.85f, 2.75f, 2.35f);
+            lightGo.transform.rotation = Quaternion.LookRotation((new Vector3(2.90f, 1.15f, 6.10f) - lightGo.transform.position).normalized, Vector3.up);
+
+            Light l = lightGo.AddComponent<Light>();
+            l.type = LightType.Spot;
+            l.color = new Color(1.0f, 0.87f, 0.70f, 1f);
+            l.range = 11.5f;
+            l.spotAngle = 82f;
+            l.innerSpotAngle = 46f;
+            l.intensity = 6.5f;
+            l.shadows = LightShadows.None;
+            l.enabled = false;
+            _garageFocusWorkLight = l;
         }
 
         private void OnEnable()
@@ -1398,6 +1434,23 @@ namespace ZSE.Game.Runtime
                 float amp = infected ? 0.45f : 0.14f;
                 float pulse = 1f + (amp * Mathf.Sin(_ambienceClock * speed));
                 _medbayRedAccentLight.intensity = _baseMedbayIntensity * (infected ? 1.45f : 1f) * pulse;
+            }
+
+            if (_garageFocusWorkLight != null)
+            {
+                bool inBunkerTab = _uiController != null && !_uiController.IsMainMenuVisible && _uiController.ActiveTab == HubBunkerTab.Bunker;
+                bool garageFocused = inBunkerTab && _bunkerCameraFocus == BunkerStationType.Garage;
+                int garLv = _app != null && _app.Session != null && _app.Session.Profile != null
+                    ? _app.Session.Profile.BunkerGarageLevel
+                    : 0;
+                bool showFill = garageFocused || (inBunkerTab && garLv <= 0);
+                _garageFocusWorkLight.enabled = showFill;
+                if (showFill)
+                {
+                    _garageFocusWorkLight.intensity = garageFocused
+                        ? (garLv <= 0 ? 11.5f : 6.0f)
+                        : 3.5f;
+                }
             }
 
             // Skeletal Animator (Idle_Alert) drives Viktor's breathing & subtle weight shift when present.

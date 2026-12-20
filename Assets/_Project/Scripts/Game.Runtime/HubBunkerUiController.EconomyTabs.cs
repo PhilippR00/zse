@@ -72,9 +72,10 @@ namespace ZSE.Game.Runtime
                 Label repVal = Root.Q<Label>("trader-rep-value-" + trader.TraderId);
                 if (repVal != null)
                 {
+                    int remaining = Math.Max(0, nextThreshold - volume);
                     repVal.text = repLevel >= 3
                         ? string.Format(CultureInfo.InvariantCulture, "MAX ({0} CR)", volume)
-                        : string.Format(CultureInfo.InvariantCulture, "{0} / {1} CR", volume, nextThreshold);
+                        : string.Format(CultureInfo.InvariantCulture, "Noch {0} CR → St. {1}", remaining, repLevel + 1);
                 }
 
                 VisualElement repFill = Root.Q("trader-rep-fill-" + trader.TraderId);
@@ -98,9 +99,10 @@ namespace ZSE.Game.Runtime
 
             if (_traderOffersRepHint != null)
             {
+                int remainingActive = Math.Max(0, activeTrader.GetNextThresholdCredits(activeVol) - activeVol);
                 _traderOffersRepHint.text = activeRep >= 3
                     ? "ALLE STUFEN FREIGESCHALTET"
-                    : string.Format(CultureInfo.InvariantCulture, "NÄCHSTE STUFE BEI {0} CR UMSATZ", activeTrader.GetNextThresholdCredits(activeVol));
+                    : string.Format(CultureInfo.InvariantCulture, "NOCH {0} CR BIS RUF ST. {1}", remainingActive, activeRep + 1);
             }
 
             if (_traderSellBonusHint != null)
@@ -111,15 +113,29 @@ namespace ZSE.Game.Runtime
                     activeTrader.Specialty.ToUpperInvariant());
             }
 
+            // Build filter chip bars for Offers & Sell lists
+            RenderTraderFilterBar(_traderOffersFilterBar, _traderOffersFilter, isOffers: true);
+            RenderTraderFilterBar(_traderSellFilterBar, _traderSellFilter, isOffers: false);
+
+            // Compute itemIds currently equipped or required for next Bunker/Vehicle upgrades
+            BunkerAndCraftingConfig bCfgForTags = _bunkerConfig ?? BunkerAndCraftingConfig.Default();
+            var upgradeNeededIds = BuildUpgradeNeededItemSet(profile, bCfgForTags, out var vehicleNeededIds);
+
             // Populate Buy Offers
             if (_traderOffersList != null)
             {
                 _traderOffersList.Clear();
+                int visibleOffers = 0;
                 for (int i = 0; i < activeTrader.Offers.Count; i++)
                 {
                     TraderOfferDefinition offer = activeTrader.Offers[i];
                     bool hasDef = iCfg.TryGetItem(offer.ItemId, out ItemDefinition def);
                     ItemCategory cat = hasDef ? def.Category : ItemCategory.Loot;
+                    if (!MatchesTraderFilter(offer.ItemId, cat, _traderOffersFilter))
+                    {
+                        continue;
+                    }
+                    visibleOffers++;
                     bool repMet = activeRep >= offer.RequiredRepLevel;
                     bool canBuy = TraderService.CanBuyOffer(profile, activeTrader.TraderId, offer.OfferId, tCfg, iCfg, out TradeFailureReason failReason, out _);
 
@@ -152,6 +168,11 @@ namespace ZSE.Game.Runtime
                     repPill.AddToClassList("status-pill");
                     repPill.AddToClassList(repMet ? "pill-ready" : "pill-vehicle");
                     titleRow.Add(repPill);
+
+                    if (upgradeNeededIds.Contains(offer.ItemId))
+                    {
+                        AddItemStatusTag(titleRow, vehicleNeededIds.Contains(offer.ItemId) ? "KFZ-UPGRADE" : "BUNKER-UPGRADE", isEquipped: false);
+                    }
 
                     string dimStr = hasDef ? string.Format(CultureInfo.InvariantCulture, "{0}×{1}", def.GridWidth, def.GridHeight) : "1×1";
                     float weightVal = hasDef ? def.WeightKg * offer.BundleQuantity : 0.25f;
@@ -196,6 +217,13 @@ namespace ZSE.Game.Runtime
                     row.Add(buyBtn);
                     _traderOffersList.Add(row);
                 }
+
+                if (visibleOffers == 0)
+                {
+                    var emptyFilter = new Label("Keine Angebote in dieser Kategorie.");
+                    emptyFilter.AddToClassList("empty-hint");
+                    _traderOffersList.Add(emptyFilter);
+                }
             }
 
             // Populate Player Stash Sell List
@@ -212,14 +240,21 @@ namespace ZSE.Game.Runtime
                 else
                 {
                     PlayerProgressionModifiers tradeMods = SkillTreeSystem.ComputeModifiers(profile, _crewAndSkillsConfig ?? CrewAndSkillsConfig.Default());
+                    int visibleSell = 0;
                     for (int i = 0; i < stashStacks.Count; i++)
                     {
                         ItemStack stack = stashStacks[i];
                         bool hasDef = iCfg.TryGetItem(stack.ItemId, out ItemDefinition def);
                         ItemCategory cat = hasDef ? def.Category : ItemCategory.Loot;
+                        if (!MatchesTraderFilter(stack.ItemId, cat, _traderSellFilter))
+                        {
+                            continue;
+                        }
+                        visibleSell++;
                         int unitSellPrice = TraderService.ComputeSellTotalCredits(profile, activeTrader.TraderId, stack.ItemId, 1, tCfg, iCfg, tradeMods);
                         int allSellPrice = unitSellPrice * stack.Quantity;
                         bool preferred = hasDef && activeTrader.PrefersItem(def);
+                        bool isEquipped = IsItemCurrentlyEquippedOrPacked(profile, stack.ItemId);
 
                         var row = new VisualElement();
                         row.AddToClassList("trade-item-row");
@@ -248,6 +283,15 @@ namespace ZSE.Game.Runtime
                             bonusPill.AddToClassList("status-pill");
                             bonusPill.AddToClassList("pill-ready");
                             titleRow.Add(bonusPill);
+                        }
+
+                        if (isEquipped)
+                        {
+                            AddItemStatusTag(titleRow, "AUSGERÜSTET", isEquipped: true);
+                        }
+                        else if (upgradeNeededIds.Contains(stack.ItemId))
+                        {
+                            AddItemStatusTag(titleRow, vehicleNeededIds.Contains(stack.ItemId) ? "KFZ-UPGRADE" : "BUNKER-UPGRADE", isEquipped: false);
                         }
 
                         var metaLabel = new Label(string.Format(
@@ -297,6 +341,13 @@ namespace ZSE.Game.Runtime
                         row.Add(actions);
                         _traderSellList.Add(row);
                     }
+
+                    if (visibleSell == 0)
+                    {
+                        var emptySellFilter = new Label("Keine Gegenstände dieser Kategorie im Stash.");
+                        emptySellFilter.AddToClassList("empty-hint");
+                        _traderSellList.Add(emptySellFilter);
+                    }
                 }
             }
         }
@@ -333,6 +384,7 @@ namespace ZSE.Game.Runtime
             if (_craftingFilterWorkbenchBtn != null) _craftingFilterWorkbenchBtn.EnableInClassList("filter-pill-active", _craftingStationFilter == CraftingStationFilter.Workbench);
             if (_craftingFilterMedbayBtn != null) _craftingFilterMedbayBtn.EnableInClassList("filter-pill-active", _craftingStationFilter == CraftingStationFilter.Medbay);
 
+            var missingMaterialIds = new HashSet<string>(StringComparer.Ordinal);
             if (_craftingRecipeList != null)
             {
                 _craftingRecipeList.Clear();
@@ -407,6 +459,10 @@ namespace ZSE.Game.Runtime
                     {
                         ItemStack ing = recipe.Ingredients[k];
                         int owned = profile != null ? profile.Stash.GetCount(ing.ItemId) : 0;
+                        if (!check.CanCraft && owned < ing.Quantity)
+                        {
+                            missingMaterialIds.Add(ing.ItemId);
+                        }
                         AddRequirementChip(
                             ingRow,
                             string.Format(CultureInfo.InvariantCulture, "{0}: {1}/{2}", iCfg.GetDisplayName(ing.ItemId), owned, ing.Quantity),
@@ -457,6 +513,38 @@ namespace ZSE.Game.Runtime
                     craftBtn.SetEnabled(check.CanCraft);
                     actionCol.Add(craftBtn);
 
+                    if (!stationMet)
+                    {
+                        BunkerStationType targetStation = recipe.RequiredStation;
+                        var upgradeLink = new Button(() =>
+                        {
+                            EmitClickFeedback();
+                            JumpToBunkerStation(targetStation);
+                        })
+                        {
+                            name = "craft-upgrade-station-" + recipe.RecipeId,
+                            text = "Station ausbauen →"
+                        };
+                        upgradeLink.AddToClassList("ghost-button");
+                        upgradeLink.AddToClassList("cross-link-btn");
+                        actionCol.Add(upgradeLink);
+                    }
+                    else if (outCat == ItemCategory.MeleeWeapon || outCat == ItemCategory.Firearm || outCat == ItemCategory.WeaponAttachment)
+                    {
+                        var loadoutLink = new Button(() =>
+                        {
+                            EmitClickFeedback();
+                            HandleJumpToLoadout();
+                        })
+                        {
+                            name = "craft-open-loadout-" + recipe.RecipeId,
+                            text = "In Ausrüstung öffnen →"
+                        };
+                        loadoutLink.AddToClassList("ghost-button");
+                        loadoutLink.AddToClassList("cross-link-btn");
+                        actionCol.Add(loadoutLink);
+                    }
+
                     card.Add(icon);
                     card.Add(copy);
                     card.Add(actionCol);
@@ -483,9 +571,15 @@ namespace ZSE.Game.Runtime
                     int count = profile != null ? profile.Stash.GetCount(itemId) : 0;
                     bool hasDef = iCfg.TryGetItem(itemId, out ItemDefinition def);
                     ItemCategory cat = hasDef ? def.Category : ItemCategory.Loot;
+                    bool isMissing = missingMaterialIds.Contains(itemId);
 
                     var tile = new VisualElement();
                     tile.AddToClassList("craft-mat-tile");
+                    if (isMissing)
+                    {
+                        tile.AddToClassList("craft-mat-tile-missing");
+                        tile.AddToClassList("req-chip-miss");
+                    }
 
                     var icon = new VisualElement();
                     icon.AddToClassList("craft-mat-icon");
@@ -495,7 +589,9 @@ namespace ZSE.Game.Runtime
                     var nameLbl = new Label(hasDef ? def.DisplayName : itemId);
                     nameLbl.AddToClassList("craft-mat-name");
 
-                    var qtyLbl = new Label(string.Format(CultureInfo.InvariantCulture, "×{0}", count));
+                    var qtyLbl = new Label(isMissing
+                        ? string.Format(CultureInfo.InvariantCulture, "×{0} · FEHLT", count)
+                        : string.Format(CultureInfo.InvariantCulture, "×{0}", count));
                     qtyLbl.AddToClassList("craft-mat-qty");
 
                     tile.Add(icon);
@@ -504,12 +600,132 @@ namespace ZSE.Game.Runtime
                     _craftingMaterialsSummary.Add(tile);
                 }
             }
+        }
 
-            if (_moddingWeaponPreview != null)
+        private void RenderTraderFilterBar(VisualElement bar, TraderItemFilter activeFilter, bool isOffers)
+        {
+            if (bar == null)
             {
-                string firearmId = profile != null ? profile.SelectedFirearmWeaponId : iCfg.FirearmWeaponId;
-                ApplyTexture(_moddingWeaponPreview, ResolveItemIcon(firearmId, ItemCategory.Firearm));
+                return;
             }
+
+            bar.Clear();
+            AddTraderFilterChip(bar, "ALLE", TraderItemFilter.All, activeFilter, isOffers);
+            AddTraderFilterChip(bar, "WAFFEN", TraderItemFilter.Weapons, activeFilter, isOffers);
+            AddTraderFilterChip(bar, "MUNITION", TraderItemFilter.Ammo, activeFilter, isOffers);
+            AddTraderFilterChip(bar, "MEDIZIN", TraderItemFilter.Meds, activeFilter, isOffers);
+            AddTraderFilterChip(bar, "MATERIAL", TraderItemFilter.Materials, activeFilter, isOffers);
+            AddTraderFilterChip(bar, "MODS", TraderItemFilter.Mods, activeFilter, isOffers);
+        }
+
+        private void AddTraderFilterChip(VisualElement bar, string label, TraderItemFilter filter, TraderItemFilter activeFilter, bool isOffers)
+        {
+            var btn = new Button(() =>
+            {
+                EmitClickFeedback();
+                if (isOffers)
+                {
+                    _traderOffersFilter = filter;
+                }
+                else
+                {
+                    _traderSellFilter = filter;
+                }
+                RenderTradersView();
+            })
+            {
+                name = (isOffers ? "trader-offer-filter-" : "trader-sell-filter-") + filter.ToString().ToLowerInvariant(),
+                text = label
+            };
+            btn.AddToClassList("filter-chip");
+            if (filter == activeFilter)
+            {
+                btn.AddToClassList("filter-chip-active");
+            }
+            bar.Add(btn);
+        }
+
+        private static bool MatchesTraderFilter(string itemId, ItemCategory cat, TraderItemFilter filter)
+        {
+            bool isMed = IsMedicalItem(itemId, cat) || string.Equals(itemId, "loot_med_supplies", StringComparison.Ordinal);
+            return filter switch
+            {
+                TraderItemFilter.All => true,
+                TraderItemFilter.Weapons => cat == ItemCategory.MeleeWeapon || cat == ItemCategory.Firearm,
+                TraderItemFilter.Ammo => cat == ItemCategory.Ammo,
+                TraderItemFilter.Meds => isMed,
+                TraderItemFilter.Mods => cat == ItemCategory.WeaponAttachment,
+                TraderItemFilter.Materials => (cat == ItemCategory.Loot || cat == ItemCategory.Consumable) && !isMed,
+                _ => true
+            };
+        }
+
+        private static bool IsItemCurrentlyEquippedOrPacked(PlayerProfileState profile, string itemId)
+        {
+            if (profile == null || string.IsNullOrEmpty(itemId))
+            {
+                return false;
+            }
+
+            if (string.Equals(profile.SelectedMeleeWeaponId, itemId, StringComparison.Ordinal) ||
+                string.Equals(profile.SelectedFirearmWeaponId, itemId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            if (profile.GetTotalPackedLoadoutCount(itemId) > 0)
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        private static HashSet<string> BuildUpgradeNeededItemSet(
+            PlayerProfileState profile,
+            BunkerAndCraftingConfig bCfg,
+            out HashSet<string> vehicleNeededIds)
+        {
+            var needed = new HashSet<string>(StringComparer.Ordinal);
+            vehicleNeededIds = new HashSet<string>(StringComparer.Ordinal);
+            if (profile == null || bCfg == null)
+            {
+                return needed;
+            }
+
+            BunkerStationType[] stations = { BunkerStationType.Workbench, BunkerStationType.Medbay, BunkerStationType.Garage };
+            for (int s = 0; s < stations.Length; s++)
+            {
+                int currentLevel = profile.GetBunkerStationLevel(stations[s]);
+                BunkerStationDefinition def = bCfg.GetStation(stations[s]);
+                if (def == null) continue;
+                BunkerStationTier nextTier = def.GetTierForTargetLevel(currentLevel + 1);
+                if (nextTier == null) continue;
+                for (int m = 0; m < nextTier.RequiredMaterials.Count; m++)
+                {
+                    needed.Add(nextTier.RequiredMaterials[m].ItemId);
+                }
+            }
+
+            if (!profile.VehicleUnlocked && bCfg.VehicleUnlock != null)
+            {
+                for (int m = 0; m < bCfg.VehicleUnlock.RequiredMaterials.Count; m++)
+                {
+                    string id = bCfg.VehicleUnlock.RequiredMaterials[m].ItemId;
+                    needed.Add(id);
+                    vehicleNeededIds.Add(id);
+                }
+            }
+
+            return needed;
+        }
+
+        private static void AddItemStatusTag(VisualElement parent, string text, bool isEquipped)
+        {
+            var tag = new Label(text);
+            tag.AddToClassList("item-status-tag");
+            tag.AddToClassList(isEquipped ? "item-status-equipped" : "item-status-needed");
+            parent.Add(tag);
         }
 
         private static void AddRequirementChip(VisualElement parent, string text, bool isMet)

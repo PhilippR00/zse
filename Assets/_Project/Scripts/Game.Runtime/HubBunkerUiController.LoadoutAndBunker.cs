@@ -30,7 +30,6 @@ namespace ZSE.Game.Runtime
             bool hasFirearm = !string.IsNullOrWhiteSpace(selectedFirearmId) && profile != null && profile.Stash.GetCount(selectedFirearmId) > 0;
             bool meleeEquipped = _takeMelee && hasMelee;
             bool firearmEquipped = _takeFirearm && hasFirearm;
-            bool hasAntidote = profile != null && profile.Stash.GetCount(cfg.AntidoteItemId) > 0;
             int availAmmo = profile != null ? profile.Stash.GetCount(selectedAmmoId) : 0;
             int packedAmmo = profile != null ? profile.GetTotalPackedLoadoutCount(selectedAmmoId) : 0;
             bool infected = IsCurrentlyInfected();
@@ -92,7 +91,7 @@ namespace ZSE.Game.Runtime
                     "Nahkampf · {0} DMG · {1:0} m Lärm",
                     meleeStats.Damage,
                     meleeStats.EffectiveNoiseRadius)
-                : "Nahkampfwaffe hierhin ziehen";
+                : "Waffe aus dem Lager hierher ziehen";
             RenderWeaponDropSlot(
                 _loadoutMeleeDropSlot,
                 _loadoutMeleeEmptyGlyph,
@@ -102,7 +101,7 @@ namespace ZSE.Game.Runtime
                 _loadoutMeleeUnequipButton,
                 meleeEquipped,
                 meleeName,
-                "Platzhalter · Leer",
+                "NAHKAMPF-SLOT LEER",
                 meleeSubText);
 
             string firearmSubText;
@@ -124,7 +123,7 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                firearmSubText = "Schusswaffe hierhin ziehen";
+                firearmSubText = "Waffe aus dem Lager hierher ziehen";
             }
 
             RenderWeaponDropSlot(
@@ -136,16 +135,13 @@ namespace ZSE.Game.Runtime
                 _loadoutFirearmUnequipButton,
                 firearmEquipped,
                 firearmName,
-                "Platzhalter · Leer",
+                "SCHUSSWAFFEN-SLOT LEER",
                 firearmSubText);
 
             if (_loadoutAmmoTitle != null)
             {
                 _loadoutAmmoTitle.text = cfg.GetDisplayName(selectedAmmoId);
             }
-
-            // Legacy stepper & secure toggle controls remain null-safe if absent
-            UpdateToggle(_toggleSecureAntidoteButton, _secureAntidote && hasAntidote, hasAntidote, "GESCHÜTZT", "NICHT DABEI", "toggle-secure");
 
             if (_ammoAvailSub != null)
             {
@@ -157,26 +153,85 @@ namespace ZSE.Game.Runtime
                 _ammoCountValue.text = _ammoCount.ToString(CultureInfo.InvariantCulture);
             }
 
-            if (_ammoMinusButton != null)
-            {
-                _ammoMinusButton.SetEnabled(_ammoCount > 0);
-            }
-
-            if (_ammoPlusButton != null)
-            {
-                _ammoPlusButton.SetEnabled(_ammoCount < availAmmo);
-            }
-
-            if (_toggleTimeOfDayButton != null)
-            {
-                ApplyTimeOfDayButtonStyle(_toggleTimeOfDayButton, _timeOfDayPreset == RaidTimeOfDayPreset.QuarantineNight);
-            }
-
             // Interactive 4-Slot Firearm Modding Panel & Live Stats (Issues #1 & #42: Hide when no firearm is equipped!)
             SetVisible(_loadoutModdingPanel, firearmEquipped);
             if (firearmEquipped)
             {
                 RenderFirearmModdingPanel(selectedFirearmId, equippedMods, firearmStats, hasFirearm, wCfg, cfg, profile);
+            }
+
+            // Honest Armor / Damage Mitigation status (Core has NO armor/vest items — only crew_armor & skill_field_repair!)
+            CrewAndSkillsConfig csCfg = _crewAndSkillsConfig ?? CrewAndSkillsConfig.Default();
+            PlayerProgressionModifiers progMods = SkillTreeSystem.ComputeModifiers(profile, csCfg);
+            bool armorHired = profile != null && profile.HasCrewRole("crew_armor");
+            bool crewSupplied = CrewSystem.GetSupplyStatus(profile) == CrewSupplyStatus.Supplied;
+            bool armorActive = armorHired && crewSupplied;
+            int dmgMitPct = progMods.IncomingDamageMultiplier < 0.999f
+                ? (int)Math.Round((1f - progMods.IncomingDamageMultiplier) * 100f)
+                : 0;
+            int bleedMitPct = progMods.BiteBleedChanceReduction > 0.001f
+                ? (int)Math.Round(progMods.BiteBleedChanceReduction * 100f)
+                : 0;
+
+            if (_slotArmorSpecialist != null)
+            {
+                _slotArmorSpecialist.EnableInClassList("paperdoll-slot-active", armorActive);
+                _slotArmorSpecialist.EnableInClassList("paperdoll-slot-inactive", !armorActive);
+            }
+            if (_slotArmorSpecialistValue != null)
+            {
+                if (armorActive)
+                {
+                    _slotArmorSpecialistValue.text = string.Format(CultureInfo.InvariantCulture, "Aktiv · -{0} % Schaden / -15 % Blutung", dmgMitPct);
+                }
+                else if (armorHired)
+                {
+                    _slotArmorSpecialistValue.text = "Pausiert · Crew unterversorgt";
+                }
+                else
+                {
+                    _slotArmorSpecialistValue.text = "Nicht rekrutiert · Crew: -12 % Schaden";
+                }
+            }
+
+            if (_statDamageMitigationValue != null)
+            {
+                _statDamageMitigationValue.text = dmgMitPct > 0
+                    ? string.Format(CultureInfo.InvariantCulture, "-{0} %", dmgMitPct)
+                    : "—";
+                _statDamageMitigationValue.EnableInClassList("stat-moss", dmgMitPct > 0);
+            }
+
+            if (_statBleedMitigationValue != null)
+            {
+                _statBleedMitigationValue.text = bleedMitPct > 0
+                    ? string.Format(CultureInfo.InvariantCulture, "-{0} %", bleedMitPct)
+                    : "—";
+                _statBleedMitigationValue.EnableInClassList("stat-moss", bleedMitPct > 0);
+            }
+
+            // Show cross-link to Crafting when ammo is low or any compatible mod is missing
+            if (_loadoutToCraftingButton != null)
+            {
+                bool needsCraft = firearmEquipped && (packedAmmo + availAmmo < 24);
+                if (!needsCraft && firearmEquipped && wCfg.TryGetWeapon(selectedFirearmId, out WeaponDefinition eqWepDef))
+                {
+                    for (int s = (int)WeaponModSlot.Muzzle; s <= (int)WeaponModSlot.Rail; s++)
+                    {
+                        WeaponAttachmentFlags flag = WeaponUiFormatter.GetFlagForSlot((WeaponModSlot)s);
+                        if (!eqWepDef.SupportsAttachment(flag)) continue;
+                        string modItemId = wCfg.GetAttachmentItemId(flag);
+                        if ((equippedMods & flag) == 0 && (profile == null || profile.Stash.GetCount(modItemId) <= 0))
+                        {
+                            needsCraft = true;
+                            break;
+                        }
+                    }
+                }
+                SetVisible(_loadoutToCraftingButton, needsCraft);
+                _loadoutToCraftingButton.text = (firearmEquipped && packedAmmo + availAmmo < 24)
+                    ? "Munition craften →"
+                    : "Mods craften →";
             }
 
             // Paper-Doll live slots & Gear Stats
@@ -242,13 +297,6 @@ namespace ZSE.Game.Runtime
                     _statNoiseValue.text = "LEISE · 0 m";
                     _statNoiseValue.AddToClassList("stat-moss");
                 }
-            }
-
-            SectorDeployCheck deployCheck = EvaluateCurrentSectorDeployment();
-            if (_loadoutStartRaidButton != null)
-            {
-                _loadoutStartRaidButton.SetEnabled(deployCheck.CanDeploy);
-                _loadoutStartRaidButton.text = deployCheck.CanDeploy ? "EINSATZ STARTEN" : "EINSATZ GESPERRT";
             }
         }
 
@@ -1581,7 +1629,7 @@ namespace ZSE.Game.Runtime
             int activeStations = (workbenchLevel > 0 ? 1 : 0) + (medbayLevel > 0 ? 1 : 0) + (garageLevel > 0 ? 1 : 0);
             if (_bunkerActiveCount != null)
             {
-                _bunkerActiveCount.text = string.Format(CultureInfo.InvariantCulture, "{0} / 6 STATIONEN AKTIV", activeStations);
+                _bunkerActiveCount.text = string.Format(CultureInfo.InvariantCulture, "{0} / 3 STATIONEN AKTIV", activeStations);
             }
 
             if (_bunkerVehiclePill != null)
