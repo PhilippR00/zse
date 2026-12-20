@@ -214,6 +214,30 @@
       ]
     },
     {
+      "recipeId": "craft_machete",
+      "displayName": "Machete (×1)",
+      "description": "Geschliffene Stahlklinge für verlässliche Nahkampf-Treffer.",
+      "requiredStation": "Workbench",
+      "requiredStationLevel": 1,
+      "outputItemId": "melee_machete",
+      "outputQuantity": 1,
+      "ingredients": [
+        { "itemId": "loot_scrap_metal", "quantity": 3 }
+      ]
+    },
+    {
+      "recipeId": "craft_pipe_wrench",
+      "displayName": "Schwere Rohrzange (×1)",
+      "description": "Instandgesetztes Schwerwerkzeug mit hoher Schlagwucht auf kurze Distanz.",
+      "requiredStation": "Workbench",
+      "requiredStationLevel": 1,
+      "outputItemId": "melee_pipe_wrench",
+      "outputQuantity": 1,
+      "ingredients": [
+        { "itemId": "loot_scrap_metal", "quantity": 3 }
+      ]
+    },
+    {
       "recipeId": "craft_ammo_12g",
       "displayName": "12G Schrotpatronen (×8)",
       "description": "Acht handgeladene Kaliber-12-Schrotpatronen für die Vorderschaft-Schrotflinte.",
@@ -264,6 +288,19 @@
       ]
     },
     {
+      "recipeId": "craft_sledgehammer",
+      "displayName": "Vorschlaghammer (×1)",
+      "description": "Schwerer Zweihand-Hammer für verheerende Doppeltreffer.",
+      "requiredStation": "Workbench",
+      "requiredStationLevel": 2,
+      "outputItemId": "melee_sledgehammer",
+      "outputQuantity": 1,
+      "ingredients": [
+        { "itemId": "loot_scrap_metal", "quantity": 4 },
+        { "itemId": "loot_vehicle_parts", "quantity": 1 }
+      ]
+    },
+    {
       "recipeId": "craft_mod_suppressor",
       "displayName": "Schalldämpfer [SD] (×1)",
       "description": "Reduziert Schusslärm um über 60% sowie Mündungsfeuer (nicht für 12G Schrotflinte).",
@@ -279,7 +316,7 @@
     {
       "recipeId": "craft_smg_9mm",
       "displayName": "9mm Maschinenpistole (×1)",
-      "description": "Fertigt eine vollautomatische 9mm-MP für schnellen Häuserkampf.",
+      "description": "Fertigt eine umschaltbare 9mm-MP (Einzel / 3er-Salve / Vollauto) für schnellen Häuserkampf.",
       "requiredStation": "Workbench",
       "requiredStationLevel": 3,
       "outputItemId": "gun_smg_9mm",

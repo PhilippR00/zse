@@ -88,8 +88,9 @@ namespace ZSE.Game.Runtime
             string meleeSubText = meleeEquipped
                 ? string.Format(
                     CultureInfo.InvariantCulture,
-                    "Nahkampf · {0} DMG · {1:0} m Lärm",
+                    "{0} DMG · {1} · {2:0} m Lärm",
                     meleeStats.Damage,
+                    WeaponUiFormatter.FormatMeleeProfileSummaryDe(meleeStats),
                     meleeStats.EffectiveNoiseRadius)
                 : "Waffe aus dem Lager hierhin ziehen";
             RenderWeaponDropSlot(
@@ -113,12 +114,21 @@ namespace ZSE.Game.Runtime
                 string ammoInfo = profile != null && profile.HasPackedHubLoadoutItems
                     ? string.Format(CultureInfo.InvariantCulture, " · Im Rucksack: {0}", packedAmmo)
                     : string.Format(CultureInfo.InvariantCulture, " · Lager: {0}", availAmmo);
+                string modeLabel = firearmStats.CanToggleFireMode ? "Modi" : "Modus";
+                string modesText = WeaponUiFormatter.FormatSupportedFireModesDe(firearmStats.SupportedFireModes);
+                float cadenceCooldown = firearmStats.SupportsFireMode(WeaponFireMode.FullAuto)
+                    ? firearmStats.FullAutoCooldownSeconds
+                    : firearmStats.CooldownSeconds;
+                int rpm = cadenceCooldown > 0.001f ? Mathf.RoundToInt(60f / cadenceCooldown) : 0;
                 firearmSubText = string.Format(
                     CultureInfo.InvariantCulture,
-                    "Kaliber {0} · {1} · {2} Schuss{3}",
+                    "Kaliber {0} · {1} · {2} Schuss · {3}: {4} (~{5}/min){6}",
                     WeaponUiFormatter.GetCaliberLabel(selectedAmmoId),
                     dmgText,
                     firearmStats.MagazineCapacity,
+                    modeLabel,
+                    modesText,
+                    rpm,
                     ammoInfo);
             }
             else
@@ -521,10 +531,12 @@ namespace ZSE.Game.Runtime
             string firearmName = WeaponUiFormatter.GetWeaponDisplayName(selectedFirearmId, itemsConfig);
             if (_loadoutModHeaderTitle != null)
             {
+                string modesText = WeaponUiFormatter.FormatSupportedFireModesDe(stats.SupportedFireModes);
                 _loadoutModHeaderTitle.text = string.Format(
                     CultureInfo.InvariantCulture,
-                    "WAFFEN-MODS · {0}",
-                    firearmName.ToUpperInvariant());
+                    "WAFFEN-MODS · {0} · {1}",
+                    firearmName.ToUpperInvariant(),
+                    modesText);
             }
 
             if (_loadoutModBadgesPill != null)
@@ -742,6 +754,7 @@ namespace ZSE.Game.Runtime
 
             _stashList.Clear();
             ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            WeaponCatalogConfig wCfg = _session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default();
             PlayerProfileState profile = _session != null ? _session.Profile : null;
             List<ItemStack> allItems = profile != null ? profile.Stash.ToSortedList() : new List<ItemStack>();
             string equippedMeleeId = _takeMelee && profile != null ? (profile.SelectedMeleeWeaponId ?? string.Empty) : string.Empty;
@@ -807,13 +820,43 @@ namespace ZSE.Game.Runtime
                 int unitValue = hasDef ? def.ValueCredits : 0;
                 string dimText = hasDef ? string.Format(CultureInfo.InvariantCulture, "{0}×{1}", def.GridWidth, def.GridHeight) : "1×1";
                 float stackWeight = hasDef ? def.WeightKg * stack.Quantity : 0.25f * stack.Quantity;
-                var metaLabel = new Label(string.Format(
-                    CultureInfo.InvariantCulture,
-                    "{0} · {1} · {2:0.0} kg · {3} CR",
-                    GetCategoryGermanLabel(stack.ItemId, cat),
-                    dimText,
-                    stackWeight,
-                    unitValue));
+                string metaText;
+                if ((cat == ItemCategory.MeleeWeapon || cat == ItemCategory.Firearm) && wCfg.TryGetWeapon(stack.ItemId, out WeaponDefinition stashWeaponDef))
+                {
+                    WeaponStatsSnapshot stashStats = wCfg.BuildWeaponStatsSnapshot(stashWeaponDef.WeaponId, WeaponAttachmentFlags.None);
+                    if (cat == ItemCategory.MeleeWeapon)
+                    {
+                        metaText = string.Format(
+                            CultureInfo.InvariantCulture,
+                            "{0} DMG · {1} · {2} · {3:0.0} kg · {4} CR",
+                            stashStats.Damage,
+                            WeaponUiFormatter.FormatMeleeProfileSummaryDe(stashStats),
+                            dimText,
+                            stackWeight,
+                            unitValue);
+                    }
+                    else
+                    {
+                        metaText = string.Format(
+                            CultureInfo.InvariantCulture,
+                            "Schusswaffe · {0} · {1} · {2:0.0} kg · {3} CR",
+                            WeaponUiFormatter.FormatSupportedFireModesDe(stashStats.SupportedFireModes),
+                            dimText,
+                            stackWeight,
+                            unitValue);
+                    }
+                }
+                else
+                {
+                    metaText = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0} · {1} · {2:0.0} kg · {3} CR",
+                        GetCategoryGermanLabel(stack.ItemId, cat),
+                        dimText,
+                        stackWeight,
+                        unitValue);
+                }
+                var metaLabel = new Label(metaText);
                 metaLabel.AddToClassList("stash-item-meta");
 
                 copy.Add(nameRow);

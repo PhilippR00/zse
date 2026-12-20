@@ -733,7 +733,7 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
    ============================================================================ */
 
 .weapon-card {
-    min-width: 288px;
+    min-width: 312px;
     padding: 9px 12px;
     flex-direction: column;
     align-items: stretch;
@@ -780,6 +780,7 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 }
 
 .weapon-caliber-pill {
+    flex-shrink: 0;
     margin-left: 7px;
     padding: 1px 6px;
     border-radius: var(--zse-radius-sm);
@@ -790,6 +791,38 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     font-size: 9px;
     -unity-font-style: bold;
     letter-spacing: 0.6px;
+}
+
+.weapon-firemode-badge {
+    flex-shrink: 0;
+    margin-left: 5px;
+    padding: 1px 5px;
+    border-radius: var(--zse-radius-sm);
+    background-color: var(--zse-line-16);
+    border-width: 1px;
+    border-color: var(--zse-border-strong);
+    color: var(--zse-text-primary);
+    font-size: 9px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+}
+
+.firemode-semi {
+    background-color: var(--zse-line-16);
+    border-color: var(--zse-border-strong);
+    color: var(--zse-text-primary);
+}
+
+.firemode-burst {
+    background-color: var(--zse-amber-16);
+    border-color: var(--zse-border-amber);
+    color: var(--zse-amber-highlight);
+}
+
+.firemode-auto {
+    background-color: var(--zse-red-20);
+    border-color: var(--zse-red-soft);
+    color: var(--zse-red-pale);
 }
 
 .weapon-name {

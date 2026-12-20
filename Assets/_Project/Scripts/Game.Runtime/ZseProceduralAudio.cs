@@ -44,9 +44,14 @@ namespace ZSE.Game.Runtime
         private AudioClip _clipKnifeHit;
         private AudioClip _clipFireAxeSwing;
         private AudioClip _clipFireAxeHit;
+        private AudioClip _clipWoodBatSwing;
+        private AudioClip _clipWoodBatHit;
+        private AudioClip _clipHeavyHammerSwing;
+        private AudioClip _clipHeavyHammerHit;
         private AudioClip _clipKillConfirm;
         private AudioClip _clipFootstep;
         private AudioClip _clipFlashlightClick;
+        private AudioClip _clipFireModeClick;
         private AudioClip _clipLootPickup;
         private AudioClip _clipBite;
         private AudioClip _clipAlarmPulse;
@@ -128,7 +133,10 @@ namespace ZSE.Game.Runtime
 
             if (_combat != null)
             {
+                _combat.AttackResolved -= HandleAttackResolved;
                 _combat.AttackResolved += HandleAttackResolved;
+                _combat.FireModeChanged -= HandleFireModeChanged;
+                _combat.FireModeChanged += HandleFireModeChanged;
             }
 
             if (_coordinator != null)
@@ -166,6 +174,7 @@ namespace ZSE.Game.Runtime
             if (_combat != null)
             {
                 _combat.AttackResolved -= HandleAttackResolved;
+                _combat.FireModeChanged -= HandleFireModeChanged;
             }
 
             if (_coordinator != null)
@@ -193,9 +202,14 @@ namespace ZSE.Game.Runtime
             DestroyClip(ref _clipKnifeHit);
             DestroyClip(ref _clipFireAxeSwing);
             DestroyClip(ref _clipFireAxeHit);
+            DestroyClip(ref _clipWoodBatSwing);
+            DestroyClip(ref _clipWoodBatHit);
+            DestroyClip(ref _clipHeavyHammerSwing);
+            DestroyClip(ref _clipHeavyHammerHit);
             DestroyClip(ref _clipKillConfirm);
             DestroyClip(ref _clipFootstep);
             DestroyClip(ref _clipFlashlightClick);
+            DestroyClip(ref _clipFireModeClick);
             DestroyClip(ref _clipLootPickup);
             DestroyClip(ref _clipBite);
             DestroyClip(ref _clipAlarmPulse);
@@ -240,6 +254,8 @@ namespace ZSE.Game.Runtime
                 {
                     _combat.AttackResolved -= HandleAttackResolved;
                     _combat.AttackResolved += HandleAttackResolved;
+                    _combat.FireModeChanged -= HandleFireModeChanged;
+                    _combat.FireModeChanged += HandleFireModeChanged;
                 }
             }
 
@@ -357,6 +373,7 @@ namespace ZSE.Game.Runtime
         }
 
         public void PlayFlashlightClick() => PlayOneShotSafe(_clipFlashlightClick, 0.45f, 1.0f);
+        public void PlayFireModeClick() => PlayOneShotSafe(_clipFireModeClick, 0.42f, 1.0f);
         public void PlayLootPickup() => PlayOneShotSafe(_clipLootPickup, 0.50f, 1.0f);
         public void PlayReloadClick() => PlayOneShotSafe(_clipReloadClick, 0.52f, 1.0f);
         public void PlayEmptyClick() => PlayOneShotSafe(_clipEmptyClick, 0.46f, 1.0f);
@@ -473,13 +490,33 @@ namespace ZSE.Game.Runtime
                 case "melee_combat_knife":
                     volume = hitTarget ? 0.58f : 0.36f;
                     return hitTarget ? _clipKnifeHit : _clipKnifeSwing;
+                case "melee_machete":
+                    volume = hitTarget ? 0.68f : 0.44f;
+                    return hitTarget ? _clipKnifeHit : _clipKnifeSwing;
+                case "melee_police_baton":
+                    volume = hitTarget ? 0.62f : 0.40f;
+                    return hitTarget ? _clipMeleeHit : _clipMeleeSwing;
+                case "melee_pipe_wrench":
+                    volume = hitTarget ? 0.78f : 0.52f;
+                    return hitTarget ? _clipMeleeHit : _clipMeleeSwing;
+                case "melee_baseball_bat":
+                    volume = hitTarget ? 0.76f : 0.50f;
+                    return hitTarget ? _clipWoodBatHit : _clipWoodBatSwing;
                 case "melee_fire_axe":
                     volume = hitTarget ? 0.84f : 0.56f;
                     return hitTarget ? _clipFireAxeHit : _clipFireAxeSwing;
+                case "melee_sledgehammer":
+                    volume = hitTarget ? 0.90f : 0.60f;
+                    return hitTarget ? _clipHeavyHammerHit : _clipHeavyHammerSwing;
                 default:
                     volume = hitTarget ? 0.72f : 0.48f;
                     return hitTarget ? _clipMeleeHit : _clipMeleeSwing;
             }
+        }
+
+        private void HandleFireModeChanged(WeaponFireMode mode)
+        {
+            PlayFireModeClick();
         }
 
         private void HandleAttackResolved(AttackAttemptResult result, bool hitTarget, bool killedTarget)
@@ -648,6 +685,39 @@ namespace ZSE.Game.Runtime
                 return Mathf.Clamp(thud * 0.90f + chop, -1f, 1f);
             });
 
+            // Resonant hardwood baseball bat swing & crack
+            _clipWoodBatSwing = SynthClip("ZSE_WoodBatSwing", 0.24f, (t, rng) =>
+            {
+                float env = Mathf.Sin(Mathf.Clamp01(t / 0.24f) * Mathf.PI);
+                float whoosh = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.44f * env;
+                float midAir = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(290f, 125f, t / 0.24f)) * 0.26f * env;
+                return Mathf.Clamp(whoosh + midAir, -1f, 1f);
+            });
+
+            _clipWoodBatHit = SynthClip("ZSE_WoodBatHit", 0.20f, (t, rng) =>
+            {
+                float crack = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(480f, 170f, Mathf.Min(1f, t * 18f))) * 0.68f * Mathf.Exp(-t * 24f);
+                float knock = Mathf.Sin(t * 2f * Mathf.PI * 310f) * 0.34f * Mathf.Exp(-t * 19f);
+                float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.46f * Mathf.Exp(-t * 38f);
+                return Mathf.Clamp(crack + knock + snap, -1f, 1f);
+            });
+
+            // Deep heavy sledgehammer swing & low-end impact
+            _clipHeavyHammerSwing = SynthClip("ZSE_SledgeSwing", 0.40f, (t, rng) =>
+            {
+                float env = Mathf.Sin(Mathf.Clamp01(t / 0.40f) * Mathf.PI);
+                float air = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.56f * env;
+                float rumble = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(135f, 52f, t / 0.40f)) * 0.42f * env;
+                return Mathf.Clamp(air + rumble, -1f, 1f);
+            });
+
+            _clipHeavyHammerHit = SynthClip("ZSE_SledgeHit", 0.36f, (t, rng) =>
+            {
+                float boom = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(118f, 30f, Mathf.Min(1f, t * 8f))) * Mathf.Exp(-t * 10.5f);
+                float crunch = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.62f * Mathf.Exp(-t * 20f);
+                return Mathf.Clamp(boom * 0.95f + crunch, -1f, 1f);
+            });
+
             _clipKillConfirm = SynthClip("ZSE_KillThud", 0.16f, (t, _) =>
             {
                 return Mathf.Sin(t * 2f * Mathf.PI * 130f) * 0.5f * Mathf.Exp(-t * 22f);
@@ -665,6 +735,16 @@ namespace ZSE.Game.Runtime
                 float click = Mathf.Sin(t * 2f * Mathf.PI * 1850f) * Mathf.Exp(-t * 110f);
                 float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.35f * Mathf.Exp(-t * 95f);
                 return Mathf.Clamp(click * 0.55f + snap, -1f, 1f);
+            });
+
+            // Short crisp mechanical fire-mode selector lever click
+            _clipFireModeClick = SynthClip("ZSE_FireModeClick", 0.048f, (t, rng) =>
+            {
+                float notch = Mathf.Sin(t * 2f * Mathf.PI * 1450f) * 0.55f * Mathf.Exp(-t * 130f);
+                float latch = t > 0.016f
+                    ? (Mathf.Sin((t - 0.016f) * 2f * Mathf.PI * 2550f) * 0.50f + (float)(rng.NextDouble() * 2.0 - 1.0) * 0.25f) * Mathf.Exp(-(t - 0.016f) * 145f)
+                    : 0f;
+                return Mathf.Clamp((notch + latch) * 0.85f, -1f, 1f);
             });
 
             _clipLootPickup = SynthClip("ZSE_LootLatch", 0.18f, (t, _) =>

@@ -1610,6 +1610,13 @@ namespace ZSE.Game.Runtime
             Texture2D serialized = itemId switch
             {
                 "melee_crowbar" => _iconCrowbar,
+                "melee_police_baton" => _iconCrowbar,
+                "melee_pipe_wrench" => _iconCrowbar,
+                "melee_combat_knife" => null,
+                "melee_machete" => null,
+                "melee_baseball_bat" => null,
+                "melee_fire_axe" => null,
+                "melee_sledgehammer" => null,
                 "gun_pistol_9mm" => _iconPistol,
                 "ammo_9mm" => _iconAmmo,
                 "med_antidote" => _iconAntidote,
@@ -1677,7 +1684,12 @@ namespace ZSE.Game.Runtime
             {
                 case "melee_crowbar": return wide ? "Brechstange" : "Stange";
                 case "melee_combat_knife": return "Messer";
+                case "melee_police_baton": return wide ? "Schlagstock" : "Schlagst.";
+                case "melee_machete": return "Machete";
+                case "melee_pipe_wrench": return wide ? "Rohrzange" : "Rohrz.";
+                case "melee_baseball_bat": return "Schläger";
                 case "melee_fire_axe": return extraWide ? "Feueraxt" : "Axt";
+                case "melee_sledgehammer": return extraWide ? "Vorschlagh." : "V-Hammer";
                 case "gun_pistol_9mm": return wide ? "9mm Pistole" : "Pistole";
                 case "gun_smg_9mm": return wide ? "9mm MP" : "MP";
                 case "gun_shotgun_12g": return extraWide ? "12G Flinte" : (wide ? "12G Pump" : "12G");

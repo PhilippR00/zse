@@ -107,6 +107,7 @@ namespace ZSE.Game.Runtime
         public float ReviveProgress01;
         public byte WeaponIndex;
         public ushort AttachmentFlags;
+        public byte FireMode;
         public byte Extracting; // 0 = none, 1 = quiet, 2 = loud
         public float ExtractionRemainingSeconds;
         public float ExtractionProgress01;
@@ -132,6 +133,7 @@ namespace ZSE.Game.Runtime
             serializer.SerializeValue(ref ReviveProgress01);
             serializer.SerializeValue(ref WeaponIndex);
             serializer.SerializeValue(ref AttachmentFlags);
+            serializer.SerializeValue(ref FireMode);
             serializer.SerializeValue(ref Extracting);
             serializer.SerializeValue(ref ExtractionRemainingSeconds);
             serializer.SerializeValue(ref ExtractionProgress01);
@@ -160,6 +162,7 @@ namespace ZSE.Game.Runtime
                    Mathf.Abs(ReviveProgress01 - other.ReviveProgress01) < 0.01f &&
                    WeaponIndex == other.WeaponIndex &&
                    AttachmentFlags == other.AttachmentFlags &&
+                   FireMode == other.FireMode &&
                    Extracting == other.Extracting &&
                    Mathf.Abs(ExtractionRemainingSeconds - other.ExtractionRemainingSeconds) < 0.05f &&
                    Mathf.Abs(ExtractionProgress01 - other.ExtractionProgress01) < 0.01f &&
@@ -1517,6 +1520,13 @@ namespace ZSE.Game.Runtime
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void RequestClientCycleFireModeServerRpc(RpcParams rpcParams = default)
+        {
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            _coordinator?.ApplyClientCycleFireModeOnHost(senderId);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RequestClientReloadServerRpc(RpcParams rpcParams = default)
         {
             ulong senderId = rpcParams.Receive.SenderClientId;
@@ -2084,12 +2094,18 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            ulong hostId = NetworkManager != null ? NetworkManager.LocalClientId : 0UL;
+            PlayerCombatState hostCombatState = _coordinator.CombatBridge != null ? _coordinator.CombatBridge.CombatState : null;
+
             for (int slot = 0; slot < 4; slot++)
             {
                 CoopParticipantSnapshotNetData snap = default;
                 if (slot < pSys.Participants.Count && pSys.Participants[slot] != null)
                 {
                     CoopRaidParticipantState p = pSys.Participants[slot];
+                    byte fireMode = p.ClientId == hostId && hostCombatState != null
+                        ? (byte)hostCombatState.ActiveFireMode
+                        : (byte)p.ActiveFireMode;
                     snap = new CoopParticipantSnapshotNetData
                     {
                         Occupied = true,
@@ -2110,6 +2126,7 @@ namespace ZSE.Game.Runtime
                         ReviveProgress01 = p.ReviveProgress01,
                         WeaponIndex = p.EquippedWeaponIndex,
                         AttachmentFlags = (ushort)p.ActiveAttachments,
+                        FireMode = fireMode,
                         Extracting = (byte)(p.IsExtracting ? (p.IsExtractingLoud ? 2 : 1) : 0),
                         ExtractionRemainingSeconds = p.ExtractionRemainingSeconds,
                         ExtractionProgress01 = p.ExtractionProgress01,

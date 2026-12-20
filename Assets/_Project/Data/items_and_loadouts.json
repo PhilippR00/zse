@@ -1,6 +1,39 @@
 {
   "items": [
     {
+      "id": "melee_combat_knife",
+      "displayName": "Kampfmesser",
+      "category": "MeleeWeapon",
+      "valueCredits": 95,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.45,
+      "description": "Leichtes taktisches Kampfmesser. Sehr schnelle Schlagfolge bei minimalem Ausdauerverbrauch."
+    },
+    {
+      "id": "melee_police_baton",
+      "displayName": "Taktischer Schlagstock",
+      "category": "MeleeWeapon",
+      "valueCredits": 110,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 2,
+      "weightKg": 0.75,
+      "description": "Robuster Einsatz-Schlagstock mit hoher Schwungfrequenz und präzisem Trefferbogen."
+    },
+    {
+      "id": "melee_machete",
+      "displayName": "Machete",
+      "category": "MeleeWeapon",
+      "valueCredits": 145,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 2,
+      "weightKg": 1.10,
+      "description": "Ausbalancierte Buschmesser-Klinge mit solidem Schaden und guter Reichweite im Nahkampf."
+    },
+    {
       "id": "melee_crowbar",
       "displayName": "Brechstange",
       "category": "MeleeWeapon",
@@ -12,15 +45,26 @@
       "description": "Robuste Stahl-Brechstange für leisen Nahkampf."
     },
     {
-      "id": "melee_combat_knife",
-      "displayName": "Kampfmesser",
+      "id": "melee_pipe_wrench",
+      "displayName": "Schwere Rohrzange",
       "category": "MeleeWeapon",
-      "valueCredits": 95,
+      "valueCredits": 135,
       "maxStack": 1,
       "gridWidth": 1,
-      "gridHeight": 1,
-      "weightKg": 0.45,
-      "description": "Leichtes taktisches Kampfmesser. Sehr schnelle Schlagfolge bei minimalem Ausdauerverbrauch."
+      "gridHeight": 2,
+      "weightKg": 2.15,
+      "description": "Massive Stahl-Rohrzange mit wuchtiger Durchschlagskraft auf kurze Distanz."
+    },
+    {
+      "id": "melee_baseball_bat",
+      "displayName": "Baseballschläger",
+      "category": "MeleeWeapon",
+      "valueCredits": 125,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 3,
+      "weightKg": 1.55,
+      "description": "Klassischer Holzschläger mit breitem Schwungbogen — kann bis zu zwei Gegner gleichzeitig treffen."
     },
     {
       "id": "melee_fire_axe",
@@ -34,6 +78,17 @@
       "description": "Schwere Rettungsaxt mit hoher Reichweite und Durchschlagskraft, aber hohem Arm-Stamina-Verbrauch."
     },
     {
+      "id": "melee_sledgehammer",
+      "displayName": "Vorschlaghammer",
+      "category": "MeleeWeapon",
+      "valueCredits": 290,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 3,
+      "weightKg": 4.20,
+      "description": "Schwerer Zweihand-Vorschlaghammer mit verheerender Wucht gegen bis zu zwei Ziele, aber sehr hohem Kraftaufwand."
+    },
+    {
       "id": "gun_pistol_9mm",
       "displayName": "9mm Pistole",
       "category": "Firearm",
@@ -42,7 +97,7 @@
       "gridWidth": 2,
       "gridHeight": 1,
       "weightKg": 1.15,
-      "description": "Kompakte 9mm-Dienstpistole. Laut, aber effektiv auf Distanz."
+      "description": "Kompakte 9mm-Dienstpistole (Einzelschuss). Laut, aber präzise und zuverlässig auf Distanz."
     },
     {
       "id": "gun_smg_9mm",
@@ -53,7 +108,7 @@
       "gridWidth": 2,
       "gridHeight": 2,
       "weightKg": 2.35,
-      "description": "Kompakte 9mm-MP mit hoher Feuerrate für Nah- und Mitteldistanz. Ideal mit Schalldämpfer."
+      "description": "Kompakte 9mm-MP (Einzel / 3er-Salve / Vollauto) mit hoher Kadenz für Nah- und Mitteldistanz. Ideal mit Schalldämpfer."
     },
     {
       "id": "gun_shotgun_12g",
@@ -64,7 +119,7 @@
       "gridWidth": 3,
       "gridHeight": 1,
       "weightKg": 3.20,
-      "description": "Robuste 12-Gauge-Pumpgun mit verheerender Multi-Pellet-Stoppwirkung im Häuserkampf."
+      "description": "Robuste 12-Gauge-Pumpgun (Einzelschuss) mit verheerender Multi-Pellet-Stoppwirkung im Häuserkampf."
     },
     {
       "id": "gun_carbine_556",
@@ -75,7 +130,7 @@
       "gridWidth": 3,
       "gridHeight": 2,
       "weightKg": 3.05,
-      "description": "Halbautomatischer 5.56×45mm-Karabiner mit hoher Präzision und Reichweite."
+      "description": "Umschaltbarer 5.56×45mm-Einsatzkarabiner (Einzelschuss / Dauerfeuer) mit hoher Präzision und Reichweite."
     },
     {
       "id": "ammo_9mm",

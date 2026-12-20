@@ -326,8 +326,58 @@ namespace ZSE.Game.Runtime
             RequestCompleteDeath(RaidOutcome.Died);
         }
 
+        private PlayerCombatBridge _fireModeSubscribedBridge;
+
+        private void EnsureFireModeSubscription()
+        {
+            if (_fireModeSubscribedBridge == _combatBridge)
+            {
+                return;
+            }
+
+            DetachFireModeSubscription();
+            if (_combatBridge != null)
+            {
+                _combatBridge.FireModeChanged -= HandleFireModeChanged;
+                _combatBridge.FireModeChanged += HandleFireModeChanged;
+                _fireModeSubscribedBridge = _combatBridge;
+            }
+        }
+
+        private void DetachFireModeSubscription()
+        {
+            if (_fireModeSubscribedBridge != null)
+            {
+                _fireModeSubscribedBridge.FireModeChanged -= HandleFireModeChanged;
+                _fireModeSubscribedBridge = null;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            DetachFireModeSubscription();
+        }
+
+        private void HandleFireModeChanged(WeaponFireMode mode)
+        {
+            ShowToast($"Feuermodus: {WeaponUiFormatter.GetFireModeDisplayNameDe(mode)}", 1.4f);
+            if (IsAuthority)
+            {
+                RefreshRaidHud();
+            }
+            else
+            {
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                {
+                    RefreshClientRaidHudFromNetwork(_cachedNetAuth);
+                }
+            }
+        }
+
         private void HandleWeaponStateChanged()
         {
+            EnsureFireModeSubscription();
             SyncTacticalLightToAtmosphere();
             RefreshRaidHud();
         }
@@ -414,6 +464,7 @@ namespace ZSE.Game.Runtime
 
             if (_combatBridge != null)
             {
+                EnsureFireModeSubscription();
                 if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
                 _combatBridge.BindNetworkAuthority(_cachedNetAuth);
                 _combatBridge.BindSharedNoiseBus(_noiseBus);
@@ -675,8 +726,13 @@ namespace ZSE.Game.Runtime
 
             if (!inRaid)
             {
+                DetachFireModeSubscription();
                 SetInventoryOverlayOpen(false);
                 SetOptionsModalOpen(false);
+            }
+            else
+            {
+                EnsureFireModeSubscription();
             }
         }
 
@@ -700,6 +756,8 @@ namespace ZSE.Game.Runtime
             {
                 return;
             }
+
+            EnsureFireModeSubscription();
 
             int antidotes = _session.CurrentRaid != null
                 ? _session.CurrentRaid.GetTotalCount(_session.Config.AntidoteItemId)
@@ -1060,6 +1118,8 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            EnsureFireModeSubscription();
+
             bool inRaid = (GameLoopPhase)netAuth.LoopPhase.Value == GameLoopPhase.InRaid;
             bool showHud = (inRaid && (!_clientOutcomeRecorded || _clientViewingSpectatorInsteadOfSummary)) ||
                            (_clientOutcomeRecorded && _clientViewingSpectatorInsteadOfSummary);
@@ -1104,6 +1164,7 @@ namespace ZSE.Game.Runtime
                         ? ActiveWeaponSlot.Firearm
                         : ActiveWeaponSlot.Melee;
                     ActiveWeaponSlot effectiveSlot = _combatBridge.ResolveEffectiveReplicatedWeaponSlot(rawReplicatedSlot);
+                    WeaponFireMode effectiveMode = _combatBridge.ResolveEffectiveReplicatedFireMode((WeaponFireMode)snap.FireMode);
                     bool slotChanged = _combatBridge.CombatState.ApplyReplicatedParticipantSnapshot(
                         Mathf.RoundToInt(snap.Health),
                         Mathf.Max(1, Mathf.RoundToInt(snap.MaxHealth)),
@@ -1111,7 +1172,8 @@ namespace ZSE.Game.Runtime
                         snap.ArmStamina,
                         snap.AmmoInMag,
                         snap.AmmoReserve,
-                        effectiveSlot);
+                        effectiveSlot,
+                        effectiveMode);
                     if (slotChanged)
                     {
                         _combatBridge.SyncWeaponVisuals();

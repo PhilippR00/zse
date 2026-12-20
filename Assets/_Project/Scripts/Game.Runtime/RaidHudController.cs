@@ -113,6 +113,7 @@ namespace ZSE.Game.Runtime
         private ItemCategory _lastWeaponIconCategory = ItemCategory.Loot;
         private Label _weaponNameValue;
         private Label _weaponCaliberPill;
+        private Label _weaponFireModeBadge;
         private Label _weaponModSdBadge;
         private Label _weaponModOptBadge;
         private Label _weaponModMagBadge;
@@ -259,6 +260,8 @@ namespace ZSE.Game.Runtime
         public string CurrentRaidTimerText => _raidTimerValue != null ? _raidTimerValue.text : string.Empty;
         public string CurrentWeaponText => _weaponNameValue != null ? _weaponNameValue.text : string.Empty;
         public string CurrentCaliberText => _weaponCaliberPill != null ? _weaponCaliberPill.text : string.Empty;
+        public bool IsFireModeBadgeVisible => _weaponFireModeBadge != null && !_weaponFireModeBadge.ClassListContains("hidden");
+        public string CurrentFireModeBadgeText => _weaponFireModeBadge != null ? _weaponFireModeBadge.text : string.Empty;
         public string CurrentAmmoText => _ammoValue != null ? _ammoValue.text : string.Empty;
         public string CurrentNoiseText => _noiseValue != null ? _noiseValue.text : string.Empty;
         public string CurrentNoiseProfileText => _weaponNoiseProfileValue != null ? _weaponNoiseProfileValue.text : string.Empty;
@@ -933,6 +936,7 @@ namespace ZSE.Game.Runtime
             _weaponIcon = Root.Q("weapon-icon");
             _weaponNameValue = Root.Q<Label>("weapon-name-value");
             _weaponCaliberPill = Root.Q<Label>("weapon-caliber-pill");
+            _weaponFireModeBadge = Root.Q<Label>("weapon-firemode-badge");
             _weaponModSdBadge = Root.Q<Label>("weapon-mod-sd-badge");
             _weaponModOptBadge = Root.Q<Label>("weapon-mod-opt-badge");
             _weaponModMagBadge = Root.Q<Label>("weapon-mod-mag-badge");
@@ -1525,6 +1529,32 @@ namespace ZSE.Game.Runtime
                         : "NAHKAMPF";
                 }
 
+                if (_weaponFireModeBadge != null)
+                {
+                    SetVisible(_weaponFireModeBadge, showFirearmDetails);
+                    _weaponFireModeBadge.RemoveFromClassList("firemode-semi");
+                    _weaponFireModeBadge.RemoveFromClassList("firemode-burst");
+                    _weaponFireModeBadge.RemoveFromClassList("firemode-auto");
+
+                    if (showFirearmDetails)
+                    {
+                        WeaponFireMode activeMode = activeWeaponStats.NormalizeFireMode(_combatState.ActiveFireMode);
+                        string badge = WeaponUiFormatter.GetFireModeShortBadgeDe(activeMode);
+                        _weaponFireModeBadge.text = _combatState.CanToggleFireMode ? $"{badge} [X]" : badge;
+                        string modeClass = activeMode switch
+                        {
+                            WeaponFireMode.Burst => "firemode-burst",
+                            WeaponFireMode.FullAuto => "firemode-auto",
+                            _ => "firemode-semi"
+                        };
+                        _weaponFireModeBadge.AddToClassList(modeClass);
+                    }
+                    else
+                    {
+                        _weaponFireModeBadge.text = string.Empty;
+                    }
+                }
+
                 SetVisible(_weaponModSdBadge, (equippedMods & WeaponAttachmentFlags.Suppressor) != 0);
                 SetVisible(_weaponModOptBadge, (equippedMods & WeaponAttachmentFlags.Optic) != 0);
                 SetVisible(_weaponModMagBadge, (equippedMods & WeaponAttachmentFlags.ExtendedMagazine) != 0);
@@ -1546,7 +1576,19 @@ namespace ZSE.Game.Runtime
 
                 if (_weaponNoiseProfileValue != null)
                 {
-                    _weaponNoiseProfileValue.text = WeaponUiFormatter.FormatNoiseProfileDe(activeWeaponStats, out bool isStealthNoise);
+                    string baseNoise = WeaponUiFormatter.FormatNoiseProfileDe(activeWeaponStats, out bool isStealthNoise);
+                    if (!showFirearmDetails && _combatState.ActiveSlot == ActiveWeaponSlot.Melee)
+                    {
+                        string meleeReach = activeWeaponStats.MeleeMaxTargets > 1
+                            ? string.Format(CultureInfo.InvariantCulture, " · {0:0.0} m · {1}×", activeWeaponStats.RangeMeters, activeWeaponStats.MeleeMaxTargets)
+                            : string.Format(CultureInfo.InvariantCulture, " · {0:0.0} m", activeWeaponStats.RangeMeters);
+                        _weaponNoiseProfileValue.text = baseNoise + meleeReach;
+                    }
+                    else
+                    {
+                        _weaponNoiseProfileValue.text = baseNoise;
+                    }
+
                     _weaponNoiseProfileValue.RemoveFromClassList("weapon-noise-stealth");
                     _weaponNoiseProfileValue.RemoveFromClassList("weapon-noise-loud");
                     _weaponNoiseProfileValue.AddToClassList(isStealthNoise ? "weapon-noise-stealth" : "weapon-noise-loud");

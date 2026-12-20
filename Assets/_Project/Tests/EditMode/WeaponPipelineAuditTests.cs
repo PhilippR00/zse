@@ -123,10 +123,27 @@ namespace ZSE.Tests.EditMode
             for (int i = 0; i < visuals.weapons.Count; i++) visWeaponIds.Add(visuals.weapons[i].weaponId);
 
             var manWeaponIds = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < manifest.weapons.Count; i++) manWeaponIds.Add(manifest.weapons[i].weaponId);
+            var manFbxNames = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < manifest.weapons.Count; i++)
+            {
+                manWeaponIds.Add(manifest.weapons[i].weaponId);
+                if (!string.IsNullOrWhiteSpace(manifest.weapons[i].fbxName))
+                {
+                    manFbxNames.Add(manifest.weapons[i].fbxName);
+                }
+            }
 
             Assert.That(visWeaponIds, Is.EquivalentTo(simWeaponIds), "weapon_visuals.json weapons must match weapons.json 1:1.");
-            Assert.That(manWeaponIds, Is.EquivalentTo(simWeaponIds), "weapon_pipeline_manifest.json weapons must match weapons.json 1:1.");
+            Assert.That(manWeaponIds, Is.SubsetOf(simWeaponIds), "weapon_pipeline_manifest.json weapons must be a subset of weapons.json.");
+
+            for (int i = 0; i < visuals.weapons.Count; i++)
+            {
+                VisualsWeaponDto vw = visuals.weapons[i];
+                Assert.That(string.IsNullOrWhiteSpace(vw.sourceFbxName), Is.False,
+                    $"weapon_visuals.json weapon '{vw.weaponId}' must specify a non-empty sourceFbxName.");
+                Assert.That(manFbxNames.Contains(vw.sourceFbxName), Is.True,
+                    $"weapon_visuals.json weapon '{vw.weaponId}' references unknown sourceFbxName '{vw.sourceFbxName}' missing from weapon_pipeline_manifest.json.");
+            }
 
             var simAttIds = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < simCatalog.Attachments.Count; i++) simAttIds.Add(simCatalog.Attachments[i].ItemId);
@@ -218,7 +235,16 @@ namespace ZSE.Tests.EditMode
             ManifestRootDto manifest = JsonUtility.FromJson<ManifestRootDto>(File.ReadAllText(ManifestPath));
 
             var manifestWeapons = new Dictionary<string, ManifestWeaponDto>(StringComparer.Ordinal);
-            for (int i = 0; i < manifest.weapons.Count; i++) manifestWeapons[manifest.weapons[i].weaponId] = manifest.weapons[i];
+            var manifestWeaponsByFbx = new Dictionary<string, ManifestWeaponDto>(StringComparer.Ordinal);
+            for (int i = 0; i < manifest.weapons.Count; i++)
+            {
+                ManifestWeaponDto mwEntry = manifest.weapons[i];
+                manifestWeapons[mwEntry.weaponId] = mwEntry;
+                if (!string.IsNullOrWhiteSpace(mwEntry.fbxName))
+                {
+                    manifestWeaponsByFbx[mwEntry.fbxName] = mwEntry;
+                }
+            }
 
             var manifestAtts = new Dictionary<string, ManifestAttachmentDto>(StringComparer.Ordinal);
             for (int i = 0; i < manifest.attachments.Count; i++) manifestAtts[manifest.attachments[i].itemId] = manifest.attachments[i];
@@ -238,7 +264,11 @@ namespace ZSE.Tests.EditMode
 
                 if (w.assetVersion >= 2)
                 {
-                    ManifestWeaponDto mw = manifestWeapons[w.weaponId];
+                    if (!manifestWeapons.TryGetValue(w.weaponId, out ManifestWeaponDto mw))
+                    {
+                        Assert.That(manifestWeaponsByFbx.TryGetValue(w.sourceFbxName, out mw), Is.True,
+                            $"Missing manifest entry for v2 weapon '{w.weaponId}' (sourceFbxName='{w.sourceFbxName}').");
+                    }
                     AssertV2Contracts(fpPrefab, fpPath, mw.polyBudget, mw.requiredAnchors);
                     AssertV2Contracts(worldPrefab, worldPath, mw.polyBudget, mw.requiredAnchors);
                 }

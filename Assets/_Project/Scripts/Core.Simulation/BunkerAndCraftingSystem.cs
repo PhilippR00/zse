@@ -594,6 +594,152 @@ namespace ZSE.Core.Simulation
                             new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 },
                             new ItemStackData { itemId = "loot_electronics", quantity = 2 }
                         }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_combat_knife",
+                        displayName = "Kampfmesser (×1)",
+                        description = "Geschliffene Zivilschutz-Klinge für schnelle, extrem leise Nahkampfangriffe.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 1,
+                        outputItemId = "melee_combat_knife",
+                        outputQuantity = 1,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_machete",
+                        displayName = "Machete (×1)",
+                        description = "Geschliffene Stahlklinge für verlässliche Nahkampf-Treffer.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 1,
+                        outputItemId = "melee_machete",
+                        outputQuantity = 1,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_pipe_wrench",
+                        displayName = "Schwere Rohrzange (×1)",
+                        description = "Instandgesetztes Schwerwerkzeug mit hoher Schlagwucht auf kurze Distanz.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 1,
+                        outputItemId = "melee_pipe_wrench",
+                        outputQuantity = 1,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_ammo_12g",
+                        displayName = "12G Schrotpatronen (×8)",
+                        description = "Acht handgeladene Kaliber-12-Schrotpatronen für die Vorderschaft-Schrotflinte.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 1,
+                        outputItemId = "ammo_12g",
+                        outputQuantity = 8,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_ammo_556",
+                        displayName = "5.56mm NATO-Munition (×12)",
+                        description = "Zwölf präzisionsgeladene 5.56×45mm-Patronen für den Einsatzkarabiner.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 2,
+                        outputItemId = "ammo_556",
+                        outputQuantity = 12,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 2 },
+                            new ItemStackData { itemId = "loot_electronics", quantity = 1 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_mod_tactical_light",
+                        displayName = "Taktisches Waffenlicht [LGT] (×1)",
+                        description = "Rüstet den [F]-Scheinwerfer auf fokussierte Langstrecken-Optik mit halbiertem Akkuverbrauch.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 2,
+                        outputItemId = "mod_tactical_light",
+                        outputQuantity = 1,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 1 },
+                            new ItemStackData { itemId = "loot_electronics", quantity = 2 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_mod_extended_mag",
+                        displayName = "Erweitertes Magazin [MAG] (×1)",
+                        description = "Vergrößert die Magazinkapazität unterstützter Schusswaffen deutlich.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 2,
+                        outputItemId = "mod_extended_mag",
+                        outputQuantity = 1,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_sledgehammer",
+                        displayName = "Vorschlaghammer (×1)",
+                        description = "Schwerer Zweihand-Hammer für verheerende Doppeltreffer.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 2,
+                        outputItemId = "melee_sledgehammer",
+                        outputQuantity = 1,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 4 },
+                            new ItemStackData { itemId = "loot_vehicle_parts", quantity = 1 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_mod_suppressor",
+                        displayName = "Schalldämpfer [SD] (×1)",
+                        description = "Reduziert Schusslärm um über 60% sowie Mündungsfeuer (nicht für 12G Schrotflinte).",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 3,
+                        outputItemId = "mod_suppressor",
+                        outputQuantity = 1,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 3 },
+                            new ItemStackData { itemId = "loot_electronics", quantity = 2 }
+                        }
+                    },
+                    new CraftingRecipeData
+                    {
+                        recipeId = "craft_smg_9mm",
+                        displayName = "9mm Maschinenpistole (×1)",
+                        description = "Fertigt eine umschaltbare 9mm-MP (Einzel / 3er-Salve / Vollauto) für schnellen Häuserkampf.",
+                        requiredStation = "Workbench",
+                        requiredStationLevel = 3,
+                        outputItemId = "gun_smg_9mm",
+                        outputQuantity = 1,
+                        ingredients = new List<ItemStackData>
+                        {
+                            new ItemStackData { itemId = "loot_scrap_metal", quantity = 4 },
+                            new ItemStackData { itemId = "loot_electronics", quantity = 2 },
+                            new ItemStackData { itemId = "loot_vehicle_parts", quantity = 1 }
+                        }
                     }
                 }
             };

@@ -83,6 +83,16 @@ namespace ZSE.Tests.PlayMode
             ctx.ClientCombat.AttackResolved += (_, _, _) => clientAttackEvents++;
 
             ctx.ClientCombat.RequestAttack(ctx.ClientController.transform.forward);
+            // Wait for 1st shot confirmation and pistol cooldown (0.26s) before 2nd shot under Host cooldown gate
+            yield return PumpUntil(ctx, () =>
+                hostClientState.AmmoInMag == initialMag - 1 &&
+                clientAttackEvents >= 1, 2.0f);
+            float waitUntil = Time.realtimeSinceStartup + 0.30f;
+            while (Time.realtimeSinceStartup < waitUntil)
+            {
+                yield return null;
+            }
+
             ctx.ClientCombat.RequestAttack(ctx.ClientController.transform.forward);
 
             yield return PumpUntil(ctx, () =>

@@ -244,13 +244,14 @@ namespace ZSE.Core.Simulation
             return true;
         }
 
-        /// <summary>Same front-arc rule as the local melee swing (close range always hits, otherwise facing dot ≥ 0.25).</summary>
+        /// <summary>Same front-arc rule as the local melee swing (close range always hits, otherwise facing dot ≥ minFacingDot).</summary>
         public static bool IsInsideMeleeArc(
             SimVector3 attackerPosition,
             SimVector3 forward,
             float rangeMeters,
             SimVector3 targetFootPosition,
-            out float flatDistance)
+            out float flatDistance,
+            float minFacingDot = MeleeMinFacingDot)
         {
             flatDistance = SimVector3.DistanceXZ(attackerPosition, targetFootPosition);
             if (float.IsNaN(rangeMeters) || rangeMeters <= 0f || flatDistance > rangeMeters)
@@ -271,9 +272,10 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
+            float effectiveMinDot = SimMath.ClampFinite(minFacingDot, -0.2f, 0.95f, MeleeMinFacingDot);
             double tx = (targetFootPosition.X - attackerPosition.X) / flatDistance;
             double tz = (targetFootPosition.Z - attackerPosition.Z) / flatDistance;
-            return ((fx / fl) * tx) + ((fz / fl) * tz) >= MeleeMinFacingDot;
+            return ((fx / fl) * tx) + ((fz / fl) * tz) >= effectiveMinDot;
         }
     }
 
@@ -399,6 +401,9 @@ namespace ZSE.Core.Simulation
         public string ActiveMeleeWeaponId { get; internal set; }
         public string ActiveFirearmWeaponId { get; internal set; }
         public WeaponAttachmentFlags ActiveAttachments { get; internal set; }
+        public WeaponFireMode ActiveFireMode { get; internal set; }
+        public double NextAllowedAttackTimeSeconds { get; internal set; }
+        public int BurstShotsRemaining { get; internal set; }
         public int AmmoInMag { get; internal set; }
         public int AmmoReserve { get; internal set; }
         public int Kills { get; internal set; }
@@ -486,6 +491,8 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public sealed class CoopRaidParticipantSystem
     {
+        public const float ServerAttackCooldownToleranceFactor = 0.90f;
+
         private readonly List<CoopRaidParticipantState> _participants = new List<CoopRaidParticipantState>(CoopLobbyState.MaxPlayers);
         private readonly SurvivalConfig _survivalConfig;
         private readonly InfectionConfig _infectionConfig;
@@ -518,7 +525,8 @@ namespace ZSE.Core.Simulation
             float maxArmStamina = 100f,
             int ammoInMag = 0,
             int ammoReserve = 0,
-            SimVector3? initialPosition = null)
+            SimVector3? initialPosition = null,
+            WeaponCatalogConfig weaponCatalog = null)
         {
             CoopRaidParticipantState existing = GetParticipant(clientId);
             if (existing != null)
@@ -544,7 +552,12 @@ namespace ZSE.Core.Simulation
                 maxArmStamina,
                 ammoInMag,
                 ammoReserve,
-                initialPosition ?? SimVector3.Zero);
+                initialPosition ?? SimVector3.Zero)
+            {
+                ActiveFireMode = ResolveDefaultFireMode(effectiveLoadout.FirearmWeaponId, weaponCatalog),
+                NextAllowedAttackTimeSeconds = 0.0,
+                BurstShotsRemaining = 0
+            };
 
             _participants.Add(participant);
             return participant;
@@ -564,7 +577,8 @@ namespace ZSE.Core.Simulation
             int ammoInMag = 0,
             int ammoReserve = 0,
             SimVector3? initialPosition = null,
-            byte? equippedWeaponIndex = null)
+            byte? equippedWeaponIndex = null,
+            WeaponCatalogConfig weaponCatalog = null)
         {
             CoopRaidParticipantState existing = GetParticipant(clientId);
             if (existing == null)
@@ -578,7 +592,8 @@ namespace ZSE.Core.Simulation
                     maxArmStamina,
                     ammoInMag,
                     ammoReserve,
-                    initialPosition);
+                    initialPosition,
+                    weaponCatalog);
                 if (created != null && equippedWeaponIndex.HasValue)
                 {
                     created.EquippedWeaponIndex = equippedWeaponIndex.Value == 1 ? (byte)1 : (byte)0;
@@ -597,7 +612,8 @@ namespace ZSE.Core.Simulation
                 maxHealth,
                 maxLegStamina,
                 maxArmStamina,
-                initialPosition);
+                initialPosition,
+                weaponCatalog);
             return existing;
         }
 
@@ -611,7 +627,8 @@ namespace ZSE.Core.Simulation
             float? maxHealthOverride = null,
             float? legStaminaOverride = null,
             float? armStaminaOverride = null,
-            SimVector3? positionOverride = null)
+            SimVector3? positionOverride = null,
+            WeaponCatalogConfig weaponCatalog = null)
         {
             CoopRaidParticipantState p = GetParticipant(clientId);
             if (p == null)
@@ -630,6 +647,9 @@ namespace ZSE.Core.Simulation
                 p.ActiveMeleeWeaponId = loadout.MeleeWeaponId ?? string.Empty;
                 p.ActiveFirearmWeaponId = loadout.FirearmWeaponId ?? string.Empty;
                 p.ActiveAttachments = loadout.FirearmAttachments;
+                p.ActiveFireMode = ResolveDefaultFireMode(p.ActiveFirearmWeaponId, weaponCatalog);
+                p.NextAllowedAttackTimeSeconds = 0.0;
+                p.BurstShotsRemaining = 0;
                 p.EquippedWeaponIndex = equippedWeaponIndex.HasValue
                     ? (equippedWeaponIndex.Value == 1 ? (byte)1 : (byte)0)
                     : (byte)(loadout.HasFirearm ? 1 : 0);
@@ -1581,13 +1601,17 @@ namespace ZSE.Core.Simulation
             byte equippedWeaponIndex,
             string meleeWeaponId,
             string firearmWeaponId,
-            WeaponAttachmentFlags attachments)
+            WeaponAttachmentFlags attachments,
+            WeaponCatalogConfig weaponCatalog = null)
         {
             CoopRaidParticipantState p = GetParticipant(clientId);
             if (p == null || p.LifeState != PlayerLifeState.Alive)
             {
                 return false;
             }
+
+            byte prevSlot = p.EquippedWeaponIndex;
+            string prevFirearm = p.ActiveFirearmWeaponId;
 
             p.EquippedWeaponIndex = equippedWeaponIndex;
             if (!string.IsNullOrWhiteSpace(meleeWeaponId))
@@ -1601,7 +1625,142 @@ namespace ZSE.Core.Simulation
             }
 
             p.ActiveAttachments = attachments;
+
+            if (!string.Equals(prevFirearm, p.ActiveFirearmWeaponId, StringComparison.Ordinal))
+            {
+                p.ActiveFireMode = ResolveDefaultFireMode(p.ActiveFirearmWeaponId, weaponCatalog);
+                p.NextAllowedAttackTimeSeconds = 0.0;
+                p.BurstShotsRemaining = 0;
+            }
+            else if (prevSlot != equippedWeaponIndex)
+            {
+                p.BurstShotsRemaining = 0;
+            }
+
             return true;
+        }
+
+        public bool TryCycleFireMode(ulong clientId, WeaponCatalogConfig weaponCatalog, out WeaponFireMode newMode)
+        {
+            newMode = WeaponFireMode.Semi;
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || !p.CanMoveAndAct || p.EquippedWeaponIndex != 1)
+            {
+                return false;
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+            WeaponStatsSnapshot snap = catalog.BuildWeaponStatsSnapshot(p.ActiveFirearmWeaponId, p.ActiveAttachments);
+            if (!snap.CanToggleFireMode)
+            {
+                newMode = snap.NormalizeFireMode(p.ActiveFireMode);
+                return false;
+            }
+
+            WeaponFireMode current = snap.NormalizeFireMode(p.ActiveFireMode);
+            WeaponFireMode next = snap.GetNextFireMode(current);
+            if (next == current)
+            {
+                newMode = current;
+                return false;
+            }
+
+            p.ActiveFireMode = next;
+            p.BurstShotsRemaining = 0;
+            newMode = next;
+            return true;
+        }
+
+        public bool TrySetFireMode(ulong clientId, WeaponFireMode mode, WeaponCatalogConfig weaponCatalog)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || !p.CanMoveAndAct || p.EquippedWeaponIndex != 1)
+            {
+                return false;
+            }
+
+            WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+            WeaponStatsSnapshot snap = catalog.BuildWeaponStatsSnapshot(p.ActiveFirearmWeaponId, p.ActiveAttachments);
+            if (!snap.SupportsFireMode(mode))
+            {
+                return false;
+            }
+
+            p.ActiveFireMode = mode;
+            p.BurstShotsRemaining = 0;
+            return true;
+        }
+
+        public bool TryValidateAndConsumeAttackCooldown(
+            ulong clientId,
+            double raidElapsedSeconds,
+            WeaponStatsSnapshot snap,
+            bool isFirearm)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || !p.CanMoveAndAct ||
+                double.IsNaN(raidElapsedSeconds) || double.IsInfinity(raidElapsedSeconds))
+            {
+                return false;
+            }
+
+            if (raidElapsedSeconds < p.NextAllowedAttackTimeSeconds - 1e-6)
+            {
+                return false;
+            }
+
+            float cooldownSeconds;
+            if (!isFirearm)
+            {
+                p.BurstShotsRemaining = 0;
+                cooldownSeconds = Math.Max(0.05f, snap.CooldownSeconds);
+            }
+            else
+            {
+                WeaponFireMode mode = snap.NormalizeFireMode(p.ActiveFireMode);
+                p.ActiveFireMode = mode;
+                if (mode == WeaponFireMode.Burst)
+                {
+                    if (p.BurstShotsRemaining <= 0)
+                    {
+                        p.BurstShotsRemaining = Math.Max(0, snap.BurstCount - 1);
+                    }
+                    else
+                    {
+                        p.BurstShotsRemaining = Math.Max(0, p.BurstShotsRemaining - 1);
+                    }
+
+                    cooldownSeconds = p.BurstShotsRemaining <= 0
+                        ? snap.BurstCooldownSeconds
+                        : snap.BurstShotIntervalSeconds;
+                }
+                else if (mode == WeaponFireMode.FullAuto)
+                {
+                    p.BurstShotsRemaining = 0;
+                    cooldownSeconds = snap.FullAutoCooldownSeconds;
+                }
+                else
+                {
+                    p.BurstShotsRemaining = 0;
+                    cooldownSeconds = snap.CooldownSeconds;
+                }
+            }
+
+            p.NextAllowedAttackTimeSeconds = raidElapsedSeconds + (cooldownSeconds * ServerAttackCooldownToleranceFactor);
+            return true;
+        }
+
+        private static WeaponFireMode ResolveDefaultFireMode(string firearmWeaponId, WeaponCatalogConfig weaponCatalog)
+        {
+            WeaponCatalogConfig catalog = weaponCatalog ?? WeaponCatalogConfig.Default();
+            if (!string.IsNullOrWhiteSpace(firearmWeaponId) &&
+                catalog.TryGetWeapon(firearmWeaponId, out WeaponDefinition def) &&
+                def.Slot == ActiveWeaponSlot.Firearm)
+            {
+                return def.DefaultFireMode;
+            }
+
+            return WeaponFireMode.Semi;
         }
 
         public bool UpdateAmmoAndSurvival(

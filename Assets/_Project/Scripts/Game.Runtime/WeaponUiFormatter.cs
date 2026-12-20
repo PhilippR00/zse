@@ -38,13 +38,128 @@ namespace ZSE.Game.Runtime
             {
                 "melee_crowbar" => "Brechstange",
                 "melee_combat_knife" => "Kampfmesser",
-                "melee_fire_axe" => "Feuerwehr-Axt",
+                "melee_police_baton" => "Taktischer Schlagstock",
+                "melee_machete" => "Machete",
+                "melee_pipe_wrench" => "Schwere Rohrzange",
+                "melee_baseball_bat" => "Baseballschläger",
+                "melee_fire_axe" => "Feuerwehraxt",
+                "melee_sledgehammer" => "Vorschlaghammer",
                 "gun_pistol_9mm" => "9mm Pistole",
                 "gun_smg_9mm" => "9mm Maschinenpistole",
                 "gun_shotgun_12g" => "12G Schrotflinte",
-                "gun_carbine_556" => "5.56mm Einsatzkarabiner",
+                "gun_carbine_556" => "5.56 Karabiner",
                 _ => weaponId
             };
+        }
+
+        public static string GetFireModeShortBadgeDe(WeaponFireMode mode)
+        {
+            return mode switch
+            {
+                WeaponFireMode.Burst => "SALVE",
+                WeaponFireMode.FullAuto => "AUTO",
+                _ => "EINZEL"
+            };
+        }
+
+        public static string GetFireModeDisplayNameDe(WeaponFireMode mode)
+        {
+            return mode switch
+            {
+                WeaponFireMode.Burst => "3er-Salve",
+                WeaponFireMode.FullAuto => "Vollauto",
+                _ => "Einzelschuss"
+            };
+        }
+
+        public static string FormatSupportedFireModesDe(WeaponFireModeFlags modes)
+        {
+            if (modes == WeaponFireModeFlags.None)
+            {
+                return "—";
+            }
+
+            var parts = new List<string>(3);
+            if ((modes & WeaponFireModeFlags.Semi) != 0) parts.Add("EINZEL");
+            if ((modes & WeaponFireModeFlags.Burst) != 0) parts.Add("SALVE");
+            if ((modes & WeaponFireModeFlags.FullAuto) != 0) parts.Add("AUTO");
+            return parts.Count > 0 ? string.Join(" / ", parts) : "—";
+        }
+
+        public static string GetCompactWeaponLabel(string itemId, string displayName)
+        {
+            string byId = itemId switch
+            {
+                "melee_combat_knife" => "Messer",
+                "melee_police_baton" => "Schlagst.",
+                "melee_machete" => "Machete",
+                "melee_crowbar" => "Brechst.",
+                "melee_pipe_wrench" => "Rohrzange",
+                "melee_baseball_bat" => "Schläger",
+                "melee_fire_axe" => "F-Axt",
+                "melee_sledgehammer" => "V-Hammer",
+                "gun_pistol_9mm" => "9mm Pist.",
+                "gun_smg_9mm" => "9mm MP",
+                "gun_shotgun_12g" => "12G Flinte",
+                "gun_carbine_556" => "5.56 Kar.",
+                _ => null
+            };
+            if (byId != null)
+            {
+                return byId;
+            }
+
+            string byName = displayName switch
+            {
+                "Kampfmesser" => "Messer",
+                "Taktischer Schlagstock" => "Schlagst.",
+                "Machete" => "Machete",
+                "Brechstange" => "Brechst.",
+                "Schwere Rohrzange" => "Rohrzange",
+                "Baseballschläger" => "Schläger",
+                "Feuerwehraxt" => "F-Axt",
+                "Feuerwehr-Axt" => "F-Axt",
+                "Vorschlaghammer" => "V-Hammer",
+                "9mm Pistole" => "9mm Pist.",
+                "9mm Maschinenpistole" => "9mm MP",
+                "12G Pump-Action Schrotflinte" => "12G Flinte",
+                "12G Schrotflinte" => "12G Flinte",
+                "5.56 Karabiner" => "5.56 Kar.",
+                "5.56mm Einsatzkarabiner" => "5.56 Kar.",
+                _ => null
+            };
+            if (byName != null)
+            {
+                return byName;
+            }
+
+            if (!string.IsNullOrWhiteSpace(displayName))
+            {
+                return displayName;
+            }
+
+            return !string.IsNullOrWhiteSpace(itemId) ? itemId : "?";
+        }
+
+        public static string FormatMeleeProfileSummaryDe(WeaponStatsSnapshot meleeStats)
+        {
+            if (meleeStats.MeleeMaxTargets > 1)
+            {
+                return string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0:0.00} m · {1:0.00} s · {2:0} Ausd. · {3} Ziele",
+                    meleeStats.RangeMeters,
+                    meleeStats.CooldownSeconds,
+                    meleeStats.ArmStaminaCost,
+                    meleeStats.MeleeMaxTargets);
+            }
+
+            return string.Format(
+                CultureInfo.InvariantCulture,
+                "{0:0.00} m · {1:0.00} s · {2:0} Ausd.",
+                meleeStats.RangeMeters,
+                meleeStats.CooldownSeconds,
+                meleeStats.ArmStaminaCost);
         }
 
         public static string GetSlotLabelDe(WeaponModSlot slot)

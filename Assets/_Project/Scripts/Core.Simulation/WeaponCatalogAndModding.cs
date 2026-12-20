@@ -51,6 +51,19 @@ namespace ZSE.Core.Simulation
         public float noiseIntensity = 1.0f;
         public float weightKg = 1.15f;
         public List<string> supportedAttachments = new List<string>();
+        public float meleeArcMinDot = 0.25f;
+        public int meleeMaxTargets = 1;
+        public List<string> supportedFireModes = new List<string>();
+        public string defaultFireMode = "Semi";
+        public float fullAutoCooldownSeconds = 0f;
+        public int burstCount = 3;
+        public float burstShotIntervalSeconds = 0f;
+        public float burstCooldownSeconds = 0f;
+        public float fullAutoSpreadMultiplier = 1.0f;
+        public float fullAutoRecoilMultiplier = 1.0f;
+        public float sustainedBloomPerShotDegrees = 0.35f;
+        public float maxSustainedBloomDegrees = 2.0f;
+        public float bloomDecayPerSecondDegrees = 4.5f;
     }
 
     [Serializable]
@@ -100,6 +113,20 @@ namespace ZSE.Core.Simulation
         public float NoiseIntensity { get; }
         public float WeightKg { get; }
         public WeaponAttachmentFlags SupportedAttachments { get; }
+        public float MeleeArcMinDot { get; }
+        public int MeleeMaxTargets { get; }
+        public IReadOnlyList<WeaponFireMode> SupportedFireModes { get; }
+        public WeaponFireModeFlags SupportedFireModeFlags { get; }
+        public WeaponFireMode DefaultFireMode { get; }
+        public float FullAutoCooldownSeconds { get; }
+        public int BurstCount { get; }
+        public float BurstShotIntervalSeconds { get; }
+        public float BurstCooldownSeconds { get; }
+        public float FullAutoSpreadMultiplier { get; }
+        public float FullAutoRecoilMultiplier { get; }
+        public float SustainedBloomPerShotDegrees { get; }
+        public float MaxSustainedBloomDegrees { get; }
+        public float BloomDecayPerSecondDegrees { get; }
 
         public WeaponDefinition(WeaponDefinitionData data)
         {
@@ -131,11 +158,116 @@ namespace ZSE.Core.Simulation
             SupportedAttachments = Slot == ActiveWeaponSlot.Firearm
                 ? ParseAttachmentFlags(data.supportedAttachments)
                 : WeaponAttachmentFlags.None;
+
+            MeleeArcMinDot = SimMath.ClampFinite(data.meleeArcMinDot, -0.2f, 0.95f, 0.25f);
+            MeleeMaxTargets = Math.Clamp(data.meleeMaxTargets, 1, 4);
+            BurstCount = Math.Clamp(data.burstCount, 2, 5);
+
+            if (Slot == ActiveWeaponSlot.Firearm)
+            {
+                WeaponFireModeFlags parsedFlags = ParseFireModeFlags(data.supportedFireModes);
+                if (parsedFlags == WeaponFireModeFlags.None)
+                {
+                    parsedFlags = WeaponFireModeFlags.Semi;
+                }
+
+                SupportedFireModeFlags = parsedFlags;
+                var orderedModes = new List<WeaponFireMode>(3);
+                if ((parsedFlags & WeaponFireModeFlags.Semi) != 0) orderedModes.Add(WeaponFireMode.Semi);
+                if ((parsedFlags & WeaponFireModeFlags.Burst) != 0) orderedModes.Add(WeaponFireMode.Burst);
+                if ((parsedFlags & WeaponFireModeFlags.FullAuto) != 0) orderedModes.Add(WeaponFireMode.FullAuto);
+                SupportedFireModes = orderedModes;
+
+                if (TryParseFireModeToken(data.defaultFireMode, out WeaponFireMode parsedDefault) &&
+                    (parsedFlags & WeaponStatsSnapshot.ToFireModeFlag(parsedDefault)) != 0)
+                {
+                    DefaultFireMode = parsedDefault;
+                }
+                else
+                {
+                    DefaultFireMode = orderedModes[0];
+                }
+
+                float faRaw = SimMath.SanitizeFinite(data.fullAutoCooldownSeconds, 0f);
+                FullAutoCooldownSeconds = faRaw > 0f ? Math.Max(0.05f, faRaw) : CooldownSeconds;
+                float biRaw = SimMath.SanitizeFinite(data.burstShotIntervalSeconds, 0f);
+                BurstShotIntervalSeconds = biRaw > 0f ? Math.Max(0.05f, biRaw) : Math.Max(0.05f, CooldownSeconds * 0.65f);
+                float bcRaw = SimMath.SanitizeFinite(data.burstCooldownSeconds, 0f);
+                BurstCooldownSeconds = bcRaw > 0f ? Math.Max(0.05f, bcRaw) : Math.Max(CooldownSeconds * 1.5f, 0.24f);
+                FullAutoSpreadMultiplier = SimMath.ClampFinite(data.fullAutoSpreadMultiplier, 1.0f, 3.0f, 1.0f);
+                FullAutoRecoilMultiplier = SimMath.ClampFinite(data.fullAutoRecoilMultiplier, 1.0f, 3.0f, 1.0f);
+                SustainedBloomPerShotDegrees = Math.Max(0f, SimMath.SanitizeFinite(data.sustainedBloomPerShotDegrees, 0.35f));
+                MaxSustainedBloomDegrees = Math.Max(0f, SimMath.SanitizeFinite(data.maxSustainedBloomDegrees, 2.0f));
+                BloomDecayPerSecondDegrees = Math.Max(0f, SimMath.SanitizeFinite(data.bloomDecayPerSecondDegrees, 4.5f));
+            }
+            else
+            {
+                SupportedFireModeFlags = WeaponFireModeFlags.None;
+                SupportedFireModes = Array.Empty<WeaponFireMode>();
+                DefaultFireMode = WeaponFireMode.Semi;
+                FullAutoCooldownSeconds = CooldownSeconds;
+                BurstShotIntervalSeconds = Math.Max(0.05f, CooldownSeconds * 0.65f);
+                BurstCooldownSeconds = Math.Max(CooldownSeconds * 1.5f, 0.24f);
+                FullAutoSpreadMultiplier = 1.0f;
+                FullAutoRecoilMultiplier = 1.0f;
+                SustainedBloomPerShotDegrees = 0f;
+                MaxSustainedBloomDegrees = 0f;
+                BloomDecayPerSecondDegrees = 0f;
+            }
         }
 
         public bool SupportsAttachment(WeaponAttachmentFlags flag)
         {
             return flag != WeaponAttachmentFlags.None && (SupportedAttachments & flag) == flag;
+        }
+
+        public bool SupportsFireMode(WeaponFireMode mode)
+        {
+            WeaponFireModeFlags flag = WeaponStatsSnapshot.ToFireModeFlag(mode);
+            return flag != WeaponFireModeFlags.None && (SupportedFireModeFlags & flag) == flag;
+        }
+
+        private static bool TryParseFireModeToken(string raw, out WeaponFireMode mode)
+        {
+            mode = WeaponFireMode.Semi;
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return false;
+            }
+
+            switch (raw.Trim().ToLowerInvariant())
+            {
+                case "semi":
+                    mode = WeaponFireMode.Semi;
+                    return true;
+                case "burst":
+                    mode = WeaponFireMode.Burst;
+                    return true;
+                case "fullauto":
+                    mode = WeaponFireMode.FullAuto;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static WeaponFireModeFlags ParseFireModeFlags(IReadOnlyList<string> rawModes)
+        {
+            WeaponFireModeFlags result = WeaponFireModeFlags.None;
+            if (rawModes == null)
+            {
+                return result;
+            }
+
+            for (int i = 0; i < rawModes.Count; i++)
+            {
+                if (TryParseFireModeToken(rawModes[i], out WeaponFireMode parsed))
+                {
+                    result |= WeaponStatsSnapshot.ToFireModeFlag(parsed);
+                }
+            }
+
+            return result;
         }
 
         private static ActiveWeaponSlot ParseSlot(string raw)
@@ -475,7 +607,20 @@ namespace ZSE.Core.Simulation
                     recoilScale: def.RecoilScale,
                     weightKg: def.WeightKg,
                     tacticalLightRangeMultiplier: 1.0f,
-                    tacticalLightDrainMultiplier: 1.0f);
+                    tacticalLightDrainMultiplier: 1.0f,
+                    meleeArcMinDot: def.MeleeArcMinDot,
+                    meleeMaxTargets: def.MeleeMaxTargets,
+                    supportedFireModes: WeaponFireModeFlags.None,
+                    defaultFireMode: WeaponFireMode.Semi,
+                    fullAutoCooldownSeconds: def.CooldownSeconds,
+                    burstCount: def.BurstCount,
+                    burstShotIntervalSeconds: def.BurstShotIntervalSeconds,
+                    burstCooldownSeconds: def.BurstCooldownSeconds,
+                    fullAutoSpreadMultiplier: 1.0f,
+                    fullAutoRecoilMultiplier: 1.0f,
+                    sustainedBloomPerShotDegrees: 0f,
+                    maxSustainedBloomDegrees: 0f,
+                    bloomDecayPerSecondDegrees: 0f);
             }
 
             WeaponAttachmentFlags effectiveAttachments = attachments & def.SupportedAttachments;
@@ -584,7 +729,20 @@ namespace ZSE.Core.Simulation
                 recoilScale: def.RecoilScale * recoilMul,
                 weightKg: def.WeightKg + attachmentWeight,
                 tacticalLightRangeMultiplier: tacRangeMul,
-                tacticalLightDrainMultiplier: tacDrainMul);
+                tacticalLightDrainMultiplier: tacDrainMul,
+                meleeArcMinDot: def.MeleeArcMinDot,
+                meleeMaxTargets: def.MeleeMaxTargets,
+                supportedFireModes: def.SupportedFireModeFlags,
+                defaultFireMode: def.DefaultFireMode,
+                fullAutoCooldownSeconds: def.FullAutoCooldownSeconds,
+                burstCount: def.BurstCount,
+                burstShotIntervalSeconds: def.BurstShotIntervalSeconds,
+                burstCooldownSeconds: def.BurstCooldownSeconds,
+                fullAutoSpreadMultiplier: def.FullAutoSpreadMultiplier,
+                fullAutoRecoilMultiplier: def.FullAutoRecoilMultiplier,
+                sustainedBloomPerShotDegrees: def.SustainedBloomPerShotDegrees,
+                maxSustainedBloomDegrees: def.MaxSustainedBloomDegrees,
+                bloomDecayPerSecondDegrees: def.BloomDecayPerSecondDegrees);
         }
 
         public static WeaponCatalogConfig FromData(WeaponCatalogConfigData data) => new WeaponCatalogConfig(data);
@@ -635,6 +793,29 @@ namespace ZSE.Core.Simulation
                     if (SimpleJsonCodec.TryGetFloat(wObj, "noiseRadiusMeters", out float nRad)) w.noiseRadiusMeters = nRad;
                     if (SimpleJsonCodec.TryGetFloat(wObj, "noiseIntensity", out float nInt)) w.noiseIntensity = nInt;
                     if (SimpleJsonCodec.TryGetFloat(wObj, "weightKg", out float wt)) w.weightKg = wt;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "meleeArcMinDot", out float arcDot)) w.meleeArcMinDot = arcDot;
+                    if (SimpleJsonCodec.TryGetInt(wObj, "meleeMaxTargets", out int maxTargets)) w.meleeMaxTargets = maxTargets;
+                    if (SimpleJsonCodec.TryGetString(wObj, "defaultFireMode", out string defMode)) w.defaultFireMode = defMode;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "fullAutoCooldownSeconds", out float faCd)) w.fullAutoCooldownSeconds = faCd;
+                    if (SimpleJsonCodec.TryGetInt(wObj, "burstCount", out int burstCnt)) w.burstCount = burstCnt;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "burstShotIntervalSeconds", out float burstInt)) w.burstShotIntervalSeconds = burstInt;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "burstCooldownSeconds", out float burstCd)) w.burstCooldownSeconds = burstCd;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "fullAutoSpreadMultiplier", out float faSpread)) w.fullAutoSpreadMultiplier = faSpread;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "fullAutoRecoilMultiplier", out float faRecoil)) w.fullAutoRecoilMultiplier = faRecoil;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "sustainedBloomPerShotDegrees", out float bloomShot)) w.sustainedBloomPerShotDegrees = bloomShot;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "maxSustainedBloomDegrees", out float bloomMax)) w.maxSustainedBloomDegrees = bloomMax;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "bloomDecayPerSecondDegrees", out float bloomDecay)) w.bloomDecayPerSecondDegrees = bloomDecay;
+
+                    if (SimpleJsonCodec.TryGetArray(wObj, "supportedFireModes", out List<object> fmArray))
+                    {
+                        for (int j = 0; j < fmArray.Count; j++)
+                        {
+                            if (fmArray[j] is string s && !string.IsNullOrWhiteSpace(s))
+                            {
+                                w.supportedFireModes.Add(s.Trim());
+                            }
+                        }
+                    }
 
                     if (SimpleJsonCodec.TryGetArray(wObj, "supportedAttachments", out List<object> attArray))
                     {
@@ -700,26 +881,6 @@ namespace ZSE.Core.Simulation
                 {
                     new WeaponDefinitionData
                     {
-                        weaponId = "melee_crowbar",
-                        displayName = "Brechstange",
-                        slot = "Melee",
-                        ammoItemId = "",
-                        damage = 34,
-                        pelletCount = 1,
-                        rangeMeters = 2.4f,
-                        cooldownSeconds = 0.60f,
-                        magazineCapacity = 0,
-                        reloadSeconds = 0f,
-                        armStaminaCost = 20.0f,
-                        spreadHipDegrees = 0f,
-                        spreadAdsDegrees = 0f,
-                        recoilScale = 1.0f,
-                        noiseRadiusMeters = 7.0f,
-                        noiseIntensity = 0.35f,
-                        weightKg = 1.80f
-                    },
-                    new WeaponDefinitionData
-                    {
                         weaponId = "melee_combat_knife",
                         displayName = "Kampfmesser",
                         slot = "Melee",
@@ -736,7 +897,137 @@ namespace ZSE.Core.Simulation
                         recoilScale = 0.7f,
                         noiseRadiusMeters = 4.5f,
                         noiseIntensity = 0.22f,
-                        weightKg = 0.45f
+                        weightKg = 0.45f,
+                        meleeArcMinDot = 0.45f,
+                        meleeMaxTargets = 1,
+                        sustainedBloomPerShotDegrees = 0f,
+                        maxSustainedBloomDegrees = 0f,
+                        bloomDecayPerSecondDegrees = 0f
+                    },
+                    new WeaponDefinitionData
+                    {
+                        weaponId = "melee_police_baton",
+                        displayName = "Taktischer Schlagstock",
+                        slot = "Melee",
+                        ammoItemId = "",
+                        damage = 26,
+                        pelletCount = 1,
+                        rangeMeters = 2.05f,
+                        cooldownSeconds = 0.42f,
+                        magazineCapacity = 0,
+                        reloadSeconds = 0f,
+                        armStaminaCost = 11.0f,
+                        spreadHipDegrees = 0f,
+                        spreadAdsDegrees = 0f,
+                        recoilScale = 0.8f,
+                        noiseRadiusMeters = 5.2f,
+                        noiseIntensity = 0.26f,
+                        weightKg = 0.75f,
+                        meleeArcMinDot = 0.30f,
+                        meleeMaxTargets = 1,
+                        sustainedBloomPerShotDegrees = 0f,
+                        maxSustainedBloomDegrees = 0f,
+                        bloomDecayPerSecondDegrees = 0f
+                    },
+                    new WeaponDefinitionData
+                    {
+                        weaponId = "melee_machete",
+                        displayName = "Machete",
+                        slot = "Melee",
+                        ammoItemId = "",
+                        damage = 32,
+                        pelletCount = 1,
+                        rangeMeters = 2.25f,
+                        cooldownSeconds = 0.48f,
+                        magazineCapacity = 0,
+                        reloadSeconds = 0f,
+                        armStaminaCost = 15.0f,
+                        spreadHipDegrees = 0f,
+                        spreadAdsDegrees = 0f,
+                        recoilScale = 0.95f,
+                        noiseRadiusMeters = 6.2f,
+                        noiseIntensity = 0.31f,
+                        weightKg = 1.10f,
+                        meleeArcMinDot = 0.22f,
+                        meleeMaxTargets = 1,
+                        sustainedBloomPerShotDegrees = 0f,
+                        maxSustainedBloomDegrees = 0f,
+                        bloomDecayPerSecondDegrees = 0f
+                    },
+                    new WeaponDefinitionData
+                    {
+                        weaponId = "melee_crowbar",
+                        displayName = "Brechstange",
+                        slot = "Melee",
+                        ammoItemId = "",
+                        damage = 34,
+                        pelletCount = 1,
+                        rangeMeters = 2.40f,
+                        cooldownSeconds = 0.60f,
+                        magazineCapacity = 0,
+                        reloadSeconds = 0f,
+                        armStaminaCost = 20.0f,
+                        spreadHipDegrees = 0f,
+                        spreadAdsDegrees = 0f,
+                        recoilScale = 1.0f,
+                        noiseRadiusMeters = 7.0f,
+                        noiseIntensity = 0.35f,
+                        weightKg = 1.80f,
+                        meleeArcMinDot = 0.25f,
+                        meleeMaxTargets = 1,
+                        sustainedBloomPerShotDegrees = 0f,
+                        maxSustainedBloomDegrees = 0f,
+                        bloomDecayPerSecondDegrees = 0f
+                    },
+                    new WeaponDefinitionData
+                    {
+                        weaponId = "melee_pipe_wrench",
+                        displayName = "Schwere Rohrzange",
+                        slot = "Melee",
+                        ammoItemId = "",
+                        damage = 44,
+                        pelletCount = 1,
+                        rangeMeters = 2.15f,
+                        cooldownSeconds = 0.68f,
+                        magazineCapacity = 0,
+                        reloadSeconds = 0f,
+                        armStaminaCost = 23.0f,
+                        spreadHipDegrees = 0f,
+                        spreadAdsDegrees = 0f,
+                        recoilScale = 1.2f,
+                        noiseRadiusMeters = 7.6f,
+                        noiseIntensity = 0.39f,
+                        weightKg = 2.15f,
+                        meleeArcMinDot = 0.32f,
+                        meleeMaxTargets = 1,
+                        sustainedBloomPerShotDegrees = 0f,
+                        maxSustainedBloomDegrees = 0f,
+                        bloomDecayPerSecondDegrees = 0f
+                    },
+                    new WeaponDefinitionData
+                    {
+                        weaponId = "melee_baseball_bat",
+                        displayName = "Baseballschläger",
+                        slot = "Melee",
+                        ammoItemId = "",
+                        damage = 40,
+                        pelletCount = 1,
+                        rangeMeters = 2.60f,
+                        cooldownSeconds = 0.66f,
+                        magazineCapacity = 0,
+                        reloadSeconds = 0f,
+                        armStaminaCost = 22.0f,
+                        spreadHipDegrees = 0f,
+                        spreadAdsDegrees = 0f,
+                        recoilScale = 1.15f,
+                        noiseRadiusMeters = 8.0f,
+                        noiseIntensity = 0.40f,
+                        weightKg = 1.55f,
+                        meleeArcMinDot = 0.15f,
+                        meleeMaxTargets = 2,
+                        sustainedBloomPerShotDegrees = 0f,
+                        maxSustainedBloomDegrees = 0f,
+                        bloomDecayPerSecondDegrees = 0f
                     },
                     new WeaponDefinitionData
                     {
@@ -756,7 +1047,37 @@ namespace ZSE.Core.Simulation
                         recoilScale = 1.4f,
                         noiseRadiusMeters = 9.0f,
                         noiseIntensity = 0.45f,
-                        weightKg = 2.65f
+                        weightKg = 2.65f,
+                        meleeArcMinDot = 0.15f,
+                        meleeMaxTargets = 2,
+                        sustainedBloomPerShotDegrees = 0f,
+                        maxSustainedBloomDegrees = 0f,
+                        bloomDecayPerSecondDegrees = 0f
+                    },
+                    new WeaponDefinitionData
+                    {
+                        weaponId = "melee_sledgehammer",
+                        displayName = "Vorschlaghammer",
+                        slot = "Melee",
+                        ammoItemId = "",
+                        damage = 86,
+                        pelletCount = 1,
+                        rangeMeters = 2.95f,
+                        cooldownSeconds = 1.24f,
+                        magazineCapacity = 0,
+                        reloadSeconds = 0f,
+                        armStaminaCost = 44.0f,
+                        spreadHipDegrees = 0f,
+                        spreadAdsDegrees = 0f,
+                        recoilScale = 1.75f,
+                        noiseRadiusMeters = 11.5f,
+                        noiseIntensity = 0.56f,
+                        weightKg = 4.20f,
+                        meleeArcMinDot = 0.10f,
+                        meleeMaxTargets = 2,
+                        sustainedBloomPerShotDegrees = 0f,
+                        maxSustainedBloomDegrees = 0f,
+                        bloomDecayPerSecondDegrees = 0f
                     },
                     new WeaponDefinitionData
                     {
@@ -777,7 +1098,18 @@ namespace ZSE.Core.Simulation
                         noiseRadiusMeters = 44.0f,
                         noiseIntensity = 1.0f,
                         weightKg = 1.15f,
-                        supportedAttachments = new List<string> { "Suppressor", "Optic", "ExtendedMagazine", "TacticalLight" }
+                        supportedAttachments = new List<string> { "Suppressor", "Optic", "ExtendedMagazine", "TacticalLight" },
+                        supportedFireModes = new List<string> { "Semi" },
+                        defaultFireMode = "Semi",
+                        fullAutoCooldownSeconds = 0.26f,
+                        burstCount = 3,
+                        burstShotIntervalSeconds = 0f,
+                        burstCooldownSeconds = 0f,
+                        fullAutoSpreadMultiplier = 1.0f,
+                        fullAutoRecoilMultiplier = 1.0f,
+                        sustainedBloomPerShotDegrees = 0.35f,
+                        maxSustainedBloomDegrees = 1.8f,
+                        bloomDecayPerSecondDegrees = 4.5f
                     },
                     new WeaponDefinitionData
                     {
@@ -788,7 +1120,7 @@ namespace ZSE.Core.Simulation
                         damage = 32,
                         pelletCount = 1,
                         rangeMeters = 30.0f,
-                        cooldownSeconds = 0.11f,
+                        cooldownSeconds = 0.13f,
                         magazineCapacity = 28,
                         reloadSeconds = 1.95f,
                         armStaminaCost = 1.0f,
@@ -798,7 +1130,18 @@ namespace ZSE.Core.Simulation
                         noiseRadiusMeters = 40.0f,
                         noiseIntensity = 0.92f,
                         weightKg = 2.35f,
-                        supportedAttachments = new List<string> { "Suppressor", "Optic", "ExtendedMagazine", "TacticalLight" }
+                        supportedAttachments = new List<string> { "Suppressor", "Optic", "ExtendedMagazine", "TacticalLight" },
+                        supportedFireModes = new List<string> { "Semi", "Burst", "FullAuto" },
+                        defaultFireMode = "FullAuto",
+                        fullAutoCooldownSeconds = 0.105f,
+                        burstCount = 3,
+                        burstShotIntervalSeconds = 0.095f,
+                        burstCooldownSeconds = 0.26f,
+                        fullAutoSpreadMultiplier = 1.28f,
+                        fullAutoRecoilMultiplier = 1.18f,
+                        sustainedBloomPerShotDegrees = 0.55f,
+                        maxSustainedBloomDegrees = 4.2f,
+                        bloomDecayPerSecondDegrees = 5.5f
                     },
                     new WeaponDefinitionData
                     {
@@ -819,7 +1162,18 @@ namespace ZSE.Core.Simulation
                         noiseRadiusMeters = 58.0f,
                         noiseIntensity = 1.0f,
                         weightKg = 3.20f,
-                        supportedAttachments = new List<string> { "Optic", "ExtendedMagazine", "TacticalLight" }
+                        supportedAttachments = new List<string> { "Optic", "ExtendedMagazine", "TacticalLight" },
+                        supportedFireModes = new List<string> { "Semi" },
+                        defaultFireMode = "Semi",
+                        fullAutoCooldownSeconds = 0.82f,
+                        burstCount = 3,
+                        burstShotIntervalSeconds = 0f,
+                        burstCooldownSeconds = 0f,
+                        fullAutoSpreadMultiplier = 1.0f,
+                        fullAutoRecoilMultiplier = 1.0f,
+                        sustainedBloomPerShotDegrees = 0.60f,
+                        maxSustainedBloomDegrees = 1.8f,
+                        bloomDecayPerSecondDegrees = 3.5f
                     },
                     new WeaponDefinitionData
                     {
@@ -840,7 +1194,18 @@ namespace ZSE.Core.Simulation
                         noiseRadiusMeters = 52.0f,
                         noiseIntensity = 1.0f,
                         weightKg = 3.05f,
-                        supportedAttachments = new List<string> { "Suppressor", "Optic", "ExtendedMagazine", "TacticalLight" }
+                        supportedAttachments = new List<string> { "Suppressor", "Optic", "ExtendedMagazine", "TacticalLight" },
+                        supportedFireModes = new List<string> { "Semi", "FullAuto" },
+                        defaultFireMode = "Semi",
+                        fullAutoCooldownSeconds = 0.145f,
+                        burstCount = 3,
+                        burstShotIntervalSeconds = 0.12f,
+                        burstCooldownSeconds = 0.32f,
+                        fullAutoSpreadMultiplier = 1.45f,
+                        fullAutoRecoilMultiplier = 1.32f,
+                        sustainedBloomPerShotDegrees = 0.45f,
+                        maxSustainedBloomDegrees = 5.0f,
+                        bloomDecayPerSecondDegrees = 4.2f
                     }
                 },
                 attachments = new List<WeaponAttachmentDefinitionData>

@@ -332,6 +332,47 @@ namespace ZSE.Game.Runtime
             return _weaponsById.TryGetValue(weaponId.Trim(), out entry);
         }
 
+        public bool TryGetWeaponOrFallback(string weaponId, out WeaponVisualEntry entry)
+        {
+            if (string.IsNullOrWhiteSpace(weaponId))
+            {
+                entry = null;
+                return false;
+            }
+
+            if (TryGetWeapon(weaponId, out entry))
+            {
+                return true;
+            }
+
+            string trimmed = weaponId.Trim();
+            bool isMelee = trimmed.StartsWith("melee_", StringComparison.OrdinalIgnoreCase);
+            string fallbackId = isMelee ? "melee_crowbar" : "gun_pistol_9mm";
+            if (_weaponsById.TryGetValue(fallbackId, out entry))
+            {
+                return true;
+            }
+
+            ActiveWeaponSlot targetSlot = isMelee ? ActiveWeaponSlot.Melee : ActiveWeaponSlot.Firearm;
+            for (int i = 0; i < _weapons.Count; i++)
+            {
+                if (_weapons[i].Slot == targetSlot)
+                {
+                    entry = _weapons[i];
+                    return true;
+                }
+            }
+
+            if (_weapons.Count > 0)
+            {
+                entry = _weapons[0];
+                return true;
+            }
+
+            entry = null;
+            return false;
+        }
+
         public bool TryGetAttachment(WeaponAttachmentFlags singleFlag, out AttachmentVisualEntry entry)
         {
             return _attachmentsByFlag.TryGetValue(singleFlag, out entry);
@@ -350,12 +391,12 @@ namespace ZSE.Game.Runtime
 
         public string GetFirstPersonResourcePath(string weaponId)
         {
-            return TryGetWeapon(weaponId, out WeaponVisualEntry e) ? e.FirstPersonResourcePath : string.Empty;
+            return TryGetWeaponOrFallback(weaponId, out WeaponVisualEntry e) ? e.FirstPersonResourcePath : string.Empty;
         }
 
         public string GetWorldResourcePath(string weaponId)
         {
-            return TryGetWeapon(weaponId, out WeaponVisualEntry e) ? e.WorldResourcePath : string.Empty;
+            return TryGetWeaponOrFallback(weaponId, out WeaponVisualEntry e) ? e.WorldResourcePath : string.Empty;
         }
 
         public string GetAttachmentResourcePath(WeaponAttachmentFlags singleFlag)
@@ -381,13 +422,18 @@ namespace ZSE.Game.Runtime
                 fpArmsPrefabResourcePath = "Weapons/FP/FP_Viktor_Arms",
                 weapons = new List<WeaponVisualEntryData>
                 {
-                    new WeaponVisualEntryData { weaponId = "melee_crowbar", assetVersion = 1, slot = "Melee", sourceFbxName = "WP_Crowbar", fpPrefabName = "WP_Crowbar_Hero", worldPrefabName = "WP_Crowbar_World", gripType = "OneHandMelee", armoryRackPriority = 6 },
-                    new WeaponVisualEntryData { weaponId = "melee_combat_knife", assetVersion = 1, slot = "Melee", sourceFbxName = "WP_CombatKnife", fpPrefabName = "WP_CombatKnife_Hero", worldPrefabName = "WP_CombatKnife_World", gripType = "OneHandMelee", meleeSwingDuration = 0.16f, armoryRackPriority = 0 },
-                    new WeaponVisualEntryData { weaponId = "melee_fire_axe", assetVersion = 1, slot = "Melee", sourceFbxName = "WP_FireAxe", fpPrefabName = "WP_FireAxe_Hero", worldPrefabName = "WP_FireAxe_World", gripType = "TwoHandMelee", meleeSwingDuration = 0.34f, armoryRackPriority = 5 },
-                    new WeaponVisualEntryData { weaponId = "gun_pistol_9mm", assetVersion = 1, slot = "Firearm", sourceFbxName = "WP_Pistol9mm", fpPrefabName = "WP_Pistol9mm_Hero", worldPrefabName = "WP_Pistol9mm_World", gripType = "OneHandPistol", armoryRackPriority = 4 },
-                    new WeaponVisualEntryData { weaponId = "gun_smg_9mm", assetVersion = 1, slot = "Firearm", sourceFbxName = "WP_Smg9mm", fpPrefabName = "WP_Smg9mm_Hero", worldPrefabName = "WP_Smg9mm_World", gripType = "TwoHandRifle", armoryRackPriority = 3 },
-                    new WeaponVisualEntryData { weaponId = "gun_shotgun_12g", assetVersion = 1, slot = "Firearm", sourceFbxName = "WP_Shotgun12g", fpPrefabName = "WP_Shotgun12g_Hero", worldPrefabName = "WP_Shotgun12g_World", gripType = "TwoHandShotgun", adsFovDropDelta = -4f, armoryRackPriority = 2 },
-                    new WeaponVisualEntryData { weaponId = "gun_carbine_556", assetVersion = 1, slot = "Firearm", sourceFbxName = "WP_Carbine556", fpPrefabName = "WP_Carbine556_Hero", worldPrefabName = "WP_Carbine556_World", gripType = "TwoHandRifle", adsFovDropDelta = 2f, armoryRackPriority = 1 },
+                    new WeaponVisualEntryData { weaponId = "melee_crowbar", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_Crowbar", fpPrefabName = "WP_Crowbar_Hero", worldPrefabName = "WP_Crowbar_World", iconResourcePath = "Art/UI/T_UI_Icon_Crowbar", gripType = "OneHandMelee", meleeSwingDuration = 0.24f, armoryRackPriority = 6 },
+                    new WeaponVisualEntryData { weaponId = "melee_combat_knife", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_CombatKnife", fpPrefabName = "WP_CombatKnife_Hero", worldPrefabName = "WP_CombatKnife_World", iconResourcePath = "Art/UI/T_UI_Icon_CombatKnife", gripType = "OneHandMelee", meleeSwingDuration = 0.16f, armoryRackPriority = 0 },
+                    new WeaponVisualEntryData { weaponId = "melee_fire_axe", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_FireAxe", fpPrefabName = "WP_FireAxe_Hero", worldPrefabName = "WP_FireAxe_World", iconResourcePath = "Art/UI/T_UI_Icon_FireAxe", gripType = "TwoHandMelee", meleeSwingDuration = 0.34f, armoryRackPriority = 5 },
+                    new WeaponVisualEntryData { weaponId = "melee_police_baton", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_Crowbar", fpPrefabName = "WP_Crowbar_Hero", worldPrefabName = "WP_Crowbar_World", iconResourcePath = "Art/UI/T_UI_Icon_Crowbar", gripType = "OneHandMelee", meleeSwingDuration = 0.19f, meleeSwingEndEuler = new List<float> { 36f, -54f, 40f }, meleeSwingLateralAmp = 0.28f, armoryRackPriority = 0 },
+                    new WeaponVisualEntryData { weaponId = "melee_machete", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_CombatKnife", fpPrefabName = "WP_CombatKnife_Hero", worldPrefabName = "WP_CombatKnife_World", iconResourcePath = "Art/UI/T_UI_Icon_CombatKnife", gripType = "OneHandMelee", meleeSwingDuration = 0.21f, meleeSwingEndEuler = new List<float> { 42f, -62f, 46f }, meleeSwingLateralAmp = 0.34f, armoryRackPriority = 0 },
+                    new WeaponVisualEntryData { weaponId = "melee_pipe_wrench", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_Crowbar", fpPrefabName = "WP_Crowbar_Hero", worldPrefabName = "WP_Crowbar_World", iconResourcePath = "Art/UI/T_UI_Icon_Crowbar", gripType = "OneHandMelee", meleeSwingDuration = 0.27f, meleeSwingEndEuler = new List<float> { 54f, -70f, 56f }, meleeSwingLateralAmp = 0.32f, armoryRackPriority = 0 },
+                    new WeaponVisualEntryData { weaponId = "melee_baseball_bat", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_FireAxe", fpPrefabName = "WP_FireAxe_Hero", worldPrefabName = "WP_FireAxe_World", iconResourcePath = "Art/UI/T_UI_Icon_FireAxe", gripType = "TwoHandMelee", meleeSwingDuration = 0.26f, meleeSwingEndEuler = new List<float> { 56f, -78f, 60f }, meleeSwingLateralAmp = 0.44f, armoryRackPriority = 0 },
+                    new WeaponVisualEntryData { weaponId = "melee_sledgehammer", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_FireAxe", fpPrefabName = "WP_FireAxe_Hero", worldPrefabName = "WP_FireAxe_World", iconResourcePath = "Art/UI/T_UI_Icon_FireAxe", gripType = "TwoHandMelee", meleeSwingDuration = 0.42f, meleeSwingEndEuler = new List<float> { 72f, -88f, 74f }, meleeSwingLateralAmp = 0.48f, armoryRackPriority = 0 },
+                    new WeaponVisualEntryData { weaponId = "gun_pistol_9mm", assetVersion = 2, slot = "Firearm", sourceFbxName = "WP_Pistol9mm", fpPrefabName = "WP_Pistol9mm_Hero", worldPrefabName = "WP_Pistol9mm_World", iconResourcePath = "Art/UI/T_UI_Icon_Pistol", gripType = "OneHandPistol", armoryRackPriority = 4 },
+                    new WeaponVisualEntryData { weaponId = "gun_smg_9mm", assetVersion = 2, slot = "Firearm", sourceFbxName = "WP_Smg9mm", fpPrefabName = "WP_Smg9mm_Hero", worldPrefabName = "WP_Smg9mm_World", iconResourcePath = "Art/UI/T_UI_Icon_Smg9mm", gripType = "TwoHandRifle", armoryRackPriority = 3 },
+                    new WeaponVisualEntryData { weaponId = "gun_shotgun_12g", assetVersion = 2, slot = "Firearm", sourceFbxName = "WP_Shotgun12g", fpPrefabName = "WP_Shotgun12g_Hero", worldPrefabName = "WP_Shotgun12g_World", iconResourcePath = "Art/UI/T_UI_Icon_Shotgun12g", gripType = "TwoHandShotgun", adsFovDropDelta = -4f, armoryRackPriority = 2 },
+                    new WeaponVisualEntryData { weaponId = "gun_carbine_556", assetVersion = 2, slot = "Firearm", sourceFbxName = "WP_Carbine556", fpPrefabName = "WP_Carbine556_Hero", worldPrefabName = "WP_Carbine556_World", iconResourcePath = "Art/UI/T_UI_Icon_Carbine556", gripType = "TwoHandRifle", adsFovDropDelta = 2f, armoryRackPriority = 1 },
                 },
                 attachments = new List<AttachmentVisualEntryData>
                 {

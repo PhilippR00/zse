@@ -32,7 +32,19 @@ namespace ZSE.Tests.Headless
             Assert.That(data, Is.Not.Null);
 
             var config = ItemsAndLoadoutsConfig.FromData(data);
-            Assert.That(config.ItemsById.Count, Is.EqualTo(23));
+            Assert.That(config.ItemsById.Count, Is.EqualTo(28));
+            Assert.That(config.TryGetItem("melee_police_baton", out ItemDefinition baton), Is.True);
+            Assert.That(baton.Category, Is.EqualTo(ItemCategory.MeleeWeapon));
+            Assert.That(baton.GridWidth, Is.EqualTo(1));
+            Assert.That(baton.GridHeight, Is.EqualTo(2));
+            Assert.That(config.TryGetItem("melee_machete", out ItemDefinition machete), Is.True);
+            Assert.That(machete.Category, Is.EqualTo(ItemCategory.MeleeWeapon));
+            Assert.That(config.TryGetItem("melee_pipe_wrench", out ItemDefinition wrench), Is.True);
+            Assert.That(wrench.Category, Is.EqualTo(ItemCategory.MeleeWeapon));
+            Assert.That(config.TryGetItem("melee_baseball_bat", out ItemDefinition bat), Is.True);
+            Assert.That(bat.GridHeight, Is.EqualTo(3));
+            Assert.That(config.TryGetItem("melee_sledgehammer", out ItemDefinition sledge), Is.True);
+            Assert.That(sledge.GridHeight, Is.EqualTo(3));
             Assert.That(config.TryGetItem("melee_combat_knife", out ItemDefinition knife), Is.True);
             Assert.That(knife.Category, Is.EqualTo(ItemCategory.MeleeWeapon));
             Assert.That(knife.GridWidth, Is.EqualTo(1));
@@ -281,7 +293,9 @@ namespace ZSE.Tests.Headless
             Assert.That(data, Is.Not.Null);
 
             var config = WeaponCatalogConfig.FromData(data);
-            Assert.That(config.Weapons.Count, Is.EqualTo(7));
+            Assert.That(config.Weapons.Count, Is.EqualTo(12));
+            Assert.That(config.GetWeaponsBySlot(ActiveWeaponSlot.Melee).Count, Is.EqualTo(8));
+            Assert.That(config.GetWeaponsBySlot(ActiveWeaponSlot.Firearm).Count, Is.EqualTo(4));
             Assert.That(config.Attachments.Count, Is.EqualTo(4));
             Assert.That(config.TryGetWeapon("gun_shotgun_12g", out WeaponDefinition shotgun), Is.True);
             Assert.That(shotgun.AmmoItemId, Is.EqualTo("ammo_12g"));

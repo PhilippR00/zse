@@ -53,7 +53,19 @@ namespace ZSE.Game.Runtime
             new Dictionary<WeaponAttachmentFlags, GameObject>();
         private readonly Dictionary<WeaponAttachmentFlags, GameObject> _mountedModsByFlag =
             new Dictionary<WeaponAttachmentFlags, GameObject>();
+        private struct MeleeTargetCandidate
+        {
+            public IDamageableTarget Target;
+            public ulong FriendlyFireClientId;
+            public bool IsFriendlyFire;
+            public float FlatDistance;
+            public Vector3 HitPoint;
+        }
+
         private readonly Collider[] _meleeOverlapBuffer = new Collider[24];
+        private readonly RaycastHit[] _meleeLosBuffer = new RaycastHit[16];
+        private readonly List<MeleeTargetCandidate> _meleeCandidatesScratch = new List<MeleeTargetCandidate>(8);
+        private readonly HashSet<IDamageableTarget> _meleeSeenTargetsScratch = new HashSet<IDamageableTarget>();
         private readonly RaycastHit[] _firearmRaycastBuffer = new RaycastHit[24];
         private readonly CombatTracerPresenter[] _tracerPool = new CombatTracerPresenter[MaxTracerPoolSize];
         private int _tracerPoolCursor;
@@ -84,6 +96,11 @@ namespace ZSE.Game.Runtime
         private bool _hasPendingClientWeaponSwitch;
         private ActiveWeaponSlot _pendingClientWeaponSlot;
         private float _pendingClientWeaponSwitchDeadline;
+        private bool _hasPendingClientFireMode;
+        private WeaponFireMode _pendingClientFireMode;
+        private float _pendingClientFireModeDeadline;
+        private float _clientAutoFireCooldown;
+        private int _clientBurstShotsRemaining;
 
         private bool? _adsInputOverride;
         private InputHoldToggleMode _adsMode = InputHoldToggleMode.Hold;
@@ -126,6 +143,8 @@ namespace ZSE.Game.Runtime
             ? ActiveFirearmStats
             : ActiveMeleeStats;
 
+        public WeaponFireMode ActiveFireMode => _combatState != null ? _combatState.ActiveFireMode : WeaponFireMode.Semi;
+        public bool CanToggleFireMode => _combatState != null && _combatState.CanToggleFireMode;
         public bool IsAimingDownSights => _isAdsActive;
         public float AdsBlend01 => _adsBlend01;
         public float BaseCameraFov => _baseFov;
@@ -261,6 +280,7 @@ namespace ZSE.Game.Runtime
         public event Action PlayerDied;
         public event Action TargetKilled;
         public event Action WeaponStateChanged;
+        public event Action<WeaponFireMode> FireModeChanged;
 
         private void Awake()
         {
@@ -492,13 +512,7 @@ namespace ZSE.Game.Runtime
         public float GetCurrentSpreadDegrees()
         {
             EnsureInitialized();
-            if (_combatState.ActiveSlot != ActiveWeaponSlot.Firearm || !_combatState.HasFirearm)
-            {
-                return 0f;
-            }
-
-            WeaponStatsSnapshot stats = ActiveFirearmStats;
-            return Mathf.Lerp(stats.SpreadHipDegrees, stats.SpreadAdsDegrees, _adsBlend01);
+            return _combatState.GetEffectiveSpreadDegrees(_adsBlend01);
         }
 
         public void InitializeForRaid(
@@ -623,6 +637,9 @@ namespace ZSE.Game.Runtime
             }
 
             _combatState.SwapActiveWeaponInRaid(loadout, swappedSlot, _weaponCatalog, switchToSwappedSlot);
+            _clientBurstShotsRemaining = 0;
+            _clientAutoFireCooldown = 0f;
+            _hasPendingClientFireMode = false;
             _adsBlend01 = 0f;
             _isAdsActive = false;
             SyncWeaponVisuals();
@@ -641,6 +658,12 @@ namespace ZSE.Game.Runtime
             {
                 // Issue #38: Client predicts the shared leg-stamina sprint rule (drain + hysteresis) instead of
                 // only checking "stamina > 5" against a never-draining Host value; Host snapshot stays authoritative.
+                float dt = (float)Math.Max(0.0, double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds) ? 0.0 : deltaSeconds);
+                if (_clientAutoFireCooldown > 0f)
+                {
+                    _clientAutoFireCooldown = Mathf.Max(0f, _clientAutoFireCooldown - dt);
+                }
+
                 _isMovingForBob = isMoving;
                 _isSprintingForBob = _combatState.TickLocomotionPrediction(deltaSeconds, isMoving, wantsSprint);
                 return _isSprintingForBob;
@@ -669,6 +692,148 @@ namespace ZSE.Game.Runtime
             return _pendingClientWeaponSlot;
         }
 
+        public WeaponFireMode ResolveEffectiveReplicatedFireMode(WeaponFireMode hostMode)
+        {
+            if (!_hasPendingClientFireMode)
+            {
+                return hostMode;
+            }
+
+            if (hostMode == _pendingClientFireMode || Time.unscaledTime >= _pendingClientFireModeDeadline)
+            {
+                _hasPendingClientFireMode = false;
+                return hostMode;
+            }
+
+            return _pendingClientFireMode;
+        }
+
+        public bool RequestCycleFireMode()
+        {
+            EnsureInitialized();
+            if (!IsAuthority)
+            {
+                if (!_combatState.CanToggleFireMode)
+                {
+                    return false;
+                }
+
+                RaidAuthorityNetworkState netAuth = ResolveClientNetAuth();
+                if (netAuth == null || !netAuth.IsSpawned)
+                {
+                    return false;
+                }
+
+                if (!_combatState.TryCycleFireMode())
+                {
+                    return false;
+                }
+
+                netAuth.RequestClientCycleFireModeServerRpc();
+                _hasPendingClientFireMode = true;
+                _pendingClientFireMode = _combatState.ActiveFireMode;
+                _pendingClientFireModeDeadline = Time.unscaledTime + 0.45f;
+                _clientBurstShotsRemaining = 0;
+                FireModeChanged?.Invoke(_combatState.ActiveFireMode);
+                WeaponStateChanged?.Invoke();
+                return true;
+            }
+
+            if (!_combatState.TryCycleFireMode())
+            {
+                return false;
+            }
+
+            FireModeChanged?.Invoke(_combatState.ActiveFireMode);
+            WeaponStateChanged?.Invoke();
+            return true;
+        }
+
+        public void HandleAttackInput(Vector3 aimDirection, bool triggerPressedThisFrame, bool triggerHeld)
+        {
+            EnsureInitialized();
+            if (IsAuthority)
+            {
+                if (_combatState.ShouldAttemptFire(triggerPressedThisFrame, triggerHeld))
+                {
+                    RequestAttack(aimDirection);
+                }
+
+                return;
+            }
+
+            if (_combatState.IsDead || _combatState.IsReloading)
+            {
+                _clientBurstShotsRemaining = 0;
+                return;
+            }
+
+            if (_combatState.ActiveSlot != ActiveWeaponSlot.Firearm || !_combatState.HasFirearm)
+            {
+                _clientBurstShotsRemaining = 0;
+                if (triggerPressedThisFrame)
+                {
+                    RequestAttack(aimDirection);
+                }
+
+                return;
+            }
+
+            WeaponStatsSnapshot stats = ActiveFirearmStats;
+            WeaponFireMode mode = stats.NormalizeFireMode(_combatState.ActiveFireMode);
+
+            if (_combatState.AmmoInMagazine <= 0)
+            {
+                _clientBurstShotsRemaining = 0;
+                if (triggerPressedThisFrame)
+                {
+                    RequestAttack(aimDirection);
+                }
+
+                return;
+            }
+
+            if (_clientBurstShotsRemaining > 0)
+            {
+                if (_clientAutoFireCooldown <= 0f)
+                {
+                    RequestAttack(aimDirection);
+                    _clientBurstShotsRemaining--;
+                    _clientAutoFireCooldown = _clientBurstShotsRemaining > 0
+                        ? stats.BurstShotIntervalSeconds
+                        : stats.BurstCooldownSeconds;
+                }
+
+                return;
+            }
+
+            if (mode == WeaponFireMode.FullAuto)
+            {
+                if ((triggerPressedThisFrame || triggerHeld) && _clientAutoFireCooldown <= 0f)
+                {
+                    RequestAttack(aimDirection);
+                    _clientAutoFireCooldown = stats.GetEffectiveCooldownSeconds(WeaponFireMode.FullAuto);
+                }
+            }
+            else if (mode == WeaponFireMode.Burst)
+            {
+                if (triggerPressedThisFrame && _clientAutoFireCooldown <= 0f)
+                {
+                    RequestAttack(aimDirection);
+                    int shotsAvailable = Math.Min(stats.BurstCount, _combatState.AmmoInMagazine);
+                    _clientBurstShotsRemaining = Math.Max(0, shotsAvailable - 1);
+                    _clientAutoFireCooldown = _clientBurstShotsRemaining > 0
+                        ? stats.BurstShotIntervalSeconds
+                        : stats.BurstCooldownSeconds;
+                }
+            }
+            else if (triggerPressedThisFrame && _clientAutoFireCooldown <= 0f)
+            {
+                RequestAttack(aimDirection);
+                _clientAutoFireCooldown = stats.GetEffectiveCooldownSeconds(WeaponFireMode.Semi);
+            }
+        }
+
         public bool RequestSwitchWeapon(ActiveWeaponSlot slot)
         {
             EnsureInitialized();
@@ -685,6 +850,8 @@ namespace ZSE.Game.Runtime
                         _hasPendingClientWeaponSwitch = true;
                         _pendingClientWeaponSlot = slot;
                         _pendingClientWeaponSwitchDeadline = Time.unscaledTime + 0.45f;
+                        _clientBurstShotsRemaining = 0;
+                        _clientAutoFireCooldown = 0f;
                         if (slot != ActiveWeaponSlot.Firearm)
                         {
                             _adsBlend01 = 0f;
@@ -721,6 +888,8 @@ namespace ZSE.Game.Runtime
                 if (netAuth != null && netAuth.IsSpawned)
                 {
                     netAuth.RequestClientReloadServerRpc();
+                    _clientBurstShotsRemaining = 0;
+                    _clientAutoFireCooldown = 0f;
                     _adsBlend01 = 0f;
                     _isAdsActive = false;
                     return true;
@@ -738,6 +907,66 @@ namespace ZSE.Game.Runtime
             return started;
         }
 
+        public static bool HasMeleeLineOfSight(
+            Vector3 origin,
+            Vector3 targetPoint,
+            Transform ignoredAttackerRoot,
+            IDamageableTarget ignoredTarget,
+            RaycastHit[] hitBuffer)
+        {
+            if (hitBuffer == null || hitBuffer.Length == 0)
+            {
+                return true;
+            }
+
+            Vector3 delta = targetPoint - origin;
+            float dist = delta.magnitude;
+            if (dist <= 0.05f)
+            {
+                return true;
+            }
+
+            int hitCount = Physics.RaycastNonAlloc(
+                origin,
+                delta / dist,
+                hitBuffer,
+                dist,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+
+            float maxBlockDist = dist - 0.02f;
+            for (int i = 0; i < hitCount; i++)
+            {
+                RaycastHit hit = hitBuffer[i];
+                if (hit.distance >= maxBlockDist || hit.collider == null)
+                {
+                    continue;
+                }
+
+                Transform ht = hit.collider.transform;
+                if (ignoredAttackerRoot != null && (ht == ignoredAttackerRoot || ht.IsChildOf(ignoredAttackerRoot)))
+                {
+                    continue;
+                }
+
+                IDamageableTarget hitTarget = hit.collider.GetComponentInParent<IDamageableTarget>();
+                if (hitTarget != null)
+                {
+                    continue;
+                }
+
+                if (hit.collider.GetComponentInParent<CoopRemotePlayerAvatar>() != null ||
+                    hit.collider.GetComponentInParent<ThirdPersonCapsuleController>() != null)
+                {
+                    continue;
+                }
+
+                return false;
+            }
+
+            return true;
+        }
+
         public bool HasLivingTargetInMeleeRange(out float closestDistance)
         {
             EnsureInitialized();
@@ -751,15 +980,23 @@ namespace ZSE.Game.Runtime
             float range = _combatState.ActiveSlot == ActiveWeaponSlot.Melee
                 ? ActiveMeleeStats.RangeMeters
                 : 1.9f;
+            float minFacingDot = _combatState.ActiveSlot == ActiveWeaponSlot.Melee
+                ? ActiveMeleeStats.MeleeArcMinDot
+                : CoopFriendlyFireRules.MeleeMinFacingDot;
 
-            Vector3 origin = transform.position + (Vector3.up * _muzzleHeight);
+            Vector3 origin = _attackOriginOverride != null
+                ? _attackOriginOverride.position
+                : transform.position + (Vector3.up * _muzzleHeight);
             Vector3 forward = transform.forward;
             forward.y = 0f;
             if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
             forward.Normalize();
 
-            Vector3 center = origin + (forward * (range * 0.50f));
-            int hitCount = Physics.OverlapSphereNonAlloc(center, range * 0.72f, _meleeOverlapBuffer, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            var simPos = new SimVector3(transform.position.x, transform.position.y, transform.position.z);
+            var simFwd = new SimVector3(forward.x, 0f, forward.z);
+
+            Vector3 center = transform.position + Vector3.up;
+            int hitCount = Physics.OverlapSphereNonAlloc(center, range + 0.35f, _meleeOverlapBuffer, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
             bool found = false;
             for (int i = 0; i < hitCount; i++)
@@ -776,16 +1013,22 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
-                Vector3 flat = target.WorldPosition - transform.position;
-                flat.y = 0f;
-                float dist = flat.magnitude;
-                if (dist <= range && (dist < 0.8f || Vector3.Dot(forward, flat.normalized) >= 0.25f))
+                Vector3 targetPos = target.WorldPosition;
+                var simTargetPos = new SimVector3(targetPos.x, targetPos.y, targetPos.z);
+                if (!CoopFriendlyFireRules.IsInsideMeleeArc(simPos, simFwd, range, simTargetPos, out float dist, minFacingDot))
                 {
-                    found = true;
-                    if (dist < closestDistance)
-                    {
-                        closestDistance = dist;
-                    }
+                    continue;
+                }
+
+                if (!HasMeleeLineOfSight(origin, targetPos + Vector3.up, transform, target, _meleeLosBuffer))
+                {
+                    continue;
+                }
+
+                found = true;
+                if (dist < closestDistance)
+                {
+                    closestDistance = dist;
                 }
             }
 
@@ -830,7 +1073,7 @@ namespace ZSE.Game.Runtime
             if (result.WeaponSlot == ActiveWeaponSlot.Firearm)
             {
                 WeaponStatsSnapshot firearmStats = ActiveFirearmStats;
-                _activeRecoilScale = firearmStats.RecoilScale * Mathf.Lerp(1.0f, 0.62f, _adsBlend01);
+                _activeRecoilScale = _combatState.GetEffectiveRecoilScale(_adsBlend01);
                 _activeRecoilDuration = BaseRecoilDuration * Mathf.Clamp(firearmStats.RecoilScale, 0.75f, 1.75f);
                 _recoilTimer = _activeRecoilDuration;
 
@@ -889,6 +1132,8 @@ namespace ZSE.Game.Runtime
             if (feedbackKind == 1)
             {
                 // Reload confirmed by host
+                _clientBurstShotsRemaining = 0;
+                _clientAutoFireCooldown = 0f;
                 _adsBlend01 = 0f;
                 _isAdsActive = false;
                 return;
@@ -896,13 +1141,14 @@ namespace ZSE.Game.Runtime
 
             if (feedbackKind != 0)
             {
+                _clientBurstShotsRemaining = 0;
                 return;
             }
 
             if (weaponSlot == 1)
             {
                 WeaponStatsSnapshot firearmStats = ActiveFirearmStats;
-                _activeRecoilScale = firearmStats.RecoilScale * Mathf.Lerp(1.0f, 0.62f, _adsBlend01);
+                _activeRecoilScale = _combatState.GetEffectiveRecoilScale(_adsBlend01);
                 _activeRecoilDuration = BaseRecoilDuration * Mathf.Clamp(firearmStats.RecoilScale, 0.75f, 1.75f);
                 _recoilTimer = _activeRecoilDuration;
                 LastFireWasSuppressed = firearmStats.IsSuppressed;
@@ -1210,12 +1456,21 @@ namespace ZSE.Game.Runtime
             if (flatDir.sqrMagnitude < 0.001f) flatDir = transform.forward;
             flatDir.Normalize();
 
-            Vector3 center = origin + (flatDir * (result.RangeMeters * 0.50f));
-            int hitCount = Physics.OverlapSphereNonAlloc(center, result.RangeMeters * 0.72f, _meleeOverlapBuffer, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float minFacingDot = _combatState.ActiveSlot == ActiveWeaponSlot.Melee
+                ? ActiveMeleeStats.MeleeArcMinDot
+                : CoopFriendlyFireRules.MeleeMinFacingDot;
+            int maxTargets = _combatState.ActiveSlot == ActiveWeaponSlot.Melee
+                ? Math.Max(1, ActiveMeleeStats.MeleeMaxTargets)
+                : 1;
 
-            IDamageableTarget closest = null;
-            float bestDistSq = float.MaxValue;
-            Vector3 closestPoint = origin + (flatDir * result.RangeMeters);
+            var simPos = new SimVector3(transform.position.x, transform.position.y, transform.position.z);
+            var simFwd = new SimVector3(flatDir.x, 0f, flatDir.z);
+
+            _meleeCandidatesScratch.Clear();
+            _meleeSeenTargetsScratch.Clear();
+
+            Vector3 center = transform.position + Vector3.up;
+            int hitCount = Physics.OverlapSphereNonAlloc(center, result.RangeMeters + 0.35f, _meleeOverlapBuffer, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
             for (int i = 0; i < hitCount; i++)
             {
@@ -1226,52 +1481,93 @@ namespace ZSE.Game.Runtime
                 }
 
                 IDamageableTarget target = col.GetComponentInParent<IDamageableTarget>();
-                if (target == null || !target.IsAlive)
+                if (target == null || !target.IsAlive || !_meleeSeenTargetsScratch.Add(target))
                 {
                     continue;
                 }
 
-                Vector3 toTarget = target.WorldPosition - transform.position;
-                toTarget.y = 0f;
-                float distSq = toTarget.sqrMagnitude;
-                if (distSq > result.RangeMeters * result.RangeMeters)
+                Vector3 targetPos = target.WorldPosition;
+                var simTargetPos = new SimVector3(targetPos.x, targetPos.y, targetPos.z);
+                if (!CoopFriendlyFireRules.IsInsideMeleeArc(simPos, simFwd, result.RangeMeters, simTargetPos, out float flatDist, minFacingDot))
                 {
                     continue;
                 }
 
-                if (distSq < bestDistSq)
+                Vector3 hitPoint = targetPos + Vector3.up;
+                if (!HasMeleeLineOfSight(origin, hitPoint, transform, target, _meleeLosBuffer))
                 {
-                    bestDistSq = distSq;
-                    closest = target;
-                    closestPoint = target.WorldPosition + Vector3.up;
+                    continue;
                 }
+
+                _meleeCandidatesScratch.Add(new MeleeTargetCandidate
+                {
+                    Target = target,
+                    FriendlyFireClientId = ulong.MaxValue,
+                    IsFriendlyFire = false,
+                    FlatDistance = flatDist,
+                    HitPoint = hitPoint
+                });
             }
 
-            bool hitAny = false;
-
-            // Issue #37: Co-op teammate closer in the swing arc than any enemy takes the melee hit (friendly fire).
+            // Issue #37: Co-op teammate in swing arc (with matching minFacingDot & LOS check) shares distance priority.
+            ThirdPersonCapsuleController cc = _cachedPlayerController != null ? _cachedPlayerController : GetComponent<ThirdPersonCapsuleController>();
+            Vector3 attackerFootPos = cc != null ? cc.FootWorldPosition : transform.position;
             if (_friendlyFireAuthority != null &&
                 _friendlyFireAuthority.TryResolveFriendlyFireMelee(
                     _friendlyFireAuthority.LocalClientId,
-                    transform.position,
+                    attackerFootPos,
                     flatDir,
                     result.RangeMeters,
                     out ulong ffMeleeTarget,
-                    out float ffFlatDist) &&
-                (ffFlatDist * ffFlatDist) < bestDistSq)
+                    out float ffFlatDist,
+                    minFacingDot))
             {
-                closest = null;
-                hitAny = true;
-                _friendlyFireAuthority.ApplyFriendlyFireOnHost(_friendlyFireAuthority.LocalClientId, ffMeleeTarget, result.Damage, isFirearm: false);
+                Vector3 ffChest = _friendlyFireAuthority.GetParticipantChestWorldPosition(ffMeleeTarget);
+                if (HasMeleeLineOfSight(origin, ffChest, transform, null, _meleeLosBuffer))
+                {
+                    _meleeCandidatesScratch.Add(new MeleeTargetCandidate
+                    {
+                        Target = null,
+                        FriendlyFireClientId = ffMeleeTarget,
+                        IsFriendlyFire = true,
+                        FlatDistance = ffFlatDist,
+                        HitPoint = ffChest
+                    });
+                }
             }
 
-            if (closest != null)
+            // Zero-GC in-place insertion sort by flatDistance
+            for (int i = 1; i < _meleeCandidatesScratch.Count; i++)
             {
-                hitAny = true;
-                killedTarget = closest.ApplyHostDamage(result.Damage, closestPoint);
-                if (killedTarget)
+                MeleeTargetCandidate key = _meleeCandidatesScratch[i];
+                int j = i - 1;
+                while (j >= 0 && _meleeCandidatesScratch[j].FlatDistance > key.FlatDistance)
                 {
-                    TargetKilled?.Invoke();
+                    _meleeCandidatesScratch[j + 1] = _meleeCandidatesScratch[j];
+                    j--;
+                }
+
+                _meleeCandidatesScratch[j + 1] = key;
+            }
+
+            bool hitAny = false;
+            int hitsToApply = Math.Min(maxTargets, _meleeCandidatesScratch.Count);
+            for (int i = 0; i < hitsToApply; i++)
+            {
+                MeleeTargetCandidate candidate = _meleeCandidatesScratch[i];
+                hitAny = true;
+                if (candidate.IsFriendlyFire)
+                {
+                    _friendlyFireAuthority.ApplyFriendlyFireOnHost(_friendlyFireAuthority.LocalClientId, candidate.FriendlyFireClientId, result.Damage, isFirearm: false);
+                }
+                else if (candidate.Target != null)
+                {
+                    bool killed = candidate.Target.ApplyHostDamage(result.Damage, candidate.HitPoint);
+                    if (killed)
+                    {
+                        killedTarget = true;
+                        TargetKilled?.Invoke();
+                    }
                 }
             }
 
@@ -1369,7 +1665,7 @@ namespace ZSE.Game.Runtime
             WeaponVisualEntry entry = null;
             if (!string.IsNullOrEmpty(activeId))
             {
-                WeaponVisualCatalog.Shared.TryGetWeapon(activeId, out entry);
+                WeaponVisualCatalog.Shared.TryGetWeaponOrFallback(activeId, out entry);
             }
 
             _fpArmsController.BindToWeapon(activeGo, entry);
@@ -1960,6 +2256,9 @@ namespace ZSE.Game.Runtime
             _muzzleFlashTimer = 0f;
             _adsBlend01 = 0f;
             _isAdsActive = false;
+            _hasPendingClientFireMode = false;
+            _clientAutoFireCooldown = 0f;
+            _clientBurstShotsRemaining = 0;
             _actionEventSeq = 0;
             _actionEventKind = 0;
             if (_muzzleFlashObject != null)
@@ -2020,7 +2319,7 @@ namespace ZSE.Game.Runtime
 
         private static float ResolveMeleeSwingDuration(string meleeWeaponId)
         {
-            return WeaponVisualCatalog.Shared.TryGetWeapon(meleeWeaponId, out WeaponVisualEntry entry)
+            return WeaponVisualCatalog.Shared.TryGetWeaponOrFallback(meleeWeaponId, out WeaponVisualEntry entry)
                 ? entry.MeleeSwingDuration
                 : BaseMeleeSwingDuration;
         }

@@ -15,7 +15,12 @@ namespace ZSE.Game.Runtime
             {
                 "melee_crowbar" => iconCrowbarTexture,
                 "melee_combat_knife" => iconCombatKnifeTexture,
+                "melee_police_baton" => iconCrowbarTexture,
+                "melee_machete" => iconCombatKnifeTexture,
+                "melee_pipe_wrench" => iconCrowbarTexture,
+                "melee_baseball_bat" => iconFireAxeTexture,
                 "melee_fire_axe" => iconFireAxeTexture,
+                "melee_sledgehammer" => iconFireAxeTexture,
                 "gun_pistol_9mm" => iconPistolTexture,
                 "gun_smg_9mm" => iconSmg9mmTexture,
                 "gun_shotgun_12g" => iconShotgun12gTexture,

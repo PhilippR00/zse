@@ -432,14 +432,29 @@ namespace ZSE.Core.Simulation
                         baseSellMultiplier = 0.55f,
                         preferredSellMultiplier = 0.74f,
                         repLevelSellBonus = 0.05f,
-                        preferredCategories = new List<string> { "Loot" },
-                        preferredItemIds = new List<string> { "loot_electronics", "loot_scrap_metal", "loot_vehicle_parts" },
+                        preferredCategories = new List<string> { "Loot", "WeaponAttachment" },
+                        preferredItemIds = new List<string>
+                        {
+                            "loot_electronics",
+                            "loot_scrap_metal",
+                            "loot_vehicle_parts",
+                            "mod_red_dot",
+                            "mod_tactical_light",
+                            "mod_suppressor",
+                            "mod_extended_mag"
+                        },
                         offers = new List<TraderOfferData>
                         {
                             new TraderOfferData { offerId = "tech_scrap_bundle", itemId = "loot_scrap_metal", bundleQuantity = 2, priceCredits = 95, requiredRepLevel = 1 },
                             new TraderOfferData { offerId = "tech_crowbar", itemId = "melee_crowbar", bundleQuantity = 1, priceCredits = 80, requiredRepLevel = 1 },
+                            new TraderOfferData { offerId = "tech_pipe_wrench", itemId = "melee_pipe_wrench", bundleQuantity = 1, priceCredits = 175, requiredRepLevel = 1 },
+                            new TraderOfferData { offerId = "tech_baseball_bat", itemId = "melee_baseball_bat", bundleQuantity = 1, priceCredits = 165, requiredRepLevel = 1 },
+                            new TraderOfferData { offerId = "tech_mod_taclight", itemId = "mod_tactical_light", bundleQuantity = 1, priceCredits = 175, requiredRepLevel = 1 },
                             new TraderOfferData { offerId = "tech_electronics", itemId = "loot_electronics", bundleQuantity = 1, priceCredits = 145, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "tech_mod_reddot", itemId = "mod_red_dot", bundleQuantity = 1, priceCredits = 290, requiredRepLevel = 2 },
                             new TraderOfferData { offerId = "tech_ammo_12", itemId = "ammo_9mm", bundleQuantity = 12, priceCredits = 85, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "tech_mod_suppressor", itemId = "mod_suppressor", bundleQuantity = 1, priceCredits = 360, requiredRepLevel = 3 },
+                            new TraderOfferData { offerId = "tech_sledgehammer", itemId = "melee_sledgehammer", bundleQuantity = 1, priceCredits = 390, requiredRepLevel = 3 },
                             new TraderOfferData { offerId = "tech_vehicle_parts", itemId = "loot_vehicle_parts", bundleQuantity = 1, priceCredits = 260, requiredRepLevel = 3 }
                         }
                     },
@@ -448,22 +463,34 @@ namespace ZSE.Core.Simulation
                         traderId = "trader_quartermaster",
                         displayName = "Hagen Brandt",
                         factionName = "ZIVILSCHUTZ-KOMMANDO",
-                        specialty = "Waffen · 9mm Munition · Einsatz-Nachschub",
+                        specialty = "Waffen · Kaliber 9mm/12G/5.56 · Mods",
                         portraitKey = "quartermaster",
                         repLevel2VolumeCredits = 400,
                         repLevel3VolumeCredits = 1100,
                         baseSellMultiplier = 0.55f,
                         preferredSellMultiplier = 0.70f,
                         repLevelSellBonus = 0.05f,
-                        preferredCategories = new List<string> { "MeleeWeapon", "Firearm", "Ammo" },
+                        preferredCategories = new List<string> { "MeleeWeapon", "Firearm", "Ammo", "WeaponAttachment" },
                         preferredItemIds = new List<string>(),
                         offers = new List<TraderOfferData>
                         {
                             new TraderOfferData { offerId = "qm_ammo_12", itemId = "ammo_9mm", bundleQuantity = 12, priceCredits = 80, requiredRepLevel = 1 },
+                            new TraderOfferData { offerId = "qm_ammo_12g_8", itemId = "ammo_12g", bundleQuantity = 8, priceCredits = 115, requiredRepLevel = 1 },
                             new TraderOfferData { offerId = "qm_crowbar", itemId = "melee_crowbar", bundleQuantity = 1, priceCredits = 75, requiredRepLevel = 1 },
+                            new TraderOfferData { offerId = "qm_combat_knife", itemId = "melee_combat_knife", bundleQuantity = 1, priceCredits = 135, requiredRepLevel = 1 },
+                            new TraderOfferData { offerId = "qm_police_baton", itemId = "melee_police_baton", bundleQuantity = 1, priceCredits = 145, requiredRepLevel = 1 },
+                            new TraderOfferData { offerId = "qm_baseball_bat", itemId = "melee_baseball_bat", bundleQuantity = 1, priceCredits = 160, requiredRepLevel = 1 },
                             new TraderOfferData { offerId = "qm_food", itemId = "loot_canned_food", bundleQuantity = 1, priceCredits = 65, requiredRepLevel = 1 },
                             new TraderOfferData { offerId = "qm_pistol", itemId = "gun_pistol_9mm", bundleQuantity = 1, priceCredits = 265, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "qm_machete", itemId = "melee_machete", bundleQuantity = 1, priceCredits = 195, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "qm_fire_axe", itemId = "melee_fire_axe", bundleQuantity = 1, priceCredits = 240, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "qm_smg_9mm", itemId = "gun_smg_9mm", bundleQuantity = 1, priceCredits = 460, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "qm_shotgun_12g", itemId = "gun_shotgun_12g", bundleQuantity = 1, priceCredits = 520, requiredRepLevel = 2 },
                             new TraderOfferData { offerId = "qm_ammo_24", itemId = "ammo_9mm", bundleQuantity = 24, priceCredits = 150, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "qm_ammo_556_12", itemId = "ammo_556", bundleQuantity = 12, priceCredits = 165, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "qm_mod_extmag", itemId = "mod_extended_mag", bundleQuantity = 1, priceCredits = 260, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "qm_mod_suppressor", itemId = "mod_suppressor", bundleQuantity = 1, priceCredits = 350, requiredRepLevel = 2 },
+                            new TraderOfferData { offerId = "qm_carbine_556", itemId = "gun_carbine_556", bundleQuantity = 1, priceCredits = 780, requiredRepLevel = 3 },
                             new TraderOfferData { offerId = "qm_medkit", itemId = "loot_med_kit", bundleQuantity = 1, priceCredits = 110, requiredRepLevel = 3 },
                             new TraderOfferData { offerId = "qm_antidote", itemId = "med_antidote", bundleQuantity = 1, priceCredits = 300, requiredRepLevel = 3 }
                         }
