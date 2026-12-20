@@ -91,6 +91,11 @@ namespace ZSE.Tests.PlayMode
             for (int i = 0; i < modFlags.Length; i++)
             {
                 string path = PlayerCombatBridge.GetAttachmentResourcePath(modFlags[i]);
+                if (string.IsNullOrEmpty(path))
+                {
+                    continue;
+                }
+
                 GameObject modPrefab = Resources.Load<GameObject>(path);
                 Assert.That(modPrefab, Is.Not.Null, $"Missing mod Resources prefab for '{modFlags[i]}' at '{path}'.");
             }
@@ -148,9 +153,16 @@ namespace ZSE.Tests.PlayMode
             combat.EquipWeaponsAndAttachments("melee_combat_knife", "gun_carbine_556", allMods, 60, switchToFirearm: true);
             yield return null;
 
-            for (int i = 0; i < modFlags.Length; i++)
+            WeaponAttachmentFlags[] coreFourMods =
             {
-                WeaponAttachmentFlags f = modFlags[i];
+                WeaponAttachmentFlags.Suppressor,
+                WeaponAttachmentFlags.Optic,
+                WeaponAttachmentFlags.ExtendedMagazine,
+                WeaponAttachmentFlags.TacticalLight
+            };
+            for (int i = 0; i < coreFourMods.Length; i++)
+            {
+                WeaponAttachmentFlags f = coreFourMods[i];
                 GameObject modGo = combat.GetMountedAttachmentObject(f);
                 Assert.That(modGo, Is.Not.Null, $"Mod {f} was not mounted on gun_carbine_556.");
                 Transform expectedAnchor = combat.FindActiveFirearmAnchor(PlayerCombatBridge.GetAnchorNameForFlag(f));

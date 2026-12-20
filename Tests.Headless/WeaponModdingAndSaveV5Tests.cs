@@ -76,6 +76,51 @@ namespace ZSE.Tests.Headless
                 Assert.That(actualSimple.SustainedBloomPerShotDegrees, Is.EqualTo(expected.SustainedBloomPerShotDegrees).Within(0.0001f));
                 Assert.That(actualSimple.MaxSustainedBloomDegrees, Is.EqualTo(expected.MaxSustainedBloomDegrees).Within(0.0001f));
                 Assert.That(actualSimple.BloomDecayPerSecondDegrees, Is.EqualTo(expected.BloomDecayPerSecondDegrees).Within(0.0001f));
+                Assert.That(actualJson.EffectiveRangeMeters, Is.EqualTo(expected.EffectiveRangeMeters).Within(0.0001f));
+                Assert.That(actualJson.MaxBallisticRangeMeters, Is.EqualTo(expected.MaxBallisticRangeMeters).Within(0.0001f));
+                Assert.That(actualJson.MuzzleVelocityMps, Is.EqualTo(expected.MuzzleVelocityMps).Within(0.0001f));
+                Assert.That(actualJson.BulletDropGravityScale, Is.EqualTo(expected.BulletDropGravityScale).Within(0.0001f));
+                Assert.That(actualJson.ZeroingRangeMeters, Is.EqualTo(expected.ZeroingRangeMeters).Within(0.0001f));
+                Assert.That(actualJson.MinDamageFalloffMultiplier, Is.EqualTo(expected.MinDamageFalloffMultiplier).Within(0.0001f));
+                Assert.That(actualJson.ExtendedMagazineBonusOverride, Is.EqualTo(expected.ExtendedMagazineBonusOverride));
+                Assert.That(actualSimple.EffectiveRangeMeters, Is.EqualTo(expected.EffectiveRangeMeters).Within(0.0001f));
+                Assert.That(actualSimple.MaxBallisticRangeMeters, Is.EqualTo(expected.MaxBallisticRangeMeters).Within(0.0001f));
+                Assert.That(actualSimple.MuzzleVelocityMps, Is.EqualTo(expected.MuzzleVelocityMps).Within(0.0001f));
+                Assert.That(actualSimple.BulletDropGravityScale, Is.EqualTo(expected.BulletDropGravityScale).Within(0.0001f));
+                Assert.That(actualSimple.ZeroingRangeMeters, Is.EqualTo(expected.ZeroingRangeMeters).Within(0.0001f));
+                Assert.That(actualSimple.MinDamageFalloffMultiplier, Is.EqualTo(expected.MinDamageFalloffMultiplier).Within(0.0001f));
+                Assert.That(actualSimple.ExtendedMagazineBonusOverride, Is.EqualTo(expected.ExtendedMagazineBonusOverride));
+            }
+
+            for (int i = 0; i < fallback.Attachments.Count; i++)
+            {
+                WeaponAttachmentDefinition expected = fallback.Attachments[i];
+                Assert.That(fromData.TryGetAttachmentByItemId(expected.ItemId, out WeaponAttachmentDefinition actualJson), Is.True);
+                Assert.That(fromSimpleJson.TryGetAttachmentByItemId(expected.ItemId, out WeaponAttachmentDefinition actualSimple), Is.True);
+
+                Assert.That(actualJson.Flag, Is.EqualTo(expected.Flag));
+                Assert.That(actualJson.ModSlot, Is.EqualTo(expected.ModSlot));
+                Assert.That(actualJson.DisplayName, Is.EqualTo(expected.DisplayName));
+                Assert.That(actualJson.WeightKg, Is.EqualTo(expected.WeightKg).Within(0.0001f));
+                Assert.That(actualJson.MuzzleVelocityMultiplier, Is.EqualTo(expected.MuzzleVelocityMultiplier).Within(0.0001f));
+                Assert.That(actualJson.BloomMultiplier, Is.EqualTo(expected.BloomMultiplier).Within(0.0001f));
+                Assert.That(actualJson.AdsZoomFovDropDegrees, Is.EqualTo(expected.AdsZoomFovDropDegrees).Within(0.0001f));
+                Assert.That(actualJson.AdsSpeedMultiplier, Is.EqualTo(expected.AdsSpeedMultiplier).Within(0.0001f));
+                Assert.That(actualJson.CrouchRecoilMultiplier, Is.EqualTo(expected.CrouchRecoilMultiplier).Within(0.0001f));
+                Assert.That(actualJson.CrouchSpreadMultiplier, Is.EqualTo(expected.CrouchSpreadMultiplier).Within(0.0001f));
+                Assert.That(actualJson.CrouchBloomMultiplier, Is.EqualTo(expected.CrouchBloomMultiplier).Within(0.0001f));
+                Assert.That(actualJson.ArmStaminaCostMultiplier, Is.EqualTo(expected.ArmStaminaCostMultiplier).Within(0.0001f));
+
+                Assert.That(actualSimple.Flag, Is.EqualTo(expected.Flag));
+                Assert.That(actualSimple.ModSlot, Is.EqualTo(expected.ModSlot));
+                Assert.That(actualSimple.MuzzleVelocityMultiplier, Is.EqualTo(expected.MuzzleVelocityMultiplier).Within(0.0001f));
+                Assert.That(actualSimple.BloomMultiplier, Is.EqualTo(expected.BloomMultiplier).Within(0.0001f));
+                Assert.That(actualSimple.AdsZoomFovDropDegrees, Is.EqualTo(expected.AdsZoomFovDropDegrees).Within(0.0001f));
+                Assert.That(actualSimple.AdsSpeedMultiplier, Is.EqualTo(expected.AdsSpeedMultiplier).Within(0.0001f));
+                Assert.That(actualSimple.CrouchRecoilMultiplier, Is.EqualTo(expected.CrouchRecoilMultiplier).Within(0.0001f));
+                Assert.That(actualSimple.CrouchSpreadMultiplier, Is.EqualTo(expected.CrouchSpreadMultiplier).Within(0.0001f));
+                Assert.That(actualSimple.CrouchBloomMultiplier, Is.EqualTo(expected.CrouchBloomMultiplier).Within(0.0001f));
+                Assert.That(actualSimple.ArmStaminaCostMultiplier, Is.EqualTo(expected.ArmStaminaCostMultiplier).Within(0.0001f));
             }
         }
 

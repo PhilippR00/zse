@@ -133,6 +133,28 @@
       "description": "Umschaltbarer 5.56×45mm-Einsatzkarabiner (Einzelschuss / Dauerfeuer) mit hoher Präzision und Reichweite."
     },
     {
+      "id": "gun_dmr_sks",
+      "displayName": "7.62 SKS",
+      "category": "Firearm",
+      "valueCredits": 860,
+      "maxStack": 1,
+      "gridWidth": 4,
+      "gridHeight": 1,
+      "weightKg": 3.75,
+      "description": "Halbautomatisches 7.62×39mm-Präzisionsgewehr (DMR) mit hoher Reichweite und 10-Schuss-Magazin."
+    },
+    {
+      "id": "gun_sniper_308",
+      "displayName": ".308 AWP",
+      "category": "Firearm",
+      "valueCredits": 1350,
+      "maxStack": 1,
+      "gridWidth": 4,
+      "gridHeight": 2,
+      "weightKg": 4.45,
+      "description": "Repetier-Scharfschützengewehr im Kaliber .308 Win mit extremer Durchschlagskraft und maximaler Präzision."
+    },
+    {
       "id": "ammo_9mm",
       "displayName": "9mm Munition",
       "category": "Ammo",
@@ -164,6 +186,28 @@
       "gridHeight": 1,
       "weightKg": 0.013,
       "description": "Präzisionsgefertigte 5.56×45mm-Gewehrpatronen für Karabiner."
+    },
+    {
+      "id": "ammo_762",
+      "displayName": "7.62×39mm Munition",
+      "category": "Ammo",
+      "valueCredits": 15,
+      "maxStack": 40,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.017,
+      "description": "Schwere 7.62×39mm-Gewehrpatronen für DMR-Systeme."
+    },
+    {
+      "id": "ammo_308",
+      "displayName": ".308 Win Match-Munition",
+      "category": "Ammo",
+      "valueCredits": 28,
+      "maxStack": 20,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.026,
+      "description": "Hochpräzise .308-Winchester-Matchpatronen für Scharfschützengewehre."
     },
     {
       "id": "mod_suppressor",
@@ -208,6 +252,94 @@
       "gridHeight": 1,
       "weightKg": 0.18,
       "description": "Schienenmontierte LED-Lampe. Wertet das bestehende [F]-Licht im Raid mit höherer Reichweite und geringerem Akkuverbrauch auf."
+    },
+    {
+      "id": "mod_muzzle_brake",
+      "displayName": "Kompensator",
+      "category": "WeaponAttachment",
+      "valueCredits": 240,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.24,
+      "description": "Mündungsbremse gegen Rückstoß und Dauerfeuer-Streuung — erhöht jedoch den Schusslärm."
+    },
+    {
+      "id": "mod_scope_3x",
+      "displayName": "3× Taktik-Zielfernrohr",
+      "category": "WeaponAttachment",
+      "valueCredits": 380,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.42,
+      "description": "Kompaktes 3×-Zielfernrohr für mittlere bis weite Distanzen mit starker ADS-Präzision."
+    },
+    {
+      "id": "mod_scope_6x",
+      "displayName": "6× Scharfschützen-Optik",
+      "category": "WeaponAttachment",
+      "valueCredits": 540,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.62,
+      "description": "Hochvergrößernde 6×-Optik für Langstreckenschüsse bei langsamerem Anlegen."
+    },
+    {
+      "id": "mod_quick_mag",
+      "displayName": "Schnellwechsel-Magazin",
+      "category": "WeaponAttachment",
+      "valueCredits": 210,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.20,
+      "description": "Griffiges Wechselmagazin. Verkürzt die Nachladezeit spürbar."
+    },
+    {
+      "id": "mod_laser_sight",
+      "displayName": "Taktischer Ziel-Laser",
+      "category": "WeaponAttachment",
+      "valueCredits": 260,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.16,
+      "description": "Schienenmontierter Ziel-Laser. Reduziert Hüftfeuer-Streuung und Bloom deutlich."
+    },
+    {
+      "id": "mod_vertical_grip",
+      "displayName": "Vertikaler Frontgriff",
+      "category": "WeaponAttachment",
+      "valueCredits": 230,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.24,
+      "description": "Ergonomischer Unterlaufgriff. Senkt Rückstoß, Hüftstreuung und Bloom."
+    },
+    {
+      "id": "mod_bipod",
+      "displayName": "Klapp-Zweibein",
+      "category": "WeaponAttachment",
+      "valueCredits": 310,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.55,
+      "description": "Stabiles Zweibein. Halbiert Rückstoß, Streuung und Bloom im Hocken nahezu."
+    },
+    {
+      "id": "mod_tactical_stock",
+      "displayName": "Taktischer Schaft",
+      "category": "WeaponAttachment",
+      "valueCredits": 290,
+      "maxStack": 1,
+      "gridWidth": 1,
+      "gridHeight": 1,
+      "weightKg": 0.38,
+      "description": "Verstellbarer Schulterschaft. Verbessert ADS-Tempo, Rückstoß und Arm-Ausdauer."
     },
     {
       "id": "med_antidote",

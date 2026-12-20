@@ -581,7 +581,18 @@ namespace ZSE.Core.Simulation
                     baseStats.FullAutoRecoilMultiplier,
                     baseStats.SustainedBloomPerShotDegrees,
                     baseStats.MaxSustainedBloomDegrees,
-                    baseStats.BloomDecayPerSecondDegrees);
+                    baseStats.BloomDecayPerSecondDegrees,
+                    baseStats.MaxBallisticRangeMeters,
+                    baseStats.MuzzleVelocityMps,
+                    baseStats.BulletDropGravityScale,
+                    baseStats.ZeroingRangeMeters,
+                    baseStats.MinDamageFalloffMultiplier,
+                    baseStats.AdsZoomFovDropDegrees,
+                    baseStats.AdsSpeedMultiplier,
+                    baseStats.BloomMultiplier,
+                    baseStats.CrouchRecoilMultiplier,
+                    baseStats.CrouchSpreadMultiplier,
+                    baseStats.CrouchBloomMultiplier);
             }
 
             int meleeDmg = ProgressionModifiers.MeleeDamageMultiplier > 1.001f
@@ -729,7 +740,7 @@ namespace ZSE.Core.Simulation
             return triggerPressedThisFrame;
         }
 
-        public float GetEffectiveSpreadDegrees(float adsBlend01)
+        public float GetEffectiveSpreadDegrees(float adsBlend01, bool isCrouching = false)
         {
             if (ActiveSlot != ActiveWeaponSlot.Firearm || !HasFirearm)
             {
@@ -739,10 +750,11 @@ namespace ZSE.Core.Simulation
             float t = SimMath.ClampFinite(adsBlend01, 0f, 1f, 0f);
             float baseSpread = _firearmStats.SpreadHipDegrees + ((_firearmStats.SpreadAdsDegrees - _firearmStats.SpreadHipDegrees) * t);
             WeaponFireMode mode = _firearmStats.NormalizeFireMode(_activeFireMode);
-            return Math.Max(0f, (baseSpread * _firearmStats.GetEffectiveSpreadMultiplier(mode)) + _currentSpreadBloomDegrees);
+            float crouchMul = isCrouching ? _firearmStats.CrouchSpreadMultiplier : 1.0f;
+            return Math.Max(0f, (baseSpread * _firearmStats.GetEffectiveSpreadMultiplier(mode) * crouchMul) + _currentSpreadBloomDegrees);
         }
 
-        public float GetEffectiveRecoilScale(float adsBlend01)
+        public float GetEffectiveRecoilScale(float adsBlend01, bool isCrouching = false)
         {
             if (ActiveSlot != ActiveWeaponSlot.Firearm || !HasFirearm)
             {
@@ -752,7 +764,8 @@ namespace ZSE.Core.Simulation
             float t = SimMath.ClampFinite(adsBlend01, 0f, 1f, 0f);
             WeaponFireMode mode = _firearmStats.NormalizeFireMode(_activeFireMode);
             float adsFactor = 1.0f + ((0.62f - 1.0f) * t);
-            return Math.Max(0.1f, _firearmStats.RecoilScale * adsFactor * _firearmStats.GetEffectiveRecoilMultiplier(mode));
+            float crouchMul = isCrouching ? _firearmStats.CrouchRecoilMultiplier : 1.0f;
+            return Math.Max(0.1f, _firearmStats.RecoilScale * adsFactor * _firearmStats.GetEffectiveRecoilMultiplier(mode) * crouchMul);
         }
 
         public string GetActiveWeaponDisplayName()
@@ -919,7 +932,7 @@ namespace ZSE.Core.Simulation
             _wasSprinting = wasSprinting;
         }
 
-        public AttackAttemptResult TryAttack(SimVector3 origin, NoiseEventBus noiseBus)
+        public AttackAttemptResult TryAttack(SimVector3 origin, NoiseEventBus noiseBus, bool isCrouching = false)
         {
             if (IsDead)
             {
@@ -987,7 +1000,11 @@ namespace ZSE.Core.Simulation
 
                 if (_firearmStats.SustainedBloomPerShotDegrees > 0f && _firearmStats.MaxSustainedBloomDegrees > 0f)
                 {
-                    float bloomGain = _firearmStats.SustainedBloomPerShotDegrees * _firearmStats.GetEffectiveSpreadMultiplier(effectiveMode);
+                    float crouchBloomMul = isCrouching ? _firearmStats.CrouchBloomMultiplier : 1.0f;
+                    float bloomGain = _firearmStats.SustainedBloomPerShotDegrees
+                                      * _firearmStats.GetEffectiveSpreadMultiplier(effectiveMode)
+                                      * _firearmStats.BloomMultiplier
+                                      * crouchBloomMul;
                     _currentSpreadBloomDegrees = Math.Min(_firearmStats.MaxSustainedBloomDegrees, _currentSpreadBloomDegrees + bloomGain);
                 }
                 float firearmArmCost = _firearmStats.ArmStaminaCost * ProgressionModifiers.CombatArmStaminaCostMultiplier;

@@ -733,7 +733,7 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
    ============================================================================ */
 
 .weapon-card {
-    min-width: 312px;
+    min-width: 320px;
     padding: 9px 12px;
     flex-direction: column;
     align-items: stretch;
@@ -854,12 +854,16 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 
 .weapon-mod-badges-row {
     flex-direction: row;
+    flex-wrap: nowrap;
     align-items: center;
+    flex-shrink: 1;
+    min-width: 0;
 }
 
 .weapon-mod-badge {
-    margin-right: 4px;
-    padding: 1px 5px;
+    flex-shrink: 0;
+    margin-right: 3px;
+    padding: 1px 4px;
     border-radius: var(--zse-radius-sm);
     background-color: var(--zse-info-wash);
     border-width: 1px;
@@ -875,7 +879,15 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     color: var(--zse-moss-pale);
 }
 
+.weapon-mod-badge-optic {
+    background-color: var(--zse-amber-16);
+    border-color: var(--zse-border-amber);
+    color: var(--zse-amber-highlight);
+}
+
 .weapon-noise-profile {
+    flex-shrink: 0;
+    margin-left: 6px;
     font-size: var(--zse-font-xs);
     -unity-font-style: bold;
     letter-spacing: 0.6px;
@@ -1185,6 +1197,21 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     border-radius: var(--zse-radius-sm);
 }
 
+.scope-zoom-indicator {
+    position: absolute;
+    bottom: 24%;
+    padding: 3px 10px;
+    background-color: var(--zse-overlay-75);
+    border-width: 1px;
+    border-color: var(--zse-border-amber-soft);
+    color: var(--zse-amber-highlight);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    border-radius: var(--zse-radius-sm);
+    -unity-text-align: middle-center;
+}
+
 /* ============================================================================
    CO-OP SQUAD STATUS & SPECTATOR MODE
    ============================================================================ */
@@ -1325,7 +1352,10 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
 
 .spectator-mods-row {
     flex-direction: row;
+    flex-wrap: nowrap;
     align-items: center;
+    flex-shrink: 1;
+    min-width: 0;
 }
 
 .spectator-cycle-hint {

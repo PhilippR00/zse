@@ -686,10 +686,9 @@ namespace ZSE.Core.Simulation
                 string.Equals(itemId, "loot_vehicle_parts", StringComparison.Ordinal) ||
                 string.Equals(itemId, "gun_carbine_556", StringComparison.Ordinal) ||
                 string.Equals(itemId, "gun_smg_9mm", StringComparison.Ordinal) ||
-                string.Equals(itemId, "mod_suppressor", StringComparison.Ordinal) ||
-                string.Equals(itemId, "mod_red_dot", StringComparison.Ordinal) ||
-                string.Equals(itemId, "mod_extended_mag", StringComparison.Ordinal) ||
-                string.Equals(itemId, "mod_tactical_light", StringComparison.Ordinal))
+                string.Equals(itemId, "gun_dmr_sks", StringComparison.Ordinal) ||
+                string.Equals(itemId, "gun_sniper_308", StringComparison.Ordinal) ||
+                (itemId != null && itemId.StartsWith("mod_", StringComparison.Ordinal)))
             {
                 return "Tech";
             }
@@ -700,10 +699,7 @@ namespace ZSE.Core.Simulation
         private static bool IsSecurePreferred(string itemId)
         {
             return string.Equals(itemId, "med_antidote", StringComparison.Ordinal) ||
-                   string.Equals(itemId, "mod_suppressor", StringComparison.Ordinal) ||
-                   string.Equals(itemId, "mod_red_dot", StringComparison.Ordinal) ||
-                   string.Equals(itemId, "mod_extended_mag", StringComparison.Ordinal) ||
-                   string.Equals(itemId, "mod_tactical_light", StringComparison.Ordinal);
+                   (itemId != null && itemId.StartsWith("mod_", StringComparison.Ordinal));
         }
 
         private static WeightedLootEntry[] GetCrateLootTable(OutdoorCacheArchetype archetype)
@@ -747,6 +743,8 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("ammo_9mm", 16f, 0.10f, 6, 12),
                         new WeightedLootEntry("ammo_12g", 14f, 0.20f, 4, 8),
                         new WeightedLootEntry("ammo_556", 12f, 0.35f, 6, 12),
+                        new WeightedLootEntry("ammo_762", 10f, 0.35f, 6, 12),
+                        new WeightedLootEntry("ammo_308", 6f, 0.50f, 4, 8),
                         new WeightedLootEntry("loot_canned_food", 18f, 0.00f, 1, 2),
                         new WeightedLootEntry("loot_water_bottle", 16f, 0.00f, 1, 2),
                         new WeightedLootEntry("med_bandage", 14f, 0.00f, 1, 2),
@@ -754,7 +752,10 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("med_antidote", 5f, 0.60f, 1, 1),
                         new WeightedLootEntry("melee_machete", 6f, 0.40f, 1, 1),
                         new WeightedLootEntry("gun_shotgun_12g", 6f, 0.55f, 1, 1),
-                        new WeightedLootEntry("mod_tactical_light", 6f, 0.50f, 1, 1)
+                        new WeightedLootEntry("gun_dmr_sks", 4f, 0.65f, 1, 1),
+                        new WeightedLootEntry("mod_tactical_light", 6f, 0.50f, 1, 1),
+                        new WeightedLootEntry("mod_scope_3x", 4.5f, 0.60f, 1, 1),
+                        new WeightedLootEntry("mod_bipod", 4.5f, 0.55f, 1, 1)
                     };
 
                 case OutdoorCacheArchetype.Industrial:
@@ -764,9 +765,15 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("loot_vehicle_parts", 22f, 0.20f, 1, 1),
                         new WeightedLootEntry("loot_scrap_metal", 20f, 0.00f, 2, 4),
                         new WeightedLootEntry("ammo_556", 12f, 0.30f, 6, 12),
+                        new WeightedLootEntry("ammo_762", 10f, 0.30f, 6, 12),
                         new WeightedLootEntry("ammo_9mm", 14f, 0.10f, 6, 12),
                         new WeightedLootEntry("mod_suppressor", 5f, 0.65f, 1, 1),
+                        new WeightedLootEntry("mod_muzzle_brake", 5f, 0.55f, 1, 1),
                         new WeightedLootEntry("mod_extended_mag", 6f, 0.55f, 1, 1),
+                        new WeightedLootEntry("mod_quick_mag", 5f, 0.50f, 1, 1),
+                        new WeightedLootEntry("mod_laser_sight", 5f, 0.50f, 1, 1),
+                        new WeightedLootEntry("mod_vertical_grip", 5f, 0.50f, 1, 1),
+                        new WeightedLootEntry("mod_tactical_stock", 4.5f, 0.55f, 1, 1),
                         new WeightedLootEntry("melee_pipe_wrench", 7f, 0.25f, 1, 1),
                         new WeightedLootEntry("melee_sledgehammer", 5f, 0.45f, 1, 1),
                         new WeightedLootEntry("gun_smg_9mm", 6f, 0.60f, 1, 1)
@@ -776,12 +783,24 @@ namespace ZSE.Core.Simulation
                     return new[]
                     {
                         new WeightedLootEntry("gun_carbine_556", 14f, 0.45f, 1, 1),
+                        new WeightedLootEntry("gun_dmr_sks", 12f, 0.45f, 1, 1),
+                        new WeightedLootEntry("gun_sniper_308", 9f, 0.60f, 1, 1),
                         new WeightedLootEntry("gun_shotgun_12g", 13f, 0.30f, 1, 1),
                         new WeightedLootEntry("gun_smg_9mm", 13f, 0.35f, 1, 1),
+                        new WeightedLootEntry("ammo_762", 10f, 0.25f, 8, 16),
+                        new WeightedLootEntry("ammo_308", 8f, 0.35f, 5, 10),
                         new WeightedLootEntry("mod_suppressor", 12f, 0.40f, 1, 1),
+                        new WeightedLootEntry("mod_muzzle_brake", 9f, 0.30f, 1, 1),
                         new WeightedLootEntry("mod_red_dot", 12f, 0.35f, 1, 1),
+                        new WeightedLootEntry("mod_scope_3x", 11f, 0.35f, 1, 1),
+                        new WeightedLootEntry("mod_scope_6x", 9f, 0.45f, 1, 1),
                         new WeightedLootEntry("mod_extended_mag", 11f, 0.30f, 1, 1),
+                        new WeightedLootEntry("mod_quick_mag", 9f, 0.25f, 1, 1),
                         new WeightedLootEntry("mod_tactical_light", 10f, 0.25f, 1, 1),
+                        new WeightedLootEntry("mod_laser_sight", 9f, 0.25f, 1, 1),
+                        new WeightedLootEntry("mod_vertical_grip", 9f, 0.25f, 1, 1),
+                        new WeightedLootEntry("mod_bipod", 9f, 0.35f, 1, 1),
+                        new WeightedLootEntry("mod_tactical_stock", 9f, 0.30f, 1, 1),
                         new WeightedLootEntry("med_antidote", 14f, 0.35f, 1, 1),
                         new WeightedLootEntry("loot_vehicle_parts", 11f, 0.20f, 1, 1)
                     };
@@ -833,7 +852,10 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("melee_combat_knife", 6f, 0.25f, 1, 1),
                         new WeightedLootEntry("gun_pistol_9mm", 3.5f, 0.55f, 1, 1),
                         new WeightedLootEntry("mod_red_dot", 3f, 0.60f, 1, 1),
-                        new WeightedLootEntry("mod_tactical_light", 3.5f, 0.50f, 1, 1)
+                        new WeightedLootEntry("mod_tactical_light", 3.5f, 0.50f, 1, 1),
+                        new WeightedLootEntry("mod_quick_mag", 3f, 0.50f, 1, 1),
+                        new WeightedLootEntry("mod_laser_sight", 3f, 0.50f, 1, 1),
+                        new WeightedLootEntry("mod_muzzle_brake", 3f, 0.55f, 1, 1)
                     };
 
                 case LooseItemZoneKind.OutdoorRoadside:
@@ -874,6 +896,8 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("ammo_9mm", 13f, 0.10f, 4, 12),
                         new WeightedLootEntry("ammo_12g", 11f, 0.20f, 4, 8),
                         new WeightedLootEntry("ammo_556", 10f, 0.35f, 4, 10),
+                        new WeightedLootEntry("ammo_762", 9f, 0.35f, 6, 12),
+                        new WeightedLootEntry("ammo_308", 6f, 0.50f, 4, 8),
                         new WeightedLootEntry("loot_canned_food", 14f, 0.00f, 1, 2),
                         new WeightedLootEntry("loot_water_bottle", 14f, 0.00f, 1, 2),
                         new WeightedLootEntry("med_bandage", 11f, 0.00f, 1, 2),
@@ -881,7 +905,12 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("med_antidote", 3f, 0.65f, 1, 1),
                         new WeightedLootEntry("gun_shotgun_12g", 3.5f, 0.55f, 1, 1),
                         new WeightedLootEntry("gun_carbine_556", 2.5f, 0.70f, 1, 1),
+                        new WeightedLootEntry("gun_dmr_sks", 3f, 0.65f, 1, 1),
+                        new WeightedLootEntry("gun_sniper_308", 2.5f, 0.75f, 1, 1),
                         new WeightedLootEntry("mod_red_dot", 3.5f, 0.55f, 1, 1),
+                        new WeightedLootEntry("mod_scope_3x", 3.5f, 0.55f, 1, 1),
+                        new WeightedLootEntry("mod_scope_6x", 3f, 0.65f, 1, 1),
+                        new WeightedLootEntry("mod_bipod", 3.5f, 0.55f, 1, 1),
                         new WeightedLootEntry("mod_tactical_light", 4f, 0.50f, 1, 1),
                         new WeightedLootEntry("melee_machete", 4.5f, 0.40f, 1, 1)
                     };
@@ -893,6 +922,8 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("loot_vehicle_parts", 18f, 0.20f, 1, 1),
                         new WeightedLootEntry("loot_scrap_metal", 18f, 0.00f, 1, 3),
                         new WeightedLootEntry("ammo_556", 10f, 0.30f, 4, 10),
+                        new WeightedLootEntry("ammo_762", 9f, 0.30f, 6, 12),
+                        new WeightedLootEntry("ammo_308", 5f, 0.45f, 4, 8),
                         new WeightedLootEntry("ammo_9mm", 11f, 0.10f, 4, 12),
                         new WeightedLootEntry("loot_med_supplies", 8f, 0.20f, 1, 2),
                         new WeightedLootEntry("melee_crowbar", 7f, 0.00f, 1, 1),
@@ -900,7 +931,12 @@ namespace ZSE.Core.Simulation
                         new WeightedLootEntry("melee_sledgehammer", 4.5f, 0.45f, 1, 1),
                         new WeightedLootEntry("med_bandage", 8f, 0.00f, 1, 2),
                         new WeightedLootEntry("mod_suppressor", 3.5f, 0.65f, 1, 1),
+                        new WeightedLootEntry("mod_muzzle_brake", 3.5f, 0.55f, 1, 1),
                         new WeightedLootEntry("mod_extended_mag", 4f, 0.55f, 1, 1),
+                        new WeightedLootEntry("mod_quick_mag", 3.5f, 0.50f, 1, 1),
+                        new WeightedLootEntry("mod_laser_sight", 3.5f, 0.50f, 1, 1),
+                        new WeightedLootEntry("mod_vertical_grip", 3.5f, 0.55f, 1, 1),
+                        new WeightedLootEntry("mod_tactical_stock", 3.5f, 0.55f, 1, 1),
                         new WeightedLootEntry("gun_smg_9mm", 3.5f, 0.60f, 1, 1)
                     };
 

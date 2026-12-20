@@ -2654,6 +2654,17 @@ namespace ZSE.Game.Runtime
                     : (modeSpreadMul > 1.001f ? snap.SpreadHipDegrees * 0.45f * modeSpreadMul : 0f);
                 _clientShotSequence++;
 
+                float effRange = snap.EffectiveRangeMeters;
+                float maxRange = snap.MaxBallisticRangeMeters;
+                float v0 = snap.MuzzleVelocityMps;
+                float gScale = snap.BulletDropGravityScale;
+                float zeroRange = snap.ZeroingRangeMeters;
+                float minFalloff = snap.MinDamageFalloffMultiplier;
+                float segLen = BallisticsRules.GetRecommendedSegmentLengthMeters(maxRange, v0);
+                int segCount = BallisticsRules.GetSegmentCount(maxRange, segLen);
+                var simOrigin = new SimVector3(origin.x, origin.y, origin.z);
+                lastImpactPoint = origin + (normDir * maxRange);
+
                 for (int pellet = 0; pellet < pellets; pellet++)
                 {
                     Vector3 rayDir = normDir;
@@ -2671,43 +2682,70 @@ namespace ZSE.Game.Runtime
                         rayDir = ((normDir * Mathf.Cos(coneRad)) + (right * Mathf.Cos(angleRad) + up * Mathf.Sin(angleRad)) * sinCone).normalized;
                     }
 
-                    // Issue #37: Closest world hit ignoring player bodies (teammates are resolved via Core hitboxes below,
-                    // and the shooter's own body can never block or be hit by its own shot).
-                    bool hasWorldHit = TryRaycastWorldIgnoringPlayers(origin, rayDir, snap.RangeMeters, out RaycastHit hit);
-                    float worldDist = hasWorldHit ? hit.distance : snap.RangeMeters;
-                    if (TryResolveFriendlyFireRay(clientId, origin, rayDir, worldDist, out ulong ffTarget, out float ffDist))
+                    var simDir = new SimVector3(rayDir.x, rayDir.y, rayDir.z);
+                    for (int s = 0; s < segCount; s++)
                     {
-                        hitAny = true;
-                        lastImpactPoint = origin + (rayDir * ffDist);
-                        ApplyFriendlyFireOnHost(clientId, ffTarget, snap.Damage, isFirearm: true);
-                        continue;
-                    }
-
-                    if (hasWorldHit)
-                    {
-                        lastImpactPoint = hit.point;
-                        ZombieEnemyController zombie = hit.collider != null ? hit.collider.GetComponentInParent<ZombieEnemyController>() : null;
-                        if (zombie != null && zombie.IsAlive)
+                        float d0 = s * segLen;
+                        float d1 = Math.Min(maxRange, (s + 1) * segLen);
+                        BallisticsRules.SampleBallisticSegment(simOrigin, simDir, d0, d1, v0, gScale, zeroRange, out SimVector3 simP0, out SimVector3 simP1);
+                        var p0 = new Vector3(simP0.X, simP0.Y, simP0.Z);
+                        var p1 = new Vector3(simP1.X, simP1.Y, simP1.Z);
+                        Vector3 segDelta = p1 - p0;
+                        float segDist = segDelta.magnitude;
+                        if (segDist <= 0.0001f)
                         {
-                            hitAny = true;
-                            if (zombie.ApplyHostDamage(snap.Damage, hit.point, pPos))
-                            {
-                                killedAny = true;
-                                _participantSystem?.RecordKill(clientId);
-                            }
-
                             continue;
                         }
 
-                        RaiderEnemyController raider = hit.collider != null ? hit.collider.GetComponentInParent<RaiderEnemyController>() : null;
-                        if (raider != null && raider.IsAlive)
+                        Vector3 segDir = segDelta / segDist;
+                        lastImpactPoint = p1;
+
+                        // Issue #37: Closest world hit ignoring player bodies (teammates are resolved via Core hitboxes below,
+                        // and the shooter's own body can never block or be hit by its own shot).
+                        bool hasWorldHit = TryRaycastWorldIgnoringPlayers(p0, segDir, segDist, out RaycastHit hit);
+                        float worldSegDist = hasWorldHit ? hit.distance : segDist;
+                        if (TryResolveFriendlyFireRay(clientId, p0, segDir, worldSegDist, out ulong ffTarget, out float ffDist))
                         {
                             hitAny = true;
-                            if (raider.ApplyHostDamage(snap.Damage, hit.point, pPos, CombatFaction.Player, (int)clientId))
+                            float distRatio = Mathf.Clamp01(ffDist / segDist);
+                            float hitTravelDist = d0 + ((d1 - d0) * distRatio);
+                            int finalDmg = BallisticsRules.EvaluateDamageAtDistance(snap.Damage, hitTravelDist, effRange, maxRange, minFalloff);
+                            lastImpactPoint = p0 + (segDir * ffDist);
+                            ApplyFriendlyFireOnHost(clientId, ffTarget, finalDmg, isFirearm: true);
+                            break;
+                        }
+
+                        if (hasWorldHit)
+                        {
+                            float distRatio = Mathf.Clamp01(hit.distance / segDist);
+                            float hitTravelDist = d0 + ((d1 - d0) * distRatio);
+                            int finalDmg = BallisticsRules.EvaluateDamageAtDistance(snap.Damage, hitTravelDist, effRange, maxRange, minFalloff);
+                            lastImpactPoint = hit.point;
+                            ZombieEnemyController zombie = hit.collider != null ? hit.collider.GetComponentInParent<ZombieEnemyController>() : null;
+                            if (zombie != null && zombie.IsAlive)
                             {
-                                killedAny = true;
-                                _participantSystem?.RecordKill(clientId);
+                                hitAny = true;
+                                if (zombie.ApplyHostDamage(finalDmg, hit.point, pPos))
+                                {
+                                    killedAny = true;
+                                    _participantSystem?.RecordKill(clientId);
+                                }
+
+                                break;
                             }
+
+                            RaiderEnemyController raider = hit.collider != null ? hit.collider.GetComponentInParent<RaiderEnemyController>() : null;
+                            if (raider != null && raider.IsAlive)
+                            {
+                                hitAny = true;
+                                if (raider.ApplyHostDamage(finalDmg, hit.point, pPos, CombatFaction.Player, (int)clientId))
+                                {
+                                    killedAny = true;
+                                    _participantSystem?.RecordKill(clientId);
+                                }
+                            }
+
+                            break;
                         }
                     }
                 }

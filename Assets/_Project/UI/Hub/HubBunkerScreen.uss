@@ -1058,6 +1058,8 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .mod-stat-chip {
     flex-grow: 1;
     flex-basis: 0;
+    min-width: 0;
+    flex-shrink: 0;
     background-color: var(--zse-surface-card);
     border-width: 1px;
     border-color: var(--zse-hairline);
@@ -1072,7 +1074,7 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .mod-stat-caption {
     color: var(--zse-text-muted);
     font-size: 9px;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.4px;
 }
 
 .mod-stat-val {
@@ -1080,6 +1082,10 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     font-size: 11px;
     -unity-font-style: bold;
     margin-top: 1px;
+}
+
+.mod-stat-val-optic {
+    color: var(--zse-amber-highlight);
 }
 
 .panel-heading-sm { font-size: 16px; }
@@ -2703,6 +2709,11 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-direction: row;
     align-items: stretch;
     justify-content: space-between;
+    margin-bottom: 4px;
+    flex-shrink: 0;
+}
+
+.loadout-weapon-ballistics-row {
     margin-bottom: 5px;
 }
 
@@ -2710,15 +2721,19 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     flex-direction: row;
     flex-wrap: wrap;
     justify-content: space-between;
+    align-items: stretch;
+    min-width: 0;
 }
 
 .mod-slot-card {
     width: 49%;
+    min-width: 0;
+    flex-shrink: 0;
     background-color: var(--zse-surface-1);
     border-width: 1px;
     border-color: var(--zse-hairline);
     border-radius: 3px;
-    padding: 3px 6px;
+    padding: 3px 5px;
     margin-bottom: 3px;
 }
 
@@ -2735,14 +2750,15 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .mod-slot-card-top {
     flex-direction: row;
     align-items: center;
-    margin-bottom: 3px;
+    margin-bottom: 2px;
+    min-width: 0;
 }
 
 .mod-slot-icon {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     flex-shrink: 0;
-    margin-right: 6px;
+    margin-right: 5px;
     background-color: var(--zse-bg-backdrop-strong);
     border-width: 1px;
     border-color: var(--zse-hairline);
@@ -2750,38 +2766,93 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     background-size: contain;
     background-repeat: no-repeat;
     background-position: center;
+    justify-content: center;
+    align-items: center;
+}
+
+.mod-slot-icon-fallback {
+    color: var(--zse-text-secondary);
+    font-size: 7px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
 }
 
 .mod-slot-text-col {
     flex-grow: 1;
     flex-shrink: 1;
+    min-width: 0;
 }
 
 .mod-slot-title {
     color: var(--zse-text-secondary);
-    font-size: 9px;
+    font-size: 8px;
     -unity-font-style: bold;
-    letter-spacing: 0.7px;
+    letter-spacing: 0.5px;
 }
 
 .mod-slot-state {
     color: var(--zse-text-primary);
-    font-size: 10px;
+    font-size: 9px;
     -unity-font-style: bold;
+    white-space: normal;
 }
 
 .mod-slot-action-btn {
-    height: 20px;
+    height: 19px;
     font-size: 9px;
     -unity-font-style: bold;
-    letter-spacing: 0.6px;
-    padding-left: 6px;
-    padding-right: 6px;
+    letter-spacing: 0.5px;
+    padding-left: 5px;
+    padding-right: 5px;
+    margin-top: 1px;
+    flex-shrink: 0;
 }
 
 .mod-slot-btn-incompat {
     border-color: var(--zse-red-75);
     color: var(--zse-red-pale);
+}
+
+.mod-slot-options-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 2px;
+    flex-shrink: 0;
+    min-width: 0;
+}
+
+.mod-slot-option-btn {
+    height: 17px;
+    margin: 1px 3px 0 0;
+    padding: 0 4px;
+    background-color: var(--zse-surface-card);
+    border-width: 1px;
+    border-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-sm);
+    color: var(--zse-text-primary);
+    font-size: 8px;
+    -unity-font-style: bold;
+    letter-spacing: 0.3px;
+    flex-shrink: 0;
+}
+
+.mod-slot-option-btn:hover {
+    background-color: var(--zse-surface-hover);
+    border-color: var(--zse-border-amber);
+    color: var(--zse-amber-highlight);
+}
+
+.mod-slot-option-btn-stealth {
+    background-color: var(--zse-moss-wash);
+    border-color: var(--zse-border-moss);
+    color: var(--zse-moss-pale);
+}
+
+.mod-slot-option-btn-optic {
+    background-color: var(--zse-amber-16);
+    border-color: var(--zse-border-amber);
+    color: var(--zse-amber-highlight);
 }
 
 .loadout-col-center .paperdoll-slot .slot-value {

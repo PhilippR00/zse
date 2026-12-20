@@ -48,6 +48,8 @@ namespace ZSE.Tests.EditMode
             public int assetVersion;
             public string sourceFbxName;
             public string prefabName;
+            public string mountAnchorName;
+            public string sightAnchorName;
         }
 
         [Serializable]
@@ -152,10 +154,35 @@ namespace ZSE.Tests.EditMode
             for (int i = 0; i < visuals.attachments.Count; i++) visAttIds.Add(visuals.attachments[i].itemId);
 
             var manAttIds = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < manifest.attachments.Count; i++) manAttIds.Add(manifest.attachments[i].itemId);
+            var manAttFbxNames = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < manifest.attachments.Count; i++)
+            {
+                manAttIds.Add(manifest.attachments[i].itemId);
+                if (!string.IsNullOrWhiteSpace(manifest.attachments[i].fbxName))
+                {
+                    manAttFbxNames.Add(manifest.attachments[i].fbxName);
+                }
+            }
 
             Assert.That(visAttIds, Is.EquivalentTo(simAttIds), "weapon_visuals.json attachments must match weapons.json 1:1.");
-            Assert.That(manAttIds, Is.EquivalentTo(simAttIds), "weapon_pipeline_manifest.json attachments must match weapons.json 1:1.");
+            Assert.That(manAttIds, Is.SubsetOf(simAttIds), "weapon_pipeline_manifest.json attachments must be a subset of weapons.json.");
+
+            for (int i = 0; i < visuals.attachments.Count; i++)
+            {
+                VisualsAttachmentDto va = visuals.attachments[i];
+                if (!string.IsNullOrWhiteSpace(va.prefabName))
+                {
+                    Assert.That(string.IsNullOrWhiteSpace(va.sourceFbxName), Is.False,
+                        $"weapon_visuals.json attachment '{va.itemId}' with prefabName '{va.prefabName}' must specify a non-empty sourceFbxName.");
+                    Assert.That(manAttFbxNames.Contains(va.sourceFbxName), Is.True,
+                        $"weapon_visuals.json attachment '{va.itemId}' references unknown sourceFbxName '{va.sourceFbxName}' missing from weapon_pipeline_manifest.json.");
+                }
+                else
+                {
+                    Assert.That(string.IsNullOrWhiteSpace(va.mountAnchorName), Is.True,
+                        $"weapon_visuals.json attachment '{va.itemId}' without prefabName must have an empty mountAnchorName (no dangling anchor).");
+                }
+            }
         }
 
         [Test]
@@ -247,7 +274,16 @@ namespace ZSE.Tests.EditMode
             }
 
             var manifestAtts = new Dictionary<string, ManifestAttachmentDto>(StringComparer.Ordinal);
-            for (int i = 0; i < manifest.attachments.Count; i++) manifestAtts[manifest.attachments[i].itemId] = manifest.attachments[i];
+            var manifestAttsByFbx = new Dictionary<string, ManifestAttachmentDto>(StringComparer.Ordinal);
+            for (int i = 0; i < manifest.attachments.Count; i++)
+            {
+                ManifestAttachmentDto maEntry = manifest.attachments[i];
+                manifestAtts[maEntry.itemId] = maEntry;
+                if (!string.IsNullOrWhiteSpace(maEntry.fbxName))
+                {
+                    manifestAttsByFbx[maEntry.fbxName] = maEntry;
+                }
+            }
 
             for (int i = 0; i < visuals.weapons.Count; i++)
             {
@@ -277,6 +313,13 @@ namespace ZSE.Tests.EditMode
             for (int i = 0; i < visuals.attachments.Count; i++)
             {
                 VisualsAttachmentDto a = visuals.attachments[i];
+                if (string.IsNullOrWhiteSpace(a.prefabName))
+                {
+                    Assert.That(string.IsNullOrWhiteSpace(a.mountAnchorName), Is.True,
+                        $"Attachment '{a.itemId}' has empty prefabName so mountAnchorName must also be empty.");
+                    continue;
+                }
+
                 string modPath = $"Assets/_Project/Resources/Weapons/Mods/{a.prefabName}.prefab";
                 GameObject modPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(modPath);
                 Assert.That(modPrefab, Is.Not.Null, $"Missing Mod prefab {modPath}");
@@ -284,7 +327,11 @@ namespace ZSE.Tests.EditMode
                 AssertPrefabHygiene(modPrefab, modPath, mustShadowOff: true);
                 if (a.assetVersion >= 2)
                 {
-                    ManifestAttachmentDto ma = manifestAtts[a.itemId];
+                    if (!manifestAtts.TryGetValue(a.itemId, out ManifestAttachmentDto ma))
+                    {
+                        Assert.That(manifestAttsByFbx.TryGetValue(a.sourceFbxName, out ma), Is.True,
+                            $"Missing manifest entry for v2 attachment '{a.itemId}' (sourceFbxName='{a.sourceFbxName}').");
+                    }
                     AssertV2Contracts(modPrefab, modPath, ma.polyBudget, ma.requiredAnchors);
                 }
             }

@@ -10,7 +10,9 @@ namespace ZSE.Core.Simulation
         Muzzle = 1,
         Optic = 2,
         Magazine = 3,
-        Rail = 4
+        Rail = 4,
+        Underbarrel = 5,
+        Stock = 6
     }
 
     public enum WeaponModFailureReason
@@ -64,6 +66,13 @@ namespace ZSE.Core.Simulation
         public float sustainedBloomPerShotDegrees = 0.35f;
         public float maxSustainedBloomDegrees = 2.0f;
         public float bloomDecayPerSecondDegrees = 4.5f;
+        public float effectiveRangeMeters = 0f;
+        public float maxBallisticRangeMeters = 0f;
+        public float muzzleVelocityMps = 0f;
+        public float bulletDropGravityScale = 1.0f;
+        public float zeroingRangeMeters = 0f;
+        public float minDamageFalloffMultiplier = 0.5f;
+        public int extendedMagazineBonusOverride = 0;
     }
 
     [Serializable]
@@ -84,6 +93,14 @@ namespace ZSE.Core.Simulation
         public float extraMagazineRatio = 0f;
         public float tacticalLightRangeMultiplier = 1.0f;
         public float tacticalLightDrainMultiplier = 1.0f;
+        public float muzzleVelocityMultiplier = 1.0f;
+        public float bloomMultiplier = 1.0f;
+        public float adsZoomFovDropDegrees = 0.0f;
+        public float adsSpeedMultiplier = 1.0f;
+        public float crouchRecoilMultiplier = 1.0f;
+        public float crouchSpreadMultiplier = 1.0f;
+        public float crouchBloomMultiplier = 1.0f;
+        public float armStaminaCostMultiplier = 1.0f;
     }
 
     [Serializable]
@@ -127,6 +144,13 @@ namespace ZSE.Core.Simulation
         public float SustainedBloomPerShotDegrees { get; }
         public float MaxSustainedBloomDegrees { get; }
         public float BloomDecayPerSecondDegrees { get; }
+        public float EffectiveRangeMeters { get; }
+        public float MaxBallisticRangeMeters { get; }
+        public float MuzzleVelocityMps { get; }
+        public float BulletDropGravityScale { get; }
+        public float ZeroingRangeMeters { get; }
+        public float MinDamageFalloffMultiplier { get; }
+        public int ExtendedMagazineBonusOverride { get; }
 
         public WeaponDefinition(WeaponDefinitionData data)
         {
@@ -144,7 +168,12 @@ namespace ZSE.Core.Simulation
                 : string.Empty;
             Damage = Math.Max(1, data.damage);
             PelletCount = Math.Max(1, data.pelletCount);
-            RangeMeters = Math.Max(0.5f, SimMath.SanitizeFinite(data.rangeMeters, 2.0f));
+            float rawEffRange = SimMath.IsFinite(data.effectiveRangeMeters) && data.effectiveRangeMeters > 0f
+                ? data.effectiveRangeMeters
+                : data.rangeMeters;
+            EffectiveRangeMeters = Math.Max(0.5f, SimMath.SanitizeFinite(rawEffRange, 2.0f));
+            RangeMeters = EffectiveRangeMeters;
+            ExtendedMagazineBonusOverride = Math.Max(0, data.extendedMagazineBonusOverride);
             CooldownSeconds = Math.Max(0.05f, SimMath.SanitizeFinite(data.cooldownSeconds, 0.5f));
             MagazineCapacity = Slot == ActiveWeaponSlot.Firearm ? Math.Max(1, data.magazineCapacity) : 0;
             ReloadSeconds = Slot == ActiveWeaponSlot.Firearm ? Math.Max(0.25f, SimMath.SanitizeFinite(data.reloadSeconds, 1.5f)) : 0f;
@@ -199,6 +228,17 @@ namespace ZSE.Core.Simulation
                 SustainedBloomPerShotDegrees = Math.Max(0f, SimMath.SanitizeFinite(data.sustainedBloomPerShotDegrees, 0.35f));
                 MaxSustainedBloomDegrees = Math.Max(0f, SimMath.SanitizeFinite(data.maxSustainedBloomDegrees, 2.0f));
                 BloomDecayPerSecondDegrees = Math.Max(0f, SimMath.SanitizeFinite(data.bloomDecayPerSecondDegrees, 4.5f));
+                MaxBallisticRangeMeters = SimMath.IsFinite(data.maxBallisticRangeMeters) && data.maxBallisticRangeMeters > 0f
+                    ? Math.Max(EffectiveRangeMeters, data.maxBallisticRangeMeters)
+                    : Math.Max(EffectiveRangeMeters * 2.5f, EffectiveRangeMeters + 20f);
+                MuzzleVelocityMps = SimMath.IsFinite(data.muzzleVelocityMps) && data.muzzleVelocityMps > 0f
+                    ? Math.Max(10f, data.muzzleVelocityMps)
+                    : 400f;
+                BulletDropGravityScale = SimMath.ClampFinite(data.bulletDropGravityScale, 0f, 5.0f, 1.0f);
+                ZeroingRangeMeters = SimMath.IsFinite(data.zeroingRangeMeters) && data.zeroingRangeMeters > 0f
+                    ? data.zeroingRangeMeters
+                    : 25f;
+                MinDamageFalloffMultiplier = SimMath.ClampFinite(data.minDamageFalloffMultiplier, 0.05f, 1.0f, 0.5f);
             }
             else
             {
@@ -213,6 +253,11 @@ namespace ZSE.Core.Simulation
                 SustainedBloomPerShotDegrees = 0f;
                 MaxSustainedBloomDegrees = 0f;
                 BloomDecayPerSecondDegrees = 0f;
+                MaxBallisticRangeMeters = EffectiveRangeMeters;
+                MuzzleVelocityMps = 0f;
+                BulletDropGravityScale = 0f;
+                ZeroingRangeMeters = 0f;
+                MinDamageFalloffMultiplier = 1.0f;
             }
         }
 
@@ -329,6 +374,14 @@ namespace ZSE.Core.Simulation
         public float ExtraMagazineRatio { get; }
         public float TacticalLightRangeMultiplier { get; }
         public float TacticalLightDrainMultiplier { get; }
+        public float MuzzleVelocityMultiplier { get; }
+        public float BloomMultiplier { get; }
+        public float AdsZoomFovDropDegrees { get; }
+        public float AdsSpeedMultiplier { get; }
+        public float CrouchRecoilMultiplier { get; }
+        public float CrouchSpreadMultiplier { get; }
+        public float CrouchBloomMultiplier { get; }
+        public float ArmStaminaCostMultiplier { get; }
 
         public WeaponAttachmentDefinition(WeaponAttachmentDefinitionData data)
         {
@@ -361,6 +414,14 @@ namespace ZSE.Core.Simulation
             ExtraMagazineRatio = SimMath.ClampFinite(data.extraMagazineRatio, 0f, 2.0f, 0f);
             TacticalLightRangeMultiplier = Math.Max(1.0f, SimMath.SanitizeFinite(data.tacticalLightRangeMultiplier, 1.0f));
             TacticalLightDrainMultiplier = SimMath.ClampFinite(data.tacticalLightDrainMultiplier, 0.25f, 1.0f, 1.0f);
+            MuzzleVelocityMultiplier = SimMath.ClampFinite(data.muzzleVelocityMultiplier, 0.5f, 1.5f, 1.0f);
+            BloomMultiplier = SimMath.ClampFinite(data.bloomMultiplier, 0.2f, 2.0f, 1.0f);
+            AdsZoomFovDropDegrees = Math.Max(0f, SimMath.SanitizeFinite(data.adsZoomFovDropDegrees, 0f));
+            AdsSpeedMultiplier = SimMath.ClampFinite(data.adsSpeedMultiplier, 0.4f, 2.0f, 1.0f);
+            CrouchRecoilMultiplier = SimMath.ClampFinite(data.crouchRecoilMultiplier, 0.2f, 1.5f, 1.0f);
+            CrouchSpreadMultiplier = SimMath.ClampFinite(data.crouchSpreadMultiplier, 0.2f, 1.5f, 1.0f);
+            CrouchBloomMultiplier = SimMath.ClampFinite(data.crouchBloomMultiplier, 0.2f, 1.5f, 1.0f);
+            ArmStaminaCostMultiplier = SimMath.ClampFinite(data.armStaminaCostMultiplier, 0.3f, 2.0f, 1.0f);
         }
     }
 
@@ -472,6 +533,70 @@ namespace ZSE.Core.Simulation
             return _attachmentsByFlag.TryGetValue(flag, out attachment);
         }
 
+        public List<WeaponAttachmentDefinition> GetAttachmentsForSlot(WeaponModSlot slot)
+        {
+            var result = new List<WeaponAttachmentDefinition>(3);
+            if (slot == WeaponModSlot.None)
+            {
+                return result;
+            }
+
+            for (int i = 0; i < _attachments.Count; i++)
+            {
+                if (_attachments[i].ModSlot == slot)
+                {
+                    result.Add(_attachments[i]);
+                }
+            }
+
+            return result;
+        }
+
+        public static WeaponAttachmentFlags GetSlotMask(WeaponModSlot slot)
+        {
+            return slot switch
+            {
+                WeaponModSlot.Muzzle => WeaponAttachmentFlags.MuzzleSlotMask,
+                WeaponModSlot.Optic => WeaponAttachmentFlags.OpticSlotMask,
+                WeaponModSlot.Magazine => WeaponAttachmentFlags.MagazineSlotMask,
+                WeaponModSlot.Rail => WeaponAttachmentFlags.RailSlotMask,
+                WeaponModSlot.Underbarrel => WeaponAttachmentFlags.UnderbarrelSlotMask,
+                WeaponModSlot.Stock => WeaponAttachmentFlags.StockSlotMask,
+                _ => WeaponAttachmentFlags.None
+            };
+        }
+
+        public WeaponAttachmentFlags GetMountedFlagInSlot(WeaponAttachmentFlags equipped, WeaponModSlot slot)
+        {
+            if (equipped == WeaponAttachmentFlags.None || slot == WeaponModSlot.None)
+            {
+                return WeaponAttachmentFlags.None;
+            }
+
+            WeaponAttachmentFlags slotMask = GetSlotMask(slot);
+            WeaponAttachmentFlags[] allFlags = GetSingleFlags();
+            for (int i = 0; i < allFlags.Length; i++)
+            {
+                WeaponAttachmentFlags flag = allFlags[i];
+                if ((equipped & flag) == 0)
+                {
+                    continue;
+                }
+
+                if ((slotMask & flag) != 0)
+                {
+                    return flag;
+                }
+
+                if (TryGetAttachmentByFlag(flag, out WeaponAttachmentDefinition att) && att.ModSlot == slot)
+                {
+                    return flag;
+                }
+            }
+
+            return WeaponAttachmentFlags.None;
+        }
+
         public string GetAttachmentItemId(WeaponAttachmentFlags singleFlag)
         {
             if (_attachmentsByFlag.TryGetValue(singleFlag, out WeaponAttachmentDefinition def))
@@ -482,9 +607,17 @@ namespace ZSE.Core.Simulation
             return singleFlag switch
             {
                 WeaponAttachmentFlags.Suppressor => "mod_suppressor",
+                WeaponAttachmentFlags.MuzzleBrake => "mod_muzzle_brake",
                 WeaponAttachmentFlags.Optic => "mod_red_dot",
+                WeaponAttachmentFlags.Scope3x => "mod_scope_3x",
+                WeaponAttachmentFlags.Scope6x => "mod_scope_6x",
                 WeaponAttachmentFlags.ExtendedMagazine => "mod_extended_mag",
+                WeaponAttachmentFlags.QuickMag => "mod_quick_mag",
                 WeaponAttachmentFlags.TacticalLight => "mod_tactical_light",
+                WeaponAttachmentFlags.LaserSight => "mod_laser_sight",
+                WeaponAttachmentFlags.VerticalGrip => "mod_vertical_grip",
+                WeaponAttachmentFlags.Bipod => "mod_bipod",
+                WeaponAttachmentFlags.TacticalStock => "mod_tactical_stock",
                 _ => string.Empty
             };
         }
@@ -499,9 +632,17 @@ namespace ZSE.Core.Simulation
             return itemId?.Trim() switch
             {
                 "mod_suppressor" => WeaponAttachmentFlags.Suppressor,
+                "mod_muzzle_brake" => WeaponAttachmentFlags.MuzzleBrake,
                 "mod_red_dot" => WeaponAttachmentFlags.Optic,
+                "mod_scope_3x" => WeaponAttachmentFlags.Scope3x,
+                "mod_scope_6x" => WeaponAttachmentFlags.Scope6x,
                 "mod_extended_mag" => WeaponAttachmentFlags.ExtendedMagazine,
+                "mod_quick_mag" => WeaponAttachmentFlags.QuickMag,
                 "mod_tactical_light" => WeaponAttachmentFlags.TacticalLight,
+                "mod_laser_sight" => WeaponAttachmentFlags.LaserSight,
+                "mod_vertical_grip" => WeaponAttachmentFlags.VerticalGrip,
+                "mod_bipod" => WeaponAttachmentFlags.Bipod,
+                "mod_tactical_stock" => WeaponAttachmentFlags.TacticalStock,
                 _ => WeaponAttachmentFlags.None
             };
         }
@@ -542,7 +683,7 @@ namespace ZSE.Core.Simulation
 
         public List<string> ExpandAttachmentItemIds(WeaponAttachmentFlags attachments)
         {
-            var result = new List<string>(4);
+            var result = new List<string>(6);
             if (attachments == WeaponAttachmentFlags.None)
             {
                 return result;
@@ -634,6 +775,14 @@ namespace ZSE.Core.Simulation
             float tacRangeMul = 1.0f;
             float tacDrainMul = 1.0f;
             float attachmentWeight = 0f;
+            float muzzleVelocityMul = 1.0f;
+            float bloomMul = 1.0f;
+            float adsZoomFovDrop = 0f;
+            float adsSpeedMul = 1.0f;
+            float crouchRecoilMul = 1.0f;
+            float crouchSpreadMul = 1.0f;
+            float crouchBloomMul = 1.0f;
+            float armStaminaMul = 1.0f;
 
             WeaponAttachmentFlags[] singleFlags = GetSingleFlags();
             for (int i = 0; i < singleFlags.Length; i++)
@@ -652,11 +801,30 @@ namespace ZSE.Core.Simulation
                     spreadAdsMul *= att.SpreadAdsMultiplier;
                     recoilMul *= att.RecoilMultiplier;
                     reloadMul *= att.ReloadSecondsMultiplier;
+                    muzzleVelocityMul *= att.MuzzleVelocityMultiplier;
+                    bloomMul *= att.BloomMultiplier;
+                    if (att.AdsZoomFovDropDegrees > adsZoomFovDrop)
+                    {
+                        adsZoomFovDrop = att.AdsZoomFovDropDegrees;
+                    }
+
+                    adsSpeedMul *= att.AdsSpeedMultiplier;
+                    crouchRecoilMul *= att.CrouchRecoilMultiplier;
+                    crouchSpreadMul *= att.CrouchSpreadMultiplier;
+                    crouchBloomMul *= att.CrouchBloomMultiplier;
+                    armStaminaMul *= att.ArmStaminaCostMultiplier;
                     attachmentWeight += att.WeightKg;
                     if (att.ExtraMagazineMinBonus > 0 || att.ExtraMagazineRatio > 0f)
                     {
-                        int ratioBonus = (int)Math.Floor(def.MagazineCapacity * att.ExtraMagazineRatio);
-                        magBonus += Math.Max(att.ExtraMagazineMinBonus, ratioBonus);
+                        if (def.ExtendedMagazineBonusOverride > 0)
+                        {
+                            magBonus += def.ExtendedMagazineBonusOverride;
+                        }
+                        else
+                        {
+                            int ratioBonus = (int)Math.Floor(def.MagazineCapacity * att.ExtraMagazineRatio);
+                            magBonus += Math.Max(att.ExtraMagazineMinBonus, ratioBonus);
+                        }
                     }
 
                     if (att.TacticalLightRangeMultiplier > tacRangeMul)
@@ -679,19 +847,51 @@ namespace ZSE.Core.Simulation
                             noiseIntensityMul *= 0.45f;
                             spreadAdsMul *= 0.95f;
                             recoilMul *= 0.90f;
+                            muzzleVelocityMul *= 0.95f;
                             attachmentWeight += 0.32f;
+                            break;
+                        case WeaponAttachmentFlags.MuzzleBrake:
+                            noiseRadiusMul *= 1.18f;
+                            noiseIntensityMul *= 1.08f;
+                            recoilMul *= 0.72f;
+                            bloomMul *= 0.80f;
+                            attachmentWeight += 0.24f;
                             break;
                         case WeaponAttachmentFlags.Optic:
                             spreadHipMul *= 0.90f;
                             spreadAdsMul *= 0.55f;
                             recoilMul *= 0.92f;
+                            adsZoomFovDrop = Math.Max(adsZoomFovDrop, 18.0f);
+                            adsSpeedMul *= 1.15f;
                             attachmentWeight += 0.22f;
                             break;
+                        case WeaponAttachmentFlags.Scope3x:
+                            spreadHipMul *= 1.02f;
+                            spreadAdsMul *= 0.38f;
+                            recoilMul *= 0.96f;
+                            adsZoomFovDrop = Math.Max(adsZoomFovDrop, 30.0f);
+                            adsSpeedMul *= 0.88f;
+                            attachmentWeight += 0.42f;
+                            break;
+                        case WeaponAttachmentFlags.Scope6x:
+                            spreadHipMul *= 1.06f;
+                            spreadAdsMul *= 0.22f;
+                            recoilMul *= 0.98f;
+                            adsZoomFovDrop = Math.Max(adsZoomFovDrop, 44.0f);
+                            adsSpeedMul *= 0.78f;
+                            attachmentWeight += 0.62f;
+                            break;
                         case WeaponAttachmentFlags.ExtendedMagazine:
-                            magBonus += Math.Max(3, def.MagazineCapacity / 3);
+                            magBonus += def.ExtendedMagazineBonusOverride > 0
+                                ? def.ExtendedMagazineBonusOverride
+                                : Math.Max(3, def.MagazineCapacity / 3);
                             reloadMul *= 1.12f;
                             recoilMul *= 1.02f;
                             attachmentWeight += 0.28f;
+                            break;
+                        case WeaponAttachmentFlags.QuickMag:
+                            reloadMul *= 0.75f;
+                            attachmentWeight += 0.20f;
                             break;
                         case WeaponAttachmentFlags.TacticalLight:
                             spreadHipMul *= 0.96f;
@@ -699,6 +899,32 @@ namespace ZSE.Core.Simulation
                             tacRangeMul = 1.35f;
                             tacDrainMul = 0.75f;
                             attachmentWeight += 0.18f;
+                            break;
+                        case WeaponAttachmentFlags.LaserSight:
+                            spreadHipMul *= 0.68f;
+                            bloomMul *= 0.88f;
+                            recoilMul *= 0.96f;
+                            attachmentWeight += 0.16f;
+                            break;
+                        case WeaponAttachmentFlags.VerticalGrip:
+                            recoilMul *= 0.82f;
+                            spreadHipMul *= 0.85f;
+                            bloomMul *= 0.85f;
+                            attachmentWeight += 0.24f;
+                            break;
+                        case WeaponAttachmentFlags.Bipod:
+                            crouchRecoilMul *= 0.55f;
+                            crouchSpreadMul *= 0.50f;
+                            crouchBloomMul *= 0.50f;
+                            adsSpeedMul *= 0.94f;
+                            attachmentWeight += 0.55f;
+                            break;
+                        case WeaponAttachmentFlags.TacticalStock:
+                            recoilMul *= 0.86f;
+                            spreadAdsMul *= 0.88f;
+                            adsSpeedMul *= 1.12f;
+                            armStaminaMul *= 0.85f;
+                            attachmentWeight += 0.38f;
                             break;
                     }
                 }
@@ -708,7 +934,7 @@ namespace ZSE.Core.Simulation
                 ? Math.Max(1, (int)Math.Round(def.Damage * mods.FirearmDamageMultiplier, MidpointRounding.AwayFromZero))
                 : def.Damage;
             float effectiveReload = Math.Max(0.25f, def.ReloadSeconds * reloadMul * mods.ReloadDurationMultiplier);
-            float effectiveStamina = def.ArmStaminaCost * mods.CombatArmStaminaCostMultiplier;
+            float effectiveStamina = def.ArmStaminaCost * armStaminaMul * mods.CombatArmStaminaCostMultiplier;
 
             return new WeaponStatsSnapshot(
                 def.WeaponId,
@@ -742,7 +968,18 @@ namespace ZSE.Core.Simulation
                 fullAutoRecoilMultiplier: def.FullAutoRecoilMultiplier,
                 sustainedBloomPerShotDegrees: def.SustainedBloomPerShotDegrees,
                 maxSustainedBloomDegrees: def.MaxSustainedBloomDegrees,
-                bloomDecayPerSecondDegrees: def.BloomDecayPerSecondDegrees);
+                bloomDecayPerSecondDegrees: def.BloomDecayPerSecondDegrees,
+                maxBallisticRangeMeters: def.MaxBallisticRangeMeters,
+                muzzleVelocityMps: def.MuzzleVelocityMps * muzzleVelocityMul,
+                bulletDropGravityScale: def.BulletDropGravityScale,
+                zeroingRangeMeters: def.ZeroingRangeMeters,
+                minDamageFalloffMultiplier: def.MinDamageFalloffMultiplier,
+                adsZoomFovDropDegrees: adsZoomFovDrop,
+                adsSpeedMultiplier: adsSpeedMul,
+                bloomMultiplier: bloomMul,
+                crouchRecoilMultiplier: crouchRecoilMul,
+                crouchSpreadMultiplier: crouchSpreadMul,
+                crouchBloomMultiplier: crouchBloomMul);
         }
 
         public static WeaponCatalogConfig FromData(WeaponCatalogConfigData data) => new WeaponCatalogConfig(data);
@@ -805,6 +1042,13 @@ namespace ZSE.Core.Simulation
                     if (SimpleJsonCodec.TryGetFloat(wObj, "sustainedBloomPerShotDegrees", out float bloomShot)) w.sustainedBloomPerShotDegrees = bloomShot;
                     if (SimpleJsonCodec.TryGetFloat(wObj, "maxSustainedBloomDegrees", out float bloomMax)) w.maxSustainedBloomDegrees = bloomMax;
                     if (SimpleJsonCodec.TryGetFloat(wObj, "bloomDecayPerSecondDegrees", out float bloomDecay)) w.bloomDecayPerSecondDegrees = bloomDecay;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "effectiveRangeMeters", out float effRange)) w.effectiveRangeMeters = effRange;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "maxBallisticRangeMeters", out float maxBallRange)) w.maxBallisticRangeMeters = maxBallRange;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "muzzleVelocityMps", out float muzzleVel)) w.muzzleVelocityMps = muzzleVel;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "bulletDropGravityScale", out float gravScale)) w.bulletDropGravityScale = gravScale;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "zeroingRangeMeters", out float zeroRange)) w.zeroingRangeMeters = zeroRange;
+                    if (SimpleJsonCodec.TryGetFloat(wObj, "minDamageFalloffMultiplier", out float minFalloff)) w.minDamageFalloffMultiplier = minFalloff;
+                    if (SimpleJsonCodec.TryGetInt(wObj, "extendedMagazineBonusOverride", out int extMagOverride)) w.extendedMagazineBonusOverride = extMagOverride;
 
                     if (SimpleJsonCodec.TryGetArray(wObj, "supportedFireModes", out List<object> fmArray))
                     {
@@ -857,6 +1101,14 @@ namespace ZSE.Core.Simulation
                     if (SimpleJsonCodec.TryGetFloat(aObj, "extraMagazineRatio", out float mr)) a.extraMagazineRatio = mr;
                     if (SimpleJsonCodec.TryGetFloat(aObj, "tacticalLightRangeMultiplier", out float tr)) a.tacticalLightRangeMultiplier = tr;
                     if (SimpleJsonCodec.TryGetFloat(aObj, "tacticalLightDrainMultiplier", out float td)) a.tacticalLightDrainMultiplier = td;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "muzzleVelocityMultiplier", out float mvm)) a.muzzleVelocityMultiplier = mvm;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "bloomMultiplier", out float blm)) a.bloomMultiplier = blm;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "adsZoomFovDropDegrees", out float zfd)) a.adsZoomFovDropDegrees = zfd;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "adsSpeedMultiplier", out float asp)) a.adsSpeedMultiplier = asp;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "crouchRecoilMultiplier", out float crm)) a.crouchRecoilMultiplier = crm;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "crouchSpreadMultiplier", out float csm)) a.crouchSpreadMultiplier = csm;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "crouchBloomMultiplier", out float cbm)) a.crouchBloomMultiplier = cbm;
+                    if (SimpleJsonCodec.TryGetFloat(aObj, "armStaminaCostMultiplier", out float ascm)) a.armStaminaCostMultiplier = ascm;
                     data.attachments.Add(a);
                 }
             }
@@ -1087,7 +1339,13 @@ namespace ZSE.Core.Simulation
                         ammoItemId = "ammo_9mm",
                         damage = 45,
                         pelletCount = 1,
-                        rangeMeters = 34.0f,
+                        rangeMeters = 35.0f,
+                        effectiveRangeMeters = 35.0f,
+                        maxBallisticRangeMeters = 120.0f,
+                        muzzleVelocityMps = 360.0f,
+                        bulletDropGravityScale = 1.0f,
+                        zeroingRangeMeters = 25.0f,
+                        minDamageFalloffMultiplier = 0.45f,
                         cooldownSeconds = 0.26f,
                         magazineCapacity = 12,
                         reloadSeconds = 1.5f,
@@ -1098,7 +1356,7 @@ namespace ZSE.Core.Simulation
                         noiseRadiusMeters = 44.0f,
                         noiseIntensity = 1.0f,
                         weightKg = 1.15f,
-                        supportedAttachments = new List<string> { "Suppressor", "Optic", "ExtendedMagazine", "TacticalLight" },
+                        supportedAttachments = new List<string> { "Suppressor", "MuzzleBrake", "Optic", "ExtendedMagazine", "QuickMag", "TacticalLight", "LaserSight" },
                         supportedFireModes = new List<string> { "Semi" },
                         defaultFireMode = "Semi",
                         fullAutoCooldownSeconds = 0.26f,
@@ -1119,7 +1377,13 @@ namespace ZSE.Core.Simulation
                         ammoItemId = "ammo_9mm",
                         damage = 32,
                         pelletCount = 1,
-                        rangeMeters = 30.0f,
+                        rangeMeters = 45.0f,
+                        effectiveRangeMeters = 45.0f,
+                        maxBallisticRangeMeters = 150.0f,
+                        muzzleVelocityMps = 405.0f,
+                        bulletDropGravityScale = 1.0f,
+                        zeroingRangeMeters = 30.0f,
+                        minDamageFalloffMultiplier = 0.45f,
                         cooldownSeconds = 0.13f,
                         magazineCapacity = 28,
                         reloadSeconds = 1.95f,
@@ -1130,7 +1394,7 @@ namespace ZSE.Core.Simulation
                         noiseRadiusMeters = 40.0f,
                         noiseIntensity = 0.92f,
                         weightKg = 2.35f,
-                        supportedAttachments = new List<string> { "Suppressor", "Optic", "ExtendedMagazine", "TacticalLight" },
+                        supportedAttachments = new List<string> { "Suppressor", "MuzzleBrake", "Optic", "ExtendedMagazine", "QuickMag", "TacticalLight", "LaserSight", "VerticalGrip", "TacticalStock" },
                         supportedFireModes = new List<string> { "Semi", "Burst", "FullAuto" },
                         defaultFireMode = "FullAuto",
                         fullAutoCooldownSeconds = 0.105f,
@@ -1152,6 +1416,12 @@ namespace ZSE.Core.Simulation
                         damage = 18,
                         pelletCount = 8,
                         rangeMeters = 18.0f,
+                        effectiveRangeMeters = 18.0f,
+                        maxBallisticRangeMeters = 65.0f,
+                        muzzleVelocityMps = 380.0f,
+                        bulletDropGravityScale = 1.6f,
+                        zeroingRangeMeters = 18.0f,
+                        minDamageFalloffMultiplier = 0.25f,
                         cooldownSeconds = 0.82f,
                         magazineCapacity = 6,
                         reloadSeconds = 2.45f,
@@ -1162,7 +1432,7 @@ namespace ZSE.Core.Simulation
                         noiseRadiusMeters = 58.0f,
                         noiseIntensity = 1.0f,
                         weightKg = 3.20f,
-                        supportedAttachments = new List<string> { "Optic", "ExtendedMagazine", "TacticalLight" },
+                        supportedAttachments = new List<string> { "MuzzleBrake", "Optic", "ExtendedMagazine", "TacticalLight", "LaserSight", "VerticalGrip", "TacticalStock" },
                         supportedFireModes = new List<string> { "Semi" },
                         defaultFireMode = "Semi",
                         fullAutoCooldownSeconds = 0.82f,
@@ -1183,7 +1453,13 @@ namespace ZSE.Core.Simulation
                         ammoItemId = "ammo_556",
                         damage = 56,
                         pelletCount = 1,
-                        rangeMeters = 58.0f,
+                        rangeMeters = 110.0f,
+                        effectiveRangeMeters = 110.0f,
+                        maxBallisticRangeMeters = 300.0f,
+                        muzzleVelocityMps = 860.0f,
+                        bulletDropGravityScale = 1.0f,
+                        zeroingRangeMeters = 50.0f,
+                        minDamageFalloffMultiplier = 0.60f,
                         cooldownSeconds = 0.19f,
                         magazineCapacity = 24,
                         reloadSeconds = 2.15f,
@@ -1194,7 +1470,7 @@ namespace ZSE.Core.Simulation
                         noiseRadiusMeters = 52.0f,
                         noiseIntensity = 1.0f,
                         weightKg = 3.05f,
-                        supportedAttachments = new List<string> { "Suppressor", "Optic", "ExtendedMagazine", "TacticalLight" },
+                        supportedAttachments = new List<string> { "Suppressor", "MuzzleBrake", "Optic", "Scope3x", "ExtendedMagazine", "QuickMag", "TacticalLight", "LaserSight", "VerticalGrip", "TacticalStock" },
                         supportedFireModes = new List<string> { "Semi", "FullAuto" },
                         defaultFireMode = "Semi",
                         fullAutoCooldownSeconds = 0.145f,
@@ -1206,6 +1482,83 @@ namespace ZSE.Core.Simulation
                         sustainedBloomPerShotDegrees = 0.45f,
                         maxSustainedBloomDegrees = 5.0f,
                         bloomDecayPerSecondDegrees = 4.2f
+                    },
+                    new WeaponDefinitionData
+                    {
+                        weaponId = "gun_dmr_sks",
+                        displayName = "7.62 SKS",
+                        slot = "Firearm",
+                        ammoItemId = "ammo_762",
+                        damage = 68,
+                        pelletCount = 1,
+                        rangeMeters = 165.0f,
+                        effectiveRangeMeters = 165.0f,
+                        maxBallisticRangeMeters = 420.0f,
+                        muzzleVelocityMps = 760.0f,
+                        bulletDropGravityScale = 1.0f,
+                        zeroingRangeMeters = 100.0f,
+                        minDamageFalloffMultiplier = 0.70f,
+                        cooldownSeconds = 0.28f,
+                        magazineCapacity = 10,
+                        extendedMagazineBonusOverride = 5,
+                        reloadSeconds = 2.35f,
+                        armStaminaCost = 3.0f,
+                        spreadHipDegrees = 4.6f,
+                        spreadAdsDegrees = 0.35f,
+                        recoilScale = 1.65f,
+                        noiseRadiusMeters = 58.0f,
+                        noiseIntensity = 1.0f,
+                        weightKg = 3.75f,
+                        supportedAttachments = new List<string> { "Suppressor", "MuzzleBrake", "Optic", "Scope3x", "Scope6x", "ExtendedMagazine", "QuickMag", "TacticalLight", "VerticalGrip", "Bipod", "TacticalStock" },
+                        supportedFireModes = new List<string> { "Semi" },
+                        defaultFireMode = "Semi",
+                        fullAutoCooldownSeconds = 0.28f,
+                        burstCount = 3,
+                        burstShotIntervalSeconds = 0f,
+                        burstCooldownSeconds = 0f,
+                        fullAutoSpreadMultiplier = 1.0f,
+                        fullAutoRecoilMultiplier = 1.0f,
+                        sustainedBloomPerShotDegrees = 0.48f,
+                        maxSustainedBloomDegrees = 3.4f,
+                        bloomDecayPerSecondDegrees = 4.0f
+                    },
+                    new WeaponDefinitionData
+                    {
+                        weaponId = "gun_sniper_308",
+                        displayName = ".308 AWP",
+                        slot = "Firearm",
+                        ammoItemId = "ammo_308",
+                        damage = 112,
+                        pelletCount = 1,
+                        rangeMeters = 260.0f,
+                        effectiveRangeMeters = 260.0f,
+                        maxBallisticRangeMeters = 580.0f,
+                        muzzleVelocityMps = 920.0f,
+                        bulletDropGravityScale = 1.0f,
+                        zeroingRangeMeters = 100.0f,
+                        minDamageFalloffMultiplier = 0.80f,
+                        cooldownSeconds = 1.35f,
+                        magazineCapacity = 5,
+                        reloadSeconds = 2.85f,
+                        armStaminaCost = 5.5f,
+                        spreadHipDegrees = 6.8f,
+                        spreadAdsDegrees = 0.12f,
+                        recoilScale = 2.45f,
+                        noiseRadiusMeters = 72.0f,
+                        noiseIntensity = 1.0f,
+                        weightKg = 4.45f,
+                        supportedAttachments = new List<string> { "Suppressor", "MuzzleBrake", "Optic", "Scope3x", "Scope6x", "ExtendedMagazine", "QuickMag", "TacticalLight", "Bipod", "TacticalStock" },
+                        supportedFireModes = new List<string> { "Semi" },
+                        defaultFireMode = "Semi",
+                        fullAutoCooldownSeconds = 1.35f,
+                        burstCount = 3,
+                        burstShotIntervalSeconds = 0f,
+                        burstCooldownSeconds = 0f,
+                        fullAutoSpreadMultiplier = 1.0f,
+                        fullAutoRecoilMultiplier = 1.0f,
+                        sustainedBloomPerShotDegrees = 0.35f,
+                        maxSustainedBloomDegrees = 1.8f,
+                        bloomDecayPerSecondDegrees = 3.2f
                     }
                 },
                 attachments = new List<WeaponAttachmentDefinitionData>
@@ -1222,7 +1575,20 @@ namespace ZSE.Core.Simulation
                         spreadHipMultiplier = 1.0f,
                         spreadAdsMultiplier = 0.95f,
                         recoilMultiplier = 0.90f,
-                        reloadSecondsMultiplier = 1.0f
+                        reloadSecondsMultiplier = 1.0f,
+                        muzzleVelocityMultiplier = 0.95f
+                    },
+                    new WeaponAttachmentDefinitionData
+                    {
+                        itemId = "mod_muzzle_brake",
+                        flag = "MuzzleBrake",
+                        modSlot = "Muzzle",
+                        displayName = "Kompensator",
+                        weightKg = 0.24f,
+                        noiseRadiusMultiplier = 1.18f,
+                        noiseIntensityMultiplier = 1.08f,
+                        recoilMultiplier = 0.72f,
+                        bloomMultiplier = 0.80f
                     },
                     new WeaponAttachmentDefinitionData
                     {
@@ -1233,7 +1599,35 @@ namespace ZSE.Core.Simulation
                         weightKg = 0.22f,
                         spreadHipMultiplier = 0.90f,
                         spreadAdsMultiplier = 0.55f,
-                        recoilMultiplier = 0.92f
+                        recoilMultiplier = 0.92f,
+                        adsZoomFovDropDegrees = 18.0f,
+                        adsSpeedMultiplier = 1.15f
+                    },
+                    new WeaponAttachmentDefinitionData
+                    {
+                        itemId = "mod_scope_3x",
+                        flag = "Scope3x",
+                        modSlot = "Optic",
+                        displayName = "3× Taktik-Zielfernrohr",
+                        weightKg = 0.42f,
+                        spreadHipMultiplier = 1.02f,
+                        spreadAdsMultiplier = 0.38f,
+                        recoilMultiplier = 0.96f,
+                        adsZoomFovDropDegrees = 30.0f,
+                        adsSpeedMultiplier = 0.88f
+                    },
+                    new WeaponAttachmentDefinitionData
+                    {
+                        itemId = "mod_scope_6x",
+                        flag = "Scope6x",
+                        modSlot = "Optic",
+                        displayName = "6× Scharfschützen-Optik",
+                        weightKg = 0.62f,
+                        spreadHipMultiplier = 1.06f,
+                        spreadAdsMultiplier = 0.22f,
+                        recoilMultiplier = 0.98f,
+                        adsZoomFovDropDegrees = 44.0f,
+                        adsSpeedMultiplier = 0.78f
                     },
                     new WeaponAttachmentDefinitionData
                     {
@@ -1249,6 +1643,15 @@ namespace ZSE.Core.Simulation
                     },
                     new WeaponAttachmentDefinitionData
                     {
+                        itemId = "mod_quick_mag",
+                        flag = "QuickMag",
+                        modSlot = "Magazine",
+                        displayName = "Schnellwechsel-Magazin",
+                        weightKg = 0.20f,
+                        reloadSecondsMultiplier = 0.75f
+                    },
+                    new WeaponAttachmentDefinitionData
+                    {
                         itemId = "mod_tactical_light",
                         flag = "TacticalLight",
                         modSlot = "Rail",
@@ -1258,6 +1661,52 @@ namespace ZSE.Core.Simulation
                         recoilMultiplier = 0.95f,
                         tacticalLightRangeMultiplier = 1.35f,
                         tacticalLightDrainMultiplier = 0.75f
+                    },
+                    new WeaponAttachmentDefinitionData
+                    {
+                        itemId = "mod_laser_sight",
+                        flag = "LaserSight",
+                        modSlot = "Rail",
+                        displayName = "Taktischer Ziel-Laser",
+                        weightKg = 0.16f,
+                        spreadHipMultiplier = 0.68f,
+                        bloomMultiplier = 0.88f,
+                        recoilMultiplier = 0.96f
+                    },
+                    new WeaponAttachmentDefinitionData
+                    {
+                        itemId = "mod_vertical_grip",
+                        flag = "VerticalGrip",
+                        modSlot = "Underbarrel",
+                        displayName = "Vertikaler Frontgriff",
+                        weightKg = 0.24f,
+                        recoilMultiplier = 0.82f,
+                        spreadHipMultiplier = 0.85f,
+                        bloomMultiplier = 0.85f
+                    },
+                    new WeaponAttachmentDefinitionData
+                    {
+                        itemId = "mod_bipod",
+                        flag = "Bipod",
+                        modSlot = "Underbarrel",
+                        displayName = "Klapp-Zweibein",
+                        weightKg = 0.55f,
+                        adsSpeedMultiplier = 0.94f,
+                        crouchRecoilMultiplier = 0.55f,
+                        crouchSpreadMultiplier = 0.50f,
+                        crouchBloomMultiplier = 0.50f
+                    },
+                    new WeaponAttachmentDefinitionData
+                    {
+                        itemId = "mod_tactical_stock",
+                        flag = "TacticalStock",
+                        modSlot = "Stock",
+                        displayName = "Taktischer Schaft",
+                        weightKg = 0.38f,
+                        recoilMultiplier = 0.86f,
+                        spreadAdsMultiplier = 0.88f,
+                        adsSpeedMultiplier = 1.12f,
+                        armStaminaCostMultiplier = 0.85f
                     }
                 }
             };
@@ -1268,9 +1717,17 @@ namespace ZSE.Core.Simulation
         public static WeaponAttachmentFlags[] GetSingleFlags() => new[]
         {
             WeaponAttachmentFlags.Suppressor,
+            WeaponAttachmentFlags.MuzzleBrake,
             WeaponAttachmentFlags.Optic,
+            WeaponAttachmentFlags.Scope3x,
+            WeaponAttachmentFlags.Scope6x,
             WeaponAttachmentFlags.ExtendedMagazine,
-            WeaponAttachmentFlags.TacticalLight
+            WeaponAttachmentFlags.QuickMag,
+            WeaponAttachmentFlags.TacticalLight,
+            WeaponAttachmentFlags.LaserSight,
+            WeaponAttachmentFlags.VerticalGrip,
+            WeaponAttachmentFlags.Bipod,
+            WeaponAttachmentFlags.TacticalStock
         };
     }
 
@@ -1358,12 +1815,48 @@ namespace ZSE.Core.Simulation
                     profile.EquippedFirearmAttachments);
             }
 
+            WeaponAttachmentFlags existingFlag = att.ModSlot != WeaponModSlot.None
+                ? catalog.GetMountedFlagInSlot(profile.EquippedFirearmAttachments, att.ModSlot)
+                : WeaponAttachmentFlags.None;
+            WeaponAttachmentDefinition existingAtt = null;
+            if (existingFlag != WeaponAttachmentFlags.None && existingFlag != att.Flag)
+            {
+                catalog.TryGetAttachmentByFlag(existingFlag, out existingAtt);
+            }
+
             if (profile.Stash.GetCount(att.ItemId) <= 0 || !profile.TryRemoveFromStash(att.ItemId, 1))
             {
                 return Fail(WeaponModFailureReason.ModNotOwnedInStash,
                     string.Format(CultureInfo.InvariantCulture, "{0} nicht im Stash vorhanden.", att.DisplayName),
                     weapon.WeaponId,
                     profile.EquippedFirearmAttachments);
+            }
+
+            if (existingAtt != null)
+            {
+                if (!profile.TryAddToStashAtomic(existingAtt.ItemId, 1))
+                {
+                    if (!profile.TryAddToStashAtomic(att.ItemId, 1))
+                    {
+                        profile.AddToStash(att.ItemId, 1);
+                    }
+
+                    return Fail(WeaponModFailureReason.StashGridFull,
+                        string.Format(CultureInfo.InvariantCulture, "Kein Platz im Stash-Grid für {0} (1×1) beim Tausch.", existingAtt.DisplayName),
+                        weapon.WeaponId,
+                        profile.EquippedFirearmAttachments);
+                }
+
+                WeaponAttachmentFlags swapped = (profile.EquippedFirearmAttachments & ~existingFlag) | att.Flag;
+                profile.SetEquippedFirearmAttachments(swapped);
+
+                return new WeaponModdingActionResult(
+                    succeeded: true,
+                    WeaponModFailureReason.None,
+                    string.Format(CultureInfo.InvariantCulture, "{0} durch {1} an {2} ersetzt.", existingAtt.DisplayName, att.DisplayName, weapon.DisplayName),
+                    weapon.WeaponId,
+                    swapped,
+                    new[] { existingAtt.ItemId });
             }
 
             WeaponAttachmentFlags updated = profile.EquippedFirearmAttachments | att.Flag;

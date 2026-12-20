@@ -88,12 +88,7 @@
                     </ui:VisualElement>
                     <ui:VisualElement class="spectator-weapon-row" picking-mode="Ignore">
                         <ui:Label name="spectator-weapon-value" text="—" class="spectator-weapon-name" />
-                        <ui:VisualElement class="spectator-mods-row" picking-mode="Ignore">
-                            <ui:Label name="spectator-mod-sd-badge" text="[SD]" class="weapon-mod-badge weapon-mod-badge-stealth hidden" />
-                            <ui:Label name="spectator-mod-opt-badge" text="[OPT]" class="weapon-mod-badge hidden" />
-                            <ui:Label name="spectator-mod-mag-badge" text="[MAG]" class="weapon-mod-badge hidden" />
-                            <ui:Label name="spectator-mod-lgt-badge" text="[LGT]" class="weapon-mod-badge hidden" />
-                        </ui:VisualElement>
+                        <ui:VisualElement name="spectator-mods-row" class="spectator-mods-row" picking-mode="Ignore" />
                     </ui:VisualElement>
                     <ui:Label name="spectator-cycle-hint" text="[Q] / [E] · LINKS-/RECHTSKLICK: ZIEL WECHSELN" class="spectator-cycle-hint" />
                     <ui:VisualElement name="spectator-cycle-row" class="spectator-cycle-row hidden">
@@ -176,6 +171,7 @@
             </ui:VisualElement>
             <ui:VisualElement name="hitmarker-ring" class="hitmarker-ring hidden" picking-mode="Ignore" />
             <ui:Label name="melee-range-badge" text="NAHKAMPF-TREFFERBEREICH" class="melee-range-badge hidden" picking-mode="Ignore" />
+            <ui:Label name="scope-zoom-indicator" text="" class="scope-zoom-indicator hidden" picking-mode="Ignore" />
         </ui:VisualElement>
 
         <!-- BOTTOM BAR: Vitals & Survival (Left) + Weapon & Ammo (Right) -->
@@ -283,12 +279,7 @@
                 </ui:VisualElement>
 
                 <ui:VisualElement class="weapon-meta-row" picking-mode="Ignore">
-                    <ui:VisualElement name="weapon-mod-badges-row" class="weapon-mod-badges-row" picking-mode="Ignore">
-                        <ui:Label name="weapon-mod-sd-badge" text="[SD]" class="weapon-mod-badge weapon-mod-badge-stealth hidden" />
-                        <ui:Label name="weapon-mod-opt-badge" text="[OPT]" class="weapon-mod-badge hidden" />
-                        <ui:Label name="weapon-mod-mag-badge" text="[MAG]" class="weapon-mod-badge hidden" />
-                        <ui:Label name="weapon-mod-lgt-badge" text="[LGT]" class="weapon-mod-badge hidden" />
-                    </ui:VisualElement>
+                    <ui:VisualElement name="weapon-mod-badges-row" class="weapon-mod-badges-row" picking-mode="Ignore" />
                     <ui:Label name="weapon-noise-profile-value" text="LEISE · 3 m" class="weapon-noise-profile weapon-noise-stealth" />
                 </ui:VisualElement>
 
