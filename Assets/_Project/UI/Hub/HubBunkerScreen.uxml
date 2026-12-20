@@ -79,20 +79,24 @@
                 <ui:VisualElement name="hub-nav-strip" class="hub-nav-strip">
                     <ui:Button name="tab-deploy" text="EINSATZ" class="nav-tab nav-tab-active" />
                     <ui:Button name="tab-loadout" text="AUSRÜSTUNG" class="nav-tab" />
-                    <ui:Button name="tab-bunker" text="BUNKER" class="nav-tab">
+                    <ui:VisualElement class="nav-tab-wrap">
+                        <ui:Button name="tab-bunker" text="BUNKER" class="nav-tab" />
                         <ui:VisualElement name="tab-alert-bunker" class="tab-alert-dot hidden" picking-mode="Ignore" />
-                    </ui:Button>
-                    <ui:Button name="tab-crew" text="CREW" class="nav-tab">
+                    </ui:VisualElement>
+                    <ui:VisualElement class="nav-tab-wrap">
+                        <ui:Button name="tab-crew" text="CREW" class="nav-tab" />
                         <ui:VisualElement name="tab-alert-crew" class="tab-alert-dot tab-alert-dot-red hidden" picking-mode="Ignore" />
-                    </ui:Button>
+                    </ui:VisualElement>
                     <ui:Button name="tab-traders" text="HÄNDLER" class="nav-tab" />
                     <ui:Button name="tab-crafting" text="CRAFTING" class="nav-tab" />
-                    <ui:Button name="tab-character" text="CHARAKTER" class="nav-tab">
+                    <ui:VisualElement class="nav-tab-wrap">
+                        <ui:Button name="tab-character" text="CHARAKTER" class="nav-tab" />
                         <ui:VisualElement name="tab-alert-character" class="tab-alert-dot hidden" picking-mode="Ignore" />
-                    </ui:Button>
-                    <ui:Button name="tab-coop" text="CO-OP" class="nav-tab nav-tab-last">
+                    </ui:VisualElement>
+                    <ui:VisualElement class="nav-tab-wrap nav-tab-wrap-last">
+                        <ui:Button name="tab-coop" text="CO-OP" class="nav-tab nav-tab-last" />
                         <ui:VisualElement name="tab-alert-coop" class="tab-alert-dot tab-alert-dot-moss hidden" picking-mode="Ignore" />
-                    </ui:Button>
+                    </ui:VisualElement>
                 </ui:VisualElement>
 
                 <!-- Right Resource Telemetry -->
@@ -305,7 +309,7 @@
 
                             <ui:VisualElement class="paperdoll-rail" picking-mode="Ignore">
                                 <ui:VisualElement name="slot-armor-specialist" class="paperdoll-slot paperdoll-slot-inactive">
-                                    <ui:Label text="CREW-SCHUTZ (SVEN RICHTER)" class="slot-caption" />
+                                    <ui:Label text="CREW-SCHUTZ" class="slot-caption" />
                                     <ui:Label name="slot-armor-specialist-value" text="Nicht rekrutiert · Crew → -12 % Schaden" class="slot-value" />
                                 </ui:VisualElement>
                                 <ui:VisualElement name="slot-firearm" class="paperdoll-slot paperdoll-slot-active paperdoll-slot-last">

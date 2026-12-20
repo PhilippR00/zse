@@ -187,7 +187,7 @@ namespace ZSE.Game.Runtime
 
             _preferredTransportMode = CoopTransportMode.DirectIp;
             _activeBackend = _directIpBackend;
-            SetFeedback("Transport auf DIREKT-IP / LAN (UnityTransport) umgestellt.", isWarning: false);
+            SetFeedback("Transport auf DIREKTVERBINDUNG (IP / LAN) umgestellt.", isWarning: false);
             NotifyLobbyChanged();
             return new CoopActionResult(true, "TRANSPORT_DIRECT_IP_SELECTED", _lastFeedbackMessage);
         }
