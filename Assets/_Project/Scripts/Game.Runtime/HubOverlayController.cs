@@ -405,7 +405,8 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < items.Count; i++)
             {
                 ItemStack stack = items[i];
-                bool hasDef = config != null && config.TryGetItem(stack.ItemId, out ItemDefinition def);
+                ItemDefinition def = null;
+                bool hasDef = config != null && config.TryGetItem(stack.ItemId, out def) && def != null;
                 ItemCategory cat = hasDef ? def.Category : ItemCategory.Loot;
                 string displayName = hasDef ? def.DisplayName : (config != null ? config.GetDisplayName(stack.ItemId) : stack.ItemId);
 

@@ -601,7 +601,7 @@ namespace ZSE.Game.Runtime
         private void HandleOpenBugReportFromPause()
         {
             UiClickFeedbackRequested?.Invoke();
-            AlphaBugReportController bugReporter = AlphaBugReportController.Instance ?? FindFirstObjectByType<AlphaBugReportController>();
+            AlphaBugReportController bugReporter = AlphaBugReportController.Instance ?? FindAnyObjectByType<AlphaBugReportController>();
             Close(notify: true);
             if (bugReporter != null)
             {
