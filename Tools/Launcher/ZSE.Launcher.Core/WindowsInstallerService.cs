@@ -253,8 +253,11 @@ namespace ZSE.Launcher.Core
             TryDeleteDir(Path.Combine(fullInstallRoot, AtomicGameUpdater.StagingSubFolderName));
             TryDeleteDir(Path.Combine(fullInstallRoot, AtomicGameUpdater.BackupSubFolderName));
             TryDeleteFile(Path.Combine(fullInstallRoot, InstalledStateStore.StateFileName));
+            TryDeleteFile(Path.Combine(fullInstallRoot, InstalledStateStore.ChunkCacheFileName));
             TryDeleteFile(Path.Combine(fullInstallRoot, LauncherConfig.DefaultConfigFileName));
             TryDeleteFile(Path.Combine(fullInstallRoot, InstalledIconFileName));
+            TryDeleteFile(Path.Combine(fullInstallRoot, InstalledLauncherExeName + LauncherSelfUpdater.OldBinarySuffix));
+            TryDeleteFile(Path.Combine(fullInstallRoot, InstalledLauncherExeName + LauncherSelfUpdater.NewBinarySuffix));
         }
 
         private static void TryDeleteDir(string path)

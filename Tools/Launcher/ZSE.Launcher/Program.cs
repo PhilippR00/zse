@@ -1,6 +1,6 @@
 using System;
-using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -13,6 +13,12 @@ namespace ZSE.Launcher
         [STAThread]
         private static int Main(string[] args)
         {
+            string exePath = Application.ExecutablePath;
+            string exeDir = Path.GetDirectoryName(exePath) ?? AppContext.BaseDirectory;
+
+            // Clean up leftover .old / .new files from a completed self-update
+            LauncherSelfUpdater.CleanupOldBinary(exePath);
+
             bool installMode = false;
             bool uninstallMode = false;
             bool headlessUpdateOnly = false;
@@ -43,6 +49,10 @@ namespace ZSE.Launcher
                 {
                     noLaunch = true;
                 }
+                else if (arg.Equals(LauncherSelfUpdater.SkipSelfUpdateArg, StringComparison.OrdinalIgnoreCase))
+                {
+                    // Handled by LauncherSelfUpdater via original args
+                }
                 else if (arg.Equals("--install-dir", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                 {
                     installDirOverride = args[++i];
@@ -61,8 +71,6 @@ namespace ZSE.Launcher
                 }
             }
 
-            string exePath = Application.ExecutablePath;
-            string exeDir = Path.GetDirectoryName(exePath) ?? AppContext.BaseDirectory;
             string configPath = Path.Combine(exeDir, LauncherConfig.DefaultConfigFileName);
 
             LauncherConfig config = LauncherConfig.LoadOrDefault(configPath);
@@ -91,15 +99,42 @@ namespace ZSE.Launcher
                 }
             }
 
+            string currentLauncherVersion = GetCurrentLauncherVersion();
+
             if (headlessUpdateOnly)
             {
-                return RunHeadlessUpdateAsync(config, resolvedInstallRoot, installMode, exePath, exeDir).GetAwaiter().GetResult();
+                return RunHeadlessUpdateAsync(
+                    config,
+                    resolvedInstallRoot,
+                    installMode,
+                    exePath,
+                    exeDir,
+                    currentLauncherVersion,
+                    args).GetAwaiter().GetResult();
             }
 
             ApplicationConfiguration.Initialize();
-            using var form = new LauncherForm(config, installMode, autoLaunchGame: !noLaunch);
+            using var form = new LauncherForm(config, installMode, autoLaunchGame: !noLaunch, currentLauncherVersion, args);
             Application.Run(form);
             return 0;
+        }
+
+        internal static string GetCurrentLauncherVersion()
+        {
+            Assembly asm = typeof(Program).Assembly;
+            string? infoVer = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+            if (!string.IsNullOrWhiteSpace(infoVer) && SemanticVersion.TryParse(infoVer, out SemanticVersion parsedInfo))
+            {
+                return parsedInfo.ToString();
+            }
+
+            Version? ver = asm.GetName().Version;
+            if (ver != null)
+            {
+                return $"{ver.Major}.{ver.Minor}.{Math.Max(0, ver.Build)}";
+            }
+
+            return "0.1.0";
         }
 
         private static int RunUninstall(string installRoot, bool silent)
@@ -139,16 +174,47 @@ namespace ZSE.Launcher
             string installRoot,
             bool installMode,
             string exePath,
-            string exeDir)
+            string exeDir,
+            string currentLauncherVersion,
+            string[] originalArgs)
         {
             using var feed = new GitHubReleaseClient(config);
-            var updater = new AtomicGameUpdater(installRoot, feed, config.GameExeRelativePath);
             var progress = new Progress<UpdateProgress>(p =>
             {
                 Console.WriteLine($"[{p.Percent,3}%] {p.Stage}");
             });
 
-            UpdateOutcome outcome = await updater.EnsureUpToDateAsync(progress, CancellationToken.None).ConfigureAwait(false);
+            ResolvedReleaseInfo? prefetched = null;
+            if (!installMode && !LauncherSelfUpdater.HasSkipSelfUpdateArg(originalArgs))
+            {
+                try
+                {
+                    prefetched = await feed.GetLatestReleaseAsync(CancellationToken.None).ConfigureAwait(false);
+                    var selfUpdater = new LauncherSelfUpdater(feed);
+                    SelfUpdateResult selfRes = await selfUpdater.TryApplySelfUpdateAsync(
+                        prefetched,
+                        exePath,
+                        currentLauncherVersion,
+                        originalArgs,
+                        progress,
+                        CancellationToken.None).ConfigureAwait(false);
+
+                    if (selfRes.Status == SelfUpdateStatus.RestartRequired)
+                    {
+                        Console.WriteLine("SELF_UPDATE=RestartRequired");
+                        Console.WriteLine($"MESSAGE={selfRes.Message}");
+                        return 0;
+                    }
+                }
+                catch
+                {
+                    // Let AtomicGameUpdater handle offline fallback gracefully
+                    prefetched = null;
+                }
+            }
+
+            var updater = new AtomicGameUpdater(installRoot, feed, config.GameExeRelativePath);
+            UpdateOutcome outcome = await updater.EnsureUpToDateAsync(prefetched, progress, CancellationToken.None).ConfigureAwait(false);
             Console.WriteLine($"STATUS={outcome.Status}");
             Console.WriteLine($"VERSION={outcome.InstalledVersion}");
             Console.WriteLine($"EXE={outcome.GameExecutablePath}");

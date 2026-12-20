@@ -15,6 +15,8 @@ namespace ZSE.Launcher
         private readonly bool _isInstallMode;
         private readonly bool _autoLaunchGame;
         private readonly string _installRoot;
+        private readonly string _currentLauncherVersion;
+        private readonly string[] _originalArgs;
         private readonly CancellationTokenSource _cts = new CancellationTokenSource();
 
         private readonly Label _titleLabel;
@@ -27,12 +29,19 @@ namespace ZSE.Launcher
 
         private UpdateOutcome? _lastOutcome;
 
-        public LauncherForm(LauncherConfig config, bool isInstallMode, bool autoLaunchGame)
+        public LauncherForm(
+            LauncherConfig config,
+            bool isInstallMode,
+            bool autoLaunchGame,
+            string currentLauncherVersion = "0.1.0",
+            string[]? originalArgs = null)
         {
             _config = config;
             _isInstallMode = isInstallMode;
             _autoLaunchGame = autoLaunchGame;
             _installRoot = config.ResolveInstallDirectory();
+            _currentLauncherVersion = string.IsNullOrWhiteSpace(currentLauncherVersion) ? "0.1.0" : currentLauncherVersion;
+            _originalArgs = originalArgs ?? Array.Empty<string>();
 
             Text = isInstallMode ? "ZSE — Installer & Auto-Updater" : "ZSE — Launcher";
             ClientSize = new Size(560, 290);
@@ -186,8 +195,44 @@ namespace ZSE.Launcher
             try
             {
                 using var feed = new GitHubReleaseClient(_config);
+                ResolvedReleaseInfo? prefetched = null;
+
+                if (!_isInstallMode && !LauncherSelfUpdater.HasSkipSelfUpdateArg(_originalArgs))
+                {
+                    try
+                    {
+                        _statusLabel.Text = "Prüfe Launcher- & Spiel-Version...";
+                        prefetched = await feed.GetLatestReleaseAsync(_cts.Token);
+                        var selfUpdater = new LauncherSelfUpdater(feed);
+                        SelfUpdateResult selfRes = await selfUpdater.TryApplySelfUpdateAsync(
+                            prefetched,
+                            Application.ExecutablePath,
+                            _currentLauncherVersion,
+                            _originalArgs,
+                            progress,
+                            _cts.Token);
+
+                        if (selfRes.Status == SelfUpdateStatus.RestartRequired)
+                        {
+                            _statusLabel.Text = "Launcher aktualisiert — starte neu...";
+                            _detailLabel.Text = selfRes.Message;
+                            Close();
+                            return;
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch
+                    {
+                        // Offline or transient error: let AtomicGameUpdater perform normal offline fallback
+                        prefetched = null;
+                    }
+                }
+
                 var updater = new AtomicGameUpdater(_installRoot, feed, _config.GameExeRelativePath);
-                UpdateOutcome outcome = await updater.EnsureUpToDateAsync(progress, _cts.Token);
+                UpdateOutcome outcome = await updater.EnsureUpToDateAsync(prefetched, progress, _cts.Token);
                 _lastOutcome = outcome;
 
                 if (_isInstallMode && outcome.CanLaunchGame)
