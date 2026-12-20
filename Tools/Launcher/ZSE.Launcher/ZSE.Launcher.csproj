@@ -4,19 +4,26 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>ZSE_Launcher</AssemblyName>
     <RootNamespace>ZSE.Launcher</RootNamespace>
     <ApplicationIcon>..\..\..\Docs\Art\Logo\ZSE_DesktopIcon.ico</ApplicationIcon>
-    <Version>0.1.0</Version>
+    <Version>0.5.3</Version>
     <Product>ZSE — Zombie Survival Extraction Launcher</Product>
     <Company>Philipp (ZSE)</Company>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\ZSE.Launcher.Core\ZSE.Launcher.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\..\Docs\Art\ZSE_KeyArt_Vorstadt.png" LogicalName="ZSE.Launcher.Assets.KeyArt.png" />
+    <EmbeddedResource Include="..\..\..\Assets\_Project\Art\UI\T_UI_ZseTitleLogo.png" LogicalName="ZSE.Launcher.Assets.TitleLogo.png" />
+    <EmbeddedResource Include="..\..\..\Docs\Art\Logo\ZSE_DesktopIcon.ico" LogicalName="ZSE.Launcher.Assets.AppIcon.ico" />
   </ItemGroup>
 
   <ItemGroup>
