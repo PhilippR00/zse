@@ -182,7 +182,17 @@ namespace ZSE.Game.Runtime
             }
 
             _raiders = FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Include);
-            _lootContainers = FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include);
+            LootContainerInteractable[] foundLoot = FindObjectsByType<LootContainerInteractable>(FindObjectsInactive.Include);
+            var staticLoot = new List<LootContainerInteractable>(foundLoot.Length);
+            for (int i = 0; i < foundLoot.Length; i++)
+            {
+                LootContainerInteractable lc = foundLoot[i];
+                if (lc != null && lc.WorldLootSlotId == 0 && !lc.DestroyOnLoot)
+                {
+                    staticLoot.Add(lc);
+                }
+            }
+            _lootContainers = staticLoot.ToArray();
             _extractionZones = FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Include);
 
             // BUG-057: Sort loot containers & extraction zones deterministically by world position + name

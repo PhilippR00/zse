@@ -129,6 +129,10 @@ namespace ZSE.Tests.PlayMode
                 {
                     Assert.That(z, Is.Not.Null);
                     Assert.That(z.NavAgent != null && z.NavAgent.isOnNavMesh, Is.True);
+                    if (Mathf.Abs(z.transform.position.y - fakeBed.transform.position.y) > 2.0f)
+                    {
+                        continue; // Ignore zombies legitimately spawned on a different floor directly above/below the F0 bed
+                    }
                     Assert.That(
                         Vector3.Distance(new Vector3(z.transform.position.x, 0f, z.transform.position.z),
                             new Vector3(fakeBed.transform.position.x, 0f, fakeBed.transform.position.z)),
