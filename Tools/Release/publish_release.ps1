@@ -462,8 +462,9 @@ function Invoke-GitHubAssetUploadCurl([string]$uploadUri, [string]$filePath, [st
     }
 
     $respFile = [System.IO.Path]::GetTempFileName()
+    $cfgFile = [System.IO.Path]::GetTempFileName()
     try {
-        # Pass Authorization header via stdin (--config -) so the token never appears in CLI arguments or process lists.
+        # Write curl config as BOM-free UTF-8 temp file (avoids PowerShell 5.1 stdin BOM bug while keeping token out of CLI args).
         $configLines = @(
             "url = `"$(Escape-CurlConfigValue $uploadUri)`"",
             "request = `"POST`"",
@@ -475,16 +476,10 @@ function Invoke-GitHubAssetUploadCurl([string]$uploadUri, [string]$filePath, [st
             "header = `"Expect:`""
         )
         $configPayload = ($configLines -join "`n") + "`n"
+        [System.IO.File]::WriteAllBytes($cfgFile, [System.Text.Encoding]::UTF8.GetBytes($configPayload))
 
-        $prevEncoding = $OutputEncoding
-        try {
-            $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
-            $httpCodeRaw = $configPayload | & $curlCmd.Source --silent --show-error --config - --data-binary "@$filePath" --output $respFile --write-out "%{http_code}"
-            $curlExit = $LASTEXITCODE
-        }
-        finally {
-            $OutputEncoding = $prevEncoding
-        }
+        $httpCodeRaw = & $curlCmd.Source --silent --show-error --retry 3 --http1.1 --config $cfgFile --data-binary "@$filePath" --output $respFile --write-out "%{http_code}"
+        $curlExit = $LASTEXITCODE
 
         $httpCode = ($httpCodeRaw | Out-String).Trim()
         if ($curlExit -ne 0) {
@@ -499,6 +494,9 @@ function Invoke-GitHubAssetUploadCurl([string]$uploadUri, [string]$filePath, [st
         }
     }
     finally {
+        if (Test-Path $cfgFile) {
+            Remove-Item -Force $cfgFile -ErrorAction SilentlyContinue
+        }
         if (Test-Path $respFile) {
             Remove-Item -Force $respFile -ErrorAction SilentlyContinue
         }
