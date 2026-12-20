@@ -35,6 +35,7 @@ namespace ZSE.Game.Runtime
         private VisualElement _raidPauseCard;
         private Button _raidPauseResumeBtn;
         private Button _raidPauseOptionsBtn;
+        private Button _raidPauseBugReportBtn;
         private Button _raidPauseQuitBtn;
 
         private VisualElement _optionsCard;
@@ -112,6 +113,8 @@ namespace ZSE.Game.Runtime
         private Label _gameplayStatusPill;
         private Toggle _showFpsToggle;
         private Toggle _showCrosshairToggle;
+        private Toggle _showControlsHintToggle;
+        private Toggle _showCompassStripToggle;
         private Slider _headbobSlider;
         private Label _headbobValueLabel;
         private Button _hudScaleCompactBtn;
@@ -316,6 +319,7 @@ namespace ZSE.Game.Runtime
             _raidPauseCard = Root.Q("options-raid-pause-card");
             _raidPauseResumeBtn = Root.Q<Button>("raid-pause-resume-button");
             _raidPauseOptionsBtn = Root.Q<Button>("raid-pause-options-button");
+            _raidPauseBugReportBtn = Root.Q<Button>("raid-pause-bug-report-button");
             _raidPauseQuitBtn = Root.Q<Button>("raid-pause-quit-button");
 
             _optionsCard = Root.Q("options-modal-card");
@@ -384,6 +388,8 @@ namespace ZSE.Game.Runtime
             _gameplayStatusPill = Root.Q<Label>("options-gameplay-status-pill");
             _showFpsToggle = Root.Q<Toggle>("options-gameplay-fps-toggle");
             _showCrosshairToggle = Root.Q<Toggle>("options-gameplay-crosshair-toggle");
+            _showControlsHintToggle = Root.Q<Toggle>("options-gameplay-controls-hint-toggle");
+            _showCompassStripToggle = Root.Q<Toggle>("options-gameplay-compass-toggle");
             _headbobSlider = Root.Q<Slider>("options-gameplay-headbob-slider");
             _headbobValueLabel = Root.Q<Label>("options-gameplay-headbob-value");
             _hudScaleCompactBtn = Root.Q<Button>("options-gameplay-hudscale-compact-btn");
@@ -443,6 +449,7 @@ namespace ZSE.Game.Runtime
         {
             if (_raidPauseResumeBtn != null) _raidPauseResumeBtn.clicked += HandleResumeRaid;
             if (_raidPauseOptionsBtn != null) _raidPauseOptionsBtn.clicked += HandleOpenOptionsFromPause;
+            if (_raidPauseBugReportBtn != null) _raidPauseBugReportBtn.clicked += HandleOpenBugReportFromPause;
             if (_raidPauseQuitBtn != null) _raidPauseQuitBtn.clicked += HandleQuitGameClicked;
             if (_btnClose != null) _btnClose.clicked += HandleClose;
             if (_btnDefaults != null) _btnDefaults.clicked += HandleResetAllDefaults;
@@ -501,6 +508,8 @@ namespace ZSE.Game.Runtime
             // Gameplay
             if (_showFpsToggle != null) _showFpsToggle.RegisterValueChangedCallback(HandleShowFpsChanged);
             if (_showCrosshairToggle != null) _showCrosshairToggle.RegisterValueChangedCallback(HandleShowCrosshairChanged);
+            if (_showControlsHintToggle != null) _showControlsHintToggle.RegisterValueChangedCallback(HandleShowControlsHintChanged);
+            if (_showCompassStripToggle != null) _showCompassStripToggle.RegisterValueChangedCallback(HandleShowCompassStripChanged);
             if (_headbobSlider != null) _headbobSlider.RegisterValueChangedCallback(HandleHeadbobChanged);
             if (_hudScaleCompactBtn != null) _hudScaleCompactBtn.clicked += HandleHudScaleCompact;
             if (_hudScaleStandardBtn != null) _hudScaleStandardBtn.clicked += HandleHudScaleStandard;
@@ -511,6 +520,7 @@ namespace ZSE.Game.Runtime
         {
             if (_raidPauseResumeBtn != null) _raidPauseResumeBtn.clicked -= HandleResumeRaid;
             if (_raidPauseOptionsBtn != null) _raidPauseOptionsBtn.clicked -= HandleOpenOptionsFromPause;
+            if (_raidPauseBugReportBtn != null) _raidPauseBugReportBtn.clicked -= HandleOpenBugReportFromPause;
             if (_raidPauseQuitBtn != null) _raidPauseQuitBtn.clicked -= HandleQuitGameClicked;
             if (_btnClose != null) _btnClose.clicked -= HandleClose;
             if (_btnDefaults != null) _btnDefaults.clicked -= HandleResetAllDefaults;
@@ -564,6 +574,8 @@ namespace ZSE.Game.Runtime
 
             if (_showFpsToggle != null) _showFpsToggle.UnregisterValueChangedCallback(HandleShowFpsChanged);
             if (_showCrosshairToggle != null) _showCrosshairToggle.UnregisterValueChangedCallback(HandleShowCrosshairChanged);
+            if (_showControlsHintToggle != null) _showControlsHintToggle.UnregisterValueChangedCallback(HandleShowControlsHintChanged);
+            if (_showCompassStripToggle != null) _showCompassStripToggle.UnregisterValueChangedCallback(HandleShowCompassStripChanged);
             if (_headbobSlider != null) _headbobSlider.UnregisterValueChangedCallback(HandleHeadbobChanged);
             if (_hudScaleCompactBtn != null) _hudScaleCompactBtn.clicked -= HandleHudScaleCompact;
             if (_hudScaleStandardBtn != null) _hudScaleStandardBtn.clicked -= HandleHudScaleStandard;
@@ -584,6 +596,17 @@ namespace ZSE.Game.Runtime
             UiClickFeedbackRequested?.Invoke();
             _showRaidPauseCard = false;
             Render();
+        }
+
+        private void HandleOpenBugReportFromPause()
+        {
+            UiClickFeedbackRequested?.Invoke();
+            AlphaBugReportController bugReporter = AlphaBugReportController.Instance ?? FindFirstObjectByType<AlphaBugReportController>();
+            Close(notify: true);
+            if (bugReporter != null)
+            {
+                bugReporter.TriggerCaptureAndOpen();
+            }
         }
 
         private void HandleBackToPauseMenu()
@@ -964,6 +987,24 @@ namespace ZSE.Game.Runtime
             SettingsChanged?.Invoke(_currentSettings.Clone(), _statusMessage);
         }
 
+        private void HandleShowControlsHintChanged(ChangeEvent<bool> evt)
+        {
+            EnsureSettingsNormalized();
+            _currentSettings.Gameplay.ShowControlsHint = evt.newValue;
+            _statusMessage = evt.newValue ? "Steuerungshinweise [F1] eingeblendet." : "Steuerungshinweise [F1] ausgeblendet.";
+            Render();
+            SettingsChanged?.Invoke(_currentSettings.Clone(), _statusMessage);
+        }
+
+        private void HandleShowCompassStripChanged(ChangeEvent<bool> evt)
+        {
+            EnsureSettingsNormalized();
+            _currentSettings.Gameplay.ShowCompassStrip = evt.newValue;
+            _statusMessage = evt.newValue ? "Kompass-Streifen eingeblendet." : "Kompass-Streifen ausgeblendet.";
+            Render();
+            SettingsChanged?.Invoke(_currentSettings.Clone(), _statusMessage);
+        }
+
         private void HandleHeadbobChanged(ChangeEvent<float> evt)
         {
             EnsureSettingsNormalized();
@@ -1280,6 +1321,18 @@ namespace ZSE.Game.Runtime
             {
                 _showCrosshairToggle.SetValueWithoutNotify(gameplay.ShowCrosshair);
                 _showCrosshairToggle.text = gameplay.ShowCrosshair ? "AN" : "AUS";
+            }
+
+            if (_showControlsHintToggle != null)
+            {
+                _showControlsHintToggle.SetValueWithoutNotify(gameplay.ShowControlsHint);
+                _showControlsHintToggle.text = gameplay.ShowControlsHint ? "AN" : "AUS";
+            }
+
+            if (_showCompassStripToggle != null)
+            {
+                _showCompassStripToggle.SetValueWithoutNotify(gameplay.ShowCompassStrip);
+                _showCompassStripToggle.text = gameplay.ShowCompassStrip ? "AN" : "AUS";
             }
 
             int bobPct = Mathf.Clamp(Mathf.RoundToInt(gameplay.CameraBobIntensity * 100f), 0, 100);

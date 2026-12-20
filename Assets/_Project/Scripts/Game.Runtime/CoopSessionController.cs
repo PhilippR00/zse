@@ -736,14 +736,17 @@ namespace ZSE.Game.Runtime
 
             if (loadScene && sector != null && !string.IsNullOrWhiteSpace(sector.SceneName))
             {
+                RaidTimeOfDayPreset tod = _app != null ? _app.SelectedTimeOfDay : _lobbyState.SelectedTimeOfDay;
                 NetworkManager nm = ActiveNetworkManager;
                 if (nm != null && nm.IsListening && nm.IsServer && nm.SceneManager != null)
                 {
-                    nm.SceneManager.LoadScene(sector.SceneName, LoadSceneMode.Single);
+                    SceneLoadingContext loadingCtx = SceneLoadingContext.CreateForSectorDeploy(sector, tod, isCoop: true);
+                    SceneLoadingOverlayController.BeginCoopSceneTransition(nm, sector.SceneName, loadingCtx);
                 }
                 else
                 {
-                    SceneManager.LoadScene(sector.SceneName, LoadSceneMode.Single);
+                    SceneLoadingContext loadingCtx = SceneLoadingContext.CreateForSectorDeploy(sector, tod, isCoop: false);
+                    SceneLoadingOverlayController.LoadSoloScene(sector.SceneName, loadingCtx);
                 }
             }
 

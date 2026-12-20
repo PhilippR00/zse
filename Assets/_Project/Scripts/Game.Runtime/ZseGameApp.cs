@@ -1058,7 +1058,8 @@ namespace ZSE.Game.Runtime
 
             if (loadScene)
             {
-                SceneManager.LoadScene(sector.SceneName, LoadSceneMode.Single);
+                SceneLoadingContext loadingCtx = SceneLoadingContext.CreateForSectorDeploy(sector, _selectedTimeOfDay, isCoop: false);
+                SceneLoadingOverlayController.LoadSoloScene(sector.SceneName, loadingCtx);
             }
 
             return true;
@@ -1131,13 +1132,15 @@ namespace ZSE.Game.Runtime
                 NetworkManager nm = (_coopSession != null && _coopSession.ActiveNetworkManager != null)
                     ? _coopSession.ActiveNetworkManager
                     : NetworkManager.Singleton;
-                if (nm != null && nm.IsListening && nm.IsServer && nm.SceneManager != null)
+                bool isCoopHost = nm != null && nm.IsListening && nm.IsServer && nm.SceneManager != null;
+                SceneLoadingContext loadingCtx = SceneLoadingContext.CreateForReturnToHub(isCoopHost);
+                if (isCoopHost)
                 {
-                    nm.SceneManager.LoadScene(HubSceneName, LoadSceneMode.Single);
+                    SceneLoadingOverlayController.BeginCoopSceneTransition(nm, HubSceneName, loadingCtx);
                 }
                 else
                 {
-                    SceneManager.LoadScene(HubSceneName, LoadSceneMode.Single);
+                    SceneLoadingOverlayController.LoadSoloScene(HubSceneName, loadingCtx);
                 }
             }
         }
