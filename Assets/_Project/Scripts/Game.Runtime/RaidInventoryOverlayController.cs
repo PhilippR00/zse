@@ -746,7 +746,7 @@ namespace ZSE.Game.Runtime
                     iconEl.style.backgroundImage = new StyleBackground(iconTex);
                 }
 
-                var shortName = new Label(GetShortItemName(hasDef ? def.DisplayName : p.ItemId, p.Width));
+                var shortName = new Label(GetShortItemName(hasDef ? def.DisplayName : p.ItemId, p.Width, p.ItemId));
                 shortName.AddToClassList("inv-tile-name");
                 shortName.pickingMode = PickingMode.Ignore;
 
@@ -1209,7 +1209,7 @@ namespace ZSE.Game.Runtime
 
                 if (_dragGhostName != null)
                 {
-                    _dragGhostName.text = GetShortItemName(hasDef ? def.DisplayName : _dragItemId, CurrentDragWidth);
+                    _dragGhostName.text = GetShortItemName(hasDef ? def.DisplayName : _dragItemId, CurrentDragWidth, _dragItemId);
                 }
 
                 if (_dragGhostQty != null)
@@ -1242,7 +1242,7 @@ namespace ZSE.Game.Runtime
             if (_dragGhostName != null)
             {
                 ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
-                _dragGhostName.text = GetShortItemName(cfg.GetDisplayName(_dragItemId), w);
+                _dragGhostName.text = GetShortItemName(cfg.GetDisplayName(_dragItemId), w, _dragItemId);
             }
         }
 
@@ -1498,6 +1498,13 @@ namespace ZSE.Game.Runtime
             Texture2D serialized = itemId switch
             {
                 "melee_crowbar" => _iconCrowbar,
+                "melee_police_baton" => _iconCrowbar,
+                "melee_pipe_wrench" => _iconCrowbar,
+                "melee_combat_knife" => null,
+                "melee_machete" => null,
+                "melee_baseball_bat" => null,
+                "melee_fire_axe" => null,
+                "melee_sledgehammer" => null,
                 "gun_pistol_9mm" => _iconPistol,
                 "ammo_9mm" => _iconAmmo,
                 "med_antidote" => _iconAntidote,
@@ -1542,12 +1549,22 @@ namespace ZSE.Game.Runtime
             };
         }
 
-        private static string GetShortItemName(string displayName, int tileWidthCells)
+        private static string GetShortItemName(string displayName, int tileWidthCells, string itemId = null)
         {
-            if (string.IsNullOrWhiteSpace(displayName)) return "?";
+            if (string.IsNullOrWhiteSpace(displayName) && string.IsNullOrWhiteSpace(itemId)) return "?";
             int maxChars = tileWidthCells >= 2 ? 14 : 7;
-            if (displayName.Length <= maxChars) return displayName;
-            return displayName.Substring(0, maxChars - 1) + "…";
+            string safeDisplay = !string.IsNullOrWhiteSpace(displayName) ? displayName : itemId;
+            if (tileWidthCells < 2 || safeDisplay.Length > maxChars)
+            {
+                string compact = WeaponUiFormatter.GetCompactWeaponLabel(itemId, safeDisplay);
+                if (!string.Equals(compact, safeDisplay, StringComparison.Ordinal))
+                {
+                    return compact;
+                }
+            }
+
+            if (safeDisplay.Length <= maxChars) return safeDisplay;
+            return safeDisplay.Substring(0, maxChars - 1) + "…";
         }
 
         private static string BuildEffectSummary(ItemDefinition def)

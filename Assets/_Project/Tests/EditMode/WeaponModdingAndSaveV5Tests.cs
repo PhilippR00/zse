@@ -11,14 +11,14 @@ namespace ZSE.Tests.EditMode
     public sealed class WeaponModdingAndSaveV5Tests
     {
         [Test]
-        public void WeaponCatalogConfig_DefaultContains7WeaponsAnd4Attachments_WithExpectedCalibersAndCompatibilities()
+        public void WeaponCatalogConfig_DefaultContains12WeaponsAnd4Attachments_WithExpectedCalibersFireModesAndCompatibilities()
         {
             WeaponCatalogConfig catalog = WeaponCatalogConfig.Default();
             ItemsAndLoadoutsConfig itemsCfg = ItemsAndLoadoutsConfig.Default();
 
-            Assert.That(catalog.Weapons.Count, Is.EqualTo(7));
+            Assert.That(catalog.Weapons.Count, Is.EqualTo(12));
             Assert.That(catalog.Attachments.Count, Is.EqualTo(4));
-            Assert.That(catalog.GetWeaponsBySlot(ActiveWeaponSlot.Melee).Count, Is.EqualTo(3));
+            Assert.That(catalog.GetWeaponsBySlot(ActiveWeaponSlot.Melee).Count, Is.EqualTo(8));
             Assert.That(catalog.GetWeaponsBySlot(ActiveWeaponSlot.Firearm).Count, Is.EqualTo(4));
 
             for (int i = 0; i < catalog.Weapons.Count; i++)
@@ -29,11 +29,19 @@ namespace ZSE.Tests.EditMode
                 {
                     Assert.That(itemsCfg.TryGetItem(w.AmmoItemId, out ItemDefinition ammoDef), Is.True, $"Missing ammo '{w.AmmoItemId}'.");
                     Assert.That(ammoDef.Category, Is.EqualTo(ItemCategory.Ammo));
+                    Assert.That(w.SupportedFireModes.Count, Is.GreaterThanOrEqualTo(1));
+                    Assert.That(w.SupportsFireMode(w.DefaultFireMode), Is.True);
+                }
+                else
+                {
+                    Assert.That(w.SupportedFireModeFlags, Is.EqualTo(WeaponFireModeFlags.None));
                 }
             }
 
             Assert.That(catalog.TryGetWeapon("gun_pistol_9mm", out WeaponDefinition pistol), Is.True);
             Assert.That(pistol.AmmoItemId, Is.EqualTo("ammo_9mm"));
+            Assert.That(pistol.SupportedFireModeFlags, Is.EqualTo(WeaponFireModeFlags.Semi));
+            Assert.That(pistol.DefaultFireMode, Is.EqualTo(WeaponFireMode.Semi));
             Assert.That(pistol.SupportsAttachment(WeaponAttachmentFlags.Suppressor), Is.True);
             Assert.That(pistol.SupportsAttachment(WeaponAttachmentFlags.Optic), Is.True);
             Assert.That(pistol.SupportsAttachment(WeaponAttachmentFlags.ExtendedMagazine), Is.True);
@@ -42,11 +50,15 @@ namespace ZSE.Tests.EditMode
             Assert.That(catalog.TryGetWeapon("gun_smg_9mm", out WeaponDefinition smg), Is.True);
             Assert.That(smg.AmmoItemId, Is.EqualTo("ammo_9mm"));
             Assert.That(smg.CooldownSeconds, Is.LessThan(pistol.CooldownSeconds));
+            Assert.That(smg.SupportedFireModeFlags, Is.EqualTo(WeaponFireModeFlags.Semi | WeaponFireModeFlags.Burst | WeaponFireModeFlags.FullAuto));
+            Assert.That(smg.DefaultFireMode, Is.EqualTo(WeaponFireMode.FullAuto));
             Assert.That(smg.SupportsAttachment(WeaponAttachmentFlags.Suppressor), Is.True);
 
             Assert.That(catalog.TryGetWeapon("gun_shotgun_12g", out WeaponDefinition shotgun), Is.True);
             Assert.That(shotgun.AmmoItemId, Is.EqualTo("ammo_12g"));
             Assert.That(shotgun.PelletCount, Is.EqualTo(8));
+            Assert.That(shotgun.SupportedFireModeFlags, Is.EqualTo(WeaponFireModeFlags.Semi));
+            Assert.That(shotgun.DefaultFireMode, Is.EqualTo(WeaponFireMode.Semi));
             Assert.That(shotgun.SupportsAttachment(WeaponAttachmentFlags.Suppressor), Is.False);
             Assert.That(shotgun.SupportsAttachment(WeaponAttachmentFlags.Optic), Is.True);
             Assert.That(shotgun.SupportsAttachment(WeaponAttachmentFlags.ExtendedMagazine), Is.True);
@@ -55,6 +67,8 @@ namespace ZSE.Tests.EditMode
             Assert.That(catalog.TryGetWeapon("gun_carbine_556", out WeaponDefinition carbine), Is.True);
             Assert.That(carbine.AmmoItemId, Is.EqualTo("ammo_556"));
             Assert.That(carbine.RangeMeters, Is.GreaterThan(pistol.RangeMeters));
+            Assert.That(carbine.SupportedFireModeFlags, Is.EqualTo(WeaponFireModeFlags.Semi | WeaponFireModeFlags.FullAuto));
+            Assert.That(carbine.DefaultFireMode, Is.EqualTo(WeaponFireMode.Semi));
             Assert.That(carbine.SupportsAttachment(WeaponAttachmentFlags.Suppressor), Is.True);
         }
 

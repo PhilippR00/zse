@@ -42,7 +42,12 @@ namespace ZSE.Game.Runtime
             {
                 case "melee_crowbar": return "T_UI_Icon_Crowbar";
                 case "melee_combat_knife": return "T_UI_Icon_CombatKnife";
+                case "melee_police_baton": return "T_UI_Icon_Crowbar";
+                case "melee_machete": return "T_UI_Icon_CombatKnife";
+                case "melee_pipe_wrench": return "T_UI_Icon_Crowbar";
+                case "melee_baseball_bat": return "T_UI_Icon_FireAxe";
                 case "melee_fire_axe": return "T_UI_Icon_FireAxe";
+                case "melee_sledgehammer": return "T_UI_Icon_FireAxe";
                 case "gun_pistol_9mm": return "T_UI_Icon_Pistol";
                 case "gun_smg_9mm": return "T_UI_Icon_Smg9mm";
                 case "gun_shotgun_12g": return "T_UI_Icon_Shotgun12g";

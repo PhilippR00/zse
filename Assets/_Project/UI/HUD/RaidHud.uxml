@@ -101,7 +101,7 @@
             <ui:VisualElement name="controls-card" class="hud-card controls-card" picking-mode="Ignore">
                 <ui:Label text="STEUERUNG" class="hud-caption" />
                 <ui:Label text="WASD Laufen · SHIFT Sprint · Maus Zielen" class="control-line" />
-                <ui:Label text="1 Nahkampf · 2 Pistole · R Laden · LMB Angriff" class="control-line" />
+                <ui:Label text="1 Nahkampf · 2 Waffe · R Laden · X Feuermodus · LMB Angriff" class="control-line" />
                 <ui:Label text="TAB / I Inventar · E Looten · B Verband · V Medkit" class="control-line" />
                 <ui:Label text="H Gegenmittel · F Lampe · N Tag/Nacht · ESC Maus" class="control-line" />
                 <ui:Label name="antidote-status-value" text="Gegenmittel: 1 (Secure)" class="control-line control-accent" />
@@ -212,6 +212,7 @@
                 <ui:VisualElement class="weapon-card-top-row" picking-mode="Ignore">
                     <ui:Label text="AKTIVE WAFFE" class="hud-caption" />
                     <ui:Label name="weapon-caliber-pill" text="NAHKAMPF" class="weapon-caliber-pill" />
+                    <ui:Label name="weapon-firemode-badge" text="EINZEL" class="weapon-firemode-badge hidden" />
                 </ui:VisualElement>
                 <ui:Label name="weapon-name-value" text="Brechstange" class="weapon-name" />
                 <ui:VisualElement name="weapon-mod-badges-row" class="weapon-mod-badges-row" picking-mode="Ignore">

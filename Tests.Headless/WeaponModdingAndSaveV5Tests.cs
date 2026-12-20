@@ -48,8 +48,34 @@ namespace ZSE.Tests.Headless
                 Assert.That(actualJson.PelletCount, Is.EqualTo(expected.PelletCount));
                 Assert.That(actualJson.MagazineCapacity, Is.EqualTo(expected.MagazineCapacity));
                 Assert.That(actualJson.SupportedAttachments, Is.EqualTo(expected.SupportedAttachments));
+                Assert.That(actualJson.MeleeArcMinDot, Is.EqualTo(expected.MeleeArcMinDot).Within(0.0001f));
+                Assert.That(actualJson.MeleeMaxTargets, Is.EqualTo(expected.MeleeMaxTargets));
+                Assert.That(actualJson.SupportedFireModeFlags, Is.EqualTo(expected.SupportedFireModeFlags));
+                Assert.That(actualJson.DefaultFireMode, Is.EqualTo(expected.DefaultFireMode));
+                Assert.That(actualJson.FullAutoCooldownSeconds, Is.EqualTo(expected.FullAutoCooldownSeconds).Within(0.0001f));
+                Assert.That(actualJson.BurstCount, Is.EqualTo(expected.BurstCount));
+                Assert.That(actualJson.BurstShotIntervalSeconds, Is.EqualTo(expected.BurstShotIntervalSeconds).Within(0.0001f));
+                Assert.That(actualJson.BurstCooldownSeconds, Is.EqualTo(expected.BurstCooldownSeconds).Within(0.0001f));
+                Assert.That(actualJson.FullAutoSpreadMultiplier, Is.EqualTo(expected.FullAutoSpreadMultiplier).Within(0.0001f));
+                Assert.That(actualJson.FullAutoRecoilMultiplier, Is.EqualTo(expected.FullAutoRecoilMultiplier).Within(0.0001f));
+                Assert.That(actualJson.SustainedBloomPerShotDegrees, Is.EqualTo(expected.SustainedBloomPerShotDegrees).Within(0.0001f));
+                Assert.That(actualJson.MaxSustainedBloomDegrees, Is.EqualTo(expected.MaxSustainedBloomDegrees).Within(0.0001f));
+                Assert.That(actualJson.BloomDecayPerSecondDegrees, Is.EqualTo(expected.BloomDecayPerSecondDegrees).Within(0.0001f));
                 Assert.That(actualSimple.Damage, Is.EqualTo(expected.Damage));
                 Assert.That(actualSimple.SupportedAttachments, Is.EqualTo(expected.SupportedAttachments));
+                Assert.That(actualSimple.MeleeArcMinDot, Is.EqualTo(expected.MeleeArcMinDot).Within(0.0001f));
+                Assert.That(actualSimple.MeleeMaxTargets, Is.EqualTo(expected.MeleeMaxTargets));
+                Assert.That(actualSimple.SupportedFireModeFlags, Is.EqualTo(expected.SupportedFireModeFlags));
+                Assert.That(actualSimple.DefaultFireMode, Is.EqualTo(expected.DefaultFireMode));
+                Assert.That(actualSimple.FullAutoCooldownSeconds, Is.EqualTo(expected.FullAutoCooldownSeconds).Within(0.0001f));
+                Assert.That(actualSimple.BurstCount, Is.EqualTo(expected.BurstCount));
+                Assert.That(actualSimple.BurstShotIntervalSeconds, Is.EqualTo(expected.BurstShotIntervalSeconds).Within(0.0001f));
+                Assert.That(actualSimple.BurstCooldownSeconds, Is.EqualTo(expected.BurstCooldownSeconds).Within(0.0001f));
+                Assert.That(actualSimple.FullAutoSpreadMultiplier, Is.EqualTo(expected.FullAutoSpreadMultiplier).Within(0.0001f));
+                Assert.That(actualSimple.FullAutoRecoilMultiplier, Is.EqualTo(expected.FullAutoRecoilMultiplier).Within(0.0001f));
+                Assert.That(actualSimple.SustainedBloomPerShotDegrees, Is.EqualTo(expected.SustainedBloomPerShotDegrees).Within(0.0001f));
+                Assert.That(actualSimple.MaxSustainedBloomDegrees, Is.EqualTo(expected.MaxSustainedBloomDegrees).Within(0.0001f));
+                Assert.That(actualSimple.BloomDecayPerSecondDegrees, Is.EqualTo(expected.BloomDecayPerSecondDegrees).Within(0.0001f));
             }
         }
 

@@ -582,14 +582,18 @@ namespace ZSE.Game.Runtime
                 {
                     _combatBridge.RequestReload();
                 }
+
+                if (kb.xKey.wasPressedThisFrame)
+                {
+                    _combatBridge.RequestCycleFireMode();
+                }
             }
 
             bool attackPressed = (_attackAction != null && _attackAction.WasPressedThisFrame()) ||
                                  (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
-            if (attackPressed)
-            {
-                _combatBridge.RequestAttack(ComputeCrosshairAimDirection());
-            }
+            bool attackHeld = (_attackAction != null && _attackAction.IsPressed()) ||
+                              (Mouse.current != null && Mouse.current.leftButton.isPressed);
+            _combatBridge.HandleAttackInput(ComputeCrosshairAimDirection(), attackPressed, attackHeld);
         }
 
         private void UpdateAliveCameraPostureAndBob(float dt, bool isMoving, bool isSprinting)

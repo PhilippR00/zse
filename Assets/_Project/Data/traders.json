@@ -104,6 +104,20 @@
           "requiredRepLevel": 1
         },
         {
+          "offerId": "tech_pipe_wrench",
+          "itemId": "melee_pipe_wrench",
+          "bundleQuantity": 1,
+          "priceCredits": 175,
+          "requiredRepLevel": 1
+        },
+        {
+          "offerId": "tech_baseball_bat",
+          "itemId": "melee_baseball_bat",
+          "bundleQuantity": 1,
+          "priceCredits": 165,
+          "requiredRepLevel": 1
+        },
+        {
           "offerId": "tech_mod_taclight",
           "itemId": "mod_tactical_light",
           "bundleQuantity": 1,
@@ -136,6 +150,13 @@
           "itemId": "mod_suppressor",
           "bundleQuantity": 1,
           "priceCredits": 360,
+          "requiredRepLevel": 3
+        },
+        {
+          "offerId": "tech_sledgehammer",
+          "itemId": "melee_sledgehammer",
+          "bundleQuantity": 1,
+          "priceCredits": 390,
           "requiredRepLevel": 3
         },
         {
@@ -195,6 +216,20 @@
           "requiredRepLevel": 1
         },
         {
+          "offerId": "qm_police_baton",
+          "itemId": "melee_police_baton",
+          "bundleQuantity": 1,
+          "priceCredits": 145,
+          "requiredRepLevel": 1
+        },
+        {
+          "offerId": "qm_baseball_bat",
+          "itemId": "melee_baseball_bat",
+          "bundleQuantity": 1,
+          "priceCredits": 160,
+          "requiredRepLevel": 1
+        },
+        {
           "offerId": "qm_food",
           "itemId": "loot_canned_food",
           "bundleQuantity": 1,
@@ -206,6 +241,13 @@
           "itemId": "gun_pistol_9mm",
           "bundleQuantity": 1,
           "priceCredits": 265,
+          "requiredRepLevel": 2
+        },
+        {
+          "offerId": "qm_machete",
+          "itemId": "melee_machete",
+          "bundleQuantity": 1,
+          "priceCredits": 195,
           "requiredRepLevel": 2
         },
         {

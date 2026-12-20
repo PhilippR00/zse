@@ -82,5 +82,111 @@ namespace ZSE.Tests.PlayMode
             Object.Destroy(hudGo);
             Object.Destroy(camGo);
         }
+
+        [UnityTest]
+        public IEnumerator RaidHud_FireModeBadge_HiddenForMelee_StaticForPistol_AndCyclesForSmg()
+        {
+            var camGo = new GameObject("RaidHudFireModeTestCamera");
+            Camera cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.08f, 0.10f, 0.13f);
+
+            var hudGo = new GameObject("RaidHudFireModeTest");
+            hudGo.SetActive(false);
+
+            PanelRenderer panelRenderer = hudGo.AddComponent<PanelRenderer>();
+#if UNITY_EDITOR
+            panelRenderer.panelSettings = UnityEditor.AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
+            panelRenderer.visualTreeAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(RaidHudUxmlPath);
+            Assert.That(panelRenderer.panelSettings, Is.Not.Null);
+            Assert.That(panelRenderer.visualTreeAsset, Is.Not.Null);
+#endif
+            RaidHudController controller = hudGo.AddComponent<RaidHudController>();
+            hudGo.SetActive(true);
+            yield return null;
+
+            SetPanelRenderer(panelRenderer);
+            simulate.FrameUpdate();
+
+            WeaponCatalogConfig weaponCatalog = WeaponCatalogConfig.Default();
+            ItemsAndLoadoutsConfig itemsConfig = ItemsAndLoadoutsConfig.Default();
+
+            // 1. Controls card lists X / Feuermodus
+            VisualElement controlsCard = rootVisualElement.Q("controls-card");
+            Assert.That(controlsCard, Is.Not.Null);
+            bool hasFireModeHint = false;
+            foreach (Label lbl in controlsCard.Query<Label>().ToList())
+            {
+                if (!string.IsNullOrEmpty(lbl.text) &&
+                    lbl.text.Contains("X") &&
+                    lbl.text.Contains("Feuermodus"))
+                {
+                    hasFireModeHint = true;
+                    break;
+                }
+            }
+            Assert.That(hasFireModeHint, Is.True, "Steuerungshilfe muss 'X' und 'Feuermodus' enthalten.");
+
+            // 2. Melee active (cleave weapon: Baseballschläger) -> badge hidden, ammo text preserved, noise profile shows reach & cleave
+            var pistolLoadout = new ActiveRaidLoadout("melee_baseball_bat", "gun_pistol_9mm", 2, itemsConfig, ammoItemId: "ammo_9mm");
+            Assert.That(pistolLoadout.TryAddInitialBackpackItem("ammo_9mm", 24), Is.True);
+            var combat = new PlayerCombatState(CombatAndNoiseConfig.Default());
+            combat.ResetFromRaidLoadout(pistolLoadout, "ammo_9mm", weaponCatalog);
+
+            controller.SetHudVisible(true);
+            controller.ApplyCombatState(combat, antidoteCount: 1, raidTimeSeconds: 12.0);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+
+            Assert.That(controller.IsFireModeBadgeVisible, Is.False);
+            Assert.That(controller.CurrentAmmoText, Is.EqualTo("NAHKAMPF · LEISE"));
+            Assert.That(controller.CurrentNoiseProfileText, Does.StartWith("LEISE · "));
+            Assert.That(controller.CurrentNoiseProfileText, Does.Contain("2.6 m"));
+            Assert.That(controller.CurrentNoiseProfileText, Does.Contain("2×"));
+
+            // 3. Semi-only Pistol active -> visible, "EINZEL" without "[X]"
+            Assert.That(combat.SwitchWeapon(ActiveWeaponSlot.Firearm), Is.True);
+            controller.ApplyCombatState(combat, antidoteCount: 1, raidTimeSeconds: 13.0);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+
+            Assert.That(controller.IsFireModeBadgeVisible, Is.True);
+            Assert.That(controller.CurrentFireModeBadgeText, Is.EqualTo("EINZEL"));
+            Assert.That(controller.CurrentFireModeBadgeText, Does.Not.Contain("[X]"));
+
+            // 4. SMG (FullAuto default, Semi/Burst/FullAuto) -> cycles AUTO [X] -> EINZEL [X] -> SALVE [X] -> AUTO [X]
+            var smgLoadout = new ActiveRaidLoadout("melee_combat_knife", "gun_smg_9mm", 2, itemsConfig, ammoItemId: "ammo_9mm");
+            Assert.That(smgLoadout.TryAddInitialBackpackItem("ammo_9mm", 56), Is.True);
+            combat.ResetFromRaidLoadout(smgLoadout, "ammo_9mm", weaponCatalog);
+            Assert.That(combat.SwitchWeapon(ActiveWeaponSlot.Firearm), Is.True);
+
+            controller.ApplyCombatState(combat, antidoteCount: 1, raidTimeSeconds: 14.0);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+
+            Assert.That(controller.IsFireModeBadgeVisible, Is.True);
+            Assert.That(controller.CurrentFireModeBadgeText, Is.EqualTo("AUTO [X]"));
+
+            Assert.That(combat.TryCycleFireMode(), Is.True);
+            controller.ApplyCombatState(combat, antidoteCount: 1, raidTimeSeconds: 15.0);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+            Assert.That(controller.CurrentFireModeBadgeText, Is.EqualTo("EINZEL [X]"));
+
+            Assert.That(combat.TryCycleFireMode(), Is.True);
+            controller.ApplyCombatState(combat, antidoteCount: 1, raidTimeSeconds: 16.0);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+            Assert.That(controller.CurrentFireModeBadgeText, Is.EqualTo("SALVE [X]"));
+
+            Assert.That(combat.TryCycleFireMode(), Is.True);
+            controller.ApplyCombatState(combat, antidoteCount: 1, raidTimeSeconds: 17.0);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+            Assert.That(controller.CurrentFireModeBadgeText, Is.EqualTo("AUTO [X]"));
+
+            // Switching back to melee hides badge again
+            Assert.That(combat.SwitchWeapon(ActiveWeaponSlot.Melee), Is.True);
+            controller.ApplyCombatState(combat, antidoteCount: 1, raidTimeSeconds: 18.0);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+            Assert.That(controller.IsFireModeBadgeVisible, Is.False);
+
+            Object.Destroy(hudGo);
+            Object.Destroy(camGo);
+        }
     }
 }

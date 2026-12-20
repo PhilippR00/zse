@@ -280,6 +280,9 @@ namespace ZSE.Core.Simulation
         private WeaponStatsSnapshot _firearmStats;
         private string _meleeDisplayName;
         private string _firearmDisplayName;
+        private WeaponFireMode _activeFireMode = WeaponFireMode.Semi;
+        private int _burstShotsRemaining;
+        private float _currentSpreadBloomDegrees;
 
         public CombatAndNoiseConfig Config { get; }
         public int MaxHp => Config.PlayerMaxHp;
@@ -305,6 +308,12 @@ namespace ZSE.Core.Simulation
         public string ActiveAmmoItemId => _firearmStats.AmmoItemId;
         public WeaponAttachmentFlags ActiveFirearmAttachments => _firearmStats.Attachments;
         public int ActiveFirearmMagazineCapacity => Math.Max(1, _firearmStats.MagazineCapacity);
+        public WeaponFireMode ActiveFireMode => _activeFireMode;
+        public WeaponFireModeFlags SupportedFireModes => ActiveSlot == ActiveWeaponSlot.Firearm ? _firearmStats.SupportedFireModes : WeaponFireModeFlags.None;
+        public bool CanToggleFireMode => !IsDead && HasFirearm && ActiveSlot == ActiveWeaponSlot.Firearm && _firearmStats.CanToggleFireMode;
+        public bool IsBurstActive => _burstShotsRemaining > 0;
+        public int BurstShotsRemaining => _burstShotsRemaining;
+        public float CurrentSpreadBloomDegrees => _currentSpreadBloomDegrees;
 
         public int AmmoInMagazine { get; private set; }
         public int AmmoInReserve { get; private set; }
@@ -347,6 +356,9 @@ namespace ZSE.Core.Simulation
             _firearmStats = WeaponStatsSnapshot.FromCombatConfig(Config, ActiveWeaponSlot.Firearm);
             _meleeDisplayName = Config.MeleeDisplayName;
             _firearmDisplayName = Config.FirearmDisplayName;
+            _activeFireMode = _firearmStats.DefaultFireMode;
+            _burstShotsRemaining = 0;
+            _currentSpreadBloomDegrees = 0f;
 
             int clampedAmmo = Math.Max(0, totalAmmo);
             if (hasFirearm)
@@ -433,6 +445,9 @@ namespace ZSE.Core.Simulation
             _firearmStats = firearmSnapshot;
             _meleeDisplayName = meleeName;
             _firearmDisplayName = firearmName;
+            _activeFireMode = _firearmStats.DefaultFireMode;
+            _burstShotsRemaining = 0;
+            _currentSpreadBloomDegrees = 0f;
 
             if (loadout.HasFirearm)
             {
@@ -503,6 +518,9 @@ namespace ZSE.Core.Simulation
                 }
 
                 int totalAmmoForCaliber = HasFirearm ? Math.Max(0, loadout.GetTotalCount(newAmmoId)) : 0;
+                _activeFireMode = _firearmStats.DefaultFireMode;
+                _burstShotsRemaining = 0;
+                _currentSpreadBloomDegrees = 0f;
                 if (HasFirearm)
                 {
                     AmmoInMagazine = Math.Min(Math.Max(1, _firearmStats.MagazineCapacity), totalAmmoForCaliber);
@@ -550,7 +568,20 @@ namespace ZSE.Core.Simulation
                     baseStats.RecoilScale,
                     baseStats.WeightKg,
                     baseStats.TacticalLightRangeMultiplier,
-                    baseStats.TacticalLightDrainMultiplier);
+                    baseStats.TacticalLightDrainMultiplier,
+                    baseStats.MeleeArcMinDot,
+                    baseStats.MeleeMaxTargets,
+                    baseStats.SupportedFireModes,
+                    baseStats.DefaultFireMode,
+                    baseStats.FullAutoCooldownSeconds,
+                    baseStats.BurstCount,
+                    baseStats.BurstShotIntervalSeconds,
+                    baseStats.BurstCooldownSeconds,
+                    baseStats.FullAutoSpreadMultiplier,
+                    baseStats.FullAutoRecoilMultiplier,
+                    baseStats.SustainedBloomPerShotDegrees,
+                    baseStats.MaxSustainedBloomDegrees,
+                    baseStats.BloomDecayPerSecondDegrees);
             }
 
             int meleeDmg = ProgressionModifiers.MeleeDamageMultiplier > 1.001f
@@ -576,7 +607,20 @@ namespace ZSE.Core.Simulation
                 baseStats.RecoilScale,
                 baseStats.WeightKg,
                 1.0f,
-                1.0f);
+                1.0f,
+                baseStats.MeleeArcMinDot,
+                baseStats.MeleeMaxTargets,
+                WeaponFireModeFlags.None,
+                WeaponFireMode.Semi,
+                baseStats.CooldownSeconds,
+                baseStats.BurstCount,
+                baseStats.BurstShotIntervalSeconds,
+                baseStats.BurstCooldownSeconds,
+                1.0f,
+                1.0f,
+                0f,
+                0f,
+                0f);
         }
 
         public void ApplyProgressionModifiers(PlayerProgressionModifiers modifiers)
@@ -594,6 +638,7 @@ namespace ZSE.Core.Simulation
             if (targetSlot == ActiveWeaponSlot.Melee)
             {
                 ActiveSlot = HasMeleeWeapon ? ActiveWeaponSlot.Melee : ActiveWeaponSlot.Unarmed;
+                _burstShotsRemaining = 0;
                 CancelReload();
                 return true;
             }
@@ -606,12 +651,108 @@ namespace ZSE.Core.Simulation
                 }
 
                 ActiveSlot = ActiveWeaponSlot.Firearm;
+                _burstShotsRemaining = 0;
                 return true;
             }
 
             ActiveSlot = ActiveWeaponSlot.Unarmed;
+            _burstShotsRemaining = 0;
             CancelReload();
             return true;
+        }
+
+        public bool TryCycleFireMode()
+        {
+            if (!CanToggleFireMode)
+            {
+                return false;
+            }
+
+            WeaponFireMode current = _firearmStats.NormalizeFireMode(_activeFireMode);
+            WeaponFireMode next = _firearmStats.GetNextFireMode(current);
+            if (next == current)
+            {
+                return false;
+            }
+
+            _activeFireMode = next;
+            _burstShotsRemaining = 0;
+            return true;
+        }
+
+        public bool TrySetFireMode(WeaponFireMode mode)
+        {
+            if (IsDead || !HasFirearm || ActiveSlot != ActiveWeaponSlot.Firearm || !_firearmStats.SupportsFireMode(mode))
+            {
+                return false;
+            }
+
+            _activeFireMode = mode;
+            _burstShotsRemaining = 0;
+            return true;
+        }
+
+        public bool ShouldAttemptFire(bool triggerPressedThisFrame, bool triggerHeld)
+        {
+            if (IsDead || IsReloading)
+            {
+                return false;
+            }
+
+            if (ActiveSlot != ActiveWeaponSlot.Firearm || !HasFirearm)
+            {
+                return triggerPressedThisFrame;
+            }
+
+            if (IsBurstActive)
+            {
+                if (AmmoInMagazine <= 0)
+                {
+                    _burstShotsRemaining = 0;
+                    return false;
+                }
+
+                return AttackCooldownRemaining <= 0f;
+            }
+
+            WeaponFireMode mode = _firearmStats.NormalizeFireMode(_activeFireMode);
+            if (mode == WeaponFireMode.FullAuto)
+            {
+                if (AmmoInMagazine <= 0)
+                {
+                    return triggerPressedThisFrame;
+                }
+
+                return (triggerPressedThisFrame || triggerHeld) && AttackCooldownRemaining <= 0f;
+            }
+
+            return triggerPressedThisFrame;
+        }
+
+        public float GetEffectiveSpreadDegrees(float adsBlend01)
+        {
+            if (ActiveSlot != ActiveWeaponSlot.Firearm || !HasFirearm)
+            {
+                return 0f;
+            }
+
+            float t = SimMath.ClampFinite(adsBlend01, 0f, 1f, 0f);
+            float baseSpread = _firearmStats.SpreadHipDegrees + ((_firearmStats.SpreadAdsDegrees - _firearmStats.SpreadHipDegrees) * t);
+            WeaponFireMode mode = _firearmStats.NormalizeFireMode(_activeFireMode);
+            return Math.Max(0f, (baseSpread * _firearmStats.GetEffectiveSpreadMultiplier(mode)) + _currentSpreadBloomDegrees);
+        }
+
+        public float GetEffectiveRecoilScale(float adsBlend01)
+        {
+            if (ActiveSlot != ActiveWeaponSlot.Firearm || !HasFirearm)
+            {
+                return ActiveSlot == ActiveWeaponSlot.Melee ? _meleeStats.RecoilScale : 1.0f;
+            }
+
+            float t = SimMath.ClampFinite(adsBlend01, 0f, 1f, 0f);
+            WeaponFireMode mode = _firearmStats.NormalizeFireMode(_activeFireMode);
+            float adsFactor = 1.0f + ((0.62f - 1.0f) * t);
+            return Math.Max(0.1f, _firearmStats.RecoilScale * adsFactor * _firearmStats.GetEffectiveRecoilMultiplier(mode));
         }
 
         public string GetActiveWeaponDisplayName()
@@ -643,6 +784,7 @@ namespace ZSE.Core.Simulation
             {
                 IsSprinting = false;
                 _wasSprinting = false;
+                _burstShotsRemaining = 0;
                 return false;
             }
 
@@ -655,11 +797,24 @@ namespace ZSE.Core.Simulation
 
             if (IsReloading)
             {
+                _burstShotsRemaining = 0;
                 ReloadRemainingSeconds -= dt;
                 if (ReloadRemainingSeconds <= 0f)
                 {
                     CompleteReload();
                 }
+            }
+
+            if (ActiveSlot != ActiveWeaponSlot.Firearm || !HasFirearm || AmmoInMagazine <= 0)
+            {
+                _burstShotsRemaining = 0;
+            }
+
+            if (_currentSpreadBloomDegrees > 0f && _firearmStats.BloomDecayPerSecondDegrees > 0f)
+            {
+                _currentSpreadBloomDegrees = Math.Max(
+                    0f,
+                    _currentSpreadBloomDegrees - (_firearmStats.BloomDecayPerSecondDegrees * dt));
             }
 
             // 1) Movement / Leg Stamina (Sprint — affected by carry weight multiplier; Combat/Arm stamina stays independent)
@@ -790,11 +945,51 @@ namespace ZSE.Core.Simulation
 
                 if (AmmoInMagazine <= 0)
                 {
+                    _burstShotsRemaining = 0;
                     return FailedAttack(AttackFailureReason.OutOfAmmo);
                 }
 
+                WeaponFireMode effectiveMode = _firearmStats.NormalizeFireMode(_activeFireMode);
+                _activeFireMode = effectiveMode;
                 AmmoInMagazine--;
-                AttackCooldownRemaining = _firearmStats.CooldownSeconds;
+
+                if (effectiveMode == WeaponFireMode.Burst)
+                {
+                    if (_burstShotsRemaining <= 0)
+                    {
+                        _burstShotsRemaining = Math.Max(0, _firearmStats.BurstCount - 1);
+                    }
+                    else
+                    {
+                        _burstShotsRemaining = Math.Max(0, _burstShotsRemaining - 1);
+                    }
+
+                    if (AmmoInMagazine <= 0 || _burstShotsRemaining <= 0)
+                    {
+                        _burstShotsRemaining = 0;
+                        AttackCooldownRemaining = _firearmStats.BurstCooldownSeconds;
+                    }
+                    else
+                    {
+                        AttackCooldownRemaining = _firearmStats.BurstShotIntervalSeconds;
+                    }
+                }
+                else if (effectiveMode == WeaponFireMode.FullAuto)
+                {
+                    _burstShotsRemaining = 0;
+                    AttackCooldownRemaining = _firearmStats.FullAutoCooldownSeconds;
+                }
+                else
+                {
+                    _burstShotsRemaining = 0;
+                    AttackCooldownRemaining = _firearmStats.CooldownSeconds;
+                }
+
+                if (_firearmStats.SustainedBloomPerShotDegrees > 0f && _firearmStats.MaxSustainedBloomDegrees > 0f)
+                {
+                    float bloomGain = _firearmStats.SustainedBloomPerShotDegrees * _firearmStats.GetEffectiveSpreadMultiplier(effectiveMode);
+                    _currentSpreadBloomDegrees = Math.Min(_firearmStats.MaxSustainedBloomDegrees, _currentSpreadBloomDegrees + bloomGain);
+                }
                 float firearmArmCost = _firearmStats.ArmStaminaCost * ProgressionModifiers.CombatArmStaminaCostMultiplier;
                 if (firearmArmCost > 0.001f)
                 {
@@ -872,6 +1067,7 @@ namespace ZSE.Core.Simulation
             }
 
             IsReloading = true;
+            _burstShotsRemaining = 0;
             ReloadRemainingSeconds = Math.Max(0.25f, _firearmStats.ReloadSeconds * ProgressionModifiers.ReloadDurationMultiplier);
             return true;
         }
@@ -896,7 +1092,8 @@ namespace ZSE.Core.Simulation
             float armStamina,
             int ammoInMag,
             int ammoReserve,
-            ActiveWeaponSlot targetSlot)
+            ActiveWeaponSlot targetSlot,
+            WeaponFireMode? replicatedFireMode = null)
         {
             EffectiveMaxHp = Math.Clamp(maxHp, 1, Config.PlayerMaxHp);
             CurrentHp = Math.Clamp(currentHp, 0, EffectiveMaxHp);
@@ -925,6 +1122,14 @@ namespace ZSE.Core.Simulation
             else
             {
                 resolvedSlot = ActiveWeaponSlot.Unarmed;
+            }
+
+            if (replicatedFireMode.HasValue)
+            {
+                _activeFireMode = HasFirearm
+                    ? _firearmStats.NormalizeFireMode(replicatedFireMode.Value)
+                    : WeaponFireMode.Semi;
+                _burstShotsRemaining = 0;
             }
 
             bool slotChanged = ActiveSlot != resolvedSlot;
@@ -1040,6 +1245,7 @@ namespace ZSE.Core.Simulation
         {
             IsReloading = false;
             ReloadRemainingSeconds = 0f;
+            _burstShotsRemaining = 0;
         }
 
         private NoiseEvent EmitNoise(

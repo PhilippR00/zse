@@ -33,11 +33,36 @@ namespace ZSE.Core.Simulation
     }
 
     /// <summary>
+    /// Selective fire modes supported by firearms in Core.Simulation and Game.Runtime.
+    /// </summary>
+    public enum WeaponFireMode
+    {
+        Semi = 0,
+        Burst = 1,
+        FullAuto = 2
+    }
+
+    /// <summary>
+    /// Bitmask of fire modes supported by a weapon definition or snapshot.
+    /// </summary>
+    [Flags]
+    public enum WeaponFireModeFlags
+    {
+        None = 0,
+        Semi = 1 << 0,
+        Burst = 1 << 1,
+        FullAuto = 1 << 2
+    }
+
+    /// <summary>
     /// Immutable effective weapon statistics snapshot computed from base config + attachments + progression modifiers.
     /// Pure C#, zero engine references — used by Core.Simulation combat, Hub modding UI, and Game.Runtime.
     /// </summary>
     public readonly struct WeaponStatsSnapshot
     {
+        private const WeaponFireModeFlags AllFireModeFlags =
+            WeaponFireModeFlags.Semi | WeaponFireModeFlags.Burst | WeaponFireModeFlags.FullAuto;
+
         public string WeaponId { get; }
         public ActiveWeaponSlot Slot { get; }
         public string AmmoItemId { get; }
@@ -60,10 +85,25 @@ namespace ZSE.Core.Simulation
         public float TacticalLightDrainMultiplier { get; }
         public WeaponAttachmentFlags Attachments { get; }
 
+        public float MeleeArcMinDot { get; }
+        public int MeleeMaxTargets { get; }
+        public WeaponFireModeFlags SupportedFireModes { get; }
+        public WeaponFireMode DefaultFireMode { get; }
+        public float FullAutoCooldownSeconds { get; }
+        public int BurstCount { get; }
+        public float BurstShotIntervalSeconds { get; }
+        public float BurstCooldownSeconds { get; }
+        public float FullAutoSpreadMultiplier { get; }
+        public float FullAutoRecoilMultiplier { get; }
+        public float SustainedBloomPerShotDegrees { get; }
+        public float MaxSustainedBloomDegrees { get; }
+        public float BloomDecayPerSecondDegrees { get; }
+
         public bool IsSuppressed => (Attachments & WeaponAttachmentFlags.Suppressor) != 0;
         public bool HasOptic => (Attachments & WeaponAttachmentFlags.Optic) != 0;
         public bool HasExtendedMagazine => (Attachments & WeaponAttachmentFlags.ExtendedMagazine) != 0;
         public bool HasTacticalLight => (Attachments & WeaponAttachmentFlags.TacticalLight) != 0;
+        public bool CanToggleFireMode => Slot == ActiveWeaponSlot.Firearm && CountSetFireModes(SupportedFireModes) >= 2;
 
         public WeaponStatsSnapshot(
             string weaponId,
@@ -84,7 +124,20 @@ namespace ZSE.Core.Simulation
             float recoilScale = 1.0f,
             float weightKg = 1.0f,
             float tacticalLightRangeMultiplier = 1.0f,
-            float tacticalLightDrainMultiplier = 1.0f)
+            float tacticalLightDrainMultiplier = 1.0f,
+            float meleeArcMinDot = 0.25f,
+            int meleeMaxTargets = 1,
+            WeaponFireModeFlags supportedFireModes = WeaponFireModeFlags.None,
+            WeaponFireMode defaultFireMode = WeaponFireMode.Semi,
+            float fullAutoCooldownSeconds = 0f,
+            int burstCount = 3,
+            float burstShotIntervalSeconds = 0f,
+            float burstCooldownSeconds = 0f,
+            float fullAutoSpreadMultiplier = 1.0f,
+            float fullAutoRecoilMultiplier = 1.0f,
+            float sustainedBloomPerShotDegrees = -1f,
+            float maxSustainedBloomDegrees = -1f,
+            float bloomDecayPerSecondDegrees = -1f)
         {
             WeaponId = weaponId ?? string.Empty;
             Slot = slot;
@@ -105,6 +158,163 @@ namespace ZSE.Core.Simulation
             TacticalLightRangeMultiplier = Math.Max(1.0f, SimMath.SanitizeFinite(tacticalLightRangeMultiplier, 1.0f));
             TacticalLightDrainMultiplier = SimMath.ClampFinite(tacticalLightDrainMultiplier, 0.25f, 1.0f, 1.0f);
             Attachments = attachments;
+
+            MeleeArcMinDot = SimMath.ClampFinite(meleeArcMinDot, -0.2f, 0.95f, 0.25f);
+            MeleeMaxTargets = Math.Clamp(meleeMaxTargets, 1, 4);
+
+            if (slot == ActiveWeaponSlot.Firearm)
+            {
+                WeaponFireModeFlags masked = supportedFireModes & AllFireModeFlags;
+                SupportedFireModes = masked != WeaponFireModeFlags.None ? masked : WeaponFireModeFlags.Semi;
+                DefaultFireMode = NormalizeModeAgainstFlags(defaultFireMode, SupportedFireModes, WeaponFireMode.Semi);
+                float faRaw = SimMath.SanitizeFinite(fullAutoCooldownSeconds, 0f);
+                FullAutoCooldownSeconds = faRaw > 0f ? Math.Max(0.05f, faRaw) : CooldownSeconds;
+                BurstCount = Math.Clamp(burstCount, 2, 5);
+                float burstIntervalDefault = Math.Max(0.05f, CooldownSeconds * 0.65f);
+                float biRaw = SimMath.SanitizeFinite(burstShotIntervalSeconds, 0f);
+                BurstShotIntervalSeconds = biRaw > 0f ? Math.Max(0.05f, biRaw) : burstIntervalDefault;
+                float burstCdDefault = Math.Max(CooldownSeconds * 1.5f, 0.24f);
+                float bcRaw = SimMath.SanitizeFinite(burstCooldownSeconds, 0f);
+                BurstCooldownSeconds = bcRaw > 0f ? Math.Max(0.05f, bcRaw) : burstCdDefault;
+                FullAutoSpreadMultiplier = SimMath.ClampFinite(fullAutoSpreadMultiplier, 1.0f, 3.0f, 1.0f);
+                FullAutoRecoilMultiplier = SimMath.ClampFinite(fullAutoRecoilMultiplier, 1.0f, 3.0f, 1.0f);
+                SustainedBloomPerShotDegrees = float.IsNaN(sustainedBloomPerShotDegrees) || float.IsInfinity(sustainedBloomPerShotDegrees) || sustainedBloomPerShotDegrees < 0f
+                    ? 0.35f
+                    : sustainedBloomPerShotDegrees;
+                MaxSustainedBloomDegrees = float.IsNaN(maxSustainedBloomDegrees) || float.IsInfinity(maxSustainedBloomDegrees) || maxSustainedBloomDegrees < 0f
+                    ? 2.0f
+                    : maxSustainedBloomDegrees;
+                BloomDecayPerSecondDegrees = float.IsNaN(bloomDecayPerSecondDegrees) || float.IsInfinity(bloomDecayPerSecondDegrees) || bloomDecayPerSecondDegrees < 0f
+                    ? 4.5f
+                    : bloomDecayPerSecondDegrees;
+            }
+            else
+            {
+                SupportedFireModes = WeaponFireModeFlags.None;
+                DefaultFireMode = WeaponFireMode.Semi;
+                FullAutoCooldownSeconds = CooldownSeconds;
+                BurstCount = Math.Clamp(burstCount, 2, 5);
+                BurstShotIntervalSeconds = Math.Max(0.05f, CooldownSeconds * 0.65f);
+                BurstCooldownSeconds = Math.Max(CooldownSeconds * 1.5f, 0.24f);
+                FullAutoSpreadMultiplier = 1.0f;
+                FullAutoRecoilMultiplier = 1.0f;
+                SustainedBloomPerShotDegrees = 0f;
+                MaxSustainedBloomDegrees = 0f;
+                BloomDecayPerSecondDegrees = 0f;
+            }
+        }
+
+        public static WeaponFireModeFlags ToFireModeFlag(WeaponFireMode mode)
+        {
+            return mode switch
+            {
+                WeaponFireMode.Semi => WeaponFireModeFlags.Semi,
+                WeaponFireMode.Burst => WeaponFireModeFlags.Burst,
+                WeaponFireMode.FullAuto => WeaponFireModeFlags.FullAuto,
+                _ => WeaponFireModeFlags.None
+            };
+        }
+
+        public bool SupportsFireMode(WeaponFireMode mode)
+        {
+            WeaponFireModeFlags flag = ToFireModeFlag(mode);
+            return flag != WeaponFireModeFlags.None && (SupportedFireModes & flag) == flag;
+        }
+
+        public WeaponFireMode NormalizeFireMode(WeaponFireMode requested)
+        {
+            return NormalizeModeAgainstFlags(requested, SupportedFireModes, DefaultFireMode);
+        }
+
+        public WeaponFireMode GetNextFireMode(WeaponFireMode current)
+        {
+            if (SupportedFireModes == WeaponFireModeFlags.None)
+            {
+                return WeaponFireMode.Semi;
+            }
+
+            WeaponFireMode normalized = NormalizeFireMode(current);
+            int startIndex = normalized switch
+            {
+                WeaponFireMode.Semi => 0,
+                WeaponFireMode.Burst => 1,
+                WeaponFireMode.FullAuto => 2,
+                _ => 0
+            };
+
+            for (int step = 1; step <= 3; step++)
+            {
+                WeaponFireMode candidate = ((startIndex + step) % 3) switch
+                {
+                    0 => WeaponFireMode.Semi,
+                    1 => WeaponFireMode.Burst,
+                    _ => WeaponFireMode.FullAuto
+                };
+
+                if (SupportsFireMode(candidate))
+                {
+                    return candidate;
+                }
+            }
+
+            return normalized;
+        }
+
+        public float GetEffectiveCooldownSeconds(WeaponFireMode mode)
+        {
+            return mode == WeaponFireMode.FullAuto ? FullAutoCooldownSeconds : CooldownSeconds;
+        }
+
+        public float GetEffectiveSpreadMultiplier(WeaponFireMode mode)
+        {
+            return mode switch
+            {
+                WeaponFireMode.Burst => 1.0f + ((FullAutoSpreadMultiplier - 1.0f) * 0.45f),
+                WeaponFireMode.FullAuto => FullAutoSpreadMultiplier,
+                _ => 1.0f
+            };
+        }
+
+        public float GetEffectiveRecoilMultiplier(WeaponFireMode mode)
+        {
+            return mode switch
+            {
+                WeaponFireMode.Burst => 1.0f + ((FullAutoRecoilMultiplier - 1.0f) * 0.45f),
+                WeaponFireMode.FullAuto => FullAutoRecoilMultiplier,
+                _ => 1.0f
+            };
+        }
+
+        private static int CountSetFireModes(WeaponFireModeFlags flags)
+        {
+            int count = 0;
+            if ((flags & WeaponFireModeFlags.Semi) != 0) count++;
+            if ((flags & WeaponFireModeFlags.Burst) != 0) count++;
+            if ((flags & WeaponFireModeFlags.FullAuto) != 0) count++;
+            return count;
+        }
+
+        private static WeaponFireMode NormalizeModeAgainstFlags(
+            WeaponFireMode requested,
+            WeaponFireModeFlags supportedFlags,
+            WeaponFireMode fallbackDefault)
+        {
+            WeaponFireModeFlags reqFlag = ToFireModeFlag(requested);
+            if (reqFlag != WeaponFireModeFlags.None && (supportedFlags & reqFlag) != 0)
+            {
+                return requested;
+            }
+
+            WeaponFireModeFlags defFlag = ToFireModeFlag(fallbackDefault);
+            if (defFlag != WeaponFireModeFlags.None && (supportedFlags & defFlag) != 0)
+            {
+                return fallbackDefault;
+            }
+
+            if ((supportedFlags & WeaponFireModeFlags.Semi) != 0) return WeaponFireMode.Semi;
+            if ((supportedFlags & WeaponFireModeFlags.Burst) != 0) return WeaponFireMode.Burst;
+            if ((supportedFlags & WeaponFireModeFlags.FullAuto) != 0) return WeaponFireMode.FullAuto;
+            return WeaponFireMode.Semi;
         }
 
         public static WeaponStatsSnapshot FromCombatConfig(
