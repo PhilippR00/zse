@@ -11,7 +11,7 @@
 
 Du arbeitest im Repository `C:\Atlas\code\zse` (`PhilippR00/zse`). Halte dich strikt an `C:\Atlas\code\zse\GEMINI.md` (AI-First Test-Pflicht, Schichten-Architektur `Core.Simulation` → `Game.Runtime`, UI Toolkit ohne deprecated USS, Single-Owner-Blender-Regel §5, 8-GB-VRAM-Guardrail RTX 3070) sowie die installierten Unity-CLI-Skills (`using-unity`, `unity-cli`, `unity-pipeline`, `create-ui`, `build-multiplayer-game`).
 
-Dein Ziel: **Alle offenen GitHub-Issues (bzw. Philipps gewählten Filter) nachhaltig an der Root Cause beheben, per Regressionstest absichern, auf `main` pushen und am Ende die GitHub-Issue-Queue sowie die zugehörigen Artefakte auf dem Branch `alpha-bug-reports` sauber leeren.**
+Dein Ziel: **Alle offenen GitHub-Issues (bzw. Philipps gewählten Filter) nachhaltig an der Root Cause beheben, per Regressionstest absichern, parallel-sicher im Worktree (`M:\ZSE-Worktrees\`) entwickeln, über `zse_sync.py` (Unity-Gate + GitHub-PR) auf `origin/main` landen und am Ende die GitHub-Issue-Queue sowie die zugehörigen Artefakte auf dem Branch `alpha-bug-reports` sauber leeren.**
 
 ---
 
@@ -26,15 +26,19 @@ Dein Ziel: **Alle offenen GitHub-Issues (bzw. Philipps gewählten Filter) nachha
 
 ---
 
-## 1. Phase 0 · Preflight & Triage (1 Schritt)
+## 1. Phase 0 · Preflight, Worktree & Triage (1 Schritt)
 
-1. Prüfe `git -C C:\Atlas\code\zse status --short` und Branch `main`. Falls unerwartete fremde Änderungen im Working Tree liegen, **nicht** blind überschreiben oder committen — kurz stoppen und mit Philipp klären.
-2. Starte die kompakte Triage:
+1. Starte einen isolierten Worktree auf `M:\ZSE-Worktrees\bugs-<slug>` (Branch `fix/<slug>`, Claim & Overlap-Check):
    ```powershell
-   python C:\Atlas\code\zse\Tools\Bugs\github_bug_queue.py triage
+   python C:\Atlas\code\zse\Tools\Workflow\zse_sync.py start --type bugs --name <slug> --scope bugs
    ```
-   Das Skript holt `origin/alpha-bug-reports`, lädt alle offenen Issues kompakt nach `Temp/BugTriage/` (git-ignoriert) und extrahiert Screenshots lokal nach `Temp/BugTriage/screenshots/<nr>.jpg`.
-3. **Sonderfall `Offen: 0`:** Prüfe, ob noch verwaiste Ticket-Ordner auf `alpha-bug-reports` liegen → falls ja, per `purge-artifacts` + `status --clean-temp` bereinigen, „Queue ist leer“ melden und fertig.
+   *(Sobald die Triage die betroffenen Dateien/Domänen kennt, ggf. engeren Worktree-Scope nutzen oder vor dem Unity-Gate per `zse_sync.py overlap --branch fix/<slug>` prüfen. Alle Code-Edits und `Temp/BugTriage/` bleiben im Worktree isoliert.)*
+2. Starte die kompakte Triage im Worktree:
+   ```powershell
+   python <worktree>\Tools\Bugs\github_bug_queue.py triage
+   ```
+   Das Skript holt `origin/alpha-bug-reports`, lädt alle offenen Issues kompakt nach `<worktree>\Temp\BugTriage\` (git-ignoriert) und extrahiert Screenshots lokal nach `<worktree>\Temp\BugTriage\screenshots\<nr>.jpg`.
+3. **Sonderfall `Offen: 0`:** Prüfe, ob noch verwaiste Ticket-Ordner auf `alpha-bug-reports` liegen → falls ja, per `purge-artifacts` + `status --clean-temp` bereinigen, Worktree via `zse_sync.py cleanup --branch fix/<slug>` entfernen, „Queue ist leer“ melden und fertig.
 
 ---
 
@@ -74,34 +78,44 @@ Für jeden Block nacheinander:
    - Logik/Save/Loadout → `Tests.Headless` + `Assets/_Project/Tests/EditMode/`
    - UI/Runtime/Co-op/Animation → `Assets/_Project/Tests/PlayMode/` (`RuntimeUITestFixture` nie mit `LoadSceneAsync(Single)` in derselben Klasse mischen!)
    - Map/Builder → `MapRealismAuditTests.cs` bzw. `Tools/WorldGen/tests/test_worldgen.py`
-4. **Schnellen Block-Check ausführen** (z. B. `dotnet test` / `test_worldgen.py` / gefilterte Tests) und **1 sauberen Git-Commit pro Block** auf `main` erstellen:
+4. **Schnellen Block-Check ausführen** (z. B. `dotnet test` mit `-p:BaseOutputPath=<worktree>\Temp\bin_<worker>\` / `test_worldgen.py` / gefilterte Tests) und **1 sauberen Git-Commit pro Block** auf dem Worktree-Branch `fix/<slug>` erstellen:
    - Commit-Message mit Issue-Referenzen, z. B.: `fix(ui): compact skilltree layout and fix Hub action dock (Fixes #9, #12, #13)`
+   - Pass-Zusammenfassung in **`Docs/Bugs/passes/YYYY-MM-DD-<slug>.md`** anlegen (`Docs/Bugs/BUGLOG.md` auf parallelen Arbeits-Branches **nicht** editieren!).
+   - Danach pushen: `git -C <worktree> push -u origin fix/<slug>`
 
 ---
 
-## 4. Phase 3 · Gebündeltes Verifikations-Gate (einmal nach allen Blöcken)
+## 4. Phase 3 · Overlap-Check, Unity-Gate & Gebündelte Verifikation (einmal nach allen Blöcken)
 
-1. Falls Block E Maps/Hub/Assets geändert hat: betroffene Szenen (`Hub_Bunker`, `Map01_Lindenstrasse`, `Map02_Altstadt`) **einmal gebündelt** neu bauen/kompilieren (inkl. NavMesh & 8-GB-VRAM-Check).
-2. **Vollständige Test-Suite 100 % grün prüfen:**
+1. Overlap-Check, Unity-Lock und Integrations-Stand (`origin/main` + `fix/<slug>` auf `integrate/bugs-<slug>` in `C:\Atlas\code\zse`) herstellen:
+   ```powershell
+   python C:\Atlas\code\zse\Tools\Workflow\zse_sync.py overlap --branch fix/<slug>
+   python C:\Atlas\code\zse\Tools\Workflow\zse_sync.py lock --owner bugs-<slug> --branch fix/<slug>
+   python C:\Atlas\code\zse\Tools\Workflow\zse_sync.py gate --branch fix/<slug> --owner bugs-<slug>
+   ```
+   *(Niemals zwei Unity-Editoren gleichzeitig starten! Bei Merge-Konflikt im Worktree auflösen, pushen und `gate` erneut ausführen.)*
+2. Falls Block E Maps/Hub/Assets geändert hat: betroffene Szenen (`Hub_Bunker`, `Map01_Lindenstrasse`, `Map02_Altstadt`) in `C:\Atlas\code\zse` **einmal gebündelt** neu bauen/kompilieren (inkl. NavMesh & 8-GB-VRAM-Check).
+3. **Vollständige Test-Suite 100 % grün prüfen:**
    - `dotnet test C:\Atlas\code\zse\Tests.Headless\ZSE.Core.Simulation.Tests.csproj`
    - `dotnet test C:\Atlas\code\zse\Tools\Launcher.Tests\ZSE.Launcher.Tests.csproj` *(falls Launcher berührt)*
    - `python C:\Atlas\code\zse\Tools\WorldGen\tests\test_worldgen.py -v` *(falls Blender/WorldGen berührt)*
    - Unity EditMode & PlayMode/UITK/NGO-Tests via Unity CLI (`--project-path C:\Atlas\code\zse`; Editor unter Windows ggf. über Daemon-Task + `Wait-Process` offen halten)
    - `unity command console status` → **`0 Errors / 0 Warnings`**, `netcode list_worlds == []`
-3. **Visuelle Stichprobe (nur bei visuellen/UI-/3D-Fixes):** Gezielte Unity-CLI-Screenshots der gefixten Stellen erstellen (bevorzugt in `Temp/BugTriage/verify/`, damit `main` binärschlank bleibt, oder nach `Docs/Bugs/Screenshots/` nur wenn dauerhafte Beweisbilder gewünscht sind) und per `read_file` prüfen.
+4. **Visuelle Stichprobe (nur bei visuellen/UI-/3D-Fixes):** Gezielte Unity-CLI-Screenshots der gefixten Stellen erstellen (bevorzugt in `Temp/BugTriage/verify/`, damit `main` binärschlank bleibt, oder nach `Docs/Bugs/Screenshots/` nur wenn dauerhafte Beweisbilder gewünscht sind) und per `read_file` prüfen.
 
 ---
 
-## 5. Phase 4 · GitHub-Queue & `alpha-bug-reports` komplett leeren (Pflicht-Gate!)
+## 5. Phase 4 · PR-Landung, GitHub-Queue & `alpha-bug-reports` komplett leeren (Pflicht-Gate!)
 
-> **Wichtig:** Erst schließen & bereinigen, wenn alle Fixes auf `main` grün getestet und gepusht sind!
+> **Wichtig:** Erst schließen & bereinigen, wenn alle Fixes per PR auf `origin/main` gelandet sind (`LANDED_ON_ORIGIN_MAIN=true`)!
 
-1. **Commits auf `main` pushen** (damit alle zitierten Commit-SHAs auf GitHub existieren):
+1. **Über `zse_sync.py` als GitHub-PR auf `origin/main` landen** (prüft Zero-Drift, synchronisiert `main`, entfernt Worktree/Branch/Claim und gibt `.git/zse-unity.lock` frei):
    ```powershell
-   git -C C:\Atlas\code\zse push origin main
+   python C:\Atlas\code\zse\Tools\Workflow\zse_sync.py land --branch fix/<slug> --owner bugs-<slug> --mode pr --title "fix(bugs): <kurztitel>"
    ```
+   *(Bei `DRIFT` zuerst erneut `gate` + Verifikation!)*
 2. **Alle behobenen Issues (und Duplikate) in einem Batch schließen:**
-   Schreibe `Temp/BugTriage/close_batch.json` im Format:
+   Schreibe `C:\Atlas\code\zse\Temp\BugTriage\close_batch.json` (erst nach `unity close`!) im Format:
    ```json
    [
      {
@@ -139,11 +153,12 @@ Für jeden Block nacheinander:
 ## 6. Phase 5 · Minimale Doku-Aktualisierung & Abschlussbericht
 
 1. **Kompakter Nachtrag (ohne Voll-Read!):**
-   - `Docs/Bugs/BUGLOG.md`: nur kompakten Pass-Eintrag in der Übersichtstabelle ergänzen (mit `GH-#...`-Referenzen & Commits).
+   - Pass-Details liegen konfliktfrei in `Docs/Bugs/passes/YYYY-MM-DD-<slug>.md` (wurde im PR bereits mitgemergt; `Docs/Bugs/BUGLOG.md` dient als historisches Archiv).
    - `C:\Atlas\brain\projects\zombie-extraction-rpg\README.md`: nur Kopfleiste (`Stand`, `HEAD`, Testanzahl, `0 offene GitHub-Issues`) aktualisieren, falls sich relevante Meilenstein-/Gotcha-Fakten geändert haben.
-2. **Kein automatisches Release:** `Tools/Release/publish_release.ps1` **nur** ausführen, wenn Philipp ausdrücklich ein neues Release angefordert hat.
+2. **Kein automatisches Release:** `Tools/Release/publish_release.ps1` **nur** auf dem sauberen `main`-Checkout `C:\Atlas\code\zse` ausführen, wenn Philipp ausdrücklich ein neues Release angefordert hat.
 3. **Kompakter Abschlussbericht an Philipp:**
    - Kurze Markdown-Tabelle: `Issue | Bereich | Ursache & Fix | Commit | Verifikation`
+   - PR-Nummer / URL & finaler `main`-SHA
    - Test- & Console-Status (`X/X grün · 0 Errors / 0 Warnings`)
    - Queue-Status (`GitHub Open Issues: 0 · alpha-bug-reports Tickets: 0`)
    - Eventuelle bewusst offengelassene Rückfragen (falls vorhanden).
