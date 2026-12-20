@@ -894,6 +894,172 @@ namespace ZSE.Game.Runtime
             return CreateWorldDropGameObject(dropId, itemId.Trim(), quantity, worldPos, yawDegrees);
         }
 
+        public void RegisterWorldSeedLootContainer(LootContainerInteractable container)
+        {
+            if (container != null && !_worldSeedLootContainers.Contains(container))
+            {
+                _worldSeedLootContainers.Add(container);
+            }
+        }
+
+        public void ClearWorldSeedLootContainers()
+        {
+            if (_lastPromptContainer != null && _lastPromptContainer.WorldLootSlotId > 0)
+            {
+                _lastPromptContainer = null;
+                _cachedContainerPrompt = string.Empty;
+            }
+
+            _worldSeedLootContainers.Clear();
+            _lootedWorldSeedSlotIds.Clear();
+        }
+
+        public void NotifyWorldSeedLootCollected(LootContainerInteractable container)
+        {
+            if (container == null)
+            {
+                return;
+            }
+
+            if (container.WorldLootSlotId > 0)
+            {
+                _lootedWorldSeedSlotIds.Add(container.WorldLootSlotId);
+            }
+
+            if (container.DestroyOnLoot)
+            {
+                _worldSeedLootContainers.Remove(container);
+            }
+
+            if (_lastPromptContainer == container)
+            {
+                _lastPromptContainer = null;
+                _cachedContainerPrompt = string.Empty;
+            }
+
+            if (IsAuthority)
+            {
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
+                {
+                    _cachedNetAuth.PushEnemyAndLootSnapshot();
+                }
+            }
+        }
+
+        public void FillLootedWorldSeedSlotIds(List<int> destination)
+        {
+            if (destination == null)
+            {
+                return;
+            }
+
+            foreach (int slotId in _lootedWorldSeedSlotIds)
+            {
+                destination.Add(slotId);
+            }
+        }
+
+        public int[] GetLootedWorldSeedSlotIds()
+        {
+            if (_lootedWorldSeedSlotIds.Count == 0)
+            {
+                return Array.Empty<int>();
+            }
+
+            var result = new int[_lootedWorldSeedSlotIds.Count];
+            _lootedWorldSeedSlotIds.CopyTo(result);
+            return result;
+        }
+
+        public void ApplyClientReplicatedWorldSeedLootedIds(int[] lootedSlotIds)
+        {
+            if (lootedSlotIds == null || lootedSlotIds.Length == 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < lootedSlotIds.Length; i++)
+            {
+                if (lootedSlotIds[i] > 0)
+                {
+                    _lootedWorldSeedSlotIds.Add(lootedSlotIds[i]);
+                }
+            }
+
+            for (int i = _worldSeedLootContainers.Count - 1; i >= 0; i--)
+            {
+                LootContainerInteractable c = _worldSeedLootContainers[i];
+                if (c == null)
+                {
+                    _worldSeedLootContainers.RemoveAt(i);
+                    continue;
+                }
+
+                if (c.WorldLootSlotId > 0 && _lootedWorldSeedSlotIds.Contains(c.WorldLootSlotId))
+                {
+                    if (c.DestroyOnLoot)
+                    {
+                        if (_lastPromptContainer == c)
+                        {
+                            _lastPromptContainer = null;
+                            _cachedContainerPrompt = string.Empty;
+                        }
+
+                        _worldSeedLootContainers.RemoveAt(i);
+                        Destroy(c.gameObject);
+                    }
+                    else
+                    {
+                        c.ApplyClientReplicatedLootedState(true);
+                    }
+                }
+            }
+        }
+
+        public LootContainerInteractable CreateSeededLooseWorldItemGameObject(
+            int worldLootSlotId,
+            string itemId,
+            int quantity,
+            bool preferSecure,
+            Vector3 groundedPos,
+            float yawDegrees,
+            Transform parent = null)
+        {
+            if (worldLootSlotId <= 0 || string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
+            {
+                return null;
+            }
+
+            string trimmedId = itemId.Trim();
+            ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            string displayName = cfg.GetDisplayName(trimmedId);
+            string label = quantity > 1
+                ? string.Format(CultureInfo.InvariantCulture, "{0} (x{1})", displayName, quantity)
+                : displayName;
+
+            var root = new GameObject($"SeededItem_{worldLootSlotId}_{trimmedId}");
+            if (parent != null)
+            {
+                root.transform.SetParent(parent, false);
+            }
+            root.transform.SetPositionAndRotation(groundedPos, Quaternion.Euler(0f, yawDegrees, 0f));
+
+            TrySpawnWorldItemVisual(root.transform, trimmedId, groundedPos, out Renderer pouchHighlightRenderer);
+
+            LootContainerInteractable interactable = root.AddComponent<LootContainerInteractable>();
+            interactable.ConfigureSeededWorldLoot(
+                label,
+                trimmedId,
+                quantity,
+                preferSecure: preferSecure,
+                highlightRenderer: pouchHighlightRenderer,
+                destroyOnLoot: true,
+                worldLootSlotId: worldLootSlotId);
+            RegisterWorldSeedLootContainer(interactable);
+            return interactable;
+        }
+
         private LootContainerInteractable CreateWorldDropGameObject(
             int dropId,
             string itemId,
@@ -910,69 +1076,7 @@ namespace ZSE.Game.Runtime
             var dropRoot = new GameObject($"WorldDrop_{dropId}_{itemId}");
             dropRoot.transform.SetPositionAndRotation(groundedPos, Quaternion.Euler(0f, yawDegrees, 0f));
 
-            bool isWeapon = cfg.TryGetItem(itemId, out ItemDefinition def) &&
-                            (def.Category == ItemCategory.MeleeWeapon || def.Category == ItemCategory.Firearm);
-            Renderer pouchHighlightRenderer = null;
-            bool spawnedWeaponMesh = false;
-
-            if (isWeapon)
-            {
-                WeaponVisualCatalog visualCatalog = WeaponVisualCatalog.Shared;
-                string resPath = visualCatalog.GetWorldResourcePath(itemId);
-                GameObject weaponPrefab = !string.IsNullOrEmpty(resPath) ? Resources.Load<GameObject>(resPath) : null;
-                if (weaponPrefab != null)
-                {
-                    GameObject visual = Instantiate(weaponPrefab, dropRoot.transform, false);
-                    visual.name = $"WorldDropWeapon_{itemId}";
-                    StripDropVisualCollidersAndLights(visual);
-
-                    Vector3 dropEuler = visualCatalog.TryGetWeapon(itemId, out WeaponVisualEntry vEntry)
-                        ? vEntry.WorldDropEuler
-                        : (def.Category == ItemCategory.MeleeWeapon ? new Vector3(0f, 90f, 90f) : new Vector3(0f, 0f, 90f));
-                    visual.transform.localPosition = Vector3.zero;
-                    visual.transform.localRotation = Quaternion.Euler(dropEuler);
-                    visual.transform.localScale = Vector3.one;
-
-                    // Seat lowest mesh vertex cleanly flush on the ground (+1.5cm)
-                    if (TryComputeCombinedRendererBounds(visual, out Bounds wb))
-                    {
-                        float liftY = (groundedPos.y + 0.015f) - wb.min.y;
-                        visual.transform.position += new Vector3(0f, liftY, 0f);
-                    }
-
-                    spawnedWeaponMesh = true;
-                }
-            }
-
-            if (!spawnedWeaponMesh)
-            {
-                EnsureWorldDropPouchMaterials();
-
-                // Compact ZSE quarantine-amber tactical drop pouch (analogous to Raider drop, cleanly grounded)
-                GameObject body = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                body.name = "DropPouchBody";
-                body.transform.SetParent(dropRoot.transform, false);
-                body.transform.localPosition = new Vector3(0f, 0.095f, 0f);
-                body.transform.localScale = new Vector3(0.34f, 0.19f, 0.24f);
-                StripDropVisualCollidersAndLights(body);
-                pouchHighlightRenderer = body.GetComponent<Renderer>();
-                if (pouchHighlightRenderer != null && _worldDropPouchBodyMaterial != null)
-                {
-                    pouchHighlightRenderer.sharedMaterial = _worldDropPouchBodyMaterial;
-                }
-
-                GameObject strap = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                strap.name = "DropPouchStrap";
-                strap.transform.SetParent(dropRoot.transform, false);
-                strap.transform.localPosition = new Vector3(0f, 0.105f, 0f);
-                strap.transform.localScale = new Vector3(0.355f, 0.055f, 0.08f);
-                StripDropVisualCollidersAndLights(strap);
-                Renderer strapR = strap.GetComponent<Renderer>();
-                if (strapR != null && _worldDropPouchTrimMaterial != null)
-                {
-                    strapR.sharedMaterial = _worldDropPouchTrimMaterial;
-                }
-            }
+            TrySpawnWorldItemVisual(dropRoot.transform, itemId, groundedPos, out Renderer pouchHighlightRenderer);
 
             LootContainerInteractable interactable = dropRoot.AddComponent<LootContainerInteractable>();
             interactable.ConfigureRuntimeDrop(
@@ -985,6 +1089,89 @@ namespace ZSE.Game.Runtime
                 dynamicDropId: dropId);
             RegisterDynamicLootContainer(interactable);
             return interactable;
+        }
+
+        private bool TrySpawnWorldItemVisual(
+            Transform parent,
+            string itemId,
+            Vector3 groundedPos,
+            out Renderer pouchHighlightRenderer)
+        {
+            pouchHighlightRenderer = null;
+
+            ItemVisualCatalog itemCatalog = ItemVisualCatalog.Shared;
+            if (itemCatalog.TryGetWorldResourcePath(
+                itemId,
+                out string resPath,
+                out Vector3 dropEuler,
+                out float worldScale,
+                out float groundLift,
+                out bool isWeaponMod) &&
+                !string.IsNullOrEmpty(resPath))
+            {
+                GameObject prefab = Resources.Load<GameObject>(resPath);
+                if (prefab != null)
+                {
+                    GameObject visual = Instantiate(prefab, parent, false);
+                    bool isWeapon = WeaponVisualCatalog.Shared.TryGetWeapon(itemId, out _);
+                    visual.name = isWeapon ? $"WorldDropWeapon_{itemId}" : $"WorldDropItem_{itemId}";
+                    StripDropVisualCollidersAndLights(visual);
+
+                    if (isWeaponMod)
+                    {
+                        Renderer[] modRenderers = visual.GetComponentsInChildren<Renderer>(includeInactive: true);
+                        for (int i = 0; i < modRenderers.Length; i++)
+                        {
+                            if (modRenderers[i] != null)
+                            {
+                                modRenderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                                modRenderers[i].receiveShadows = true;
+                            }
+                        }
+                    }
+
+                    visual.transform.localPosition = Vector3.zero;
+                    visual.transform.localRotation = Quaternion.Euler(dropEuler);
+                    visual.transform.localScale = Vector3.one * worldScale;
+
+                    if (TryComputeCombinedRendererBounds(visual, out Bounds wb))
+                    {
+                        float liftY = (groundedPos.y + groundLift) - wb.min.y;
+                        visual.transform.position += new Vector3(0f, liftY, 0f);
+                    }
+
+                    return true;
+                }
+            }
+
+            // Fallback pouch only if no 3D prefab exists in Resources.
+            EnsureWorldDropPouchMaterials();
+
+            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            body.name = "DropPouchBody";
+            body.transform.SetParent(parent, false);
+            body.transform.localPosition = new Vector3(0f, 0.095f, 0f);
+            body.transform.localScale = new Vector3(0.34f, 0.19f, 0.24f);
+            StripDropVisualCollidersAndLights(body);
+            pouchHighlightRenderer = body.GetComponent<Renderer>();
+            if (pouchHighlightRenderer != null && _worldDropPouchBodyMaterial != null)
+            {
+                pouchHighlightRenderer.sharedMaterial = _worldDropPouchBodyMaterial;
+            }
+
+            GameObject strap = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            strap.name = "DropPouchStrap";
+            strap.transform.SetParent(parent, false);
+            strap.transform.localPosition = new Vector3(0f, 0.105f, 0f);
+            strap.transform.localScale = new Vector3(0.355f, 0.055f, 0.08f);
+            StripDropVisualCollidersAndLights(strap);
+            Renderer strapR = strap.GetComponent<Renderer>();
+            if (strapR != null && _worldDropPouchTrimMaterial != null)
+            {
+                strapR.sharedMaterial = _worldDropPouchTrimMaterial;
+            }
+
+            return false;
         }
 
         private float ResolveWorldDropGroundHeight(Vector3 candidate, float fallbackY)
@@ -1349,6 +1536,22 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < _dynamicLootContainers.Count; i++)
             {
                 LootContainerInteractable c = _dynamicLootContainers[i];
+                if (c == null || c.IsLooted || !c.IsPlayerInRange(playerPos))
+                {
+                    continue;
+                }
+
+                float dSq = (c.transform.position - playerPos).sqrMagnitude;
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    best = c;
+                }
+            }
+
+            for (int i = 0; i < _worldSeedLootContainers.Count; i++)
+            {
+                LootContainerInteractable c = _worldSeedLootContainers[i];
                 if (c == null || c.IsLooted || !c.IsPlayerInRange(playerPos))
                 {
                     continue;

@@ -2086,6 +2086,212 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Found {violations.Count} BUG-029 interior NavMeshModifier/island violations:\n{FormatSample(violations)}");
         }
 
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
+        public void PlayableMap_CheckN_LootCrateWallSnappingFloorSeatingAndWorldLootPools(string scenePath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            Physics.SyncTransforms();
+
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+
+            var poiRoots = CollectPoiRoots(env);
+            Assert.That(poiRoots.Count, Is.EqualTo(10), $"{scenePath}: Expected 10 compiled POIs.");
+
+            int totalCrates = 0;
+            var violations = new List<string>();
+
+            foreach (GameObject poi in poiRoots)
+            {
+                Assert.That(FindComponentByTypeName(poi, "BuildingEnemySpawnZone"), Is.Not.Null,
+                    $"{scenePath}: POI '{poi.name}' missing BuildingEnemySpawnZone.");
+
+                Transform structRoot = poi.transform.Find("Structure");
+                Transform lootRoot = poi.transform.Find("InteriorLoot");
+                Assert.That(lootRoot, Is.Not.Null, $"{scenePath}: POI '{poi.name}' missing InteriorLoot.");
+
+                int crateCount = lootRoot.childCount;
+                totalCrates += crateCount;
+                if (crateCount < 2 || crateCount > 4)
+                {
+                    violations.Add($"{poi.name}: Expected 2..4 interior loot crates, found {crateCount}.");
+                }
+
+                var floorBounds = new List<Bounds>();
+                if (structRoot != null)
+                {
+                    foreach (Transform t in structRoot.GetComponentsInChildren<Transform>(true))
+                    {
+                        if (!t.name.StartsWith("Floor_", StringComparison.Ordinal)) continue;
+                        MeshRenderer mr = t.GetComponent<MeshRenderer>();
+                        if (mr == null || !mr.enabled) continue;
+                        floorBounds.Add(ComputeEnabledRendererBounds(t));
+                    }
+                }
+
+                Vector3[] cardinals =
+                {
+                    poi.transform.right,
+                    -poi.transform.right,
+                    poi.transform.forward,
+                    -poi.transform.forward,
+                };
+
+                foreach (Transform crate in lootRoot)
+                {
+                    Bounds wb = ComputeEnabledRendererBounds(crate);
+                    if (wb.size.sqrMagnitude < 1e-4f)
+                    {
+                        violations.Add($"{poi.name}/{crate.name}: Missing enabled MeshRenderer visual bounds.");
+                        continue;
+                    }
+
+                    // 1. Exact floor seating (no deep sinking or floating)
+                    float floorTopY = ResolveFloorTopBelow(wb, floorBounds, wb.min.y);
+                    float yDelta = wb.min.y - floorTopY;
+                    if (Mathf.Abs(yDelta) > 0.08f)
+                    {
+                        violations.Add(
+                            $"{poi.name}/{crate.name}: Crate not flush on floor (minY={wb.min.y:F3}, floorTopY={floorTopY:F3}, delta={yDelta:+0.000;-0.000}m).");
+                    }
+
+                    // 2. Wall/corner snapping (nearest solid wall collider within 0.75m horizontally from crate center)
+                    Vector3 rayOrigin = new Vector3(wb.center.x, wb.min.y + Mathf.Min(0.35f, wb.extents.y), wb.center.z);
+                    float minWallDist = float.MaxValue;
+                    for (int di = 0; di < cardinals.Length; di++)
+                    {
+                        Vector3 dir = cardinals[di];
+                        dir.y = 0f;
+                        if (dir.sqrMagnitude < 1e-4f) continue;
+                        dir.Normalize();
+
+                        RaycastHit[] hits = Physics.RaycastAll(rayOrigin, dir, 1.25f, ~0, QueryTriggerInteraction.Ignore);
+                        for (int hi = 0; hi < hits.Length; hi++)
+                        {
+                            RaycastHit h = hits[hi];
+                            if (h.collider == null) continue;
+                            if (structRoot == null || !h.collider.transform.IsChildOf(structRoot)) continue;
+
+                            Transform hitOwner = h.collider.transform;
+                            bool isSolidWall = false;
+                            while (hitOwner != null && hitOwner != structRoot)
+                            {
+                                string hn = hitOwner.name;
+                                if (hn.StartsWith("ExtWall_", StringComparison.Ordinal) ||
+                                    hn.StartsWith("IntWall_", StringComparison.Ordinal) ||
+                                    hn.StartsWith("SolidUnderStair_", StringComparison.Ordinal) ||
+                                    hn.StartsWith("Corner_", StringComparison.Ordinal))
+                                {
+                                    isSolidWall = true;
+                                    break;
+                                }
+                                hitOwner = hitOwner.parent;
+                            }
+                            if (!isSolidWall) continue;
+
+                            if (h.distance < minWallDist)
+                            {
+                                minWallDist = h.distance;
+                            }
+                        }
+                    }
+
+                    if (minWallDist > 0.75f)
+                    {
+                        violations.Add(
+                            $"{poi.name}/{crate.name}: Crate floats away from room walls (nearest solid wall dist={minWallDist:F2}m > 0.75m).");
+                    }
+                }
+            }
+
+            Assert.That(totalCrates, Is.GreaterThanOrEqualTo(20), $"{scenePath}: Expected >= 20 total interior loot crates.");
+            Assert.That(violations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {violations.Count} interior loot placement violations:\n{FormatSample(violations)}");
+
+            // 3. LargeMapWorldRuntime outdoor cache pool & loose world item pool checks
+            GameObject runtimeGo = GameObject.Find("LargeMapWorldRuntime");
+            Assert.That(runtimeGo, Is.Not.Null, $"{scenePath}: Missing LargeMapWorldRuntime GameObject.");
+            Component runtimeComp = FindComponentByTypeName(runtimeGo, "LargeMapWorldRuntime");
+            Assert.That(runtimeComp, Is.Not.Null, $"{scenePath}: LargeMapWorldRuntime component missing.");
+
+            using (var so = new SerializedObject(runtimeComp))
+            {
+                float worldSize = so.FindProperty("_worldSizeMeters").floatValue;
+                float halfWorld = worldSize * 0.5f;
+
+                Assert.That(so.FindProperty("_supplyCratePrefab")?.objectReferenceValue, Is.Not.Null, $"{scenePath}: _supplyCratePrefab not wired.");
+                Assert.That(so.FindProperty("_medCratePrefab")?.objectReferenceValue, Is.Not.Null, $"{scenePath}: _medCratePrefab not wired.");
+                Assert.That(so.FindProperty("_techCratePrefab")?.objectReferenceValue, Is.Not.Null, $"{scenePath}: _techCratePrefab not wired.");
+
+                SerializedProperty outdoorProp = so.FindProperty("_outdoorCrateAnchors");
+                Assert.That(outdoorProp, Is.Not.Null, $"{scenePath}: Missing _outdoorCrateAnchors.");
+                Assert.That(outdoorProp.arraySize, Is.GreaterThanOrEqualTo(32),
+                    $"{scenePath}: Expected >= 32 outdoor crate anchors, found {outdoorProp.arraySize}.");
+
+                var quadCounts = new int[4];
+                int secretCount = 0;
+                for (int i = 0; i < outdoorProp.arraySize; i++)
+                {
+                    SerializedProperty elem = outdoorProp.GetArrayElementAtIndex(i);
+                    int arch = elem.FindPropertyRelative("Archetype").intValue;
+                    Vector3 pos = elem.FindPropertyRelative("Position").vector3Value;
+                    int q = (pos.x >= halfWorld ? 1 : 0) + (pos.z >= halfWorld ? 2 : 0);
+                    quadCounts[q]++;
+                    if (arch == 4)
+                    {
+                        secretCount++;
+                        float distFromCenter = Vector2.Distance(new Vector2(pos.x, pos.z), new Vector2(halfWorld, halfWorld));
+                        Assert.That(distFromCenter, Is.GreaterThan(175f),
+                            $"{scenePath}: SecretHighTier cache #{i} too close to map center ({distFromCenter:F1}m <= 175m).");
+                    }
+                }
+
+                for (int q = 0; q < 4; q++)
+                {
+                    Assert.That(quadCounts[q], Is.GreaterThanOrEqualTo(4),
+                        $"{scenePath}: Quadrant {q} has too few outdoor crate anchors ({quadCounts[q]} < 4).");
+                }
+                Assert.That(secretCount, Is.GreaterThanOrEqualTo(5),
+                    $"{scenePath}: Expected >= 5 SecretHighTier outer-edge caches, found {secretCount}.");
+
+                SerializedProperty looseProp = so.FindProperty("_looseItemAnchors");
+                Assert.That(looseProp, Is.Not.Null, $"{scenePath}: Missing _looseItemAnchors.");
+                Assert.That(looseProp.arraySize, Is.GreaterThanOrEqualTo(80),
+                    $"{scenePath}: Expected >= 80 loose world item anchors, found {looseProp.arraySize}.");
+
+                int indoorLoose = 0;
+                int outdoorLoose = 0;
+                for (int i = 0; i < looseProp.arraySize; i++)
+                {
+                    int zk = looseProp.GetArrayElementAtIndex(i).FindPropertyRelative("ZoneKind").intValue;
+                    if (zk == 0 || zk == 1) indoorLoose++;
+                    else outdoorLoose++;
+                }
+                Assert.That(indoorLoose, Is.GreaterThanOrEqualTo(30),
+                    $"{scenePath}: Expected >= 30 indoor loose item anchors, found {indoorLoose}.");
+                Assert.That(outdoorLoose, Is.GreaterThanOrEqualTo(40),
+                    $"{scenePath}: Expected >= 40 outdoor loose item anchors, found {outdoorLoose}.");
+            }
+        }
+
+        private static Bounds ComputeEnabledRendererBounds(Transform root)
+        {
+            bool any = false;
+            Bounds b = new Bounds();
+            foreach (MeshRenderer mr in root.GetComponentsInChildren<MeshRenderer>(false))
+            {
+                if (mr == null || !mr.enabled) continue;
+                if (!any) { b = mr.bounds; any = true; }
+                else b.Encapsulate(mr.bounds);
+            }
+            if (!any)
+            {
+                return ComputeHierarchyBounds(root);
+            }
+            return b;
+        }
+
         private static void AuditInteriorNavMeshModifierAndTopSurface(
             string poiName,
             Transform item,
