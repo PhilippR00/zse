@@ -20,9 +20,30 @@ namespace ZSE.Tests.EditMode
             Assert.That(def.Audio.EffectsVolume, Is.EqualTo(1.0f).Within(0.001f));
             Assert.That(def.Audio.AmbientVolume, Is.EqualTo(1.0f).Within(0.001f));
             Assert.That(def.Audio.MusicVolume, Is.EqualTo(1.0f).Within(0.001f));
+            Assert.That(def.Audio.UiVolume, Is.EqualTo(1.0f).Within(0.001f));
             Assert.That(def.Audio.Muted, Is.False);
+            Assert.That(def.Audio.MuteInBackground, Is.False);
             Assert.That(def.Controls, Is.Not.Null);
             Assert.That(def.Controls.MouseSensitivity, Is.EqualTo(1.0f).Within(0.001f));
+            Assert.That(def.Controls.AdsSensitivityMultiplier, Is.EqualTo(1.0f).Within(0.001f));
+            Assert.That(def.Controls.InvertYAxis, Is.False);
+            Assert.That(def.Controls.SprintMode, Is.EqualTo(InputHoldToggleMode.Hold));
+            Assert.That(def.Controls.CrouchMode, Is.EqualTo(InputHoldToggleMode.Hold));
+            Assert.That(def.Controls.AdsMode, Is.EqualTo(InputHoldToggleMode.Hold));
+            Assert.That(def.Graphics, Is.Not.Null);
+            Assert.That(def.Graphics.QualityPreset, Is.EqualTo(GraphicsQualityPreset.High));
+            Assert.That(def.Graphics.RenderScale, Is.EqualTo(1.0f).Within(0.001f));
+            Assert.That(def.Graphics.ShadowQuality, Is.EqualTo(ShadowQualityLevel.High));
+            Assert.That(def.Graphics.AntiAliasing, Is.EqualTo(AntiAliasingLevel.Msaa2x));
+            Assert.That(def.Gameplay, Is.Not.Null);
+            Assert.That(def.Gameplay.ShowFpsCounter, Is.False);
+            Assert.That(def.Gameplay.ShowCrosshair, Is.True);
+            Assert.That(def.Gameplay.CameraBobIntensity, Is.EqualTo(1.0f).Within(0.001f));
+            Assert.That(def.Gameplay.HudScale, Is.EqualTo(1.0f).Within(0.001f));
+            Assert.That(def.UseNativeResolutionInFullscreen, Is.True);
+            Assert.That(def.VSyncEnabled, Is.True);
+            Assert.That(def.FpsLimit, Is.EqualTo(0));
+            Assert.That(def.FieldOfView, Is.EqualTo(68f).Within(0.01f));
         }
 
         [Test]
@@ -188,6 +209,220 @@ namespace ZSE.Tests.EditMode
             GameSettingsState.ComputeClampedWindowSize(1280, 720, 0, 0, out int w4, out int h4);
             Assert.That(w4, Is.EqualTo(1280));
             Assert.That(h4, Is.EqualTo(720));
+        }
+
+        [Test]
+        public void BuildAvailableResolutions_Includes4KAndNative3840x2126_DeduplicatedAndSortedDescending()
+        {
+            var native = new[]
+            {
+                (3840, 2126),
+                (3840, 2160), // duplicate of standard preset
+                (1920, 1080), // duplicate of standard preset
+                (1366, 768),
+                (640, 480)    // below MinWindowWidth/Height -> ignored
+            };
+
+            var list = GameSettingsState.BuildAvailableResolutions(native, currentWidth: 2560, currentHeight: 1600);
+
+            Assert.That(list.Exists(r => r.Width == 3840 && r.Height == 2160), Is.True);
+            Assert.That(list.Exists(r => r.Width == 3840 && r.Height == 2126), Is.True);
+            Assert.That(list.Exists(r => r.Width == 3440 && r.Height == 1440), Is.True);
+            Assert.That(list.Exists(r => r.Width == 2560 && r.Height == 1600), Is.True);
+            Assert.That(list.Exists(r => r.Width == 2560 && r.Height == 1440), Is.True);
+            Assert.That(list.Exists(r => r.Width == 1920 && r.Height == 1080), Is.True);
+            Assert.That(list.Exists(r => r.Width == 1600 && r.Height == 900), Is.True);
+            Assert.That(list.Exists(r => r.Width == 1280 && r.Height == 720), Is.True);
+            Assert.That(list.Exists(r => r.Width == 640 && r.Height == 480), Is.False);
+
+            Assert.That(list.FindAll(r => r.Width == 3840 && r.Height == 2160).Count, Is.EqualTo(1));
+            Assert.That(list[0].Width, Is.EqualTo(3840));
+            Assert.That(list[0].Height, Is.EqualTo(2160));
+            Assert.That(list[1].Width, Is.EqualTo(3840));
+            Assert.That(list[1].Height, Is.EqualTo(2126));
+
+            for (int i = 1; i < list.Count; i++)
+            {
+                long prevArea = (long)list[i - 1].Width * list[i - 1].Height;
+                long curArea = (long)list[i].Width * list[i].Height;
+                Assert.That(prevArea, Is.GreaterThanOrEqualTo(curArea));
+            }
+        }
+
+        [Test]
+        public void ResolveTargetResolution_4KFullscreenAndExclusive_NeverCapsAt1080p_AndDefaultUsesNative()
+        {
+            GameSettingsState def = GameSettingsState.CreateDefault();
+            GameSettingsState.ResolveTargetResolution(def, 3840, 2126, out int nativeW, out int nativeH);
+            Assert.That(nativeW, Is.EqualTo(3840));
+            Assert.That(nativeH, Is.EqualTo(2126));
+
+            var explicit4k = GameSettingsState.CreateDefault();
+            explicit4k.DisplayMode = GameDisplayMode.ExclusiveFullscreen;
+            explicit4k.SetExplicitResolution(3840, 2160);
+            GameSettingsState.ResolveTargetResolution(explicit4k, 1920, 1080, out int exW, out int exH);
+            Assert.That(exW, Is.EqualTo(3840));
+            Assert.That(exH, Is.EqualTo(2160));
+
+            explicit4k.DisplayMode = GameDisplayMode.Fullscreen;
+            GameSettingsState.ResolveTargetResolution(explicit4k, 2560, 1440, out int fsW, out int fsH);
+            Assert.That(fsW, Is.EqualTo(3840));
+            Assert.That(fsH, Is.EqualTo(2160));
+        }
+
+        [Test]
+        public void GraphicsSettingsState_PresetsApplyConsistently_AndTweaksSwitchToCustom()
+        {
+            var gfx = new GraphicsSettingsState();
+
+            gfx.ApplyPreset(GraphicsQualityPreset.Low);
+            Assert.That(gfx.RenderScale, Is.EqualTo(0.70f).Within(0.005f));
+            Assert.That(gfx.ShadowQuality, Is.EqualTo(ShadowQualityLevel.Low));
+            Assert.That(gfx.AntiAliasing, Is.EqualTo(AntiAliasingLevel.Off));
+            Assert.That(gfx.TextureQuality, Is.EqualTo(TextureQualityLevel.Quarter));
+            Assert.That(gfx.AnisotropicFiltering, Is.EqualTo(AnisotropicFilteringMode.Disable));
+            Assert.That(gfx.LodQuality, Is.EqualTo(LodQualityLevel.Low));
+            Assert.That(gfx.DetectMatchingPreset(), Is.EqualTo(GraphicsQualityPreset.Low));
+
+            gfx.ApplyPreset(GraphicsQualityPreset.Ultra);
+            Assert.That(gfx.RenderScale, Is.EqualTo(1.00f).Within(0.005f));
+            Assert.That(gfx.ShadowQuality, Is.EqualTo(ShadowQualityLevel.Ultra));
+            Assert.That(gfx.AntiAliasing, Is.EqualTo(AntiAliasingLevel.Msaa4x));
+            Assert.That(gfx.AnisotropicFiltering, Is.EqualTo(AnisotropicFilteringMode.ForceEnable));
+            Assert.That(GraphicsSettingsState.GetShadowDistance(gfx.ShadowQuality), Is.EqualTo(150f).Within(0.01f));
+            Assert.That(GraphicsSettingsState.GetUrpMsaaSampleCount(gfx.AntiAliasing), Is.EqualTo(4));
+            Assert.That(gfx.DetectMatchingPreset(), Is.EqualTo(GraphicsQualityPreset.Ultra));
+
+            gfx.RenderScale = 0.80f;
+            gfx.RefreshPresetFromFields();
+            Assert.That(gfx.QualityPreset, Is.EqualTo(GraphicsQualityPreset.Custom));
+        }
+
+        [Test]
+        public void SerializeAndDeserialize_FullV2SettingsWithAllCategories_RoundTripsLosslessly()
+        {
+            var original = new GameSettingsState
+            {
+                DisplayMode = GameDisplayMode.ExclusiveFullscreen,
+                VSyncEnabled = false,
+                FpsLimit = 144,
+                FieldOfView = 92f,
+                Graphics = new GraphicsSettingsState
+                {
+                    RenderScale = 0.85f,
+                    ShadowQuality = ShadowQualityLevel.Medium,
+                    AntiAliasing = AntiAliasingLevel.Msaa2x,
+                    TextureQuality = TextureQualityLevel.Half,
+                    AnisotropicFiltering = AnisotropicFilteringMode.ForceEnable,
+                    LodQuality = LodQualityLevel.Medium
+                },
+                Audio = new AudioSettingsState
+                {
+                    MasterVolume = 0.8f,
+                    EffectsVolume = 0.7f,
+                    AmbientVolume = 0.5f,
+                    MusicVolume = 0.4f,
+                    UiVolume = 0.65f,
+                    Muted = false,
+                    MuteInBackground = true
+                },
+                Controls = new ControlsSettingsState
+                {
+                    MouseSensitivity = 1.6f,
+                    AdsSensitivityMultiplier = 0.65f,
+                    InvertYAxis = true,
+                    SprintMode = InputHoldToggleMode.Toggle,
+                    CrouchMode = InputHoldToggleMode.Toggle,
+                    AdsMode = InputHoldToggleMode.Toggle
+                },
+                Gameplay = new GameplaySettingsState
+                {
+                    ShowFpsCounter = true,
+                    ShowCrosshair = false,
+                    CameraBobIntensity = 0.35f,
+                    HudScale = GameplaySettingsState.HudScaleLarge
+                }
+            };
+            original.SetExplicitResolution(3840, 2160);
+            original.Graphics.RefreshPresetFromFields();
+
+            string json = GameSettingsSerializer.Serialize(original);
+            bool ok = GameSettingsSerializer.TryDeserialize(json, out GameSettingsState restored, out string error);
+
+            Assert.That(ok, Is.True, error);
+            Assert.That(original.SettingsEqual(restored), Is.True);
+            Assert.That(restored.DisplayMode, Is.EqualTo(GameDisplayMode.ExclusiveFullscreen));
+            Assert.That(restored.WindowWidth, Is.EqualTo(3840));
+            Assert.That(restored.WindowHeight, Is.EqualTo(2160));
+            Assert.That(restored.UseNativeResolutionInFullscreen, Is.False);
+            Assert.That(restored.VSyncEnabled, Is.False);
+            Assert.That(restored.FpsLimit, Is.EqualTo(144));
+            Assert.That(restored.FieldOfView, Is.EqualTo(92f).Within(0.01f));
+            Assert.That(restored.Graphics.QualityPreset, Is.EqualTo(GraphicsQualityPreset.Custom));
+            Assert.That(restored.Audio.UiVolume, Is.EqualTo(0.65f).Within(0.001f));
+            Assert.That(restored.Audio.MuteInBackground, Is.True);
+            Assert.That(restored.Controls.AdsSensitivityMultiplier, Is.EqualTo(0.65f).Within(0.005f));
+            Assert.That(restored.Controls.InvertYAxis, Is.True);
+            Assert.That(restored.Controls.SprintMode, Is.EqualTo(InputHoldToggleMode.Toggle));
+            Assert.That(restored.Controls.CrouchMode, Is.EqualTo(InputHoldToggleMode.Toggle));
+            Assert.That(restored.Controls.AdsMode, Is.EqualTo(InputHoldToggleMode.Toggle));
+            Assert.That(restored.Gameplay.ShowFpsCounter, Is.True);
+            Assert.That(restored.Gameplay.ShowCrosshair, Is.False);
+            Assert.That(restored.Gameplay.CameraBobIntensity, Is.EqualTo(0.35f).Within(0.005f));
+            Assert.That(restored.Gameplay.HudScale, Is.EqualTo(GameplaySettingsState.HudScaleLarge).Within(0.001f));
+        }
+
+        [Test]
+        public void Normalize_ClampsNewDisplayGraphicsControlsAndGameplayRanges()
+        {
+            var broken = new GameSettingsState
+            {
+                FpsLimit = 137, // snaps to nearest supported (144)
+                FieldOfView = 200f,
+                Graphics = new GraphicsSettingsState
+                {
+                    RenderScale = 0.1f,
+                    AntiAliasing = (AntiAliasingLevel)99
+                },
+                Audio = new AudioSettingsState
+                {
+                    UiVolume = 3.0f
+                },
+                Controls = new ControlsSettingsState
+                {
+                    AdsSensitivityMultiplier = 4.2f,
+                    SprintMode = (InputHoldToggleMode)77
+                },
+                Gameplay = new GameplaySettingsState
+                {
+                    CameraBobIntensity = -1f,
+                    HudScale = 1.4f
+                }
+            };
+
+            broken.Normalize();
+
+            Assert.That(broken.FpsLimit, Is.EqualTo(144));
+            Assert.That(broken.FieldOfView, Is.EqualTo(GameSettingsState.MaxFieldOfView).Within(0.01f));
+            Assert.That(broken.Graphics.RenderScale, Is.EqualTo(GraphicsSettingsState.MinRenderScale).Within(0.001f));
+            Assert.That(broken.Graphics.AntiAliasing, Is.EqualTo(AntiAliasingLevel.Msaa2x));
+            Assert.That(broken.Audio.UiVolume, Is.EqualTo(1.0f).Within(0.001f));
+            Assert.That(broken.Controls.AdsSensitivityMultiplier, Is.EqualTo(ControlsSettingsState.MaxAdsSensitivityMultiplier).Within(0.001f));
+            Assert.That(broken.Controls.SprintMode, Is.EqualTo(InputHoldToggleMode.Hold));
+            Assert.That(broken.Gameplay.CameraBobIntensity, Is.EqualTo(0.0f).Within(0.001f));
+            Assert.That(broken.Gameplay.HudScale, Is.EqualTo(GameplaySettingsState.HudScaleLarge).Within(0.001f));
+        }
+
+        [Test]
+        public void ControlsSettingsState_AdsSensitivityParseAndFormat_Works()
+        {
+            Assert.That(ControlsSettingsState.TryParseAdsSensitivity("0,65", out float v1), Is.True);
+            Assert.That(v1, Is.EqualTo(0.65f).Within(0.001f));
+            Assert.That(ControlsSettingsState.TryParseAdsSensitivity("0.05", out float vMin), Is.True);
+            Assert.That(vMin, Is.EqualTo(ControlsSettingsState.MinAdsSensitivityMultiplier).Within(0.001f));
+            Assert.That(ControlsSettingsState.TryParseAdsSensitivity("3.0", out float vMax), Is.True);
+            Assert.That(vMax, Is.EqualTo(ControlsSettingsState.MaxAdsSensitivityMultiplier).Within(0.001f));
+            Assert.That(ControlsSettingsState.FormatAdsSensitivity(0.75f), Is.EqualTo("0.75"));
         }
     }
 }

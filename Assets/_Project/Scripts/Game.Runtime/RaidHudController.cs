@@ -18,6 +18,12 @@ namespace ZSE.Game.Runtime
         private int _lastReloadVersion = -1;
 
         private VisualElement _rootContainer;
+        private Label _fpsCounterLabel;
+        private VisualElement _raidTimerCard;
+        private VisualElement _controlsCard;
+        private VisualElement _topCenterStack;
+        private VisualElement _vitalsCard;
+        private VisualElement _weaponCard;
         private VisualElement _lowHpBloodOverlay;
         private Texture2D _lowHpBloodTexture;
         private int _lastObservedHp = -1;
@@ -107,6 +113,12 @@ namespace ZSE.Game.Runtime
 
         private bool _visible;
         private bool _crosshairSuppressed;
+        private bool _showCrosshairSetting = true;
+        private bool _showFpsCounter;
+        private float _hudScale = GameplaySettingsState.HudScaleStandard;
+        private float _fpsSampleAccum;
+        private int _fpsSampleFrames;
+        private float _fpsDisplayValue;
         private float _adsCrosshairBlend01;
         private bool _meleeTargetInRange;
         private float _hitmarkerRemainingSeconds;
@@ -163,6 +175,11 @@ namespace ZSE.Game.Runtime
 
         public VisualElement Root { get; private set; }
         public bool IsHudVisible => _rootContainer != null && !_rootContainer.ClassListContains("hidden");
+        public bool IsFpsCounterVisible => _fpsCounterLabel != null && !_fpsCounterLabel.ClassListContains("hidden");
+        public string CurrentFpsText => _fpsCounterLabel != null ? _fpsCounterLabel.text : string.Empty;
+        public bool IsCrosshairSettingEnabled => _showCrosshairSetting;
+        public bool IsCrosshairReticleVisible => _crosshairReticle != null && !_crosshairReticle.ClassListContains("hidden");
+        public float CurrentHudScale => _hudScale;
         public float CurrentLowHpBloodOpacity => _currentLowHpBloodOpacity;
         public bool IsLowHpBloodOverlayVisible => _lowHpBloodOverlay != null && !_lowHpBloodOverlay.ClassListContains("hidden") && _currentLowHpBloodOpacity > 0.01f;
         public string CurrentRaidTimerText => _raidTimerValue != null ? _raidTimerValue.text : string.Empty;
@@ -250,10 +267,24 @@ namespace ZSE.Game.Runtime
             {
                 _panelRenderer.RegisterUIReloadCallback(OnUIReloaded);
             }
+
+            ZseGameApp app = ZseGameApp.Instance;
+            if (app != null)
+            {
+                app.SettingsChanged -= HandleGameSettingsChanged;
+                app.SettingsChanged += HandleGameSettingsChanged;
+                ApplySettings(app.GameSettings);
+            }
         }
 
         private void OnDisable()
         {
+            ZseGameApp app = ZseGameApp.Instance;
+            if (app != null)
+            {
+                app.SettingsChanged -= HandleGameSettingsChanged;
+            }
+
             if (_panelRenderer != null)
             {
                 _panelRenderer.UnregisterUIReloadCallback(OnUIReloaded);
@@ -291,6 +322,23 @@ namespace ZSE.Game.Runtime
 
         private void Update()
         {
+            if (_showFpsCounter && _fpsCounterLabel != null)
+            {
+                float dt = Time.unscaledDeltaTime;
+                if (dt > 0.0001f)
+                {
+                    _fpsSampleAccum += dt;
+                    _fpsSampleFrames++;
+                    if (_fpsSampleAccum >= 0.25f)
+                    {
+                        _fpsDisplayValue = _fpsSampleFrames / _fpsSampleAccum;
+                        _fpsSampleAccum = 0f;
+                        _fpsSampleFrames = 0;
+                        _fpsCounterLabel.text = string.Format(CultureInfo.InvariantCulture, "{0} FPS", Mathf.Max(0, Mathf.RoundToInt(_fpsDisplayValue)));
+                    }
+                }
+            }
+
             if (_hitmarkerRemainingSeconds > 0f)
             {
                 _hitmarkerRemainingSeconds = Mathf.Max(0f, _hitmarkerRemainingSeconds - Time.deltaTime);
@@ -339,6 +387,58 @@ namespace ZSE.Game.Runtime
         {
             _visible = visible;
             Render();
+        }
+
+        private void HandleGameSettingsChanged(GameSettingsState settings)
+        {
+            ApplySettings(settings);
+        }
+
+        public void ApplySettings(GameSettingsState settings)
+        {
+            GameplaySettingsState gameplay = settings?.Gameplay;
+            if (gameplay == null)
+            {
+                return;
+            }
+
+            _showFpsCounter = gameplay.ShowFpsCounter;
+            _showCrosshairSetting = gameplay.ShowCrosshair;
+            _hudScale = GameplaySettingsState.SnapHudScale(gameplay.HudScale);
+
+            SetVisible(_fpsCounterLabel, _showFpsCounter);
+            if (_showFpsCounter && _fpsCounterLabel != null && string.IsNullOrWhiteSpace(_fpsCounterLabel.text))
+            {
+                _fpsCounterLabel.text = "0 FPS";
+            }
+
+            ApplyHudScale();
+            RenderCrosshairFeedback();
+        }
+
+        private void ApplyHudScale()
+        {
+            var scale = new StyleScale(new Scale(new Vector3(_hudScale, _hudScale, 1f)));
+            ApplyCornerScale(_raidTimerCard, scale, 0f, 0f);
+            ApplyCornerScale(_fpsCounterLabel, scale, 0f, 0f);
+            ApplyCornerScale(_controlsCard, scale, 100f, 0f);
+            ApplyCornerScale(_topCenterStack, scale, 50f, 0f);
+            ApplyCornerScale(_squadStatusCard, scale, 0f, 0f);
+            ApplyCornerScale(_vitalsCard, scale, 0f, 100f);
+            ApplyCornerScale(_weaponCard, scale, 100f, 100f);
+        }
+
+        private static void ApplyCornerScale(VisualElement element, StyleScale scale, float originXPercent, float originYPercent)
+        {
+            if (element == null)
+            {
+                return;
+            }
+
+            element.style.transformOrigin = new StyleTransformOrigin(new TransformOrigin(
+                new Length(originXPercent, LengthUnit.Percent),
+                new Length(originYPercent, LengthUnit.Percent)));
+            element.style.scale = scale;
         }
 
         public void SetCrosshairSuppressed(bool suppressed)
@@ -610,6 +710,12 @@ namespace ZSE.Game.Runtime
             }
 
             _rootContainer = Root.Q("raid-hud-root");
+            _fpsCounterLabel = Root.Q<Label>("hud-fps-counter");
+            _raidTimerCard = Root.Q("raid-timer-card");
+            _controlsCard = Root.Q("controls-card");
+            _topCenterStack = Root.Q("top-center-stack");
+            _vitalsCard = Root.Q("vitals-card");
+            _weaponCard = Root.Q("weapon-card");
             _lowHpBloodOverlay = Root.Q("low-hp-blood-overlay");
             if (_lowHpBloodOverlay != null)
             {
@@ -1033,6 +1139,8 @@ namespace ZSE.Game.Runtime
             RenderCrosshairFeedback();
             RenderCoopDownedReviveAndSquad();
             UpdateLowHpBloodOverlayVisual();
+            SetVisible(_fpsCounterLabel, _showFpsCounter);
+            ApplyHudScale();
         }
 
         /// <summary>
@@ -1286,7 +1394,7 @@ namespace ZSE.Game.Runtime
 
         private void RenderCrosshairFeedback()
         {
-            bool showReticle = !_crosshairSuppressed && _adsCrosshairBlend01 < 0.40f;
+            bool showReticle = _showCrosshairSetting && !_crosshairSuppressed && _adsCrosshairBlend01 < 0.40f;
             SetVisible(_crosshairReticle, showReticle);
             if (_crosshairReticle != null)
             {
@@ -1299,7 +1407,7 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            SetVisible(_meleeRangeBadge, !_crosshairSuppressed && _meleeTargetInRange && _adsCrosshairBlend01 < 0.25f);
+            SetVisible(_meleeRangeBadge, _showCrosshairSetting && !_crosshairSuppressed && _meleeTargetInRange && _adsCrosshairBlend01 < 0.25f);
 
             // BUG-060: Hitmarker stays visible during ADS so aimed shots retain clear hit/kill feedback
             bool showHit = !_crosshairSuppressed && _hitmarkerRemainingSeconds > 0f;

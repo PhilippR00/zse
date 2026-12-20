@@ -3,6 +3,8 @@ using System.Collections;
 using System.IO;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
@@ -13,7 +15,7 @@ using ZSE.Game.Runtime;
 namespace ZSE.Tests.PlayMode
 {
     /// <summary>
-    /// Isolated UI Toolkit unit tests for OptionsModalController (BUG-049).
+    /// Isolated UI Toolkit unit tests for OptionsModalController (BUG-049 + Issue #35 5-tab overhaul).
     /// Separated from scene-loading tests per RuntimeUITestFixture isolation rule.
     /// </summary>
     [TestFixture]
@@ -23,7 +25,7 @@ namespace ZSE.Tests.PlayMode
         private const string OptionsModalUxmlPath = "Assets/_Project/UI/Shared/OptionsModal.uxml";
 
         [UnityTest]
-        public IEnumerator OptionsModal_GraphicsAudioControlsTabs_AndRaidPauseFlow_WorkCleanly()
+        public IEnumerator OptionsModal_AllFiveTabs_4KResolution_ResetDefaults_AndRaidPauseFlow_WorkCleanly()
         {
             var camGo = new GameObject("Bug049UiTestCamera");
             Camera cam = camGo.AddComponent<Camera>();
@@ -56,131 +58,200 @@ namespace ZSE.Tests.PlayMode
             Assert.That(ctrl.IsOpen, Is.False);
             Assert.That(ctrl.Root.Q("options-modal-backdrop").ClassListContains("hidden"), Is.True);
 
-            // 1. Open directly in Options mode
+            // 1. Open directly in Options mode (defaults to ANZEIGE / Display tab)
             ctrl.OpenOptions(GameSettingsState.CreateDefault(), openedFromRaid: false);
             simulate.FrameUpdate();
 
             Assert.That(ctrl.IsOpen, Is.True);
             Assert.That(ctrl.IsShowingOptionsCard, Is.True);
-            Assert.That(ctrl.ActiveCategory, Is.EqualTo(OptionsCategory.Graphics));
-            Assert.That(ctrl.Root.Q("options-panel-graphics").ClassListContains("hidden"), Is.False);
+            Assert.That(ctrl.ActiveCategory, Is.EqualTo(OptionsCategory.Display));
+            Assert.That(ctrl.Root.Q("options-panel-display").ClassListContains("hidden"), Is.False);
+            Assert.That(ctrl.Root.Q("options-panel-graphics").ClassListContains("hidden"), Is.True);
             Assert.That(ctrl.Root.Q("options-panel-audio").ClassListContains("hidden"), Is.True);
             Assert.That(ctrl.Root.Q("options-panel-controls").ClassListContains("hidden"), Is.True);
+            Assert.That(ctrl.Root.Q("options-panel-gameplay").ClassListContains("hidden"), Is.True);
 
-            // Verify all 3 category tabs fit cleanly inside left nav rail without overlap
+            // Verify all 5 horizontal top tabs sit side-by-side without overlap
+            Button tabDisplay = ctrl.Root.Q<Button>("options-tab-display");
             Button tabGraphics = ctrl.Root.Q<Button>("options-tab-graphics");
             Button tabAudio = ctrl.Root.Q<Button>("options-tab-audio");
             Button tabControls = ctrl.Root.Q<Button>("options-tab-controls");
-            Assert.That(tabGraphics.worldBound.yMax, Is.LessThanOrEqualTo(tabAudio.worldBound.yMin + 1f));
-            Assert.That(tabAudio.worldBound.yMax, Is.LessThanOrEqualTo(tabControls.worldBound.yMin + 1f));
+            Button tabGameplay = ctrl.Root.Q<Button>("options-tab-gameplay");
+            Assert.That(tabDisplay.worldBound.xMax, Is.LessThanOrEqualTo(tabGraphics.worldBound.xMin + 1f));
+            Assert.That(tabGraphics.worldBound.xMax, Is.LessThanOrEqualTo(tabAudio.worldBound.xMin + 1f));
+            Assert.That(tabAudio.worldBound.xMax, Is.LessThanOrEqualTo(tabControls.worldBound.xMin + 1f));
+            Assert.That(tabControls.worldBound.xMax, Is.LessThanOrEqualTo(tabGameplay.worldBound.xMin + 1f));
 
-            // 2. Toggle to Windowed
+            // 2. Display tab: 4K resolution, display modes, VSync, FPS limit, FOV
+            DropdownField resDropdown = ctrl.Root.Q<DropdownField>("options-display-resolution-dropdown");
+            Assert.That(resDropdown, Is.Not.Null);
+            string fourKLabel = GameSettingsState.FormatResolutionLabel(3840, 2160);
+            Assert.That(resDropdown.choices, Does.Contain(fourKLabel));
+            resDropdown.value = fourKLabel;
+            simulate.FrameUpdate();
+            Assert.That(lastChangedSettings.WindowWidth, Is.EqualTo(3840));
+            Assert.That(lastChangedSettings.WindowHeight, Is.EqualTo(2160));
+            Assert.That(lastChangedSettings.UseNativeResolutionInFullscreen, Is.False);
+
+            ClickButton(ctrl.Root.Q<Button>("options-display-exclusive-btn"));
+            simulate.FrameUpdate();
+            Assert.That(lastSelectedMode, Is.EqualTo(GameDisplayMode.ExclusiveFullscreen));
+            Assert.That(ctrl.Root.Q<Label>("options-display-active-pill").text, Is.EqualTo("EXKLUSIV"));
+
             ClickButton(ctrl.Root.Q<Button>("options-display-windowed-btn"));
             simulate.FrameUpdate();
-
             Assert.That(lastSelectedMode, Is.EqualTo(GameDisplayMode.Windowed));
             Assert.That(ctrl.Root.Q<Label>("options-display-active-pill").text, Is.EqualTo("FENSTERMODUS"));
             Assert.That(ctrl.Root.Q<Button>("options-display-windowed-btn").ClassListContains("options-segment-btn-active"), Is.True);
             Assert.That(ctrl.Root.Q<Button>("options-display-fullscreen-btn").ClassListContains("options-segment-btn-active"), Is.False);
 
-            // 3. Switch to Audio tab and drive all 3 live sliders (Master, Effects/Sounds, Music)
+            Toggle vsyncToggle = ctrl.Root.Q<Toggle>("options-display-vsync-toggle");
+            DropdownField fpsDropdown = ctrl.Root.Q<DropdownField>("options-display-fps-dropdown");
+            Slider fovSlider = ctrl.Root.Q<Slider>("options-display-fov-slider");
+            vsyncToggle.value = false;
+            simulate.FrameUpdate();
+            Assert.That(fpsDropdown.enabledSelf, Is.True);
+            fpsDropdown.value = "144 FPS";
+            fovSlider.value = 90f;
+            simulate.FrameUpdate();
+            Assert.That(lastChangedSettings.VSyncEnabled, Is.False);
+            Assert.That(lastChangedSettings.FpsLimit, Is.EqualTo(144));
+            Assert.That(lastChangedSettings.FieldOfView, Is.EqualTo(90f).Within(0.1f));
+            Assert.That(ctrl.Root.Q<Label>("options-display-fov-value").text, Is.EqualTo("90°"));
+
+            // 3. Graphics tab: Preset -> Ultra, then Render Scale tweak -> Custom
+            ClickButton(tabGraphics);
+            simulate.FrameUpdate();
+            Assert.That(ctrl.ActiveCategory, Is.EqualTo(OptionsCategory.Graphics));
+            DropdownField presetDropdown = ctrl.Root.Q<DropdownField>("options-graphics-preset-dropdown");
+            presetDropdown.value = "Ultra";
+            simulate.FrameUpdate();
+            Assert.That(lastChangedSettings.Graphics.QualityPreset, Is.EqualTo(GraphicsQualityPreset.Ultra));
+            Assert.That(lastChangedSettings.Graphics.AntiAliasing, Is.EqualTo(AntiAliasingLevel.Msaa4x));
+            Assert.That(ctrl.Root.Q<Label>("options-graphics-preset-pill").text, Is.EqualTo("ULTRA"));
+
+            Slider renderScaleSlider = ctrl.Root.Q<Slider>("options-graphics-renderscale-slider");
+            renderScaleSlider.value = 75f;
+            simulate.FrameUpdate();
+            Assert.That(lastChangedSettings.Graphics.RenderScale, Is.EqualTo(0.75f).Within(0.01f));
+            Assert.That(lastChangedSettings.Graphics.QualityPreset, Is.EqualTo(GraphicsQualityPreset.Custom));
+            Assert.That(ctrl.Root.Q<Label>("options-graphics-preset-pill").text, Is.EqualTo("BENUTZERDEF."));
+
+            // 4. Audio tab: all 5 live sliders + Mute in Background
             ClickButton(tabAudio);
             simulate.FrameUpdate();
-
             Assert.That(ctrl.ActiveCategory, Is.EqualTo(OptionsCategory.Audio));
-            Assert.That(ctrl.Root.Q("options-panel-audio").ClassListContains("hidden"), Is.False);
-            Assert.That(ctrl.Root.Q("options-panel-graphics").ClassListContains("hidden"), Is.True);
-            Assert.That(ctrl.Root.Q("options-panel-controls").ClassListContains("hidden"), Is.True);
-
             Slider masterSlider = ctrl.Root.Q<Slider>("options-audio-master-slider");
             Slider effectsSlider = ctrl.Root.Q<Slider>("options-audio-effects-slider");
             Slider musicSlider = ctrl.Root.Q<Slider>("options-audio-music-slider");
-            Assert.That(masterSlider, Is.Not.Null);
-            Assert.That(effectsSlider, Is.Not.Null);
-            Assert.That(musicSlider, Is.Not.Null);
+            Slider ambientSlider = ctrl.Root.Q<Slider>("options-audio-ambient-slider");
+            Slider uiSlider = ctrl.Root.Q<Slider>("options-audio-ui-slider");
+            Toggle muteBgToggle = ctrl.Root.Q<Toggle>("options-audio-mute-bg-toggle");
             Assert.That(masterSlider.worldBound.yMax, Is.LessThanOrEqualTo(effectsSlider.worldBound.yMin + 1f), "Master & Effects sliders overlap.");
             Assert.That(effectsSlider.worldBound.yMax, Is.LessThanOrEqualTo(musicSlider.worldBound.yMin + 1f), "Effects & Music sliders overlap.");
 
             masterSlider.value = 65f;
             effectsSlider.value = 40f;
             musicSlider.value = 25f;
+            ambientSlider.value = 55f;
+            uiSlider.value = 80f;
+            muteBgToggle.value = true;
             simulate.FrameUpdate();
 
             Assert.That(ctrl.Root.Q<Label>("options-audio-master-value").text, Is.EqualTo("65 %"));
             Assert.That(ctrl.Root.Q<Label>("options-audio-effects-value").text, Is.EqualTo("40 %"));
             Assert.That(ctrl.Root.Q<Label>("options-audio-music-value").text, Is.EqualTo("25 %"));
-            Assert.That(lastChangedSettings, Is.Not.Null);
+            Assert.That(ctrl.Root.Q<Label>("options-audio-ambient-value").text, Is.EqualTo("55 %"));
+            Assert.That(ctrl.Root.Q<Label>("options-audio-ui-value").text, Is.EqualTo("80 %"));
             Assert.That(lastChangedSettings.Audio.MasterVolume, Is.EqualTo(0.65f).Within(0.01f));
             Assert.That(lastChangedSettings.Audio.EffectsVolume, Is.EqualTo(0.40f).Within(0.01f));
             Assert.That(lastChangedSettings.Audio.MusicVolume, Is.EqualTo(0.25f).Within(0.01f));
+            Assert.That(lastChangedSettings.Audio.AmbientVolume, Is.EqualTo(0.55f).Within(0.01f));
+            Assert.That(lastChangedSettings.Audio.UiVolume, Is.EqualTo(0.80f).Within(0.01f));
+            Assert.That(lastChangedSettings.Audio.MuteInBackground, Is.True);
 
-            // 4. Switch to Controls tab ("STEUERUNG"): check default "1.00", comma/dot parse & Reset button
+            // 5. Controls tab: Mouse sens, ADS sens, Invert Y, Hold/Toggle modes, keybinds table
             ClickButton(tabControls);
             simulate.FrameUpdate();
-
             Assert.That(ctrl.ActiveCategory, Is.EqualTo(OptionsCategory.Controls));
-            Assert.That(ctrl.Root.Q("options-panel-controls").ClassListContains("hidden"), Is.False);
-            Assert.That(ctrl.Root.Q("options-panel-audio").ClassListContains("hidden"), Is.True);
-
             TextField sensField = ctrl.Root.Q<TextField>("options-controls-mouse-sens-field");
             Button resetBtn = ctrl.Root.Q<Button>("options-controls-mouse-sens-reset-btn");
-            Assert.That(sensField, Is.Not.Null);
-            Assert.That(resetBtn, Is.Not.Null);
-            Assert.That(sensField.value, Is.EqualTo("1.00"), "Default mouse sensitivity must be visibly pre-filled as 1.00.");
-            Assert.That(sensField.worldBound.xMax, Is.LessThanOrEqualTo(resetBtn.worldBound.xMin + 1f), "Sensitivity field and Reset button overlap.");
+            Assert.That(sensField.value, Is.EqualTo("1.00"));
+            Assert.That(sensField.worldBound.xMax, Is.LessThanOrEqualTo(resetBtn.worldBound.xMin + 1f));
+            Assert.That(ctrl.Root.Q("options-keybinds-table"), Is.Not.Null);
 
-            // Comma input "1,75"
             sensField.value = "1,75";
             Assert.That(ctrl.CommitMouseSensitivityInput(), Is.True);
             simulate.FrameUpdate();
             Assert.That(sensField.value, Is.EqualTo("1.75"));
             Assert.That(lastChangedSettings.Controls.MouseSensitivity, Is.EqualTo(1.75f).Within(0.005f));
 
-            // Invalid text reverts cleanly to active 1.75
             sensField.value = "nope";
             Assert.That(ctrl.CommitMouseSensitivityInput(), Is.False);
             simulate.FrameUpdate();
             Assert.That(sensField.value, Is.EqualTo("1.75"));
 
-            // Reset button restores 1.00
+            ctrl.Root.Q<Slider>("options-controls-ads-sens-slider").value = 0.65f;
+            ctrl.Root.Q<Toggle>("options-controls-invert-y-toggle").value = true;
+            ClickButton(ctrl.Root.Q<Button>("options-controls-sprint-toggle-btn"));
+            ClickButton(ctrl.Root.Q<Button>("options-controls-crouch-toggle-btn"));
+            ClickButton(ctrl.Root.Q<Button>("options-controls-ads-toggle-btn"));
+            simulate.FrameUpdate();
+            Assert.That(lastChangedSettings.Controls.AdsSensitivityMultiplier, Is.EqualTo(0.65f).Within(0.01f));
+            Assert.That(lastChangedSettings.Controls.InvertYAxis, Is.True);
+            Assert.That(lastChangedSettings.Controls.SprintMode, Is.EqualTo(InputHoldToggleMode.Toggle));
+            Assert.That(lastChangedSettings.Controls.CrouchMode, Is.EqualTo(InputHoldToggleMode.Toggle));
+            Assert.That(lastChangedSettings.Controls.AdsMode, Is.EqualTo(InputHoldToggleMode.Toggle));
+
             ClickButton(resetBtn);
             simulate.FrameUpdate();
             Assert.That(sensField.value, Is.EqualTo("1.00"));
-            Assert.That(lastChangedSettings.Controls.MouseSensitivity, Is.EqualTo(1.00f).Within(0.005f));
 
-            // 5. Switch back to Graphics and Fullscreen
-            ClickButton(tabGraphics);
+            // 6. Gameplay tab: FPS, Crosshair, Headbob, HUD scale
+            ClickButton(tabGameplay);
             simulate.FrameUpdate();
-            ClickButton(ctrl.Root.Q<Button>("options-display-fullscreen-btn"));
+            Assert.That(ctrl.ActiveCategory, Is.EqualTo(OptionsCategory.Gameplay));
+            ctrl.Root.Q<Toggle>("options-gameplay-fps-toggle").value = true;
+            ctrl.Root.Q<Toggle>("options-gameplay-crosshair-toggle").value = false;
+            ctrl.Root.Q<Slider>("options-gameplay-headbob-slider").value = 30f;
+            ClickButton(ctrl.Root.Q<Button>("options-gameplay-hudscale-large-btn"));
             simulate.FrameUpdate();
+            Assert.That(lastChangedSettings.Gameplay.ShowFpsCounter, Is.True);
+            Assert.That(lastChangedSettings.Gameplay.ShowCrosshair, Is.False);
+            Assert.That(lastChangedSettings.Gameplay.CameraBobIntensity, Is.EqualTo(0.30f).Within(0.01f));
+            Assert.That(lastChangedSettings.Gameplay.HudScale, Is.EqualTo(GameplaySettingsState.HudScaleLarge).Within(0.01f));
 
-            Assert.That(lastSelectedMode, Is.EqualTo(GameDisplayMode.Fullscreen));
-            Assert.That(ctrl.Root.Q<Label>("options-display-active-pill").text, Is.EqualTo("VOLLBILD"));
+            // 7. Global STANDARDWERTE reset button restores all defaults
+            ClickButton(ctrl.Root.Q<Button>("options-btn-defaults"));
+            simulate.FrameUpdate();
+            Assert.That(lastChangedSettings.DisplayMode, Is.EqualTo(GameDisplayMode.Fullscreen));
+            Assert.That(lastChangedSettings.UseNativeResolutionInFullscreen, Is.True);
+            Assert.That(lastChangedSettings.VSyncEnabled, Is.True);
+            Assert.That(lastChangedSettings.FpsLimit, Is.EqualTo(0));
+            Assert.That(lastChangedSettings.Graphics.QualityPreset, Is.EqualTo(GraphicsQualityPreset.High));
+            Assert.That(lastChangedSettings.Audio.MasterVolume, Is.EqualTo(1.0f).Within(0.01f));
+            Assert.That(lastChangedSettings.Controls.InvertYAxis, Is.False);
+            Assert.That(lastChangedSettings.Gameplay.ShowFpsCounter, Is.False);
+            Assert.That(lastChangedSettings.Gameplay.ShowCrosshair, Is.True);
+            Assert.That(lastChangedSettings.Gameplay.HudScale, Is.EqualTo(1.0f).Within(0.01f));
 
-            // 6. Close via Done button
+            // 8. Close via Done button & verify Raid Pause flow
             ClickButton(ctrl.Root.Q<Button>("options-btn-done"));
             simulate.FrameUpdate();
-
             Assert.That(ctrl.IsOpen, Is.False);
             Assert.That(closeCount, Is.EqualTo(1));
             Assert.That(ctrl.Root.Q("options-modal-backdrop").pickingMode, Is.EqualTo(PickingMode.Ignore));
 
-            // 7. Verify Raid Pause Menu flow
             ctrl.OpenRaidPauseMenu(GameSettingsState.CreateDefault());
             simulate.FrameUpdate();
-
             Assert.That(ctrl.IsShowingRaidPauseMenu, Is.True);
-            Assert.That(ctrl.Root.Q("options-raid-pause-card").ClassListContains("hidden"), Is.False);
-
             ClickButton(ctrl.Root.Q<Button>("raid-pause-options-button"));
             simulate.FrameUpdate();
             Assert.That(ctrl.IsShowingOptionsCard, Is.True);
             Assert.That(ctrl.Root.Q<Button>("options-btn-back-pause").ClassListContains("hidden"), Is.False);
-
             ClickButton(ctrl.Root.Q<Button>("options-btn-back-pause"));
             simulate.FrameUpdate();
             Assert.That(ctrl.IsShowingRaidPauseMenu, Is.True);
-
             ClickButton(ctrl.Root.Q<Button>("raid-pause-resume-button"));
             simulate.FrameUpdate();
             Assert.That(ctrl.IsOpen, Is.False);
@@ -199,20 +270,45 @@ namespace ZSE.Tests.PlayMode
     }
 
     /// <summary>
-    /// End-to-end scene integration tests for BUG-049:
-    /// Main Menu &amp; Hub Topbar options entry, layout safety, atomic JSON persistence roundtrip,
-    /// and In-Raid Pause/Options overlay without altering Time.timeScale.
+    /// End-to-end scene integration tests for BUG-049, BUG-055, and Issue #35:
+    /// Main Menu &amp; Hub Topbar options entry, 4K resolution/VSync/FPS/Graphics/Audio/Controls/Gameplay
+    /// persistence roundtrip, live application to scene systems, and In-Raid Pause/Options overlay.
     /// </summary>
     [TestFixture]
     public sealed class Bug049OptionsIntegrationPlayModeTests
     {
         private string _tempRoot;
+        private int _origVSync;
+        private int _origTargetFps;
+        private int _origMipmapLimit;
+        private UnityEngine.AnisotropicFiltering _origAniso;
+        private float _origLodBias;
+        private float _origUrpRenderScale;
+        private float _origUrpShadowDist;
+        private int _origUrpShadowCascades;
+        private int _origUrpMsaa;
+        private bool _capturedUrp;
 
         [SetUp]
         public void SetUp()
         {
             _tempRoot = Path.Combine(Path.GetTempPath(), "ZSE_Bug049_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_tempRoot);
+            _origVSync = QualitySettings.vSyncCount;
+            _origTargetFps = Application.targetFrameRate;
+            _origMipmapLimit = QualitySettings.globalTextureMipmapLimit;
+            _origAniso = QualitySettings.anisotropicFiltering;
+            _origLodBias = QualitySettings.lodBias;
+            UniversalRenderPipelineAsset urp = QualitySettings.renderPipeline as UniversalRenderPipelineAsset
+                                               ?? GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (urp != null)
+            {
+                _capturedUrp = true;
+                _origUrpRenderScale = urp.renderScale;
+                _origUrpShadowDist = urp.shadowDistance;
+                _origUrpShadowCascades = urp.shadowCascadeCount;
+                _origUrpMsaa = urp.msaaSampleCount;
+            }
             ZseGameApp.DestroySingletonForTests();
         }
 
@@ -221,6 +317,24 @@ namespace ZSE.Tests.PlayMode
         {
             Time.timeScale = 1f;
             AudioListener.volume = 1f;
+            QualitySettings.vSyncCount = _origVSync;
+            Application.targetFrameRate = _origTargetFps;
+            QualitySettings.globalTextureMipmapLimit = _origMipmapLimit;
+            QualitySettings.anisotropicFiltering = _origAniso;
+            QualitySettings.lodBias = _origLodBias;
+            if (_capturedUrp)
+            {
+                UniversalRenderPipelineAsset urp = QualitySettings.renderPipeline as UniversalRenderPipelineAsset
+                                                   ?? GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+                if (urp != null)
+                {
+                    urp.renderScale = _origUrpRenderScale;
+                    urp.shadowDistance = _origUrpShadowDist;
+                    urp.shadowCascadeCount = _origUrpShadowCascades;
+                    urp.msaaSampleCount = _origUrpMsaa;
+                }
+            }
+
             ZseGameApp.DestroySingletonForTests();
             yield return PlayModeSceneTestHelper.ShutdownNetworkManagers();
 
@@ -263,7 +377,7 @@ namespace ZSE.Tests.PlayMode
             yield return null;
 
             Assert.That(optionsModal.IsOpen, Is.True);
-            Assert.That(optionsModal.ActiveCategory, Is.EqualTo(OptionsCategory.Graphics));
+            Assert.That(optionsModal.ActiveCategory, Is.EqualTo(OptionsCategory.Display));
 
             // 2. Toggle to Windowed & verify persistence roundtrip on disk
             ClickButton(optionsModal.Root.Q<Button>("options-display-windowed-btn"));
@@ -355,13 +469,11 @@ namespace ZSE.Tests.PlayMode
                 Assert.That(coord.PlayerController.IsCursorLocked, Is.False, "Cursor must be unlocked while Raid options are open.");
             }
 
-            // Open full Options card from Raid Pause card
             ClickButton(coord.OptionsModal.Root.Q<Button>("raid-pause-options-button"));
             yield return null;
             Assert.That(coord.OptionsModal.IsShowingOptionsCard, Is.True);
             Assert.That(Time.timeScale, Is.EqualTo(1f).Within(0.001f));
 
-            // Close and verify gameplay resumes cleanly
             ClickButton(coord.OptionsModal.Root.Q<Button>("options-btn-done"));
             yield return null;
 
@@ -419,10 +531,9 @@ namespace ZSE.Tests.PlayMode
             Assert.That(app.GameSettings.Audio.EffectsVolume, Is.EqualTo(0.45f).Within(0.01f));
             Assert.That(app.GameSettings.Audio.MusicVolume, Is.EqualTo(0.30f).Within(0.01f));
 
-            // Capture verification screenshot for Audio tab
             yield return CaptureScreenPng("Docs/Bugs/Screenshots/Pass6_Verify/02_bug055_options_audio_sliders.png");
 
-            // 2. Switch to Controls tab ("STEUERUNG"), verify default 1.00, set "1,75"
+            // 2. Controls tab ("STEUERUNG"), verify default 1.00, set "1,75"
             ClickButton(optionsModal.Root.Q<Button>("options-tab-controls"));
             yield return null;
             yield return null;
@@ -436,7 +547,6 @@ namespace ZSE.Tests.PlayMode
 
             Assert.That(app.GameSettings.Controls.MouseSensitivity, Is.EqualTo(1.75f).Within(0.005f));
 
-            // Capture verification screenshot for Controls tab
             yield return CaptureScreenPng("Docs/Bugs/Screenshots/Pass6_Verify/03_bug055_options_controls_mouse_sens.png");
 
             // Verify JSON persistence on disk
@@ -447,7 +557,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(persisted.Audio.MusicVolume, Is.EqualTo(0.30f).Within(0.01f));
             Assert.That(persisted.Controls.MouseSensitivity, Is.EqualTo(1.75f).Within(0.005f));
 
-            // 3. Load Map01_Lindenstrasse and verify ZseProceduralAudio & ThirdPersonCapsuleController live-apply persisted settings!
+            // 3. Load Map01_Lindenstrasse and verify live-apply
             AsyncOperation loadRaid = SceneManager.LoadSceneAsync("Map01_Lindenstrasse", LoadSceneMode.Single);
             while (!loadRaid.isDone) yield return null;
             yield return null;
@@ -464,12 +574,10 @@ namespace ZSE.Tests.PlayMode
             Assert.That(procAudio.CurrentMusicGain, Is.EqualTo(0.30f).Within(0.01f));
             Assert.That(coord.PlayerController.MouseSensitivityMultiplier, Is.EqualTo(1.75f).Within(0.005f));
 
-            // Verify ApplyLookDelta scales linearly with MouseSensitivityMultiplier
             float yawStart = coord.PlayerController.CurrentYawDegrees;
             coord.PlayerController.ApplyLookDelta(new Vector2(20f, 0f));
             float deltaAt175 = Mathf.DeltaAngle(yawStart, coord.PlayerController.CurrentYawDegrees);
 
-            // Live-reset to 1.00 via in-raid Options -> STEUERUNG -> STANDARD
             coord.SetOptionsModalOpen(true, directToOptions: true);
             yield return null;
             ClickButton(coord.OptionsModal.Root.Q<Button>("options-tab-controls"));
@@ -484,8 +592,82 @@ namespace ZSE.Tests.PlayMode
             coord.PlayerController.ApplyLookDelta(new Vector2(20f, 0f));
             float deltaAt100 = Mathf.DeltaAngle(yawResetStart, coord.PlayerController.CurrentYawDegrees);
             Assert.That(deltaAt100, Is.GreaterThan(0.5f));
-            Assert.That(deltaAt175 / deltaAt100, Is.EqualTo(1.75f).Within(0.02f),
-                "BUG-055: MouseSensitivity 1.75 must scale ApplyLookDelta yaw by exactly 1.75x.");
+            Assert.That(deltaAt175 / deltaAt100, Is.EqualTo(1.75f).Within(0.02f));
+        }
+
+        [UnityTest]
+        public IEnumerator Issue35_FullSettings_LiveApplyToDisplayGraphicsAudioControlsHud_AndPersist()
+        {
+            AsyncOperation loadHub = SceneManager.LoadSceneAsync("Hub_Bunker", LoadSceneMode.Single);
+            while (!loadHub.isDone) yield return null;
+            yield return null;
+            yield return null;
+
+            ZseGameApp app = ZseGameApp.Instance;
+            OptionsModalController optionsModal = UnityEngine.Object.FindAnyObjectByType<OptionsModalController>();
+            Assert.That(app, Is.Not.Null);
+            Assert.That(optionsModal, Is.Not.Null);
+
+            string settingsDir = Path.Combine(_tempRoot, "ZSE_Settings_Issue35");
+            app.ConfigureIsolatedSettingsStore(settingsDir, reloadSettings: true);
+            yield return null;
+
+            GameSettingsState target = GameSettingsState.CreateDefault();
+            target.DisplayMode = GameDisplayMode.ExclusiveFullscreen;
+            target.SetExplicitResolution(3840, 2160);
+            target.VSyncEnabled = false;
+            target.FpsLimit = 144;
+            target.FieldOfView = 92f;
+            target.Graphics.ApplyPreset(GraphicsQualityPreset.Medium);
+            target.Audio.MasterVolume = 0.8f;
+            target.Audio.AmbientVolume = 0.35f;
+            target.Audio.UiVolume = 0.55f;
+            target.Controls.InvertYAxis = true;
+            target.Controls.AdsSensitivityMultiplier = 0.60f;
+            target.Controls.SprintMode = InputHoldToggleMode.Toggle;
+            target.Gameplay.ShowFpsCounter = true;
+            target.Gameplay.ShowCrosshair = false;
+            target.Gameplay.CameraBobIntensity = 0.25f;
+            target.Gameplay.HudScale = GameplaySettingsState.HudScaleLarge;
+
+            DisplayApplyOutcome outcome = app.ApplyAndSaveGameSettings(target);
+            yield return null;
+
+            Assert.That(outcome.Width, Is.EqualTo(3840));
+            Assert.That(outcome.Height, Is.EqualTo(2160));
+            Assert.That(outcome.FullScreenMode, Is.EqualTo(FullScreenMode.ExclusiveFullScreen));
+            Assert.That(QualitySettings.vSyncCount, Is.EqualTo(0));
+            Assert.That(Application.targetFrameRate, Is.EqualTo(144));
+            Assert.That(QualitySettings.globalTextureMipmapLimit, Is.EqualTo(1));
+
+            // Load Map01_Lindenstrasse and verify every runtime system picked up persisted settings
+            AsyncOperation loadRaid = SceneManager.LoadSceneAsync("Map01_Lindenstrasse", LoadSceneMode.Single);
+            while (!loadRaid.isDone) yield return null;
+            yield return null;
+            yield return null;
+
+            RaidGameCoordinator coord = UnityEngine.Object.FindAnyObjectByType<RaidGameCoordinator>();
+            ZseProceduralAudio procAudio = UnityEngine.Object.FindAnyObjectByType<ZseProceduralAudio>();
+            RaidHudController raidHud = UnityEngine.Object.FindAnyObjectByType<RaidHudController>();
+            Assert.That(coord, Is.Not.Null);
+            Assert.That(procAudio, Is.Not.Null);
+            Assert.That(raidHud, Is.Not.Null);
+
+            Assert.That(procAudio.CurrentAmbientGain, Is.EqualTo(0.35f).Within(0.01f));
+            Assert.That(procAudio.CurrentUiGain, Is.EqualTo(0.55f).Within(0.01f));
+            Assert.That(coord.PlayerController.InvertYAxis, Is.True);
+            Assert.That(coord.PlayerController.AdsSensitivityMultiplier, Is.EqualTo(0.60f).Within(0.01f));
+            Assert.That(coord.PlayerController.SprintMode, Is.EqualTo(InputHoldToggleMode.Toggle));
+            Assert.That(coord.PlayerController.CameraBobIntensity, Is.EqualTo(0.25f).Within(0.01f));
+            Assert.That(coord.CombatBridge.BaseCameraFov, Is.EqualTo(92f).Within(0.1f));
+            Assert.That(raidHud.IsFpsCounterVisible, Is.True);
+            Assert.That(raidHud.IsCrosshairSettingEnabled, Is.False);
+            Assert.That(raidHud.CurrentHudScale, Is.EqualTo(GameplaySettingsState.HudScaleLarge).Within(0.01f));
+
+            // Verify InvertY actually flips pitch direction
+            float pitchBefore = coord.PlayerController.CurrentPitchDegrees;
+            coord.PlayerController.ApplyLookDelta(new Vector2(0f, 10f));
+            Assert.That(coord.PlayerController.CurrentPitchDegrees, Is.GreaterThan(pitchBefore));
         }
 
         private static IEnumerator CaptureScreenPng(string relativePath)

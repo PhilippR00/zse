@@ -1,12 +1,13 @@
 /* ============================================================================
 ZSE — SHARED OPTIONS & RAID PAUSE MODAL STYLESHEET
 Clean-Gritty Tactical Civil-Defense Command Console (matching ZseArtPalette)
+Responsive from 1280x720 up to 3840x2160 (4K UHD) — zero deprecated properties
 ============================================================================ */
 
 :root {
-    --opt-backdrop: rgba(8, 12, 16, 0.78);
-    --opt-panel-bg: rgba(16, 22, 29, 0.96);
-    --opt-rail-bg: rgba(12, 17, 23, 0.92);
+    --opt-backdrop: rgba(8, 12, 16, 0.80);
+    --opt-panel-bg: rgba(16, 22, 29, 0.97);
+    --opt-tabbar-bg: rgba(11, 16, 22, 0.95);
     --opt-card-bg: rgba(29, 36, 44, 0.88);
     --opt-card-elevated: rgba(40, 48, 58, 0.95);
     --opt-amber: #D9A426;
@@ -35,7 +36,7 @@ Clean-Gritty Tactical Civil-Defense Command Console (matching ZseArtPalette)
     background-color: var(--opt-backdrop);
     justify-content: center;
     align-items: center;
-    padding: 32px;
+    padding: 24px;
 }
 
 .options-top-accent {
@@ -93,11 +94,14 @@ COMPACT IN-RAID PAUSE CARD
 }
 
 /* ============================================================================
-MAIN OPTIONS MODAL CARD
+MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
 ============================================================================ */
 .options-modal-card {
-    width: 820px;
-    min-height: 460px;
+    width: 960px;
+    max-width: 94%;
+    height: 620px;
+    max-height: 92%;
+    min-height: 420px;
     background-color: var(--opt-panel-bg);
     border-width: 1px;
     border-top-color: var(--opt-hairline-strong);
@@ -113,7 +117,7 @@ MAIN OPTIONS MODAL CARD
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding: 18px 24px 14px;
+    padding: 14px 22px 12px;
     border-bottom-width: 1px;
     border-bottom-color: var(--opt-hairline);
     flex-shrink: 0;
@@ -134,61 +138,50 @@ MAIN OPTIONS MODAL CARD
 
 .options-title {
     color: var(--opt-text-primary);
-    font-size: 22px;
+    font-size: 21px;
     -unity-font-style: bold;
     letter-spacing: 1.4px;
     margin-top: 2px;
 }
 
-.options-body {
+/* Horizontal Top Category Tab Bar */
+.options-top-tabs {
     flex-direction: row;
-    flex-grow: 1;
-    min-height: 310px;
-}
-
-/* Left Category Sidebar */
-.options-nav-rail {
-    width: 196px;
+    align-items: stretch;
+    background-color: var(--opt-tabbar-bg);
+    border-bottom-width: 1px;
+    border-bottom-color: var(--opt-hairline);
+    padding: 8px 22px;
     flex-shrink: 0;
-    background-color: var(--opt-rail-bg);
-    border-right-width: 1px;
-    border-right-color: var(--opt-hairline);
-    padding: 18px 14px;
-    flex-direction: column;
-}
-
-.options-rail-heading {
-    color: var(--opt-text-muted);
-    font-size: 10px;
-    -unity-font-style: bold;
-    letter-spacing: 1.3px;
-    margin-bottom: 10px;
-    padding-left: 8px;
 }
 
 .options-cat-btn {
-    height: 42px;
-    padding-left: 14px;
-    padding-right: 12px;
-    margin: 0 0 8px 0;
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+    height: 36px;
+    margin: 0 6px 0 0;
+    padding-left: 8px;
+    padding-right: 8px;
     background-color: rgba(29, 36, 44, 0.55);
     color: var(--opt-text-secondary);
-    font-size: 13px;
+    font-size: 12px;
     -unity-font-style: bold;
-    letter-spacing: 1.3px;
-    -unity-text-align: middle-left;
-    border-width: 1px 1px 1px 3px;
+    letter-spacing: 1.1px;
+    -unity-text-align: middle-center;
+    border-width: 1px 1px 2px 1px;
     border-top-color: var(--opt-hairline);
     border-right-color: var(--opt-hairline);
-    border-bottom-color: var(--opt-hairline);
-    border-left-color: transparent;
+    border-bottom-color: transparent;
+    border-left-color: var(--opt-hairline);
     border-radius: 2px;
-    transition-property: background-color, border-left-color, color;
+    flex-shrink: 0;
+    transition-property: background-color, border-bottom-color, color;
     transition-duration: 120ms;
 }
 
 .options-cat-btn-last {
-    margin-bottom: 0;
+    margin-right: 0;
 }
 
 .options-cat-btn:hover {
@@ -201,8 +194,8 @@ MAIN OPTIONS MODAL CARD
     color: var(--opt-amber);
     border-top-color: rgba(217, 164, 38, 0.45);
     border-right-color: rgba(217, 164, 38, 0.45);
-    border-bottom-color: rgba(217, 164, 38, 0.45);
-    border-left-color: var(--opt-amber);
+    border-bottom-color: var(--opt-amber);
+    border-left-color: rgba(217, 164, 38, 0.45);
 }
 
 .options-cat-btn-active:hover {
@@ -210,26 +203,32 @@ MAIN OPTIONS MODAL CARD
     color: var(--opt-amber-hover);
 }
 
-/* Right Content Pane */
-.options-content-pane {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-width: 0;
-    padding: 20px 24px;
+/* Scrollable Body Container */
+.options-body {
     flex-direction: column;
+    flex-grow: 1;
+    min-height: 0;
+    min-width: 0;
+}
+
+.options-content-scroll {
+    flex-grow: 1;
+    min-height: 0;
+    padding: 16px 22px;
 }
 
 .options-panel {
     flex-direction: column;
-    flex-grow: 1;
+    flex-shrink: 0;
+    padding-bottom: 8px;
 }
 
 .options-section-header {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding-bottom: 10px;
-    margin-bottom: 16px;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
     border-bottom-width: 1px;
     border-bottom-color: var(--opt-hairline);
     flex-shrink: 0;
@@ -237,7 +236,7 @@ MAIN OPTIONS MODAL CARD
 
 .options-section-title {
     color: var(--opt-text-primary);
-    font-size: 15px;
+    font-size: 14px;
     -unity-font-style: bold;
     letter-spacing: 1.2px;
 }
@@ -259,12 +258,6 @@ MAIN OPTIONS MODAL CARD
     color: var(--opt-amber);
 }
 
-.options-pill-muted {
-    background-color: rgba(45, 50, 56, 0.78);
-    border-color: var(--opt-hairline-strong);
-    color: var(--opt-text-secondary);
-}
-
 .options-setting-row {
     flex-direction: row;
     justify-content: space-between;
@@ -273,9 +266,13 @@ MAIN OPTIONS MODAL CARD
     border-width: 1px;
     border-color: var(--opt-hairline);
     border-radius: 3px;
-    padding: 14px 16px;
-    margin-bottom: 14px;
+    padding: 10px 14px;
+    margin-bottom: 8px;
     flex-shrink: 0;
+}
+
+.options-row-last {
+    margin-bottom: 0;
 }
 
 .options-setting-copy {
@@ -288,7 +285,7 @@ MAIN OPTIONS MODAL CARD
 
 .options-setting-label {
     color: var(--opt-text-primary);
-    font-size: 13px;
+    font-size: 12px;
     -unity-font-style: bold;
     letter-spacing: 1px;
 }
@@ -296,10 +293,75 @@ MAIN OPTIONS MODAL CARD
 .options-setting-desc {
     color: var(--opt-text-secondary);
     font-size: 11px;
-    margin-top: 4px;
+    margin-top: 2px;
     white-space: normal;
 }
 
+/* Dropdowns */
+.options-dropdown {
+    width: 248px;
+    min-width: 180px;
+    height: 34px;
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.options-dropdown .unity-base-popup-field__input {
+    height: 34px;
+    margin: 0;
+    padding-left: 10px;
+    padding-right: 8px;
+    background-color: rgba(12, 17, 23, 0.96);
+    border-width: 1px;
+    border-color: var(--opt-hairline-strong);
+    border-radius: 2px;
+    color: var(--opt-text-primary);
+    font-size: 12px;
+    -unity-font-style: bold;
+}
+
+.options-dropdown:hover .unity-base-popup-field__input {
+    border-color: var(--opt-amber);
+}
+
+.options-dropdown .unity-base-popup-field__text {
+    color: var(--opt-text-primary);
+}
+
+/* Toggle Switch */
+.options-toggle {
+    min-width: 84px;
+    margin: 0;
+    flex-shrink: 0;
+    color: var(--opt-text-primary);
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+    flex-direction: row-reverse;
+    align-items: center;
+}
+
+.options-toggle .unity-toggle__input {
+    flex-grow: 0;
+    margin-left: 8px;
+}
+
+.options-toggle .unity-toggle__checkmark {
+    width: 18px;
+    height: 18px;
+    background-color: rgba(12, 17, 23, 0.96);
+    border-width: 1px;
+    border-color: var(--opt-hairline-strong);
+    border-radius: 2px;
+}
+
+.options-toggle:checked .unity-toggle__checkmark {
+    background-color: var(--opt-amber);
+    border-color: #F3D175;
+    -unity-background-image-tint-color: var(--opt-text-dark);
+}
+
+/* Segmented Buttons */
 .options-segment-group {
     flex-direction: row;
     align-items: center;
@@ -307,21 +369,30 @@ MAIN OPTIONS MODAL CARD
 }
 
 .options-segment-btn {
-    height: 36px;
-    min-width: 118px;
-    padding-left: 12px;
-    padding-right: 12px;
-    margin: 0 6px 0 0;
+    height: 34px;
+    min-width: 96px;
+    padding-left: 10px;
+    padding-right: 10px;
+    margin: 0 5px 0 0;
     background-color: rgba(16, 22, 29, 0.90);
     color: var(--opt-text-secondary);
     font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 1px;
+    letter-spacing: 0.9px;
     border-width: 1px;
     border-color: var(--opt-hairline-strong);
     border-radius: 2px;
+    flex-shrink: 0;
     transition-property: background-color, border-top-color, border-bottom-color, border-left-color, border-right-color, color;
     transition-duration: 120ms;
+}
+
+.options-segment-btn-compact {
+    min-width: 108px;
+}
+
+.options-segment-btn-narrow {
+    min-width: 72px;
 }
 
 .options-segment-btn-last {
@@ -353,9 +424,13 @@ MAIN OPTIONS MODAL CARD
     border-bottom-color: var(--opt-hairline);
     border-left-color: var(--opt-amber);
     border-radius: 2px;
-    padding: 12px 14px;
+    padding: 10px 14px;
     flex-direction: column;
     flex-shrink: 0;
+}
+
+.options-keybind-callout {
+    margin-bottom: 10px;
 }
 
 .options-micro-label {
@@ -368,24 +443,20 @@ MAIN OPTIONS MODAL CARD
 
 .options-info-text {
     color: var(--opt-text-secondary);
-    font-size: 12px;
+    font-size: 11px;
     white-space: normal;
 }
 
-/* Audio Sliders & Controls Inputs (BUG-055) */
+/* Sliders */
 .options-slider-row {
     flex-direction: column;
     background-color: var(--opt-card-bg);
     border-width: 1px;
     border-color: var(--opt-hairline);
     border-radius: 3px;
-    padding: 12px 16px 10px;
-    margin-bottom: 10px;
+    padding: 10px 14px 8px;
+    margin-bottom: 8px;
     flex-shrink: 0;
-}
-
-.options-slider-row-last {
-    margin-bottom: 0;
 }
 
 .options-slider-header {
@@ -396,11 +467,11 @@ MAIN OPTIONS MODAL CARD
 
 .options-slider-desc {
     margin-top: 2px;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
 }
 
 .options-value-badge {
-    min-width: 56px;
+    min-width: 58px;
     padding: 2px 8px;
     background-color: rgba(217, 164, 38, 0.16);
     border-width: 1px;
@@ -417,31 +488,6 @@ MAIN OPTIONS MODAL CARD
     height: 22px;
     margin: 0;
     padding: 0;
-}
-
-.opt-danger-btn {
-    height: 36px;
-    padding-left: 16px;
-    padding-right: 16px;
-    background-color: rgba(140, 42, 34, 0.88);
-    border-width: 1px;
-    border-color: rgba(235, 114, 102, 0.72);
-    border-radius: 3px;
-    color: #FFEAE7;
-    font-size: 12px;
-    -unity-font-style: bold;
-    letter-spacing: 1px;
-}
-
-.opt-danger-btn:hover {
-    background-color: rgba(178, 52, 42, 0.96);
-    border-color: #FFABA2;
-}
-
-.opt-danger-btn-armed {
-    background-color: rgba(204, 46, 36, 0.98);
-    border-color: #FFD0CA;
-    color: #FFFFFF;
 }
 
 .options-slider .unity-base-slider__input {
@@ -471,6 +517,7 @@ MAIN OPTIONS MODAL CARD
     background-color: var(--opt-amber-hover);
 }
 
+/* Controls Input Group */
 .options-input-group {
     flex-direction: row;
     align-items: center;
@@ -478,14 +525,14 @@ MAIN OPTIONS MODAL CARD
 }
 
 .options-number-field {
-    width: 96px;
-    height: 36px;
+    width: 92px;
+    height: 34px;
     margin: 0 8px 0 0;
     padding: 0;
 }
 
 .options-number-field .unity-base-text-field__input {
-    height: 36px;
+    height: 34px;
     background-color: rgba(12, 17, 23, 0.96);
     color: var(--opt-text-primary);
     font-size: 13px;
@@ -505,9 +552,57 @@ MAIN OPTIONS MODAL CARD
 }
 
 .options-reset-btn {
-    height: 36px;
-    min-width: 102px;
+    height: 34px;
+    min-width: 98px;
     margin: 0;
+}
+
+/* Keybinds Reference Table */
+.options-keybinds-card {
+    background-color: rgba(14, 20, 26, 0.78);
+    border-width: 1px;
+    border-color: var(--opt-hairline);
+    border-radius: 3px;
+    padding: 10px 14px;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.options-keybind-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.options-keybind-item {
+    width: 50%;
+    flex-direction: row;
+    align-items: center;
+    padding-right: 12px;
+    margin-bottom: 6px;
+    flex-shrink: 0;
+}
+
+.options-key-badge {
+    min-width: 82px;
+    padding: 2px 6px;
+    margin-right: 8px;
+    background-color: rgba(29, 36, 44, 0.95);
+    border-width: 1px;
+    border-color: rgba(217, 164, 38, 0.55);
+    border-radius: 2px;
+    color: var(--opt-amber);
+    font-size: 10px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    flex-shrink: 0;
+}
+
+.options-key-action {
+    color: var(--opt-text-secondary);
+    font-size: 11px;
+    flex-shrink: 1;
+    min-width: 0;
 }
 
 /* Footer */
@@ -515,8 +610,8 @@ MAIN OPTIONS MODAL CARD
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding: 14px 24px;
-    background-color: rgba(12, 17, 23, 0.92);
+    padding: 12px 22px;
+    background-color: rgba(12, 17, 23, 0.94);
     border-top-width: 1px;
     border-top-color: var(--opt-hairline);
     flex-shrink: 0;
@@ -526,7 +621,7 @@ MAIN OPTIONS MODAL CARD
     color: var(--opt-moss-bright);
     font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 0.6px;
+    letter-spacing: 0.5px;
     flex-shrink: 1;
     min-width: 0;
     margin-right: 12px;
@@ -541,8 +636,9 @@ MAIN OPTIONS MODAL CARD
 
 .options-footer-btn {
     height: 36px;
-    min-width: 108px;
+    min-width: 102px;
     margin-right: 8px;
+    flex-shrink: 0;
 }
 
 .options-footer-btn-last {
@@ -550,14 +646,39 @@ MAIN OPTIONS MODAL CARD
 }
 
 /* Shared Modal Buttons */
+.opt-danger-btn {
+    height: 36px;
+    padding-left: 14px;
+    padding-right: 14px;
+    background-color: rgba(140, 42, 34, 0.88);
+    border-width: 1px;
+    border-color: rgba(235, 114, 102, 0.72);
+    border-radius: 3px;
+    color: #FFEAE7;
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+}
+
+.opt-danger-btn:hover {
+    background-color: rgba(178, 52, 42, 0.96);
+    border-color: #FFABA2;
+}
+
+.opt-danger-btn-armed {
+    background-color: rgba(204, 46, 36, 0.98);
+    border-color: #FFD0CA;
+    color: #FFFFFF;
+}
+
 .opt-primary-btn {
-    padding-left: 18px;
-    padding-right: 18px;
+    padding-left: 16px;
+    padding-right: 16px;
     background-color: var(--opt-amber);
     color: var(--opt-text-dark);
-    font-size: 13px;
+    font-size: 12px;
     -unity-font-style: bold;
-    letter-spacing: 1.4px;
+    letter-spacing: 1.2px;
     border-width: 1px 1px 2px;
     border-top-color: #F3D175;
     border-right-color: var(--opt-amber);
@@ -573,13 +694,13 @@ MAIN OPTIONS MODAL CARD
 }
 
 .opt-secondary-btn {
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: 14px;
+    padding-right: 14px;
     background-color: var(--opt-card-elevated);
     color: var(--opt-text-primary);
-    font-size: 12px;
+    font-size: 11px;
     -unity-font-style: bold;
-    letter-spacing: 1.2px;
+    letter-spacing: 1px;
     border-width: 1px;
     border-color: var(--opt-hairline-strong);
     border-radius: 2px;

@@ -264,6 +264,14 @@ namespace ZSE.Game.Runtime
             return ApplyAndSaveGameSettings(next);
         }
 
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (_initialized && _gameSettings != null)
+            {
+                AudioSettingsApplier.Apply(_gameSettings, hasFocus);
+            }
+        }
+
         public void SetAudioSettings(float masterVolume, float effectsVolume, float musicVolume)
         {
             InitializeIfNeeded();
@@ -275,6 +283,11 @@ namespace ZSE.Game.Runtime
             next.Audio.MusicVolume = musicVolume;
             next.Audio.Muted = false;
             ApplyAndSaveGameSettings(next);
+        }
+
+        public DisplayApplyOutcome ResetGameSettingsToDefaults()
+        {
+            return ApplyAndSaveGameSettings(GameSettingsState.CreateDefault());
         }
 
         public void SetMouseSensitivity(float mouseSensitivity)

@@ -43,9 +43,28 @@ namespace ZSE.Game.Runtime
         private bool _useSimulatedInput;
         private Vector2 _simulatedMoveInput;
         private bool _simulatedSprint;
+        private bool _invertYAxis;
+        private float _adsSensitivityMultiplier = ControlsSettingsState.DefaultAdsSensitivityMultiplier;
+        private InputHoldToggleMode _sprintMode = InputHoldToggleMode.Hold;
+        private InputHoldToggleMode _crouchMode = InputHoldToggleMode.Hold;
+        private InputHoldToggleMode _adsMode = InputHoldToggleMode.Hold;
+        private bool _sprintToggleActive;
+        private bool _crouchToggleActive;
+        private bool _isCrouching;
+        private float _crouchCameraOffsetY;
+        private float _cameraBobIntensity = GameplaySettingsState.DefaultCameraBobIntensity;
+        private float _cameraBobPhase;
+        private float _currentCameraBobOffsetY;
 
         public Vector2 CurrentMoveInput { get; private set; }
         public bool IsSprinting { get; private set; }
+        public bool IsCrouching => _isCrouching;
+        public bool InvertYAxis => _invertYAxis;
+        public float AdsSensitivityMultiplier => _adsSensitivityMultiplier;
+        public InputHoldToggleMode SprintMode => _sprintMode;
+        public InputHoldToggleMode CrouchMode => _crouchMode;
+        public InputHoldToggleMode AdsMode => _adsMode;
+        public float CameraBobIntensity => _cameraBobIntensity;
 
         /// <summary>Issue #38: Raw local sprint request (moving + sprint held), sent to the Host as Co-op intent.</summary>
         public bool IsSprintRequested { get; private set; }
@@ -197,6 +216,12 @@ namespace ZSE.Game.Runtime
             }
 
             SyncLookFromTransform();
+            _sprintToggleActive = false;
+            _crouchToggleActive = false;
+            _isCrouching = false;
+            _crouchCameraOffsetY = 0f;
+            _currentCameraBobOffsetY = 0f;
+            _cameraBobPhase = 0f;
             ApplyLifeStateCameraPose(PlayerLifeState.Alive, 0f, immediate: true);
         }
 
@@ -268,12 +293,34 @@ namespace ZSE.Game.Runtime
             _mouseSensitivityMultiplier = ControlsSettingsState.ClampMouseSensitivity(multiplier);
         }
 
-        private void ApplySettingsFromApp(GameSettingsState settings)
+        public void ApplyControlsAndGameplaySettings(GameSettingsState settings)
         {
-            if (settings?.Controls != null)
+            if (settings == null)
+            {
+                return;
+            }
+
+            if (settings.Controls != null)
             {
                 SetMouseSensitivityMultiplier(settings.Controls.MouseSensitivity);
+                _adsSensitivityMultiplier = ControlsSettingsState.ClampAdsSensitivity(settings.Controls.AdsSensitivityMultiplier);
+                _invertYAxis = settings.Controls.InvertYAxis;
+                _sprintMode = settings.Controls.SprintMode;
+                _crouchMode = settings.Controls.CrouchMode;
+                _adsMode = settings.Controls.AdsMode;
+                if (_sprintMode == InputHoldToggleMode.Hold) _sprintToggleActive = false;
+                if (_crouchMode == InputHoldToggleMode.Hold) _crouchToggleActive = false;
             }
+
+            if (settings.Gameplay != null)
+            {
+                _cameraBobIntensity = GameplaySettingsState.ClampCameraBob(settings.Gameplay.CameraBobIntensity);
+            }
+        }
+
+        private void ApplySettingsFromApp(GameSettingsState settings)
+        {
+            ApplyControlsAndGameplaySettings(settings);
         }
 
         private void HandleGameSettingsChanged(GameSettingsState settings)
@@ -283,9 +330,13 @@ namespace ZSE.Game.Runtime
 
         public void ApplyLookDelta(Vector2 deltaPixels)
         {
-            float scale = _mouseSensitivityMultiplier;
+            float adsFactor = (_combatBridge != null && _combatBridge.IsAimingDownSights)
+                ? _adsSensitivityMultiplier
+                : 1.0f;
+            float scale = _mouseSensitivityMultiplier * adsFactor;
+            float ySign = _invertYAxis ? 1f : -1f;
             _yawDegrees = Mathf.Repeat(_yawDegrees + (deltaPixels.x * _mouseSensitivityX * scale), 360f);
-            _pitchDegrees = Mathf.Clamp(_pitchDegrees - (deltaPixels.y * _mouseSensitivityY * scale), _minPitchDegrees, _maxPitchDegrees);
+            _pitchDegrees = Mathf.Clamp(_pitchDegrees + (ySign * deltaPixels.y * _mouseSensitivityY * scale), _minPitchDegrees, _maxPitchDegrees);
             ApplyCameraRigRotation();
         }
 
@@ -344,22 +395,102 @@ namespace ZSE.Game.Runtime
                 : (_useSimulatedInput
                     ? _simulatedMoveInput
                     : (_moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero));
-            bool wantsSprint = !uiModalBlocked && (_useSimulatedInput
-                ? _simulatedSprint
-                : (_sprintAction != null && _sprintAction.IsPressed()));
 
             bool isMoving = moveInput.sqrMagnitude > 0.01f;
+            bool crouchPressedThisFrame = false;
+            bool crouchHeld = false;
+            bool sprintPressedThisFrame = false;
+            bool sprintHeld = false;
+            if (!_useSimulatedInput && !uiModalBlocked)
+            {
+                Keyboard kb = Keyboard.current;
+                if (kb != null)
+                {
+                    crouchPressedThisFrame = kb.leftCtrlKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame;
+                    crouchHeld = kb.leftCtrlKey.isPressed || kb.cKey.isPressed;
+                }
+
+                if (_sprintAction != null)
+                {
+                    sprintPressedThisFrame = _sprintAction.WasPressedThisFrame();
+                    sprintHeld = _sprintAction.IsPressed();
+                }
+            }
+
+            if (uiModalBlocked)
+            {
+                _crouchToggleActive = false;
+                _isCrouching = false;
+                _sprintToggleActive = false;
+            }
+            else if (_crouchMode == InputHoldToggleMode.Toggle)
+            {
+                if (crouchPressedThisFrame)
+                {
+                    _crouchToggleActive = !_crouchToggleActive;
+                }
+
+                if (sprintPressedThisFrame)
+                {
+                    _crouchToggleActive = false;
+                }
+
+                _isCrouching = _crouchToggleActive;
+            }
+            else
+            {
+                _crouchToggleActive = false;
+                _isCrouching = crouchHeld;
+            }
+
+            bool wantsSprint;
+            if (uiModalBlocked || _isCrouching)
+            {
+                _sprintToggleActive = false;
+                wantsSprint = false;
+            }
+            else if (_useSimulatedInput)
+            {
+                wantsSprint = _simulatedSprint;
+            }
+            else if (_sprintMode == InputHoldToggleMode.Toggle)
+            {
+                if (sprintPressedThisFrame)
+                {
+                    _sprintToggleActive = !_sprintToggleActive;
+                }
+
+                if (!isMoving)
+                {
+                    _sprintToggleActive = false;
+                }
+
+                wantsSprint = _sprintToggleActive;
+            }
+            else
+            {
+                _sprintToggleActive = false;
+                wantsSprint = sprintHeld;
+            }
+
+            bool wasSprinting = IsSprinting;
             CurrentMoveInput = moveInput;
             IsSprintRequested = isMoving && wantsSprint;
 
             bool actuallySprinting = _combatBridge != null
                 ? _combatBridge.TickLocomotionAndTimers(Time.deltaTime, isMoving, wantsSprint)
                 : (isMoving && wantsSprint);
+            if (_sprintMode == InputHoldToggleMode.Toggle && wasSprinting && !actuallySprinting)
+            {
+                _sprintToggleActive = false;
+            }
+
             IsSprinting = actuallySprinting;
 
             // Classic over-the-shoulder WASD strafe & forward/back relative to facing yaw
             Vector3 moveDirection = ComputeFacingRelativeDirection(moveInput);
-            float speed = (actuallySprinting ? _sprintSpeed : _walkSpeed) * _moveSpeedMultiplier;
+            float postureSpeedMul = _isCrouching ? 0.60f : 1.0f;
+            float speed = (actuallySprinting ? _sprintSpeed : _walkSpeed) * _moveSpeedMultiplier * postureSpeedMul;
 
             if (_characterController.isGrounded && _verticalVelocity < 0f)
             {
@@ -373,6 +504,8 @@ namespace ZSE.Game.Runtime
             Vector3 velocity = moveDirection * speed;
             velocity.y = _verticalVelocity;
             _characterController.Move(velocity * Time.deltaTime);
+
+            UpdateAliveCameraPostureAndBob(Time.deltaTime, isMoving, actuallySprinting);
 
             if (!_useSimulatedInput && !uiModalBlocked && !consumedClickForRelock)
             {
@@ -457,6 +590,47 @@ namespace ZSE.Game.Runtime
             {
                 _combatBridge.RequestAttack(ComputeCrosshairAimDirection());
             }
+        }
+
+        private void UpdateAliveCameraPostureAndBob(float dt, bool isMoving, bool isSprinting)
+        {
+            if (_cameraTarget == null || _cameraLifeState != PlayerLifeState.Alive)
+            {
+                return;
+            }
+
+            CaptureStandingCameraPosIfNeeded();
+            if (!_hasCapturedStandingCameraPos)
+            {
+                return;
+            }
+
+            float targetCrouchY = _isCrouching ? -0.52f : 0f;
+            float alpha = 1f - Mathf.Exp(-10f * Mathf.Max(0.0001f, dt));
+            _crouchCameraOffsetY = Mathf.Lerp(_crouchCameraOffsetY, targetCrouchY, alpha);
+            if (Mathf.Abs(_crouchCameraOffsetY - targetCrouchY) < 0.0005f)
+            {
+                _crouchCameraOffsetY = targetCrouchY;
+            }
+
+            if (isMoving && _cameraBobIntensity > 0.001f)
+            {
+                float speed = isSprinting ? 12.0f : (_isCrouching ? 5.5f : 7.5f);
+                float amp = (isSprinting ? 0.042f : (_isCrouching ? 0.012f : 0.022f)) * _cameraBobIntensity;
+                _cameraBobPhase += dt * speed;
+                _currentCameraBobOffsetY = Mathf.Sin(_cameraBobPhase) * amp;
+            }
+            else
+            {
+                _cameraBobPhase = 0f;
+                _currentCameraBobOffsetY = Mathf.Lerp(_currentCameraBobOffsetY, 0f, alpha);
+                if (Mathf.Abs(_currentCameraBobOffsetY) < 0.0005f)
+                {
+                    _currentCameraBobOffsetY = 0f;
+                }
+            }
+
+            _cameraTarget.localPosition = _standingCameraTargetLocalPos + new Vector3(0f, _crouchCameraOffsetY + _currentCameraBobOffsetY, 0f);
         }
 
         private void ApplyCameraRigRotation()

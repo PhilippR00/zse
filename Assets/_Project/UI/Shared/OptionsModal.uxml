@@ -22,7 +22,7 @@
         </ui:VisualElement>
 
         <!-- ===================================================================== -->
-        <!-- MAIN OPTIONS MODAL (Grafik + Audio + Steuerung)                       -->
+        <!-- MAIN OPTIONS MODAL (Anzeige + Grafik + Audio + Steuerung + Gameplay)  -->
         <!-- ===================================================================== -->
         <ui:VisualElement name="options-modal-card" class="options-modal-card hidden">
             <ui:VisualElement class="options-top-accent" />
@@ -36,21 +36,21 @@
                 <ui:Button name="options-btn-close" text="SCHLIESSEN [ESC]" class="opt-ghost-btn" />
             </ui:VisualElement>
 
-            <!-- Body: Category Rail + Content Pane -->
+            <!-- Top Tab Navigation -->
+            <ui:VisualElement name="options-top-tabs" class="options-top-tabs">
+                <ui:Button name="options-tab-display" text="ANZEIGE" class="options-cat-btn options-cat-btn-active" />
+                <ui:Button name="options-tab-graphics" text="GRAFIK" class="options-cat-btn" />
+                <ui:Button name="options-tab-audio" text="AUDIO" class="options-cat-btn" />
+                <ui:Button name="options-tab-controls" text="STEUERUNG" class="options-cat-btn" />
+                <ui:Button name="options-tab-gameplay" text="GAMEPLAY" class="options-cat-btn options-cat-btn-last" />
+            </ui:VisualElement>
+
+            <!-- Scrollable Content Pane -->
             <ui:VisualElement class="options-body">
-                <!-- Left Category Sidebar -->
-                <ui:VisualElement name="options-nav-rail" class="options-nav-rail">
-                    <ui:Label text="KATEGORIEN" class="options-rail-heading" />
-                    <ui:Button name="options-tab-graphics" text="GRAFIK" class="options-cat-btn options-cat-btn-active" />
-                    <ui:Button name="options-tab-audio" text="AUDIO" class="options-cat-btn" />
-                    <ui:Button name="options-tab-controls" text="STEUERUNG" class="options-cat-btn options-cat-btn-last" />
-                </ui:VisualElement>
+                <ui:ScrollView name="options-content-scroll" mode="Vertical" class="options-content-scroll">
 
-                <!-- Right Active Panel -->
-                <ui:VisualElement name="options-content-pane" class="options-content-pane">
-
-                    <!-- CATEGORY 1: GRAFIK -->
-                    <ui:VisualElement name="options-panel-graphics" class="options-panel">
+                    <!-- CATEGORY 1: ANZEIGE (Display) -->
+                    <ui:VisualElement name="options-panel-display" class="options-panel">
                         <ui:VisualElement class="options-section-header">
                             <ui:Label text="ANZEIGE &amp; BILDSCHIRM" class="options-section-title" />
                             <ui:Label name="options-display-active-pill" text="VOLLBILD" class="options-pill options-pill-amber" />
@@ -58,14 +58,47 @@
 
                         <ui:VisualElement class="options-setting-row">
                             <ui:VisualElement class="options-setting-copy">
-                                <ui:Label text="ANZEIGEMODUS" class="options-setting-label" />
-                                <ui:Label text="Vollbild (Randlos) nutzt die native Monitorauflösung. Fenstermodus startet ein skalierbares 16:9-Fenster." class="options-setting-desc" />
+                                <ui:Label text="AUFLÖSUNG" class="options-setting-label" />
+                                <ui:Label text="Unterstützt HD bis 4K UHD (3840 × 2160) sowie alle nativen Monitorauflösungen." class="options-setting-desc" />
                             </ui:VisualElement>
+                            <ui:DropdownField name="options-display-resolution-dropdown" class="options-dropdown" />
+                        </ui:VisualElement>
 
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="FENSTERMODUS" class="options-setting-label" />
+                                <ui:Label text="Rahmenloses Vollbild, Exklusives Vollbild oder skalierbares Desktop-Fenster." class="options-setting-desc" />
+                            </ui:VisualElement>
                             <ui:VisualElement class="options-segment-group">
                                 <ui:Button name="options-display-fullscreen-btn" text="VOLLBILD" class="options-segment-btn options-segment-btn-active" />
-                                <ui:Button name="options-display-windowed-btn" text="FENSTERMODUS" class="options-segment-btn options-segment-btn-last" />
+                                <ui:Button name="options-display-exclusive-btn" text="EXKLUSIV" class="options-segment-btn" />
+                                <ui:Button name="options-display-windowed-btn" text="FENSTER" class="options-segment-btn options-segment-btn-last" />
                             </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="VSYNC" class="options-setting-label" />
+                                <ui:Label text="Synchronisiert Bildausgabe mit der Monitor-Bildwiederholrate gegen Tearing." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:Toggle name="options-display-vsync-toggle" text="AN" value="true" class="options-toggle" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="FPS-LIMIT" class="options-setting-label" />
+                                <ui:Label text="Maximale Bildrate (wirksam, wenn VSync ausgeschaltet ist)." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:DropdownField name="options-display-fps-dropdown" class="options-dropdown" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-slider-row">
+                            <ui:VisualElement class="options-slider-header">
+                                <ui:Label text="SICHTFELD (FOV)" class="options-setting-label" />
+                                <ui:Label name="options-display-fov-value" text="68°" class="options-value-badge" />
+                            </ui:VisualElement>
+                            <ui:Label text="Horizontales/vertikales Basissichtfeld im Einsatz (60° – 110°)." class="options-setting-desc options-slider-desc" />
+                            <ui:Slider name="options-display-fov-slider" low-value="60" high-value="110" value="68" class="options-slider" />
                         </ui:VisualElement>
 
                         <ui:VisualElement class="options-info-callout">
@@ -74,7 +107,72 @@
                         </ui:VisualElement>
                     </ui:VisualElement>
 
-                    <!-- CATEGORY 2: AUDIO (Live Sliders) -->
+                    <!-- CATEGORY 2: GRAFIK (URP Forward+ / 8 GB VRAM) -->
+                    <ui:VisualElement name="options-panel-graphics" class="options-panel hidden">
+                        <ui:VisualElement class="options-section-header">
+                            <ui:Label text="GRAFIK &amp; QUALITÄT" class="options-section-title" />
+                            <ui:Label name="options-graphics-preset-pill" text="HOCH" class="options-pill options-pill-amber" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="GRAFIK-PRESET" class="options-setting-label" />
+                                <ui:Label text="Voreinstellung für alle Render-Parameter (abgestimmt auf URP Forward+ / 8 GB VRAM)." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:DropdownField name="options-graphics-preset-dropdown" class="options-dropdown" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-slider-row">
+                            <ui:VisualElement class="options-slider-header">
+                                <ui:Label text="RENDER-SKALIERUNG" class="options-setting-label" />
+                                <ui:Label name="options-graphics-renderscale-value" text="100 %" class="options-value-badge" />
+                            </ui:VisualElement>
+                            <ui:Label text="Interne 3D-Auflösung (50 % – 100 %). Ideal für hohe FPS bei 4K-Monitoren." class="options-setting-desc options-slider-desc" />
+                            <ui:Slider name="options-graphics-renderscale-slider" low-value="50" high-value="100" value="100" class="options-slider" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="SCHATTENQUALITÄT" class="options-setting-label" />
+                                <ui:Label text="Steuert Schattendistanz (40 m – 150 m) und Schattenkaskaden (1 – 4)." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:DropdownField name="options-graphics-shadow-dropdown" class="options-dropdown" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="ANTI-ALIASING (MSAA)" class="options-setting-label" />
+                                <ui:Label text="Kantenglättung für scharfe Geometrie (Aus / 2x / 4x)." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:DropdownField name="options-graphics-aa-dropdown" class="options-dropdown" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="TEXTURQUALITÄT" class="options-setting-label" />
+                                <ui:Label text="Mipmap-Stufe für Texturspeicher und Detailgrad (Voll / Halb / Viertel)." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:DropdownField name="options-graphics-texture-dropdown" class="options-dropdown" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="ANISOTROPE FILTERUNG" class="options-setting-label" />
+                                <ui:Label text="Verbessert die Schärfe von Straßen- und Bodentexturen in flachen Winkeln." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:DropdownField name="options-graphics-aniso-dropdown" class="options-dropdown" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row options-row-last">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="DETAILDISTANZ / LOD" class="options-setting-label" />
+                                <ui:Label text="Entfernung, ab der 3D-Modelle auf vereinfachte Detailstufen wechseln." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:DropdownField name="options-graphics-lod-dropdown" class="options-dropdown" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <!-- CATEGORY 3: AUDIO (Live Sliders) -->
                     <ui:VisualElement name="options-panel-audio" class="options-panel hidden">
                         <ui:VisualElement class="options-section-header">
                             <ui:Label text="AUDIO &amp; SOUND" class="options-section-title" />
@@ -92,14 +190,14 @@
 
                         <ui:VisualElement class="options-slider-row">
                             <ui:VisualElement class="options-slider-header">
-                                <ui:Label text="SOUNDS" class="options-setting-label" />
+                                <ui:Label text="EFFEKTE (SFX)" class="options-setting-label" />
                                 <ui:Label name="options-audio-effects-value" text="100 %" class="options-value-badge" />
                             </ui:VisualElement>
-                            <ui:Label text="Schritte, Schüsse, Schläge, Treffer, Loot &amp; Umgebungsgeräusche." class="options-setting-desc options-slider-desc" />
+                            <ui:Label text="Schritte, Schüsse, Nahkampf, Treffer, Nachladen &amp; Loot." class="options-setting-desc options-slider-desc" />
                             <ui:Slider name="options-audio-effects-slider" low-value="0" high-value="100" value="100" class="options-slider" />
                         </ui:VisualElement>
 
-                        <ui:VisualElement class="options-slider-row options-slider-row-last">
+                        <ui:VisualElement class="options-slider-row">
                             <ui:VisualElement class="options-slider-header">
                                 <ui:Label text="MUSIK" class="options-setting-label" />
                                 <ui:Label name="options-audio-music-value" text="100 %" class="options-value-badge" />
@@ -107,9 +205,35 @@
                             <ui:Label text="Lautstärke für Menü-, Bunker- und Hintergrundmusik." class="options-setting-desc options-slider-desc" />
                             <ui:Slider name="options-audio-music-slider" low-value="0" high-value="100" value="100" class="options-slider" />
                         </ui:VisualElement>
+
+                        <ui:VisualElement class="options-slider-row">
+                            <ui:VisualElement class="options-slider-header">
+                                <ui:Label text="UMGEBUNG (AMBIENCE)" class="options-setting-label" />
+                                <ui:Label name="options-audio-ambient-value" text="100 %" class="options-value-badge" />
+                            </ui:VisualElement>
+                            <ui:Label text="Wind, Wetter-Atmosphäre und entfernte Sektorgeräusche." class="options-setting-desc options-slider-desc" />
+                            <ui:Slider name="options-audio-ambient-slider" low-value="0" high-value="100" value="100" class="options-slider" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-slider-row">
+                            <ui:VisualElement class="options-slider-header">
+                                <ui:Label text="UI-FEEDBACK" class="options-setting-label" />
+                                <ui:Label name="options-audio-ui-value" text="100 %" class="options-value-badge" />
+                            </ui:VisualElement>
+                            <ui:Label text="Klicks, Menüwechsel und Benachrichtigungstöne." class="options-setting-desc options-slider-desc" />
+                            <ui:Slider name="options-audio-ui-slider" low-value="0" high-value="100" value="100" class="options-slider" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row options-row-last">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="STUMM IM HINTERGRUND" class="options-setting-label" />
+                                <ui:Label text="Schaltet die Audioausgabe stumm, wenn das Spielfenster den Fokus verliert." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:Toggle name="options-audio-mute-bg-toggle" text="AUS" value="false" class="options-toggle" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
 
-                    <!-- CATEGORY 3: STEUERUNG -->
+                    <!-- CATEGORY 4: STEUERUNG & TASTENBELEGUNG -->
                     <ui:VisualElement name="options-panel-controls" class="options-panel hidden">
                         <ui:VisualElement class="options-section-header">
                             <ui:Label text="STEUERUNG &amp; KAMERA" class="options-section-title" />
@@ -121,29 +245,178 @@
                                 <ui:Label text="MAUSEMPFINDLICHKEIT" class="options-setting-label" />
                                 <ui:Label text="Multiplikator für Kamera- und Zielbewegung (Standard: 1.00 · Bereich: 0.10 – 5.00)." class="options-setting-desc" />
                             </ui:VisualElement>
-
                             <ui:VisualElement class="options-input-group">
                                 <ui:TextField name="options-controls-mouse-sens-field" value="1.00" max-length="8" class="options-number-field" />
                                 <ui:Button name="options-controls-mouse-sens-reset-btn" text="STANDARD" class="opt-secondary-btn options-reset-btn" />
                             </ui:VisualElement>
                         </ui:VisualElement>
 
-                        <ui:VisualElement class="options-info-callout">
+                        <ui:VisualElement class="options-slider-row">
+                            <ui:VisualElement class="options-slider-header">
+                                <ui:Label text="ADS-EMPFINDLICHKEIT" class="options-setting-label" />
+                                <ui:Label name="options-controls-ads-sens-value" text="1.00×" class="options-value-badge" />
+                            </ui:VisualElement>
+                            <ui:Label text="Multiplikator während des Zielens über Kimme &amp; Korn / Visier (0.20× – 1.50×)." class="options-setting-desc options-slider-desc" />
+                            <ui:Slider name="options-controls-ads-sens-slider" low-value="0.2" high-value="1.5" value="1.0" class="options-slider" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="Y-ACHSE INVERTIEREN" class="options-setting-label" />
+                                <ui:Label text="Kehrt die vertikale Kamerasteuerung (Maus hoch/runter) um." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:Toggle name="options-controls-invert-y-toggle" text="AUS" value="false" class="options-toggle" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="SPRINT-MODUS" class="options-setting-label" />
+                                <ui:Label text="Shift gedrückt halten oder einmal drücken zum Umschalten." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="options-segment-group">
+                                <ui:Button name="options-controls-sprint-hold-btn" text="HALTEN" class="options-segment-btn options-segment-btn-compact options-segment-btn-active" />
+                                <ui:Button name="options-controls-sprint-toggle-btn" text="UMSCHALTEN" class="options-segment-btn options-segment-btn-compact options-segment-btn-last" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="DUCKEN-MODUS" class="options-setting-label" />
+                                <ui:Label text="Strg oder C gedrückt halten oder einmal drücken zum Umschalten." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="options-segment-group">
+                                <ui:Button name="options-controls-crouch-hold-btn" text="HALTEN" class="options-segment-btn options-segment-btn-compact options-segment-btn-active" />
+                                <ui:Button name="options-controls-crouch-toggle-btn" text="UMSCHALTEN" class="options-segment-btn options-segment-btn-compact options-segment-btn-last" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="ZIELEN / ADS-MODUS" class="options-setting-label" />
+                                <ui:Label text="Rechte Maustaste gedrückt halten oder umschalten." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="options-segment-group">
+                                <ui:Button name="options-controls-ads-hold-btn" text="HALTEN" class="options-segment-btn options-segment-btn-compact options-segment-btn-active" />
+                                <ui:Button name="options-controls-ads-toggle-btn" text="UMSCHALTEN" class="options-segment-btn options-segment-btn-compact options-segment-btn-last" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-info-callout options-keybind-callout">
                             <ui:Label text="HINWEIS" class="options-micro-label" />
                             <ui:Label name="options-controls-status-label" text="Aktive Mausempfindlichkeit: 1.00× (Standard: 1.00). Eingabe mit Punkt oder Komma; Enter oder Fokuswechsel übernimmt sofort." class="options-info-text" />
                         </ui:VisualElement>
+
+                        <ui:VisualElement name="options-keybinds-table" class="options-keybinds-card">
+                            <ui:Label text="TASTENBELEGUNG (REFERENZ)" class="options-micro-label" />
+                            <ui:VisualElement class="options-keybind-grid">
+                                <ui:VisualElement class="options-keybind-item">
+                                    <ui:Label text="WASD" class="options-key-badge" />
+                                    <ui:Label text="Bewegung" class="options-key-action" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="options-keybind-item">
+                                    <ui:Label text="SHIFT" class="options-key-badge" />
+                                    <ui:Label text="Sprinten" class="options-key-action" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="options-keybind-item">
+                                    <ui:Label text="STRG / C" class="options-key-badge" />
+                                    <ui:Label text="Ducken" class="options-key-action" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="options-keybind-item">
+                                    <ui:Label text="LMB / RMB" class="options-key-badge" />
+                                    <ui:Label text="Angriff / Zielen (ADS)" class="options-key-action" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="options-keybind-item">
+                                    <ui:Label text="1 / 2" class="options-key-badge" />
+                                    <ui:Label text="Nahkampf / Schusswaffe" class="options-key-action" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="options-keybind-item">
+                                    <ui:Label text="R" class="options-key-badge" />
+                                    <ui:Label text="Nachladen / Drehen" class="options-key-action" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="options-keybind-item">
+                                    <ui:Label text="E" class="options-key-badge" />
+                                    <ui:Label text="Looten / Wiederbeleben" class="options-key-action" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="options-keybind-item">
+                                    <ui:Label text="TAB / I" class="options-key-badge" />
+                                    <ui:Label text="Inventar / Rucksack" class="options-key-action" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="options-keybind-item">
+                                    <ui:Label text="B / V / H" class="options-key-badge" />
+                                    <ui:Label text="Verband / Medkit / Gegenmittel" class="options-key-action" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="options-keybind-item">
+                                    <ui:Label text="F / N" class="options-key-badge" />
+                                    <ui:Label text="Taschenlampe / Tag-Nacht" class="options-key-action" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="options-keybind-item">
+                                    <ui:Label text="Q / E" class="options-key-badge" />
+                                    <ui:Label text="Zuschauer-Ziel wechseln" class="options-key-action" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="options-keybind-item">
+                                    <ui:Label text="ESC" class="options-key-badge" />
+                                    <ui:Label text="Menü / Maus entsperren" class="options-key-action" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
                     </ui:VisualElement>
 
-                </ui:VisualElement>
+                    <!-- CATEGORY 5: GAMEPLAY & HUD -->
+                    <ui:VisualElement name="options-panel-gameplay" class="options-panel hidden">
+                        <ui:VisualElement class="options-section-header">
+                            <ui:Label text="GAMEPLAY &amp; HUD" class="options-section-title" />
+                            <ui:Label name="options-gameplay-status-pill" text="100 %" class="options-pill options-pill-amber" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="FPS-ZÄHLER ANZEIGEN" class="options-setting-label" />
+                                <ui:Label text="Zeigt die aktuelle Bildrate als dezente Anzeige im Einsatz-HUD." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:Toggle name="options-gameplay-fps-toggle" text="AUS" value="false" class="options-toggle" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="FADENKREUZ ANZEIGEN" class="options-setting-label" />
+                                <ui:Label text="Schaltet das zentrale Hüftfeuer-Fadenkreuz im Raid ein oder aus." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:Toggle name="options-gameplay-crosshair-toggle" text="AN" value="true" class="options-toggle" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-slider-row">
+                            <ui:VisualElement class="options-slider-header">
+                                <ui:Label text="KAMERAWACKELN / HEADBOB" class="options-setting-label" />
+                                <ui:Label name="options-gameplay-headbob-value" text="100 %" class="options-value-badge" />
+                            </ui:VisualElement>
+                            <ui:Label text="Intensität der Laufbewegung von Kamera und Waffe (0 % = vollständig ruhig)." class="options-setting-desc options-slider-desc" />
+                            <ui:Slider name="options-gameplay-headbob-slider" low-value="0" high-value="100" value="100" class="options-slider" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="options-setting-row options-row-last">
+                            <ui:VisualElement class="options-setting-copy">
+                                <ui:Label text="HUD-SKALIERUNG" class="options-setting-label" />
+                                <ui:Label text="Skaliert die Einsatz-HUD-Elemente eckengetreu für 1080p bis 4K." class="options-setting-desc" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="options-segment-group">
+                                <ui:Button name="options-gameplay-hudscale-compact-btn" text="90 %" class="options-segment-btn options-segment-btn-narrow" />
+                                <ui:Button name="options-gameplay-hudscale-standard-btn" text="100 %" class="options-segment-btn options-segment-btn-narrow options-segment-btn-active" />
+                                <ui:Button name="options-gameplay-hudscale-large-btn" text="115 %" class="options-segment-btn options-segment-btn-narrow options-segment-btn-last" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                </ui:ScrollView>
             </ui:VisualElement>
 
             <!-- Footer -->
             <ui:VisualElement class="options-footer">
                 <ui:Label name="options-save-status-label" text="Einstellungen werden sofort übernommen und lokal gespeichert." class="options-footer-status" />
                 <ui:VisualElement class="options-footer-actions">
+                    <ui:Button name="options-btn-defaults" text="STANDARDWERTE" class="opt-secondary-btn options-footer-btn" />
                     <ui:Button name="options-btn-quit" text="SPIEL BEENDEN" class="opt-danger-btn options-footer-btn" />
                     <ui:Button name="options-btn-back-pause" text="ZURÜCK" class="opt-secondary-btn options-footer-btn hidden" />
-                    <ui:Button name="options-btn-done" text="FERTIG" class="opt-primary-btn options-footer-btn options-footer-btn-last" />
+                    <ui:Button name="options-btn-done" text="SCHLIESSEN" class="opt-primary-btn options-footer-btn options-footer-btn-last" />
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>

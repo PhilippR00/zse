@@ -679,8 +679,10 @@ namespace ZSE.Game.Runtime
             if (_optionsModal != null)
             {
                 string status = mode == GameDisplayMode.Windowed
-                    ? "Fenstermodus (16:9) übernommen und gespeichert."
-                    : "Vollbild (Randlos) übernommen und gespeichert.";
+                    ? "Fenstermodus übernommen und gespeichert."
+                    : (mode == GameDisplayMode.ExclusiveFullscreen
+                        ? "Exklusives Vollbild übernommen und gespeichert."
+                        : "Vollbild (Randlos) übernommen und gespeichert.");
                 _optionsModal.ApplySettingsState(_app.GameSettings, status);
             }
         }

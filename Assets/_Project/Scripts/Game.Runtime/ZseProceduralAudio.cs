@@ -23,8 +23,14 @@ namespace ZSE.Game.Runtime
         private RaidGameCoordinator _coordinator;
         private PlayerCombatBridge _combat;
         private ThirdPersonCapsuleController _player;
+        private float _masterGain = 1.0f;
         private float _effectsGain = 1.0f;
+        private float _ambientGain = 1.0f;
         private float _musicGain = 1.0f;
+        private float _uiGain = 1.0f;
+        private bool _muted;
+        private bool _muteInBackground;
+        private bool _hasExplicitAudioSettings;
 
         private AudioClip _clipGunshot;
         private AudioClip _clipGunshotSuppressed;
@@ -56,14 +62,25 @@ namespace ZSE.Game.Runtime
 
         public string LastPlayedClipName { get; private set; } = string.Empty;
         public float LastPlayedVolume { get; private set; }
+        public float CurrentMasterGain => _masterGain;
         public float CurrentEffectsGain => _effectsGain;
+        public float CurrentAmbientGain => _ambientGain;
         public float CurrentMusicGain => _musicGain;
+        public float CurrentUiGain => _uiGain;
+        public bool IsMuted => _muted;
+        public bool MuteInBackground => _muteInBackground;
 
         public void ApplyAudioSettings(GameSettingsState settings)
         {
             AudioSettingsState audio = settings?.Audio;
+            _hasExplicitAudioSettings = audio != null;
+            _muted = audio != null && audio.Muted;
+            _muteInBackground = audio != null && audio.MuteInBackground;
+            _masterGain = audio != null ? audio.EffectiveMasterGain : 1.0f;
             _effectsGain = audio != null ? audio.EffectiveEffectsGain : 1.0f;
+            _ambientGain = audio != null ? audio.EffectiveAmbientGain : 1.0f;
             _musicGain = audio != null ? audio.EffectiveMusicGain : 1.0f;
+            _uiGain = audio != null ? audio.EffectiveUiGain : 1.0f;
 
             if (_sfxPool != null)
             {
@@ -78,7 +95,7 @@ namespace ZSE.Game.Runtime
 
             if (_ambienceSource != null)
             {
-                _ambienceSource.volume = BaseAmbienceVolume * _effectsGain;
+                _ambienceSource.volume = BaseAmbienceVolume * _ambientGain;
             }
         }
 
@@ -249,14 +266,15 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            // BUG-064: Defensive AudioListener guard on Co-op clients so audio is never silently muted
+            // BUG-064 + Issue #35: Only restore AudioListener.volume if user settings did not explicitly silence audio.
             if (AudioListener.pause)
             {
                 AudioListener.pause = false;
             }
-            if (AudioListener.volume <= 0.001f)
+            bool intentionallySilent = _muted || (_muteInBackground && !Application.isFocused) || (_hasExplicitAudioSettings && _masterGain <= 0.001f);
+            if (!intentionallySilent && AudioListener.volume <= 0.001f)
             {
-                AudioListener.volume = 1f;
+                AudioListener.volume = _hasExplicitAudioSettings ? _masterGain : 1f;
             }
 
             if (_player != null && _player.enabled && _player.CurrentMoveInput.sqrMagnitude > 0.04f)
@@ -309,6 +327,33 @@ namespace ZSE.Game.Runtime
                     _lastClientObservedHp = snap.Health;
                 }
             }
+        }
+
+        public void PlayUiClick()
+        {
+            if (_clipFlashlightClick == null)
+            {
+                return;
+            }
+
+            float scaledGain = _effectsGain > 0.001f ? (_uiGain / _effectsGain) : 0f;
+            LastPlayedClipName = _clipFlashlightClick.name;
+            LastPlayedVolume = 0.36f * _uiGain;
+
+            if (_sfxPool == null || _sfxPool.Length == 0 || Application.isBatchMode || _uiGain <= 0.001f)
+            {
+                return;
+            }
+
+            AudioSource src = _sfxPool[_sfxPoolIndex];
+            _sfxPoolIndex = (_sfxPoolIndex + 1) % _sfxPool.Length;
+            if (src == null)
+            {
+                return;
+            }
+
+            src.pitch = 1.08f;
+            src.PlayOneShot(_clipFlashlightClick, 0.36f * Mathf.Clamp(scaledGain, 0f, 1.5f));
         }
 
         public void PlayFlashlightClick() => PlayOneShotSafe(_clipFlashlightClick, 0.45f, 1.0f);

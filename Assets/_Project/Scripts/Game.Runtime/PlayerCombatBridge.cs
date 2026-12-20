@@ -86,10 +86,15 @@ namespace ZSE.Game.Runtime
         private float _pendingClientWeaponSwitchDeadline;
 
         private bool? _adsInputOverride;
+        private InputHoldToggleMode _adsMode = InputHoldToggleMode.Hold;
+        private bool _adsToggleActive;
+        private float _cameraBobIntensity = GameplaySettingsState.DefaultCameraBobIntensity;
         private float _adsBlend01;
         private bool _isAdsActive;
         private float _baseFov = 68f;
         private bool _baseFovCaptured;
+        private bool _hasConfiguredBaseFov;
+        private float _configuredBaseFov = GameSettingsState.DefaultFieldOfView;
         private Camera _cachedMainCamera;
         private CinemachineCamera _cachedCinemachineCamera;
         private bool _searchedCameraRefs;
@@ -124,6 +129,8 @@ namespace ZSE.Game.Runtime
         public bool IsAimingDownSights => _isAdsActive;
         public float AdsBlend01 => _adsBlend01;
         public float BaseCameraFov => _baseFov;
+        public InputHoldToggleMode AdsMode => _adsMode;
+        public float CameraBobIntensity => _cameraBobIntensity;
         public float CurrentCameraFov
         {
             get
@@ -289,6 +296,64 @@ namespace ZSE.Game.Runtime
             _activeMuzzleTip = _muzzleTip;
             DisableViewmodelShadowCasting();
             SyncWeaponVisuals();
+        }
+
+        private void OnEnable()
+        {
+            ZseGameApp app = ZseGameApp.Instance;
+            if (app != null)
+            {
+                app.SettingsChanged -= HandleGameSettingsChanged;
+                app.SettingsChanged += HandleGameSettingsChanged;
+                ApplyGameplayAndDisplaySettings(app.GameSettings);
+            }
+        }
+
+        private void OnDisable()
+        {
+            ZseGameApp app = ZseGameApp.Instance;
+            if (app != null)
+            {
+                app.SettingsChanged -= HandleGameSettingsChanged;
+            }
+        }
+
+        private void HandleGameSettingsChanged(GameSettingsState settings)
+        {
+            ApplyGameplayAndDisplaySettings(settings);
+        }
+
+        public void ApplyGameplayAndDisplaySettings(GameSettingsState settings)
+        {
+            if (settings == null)
+            {
+                return;
+            }
+
+            SetBaseFieldOfView(settings.FieldOfView);
+            if (settings.Controls != null)
+            {
+                _adsMode = settings.Controls.AdsMode;
+                if (_adsMode == InputHoldToggleMode.Hold)
+                {
+                    _adsToggleActive = false;
+                }
+            }
+
+            if (settings.Gameplay != null)
+            {
+                _cameraBobIntensity = GameplaySettingsState.ClampCameraBob(settings.Gameplay.CameraBobIntensity);
+            }
+        }
+
+        public void SetBaseFieldOfView(float fovDegrees)
+        {
+            _configuredBaseFov = GameSettingsState.ClampFieldOfView(fovDegrees);
+            _hasConfiguredBaseFov = true;
+            _baseFov = _configuredBaseFov;
+            _baseFovCaptured = true;
+            EnsureCameraAndUiReferences();
+            ApplyCameraFov(Mathf.Lerp(_baseFov, ComputeTargetAdsFov(), _adsBlend01));
         }
 
         private void Update()
@@ -1700,8 +1765,32 @@ namespace ZSE.Game.Runtime
                 {
                     Mouse mouse = Mouse.current;
                     bool playerDisabled = _cachedPlayerController != null && !_cachedPlayerController.enabled;
-                    wantsAds = mouse != null && mouse.rightButton.isPressed && !playerDisabled;
+                    if (mouse != null && !playerDisabled)
+                    {
+                        if (_adsMode == InputHoldToggleMode.Toggle)
+                        {
+                            if (mouse.rightButton.wasPressedThisFrame)
+                            {
+                                _adsToggleActive = !_adsToggleActive;
+                            }
+
+                            wantsAds = _adsToggleActive;
+                        }
+                        else
+                        {
+                            _adsToggleActive = false;
+                            wantsAds = mouse.rightButton.isPressed;
+                        }
+                    }
+                    else if (playerDisabled)
+                    {
+                        _adsToggleActive = false;
+                    }
                 }
+            }
+            else
+            {
+                _adsToggleActive = false;
             }
 
             float speed = _adsBlendSpeed * (ActiveFirearmStats.HasOptic ? 1.15f : 1.0f);
@@ -1768,7 +1857,12 @@ namespace ZSE.Game.Runtime
 
             if (!_baseFovCaptured)
             {
-                if (_cachedCinemachineCamera != null)
+                if (_hasConfiguredBaseFov)
+                {
+                    _baseFov = _configuredBaseFov;
+                    _baseFovCaptured = true;
+                }
+                else if (_cachedCinemachineCamera != null)
                 {
                     _baseFov = _cachedCinemachineCamera.Lens.FieldOfView > 10f
                         ? _cachedCinemachineCamera.Lens.FieldOfView
@@ -1802,10 +1896,10 @@ namespace ZSE.Game.Runtime
             Quaternion restingRot = Quaternion.Slerp(_weaponPivotBaseLocalRot, Quaternion.identity, _adsBlend01);
 
             Vector3 bobOffset = Vector3.zero;
-            if (_isMovingForBob)
+            if (_isMovingForBob && _cameraBobIntensity > 0.001f)
             {
                 float bobSpeed = _isSprintingForBob ? 12.5f : 8.0f;
-                float bobAmp = (_isSprintingForBob ? 0.022f : 0.011f) * Mathf.Lerp(1.0f, 0.22f, _adsBlend01);
+                float bobAmp = (_isSprintingForBob ? 0.022f : 0.011f) * _cameraBobIntensity * Mathf.Lerp(1.0f, 0.22f, _adsBlend01);
                 _bobPhase += dt * bobSpeed;
                 bobOffset = new Vector3(
                     Mathf.Cos(_bobPhase) * bobAmp,

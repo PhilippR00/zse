@@ -517,8 +517,10 @@ namespace ZSE.Game.Runtime
             if (_optionsModal != null)
             {
                 string status = mode == GameDisplayMode.Windowed
-                    ? "Fenstermodus (16:9) übernommen und gespeichert."
-                    : "Vollbild (Randlos) übernommen und gespeichert.";
+                    ? "Fenstermodus übernommen und gespeichert."
+                    : (mode == GameDisplayMode.ExclusiveFullscreen
+                        ? "Exklusives Vollbild übernommen und gespeichert."
+                        : "Vollbild (Randlos) übernommen und gespeichert.");
                 _optionsModal.ApplySettingsState(updated, status);
             }
         }
@@ -542,10 +544,9 @@ namespace ZSE.Game.Runtime
                 DisplaySettingsApplier.Apply(saved);
                 AudioSettingsApplier.Apply(saved);
                 _proceduralAudio?.ApplyAudioSettings(saved);
-                if (saved.Controls != null)
-                {
-                    _playerController?.SetMouseSensitivityMultiplier(saved.Controls.MouseSensitivity);
-                }
+                _playerController?.ApplyControlsAndGameplaySettings(saved);
+                _combatBridge?.ApplyGameplayAndDisplaySettings(saved);
+                _raidHud?.ApplySettings(saved);
             }
 
             if (_optionsModal != null)
