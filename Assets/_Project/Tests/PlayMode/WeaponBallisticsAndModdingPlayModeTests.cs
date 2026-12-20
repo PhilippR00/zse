@@ -113,9 +113,9 @@ namespace ZSE.Tests.PlayMode
 
             combat.EquipWeaponsAndAttachments("melee_crowbar", "gun_pistol_9mm", WeaponAttachmentFlags.None, 24, switchToFirearm: true);
             combat.SetAimDownSightsInput(true);
-            for (int step = 0; step < 15; step++)
+            for (int step = 0; step < 60 && combat.AdsBlend01 < 0.99f; step++)
             {
-                combat.TickLocomotionAndTimers(0.10, isMoving: false, wantsSprint: false);
+                yield return null;
             }
             Assert.That(combat.AdsBlend01, Is.GreaterThanOrEqualTo(0.99f));
 
@@ -162,9 +162,9 @@ namespace ZSE.Tests.PlayMode
             // 1) 6× Scope on .308 AWP reduces TargetAdsFov <= 26° (against 68° base) & ActiveAdsZoomSensitivityScale < 0.45
             combat.EquipWeaponsAndAttachments("melee_crowbar", "gun_sniper_308", WeaponAttachmentFlags.Scope6x, 10, switchToFirearm: true);
             combat.SetAimDownSightsInput(true);
-            for (int step = 0; step < 25; step++)
+            for (int step = 0; step < 80 && combat.AdsBlend01 < 0.99f; step++)
             {
-                combat.TickLocomotionAndTimers(0.10, isMoving: false, wantsSprint: false);
+                yield return null;
             }
             Assert.That(combat.AdsBlend01, Is.GreaterThanOrEqualTo(0.99f));
 
@@ -177,9 +177,9 @@ namespace ZSE.Tests.PlayMode
 
             // 2) 3× Scope sits cleanly between 6× and Base FOV (~38° at 68° base)
             combat.EquipWeaponsAndAttachments("melee_crowbar", "gun_sniper_308", WeaponAttachmentFlags.Scope3x, 10, switchToFirearm: true);
-            for (int step = 0; step < 25; step++)
+            for (int step = 0; step < 80 && combat.AdsBlend01 < 0.99f; step++)
             {
-                combat.TickLocomotionAndTimers(0.10, isMoving: false, wantsSprint: false);
+                yield return null;
             }
             float fov3x = combat.TargetAdsFov;
             Assert.That(fov3x, Is.GreaterThan(fov6x + 8.0f).And.LessThan(baseFov - 18.0f));
@@ -187,9 +187,9 @@ namespace ZSE.Tests.PlayMode
 
             // 3) Bipod halves spread & strongly lowers recoil while crouching vs standing
             combat.EquipWeaponsAndAttachments("melee_crowbar", "gun_sniper_308", WeaponAttachmentFlags.Bipod, 10, switchToFirearm: true);
-            for (int step = 0; step < 20; step++)
+            for (int step = 0; step < 80 && combat.AdsBlend01 < 0.99f; step++)
             {
-                combat.TickLocomotionAndTimers(0.10, isMoving: false, wantsSprint: false);
+                yield return null;
             }
 
             combat.SetCrouchOverrideForTest(false);
