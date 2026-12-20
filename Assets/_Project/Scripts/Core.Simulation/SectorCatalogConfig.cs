@@ -237,7 +237,7 @@ namespace ZSE.Core.Simulation
                 return new SectorDeployCheck(
                     canDeploy: false,
                     reasonCode: SectorDeployCheck.CodeNotPlayableInBuild,
-                    reasonMessageDe: "Sektor befindet sich im Ausbau (Sprint 3) und ist in diesem Build noch gesperrt.");
+                    reasonMessageDe: "Abgeriegelt · Aufklärung ausstehend — Sektor noch nicht zugänglich.");
             }
 
             return new SectorDeployCheck(

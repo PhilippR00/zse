@@ -1,26 +1,224 @@
 @import url("unity-theme://default");
 
+/* ============================================================================
+ZSE — DEFAULT THEME & DESIGN SYSTEM (Single Source of Truth)
+Visual Direction: Clean-Gritty Civil-Defense Command Console
+Palette Anchor: ZseArtPalette (#0E141A, #161E26, #2D3238, #8D8E88, #734232, #374636, #D9A426, #C7382B)
+Rules: Pure Unity 6.7 USS syntax only (no CSS math/mix functions, no deprecated image scale modes).
+============================================================================ */
+
 :root {
-    /* Canonical ZSE Art Palette Single Source of Truth (ZseArtPalette) */
+    /* ------------------------------------------------------------------------
+       1. Core Palette (canonical ZseArtPalette + legacy names preserved)
+       ------------------------------------------------------------------------ */
     --zse-shadow-deep: #0E141A;
     --zse-shadow-base: #161E26;
     --zse-asphalt: #2D3238;
     --zse-plaster: #8D8E88;
     --zse-rust: #734232;
+    --zse-rust-bright: #9E4D2F;
+    --zse-rust-soft: #B57058;
     --zse-moss: #374636;
     --zse-moss-bright: #6EA16B;
+    --zse-moss-pale: #A7DC9F;
     --zse-amber: #D9A426;
     --zse-amber-hover: #E9B93C;
     --zse-amber-dark: #A67B18;
+    --zse-amber-highlight: #F3D175;
     --zse-red: #C7382B;
     --zse-red-hover: #DD4A3C;
     --zse-red-soft: #FF8E84;
+    --zse-red-bright: #FF7B70;
+    --zse-red-pale: #FFB4AD;
+    --zse-red-text: #FFEAE7;
+    --zse-red-border-bright: #FFABA2;
+    --zse-red-border-armed: #FFD0CA;
+    --zse-red-deep: #5E1C18;
+    --zse-ochre: #B8823B;
+    --zse-tritium: #72E588;
+    --zse-paint: #D8D7CE;
+    --zse-info: #84B4E8;
+    --zse-info-text: #E2EEF9;
+
+    /* Neutral Slate & Utility Base */
+    --zse-slate-dark: #1F262E;
+    --zse-slate-mid: #28303A;
+    --zse-slate-light: #3C4652;
+    --zse-white: #FFFFFF;
+    --zse-black: #000000;
+    --zse-transparent: rgba(0, 0, 0, 0);
+
+    /* Text Hierarchy */
     --zse-text-primary: #ECEEEB;
     --zse-text-secondary: #B4B8B1;
+    --zse-text-dim: #9CA19A;
     --zse-text-muted: #7F8580;
     --zse-text-dark: #141B22;
+
+    /* ------------------------------------------------------------------------
+       2. Semantic Surfaces, Backdrops & Overlays
+       ------------------------------------------------------------------------ */
+    --zse-bg-canvas: #0E141A;
+    --zse-bg-backdrop: rgba(8, 12, 16, 0.80);
+    --zse-bg-backdrop-soft: rgba(12, 17, 22, 0.62);
+    --zse-bg-backdrop-strong: rgba(8, 12, 16, 0.90);
+
+    --zse-surface-0: rgba(10, 15, 20, 0.96);
+    --zse-surface-1: rgba(12, 17, 23, 0.94);
+    --zse-surface-2: rgba(16, 22, 29, 0.96);
+    --zse-surface-elevated: rgba(40, 48, 58, 0.95);
+    --zse-surface-card: rgba(29, 36, 44, 0.88);
+    --zse-surface-card-alt: rgba(22, 30, 38, 0.65);
+    --zse-surface-input: rgba(10, 15, 20, 0.96);
+    --zse-surface-glass: rgba(20, 27, 34, 0.88);
+    --zse-surface-hover: rgba(45, 53, 62, 0.94);
+    --zse-surface-active: rgba(60, 70, 82, 0.96);
+    --zse-surface-disabled: rgba(141, 142, 136, 0.22);
+
+    /* Surface Compat Aliases (HubBunkerScreen / RaidHud / HubAndSummary) */
+    --zse-surface-dark: rgba(16, 22, 29, 0.95);
+    --zse-surface-track: rgba(45, 50, 56, 0.92);
+    --zse-bar-bg: rgba(13, 19, 25, 0.95);
+    --zse-glass-panel: rgba(20, 27, 34, 0.87);
+    --zse-glass-strong: rgba(16, 22, 29, 0.93);
+    --zse-glass-light: rgba(22, 30, 38, 0.72);
+    --zse-card-bg: rgba(31, 38, 46, 0.84);
+    --zse-card-hover: rgba(42, 50, 60, 0.92);
+    --zse-card-elevated: rgba(45, 53, 62, 0.94);
+
+    /* ------------------------------------------------------------------------
+       3. Semantic Borders
+       ------------------------------------------------------------------------ */
+    --zse-border-subtle: rgba(141, 142, 136, 0.24);
+    --zse-border-default: rgba(141, 142, 136, 0.34);
+    --zse-border-strong: rgba(141, 142, 136, 0.50);
+    --zse-border-amber: rgba(217, 164, 38, 0.72);
+    --zse-border-amber-soft: rgba(217, 164, 38, 0.42);
+    --zse-border-red: rgba(199, 56, 43, 0.78);
+    --zse-border-red-soft: rgba(235, 114, 102, 0.65);
+    --zse-border-moss: rgba(110, 161, 107, 0.68);
+    --zse-border-moss-soft: rgba(110, 161, 107, 0.38);
+
+    /* Border & Accent Compat Aliases */
+    --zse-hairline: rgba(141, 142, 136, 0.28);
+    --zse-hairline-strong: rgba(141, 142, 136, 0.48);
+    --zse-amber-border: rgba(217, 164, 38, 0.72);
+    --zse-red-border: rgba(199, 56, 43, 0.78);
+    --zse-moss-border: rgba(110, 161, 107, 0.68);
+    --zse-accent-amber: #D9A426;
+    --zse-accent-amber-dark: #A67B18;
+    --zse-accent-red: #C7382B;
+    --zse-accent-moss: #6EA16B;
+    --zse-accent-moss-bright: #6EA16B;
+
+    /* ------------------------------------------------------------------------
+       4. Semantic Accent Washes & Interactive States
+       ------------------------------------------------------------------------ */
+    --zse-amber-wash: rgba(217, 164, 38, 0.16);
+    --zse-amber-wash-strong: rgba(217, 164, 38, 0.26);
+    --zse-amber-dim: rgba(217, 164, 38, 0.55);
+    --zse-amber-selection: rgba(217, 164, 38, 0.34);
+
+    --zse-red-wash: rgba(199, 56, 43, 0.18);
+    --zse-red-wash-strong: rgba(199, 56, 43, 0.30);
+    --zse-red-surface: rgba(140, 42, 34, 0.88);
+    --zse-red-surface-hover: rgba(178, 52, 42, 0.96);
+    --zse-red-surface-armed: rgba(204, 46, 36, 0.98);
+
+    --zse-moss-wash: rgba(110, 161, 107, 0.18);
+    --zse-moss-wash-strong: rgba(110, 161, 107, 0.28);
+
+    --zse-rust-wash: rgba(115, 66, 50, 0.24);
+
+    --zse-info-wash: rgba(58, 92, 128, 0.26);
+    --zse-info-wash-strong: rgba(58, 92, 128, 0.42);
+    --zse-info-border: rgba(132, 180, 232, 0.56);
+    --zse-info-btn-bg: rgba(45, 70, 96, 0.90);
+    --zse-info-btn-hover: rgba(60, 92, 124, 0.96);
+    --zse-info-btn-active: rgba(36, 58, 80, 0.96);
+
+    --zse-white-wash: rgba(236, 238, 235, 0.08);
+    --zse-black-wash: rgba(8, 12, 16, 0.45);
+
+    /* ------------------------------------------------------------------------
+       5. Fine Opacity Ramps (for Hub / RaidHud / RaidInventory consistency)
+       ------------------------------------------------------------------------ */
+    --zse-overlay-95: rgba(11, 16, 22, 0.95);
+    --zse-overlay-88: rgba(14, 20, 26, 0.88);
+    --zse-overlay-75: rgba(14, 20, 26, 0.75);
+    --zse-overlay-60: rgba(14, 20, 26, 0.60);
+    --zse-overlay-40: rgba(14, 20, 26, 0.40);
+    --zse-overlay-25: rgba(14, 20, 26, 0.25);
+
+    --zse-ink-90: rgba(236, 238, 235, 0.90);
+    --zse-ink-80: rgba(236, 238, 235, 0.80);
+    --zse-ink-60: rgba(236, 238, 235, 0.60);
+    --zse-ink-40: rgba(236, 238, 235, 0.40);
+    --zse-ink-20: rgba(236, 238, 235, 0.20);
+    --zse-ink-10: rgba(236, 238, 235, 0.10);
+
+    --zse-line-10: rgba(141, 142, 136, 0.10);
+    --zse-line-16: rgba(141, 142, 136, 0.16);
+    --zse-line-24: rgba(141, 142, 136, 0.24);
+    --zse-line-36: rgba(141, 142, 136, 0.36);
+
+    --zse-amber-08: rgba(217, 164, 38, 0.08);
+    --zse-amber-16: rgba(217, 164, 38, 0.16);
+    --zse-amber-28: rgba(217, 164, 38, 0.28);
+    --zse-amber-45: rgba(217, 164, 38, 0.45);
+    --zse-amber-70: rgba(217, 164, 38, 0.70);
+
+    --zse-red-10: rgba(199, 56, 43, 0.10);
+    --zse-red-20: rgba(199, 56, 43, 0.20);
+    --zse-red-35: rgba(199, 56, 43, 0.35);
+    --zse-red-55: rgba(199, 56, 43, 0.55);
+    --zse-red-75: rgba(199, 56, 43, 0.75);
+
+    --zse-moss-12: rgba(110, 161, 107, 0.12);
+    --zse-moss-24: rgba(110, 161, 107, 0.24);
+    --zse-moss-40: rgba(110, 161, 107, 0.40);
+    --zse-moss-65: rgba(110, 161, 107, 0.65);
+
+    /* ------------------------------------------------------------------------
+       6. Typography Scale & Fonts
+       ------------------------------------------------------------------------ */
+    --zse-font-regular: url("project://database/Assets/_Project/UI/Fonts/ZseUiFont_Regular_SDF.asset");
+    --zse-font-bold: url("project://database/Assets/_Project/UI/Fonts/ZseUiFont_Bold_SDF.asset");
+    --zse-font-xs: 10px;
+    --zse-font-sm: 11px;
+    --zse-font-base: 12px;
+    --zse-font-md: 13px;
+    --zse-font-lg: 15px;
+    --zse-font-xl: 18px;
+    --zse-font-2xl: 22px;
+    --zse-font-3xl: 28px;
+    --zse-font-hero: 38px;
+
+    /* ------------------------------------------------------------------------
+       7. Spacing Scale (numeric + legacy t-shirt aliases)
+       ------------------------------------------------------------------------ */
+    --zse-space-1: 4px;
+    --zse-space-2: 8px;
+    --zse-space-3: 12px;
+    --zse-space-4: 16px;
+    --zse-space-5: 20px;
+    --zse-space-6: 24px;
+    --zse-space-8: 32px;
+
+    --zse-space-xs: 6px;
+    --zse-space-sm: 10px;
+    --zse-space-md: 16px;
+    --zse-space-lg: 22px;
+
+    /* ------------------------------------------------------------------------
+       8. Corner Radii
+       ------------------------------------------------------------------------ */
+    --zse-radius-xs: 2px;
     --zse-radius-sm: 2px;
     --zse-radius-md: 4px;
+    --zse-radius-lg: 6px;
+    --zse-radius-pill: 999px;
+    --zse-radius: 4px;
 }
 
 VisualElement {

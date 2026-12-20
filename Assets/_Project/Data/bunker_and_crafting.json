@@ -107,7 +107,7 @@
       { "itemId": "loot_vehicle_parts", "quantity": 2 },
       { "itemId": "loot_scrap_metal", "quantity": 2 }
     ],
-    "displayName": "Geländewagen · Zivilschutz-Pritsche",
+    "displayName": "Zivilschutz-Geländewagen (SUV)",
     "effectSummaryDe": "Hebt die Fahrzeug-Sperre für die äußeren Sektoren 04–06 dauerhaft auf."
   },
   "recipes": [
