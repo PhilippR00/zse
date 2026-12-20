@@ -128,18 +128,36 @@ namespace ZSE.Tests.PlayMode
             Assert.That(hud.IsSpectatorHostPanelVisible, Is.True);
             Assert.That(hud.IsSpectatorClientLeaveButtonVisible, Is.False);
 
+            // Issue #39: Prev/Next cycle buttons & target index are visible with 2 active teammates
+            Assert.That(hud.IsSpectatorCycleButtonsVisible, Is.True);
+            Assert.That(hud.CurrentSpectatorTargetIndexText, Is.EqualTo("1 / 2"));
+
             // Cycle target (+1) -> switches smoothly to Markus
             coordinator.CycleSpectatorTarget(1);
             yield return null;
             Assert.That(coordinator.SpectatorState.ObservedClientId, Is.EqualTo(clientMarkus));
             Assert.That(hud.CurrentSpectatorTargetName, Is.EqualTo("Markus"));
+            Assert.That(hud.CurrentSpectatorTargetIndexText, Is.EqualTo("2 / 2"));
 
-            // Markus dies -> auto-switch immediately back to Elena
+            // Cycle target (-1) -> back to Elena (and stays on Elena across lifecycle tick)
+            coordinator.CycleSpectatorTarget(-1);
+            coordinator.EvaluateSpectatorLifecycleHost();
+            yield return null;
+            Assert.That(coordinator.SpectatorState.ObservedClientId, Is.EqualTo(clientElena));
+            Assert.That(hud.CurrentSpectatorTargetIndexText, Is.EqualTo("1 / 2"));
+
+            // Cycle target (+1) -> back to Markus before Markus dies
+            coordinator.CycleSpectatorTarget(1);
+            yield return null;
+            Assert.That(coordinator.SpectatorState.ObservedClientId, Is.EqualTo(clientMarkus));
+
+            // Markus dies -> auto-switch immediately back to Elena & hide cycle buttons for single remaining target
             coordinator.ParticipantSystem.MarkDead(clientMarkus, RaidOutcome.Died);
             coordinator.EvaluateSpectatorLifecycleHost();
             yield return null;
             Assert.That(coordinator.IsSpectating, Is.True);
             Assert.That(coordinator.SpectatorState.ObservedClientId, Is.EqualTo(clientElena));
+            Assert.That(hud.IsSpectatorCycleButtonsVisible, Is.False);
 
             // Elena extracts -> ALL squad members finished -> smoothly transitions into Squad Completion Summary!
             coordinator.ApplyClientExtractOnHost(clientElena);
@@ -333,6 +351,29 @@ namespace ZSE.Tests.PlayMode
             simulate.Click(abortBtn);
             simulate.FrameUpdate();
             Assert.That(hostAbortClicked, Is.True);
+
+            // 3. Issue #39: Prev/Next spectator target buttons appear for >= 2 targets and fire -1 / +1
+            int lastCycleDir = 0;
+            hud.SpectatorCycleTargetRequested += dir => lastCycleDir = dir;
+            hud.SetSpectatorTargetCycleInfo(1, 2);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+            Assert.That(hud.IsSpectatorCycleButtonsVisible, Is.True);
+            Assert.That(hud.CurrentSpectatorTargetIndexText, Is.EqualTo("1 / 2"));
+
+            Button nextBtn = rootVisualElement.Q<Button>("spectator-next-button");
+            Button prevBtn = rootVisualElement.Q<Button>("spectator-prev-button");
+            Assert.That(nextBtn, Is.Not.Null);
+            Assert.That(prevBtn, Is.Not.Null);
+            simulate.Click(nextBtn);
+            simulate.FrameUpdate();
+            Assert.That(lastCycleDir, Is.EqualTo(1));
+            simulate.Click(prevBtn);
+            simulate.FrameUpdate();
+            Assert.That(lastCycleDir, Is.EqualTo(-1));
+
+            hud.SetSpectatorTargetCycleInfo(1, 1);
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+            Assert.That(hud.IsSpectatorCycleButtonsVisible, Is.False);
         }
     }
 }

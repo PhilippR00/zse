@@ -534,6 +534,7 @@ namespace ZSE.Game.Runtime
         private byte _lastSentWeaponIndex;
         private ushort _lastSentAttachments;
         private bool _lastSentIsAiming;
+        private bool _lastSentSprintRequested;
         private byte _lastSentActionSeq;
         private byte _lastHostCombatActionSeq;
         private byte _hostOverlayEventSeq;
@@ -808,6 +809,7 @@ namespace ZSE.Game.Runtime
             _hasJoinedRaidParticipant = false;
             _clientHasAppliedSquadSpawn = false;
             _lastSentIsAiming = false;
+            _lastSentSprintRequested = false;
             _lastSentActionSeq = 0;
             _lastHostCombatActionSeq = 0;
             _hostOverlayEventSeq = 0;
@@ -1278,6 +1280,7 @@ namespace ZSE.Game.Runtime
             bool isAiming,
             byte actionEventSeq,
             byte actionEventKind,
+            bool sprintRequested,
             string displayName,
             RpcParams rpcParams = default)
         {
@@ -1298,6 +1301,12 @@ namespace ZSE.Game.Runtime
                 pose.ActionEventSeq = actionEventSeq;
                 pose.ActionEventKind = actionEventKind;
                 _serverClientPoses[senderId] = pose;
+
+                // Issue #38: Client sends only its sprint INTENT; Host simulates and owns LegStamina (one writer).
+                if (_coordinator != null && _coordinator.ParticipantSystem != null)
+                {
+                    _coordinator.ParticipantSystem.ReportLocomotionIntent(senderId, sprintRequested);
+                }
 
                 if (_coordinator != null && _coordinator.ParticipantSystem != null &&
                     _coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState) &&
@@ -2278,8 +2287,13 @@ namespace ZSE.Game.Runtime
             bool isAiming = combatBridge != null && combatBridge.IsAimingDownSights;
             byte actionEventSeq = combatBridge != null ? combatBridge.CurrentActionEventSeq : (byte)0;
             byte actionEventKind = combatBridge != null ? combatBridge.CurrentActionEventKind : (byte)0;
+            bool sprintRequested = _cachedLocalController.isActiveAndEnabled && _cachedLocalController.IsSprintRequested;
 
+            // Issue #38: While sprint is requested, always send (keep-alive) so the Host's intent never times out
+            // mid-sprint; the stop-sprint edge is a change and is sent immediately.
             if (_hasSentClientPose &&
+                !sprintRequested &&
+                sprintRequested == _lastSentSprintRequested &&
                 (pos - _lastSentClientPos).sqrMagnitude < 0.0025f &&
                 Mathf.Abs(Mathf.DeltaAngle(yaw, _lastSentClientYaw)) < 1.0f &&
                 hasMelee == _lastSentClientMelee &&
@@ -2302,6 +2316,7 @@ namespace ZSE.Game.Runtime
             _lastSentWeaponIndex = weaponIdx;
             _lastSentAttachments = attachments;
             _lastSentIsAiming = isAiming;
+            _lastSentSprintRequested = sprintRequested;
             _lastSentActionSeq = actionEventSeq;
 
             SubmitClientCombatPoseServerRpc(
@@ -2316,6 +2331,7 @@ namespace ZSE.Game.Runtime
                 isAiming,
                 actionEventSeq,
                 actionEventKind,
+                sprintRequested,
                 name);
         }
 

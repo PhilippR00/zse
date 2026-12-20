@@ -1281,3 +1281,49 @@
     -unity-font-style: bold;
     letter-spacing: 0.7px;
 }
+
+
+/* Issue #39: Spectator target switching buttons (clickable, plus [Q]/[E] and Links-/Rechtsklick) */
+.spectator-cycle-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.spectator-cycle-btn {
+    flex-grow: 1;
+    height: 28px;
+    margin-left: 0;
+    margin-right: 0;
+    background-color: rgba(45, 62, 78, 0.92);
+    border-width: 1px;
+    border-color: #9CC2EC;
+    border-radius: 3px;
+    color: var(--zse-text-primary);
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 0.8px;
+}
+
+.spectator-cycle-btn:hover {
+    background-color: rgba(74, 104, 132, 0.95);
+    border-color: #CFE3F7;
+}
+
+.spectator-cycle-btn:active {
+    background-color: rgba(217, 164, 38, 0.90);
+    border-color: #F3D17A;
+    color: #161E26;
+}
+
+.spectator-target-index {
+    min-width: 54px;
+    margin-left: 6px;
+    margin-right: 6px;
+    -unity-text-align: middle-center;
+    color: var(--zse-accent-amber);
+    font-size: 12px;
+    -unity-font-style: bold;
+    letter-spacing: 0.6px;
+}

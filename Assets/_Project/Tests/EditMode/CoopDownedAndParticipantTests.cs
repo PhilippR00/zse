@@ -325,5 +325,101 @@ namespace ZSE.Tests.EditMode
             Assert.That(client.Infection.IsInfected, Is.False);
             Assert.That(client.Loadout.GetTotalCount(iCfg.AntidoteItemId), Is.EqualTo(0));
         }
+
+        [Test]
+        public void Issue37_FriendlyFire_IsEnabledByDefault_AndJsonCanToggleIt()
+        {
+            CoopRaidConfig def = CoopRaidConfig.Default();
+            Assert.That(def.FriendlyFireEnabled, Is.True, "Realistic Co-op: friendly fire must be ON by default.");
+            Assert.That(def.FriendlyFireDamageMultiplier, Is.EqualTo(1.0f).Within(0.001f));
+
+            Assert.That(CoopRaidConfig.TryFromJson("{\"friendlyFireEnabled\": false, \"friendlyFireDamageMultiplier\": 0.5}", out CoopRaidConfig off, out string err), Is.True, err);
+            Assert.That(off.FriendlyFireEnabled, Is.False);
+            Assert.That(off.FriendlyFireDamageMultiplier, Is.EqualTo(0.5f).Within(0.001f));
+        }
+
+        [Test]
+        public void Issue37_FriendlyFireRay_HitsTeammateInLine_NeverTheShooter_AndRespectsWorldOcclusion()
+        {
+            var sys = new CoopRaidParticipantSystem();
+            sys.RegisterParticipant(0UL, "Host", initialPosition: new SimVector3(0f, 0f, 0f));
+            sys.RegisterParticipant(1UL, "John", initialPosition: new SimVector3(0f, 0f, 10f));
+            sys.RegisterParticipant(2UL, "Kikki", initialPosition: new SimVector3(0f, 0f, 20f));
+
+            var muzzle = new SimVector3(0f, 1.5f, 0.2f);
+            var forward = new SimVector3(0f, 0f, 1f);
+
+            // Host shoots forward: closest teammate (John at 10 m) is hit, not Kikki behind him, never the Host itself.
+            Assert.That(sys.TryFindFriendlyFireRayTarget(0UL, muzzle, forward, 60f, out ulong target, out float dist), Is.True);
+            Assert.That(target, Is.EqualTo(1UL));
+            Assert.That(dist, Is.EqualTo(10f - 0.2f - CoopFriendlyFireRules.PlayerHitboxRadius).Within(0.01f));
+
+            // A wall at 5 m (world hit distance) protects John.
+            Assert.That(sys.TryFindFriendlyFireRayTarget(0UL, muzzle, forward, 5f, out _, out _), Is.False);
+
+            // Shooting backwards / sideways misses everyone.
+            Assert.That(sys.TryFindFriendlyFireRayTarget(0UL, muzzle, new SimVector3(0f, 0f, -1f), 60f, out _, out _), Is.False);
+            Assert.That(sys.TryFindFriendlyFireRayTarget(0UL, muzzle, new SimVector3(1f, 0f, 0f), 60f, out _, out _), Is.False);
+
+            // Shooting over the head (aimed high) misses.
+            Assert.That(sys.TryFindFriendlyFireRayTarget(0UL, muzzle, new SimVector3(0f, 0.2f, 1f), 60f, out _, out _), Is.False);
+
+            // John (Client) shoots back at the Host -> Host is a valid friendly-fire target, John is not his own target.
+            var johnMuzzle = new SimVector3(0f, 1.5f, 9.8f);
+            Assert.That(sys.TryFindFriendlyFireRayTarget(1UL, johnMuzzle, new SimVector3(0f, 0f, -1f), 60f, out ulong t2, out _), Is.True);
+            Assert.That(t2, Is.EqualTo(0UL));
+        }
+
+        [Test]
+        public void Issue37_FriendlyFireDamage_HostAuthoritative_BleedDownedAndNoSelfDamage()
+        {
+            var sys = new CoopRaidParticipantSystem();
+            CoopRaidParticipantState host = sys.RegisterParticipant(0UL, "Host");
+            CoopRaidParticipantState john = sys.RegisterParticipant(1UL, "John");
+
+            // Self-damage is always rejected.
+            Assert.That(sys.ApplyFriendlyFireDamage(1UL, 1UL, 50f).Applied, Is.False);
+            Assert.That(john.Health, Is.EqualTo(100f).Within(0.01f));
+
+            // Firearm hit: real damage + bleed roll (never infection).
+            CoopDamageResult hit = sys.ApplyFriendlyFireDamage(0UL, 1UL, 45f, causesBleed: true, bleedRoll01: 0.0);
+            Assert.That(hit.Applied, Is.True);
+            Assert.That(john.Health, Is.EqualTo(55f).Within(0.01f));
+            Assert.That(john.Survival.IsBleeding, Is.True);
+            Assert.That(john.Infection.IsInfected, Is.False);
+
+            // Second hit drops John into Downed (not instantly dead in Co-op).
+            CoopDamageResult downed = sys.ApplyFriendlyFireDamage(0UL, 1UL, 60f);
+            Assert.That(downed.TransitionedToDowned, Is.True);
+            Assert.That(john.LifeState, Is.EqualTo(PlayerLifeState.Downed));
+
+            // A Downed attacker cannot shoot teammates; Downed targets take no further friendly fire.
+            Assert.That(sys.ApplyFriendlyFireDamage(1UL, 0UL, 30f).Applied, Is.False);
+            Assert.That(host.Health, Is.EqualTo(100f).Within(0.01f));
+            Assert.That(sys.TryFindFriendlyFireRayTarget(0UL, new SimVector3(0f, 1.5f, -5f), new SimVector3(0f, 0f, 1f), 60f, out _, out _), Is.False);
+
+            // Disabled via config -> no friendly fire at all.
+            var offSys = new CoopRaidParticipantSystem(CoopRaidConfig.FromData(new CoopRaidConfigData { friendlyFireEnabled = false }));
+            offSys.RegisterParticipant(0UL, "Host");
+            CoopRaidParticipantState offJohn = offSys.RegisterParticipant(1UL, "John");
+            Assert.That(offSys.ApplyFriendlyFireDamage(0UL, 1UL, 45f).Applied, Is.False);
+            Assert.That(offJohn.Health, Is.EqualTo(100f).Within(0.01f));
+        }
+
+        [Test]
+        public void Issue37_FriendlyFireMelee_HitsTeammateInFrontArc_Only()
+        {
+            var sys = new CoopRaidParticipantSystem();
+            sys.RegisterParticipant(0UL, "Host", initialPosition: new SimVector3(0f, 0f, 0f));
+            sys.RegisterParticipant(1UL, "John", initialPosition: new SimVector3(0f, 0f, 1.5f));
+
+            Assert.That(sys.TryFindFriendlyFireMeleeTarget(0UL, SimVector3.Zero, new SimVector3(0f, 0f, 1f), 2.0f, out ulong t, out float d), Is.True);
+            Assert.That(t, Is.EqualTo(1UL));
+            Assert.That(d, Is.EqualTo(1.5f).Within(0.01f));
+
+            // Facing away -> no hit; out of range -> no hit.
+            Assert.That(sys.TryFindFriendlyFireMeleeTarget(0UL, SimVector3.Zero, new SimVector3(0f, 0f, -1f), 2.0f, out _, out _), Is.False);
+            Assert.That(sys.TryFindFriendlyFireMeleeTarget(0UL, SimVector3.Zero, new SimVector3(0f, 0f, 1f), 1.0f, out _, out _), Is.False);
+        }
     }
 }

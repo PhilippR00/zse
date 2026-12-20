@@ -121,5 +121,78 @@ namespace ZSE.Tests.EditMode
             Assert.That(hostSpec.RequestHostEmergencyAbortStep(), Is.EqualTo(HostEmergencyAbortStepResult.Confirmed));
             Assert.That(hostSpec.HostEmergencyAbortArmed, Is.False);
         }
+
+        [Test]
+        public void Issue39_HostExtracted_TwoActiveTeammates_CycleSwitchesAndPersistsAcrossLifecycleTicks()
+        {
+            var sys = new CoopRaidParticipantSystem(CoopRaidConfig.Default());
+            sys.RegisterParticipant(0UL, "Tester");
+            sys.RegisterParticipant(11UL, "John");
+            sys.RegisterParticipant(12UL, "Kikkinikki");
+            sys.ApplyDamage(11UL, 77f);
+            sys.ApplyDamage(12UL, 60f);
+
+            var spec = new CoopSpectatorState();
+            Assert.That(sys.MarkExtracted(0UL, isInfected: false), Is.True);
+            CoopSpectatorEvaluationResult eval = spec.EvaluateLifecycle(sys, 0UL, isHost: true);
+            Assert.That(eval.IsSpectating, Is.True);
+            Assert.That(spec.ObservedClientId, Is.EqualTo(11UL));
+            Assert.That(spec.ObservableTargetCount, Is.EqualTo(2));
+            Assert.That(spec.ObservedTargetIndex, Is.EqualTo(0));
+
+            // [E] / NÄCHSTER > -> Kikkinikki, and the next lifecycle tick must NOT snap back to John.
+            Assert.That(spec.CycleTarget(sys, 1), Is.True);
+            Assert.That(spec.ObservedClientId, Is.EqualTo(12UL));
+            Assert.That(spec.ObservedTargetIndex, Is.EqualTo(1));
+            for (int i = 0; i < 5; i++)
+            {
+                spec.EvaluateLifecycle(sys, 0UL, isHost: true);
+            }
+            Assert.That(spec.ObservedClientId, Is.EqualTo(12UL), "Manual spectator choice must survive per-frame lifecycle evaluation.");
+
+            // Wrap-around both directions
+            Assert.That(spec.CycleTarget(sys, 1), Is.True);
+            Assert.That(spec.ObservedClientId, Is.EqualTo(11UL));
+            Assert.That(spec.CycleTarget(sys, -1), Is.True);
+            Assert.That(spec.ObservedClientId, Is.EqualTo(12UL));
+
+            // Direction 0 never moves
+            Assert.That(spec.CycleTarget(sys, 0), Is.False);
+            Assert.That(spec.ObservedClientId, Is.EqualTo(12UL));
+
+            // Direct selection: only observable teammates (never self / finished players)
+            Assert.That(spec.TrySelectTarget(sys, 11UL), Is.True);
+            Assert.That(spec.ObservedClientId, Is.EqualTo(11UL));
+            Assert.That(spec.TrySelectTarget(sys, 0UL), Is.False);
+            Assert.That(sys.MarkExtracted(12UL, isInfected: false), Is.True);
+            Assert.That(spec.TrySelectTarget(sys, 12UL), Is.False);
+            spec.EvaluateLifecycle(sys, 0UL, isHost: true);
+            Assert.That(spec.ObservableTargetCount, Is.EqualTo(1));
+            Assert.That(spec.CycleTarget(sys, 1), Is.False, "Single remaining teammate cannot be cycled away from.");
+        }
+
+        [Test]
+        public void Issue39_CycleInputRule_KeysAlwaysWork_ClicksIgnoredOverHudButtons_AndModalsBlock()
+        {
+            // Keys: Q = previous, E = next (even while the free cursor hovers the spectator card)
+            Assert.That(CoopSpectatorState.ResolveCycleInputDirection(true, false, false, false, false, false), Is.EqualTo(-1));
+            Assert.That(CoopSpectatorState.ResolveCycleInputDirection(false, true, false, false, false, false), Is.EqualTo(1));
+            Assert.That(CoopSpectatorState.ResolveCycleInputDirection(true, false, false, false, true, false), Is.EqualTo(-1));
+            Assert.That(CoopSpectatorState.ResolveCycleInputDirection(true, true, false, false, false, false), Is.EqualTo(0));
+
+            // Clicks outside the HUD: left = next, right = previous
+            Assert.That(CoopSpectatorState.ResolveCycleInputDirection(false, false, true, false, false, false), Is.EqualTo(1));
+            Assert.That(CoopSpectatorState.ResolveCycleInputDirection(false, false, false, true, false, false), Is.EqualTo(-1));
+
+            // Click on a spectator card button: handled by the button only (no double switch that cancels out with 2 teammates)
+            Assert.That(CoopSpectatorState.ResolveCycleInputDirection(false, false, true, false, true, false), Is.EqualTo(0));
+            Assert.That(CoopSpectatorState.ResolveCycleInputDirection(false, false, false, true, true, false), Is.EqualTo(0));
+
+            // Key + click in the same frame never double-switches
+            Assert.That(CoopSpectatorState.ResolveCycleInputDirection(false, true, true, false, false, false), Is.EqualTo(1));
+
+            // Bug-report / modal capture blocks everything
+            Assert.That(CoopSpectatorState.ResolveCycleInputDirection(false, true, true, false, false, true), Is.EqualTo(0));
+        }
     }
 }

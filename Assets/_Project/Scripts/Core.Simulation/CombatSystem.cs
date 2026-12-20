@@ -195,6 +195,75 @@ namespace ZSE.Core.Simulation
     }
 
     /// <summary>
+    /// Issue #38: Single deterministic leg-stamina sprint rule shared by the local/Host player
+    /// (<see cref="PlayerCombatState"/>), Co-op Client prediction and Host-authoritative remote
+    /// participants (<see cref="CoopRaidParticipantSystem"/>), so no copy of the rule can drift.
+    /// </summary>
+    public static class LegStaminaRules
+    {
+        public const float SprintEndThreshold = 0.01f;
+
+        /// <summary>Advances one sprint/regen step and returns whether the player is actually sprinting.</summary>
+        public static bool Step(
+            CombatAndNoiseConfig config,
+            float dt,
+            bool isMoving,
+            bool wantsSprint,
+            float effectiveMaxStamina,
+            float drainMultiplier,
+            ref float currentStamina,
+            ref float regenDelayRemaining,
+            ref bool wasSprinting)
+        {
+            if (config == null || float.IsNaN(dt) || float.IsInfinity(dt) || dt <= 0f)
+            {
+                return wasSprinting;
+            }
+
+            float max = SimMath.ClampFinite(effectiveMaxStamina, 1f, config.PlayerMaxMoveStamina, config.PlayerMaxMoveStamina);
+            float current = SimMath.ClampFinite(currentStamina, 0f, max, max);
+            bool canSprint = isMoving && wantsSprint &&
+                             (wasSprinting ? current > SprintEndThreshold : current >= config.SprintMinStaminaToStart);
+
+            bool sprinting;
+            if (canSprint)
+            {
+                float drainRate = config.SprintStaminaPerSecond * Math.Max(0.1f, SimMath.SanitizeFinite(drainMultiplier, 1f));
+                current = Math.Max(0f, current - (drainRate * dt));
+                regenDelayRemaining = config.MoveStaminaRegenDelaySeconds;
+                sprinting = current > SprintEndThreshold;
+            }
+            else
+            {
+                sprinting = false;
+                float regenDt = dt;
+                if (regenDelayRemaining > 0f)
+                {
+                    if (regenDt <= regenDelayRemaining)
+                    {
+                        regenDelayRemaining -= regenDt;
+                        regenDt = 0f;
+                    }
+                    else
+                    {
+                        regenDt -= regenDelayRemaining;
+                        regenDelayRemaining = 0f;
+                    }
+                }
+
+                if (regenDt > 0f && current < max)
+                {
+                    current = Math.Min(max, current + (config.MoveStaminaRegenPerSecond * regenDt));
+                }
+            }
+
+            currentStamina = current;
+            wasSprinting = sprinting;
+            return sprinting;
+        }
+    }
+
+    /// <summary>
     /// Deterministic player combat, split stamina (Move/Leg stamina vs. Combat/Arm stamina),
     /// ammo/reload, and noise emission state for a single raid.
     /// </summary>
@@ -594,30 +663,7 @@ namespace ZSE.Core.Simulation
             }
 
             // 1) Movement / Leg Stamina (Sprint — affected by carry weight multiplier; Combat/Arm stamina stays independent)
-            bool canSprint = isMoving && wantsSprint &&
-                             (_wasSprinting ? CurrentMoveStamina > 0.01f : CurrentMoveStamina >= Config.SprintMinStaminaToStart);
-
-            if (canSprint)
-            {
-                float drainRate = Config.SprintStaminaPerSecond *
-                                  Math.Max(0.1f, SprintStaminaCostMultiplier) *
-                                  ProgressionModifiers.SprintStaminaDrainMultiplier;
-                CurrentMoveStamina = Math.Max(0f, CurrentMoveStamina - (drainRate * dt));
-                _moveStaminaRegenDelayRemaining = Config.MoveStaminaRegenDelaySeconds;
-                IsSprinting = CurrentMoveStamina > 0.01f;
-                _wasSprinting = IsSprinting;
-            }
-            else
-            {
-                IsSprinting = false;
-                _wasSprinting = false;
-                CurrentMoveStamina = RegeneratePool(
-                    CurrentMoveStamina,
-                    EffectiveMaxMoveStamina,
-                    Config.MoveStaminaRegenPerSecond,
-                    dt,
-                    ref _moveStaminaRegenDelayRemaining);
-            }
+            StepLegStamina(dt, isMoving, wantsSprint);
 
             // 2) Combat / Arm Stamina (independent regeneration, unaffected by carry weight)
             CurrentCombatStamina = RegeneratePool(
@@ -673,6 +719,49 @@ namespace ZSE.Core.Simulation
             }
 
             return IsSprinting;
+        }
+
+        /// <summary>
+        /// Issue #38: Co-op Client-side sprint prediction. Runs ONLY the deterministic leg-stamina sprint rule
+        /// (drain, hysteresis, regen delay) without reload/noise/combat simulation, so a non-authoritative Client
+        /// can no longer sprint forever. The Host-replicated LegStamina still overwrites the pool every snapshot.
+        /// </summary>
+        public bool TickLocomotionPrediction(double deltaSeconds, bool isMoving, bool wantsSprint)
+        {
+            if (double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds) || deltaSeconds <= 0.0)
+            {
+                return IsSprinting;
+            }
+
+            if (IsDead)
+            {
+                IsSprinting = false;
+                _wasSprinting = false;
+                return false;
+            }
+
+            StepLegStamina((float)deltaSeconds, isMoving, wantsSprint);
+            return IsSprinting;
+        }
+
+        private void StepLegStamina(float dt, bool isMoving, bool wantsSprint)
+        {
+            float stamina = CurrentMoveStamina;
+            float delay = _moveStaminaRegenDelayRemaining;
+            bool wasSprinting = _wasSprinting;
+            IsSprinting = LegStaminaRules.Step(
+                Config,
+                dt,
+                isMoving,
+                wantsSprint,
+                EffectiveMaxMoveStamina,
+                Math.Max(0.1f, SprintStaminaCostMultiplier) * ProgressionModifiers.SprintStaminaDrainMultiplier,
+                ref stamina,
+                ref delay,
+                ref wasSprinting);
+            CurrentMoveStamina = stamina;
+            _moveStaminaRegenDelayRemaining = delay;
+            _wasSprinting = wasSprinting;
         }
 
         public AttackAttemptResult TryAttack(SimVector3 origin, NoiseEventBus noiseBus)

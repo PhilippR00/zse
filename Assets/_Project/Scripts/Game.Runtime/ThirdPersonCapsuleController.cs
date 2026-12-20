@@ -46,6 +46,9 @@ namespace ZSE.Game.Runtime
 
         public Vector2 CurrentMoveInput { get; private set; }
         public bool IsSprinting { get; private set; }
+
+        /// <summary>Issue #38: Raw local sprint request (moving + sprint held), sent to the Host as Co-op intent.</summary>
+        public bool IsSprintRequested { get; private set; }
         public float CurrentYawDegrees => _yawDegrees;
         public float CurrentPitchDegrees => _pitchDegrees;
         public bool IsCursorLocked => _cursorLockedForRaid;
@@ -347,6 +350,7 @@ namespace ZSE.Game.Runtime
 
             bool isMoving = moveInput.sqrMagnitude > 0.01f;
             CurrentMoveInput = moveInput;
+            IsSprintRequested = isMoving && wantsSprint;
 
             bool actuallySprinting = _combatBridge != null
                 ? _combatBridge.TickLocomotionAndTimers(Time.deltaTime, isMoving, wantsSprint)

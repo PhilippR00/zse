@@ -192,5 +192,101 @@ namespace ZSE.Tests.EditMode
             Assert.That(heavySwing.Succeeded, Is.True);
             Assert.That(heavyCombat.CurrentCombatStamina, Is.EqualTo(lightCombat.CurrentCombatStamina).Within(0.01f));
         }
+
+        [Test]
+        public void Issue38_SoloHostSprint_DrainsLegStamina_StopsAtZero_AndBlocksRestartUntilRecovered()
+        {
+            var cfg = CombatAndNoiseConfig.Default();
+            var combat = new PlayerCombatState(cfg);
+            var bus = new NoiseEventBus();
+
+            // 15/s drain: 2s of sprinting = -30 leg stamina
+            for (int i = 0; i < 20; i++)
+            {
+                Assert.That(combat.Tick(0.1, isMoving: true, wantsSprint: true, SimVector3.Zero, bus), Is.True);
+            }
+            Assert.That(combat.CurrentMoveStamina, Is.EqualTo(70f).Within(0.05f), "Sprinting must drain leg stamina.");
+
+            // Keep holding sprint until empty -> sprint must end
+            int guard = 0;
+            while (combat.Tick(0.1, true, true, SimVector3.Zero, bus) && guard++ < 100)
+            {
+            }
+            Assert.That(guard, Is.LessThan(100), "Sprint must end once leg stamina is empty.");
+            Assert.That(combat.CurrentMoveStamina, Is.LessThan(cfg.SprintMinStaminaToStart));
+            Assert.That(combat.IsSprinting, Is.False, "Empty leg stamina must end the sprint.");
+
+            // Releasing and re-pressing immediately must NOT restart below SprintMinStaminaToStart
+            combat.Tick(0.1, true, false, SimVector3.Zero, bus);
+            Assert.That(combat.Tick(0.1, true, true, SimVector3.Zero, bus), Is.False,
+                "Sprint must stay locked until leg stamina recovered to the restart threshold.");
+
+            // Recover (regen delay + regen) -> sprint possible again
+            for (int i = 0; i < 20; i++)
+            {
+                combat.Tick(0.1, false, false, SimVector3.Zero, bus);
+            }
+            Assert.That(combat.CurrentMoveStamina, Is.GreaterThanOrEqualTo(cfg.SprintMinStaminaToStart));
+            Assert.That(combat.Tick(0.1, true, true, SimVector3.Zero, bus), Is.True);
+        }
+
+        [Test]
+        public void Issue38_CoopClientPrediction_DrainsLocallyInsteadOfInfiniteSprint()
+        {
+            var cfg = CombatAndNoiseConfig.Default();
+            var clientCombat = new PlayerCombatState(cfg);
+
+            int ticks = 0;
+            while (clientCombat.TickLocomotionPrediction(0.1, isMoving: true, wantsSprint: true) && ticks++ < 100)
+            {
+            }
+
+            Assert.That(ticks, Is.LessThan(100), "Co-op Client must not be able to sprint forever.");
+            Assert.That(clientCombat.IsSprinting, Is.False);
+            Assert.That(clientCombat.CurrentMoveStamina, Is.LessThan(cfg.SprintMinStaminaToStart));
+            Assert.That(clientCombat.TickLocomotionPrediction(0.1, true, true), Is.False);
+        }
+
+        [Test]
+        public void Issue38_CoopHostAuthoritativeRemoteLegStamina_DrainsFromClientSprintIntent_AndRecovers()
+        {
+            var cfg = CombatAndNoiseConfig.Default();
+            var sys = new CoopRaidParticipantSystem();
+            CoopRaidParticipantState host = sys.RegisterParticipant(0UL, "Host");
+            CoopRaidParticipantState client = sys.RegisterParticipant(1UL, "John");
+
+            // No intent reported yet -> Host does not touch the Client's pool
+            sys.TickRemoteLegStamina(0UL, 1.0, cfg);
+            Assert.That(client.LegStamina, Is.EqualTo(100f).Within(0.01f));
+
+            // Client sprints for 2s (pose packets every 0.05s keep intent fresh)
+            for (int i = 0; i < 40; i++)
+            {
+                Assert.That(sys.ReportLocomotionIntent(1UL, sprintRequested: true), Is.True);
+                sys.TickRemoteLegStamina(0UL, 0.05, cfg);
+            }
+            Assert.That(client.LegStamina, Is.EqualTo(70f).Within(0.1f), "Host must drain the remote Client's leg stamina.");
+            Assert.That(client.IsSprinting, Is.True);
+            Assert.That(host.LegStamina, Is.EqualTo(100f).Within(0.01f), "Host participant is mirrored from local combat, never ticked here.");
+
+            // Keep sprinting until empty -> Host ends the sprint
+            int guard = 0;
+            do
+            {
+                sys.ReportLocomotionIntent(1UL, true);
+                sys.TickRemoteLegStamina(0UL, 0.05, cfg);
+            }
+            while (client.IsSprinting && guard++ < 200);
+            Assert.That(guard, Is.LessThan(200));
+            Assert.That(client.IsSprinting, Is.False);
+            Assert.That(client.LegStamina, Is.LessThan(cfg.SprintMinStaminaToStart));
+
+            // Stop-sprint packet lost: stale intent must time out and stamina must recover
+            for (int i = 0; i < 100; i++)
+            {
+                sys.TickRemoteLegStamina(0UL, 0.05, cfg);
+            }
+            Assert.That(client.LegStamina, Is.GreaterThan(50f), "Stale sprint intent must time out so the Client regenerates.");
+        }
     }
 }

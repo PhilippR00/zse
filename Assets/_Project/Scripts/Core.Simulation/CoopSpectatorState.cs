@@ -52,6 +52,50 @@ namespace ZSE.Core.Simulation
         public bool CanClientLeaveEarlyImmediately => IsSpectating && !IsHost;
         public bool HasValidTarget => ObservedClientId != NoTargetClientId;
 
+        /// <summary>Issue #39: Number of currently observable teammates (Alive or Downed, never self/finished).</summary>
+        public int ObservableTargetCount { get; private set; }
+
+        /// <summary>Issue #39: Zero-based index of the observed teammate inside the observable list (-1 = none).</summary>
+        public int ObservedTargetIndex { get; private set; } = -1;
+
+        private readonly List<ulong> _candidateScratch = new List<ulong>(CoopLobbyState.MaxPlayers);
+
+        /// <summary>
+        /// Issue #39: Single deterministic rule turning raw spectator input into a cycle direction.
+        /// Keys always work; mouse clicks only cycle when they are NOT aimed at an interactive HUD element
+        /// (otherwise a click on a card button would be handled twice and, with exactly two teammates, cancel out).
+        /// </summary>
+        public static int ResolveCycleInputDirection(
+            bool previousKeyPressed,
+            bool nextKeyPressed,
+            bool primaryClickPressed,
+            bool secondaryClickPressed,
+            bool pointerOverInteractiveUi,
+            bool inputBlockedByModal)
+        {
+            if (inputBlockedByModal)
+            {
+                return 0;
+            }
+
+            if (previousKeyPressed != nextKeyPressed)
+            {
+                return nextKeyPressed ? 1 : -1;
+            }
+
+            if (previousKeyPressed)
+            {
+                return 0;
+            }
+
+            if (pointerOverInteractiveUi || primaryClickPressed == secondaryClickPressed)
+            {
+                return 0;
+            }
+
+            return primaryClickPressed ? 1 : -1;
+        }
+
         public void Reset()
         {
             IsSpectating = false;
@@ -60,6 +104,8 @@ namespace ZSE.Core.Simulation
             ObservedClientId = NoTargetClientId;
             HostEmergencyAbortArmed = false;
             ShouldTransitionToSquadCompletionSummary = false;
+            ObservableTargetCount = 0;
+            ObservedTargetIndex = -1;
         }
 
         public CoopSpectatorEvaluationResult EvaluateLifecycle(
@@ -77,6 +123,8 @@ namespace ZSE.Core.Simulation
                 bool soloDone = soloLocal != null && soloLocal.IsFinished;
                 IsSpectating = false;
                 ObservedClientId = NoTargetClientId;
+                ObservableTargetCount = 0;
+                ObservedTargetIndex = -1;
                 HostEmergencyAbortArmed = false;
                 ShouldTransitionToSquadCompletionSummary = soloDone;
                 return new CoopSpectatorEvaluationResult(
@@ -94,6 +142,8 @@ namespace ZSE.Core.Simulation
             {
                 IsSpectating = false;
                 ObservedClientId = NoTargetClientId;
+                ObservableTargetCount = 0;
+                ObservedTargetIndex = -1;
                 HostEmergencyAbortArmed = false;
                 ShouldTransitionToSquadCompletionSummary = squadFinished;
                 return new CoopSpectatorEvaluationResult(
@@ -112,6 +162,8 @@ namespace ZSE.Core.Simulation
                 ObservedClientId = PickBestTeammateClientId(system, localClientId);
             }
 
+            RefreshTargetIndex(system);
+
             return new CoopSpectatorEvaluationResult(
                 isSpectating: true,
                 observedClientId: ObservedClientId,
@@ -127,40 +179,85 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            List<ulong> candidates = GatherObservableTeammateIds(system, LocalClientId);
+            List<ulong> candidates = _candidateScratch;
+            GatherObservableTargets(system, candidates);
             if (candidates.Count == 0)
             {
                 ObservedClientId = NoTargetClientId;
+                RefreshTargetIndex(system);
                 return false;
             }
 
-            int currentIndex = -1;
-            for (int i = 0; i < candidates.Count; i++)
-            {
-                if (candidates[i] == ObservedClientId)
-                {
-                    currentIndex = i;
-                    break;
-                }
-            }
-
+            int currentIndex = candidates.IndexOf(ObservedClientId);
             ulong previous = ObservedClientId;
             if (currentIndex < 0)
             {
                 ObservedClientId = candidates[0];
-                return ObservedClientId != previous;
+            }
+            else if (candidates.Count > 1 && direction != 0)
+            {
+                int step = direction > 0 ? 1 : -1;
+                int nextIndex = ((currentIndex + step) % candidates.Count + candidates.Count) % candidates.Count;
+                ObservedClientId = candidates[nextIndex];
             }
 
-            if (candidates.Count == 1)
+            RefreshTargetIndex(system);
+            return ObservedClientId != previous;
+        }
+
+        /// <summary>Issue #39: Direct target selection (e.g. clicking a teammate) — only observable teammates are accepted.</summary>
+        public bool TrySelectTarget(CoopRaidParticipantSystem system, ulong clientId)
+        {
+            if (!IsSpectating || system == null || !IsObservableTeammate(system, clientId, LocalClientId))
             {
-                ObservedClientId = candidates[0];
                 return false;
             }
 
-            int step = direction >= 0 ? 1 : -1;
-            int nextIndex = ((currentIndex + step) % candidates.Count + candidates.Count) % candidates.Count;
-            ObservedClientId = candidates[nextIndex];
-            return ObservedClientId != previous;
+            bool changed = ObservedClientId != clientId;
+            ObservedClientId = clientId;
+            RefreshTargetIndex(system);
+            return changed;
+        }
+
+        /// <summary>Issue #39: Fills <paramref name="destination"/> with observable teammates in stable squad order.</summary>
+        public int GatherObservableTargets(CoopRaidParticipantSystem system, List<ulong> destination)
+        {
+            if (destination == null)
+            {
+                return 0;
+            }
+
+            destination.Clear();
+            if (system == null)
+            {
+                return 0;
+            }
+
+            IReadOnlyList<CoopRaidParticipantState> list = system.Participants;
+            for (int i = 0; i < list.Count; i++)
+            {
+                CoopRaidParticipantState p = list[i];
+                if (p != null && p.ClientId != LocalClientId && !p.IsFinished)
+                {
+                    destination.Add(p.ClientId);
+                }
+            }
+
+            return destination.Count;
+        }
+
+        private void RefreshTargetIndex(CoopRaidParticipantSystem system)
+        {
+            if (!IsSpectating || system == null)
+            {
+                ObservableTargetCount = 0;
+                ObservedTargetIndex = -1;
+                return;
+            }
+
+            GatherObservableTargets(system, _candidateScratch);
+            ObservableTargetCount = _candidateScratch.Count;
+            ObservedTargetIndex = ObservedClientId == NoTargetClientId ? -1 : _candidateScratch.IndexOf(ObservedClientId);
         }
 
         public CoopRaidParticipantState GetObservedParticipant(CoopRaidParticipantSystem system)
@@ -231,22 +328,6 @@ namespace ZSE.Core.Simulation
             }
 
             return downedFallback;
-        }
-
-        private static List<ulong> GatherObservableTeammateIds(CoopRaidParticipantSystem system, ulong localClientId)
-        {
-            var result = new List<ulong>(CoopLobbyState.MaxPlayers);
-            IReadOnlyList<CoopRaidParticipantState> list = system.Participants;
-            for (int i = 0; i < list.Count; i++)
-            {
-                CoopRaidParticipantState p = list[i];
-                if (p.ClientId != localClientId && !p.IsFinished)
-                {
-                    result.Add(p.ClientId);
-                }
-            }
-
-            return result;
         }
     }
 }

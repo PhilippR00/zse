@@ -78,7 +78,13 @@
                             <ui:Label name="spectator-mod-lgt-badge" text="[LGT]" class="weapon-mod-badge hidden" />
                         </ui:VisualElement>
                     </ui:VisualElement>
-                    <ui:Label name="spectator-cycle-hint" text="[Q] / [E] · KLICK: ZIEL WECHSELN" class="spectator-cycle-hint" />
+                    <ui:Label name="spectator-cycle-hint" text="[Q] / [E] · LINKS-/RECHTSKLICK: ZIEL WECHSELN" class="spectator-cycle-hint" />
+                    <!-- Issue #39: Clickable target switching directly in the Spectator card -->
+                    <ui:VisualElement name="spectator-cycle-row" class="spectator-cycle-row hidden">
+                        <ui:Button name="spectator-prev-button" text="&lt; VORHERIGER" class="spectator-cycle-btn" />
+                        <ui:Label name="spectator-target-index" text="1 / 1" class="spectator-target-index" picking-mode="Ignore" />
+                        <ui:Button name="spectator-next-button" text="NÄCHSTER &gt;" class="spectator-cycle-btn" />
+                    </ui:VisualElement>
 
                     <ui:Button name="spectator-show-summary-button" text="RAID-ÜBERSICHT [TAB]" class="spectator-summary-btn hidden" />
                     <ui:Button name="spectator-client-leave-button" text="ZURÜCK ZUM BUNKER" class="spectator-leave-btn hidden" />

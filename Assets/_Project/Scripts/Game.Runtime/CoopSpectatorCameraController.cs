@@ -39,6 +39,15 @@ namespace ZSE.Game.Runtime
 
         public event Action<int> CycleTargetRequested;
 
+        /// <summary>
+        /// Issue #39: Returns true when the given screen-space pointer position is over an interactive HUD element
+        /// (spectator card buttons). Such clicks are handled by the UI button itself and must not ALSO cycle.
+        /// </summary>
+        public Func<Vector2, bool> PointerOverInteractiveUiProbe { get; set; }
+
+        /// <summary>Issue #39: Last resolved cycle direction from raw input (-1/0/+1), exposed for diagnostics/tests.</summary>
+        public int LastResolvedCycleDirection { get; private set; }
+
         public void BindSceneReferences(Camera mainCamera, PlayerCombatBridge combatBridge)
         {
             if (mainCamera != null)
@@ -105,29 +114,28 @@ namespace ZSE.Game.Runtime
             }
 
             Keyboard kb = Keyboard.current;
-            if (kb != null)
-            {
-                if (kb.qKey.wasPressedThisFrame)
-                {
-                    CycleTargetRequested?.Invoke(-1);
-                }
-                else if (kb.eKey.wasPressedThisFrame)
-                {
-                    CycleTargetRequested?.Invoke(1);
-                }
-            }
-
             Mouse mouse = Mouse.current;
-            if (mouse != null)
+            bool prevKey = kb != null && kb.qKey.wasPressedThisFrame;
+            bool nextKey = kb != null && kb.eKey.wasPressedThisFrame;
+            bool primaryClick = mouse != null && mouse.leftButton.wasPressedThisFrame;
+            bool secondaryClick = mouse != null && mouse.rightButton.wasPressedThisFrame;
+            bool pointerOverUi = (primaryClick || secondaryClick) &&
+                                 mouse != null &&
+                                 PointerOverInteractiveUiProbe != null &&
+                                 PointerOverInteractiveUiProbe(mouse.position.ReadValue());
+
+            // Issue #39: One deterministic Core rule (keys always; clicks only outside HUD buttons; nothing behind modals).
+            int direction = ZSE.Core.Simulation.CoopSpectatorState.ResolveCycleInputDirection(
+                prevKey,
+                nextKey,
+                primaryClick,
+                secondaryClick,
+                pointerOverUi,
+                AlphaBugReportController.IsAnyModalOpenOrCapturing);
+            if (direction != 0)
             {
-                if (mouse.rightButton.wasPressedThisFrame)
-                {
-                    CycleTargetRequested?.Invoke(-1);
-                }
-                else if (mouse.leftButton.wasPressedThisFrame)
-                {
-                    CycleTargetRequested?.Invoke(1);
-                }
+                LastResolvedCycleDirection = direction;
+                CycleTargetRequested?.Invoke(direction);
             }
         }
 

@@ -204,6 +204,69 @@ namespace ZSE.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator RaidMap01_Issue38_SprintDrainsLegStamina_StopsWhenEmpty_AndCoopHostDrainsRemoteClient()
+        {
+            yield return LoadSceneAsync(Map01ScenePath, "Map01_Lindenstrasse");
+            yield return null;
+            yield return null;
+
+            RaidGameCoordinator coordinator = UnityEngine.Object.FindAnyObjectByType<RaidGameCoordinator>();
+            ThirdPersonCapsuleController capsule = UnityEngine.Object.FindAnyObjectByType<ThirdPersonCapsuleController>();
+            PlayerCombatBridge combat = coordinator != null ? coordinator.CombatBridge : null;
+            Assert.That(coordinator, Is.Not.Null);
+            Assert.That(capsule, Is.Not.Null);
+            Assert.That(combat, Is.Not.Null);
+
+            float startStamina = combat.CombatState.CurrentMoveStamina;
+            Assert.That(startStamina, Is.GreaterThan(50f));
+
+            // 1. Solo / Host: simulated forward sprint must drain leg stamina and flip IsSprinting true.
+            capsule.SetSimulatedInput(Vector2.up, sprint: true);
+            for (int i = 0; i < 15; i++)
+            {
+                yield return null;
+            }
+            Assert.That(combat.CombatState.CurrentMoveStamina, Is.LessThan(startStamina - 0.5f),
+                "Issue #38: Sprinting must drain MoveStamina (leg stamina) in Raid.");
+
+            // 2. Drive leg stamina down via TickLocomotionAndTimers until empty -> sprint must stop and stay locked.
+            int guard = 0;
+            while (combat.TickLocomotionAndTimers(0.1, isMoving: true, wantsSprint: true) && guard++ < 120)
+            {
+            }
+            Assert.That(guard, Is.LessThan(120), "Issue #38: Sprint must end once MoveStamina runs out.");
+            Assert.That(combat.CombatState.IsSprinting, Is.False);
+            Assert.That(combat.CombatState.CurrentMoveStamina, Is.LessThan(combat.Config.SprintMinStaminaToStart));
+            capsule.ClearSimulatedInput();
+
+            // 3. Co-op Client prediction (isolated PlayerCombatState): must also drain and stop, never infinite sprint.
+            var clientPredicted = new PlayerCombatState(combat.Config);
+            int clientTicks = 0;
+            while (clientPredicted.TickLocomotionPrediction(0.1, isMoving: true, wantsSprint: true) && clientTicks++ < 120)
+            {
+            }
+            Assert.That(clientTicks, Is.LessThan(120), "Issue #38: Co-op client prediction must stop sprinting when empty.");
+            Assert.That(clientPredicted.IsSprinting, Is.False);
+
+            // 4. Co-op Host-authoritative remote leg stamina drains when sprint intent is reported.
+            const ulong remoteClientId = 77UL;
+            Vector3 pos = capsule.FootWorldPosition + new Vector3(2f, 0f, 0f);
+            coordinator.RegisterOrUpdateClientParticipantOnHost(
+                remoteClientId, "John", "melee_crowbar", "gun_pistol_9mm", "ammo_9mm",
+                WeaponAttachmentFlags.None, 24, true, true, pos);
+            CoopRaidParticipantState remote = coordinator.ParticipantSystem.GetParticipant(remoteClientId);
+            Assert.That(remote, Is.Not.Null);
+            float remoteStart = remote.LegStamina;
+            for (int i = 0; i < 20; i++)
+            {
+                coordinator.ParticipantSystem.ReportLocomotionIntent(remoteClientId, sprintRequested: true);
+                coordinator.ParticipantSystem.TickRemoteLegStamina(coordinator.LocalClientId, 0.05, combat.Config);
+            }
+            Assert.That(remote.LegStamina, Is.LessThan(remoteStart - 10f),
+                "Issue #38: Host must authoritatively drain remote Co-op client LegStamina from reported sprint intent.");
+        }
+
         private static void ClickButton(Button btn)
         {
             Assert.That(btn, Is.Not.Null, "Expected UI Toolkit Button was null.");

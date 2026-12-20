@@ -278,6 +278,8 @@ namespace ZSE.Game.Runtime
                 _raidHud.SpectatorShowSummaryRequested += HandleSpectatorShowSummaryRequested;
                 _raidHud.SpectatorLeaveRequested += HandleSpectatorLeaveRequested;
                 _raidHud.SpectatorHostEmergencyAbortRequested += OnSpectatorHostEmergencyAbortEvent;
+                // Issue #39: Clickable prev/next buttons in the spectator card
+                _raidHud.SpectatorCycleTargetRequested += HandleSpectatorCycleTargetRequested;
             }
 
             _spectatorCamera = GetComponent<CoopSpectatorCameraController>();
@@ -286,6 +288,7 @@ namespace ZSE.Game.Runtime
                 _spectatorCamera = gameObject.AddComponent<CoopSpectatorCameraController>();
             }
             _spectatorCamera.CycleTargetRequested += HandleSpectatorCycleTargetRequested;
+            _spectatorCamera.PointerOverInteractiveUiProbe = IsPointerOverInteractiveRaidHud;
 
             if (_inventoryOverlay != null)
             {
@@ -320,6 +323,8 @@ namespace ZSE.Game.Runtime
                 _combatBridge.PlayerDied += HandlePlayerDied;
                 _combatBridge.TargetKilled += HandleTargetKilled;
                 _combatBridge.WeaponStateChanged += HandleWeaponStateChanged;
+                // Issue #37: Host's own shots/swings resolve Co-op friendly fire through this coordinator.
+                _combatBridge.BindFriendlyFireAuthority(this);
             }
         }
 
@@ -457,6 +462,7 @@ namespace ZSE.Game.Runtime
                 _raidHud.SpectatorShowSummaryRequested -= HandleSpectatorShowSummaryRequested;
                 _raidHud.SpectatorLeaveRequested -= HandleSpectatorLeaveRequested;
                 _raidHud.SpectatorHostEmergencyAbortRequested -= OnSpectatorHostEmergencyAbortEvent;
+                _raidHud.SpectatorCycleTargetRequested -= HandleSpectatorCycleTargetRequested;
             }
 
             if (_spectatorCamera != null)
@@ -491,6 +497,7 @@ namespace ZSE.Game.Runtime
                 _combatBridge.PlayerDied -= HandlePlayerDied;
                 _combatBridge.TargetKilled -= HandleTargetKilled;
                 _combatBridge.WeaponStateChanged -= HandleWeaponStateChanged;
+                _combatBridge.BindFriendlyFireAuthority(null);
             }
         }
 

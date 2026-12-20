@@ -214,6 +214,31 @@ namespace ZSE.Game.Runtime
             _boundNetAuth = netAuth;
         }
 
+        private RaidGameCoordinator _friendlyFireAuthority;
+
+        /// <summary>
+        /// Issue #37: Binds the Host-authoritative coordinator so the Host's own shots/swings can hit Co-op teammates
+        /// (friendly fire). The local player is never a candidate (no self-damage).
+        /// </summary>
+        public void BindFriendlyFireAuthority(RaidGameCoordinator coordinator)
+        {
+            _friendlyFireAuthority = coordinator;
+        }
+
+        private bool TryResolveHostFriendlyFireRay(Vector3 origin, Vector3 direction, float maxDistance, out ulong targetClientId, out float distance)
+        {
+            targetClientId = ulong.MaxValue;
+            distance = float.PositiveInfinity;
+            return _friendlyFireAuthority != null &&
+                   _friendlyFireAuthority.TryResolveFriendlyFireRay(
+                       _friendlyFireAuthority.LocalClientId,
+                       origin,
+                       direction,
+                       maxDistance,
+                       out targetClientId,
+                       out distance);
+        }
+
         private RaidAuthorityNetworkState ResolveClientNetAuth()
         {
             if (_boundNetAuth != null)
@@ -549,8 +574,10 @@ namespace ZSE.Game.Runtime
             EnsureInitialized();
             if (!IsAuthority)
             {
+                // Issue #38: Client predicts the shared leg-stamina sprint rule (drain + hysteresis) instead of
+                // only checking "stamina > 5" against a never-draining Host value; Host snapshot stays authoritative.
                 _isMovingForBob = isMoving;
-                _isSprintingForBob = isMoving && wantsSprint && _combatState.CurrentMoveStamina > 5f;
+                _isSprintingForBob = _combatState.TickLocomotionPrediction(deltaSeconds, isMoving, wantsSprint);
                 return _isSprintingForBob;
             }
 
@@ -1021,7 +1048,8 @@ namespace ZSE.Game.Runtime
                 for (int i = 0; i < hitCount; i++)
                 {
                     Transform ht = _firearmRaycastBuffer[i].transform;
-                    if (ht == null || ht == transform || ht.IsChildOf(transform))
+                    if (ht == null || ht == transform || ht.IsChildOf(transform) ||
+                        (_friendlyFireAuthority != null && ht.GetComponentInParent<CoopRemotePlayerAvatar>() != null))
                     {
                         continue;
                     }
@@ -1037,6 +1065,18 @@ namespace ZSE.Game.Runtime
                 if (foundHit)
                 {
                     endPoint = closestHit.point;
+                }
+
+                // Issue #37: A Co-op teammate standing in front of the first world hit takes the bullet (friendly fire).
+                float worldDist = foundHit ? bestDist : result.RangeMeters;
+                if (TryResolveHostFriendlyFireRay(origin, pelletDir, worldDist, out ulong ffTarget, out float ffDist))
+                {
+                    hitAny = true;
+                    endPoint = origin + (pelletDir * ffDist);
+                    _friendlyFireAuthority.ApplyFriendlyFireOnHost(_friendlyFireAuthority.LocalClientId, ffTarget, result.Damage, isFirearm: true);
+                }
+                else if (foundHit)
+                {
                     IDamageableTarget target = closestHit.collider.GetComponentInParent<IDamageableTarget>();
                     if (target != null && target.IsAlive)
                     {
@@ -1143,6 +1183,23 @@ namespace ZSE.Game.Runtime
             }
 
             bool hitAny = false;
+
+            // Issue #37: Co-op teammate closer in the swing arc than any enemy takes the melee hit (friendly fire).
+            if (_friendlyFireAuthority != null &&
+                _friendlyFireAuthority.TryResolveFriendlyFireMelee(
+                    _friendlyFireAuthority.LocalClientId,
+                    transform.position,
+                    flatDir,
+                    result.RangeMeters,
+                    out ulong ffMeleeTarget,
+                    out float ffFlatDist) &&
+                (ffFlatDist * ffFlatDist) < bestDistSq)
+            {
+                closest = null;
+                hitAny = true;
+                _friendlyFireAuthority.ApplyFriendlyFireOnHost(_friendlyFireAuthority.LocalClientId, ffMeleeTarget, result.Damage, isFirearm: false);
+            }
+
             if (closest != null)
             {
                 hitAny = true;

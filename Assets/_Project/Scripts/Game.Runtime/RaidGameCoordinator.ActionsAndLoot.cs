@@ -1722,6 +1722,14 @@ namespace ZSE.Game.Runtime
             // Issues #27 & #28: Host-authoritatively tick Hunger, Thirst, Bleeding, and Infection timers
             // for all non-host Co-op participants so Client survival and zombification timers never freeze!
             ulong hostId = LocalClientId;
+
+            // Issue #38: Host-authoritatively drain/regenerate remote Clients' sprint (leg) stamina from their
+            // reported sprint intent — previously it stayed at max forever, so Clients could sprint endlessly.
+            if (_combatBridge != null && _combatBridge.Config != null)
+            {
+                _participantSystem.TickRemoteLegStamina(hostId, deltaSeconds, _combatBridge.Config);
+            }
+
             CoopRemoteSurvivalTickResult survRes = _participantSystem.TickRemoteSurvivalAndInfection(
                 hostId,
                 deltaSeconds,
@@ -1957,6 +1965,148 @@ namespace ZSE.Game.Runtime
             RefreshRaidHud();
         }
 
+        // Issue #37: Firearm friendly-fire hits may cause bleeding (Host victim uses the same deterministic raider-hit roll).
+        private const float FriendlyFireFirearmBleedChance = 0.35f;
+        private int _friendlyFireHitsResolved;
+
+        public int FriendlyFireHitsResolved => _friendlyFireHitsResolved;
+
+        /// <summary>
+        /// Issue #37: Host-only query — closest living teammate (never the attacker) crossed by a shot ray within
+        /// <paramref name="maxDistance"/>. Uses validated participant foot positions (Core.Simulation hitbox math).
+        /// </summary>
+        public bool TryResolveFriendlyFireRay(
+            ulong attackerClientId,
+            Vector3 origin,
+            Vector3 direction,
+            float maxDistance,
+            out ulong targetClientId,
+            out float distance)
+        {
+            targetClientId = ulong.MaxValue;
+            distance = float.PositiveInfinity;
+            if (!IsAuthority || _participantSystem == null)
+            {
+                return false;
+            }
+
+            return _participantSystem.TryFindFriendlyFireRayTarget(
+                attackerClientId,
+                new SimVector3(origin.x, origin.y, origin.z),
+                new SimVector3(direction.x, direction.y, direction.z),
+                maxDistance,
+                out targetClientId,
+                out distance);
+        }
+
+        /// <summary>Issue #37: Host-only query — closest living teammate inside the attacker's melee arc.</summary>
+        public bool TryResolveFriendlyFireMelee(
+            ulong attackerClientId,
+            Vector3 attackerPosition,
+            Vector3 forward,
+            float rangeMeters,
+            out ulong targetClientId,
+            out float flatDistance)
+        {
+            targetClientId = ulong.MaxValue;
+            flatDistance = float.PositiveInfinity;
+            if (!IsAuthority || _participantSystem == null)
+            {
+                return false;
+            }
+
+            return _participantSystem.TryFindFriendlyFireMeleeTarget(
+                attackerClientId,
+                new SimVector3(attackerPosition.x, attackerPosition.y, attackerPosition.z),
+                new SimVector3(forward.x, forward.y, forward.z),
+                rangeMeters,
+                out targetClientId,
+                out flatDistance);
+        }
+
+        public Vector3 GetParticipantChestWorldPosition(ulong clientId)
+        {
+            if (_participantSystem != null && _participantSystem.TryGetParticipant(clientId, out CoopRaidParticipantState p))
+            {
+                return new Vector3(p.PosX, p.PosY + 1.25f, p.PosZ);
+            }
+
+            return Vector3.zero;
+        }
+
+        /// <summary>
+        /// Issue #37: Applies Host-authoritative friendly fire (Host is the only writer of HP/Bleed/LifeState) and
+        /// routes feedback: victim toast + damage sync, attacker toast, Downed/Squad-Wipe handling, immediate push.
+        /// </summary>
+        public CoopDamageResult ApplyFriendlyFireOnHost(ulong attackerClientId, ulong targetClientId, int damage, bool isFirearm)
+        {
+            if (!IsAuthority || _participantSystem == null || _session == null || _session.Phase != GameLoopPhase.InRaid)
+            {
+                return default;
+            }
+
+            double roll = ((_friendlyFireHitsResolved + _currentRaidKills) % 10) * 0.1 + 0.05;
+            CoopDamageResult res = _participantSystem.ApplyFriendlyFireDamage(
+                attackerClientId,
+                targetClientId,
+                damage,
+                causesBleed: isFirearm,
+                bleedRoll01: roll);
+            if (!res.Applied)
+            {
+                return res;
+            }
+
+            _friendlyFireHitsResolved++;
+            CoopRaidParticipantState attacker = _participantSystem.GetParticipant(attackerClientId);
+            CoopRaidParticipantState victim = _participantSystem.GetParticipant(targetClientId);
+            string attackerName = attacker != null ? attacker.DisplayName : $"Spieler #{attackerClientId}";
+            string victimName = victim != null ? victim.DisplayName : $"Spieler #{targetClientId}";
+            string victimMsg = string.Format(CultureInfo.InvariantCulture, "EIGENBESCHUSS durch {0}! (-{1:0} HP)", attackerName, res.DamageApplied);
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            bool netReady = _cachedNetAuth != null && _cachedNetAuth.IsSpawned;
+
+            if (targetClientId == LocalClientId)
+            {
+                SyncHostDamageOutcomeToLocalCombat(res);
+                if (isFirearm && res.LifeStateAfter == PlayerLifeState.Alive && _survival != null)
+                {
+                    _survival.ApplyRaiderHitBleedDeterministic(FriendlyFireFirearmBleedChance);
+                }
+
+                ShowToast(victimMsg, 2.8f);
+            }
+            else if (netReady)
+            {
+                _cachedNetAuth.NotifyClientToastClientRpc(
+                    victimMsg,
+                    2.8f,
+                    _cachedNetAuth.RpcTarget.Single(targetClientId, RpcTargetUse.Temp));
+            }
+
+            string attackerMsg = string.Format(CultureInfo.InvariantCulture, "TEAMTREFFER: {0}!", victimName);
+            if (attackerClientId == LocalClientId)
+            {
+                ShowToast(attackerMsg, 2.2f);
+            }
+            else if (netReady)
+            {
+                _cachedNetAuth.NotifyClientToastClientRpc(
+                    attackerMsg,
+                    2.2f,
+                    _cachedNetAuth.RpcTarget.Single(attackerClientId, RpcTargetUse.Temp));
+            }
+
+            HandlePostDamageSquadOutcomes(targetClientId, res);
+            if (netReady)
+            {
+                _cachedNetAuth.PushAuthoritativeState();
+            }
+
+            return res;
+        }
+
         public void ApplyClientWeaponSwitchOnHost(ulong clientId, byte slotIndex)
         {
             if (!IsAuthority || _participantSystem == null || !_participantSystem.TryGetParticipant(clientId, out CoopRaidParticipantState p))
@@ -2056,7 +2206,39 @@ namespace ZSE.Game.Runtime
         }
 
         private readonly Collider[] _clientMeleeOverlapBuffer = new Collider[24];
+        private readonly RaycastHit[] _clientShotRaycastBuffer = new RaycastHit[24];
         private int _clientShotSequence;
+
+        /// <summary>
+        /// Issue #37: Closest blocking world hit along a shot, skipping every player body (local Host capsule and remote
+        /// teammate avatars). Teammates are resolved separately via Host-authoritative Core hitboxes.
+        /// </summary>
+        private bool TryRaycastWorldIgnoringPlayers(Vector3 origin, Vector3 direction, float range, out RaycastHit closest)
+        {
+            closest = default;
+            int count = Physics.RaycastNonAlloc(origin, direction, _clientShotRaycastBuffer, range, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = _clientShotRaycastBuffer[i].collider;
+                if (col == null ||
+                    col.GetComponentInParent<ThirdPersonCapsuleController>() != null ||
+                    col.GetComponentInParent<CoopRemotePlayerAvatar>() != null)
+                {
+                    continue;
+                }
+
+                if (_clientShotRaycastBuffer[i].distance < best)
+                {
+                    best = _clientShotRaycastBuffer[i].distance;
+                    closest = _clientShotRaycastBuffer[i];
+                    found = true;
+                }
+            }
+
+            return found;
+        }
 
         public void ApplyClientAttackOnHost(ulong clientId, Vector3 origin, Vector3 direction, byte weaponIndex)
         {
@@ -2168,7 +2350,19 @@ namespace ZSE.Game.Runtime
                         rayDir = ((normDir * Mathf.Cos(coneRad)) + (right * Mathf.Cos(angleRad) + up * Mathf.Sin(angleRad)) * sinCone).normalized;
                     }
 
-                    if (Physics.Raycast(origin, rayDir, out RaycastHit hit, snap.RangeMeters, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    // Issue #37: Closest world hit ignoring player bodies (teammates are resolved via Core hitboxes below,
+                    // and the shooter's own body can never block or be hit by its own shot).
+                    bool hasWorldHit = TryRaycastWorldIgnoringPlayers(origin, rayDir, snap.RangeMeters, out RaycastHit hit);
+                    float worldDist = hasWorldHit ? hit.distance : snap.RangeMeters;
+                    if (TryResolveFriendlyFireRay(clientId, origin, rayDir, worldDist, out ulong ffTarget, out float ffDist))
+                    {
+                        hitAny = true;
+                        lastImpactPoint = origin + (rayDir * ffDist);
+                        ApplyFriendlyFireOnHost(clientId, ffTarget, snap.Damage, isFirearm: true);
+                        continue;
+                    }
+
+                    if (hasWorldHit)
                     {
                         lastImpactPoint = hit.point;
                         ZombieEnemyController zombie = hit.collider != null ? hit.collider.GetComponentInParent<ZombieEnemyController>() : null;
@@ -2249,7 +2443,15 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
-                if (bestZombie != null)
+                if (TryResolveFriendlyFireMelee(clientId, pPos, flatDir, snap.RangeMeters, out ulong ffMeleeTarget, out float ffFlatDist) &&
+                    (ffFlatDist * ffFlatDist) < bestDistSq)
+                {
+                    // Issue #37: A teammate standing closer in the swing arc than any enemy takes the hit.
+                    hitAny = true;
+                    lastImpactPoint = GetParticipantChestWorldPosition(ffMeleeTarget);
+                    ApplyFriendlyFireOnHost(clientId, ffMeleeTarget, snap.Damage, isFirearm: false);
+                }
+                else if (bestZombie != null)
                 {
                     hitAny = true;
                     lastImpactPoint = bestPoint;

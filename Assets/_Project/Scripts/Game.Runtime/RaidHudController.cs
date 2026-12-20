@@ -100,6 +100,10 @@ namespace ZSE.Game.Runtime
         private Label _spectatorHostWaitNote;
         private Label _spectatorHostAbortWarning;
         private Button _spectatorHostAbortButton;
+        private VisualElement _spectatorCycleRow;
+        private Button _spectatorPrevButton;
+        private Button _spectatorNextButton;
+        private Label _spectatorTargetIndexLabel;
 
         private bool _visible;
         private bool _crosshairSuppressed;
@@ -154,6 +158,8 @@ namespace ZSE.Game.Runtime
         private PlayerLifeState _spectatorTargetLifeState = PlayerLifeState.Alive;
         private string _spectatorTargetWeaponName = string.Empty;
         private WeaponAttachmentFlags _spectatorTargetAttachments;
+        private int _spectatorTargetIndex1Based;
+        private int _spectatorTargetCount;
 
         public VisualElement Root { get; private set; }
         public bool IsHudVisible => _rootContainer != null && !_rootContainer.ClassListContains("hidden");
@@ -204,6 +210,8 @@ namespace ZSE.Game.Runtime
         public bool IsSpectatorClientLeaveButtonVisible => _spectatorClientLeaveButton != null && !_spectatorClientLeaveButton.ClassListContains("hidden");
         public bool IsSpectatorHostPanelVisible => _spectatorHostPanel != null && !_spectatorHostPanel.ClassListContains("hidden");
         public bool IsSpectatorHostAbortWarningVisible => _spectatorHostAbortWarning != null && !_spectatorHostAbortWarning.ClassListContains("hidden");
+        public bool IsSpectatorCycleButtonsVisible => _spectatorCycleRow != null && !_spectatorCycleRow.ClassListContains("hidden");
+        public string CurrentSpectatorTargetIndexText => _spectatorTargetIndexLabel != null ? _spectatorTargetIndexLabel.text : string.Empty;
 
         public bool IsSpectatorModBadgeVisible(WeaponAttachmentFlags flag)
         {
@@ -222,6 +230,9 @@ namespace ZSE.Game.Runtime
         public event Action SpectatorShowSummaryRequested;
         public event Action SpectatorLeaveRequested;
         public event Action SpectatorHostEmergencyAbortRequested;
+
+        /// <summary>Issue #39: Raised by the spectator card buttons (-1 = previous, +1 = next teammate).</summary>
+        public event Action<int> SpectatorCycleTargetRequested;
 
         private void Awake()
         {
@@ -263,6 +274,14 @@ namespace ZSE.Game.Runtime
             if (_spectatorHostAbortButton != null)
             {
                 _spectatorHostAbortButton.clicked -= HandleSpectatorHostAbortClicked;
+            }
+            if (_spectatorPrevButton != null)
+            {
+                _spectatorPrevButton.clicked -= HandleSpectatorPrevClicked;
+            }
+            if (_spectatorNextButton != null)
+            {
+                _spectatorNextButton.clicked -= HandleSpectatorNextClicked;
             }
 
             Root = null;
@@ -574,6 +593,14 @@ namespace ZSE.Game.Runtime
             {
                 _spectatorHostAbortButton.clicked -= HandleSpectatorHostAbortClicked;
             }
+            if (_spectatorPrevButton != null)
+            {
+                _spectatorPrevButton.clicked -= HandleSpectatorPrevClicked;
+            }
+            if (_spectatorNextButton != null)
+            {
+                _spectatorNextButton.clicked -= HandleSpectatorNextClicked;
+            }
 
             _lastReloadVersion = version;
             Root = rootElement;
@@ -687,6 +714,18 @@ namespace ZSE.Game.Runtime
             if (_spectatorHostAbortButton != null)
             {
                 _spectatorHostAbortButton.clicked += HandleSpectatorHostAbortClicked;
+            }
+            _spectatorCycleRow = Root.Q("spectator-cycle-row");
+            _spectatorTargetIndexLabel = Root.Q<Label>("spectator-target-index");
+            _spectatorPrevButton = Root.Q<Button>("spectator-prev-button");
+            if (_spectatorPrevButton != null)
+            {
+                _spectatorPrevButton.clicked += HandleSpectatorPrevClicked;
+            }
+            _spectatorNextButton = Root.Q<Button>("spectator-next-button");
+            if (_spectatorNextButton != null)
+            {
+                _spectatorNextButton.clicked += HandleSpectatorNextClicked;
             }
 
             Render();
@@ -1105,6 +1144,15 @@ namespace ZSE.Game.Runtime
                 SetVisible(_spectatorModLgtBadge, (_spectatorTargetAttachments & WeaponAttachmentFlags.TacticalLight) != 0);
 
                 SetVisible(_spectatorShowSummaryButton, !_spectatorIsHost && _spectatorShowSummaryButtonVisible);
+                SetVisible(_spectatorCycleRow, _spectatorTargetCount > 1);
+                if (_spectatorTargetIndexLabel != null)
+                {
+                    _spectatorTargetIndexLabel.text = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0} / {1}",
+                        Math.Max(0, _spectatorTargetIndex1Based),
+                        Math.Max(0, _spectatorTargetCount));
+                }
                 SetVisible(_spectatorClientLeaveButton, !_spectatorIsHost);
                 SetVisible(_spectatorHostPanel, _spectatorIsHost);
                 if (_spectatorIsHost)
@@ -1329,6 +1377,56 @@ namespace ZSE.Game.Runtime
         private void HandleSpectatorHostAbortClicked()
         {
             SpectatorHostEmergencyAbortRequested?.Invoke();
+        }
+
+        private void HandleSpectatorPrevClicked()
+        {
+            SpectatorCycleTargetRequested?.Invoke(-1);
+        }
+
+        private void HandleSpectatorNextClicked()
+        {
+            SpectatorCycleTargetRequested?.Invoke(1);
+        }
+
+        /// <summary>Issue #39: Shows "index / count" and the prev/next buttons whenever more than one teammate is observable.</summary>
+        public void SetSpectatorTargetCycleInfo(int observedIndex1Based, int observableCount)
+        {
+            int count = Math.Max(0, observableCount);
+            int index = Math.Clamp(observedIndex1Based, 0, count);
+            if (index == _spectatorTargetIndex1Based && count == _spectatorTargetCount)
+            {
+                return;
+            }
+
+            _spectatorTargetIndex1Based = index;
+            _spectatorTargetCount = count;
+            RequestRender();
+        }
+
+        /// <summary>
+        /// Issue #39: True when an Input-System screen position (origin bottom-left) is over the visible spectator card
+        /// or any HUD button. Global spectator clicks are ignored there so a button click is never handled twice.
+        /// </summary>
+        public bool IsScreenPointOverInteractiveSpectatorUi(Vector2 screenPosition)
+        {
+            if (Root == null || Root.panel == null || !_isSpectating || !IsSpectatorCardVisible || !IsHudVisible)
+            {
+                return false;
+            }
+
+            Vector2 panelPos = RuntimePanelUtils.ScreenToPanel(
+                Root.panel,
+                new Vector2(screenPosition.x, Screen.height - screenPosition.y));
+            for (VisualElement e = Root.panel.Pick(panelPos); e != null; e = e.parent)
+            {
+                if (e == _spectatorCard || e is Button)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static void SetVisible(VisualElement element, bool visible)

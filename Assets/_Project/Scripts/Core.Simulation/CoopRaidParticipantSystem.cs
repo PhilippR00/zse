@@ -19,6 +19,8 @@ namespace ZSE.Core.Simulation
         public float reviveRestoredHealth = 30.0f;
         public bool zombiesIgnoreDownedPlayers = true;
         public bool reviveInterruptedOnRescuerDamage = true;
+        public bool friendlyFireEnabled = true;
+        public float friendlyFireDamageMultiplier = 1.0f;
     }
 
     /// <summary>
@@ -44,6 +46,10 @@ namespace ZSE.Core.Simulation
         public bool ZombiesIgnoreDownedPlayers { get; }
         public bool ReviveInterruptedOnRescuerDamage { get; }
 
+        /// <summary>Issue #37: Realistic Co-op — teammates can hurt each other (firearms + melee), Host-authoritative.</summary>
+        public bool FriendlyFireEnabled { get; }
+        public float FriendlyFireDamageMultiplier { get; }
+
         private CoopRaidConfig(CoopRaidConfigData data)
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
@@ -64,6 +70,8 @@ namespace ZSE.Core.Simulation
             ReviveRestoredHealth = Math.Max(1.0f, SimMath.SanitizeFinite(data.reviveRestoredHealth, 30.0f));
             ZombiesIgnoreDownedPlayers = data.zombiesIgnoreDownedPlayers;
             ReviveInterruptedOnRescuerDamage = data.reviveInterruptedOnRescuerDamage;
+            FriendlyFireEnabled = data.friendlyFireEnabled;
+            FriendlyFireDamageMultiplier = Math.Clamp(SimMath.SanitizeFinite(data.friendlyFireDamageMultiplier, 1.0f), 0f, 2.0f);
         }
 
         public static CoopRaidConfig FromData(CoopRaidConfigData data) => new CoopRaidConfig(data);
@@ -100,6 +108,8 @@ namespace ZSE.Core.Simulation
             if (SimpleJsonCodec.TryGetFloat(root, "reviveRestoredHealth", out float revHp)) data.reviveRestoredHealth = revHp;
             if (SimpleJsonCodec.TryGetBool(root, "zombiesIgnoreDownedPlayers", out bool ignoreDowned)) data.zombiesIgnoreDownedPlayers = ignoreDowned;
             if (SimpleJsonCodec.TryGetBool(root, "reviveInterruptedOnRescuerDamage", out bool interr)) data.reviveInterruptedOnRescuerDamage = interr;
+            if (SimpleJsonCodec.TryGetBool(root, "friendlyFireEnabled", out bool ff)) data.friendlyFireEnabled = ff;
+            if (SimpleJsonCodec.TryGetFloat(root, "friendlyFireDamageMultiplier", out float ffMul)) data.friendlyFireDamageMultiplier = ffMul;
 
             try
             {
@@ -111,6 +121,159 @@ namespace ZSE.Core.Simulation
                 error = ex.Message;
                 return false;
             }
+        }
+    }
+
+    /// <summary>
+    /// Issue #37: Deterministic Co-op friendly-fire hit geometry (pure math, zero UnityEngine).
+    /// Players are vertical cylinders standing on their validated foot position, so the Host can resolve
+    /// teammate hits without enabling physics colliders on remote avatars (no movement snagging).
+    /// </summary>
+    public static class CoopFriendlyFireRules
+    {
+        public const float PlayerHitboxRadius = 0.36f;
+        public const float PlayerHitboxHeight = 1.80f;
+        public const float MeleeCloseRangeMeters = 0.8f;
+        public const float MeleeMinFacingDot = 0.25f;
+
+        public static bool TryIntersectRayWithPlayer(
+            SimVector3 origin,
+            SimVector3 direction,
+            float maxDistance,
+            SimVector3 footPosition,
+            out float distance)
+        {
+            return TryIntersectRayWithVerticalCylinder(
+                origin,
+                direction,
+                maxDistance,
+                footPosition,
+                PlayerHitboxRadius,
+                PlayerHitboxHeight,
+                out distance);
+        }
+
+        public static bool TryIntersectRayWithVerticalCylinder(
+            SimVector3 origin,
+            SimVector3 direction,
+            float maxDistance,
+            SimVector3 footPosition,
+            float radius,
+            float height,
+            out float distance)
+        {
+            distance = float.PositiveInfinity;
+            double dx = direction.X;
+            double dy = direction.Y;
+            double dz = direction.Z;
+            double len = Math.Sqrt((dx * dx) + (dy * dy) + (dz * dz));
+            if (!(len > 1e-6) || double.IsNaN(len) || double.IsInfinity(len) ||
+                float.IsNaN(maxDistance) || maxDistance <= 0f || radius <= 0f || height <= 0f)
+            {
+                return false;
+            }
+
+            dx /= len;
+            dy /= len;
+            dz /= len;
+
+            double ox = origin.X - footPosition.X;
+            double oz = origin.Z - footPosition.Z;
+            double oy = origin.Y;
+            double y0 = footPosition.Y;
+            double y1 = footPosition.Y + height;
+
+            // Horizontal (XZ) circle interval
+            double tEnter;
+            double tExit;
+            double a = (dx * dx) + (dz * dz);
+            double c = (ox * ox) + (oz * oz) - ((double)radius * radius);
+            if (a < 1e-9)
+            {
+                if (c > 0.0)
+                {
+                    return false;
+                }
+
+                tEnter = double.NegativeInfinity;
+                tExit = double.PositiveInfinity;
+            }
+            else
+            {
+                double b = 2.0 * ((ox * dx) + (oz * dz));
+                double disc = (b * b) - (4.0 * a * c);
+                if (disc < 0.0)
+                {
+                    return false;
+                }
+
+                double sq = Math.Sqrt(disc);
+                tEnter = (-b - sq) / (2.0 * a);
+                tExit = (-b + sq) / (2.0 * a);
+            }
+
+            // Vertical slab interval
+            double tyEnter;
+            double tyExit;
+            if (Math.Abs(dy) < 1e-9)
+            {
+                if (oy < y0 || oy > y1)
+                {
+                    return false;
+                }
+
+                tyEnter = double.NegativeInfinity;
+                tyExit = double.PositiveInfinity;
+            }
+            else
+            {
+                double ta = (y0 - oy) / dy;
+                double tb = (y1 - oy) / dy;
+                tyEnter = Math.Min(ta, tb);
+                tyExit = Math.Max(ta, tb);
+            }
+
+            double enter = Math.Max(0.0, Math.Max(tEnter, tyEnter));
+            double exit = Math.Min(tExit, tyExit);
+            if (enter > exit || enter > maxDistance)
+            {
+                return false;
+            }
+
+            distance = (float)enter;
+            return true;
+        }
+
+        /// <summary>Same front-arc rule as the local melee swing (close range always hits, otherwise facing dot ≥ 0.25).</summary>
+        public static bool IsInsideMeleeArc(
+            SimVector3 attackerPosition,
+            SimVector3 forward,
+            float rangeMeters,
+            SimVector3 targetFootPosition,
+            out float flatDistance)
+        {
+            flatDistance = SimVector3.DistanceXZ(attackerPosition, targetFootPosition);
+            if (float.IsNaN(rangeMeters) || rangeMeters <= 0f || flatDistance > rangeMeters)
+            {
+                return false;
+            }
+
+            if (flatDistance < MeleeCloseRangeMeters)
+            {
+                return true;
+            }
+
+            double fx = forward.X;
+            double fz = forward.Z;
+            double fl = Math.Sqrt((fx * fx) + (fz * fz));
+            if (fl < 1e-6)
+            {
+                return false;
+            }
+
+            double tx = (targetFootPosition.X - attackerPosition.X) / flatDistance;
+            double tz = (targetFootPosition.Z - attackerPosition.Z) / flatDistance;
+            return ((fx / fl) * tx) + ((fz / fl) * tz) >= MeleeMinFacingDot;
         }
     }
 
@@ -217,6 +380,16 @@ namespace ZSE.Core.Simulation
         public float MaxLegStamina { get; internal set; } = 100f;
         public float MaxArmStamina { get; internal set; } = 100f;
         public float ArmStaminaRegenDelayRemaining { get; internal set; }
+        public float LegStaminaRegenDelayRemaining { get; internal set; }
+
+        /// <summary>Issue #38: Host-simulated sprint state of a remote Client (drives leg-stamina drain).</summary>
+        public bool IsSprinting { get; internal set; }
+
+        /// <summary>Issue #38: True once the Client has reported locomotion intent; Host then owns its LegStamina.</summary>
+        public bool HasReportedLocomotionIntent { get; internal set; }
+
+        public bool ReportedSprintRequested { get; internal set; }
+        public float LocomotionIntentAgeSeconds { get; internal set; }
         public PlayerLifeState LifeState { get; internal set; }
         public float BleedoutRemainingSeconds { get; internal set; }
         public ulong ActiveReviverClientId { get; internal set; } = NoReviverClientId;
@@ -886,6 +1059,215 @@ namespace ZSE.Core.Simulation
             p.ArmStamina = Math.Max(0f, p.ArmStamina - amount);
             p.ArmStaminaRegenDelayRemaining = Math.Max(0f, SimMath.SanitizeFinite(regenDelaySeconds, 0.65f));
             return true;
+        }
+
+        /// <summary>
+        /// Issue #37: Finds the closest living teammate (never the attacker itself) whose hitbox is crossed by a shot ray.
+        /// </summary>
+        public bool TryFindFriendlyFireRayTarget(
+            ulong attackerClientId,
+            SimVector3 origin,
+            SimVector3 direction,
+            float maxDistance,
+            out ulong targetClientId,
+            out float distance)
+        {
+            targetClientId = CoopRaidParticipantState.NoReviverClientId;
+            distance = float.PositiveInfinity;
+            if (!Config.FriendlyFireEnabled || IsSoloSession)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < _participants.Count; i++)
+            {
+                CoopRaidParticipantState p = _participants[i];
+                if (p == null || p.ClientId == attackerClientId || p.LifeState != PlayerLifeState.Alive)
+                {
+                    continue;
+                }
+
+                if (CoopFriendlyFireRules.TryIntersectRayWithPlayer(origin, direction, maxDistance, p.Position, out float d) &&
+                    d < distance)
+                {
+                    distance = d;
+                    targetClientId = p.ClientId;
+                }
+            }
+
+            return targetClientId != CoopRaidParticipantState.NoReviverClientId;
+        }
+
+        /// <summary>Issue #37: Finds the closest living teammate inside the attacker's melee arc (never the attacker).</summary>
+        public bool TryFindFriendlyFireMeleeTarget(
+            ulong attackerClientId,
+            SimVector3 attackerPosition,
+            SimVector3 forward,
+            float rangeMeters,
+            out ulong targetClientId,
+            out float flatDistance)
+        {
+            targetClientId = CoopRaidParticipantState.NoReviverClientId;
+            flatDistance = float.PositiveInfinity;
+            if (!Config.FriendlyFireEnabled || IsSoloSession)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < _participants.Count; i++)
+            {
+                CoopRaidParticipantState p = _participants[i];
+                if (p == null || p.ClientId == attackerClientId || p.LifeState != PlayerLifeState.Alive)
+                {
+                    continue;
+                }
+
+                if (CoopFriendlyFireRules.IsInsideMeleeArc(attackerPosition, forward, rangeMeters, p.Position, out float d) &&
+                    d < flatDistance)
+                {
+                    flatDistance = d;
+                    targetClientId = p.ClientId;
+                }
+            }
+
+            return targetClientId != CoopRaidParticipantState.NoReviverClientId;
+        }
+
+        /// <summary>
+        /// Issue #37: Host-authoritative friendly-fire damage (single writer). Rejects self-damage, dead/downed attackers,
+        /// disabled friendly fire and Solo sessions; otherwise uses the regular <see cref="ApplyDamage"/> path so
+        /// bleeding, Downed/Bleedout and Squad-Wipe transitions are identical to enemy hits. Never infects.
+        /// </summary>
+        public CoopDamageResult ApplyFriendlyFireDamage(
+            ulong attackerClientId,
+            ulong targetClientId,
+            float baseDamage,
+            bool causesBleed = false,
+            double bleedRoll01 = 0.0)
+        {
+            CoopRaidParticipantState target = GetParticipant(targetClientId);
+            PlayerLifeState stateNow = target != null ? target.LifeState : PlayerLifeState.Dead;
+            var rejected = new CoopDamageResult(false, 0f, stateNow, false, false, false, false);
+
+            if (!Config.FriendlyFireEnabled || IsSoloSession || attackerClientId == targetClientId || target == null)
+            {
+                return rejected;
+            }
+
+            CoopRaidParticipantState attacker = GetParticipant(attackerClientId);
+            if (attacker == null || attacker.LifeState != PlayerLifeState.Alive)
+            {
+                return rejected;
+            }
+
+            float amount = SimMath.SanitizeFinite(baseDamage, 0f) * Config.FriendlyFireDamageMultiplier;
+            if (amount <= 0f)
+            {
+                return rejected;
+            }
+
+            return ApplyDamage(
+                targetClientId,
+                amount,
+                causesBleed: causesBleed,
+                causesInfection: false,
+                bleedRoll01: bleedRoll01,
+                infectionRoll01: 1.0,
+                deathOutcomeIfFatal: RaidOutcome.Died);
+        }
+
+        /// <summary>
+        /// Issue #38: Unreliable Client pose packets older than this no longer count as "sprint held"
+        /// (a lost stop-sprint packet can never keep draining a standing Client forever).
+        /// </summary>
+        public const float LocomotionIntentTimeoutSeconds = 0.35f;
+
+        /// <summary>
+        /// Issue #38: Records a remote Client's sprint request (moving + sprint held) from its pose packet.
+        /// The Host stays the single writer of LegStamina; the Client only sends intent.
+        /// </summary>
+        public bool ReportLocomotionIntent(ulong clientId, bool sprintRequested)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || p.LifeState != PlayerLifeState.Alive)
+            {
+                return false;
+            }
+
+            p.HasReportedLocomotionIntent = true;
+            p.ReportedSprintRequested = sprintRequested;
+            p.LocomotionIntentAgeSeconds = 0f;
+            return true;
+        }
+
+        /// <summary>
+        /// Issue #38: Host-authoritatively drains/regenerates leg (sprint) stamina of remote Co-op Clients using the
+        /// shared <see cref="LegStaminaRules"/> (same rule as Solo/Host). The Host's own participant is skipped because
+        /// its LegStamina is mirrored from the local <see cref="PlayerCombatState"/> every frame.
+        /// </summary>
+        public int TickRemoteLegStamina(ulong hostClientId, double deltaSeconds, CombatAndNoiseConfig combatConfig)
+        {
+            double safeDt = SimMath.SanitizeDelta(deltaSeconds);
+            if (safeDt <= 0.0 || combatConfig == null)
+            {
+                return 0;
+            }
+
+            float dt = (float)safeDt;
+            int sprintingCount = 0;
+            for (int i = 0; i < _participants.Count; i++)
+            {
+                CoopRaidParticipantState p = _participants[i];
+                if (p == null || p.ClientId == hostClientId || !p.HasReportedLocomotionIntent)
+                {
+                    continue;
+                }
+
+                if (p.LifeState != PlayerLifeState.Alive)
+                {
+                    p.IsSprinting = false;
+                    p.ReportedSprintRequested = false;
+                    continue;
+                }
+
+                p.LocomotionIntentAgeSeconds += dt;
+                bool requested = p.ReportedSprintRequested && p.LocomotionIntentAgeSeconds <= LocomotionIntentTimeoutSeconds;
+
+                float max = Math.Min(p.MaxLegStamina, combatConfig.PlayerMaxMoveStamina);
+                float drainMul = 1.0f;
+                if (p.Survival != null)
+                {
+                    if (p.Survival.EffectiveMaxMoveStamina > 0.5f)
+                    {
+                        max = Math.Min(max, p.Survival.EffectiveMaxMoveStamina);
+                    }
+
+                    drainMul = p.Survival.CurrentSprintStaminaMultiplier;
+                }
+
+                float stamina = p.LegStamina;
+                float delay = p.LegStaminaRegenDelayRemaining;
+                bool wasSprinting = p.IsSprinting;
+                bool sprinting = LegStaminaRules.Step(
+                    combatConfig,
+                    dt,
+                    requested,
+                    requested,
+                    max,
+                    drainMul,
+                    ref stamina,
+                    ref delay,
+                    ref wasSprinting);
+                p.LegStamina = stamina;
+                p.LegStaminaRegenDelayRemaining = delay;
+                p.IsSprinting = sprinting;
+                if (sprinting)
+                {
+                    sprintingCount++;
+                }
+            }
+
+            return sprintingCount;
         }
 
         public CoopRaidTickResult Tick(

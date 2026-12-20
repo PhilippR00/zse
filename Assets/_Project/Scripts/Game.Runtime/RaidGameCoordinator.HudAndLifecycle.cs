@@ -1209,8 +1209,12 @@ namespace ZSE.Game.Runtime
             if (!_spectatorState.IsSpectating)
             {
                 _raidHud.SetSpectatorStatus(false, isHost, false, string.Empty, 0, 100, PlayerLifeState.Alive, string.Empty, WeaponAttachmentFlags.None);
+                _raidHud.SetSpectatorTargetCycleInfo(0, 0);
                 return;
             }
+
+            // Issue #39: "2 / 3" index + prev/next buttons whenever more than one teammate can be observed.
+            _raidHud.SetSpectatorTargetCycleInfo(_spectatorState.ObservedTargetIndex + 1, _spectatorState.ObservableTargetCount);
 
             CoopRaidParticipantState target = _spectatorState.GetObservedParticipant(system);
             string name = target != null ? target.DisplayName : "Mitspieler";
@@ -1273,6 +1277,25 @@ namespace ZSE.Game.Runtime
         }
 
         public void CycleSpectatorTarget(int direction) => HandleSpectatorCycleTargetRequested(direction);
+
+        /// <summary>Issue #39: Directly observe a specific active teammate (e.g. via UI selection).</summary>
+        public bool SelectSpectatorTarget(ulong clientId)
+        {
+            CoopRaidParticipantSystem sys = IsAuthority ? _participantSystem : _clientSpectatorMirror;
+            bool changed = _spectatorState.TrySelectTarget(sys, clientId);
+            if (changed)
+            {
+                UpdateSpectatorCameraFromState(sys, _spectatorState.IsSpectating, _spectatorState.ObservedClientId);
+                ApplySpectatorHudState(IsAuthority, sys);
+            }
+
+            return changed;
+        }
+
+        private bool IsPointerOverInteractiveRaidHud(Vector2 screenPosition)
+        {
+            return _raidHud != null && _raidHud.IsScreenPointOverInteractiveSpectatorUi(screenPosition);
+        }
 
         private void HandleSpectatorCycleTargetRequested(int direction)
         {

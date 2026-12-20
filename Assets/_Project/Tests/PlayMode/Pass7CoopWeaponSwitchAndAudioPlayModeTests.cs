@@ -188,6 +188,7 @@ namespace ZSE.Tests.PlayMode
                 isAiming: false,
                 actionEventSeq: 0,
                 actionEventKind: 0,
+                sprintRequested: false,
                 displayName: "Client");
             yield return null;
             yield return null;

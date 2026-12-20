@@ -11,5 +11,7 @@
   "reviveCancelDistanceMeters": 3.0,
   "reviveRestoredHealth": 30.0,
   "zombiesIgnoreDownedPlayers": true,
-  "reviveInterruptedOnRescuerDamage": true
+  "reviveInterruptedOnRescuerDamage": true,
+  "friendlyFireEnabled": true,
+  "friendlyFireDamageMultiplier": 1.0
 }
