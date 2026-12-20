@@ -17,7 +17,7 @@
                 </ui:VisualElement>
             </ui:VisualElement>
 
-            <!-- EQUIPMENT SLOTS STRIP (BUG-045: Active Melee & Firearm + Drag-Drop Targets) -->
+            <!-- EQUIPMENT SLOTS STRIP (Active Melee & Firearm + Drag-Drop Targets + Mods + Loaded Mag) -->
             <ui:VisualElement name="inv-equip-strip" class="inv-equip-strip">
                 <ui:VisualElement name="inv-equip-slot-melee" class="inv-equip-slot">
                     <ui:VisualElement name="inv-equip-melee-icon" class="inv-equip-icon" picking-mode="Ignore" />
@@ -25,7 +25,7 @@
                         <ui:Label text="[1] NAHKAMPF · AKTIV" class="inv-equip-eyebrow" picking-mode="Ignore" />
                         <ui:Label name="inv-equip-melee-name" text="Brechstange" class="inv-equip-name" picking-mode="Ignore" />
                     </ui:VisualElement>
-                    <ui:Label name="inv-equip-melee-hint" text="Hierher ziehen zum Tauschen" class="inv-equip-hint" picking-mode="Ignore" />
+                    <ui:Label name="inv-equip-melee-hint" text="Ziehen zum Tauschen" class="inv-equip-hint" picking-mode="Ignore" />
                 </ui:VisualElement>
 
                 <ui:VisualElement name="inv-equip-slot-firearm" class="inv-equip-slot inv-equip-slot-last">
@@ -33,8 +33,17 @@
                     <ui:VisualElement class="inv-equip-text" picking-mode="Ignore">
                         <ui:Label text="[2] SCHUSSWAFFE · AKTIV" class="inv-equip-eyebrow inv-eyebrow-secure" picking-mode="Ignore" />
                         <ui:Label name="inv-equip-firearm-name" text="9mm Pistole" class="inv-equip-name" picking-mode="Ignore" />
+                        <ui:VisualElement name="inv-equip-firearm-mods" class="inv-equip-mods-row" picking-mode="Ignore">
+                            <ui:Label name="inv-equip-mod-sd" text="[SD]" class="inv-mod-badge inv-mod-badge-stealth hidden" picking-mode="Ignore" />
+                            <ui:Label name="inv-equip-mod-opt" text="[OPT]" class="inv-mod-badge hidden" picking-mode="Ignore" />
+                            <ui:Label name="inv-equip-mod-mag" text="[MAG]" class="inv-mod-badge hidden" picking-mode="Ignore" />
+                            <ui:Label name="inv-equip-mod-lgt" text="[LGT]" class="inv-mod-badge hidden" picking-mode="Ignore" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
-                    <ui:Label name="inv-equip-firearm-meta" text="9mm · Standard" class="inv-equip-meta" picking-mode="Ignore" />
+                    <ui:VisualElement class="inv-equip-firearm-right" picking-mode="Ignore">
+                        <ui:Label name="inv-equip-firearm-mag" text="— / —" class="inv-equip-mag" picking-mode="Ignore" />
+                        <ui:Label name="inv-equip-firearm-meta" text="9mm" class="inv-equip-meta" picking-mode="Ignore" />
+                    </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
 
@@ -82,22 +91,35 @@
                         </ui:VisualElement>
                     </ui:VisualElement>
 
-                    <!-- SURVIVAL STATUS CARD -->
+                    <!-- SURVIVAL STATUS CARD (MUST keep exactly 6 .inv-stat-row elements for Pass3UiLayoutPlayModeTests) -->
                     <ui:VisualElement name="inv-survival-panel" class="inv-panel inv-survival-panel">
-                        <ui:Label text="KÖRPERSTATUS &amp; BELASTUNG" class="inv-panel-eyebrow" />
+                        <ui:Label text="KÖRPERSTATUS &amp; BELASTUNG" class="inv-panel-eyebrow inv-survival-heading" />
 
-                        <ui:VisualElement class="inv-stat-row">
+                        <ui:VisualElement class="inv-stat-row inv-stat-row-with-bar">
                             <ui:Label text="GESUNDHEIT" class="inv-stat-label" />
                             <ui:Label name="inv-stat-hp" text="100 / 100" class="inv-stat-value" />
                         </ui:VisualElement>
-                        <ui:VisualElement class="inv-stat-row">
+                        <ui:VisualElement class="inv-stat-bar-track">
+                            <ui:VisualElement name="inv-bar-hp-fill" class="inv-stat-bar-fill inv-bar-hp" />
+                            <ui:VisualElement name="inv-bar-hp-cap-lock" class="inv-stat-cap-lock hidden" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="inv-stat-row inv-stat-row-with-bar">
                             <ui:Label text="HUNGER" class="inv-stat-label" />
                             <ui:Label name="inv-stat-hunger" text="100%" class="inv-stat-value" />
                         </ui:VisualElement>
-                        <ui:VisualElement class="inv-stat-row">
+                        <ui:VisualElement class="inv-stat-bar-track">
+                            <ui:VisualElement name="inv-bar-hunger-fill" class="inv-stat-bar-fill inv-bar-hunger" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement class="inv-stat-row inv-stat-row-with-bar">
                             <ui:Label text="DURST" class="inv-stat-label" />
                             <ui:Label name="inv-stat-thirst" text="100%" class="inv-stat-value" />
                         </ui:VisualElement>
+                        <ui:VisualElement class="inv-stat-bar-track">
+                            <ui:VisualElement name="inv-bar-thirst-fill" class="inv-stat-bar-fill inv-bar-thirst" />
+                        </ui:VisualElement>
+
                         <ui:VisualElement class="inv-stat-row">
                             <ui:Label text="BLUTUNG" class="inv-stat-label" />
                             <ui:Label name="inv-stat-bleed" text="KEINE" class="inv-stat-value inv-val-ok" />
@@ -108,7 +130,7 @@
                         </ui:VisualElement>
                         <ui:VisualElement class="inv-stat-row inv-stat-row-last">
                             <ui:Label text="TRAGEGEWICHT" class="inv-stat-label" />
-                            <ui:Label name="inv-stat-encumbrance" text="Sprint ×1.00 · Tempo 100%" class="inv-stat-value" />
+                            <ui:Label name="inv-stat-encumbrance" text="Normal · Volles Tempo" class="inv-stat-value" />
                         </ui:VisualElement>
                     </ui:VisualElement>
 
@@ -164,7 +186,7 @@
 
         </ui:VisualElement>
 
-        <!-- FLOATING DRAG GHOST (BUG-044) -->
+        <!-- FLOATING DRAG GHOST -->
         <ui:VisualElement name="inv-drag-ghost" class="inv-drag-ghost hidden" picking-mode="Ignore">
             <ui:VisualElement name="inv-drag-ghost-icon" class="inv-tile-icon" picking-mode="Ignore" />
             <ui:Label name="inv-drag-ghost-name" text="" class="inv-tile-name" picking-mode="Ignore" />

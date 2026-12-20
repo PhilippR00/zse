@@ -1,27 +1,8 @@
 /* ============================================================================
 ZSE — SHARED OPTIONS & RAID PAUSE MODAL STYLESHEET
-Clean-Gritty Tactical Civil-Defense Command Console (matching ZseArtPalette)
+Clean-Gritty Tactical Civil-Defense Command Console (tokens from ZseDefaultTheme.tss)
 Responsive from 1280x720 up to 3840x2160 (4K UHD) — zero deprecated properties
 ============================================================================ */
-
-:root {
-    --opt-backdrop: rgba(8, 12, 16, 0.80);
-    --opt-panel-bg: rgba(16, 22, 29, 0.97);
-    --opt-tabbar-bg: rgba(11, 16, 22, 0.95);
-    --opt-card-bg: rgba(29, 36, 44, 0.88);
-    --opt-card-elevated: rgba(40, 48, 58, 0.95);
-    --opt-amber: #D9A426;
-    --opt-amber-hover: #E9B93C;
-    --opt-amber-dark: #A67B18;
-    --opt-amber-soft: rgba(217, 164, 38, 0.18);
-    --opt-hairline: rgba(141, 142, 136, 0.28);
-    --opt-hairline-strong: rgba(141, 142, 136, 0.50);
-    --opt-text-primary: #ECEEEB;
-    --opt-text-secondary: #B4B8B1;
-    --opt-text-muted: #7F8580;
-    --opt-text-dark: #141B22;
-    --opt-moss-bright: #6EA16B;
-}
 
 .hidden {
     display: none;
@@ -33,10 +14,10 @@ Responsive from 1280x720 up to 3840x2160 (4K UHD) — zero deprecated properties
     right: 0;
     top: 0;
     bottom: 0;
-    background-color: var(--opt-backdrop);
+    background-color: var(--zse-bg-backdrop);
     justify-content: center;
     align-items: center;
-    padding: 24px;
+    padding: var(--zse-space-6);
 }
 
 .options-top-accent {
@@ -45,7 +26,7 @@ Responsive from 1280x720 up to 3840x2160 (4K UHD) — zero deprecated properties
     right: 0;
     top: 0;
     height: 3px;
-    background-color: var(--opt-amber);
+    background-color: var(--zse-amber);
 }
 
 /* ============================================================================
@@ -53,40 +34,43 @@ COMPACT IN-RAID PAUSE CARD
 ============================================================================ */
 .raid-pause-card {
     width: 440px;
-    background-color: var(--opt-panel-bg);
+    max-width: 94%;
+    background-color: var(--zse-surface-2);
     border-width: 1px;
-    border-top-color: var(--opt-hairline-strong);
-    border-right-color: var(--opt-hairline);
-    border-bottom-color: var(--opt-hairline);
-    border-left-color: var(--opt-hairline);
-    border-radius: 4px;
-    padding: 24px 26px 22px;
+    border-top-color: var(--zse-border-strong);
+    border-right-color: var(--zse-border-default);
+    border-bottom-color: var(--zse-border-default);
+    border-left-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-md);
+    padding: var(--zse-space-6) 26px var(--zse-space-lg);
     flex-direction: column;
+    overflow: hidden;
 }
 
 .raid-pause-header {
     flex-direction: column;
     padding-bottom: 14px;
-    margin-bottom: 16px;
+    margin-bottom: var(--zse-space-4);
     border-bottom-width: 1px;
-    border-bottom-color: var(--opt-hairline);
+    border-bottom-color: var(--zse-border-subtle);
     flex-shrink: 0;
 }
 
 .raid-pause-subtitle {
-    color: var(--opt-text-secondary);
-    font-size: 12px;
-    margin-top: 6px;
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-base);
+    margin-top: var(--zse-space-xs);
     white-space: normal;
 }
 
 .raid-pause-actions {
     flex-direction: column;
+    flex-shrink: 0;
 }
 
 .raid-pause-btn {
     height: 44px;
-    margin-bottom: 10px;
+    margin-bottom: var(--zse-space-sm);
 }
 
 .raid-pause-btn-last {
@@ -102,13 +86,13 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
     height: 620px;
     max-height: 92%;
     min-height: 420px;
-    background-color: var(--opt-panel-bg);
+    background-color: var(--zse-surface-2);
     border-width: 1px;
-    border-top-color: var(--opt-hairline-strong);
-    border-right-color: var(--opt-hairline);
-    border-bottom-color: var(--opt-hairline);
-    border-left-color: var(--opt-hairline);
-    border-radius: 4px;
+    border-top-color: var(--zse-border-strong);
+    border-right-color: var(--zse-border-default);
+    border-bottom-color: var(--zse-border-default);
+    border-left-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-md);
     flex-direction: column;
     overflow: hidden;
 }
@@ -117,9 +101,9 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding: 14px 22px 12px;
+    padding: 14px var(--zse-space-lg) var(--zse-space-3);
     border-bottom-width: 1px;
-    border-bottom-color: var(--opt-hairline);
+    border-bottom-color: var(--zse-border-subtle);
     flex-shrink: 0;
 }
 
@@ -130,15 +114,15 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
 }
 
 .options-eyebrow {
-    color: var(--opt-amber);
-    font-size: 11px;
+    color: var(--zse-amber);
+    font-size: var(--zse-font-sm);
     -unity-font-style: bold;
     letter-spacing: 1.6px;
 }
 
 .options-title {
-    color: var(--opt-text-primary);
-    font-size: 21px;
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-2xl);
     -unity-font-style: bold;
     letter-spacing: 1.4px;
     margin-top: 2px;
@@ -148,10 +132,10 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
 .options-top-tabs {
     flex-direction: row;
     align-items: stretch;
-    background-color: var(--opt-tabbar-bg);
+    background-color: var(--zse-overlay-95);
     border-bottom-width: 1px;
-    border-bottom-color: var(--opt-hairline);
-    padding: 8px 22px;
+    border-bottom-color: var(--zse-border-subtle);
+    padding: var(--zse-space-2) var(--zse-space-lg);
     flex-shrink: 0;
 }
 
@@ -160,22 +144,24 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
     flex-basis: 0;
     min-width: 0;
     height: 36px;
-    margin: 0 6px 0 0;
-    padding-left: 8px;
-    padding-right: 8px;
-    background-color: rgba(29, 36, 44, 0.55);
-    color: var(--opt-text-secondary);
-    font-size: 12px;
+    margin: 0 var(--zse-space-xs) 0 0;
+    padding-left: var(--zse-space-2);
+    padding-right: var(--zse-space-2);
+    background-color: var(--zse-overlay-60);
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-base);
     -unity-font-style: bold;
     letter-spacing: 1.1px;
     -unity-text-align: middle-center;
     border-width: 1px 1px 2px 1px;
-    border-top-color: var(--opt-hairline);
-    border-right-color: var(--opt-hairline);
-    border-bottom-color: transparent;
-    border-left-color: var(--opt-hairline);
-    border-radius: 2px;
+    border-top-color: var(--zse-border-subtle);
+    border-right-color: var(--zse-border-subtle);
+    border-bottom-color: var(--zse-transparent);
+    border-left-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-sm);
     flex-shrink: 0;
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color, border-left-color, color;
+    transition-duration: 110ms;
 }
 
 .options-cat-btn-last {
@@ -183,67 +169,86 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
 }
 
 .options-cat-btn:hover {
-    background-color: rgba(45, 54, 64, 0.85);
-    color: var(--opt-text-primary);
+    background-color: var(--zse-surface-hover);
+    color: var(--zse-text-primary);
+    border-top-color: var(--zse-border-strong);
+    border-right-color: var(--zse-border-strong);
+    border-left-color: var(--zse-border-strong);
+}
+
+.options-cat-btn:focus {
+    border-top-color: var(--zse-border-amber-soft);
+    border-right-color: var(--zse-border-amber-soft);
+    border-left-color: var(--zse-border-amber-soft);
+}
+
+.options-cat-btn:active {
+    background-color: var(--zse-amber-08);
+}
+
+.options-cat-btn:disabled {
+    opacity: 0.45;
 }
 
 .options-cat-btn-active {
-    background-color: var(--opt-amber-soft);
-    color: var(--opt-amber);
-    border-top-color: rgba(217, 164, 38, 0.45);
-    border-right-color: rgba(217, 164, 38, 0.45);
-    border-bottom-color: var(--opt-amber);
-    border-left-color: rgba(217, 164, 38, 0.45);
+    background-color: var(--zse-amber-wash);
+    color: var(--zse-amber);
+    border-top-color: var(--zse-border-amber-soft);
+    border-right-color: var(--zse-border-amber-soft);
+    border-bottom-color: var(--zse-amber);
+    border-left-color: var(--zse-border-amber-soft);
 }
 
 .options-cat-btn-active:hover {
-    background-color: rgba(217, 164, 38, 0.24);
-    color: var(--opt-amber-hover);
+    background-color: var(--zse-amber-wash-strong);
+    color: var(--zse-amber-hover);
 }
 
 /* Scrollable Body Container */
 .options-body {
     flex-direction: column;
     flex-grow: 1;
+    flex-basis: 0;
     min-height: 0;
     min-width: 0;
 }
 
 .options-content-scroll {
     flex-grow: 1;
+    flex-basis: 0;
     min-height: 0;
-    padding: 16px 22px;
+    padding: var(--zse-space-4) var(--zse-space-lg);
 }
 
 .options-panel {
     flex-direction: column;
     flex-shrink: 0;
-    padding-bottom: 8px;
+    padding-bottom: var(--zse-space-2);
 }
 
 .options-section-header {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding-bottom: 8px;
-    margin-bottom: 12px;
+    padding-bottom: var(--zse-space-2);
+    margin-bottom: var(--zse-space-3);
     border-bottom-width: 1px;
-    border-bottom-color: var(--opt-hairline);
+    border-bottom-color: var(--zse-border-subtle);
     flex-shrink: 0;
 }
 
 .options-section-title {
-    color: var(--opt-text-primary);
-    font-size: 14px;
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-lg);
     -unity-font-style: bold;
     letter-spacing: 1.2px;
 }
 
 .options-pill {
-    padding: 3px 10px;
-    border-radius: 2px;
+    padding: 3px var(--zse-space-sm);
+    border-radius: var(--zse-radius-sm);
     border-width: 1px;
-    font-size: 10px;
+    font-size: var(--zse-font-xs);
     -unity-font-style: bold;
     letter-spacing: 1px;
     flex-shrink: 0;
@@ -251,21 +256,21 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
 }
 
 .options-pill-amber {
-    background-color: rgba(217, 164, 38, 0.18);
-    border-color: var(--opt-amber);
-    color: var(--opt-amber);
+    background-color: var(--zse-amber-wash);
+    border-color: var(--zse-amber);
+    color: var(--zse-amber);
 }
 
 .options-setting-row {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    background-color: var(--opt-card-bg);
+    background-color: var(--zse-surface-card);
     border-width: 1px;
-    border-color: var(--opt-hairline);
-    border-radius: 3px;
-    padding: 10px 14px;
-    margin-bottom: 8px;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-sm);
+    padding: var(--zse-space-sm) 14px;
+    margin-bottom: var(--zse-space-2);
     flex-shrink: 0;
 }
 
@@ -278,19 +283,19 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
     flex-grow: 1;
     flex-basis: 0;
     min-width: 0;
-    margin-right: 16px;
+    margin-right: var(--zse-space-4);
 }
 
 .options-setting-label {
-    color: var(--opt-text-primary);
-    font-size: 12px;
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-base);
     -unity-font-style: bold;
     letter-spacing: 1px;
 }
 
 .options-setting-desc {
-    color: var(--opt-text-secondary);
-    font-size: 11px;
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-sm);
     margin-top: 2px;
     white-space: normal;
 }
@@ -307,23 +312,31 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
 .options-dropdown .unity-base-popup-field__input {
     height: 34px;
     margin: 0;
-    padding-left: 10px;
-    padding-right: 8px;
-    background-color: rgba(12, 17, 23, 0.96);
+    padding-left: var(--zse-space-sm);
+    padding-right: var(--zse-space-2);
+    background-color: var(--zse-surface-input);
     border-width: 1px;
-    border-color: var(--opt-hairline-strong);
-    border-radius: 2px;
-    color: var(--opt-text-primary);
-    font-size: 12px;
+    border-color: var(--zse-border-strong);
+    border-radius: var(--zse-radius-sm);
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-base);
     -unity-font-style: bold;
 }
 
 .options-dropdown:hover .unity-base-popup-field__input {
-    border-color: var(--opt-amber);
+    border-color: var(--zse-amber);
+}
+
+.options-dropdown:focus .unity-base-popup-field__input {
+    border-color: var(--zse-amber);
+}
+
+.options-dropdown:disabled {
+    opacity: 0.48;
 }
 
 .options-dropdown .unity-base-popup-field__text {
-    color: var(--opt-text-primary);
+    color: var(--zse-text-primary);
 }
 
 /* Toggle Switch (Tactical Pill Checkbox — explicit label/text colors & hidden empty BaseField label) */
@@ -331,29 +344,43 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
     min-width: 96px;
     height: 34px;
     margin: 0;
-    padding: 0 12px;
+    padding: 0 var(--zse-space-3);
     flex-shrink: 0;
-    background-color: rgba(16, 22, 29, 0.92);
+    background-color: var(--zse-surface-1);
     border-width: 1px;
-    border-color: var(--opt-hairline-strong);
-    border-radius: 2px;
-    color: var(--opt-text-primary);
-    font-size: 11px;
+    border-color: var(--zse-border-strong);
+    border-radius: var(--zse-radius-sm);
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-sm);
     -unity-font-style: bold;
     letter-spacing: 0.9px;
     flex-direction: row;
     align-items: center;
     justify-content: center;
+    transition-property: background-color, border-top-color, border-right-color, border-bottom-color, border-left-color;
+    transition-duration: 110ms;
 }
 
 .options-toggle:hover {
-    background-color: rgba(45, 53, 62, 0.96);
-    border-color: var(--opt-amber);
+    background-color: var(--zse-surface-hover);
+    border-color: var(--zse-amber);
+}
+
+.options-toggle:focus {
+    border-color: var(--zse-amber);
+}
+
+.options-toggle:active {
+    background-color: var(--zse-amber-wash);
+}
+
+.options-toggle:disabled {
+    opacity: 0.45;
 }
 
 .options-toggle:checked {
-    background-color: rgba(217, 164, 38, 0.16);
-    border-color: var(--opt-amber);
+    background-color: var(--zse-amber-wash);
+    border-color: var(--zse-amber);
 }
 
 .options-toggle .unity-toggle__label,
@@ -375,32 +402,32 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
 .options-toggle .unity-toggle__checkmark {
     width: 16px;
     height: 16px;
-    background-color: rgba(12, 17, 23, 0.98);
+    background-color: var(--zse-surface-0);
     border-width: 1px;
-    border-color: rgba(217, 164, 38, 0.55);
-    border-radius: 2px;
+    border-color: var(--zse-amber-dim);
+    border-radius: var(--zse-radius-sm);
     flex-shrink: 0;
 }
 
 .options-toggle .unity-toggle__text {
-    color: var(--opt-text-primary);
-    font-size: 11px;
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-sm);
     -unity-font-style: bold;
     letter-spacing: 0.9px;
-    margin-left: 8px;
+    margin-left: var(--zse-space-2);
     margin-top: 0;
     margin-bottom: 0;
     padding: 0;
 }
 
 .options-toggle:checked .unity-toggle__checkmark {
-    background-color: var(--opt-amber);
-    border-color: #F3D175;
-    -unity-background-image-tint-color: var(--opt-text-dark);
+    background-color: var(--zse-amber);
+    border-color: var(--zse-amber-highlight);
+    -unity-background-image-tint-color: var(--zse-text-dark);
 }
 
 .options-toggle:checked .unity-toggle__text {
-    color: var(--opt-amber);
+    color: var(--zse-amber);
 }
 
 /* Segmented Buttons */
@@ -413,17 +440,17 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
 .options-segment-btn {
     height: 34px;
     min-width: 96px;
-    padding-left: 10px;
-    padding-right: 10px;
+    padding-left: var(--zse-space-sm);
+    padding-right: var(--zse-space-sm);
     margin: 0 5px 0 0;
-    background-color: rgba(16, 22, 29, 0.90);
-    color: var(--opt-text-secondary);
-    font-size: 11px;
+    background-color: var(--zse-surface-1);
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-sm);
     -unity-font-style: bold;
     letter-spacing: 0.9px;
     border-width: 1px;
-    border-color: var(--opt-hairline-strong);
-    border-radius: 2px;
+    border-color: var(--zse-border-strong);
+    border-radius: var(--zse-radius-sm);
     flex-shrink: 0;
     transition-property: background-color, border-top-color, border-bottom-color, border-left-color, border-right-color, color;
     transition-duration: 120ms;
@@ -442,62 +469,79 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
 }
 
 .options-segment-btn:hover {
-    background-color: rgba(45, 53, 62, 0.96);
-    border-color: var(--opt-amber);
-    color: var(--opt-text-primary);
+    background-color: var(--zse-surface-hover);
+    border-color: var(--zse-amber);
+    color: var(--zse-text-primary);
+}
+
+.options-segment-btn:focus {
+    border-color: var(--zse-amber);
+}
+
+.options-segment-btn:active {
+    background-color: var(--zse-amber-wash);
+}
+
+.options-segment-btn:disabled {
+    opacity: 0.45;
 }
 
 .options-segment-btn-active {
-    background-color: var(--opt-amber);
-    color: var(--opt-text-dark);
-    border-color: #F3D175;
+    background-color: var(--zse-amber);
+    color: var(--zse-text-dark);
+    border-color: var(--zse-amber-highlight);
 }
 
 .options-segment-btn-active:hover {
-    background-color: var(--opt-amber-hover);
-    color: var(--opt-text-dark);
+    background-color: var(--zse-amber-hover);
+    color: var(--zse-text-dark);
+}
+
+.options-segment-btn-active:active {
+    background-color: var(--zse-amber-dark);
+    color: var(--zse-text-dark);
 }
 
 .options-info-callout {
-    background-color: rgba(14, 20, 26, 0.72);
+    background-color: var(--zse-overlay-75);
     border-width: 1px 1px 1px 3px;
-    border-top-color: var(--opt-hairline);
-    border-right-color: var(--opt-hairline);
-    border-bottom-color: var(--opt-hairline);
-    border-left-color: var(--opt-amber);
-    border-radius: 2px;
-    padding: 10px 14px;
+    border-top-color: var(--zse-border-subtle);
+    border-right-color: var(--zse-border-subtle);
+    border-bottom-color: var(--zse-border-subtle);
+    border-left-color: var(--zse-amber);
+    border-radius: var(--zse-radius-sm);
+    padding: var(--zse-space-sm) 14px;
     flex-direction: column;
     flex-shrink: 0;
 }
 
 .options-keybind-callout {
-    margin-bottom: 10px;
+    margin-bottom: var(--zse-space-sm);
 }
 
 .options-micro-label {
-    color: var(--opt-text-muted);
-    font-size: 10px;
+    color: var(--zse-text-muted);
+    font-size: var(--zse-font-xs);
     -unity-font-style: bold;
     letter-spacing: 1.2px;
-    margin-bottom: 4px;
+    margin-bottom: var(--zse-space-1);
 }
 
 .options-info-text {
-    color: var(--opt-text-secondary);
-    font-size: 11px;
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-sm);
     white-space: normal;
 }
 
 /* Sliders */
 .options-slider-row {
     flex-direction: column;
-    background-color: var(--opt-card-bg);
+    background-color: var(--zse-surface-card);
     border-width: 1px;
-    border-color: var(--opt-hairline);
-    border-radius: 3px;
-    padding: 10px 14px 8px;
-    margin-bottom: 8px;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-sm);
+    padding: var(--zse-space-sm) 14px var(--zse-space-2);
+    margin-bottom: var(--zse-space-2);
     flex-shrink: 0;
 }
 
@@ -509,18 +553,18 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
 
 .options-slider-desc {
     margin-top: 2px;
-    margin-bottom: 6px;
+    margin-bottom: var(--zse-space-xs);
 }
 
 .options-value-badge {
     min-width: 58px;
-    padding: 2px 8px;
-    background-color: rgba(217, 164, 38, 0.16);
+    padding: 2px var(--zse-space-2);
+    background-color: var(--zse-amber-wash);
     border-width: 1px;
-    border-color: rgba(217, 164, 38, 0.55);
-    border-radius: 2px;
-    color: var(--opt-amber);
-    font-size: 11px;
+    border-color: var(--zse-amber-dim);
+    border-radius: var(--zse-radius-sm);
+    color: var(--zse-amber);
+    font-size: var(--zse-font-sm);
     -unity-font-style: bold;
     -unity-text-align: middle-right;
     flex-shrink: 0;
@@ -532,6 +576,10 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
     padding: 0;
 }
 
+.options-slider:disabled {
+    opacity: 0.45;
+}
+
 .options-slider .unity-base-slider__input {
     min-height: 22px;
 }
@@ -539,24 +587,29 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
 .options-slider .unity-base-slider__tracker {
     height: 6px;
     margin-top: -3px;
-    background-color: rgba(14, 20, 26, 0.95);
+    background-color: var(--zse-surface-0);
     border-width: 1px;
-    border-color: var(--opt-hairline-strong);
-    border-radius: 3px;
+    border-color: var(--zse-border-strong);
+    border-radius: var(--zse-radius-sm);
 }
 
 .options-slider .unity-base-slider__dragger {
     width: 14px;
     height: 18px;
     margin-top: -9px;
-    background-color: var(--opt-amber);
+    background-color: var(--zse-amber);
     border-width: 1px;
-    border-color: #F3D175;
-    border-radius: 2px;
+    border-color: var(--zse-amber-highlight);
+    border-radius: var(--zse-radius-sm);
 }
 
 .options-slider:hover .unity-base-slider__dragger {
-    background-color: var(--opt-amber-hover);
+    background-color: var(--zse-amber-hover);
+}
+
+.options-slider:focus .unity-base-slider__dragger {
+    background-color: var(--zse-amber-hover);
+    border-color: var(--zse-white);
 }
 
 /* Controls Input Group */
@@ -569,28 +622,32 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
 .options-number-field {
     width: 92px;
     height: 34px;
-    margin: 0 8px 0 0;
+    margin: 0 var(--zse-space-2) 0 0;
     padding: 0;
 }
 
 .options-number-field .unity-base-text-field__input {
     height: 34px;
-    background-color: rgba(12, 17, 23, 0.96);
-    color: var(--opt-text-primary);
-    font-size: 13px;
+    background-color: var(--zse-surface-input);
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-md);
     -unity-font-style: bold;
     -unity-text-align: middle-center;
     border-width: 1px;
-    border-color: var(--opt-hairline-strong);
-    border-radius: 2px;
-    padding-left: 8px;
-    padding-right: 8px;
-    --unity-cursor-color: #D9A426;
-    --unity-selection-color: rgba(217, 164, 38, 0.35);
+    border-color: var(--zse-border-strong);
+    border-radius: var(--zse-radius-sm);
+    padding-left: var(--zse-space-2);
+    padding-right: var(--zse-space-2);
+    --unity-cursor-color: var(--zse-amber);
+    --unity-selection-color: var(--zse-amber-selection);
+}
+
+.options-number-field:hover .unity-base-text-field__input {
+    border-color: var(--zse-border-amber-soft);
 }
 
 .options-number-field:focus .unity-base-text-field__input {
-    border-color: var(--opt-amber);
+    border-color: var(--zse-amber);
 }
 
 .options-reset-btn {
@@ -601,11 +658,11 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
 
 /* Keybinds Reference Table */
 .options-keybinds-card {
-    background-color: rgba(14, 20, 26, 0.78);
+    background-color: var(--zse-overlay-75);
     border-width: 1px;
-    border-color: var(--opt-hairline);
-    border-radius: 3px;
-    padding: 10px 14px;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-sm);
+    padding: var(--zse-space-sm) 14px;
     flex-direction: column;
     flex-shrink: 0;
 }
@@ -613,36 +670,36 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
 .options-keybind-grid {
     flex-direction: row;
     flex-wrap: wrap;
-    margin-top: 4px;
+    margin-top: var(--zse-space-1);
 }
 
 .options-keybind-item {
     width: 50%;
     flex-direction: row;
     align-items: center;
-    padding-right: 12px;
-    margin-bottom: 6px;
+    padding-right: var(--zse-space-3);
+    margin-bottom: var(--zse-space-xs);
     flex-shrink: 0;
 }
 
 .options-key-badge {
     min-width: 82px;
-    padding: 2px 6px;
-    margin-right: 8px;
-    background-color: rgba(29, 36, 44, 0.95);
+    padding: 2px var(--zse-space-xs);
+    margin-right: var(--zse-space-2);
+    background-color: var(--zse-surface-card);
     border-width: 1px;
-    border-color: rgba(217, 164, 38, 0.55);
-    border-radius: 2px;
-    color: var(--opt-amber);
-    font-size: 10px;
+    border-color: var(--zse-amber-dim);
+    border-radius: var(--zse-radius-sm);
+    color: var(--zse-amber);
+    font-size: var(--zse-font-xs);
     -unity-font-style: bold;
     -unity-text-align: middle-center;
     flex-shrink: 0;
 }
 
 .options-key-action {
-    color: var(--opt-text-secondary);
-    font-size: 11px;
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-sm);
     flex-shrink: 1;
     min-width: 0;
 }
@@ -652,21 +709,21 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 22px;
-    background-color: rgba(12, 17, 23, 0.94);
+    padding: var(--zse-space-3) var(--zse-space-lg);
+    background-color: var(--zse-surface-1);
     border-top-width: 1px;
-    border-top-color: var(--opt-hairline);
+    border-top-color: var(--zse-border-subtle);
     flex-shrink: 0;
 }
 
 .options-footer-status {
-    color: var(--opt-moss-bright);
-    font-size: 11px;
+    color: var(--zse-moss-bright);
+    font-size: var(--zse-font-sm);
     -unity-font-style: bold;
     letter-spacing: 0.5px;
     flex-shrink: 1;
     min-width: 0;
-    margin-right: 12px;
+    margin-right: var(--zse-space-3);
     white-space: normal;
 }
 
@@ -679,7 +736,7 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
 .options-footer-btn {
     height: 36px;
     min-width: 102px;
-    margin-right: 8px;
+    margin-right: var(--zse-space-2);
     flex-shrink: 0;
 }
 
@@ -692,88 +749,142 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
     height: 36px;
     padding-left: 14px;
     padding-right: 14px;
-    background-color: rgba(140, 42, 34, 0.88);
+    background-color: var(--zse-red-surface);
     border-width: 1px;
-    border-color: rgba(235, 114, 102, 0.72);
-    border-radius: 3px;
-    color: #FFEAE7;
-    font-size: 11px;
+    border-color: var(--zse-border-red-soft);
+    border-radius: var(--zse-radius-sm);
+    color: var(--zse-red-text);
+    font-size: var(--zse-font-sm);
     -unity-font-style: bold;
     letter-spacing: 1px;
+    transition-property: background-color, border-top-color, border-bottom-color, border-left-color, border-right-color, opacity;
+    transition-duration: 120ms;
 }
 
 .opt-danger-btn:hover {
-    background-color: rgba(178, 52, 42, 0.96);
-    border-color: #FFABA2;
+    background-color: var(--zse-red-surface-hover);
+    border-color: var(--zse-red-border-bright);
+}
+
+.opt-danger-btn:focus {
+    border-color: var(--zse-red-border-armed);
+}
+
+.opt-danger-btn:active {
+    background-color: var(--zse-red-deep);
+}
+
+.opt-danger-btn:disabled {
+    opacity: 0.48;
 }
 
 .opt-danger-btn-armed {
-    background-color: rgba(204, 46, 36, 0.98);
-    border-color: #FFD0CA;
-    color: #FFFFFF;
+    background-color: var(--zse-red-surface-armed);
+    border-color: var(--zse-red-border-armed);
+    color: var(--zse-white);
 }
 
 .opt-primary-btn {
-    padding-left: 16px;
-    padding-right: 16px;
-    background-color: var(--opt-amber);
-    color: var(--opt-text-dark);
-    font-size: 12px;
+    padding-left: var(--zse-space-4);
+    padding-right: var(--zse-space-4);
+    background-color: var(--zse-amber);
+    color: var(--zse-text-dark);
+    font-size: var(--zse-font-base);
     -unity-font-style: bold;
     letter-spacing: 1.2px;
     border-width: 1px 1px 2px;
-    border-top-color: #F3D175;
-    border-right-color: var(--opt-amber);
-    border-bottom-color: var(--opt-amber-dark);
-    border-left-color: var(--opt-amber);
-    border-radius: 2px;
-    transition-property: background-color;
+    border-top-color: var(--zse-amber-highlight);
+    border-right-color: var(--zse-amber);
+    border-bottom-color: var(--zse-amber-dark);
+    border-left-color: var(--zse-amber);
+    border-radius: var(--zse-radius-sm);
+    transition-property: background-color, opacity;
     transition-duration: 120ms;
 }
 
 .opt-primary-btn:hover {
-    background-color: var(--opt-amber-hover);
+    background-color: var(--zse-amber-hover);
+}
+
+.opt-primary-btn:focus {
+    border-top-color: var(--zse-white);
+}
+
+.opt-primary-btn:active {
+    background-color: var(--zse-amber-dark);
+}
+
+.opt-primary-btn:disabled {
+    background-color: var(--zse-surface-disabled);
+    border-color: var(--zse-border-subtle);
+    color: var(--zse-ink-40);
+    opacity: 0.72;
 }
 
 .opt-secondary-btn {
     padding-left: 14px;
     padding-right: 14px;
-    background-color: var(--opt-card-elevated);
-    color: var(--opt-text-primary);
-    font-size: 11px;
+    background-color: var(--zse-surface-elevated);
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-sm);
     -unity-font-style: bold;
     letter-spacing: 1px;
     border-width: 1px;
-    border-color: var(--opt-hairline-strong);
-    border-radius: 2px;
-    transition-property: background-color, border-top-color, border-bottom-color, border-left-color, border-right-color, color;
+    border-color: var(--zse-border-strong);
+    border-radius: var(--zse-radius-sm);
+    transition-property: background-color, border-top-color, border-bottom-color, border-left-color, border-right-color, color, opacity;
     transition-duration: 120ms;
 }
 
 .opt-secondary-btn:hover {
-    background-color: rgba(60, 70, 82, 0.96);
-    border-color: var(--opt-amber);
-    color: var(--opt-amber);
+    background-color: var(--zse-surface-active);
+    border-color: var(--zse-amber);
+    color: var(--zse-amber);
+}
+
+.opt-secondary-btn:focus {
+    border-color: var(--zse-amber);
+}
+
+.opt-secondary-btn:active {
+    background-color: var(--zse-amber-wash);
+    color: var(--zse-amber-hover);
+}
+
+.opt-secondary-btn:disabled {
+    opacity: 0.48;
 }
 
 .opt-ghost-btn {
     height: 32px;
-    padding-left: 12px;
-    padding-right: 12px;
-    background-color: rgba(22, 30, 38, 0.65);
-    color: var(--opt-text-secondary);
-    font-size: 11px;
+    padding-left: var(--zse-space-3);
+    padding-right: var(--zse-space-3);
+    background-color: var(--zse-surface-card-alt);
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-sm);
     -unity-font-style: bold;
     letter-spacing: 1px;
     border-width: 1px;
-    border-color: var(--opt-hairline);
-    border-radius: 2px;
-    transition-property: background-color, border-top-color, border-bottom-color, border-left-color, border-right-color, color;
+    border-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-sm);
+    transition-property: background-color, border-top-color, border-bottom-color, border-left-color, border-right-color, color, opacity;
     transition-duration: 120ms;
 }
 
 .opt-ghost-btn:hover {
-    background-color: rgba(45, 53, 62, 0.92);
-    border-color: var(--opt-amber);
-    color: var(--opt-text-primary);
+    background-color: var(--zse-surface-hover);
+    border-color: var(--zse-amber);
+    color: var(--zse-text-primary);
+}
+
+.opt-ghost-btn:focus {
+    border-color: var(--zse-amber);
+}
+
+.opt-ghost-btn:active {
+    background-color: var(--zse-amber-wash);
+}
+
+.opt-ghost-btn:disabled {
+    opacity: 0.45;
 }

@@ -23,7 +23,7 @@ namespace ZSE.Game.Runtime
         public string LocalPersonaName => string.Empty;
         public ulong LocalSteamId => 0UL;
         public uint ActiveAppId => 0U;
-        public string BackendDisplayNameDe => "DIREKT-IP / LAN (UnityTransport)";
+        public string BackendDisplayNameDe => "DIREKTVERBINDUNG (IP / LAN)";
         public string DetailedStatusDe => "Direkt-IP / LAN aktiv (UDP, kein Steam erforderlich).";
 
 #pragma warning disable CS0067

@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -23,6 +22,7 @@ namespace ZSE.Launcher
             bool uninstallMode = false;
             bool headlessUpdateOnly = false;
             bool noLaunch = false;
+            LauncherPreviewMode previewMode = LauncherPreviewMode.None;
             string? installDirOverride = null;
             string? apiUrlOverride = null;
             string? ownerOverride = null;
@@ -47,6 +47,11 @@ namespace ZSE.Launcher
                 }
                 else if (arg.Equals("--no-launch", StringComparison.OrdinalIgnoreCase))
                 {
+                    noLaunch = true;
+                }
+                else if (arg.Equals("--preview-mode", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                {
+                    previewMode = ParsePreviewMode(args[++i]);
                     noLaunch = true;
                 }
                 else if (arg.Equals(LauncherSelfUpdater.SkipSelfUpdateArg, StringComparison.OrdinalIgnoreCase))
@@ -84,11 +89,11 @@ namespace ZSE.Launcher
 
             if (uninstallMode)
             {
-                return RunUninstall(resolvedInstallRoot, headlessUpdateOnly);
+                return RunUninstall(resolvedInstallRoot, exePath, headlessUpdateOnly);
             }
 
             // Detect Setup/Installer mode automatically when launched outside %LOCALAPPDATA%\ZSE
-            if (!installMode)
+            if (!installMode && previewMode == LauncherPreviewMode.None)
             {
                 string normalizedExeDir = Path.GetFullPath(exeDir).TrimEnd(Path.DirectorySeparatorChar);
                 string normalizedInstallRoot = Path.GetFullPath(resolvedInstallRoot).TrimEnd(Path.DirectorySeparatorChar);
@@ -99,9 +104,14 @@ namespace ZSE.Launcher
                 }
             }
 
+            if (previewMode == LauncherPreviewMode.Setup)
+            {
+                installMode = true;
+            }
+
             string currentLauncherVersion = GetCurrentLauncherVersion();
 
-            if (headlessUpdateOnly)
+            if (headlessUpdateOnly && previewMode == LauncherPreviewMode.None)
             {
                 return RunHeadlessUpdateAsync(
                     config,
@@ -114,56 +124,61 @@ namespace ZSE.Launcher
             }
 
             ApplicationConfiguration.Initialize();
-            using var form = new LauncherForm(config, installMode, autoLaunchGame: !noLaunch, currentLauncherVersion, args);
+            using var form = new LauncherForm(
+                config,
+                installMode,
+                autoLaunchGame: !noLaunch,
+                currentLauncherVersion,
+                args,
+                previewMode);
             Application.Run(form);
             return 0;
         }
 
-        internal static string GetCurrentLauncherVersion()
+        private static LauncherPreviewMode ParsePreviewMode(string value)
         {
-            Assembly asm = typeof(Program).Assembly;
-            string? infoVer = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-            if (!string.IsNullOrWhiteSpace(infoVer) && SemanticVersion.TryParse(infoVer, out SemanticVersion parsedInfo))
-            {
-                return parsedInfo.ToString();
-            }
-
-            Version? ver = asm.GetName().Version;
-            if (ver != null)
-            {
-                return $"{ver.Major}.{ver.Minor}.{Math.Max(0, ver.Build)}";
-            }
-
-            return "0.1.0";
+            if (value.Equals("setup", StringComparison.OrdinalIgnoreCase)) return LauncherPreviewMode.Setup;
+            if (value.Equals("installed", StringComparison.OrdinalIgnoreCase)) return LauncherPreviewMode.Installed;
+            if (value.Equals("updating", StringComparison.OrdinalIgnoreCase)) return LauncherPreviewMode.Updating;
+            if (value.Equals("error", StringComparison.OrdinalIgnoreCase)) return LauncherPreviewMode.Error;
+            return LauncherPreviewMode.None;
         }
 
-        private static int RunUninstall(string installRoot, bool silent)
+        internal static string GetCurrentLauncherVersion()
         {
-            if (!silent)
-            {
-                DialogResult answer = MessageBox.Show(
-                    "Möchtest du ZSE deinstallieren?\n\nDeine Spielstände (ZSE_Profiles) und Einstellungen (ZSE_Settings) bleiben vollständig erhalten.",
-                    "ZSE Deinstallieren",
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Question);
-                if (answer != DialogResult.Yes)
-                {
-                    return 0;
-                }
-            }
+            return LauncherVersionHelper.ResolveAssemblyVersion(typeof(Program).Assembly);
+        }
 
+        private static int RunUninstall(string installRoot, string exePath, bool silent)
+        {
+            var processChecker = new SystemGameProcessChecker();
             var installer = new WindowsInstallerService(
                 new WindowsShellShortcutCreator(),
-                new HkcuUninstallRegistryWriter());
-            installer.Uninstall(installRoot);
+                new HkcuUninstallRegistryWriter(),
+                processChecker: processChecker);
 
-            if (!silent)
+            if (silent)
             {
-                MessageBox.Show(
-                    "ZSE wurde deinstalliert. Deine Spielstände und Einstellungen wurden nicht verändert.",
-                    "ZSE Deinstalliert",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+                if (!installer.TryUninstall(installRoot, out string error))
+                {
+                    Console.Error.WriteLine(error);
+                    return 1;
+                }
+
+                WindowsInstallerService.ScheduleSelfDelete(exePath, installRoot);
+                return 0;
+            }
+
+            ApplicationConfiguration.Initialize();
+            using var dlg = new UninstallDialogForm(
+                installRoot,
+                processChecker,
+                () => installer.TryUninstall(installRoot, out _));
+            Application.Run(dlg);
+
+            if (dlg.UninstallConfirmedAndSucceeded)
+            {
+                WindowsInstallerService.ScheduleSelfDelete(exePath, installRoot);
             }
 
             return 0;
@@ -213,7 +228,11 @@ namespace ZSE.Launcher
                 }
             }
 
-            var updater = new AtomicGameUpdater(installRoot, feed, config.GameExeRelativePath);
+            var updater = new AtomicGameUpdater(
+                installRoot,
+                feed,
+                config.GameExeRelativePath,
+                processChecker: new SystemGameProcessChecker());
             UpdateOutcome outcome = await updater.EnsureUpToDateAsync(prefetched, progress, CancellationToken.None).ConfigureAwait(false);
             Console.WriteLine($"STATUS={outcome.Status}");
             Console.WriteLine($"VERSION={outcome.InstalledVersion}");
@@ -224,8 +243,14 @@ namespace ZSE.Launcher
             {
                 var installer = new WindowsInstallerService(
                     new WindowsShellShortcutCreator(),
-                    new HkcuUninstallRegistryWriter());
+                    new HkcuUninstallRegistryWriter(),
+                    processChecker: new SystemGameProcessChecker());
                 string iconPath = Path.Combine(exeDir, WindowsInstallerService.InstalledIconFileName);
+                if (!File.Exists(iconPath))
+                {
+                    string targetIcon = Path.Combine(installRoot, WindowsInstallerService.InstalledIconFileName);
+                    iconPath = ZsePalette.ExtractEmbeddedIconTo(targetIcon) ?? string.Empty;
+                }
                 installer.InstallLauncherFilesAndShortcuts(
                     installRoot,
                     exePath,

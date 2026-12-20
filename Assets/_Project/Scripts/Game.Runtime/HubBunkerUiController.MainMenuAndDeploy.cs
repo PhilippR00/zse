@@ -32,6 +32,12 @@ namespace ZSE.Game.Runtime
                 _enterHubButton.SetEnabled(active != null);
             }
 
+            if (_menuVersionBadge != null)
+            {
+                string ver = string.IsNullOrWhiteSpace(Application.version) ? "DEV" : Application.version.Trim();
+                _menuVersionBadge.text = string.Format(CultureInfo.InvariantCulture, "VERSION {0}", ver);
+            }
+
             RenderProfileFeedback();
 
             if (_profileList == null)
@@ -220,6 +226,42 @@ namespace ZSE.Game.Runtime
             }
 
             SetVisible(_hubInfectionPill, infected);
+
+            // Subtle context badges on topbar tabs
+            PlayerProfileState profile = _session != null ? _session.Profile : null;
+            BunkerAndCraftingConfig bCfg = _bunkerConfig ?? BunkerAndCraftingConfig.Default();
+            CrewAndSkillsConfig csCfg = _crewAndSkillsConfig ?? CrewAndSkillsConfig.Default();
+            PlayerProgressionModifiers mods = SkillTreeSystem.ComputeModifiers(profile, csCfg);
+
+            bool anyBunkerUpgradeAffordable = profile != null && (
+                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Workbench, bCfg, mods).CanUpgrade ||
+                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Medbay, bCfg, mods).CanUpgrade ||
+                BunkerProgressionService.EvaluateStationUpgrade(profile, BunkerStationType.Garage, bCfg, mods).CanUpgrade ||
+                BunkerProgressionService.EvaluateVehicleUnlock(profile, bCfg, mods).CanUnlock);
+            if (_tabAlertBunker != null)
+            {
+                bool showBunkerAlert = infected || anyBunkerUpgradeAffordable;
+                SetVisible(_tabAlertBunker, showBunkerAlert);
+                _tabAlertBunker.EnableInClassList("tab-alert-dot-red", infected);
+            }
+
+            if (_tabAlertCrew != null)
+            {
+                bool undersupplied = CrewSystem.GetSupplyStatus(profile) == CrewSupplyStatus.Undersupplied;
+                SetVisible(_tabAlertCrew, undersupplied);
+            }
+
+            if (_tabAlertCharacter != null)
+            {
+                int availSp = profile != null ? SkillTreeSystem.ComputeSkillPoints(profile, csCfg).AvailablePoints : 0;
+                SetVisible(_tabAlertCharacter, availSp > 0);
+            }
+
+            if (_tabAlertCoop != null)
+            {
+                bool coopActive = _coopLobbyState != null && _coopLobbyState.IsLobbyActive;
+                SetVisible(_tabAlertCoop, coopActive);
+            }
         }
 
         private void RenderTabsVisibility()
@@ -338,12 +380,12 @@ namespace ZSE.Game.Runtime
                 }
                 else if (selected.TravelMode == SectorTravelMode.Vehicle && vehicleUnlocked)
                 {
-                    _deployStatusBadge.text = "KFZ FREI · SPRINT 3";
+                    _deployStatusBadge.text = "KFZ FREI · ABGERIEGELT";
                     _deployStatusBadge.AddToClassList("pill-ready");
                 }
                 else
                 {
-                    _deployStatusBadge.text = "SPRINT 3";
+                    _deployStatusBadge.text = "ABGERIEGELT";
                     _deployStatusBadge.AddToClassList("pill-upcoming");
                 }
             }
@@ -383,7 +425,7 @@ namespace ZSE.Game.Runtime
             {
                 _deployAccessValue.text = selected.TravelMode == SectorTravelMode.Vehicle
                     ? (vehicleUnlocked ? "Einsatzfahrzeug bereit · Zugang frei" : "Fahrzeug erforderlich (Garage)")
-                    : (selected.IsPlayableInBuild ? "Zu Fuß · Direkt erreichbar" : "Zu Fuß · Sprint-3-Ausbau");
+                    : (selected.IsPlayableInBuild ? "Zu Fuß · Direkt erreichbar" : "Zu Fuß · Aufklärung ausstehend");
             }
 
             if (_deployLootValue != null)
@@ -414,12 +456,34 @@ namespace ZSE.Game.Runtime
                 _deployLoadoutSummary.text = BuildLoadoutSummaryText();
             }
 
+            if (_deployLoadoutBadges != null)
+            {
+                _deployLoadoutBadges.Clear();
+                PlayerProfileState loadProfile = _session != null ? _session.Profile : null;
+                WeaponAttachmentFlags eqMods = loadProfile != null ? loadProfile.EquippedFirearmAttachments : WeaponAttachmentFlags.None;
+                if (eqMods != WeaponAttachmentFlags.None)
+                {
+                    AddDeployModBadge(_deployLoadoutBadges, WeaponAttachmentFlags.Suppressor, eqMods, "SD");
+                    AddDeployModBadge(_deployLoadoutBadges, WeaponAttachmentFlags.Optic, eqMods, "OPT");
+                    AddDeployModBadge(_deployLoadoutBadges, WeaponAttachmentFlags.ExtendedMagazine, eqMods, "MAG");
+                    AddDeployModBadge(_deployLoadoutBadges, WeaponAttachmentFlags.TacticalLight, eqMods, "LGT");
+                }
+                else if (loadProfile != null && _takeFirearm && !string.IsNullOrWhiteSpace(loadProfile.SelectedFirearmWeaponId))
+                {
+                    var stdChip = new Label("SERIE");
+                    stdChip.AddToClassList("item-status-tag");
+                    _deployLoadoutBadges.Add(stdChip);
+                }
+                SetVisible(_deployLoadoutBadges, _deployLoadoutBadges.childCount > 0);
+            }
+
             bool showBlocker = !deployCheck.CanDeploy;
             SetVisible(_deployBlockerBanner, showBlocker);
             if (showBlocker && _deployBlockerBanner != null)
             {
-                bool isDanger = string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeInfectedInHub, StringComparison.Ordinal) ||
-                                string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeVehicleRequired, StringComparison.Ordinal);
+                bool isInfectedBlock = string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeInfectedInHub, StringComparison.Ordinal);
+                bool isVehicleBlock = string.Equals(deployCheck.ReasonCode, SectorDeployCheck.CodeVehicleRequired, StringComparison.Ordinal);
+                bool isDanger = isInfectedBlock || isVehicleBlock;
                 _deployBlockerBanner.RemoveFromClassList("blocker-banner-info");
                 if (!isDanger)
                 {
@@ -432,13 +496,26 @@ namespace ZSE.Game.Runtime
                     {
                         SectorDeployCheck.CodeInfectedInHub => "QUARANTÄNE-SPERRE AKTIV",
                         SectorDeployCheck.CodeVehicleRequired => "EINSATZFAHRZEUG BENÖTIGT",
-                        _ => "SEKTOR IN VORBEREITUNG (SPRINT 3)"
+                        _ => "ABGERIEGELT · AUFKLÄRUNG AUSSTEHEND"
                     };
                 }
 
                 if (_deployBlockerText != null)
                 {
                     _deployBlockerText.text = deployCheck.ReasonMessageDe;
+                }
+
+                if (_deployBlockerActionBtn != null)
+                {
+                    SetVisible(_deployBlockerActionBtn, isInfectedBlock || isVehicleBlock);
+                    if (isInfectedBlock)
+                    {
+                        _deployBlockerActionBtn.text = "Sanitätsstation öffnen →";
+                    }
+                    else if (isVehicleBlock)
+                    {
+                        _deployBlockerActionBtn.text = "Garage öffnen →";
+                    }
                 }
             }
 
@@ -568,13 +645,19 @@ namespace ZSE.Game.Runtime
                     }
                 }
             }
+        }
 
-            SectorDeployCheck deployCheck = EvaluateCurrentSectorDeployment();
-            if (_footerQuickDeployButton != null)
+        private static void AddDeployModBadge(VisualElement parent, WeaponAttachmentFlags flag, WeaponAttachmentFlags activeFlags, string label)
+        {
+            if ((activeFlags & flag) == 0)
             {
-                _footerQuickDeployButton.SetEnabled(deployCheck.CanDeploy || _activeTab != HubBunkerTab.Deploy);
-                _footerQuickDeployButton.text = deployCheck.CanDeploy ? "EINSATZ STARTEN" : "ZUR SEKTORKARTE";
+                return;
             }
+
+            var tag = new Label("[" + label + "]");
+            tag.AddToClassList("item-status-tag");
+            tag.AddToClassList("item-status-equipped");
+            parent.Add(tag);
         }
 
         private string BuildLoadoutSummaryText()

@@ -46,6 +46,8 @@ $ResolvedBuildsDir = if ([string]::IsNullOrWhiteSpace($BuildsDir)) { Join-Path $
 $LauncherDir = Join-Path $RepoRoot "Tools\Launcher"
 $LauncherProject = Join-Path $RepoRoot "Tools\Launcher\ZSE.Launcher\ZSE.Launcher.csproj"
 $LauncherIconPath = Join-Path $RepoRoot "Docs\Art\Logo\ZSE_DesktopIcon.ico"
+$LauncherKeyArtPath = Join-Path $RepoRoot "Docs\Art\ZSE_KeyArt_Vorstadt.png"
+$LauncherTitleLogoPath = Join-Path $RepoRoot "Assets\_Project\Art\UI\T_UI_ZseTitleLogo.png"
 $PackerProject = Join-Path $RepoRoot "Tools\Release\ZSE.Packer\ZSE.Packer.csproj"
 
 function Read-BundleVersion([string]$settingsPath) {
@@ -76,7 +78,7 @@ function Get-EffectiveGitHubToken([string]$explicitToken) {
     return ""
 }
 
-function Compute-LauncherInputHash([string]$repoRootPath, [string]$launcherRootPath, [string]$iconFilePath) {
+function Compute-LauncherInputHash([string]$repoRootPath, [string]$launcherRootPath, [string[]]$extraAssetPaths) {
     $files = New-Object System.Collections.Generic.List[object]
 
     if (Test-Path $launcherRootPath) {
@@ -93,9 +95,11 @@ function Compute-LauncherInputHash([string]$repoRootPath, [string]$launcherRootP
         }
     }
 
-    if (Test-Path $iconFilePath) {
-        $iconRel = $iconFilePath.Substring($repoRootPath.Length).TrimStart('\', '/').Replace('\', '/')
-        $files.Add([PSCustomObject]@{ RelPath = $iconRel; FullPath = $iconFilePath })
+    foreach ($assetPath in $extraAssetPaths) {
+        if (-not [string]::IsNullOrWhiteSpace($assetPath) -and (Test-Path $assetPath)) {
+            $assetRel = $assetPath.Substring($repoRootPath.Length).TrimStart('\', '/').Replace('\', '/')
+            $files.Add([PSCustomObject]@{ RelPath = $assetRel; FullPath = $assetPath })
+        }
     }
 
     $sorted = $files | Sort-Object -Property @{ Expression = { $_.RelPath.ToLowerInvariant() } }, @{ Expression = { $_.RelPath } }
@@ -446,8 +450,66 @@ if ($UploadFullZip) {
     Write-Host "[ZSE Release] Transitional -UploadFullZip packaged $packageFileName ($([Math]::Round($packageSizeBytes / 1MB, 2)) MB)."
 }
 
+function Escape-CurlConfigValue([string]$value) {
+    if ($null -eq $value) { return "" }
+    return $value.Replace('\', '\\').Replace('"', '\"').Replace("`r", "").Replace("`n", "")
+}
+
+function Invoke-GitHubAssetUploadCurl([string]$uploadUri, [string]$filePath, [string]$contentType, [string]$token) {
+    $curlCmd = Get-Command curl.exe -ErrorAction SilentlyContinue
+    if (-not $curlCmd) {
+        throw "curl.exe not found on PATH. Windows 10/11 includes curl.exe for reliable >200 MB streaming uploads."
+    }
+
+    $respFile = [System.IO.Path]::GetTempFileName()
+    try {
+        # Pass Authorization header via stdin (--config -) so the token never appears in CLI arguments or process lists.
+        $configLines = @(
+            "url = `"$(Escape-CurlConfigValue $uploadUri)`"",
+            "request = `"POST`"",
+            "header = `"Authorization: Bearer $(Escape-CurlConfigValue $token)`"",
+            "header = `"Accept: application/vnd.github+json`"",
+            "header = `"User-Agent: ZSE-ReleasePipeline/2.0`"",
+            "header = `"X-GitHub-Api-Version: 2022-11-28`"",
+            "header = `"Content-Type: $(Escape-CurlConfigValue $contentType)`"",
+            "header = `"Expect:`""
+        )
+        $configPayload = ($configLines -join "`n") + "`n"
+
+        $prevEncoding = $OutputEncoding
+        try {
+            $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+            $httpCodeRaw = $configPayload | & $curlCmd.Source --silent --show-error --config - --data-binary "@$filePath" --output $respFile --write-out "%{http_code}"
+            $curlExit = $LASTEXITCODE
+        }
+        finally {
+            $OutputEncoding = $prevEncoding
+        }
+
+        $httpCode = ($httpCodeRaw | Out-String).Trim()
+        if ($curlExit -ne 0) {
+            $errBody = if (Test-Path $respFile) { [System.IO.File]::ReadAllText($respFile, [System.Text.Encoding]::UTF8) } else { "" }
+            throw "curl.exe upload failed for '$([System.IO.Path]::GetFileName($filePath))' (exit $curlExit, HTTP $httpCode). $errBody"
+        }
+
+        $statusInt = 0
+        if (-not [int]::TryParse($httpCode, [ref]$statusInt) -or $statusInt -lt 200 -or $statusInt -ge 300) {
+            $errBody = if (Test-Path $respFile) { [System.IO.File]::ReadAllText($respFile, [System.Text.Encoding]::UTF8) } else { "" }
+            throw "GitHub asset upload failed for '$([System.IO.Path]::GetFileName($filePath))' (HTTP $httpCode). $errBody"
+        }
+    }
+    finally {
+        if (Test-Path $respFile) {
+            Remove-Item -Force $respFile -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 # 7. Deterministic launcherInputHash & conditional ZSE_Setup.exe build
-$launcherInputHash = Compute-LauncherInputHash -repoRootPath $RepoRoot -launcherRootPath $LauncherDir -iconFilePath $LauncherIconPath
+$launcherInputHash = Compute-LauncherInputHash `
+    -repoRootPath $RepoRoot `
+    -launcherRootPath $LauncherDir `
+    -extraAssetPaths @($LauncherIconPath, $LauncherKeyArtPath, $LauncherTitleLogoPath)
 Write-Host "[ZSE Release] Launcher inputHash: $launcherInputHash"
 
 $prevLauncher = $null
@@ -641,9 +703,10 @@ $assetsToUpload += @{ Path = $manifestPath; ContentType = "application/json" }
 
 foreach ($asset in $assetsToUpload) {
     $fileName = [System.IO.Path]::GetFileName($asset.Path)
+    $fileSizeMb = [Math]::Round(((Get-Item $asset.Path).Length / 1MB), 2)
     $uploadUri = "${uploadBaseUrl}?name=$([System.Uri]::EscapeDataString($fileName))"
-    Write-Host "[ZSE Release] Uploading $fileName..."
-    Invoke-RestMethod -Method Post -Uri $uploadUri -Headers $headers -InFile $asset.Path -ContentType $asset.ContentType | Out-Null
+    Write-Host "[ZSE Release] Uploading $fileName ($fileSizeMb MB via curl.exe streaming)..."
+    Invoke-GitHubAssetUploadCurl -uploadUri $uploadUri -filePath $asset.Path -contentType $asset.ContentType -token $EffectiveToken
 }
 
 Write-Host "[ZSE Release] Release $tagName published successfully: $($releaseResp.html_url)"

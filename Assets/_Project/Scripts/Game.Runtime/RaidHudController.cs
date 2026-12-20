@@ -2,25 +2,64 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 using ZSE.Core.Simulation;
 
 namespace ZSE.Game.Runtime
 {
     /// <summary>
-    /// UI Toolkit controller for the in-raid HUD (HP, Stamina, Weapon, Ammo, Noise, Infection, Extraction, Raid Timer).
+    /// UI Toolkit controller for the in-raid HUD (Sector, Timer, Compass, Status Cluster, Quickslots,
+    /// Vitals, Weapon, Noise, Infection, Extraction, Squad, Spectator).
     /// Pure presentation layer reading deterministic Core.Simulation states.
+    /// Zero static mutable or static readonly reference fields (Unity 6.7 LTS UAL0010/UAL0013 compliant).
     /// </summary>
     [RequireComponent(typeof(PanelRenderer))]
     public sealed class RaidHudController : MonoBehaviour
     {
+        private const float CompassViewportWidthPx = 320f;
+        private const float CompassHalfViewportPx = CompassViewportWidthPx * 0.5f;
+        private const float CompassPxPerDegree = 2.0f;
+        private const float CompassTapeMinDegree = -180f;
+        private const float CompassTapeMaxDegree = 540f;
+        private const float CompassMarkerEdgeMarginPx = 24f;
+        private const float CompassMarkerHalfWidthPx = 20f;
+        private const double TimerWarningThresholdSeconds = 300.0;
+        private const double TimerCriticalThresholdSeconds = 60.0;
+
+        private readonly ItemIconLookup _iconLookup = new ItemIconLookup();
+        private string[] _degreeLabels;
+
         private PanelRenderer _panelRenderer;
         private int _lastReloadVersion = -1;
 
         private VisualElement _rootContainer;
         private Label _fpsCounterLabel;
         private VisualElement _raidTimerCard;
-        private VisualElement _controlsCard;
+        private Label _raidSectorLabel;
+        private VisualElement _compassStripCard;
+        private VisualElement _compassTape;
+        private Label _compassHeadingValue;
+        private Label _compassExfilQuiet;
+        private Label _compassExfilLoud;
+        private VisualElement _statusClusterCard;
+        private VisualElement _controlsHelpPanel;
+        private Label _timeOfDayPill;
+        private VisualElement _flashlightDot;
+        private Label _flashlightStatusValue;
+        private VisualElement _flashlightBatteryBarFill;
+        private Label _flashlightBatteryValue;
+        private Button _controlsHelpChip;
+        private VisualElement _quickslotBandageCard;
+        private VisualElement _quickslotBandageIcon;
+        private Label _quickslotBandageCountLabel;
+        private VisualElement _quickslotMedkitCard;
+        private VisualElement _quickslotMedkitIcon;
+        private Label _quickslotMedkitCountLabel;
+        private VisualElement _quickslotAntidoteCard;
+        private VisualElement _quickslotAntidoteIcon;
+        private Label _quickslotAntidoteCountLabel;
+
         private VisualElement _topCenterStack;
         private VisualElement _vitalsCard;
         private VisualElement _weaponCard;
@@ -45,11 +84,13 @@ namespace ZSE.Game.Runtime
         private VisualElement _itemUseBarFill;
         private Label _itemUseCountdown;
         private Label _interactionPromptValue;
-        private Label _antidoteStatusValue;
-        private Label _flashlightStatusValue;
 
+        private VisualElement _vitalsAlertsRow;
         private VisualElement _bleedingAlertBadge;
         private Label _bleedingAlertText;
+        private VisualElement _infectionVitalBadge;
+        private VisualElement _overweightAlertBadge;
+        private Label _overweightAlertText;
         private Label _hpValue;
         private VisualElement _hpBarFill;
         private VisualElement _hpBarCapLock;
@@ -67,6 +108,9 @@ namespace ZSE.Game.Runtime
         private VisualElement _noiseBarFill;
         private Label _weightStatusValue;
 
+        private VisualElement _weaponIcon;
+        private string _lastWeaponIconId = string.Empty;
+        private ItemCategory _lastWeaponIconCategory = ItemCategory.Loot;
         private Label _weaponNameValue;
         private Label _weaponCaliberPill;
         private Label _weaponModSdBadge;
@@ -76,6 +120,7 @@ namespace ZSE.Game.Runtime
         private Label _ammoValue;
         private Label _weaponNoiseProfileValue;
         private Label _weaponSlotHint;
+
         private VisualElement _crosshairReticle;
         private VisualElement _hitmarkerRing;
         private Label _meleeRangeBadge;
@@ -115,6 +160,9 @@ namespace ZSE.Game.Runtime
         private bool _crosshairSuppressed;
         private bool _showCrosshairSetting = true;
         private bool _showFpsCounter;
+        private bool _showControlsHintSetting;
+        private bool _controlsHelpVisible;
+        private bool _showCompassStrip = true;
         private float _hudScale = GameplaySettingsState.HudScaleStandard;
         private float _fpsSampleAccum;
         private int _fpsSampleFrames;
@@ -123,9 +171,32 @@ namespace ZSE.Game.Runtime
         private bool _meleeTargetInRange;
         private float _hitmarkerRemainingSeconds;
         private bool _hitmarkerIsKill;
+
+        private string _sectorCode = string.Empty;
+        private string _sectorName = string.Empty;
+        private bool _hasSectorContext;
+
+        private float _compassYawDeg;
+        private float _quietExfilAngleDeg = float.NaN;
+        private float _loudExfilAngleDeg = float.NaN;
+        private bool _compassVisualsDirty = true;
+        private float _lastRenderedYaw = -999f;
+        private float _lastRenderedQuietAngle = float.NaN;
+        private float _lastRenderedLoudAngle = float.NaN;
+        private int _lastRenderedHeadingDegInt = -1;
+        private bool _lastQuietExfilVisible;
+        private bool _lastLoudExfilVisible;
+
         private double _timerDisplaySeconds;
         private bool _timerIsCritical;
         private int _antidoteCount;
+        private int _bandageCount;
+        private int _medkitCount;
+        private bool _hasExplicitQuickslotCounts;
+        private int _lastRenderedBandageCount = -1;
+        private int _lastRenderedMedkitCount = -1;
+        private int _lastRenderedAntidoteCount = -1;
+        private int _lastRenderedBatteryPctInt = -1;
         private bool _isInfected;
         private bool _isInfectionCritical;
         private double _infectionRemainingSeconds;
@@ -179,6 +250,9 @@ namespace ZSE.Game.Runtime
         public string CurrentFpsText => _fpsCounterLabel != null ? _fpsCounterLabel.text : string.Empty;
         public bool IsCrosshairSettingEnabled => _showCrosshairSetting;
         public bool IsCrosshairReticleVisible => _crosshairReticle != null && !_crosshairReticle.ClassListContains("hidden");
+        public bool IsCompassVisible => _compassStripCard != null && !_compassStripCard.ClassListContains("hidden");
+        public bool IsControlsHelpVisible => _controlsHelpPanel != null && !_controlsHelpPanel.ClassListContains("hidden");
+        public string CurrentSectorLabelText => _raidSectorLabel != null ? _raidSectorLabel.text : string.Empty;
         public float CurrentHudScale => _hudScale;
         public float CurrentLowHpBloodOpacity => _currentLowHpBloodOpacity;
         public bool IsLowHpBloodOverlayVisible => _lowHpBloodOverlay != null && !_lowHpBloodOverlay.ClassListContains("hidden") && _currentLowHpBloodOpacity > 0.01f;
@@ -202,6 +276,7 @@ namespace ZSE.Game.Runtime
             };
             return badge != null && !badge.ClassListContains("hidden");
         }
+
         public bool IsInfectionAlertVisible => _infectionAlertCard != null && !_infectionAlertCard.ClassListContains("hidden");
         public string CurrentInfectionCountdownText => _infectionCountdownValue != null ? _infectionCountdownValue.text : string.Empty;
         public bool IsExtractionVisible => _extractionCard != null && !_extractionCard.ClassListContains("hidden");
@@ -247,13 +322,13 @@ namespace ZSE.Game.Runtime
         public event Action SpectatorShowSummaryRequested;
         public event Action SpectatorLeaveRequested;
         public event Action SpectatorHostEmergencyAbortRequested;
-
-        /// <summary>Issue #39: Raised by the spectator card buttons (-1 = previous, +1 = next teammate).</summary>
         public event Action<int> SpectatorCycleTargetRequested;
 
         private void Awake()
         {
             _panelRenderer = GetComponent<PanelRenderer>();
+            if (_panelRenderer != null) _panelRenderer.sortingOrder = 10;
+            EnsureDegreeLabels();
         }
 
         private void OnEnable()
@@ -290,31 +365,7 @@ namespace ZSE.Game.Runtime
                 _panelRenderer.UnregisterUIReloadCallback(OnUIReloaded);
             }
 
-            if (_useAntidoteButton != null)
-            {
-                _useAntidoteButton.clicked -= HandleUseAntidoteClicked;
-            }
-            if (_spectatorShowSummaryButton != null)
-            {
-                _spectatorShowSummaryButton.clicked -= HandleSpectatorShowSummaryClicked;
-            }
-            if (_spectatorClientLeaveButton != null)
-            {
-                _spectatorClientLeaveButton.clicked -= HandleSpectatorClientLeaveClicked;
-            }
-            if (_spectatorHostAbortButton != null)
-            {
-                _spectatorHostAbortButton.clicked -= HandleSpectatorHostAbortClicked;
-            }
-            if (_spectatorPrevButton != null)
-            {
-                _spectatorPrevButton.clicked -= HandleSpectatorPrevClicked;
-            }
-            if (_spectatorNextButton != null)
-            {
-                _spectatorNextButton.clicked -= HandleSpectatorNextClicked;
-            }
-
+            UnbindButtons();
             Root = null;
             _rootContainer = null;
             _lastReloadVersion = -1;
@@ -322,6 +373,15 @@ namespace ZSE.Game.Runtime
 
         private void Update()
         {
+            if (_visible)
+            {
+                Keyboard kb = Keyboard.current;
+                if (kb != null && kb.f1Key != null && kb.f1Key.wasPressedThisFrame)
+                {
+                    ToggleControlsHelp();
+                }
+            }
+
             if (_showFpsCounter && _fpsCounterLabel != null)
             {
                 float dt = Time.unscaledDeltaTime;
@@ -365,6 +425,65 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        public void SetSectorContext(string sectorCode, string sectorName, bool isNight)
+        {
+            string newCode = sectorCode != null ? sectorCode.Trim() : string.Empty;
+            string newName = sectorName != null ? sectorName.Trim() : string.Empty;
+            if (!string.IsNullOrEmpty(newCode) || !string.IsNullOrEmpty(newName))
+            {
+                _sectorCode = newCode;
+                _sectorName = newName;
+                _hasSectorContext = true;
+            }
+            _isNightMode = isNight;
+            RequestRender();
+        }
+
+        public void SetHudPreferences(bool showControlsHint, bool showCompassStrip)
+        {
+            bool controlsChanged = _showControlsHintSetting != showControlsHint;
+            _showControlsHintSetting = showControlsHint;
+            if (controlsChanged)
+            {
+                _controlsHelpVisible = showControlsHint;
+            }
+
+            _showCompassStrip = showCompassStrip;
+            _compassVisualsDirty = true;
+            RequestRender();
+        }
+
+        public void SetCompassHeading(float playerYawDegrees, float quietExfilAngleDeg = float.NaN, float loudExfilAngleDeg = float.NaN)
+        {
+            _compassYawDeg = NormalizeAngle360(playerYawDegrees);
+            _quietExfilAngleDeg = quietExfilAngleDeg;
+            _loudExfilAngleDeg = loudExfilAngleDeg;
+
+            if (_compassStripCard != null && _showCompassStrip && _visible)
+            {
+                ApplyCompassVisuals();
+            }
+            else
+            {
+                _compassVisualsDirty = true;
+            }
+        }
+
+        public void SetMedicalQuickslotCounts(int bandages, int medkits, int antidotes)
+        {
+            _hasExplicitQuickslotCounts = true;
+            _bandageCount = Math.Max(0, bandages);
+            _medkitCount = Math.Max(0, medkits);
+            _antidoteCount = Math.Max(0, antidotes);
+            RequestRender();
+        }
+
+        public void ToggleControlsHelp()
+        {
+            _controlsHelpVisible = !_controlsHelpVisible;
+            RenderControlsHelpVisibility();
+        }
+
         public void SetMeleeTargetInRange(bool inRange)
         {
             if (_meleeTargetInRange == inRange)
@@ -404,6 +523,15 @@ namespace ZSE.Game.Runtime
 
             _showFpsCounter = gameplay.ShowFpsCounter;
             _showCrosshairSetting = gameplay.ShowCrosshair;
+            bool controlsChanged = _showControlsHintSetting != gameplay.ShowControlsHint;
+            _showControlsHintSetting = gameplay.ShowControlsHint;
+            if (controlsChanged)
+            {
+                _controlsHelpVisible = gameplay.ShowControlsHint;
+            }
+
+            _showCompassStrip = gameplay.ShowCompassStrip;
+            _compassVisualsDirty = true;
             _hudScale = GameplaySettingsState.SnapHudScale(gameplay.HudScale);
 
             SetVisible(_fpsCounterLabel, _showFpsCounter);
@@ -412,6 +540,13 @@ namespace ZSE.Game.Runtime
                 _fpsCounterLabel.text = "0 FPS";
             }
 
+            SetVisible(_compassStripCard, _showCompassStrip);
+            if (_showCompassStrip && _visible)
+            {
+                ApplyCompassVisuals();
+            }
+
+            RenderControlsHelpVisibility();
             ApplyHudScale();
             RenderCrosshairFeedback();
         }
@@ -421,7 +556,8 @@ namespace ZSE.Game.Runtime
             var scale = new StyleScale(new Scale(new Vector3(_hudScale, _hudScale, 1f)));
             ApplyCornerScale(_raidTimerCard, scale, 0f, 0f);
             ApplyCornerScale(_fpsCounterLabel, scale, 0f, 0f);
-            ApplyCornerScale(_controlsCard, scale, 100f, 0f);
+            ApplyCornerScale(_statusClusterCard, scale, 100f, 0f);
+            ApplyCornerScale(_controlsHelpPanel, scale, 100f, 0f);
             ApplyCornerScale(_topCenterStack, scale, 50f, 0f);
             ApplyCornerScale(_squadStatusCard, scale, 0f, 0f);
             ApplyCornerScale(_vitalsCard, scale, 0f, 100f);
@@ -453,7 +589,7 @@ namespace ZSE.Game.Runtime
         }
 
         /// <summary>
-        /// BUG-060: Smoothly fades and hides the hipfire crosshair reticle during ADS while keeping hitmarkers active.
+        /// Smoothly fades and hides the hipfire crosshair reticle during ADS while keeping hitmarkers active.
         /// </summary>
         public void SetAdsCrosshairBlend(float adsBlend01)
         {
@@ -642,6 +778,14 @@ namespace ZSE.Game.Runtime
             _adsCrosshairBlend01 = 0f;
             _combatState = new PlayerCombatState(CombatAndNoiseConfig.Default());
             _antidoteCount = 1;
+            _bandageCount = 0;
+            _medkitCount = 0;
+            _hasExplicitQuickslotCounts = false;
+            _lastRenderedBandageCount = -1;
+            _lastRenderedMedkitCount = -1;
+            _lastRenderedAntidoteCount = -1;
+            _lastRenderedBatteryPctInt = -1;
+            _lastWeaponIconId = string.Empty;
             _timerDisplaySeconds = 0.0;
             _timerIsCritical = false;
             _isInfected = false;
@@ -667,6 +811,8 @@ namespace ZSE.Game.Runtime
             _usingItemTitle = string.Empty;
             _useProgress01 = 0f;
             _useRemainingSeconds = 0f;
+            _compassVisualsDirty = true;
+            _lastRenderedHeadingDegInt = -1;
             Render();
         }
 
@@ -677,31 +823,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (_useAntidoteButton != null)
-            {
-                _useAntidoteButton.clicked -= HandleUseAntidoteClicked;
-            }
-            if (_spectatorShowSummaryButton != null)
-            {
-                _spectatorShowSummaryButton.clicked -= HandleSpectatorShowSummaryClicked;
-            }
-            if (_spectatorClientLeaveButton != null)
-            {
-                _spectatorClientLeaveButton.clicked -= HandleSpectatorClientLeaveClicked;
-            }
-            if (_spectatorHostAbortButton != null)
-            {
-                _spectatorHostAbortButton.clicked -= HandleSpectatorHostAbortClicked;
-            }
-            if (_spectatorPrevButton != null)
-            {
-                _spectatorPrevButton.clicked -= HandleSpectatorPrevClicked;
-            }
-            if (_spectatorNextButton != null)
-            {
-                _spectatorNextButton.clicked -= HandleSpectatorNextClicked;
-            }
-
+            UnbindButtons();
             _lastReloadVersion = version;
             Root = rootElement;
             if (Root == null)
@@ -712,7 +834,41 @@ namespace ZSE.Game.Runtime
             _rootContainer = Root.Q("raid-hud-root");
             _fpsCounterLabel = Root.Q<Label>("hud-fps-counter");
             _raidTimerCard = Root.Q("raid-timer-card");
-            _controlsCard = Root.Q("controls-card");
+            _raidSectorLabel = Root.Q<Label>("raid-sector-label");
+
+            _compassStripCard = Root.Q("compass-strip-card");
+            _compassTape = Root.Q("compass-tape");
+            _compassHeadingValue = Root.Q<Label>("compass-heading-value");
+            _compassExfilQuiet = Root.Q<Label>("compass-exfil-quiet");
+            _compassExfilLoud = Root.Q<Label>("compass-exfil-loud");
+            BuildCompassTape();
+
+            _statusClusterCard = Root.Q("status-cluster-card");
+            _controlsHelpPanel = Root.Q("controls-help-panel");
+            _timeOfDayPill = Root.Q<Label>("time-of-day-pill");
+            _flashlightDot = Root.Q("flashlight-dot");
+            _flashlightStatusValue = Root.Q<Label>("flashlight-status-value");
+            _flashlightBatteryBarFill = Root.Q("flashlight-battery-bar-fill");
+            _flashlightBatteryValue = Root.Q<Label>("flashlight-battery-value");
+            _controlsHelpChip = Root.Q<Button>("controls-help-chip");
+            if (_controlsHelpChip != null)
+            {
+                _controlsHelpChip.clicked += HandleControlsHelpChipClicked;
+            }
+
+            _quickslotBandageCard = Root.Q("quickslot-bandage-card");
+            _quickslotBandageIcon = Root.Q("quickslot-bandage-icon");
+            _quickslotBandageCountLabel = Root.Q<Label>("quickslot-bandage-count");
+            _quickslotMedkitCard = Root.Q("quickslot-medkit-card");
+            _quickslotMedkitIcon = Root.Q("quickslot-medkit-icon");
+            _quickslotMedkitCountLabel = Root.Q<Label>("quickslot-medkit-count");
+            _quickslotAntidoteCard = Root.Q("quickslot-antidote-card");
+            _quickslotAntidoteIcon = Root.Q("quickslot-antidote-icon");
+            _quickslotAntidoteCountLabel = Root.Q<Label>("quickslot-antidote-count");
+            AssignQuickslotIcon(_quickslotBandageIcon, "med_bandage", ItemCategory.Medical);
+            AssignQuickslotIcon(_quickslotMedkitIcon, "loot_med_kit", ItemCategory.Medical);
+            AssignQuickslotIcon(_quickslotAntidoteIcon, "med_antidote", ItemCategory.Antidote);
+
             _topCenterStack = Root.Q("top-center-stack");
             _vitalsCard = Root.Q("vitals-card");
             _weaponCard = Root.Q("weapon-card");
@@ -729,6 +885,7 @@ namespace ZSE.Game.Runtime
                     _lowHpBloodOverlay.style.backgroundImage = new StyleBackground(_lowHpBloodTexture);
                 }
             }
+
             _raidTimerValue = Root.Q<Label>("raid-timer-value");
             _infectionAlertCard = Root.Q("infection-alert-card");
             _infectionAlertTitle = Root.Q<Label>("infection-alert-title");
@@ -739,6 +896,7 @@ namespace ZSE.Game.Runtime
             {
                 _useAntidoteButton.clicked += HandleUseAntidoteClicked;
             }
+
             _extractionCard = Root.Q("extraction-card");
             _extractionTitleValue = Root.Q<Label>("extraction-title-value");
             _extractionBarFill = Root.Q("extraction-bar-fill");
@@ -748,11 +906,13 @@ namespace ZSE.Game.Runtime
             _itemUseBarFill = Root.Q("item-use-bar-fill");
             _itemUseCountdown = Root.Q<Label>("item-use-countdown");
             _interactionPromptValue = Root.Q<Label>("interaction-prompt-value");
-            _antidoteStatusValue = Root.Q<Label>("antidote-status-value");
-            _flashlightStatusValue = Root.Q<Label>("flashlight-status-value");
 
+            _vitalsAlertsRow = Root.Q("vitals-alerts-row");
             _bleedingAlertBadge = Root.Q("bleeding-alert-badge");
             _bleedingAlertText = Root.Q<Label>("bleeding-alert-text");
+            _infectionVitalBadge = Root.Q("infection-vital-badge");
+            _overweightAlertBadge = Root.Q("overweight-alert-badge");
+            _overweightAlertText = Root.Q<Label>("overweight-alert-text");
             _hpValue = Root.Q<Label>("hp-value");
             _hpBarFill = Root.Q("hp-bar-fill");
             _hpBarCapLock = Root.Q("hp-bar-cap-lock");
@@ -770,6 +930,7 @@ namespace ZSE.Game.Runtime
             _noiseBarFill = Root.Q("noise-bar-fill");
             _weightStatusValue = Root.Q<Label>("weight-status-value");
 
+            _weaponIcon = Root.Q("weapon-icon");
             _weaponNameValue = Root.Q<Label>("weapon-name-value");
             _weaponCaliberPill = Root.Q<Label>("weapon-caliber-pill");
             _weaponModSdBadge = Root.Q<Label>("weapon-mod-sd-badge");
@@ -779,6 +940,8 @@ namespace ZSE.Game.Runtime
             _ammoValue = Root.Q<Label>("ammo-value");
             _weaponNoiseProfileValue = Root.Q<Label>("weapon-noise-profile-value");
             _weaponSlotHint = Root.Q<Label>("weapon-slot-hint");
+            _lastWeaponIconId = string.Empty;
+
             _crosshairReticle = Root.Q("crosshair-reticle");
             _hitmarkerRing = Root.Q("hitmarker-ring");
             _meleeRangeBadge = Root.Q<Label>("melee-range-badge");
@@ -808,11 +971,13 @@ namespace ZSE.Game.Runtime
             {
                 _spectatorShowSummaryButton.clicked += HandleSpectatorShowSummaryClicked;
             }
+
             _spectatorClientLeaveButton = Root.Q<Button>("spectator-client-leave-button");
             if (_spectatorClientLeaveButton != null)
             {
                 _spectatorClientLeaveButton.clicked += HandleSpectatorClientLeaveClicked;
             }
+
             _spectatorHostPanel = Root.Q("spectator-host-panel");
             _spectatorHostWaitNote = Root.Q<Label>("spectator-host-wait-note");
             _spectatorHostAbortWarning = Root.Q<Label>("spectator-host-abort-warning");
@@ -821,6 +986,7 @@ namespace ZSE.Game.Runtime
             {
                 _spectatorHostAbortButton.clicked += HandleSpectatorHostAbortClicked;
             }
+
             _spectatorCycleRow = Root.Q("spectator-cycle-row");
             _spectatorTargetIndexLabel = Root.Q<Label>("spectator-target-index");
             _spectatorPrevButton = Root.Q<Button>("spectator-prev-button");
@@ -828,13 +994,219 @@ namespace ZSE.Game.Runtime
             {
                 _spectatorPrevButton.clicked += HandleSpectatorPrevClicked;
             }
+
             _spectatorNextButton = Root.Q<Button>("spectator-next-button");
             if (_spectatorNextButton != null)
             {
                 _spectatorNextButton.clicked += HandleSpectatorNextClicked;
             }
 
+            _lastRenderedBandageCount = -1;
+            _lastRenderedMedkitCount = -1;
+            _lastRenderedAntidoteCount = -1;
+            _lastRenderedBatteryPctInt = -1;
+            _lastRenderedHeadingDegInt = -1;
+            _lastRenderedYaw = -999f;
+            _compassVisualsDirty = true;
+
             Render();
+        }
+
+        private void UnbindButtons()
+        {
+            if (_controlsHelpChip != null)
+            {
+                _controlsHelpChip.clicked -= HandleControlsHelpChipClicked;
+            }
+            if (_useAntidoteButton != null)
+            {
+                _useAntidoteButton.clicked -= HandleUseAntidoteClicked;
+            }
+            if (_spectatorShowSummaryButton != null)
+            {
+                _spectatorShowSummaryButton.clicked -= HandleSpectatorShowSummaryClicked;
+            }
+            if (_spectatorClientLeaveButton != null)
+            {
+                _spectatorClientLeaveButton.clicked -= HandleSpectatorClientLeaveClicked;
+            }
+            if (_spectatorHostAbortButton != null)
+            {
+                _spectatorHostAbortButton.clicked -= HandleSpectatorHostAbortClicked;
+            }
+            if (_spectatorPrevButton != null)
+            {
+                _spectatorPrevButton.clicked -= HandleSpectatorPrevClicked;
+            }
+            if (_spectatorNextButton != null)
+            {
+                _spectatorNextButton.clicked -= HandleSpectatorNextClicked;
+            }
+        }
+
+        private void BuildCompassTape()
+        {
+            if (_compassTape == null)
+            {
+                return;
+            }
+
+            _compassTape.Clear();
+            EnsureDegreeLabels();
+
+            for (int deg = (int)CompassTapeMinDegree; deg <= (int)CompassTapeMaxDegree; deg += 15)
+            {
+                float xPx = (deg - CompassTapeMinDegree) * CompassPxPerDegree;
+                int norm = ((deg % 360) + 360) % 360;
+                bool isMajor = (norm % 45) == 0;
+
+                var tick = new VisualElement();
+                tick.AddToClassList("compass-tick");
+                if (isMajor)
+                {
+                    tick.AddToClassList("compass-tick-major");
+                }
+                tick.pickingMode = PickingMode.Ignore;
+                tick.style.left = xPx;
+                _compassTape.Add(tick);
+
+                if (isMajor)
+                {
+                    string cardinal = norm switch
+                    {
+                        0 => "N",
+                        45 => "NO",
+                        90 => "O",
+                        135 => "SO",
+                        180 => "S",
+                        225 => "SW",
+                        270 => "W",
+                        315 => "NW",
+                        _ => string.Empty
+                    };
+
+                    var label = new Label(cardinal);
+                    label.AddToClassList("compass-cardinal");
+                    if (norm == 0)
+                    {
+                        label.AddToClassList("compass-cardinal-north");
+                    }
+                    else if ((norm % 90) == 0)
+                    {
+                        label.AddToClassList("compass-cardinal-main");
+                    }
+
+                    label.pickingMode = PickingMode.Ignore;
+                    label.style.left = xPx;
+                    _compassTape.Add(label);
+                }
+            }
+        }
+
+        private void EnsureDegreeLabels()
+        {
+            if (_degreeLabels != null)
+            {
+                return;
+            }
+
+            var labels = new string[360];
+            for (int i = 0; i < 360; i++)
+            {
+                labels[i] = string.Format(CultureInfo.InvariantCulture, "{0:000}°", i);
+            }
+
+            _degreeLabels = labels;
+        }
+
+        private void ApplyCompassVisuals()
+        {
+            if (_compassTape == null)
+            {
+                return;
+            }
+
+            bool yawUnchanged = !_compassVisualsDirty && Mathf.Abs(Mathf.DeltaAngle(_lastRenderedYaw, _compassYawDeg)) < 0.15f;
+            bool quietUnchanged = SameOptionalAngle(_lastRenderedQuietAngle, _quietExfilAngleDeg);
+            bool loudUnchanged = SameOptionalAngle(_lastRenderedLoudAngle, _loudExfilAngleDeg);
+            if (yawUnchanged && quietUnchanged && loudUnchanged)
+            {
+                return;
+            }
+
+            _compassVisualsDirty = false;
+            _lastRenderedYaw = _compassYawDeg;
+            _lastRenderedQuietAngle = _quietExfilAngleDeg;
+            _lastRenderedLoudAngle = _loudExfilAngleDeg;
+
+            float tapeLeft = CompassHalfViewportPx - ((_compassYawDeg - CompassTapeMinDegree) * CompassPxPerDegree);
+            _compassTape.style.left = tapeLeft;
+
+            int degInt = Mathf.RoundToInt(_compassYawDeg) % 360;
+            if (degInt < 0) degInt += 360;
+            if (degInt != _lastRenderedHeadingDegInt && _compassHeadingValue != null)
+            {
+                _lastRenderedHeadingDegInt = degInt;
+                EnsureDegreeLabels();
+                _compassHeadingValue.text = _degreeLabels[degInt];
+            }
+
+            UpdateCompassExfilMarker(_compassExfilQuiet, _quietExfilAngleDeg, ref _lastQuietExfilVisible);
+            UpdateCompassExfilMarker(_compassExfilLoud, _loudExfilAngleDeg, ref _lastLoudExfilVisible);
+        }
+
+        private void UpdateCompassExfilMarker(Label marker, float angleDeg, ref bool lastVisible)
+        {
+            if (marker == null)
+            {
+                return;
+            }
+
+            bool shouldShow = !float.IsNaN(angleDeg);
+            if (shouldShow != lastVisible)
+            {
+                lastVisible = shouldShow;
+                SetVisible(marker, shouldShow);
+            }
+
+            if (!shouldShow)
+            {
+                return;
+            }
+
+            float delta = Mathf.DeltaAngle(_compassYawDeg, angleDeg);
+            float markerCenter = Mathf.Clamp(
+                CompassHalfViewportPx + (delta * CompassPxPerDegree),
+                CompassMarkerEdgeMarginPx,
+                CompassViewportWidthPx - CompassMarkerEdgeMarginPx);
+            marker.style.left = markerCenter - CompassMarkerHalfWidthPx;
+        }
+
+        private static bool SameOptionalAngle(float a, float b)
+        {
+            bool aNan = float.IsNaN(a);
+            bool bNan = float.IsNaN(b);
+            if (aNan && bNan) return true;
+            if (aNan != bNan) return false;
+            return Mathf.Abs(Mathf.DeltaAngle(a, b)) < 0.2f;
+        }
+
+        private static float NormalizeAngle360(float deg)
+        {
+            float wrapped = deg % 360f;
+            if (wrapped < 0f) wrapped += 360f;
+            return wrapped;
+        }
+
+        private void AssignQuickslotIcon(VisualElement element, string itemId, ItemCategory category)
+        {
+            if (element == null)
+            {
+                return;
+            }
+
+            Texture2D tex = _iconLookup.Resolve(itemId, category);
+            element.style.backgroundImage = tex != null ? new StyleBackground(tex) : StyleKeyword.None;
         }
 
         private void Render()
@@ -850,32 +1222,62 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (_raidTimerValue != null)
+            if (_raidSectorLabel != null)
             {
-                _raidTimerValue.text = FormatClock(_timerDisplaySeconds);
-                _raidTimerValue.RemoveFromClassList("hud-timer-critical");
-                if (_timerIsCritical)
+                SetVisible(_raidSectorLabel, _hasSectorContext);
+                if (_hasSectorContext)
                 {
-                    _raidTimerValue.AddToClassList("hud-timer-critical");
+                    if (!string.IsNullOrEmpty(_sectorCode) && !string.IsNullOrEmpty(_sectorName))
+                    {
+                        _raidSectorLabel.text = $"{_sectorCode} · {_sectorName}";
+                    }
+                    else
+                    {
+                        _raidSectorLabel.text = !string.IsNullOrEmpty(_sectorCode) ? _sectorCode : _sectorName;
+                    }
                 }
             }
 
-            if (_antidoteStatusValue != null)
+            bool isCriticalTimer = _timerIsCritical || (_timerDisplaySeconds > 0.0 && _timerDisplaySeconds < TimerCriticalThresholdSeconds);
+            bool isWarningTimer = !isCriticalTimer && _timerDisplaySeconds > 0.0 && _timerDisplaySeconds < TimerWarningThresholdSeconds;
+
+            if (_raidTimerValue != null)
             {
-                _antidoteStatusValue.text = string.Format(CultureInfo.InvariantCulture, "Gegenmittel: {0}", _antidoteCount);
+                _raidTimerValue.text = FormatClock(_timerDisplaySeconds);
+                _raidTimerValue.RemoveFromClassList("hud-timer-warning");
+                _raidTimerValue.RemoveFromClassList("hud-timer-critical");
+                if (isCriticalTimer)
+                {
+                    _raidTimerValue.AddToClassList("hud-timer-critical");
+                }
+                else if (isWarningTimer)
+                {
+                    _raidTimerValue.AddToClassList("hud-timer-warning");
+                }
             }
 
-            if (_flashlightStatusValue != null)
+            if (_raidTimerCard != null)
             {
-                string mode = _isNightMode ? "NACHT" : "TAG";
-                string lamp = _isFlashlightOn ? "EIN" : "AUS";
-                _flashlightStatusValue.text = string.Format(
-                    CultureInfo.InvariantCulture,
-                    "{0} · [F] Lampe {1} ({2:0}%)",
-                    mode,
-                    lamp,
-                    _flashlightBatteryPct);
+                _raidTimerCard.RemoveFromClassList("raid-timer-warning");
+                _raidTimerCard.RemoveFromClassList("raid-timer-critical");
+                if (isCriticalTimer)
+                {
+                    _raidTimerCard.AddToClassList("raid-timer-critical");
+                }
+                else if (isWarningTimer)
+                {
+                    _raidTimerCard.AddToClassList("raid-timer-warning");
+                }
             }
+
+            SetVisible(_compassStripCard, _showCompassStrip);
+            if (_showCompassStrip)
+            {
+                ApplyCompassVisuals();
+            }
+
+            RenderStatusCluster();
+            RenderControlsHelpVisibility();
 
             SetVisible(_infectionAlertCard, _isInfected);
             if (_isInfected)
@@ -957,12 +1359,32 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            SetVisible(_bleedingAlertBadge, _bleedStacks > 0);
-            if (_bleedStacks > 0 && _bleedingAlertText != null)
+            bool showBleed = _bleedStacks > 0;
+            bool showWeight = _weightLevel == EncumbranceLevel.Heavy || _weightLevel == EncumbranceLevel.Overweight;
+            SetVisible(_vitalsAlertsRow, showBleed || _isInfected || showWeight);
+
+            SetVisible(_bleedingAlertBadge, showBleed);
+            if (showBleed && _bleedingAlertText != null)
             {
                 _bleedingAlertText.text = _bleedStacks >= 2
                     ? "SCHWERE BLUTUNG · [B] VERBAND"
                     : "BLUTUNG · [B] VERBAND";
+            }
+
+            SetVisible(_infectionVitalBadge, _isInfected);
+
+            SetVisible(_overweightAlertBadge, showWeight);
+            if (_overweightAlertBadge != null && showWeight)
+            {
+                _overweightAlertBadge.RemoveFromClassList("alert-badge-weight-crit");
+                if (_weightLevel == EncumbranceLevel.Overweight)
+                {
+                    _overweightAlertBadge.AddToClassList("alert-badge-weight-crit");
+                }
+                if (_overweightAlertText != null)
+                {
+                    _overweightAlertText.text = _weightLevel == EncumbranceLevel.Overweight ? "ÜBERLADEN" : "SCHWER";
+                }
             }
 
             RenderNeedBar(_hungerValue, _hungerBarFill, _hungerPercent, _hungerLevel);
@@ -1079,13 +1501,19 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
+                bool showFirearmDetails = _combatState.ActiveSlot == ActiveWeaponSlot.Firearm && _combatState.HasFirearm;
+                string activeWeaponId = showFirearmDetails
+                    ? _combatState.ActiveFirearmWeaponId
+                    : (_combatState.HasMeleeWeapon ? _combatState.ActiveMeleeWeaponId : string.Empty);
+                ItemCategory activeWeaponCategory = showFirearmDetails ? ItemCategory.Firearm : ItemCategory.MeleeWeapon;
+                UpdateWeaponIcon(activeWeaponId, activeWeaponCategory);
+
                 if (_weaponNameValue != null)
                 {
                     _weaponNameValue.text = _combatState.GetActiveWeaponDisplayName();
                 }
 
                 WeaponStatsSnapshot activeWeaponStats = _combatState.GetWeaponStatsSnapshot(_combatState.ActiveSlot);
-                bool showFirearmDetails = _combatState.ActiveSlot == ActiveWeaponSlot.Firearm && _combatState.HasFirearm;
                 WeaponAttachmentFlags equippedMods = showFirearmDetails
                     ? _combatState.ActiveFirearmAttachments
                     : WeaponAttachmentFlags.None;
@@ -1131,7 +1559,7 @@ namespace ZSE.Game.Runtime
                         : "[1] Fäuste";
                     string gunState = _combatState.HasFirearm
                         ? $"[2] {WeaponUiFormatter.GetWeaponDisplayName(_combatState.ActiveFirearmWeaponId)}"
-                        : "[2] Keine Pistole";
+                        : "[2] Keine Schusswaffe";
                     _weaponSlotHint.text = $"{meleeState}  |  {gunState}";
                 }
             }
@@ -1143,9 +1571,121 @@ namespace ZSE.Game.Runtime
             ApplyHudScale();
         }
 
+        private void RenderStatusCluster()
+        {
+            if (_timeOfDayPill != null)
+            {
+                _timeOfDayPill.text = _isNightMode ? "NACHT" : "TAG";
+                _timeOfDayPill.RemoveFromClassList("status-tod-day");
+                _timeOfDayPill.RemoveFromClassList("status-tod-night");
+                _timeOfDayPill.AddToClassList(_isNightMode ? "status-tod-night" : "status-tod-day");
+            }
+
+            if (_flashlightDot != null)
+            {
+                if (_isFlashlightOn) _flashlightDot.AddToClassList("flashlight-dot-on");
+                else _flashlightDot.RemoveFromClassList("flashlight-dot-on");
+            }
+
+            if (_flashlightStatusValue != null)
+            {
+                _flashlightStatusValue.text = _isFlashlightOn ? "[F] EIN" : "[F] AUS";
+                if (_isFlashlightOn) _flashlightStatusValue.AddToClassList("flashlight-pill-text-on");
+                else _flashlightStatusValue.RemoveFromClassList("flashlight-pill-text-on");
+            }
+
+            int batPctInt = Mathf.RoundToInt(_flashlightBatteryPct);
+            if (_flashlightBatteryBarFill != null)
+            {
+                _flashlightBatteryBarFill.style.width = new Length(_flashlightBatteryPct, LengthUnit.Percent);
+                if (batPctInt <= 25) _flashlightBatteryBarFill.AddToClassList("battery-fill-low");
+                else _flashlightBatteryBarFill.RemoveFromClassList("battery-fill-low");
+            }
+
+            if (_flashlightBatteryValue != null && batPctInt != _lastRenderedBatteryPctInt)
+            {
+                _lastRenderedBatteryPctInt = batPctInt;
+                _flashlightBatteryValue.text = string.Format(CultureInfo.InvariantCulture, "{0}%", batPctInt);
+            }
+
+            int bandages = _bandageCount;
+            int medkits = _medkitCount;
+            if (!_hasExplicitQuickslotCounts)
+            {
+                ZseGameApp app = ZseGameApp.Instance;
+                HubRaidSession session = app != null ? app.Session : null;
+                if (session != null && session.Phase == GameLoopPhase.InRaid && session.CurrentRaid != null && session.Config != null)
+                {
+                    bandages = session.CurrentRaid.GetTotalCount(session.Config.BandageItemId);
+                    medkits = session.CurrentRaid.GetTotalCount(session.Config.MedkitItemId);
+                }
+            }
+
+            UpdateQuickslotChip(_quickslotBandageCard, _quickslotBandageCountLabel, bandages, ref _lastRenderedBandageCount, _bleedStacks > 0);
+            UpdateQuickslotChip(_quickslotMedkitCard, _quickslotMedkitCountLabel, medkits, ref _lastRenderedMedkitCount, false);
+            UpdateQuickslotChip(_quickslotAntidoteCard, _quickslotAntidoteCountLabel, _antidoteCount, ref _lastRenderedAntidoteCount, _isInfected);
+        }
+
+        private static void UpdateQuickslotChip(
+            VisualElement card,
+            Label countLabel,
+            int count,
+            ref int lastRenderedCount,
+            bool urgent)
+        {
+            if (countLabel != null && count != lastRenderedCount)
+            {
+                lastRenderedCount = count;
+                countLabel.text = count.ToString(CultureInfo.InvariantCulture);
+            }
+
+            if (card != null)
+            {
+                if (count <= 0) card.AddToClassList("quickslot-empty");
+                else card.RemoveFromClassList("quickslot-empty");
+
+                if (urgent) card.AddToClassList("quickslot-urgent");
+                else card.RemoveFromClassList("quickslot-urgent");
+            }
+        }
+
+        private void RenderControlsHelpVisibility()
+        {
+            SetVisible(_controlsHelpPanel, _controlsHelpVisible);
+            if (_controlsHelpChip != null)
+            {
+                if (_controlsHelpVisible) _controlsHelpChip.AddToClassList("help-toggle-chip-active");
+                else _controlsHelpChip.RemoveFromClassList("help-toggle-chip-active");
+            }
+        }
+
+        private void UpdateWeaponIcon(string weaponId, ItemCategory category)
+        {
+            if (_weaponIcon == null)
+            {
+                return;
+            }
+
+            if (string.Equals(_lastWeaponIconId, weaponId, StringComparison.Ordinal) && _lastWeaponIconCategory == category)
+            {
+                return;
+            }
+
+            _lastWeaponIconId = weaponId ?? string.Empty;
+            _lastWeaponIconCategory = category;
+            if (string.IsNullOrEmpty(_lastWeaponIconId))
+            {
+                _weaponIcon.style.backgroundImage = StyleKeyword.None;
+                return;
+            }
+
+            Texture2D tex = _iconLookup.Resolve(_lastWeaponIconId, category);
+            _weaponIcon.style.backgroundImage = tex != null ? new StyleBackground(tex) : StyleKeyword.None;
+        }
+
         /// <summary>
-        /// Issue #32: Drives the fullscreen Nano Banana low-HP blood splatter &amp; vein screen-edge vignette.
-        /// Keeps central sightline 100% unobstructed while making low HP (e.g. 10/100) unmistakably visceral.
+        /// Drives the fullscreen low-HP blood splatter &amp; vein screen-edge vignette.
+        /// Keeps central sightline unobstructed while making low HP unmistakably visceral.
         /// </summary>
         private void UpdateLowHpBloodOverlayVisual()
         {
@@ -1171,7 +1711,6 @@ namespace ZSE.Game.Runtime
             }
             else if (hpPct <= 0.50f)
             {
-                // Smooth steep ramp: 50% -> 0.16, 30% -> 0.50, 15% -> 0.78, 10% -> 0.88, 1% -> 0.96
                 float severity = Mathf.Clamp01((0.50f - hpPct) / 0.50f);
                 baseOpacity = Mathf.Lerp(0.16f, 0.96f, Mathf.Pow(severity, 0.82f));
             }
@@ -1409,7 +1948,6 @@ namespace ZSE.Game.Runtime
 
             SetVisible(_meleeRangeBadge, _showCrosshairSetting && !_crosshairSuppressed && _meleeTargetInRange && _adsCrosshairBlend01 < 0.25f);
 
-            // BUG-060: Hitmarker stays visible during ADS so aimed shots retain clear hit/kill feedback
             bool showHit = !_crosshairSuppressed && _hitmarkerRemainingSeconds > 0f;
             SetVisible(_hitmarkerRing, showHit);
             if (_hitmarkerRing != null)
@@ -1420,6 +1958,11 @@ namespace ZSE.Game.Runtime
                     _hitmarkerRing.AddToClassList("hitmarker-kill");
                 }
             }
+        }
+
+        private void HandleControlsHelpChipClicked()
+        {
+            ToggleControlsHelp();
         }
 
         private void HandleUseAntidoteClicked()
@@ -1472,32 +2015,12 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void HandleSpectatorShowSummaryClicked()
-        {
-            SpectatorShowSummaryRequested?.Invoke();
-        }
+        private void HandleSpectatorShowSummaryClicked() => SpectatorShowSummaryRequested?.Invoke();
+        private void HandleSpectatorClientLeaveClicked() => SpectatorLeaveRequested?.Invoke();
+        private void HandleSpectatorHostAbortClicked() => SpectatorHostEmergencyAbortRequested?.Invoke();
+        private void HandleSpectatorPrevClicked() => SpectatorCycleTargetRequested?.Invoke(-1);
+        private void HandleSpectatorNextClicked() => SpectatorCycleTargetRequested?.Invoke(1);
 
-        private void HandleSpectatorClientLeaveClicked()
-        {
-            SpectatorLeaveRequested?.Invoke();
-        }
-
-        private void HandleSpectatorHostAbortClicked()
-        {
-            SpectatorHostEmergencyAbortRequested?.Invoke();
-        }
-
-        private void HandleSpectatorPrevClicked()
-        {
-            SpectatorCycleTargetRequested?.Invoke(-1);
-        }
-
-        private void HandleSpectatorNextClicked()
-        {
-            SpectatorCycleTargetRequested?.Invoke(1);
-        }
-
-        /// <summary>Issue #39: Shows "index / count" and the prev/next buttons whenever more than one teammate is observable.</summary>
         public void SetSpectatorTargetCycleInfo(int observedIndex1Based, int observableCount)
         {
             int count = Math.Max(0, observableCount);
@@ -1512,10 +2035,6 @@ namespace ZSE.Game.Runtime
             RequestRender();
         }
 
-        /// <summary>
-        /// Issue #39: True when an Input-System screen position (origin bottom-left) is over the visible spectator card
-        /// or any HUD button. Global spectator clicks are ignored there so a button click is never handled twice.
-        /// </summary>
         public bool IsScreenPointOverInteractiveSpectatorUi(Vector2 screenPosition)
         {
             if (Root == null || Root.panel == null || !_isSpectating || !IsSpectatorCardVisible || !IsHudVisible)

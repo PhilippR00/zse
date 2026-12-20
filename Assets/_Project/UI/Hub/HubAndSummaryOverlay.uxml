@@ -4,9 +4,10 @@
 
         <!-- RAID SUMMARY SCREEN (post-extraction / post-death debrief only; Hub lives in Hub_Bunker.unity) -->
         <ui:VisualElement name="summary-screen" class="modal-backdrop hidden">
-            <ui:VisualElement name="summary-card" class="modal-card summary-card">
+            <ui:VisualElement name="summary-card" class="modal-card summary-card summary-extracted">
                 <ui:VisualElement class="modal-header">
                     <ui:VisualElement class="header-title-group">
+                        <ui:Label name="summary-context-label" text="" class="metric-label hidden" />
                         <ui:Label name="summary-outcome-title" text="EXTRAHIERT" class="modal-title outcome-extracted" />
                         <ui:Label name="summary-outcome-subtitle" text="Einsatz erfolgreich abgeschlossen" class="modal-subtitle" />
                     </ui:VisualElement>
@@ -19,11 +20,15 @@
                 <ui:VisualElement class="summary-metrics">
                     <ui:VisualElement class="metric-box">
                         <ui:Label text="RAID-DAUER" class="metric-label" />
-                        <ui:Label name="summary-duration-value" text="0.0s" class="metric-value" />
+                        <ui:Label name="summary-duration-value" text="00:00" class="metric-value" />
                     </ui:VisualElement>
                     <ui:VisualElement class="metric-box">
                         <ui:Label text="ELIMINIERUNGEN" class="metric-label" />
                         <ui:Label name="summary-kills-value" text="0" class="metric-value" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="metric-box">
+                        <ui:Label text="GESICH. WERT" class="metric-label" />
+                        <ui:Label name="summary-loot-value" text="0 CR" class="metric-value" />
                     </ui:VisualElement>
                     <ui:VisualElement class="metric-box">
                         <ui:Label text="GESAMT-XP" class="metric-label" />
@@ -37,16 +42,22 @@
 
                 <ui:VisualElement class="hub-columns">
                     <ui:VisualElement class="sub-panel">
-                        <ui:Label text="GESICHERT / IM STASH" class="section-title" />
-                        <ui:VisualElement name="summary-retained-list" class="item-list" />
-                        <ui:Label text="SECURE CONTAINER" class="section-title section-title-spacer" />
-                        <ui:VisualElement name="summary-secure-list" class="item-list" />
+                        <ui:ScrollView class="summary-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
+                            <ui:Label text="GESICHERT / IM STASH" class="section-title" />
+                            <ui:VisualElement name="summary-retained-list" class="item-list" />
+                            <ui:Label text="SECURE CONTAINER" class="section-title section-title-spacer" />
+                            <ui:VisualElement name="summary-secure-list" class="item-list" />
+                        </ui:ScrollView>
                     </ui:VisualElement>
                     <ui:VisualElement class="sub-panel sub-panel-last">
-                        <ui:Label text="VERLORENE AUSRÜSTUNG &amp; LOOT" class="section-title title-danger" />
-                        <ui:VisualElement name="summary-lost-list" class="item-list" />
+                        <ui:ScrollView class="summary-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
+                            <ui:Label text="VERLORENE AUSRÜSTUNG &amp; LOOT" class="section-title title-danger" />
+                            <ui:VisualElement name="summary-lost-list" class="item-list" />
+                        </ui:ScrollView>
                     </ui:VisualElement>
                 </ui:VisualElement>
+
+                <ui:Label name="summary-crew-upkeep-label" text="" class="footer-hint hidden" />
 
                 <ui:VisualElement class="modal-footer">
                     <ui:Label name="summary-footer-hint" text="Stash &amp; Profil aktualisiert" class="footer-hint" />

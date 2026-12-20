@@ -196,7 +196,12 @@ namespace ZSE.Game.Runtime
         private static void ApplyTextureWithFallback(VisualElement target, Label fallbackLabel, Texture2D texture)
         {
             ApplyTexture(target, texture);
-            SetVisible(fallbackLabel, texture == null);
+            bool hasTexture = texture != null;
+            SetVisible(fallbackLabel, !hasTexture);
+            if (fallbackLabel != null)
+            {
+                fallbackLabel.EnableInClassList("trader-portrait-fallback-hidden", hasTexture);
+            }
         }
 
         private static void UpdateLevelBars(VisualElement barsContainer, int activeLevels, string activeClass)

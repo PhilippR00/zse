@@ -9,8 +9,8 @@ namespace ZSE.Game.Runtime
 {
     /// <summary>
     /// UI Toolkit presentation controller for the Tarkov-inspired In-Raid 2D Tetris Inventory Overlay ([Tab] / [I]).
-    /// Thin presentation layer: reads Core.Simulation grids & survival state, emits clean user intents.
-    /// Zero static mutable state (Unity 6.7 LTS UAL0010/UAL0013 compliant).
+    /// Thin presentation layer: reads Core.Simulation grids &amp; survival state, emits clean user intents.
+    /// Zero static mutable or static readonly reference fields (Unity 6.7 LTS UAL0010/UAL0013 compliant).
     /// </summary>
     [RequireComponent(typeof(PanelRenderer))]
     public sealed class RaidInventoryOverlayController : MonoBehaviour
@@ -59,7 +59,12 @@ namespace ZSE.Game.Runtime
         private VisualElement _equipFirearmSlot;
         private VisualElement _equipFirearmIcon;
         private Label _equipFirearmName;
+        private Label _equipFirearmMag;
         private Label _equipFirearmMeta;
+        private Label _equipModSd;
+        private Label _equipModOpt;
+        private Label _equipModMag;
+        private Label _equipModLgt;
 
         private VisualElement _dragGhost;
         private VisualElement _dragGhostIcon;
@@ -68,8 +73,12 @@ namespace ZSE.Game.Runtime
         private Label _dragGhostRot;
 
         private Label _statHp;
+        private VisualElement _barHpFill;
+        private VisualElement _barHpCapLock;
         private Label _statHunger;
+        private VisualElement _barHungerFill;
         private Label _statThirst;
+        private VisualElement _barThirstFill;
         private Label _statBleed;
         private Label _statInfection;
         private Label _statEncumbrance;
@@ -104,7 +113,6 @@ namespace ZSE.Game.Runtime
         private int _builtSecW;
         private int _builtSecH;
 
-        // BUG-044: Tarkov-style Drag & Drop state (zero static mutable fields)
         private enum DragTargetKind
         {
             None = 0,
@@ -156,6 +164,7 @@ namespace ZSE.Game.Runtime
         private void Awake()
         {
             _panelRenderer = GetComponent<PanelRenderer>();
+            if (_panelRenderer != null) _panelRenderer.sortingOrder = 40;
         }
 
         private void OnEnable()
@@ -163,6 +172,7 @@ namespace ZSE.Game.Runtime
             if (_panelRenderer == null)
             {
                 _panelRenderer = GetComponent<PanelRenderer>();
+            if (_panelRenderer != null) _panelRenderer.sortingOrder = 40;
             }
 
             if (_panelRenderer != null)
@@ -241,7 +251,6 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            // BUG-044: Pressing [R] during an active drag rotates the Drag Ghost & target-cell preview LIVE!
             if (_dragActive)
             {
                 ToggleLiveDragRotation();
@@ -270,10 +279,6 @@ namespace ZSE.Game.Runtime
             Render();
         }
 
-        /// <summary>
-        /// Lightweight per-frame vitals refresh while the inventory overlay is open:
-        /// updates header weight/use progress and survival labels WITHOUT rebuilding item DOM buttons.
-        /// </summary>
         public void RefreshLiveVitals(
             HubRaidSession session,
             PlayerCombatState combat,
@@ -291,6 +296,7 @@ namespace ZSE.Game.Runtime
 
             ActiveRaidLoadout raid = _session != null ? _session.CurrentRaid : null;
             ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            RenderEquipmentSlots(raid, cfg);
             RenderHeaderWeightAndUse(raid, cfg);
             RenderSurvivalStats();
         }
@@ -336,7 +342,12 @@ namespace ZSE.Game.Runtime
             _equipFirearmSlot = Root.Q("inv-equip-slot-firearm");
             _equipFirearmIcon = Root.Q("inv-equip-firearm-icon");
             _equipFirearmName = Root.Q<Label>("inv-equip-firearm-name");
+            _equipFirearmMag = Root.Q<Label>("inv-equip-firearm-mag");
             _equipFirearmMeta = Root.Q<Label>("inv-equip-firearm-meta");
+            _equipModSd = Root.Q<Label>("inv-equip-mod-sd");
+            _equipModOpt = Root.Q<Label>("inv-equip-mod-opt");
+            _equipModMag = Root.Q<Label>("inv-equip-mod-mag");
+            _equipModLgt = Root.Q<Label>("inv-equip-mod-lgt");
 
             _dragGhost = Root.Q("inv-drag-ghost");
             _dragGhostIcon = Root.Q("inv-drag-ghost-icon");
@@ -345,8 +356,12 @@ namespace ZSE.Game.Runtime
             _dragGhostRot = Root.Q<Label>("inv-drag-ghost-rot");
 
             _statHp = Root.Q<Label>("inv-stat-hp");
+            _barHpFill = Root.Q("inv-bar-hp-fill");
+            _barHpCapLock = Root.Q("inv-bar-hp-cap-lock");
             _statHunger = Root.Q<Label>("inv-stat-hunger");
+            _barHungerFill = Root.Q("inv-bar-hunger-fill");
             _statThirst = Root.Q<Label>("inv-stat-thirst");
+            _barThirstFill = Root.Q("inv-bar-thirst-fill");
             _statBleed = Root.Q<Label>("inv-stat-bleed");
             _statInfection = Root.Q<Label>("inv-stat-infection");
             _statEncumbrance = Root.Q<Label>("inv-stat-encumbrance");
@@ -552,9 +567,11 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            bool hasGun = raid != null && raid.HasFirearm;
+            WeaponAttachmentFlags mods = hasGun ? raid.FirearmAttachments : WeaponAttachmentFlags.None;
+
             if (_equipFirearmName != null)
             {
-                bool hasGun = raid != null && raid.HasFirearm;
                 string gunId = hasGun ? raid.FirearmWeaponId : string.Empty;
                 _equipFirearmName.text = hasGun ? cfg.GetDisplayName(gunId) : "Keine Schusswaffe";
                 if (_equipFirearmIcon != null)
@@ -562,32 +579,44 @@ namespace ZSE.Game.Runtime
                     Texture2D tex = hasGun ? ResolveIcon(gunId, ItemCategory.Firearm) : null;
                     _equipFirearmIcon.style.backgroundImage = tex != null ? new StyleBackground(tex) : StyleKeyword.None;
                 }
-                if (_equipFirearmMeta != null)
+            }
+
+            SetVisible(_equipModSd, (mods & WeaponAttachmentFlags.Suppressor) != 0);
+            SetVisible(_equipModOpt, (mods & WeaponAttachmentFlags.Optic) != 0);
+            SetVisible(_equipModMag, (mods & WeaponAttachmentFlags.ExtendedMagazine) != 0);
+            SetVisible(_equipModLgt, (mods & WeaponAttachmentFlags.TacticalLight) != 0);
+
+            if (_equipFirearmMag != null)
+            {
+                if (!hasGun)
                 {
-                    if (!hasGun)
-                    {
-                        _equipFirearmMeta.text = "LEER";
-                    }
-                    else
-                    {
-                        string cal = WeaponUiFormatter.GetCaliberLabel(raid.AmmoItemId);
-                        int modCount = CountAttachmentFlags(raid.FirearmAttachments);
-                        _equipFirearmMeta.text = modCount > 0
-                            ? string.Format(CultureInfo.InvariantCulture, "{0} · {1} Mods", cal, modCount)
-                            : cal;
-                    }
+                    _equipFirearmMag.text = "—";
+                }
+                else if (_combat != null && _combat.HasFirearm)
+                {
+                    _equipFirearmMag.text = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0} / {1}",
+                        _combat.AmmoInMagazine,
+                        _combat.ActiveFirearmMagazineCapacity);
+                }
+                else
+                {
+                    _equipFirearmMag.text = "— / —";
                 }
             }
-        }
 
-        private static int CountAttachmentFlags(WeaponAttachmentFlags flags)
-        {
-            int count = 0;
-            if ((flags & WeaponAttachmentFlags.Suppressor) != 0) count++;
-            if ((flags & WeaponAttachmentFlags.Optic) != 0) count++;
-            if ((flags & WeaponAttachmentFlags.ExtendedMagazine) != 0) count++;
-            if ((flags & WeaponAttachmentFlags.TacticalLight) != 0) count++;
-            return count;
+            if (_equipFirearmMeta != null)
+            {
+                if (!hasGun)
+                {
+                    _equipFirearmMeta.text = "LEER";
+                }
+                else
+                {
+                    _equipFirearmMeta.text = WeaponUiFormatter.GetCaliberLabel(raid.AmmoItemId);
+                }
+            }
         }
 
         private void EnsureGridCellsBuilt(InventoryGrid grid, bool isSecure)
@@ -681,7 +710,6 @@ namespace ZSE.Game.Runtime
                         return;
                     }
 
-                    // If clicking a DIFFERENT stack of the same item while another is selected -> merge/move!
                     if (!string.IsNullOrEmpty(_selectedInstanceId) &&
                         !(string.Equals(_selectedInstanceId, capturedId, StringComparison.Ordinal) && _selectedInSecure == capturedSec))
                     {
@@ -698,7 +726,6 @@ namespace ZSE.Game.Runtime
                     SelectItem(capturedId, capturedSec);
                 });
 
-                // BUG-044: Register TrickleDown PointerDown so Button's Clickable doesn't swallow drag initiation!
                 tile.RegisterCallback<PointerDownEvent>(evt =>
                 {
                     if (evt.button != 0)
@@ -726,7 +753,12 @@ namespace ZSE.Game.Runtime
 
                 tile.name = prefix + p.InstanceId;
                 tile.AddToClassList("inv-item-tile");
-                tile.AddToClassList(GetTileCategoryClass(cat));
+                string catClass = GetTileCategoryClass(cat);
+                if (!string.IsNullOrEmpty(catClass))
+                {
+                    tile.AddToClassList(catClass);
+                }
+
                 if (isSelected)
                 {
                     tile.AddToClassList("inv-item-tile-selected");
@@ -746,12 +778,52 @@ namespace ZSE.Game.Runtime
                     iconEl.style.backgroundImage = new StyleBackground(iconTex);
                 }
 
-                var shortName = new Label(GetShortItemName(hasDef ? def.DisplayName : p.ItemId, p.Width));
+                var shortName = new Label(GetCompactTileLabel(p.ItemId, hasDef ? def.DisplayName : p.ItemId, p.Width, p.Height));
                 shortName.AddToClassList("inv-tile-name");
                 shortName.pickingMode = PickingMode.Ignore;
 
                 tile.Add(iconEl);
                 tile.Add(shortName);
+
+                string hotkeyBadge = GetTileHotkeyBadge(p.ItemId);
+                if (!string.IsNullOrEmpty(hotkeyBadge) && p.IsRotated)
+                {
+                    var cornerBl = new VisualElement();
+                    cornerBl.AddToClassList("inv-tile-corners-bl");
+                    cornerBl.pickingMode = PickingMode.Ignore;
+
+                    var hk = new Label(hotkeyBadge);
+                    hk.AddToClassList("inv-tile-hotkey");
+                    hk.pickingMode = PickingMode.Ignore;
+
+                    var rot = new Label("R");
+                    rot.AddToClassList("inv-tile-rot");
+                    rot.pickingMode = PickingMode.Ignore;
+
+                    cornerBl.Add(hk);
+                    cornerBl.Add(rot);
+                    tile.Add(cornerBl);
+                }
+                else if (!string.IsNullOrEmpty(hotkeyBadge))
+                {
+                    var cornerBl = new VisualElement();
+                    cornerBl.AddToClassList("inv-tile-corners-bl");
+                    cornerBl.pickingMode = PickingMode.Ignore;
+
+                    var hk = new Label(hotkeyBadge);
+                    hk.AddToClassList("inv-tile-hotkey");
+                    hk.pickingMode = PickingMode.Ignore;
+                    cornerBl.Add(hk);
+                    tile.Add(cornerBl);
+                }
+                else if (p.IsRotated)
+                {
+                    var rot = new Label("R");
+                    rot.AddToClassList("inv-tile-rot");
+                    rot.AddToClassList("inv-tile-rot-abs");
+                    rot.pickingMode = PickingMode.Ignore;
+                    tile.Add(rot);
+                }
 
                 if (p.Quantity > 1)
                 {
@@ -759,14 +831,6 @@ namespace ZSE.Game.Runtime
                     qty.AddToClassList("inv-tile-qty");
                     qty.pickingMode = PickingMode.Ignore;
                     tile.Add(qty);
-                }
-
-                if (p.IsRotated)
-                {
-                    var rot = new Label("R");
-                    rot.AddToClassList("inv-tile-rot");
-                    rot.pickingMode = PickingMode.Ignore;
-                    tile.Add(rot);
                 }
 
                 itemsLayer.Add(tile);
@@ -814,38 +878,60 @@ namespace ZSE.Game.Runtime
 
         private void RenderSurvivalStats()
         {
+            int hp = _combat != null ? _combat.CurrentHp : 100;
+            int effMax = _combat != null ? _combat.EffectiveMaxHp : 100;
+            int baseMax = _combat != null ? _combat.MaxHp : 100;
+            int capLoss = Math.Max(0, baseMax - effMax);
+
             if (_statHp != null)
             {
-                int hp = _combat != null ? _combat.CurrentHp : 100;
-                int effMax = _combat != null ? _combat.EffectiveMaxHp : 100;
-                int baseMax = _combat != null ? _combat.MaxHp : 100;
-                int capLoss = baseMax - effMax;
                 _statHp.text = capLoss > 0
                     ? string.Format(CultureInfo.InvariantCulture, "{0} / {1} (-{2} Deckel)", hp, effMax, capLoss)
                     : string.Format(CultureInfo.InvariantCulture, "{0} / {1}", hp, effMax);
                 ApplySeverityClass(_statHp, capLoss >= 25 || hp <= 35 ? 2 : (capLoss > 0 ? 1 : 0));
             }
 
-            if (_statHunger != null)
+            if (_barHpFill != null)
             {
-                float hunger = _survival != null ? _survival.HungerPercent : 100f;
-                int sev = _survival != null ? (int)_survival.HungerLevel : 0;
-                _statHunger.text = string.Format(CultureInfo.InvariantCulture, "{0:0}%", hunger);
-                ApplySeverityClass(_statHunger, sev);
+                float hpPct = baseMax > 0 ? Mathf.Clamp01((float)hp / baseMax) : 0f;
+                _barHpFill.style.width = new Length(hpPct * 100f, LengthUnit.Percent);
+                if (hpPct <= 0.35f) _barHpFill.AddToClassList("inv-bar-hp-low");
+                else _barHpFill.RemoveFromClassList("inv-bar-hp-low");
             }
 
+            if (_barHpCapLock != null)
+            {
+                float lockPct = baseMax > 0 ? Mathf.Clamp01((float)capLoss / baseMax) : 0f;
+                bool showLock = lockPct > 0.005f;
+                SetVisible(_barHpCapLock, showLock);
+                if (showLock)
+                {
+                    _barHpCapLock.style.width = new Length(lockPct * 100f, LengthUnit.Percent);
+                }
+            }
+
+            float hunger = _survival != null ? _survival.HungerPercent : 100f;
+            int hungerSev = _survival != null ? (int)_survival.HungerLevel : 0;
+            if (_statHunger != null)
+            {
+                _statHunger.text = string.Format(CultureInfo.InvariantCulture, "{0:0}%", hunger);
+                ApplySeverityClass(_statHunger, hungerSev);
+            }
+            UpdateMiniBar(_barHungerFill, hunger, hungerSev);
+
+            float thirst = _survival != null ? _survival.ThirstPercent : 100f;
+            int thirstSev = _survival != null ? (int)_survival.ThirstLevel : 0;
             if (_statThirst != null)
             {
-                float thirst = _survival != null ? _survival.ThirstPercent : 100f;
-                int sev = _survival != null ? (int)_survival.ThirstLevel : 0;
                 _statThirst.text = string.Format(CultureInfo.InvariantCulture, "{0:0}%", thirst);
-                ApplySeverityClass(_statThirst, sev);
+                ApplySeverityClass(_statThirst, thirstSev);
             }
+            UpdateMiniBar(_barThirstFill, thirst, thirstSev);
 
             if (_statBleed != null)
             {
                 int stacks = _survival != null ? _survival.BleedStacks : 0;
-                _statBleed.text = stacks >= 2 ? "SCHWERE BLUTUNG" : (stacks == 1 ? "AKTIV (VERBAND!)" : "KEINE");
+                _statBleed.text = stacks >= 2 ? "SCHWERE BLUTUNG" : (stacks == 1 ? "AKTIV ([B] VERBAND)" : "KEINE");
                 ApplySeverityClass(_statBleed, stacks > 0 ? 2 : 0);
             }
 
@@ -868,17 +954,53 @@ namespace ZSE.Game.Runtime
 
             if (_statEncumbrance != null)
             {
+                EncumbranceLevel level = _survival != null ? _survival.WeightLevel : EncumbranceLevel.Light;
                 float sprintMul = _survival != null ? _survival.CurrentSprintStaminaMultiplier : 1.0f;
-                float speedPct = (_survival != null ? _survival.CurrentMoveSpeedMultiplier : 1.0f) * 100f;
-                _statEncumbrance.text = string.Format(CultureInfo.InvariantCulture, "Sprint ×{0:0.00} · Tempo {1:0}%", sprintMul, speedPct);
-                ApplySeverityClass(_statEncumbrance, _survival != null ? (int)_survival.WeightLevel : 0);
+                int extraStamPct = Mathf.Max(0, Mathf.RoundToInt((sprintMul - 1.0f) * 100f));
+
+                string labelText;
+                if (level == EncumbranceLevel.Overweight)
+                {
+                    labelText = extraStamPct > 0
+                        ? string.Format(CultureInfo.InvariantCulture, "Überladen · +{0} % Ausdauer", extraStamPct)
+                        : "Überladen · Stark gebremst";
+                }
+                else if (level == EncumbranceLevel.Heavy)
+                {
+                    labelText = extraStamPct > 0
+                        ? string.Format(CultureInfo.InvariantCulture, "Schwer · +{0} % Ausdauerverbrauch", extraStamPct)
+                        : "Schwer · Gedrosseltes Tempo";
+                }
+                else
+                {
+                    labelText = extraStamPct > 0
+                        ? string.Format(CultureInfo.InvariantCulture, "Normal · +{0} % Ausdauer", extraStamPct)
+                        : "Normal · Volles Tempo";
+                }
+
+                _statEncumbrance.text = labelText;
+                ApplySeverityClass(_statEncumbrance, (int)level);
             }
+        }
+
+        private static void UpdateMiniBar(VisualElement fill, float percent, int severity)
+        {
+            if (fill == null)
+            {
+                return;
+            }
+
+            fill.style.width = new Length(Mathf.Clamp(percent, 0f, 100f), LengthUnit.Percent);
+            fill.RemoveFromClassList("inv-bar-warn");
+            fill.RemoveFromClassList("inv-bar-crit");
+            if (severity >= 2) fill.AddToClassList("inv-bar-crit");
+            else if (severity == 1) fill.AddToClassList("inv-bar-warn");
         }
 
         private void RenderInspector(ItemsAndLoadoutsConfig cfg)
         {
             GridItemPlacement sel = GetSelectedPlacement();
-            bool hasSelection = sel != null && cfg.TryGetItem(sel.ItemId, out ItemDefinition def);
+            bool hasSelection = sel != null && cfg.TryGetItem(sel.ItemId, out _);
 
             if (!hasSelection)
             {
@@ -976,10 +1098,7 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            if (_btnRotate != null)
-            {
-                _btnRotate.SetEnabled(true);
-            }
+            if (_btnRotate != null) _btnRotate.SetEnabled(true);
 
             if (_btnTransfer != null)
             {
@@ -1008,10 +1127,7 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            if (_btnDrop != null)
-            {
-                _btnDrop.SetEnabled(true);
-            }
+            if (_btnDrop != null) _btnDrop.SetEnabled(true);
         }
 
         private void RenderFeedback()
@@ -1186,7 +1302,6 @@ namespace ZSE.Game.Runtime
                 _backdrop.CapturePointer(pointerId);
             }
 
-            // Select the dragged item in Inspector immediately without destroying tiles mid-drag
             _selectedInstanceId = _dragInstanceId;
             _selectedInSecure = _dragSourceInSecure;
             ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
@@ -1209,7 +1324,7 @@ namespace ZSE.Game.Runtime
 
                 if (_dragGhostName != null)
                 {
-                    _dragGhostName.text = GetShortItemName(hasDef ? def.DisplayName : _dragItemId, CurrentDragWidth);
+                    _dragGhostName.text = GetCompactTileLabel(_dragItemId, hasDef ? def.DisplayName : _dragItemId, CurrentDragWidth, CurrentDragHeight);
                 }
 
                 if (_dragGhostQty != null)
@@ -1242,7 +1357,7 @@ namespace ZSE.Game.Runtime
             if (_dragGhostName != null)
             {
                 ItemsAndLoadoutsConfig cfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
-                _dragGhostName.text = GetShortItemName(cfg.GetDisplayName(_dragItemId), w);
+                _dragGhostName.text = GetCompactTileLabel(_dragItemId, cfg.GetDisplayName(_dragItemId), w, h);
             }
         }
 
@@ -1283,7 +1398,6 @@ namespace ZSE.Game.Runtime
 
             cfg.TryGetItem(_dragItemId, out ItemDefinition draggedDef);
 
-            // 1. Check Equipment Slot drop targets first (BUG-045)
             if (_equipMeleeSlot != null && _equipMeleeSlot.worldBound.Contains(panelPos))
             {
                 _dragHoverTarget = DragTargetKind.EquipMeleeSlot;
@@ -1298,7 +1412,6 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            // 2. Check Backpack Grid & Secure Grid (BUG-044)
             if (_backpackGridFrame != null && _backpackGridFrame.worldBound.Contains(panelPos))
             {
                 EvaluateGridDropTarget(raid, cfg, draggedDef, isTargetSecure: false, _backpackGridFrame.worldBound, panelPos);
@@ -1331,7 +1444,6 @@ namespace ZSE.Game.Runtime
 
             bool sameGrid = isTargetSecure == _dragSourceInSecure;
 
-            // Check stack merge on hovered cell first
             GridItemPlacement occupant = targetGrid.GetItemAtCell(hoverX, hoverY);
             if (occupant != null &&
                 !(sameGrid && string.Equals(occupant.InstanceId, _dragInstanceId, StringComparison.Ordinal)) &&
@@ -1523,6 +1635,20 @@ namespace ZSE.Game.Runtime
                 ItemCategory.Antidote => "inv-tile-cat-antidote",
                 ItemCategory.Consumable => "inv-tile-cat-consumable",
                 ItemCategory.Ammo => "inv-tile-cat-ammo",
+                ItemCategory.MeleeWeapon => "inv-tile-cat-weapon",
+                ItemCategory.Firearm => "inv-tile-cat-weapon",
+                ItemCategory.WeaponAttachment => "inv-tile-cat-mod",
+                _ => string.Empty
+            };
+        }
+
+        private static string GetTileHotkeyBadge(string itemId)
+        {
+            return itemId switch
+            {
+                "med_bandage" => "[B]",
+                "loot_med_kit" => "[V]",
+                "med_antidote" => "[H]",
                 _ => string.Empty
             };
         }
@@ -1542,11 +1668,55 @@ namespace ZSE.Game.Runtime
             };
         }
 
-        private static string GetShortItemName(string displayName, int tileWidthCells)
+        public static string GetCompactTileLabel(string itemId, string displayName, int tileWidthCells, int tileHeightCells = 1)
         {
-            if (string.IsNullOrWhiteSpace(displayName)) return "?";
-            int maxChars = tileWidthCells >= 2 ? 14 : 7;
-            if (displayName.Length <= maxChars) return displayName;
+            bool wide = tileWidthCells >= 2;
+            bool extraWide = tileWidthCells >= 3;
+
+            switch (itemId)
+            {
+                case "melee_crowbar": return wide ? "Brechstange" : "Stange";
+                case "melee_combat_knife": return "Messer";
+                case "melee_fire_axe": return extraWide ? "Feueraxt" : "Axt";
+                case "gun_pistol_9mm": return wide ? "9mm Pistole" : "Pistole";
+                case "gun_smg_9mm": return wide ? "9mm MP" : "MP";
+                case "gun_shotgun_12g": return extraWide ? "12G Flinte" : (wide ? "12G Pump" : "12G");
+                case "gun_carbine_556": return extraWide ? "5.56 Kar." : "5.56";
+                case "ammo_9mm": return "9mm";
+                case "ammo_12g": return "12G";
+                case "ammo_556": return "5.56";
+                case "mod_suppressor": return "SD";
+                case "mod_red_dot": return "Optik";
+                case "mod_extended_mag": return "Mag+";
+                case "mod_tactical_light": return "Licht";
+                case "med_antidote": return "Antidot";
+                case "med_bandage": return "Verband";
+                case "loot_med_kit": return wide ? "Medkit" : "Med";
+                case "loot_electronics": return wide ? "Elektronik" : "Elektr.";
+                case "loot_canned_food": return "Konserve";
+                case "loot_water_bottle": return wide ? "Wasserfl." : "Wasser";
+                case "loot_scrap_metal": return "Schrott";
+                case "loot_med_supplies": return "Chem.";
+                case "loot_vehicle_parts": return wide ? "KFZ-Teile" : "KFZ";
+            }
+
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                return "?";
+            }
+
+            int maxChars = extraWide ? 14 : (wide ? 11 : 8);
+            if (displayName.Length <= maxChars)
+            {
+                return displayName;
+            }
+
+            int cut = displayName.LastIndexOf(' ', maxChars);
+            if (cut >= 3)
+            {
+                return displayName.Substring(0, cut);
+            }
+
             return displayName.Substring(0, maxChars - 1) + "…";
         }
 

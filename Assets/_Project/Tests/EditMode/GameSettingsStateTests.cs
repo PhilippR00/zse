@@ -38,6 +38,8 @@ namespace ZSE.Tests.EditMode
             Assert.That(def.Gameplay, Is.Not.Null);
             Assert.That(def.Gameplay.ShowFpsCounter, Is.False);
             Assert.That(def.Gameplay.ShowCrosshair, Is.True);
+            Assert.That(def.Gameplay.ShowControlsHint, Is.False);
+            Assert.That(def.Gameplay.ShowCompassStrip, Is.True);
             Assert.That(def.Gameplay.CameraBobIntensity, Is.EqualTo(1.0f).Within(0.001f));
             Assert.That(def.Gameplay.HudScale, Is.EqualTo(1.0f).Within(0.001f));
             Assert.That(def.UseNativeResolutionInFullscreen, Is.True);
@@ -339,6 +341,8 @@ namespace ZSE.Tests.EditMode
                 {
                     ShowFpsCounter = true,
                     ShowCrosshair = false,
+                    ShowControlsHint = true,
+                    ShowCompassStrip = false,
                     CameraBobIntensity = 0.35f,
                     HudScale = GameplaySettingsState.HudScaleLarge
                 }
@@ -368,6 +372,8 @@ namespace ZSE.Tests.EditMode
             Assert.That(restored.Controls.AdsMode, Is.EqualTo(InputHoldToggleMode.Toggle));
             Assert.That(restored.Gameplay.ShowFpsCounter, Is.True);
             Assert.That(restored.Gameplay.ShowCrosshair, Is.False);
+            Assert.That(restored.Gameplay.ShowControlsHint, Is.True);
+            Assert.That(restored.Gameplay.ShowCompassStrip, Is.False);
             Assert.That(restored.Gameplay.CameraBobIntensity, Is.EqualTo(0.35f).Within(0.005f));
             Assert.That(restored.Gameplay.HudScale, Is.EqualTo(GameplaySettingsState.HudScaleLarge).Within(0.001f));
         }
@@ -423,6 +429,52 @@ namespace ZSE.Tests.EditMode
             Assert.That(ControlsSettingsState.TryParseAdsSensitivity("3.0", out float vMax), Is.True);
             Assert.That(vMax, Is.EqualTo(ControlsSettingsState.MaxAdsSensitivityMultiplier).Within(0.001f));
             Assert.That(ControlsSettingsState.FormatAdsSensitivity(0.75f), Is.EqualTo("0.75"));
+        }
+
+        [Test]
+        public void GameplaySettingsState_ControlsHintAndCompassStrip_CloneEqualsAndLegacyJsonDefaults()
+        {
+            var custom = GameplaySettingsState.CreateDefault();
+            Assert.That(custom.ShowControlsHint, Is.False);
+            Assert.That(custom.ShowCompassStrip, Is.True);
+
+            custom.ShowControlsHint = true;
+            custom.ShowCompassStrip = false;
+
+            GameplaySettingsState cloned = custom.Clone();
+            Assert.That(cloned.ShowControlsHint, Is.True);
+            Assert.That(cloned.ShowCompassStrip, Is.False);
+            Assert.That(custom.SettingsEqual(cloned), Is.True);
+
+            cloned.ShowControlsHint = false;
+            Assert.That(custom.SettingsEqual(cloned), Is.False);
+            cloned.ShowControlsHint = true;
+            cloned.ShowCompassStrip = true;
+            Assert.That(custom.SettingsEqual(cloned), Is.False);
+
+            const string legacyGameplayJson =
+                "{\"schemaVersion\":2,\"displayMode\":\"Fullscreen\",\"windowWidth\":1280,\"windowHeight\":720," +
+                "\"gameplay\":{\"showFpsCounter\":true,\"showCrosshair\":false,\"cameraBobIntensity\":0.5,\"hudScale\":1.15}}";
+            bool ok = GameSettingsSerializer.TryDeserialize(legacyGameplayJson, out GameSettingsState restored, out string error);
+
+            Assert.That(ok, Is.True, error);
+            Assert.That(restored.Gameplay.ShowFpsCounter, Is.True);
+            Assert.That(restored.Gameplay.ShowCrosshair, Is.False);
+            Assert.That(restored.Gameplay.ShowControlsHint, Is.False);
+            Assert.That(restored.Gameplay.ShowCompassStrip, Is.True);
+            Assert.That(restored.Gameplay.CameraBobIntensity, Is.EqualTo(0.5f).Within(0.005f));
+            Assert.That(restored.Gameplay.HudScale, Is.EqualTo(GameplaySettingsState.HudScaleLarge).Within(0.001f));
+
+            string serialized = GameSettingsSerializer.Serialize(restored);
+            Assert.That(serialized, Does.Contain("\"showControlsHint\": false"));
+            Assert.That(serialized, Does.Contain("\"showCompassStrip\": true"));
+
+            // Also verify top-level legacy settings JSON with no "gameplay" object at all.
+            const string noGameplayJson = "{\"schemaVersion\":1,\"displayMode\":\"Windowed\",\"windowWidth\":1280,\"windowHeight\":720}";
+            bool okLegacy = GameSettingsSerializer.TryDeserialize(noGameplayJson, out GameSettingsState legacyState, out string legacyError);
+            Assert.That(okLegacy, Is.True, legacyError);
+            Assert.That(legacyState.Gameplay.ShowControlsHint, Is.False);
+            Assert.That(legacyState.Gameplay.ShowCompassStrip, Is.True);
         }
     }
 }
