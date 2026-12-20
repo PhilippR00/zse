@@ -176,8 +176,6 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
     border-left-color: var(--opt-hairline);
     border-radius: 2px;
     flex-shrink: 0;
-    transition-property: background-color, border-bottom-color, color;
-    transition-duration: 120ms;
 }
 
 .options-cat-btn-last {
@@ -328,37 +326,81 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
     color: var(--opt-text-primary);
 }
 
-/* Toggle Switch */
+/* Toggle Switch (Tactical Pill Checkbox — explicit label/text colors & hidden empty BaseField label) */
 .options-toggle {
-    min-width: 84px;
+    min-width: 96px;
+    height: 34px;
     margin: 0;
+    padding: 0 12px;
     flex-shrink: 0;
-    color: var(--opt-text-primary);
-    font-size: 11px;
-    -unity-font-style: bold;
-    letter-spacing: 0.8px;
-    flex-direction: row-reverse;
-    align-items: center;
-}
-
-.options-toggle .unity-toggle__input {
-    flex-grow: 0;
-    margin-left: 8px;
-}
-
-.options-toggle .unity-toggle__checkmark {
-    width: 18px;
-    height: 18px;
-    background-color: rgba(12, 17, 23, 0.96);
+    background-color: rgba(16, 22, 29, 0.92);
     border-width: 1px;
     border-color: var(--opt-hairline-strong);
     border-radius: 2px;
+    color: var(--opt-text-primary);
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 0.9px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+
+.options-toggle:hover {
+    background-color: rgba(45, 53, 62, 0.96);
+    border-color: var(--opt-amber);
+}
+
+.options-toggle:checked {
+    background-color: rgba(217, 164, 38, 0.16);
+    border-color: var(--opt-amber);
+}
+
+.options-toggle .unity-toggle__label,
+.options-toggle .unity-base-field__label {
+    display: none;
+    min-width: 0;
+    width: 0;
+}
+
+.options-toggle .unity-toggle__input {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    flex-grow: 1;
+    margin: 0;
+    padding: 0;
+}
+
+.options-toggle .unity-toggle__checkmark {
+    width: 16px;
+    height: 16px;
+    background-color: rgba(12, 17, 23, 0.98);
+    border-width: 1px;
+    border-color: rgba(217, 164, 38, 0.55);
+    border-radius: 2px;
+    flex-shrink: 0;
+}
+
+.options-toggle .unity-toggle__text {
+    color: var(--opt-text-primary);
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 0.9px;
+    margin-left: 8px;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding: 0;
 }
 
 .options-toggle:checked .unity-toggle__checkmark {
     background-color: var(--opt-amber);
     border-color: #F3D175;
     -unity-background-image-tint-color: var(--opt-text-dark);
+}
+
+.options-toggle:checked .unity-toggle__text {
+    color: var(--opt-amber);
 }
 
 /* Segmented Buttons */
