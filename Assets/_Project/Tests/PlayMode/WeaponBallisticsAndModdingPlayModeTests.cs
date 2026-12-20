@@ -131,7 +131,8 @@ namespace ZSE.Tests.PlayMode
                 pistolStats.ZeroingRangeMeters);
             Assert.That(dropMeters, Is.LessThan(0f));
 
-            Vector3 origin = combat.transform.position + (Vector3.up * 1.60f);
+            Transform camTarget = combat.transform.Find("CameraTarget");
+            Vector3 origin = camTarget != null ? camTarget.position : (combat.transform.position + (Vector3.up * 1.60f));
             Vector3 fwd = Vector3.forward;
             Vector3 expectedHitCenter = origin + (fwd * distance) + (Vector3.up * dropMeters);
             BallisticDummyTarget target = CreateBoxTarget("Pistol60mTarget", expectedHitCenter, new Vector3(1.2f, 0.8f, 0.8f), hp: 200);
@@ -158,6 +159,7 @@ namespace ZSE.Tests.PlayMode
 
             PlayerCombatBridge combat = UnityEngine.Object.FindAnyObjectByType<PlayerCombatBridge>();
             Assert.That(combat, Is.Not.Null);
+            combat.SetBaseFieldOfView(68.0f);
 
             // 1) 6× Scope on .308 AWP reduces TargetAdsFov <= 26° (against 68° base) & ActiveAdsZoomSensitivityScale < 0.45
             combat.EquipWeaponsAndAttachments("melee_crowbar", "gun_sniper_308", WeaponAttachmentFlags.Scope6x, 10, switchToFirearm: true);
