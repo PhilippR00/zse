@@ -1005,7 +1005,7 @@ public static class WorldCompilerEditor
     {
         string[] toDestroy =
         {
-            "Environment", "ExfilZones", "ExtractionZones", "Enemies", "StreetPatrolEnemies", "RaiderPatrolEnemies", "Loot", "LootContainers",
+            "NavMeshSurface", "Environment", "ExfilZones", "ExtractionZones", "Enemies", "StreetPatrolEnemies", "RaiderPatrolEnemies", "Loot", "LootContainers",
             "LargeMapWorldRuntime", "HubDioramaRoot", "SectorTerrain", "ArenaBounds"
         };
         var scene = EditorSceneManager.GetActiveScene();
@@ -2445,10 +2445,14 @@ public static class WorldCompilerEditor
 
                             if (opKind == "D_EXT")
                             {
-                                bool rightJamb = ChooseOptimalDoorJamb(x, z, dr, swingIntoCellA: true, gw, gd, tiles, rgrid, openings, floorStairCells);
+                                ComputeDoorSwingConfiguration(
+                                    x, z, dr, swingIntoCellA: true, isExterior: true,
+                                    gw, gd, tiles, rgrid, openings, floorStairCells,
+                                    out bool rightJamb, out float openSwingDeg);
                                 DoorClearanceSpec extSpec = SpawnAjarDoorLeaf(
                                     floorNode.transform, edgeLocal, edgeRot, mats,
                                     swingIntoLocalPlusZ: true, hingeOnRightJamb: rightJamb,
+                                    openSwingDeg: openSwingDeg,
                                     floorIdx: floorIdx, isExterior: true,
                                     leafName: $"DoorLeaf_F{floorIdx}_{x}_{z}_{dr}_ExtIn");
                                 doorClearancesPerFloor[floorIdx].Add(extSpec);
@@ -2557,12 +2561,15 @@ public static class WorldCompilerEditor
                                 {
                                     bool swingIntoA = ShouldInteriorDoorSwingIntoCellA(
                                         x, z, nx, nz, gw, gd, tiles, rgrid, openings, floorRoomCellCounts, floorStairCells);
-                                    bool rightJamb = ChooseOptimalDoorJamb(
-                                        x, z, dr, swingIntoCellA: swingIntoA, gw, gd, tiles, rgrid, openings, floorStairCells);
+                                    ComputeDoorSwingConfiguration(
+                                        x, z, dr, swingIntoCellA: swingIntoA, isExterior: false,
+                                        gw, gd, tiles, rgrid, openings, floorStairCells,
+                                        out bool rightJamb, out float openSwingDeg);
                                     string swingTag = swingIntoA ? "IntoA" : "IntoB";
                                     DoorClearanceSpec intSpec = SpawnAjarDoorLeaf(
                                         floorNode.transform, edgeLocal, edgeRot, mats,
                                         swingIntoLocalPlusZ: swingIntoA, hingeOnRightJamb: rightJamb,
+                                        openSwingDeg: openSwingDeg,
                                         floorIdx: floorIdx, isExterior: false,
                                         leafName: $"DoorLeaf_F{floorIdx}_{x}_{z}_{dr}_{swingTag}");
                                     doorClearancesPerFloor[floorIdx].Add(intSpec);
@@ -3898,63 +3905,217 @@ public static class WorldCompilerEditor
         return false;
     }
 
-    private static bool ChooseOptimalDoorJamb(
+    private static string OppositeGridDir(string dir)
+    {
+        if (dir == "N") return "S";
+        if (dir == "S") return "N";
+        if (dir == "E") return "W";
+        return "E";
+    }
+
+    private static string GridDirFromDelta(int dx, int dz)
+    {
+        if (dx == 1) return "E";
+        if (dx == -1) return "W";
+        return dz == 1 ? "N" : "S";
+    }
+
+    private static string GetEdgeOpeningKind(
+        int cx,
+        int cz,
+        string dir,
+        int gw,
+        int gd,
+        Dictionary<(int, int, string), string> openings)
+    {
+        if (cx >= 0 && cx < gw && cz >= 0 && cz < gd && openings.TryGetValue((cx, cz, dir), out string op1))
+        {
+            return op1;
+        }
+        var d = DirInfo[dir];
+        int nx = cx + d.dx;
+        int nz = cz + d.dz;
+        if (nx >= 0 && nx < gw && nz >= 0 && nz < gd && openings.TryGetValue((nx, nz, OppositeGridDir(dir)), out string op2))
+        {
+            return op2;
+        }
+        return null;
+    }
+
+    private static bool IsBlockingOpeningKind(string opKind)
+    {
+        return opKind == "D_EXT" || opKind == "D_INT" || opKind == "RAILING" || opKind == "OPEN";
+    }
+
+    private static bool IsWindowOpeningKind(string opKind)
+    {
+        return opKind == "WIN" || opKind == "WIN_BROKEN" || opKind == "WIN_BOARDED" || opKind == "WIN_SHOP" || opKind == "SHOP_WIN";
+    }
+
+    private static bool HasWallAlongEdge(
+        int cx,
+        int cz,
+        string dir,
+        int gw,
+        int gd,
+        string[][] tiles,
+        string[][] rgrid,
+        Dictionary<(int, int, string), string> openings)
+    {
+        if (cx < 0 || cx >= gw || cz < 0 || cz >= gd) return false;
+        string t = tiles[cz][cx];
+        if (t == "0") return false;
+        string op = GetEdgeOpeningKind(cx, cz, dir, gw, gd, openings);
+        if (op == "OPEN" || op == "RAILING") return false;
+
+        var d = DirInfo[dir];
+        int wx = cx + d.dx;
+        int wz = cz + d.dz;
+        if (wx < 0 || wx >= gw || wz < 0 || wz >= gd || tiles[wz][wx] == "0") return true;
+
+        string wt = tiles[wz][wx];
+        if ((t == "STAIR_VOID") != (wt == "STAIR_VOID")) return true;
+        if ((t == "SOLID") != (wt == "SOLID")) return true;
+
+        string ra = rgrid[cz][cx] ?? string.Empty;
+        string rb = rgrid[wz][wx] ?? string.Empty;
+        return !string.IsNullOrEmpty(ra) && !string.IsNullOrEmpty(rb) && ra != rb;
+    }
+
+    private static void ComputeDoorSwingConfiguration(
         int ax,
         int az,
         string edgeDir,
         bool swingIntoCellA,
+        bool isExterior,
         int gw,
         int gd,
         string[][] tiles,
         string[][] rgrid,
         Dictionary<(int, int, string), string> openings,
-        HashSet<(int x, int z)> stairCells)
+        HashSet<(int x, int z)> stairCells,
+        out bool hingeOnRightJamb,
+        out float openSwingDeg)
     {
         var dInfo = DirInfo[edgeDir];
         int tx = swingIntoCellA ? ax : (ax + dInfo.dx);
         int tz = swingIntoCellA ? az : (az + dInfo.dz);
-        if (tx < 0 || tx >= gw || tz < 0 || tz >= gd) return false;
+        if (tx < 0 || tx >= gw || tz < 0 || tz >= gd)
+        {
+            hingeOnRightJamb = false;
+            openSwingDeg = 93.0f;
+            return;
+        }
 
         string targetRoom = rgrid[tz][tx] ?? string.Empty;
-        // Edge tangent directions in grid space:
+        string wallDirFromTarget = swingIntoCellA ? edgeDir : OppositeGridDir(edgeDir);
+
         // edgeRot * (-1, 0, 0) = Left Jamb side; edgeRot * (+1, 0, 0) = Right Jamb side
         Quaternion edgeRot = Quaternion.Euler(0f, dInfo.rotY, 0f);
         Vector3 rightVec = edgeRot * Vector3.right;
         int rdx = Mathf.RoundToInt(rightVec.x);
         int rdz = Mathf.RoundToInt(rightVec.z);
 
-        int ScoreSide(int sdx, int sdz)
+        (int score, float swingDeg) EvaluateSide(int sdx, int sdz)
         {
-            string sideDir = sdx == 1 ? "E" : sdx == -1 ? "W" : (sdz == 1 ? "N" : "S");
-            string oppSide = sideDir == "E" ? "W" : sideDir == "W" ? "E" : (sideDir == "N" ? "S" : "N");
+            string sideDir = GridDirFromDelta(sdx, sdz);
             int nx = tx + sdx;
             int nz = tz + sdz;
 
-            int score = 0;
-            // Check if the adjacent edge on this jamb side has a door/railing/open passage (bad!) or a solid wall (ideal!)
-            bool hasBlockingOpening =
-                (openings.TryGetValue((tx, tz, sideDir), out string op1) && (op1 == "D_EXT" || op1 == "D_INT" || op1 == "RAILING" || op1 == "OPEN")) ||
-                (nx >= 0 && nx < gw && nz >= 0 && nz < gd && openings.TryGetValue((nx, nz, oppSide), out string op2) && (op2 == "D_EXT" || op2 == "D_INT" || op2 == "RAILING" || op2 == "OPEN"));
-            if (hasBlockingOpening) score -= 20;
+            string sideOp = GetEdgeOpeningKind(tx, tz, sideDir, gw, gd, openings);
+            bool sideHasOpening = IsBlockingOpeningKind(sideOp);
+            bool sideIsOut = nx < 0 || nx >= gw || nz < 0 || nz >= gd || tiles[nz][nx] == "0";
+            bool sideIsSolidBlock = !sideIsOut && tiles[nz][nx] == "SOLID";
+            bool sideIsStair = !sideIsOut && (
+                tiles[nz][nx].StartsWith("STAIR_", StringComparison.Ordinal) ||
+                (stairCells != null && stairCells.Contains((nx, nz))));
+            bool sideDiffRoom = !sideIsOut && !sideIsSolidBlock && tiles[nz][nx] == "F" && (rgrid[nz][nx] ?? string.Empty) != targetRoom;
+            bool sideHasPerpWall =
+                sideIsOut ||
+                sideIsSolidBlock ||
+                (sideDiffRoom && sideOp != "OPEN") ||
+                (!sideIsOut && tiles[nz][nx] == "STAIR_VOID" && sideOp != "OPEN");
 
-            bool isSolidWallOnThisSide =
-                nx < 0 || nx >= gw || nz < 0 || nz >= gd ||
-                tiles[nz][nx] == "0" || tiles[nz][nx] == "SOLID" ||
-                (tiles[nz][nx] == "F" && rgrid[nz][nx] != targetRoom && !hasBlockingOpening);
-            if (isSolidWallOnThisSide) score += 10; // Door leaf rests neatly flat against a solid side wall!
-
-            if (nx >= 0 && nx < gw && nz >= 0 && nz < gd)
+            // Case A: Perpendicular wall immediately next to hinge (WT_EXT=0.28m -> inner ±0.86m; WT_INT=0.18m -> inner ±0.91m).
+            // With hinge at ±0.73m and leaf length 1.48m (panel half-thickness 0.039m):
+            //   93.0° reaches ±0.846m (clear of ±0.86m ext wall & clear of ±0.76m opening).
+            //   94.0° reaches ±0.872m (clear of ±0.91m int wall & clear of ±0.76m opening).
+            if (sideHasPerpWall)
             {
-                string nt = tiles[nz][nx];
-                if (nt == "STAIR_VOID" || nt == "STAIR_TOP" || nt.StartsWith("STAIR_RUN", StringComparison.Ordinal)) score -= 30;
-                if (stairCells != null && stairCells.Contains((nx, nz))) score -= 25;
+                float perpSwing = sideIsOut ? 93.0f : 94.0f;
+                if (sideIsStair) return (-50, perpSwing);
+                if (sideHasOpening) return (-40, perpSwing);
+                return (20, perpSwing);
             }
-            return score;
+
+            // Case B: No perpendicular wall on hinge side (same room or OPEN-connected adjacent cell).
+            if (sideOp == "OPEN")
+            {
+                // Avoid folding the door across an adjacent OPEN passage into another room.
+                return (-35, 93.5f);
+            }
+            if (sideIsStair)
+            {
+                return (-45, 93.5f);
+            }
+
+            bool sideSameRoom = !sideIsOut && tiles[nz][nx] == "F" && (rgrid[nz][nx] ?? string.Empty) == targetRoom;
+            if (!sideSameRoom)
+            {
+                return (-15, 94.0f);
+            }
+
+            string contOp = GetEdgeOpeningKind(nx, nz, wallDirFromTarget, gw, gd, openings);
+            bool contHasBlockingOpening = IsBlockingOpeningKind(contOp);
+            bool contHasWindow = IsWindowOpeningKind(contOp);
+            bool contHasWall = HasWallAlongEdge(nx, nz, wallDirFromTarget, gw, gd, tiles, rgrid, openings);
+
+            if (contHasWall && !contHasBlockingOpening)
+            {
+                // Avoid near-kissing a perpendicular door at the far edge of sideCell or an opposing door two cells away
+                // that folds into the same shared sideCell along the same wall plane.
+                string farSideOp = GetEdgeOpeningKind(nx, nz, sideDir, gw, gd, openings);
+                string farWallOp = GetEdgeOpeningKind(nx + sdx, nz + sdz, wallDirFromTarget, gw, gd, openings);
+                bool hasNeighborFoldConflict =
+                    farSideOp == "D_INT" || farSideOp == "D_EXT" ||
+                    farWallOp == "D_INT" || farWallOp == "D_EXT";
+                if (hasNeighborFoldConflict)
+                {
+                    return (contHasWindow ? 24 : 34, 140.0f);
+                }
+
+                // Fold almost flat against the continuing wall (handle remains >= 21cm clear of wall casing!).
+                float wideSwing = isExterior ? 158.0f : 162.0f;
+                return (contHasWindow ? 28 : 40, wideSwing);
+            }
+
+            if (contHasBlockingOpening)
+            {
+                // Adjacent doorway/OPEN along the continuing wall: open generously without blocking it.
+                return (5, 122.0f);
+            }
+
+            // Open-plan side cell without a continuing wall: tuck wide out of the way unless far edge has an opening.
+            string farSideOp = GetEdgeOpeningKind(nx, nz, sideDir, gw, gd, openings);
+            if (IsBlockingOpeningKind(farSideOp))
+            {
+                return (6, 124.0f);
+            }
+            return (24, 158.0f);
         }
 
-        int leftScore = ScoreSide(-rdx, -rdz);
-        int rightScore = ScoreSide(rdx, rdz);
-        return rightScore > leftScore;
+        var left = EvaluateSide(-rdx, -rdz);
+        var right = EvaluateSide(rdx, rdz);
+        if (right.score > left.score)
+        {
+            hingeOnRightJamb = true;
+            openSwingDeg = right.swingDeg;
+        }
+        else
+        {
+            hingeOnRightJamb = false;
+            openSwingDeg = left.swingDeg;
+        }
     }
 
     private static bool IsLocalBoxBlockedByDoorsOrStairs(
@@ -11250,9 +11411,15 @@ public static class WorldCompilerEditor
         if (surface == null)
         {
             var navGo = new GameObject("NavMeshSurface");
-            navGo.transform.SetParent(envRoot.transform, false);
             surface = navGo.AddComponent<NavMeshSurface>();
         }
+        else if (surface.transform.parent != null)
+        {
+            surface.transform.SetParent(null, true);
+        }
+        // Issue #73: Keep NavMeshSurface as the very first scene root so OnEnable() registers NavMeshData
+        // before StreetPatrolEnemies and RaiderPatrolEnemies initialize their NavMeshAgents in Standalone builds.
+        surface.transform.SetAsFirstSibling();
 
         surface.collectObjects = CollectObjects.All;
         surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
@@ -11766,17 +11933,23 @@ public static class WorldCompilerEditor
         Dictionary<string, Material> mats,
         bool swingIntoLocalPlusZ,
         bool hingeOnRightJamb,
+        float openSwingDeg,
         int floorIdx,
         bool isExterior,
         string leafName = "DoorLeaf_Ajar")
     {
-        // Mod_Door_Leaf extends along local +X (length = 1.38m).
-        // Left jamb (-0.69):  -86° swings into local +Z; +86° swings into local -Z.
-        // Right jamb (+0.69): -94° swings into local +Z; +94° swings into local -Z.
-        float jambX = hingeOnRightJamb ? 0.69f : -0.69f;
+        // Exact Mod_Door_Leaf.fbx geometry: DOOR_W = 1.52m (±0.76m), leaf length = 1.48m along local +X, pivot X = 0.
+        // Unity Y-up left-handed: Quaternion.Euler(0, a, 0) * Vector3.right = (cos(a), 0, -sin(a)).
+        //   Left jamb  (-0.73, closed = +X at 0°):   +Z -> -openSwingDeg;         -Z -> +openSwingDeg.
+        //   Right jamb (+0.73, closed = -X at 180°): +Z -> openSwingDeg - 180f;   -Z -> 180f - openSwingDeg.
+        const float doorJambHalfOffset = 0.73f;
+        const float doorLeafLength = 1.48f;
+
+        float clampedSwing = Mathf.Clamp(openSwingDeg, 93.0f, 165.0f);
+        float jambX = hingeOnRightJamb ? doorJambHalfOffset : -doorJambHalfOffset;
         float openAngleDeg = hingeOnRightJamb
-            ? (swingIntoLocalPlusZ ? -94f : 94f)
-            : (swingIntoLocalPlusZ ? -86f : 86f);
+            ? (swingIntoLocalPlusZ ? (clampedSwing - 180f) : (180f - clampedSwing))
+            : (swingIntoLocalPlusZ ? -clampedSwing : clampedSwing);
 
         Vector3 hingeOffset = edgeRot * new Vector3(jambX, 0f, 0f);
         Vector3 hingePos = edgeLocal + hingeOffset;
@@ -11788,7 +11961,7 @@ public static class WorldCompilerEditor
         }
         MarkStaticModule(leaf);
 
-        Vector3 leafTipLocal = hingePos + (leafRot * new Vector3(1.38f, 0f, 0f));
+        Vector3 leafTipLocal = hingePos + (leafRot * new Vector3(doorLeafLength, 0f, 0f));
         return new DoorClearanceSpec
         {
             CenterLocal = edgeLocal,
