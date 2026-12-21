@@ -1183,7 +1183,7 @@
       "polygon": [
         [
           293.15,
-          286.06
+          291.65
         ],
         [
           229.81,
@@ -1207,7 +1207,37 @@
         "r_bunkerstrasse_ew",
         "r_lindenstrasse_ns"
       ],
-      "containedBuildingIds": []
+      "containedBuildingIds": [],
+      "accessDriveways": [
+        {
+          "id": "acc_nahkauf_n",
+          "roadId": "r_bunkerstrasse_ew",
+          "start": [
+            238.0,
+            294.5
+          ],
+          "end": [
+            238.0,
+            283.0
+          ],
+          "widthMeters": 7.2,
+          "label": "Zufahrt Parkplatz"
+        },
+        {
+          "id": "acc_nahkauf_e",
+          "roadId": "r_lindenstrasse_ns",
+          "start": [
+            296.0,
+            253.0
+          ],
+          "end": [
+            284.0,
+            253.0
+          ],
+          "widthMeters": 6.5,
+          "label": "Liefer-Zufahrt"
+        }
+      ]
     },
     {
       "id": "pz_apotheke_forecourt",
@@ -1252,7 +1282,37 @@
         "r_bunkerstrasse_ew",
         "r_nordgasse_apotheke"
       ],
-      "containedBuildingIds": []
+      "containedBuildingIds": [],
+      "accessDriveways": [
+        {
+          "id": "acc_apotheke_ne",
+          "roadId": "r_nordgasse_apotheke",
+          "start": [
+            342.0,
+            341.0
+          ],
+          "end": [
+            332.0,
+            333.0
+          ],
+          "widthMeters": 6.0,
+          "label": "Parkbucht-Zufahrt"
+        },
+        {
+          "id": "acc_apotheke_w",
+          "roadId": "r_lindenstrasse_ns",
+          "start": [
+            300.5,
+            336.0
+          ],
+          "end": [
+            311.0,
+            336.0
+          ],
+          "widthMeters": 5.5,
+          "label": "Vorplatz-Zufahrt"
+        }
+      ]
     },
     {
       "id": "pz_arztpraxis_apron",
@@ -1291,7 +1351,23 @@
       "accessRoadIds": [
         "r_lindenstrasse_ns"
       ],
-      "containedBuildingIds": []
+      "containedBuildingIds": [],
+      "accessDriveways": [
+        {
+          "id": "acc_arztpraxis_w",
+          "roadId": "r_lindenstrasse_ns",
+          "start": [
+            300.5,
+            434.0
+          ],
+          "end": [
+            313.0,
+            434.0
+          ],
+          "widthMeters": 6.5,
+          "label": "RTW- & Praxis-Zufahrt"
+        }
+      ]
     },
     {
       "id": "pz_werkstatt_yard_nord",
@@ -1310,11 +1386,7 @@
       "linkedPoiId": "poi_kfz_werkstatt",
       "polygon": [
         [
-          451.41,
-          298.27
-        ],
-        [
-          447.92,
+          451.6,
           298.35
         ],
         [
@@ -1339,6 +1411,36 @@
         "res_gw01_werk_n1",
         "res_gw02_werk_s1",
         "res_gw03_werk_s2"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_werk_n_w",
+          "roadId": "r_ost_umgehung",
+          "start": [
+            448.5,
+            336.0
+          ],
+          "end": [
+            463.0,
+            336.0
+          ],
+          "widthMeters": 7.5,
+          "label": "Werkstatt-Hoftor West"
+        },
+        {
+          "id": "acc_werk_n_s",
+          "roadId": "r_bunkerstrasse_ew",
+          "start": [
+            484.0,
+            297.5
+          ],
+          "end": [
+            484.0,
+            311.0
+          ],
+          "widthMeters": 7.0,
+          "label": "Gewerbe-Einfahrt Süd"
+        }
       ]
     },
     {
@@ -1370,11 +1472,7 @@
           293.88
         ],
         [
-          448.08,
-          289.65
-        ],
-        [
-          451.83,
+          451.8,
           289.56
         ]
       ],
@@ -1387,6 +1485,36 @@
         "res_gw04_sued_h1",
         "res_gw05_sued_h2",
         "res_gw06_sued_h3"
+      ],
+      "accessDriveways": [
+        {
+          "id": "acc_werk_s_n",
+          "roadId": "r_bunkerstrasse_ew",
+          "start": [
+            486.0,
+            293.0
+          ],
+          "end": [
+            486.0,
+            280.0
+          ],
+          "widthMeters": 7.0,
+          "label": "Lagerhof-Einfahrt Nord"
+        },
+        {
+          "id": "acc_werk_s_w",
+          "roadId": "r_ost_umgehung",
+          "start": [
+            452.0,
+            260.0
+          ],
+          "end": [
+            464.0,
+            260.0
+          ],
+          "widthMeters": 6.5,
+          "label": "Lagerhof-Tor West"
+        }
       ]
     },
     {
@@ -1427,7 +1555,23 @@
         "r_lindenstrasse_ns",
         "r_sued_quer"
       ],
-      "containedBuildingIds": []
+      "containedBuildingIds": [],
+      "accessDriveways": [
+        {
+          "id": "acc_triage_e",
+          "roadId": "r_lindenstrasse_ns",
+          "start": [
+            293.5,
+            126.0
+          ],
+          "end": [
+            282.0,
+            126.0
+          ],
+          "widthMeters": 6.5,
+          "label": "RTW-Triage-Zufahrt"
+        }
+      ]
     },
     {
       "id": "pz_garagenhof_yard",
@@ -1466,7 +1610,23 @@
       "accessRoadIds": [
         "r_siedlungsring_w"
       ],
-      "containedBuildingIds": []
+      "containedBuildingIds": [],
+      "accessDriveways": [
+        {
+          "id": "acc_garagen_w",
+          "roadId": "r_siedlungsring_w",
+          "start": [
+            159.0,
+            181.0
+          ],
+          "end": [
+            171.0,
+            181.0
+          ],
+          "widthMeters": 6.5,
+          "label": "Garagenhof-Zufahrt"
+        }
+      ]
     },
     {
       "id": "pz_trafo_yard",
@@ -1509,7 +1669,23 @@
       "accessRoadIds": [
         "r_ost_umgehung"
       ],
-      "containedBuildingIds": []
+      "containedBuildingIds": [],
+      "accessDriveways": [
+        {
+          "id": "acc_trafo_ne",
+          "roadId": "r_ost_umgehung",
+          "start": [
+            418.0,
+            447.0
+          ],
+          "end": [
+            410.0,
+            439.0
+          ],
+          "widthMeters": 5.8,
+          "label": "Trafo-Zufahrt"
+        }
+      ]
     }
   ],
   "archetypeBuildings": [

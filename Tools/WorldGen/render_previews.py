@@ -757,15 +757,15 @@ def render_world_map(world_json_path: Path, out_path: Path):
             pts_lp = [(float(p[0]), float(p[1])) for p in lpoly]
             ax.add_patch(patches.Polygon(
                 pts_lp, closed=True,
-                facecolor="#3E5C3E", edgecolor="none", alpha=0.18, zorder=2.95,
+                facecolor="#466B46", edgecolor="none", alpha=0.22, zorder=2.95,
             ))
             ax.add_patch(patches.Polygon(
                 pts_lp, closed=True,
-                facecolor="none", edgecolor="#C9D4DC", lw=0.68, alpha=0.72, zorder=3.02,
+                facecolor="none", edgecolor="#E6F1FA", lw=0.92, alpha=0.86, zorder=3.42,
             ))
             gg = obj.get("gardenGate")
             if gg and len(gg) == 2:
-                ax.scatter([float(gg[0])], [float(gg[1])], c="#E6C86E", marker="s", s=7.5, edgecolors="#1E272E", linewidths=0.35, zorder=3.45)
+                ax.scatter([float(gg[0])], [float(gg[1])], c="#F2CF66", marker="s", s=10.5, edgecolors="#161E26", linewidths=0.45, zorder=3.50)
 
     # 2b. True-scale concrete sidewalk bands under roads (matches generate_terrain sidewalkW exactly!)
     for road in roads_list:
@@ -799,7 +799,7 @@ def render_world_map(world_json_path: Path, out_path: Path):
         if raw_poly and len(raw_poly) >= 3:
             p_pts = [(float(p[0]), float(p[1])) for p in raw_poly]
             ax.add_patch(patches.Polygon(
-                p_pts, closed=True, facecolor=p_fc, edgecolor="none", alpha=0.93, zorder=3.24,
+                p_pts, closed=True, facecolor=p_fc, edgecolor="none", alpha=0.96, zorder=3.32,
             ))
             # Draw crisp dashed property fence ONLY along non-road edges when borderFence is enabled
             n_p = len(p_pts)
@@ -807,18 +807,36 @@ def render_world_map(world_json_path: Path, out_path: Path):
                 a_pt, b_pt = p_pts[i], p_pts[(i + 1) % n_p]
                 if not _edge_is_on_road(a_pt, b_pt):
                     if pz.get("borderFence", False):
-                        ax.plot([a_pt[0], b_pt[0]], [a_pt[1], b_pt[1]], color="#DCE2E7", lw=0.85, ls=(0, (3, 2)), alpha=0.85, zorder=3.34)
+                        ax.plot([a_pt[0], b_pt[0]], [a_pt[1], b_pt[1]], color="#E8EEF3", lw=1.0, ls=(0, (3, 2)), alpha=0.92, zorder=3.44)
                     else:
-                        ax.plot([a_pt[0], b_pt[0]], [a_pt[1], b_pt[1]], color=p_ec, lw=0.75, alpha=0.75, zorder=3.34)
+                        ax.plot([a_pt[0], b_pt[0]], [a_pt[1], b_pt[1]], color=p_ec, lw=0.85, alpha=0.82, zorder=3.44)
         else:
             tf = Affine2D().rotate_deg(-prot).translate(pcx, pcz) + ax.transData
             prect = patches.Rectangle(
                 (-pw * 0.5, -pd * 0.5), pw, pd,
-                facecolor=p_fc, edgecolor=p_ec, lw=0.9, ls="-", alpha=0.90, zorder=3.24,
+                facecolor=p_fc, edgecolor=p_ec, lw=0.9, ls="-", alpha=0.90, zorder=3.32,
             )
             prect.set_transform(tf)
             ax.add_patch(prect)
             p_pts = None
+
+        # Explicit yard / parking lot access driveways cutting cleanly through sidewalk right into carriageway!
+        for acc in pz.get("accessDriveways", []):
+            st_pt = acc.get("start")
+            en_pt = acc.get("end")
+            if not (st_pt and en_pt):
+                continue
+            aw = float(acc.get("widthMeters", 6.0))
+            acc_fc = "#2B323A" if pz.get("surface", "asphalt") == "asphalt" else "#868B84"
+            _add_polyline_strip([st_pt, en_pt], aw * 0.5, facecolor=acc_fc, edgecolor="#D9A426", lw=0.65, alpha=1.0, zorder=3.64)
+            # Clear amber entry arrow pointing from street into the yard/parking lot
+            ax.annotate(
+                "",
+                xy=(float(en_pt[0]), float(en_pt[1])),
+                xytext=(float(st_pt[0]), float(st_pt[1])),
+                arrowprops=dict(arrowstyle="->,head_width=0.22,head_length=0.28", color="#F5C842", lw=1.35),
+                zorder=4.95,
+            )
 
         # Subtle parking stall markings strictly inside open parking_lot area (clipped to polygon & clear of POIs)
         if pz.get("kind") == "parking_lot" and pw >= 16.0 and pd >= 14.0:
@@ -901,14 +919,14 @@ def render_world_map(world_json_path: Path, out_path: Path):
             _add_polyline_strip(
                 [drv["start"], drv["end"]],
                 float(drv.get("widthMeters", 3.4)) * 0.5,
-                facecolor="#9DA4AA", alpha=1.0, zorder=3.38,
+                facecolor="#B8C0C7", edgecolor="#48525C", lw=0.35, alpha=1.0, zorder=3.61,
             )
         wlk = obj.get("walkway")
         if isinstance(wlk, dict) and wlk.get("start") and wlk.get("end"):
             _add_polyline_strip(
                 [wlk["start"], wlk["end"]],
                 float(wlk.get("widthMeters", 1.5)) * 0.5,
-                facecolor="#B9BFC2", alpha=1.0, zorder=3.39,
+                facecolor="#D4DAD9", alpha=1.0, zorder=3.62,
             )
 
     # 3. True-scale roads & footpaths carriageway layer
@@ -1142,11 +1160,12 @@ def render_world_map(world_json_path: Path, out_path: Path):
             ("#5F6E7A", "s", f"Garage / Schuppen ({arch_counts['utility']})"),
         ])
     if paved_zones:
-        legend_items.append(("#777C76", "s", f"Straßenbündige Hof-/Parkfläche ({len(paved_zones)})"))
+        acc_total = sum(len(pz.get("accessDriveways", [])) for pz in paved_zones)
+        legend_items.append(("#777C76", "s", f"Straßenbündige Hof-/Parkfläche ({len(paved_zones)}, {acc_total} Zufahrten →)"))
     if lot_count > 0:
-        legend_items.append(("#3E5C3E", "s", f"Grundstücksgrenze / Parzelle ({lot_count})"))
+        legend_items.append(("#466B46", "s", f"Grundstücksgrenze / Parzelle ({lot_count})"))
     if drv_count > 0:
-        legend_items.append(("#9DA4AA", "s", f"Einfahrt / Zugangsweg ({drv_count})"))
+        legend_items.append(("#B8C0C7", "s", f"Einfahrt / Zugangsweg ({drv_count})"))
     legend_items.extend([
         ("#38BDF8", "^", "Player-Spawn (mind. 180m zu Ruhig-Exfil)"),
         ("#2EB872", "s", "Ruhige Rand-Extraktion (leise)"),
