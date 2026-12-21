@@ -129,6 +129,7 @@ Material:
     - _MacroVariation: 0.14
     - _Metallic: 0
     - _MicroRoughnessVar: 0.07
+    - _MoistureVar: 0.06
     - _OcclusionStrength: 0.72
     - _Parallax: 0.005
     - _QueueOffset: 0
@@ -141,8 +142,11 @@ Material:
     - _SpecularHighlights: 1
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
+    - _StreakScale: 0.42
+    - _StreakStrength: 0.26
     - _Surface: 0
     - _UseObjectYPlinth: 1
+    - _VertexWeatheringStrength: 0.65
     - _WorkflowMode: 1
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
@@ -153,5 +157,9 @@ Material:
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _GroundDirtColor: {r: 0.28, g: 0.26, b: 0.22, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+    - _StreakColor: {r: 0.15999997, g: 0.14999998, b: 0.12999997, a: 1}
+    - _VertexEdgeWearColor: {r: 0.58, g: 0.54999995, b: 0.5, a: 1}
+    - _VertexGrimeColor: {r: 0.16999996, g: 0.15999997, b: 0.13999996, a: 1}
+    - _VertexMossColor: {r: 0.19999996, g: 0.26999995, b: 0.15999997, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

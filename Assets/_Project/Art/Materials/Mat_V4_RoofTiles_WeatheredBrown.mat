@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_V4_RoofTiles_WeatheredBrown
+  m_Shader: {fileID: 4800000, guid: 154252c1fb4266d47b00590bf0050ddd, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _METALLICSPECGLOSSMAP
+  - _NORMALMAP
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 4f2af6015f3b33c43ad29c3b9270dfb4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: 2c7fe8f11debe764dbbd8674a209c3bc, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailBumpMap:
+        m_Texture: {fileID: 2800000, guid: 732a45a0c1782de4796af3f74943c164, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MetallicGlossMap:
+        m_Texture: {fileID: 2800000, guid: 9103e07a8760a8e4fadfc731496a3a37, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OcclusionMap:
+        m_Texture: {fileID: 2800000, guid: eed14ea34e476584d81958085a8270cf, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BumpScale: 1
+    - _DetailBumpScale: 0.2
+    - _DetailTiling: 4.5
+    - _DryMossStrength: 0
+    - _GroundDirtHeight: 0.85
+    - _GroundDirtStrength: 0
+    - _MacroNoiseScale: 0.085
+    - _MacroVariation: 0.15
+    - _Metallic: 0
+    - _MicroRoughnessVar: 0.07
+    - _MoistureVar: 0.05
+    - _OcclusionStrength: 0.78
+    - _Smoothness: 0.45
+    - _StreakScale: 0.42
+    - _StreakStrength: 0
+    - _UseObjectYPlinth: 0
+    - _VertexWeatheringStrength: 0.65
+    m_Colors:
+    - _BaseColor: {r: 0.66, g: 0.58, b: 0.52, a: 1}
+    - _DryMossColor: {r: 0.22, g: 0.28, b: 0.18, a: 1}
+    - _GroundDirtColor: {r: 0.28, g: 0.26, b: 0.22, a: 1}
+    - _StreakColor: {r: 0.15999997, g: 0.14999998, b: 0.12999997, a: 1}
+    - _VertexEdgeWearColor: {r: 0.58, g: 0.54999995, b: 0.5, a: 1}
+    - _VertexGrimeColor: {r: 0.16999996, g: 0.15999997, b: 0.13999996, a: 1}
+    - _VertexMossColor: {r: 0.19999996, g: 0.26999995, b: 0.15999997, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

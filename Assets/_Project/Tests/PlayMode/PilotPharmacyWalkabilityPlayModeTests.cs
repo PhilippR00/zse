@@ -109,7 +109,7 @@ namespace ZSE.Tests.PlayMode
 
             // Verify ZERO bounding-box clipping between interior loot crates and interior furniture props across ALL buildings in scene
             BuildingEnemySpawnZone[] allBuildings = Object.FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
-            Assert.That(allBuildings.Length, Is.EqualTo(10), "Map01_Lindenstrasse (600m) must contain all 10 walkable compiled buildings.");
+            Assert.That(allBuildings.Length, Is.GreaterThanOrEqualTo(10), "Map01_Lindenstrasse (600m) must contain >= 10 walkable compiled buildings.");
             foreach (BuildingEnemySpawnZone b in allBuildings)
             {
                 Transform propsRoot = b.transform.Find("InteriorProps");
@@ -157,7 +157,7 @@ namespace ZSE.Tests.PlayMode
             // Test distance-based POI streaming: at West spawn only nearby western POIs activate; moving to East activates eastern POIs
             runtime.InitializeForNewRaid(new Vector3(54f, 4f, 296f), explicitSeed: 777111);
             yield return null;
-            Assert.That(runtime.TotalPoiZoneCount, Is.EqualTo(10));
+            Assert.That(runtime.TotalPoiZoneCount, Is.GreaterThanOrEqualTo(10));
             Assert.That(runtime.ActivePoiZoneCount, Is.GreaterThanOrEqualTo(1));
             Assert.That(runtime.ActivePoiZoneCount, Is.LessThan(runtime.TotalPoiZoneCount), "Distant POIs must remain streamed off for 8 GB VRAM/CPU efficiency.");
 

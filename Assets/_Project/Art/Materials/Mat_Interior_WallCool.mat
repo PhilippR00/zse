@@ -57,12 +57,20 @@ Material:
     - _MacroVariation: 0.09
     - _Metallic: 0
     - _MicroRoughnessVar: 0.07
+    - _MoistureVar: 0.06
     - _OcclusionStrength: 0.72
     - _Smoothness: 0.16
+    - _StreakScale: 0.42
+    - _StreakStrength: 0.26
     - _UseObjectYPlinth: 0
+    - _VertexWeatheringStrength: 0.65
     m_Colors:
     - _BaseColor: {r: 0.86, g: 0.89, b: 0.92, a: 1}
     - _DryMossColor: {r: 0.24, g: 0.29, b: 0.2, a: 1}
     - _GroundDirtColor: {r: 0.28, g: 0.26, b: 0.22, a: 1}
+    - _StreakColor: {r: 0.15999997, g: 0.14999998, b: 0.12999997, a: 1}
+    - _VertexEdgeWearColor: {r: 0.58, g: 0.54999995, b: 0.5, a: 1}
+    - _VertexGrimeColor: {r: 0.16999996, g: 0.15999997, b: 0.13999996, a: 1}
+    - _VertexMossColor: {r: 0.19999996, g: 0.26999995, b: 0.15999997, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

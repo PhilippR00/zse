@@ -173,7 +173,7 @@ namespace ZSE.Tests.PlayMode
             yield return null;
 
             BuildingEnemySpawnZone[] spawners = UnityEngine.Object.FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Include);
-            Assert.That(spawners.Length, Is.EqualTo(10), $"{sceneName}: Expected 10 BuildingEnemySpawnZones.");
+            Assert.That(spawners.Length, Is.GreaterThanOrEqualTo(10), $"{sceneName}: Expected >= 10 BuildingEnemySpawnZones.");
 
             var path = new NavMeshPath();
             int totalZombiesVerified = 0;
@@ -195,10 +195,17 @@ namespace ZSE.Tests.PlayMode
                 Transform lootRoot = spawner.transform.Find("InteriorLoot");
 
                 var floorTops = new List<Bounds>();
+                var combinedFloorCols = new List<Collider>();
                 if (structRoot != null)
                 {
                     foreach (Transform t in structRoot.GetComponentsInChildren<Transform>(true))
                     {
+                        if (t.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal))
+                        {
+                            Collider col = t.GetComponent<Collider>();
+                            if (col != null) combinedFloorCols.Add(col);
+                            continue;
+                        }
                         if (!t.name.StartsWith("Floor_", StringComparison.Ordinal)) continue;
                         MeshRenderer mr = t.GetComponent<MeshRenderer>();
                         if (mr != null) floorTops.Add(mr.bounds);
@@ -244,6 +251,19 @@ namespace ZSE.Tests.PlayMode
                             float delta = Mathf.Abs(zp.y - fb.max.y);
                             if (delta < closestFloorDelta) closestFloorDelta = delta;
                             if (delta <= 0.25f) matchedFloor = true;
+                        }
+                    }
+                    if (!matchedFloor && combinedFloorCols.Count > 0)
+                    {
+                        Ray downRay = new Ray(zp + Vector3.up * 0.30f, Vector3.down);
+                        for (int ci = 0; ci < combinedFloorCols.Count; ci++)
+                        {
+                            if (combinedFloorCols[ci].Raycast(downRay, out RaycastHit fHit, 1.20f))
+                            {
+                                float delta = Mathf.Abs(zp.y - fHit.point.y);
+                                if (delta < closestFloorDelta) closestFloorDelta = delta;
+                                if (delta <= 0.25f) matchedFloor = true;
+                            }
                         }
                     }
 

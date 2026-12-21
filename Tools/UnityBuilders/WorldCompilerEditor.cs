@@ -482,7 +482,7 @@ public static class WorldCompilerEditor
             ("11_poi_interior_day.png",           new Vector3(313.4f, 1.72f, 322.2f), new Vector3(322.5f, 1.35f, 316.0f), true, false),
             ("12_poi_interior_night_flashlight.png", new Vector3(313.4f, 1.72f, 322.2f), new Vector3(322.5f, 1.35f, 316.0f), true, true),
             ("13_walkable_house_interior_a.png",  new Vector3(135.2f, 1.72f, 236.2f), new Vector3(141.0f, 1.25f, 240.0f), true, false),
-            ("14_walkable_house_interior_b.png",  new Vector3(136.4f, 1.72f, 208.5f), new Vector3(141.5f, 1.25f, 212.5f), true, false),
+            ("14_walkable_house_interior_b.png",  new Vector3(206.8f, 1.72f, 198.2f), new Vector3(211.0f, 1.25f, 204.5f), true, false),
             ("15_park_survivor_camp.png",         new Vector3(212f, 2.2f, 504f),   new Vector3(223f, 1.1f, 515f),   true, false),
         };
 
@@ -2673,7 +2673,7 @@ public static class WorldCompilerEditor
                     float rd = rc.d * cs;
                     float rcx = ox + (rc.x + rc.w * 0.5f) * cs;
                     float rcz = oz + (rc.z + rc.d * 0.5f) * cs;
-                    bool rectIsHip = isHip && rects.Count == 1;
+                    bool rectIsHip = isHip && ri == 0;
                     GameObject subRoof = BuildProceduralPoiRoof(
                         roofNode.transform,
                         rects.Count == 1 ? buildingId : $"{rootName}_R{ri}",
@@ -2995,8 +2995,15 @@ public static class WorldCompilerEditor
 
         if (root != null)
         {
-            // RTX 3070 draw-call guardrail: combine static shell meshes per (bucket, material) while keeping doors/loot/props/steps/stairs intact!
-            CombineBuildingStaticShell(root);
+            // RTX 3070 draw-call & repo-size guardrail: rely on shared GPU-instanced FBX meshes + Static Batching
+            // (zero duplicated 492 MB YAML mesh bundles!) and keep clear window glass shadow-free.
+            foreach (MeshRenderer mr in root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (mr.sharedMaterial != null && mr.sharedMaterial.name.IndexOf("WindowGlass_Clear", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
 
             // Distance-cull interior props & clutter renderers beyond ~45m while keeping colliders intact for physics/NavMesh
             foreach (string subName in new[] { "InteriorProps", "InteriorClutter" })
@@ -5886,16 +5893,6 @@ public static class WorldCompilerEditor
         }
         count += BuildSharpSurfaceMeshes(streetNode, roads, terrain, poiRects, outDrivewayPaints, outWalkwayPaints, curbWidth, mats, isPipelineV4, v4PavedZonesJson);
 
-        // Pipeline v4: 16 Storytelling Vignettes across all 5 categories + Nahkauf ParkingLot bay lines/curbs/lamps
-        if (isPipelineV4)
-        {
-            Transform vigNode = CreateChild(dressingRoot, "StorytellingVignettes").transform;
-            count += PopulateV4StorytellingVignettes(
-                vigNode, streetNode, world, terrain, mats, seed, registry, modelBoundsCache,
-                outStreetLights, lampLightBudget, lampFbxPath, localLampArmDir, localLampArmYawDeg,
-                v4PavedZonesJson);
-        }
-
         // =========================================================================
         // C) STREET LAMPS, ALLEE-BÄUME, 2-BAND STREETSCAPE MICRO-DETAILS & V3 VEHICLES (AP 5)
         //    Strict 2-Band Sidewalk Rule: thin sign posts in curb band (halfW + 0.46m),
@@ -5909,6 +5906,16 @@ public static class WorldCompilerEditor
         string lampFbxPath = $"{EnvModelRoot}/Prop_StreetLamp.fbx";
         Vector3 localLampArmDir = GetStreetLampLocalArmDirection(lampFbxPath);
         float localLampArmYawDeg = Mathf.Atan2(localLampArmDir.x, localLampArmDir.z) * Mathf.Rad2Deg;
+
+        // Pipeline v4: 16 Storytelling Vignettes across all 5 categories + Nahkauf ParkingLot bay lines/curbs/lamps
+        if (isPipelineV4)
+        {
+            Transform vigNode = CreateChild(dressingRoot, "StorytellingVignettes").transform;
+            count += PopulateV4StorytellingVignettes(
+                vigNode, streetNode, world, terrain, mats, seed, registry, modelBoundsCache,
+                outStreetLights, lampLightBudget, lampFbxPath, localLampArmDir, localLampArmYawDeg,
+                v4PavedZonesJson);
+        }
 
         // Deterministic German RTW (Rettungswagen) spawns near medical POIs / checkpoints (guaranteed >= 1 per map!)
         if (world.TryGetValue("pois", out object rtwPoisObj) && rtwPoisObj is List<object> rtwPois)
@@ -7043,15 +7050,21 @@ public static class WorldCompilerEditor
             {
                 Vector2 dDir = (ownDw.Value.b - ownDw.Value.a).normalized;
                 Vector2 dRight = new Vector2(dDir.y, -dDir.x);
-                foreach (float side in new[] { 1f, -1f })
+                bool placedTrash = false;
+                foreach (float distAlong in new[] { 4.4f, 5.8f, 3.6f })
                 {
-                    Vector2 tbPt = ownDw.Value.a + dDir * 2.8f + dRight * (side * (ownDw.Value.hw + 1.55f));
-                    if (IsNearAnyRoad(tbPt, 3.3f) || IsOnDrivewayOrWalkway(tbPt, 1.15f, 1.0f) || IsInsidePavedPoly(tbPt)) continue;
-                    float tbYaw = Mathf.Atan2(-dDir.x, -dDir.y) * Mathf.Rad2Deg;
-                    if (trySpawnGroundedProp(parcelsNode, "TrashBox", tbPt, tbYaw, trashBoxFbx, PlacementCategory.StreetProp, false, false, 0.50f, 0.02f, 3.0f, parcelGroup))
+                    if (placedTrash) break;
+                    foreach (float side in new[] { 1f, -1f })
                     {
-                        placed++;
-                        break;
+                        Vector2 tbPt = ownDw.Value.a + dDir * distAlong + dRight * (side * (ownDw.Value.hw + 1.55f));
+                        if (IsNearAnyRoad(tbPt, 2.75f) || IsOnDrivewayOrWalkway(tbPt, 1.15f, 1.0f) || IsInsidePavedPoly(tbPt)) continue;
+                        float tbYaw = Mathf.Atan2(-dDir.x, -dDir.y) * Mathf.Rad2Deg;
+                        if (trySpawnGroundedProp(parcelsNode, "TrashBox", tbPt, tbYaw, trashBoxFbx, PlacementCategory.StreetProp, false, false, 0.50f, 0.02f, 2.6f, parcelGroup))
+                        {
+                            placed++;
+                            placedTrash = true;
+                            break;
+                        }
                     }
                 }
             }
@@ -7096,8 +7109,16 @@ public static class WorldCompilerEditor
         GameObject PlaceVigItem(Transform parent, string name, string fbxPath, Vector2 pos2, float yawDeg, bool addCollider, bool registerObb = false, PlacementCategory cat = PlacementCategory.StructureProp, float ySink = 0.0f)
         {
             if (!File.Exists(fbxPath)) return null;
-            float y = terrain.SampleHeight(new Vector3(pos2.x, 0f, pos2.y)) - ySink;
+            Bounds lbPre = GetModelLocalBounds(fbxPath, modelBoundsCache);
             Quaternion rot = Quaternion.Euler(0f, yawDeg, 0f);
+            float y = terrain.SampleHeight(new Vector3(pos2.x, 0f, pos2.y)) - ySink;
+            if (cat == PlacementCategory.Vehicle)
+            {
+                WorldObb2D preObb = ComputeCandidateObb(new Vector3(pos2.x, y, pos2.y), rot, Vector3.one, lbPre);
+                rot = AlignObbToFourCornerTerrain(terrain, in preObb, yawDeg, 14f);
+                SampleObbCornerHeights(terrain, in preObb, out float minCornerH, out float maxCornerH, out float avgCornerH);
+                y = (maxCornerH - minCornerH > 0.35f) ? avgCornerH : (Mathf.Min(minCornerH, avgCornerH) - Mathf.Max(0.01f, ySink));
+            }
             GameObject go = SpawnModule(fbxPath, name, parent, new Vector3(pos2.x, y, pos2.y), rot, mats, addCollider: addCollider);
 
             // Apply v4 livery/bodywear materials on vignette vehicles so zero livery leaks happen!
@@ -7203,14 +7224,20 @@ public static class WorldCompilerEditor
                     PlaceVigItem(vGroup, $"VignetteProp_{vId}_Flood", pFlood, ToWorld(4.6f, -2.5f), rotY - 140f, true);
                     PlaceVigItem(vGroup, $"VignetteProp_{vId}_Gen", pGen, ToWorld(5.8f, -1.2f), rotY + 90f, true);
                     PlaceVigItem(vGroup, $"VignetteProp_{vId}_Warn", pWarn, ToWorld(0.2f, 2.8f), rotY, false);
-                    PlaceVigItem(vGroup, $"LotVehicle_{vId}_Pol", vPolice, ToWorld(-4.6f, -4.6f), rotY + 34f, true, true, PlacementCategory.Vehicle, -0.024f);
+                    Vector2 polA = ToWorld(-1.2f, -5.8f);
+                    Vector2 polB = ToWorld(1.2f, 5.8f);
+                    float spA = Mathf.Abs(terrain.SampleHeight(new Vector3(polA.x + 2.5f, 0f, polA.y)) - terrain.SampleHeight(new Vector3(polA.x - 2.5f, 0f, polA.y)))
+                              + Mathf.Abs(terrain.SampleHeight(new Vector3(polA.x, 0f, polA.y + 2.5f)) - terrain.SampleHeight(new Vector3(polA.x, 0f, polA.y - 2.5f)));
+                    float spB = Mathf.Abs(terrain.SampleHeight(new Vector3(polB.x + 2.5f, 0f, polB.y)) - terrain.SampleHeight(new Vector3(polB.x - 2.5f, 0f, polB.y)))
+                              + Mathf.Abs(terrain.SampleHeight(new Vector3(polB.x, 0f, polB.y + 2.5f)) - terrain.SampleHeight(new Vector3(polB.x, 0f, polB.y - 2.5f)));
+                    PlaceVigItem(vGroup, $"LotVehicle_{vId}_Pol", vPolice, spB < spA ? polB : polA, rotY + 22f, true, true, PlacementCategory.Vehicle, -0.024f);
                 }
                 else if (cat == "triage_medical")
                 {
                     PlaceVigItem(vGroup, $"VignetteProp_{vId}_Tent", pTriage, ToWorld(-1.5f, 0.0f), rotY, false, false, PlacementCategory.StructureProp, -0.03f);
                     PlaceVigItem(vGroup, $"VignetteProp_{vId}_Str1", pStretcher, ToWorld(-2.4f, 0.2f), rotY + 90f, false, false, PlacementCategory.StructureProp, -0.03f);
                     PlaceVigItem(vGroup, $"VignetteProp_{vId}_Str2", pStretcher, ToWorld(1.8f, -2.2f), rotY + 15f, false, false, PlacementCategory.StructureProp, -0.03f);
-                    PlaceVigItem(vGroup, $"LotVehicle_{vId}_RTW", vRtw, ToWorld(4.8f, 1.4f), rotY + 84f, true, true, PlacementCategory.Vehicle, -0.03f);
+                    PlaceVigItem(vGroup, $"LotVehicle_{vId}_RTW", vRtw, ToWorld(1.8f, -5.2f), rotY + 6f, true, true, PlacementCategory.Vehicle, -0.03f);
                     PlaceVigItem(vGroup, $"VignetteProp_{vId}_Gen", pGen, ToWorld(-5.2f, -2.8f), rotY, true);
                     PlaceVigItem(vGroup, $"VignetteProp_{vId}_Flood", pFlood, ToWorld(-4.8f, 2.6f), rotY + 45f, true);
                 }
@@ -10466,7 +10493,6 @@ public static class WorldCompilerEditor
         PlaceProp("Prop_PharmacyCounter_2m.fbx", "Prop_LabBench", At(5.52f, 0f, 1.65f), 270f);
         PlaceProp("Prop_MedShelf_2m.fbx", "Prop_LabShelf", At(4.25f, 0f, 1.24f), 0f);
 
-        PlaceProp("Prop_StorageRack.fbx", "Prop_StorageRack_A", At(5.56f, 0f, 4.45f), 270f);
         PlaceProp("Prop_StorageRack.fbx", "Prop_StorageRack_B", At(3.55f, 0f, 5.62f), 180f);
 
         PlaceProp("Prop_ExamTable.fbx", "Prop_ClinicExamTable", At(0.85f, fh, 5.45f), 0f);
@@ -11132,7 +11158,7 @@ public static class WorldCompilerEditor
                 AssetDatabase.CreateAsset(ivyMat, $"{MatRoot}/Mat_Apoc_IvyWeeds_V4.mat");
                 dict["Mat_Apoc_IvyWeeds_V4"] = ivyMat;
             }
-            ivyMat.SetColor("_BaseColor", Color.white);
+            ivyMat.SetColor("_BaseColor", new Color(0.56f, 0.60f, 0.48f, 1f));
             ivyMat.SetFloat("_AlphaClip", 1f);
             ivyMat.SetFloat("_Cutoff", 0.38f);
             ivyMat.SetFloat("_Cull", 0f);
