@@ -267,6 +267,9 @@ class TestWorldGenPipeline(unittest.TestCase):
             "build_worldgen_v2_assets.py",
             "build_suburb_environment.py",
             "build_streetscape_details.py",
+            "build_streetscape_details_v3.py",
+            "build_interior_props_v3.py",
+            "build_vehicles_v3.py",
             "build_characters_and_weapons.py",
             "build_milestone36_assets.py",
             "build_fp_weapons.py",
@@ -327,8 +330,9 @@ class TestWorldGenPipeline(unittest.TestCase):
                         f"{py_path.name} imports from forbidden legacy builder '{node.module}'",
                     )
 
-            # Collect docstring AST nodes so comments/docs mentioning other assets never cause false positives
-            docstring_nodes = set()
+            # Collect docstring AST nodes AND read-only lookdev preview functions (which only import FBXs to render
+            # showcase contact sheets; assert they never call export_scene.fbx!)
+            skip_nodes = set()
             for node in ast.walk(tree):
                 for attr in ("body", "orelse", "finalbody"):
                     lst = getattr(node, attr, None)
@@ -339,15 +343,20 @@ class TestWorldGenPipeline(unittest.TestCase):
                         and isinstance(lst[0].value, ast.Constant)
                         and isinstance(lst[0].value.value, str)
                     ):
-                        docstring_nodes.add(lst[0].value)
+                        skip_nodes.add(lst[0].value)
+                if isinstance(node, ast.FunctionDef) and "lookdev" in node.name.lower():
+                    for sub in ast.walk(node):
+                        if isinstance(sub, ast.Attribute) and sub.attr == "fbx" and isinstance(sub.value, ast.Attribute) and sub.value.attr == "export_scene":
+                            self.fail(f"{py_path.name}:{node.name} is a lookdev function and must not call export_scene.fbx")
+                        skip_nodes.add(sub)
 
             found: set[str] = set()
 
             # 1) Direct executable string literals ending with .fbx
             for node in ast.walk(tree):
+                if node in skip_nodes:
+                    continue
                 if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                    if node in docstring_nodes:
-                        continue
                     val = node.value.strip()
                     if val.lower().endswith(".fbx"):
                         base = os.path.basename(val)
@@ -359,7 +368,11 @@ class TestWorldGenPipeline(unittest.TestCase):
             helper_names = {
                 "export_building",
                 "export_vehicle",
+                "finalize_vehicle_object",
                 "export_prop",
+                "_export_prop",
+                "_ground_and_export",
+                "_build_bed_common",
                 "export_furniture",
                 "build_traffic_sign",
                 "build_groundcover_clump",
@@ -372,6 +385,10 @@ class TestWorldGenPipeline(unittest.TestCase):
                     found.add(val if val.lower().endswith(".fbx") else f"{val}.fbx")
 
             for node in ast.walk(tree):
+                if node in skip_nodes:
+                    continue
+                if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith("Prop_Veh_"):
+                    _record_asset_str(node.value)
                 if not isinstance(node, ast.Call):
                     continue
                 fname = (
@@ -394,6 +411,7 @@ class TestWorldGenPipeline(unittest.TestCase):
                             f"Mod_Wall_Ext_{v}_2m.fbx",
                             f"Mod_Wall_Ext_Door_{v}_2m.fbx",
                             f"Mod_Wall_Ext_Window_{v}_2m.fbx",
+                            f"Mod_Wall_Ext_WindowBroken_{v}_2m.fbx",
                             f"Mod_Wall_Ext_WindowBoarded_{v}_2m.fbx",
                             f"Mod_CornerPillar_{v}.fbx",
                         ):
@@ -449,6 +467,8 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertEqual(script_exports.get("weapon_v2_core.py"), set())
         self.assertEqual(script_exports.get("weapon_v2_baker.py"), set())
         self.assertEqual(script_exports.get("weapon_v2_preview.py"), set())
+        self.assertEqual(script_exports.get("env_v4_baker.py"), set())
+        self.assertEqual(script_exports.get("prop_v4_baker.py"), set())
 
         # Single character builder must own ALL 5 official Humanoid character FBXs
         expected_characters_all = {
@@ -521,11 +541,25 @@ class TestWorldGenPipeline(unittest.TestCase):
         }
         self.assertEqual(script_exports.get("build_vegetation_v3.py"), expected_v3_vegetation)
         self.assertEqual(len(script_exports.get("build_suburb_buildings_v3.py", set())), 12)
-        self.assertEqual(len(script_exports.get("build_vehicles_v3.py", set())), 7)
-        self.assertEqual(len(script_exports.get("build_streetscape_details_v3.py", set())), 9)
-        self.assertEqual(len(script_exports.get("build_interior_props_v3.py", set())), 11)
-        self.assertIn("Prop_SchoolDeskRow_V3.fbx", script_exports.get("build_interior_props_v3.py", set()))
-        self.assertIn("Prop_SchoolChalkboard_V3.fbx", script_exports.get("build_interior_props_v3.py", set()))
+        self.assertEqual(len(script_exports.get("build_vehicles_v4.py", set())), 10)
+        self.assertIn("Prop_Veh_PoliceTransporter_V4.fbx", script_exports.get("build_vehicles_v4.py", set()))
+        self.assertIn("Prop_Veh_AmbulanceRTW_V3.fbx", script_exports.get("build_vehicles_v4.py", set()))
+        self.assertEqual(len(script_exports.get("build_streetscape_v4.py", set())), 20)
+        self.assertIn("Prop_TriageTent_V4.fbx", script_exports.get("build_streetscape_v4.py", set()))
+        self.assertEqual(len(script_exports.get("build_interior_props_v4.py", set())), 22)
+        self.assertIn("Prop_SchoolDeskRow_V3.fbx", script_exports.get("build_interior_props_v4.py", set()))
+        self.assertIn("Prop_SchoolChalkboard_V3.fbx", script_exports.get("build_interior_props_v4.py", set()))
+        self.assertEqual(
+            script_exports.get("build_apoc_dressing_v4.py", set()),
+            {
+                "Prop_Apoc_AsphaltWeeds_V4.fbx",
+                "Prop_Apoc_AsphaltWeedPatch_V4.fbx",
+                "Prop_Apoc_WallIvy_2m_V4.fbx",
+                "Prop_Apoc_WallIvy_Corner_V4.fbx",
+            },
+        )
+        self.assertIn("Mod_EntranceSteps_2m.fbx", script_exports.get("build_modular_kit_suburb.py", set()))
+        self.assertIn("Mod_Wall_Ext_WindowBroken_Clinker_2m.fbx", script_exports.get("build_modular_kit_suburb.py", set()))
         self.assertIn("Landmark_ExfilTunnel_Portal.fbx", script_exports.get("build_hero_landmarks_sectors.py", set()))
         self.assertEqual(len(script_exports.get("build_garden_and_fences.py", set())), 14)
         self.assertEqual(len(script_exports.get("build_gameplay_props.py", set())), 8)

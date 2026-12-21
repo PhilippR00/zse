@@ -25,6 +25,16 @@ Shader "ZSE/EnvironmentPBR"
         _DryMossColor("Dry Plinth Moss Color", Color) = (0.24, 0.29, 0.20, 1)
         _UseObjectYPlinth("Use Object Local Y for Plinth (0=Off, 1=On)", Range(0.0, 1.0)) = 1.0
 
+        [Header(V4 Weathering Streaks and Vertex Masks)]
+        _VertexWeatheringStrength("Vertex Color Weathering Strength", Range(0.0, 1.5)) = 0.65
+        _VertexGrimeColor("Vertex Grime Color (R invert mask)", Color) = (0.17, 0.16, 0.14, 1)
+        _VertexMossColor("Vertex Moss Color (G invert mask)", Color) = (0.20, 0.27, 0.16, 1)
+        _VertexEdgeWearColor("Vertex Edge Wear Color (B invert mask)", Color) = (0.58, 0.55, 0.50, 1)
+        _StreakScale("Vertical Streak Scale", Range(0.05, 2.0)) = 0.42
+        _StreakStrength("Vertical Streak Strength", Range(0.0, 1.0)) = 0.26
+        _StreakColor("Vertical Streak Color", Color) = (0.16, 0.15, 0.13, 1)
+        _MoistureVar("Subtle Moisture Smoothness Var", Range(0.0, 0.25)) = 0.06
+
         [Header(Close Range Detail Normal)]
         [NoScaleOffset] _DetailBumpMap("Detail Normal Map", 2D) = "bump" {}
         _DetailTiling("Detail Tiling", Range(1.0, 16.0)) = 4.5
@@ -70,6 +80,14 @@ Shader "ZSE/EnvironmentPBR"
             half _DryMossStrength;
             half4 _DryMossColor;
             half _UseObjectYPlinth;
+            half _VertexWeatheringStrength;
+            half4 _VertexGrimeColor;
+            half4 _VertexMossColor;
+            half4 _VertexEdgeWearColor;
+            float _StreakScale;
+            half _StreakStrength;
+            half4 _StreakColor;
+            half _MoistureVar;
             float _DetailTiling;
             half _DetailBumpScale;
         CBUFFER_END
@@ -145,6 +163,7 @@ Shader "ZSE/EnvironmentPBR"
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
                 float4 tangentOS  : TANGENT;
+                float4 color      : COLOR;
                 float2 uv         : TEXCOORD0;
                 float2 lightmapUV : TEXCOORD1;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
@@ -161,6 +180,7 @@ Shader "ZSE/EnvironmentPBR"
                 float  localY     : TEXCOORD5;
                 half3  vertexSH   : TEXCOORD6;
                 float2 lightmapUV : TEXCOORD7;
+                half4  color      : TEXCOORD8;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -186,6 +206,7 @@ Shader "ZSE/EnvironmentPBR"
                 output.localY = input.positionOS.y;
                 output.lightmapUV = input.lightmapUV * unity_LightmapST.xy + unity_LightmapST.zw;
                 output.vertexSH = SampleProbeSHVertex(posInputs.positionWS, normInputs.normalWS, viewDirWS);
+                output.color = (half4)input.color;
                 return output;
             }
 
@@ -203,15 +224,16 @@ Shader "ZSE/EnvironmentPBR"
                 half4 baseSample = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
                 half3 albedo = baseSample.rgb * _BaseColor.rgb;
 
-                // 1. World-space dry macro-grunge breakup (eliminates tiling repetition on long walls & roofs)
+                // 1. World-space macro breakup (eliminates tiling repetition on long walls, asphalt & roofs)
                 float2 macroCoord = (input.positionWS.xz + input.positionWS.y * 0.45) * _MacroNoiseScale;
                 half macroN = (half)ZseFbm2D(macroCoord);
-                half breakup = 1.0h + (macroN - 0.5h) * (2.0h * _MacroVariation);
-                // Subtle warm-dust / cool-shadow micro shift (strictly dry late autumn)
-                half3 dryTint = lerp(half3(0.95h, 0.96h, 0.99h), half3(1.04h, 1.01h, 0.96h), macroN);
+                half wearMacroN = (half)ZseFbm2D(input.positionWS.xz * (_MacroNoiseScale * 2.35) + float2(7.1, 3.9));
+                half breakup = 1.0h + (macroN - 0.5h) * (2.0h * _MacroVariation) + (wearMacroN - 0.5h) * (_MacroVariation * 0.45h);
+                // Subtle warm-dust / cool-shadow micro shift (late autumn overcast)
+                half3 dryTint = lerp(half3(0.94h, 0.96h, 0.99h), half3(1.05h, 1.01h, 0.95h), macroN);
                 albedo *= breakup * dryTint;
 
-                // 2. Metallic & matte dry smoothness + micro-roughness variation
+                // 2. Metallic, smoothness & micro-roughness variation
                 half metallic = _Metallic;
                 half smoothness = _Smoothness;
                 #if defined(_METALLICSPECGLOSSMAP)
@@ -219,31 +241,71 @@ Shader "ZSE/EnvironmentPBR"
                     metallic = msSample.r * max(0.01h, _Metallic > 0.001h ? 1.0h : 0.0h) + (_Metallic * (1.0h - step(0.001h, msSample.r)));
                     smoothness = msSample.a * _Smoothness * 2.2h;
                 #endif
-                // Clamp dry masonry/plaster smoothness so surfaces stay authentic dry matte (never wet glossy!)
                 half microN = (half)ZseValueNoise2D(input.positionWS.xz * 0.75 + input.positionWS.y * 0.65);
                 smoothness = saturate(smoothness + (microN - 0.5h) * _MicroRoughnessVar);
 
-                // 3. Dry plinth dust & dry moss gradient near ground contact (grounds walls physically!)
-                if (_UseObjectYPlinth > 0.5h && _GroundDirtHeight > 0.01f)
+                // Subtle oil/moisture smoothness variation (broad low-frequency patches, restrained matte-satin)
+                half moisturePatch = (half)ZseFbm2D(input.positionWS.xz * 0.14 + input.positionWS.y * 0.08 + float2(21.4, 9.2));
+                half moistureMask = smoothstep(0.54h, 0.86h, moisturePatch);
+                smoothness = saturate(smoothness + moistureMask * _MoistureVar);
+                albedo *= (1.0h - moistureMask * 0.055h);
+
+                half wallMask = saturate(1.0h - abs(input.normalWS.y) * 0.78h);
+                half extraAO = 0.0h;
+
+                // 3. World-space vertical rain / dirt streaks on vertical walls
+                if (_StreakStrength > 0.005h)
                 {
-                    half noiseH = (macroN - 0.5h) * 0.35h;
-                    half hNorm = saturate((half)(input.localY / _GroundDirtHeight) + noiseH);
-                    half plinthMask = (1.0h - hNorm) * (1.0h - hNorm);
-                    // Apply stronger on vertical/lower wall surfaces (avoid staining flat upper roofs)
-                    half wallMask = saturate(1.0h - abs(input.normalWS.y) * 0.75h);
-                    half dirtFactor = plinthMask * wallMask * _GroundDirtStrength;
-                    albedo = lerp(albedo, _GroundDirtColor.rgb * (0.85h + 0.3h * microN), dirtFactor);
-
-                    // Dry dusty moss pockets right near base
-                    half mossNoise = saturate((macroN - 0.38h) * 2.4h);
-                    half mossFactor = plinthMask * wallMask * mossNoise * _DryMossStrength;
-                    albedo = lerp(albedo, _DryMossColor.rgb, mossFactor);
-
-                    // Dry dirt & moss are extra matte (reduces smoothness, zero wetness)
-                    smoothness *= (1.0h - saturate(dirtFactor + mossFactor) * 0.55h);
+                    float2 streakCoord = float2(input.positionWS.x + input.positionWS.z, input.positionWS.y * 0.18) * _StreakScale;
+                    half broadStreak = (half)ZseFbm2D(streakCoord);
+                    half fineStreak = (half)ZseValueNoise2D(float2(streakCoord.x * 2.65 + 4.3, streakCoord.y * 0.48));
+                    half streakCombined = broadStreak * 0.65h + fineStreak * 0.35h;
+                    half streakMask = smoothstep(0.45h, 0.84h, streakCombined) * wallMask;
+                    half streakFactor = streakMask * _StreakStrength;
+                    albedo = lerp(albedo, _StreakColor.rgb * (0.82h + 0.32h * microN), streakFactor);
+                    smoothness = lerp(smoothness, max(smoothness * 0.78h, 0.08h), streakFactor * 0.6h);
+                    extraAO += streakFactor * 0.22h;
                 }
 
-                // 4. Primary normal + close-range micro detail normal (fades smoothly by 12m)
+                // 4. Reinforced plinth dirt splash & patchy moss gradient near ground contact
+                if (_UseObjectYPlinth > 0.5h && _GroundDirtHeight > 0.01f)
+                {
+                    half noiseH = (macroN - 0.5h) * 0.42h;
+                    half hNorm = saturate((half)(input.localY / _GroundDirtHeight) + noiseH);
+                    half plinthMask = (1.0h - hNorm) * (1.0h - hNorm);
+                    half dirtSplash = saturate(0.75h + 0.55h * wearMacroN);
+                    half dirtFactor = saturate(plinthMask * wallMask * dirtSplash * _GroundDirtStrength);
+                    albedo = lerp(albedo, _GroundDirtColor.rgb * (0.82h + 0.34h * microN), dirtFactor);
+
+                    // Patchy moss pockets near base
+                    half mossNoise = saturate((macroN * 0.65h + wearMacroN * 0.35h - 0.34h) * 2.8h);
+                    half mossFactor = saturate(plinthMask * wallMask * mossNoise * _DryMossStrength * 1.15h);
+                    albedo = lerp(albedo, _DryMossColor.rgb * (0.84h + 0.28h * microN), mossFactor);
+
+                    // Plinth grime & moss stay matte
+                    smoothness *= (1.0h - saturate(dirtFactor + mossFactor) * 0.58h);
+                    extraAO += saturate(dirtFactor * 0.18h + mossFactor * 0.14h);
+                }
+
+                // 5. Inverted Vertex-Color weathering mask: white (1,1,1,1) = 0 weathering (100% legacy & Map02 safe!)
+                //    R = grime under sills/eaves, G = plinth/damp moss, B = edge wear / chipped trim
+                if (_VertexWeatheringStrength > 0.005h)
+                {
+                    half3 vcMask = saturate(1.0h - input.color.rgb) * _VertexWeatheringStrength;
+                    half vGrime = saturate(vcMask.r * (0.72h + 0.48h * wearMacroN));
+                    half vMoss = saturate(vcMask.g * (0.55h + 0.85h * saturate(macroN * 0.8h + 0.2h)));
+                    half vWear = saturate(vcMask.b * (0.70h + 0.45h * microN));
+
+                    albedo = lerp(albedo, _VertexGrimeColor.rgb * (0.82h + 0.32h * microN), saturate(vGrime * 0.72h));
+                    albedo = lerp(albedo, _VertexMossColor.rgb * (0.80h + 0.35h * wearMacroN), saturate(vMoss * 0.68h));
+                    albedo = lerp(albedo, lerp(albedo * 1.16h, _VertexEdgeWearColor.rgb, 0.55h), saturate(vWear * 0.48h));
+
+                    smoothness *= (1.0h - saturate(vGrime * 0.52h + vMoss * 0.60h));
+                    smoothness = saturate(smoothness + vWear * 0.04h);
+                    extraAO += saturate(vGrime * 0.28h + vMoss * 0.20h);
+                }
+
+                // 6. Primary normal + close-range micro detail normal (fades smoothly by 12m)
                 half3 normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv), _BumpScale);
                 if (_DetailBumpScale > 0.005h)
                 {
@@ -264,7 +326,7 @@ Shader "ZSE/EnvironmentPBR"
                 half3 finalN = NormalizeNormalPerPixel(TransformTangentToWorld(normalTS, half3x3(tWS, bWS, nWS)));
 
                 half aoSample = SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, input.uv).g;
-                half occlusion = lerp(1.0h, aoSample, _OcclusionStrength);
+                half occlusion = lerp(1.0h, aoSample, _OcclusionStrength) * (1.0h - saturate(extraAO));
 
                 SurfaceData surfaceData = (SurfaceData)0;
                 surfaceData.albedo = albedo;
@@ -272,7 +334,7 @@ Shader "ZSE/EnvironmentPBR"
                 surfaceData.metallic = saturate(metallic);
                 surfaceData.smoothness = saturate(smoothness);
                 surfaceData.normalTS = normalTS;
-                surfaceData.occlusion = occlusion;
+                surfaceData.occlusion = saturate(occlusion);
 
                 InputData inputData = (InputData)0;
                 inputData.positionWS = input.positionWS;
