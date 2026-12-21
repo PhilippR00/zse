@@ -108,10 +108,10 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.48
-  m_Height: 1.85
+  m_Radius: 0.45
+  m_Height: 1.43745
   m_Direction: 1
-  m_Center: {x: 0, y: 0.925, z: 0}
+  m_Center: {x: 0, y: 0.718725, z: 0}
 --- !u!114 &2233340065429620975
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -199,6 +199,10 @@ PrefabInstance:
       value: 0.046233203
       objectReference: {fileID: 0}
     - target: {fileID: 4580987918559930941, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4580987918559930941, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}
@@ -211,8 +215,16 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7065984022546761458, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7065984022546761458, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
       propertyPath: m_UpdateWhenOffscreen
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 9211337430643261059, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
+      propertyPath: m_RenderingLayerMask
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 9211337430643261059, guid: 423264e12d50c71428fed6fcdb4ad72b, type: 3}
       propertyPath: m_UpdateWhenOffscreen
