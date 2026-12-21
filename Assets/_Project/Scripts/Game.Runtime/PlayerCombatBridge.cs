@@ -1496,6 +1496,16 @@ namespace ZSE.Game.Runtime
             return applied;
         }
 
+        public void ApplyExternalMoveSlow(float durationSeconds, float speedMultiplier)
+        {
+            _combatState?.ApplyMoveSlow(durationSeconds, speedMultiplier);
+        }
+
+        public void ApplyExternalCombatStaminaDrain(float amount)
+        {
+            _combatState?.DrainCombatStamina(amount);
+        }
+
         public void SyncRemainingAmmoToLoadout(ActiveRaidLoadout loadout, string ammoItemId)
         {
             if (loadout == null || _combatState == null)
@@ -1729,7 +1739,18 @@ namespace ZSE.Game.Runtime
                             CombatHitZone hitZone = CombatHitZoneResolver.ClassifyTargetHit(target, closestHit.collider, closestHit.point, p0, segDir, isMelee: false);
                             int distDmg = BallisticsRules.EvaluateDamageAtDistance(result.Damage, hitTravelDist, effRange, maxRange, minFalloff);
                             int finalDmg = CombatImpactRules.ApplyHitZoneDamage(distDmg, hitZone, _config.HeadshotDamageMultiplier);
-                            bool pelletKilled = target.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone);
+                            bool mitigatedByArmor = false;
+                            bool pelletKilled;
+                            if (target is ZombieEnemyController zombieTarget)
+                            {
+                                pelletKilled = zombieTarget.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone, stats.WeaponId, isMelee: false, out mitigatedByArmor);
+                            }
+                            else
+                            {
+                                pelletKilled = target.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone);
+                            }
+
+                            CombatSurfaceType impactSurface = mitigatedByArmor ? CombatSurfaceType.Metal : CombatSurfaceType.Flesh;
 
                             bool prioritizeThis = !hitAny || hitZone == CombatHitZone.Head;
                             hitAny = true;
@@ -1737,16 +1758,19 @@ namespace ZSE.Game.Runtime
                             {
                                 LastHitZone = hitZone;
                                 LastImpactPoint = closestHit.point;
-                                LastImpactSurface = CombatSurfaceType.Flesh;
+                                LastImpactSurface = impactSurface;
                                 broadcastImpactPoint = closestHit.point;
                                 broadcastImpactNormal = hitNormal;
-                                broadcastSurface = CombatSurfaceType.Flesh;
+                                broadcastSurface = impactSurface;
                                 broadcastHitZone = hitZone;
                             }
 
-                            if (!hasAudioImpact || audioSurface != CombatSurfaceType.Flesh || hitZone == CombatHitZone.Head)
+                            if (!hasAudioImpact ||
+                                (audioSurface != CombatSurfaceType.Flesh && audioSurface != CombatSurfaceType.Metal) ||
+                                (audioSurface == CombatSurfaceType.Metal && impactSurface == CombatSurfaceType.Flesh) ||
+                                hitZone == CombatHitZone.Head)
                             {
-                                audioSurface = CombatSurfaceType.Flesh;
+                                audioSurface = impactSurface;
                                 audioHitZone = hitZone;
                                 hasAudioImpact = true;
                             }
@@ -1756,7 +1780,7 @@ namespace ZSE.Game.Runtime
                                 HitPoint = closestHit.point,
                                 HitNormal = hitNormal,
                                 AttackDirection = segDir,
-                                SurfaceType = CombatSurfaceType.Flesh,
+                                SurfaceType = impactSurface,
                                 HitZone = hitZone,
                                 WeaponId = stats.WeaponId,
                                 Attachments = stats.Attachments,
@@ -2059,6 +2083,7 @@ namespace ZSE.Game.Runtime
                 Vector3 hitPoint = candidate.HitPoint;
                 Vector3 hitNormal = -flatDir;
                 CombatHitZone hitZone = CombatHitZone.Body;
+                CombatSurfaceType impactSurface = CombatSurfaceType.Flesh;
                 bool killed = false;
 
                 if (candidate.IsFriendlyFire)
@@ -2070,7 +2095,18 @@ namespace ZSE.Game.Runtime
                     hitPoint = ResolveMeleeContactPointWithCollider(origin, direction, result.RangeMeters, candidate.Target, transform, _meleeLosBuffer, out hitNormal, out Collider hitCollider);
                     hitZone = CombatHitZoneResolver.ClassifyTargetHit(candidate.Target, hitCollider, hitPoint, origin, direction, isMelee: true);
                     int finalDmg = CombatImpactRules.ApplyHitZoneDamage(result.Damage, hitZone, _config.HeadshotDamageMultiplier);
-                    killed = candidate.Target.ApplyHostDamage(finalDmg, hitPoint, direction, profile.KnockbackImpulseMeters, hitZone);
+                    if (candidate.Target is ZombieEnemyController zombieTarget)
+                    {
+                        killed = zombieTarget.ApplyHostDamage(finalDmg, hitPoint, direction, profile.KnockbackImpulseMeters, hitZone, meleeId, isMelee: true, out bool mitigatedByArmor);
+                        if (mitigatedByArmor)
+                        {
+                            impactSurface = CombatSurfaceType.Metal;
+                        }
+                    }
+                    else
+                    {
+                        killed = candidate.Target.ApplyHostDamage(finalDmg, hitPoint, direction, profile.KnockbackImpulseMeters, hitZone);
+                    }
                     if (killed)
                     {
                         killedTarget = true;
@@ -2091,10 +2127,10 @@ namespace ZSE.Game.Runtime
                 {
                     LastHitZone = hitZone;
                     LastImpactPoint = hitPoint;
-                    LastImpactSurface = CombatSurfaceType.Flesh;
+                    LastImpactSurface = impactSurface;
                     broadcastImpactPoint = hitPoint;
                     broadcastImpactNormal = hitNormal;
-                    broadcastSurface = CombatSurfaceType.Flesh;
+                    broadcastSurface = impactSurface;
                     broadcastHitZone = hitZone;
                 }
 
@@ -2103,7 +2139,7 @@ namespace ZSE.Game.Runtime
                     HitPoint = hitPoint,
                     HitNormal = hitNormal,
                     AttackDirection = direction,
-                    SurfaceType = CombatSurfaceType.Flesh,
+                    SurfaceType = impactSurface,
                     HitZone = hitZone,
                     WeaponId = meleeId,
                     Attachments = WeaponAttachmentFlags.None,
@@ -2120,7 +2156,8 @@ namespace ZSE.Game.Runtime
             if (hitAny)
             {
                 ApplyWeaponCameraKick(profile, isCrouching, strengthMultiplier: 1.0f);
-                audio?.PlayCombatImpact(CombatSurfaceType.Flesh, LastHitZone, isMelee: true, isKill: killedTarget);
+                CombatSurfaceType meleeAudioSurface = LastImpactSurface == CombatSurfaceType.Metal ? CombatSurfaceType.Metal : CombatSurfaceType.Flesh;
+                audio?.PlayCombatImpact(meleeAudioSurface, LastHitZone, isMelee: true, isKill: killedTarget);
             }
             else
             {

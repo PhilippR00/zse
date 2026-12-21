@@ -18,6 +18,9 @@ namespace ZSE.Game.Runtime
 
         private const int MaxMuzzleLights = 4;
         private const int MaxWorldTracers = 8;
+        private const int MaxScreamRings = 4;
+        private const int ScreamRingSegments = 24;
+        private const float ScreamRingDurationSeconds = 0.65f;
         private const int MaxDecalRaycastHits = 12;
         private const float AtlasDecalUvScale = 0.484f;
         private const float AtlasUvMargin = 0.008f;
@@ -34,11 +37,18 @@ namespace ZSE.Game.Runtime
             public float InitialIntensity;
         }
 
+        private struct ScreamRingSlot
+        {
+            public LineRenderer Ring;
+            public float RemainingSeconds;
+        }
+
         [SerializeField] private Material _particleMaterialAsset;
 
         private readonly List<Material> _ownedFallbackMaterials = new List<Material>(8);
         private readonly MuzzleLightSlot[] _muzzleLights = new MuzzleLightSlot[MaxMuzzleLights];
         private readonly CombatTracerPresenter[] _worldTracers = new CombatTracerPresenter[MaxWorldTracers];
+        private readonly ScreamRingSlot[] _screamRings = new ScreamRingSlot[MaxScreamRings];
         private readonly DecalProjector[] _bloodDecalPool = new DecalProjector[MaxBloodDecals];
         private readonly DecalProjector[] _bulletHoleDecalPool = new DecalProjector[MaxBulletHoleDecals];
         private readonly RaycastHit[] _decalRaycastHits = new RaycastHit[MaxDecalRaycastHits];
@@ -47,6 +57,7 @@ namespace ZSE.Game.Runtime
         private Transform _decalPoolRoot;
         private Transform _lightPoolRoot;
         private Transform _tracerPoolRoot;
+        private Transform _screamRingPoolRoot;
 
         private Material _muzzleFlashMat;
         private Material _smokeDustMat;
@@ -76,6 +87,7 @@ namespace ZSE.Game.Runtime
 
         private int _muzzleLightCursor;
         private int _worldTracerCursor;
+        private int _screamRingCursor;
         private int _bloodDecalCursor;
         private int _bulletHoleDecalCursor;
         private int _activeBloodDecalCount;
@@ -101,6 +113,7 @@ namespace ZSE.Game.Runtime
         public int TotalImpactEmitCount { get; private set; }
         public int TotalMuzzleFireCount { get; private set; }
         public bool LastAfterSmokeEmitted { get; private set; }
+        public int TotalScreamRingCount { get; private set; }
 
         public static ZseCombatAndWorldVfx FindOrResolve(ref ZseCombatAndWorldVfx cached)
         {
@@ -201,6 +214,8 @@ namespace ZSE.Game.Runtime
                     tracer.Tick(dt);
                 }
             }
+
+            TickScreamRings(dt);
         }
 
         public void PlayMuzzleFire(in CombatMuzzleFireEvent evt)
@@ -588,6 +603,32 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        public void PlayHowlerScreamRing(Vector3 worldPos)
+        {
+            EnsureInitialized();
+            int idx = _screamRingCursor;
+            _screamRingCursor = (_screamRingCursor + 1) % MaxScreamRings;
+
+            LineRenderer ring = _screamRings[idx].Ring;
+            if (ring != null)
+            {
+                ring.transform.position = worldPos + (Vector3.up * 1.15f);
+                ring.transform.localScale = new Vector3(0.4f, 1f, 0.4f);
+                Color startCol = Color.Lerp(ZseArtPalette.WeatheredPlaster, ZseArtPalette.BloodStainDark, 0.52f);
+                startCol.a = 0.55f;
+                ring.startColor = startCol;
+                ring.endColor = startCol;
+                ring.widthMultiplier = 0.14f;
+                ring.enabled = true;
+                _screamRings[idx].RemainingSeconds = ScreamRingDurationSeconds;
+            }
+
+            Color dustTint = Color.Lerp(ZseArtPalette.WeatheredPlaster, ZseArtPalette.BloodStainDark, 0.35f);
+            dustTint.a = 0.36f;
+            EmitDustCluster(2, worldPos + (Vector3.up * 1.15f), Vector3.up, 6, dustTint, 0.24f, 0.46f);
+            TotalScreamRingCount++;
+        }
+
         public void ClearAllDecals()
         {
             for (int i = 0; i < _bloodDecalPool.Length; i++)
@@ -937,6 +978,7 @@ namespace ZSE.Game.Runtime
             BuildMuzzleLightPool();
             BuildDecalPools();
             BuildWorldTracerPool();
+            BuildScreamRingPool();
         }
 
         private void LoadMaterials()
@@ -1194,6 +1236,79 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < MaxWorldTracers; i++)
             {
                 _worldTracers[i] = new CombatTracerPresenter($"WorldTracer_{i}");
+            }
+        }
+
+        private void BuildScreamRingPool()
+        {
+            var rootGo = new GameObject("PooledScreamRings");
+            rootGo.transform.SetParent(transform, false);
+            _screamRingPoolRoot = rootGo.transform;
+
+            var unitCircle = new Vector3[ScreamRingSegments];
+            for (int s = 0; s < ScreamRingSegments; s++)
+            {
+                float angle = (s / (float)ScreamRingSegments) * Mathf.PI * 2f;
+                unitCircle[s] = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+            }
+
+            for (int i = 0; i < MaxScreamRings; i++)
+            {
+                var ringGo = new GameObject($"HowlerScreamRing_{i}");
+                ringGo.transform.SetParent(_screamRingPoolRoot, false);
+                LineRenderer lr = ringGo.AddComponent<LineRenderer>();
+                lr.useWorldSpace = false;
+                lr.loop = true;
+                lr.positionCount = ScreamRingSegments;
+                lr.SetPositions(unitCircle);
+                lr.widthMultiplier = 0.14f;
+                lr.shadowCastingMode = ShadowCastingMode.Off;
+                lr.receiveShadows = false;
+                lr.renderingLayerMask = ZseRenderingLayers.WorldLightMask;
+                if (_smokeDustMat != null)
+                {
+                    lr.sharedMaterial = _smokeDustMat;
+                }
+
+                lr.enabled = false;
+                _screamRings[i] = new ScreamRingSlot
+                {
+                    Ring = lr,
+                    RemainingSeconds = 0f
+                };
+            }
+        }
+
+        private void TickScreamRings(float dt)
+        {
+            for (int i = 0; i < _screamRings.Length; i++)
+            {
+                float remaining = _screamRings[i].RemainingSeconds;
+                LineRenderer ring = _screamRings[i].Ring;
+                if (ring == null || remaining <= 0f)
+                {
+                    continue;
+                }
+
+                remaining -= dt;
+                if (remaining <= 0f)
+                {
+                    _screamRings[i].RemainingSeconds = 0f;
+                    ring.enabled = false;
+                    continue;
+                }
+
+                _screamRings[i].RemainingSeconds = remaining;
+                float t = Mathf.Clamp01(1f - (remaining / ScreamRingDurationSeconds));
+                float eased = 1f - ((1f - t) * (1f - t));
+                float radius = Mathf.Lerp(0.4f, 9.5f, eased);
+                ring.transform.localScale = new Vector3(radius, 1f, radius);
+                ring.widthMultiplier = Mathf.Lerp(0.16f, 0.03f, t);
+
+                Color c = Color.Lerp(ZseArtPalette.WeatheredPlaster, ZseArtPalette.BloodStainDark, 0.52f);
+                c.a = Mathf.Lerp(0.55f, 0f, t);
+                ring.startColor = c;
+                ring.endColor = c;
             }
         }
 

@@ -2290,7 +2290,16 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        public void NotifySquadMemberAttackedByZombie(ulong targetClientId, int damage, float infectionChance, EnemyArchetype archetype)
+        public void NotifySquadMemberAttackedByZombie(
+            ulong targetClientId,
+            int damage,
+            float infectionChance,
+            EnemyArchetype archetype,
+            float moveSlowSeconds = 0f,
+            float moveSlowMultiplier = 1f,
+            float combatStaminaDrain = 0f,
+            float knockbackMeters = 0f,
+            Vector3? attackerWorldPos = null)
         {
             if (!IsAuthority || _session == null || _session.Phase != GameLoopPhase.InRaid)
             {
@@ -2300,6 +2309,7 @@ namespace ZSE.Game.Runtime
             if (_participantSystem == null || _participantSystem.IsSoloSession)
             {
                 _combatBridge?.RequestApplyDamage(damage);
+                ApplyLocalZombieAttackDebuffs(moveSlowSeconds, moveSlowMultiplier, combatStaminaDrain, knockbackMeters, attackerWorldPos);
                 NotifyPlayerBitten(infectionChance, archetype);
                 return;
             }
@@ -2316,10 +2326,40 @@ namespace ZSE.Game.Runtime
             if (targetClientId == LocalClientId)
             {
                 SyncHostDamageOutcomeToLocalCombat(dmgRes);
+                ApplyLocalZombieAttackDebuffs(moveSlowSeconds, moveSlowMultiplier, combatStaminaDrain, knockbackMeters, attackerWorldPos);
                 NotifyPlayerBitten(infectionChance, archetype);
             }
 
             HandlePostDamageSquadOutcomes(targetClientId, dmgRes);
+        }
+
+        private void ApplyLocalZombieAttackDebuffs(
+            float moveSlowSeconds,
+            float moveSlowMultiplier,
+            float combatStaminaDrain,
+            float knockbackMeters,
+            Vector3? attackerWorldPos)
+        {
+            if (moveSlowSeconds > 0f && moveSlowMultiplier < 0.99f)
+            {
+                _combatBridge?.ApplyExternalMoveSlow(moveSlowSeconds, moveSlowMultiplier);
+            }
+
+            if (combatStaminaDrain > 0f)
+            {
+                _combatBridge?.ApplyExternalCombatStaminaDrain(combatStaminaDrain);
+            }
+
+            if (knockbackMeters > 0.05f && attackerWorldPos.HasValue && _playerController != null)
+            {
+                Vector3 away = _playerController.transform.position - attackerWorldPos.Value;
+                away.y = 0f;
+                if (away.sqrMagnitude > 0.0001f)
+                {
+                    away.Normalize();
+                    _playerController.ApplyExternalKnockback(away * knockbackMeters);
+                }
+            }
         }
 
         public void NotifySquadMemberAttackedByRaider(ulong targetClientId, int damage, float bleedChance, RaiderCombatStyle style)

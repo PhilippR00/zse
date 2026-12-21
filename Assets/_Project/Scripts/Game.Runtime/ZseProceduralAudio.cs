@@ -69,6 +69,9 @@ namespace ZSE.Game.Runtime
         private AudioClip _clipImpactDirt;
         private AudioClip _clipMeleeImpactHard;
         private AudioClip _clipMeleeImpactMetal;
+        private AudioClip _clipHowlerScream;
+        private AudioClip _clipBruiserRoar;
+        private AudioClip _clipDoorKnock;
 
         private float _footstepTimer;
         private int _lastAlarmPulseCount;
@@ -238,6 +241,9 @@ namespace ZSE.Game.Runtime
             DestroyClip(ref _clipImpactDirt);
             DestroyClip(ref _clipMeleeImpactHard);
             DestroyClip(ref _clipMeleeImpactMetal);
+            DestroyClip(ref _clipHowlerScream);
+            DestroyClip(ref _clipBruiserRoar);
+            DestroyClip(ref _clipDoorKnock);
         }
 
         private static void DestroyClip(ref AudioClip clip)
@@ -454,6 +460,30 @@ namespace ZSE.Game.Runtime
             if (atten <= 0.02f) return;
 
             PlayOneShotSafe(_clipFootstep, (isSprinting ? 0.36f : 0.22f) * atten, UnityEngine.Random.Range(0.90f, 1.10f));
+        }
+
+        public void PlayWorldHowlerScream(Vector3 worldPos)
+        {
+            float atten = ComputeWorldAttenuation(worldPos, 85f);
+            if (atten <= 0.02f) return;
+
+            PlayOneShotSafe(_clipHowlerScream, 0.78f * atten, UnityEngine.Random.Range(0.95f, 1.05f));
+        }
+
+        public void PlayWorldBruiserRoar(Vector3 worldPos)
+        {
+            float atten = ComputeWorldAttenuation(worldPos, 52f);
+            if (atten <= 0.02f) return;
+
+            PlayOneShotSafe(_clipBruiserRoar, 0.72f * atten, UnityEngine.Random.Range(0.92f, 1.04f));
+        }
+
+        public void PlayWorldDoorKnock(Vector3 worldPos)
+        {
+            float atten = ComputeWorldAttenuation(worldPos, 35f);
+            if (atten <= 0.02f) return;
+
+            PlayOneShotSafe(_clipDoorKnock, 0.56f * atten, UnityEngine.Random.Range(0.90f, 1.08f));
         }
 
         public void PlayCombatImpact(CombatSurfaceType surface, CombatHitZone hitZone, bool isMelee, bool isKill)
@@ -1026,6 +1056,49 @@ namespace ZSE.Game.Runtime
                 float clang3 = Mathf.Sin(t * 2f * Mathf.PI * 1840f) * 0.20f * Mathf.Exp(-t * 26f);
                 float strike = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.42f * Mathf.Exp(-t * 62f);
                 return Mathf.Clamp((clang1 + clang2 + clang3 + strike) * 0.88f, -1f, 1f);
+            });
+
+            // Shrill FM-modulated Howler screech (phase-continuous 620 Hz -> 1480 Hz sweep + raspy noise)
+            _clipHowlerScream = SynthClip("ZSE_HowlerScream", 0.95f, (t, rng) =>
+            {
+                float norm = Mathf.Clamp01(t / 0.95f);
+                float env = Mathf.Min(1f, t / 0.055f) * Mathf.Exp(-Mathf.Max(0f, t - 0.30f) * 2.4f);
+                float basePhase = 2f * Mathf.PI * ((620f * t) + (452.63f * t * t));
+                float fmIndex = (1.6f + (1.4f * norm)) * Mathf.Sin(t * 2f * Mathf.PI * (34f + (18f * norm)));
+                float screech = Mathf.Sin(basePhase + fmIndex) * 0.56f;
+                float harmonic = Mathf.Sin((basePhase * 1.49f) + (fmIndex * 0.6f)) * 0.30f;
+                float rasp = (float)(rng.NextDouble() * 2.0 - 1.0) * (0.32f + (0.18f * norm));
+                return Mathf.Clamp((screech + harmonic + rasp) * env * 0.88f, -1f, 1f);
+            });
+
+            // Deep Bruiser charge roar (phase-continuous 95 Hz -> 62 Hz chest growl + sub-bass)
+            _clipBruiserRoar = SynthClip("ZSE_BruiserRoar", 0.75f, (t, rng) =>
+            {
+                float env = Mathf.Min(1f, t / 0.075f) * Mathf.Exp(-Mathf.Max(0f, t - 0.26f) * 3.0f);
+                float chestPhase = 2f * Mathf.PI * ((95f * t) - (22f * t * t));
+                float growlMod = 0.65f + (0.35f * Mathf.Sin(t * 2f * Mathf.PI * 24f));
+                float sub = Mathf.Sin(chestPhase * 0.5f) * 0.58f;
+                float chest = Mathf.Sin(chestPhase) * 0.62f * growlMod;
+                float grit = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.40f;
+                return Mathf.Clamp((sub + chest + grit) * env * 0.92f, -1f, 1f);
+            });
+
+            // Two dull hollow wood/door knocks (~140 Hz)
+            _clipDoorKnock = SynthClip("ZSE_DoorKnock", 0.32f, (t, rng) =>
+            {
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float k1 = (Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(148f, 92f, Mathf.Min(1f, t * 22f))) * 0.78f +
+                            Mathf.Sin(t * 2f * Mathf.PI * 245f) * 0.26f +
+                            noise * 0.35f) * Mathf.Exp(-t * 34f);
+                float k2 = 0f;
+                if (t >= 0.17f)
+                {
+                    float dt2 = t - 0.17f;
+                    k2 = (Mathf.Sin(dt2 * 2f * Mathf.PI * Mathf.Lerp(140f, 88f, Mathf.Min(1f, dt2 * 22f))) * 0.74f +
+                          Mathf.Sin(dt2 * 2f * Mathf.PI * 232f) * 0.24f +
+                          noise * 0.32f) * Mathf.Exp(-dt2 * 36f);
+                }
+                return Mathf.Clamp((k1 + k2) * 0.90f, -1f, 1f);
             });
         }
 

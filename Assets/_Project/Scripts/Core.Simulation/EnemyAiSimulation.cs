@@ -6,7 +6,31 @@ namespace ZSE.Core.Simulation
     public enum EnemyArchetype
     {
         Walker = 0,
-        Runner = 1
+        Runner = 1,
+        Howler = 2,
+        Riot = 3,
+        Crawler = 4,
+        Bruiser = 5
+    }
+
+    public enum EnemySpecialPhase
+    {
+        None = 0,
+        HowlerWindup = 1,
+        HowlerScreamEmit = 2,
+        BruiserChargeWindup = 3,
+        BruiserCharging = 4,
+        BruiserChargeRecovery = 5,
+        CrawlerAmbushCrouch = 6,
+        DormantResting = 7
+    }
+
+    public enum ZombieAmbientTrait
+    {
+        Standard = 0,
+        DormantSleeper = 1,
+        Feeder = 2,
+        DoorKnocker = 3
     }
 
     public enum EnemyAiState
@@ -35,6 +59,23 @@ namespace ZSE.Core.Simulation
         public float loseSightGraceSeconds = 4.0f;
         public float investigateTimeoutSeconds = 8.0f;
         public float infectionChanceOnHit = 0.30f;
+        public float bodyArmorDamageReduction = 0f;
+        public float attackMoveSlowSeconds = 0f;
+        public float attackMoveSlowMultiplier = 1.0f;
+        public float attackCombatStaminaDrain = 0f;
+        public float attackPlayerKnockbackMeters = 0f;
+        public float ambushRangeMeters = 0f;
+        public float screamWindupSeconds = 0f;
+        public float screamNoiseRadiusMeters = 0f;
+        public float screamCooldownSeconds = 0f;
+        public float screamFrenzyDurationSeconds = 0f;
+        public float chargeMinRangeMeters = 0f;
+        public float chargeMaxRangeMeters = 0f;
+        public float chargeWindupSeconds = 0f;
+        public float chargeSpeed = 0f;
+        public float chargeDurationSeconds = 0f;
+        public float chargeRecoverySeconds = 0f;
+        public float chargeCooldownSeconds = 0f;
     }
 
     public readonly struct AiTargetCandidate
@@ -87,6 +128,10 @@ namespace ZSE.Core.Simulation
             investigateTimeoutSeconds = 10.0f,
             infectionChanceOnHit = 0.42f
         };
+        public EnemyArchetypeConfigData howler = EnemyArchetypeConfig.DefaultHowlerData();
+        public EnemyArchetypeConfigData riot = EnemyArchetypeConfig.DefaultRiotData();
+        public EnemyArchetypeConfigData crawler = EnemyArchetypeConfig.DefaultCrawlerData();
+        public EnemyArchetypeConfigData bruiser = EnemyArchetypeConfig.DefaultBruiserData();
         public float raiderFirearmStyleProbability = 0.55f;
         public RaiderStyleConfigData raiderFirearm = RaiderStyleConfig.DefaultFirearmData();
         public RaiderStyleConfigData raiderMelee = RaiderStyleConfig.DefaultMeleeData();
@@ -109,6 +154,23 @@ namespace ZSE.Core.Simulation
         public float LoseSightGraceSeconds { get; }
         public float InvestigateTimeoutSeconds { get; }
         public float InfectionChanceOnHit { get; }
+        public float BodyArmorDamageReduction { get; }
+        public float AttackMoveSlowSeconds { get; }
+        public float AttackMoveSlowMultiplier { get; }
+        public float AttackCombatStaminaDrain { get; }
+        public float AttackPlayerKnockbackMeters { get; }
+        public float AmbushRangeMeters { get; }
+        public float ScreamWindupSeconds { get; }
+        public float ScreamNoiseRadiusMeters { get; }
+        public float ScreamCooldownSeconds { get; }
+        public float ScreamFrenzyDurationSeconds { get; }
+        public float ChargeMinRangeMeters { get; }
+        public float ChargeMaxRangeMeters { get; }
+        public float ChargeWindupSeconds { get; }
+        public float ChargeSpeed { get; }
+        public float ChargeDurationSeconds { get; }
+        public float ChargeRecoverySeconds { get; }
+        public float ChargeCooldownSeconds { get; }
 
         private EnemyArchetypeConfig(EnemyArchetypeConfigData data, EnemyArchetype fallbackArchetype)
         {
@@ -132,16 +194,201 @@ namespace ZSE.Core.Simulation
             LoseSightGraceSeconds = Math.Max(0.5f, data.loseSightGraceSeconds);
             InvestigateTimeoutSeconds = Math.Max(1.0f, data.investigateTimeoutSeconds);
             InfectionChanceOnHit = Math.Clamp(data.infectionChanceOnHit, 0f, 1f);
+            BodyArmorDamageReduction = Math.Clamp(SimMath.SanitizeFinite(data.bodyArmorDamageReduction, 0f), 0f, 0.95f);
+            AttackMoveSlowSeconds = Math.Max(0f, SimMath.SanitizeFinite(data.attackMoveSlowSeconds, 0f));
+            AttackMoveSlowMultiplier = SimMath.IsFinite(data.attackMoveSlowMultiplier) && data.attackMoveSlowMultiplier > 0f
+                ? Math.Clamp(data.attackMoveSlowMultiplier, 0.45f, 1.0f)
+                : 1.0f;
+            AttackCombatStaminaDrain = Math.Max(0f, SimMath.SanitizeFinite(data.attackCombatStaminaDrain, 0f));
+            AttackPlayerKnockbackMeters = Math.Max(0f, SimMath.SanitizeFinite(data.attackPlayerKnockbackMeters, 0f));
+            AmbushRangeMeters = Math.Max(0f, SimMath.SanitizeFinite(data.ambushRangeMeters, 0f));
+            ScreamWindupSeconds = Math.Max(0f, SimMath.SanitizeFinite(data.screamWindupSeconds, 0f));
+            ScreamNoiseRadiusMeters = Math.Max(0f, SimMath.SanitizeFinite(data.screamNoiseRadiusMeters, 0f));
+            ScreamCooldownSeconds = Math.Max(0f, SimMath.SanitizeFinite(data.screamCooldownSeconds, 0f));
+            ScreamFrenzyDurationSeconds = Math.Max(0f, SimMath.SanitizeFinite(data.screamFrenzyDurationSeconds, 0f));
+            ChargeMinRangeMeters = Math.Max(0f, SimMath.SanitizeFinite(data.chargeMinRangeMeters, 0f));
+            float rawChargeMax = Math.Max(0f, SimMath.SanitizeFinite(data.chargeMaxRangeMeters, 0f));
+            ChargeMaxRangeMeters = rawChargeMax > 0f ? Math.Max(ChargeMinRangeMeters, rawChargeMax) : 0f;
+            ChargeWindupSeconds = Math.Max(0f, SimMath.SanitizeFinite(data.chargeWindupSeconds, 0f));
+            ChargeSpeed = Math.Max(0f, SimMath.SanitizeFinite(data.chargeSpeed, 0f));
+            ChargeDurationSeconds = Math.Max(0f, SimMath.SanitizeFinite(data.chargeDurationSeconds, 0f));
+            ChargeRecoverySeconds = Math.Max(0f, SimMath.SanitizeFinite(data.chargeRecoverySeconds, 0f));
+            ChargeCooldownSeconds = Math.Max(0f, SimMath.SanitizeFinite(data.chargeCooldownSeconds, 0f));
         }
+
+        public static EnemyArchetypeConfigData DefaultHowlerData() => new EnemyArchetypeConfigData
+        {
+            archetype = "Howler",
+            displayName = "Howler",
+            maxHp = 45,
+            patrolSpeed = 1.5f,
+            chaseSpeed = 3.4f,
+            sightRangeMeters = 20.0f,
+            sightHalfAngleDegrees = 72.0f,
+            hearingMultiplier = 1.45f,
+            attackRangeMeters = 1.65f,
+            attackDamage = 12,
+            attackCooldownSeconds = 1.3f,
+            loseSightGraceSeconds = 5.0f,
+            investigateTimeoutSeconds = 9.0f,
+            infectionChanceOnHit = 0.25f,
+            screamWindupSeconds = 1.2f,
+            screamNoiseRadiusMeters = 85.0f,
+            screamCooldownSeconds = 14.0f,
+            screamFrenzyDurationSeconds = 6.0f
+        };
+
+        public static EnemyArchetypeConfigData DefaultRiotData() => new EnemyArchetypeConfigData
+        {
+            archetype = "Riot",
+            displayName = "Riot",
+            maxHp = 170,
+            patrolSpeed = 1.0f,
+            chaseSpeed = 1.7f,
+            sightRangeMeters = 14.0f,
+            sightHalfAngleDegrees = 54.0f,
+            hearingMultiplier = 0.95f,
+            attackRangeMeters = 1.95f,
+            attackDamage = 22,
+            attackCooldownSeconds = 1.5f,
+            loseSightGraceSeconds = 4.5f,
+            investigateTimeoutSeconds = 8.5f,
+            infectionChanceOnHit = 0.22f,
+            bodyArmorDamageReduction = 0.70f
+        };
+
+        public static EnemyArchetypeConfigData DefaultCrawlerData() => new EnemyArchetypeConfigData
+        {
+            archetype = "Crawler",
+            displayName = "Crawler",
+            maxHp = 65,
+            patrolSpeed = 0.9f,
+            chaseSpeed = 2.6f,
+            sightRangeMeters = 7.5f,
+            sightHalfAngleDegrees = 85.0f,
+            hearingMultiplier = 1.15f,
+            attackRangeMeters = 1.65f,
+            attackDamage = 16,
+            attackCooldownSeconds = 1.1f,
+            loseSightGraceSeconds = 4.5f,
+            investigateTimeoutSeconds = 7.5f,
+            infectionChanceOnHit = 0.50f,
+            ambushRangeMeters = 5.5f,
+            attackMoveSlowSeconds = 1.8f,
+            attackMoveSlowMultiplier = 0.58f
+        };
+
+        public static EnemyArchetypeConfigData DefaultBruiserData() => new EnemyArchetypeConfigData
+        {
+            archetype = "Bruiser",
+            displayName = "Bruiser",
+            maxHp = 240,
+            patrolSpeed = 1.0f,
+            chaseSpeed = 2.9f,
+            sightRangeMeters = 16.0f,
+            sightHalfAngleDegrees = 60.0f,
+            hearingMultiplier = 1.05f,
+            attackRangeMeters = 2.25f,
+            attackDamage = 30,
+            attackCooldownSeconds = 1.75f,
+            loseSightGraceSeconds = 5.5f,
+            investigateTimeoutSeconds = 9.5f,
+            infectionChanceOnHit = 0.25f,
+            attackCombatStaminaDrain = 32.0f,
+            attackPlayerKnockbackMeters = 2.4f,
+            chargeMinRangeMeters = 5.5f,
+            chargeMaxRangeMeters = 16.0f,
+            chargeWindupSeconds = 0.75f,
+            chargeSpeed = 4.8f,
+            chargeDurationSeconds = 2.0f,
+            chargeRecoverySeconds = 1.5f,
+            chargeCooldownSeconds = 8.0f
+        };
 
         public static EnemyArchetypeConfig FromData(EnemyArchetypeConfigData data, EnemyArchetype fallback) =>
             new EnemyArchetypeConfig(data, fallback);
+    }
+
+    public readonly struct ArmorMitigationResult
+    {
+        public int FinalDamage { get; }
+        public bool WasMitigatedByArmor { get; }
+
+        public ArmorMitigationResult(int finalDamage, bool wasMitigatedByArmor)
+        {
+            FinalDamage = finalDamage;
+            WasMitigatedByArmor = wasMitigatedByArmor;
+        }
+    }
+
+    /// <summary>
+    /// Stateless deterministic armor-mitigation rules for armored zombies (e.g. Riot).
+    /// Zero static reference fields (Unity 6.7 Roslyn UAL0010/UAL0013 safe).
+    /// </summary>
+    public static class ZombieArmorMitigationRules
+    {
+        public const float ArmorPiercingReduction = 0.15f;
+
+        public static bool IsArmorPiercingWeapon(string weaponId)
+        {
+            if (string.IsNullOrWhiteSpace(weaponId))
+            {
+                return false;
+            }
+
+            switch (weaponId.Trim())
+            {
+                case "gun_dmr_sks":
+                case "gun_sniper_308":
+                case "gun_shotgun_12g":
+                case "melee_crowbar":
+                case "melee_sledgehammer":
+                case "melee_fire_axe":
+                case "melee_pipe_wrench":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        public static ArmorMitigationResult EvaluateZombieHit(
+            EnemyArchetype archetype,
+            EnemyArchetypeConfig config,
+            int rawDamage,
+            CombatHitZone hitZone,
+            string weaponId,
+            bool isMelee)
+        {
+            if (rawDamage <= 0)
+            {
+                return new ArmorMitigationResult(0, false);
+            }
+
+            if (hitZone == CombatHitZone.Head || config == null || config.BodyArmorDamageReduction <= 0f)
+            {
+                return new ArmorMitigationResult(rawDamage, false);
+            }
+
+            if (IsArmorPiercingWeapon(weaponId))
+            {
+                int pierced = Math.Max(1, (int)Math.Round(rawDamage * (1f - ArmorPiercingReduction)));
+                return new ArmorMitigationResult(pierced, false);
+            }
+
+            float reduction = Math.Clamp(config.BodyArmorDamageReduction, 0f, 0.95f);
+            int reduced = Math.Max(1, (int)Math.Round(rawDamage * (1f - reduction)));
+            return new ArmorMitigationResult(reduced, true);
+        }
     }
 
     public sealed class EnemiesConfig
     {
         public EnemyArchetypeConfig Walker { get; }
         public EnemyArchetypeConfig Runner { get; }
+        public EnemyArchetypeConfig Howler { get; }
+        public EnemyArchetypeConfig Riot { get; }
+        public EnemyArchetypeConfig Crawler { get; }
+        public EnemyArchetypeConfig Bruiser { get; }
         public float RaiderFirearmStyleProbability { get; }
         public RaiderStyleConfig RaiderFirearm { get; }
         public RaiderStyleConfig RaiderMelee { get; }
@@ -151,16 +398,41 @@ namespace ZSE.Core.Simulation
             EnemyArchetypeConfig runner,
             RaiderStyleConfig raiderFirearm = null,
             RaiderStyleConfig raiderMelee = null,
-            float raiderFirearmStyleProbability = 0.55f)
+            float raiderFirearmStyleProbability = 0.55f,
+            EnemyArchetypeConfig howler = null,
+            EnemyArchetypeConfig riot = null,
+            EnemyArchetypeConfig crawler = null,
+            EnemyArchetypeConfig bruiser = null)
         {
             Walker = walker ?? throw new ArgumentNullException(nameof(walker));
             Runner = runner ?? throw new ArgumentNullException(nameof(runner));
+            Howler = howler ?? EnemyArchetypeConfig.FromData(EnemyArchetypeConfig.DefaultHowlerData(), EnemyArchetype.Howler);
+            Riot = riot ?? EnemyArchetypeConfig.FromData(EnemyArchetypeConfig.DefaultRiotData(), EnemyArchetype.Riot);
+            Crawler = crawler ?? EnemyArchetypeConfig.FromData(EnemyArchetypeConfig.DefaultCrawlerData(), EnemyArchetype.Crawler);
+            Bruiser = bruiser ?? EnemyArchetypeConfig.FromData(EnemyArchetypeConfig.DefaultBruiserData(), EnemyArchetype.Bruiser);
             RaiderFirearm = raiderFirearm ?? RaiderStyleConfig.FromData(RaiderStyleConfig.DefaultFirearmData(), RaiderCombatStyle.FirearmLoud);
             RaiderMelee = raiderMelee ?? RaiderStyleConfig.FromData(RaiderStyleConfig.DefaultMeleeData(), RaiderCombatStyle.MeleeStealth);
             RaiderFirearmStyleProbability = Math.Clamp(raiderFirearmStyleProbability, 0f, 1f);
         }
 
-        public EnemyArchetypeConfig Get(EnemyArchetype archetype) => archetype == EnemyArchetype.Runner ? Runner : Walker;
+        public EnemyArchetypeConfig Get(EnemyArchetype archetype)
+        {
+            switch (archetype)
+            {
+                case EnemyArchetype.Runner:
+                    return Runner;
+                case EnemyArchetype.Howler:
+                    return Howler;
+                case EnemyArchetype.Riot:
+                    return Riot;
+                case EnemyArchetype.Crawler:
+                    return Crawler;
+                case EnemyArchetype.Bruiser:
+                    return Bruiser;
+                default:
+                    return Walker;
+            }
+        }
 
         public RaiderStyleConfig GetRaider(RaiderCombatStyle style) =>
             style == RaiderCombatStyle.FirearmLoud ? RaiderFirearm : RaiderMelee;
@@ -173,7 +445,11 @@ namespace ZSE.Core.Simulation
                 EnemyArchetypeConfig.FromData(data.runner, EnemyArchetype.Runner),
                 RaiderStyleConfig.FromData(data.raiderFirearm ?? RaiderStyleConfig.DefaultFirearmData(), RaiderCombatStyle.FirearmLoud),
                 RaiderStyleConfig.FromData(data.raiderMelee ?? RaiderStyleConfig.DefaultMeleeData(), RaiderCombatStyle.MeleeStealth),
-                data.raiderFirearmStyleProbability > 0f ? data.raiderFirearmStyleProbability : 0.55f);
+                data.raiderFirearmStyleProbability > 0f ? data.raiderFirearmStyleProbability : 0.55f,
+                EnemyArchetypeConfig.FromData(data.howler ?? EnemyArchetypeConfig.DefaultHowlerData(), EnemyArchetype.Howler),
+                EnemyArchetypeConfig.FromData(data.riot ?? EnemyArchetypeConfig.DefaultRiotData(), EnemyArchetype.Riot),
+                EnemyArchetypeConfig.FromData(data.crawler ?? EnemyArchetypeConfig.DefaultCrawlerData(), EnemyArchetype.Crawler),
+                EnemyArchetypeConfig.FromData(data.bruiser ?? EnemyArchetypeConfig.DefaultBruiserData(), EnemyArchetype.Bruiser));
         }
 
         public static EnemiesConfig Default() => FromData(new EnemiesConfigData());
@@ -774,6 +1050,15 @@ namespace ZSE.Core.Simulation
         public bool EnteredChaseThisTick { get; }
         public bool IsRoamingPaused { get; }
         public SimVector3 AmbientLookTarget { get; }
+        public EnemySpecialPhase SpecialPhase { get; }
+        public bool EmittedHowlerScreamThisTick { get; }
+        public float HowlerScreamRadiusMeters { get; }
+        public float AttackMoveSlowSeconds { get; }
+        public float AttackMoveSlowMultiplier { get; }
+        public float AttackCombatStaminaDrain { get; }
+        public float AttackPlayerKnockbackMeters { get; }
+        public bool IsFrenzied { get; }
+        public bool EmittedDoorKnockThisTick { get; }
 
         public bool ShouldAttackRaider => ShouldAttackTarget && TargetFaction == CombatFaction.Raider;
 
@@ -813,6 +1098,51 @@ namespace ZSE.Core.Simulation
             bool enteredChaseThisTick,
             bool isRoamingPaused,
             SimVector3 ambientLookTarget)
+            : this(
+                state,
+                targetDestination,
+                desiredMoveSpeed,
+                shouldAttackTarget,
+                targetFaction,
+                targetEntityId,
+                attackDamage,
+                infectionChance,
+                enteredChaseThisTick,
+                isRoamingPaused,
+                ambientLookTarget,
+                EnemySpecialPhase.None,
+                false,
+                0f,
+                0f,
+                1.0f,
+                0f,
+                0f,
+                false,
+                false)
+        {
+        }
+
+        public EnemyTickDecision(
+            EnemyAiState state,
+            SimVector3 targetDestination,
+            float desiredMoveSpeed,
+            bool shouldAttackTarget,
+            CombatFaction targetFaction,
+            int targetEntityId,
+            int attackDamage,
+            float infectionChance,
+            bool enteredChaseThisTick,
+            bool isRoamingPaused,
+            SimVector3 ambientLookTarget,
+            EnemySpecialPhase specialPhase,
+            bool emittedHowlerScreamThisTick,
+            float howlerScreamRadiusMeters,
+            float attackMoveSlowSeconds,
+            float attackMoveSlowMultiplier,
+            float attackCombatStaminaDrain,
+            float attackPlayerKnockbackMeters,
+            bool isFrenzied,
+            bool emittedDoorKnockThisTick)
         {
             State = state;
             TargetDestination = targetDestination;
@@ -826,18 +1156,34 @@ namespace ZSE.Core.Simulation
             EnteredChaseThisTick = enteredChaseThisTick;
             IsRoamingPaused = isRoamingPaused;
             AmbientLookTarget = ambientLookTarget;
+            SpecialPhase = specialPhase;
+            EmittedHowlerScreamThisTick = emittedHowlerScreamThisTick;
+            HowlerScreamRadiusMeters = howlerScreamRadiusMeters;
+            AttackMoveSlowSeconds = attackMoveSlowSeconds;
+            AttackMoveSlowMultiplier = attackMoveSlowMultiplier;
+            AttackCombatStaminaDrain = attackCombatStaminaDrain;
+            AttackPlayerKnockbackMeters = attackPlayerKnockbackMeters;
+            IsFrenzied = isFrenzied;
+            EmittedDoorKnockThisTick = emittedDoorKnockThisTick;
         }
     }
 
     /// <summary>
-    /// Deterministic pure-C# zombie AI state machine (Walker & Runner) supporting sight cone,
-    /// noise perception via <see cref="NoiseEventBus"/>, chase/attack cooldowns, and death.
+    /// Deterministic pure-C# zombie AI state machine (Walker, Runner, Howler, Riot, Crawler, Bruiser) supporting sight cone,
+    /// noise perception via <see cref="NoiseEventBus"/>, special archetype phases, ambient traits, chase/attack cooldowns, and death.
     /// </summary>
     public sealed class EnemyAgentState
     {
         private const double NoiseMemorySeconds = 4.0;
         private const float ArrivalToleranceMeters = 1.25f;
         private const uint RoamSeedSalt = 0x5A524F4Du;
+        private const float FrenzyChaseSpeedMultiplier = 1.18f;
+        private const float DefaultHowlerFrenzySeconds = 6.0f;
+        private const float HowlerScreamMinRangeMeters = 2.5f;
+        private const float DormantWakeDistanceMeters = 6.0f;
+        private const float DormantSightRangeMultiplier = 0.55f;
+        private const float FeederSightRangeMultiplier = 0.60f;
+        private const float DoorKnockIntervalSeconds = 8.0f;
 
         private readonly RoamWanderController _roam;
         private float _attackCooldownRemaining;
@@ -845,6 +1191,17 @@ namespace ZSE.Core.Simulation
         private float _investigateTimerRemaining;
         private long _lastProcessedNoiseId;
         private bool _enteredChaseViaHerding;
+        private long _tickCounter;
+        private float _frenzyRemainingSeconds;
+        private float _screamWindupRemainingSeconds;
+        private float _screamCooldownRemainingSeconds;
+        private float _chargeWindupRemainingSeconds;
+        private float _chargeActiveRemainingSeconds;
+        private float _chargeRecoveryRemainingSeconds;
+        private float _chargeCooldownRemainingSeconds;
+        private SimVector3 _chargeLockedTargetPosition;
+        private SimVector3 _chargeLockedDirection;
+        private float _doorKnockTimerSeconds;
 
         public int EnemyId { get; }
         public EnemyArchetypeConfig Config { get; }
@@ -859,6 +1216,10 @@ namespace ZSE.Core.Simulation
         public SimVector3 CurrentRoamWaypoint => _roam.CurrentWaypoint;
         public bool IsRoamingPaused => _roam.IsPaused;
         public SimVector3 AmbientLookTarget => _roam.AmbientLookTarget;
+        public ZombieAmbientTrait AmbientTrait { get; private set; }
+        public bool IsAwakened { get; private set; }
+        public bool IsFrenzied => _frenzyRemainingSeconds > 0f;
+        public EnemySpecialPhase ActiveSpecialPhase { get; private set; }
 
         public EnemyAgentState(int enemyId, EnemyArchetypeConfig config, SimVector3 homePosition)
         {
@@ -866,6 +1227,7 @@ namespace ZSE.Core.Simulation
             Config = config ?? throw new ArgumentNullException(nameof(config));
             HomePosition = homePosition;
             _roam = new RoamWanderController(RoamBehaviorConfig.DefaultOutdoor);
+            AmbientTrait = ZombieAmbientTrait.Standard;
             Reset();
         }
 
@@ -879,7 +1241,46 @@ namespace ZSE.Core.Simulation
             _investigateTimerRemaining = 0f;
             _lastProcessedNoiseId = 0;
             _enteredChaseViaHerding = false;
+            _tickCounter = 0;
+            _frenzyRemainingSeconds = 0f;
+            _screamWindupRemainingSeconds = 0f;
+            _screamCooldownRemainingSeconds = 0f;
+            _chargeWindupRemainingSeconds = 0f;
+            _chargeActiveRemainingSeconds = 0f;
+            _chargeRecoveryRemainingSeconds = 0f;
+            _chargeCooldownRemainingSeconds = 0f;
+            _chargeLockedTargetPosition = HomePosition;
+            _chargeLockedDirection = SimVector3.Zero;
+            IsAwakened = AmbientTrait != ZombieAmbientTrait.DormantSleeper;
+            ActiveSpecialPhase = AmbientTrait == ZombieAmbientTrait.DormantSleeper
+                ? EnemySpecialPhase.DormantResting
+                : EnemySpecialPhase.None;
+            _doorKnockTimerSeconds = AmbientTrait == ZombieAmbientTrait.DoorKnocker
+                ? DoorKnockIntervalSeconds
+                : 0f;
             _roam.Reset(HomePosition, EnemyId, RoamSeedSalt);
+        }
+
+        public void ConfigureAmbientTrait(ZombieAmbientTrait trait)
+        {
+            AmbientTrait = trait;
+            IsAwakened = trait != ZombieAmbientTrait.DormantSleeper;
+            ActiveSpecialPhase = trait == ZombieAmbientTrait.DormantSleeper
+                ? EnemySpecialPhase.DormantResting
+                : EnemySpecialPhase.None;
+            _doorKnockTimerSeconds = trait == ZombieAmbientTrait.DoorKnocker
+                ? DoorKnockIntervalSeconds
+                : 0f;
+        }
+
+        public void ApplyFrenzyBoost(float durationSeconds)
+        {
+            if (IsDead || !SimMath.IsFinite(durationSeconds) || durationSeconds <= 0f)
+            {
+                return;
+            }
+
+            _frenzyRemainingSeconds = Math.Max(_frenzyRemainingSeconds, durationSeconds);
         }
 
         public void ConfigureRoaming(RoamBehaviorConfig config, SimVector3? customAnchor = null)
@@ -933,6 +1334,7 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
+            WakeUpIfDormant();
             float mul = SimMath.ClampFinite(graceSecondsMultiplier, 0.1f, 2.0f, 0.75f);
             CurrentTargetPosition = threatPosition;
             _loseSightTimerRemaining = Math.Max(0.25f, Config.LoseSightGraceSeconds * mul);
@@ -952,10 +1354,17 @@ namespace ZSE.Core.Simulation
             if (CurrentHp <= 0)
             {
                 State = EnemyAiState.Dead;
+                ActiveSpecialPhase = EnemySpecialPhase.None;
+                _screamWindupRemainingSeconds = 0f;
+                _chargeWindupRemainingSeconds = 0f;
+                _chargeActiveRemainingSeconds = 0f;
+                _chargeRecoveryRemainingSeconds = 0f;
+                _frenzyRemainingSeconds = 0f;
                 return true;
             }
 
-            // Taking damage immediately alerts the zombie toward the attacker.
+            // Taking damage immediately wakes sleepers and alerts the zombie toward the attacker.
+            WakeUpIfDormant();
             CurrentTargetPosition = attackerPosition;
             _loseSightTimerRemaining = Config.LoseSightGraceSeconds;
             _enteredChaseViaHerding = false;
@@ -1025,7 +1434,8 @@ namespace ZSE.Core.Simulation
 
         /// <summary>
         /// 3-faction Zombie AI tick: sees, chases, and attacks both Players and human Raiders,
-        /// and investigates audible noise events (including Raider gunshots) via <see cref="NoiseEventBus"/>.
+        /// handles archetype-specific phases (Howler scream, Bruiser charge, Crawler ambush/slow),
+        /// ambient traits (DormantSleeper, Feeder, DoorKnocker), and noise perception via <see cref="NoiseEventBus"/>.
         /// </summary>
         public EnemyTickDecision TickMultiTarget(
             double deltaSeconds,
@@ -1037,18 +1447,43 @@ namespace ZSE.Core.Simulation
         {
             if (IsDead)
             {
+                ActiveSpecialPhase = EnemySpecialPhase.None;
                 return new EnemyTickDecision(EnemyAiState.Dead, selfPosition, 0f, false, CombatFaction.Player, -1, 0, 0f, false, false, selfPosition);
             }
 
+            _tickCounter++;
             EnemyAiState previousState = State;
             float dt = (float)SimMath.SanitizeDelta(deltaSeconds);
+
             if (_attackCooldownRemaining > 0f)
             {
                 _attackCooldownRemaining = Math.Max(0f, _attackCooldownRemaining - dt);
             }
 
+            if (_frenzyRemainingSeconds > 0f)
+            {
+                _frenzyRemainingSeconds = Math.Max(0f, _frenzyRemainingSeconds - dt);
+            }
+
+            if (_screamCooldownRemainingSeconds > 0f && ActiveSpecialPhase != EnemySpecialPhase.HowlerWindup)
+            {
+                _screamCooldownRemainingSeconds = Math.Max(0f, _screamCooldownRemainingSeconds - dt);
+            }
+
+            if (_chargeCooldownRemainingSeconds > 0f &&
+                ActiveSpecialPhase != EnemySpecialPhase.BruiserChargeWindup &&
+                ActiveSpecialPhase != EnemySpecialPhase.BruiserCharging &&
+                ActiveSpecialPhase != EnemySpecialPhase.BruiserChargeRecovery)
+            {
+                _chargeCooldownRemainingSeconds = Math.Max(0f, _chargeCooldownRemainingSeconds - dt);
+            }
+
+            float effectiveChaseSpeed = GetEffectiveChaseSpeed();
+            float ambientSightMultiplier = GetAmbientSightMultiplier();
+
             bool anyLivingTarget = false;
             bool seesTarget = false;
+            bool dormantProximityWake = false;
             AiTargetCandidate bestTarget = default;
             float bestDist = float.MaxValue;
 
@@ -1063,12 +1498,17 @@ namespace ZSE.Core.Simulation
                     }
 
                     anyLivingTarget = true;
-                    if (!CanSeePlayer(selfPosition, selfForwardXZ, cand.Position, cand.HasLineOfSight, cand.SightRangeMultiplier))
+                    float dist = SimVector3.DistanceXZ(selfPosition, cand.Position);
+                    if (!IsAwakened && dist < DormantWakeDistanceMeters)
+                    {
+                        dormantProximityWake = true;
+                    }
+
+                    if (!CanSeePlayer(selfPosition, selfForwardXZ, cand.Position, cand.HasLineOfSight, cand.SightRangeMultiplier * ambientSightMultiplier))
                     {
                         continue;
                     }
 
-                    float dist = SimVector3.DistanceXZ(selfPosition, cand.Position);
                     if (!seesTarget || dist < bestDist)
                     {
                         seesTarget = true;
@@ -1076,6 +1516,271 @@ namespace ZSE.Core.Simulation
                         bestTarget = cand;
                     }
                 }
+            }
+
+            if (dormantProximityWake || seesTarget)
+            {
+                WakeUpIfDormant();
+            }
+
+            // Active Howler Wind-Up continues until completion (aborted only on death).
+            if (ActiveSpecialPhase == EnemySpecialPhase.HowlerWindup)
+            {
+                if (seesTarget)
+                {
+                    CurrentTargetPosition = bestTarget.Position;
+                    _loseSightTimerRemaining = Config.LoseSightGraceSeconds;
+                }
+
+                _screamWindupRemainingSeconds -= dt;
+                if (_screamWindupRemainingSeconds <= 0f)
+                {
+                    _screamWindupRemainingSeconds = 0f;
+                    _screamCooldownRemainingSeconds = Config.ScreamCooldownSeconds;
+                    ActiveSpecialPhase = EnemySpecialPhase.HowlerScreamEmit;
+                    if (noiseBus != null)
+                    {
+                        noiseBus.Emit(
+                            selfPosition,
+                            Config.ScreamNoiseRadiusMeters,
+                            1.0f,
+                            NoiseSourceType.HowlerScream,
+                            currentTimeSeconds,
+                            _tickCounter,
+                            CombatFaction.Zombie,
+                            EnemyId);
+                    }
+
+                    State = EnemyAiState.Chase;
+                    return new EnemyTickDecision(
+                        EnemyAiState.Chase,
+                        CurrentTargetPosition,
+                        0f,
+                        false,
+                        seesTarget ? bestTarget.Faction : CombatFaction.Player,
+                        seesTarget ? bestTarget.TargetId : -1,
+                        0,
+                        0f,
+                        false,
+                        false,
+                        CurrentTargetPosition,
+                        EnemySpecialPhase.HowlerScreamEmit,
+                        true,
+                        Config.ScreamNoiseRadiusMeters,
+                        0f,
+                        1.0f,
+                        0f,
+                        0f,
+                        IsFrenzied,
+                        false);
+                }
+
+                State = EnemyAiState.Chase;
+                return new EnemyTickDecision(
+                    EnemyAiState.Chase,
+                    CurrentTargetPosition,
+                    0f,
+                    false,
+                    seesTarget ? bestTarget.Faction : CombatFaction.Player,
+                    seesTarget ? bestTarget.TargetId : -1,
+                    0,
+                    0f,
+                    false,
+                    false,
+                    CurrentTargetPosition,
+                    EnemySpecialPhase.HowlerWindup,
+                    false,
+                    0f,
+                    0f,
+                    1.0f,
+                    0f,
+                    0f,
+                    IsFrenzied,
+                    false);
+            }
+
+            if (ActiveSpecialPhase == EnemySpecialPhase.HowlerScreamEmit)
+            {
+                ActiveSpecialPhase = EnemySpecialPhase.None;
+            }
+
+            // Active Bruiser Charge State Machine: Windup -> Charging -> Recovery.
+            if (ActiveSpecialPhase == EnemySpecialPhase.BruiserChargeWindup)
+            {
+                _chargeWindupRemainingSeconds -= dt;
+                if (_chargeWindupRemainingSeconds > 0f)
+                {
+                    State = EnemyAiState.Chase;
+                    return new EnemyTickDecision(
+                        EnemyAiState.Chase,
+                        _chargeLockedTargetPosition,
+                        0f,
+                        false,
+                        seesTarget ? bestTarget.Faction : CombatFaction.Player,
+                        seesTarget ? bestTarget.TargetId : -1,
+                        0,
+                        0f,
+                        false,
+                        false,
+                        _chargeLockedTargetPosition,
+                        EnemySpecialPhase.BruiserChargeWindup,
+                        false,
+                        0f,
+                        0f,
+                        1.0f,
+                        0f,
+                        0f,
+                        IsFrenzied,
+                        false);
+                }
+
+                _chargeWindupRemainingSeconds = 0f;
+                _chargeActiveRemainingSeconds = Config.ChargeDurationSeconds;
+                ActiveSpecialPhase = EnemySpecialPhase.BruiserCharging;
+                State = EnemyAiState.Chase;
+                return new EnemyTickDecision(
+                    EnemyAiState.Chase,
+                    GetChargeDestination(selfPosition),
+                    Config.ChargeSpeed,
+                    false,
+                    seesTarget ? bestTarget.Faction : CombatFaction.Player,
+                    seesTarget ? bestTarget.TargetId : -1,
+                    0,
+                    0f,
+                    false,
+                    false,
+                    _chargeLockedTargetPosition,
+                    EnemySpecialPhase.BruiserCharging,
+                    false,
+                    0f,
+                    0f,
+                    1.0f,
+                    0f,
+                    0f,
+                    IsFrenzied,
+                    false);
+            }
+
+            if (ActiveSpecialPhase == EnemySpecialPhase.BruiserCharging)
+            {
+                if (seesTarget && bestDist <= Config.AttackRangeMeters)
+                {
+                    _chargeActiveRemainingSeconds = 0f;
+                    _chargeRecoveryRemainingSeconds = Config.ChargeRecoverySeconds;
+                    _chargeCooldownRemainingSeconds = Config.ChargeCooldownSeconds;
+                    _attackCooldownRemaining = Config.AttackCooldownSeconds;
+                    ActiveSpecialPhase = EnemySpecialPhase.BruiserChargeRecovery;
+                    State = EnemyAiState.Attack;
+                    bool isPlayerTarget = bestTarget.Faction == CombatFaction.Player;
+                    return new EnemyTickDecision(
+                        EnemyAiState.Attack,
+                        bestTarget.Position,
+                        Config.ChargeSpeed,
+                        true,
+                        bestTarget.Faction,
+                        bestTarget.TargetId,
+                        Config.AttackDamage,
+                        isPlayerTarget ? Config.InfectionChanceOnHit : 0f,
+                        false,
+                        false,
+                        bestTarget.Position,
+                        EnemySpecialPhase.BruiserCharging,
+                        false,
+                        0f,
+                        0f,
+                        1.0f,
+                        isPlayerTarget ? Config.AttackCombatStaminaDrain : 0f,
+                        isPlayerTarget ? Config.AttackPlayerKnockbackMeters : 0f,
+                        IsFrenzied,
+                        false);
+                }
+
+                _chargeActiveRemainingSeconds -= dt;
+                if (_chargeActiveRemainingSeconds <= 0f)
+                {
+                    _chargeActiveRemainingSeconds = 0f;
+                    _chargeRecoveryRemainingSeconds = Config.ChargeRecoverySeconds;
+                    _chargeCooldownRemainingSeconds = Config.ChargeCooldownSeconds;
+                    ActiveSpecialPhase = EnemySpecialPhase.BruiserChargeRecovery;
+                    State = EnemyAiState.Chase;
+                    return new EnemyTickDecision(
+                        EnemyAiState.Chase,
+                        selfPosition,
+                        0f,
+                        false,
+                        CombatFaction.Player,
+                        -1,
+                        0,
+                        0f,
+                        false,
+                        false,
+                        _chargeLockedTargetPosition,
+                        EnemySpecialPhase.BruiserChargeRecovery,
+                        false,
+                        0f,
+                        0f,
+                        1.0f,
+                        0f,
+                        0f,
+                        IsFrenzied,
+                        false);
+                }
+
+                State = EnemyAiState.Chase;
+                return new EnemyTickDecision(
+                    EnemyAiState.Chase,
+                    GetChargeDestination(selfPosition),
+                    Config.ChargeSpeed,
+                    false,
+                    seesTarget ? bestTarget.Faction : CombatFaction.Player,
+                    seesTarget ? bestTarget.TargetId : -1,
+                    0,
+                    0f,
+                    false,
+                    false,
+                    _chargeLockedTargetPosition,
+                    EnemySpecialPhase.BruiserCharging,
+                    false,
+                    0f,
+                    0f,
+                    1.0f,
+                    0f,
+                    0f,
+                    IsFrenzied,
+                    false);
+            }
+
+            if (ActiveSpecialPhase == EnemySpecialPhase.BruiserChargeRecovery)
+            {
+                _chargeRecoveryRemainingSeconds -= dt;
+                if (_chargeRecoveryRemainingSeconds > 0f)
+                {
+                    State = EnemyAiState.Chase;
+                    return new EnemyTickDecision(
+                        EnemyAiState.Chase,
+                        selfPosition,
+                        0f,
+                        false,
+                        seesTarget ? bestTarget.Faction : CombatFaction.Player,
+                        seesTarget ? bestTarget.TargetId : -1,
+                        0,
+                        0f,
+                        false,
+                        false,
+                        CurrentTargetPosition,
+                        EnemySpecialPhase.BruiserChargeRecovery,
+                        false,
+                        0f,
+                        0f,
+                        1.0f,
+                        0f,
+                        0f,
+                        IsFrenzied,
+                        false);
+                }
+
+                _chargeRecoveryRemainingSeconds = 0f;
+                ActiveSpecialPhase = EnemySpecialPhase.None;
             }
 
             // 1) Sight has highest priority (closest visible Player or Raider)
@@ -1086,6 +1791,83 @@ namespace ZSE.Core.Simulation
                 _enteredChaseViaHerding = false;
                 CurrentTargetPosition = bestTarget.Position;
                 _loseSightTimerRemaining = Config.LoseSightGraceSeconds;
+                ActiveSpecialPhase = EnemySpecialPhase.None;
+
+                // Howler scream trigger when spotting a target beyond 2.5m off cooldown.
+                if (Config.Archetype == EnemyArchetype.Howler &&
+                    Config.ScreamWindupSeconds > 0f &&
+                    Config.ScreamNoiseRadiusMeters > 0f &&
+                    bestDist > HowlerScreamMinRangeMeters &&
+                    _screamCooldownRemainingSeconds <= 0f)
+                {
+                    _screamWindupRemainingSeconds = Config.ScreamWindupSeconds;
+                    ActiveSpecialPhase = EnemySpecialPhase.HowlerWindup;
+                    State = EnemyAiState.Chase;
+                    return new EnemyTickDecision(
+                        EnemyAiState.Chase,
+                        bestTarget.Position,
+                        0f,
+                        false,
+                        bestTarget.Faction,
+                        bestTarget.TargetId,
+                        0,
+                        0f,
+                        enteredChase,
+                        false,
+                        bestTarget.Position,
+                        EnemySpecialPhase.HowlerWindup,
+                        false,
+                        0f,
+                        0f,
+                        1.0f,
+                        0f,
+                        0f,
+                        IsFrenzied,
+                        false);
+                }
+
+                // Bruiser charge trigger when spotting a target inside [ChargeMinRange, ChargeMaxRange].
+                if (Config.Archetype == EnemyArchetype.Bruiser &&
+                    Config.ChargeSpeed > 0f &&
+                    Config.ChargeDurationSeconds > 0f &&
+                    Config.ChargeWindupSeconds > 0f &&
+                    _chargeCooldownRemainingSeconds <= 0f &&
+                    bestDist >= Config.ChargeMinRangeMeters &&
+                    bestDist <= Config.ChargeMaxRangeMeters)
+                {
+                    _chargeLockedTargetPosition = bestTarget.Position;
+                    SimVector3 dir = (bestTarget.Position - selfPosition).NormalizedXZ();
+                    if (dir.Equals(SimVector3.Zero))
+                    {
+                        dir = selfForwardXZ.NormalizedXZ();
+                    }
+
+                    _chargeLockedDirection = dir;
+                    _chargeWindupRemainingSeconds = Config.ChargeWindupSeconds;
+                    ActiveSpecialPhase = EnemySpecialPhase.BruiserChargeWindup;
+                    State = EnemyAiState.Chase;
+                    return new EnemyTickDecision(
+                        EnemyAiState.Chase,
+                        _chargeLockedTargetPosition,
+                        0f,
+                        false,
+                        bestTarget.Faction,
+                        bestTarget.TargetId,
+                        0,
+                        0f,
+                        enteredChase,
+                        false,
+                        _chargeLockedTargetPosition,
+                        EnemySpecialPhase.BruiserChargeWindup,
+                        false,
+                        0f,
+                        0f,
+                        1.0f,
+                        0f,
+                        0f,
+                        IsFrenzied,
+                        false);
+                }
 
                 if (bestDist <= Config.AttackRangeMeters)
                 {
@@ -1097,14 +1879,19 @@ namespace ZSE.Core.Simulation
                         _attackCooldownRemaining = Config.AttackCooldownSeconds;
                     }
 
-                    float infectionChance = performAttack && bestTarget.Faction == CombatFaction.Player
+                    bool isPlayerTarget = bestTarget.Faction == CombatFaction.Player;
+                    float infectionChance = performAttack && isPlayerTarget
                         ? Config.InfectionChanceOnHit
                         : 0f;
+                    float slowSeconds = performAttack && isPlayerTarget ? Config.AttackMoveSlowSeconds : 0f;
+                    float slowMultiplier = performAttack && isPlayerTarget ? Config.AttackMoveSlowMultiplier : 1.0f;
+                    float staminaDrain = performAttack && isPlayerTarget ? Config.AttackCombatStaminaDrain : 0f;
+                    float knockbackMeters = performAttack && isPlayerTarget ? Config.AttackPlayerKnockbackMeters : 0f;
 
                     return new EnemyTickDecision(
                         EnemyAiState.Attack,
                         bestTarget.Position,
-                        Config.ChaseSpeed,
+                        effectiveChaseSpeed,
                         performAttack,
                         bestTarget.Faction,
                         bestTarget.TargetId,
@@ -1112,14 +1899,23 @@ namespace ZSE.Core.Simulation
                         infectionChance,
                         enteredChase,
                         false,
-                        bestTarget.Position);
+                        bestTarget.Position,
+                        EnemySpecialPhase.None,
+                        false,
+                        0f,
+                        slowSeconds,
+                        slowMultiplier,
+                        staminaDrain,
+                        knockbackMeters,
+                        IsFrenzied,
+                        false);
                 }
 
                 State = EnemyAiState.Chase;
                 return new EnemyTickDecision(
                     EnemyAiState.Chase,
                     bestTarget.Position,
-                    Config.ChaseSpeed,
+                    effectiveChaseSpeed,
                     false,
                     bestTarget.Faction,
                     bestTarget.TargetId,
@@ -1127,10 +1923,19 @@ namespace ZSE.Core.Simulation
                     0f,
                     enteredChase,
                     false,
-                    bestTarget.Position);
+                    bestTarget.Position,
+                    EnemySpecialPhase.None,
+                    false,
+                    0f,
+                    0f,
+                    1.0f,
+                    0f,
+                    0f,
+                    IsFrenzied,
+                    false);
             }
 
-            // 2) Check noise bus if not actively seeing any living target (reacts to Player AND Raider gunshots!)
+            // 2) Check noise bus if not actively seeing any living target (reacts to Player, Raider, and other Howlers!)
             if (noiseBus != null &&
                 noiseBus.TryFindStrongestAudibleEvent(
                     selfPosition,
@@ -1141,12 +1946,29 @@ namespace ZSE.Core.Simulation
                 heard.Id != _lastProcessedNoiseId)
             {
                 _lastProcessedNoiseId = heard.Id;
-                CurrentTargetPosition = heard.Position;
-                _investigateTimerRemaining = Config.InvestigateTimeoutSeconds;
-                if (State != EnemyAiState.Chase)
+                if (heard.SourceType == NoiseSourceType.HowlerScream)
                 {
-                    _enteredChaseViaHerding = false;
-                    State = EnemyAiState.InvestigateNoise;
+                    if (heard.SourceEntityId != EnemyId)
+                    {
+                        WakeUpIfDormant();
+                        CurrentTargetPosition = heard.Position;
+                        _loseSightTimerRemaining = Math.Max(_loseSightTimerRemaining, Config.LoseSightGraceSeconds);
+                        _enteredChaseViaHerding = false;
+                        State = EnemyAiState.Chase;
+                        ApplyFrenzyBoost(DefaultHowlerFrenzySeconds);
+                        effectiveChaseSpeed = GetEffectiveChaseSpeed();
+                    }
+                }
+                else
+                {
+                    WakeUpIfDormant();
+                    CurrentTargetPosition = heard.Position;
+                    _investigateTimerRemaining = Config.InvestigateTimeoutSeconds;
+                    if (State != EnemyAiState.Chase)
+                    {
+                        _enteredChaseViaHerding = false;
+                        State = EnemyAiState.InvestigateNoise;
+                    }
                 }
             }
 
@@ -1171,10 +1993,11 @@ namespace ZSE.Core.Simulation
                     else
                     {
                         State = EnemyAiState.Chase;
+                        ActiveSpecialPhase = EnemySpecialPhase.None;
                         return new EnemyTickDecision(
                             EnemyAiState.Chase,
                             CurrentTargetPosition,
-                            Config.ChaseSpeed,
+                            effectiveChaseSpeed,
                             false,
                             CombatFaction.Player,
                             -1,
@@ -1182,7 +2005,16 @@ namespace ZSE.Core.Simulation
                             0f,
                             false,
                             false,
-                            CurrentTargetPosition);
+                            CurrentTargetPosition,
+                            EnemySpecialPhase.None,
+                            false,
+                            0f,
+                            0f,
+                            1.0f,
+                            0f,
+                            0f,
+                            IsFrenzied,
+                            false);
                     }
                 }
             }
@@ -1199,7 +2031,8 @@ namespace ZSE.Core.Simulation
                 }
                 else
                 {
-                    float investigateSpeed = Config.Archetype == EnemyArchetype.Runner ? Config.ChaseSpeed * 0.85f : Config.ChaseSpeed * 0.9f;
+                    float investigateSpeed = Config.Archetype == EnemyArchetype.Runner ? effectiveChaseSpeed * 0.85f : effectiveChaseSpeed * 0.9f;
+                    ActiveSpecialPhase = EnemySpecialPhase.None;
                     return new EnemyTickDecision(
                         EnemyAiState.InvestigateNoise,
                         CurrentTargetPosition,
@@ -1211,8 +2044,47 @@ namespace ZSE.Core.Simulation
                         0f,
                         false,
                         false,
-                        CurrentTargetPosition);
+                        CurrentTargetPosition,
+                        EnemySpecialPhase.None,
+                        false,
+                        0f,
+                        0f,
+                        1.0f,
+                        0f,
+                        0f,
+                        IsFrenzied,
+                        false);
                 }
+            }
+
+            // DormantSleeper stays completely still until awakened by proximity, sight, noise, damage, or herding.
+            if (!IsAwakened)
+            {
+                _enteredChaseViaHerding = false;
+                State = EnemyAiState.IdlePatrol;
+                ActiveSpecialPhase = EnemySpecialPhase.DormantResting;
+                CurrentTargetPosition = selfPosition;
+                return new EnemyTickDecision(
+                    EnemyAiState.IdlePatrol,
+                    selfPosition,
+                    0f,
+                    false,
+                    CombatFaction.Player,
+                    -1,
+                    0,
+                    0f,
+                    false,
+                    true,
+                    selfPosition,
+                    EnemySpecialPhase.DormantResting,
+                    false,
+                    0f,
+                    0f,
+                    1.0f,
+                    0f,
+                    0f,
+                    IsFrenzied,
+                    false);
             }
 
             // Default: IdlePatrol free-roam (or loose horde march around rally point)
@@ -1227,6 +2099,22 @@ namespace ZSE.Core.Simulation
                 out bool isPaused,
                 out SimVector3 ambientLook);
             CurrentTargetPosition = roamDest;
+
+            bool emittedDoorKnock = false;
+            if (isPaused && AmbientTrait == ZombieAmbientTrait.DoorKnocker)
+            {
+                _doorKnockTimerSeconds -= dt;
+                if (_doorKnockTimerSeconds <= 0f)
+                {
+                    emittedDoorKnock = true;
+                    _doorKnockTimerSeconds = DoorKnockIntervalSeconds;
+                }
+            }
+
+            ActiveSpecialPhase = isPaused && Config.Archetype == EnemyArchetype.Crawler
+                ? EnemySpecialPhase.CrawlerAmbushCrouch
+                : EnemySpecialPhase.None;
+
             return new EnemyTickDecision(
                 EnemyAiState.IdlePatrol,
                 roamDest,
@@ -1238,7 +2126,61 @@ namespace ZSE.Core.Simulation
                 0f,
                 false,
                 isPaused,
-                ambientLook);
+                ambientLook,
+                ActiveSpecialPhase,
+                false,
+                0f,
+                0f,
+                1.0f,
+                0f,
+                0f,
+                IsFrenzied,
+                emittedDoorKnock);
+        }
+
+        private float GetEffectiveChaseSpeed() =>
+            IsFrenzied ? Config.ChaseSpeed * FrenzyChaseSpeedMultiplier : Config.ChaseSpeed;
+
+        private float GetAmbientSightMultiplier()
+        {
+            if (!IsAwakened)
+            {
+                return DormantSightRangeMultiplier;
+            }
+
+            if (State == EnemyAiState.IdlePatrol && AmbientTrait == ZombieAmbientTrait.Feeder)
+            {
+                return FeederSightRangeMultiplier;
+            }
+
+            return 1.0f;
+        }
+
+        private void WakeUpIfDormant()
+        {
+            if (!IsAwakened)
+            {
+                IsAwakened = true;
+                if (ActiveSpecialPhase == EnemySpecialPhase.DormantResting)
+                {
+                    ActiveSpecialPhase = EnemySpecialPhase.None;
+                }
+            }
+        }
+
+        private SimVector3 GetChargeDestination(SimVector3 selfPosition)
+        {
+            if (SimVector3.DistanceXZ(selfPosition, _chargeLockedTargetPosition) > 0.5f)
+            {
+                return _chargeLockedTargetPosition;
+            }
+
+            if (!_chargeLockedDirection.Equals(SimVector3.Zero))
+            {
+                return selfPosition + (_chargeLockedDirection * 6.0f);
+            }
+
+            return _chargeLockedTargetPosition;
         }
     }
 }
