@@ -159,6 +159,26 @@ def _polygon_sdf(px: np.ndarray, pz: np.ndarray, poly: list, max_band: float = 1
     return sdf
 
 
+def _sidewalk_width(kind: str) -> float:
+    if kind == "main_road":
+        return 2.4
+    if kind == "side_street":
+        return 1.8
+    return 0.0
+
+
+def _obb_corners_world(cx: float, cz: float, half_w: float, half_d: float, rotation_deg: float) -> list[tuple[float, float]]:
+    """World-space corners matching _oriented_rect_sdf rotation convention."""
+    rad = math.radians(rotation_deg)
+    cos_r = math.cos(rad)
+    sin_r = math.sin(rad)
+    corners = []
+    for lx in (-half_w, half_w):
+        for lz in (-half_d, half_d):
+            corners.append((cx + lx * cos_r + lz * sin_r, cz - lx * sin_r + lz * cos_r))
+    return corners
+
+
 def _sample_height_bilinear(heights: np.ndarray, world_size: float, x: float, z: float) -> float:
     res = heights.shape[0]
     u = np.clip(x / world_size, 0.0, 1.0) * (res - 1)
@@ -265,15 +285,16 @@ def generate_terrain(world_json_path: Path) -> dict:
 
     heights = np.clip(heights, 0.5, max_elev - 0.5)
 
-    # 2. Smooth road corridors so roads follow rolling terrain naturally without harsh cuts or steep side-tilt
+    # 2. Intersection-consistent, level-cross-slope road corridors + plazas
     road_mask_all = np.zeros((res, res), dtype=np.float64)
     splat_r = np.zeros((res, res), dtype=np.float64)  # Asphalt
     splat_g = np.ones((res, res), dtype=np.float64)   # Grass / Soil base
     splat_b = np.zeros((res, res), dtype=np.float64)  # Concrete / Sidewalk / Cobble / Flat-Pads
     splat_a = np.zeros((res, res), dtype=np.float64)  # Gravel / Forest floor
 
-    # First pass: compute subdivided road distance fields for splatmap + corridor grading
+    # First pass: flatten rectangular plazas and collect subdivided non-plaza roads
     plaza_pad_records = []
+    road_entries = []
     for road in data.get("roads", []):
         raw_pts = road["points"]
         half_w = float(road["widthMeters"]) * 0.5
@@ -302,34 +323,203 @@ def generate_terrain(world_json_path: Path) -> dict:
             plaza_pad_records.append((target_plaza_h, plaza_sdf))
             continue
 
-        # Subdivide long road segments every ~22m so roads follow hills smoothly
+        # Subdivide long road segments every ~18m so roads follow hills smoothly
         pts = [[float(raw_pts[0][0]), float(raw_pts[0][1])]]
         for i in range(len(raw_pts) - 1):
             ax, az = float(raw_pts[i][0]), float(raw_pts[i][1])
             bx, bz = float(raw_pts[i + 1][0]), float(raw_pts[i + 1][1])
             seg_len = math.hypot(bx - ax, bz - az)
-            steps = max(1, int(round(seg_len / 22.0)))
+            steps = max(1, int(round(seg_len / 18.0)))
             for s in range(1, steps + 1):
                 t = s / steps
                 pts.append([ax + t * (bx - ax), az + t * (bz - az)])
 
+        v_heights = [_sample_height_bilinear(heights, world_size, p[0], p[1]) for p in pts]
+        sidewalk_w = _sidewalk_width(kind)
+        if kind in {"main_road", "side_street"}:
+            core_hw = half_w + sidewalk_w
+            grade_hw = core_hw + 6.5
+            priority = 2.0
+        elif kind == "alley":
+            core_hw = half_w + 0.4
+            grade_hw = core_hw + 5.5
+            priority = 1.0
+        else:  # footpath
+            core_hw = half_w + 0.1
+            grade_hw = core_hw + 5.0
+            priority = 0.6
+
+        road_entries.append({
+            "id": road["id"],
+            "kind": kind,
+            "surface": surface,
+            "half_w": half_w,
+            "sidewalk_w": sidewalk_w,
+            "core_hw": core_hw,
+            "grade_hw": grade_hw,
+            "priority": priority,
+            "pts": pts,
+            "v_heights": v_heights,
+        })
+
+    # Cluster shared junction vertices across distinct roads (<= 2.5m) so intersections share one level height
+    all_verts = []
+    for ri, re in enumerate(road_entries):
+        for vi, p in enumerate(re["pts"]):
+            all_verts.append((ri, vi, p[0], p[1], re["priority"], re["half_w"], re["core_hw"]))
+
+    parent = list(range(len(all_verts)))
+
+    def _uf_find(a: int) -> int:
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    def _uf_union(a: int, b: int) -> None:
+        ra, rb = _uf_find(a), _uf_find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    for i in range(len(all_verts)):
+        ri, _, xi, zi, _, _, _ = all_verts[i]
+        for j in range(i + 1, len(all_verts)):
+            rj, _, xj, zj, _, _, _ = all_verts[j]
+            if ri == rj:
+                continue
+            if math.hypot(xi - xj, zi - zj) <= 2.5:
+                _uf_union(i, j)
+
+    clusters_map: dict[int, list[int]] = {}
+    for idx in range(len(all_verts)):
+        r = _uf_find(idx)
+        clusters_map.setdefault(r, []).append(idx)
+
+    junction_clusters = []
+    clustered_vertex_keys = set()
+    for members in clusters_map.values():
+        road_ids_in_cluster = {all_verts[m][0] for m in members}
+        if len(road_ids_in_cluster) >= 2:
+            junction_clusters.append(members)
+            for m in members:
+                clustered_vertex_keys.add((all_verts[m][0], all_verts[m][1]))
+
+    # Detect endpoint T-junctions where a road endpoint touches another road segment without a shared vertex
+    t_junction_links = []
+    for ri, re in enumerate(road_entries):
+        for vi in (0, len(re["pts"]) - 1):
+            if (ri, vi) in clustered_vertex_keys:
+                continue
+            px, pz = re["pts"][vi]
+            best = None
+            for rj, other in enumerate(road_entries):
+                if rj == ri or other["priority"] < re["priority"]:
+                    continue
+                opts = other["pts"]
+                for k in range(len(opts) - 1):
+                    ax, az = opts[k]
+                    bx, bz = opts[k + 1]
+                    abx, abz = bx - ax, bz - az
+                    l2 = abx * abx + abz * abz
+                    if l2 < 1e-8:
+                        continue
+                    t = max(0.0, min(1.0, ((px - ax) * abx + (pz - az) * abz) / l2))
+                    d = math.hypot(px - (ax + t * abx), pz - (az + t * abz))
+                    if d <= other["half_w"] + 1.0:
+                        if best is None or d < best[0]:
+                            best = (d, rj, k, t)
+            if best is not None:
+                _, rj, k, t = best
+                t_junction_links.append((ri, vi, rj, k, t))
+                clustered_vertex_keys.add((ri, vi))
+
+    # Helper to synchronize junction clusters (and pin vertices inside plazas)
+    def _sync_junctions() -> list[tuple[float, float, float, float]]:
+        aprons = []
+        for members in junction_clusters:
+            w_sum = 0.0
+            h_sum = 0.0
+            xs_c = []
+            zs_c = []
+            max_hw = 0.0
+            has_vehicular = False
+            for m in members:
+                ri, vi, mx, mz, prio, hw, _ = all_verts[m]
+                w_sum += prio
+                h_sum += prio * road_entries[ri]["v_heights"][vi]
+                xs_c.append(mx)
+                zs_c.append(mz)
+                max_hw = max(max_hw, hw)
+                if road_entries[ri]["kind"] in {"main_road", "side_street", "alley"}:
+                    has_vehicular = True
+            jh = h_sum / max(w_sum, 1e-6)
+            for m in members:
+                ri, vi, _, _, _, _, _ = all_verts[m]
+                road_entries[ri]["v_heights"][vi] = jh
+            if has_vehicular:
+                aprons.append((sum(xs_c) / len(xs_c), sum(zs_c) / len(zs_c), jh, max_hw))
+        for ri, vi, rj, k, t in t_junction_links:
+            ovh = road_entries[rj]["v_heights"]
+            jh = ovh[k] + t * (ovh[k + 1] - ovh[k])
+            road_entries[ri]["v_heights"][vi] = jh
+        if plaza_pad_records:
+            for re in road_entries:
+                for vi, (px, pz) in enumerate(re["pts"]):
+                    ix = int(round(np.clip(px / world_size, 0.0, 1.0) * (res - 1)))
+                    iz = int(round(np.clip(pz / world_size, 0.0, 1.0) * (res - 1)))
+                    for target_plaza_h, plaza_sdf in plaza_pad_records:
+                        if plaza_sdf[iz, ix] <= 0.5:
+                            re["v_heights"][vi] = target_plaza_h
+        return aprons
+
+    # Smooth longitudinal profiles while keeping junctions locked so roads slope naturally without bumps or cross-tilt
+    junction_aprons = _sync_junctions()
+    for _ in range(14):
+        for ri, re in enumerate(road_entries):
+            vh = re["v_heights"]
+            if len(vh) >= 3:
+                smoothed = [vh[0]]
+                for vi in range(1, len(vh) - 1):
+                    if (ri, vi) in clustered_vertex_keys:
+                        smoothed.append(vh[vi])
+                    else:
+                        smoothed.append(0.25 * vh[vi - 1] + 0.50 * vh[vi] + 0.25 * vh[vi + 1])
+                smoothed.append(vh[-1])
+                if (ri, 0) not in clustered_vertex_keys:
+                    smoothed[0] = 0.72 * vh[0] + 0.28 * vh[1]
+                if (ri, len(vh) - 1) not in clustered_vertex_keys:
+                    smoothed[-1] = 0.72 * vh[-1] + 0.28 * vh[-2]
+                re["v_heights"] = smoothed
+        junction_aprons = _sync_junctions()
+
+    # Build unified, distance-weighted road height field + corridor protection mask + splatmap layers
+    road_num = np.zeros((res, res), dtype=np.float64)
+    road_den = np.zeros((res, res), dtype=np.float64)
+    road_max_w = np.zeros((res, res), dtype=np.float64)
+    road_edge_dist = np.full((res, res), 1e9, dtype=np.float64)
+    road_corridor_protected = np.zeros((res, res), dtype=bool)
+    level_road_num = np.zeros((res, res), dtype=np.float64)
+    level_road_den = np.zeros((res, res), dtype=np.float64)
+    level_road_w = np.zeros((res, res), dtype=np.float64)
+    level_road_enforce_w = np.zeros((res, res), dtype=np.float64)
+
+    for re in road_entries:
+        pts = re["pts"]
+        vh = re["v_heights"]
+        half_w = re["half_w"]
+        sidewalk_w = re["sidewalk_w"]
+        core_hw = re["core_hw"]
+        grade_hw = re["grade_hw"]
+        kind = re["kind"]
+        surface = re["surface"]
+        priority = re["priority"]
+
         seg_min_dist = np.full((res, res), 1e9, dtype=np.float64)
         seg_proj_h = np.copy(heights)
-
-        # Sample smooth elevation along subdivided polyline vertices
-        v_heights = [_sample_height_bilinear(heights, world_size, p[0], p[1]) for p in pts]
-        if len(v_heights) >= 3:
-            for _ in range(2):
-                smoothed = [v_heights[0]]
-                for i in range(1, len(v_heights) - 1):
-                    smoothed.append(0.24 * v_heights[i - 1] + 0.52 * v_heights[i] + 0.24 * v_heights[i + 1])
-                smoothed.append(v_heights[-1])
-                v_heights = smoothed
-
         for i in range(len(pts) - 1):
             ax, az = pts[i][0], pts[i][1]
             bx, bz = pts[i + 1][0], pts[i + 1][1]
-            ha, hb = v_heights[i], v_heights[i + 1]
+            ha, hb = vh[i], vh[i + 1]
             abx, abz = bx - ax, bz - az
             ab_len_sq = abx * abx + abz * abz
             if ab_len_sq < 1e-8:
@@ -342,14 +532,32 @@ def generate_terrain(world_json_path: Path) -> dict:
             seg_min_dist = np.where(closer, d, seg_min_dist)
             seg_proj_h = np.where(closer, ha + t * (hb - ha), seg_proj_h)
 
-        # Grade terrain smoothly across road width + sidewalk + embankment shoulder
-        grade_w = 1.0 - _smoothstep(half_w + 1.8, half_w + 7.5, seg_min_dist)
-        heights = heights * (1.0 - grade_w * 0.88) + seg_proj_h * (grade_w * 0.88)
+        grade_w = 1.0 - _smoothstep(core_hw, grade_hw, seg_min_dist)
+        dist_bias = 1.0 / (0.12 + np.power(np.maximum(0.0, seg_min_dist / max(half_w, 1.0)), 3.0))
+        eff_w = priority * grade_w * dist_bias
+        road_num += seg_proj_h * eff_w
+        road_den += eff_w
+        road_max_w = np.maximum(road_max_w, grade_w)
         road_mask_all = np.maximum(road_mask_all, grade_w)
+
+        if kind in {"main_road", "side_street", "alley"}:
+            road_edge_dist = np.minimum(road_edge_dist, np.maximum(0.0, seg_min_dist - core_hw))
+            lw = 1.0 - _smoothstep(core_hw, grade_hw, seg_min_dist)
+            # Dominant centerline weight prevents adjacent road slopes from tilting a road edge
+            l_eff = priority * lw * dist_bias
+            level_road_num += seg_proj_h * l_eff
+            level_road_den += l_eff
+            level_road_w = np.maximum(level_road_w, lw)
+            if kind in {"main_road", "side_street"}:
+                road_corridor_protected |= (seg_min_dist <= core_hw + 0.5)
+                ew = 1.0 - _smoothstep(core_hw + 0.3, core_hw + 3.0, seg_min_dist)
+            else:
+                road_corridor_protected |= (seg_min_dist <= half_w + 0.4)
+                ew = 1.0 - _smoothstep(half_w + 0.25, half_w + 2.5, seg_min_dist)
+            level_road_enforce_w = np.maximum(level_road_enforce_w, ew)
 
         # Paint splatmap layers (Pipeline v3 AP 4: razor-sharp boundary stop! Zero concrete bleed under curbs/asphalt!)
         if kind in {"main_road", "side_street"}:
-            sidewalk_w = 2.4 if kind == "main_road" else 1.8
             core_mask = 1.0 - _smoothstep(max(0.4, half_w - 0.12), half_w + 0.04, seg_min_dist)
             # Sidewalk splat strictly restricted to [half_w + 0.14, half_w + sidewalk_w - 0.10] (stops BEFORE curb & lawn edge!)
             sw_inner = _smoothstep(half_w + 0.06, half_w + 0.18, seg_min_dist)
@@ -374,11 +582,34 @@ def generate_terrain(world_json_path: Path) -> dict:
             core_mask = 1.0 - _smoothstep(max(0.4, half_w - 0.35), half_w + 0.25, seg_min_dist)
             splat_a = np.maximum(splat_a, core_mask * 0.92)
 
+    has_road_w = road_den > 1e-8
+    road_target_h = np.where(has_road_w, road_num / np.maximum(road_den, 1e-8), heights)
+    # Apply level intersection aprons so crossing roads never twist against each other's longitudinal grade
+    for jx, jz, jh, max_hw in junction_aprons:
+        d_j = np.hypot(wx - jx, wz - jz)
+        j_r = max_hw + 1.2
+        jw = 1.0 - _smoothstep(j_r, j_r + 8.0, d_j)
+        road_target_h = road_target_h * (1.0 - jw) + jh * jw
+
+    heights = heights * (1.0 - road_max_w) + road_target_h * road_max_w
+
+    # Pure level road reference surface for seamless pavedZone aprons and final cross-slope enforcement
+    has_level_w = level_road_den > 1e-8
+    level_road_target_h = np.where(has_level_w, level_road_num / np.maximum(level_road_den, 1e-8), heights)
+    for jx, jz, jh, max_hw in junction_aprons:
+        d_j = np.hypot(wx - jx, wz - jz)
+        j_r = max_hw + 1.2
+        jw = 1.0 - _smoothstep(j_r, j_r + 8.0, d_j)
+        level_road_target_h = level_road_target_h * (1.0 - jw) + jh * jw
+    road_graded_heights = np.where(level_road_w >= 0.999, level_road_target_h, heights)
+
     is_v4 = int((data.get("worldDetails") or {}).get("pipelineVersion", 0)) >= 4
 
-    # 3. Guarantee flat pads for ALL POIs (applied AFTER roads so building bases are 100% millimeter-flat)
+    # 3. Guarantee flat pads for ALL POIs (applied AFTER roads so building bases are 100% millimeter-flat,
+    #    while protecting road carriageway+sidewalk corridors from one-sided pad-skirt tilt)
     pad_metadata = {"pois": {}, "playerSpawns": {}, "exfils": {}}
     poi_pad_records = []
+    poi_target_by_id = {}
     for poi in data.get("pois", []):
         cx, cz = float(poi["center"][0]), float(poi["center"][1])
         fw, fd = float(poi["footprintMeters"][0]), float(poi["footprintMeters"][1])
@@ -392,8 +623,8 @@ def generate_terrain(world_json_path: Path) -> dict:
 
         target_h = float(np.clip(target_h, 0.5, max_elev - 0.5))
         sdf = _oriented_rect_sdf(wx, wz, cx, cz, fw * 0.5, fd * 0.5, rot)
-        # Strict flat zone = footprint + pad_buffer; smooth blend outside
-        flat_w = 1.0 - _smoothstep(pad_buffer, pad_buffer + pad_blend, sdf)
+        # Strict flat zone = footprint + pad_buffer; smooth blend outside without tilting neighboring road corridors
+        flat_w = (1.0 - _smoothstep(pad_buffer, pad_buffer + pad_blend, sdf)) * (~road_corridor_protected)
         heights = heights * (1.0 - flat_w) + target_h * flat_w
         # Ensure exact flatness inside footprint + pad_buffer (no floating residual)
         inside_pad = sdf <= pad_buffer
@@ -406,6 +637,7 @@ def generate_terrain(world_json_path: Path) -> dict:
             splat_b = np.maximum(splat_b, pad_paint * 0.88)
 
         poi_pad_records.append((poi["id"], target_h, sdf, fw, fd))
+        poi_target_by_id[poi["id"]] = round(target_h, 4)
         pad_metadata["pois"][poi["id"]] = {
             "center": [cx, cz],
             "footprintMeters": [fw, fd],
@@ -416,8 +648,52 @@ def generate_terrain(world_json_path: Path) -> dict:
     # Re-enforce exact flatness for every plaza & POI pad (handles any neighboring blend overlap)
     for target_plaza_h, plaza_sdf in plaza_pad_records:
         heights[plaza_sdf <= 0.5] = target_plaza_h
-    for poi_id, target_h, sdf, _, _ in poi_pad_records:
+    for _, target_h, sdf, _, _ in poi_pad_records:
         heights[sdf <= pad_buffer] = target_h
+
+    # Pre-compute pavedZone target elevations BEFORE archetypeBuildings so every building inside a pavedZone
+    # gets the exact yard elevation (zero sunken craters around yard sheds/garages — Issue #72!)
+    paved_zones = data.get("pavedZones") or []
+    arch_to_pz: dict[str, str] = {}
+    paved_zone_plans = []
+    pz_target_by_id: dict[str, float] = {}
+    if paved_zones:
+        for pz in paved_zones:
+            pzid = pz["id"]
+            pcx, pcz = float(pz["center"][0]), float(pz["center"][1])
+            psw, psd = float(pz["sizeMeters"][0]), float(pz["sizeMeters"][1])
+            prot = float(pz.get("rotationY", 0.0))
+            psurf = str(pz.get("surface", "asphalt")).lower()
+            poly = pz.get("polygon")
+            linked_poi = pz.get("linkedPoiId")
+            for cid in pz.get("containedBuildingIds") or []:
+                arch_to_pz[cid] = pzid
+            if poly and len(poly) >= 3:
+                pz_sdf = _polygon_sdf(wx, wz, poly, max_band=10.0)
+                sample_pts = [(float(p[0]), float(p[1])) for p in poly] + [(pcx, pcz)]
+                mean_h = sum(_sample_height_bilinear(heights, world_size, sx, sz) for sx, sz in sample_pts) / len(sample_pts)
+                local_h = round(mean_h * 20.0) / 20.0
+            else:
+                pz_sdf = _oriented_rect_sdf(wx, wz, pcx, pcz, psw * 0.5, psd * 0.5, prot)
+                local_h = round(_sample_height_bilinear(heights, world_size, pcx, pcz) * 20.0) / 20.0
+            if linked_poi and linked_poi in poi_target_by_id:
+                poi_h = float(poi_target_by_id[linked_poi])
+                target_pz_h = poi_h if abs(local_h - poi_h) <= 2.2 else local_h
+            else:
+                target_pz_h = local_h
+            target_pz_h = round(float(np.clip(target_pz_h, 0.5, max_elev - 0.5)) * 20.0) / 20.0
+            target_pz_h = float(np.clip(target_pz_h, 0.5, max_elev - 0.5))
+            pz_target_by_id[pzid] = target_pz_h
+            paved_zone_plans.append({
+                "id": pzid,
+                "center": [pcx, pcz],
+                "sizeMeters": [psw, psd],
+                "rotationY": prot,
+                "surface": psurf,
+                "polygon": poly,
+                "sdf": pz_sdf,
+                "target_h": target_pz_h,
+            })
 
     # 3b. Guarantee millimeter-flat pads for ALL Pipeline v4 archetypeBuildings (without disturbing POI/plaza pads)
     poi_protected = np.zeros((res, res), dtype=bool)
@@ -428,37 +704,59 @@ def generate_terrain(world_json_path: Path) -> dict:
 
     arch_buildings = data.get("archetypeBuildings") or []
     arch_pad_buffer = 1.6
-    arch_pad_blend = 7.5
+    arch_pad_blend = 9.0
     arch_pad_records = []
     if arch_buildings:
         pad_metadata["archetypeBuildings"] = {}
+        arch_blend_num = np.zeros((res, res), dtype=np.float64)
+        arch_blend_den = np.zeros((res, res), dtype=np.float64)
+        arch_blend_max_w = np.zeros((res, res), dtype=np.float64)
         for ab in arch_buildings:
+            aid = ab["id"]
             cx, cz = float(ab["center"][0]), float(ab["center"][1])
             fw, fd = float(ab["footprintMeters"][0]), float(ab["footprintMeters"][1])
             rot = float(ab.get("rotationY", 0.0))
             override = ab.get("padElevationOverride")
+            pzid = ab.get("pavedZoneId") or arch_to_pz.get(aid)
             if override is not None:
                 target_h = float(override)
+            elif pzid and pzid in pz_target_by_id:
+                target_h = pz_target_by_id[pzid]
             else:
-                sampled = _sample_height_bilinear(heights, world_size, cx, cz)
+                # Sample center + 4 footprint corners + front driveway/walkway ends; favor upper-middle grade
+                # so freestanding slope houses never sit deeply buried on the uphill side (Issue #72!)
+                sample_pts = [(cx, cz)] + _obb_corners_world(cx, cz, fw * 0.5, fd * 0.5, rot)
+                for key in ("driveway", "walkway"):
+                    acc = ab.get(key)
+                    if isinstance(acc, dict) and acc.get("end"):
+                        sample_pts.append((float(acc["end"][0]), float(acc["end"][1])))
+                samples = [_sample_height_bilinear(heights, world_size, sx, sz) for sx, sz in sample_pts]
+                sampled = float(np.percentile(samples, 65.0))
                 target_h = round(sampled * 20.0) / 20.0
             target_h = float(np.clip(target_h, 0.5, max_elev - 0.5))
             sdf = _oriented_rect_sdf(wx, wz, cx, cz, fw * 0.5, fd * 0.5, rot)
-            flat_w = (1.0 - _smoothstep(arch_pad_buffer, arch_pad_buffer + arch_pad_blend, sdf)) * (~poi_protected)
-            heights = heights * (1.0 - flat_w) + target_h * flat_w
-            inside_pad = (sdf <= arch_pad_buffer) & (~poi_protected)
-            heights[inside_pad] = target_h
+            flat_w = 1.0 - _smoothstep(arch_pad_buffer, arch_pad_buffer + arch_pad_blend, sdf)
+            # Symmetric distance-weighted blending across neighboring lots so house B never pulls a step
+            # right up against house A's pad buffer (keeps inter-house slopes smooth and eliminates pits!).
+            dist_beyond = np.maximum(0.0, sdf - arch_pad_buffer)
+            eff_w = flat_w / (0.05 + dist_beyond * dist_beyond)
+            arch_blend_num += target_h * eff_w
+            arch_blend_den += eff_w
+            arch_blend_max_w = np.maximum(arch_blend_max_w, flat_w)
             # Pipeline v4: ZERO blurry concrete-to-grass halo around residential houses! Lawns stay 100% grass right up to foundation.
             if not is_v4:
                 pad_paint = 1.0 - _smoothstep(max(0.0, arch_pad_buffer - 0.9), arch_pad_buffer + 0.25, sdf)
                 splat_b = np.maximum(splat_b, pad_paint * 0.55)
-            arch_pad_records.append((ab["id"], target_h, sdf, fw, fd))
-            pad_metadata["archetypeBuildings"][ab["id"]] = {
+            arch_pad_records.append((aid, target_h, sdf, fw, fd))
+            pad_metadata["archetypeBuildings"][aid] = {
                 "center": [cx, cz],
                 "footprintMeters": [fw, fd],
                 "rotationY": rot,
                 "padElevationMeters": round(target_h, 4),
             }
+        arch_target_field = np.where(arch_blend_den > 1e-8, arch_blend_num / np.maximum(arch_blend_den, 1e-8), heights)
+        apply_arch_w = arch_blend_max_w * (~poi_protected) * (~road_corridor_protected)
+        heights = heights * (1.0 - apply_arch_w) + arch_target_field * apply_arch_w
         # Re-enforce exact flatness across all archetype, POI, and plaza pads
         for _, target_h, sdf, _, _ in arch_pad_records:
             heights[(sdf <= arch_pad_buffer) & (~poi_protected)] = target_h
@@ -467,17 +765,19 @@ def generate_terrain(world_json_path: Path) -> dict:
         for _, target_h, sdf, _, _ in poi_pad_records:
             heights[sdf <= pad_buffer] = target_h
 
-    # Protect all building & plaza pads from subsequent spawn, exfil, pavedZone, and micro-relief edits
+    # Protect all building & plaza pads from subsequent spawn, exfil, pavedZone, road-fix, and micro-relief edits
     pad_protected = np.copy(poi_protected)
     for _, _, sdf, _, _ in arch_pad_records:
         pad_protected |= (sdf <= arch_pad_buffer + 0.5)
+    # Never let road protection punch into a building pad
+    road_corridor_protected &= (~pad_protected)
 
-    # 4. Gently flatten player spawns & exfil zones (radius + 3m) without disturbing building pads
+    # 4. Gently flatten player spawns & exfil zones (radius + 3m) without disturbing building pads or road corridors
     for sp in data.get("playerSpawns", []):
         sx, sz = float(sp["position"][0]), float(sp["position"][1])
         th = round(_sample_height_bilinear(heights, world_size, sx, sz) * 20.0) / 20.0
         dist = np.hypot(wx - sx, wz - sz)
-        w = (1.0 - _smoothstep(3.5, 9.0, dist)) * (~pad_protected)
+        w = (1.0 - _smoothstep(3.5, 9.0, dist)) * (~pad_protected) * (~road_corridor_protected)
         heights = heights * (1.0 - w) + th * w
         pad_metadata["playerSpawns"][sp["id"]] = {
             "position": [sx, sz],
@@ -489,7 +789,7 @@ def generate_terrain(world_json_path: Path) -> dict:
         erad = float(ex.get("radiusMeters", 4.0))
         th = round(_sample_height_bilinear(heights, world_size, exx, exz) * 20.0) / 20.0
         dist = np.hypot(wx - exx, wz - exz)
-        w = (1.0 - _smoothstep(erad + 2.0, erad + 8.0, dist)) * (~pad_protected)
+        w = (1.0 - _smoothstep(erad + 2.0, erad + 8.0, dist)) * (~pad_protected) * (~road_corridor_protected)
         heights = heights * (1.0 - w) + th * w
         gravel_m = 1.0 - _smoothstep(erad, erad + 2.5, dist)
         splat_a = np.maximum(splat_a, gravel_m * 0.78)
@@ -498,36 +798,24 @@ def generate_terrain(world_json_path: Path) -> dict:
             "elevationMeters": round(_sample_height_bilinear(heights, world_size, exx, exz), 4),
         }
 
-    # 4b. Flatten & splat explicit Pipeline v4 pavedZones (polygon or OBB, flush right up to roads!)
-    paved_zones = data.get("pavedZones") or []
+    # 4b. Flatten & splat explicit Pipeline v4 pavedZones (polygon or OBB, smooth driveway apron flush to roads!)
     paved_zone_mask = np.zeros((res, res), dtype=bool)
-    if paved_zones:
+    if paved_zone_plans:
         pad_metadata["pavedZones"] = {}
-        for pz in paved_zones:
-            pcx, pcz = float(pz["center"][0]), float(pz["center"][1])
-            psw, psd = float(pz["sizeMeters"][0]), float(pz["sizeMeters"][1])
-            prot = float(pz.get("rotationY", 0.0))
-            psurf = str(pz.get("surface", "asphalt")).lower()
-            poly = pz.get("polygon")
-            linked_poi = pz.get("linkedPoiId")
-            if poly and len(poly) >= 3:
-                pz_sdf = _polygon_sdf(wx, wz, poly, max_band=10.0)
-                sample_pts = [(float(p[0]), float(p[1])) for p in poly] + [(pcx, pcz)]
-                mean_h = sum(_sample_height_bilinear(heights, world_size, sx, sz) for sx, sz in sample_pts) / len(sample_pts)
-                local_h = round(mean_h * 20.0) / 20.0
-            else:
-                pz_sdf = _oriented_rect_sdf(wx, wz, pcx, pcz, psw * 0.5, psd * 0.5, prot)
-                local_h = round(_sample_height_bilinear(heights, world_size, pcx, pcz) * 20.0) / 20.0
-            if linked_poi and linked_poi in pad_metadata["pois"]:
-                poi_h = float(pad_metadata["pois"][linked_poi]["padElevationMeters"])
-                target_pz_h = poi_h if abs(local_h - poi_h) <= 2.2 else local_h
-            else:
-                target_pz_h = local_h
-            target_pz_h = float(np.clip(target_pz_h, 0.5, max_elev - 0.5))
-            pz_w = (1.0 - _smoothstep(0.5, 7.5, pz_sdf)) * (~pad_protected)
-            heights = heights * (1.0 - pz_w) + target_pz_h * pz_w
-            inside_pz = (pz_sdf <= 0.4) & (~pad_protected)
-            heights[inside_pz] = target_pz_h
+        pz_road_apron_w = _smoothstep(0.0, 9.5, road_edge_dist)
+        for plan in paved_zone_plans:
+            pzid = plan["id"]
+            pz_sdf = plan["sdf"]
+            target_pz_h = plan["target_h"]
+            psurf = plan["surface"]
+            poly = plan["polygon"]
+            # Inside the yard interior keep exact target_pz_h; within ~9.5m of any carriageway+sidewalk edge,
+            # ramp smoothly to meet the level road corridor flush (zero step/cliff & zero tilted road!).
+            pz_target_field = road_graded_heights * (1.0 - pz_road_apron_w) + target_pz_h * pz_road_apron_w
+            pz_w = (1.0 - _smoothstep(0.5, 7.5, pz_sdf)) * (~pad_protected) * (~road_corridor_protected)
+            heights = heights * (1.0 - pz_w) + pz_target_field * pz_w
+            inside_pz = (pz_sdf <= 0.4) & (~pad_protected) & (~road_corridor_protected)
+            heights[inside_pz] = pz_target_field[inside_pz]
             paved_zone_mask |= (pz_sdf <= 1.5)
             # On Pipeline v4 keep splat strictly INSIDE the sharp 3D pavedZone polygon (-0.45m inset) so zero blurry splat bleeds onto grass!
             if is_v4:
@@ -539,15 +827,15 @@ def generate_terrain(world_json_path: Path) -> dict:
             else:
                 splat_r = np.maximum(splat_r, pz_paint)
             meta_entry = {
-                "center": [pcx, pcz],
-                "sizeMeters": [psw, psd],
-                "rotationY": prot,
+                "center": plan["center"],
+                "sizeMeters": plan["sizeMeters"],
+                "rotationY": plan["rotationY"],
                 "surface": psurf,
                 "elevationMeters": round(target_pz_h, 4),
             }
             if poly and len(poly) >= 3:
                 meta_entry["polygon"] = poly
-            pad_metadata["pavedZones"][pz["id"]] = meta_entry
+            pad_metadata["pavedZones"][pzid] = meta_entry
 
     # 4c. Splat driveways & front walkways from cadastral lot definitions (legacy v3 only; v4 uses crisp 3D meshes on clean lawn!)
     if not is_v4:
@@ -580,9 +868,9 @@ def generate_terrain(world_json_path: Path) -> dict:
             lot_sdf = _oriented_rect_sdf(wx, wz, dcx, dcz, 16.0, 14.0, 0.0)
             lot_h = round(_sample_height_bilinear(heights, world_size, dcx, dcz) * 20.0) / 20.0
             lot_h = float(np.clip(lot_h, 0.5, max_elev - 0.5))
-            lot_w = (1.0 - _smoothstep(0.5, 9.5, lot_sdf)) * (~pad_protected)
+            lot_w = (1.0 - _smoothstep(0.5, 9.5, lot_sdf)) * (~pad_protected) * (~road_corridor_protected)
             heights = heights * (1.0 - lot_w) + lot_h * lot_w
-            inside_lot = (lot_sdf <= 0.4) & (~pad_protected)
+            inside_lot = (lot_sdf <= 0.4) & (~pad_protected) & (~road_corridor_protected)
             heights[inside_lot] = lot_h
             parking_lot_mask |= (lot_sdf <= 2.5)
             lot_asphalt = (1.0 - _smoothstep(-0.3, 0.35, lot_sdf)) * (~pad_protected)
@@ -601,14 +889,32 @@ def generate_terrain(world_json_path: Path) -> dict:
     meadow_fade = np.clip(1.0 - road_mask_all * 2.5, 0.0, 1.0) * (~pad_protected) * (~paved_zone_mask) * (~parking_lot_mask)
     heights = np.clip(heights + micro_relief * meadow_fade, 0.5, max_elev - 0.5)
 
+    # Final safety pass: enforce level road carriageway+sidewalk corridors with smooth shoulder transition (strictly outside building pads)
+    enforce_w = level_road_enforce_w * (~pad_protected)
+    heights = heights * (1.0 - enforce_w) + level_road_target_h * enforce_w
+    enforce_road = road_corridor_protected & (~pad_protected)
+    heights[enforce_road] = level_road_target_h[enforce_road]
+
     # Final safety re-enforcement for all flat pads so quantization/blends never introduce drift
     if arch_pad_records:
         for _, target_h, sdf, _, _ in arch_pad_records:
             heights[(sdf <= arch_pad_buffer) & (~poi_protected)] = target_h
-        for target_plaza_h, plaza_sdf in plaza_pad_records:
-            heights[plaza_sdf <= 0.5] = target_plaza_h
-        for _, target_h, sdf, _, _ in poi_pad_records:
-            heights[sdf <= pad_buffer] = target_h
+    for target_plaza_h, plaza_sdf in plaza_pad_records:
+        heights[plaza_sdf <= 0.5] = target_plaza_h
+    for _, target_h, sdf, _, _ in poi_pad_records:
+        heights[sdf <= pad_buffer] = target_h
+
+    # Refresh spawn & exfil elevations after final road enforcement
+    for sp in data.get("playerSpawns", []):
+        sx, sz = float(sp["position"][0]), float(sp["position"][1])
+        pad_metadata["playerSpawns"][sp["id"]]["elevationMeters"] = round(
+            _sample_height_bilinear(heights, world_size, sx, sz), 4
+        )
+    for ex in data.get("exfils", []):
+        exx, exz = float(ex["position"][0]), float(ex["position"][1])
+        pad_metadata["exfils"][ex["id"]]["elevationMeters"] = round(
+            _sample_height_bilinear(heights, world_size, exx, exz), 4
+        )
 
     cell_step_pre = world_size / (res - 1)
     dz_pre, dx_pre = np.gradient(heights, cell_step_pre, cell_step_pre)

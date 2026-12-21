@@ -746,6 +746,135 @@ class TestWorldGenPipeline(unittest.TestCase):
             self.assertFalse(res["passed"])
             self.assertTrue(any("vollständig" in e for e in res["errors"]), res["errors"])
 
+    def _load_map01_terrain(self):
+        sdir = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps" / "sector_01_lindenstrasse"
+        wm = json.loads((sdir / "world_master.json").read_text(encoding="utf-8"))
+        tm = json.loads((sdir / "terrain_metadata.json").read_text(encoding="utf-8"))
+        res = int(tm["heightmapResolution"])
+        ws = float(tm["worldSizeMeters"])
+        max_e = float(tm["maxElevationMeters"])
+        heights = (
+            np.fromfile(sdir / tm["heightmapFile"], dtype="<u2").reshape((res, res)).astype(np.float64)
+            / 65535.0
+            * max_e
+        )
+        return wm, tm, heights, ws, res
+
+    def test_map01_roads_have_level_cross_slope(self):
+        """Regression test for Issue #71: every main_road/side_street stays level crosswise (<= 2.0°) & realistic lengthwise (<= 8.0°)."""
+        import math
+
+        wm, _, heights, ws, _ = self._load_map01_terrain()
+        worst_cross = (0.0, "")
+        worst_long = (0.0, "")
+        for road in wm.get("roads", []):
+            if road["kind"] not in {"main_road", "side_street"}:
+                continue
+            pts = road["points"]
+            half_w = float(road["widthMeters"]) * 0.5
+            for i in range(len(pts) - 1):
+                ax, az = float(pts[i][0]), float(pts[i][1])
+                bx, bz = float(pts[i + 1][0]), float(pts[i + 1][1])
+                seg_len = math.hypot(bx - ax, bz - az)
+                if seg_len < 1e-4:
+                    continue
+                tx, tz = (bx - ax) / seg_len, (bz - az) / seg_len
+                nx, nz = -tz, tx
+                steps = max(1, int(round(seg_len)))
+                prev_c = None
+                for s in range(steps + 1):
+                    t = s / steps
+                    px, pz = ax + t * (bx - ax), az + t * (bz - az)
+                    hl = gt._sample_height_bilinear(heights, ws, px + nx * half_w, pz + nz * half_w)
+                    hr = gt._sample_height_bilinear(heights, ws, px - nx * half_w, pz - nz * half_w)
+                    hc = gt._sample_height_bilinear(heights, ws, px, pz)
+                    cross_deg = math.degrees(math.atan2(abs(hl - hr), 2.0 * half_w))
+                    if cross_deg > worst_cross[0]:
+                        worst_cross = (cross_deg, f"{road['id']} @ ({px:.1f},{pz:.1f})")
+                    self.assertLessEqual(
+                        cross_deg,
+                        2.0,
+                        f"Issue #71 regression: {road['id']} cross-slope {cross_deg:.2f}° > 2.0° at ({px:.1f}, {pz:.1f})",
+                    )
+                    if prev_c is not None:
+                        long_deg = math.degrees(math.atan2(abs(hc - prev_c), seg_len / steps))
+                        if long_deg > worst_long[0]:
+                            worst_long = (long_deg, f"{road['id']} @ ({px:.1f},{pz:.1f})")
+                        self.assertLessEqual(
+                            long_deg,
+                            8.0,
+                            f"Issue #71 regression: {road['id']} longitudinal slope {long_deg:.2f}° > 8.0° at ({px:.1f}, {pz:.1f})",
+                        )
+                    prev_c = hc
+        self.assertLessEqual(worst_cross[0], 2.0)
+        self.assertLessEqual(worst_long[0], 8.0)
+
+    def test_map01_paved_zone_buildings_flush_and_no_sunken_pits(self):
+        """Regression test for Issue #72: pavedZone buildings are flush (<= 0.05m) and no Map01 building sits in a pit (> 0.50m)."""
+        wm, tm, heights, ws, res = self._load_map01_terrain()
+        coords = np.linspace(0.0, ws, res, dtype=np.float64)
+        wx, wz = np.meshgrid(coords, coords)
+
+        # 1) Every building inside a pavedZone (containedBuildingIds, pavedZoneId, or linkedPoiId) matches yard elevation
+        pz_meta = tm.get("pavedZones", {})
+        pz_by_id = {pz["id"]: pz for pz in wm.get("pavedZones", [])}
+        b_to_pz: dict[str, str] = {}
+        for pz in wm.get("pavedZones", []):
+            for cid in pz.get("containedBuildingIds") or []:
+                b_to_pz[cid] = pz["id"]
+            if pz.get("linkedPoiId"):
+                b_to_pz[pz["linkedPoiId"]] = pz["id"]
+        for ab in wm.get("archetypeBuildings", []):
+            if ab.get("pavedZoneId"):
+                b_to_pz[ab["id"]] = ab["pavedZoneId"]
+
+        self.assertGreaterEqual(len(b_to_pz), 6)
+        for bid, pzid in sorted(b_to_pz.items()):
+            pad_h = float(
+                tm["pois"][bid]["padElevationMeters"]
+                if bid in tm["pois"]
+                else tm["archetypeBuildings"][bid]["padElevationMeters"]
+            )
+            pz_elev = float(pz_meta[pzid]["elevationMeters"])
+            self.assertLessEqual(
+                abs(pad_h - pz_elev),
+                0.05,
+                f"Issue #72 regression: '{bid}' pad={pad_h:.3f}m != pavedZone '{pzid}' elev={pz_elev:.3f}m",
+            )
+            pz_sdf = gt._polygon_sdf(wx, wz, pz_by_id[pzid]["polygon"], max_band=1.0)
+            pz_med = float(np.median(heights[pz_sdf <= 0.0]))
+            self.assertLessEqual(
+                pz_med - pad_h,
+                0.25,
+                f"Issue #72 regression: '{bid}' sits below pavedZone '{pzid}' median ({pz_med - pad_h:+.3f}m)",
+            )
+
+        # 2) No POI or archetypeBuilding sits in an immediate pit (SDF<=2.5m max - pad <= 0.50m)
+        #    or sunken bowl (SDF 3..5.5m median - pad <= 0.50m)
+        for kind, items in (("pois", wm.get("pois", [])), ("archetypeBuildings", wm.get("archetypeBuildings", []))):
+            mdict = tm[kind]
+            for obj in items:
+                oid = obj["id"]
+                pad_h = float(mdict[oid]["padElevationMeters"])
+                cx, cz = float(obj["center"][0]), float(obj["center"][1])
+                fw, fd = float(obj["footprintMeters"][0]), float(obj["footprintMeters"][1])
+                rot = float(obj.get("rotationY", 0.0))
+                sdf = gt._oriented_rect_sdf(wx, wz, cx, cz, fw * 0.5, fd * 0.5, rot)
+                near_ring = (sdf >= 0.0) & (sdf <= 2.5)
+                outer_ring = (sdf >= 3.0) & (sdf <= 5.5)
+                near_sink = float(heights[near_ring].max()) - pad_h
+                med_sink = float(np.median(heights[outer_ring])) - pad_h
+                self.assertLessEqual(
+                    near_sink,
+                    0.50,
+                    f"Issue #72 regression: '{oid}' near-ring pit {near_sink:+.3f}m > 0.50m (pad={pad_h:.2f}m)",
+                )
+                self.assertLessEqual(
+                    med_sink,
+                    0.50,
+                    f"Issue #72 regression: '{oid}' outer-ring median sink {med_sink:+.3f}m > 0.50m (pad={pad_h:.2f}m)",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
