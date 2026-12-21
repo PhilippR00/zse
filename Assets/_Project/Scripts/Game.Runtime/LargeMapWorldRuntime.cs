@@ -126,6 +126,9 @@ namespace ZSE.Game.Runtime
         private readonly List<ZombieEnemyController> _recycleTempBuffer = new List<ZombieEnemyController>(32);
         private readonly List<ExfilGuardGroupState> _exfilGroups = new List<ExfilGuardGroupState>(8);
         private readonly List<BuildingEnemySpawnZone> _zoneDiscoveryBuffer = new List<BuildingEnemySpawnZone>(80);
+        private readonly HashSet<BuildingEnemySpawnZone> _runtimeResidentialZones = new HashSet<BuildingEnemySpawnZone>();
+        private readonly Dictionary<Transform, BuildingEnemySpawnZone> _runtimeResidentialZonesByBuilding = new Dictionary<Transform, BuildingEnemySpawnZone>(64);
+        private readonly List<Transform> _staleResidentialKeysBuffer = new List<Transform>(64);
         private readonly List<Collider> _floorScanBuffer = new List<Collider>(32);
         private readonly List<Vector3> _residentialPtBuffer = new List<Vector3>(16);
         private readonly List<Vector3> _cachedRaiderPosBuffer = new List<Vector3>(16);
@@ -1581,6 +1584,8 @@ namespace ZSE.Game.Runtime
         private void DiscoverAndConfigureBuildingZones()
         {
             _zoneDiscoveryBuffer.Clear();
+            PruneNullRuntimeResidentialZones();
+
             BuildingEnemySpawnZone[] existingZones = FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
             GameObject walkableRootGo = GameObject.Find("WalkableNeighborhood");
             Transform walkableRoot = walkableRootGo != null ? walkableRootGo.transform : null;
@@ -1590,7 +1595,7 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < existingZones.Length; i++)
             {
                 BuildingEnemySpawnZone z = existingZones[i];
-                if (z == null)
+                if (z == null || _runtimeResidentialZones.Contains(z))
                 {
                     continue;
                 }
@@ -1616,10 +1621,17 @@ namespace ZSE.Game.Runtime
                         continue;
                     }
 
-                    if (child.GetComponent<BuildingEnemySpawnZone>() != null)
+                    BuildingEnemySpawnZone existingOnChild = child.GetComponent<BuildingEnemySpawnZone>();
+                    bool hasTrackedRuntimeZone = _runtimeResidentialZonesByBuilding.TryGetValue(child, out BuildingEnemySpawnZone trackedZone) && trackedZone != null;
+                    if (existingOnChild != null && existingOnChild.enabled && !_runtimeResidentialZones.Contains(existingOnChild) && !hasTrackedRuntimeZone)
                     {
+                        // Baked residential zone already processed in existingZones loop above.
                         continue;
                     }
+
+                    BuildingEnemySpawnZone runtimeZone = hasTrackedRuntimeZone
+                        ? trackedZone
+                        : (existingOnChild != null && _runtimeResidentialZones.Contains(existingOnChild) ? existingOnChild : null);
 
                     residentialEvaluatedCount++;
                     bool occupied = ResidentialOccupancyPlanner.PlanBuildingSpawnCount(
@@ -1630,12 +1642,22 @@ namespace ZSE.Game.Runtime
                         out float walkerRatio);
                     if (!occupied || plannedCount <= 0)
                     {
+                        if (runtimeZone != null)
+                        {
+                            RemoveRuntimeResidentialZone(child, runtimeZone);
+                        }
+
                         continue;
                     }
 
                     CollectIndoorFloorSpawnPoints(child, _residentialPtBuffer);
                     if (_residentialPtBuffer.Count == 0)
                     {
+                        if (runtimeZone != null)
+                        {
+                            RemoveRuntimeResidentialZone(child, runtimeZone);
+                        }
+
                         continue;
                     }
 
@@ -1655,7 +1677,12 @@ namespace ZSE.Game.Runtime
                         }
                     };
 
-                    BuildingEnemySpawnZone runtimeZone = child.gameObject.AddComponent<BuildingEnemySpawnZone>();
+                    if (runtimeZone == null)
+                    {
+                        runtimeZone = child.gameObject.AddComponent<BuildingEnemySpawnZone>();
+                    }
+
+                    runtimeZone.enabled = true;
                     runtimeZone.ConfigureRuntimeBuildingZone(
                         child.name,
                         minRes,
@@ -1666,14 +1693,85 @@ namespace ZSE.Game.Runtime
                         zoneList,
                         isResidentialArchetype: true);
                     runtimeZone.ApplyLivingWorldConfig(_livingWorldConfig, isResidentialArchetype: true, _worldSizeMeters, isBakedResidential: false);
+                    _runtimeResidentialZones.Add(runtimeZone);
+                    _runtimeResidentialZonesByBuilding[child] = runtimeZone;
                     _zoneDiscoveryBuffer.Add(runtimeZone);
                     occupiedResidentialCount++;
                 }
+            }
+            else if (_runtimeResidentialZonesByBuilding.Count > 0)
+            {
+                RemoveAllRuntimeResidentialZones();
             }
 
             DiscoveredResidentialZoneCount = residentialEvaluatedCount;
             OccupiedResidentialZoneCount = occupiedResidentialCount;
             _poiZones = _zoneDiscoveryBuffer.ToArray();
+        }
+
+        private void PruneNullRuntimeResidentialZones()
+        {
+            _staleResidentialKeysBuffer.Clear();
+            foreach (KeyValuePair<Transform, BuildingEnemySpawnZone> kvp in _runtimeResidentialZonesByBuilding)
+            {
+                if (kvp.Key == null || kvp.Value == null)
+                {
+                    _staleResidentialKeysBuffer.Add(kvp.Key);
+                }
+            }
+
+            for (int i = 0; i < _staleResidentialKeysBuffer.Count; i++)
+            {
+                Transform key = _staleResidentialKeysBuffer[i];
+                if (_runtimeResidentialZonesByBuilding.TryGetValue(key, out BuildingEnemySpawnZone val) && val != null)
+                {
+                    _runtimeResidentialZones.Remove(val);
+                }
+
+                _runtimeResidentialZonesByBuilding.Remove(key);
+            }
+
+            _staleResidentialKeysBuffer.Clear();
+            _runtimeResidentialZones.RemoveWhere(IsNullZone);
+        }
+
+        private static bool IsNullZone(BuildingEnemySpawnZone zone) => zone == null;
+
+        private void RemoveRuntimeResidentialZone(Transform buildingRoot, BuildingEnemySpawnZone runtimeZone)
+        {
+            if (runtimeZone != null)
+            {
+                runtimeZone.ResetStreamingForNewRaid();
+                runtimeZone.enabled = false;
+                _runtimeResidentialZones.Remove(runtimeZone);
+                Destroy(runtimeZone);
+            }
+
+            if (buildingRoot != null)
+            {
+                _runtimeResidentialZonesByBuilding.Remove(buildingRoot);
+            }
+        }
+
+        private void RemoveAllRuntimeResidentialZones()
+        {
+            _staleResidentialKeysBuffer.Clear();
+            foreach (KeyValuePair<Transform, BuildingEnemySpawnZone> kvp in _runtimeResidentialZonesByBuilding)
+            {
+                _staleResidentialKeysBuffer.Add(kvp.Key);
+            }
+
+            for (int i = 0; i < _staleResidentialKeysBuffer.Count; i++)
+            {
+                Transform key = _staleResidentialKeysBuffer[i];
+                if (_runtimeResidentialZonesByBuilding.TryGetValue(key, out BuildingEnemySpawnZone zone))
+                {
+                    RemoveRuntimeResidentialZone(key, zone);
+                }
+            }
+
+            _staleResidentialKeysBuffer.Clear();
+            _runtimeResidentialZones.Clear();
         }
 
         private static bool IsResidentialBuildingTransform(Transform t, string buildingId, Transform walkableRoot)
@@ -1991,7 +2089,22 @@ namespace ZSE.Game.Runtime
             RefreshRaiderPositionsBuffer(coordinator);
             RoamBehaviorConfig packRoam = BuildOutdoorRoamConfig(_livingWorldConfig);
             Vector3 rallyWorld = ResolveOutdoorGroundPoint(pack.RallyPoint.X, pack.RallyPoint.Z, pack.RallyPoint.Y);
+            int aliveMemberCount = pack.AliveMemberCount;
             int activeCount = CountTotalLivingActiveZombies(coordinator);
+            int neededRoom = (activeCount + aliveMemberCount) - _livingWorldConfig.HardActiveZombieCap;
+            if (neededRoom > 0)
+            {
+                RecycleFarthestCalmOutdoorRoamers(neededRoom, rallyWorld, coordinator);
+                activeCount = CountTotalLivingActiveZombies(coordinator);
+            }
+
+            int minGuaranteed = Math.Min(aliveMemberCount, 10);
+            int minShortfall = (activeCount + minGuaranteed) - _livingWorldConfig.HardActiveZombieCap;
+            if (minShortfall > 0)
+            {
+                RecycleFarthestCalmOutdoorRoamers(minShortfall, rallyWorld, coordinator, allowAlertedFallback: true);
+                activeCount = CountTotalLivingActiveZombies(coordinator);
+            }
 
             for (int slot = 0; slot < pack.TotalMemberCount; slot++)
             {

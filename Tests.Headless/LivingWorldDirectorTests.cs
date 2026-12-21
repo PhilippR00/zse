@@ -112,6 +112,17 @@ namespace ZSE.Tests.Headless
             Assert.That(AiLodEvaluator.ShouldEnableIk(EnemyAiLodTier.Near), Is.True);
             Assert.That(AiLodEvaluator.ShouldEnableIk(EnemyAiLodTier.Mid), Is.False);
             Assert.That(AiLodEvaluator.ShouldEnableIk(EnemyAiLodTier.Far), Is.False);
+
+            // Null config uses zero-allocation scalar defaults matching LivingWorldConfig.Default().
+            Assert.That(AiLodEvaluator.EvaluateTier(0f, null), Is.EqualTo(EnemyAiLodTier.Near));
+            Assert.That(AiLodEvaluator.EvaluateTier(54.9f * 54.9f, null), Is.EqualTo(EnemyAiLodTier.Near));
+            Assert.That(AiLodEvaluator.EvaluateTier(55.0f * 55.0f, null), Is.EqualTo(EnemyAiLodTier.Mid));
+            Assert.That(AiLodEvaluator.EvaluateTier(125.0f * 125.0f, null), Is.EqualTo(EnemyAiLodTier.Mid));
+            Assert.That(AiLodEvaluator.EvaluateTier(125.1f * 125.1f, null), Is.EqualTo(EnemyAiLodTier.Far));
+            Assert.That(AiLodEvaluator.EvaluateTier(float.NaN, null), Is.EqualTo(EnemyAiLodTier.Far));
+            Assert.That(AiLodEvaluator.GetTickIntervalSeconds(EnemyAiLodTier.Near, null), Is.EqualTo(0f));
+            Assert.That(AiLodEvaluator.GetTickIntervalSeconds(EnemyAiLodTier.Mid, null), Is.EqualTo(0.25f).Within(0.001f));
+            Assert.That(AiLodEvaluator.GetTickIntervalSeconds(EnemyAiLodTier.Far, null), Is.EqualTo(0.55f).Within(0.001f));
         }
 
         [Test]

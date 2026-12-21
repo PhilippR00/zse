@@ -303,6 +303,11 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public static class AiLodEvaluator
     {
+        private const float DefaultNearMaxMeters = 55.0f;
+        private const float DefaultMidMaxMeters = 125.0f;
+        private const float DefaultMidTickIntervalSeconds = 0.25f;
+        private const float DefaultFarTickIntervalSeconds = 0.55f;
+
         public static EnemyAiLodTier EvaluateTier(float distanceSq, LivingWorldConfig config)
         {
             if (float.IsNaN(distanceSq) || float.IsInfinity(distanceSq))
@@ -315,14 +320,15 @@ namespace ZSE.Core.Simulation
                 return EnemyAiLodTier.Near;
             }
 
-            LivingWorldConfig cfg = config ?? LivingWorldConfig.Default();
-            float nearSq = cfg.AiLodNearMaxMeters * cfg.AiLodNearMaxMeters;
+            float nearMax = config != null ? config.AiLodNearMaxMeters : DefaultNearMaxMeters;
+            float nearSq = nearMax * nearMax;
             if (distanceSq < nearSq)
             {
                 return EnemyAiLodTier.Near;
             }
 
-            float midSq = cfg.AiLodMidMaxMeters * cfg.AiLodMidMaxMeters;
+            float midMax = config != null ? config.AiLodMidMaxMeters : DefaultMidMaxMeters;
+            float midSq = midMax * midMax;
             if (distanceSq <= midSq)
             {
                 return EnemyAiLodTier.Mid;
@@ -333,15 +339,14 @@ namespace ZSE.Core.Simulation
 
         public static float GetTickIntervalSeconds(EnemyAiLodTier tier, LivingWorldConfig config)
         {
-            LivingWorldConfig cfg = config ?? LivingWorldConfig.Default();
             switch (tier)
             {
                 case EnemyAiLodTier.Near:
                     return 0f;
                 case EnemyAiLodTier.Mid:
-                    return cfg.AiLodMidTickIntervalSeconds;
+                    return config != null ? config.AiLodMidTickIntervalSeconds : DefaultMidTickIntervalSeconds;
                 default:
-                    return cfg.AiLodFarTickIntervalSeconds;
+                    return config != null ? config.AiLodFarTickIntervalSeconds : DefaultFarTickIntervalSeconds;
             }
         }
 
