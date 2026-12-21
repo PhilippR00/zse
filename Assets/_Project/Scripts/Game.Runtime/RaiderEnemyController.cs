@@ -41,8 +41,17 @@ namespace ZSE.Game.Runtime
         private Vector3 _initialVisualScale = Vector3.one;
         private Vector3 _initialVisualLocalPos = Vector3.zero;
         private Renderer[] _visualRenderers;
-        private MaterialPropertyBlock _hitPropBlock;
-        private float _hitFlashRemaining;
+        private Transform _cachedFirearmHeadBone;
+        private Transform _cachedMeleeHeadBone;
+        private ZseCombatAndWorldVfx _cachedVfx;
+        private Vector3 _knockbackVelocity;
+        private float _knockbackRemaining;
+        private float _flinchRemaining;
+        private float _flinchPitchDegrees;
+        private float _flinchRollDegrees;
+        private float _barrelHeat01;
+        private float _afterSmokeTimer;
+        private float _lastExplicitRaiderVfxTime = -10f;
         private float _animPhase;
         private int _lastUsedSeed;
         private bool _lootDroppedThisRaid;
@@ -75,8 +84,13 @@ namespace ZSE.Game.Runtime
         private float _deadCorpseElapsed;
         private const float DeadCorpseFallDuration = 0.72f;
 
-        private const float HitFlashDuration = 0.16f;
-        private const float TracerDuration = 0.09f;
+        private const float DefaultHitKnockbackMeters = 0.20f;
+        private const float KnockbackDuration = 0.14f;
+        private const float FlinchDuration = 0.16f;
+        private const float MaxKnockbackImpulseMeters = 1.80f;
+        private const float RaiderBulletTracerSpeedMps = 290f;
+        private const float RaiderBulletTracerLengthMeters = 6.5f;
+        private const float RaiderBulletTracerWidthMeters = 0.026f;
 
         public int RaiderId => _raiderId;
         public RaiderCombatStyle ActiveStyle => !IsAuthority ? _explicitStyle : (_state != null ? _state.Style : _explicitStyle);
@@ -85,6 +99,32 @@ namespace ZSE.Game.Runtime
         public float DeadCorpseElapsed => _deadCorpseElapsed;
         public bool IsAlive => !IsAuthority ? !_clientReplicatedDead : (_state != null && !_state.IsDead);
         public Vector3 WorldPosition => transform.position;
+        public Vector3 HeadWorldPosition
+        {
+            get
+            {
+                Transform headBone = ActiveStyle == RaiderCombatStyle.FirearmLoud
+                    ? _cachedFirearmHeadBone
+                    : _cachedMeleeHeadBone;
+                if (headBone == null)
+                {
+                    ResolveHeadBones();
+                    headBone = ActiveStyle == RaiderCombatStyle.FirearmLoud
+                        ? _cachedFirearmHeadBone
+                        : _cachedMeleeHeadBone;
+                }
+
+                return headBone != null
+                    ? headBone.position
+                    : (transform.position + (Vector3.up * CombatImpactRules.DefaultHeadCenterOffsetMeters));
+            }
+        }
+        public float HeadHitRadiusMeters => CombatImpactRules.DefaultHeadRadiusMeters;
+        public Vector3 LastShotMuzzlePosition { get; private set; }
+        public Vector3 LastShotImpactPosition { get; private set; }
+        public Vector3 LastKnockbackImpulse { get; private set; }
+        public float FlinchRemaining => _flinchRemaining;
+        public int RaiderVfxShotCount { get; private set; }
         public Animator ActiveAnimator => ActiveStyle == RaiderCombatStyle.FirearmLoud ? _firearmAnimator : _meleeAnimator;
         public Transform ActiveWeaponOriginAnchor => ActiveStyle == RaiderCombatStyle.FirearmLoud ? _firearmMuzzleAnchor : _meleeWeaponAnchor;
         public bool HasValidHumanoidAnimator => ActiveAnimator != null && ActiveAnimator.avatar != null && ActiveAnimator.avatar.isValid && ActiveAnimator.avatar.isHuman;
@@ -141,7 +181,6 @@ namespace ZSE.Game.Runtime
             _hashHit = Animator.StringToHash("Hit");
             _hashIsDead = Animator.StringToHash("IsDead");
 
-            _hitPropBlock = new MaterialPropertyBlock();
             _animPhase = _raiderId * 1.13f;
             _previousYawDegrees = transform.eulerAngles.y;
             InitializeState(_raiderId ^ 0x52414944);
@@ -155,13 +194,39 @@ namespace ZSE.Game.Runtime
 
         private void Update()
         {
-            UpdateHitFlash(Time.deltaTime);
+            float dt = Time.deltaTime;
+            if (_flinchRemaining > 0f)
+            {
+                _flinchRemaining = Mathf.Max(0f, _flinchRemaining - dt);
+            }
 
-            _tracerPresenter.Tick(Time.deltaTime);
+            if (_barrelHeat01 > 0f)
+            {
+                _barrelHeat01 = CombatImpactRules.StepBarrelHeat(_barrelHeat01, dt, 0, 0f, out bool emitAfterSmoke);
+                if (emitAfterSmoke && ActiveStyle == RaiderCombatStyle.FirearmLoud && IsAlive)
+                {
+                    _afterSmokeTimer -= dt;
+                    if (_afterSmokeTimer <= 0f)
+                    {
+                        _afterSmokeTimer = 0.085f;
+                        ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
+                        if (vfx != null)
+                        {
+                            Transform anchor = ActiveWeaponOriginAnchor;
+                            Vector3 muzzlePos = anchor != null
+                                ? anchor.position
+                                : (transform.position + (Vector3.up * (_eyeHeight - 0.12f)) + (transform.forward * 0.45f));
+                            vfx.EmitBarrelAfterSmoke(muzzlePos, Vector3.up, _barrelHeat01);
+                        }
+                    }
+                }
+            }
+
+            _tracerPresenter.Tick(dt);
 
             if (!IsAuthority)
             {
-                UpdateClientReplicatedPresentation(Time.deltaTime);
+                UpdateClientReplicatedPresentation(dt);
                 return;
             }
 
@@ -187,10 +252,12 @@ namespace ZSE.Game.Runtime
                     _agent.isStopped = true;
                 }
 
-                UpdateAnimatorLocomotion(0f, false, Time.deltaTime);
-                UpdateTurnBanking(0f, Time.deltaTime);
+                UpdateAnimatorLocomotion(0f, false, dt);
+                UpdateTurnBanking(0f, dt);
                 return;
             }
+
+            UpdateKnockback(dt);
 
             Vector3 selfPos = transform.position;
             Vector3 selfForward = transform.forward;
@@ -201,7 +268,7 @@ namespace ZSE.Game.Runtime
                 : _coordinator.CurrentRaidElapsedSeconds;
 
             RaiderTickDecision decision = _state.Tick(
-                Time.deltaTime,
+                dt,
                 simClock,
                 new SimVector3(selfPos.x, selfPos.y, selfPos.z),
                 new SimVector3(selfForward.x, 0f, selfForward.z),
@@ -213,12 +280,12 @@ namespace ZSE.Game.Runtime
             {
                 float speed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
                 bool aiming = decision.State == RaiderAiState.HoldDistance || decision.State == RaiderAiState.Engage;
-                UpdateAnimatorLocomotion(speed, aiming, Time.deltaTime);
-                UpdateTurnBanking(speed, Time.deltaTime);
+                UpdateAnimatorLocomotion(speed, aiming, dt);
+                UpdateTurnBanking(speed, dt);
             }
             else
             {
-                UpdateProceduralMotion(Time.deltaTime, decision);
+                UpdateProceduralMotion(dt, decision);
             }
 
             if (decision.ShouldAttackTarget)
@@ -236,9 +303,53 @@ namespace ZSE.Game.Runtime
         public bool ApplyHostDamage(
             int damage,
             Vector3 hitPoint,
+            Vector3 attackDirection,
+            float knockbackImpulseMeters,
+            CombatHitZone hitZone)
+        {
+            Vector3 horizDir = NormalizeHorizontalDirection(attackDirection, -transform.forward);
+            Vector3 attackerWorldPos = transform.position - (horizDir * 2.0f);
+            return ApplyHostDamageInternal(
+                damage,
+                hitPoint,
+                attackerWorldPos,
+                CombatFaction.Player,
+                0,
+                attackDirection,
+                knockbackImpulseMeters,
+                hitZone);
+        }
+
+        public bool ApplyHostDamage(
+            int damage,
+            Vector3 hitPoint,
             Vector3 attackerWorldPos,
             CombatFaction attackerFaction,
-            int attackerEntityId)
+            int attackerEntityId,
+            float knockbackImpulseMeters = DefaultHitKnockbackMeters,
+            CombatHitZone hitZone = CombatHitZone.Body)
+        {
+            Vector3 attackDir = transform.position - attackerWorldPos;
+            return ApplyHostDamageInternal(
+                damage,
+                hitPoint,
+                attackerWorldPos,
+                attackerFaction,
+                attackerEntityId,
+                attackDir,
+                knockbackImpulseMeters,
+                hitZone);
+        }
+
+        private bool ApplyHostDamageInternal(
+            int damage,
+            Vector3 hitPoint,
+            Vector3 attackerWorldPos,
+            CombatFaction attackerFaction,
+            int attackerEntityId,
+            Vector3 attackDirection,
+            float knockbackImpulseMeters,
+            CombatHitZone hitZone)
         {
             if (!IsAuthority || _state == null || _state.IsDead)
             {
@@ -253,7 +364,12 @@ namespace ZSE.Game.Runtime
 
             if (killed)
             {
-                ClearHitFlash();
+                LastKnockbackImpulse = ComputeKnockbackImpulse(attackDirection, knockbackImpulseMeters, hitZone);
+                _knockbackRemaining = 0f;
+                _knockbackVelocity = Vector3.zero;
+                _flinchRemaining = 0f;
+                _flinchPitchDegrees = 0f;
+                _flinchRollDegrees = 0f;
                 EnterDeadPresentation();
                 if (_dropLootOnDeath && !_lootDroppedThisRaid)
                 {
@@ -262,7 +378,7 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                TriggerHitFlash();
+                TriggerHitReaction(attackDirection, knockbackImpulseMeters, hitZone);
             }
 
             return killed;
@@ -287,7 +403,6 @@ namespace ZSE.Game.Runtime
 
             if (_visualRoot != null)
             {
-                ClearHitFlash();
                 _visualRoot.localScale = _initialVisualScale;
                 _visualRoot.localPosition = _initialVisualLocalPos;
                 _visualRoot.localRotation = Quaternion.identity;
@@ -296,6 +411,18 @@ namespace ZSE.Game.Runtime
             _animEventSeq = 0;
             _lastAnimEventKind = 0;
             _hasClientReplicaState = false;
+            _knockbackVelocity = Vector3.zero;
+            _knockbackRemaining = 0f;
+            _flinchRemaining = 0f;
+            _flinchPitchDegrees = 0f;
+            _flinchRollDegrees = 0f;
+            _barrelHeat01 = 0f;
+            _afterSmokeTimer = 0f;
+            _lastExplicitRaiderVfxTime = -10f;
+            LastKnockbackImpulse = Vector3.zero;
+            LastShotMuzzlePosition = Vector3.zero;
+            LastShotImpactPosition = Vector3.zero;
+            RaiderVfxShotCount = 0;
             _smoothedSpeed = 0f;
             _currentMoveAnimSpeed = 1f;
             _smoothedBankDegrees = 0f;
@@ -304,6 +431,7 @@ namespace ZSE.Game.Runtime
             _deadCorpseElapsed = 0f;
             ResetAnimatorInstance(_firearmAnimator);
             ResetAnimatorInstance(_meleeAnimator);
+            ResolveHeadBones();
 
             if (_agent != null)
             {
@@ -414,8 +542,20 @@ namespace ZSE.Game.Runtime
                 {
                     RaidGameCoordinator.SquadCombatTarget sqTarget = _squadTargetsBuffer[decision.TargetEntityId];
                     Vector3 targetPos = sqTarget.Position + Vector3.up * 1.15f;
+                    Vector3 shotDir = (targetPos - origin).sqrMagnitude > 0.0001f
+                        ? (targetPos - origin).normalized
+                        : transform.forward;
                     _coordinator?.NotifySquadMemberAttackedByRaider(sqTarget.ClientId, decision.AttackDamage, decision.BleedChanceOnPlayerHit, _state.Style);
-                    ShowAttackVisualAndAudio(origin, targetPos, decision.IsRangedShot);
+                    PlayRaiderAttackVfxAndAudio(
+                        origin,
+                        shotDir,
+                        targetPos,
+                        -shotDir,
+                        CombatSurfaceType.Flesh,
+                        CombatHitZone.Body,
+                        decision.IsRangedShot,
+                        isKill: false,
+                        notifyNetwork: true);
                 }
 
                 return;
@@ -427,8 +567,26 @@ namespace ZSE.Game.Runtime
                 if (targetZombie != null && targetZombie.IsAlive)
                 {
                     Vector3 targetPos = targetZombie.WorldPosition + Vector3.up * 1.15f;
-                    targetZombie.ApplyHostDamage(decision.AttackDamage, targetPos, selfPos);
-                    ShowAttackVisualAndAudio(origin, targetPos, decision.IsRangedShot);
+                    Vector3 shotDir = (targetPos - origin).sqrMagnitude > 0.0001f
+                        ? (targetPos - origin).normalized
+                        : transform.forward;
+                    float zombieKnockback = decision.IsRangedShot ? 0.36f : 0.42f;
+                    bool targetKilled = targetZombie.ApplyHostDamage(
+                        decision.AttackDamage,
+                        targetPos,
+                        shotDir,
+                        zombieKnockback,
+                        CombatHitZone.Body);
+                    PlayRaiderAttackVfxAndAudio(
+                        origin,
+                        shotDir,
+                        targetPos,
+                        -shotDir,
+                        CombatSurfaceType.Flesh,
+                        CombatHitZone.Body,
+                        decision.IsRangedShot,
+                        targetKilled,
+                        notifyNetwork: true);
                 }
             }
         }
@@ -447,17 +605,142 @@ namespace ZSE.Game.Runtime
             return null;
         }
 
-        private void ShowAttackVisualAndAudio(Vector3 start, Vector3 end, bool isRanged)
+        public void MarkExplicitWorldVfxPlayed()
         {
+            _lastExplicitRaiderVfxTime = Time.unscaledTime;
+        }
+
+        private void PlayRaiderAttackVfxAndAudio(
+            Vector3 origin,
+            Vector3 shotDir,
+            Vector3 impactPoint,
+            Vector3 impactNormal,
+            CombatSurfaceType surfaceType,
+            CombatHitZone hitZone,
+            bool isRanged,
+            bool isKill,
+            bool notifyNetwork)
+        {
+            Vector3 safeDir = shotDir.sqrMagnitude > 0.0001f ? shotDir.normalized : transform.forward;
+            Vector3 safeNormal = impactNormal.sqrMagnitude > 0.0001f ? impactNormal.normalized : -safeDir;
+            ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
+            ZseProceduralAudio audio = _coordinator != null ? _coordinator.ProceduralAudio : FindAnyObjectByType<ZseProceduralAudio>();
+
             if (isRanged)
             {
-                ShowTracer(start, end, new Color(1.0f, 0.72f, 0.25f, 1.0f), 0.036f);
-                _coordinator?.ProceduralAudio?.PlayRaiderGunshot();
+                Vector3 muzzleRight = Vector3.Cross(Vector3.up, safeDir);
+                if (muzzleRight.sqrMagnitude < 0.0001f)
+                {
+                    muzzleRight = transform.right;
+                }
+                else
+                {
+                    muzzleRight.Normalize();
+                }
+
+                Vector3 muzzleUp = Vector3.Cross(safeDir, muzzleRight).normalized;
+                CombatWeaponFeelProfile profile = CombatImpactRules.GetWeaponFeelProfile("gun_carbine_556", WeaponAttachmentFlags.None);
+                _barrelHeat01 = CombatImpactRules.StepBarrelHeat(_barrelHeat01, 0f, 1, profile.HeatPerShot, out _);
+                LastShotMuzzlePosition = origin;
+                LastShotImpactPosition = impactPoint;
+
+                if (vfx != null)
+                {
+                    vfx.PlayMuzzleFire(new CombatMuzzleFireEvent
+                    {
+                        MuzzlePosition = origin,
+                        MuzzleForward = safeDir,
+                        MuzzleRight = muzzleRight,
+                        MuzzleUp = muzzleUp,
+                        WeaponId = "gun_carbine_556",
+                        Attachments = WeaponAttachmentFlags.None,
+                        PelletCount = 1,
+                        IsFirstPerson = false,
+                        BarrelHeat01 = _barrelHeat01
+                    });
+                    vfx.SpawnWorldTracer(origin, impactPoint, "gun_carbine_556", WeaponAttachmentFlags.None, 1);
+                    if (surfaceType != CombatSurfaceType.None)
+                    {
+                        vfx.PlayImpact(new CombatImpactEvent
+                        {
+                            HitPoint = impactPoint,
+                            HitNormal = safeNormal,
+                            AttackDirection = safeDir,
+                            SurfaceType = surfaceType,
+                            HitZone = hitZone,
+                            WeaponId = "gun_carbine_556",
+                            Attachments = WeaponAttachmentFlags.None,
+                            PelletCount = 1,
+                            IsMelee = false,
+                            IsBlade = false,
+                            IsKill = isKill,
+                            IsLocalPlayerAttacker = false,
+                            IsEnvironmentHit = surfaceType != CombatSurfaceType.Flesh
+                        });
+                    }
+
+                    RaiderVfxShotCount++;
+                }
+                else
+                {
+                    _tracerPresenter.ShowAnimatedSegment(
+                        transform,
+                        origin,
+                        impactPoint,
+                        ZseArtPalette.AutumnSunWarm,
+                        ZseArtPalette.QuarantineAmber,
+                        RaiderBulletTracerWidthMeters,
+                        RaiderBulletTracerSpeedMps,
+                        RaiderBulletTracerLengthMeters);
+                }
+
+                audio?.PlayRaiderGunshot(origin);
+                if (surfaceType != CombatSurfaceType.None)
+                {
+                    audio?.PlayWorldCombatImpact(surfaceType, hitZone, isMelee: false, impactPoint);
+                }
             }
             else
             {
-                ShowTracer(start, end, new Color(0.85f, 0.88f, 0.92f, 0.9f), 0.07f);
-                _coordinator?.ProceduralAudio?.PlayRaiderMelee();
+                LastShotImpactPosition = impactPoint;
+                if (vfx != null && surfaceType != CombatSurfaceType.None)
+                {
+                    vfx.PlayImpact(new CombatImpactEvent
+                    {
+                        HitPoint = impactPoint,
+                        HitNormal = safeNormal,
+                        AttackDirection = safeDir,
+                        SurfaceType = surfaceType,
+                        HitZone = hitZone,
+                        WeaponId = "melee_combat_knife",
+                        Attachments = WeaponAttachmentFlags.None,
+                        PelletCount = 1,
+                        IsMelee = true,
+                        IsBlade = true,
+                        IsKill = isKill,
+                        IsLocalPlayerAttacker = false,
+                        IsEnvironmentHit = surfaceType != CombatSurfaceType.Flesh
+                    });
+                }
+
+                audio?.PlayRaiderMelee(origin);
+                if (surfaceType != CombatSurfaceType.None)
+                {
+                    audio?.PlayWorldCombatImpact(surfaceType, hitZone, isMelee: true, impactPoint);
+                }
+            }
+
+            if (notifyNetwork && IsAuthority)
+            {
+                _coordinator?.BroadcastRaiderCombatVfxOnHost(
+                    origin,
+                    safeDir,
+                    impactPoint,
+                    safeNormal,
+                    surfaceType,
+                    hitZone,
+                    isRanged,
+                    isKill);
             }
         }
 
@@ -680,12 +963,16 @@ namespace ZSE.Game.Runtime
 
         private void UpdateProceduralMotion(float dt, RaiderTickDecision decision)
         {
-            if (_visualRoot == null || _hitFlashRemaining > 0f || _state == null || _state.IsDead)
+            if (_visualRoot == null || _state == null || _state.IsDead)
             {
                 return;
             }
 
             float speed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
+            float flinchFactor = ComputeFlinchFactor();
+            float flinchPitch = _flinchPitchDegrees * flinchFactor;
+            float flinchRoll = _flinchRollDegrees * flinchFactor;
+
             if (speed > 0.15f)
             {
                 float cadence = _state.Style == RaiderCombatStyle.MeleeStealth ? 9.5f : 7.5f;
@@ -693,7 +980,7 @@ namespace ZSE.Game.Runtime
                 float bob = Mathf.Abs(Mathf.Sin(_animPhase)) * 0.055f;
                 float sway = Mathf.Sin(_animPhase) * 3.8f;
                 _visualRoot.localPosition = _initialVisualLocalPos + new Vector3(0f, bob, 0f);
-                _visualRoot.localRotation = Quaternion.Euler(2.5f, 0f, sway);
+                _visualRoot.localRotation = Quaternion.Euler(2.5f + flinchPitch, 0f, sway + flinchRoll);
             }
             else
             {
@@ -701,23 +988,112 @@ namespace ZSE.Game.Runtime
                 float breathe = Mathf.Sin(_animPhase) * 0.012f;
                 float lean = decision.State == RaiderAiState.HoldDistance ? 3.0f : 0f;
                 _visualRoot.localPosition = _initialVisualLocalPos + new Vector3(0f, breathe, 0f);
-                _visualRoot.localRotation = Quaternion.Euler(lean, 0f, 0f);
+                _visualRoot.localRotation = Quaternion.Euler(lean + flinchPitch, 0f, flinchRoll);
             }
         }
 
-        private void TriggerHitFlash()
+        private void TriggerHitReaction(Vector3 attackDirection, float knockbackImpulseMeters, CombatHitZone hitZone)
         {
-            _hitFlashRemaining = HitFlashDuration;
-            ApplyHitColor(new Color(1.0f, 0.85f, 0.78f, 1f));
+            Vector3 horizDir = NormalizeHorizontalDirection(attackDirection, -transform.forward);
+            Vector3 impulse = ComputeKnockbackImpulse(attackDirection, knockbackImpulseMeters, hitZone);
+            LastKnockbackImpulse = impulse;
+            if (impulse.sqrMagnitude > 0.000001f)
+            {
+                _knockbackVelocity = impulse / KnockbackDuration;
+                _knockbackRemaining = KnockbackDuration;
+            }
+            else
+            {
+                _knockbackVelocity = Vector3.zero;
+                _knockbackRemaining = 0f;
+            }
+
+            Vector3 localDir = transform.InverseTransformDirection(horizDir);
+            float baseTilt = hitZone == CombatHitZone.Head ? 15.0f : 10.5f;
+            float impulseScale = Mathf.Clamp(0.65f + (impulse.magnitude * 0.6f), 0.65f, 1.25f);
+            _flinchPitchDegrees = localDir.z * baseTilt * impulseScale;
+            _flinchRollDegrees = -localDir.x * baseTilt * impulseScale;
+            _flinchRemaining = FlinchDuration;
+
+            if (_visualRoot != null)
+            {
+                _visualRoot.localRotation = Quaternion.Euler(_flinchPitchDegrees, 0f, _smoothedBankDegrees + _flinchRollDegrees);
+            }
+
             if (HasActiveAnimator)
             {
                 ActiveAnimator.SetTrigger(_hashHit);
-                RecordAnimEvent(2);
             }
-            else if (_visualRoot != null)
+
+            RecordAnimEvent(2);
+        }
+
+        private Vector3 ComputeKnockbackImpulse(Vector3 attackDirection, float knockbackImpulseMeters, CombatHitZone hitZone)
+        {
+            Vector3 horizDir = NormalizeHorizontalDirection(attackDirection, -transform.forward);
+            float scaled = Mathf.Max(0f, knockbackImpulseMeters);
+            if (hitZone == CombatHitZone.Head)
             {
-                _visualRoot.localRotation = Quaternion.Euler(-11f, 0f, 0f);
+                scaled *= 1.25f;
             }
+
+            return horizDir * Mathf.Clamp(scaled, 0f, MaxKnockbackImpulseMeters);
+        }
+
+        private static Vector3 NormalizeHorizontalDirection(Vector3 direction, Vector3 fallback)
+        {
+            Vector3 horiz = new Vector3(direction.x, 0f, direction.z);
+            if (horiz.sqrMagnitude > 0.0001f)
+            {
+                return horiz.normalized;
+            }
+
+            Vector3 fb = new Vector3(fallback.x, 0f, fallback.z);
+            return fb.sqrMagnitude > 0.0001f ? fb.normalized : Vector3.back;
+        }
+
+        private float ComputeFlinchFactor()
+        {
+            if (_flinchRemaining <= 0f)
+            {
+                return 0f;
+            }
+
+            float t = Mathf.Clamp01(_flinchRemaining / FlinchDuration);
+            return t * t;
+        }
+
+        private void UpdateKnockback(float dt)
+        {
+            if (_knockbackRemaining <= 0f)
+            {
+                return;
+            }
+
+            float stepDt = Mathf.Min(dt, _knockbackRemaining);
+            float t = _knockbackRemaining / KnockbackDuration;
+            Vector3 step = _knockbackVelocity * (2f * t * stepDt);
+            _knockbackRemaining = Mathf.Max(0f, _knockbackRemaining - dt);
+
+            if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+            {
+                _agent.Move(step);
+            }
+
+            if (_knockbackRemaining <= 0f)
+            {
+                _knockbackVelocity = Vector3.zero;
+            }
+        }
+
+        private void ResolveHeadBones()
+        {
+            _cachedFirearmHeadBone = _firearmAnimator != null && _firearmAnimator.isHuman
+                ? _firearmAnimator.GetBoneTransform(HumanBodyBones.Head)
+                : null;
+            _cachedMeleeHeadBone = _meleeAnimator != null && _meleeAnimator.isHuman
+                ? _meleeAnimator.GetBoneTransform(HumanBodyBones.Head)
+                : null;
         }
 
         private void TriggerAttackAnimation(bool isRanged)
@@ -769,7 +1145,7 @@ namespace ZSE.Game.Runtime
 
         private void UpdateTurnBanking(float speed, float dt)
         {
-            if (_visualRoot == null || _hitFlashRemaining > 0f || !HasActiveAnimator)
+            if (_visualRoot == null || !HasActiveAnimator)
             {
                 return;
             }
@@ -785,7 +1161,11 @@ namespace ZSE.Game.Runtime
 
             float blend = dt > 0f ? (1f - Mathf.Exp(-9f * dt)) : 1f;
             _smoothedBankDegrees = Mathf.Lerp(_smoothedBankDegrees, targetBank, blend);
-            _visualRoot.localRotation = Quaternion.Euler(0f, 0f, _smoothedBankDegrees);
+            float flinchFactor = ComputeFlinchFactor();
+            _visualRoot.localRotation = Quaternion.Euler(
+                _flinchPitchDegrees * flinchFactor,
+                0f,
+                _smoothedBankDegrees + (_flinchRollDegrees * flinchFactor));
         }
 
         private void ResetAnimatorInstance(Animator anim)
@@ -881,14 +1261,25 @@ namespace ZSE.Game.Runtime
                         ActiveAnimator.SetTrigger(_hashFire);
                     }
 
-                    // BUG-063: Replicate muzzle tracer & shot audio on Co-op clients
-                    Vector3 muzzleOrigin = ActiveWeaponOriginAnchor != null
-                        ? ActiveWeaponOriginAnchor.position
-                        : transform.position + (Vector3.up * 1.42f) + (transform.forward * 0.45f);
-                    Vector3 tracerEnd = muzzleOrigin + (transform.forward * 28f);
-                    ShowTracer(muzzleOrigin, tracerEnd, new Color(1.0f, 0.72f, 0.25f, 1.0f), 0.036f);
-                    ZseProceduralAudio audio = _coordinator != null ? _coordinator.ProceduralAudio : FindAnyObjectByType<ZseProceduralAudio>();
-                    audio?.PlayRaiderGunshot(transform.position);
+                    // BUG-063: Replicate 3P muzzle VFX & shot audio on Co-op clients (skipped if explicit broadcast RPC just played)
+                    if ((Time.unscaledTime - _lastExplicitRaiderVfxTime) > 0.06f)
+                    {
+                        Vector3 muzzleOrigin = ActiveWeaponOriginAnchor != null
+                            ? ActiveWeaponOriginAnchor.position
+                            : transform.position + (Vector3.up * 1.42f) + (transform.forward * 0.45f);
+                        Vector3 shotDir = transform.forward;
+                        Vector3 tracerEnd = muzzleOrigin + (shotDir * 28f);
+                        PlayRaiderAttackVfxAndAudio(
+                            muzzleOrigin,
+                            shotDir,
+                            tracerEnd,
+                            -shotDir,
+                            CombatSurfaceType.None,
+                            CombatHitZone.Body,
+                            isRanged: true,
+                            isKill: false,
+                            notifyNetwork: false);
+                    }
                 }
                 else if (eventKind == 4)
                 {
@@ -897,16 +1288,15 @@ namespace ZSE.Game.Runtime
                         ActiveAnimator.SetTrigger(_hashAttackMelee);
                     }
 
-                    Vector3 swingOrigin = ActiveWeaponOriginAnchor != null
-                        ? ActiveWeaponOriginAnchor.position
-                        : transform.position + (Vector3.up * 1.25f) + (transform.forward * 0.35f);
-                    ShowTracer(swingOrigin, swingOrigin + (transform.forward * 1.6f), new Color(0.85f, 0.88f, 0.92f, 0.9f), 0.07f);
-                    ZseProceduralAudio audio = _coordinator != null ? _coordinator.ProceduralAudio : FindAnyObjectByType<ZseProceduralAudio>();
-                    audio?.PlayRaiderMelee(transform.position);
+                    if ((Time.unscaledTime - _lastExplicitRaiderVfxTime) > 0.06f)
+                    {
+                        ZseProceduralAudio audio = _coordinator != null ? _coordinator.ProceduralAudio : FindAnyObjectByType<ZseProceduralAudio>();
+                        audio?.PlayRaiderMelee(transform.position);
+                    }
                 }
                 else if (eventKind == 2)
                 {
-                    TriggerHitFlash();
+                    TriggerHitReaction(-transform.forward, DefaultHitKnockbackMeters, CombatHitZone.Body);
                 }
             }
         }
@@ -927,32 +1317,6 @@ namespace ZSE.Game.Runtime
                 UpdateAnimatorLocomotion(_clientReplicatedSpeed, _clientReplicatedAiming, dt);
                 UpdateTurnBanking(_clientReplicatedSpeed, dt);
             }
-        }
-
-        private void UpdateHitFlash(float dt)
-        {
-            if (_hitFlashRemaining <= 0f) return;
-            _hitFlashRemaining = Mathf.Max(0f, _hitFlashRemaining - dt);
-            if (_hitFlashRemaining <= 0f)
-            {
-                ClearHitFlash();
-            }
-        }
-
-        private void ClearHitFlash()
-        {
-            _hitFlashRemaining = 0f;
-            EnemyHitFlashHelper.ClearFlash(_visualRenderers);
-
-            if (_visualRoot != null && (_state == null || !_state.IsDead))
-            {
-                _visualRoot.localRotation = Quaternion.identity;
-            }
-        }
-
-        private void ApplyHitColor(Color flashColor)
-        {
-            EnemyHitFlashHelper.ApplyFlash(_visualRenderers, ref _hitPropBlock, flashColor);
         }
 
         private void InitializeState(int seed)
@@ -1007,10 +1371,13 @@ namespace ZSE.Game.Runtime
 
             if (_firearmAnimator != null) _firearmAnimator.applyRootMotion = false;
             if (_meleeAnimator != null) _meleeAnimator.applyRootMotion = false;
+            ResolveHeadBones();
 
             if (_firearmMuzzleAnchor == null && _firearmVisualModel != null)
             {
                 _firearmMuzzleAnchor = FindNamedDescendant(_firearmVisualModel.transform, "MuzzleAnchor")
+                    ?? FindNamedDescendant(_firearmVisualModel.transform, "Anchor_Muzzle")
+                    ?? FindNamedDescendant(_firearmVisualModel.transform, "MuzzleTip")
                     ?? FindNamedDescendant(_firearmVisualModel.transform, "Anchor_Hand_R");
             }
 
@@ -1068,11 +1435,6 @@ namespace ZSE.Game.Runtime
                 Destroy(_runtimePouchMaterial);
                 _runtimePouchMaterial = null;
             }
-        }
-
-        private void ShowTracer(Vector3 start, Vector3 end, Color color, float width)
-        {
-            _tracerPresenter.Show(transform, start, end, color, width, TracerDuration);
         }
     }
 }

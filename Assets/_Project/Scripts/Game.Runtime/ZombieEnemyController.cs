@@ -29,8 +29,12 @@ namespace ZSE.Game.Runtime
         private Vector3 _initialVisualScale = Vector3.one;
         private Vector3 _initialVisualLocalPos = Vector3.zero;
         private Renderer[] _visualRenderers;
-        private MaterialPropertyBlock _hitPropBlock;
-        private float _hitFlashRemaining;
+        private Transform _cachedHeadBone;
+        private Vector3 _knockbackVelocity;
+        private float _knockbackRemaining;
+        private float _flinchRemaining;
+        private float _flinchPitchDegrees;
+        private float _flinchRollDegrees;
         private float _animPhase;
         private int _hashSpeed;
         private int _hashMoveAnimSpeed;
@@ -70,7 +74,10 @@ namespace ZSE.Game.Runtime
         private bool _clientReplicatedChasing;
         private bool _clientReplicatedDead;
         private bool _isClientReplicaOnly;
-        private const float HitFlashDuration = 0.16f;
+        private const float DefaultHitKnockbackMeters = 0.22f;
+        private const float KnockbackDuration = 0.14f;
+        private const float FlinchDuration = 0.16f;
+        private const float MaxKnockbackImpulseMeters = 1.80f;
         private const float WalkerStaggerDuration = 0.25f;
         private const float RunnerStaggerDuration = 0.15f;
         private const float StaggerSpeedMultiplier = 0.35f;
@@ -94,6 +101,8 @@ namespace ZSE.Game.Runtime
         public float CadenceScale => _cadenceScale;
         public float StaggerRemaining => _staggerRemaining;
         public float CurrentMoveAnimSpeed => _currentMoveAnimSpeed;
+        public Vector3 LastKnockbackImpulse { get; private set; }
+        public float FlinchRemaining => _flinchRemaining;
 
         public void ConfigureDynamicEnemyId(int enemyId)
         {
@@ -114,6 +123,21 @@ namespace ZSE.Game.Runtime
         public float DeadCorpseElapsed => _deadCorpseElapsed;
         public bool IsAlive => (!IsAuthority || _isClientReplicaOnly) ? !_clientReplicatedDead : (_state != null && !_state.IsDead);
         public Vector3 WorldPosition => transform.position;
+        public Vector3 HeadWorldPosition
+        {
+            get
+            {
+                if (_cachedHeadBone == null)
+                {
+                    ResolveHeadBone();
+                }
+
+                return _cachedHeadBone != null
+                    ? _cachedHeadBone.position
+                    : (transform.position + (Vector3.up * CombatImpactRules.DefaultHeadCenterOffsetMeters));
+            }
+        }
+        public float HeadHitRadiusMeters => CombatImpactRules.DefaultHeadRadiusMeters;
 
         public bool IsAuthority
         {
@@ -186,9 +210,9 @@ namespace ZSE.Game.Runtime
             {
                 _animator.applyRootMotion = false;
                 EnsureAnimatorIkRelay();
+                ResolveHeadBone();
             }
 
-            _hitPropBlock = new MaterialPropertyBlock();
             _animPhase = _enemyId * 1.37f;
             _previousYawDegrees = transform.eulerAngles.y;
             ComputeDeterministicGaitIdentity();
@@ -204,11 +228,15 @@ namespace ZSE.Game.Runtime
 
         private void Update()
         {
-            UpdateHitFlash(Time.deltaTime);
+            float dt = Time.deltaTime;
+            if (_flinchRemaining > 0f)
+            {
+                _flinchRemaining = Mathf.Max(0f, _flinchRemaining - dt);
+            }
 
             if (!IsAuthority)
             {
-                UpdateClientReplicatedPresentation(Time.deltaTime);
+                UpdateClientReplicatedPresentation(dt);
                 return;
             }
 
@@ -235,16 +263,17 @@ namespace ZSE.Game.Runtime
                 }
 
                 _hasLookAtTarget = false;
-                UpdateAnimatorLocomotion(0f, false, Time.deltaTime);
-                UpdateTurnBanking(0f, Time.deltaTime);
+                UpdateAnimatorLocomotion(0f, false, dt);
+                UpdateTurnBanking(0f, dt);
                 return;
             }
 
-            float dt = Time.deltaTime;
             if (_staggerRemaining > 0f)
             {
                 _staggerRemaining = Mathf.Max(0f, _staggerRemaining - dt);
             }
+
+            UpdateKnockback(dt);
 
             Vector3 selfPos = transform.position;
             Vector3 selfForward = transform.forward;
@@ -306,6 +335,25 @@ namespace ZSE.Game.Runtime
 
         public bool ApplyHostDamage(int damage, Vector3 hitPoint, Vector3 attackerWorldPos)
         {
+            Vector3 attackDir = transform.position - attackerWorldPos;
+            return ApplyHostDamageInternal(damage, hitPoint, attackerWorldPos, attackDir, DefaultHitKnockbackMeters, CombatHitZone.Body);
+        }
+
+        public bool ApplyHostDamage(int damage, Vector3 hitPoint, Vector3 attackDirection, float knockbackImpulseMeters, CombatHitZone hitZone)
+        {
+            Vector3 horizDir = NormalizeHorizontalDirection(attackDirection, -transform.forward);
+            Vector3 attackerWorldPos = transform.position - (horizDir * 2.0f);
+            return ApplyHostDamageInternal(damage, hitPoint, attackerWorldPos, attackDirection, knockbackImpulseMeters, hitZone);
+        }
+
+        private bool ApplyHostDamageInternal(
+            int damage,
+            Vector3 hitPoint,
+            Vector3 attackerWorldPos,
+            Vector3 attackDirection,
+            float knockbackImpulseMeters,
+            CombatHitZone hitZone)
+        {
             if (!IsAuthority || _state == null || _state.IsDead)
             {
                 return false;
@@ -315,9 +363,14 @@ namespace ZSE.Game.Runtime
 
             if (killed)
             {
+                LastKnockbackImpulse = ComputeKnockbackImpulse(attackDirection, knockbackImpulseMeters, hitZone);
                 _staggerRemaining = 0f;
+                _knockbackRemaining = 0f;
+                _knockbackVelocity = Vector3.zero;
+                _flinchRemaining = 0f;
+                _flinchPitchDegrees = 0f;
+                _flinchRollDegrees = 0f;
                 _hasLookAtTarget = false;
-                ClearHitFlash();
                 EnterDeadPresentation();
             }
             else
@@ -325,7 +378,7 @@ namespace ZSE.Game.Runtime
                 _staggerRemaining = _archetype == EnemyArchetype.Runner
                     ? RunnerStaggerDuration
                     : WalkerStaggerDuration;
-                TriggerHitFlash();
+                TriggerHitReaction(attackDirection, knockbackImpulseMeters, hitZone);
             }
 
             return killed;
@@ -349,7 +402,6 @@ namespace ZSE.Game.Runtime
 
             if (_visualRoot != null)
             {
-                ClearHitFlash();
                 _visualRoot.localScale = _initialVisualScale;
                 _visualRoot.localPosition = _initialVisualLocalPos;
                 _visualRoot.localRotation = Quaternion.identity;
@@ -359,6 +411,12 @@ namespace ZSE.Game.Runtime
             _lastAnimEventKind = 0;
             _hasClientReplicaState = false;
             _staggerRemaining = 0f;
+            _knockbackVelocity = Vector3.zero;
+            _knockbackRemaining = 0f;
+            _flinchRemaining = 0f;
+            _flinchPitchDegrees = 0f;
+            _flinchRollDegrees = 0f;
+            LastKnockbackImpulse = Vector3.zero;
             _smoothedSpeed = 0f;
             _currentMoveAnimSpeed = _cadenceScale;
             _gaitCyclePhase = 0f;
@@ -382,6 +440,7 @@ namespace ZSE.Game.Runtime
                 _animator.ResetTrigger(_hashAttack);
                 _animator.ResetTrigger(_hashHit);
                 _animator.Update(0f);
+                ResolveHeadBone();
             }
 
             if (_agent != null)
@@ -647,19 +706,110 @@ namespace ZSE.Game.Runtime
                 _ikFootHitsBuffer);
         }
 
-        private void TriggerHitFlash()
+        private void TriggerHitReaction(Vector3 attackDirection, float knockbackImpulseMeters, CombatHitZone hitZone)
         {
-            _hitFlashRemaining = HitFlashDuration;
-            ApplyHitColor(new Color(1.0f, 0.88f, 0.82f, 1f));
+            Vector3 horizDir = NormalizeHorizontalDirection(attackDirection, -transform.forward);
+            Vector3 impulse = ComputeKnockbackImpulse(attackDirection, knockbackImpulseMeters, hitZone);
+            LastKnockbackImpulse = impulse;
+            if (impulse.sqrMagnitude > 0.000001f)
+            {
+                _knockbackVelocity = impulse / KnockbackDuration;
+                _knockbackRemaining = KnockbackDuration;
+            }
+            else
+            {
+                _knockbackVelocity = Vector3.zero;
+                _knockbackRemaining = 0f;
+            }
+
+            Vector3 localDir = transform.InverseTransformDirection(horizDir);
+            float baseTilt = hitZone == CombatHitZone.Head ? 16.5f : 11.5f;
+            float impulseScale = Mathf.Clamp(0.65f + (impulse.magnitude * 0.6f), 0.65f, 1.25f);
+            _flinchPitchDegrees = localDir.z * baseTilt * impulseScale;
+            _flinchRollDegrees = -localDir.x * baseTilt * impulseScale;
+            _flinchRemaining = FlinchDuration;
+
+            if (_visualRoot != null)
+            {
+                _visualRoot.localRotation = Quaternion.Euler(_flinchPitchDegrees, 0f, _smoothedBankDegrees + _flinchRollDegrees);
+            }
+
             if (HasActiveAnimator)
             {
                 _animator.SetTrigger(_hashHit);
-                RecordAnimEvent(2);
             }
-            else if (_visualRoot != null)
+
+            RecordAnimEvent(2);
+        }
+
+        private Vector3 ComputeKnockbackImpulse(Vector3 attackDirection, float knockbackImpulseMeters, CombatHitZone hitZone)
+        {
+            Vector3 horizDir = NormalizeHorizontalDirection(attackDirection, -transform.forward);
+            float scaled = Mathf.Max(0f, knockbackImpulseMeters);
+            if (hitZone == CombatHitZone.Head)
             {
-                _visualRoot.localRotation = Quaternion.Euler(-14f, 0f, 0f);
+                scaled *= 1.25f;
             }
+
+            if (_archetype == EnemyArchetype.Runner)
+            {
+                scaled *= 0.85f;
+            }
+
+            return horizDir * Mathf.Clamp(scaled, 0f, MaxKnockbackImpulseMeters);
+        }
+
+        private static Vector3 NormalizeHorizontalDirection(Vector3 direction, Vector3 fallback)
+        {
+            Vector3 horiz = new Vector3(direction.x, 0f, direction.z);
+            if (horiz.sqrMagnitude > 0.0001f)
+            {
+                return horiz.normalized;
+            }
+
+            Vector3 fb = new Vector3(fallback.x, 0f, fallback.z);
+            return fb.sqrMagnitude > 0.0001f ? fb.normalized : Vector3.back;
+        }
+
+        private float ComputeFlinchFactor()
+        {
+            if (_flinchRemaining <= 0f)
+            {
+                return 0f;
+            }
+
+            float t = Mathf.Clamp01(_flinchRemaining / FlinchDuration);
+            return t * t;
+        }
+
+        private void UpdateKnockback(float dt)
+        {
+            if (_knockbackRemaining <= 0f)
+            {
+                return;
+            }
+
+            float stepDt = Mathf.Min(dt, _knockbackRemaining);
+            float t = _knockbackRemaining / KnockbackDuration;
+            Vector3 step = _knockbackVelocity * (2f * t * stepDt);
+            _knockbackRemaining = Mathf.Max(0f, _knockbackRemaining - dt);
+
+            if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+            {
+                _agent.Move(step);
+            }
+
+            if (_knockbackRemaining <= 0f)
+            {
+                _knockbackVelocity = Vector3.zero;
+            }
+        }
+
+        private void ResolveHeadBone()
+        {
+            _cachedHeadBone = _animator != null && _animator.isHuman
+                ? _animator.GetBoneTransform(HumanBodyBones.Head)
+                : null;
         }
 
         private void TriggerAttackAnimation()
@@ -764,7 +914,7 @@ namespace ZSE.Game.Runtime
 
         private void UpdateTurnBanking(float speed, float dt)
         {
-            if (_visualRoot == null || _hitFlashRemaining > 0f || !HasActiveAnimator)
+            if (_visualRoot == null || !HasActiveAnimator)
             {
                 return;
             }
@@ -780,7 +930,11 @@ namespace ZSE.Game.Runtime
 
             float blend = dt > 0f ? (1f - Mathf.Exp(-9f * dt)) : 1f;
             _smoothedBankDegrees = Mathf.Lerp(_smoothedBankDegrees, targetBank, blend);
-            _visualRoot.localRotation = Quaternion.Euler(0f, 0f, _smoothedBankDegrees);
+            float flinchFactor = ComputeFlinchFactor();
+            _visualRoot.localRotation = Quaternion.Euler(
+                _flinchPitchDegrees * flinchFactor,
+                0f,
+                _smoothedBankDegrees + (_flinchRollDegrees * flinchFactor));
         }
 
         private void UpdateLookAtTargetFromDecision(EnemyTickDecision decision, bool playerAlive)
@@ -1053,7 +1207,7 @@ namespace ZSE.Game.Runtime
                 }
                 else if (eventKind == 2)
                 {
-                    TriggerHitFlash();
+                    TriggerHitReaction(-transform.forward, DefaultHitKnockbackMeters, CombatHitZone.Body);
                 }
             }
         }
@@ -1086,29 +1240,18 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void UpdateHitFlash(float dt)
-        {
-            if (_hitFlashRemaining <= 0f)
-            {
-                return;
-            }
-
-            _hitFlashRemaining = Mathf.Max(0f, _hitFlashRemaining - dt);
-            if (_hitFlashRemaining <= 0f)
-            {
-                ClearHitFlash();
-            }
-        }
-
         private void UpdateProceduralLocomotionMotion(float dt)
         {
-            if (_visualRoot == null || _hitFlashRemaining > 0f || _state == null || _state.IsDead)
+            if (_visualRoot == null || _state == null || _state.IsDead)
             {
                 return;
             }
 
             float speed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
             bool isRunner = _archetype == EnemyArchetype.Runner;
+            float flinchFactor = ComputeFlinchFactor();
+            float flinchPitch = _flinchPitchDegrees * flinchFactor;
+            float flinchRoll = _flinchRollDegrees * flinchFactor;
 
             if (speed > 0.15f)
             {
@@ -1118,7 +1261,7 @@ namespace ZSE.Game.Runtime
                 float roll = Mathf.Sin(_animPhase) * (isRunner ? 7.5f : 9.5f);
                 float pitch = isRunner ? (8.5f + Mathf.Cos(_animPhase * 2f) * 3.0f) : (3.5f + Mathf.Sin(_animPhase * 0.5f) * 2.5f);
                 _visualRoot.localPosition = _initialVisualLocalPos + new Vector3(0f, bob, 0f);
-                _visualRoot.localRotation = Quaternion.Euler(pitch, Mathf.Sin(_animPhase) * 4.0f, roll);
+                _visualRoot.localRotation = Quaternion.Euler(pitch + flinchPitch, Mathf.Sin(_animPhase) * 4.0f, roll + flinchRoll);
             }
             else
             {
@@ -1126,24 +1269,8 @@ namespace ZSE.Game.Runtime
                 float breathe = Mathf.Sin(_animPhase) * 0.018f;
                 float sway = Mathf.Cos(_animPhase * 0.7f) * 2.2f;
                 _visualRoot.localPosition = _initialVisualLocalPos + new Vector3(0f, breathe, 0f);
-                _visualRoot.localRotation = Quaternion.Euler(0f, 0f, sway);
+                _visualRoot.localRotation = Quaternion.Euler(flinchPitch, 0f, sway + flinchRoll);
             }
-        }
-
-        private void ClearHitFlash()
-        {
-            _hitFlashRemaining = 0f;
-            EnemyHitFlashHelper.ClearFlash(_visualRenderers);
-
-            if (_visualRoot != null && (_state == null || !_state.IsDead))
-            {
-                _visualRoot.localRotation = Quaternion.identity;
-            }
-        }
-
-        private void ApplyHitColor(Color flashColor)
-        {
-            EnemyHitFlashHelper.ApplyFlash(_visualRenderers, ref _hitPropBlock, flashColor);
         }
 
         private void InitializeState()

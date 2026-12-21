@@ -28,6 +28,7 @@
     <Compile Include="Sprint4BalancingSimulationTests.cs" />
     <Compile Include="WorldLootSpawnPlannerTests.cs" />
     <Compile Include="Issue52SecureAmmoReloadTests.cs" />
+    <Compile Include="CombatVfxAndHeadshotRulesTests.cs" />
   </ItemGroup>
 
 </Project>

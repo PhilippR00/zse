@@ -13,6 +13,7 @@
   "sprintNoiseRadiusMeters": 15.0,
   "sprintNoiseIntensity": 0.62,
   "footstepNoiseIntervalSeconds": 0.55,
+  "headshotDamageMultiplier": 1.75,
   "melee": {
     "weaponId": "melee_crowbar",
     "displayName": "Brechstange",

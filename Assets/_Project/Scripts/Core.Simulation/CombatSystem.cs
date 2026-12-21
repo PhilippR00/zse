@@ -64,6 +64,7 @@ namespace ZSE.Core.Simulation
         public float sprintNoiseRadiusMeters = 15.0f;
         public float sprintNoiseIntensity = 0.62f;
         public float footstepNoiseIntervalSeconds = 0.55f;
+        public float headshotDamageMultiplier = 1.75f;
         public MeleeWeaponConfigData melee = new MeleeWeaponConfigData();
         public FirearmWeaponConfigData firearm = new FirearmWeaponConfigData();
     }
@@ -84,6 +85,7 @@ namespace ZSE.Core.Simulation
         public float SprintNoiseRadiusMeters { get; }
         public float SprintNoiseIntensity { get; }
         public float FootstepNoiseIntervalSeconds { get; }
+        public float HeadshotDamageMultiplier { get; }
 
         public string MeleeWeaponId { get; }
         public string MeleeDisplayName { get; }
@@ -140,6 +142,9 @@ namespace ZSE.Core.Simulation
             SprintNoiseRadiusMeters = Math.Max(0f, data.sprintNoiseRadiusMeters);
             SprintNoiseIntensity = Math.Clamp(data.sprintNoiseIntensity, 0f, 1f);
             FootstepNoiseIntervalSeconds = Math.Max(0.1f, data.footstepNoiseIntervalSeconds);
+            HeadshotDamageMultiplier = SimMath.IsFinite(data.headshotDamageMultiplier)
+                ? Math.Max(1.0f, data.headshotDamageMultiplier)
+                : CombatImpactRules.DefaultHeadshotDamageMultiplier;
 
             MeleeWeaponId = string.IsNullOrWhiteSpace(data.melee.weaponId) ? "melee_crowbar" : data.melee.weaponId.Trim();
             MeleeDisplayName = string.IsNullOrWhiteSpace(data.melee.displayName) ? "Brechstange" : data.melee.displayName.Trim();

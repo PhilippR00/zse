@@ -14,7 +14,7 @@ namespace ZSE.Game.Runtime
     public sealed class ZseProceduralAudio : MonoBehaviour
     {
         private const int SampleRate = 22050;
-        private const int SfxPoolSize = 4;
+        private const int SfxPoolSize = 6;
         private const float BaseSfxSourceVolume = 0.72f;
         private const float BaseAmbienceVolume = 0.14f;
 
@@ -61,6 +61,14 @@ namespace ZSE.Game.Runtime
         private AudioClip _clipWindLoop;
         private AudioClip _clipReloadClick;
         private AudioClip _clipEmptyClick;
+        private AudioClip _clipImpactFlesh;
+        private AudioClip _clipImpactHeadshotCrunch;
+        private AudioClip _clipImpactConcrete;
+        private AudioClip _clipImpactMetal;
+        private AudioClip _clipImpactWood;
+        private AudioClip _clipImpactDirt;
+        private AudioClip _clipMeleeImpactHard;
+        private AudioClip _clipMeleeImpactMetal;
 
         private float _footstepTimer;
         private int _lastAlarmPulseCount;
@@ -221,6 +229,14 @@ namespace ZSE.Game.Runtime
             DestroyClip(ref _clipWindLoop);
             DestroyClip(ref _clipReloadClick);
             DestroyClip(ref _clipEmptyClick);
+            DestroyClip(ref _clipImpactFlesh);
+            DestroyClip(ref _clipImpactHeadshotCrunch);
+            DestroyClip(ref _clipImpactConcrete);
+            DestroyClip(ref _clipImpactMetal);
+            DestroyClip(ref _clipImpactWood);
+            DestroyClip(ref _clipImpactDirt);
+            DestroyClip(ref _clipMeleeImpactHard);
+            DestroyClip(ref _clipMeleeImpactMetal);
         }
 
         private static void DestroyClip(ref AudioClip clip)
@@ -437,6 +453,92 @@ namespace ZSE.Game.Runtime
             if (atten <= 0.02f) return;
 
             PlayOneShotSafe(_clipFootstep, (isSprinting ? 0.36f : 0.22f) * atten, UnityEngine.Random.Range(0.90f, 1.10f));
+        }
+
+        public void PlayCombatImpact(CombatSurfaceType surface, CombatHitZone hitZone, bool isMelee, bool isKill)
+        {
+            if (surface == CombatSurfaceType.None && hitZone != CombatHitZone.Head)
+            {
+                return;
+            }
+
+            AudioClip clip = SelectCombatImpactClip(surface, hitZone, isMelee, isKill, out float vol, out float pitch);
+            PlayOneShotSafe(clip, vol, pitch);
+        }
+
+        public void PlayWorldCombatImpact(CombatSurfaceType surface, CombatHitZone hitZone, bool isMelee, Vector3 worldPos)
+        {
+            if (surface == CombatSurfaceType.None && hitZone != CombatHitZone.Head)
+            {
+                return;
+            }
+
+            float atten = ComputeWorldAttenuation(worldPos, 48f);
+            if (atten <= 0.02f)
+            {
+                return;
+            }
+
+            AudioClip clip = SelectCombatImpactClip(surface, hitZone, isMelee, isKill: false, out float vol, out float pitch);
+            PlayOneShotSafe(clip, vol * atten, pitch);
+        }
+
+        private AudioClip SelectCombatImpactClip(
+            CombatSurfaceType surface,
+            CombatHitZone hitZone,
+            bool isMelee,
+            bool isKill,
+            out float volume,
+            out float pitch)
+        {
+            pitch = UnityEngine.Random.Range(0.94f, 1.06f);
+            if (surface == CombatSurfaceType.Flesh || surface == CombatSurfaceType.None)
+            {
+                if (hitZone == CombatHitZone.Head)
+                {
+                    volume = isKill ? 0.88f : 0.78f;
+                    pitch = UnityEngine.Random.Range(0.96f, 1.04f);
+                    return _clipImpactHeadshotCrunch;
+                }
+
+                volume = isMelee ? 0.58f : 0.50f;
+                return _clipImpactFlesh;
+            }
+
+            if (isMelee)
+            {
+                switch (surface)
+                {
+                    case CombatSurfaceType.Metal:
+                        volume = 0.62f;
+                        return _clipMeleeImpactMetal;
+                    case CombatSurfaceType.Wood:
+                        volume = 0.58f;
+                        return _clipImpactWood;
+                    case CombatSurfaceType.DirtFoliage:
+                        volume = 0.48f;
+                        return _clipImpactDirt;
+                    default:
+                        volume = 0.60f;
+                        return _clipMeleeImpactHard;
+                }
+            }
+
+            switch (surface)
+            {
+                case CombatSurfaceType.Metal:
+                    volume = 0.54f;
+                    return _clipImpactMetal;
+                case CombatSurfaceType.Wood:
+                    volume = 0.50f;
+                    return _clipImpactWood;
+                case CombatSurfaceType.DirtFoliage:
+                    volume = 0.44f;
+                    return _clipImpactDirt;
+                default:
+                    volume = 0.48f;
+                    return _clipImpactConcrete;
+            }
         }
 
         private float ComputeWorldAttenuation(Vector3 worldPos, float maxDistance)
@@ -837,6 +939,84 @@ namespace ZSE.Game.Runtime
                 float pin = Mathf.Sin(t * 2f * Mathf.PI * 2250f) * Mathf.Exp(-t * 125f);
                 float snap = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.25f * Mathf.Exp(-t * 110f);
                 return Mathf.Clamp((pin * 0.62f + snap) * 0.7f, -1f, 1f);
+            });
+
+            // Dull organic flesh hit thud + brief wet transient
+            _clipImpactFlesh = SynthClip("ZSE_ImpactFlesh", 0.14f, (t, rng) =>
+            {
+                float thud = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(145f, 44f, Mathf.Min(1f, t * 14f))) * 0.72f * Mathf.Exp(-t * 28f);
+                float wet = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.48f * Mathf.Exp(-t * 42f);
+                float slap = Mathf.Sin(t * 2f * Mathf.PI * 380f) * 0.22f * Mathf.Exp(-t * 58f);
+                return Mathf.Clamp(thud + wet + slap, -1f, 1f);
+            });
+
+            // Crisp, unmistakable headshot crunch: bony crack transient + high snap + punchy sub-thump
+            _clipImpactHeadshotCrunch = SynthClip("ZSE_ImpactHeadshotCrunch", 0.19f, (t, rng) =>
+            {
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float crack = noise * 0.85f * Mathf.Exp(-t * 38f);
+                float boneSnap = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(1480f, 320f, Mathf.Min(1f, t * 24f))) * 0.62f * Mathf.Exp(-t * 42f);
+                float secondCrack = t >= 0.022f
+                    ? (noise * 0.55f + Mathf.Sin((t - 0.022f) * 2f * Mathf.PI * 980f) * 0.45f) * Mathf.Exp(-(t - 0.022f) * 52f)
+                    : 0f;
+                float helmetThump = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(210f, 52f, Mathf.Min(1f, t * 16f))) * 0.68f * Mathf.Exp(-t * 22f);
+                return Mathf.Clamp((crack + boneSnap + secondCrack + helmetThump) * 0.92f, -1f, 1f);
+            });
+
+            // Dry stone/concrete clack + fine crumbling grit tail
+            _clipImpactConcrete = SynthClip("ZSE_ImpactConcrete", 0.16f, (t, rng) =>
+            {
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                float clack = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(920f, 260f, Mathf.Min(1f, t * 28f))) * 0.48f * Mathf.Exp(-t * 58f);
+                float grit = noise * 0.52f * Mathf.Exp(-t * 28f);
+                float dustTail = noise * 0.18f * Mathf.Exp(-t * 14f);
+                return Mathf.Clamp(clack + grit + dustTail, -1f, 1f);
+            });
+
+            // Metallic ping + brief descending ricochet chirp
+            _clipImpactMetal = SynthClip("ZSE_ImpactMetal", 0.24f, (t, rng) =>
+            {
+                float ping = (Mathf.Sin(t * 2f * Mathf.PI * 2450f) * 0.42f + Mathf.Sin(t * 2f * Mathf.PI * 3620f) * 0.24f) * Mathf.Exp(-t * 22f);
+                float chirpFreq = Mathf.Lerp(2900f, 1080f, Mathf.Clamp01(t / 0.16f));
+                float ricochet = Mathf.Sin(t * 2f * Mathf.PI * chirpFreq) * 0.34f * Mathf.Exp(-t * 18f);
+                float strike = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.44f * Mathf.Exp(-t * 72f);
+                return Mathf.Clamp((ping + ricochet + strike) * 0.88f, -1f, 1f);
+            });
+
+            // Hollow wood knock + sharp splinter snap
+            _clipImpactWood = SynthClip("ZSE_ImpactWood", 0.16f, (t, rng) =>
+            {
+                float knock = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(430f, 165f, Mathf.Min(1f, t * 22f))) * 0.62f * Mathf.Exp(-t * 32f);
+                float hollow = Mathf.Sin(t * 2f * Mathf.PI * 285f) * 0.34f * Mathf.Exp(-t * 24f);
+                float splinter = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.48f * Mathf.Exp(-t * 48f);
+                return Mathf.Clamp(knock + hollow + splinter, -1f, 1f);
+            });
+
+            // Muffled soft dirt/earth thud
+            _clipImpactDirt = SynthClip("ZSE_ImpactDirt", 0.14f, (t, rng) =>
+            {
+                float thud = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(115f, 38f, Mathf.Min(1f, t * 15f))) * 0.66f * Mathf.Exp(-t * 30f);
+                float soil = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.38f * Mathf.Exp(-t * 36f);
+                return Mathf.Clamp(thud + soil, -1f, 1f);
+            });
+
+            // Heavy blunt melee strike against concrete/wall
+            _clipMeleeImpactHard = SynthClip("ZSE_MeleeImpactHard", 0.20f, (t, rng) =>
+            {
+                float boom = Mathf.Sin(t * 2f * Mathf.PI * Mathf.Lerp(190f, 52f, Mathf.Min(1f, t * 16f))) * 0.78f * Mathf.Exp(-t * 22f);
+                float stone = Mathf.Sin(t * 2f * Mathf.PI * 740f) * 0.30f * Mathf.Exp(-t * 46f);
+                float crunch = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.56f * Mathf.Exp(-t * 34f);
+                return Mathf.Clamp(boom + stone + crunch, -1f, 1f);
+            });
+
+            // Dull resonant metallic clang on melee wall/metal bounce
+            _clipMeleeImpactMetal = SynthClip("ZSE_MeleeImpactMetal", 0.30f, (t, rng) =>
+            {
+                float clang1 = Mathf.Sin(t * 2f * Mathf.PI * 520f) * 0.48f * Mathf.Exp(-t * 14f);
+                float clang2 = Mathf.Sin(t * 2f * Mathf.PI * 1190f) * 0.36f * Mathf.Exp(-t * 18f);
+                float clang3 = Mathf.Sin(t * 2f * Mathf.PI * 1840f) * 0.20f * Mathf.Exp(-t * 26f);
+                float strike = (float)(rng.NextDouble() * 2.0 - 1.0) * 0.42f * Mathf.Exp(-t * 62f);
+                return Mathf.Clamp((clang1 + clang2 + clang3 + strike) * 0.88f, -1f, 1f);
             });
         }
 

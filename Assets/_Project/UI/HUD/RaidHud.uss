@@ -1175,6 +1175,8 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     border-width: 2px;
     border-color: var(--zse-white);
     border-radius: var(--zse-radius-pill);
+    justify-content: center;
+    align-items: center;
 }
 
 .hitmarker-kill {
@@ -1183,6 +1185,93 @@ Zero hardcoded colors; zero deprecated scale modes; zero CSS math/mix funcs.
     border-width: 3px;
     border-color: var(--zse-red);
     border-radius: var(--zse-radius-pill);
+}
+
+.hitmarker-headshot {
+    width: 26px;
+    height: 26px;
+    border-width: 3px;
+    border-color: var(--zse-amber);
+    border-radius: var(--zse-radius-pill);
+}
+
+.hitmarker-headshot-kill {
+    width: 32px;
+    height: 32px;
+    border-width: 3px;
+    border-color: var(--zse-red-bright);
+    border-radius: var(--zse-radius-pill);
+    background-color: var(--zse-red-20);
+}
+
+.hitmarker-headshot-core {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-width: 2px;
+    border-color: var(--zse-amber-highlight);
+    border-radius: var(--zse-radius-pill);
+    background-color: var(--zse-amber-16);
+}
+
+.hitmarker-headshot-kill .hitmarker-headshot-core {
+    width: 12px;
+    height: 12px;
+    border-color: var(--zse-amber-highlight);
+    background-color: var(--zse-amber-28);
+}
+
+.hitmarker-headshot-accent {
+    position: absolute;
+    left: -8px;
+    right: -8px;
+    top: -8px;
+    bottom: -8px;
+    rotate: 45deg;
+}
+
+.hitmarker-headshot-kill .hitmarker-headshot-accent {
+    left: -10px;
+    right: -10px;
+    top: -10px;
+    bottom: -10px;
+}
+
+.hitmarker-hs-pair-v {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.hitmarker-hs-pair-h {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.hitmarker-hs-tick {
+    background-color: var(--zse-amber-highlight);
+    border-radius: var(--zse-radius-xs);
+}
+
+.hitmarker-hs-tick-v {
+    width: 2px;
+    height: 6px;
+}
+
+.hitmarker-hs-tick-h {
+    width: 6px;
+    height: 2px;
 }
 
 .melee-range-badge {

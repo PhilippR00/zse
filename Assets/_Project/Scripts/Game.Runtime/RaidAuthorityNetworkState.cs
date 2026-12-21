@@ -332,6 +332,102 @@ namespace ZSE.Game.Runtime
     }
 
     /// <summary>
+    /// Zero-GC network event replicating firearm muzzle flashes, world tracers, melee impacts,
+    /// headshots, and surface hits for Co-op teammates and Raiders across all clients.
+    /// </summary>
+    public struct CoopCombatVfxNetEvent : INetworkSerializable
+    {
+        public const ulong RaiderAttackerId = ulong.MaxValue;
+        public const byte FlagMelee = 1 << 0;
+        public const byte FlagHitTarget = 1 << 1;
+        public const byte FlagKill = 1 << 2;
+        public const byte FlagEnvironmentHit = 1 << 3;
+        public const byte FlagRaider = 1 << 4;
+        public const byte FlagHasMuzzle = 1 << 5;
+
+        public ulong AttackerClientId;
+        public byte WeaponIdCode;
+        public ushort AttachmentFlags;
+        public Vector3 MuzzlePosition;
+        public Vector3 MuzzleForward;
+        public Vector3 ImpactPoint;
+        public Vector3 ImpactNormal;
+        public byte SurfaceType;
+        public byte HitZone;
+        public byte Flags;
+        public byte PelletCount;
+
+        public bool IsMelee => (Flags & FlagMelee) != 0;
+        public bool IsHitTarget => (Flags & FlagHitTarget) != 0;
+        public bool IsKill => (Flags & FlagKill) != 0;
+        public bool IsEnvironmentHit => (Flags & FlagEnvironmentHit) != 0;
+        public bool IsRaider => (Flags & FlagRaider) != 0;
+        public bool HasMuzzle => (Flags & FlagHasMuzzle) != 0;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref AttackerClientId);
+            serializer.SerializeValue(ref WeaponIdCode);
+            serializer.SerializeValue(ref AttachmentFlags);
+            serializer.SerializeValue(ref MuzzlePosition);
+            serializer.SerializeValue(ref MuzzleForward);
+            serializer.SerializeValue(ref ImpactPoint);
+            serializer.SerializeValue(ref ImpactNormal);
+            serializer.SerializeValue(ref SurfaceType);
+            serializer.SerializeValue(ref HitZone);
+            serializer.SerializeValue(ref Flags);
+            serializer.SerializeValue(ref PelletCount);
+        }
+
+        public static byte EncodeWeaponId(string weaponId)
+        {
+            if (string.IsNullOrWhiteSpace(weaponId))
+            {
+                return 0;
+            }
+
+            string id = weaponId.Trim();
+            if (string.Equals(id, "melee_crowbar", StringComparison.OrdinalIgnoreCase)) return 1;
+            if (string.Equals(id, "melee_combat_knife", StringComparison.OrdinalIgnoreCase)) return 2;
+            if (string.Equals(id, "melee_fire_axe", StringComparison.OrdinalIgnoreCase)) return 3;
+            if (string.Equals(id, "melee_police_baton", StringComparison.OrdinalIgnoreCase)) return 4;
+            if (string.Equals(id, "melee_machete", StringComparison.OrdinalIgnoreCase)) return 5;
+            if (string.Equals(id, "melee_pipe_wrench", StringComparison.OrdinalIgnoreCase)) return 6;
+            if (string.Equals(id, "melee_baseball_bat", StringComparison.OrdinalIgnoreCase)) return 7;
+            if (string.Equals(id, "melee_sledgehammer", StringComparison.OrdinalIgnoreCase)) return 8;
+            if (string.Equals(id, "gun_pistol_9mm", StringComparison.OrdinalIgnoreCase)) return 9;
+            if (string.Equals(id, "gun_smg_9mm", StringComparison.OrdinalIgnoreCase)) return 10;
+            if (string.Equals(id, "gun_shotgun_12g", StringComparison.OrdinalIgnoreCase)) return 11;
+            if (string.Equals(id, "gun_carbine_556", StringComparison.OrdinalIgnoreCase)) return 12;
+            if (string.Equals(id, "gun_dmr_sks", StringComparison.OrdinalIgnoreCase)) return 13;
+            if (string.Equals(id, "gun_sniper_308", StringComparison.OrdinalIgnoreCase)) return 14;
+            return 0;
+        }
+
+        public static string DecodeWeaponId(byte code)
+        {
+            switch (code)
+            {
+                case 1: return "melee_crowbar";
+                case 2: return "melee_combat_knife";
+                case 3: return "melee_fire_axe";
+                case 4: return "melee_police_baton";
+                case 5: return "melee_machete";
+                case 6: return "melee_pipe_wrench";
+                case 7: return "melee_baseball_bat";
+                case 8: return "melee_sledgehammer";
+                case 9: return "gun_pistol_9mm";
+                case 10: return "gun_smg_9mm";
+                case 11: return "gun_shotgun_12g";
+                case 12: return "gun_carbine_556";
+                case 13: return "gun_dmr_sks";
+                case 14: return "gun_sniper_308";
+                default: return string.Empty;
+            }
+        }
+    }
+
+    /// <summary>
     /// Host-authoritative NGO 3.3.0 state replication bridge (One Writer Per Value: Server writes, Clients read).
     /// Mirrors compact gameplay, survival, Sprint-3 world streaming, squad pose, enemy and loot states
     /// from <see cref="RaidGameCoordinator"/> into NGO NetworkVariables and spawns visible 3D Char_Survivor_Hub
@@ -577,6 +673,8 @@ namespace ZSE.Game.Runtime
         private Transform _remoteAvatarsRoot;
         private LargeMapWorldRuntime _cachedLargeMapRuntime;
         private ThirdPersonCapsuleController _cachedLocalController;
+        private ZseCombatAndWorldVfx _cachedVfx;
+        private ZseProceduralAudio _cachedAudio;
         private bool _serverDisconnectSubscribed;
 
         public GameObject RemoteSurvivorAvatarTemplate => _remoteSurvivorAvatarTemplate;
@@ -1590,6 +1688,10 @@ namespace ZSE.Game.Runtime
             bool hitTarget,
             bool killedTarget,
             Vector3 impactPoint,
+            Vector3 impactNormal,
+            byte surfaceType,
+            byte hitZone,
+            bool hitEnvironment,
             string messageDe,
             RpcParams rpcParams = default)
         {
@@ -1598,7 +1700,138 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            _coordinator.ApplyClientCombatFeedback(feedbackKind, weaponSlot, hitTarget, killedTarget, impactPoint, messageDe);
+            _coordinator.ApplyClientCombatFeedback(
+                feedbackKind,
+                weaponSlot,
+                hitTarget,
+                killedTarget,
+                impactPoint,
+                impactNormal,
+                (CombatSurfaceType)surfaceType,
+                (CombatHitZone)hitZone,
+                hitEnvironment,
+                messageDe);
+        }
+
+        [Rpc(SendTo.NotServer)]
+        public void BroadcastWorldCombatVfxClientRpc(CoopCombatVfxNetEvent evt)
+        {
+            if (IsServer)
+            {
+                return;
+            }
+
+            ulong localClientId = NetworkManager != null ? NetworkManager.LocalClientId : ulong.MaxValue;
+            if (!evt.IsRaider && evt.AttackerClientId == localClientId)
+            {
+                return;
+            }
+
+            ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
+            if (_cachedAudio == null)
+            {
+                _cachedAudio = FindAnyObjectByType<ZseProceduralAudio>();
+            }
+
+            string weaponId = CoopCombatVfxNetEvent.DecodeWeaponId(evt.WeaponIdCode);
+            var attachments = (WeaponAttachmentFlags)evt.AttachmentFlags;
+            int pellets = Math.Max(1, (int)evt.PelletCount);
+
+            Vector3 muzzleFwd = evt.MuzzleForward.sqrMagnitude > 0.0001f
+                ? evt.MuzzleForward.normalized
+                : Vector3.forward;
+            Vector3 upRef = Mathf.Abs(muzzleFwd.y) > 0.94f ? Vector3.right : Vector3.up;
+            Vector3 muzzleRight = Vector3.Cross(upRef, muzzleFwd).normalized;
+            Vector3 muzzleUp = Vector3.Cross(muzzleFwd, muzzleRight).normalized;
+
+            if (!evt.IsRaider && !evt.IsMelee)
+            {
+                if (_remoteAvatars.TryGetValue(evt.AttackerClientId, out CoopRemotePlayerAvatar avatar) && avatar != null)
+                {
+                    avatar.PlayRemoteMuzzleVfx(evt.ImpactPoint, hasExplicitImpact: true);
+                }
+                else if (evt.HasMuzzle && vfx != null)
+                {
+                    var muzzleEvt = new CombatMuzzleFireEvent
+                    {
+                        MuzzlePosition = evt.MuzzlePosition,
+                        MuzzleForward = muzzleFwd,
+                        MuzzleRight = muzzleRight,
+                        MuzzleUp = muzzleUp,
+                        WeaponId = weaponId,
+                        Attachments = attachments,
+                        PelletCount = pellets,
+                        IsFirstPerson = false,
+                        BarrelHeat01 = 0.2f
+                    };
+                    vfx.PlayMuzzleFire(in muzzleEvt);
+                }
+            }
+            else if (evt.IsRaider && evt.HasMuzzle && !evt.IsMelee)
+            {
+                string raiderWeaponId = string.IsNullOrEmpty(weaponId) ? "gun_carbine_556" : weaponId;
+                if (vfx != null)
+                {
+                    var raiderMuzzleEvt = new CombatMuzzleFireEvent
+                    {
+                        MuzzlePosition = evt.MuzzlePosition,
+                        MuzzleForward = muzzleFwd,
+                        MuzzleRight = muzzleRight,
+                        MuzzleUp = muzzleUp,
+                        WeaponId = raiderWeaponId,
+                        Attachments = WeaponAttachmentFlags.None,
+                        PelletCount = 1,
+                        IsFirstPerson = false,
+                        BarrelHeat01 = 0.2f
+                    };
+                    vfx.PlayMuzzleFire(in raiderMuzzleEvt);
+                }
+
+                _cachedAudio?.PlayRaiderGunshot(evt.MuzzlePosition);
+            }
+
+            if (!evt.IsMelee && evt.HasMuzzle && vfx != null)
+            {
+                string tracerWeaponId = evt.IsRaider && string.IsNullOrEmpty(weaponId) ? "gun_carbine_556" : weaponId;
+                vfx.SpawnWorldTracer(evt.MuzzlePosition, evt.ImpactPoint, tracerWeaponId, attachments, pellets);
+            }
+
+            if (evt.IsHitTarget || evt.IsEnvironmentHit)
+            {
+                Vector3 attackDir = evt.HasMuzzle ? (evt.ImpactPoint - evt.MuzzlePosition) : muzzleFwd;
+                if (attackDir.sqrMagnitude < 0.0001f)
+                {
+                    attackDir = muzzleFwd;
+                }
+                else
+                {
+                    attackDir.Normalize();
+                }
+
+                Vector3 impactNormal = evt.ImpactNormal.sqrMagnitude > 0.0001f
+                    ? evt.ImpactNormal.normalized
+                    : -attackDir;
+
+                var impactEvt = new CombatImpactEvent
+                {
+                    HitPoint = evt.ImpactPoint,
+                    HitNormal = impactNormal,
+                    AttackDirection = attackDir,
+                    SurfaceType = (CombatSurfaceType)evt.SurfaceType,
+                    HitZone = (CombatHitZone)evt.HitZone,
+                    WeaponId = weaponId,
+                    Attachments = attachments,
+                    PelletCount = pellets,
+                    IsMelee = evt.IsMelee,
+                    IsBlade = evt.IsMelee && CombatImpactRules.ClassifyMeleeCategory(weaponId) == MeleeWeaponCategory.Blade,
+                    IsKill = evt.IsKill,
+                    IsLocalPlayerAttacker = false,
+                    IsEnvironmentHit = evt.IsEnvironmentHit
+                };
+
+                vfx?.PlayImpact(in impactEvt);
+                _cachedAudio?.PlayWorldCombatImpact(impactEvt.SurfaceType, impactEvt.HitZone, impactEvt.IsMelee, impactEvt.HitPoint);
+            }
         }
 
         [Rpc(SendTo.SpecifiedInParams)]

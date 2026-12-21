@@ -169,7 +169,19 @@
                 <ui:VisualElement name="crosshair-right" class="crosshair-tick crosshair-tick-h crosshair-right" picking-mode="Ignore" />
                 <ui:VisualElement name="crosshair-dot" class="crosshair-dot" picking-mode="Ignore" />
             </ui:VisualElement>
-            <ui:VisualElement name="hitmarker-ring" class="hitmarker-ring hidden" picking-mode="Ignore" />
+            <ui:VisualElement name="hitmarker-ring" class="hitmarker-ring hidden" picking-mode="Ignore">
+                <ui:VisualElement name="hitmarker-headshot-core" class="hitmarker-headshot-core hidden" picking-mode="Ignore" />
+                <ui:VisualElement name="hitmarker-headshot-accent" class="hitmarker-headshot-accent hidden" picking-mode="Ignore">
+                    <ui:VisualElement class="hitmarker-hs-pair-v" picking-mode="Ignore">
+                        <ui:VisualElement class="hitmarker-hs-tick hitmarker-hs-tick-v" picking-mode="Ignore" />
+                        <ui:VisualElement class="hitmarker-hs-tick hitmarker-hs-tick-v" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="hitmarker-hs-pair-h" picking-mode="Ignore">
+                        <ui:VisualElement class="hitmarker-hs-tick hitmarker-hs-tick-h" picking-mode="Ignore" />
+                        <ui:VisualElement class="hitmarker-hs-tick hitmarker-hs-tick-h" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
             <ui:Label name="melee-range-badge" text="NAHKAMPF-TREFFERBEREICH" class="melee-range-badge hidden" picking-mode="Ignore" />
             <ui:Label name="scope-zoom-indicator" text="" class="scope-zoom-indicator hidden" picking-mode="Ignore" />
         </ui:VisualElement>

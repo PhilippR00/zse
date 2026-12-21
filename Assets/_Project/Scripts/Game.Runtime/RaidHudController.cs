@@ -123,6 +123,8 @@ namespace ZSE.Game.Runtime
 
         private VisualElement _crosshairReticle;
         private VisualElement _hitmarkerRing;
+        private VisualElement _hitmarkerHeadshotCore;
+        private VisualElement _hitmarkerHeadshotAccent;
         private Label _meleeRangeBadge;
         private Label _scopeZoomIndicator;
         private bool _scopeZoomActive;
@@ -174,6 +176,7 @@ namespace ZSE.Game.Runtime
         private bool _meleeTargetInRange;
         private float _hitmarkerRemainingSeconds;
         private bool _hitmarkerIsKill;
+        private bool _hitmarkerIsHeadshot;
 
         private string _sectorCode = string.Empty;
         private string _sectorName = string.Empty;
@@ -288,6 +291,8 @@ namespace ZSE.Game.Runtime
         public bool IsExtractionVisible => _extractionCard != null && !_extractionCard.ClassListContains("hidden");
         public bool IsMeleeRangeBadgeVisible => _meleeRangeBadge != null && !_meleeRangeBadge.ClassListContains("hidden");
         public bool IsHitmarkerVisible => _hitmarkerRing != null && !_hitmarkerRing.ClassListContains("hidden");
+        public bool IsHeadshotHitmarkerActive => IsHitmarkerVisible && _hitmarkerIsHeadshot;
+        public bool IsKillHitmarkerActive => IsHitmarkerVisible && _hitmarkerIsKill;
         public bool IsBleedingBadgeVisible => _bleedingAlertBadge != null && !_bleedingAlertBadge.ClassListContains("hidden");
         public bool IsItemUseCardVisible => _itemUseCard != null && !_itemUseCard.ClassListContains("hidden");
         public string CurrentHungerText => _hungerValue != null ? _hungerValue.text : string.Empty;
@@ -408,6 +413,8 @@ namespace ZSE.Game.Runtime
                 _hitmarkerRemainingSeconds = Mathf.Max(0f, _hitmarkerRemainingSeconds - Time.deltaTime);
                 if (_hitmarkerRemainingSeconds <= 0f)
                 {
+                    _hitmarkerIsKill = false;
+                    _hitmarkerIsHeadshot = false;
                     RenderCrosshairFeedback();
                 }
             }
@@ -501,8 +508,15 @@ namespace ZSE.Game.Runtime
 
         public void TriggerHitmarker(bool isKill, float durationSeconds = 0.22f)
         {
+            TriggerHitmarker(isKill, isHeadshot: false, durationSeconds);
+        }
+
+        public void TriggerHitmarker(bool isKill, bool isHeadshot, float durationSeconds = 0.22f)
+        {
             _hitmarkerIsKill = isKill;
-            _hitmarkerRemainingSeconds = Mathf.Max(0.05f, durationSeconds);
+            _hitmarkerIsHeadshot = isHeadshot;
+            float minDuration = isHeadshot ? (isKill ? 0.32f : 0.28f) : 0.05f;
+            _hitmarkerRemainingSeconds = Mathf.Max(minDuration, durationSeconds);
             RenderCrosshairFeedback();
         }
 
@@ -837,6 +851,7 @@ namespace ZSE.Game.Runtime
             _meleeTargetInRange = false;
             _hitmarkerRemainingSeconds = 0f;
             _hitmarkerIsKill = false;
+            _hitmarkerIsHeadshot = false;
             _hungerPercent = 100f;
             _hungerLevel = SurvivalNeedLevel.Normal;
             _thirstPercent = 100f;
@@ -980,6 +995,8 @@ namespace ZSE.Game.Runtime
 
             _crosshairReticle = Root.Q("crosshair-reticle");
             _hitmarkerRing = Root.Q("hitmarker-ring");
+            _hitmarkerHeadshotCore = Root.Q("hitmarker-headshot-core");
+            _hitmarkerHeadshotAccent = Root.Q("hitmarker-headshot-accent");
             _meleeRangeBadge = Root.Q<Label>("melee-range-badge");
             _scopeZoomIndicator = Root.Q<Label>("scope-zoom-indicator");
             _downedAlertCard = Root.Q("downed-alert-card");
@@ -2038,15 +2055,32 @@ namespace ZSE.Game.Runtime
             }
 
             bool showHit = !_crosshairSuppressed && _hitmarkerRemainingSeconds > 0f;
+            bool showHeadshotAccent = showHit && _hitmarkerIsHeadshot;
             SetVisible(_hitmarkerRing, showHit);
             if (_hitmarkerRing != null)
             {
                 _hitmarkerRing.RemoveFromClassList("hitmarker-kill");
-                if (showHit && _hitmarkerIsKill)
+                _hitmarkerRing.RemoveFromClassList("hitmarker-headshot");
+                _hitmarkerRing.RemoveFromClassList("hitmarker-headshot-kill");
+                if (showHit)
                 {
-                    _hitmarkerRing.AddToClassList("hitmarker-kill");
+                    if (_hitmarkerIsHeadshot && _hitmarkerIsKill)
+                    {
+                        _hitmarkerRing.AddToClassList("hitmarker-headshot-kill");
+                    }
+                    else if (_hitmarkerIsHeadshot)
+                    {
+                        _hitmarkerRing.AddToClassList("hitmarker-headshot");
+                    }
+                    else if (_hitmarkerIsKill)
+                    {
+                        _hitmarkerRing.AddToClassList("hitmarker-kill");
+                    }
                 }
             }
+
+            SetVisible(_hitmarkerHeadshotCore, showHeadshotAccent);
+            SetVisible(_hitmarkerHeadshotAccent, showHeadshotAccent);
         }
 
         private void ApplyDerivedScopeZoomState(float adsBlend01)
