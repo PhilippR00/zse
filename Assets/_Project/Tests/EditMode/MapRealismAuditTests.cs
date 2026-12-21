@@ -3304,11 +3304,91 @@ namespace ZSE.Tests.EditMode
             Assert.That(referencedMaterials.Contains("Mat_Props_Int_V4"), Is.True,
                 $"{scenePath}: Missing referenced material 'Mat_Props_Int_V4'.");
 
+            // 9. Zero Surface/Alley/Driveway/PavedZone Intrusion into Higher-Priority Road Carriageways!
+            List<RoadDef> worldRoads = LoadRoadsFromWorldMaster(worldMasterPath);
+            Terrain v4Terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+            var roadIntrusionViolations = new List<string>();
+            int checkedSurfaceMeshes = 0;
+            int checkedSurfaceTris = 0;
+
+            float MinSignedClearanceToRoadList(Vector2 p, bool includeSideStreets, bool includeAlleys)
+            {
+                float best = float.MaxValue;
+                for (int ri = 0; ri < worldRoads.Count; ri++)
+                {
+                    RoadDef r = worldRoads[ri];
+                    bool match = r.Kind == "main_road"
+                        || (includeSideStreets && r.Kind == "side_street")
+                        || (includeAlleys && r.Kind == "alley");
+                    if (!match) continue;
+                    float hw = r.Width * 0.5f;
+                    for (int si = 0; si < r.Points.Count - 1; si++)
+                    {
+                        float d = DistToSegment2D(p, r.Points[si], r.Points[si + 1]) - hw;
+                        if (d < best) best = d;
+                    }
+                }
+                return best;
+            }
+
+            foreach (MeshFilter mf in env.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf == null || mf.sharedMesh == null) continue;
+                string mn = mf.gameObject.name;
+                bool isAlleyMesh = mn == "Alleys_3D" || mn == "Alleys_Cobble_3D";
+                bool isNonRoadSurface =
+                    mn.StartsWith("PavedZone_", StringComparison.Ordinal) ||
+                    mn == "ParkingLot_Asphalt_3D" ||
+                    mn == "Driveways_Pavers_3D" ||
+                    mn == "Walkways_Pavers_3D" ||
+                    mn == "Sidewalks_AllRoads_3D" ||
+                    mn == "Terraces_Pavers_3D";
+                if (!isAlleyMesh && !isNonRoadSurface) continue;
+                if (mn.EndsWith("_Edging_3D", StringComparison.Ordinal) || mn == "PavedZones_Edging_3D") continue;
+
+                checkedSurfaceMeshes++;
+                Mesh mesh = mf.sharedMesh;
+                Vector3[] verts = mesh.vertices;
+                int[] tris = mesh.triangles;
+                Transform tf = mf.transform;
+                bool checkAlleys = isNonRoadSurface;
+
+                for (int ti = 0; ti + 2 < tris.Length; ti += 3)
+                {
+                    Vector3 v0 = tf.TransformPoint(verts[tris[ti]]);
+                    Vector3 v1 = tf.TransformPoint(verts[tris[ti + 1]]);
+                    Vector3 v2 = tf.TransformPoint(verts[tris[ti + 2]]);
+                    Vector2 a2 = new Vector2(v0.x, v0.z);
+                    Vector2 b2 = new Vector2(v1.x, v1.z);
+                    Vector2 c2 = new Vector2(v2.x, v2.z);
+                    float area2d = 0.5f * Mathf.Abs((b2.x - a2.x) * (c2.y - a2.y) - (c2.x - a2.x) * (b2.y - a2.y));
+                    if (area2d < 0.02f) continue; // ignore vertical edge skirts & micro-slivers
+                    checkedSurfaceTris++;
+
+                    Vector3 cen3 = (v0 + v1 + v2) * (1f / 3f);
+                    if (v4Terrain != null && cen3.y < v4Terrain.SampleHeight(cen3) - 0.02f) continue; // buried skirt
+                    Vector2 cen2 = new Vector2(cen3.x, cen3.z);
+                    float clearance = MinSignedClearanceToRoadList(cen2, includeSideStreets: true, includeAlleys: checkAlleys);
+                    if (clearance < -0.12f)
+                    {
+                        roadIntrusionViolations.Add(
+                            $"{mn}: triangle centroid ({cen2.x:F2}, {cen2.y:F2}) intrudes {-clearance:F2}m into road carriageway (area={area2d:F2}m2)");
+                        if (roadIntrusionViolations.Count >= 40) break;
+                    }
+                }
+            }
+
+            Assert.That(checkedSurfaceMeshes, Is.GreaterThanOrEqualTo(10),
+                $"{scenePath}: Expected >= 10 non-road/alley surface meshes for carriageway intrusion audit, found {checkedSurfaceMeshes}.");
+            Assert.That(roadIntrusionViolations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {roadIntrusionViolations.Count} surface triangle(s) intruding > 0.12m into a higher-priority road carriageway:\n{FormatSample(roadIntrusionViolations)}");
+
             string summary =
                 $"[PIPELINE V4 AUDIT] {scenePath}: {poiRoots.Count} POIs + {walkableRoots.Count} Walkable, 0 fake fillers, " +
                 $"{vigRoot.childCount} vignettes (5/5 cats), {pavedZoneCount} pavedZones, {apocPropCount} apoc props, " +
                 $"{apocDecalCount} apoc decals, {walkableEgPass}/{sampledWalkables.Count} EG & {walkableOgPass} OG NavMesh OK, " +
-                $"{checkedRoofs} roofs clean, {checkedLights} interior lights OK, {v4MatsFound.Count} Mat_V4_* mats active.";
+                $"{checkedRoofs} roofs clean, {checkedLights} interior lights OK, {v4MatsFound.Count} Mat_V4_* mats active, " +
+                $"{checkedSurfaceMeshes} surface meshes ({checkedSurfaceTris} tris) 0 road intrusions.";
             TestContext.Out.WriteLine(summary);
             Debug.Log(summary);
         }
