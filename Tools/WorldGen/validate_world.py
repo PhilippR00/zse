@@ -67,6 +67,83 @@ def _obb_min_dist_to_roads(cx: float, cz: float, hw: float, hd: float, rot_deg: 
     return max(0.0, best)
 
 
+def _sidewalk_width(kind: str) -> float:
+    if kind == "main_road":
+        return 2.4
+    if kind == "side_street":
+        return 1.8
+    return 0.0
+
+
+def _point_in_polygon(px: float, pz: float, poly: list) -> bool:
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, z1 = float(poly[i][0]), float(poly[i][1])
+        x2, z2 = float(poly[(i + 1) % n][0]), float(poly[(i + 1) % n][1])
+        if (z1 > pz) != (z2 > pz):
+            denom = z2 - z1
+            if abs(denom) > 1e-12:
+                x_int = x1 + (pz - z1) * (x2 - x1) / denom
+                if px < x_int:
+                    inside = not inside
+    return inside
+
+
+def _polygon_edge_dist(px: float, pz: float, poly: list) -> float:
+    best = 1e9
+    n = len(poly)
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        d = _point_to_segment_dist(px, pz, float(a[0]), float(a[1]), float(b[0]), float(b[1]))
+        if d < best:
+            best = d
+    return best
+
+
+def _polygon_signed_dist(px: float, pz: float, poly: list) -> float:
+    """<= 0 inside polygon, > 0 outside polygon."""
+    d = _polygon_edge_dist(px, pz, poly)
+    return -d if _point_in_polygon(px, pz, poly) else d
+
+
+def _paved_zone_polygon(pz: dict) -> list:
+    poly = pz.get("polygon")
+    if poly and len(poly) >= 3:
+        return [(float(p[0]), float(p[1])) for p in poly]
+    cx, cz = float(pz["center"][0]), float(pz["center"][1])
+    hw, hd = float(pz["sizeMeters"][0]) * 0.5, float(pz["sizeMeters"][1]) * 0.5
+    rot = float(pz.get("rotationY", 0.0))
+    _, corners = _obb_axes_and_corners(cx, cz, hw, hd, rot)
+    return corners
+
+
+def _polygon_min_dist_to_road_edge(poly: list, road: dict) -> float:
+    """Minimum 2D distance from polygon perimeter/interior to road carriageway edge (0.0 if flush/overlapping)."""
+    half_w = float(road["widthMeters"]) * 0.5
+    pts = road["points"]
+    best = 1e9
+    n = len(poly)
+    for i in range(n):
+        e1 = (float(poly[i][0]), float(poly[i][1]))
+        e2 = (float(poly[(i + 1) % n][0]), float(poly[(i + 1) % n][1]))
+        for j in range(len(pts) - 1):
+            a = (float(pts[j][0]), float(pts[j][1]))
+            b = (float(pts[j + 1][0]), float(pts[j + 1][1]))
+            if _point_in_polygon(a[0], a[1], poly) or _point_in_polygon(b[0], b[1], poly):
+                return 0.0
+            d = _segments_distance(e1, e2, a, b) - half_w
+            if d < best:
+                best = d
+    return max(0.0, best)
+
+
+def _polygon_min_dist_to_roads(poly: list, roads: list) -> float:
+    if not roads:
+        return 1e9
+    return min(_polygon_min_dist_to_road_edge(poly, r) for r in roads)
+
+
 def _obbs_overlap(a, b) -> bool:
     """Separating Axis Theorem test for two 2D oriented bounding boxes."""
     axes_a, corners_a = _obb_axes_and_corners(*a)
@@ -116,6 +193,83 @@ def _min_dist_to_roads(px: float, pz: float, roads: list) -> float:
             if d < best:
                 best = d
     return max(0.0, best)
+
+
+def _sidewalk_width(kind: str) -> float:
+    if kind == "main_road":
+        return 2.4
+    if kind == "side_street":
+        return 1.8
+    return 0.0
+
+
+def _point_in_polygon(px: float, pz: float, poly: list) -> bool:
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, z1 = float(poly[i][0]), float(poly[i][1])
+        x2, z2 = float(poly[(i + 1) % n][0]), float(poly[(i + 1) % n][1])
+        if (z1 > pz) != (z2 > pz):
+            denom = z2 - z1
+            if abs(denom) > 1e-12:
+                x_int = x1 + (pz - z1) * (x2 - x1) / denom
+                if px < x_int:
+                    inside = not inside
+    return inside
+
+
+def _polygon_edge_dist(px: float, pz: float, poly: list) -> float:
+    best = 1e9
+    n = len(poly)
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        d = _point_to_segment_dist(px, pz, float(a[0]), float(a[1]), float(b[0]), float(b[1]))
+        if d < best:
+            best = d
+    return best
+
+
+def _polygon_signed_dist(px: float, pz: float, poly: list) -> float:
+    """<= 0 inside polygon, > 0 outside polygon."""
+    d = _polygon_edge_dist(px, pz, poly)
+    return -d if _point_in_polygon(px, pz, poly) else d
+
+
+def _paved_zone_polygon(pz: dict) -> list:
+    poly = pz.get("polygon")
+    if poly and len(poly) >= 3:
+        return [(float(p[0]), float(p[1])) for p in poly]
+    cx, cz = float(pz["center"][0]), float(pz["center"][1])
+    hw, hd = float(pz["sizeMeters"][0]) * 0.5, float(pz["sizeMeters"][1]) * 0.5
+    rot = float(pz.get("rotationY", 0.0))
+    _, corners = _obb_axes_and_corners(cx, cz, hw, hd, rot)
+    return corners
+
+
+def _polygon_min_dist_to_road_edge(poly: list, road: dict) -> float:
+    """Minimum 2D distance from polygon perimeter/interior to road carriageway edge (0.0 if flush/overlapping)."""
+    half_w = float(road["widthMeters"]) * 0.5
+    pts = road["points"]
+    best = 1e9
+    n = len(poly)
+    for i in range(n):
+        e1 = (float(poly[i][0]), float(poly[i][1]))
+        e2 = (float(poly[(i + 1) % n][0]), float(poly[(i + 1) % n][1]))
+        for j in range(len(pts) - 1):
+            a = (float(pts[j][0]), float(pts[j][1]))
+            b = (float(pts[j + 1][0]), float(pts[j + 1][1]))
+            if _point_in_polygon(a[0], a[1], poly) or _point_in_polygon(b[0], b[1], poly):
+                return 0.0
+            d = _segments_distance(e1, e2, a, b) - half_w
+            if d < best:
+                best = d
+    return max(0.0, best)
+
+
+def _polygon_min_dist_to_roads(poly: list, roads: list) -> float:
+    if not roads:
+        return 1e9
+    return min(_polygon_min_dist_to_road_edge(poly, r) for r in roads)
 
 
 def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
@@ -321,9 +475,21 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
                     f"Spawn '{sp['id']}' liegt nur {d:.1f}m neben Haupt-POI '{poi['id']}' (Minimum 35m gegen Spawn-Kill)."
                 )
 
-    # Pipeline v4: pavedZones, archetypeBuildings & storytellingVignettes (optional for backward compatibility)
+    # Pipeline v4: pavedZones, archetypeBuildings, cadastre & storytellingVignettes (optional for backward compatibility)
+    roads_by_id = {r["id"]: r for r in roads}
+    pois_by_id = {p["id"]: p for p in pois}
     paved_zones = data.get("pavedZones") or []
+    arch_buildings = data.get("archetypeBuildings") or []
+    arch_by_id = {ab["id"]: ab for ab in arch_buildings}
+
     pz_ids = set()
+    contained_arch_ids = set()
+    max_paved_road_gap = 0.0
+    max_lot_sidewalk_gap = 0.0
+    max_driveway_road_gap = 0.0
+    lot_count = 0
+    driveway_count = 0
+
     for pz in paved_zones:
         pzid = pz["id"]
         if pzid in pz_ids:
@@ -332,12 +498,67 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
         linked = pz.get("linkedPoiId")
         if linked is not None and linked not in poi_ids:
             errors.append(f"pavedZone '{pzid}' referenziert unbekannte linkedPoiId '{linked}'.")
-        pcx, pcz = float(pz["center"][0]), float(pz["center"][1])
-        psw, psd = float(pz["sizeMeters"][0]), float(pz["sizeMeters"][1])
-        if pcx - psw * 0.5 < 0.0 or pcx + psw * 0.5 > world_size or pcz - psd * 0.5 < 0.0 or pcz + psd * 0.5 > world_size:
-            errors.append(f"pavedZone '{pzid}' ragt über den Kartenrand hinaus.")
 
-    arch_buildings = data.get("archetypeBuildings") or []
+        raw_poly = pz.get("polygon")
+        if raw_poly is not None:
+            if len(raw_poly) < 3:
+                errors.append(f"pavedZone '{pzid}' polygon benötigt mindestens 3 Eckpunkte.")
+                continue
+            for vx, vz in raw_poly:
+                if float(vx) < 0.0 or float(vx) > world_size or float(vz) < 0.0 or float(vz) > world_size:
+                    errors.append(f"pavedZone '{pzid}' Polygon-Punkt ({vx}, {vz}) liegt außerhalb der Weltgrenzen.")
+                    break
+        else:
+            pcx, pcz = float(pz["center"][0]), float(pz["center"][1])
+            psw, psd = float(pz["sizeMeters"][0]), float(pz["sizeMeters"][1])
+            if pcx - psw * 0.5 < 0.0 or pcx + psw * 0.5 > world_size or pcz - psd * 0.5 < 0.0 or pcz + psd * 0.5 > world_size:
+                errors.append(f"pavedZone '{pzid}' ragt über den Kartenrand hinaus.")
+
+        pz_poly = _paved_zone_polygon(pz)
+
+        # 1. Hard check: pavedZone MUST be flush with a road carriageway edge (<= 0.50m gap!)
+        min_road_gap = _polygon_min_dist_to_roads(pz_poly, roads)
+        max_paved_road_gap = max(max_paved_road_gap, min_road_gap)
+        if min_road_gap > 0.50:
+            errors.append(
+                f"pavedZone '{pzid}' ist nicht straßenbündig (Abstand zur Fahrbahnkante {min_road_gap:.2f}m > 0.50m)!"
+            )
+
+        for arid in pz.get("accessRoadIds") or []:
+            if arid not in roads_by_id:
+                errors.append(f"pavedZone '{pzid}' referenziert unbekannte accessRoadId '{arid}'.")
+            else:
+                agap = _polygon_min_dist_to_road_edge(pz_poly, roads_by_id[arid])
+                max_paved_road_gap = max(max_paved_road_gap, agap)
+                if agap > 0.50:
+                    errors.append(
+                        f"pavedZone '{pzid}' ist nicht bündig zu accessRoad '{arid}' ({agap:.2f}m > 0.50m)!"
+                    )
+
+        # 2. Hard check: every building in containedBuildingIds + linkedPoiId must lie fully inside the pavedZone (tol 0.25m)
+        check_inside = list(pz.get("containedBuildingIds") or [])
+        for cid in check_inside:
+            if cid in arch_by_id:
+                contained_arch_ids.add(cid)
+            elif cid not in pois_by_id:
+                errors.append(f"pavedZone '{pzid}' referenziert unbekannte containedBuildingId '{cid}'.")
+        if linked is not None and linked not in check_inside:
+            check_inside.append(linked)
+
+        for cid in check_inside:
+            obj = pois_by_id.get(cid) or arch_by_id.get(cid)
+            if obj is None:
+                continue
+            ocx, ocz = float(obj["center"][0]), float(obj["center"][1])
+            ohw, ohd = float(obj["footprintMeters"][0]) * 0.5, float(obj["footprintMeters"][1]) * 0.5
+            orot = float(obj.get("rotationY", 0.0))
+            _, corners = _obb_axes_and_corners(ocx, ocz, ohw, ohd, orot)
+            worst_sd = max(_polygon_signed_dist(cx_, cz_, pz_poly) for cx_, cz_ in corners)
+            if worst_sd > 0.25:
+                errors.append(
+                    f"Gebäude '{cid}' liegt nicht vollständig in pavedZone '{pzid}' (Überstand {worst_sd:.2f}m > 0.25m)!"
+                )
+
     arch_pad_buf = 1.6
     arch_ids = set()
     arch_obbs = []
@@ -376,6 +597,83 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
             d_m = math.hypot(cx - mx, cz - mz)
             if d_m < 14.0:
                 errors.append(f"Archetype '{aid}' liegt zu nah an Marker '{m['id']}' ({d_m:.1f}m < 14m).")
+
+    # 3. Hard cadastre check (lotPolygon, frontRoadId, driveway) for non-yard archetypeBuildings + optional POIs
+    cadastre_targets = []
+    for ab in arch_buildings:
+        if ab["id"] not in contained_arch_ids:
+            cadastre_targets.append((ab, True))  # required!
+    for poi in pois:
+        if poi.get("lotPolygon") is not None:
+            cadastre_targets.append((poi, True))
+
+    for obj, required in cadastre_targets:
+        oid = obj["id"]
+        lot_raw = obj.get("lotPolygon")
+        if not lot_raw or len(lot_raw) < 4:
+            if required:
+                errors.append(f"Kataster-Parzelle fehlt oder hat < 4 Punkte bei '{oid}' (lotPolygon Pflicht außerhalb pavedZone).")
+            continue
+        lot_poly = [(float(p[0]), float(p[1])) for p in lot_raw]
+        lot_count += 1
+
+        # All 4 footprint corners must lie inside lotPolygon (tol 0.10m)
+        ocx, ocz = float(obj["center"][0]), float(obj["center"][1])
+        ohw, ohd = float(obj["footprintMeters"][0]) * 0.5, float(obj["footprintMeters"][1]) * 0.5
+        orot = float(obj.get("rotationY", 0.0))
+        _, corners = _obb_axes_and_corners(ocx, ocz, ohw, ohd, orot)
+        worst_sd = max(_polygon_signed_dist(cx_, cz_, lot_poly) for cx_, cz_ in corners)
+        if worst_sd > 0.10:
+            errors.append(f"Gebäude '{oid}' ragt über sein lotPolygon hinaus (Überstand {worst_sd:.2f}m > 0.10m)!")
+
+        # No lotPolygon vertex may intrude into ANY road carriageway
+        for vx, vz in lot_poly:
+            for road in roads:
+                rhw = float(road["widthMeters"]) * 0.5
+                rpts = road["points"]
+                for i in range(len(rpts) - 1):
+                    d_c = _point_to_segment_dist(vx, vz, float(rpts[i][0]), float(rpts[i][1]), float(rpts[i + 1][0]), float(rpts[i + 1][1]))
+                    if d_c < rhw - 0.15:
+                        errors.append(
+                            f"Parzelle '{oid}' ragt mit Eckpunkt ({vx:.1f}, {vz:.1f}) in Fahrbahn '{road['id']}' ({d_c - rhw:.2f}m)!"
+                        )
+                        break
+
+        # Front edge flush with frontRoadId outer sidewalk (<= 0.65m)
+        frid = obj.get("frontRoadId")
+        if not frid or frid not in roads_by_id:
+            errors.append(f"Parzelle '{oid}' hat fehlende oder unbekannte frontRoadId '{frid}'.")
+            continue
+        froad = roads_by_id[frid]
+        f_hw = float(froad["widthMeters"]) * 0.5
+        f_sw = _sidewalk_width(froad["kind"])
+        fpts = froad["points"]
+        target_sw = f_hw + f_sw
+        min_sw_gap = 1e9
+        for vx, vz in lot_poly:
+            for i in range(len(fpts) - 1):
+                d_c = _point_to_segment_dist(vx, vz, float(fpts[i][0]), float(fpts[i][1]), float(fpts[i + 1][0]), float(fpts[i + 1][1]))
+                min_sw_gap = min(min_sw_gap, abs(d_c - target_sw))
+        max_lot_sidewalk_gap = max(max_lot_sidewalk_gap, min_sw_gap)
+        if min_sw_gap > 0.65:
+            errors.append(
+                f"Parzelle '{oid}' ist nicht bündig am Gehweg von '{frid}' (Abstand {min_sw_gap:.2f}m > 0.65m)!"
+            )
+
+        # Driveway start flush with frontRoadId carriageway edge (<= 0.40m)
+        drv = obj.get("driveway")
+        if isinstance(drv, dict) and drv.get("start"):
+            driveway_count += 1
+            dsx, dsz = float(drv["start"][0]), float(drv["start"][1])
+            d_drv = min(
+                abs(_point_to_segment_dist(dsx, dsz, float(fpts[i][0]), float(fpts[i][1]), float(fpts[i + 1][0]), float(fpts[i + 1][1])) - f_hw)
+                for i in range(len(fpts) - 1)
+            )
+            max_driveway_road_gap = max(max_driveway_road_gap, d_drv)
+            if d_drv > 0.40:
+                errors.append(
+                    f"Einfahrt von '{oid}' schließt nicht bündig an Fahrbahn '{frid}' an (Abstand {d_drv:.2f}m > 0.40m)!"
+                )
 
     vignettes = data.get("storytellingVignettes") or []
     vig_ids = set()
@@ -514,6 +812,14 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
         "quietExfils": len(quiet_exfils),
         "loudExfils": len(loud_exfils),
         "minSpawnToExfilMeters": round(min_spawn_to_exfil_observed, 1) if min_spawn_to_exfil_observed < 1e8 else 0.0,
+        "cadastre": {
+            "lotCount": lot_count,
+            "yardContainedBuildings": len(contained_arch_ids),
+            "drivewayCount": driveway_count,
+            "maxPavedRoadGapMeters": round(max_paved_road_gap, 4),
+            "maxLotSidewalkGapMeters": round(max_lot_sidewalk_gap, 4),
+            "maxDrivewayRoadGapMeters": round(max_driveway_road_gap, 4),
+        },
         "terrain": terrain_stats,
     }
 
@@ -524,6 +830,11 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
     print(f"  POIs: {len(main_pois)} Haupt-POIs, {len(secondary_pois)} Neben-POIs | Gegenmittel-POIs: {antidote_count} (in {len(antidote_districts)} Districts)")
     if arch_buildings or paved_zones or vignettes:
         print(f"  Pipeline v4: Archetypes: {len(arch_buildings)} | PavedZones: {len(paved_zones)} | Vignetten: {len(vignettes)}")
+        print(
+            f"  Kataster: Parzellen: {lot_count} | Hof-Gebäude: {len(contained_arch_ids)} | Einfahrten: {driveway_count} | "
+            f"Max Hof↔Straße: {max_paved_road_gap:.3f}m | Max Parzelle↔Gehweg: {max_lot_sidewalk_gap:.3f}m | "
+            f"Max Einfahrt↔Straße: {max_driveway_road_gap:.3f}m"
+        )
     print(f"  Spawns: {len(spawns)} | Exfils: {len(quiet_exfils)} Ruhig + {len(loud_exfils)} Laut | Min Spawn↔Exfil: {stats['minSpawnToExfilMeters']:.0f}m")
     if terrain_stats:
         arch_txt = f" | Max Arch-Pad-Delta: {terrain_stats['maxArchPadDeltaMeters']:.4f}m" if arch_buildings else ""

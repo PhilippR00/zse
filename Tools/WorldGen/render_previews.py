@@ -581,17 +581,59 @@ def render_world_map(world_json_path: Path, out_path: Path):
         t = max(0.0, min(1.0, ((px - ax_) * abx + (pz - az_) * abz) / ln2))
         return math.hypot(px - (ax_ + t * abx), pz - (az_ + t * abz))
 
+    def _pt_in_poly_local(px: float, pz: float, poly: list, pad: float = 0.0) -> bool:
+        inside = False
+        n = len(poly)
+        min_d = 1e9
+        for i in range(n):
+            x1, z1 = float(poly[i][0]), float(poly[i][1])
+            x2, z2 = float(poly[(i + 1) % n][0]), float(poly[(i + 1) % n][1])
+            if pad > 0.0:
+                min_d = min(min_d, _pt_to_seg_dist(px, pz, x1, z1, x2, z2))
+            if (z1 > pz) != (z2 > pz):
+                denom = z2 - z1
+                if abs(denom) > 1e-12 and px < x1 + (pz - z1) * (x2 - x1) / denom:
+                    inside = not inside
+        return inside or (pad > 0.0 and min_d <= pad)
+
+    def _sidewalk_w(kind: str) -> float:
+        return 2.4 if kind == "main_road" else (1.8 if kind == "side_street" else 0.0)
+
+    def _add_polyline_strip(pts: list, half_w: float, facecolor: str, edgecolor: str = "none", lw: float = 0.0, alpha: float = 1.0, zorder: float = 3.5):
+        """True-scale world-meter road/sidewalk ribbon with seamless round caps & joins."""
+        polys_ = []
+        for i in range(len(pts) - 1):
+            ax_, az_ = float(pts[i][0]), float(pts[i][1])
+            bx_, bz_ = float(pts[i + 1][0]), float(pts[i + 1][1])
+            dx_, dz_ = bx_ - ax_, bz_ - az_
+            ln = math.hypot(dx_, dz_)
+            if ln < 1e-6:
+                continue
+            nx_, nz_ = -dz_ / ln * half_w, dx_ / ln * half_w
+            polys_.append(patches.Polygon([
+                (ax_ + nx_, az_ + nz_), (bx_ + nx_, bz_ + nz_),
+                (bx_ - nx_, bz_ - nz_), (ax_ - nx_, az_ - nz_),
+            ], closed=True))
+        for vx_, vz_ in pts:
+            polys_.append(patches.Circle((float(vx_), float(vz_)), half_w))
+        if polys_:
+            ax.add_collection(PatchCollection(polys_, facecolor=facecolor, edgecolor=edgecolor, linewidths=lw, alpha=alpha, zorder=zorder))
+
     def _is_clear_for_tree(px: float, pz: float) -> bool:
         for road in roads_list:
-            hw = float(road["widthMeters"]) * 0.5 + 2.4
+            hw = float(road["widthMeters"]) * 0.5 + _sidewalk_w(road["kind"]) + 1.4
             pts = road["points"]
             for i in range(len(pts) - 1):
                 if _pt_to_seg_dist(px, pz, float(pts[i][0]), float(pts[i][1]), float(pts[i + 1][0]), float(pts[i + 1][1])) < hw:
                     return False
         for pz_item in paved_zones:
-            if _pt_in_obb_local(px, pz, float(pz_item["center"][0]), float(pz_item["center"][1]),
-                                float(pz_item["sizeMeters"][0]) * 0.5 + 2.0, float(pz_item["sizeMeters"][1]) * 0.5 + 2.0,
-                                float(pz_item.get("rotationY", 0.0))):
+            poly = pz_item.get("polygon")
+            if poly and len(poly) >= 3:
+                if _pt_in_poly_local(px, pz, poly, pad=2.0):
+                    return False
+            elif _pt_in_obb_local(px, pz, float(pz_item["center"][0]), float(pz_item["center"][1]),
+                                  float(pz_item["sizeMeters"][0]) * 0.5 + 2.0, float(pz_item["sizeMeters"][1]) * 0.5 + 2.0,
+                                  float(pz_item.get("rotationY", 0.0))):
                 return False
         for poi in pois_list:
             if _pt_in_obb_local(px, pz, float(poi["center"][0]), float(poi["center"][1]),
@@ -603,6 +645,14 @@ def render_world_map(world_json_path: Path, out_path: Path):
                                 float(ab["footprintMeters"][0]) * 0.5 + 2.2, float(ab["footprintMeters"][1]) * 0.5 + 2.2,
                                 float(ab.get("rotationY", 0.0))):
                 return False
+            drv = ab.get("driveway")
+            if isinstance(drv, dict) and drv.get("start") and drv.get("end"):
+                if _pt_to_seg_dist(px, pz, drv["start"][0], drv["start"][1], drv["end"][0], drv["end"][1]) < float(drv.get("widthMeters", 3.4)) * 0.5 + 1.5:
+                    return False
+            wlk = ab.get("walkway")
+            if isinstance(wlk, dict) and wlk.get("start") and wlk.get("end"):
+                if _pt_to_seg_dist(px, pz, wlk["start"][0], wlk["start"][1], wlk["end"][0], wlk["end"][1]) < float(wlk.get("widthMeters", 1.5)) * 0.5 + 1.2:
+                    return False
         for mk in spawns_list + exfils_list:
             if math.hypot(px - float(mk["position"][0]), pz - float(mk["position"][1])) < 8.5:
                 return False
@@ -698,78 +748,188 @@ def render_world_map(world_json_path: Path, out_path: Path):
             zorder=4.75,
         )
 
-    # 2b. Paved zones (parking lots, forecourts, loading docks, triage aprons — directly under POIs)
+    # 2a. Cadastral residential & park parcels (lotPolygon — flush with sidewalk outer edges!)
+    lot_count = 0
+    for obj in list(arch_buildings) + list(pois_list):
+        lpoly = obj.get("lotPolygon")
+        if lpoly and len(lpoly) >= 4:
+            lot_count += 1
+            pts_lp = [(float(p[0]), float(p[1])) for p in lpoly]
+            ax.add_patch(patches.Polygon(
+                pts_lp, closed=True,
+                facecolor="#3E5C3E", edgecolor="none", alpha=0.18, zorder=2.95,
+            ))
+            ax.add_patch(patches.Polygon(
+                pts_lp, closed=True,
+                facecolor="none", edgecolor="#C9D4DC", lw=0.68, alpha=0.72, zorder=3.02,
+            ))
+            gg = obj.get("gardenGate")
+            if gg and len(gg) == 2:
+                ax.scatter([float(gg[0])], [float(gg[1])], c="#E6C86E", marker="s", s=7.5, edgecolors="#1E272E", linewidths=0.35, zorder=3.45)
+
+    # 2b. True-scale concrete sidewalk bands under roads (matches generate_terrain sidewalkW exactly!)
+    for road in roads_list:
+        rkind = road["kind"]
+        sw = _sidewalk_w(rkind)
+        if sw > 0.0:
+            total_hw = float(road["widthMeters"]) * 0.5 + sw
+            _add_polyline_strip(road["points"], total_hw, facecolor="#7F868C", alpha=1.0, zorder=3.12)
+
+    # 2c. Road-flush Paved Zones (true polygons or OBBs — ZERO green sliver to road carriageway!)
     paved_styles = {
-        "asphalt": ("#3D444C", "#7C8691"),
-        "concrete": ("#70746F", "#B6BAB3"),
+        "asphalt": ("#383F46", "#8B95A0"),
+        "concrete": ("#777C76", "#C2C7C0"),
     }
+    def _edge_is_on_road(a_pt, b_pt) -> bool:
+        mx, mz = 0.5 * (a_pt[0] + b_pt[0]), 0.5 * (a_pt[1] + b_pt[1])
+        for road in roads_list:
+            hw = float(road["widthMeters"]) * 0.5 + 0.65
+            rpts = road["points"]
+            for i in range(len(rpts) - 1):
+                if _pt_to_seg_dist(mx, mz, float(rpts[i][0]), float(rpts[i][1]), float(rpts[i + 1][0]), float(rpts[i + 1][1])) <= hw:
+                    return True
+        return False
+
     for pz in paved_zones:
         pcx, pcz = float(pz["center"][0]), float(pz["center"][1])
         pw, pd = float(pz["sizeMeters"][0]), float(pz["sizeMeters"][1])
         prot = float(pz.get("rotationY", 0.0))
         p_fc, p_ec = paved_styles.get(pz.get("surface", "asphalt"), ("#50565D", "#959CA3"))
-        tf = Affine2D().rotate_deg(-prot).translate(pcx, pcz) + ax.transData
-        prect = patches.Rectangle(
-            (-pw * 0.5, -pd * 0.5), pw, pd,
-            facecolor=p_fc, edgecolor=p_ec, lw=0.9, ls="-", alpha=0.86, zorder=3.1,
-        )
-        prect.set_transform(tf)
-        ax.add_patch(prect)
+        raw_poly = pz.get("polygon")
+        if raw_poly and len(raw_poly) >= 3:
+            p_pts = [(float(p[0]), float(p[1])) for p in raw_poly]
+            ax.add_patch(patches.Polygon(
+                p_pts, closed=True, facecolor=p_fc, edgecolor="none", alpha=0.93, zorder=3.24,
+            ))
+            # Draw crisp dashed property fence ONLY along non-road edges when borderFence is enabled
+            n_p = len(p_pts)
+            for i in range(n_p):
+                a_pt, b_pt = p_pts[i], p_pts[(i + 1) % n_p]
+                if not _edge_is_on_road(a_pt, b_pt):
+                    if pz.get("borderFence", False):
+                        ax.plot([a_pt[0], b_pt[0]], [a_pt[1], b_pt[1]], color="#DCE2E7", lw=0.85, ls=(0, (3, 2)), alpha=0.85, zorder=3.34)
+                    else:
+                        ax.plot([a_pt[0], b_pt[0]], [a_pt[1], b_pt[1]], color=p_ec, lw=0.75, alpha=0.75, zorder=3.34)
+        else:
+            tf = Affine2D().rotate_deg(-prot).translate(pcx, pcz) + ax.transData
+            prect = patches.Rectangle(
+                (-pw * 0.5, -pd * 0.5), pw, pd,
+                facecolor=p_fc, edgecolor=p_ec, lw=0.9, ls="-", alpha=0.90, zorder=3.24,
+            )
+            prect.set_transform(tf)
+            ax.add_patch(prect)
+            p_pts = None
 
-        # Subtle parking stall markings on parking_lot pavedZones (skipping any spot occupied by a POI footprint)
+        # Subtle parking stall markings strictly inside open parking_lot area (clipped to polygon & clear of POIs)
         if pz.get("kind") == "parking_lot" and pw >= 16.0 and pd >= 14.0:
-            rad_p = math.radians(prot)
-            cp, sp_ = math.cos(rad_p), math.sin(rad_p)
+            if p_pts:
+                xs_p = [pt[0] for pt in p_pts]
+                zs_p = [pt[1] for pt in p_pts]
+                min_x_p, max_x_p = min(xs_p), max(xs_p)
+                min_z_p, max_z_p = min(zs_p), max(zs_p)
 
-            def _local_to_world(lx_: float, lz_: float):
-                return pcx + lx_ * cp + lz_ * sp_, pcz - lx_ * sp_ + lz_ * cp
+                def _stall_ok(x1, z1, x2, z2):
+                    for frac in (0.0, 0.5, 1.0):
+                        tx, tz = x1 + frac * (x2 - x1), z1 + frac * (z2 - z1)
+                        if not _pt_in_poly_local(tx, tz, p_pts, pad=-1.4):
+                            return False
+                        # keep clear of roads & POI footprints
+                        for road in roads_list:
+                            hw_r = float(road["widthMeters"]) * 0.5 + 1.2
+                            rpts = road["points"]
+                            for ri in range(len(rpts) - 1):
+                                if _pt_to_seg_dist(tx, tz, float(rpts[ri][0]), float(rpts[ri][1]), float(rpts[ri + 1][0]), float(rpts[ri + 1][1])) < hw_r:
+                                    return False
+                        for poi in pois_list:
+                            if _pt_in_obb_local(tx, tz, float(poi["center"][0]), float(poi["center"][1]),
+                                                float(poi["footprintMeters"][0]) * 0.5 + 2.2,
+                                                float(poi["footprintMeters"][1]) * 0.5 + 2.2,
+                                                float(poi.get("rotationY", 0.0))):
+                                return False
+                    return True
 
-            def _seg_clear_of_pois(lx1: float, lz1: float, lx2: float, lz2: float) -> bool:
-                mx, mz = _local_to_world(0.5 * (lx1 + lx2), 0.5 * (lz1 + lz2))
-                for poi in pois_list:
-                    if _pt_in_obb_local(mx, mz, float(poi["center"][0]), float(poi["center"][1]),
-                                        float(poi["footprintMeters"][0]) * 0.5 + 0.8,
-                                        float(poi["footprintMeters"][1]) * 0.5 + 0.8,
-                                        float(poi.get("rotationY", 0.0))):
-                        return False
-                return True
+                stall_w = 3.2
+                stall_len = 5.0
+                x_cur = min_x_p + 4.0
+                while x_cur <= max_x_p - 4.0:
+                    # South & North bays + central double row
+                    rows = [
+                        (min_z_p + 2.6, min_z_p + 2.6 + stall_len),
+                        (max_z_p - 5.2, max_z_p - 5.2 - stall_len),
+                    ]
+                    if max_z_p - min_z_p >= 34.0:
+                        mid_z = 0.5 * (min_z_p + max_z_p) - 2.0
+                        rows.append((mid_z - stall_len * 0.9, mid_z + stall_len * 0.9))
+                    for z0, z1 in rows:
+                        if _stall_ok(x_cur, z0, x_cur, z1):
+                            ax.plot([x_cur, x_cur], [z0, z1], color="#CFD8E0", lw=0.62, alpha=0.58, zorder=3.32)
+                    x_cur += stall_w
+            else:
+                rad_p = math.radians(prot)
+                cp, sp_ = math.cos(rad_p), math.sin(rad_p)
 
-            stall_w = 2.8
-            stall_len = min(4.8, pd * 0.24)
-            x_cur = -pw * 0.5 + 2.4
-            while x_cur <= pw * 0.5 - 2.2:
-                # Top & bottom perimeter parking bays
-                for z0, z1 in ((pd * 0.5 - 1.2, pd * 0.5 - 1.2 - stall_len), (-pd * 0.5 + 1.2, -pd * 0.5 + 1.2 + stall_len)):
-                    if _seg_clear_of_pois(x_cur, z0, x_cur, z1):
-                        w1 = _local_to_world(x_cur, z0)
-                        w2 = _local_to_world(x_cur, z1)
-                        ax.plot([w1[0], w2[0]], [w1[1], w2[1]], color="#CBD4DC", lw=0.65, alpha=0.52, zorder=3.22)
-                # Center double row for large lots
-                if pd >= 24.0 and _seg_clear_of_pois(x_cur, -stall_len * 0.85, x_cur, stall_len * 0.85):
-                    w1 = _local_to_world(x_cur, -stall_len * 0.85)
-                    w2 = _local_to_world(x_cur, stall_len * 0.85)
-                    ax.plot([w1[0], w2[0]], [w1[1], w2[1]], color="#CBD4DC", lw=0.65, alpha=0.45, zorder=3.22)
-                x_cur += stall_w
-            if pd >= 24.0:
-                spine_ok = [(-pw * 0.5 + 2.4, 0.0), (pw * 0.5 - 2.4, 0.0)]
-                if _seg_clear_of_pois(*spine_ok[0], *spine_ok[1]):
-                    w1 = _local_to_world(*spine_ok[0])
-                    w2 = _local_to_world(*spine_ok[1])
-                    ax.plot([w1[0], w2[0]], [w1[1], w2[1]], color="#CBD4DC", lw=0.75, alpha=0.48, zorder=3.22)
+                def _local_to_world(lx_: float, lz_: float):
+                    return pcx + lx_ * cp + lz_ * sp_, pcz - lx_ * sp_ + lz_ * cp
 
-    # 3. Roads & footpaths
-    road_styles = {
-        "main_road": ("#2A3037", "#6B747E", 4.6, "-"),
-        "side_street": ("#383F47", "#7D858E", 3.0, "-"),
-        "plaza": ("#7C7E77", "#B8B9B2", 5.2, "-"),
-        "alley": ("#626560", "#9EA19B", 2.0, "-"),
-        "footpath": ("#8A7A5E", "#C4B597", 1.5, "--"),
-    }
-    for road in data.get("roads", []):
-        pts = np.array(road["points"], dtype=np.float64)
-        fill_c, edge_c, lw, ls = road_styles.get(road["kind"], ("#555", "#999", 2.0, "-"))
-        ax.plot(pts[:, 0], pts[:, 1], color=edge_c, lw=lw + 1.4, ls=ls, solid_capstyle="round", alpha=0.8, zorder=3.5)
-        ax.plot(pts[:, 0], pts[:, 1], color=fill_c, lw=lw, ls=ls, solid_capstyle="round", alpha=0.92, zorder=3.6)
+                def _seg_clear_of_pois(lx1: float, lz1: float, lx2: float, lz2: float) -> bool:
+                    mx, mz = _local_to_world(0.5 * (lx1 + lx2), 0.5 * (lz1 + lz2))
+                    for poi in pois_list:
+                        if _pt_in_obb_local(mx, mz, float(poi["center"][0]), float(poi["center"][1]),
+                                            float(poi["footprintMeters"][0]) * 0.5 + 0.8,
+                                            float(poi["footprintMeters"][1]) * 0.5 + 0.8,
+                                            float(poi.get("rotationY", 0.0))):
+                            return False
+                    return True
+
+                stall_w = 2.8
+                stall_len = min(4.8, pd * 0.24)
+                x_cur = -pw * 0.5 + 2.4
+                while x_cur <= pw * 0.5 - 2.2:
+                    for z0, z1 in ((pd * 0.5 - 1.2, pd * 0.5 - 1.2 - stall_len), (-pd * 0.5 + 1.2, -pd * 0.5 + 1.2 + stall_len)):
+                        if _seg_clear_of_pois(x_cur, z0, x_cur, z1):
+                            w1 = _local_to_world(x_cur, z0)
+                            w2 = _local_to_world(x_cur, z1)
+                            ax.plot([w1[0], w2[0]], [w1[1], w2[1]], color="#CBD4DC", lw=0.65, alpha=0.52, zorder=3.32)
+                    x_cur += stall_w
+
+    # 2d. Driveways & walkways (true-scale strips connecting street carriage/sidewalk straight to house!)
+    drv_count = 0
+    for obj in list(arch_buildings) + list(pois_list):
+        drv = obj.get("driveway")
+        if isinstance(drv, dict) and drv.get("start") and drv.get("end"):
+            drv_count += 1
+            _add_polyline_strip(
+                [drv["start"], drv["end"]],
+                float(drv.get("widthMeters", 3.4)) * 0.5,
+                facecolor="#9DA4AA", alpha=1.0, zorder=3.38,
+            )
+        wlk = obj.get("walkway")
+        if isinstance(wlk, dict) and wlk.get("start") and wlk.get("end"):
+            _add_polyline_strip(
+                [wlk["start"], wlk["end"]],
+                float(wlk.get("widthMeters", 1.5)) * 0.5,
+                facecolor="#B9BFC2", alpha=1.0, zorder=3.39,
+            )
+
+    # 3. True-scale roads & footpaths carriageway layer
+    for road in roads_list:
+        pts = road["points"]
+        hw = float(road["widthMeters"]) * 0.5
+        rkind = road["kind"]
+        if rkind == "main_road":
+            _add_polyline_strip(pts, hw, facecolor="#252B32", alpha=1.0, zorder=3.60)
+            arr_pts = np.array(pts, dtype=np.float64)
+            ax.plot(arr_pts[:, 0], arr_pts[:, 1], color="#A8B2BC", lw=0.45, ls=(0, (5, 6)), alpha=0.38, zorder=3.65)
+        elif rkind == "side_street":
+            _add_polyline_strip(pts, hw, facecolor="#30363E", alpha=1.0, zorder=3.58)
+        elif rkind == "plaza":
+            _add_polyline_strip(pts, hw, facecolor="#7C7E77", alpha=1.0, zorder=3.55)
+        elif rkind == "alley":
+            _add_polyline_strip(pts, hw, facecolor="#626560", alpha=1.0, zorder=3.56)
+        else:  # footpath
+            _add_polyline_strip(pts, hw, facecolor="#8A7A5E", alpha=1.0, zorder=3.52)
+            arr_pts = np.array(pts, dtype=np.float64)
+            ax.plot(arr_pts[:, 0], arr_pts[:, 1], color="#CFC1A6", lw=0.55, ls="--", alpha=0.55, zorder=3.54)
 
     # 3b. Walkable archetype buildings (Pipeline v4 — exact oriented footprints + crisp ridge lines)
     arch_counts = {"residential": 0, "mfh": 0, "utility": 0}
@@ -982,16 +1142,21 @@ def render_world_map(world_json_path: Path, out_path: Path):
             ("#5F6E7A", "s", f"Garage / Schuppen ({arch_counts['utility']})"),
         ])
     if paved_zones:
-        legend_items.append(("#70746F", "s", f"Paved Zones: Park-/Vorplätze ({len(paved_zones)})"))
+        legend_items.append(("#777C76", "s", f"Straßenbündige Hof-/Parkfläche ({len(paved_zones)})"))
+    if lot_count > 0:
+        legend_items.append(("#3E5C3E", "s", f"Grundstücksgrenze / Parzelle ({lot_count})"))
+    if drv_count > 0:
+        legend_items.append(("#9DA4AA", "s", f"Einfahrt / Zugangsweg ({drv_count})"))
     legend_items.extend([
         ("#38BDF8", "^", "Player-Spawn (mind. 180m zu Ruhig-Exfil)"),
         ("#2EB872", "s", "Ruhige Rand-Extraktion (leise)"),
         ("#E8533F", "D", "Laute Kurz-Extraktion (+ Alarm-Radius)"),
     ])
     for col, mkr, txt in legend_items:
-        ax_info.scatter([0.07], [y_cur - 0.007], c=col, marker=mkr, s=44 if has_v4 else 52, edgecolors="#FFF", linewidths=0.65, transform=ax_info.transAxes)
-        ax_info.text(0.12, y_cur, txt, color="#DCE3E8", fontsize=7.4 if has_v4 else 8.0, va="top", transform=ax_info.transAxes)
-        y_cur -= 0.025 if has_v4 else 0.029
+        ec_l = "#C9D4DC" if col == "#3E5C3E" else "#FFF"
+        ax_info.scatter([0.07], [y_cur - 0.007], c=col, marker=mkr, s=40 if has_v4 else 52, edgecolors=ec_l, linewidths=0.7, transform=ax_info.transAxes)
+        ax_info.text(0.12, y_cur, txt, color="#DCE3E8", fontsize=7.2 if has_v4 else 8.0, va="top", transform=ax_info.transAxes)
+        y_cur -= 0.022 if has_v4 else 0.029
 
     y_cur -= 0.012 * s_scale
     ax_info.text(0.04, y_cur, f"HAUPT-POIs ({len(poi_rows_main)})", color="#D9A426", fontsize=8.8 if has_v4 else 9.2, fontweight="bold", va="top", transform=ax_info.transAxes)
@@ -1017,9 +1182,9 @@ def render_world_map(world_json_path: Path, out_path: Path):
         y_cur -= 0.020 if has_v4 else 0.023
 
     if vignettes:
-        y_cur -= 0.010
-        ax_info.text(0.04, y_cur, f"STORYTELLING-VIGNETTEN ({len(vignettes)})", color="#E6A835", fontsize=8.4, fontweight="bold", va="top", transform=ax_info.transAxes)
-        y_cur -= 0.021
+        y_cur -= 0.008
+        ax_info.text(0.04, y_cur, f"STORYTELLING-VIGNETTEN ({len(vignettes)})", color="#E6A835", fontsize=8.2, fontweight="bold", va="top", transform=ax_info.transAxes)
+        y_cur -= 0.019
         vig_labels = [
             ("evac_traffic_jam", "STAU", "Evakuierungs-Stau"),
             ("quarantine_roadblock", "SPERRE", "Quarantäne-Sperre"),
@@ -1031,8 +1196,8 @@ def render_world_map(world_json_path: Path, out_path: Path):
             cnt = vig_counts.get(cat_key, 0)
             if cnt > 0:
                 vcol = vig_styles[cat_key][0]
-                ax_info.text(0.05, y_cur, f"• [{code}] {desc}: {cnt}", color=vcol, fontsize=7.0, va="top", transform=ax_info.transAxes)
-                y_cur -= 0.0185
+                ax_info.text(0.05, y_cur, f"• [{code}] {desc}: {cnt}", color=vcol, fontsize=6.9, va="top", transform=ax_info.transAxes)
+                y_cur -= 0.0175
 
     y_cur -= 0.010
     ax_info.text(0.04, y_cur, "EXTRAKTIONEN", color="#2EB872", fontsize=8.6 if has_v4 else 9.0, fontweight="bold", va="top", transform=ax_info.transAxes)

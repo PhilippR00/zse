@@ -112,6 +112,53 @@ def _oriented_rect_sdf(
     return outside + inside
 
 
+def _polygon_sdf(px: np.ndarray, pz: np.ndarray, poly: list, max_band: float = 12.0) -> np.ndarray:
+    """
+    Fast exact signed distance to a simple 2D polygon (<= 0 inside, > 0 outside).
+    Evaluated strictly inside the polygon's padded bounding box; pixels outside the
+    bbox receive a conservative positive distance (always > max_band).
+    """
+    pts = [(float(p[0]), float(p[1])) for p in poly]
+    xs = [p[0] for p in pts]
+    zs = [p[1] for p in pts]
+    min_x, max_x = min(xs) - max_band, max(xs) + max_band
+    min_z, max_z = min(zs) - max_band, max(zs) + max_band
+
+    sdf = np.full(px.shape, max_band + 10.0, dtype=np.float64)
+    # Extract contiguous slice bounds from rectilinear meshgrid (axis 0 = Z, axis 1 = X)
+    col_coords = px[0, :]
+    row_coords = pz[:, 0]
+    ix0 = int(np.searchsorted(col_coords, min_x, side="left"))
+    ix1 = int(np.searchsorted(col_coords, max_x, side="right"))
+    iz0 = int(np.searchsorted(row_coords, min_z, side="left"))
+    iz1 = int(np.searchsorted(row_coords, max_z, side="right"))
+    ix0 = max(0, ix0)
+    iz0 = max(0, iz0)
+    ix1 = min(px.shape[1], ix1)
+    iz1 = min(px.shape[0], iz1)
+    if ix1 <= ix0 or iz1 <= iz0:
+        return sdf
+
+    sub_x = px[iz0:iz1, ix0:ix1]
+    sub_z = pz[iz0:iz1, ix0:ix1]
+    min_d = np.full(sub_x.shape, 1e9, dtype=np.float64)
+    inside = np.zeros(sub_x.shape, dtype=bool)
+    n = len(pts)
+    for i in range(n):
+        ax, az = pts[i]
+        bx, bz = pts[(i + 1) % n]
+        d = _dist_to_segment(sub_x, sub_z, ax, az, bx, bz)
+        min_d = np.minimum(min_d, d)
+        cond = (az > sub_z) != (bz > sub_z)
+        dy = bz - az
+        safe_dy = dy if abs(dy) >= 1e-12 else 1e-12
+        x_int = ax + (sub_z - az) * (bx - ax) / safe_dy
+        inside ^= cond & (sub_x < x_int)
+
+    sdf[iz0:iz1, ix0:ix1] = np.where(inside, -min_d, min_d)
+    return sdf
+
+
 def _sample_height_bilinear(heights: np.ndarray, world_size: float, x: float, z: float) -> float:
     res = heights.shape[0]
     u = np.clip(x / world_size, 0.0, 1.0) * (res - 1)
@@ -446,7 +493,7 @@ def generate_terrain(world_json_path: Path) -> dict:
             "elevationMeters": round(_sample_height_bilinear(heights, world_size, exx, exz), 4),
         }
 
-    # 4b. Flatten & splat explicit Pipeline v4 pavedZones (parking lots, forecourts, loading zones, triage aprons)
+    # 4b. Flatten & splat explicit Pipeline v4 pavedZones (polygon or OBB, flush right up to roads!)
     paved_zones = data.get("pavedZones") or []
     paved_zone_mask = np.zeros((res, res), dtype=bool)
     if paved_zones:
@@ -456,32 +503,62 @@ def generate_terrain(world_json_path: Path) -> dict:
             psw, psd = float(pz["sizeMeters"][0]), float(pz["sizeMeters"][1])
             prot = float(pz.get("rotationY", 0.0))
             psurf = str(pz.get("surface", "asphalt")).lower()
+            poly = pz.get("polygon")
             linked_poi = pz.get("linkedPoiId")
-            local_h = round(_sample_height_bilinear(heights, world_size, pcx, pcz) * 20.0) / 20.0
+            if poly and len(poly) >= 3:
+                pz_sdf = _polygon_sdf(wx, wz, poly, max_band=10.0)
+                sample_pts = [(float(p[0]), float(p[1])) for p in poly] + [(pcx, pcz)]
+                mean_h = sum(_sample_height_bilinear(heights, world_size, sx, sz) for sx, sz in sample_pts) / len(sample_pts)
+                local_h = round(mean_h * 20.0) / 20.0
+            else:
+                pz_sdf = _oriented_rect_sdf(wx, wz, pcx, pcz, psw * 0.5, psd * 0.5, prot)
+                local_h = round(_sample_height_bilinear(heights, world_size, pcx, pcz) * 20.0) / 20.0
             if linked_poi and linked_poi in pad_metadata["pois"]:
                 poi_h = float(pad_metadata["pois"][linked_poi]["padElevationMeters"])
                 target_pz_h = poi_h if abs(local_h - poi_h) <= 2.2 else local_h
             else:
                 target_pz_h = local_h
             target_pz_h = float(np.clip(target_pz_h, 0.5, max_elev - 0.5))
-            pz_sdf = _oriented_rect_sdf(wx, wz, pcx, pcz, psw * 0.5, psd * 0.5, prot)
             pz_w = (1.0 - _smoothstep(0.5, 7.5, pz_sdf)) * (~pad_protected)
             heights = heights * (1.0 - pz_w) + target_pz_h * pz_w
             inside_pz = (pz_sdf <= 0.4) & (~pad_protected)
             heights[inside_pz] = target_pz_h
             paved_zone_mask |= (pz_sdf <= 1.5)
-            pz_paint = 1.0 - _smoothstep(-0.25, 0.35, pz_sdf)
+            # Razor-sharp paint right to the polygon edge (road overlap guarantees zero green sliver!)
+            pz_paint = 1.0 - _smoothstep(-0.20, 0.22, pz_sdf)
             if psurf == "concrete":
                 splat_b = np.maximum(splat_b, pz_paint * 0.96)
             else:
                 splat_r = np.maximum(splat_r, pz_paint)
-            pad_metadata["pavedZones"][pz["id"]] = {
+            meta_entry = {
                 "center": [pcx, pcz],
                 "sizeMeters": [psw, psd],
                 "rotationY": prot,
                 "surface": psurf,
                 "elevationMeters": round(target_pz_h, 4),
             }
+            if poly and len(poly) >= 3:
+                meta_entry["polygon"] = poly
+            pad_metadata["pavedZones"][pz["id"]] = meta_entry
+
+    # 4c. Splat driveways & front walkways from cadastral lot definitions (matches 3D driveways 1:1!)
+    for obj in list(arch_buildings) + list(data.get("pois") or []):
+        drv = obj.get("driveway")
+        if isinstance(drv, dict) and drv.get("start") and drv.get("end"):
+            ax, az = float(drv["start"][0]), float(drv["start"][1])
+            bx, bz = float(drv["end"][0]), float(drv["end"][1])
+            hw_d = float(drv.get("widthMeters", 3.4)) * 0.5
+            d_drv = _dist_to_segment(wx, wz, ax, az, bx, bz)
+            drv_paint = 1.0 - _smoothstep(max(0.15, hw_d - 0.14), hw_d + 0.18, d_drv)
+            splat_b = np.maximum(splat_b, drv_paint * 0.95)
+        wlk = obj.get("walkway")
+        if isinstance(wlk, dict) and wlk.get("start") and wlk.get("end"):
+            ax, az = float(wlk["start"][0]), float(wlk["start"][1])
+            bx, bz = float(wlk["end"][0]), float(wlk["end"][1])
+            hw_w = float(wlk.get("widthMeters", 1.5)) * 0.5
+            d_wlk = _dist_to_segment(wx, wz, ax, az, bx, bz)
+            wlk_paint = 1.0 - _smoothstep(max(0.10, hw_w - 0.12), hw_w + 0.16, d_wlk)
+            splat_b = np.maximum(splat_b, wlk_paint * 0.88)
 
     # 5. Subtle organic noise on grass/gravel in dressing zones + slope/meadow variation so open ground never looks flat
     parking_lot_mask = np.zeros((res, res), dtype=bool)

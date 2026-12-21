@@ -3,10 +3,10 @@
   "worldSizeMeters": 600.0,
   "heightmapResolution": 1025,
   "maxElevationMeters": 42.0,
-  "minHeightMeters": 4.1299,
+  "minHeightMeters": 4.1281,
   "maxHeightMeters": 30.6396,
-  "maxTerrainSlopeDegrees": 56.47,
-  "meanTerrainSlopeDegrees": 6.33,
+  "maxTerrainSlopeDegrees": 53.02,
+  "meanTerrainSlopeDegrees": 6.29,
   "heightmapFile": "terrain_heightmap.raw",
   "splatmapFile": "terrain_splatmap.png",
   "pois": {
@@ -940,107 +940,271 @@
   "pavedZones": {
     "pz_nahkauf_parking": {
       "center": [
-        236.0,
-        265.0
+        248.57,
+        267.82
       ],
       "sizeMeters": [
-        40.0,
-        30.0
+        89.15,
+        47.65
       ],
       "rotationY": 0.0,
       "surface": "asphalt",
-      "elevationMeters": 9.5
+      "elevationMeters": 9.5,
+      "polygon": [
+        [
+          293.15,
+          286.06
+        ],
+        [
+          229.81,
+          291.65
+        ],
+        [
+          204.0,
+          291.65
+        ],
+        [
+          204.0,
+          244.0
+        ],
+        [
+          293.15,
+          244.0
+        ]
+      ]
     },
     "pz_apotheke_forecourt": {
       "center": [
-        328.0,
-        322.0
+        331.66,
+        331.67
       ],
       "sizeMeters": [
-        28.0,
-        26.0
+        57.63,
+        62.65
       ],
       "rotationY": 0.0,
       "surface": "concrete",
-      "elevationMeters": 11.4
+      "elevationMeters": 11.4,
+      "polygon": [
+        [
+          302.85,
+          363.0
+        ],
+        [
+          302.85,
+          300.35
+        ],
+        [
+          360.48,
+          300.35
+        ],
+        [
+          355.59,
+          324.77
+        ],
+        [
+          332.45,
+          349.84
+        ]
+      ]
     },
     "pz_arztpraxis_apron": {
       "center": [
-        322.0,
-        444.0
+        321.43,
+        442.0
       ],
       "sizeMeters": [
-        30.0,
-        24.0
+        37.15,
+        28.0
       ],
       "rotationY": 0.0,
       "surface": "concrete",
-      "elevationMeters": 11.25
+      "elevationMeters": 11.25,
+      "polygon": [
+        [
+          340.0,
+          428.0
+        ],
+        [
+          340.0,
+          456.0
+        ],
+        [
+          302.85,
+          456.0
+        ],
+        [
+          302.85,
+          428.0
+        ]
+      ]
     },
     "pz_werkstatt_yard_nord": {
       "center": [
-        492.0,
-        342.0
+        485.85,
+        339.14
       ],
       "sizeMeters": [
-        52.0,
-        62.0
+        76.31,
+        81.73
       ],
       "rotationY": 0.0,
       "surface": "asphalt",
-      "elevationMeters": 12.0
+      "elevationMeters": 12.0,
+      "polygon": [
+        [
+          451.41,
+          298.27
+        ],
+        [
+          447.92,
+          298.35
+        ],
+        [
+          524.0,
+          302.96
+        ],
+        [
+          524.0,
+          380.0
+        ],
+        [
+          447.69,
+          380.0
+        ]
+      ]
     },
     "pz_werkstatt_yard_sued": {
       "center": [
-        489.0,
-        256.0
+        483.04,
+        262.94
       ],
       "sizeMeters": [
-        44.0,
-        42.0
+        69.92,
+        61.88
       ],
       "rotationY": 0.0,
       "surface": "asphalt",
-      "elevationMeters": 12.0
+      "elevationMeters": 11.0,
+      "polygon": [
+        [
+          454.7,
+          232.0
+        ],
+        [
+          518.0,
+          232.0
+        ],
+        [
+          518.0,
+          293.88
+        ],
+        [
+          448.08,
+          289.65
+        ],
+        [
+          451.83,
+          289.56
+        ]
+      ]
     },
     "pz_checkpoint_triage": {
       "center": [
-        272.0,
-        124.0
+        273.55,
+        125.2
       ],
       "sizeMeters": [
-        30.0,
+        35.09,
+        34.4
+      ],
+      "rotationY": 0.0,
+      "surface": "concrete",
+      "elevationMeters": 9.45,
+      "polygon": [
+        [
+          291.09,
+          142.4
+        ],
+        [
+          256.0,
+          142.4
+        ],
+        [
+          256.0,
+          108.0
+        ],
+        [
+          290.54,
+          108.0
+        ]
+      ]
+    },
+    "pz_garagenhof_yard": {
+      "center": [
+        177.58,
+        181.0
+      ],
+      "sizeMeters": [
+        34.83,
         26.0
       ],
       "rotationY": 0.0,
       "surface": "concrete",
-      "elevationMeters": 9.45
-    },
-    "pz_garagenhof_yard": {
-      "center": [
-        182.0,
-        178.0
-      ],
-      "sizeMeters": [
-        26.0,
-        22.0
-      ],
-      "rotationY": 0.0,
-      "surface": "concrete",
-      "elevationMeters": 4.2
+      "elevationMeters": 4.2,
+      "polygon": [
+        [
+          160.17,
+          168.0
+        ],
+        [
+          195.0,
+          168.0
+        ],
+        [
+          195.0,
+          194.0
+        ],
+        [
+          160.83,
+          194.0
+        ]
+      ]
     },
     "pz_trafo_yard": {
       "center": [
-        410.0,
-        434.0
+        414.54,
+        440.98
       ],
       "sizeMeters": [
-        24.0,
-        22.0
+        33.07,
+        37.96
       ],
       "rotationY": 0.0,
       "surface": "asphalt",
-      "elevationMeters": 11.45
+      "elevationMeters": 11.45,
+      "polygon": [
+        [
+          398.0,
+          449.86
+        ],
+        [
+          398.0,
+          422.0
+        ],
+        [
+          431.07,
+          422.0
+        ],
+        [
+          428.72,
+          432.18
+        ],
+        [
+          400.95,
+          459.96
+        ]
+      ]
     }
   }
 }

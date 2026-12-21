@@ -162,6 +162,36 @@
           "footprintMeters": { "type": "array", "items": { "type": "number", "minimum": 4 }, "minItems": 2, "maxItems": 2 },
           "rotationY": { "type": "number", "enum": [0, 90, 180, 270] },
           "padElevationOverride": { "type": ["number", "null"] },
+          "frontRoadId": { "type": "string" },
+          "lotPolygon": {
+            "type": "array",
+            "minItems": 4,
+            "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+          },
+          "driveway": {
+            "type": ["object", "null"],
+            "required": ["start", "end", "widthMeters"],
+            "properties": {
+              "start": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+              "end": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+              "widthMeters": { "type": "number", "minimum": 2.0, "maximum": 8.0 }
+            }
+          },
+          "walkway": {
+            "type": ["object", "null"],
+            "required": ["start", "end", "widthMeters"],
+            "properties": {
+              "start": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+              "end": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+              "widthMeters": { "type": "number", "minimum": 0.8, "maximum": 4.0 }
+            }
+          },
+          "gardenGate": {
+            "type": ["array", "null"],
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2
+          },
           "lootFocus": { "type": "string" },
           "antidoteEligible": { "type": "boolean" },
           "walkableInterior": { "type": "boolean" },
@@ -240,7 +270,15 @@
           "center": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
           "sizeMeters": { "type": "array", "items": { "type": "number", "minimum": 4 }, "minItems": 2, "maxItems": 2 },
           "rotationY": { "type": "number", "minimum": 0, "maximum": 360 },
-          "linkedPoiId": { "type": ["string", "null"] }
+          "linkedPoiId": { "type": ["string", "null"] },
+          "polygon": {
+            "type": "array",
+            "minItems": 3,
+            "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+          },
+          "borderFence": { "type": "boolean" },
+          "accessRoadIds": { "type": "array", "items": { "type": "string" } },
+          "containedBuildingIds": { "type": "array", "items": { "type": "string" } }
         }
       }
     },
@@ -264,7 +302,38 @@
           "damageLevel": { "type": "string", "enum": ["intact", "cracked", "boarded"] },
           "clutterSeed": { "type": "integer" },
           "lotType": { "type": "string", "enum": ["suburb_parcel", "rowhouse_block", "main_street_block", "garage_annex", "garden_shed"] },
-          "padElevationOverride": { "type": ["number", "null"] }
+          "padElevationOverride": { "type": ["number", "null"] },
+          "pavedZoneId": { "type": ["string", "null"] },
+          "frontRoadId": { "type": "string" },
+          "lotPolygon": {
+            "type": "array",
+            "minItems": 4,
+            "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+          },
+          "driveway": {
+            "type": ["object", "null"],
+            "required": ["start", "end", "widthMeters"],
+            "properties": {
+              "start": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+              "end": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+              "widthMeters": { "type": "number", "minimum": 2.0, "maximum": 8.0 }
+            }
+          },
+          "walkway": {
+            "type": ["object", "null"],
+            "required": ["start", "end", "widthMeters"],
+            "properties": {
+              "start": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+              "end": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+              "widthMeters": { "type": "number", "minimum": 0.8, "maximum": 4.0 }
+            }
+          },
+          "gardenGate": {
+            "type": ["array", "null"],
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2
+          }
         }
       }
     },

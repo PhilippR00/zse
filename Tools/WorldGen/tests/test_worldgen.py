@@ -601,12 +601,116 @@ class TestWorldGenPipeline(unittest.TestCase):
 
         paved = world.get("pavedZones") or []
         self.assertGreaterEqual(len(paved), 5, f"Expected >= 5 POI pavedZones, found {len(paved)}")
+        for pz in paved:
+            self.assertIn("polygon", pz, f"pavedZone '{pz['id']}' must define exact road-flush polygon")
+            self.assertGreaterEqual(len(pz["polygon"]), 4)
 
         vignettes = world.get("storytellingVignettes") or []
         self.assertGreaterEqual(len(vignettes), 12, f"Expected >= 12 storytelling vignettes, found {len(vignettes)}")
         cats = {v["category"] for v in vignettes}
         expected_cats = {"evac_traffic_jam", "quarantine_roadblock", "triage_medical", "commercial_yard", "survivor_camp"}
         self.assertEqual(cats, expected_cats, f"Missing storytelling vignette categories: {expected_cats - cats}")
+
+        res = vw.validate_world(sdir / "world_master.json", check_terrain=True)
+        self.assertTrue(res["passed"], f"sector_01 validation failed: {res['errors']}")
+        cad = res["stats"]["cadastre"]
+        self.assertLessEqual(cad["maxPavedRoadGapMeters"], 0.50)
+        self.assertLessEqual(cad["maxLotSidewalkGapMeters"], 0.65)
+        self.assertLessEqual(cad["maxDrivewayRoadGapMeters"], 0.40)
+        self.assertGreaterEqual(cad["lotCount"], 50)
+
+    def _sample_cadastre_world(self) -> dict:
+        w = _sample_world()
+        # r_main: y=300, width=10 (halfW=5.0, sidewalk=2.4 => outer sidewalk at 292.6 / 307.4)
+        # p_med1: center=[260, 330], fp=[14, 14] => x=[253,267], z=[323,337]
+        w["pavedZones"] = [{
+            "id": "pz_med1_yard",
+            "name": "Apotheke Hof",
+            "kind": "forecourt",
+            "surface": "concrete",
+            "center": [260, 323],
+            "sizeMeters": [24, 36],
+            "rotationY": 0,
+            "linkedPoiId": "p_med1",
+            "borderFence": True,
+            "accessRoadIds": ["r_main"],
+            "containedBuildingIds": [],
+            "polygon": [[248.0, 304.85], [272.0, 304.85], [272.0, 341.0], [248.0, 341.0]],
+        }]
+        # Non-yard residential house north of r_main: center=[200, 322], fp=[12, 10] => x=[194,206], z=[317,327]
+        # Front edge flush on outer sidewalk z = 300 + 5.0 + 2.4 = 307.4
+        # Driveway start flush on carriageway edge z = 300 + 5.0 = 305.0
+        w["archetypeBuildings"] = [{
+            "id": "ab_test_01",
+            "archetypeId": "arch_efh_satteldach_a",
+            "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
+            "districtId": "d_west",
+            "center": [200.0, 322.0],
+            "footprintMeters": [12.0, 10.0],
+            "rotationY": 0,
+            "lotType": "suburb_parcel",
+            "frontRoadId": "r_main",
+            "lotPolygon": [[188.0, 307.4], [212.0, 307.4], [212.0, 336.0], [188.0, 336.0]],
+            "driveway": {"start": [209.0, 305.0], "end": [209.0, 321.0], "widthMeters": 3.4},
+            "walkway": {"start": [200.0, 307.4], "end": [200.0, 317.0], "widthMeters": 1.5},
+            "gardenGate": [200.0, 336.0],
+        }]
+        return w
+
+    def test_cadastre_polygon_terrain_and_flush_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "world_master.json"
+            p.write_text(json.dumps(self._sample_cadastre_world()), encoding="utf-8")
+            gt.generate_terrain(p)
+            arr = np.asarray(Image.open(Path(tmp) / "terrain_splatmap.png").convert("RGBA"), dtype=np.int32)
+            self.assertTrue(np.all(arr.sum(axis=-1) == 255))
+            res = vw.validate_world(p, check_terrain=True)
+            self.assertTrue(res["passed"], f"Expected flush cadastre world to pass: {res['errors']}")
+            self.assertEqual(res["stats"]["cadastre"]["maxPavedRoadGapMeters"], 0.0)
+
+    def test_validator_catches_floating_paved_zone_and_bad_lot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "world_master.json"
+
+            # 1) Floating pavedZone (> 3m away from road) must FAIL
+            w = self._sample_cadastre_world()
+            w["pavedZones"][0]["polygon"] = [[248.0, 309.0], [272.0, 309.0], [272.0, 341.0], [248.0, 341.0]]
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("bündig" in e and "pz_med1_yard" in e for e in res["errors"]), res["errors"])
+
+            # 2) Missing lotPolygon on non-yard archetypeBuilding must FAIL
+            w = self._sample_cadastre_world()
+            del w["archetypeBuildings"][0]["lotPolygon"]
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("lotPolygon" in e for e in res["errors"]), res["errors"])
+
+            # 3) Detached driveway.start must FAIL
+            w = self._sample_cadastre_world()
+            w["archetypeBuildings"][0]["driveway"]["start"] = [209.0, 308.5]
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("Einfahrt" in e for e in res["errors"]), res["errors"])
+
+            # 4) lotPolygon intruding onto carriageway must FAIL
+            w = self._sample_cadastre_world()
+            w["archetypeBuildings"][0]["lotPolygon"][0] = [188.0, 302.0]
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("Fahrbahn" in e for e in res["errors"]), res["errors"])
+
+            # 5) Building sticking outside pavedZone must FAIL
+            w = self._sample_cadastre_world()
+            w["pavedZones"][0]["polygon"] = [[256.0, 304.85], [272.0, 304.85], [272.0, 341.0], [256.0, 341.0]]
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("vollständig" in e for e in res["errors"]), res["errors"])
 
 
 if __name__ == "__main__":

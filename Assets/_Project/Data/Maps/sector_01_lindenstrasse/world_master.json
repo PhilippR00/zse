@@ -746,6 +746,55 @@
       "labelOffset": [
         6.0,
         -11.0
+      ],
+      "frontRoadId": "r_siedlungsring_w",
+      "lotPolygon": [
+        [
+          197.66,
+          322.72
+        ],
+        [
+          199.46,
+          343.72
+        ],
+        [
+          171.35,
+          346.13
+        ],
+        [
+          169.13,
+          320.23
+        ],
+        [
+          196.16,
+          317.92
+        ]
+      ],
+      "driveway": {
+        "start": [
+          169.13,
+          341.3
+        ],
+        "end": [
+          183.28,
+          340.08
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          170.24,
+          333.18
+        ],
+        "end": [
+          177.62,
+          332.55
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        198.56,
+        333.22
       ]
     },
     {
@@ -778,6 +827,55 @@
       "labelOffset": [
         0.0,
         11.5
+      ],
+      "frontRoadId": "r_siedlungsring_w",
+      "lotPolygon": [
+        [
+          262.09,
+          437.77
+        ],
+        [
+          250.24,
+          470.18
+        ],
+        [
+          222.34,
+          459.97
+        ],
+        [
+          235.12,
+          425.04
+        ],
+        [
+          262.79,
+          435.16
+        ]
+      ],
+      "driveway": {
+        "start": [
+          244.92,
+          470.15
+        ],
+        "end": [
+          252.65,
+          449.04
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          236.29,
+          465.07
+        ],
+        "end": [
+          241.68,
+          450.35
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        248.96,
+        430.1
       ]
     },
     {
@@ -874,6 +972,51 @@
       "labelOffset": [
         2.0,
         -10.0
+      ],
+      "frontRoadId": "r_sued_quer",
+      "lotPolygon": [
+        [
+          436.29,
+          186.43
+        ],
+        [
+          411.1,
+          185.81
+        ],
+        [
+          411.84,
+          156.5
+        ],
+        [
+          437.02,
+          157.13
+        ]
+      ],
+      "driveway": {
+        "start": [
+          432.07,
+          155.2
+        ],
+        "end": [
+          431.57,
+          175.07
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          424.43,
+          156.81
+        ],
+        "end": [
+          424.1,
+          169.88
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        423.7,
+        186.12
       ]
     },
     {
@@ -1028,15 +1171,43 @@
       "kind": "parking_lot",
       "surface": "asphalt",
       "center": [
-        236,
-        265
+        248.57,
+        267.82
       ],
       "sizeMeters": [
-        40.0,
-        30.0
+        89.15,
+        47.65
       ],
       "rotationY": 0,
-      "linkedPoiId": "poi_nahkauf_markt"
+      "linkedPoiId": "poi_nahkauf_markt",
+      "polygon": [
+        [
+          293.15,
+          286.06
+        ],
+        [
+          229.81,
+          291.65
+        ],
+        [
+          204.0,
+          291.65
+        ],
+        [
+          204.0,
+          244.0
+        ],
+        [
+          293.15,
+          244.0
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_bunkerstrasse_ew",
+        "r_lindenstrasse_ns"
+      ],
+      "containedBuildingIds": []
     },
     {
       "id": "pz_apotheke_forecourt",
@@ -1044,15 +1215,44 @@
       "kind": "parking_lot",
       "surface": "concrete",
       "center": [
-        328,
-        322
+        331.66,
+        331.67
       ],
       "sizeMeters": [
-        28.0,
-        26.0
+        57.63,
+        62.65
       ],
       "rotationY": 0,
-      "linkedPoiId": "poi_linden_apotheke"
+      "linkedPoiId": "poi_linden_apotheke",
+      "polygon": [
+        [
+          302.85,
+          363.0
+        ],
+        [
+          302.85,
+          300.35
+        ],
+        [
+          360.48,
+          300.35
+        ],
+        [
+          355.59,
+          324.77
+        ],
+        [
+          332.45,
+          349.84
+        ]
+      ],
+      "borderFence": false,
+      "accessRoadIds": [
+        "r_lindenstrasse_ns",
+        "r_bunkerstrasse_ew",
+        "r_nordgasse_apotheke"
+      ],
+      "containedBuildingIds": []
     },
     {
       "id": "pz_arztpraxis_apron",
@@ -1060,15 +1260,38 @@
       "kind": "forecourt",
       "surface": "concrete",
       "center": [
-        322,
-        444
+        321.43,
+        442.0
       ],
       "sizeMeters": [
-        30.0,
-        24.0
+        37.15,
+        28.0
       ],
       "rotationY": 0,
-      "linkedPoiId": "poi_arztpraxis_nord"
+      "linkedPoiId": "poi_arztpraxis_nord",
+      "polygon": [
+        [
+          340.0,
+          428.0
+        ],
+        [
+          340.0,
+          456.0
+        ],
+        [
+          302.85,
+          456.0
+        ],
+        [
+          302.85,
+          428.0
+        ]
+      ],
+      "borderFence": false,
+      "accessRoadIds": [
+        "r_lindenstrasse_ns"
+      ],
+      "containedBuildingIds": []
     },
     {
       "id": "pz_werkstatt_yard_nord",
@@ -1076,15 +1299,47 @@
       "kind": "industrial_yard",
       "surface": "asphalt",
       "center": [
-        492,
-        342
+        485.85,
+        339.14
       ],
       "sizeMeters": [
-        52.0,
-        62.0
+        76.31,
+        81.73
       ],
       "rotationY": 0,
-      "linkedPoiId": "poi_kfz_werkstatt"
+      "linkedPoiId": "poi_kfz_werkstatt",
+      "polygon": [
+        [
+          451.41,
+          298.27
+        ],
+        [
+          447.92,
+          298.35
+        ],
+        [
+          524.0,
+          302.96
+        ],
+        [
+          524.0,
+          380.0
+        ],
+        [
+          447.69,
+          380.0
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_ost_umgehung",
+        "r_bunkerstrasse_ew"
+      ],
+      "containedBuildingIds": [
+        "res_gw01_werk_n1",
+        "res_gw02_werk_s1",
+        "res_gw03_werk_s2"
+      ]
     },
     {
       "id": "pz_werkstatt_yard_sued",
@@ -1092,15 +1347,47 @@
       "kind": "industrial_yard",
       "surface": "asphalt",
       "center": [
-        489,
-        256
+        483.04,
+        262.94
       ],
       "sizeMeters": [
-        44.0,
-        42.0
+        69.92,
+        61.88
       ],
       "rotationY": 0,
-      "linkedPoiId": "poi_kfz_werkstatt"
+      "linkedPoiId": null,
+      "polygon": [
+        [
+          454.7,
+          232.0
+        ],
+        [
+          518.0,
+          232.0
+        ],
+        [
+          518.0,
+          293.88
+        ],
+        [
+          448.08,
+          289.65
+        ],
+        [
+          451.83,
+          289.56
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_ost_umgehung",
+        "r_bunkerstrasse_ew"
+      ],
+      "containedBuildingIds": [
+        "res_gw04_sued_h1",
+        "res_gw05_sued_h2",
+        "res_gw06_sued_h3"
+      ]
     },
     {
       "id": "pz_checkpoint_triage",
@@ -1108,15 +1395,39 @@
       "kind": "triage_apron",
       "surface": "concrete",
       "center": [
-        272,
-        124
+        273.55,
+        125.2
       ],
       "sizeMeters": [
-        30.0,
-        26.0
+        35.09,
+        34.4
       ],
       "rotationY": 0,
-      "linkedPoiId": "poi_sanitaetszelt_sued"
+      "linkedPoiId": "poi_sanitaetszelt_sued",
+      "polygon": [
+        [
+          291.09,
+          142.4
+        ],
+        [
+          256.0,
+          142.4
+        ],
+        [
+          256.0,
+          108.0
+        ],
+        [
+          290.54,
+          108.0
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_lindenstrasse_ns",
+        "r_sued_quer"
+      ],
+      "containedBuildingIds": []
     },
     {
       "id": "pz_garagenhof_yard",
@@ -1124,15 +1435,38 @@
       "kind": "loading_zone",
       "surface": "concrete",
       "center": [
-        182,
-        178
+        177.58,
+        181.0
       ],
       "sizeMeters": [
-        26.0,
-        22.0
+        34.83,
+        26.0
       ],
       "rotationY": 0,
-      "linkedPoiId": "poi_garagenhof_sw"
+      "linkedPoiId": "poi_garagenhof_sw",
+      "polygon": [
+        [
+          160.17,
+          168.0
+        ],
+        [
+          195.0,
+          168.0
+        ],
+        [
+          195.0,
+          194.0
+        ],
+        [
+          160.83,
+          194.0
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_siedlungsring_w"
+      ],
+      "containedBuildingIds": []
     },
     {
       "id": "pz_trafo_yard",
@@ -1140,15 +1474,42 @@
       "kind": "industrial_yard",
       "surface": "asphalt",
       "center": [
-        410,
-        434
+        414.54,
+        440.98
       ],
       "sizeMeters": [
-        24.0,
-        22.0
+        33.07,
+        37.96
       ],
       "rotationY": 0,
-      "linkedPoiId": "poi_trafo_nordost"
+      "linkedPoiId": "poi_trafo_nordost",
+      "polygon": [
+        [
+          398.0,
+          449.86
+        ],
+        [
+          398.0,
+          422.0
+        ],
+        [
+          431.07,
+          422.0
+        ],
+        [
+          428.72,
+          432.18
+        ],
+        [
+          400.95,
+          459.96
+        ]
+      ],
+      "borderFence": true,
+      "accessRoadIds": [
+        "r_ost_umgehung"
+      ],
+      "containedBuildingIds": []
     }
   ],
   "archetypeBuildings": [
@@ -1171,7 +1532,53 @@
       "paletteId": "clinker_terracotta",
       "damageLevel": "intact",
       "clutterSeed": 5000,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_siedlungsring_w",
+      "lotPolygon": [
+        [
+          123.0,
+          115.0
+        ],
+        [
+          123.0,
+          88.5
+        ],
+        [
+          150.45,
+          88.5
+        ],
+        [
+          150.45,
+          115.0
+        ]
+      ],
+      "driveway": {
+        "start": [
+          152.25,
+          93.5
+        ],
+        "end": [
+          136.0,
+          93.5
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          150.45,
+          105.0
+        ],
+        "end": [
+          141.0,
+          105.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        123.0,
+        101.75
+      ]
     },
     {
       "id": "res_w02_eichen_s2",
@@ -1192,7 +1599,53 @@
       "paletteId": "cream_brown",
       "damageLevel": "cracked",
       "clutterSeed": 5017,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_siedlungsring_w",
+      "lotPolygon": [
+        [
+          150.45,
+          141.5
+        ],
+        [
+          123.0,
+          141.5
+        ],
+        [
+          123.0,
+          115.0
+        ],
+        [
+          150.45,
+          115.0
+        ]
+      ],
+      "driveway": {
+        "start": [
+          152.25,
+          136.5
+        ],
+        "end": [
+          136.0,
+          136.5
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          150.45,
+          129.0
+        ],
+        "end": [
+          141.0,
+          129.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        123.0,
+        128.25
+      ]
     },
     {
       "id": "res_w03_eichen_sw1",
@@ -1213,7 +1666,57 @@
       "paletteId": "clinker_terracotta",
       "damageLevel": "intact",
       "clutterSeed": 5034,
-      "lotType": "rowhouse_block"
+      "lotType": "rowhouse_block",
+      "pavedZoneId": null,
+      "frontRoadId": "r_siedlungsring_w",
+      "lotPolygon": [
+        [
+          127.63,
+          177.0
+        ],
+        [
+          127.07,
+          155.18
+        ],
+        [
+          150.67,
+          154.57
+        ],
+        [
+          151.24,
+          176.76
+        ],
+        [
+          142.06,
+          177.0
+        ]
+      ],
+      "driveway": {
+        "start": [
+          152.53,
+          157.02
+        ],
+        "end": [
+          136.93,
+          157.42
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          150.8,
+          159.7
+        ],
+        "end": [
+          139.0,
+          160.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        127.35,
+        166.09
+      ]
     },
     {
       "id": "res_w04_eichen_sw2",
@@ -1234,7 +1737,57 @@
       "paletteId": "cream_brown",
       "damageLevel": "boarded",
       "clutterSeed": 5051,
-      "lotType": "rowhouse_block"
+      "lotType": "rowhouse_block",
+      "pavedZoneId": null,
+      "frontRoadId": "r_siedlungsring_w",
+      "lotPolygon": [
+        [
+          127.07,
+          177.18
+        ],
+        [
+          133.94,
+          177.0
+        ],
+        [
+          151.24,
+          177.0
+        ],
+        [
+          151.78,
+          198.0
+        ],
+        [
+          127.6,
+          198.0
+        ]
+      ],
+      "driveway": {
+        "start": [
+          153.1,
+          179.23
+        ],
+        "end": [
+          136.94,
+          179.65
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          151.36,
+          181.68
+        ],
+        "end": [
+          139.0,
+          182.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        127.33,
+        187.59
+      ]
     },
     {
       "id": "res_w05_eichen_sw3",
@@ -1255,7 +1808,53 @@
       "paletteId": "warmsand_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5068,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_siedlungsring_w",
+      "lotPolygon": [
+        [
+          151.78,
+          198.0
+        ],
+        [
+          152.47,
+          225.0
+        ],
+        [
+          125.18,
+          225.0
+        ],
+        [
+          124.48,
+          198.0
+        ]
+      ],
+      "driveway": {
+        "start": [
+          154.15,
+          220.21
+        ],
+        "end": [
+          138.48,
+          220.62
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          152.21,
+          214.76
+        ],
+        "end": [
+          143.0,
+          215.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        124.83,
+        211.5
+      ]
     },
     {
       "id": "res_w06_eichen_m1",
@@ -1276,7 +1875,53 @@
       "paletteId": "cream_brown",
       "damageLevel": "intact",
       "clutterSeed": 5085,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_siedlungsring_w",
+      "lotPolygon": [
+        [
+          125.31,
+          250.24
+        ],
+        [
+          124.02,
+          225.0
+        ],
+        [
+          152.49,
+          225.0
+        ],
+        [
+          153.66,
+          247.67
+        ]
+      ],
+      "driveway": {
+        "start": [
+          154.47,
+          228.4
+        ],
+        "end": [
+          137.85,
+          229.25
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          152.98,
+          234.49
+        ],
+        "end": [
+          143.0,
+          235.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        124.66,
+        237.62
+      ]
     },
     {
       "id": "res_w07_eichen_m2",
@@ -1297,7 +1942,53 @@
       "paletteId": "sage_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5102,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_siedlungsring_w",
+      "lotPolygon": [
+        [
+          154.93,
+          272.45
+        ],
+        [
+          127.19,
+          269.93
+        ],
+        [
+          126.18,
+          250.17
+        ],
+        [
+          153.66,
+          247.67
+        ]
+      ],
+      "driveway": {
+        "start": [
+          156.5,
+          267.91
+        ],
+        "end": [
+          140.75,
+          268.72
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          154.56,
+          265.36
+        ],
+        "end": [
+          142.0,
+          266.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        126.68,
+        260.05
+      ]
     },
     {
       "id": "res_w08_eichen_m3",
@@ -1318,7 +2009,53 @@
       "paletteId": "warmsand_slate",
       "damageLevel": "intact",
       "clutterSeed": 5119,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_siedlungsring_w",
+      "lotPolygon": [
+        [
+          124.05,
+          269.64
+        ],
+        [
+          154.93,
+          272.45
+        ],
+        [
+          156.08,
+          294.84
+        ],
+        [
+          125.42,
+          296.41
+        ]
+      ],
+      "driveway": {
+        "start": [
+          157.62,
+          289.75
+        ],
+        "end": [
+          138.75,
+          290.72
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          155.33,
+          280.37
+        ],
+        "end": [
+          143.0,
+          281.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        124.73,
+        283.03
+      ]
     },
     {
       "id": "res_w09_eichen_n1",
@@ -1339,7 +2076,53 @@
       "paletteId": "sage_slate",
       "damageLevel": "boarded",
       "clutterSeed": 5136,
-      "lotType": "rowhouse_block"
+      "lotType": "rowhouse_block",
+      "pavedZoneId": null,
+      "frontRoadId": "r_siedlungsring_w",
+      "lotPolygon": [
+        [
+          158.1,
+          321.43
+        ],
+        [
+          160.0,
+          343.64
+        ],
+        [
+          133.99,
+          346.0
+        ],
+        [
+          132.08,
+          323.66
+        ]
+      ],
+      "driveway": {
+        "start": [
+          160.1,
+          323.77
+        ],
+        "end": [
+          142.75,
+          325.26
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          158.54,
+          326.67
+        ],
+        "end": [
+          143.0,
+          328.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        133.03,
+        334.83
+      ]
     },
     {
       "id": "res_w10_eichen_n2",
@@ -1360,7 +2143,53 @@
       "paletteId": "clinker_dark_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5153,
-      "lotType": "rowhouse_block"
+      "lotType": "rowhouse_block",
+      "pavedZoneId": null,
+      "frontRoadId": "r_siedlungsring_w",
+      "lotPolygon": [
+        [
+          161.92,
+          366.0
+        ],
+        [
+          136.01,
+          368.22
+        ],
+        [
+          134.1,
+          345.99
+        ],
+        [
+          160.0,
+          343.64
+        ]
+      ],
+      "driveway": {
+        "start": [
+          163.5,
+          363.35
+        ],
+        "end": [
+          146.25,
+          364.83
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          160.43,
+          348.68
+        ],
+        "end": [
+          145.0,
+          350.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        135.06,
+        357.1
+      ]
     },
     {
       "id": "res_w11_birken_s1",
@@ -1381,7 +2210,57 @@
       "paletteId": "warmsand_slate",
       "damageLevel": "intact",
       "clutterSeed": 5170,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_birkenweg_nw",
+      "lotPolygon": [
+        [
+          96.62,
+          357.87
+        ],
+        [
+          121.8,
+          340.56
+        ],
+        [
+          132.18,
+          355.65
+        ],
+        [
+          135.62,
+          371.71
+        ],
+        [
+          115.6,
+          385.47
+        ]
+      ],
+      "driveway": {
+        "start": [
+          120.74,
+          384.12
+        ],
+        "end": [
+          110.96,
+          369.9
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          131.7,
+          376.07
+        ],
+        "end": [
+          124.0,
+          364.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        109.21,
+        349.21
+      ]
     },
     {
       "id": "res_w12_birken_n1",
@@ -1402,7 +2281,57 @@
       "paletteId": "clinker_dark_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5187,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_birkenweg_nw",
+      "lotPolygon": [
+        [
+          135.63,
+          414.26
+        ],
+        [
+          128.67,
+          387.83
+        ],
+        [
+          156.86,
+          380.41
+        ],
+        [
+          165.75,
+          414.18
+        ],
+        [
+          139.1,
+          421.19
+        ]
+      ],
+      "driveway": {
+        "start": [
+          133.05,
+          384.82
+        ],
+        "end": [
+          138.39,
+          405.12
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          146.8,
+          383.06
+        ],
+        "end": [
+          151.0,
+          399.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        152.42,
+        417.69
+      ]
     },
     {
       "id": "res_w13_birken_n2",
@@ -1423,7 +2352,57 @@
       "paletteId": "sage_slate",
       "damageLevel": "intact",
       "clutterSeed": 5204,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_birkenweg_nw",
+      "lotPolygon": [
+        [
+          140.03,
+          423.06
+        ],
+        [
+          116.2,
+          439.44
+        ],
+        [
+          96.82,
+          411.25
+        ],
+        [
+          121.99,
+          393.94
+        ],
+        [
+          134.73,
+          412.46
+        ]
+      ],
+      "driveway": {
+        "start": [
+          116.85,
+          395.28
+        ],
+        "end": [
+          127.04,
+          410.1
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          113.48,
+          399.79
+        ],
+        "end": [
+          126.0,
+          418.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        128.12,
+        431.25
+      ]
     },
     {
       "id": "res_sw01_nahkauf_w1",
@@ -1444,7 +2423,53 @@
       "paletteId": "clinker_terracotta",
       "damageLevel": "boarded",
       "clutterSeed": 5221,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kastanienweg_sw",
+      "lotPolygon": [
+        [
+          170.11,
+          228.6
+        ],
+        [
+          195.75,
+          227.09
+        ],
+        [
+          197.58,
+          258.1
+        ],
+        [
+          171.95,
+          259.93
+        ]
+      ],
+      "driveway": {
+        "start": [
+          175.0,
+          226.51
+        ],
+        "end": [
+          176.09,
+          245.18
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          177.77,
+          228.15
+        ],
+        "end": [
+          179.0,
+          249.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        184.77,
+        259.02
+      ]
     },
     {
       "id": "res_sw02_nahkauf_w2",
@@ -1465,7 +2490,53 @@
       "paletteId": "sage_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5238,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_bunkerstrasse_ew",
+      "lotPolygon": [
+        [
+          174.53,
+          293.97
+        ],
+        [
+          171.53,
+          259.96
+        ],
+        [
+          197.83,
+          258.08
+        ],
+        [
+          200.79,
+          291.65
+        ]
+      ],
+      "driveway": {
+        "start": [
+          196.02,
+          294.48
+        ],
+        "end": [
+          194.45,
+          276.68
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          186.96,
+          292.87
+        ],
+        "end": [
+          186.0,
+          282.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        184.68,
+        259.02
+      ]
     },
     {
       "id": "res_sw03_kast_s1",
@@ -1486,7 +2557,61 @@
       "paletteId": "cream_brown",
       "damageLevel": "intact",
       "clutterSeed": 5255,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kastanienweg_sw",
+      "lotPolygon": [
+        [
+          169.59,
+          195.72
+        ],
+        [
+          188.5,
+          194.0
+        ],
+        [
+          195.57,
+          194.0
+        ],
+        [
+          198.17,
+          212.2
+        ],
+        [
+          198.41,
+          216.31
+        ],
+        [
+          170.89,
+          217.93
+        ]
+      ],
+      "driveway": {
+        "start": [
+          175.99,
+          219.44
+        ],
+        "end": [
+          175.25,
+          206.86
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          178.56,
+          217.48
+        ],
+        "end": [
+          178.0,
+          208.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        192.04,
+        194.0
+      ]
     },
     {
       "id": "res_sw04_kast_s2",
@@ -1507,7 +2632,65 @@
       "paletteId": "clinker_terracotta",
       "damageLevel": "cracked",
       "clutterSeed": 5272,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kastanienweg_sw",
+      "lotPolygon": [
+        [
+          195.67,
+          193.06
+        ],
+        [
+          197.89,
+          189.35
+        ],
+        [
+          226.96,
+          187.64
+        ],
+        [
+          227.0,
+          188.28
+        ],
+        [
+          227.0,
+          214.63
+        ],
+        [
+          198.76,
+          216.29
+        ],
+        [
+          195.83,
+          195.8
+        ]
+      ],
+      "driveway": {
+        "start": [
+          223.66,
+          216.63
+        ],
+        "end": [
+          222.79,
+          201.83
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          220.76,
+          215.0
+        ],
+        "end": [
+          220.0,
+          202.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        212.43,
+        188.49
+      ]
     },
     {
       "id": "res_sw05_kast_s3",
@@ -1528,7 +2711,53 @@
       "paletteId": "sage_slate",
       "damageLevel": "intact",
       "clutterSeed": 5289,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kastanienweg_sw",
+      "lotPolygon": [
+        [
+          227.0,
+          214.7
+        ],
+        [
+          227.0,
+          189.0
+        ],
+        [
+          253.0,
+          189.0
+        ],
+        [
+          253.0,
+          214.7
+        ]
+      ],
+      "driveway": {
+        "start": [
+          248.5,
+          216.5
+        ],
+        "end": [
+          248.5,
+          202.0
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          246.0,
+          214.7
+        ],
+        "end": [
+          246.0,
+          204.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        240.0,
+        189.0
+      ]
     },
     {
       "id": "res_sw06_kast_s4",
@@ -1549,7 +2778,53 @@
       "paletteId": "cream_brown",
       "damageLevel": "boarded",
       "clutterSeed": 5306,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_kastanienweg_sw",
+      "lotPolygon": [
+        [
+          253.0,
+          214.7
+        ],
+        [
+          253.0,
+          189.0
+        ],
+        [
+          283.5,
+          189.0
+        ],
+        [
+          283.5,
+          214.7
+        ]
+      ],
+      "driveway": {
+        "start": [
+          278.5,
+          216.5
+        ],
+        "end": [
+          278.5,
+          202.0
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          276.0,
+          214.7
+        ],
+        "end": [
+          276.0,
+          202.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        268.25,
+        189.0
+      ]
     },
     {
       "id": "res_sw07_sued_n1",
@@ -1570,7 +2845,57 @@
       "paletteId": "warmsand_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5323,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_sued_quer",
+      "lotPolygon": [
+        [
+          198.5,
+          178.0
+        ],
+        [
+          198.5,
+          151.55
+        ],
+        [
+          225.0,
+          151.55
+        ],
+        [
+          225.0,
+          179.0
+        ],
+        [
+          199.1,
+          179.0
+        ]
+      ],
+      "driveway": {
+        "start": [
+          203.5,
+          149.75
+        ],
+        "end": [
+          203.5,
+          166.0
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          215.0,
+          151.55
+        ],
+        "end": [
+          215.0,
+          161.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        212.05,
+        179.0
+      ]
     },
     {
       "id": "res_sw08_sued_n2",
@@ -1591,7 +2916,53 @@
       "paletteId": "clinker_terracotta",
       "damageLevel": "intact",
       "clutterSeed": 5340,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_sued_quer",
+      "lotPolygon": [
+        [
+          251.0,
+          179.0
+        ],
+        [
+          225.0,
+          179.0
+        ],
+        [
+          225.0,
+          151.55
+        ],
+        [
+          251.0,
+          151.55
+        ]
+      ],
+      "driveway": {
+        "start": [
+          246.5,
+          149.75
+        ],
+        "end": [
+          246.5,
+          166.0
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          232.0,
+          151.55
+        ],
+        "end": [
+          232.0,
+          166.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        238.0,
+        179.0
+      ]
     },
     {
       "id": "res_sw09_sued_n3",
@@ -1612,7 +2983,53 @@
       "paletteId": "warmsand_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5357,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_sued_quer",
+      "lotPolygon": [
+        [
+          251.0,
+          151.55
+        ],
+        [
+          281.5,
+          151.55
+        ],
+        [
+          281.5,
+          179.0
+        ],
+        [
+          251.0,
+          179.0
+        ]
+      ],
+      "driveway": {
+        "start": [
+          276.5,
+          149.75
+        ],
+        "end": [
+          276.5,
+          166.0
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          271.0,
+          151.55
+        ],
+        "end": [
+          271.0,
+          161.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        266.25,
+        179.0
+      ]
     },
     {
       "id": "res_sw10_sued_s1",
@@ -1633,7 +3050,57 @@
       "paletteId": "clinker_dark_slate",
       "damageLevel": "intact",
       "clutterSeed": 5374,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_sued_quer",
+      "lotPolygon": [
+        [
+          168.5,
+          140.45
+        ],
+        [
+          168.5,
+          112.42
+        ],
+        [
+          187.0,
+          111.0
+        ],
+        [
+          194.0,
+          111.0
+        ],
+        [
+          194.0,
+          140.45
+        ]
+      ],
+      "driveway": {
+        "start": [
+          173.5,
+          142.25
+        ],
+        "end": [
+          173.5,
+          124.0
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          185.0,
+          140.45
+        ],
+        "end": [
+          185.0,
+          129.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        190.5,
+        111.0
+      ]
     },
     {
       "id": "res_sw11_sued_s2",
@@ -1654,7 +3121,53 @@
       "paletteId": "cream_brown",
       "damageLevel": "boarded",
       "clutterSeed": 5391,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_sued_quer",
+      "lotPolygon": [
+        [
+          194.0,
+          111.0
+        ],
+        [
+          219.5,
+          111.0
+        ],
+        [
+          219.5,
+          140.45
+        ],
+        [
+          194.0,
+          140.45
+        ]
+      ],
+      "driveway": {
+        "start": [
+          214.5,
+          142.25
+        ],
+        "end": [
+          214.5,
+          124.0
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          205.0,
+          140.45
+        ],
+        "end": [
+          205.0,
+          129.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        206.75,
+        111.0
+      ]
     },
     {
       "id": "res_sw12_sued_s3",
@@ -1675,7 +3188,53 @@
       "paletteId": "clinker_terracotta",
       "damageLevel": "cracked",
       "clutterSeed": 5408,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_sued_quer",
+      "lotPolygon": [
+        [
+          220.5,
+          111.0
+        ],
+        [
+          247.5,
+          111.0
+        ],
+        [
+          247.5,
+          140.45
+        ],
+        [
+          220.5,
+          140.45
+        ]
+      ],
+      "driveway": {
+        "start": [
+          242.5,
+          142.25
+        ],
+        "end": [
+          242.5,
+          124.0
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          228.0,
+          140.45
+        ],
+        "end": [
+          228.0,
+          126.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        234.0,
+        111.0
+      ]
     },
     {
       "id": "res_sw13_sued_s4",
@@ -1696,7 +3255,57 @@
       "paletteId": "warmsand_slate",
       "damageLevel": "intact",
       "clutterSeed": 5425,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_siedlungsring_w",
+      "lotPolygon": [
+        [
+          161.55,
+          111.5
+        ],
+        [
+          161.55,
+          84.5
+        ],
+        [
+          193.0,
+          84.5
+        ],
+        [
+          193.0,
+          110.54
+        ],
+        [
+          180.5,
+          111.5
+        ]
+      ],
+      "driveway": {
+        "start": [
+          159.75,
+          106.5
+        ],
+        "end": [
+          180.0,
+          106.5
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          161.55,
+          99.0
+        ],
+        "end": [
+          175.0,
+          99.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        193.0,
+        97.52
+      ]
     },
     {
       "id": "res_c01_linden_mfh_nw",
@@ -1717,7 +3326,53 @@
       "paletteId": "clinker_terracotta",
       "damageLevel": "cracked",
       "clutterSeed": 5442,
-      "lotType": "main_street_block"
+      "lotType": "main_street_block",
+      "pavedZoneId": null,
+      "frontRoadId": "r_lindenstrasse_ns",
+      "lotPolygon": [
+        [
+          258.0,
+          309.5
+        ],
+        [
+          290.6,
+          309.5
+        ],
+        [
+          290.6,
+          334.5
+        ],
+        [
+          258.0,
+          334.5
+        ]
+      ],
+      "driveway": {
+        "start": [
+          293.0,
+          330.5
+        ],
+        "end": [
+          274.0,
+          330.5
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          290.6,
+          325.0
+        ],
+        "end": [
+          279.0,
+          325.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        258.0,
+        322.0
+      ]
     },
     {
       "id": "res_c02_bunker_mfh_w",
@@ -1738,7 +3393,53 @@
       "paletteId": "cream_brown",
       "damageLevel": "intact",
       "clutterSeed": 5459,
-      "lotType": "main_street_block"
+      "lotType": "main_street_block",
+      "pavedZoneId": null,
+      "frontRoadId": "r_bunkerstrasse_ew",
+      "lotPolygon": [
+        [
+          230.5,
+          336.0
+        ],
+        [
+          230.5,
+          302.9
+        ],
+        [
+          257.5,
+          302.9
+        ],
+        [
+          257.5,
+          336.0
+        ]
+      ],
+      "driveway": {
+        "start": [
+          253.5,
+          300.5
+        ],
+        "end": [
+          253.5,
+          321.0
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          250.0,
+          302.9
+        ],
+        "end": [
+          250.0,
+          316.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        244.0,
+        336.0
+      ]
     },
     {
       "id": "res_c03_bunker_n1",
@@ -1759,7 +3460,61 @@
       "paletteId": "sage_slate",
       "damageLevel": "boarded",
       "clutterSeed": 5476,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_bunkerstrasse_ew",
+      "lotPolygon": [
+        [
+          230.5,
+          305.34
+        ],
+        [
+          230.5,
+          334.46
+        ],
+        [
+          202.11,
+          336.96
+        ],
+        [
+          201.05,
+          333.56
+        ],
+        [
+          198.59,
+          305.7
+        ],
+        [
+          230.29,
+          302.9
+        ]
+      ],
+      "driveway": {
+        "start": [
+          203.36,
+          302.87
+        ],
+        "end": [
+          205.07,
+          322.28
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          209.91,
+          304.7
+        ],
+        "end": [
+          211.0,
+          317.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        216.31,
+        335.71
+      ]
     },
     {
       "id": "res_c04_linden_w1",
@@ -1780,7 +3535,53 @@
       "paletteId": "warmsand_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5493,
-      "lotType": "rowhouse_block"
+      "lotType": "rowhouse_block",
+      "pavedZoneId": null,
+      "frontRoadId": "r_lindenstrasse_ns",
+      "lotPolygon": [
+        [
+          263.5,
+          339.0
+        ],
+        [
+          290.6,
+          339.0
+        ],
+        [
+          290.6,
+          361.0
+        ],
+        [
+          263.5,
+          361.0
+        ]
+      ],
+      "driveway": {
+        "start": [
+          293.0,
+          358.5
+        ],
+        "end": [
+          273.0,
+          358.5
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          290.6,
+          344.0
+        ],
+        "end": [
+          273.0,
+          344.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        263.5,
+        350.0
+      ]
     },
     {
       "id": "res_c05_eichen_o1",
@@ -1801,7 +3602,53 @@
       "paletteId": "clinker_terracotta",
       "damageLevel": "intact",
       "clutterSeed": 5510,
-      "lotType": "rowhouse_block"
+      "lotType": "rowhouse_block",
+      "pavedZoneId": null,
+      "frontRoadId": "r_siedlungsring_w",
+      "lotPolygon": [
+        [
+          171.87,
+          352.19
+        ],
+        [
+          199.99,
+          349.78
+        ],
+        [
+          201.92,
+          372.34
+        ],
+        [
+          173.81,
+          374.75
+        ]
+      ],
+      "driveway": {
+        "start": [
+          171.92,
+          372.39
+        ],
+        "end": [
+          191.25,
+          370.74
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          173.36,
+          369.51
+        ],
+        "end": [
+          191.0,
+          368.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        200.96,
+        361.06
+      ]
     },
     {
       "id": "res_c06_bunker_e_n1",
@@ -1822,7 +3669,53 @@
       "paletteId": "cream_brown",
       "damageLevel": "cracked",
       "clutterSeed": 5527,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_bunkerstrasse_ew",
+      "lotPolygon": [
+        [
+          372.7,
+          333.46
+        ],
+        [
+          371.97,
+          302.71
+        ],
+        [
+          399.19,
+          302.06
+        ],
+        [
+          399.93,
+          332.81
+        ]
+      ],
+      "driveway": {
+        "start": [
+          394.14,
+          299.78
+        ],
+        "end": [
+          394.61,
+          319.65
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          379.63,
+          302.53
+        ],
+        "end": [
+          380.0,
+          318.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        386.31,
+        333.14
+      ]
     },
     {
       "id": "res_c07_bunker_e_n2",
@@ -1843,7 +3736,53 @@
       "paletteId": "warmsand_slate",
       "damageLevel": "intact",
       "clutterSeed": 5544,
-      "lotType": "main_street_block"
+      "lotType": "main_street_block",
+      "pavedZoneId": null,
+      "frontRoadId": "r_bunkerstrasse_ew",
+      "lotPolygon": [
+        [
+          431.97,
+          335.84
+        ],
+        [
+          404.7,
+          336.49
+        ],
+        [
+          403.88,
+          301.95
+        ],
+        [
+          431.15,
+          301.3
+        ]
+      ],
+      "driveway": {
+        "start": [
+          427.1,
+          299.0
+        ],
+        "end": [
+          427.61,
+          320.61
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          423.65,
+          301.48
+        ],
+        "end": [
+          424.0,
+          316.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        418.34,
+        336.16
+      ]
     },
     {
       "id": "res_se01_linden_mfh_so",
@@ -1864,7 +3803,53 @@
       "paletteId": "clinker_dark_slate",
       "damageLevel": "boarded",
       "clutterSeed": 5561,
-      "lotType": "main_street_block"
+      "lotType": "main_street_block",
+      "pavedZoneId": null,
+      "frontRoadId": "r_lindenstrasse_ns",
+      "lotPolygon": [
+        [
+          305.4,
+          284.5
+        ],
+        [
+          305.4,
+          259.5
+        ],
+        [
+          337.0,
+          259.5
+        ],
+        [
+          337.0,
+          284.5
+        ]
+      ],
+      "driveway": {
+        "start": [
+          303.0,
+          280.5
+        ],
+        "end": [
+          320.0,
+          280.5
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          305.4,
+          273.0
+        ],
+        "end": [
+          315.0,
+          273.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        337.0,
+        272.0
+      ]
     },
     {
       "id": "res_se02_bunker_s1",
@@ -1885,7 +3870,53 @@
       "paletteId": "cream_brown",
       "damageLevel": "cracked",
       "clutterSeed": 5578,
-      "lotType": "rowhouse_block"
+      "lotType": "rowhouse_block",
+      "pavedZoneId": null,
+      "frontRoadId": "r_bunkerstrasse_ew",
+      "lotPolygon": [
+        [
+          363.0,
+          261.5
+        ],
+        [
+          363.0,
+          289.1
+        ],
+        [
+          341.0,
+          289.1
+        ],
+        [
+          341.0,
+          261.5
+        ]
+      ],
+      "driveway": {
+        "start": [
+          360.5,
+          291.5
+        ],
+        "end": [
+          360.5,
+          271.0
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          358.0,
+          289.1
+        ],
+        "end": [
+          358.0,
+          273.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        352.0,
+        261.5
+      ]
     },
     {
       "id": "res_se03_bunker_s2",
@@ -1906,7 +3937,53 @@
       "paletteId": "clinker_terracotta",
       "damageLevel": "intact",
       "clutterSeed": 5595,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_bunkerstrasse_ew",
+      "lotPolygon": [
+        [
+          366.07,
+          259.19
+        ],
+        [
+          397.3,
+          258.44
+        ],
+        [
+          398.01,
+          288.29
+        ],
+        [
+          366.78,
+          289.03
+        ]
+      ],
+      "driveway": {
+        "start": [
+          371.84,
+          291.31
+        ],
+        "end": [
+          371.39,
+          272.44
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          387.27,
+          288.54
+        ],
+        "end": [
+          387.0,
+          277.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        381.69,
+        258.81
+      ]
     },
     {
       "id": "res_se04_bunker_s3",
@@ -1927,7 +4004,53 @@
       "paletteId": "sage_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5612,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_bunkerstrasse_ew",
+      "lotPolygon": [
+        [
+          402.76,
+          288.18
+        ],
+        [
+          402.07,
+          259.19
+        ],
+        [
+          429.3,
+          258.54
+        ],
+        [
+          429.99,
+          287.53
+        ]
+      ],
+      "driveway": {
+        "start": [
+          407.82,
+          290.46
+        ],
+        "end": [
+          407.39,
+          272.35
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          422.33,
+          287.71
+        ],
+        "end": [
+          422.0,
+          274.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        415.69,
+        258.86
+      ]
     },
     {
       "id": "res_se05_acker_n1",
@@ -1948,7 +4071,57 @@
       "paletteId": "warmsand_slate",
       "damageLevel": "intact",
       "clutterSeed": 5629,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_ackerweg_so",
+      "lotPolygon": [
+        [
+          308.59,
+          224.36
+        ],
+        [
+          336.33,
+          221.84
+        ],
+        [
+          338.0,
+          240.16
+        ],
+        [
+          338.0,
+          252.31
+        ],
+        [
+          311.35,
+          254.73
+        ]
+      ],
+      "driveway": {
+        "start": [
+          331.19,
+          220.5
+        ],
+        "end": [
+          332.84,
+          238.67
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          328.59,
+          222.54
+        ],
+        "end": [
+          330.0,
+          238.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        324.68,
+        253.52
+      ]
     },
     {
       "id": "res_se06_acker_n2",
@@ -1969,7 +4142,53 @@
       "paletteId": "sage_slate",
       "damageLevel": "boarded",
       "clutterSeed": 5646,
-      "lotType": "rowhouse_block"
+      "lotType": "rowhouse_block",
+      "pavedZoneId": null,
+      "frontRoadId": "r_ackerweg_so",
+      "lotPolygon": [
+        [
+          361.52,
+          219.55
+        ],
+        [
+          364.29,
+          249.96
+        ],
+        [
+          341.71,
+          252.01
+        ],
+        [
+          338.94,
+          221.6
+        ]
+      ],
+      "driveway": {
+        "start": [
+          358.87,
+          217.98
+        ],
+        "end": [
+          360.84,
+          239.67
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          344.37,
+          221.11
+        ],
+        "end": [
+          346.0,
+          239.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        353.0,
+        250.98
+      ]
     },
     {
       "id": "res_se07_acker_n3",
@@ -1990,7 +4209,57 @@
       "paletteId": "clinker_dark_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5663,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_ackerweg_so",
+      "lotPolygon": [
+        [
+          397.98,
+          245.95
+        ],
+        [
+          369.81,
+          253.84
+        ],
+        [
+          366.51,
+          242.06
+        ],
+        [
+          363.31,
+          219.7
+        ],
+        [
+          388.64,
+          212.61
+        ]
+      ],
+      "driveway": {
+        "start": [
+          383.34,
+          212.22
+        ],
+        "end": [
+          388.88,
+          232.03
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          373.07,
+          216.96
+        ],
+        "end": [
+          377.0,
+          231.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        383.89,
+        249.9
+      ]
     },
     {
       "id": "res_se08_acker_n4",
@@ -2011,7 +4280,53 @@
       "paletteId": "concrete_flat",
       "damageLevel": "intact",
       "clutterSeed": 5680,
-      "lotType": "garage_annex"
+      "lotType": "garage_annex",
+      "pavedZoneId": null,
+      "frontRoadId": "r_ost_umgehung",
+      "lotPolygon": [
+        [
+          445.81,
+          226.68
+        ],
+        [
+          444.79,
+          247.05
+        ],
+        [
+          418.26,
+          245.72
+        ],
+        [
+          419.28,
+          225.36
+        ]
+      ],
+      "driveway": {
+        "start": [
+          447.1,
+          236.95
+        ],
+        "end": [
+          432.24,
+          236.21
+        ],
+        "widthMeters": 4.2
+      },
+      "walkway": {
+        "start": [
+          445.55,
+          231.83
+        ],
+        "end": [
+          429.0,
+          231.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        418.77,
+        235.54
+      ]
     },
     {
       "id": "res_se09_acker_s1",
@@ -2032,7 +4347,57 @@
       "paletteId": "clinker_terracotta",
       "damageLevel": "cracked",
       "clutterSeed": 5697,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_lindenstrasse_ns",
+      "lotPolygon": [
+        [
+          304.05,
+          169.87
+        ],
+        [
+          337.79,
+          168.96
+        ],
+        [
+          338.0,
+          176.89
+        ],
+        [
+          338.0,
+          194.29
+        ],
+        [
+          304.73,
+          195.19
+        ]
+      ],
+      "driveway": {
+        "start": [
+          301.78,
+          174.94
+        ],
+        "end": [
+          322.66,
+          174.37
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          304.33,
+          180.37
+        ],
+        "end": [
+          318.0,
+          180.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        337.89,
+        172.93
+      ]
     },
     {
       "id": "res_se10_acker_s2",
@@ -2053,7 +4418,61 @@
       "paletteId": "cream_brown",
       "damageLevel": "intact",
       "clutterSeed": 5714,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_sued_quer",
+      "lotPolygon": [
+        [
+          338.0,
+          194.6
+        ],
+        [
+          338.0,
+          186.56
+        ],
+        [
+          339.68,
+          153.8
+        ],
+        [
+          369.4,
+          155.32
+        ],
+        [
+          370.35,
+          170.61
+        ],
+        [
+          369.04,
+          196.19
+        ]
+      ],
+      "driveway": {
+        "start": [
+          344.77,
+          152.26
+        ],
+        "end": [
+          343.29,
+          181.05
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          363.38,
+          155.01
+        ],
+        "end": [
+          362.0,
+          182.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        353.52,
+        195.4
+      ]
     },
     {
       "id": "res_se11_acker_s3",
@@ -2074,7 +4493,57 @@
       "paletteId": "sage_slate",
       "damageLevel": "boarded",
       "clutterSeed": 5731,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_ackerweg_so",
+      "lotPolygon": [
+        [
+          377.72,
+          204.66
+        ],
+        [
+          370.97,
+          180.58
+        ],
+        [
+          370.28,
+          169.42
+        ],
+        [
+          396.19,
+          162.16
+        ],
+        [
+          405.88,
+          196.77
+        ]
+      ],
+      "driveway": {
+        "start": [
+          383.02,
+          205.04
+        ],
+        "end": [
+          377.12,
+          183.97
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          391.43,
+          200.82
+        ],
+        "end": [
+          387.0,
+          185.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        383.23,
+        165.79
+      ]
     },
     {
       "id": "res_se12_sued_so1",
@@ -2095,7 +4564,53 @@
       "paletteId": "cream_brown",
       "damageLevel": "cracked",
       "clutterSeed": 5748,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_sued_quer",
+      "lotPolygon": [
+        [
+          336.82,
+          142.54
+        ],
+        [
+          309.36,
+          141.13
+        ],
+        [
+          310.95,
+          110.01
+        ],
+        [
+          338.41,
+          111.42
+        ]
+      ],
+      "driveway": {
+        "start": [
+          331.73,
+          144.08
+        ],
+        "end": [
+          332.72,
+          124.75
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          320.35,
+          141.69
+        ],
+        "end": [
+          321.0,
+          129.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        324.68,
+        110.72
+      ]
     },
     {
       "id": "res_se13_sued_so2",
@@ -2116,7 +4631,53 @@
       "paletteId": "warmsand_slate",
       "damageLevel": "intact",
       "clutterSeed": 5765,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_sued_quer",
+      "lotPolygon": [
+        [
+          372.72,
+          144.38
+        ],
+        [
+          341.27,
+          142.76
+        ],
+        [
+          342.96,
+          109.81
+        ],
+        [
+          374.41,
+          111.42
+        ]
+      ],
+      "driveway": {
+        "start": [
+          367.64,
+          145.92
+        ],
+        "end": [
+          368.71,
+          124.95
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          352.27,
+          143.33
+        ],
+        "end": [
+          353.0,
+          129.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        358.69,
+        110.61
+      ]
     },
     {
       "id": "res_se14_sued_so3",
@@ -2137,7 +4698,53 @@
       "paletteId": "sage_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5782,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_sued_quer",
+      "lotPolygon": [
+        [
+          405.15,
+          145.23
+        ],
+        [
+          377.91,
+          144.55
+        ],
+        [
+          378.71,
+          112.52
+        ],
+        [
+          405.95,
+          113.2
+        ]
+      ],
+      "driveway": {
+        "start": [
+          400.1,
+          146.9
+        ],
+        "end": [
+          400.62,
+          126.36
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          394.65,
+          144.96
+        ],
+        "end": [
+          395.0,
+          131.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        392.33,
+        112.86
+      ]
     },
     {
       "id": "res_se15_sued_so4",
@@ -2158,7 +4765,53 @@
       "paletteId": "clinker_terracotta",
       "damageLevel": "intact",
       "clutterSeed": 5799,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_sued_quer",
+      "lotPolygon": [
+        [
+          437.13,
+          146.03
+        ],
+        [
+          409.89,
+          145.35
+        ],
+        [
+          410.71,
+          112.52
+        ],
+        [
+          437.95,
+          113.2
+        ]
+      ],
+      "driveway": {
+        "start": [
+          432.08,
+          147.7
+        ],
+        "end": [
+          432.62,
+          126.36
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          429.5,
+          145.84
+        ],
+        "end": [
+          430.0,
+          126.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        424.33,
+        112.86
+      ]
     },
     {
       "id": "res_wr01_waldring_n1",
@@ -2179,7 +4832,57 @@
       "paletteId": "warmsand_slate",
       "damageLevel": "boarded",
       "clutterSeed": 5816,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_waldring_so",
+      "lotPolygon": [
+        [
+          486.47,
+          142.48
+        ],
+        [
+          500.07,
+          171.19
+        ],
+        [
+          472.85,
+          184.08
+        ],
+        [
+          459.43,
+          155.76
+        ],
+        [
+          459.45,
+          155.28
+        ]
+      ],
+      "driveway": {
+        "start": [
+          481.19,
+          143.0
+        ],
+        "end": [
+          488.2,
+          157.81
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          472.35,
+          149.17
+        ],
+        "end": [
+          477.0,
+          159.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        486.46,
+        177.63
+      ]
     },
     {
       "id": "res_wr02_waldring_n2",
@@ -2200,7 +4903,57 @@
       "paletteId": "cream_brown",
       "damageLevel": "cracked",
       "clutterSeed": 5833,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_waldring_so",
+      "lotPolygon": [
+        [
+          488.17,
+          145.33
+        ],
+        [
+          506.55,
+          126.94
+        ],
+        [
+          529.96,
+          150.35
+        ],
+        [
+          508.35,
+          171.96
+        ],
+        [
+          494.61,
+          158.21
+        ]
+      ],
+      "driveway": {
+        "start": [
+          501.74,
+          129.21
+        ],
+        "end": [
+          513.3,
+          140.77
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          498.75,
+          134.75
+        ],
+        "end": [
+          509.0,
+          145.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        519.16,
+        161.16
+      ]
     },
     {
       "id": "res_wr03_waldring_s1",
@@ -2221,7 +4974,53 @@
       "paletteId": "warmsand_slate",
       "damageLevel": "intact",
       "clutterSeed": 5850,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_ost_umgehung",
+      "lotPolygon": [
+        [
+          494.32,
+          98.44
+        ],
+        [
+          489.21,
+          126.57
+        ],
+        [
+          465.06,
+          122.18
+        ],
+        [
+          470.18,
+          94.05
+        ]
+      ],
+      "driveway": {
+        "start": [
+          464.19,
+          116.94
+        ],
+        "end": [
+          475.36,
+          118.97
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          467.28,
+          109.96
+        ],
+        "end": [
+          473.0,
+          111.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        491.77,
+        112.5
+      ]
     },
     {
       "id": "res_gw01_werk_n1",
@@ -2242,7 +5041,8 @@
       "paletteId": "concrete_flat",
       "damageLevel": "cracked",
       "clutterSeed": 5867,
-      "lotType": "garage_annex"
+      "lotType": "garage_annex",
+      "pavedZoneId": "pz_werkstatt_yard_nord"
     },
     {
       "id": "res_gw02_werk_s1",
@@ -2263,7 +5063,8 @@
       "paletteId": "concrete_flat",
       "damageLevel": "intact",
       "clutterSeed": 5884,
-      "lotType": "garage_annex"
+      "lotType": "garage_annex",
+      "pavedZoneId": "pz_werkstatt_yard_nord"
     },
     {
       "id": "res_gw03_werk_s2",
@@ -2284,7 +5085,8 @@
       "paletteId": "timber_shed",
       "damageLevel": "boarded",
       "clutterSeed": 5901,
-      "lotType": "garden_shed"
+      "lotType": "garden_shed",
+      "pavedZoneId": "pz_werkstatt_yard_nord"
     },
     {
       "id": "res_gw04_sued_h1",
@@ -2305,7 +5107,8 @@
       "paletteId": "concrete_flat",
       "damageLevel": "cracked",
       "clutterSeed": 5918,
-      "lotType": "garage_annex"
+      "lotType": "garage_annex",
+      "pavedZoneId": "pz_werkstatt_yard_sued"
     },
     {
       "id": "res_gw05_sued_h2",
@@ -2326,7 +5129,8 @@
       "paletteId": "concrete_flat",
       "damageLevel": "intact",
       "clutterSeed": 5935,
-      "lotType": "garage_annex"
+      "lotType": "garage_annex",
+      "pavedZoneId": "pz_werkstatt_yard_sued"
     },
     {
       "id": "res_gw06_sued_h3",
@@ -2347,7 +5151,8 @@
       "paletteId": "timber_shed",
       "damageLevel": "cracked",
       "clutterSeed": 5952,
-      "lotType": "garden_shed"
+      "lotType": "garden_shed",
+      "pavedZoneId": "pz_werkstatt_yard_sued"
     },
     {
       "id": "res_pk01_shed_nw_edge",
@@ -2368,7 +5173,43 @@
       "paletteId": "timber_shed",
       "damageLevel": "intact",
       "clutterSeed": 5969,
-      "lotType": "garden_shed"
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_parkpfad_nw",
+      "lotPolygon": [
+        [
+          218.23,
+          491.82
+        ],
+        [
+          203.7,
+          523.61
+        ],
+        [
+          186.63,
+          515.8
+        ],
+        [
+          201.16,
+          484.01
+        ]
+      ],
+      "driveway": null,
+      "walkway": {
+        "start": [
+          191.86,
+          518.19
+        ],
+        "end": [
+          202.0,
+          496.0
+        ],
+        "widthMeters": 1.2
+      },
+      "gardenGate": [
+        209.7,
+        487.91
+      ]
     },
     {
       "id": "res_pk02_park_efh_n",
@@ -2389,7 +5230,57 @@
       "paletteId": "sage_slate",
       "damageLevel": "boarded",
       "clutterSeed": 5986,
-      "lotType": "suburb_parcel"
+      "lotType": "suburb_parcel",
+      "pavedZoneId": null,
+      "frontRoadId": "r_lindenstrasse_ns",
+      "lotPolygon": [
+        [
+          261.0,
+          441.87
+        ],
+        [
+          261.9,
+          438.5
+        ],
+        [
+          290.6,
+          438.5
+        ],
+        [
+          290.6,
+          465.5
+        ],
+        [
+          261.0,
+          465.5
+        ]
+      ],
+      "driveway": {
+        "start": [
+          293.0,
+          460.5
+        ],
+        "end": [
+          274.0,
+          460.5
+        ],
+        "widthMeters": 3.4
+      },
+      "walkway": {
+        "start": [
+          290.6,
+          458.0
+        ],
+        "end": [
+          274.0,
+          458.0
+        ],
+        "widthMeters": 1.5
+      },
+      "gardenGate": [
+        261.0,
+        453.69
+      ]
     },
     {
       "id": "res_pk03_shed_kleingarten",
@@ -2410,7 +5301,43 @@
       "paletteId": "timber_shed",
       "damageLevel": "cracked",
       "clutterSeed": 6003,
-      "lotType": "garden_shed"
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_park_quer_w",
+      "lotPolygon": [
+        [
+          235.68,
+          410.0
+        ],
+        [
+          218.03,
+          410.0
+        ],
+        [
+          209.32,
+          379.51
+        ],
+        [
+          225.64,
+          374.85
+        ]
+      ],
+      "driveway": null,
+      "walkway": {
+        "start": [
+          236.45,
+          410.0
+        ],
+        "end": [
+          217.0,
+          385.0
+        ],
+        "widthMeters": 1.2
+      },
+      "gardenGate": [
+        217.48,
+        377.18
+      ]
     },
     {
       "id": "res_pk04_shed_arzt_s",
@@ -2431,7 +5358,43 @@
       "paletteId": "timber_shed",
       "damageLevel": "intact",
       "clutterSeed": 6020,
-      "lotType": "garden_shed"
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_lindenstrasse_ns",
+      "lotPolygon": [
+        [
+          305.4,
+          417.5
+        ],
+        [
+          305.4,
+          402.5
+        ],
+        [
+          332.5,
+          402.5
+        ],
+        [
+          332.5,
+          417.5
+        ]
+      ],
+      "driveway": null,
+      "walkway": {
+        "start": [
+          305.4,
+          410.0
+        ],
+        "end": [
+          320.0,
+          410.0
+        ],
+        "widthMeters": 1.2
+      },
+      "gardenGate": [
+        332.5,
+        410.0
+      ]
     },
     {
       "id": "res_pk05_shed_ostpark",
@@ -2452,7 +5415,43 @@
       "paletteId": "timber_shed",
       "damageLevel": "cracked",
       "clutterSeed": 6037,
-      "lotType": "garden_shed"
+      "lotType": "garden_shed",
+      "pavedZoneId": null,
+      "frontRoadId": "r_ost_umgehung",
+      "lotPolygon": [
+        [
+          414.72,
+          369.03
+        ],
+        [
+          438.98,
+          370.13
+        ],
+        [
+          438.2,
+          387.38
+        ],
+        [
+          413.94,
+          386.27
+        ]
+      ],
+      "driveway": null,
+      "walkway": {
+        "start": [
+          438.64,
+          377.62
+        ],
+        "end": [
+          425.0,
+          377.0
+        ],
+        "widthMeters": 1.2
+      },
+      "gardenGate": [
+        414.33,
+        377.65
+      ]
     }
   ],
   "storytellingVignettes": [
