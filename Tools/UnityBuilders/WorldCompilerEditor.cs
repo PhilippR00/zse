@@ -2333,6 +2333,19 @@ public static class WorldCompilerEditor
                 }
             }
             stairCellsByFloor.TryGetValue(floorIdx, out var floorStairCells);
+            var floorLootAnchorCells = new HashSet<(int x, int z)>();
+            if (fl.TryGetValue("anchors", out object preAncObj) && preAncObj is List<object> preAncList)
+            {
+                foreach (object ao in preAncList)
+                {
+                    if (ao is Dictionary<string, object> ad &&
+                        ad.TryGetValue("kind", out object akObj) &&
+                        Str(akObj).StartsWith("LOOT_", StringComparison.OrdinalIgnoreCase))
+                    {
+                        floorLootAnchorCells.Add((Int(ad["x"]), Int(ad["z"])));
+                    }
+                }
+            }
 
             // A) Floor slabs, Ceiling slabs, Solid stair-under-block
             for (int z = 0; z < gd; z++)
@@ -2447,7 +2460,7 @@ public static class WorldCompilerEditor
                             {
                                 ComputeDoorSwingConfiguration(
                                     x, z, dr, swingIntoCellA: true, isExterior: true,
-                                    gw, gd, tiles, rgrid, openings, floorStairCells,
+                                    gw, gd, tiles, rgrid, openings, floorStairCells, floorLootAnchorCells,
                                     out bool rightJamb, out float openSwingDeg);
                                 DoorClearanceSpec extSpec = SpawnAjarDoorLeaf(
                                     floorNode.transform, edgeLocal, edgeRot, mats,
@@ -2563,7 +2576,7 @@ public static class WorldCompilerEditor
                                         x, z, nx, nz, gw, gd, tiles, rgrid, openings, floorRoomCellCounts, floorStairCells);
                                     ComputeDoorSwingConfiguration(
                                         x, z, dr, swingIntoCellA: swingIntoA, isExterior: false,
-                                        gw, gd, tiles, rgrid, openings, floorStairCells,
+                                        gw, gd, tiles, rgrid, openings, floorStairCells, floorLootAnchorCells,
                                         out bool rightJamb, out float openSwingDeg);
                                     string swingTag = swingIntoA ? "IntoA" : "IntoB";
                                     DoorClearanceSpec intSpec = SpawnAjarDoorLeaf(
@@ -3994,6 +4007,7 @@ public static class WorldCompilerEditor
         string[][] rgrid,
         Dictionary<(int, int, string), string> openings,
         HashSet<(int x, int z)> stairCells,
+        HashSet<(int x, int z)> lootAnchorCells,
         out bool hingeOnRightJamb,
         out float openSwingDeg)
     {
@@ -4009,6 +4023,7 @@ public static class WorldCompilerEditor
 
         string targetRoom = rgrid[tz][tx] ?? string.Empty;
         string wallDirFromTarget = swingIntoCellA ? edgeDir : OppositeGridDir(edgeDir);
+        var wallDirVec = DirInfo[wallDirFromTarget];
 
         // edgeRot * (-1, 0, 0) = Left Jamb side; edgeRot * (+1, 0, 0) = Right Jamb side
         Quaternion edgeRot = Quaternion.Euler(0f, dInfo.rotY, 0f);
@@ -4036,6 +4051,17 @@ public static class WorldCompilerEditor
                 (sideDiffRoom && sideOp != "OPEN") ||
                 (!sideIsOut && tiles[nz][nx] == "STAIR_VOID" && sideOp != "OPEN");
 
+            // Guard stair-shaft walls and adjacent guardrails so folded door leaves (and their AABBs in CheckH)
+            // never overlap Stair_*, StairRampCollider_*, or Railing_* across the partition wall.
+            int bwx = nx + wallDirVec.dx;
+            int bwz = nz + wallDirVec.dz;
+            bool stairWallBehind =
+                bwx >= 0 && bwx < gw && bwz >= 0 && bwz < gd &&
+                tiles[bwz][bwx].StartsWith("STAIR_", StringComparison.Ordinal);
+            bool contIsRailing = GetEdgeOpeningKind(nx, nz, wallDirFromTarget, gw, gd, openings) == "RAILING";
+            bool oppIsRailing = GetEdgeOpeningKind(tx + wallDirVec.dx, tz + wallDirVec.dz, sideDir, gw, gd, openings) == "RAILING";
+            bool nearStairOrRail = stairWallBehind || contIsRailing || oppIsRailing;
+
             // Case A: Perpendicular wall immediately next to hinge (WT_EXT=0.28m -> inner ±0.86m; WT_INT=0.18m -> inner ±0.91m).
             // With hinge at ±0.73m and leaf length 1.48m (panel half-thickness 0.039m):
             //   93.0° reaches ±0.846m (clear of ±0.86m ext wall & clear of ±0.76m opening).
@@ -4043,7 +4069,7 @@ public static class WorldCompilerEditor
             if (sideHasPerpWall)
             {
                 float perpSwing = sideIsOut ? 93.0f : 94.0f;
-                if (sideIsStair) return (-50, perpSwing);
+                if (sideIsStair || nearStairOrRail) return (-50, perpSwing);
                 if (sideHasOpening) return (-40, perpSwing);
                 return (20, perpSwing);
             }
@@ -4064,17 +4090,26 @@ public static class WorldCompilerEditor
             {
                 return (-15, 94.0f);
             }
+            if (nearStairOrRail)
+            {
+                return (-40, 94.0f);
+            }
+            if (lootAnchorCells != null && lootAnchorCells.Contains((nx, nz)))
+            {
+                // Keep side cells hosting JSON LOOT_* anchors free so loot crates can snap cleanly to walls (CheckG / CheckN).
+                return (-30, 94.0f);
+            }
 
             string contOp = GetEdgeOpeningKind(nx, nz, wallDirFromTarget, gw, gd, openings);
             bool contHasBlockingOpening = IsBlockingOpeningKind(contOp);
             bool contHasWindow = IsWindowOpeningKind(contOp);
             bool contHasWall = HasWallAlongEdge(nx, nz, wallDirFromTarget, gw, gd, tiles, rgrid, openings);
+            string farSideOp = GetEdgeOpeningKind(nx, nz, sideDir, gw, gd, openings);
 
             if (contHasWall && !contHasBlockingOpening)
             {
                 // Avoid near-kissing a perpendicular door at the far edge of sideCell or an opposing door two cells away
                 // that folds into the same shared sideCell along the same wall plane.
-                string farSideOp = GetEdgeOpeningKind(nx, nz, sideDir, gw, gd, openings);
                 string farWallOp = GetEdgeOpeningKind(nx + sdx, nz + sdz, wallDirFromTarget, gw, gd, openings);
                 bool hasNeighborFoldConflict =
                     farSideOp == "D_INT" || farSideOp == "D_EXT" ||
@@ -4096,7 +4131,6 @@ public static class WorldCompilerEditor
             }
 
             // Open-plan side cell without a continuing wall: tuck wide out of the way unless far edge has an opening.
-            string farSideOp = GetEdgeOpeningKind(nx, nz, sideDir, gw, gd, openings);
             if (IsBlockingOpeningKind(farSideOp))
             {
                 return (6, 124.0f);
@@ -4186,6 +4220,17 @@ public static class WorldCompilerEditor
                 // Also verify clearance from the swung open door leaf segment [HingeLocal, LeafTipLocal]
                 Vector2 h2 = new Vector2(d.HingeLocal.x, d.HingeLocal.z);
                 Vector2 tip2 = new Vector2(d.LeafTipLocal.x, d.LeafTipLocal.z);
+                // Match CheckG's axis-aligned expanded door leaf AABB (+0.18m margin + ~0.10m handle/panel half-extent)
+                // so props on either side of a thin partition wall never intersect the wide-open leaf bounds.
+                const float leafAabbPad = 0.28f;
+                float leafMinX = Mathf.Min(h2.x, tip2.x) - leafAabbPad;
+                float leafMaxX = Mathf.Max(h2.x, tip2.x) + leafAabbPad;
+                float leafMinZ = Mathf.Min(h2.y, tip2.y) - leafAabbPad;
+                float leafMaxZ = Mathf.Max(h2.y, tip2.y) + leafAabbPad;
+                if (maxX > leafMinX && minX < leafMaxX && maxZ > leafMinZ && minZ < leafMaxZ)
+                {
+                    return true;
+                }
                 for (int pi = 0; pi < boxPts.Length; pi++)
                 {
                     if (DistToSegment2D(boxPts[pi], h2, tip2) < leafPad)
@@ -11986,19 +12031,19 @@ public static class WorldCompilerEditor
         }
 
         PlaceProp("Prop_PharmacyCounter_2m.fbx", "Prop_SalesCounter_A", At(1.65f, 0f, 2.35f), 90f);
-        PlaceProp("Prop_MedShelf_2m.fbx", "Prop_SalesShelf_A", At(0.32f, 0f, 4.75f), 90f);
-        PlaceProp("Prop_MedShelf_2m.fbx", "Prop_SalesShelf_B", At(2.74f, 0f, 5.45f), 270f);
+        PlaceProp("Prop_MedShelf_2m.fbx", "Prop_SalesShelf_A", At(0.32f, 0f, 5.25f), 90f);
+        PlaceProp("Prop_MedShelf_2m.fbx", "Prop_SalesShelf_B", At(1.55f, 0f, 5.62f), 180f);
 
         PlaceProp("Prop_PharmacyCounter_2m.fbx", "Prop_LabBench", At(5.52f, 0f, 1.65f), 270f);
         PlaceProp("Prop_MedShelf_2m.fbx", "Prop_LabShelf", At(4.25f, 0f, 1.24f), 0f);
 
-        PlaceProp("Prop_StorageRack.fbx", "Prop_StorageRack_B", At(3.55f, 0f, 5.62f), 180f);
+        PlaceProp("Prop_StorageRack.fbx", "Prop_StorageRack_B", At(5.60f, 0f, 4.67f), 270f);
 
         PlaceProp("Prop_ExamTable.fbx", "Prop_ClinicExamTable", At(0.85f, fh, 5.45f), 0f);
         PlaceProp("Prop_MedShelf_2m.fbx", "Prop_ClinicShelf", At(2.74f, fh, 5.40f), 270f);
 
         PlaceProp("Prop_OfficeDesk.fbx", "Prop_ArchiveDesk", At(3.70f, fh, 5.42f), 180f);
-        PlaceProp("Prop_StorageRack.fbx", "Prop_ArchiveRack", At(5.56f, fh, 3.60f), 270f);
+        PlaceProp("Prop_StorageRack.fbx", "Prop_ArchiveRack", At(5.56f, fh, 4.48f), 270f);
 
         PlaceProp("Prop_OfficeDesk.fbx", "Prop_BreakTable", At(1.42f, fh, 0.62f), 0f);
     }
