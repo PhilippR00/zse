@@ -1,6 +1,6 @@
 # ZSE — Map-Generation Pipeline v4 Scorecard (`Map01_Lindenstrasse` Pilot)
 
-**Stand:** 2026-12-21 · **Branch:** `feat/map-pipeline-v4-lindenstrasse` · **Engine:** Unity 6.7 LTS (`6000.7.0f1`) URP Forward+ · **Ziel-Hardware:** RTX 3070 (8 GB VRAM)
+**Stand:** 2026-12-21 · **Branch:** `feat/map-pipeline-v4-polish-lindenstrasse` (auf Basis PR `#66`) · **Engine:** Unity 6.7 LTS (`6000.7.0f1`) URP Forward+ · **Ziel-Hardware:** RTX 3070 (8 GB VRAM)
 
 > **Pilot-Scope & Guardrail-Status:** Alle Pipeline-v4-Systeme wurden generisch für alle ZSE-Sektoren gebaut und im ersten Pilot-Rollout ausschließlich auf **`Map01_Lindenstrasse`** (`sector_01_lindenstrasse`) angewendet. **`Map02_Altstadt`** und **`Tools/Blender/build_vegetation_v3.py`** (`V3/Vegetation/`, `ZSE_FoliageWind.shader`) blieben **100 % unangetastet**; alle bestehenden `Map02`-EditMode- und PlayMode-Tests sind grün.
 
@@ -14,18 +14,18 @@
 | Betretbare Wohn-/Garagen-/Schuppen-Archetypen | ≥ 50 (6–8 Archetypen) | **62** (alle 7 Archetypen, 62/62 NavMesh) | PASS |
 | Gesamt betretbare Gebäude auf `Map01` | 100 % betretbar | **72** (`10 POIs + 62 Archetypen`) | PASS |
 | Nicht-betretbare Fake-Füllhäuser (`ParcelHouse_*`) | **0** | **0** | PASS |
-| Neue Zero-Overlap-Monocoque-Fahrzeuge | ≥ 6 Typen (inkl. RTW & Polizei) | **49 Fahrzeuge · 10/10 Typen** | PASS |
-| Storytelling-Vignetten (alle 5 Kategorien) | ≥ 12 (alle 5 Kategorien) | **16 Vignetten · 5/5 Kategorien** | PASS |
-| Road-Flush `pavedZones` + `accessDriveways` | ≥ 5 (max. Spalt ≤ 0,50 m) | **8 `pavedZones` + 12 Zufahrten** (`0,000 m` Spalt) | PASS |
-| Kataster-Parzellen (`lotPolygon` + Einfahrt + Weg + Tor) | ≥ 50 (max. Spalt ≤ 0,65 m) | **59 Parzellen · 55 Einfahrten** (`≤ 0,025 m` Spalt) | PASS |
+| Neue Zero-Overlap-Monocoque-Fahrzeuge | ≥ 6 Typen (inkl. RTW & Polizei) | **93 Fahrzeuge · 10/10 Typen** (+44 vs. Erstpass; 7 Autos je Stau) | PASS |
+| Storytelling-Vignetten (alle 5 Kategorien) | ≥ 12 (alle 5 Kategorien) | **18 Vignetten · 5/5 Kategorien** (alle 8 Höfe/Plätze voll bestückt) | PASS |
+| Road-Flush `pavedZones` + nahtlose Zufahrten | ≥ 5, eigenes Material, 0 Gehweg-Überlapp | **8 `pavedZones` + 12 Zufahrten** (`0,000 m` Spalt, 3 eigene 2K-Materialien) | PASS |
+| Kataster-Parzellen + 3D-Gartenterrassen | 0 Concrete-Halo, scharfe 3D-Terrassen | **59 Parzellen · 55 Einfahrten · 3D-Terrassen + Granit-Einfassung** | PASS |
 | Aktive `BuildingEnemySpawnZone`s (POI + Streaming-Häuser) | 10 POIs + Zufalls-Häuser | **25** (10 POIs + 15 Streaming-Wohnhäuser) | PASS |
-| Loot-Container & Lose-Item-Anker | Gestaffelt (POI + Haushalt) | **146 Loot-Kisten + 163 lose Anker** | PASS |
-| Apokalypse-Dressing & Decals | Asphalt-Unkraut, Wand-Efeu, Decals | **234 Apoc-Props + 472 URP-Decals** | PASS |
-| NavMesh-Auflösung & Geometrie | `voxelSize = 0,08 m`, 0 Dach-Inseln | **35.717 NavMesh-Tris · 0 Dach-Inseln** | PASS |
-| Texturen in Szene | Kompakt (2K Arch/Veh/Props) | **246 Texturen** | PASS |
-| Editor Texture Memory (unkomprimiert/doppelt) | ≤ 1.400 MB | **633,39 MB** | PASS |
-| **Geschätztes Build-GPU-VRAM (BC7/BC5 + Mips)** | **≤ 600–800 MB (RTX 3070)** | **316,70 MB** | **PASS (53 % Headroom)** |
-| Statische Renderer / Dreiecke (Szene gesamt) | GPU-Instancing + Static Batching + Culling | **27.109 Renderer · 13,51 Mio. Tris** (shared FBX, 33,05 MB Szene) | PASS |
+| Loot-Container & Lose-Item-Anker | Gestaffelt (POI + Haushalt) | **146 Loot-Kisten + 164 lose Anker** | PASS |
+| Apokalypse-Dressing & Decals | Asphalt-Unkraut, Wand-Efeu, Decals | **234 Apoc-Props + 544 URP-Decals** | PASS |
+| NavMesh-Auflösung & Geometrie | `voxelSize = 0,08 m`, 0 Dach-Inseln | **36.900 NavMesh-Tris · 0 Dach-Inseln** | PASS |
+| Texturen in Szene | Kompakt (2K Arch/Hof/Veh/Props) | **254 Texturen** (inkl. 2 neuer 2K-Hof-PBR-Sets) | PASS |
+| Editor Texture Memory (unkomprimiert/doppelt) | ≤ 1.400 MB | **673,65 MB** | PASS |
+| **Geschätztes Build-GPU-VRAM (BC7/BC5 + Mips)** | **≤ 600–800 MB (RTX 3070)** | **336,82 MB** | **PASS (50 %+ Headroom)** |
+| Statische Renderer / Dreiecke (Szene gesamt) | GPU-Instancing + Static Batching + Culling | **27.259 Renderer · 13,97 Mio. Tris** (shared FBX, 34 MB Szene) | PASS |
 
 ---
 
@@ -52,8 +52,11 @@
    - ✅ 0 Nacht-Lichtlecks (`12_poi_interior_night_flashlight.png`: enge zentrierte POI-Notlichter `range ≤ 8,5 m`, 0 Wohnhaus-Dauerlichter, klare tief eingelassene Fenster + zerbrochene/vernagelte Varianten).
    - ✅ 0 Z-Fighting (einteilige Wand-Shells + verdecktes `SeamBaffle`).
    - ✅ 0 Möbel-/Wand-/Tür-/Loot-Clipping über alle 72 Gebäude (`CheckE`, `CheckG`, `CheckH`, `CheckI` mit geschlossenem `ExtWall_`/`IntWall_`-Blindspot = 0 Violations).
-3. **Straßen-, Gehweg-, Einfahrt- & Kreuzungs-Bugs:**
-   - ✅ 0 Concrete-Splat-Bluten auf Asphalt (`CheckC` = 0 Violations), geklemmte Miter-Skalierung an Kurven, keine `<4 m`-Bordsteinlücken, 8 road-flush `pavedZones` + 12 Zufahrten + 55 Parzellen-Einfahrten.
+3. **Straßen-, Gehweg-, Einfahrt-, Hof- & Kreuzungs-Bugs (inkl. Visual-Polish-Pass):**
+   - ✅ 0 Concrete-Splat-Bluten auf Asphalt (`CheckC` = 0 Violations) & 0 verschwommene Concrete-Halos rund um Wohnhäuser (reines Spätherbst-Gras bis ans Fundament + scharfe granit-eingefasste 3D-Gartenterrassen `Terraces_Pavers_3D` an Terrassen-/Gartentüren).
+   - ✅ Nahtlose `PavedZone_Access_*_3D`-Zufahrten im exakten Material des jeweiligen Hofes/Parkplatzes mit sauberen Gehweg-/Bordstein-Ausschnitten (0 beige Pflaster-Flicken auf Asphalt-Parkplätzen).
+   - ✅ Eigene 2K-Hofmaterialien statt Gehwegplatten: deutsches Fischgrät-Verbundpflaster (`Mat_V4_Courtyard_InterlockPavers`) für Apotheke/Arztpraxis/Garagenhof/Trafo, verwitterte Industriebeton-Platten (`Mat_V4_Yard_ConcreteIndustrial`) für Checkpoint/Werkstatt Süd, rissiger Asphalt (`Mat_V4_Asphalt_Cracked`) für Nahkauf/Werkstatt Nord.
+   - ✅ Alle 8 Höfe/Plätze & alle 4 Evakuierungs-Staus massiv verdichtet (**93 Fahrzeuge** inkl. 7 Autos pro Stau, 5 bepflanzte Granit-Pflanzinseln mit Birken, 6 Nahkauf-Parkplatzlampen, Einkaufswagen, Container, Reifenstapel, Ölfässer, Paletten).
 4. **Gebäude-, Hang-, Sockel- & Dach-Bugs:**
    - ✅ 0 im Hang versunkene Gebäude, 0 schwebende Sockel/Eingangsstufen (`FoundationPlinth_Mesh` bis `minFootprintTerrainY - 1,40 m` + `Mod_EntranceSteps_2m.fbx`, `CheckJ` = 0 Violations).
    - ✅ Alle 4 Treppenrichtungen (`E/W/N/S`) und `"0"`-Tile-L-Form-Ausschnitte inkl. wasserdichter Manifold-Dächer (`CheckL` = 0 Violations).
@@ -62,22 +65,23 @@
 
 ---
 
-## 4. Showcase-Galerie (`Docs/Art/PipelineV4/`, 15 Shots @ 1920×1080)
+## 4. Showcase-Galerie (`Docs/Art/PipelineV4/`, 16 Shots @ 1920×1080)
 
 | # | Datei | Motiv / Prüf-Fokus |
 |---:|---|---|
 | 01 | `01_overview_horizon_nw.png` | Makro-Überblick (organisches Straßennetz, 72 Gebäude, Waldrand) |
-| 02 | `02_overview_main_axis.png` | Ortskern: Nahkauf-Parkplatz, Linden-Apotheke-Vorplatz, Kataster-Parzellen |
-| 03 | `03_linden_apotheke_crossroads.png` | Hauptkreuzung, rissiger Asphalt, Bordsteine, Linden-Apotheke, RTW & Lieferwagen |
-| 04 | `04_evac_traffic_jam_linden.png` | Evakuierungs-Stau (offene Tür/Heckklappe, Koffer, Warnbake), vernagelte Fenster, Bordstein-Unkraut |
-| 05 | `05_checkpoint_quarantine_triage.png` | Süd-Checkpoint: Polizei-Transporter, Triage-Zelt, RTW, Bauzaun, Flutlicht, Generator, Sanitätsstation |
-| 06 | `06_nahkauf_parking_commercial.png` | Nahkauf-Kundenparkplatz, Zufahrt, Einkaufswagen, offener Lieferwagen, Park-Markierungen |
-| 07 | `07_werkstatt_yard_east.png` | Ost-Gewerbehof & KFZ-Werkstatt, Lieferwagen offen, Paletten, Ost-Tunnel-Portal im Hintergrund |
-| 08 | `08_residential_street_yards.png` | Geschwungene Wohnstraße mit Vorgärten, Einfahrten, Mülltonnen-Garagen, Zäunen/Hecken & begehbaren Häusern |
-| 09 | `09_vehicle_monocoque_closeup.png` | Nahaufnahme der runderneuerten Zero-Overlap-Monocoque-Fahrzeuge, EU-Kennzeichen & Herbstlaub |
-| 10 | `10_facade_weathering_ivy_closeup.png` | Nahaufnahme: zerbrochenes Fenster mit Blick auf abblätternde Raufaser, gealterter Klinker, Putz-Regenläufe & Fallrohr |
+| 02 | `02_overview_main_axis.png` | Ortskern: Nahkauf-Parkplatz mit Birken-Pflanzinseln, Apotheke-Fischgrätplatz, dichte 2-Spur-Staus, saubere Gärten |
+| 03 | `03_linden_apotheke_crossroads.png` | Hauptkreuzung, rissiger Asphalt, saubere Zufahrts-Absenkungen, Linden-Apotheke, RTW & Lieferwagen |
+| 04 | `04_evac_traffic_jam_linden.png` | Dichter 7-Auto-Evakuierungsstau auf 2 Spuren (offene Türen/Heckklappe, Koffer, Kartons, Warnbaken, Laub) |
+| 05 | `05_checkpoint_quarantine_triage.png` | Süd-Checkpoint auf Industriebeton-Platten: Polizei-Transporter, Triage-Zelt, RTW, Bauzaun, Flutlicht, Generator |
+| 06 | `06_nahkauf_parking_commercial.png` | Nahkauf-Kundenparkplatz: nahtlose Asphalt-Zufahrt, Birken-Pflanzinseln, 10+ Autos, Einkaufswagen, 6 Laternen |
+| 07 | `07_werkstatt_yard_east.png` | Ost-Gewerbehof & KFZ-Werkstatt: offener Hatchback, Limousine, Lieferwagen, Ölfässer, Reifenstapel, Flutlicht, Paletten |
+| 08 | `08_residential_street_yards.png` | Geschwungene Wohnstraße mit sauberen Rasen-Vorgärten (0 Concrete-Halo), Einfahrten, Mülltonnen-Garagen & Zäunen |
+| 09 | `09_vehicle_monocoque_closeup.png` | Nahaufnahme der Zero-Overlap-Monocoque-Fahrzeuge, EU-Kennzeichen, Glasscherben & Herbstlaub |
+| 10 | `10_facade_weathering_ivy_closeup.png` | Nahaufnahme: deutsches Fischgrät-Hofpflaster (`T_V4_Courtyard_InterlockPavers`), Klinker, Fahrradständer & RTW |
 | 11 | `11_poi_interior_day.png` | POI-Innenraum bei Tag (Linden-Apotheke: abblätternde Tapete, Deckenleuchte, Pinnwand, Flaschen/Dosen, Regale) |
 | 12 | `12_poi_interior_night_flashlight.png` | POI-Innenraum bei Nacht mit Taschenlampen-Kegel & engem Notlicht (0 Außen-Lichtleaks) |
 | 13 | `13_walkable_house_interior_a.png` | Betretbares Wohnhaus A (Holzdielen, abblätternde Tapete, Esstisch, Pinnwand, angelehnte Türen) |
 | 14 | `14_walkable_house_interior_b.png` | Betretbares Wohnhaus B (Doppelhaus-Durchblick auf Esstisch, Deckenleuchte & Fenster zur Wohnstraße) |
 | 15 | `15_park_survivor_camp.png` | Verlassenes Überlebenden-Feldcamp im Lindenpark NW (Kuppelzelt, Ölfässer, Picknicktisch, Holzunterstand) |
+| 16 | `16_residential_backyard_terrace.png` | Wohnhaus-Hinterhof: scharfe granit-eingefasste 3D-Terrasse an Gartentür direkt auf sauberem Gras (0 Halo!) |

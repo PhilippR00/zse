@@ -374,6 +374,8 @@ def generate_terrain(world_json_path: Path) -> dict:
             core_mask = 1.0 - _smoothstep(max(0.4, half_w - 0.35), half_w + 0.25, seg_min_dist)
             splat_a = np.maximum(splat_a, core_mask * 0.92)
 
+    is_v4 = int((data.get("worldDetails") or {}).get("pipelineVersion", 0)) >= 4
+
     # 3. Guarantee flat pads for ALL POIs (applied AFTER roads so building bases are 100% millimeter-flat)
     pad_metadata = {"pois": {}, "playerSpawns": {}, "exfils": {}}
     poi_pad_records = []
@@ -397,9 +399,11 @@ def generate_terrain(world_json_path: Path) -> dict:
         inside_pad = sdf <= pad_buffer
         heights[inside_pad] = target_h
 
-        # Paint concrete/paved yard around building pad
-        pad_paint = 1.0 - _smoothstep(pad_buffer - 0.4, pad_buffer + 1.6, sdf)
-        splat_b = np.maximum(splat_b, pad_paint * 0.88)
+        # Paint concrete/paved yard around building pad (legacy v3 only! On Pipeline v4, crisp 3D pavedZones
+        # & 3D terraces handle hard surfaces while houses sit directly on clean lawn grass with ZERO blurry halo!)
+        if not is_v4:
+            pad_paint = 1.0 - _smoothstep(pad_buffer - 0.4, pad_buffer + 1.6, sdf)
+            splat_b = np.maximum(splat_b, pad_paint * 0.88)
 
         poi_pad_records.append((poi["id"], target_h, sdf, fw, fd))
         pad_metadata["pois"][poi["id"]] = {
@@ -444,9 +448,10 @@ def generate_terrain(world_json_path: Path) -> dict:
             heights = heights * (1.0 - flat_w) + target_h * flat_w
             inside_pad = (sdf <= arch_pad_buffer) & (~poi_protected)
             heights[inside_pad] = target_h
-            # Subtle tight foundation apron so residential lawns remain green right up to the house edge
-            pad_paint = 1.0 - _smoothstep(max(0.0, arch_pad_buffer - 0.9), arch_pad_buffer + 0.25, sdf)
-            splat_b = np.maximum(splat_b, pad_paint * 0.55)
+            # Pipeline v4: ZERO blurry concrete-to-grass halo around residential houses! Lawns stay 100% grass right up to foundation.
+            if not is_v4:
+                pad_paint = 1.0 - _smoothstep(max(0.0, arch_pad_buffer - 0.9), arch_pad_buffer + 0.25, sdf)
+                splat_b = np.maximum(splat_b, pad_paint * 0.55)
             arch_pad_records.append((ab["id"], target_h, sdf, fw, fd))
             pad_metadata["archetypeBuildings"][ab["id"]] = {
                 "center": [cx, cz],
@@ -524,8 +529,11 @@ def generate_terrain(world_json_path: Path) -> dict:
             inside_pz = (pz_sdf <= 0.4) & (~pad_protected)
             heights[inside_pz] = target_pz_h
             paved_zone_mask |= (pz_sdf <= 1.5)
-            # Razor-sharp paint right to the polygon edge (road overlap guarantees zero green sliver!)
-            pz_paint = 1.0 - _smoothstep(-0.20, 0.22, pz_sdf)
+            # On Pipeline v4 keep splat strictly INSIDE the sharp 3D pavedZone polygon (-0.45m inset) so zero blurry splat bleeds onto grass!
+            if is_v4:
+                pz_paint = 1.0 - _smoothstep(-0.65, -0.15, pz_sdf)
+            else:
+                pz_paint = 1.0 - _smoothstep(-0.20, 0.22, pz_sdf)
             if psurf == "concrete":
                 splat_b = np.maximum(splat_b, pz_paint * 0.96)
             else:
@@ -541,24 +549,25 @@ def generate_terrain(world_json_path: Path) -> dict:
                 meta_entry["polygon"] = poly
             pad_metadata["pavedZones"][pz["id"]] = meta_entry
 
-    # 4c. Splat driveways & front walkways from cadastral lot definitions (matches 3D driveways 1:1!)
-    for obj in list(arch_buildings) + list(data.get("pois") or []):
-        drv = obj.get("driveway")
-        if isinstance(drv, dict) and drv.get("start") and drv.get("end"):
-            ax, az = float(drv["start"][0]), float(drv["start"][1])
-            bx, bz = float(drv["end"][0]), float(drv["end"][1])
-            hw_d = float(drv.get("widthMeters", 3.4)) * 0.5
-            d_drv = _dist_to_segment(wx, wz, ax, az, bx, bz)
-            drv_paint = 1.0 - _smoothstep(max(0.15, hw_d - 0.14), hw_d + 0.18, d_drv)
-            splat_b = np.maximum(splat_b, drv_paint * 0.95)
-        wlk = obj.get("walkway")
-        if isinstance(wlk, dict) and wlk.get("start") and wlk.get("end"):
-            ax, az = float(wlk["start"][0]), float(wlk["start"][1])
-            bx, bz = float(wlk["end"][0]), float(wlk["end"][1])
-            hw_w = float(wlk.get("widthMeters", 1.5)) * 0.5
-            d_wlk = _dist_to_segment(wx, wz, ax, az, bx, bz)
-            wlk_paint = 1.0 - _smoothstep(max(0.10, hw_w - 0.12), hw_w + 0.16, d_wlk)
-            splat_b = np.maximum(splat_b, wlk_paint * 0.88)
+    # 4c. Splat driveways & front walkways from cadastral lot definitions (legacy v3 only; v4 uses crisp 3D meshes on clean lawn!)
+    if not is_v4:
+        for obj in list(arch_buildings) + list(data.get("pois") or []):
+            drv = obj.get("driveway")
+            if isinstance(drv, dict) and drv.get("start") and drv.get("end"):
+                ax, az = float(drv["start"][0]), float(drv["start"][1])
+                bx, bz = float(drv["end"][0]), float(drv["end"][1])
+                hw_d = float(drv.get("widthMeters", 3.4)) * 0.5
+                d_drv = _dist_to_segment(wx, wz, ax, az, bx, bz)
+                drv_paint = 1.0 - _smoothstep(max(0.15, hw_d - 0.14), hw_d + 0.18, d_drv)
+                splat_b = np.maximum(splat_b, drv_paint * 0.95)
+            wlk = obj.get("walkway")
+            if isinstance(wlk, dict) and wlk.get("start") and wlk.get("end"):
+                ax, az = float(wlk["start"][0]), float(wlk["start"][1])
+                bx, bz = float(wlk["end"][0]), float(wlk["end"][1])
+                hw_w = float(wlk.get("widthMeters", 1.5)) * 0.5
+                d_wlk = _dist_to_segment(wx, wz, ax, az, bx, bz)
+                wlk_paint = 1.0 - _smoothstep(max(0.10, hw_w - 0.12), hw_w + 0.16, d_wlk)
+                splat_b = np.maximum(splat_b, wlk_paint * 0.88)
 
     # 5. Subtle organic noise on grass/gravel in dressing zones + slope/meadow variation so open ground never looks flat
     parking_lot_mask = np.zeros((res, res), dtype=bool)
