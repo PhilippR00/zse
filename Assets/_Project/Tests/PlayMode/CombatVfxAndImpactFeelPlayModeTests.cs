@@ -1125,6 +1125,8 @@ namespace ZSE.Tests.PlayMode
             deadline = Time.realtimeSinceStartup + 2.5f;
             while (coordinator.CurrentRaidElapsedSeconds - t0 < 0.40 && Time.realtimeSinceStartup < deadline) yield return null;
 
+            r.SendMessage("SyncHeadHitboxTransform", SendMessageOptions.DontRequireReceiver);
+            Physics.SyncTransforms();
             rHpBefore = r.State.CurrentHp;
             Vector3 rGraze = r.HeadWorldPosition + (right * 0.20f);
             coordinator.ApplyClientAttackOnHost(remoteClientId, rOrigin, (rGraze - rOrigin).normalized, weaponIndex: 1);
@@ -1134,6 +1136,8 @@ namespace ZSE.Tests.PlayMode
             deadline = Time.realtimeSinceStartup + 2.5f;
             while (coordinator.CurrentRaidElapsedSeconds - t0 < 0.40 && Time.realtimeSinceStartup < deadline) yield return null;
 
+            r.SendMessage("SyncHeadHitboxTransform", SendMessageOptions.DontRequireReceiver);
+            Physics.SyncTransforms();
             rHpBefore = r.State.CurrentHp;
             coordinator.ApplyClientAttackOnHost(remoteClientId, rOrigin, (r.HeadWorldPosition - rOrigin).normalized, weaponIndex: 1);
             Assert.That(r.State.CurrentHp, Is.EqualTo(Mathf.Max(0, rHpBefore - expectedHead)), "Client direct skull shot must deal Headshot damage.");
