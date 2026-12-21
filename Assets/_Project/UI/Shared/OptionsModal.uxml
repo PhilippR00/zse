@@ -88,9 +88,14 @@
                         <ui:VisualElement class="options-setting-row">
                             <ui:VisualElement class="options-setting-copy">
                                 <ui:Label text="FPS-LIMIT" class="options-setting-label" />
-                                <ui:Label text="Maximale Bildrate (wirksam, wenn VSync ausgeschaltet ist)." class="options-setting-desc" />
+                                <ui:Label text="Begrenzt die Bildrate auf 60, 120, 144 FPS oder Unbegrenzt (schaltet VSync bei Cap automatisch aus)." class="options-setting-desc" />
                             </ui:VisualElement>
-                            <ui:DropdownField name="options-display-fps-dropdown" class="options-dropdown" />
+                            <ui:VisualElement name="options-display-fps-group" class="options-segment-group">
+                                <ui:Button name="options-display-fps-60-btn" text="60" class="options-segment-btn options-segment-btn-fps" />
+                                <ui:Button name="options-display-fps-120-btn" text="120" class="options-segment-btn options-segment-btn-fps" />
+                                <ui:Button name="options-display-fps-144-btn" text="144" class="options-segment-btn options-segment-btn-fps" />
+                                <ui:Button name="options-display-fps-unlimited-btn" text="UNBEGRENZT" class="options-segment-btn options-segment-btn-fps-wide options-segment-btn-last options-segment-btn-active" />
+                            </ui:VisualElement>
                         </ui:VisualElement>
 
                         <ui:VisualElement class="options-slider-row">

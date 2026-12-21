@@ -476,5 +476,48 @@ namespace ZSE.Tests.EditMode
             Assert.That(legacyState.Gameplay.ShowControlsHint, Is.False);
             Assert.That(legacyState.Gameplay.ShowCompassStrip, Is.True);
         }
+
+        [Test]
+        public void GetSupportedFpsLimits_ReturnsExactly60_120_144_AndUnlimited()
+        {
+            int[] supported = GameSettingsState.GetSupportedFpsLimits();
+
+            Assert.That(supported, Is.EqualTo(new[] { 60, 120, 144, 0 }));
+        }
+
+        [Test]
+        public void NormalizeFpsLimit_MapsNegativeZeroAndLegacyValuesToSupportedSet()
+        {
+            Assert.That(GameSettingsState.NormalizeFpsLimit(-10), Is.EqualTo(0));
+            Assert.That(GameSettingsState.NormalizeFpsLimit(0), Is.EqualTo(0));
+            Assert.That(GameSettingsState.NormalizeFpsLimit(30), Is.EqualTo(60));
+            Assert.That(GameSettingsState.NormalizeFpsLimit(60), Is.EqualTo(60));
+            Assert.That(GameSettingsState.NormalizeFpsLimit(80), Is.EqualTo(60));
+            Assert.That(GameSettingsState.NormalizeFpsLimit(100), Is.EqualTo(120));
+            Assert.That(GameSettingsState.NormalizeFpsLimit(120), Is.EqualTo(120));
+            Assert.That(GameSettingsState.NormalizeFpsLimit(137), Is.EqualTo(144));
+            Assert.That(GameSettingsState.NormalizeFpsLimit(144), Is.EqualTo(144));
+            Assert.That(GameSettingsState.NormalizeFpsLimit(165), Is.EqualTo(144));
+            Assert.That(GameSettingsState.NormalizeFpsLimit(240), Is.EqualTo(144));
+        }
+
+        [TestCase(60)]
+        [TestCase(120)]
+        [TestCase(144)]
+        [TestCase(0)]
+        public void SerializeAndDeserialize_AllSupportedFpsLimits_RoundTripLosslessly(int fpsLimit)
+        {
+            GameSettingsState original = GameSettingsState.CreateDefault();
+            original.VSyncEnabled = fpsLimit == 0;
+            original.FpsLimit = fpsLimit;
+
+            string json = GameSettingsSerializer.Serialize(original);
+            bool ok = GameSettingsSerializer.TryDeserialize(json, out GameSettingsState restored, out string error);
+
+            Assert.That(ok, Is.True, error);
+            Assert.That(restored.FpsLimit, Is.EqualTo(fpsLimit));
+            Assert.That(restored.VSyncEnabled, Is.EqualTo(fpsLimit == 0));
+            Assert.That(original.SettingsEqual(restored), Is.True);
+        }
     }
 }
