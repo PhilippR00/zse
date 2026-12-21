@@ -2718,9 +2718,10 @@ namespace ZSE.Game.Runtime
 
                             if (staticZombie != null)
                             {
-                                if (staticZombie.Archetype != expectedArchetype)
+                                var staticExpectedArchetype = (EnemyArchetype)e.StyleOrArchetype;
+                                if (staticZombie.Archetype != staticExpectedArchetype)
                                 {
-                                    staticZombie.ConfigureAsClientReplica(e.EntityId, expectedArchetype);
+                                    staticZombie.ConfigureAsClientReplica(e.EntityId, staticExpectedArchetype);
                                 }
 
                                 staticZombie.ApplyClientReplicatedState(e.Position, e.YawDegrees, e.MoveSpeed, e.IsAlertOrAiming, e.IsDead, e.EventSeq, e.EventKind);
