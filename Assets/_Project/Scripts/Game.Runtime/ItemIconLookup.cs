@@ -15,25 +15,28 @@ namespace ZSE.Game.Runtime
 
         public Texture2D Resolve(string itemId, ItemCategory category, Texture2D serializedFallback = null)
         {
-            if (serializedFallback != null)
-            {
-                return serializedFallback;
-            }
-
             string resourceName = GetIconResourceName(itemId, category);
-            if (string.IsNullOrEmpty(resourceName))
+            if (!string.IsNullOrEmpty(resourceName))
             {
-                return null;
+                if (_resourceCache.TryGetValue(resourceName, out Texture2D cached))
+                {
+                    if (cached != null)
+                    {
+                        return cached;
+                    }
+                }
+                else
+                {
+                    Texture2D loaded = Resources.Load<Texture2D>("UI/Icons/" + resourceName);
+                    _resourceCache[resourceName] = loaded;
+                    if (loaded != null)
+                    {
+                        return loaded;
+                    }
+                }
             }
 
-            if (_resourceCache.TryGetValue(resourceName, out Texture2D cached))
-            {
-                return cached;
-            }
-
-            Texture2D loaded = Resources.Load<Texture2D>("UI/Icons/" + resourceName);
-            _resourceCache[resourceName] = loaded;
-            return loaded;
+            return serializedFallback;
         }
 
         public static string GetIconResourceName(string itemId, ItemCategory category)
@@ -57,8 +60,8 @@ namespace ZSE.Game.Runtime
                 case "ammo_9mm": return "T_UI_Icon_Ammo";
                 case "ammo_12g": return "T_UI_Icon_Ammo12g";
                 case "ammo_556": return "T_UI_Icon_Ammo556";
-                case "ammo_762": return "T_UI_Icon_Ammo556";
-                case "ammo_308": return "T_UI_Icon_Ammo556";
+                case "ammo_762": return "T_UI_Icon_Ammo762";
+                case "ammo_308": return "T_UI_Icon_Ammo308";
                 case "mod_suppressor": return "T_UI_Icon_ModSuppressor";
                 case "mod_muzzle_brake": return "T_UI_Icon_ModMuzzleBrake";
                 case "mod_red_dot": return "T_UI_Icon_ModRedDot";
@@ -79,7 +82,7 @@ namespace ZSE.Game.Runtime
                 case "loot_vehicle_parts": return "T_UI_Icon_VehicleParts";
                 case "loot_med_supplies": return "T_UI_Icon_MedSupplies";
                 case "loot_scrap_metal": return "T_UI_Icon_Scrap";
-                case "loot_electronics": return "T_UI_Icon_Scrap";
+                case "loot_electronics": return "T_UI_Icon_Electronics";
             }
 
             return category switch
