@@ -27,6 +27,7 @@ Material:
     m_Floats:
     - _DotRadius: 0.042
     - _ParallaxStrength: 0.1
+    - _ReticleStyle: 0
     - _RingIntensity: 0.55
     - _RingRadius: 0.26
     - _RingThickness: 0.016

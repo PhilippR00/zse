@@ -437,6 +437,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_ParkingLineWhite
+    second: {fileID: 2100000, guid: e91983017cdd5b24cb937291432632fd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_ParticleExfilFlare
     second: {fileID: 2100000, guid: e1edd83be52d2e743b7ac6dec5c9be3c, type: 2}
   - first:
@@ -542,6 +547,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_SignSchule
+    second: {fileID: 2100000, guid: 169fb46db5c296c43b5b1ad01250acb4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_Sky_LateAutumnDusk
     second: {fileID: 2100000, guid: e48ae5f5dfdedab4581b289e03922373, type: 2}
   - first:
@@ -592,6 +602,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_WP_BaseballBat
+    second: {fileID: 2100000, guid: ac83652fa87e0ba4d80113dd3c7fed49, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_WP_Carbine556
     second: {fileID: 2100000, guid: 045680309c393f941ab0400b7d60ec9a, type: 2}
   - first:
@@ -607,8 +622,23 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_WP_DmrSks
+    second: {fileID: 2100000, guid: 986058b7c5fd5b048896493c078cf4c7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_WP_FireAxe
     second: {fileID: 2100000, guid: 8d5b2ca532517b44f81a34f45c15bd8d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Machete
+    second: {fileID: 2100000, guid: a1851eeab7965b94aa394e3c3322245c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_Bipod
+    second: {fileID: 2100000, guid: fd17d9b7c530b2948821f390f8a09363, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -617,8 +647,33 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_LaserSight
+    second: {fileID: 2100000, guid: a442d0be44f0546409c12ae7135e9b10, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_MuzzleBrake
+    second: {fileID: 2100000, guid: 82363b5aa88ab2449b74c4630f3dfae5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_QuickMag
+    second: {fileID: 2100000, guid: f1ce851be7afa2f44b212fc224381eff, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_WP_Mod_RedDot
     second: {fileID: 2100000, guid: f81cf6c613d71974c9892194c9896e00, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_Scope3x
+    second: {fileID: 2100000, guid: 1ad92f1149e5e384d88ac22568f9706e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_Scope6x
+    second: {fileID: 2100000, guid: 022c99098c0987f42b257eaf3988073a, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -632,8 +687,28 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_TacticalStock
+    second: {fileID: 2100000, guid: dc433e17a9240664a861f80705233a63, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Mod_VerticalGrip
+    second: {fileID: 2100000, guid: 39c9321cf7ee950489df0bbc47515499, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_PipeWrench
+    second: {fileID: 2100000, guid: 255c9882c8ade3a4fb4ade75a901db22, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_WP_Pistol9mm
     second: {fileID: 2100000, guid: 6fd05618d464e4e4bb199a5db84b4cde, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_PoliceBaton
+    second: {fileID: 2100000, guid: db162738a48ce4f42b00a9dae3edd8e8, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -647,13 +722,33 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_WP_Scope3xReticle
+    second: {fileID: 2100000, guid: 2194ce259f3c3a04695cea1e6141639a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Scope6xReticle
+    second: {fileID: 2100000, guid: 0c3d267efcf45e14b97774cacdf0cc4a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_WP_Shotgun12g
     second: {fileID: 2100000, guid: 9b4b64e4a7f48ba4b8a0ab6bbacddefa, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_WP_Sledgehammer
+    second: {fileID: 2100000, guid: ff72e6f664f0fdc48ab25d0af56631bd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_WP_Smg9mm
     second: {fileID: 2100000, guid: 8e52746cd9320164794d74f84d5b5b74, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WP_Sniper308
+    second: {fileID: 2100000, guid: 3fa76889e754572468c8018dc3fdf4ee, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -722,8 +817,53 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Zone_AnodizedAlu
+    second: {fileID: 2100000, guid: 7a36af46f42b9654da89109b65db7f1a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Zone_AwpOlive
+    second: {fileID: 2100000, guid: 31aace4905023014885e698df6d644c0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Zone_BoreDark
+    second: {fileID: 2100000, guid: f3d74b30b8cbc4d44827786c7f8f9031, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Zone_CC0_Carbine_PBR
     second: {fileID: 2100000, guid: e6a0a7f384afa404eb0820bcdc73281e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Zone_DarkSteel
+    second: {fileID: 2100000, guid: 80134aaf886d90342b61a6a69535df31, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Zone_GripRubber
+    second: {fileID: 2100000, guid: a051c8d99e68a914ca924012becaa8f0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Zone_GunmetalSteel
+    second: {fileID: 2100000, guid: 74721098c7f88ca4880add87e9bb9317, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Zone_HonedSteel
+    second: {fileID: 2100000, guid: e6ecc3079fc90b9498d1a1ce1a9afa19, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Zone_TacticalPolymer
+    second: {fileID: 2100000, guid: 4ba0f846d220d1342b6b8ac7ea37b504, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Zone_TritiumGreen
+    second: {fileID: 2100000, guid: cdd0f61664ad3884e96f708420d03b1a, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
