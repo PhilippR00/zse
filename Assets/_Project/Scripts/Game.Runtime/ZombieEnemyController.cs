@@ -736,7 +736,9 @@ namespace ZSE.Game.Runtime
                 }
                 else
                 {
-                    if (!_agent.pathPending && _agent.pathStatus == NavMeshPathStatus.PathInvalid)
+                    if (!_agent.pathPending &&
+                        (_agent.pathStatus == NavMeshPathStatus.PathInvalid ||
+                         (_agent.pathStatus == NavMeshPathStatus.PathPartial && _agent.remainingDistance <= 1.2f)))
                     {
                         _hasSnappedRoamWaypoint = false;
                         _state.NotifyRoamWaypointUnreachable();

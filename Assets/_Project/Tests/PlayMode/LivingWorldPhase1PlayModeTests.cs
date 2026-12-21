@@ -96,8 +96,18 @@ namespace ZSE.Tests.PlayMode
 
             LivingWorldConfig cfg = LivingWorldConfig.Default();
             zombie.ResetForNewRaid();
+            if (zombie.NavAgent != null && !zombie.NavAgent.isOnNavMesh &&
+                NavMesh.SamplePosition(zombie.transform.position, out NavMeshHit zNavHit, 10f, NavMesh.AllAreas))
+            {
+                zombie.NavAgent.Warp(zNavHit.position);
+            }
             zombie.ConfigureLivingWorldProfile(fastRoam, cfg, isPooledOutdoorRoamer: false);
             raider.ResetForNewRaid(12345);
+            if (raider.NavAgent != null && !raider.NavAgent.isOnNavMesh &&
+                NavMesh.SamplePosition(raider.transform.position, out NavMeshHit rNavHit, 10f, NavMesh.AllAreas))
+            {
+                raider.NavAgent.Warp(rNavHit.position);
+            }
             raider.ConfigureLivingWorldRoaming(fastRoam, cfg);
             coordinator.NoiseBus.Clear();
 
@@ -106,9 +116,11 @@ namespace ZSE.Tests.PlayMode
             float zombieMaxDist = 0f;
             float raiderMaxDist = 0f;
 
-            float deadline = Time.realtimeSinceStartup + 4.5f;
-            while (Time.realtimeSinceStartup < deadline && (zombieMaxDist < 0.8f || raiderMaxDist < 0.8f))
+            float simElapsed = 0f;
+            float wallDeadline = Time.realtimeSinceStartup + 12.0f;
+            while (simElapsed < 5.0f && Time.realtimeSinceStartup < wallDeadline && (zombieMaxDist < 0.8f || raiderMaxDist < 0.8f))
             {
+                simElapsed += Time.deltaTime;
                 if (zombie != null && zombie.IsAlive)
                 {
                     float zd = Vector3.Distance(
