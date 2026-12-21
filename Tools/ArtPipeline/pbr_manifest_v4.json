@@ -108,6 +108,32 @@
       "smooth_min": 0.12,
       "smooth_max": 0.30,
       "seamless_blend": false
+    },
+    {
+      "name": "T_V4_Courtyard_InterlockPavers",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/3498e5c6-168f-42c0-a7cc-3d4fc6be98ea/t_v4_courtyard_interlock_pavers_1797879304563.jpg",
+      "size": [2048, 2048],
+      "aux_size": [1024, 1024],
+      "normal_strength": 3.5,
+      "ao_strength": 0.60,
+      "metallic": 0.0,
+      "smooth_min": 0.06,
+      "smooth_max": 0.20,
+      "seamless_blend": false
+    },
+    {
+      "name": "T_V4_Yard_ConcreteIndustrial",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/3498e5c6-168f-42c0-a7cc-3d4fc6be98ea/t_v4_yard_concrete_industrial_1797879305275.jpg",
+      "size": [2048, 2048],
+      "aux_size": [1024, 1024],
+      "normal_strength": 3.0,
+      "ao_strength": 0.55,
+      "metallic": 0.0,
+      "smooth_min": 0.07,
+      "smooth_max": 0.22,
+      "seamless_blend": false
     }
   ],
   "ivy_weeds_atlas": {
