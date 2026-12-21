@@ -1,6 +1,7 @@
 /* ============================================================================
 ZSE — RAID SUMMARY & DEBRIEF OVERLAY STYLESHEET
 Clean-Gritty Tactical Civil-Defense Command Console (tokens from ZseDefaultTheme.tss)
+Zero-scroll layout displaying current run stats & XP/level progress only.
 ============================================================================ */
 
 .overlay-root {
@@ -28,17 +29,17 @@ Clean-Gritty Tactical Civil-Defense Command Console (tokens from ZseDefaultTheme
 }
 
 .modal-card {
-    width: 960px;
-    max-width: 94%;
+    width: 1080px;
+    max-width: 92%;
     max-height: 92%;
     background-color: var(--zse-surface-2);
-    border-width: 3px 1px 1px 1px;
+    border-width: 4px 1px 1px 1px;
     border-top-color: var(--zse-amber);
     border-right-color: var(--zse-border-default);
     border-bottom-color: var(--zse-border-default);
     border-left-color: var(--zse-border-default);
     border-radius: var(--zse-radius-md);
-    padding: var(--zse-space-5) var(--zse-space-6);
+    padding: 28px 34px;
     flex-direction: column;
     overflow: hidden;
 }
@@ -61,8 +62,8 @@ Clean-Gritty Tactical Civil-Defense Command Console (tokens from ZseDefaultTheme
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding-bottom: 14px;
-    margin-bottom: var(--zse-space-4);
+    padding-bottom: 18px;
+    margin-bottom: 20px;
     border-bottom-width: 1px;
     border-bottom-color: var(--zse-border-subtle);
     flex-shrink: 0;
@@ -72,20 +73,29 @@ Clean-Gritty Tactical Civil-Defense Command Console (tokens from ZseDefaultTheme
     flex-direction: column;
     flex-shrink: 1;
     min-width: 0;
+    margin-right: var(--zse-space-4);
+}
+
+.context-label {
+    color: var(--zse-text-muted);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 1.4px;
+    margin-bottom: var(--zse-space-1);
 }
 
 .modal-title {
     color: var(--zse-text-primary);
-    font-size: var(--zse-font-3xl);
+    font-size: var(--zse-font-hero);
     -unity-font-style: bold;
-    letter-spacing: 2px;
+    letter-spacing: 2.2px;
 }
 
 .modal-subtitle {
     color: var(--zse-text-secondary);
     font-size: var(--zse-font-md);
-    letter-spacing: 0.8px;
-    margin-top: 3px;
+    letter-spacing: 0.5px;
+    margin-top: var(--zse-space-1);
     white-space: normal;
 }
 
@@ -114,10 +124,10 @@ Clean-Gritty Tactical Civil-Defense Command Console (tokens from ZseDefaultTheme
 }
 
 .profile-badge {
-    padding: var(--zse-space-xs) var(--zse-space-3);
-    margin-left: var(--zse-space-2);
+    padding: var(--zse-space-2) var(--zse-space-4);
+    margin-left: var(--zse-space-sm);
     border-radius: var(--zse-radius-sm);
-    font-size: var(--zse-font-lg);
+    font-size: var(--zse-font-xl);
     -unity-font-style: bold;
     letter-spacing: 1px;
     background-color: var(--zse-surface-card);
@@ -131,157 +141,234 @@ Clean-Gritty Tactical Civil-Defense Command Console (tokens from ZseDefaultTheme
 
 .badge-credits {
     border-left-color: var(--zse-amber);
+    color: var(--zse-amber-highlight);
 }
 
 .badge-xp {
     border-left-color: var(--zse-moss-bright);
+    color: var(--zse-moss-pale);
 }
 
-.summary-metrics {
-    flex-direction: row;
-    justify-content: space-between;
-    margin-bottom: 14px;
+/* Run Statistics Section */
+.summary-section {
+    flex-direction: column;
+    margin-bottom: 18px;
     flex-shrink: 0;
 }
 
-.metric-box {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-width: 0;
-    background-color: var(--zse-surface-card);
-    padding: var(--zse-space-2) var(--zse-space-3);
-    margin-right: var(--zse-space-2);
-    border-radius: var(--zse-radius-sm);
-    border-width: 1px;
-    border-color: var(--zse-border-subtle);
-}
-
-.metric-box-last {
-    margin-right: 0;
-}
-
-.metric-label {
+.section-label {
     color: var(--zse-text-muted);
     font-size: var(--zse-font-xs);
     -unity-font-style: bold;
-    letter-spacing: 1px;
+    letter-spacing: 1.5px;
+    margin-bottom: var(--zse-space-2);
+    flex-shrink: 0;
 }
 
-.metric-value {
-    color: var(--zse-text-primary);
-    font-size: var(--zse-font-xl);
-    -unity-font-style: bold;
-    margin-top: 2px;
+.section-label-spacer {
+    margin-top: var(--zse-space-4);
 }
 
-.hub-columns {
+.stats-row {
     flex-direction: row;
     justify-content: space-between;
-    margin-bottom: var(--zse-space-4);
-    flex-grow: 1;
-    flex-shrink: 1;
-    min-height: 0;
+    flex-shrink: 0;
 }
 
-.sub-panel {
+.stat-card {
     flex-grow: 1;
     flex-basis: 0;
     min-width: 0;
-    min-height: 220px;
+    background-color: var(--zse-surface-card);
+    border-width: 1px 1px 1px 3px;
+    border-top-color: var(--zse-border-subtle);
+    border-right-color: var(--zse-border-subtle);
+    border-bottom-color: var(--zse-border-subtle);
+    border-left-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-sm);
+    padding: 14px 18px;
+    margin-right: var(--zse-space-3);
+    flex-direction: column;
+    flex-shrink: 1;
+}
+
+.stat-card-lg {
+    padding: 16px 20px;
+}
+
+.stat-card-last {
+    margin-right: 0;
+}
+
+.stat-card-accent-moss {
+    border-left-color: var(--zse-moss-bright);
+}
+
+.stat-card-accent-amber {
+    border-left-color: var(--zse-amber);
+}
+
+.stat-card-accent-rust {
+    border-left-color: var(--zse-rust-bright);
+}
+
+.stat-label {
+    color: var(--zse-text-muted);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 1.2px;
+}
+
+.stat-value {
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-2xl);
+    -unity-font-style: bold;
+    margin-top: 6px;
+}
+
+.stat-value-lg {
+    font-size: var(--zse-font-3xl);
+}
+
+.stat-value-moss {
+    color: var(--zse-moss-pale);
+}
+
+.stat-value-amber {
+    color: var(--zse-amber-highlight);
+}
+
+.stat-value-rust {
+    color: var(--zse-rust-soft);
+}
+
+.stat-sub {
+    color: var(--zse-text-dim);
+    font-size: var(--zse-font-sm);
+    margin-top: var(--zse-space-1);
+    white-space: normal;
+}
+
+/* XP & Level Progress Panel */
+.xp-panel {
     background-color: var(--zse-surface-card);
     border-width: 1px;
     border-color: var(--zse-border-subtle);
     border-radius: var(--zse-radius-sm);
-    padding: 14px var(--zse-space-4);
-    margin-right: var(--zse-space-3);
-    flex-direction: column;
-    overflow: hidden;
-}
-
-.sub-panel-last {
-    margin-right: 0;
-}
-
-.sub-panel ScrollView,
-.summary-scroll {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-height: 0;
-}
-
-.section-title {
-    color: var(--zse-amber);
-    font-size: var(--zse-font-md);
-    -unity-font-style: bold;
-    letter-spacing: 1px;
-    margin-bottom: var(--zse-space-sm);
-    padding-bottom: var(--zse-space-xs);
-    border-bottom-width: 1px;
-    border-bottom-color: var(--zse-border-subtle);
-    flex-shrink: 0;
-}
-
-.section-title-spacer {
-    margin-top: 14px;
-}
-
-.title-danger {
-    color: var(--zse-red-bright);
-}
-
-.item-list {
+    padding: 18px 22px;
+    margin-bottom: var(--zse-space-4);
     flex-direction: column;
     flex-shrink: 0;
 }
 
-.item-row {
+.xp-panel-levelup {
+    border-color: var(--zse-border-moss);
+}
+
+.xp-panel-header {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding: 5px var(--zse-space-2);
-    margin-bottom: var(--zse-space-1);
-    background-color: var(--zse-overlay-60);
-    border-width: 1px;
-    border-color: var(--zse-line-16);
-    border-radius: var(--zse-radius-sm);
+    margin-bottom: var(--zse-space-3);
     flex-shrink: 0;
 }
 
-.item-name {
-    color: var(--zse-text-primary);
-    font-size: var(--zse-font-md);
+.xp-level-group {
+    flex-direction: row;
+    align-items: center;
     flex-shrink: 1;
     min-width: 0;
 }
 
-.item-qty {
-    color: var(--zse-amber);
+.xp-level-label {
+    color: var(--zse-text-primary);
+    font-size: var(--zse-font-xl);
+    -unity-font-style: bold;
+    letter-spacing: 1.5px;
+}
+
+.level-up-badge {
+    margin-left: var(--zse-space-3);
+    padding: 3px var(--zse-space-sm);
+    background-color: var(--zse-moss-wash-strong);
+    border-width: 1px;
+    border-color: var(--zse-border-moss);
+    border-radius: var(--zse-radius-sm);
+    color: var(--zse-tritium);
+    font-size: var(--zse-font-xs);
+    -unity-font-style: bold;
+    letter-spacing: 1.2px;
+}
+
+.xp-run-gain-label {
+    color: var(--zse-moss-pale);
     font-size: var(--zse-font-md);
     -unity-font-style: bold;
+    letter-spacing: 0.6px;
     flex-shrink: 0;
-    margin-left: var(--zse-space-2);
 }
 
-.item-qty-lost {
-    color: var(--zse-red-bright);
+.xp-bar-track {
+    width: 100%;
+    height: 18px;
+    background-color: var(--zse-surface-track);
+    border-width: 1px;
+    border-color: var(--zse-border-default);
+    border-radius: var(--zse-radius-sm);
+    overflow: hidden;
+    flex-shrink: 0;
 }
 
-.item-qty-secure {
-    color: var(--zse-moss-bright);
+.xp-bar-fill {
+    height: 100%;
+    width: 0%;
+    background-color: var(--zse-moss-bright);
+    border-radius: var(--zse-radius-xs);
 }
 
-.empty-hint {
+.xp-bar-fill-levelup {
+    background-color: var(--zse-tritium);
+}
+
+.xp-panel-footer {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: var(--zse-space-2);
+    flex-shrink: 0;
+}
+
+.xp-footer-text {
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-base);
+    -unity-font-style: bold;
+}
+
+.xp-footer-remaining {
     color: var(--zse-text-dim);
     font-size: var(--zse-font-base);
-    -unity-font-style: italic;
-    padding-top: var(--zse-space-1);
 }
 
+/* Crew Upkeep Note */
+.crew-upkeep-bar {
+    color: var(--zse-text-secondary);
+    font-size: var(--zse-font-base);
+    background-color: var(--zse-surface-card-alt);
+    border-width: 1px;
+    border-color: var(--zse-border-subtle);
+    border-radius: var(--zse-radius-sm);
+    padding: var(--zse-space-2) var(--zse-space-3);
+    margin-bottom: var(--zse-space-3);
+    white-space: normal;
+    flex-shrink: 0;
+}
+
+/* Footer */
 .modal-footer {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    padding-top: var(--zse-space-3);
+    padding-top: var(--zse-space-4);
     border-top-width: 1px;
     border-top-color: var(--zse-border-subtle);
     flex-shrink: 0;
@@ -302,8 +389,8 @@ Clean-Gritty Tactical Civil-Defense Command Console (tokens from ZseDefaultTheme
 }
 
 .secondary-button {
-    min-width: 210px;
-    height: 44px;
+    min-width: 220px;
+    height: 46px;
     margin-right: var(--zse-space-sm);
     padding-left: var(--zse-space-4);
     padding-right: var(--zse-space-4);
@@ -340,10 +427,10 @@ Clean-Gritty Tactical Civil-Defense Command Console (tokens from ZseDefaultTheme
 }
 
 .primary-button {
-    min-width: 220px;
-    height: 44px;
-    padding-left: var(--zse-space-4);
-    padding-right: var(--zse-space-4);
+    min-width: 230px;
+    height: 46px;
+    padding-left: var(--zse-space-5);
+    padding-right: var(--zse-space-5);
     background-color: var(--zse-amber);
     color: var(--zse-text-dark);
     font-size: var(--zse-font-lg);

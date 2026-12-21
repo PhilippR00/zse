@@ -43,7 +43,14 @@ namespace ZSE.Game.Runtime
             }
 
             ExitSpectatorModeIfActive();
-            if (!_session.CompleteExtraction(isInfected, _currentRaidElapsedSeconds, _currentRaidKills))
+            EnsureRunKillStatsMatchActiveRaid();
+            if (!_session.CompleteExtraction(
+                isInfected,
+                _currentRaidElapsedSeconds,
+                _currentRaidKills,
+                _currentRaidZombieKills,
+                _currentRaidRaiderKills,
+                _currentRaidHeadshotKills))
             {
                 return false;
             }
@@ -79,7 +86,14 @@ namespace ZSE.Game.Runtime
             }
 
             ExitSpectatorModeIfActive();
-            if (!_session.CompleteDeath(deathOutcome, _currentRaidElapsedSeconds, _currentRaidKills))
+            EnsureRunKillStatsMatchActiveRaid();
+            if (!_session.CompleteDeath(
+                deathOutcome,
+                _currentRaidElapsedSeconds,
+                _currentRaidKills,
+                _currentRaidZombieKills,
+                _currentRaidRaiderKills,
+                _currentRaidHeadshotKills))
             {
                 return false;
             }
@@ -260,9 +274,55 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private int _trackedRaidCounterForStats = -1;
+        private int _currentRaidZombieKills;
+        private int _currentRaidRaiderKills;
+        private int _currentRaidHeadshotKills;
+
+        public int CurrentRaidZombieKills => _currentRaidZombieKills;
+        public int CurrentRaidRaiderKills => _currentRaidRaiderKills;
+        public int CurrentRaidHeadshotKills => _currentRaidHeadshotKills;
+
+        private void EnsureRunKillStatsMatchActiveRaid()
+        {
+            if (_session == null)
+            {
+                return;
+            }
+
+            if (_session.RaidCounter != _trackedRaidCounterForStats)
+            {
+                _trackedRaidCounterForStats = _session.RaidCounter;
+                _currentRaidZombieKills = 0;
+                _currentRaidRaiderKills = 0;
+                _currentRaidHeadshotKills = 0;
+            }
+        }
+
         private void HandleReturnToHubRequested() => RequestReturnToHub();
         private void HandleUseAntidoteRequested() => RequestUseAntidote();
-        private void HandleTargetKilled() => RecordKill();
+        private void HandleTargetKilled()
+        {
+            EnsureRunKillStatsMatchActiveRaid();
+            RecordKill();
+            if (_combatBridge != null)
+            {
+                bool isRaider = _combatBridge.LastKilledTarget is RaiderEnemyController;
+                if (isRaider)
+                {
+                    _currentRaidRaiderKills++;
+                }
+                else
+                {
+                    _currentRaidZombieKills++;
+                }
+
+                if (_combatBridge.LastKillWasHeadshot)
+                {
+                    _currentRaidHeadshotKills++;
+                }
+            }
+        }
         private void HandleInventoryCloseRequested() => SetInventoryOverlayOpen(false);
         private void HandleInventoryUseItemRequested(string itemId, string instanceId, bool fromSecure) => RequestUseRaidItem(itemId, instanceId, fromSecure);
         private void HandleInventoryEquipWeaponRequested(string instanceId, bool fromSecure) => RequestEquipRaidWeapon(instanceId, fromSecure);
@@ -721,6 +781,7 @@ namespace ZSE.Game.Runtime
 
         private void SyncSceneState()
         {
+            EnsureRunKillStatsMatchActiveRaid();
             bool inRaid = _session != null && _session.Phase == GameLoopPhase.InRaid;
             EnsureGameSettingsSubscription();
             if (_playerController != null)
@@ -793,6 +854,7 @@ namespace ZSE.Game.Runtime
 
         private void RefreshRaidHud()
         {
+            EnsureRunKillStatsMatchActiveRaid();
             if (_raidHud == null || _session == null || _session.Phase != GameLoopPhase.InRaid)
             {
                 return;
@@ -1560,13 +1622,26 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            EnsureRunKillStatsMatchActiveRaid();
             if (_hostPendingFinishWasExtraction)
             {
-                _session.CompleteExtraction(_hostPendingFinishIsInfected, _currentRaidElapsedSeconds, _currentRaidKills);
+                _session.CompleteExtraction(
+                    _hostPendingFinishIsInfected,
+                    _currentRaidElapsedSeconds,
+                    _currentRaidKills,
+                    _currentRaidZombieKills,
+                    _currentRaidRaiderKills,
+                    _currentRaidHeadshotKills);
             }
             else
             {
-                _session.CompleteDeath(_hostPendingFinishDeathOutcome, _currentRaidElapsedSeconds, _currentRaidKills);
+                _session.CompleteDeath(
+                    _hostPendingFinishDeathOutcome,
+                    _currentRaidElapsedSeconds,
+                    _currentRaidKills,
+                    _currentRaidZombieKills,
+                    _currentRaidRaiderKills,
+                    _currentRaidHeadshotKills);
             }
 
             if (_usingPersistentGameApp && ZseGameApp.Instance != null)
@@ -1682,7 +1757,14 @@ namespace ZSE.Game.Runtime
                 else
                 {
                     ExitSpectatorModeIfActive();
-                    _session?.CompleteDeath(RaidOutcome.Died, _currentRaidElapsedSeconds, _currentRaidKills);
+                    EnsureRunKillStatsMatchActiveRaid();
+                    _session?.CompleteDeath(
+                        RaidOutcome.Died,
+                        _currentRaidElapsedSeconds,
+                        _currentRaidKills,
+                        _currentRaidZombieKills,
+                        _currentRaidRaiderKills,
+                        _currentRaidHeadshotKills);
                     if (_usingPersistentGameApp && ZseGameApp.Instance != null)
                     {
                         ZseGameApp.Instance.RecordRaidCompletedAndSave();
