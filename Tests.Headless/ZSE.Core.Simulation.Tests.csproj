@@ -29,6 +29,8 @@
     <Compile Include="WorldLootSpawnPlannerTests.cs" />
     <Compile Include="Issue52SecureAmmoReloadTests.cs" />
     <Compile Include="CombatVfxAndHeadshotRulesTests.cs" />
+    <Compile Include="LivingWorldAiAndExfilTests.cs" />
+    <Compile Include="LivingWorldDirectorTests.cs" />
   </ItemGroup>
 
 </Project>

@@ -86,12 +86,31 @@ namespace ZSE.Game.Runtime
         private const float StaggerSpeedMultiplier = 0.35f;
         private const float LookAtIkMaxDistanceSq = 24f * 24f;
         private const float FootIkMaxDistanceSq = 22f * 22f;
+        private LivingWorldConfig _livingWorldConfig;
+        private RoamBehaviorConfig _configuredRoamConfig;
+        private bool _hasConfiguredRoamConfig;
+        private bool _isPooledOutdoorRoamer;
+        private int _wanderingPackIndex = -1;
+        private int _wanderingMemberSlot = -1;
+        private EnemyAiLodTier _currentAiLodTier = EnemyAiLodTier.Near;
+        private float _lodTickAccumulator;
+        private bool _hasSnappedRoamWaypoint;
+        private Vector3 _lastRawRoamWaypoint;
+        private Vector3 _lastSnappedRoamWaypoint;
+        private const float RoamNavMeshSnapRadiusMeters = 6.0f;
+        private const float RoamWaypointDiffThresholdSq = 0.25f;
+        private const float DefaultHerdingRadiusMeters = 16.0f;
         private readonly List<AiTargetCandidate> _hostileTargetsBuffer = new List<AiTargetCandidate>(12);
         private readonly List<RaiderEnemyController> _candidateRaidersBuffer = new List<RaiderEnemyController>(12);
         private readonly List<RaidGameCoordinator.SquadCombatTarget> _squadTargetsBuffer = new List<RaidGameCoordinator.SquadCombatTarget>(4);
 
         public int EnemyId => _enemyId;
         public EnemyArchetype Archetype => _archetype;
+        public bool IsPooledOutdoorRoamer => _isPooledOutdoorRoamer;
+        public int WanderingPackIndex => _wanderingPackIndex;
+        public int WanderingMemberSlot => _wanderingMemberSlot;
+        public EnemyAiLodTier CurrentAiLodTier => _currentAiLodTier;
+        public event System.Action<ZombieEnemyController, int, int> WanderingPackMemberDied;
         public Animator CharacterAnimator => _animator;
         public bool HasValidHumanoidAnimator => _animator != null && _animator.avatar != null && _animator.avatar.isValid && _animator.avatar.isHuman;
         public bool HasActiveAnimator => _animator != null && _animator.isActiveAndEnabled && _animator.runtimeAnimatorController != null;
@@ -118,7 +137,134 @@ namespace ZSE.Game.Runtime
                 Vector3 pos = transform.position;
                 _spawnPosition = pos;
                 _state = new EnemyAgentState(_enemyId, _state.Config, new SimVector3(pos.x, pos.y, pos.z));
+                if (_hasConfiguredRoamConfig)
+                {
+                    _state.ConfigureRoaming(_configuredRoamConfig, new SimVector3(pos.x, pos.y, pos.z));
+                }
             }
+        }
+
+        public void ConfigureLivingWorldProfile(
+            RoamBehaviorConfig roamConfig,
+            LivingWorldConfig livingWorldConfig,
+            bool isPooledOutdoorRoamer = false,
+            int wanderingPackIndex = -1,
+            int wanderingMemberSlot = -1)
+        {
+            EnsureInitialized();
+            _livingWorldConfig = livingWorldConfig;
+            _configuredRoamConfig = roamConfig;
+            _hasConfiguredRoamConfig = true;
+            _isPooledOutdoorRoamer = isPooledOutdoorRoamer;
+            _wanderingPackIndex = wanderingPackIndex;
+            _wanderingMemberSlot = wanderingMemberSlot;
+            _hasSnappedRoamWaypoint = false;
+            _lodTickAccumulator = 0f;
+
+            Vector3 pos = transform.position;
+            _state.ConfigureRoaming(roamConfig, new SimVector3(pos.x, pos.y, pos.z));
+        }
+
+        public void SetHordeMarchTarget(Vector3? worldRallyPoint)
+        {
+            EnsureInitialized();
+            if (worldRallyPoint.HasValue)
+            {
+                Vector3 pt = worldRallyPoint.Value;
+                _state.SetHordeMarchTarget(new SimVector3(pt.x, pt.y, pt.z));
+            }
+            else
+            {
+                _state.ClearHordeMarchTarget();
+            }
+        }
+
+        public void ClearHordeMarchTarget()
+        {
+            if (_state != null)
+            {
+                _state.ClearHordeMarchTarget();
+            }
+        }
+
+        public bool ReceiveHerdingPull(Vector3 threatWorldPosition, float graceSecondsMultiplier = 0.75f)
+        {
+            if (!IsAuthority || !isActiveAndEnabled || _state == null || _state.IsDead)
+            {
+                return false;
+            }
+
+            bool pulled = _state.ReceiveHerdingPull(
+                new SimVector3(threatWorldPosition.x, threatWorldPosition.y, threatWorldPosition.z),
+                graceSecondsMultiplier);
+            if (pulled)
+            {
+                _lodTickAccumulator = 0f;
+            }
+
+            return pulled;
+        }
+
+        public void RecycleFromPool(
+            Vector3 spawnPosition,
+            Quaternion spawnRotation,
+            int enemyId,
+            RoamBehaviorConfig roamConfig,
+            LivingWorldConfig livingWorldConfig,
+            bool isPooledOutdoorRoamer = true,
+            int wanderingPackIndex = -1,
+            int wanderingMemberSlot = -1)
+        {
+            if (!gameObject.activeSelf)
+            {
+                gameObject.SetActive(true);
+            }
+
+            EnsureInitialized();
+            if (_agent != null && _agent.enabled)
+            {
+                if (_agent.isOnNavMesh)
+                {
+                    _agent.isStopped = true;
+                    _agent.ResetPath();
+                }
+
+                _agent.enabled = false;
+            }
+
+            _spawnPosition = spawnPosition;
+            _spawnRotation = spawnRotation;
+            transform.SetPositionAndRotation(spawnPosition, spawnRotation);
+            ConfigureDynamicEnemyId(enemyId);
+            ResetForNewRaid();
+            ConfigureLivingWorldProfile(roamConfig, livingWorldConfig, isPooledOutdoorRoamer, wanderingPackIndex, wanderingMemberSlot);
+            _lodTickAccumulator = 0f;
+            _hasSnappedRoamWaypoint = false;
+            _lastRawRoamWaypoint = Vector3.zero;
+            _lastSnappedRoamWaypoint = Vector3.zero;
+            _currentAiLodTier = EnemyAiLodTier.Near;
+        }
+
+        public void DeactivateToPool()
+        {
+            if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+            {
+                _agent.isStopped = true;
+                _agent.ResetPath();
+            }
+
+            ClearHordeMarchTarget();
+            _hasLookAtTarget = false;
+            _lookAtWeight = 0f;
+            _lodTickAccumulator = 0f;
+            _hasSnappedRoamWaypoint = false;
+            _staggerRemaining = 0f;
+            _knockbackRemaining = 0f;
+            _knockbackVelocity = Vector3.zero;
+            _flinchRemaining = 0f;
+            _wanderingPackIndex = -1;
+            _wanderingMemberSlot = -1;
+            gameObject.SetActive(false);
         }
         public EnemyAgentState State => _state;
         public NavMeshAgent NavAgent => _agent;
@@ -268,6 +414,39 @@ namespace ZSE.Game.Runtime
             UpdateKnockback(dt);
 
             Vector3 selfPos = transform.position;
+            float minPlayerDistSq = ComputeNearestLivingPlayerDistanceSq(selfPos);
+            _currentAiLodTier = AiLodEvaluator.EvaluateTier(minPlayerDistSq, _livingWorldConfig);
+
+            float stepDt = dt;
+            if (!IsChasingOrAttacking && _currentAiLodTier != EnemyAiLodTier.Near)
+            {
+                float tickInterval = AiLodEvaluator.GetTickIntervalSeconds(_currentAiLodTier, _livingWorldConfig);
+                _lodTickAccumulator += dt;
+                if (_lodTickAccumulator < tickInterval)
+                {
+                    if (HasActiveAnimator)
+                    {
+                        float lodSpeed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
+                        UpdateAnimatorLocomotion(lodSpeed, false, dt);
+                        UpdateTurnBanking(lodSpeed, dt);
+                    }
+                    else
+                    {
+                        UpdateProceduralLocomotionMotion(dt);
+                    }
+
+                    return;
+                }
+
+                stepDt = _lodTickAccumulator;
+                _lodTickAccumulator = 0f;
+            }
+            else if (_lodTickAccumulator > 0f)
+            {
+                stepDt += _lodTickAccumulator;
+                _lodTickAccumulator = 0f;
+            }
+
             Vector3 selfForward = transform.forward;
             BuildHostileTargets(selfPos, out bool playerAlive);
 
@@ -276,15 +455,41 @@ namespace ZSE.Game.Runtime
                 : _coordinator.CurrentRaidElapsedSeconds;
 
             EnemyTickDecision decision = _state.TickMultiTarget(
-                dt,
+                stepDt,
                 simClock,
                 new SimVector3(selfPos.x, selfPos.y, selfPos.z),
                 new SimVector3(selfForward.x, 0f, selfForward.z),
                 _hostileTargetsBuffer,
                 _coordinator.NoiseBus);
 
+            if (decision.EnteredChaseThisTick && _coordinator != null)
+            {
+                float herdingRadius = _livingWorldConfig != null ? _livingWorldConfig.HerdingRadiusMeters : DefaultHerdingRadiusMeters;
+                if (herdingRadius > 0f)
+                {
+                    float herdingRadiusSq = herdingRadius * herdingRadius;
+                    var threatPos = new Vector3(decision.TargetDestination.X, decision.TargetDestination.Y, decision.TargetDestination.Z);
+                    IReadOnlyList<ZombieEnemyController> activeZombies = _coordinator.ActiveZombies;
+                    for (int i = 0; i < activeZombies.Count; i++)
+                    {
+                        ZombieEnemyController other = activeZombies[i];
+                        if (other == null || other == this || !other.isActiveAndEnabled || !other.IsAlive)
+                        {
+                            continue;
+                        }
+
+                        Vector3 delta = other.transform.position - selfPos;
+                        delta.y = 0f;
+                        if (delta.sqrMagnitude <= herdingRadiusSq)
+                        {
+                            other.ReceiveHerdingPull(threatPos);
+                        }
+                    }
+                }
+            }
+
             UpdateLookAtTargetFromDecision(decision, playerAlive);
-            ApplyNavigationDecision(decision, dt);
+            ApplyNavigationDecision(decision, stepDt);
             if (HasActiveAnimator)
             {
                 float speed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
@@ -364,6 +569,10 @@ namespace ZSE.Game.Runtime
                 _flinchRollDegrees = 0f;
                 _hasLookAtTarget = false;
                 EnterDeadPresentation();
+                if (_wanderingPackIndex >= 0)
+                {
+                    WanderingPackMemberDied?.Invoke(this, _wanderingPackIndex, _wanderingMemberSlot);
+                }
             }
             else
             {
@@ -380,6 +589,11 @@ namespace ZSE.Game.Runtime
         {
             EnsureInitialized();
             _state.Reset();
+            if (_hasConfiguredRoamConfig)
+            {
+                _state.ConfigureRoaming(_configuredRoamConfig, new SimVector3(_spawnPosition.x, _spawnPosition.y, _spawnPosition.z));
+            }
+
             EnsureHitboxesConfigured();
 
             if (_colliders != null)
@@ -402,7 +616,14 @@ namespace ZSE.Game.Runtime
 
             _animEventSeq = 0;
             _lastAnimEventKind = 0;
+            _lastAppliedClientEventSeq = 0;
             _hasClientReplicaState = false;
+            _clientReplicatedDead = false;
+            _lodTickAccumulator = 0f;
+            _hasSnappedRoamWaypoint = false;
+            _lastRawRoamWaypoint = Vector3.zero;
+            _lastSnappedRoamWaypoint = Vector3.zero;
+            _currentAiLodTier = EnemyAiLodTier.Near;
             _staggerRemaining = 0f;
             _knockbackVelocity = Vector3.zero;
             _knockbackRemaining = 0f;
@@ -444,6 +665,7 @@ namespace ZSE.Game.Runtime
                 if (_agent.isOnNavMesh)
                 {
                     _agent.Warp(_spawnPosition);
+                    transform.rotation = _spawnRotation;
                     _agent.ResetPath();
                     _agent.isStopped = false;
                 }
@@ -469,8 +691,66 @@ namespace ZSE.Game.Runtime
 
             if (decision.State == EnemyAiState.Dead)
             {
+                _hasSnappedRoamWaypoint = false;
                 _agent.isStopped = true;
                 return;
+            }
+
+            Vector3 dest;
+            if (decision.State == EnemyAiState.IdlePatrol)
+            {
+                if (decision.IsRoamingPaused)
+                {
+                    _hasSnappedRoamWaypoint = false;
+                    if (!_agent.isStopped)
+                    {
+                        _agent.isStopped = true;
+                        _agent.ResetPath();
+                    }
+
+                    return;
+                }
+
+                var rawDest = new Vector3(decision.TargetDestination.X, decision.TargetDestination.Y, decision.TargetDestination.Z);
+                bool differsFromLast = !_hasSnappedRoamWaypoint ||
+                    (HorizontalDistSq(rawDest, _lastRawRoamWaypoint) > RoamWaypointDiffThresholdSq &&
+                     HorizontalDistSq(rawDest, _lastSnappedRoamWaypoint) > RoamWaypointDiffThresholdSq);
+
+                if (differsFromLast)
+                {
+                    if (NavMesh.SamplePosition(rawDest, out NavMeshHit hit, RoamNavMeshSnapRadiusMeters, NavMesh.AllAreas))
+                    {
+                        _lastRawRoamWaypoint = rawDest;
+                        _lastSnappedRoamWaypoint = hit.position;
+                        _hasSnappedRoamWaypoint = true;
+                        dest = hit.position;
+                        _state.OverrideCurrentRoamWaypoint(new SimVector3(hit.position.x, hit.position.y, hit.position.z));
+                    }
+                    else
+                    {
+                        _hasSnappedRoamWaypoint = false;
+                        _state.NotifyRoamWaypointUnreachable();
+                        _agent.isStopped = true;
+                        return;
+                    }
+                }
+                else
+                {
+                    if (!_agent.pathPending && _agent.pathStatus == NavMeshPathStatus.PathInvalid)
+                    {
+                        _hasSnappedRoamWaypoint = false;
+                        _state.NotifyRoamWaypointUnreachable();
+                        _agent.isStopped = true;
+                        return;
+                    }
+
+                    dest = _lastSnappedRoamWaypoint;
+                }
+            }
+            else
+            {
+                _hasSnappedRoamWaypoint = false;
+                dest = new Vector3(decision.TargetDestination.X, transform.position.y, decision.TargetDestination.Z);
             }
 
             _agent.isStopped = false;
@@ -492,11 +772,53 @@ namespace ZSE.Game.Runtime
 
             _agent.speed = desiredSpeed;
 
-            var dest = new Vector3(decision.TargetDestination.X, transform.position.y, decision.TargetDestination.Z);
-            if ((_agent.destination - dest).sqrMagnitude > 0.16f || !_agent.hasPath)
+            if (HorizontalDistSq(_agent.destination, dest) > 0.16f || !_agent.hasPath)
             {
-                _agent.SetDestination(dest);
+                if (!_agent.SetDestination(dest) && decision.State == EnemyAiState.IdlePatrol)
+                {
+                    _hasSnappedRoamWaypoint = false;
+                    _state.NotifyRoamWaypointUnreachable();
+                    _agent.isStopped = true;
+                }
             }
+        }
+
+        private static float HorizontalDistSq(Vector3 a, Vector3 b)
+        {
+            float dx = a.x - b.x;
+            float dz = a.z - b.z;
+            return (dx * dx) + (dz * dz);
+        }
+
+        private float ComputeNearestLivingPlayerDistanceSq(Vector3 selfPos)
+        {
+            _squadTargetsBuffer.Clear();
+            if (_coordinator != null)
+            {
+                _coordinator.GatherLivingSquadTargetsNonAlloc(_squadTargetsBuffer);
+            }
+            else if (_playerCombat != null && _playerCombat.CombatState != null && !_playerCombat.CombatState.IsDead)
+            {
+                _squadTargetsBuffer.Add(new RaidGameCoordinator.SquadCombatTarget(0UL, _playerCombat.transform.position, _playerCombat.transform));
+            }
+
+            if (_squadTargetsBuffer.Count == 0)
+            {
+                return float.MaxValue;
+            }
+
+            float minSq = float.MaxValue;
+            for (int i = 0; i < _squadTargetsBuffer.Count; i++)
+            {
+                Vector3 d = _squadTargetsBuffer[i].Position - selfPos;
+                float distSq = (d.x * d.x) + (d.z * d.z);
+                if (distSq < minSq)
+                {
+                    minSq = distSq;
+                }
+            }
+
+            return minSq;
         }
 
         private void BuildHostileTargets(Vector3 selfPos, out bool playerAlive)
@@ -1058,6 +1380,24 @@ namespace ZSE.Game.Runtime
 
         private void UpdateLookAtTargetFromDecision(EnemyTickDecision decision, bool playerAlive)
         {
+            if (decision.State == EnemyAiState.IdlePatrol)
+            {
+                if (decision.IsRoamingPaused)
+                {
+                    _lookAtTargetPos = new Vector3(
+                        decision.AmbientLookTarget.X,
+                        transform.position.y + _eyeHeight,
+                        decision.AmbientLookTarget.Z);
+                    _hasLookAtTarget = true;
+                }
+                else
+                {
+                    _hasLookAtTarget = false;
+                }
+
+                return;
+            }
+
             bool activeTarget = decision.State == EnemyAiState.Chase ||
                                 decision.State == EnemyAiState.Attack ||
                                 decision.State == EnemyAiState.InvestigateNoise;
@@ -1097,7 +1437,7 @@ namespace ZSE.Game.Runtime
         /// </summary>
         public void HandleAnimatorIK(int layerIndex)
         {
-            if (layerIndex != 0 || !HasActiveAnimator || !HasValidHumanoidAnimator)
+            if (layerIndex != 0 || !HasActiveAnimator || !HasValidHumanoidAnimator || !AiLodEvaluator.ShouldEnableIk(_currentAiLodTier))
             {
                 return;
             }
@@ -1397,6 +1737,10 @@ namespace ZSE.Game.Runtime
             EnemiesConfig enemiesCfg = JsonConfigLoader.LoadEnemies(_enemiesConfigJson);
             EnemyArchetypeConfig archetypeCfg = enemiesCfg.Get(_archetype);
             _state = new EnemyAgentState(_enemyId, archetypeCfg, new SimVector3(_spawnPosition.x, _spawnPosition.y, _spawnPosition.z));
+            if (_hasConfiguredRoamConfig)
+            {
+                _state.ConfigureRoaming(_configuredRoamConfig, new SimVector3(_spawnPosition.x, _spawnPosition.y, _spawnPosition.z));
+            }
 
             if (_agent != null)
             {

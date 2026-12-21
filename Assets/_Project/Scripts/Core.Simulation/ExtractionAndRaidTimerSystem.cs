@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace ZSE.Core.Simulation
 {
@@ -39,9 +40,9 @@ namespace ZSE.Core.Simulation
             zoneId = "exfil_loud_early",
             displayName = "LAUTE KURZ-EXTRAKTION · ALARM!",
             zoneType = "LoudEarly",
-            countdownSeconds = 10.0,
+            countdownSeconds = 20.0,
             zoneRadiusMeters = 4.0f,
-            alarmNoiseRadiusMeters = 58.0f,
+            alarmNoiseRadiusMeters = 130.0f,
             alarmNoiseIntensity = 1.0f,
             alarmPulseIntervalSeconds = 2.5
         };
@@ -147,6 +148,7 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public sealed class RaidExtractionState
     {
+        private readonly HashSet<int> _consumedSurgeWaveIndices = new HashSet<int>();
         private double _alarmPulseCooldown;
         private long _tickCounter;
 
@@ -168,6 +170,7 @@ namespace ZSE.Core.Simulation
             : 0f;
         public bool HasCompletedExtraction { get; private set; }
         public int AlarmPulsesEmitted { get; private set; }
+        public int LoudSurgeWavesTriggered { get; private set; }
 
         public RaidExtractionState(ExtractionConfig config)
         {
@@ -185,6 +188,8 @@ namespace ZSE.Core.Simulation
             ExtractionElapsedSeconds = 0.0;
             HasCompletedExtraction = false;
             AlarmPulsesEmitted = 0;
+            LoudSurgeWavesTriggered = 0;
+            _consumedSurgeWaveIndices.Clear();
             _alarmPulseCooldown = 0.0;
             _tickCounter = 0;
         }
@@ -259,6 +264,8 @@ namespace ZSE.Core.Simulation
                 ActiveZone = zoneCfg;
                 ActiveZonePosition = activeZoneWorldPosition;
                 ExtractionElapsedSeconds = 0.0;
+                LoudSurgeWavesTriggered = 0;
+                _consumedSurgeWaveIndices.Clear();
                 _alarmPulseCooldown = zoneCfg.AlarmPulseIntervalSeconds;
 
                 if (zoneCfg.EmitsAlarmNoise)
@@ -271,7 +278,9 @@ namespace ZSE.Core.Simulation
                 ActiveZonePosition = activeZoneWorldPosition;
                 ExtractionElapsedSeconds += deltaSeconds;
 
-                if (zoneCfg.EmitsAlarmNoise && zoneCfg.AlarmPulseIntervalSeconds > 0.0)
+                if (ExtractionElapsedSeconds + 1e-6 < zoneCfg.CountdownSeconds &&
+                    zoneCfg.EmitsAlarmNoise &&
+                    zoneCfg.AlarmPulseIntervalSeconds > 0.0)
                 {
                     _alarmPulseCooldown -= deltaSeconds;
                     if (_alarmPulseCooldown <= 0.0)
@@ -293,11 +302,55 @@ namespace ZSE.Core.Simulation
             return RaidTimerUpdateResult.Running;
         }
 
+        /// <summary>
+        /// Consumes the next due loud-extraction surge wave index based on elapsed countdown time.
+        /// Each index in <paramref name="waveTimesSeconds"/> fires at most once per active LoudEarly attempt
+        /// and resets on zone exit/cancel or raid reset.
+        /// </summary>
+        public bool TryConsumeLoudSurgeTrigger(IReadOnlyList<double> waveTimesSeconds, out int waveIndex)
+        {
+            waveIndex = -1;
+            if (!IsExtracting ||
+                ActiveZone == null ||
+                ActiveZone.ZoneType != ExtractionZoneType.LoudEarly ||
+                waveTimesSeconds == null ||
+                waveTimesSeconds.Count == 0)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < waveTimesSeconds.Count; i++)
+            {
+                if (_consumedSurgeWaveIndices.Contains(i))
+                {
+                    continue;
+                }
+
+                double threshold = waveTimesSeconds[i];
+                if (!SimMath.IsFinite(threshold) || threshold < 0.0)
+                {
+                    continue;
+                }
+
+                if (ExtractionElapsedSeconds >= threshold)
+                {
+                    _consumedSurgeWaveIndices.Add(i);
+                    LoudSurgeWavesTriggered++;
+                    waveIndex = i;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public void CancelExtraction()
         {
             IsExtracting = false;
             ActiveZone = null;
             ExtractionElapsedSeconds = 0.0;
+            LoudSurgeWavesTriggered = 0;
+            _consumedSurgeWaveIndices.Clear();
             _alarmPulseCooldown = 0.0;
         }
 

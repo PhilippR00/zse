@@ -108,6 +108,7 @@ namespace ZSE.Game.Runtime
         public int RaiderHitEventsReceived { get; private set; }
         public bool IsUsingPersistentGameApp => _usingPersistentGameApp;
         public SectorDefinition ActiveSector => _activeSector;
+        public LargeMapWorldRuntime LargeMapRuntime => _largeMapRuntime;
         public WeaponCatalogConfig WeaponCatalog => _weaponCatalog;
         public CoopRaidConfig CoopRaidConfig => _coopRaidConfig;
         public CoopRaidParticipantSystem ParticipantSystem => _participantSystem;
@@ -574,8 +575,7 @@ namespace ZSE.Game.Runtime
             ResetPlayerToSpawn();
             if (_largeMapRuntime != null)
             {
-                Vector3 spawnPos = _playerController != null ? _playerController.transform.position : _raidSpawnPosition;
-                _largeMapRuntime.InitializeForNewRaid(spawnPos);
+                _largeMapRuntime.ClearLivingWorldEntitiesForReset(this);
             }
             else
             {
@@ -586,6 +586,10 @@ namespace ZSE.Game.Runtime
             ResetArenaEntities();
             if (_largeMapRuntime != null)
             {
+                Vector3 spawnPos = _playerController != null ? _playerController.transform.position : _raidSpawnPosition;
+                _largeMapRuntime.InitializeForNewRaid(spawnPos);
+                _largeMapRuntime.ApplyLivingWorldRoamingToRaiders(_raiders);
+                _largeMapRuntime.ConfigureStaticSceneZombiesForLivingWorld(_zombies);
                 _largeMapRuntime.SpawnSeededWorldLoot(this, _largeMapRuntime.ActiveWorldLootSeed);
             }
 

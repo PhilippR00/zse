@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
@@ -53,6 +54,9 @@ namespace ZSE.Game.Runtime
         [SerializeField] private float _poiActiveRadiusMeters = 140f;
         [SerializeField] private float _poiHysteresisMeters = 25f;
 
+        [Header("Living World Director (Phase 1)")]
+        [SerializeField] private TextAsset _livingWorldConfigJson;
+
         [Header("Random Horde Spawner")]
         [SerializeField] private bool _hordeEnabled = true;
         [SerializeField] private float _hordeMinIntervalSeconds = 240f;
@@ -93,9 +97,37 @@ namespace ZSE.Game.Runtime
             public override int GetHashCode() => unchecked(((XCm * 397) ^ ZCm) * 397 ^ ZoneKind);
         }
 
+        private sealed class ExfilGuardGroupState
+        {
+            public string ExfilId;
+            public ExtractionZoneBehaviour Zone;
+            public Vector3 Center;
+            public bool IsLoud;
+            public bool IsMaterialized;
+            public int EnemyIdBase;
+            public List<LivingWorldSpawnSpec> PlannedSpecs;
+            public bool[] AliveFlags;
+            public readonly List<ZombieEnemyController> ActiveZombies = new List<ZombieEnemyController>(20);
+            public readonly List<int> ActiveSlots = new List<int>(20);
+        }
+
         private BuildingEnemySpawnZone[] _poiZones = Array.Empty<BuildingEnemySpawnZone>();
         private PoiStreamingPlanner _streamingPlanner;
         private RandomHordeSpawnerState _hordeSpawner;
+        private LivingWorldConfig _livingWorldConfig;
+        private WanderingHordeDirector _wanderingHordeDirector;
+        private readonly Stack<ZombieEnemyController> _walkerPool = new Stack<ZombieEnemyController>(64);
+        private readonly Stack<ZombieEnemyController> _runnerPool = new Stack<ZombieEnemyController>(32);
+        private readonly List<ZombieEnemyController> _activeOutdoorRoamers = new List<ZombieEnemyController>(48);
+        private readonly List<ZombieEnemyController> _activeWanderingHordeZombies = new List<ZombieEnemyController>(64);
+        private readonly List<ZombieEnemyController> _activeExfilGuardZombies = new List<ZombieEnemyController>(48);
+        private readonly List<ZombieEnemyController> _activeSurgeZombies = new List<ZombieEnemyController>(32);
+        private readonly List<OutdoorRoamerSnapshot> _outdoorSnapshotBuffer = new List<OutdoorRoamerSnapshot>(48);
+        private readonly List<ZombieEnemyController> _recycleTempBuffer = new List<ZombieEnemyController>(32);
+        private readonly List<ExfilGuardGroupState> _exfilGroups = new List<ExfilGuardGroupState>(8);
+        private readonly List<BuildingEnemySpawnZone> _zoneDiscoveryBuffer = new List<BuildingEnemySpawnZone>(80);
+        private readonly List<Collider> _floorScanBuffer = new List<Collider>(32);
+        private readonly List<Vector3> _residentialPtBuffer = new List<Vector3>(16);
         private readonly List<SimVector3> _playerPosBuffer = new List<SimVector3>(4);
         private readonly List<ZombieEnemyController> _hordeZombies = new List<ZombieEnemyController>();
         private readonly RaycastHit[] _lootGroundHits = new RaycastHit[12];
@@ -106,9 +138,29 @@ namespace ZSE.Game.Runtime
         private readonly Dictionary<LooseSpotKey, float> _resolvedLooseGroundY = new Dictionary<LooseSpotKey, float>(64);
         private int _raidSeed;
         private float _streamEvalCooldown;
+        private float _outdoorEvalCooldown;
+        private float _hordeTickAccumulator;
+        private float _hordeRallySyncCooldown;
+        private int _outdoorEvalCounter;
+        private int _nextOutdoorEnemyId = 20000;
+        private int _nextSurgeEnemyId = 35000;
         private Transform _worldLootContainer;
+        private Transform _livingWorldPoolContainer;
+        private RaidGameCoordinator _cachedCoordinator;
         private Material _secretSmokeMaterial;
         private const float StreamEvalIntervalSeconds = 0.5f;
+        private const float WanderingHordeTickIntervalSeconds = 0.25f;
+        private const float HordeRallySyncIntervalSeconds = 1.0f;
+        private const float ExfilActivateRadiusMeters = 145f;
+        private const float ExfilDeactivateRadiusMeters = 170f;
+        private const float DeadCorpseRecycleSeconds = 15f;
+        private const float DeadCorpseFarRecycleDistanceMeters = 75f;
+        private const int InitialOutdoorRingPasses = 3;
+        private const int RuntimeResidentialEnemyIdBase = 15000;
+        private const int WanderingHordeEnemyIdBase = 25000;
+        private const int ExfilGuardEnemyIdBase = 30000;
+        private const int OutdoorRoamerEnemyIdBase = 20000;
+        private const int LoudSurgeEnemyIdBase = 35000;
 
         public string SectorId => _sectorId;
         public float WorldSizeMeters => _worldSizeMeters;
@@ -116,7 +168,13 @@ namespace ZSE.Game.Runtime
         public float PoiActiveRadiusMeters => _poiActiveRadiusMeters;
         public int ActivePoiZoneCount { get; private set; }
         public int TotalPoiZoneCount => _poiZones.Length;
+        public int DiscoveredResidentialZoneCount { get; private set; }
         public int SpawnedHordeWaves => _hordeSpawner != null ? _hordeSpawner.WavesSpawned : 0;
+        public int SpawnedExfilSurgeWaves { get; private set; }
+        public LivingWorldConfig ActiveLivingWorldConfig => EnsureLivingWorldConfig();
+        public int ActiveOutdoorRoamerCount => CountLivingActive(_activeOutdoorRoamers);
+        public int ActiveWanderingHordeZombieCount => CountLivingActive(_activeWanderingHordeZombies);
+        public int ActiveExfilGuardCount => CountLivingActive(_activeExfilGuardZombies);
         public IReadOnlyList<LargeMapSpawnPoint> PlayerSpawns => _playerSpawns;
         public IReadOnlyList<OutdoorLootCrateAnchor> OutdoorCrateAnchors => _outdoorCrateAnchors;
         public IReadOnlyList<LooseWorldItemAnchor> LooseItemAnchors => _looseItemAnchors;
@@ -152,6 +210,24 @@ namespace ZSE.Game.Runtime
             return true;
         }
 
+        public void ClearLivingWorldEntitiesForReset(RaidGameCoordinator coordinator = null)
+        {
+            if (coordinator != null)
+            {
+                _cachedCoordinator = coordinator;
+            }
+
+            ClearHordeZombies();
+            BuildingEnemySpawnZone[] existingZones = FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < existingZones.Length; i++)
+            {
+                if (existingZones[i] != null)
+                {
+                    existingZones[i].ResetStreamingForNewRaid();
+                }
+            }
+        }
+
         public void InitializeForNewRaid(Vector3 initialPlayerPos, int? explicitSeed = null)
         {
             if (!IsAuthority)
@@ -177,10 +253,23 @@ namespace ZSE.Game.Runtime
 
                 _raidSeed = nextSeed;
             }
-            ActiveWorldLootSeed = _raidSeed;
-            ClearHordeZombies();
 
-            _poiZones = FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
+            ActiveWorldLootSeed = _raidSeed;
+            SpawnedExfilSurgeWaves = 0;
+            _outdoorEvalCounter = 0;
+            _nextOutdoorEnemyId = OutdoorRoamerEnemyIdBase;
+            _nextSurgeEnemyId = LoudSurgeEnemyIdBase;
+            _hordeTickAccumulator = 0f;
+            _hordeRallySyncCooldown = HordeRallySyncIntervalSeconds;
+            _livingWorldConfig = LoadLivingWorldConfig();
+
+            ClearHordeZombies();
+            Physics.SyncTransforms();
+
+            RaidGameCoordinator coord = ResolveCoordinator();
+            DiscoverAndConfigureBuildingZones();
+            RefreshPoiObstacleCache();
+
             var specs = new List<PoiStreamingZoneSpec>(_poiZones.Length);
             for (int i = 0; i < _poiZones.Length; i++)
             {
@@ -201,8 +290,34 @@ namespace ZSE.Game.Runtime
                     _hordeWalkerRatio),
                 _raidSeed ^ 0x484F5244);
 
+            InitializeExfilGuardGroups();
+
             _streamEvalCooldown = 0f;
+            _outdoorEvalCooldown = _livingWorldConfig.OutdoorEvalIntervalSeconds;
             EvaluateStreamingNow(initialPlayerPos);
+
+            if (_livingWorldConfig.Enabled)
+            {
+                _wanderingHordeDirector = new WanderingHordeDirector(
+                    _livingWorldConfig,
+                    _worldSizeMeters,
+                    _raidSeed ^ 0x57485244,
+                    baseElevationY: 0f);
+                FillPlayerPosBuffer(initialPlayerPos, null);
+                EvaluateExfilStreaming(coord);
+                TickWanderingHordes(0f, coord);
+
+                for (int pass = 0; pass < InitialOutdoorRingPasses; pass++)
+                {
+                    EvaluateOutdoorRoamerRing(coord);
+                }
+
+                ApplyLivingWorldRoamingToRaiders(FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Exclude));
+            }
+            else
+            {
+                _wanderingHordeDirector = null;
+            }
         }
 
         public void TickHost(float deltaTime, Vector3 playerPosition, RaidGameCoordinator coordinator, IReadOnlyList<Vector3> allSquadPositions = null)
@@ -212,11 +327,50 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            if (coordinator != null)
+            {
+                _cachedCoordinator = coordinator;
+            }
+
+            FillPlayerPosBuffer(playerPosition, allSquadPositions);
+
             _streamEvalCooldown -= deltaTime;
             if (_streamEvalCooldown <= 0f)
             {
                 _streamEvalCooldown = StreamEvalIntervalSeconds;
                 EvaluateStreamingNow(playerPosition, allSquadPositions);
+                if (_livingWorldConfig != null && _livingWorldConfig.Enabled)
+                {
+                    EvaluateExfilStreaming(coordinator);
+                }
+            }
+
+            if (_livingWorldConfig != null && _livingWorldConfig.Enabled)
+            {
+                _hordeTickAccumulator += deltaTime;
+                if (_hordeTickAccumulator >= WanderingHordeTickIntervalSeconds)
+                {
+                    float stepDt = _hordeTickAccumulator;
+                    _hordeTickAccumulator = 0f;
+                    TickWanderingHordes(stepDt, coordinator);
+                }
+
+                _hordeRallySyncCooldown -= deltaTime;
+                if (_hordeRallySyncCooldown <= 0f)
+                {
+                    _hordeRallySyncCooldown = HordeRallySyncIntervalSeconds;
+                    SyncActiveHordeMarchTargets();
+                }
+
+                _outdoorEvalCooldown -= deltaTime;
+                if (_outdoorEvalCooldown <= 0f)
+                {
+                    _outdoorEvalCooldown = _livingWorldConfig.OutdoorEvalIntervalSeconds;
+                    EvaluateOutdoorRoamerRing(coordinator);
+                    RecycleStaleDeadDynamicZombies(coordinator);
+                }
+
+                return;
             }
 
             if (_hordeSpawner != null &&
@@ -228,6 +382,150 @@ namespace ZSE.Game.Runtime
             {
                 SpawnHordeWave(wave, coordinator);
             }
+        }
+
+        public void ApplyLivingWorldRoamingToRaiders(IReadOnlyList<RaiderEnemyController> raiders)
+        {
+            if (raiders == null)
+            {
+                return;
+            }
+
+            LivingWorldConfig cfg = EnsureLivingWorldConfig();
+            if (!cfg.Enabled)
+            {
+                return;
+            }
+
+            RoamBehaviorConfig raiderRoam = BuildOutdoorRoamConfig(cfg);
+            for (int i = 0; i < raiders.Count; i++)
+            {
+                RaiderEnemyController raider = raiders[i];
+                if (raider != null)
+                {
+                    raider.ConfigureLivingWorldRoaming(raiderRoam, cfg);
+                }
+            }
+        }
+
+        public void ConfigureStaticSceneZombiesForLivingWorld(IReadOnlyList<ZombieEnemyController> zombies)
+        {
+            if (zombies == null)
+            {
+                return;
+            }
+
+            LivingWorldConfig cfg = EnsureLivingWorldConfig();
+            if (!cfg.Enabled)
+            {
+                return;
+            }
+
+            RoamBehaviorConfig outdoorRoam = BuildOutdoorRoamConfig(cfg);
+            for (int i = 0; i < zombies.Count; i++)
+            {
+                ZombieEnemyController z = zombies[i];
+                if (z == null || z.IsClientReplicaOnly || z.EnemyId >= 500 || z.IsPooledOutdoorRoamer || z.WanderingPackIndex >= 0)
+                {
+                    continue;
+                }
+
+                z.ConfigureLivingWorldProfile(outdoorRoam, cfg, isPooledOutdoorRoamer: false);
+            }
+        }
+
+        public int TriggerLoudExfilSurgeWave(
+            Vector3 exfilWorldPos,
+            int waveIndex,
+            Vector3? playerForwardXZ,
+            RaidGameCoordinator coordinator)
+        {
+            if (!IsAuthority)
+            {
+                return 0;
+            }
+
+            if (coordinator != null)
+            {
+                _cachedCoordinator = coordinator;
+            }
+
+            LivingWorldConfig cfg = EnsureLivingWorldConfig();
+            if (!cfg.Enabled || (_walkerPrefab == null && _runnerPrefab == null))
+            {
+                return 0;
+            }
+
+            SimVector3? simForward = null;
+            if (playerForwardXZ.HasValue)
+            {
+                Vector3 fwd = playerForwardXZ.Value;
+                simForward = new SimVector3(fwd.x, 0f, fwd.z);
+            }
+
+            List<LivingWorldSpawnSpec> specs = ExfilPopulationPlanner.PlanLoudExfilSurgeWave(
+                new SimVector3(exfilWorldPos.x, exfilWorldPos.y, exfilWorldPos.z),
+                waveIndex,
+                _worldSizeMeters,
+                _raidSeed ^ (waveIndex * 6173 + 97),
+                cfg,
+                simForward);
+
+            if (specs.Count == 0)
+            {
+                return 0;
+            }
+
+            // Free room under hardActiveZombieCap by recycling the farthest calm outdoor roamers first.
+            int activeTotal = CountTotalLivingActiveZombies(coordinator);
+            int neededRoom = (activeTotal + specs.Count) - cfg.HardActiveZombieCap;
+            if (neededRoom > 0)
+            {
+                RecycleFarthestCalmOutdoorRoamers(neededRoom, exfilWorldPos, coordinator);
+            }
+
+            RoamBehaviorConfig roamCfg = BuildOutdoorRoamConfig(cfg);
+            int spawned = 0;
+            for (int i = 0; i < specs.Count; i++)
+            {
+                LivingWorldSpawnSpec spec = specs[i];
+                Vector3 desired = new Vector3(spec.Position.X, spec.Position.Y, spec.Position.Z);
+                if (!TryResolveValidOutdoorPosition(desired, null, 0f, out Vector3 validPos))
+                {
+                    if (!TryResolveValidOutdoorPositionNearExfil(exfilWorldPos, cfg.LoudExfilSurgeMinDistanceMeters, cfg.LoudExfilSurgeMaxDistanceMeters, i + waveIndex * 11, out validPos))
+                    {
+                        continue;
+                    }
+                }
+
+                ZombieEnemyController ctrl = RentPooledZombie(
+                    spec.Archetype,
+                    validPos,
+                    Quaternion.Euler(0f, spec.YawDegrees, 0f),
+                    _nextSurgeEnemyId++,
+                    roamCfg,
+                    coordinator,
+                    isPooledOutdoorRoamer: false);
+                if (ctrl == null)
+                {
+                    continue;
+                }
+
+                ctrl.ReceiveHerdingPull(exfilWorldPos, 3.0f);
+                _activeSurgeZombies.Add(ctrl);
+                spawned++;
+            }
+
+            if (spawned > 0)
+            {
+                SpawnedExfilSurgeWaves++;
+                if (waveIndex == 0 && coordinator != null)
+                {
+                    coordinator.ShowToast("ALARMSIRENE! Infizierte stürmen aus allen Richtungen zur Extraktion!", 4.0f);
+                }
+            }
+
+            return spawned;
         }
 
         public void EvaluateStreamingNow(Vector3 playerPosition, IReadOnlyList<Vector3> allSquadPositions = null)
@@ -1162,7 +1460,24 @@ namespace ZSE.Game.Runtime
 
         private void ClearHordeZombies()
         {
-            RaidGameCoordinator coord = FindAnyObjectByType<RaidGameCoordinator>();
+            RaidGameCoordinator coord = ResolveCoordinator();
+
+            ClearActiveZombieList(_activeOutdoorRoamers, coord);
+            ClearActiveZombieList(_activeWanderingHordeZombies, coord);
+            ClearActiveZombieList(_activeExfilGuardZombies, coord);
+            ClearActiveZombieList(_activeSurgeZombies, coord);
+
+            for (int i = 0; i < _exfilGroups.Count; i++)
+            {
+                _exfilGroups[i].ActiveZombies.Clear();
+                _exfilGroups[i].ActiveSlots.Clear();
+                _exfilGroups[i].IsMaterialized = false;
+            }
+
+            _exfilGroups.Clear();
+            DestroyPoolStack(_walkerPool, coord);
+            DestroyPoolStack(_runnerPool, coord);
+
             for (int i = 0; i < _hordeZombies.Count; i++)
             {
                 if (_hordeZombies[i] != null)
@@ -1173,6 +1488,7 @@ namespace ZSE.Game.Runtime
             }
 
             _hordeZombies.Clear();
+
             Transform container = _hordeContainer != null ? _hordeContainer : transform.Find("DynamicHordes");
             if (container != null)
             {
@@ -1181,6 +1497,1091 @@ namespace ZSE.Game.Runtime
                     Destroy(container.GetChild(i).gameObject);
                 }
             }
+
+            Transform poolContainer = _livingWorldPoolContainer != null ? _livingWorldPoolContainer : transform.Find("LivingWorldPool");
+            if (poolContainer != null)
+            {
+                for (int i = poolContainer.childCount - 1; i >= 0; i--)
+                {
+                    Destroy(poolContainer.GetChild(i).gameObject);
+                }
+            }
+        }
+
+        private LivingWorldConfig EnsureLivingWorldConfig()
+        {
+            if (_livingWorldConfig == null)
+            {
+                _livingWorldConfig = LoadLivingWorldConfig();
+            }
+
+            return _livingWorldConfig;
+        }
+
+        private LivingWorldConfig LoadLivingWorldConfig()
+        {
+            if (_livingWorldConfigJson != null && !string.IsNullOrWhiteSpace(_livingWorldConfigJson.text))
+            {
+                try
+                {
+                    LivingWorldConfigData data = JsonUtility.FromJson<LivingWorldConfigData>(_livingWorldConfigJson.text);
+                    if (data != null)
+                    {
+                        return LivingWorldConfig.FromData(data);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[ZSE] Failed to parse assigned living_world.json; using defaults. {ex.Message}");
+                }
+            }
+
+            try
+            {
+                string dataPath = Path.Combine(Application.dataPath, "_Project", "Data", "living_world.json");
+                if (File.Exists(dataPath))
+                {
+                    string json = File.ReadAllText(dataPath);
+                    LivingWorldConfigData data = JsonUtility.FromJson<LivingWorldConfigData>(json);
+                    if (data != null)
+                    {
+                        return LivingWorldConfig.FromData(data);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to read Assets/_Project/Data/living_world.json; using defaults. {ex.Message}");
+            }
+
+            return LivingWorldConfig.Default();
+        }
+
+        private RoamBehaviorConfig BuildOutdoorRoamConfig(LivingWorldConfig cfg)
+        {
+            float minBound = _worldSizeMeters >= 60f ? 18f : 0f;
+            float maxBound = _worldSizeMeters >= 60f ? Math.Max(minBound + 2f, _worldSizeMeters - 18f) : 0f;
+            return new RoamBehaviorConfig(
+                enabled: true,
+                roamRadiusMeters: cfg.RoamRadiusMeters,
+                minStepMeters: cfg.RoamMinStepMeters,
+                maxStepMeters: cfg.RoamMaxStepMeters,
+                minPauseSeconds: cfg.RoamMinPauseSeconds,
+                maxPauseSeconds: cfg.RoamMaxPauseSeconds,
+                reanchorAfterAlert: true,
+                worldMinBoundMeters: minBound,
+                worldMaxBoundMeters: maxBound);
+        }
+
+        private void DiscoverAndConfigureBuildingZones()
+        {
+            _zoneDiscoveryBuffer.Clear();
+            BuildingEnemySpawnZone[] existingZones = FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
+            GameObject walkableRootGo = GameObject.Find("WalkableNeighborhood");
+            Transform walkableRoot = walkableRootGo != null ? walkableRootGo.transform : null;
+
+            int residentialCount = 0;
+            for (int i = 0; i < existingZones.Length; i++)
+            {
+                BuildingEnemySpawnZone z = existingZones[i];
+                if (z == null)
+                {
+                    continue;
+                }
+
+                bool isResidential = IsResidentialBuildingTransform(z.transform, z.BuildingId, walkableRoot);
+                z.ApplyLivingWorldConfig(_livingWorldConfig, isResidential, _worldSizeMeters);
+                _zoneDiscoveryBuffer.Add(z);
+                if (isResidential)
+                {
+                    residentialCount++;
+                }
+            }
+
+            if (walkableRoot != null && _livingWorldConfig != null && _livingWorldConfig.Enabled)
+            {
+                int childCount = walkableRoot.childCount;
+                for (int i = 0; i < childCount; i++)
+                {
+                    Transform child = walkableRoot.GetChild(i);
+                    if (child == null || !child.gameObject.activeInHierarchy)
+                    {
+                        continue;
+                    }
+
+                    if (child.GetComponent<BuildingEnemySpawnZone>() != null)
+                    {
+                        continue;
+                    }
+
+                    CollectIndoorFloorSpawnPoints(child, _residentialPtBuffer);
+                    if (_residentialPtBuffer.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    var ptsCopy = new List<Vector3>(_residentialPtBuffer);
+                    float walkerRatio = _livingWorldConfig.ResidentialWalkerRatio;
+                    var zoneList = new List<SerializedRoomSpawnZone>(1)
+                    {
+                        new SerializedRoomSpawnZone
+                        {
+                            ZoneId = "res_indoor",
+                            MinCount = 0,
+                            MaxCount = Math.Min(Math.Max(1, _livingWorldConfig.ResidentialMaxZombies), ptsCopy.Count),
+                            WalkerWeight = walkerRatio,
+                            RunnerWeight = Mathf.Max(0f, 1f - walkerRatio),
+                            CandidateWorldPositions = ptsCopy
+                        }
+                    };
+
+                    BuildingEnemySpawnZone runtimeZone = child.gameObject.AddComponent<BuildingEnemySpawnZone>();
+                    runtimeZone.ConfigureRuntimeBuildingZone(
+                        child.name,
+                        0,
+                        _livingWorldConfig.ResidentialMaxZombies,
+                        RuntimeResidentialEnemyIdBase + residentialCount * 10,
+                        _walkerPrefab,
+                        _runnerPrefab,
+                        zoneList,
+                        isResidentialArchetype: true);
+                    runtimeZone.ApplyLivingWorldConfig(_livingWorldConfig, isResidentialArchetype: true, _worldSizeMeters);
+                    _zoneDiscoveryBuffer.Add(runtimeZone);
+                    residentialCount++;
+                }
+            }
+
+            DiscoveredResidentialZoneCount = residentialCount;
+            _poiZones = _zoneDiscoveryBuffer.ToArray();
+        }
+
+        private static bool IsResidentialBuildingTransform(Transform t, string buildingId, Transform walkableRoot)
+        {
+            if (walkableRoot != null && t.IsChildOf(walkableRoot))
+            {
+                return true;
+            }
+
+            string name = t.name;
+            if (name.IndexOf("arch_", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.StartsWith("Walkable_", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return !string.IsNullOrEmpty(buildingId) &&
+                   buildingId.IndexOf("arch_", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private void CollectIndoorFloorSpawnPoints(Transform buildingRoot, List<Vector3> results)
+        {
+            results.Clear();
+            _floorScanBuffer.Clear();
+            buildingRoot.GetComponentsInChildren(includeInactive: false, _floorScanBuffer);
+
+            const int MaxPoints = 12;
+            const float MinSpacingSq = 1.44f;
+            for (int i = 0; i < _floorScanBuffer.Count && results.Count < MaxPoints; i++)
+            {
+                Collider col = _floorScanBuffer[i];
+                if (col == null || col.isTrigger || !IsValidIndoorFloorCollider(col))
+                {
+                    continue;
+                }
+
+                Bounds b = col.bounds;
+                float insetX = Mathf.Min(0.70f, b.extents.x * 0.35f);
+                float insetZ = Mathf.Min(0.70f, b.extents.z * 0.35f);
+                float sampleY = b.max.y + 0.08f;
+
+                int colsX = b.size.x >= 4.2f ? 3 : (b.size.x >= 2.2f ? 2 : 1);
+                int colsZ = b.size.z >= 4.2f ? 3 : (b.size.z >= 2.2f ? 2 : 1);
+
+                for (int ix = 0; ix < colsX && results.Count < MaxPoints; ix++)
+                {
+                    float tx = colsX == 1 ? 0.5f : (float)ix / (colsX - 1);
+                    float px = Mathf.Lerp(b.min.x + insetX, b.max.x - insetX, tx);
+                    for (int iz = 0; iz < colsZ && results.Count < MaxPoints; iz++)
+                    {
+                        float tz = colsZ == 1 ? 0.5f : (float)iz / (colsZ - 1);
+                        float pz = Mathf.Lerp(b.min.z + insetZ, b.max.z - insetZ, tz);
+                        Vector3 probe = new Vector3(px, sampleY, pz);
+
+                        if (!NavMesh.SamplePosition(probe, out NavMeshHit hit, 1.1f, NavMesh.AllAreas))
+                        {
+                            continue;
+                        }
+
+                        if (Mathf.Abs(hit.position.y - b.max.y) > 0.35f)
+                        {
+                            continue;
+                        }
+
+                        bool tooClose = false;
+                        for (int r = 0; r < results.Count; r++)
+                        {
+                            Vector3 delta = results[r] - hit.position;
+                            if (delta.x * delta.x + delta.z * delta.z < MinSpacingSq && Mathf.Abs(delta.y) < 0.8f)
+                            {
+                                tooClose = true;
+                                break;
+                            }
+                        }
+
+                        if (!tooClose)
+                        {
+                            results.Add(hit.position);
+                        }
+                    }
+                }
+            }
+        }
+
+        private void InitializeExfilGuardGroups()
+        {
+            _exfilGroups.Clear();
+            if (_livingWorldConfig == null || !_livingWorldConfig.Enabled)
+            {
+                return;
+            }
+
+            ExtractionZoneBehaviour[] exfils = FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Exclude);
+            if (exfils == null || exfils.Length == 0)
+            {
+                return;
+            }
+
+            Array.Sort(exfils, CompareExfilsDeterministically);
+            for (int i = 0; i < exfils.Length; i++)
+            {
+                ExtractionZoneBehaviour z = exfils[i];
+                if (z == null)
+                {
+                    continue;
+                }
+
+                Vector3 c = z.transform.position;
+                bool isLoud = z.ZoneType == ExtractionZoneType.LoudEarly;
+                string exfilId = $"{z.gameObject.name}_{i:D2}";
+                List<LivingWorldSpawnSpec> planned = ExfilPopulationPlanner.PlanExfilGuards(
+                    exfilId,
+                    new SimVector3(c.x, c.y, c.z),
+                    isLoud,
+                    _worldSizeMeters,
+                    _raidSeed ^ (i * 4099 + 31),
+                    _livingWorldConfig);
+
+                var group = new ExfilGuardGroupState
+                {
+                    ExfilId = exfilId,
+                    Zone = z,
+                    Center = c,
+                    IsLoud = isLoud,
+                    IsMaterialized = false,
+                    EnemyIdBase = ExfilGuardEnemyIdBase + i * 32,
+                    PlannedSpecs = planned,
+                    AliveFlags = new bool[planned.Count]
+                };
+
+                for (int s = 0; s < group.AliveFlags.Length; s++)
+                {
+                    group.AliveFlags[s] = true;
+                }
+
+                _exfilGroups.Add(group);
+            }
+        }
+
+        private static int CompareExfilsDeterministically(ExtractionZoneBehaviour a, ExtractionZoneBehaviour b)
+        {
+            if (ReferenceEquals(a, b)) return 0;
+            if (a == null) return 1;
+            if (b == null) return -1;
+            Vector3 pa = a.transform.position;
+            Vector3 pb = b.transform.position;
+            int cmp = Mathf.RoundToInt(pa.x * 10f).CompareTo(Mathf.RoundToInt(pb.x * 10f));
+            if (cmp != 0) return cmp;
+            cmp = Mathf.RoundToInt(pa.z * 10f).CompareTo(Mathf.RoundToInt(pb.z * 10f));
+            if (cmp != 0) return cmp;
+            return string.CompareOrdinal(a.gameObject.name, b.gameObject.name);
+        }
+
+        private void EvaluateExfilStreaming(RaidGameCoordinator coordinator)
+        {
+            if (_exfilGroups.Count == 0 || _livingWorldConfig == null || !_livingWorldConfig.Enabled)
+            {
+                return;
+            }
+
+            float actSq = ExfilActivateRadiusMeters * ExfilActivateRadiusMeters;
+            float deactSq = ExfilDeactivateRadiusMeters * ExfilDeactivateRadiusMeters;
+
+            for (int i = 0; i < _exfilGroups.Count; i++)
+            {
+                ExfilGuardGroupState group = _exfilGroups[i];
+                float nearestSq = ComputeNearestSquadDistanceSqXZ(group.Center);
+                if (!group.IsMaterialized && nearestSq <= actSq)
+                {
+                    MaterializeExfilGroup(group, coordinator);
+                }
+                else if (group.IsMaterialized && nearestSq > deactSq)
+                {
+                    DematerializeExfilGroup(group, coordinator);
+                }
+            }
+        }
+
+        private void MaterializeExfilGroup(ExfilGuardGroupState group, RaidGameCoordinator coordinator)
+        {
+            group.IsMaterialized = true;
+            if (_walkerPrefab == null && _runnerPrefab == null)
+            {
+                return;
+            }
+
+            float minBound = _worldSizeMeters >= 60f ? 18f : 0f;
+            float maxBound = _worldSizeMeters >= 60f ? Math.Max(minBound + 2f, _worldSizeMeters - 18f) : 0f;
+            float guardRoamRadius = group.IsLoud ? 46f : 42f;
+            var guardRoam = new RoamBehaviorConfig(
+                enabled: true,
+                roamRadiusMeters: guardRoamRadius,
+                minStepMeters: 8f,
+                maxStepMeters: 22f,
+                minPauseSeconds: _livingWorldConfig.RoamMinPauseSeconds,
+                maxPauseSeconds: _livingWorldConfig.RoamMaxPauseSeconds,
+                reanchorAfterAlert: true,
+                worldMinBoundMeters: minBound,
+                worldMaxBoundMeters: maxBound);
+
+            int activeCount = CountTotalLivingActiveZombies(coordinator);
+            for (int slot = 0; slot < group.PlannedSpecs.Count; slot++)
+            {
+                if (!group.AliveFlags[slot] || activeCount >= _livingWorldConfig.HardActiveZombieCap)
+                {
+                    continue;
+                }
+
+                LivingWorldSpawnSpec spec = group.PlannedSpecs[slot];
+                Vector3 desired = new Vector3(spec.Position.X, spec.Position.Y, spec.Position.Z);
+                if (!TryResolveValidOutdoorPosition(desired, null, 0f, out Vector3 validPos))
+                {
+                    float minR = group.IsLoud ? _livingWorldConfig.LoudExfilGuardMinRadiusMeters : _livingWorldConfig.QuietExfilGuardMinRadiusMeters;
+                    float maxR = group.IsLoud ? _livingWorldConfig.LoudExfilGuardMaxRadiusMeters : _livingWorldConfig.QuietExfilGuardMaxRadiusMeters;
+                    if (!TryResolveValidOutdoorPositionNearExfil(group.Center, minR, maxR, slot * 7 + group.EnemyIdBase, out validPos))
+                    {
+                        continue;
+                    }
+                }
+
+                ZombieEnemyController ctrl = RentPooledZombie(
+                    spec.Archetype,
+                    validPos,
+                    Quaternion.Euler(0f, spec.YawDegrees, 0f),
+                    group.EnemyIdBase + slot,
+                    guardRoam,
+                    coordinator,
+                    isPooledOutdoorRoamer: false);
+                if (ctrl == null)
+                {
+                    continue;
+                }
+
+                group.ActiveZombies.Add(ctrl);
+                group.ActiveSlots.Add(slot);
+                _activeExfilGuardZombies.Add(ctrl);
+                activeCount++;
+            }
+        }
+
+        private void DematerializeExfilGroup(ExfilGuardGroupState group, RaidGameCoordinator coordinator)
+        {
+            for (int i = 0; i < group.ActiveZombies.Count; i++)
+            {
+                ZombieEnemyController ctrl = group.ActiveZombies[i];
+                int slot = group.ActiveSlots[i];
+                if (ctrl != null)
+                {
+                    if (!ctrl.IsAlive && slot >= 0 && slot < group.AliveFlags.Length)
+                    {
+                        group.AliveFlags[slot] = false;
+                    }
+
+                    _activeExfilGuardZombies.Remove(ctrl);
+                    ReturnPooledZombie(ctrl, coordinator);
+                }
+            }
+
+            group.ActiveZombies.Clear();
+            group.ActiveSlots.Clear();
+            group.IsMaterialized = false;
+        }
+
+        private void TickWanderingHordes(float deltaSeconds, RaidGameCoordinator coordinator)
+        {
+            if (_wanderingHordeDirector == null || _livingWorldConfig == null || !_livingWorldConfig.Enabled)
+            {
+                return;
+            }
+
+            WanderingHordeTickUpdate update = _wanderingHordeDirector.Tick(deltaSeconds, _playerPosBuffer);
+            for (int i = 0; i < update.DeactivatedPackIndices.Count; i++)
+            {
+                DematerializeWanderingPack(update.DeactivatedPackIndices[i], coordinator);
+            }
+
+            for (int i = 0; i < update.ActivatedPackIndices.Count; i++)
+            {
+                MaterializeWanderingPack(_wanderingHordeDirector.GetPack(update.ActivatedPackIndices[i]), coordinator);
+            }
+        }
+
+        private void MaterializeWanderingPack(WanderingHordePackState pack, RaidGameCoordinator coordinator)
+        {
+            if (pack == null || pack.AliveMemberCount <= 0 || (_walkerPrefab == null && _runnerPrefab == null))
+            {
+                return;
+            }
+
+            RoamBehaviorConfig packRoam = BuildOutdoorRoamConfig(_livingWorldConfig);
+            Vector3 rallyWorld = ResolveOutdoorGroundPoint(pack.RallyPoint.X, pack.RallyPoint.Z, pack.RallyPoint.Y);
+            int activeCount = CountTotalLivingActiveZombies(coordinator);
+
+            for (int slot = 0; slot < pack.TotalMemberCount; slot++)
+            {
+                if (!pack.IsMemberAlive(slot) || activeCount >= _livingWorldConfig.HardActiveZombieCap)
+                {
+                    continue;
+                }
+
+                SimVector3 simPos = pack.GetMemberWorldPosition(slot, _worldSizeMeters);
+                Vector3 desired = new Vector3(simPos.X, simPos.Y, simPos.Z);
+                if (!TryResolveValidOutdoorPosition(desired, _playerPosBuffer, 18f, out Vector3 validPos))
+                {
+                    if (!TryResolveValidOutdoorPosition(rallyWorld, _playerPosBuffer, 18f, out validPos))
+                    {
+                        continue;
+                    }
+                }
+
+                ZombieEnemyController ctrl = RentPooledZombie(
+                    pack.GetMemberArchetype(slot),
+                    validPos,
+                    Quaternion.Euler(0f, pack.FacingYawDegrees, 0f),
+                    WanderingHordeEnemyIdBase + pack.PackIndex * 32 + slot,
+                    packRoam,
+                    coordinator,
+                    isPooledOutdoorRoamer: false,
+                    wanderingPackIndex: pack.PackIndex,
+                    wanderingMemberSlot: slot);
+                if (ctrl == null)
+                {
+                    continue;
+                }
+
+                ctrl.WanderingPackMemberDied -= HandleWanderingPackMemberDied;
+                ctrl.WanderingPackMemberDied += HandleWanderingPackMemberDied;
+                ctrl.SetHordeMarchTarget(rallyWorld);
+                _activeWanderingHordeZombies.Add(ctrl);
+                activeCount++;
+            }
+        }
+
+        private void DematerializeWanderingPack(int packIndex, RaidGameCoordinator coordinator)
+        {
+            for (int i = _activeWanderingHordeZombies.Count - 1; i >= 0; i--)
+            {
+                ZombieEnemyController ctrl = _activeWanderingHordeZombies[i];
+                if (ctrl == null)
+                {
+                    _activeWanderingHordeZombies.RemoveAt(i);
+                    continue;
+                }
+
+                if (ctrl.WanderingPackIndex == packIndex)
+                {
+                    _activeWanderingHordeZombies.RemoveAt(i);
+                    ReturnPooledZombie(ctrl, coordinator);
+                }
+            }
+        }
+
+        private void SyncActiveHordeMarchTargets()
+        {
+            if (_wanderingHordeDirector == null)
+            {
+                return;
+            }
+
+            for (int i = _activeWanderingHordeZombies.Count - 1; i >= 0; i--)
+            {
+                ZombieEnemyController ctrl = _activeWanderingHordeZombies[i];
+                if (ctrl == null)
+                {
+                    _activeWanderingHordeZombies.RemoveAt(i);
+                    continue;
+                }
+
+                if (!ctrl.IsAlive || !ctrl.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                int packIdx = ctrl.WanderingPackIndex;
+                if (packIdx < 0 || packIdx >= _wanderingHordeDirector.PackCount)
+                {
+                    continue;
+                }
+
+                WanderingHordePackState pack = _wanderingHordeDirector.GetPack(packIdx);
+                Vector3 rallyWorld = ResolveOutdoorGroundPoint(pack.RallyPoint.X, pack.RallyPoint.Z, pack.RallyPoint.Y);
+                ctrl.SetHordeMarchTarget(rallyWorld);
+            }
+        }
+
+        private void HandleWanderingPackMemberDied(ZombieEnemyController zombie, int packIndex, int memberSlotIndex)
+        {
+            _wanderingHordeDirector?.MarkPackMemberDead(packIndex, memberSlotIndex);
+        }
+
+        private void EvaluateOutdoorRoamerRing(RaidGameCoordinator coordinator)
+        {
+            if (_livingWorldConfig == null || !_livingWorldConfig.Enabled || _playerPosBuffer.Count == 0)
+            {
+                return;
+            }
+
+            if (_walkerPrefab == null && _runnerPrefab == null)
+            {
+                return;
+            }
+
+            _outdoorSnapshotBuffer.Clear();
+            for (int i = _activeOutdoorRoamers.Count - 1; i >= 0; i--)
+            {
+                ZombieEnemyController ctrl = _activeOutdoorRoamers[i];
+                if (ctrl == null)
+                {
+                    _activeOutdoorRoamers.RemoveAt(i);
+                    continue;
+                }
+
+                if (!ctrl.IsAlive || !ctrl.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                Vector3 p = ctrl.transform.position;
+                _outdoorSnapshotBuffer.Add(new OutdoorRoamerSnapshot(
+                    ctrl.EnemyId,
+                    new SimVector3(p.x, p.y, p.z),
+                    ctrl.IsChasingOrAttacking));
+            }
+
+            bool isNight = coordinator != null && coordinator.Atmosphere != null && coordinator.Atmosphere.IsNight;
+            int totalActive = CountTotalLivingActiveZombies(coordinator);
+            _outdoorEvalCounter++;
+
+            OutdoorRoamerRingUpdate update = OutdoorRoamerRingPlanner.PlanRingUpdate(
+                _playerPosBuffer,
+                _outdoorSnapshotBuffer,
+                totalActive,
+                _worldSizeMeters,
+                isNight,
+                unchecked(_raidSeed ^ (int)((uint)_outdoorEvalCounter * 2654435761u)),
+                _livingWorldConfig);
+
+            for (int r = 0; r < update.RecycleIds.Count; r++)
+            {
+                int id = update.RecycleIds[r];
+                for (int i = _activeOutdoorRoamers.Count - 1; i >= 0; i--)
+                {
+                    ZombieEnemyController ctrl = _activeOutdoorRoamers[i];
+                    if (ctrl != null && ctrl.EnemyId == id)
+                    {
+                        _activeOutdoorRoamers.RemoveAt(i);
+                        ReturnPooledZombie(ctrl, coordinator);
+                        break;
+                    }
+                }
+            }
+
+            RoamBehaviorConfig outdoorRoam = BuildOutdoorRoamConfig(_livingWorldConfig);
+            float minSafeBubble = _livingWorldConfig.OutdoorSpawnMinDistanceMeters * 0.90f;
+            for (int s = 0; s < update.NewSpawns.Count; s++)
+            {
+                LivingWorldSpawnSpec spec = update.NewSpawns[s];
+                Vector3 desired = new Vector3(spec.Position.X, spec.Position.Y, spec.Position.Z);
+                if (!TryResolveValidOutdoorPosition(desired, _playerPosBuffer, minSafeBubble, out Vector3 validPos))
+                {
+                    continue;
+                }
+
+                ZombieEnemyController ctrl = RentPooledZombie(
+                    spec.Archetype,
+                    validPos,
+                    Quaternion.Euler(0f, spec.YawDegrees, 0f),
+                    _nextOutdoorEnemyId++,
+                    outdoorRoam,
+                    coordinator,
+                    isPooledOutdoorRoamer: true);
+                if (ctrl != null)
+                {
+                    _activeOutdoorRoamers.Add(ctrl);
+                }
+            }
+        }
+
+        private void RecycleStaleDeadDynamicZombies(RaidGameCoordinator coordinator)
+        {
+            float farSq = DeadCorpseFarRecycleDistanceMeters * DeadCorpseFarRecycleDistanceMeters;
+
+            for (int i = _activeOutdoorRoamers.Count - 1; i >= 0; i--)
+            {
+                ZombieEnemyController ctrl = _activeOutdoorRoamers[i];
+                if (ctrl == null)
+                {
+                    _activeOutdoorRoamers.RemoveAt(i);
+                    continue;
+                }
+
+                if (!ctrl.IsAlive && (ctrl.DeadCorpseElapsed >= DeadCorpseRecycleSeconds || ComputeNearestSquadDistanceSqXZ(ctrl.transform.position) > farSq))
+                {
+                    _activeOutdoorRoamers.RemoveAt(i);
+                    ReturnPooledZombie(ctrl, coordinator);
+                }
+            }
+
+            for (int i = _activeSurgeZombies.Count - 1; i >= 0; i--)
+            {
+                ZombieEnemyController ctrl = _activeSurgeZombies[i];
+                if (ctrl == null)
+                {
+                    _activeSurgeZombies.RemoveAt(i);
+                    continue;
+                }
+
+                if (!ctrl.IsAlive && (ctrl.DeadCorpseElapsed >= DeadCorpseRecycleSeconds || ComputeNearestSquadDistanceSqXZ(ctrl.transform.position) > farSq))
+                {
+                    _activeSurgeZombies.RemoveAt(i);
+                    ReturnPooledZombie(ctrl, coordinator);
+                }
+            }
+        }
+
+        private void RecycleFarthestCalmOutdoorRoamers(int count, Vector3 anchorPos, RaidGameCoordinator coordinator)
+        {
+            _recycleTempBuffer.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                ZombieEnemyController farthest = null;
+                float farthestDistSq = -1f;
+                for (int j = 0; j < _activeOutdoorRoamers.Count; j++)
+                {
+                    ZombieEnemyController cand = _activeOutdoorRoamers[j];
+                    if (cand == null || !cand.gameObject.activeInHierarchy || cand.IsChasingOrAttacking || _recycleTempBuffer.Contains(cand))
+                    {
+                        continue;
+                    }
+
+                    Vector3 d = cand.transform.position - anchorPos;
+                    float dSq = d.x * d.x + d.z * d.z;
+                    if (dSq > farthestDistSq)
+                    {
+                        farthestDistSq = dSq;
+                        farthest = cand;
+                    }
+                }
+
+                if (farthest == null)
+                {
+                    break;
+                }
+
+                _recycleTempBuffer.Add(farthest);
+            }
+
+            for (int i = 0; i < _recycleTempBuffer.Count; i++)
+            {
+                ZombieEnemyController ctrl = _recycleTempBuffer[i];
+                _activeOutdoorRoamers.Remove(ctrl);
+                ReturnPooledZombie(ctrl, coordinator);
+            }
+
+            _recycleTempBuffer.Clear();
+        }
+
+        private ZombieEnemyController RentPooledZombie(
+            EnemyArchetype archetype,
+            Vector3 spawnPosition,
+            Quaternion spawnRotation,
+            int enemyId,
+            RoamBehaviorConfig roamConfig,
+            RaidGameCoordinator coordinator,
+            bool isPooledOutdoorRoamer,
+            int wanderingPackIndex = -1,
+            int wanderingMemberSlot = -1)
+        {
+            Stack<ZombieEnemyController> pool = archetype == EnemyArchetype.Runner ? _runnerPool : _walkerPool;
+            ZombieEnemyController ctrl = null;
+            while (pool.Count > 0 && ctrl == null)
+            {
+                ctrl = pool.Pop();
+            }
+
+            if (ctrl == null)
+            {
+                GameObject prefab = archetype == EnemyArchetype.Runner ? _runnerPrefab : _walkerPrefab;
+                if (prefab == null)
+                {
+                    prefab = _walkerPrefab != null ? _walkerPrefab : _runnerPrefab;
+                }
+
+                if (prefab == null)
+                {
+                    return null;
+                }
+
+                Transform poolRoot = GetOrCreateLivingWorldPoolContainer();
+                GameObject inst = Instantiate(prefab, spawnPosition, spawnRotation, poolRoot);
+                inst.name = $"Pool_{archetype}_{enemyId}";
+                ctrl = inst.GetComponent<ZombieEnemyController>();
+                if (ctrl == null)
+                {
+                    Destroy(inst);
+                    return null;
+                }
+            }
+
+            ctrl.RecycleFromPool(
+                spawnPosition,
+                spawnRotation,
+                enemyId,
+                roamConfig,
+                _livingWorldConfig,
+                isPooledOutdoorRoamer,
+                wanderingPackIndex,
+                wanderingMemberSlot);
+            coordinator?.RegisterDynamicZombie(ctrl);
+            return ctrl;
+        }
+
+        private void ReturnPooledZombie(ZombieEnemyController ctrl, RaidGameCoordinator coordinator)
+        {
+            if (ctrl == null)
+            {
+                return;
+            }
+
+            ctrl.WanderingPackMemberDied -= HandleWanderingPackMemberDied;
+            coordinator?.UnregisterDynamicZombie(ctrl);
+            ctrl.DeactivateToPool();
+            if (ctrl.Archetype == EnemyArchetype.Runner)
+            {
+                _runnerPool.Push(ctrl);
+            }
+            else
+            {
+                _walkerPool.Push(ctrl);
+            }
+        }
+
+        private bool TryResolveValidOutdoorPosition(
+            Vector3 desiredPos,
+            IReadOnlyList<SimVector3> squadPositions,
+            float minPlayerDistanceMeters,
+            out Vector3 validPos)
+        {
+            validPos = desiredPos;
+            float edgeMargin = _worldSizeMeters >= 60f ? 18f : 2f;
+            float maxBound = _worldSizeMeters >= 60f ? Math.Max(edgeMargin + 2f, _worldSizeMeters - edgeMargin) : 600f;
+            float px = Mathf.Clamp(desiredPos.x, edgeMargin, maxBound);
+            float pz = Mathf.Clamp(desiredPos.z, edgeMargin, maxBound);
+
+            if (IsTooCloseToSquad(px, pz, squadPositions, minPlayerDistanceMeters))
+            {
+                return false;
+            }
+
+            if (IsInsideMainPoiObb(px, pz, 0.75f))
+            {
+                return false;
+            }
+
+            float baseGroundY = ResolveTerrainOrFallbackY(px, pz, desiredPos.y, out bool hasTerrain);
+            Vector3 skyOrigin = new Vector3(px, baseGroundY + 45f, pz);
+            if (TryFindHighestStaticHit(skyOrigin, 65f, out RaycastHit skyHit))
+            {
+                if (!IsValidOutdoorGroundCollider(skyHit.collider) || Vector3.Angle(Vector3.up, skyHit.normal) > 30f)
+                {
+                    return false;
+                }
+
+                if (hasTerrain && (skyHit.point.y < baseGroundY - 0.5f || skyHit.point.y > baseGroundY + 1.1f))
+                {
+                    return false;
+                }
+
+                baseGroundY = skyHit.point.y;
+            }
+            else if (!hasTerrain)
+            {
+                return false;
+            }
+
+            Vector3 probe = new Vector3(px, baseGroundY, pz);
+            if (!NavMesh.SamplePosition(probe, out NavMeshHit navHit, 8.0f, NavMesh.AllAreas))
+            {
+                return false;
+            }
+
+            if (Mathf.Abs(navHit.position.y - baseGroundY) > 1.25f)
+            {
+                return false;
+            }
+
+            if (IsTooCloseToSquad(navHit.position.x, navHit.position.z, squadPositions, minPlayerDistanceMeters))
+            {
+                return false;
+            }
+
+            float snapDistSq = (navHit.position.x - px) * (navHit.position.x - px) +
+                               (navHit.position.z - pz) * (navHit.position.z - pz);
+            if (snapDistSq > 2.25f)
+            {
+                if (IsInsideMainPoiObb(navHit.position.x, navHit.position.z, 0.5f))
+                {
+                    return false;
+                }
+
+                Vector3 snapSky = new Vector3(navHit.position.x, navHit.position.y + 45f, navHit.position.z);
+                if (TryFindHighestStaticHit(snapSky, 55f, out RaycastHit snapHit))
+                {
+                    if (!IsValidOutdoorGroundCollider(snapHit.collider) || Mathf.Abs(snapHit.point.y - navHit.position.y) > 0.9f)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            validPos = navHit.position;
+            return true;
+        }
+
+        private bool TryResolveValidOutdoorPositionNearExfil(
+            Vector3 exfilCenter,
+            float minRadius,
+            float maxRadius,
+            int seedOffset,
+            out Vector3 validPos)
+        {
+            validPos = exfilCenter;
+            uint rng = DeterministicRng.MixSeed(_raidSeed, unchecked((uint)(seedOffset + 17) * 0x9E3779B9u));
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                double angle = DeterministicRng.NextUnitDouble(ref rng) * Math.PI * 2.0;
+                float dist = minRadius + (float)(DeterministicRng.NextUnitDouble(ref rng) * Math.Max(1f, maxRadius - minRadius));
+                Vector3 candidate = new Vector3(
+                    exfilCenter.x + (float)Math.Cos(angle) * dist,
+                    exfilCenter.y,
+                    exfilCenter.z + (float)Math.Sin(angle) * dist);
+                if (TryResolveValidOutdoorPosition(candidate, null, 0f, out validPos))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private Vector3 ResolveOutdoorGroundPoint(float x, float z, float fallbackY)
+        {
+            float y = ResolveTerrainOrFallbackY(x, z, fallbackY, out _);
+            return new Vector3(x, y, z);
+        }
+
+        private static float ResolveTerrainOrFallbackY(float x, float z, float fallbackY, out bool hasTerrain)
+        {
+            hasTerrain = false;
+            Terrain activeTerrain = Terrain.activeTerrain;
+            if (activeTerrain != null && activeTerrain.terrainData != null)
+            {
+                Vector3 tPos = activeTerrain.transform.position;
+                Vector3 tSize = activeTerrain.terrainData.size;
+                if (x >= tPos.x && x <= tPos.x + tSize.x && z >= tPos.z && z <= tPos.z + tSize.z)
+                {
+                    hasTerrain = true;
+                    return activeTerrain.SampleHeight(new Vector3(x, 0f, z)) + tPos.y;
+                }
+            }
+
+            return fallbackY;
+        }
+
+        private bool IsInsideMainPoiObb(float x, float z, float marginMeters)
+        {
+            for (int i = 0; i < _cachedPoiObstacleObbs.Count; i++)
+            {
+                if (_cachedPoiObstacleObbs[i].DistanceToPoint(x, z) < marginMeters)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsTooCloseToSquad(float x, float z, IReadOnlyList<SimVector3> squadPositions, float minDistanceMeters)
+        {
+            if (squadPositions == null || minDistanceMeters <= 0f)
+            {
+                return false;
+            }
+
+            float minSq = minDistanceMeters * minDistanceMeters;
+            for (int i = 0; i < squadPositions.Count; i++)
+            {
+                float dx = x - squadPositions[i].X;
+                float dz = z - squadPositions[i].Z;
+                if (dx * dx + dz * dz < minSq)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private float ComputeNearestSquadDistanceSqXZ(Vector3 point)
+        {
+            float nearestSq = float.MaxValue;
+            for (int i = 0; i < _playerPosBuffer.Count; i++)
+            {
+                float dx = point.x - _playerPosBuffer[i].X;
+                float dz = point.z - _playerPosBuffer[i].Z;
+                float dSq = dx * dx + dz * dz;
+                if (dSq < nearestSq)
+                {
+                    nearestSq = dSq;
+                }
+            }
+
+            return nearestSq;
+        }
+
+        private void FillPlayerPosBuffer(Vector3 playerPosition, IReadOnlyList<Vector3> allSquadPositions)
+        {
+            _playerPosBuffer.Clear();
+            if (allSquadPositions != null && allSquadPositions.Count > 0)
+            {
+                for (int i = 0; i < allSquadPositions.Count; i++)
+                {
+                    Vector3 p = allSquadPositions[i];
+                    _playerPosBuffer.Add(new SimVector3(p.x, p.y, p.z));
+                }
+            }
+            else
+            {
+                _playerPosBuffer.Add(new SimVector3(playerPosition.x, playerPosition.y, playerPosition.z));
+            }
+        }
+
+        private static int CountLivingActive(List<ZombieEnemyController> list)
+        {
+            int count = 0;
+            for (int i = 0; i < list.Count; i++)
+            {
+                ZombieEnemyController z = list[i];
+                if (z != null && z.gameObject.activeInHierarchy && z.IsAlive)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        private static int CountTotalLivingActiveZombies(RaidGameCoordinator coordinator)
+        {
+            if (coordinator == null)
+            {
+                return 0;
+            }
+
+            IReadOnlyList<ZombieEnemyController> all = coordinator.ActiveZombies;
+            int count = 0;
+            for (int i = 0; i < all.Count; i++)
+            {
+                ZombieEnemyController z = all[i];
+                if (z != null && z.gameObject.activeInHierarchy && z.IsAlive)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        private void ClearActiveZombieList(List<ZombieEnemyController> list, RaidGameCoordinator coord)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                ZombieEnemyController z = list[i];
+                if (z != null)
+                {
+                    z.WanderingPackMemberDied -= HandleWanderingPackMemberDied;
+                    z.enabled = false;
+                    z.gameObject.SetActive(false);
+                    coord?.UnregisterDynamicZombie(z);
+                    Destroy(z.gameObject);
+                }
+            }
+
+            list.Clear();
+        }
+
+        private static void DestroyPoolStack(Stack<ZombieEnemyController> pool, RaidGameCoordinator coord)
+        {
+            while (pool.Count > 0)
+            {
+                ZombieEnemyController z = pool.Pop();
+                if (z != null)
+                {
+                    z.enabled = false;
+                    z.gameObject.SetActive(false);
+                    coord?.UnregisterDynamicZombie(z);
+                    Destroy(z.gameObject);
+                }
+            }
+        }
+
+        private RaidGameCoordinator ResolveCoordinator()
+        {
+            if (_cachedCoordinator == null)
+            {
+                _cachedCoordinator = FindAnyObjectByType<RaidGameCoordinator>();
+            }
+
+            return _cachedCoordinator;
+        }
+
+        private Transform GetOrCreateLivingWorldPoolContainer()
+        {
+            if (_livingWorldPoolContainer != null)
+            {
+                return _livingWorldPoolContainer;
+            }
+
+            Transform existing = transform.Find("LivingWorldPool");
+            if (existing != null)
+            {
+                _livingWorldPoolContainer = existing;
+                return _livingWorldPoolContainer;
+            }
+
+            var go = new GameObject("LivingWorldPool");
+            go.transform.SetParent(transform, false);
+            _livingWorldPoolContainer = go.transform;
+            return _livingWorldPoolContainer;
         }
 
         private Transform GetOrCreateHordeContainer()
