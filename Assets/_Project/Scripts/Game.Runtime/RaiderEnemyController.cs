@@ -740,7 +740,8 @@ namespace ZSE.Game.Runtime
                     surfaceType,
                     hitZone,
                     isRanged,
-                    isKill);
+                    isKill,
+                    _raiderId);
             }
         }
 

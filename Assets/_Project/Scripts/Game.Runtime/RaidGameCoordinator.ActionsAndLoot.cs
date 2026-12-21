@@ -1918,7 +1918,8 @@ namespace ZSE.Game.Runtime
             CombatSurfaceType surfaceType,
             CombatHitZone hitZone,
             bool isRanged,
-            bool isKill)
+            bool isKill,
+            int raiderId = -1)
         {
             if (!IsAuthority)
             {
@@ -1942,8 +1943,8 @@ namespace ZSE.Game.Runtime
 
             var evt = new CoopCombatVfxNetEvent
             {
-                AttackerClientId = CoopCombatVfxNetEvent.RaiderAttackerId,
-                WeaponIdCode = CoopCombatVfxNetEvent.EncodeWeaponId(isRanged ? "gun_carbine_556" : "melee_crowbar"),
+                AttackerClientId = raiderId >= 0 ? (ulong)(uint)raiderId : CoopCombatVfxNetEvent.RaiderAttackerId,
+                WeaponIdCode = CoopCombatVfxNetEvent.EncodeWeaponId(isRanged ? "gun_carbine_556" : "melee_combat_knife"),
                 AttachmentFlags = 0,
                 MuzzlePosition = muzzlePos,
                 MuzzleForward = muzzleForward.sqrMagnitude > 0.0001f ? muzzleForward.normalized : Vector3.forward,

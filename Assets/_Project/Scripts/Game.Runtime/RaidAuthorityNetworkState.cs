@@ -1767,27 +1767,68 @@ namespace ZSE.Game.Runtime
                     vfx.PlayMuzzleFire(in muzzleEvt);
                 }
             }
-            else if (evt.IsRaider && evt.HasMuzzle && !evt.IsMelee)
+            else if (evt.IsRaider)
             {
-                string raiderWeaponId = string.IsNullOrEmpty(weaponId) ? "gun_carbine_556" : weaponId;
-                if (vfx != null)
+                EnsureSceneEnemyLookups();
+                RaiderEnemyController raider = null;
+                if (evt.AttackerClientId != CoopCombatVfxNetEvent.RaiderAttackerId && evt.AttackerClientId <= int.MaxValue)
                 {
-                    var raiderMuzzleEvt = new CombatMuzzleFireEvent
+                    int raiderId = (int)evt.AttackerClientId;
+                    if (!_sceneRaidersById.TryGetValue(raiderId, out raider) || raider == null)
                     {
-                        MuzzlePosition = evt.MuzzlePosition,
-                        MuzzleForward = muzzleFwd,
-                        MuzzleRight = muzzleRight,
-                        MuzzleUp = muzzleUp,
-                        WeaponId = raiderWeaponId,
-                        Attachments = WeaponAttachmentFlags.None,
-                        PelletCount = 1,
-                        IsFirstPerson = false,
-                        BarrelHeat01 = 0.2f
-                    };
-                    vfx.PlayMuzzleFire(in raiderMuzzleEvt);
+                        RebuildSceneEnemyLookups();
+                        _sceneRaidersById.TryGetValue(raiderId, out raider);
+                    }
                 }
 
-                _cachedAudio?.PlayRaiderGunshot(evt.MuzzlePosition);
+                if (raider == null)
+                {
+                    float bestDistSq = 3.5f * 3.5f;
+                    foreach (KeyValuePair<int, RaiderEnemyController> kvp in _sceneRaidersById)
+                    {
+                        RaiderEnemyController candidate = kvp.Value;
+                        if (candidate == null || !candidate.isActiveAndEnabled)
+                        {
+                            continue;
+                        }
+
+                        float dSq = (candidate.transform.position - evt.MuzzlePosition).sqrMagnitude;
+                        if (dSq <= bestDistSq)
+                        {
+                            bestDistSq = dSq;
+                            raider = candidate;
+                        }
+                    }
+                }
+
+                raider?.MarkExplicitWorldVfxPlayed();
+
+                if (evt.IsMelee)
+                {
+                    _cachedAudio?.PlayRaiderMelee(evt.MuzzlePosition);
+                }
+                else if (evt.HasMuzzle)
+                {
+                    string raiderWeaponId = string.IsNullOrEmpty(weaponId) ? "gun_carbine_556" : weaponId;
+                    if (vfx != null)
+                    {
+                        var raiderMuzzleEvt = new CombatMuzzleFireEvent
+                        {
+                            MuzzlePosition = evt.MuzzlePosition,
+                            MuzzleForward = muzzleFwd,
+                            MuzzleRight = muzzleRight,
+                            MuzzleUp = muzzleUp,
+                            WeaponId = raiderWeaponId,
+                            Attachments = WeaponAttachmentFlags.None,
+                            PelletCount = 1,
+                            IsFirstPerson = false,
+                            BarrelHeat01 = 0.2f
+                        };
+                        vfx.PlayMuzzleFire(in raiderMuzzleEvt);
+                    }
+
+                    _cachedAudio?.PlayRaiderGunshot(evt.MuzzlePosition);
+                }
             }
 
             if (!evt.IsMelee && evt.HasMuzzle && vfx != null)

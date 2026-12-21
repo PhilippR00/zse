@@ -569,6 +569,23 @@ namespace ZSE.Tests.PlayMode
             Assert.That(decoded.Flags, Is.EqualTo(original.Flags));
             Assert.That(decoded.PelletCount, Is.EqualTo(original.PelletCount));
 
+            // 1b) Raider melee encodes as blade (melee_combat_knife) and RaiderId fits in AttackerClientId
+            const int sampleRaiderId = 2001;
+            var raiderMeleeEvt = new CoopCombatVfxNetEvent
+            {
+                AttackerClientId = (ulong)(uint)sampleRaiderId,
+                WeaponIdCode = CoopCombatVfxNetEvent.EncodeWeaponId("melee_combat_knife"),
+                Flags = CoopCombatVfxNetEvent.FlagRaider | CoopCombatVfxNetEvent.FlagMelee | CoopCombatVfxNetEvent.FlagHitTarget,
+                SurfaceType = (byte)CombatSurfaceType.Flesh,
+                PelletCount = 1
+            };
+            Assert.That(raiderMeleeEvt.IsRaider, Is.True);
+            Assert.That(raiderMeleeEvt.IsMelee, Is.True);
+            Assert.That((int)raiderMeleeEvt.AttackerClientId, Is.EqualTo(sampleRaiderId));
+            string raiderMeleeWeapon = CoopCombatVfxNetEvent.DecodeWeaponId(raiderMeleeEvt.WeaponIdCode);
+            Assert.That(raiderMeleeWeapon, Is.EqualTo("melee_combat_knife"));
+            Assert.That(CombatImpactRules.ClassifyMeleeCategory(raiderMeleeWeapon), Is.EqualTo(MeleeWeaponCategory.Blade));
+
             // 2) CoopRemotePlayerAvatar uses central ZseCombatAndWorldVfx pipeline
             ZseCombatAndWorldVfx vfx = EnsureVfxInScene();
             var avatarGo = new GameObject("Test_RemoteAvatar");
