@@ -1365,24 +1365,7 @@ namespace ZSE.Game.Runtime
 
             if (_bodyCollider != null)
             {
-                if (ActiveVisualProfile.ColliderHeightMeters > 0.1f && ActiveVisualProfile.ColliderRadiusMeters > 0.05f)
-                {
-                    _bodyCollider.radius = ActiveVisualProfile.ColliderRadiusMeters;
-                    _bodyCollider.height = ActiveVisualProfile.ColliderHeightMeters;
-                    _bodyCollider.center = new Vector3(0f, ActiveVisualProfile.ColliderHeightMeters * 0.5f, 0f);
-                }
-                else if (_archetype == EnemyArchetype.Runner)
-                {
-                    _bodyCollider.radius = 0.28f;
-                    _bodyCollider.height = 1.26f;
-                    _bodyCollider.center = new Vector3(0f, 0.63f, 0f);
-                }
-                else
-                {
-                    _bodyCollider.radius = 0.30f;
-                    _bodyCollider.height = 1.36f;
-                    _bodyCollider.center = new Vector3(0f, 0.68f, 0f);
-                }
+                ApplyBodyColliderDimensions();
             }
 
             if (_headHitboxCollider == null)
@@ -2037,12 +2020,50 @@ namespace ZSE.Game.Runtime
 
             if (_bodyCollider != null)
             {
-                _bodyCollider.radius = ActiveVisualProfile.ColliderRadiusMeters;
-                _bodyCollider.height = ActiveVisualProfile.ColliderHeightMeters;
-                _bodyCollider.center = new Vector3(0f, ActiveVisualProfile.ColliderHeightMeters * 0.5f, 0f);
+                ApplyBodyColliderDimensions();
             }
 
             SyncHeadHitboxTransform();
+        }
+
+        private void ApplyBodyColliderDimensions()
+        {
+            if (_bodyCollider == null)
+            {
+                return;
+            }
+
+            if (ActiveVisualProfile.ColliderHeightMeters > 0.1f && ActiveVisualProfile.ColliderRadiusMeters > 0.05f)
+            {
+                // Keep body capsule strictly torso-only so headshots against HeadHitbox are never swallowed.
+                float fullHeight = ActiveVisualProfile.ColliderHeightMeters;
+                float torsoScale = _archetype == EnemyArchetype.Runner ? 0.72f : 0.777f;
+                float torsoHeight = Mathf.Clamp(fullHeight * torsoScale, 0.75f, 1.60f);
+                if (_cachedHeadBone != null)
+                {
+                    float headAboveFeet = _cachedHeadBone.position.y - transform.position.y;
+                    if (headAboveFeet > 0.65f)
+                    {
+                        torsoHeight = Mathf.Min(torsoHeight, Mathf.Max(0.75f, headAboveFeet - 0.10f));
+                    }
+                }
+
+                _bodyCollider.radius = ActiveVisualProfile.ColliderRadiusMeters;
+                _bodyCollider.height = torsoHeight;
+                _bodyCollider.center = new Vector3(0f, torsoHeight * 0.5f, 0f);
+            }
+            else if (_archetype == EnemyArchetype.Runner)
+            {
+                _bodyCollider.radius = 0.28f;
+                _bodyCollider.height = 1.26f;
+                _bodyCollider.center = new Vector3(0f, 0.63f, 0f);
+            }
+            else
+            {
+                _bodyCollider.radius = 0.30f;
+                _bodyCollider.height = 1.36f;
+                _bodyCollider.center = new Vector3(0f, 0.68f, 0f);
+            }
         }
 
         private ZseProceduralAudio ResolveProceduralAudio()
