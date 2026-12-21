@@ -709,6 +709,8 @@ def _composite_zombie_garment_textures(
     mud_rgb=(0.16, 0.135, 0.10),
     blood_rgb=(0.16, 0.018, 0.015),
     normal_size=None,
+    fade_contrast=0.28,
+    weave_contrast=0.36,
 ):
     """
     Composites Cycles UV AO + 3D spatial blood/mud mask + MakeHuman cloth fold Normal/AO
@@ -754,7 +756,7 @@ def _composite_zombie_garment_textures(
         half = size // 2
         w_tile = _load_rgba_array(weave_tex_path, half)[:, :, 0]
         w_arr = np.tile(w_tile, (2, 2))
-        w_mod = 0.82 + 0.36 * w_arr
+        w_mod = (1.0 - weave_contrast * 0.5) + weave_contrast * w_arr
     else:
         w_mod = np.ones((size, size), dtype=np.float32)
 
@@ -780,7 +782,7 @@ def _composite_zombie_garment_textures(
     )
 
     for c in range(3):
-        col = base_rgb[c] * w_mod * detail_mod * (0.86 + 0.28 * fade_m)
+        col = base_rgb[c] * w_mod * detail_mod * ((1.0 - fade_contrast * 0.5) + fade_contrast * fade_m)
         col = col * (0.64 + 0.36 * ao_arr)
         col = col * (1.0 - cavity * grime_strength) + grime_rgb[c] * (cavity * grime_strength)
         col = col * (1.0 - convex * edge_wear) + wear_rgb[c] * (convex * edge_wear)
@@ -1442,6 +1444,36 @@ def build_zombie_runner_v2_assembly(bcr_mod, tex_dir):
 # Phase 2B Shared Helpers (Archetypes: Howler, Riot, Crawler, Bruiser)
 # ---------------------------------------------------------------------------
 
+def _sanitize_mesh_for_unity(obj, merge_dist=0.0, recalc_normals=False, fix_non_manifold=False):
+    """Eliminates n-gons, non-planar quads, degenerate faces & optional seam doubles/non-manifold wings (0 Unity FBX warnings!)."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    if merge_dist > 0.0:
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=merge_dist)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-4, edges=bm.edges)
+    bmesh.ops.triangulate(bm, faces=bm.faces, quad_method="SHORT_EDGE", ngon_method="BEAUTY")
+    bad_f = [f for f in bm.faces if f.calc_area() < 1e-8 or len({v.index for v in f.verts}) < 3]
+    if bad_f:
+        bmesh.ops.delete(bm, geom=bad_f, context="FACES")
+    if fix_non_manifold:
+        bm.edges.ensure_lookup_table()
+        nm_del = set()
+        for e in bm.edges:
+            if len(e.link_faces) > 2:
+                for extra_f in sorted(e.link_faces, key=lambda f: f.calc_area())[:-2]:
+                    nm_del.add(extra_f)
+        if nm_del:
+            bmesh.ops.delete(bm, geom=list(nm_del), context="FACES")
+    orph = [v for v in bm.verts if len(v.link_faces) == 0]
+    if orph:
+        bmesh.ops.delete(bm, geom=orph, context="VERTS")
+    if recalc_normals:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
 def _beveled_box_p05(bcr, name, size, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.005, segments=1, mat=None, uv_scale=3.2):
     """Creates a clean beveled box with explicit profile=0.5 (Blender 5.0 safe!)."""
     from mathutils import Euler
@@ -1934,11 +1966,19 @@ def build_zombie_howler_v2_assembly(bcr_mod, tex_dir):
         obj_opt.parent = None
 
     _split_sneakers_socks(sneaker_obj)
+    # Weld any unwelded seam doubles on jeans BEFORE decimate (prevents right-thigh horizontal slit in Unity!)
+    bm_hd = bmesh.new()
+    bm_hd.from_mesh(pants_obj.data)
+    bmesh.ops.remove_doubles(bm_hd, verts=bm_hd.verts, dist=0.0015)
+    bm_hd.to_mesh(pants_obj.data)
+    bm_hd.free()
+    pants_obj.data.update()
 
     for obj_opt, ratio in ((shirt_obj, 0.54), (pants_obj, 0.65), (sneaker_obj, 0.22)):
         bcr_mod.decimate_mesh(obj_opt, ratio=ratio)
         bcr_mod.set_smooth(obj_opt, True)
         ensure_canonical_uvmap(obj_opt)
+    _sanitize_mesh_for_unity(pants_obj, merge_dist=0.001, recalc_normals=False)
 
     # Stretch the front collar slightly downward to expose Howler's sinewy blood-drenched throat
     for v in shirt_obj.data.vertices:
@@ -2010,11 +2050,12 @@ def build_zombie_howler_v2_assembly(bcr_mod, tex_dir):
     )
     _composite_zombie_garment_textures(
         tex_dir, "T_Char_Zombie_Howler_Shirt", ao_s, wear_s,
-        base_rgb=(0.20, 0.24, 0.27),
+        base_rgb=(0.30, 0.36, 0.41),
         mh_normal_path=mh_sw_norm, mh_ao_path=None, mh_diffuse_path=mh_sw_diff,
         weave_tex_path=knit_weave, size=1024, ao_size=512, normal_size=1024,
-        grime_strength=0.46, edge_wear=0.14, blood_strength=1.0, use_mh_diffuse_detail=0.20,
-        blood_rgb=(0.068, 0.006, 0.005),
+        grime_strength=0.38, edge_wear=0.22, blood_strength=0.92, use_mh_diffuse_detail=0.20,
+        grime_rgb=(0.16, 0.145, 0.13), mud_rgb=(0.18, 0.16, 0.13), blood_rgb=(0.32, 0.032, 0.026),
+        fade_contrast=0.30, weave_contrast=0.38,
     )
 
     ao_j = os.path.join(tex_dir, "_tmp_h_jeans_ao.png")
@@ -2023,15 +2064,17 @@ def build_zombie_howler_v2_assembly(bcr_mod, tex_dir):
     _bake_3d_wear_blood_mask(
         pants_obj, wear_j, size=1024,
         chest_blood_z=(0.45, 0.78), chest_blood_strength=0.28,
-        cuff_blood_strength=0.14, mud_top_z=0.62, mud_strength=0.66,
+        cuff_blood_strength=0.14, mud_top_z=0.62, mud_strength=0.62,
     )
     _composite_zombie_garment_textures(
         tex_dir, "T_Char_Zombie_Howler_Jeans", ao_j, wear_j,
-        base_rgb=(0.11, 0.14, 0.19),
+        base_rgb=(0.36, 0.43, 0.52),
         mh_normal_path=None, mh_ao_path=os.path.join(suit2_dir, "male_casualsuit02_ao.png"),
         mh_diffuse_path=os.path.join(suit2_dir, "male_casualsuit02_diffuse.png"),
         weave_tex_path=ripstop_weave, size=1024, ao_size=512,
-        grime_strength=0.48, edge_wear=0.24, blood_strength=0.48, use_mh_diffuse_detail=0.35,
+        grime_strength=0.30, edge_wear=0.22, blood_strength=0.45, use_mh_diffuse_detail=0.28,
+        grime_rgb=(0.19, 0.17, 0.14), mud_rgb=(0.22, 0.19, 0.14), blood_rgb=(0.32, 0.036, 0.030),
+        fade_contrast=0.30, weave_contrast=0.38,
     )
 
     _remove_tmp_files(tex_dir, ("_tmp_h_shirt_ao.png", "_tmp_h_shirt_wear.png", "_tmp_h_jeans_ao.png", "_tmp_h_jeans_wear.png"))
@@ -2053,7 +2096,7 @@ def build_zombie_howler_v2_assembly(bcr_mod, tex_dir):
     bpy.data.materials.remove(mat_tmp_j)
 
     l1 = bcr_mod.join_objects([pants_obj, sneaker_obj], "L1_Base_HowlerJeansSneakers")
-    bind_multi_bone_gear(l1, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
+    bind_multi_bone_gear(l1, body_ref, rig, smooth_iters=3, smooth_factor=0.45)
 
     shirt_obj.name = "L2_Shirt_ZombieHowler"
     bind_multi_bone_gear(shirt_obj, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
@@ -2562,10 +2605,14 @@ def build_zombie_riot_v2_assembly(bcr_mod, tex_dir):
 
     # Build Heavy Ballistic Vest + Helmet + Knee Pads
     vest_obj, stripe_z = _build_riot_ballistic_vest(bcr_mod, uniform_top, rig)
+    _sanitize_mesh_for_unity(vest_obj, merge_dist=0.0, recalc_normals=True, fix_non_manifold=True)
     mat_helmet_tmp = bpy.data.materials.new("_TmpRiotHelmet")
     helmet_core, visor_obj, helmet_trim = _build_riot_helmet_and_visor(
         bcr_mod, body_ref, rig, mat_helmet_tmp, mat_visor, shared["rubber"], shared["gunmetal"],
     )
+    _sanitize_mesh_for_unity(helmet_core, merge_dist=0.0, recalc_normals=True, fix_non_manifold=True)
+    _sanitize_mesh_for_unity(visor_obj, merge_dist=0.0, recalc_normals=True, fix_non_manifold=True)
+    _sanitize_mesh_for_unity(helmet_trim, merge_dist=0.0, recalc_normals=True, fix_non_manifold=True)
     knee_pads = _build_riot_knee_pads(bcr_mod, pants_obj, rig, shared["rubber"])
 
     # L0 Head + Eyes + Eyebrows
@@ -2621,12 +2668,13 @@ def build_zombie_riot_v2_assembly(bcr_mod, tex_dir):
     pants_obj.hide_render = False
     _composite_zombie_garment_textures(
         tex_dir, "T_Char_Zombie_Riot_Uniform", ao_u, wear_u,
-        base_rgb=(0.10, 0.145, 0.23),
+        base_rgb=(0.32, 0.40, 0.52),
         mh_normal_path=None, mh_ao_path=None,
         mh_diffuse_path=None,
         weave_tex_path=ripstop_weave, size=1024, ao_size=512,
-        grime_strength=0.38, edge_wear=0.16, blood_strength=0.68, use_mh_diffuse_detail=0.0,
-        blood_rgb=(0.068, 0.006, 0.005),
+        grime_strength=0.28, edge_wear=0.18, blood_strength=0.62, use_mh_diffuse_detail=0.0,
+        grime_rgb=(0.17, 0.17, 0.19), mud_rgb=(0.20, 0.18, 0.15), blood_rgb=(0.32, 0.036, 0.030),
+        fade_contrast=0.30, weave_contrast=0.38,
     )
 
     # 2. Vest Albedo 1024 (with yellow-grey civil-defense stripe + grime + blood!) + AO 512 + MOLLE Normal 1024
@@ -2652,20 +2700,20 @@ def build_zombie_riot_v2_assembly(bcr_mod, tex_dir):
     cw_tile = _load_rgba_array(cordura_weave, 512)[:, :, 0]
     cw_arr = np.tile(cw_tile, (2, 2))
 
-    # Crisp muted yellow-grey civil-defense reflective band weathered with grime & blood!
-    vest_base = (0.13, 0.14, 0.15)
-    stripe_col = (0.58, 0.52, 0.16)
-    blood_col = (0.16, 0.018, 0.015)
-    grime_col = (0.10, 0.09, 0.075)
+    # Crisp muted yellow-grey civil-defense reflective band calibrated for Unity URP Linear+ACES!
+    vest_base = (0.37, 0.39, 0.42)
+    stripe_col = (0.84, 0.78, 0.30)
+    blood_col = (0.30, 0.036, 0.030)
+    grime_col = (0.19, 0.18, 0.16)
     cavity = np.clip((0.84 - v_ao) / 0.60, 0.0, 1.0)
-    scuff = np.clip(0.82 + 0.36 * cw_arr, 0.65, 1.18)
+    scuff = np.clip(0.84 + 0.34 * cw_arr, 0.72, 1.18)
 
     v_alb = np.ones((1024, 1024, 4), dtype=np.float32)
     for c in range(3):
         col = vest_base[c] * scuff * (0.86 + 0.24 * molle_h)
         col = col * (1.0 - stripe_m * 0.88) + (stripe_col[c] * (0.82 + 0.30 * cw_arr)) * (stripe_m * 0.88)
-        col = col * (0.60 + 0.40 * v_ao)
-        col = col * (1.0 - cavity * 0.38) + grime_col[c] * (cavity * 0.38)
+        col = col * (0.68 + 0.32 * v_ao)
+        col = col * (1.0 - cavity * 0.30) + grime_col[c] * (cavity * 0.30)
         col = col * (1.0 - blood_m) + blood_col[c] * blood_m
         v_alb[:, :, c] = np.clip(col, 0.0, 1.0)
     _save_rgba_array(v_alb, os.path.join(tex_dir, "T_Char_Zombie_Riot_Vest_Albedo.png"), colorspace="sRGB", alpha=False)
@@ -2674,7 +2722,7 @@ def build_zombie_riot_v2_assembly(bcr_mod, tex_dir):
     v_height = np.clip(molle_h * 0.68 + cw_arr * 0.32, 0.0, 1.0)
     _generate_height_normal_png(v_height, os.path.join(tex_dir, "T_Char_Zombie_Riot_Vest_Normal.png"), strength=2.8)
 
-    # 3. Helmet Albedo 1024 + AO 512 + Normal 512 (scuffed matte anthracite aramid shell!)
+    # 3. Helmet Albedo 1024 + AO 512 + Normal 512 (readable anthracite aramid shell!)
     ao_hm = os.path.join(tex_dir, "_tmp_ri_helm_ao.png")
     wear_hm = os.path.join(tex_dir, "_tmp_ri_helm_wear.png")
     _bake_single_mesh_ao(helmet_core, ao_hm, size=512, samples=16)
@@ -2685,10 +2733,12 @@ def build_zombie_riot_v2_assembly(bcr_mod, tex_dir):
     )
     _composite_zombie_garment_textures(
         tex_dir, "T_Char_Zombie_Riot_Helmet", ao_hm, wear_hm,
-        base_rgb=(0.13, 0.14, 0.16),
+        base_rgb=(0.37, 0.39, 0.43),
         mh_normal_path=None, mh_ao_path=None, mh_diffuse_path=None,
         weave_tex_path=cordura_weave, size=1024, ao_size=512,
-        grime_strength=0.30, edge_wear=0.22, blood_strength=0.55, use_mh_diffuse_detail=0.0,
+        grime_strength=0.28, edge_wear=0.30, blood_strength=0.50, use_mh_diffuse_detail=0.0,
+        grime_rgb=(0.16, 0.15, 0.14), mud_rgb=(0.20, 0.18, 0.15), blood_rgb=(0.30, 0.036, 0.030),
+        fade_contrast=0.30, weave_contrast=0.38,
     )
     # Generate 512x512 subtle micro-grain scuffed composite shell normal (0x plaster!)
     h_tile = _load_rgba_array(cordura_weave, 512)[:, :, 0]
@@ -2984,12 +3034,22 @@ def build_zombie_crawler_v2_assembly(bcr_mod, tex_dir):
         bcr_mod, body_ref, rig, "L0_Crawler_Limbs", _is_bare_arms_knees_or_left_foot, decimate_ratio=0.115,
     )
 
+    # Weld seams BEFORE knee-cut & sanitize/triangulate AFTER (0 thigh slits, 0 Unity n-gons!)
+    bm_cd = bmesh.new()
+    bm_cd.from_mesh(pants_obj.data)
+    bmesh.ops.remove_doubles(bm_cd, verts=bm_cd.verts, dist=0.0015)
+    bm_cd.to_mesh(pants_obj.data)
+    bm_cd.free()
+    pants_obj.data.update()
+
     # Cut organic ragged knee ovals & left cuff on locally-subdivided jeans (NO heavy post-decimate!)
     _cut_ripped_knees_in_jeans(pants_obj, rig, body_ref)
+    _sanitize_mesh_for_unity(pants_obj, merge_dist=0.0008, recalc_normals=False)
     bcr_mod.set_smooth(pants_obj, True)
     ensure_canonical_uvmap(pants_obj)
     _fray_garment_hem(pants_obj, z_max=0.15, amplitude=0.008, radial_flare=0.0015, seed_phase=0.9)
     _tuck_waist_under_sweater(pants_obj, hoodie_obj, body_ref)
+    _sanitize_mesh_for_unity(hoodie_obj, merge_dist=0.0, recalc_normals=False)
 
     # Hair (512x512 alpha!) & Eyebrows
     _prepare_straggly_zombie_hair(
@@ -3048,10 +3108,12 @@ def build_zombie_crawler_v2_assembly(bcr_mod, tex_dir):
     )
     _composite_zombie_garment_textures(
         tex_dir, "T_Char_Zombie_Crawler_Hoodie", ao_h, wear_h,
-        base_rgb=(0.21, 0.16, 0.12),
+        base_rgb=(0.42, 0.34, 0.27),
         mh_normal_path=None, mh_ao_path=None, mh_diffuse_path=os.path.join(hoodie_dir, "shirt-knit.png"),
         weave_tex_path=knit_weave, size=1024, ao_size=512,
-        grime_strength=0.44, edge_wear=0.16, blood_strength=0.78, use_mh_diffuse_detail=0.22,
+        grime_strength=0.40, edge_wear=0.26, blood_strength=0.70, use_mh_diffuse_detail=0.22,
+        grime_rgb=(0.18, 0.15, 0.12), mud_rgb=(0.20, 0.17, 0.13), blood_rgb=(0.32, 0.036, 0.030),
+        fade_contrast=0.30, weave_contrast=0.38,
     )
 
     ao_j = os.path.join(tex_dir, "_tmp_c_jeans_ao.png")
@@ -3059,16 +3121,18 @@ def build_zombie_crawler_v2_assembly(bcr_mod, tex_dir):
     _bake_single_mesh_ao(pants_obj, ao_j, size=512, samples=16)
     _bake_3d_wear_blood_mask(
         pants_obj, wear_j, size=1024,
-        chest_blood_z=(l_knee.z - 0.10, l_knee.z + 0.14), chest_blood_strength=0.88,
-        cuff_blood_strength=0.25, mud_top_z=l_knee.z + 0.18, mud_strength=0.78,
+        chest_blood_z=(l_knee.z - 0.10, l_knee.z + 0.14), chest_blood_strength=0.82,
+        cuff_blood_strength=0.25, mud_top_z=l_knee.z + 0.18, mud_strength=0.68,
     )
     _composite_zombie_garment_textures(
         tex_dir, "T_Char_Zombie_Crawler_Jeans", ao_j, wear_j,
-        base_rgb=(0.17, 0.20, 0.24),
+        base_rgb=(0.37, 0.44, 0.53),
         mh_normal_path=None, mh_ao_path=os.path.join(suit2_dir, "male_casualsuit02_ao.png"),
         mh_diffuse_path=os.path.join(suit2_dir, "male_casualsuit02_diffuse.png"),
         weave_tex_path=ripstop_weave, size=1024, ao_size=512,
-        grime_strength=0.42, edge_wear=0.18, blood_strength=0.82, use_mh_diffuse_detail=0.24,
+        grime_strength=0.30, edge_wear=0.22, blood_strength=0.74, use_mh_diffuse_detail=0.24,
+        grime_rgb=(0.19, 0.17, 0.14), mud_rgb=(0.22, 0.19, 0.14), blood_rgb=(0.32, 0.036, 0.030),
+        fade_contrast=0.30, weave_contrast=0.38,
     )
 
     _remove_tmp_files(tex_dir, ("_tmp_c_hoodie_ao.png", "_tmp_c_hoodie_wear.png", "_tmp_c_jeans_ao.png", "_tmp_c_jeans_wear.png"))
@@ -3092,7 +3156,7 @@ def build_zombie_crawler_v2_assembly(bcr_mod, tex_dir):
     bpy.data.materials.remove(mat_tmp_j)
 
     l1 = bcr_mod.join_objects([pants_obj, sneaker_obj], "L1_Base_CrawlerJeansSneakerR")
-    bind_multi_bone_gear(l1, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
+    bind_multi_bone_gear(l1, body_ref, rig, smooth_iters=3, smooth_factor=0.45)
 
     hoodie_joined = bcr_mod.join_objects([hoodie_obj, lowered_hood], "L2_Hoodie_ZombieCrawler")
     bind_multi_bone_gear(hoodie_joined, body_ref, rig, smooth_iters=2, smooth_factor=0.35)
@@ -3366,6 +3430,7 @@ def build_zombie_bruiser_v2_assembly(bcr_mod, tex_dir):
     # Join top + pants seamlessly as coveralls under the wide tool belt
     _tuck_waist_under_sweater(pants_obj, top_obj, body_ref)
     coveralls = bcr_mod.join_objects([top_obj, pants_obj], "L2_Coveralls_Bruiser")
+    _sanitize_mesh_for_unity(coveralls, merge_dist=0.0005, recalc_normals=False)
 
     shared = _get_shared_reused_materials(bcr_mod, tex_dir)
     mat_skin = bcr_mod.get_or_create_char_material(
@@ -3415,16 +3480,17 @@ def build_zombie_bruiser_v2_assembly(bcr_mod, tex_dir):
         chest_blood_z=(neck_z - 0.30, neck_z + 0.02), chest_blood_strength=0.45,
         cuff_blood_strength=0.42, mud_top_z=0.95, mud_strength=0.42,
     )
-    # UNIFIED deep oil-stained mechanic navy blue across BOTH shirt & pants (mh_ao_path=None!)
+    # UNIFIED readable oil-stained mechanic navy blue across BOTH shirt & pants (Unity ACES calibrated!)
     _composite_zombie_garment_textures(
         tex_dir, "T_Char_Zombie_Bruiser_Coveralls", ao_c, wear_c,
-        base_rgb=(0.11, 0.16, 0.25),
+        base_rgb=(0.29, 0.37, 0.49),
         mh_normal_path=os.path.join(suit_dir, "male_casualsuit03_normal.png"),
         mh_ao_path=None,
         mh_diffuse_path=None,
         weave_tex_path=canvas_weave, size=1024, ao_size=512, normal_size=1024,
-        grime_strength=0.38, edge_wear=0.16, blood_strength=0.52, use_mh_diffuse_detail=0.0,
-        grime_rgb=(0.042, 0.040, 0.036), mud_rgb=(0.048, 0.042, 0.035), blood_rgb=(0.068, 0.006, 0.005),
+        grime_strength=0.36, edge_wear=0.26, blood_strength=0.46, use_mh_diffuse_detail=0.0,
+        grime_rgb=(0.14, 0.14, 0.16), mud_rgb=(0.16, 0.14, 0.12), blood_rgb=(0.30, 0.036, 0.030),
+        fade_contrast=0.30, weave_contrast=0.38,
     )
 
     coveralls.hide_render = True
@@ -3434,16 +3500,17 @@ def build_zombie_bruiser_v2_assembly(bcr_mod, tex_dir):
     _bake_single_mesh_ao(belt_leather, ao_tb, size=512, samples=16)
     _bake_3d_wear_blood_mask(
         belt_leather, wear_tb, size=1024,
-        chest_blood_z=(waist_z - 0.08, waist_z + 0.06), chest_blood_strength=0.35,
-        cuff_blood_strength=0.0, mud_top_z=waist_z + 0.12, mud_strength=0.72,
+        chest_blood_z=(waist_z - 0.08, waist_z + 0.06), chest_blood_strength=0.32,
+        cuff_blood_strength=0.0, mud_top_z=waist_z + 0.12, mud_strength=0.58,
     )
     _composite_zombie_garment_textures(
         tex_dir, "T_Char_Zombie_Bruiser_ToolBelt", ao_tb, wear_tb,
-        base_rgb=(0.13, 0.072, 0.042),
+        base_rgb=(0.46, 0.31, 0.20),
         mh_normal_path=None, mh_ao_path=None, mh_diffuse_path=None,
         weave_tex_path=leather_weave, size=1024, ao_size=512,
-        grime_strength=0.58, edge_wear=0.28, blood_strength=0.45, use_mh_diffuse_detail=0.0,
-        mud_rgb=(0.042, 0.032, 0.024), blood_rgb=(0.062, 0.006, 0.005),
+        grime_strength=0.44, edge_wear=0.34, blood_strength=0.40, use_mh_diffuse_detail=0.0,
+        grime_rgb=(0.18, 0.13, 0.09), mud_rgb=(0.18, 0.14, 0.10), blood_rgb=(0.30, 0.036, 0.030),
+        fade_contrast=0.30, weave_contrast=0.38,
     )
 
     belt_leather.hide_render = True
@@ -3453,16 +3520,17 @@ def build_zombie_bruiser_v2_assembly(bcr_mod, tex_dir):
     _bake_single_mesh_ao(harness_obj, ao_hr, size=512, samples=16)
     _bake_3d_wear_blood_mask(
         harness_obj, wear_hr, size=1024,
-        chest_blood_z=(neck_z - 0.40, neck_z - 0.04), chest_blood_strength=0.55,
-        cuff_blood_strength=0.0, mud_top_z=waist_z + 0.58, mud_strength=0.76,
+        chest_blood_z=(neck_z - 0.40, neck_z - 0.04), chest_blood_strength=0.45,
+        cuff_blood_strength=0.0, mud_top_z=waist_z + 0.58, mud_strength=0.60,
     )
     _composite_zombie_garment_textures(
         tex_dir, "T_Char_Zombie_Bruiser_Harness", ao_hr, wear_hr,
-        base_rgb=(0.36, 0.29, 0.10),
+        base_rgb=(0.62, 0.50, 0.18),
         mh_normal_path=None, mh_ao_path=None, mh_diffuse_path=None,
         weave_tex_path=cordura_weave, size=1024, ao_size=512,
-        grime_strength=0.64, edge_wear=0.18, blood_strength=0.62, use_mh_diffuse_detail=0.0,
-        mud_rgb=(0.055, 0.048, 0.036), blood_rgb=(0.068, 0.006, 0.005),
+        grime_strength=0.50, edge_wear=0.20, blood_strength=0.52, use_mh_diffuse_detail=0.0,
+        grime_rgb=(0.20, 0.17, 0.12), mud_rgb=(0.22, 0.18, 0.13), blood_rgb=(0.32, 0.036, 0.030),
+        fade_contrast=0.30, weave_contrast=0.38,
     )
 
     _remove_tmp_files(tex_dir, (

@@ -1285,15 +1285,18 @@ def build_zombie_archetype_skin_shader(mat, variant="howler"):
     n_fine.inputs["Roughness"].default_value = 0.72
     nt.links.new(tc.outputs["Object"], n_fine.inputs["Vector"])
 
+    # Calibrated to match Walker/Runner sRGB benchmark (p50 ~ 118-128, p90 ~ 138-155)
+    # so faces remain crystal clear in Unity URP Linear+ACES Day & Night while keeping
+    # deep sunken eye hollows and dark coagulated crimson blood crust!
     palettes = {
-        "howler":  ((0.155, 0.140, 0.115, 1.0), (0.072, 0.064, 0.052, 1.0), (0.056, 0.004, 0.003, 1.0), 1.0),
-        "riot":    ((0.160, 0.152, 0.132, 1.0), (0.076, 0.072, 0.062, 1.0), (0.058, 0.004, 0.003, 1.0), 1.0),
-        "crawler": ((0.155, 0.135, 0.108, 1.0), (0.070, 0.060, 0.048, 1.0), (0.056, 0.004, 0.003, 1.0), 1.0),
-        "bruiser": ((0.148, 0.126, 0.100, 1.0), (0.068, 0.056, 0.045, 1.0), (0.052, 0.004, 0.003, 1.0), 0.98),
+        "howler":  ((0.37, 0.34, 0.29, 1.0),  (0.27, 0.245, 0.21, 1.0),  (0.145, 0.011, 0.009, 1.0), 1.0),
+        "riot":    ((0.365, 0.355, 0.32, 1.0), (0.265, 0.255, 0.23, 1.0), (0.150, 0.012, 0.010, 1.0), 0.96),
+        "crawler": ((0.40, 0.36, 0.31, 1.0),  (0.295, 0.265, 0.225, 1.0), (0.148, 0.011, 0.009, 1.0), 1.0),
+        "bruiser": ((0.40, 0.355, 0.305, 1.0), (0.295, 0.26, 0.22, 1.0),  (0.140, 0.011, 0.009, 1.0), 0.96),
     }
     skin_a, skin_b, blood_col, blood_gain = palettes[variant]
 
-    # Sharp mottled corpse skin base (zero flat clean forehead!)
+    # Sharp mottled corpse skin base (keeps Walker/Runner luminance readability!)
     mottle_ramp = nt.nodes.new("ShaderNodeMapRange")
     mottle_ramp.inputs["From Min"].default_value = 0.28
     mottle_ramp.inputs["From Max"].default_value = 0.72
@@ -1313,34 +1316,34 @@ def build_zombie_archetype_skin_shader(mat, variant="howler"):
 
     bruise_s = nt.nodes.new("ShaderNodeMath")
     bruise_s.operation = "MULTIPLY"
-    bruise_s.inputs[1].default_value = 0.88 if variant == "howler" else 0.76
+    bruise_s.inputs[1].default_value = 0.72 if variant == "howler" else 0.58
     nt.links.new(bruise_max.outputs["Value"], bruise_s.inputs[0])
 
     mix_bruise = nt.nodes.new("ShaderNodeMix")
     mix_bruise.data_type = "RGBA"
-    mix_bruise.inputs["B"].default_value = (0.042, 0.036, 0.034, 1.0)
+    mix_bruise.inputs["B"].default_value = (0.11, 0.095, 0.090, 1.0)
     nt.links.new(bruise_s.outputs["Value"], mix_bruise.inputs["Factor"])
     nt.links.new(mix_base.outputs["Result"], mix_bruise.inputs["A"])
 
-    # Fine grit/dirt mottling across ENTIRE face & body (kills "smooth plastic forehead"!)
+    # Fine grit/dirt mottling across face & body (textured without crushing p50!)
     grit_ramp = nt.nodes.new("ShaderNodeMapRange")
-    grit_ramp.inputs["From Min"].default_value = 0.36
-    grit_ramp.inputs["From Max"].default_value = 0.78
+    grit_ramp.inputs["From Min"].default_value = 0.42
+    grit_ramp.inputs["From Max"].default_value = 0.80
     grit_ramp.inputs["To Min"].default_value = 0.0
-    grit_ramp.inputs["To Max"].default_value = 0.48
+    grit_ramp.inputs["To Max"].default_value = 0.20
     nt.links.new(n_fine.outputs["Fac"], grit_ramp.inputs["Value"])
 
     mix_grit = nt.nodes.new("ShaderNodeMix")
     mix_grit.data_type = "RGBA"
-    mix_grit.inputs["B"].default_value = (0.040, 0.032, 0.026, 1.0)
+    mix_grit.inputs["B"].default_value = (0.095, 0.080, 0.068, 1.0)
     nt.links.new(grit_ramp.outputs["Result"], mix_grit.inputs["Factor"])
     nt.links.new(mix_bruise.outputs["Result"], mix_grit.inputs["A"])
 
     # Dark mud / motor oil grime (Crawler foot/knees/hands, Bruiser left arm/face/neck)
     oil_ramp = nt.nodes.new("ShaderNodeMapRange")
-    oil_ramp.inputs["From Min"].default_value = 0.24
-    oil_ramp.inputs["From Max"].default_value = 0.68
-    oil_ramp.inputs["To Min"].default_value = 0.48
+    oil_ramp.inputs["From Min"].default_value = 0.26
+    oil_ramp.inputs["From Max"].default_value = 0.70
+    oil_ramp.inputs["To Min"].default_value = 0.42
     oil_ramp.inputs["To Max"].default_value = 1.0
     nt.links.new(n_fine.outputs["Fac"], oil_ramp.inputs["Value"])
 
@@ -1351,24 +1354,24 @@ def build_zombie_archetype_skin_shader(mat, variant="howler"):
 
     oil_s = nt.nodes.new("ShaderNodeMath")
     oil_s.operation = "MULTIPLY"
-    oil_s.inputs[1].default_value = 0.94 if variant in ("crawler", "bruiser") else 0.68
+    oil_s.inputs[1].default_value = 0.86 if variant in ("crawler", "bruiser") else 0.56
     nt.links.new(oil_fac.outputs["Value"], oil_s.inputs[0])
 
     mix_oil = nt.nodes.new("ShaderNodeMix")
     mix_oil.data_type = "RGBA"
-    mix_oil.inputs["B"].default_value = (0.024, 0.020, 0.016, 1.0)
+    mix_oil.inputs["B"].default_value = (0.055, 0.045, 0.036, 1.0)
     nt.links.new(oil_s.outputs["Value"], mix_oil.inputs["Factor"])
     nt.links.new(mix_grit.outputs["Result"], mix_oil.inputs["A"])
 
-    # Deep dark sunken necrotic eye sockets
+    # Deep dark sunken necrotic eye sockets (strong contrast against pale corpse skin!)
     eye_s = nt.nodes.new("ShaderNodeMath")
     eye_s.operation = "MULTIPLY"
-    eye_s.inputs[1].default_value = 0.98
+    eye_s.inputs[1].default_value = 0.94
     nt.links.new(s1.outputs["Red"], eye_s.inputs[0])
 
     mix_eye = nt.nodes.new("ShaderNodeMix")
     mix_eye.data_type = "RGBA"
-    mix_eye.inputs["B"].default_value = (0.010, 0.008, 0.010, 1.0)
+    mix_eye.inputs["B"].default_value = (0.024, 0.020, 0.022, 1.0)
     nt.links.new(eye_s.outputs["Value"], mix_eye.inputs["Factor"])
     nt.links.new(mix_oil.outputs["Result"], mix_eye.inputs["A"])
 
@@ -1380,7 +1383,7 @@ def build_zombie_archetype_skin_shader(mat, variant="howler"):
 
     blood_noise = nt.nodes.new("ShaderNodeMapRange")
     blood_noise.inputs["From Min"].default_value = 0.30
-    blood_noise.inputs["From Max"].default_value = 0.54
+    blood_noise.inputs["From Max"].default_value = 0.56
     blood_noise.inputs["To Min"].default_value = 0.0
     blood_noise.inputs["To Max"].default_value = 1.0
     nt.links.new(n_splat.outputs["Fac"], blood_noise.inputs["Value"])
@@ -1397,7 +1400,7 @@ def build_zombie_archetype_skin_shader(mat, variant="howler"):
 
     blood_crust = nt.nodes.new("ShaderNodeMix")
     blood_crust.data_type = "RGBA"
-    blood_crust.inputs["A"].default_value = (0.014, 0.002, 0.002, 1.0)
+    blood_crust.inputs["A"].default_value = (0.042, 0.005, 0.004, 1.0)
     blood_crust.inputs["B"].default_value = blood_col
     nt.links.new(n_fine.outputs["Fac"], blood_crust.inputs["Factor"])
 
@@ -1422,7 +1425,7 @@ def build_zombie_archetype_skin_shader(mat, variant="howler"):
 
     mix_lips = nt.nodes.new("ShaderNodeMix")
     mix_lips.data_type = "RGBA"
-    mix_lips.inputs["B"].default_value = (0.028, 0.012, 0.012, 1.0)
+    mix_lips.inputs["B"].default_value = (0.068, 0.028, 0.026, 1.0)
     nt.links.new(lip_fac.outputs["Value"], mix_lips.inputs["Factor"])
     nt.links.new(mix_blood.outputs["Result"], mix_lips.inputs["A"])
 
@@ -1434,25 +1437,25 @@ def build_zombie_archetype_skin_shader(mat, variant="howler"):
 
     mix_hair = nt.nodes.new("ShaderNodeMix")
     mix_hair.data_type = "RGBA"
-    mix_hair.inputs["B"].default_value = (0.045, 0.040, 0.034, 1.0)
+    mix_hair.inputs["B"].default_value = (0.065, 0.056, 0.048, 1.0)
     nt.links.new(hair_s.outputs["Value"], mix_hair.inputs["Factor"])
     nt.links.new(mix_lips.outputs["Result"], mix_hair.inputs["A"])
 
-    # Strong Cycles AO baked subtly into albedo so facial folds/tendons/ribs pop
+    # Balanced Cycles AO so folds read clearly without crushing p50 below Walker/Runner!
     ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
     ao.samples = 16
     ao.inputs["Distance"].default_value = 0.045
     ao_ramp = nt.nodes.new("ShaderNodeMapRange")
     ao_ramp.inputs["From Min"].default_value = 0.18
     ao_ramp.inputs["From Max"].default_value = 1.0
-    ao_ramp.inputs["To Min"].default_value = 0.48
+    ao_ramp.inputs["To Min"].default_value = 0.68
     ao_ramp.inputs["To Max"].default_value = 1.0
     nt.links.new(ao.outputs["AO"], ao_ramp.inputs["Value"])
 
     final_albedo = nt.nodes.new("ShaderNodeMix")
     final_albedo.data_type = "RGBA"
     final_albedo.blend_type = "MULTIPLY"
-    final_albedo.inputs["Factor"].default_value = 0.68
+    final_albedo.inputs["Factor"].default_value = 0.44
     nt.links.new(mix_hair.outputs["Result"], final_albedo.inputs["A"])
     nt.links.new(ao_ramp.outputs["Result"], final_albedo.inputs["B"])
 
