@@ -9008,6 +9008,85 @@ public static class WorldCompilerEditor
         var alleyCobbleV = new List<Vector3>(4096);  var alleyCobbleU = new List<Vector2>(4096);  var alleyCobbleT = new List<int>(12288);
         var alleyConcV = new List<Vector3>(2048);    var alleyConcU = new List<Vector2>(2048);    var alleyConcT = new List<int>(6144);
 
+        // Pipeline v4 exact signed clearance & boundary projection helpers (zero surface intrusion into higher-priority carriageways!)
+        float SignedClearanceToRoads(Vector2 p, bool includeSideStreets, bool includeAlleys, int skipRoadIdx, out Vector2 nearestProj, out float nearestHalfW)
+        {
+            float bestClearance = float.MaxValue;
+            nearestProj = p;
+            nearestHalfW = 0f;
+            for (int oi = 0; oi < roads.Count; oi++)
+            {
+                if (oi == skipRoadIdx) continue;
+                var other = roads[oi];
+                bool match = other.kind == "main_road"
+                    || (includeSideStreets && other.kind == "side_street")
+                    || (includeAlleys && other.kind == "alley");
+                if (!match) continue;
+                float ohw = other.width * 0.5f;
+                for (int j = 0; j < other.pts.Count - 1; j++)
+                {
+                    Vector2 sa = other.pts[j];
+                    Vector2 sb = other.pts[j + 1];
+                    Vector2 ab = sb - sa;
+                    float l2 = ab.sqrMagnitude;
+                    float t = l2 > 1e-6f ? Mathf.Clamp01(Vector2.Dot(p - sa, ab) / l2) : 0f;
+                    Vector2 proj = sa + ab * t;
+                    float c = Vector2.Distance(p, proj) - ohw;
+                    if (c < bestClearance)
+                    {
+                        bestClearance = c;
+                        nearestProj = proj;
+                        nearestHalfW = ohw;
+                    }
+                }
+            }
+            return bestClearance;
+        }
+
+        Vector2 ProjectPointOutOfRoads(Vector2 p, bool includeSideStreets, bool includeAlleys, int skipRoadIdx, float targetMargin)
+        {
+            Vector2 cur = p;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                float c = SignedClearanceToRoads(cur, includeSideStreets, includeAlleys, skipRoadIdx, out Vector2 proj, out float ohw);
+                if (c >= targetMargin) break;
+                Vector2 diff = cur - proj;
+                float d = diff.magnitude;
+                if (d < 1e-4f) break;
+                cur = proj + (diff / d) * (ohw + targetMargin);
+            }
+            return cur;
+        }
+
+        void EmitClippedTopTri(
+            List<Vector3> verts, List<Vector2> uvs, List<int> tris,
+            Vector2 a2, float ya, Vector2 b2, float yb, Vector2 c2, float yc,
+            float uvScale, bool includeSideStreets, bool includeAlleys, int skipRoadIdx)
+        {
+            float area2 = Mathf.Abs((b2.x - a2.x) * (c2.y - a2.y) - (c2.x - a2.x) * (b2.y - a2.y));
+            if (area2 < 2e-4f) return;
+            Vector2 centroid = (a2 + b2 + c2) * (1f / 3f);
+            float cc = SignedClearanceToRoads(centroid, includeSideStreets, includeAlleys, skipRoadIdx, out _, out _);
+            if (cc < -0.015f) return;
+
+            Vector3 va = new Vector3(a2.x, ya, a2.y);
+            Vector3 vb = new Vector3(b2.x, yb, b2.y);
+            Vector3 vc = new Vector3(c2.x, yc, c2.y);
+            int idx = verts.Count;
+            verts.Add(va); uvs.Add(a2 * uvScale);
+            if (Vector3.Cross(vb - va, vc - va).y >= 0f)
+            {
+                verts.Add(vb); uvs.Add(b2 * uvScale);
+                verts.Add(vc); uvs.Add(c2 * uvScale);
+            }
+            else
+            {
+                verts.Add(vc); uvs.Add(c2 * uvScale);
+                verts.Add(vb); uvs.Add(b2 * uvScale);
+            }
+            tris.Add(idx); tris.Add(idx + 1); tris.Add(idx + 2);
+        }
+
         int mainIdx = 0;
         int sideIdx = 0;
         for (int ri = 0; ri < roads.Count; ri++)
@@ -9018,7 +9097,7 @@ public static class WorldCompilerEditor
 
             if (rd.kind == "main_road")
             {
-                float edgeY = 0.032f + (mainIdx % 3) * 0.005f;
+                float edgeY = isPipelineV4 ? (0.036f + (mainIdx % 2) * 0.004f) : (0.032f + (mainIdx % 3) * 0.005f);
                 float crownY = edgeY + 0.010f;
                 var samples = SampleContinuousRoadPolyline(rd.pts, 2.0f, 0.0f);
                 if (isCobble)
@@ -9029,10 +9108,56 @@ public static class WorldCompilerEditor
             }
             else if (rd.kind == "side_street")
             {
-                float edgeY = 0.024f + (sideIdx % 3) * 0.002f;
-                float crownY = edgeY + 0.008f;
-                var samples = SampleContinuousRoadPolyline(rd.pts, 2.0f, 0.60f);
-                if (isCobble)
+                float edgeY = isPipelineV4 ? (0.028f + (sideIdx % 3) * 0.002f) : (0.024f + (sideIdx % 3) * 0.002f);
+                float crownY = edgeY + (isPipelineV4 ? 0.006f : 0.008f);
+                float extM = isPipelineV4 ? 0.0f : 0.60f;
+                var samples = SampleContinuousRoadPolyline(rd.pts, isPipelineV4 ? 1.5f : 2.0f, extM);
+                if (isPipelineV4 && !isCobble)
+                {
+                    // Tuck side_street vertices strictly underneath main_road carriageway so sloped T-junctions NEVER poke through!
+                    int baseIdx = roadAsphaltV.Count;
+                    float distAccum = 0f;
+                    for (int k = 0; k < samples.Count; k++)
+                    {
+                        if (k > 0) distAccum += Vector2.Distance(samples[k - 1].pt, samples[k].pt);
+                        Vector2 c = samples[k].pt;
+                        Vector2 r = samples[k].rightDir;
+                        Vector2 pL = c - r * halfW;
+                        Vector2 pR = c + r * halfW;
+                        float cL = SignedClearanceToRoads(pL, false, false, ri, out _, out _);
+                        float cC = SignedClearanceToRoads(c, false, false, ri, out _, out _);
+                        float cR = SignedClearanceToRoads(pR, false, false, ri, out _, out _);
+                        float oL = cL < -0.05f ? 0.016f : edgeY;
+                        float oC = cC < -0.05f ? 0.018f : crownY;
+                        float oR = cR < -0.05f ? 0.016f : edgeY;
+                        float yL = terrain.SampleHeight(new Vector3(pL.x, 0f, pL.y));
+                        float yC = terrain.SampleHeight(new Vector3(c.x, 0f, c.y));
+                        float yR = terrain.SampleHeight(new Vector3(pR.x, 0f, pR.y));
+                        roadAsphaltV.Add(new Vector3(pL.x, yL - 0.08f, pL.y));
+                        roadAsphaltV.Add(new Vector3(pL.x, yL + oL, pL.y));
+                        roadAsphaltV.Add(new Vector3(c.x,  yC + oC, c.y));
+                        roadAsphaltV.Add(new Vector3(pR.x, yR + oR, pR.y));
+                        roadAsphaltV.Add(new Vector3(pR.x, yR - 0.08f, pR.y));
+                        float v = distAccum * 0.18f;
+                        float uSpan = halfW * 2f * 0.18f;
+                        roadAsphaltU.Add(new Vector2(-0.1f, v));
+                        roadAsphaltU.Add(new Vector2(0f, v));
+                        roadAsphaltU.Add(new Vector2(uSpan * 0.5f, v));
+                        roadAsphaltU.Add(new Vector2(uSpan, v));
+                        roadAsphaltU.Add(new Vector2(uSpan + 0.1f, v));
+                    }
+                    for (int k = 0; k < samples.Count - 1; k++)
+                    {
+                        int a = baseIdx + k * 5;
+                        int b = baseIdx + (k + 1) * 5;
+                        for (int q = 0; q < 4; q++)
+                        {
+                            roadAsphaltT.Add(a + q); roadAsphaltT.Add(b + q); roadAsphaltT.Add(b + q + 1);
+                            roadAsphaltT.Add(a + q); roadAsphaltT.Add(b + q + 1); roadAsphaltT.Add(a + q + 1);
+                        }
+                    }
+                }
+                else if (isCobble)
                     EmitCrownedStrip(roadCobbleV, roadCobbleU, roadCobbleT, samples, halfW, edgeY, crownY, 0.08f, 0.28f);
                 else
                     EmitCrownedStrip(roadAsphaltV, roadAsphaltU, roadAsphaltT, samples, halfW, edgeY, crownY, 0.08f, 0.18f);
@@ -9040,13 +9165,54 @@ public static class WorldCompilerEditor
             }
             else if (rd.kind == "alley")
             {
-                var samples = SampleContinuousRoadPolyline(rd.pts, 2.0f, 0.40f);
-                if (string.Equals(rd.surface, "asphalt", StringComparison.OrdinalIgnoreCase))
-                    EmitCrownedStrip(roadAsphaltV, roadAsphaltU, roadAsphaltT, samples, halfW, 0.028f, 0.032f, 0.08f, 0.18f);
-                else if (isCobble)
-                    EmitCrownedStrip(alleyCobbleV, alleyCobbleU, alleyCobbleT, samples, halfW, 0.022f, 0.024f, 0.08f, 0.30f);
+                if (isPipelineV4)
+                {
+                    // Razor-sharp road-edge clipping for alleys meeting main_road/side_street (eliminates oblique concrete wedges!)
+                    var samples = SampleContinuousRoadPolyline(rd.pts, 0.45f, 0.0f);
+                    List<Vector3> tv = string.Equals(rd.surface, "asphalt", StringComparison.OrdinalIgnoreCase) ? roadAsphaltV : (isCobble ? alleyCobbleV : alleyConcV);
+                    List<Vector2> tu = string.Equals(rd.surface, "asphalt", StringComparison.OrdinalIgnoreCase) ? roadAsphaltU : (isCobble ? alleyCobbleU : alleyConcU);
+                    List<int> tt = string.Equals(rd.surface, "asphalt", StringComparison.OrdinalIgnoreCase) ? roadAsphaltT : (isCobble ? alleyCobbleT : alleyConcT);
+                    float uvS = string.Equals(rd.surface, "asphalt", StringComparison.OrdinalIgnoreCase) ? 0.18f : (isCobble ? 0.30f : 0.26f);
+                    const int crossSub = 6;
+                    var gridPts = new Vector2[samples.Count, crossSub + 1];
+                    var gridYs = new float[samples.Count, crossSub + 1];
+                    for (int k = 0; k < samples.Count; k++)
+                    {
+                        Vector2 c = samples[k].pt;
+                        Vector2 r = samples[k].rightDir;
+                        Vector2 pL = c - r * halfW;
+                        Vector2 pR = c + r * halfW;
+                        for (int q = 0; q <= crossSub; q++)
+                        {
+                            float frac = q / (float)crossSub;
+                            Vector2 rawP = Vector2.Lerp(pL, pR, frac);
+                            Vector2 clipped = ProjectPointOutOfRoads(rawP, includeSideStreets: true, includeAlleys: false, skipRoadIdx: ri, targetMargin: 0.01f);
+                            float crown = 1f - Mathf.Abs(frac * 2f - 1f);
+                            float cl = SignedClearanceToRoads(clipped, true, false, ri, out _, out _);
+                            float yOff = cl < 0.20f ? 0.022f : (0.022f + crown * 0.004f);
+                            gridPts[k, q] = clipped;
+                            gridYs[k, q] = terrain.SampleHeight(new Vector3(clipped.x, 0f, clipped.y)) + yOff;
+                        }
+                    }
+                    for (int k = 0; k < samples.Count - 1; k++)
+                    {
+                        for (int q = 0; q < crossSub; q++)
+                        {
+                            EmitClippedTopTri(tv, tu, tt, gridPts[k, q], gridYs[k, q], gridPts[k + 1, q], gridYs[k + 1, q], gridPts[k + 1, q + 1], gridYs[k + 1, q + 1], uvS, true, false, ri);
+                            EmitClippedTopTri(tv, tu, tt, gridPts[k, q], gridYs[k, q], gridPts[k + 1, q + 1], gridYs[k + 1, q + 1], gridPts[k, q + 1], gridYs[k, q + 1], uvS, true, false, ri);
+                        }
+                    }
+                }
                 else
-                    EmitCrownedStrip(alleyConcV, alleyConcU, alleyConcT, samples, halfW, 0.022f, 0.024f, 0.08f, 0.26f);
+                {
+                    var samples = SampleContinuousRoadPolyline(rd.pts, 2.0f, 0.40f);
+                    if (string.Equals(rd.surface, "asphalt", StringComparison.OrdinalIgnoreCase))
+                        EmitCrownedStrip(roadAsphaltV, roadAsphaltU, roadAsphaltT, samples, halfW, 0.028f, 0.032f, 0.08f, 0.18f);
+                    else if (isCobble)
+                        EmitCrownedStrip(alleyCobbleV, alleyCobbleU, alleyCobbleT, samples, halfW, 0.022f, 0.024f, 0.08f, 0.30f);
+                    else
+                        EmitCrownedStrip(alleyConcV, alleyConcU, alleyConcT, samples, halfW, 0.022f, 0.024f, 0.08f, 0.26f);
+                }
             }
         }
 
@@ -9200,12 +9366,16 @@ public static class WorldCompilerEditor
                 {
                     Vector2 outDir = rDir * sideSign;
                     pIn = cPos + outDir * innerOff;
+                    Vector2 pQ1 = cPos + outDir * Mathf.Lerp(innerOff, outerOff, 0.25f);
                     Vector2 pMid = cPos + outDir * (0.5f * (innerOff + outerOff));
+                    Vector2 pQ3 = cPos + outDir * Mathf.Lerp(innerOff, outerOff, 0.75f);
                     pOut = cPos + outDir * outerOff;
                     pEdge = cPos + outDir * edgeOutOff;
                     return
                         IsPointOnAnyCarriageway(pIn, ri, -0.02f, 0.04f) ||
+                        (isPipelineV4 && IsPointOnAnyCarriageway(pQ1, ri, 0.01f, 0.04f)) ||
                         IsPointOnAnyCarriageway(pMid, ri, 0.02f, 0.04f) ||
+                        (isPipelineV4 && IsPointOnAnyCarriageway(pQ3, ri, 0.01f, 0.04f)) ||
                         IsPointOnAnyCarriageway(pOut, ri, 0.02f, 0.04f) ||
                         IsInsideAnyPlaza(pIn, 0.2f) ||
                         IsInsideAnyPlaza(pOut, 0.2f) ||
@@ -9427,20 +9597,20 @@ public static class WorldCompilerEditor
                 List<int> baseTris = TriangulatePolygonEarClip(poly);
                 if (baseTris.Count < 3) continue;
 
-                // Subdivide triangles recursively until max edge <= 3.0m for smooth terrain conformance
-                var triList = new List<(Vector2 a, Vector2 b, Vector2 c)>(baseTris.Count / 3 * 16);
+                // Subdivide triangles recursively until max edge <= 2.0m for smooth terrain conformance & exact road clipping
+                var triList = new List<(Vector2 a, Vector2 b, Vector2 c)>(baseTris.Count / 3 * 24);
                 for (int ti = 0; ti + 2 < baseTris.Count; ti += 3)
                 {
                     var q = new Queue<(Vector2 a, Vector2 b, Vector2 c)>();
                     q.Enqueue((poly[baseTris[ti]], poly[baseTris[ti + 1]], poly[baseTris[ti + 2]]));
                     int subGuard = 0;
-                    while (q.Count > 0 && subGuard++ < 4096)
+                    while (q.Count > 0 && subGuard++ < 8192)
                     {
                         var tr = q.Dequeue();
                         float lab = (tr.b - tr.a).sqrMagnitude;
                         float lbc = (tr.c - tr.b).sqrMagnitude;
                         float lca = (tr.a - tr.c).sqrMagnitude;
-                        if (Mathf.Max(lab, Mathf.Max(lbc, lca)) > 9.0f && subGuard < 3500)
+                        if (Mathf.Max(lab, Mathf.Max(lbc, lca)) > 4.0f && subGuard < 7500)
                         {
                             if (lab >= lbc && lab >= lca)
                             {
@@ -9474,14 +9644,14 @@ public static class WorldCompilerEditor
                 var ptTris = new List<int>(triList.Count * 3);
                 foreach (var tr in triList)
                 {
-                    int bIdx = pv.Count;
-                    float ya = terrain.SampleHeight(new Vector3(tr.a.x, 0f, tr.a.y)) + yOff;
-                    float yb = terrain.SampleHeight(new Vector3(tr.b.x, 0f, tr.b.y)) + yOff;
-                    float yc = terrain.SampleHeight(new Vector3(tr.c.x, 0f, tr.c.y)) + yOff;
-                    pv.Add(new Vector3(tr.a.x, ya, tr.a.y)); pu.Add(tr.a * uvScale);
-                    pv.Add(new Vector3(tr.b.x, yb, tr.b.y)); pu.Add(tr.b * uvScale);
-                    pv.Add(new Vector3(tr.c.x, yc, tr.c.y)); pu.Add(tr.c * uvScale);
-                    ptTris.Add(bIdx); ptTris.Add(bIdx + 1); ptTris.Add(bIdx + 2);
+                    // Clip strictly outside every carriageway (main_road, side_street, alley) so pavedZones NEVER overlap asphalt/alleys!
+                    Vector2 pa = ProjectPointOutOfRoads(tr.a, includeSideStreets: true, includeAlleys: true, skipRoadIdx: -1, targetMargin: 0.02f);
+                    Vector2 pb = ProjectPointOutOfRoads(tr.b, includeSideStreets: true, includeAlleys: true, skipRoadIdx: -1, targetMargin: 0.02f);
+                    Vector2 pc = ProjectPointOutOfRoads(tr.c, includeSideStreets: true, includeAlleys: true, skipRoadIdx: -1, targetMargin: 0.02f);
+                    float ya = terrain.SampleHeight(new Vector3(pa.x, 0f, pa.y)) + yOff;
+                    float yb = terrain.SampleHeight(new Vector3(pb.x, 0f, pb.y)) + yOff;
+                    float yc = terrain.SampleHeight(new Vector3(pc.x, 0f, pc.y)) + yOff;
+                    EmitClippedTopTri(pv, pu, ptTris, pa, ya, pb, yb, pc, yc, uvScale, includeSideStreets: true, includeAlleys: true, skipRoadIdx: -1);
                 }
 
                 string goName = isNahkauf ? "ParkingLot_Asphalt_3D" : $"PavedZone_{pzId}_3D";
@@ -9505,8 +9675,8 @@ public static class WorldCompilerEditor
                     for (int s = 0; s <= eSteps; s++)
                     {
                         Vector2 cp = Vector2.Lerp(ea, eb, s / (float)eSteps);
-                        bool atAccess = false;
-                        if (adList != null)
+                        bool atAccess = SignedClearanceToRoads(cp, includeSideStreets: true, includeAlleys: true, skipRoadIdx: -1, out _, out _) < 0.08f;
+                        if (!atAccess && adList != null)
                         {
                             foreach (object axo in adList)
                             {
@@ -9557,7 +9727,8 @@ public static class WorldCompilerEditor
                 SaveAndAttachMesh("PavedZones_Edging_3D", "PavedZonesEdging3D", pzCurbV, pzCurbU, pzCurbT, edgingMat, addCollider: false, castShadows: true);
             }
 
-            // Seamless 3D access-driveway aprons matching EACH pavedZone's exact material & world-space UVs (zero beige paver patches!)
+            // Seamless 3D access-driveway aprons matching EACH pavedZone's exact material & world-space UVs,
+            // RAZOR-SHARP clipped strictly to the outer road curb edge (0.00m intrusion into ANY road/alley carriageway!)
             if (v4AccessDriveways != null && v4AccessDriveways.Count > 0)
             {
                 var adBuckets = new Dictionary<string, (List<Vector3> v, List<Vector2> u, List<int> t, float uvScale)>(StringComparer.OrdinalIgnoreCase);
@@ -9571,8 +9742,8 @@ public static class WorldCompilerEditor
                     Vector2 dir = (ad.b - ad.a) / len;
                     Vector2 right = new Vector2(dir.y, -dir.x);
                     float hw = Mathf.Max(1.6f, ad.halfWidth);
-                    int steps = Mathf.Max(3, Mathf.CeilToInt(len / 0.85f));
-                    int crossSubdivs = Mathf.Max(2, Mathf.CeilToInt((hw * 2f) / 0.90f));
+                    int steps = Mathf.Max(6, Mathf.CeilToInt(len / 0.45f));
+                    int crossSubdivs = Mathf.Max(4, Mathf.CeilToInt((hw * 2f) / 0.85f));
                     float yStagger = (adIdx % 3) * 0.001f;
                     adIdx++;
 
@@ -9582,37 +9753,30 @@ public static class WorldCompilerEditor
                         adBuckets[ad.matKey] = bucket;
                     }
 
-                    int bVertBase = bucket.v.Count;
-                    int vertsPerRow = crossSubdivs + 3;
+                    var gPts = new Vector2[steps + 1, crossSubdivs + 1];
+                    var gYs = new float[steps + 1, crossSubdivs + 1];
                     for (int s = 0; s <= steps; s++)
                     {
                         Vector2 c = Vector2.Lerp(ad.a, ad.b, s / (float)steps);
                         Vector2 pL = c - right * hw;
                         Vector2 pR = c + right * hw;
-                        float yL = terrain.SampleHeight(new Vector3(pL.x, 0f, pL.y));
-                        float yR = terrain.SampleHeight(new Vector3(pR.x, 0f, pR.y));
-
-                        bucket.v.Add(new Vector3(pL.x, yL - 0.16f, pL.y));
-                        bucket.u.Add(pL * bucket.uvScale);
                         for (int k = 0; k <= crossSubdivs; k++)
                         {
-                            Vector2 pc = Vector2.Lerp(pL, pR, k / (float)crossSubdivs);
-                            bool onRoad = IsPointOnAnyCarriageway(pc, -1, 0.04f, 0.04f);
-                            float yt = terrain.SampleHeight(new Vector3(pc.x, 0f, pc.y)) + (onRoad ? 0.018f : (0.036f + yStagger));
-                            bucket.v.Add(new Vector3(pc.x, yt, pc.y));
-                            bucket.u.Add(pc * bucket.uvScale);
+                            Vector2 rawP = Vector2.Lerp(pL, pR, k / (float)crossSubdivs);
+                            Vector2 clipped = ProjectPointOutOfRoads(rawP, includeSideStreets: true, includeAlleys: true, skipRoadIdx: -1, targetMargin: 0.01f);
+                            float cl = SignedClearanceToRoads(clipped, includeSideStreets: true, includeAlleys: true, skipRoadIdx: -1, out _, out _);
+                            float yOff = cl < 0.25f ? Mathf.Lerp(0.030f, 0.036f + yStagger, Mathf.Clamp01(cl / 0.25f)) : (0.036f + yStagger);
+                            gPts[s, k] = clipped;
+                            gYs[s, k] = terrain.SampleHeight(new Vector3(clipped.x, 0f, clipped.y)) + yOff;
                         }
-                        bucket.v.Add(new Vector3(pR.x, yR - 0.16f, pR.y));
-                        bucket.u.Add(pR * bucket.uvScale);
                     }
+
                     for (int s = 0; s < steps; s++)
                     {
-                        int r0 = bVertBase + s * vertsPerRow;
-                        int r1 = bVertBase + (s + 1) * vertsPerRow;
-                        for (int q = 0; q < vertsPerRow - 1; q++)
+                        for (int k = 0; k < crossSubdivs; k++)
                         {
-                            bucket.t.Add(r0 + q); bucket.t.Add(r1 + q); bucket.t.Add(r1 + q + 1);
-                            bucket.t.Add(r0 + q); bucket.t.Add(r1 + q + 1); bucket.t.Add(r0 + q + 1);
+                            EmitClippedTopTri(bucket.v, bucket.u, bucket.t, gPts[s, k], gYs[s, k], gPts[s + 1, k], gYs[s + 1, k], gPts[s + 1, k + 1], gYs[s + 1, k + 1], bucket.uvScale, true, true, -1);
+                            EmitClippedTopTri(bucket.v, bucket.u, bucket.t, gPts[s, k], gYs[s, k], gPts[s + 1, k + 1], gYs[s + 1, k + 1], gPts[s, k + 1], gYs[s, k + 1], bucket.uvScale, true, true, -1);
                         }
                     }
 

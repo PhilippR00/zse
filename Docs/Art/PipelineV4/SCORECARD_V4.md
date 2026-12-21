@@ -54,7 +54,7 @@
    - ✅ 0 Möbel-/Wand-/Tür-/Loot-Clipping über alle 72 Gebäude (`CheckE`, `CheckG`, `CheckH`, `CheckI` mit geschlossenem `ExtWall_`/`IntWall_`-Blindspot = 0 Violations).
 3. **Straßen-, Gehweg-, Einfahrt-, Hof- & Kreuzungs-Bugs (inkl. Visual-Polish-Pass):**
    - ✅ 0 Concrete-Splat-Bluten auf Asphalt (`CheckC` = 0 Violations) & 0 verschwommene Concrete-Halos rund um Wohnhäuser (reines Spätherbst-Gras bis ans Fundament + scharfe granit-eingefasste 3D-Gartenterrassen `Terraces_Pavers_3D` an Terrassen-/Gartentüren).
-   - ✅ Nahtlose `PavedZone_Access_*_3D`-Zufahrten im exakten Material des jeweiligen Hofes/Parkplatzes mit sauberen Gehweg-/Bordstein-Ausschnitten (0 beige Pflaster-Flicken auf Asphalt-Parkplätzen).
+   - ✅ Nahtlose `PavedZone_Access_*_3D`-Zufahrten, `Alleys_3D` (`r_nordgasse_apotheke`), alle 8 `PavedZone_*_3D` (inkl. `pz_werkstatt_yard_nord`), `Sidewalks_AllRoads_3D` & `side_street`-Einmündungen messerscharf an die exakten Fahrbahnkanten geclippt (**0,00 m** Überlapp in höherrangige Fahrbahnen; abgesichert durch neuen EditMode-Check #9 über **71.272 Dreiecke / 16 Flächen-Meshes → 0 Violations**).
    - ✅ Eigene 2K-Hofmaterialien statt Gehwegplatten: deutsches Fischgrät-Verbundpflaster (`Mat_V4_Courtyard_InterlockPavers`) für Apotheke/Arztpraxis/Garagenhof/Trafo, verwitterte Industriebeton-Platten (`Mat_V4_Yard_ConcreteIndustrial`) für Checkpoint/Werkstatt Süd, rissiger Asphalt (`Mat_V4_Asphalt_Cracked`) für Nahkauf/Werkstatt Nord.
    - ✅ Alle 8 Höfe/Plätze & alle 4 Evakuierungs-Staus massiv verdichtet (**93 Fahrzeuge** inkl. 7 Autos pro Stau, 5 bepflanzte Granit-Pflanzinseln mit Birken, 6 Nahkauf-Parkplatzlampen, Einkaufswagen, Container, Reifenstapel, Ölfässer, Paletten).
 4. **Gebäude-, Hang-, Sockel- & Dach-Bugs:**

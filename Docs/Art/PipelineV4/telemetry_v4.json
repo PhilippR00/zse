@@ -3,14 +3,14 @@
   "editorTextureMemoryMB": 673.65,
   "estimatedGpuVramMB": 336.82,
   "totalRenderers": 27259,
-  "totalTriangles": 13965010,
+  "totalTriangles": 13983044,
   "poiCount": 10,
   "walkableArchetypeCount": 62,
   "fakeFillerCount": 0,
   "vehicleCount": 93,
   "distinctVehicleTypes": 10,
   "vignetteCount": 18,
-  "navMeshTriangles": 36900,
+  "navMeshTriangles": 36952,
   "navMeshWalkablePois": 10,
   "navMeshWalkableHouses": 62
 }
