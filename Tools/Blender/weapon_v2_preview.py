@@ -350,6 +350,11 @@ def main():
     parser = argparse.ArgumentParser(description="ZSE Weapon v2 Studio Preview & Icon Renderer")
     parser.add_argument("--mode", choices=["turntable", "icons"], default="icons")
     parser.add_argument("--only", default="all")
+    parser.add_argument(
+        "--force-overwrite",
+        action="store_true",
+        help="Explicitly overwrite existing UI icons (off by default to protect Nano Banana studio icons).",
+    )
     args = parser.parse_args(argv)
 
     import weapon_v2_core as core
@@ -379,7 +384,11 @@ def main():
             continue
         _rewire_baked_textures_for_preview(meshes, fbx_name, tex_dir)
         if args.mode == "icons":
-            render_studio_icon(meshes, os.path.join(icon_dir, icon_out), yaw_deg=yaw_d, pitch_deg=pitch_d)
+            dst_icon = os.path.join(icon_dir, icon_out)
+            if os.path.exists(dst_icon) and not args.force_overwrite:
+                print(f"[WEAPON V2 PREVIEW] Preserving existing Nano Banana UI icon: {dst_icon} (pass --force-overwrite to replace)")
+                continue
+            render_studio_icon(meshes, dst_icon, yaw_deg=yaw_d, pitch_deg=pitch_d)
         else:
             render_turntable_contact_sheet(meshes, os.path.join(prev_dir, f"preview_{eid}.png"))
 
