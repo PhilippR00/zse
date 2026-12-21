@@ -36,7 +36,14 @@ namespace ZSE.Tests.PlayMode
             Assert.That(hud, Is.Not.Null);
 
             // Start a deterministic raid with gun_dmr_sks (ammo_762), 0 in Backpack, 50 in Secure Container (40 + 10 stacks).
-            Assert.That(coord.Session.ReturnToHub(), Is.True);
+            if (coord.CurrentPhase == GameLoopPhase.InRaid)
+            {
+                Assert.That(coord.RequestCompleteExtraction(isInfected: false), Is.True);
+            }
+            if (coord.CurrentPhase == GameLoopPhase.RaidSummary)
+            {
+                Assert.That(coord.RequestReturnToHub(), Is.True);
+            }
             coord.Session.Profile.AddToStash("gun_dmr_sks", 1);
             ItemsAndLoadoutsConfig iCfg = coord.Session.Config;
             var sel = new LoadoutSelection(
@@ -125,7 +132,14 @@ namespace ZSE.Tests.PlayMode
             Assert.That(coord, Is.Not.Null);
             Assert.That(hud, Is.Not.Null);
 
-            Assert.That(coord.Session.ReturnToHub(), Is.True);
+            if (coord.CurrentPhase == GameLoopPhase.InRaid)
+            {
+                Assert.That(coord.RequestCompleteExtraction(isInfected: false), Is.True);
+            }
+            if (coord.CurrentPhase == GameLoopPhase.RaidSummary)
+            {
+                Assert.That(coord.RequestReturnToHub(), Is.True);
+            }
             var sel = new LoadoutSelection(
                 takeMelee: true,
                 takeFirearm: true,

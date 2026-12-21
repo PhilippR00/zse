@@ -181,22 +181,32 @@ namespace ZSE.Tests.PlayMode
             AssertCameraAndViewmodelAlignment($"{scenePath} [After Moving {movedMeters:F2}m]", cameraTarget, mainCam, combat, expectFirearm: true);
 
             // 6. Downed state Dutch roll (24 deg) must be preserved by BindingMode.LockToTarget
-            capsule.ApplyLifeStateCameraPose(PlayerLifeState.Downed, 0f, immediate: true);
-            yield return null;
-            float downedDist = Vector3.Distance(mainCam.transform.position, cameraTarget.position);
-            float downedUpAngle = Vector3.Angle(mainCam.transform.up, cameraTarget.up);
-            Vector3 levelUp = Vector3.ProjectOnPlane(Vector3.up, mainCam.transform.forward);
-            float actualRollAbs = levelUp.sqrMagnitude > 0.0001f
-                ? Mathf.Abs(Vector3.SignedAngle(levelUp.normalized, mainCam.transform.up, mainCam.transform.forward))
-                : 0f;
-            Assert.That(downedDist, Is.LessThanOrEqualTo(MaxCameraOffsetMeters),
-                $"{scenePath} [Downed]: Main Camera drifted {downedDist:F3}m from CameraTarget.");
-            Assert.That(downedUpAngle, Is.LessThanOrEqualTo(MaxCameraAngleDegrees),
-                $"{scenePath} [Downed]: Main Camera up diverged {downedUpAngle:F2} deg from CameraTarget.up (Dutch roll lost).");
-            Assert.That(actualRollAbs, Is.EqualTo(24f).Within(2.5f),
-                $"{scenePath} [Downed]: Expected ~24 deg Dutch roll on Main Camera, got {actualRollAbs:F2} deg.");
-
-            capsule.ApplyLifeStateCameraPose(PlayerLifeState.Alive, 0f, immediate: true);
+            // Pause RaidGameCoordinator for this 1-frame pose check so its Alive-state Update() does not lerp CameraTarget back up.
+            RaidGameCoordinator coord = Object.FindAnyObjectByType<RaidGameCoordinator>();
+            bool coordWasEnabled = coord != null && coord.enabled;
+            if (coord != null) coord.enabled = false;
+            try
+            {
+                capsule.ApplyLifeStateCameraPose(PlayerLifeState.Downed, 0f, immediate: true);
+                yield return null;
+                float downedDist = Vector3.Distance(mainCam.transform.position, cameraTarget.position);
+                float downedUpAngle = Vector3.Angle(mainCam.transform.up, cameraTarget.up);
+                Vector3 levelUp = Vector3.ProjectOnPlane(Vector3.up, mainCam.transform.forward);
+                float actualRollAbs = levelUp.sqrMagnitude > 0.0001f
+                    ? Mathf.Abs(Vector3.SignedAngle(levelUp.normalized, mainCam.transform.up, mainCam.transform.forward))
+                    : 0f;
+                Assert.That(downedDist, Is.LessThanOrEqualTo(MaxCameraOffsetMeters),
+                    $"{scenePath} [Downed]: Main Camera drifted {downedDist:F3}m from CameraTarget.");
+                Assert.That(downedUpAngle, Is.LessThanOrEqualTo(MaxCameraAngleDegrees),
+                    $"{scenePath} [Downed]: Main Camera up diverged {downedUpAngle:F2} deg from CameraTarget.up (Dutch roll lost).");
+                Assert.That(actualRollAbs, Is.EqualTo(24f).Within(2.5f),
+                    $"{scenePath} [Downed]: Expected ~24 deg Dutch roll on Main Camera, got {actualRollAbs:F2} deg.");
+            }
+            finally
+            {
+                capsule.ApplyLifeStateCameraPose(PlayerLifeState.Alive, 0f, immediate: true);
+                if (coord != null) coord.enabled = coordWasEnabled;
+            }
             yield return null;
         }
 
