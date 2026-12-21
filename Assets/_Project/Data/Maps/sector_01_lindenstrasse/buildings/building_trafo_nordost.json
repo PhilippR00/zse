@@ -8,9 +8,9 @@
   "gridWidth": 5,
   "gridDepth": 4,
   "worldPlacement": {
-    "centerX": 434.0,
-    "baseY": 12.85,
-    "centerZ": 438.0,
+    "centerX": 408.0,
+    "baseY": 11.45,
+    "centerZ": 434.0,
     "rotationY": 0.0,
     "frontSide": "E",
     "frontStreetLabel": "Industriering Nordost"
@@ -30,15 +30,21 @@
     "heroLandmark": null
   },
   "rooms": {
-    "electrical_room": {
-      "label": "Schaltanlage",
-      "roomType": "electrical_room",
+    "hv_transformer": {
+      "label": "Traforaum",
+      "roomType": "hv_transformer",
       "lootTier": "tech",
       "antidoteEligible": false
     },
-    "workshop_parts": {
-      "label": "Batterie-Lager",
-      "roomType": "workshop_parts",
+    "switchgear_room": {
+      "label": "Schaltwarte",
+      "roomType": "switchgear_room",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "battery_tools": {
+      "label": "Batterie / Werkzeug",
+      "roomType": "battery_tools",
       "lootTier": "tech",
       "antidoteEligible": false
     }
@@ -47,7 +53,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "Erdgeschoss (Trafo-Station)",
+      "label": "EG (Traforaum, Schaltwarte & Batterie-Raum)",
       "tiles": [
         [
           "F",
@@ -80,48 +86,55 @@
       ],
       "roomGrid": [
         [
-          "electrical_room",
-          "electrical_room",
-          "electrical_room",
-          "workshop_parts",
-          "workshop_parts"
+          "hv_transformer",
+          "hv_transformer",
+          "battery_tools",
+          "battery_tools",
+          "battery_tools"
         ],
         [
-          "electrical_room",
-          "electrical_room",
-          "electrical_room",
-          "workshop_parts",
-          "workshop_parts"
+          "hv_transformer",
+          "hv_transformer",
+          "battery_tools",
+          "battery_tools",
+          "battery_tools"
         ],
         [
-          "electrical_room",
-          "electrical_room",
-          "electrical_room",
-          "workshop_parts",
-          "workshop_parts"
+          "hv_transformer",
+          "hv_transformer",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room"
         ],
         [
-          "electrical_room",
-          "electrical_room",
-          "electrical_room",
-          "workshop_parts",
-          "workshop_parts"
+          "hv_transformer",
+          "hv_transformer",
+          "switchgear_room",
+          "switchgear_room",
+          "switchgear_room"
         ]
       ],
       "openings": [
         {
           "x": 4,
-          "z": 1,
+          "z": 3,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Techniktür Ost"
+          "label": "Warten-Tür Ost"
         },
         {
-          "x": 1,
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Technik Süd"
+        },
+        {
+          "x": 0,
           "z": 3,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Wartungstür Nord"
+          "label": "Tor Trafo Nord"
         },
         {
           "x": 0,
@@ -130,7 +143,37 @@
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 2,
+          "x": 3,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
           "z": 1,
           "dir": "E",
           "kind": "D_INT"
@@ -138,14 +181,14 @@
       ],
       "anchors": [
         {
-          "x": 1,
-          "z": 1,
+          "x": 0,
+          "z": 0,
           "kind": "LOOT_TECH",
           "label": "Schaltschrank-Teile"
         },
         {
           "x": 4,
-          "z": 2,
+          "z": 0,
           "kind": "LOOT_TECH",
           "label": "Akku-Regal"
         }
@@ -160,8 +203,9 @@
         "zoneId": "f0_trafo",
         "floorIndex": 0,
         "rooms": [
-          "electrical_room",
-          "workshop_parts"
+          "hv_transformer",
+          "switchgear_room",
+          "battery_tools"
         ],
         "minCount": 1,
         "maxCount": 3,

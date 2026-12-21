@@ -1,0 +1,136 @@
+{
+  "out_dir": "Assets/_Project/Art/Textures/V4/Architecture",
+  "lookdev_sheet": "Temp/lookdev_v4_materials.png",
+  "entries": [
+    {
+      "name": "T_V4_Asphalt_Cracked",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/3498e5c6-168f-42c0-a7cc-3d4fc6be98ea/t_v4_asphalt_cracked_1797872327648.jpg",
+      "size": [2048, 2048],
+      "aux_size": [1024, 1024],
+      "normal_strength": 3.4,
+      "ao_strength": 0.58,
+      "metallic": 0.0,
+      "smooth_min": 0.06,
+      "smooth_max": 0.22,
+      "seamless_blend": true,
+      "border_frac": 0.12
+    },
+    {
+      "name": "T_V4_Sidewalk_Weathered",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/3498e5c6-168f-42c0-a7cc-3d4fc6be98ea/t_v4_sidewalk_weathered_1797872366876.jpg",
+      "size": [2048, 2048],
+      "aux_size": [1024, 1024],
+      "normal_strength": 3.2,
+      "ao_strength": 0.56,
+      "metallic": 0.0,
+      "smooth_min": 0.06,
+      "smooth_max": 0.20,
+      "seamless_blend": false
+    },
+    {
+      "name": "T_V4_Plaster_Weathered",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/3498e5c6-168f-42c0-a7cc-3d4fc6be98ea/t_v4_plaster_weathered_1797872430376.jpg",
+      "size": [2048, 2048],
+      "aux_size": [1024, 1024],
+      "normal_strength": 2.4,
+      "ao_strength": 0.44,
+      "metallic": 0.0,
+      "smooth_min": 0.05,
+      "smooth_max": 0.18,
+      "seamless_blend": true,
+      "border_frac": 0.12
+    },
+    {
+      "name": "T_V4_Clinker_Aged",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/3498e5c6-168f-42c0-a7cc-3d4fc6be98ea/t_v4_clinker_aged_v2_1797872512193.jpg",
+      "size": [2048, 2048],
+      "aux_size": [1024, 1024],
+      "normal_strength": 3.8,
+      "ao_strength": 0.62,
+      "metallic": 0.0,
+      "smooth_min": 0.06,
+      "smooth_max": 0.22,
+      "seamless_blend": false
+    },
+    {
+      "name": "T_V4_RoofTiles_Mossy",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/3498e5c6-168f-42c0-a7cc-3d4fc6be98ea/t_v4_rooftiles_mossy_1797872641705.jpg",
+      "size": [2048, 2048],
+      "aux_size": [1024, 1024],
+      "normal_strength": 4.0,
+      "ao_strength": 0.64,
+      "metallic": 0.0,
+      "smooth_min": 0.07,
+      "smooth_max": 0.22,
+      "seamless_blend": false
+    },
+    {
+      "name": "T_V4_RoofSlate_Weathered",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/3498e5c6-168f-42c0-a7cc-3d4fc6be98ea/t_v4_roofslate_weathered_1797872544342.jpg",
+      "size": [2048, 2048],
+      "aux_size": [1024, 1024],
+      "normal_strength": 3.6,
+      "ao_strength": 0.58,
+      "metallic": 0.0,
+      "smooth_min": 0.08,
+      "smooth_max": 0.24,
+      "seamless_blend": false
+    },
+    {
+      "name": "T_V4_Interior_WallPeeling",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/3498e5c6-168f-42c0-a7cc-3d4fc6be98ea/t_v4_interior_wallpeeling_1797872592303.jpg",
+      "size": [2048, 2048],
+      "aux_size": [1024, 1024],
+      "normal_strength": 2.2,
+      "ao_strength": 0.40,
+      "metallic": 0.0,
+      "smooth_min": 0.05,
+      "smooth_max": 0.18,
+      "seamless_blend": true,
+      "border_frac": 0.12
+    },
+    {
+      "name": "T_V4_Interior_WoodWorn",
+      "mode": "pbr_tile",
+      "src": "C:/Users/phili/.gemini/antigravity/brain/3498e5c6-168f-42c0-a7cc-3d4fc6be98ea/t_v4_interior_woodworn_1797872621641.jpg",
+      "size": [2048, 2048],
+      "aux_size": [1024, 1024],
+      "normal_strength": 2.8,
+      "ao_strength": 0.50,
+      "metallic": 0.0,
+      "smooth_min": 0.12,
+      "smooth_max": 0.30,
+      "seamless_blend": false
+    }
+  ],
+  "ivy_weeds_atlas": {
+    "name": "T_V4_Apoc_IvyAndWeeds_Atlas",
+    "src": "C:/Users/phili/.gemini/antigravity/brain/3498e5c6-168f-42c0-a7cc-3d4fc6be98ea/t_v4_apoc_ivy_weeds_atlas_1797872686364.jpg",
+    "out_dir": "Assets/_Project/Art/Textures/V4/ApocDressing",
+    "size": 2048,
+    "split_frac": 0.482,
+    "white_thresh": 236.0,
+    "soft_band": 22.0,
+    "normal_strength": 2.4
+  },
+  "decals_atlas": {
+    "name": "T_V4_Apoc_Decals_Atlas",
+    "src": "C:/Users/phili/.gemini/antigravity/brain/3498e5c6-168f-42c0-a7cc-3d4fc6be98ea/t_v4_apoc_decals_atlas_1797872685277.jpg",
+    "out_dir": "Assets/_Project/Art/Textures/V4/Decals",
+    "size": 2048,
+    "normal_strength": 2.2,
+    "quadrants": [
+      {"white_thresh": 244.0, "soft_band": 14.0, "knock_out_holes": false},
+      {"white_thresh": 236.0, "soft_band": 22.0, "knock_out_holes": true},
+      {"white_thresh": 238.0, "soft_band": 20.0, "knock_out_holes": true},
+      {"white_thresh": 242.0, "soft_band": 16.0, "knock_out_holes": false}
+    ]
+  }
+}

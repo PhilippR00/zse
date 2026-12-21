@@ -1,0 +1,164 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_gartenhaus_schuppen",
+  "displayName": "Gartenhaus & Veranda",
+  "sectorId": "sector_01_lindenstrasse",
+  "buildingRole": "shed_archetype",
+  "archetypeId": "arch_gartenhaus_schuppen",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 4,
+  "gridDepth": 3,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Gartenweg (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_WoodWeathered",
+    "upperExteriorMaterial": "Mat_WoodWeathered",
+    "interiorWallMaterial": "Mat_Interior_WallPlaster",
+    "floorMaterial": "Mat_Interior_FloorConcrete",
+    "roofStyle": "industrial_shed",
+    "roofMaterial": "Mat_Roof_BitumenFlat",
+    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "facadeAccents": {
+      "gutters": true,
+      "downspouts": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "garden_shed": {
+      "label": "Geräteraum",
+      "roomType": "garden_shed",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "storage_alcove": {
+      "label": "Werkzeug-Alkoven",
+      "roomType": "workshop_parts",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Veranda SW, Geräteraum & Werkzeug-Alkoven)",
+      "tiles": [
+        [
+          "0",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "",
+          "garden_shed",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "garden_shed",
+          "garden_shed",
+          "storage_alcove",
+          "storage_alcove"
+        ],
+        [
+          "garden_shed",
+          "garden_shed",
+          "storage_alcove",
+          "storage_alcove"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Veranda-Tür"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Gartentür Nord"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 3,
+          "z": 2,
+          "kind": "LOOT_SUPPLY",
+          "label": "Gartenvorräte",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 1,
+    "spawnChance": 0.15,
+    "zones": [
+      {
+        "zoneId": "f0_shed_arch",
+        "floorIndex": 0,
+        "rooms": [
+          "garden_shed",
+          "storage_alcove"
+        ],
+        "minCount": 0,
+        "maxCount": 1,
+        "walkerWeight": 0.9,
+        "runnerWeight": 0.1
+      }
+    ]
+  },
+  "stairs": []
+}

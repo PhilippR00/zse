@@ -20,6 +20,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
+from matplotlib.collections import PatchCollection
 from matplotlib.lines import Line2D
 from matplotlib.transforms import Affine2D
 
@@ -64,6 +65,49 @@ ROOM_COLORS = {
     "bedroom": "#EAE4DA",
     "kitchen": "#E2E7DC",
     "living_room": "#EBE3D6",
+    "bathroom": "#D5E4EA",
+    "garden_shed": "#DDD8C8",
+    "corner_shop": "#E9DFCC",
+    "storage_alcove": "#DFDAD0",
+    "reception": "#DFEAE4",
+    "bakery_corner": "#F0DFC8",
+    "pantry": "#DFDAD0",
+    "laundry_room": "#D6E3E8",
+    "child_bedroom": "#ECE0E6",
+    "study_room": "#DFDFE9",
+    "waiting_lounge": "#DFEAE7",
+    "xray_room": "#D2DCE3",
+    "tool_cage": "#DBD8CF",
+    "veranda_entry": "#E4E1D5",
+    "locker_washroom": "#D4E1E4",
+    "triage_airlock": "#E5E5D5",
+    "isolation_room": "#EAD5D3",
+    "cold_meat": "#D3E2EB",
+    "break_room": "#EAE2D3",
+    "entry_hall": "#E1E4E6",
+    "guest_wc": "#D3E1E6",
+    "oil_parts": "#E2D5C8",
+    "mezzanine_parts": "#E5DCCE",
+    "master_office": "#DFE3EA",
+    "garage_bay_a": "#D7DCE0",
+    "garage_bay_b": "#CFD6DC",
+    "tire_alcove": "#DAD5CC",
+    "guard_airlock": "#D4DBE0",
+    "hv_transformer": "#D2DFE6",
+    "switchgear_room": "#DFE5DE",
+    "battery_tools": "#E6DCD0",
+    "living_west": "#EDE3D2",
+    "living_east": "#E6DDD3",
+    "kitchen_west": "#E4E9D6",
+    "kitchen_east": "#DCE7D8",
+    "bedroom_ne": "#EAE4DA",
+    "bedroom_se": "#E6DFEB",
+    "bathroom_b": "#D3E2E8",
+    "shop_storage": "#E3D9CB",
+    "studio_office": "#DFDFEB",
+    "apartment_living": "#EAE1D6",
+    "apartment_bed": "#E7DFEA",
+    "apartment_kitchen": "#DFE8DC",
 }
 
 FALLBACK_PASTELS = ["#DCE6E2", "#E6DFD6", "#DDE2EA", "#E8DEDE", "#E2E6D9", "#E5DFEA"]
@@ -121,6 +165,22 @@ def draw_opening(ax, p1, p2, kind):
         ax.plot([x1 + dx * 0.12, x2 - dx * 0.12], [y1 + dy * 0.12, y2 - dy * 0.12], color=col, lw=lw, zorder=7)
     elif kind == "WIN_BOARDED":
         ax.plot([x1 + dx * 0.12, x2 - dx * 0.12], [y1 + dy * 0.12, y2 - dy * 0.12], color="#8B5A2B", lw=4.0, zorder=7)
+    elif kind == "WIN_BROKEN":
+        px0, py0 = x1 + dx * 0.12, y1 + dy * 0.12
+        px1, py1 = x2 - dx * 0.12, y2 - dy * 0.12
+        ax.plot([px0, px1], [py0, py1], color="#FFFFFF", lw=5.5, zorder=6)
+        nx_v, ny_v = -dy, dx
+        ln = max(1e-6, math.hypot(nx_v, ny_v))
+        nx_v, ny_v = nx_v / ln * 0.22, ny_v / ln * 0.22
+        ts = [0.0, 0.2, 0.42, 0.62, 0.82, 1.0]
+        signs = [0, 1, -1, 1, -1, 0]
+        zx = [px0 + (px1 - px0) * t + nx_v * s for t, s in zip(ts, signs)]
+        zy = [py0 + (py1 - py0) * t + ny_v * s for t, s in zip(ts, signs)]
+        ax.plot(zx, zy, color="#26A69A", lw=2.3, zorder=7)
+        ax.plot([px0, px1], [py0, py1], color="#D64545", lw=1.9, ls=(0, (3, 2)), zorder=8)
+    elif kind == "OPEN":
+        ax.plot([x1 + dx * 0.12, x2 - dx * 0.12], [y1 + dy * 0.12, y2 - dy * 0.12], color="#F7F7F5", lw=6.0, zorder=6)
+        ax.plot([x1 + dx * 0.12, x2 - dx * 0.12], [y1 + dy * 0.12, y2 - dy * 0.12], color="#95A5A6", lw=1.6, ls=":", zorder=7)
     elif kind == "RAILING":
         ax.plot([x1, x2], [y1, y2], color="#C0392B", lw=2.2, ls=":", zorder=7)
 
@@ -144,70 +204,121 @@ def _draw_floor_on_axis(ax, data: dict, fl: dict, compact: bool = False):
         if 0 <= nx < w and 0 <= nz < d and kind in {"D_INT", "OPEN"}:
             omap[(nx, nz, OPPOSITE[dr])] = kind
 
+    # Map stair run cells to their direction so treads & arrows align cleanly for E/W/N/S
+    stair_dir_by_cell = {}
+    stair_entry_cells = set()
+    for st in data.get("stairs", []):
+        if st["fromFloor"] == fl["floorIndex"]:
+            sdir = str(st.get("direction", "E"))
+            for rc in st.get("runCells", []):
+                stair_dir_by_cell[(int(rc[0]), int(rc[1]))] = sdir
+            be = st.get("bottomEntryCell")
+            if be:
+                stair_entry_cells.add((int(be[0]), int(be[1])))
+
     # 1. Draw cells
-    room_centroids = {}
+    room_cells = {}
     for z in range(d):
         for x in range(w):
             t = tiles[z][x]
             rid = rgrid[z][x]
+            if t == "0":
+                # Recessed outdoor cutout inside grid bounding box (no wall/border so L-shapes pop!)
+                xs_dot = [(x + ox) * cs for ox in (0.25, 0.5, 0.75) for _ in (0.25, 0.5, 0.75)]
+                zs_dot = [(z + oz) * cs for _ in (0.25, 0.5, 0.75) for oz in (0.25, 0.5, 0.75)]
+                ax.scatter(xs_dot, zs_dot, c="#384857", s=2.4 if compact else 4.0, alpha=0.55, linewidths=0, zorder=1)
+                continue
             if t == "SOLID":
                 rect = patches.Rectangle((x * cs, z * cs), cs, cs, facecolor="#4A525A", edgecolor="#2C3238", hatch="///", lw=0.7, zorder=2)
                 ax.add_patch(rect)
             elif t == "STAIR_VOID":
                 rect = patches.Rectangle((x * cs, z * cs), cs, cs, facecolor="#2C343D", edgecolor="#56616C", hatch="xxx", lw=0.7, zorder=2)
                 ax.add_patch(rect)
-            elif t != "0":
+            else:
                 fc = _room_color(rid, rooms_meta)
                 rect = patches.Rectangle((x * cs, z * cs), cs, cs, facecolor=fc, edgecolor="#B8BDC2", lw=0.55, zorder=2)
                 ax.add_patch(rect)
                 if rid:
-                    room_centroids.setdefault(rid, []).append((x * cs + cs * 0.5, z * cs + cs * 0.5))
+                    room_cells.setdefault(rid, []).append((x, z))
 
             if t.startswith("STAIR_RUN"):
-                for step in range(4):
-                    sx = x * cs + step * (cs / 4.0)
-                    ax.plot([sx, sx], [z * cs + 0.15, (z + 1) * cs - 0.15], color="#5B6570", lw=0.9, zorder=3)
+                sdir = stair_dir_by_cell.get((x, z), "E")
+                if sdir in {"N", "S"}:
+                    for step in range(1, 4):
+                        sz = z * cs + step * (cs / 4.0)
+                        ax.plot([x * cs + 0.15, (x + 1) * cs - 0.15], [sz, sz], color="#5B6570", lw=0.9, zorder=3)
+                else:
+                    for step in range(1, 4):
+                        sx = x * cs + step * (cs / 4.0)
+                        ax.plot([sx, sx], [z * cs + 0.15, (z + 1) * cs - 0.15], color="#5B6570", lw=0.9, zorder=3)
 
-    # Stair arrows
+    # Stair arrows (all 4 directions: E, W, N, S)
+    arr_glyph = {"E": "→", "W": "←", "N": "↑", "S": "↓"}
     for st in data.get("stairs", []):
+        sdir = str(st.get("direction", "E"))
+        c0 = st["runCells"][0]
+        c1 = st["runCells"][-1]
+        mid_x = ((c0[0] + c1[0] + 1) * 0.5) * cs
+        mid_z = ((c0[1] + c1[1] + 1) * 0.5) * cs
         if st["fromFloor"] == fl["floorIndex"]:
-            c0 = st["runCells"][0]
-            c1 = st["runCells"][-1]
+            if sdir == "E":
+                xy_start = ((c0[0] + 0.12) * cs, (c0[1] + 0.36) * cs)
+                xy_end = ((c1[0] + 0.88) * cs, (c1[1] + 0.36) * cs)
+                txt_pos = (mid_x, (c0[1] + 0.72) * cs)
+                rot = 0
+                lbl_txt = "TREPPE →" if compact else "TREPPE HOCH → 1.OG (30°)"
+            elif sdir == "W":
+                xy_start = ((c0[0] + 0.88) * cs, (c0[1] + 0.36) * cs)
+                xy_end = ((c1[0] + 0.12) * cs, (c1[1] + 0.36) * cs)
+                txt_pos = (mid_x, (c0[1] + 0.72) * cs)
+                rot = 0
+                lbl_txt = "← TREPPE" if compact else "← TREPPE HOCH 1.OG (30°)"
+            elif sdir == "N":
+                xy_start = ((c0[0] + 0.64) * cs, (c0[1] + 0.12) * cs)
+                xy_end = ((c1[0] + 0.64) * cs, (c1[1] + 0.88) * cs)
+                txt_pos = ((c0[0] + 0.28) * cs, mid_z)
+                rot = 90
+                lbl_txt = "TREPPE" if compact else "TREPPE HOCH 1.OG (30°)"
+            else:  # "S"
+                xy_start = ((c0[0] + 0.64) * cs, (c0[1] + 0.88) * cs)
+                xy_end = ((c1[0] + 0.64) * cs, (c1[1] + 0.12) * cs)
+                txt_pos = ((c0[0] + 0.28) * cs, mid_z)
+                rot = 90
+                lbl_txt = "TREPPE" if compact else "TREPPE HOCH 1.OG (30°)"
+
             ax.annotate(
                 "",
-                xy=((c1[0] + 0.85) * cs, (c1[1] + 0.5) * cs),
-                xytext=((c0[0] + 0.15) * cs, (c0[1] + 0.5) * cs),
-                arrowprops=dict(arrowstyle="->,head_width=0.3,head_length=0.4", color="#1E272E", lw=1.9),
+                xy=xy_end,
+                xytext=xy_start,
+                arrowprops=dict(arrowstyle="->,head_width=0.28,head_length=0.36", color="#1E272E", lw=1.9),
                 zorder=5,
             )
             ax.text(
-                ((c0[0] + c1[0] + 1) * 0.5) * cs,
-                (c0[1] + 0.72) * cs,
-                "TREPPE ↑" if compact else "TREPPE HOCH → 1.OG (30°)",
-                ha="center", va="center",
-                fontsize=5.8 if compact else 7.2,
+                txt_pos[0], txt_pos[1],
+                lbl_txt,
+                ha="center", va="center", rotation=rot,
+                fontsize=5.2 if compact else 6.8,
                 fontweight="bold", color="#161E26",
-                bbox=dict(boxstyle="round,pad=0.12", fc="#FFFDF7", ec="none", alpha=0.85),
+                bbox=dict(boxstyle="round,pad=0.10", fc="#FFFDF7", ec="none", alpha=0.86),
                 zorder=6,
             )
         elif st["toFloor"] == fl["floorIndex"]:
-            c0 = st["runCells"][0]
-            c1 = st["runCells"][-1]
+            rot_void = 90 if sdir in {"N", "S"} else 0
             ax.text(
-                ((c0[0] + c1[0] + 1) * 0.5) * cs,
-                (c0[1] + 0.5) * cs,
-                "LUFTRAUM" if compact else "LUFTRAUM\nTREPPE",
-                ha="center", va="center",
-                fontsize=5.6 if compact else 7.2,
+                mid_x, mid_z,
+                "LUFTRAUM" if compact else ("LUFTRAUM TREPPE" if rot_void else "LUFTRAUM\nTREPPE"),
+                ha="center", va="center", rotation=rot_void,
+                fontsize=5.3 if compact else 7.0,
                 fontweight="bold", color="#CFD6DC",
                 zorder=6,
             )
             tx, tz = st["topLandingCell"]
+            g = arr_glyph.get(sdir, "↑")
             ax.text(
                 (tx + 0.5) * cs, (tz + 0.5) * cs,
-                "↑" if compact else "PODEST\n↑ ANKUNFT",
+                g if compact else f"PODEST\n{g} ANKUNFT",
                 ha="center", va="center",
-                fontsize=6.0 if compact else 6.6,
+                fontsize=6.6 if compact else 6.4,
                 fontweight="bold", color="#1E272E",
                 zorder=6,
             )
@@ -256,21 +367,83 @@ def _draw_floor_on_axis(ax, data: dict, fl: dict, compact: bool = False):
                 zorder=9,
             )
 
-    # 4. Room labels
-    for rid, pts in room_centroids.items():
+    # 4. Smart room labels (always inside actual room cell, avoids L-cutouts & loot anchors!)
+    anchor_cells = {(int(anc["x"]), int(anc["z"])) for anc in fl.get("anchors", [])}
+    top_landing_cells = {
+        (int(st["topLandingCell"][0]), int(st["topLandingCell"][1]))
+        for st in data.get("stairs", [])
+        if st["toFloor"] == fl["floorIndex"]
+    }
+    for rid, cells in room_cells.items():
         if rid == "stairwell":
             continue
-        cx = sum(p[0] for p in pts) / len(pts)
-        top_y = max(p[1] for p in pts) + (cs * 0.08 if compact else cs * 0.16)
+        cell_set = set(cells)
         lbl = rooms_meta[rid]["label"]
-        area = len(pts) * cs * cs
+        area = len(cells) * cs * cs
         text_str = lbl if compact else f"{lbl} ({area:.0f} m²)"
+
+        # Group cells into contiguous horizontal runs to pick the widest interior band
+        by_z = {}
+        for cx_i, cz_i in cells:
+            by_z.setdefault(cz_i, []).append(cx_i)
+        runs = []
+        mean_z = sum(c[1] for c in cells) / len(cells)
+        for rz_i, xs_list in by_z.items():
+            xs_sorted = sorted(xs_list)
+            s_x = xs_sorted[0]
+            prev = xs_sorted[0]
+            for xv in xs_sorted[1:] + [None]:
+                if xv is None or xv != prev + 1:
+                    run_cells_coords = [(xx, rz_i) for xx in range(s_x, prev + 1)]
+                    has_anc = sum(1 for c in run_cells_coords if c in anchor_cells)
+                    has_land = sum(1 for c in run_cells_coords if c in top_landing_cells)
+                    mid_run = (s_x + prev + 1) * 0.5
+                    # Prefer wider runs, zero anchors, zero landings, closer to vertical center
+                    score = (len(run_cells_coords) * 3.0) - (has_anc * 2.5) - (has_land * 4.0) - abs(rz_i - mean_z) * 0.35
+                    runs.append((score, mid_run * cs, (rz_i + 0.5) * cs, len(run_cells_coords), rz_i, s_x, prev))
+                    if xv is not None:
+                        s_x = xv
+                        prev = xv
+                else:
+                    prev = xv
+        runs.sort(key=lambda item: item[0], reverse=True)
+        _, lx, ly, best_w_cells, best_z, run_x0, run_x1 = runs[0]
+
+        # Rotate vertically only for tall narrow 1-cell-wide rooms
+        h_span = max(c[1] for c in cells) - min(c[1] for c in cells) + 1
+        w_span = max(c[0] for c in cells) - min(c[0] for c in cells) + 1
+        lbl_rot = 0
+        if best_w_cells == 1 and h_span >= 2 and w_span <= 2:
+            col_xs = [c[0] for c in cells]
+            main_x = max(set(col_xs), key=col_xs.count)
+            col_zs = sorted(c[1] for c in cells if c[0] == main_x and (main_x, c[1]) not in top_landing_cells)
+            if col_zs:
+                lx = (main_x + 0.5) * cs
+                ly = (sum(col_zs) / len(col_zs) + 0.5) * cs
+                lbl_rot = 90
+        elif (int(lx / cs), best_z) in anchor_cells:
+            # Shift inside the cell away from the anchor (downward on top row to clear north wall)
+            ly += -cs * 0.30 if best_z == d - 1 else cs * 0.30
+        else:
+            # Check if any anchor sits close to (lx, ly); nudge away gently without hitting outer wall
+            for anc_x, anc_z in anchor_cells:
+                amx, amz = (anc_x + 0.5) * cs, (anc_z + 0.5) * cs
+                if abs(amx - lx) < cs * 1.15 and abs(amz - ly) < cs * 0.35:
+                    if best_z == d - 1:
+                        ly -= cs * 0.30
+                    elif best_z == 0:
+                        ly += cs * 0.30
+                    else:
+                        ly += cs * 0.30 if amz <= ly else -cs * 0.30
+                    break
+
+        fs = (4.8 if best_w_cells == 1 and lbl_rot == 0 else (5.1 if len(text_str) >= 16 else 5.5)) if compact else 7.2
         ax.text(
-            cx, top_y, text_str,
-            ha="center", va="center",
-            fontsize=5.8 if compact else 7.4,
+            lx, ly, text_str,
+            ha="center", va="center", rotation=lbl_rot,
+            fontsize=fs,
             fontweight="bold", color="#1E272E",
-            bbox=dict(boxstyle="round,pad=0.14", fc="#FFFFFF", ec="#9AA7B2", lw=0.45, alpha=0.88),
+            bbox=dict(boxstyle="round,pad=0.12", fc="#FFFFFF", ec="#9AA7B2", lw=0.45, alpha=0.88),
             zorder=8,
         )
 
@@ -352,6 +525,7 @@ def render_building(json_path: Path, out_path: Path):
         Line2D([0], [0], color="#1B9AAA", lw=4.0, label="Schaufenster (WIN_SHOP)"),
         Line2D([0], [0], color="#2E86C1", lw=3.0, label="Fenster (WIN)"),
         Line2D([0], [0], color="#8B5A2B", lw=3.5, label="Vernageltes Fenster"),
+        Line2D([0], [0], color="#D64545", lw=2.6, ls="--", label="Zerbrochen (WIN_BROKEN)"),
         Line2D([0], [0], color="#C0392B", lw=2.2, ls=":", label="Treppengeländer"),
         Line2D([0], [0], marker="s", color="w", markerfacecolor="#C7382B", markersize=8, label="Med-Loot"),
         Line2D([0], [0], marker="D", color="w", markerfacecolor="#D9A426", markersize=8, label="Supply-Loot"),
@@ -381,7 +555,7 @@ def render_floorplan_sheet(building_paths: list, title: str, out_path: Path):
     n = len(panels)
     cols = 4 if n >= 7 else (3 if n >= 5 else 2)
     rows = math.ceil(n / cols)
-    fig, axes = plt.subplots(rows, cols, figsize=(4.8 * cols, 4.3 * rows + 1.1), dpi=150)
+    fig, axes = plt.subplots(rows, cols, figsize=(4.8 * cols, 4.6 * rows + 1.25), dpi=150)
     axes_flat = np.atleast_1d(axes).ravel()
     fig.patch.set_facecolor("#12181F")
     fig.suptitle(title, color="#F0EFEA", fontsize=14, fontweight="bold", y=0.985)
@@ -407,17 +581,20 @@ def render_floorplan_sheet(building_paths: list, title: str, out_path: Path):
         Line2D([0], [0], color="#1B9AAA", lw=3.5, label="Schaufenster"),
         Line2D([0], [0], color="#2E86C1", lw=2.6, label="Fenster"),
         Line2D([0], [0], color="#8B5A2B", lw=3.0, label="Vernagelt"),
+        Line2D([0], [0], color="#D64545", lw=2.4, ls="--", label="Zerbrochen"),
         Line2D([0], [0], marker="s", color="w", markerfacecolor="#C7382B", markersize=7, label="Med-Loot"),
         Line2D([0], [0], marker="D", color="w", markerfacecolor="#D9A426", markersize=7, label="Supply-Loot"),
         Line2D([0], [0], marker="^", color="w", markerfacecolor="#2D6FA3", markersize=7, label="Tech-Loot"),
     ]
+    legend_ncol = 9 if cols >= 3 else 5
     fig.legend(
-        handles=legend_handles, loc="lower center", ncol=8, frameon=True,
+        handles=legend_handles, loc="lower center", ncol=legend_ncol, frameon=True,
         facecolor="#1E2730", edgecolor="#3C4854", labelcolor="#E8EAEC",
-        fontsize=7.6, bbox_to_anchor=(0.5, 0.008),
+        fontsize=7.3, bbox_to_anchor=(0.5, 0.012 if cols >= 3 else 0.015),
     )
 
-    plt.tight_layout(rect=[0.005, 0.045, 0.995, 0.955])
+    bottom_margin = 0.048 if cols >= 3 else 0.115
+    plt.tight_layout(rect=[0.008, bottom_margin, 0.992, 0.948], h_pad=2.8, w_pad=1.3)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=150, facecolor=fig.get_facecolor())
     plt.close(fig)
@@ -506,6 +683,197 @@ def render_world_map(world_json_path: Path, out_path: Path):
             )
             ax.clabel(cs_lines, inline=True, fontsize=6.5, fmt="%.0fm", colors="#E2E8E4")
 
+    # 1b. Perimeter hills band (subtle horizon ridge indicator for Gate 1)
+    perim_cfg = tcfg.get("perimeterHills", {})
+    if perim_cfg.get("enabled"):
+        bw = float(perim_cfg.get("bandWidthMeters", 56.0))
+        if 0.0 < bw < world_size * 0.45:
+            # Outer shaded border strips (top, bottom, left, right)
+            border_kw = dict(facecolor="#101814", edgecolor="none", alpha=0.22, zorder=2.1)
+            ax.add_patch(patches.Rectangle((0, 0), world_size, bw, **border_kw))
+            ax.add_patch(patches.Rectangle((0, world_size - bw), world_size, bw, **border_kw))
+            ax.add_patch(patches.Rectangle((0, bw), bw, world_size - 2 * bw, **border_kw))
+            ax.add_patch(patches.Rectangle((world_size - bw, bw), bw, world_size - 2 * bw, **border_kw))
+            inner_rect = patches.Rectangle(
+                (bw, bw), world_size - 2 * bw, world_size - 2 * bw,
+                facecolor="none", edgecolor="#8F9E84", lw=1.0, ls=(0, (6, 4)), alpha=0.52, zorder=2.2,
+            )
+            ax.add_patch(inner_rect)
+            ax.text(
+                bw + 8, world_size - bw * 0.5,
+                f"RANDHÜGEL-ZONE ({bw:.0f}m · +{float(perim_cfg.get('heightMeters', 0.0)):.0f}m)",
+                ha="left", va="center", fontsize=6.0, fontweight="bold",
+                color="#DCE7D2", alpha=0.92,
+                bbox=dict(boxstyle="round,pad=0.16", fc="#101814", ec="#8F9E84", lw=0.6, alpha=0.78),
+                zorder=2.7,
+            )
+
+    # 1c. Subtle autumn tree canopy & forest-belt layer (forest_edge, park_trees & perimeterHills)
+    #     Keeps roads, paved zones, buildings, spawns & exfils 100% clear so tactical readability stays razor-sharp.
+    roads_list = data.get("roads", [])
+    paved_zones = data.get("pavedZones", [])
+    arch_buildings = data.get("archetypeBuildings", [])
+    pois_list = data.get("pois", [])
+    spawns_list = data.get("playerSpawns", [])
+    exfils_list = data.get("exfils", [])
+    dressing_zones = data.get("dressingZones", [])
+
+    def _pt_in_obb_local(px: float, pz: float, cx: float, cz: float, hw: float, hd: float, rot_deg: float) -> bool:
+        rad = math.radians(rot_deg)
+        c_r, s_r = math.cos(rad), math.sin(rad)
+        dx, dz = px - cx, pz - cz
+        return abs(dx * c_r - dz * s_r) <= hw and abs(dx * s_r + dz * c_r) <= hd
+
+    def _pt_to_seg_dist(px: float, pz: float, ax_: float, az_: float, bx_: float, bz_: float) -> float:
+        abx, abz = bx_ - ax_, bz_ - az_
+        ln2 = abx * abx + abz * abz
+        if ln2 < 1e-8:
+            return math.hypot(px - ax_, pz - az_)
+        t = max(0.0, min(1.0, ((px - ax_) * abx + (pz - az_) * abz) / ln2))
+        return math.hypot(px - (ax_ + t * abx), pz - (az_ + t * abz))
+
+    def _pt_in_poly_local(px: float, pz: float, poly: list, pad: float = 0.0) -> bool:
+        inside = False
+        n = len(poly)
+        min_d = 1e9
+        for i in range(n):
+            x1, z1 = float(poly[i][0]), float(poly[i][1])
+            x2, z2 = float(poly[(i + 1) % n][0]), float(poly[(i + 1) % n][1])
+            if pad > 0.0:
+                min_d = min(min_d, _pt_to_seg_dist(px, pz, x1, z1, x2, z2))
+            if (z1 > pz) != (z2 > pz):
+                denom = z2 - z1
+                if abs(denom) > 1e-12 and px < x1 + (pz - z1) * (x2 - x1) / denom:
+                    inside = not inside
+        return inside or (pad > 0.0 and min_d <= pad)
+
+    def _sidewalk_w(kind: str) -> float:
+        return 2.4 if kind == "main_road" else (1.8 if kind == "side_street" else 0.0)
+
+    def _add_polyline_strip(pts: list, half_w: float, facecolor: str, edgecolor: str = "none", lw: float = 0.0, alpha: float = 1.0, zorder: float = 3.5):
+        """True-scale world-meter road/sidewalk ribbon with seamless round caps & joins."""
+        polys_ = []
+        for i in range(len(pts) - 1):
+            ax_, az_ = float(pts[i][0]), float(pts[i][1])
+            bx_, bz_ = float(pts[i + 1][0]), float(pts[i + 1][1])
+            dx_, dz_ = bx_ - ax_, bz_ - az_
+            ln = math.hypot(dx_, dz_)
+            if ln < 1e-6:
+                continue
+            nx_, nz_ = -dz_ / ln * half_w, dx_ / ln * half_w
+            polys_.append(patches.Polygon([
+                (ax_ + nx_, az_ + nz_), (bx_ + nx_, bz_ + nz_),
+                (bx_ - nx_, bz_ - nz_), (ax_ - nx_, az_ - nz_),
+            ], closed=True))
+        for vx_, vz_ in pts:
+            polys_.append(patches.Circle((float(vx_), float(vz_)), half_w))
+        if polys_:
+            ax.add_collection(PatchCollection(polys_, facecolor=facecolor, edgecolor=edgecolor, linewidths=lw, alpha=alpha, zorder=zorder))
+
+    def _is_clear_for_tree(px: float, pz: float) -> bool:
+        for road in roads_list:
+            hw = float(road["widthMeters"]) * 0.5 + _sidewalk_w(road["kind"]) + 1.4
+            pts = road["points"]
+            for i in range(len(pts) - 1):
+                if _pt_to_seg_dist(px, pz, float(pts[i][0]), float(pts[i][1]), float(pts[i + 1][0]), float(pts[i + 1][1])) < hw:
+                    return False
+        for pz_item in paved_zones:
+            poly = pz_item.get("polygon")
+            if poly and len(poly) >= 3:
+                if _pt_in_poly_local(px, pz, poly, pad=2.0):
+                    return False
+            elif _pt_in_obb_local(px, pz, float(pz_item["center"][0]), float(pz_item["center"][1]),
+                                  float(pz_item["sizeMeters"][0]) * 0.5 + 2.0, float(pz_item["sizeMeters"][1]) * 0.5 + 2.0,
+                                  float(pz_item.get("rotationY", 0.0))):
+                return False
+        for poi in pois_list:
+            if _pt_in_obb_local(px, pz, float(poi["center"][0]), float(poi["center"][1]),
+                                float(poi["footprintMeters"][0]) * 0.5 + 3.0, float(poi["footprintMeters"][1]) * 0.5 + 3.0,
+                                float(poi.get("rotationY", 0.0))):
+                return False
+        for ab in arch_buildings:
+            if _pt_in_obb_local(px, pz, float(ab["center"][0]), float(ab["center"][1]),
+                                float(ab["footprintMeters"][0]) * 0.5 + 2.2, float(ab["footprintMeters"][1]) * 0.5 + 2.2,
+                                float(ab.get("rotationY", 0.0))):
+                return False
+            drv = ab.get("driveway")
+            if isinstance(drv, dict) and drv.get("start") and drv.get("end"):
+                if _pt_to_seg_dist(px, pz, drv["start"][0], drv["start"][1], drv["end"][0], drv["end"][1]) < float(drv.get("widthMeters", 3.4)) * 0.5 + 1.5:
+                    return False
+            wlk = ab.get("walkway")
+            if isinstance(wlk, dict) and wlk.get("start") and wlk.get("end"):
+                if _pt_to_seg_dist(px, pz, wlk["start"][0], wlk["start"][1], wlk["end"][0], wlk["end"][1]) < float(wlk.get("widthMeters", 1.5)) * 0.5 + 1.2:
+                    return False
+        for mk in spawns_list + exfils_list:
+            if math.hypot(px - float(mk["position"][0]), pz - float(mk["position"][1])) < 8.5:
+                return False
+        return True
+
+    tree_zones = [dz for dz in dressing_zones if dz.get("kind") in {"forest_edge", "park_trees"}]
+    perim_bw = float(perim_cfg.get("bandWidthMeters", 56.0)) if perim_cfg.get("enabled") else 0.0
+    if tree_zones or perim_bw > 0.0:
+        rng = np.random.default_rng(int(data.get("seed", 101)) + 7771)
+        forest_palette = ["#2A4230", "#334E36", "#3E5434", "#556134", "#856E34", "#986B31", "#7D4A2C"]
+        park_palette = ["#3C5B38", "#586834", "#8F7636", "#A47232", "#8A4F2E", "#9E8742"]
+        forest_weights = [0.24, 0.22, 0.16, 0.12, 0.10, 0.09, 0.07]
+        park_weights = [0.24, 0.20, 0.20, 0.15, 0.11, 0.10]
+
+        shadow_patches = []
+        crown_patches = []
+        crown_colors = []
+
+        def _try_add_tree(tx: float, tz: float, r: float, col: str):
+            if tx < 3.0 or tx > world_size - 3.0 or tz < 3.0 or tz > world_size - 3.0:
+                return
+            if not _is_clear_for_tree(tx, tz):
+                return
+            shadow_patches.append(patches.Circle((tx + 0.9, tz - 0.9), r * 1.05))
+            crown_patches.append(patches.Circle((tx, tz), r))
+            crown_colors.append(col)
+
+        # Perimeter woodland belt (subtle dense canopy framing the sector horizon)
+        if 0.0 < perim_bw < world_size * 0.45:
+            # Slightly denser in sector_01 v4 (where forest_edge zones are present)
+            has_forest_zones = any(dz.get("kind") == "forest_edge" for dz in tree_zones)
+            n_rim = 920 if has_forest_zones else 360
+            for _ in range(n_rim):
+                side = int(rng.integers(0, 4))
+                depth = float(rng.uniform(4.0, perim_bw * 1.06))
+                along = float(rng.uniform(4.0, world_size - 4.0))
+                if side == 0:
+                    tx, tz = along, depth
+                elif side == 1:
+                    tx, tz = along, world_size - depth
+                elif side == 2:
+                    tx, tz = depth, along
+                else:
+                    tx, tz = world_size - depth, along
+                r = float(rng.uniform(3.4, 6.2))
+                col = forest_palette[int(rng.choice(len(forest_palette), p=forest_weights))]
+                _try_add_tree(tx, tz, r, col)
+
+        # Explicit dressing zones: forest_edge & park_trees
+        for dz in tree_zones:
+            dcx, dcz = float(dz["center"][0]), float(dz["center"][1])
+            drad = float(dz.get("radiusMeters", 50.0))
+            dens = float(dz.get("density", 0.75))
+            is_forest = dz.get("kind") == "forest_edge"
+            area_factor = (drad / 60.0) ** 2
+            n_pts = int(round((115 if is_forest else 58) * area_factor * dens))
+            pal = forest_palette if is_forest else park_palette
+            pw_arr = forest_weights if is_forest else park_weights
+            for _ in range(min(n_pts, 260)):
+                ang = float(rng.uniform(0.0, 2.0 * math.pi))
+                rr = drad * math.sqrt(float(rng.uniform(0.0, 1.0)))
+                tx, tz = dcx + rr * math.cos(ang), dcz + rr * math.sin(ang)
+                r = float(rng.uniform(3.6, 6.4) if is_forest else rng.uniform(2.8, 5.2))
+                col = pal[int(rng.choice(len(pal), p=pw_arr))]
+                _try_add_tree(tx, tz, r, col)
+
+        if crown_patches:
+            ax.add_collection(PatchCollection(shadow_patches, facecolor="#0B110E", edgecolor="none", alpha=0.28, zorder=2.32))
+            ax.add_collection(PatchCollection(crown_patches, facecolor=crown_colors, edgecolor="#162018", linewidths=0.35, alpha=0.58, zorder=2.36))
+
     # 2. Tactical district zones (subtle dashed outline + watermark title)
     for dist in data.get("districts", []):
         dcx, dcz = dist["center"]
@@ -526,24 +894,254 @@ def render_world_map(world_json_path: Path, out_path: Path):
             lx, ly,
             dist["name"].upper(),
             ha="center", va="center",
-            fontsize=7.0, fontweight="bold", color="#EEF2F5", alpha=0.82,
-            bbox=dict(boxstyle="round,pad=0.20", fc="#141C24", ec=dcol, lw=0.7, alpha=0.78),
-            zorder=4.4,
+            fontsize=6.8, fontweight="bold", color="#EEF2F5", alpha=0.90,
+            bbox=dict(boxstyle="round,pad=0.20", fc="#141C24", ec=dcol, lw=0.75, alpha=0.84),
+            zorder=4.75,
         )
 
-    # 3. Roads & footpaths
-    road_styles = {
-        "main_road": ("#2A3037", "#6B747E", 4.6, "-"),
-        "side_street": ("#383F47", "#7D858E", 3.0, "-"),
-        "plaza": ("#7C7E77", "#B8B9B2", 5.2, "-"),
-        "alley": ("#626560", "#9EA19B", 2.0, "-"),
-        "footpath": ("#8A7A5E", "#C4B597", 1.5, "--"),
+    # 2a. Cadastral residential & park parcels (lotPolygon — flush with sidewalk outer edges!)
+    lot_count = 0
+    for obj in list(arch_buildings) + list(pois_list):
+        lpoly = obj.get("lotPolygon")
+        if lpoly and len(lpoly) >= 4:
+            lot_count += 1
+            pts_lp = [(float(p[0]), float(p[1])) for p in lpoly]
+            ax.add_patch(patches.Polygon(
+                pts_lp, closed=True,
+                facecolor="#466B46", edgecolor="none", alpha=0.22, zorder=2.95,
+            ))
+            ax.add_patch(patches.Polygon(
+                pts_lp, closed=True,
+                facecolor="none", edgecolor="#E6F1FA", lw=0.92, alpha=0.86, zorder=3.42,
+            ))
+            gg = obj.get("gardenGate")
+            if gg and len(gg) == 2:
+                ax.scatter([float(gg[0])], [float(gg[1])], c="#F2CF66", marker="s", s=10.5, edgecolors="#161E26", linewidths=0.45, zorder=3.50)
+
+    # 2b. True-scale concrete sidewalk bands under roads (matches generate_terrain sidewalkW exactly!)
+    for road in roads_list:
+        rkind = road["kind"]
+        sw = _sidewalk_w(rkind)
+        if sw > 0.0:
+            total_hw = float(road["widthMeters"]) * 0.5 + sw
+            _add_polyline_strip(road["points"], total_hw, facecolor="#7F868C", alpha=1.0, zorder=3.12)
+
+    # 2c. Road-flush Paved Zones (true polygons or OBBs — ZERO green sliver to road carriageway!)
+    paved_styles = {
+        "asphalt": ("#383F46", "#8B95A0"),
+        "concrete": ("#777C76", "#C2C7C0"),
     }
-    for road in data.get("roads", []):
-        pts = np.array(road["points"], dtype=np.float64)
-        fill_c, edge_c, lw, ls = road_styles.get(road["kind"], ("#555", "#999", 2.0, "-"))
-        ax.plot(pts[:, 0], pts[:, 1], color=edge_c, lw=lw + 1.4, ls=ls, solid_capstyle="round", alpha=0.8, zorder=3.5)
-        ax.plot(pts[:, 0], pts[:, 1], color=fill_c, lw=lw, ls=ls, solid_capstyle="round", alpha=0.92, zorder=3.6)
+    def _edge_is_on_road(a_pt, b_pt) -> bool:
+        mx, mz = 0.5 * (a_pt[0] + b_pt[0]), 0.5 * (a_pt[1] + b_pt[1])
+        for road in roads_list:
+            hw = float(road["widthMeters"]) * 0.5 + 0.65
+            rpts = road["points"]
+            for i in range(len(rpts) - 1):
+                if _pt_to_seg_dist(mx, mz, float(rpts[i][0]), float(rpts[i][1]), float(rpts[i + 1][0]), float(rpts[i + 1][1])) <= hw:
+                    return True
+        return False
+
+    for pz in paved_zones:
+        pcx, pcz = float(pz["center"][0]), float(pz["center"][1])
+        pw, pd = float(pz["sizeMeters"][0]), float(pz["sizeMeters"][1])
+        prot = float(pz.get("rotationY", 0.0))
+        p_fc, p_ec = paved_styles.get(pz.get("surface", "asphalt"), ("#50565D", "#959CA3"))
+        raw_poly = pz.get("polygon")
+        if raw_poly and len(raw_poly) >= 3:
+            p_pts = [(float(p[0]), float(p[1])) for p in raw_poly]
+            ax.add_patch(patches.Polygon(
+                p_pts, closed=True, facecolor=p_fc, edgecolor="none", alpha=0.96, zorder=3.32,
+            ))
+            # Draw crisp dashed property fence ONLY along non-road edges when borderFence is enabled
+            n_p = len(p_pts)
+            for i in range(n_p):
+                a_pt, b_pt = p_pts[i], p_pts[(i + 1) % n_p]
+                if not _edge_is_on_road(a_pt, b_pt):
+                    if pz.get("borderFence", False):
+                        ax.plot([a_pt[0], b_pt[0]], [a_pt[1], b_pt[1]], color="#E8EEF3", lw=1.0, ls=(0, (3, 2)), alpha=0.92, zorder=3.44)
+                    else:
+                        ax.plot([a_pt[0], b_pt[0]], [a_pt[1], b_pt[1]], color=p_ec, lw=0.85, alpha=0.82, zorder=3.44)
+        else:
+            tf = Affine2D().rotate_deg(-prot).translate(pcx, pcz) + ax.transData
+            prect = patches.Rectangle(
+                (-pw * 0.5, -pd * 0.5), pw, pd,
+                facecolor=p_fc, edgecolor=p_ec, lw=0.9, ls="-", alpha=0.90, zorder=3.32,
+            )
+            prect.set_transform(tf)
+            ax.add_patch(prect)
+            p_pts = None
+
+        # Explicit yard / parking lot access driveways cutting cleanly through sidewalk right into carriageway!
+        for acc in pz.get("accessDriveways", []):
+            st_pt = acc.get("start")
+            en_pt = acc.get("end")
+            if not (st_pt and en_pt):
+                continue
+            aw = float(acc.get("widthMeters", 6.0))
+            acc_fc = "#2B323A" if pz.get("surface", "asphalt") == "asphalt" else "#868B84"
+            _add_polyline_strip([st_pt, en_pt], aw * 0.5, facecolor=acc_fc, edgecolor="#D9A426", lw=0.65, alpha=1.0, zorder=3.64)
+            # Clear amber entry arrow pointing from street into the yard/parking lot
+            ax.annotate(
+                "",
+                xy=(float(en_pt[0]), float(en_pt[1])),
+                xytext=(float(st_pt[0]), float(st_pt[1])),
+                arrowprops=dict(arrowstyle="->,head_width=0.22,head_length=0.28", color="#F5C842", lw=1.35),
+                zorder=4.95,
+            )
+
+        # Subtle parking stall markings strictly inside open parking_lot area (clipped to polygon & clear of POIs)
+        if pz.get("kind") == "parking_lot" and pw >= 16.0 and pd >= 14.0:
+            if p_pts:
+                xs_p = [pt[0] for pt in p_pts]
+                zs_p = [pt[1] for pt in p_pts]
+                min_x_p, max_x_p = min(xs_p), max(xs_p)
+                min_z_p, max_z_p = min(zs_p), max(zs_p)
+
+                def _stall_ok(x1, z1, x2, z2):
+                    for frac in (0.0, 0.5, 1.0):
+                        tx, tz = x1 + frac * (x2 - x1), z1 + frac * (z2 - z1)
+                        if not _pt_in_poly_local(tx, tz, p_pts, pad=-1.4):
+                            return False
+                        # keep clear of roads & POI footprints
+                        for road in roads_list:
+                            hw_r = float(road["widthMeters"]) * 0.5 + 1.2
+                            rpts = road["points"]
+                            for ri in range(len(rpts) - 1):
+                                if _pt_to_seg_dist(tx, tz, float(rpts[ri][0]), float(rpts[ri][1]), float(rpts[ri + 1][0]), float(rpts[ri + 1][1])) < hw_r:
+                                    return False
+                        for poi in pois_list:
+                            if _pt_in_obb_local(tx, tz, float(poi["center"][0]), float(poi["center"][1]),
+                                                float(poi["footprintMeters"][0]) * 0.5 + 2.2,
+                                                float(poi["footprintMeters"][1]) * 0.5 + 2.2,
+                                                float(poi.get("rotationY", 0.0))):
+                                return False
+                    return True
+
+                stall_w = 3.2
+                stall_len = 5.0
+                x_cur = min_x_p + 4.0
+                while x_cur <= max_x_p - 4.0:
+                    # South & North bays + central double row
+                    rows = [
+                        (min_z_p + 2.6, min_z_p + 2.6 + stall_len),
+                        (max_z_p - 5.2, max_z_p - 5.2 - stall_len),
+                    ]
+                    if max_z_p - min_z_p >= 34.0:
+                        mid_z = 0.5 * (min_z_p + max_z_p) - 2.0
+                        rows.append((mid_z - stall_len * 0.9, mid_z + stall_len * 0.9))
+                    for z0, z1 in rows:
+                        if _stall_ok(x_cur, z0, x_cur, z1):
+                            ax.plot([x_cur, x_cur], [z0, z1], color="#CFD8E0", lw=0.62, alpha=0.58, zorder=3.32)
+                    x_cur += stall_w
+            else:
+                rad_p = math.radians(prot)
+                cp, sp_ = math.cos(rad_p), math.sin(rad_p)
+
+                def _local_to_world(lx_: float, lz_: float):
+                    return pcx + lx_ * cp + lz_ * sp_, pcz - lx_ * sp_ + lz_ * cp
+
+                def _seg_clear_of_pois(lx1: float, lz1: float, lx2: float, lz2: float) -> bool:
+                    mx, mz = _local_to_world(0.5 * (lx1 + lx2), 0.5 * (lz1 + lz2))
+                    for poi in pois_list:
+                        if _pt_in_obb_local(mx, mz, float(poi["center"][0]), float(poi["center"][1]),
+                                            float(poi["footprintMeters"][0]) * 0.5 + 0.8,
+                                            float(poi["footprintMeters"][1]) * 0.5 + 0.8,
+                                            float(poi.get("rotationY", 0.0))):
+                            return False
+                    return True
+
+                stall_w = 2.8
+                stall_len = min(4.8, pd * 0.24)
+                x_cur = -pw * 0.5 + 2.4
+                while x_cur <= pw * 0.5 - 2.2:
+                    for z0, z1 in ((pd * 0.5 - 1.2, pd * 0.5 - 1.2 - stall_len), (-pd * 0.5 + 1.2, -pd * 0.5 + 1.2 + stall_len)):
+                        if _seg_clear_of_pois(x_cur, z0, x_cur, z1):
+                            w1 = _local_to_world(x_cur, z0)
+                            w2 = _local_to_world(x_cur, z1)
+                            ax.plot([w1[0], w2[0]], [w1[1], w2[1]], color="#CBD4DC", lw=0.65, alpha=0.52, zorder=3.32)
+                    x_cur += stall_w
+
+    # 2d. Driveways & walkways (true-scale strips connecting street carriage/sidewalk straight to house!)
+    drv_count = 0
+    for obj in list(arch_buildings) + list(pois_list):
+        drv = obj.get("driveway")
+        if isinstance(drv, dict) and drv.get("start") and drv.get("end"):
+            drv_count += 1
+            _add_polyline_strip(
+                [drv["start"], drv["end"]],
+                float(drv.get("widthMeters", 3.4)) * 0.5,
+                facecolor="#B8C0C7", edgecolor="#48525C", lw=0.35, alpha=1.0, zorder=3.61,
+            )
+        wlk = obj.get("walkway")
+        if isinstance(wlk, dict) and wlk.get("start") and wlk.get("end"):
+            _add_polyline_strip(
+                [wlk["start"], wlk["end"]],
+                float(wlk.get("widthMeters", 1.5)) * 0.5,
+                facecolor="#D4DAD9", alpha=1.0, zorder=3.62,
+            )
+
+    # 3. True-scale roads & footpaths carriageway layer
+    for road in roads_list:
+        pts = road["points"]
+        hw = float(road["widthMeters"]) * 0.5
+        rkind = road["kind"]
+        if rkind == "main_road":
+            _add_polyline_strip(pts, hw, facecolor="#252B32", alpha=1.0, zorder=3.60)
+            arr_pts = np.array(pts, dtype=np.float64)
+            ax.plot(arr_pts[:, 0], arr_pts[:, 1], color="#A8B2BC", lw=0.45, ls=(0, (5, 6)), alpha=0.38, zorder=3.65)
+        elif rkind == "side_street":
+            _add_polyline_strip(pts, hw, facecolor="#30363E", alpha=1.0, zorder=3.58)
+        elif rkind == "plaza":
+            _add_polyline_strip(pts, hw, facecolor="#7C7E77", alpha=1.0, zorder=3.55)
+        elif rkind == "alley":
+            _add_polyline_strip(pts, hw, facecolor="#626560", alpha=1.0, zorder=3.56)
+        else:  # footpath
+            _add_polyline_strip(pts, hw, facecolor="#8A7A5E", alpha=1.0, zorder=3.52)
+            arr_pts = np.array(pts, dtype=np.float64)
+            ax.plot(arr_pts[:, 0], arr_pts[:, 1], color="#CFC1A6", lw=0.55, ls="--", alpha=0.55, zorder=3.54)
+
+    # 3b. Walkable archetype buildings (Pipeline v4 — exact oriented footprints + crisp ridge lines)
+    arch_counts = {"residential": 0, "mfh": 0, "utility": 0}
+    for ab in arch_buildings:
+        acx, acz = float(ab["center"][0]), float(ab["center"][1])
+        afw, afd = float(ab["footprintMeters"][0]), float(ab["footprintMeters"][1])
+        arot = float(ab.get("rotationY", 0.0))
+        aid_low = str(ab.get("archetypeId", "")).lower()
+        lot_low = str(ab.get("lotType", "")).lower()
+        is_gable = False
+        if "mfh" in aid_low or "main_street" in lot_low:
+            afc, aec, ridge_c = "#9E9072", "#F0E8D4", "#6E634D"
+            arch_counts["mfh"] += 1
+        elif "garage" in aid_low or "shed" in aid_low or "schuppen" in aid_low or lot_low in {"garage_annex", "garden_shed"}:
+            afc, aec, ridge_c = "#61717E", "#CBD6E0", "#424F5A"
+            arch_counts["utility"] += 1
+        else:
+            afc, aec, ridge_c = "#B8734F", "#F5E2D4", "#7C4327"
+            arch_counts["residential"] += 1
+            is_gable = "bungalow" not in aid_low
+
+        atf = Affine2D().rotate_deg(-arot).translate(acx, acz) + ax.transData
+        shadow_rect = patches.Rectangle(
+            (-afw * 0.5 + 0.85, -afd * 0.5 - 0.85), afw, afd,
+            facecolor="#0E1419", edgecolor="none", alpha=0.42, zorder=4.45,
+        )
+        shadow_rect.set_transform(atf)
+        ax.add_patch(shadow_rect)
+
+        arect = patches.Rectangle(
+            (-afw * 0.5, -afd * 0.5), afw, afd,
+            facecolor=afc, edgecolor=aec, lw=0.82, alpha=0.93, zorder=4.6,
+        )
+        arect.set_transform(atf)
+        ax.add_patch(arect)
+
+        if is_gable:
+            if afw >= afd:
+                ridge = Line2D([-afw * 0.46, afw * 0.46], [0.0, 0.0], color=ridge_c, lw=0.75, alpha=0.78, zorder=4.65)
+            else:
+                ridge = Line2D([0.0, 0.0], [-afd * 0.46, afd * 0.46], color=ridge_c, lw=0.75, alpha=0.78, zorder=4.65)
+            ridge.set_transform(atf)
+            ax.add_line(ridge)
 
     # 4. Exact oriented POI footprints + numbered badges
     poi_rows_main = []
@@ -567,7 +1165,7 @@ def render_world_map(world_json_path: Path, out_path: Path):
             poi_rows_sec.append((idx, poi))
 
         rect = patches.Rectangle((-fw * 0.5, -fd * 0.5), fw, fd, facecolor=fc, edgecolor=ec, lw=lw, alpha=0.88, zorder=5)
-        rect.set_transform(Affine2D().rotate_deg(rot).translate(cx, cz) + ax.transData)
+        rect.set_transform(Affine2D().rotate_deg(-rot).translate(cx, cz) + ax.transData)
         ax.add_patch(rect)
 
         tag = f"M{idx}" if is_main else f"S{idx}"
@@ -587,11 +1185,45 @@ def render_world_map(world_json_path: Path, out_path: Path):
             cx + lbl_off[0], cz + lbl_off[1],
             short_name,
             ha="center", va=va_align,
-            fontsize=6.5 if is_main else 5.8,
+            fontsize=6.1 if is_main else 5.4,
             fontweight="bold" if is_main else "normal",
-            color="#FFFDF7" if is_main else "#D4DDE5",
-            bbox=dict(boxstyle="round,pad=0.14", fc="#11171E", ec=fc, lw=0.6, alpha=0.86),
+            color="#FFFDF7" if is_main else "#D8E1E8",
+            bbox=dict(boxstyle="round,pad=0.12", fc="#11171E", ec=fc, lw=0.6, alpha=0.88),
             zorder=6.8,
+        )
+
+    # 4b. Storytelling vignettes (Pipeline v4 — tactical marker rings + short codes)
+    vignettes = data.get("storytellingVignettes", [])
+    vig_styles = {
+        "evac_traffic_jam": ("#E6A835", "STAU"),
+        "quarantine_roadblock": ("#DF5B49", "SPERRE"),
+        "triage_medical": ("#D84B72", "TRIAGE"),
+        "commercial_yard": ("#5B9BD5", "HOF"),
+        "survivor_camp": ("#56B870", "CAMP"),
+    }
+    vig_counts = {}
+    for vig in vignettes:
+        vcx, vcz = float(vig["center"][0]), float(vig["center"][1])
+        vrad = float(vig.get("radiusMeters", 8.0))
+        vcat = vig.get("category", "")
+        vcol, vcode = vig_styles.get(vcat, ("#A8B5C0", "SZENE"))
+        vig_counts[vcat] = vig_counts.get(vcat, 0) + 1
+
+        vring = patches.Circle(
+            (vcx, vcz), vrad,
+            facecolor=vcol, edgecolor=vcol, alpha=0.09, lw=0.9, ls=(0, (3, 2)), zorder=4.8,
+        )
+        ax.add_patch(vring)
+        voutline = patches.Circle(
+            (vcx, vcz), vrad,
+            facecolor="none", edgecolor=vcol, alpha=0.62, lw=0.85, ls="--", zorder=4.9,
+        )
+        ax.add_patch(voutline)
+        ax.text(
+            vcx, vcz, vcode,
+            ha="center", va="center", fontsize=4.2, fontweight="bold", color="#FFFFFF",
+            bbox=dict(boxstyle="round,pad=0.09", fc="#111820", ec=vcol, lw=0.55, alpha=0.82),
+            zorder=7.2,
         )
 
     # 5. Exfil zones (Quiet vs Loud + alarm ring)
@@ -661,68 +1293,106 @@ def render_world_map(world_json_path: Path, out_path: Path):
     ax.text(na_x, na_y + 29, "N", ha="center", va="bottom", color="#D9A426", fontsize=10, fontweight="bold", zorder=9.2)
 
     # Right Info / Legend Panel
-    y_cur = 0.97
-    ax_info.text(0.04, y_cur, "SEKTOR-BRIEFING & LEGENDE", color="#D9A426", fontsize=10.5, fontweight="bold", va="top")
-    y_cur -= 0.035
+    has_v4 = bool(arch_buildings or paved_zones or vignettes)
+    s_scale = 0.86 if has_v4 else 1.0
+    y_cur = 0.975
+    ax_info.text(0.04, y_cur, "SEKTOR-BRIEFING & LEGENDE", color="#D9A426", fontsize=10.2 if has_v4 else 10.5, fontweight="bold", va="top")
+    y_cur -= 0.032 * s_scale
 
     legend_items = [
         ("#D9A426", "s", "Haupt-POI (begehbar / High Loot)"),
         ("#C7382B", "s", "Medizin-/Gegenmittel-POI"),
         ("#5B738A", "s", "Neben-POI (Zwischen-Loot/Deckung)"),
+    ]
+    if arch_buildings:
+        legend_items.extend([
+            ("#B97A57", "s", f"Wohn-Archetyp: EFH/RH/DH ({arch_counts['residential']})"),
+            ("#9C8F70", "s", f"MFH-Eckhaus ({arch_counts['mfh']})"),
+            ("#5F6E7A", "s", f"Garage / Schuppen ({arch_counts['utility']})"),
+        ])
+    if paved_zones:
+        acc_total = sum(len(pz.get("accessDriveways", [])) for pz in paved_zones)
+        legend_items.append(("#777C76", "s", f"Straßenbündige Hof-/Parkfläche ({len(paved_zones)}, {acc_total} Zufahrten →)"))
+    if lot_count > 0:
+        legend_items.append(("#466B46", "s", f"Grundstücksgrenze / Parzelle ({lot_count})"))
+    if drv_count > 0:
+        legend_items.append(("#B8C0C7", "s", f"Einfahrt / Zugangsweg ({drv_count})"))
+    legend_items.extend([
         ("#38BDF8", "^", "Player-Spawn (mind. 180m zu Ruhig-Exfil)"),
         ("#2EB872", "s", "Ruhige Rand-Extraktion (leise)"),
         ("#E8533F", "D", "Laute Kurz-Extraktion (+ Alarm-Radius)"),
-    ]
+    ])
     for col, mkr, txt in legend_items:
-        ax_info.scatter([0.07], [y_cur - 0.008], c=col, marker=mkr, s=52, edgecolors="#FFF", linewidths=0.7, transform=ax_info.transAxes)
-        ax_info.text(0.12, y_cur, txt, color="#DCE3E8", fontsize=8.0, va="top", transform=ax_info.transAxes)
-        y_cur -= 0.029
+        ec_l = "#C9D4DC" if col == "#3E5C3E" else "#FFF"
+        ax_info.scatter([0.07], [y_cur - 0.007], c=col, marker=mkr, s=40 if has_v4 else 52, edgecolors=ec_l, linewidths=0.7, transform=ax_info.transAxes)
+        ax_info.text(0.12, y_cur, txt, color="#DCE3E8", fontsize=7.2 if has_v4 else 8.0, va="top", transform=ax_info.transAxes)
+        y_cur -= 0.022 if has_v4 else 0.029
 
-    y_cur -= 0.015
-    ax_info.text(0.04, y_cur, f"HAUPT-POIs ({len(poi_rows_main)})", color="#D9A426", fontsize=9.2, fontweight="bold", va="top", transform=ax_info.transAxes)
-    y_cur -= 0.028
+    y_cur -= 0.012 * s_scale
+    ax_info.text(0.04, y_cur, f"HAUPT-POIs ({len(poi_rows_main)})", color="#D9A426", fontsize=8.8 if has_v4 else 9.2, fontweight="bold", va="top", transform=ax_info.transAxes)
+    y_cur -= 0.024 if has_v4 else 0.028
     for idx, poi in poi_rows_main:
         med_tag = " [ANTIDOT]" if poi.get("antidoteEligible") else ""
         fl_tag = f"{poi.get('floorsPlanned', 2)}G" if poi.get("walkableInterior") else "Freifläche"
         line = f"M{idx}: {poi['name']} ({fl_tag}){med_tag}"
         sub = f"     Loot: {poi['lootFocus']} · Gegner: {poi['enemyBudget']['min']}–{poi['enemyBudget']['max']}"
-        ax_info.text(0.04, y_cur, line, color="#F4F6F8", fontsize=7.9, fontweight="bold", va="top", transform=ax_info.transAxes)
-        y_cur -= 0.022
-        ax_info.text(0.04, y_cur, sub, color="#9AA8B5", fontsize=7.2, va="top", transform=ax_info.transAxes)
-        y_cur -= 0.027
+        ax_info.text(0.04, y_cur, line, color="#F4F6F8", fontsize=7.4 if has_v4 else 7.9, fontweight="bold", va="top", transform=ax_info.transAxes)
+        y_cur -= 0.019 if has_v4 else 0.022
+        ax_info.text(0.04, y_cur, sub, color="#9AA8B5", fontsize=6.8 if has_v4 else 7.2, va="top", transform=ax_info.transAxes)
+        y_cur -= 0.023 if has_v4 else 0.027
 
-    y_cur -= 0.01
-    ax_info.text(0.04, y_cur, f"NEBEN-POIs ({len(poi_rows_sec)})", color="#8FA8BF", fontsize=9.0, fontweight="bold", va="top", transform=ax_info.transAxes)
-    y_cur -= 0.026
+    y_cur -= 0.008
+    ax_info.text(0.04, y_cur, f"NEBEN-POIs ({len(poi_rows_sec)})", color="#8FA8BF", fontsize=8.6 if has_v4 else 9.0, fontweight="bold", va="top", transform=ax_info.transAxes)
+    y_cur -= 0.023 if has_v4 else 0.026
     for idx, poi in poi_rows_sec:
         med_tag = " [ANTIDOT]" if poi.get("antidoteEligible") else ""
         fl_tag = f"{poi.get('floorsPlanned', 1)}G" if poi.get("walkableInterior") else "Außen-POI"
         line = f"S{idx}: {poi['name']} ({fl_tag}){med_tag}"
-        ax_info.text(0.04, y_cur, line, color="#D5DEE6", fontsize=7.5, va="top", transform=ax_info.transAxes)
-        y_cur -= 0.023
+        ax_info.text(0.04, y_cur, line, color="#D5DEE6", fontsize=7.1 if has_v4 else 7.5, va="top", transform=ax_info.transAxes)
+        y_cur -= 0.020 if has_v4 else 0.023
 
-    y_cur -= 0.014
-    ax_info.text(0.04, y_cur, "EXTRAKTIONEN", color="#2EB872", fontsize=9.0, fontweight="bold", va="top", transform=ax_info.transAxes)
-    y_cur -= 0.026
+    if vignettes:
+        y_cur -= 0.008
+        ax_info.text(0.04, y_cur, f"STORYTELLING-VIGNETTEN ({len(vignettes)})", color="#E6A835", fontsize=8.2, fontweight="bold", va="top", transform=ax_info.transAxes)
+        y_cur -= 0.019
+        vig_labels = [
+            ("evac_traffic_jam", "STAU", "Evakuierungs-Stau"),
+            ("quarantine_roadblock", "SPERRE", "Quarantäne-Sperre"),
+            ("triage_medical", "TRIAGE", "Triage / Rettung"),
+            ("commercial_yard", "HOF", "Gewerbe-/Ladehof"),
+            ("survivor_camp", "CAMP", "Überlebenden-Camp"),
+        ]
+        for cat_key, code, desc in vig_labels:
+            cnt = vig_counts.get(cat_key, 0)
+            if cnt > 0:
+                vcol = vig_styles[cat_key][0]
+                ax_info.text(0.05, y_cur, f"• [{code}] {desc}: {cnt}", color=vcol, fontsize=6.9, va="top", transform=ax_info.transAxes)
+                y_cur -= 0.0175
+
+    y_cur -= 0.010
+    ax_info.text(0.04, y_cur, "EXTRAKTIONEN", color="#2EB872", fontsize=8.6 if has_v4 else 9.0, fontweight="bold", va="top", transform=ax_info.transAxes)
+    y_cur -= 0.023 if has_v4 else 0.026
     for idx, ex in enumerate(data.get("exfils", []), start=1):
         kind_lbl = "LAUT" if ex["kind"] == "loud_early" else "RUHIG"
         c = "#F28B7D" if ex["kind"] == "loud_early" else "#7CE0AC"
         line = f"{idx}. [{kind_lbl}] {ex['name']} ({ex['countdownSeconds']:.0f}s)"
-        ax_info.text(0.04, y_cur, line, color=c, fontsize=7.5, va="top", transform=ax_info.transAxes)
-        y_cur -= 0.024
+        ax_info.text(0.04, y_cur, line, color=c, fontsize=7.1 if has_v4 else 7.5, va="top", transform=ax_info.transAxes)
+        y_cur -= 0.020 if has_v4 else 0.024
 
-    y_cur -= 0.014
+    y_cur -= 0.010
     horde = bal.get("hordeSpawnConfig", {})
-    ax_info.text(0.04, y_cur, "GROSS-MAP-BALANCING", color="#D9A426", fontsize=8.8, fontweight="bold", va="top", transform=ax_info.transAxes)
-    y_cur -= 0.025
+    ax_info.text(0.04, y_cur, "GROSS-MAP-BALANCING", color="#D9A426", fontsize=8.4 if has_v4 else 8.8, fontweight="bold", va="top", transform=ax_info.transAxes)
+    y_cur -= 0.022 if has_v4 else 0.025
     bal_lines = [
         f"• Raid-Dauer: {raid_min:.0f} Min · Infektion: {bal['infectionTimerSeconds']:.0f}s ({inf_min:.1f} Min)",
         f"• Noise-Skala: ×{bal.get('noiseScaleMultiplier', 1.0):.2f} · POI-Streaming: {bal['poiActiveRadiusMeters']:.0f} m",
         f"• Random-Horden: alle {horde.get('minIntervalSeconds', 240):.0f}–{horde.get('maxIntervalSeconds', 420):.0f}s ({horde.get('minSize', 4)}–{horde.get('maxSize', 7)} Zombies)",
     ]
+    if has_v4:
+        bal_lines.append(f"• Pipeline v4: {len(arch_buildings)} Archetyp-Gebäude · 0 Fake-Füllhäuser")
     for bl in bal_lines:
-        ax_info.text(0.04, y_cur, bl, color="#B8C4CE", fontsize=7.3, va="top", transform=ax_info.transAxes)
-        y_cur -= 0.023
+        ax_info.text(0.04, y_cur, bl, color="#B8C4CE", fontsize=6.9 if has_v4 else 7.3, va="top", transform=ax_info.transAxes)
+        y_cur -= 0.019 if has_v4 else 0.023
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=160, facecolor=fig.get_facecolor())
@@ -731,8 +1401,15 @@ def render_world_map(world_json_path: Path, out_path: Path):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) >= 5 and sys.argv[1] == "--sheet":
+        out_path = Path(sys.argv[2])
+        sheet_title = sys.argv[3]
+        b_paths = [Path(p) for p in sys.argv[4:]]
+        render_floorplan_sheet(b_paths, sheet_title, out_path)
+        sys.exit(0)
     if len(sys.argv) < 3:
         print("Usage: python Tools/WorldGen/render_previews.py <world_master.json | building.json> <output.png>")
+        print("       python Tools/WorldGen/render_previews.py --sheet <output.png> <title> <b1.json> [b2.json ...]")
         sys.exit(2)
     in_path = Path(sys.argv[1])
     out_path = Path(sys.argv[2])

@@ -267,6 +267,9 @@ class TestWorldGenPipeline(unittest.TestCase):
             "build_worldgen_v2_assets.py",
             "build_suburb_environment.py",
             "build_streetscape_details.py",
+            "build_streetscape_details_v3.py",
+            "build_interior_props_v3.py",
+            "build_vehicles_v3.py",
             "build_characters_and_weapons.py",
             "build_milestone36_assets.py",
             "build_fp_weapons.py",
@@ -327,8 +330,9 @@ class TestWorldGenPipeline(unittest.TestCase):
                         f"{py_path.name} imports from forbidden legacy builder '{node.module}'",
                     )
 
-            # Collect docstring AST nodes so comments/docs mentioning other assets never cause false positives
-            docstring_nodes = set()
+            # Collect docstring AST nodes AND read-only lookdev preview functions (which only import FBXs to render
+            # showcase contact sheets; assert they never call export_scene.fbx!)
+            skip_nodes = set()
             for node in ast.walk(tree):
                 for attr in ("body", "orelse", "finalbody"):
                     lst = getattr(node, attr, None)
@@ -339,15 +343,20 @@ class TestWorldGenPipeline(unittest.TestCase):
                         and isinstance(lst[0].value, ast.Constant)
                         and isinstance(lst[0].value.value, str)
                     ):
-                        docstring_nodes.add(lst[0].value)
+                        skip_nodes.add(lst[0].value)
+                if isinstance(node, ast.FunctionDef) and "lookdev" in node.name.lower():
+                    for sub in ast.walk(node):
+                        if isinstance(sub, ast.Attribute) and sub.attr == "fbx" and isinstance(sub.value, ast.Attribute) and sub.value.attr == "export_scene":
+                            self.fail(f"{py_path.name}:{node.name} is a lookdev function and must not call export_scene.fbx")
+                        skip_nodes.add(sub)
 
             found: set[str] = set()
 
             # 1) Direct executable string literals ending with .fbx
             for node in ast.walk(tree):
+                if node in skip_nodes:
+                    continue
                 if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                    if node in docstring_nodes:
-                        continue
                     val = node.value.strip()
                     if val.lower().endswith(".fbx"):
                         base = os.path.basename(val)
@@ -359,7 +368,11 @@ class TestWorldGenPipeline(unittest.TestCase):
             helper_names = {
                 "export_building",
                 "export_vehicle",
+                "finalize_vehicle_object",
                 "export_prop",
+                "_export_prop",
+                "_ground_and_export",
+                "_build_bed_common",
                 "export_furniture",
                 "build_traffic_sign",
                 "build_groundcover_clump",
@@ -372,6 +385,10 @@ class TestWorldGenPipeline(unittest.TestCase):
                     found.add(val if val.lower().endswith(".fbx") else f"{val}.fbx")
 
             for node in ast.walk(tree):
+                if node in skip_nodes:
+                    continue
+                if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith("Prop_Veh_"):
+                    _record_asset_str(node.value)
                 if not isinstance(node, ast.Call):
                     continue
                 fname = (
@@ -394,6 +411,7 @@ class TestWorldGenPipeline(unittest.TestCase):
                             f"Mod_Wall_Ext_{v}_2m.fbx",
                             f"Mod_Wall_Ext_Door_{v}_2m.fbx",
                             f"Mod_Wall_Ext_Window_{v}_2m.fbx",
+                            f"Mod_Wall_Ext_WindowBroken_{v}_2m.fbx",
                             f"Mod_Wall_Ext_WindowBoarded_{v}_2m.fbx",
                             f"Mod_CornerPillar_{v}.fbx",
                         ):
@@ -449,6 +467,8 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertEqual(script_exports.get("weapon_v2_core.py"), set())
         self.assertEqual(script_exports.get("weapon_v2_baker.py"), set())
         self.assertEqual(script_exports.get("weapon_v2_preview.py"), set())
+        self.assertEqual(script_exports.get("env_v4_baker.py"), set())
+        self.assertEqual(script_exports.get("prop_v4_baker.py"), set())
 
         # Single character builder must own ALL 5 official Humanoid character FBXs
         expected_characters_all = {
@@ -521,11 +541,25 @@ class TestWorldGenPipeline(unittest.TestCase):
         }
         self.assertEqual(script_exports.get("build_vegetation_v3.py"), expected_v3_vegetation)
         self.assertEqual(len(script_exports.get("build_suburb_buildings_v3.py", set())), 12)
-        self.assertEqual(len(script_exports.get("build_vehicles_v3.py", set())), 7)
-        self.assertEqual(len(script_exports.get("build_streetscape_details_v3.py", set())), 9)
-        self.assertEqual(len(script_exports.get("build_interior_props_v3.py", set())), 11)
-        self.assertIn("Prop_SchoolDeskRow_V3.fbx", script_exports.get("build_interior_props_v3.py", set()))
-        self.assertIn("Prop_SchoolChalkboard_V3.fbx", script_exports.get("build_interior_props_v3.py", set()))
+        self.assertEqual(len(script_exports.get("build_vehicles_v4.py", set())), 10)
+        self.assertIn("Prop_Veh_PoliceTransporter_V4.fbx", script_exports.get("build_vehicles_v4.py", set()))
+        self.assertIn("Prop_Veh_AmbulanceRTW_V3.fbx", script_exports.get("build_vehicles_v4.py", set()))
+        self.assertEqual(len(script_exports.get("build_streetscape_v4.py", set())), 20)
+        self.assertIn("Prop_TriageTent_V4.fbx", script_exports.get("build_streetscape_v4.py", set()))
+        self.assertEqual(len(script_exports.get("build_interior_props_v4.py", set())), 22)
+        self.assertIn("Prop_SchoolDeskRow_V3.fbx", script_exports.get("build_interior_props_v4.py", set()))
+        self.assertIn("Prop_SchoolChalkboard_V3.fbx", script_exports.get("build_interior_props_v4.py", set()))
+        self.assertEqual(
+            script_exports.get("build_apoc_dressing_v4.py", set()),
+            {
+                "Prop_Apoc_AsphaltWeeds_V4.fbx",
+                "Prop_Apoc_AsphaltWeedPatch_V4.fbx",
+                "Prop_Apoc_WallIvy_2m_V4.fbx",
+                "Prop_Apoc_WallIvy_Corner_V4.fbx",
+            },
+        )
+        self.assertIn("Mod_EntranceSteps_2m.fbx", script_exports.get("build_modular_kit_suburb.py", set()))
+        self.assertIn("Mod_Wall_Ext_WindowBroken_Clinker_2m.fbx", script_exports.get("build_modular_kit_suburb.py", set()))
         self.assertIn("Landmark_ExfilTunnel_Portal.fbx", script_exports.get("build_hero_landmarks_sectors.py", set()))
         self.assertEqual(len(script_exports.get("build_garden_and_fences.py", set())), 14)
         self.assertEqual(len(script_exports.get("build_gameplay_props.py", set())), 8)
@@ -566,6 +600,151 @@ class TestWorldGenPipeline(unittest.TestCase):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "bevel":
                 kw_names = {kw.arg for kw in node.keywords}
                 self.assertIn("profile", kw_names, "Every bmesh.ops.bevel in weapon_v2_core.py MUST explicitly pass profile=0.5!")
+
+    def test_sector_01_v4_archetypes_paved_zones_and_vignettes(self):
+        """Verifies Pipeline v4 Pilot Map01: 0 fake fillers, 7 walkable archetypes, >= 50 instances, >= 5 pavedZones & all 5 vignette categories."""
+        sdir = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps" / "sector_01_lindenstrasse"
+        world = json.loads((sdir / "world_master.json").read_text(encoding="utf-8"))
+
+        wdet = world.get("worldDetails") or {}
+        self.assertEqual(wdet.get("pipelineVersion"), 4)
+        self.assertTrue(wdet.get("zeroFakeFillers"))
+
+        archetype_files = sorted((sdir / "buildings" / "archetypes").glob("building_archetype_*.json"))
+        self.assertEqual(len(archetype_files), 7, f"Expected 7 walkable building archetypes, found {len(archetype_files)}")
+
+        arch_by_ref = {}
+        for ap in archetype_files:
+            self.assertEqual(vf.validate_building(ap), 0, f"Archetype floorplan failed: {ap.name}")
+            adata = json.loads(ap.read_text(encoding="utf-8"))
+            self.assertIn(adata.get("buildingRole"), {"residential_archetype", "garage_archetype", "shed_archetype"})
+            rel = ap.relative_to(sdir).as_posix()
+            arch_by_ref[rel] = adata
+
+        instances = world.get("archetypeBuildings") or []
+        self.assertGreaterEqual(len(instances), 50, f"Expected >= 50 walkable archetype instances, found {len(instances)}")
+        used_refs = set()
+        for inst in instances:
+            ref = inst["archetypeRef"]
+            self.assertIn(ref, arch_by_ref, f"Instance '{inst['id']}' references unknown archetype '{ref}'")
+            used_refs.add(ref)
+            adata = arch_by_ref[ref]
+            self.assertAlmostEqual(adata["gridWidth"] * adata["gridCellSizeMeters"], inst["footprintMeters"][0], places=3)
+            self.assertAlmostEqual(adata["gridDepth"] * adata["gridCellSizeMeters"], inst["footprintMeters"][1], places=3)
+        self.assertEqual(len(used_refs), 7, "All 7 walkable building archetypes must be used on Map01")
+
+        paved = world.get("pavedZones") or []
+        self.assertGreaterEqual(len(paved), 5, f"Expected >= 5 POI pavedZones, found {len(paved)}")
+        for pz in paved:
+            self.assertIn("polygon", pz, f"pavedZone '{pz['id']}' must define exact road-flush polygon")
+            self.assertGreaterEqual(len(pz["polygon"]), 4)
+
+        vignettes = world.get("storytellingVignettes") or []
+        self.assertGreaterEqual(len(vignettes), 12, f"Expected >= 12 storytelling vignettes, found {len(vignettes)}")
+        cats = {v["category"] for v in vignettes}
+        expected_cats = {"evac_traffic_jam", "quarantine_roadblock", "triage_medical", "commercial_yard", "survivor_camp"}
+        self.assertEqual(cats, expected_cats, f"Missing storytelling vignette categories: {expected_cats - cats}")
+
+        res = vw.validate_world(sdir / "world_master.json", check_terrain=True)
+        self.assertTrue(res["passed"], f"sector_01 validation failed: {res['errors']}")
+        cad = res["stats"]["cadastre"]
+        self.assertLessEqual(cad["maxPavedRoadGapMeters"], 0.50)
+        self.assertLessEqual(cad["maxLotSidewalkGapMeters"], 0.65)
+        self.assertLessEqual(cad["maxDrivewayRoadGapMeters"], 0.40)
+        self.assertGreaterEqual(cad["lotCount"], 50)
+
+    def _sample_cadastre_world(self) -> dict:
+        w = _sample_world()
+        # r_main: y=300, width=10 (halfW=5.0, sidewalk=2.4 => outer sidewalk at 292.6 / 307.4)
+        # p_med1: center=[260, 330], fp=[14, 14] => x=[253,267], z=[323,337]
+        w["pavedZones"] = [{
+            "id": "pz_med1_yard",
+            "name": "Apotheke Hof",
+            "kind": "forecourt",
+            "surface": "concrete",
+            "center": [260, 323],
+            "sizeMeters": [24, 36],
+            "rotationY": 0,
+            "linkedPoiId": "p_med1",
+            "borderFence": True,
+            "accessRoadIds": ["r_main"],
+            "containedBuildingIds": [],
+            "polygon": [[248.0, 304.85], [272.0, 304.85], [272.0, 341.0], [248.0, 341.0]],
+        }]
+        # Non-yard residential house north of r_main: center=[200, 322], fp=[12, 10] => x=[194,206], z=[317,327]
+        # Front edge flush on outer sidewalk z = 300 + 5.0 + 2.4 = 307.4
+        # Driveway start flush on carriageway edge z = 300 + 5.0 = 305.0
+        w["archetypeBuildings"] = [{
+            "id": "ab_test_01",
+            "archetypeId": "arch_efh_satteldach_a",
+            "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
+            "districtId": "d_west",
+            "center": [200.0, 322.0],
+            "footprintMeters": [12.0, 10.0],
+            "rotationY": 0,
+            "lotType": "suburb_parcel",
+            "frontRoadId": "r_main",
+            "lotPolygon": [[188.0, 307.4], [212.0, 307.4], [212.0, 336.0], [188.0, 336.0]],
+            "driveway": {"start": [209.0, 305.0], "end": [209.0, 321.0], "widthMeters": 3.4},
+            "walkway": {"start": [200.0, 307.4], "end": [200.0, 317.0], "widthMeters": 1.5},
+            "gardenGate": [200.0, 336.0],
+        }]
+        return w
+
+    def test_cadastre_polygon_terrain_and_flush_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "world_master.json"
+            p.write_text(json.dumps(self._sample_cadastre_world()), encoding="utf-8")
+            gt.generate_terrain(p)
+            arr = np.asarray(Image.open(Path(tmp) / "terrain_splatmap.png").convert("RGBA"), dtype=np.int32)
+            self.assertTrue(np.all(arr.sum(axis=-1) == 255))
+            res = vw.validate_world(p, check_terrain=True)
+            self.assertTrue(res["passed"], f"Expected flush cadastre world to pass: {res['errors']}")
+            self.assertEqual(res["stats"]["cadastre"]["maxPavedRoadGapMeters"], 0.0)
+
+    def test_validator_catches_floating_paved_zone_and_bad_lot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "world_master.json"
+
+            # 1) Floating pavedZone (> 3m away from road) must FAIL
+            w = self._sample_cadastre_world()
+            w["pavedZones"][0]["polygon"] = [[248.0, 309.0], [272.0, 309.0], [272.0, 341.0], [248.0, 341.0]]
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("bündig" in e and "pz_med1_yard" in e for e in res["errors"]), res["errors"])
+
+            # 2) Missing lotPolygon on non-yard archetypeBuilding must FAIL
+            w = self._sample_cadastre_world()
+            del w["archetypeBuildings"][0]["lotPolygon"]
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("lotPolygon" in e for e in res["errors"]), res["errors"])
+
+            # 3) Detached driveway.start must FAIL
+            w = self._sample_cadastre_world()
+            w["archetypeBuildings"][0]["driveway"]["start"] = [209.0, 308.5]
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("Einfahrt" in e for e in res["errors"]), res["errors"])
+
+            # 4) lotPolygon intruding onto carriageway must FAIL
+            w = self._sample_cadastre_world()
+            w["archetypeBuildings"][0]["lotPolygon"][0] = [188.0, 302.0]
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("Fahrbahn" in e for e in res["errors"]), res["errors"])
+
+            # 5) Building sticking outside pavedZone must FAIL
+            w = self._sample_cadastre_world()
+            w["pavedZones"][0]["polygon"] = [[256.0, 304.85], [272.0, 304.85], [272.0, 341.0], [256.0, 341.0]]
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("vollständig" in e for e in res["errors"]), res["errors"])
 
 
 if __name__ == "__main__":

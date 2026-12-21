@@ -8,9 +8,9 @@
   "gridWidth": 6,
   "gridDepth": 5,
   "worldPlacement": {
-    "centerX": 262.0,
-    "baseY": 9.5,
-    "centerZ": 114.0,
+    "centerX": 270.0,
+    "baseY": 9.45,
+    "centerZ": 118.0,
     "rotationY": 0.0,
     "frontSide": "E",
     "frontStreetLabel": "Checkpoint Süd (Lindenstraße)"
@@ -29,14 +29,26 @@
     "heroLandmark": "Checkpoint_QuarantineArch"
   },
   "rooms": {
+    "triage_airlock": {
+      "label": "Schleuse / Annahme",
+      "roomType": "triage_airlock",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
     "triage_ward": {
-      "label": "Empfang & Triage",
+      "label": "Triage-Saal",
       "roomType": "triage_ward",
       "lootTier": "med_high",
       "antidoteEligible": true
     },
+    "isolation_room": {
+      "label": "Isolierraum",
+      "roomType": "isolation_room",
+      "lootTier": "med_high",
+      "antidoteEligible": true
+    },
     "triage_supply": {
-      "label": "Behandlung & Medikamente",
+      "label": "Antidot-Lager",
       "roomType": "triage_supply",
       "lootTier": "med_high",
       "antidoteEligible": true
@@ -46,7 +58,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "Erdgeschoss (Sanitätsstation & Behandlung)",
+      "label": "EG (Schleuse NO, Triage-Saal, Isolierraum & Antidot)",
       "tiles": [
         [
           "F",
@@ -86,22 +98,14 @@
           "F",
           "F",
           "F",
-          "F"
+          "0"
         ]
       ],
       "roomGrid": [
         [
           "triage_supply",
           "triage_supply",
-          "triage_supply",
           "triage_ward",
-          "triage_ward",
-          "triage_ward"
-        ],
-        [
-          "triage_supply",
-          "triage_supply",
-          "triage_supply",
           "triage_ward",
           "triage_ward",
           "triage_ward"
@@ -109,35 +113,50 @@
         [
           "triage_supply",
           "triage_supply",
-          "triage_supply",
           "triage_ward",
-          "triage_ward",
-          "triage_ward"
-        ],
-        [
-          "triage_supply",
-          "triage_supply",
-          "triage_supply",
           "triage_ward",
           "triage_ward",
           "triage_ward"
         ],
         [
-          "triage_supply",
-          "triage_supply",
-          "triage_supply",
+          "isolation_room",
+          "isolation_room",
           "triage_ward",
           "triage_ward",
-          "triage_ward"
+          "triage_airlock",
+          "triage_airlock"
+        ],
+        [
+          "isolation_room",
+          "isolation_room",
+          "triage_ward",
+          "triage_ward",
+          "triage_airlock",
+          "triage_airlock"
+        ],
+        [
+          "isolation_room",
+          "isolation_room",
+          "triage_ward",
+          "triage_ward",
+          "triage_airlock",
+          ""
         ]
       ],
       "openings": [
         {
           "x": 5,
-          "z": 2,
+          "z": 3,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Praxis-Haupteingang Ost"
+          "label": "Schleuse Ost"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_EXT",
+          "label": "Vorbau-Tür NO"
         },
         {
           "x": 2,
@@ -147,6 +166,13 @@
           "label": "Nord-Zugang"
         },
         {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Süd-Notausgang"
+        },
+        {
           "x": 5,
           "z": 0,
           "dir": "E",
@@ -154,7 +180,7 @@
         },
         {
           "x": 5,
-          "z": 4,
+          "z": 1,
           "dir": "E",
           "kind": "WIN"
         },
@@ -171,36 +197,72 @@
           "kind": "WIN"
         },
         {
+          "x": 0,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_BROKEN"
+        },
+        {
           "x": 4,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 2,
+          "x": 3,
           "z": 2,
           "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "N",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 4,
+          "x": 5,
           "z": 0,
-          "kind": "LOOT_MED",
-          "label": "Feld-Triage-Kiste"
-        },
-        {
-          "x": 1,
-          "z": 1,
-          "kind": "LOOT_MED",
-          "label": "Quarantäne-Antidot"
-        },
-        {
-          "x": 1,
-          "z": 3,
           "kind": "LOOT_SUPPLY",
           "label": "Notrationen"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "kind": "LOOT_MED",
+          "label": "Behandlungs-Wagen"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "kind": "LOOT_MED",
+          "label": "Quarantäne-Antidot"
         }
       ]
     }
@@ -213,7 +275,9 @@
         "zoneId": "f0_triage",
         "floorIndex": 0,
         "rooms": [
+          "triage_airlock",
           "triage_ward",
+          "isolation_room",
           "triage_supply"
         ],
         "minCount": 2,

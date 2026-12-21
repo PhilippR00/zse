@@ -45,6 +45,9 @@ namespace ZSE.Tests.PlayMode
             {
                 RaiderEnemyController ctrl = inst.GetComponent<RaiderEnemyController>();
                 if (ctrl != null) ctrl.enabled = false;
+                UnityEngine.AI.NavMeshAgent navAgent = inst.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                if (navAgent != null) navAgent.enabled = false;
+                inst.transform.rotation = Quaternion.identity;
 
                 Transform firearmModel = inst.transform.Find("Visual/Char_Raider_Firearm");
                 Transform meleeModel = inst.transform.Find("Visual/Char_Raider_Melee");

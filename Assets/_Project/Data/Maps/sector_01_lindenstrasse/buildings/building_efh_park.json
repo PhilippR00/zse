@@ -8,9 +8,9 @@
   "gridWidth": 6,
   "gridDepth": 5,
   "worldPlacement": {
-    "centerX": 158.0,
-    "baseY": 11.15,
-    "centerZ": 434.0,
+    "centerX": 244.0,
+    "baseY": 11.65,
+    "centerZ": 444.0,
     "rotationY": 0.0,
     "frontSide": "W",
     "frontStreetLabel": "Eichenweg Nord"
@@ -42,32 +42,44 @@
       "antidoteEligible": false
     },
     "corridor": {
-      "label": "Flur",
+      "label": "Galerie-Flur",
       "roomType": "corridor",
       "lootTier": "none",
       "antidoteEligible": false
     },
     "living_room": {
-      "label": "Wohnstube",
+      "label": "Wohn- & Essbereich",
       "roomType": "living_room",
       "lootTier": "supply",
       "antidoteEligible": false
     },
     "kitchen": {
-      "label": "Küche & Vorrat",
+      "label": "Küche Südost",
       "roomType": "kitchen",
       "lootTier": "supply",
       "antidoteEligible": false
     },
+    "laundry_room": {
+      "label": "HWR",
+      "roomType": "laundry_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "bathroom": {
+      "label": "Bad / Dusche",
+      "roomType": "bathroom",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
     "bedroom": {
-      "label": "Schlafzimmer",
+      "label": "Eltern-SZ",
       "roomType": "bedroom",
       "lootTier": "supply",
       "antidoteEligible": false
     },
-    "living_quarter": {
+    "study_room": {
       "label": "Arbeitszimmer",
-      "roomType": "living_quarter",
+      "roomType": "study_room",
       "lootTier": "tech",
       "antidoteEligible": false
     }
@@ -76,297 +88,382 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "Erdgeschoss (Wohnen & Küche)",
+      "label": "EG (L-Terrasse NO, Wohnen, Küche & HWR)",
       "tiles": [
         [
           "F",
           "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
           "STAIR_RUN_1",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
           "STAIR_RUN_2",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
           "STAIR_RUN_3",
-          "SOLID"
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
         ],
         [
+          "SOLID",
           "F",
           "F",
           "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
+          "0",
+          "0"
         ]
       ],
       "roomGrid": [
         [
           "stairwell",
+          "living_room",
+          "living_room",
+          "living_room",
+          "laundry_room",
+          "laundry_room"
+        ],
+        [
           "stairwell",
+          "living_room",
+          "living_room",
+          "living_room",
+          "kitchen",
+          "kitchen"
+        ],
+        [
           "stairwell",
+          "living_room",
+          "living_room",
+          "living_room",
+          "kitchen",
+          "kitchen"
+        ],
+        [
           "stairwell",
-          "stairwell",
+          "living_room",
+          "living_room",
+          "living_room",
+          "",
           ""
         ],
         [
+          "",
           "living_room",
           "living_room",
           "living_room",
-          "kitchen",
-          "kitchen",
-          "kitchen"
-        ],
-        [
-          "living_room",
-          "living_room",
-          "living_room",
-          "kitchen",
-          "kitchen",
-          "kitchen"
-        ],
-        [
-          "living_room",
-          "living_room",
-          "living_room",
-          "kitchen",
-          "kitchen",
-          "kitchen"
-        ],
-        [
-          "living_room",
-          "living_room",
-          "living_room",
-          "kitchen",
-          "kitchen",
-          "kitchen"
+          "",
+          ""
         ]
       ],
       "openings": [
         {
-          "x": 0,
-          "z": 2,
-          "dir": "W",
+          "x": 3,
+          "z": 3,
+          "dir": "E",
           "kind": "D_EXT",
-          "label": "Haustür"
+          "label": "Terrassentür"
         },
         {
-          "x": 4,
-          "z": 4,
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Haustür Süd"
+        },
+        {
+          "x": 5,
+          "z": 2,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Gartentür"
-        },
-        {
-          "x": 0,
-          "z": 3,
-          "dir": "W",
-          "kind": "WIN"
+          "label": "Gartentür Küche"
         },
         {
           "x": 1,
           "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 2,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 5,
-          "z": 2,
+          "z": 1,
           "dir": "E",
-          "kind": "WIN_BOARDED"
+          "kind": "WIN"
         },
         {
-          "x": 1,
-          "z": 1,
+          "x": 5,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN_BROKEN"
+        },
+        {
+          "x": 4,
+          "z": 0,
           "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 2,
-          "z": 2,
-          "dir": "E",
+          "x": 4,
+          "z": 0,
+          "dir": "N",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 4,
-          "z": 3,
+          "x": 5,
+          "z": 1,
           "kind": "LOOT_SUPPLY",
-          "label": "Küchen-Konserven"
+          "label": "Küchen-Insel"
         },
         {
           "x": 1,
-          "z": 3,
+          "z": 4,
           "kind": "LOOT_SUPPLY",
-          "label": "Wohnzimmer-Kiste"
+          "label": "Parkblick-Schrank"
         }
       ]
     },
     {
       "floorIndex": 1,
       "code": "F1",
-      "label": "1. Obergeschoss (Schlaf- & Arbeitszimmer)",
+      "label": "1. OG (Eltern-SZ, Arbeitszimmer, Bad & Galerie)",
       "tiles": [
         [
           "F",
           "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
           "STAIR_VOID",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
           "STAIR_VOID",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
           "STAIR_VOID",
-          "STAIR_TOP"
+          "F",
+          "F",
+          "F",
+          "0",
+          "0"
         ],
         [
+          "STAIR_TOP",
           "F",
           "F",
           "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
+          "0",
+          "0"
         ]
       ],
       "roomGrid": [
         [
           "bedroom",
           "bedroom",
+          "bedroom",
+          "bedroom",
+          "bedroom",
+          "bedroom"
+        ],
+        [
           "",
+          "corridor",
+          "bedroom",
+          "bedroom",
+          "bathroom",
+          "bathroom"
+        ],
+        [
           "",
+          "corridor",
+          "corridor",
+          "corridor",
+          "bathroom",
+          "bathroom"
+        ],
+        [
           "",
-          "corridor"
+          "corridor",
+          "study_room",
+          "study_room",
+          "",
+          ""
         ],
         [
-          "bedroom",
-          "bedroom",
           "corridor",
           "corridor",
-          "corridor",
-          "corridor"
-        ],
-        [
-          "bedroom",
-          "bedroom",
-          "corridor",
-          "living_quarter",
-          "living_quarter",
-          "living_quarter"
-        ],
-        [
-          "bedroom",
-          "bedroom",
-          "bedroom",
-          "living_quarter",
-          "living_quarter",
-          "living_quarter"
-        ],
-        [
-          "bedroom",
-          "bedroom",
-          "bedroom",
-          "living_quarter",
-          "living_quarter",
-          "living_quarter"
+          "study_room",
+          "study_room",
+          "",
+          ""
         ]
       ],
       "openings": [
         {
-          "x": 2,
+          "x": 1,
           "z": 1,
-          "dir": "S",
+          "dir": "W",
           "kind": "RAILING"
         },
         {
-          "x": 3,
-          "z": 1,
-          "dir": "S",
+          "x": 1,
+          "z": 2,
+          "dir": "W",
           "kind": "RAILING"
         },
         {
-          "x": 4,
-          "z": 1,
-          "dir": "S",
+          "x": 1,
+          "z": 3,
+          "dir": "W",
           "kind": "RAILING"
         },
         {
           "x": 0,
-          "z": 3,
-          "dir": "W",
-          "kind": "WIN"
-        },
-        {
-          "x": 1,
           "z": 4,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 4,
+          "x": 2,
           "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 2,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 5,
-          "z": 3,
+          "z": 2,
           "dir": "E",
           "kind": "WIN"
         },
         {
+          "x": 5,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
           "x": 1,
-          "z": 1,
+          "z": 3,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 2,
-          "z": 3,
+          "x": 3,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 1,
           "dir": "S",
           "kind": "D_INT"
         },
         {
-          "x": 4,
+          "x": 2,
           "z": 1,
           "dir": "N",
           "kind": "D_INT"
@@ -374,14 +471,14 @@
       ],
       "anchors": [
         {
-          "x": 1,
-          "z": 4,
+          "x": 5,
+          "z": 2,
           "kind": "LOOT_MED",
           "label": "Hausapotheke"
         },
         {
-          "x": 4,
-          "z": 3,
+          "x": 3,
+          "z": 4,
           "kind": "LOOT_TECH",
           "label": "Schreibtisch-Loot"
         }
@@ -393,11 +490,12 @@
     "buildingMaxEnemies": 3,
     "zones": [
       {
-        "zoneId": "f0_res",
+        "zoneId": "f0_efhp",
         "floorIndex": 0,
         "rooms": [
           "living_room",
-          "kitchen"
+          "kitchen",
+          "laundry_room"
         ],
         "minCount": 0,
         "maxCount": 2,
@@ -405,11 +503,11 @@
         "runnerWeight": 0.25
       },
       {
-        "zoneId": "f1_res",
+        "zoneId": "f1_efhp",
         "floorIndex": 1,
         "rooms": [
           "bedroom",
-          "living_quarter",
+          "study_room",
           "corridor"
         ],
         "minCount": 0,
@@ -426,27 +524,27 @@
       "toFloor": 1,
       "runCells": [
         [
-          2,
-          0
+          0,
+          1
         ],
         [
-          3,
-          0
+          0,
+          2
         ],
         [
-          4,
-          0
+          0,
+          3
         ]
       ],
       "bottomEntryCell": [
-        1,
+        0,
         0
       ],
       "topLandingCell": [
-        5,
-        0
+        0,
+        4
       ],
-      "direction": "E"
+      "direction": "N"
     }
   ]
 }

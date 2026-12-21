@@ -19,7 +19,7 @@ from pathlib import Path
 
 VALID_TILES = {"0", "F", "SOLID", "STAIR_RUN_1", "STAIR_RUN_2", "STAIR_RUN_3", "STAIR_VOID", "STAIR_TOP"}
 WALKABLE_TILES = {"F", "STAIR_RUN_1", "STAIR_RUN_2", "STAIR_RUN_3", "STAIR_TOP"}
-VALID_OPENINGS = {"D_EXT", "D_INT", "WIN", "WIN_SHOP", "WIN_BOARDED", "OPEN", "RAILING"}
+VALID_OPENINGS = {"D_EXT", "D_INT", "WIN", "WIN_SHOP", "WIN_BOARDED", "WIN_BROKEN", "OPEN", "RAILING"}
 
 DIRS = {
     "N": (0, 1),
@@ -113,9 +113,16 @@ def validate_building(json_path: Path):
             elif kind == "D_INT":
                 if not this_walk or not other_walk:
                     errors.append(f"Floor {idx}: D_INT bei ({x},{z},{dr}) verbindet keine zwei begehbaren Innenfelder!")
-            elif kind in {"WIN", "WIN_SHOP", "WIN_BOARDED"}:
+            elif kind == "WIN_BROKEN":
                 if not other_outside:
                     warnings.append(f"Floor {idx}: Fenster {kind} bei ({x},{z},{dr}) zeigt nicht nach außen.")
+            elif kind == "RAILING":
+                if not this_walk:
+                    errors.append(f"Floor {idx}: RAILING bei ({x},{z},{dr}) liegt nicht an einem begehbaren Feld.")
+                if other_outside:
+                    errors.append(f"Floor {idx}: RAILING bei ({x},{z},{dr}) darf nicht an einer Außenwand liegen.")
+                elif tiles[nz][nx] != "STAIR_VOID":
+                    errors.append(f"Floor {idx}: RAILING bei ({x},{z},{dr}) grenzt nicht an STAIR_VOID.")
 
             omap[(x, z, dr)] = kind
             if in_bounds(nx, nz, w, d) and kind in {"D_INT", "OPEN"}:
@@ -141,10 +148,28 @@ def validate_building(json_path: Path):
         run_cells = [tuple(c) for c in st["runCells"]]
         bx, bz = tuple(st["bottomEntryCell"])
         tx, tz = tuple(st["topLandingCell"])
+        st_dir = str(st.get("direction", "E"))
 
         if f_from not in floor_map or f_to not in floor_map:
             errors.append(f"Treppe '{sid}': Stockwerk {f_from} oder {f_to} fehlt.")
             continue
+
+        if st_dir not in DIRS:
+            errors.append(f"Treppe '{sid}': ungültige Richtung '{st_dir}' (erwartet N/S/E/W).")
+            continue
+
+        if not run_cells:
+            errors.append(f"Treppe '{sid}': runCells ist leer.")
+            continue
+
+        dx, dz = DIRS[st_dir]
+        expected_chain = [(bx + k * dx, bz + k * dz) for k in range(len(run_cells) + 2)]
+        actual_chain = [(bx, bz)] + run_cells + [(tx, tz)]
+        if actual_chain != expected_chain:
+            errors.append(
+                f"Treppe '{sid}': Zellenfolge {actual_chain} passt nicht zur Richtung '{st_dir}' "
+                f"(erwartet {expected_chain})."
+            )
 
         run_len_m = len(run_cells) * cell_size
         slope_deg = math.degrees(math.atan2(floor_h, run_len_m))
@@ -152,18 +177,25 @@ def validate_building(json_path: Path):
             errors.append(f"Treppe '{sid}': Steigung {slope_deg:.1f}° zu steil für NavMesh (Limit 38°).")
 
         # Check bottom entry & top landing walkability
-        if floor_map[f_from]["tiles"][bz][bx] not in WALKABLE_TILES:
+        if not in_bounds(bx, bz, w, d) or floor_map[f_from]["tiles"][bz][bx] not in WALKABLE_TILES:
             errors.append(f"Treppe '{sid}': bottomEntryCell ({bx},{bz}) auf F{f_from} nicht begehbar.")
-        if floor_map[f_to]["tiles"][tz][tx] not in WALKABLE_TILES:
+        if not in_bounds(tx, tz, w, d) or floor_map[f_to]["tiles"][tz][tx] not in WALKABLE_TILES:
             errors.append(f"Treppe '{sid}': topLandingCell ({tx},{tz}) auf F{f_to} nicht begehbar.")
 
-        # Check headroom on upper floor above upper stair run cells
+        # Check run tokens & headroom on upper floor above stair run cells
         for idx_c, (rx, rz) in enumerate(run_cells):
-            if floor_map[f_from]["tiles"][rz][rx] not in WALKABLE_TILES:
+            if not in_bounds(rx, rz, w, d):
+                errors.append(f"Treppe '{sid}': runCell ({rx},{rz}) außerhalb Grid.")
+                continue
+            rtile = floor_map[f_from]["tiles"][rz][rx]
+            expected_tok = f"STAIR_RUN_{idx_c + 1}" if len(run_cells) == 3 else None
+            if rtile not in WALKABLE_TILES:
                 errors.append(f"Treppe '{sid}': runCell ({rx},{rz}) auf F{f_from} nicht begehbar.")
-            # Upper floor above stair run should be STAIR_VOID (at least from cell 1 onward, ideally all)
+            elif expected_tok and rtile != expected_tok:
+                errors.append(f"Treppe '{sid}': runCell ({rx},{rz}) auf F{f_from} ist '{rtile}', erwartet '{expected_tok}'.")
+            # Upper floor above stair run should be STAIR_VOID
             upper_tile = floor_map[f_to]["tiles"][rz][rx]
-            if idx_c >= 1 and upper_tile != "STAIR_VOID":
+            if upper_tile != "STAIR_VOID":
                 errors.append(f"Treppe '{sid}': Kopffreiheit blockiert! F{f_to} ({rx},{rz}) ist '{upper_tile}', erwartet 'STAIR_VOID'.")
 
         # Connect stair graph: bottomEntry <-> run[0] <-> ... <-> run[-1] <-> topLanding(f_to)
@@ -280,6 +312,13 @@ def validate_building(json_path: Path):
             elif (ax, az) in scells:
                 errors.append(f"Floor {idx}: StairClearance verletzt! Anchor '{lbl}' bei ({ax},{az}) blockiert einen Treppen-An-/Austritt (BUG-028).")
 
+    # Verify anchor count for archetypes (0..4 light household/utility anchors allowed)
+    building_role = str(data.get("buildingRole", "poi"))
+    is_archetype = building_role.endswith("_archetype")
+    total_anchors = sum(len(fl.get("anchors", [])) for fl in floors)
+    if is_archetype and not (0 <= total_anchors <= 4):
+        errors.append(f"Archetyp '{building_role}': erwartet 0..4 Anchors, gefunden {total_anchors}.")
+
     # Verify dynamic enemy spawn zones (random room-based spawning, no predictable fixed pins)
     ez = data.get("enemySpawnZones")
     if ez:
@@ -287,6 +326,10 @@ def validate_building(json_path: Path):
         b_max = int(ez.get("buildingMaxEnemies", 0))
         if b_min < 0 or b_max < b_min:
             errors.append(f"enemySpawnZones: ungültiges Gebäude-Budget min={b_min}, max={b_max}.")
+        if "spawnChance" in ez:
+            sc = float(ez["spawnChance"])
+            if sc < 0.0 or sc > 1.0:
+                errors.append(f"enemySpawnZones: spawnChance={sc} außerhalb [0.0, 1.0].")
         for zdef in ez.get("zones", []):
             z_fl = int(zdef["floorIndex"])
             z_rooms = zdef.get("rooms", [])
@@ -304,11 +347,17 @@ def validate_building(json_path: Path):
 
     # Print summary
     print(f"=== ZSE Floorplan Validator: {data['displayName']} ({json_path.name}) ===")
-    print(f"  Grid: {w}x{d} Zellen ({w * cell_size:.1f}m x {d * cell_size:.1f}m), {len(floors)} Stockwerke (Höhe je {floor_h:.1f}m)")
+    role_info = f", Rolle={building_role}" if data.get("buildingRole") else ""
+    if data.get("archetypeId"):
+        role_info += f" ({data['archetypeId']})"
+    print(f"  Grid: {w}x{d} Zellen ({w * cell_size:.1f}m x {d * cell_size:.1f}m), {len(floors)} Stockwerke (Höhe je {floor_h:.1f}m){role_info}")
     print(f"  Außeneingänge (F0): {len(f0_entries)} -> {[(e[1], e[2], e[3]) for e in f0_entries]}")
+    if ez and "spawnChance" in ez:
+        print(f"  Gegner-Budget: {ez.get('buildingMinEnemies', 0)}–{ez.get('buildingMaxEnemies', 0)}, spawnChance={float(ez['spawnChance']):.2f}, Anchors={total_anchors}")
     for st in stairs:
         slope = math.degrees(math.atan2(floor_h, len(st['runCells']) * cell_size))
-        print(f"  Treppe '{st['id']}': F{st['fromFloor']}->F{st['toFloor']}, Lauf={len(st['runCells']) * cell_size:.1f}m, Steigung={slope:.1f}° (NavMesh OK)")
+        st_dir = st.get("direction", "E")
+        print(f"  Treppe '{st['id']}': F{st['fromFloor']}->F{st['toFloor']}, Richtung={st_dir}, Lauf={len(st['runCells']) * cell_size:.1f}m, Steigung={slope:.1f}° (NavMesh OK)")
     print(f"  Erreichbarkeit (Flood-Fill): {len(visited)}/{len(all_walkable)} begehbare Zellen ({len(room_cells)} Räume)")
 
     for warn in warnings:

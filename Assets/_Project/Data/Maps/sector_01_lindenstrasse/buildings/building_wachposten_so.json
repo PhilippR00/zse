@@ -8,9 +8,9 @@
   "gridWidth": 5,
   "gridDepth": 4,
   "worldPlacement": {
-    "centerX": 432.0,
-    "baseY": 8.5,
-    "centerZ": 168.0,
+    "centerX": 424.0,
+    "baseY": 9.5,
+    "centerZ": 174.0,
     "rotationY": 0.0,
     "frontSide": "S",
     "frontStreetLabel": "Sperrlinie Süd"
@@ -32,6 +32,12 @@
     "heroLandmark": null
   },
   "rooms": {
+    "guard_airlock": {
+      "label": "Schleuse",
+      "roomType": "guard_airlock",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
     "guard_room": {
       "label": "Wachstube",
       "roomType": "guard_room",
@@ -39,7 +45,7 @@
       "antidoteEligible": false
     },
     "armory": {
-      "label": "Funk & Munition",
+      "label": "Funk & Waffen",
       "roomType": "armory",
       "lootTier": "tech",
       "antidoteEligible": false
@@ -49,7 +55,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "Erdgeschoss (Wachposten)",
+      "label": "EG (Unterstand NW, Schleuse, Wachstube & Waffenkammer)",
       "tiles": [
         [
           "F",
@@ -73,7 +79,7 @@
           "F"
         ],
         [
-          "F",
+          "0",
           "F",
           "F",
           "F",
@@ -82,28 +88,28 @@
       ],
       "roomGrid": [
         [
-          "guard_room",
-          "guard_room",
-          "guard_room",
-          "armory",
-          "armory"
-        ],
-        [
-          "guard_room",
+          "guard_airlock",
           "guard_room",
           "guard_room",
           "armory",
           "armory"
         ],
         [
-          "guard_room",
+          "guard_airlock",
           "guard_room",
           "guard_room",
           "armory",
           "armory"
         ],
         [
+          "guard_airlock",
           "guard_room",
+          "guard_room",
+          "armory",
+          "armory"
+        ],
+        [
+          "",
           "guard_room",
           "guard_room",
           "armory",
@@ -112,11 +118,18 @@
       ],
       "openings": [
         {
+          "x": 0,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Posten-NW"
+        },
+        {
           "x": 1,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Posten-Tür Süd"
+          "label": "Tür Süd"
         },
         {
           "x": 4,
@@ -127,7 +140,13 @@
         },
         {
           "x": 0,
-          "z": 2,
+          "z": 0,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 3,
           "dir": "W",
           "kind": "WIN"
         },
@@ -139,21 +158,45 @@
         },
         {
           "x": 2,
-          "z": 2,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 1,
           "dir": "E",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 1,
-          "z": 2,
+          "x": 2,
+          "z": 3,
           "kind": "LOOT_SUPPLY",
           "label": "Wach-Spind"
         },
         {
           "x": 4,
-          "z": 1,
+          "z": 0,
           "kind": "LOOT_TECH",
           "label": "Munitions- & Funkkiste"
         }
@@ -168,6 +211,7 @@
         "zoneId": "f0_guard",
         "floorIndex": 0,
         "rooms": [
+          "guard_airlock",
           "guard_room",
           "armory"
         ],

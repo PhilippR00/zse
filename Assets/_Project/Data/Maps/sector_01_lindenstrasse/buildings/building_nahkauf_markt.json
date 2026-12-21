@@ -8,9 +8,9 @@
   "gridWidth": 9,
   "gridDepth": 7,
   "worldPlacement": {
-    "centerX": 254.0,
-    "baseY": 8.8,
-    "centerZ": 258.0,
+    "centerX": 268.0,
+    "baseY": 9.5,
+    "centerZ": 266.0,
     "rotationY": 0.0,
     "frontSide": "E",
     "frontStreetLabel": "Lindenstraße (Osten)"
@@ -35,15 +35,33 @@
       "lootTier": "supply",
       "antidoteEligible": false
     },
+    "bakery_corner": {
+      "label": "Vorbäckerei",
+      "roomType": "bakery_corner",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
     "market_checkout": {
       "label": "Kassenbereich",
       "roomType": "market_checkout",
       "lootTier": "supply",
       "antidoteEligible": false
     },
+    "cold_meat": {
+      "label": "Kühl- & Fleischtheke",
+      "roomType": "cold_meat",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
     "market_stockroom": {
       "label": "Warenlager",
       "roomType": "market_stockroom",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "break_room": {
+      "label": "Personal-Pause",
+      "roomType": "break_room",
       "lootTier": "supply",
       "antidoteEligible": false
     },
@@ -58,7 +76,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "Erdgeschoss (Supermarkt & Lager)",
+      "label": "EG (L-Anlieferung, Markt, Bäckerei & Kühlraum)",
       "tiles": [
         [
           "F",
@@ -116,8 +134,8 @@
           "F"
         ],
         [
-          "F",
-          "F",
+          "0",
+          "0",
           "F",
           "F",
           "F",
@@ -127,8 +145,8 @@
           "F"
         ],
         [
-          "F",
-          "F",
+          "0",
+          "0",
           "F",
           "F",
           "F",
@@ -145,7 +163,29 @@
           "market_aisles",
           "market_aisles",
           "market_aisles",
+          "bakery_corner",
+          "bakery_corner",
+          "bakery_corner",
+          "bakery_corner"
+        ],
+        [
           "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_checkout",
+          "market_checkout",
+          "market_checkout",
+          "market_checkout"
+        ],
+        [
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_aisles",
+          "market_checkout",
           "market_checkout",
           "market_checkout",
           "market_checkout"
@@ -157,31 +197,9 @@
           "market_aisles",
           "market_aisles",
           "market_aisles",
-          "market_checkout",
-          "market_checkout",
-          "market_checkout"
-        ],
-        [
-          "market_aisles",
-          "market_aisles",
-          "market_aisles",
-          "market_aisles",
-          "market_aisles",
-          "market_aisles",
-          "market_checkout",
-          "market_checkout",
-          "market_checkout"
-        ],
-        [
-          "market_aisles",
-          "market_aisles",
-          "market_aisles",
-          "market_aisles",
-          "market_aisles",
-          "market_aisles",
-          "market_checkout",
-          "market_checkout",
-          "market_checkout"
+          "cold_meat",
+          "cold_meat",
+          "cold_meat"
         ],
         [
           "market_stockroom",
@@ -189,30 +207,30 @@
           "market_stockroom",
           "market_stockroom",
           "market_stockroom",
-          "market_aisles",
-          "market_checkout",
-          "market_checkout",
-          "market_checkout"
+          "cold_meat",
+          "cold_meat",
+          "cold_meat",
+          "cold_meat"
         ],
         [
+          "",
+          "",
           "market_stockroom",
           "market_stockroom",
           "market_stockroom",
-          "market_stockroom",
-          "market_stockroom",
-          "office_archive",
-          "office_archive",
+          "break_room",
+          "break_room",
           "office_archive",
           "office_archive"
         ],
         [
+          "",
+          "",
           "market_stockroom",
           "market_stockroom",
           "market_stockroom",
-          "market_stockroom",
-          "market_stockroom",
-          "office_archive",
-          "office_archive",
+          "break_room",
+          "break_room",
           "office_archive",
           "office_archive"
         ]
@@ -226,11 +244,11 @@
           "label": "Haupteingang"
         },
         {
-          "x": 2,
-          "z": 6,
+          "x": 1,
+          "z": 4,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Laderampe Nord"
+          "label": "Laderampe NW"
         },
         {
           "x": 0,
@@ -240,6 +258,13 @@
           "label": "Notausgang West"
         },
         {
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Vorbäckerei Süd"
+        },
+        {
           "x": 8,
           "z": 0,
           "dir": "E",
@@ -259,56 +284,116 @@
         },
         {
           "x": 8,
-          "z": 4,
-          "dir": "E",
-          "kind": "WIN_SHOP"
-        },
-        {
-          "x": 2,
           "z": 0,
           "dir": "S",
           "kind": "WIN_SHOP"
         },
         {
-          "x": 4,
+          "x": 7,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 1,
           "z": 0,
           "dir": "S",
           "kind": "WIN_SHOP"
         },
         {
           "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
           "z": 5,
           "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 6,
+          "dir": "N",
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 7,
+          "x": 6,
           "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 5,
+          "x": 8,
+          "z": 6,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
           "z": 1,
           "dir": "E",
           "kind": "OPEN"
         },
         {
-          "x": 5,
+          "x": 4,
           "z": 2,
           "dir": "E",
           "kind": "OPEN"
         },
         {
           "x": 5,
+          "z": 0,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 6,
+          "z": 0,
+          "dir": "N",
+          "kind": "OPEN"
+        },
+        {
+          "x": 5,
           "z": 3,
           "dir": "E",
+          "kind": "OPEN"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "N",
           "kind": "OPEN"
         },
         {
           "x": 2,
           "z": 3,
           "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "E",
           "kind": "D_INT"
         },
         {
@@ -319,6 +404,12 @@
         },
         {
           "x": 6,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 7,
           "z": 4,
           "dir": "N",
           "kind": "D_INT"
@@ -326,28 +417,28 @@
       ],
       "anchors": [
         {
-          "x": 7,
-          "z": 1,
-          "kind": "LOOT_SUPPLY",
-          "label": "Kassen-Vorräte"
-        },
-        {
-          "x": 1,
-          "z": 5,
+          "x": 3,
+          "z": 6,
           "kind": "LOOT_SUPPLY",
           "label": "Paletten-Lager"
         },
         {
-          "x": 7,
-          "z": 5,
+          "x": 8,
+          "z": 6,
           "kind": "LOOT_TECH",
           "label": "Büro-Elektronik"
         },
         {
-          "x": 4,
-          "z": 2,
+          "x": 2,
+          "z": 1,
+          "kind": "LOOT_SUPPLY",
+          "label": "Regal-Vorräte"
+        },
+        {
+          "x": 8,
+          "z": 4,
           "kind": "LOOT_MED",
-          "label": "Erste-Hilfe-Kasten"
+          "label": "Erste-Hilfe-Kühlraum"
         }
       ]
     }
@@ -361,7 +452,8 @@
         "floorIndex": 0,
         "rooms": [
           "market_aisles",
-          "market_checkout"
+          "market_checkout",
+          "bakery_corner"
         ],
         "minCount": 2,
         "maxCount": 4,
@@ -373,6 +465,8 @@
         "floorIndex": 0,
         "rooms": [
           "market_stockroom",
+          "cold_meat",
+          "break_room",
           "office_archive"
         ],
         "minCount": 1,
