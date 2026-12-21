@@ -1938,7 +1938,7 @@ def build_cc0_pistol_9mm(weapon_entry, repo_root=REPO_ROOT):
         "Anchor_Muzzle": ((0.0, muzzle_y - 0.005, bore_z), (0.0, 0.0, 0.0)),
         "Anchor_Optic": ((0.0, rear_slide_y - 0.058, slide_top_z + 0.001), (0.0, 0.0, 0.0)),
         "Anchor_IronSight": ((0.0, rear_slide_y - 0.012, slide_top_z + 0.0038), (0.0, 0.0, 0.0)),
-        "Anchor_Mag": ((0.0, 0.016, mn.z + 0.028), (math.radians(-12.0), 0.0, 0.0)),
+        "Anchor_Mag": ((0.0, 0.002, mn.z + 0.024), (math.radians(-16.0), 0.0, 0.0)),
         "Anchor_Rail": ((0.0, rail_y, dust_bottom_z - 0.004), (0.0, 0.0, 0.0)),
         "Anchor_Eject": ((-0.014, rear_slide_y - 0.072, bore_z + 0.004), (0.0, 0.0, 0.0)),
     }

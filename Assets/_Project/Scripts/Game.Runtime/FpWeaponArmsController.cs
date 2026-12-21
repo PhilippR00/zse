@@ -678,12 +678,12 @@ namespace ZSE.Game.Runtime
                     case WeaponGripType.OneHandMelee:
                     default:
                         // Full tight melee fist, thumb folded firmly OVER index/middle knuckles (never backward spur!)
-                        thumbCurl = 32f;
+                        thumbCurl = 42f;
                         indexCurl = 84f;
                         middleCurl = 88f;
                         ringCurl = 90f;
                         pinkyCurl = 90f;
-                        thumbAdduct = 22f;
+                        thumbAdduct = 26f;
                         break;
                 }
             }

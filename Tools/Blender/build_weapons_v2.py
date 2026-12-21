@@ -208,6 +208,11 @@ def build_and_export_weapon(manifest, weapon_entry, skip_bake=False, skip_previe
             samples=int(weapon_entry.get("bakeSamples", 24)),
             extra_hide_objs=extra_objs,
         )
+    else:
+        mat_name = f"Mat_{fbx_name}"
+        m = bpy.data.materials.get(mat_name) or bpy.data.materials.new(name=mat_name)
+        weapon_obj.data.materials.clear()
+        weapon_obj.data.materials.append(m)
 
     if not skip_preview:
         preview.render_turntable_contact_sheet(
