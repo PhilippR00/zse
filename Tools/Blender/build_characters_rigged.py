@@ -529,8 +529,8 @@ def build_loadout_weapon_attachments(rig, mat_metal, mat_crowbar_red, mat_grip, 
 # Cycles Multi-Angle Preview Renderer (Visual Quality Gate!)
 # ---------------------------------------------------------------------------
 
-def render_preview_views(out_dir, prefix, pose_frame=1):
-    """Renders 4 clean studio Cycles PNGs (Front, Side, 3/4, Face Close-Up) for visual inspection."""
+def render_preview_views(out_dir, prefix, pose_frame=1, char_height=1.80, head_z=None):
+    """Renders 5 clean studio Cycles PNGs (Front, Side, Back, 3/4, Face Close-Up) scaled to char_height."""
     out_dir = os.path.abspath(out_dir)
     os.makedirs(out_dir, exist_ok=True)
     scene = bpy.context.scene
@@ -594,12 +594,16 @@ def render_preview_views(out_dir, prefix, pose_frame=1):
     scene.camera = cam_obj
     temp_objs.append(cam_obj)
 
+    scale_h = max(0.75, char_height / 1.80)
+    mid_z = 0.52 * char_height
+    dist = 2.75 * max(0.92, scale_h * 1.04)
+    hz = head_z if head_z is not None else (0.905 * char_height)
     views = [
-        ("Front", (0.0, -2.75, 0.96), (0.0, 0.0, 0.93), 50.0, (900, 1200)),
-        ("Side", (-2.75, -0.05, 0.96), (0.0, 0.03, 0.93), 50.0, (900, 1200)),
-        ("Back", (0.35, 2.55, 1.12), (0.0, 0.08, 1.05), 50.0, (900, 1200)),
-        ("ThreeQuarter", (1.65, -2.25, 1.02), (0.0, 0.0, 0.94), 50.0, (900, 1200)),
-        ("HeadCloseup", (0.22, -0.78, 1.66), (0.0, -0.02, 1.63), 65.0, (900, 900)),
+        ("Front", (0.0, -dist, mid_z + 0.02), (0.0, 0.0, mid_z), 50.0, (900, 1200)),
+        ("Side", (-dist, -0.05, mid_z + 0.02), (0.0, 0.03, mid_z), 50.0, (900, 1200)),
+        ("Back", (0.35 * scale_h, dist * 0.93, mid_z + 0.14), (0.0, 0.08, mid_z + 0.08), 50.0, (900, 1200)),
+        ("ThreeQuarter", (1.65 * max(0.92, scale_h), -2.25 * max(0.92, scale_h), mid_z + 0.06), (0.0, 0.0, mid_z), 50.0, (900, 1200)),
+        ("HeadCloseup", (0.22, -0.82, hz + 0.03), (0.0, -0.02, hz), 62.0, (900, 900)),
     ]
 
     rendered = []
@@ -732,7 +736,13 @@ def _build_and_export_v2_character(assembly_fn, fbx_name, preview_prefix, out_di
     total_tris = res["total_tris"]
 
     if preview_dir:
-        render_preview_views(preview_dir, preview_prefix, pose_frame=1)
+        render_preview_views(
+            preview_dir,
+            preview_prefix,
+            pose_frame=1,
+            char_height=res.get("char_height", 1.80),
+            head_z=res.get("head_z", None),
+        )
 
     fbx_path = os.path.join(out_dir, fbx_name)
     _export_v2_character_fbx(fbx_path, rig, meshes, anchors)
@@ -750,7 +760,10 @@ def main():
     parser.add_argument(
         "--only",
         default="survivor",
-        choices=["survivor", "walker", "runner", "raider_firearm", "raider_melee", "zombies", "raiders", "phase2b", "all"],
+        choices=[
+            "survivor", "walker", "runner", "howler", "riot", "crawler", "bruiser",
+            "raider_firearm", "raider_melee", "zombies", "zombies_new", "raiders", "phase2b", "all",
+        ],
     )
     args = parser.parse_args(argv)
 
@@ -768,6 +781,30 @@ def main():
         import char_v2_zombies as zv2
         _build_and_export_v2_character(
             zv2.build_zombie_runner_v2_assembly, "Char_Zombie_Runner.fbx", "Preview_Zombie_Runner",
+            args.out, args.tex, preview_dir,
+        )
+    if args.only in ("howler", "zombies_new", "zombies", "phase2b", "all"):
+        import char_v2_zombies as zv2
+        _build_and_export_v2_character(
+            zv2.build_zombie_howler_v2_assembly, "Char_Zombie_Howler.fbx", "Preview_Zombie_Howler",
+            args.out, args.tex, preview_dir,
+        )
+    if args.only in ("riot", "zombies_new", "zombies", "phase2b", "all"):
+        import char_v2_zombies as zv2
+        _build_and_export_v2_character(
+            zv2.build_zombie_riot_v2_assembly, "Char_Zombie_Riot.fbx", "Preview_Zombie_Riot",
+            args.out, args.tex, preview_dir,
+        )
+    if args.only in ("crawler", "zombies_new", "zombies", "phase2b", "all"):
+        import char_v2_zombies as zv2
+        _build_and_export_v2_character(
+            zv2.build_zombie_crawler_v2_assembly, "Char_Zombie_Crawler.fbx", "Preview_Zombie_Crawler",
+            args.out, args.tex, preview_dir,
+        )
+    if args.only in ("bruiser", "zombies_new", "zombies", "phase2b", "all"):
+        import char_v2_zombies as zv2
+        _build_and_export_v2_character(
+            zv2.build_zombie_bruiser_v2_assembly, "Char_Zombie_Bruiser.fbx", "Preview_Zombie_Bruiser",
             args.out, args.tex, preview_dir,
         )
     if args.only in ("raider_firearm", "raiders", "phase2b", "all"):

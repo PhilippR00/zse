@@ -622,8 +622,8 @@ namespace ZSE.Game.Runtime
         private readonly List<ulong> _removeRemoteIdsScratch = new List<ulong>(4);
         private bool _sceneEnemyLookupBuilt;
         private Transform _clientDynamicZombiesRoot;
-        private GameObject _cachedWalkerPrefab;
-        private GameObject _cachedRunnerPrefab;
+        private readonly GameObject[] _cachedArchetypePrefabs = new GameObject[6];
+        private readonly bool[] _resourcesPrefabAttempted = new bool[6];
 
         private struct ScoredZombie
         {
@@ -2736,20 +2736,10 @@ namespace ZSE.Game.Runtime
                                 dynReplica != null &&
                                 (dynReplica.Archetype != expectedArchetype || (!dynReplica.IsAlive && !e.IsDead)))
                             {
-                                if (dynReplica.Archetype != expectedArchetype &&
-                                    dynReplica.IsAlive &&
-                                    !e.IsDead &&
-                                    UsesRunnerRig(dynReplica.Archetype) == UsesRunnerRig(expectedArchetype))
-                                {
-                                    dynReplica.ConfigureAsClientReplica(e.EntityId, expectedArchetype);
-                                }
-                                else
-                                {
-                                    dynReplica.gameObject.SetActive(false);
-                                    Destroy(dynReplica.gameObject);
-                                    dynReplica = null;
-                                    _clientDynamicZombiesById.Remove(e.EntityId);
-                                }
+                                dynReplica.gameObject.SetActive(false);
+                                Destroy(dynReplica.gameObject);
+                                dynReplica = null;
+                                _clientDynamicZombiesById.Remove(e.EntityId);
                             }
 
                             if (dynReplica == null)
@@ -2976,41 +2966,116 @@ namespace ZSE.Game.Runtime
 
         private GameObject ResolveZombieReplicaPrefab(EnemyArchetype archetype)
         {
-            if (_cachedWalkerPrefab == null || _cachedRunnerPrefab == null)
+            int idx = (int)archetype;
+            if (idx < 0 || idx >= _cachedArchetypePrefabs.Length)
             {
-                if (_cachedLargeMapRuntime == null)
-                {
-                    _cachedLargeMapRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
-                }
+                idx = (int)EnemyArchetype.Walker;
+                archetype = EnemyArchetype.Walker;
+            }
 
-                if (_cachedLargeMapRuntime != null)
-                {
-                    if (_cachedWalkerPrefab == null) _cachedWalkerPrefab = _cachedLargeMapRuntime.WalkerPrefab;
-                    if (_cachedRunnerPrefab == null) _cachedRunnerPrefab = _cachedLargeMapRuntime.RunnerPrefab;
-                }
+            if (_cachedArchetypePrefabs[idx] != null)
+            {
+                return _cachedArchetypePrefabs[idx];
+            }
 
-                if (_cachedWalkerPrefab == null || _cachedRunnerPrefab == null)
+            if (_cachedLargeMapRuntime == null)
+            {
+                _cachedLargeMapRuntime = FindAnyObjectByType<LargeMapWorldRuntime>();
+            }
+
+            if (_cachedLargeMapRuntime != null)
+            {
+                GameObject exact = GetExactSerializedPrefab(_cachedLargeMapRuntime, archetype);
+                if (exact != null)
                 {
-                    BuildingEnemySpawnZone[] zones = FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Include);
-                    for (int i = 0; i < zones.Length; i++)
-                    {
-                        if (zones[i] == null) continue;
-                        if (_cachedWalkerPrefab == null) _cachedWalkerPrefab = zones[i].WalkerPrefab;
-                        if (_cachedRunnerPrefab == null) _cachedRunnerPrefab = zones[i].RunnerPrefab;
-                        if (_cachedWalkerPrefab != null && _cachedRunnerPrefab != null) break;
-                    }
+                    _cachedArchetypePrefabs[idx] = exact;
+                    return exact;
                 }
             }
 
-            return UsesRunnerRig(archetype)
-                ? (_cachedRunnerPrefab != null ? _cachedRunnerPrefab : _cachedWalkerPrefab)
-                : (_cachedWalkerPrefab != null ? _cachedWalkerPrefab : _cachedRunnerPrefab);
+            BuildingEnemySpawnZone[] zones = FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Include);
+            for (int i = 0; i < zones.Length; i++)
+            {
+                if (zones[i] == null) continue;
+                GameObject exactZone = GetExactSerializedPrefab(zones[i], archetype);
+                if (exactZone != null)
+                {
+                    _cachedArchetypePrefabs[idx] = exactZone;
+                    return exactZone;
+                }
+            }
+
+            if (!_resourcesPrefabAttempted[idx])
+            {
+                _resourcesPrefabAttempted[idx] = true;
+                GameObject resPrefab = Resources.Load<GameObject>(GetZombieResourcePath(archetype));
+                if (resPrefab != null)
+                {
+                    _cachedArchetypePrefabs[idx] = resPrefab;
+                    return resPrefab;
+                }
+            }
+
+            if (_cachedLargeMapRuntime != null)
+            {
+                GameObject resolved = _cachedLargeMapRuntime.ResolvePrefabForArchetype(archetype);
+                if (resolved != null)
+                {
+                    return resolved;
+                }
+            }
+
+            for (int i = 0; i < zones.Length; i++)
+            {
+                if (zones[i] == null) continue;
+                GameObject zoneResolved = zones[i].ResolvePrefabForArchetype(archetype);
+                if (zoneResolved != null)
+                {
+                    return zoneResolved;
+                }
+            }
+
+            return null;
         }
 
-        private static bool UsesRunnerRig(EnemyArchetype archetype) =>
-            archetype == EnemyArchetype.Runner ||
-            archetype == EnemyArchetype.Howler ||
-            archetype == EnemyArchetype.Crawler;
+        private static GameObject GetExactSerializedPrefab(LargeMapWorldRuntime rt, EnemyArchetype archetype)
+        {
+            return archetype switch
+            {
+                EnemyArchetype.Runner => rt.RunnerPrefab,
+                EnemyArchetype.Howler => rt.HowlerPrefab,
+                EnemyArchetype.Riot => rt.RiotPrefab,
+                EnemyArchetype.Crawler => rt.CrawlerPrefab,
+                EnemyArchetype.Bruiser => rt.BruiserPrefab,
+                _ => rt.WalkerPrefab
+            };
+        }
+
+        private static GameObject GetExactSerializedPrefab(BuildingEnemySpawnZone zone, EnemyArchetype archetype)
+        {
+            return archetype switch
+            {
+                EnemyArchetype.Runner => zone.RunnerPrefab,
+                EnemyArchetype.Howler => zone.HowlerPrefab,
+                EnemyArchetype.Riot => zone.RiotPrefab,
+                EnemyArchetype.Crawler => zone.CrawlerPrefab,
+                EnemyArchetype.Bruiser => zone.BruiserPrefab,
+                _ => zone.WalkerPrefab
+            };
+        }
+
+        private static string GetZombieResourcePath(EnemyArchetype archetype)
+        {
+            return archetype switch
+            {
+                EnemyArchetype.Runner => "Enemies/Zombie_Runner",
+                EnemyArchetype.Howler => "Enemies/Zombie_Howler",
+                EnemyArchetype.Riot => "Enemies/Zombie_Riot",
+                EnemyArchetype.Crawler => "Enemies/Zombie_Crawler",
+                EnemyArchetype.Bruiser => "Enemies/Zombie_Bruiser",
+                _ => "Enemies/Zombie_Walker"
+            };
+        }
 
         private ZombieEnemyController SpawnClientDynamicZombieReplica(CoopEnemyNetEntry entry)
         {

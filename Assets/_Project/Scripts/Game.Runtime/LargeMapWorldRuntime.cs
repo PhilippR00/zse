@@ -66,6 +66,10 @@ namespace ZSE.Game.Runtime
         [SerializeField] private float _hordeWalkerRatio = 0.70f;
         [SerializeField] private GameObject _walkerPrefab;
         [SerializeField] private GameObject _runnerPrefab;
+        [SerializeField] private GameObject _howlerPrefab;
+        [SerializeField] private GameObject _riotPrefab;
+        [SerializeField] private GameObject _crawlerPrefab;
+        [SerializeField] private GameObject _bruiserPrefab;
 
         [Header("Sector Player Spawns")]
         [SerializeField] private List<LargeMapSpawnPoint> _playerSpawns = new List<LargeMapSpawnPoint>();
@@ -116,8 +120,18 @@ namespace ZSE.Game.Runtime
         private RandomHordeSpawnerState _hordeSpawner;
         private LivingWorldConfig _livingWorldConfig;
         private WanderingHordeDirector _wanderingHordeDirector;
-        private readonly Stack<ZombieEnemyController> _walkerPool = new Stack<ZombieEnemyController>(64);
-        private readonly Stack<ZombieEnemyController> _runnerPool = new Stack<ZombieEnemyController>(32);
+        private const int ArchetypePoolCount = 6;
+        private readonly Stack<ZombieEnemyController>[] _archetypePools =
+        {
+            new Stack<ZombieEnemyController>(64), // Walker (0)
+            new Stack<ZombieEnemyController>(32), // Runner (1)
+            new Stack<ZombieEnemyController>(16), // Howler (2)
+            new Stack<ZombieEnemyController>(16), // Riot (3)
+            new Stack<ZombieEnemyController>(16), // Crawler (4)
+            new Stack<ZombieEnemyController>(16), // Bruiser (5)
+        };
+        private readonly GameObject[] _resourcesFallbackPrefabs = new GameObject[ArchetypePoolCount];
+        private readonly bool[] _resourcesFallbackAttempted = new bool[ArchetypePoolCount];
         private readonly List<ZombieEnemyController> _activeOutdoorRoamers = new List<ZombieEnemyController>(48);
         private readonly List<ZombieEnemyController> _activeWanderingHordeZombies = new List<ZombieEnemyController>(64);
         private readonly List<ZombieEnemyController> _activeExfilGuardZombies = new List<ZombieEnemyController>(48);
@@ -190,6 +204,87 @@ namespace ZSE.Game.Runtime
         public IReadOnlyList<ZombieEnemyController> SpawnedHordeZombies => _hordeZombies;
         public GameObject WalkerPrefab => _walkerPrefab;
         public GameObject RunnerPrefab => _runnerPrefab;
+        public GameObject HowlerPrefab => _howlerPrefab;
+        public GameObject RiotPrefab => _riotPrefab;
+        public GameObject CrawlerPrefab => _crawlerPrefab;
+        public GameObject BruiserPrefab => _bruiserPrefab;
+
+        public GameObject ResolvePrefabForArchetype(EnemyArchetype archetype)
+        {
+            GameObject exact = GetSerializedPrefab(archetype);
+            if (exact != null)
+            {
+                return exact;
+            }
+
+            GameObject loaded = LoadResourcesPrefabCached(archetype);
+            if (loaded != null)
+            {
+                return loaded;
+            }
+
+            if (_walkerPrefab != null) return _walkerPrefab;
+            if (_runnerPrefab != null) return _runnerPrefab;
+            GameObject walkerRes = LoadResourcesPrefabCached(EnemyArchetype.Walker);
+            if (walkerRes != null) return walkerRes;
+            return LoadResourcesPrefabCached(EnemyArchetype.Runner);
+        }
+
+        private bool HasAnyZombiePrefab()
+        {
+            return ResolvePrefabForArchetype(EnemyArchetype.Walker) != null ||
+                   ResolvePrefabForArchetype(EnemyArchetype.Runner) != null;
+        }
+
+        private GameObject GetSerializedPrefab(EnemyArchetype archetype)
+        {
+            return archetype switch
+            {
+                EnemyArchetype.Runner => _runnerPrefab,
+                EnemyArchetype.Howler => _howlerPrefab,
+                EnemyArchetype.Riot => _riotPrefab,
+                EnemyArchetype.Crawler => _crawlerPrefab,
+                EnemyArchetype.Bruiser => _bruiserPrefab,
+                _ => _walkerPrefab
+            };
+        }
+
+        private GameObject LoadResourcesPrefabCached(EnemyArchetype archetype)
+        {
+            int idx = (int)archetype;
+            if (idx < 0 || idx >= _resourcesFallbackPrefabs.Length)
+            {
+                idx = (int)EnemyArchetype.Walker;
+            }
+
+            if (!_resourcesFallbackAttempted[idx])
+            {
+                _resourcesFallbackAttempted[idx] = true;
+                string resourcePath = archetype switch
+                {
+                    EnemyArchetype.Runner => "Enemies/Zombie_Runner",
+                    EnemyArchetype.Howler => "Enemies/Zombie_Howler",
+                    EnemyArchetype.Riot => "Enemies/Zombie_Riot",
+                    EnemyArchetype.Crawler => "Enemies/Zombie_Crawler",
+                    EnemyArchetype.Bruiser => "Enemies/Zombie_Bruiser",
+                    _ => "Enemies/Zombie_Walker"
+                };
+                _resourcesFallbackPrefabs[idx] = Resources.Load<GameObject>(resourcePath);
+            }
+
+            return _resourcesFallbackPrefabs[idx];
+        }
+
+        private Stack<ZombieEnemyController> GetArchetypePool(EnemyArchetype archetype)
+        {
+            int idx = (int)archetype;
+            if (idx < 0 || idx >= _archetypePools.Length)
+            {
+                idx = (int)EnemyArchetype.Walker;
+            }
+
+            return _archetypePools[idx];
+        }
 
         public bool IsAuthority
         {
@@ -459,7 +554,7 @@ namespace ZSE.Game.Runtime
             }
 
             LivingWorldConfig cfg = EnsureLivingWorldConfig();
-            if (!cfg.Enabled || (_walkerPrefab == null && _runnerPrefab == null))
+            if (!cfg.Enabled || !HasAnyZombiePrefab())
             {
                 return 0;
             }
@@ -1422,7 +1517,7 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < wave.Members.Count; i++)
             {
                 PlannedHordeMember member = wave.Members[i];
-                GameObject prefab = UsesRunnerRig(member.Archetype) ? _runnerPrefab : _walkerPrefab;
+                GameObject prefab = ResolvePrefabForArchetype(member.Archetype);
                 if (prefab == null)
                 {
                     continue;
@@ -1485,8 +1580,10 @@ namespace ZSE.Game.Runtime
             }
 
             _exfilGroups.Clear();
-            DestroyPoolStack(_walkerPool, coord);
-            DestroyPoolStack(_runnerPool, coord);
+            for (int p = 0; p < _archetypePools.Length; p++)
+            {
+                DestroyPoolStack(_archetypePools[p], coord);
+            }
 
             for (int i = 0; i < _hordeZombies.Count; i++)
             {
@@ -1693,7 +1790,11 @@ namespace ZSE.Game.Runtime
                         _walkerPrefab,
                         _runnerPrefab,
                         zoneList,
-                        isResidentialArchetype: true);
+                        isResidentialArchetype: true,
+                        howlerPrefab: _howlerPrefab,
+                        riotPrefab: _riotPrefab,
+                        crawlerPrefab: _crawlerPrefab,
+                        bruiserPrefab: _bruiserPrefab);
                     runtimeZone.ApplyLivingWorldConfig(_livingWorldConfig, isResidentialArchetype: true, _worldSizeMeters, isBakedResidential: false);
                     _runtimeResidentialZones.Add(runtimeZone);
                     _runtimeResidentialZonesByBuilding[child] = runtimeZone;
@@ -1956,7 +2057,7 @@ namespace ZSE.Game.Runtime
         private void MaterializeExfilGroup(ExfilGuardGroupState group, RaidGameCoordinator coordinator)
         {
             group.IsMaterialized = true;
-            if (_walkerPrefab == null && _runnerPrefab == null)
+            if (!HasAnyZombiePrefab())
             {
                 return;
             }
@@ -2084,7 +2185,7 @@ namespace ZSE.Game.Runtime
 
         private void MaterializeWanderingPack(WanderingHordePackState pack, RaidGameCoordinator coordinator)
         {
-            if (pack == null || pack.AliveMemberCount <= 0 || (_walkerPrefab == null && _runnerPrefab == null))
+            if (pack == null || pack.AliveMemberCount <= 0 || !HasAnyZombiePrefab())
             {
                 return;
             }
@@ -2214,7 +2315,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            if (_walkerPrefab == null && _runnerPrefab == null)
+            if (!HasAnyZombiePrefab())
             {
                 return;
             }
@@ -2383,11 +2484,6 @@ namespace ZSE.Game.Runtime
             _recycleTempBuffer.Clear();
         }
 
-        private static bool UsesRunnerRig(EnemyArchetype arch) =>
-            arch == EnemyArchetype.Runner ||
-            arch == EnemyArchetype.Howler ||
-            arch == EnemyArchetype.Crawler;
-
         private ZombieEnemyController RentPooledZombie(
             EnemyArchetype archetype,
             Vector3 spawnPosition,
@@ -2400,7 +2496,7 @@ namespace ZSE.Game.Runtime
             int wanderingMemberSlot = -1,
             ZombieSpawnContext spawnContext = ZombieSpawnContext.OutdoorStreet)
         {
-            Stack<ZombieEnemyController> pool = UsesRunnerRig(archetype) ? _runnerPool : _walkerPool;
+            Stack<ZombieEnemyController> pool = GetArchetypePool(archetype);
             ZombieEnemyController ctrl = null;
             while (pool.Count > 0 && ctrl == null)
             {
@@ -2409,12 +2505,7 @@ namespace ZSE.Game.Runtime
 
             if (ctrl == null)
             {
-                GameObject prefab = UsesRunnerRig(archetype) ? _runnerPrefab : _walkerPrefab;
-                if (prefab == null)
-                {
-                    prefab = _walkerPrefab != null ? _walkerPrefab : _runnerPrefab;
-                }
-
+                GameObject prefab = ResolvePrefabForArchetype(archetype);
                 if (prefab == null)
                 {
                     return null;
@@ -2457,14 +2548,7 @@ namespace ZSE.Game.Runtime
             ctrl.WanderingPackMemberDied -= HandleWanderingPackMemberDied;
             coordinator?.UnregisterDynamicZombie(ctrl);
             ctrl.DeactivateToPool();
-            if (UsesRunnerRig(ctrl.Archetype))
-            {
-                _runnerPool.Push(ctrl);
-            }
-            else
-            {
-                _walkerPool.Push(ctrl);
-            }
+            GetArchetypePool(ctrl.Archetype).Push(ctrl);
         }
 
         private bool TryResolveValidOutdoorPosition(

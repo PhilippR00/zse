@@ -470,11 +470,15 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertEqual(script_exports.get("env_v4_baker.py"), set())
         self.assertEqual(script_exports.get("prop_v4_baker.py"), set())
 
-        # Single character builder must own ALL 5 official Humanoid character FBXs
+        # Single character builder must own ALL 9 official Humanoid character FBXs
         expected_characters_all = {
             "Char_Survivor_Hub.fbx",
             "Char_Zombie_Walker.fbx",
             "Char_Zombie_Runner.fbx",
+            "Char_Zombie_Howler.fbx",
+            "Char_Zombie_Riot.fbx",
+            "Char_Zombie_Crawler.fbx",
+            "Char_Zombie_Bruiser.fbx",
             "Char_Raider_Firearm.fbx",
             "Char_Raider_Melee.fbx",
         }

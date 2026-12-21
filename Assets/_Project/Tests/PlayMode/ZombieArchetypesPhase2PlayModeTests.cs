@@ -44,35 +44,50 @@ namespace ZSE.Tests.PlayMode
 
             LargeMapWorldRuntime largeMap = Object.FindAnyObjectByType<LargeMapWorldRuntime>();
             Assert.That(largeMap, Is.Not.Null);
-            Assert.That(largeMap.WalkerPrefab, Is.Not.Null);
 
-            GameObject go = Object.Instantiate(largeMap.WalkerPrefab, new Vector3(120f, 5f, 120f), Quaternion.identity);
-            try
+            EnemyArchetype[] allArchetypes =
             {
-                ZombieEnemyController zombie = go.GetComponent<ZombieEnemyController>();
-                Assert.That(zombie, Is.Not.Null);
-                if (zombie.NavAgent != null)
-                {
-                    zombie.NavAgent.enabled = false;
-                }
+                EnemyArchetype.Walker,
+                EnemyArchetype.Runner,
+                EnemyArchetype.Howler,
+                EnemyArchetype.Riot,
+                EnemyArchetype.Crawler,
+                EnemyArchetype.Bruiser
+            };
 
-                CapsuleCollider bodyCollider = go.GetComponent<CapsuleCollider>();
-                Assert.That(bodyCollider, Is.Not.Null);
+            string[] expectedModelNames =
+            {
+                "Char_Zombie_Walker",
+                "Char_Zombie_Runner",
+                "Char_Zombie_Howler",
+                "Char_Zombie_Riot",
+                "Char_Zombie_Crawler",
+                "Char_Zombie_Bruiser"
+            };
 
-                EnemyArchetype[] allArchetypes =
-                {
-                    EnemyArchetype.Walker,
-                    EnemyArchetype.Runner,
-                    EnemyArchetype.Howler,
-                    EnemyArchetype.Riot,
-                    EnemyArchetype.Crawler,
-                    EnemyArchetype.Bruiser
-                };
+            var seenScaleSignatures = new HashSet<string>();
+            var seenModelNames = new HashSet<string>();
+            var seenPrimaryMeshAssets = new HashSet<Mesh>();
 
-                var seenScaleSignatures = new HashSet<string>();
-                for (int i = 0; i < allArchetypes.Length; i++)
+            for (int i = 0; i < allArchetypes.Length; i++)
+            {
+                EnemyArchetype arch = allArchetypes[i];
+                GameObject prefab = largeMap.ResolvePrefabForArchetype(arch);
+                Assert.That(prefab, Is.Not.Null, $"Missing prefab for {arch}.");
+
+                GameObject go = Object.Instantiate(prefab, new Vector3(120f + i * 3f, 5f, 120f), Quaternion.identity);
+                try
                 {
-                    EnemyArchetype arch = allArchetypes[i];
+                    ZombieEnemyController zombie = go.GetComponent<ZombieEnemyController>();
+                    Assert.That(zombie, Is.Not.Null, $"Missing ZombieEnemyController on {arch} prefab.");
+                    if (zombie.NavAgent != null)
+                    {
+                        zombie.NavAgent.enabled = false;
+                    }
+
+                    CapsuleCollider bodyCollider = go.GetComponent<CapsuleCollider>();
+                    Assert.That(bodyCollider, Is.Not.Null, $"Missing torso CapsuleCollider on {arch} prefab.");
+
                     zombie.ConfigureArchetypeAndVariation(arch, 4242 + i * 37, ZombieSpawnContext.OutdoorStreet);
                     yield return null;
 
@@ -83,44 +98,103 @@ namespace ZSE.Tests.PlayMode
                     Assert.That(profile.SkinTint.IsFiniteAndUnitRange, Is.True, $"Invalid skin tint for {arch}.");
                     Assert.That(zombie.ActiveAmbientTrait, Is.EqualTo(profile.AmbientTrait));
 
+                    // Humanoid rig + Animator invariants
+                    Assert.That(zombie.HasValidHumanoidAnimator, Is.True, $"{arch} must have a valid Humanoid Avatar.");
+                    Assert.That(zombie.CharacterAnimator, Is.Not.Null, $"{arch} must have an Animator.");
+                    Assert.That(zombie.CharacterAnimator.applyRootMotion, Is.False, $"{arch} must disable applyRootMotion.");
+                    Assert.That(zombie.CharacterAnimator.GetComponent<ZombieAnimatorIkRelay>(), Is.Not.Null,
+                        $"{arch} must carry ZombieAnimatorIkRelay on the Animator GameObject.");
+
+                    // Dedicated v2 child model & distinct SkinnedMesh asset
+                    Transform visualRoot = go.transform.Find("VisualRoot");
+                    Assert.That(visualRoot, Is.Not.Null, $"{arch} must have VisualRoot.");
+                    Transform modelTransform = visualRoot.Find(expectedModelNames[i]);
+                    Assert.That(modelTransform, Is.Not.Null,
+                        $"{arch} must instantiate dedicated model '{expectedModelNames[i]}'.");
+                    seenModelNames.Add(modelTransform.name);
+
+                    SkinnedMeshRenderer[] smrs = go.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                    Assert.That(smrs.Length, Is.GreaterThan(0), $"{arch} must have at least one SkinnedMeshRenderer.");
+                    Mesh primaryMesh = null;
+                    for (int s = 0; s < smrs.Length; s++)
+                    {
+                        SkinnedMeshRenderer smr = smrs[s];
+                        Assert.That(smr.updateWhenOffscreen, Is.True,
+                            $"{arch} SMR '{smr.name}' must have updateWhenOffscreen=true (BUG-043).");
+                        Assert.That(smr.renderingLayerMask, Is.EqualTo(ZseRenderingLayers.CharacterMask),
+                            $"{arch} SMR '{smr.name}' must use ZseRenderingLayers.CharacterMask.");
+
+                        if (primaryMesh == null && smr.sharedMesh != null)
+                        {
+                            primaryMesh = smr.sharedMesh;
+                        }
+                        if (smr.sharedMaterial != null &&
+                            smr.sharedMaterial.name.IndexOf("Skin", System.StringComparison.OrdinalIgnoreCase) >= 0 &&
+                            smr.sharedMesh != null)
+                        {
+                            primaryMesh = smr.sharedMesh;
+                        }
+                    }
+                    Assert.That(primaryMesh, Is.Not.Null, $"{arch} must expose a valid primary SkinnedMesh.");
+                    seenPrimaryMeshAssets.Add(primaryMesh);
+
+                    // 0 legacy primitive gear attachments anywhere in hierarchy
+                    Transform[] allTransforms = go.GetComponentsInChildren<Transform>(true);
+                    for (int t = 0; t < allTransforms.Length; t++)
+                    {
+                        string tn = allTransforms[t].name;
+                        Assert.That(tn, Is.Not.EqualTo("ZSE_Gear_RiotHelmet"), $"{arch} must not have legacy primitive helmet.");
+                        Assert.That(tn, Is.Not.EqualTo("ZSE_Gear_RiotVest"), $"{arch} must not have legacy primitive vest.");
+                        Assert.That(tn, Is.Not.EqualTo("ZSE_Gear_BruiserHarness"), $"{arch} must not have legacy primitive harness.");
+                        Assert.That(tn, Is.Not.EqualTo("ZSE_Gear_HowlerThroat"), $"{arch} must not have legacy primitive throat band.");
+                        Assert.That(tn.StartsWith("ZSE_Gear_", System.StringComparison.Ordinal), Is.False,
+                            $"{arch} must not contain any legacy ZSE_Gear_* object ('{tn}').");
+                    }
+
+                    // Clean hitboxes across all 6 archetypes: HeadHitbox present and torso strictly below skull center
+                    Assert.That(zombie.HasDedicatedHeadCollider, Is.True, $"{arch} must have an enabled HeadHitbox.");
+                    Assert.That(bodyCollider.bounds.max.y, Is.LessThan(zombie.HeadWorldPosition.y),
+                        $"{arch} torso collider max.y must stay below skull center.");
+
                     if (arch == EnemyArchetype.Riot)
                     {
-                        Assert.That(profile.HasRiotHelmet, Is.True, "Riot must enable helmet.");
-                        Assert.That(profile.HasRiotVest, Is.True, "Riot must enable vest.");
+                        Assert.That(profile.HasRiotHelmet, Is.True, "Riot must enable helmet profile flag.");
+                        Assert.That(profile.HasRiotVest, Is.True, "Riot must enable vest profile flag.");
                         Assert.That(profile.OutfitTheme, Is.EqualTo(ZombieOutfitTheme.RiotTactical));
+                        Assert.That(zombie.VariationPresenter.HasDedicatedArchetypeMesh, Is.True);
                     }
                     else if (arch == EnemyArchetype.Bruiser)
                     {
-                        Assert.That(profile.HasBruiserHarness, Is.True, "Bruiser must enable harness.");
-                        Assert.That(profile.ScaleX, Is.GreaterThan(1.15f), "Bruiser must have broader silhouette.");
-                        Assert.That(profile.ScaleY, Is.GreaterThan(1.10f), "Bruiser must have taller silhouette.");
+                        Assert.That(profile.HasBruiserHarness, Is.True, "Bruiser must enable harness profile flag.");
                         Assert.That(profile.ColliderHeightMeters, Is.GreaterThan(1.9f), "Bruiser standing profile must be enlarged.");
                         Assert.That(bodyCollider.height, Is.GreaterThan(1.45f), "Bruiser torso hitbox must exceed Walker torso (~1.36m) while keeping headshots unobstructed.");
-                        Assert.That(bodyCollider.bounds.max.y, Is.LessThan(zombie.HeadWorldPosition.y), "Bruiser torso collider must stay below skull center.");
+                        Assert.That(zombie.VariationPresenter.HasDedicatedArchetypeMesh, Is.True);
                     }
                     else if (arch == EnemyArchetype.Crawler)
                     {
                         Assert.That(profile.UseCrouchedAmbushPosture, Is.True, "Crawler must enable crouched ambush posture.");
                         Assert.That(profile.ColliderHeightMeters, Is.LessThanOrEqualTo(1.15f));
                         Assert.That(bodyCollider.height, Is.LessThanOrEqualTo(1.15f), "Crawler hitbox height must be <= 1.15m.");
+                        Assert.That(zombie.VariationPresenter.HasDedicatedArchetypeMesh, Is.True);
                     }
                     else if (arch == EnemyArchetype.Howler)
                     {
-                        Assert.That(profile.HasHowlerThroatStain, Is.True, "Howler must enable throat stain.");
-                        Assert.That(profile.ScaleX, Is.LessThan(0.95f), "Howler must have gaunt narrow scale.");
-                        Assert.That(profile.ScaleY, Is.GreaterThan(profile.ScaleX), "Howler must read gaunt/tall.");
+                        Assert.That(profile.HasHowlerThroatStain, Is.True, "Howler must enable throat stain profile flag.");
+                        Assert.That(zombie.VariationPresenter.HasDedicatedArchetypeMesh, Is.True);
                     }
 
                     seenScaleSignatures.Add($"{profile.ScaleX:F2}x{profile.ScaleY:F2}x{profile.ScaleZ:F2}");
                 }
+                finally
+                {
+                    Object.Destroy(go);
+                }
+            }
 
-                Assert.That(seenScaleSignatures.Count, Is.GreaterThanOrEqualTo(4),
-                    "All 6 archetypes must produce distinct silhouette scales.");
-            }
-            finally
-            {
-                Object.Destroy(go);
-            }
+            Assert.That(seenModelNames.Count, Is.EqualTo(6), "All 6 archetypes must use 6 distinct dedicated model names.");
+            Assert.That(seenPrimaryMeshAssets.Count, Is.EqualTo(6), "All 6 archetypes must use 6 distinct SkinnedMesh assets.");
+            Assert.That(seenScaleSignatures.Count, Is.GreaterThanOrEqualTo(4),
+                "All 6 archetypes must produce distinct silhouette profile signatures.");
         }
 
         [UnityTest]
@@ -130,9 +204,10 @@ namespace ZSE.Tests.PlayMode
 
             LargeMapWorldRuntime largeMap = Object.FindAnyObjectByType<LargeMapWorldRuntime>();
             Assert.That(largeMap, Is.Not.Null);
-            Assert.That(largeMap.WalkerPrefab, Is.Not.Null);
+            GameObject riotPrefab = largeMap.ResolvePrefabForArchetype(EnemyArchetype.Riot);
+            Assert.That(riotPrefab, Is.Not.Null);
 
-            GameObject go = Object.Instantiate(largeMap.WalkerPrefab, new Vector3(130f, 5f, 130f), Quaternion.identity);
+            GameObject go = Object.Instantiate(riotPrefab, new Vector3(130f, 5f, 130f), Quaternion.identity);
             try
             {
                 ZombieEnemyController riot = go.GetComponent<ZombieEnemyController>();
@@ -207,9 +282,10 @@ namespace ZSE.Tests.PlayMode
             Assert.That(coordinator, Is.Not.Null);
             Assert.That(player, Is.Not.Null);
             Assert.That(largeMap, Is.Not.Null);
-            GameObject howlerPrefab = largeMap.RunnerPrefab != null ? largeMap.RunnerPrefab : largeMap.WalkerPrefab;
+            GameObject howlerPrefab = largeMap.ResolvePrefabForArchetype(EnemyArchetype.Howler);
+            GameObject walkerPrefab = largeMap.ResolvePrefabForArchetype(EnemyArchetype.Walker);
             Assert.That(howlerPrefab, Is.Not.Null);
-            Assert.That(largeMap.WalkerPrefab, Is.Not.Null);
+            Assert.That(walkerPrefab, Is.Not.Null);
 
             // Isolate test from all existing scene zombies/raiders so nothing interrupts perception.
             for (int i = 0; i < coordinator.ActiveZombies.Count; i++)
@@ -256,7 +332,7 @@ namespace ZSE.Tests.PlayMode
             LivingWorldConfig cfg = LivingWorldConfig.Default();
 
             GameObject howlerGo = Object.Instantiate(howlerPrefab, howlerPos, Quaternion.LookRotation(toPlayer, Vector3.up));
-            GameObject walkerGo = Object.Instantiate(largeMap.WalkerPrefab, walkerPos, Quaternion.LookRotation(-toPlayer, Vector3.up));
+            GameObject walkerGo = Object.Instantiate(walkerPrefab, walkerPos, Quaternion.LookRotation(-toPlayer, Vector3.up));
             ZombieEnemyController howler = howlerGo.GetComponent<ZombieEnemyController>();
             ZombieEnemyController distantWalker = walkerGo.GetComponent<ZombieEnemyController>();
             Assert.That(howler, Is.Not.Null);

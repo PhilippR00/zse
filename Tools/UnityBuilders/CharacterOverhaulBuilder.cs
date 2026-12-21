@@ -18,6 +18,7 @@ public static class CharacterOverhaulBuilder
     private const string MixamoAnimRoot = AnimRoot + "/Mixamo";
     private const string CharModelRoot = "Assets/_Project/Art/Models/CharactersAndWeapons";
     private const string PrefabEnemiesRoot = "Assets/_Project/Prefabs/Enemies";
+    private const string ResourcesEnemiesRoot = "Assets/_Project/Resources/Enemies";
     private const string ResourcesNetworkRoot = "Assets/_Project/Resources/Network";
     private const string CoopLobbyNetworkPrefabPath = ResourcesNetworkRoot + "/CoopLobbyNetworkState.prefab";
     private const string EnemiesJsonPath = "Assets/_Project/Data/enemies.json";
@@ -25,6 +26,10 @@ public static class CharacterOverhaulBuilder
     private const string SurvivorFbxPath = CharModelRoot + "/Char_Survivor_Hub.fbx";
     private const string WalkerFbxPath = CharModelRoot + "/Char_Zombie_Walker.fbx";
     private const string RunnerFbxPath = CharModelRoot + "/Char_Zombie_Runner.fbx";
+    private const string HowlerFbxPath = CharModelRoot + "/Char_Zombie_Howler.fbx";
+    private const string RiotFbxPath = CharModelRoot + "/Char_Zombie_Riot.fbx";
+    private const string CrawlerFbxPath = CharModelRoot + "/Char_Zombie_Crawler.fbx";
+    private const string BruiserFbxPath = CharModelRoot + "/Char_Zombie_Bruiser.fbx";
     private const string RaiderFirearmFbxPath = CharModelRoot + "/Char_Raider_Firearm.fbx";
     private const string RaiderMeleeFbxPath = CharModelRoot + "/Char_Raider_Melee.fbx";
 
@@ -38,6 +43,10 @@ public static class CharacterOverhaulBuilder
 
     private const string WalkerPrefabPath = PrefabEnemiesRoot + "/Zombie_Walker.prefab";
     private const string RunnerPrefabPath = PrefabEnemiesRoot + "/Zombie_Runner.prefab";
+    private const string HowlerPrefabPath = PrefabEnemiesRoot + "/Zombie_Howler.prefab";
+    private const string RiotPrefabPath = PrefabEnemiesRoot + "/Zombie_Riot.prefab";
+    private const string CrawlerPrefabPath = PrefabEnemiesRoot + "/Zombie_Crawler.prefab";
+    private const string BruiserPrefabPath = PrefabEnemiesRoot + "/Zombie_Bruiser.prefab";
     private const string RaiderPrefabPath = PrefabEnemiesRoot + "/Raider_Hostile.prefab";
 
     private const string HubBunkerScenePath = "Assets/_Project/Scenes/Hub_Bunker.unity";
@@ -79,43 +88,72 @@ public static class CharacterOverhaulBuilder
         return $"CharacterOverhaulBuilder Phase 2A/V2 OK: {charMats.Count} Mat_Char_* URP PBR materials updated (0x plaster), Char_Survivor_Hub.fbx configured as valid Unity Humanoid Avatar + BlendShapes + Mixamo-only AC_Survivor_Hub.controller, and Hub_Bunker.unity updated.";
     }
 
-    public static string BuildPhase2B()
+    public static string BuildPhase2BV2ArchetypesWithoutSceneEdits()
     {
         EnsureFolder(CharTexRoot);
         EnsureFolder(CharMatRoot);
         EnsureFolder(AnimRoot);
         EnsureFolder(PrefabEnemiesRoot);
+        EnsureFolder(ResourcesEnemiesRoot);
 
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
         ConfigureCharacterTextureImporters();
         Dictionary<string, Material> charMats = CreateOrUpdatePhase2BMaterials();
 
-        ConfigureHumanoidCharacterFbx(
-            WalkerFbxPath,
-            charMats,
-            new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
-            {
-                { "Idle", true },
-                { "Walk_Shamble", true },
-                { "Chase", true },
-                { "Attack_Bite", false },
-                { "Hit_React", false },
-                { "Death", false },
-            });
+        Dictionary<string, bool> walkerLoopFlags = BuildWalkerLoopFlags();
+        Dictionary<string, bool> runnerLoopFlags = BuildRunnerLoopFlags();
 
-        ConfigureHumanoidCharacterFbx(
+        ConfigureHumanoidCharacterFbx(HowlerFbxPath, charMats, runnerLoopFlags);
+        ConfigureHumanoidCharacterFbx(RiotFbxPath, charMats, walkerLoopFlags);
+        ConfigureHumanoidCharacterFbx(CrawlerFbxPath, charMats, runnerLoopFlags);
+        ConfigureHumanoidCharacterFbx(BruiserFbxPath, charMats, walkerLoopFlags);
+
+        VerifyZeroPlasterNormalOnAssets(new[]
+        {
+            WalkerFbxPath,
             RunnerFbxPath,
-            charMats,
-            new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
-            {
-                { "Idle_Twitch", true },
-                { "Walk_Stalk", true },
-                { "Sprint_Aggressive", true },
-                { "Attack_Slash", false },
-                { "Hit_React", false },
-                { "Death", false },
-            });
+            HowlerFbxPath,
+            RiotFbxPath,
+            CrawlerFbxPath,
+            BruiserFbxPath
+        });
+
+        AnimatorController walkerAc = AssetDatabase.LoadAssetAtPath<AnimatorController>(WalkerControllerPath)
+            ?? CreateOrUpdateZombieAnimatorController(WalkerFbxPath, WalkerControllerPath, isRunner: false);
+        AnimatorController runnerAc = AssetDatabase.LoadAssetAtPath<AnimatorController>(RunnerControllerPath)
+            ?? CreateOrUpdateZombieAnimatorController(RunnerFbxPath, RunnerControllerPath, isRunner: true);
+
+        RebuildAllSixZombiePrefabs(walkerAc, runnerAc, charMats);
+
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+
+        return $"CharacterOverhaulBuilder Phase 2B v2 (no scene edits) OK: {charMats.Count} Mat_Char_* materials (0x plaster), 4 new Humanoid FBX rigs configured, 6 zombie prefabs rebuilt in {PrefabEnemiesRoot} & mirrored to {ResourcesEnemiesRoot}.";
+    }
+
+    public static string BuildPhase2B()
+    {
+        EnsureFolder(CharTexRoot);
+        EnsureFolder(CharMatRoot);
+        EnsureFolder(AnimRoot);
+        EnsureFolder(PrefabEnemiesRoot);
+        EnsureFolder(ResourcesEnemiesRoot);
+
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+        ConfigureCharacterTextureImporters();
+        Dictionary<string, Material> charMats = CreateOrUpdatePhase2BMaterials();
+
+        Dictionary<string, bool> walkerLoopFlags = BuildWalkerLoopFlags();
+        Dictionary<string, bool> runnerLoopFlags = BuildRunnerLoopFlags();
+
+        ConfigureHumanoidCharacterFbx(WalkerFbxPath, charMats, walkerLoopFlags);
+        ConfigureHumanoidCharacterFbx(RunnerFbxPath, charMats, runnerLoopFlags);
+        ConfigureHumanoidCharacterFbx(HowlerFbxPath, charMats, runnerLoopFlags);
+        ConfigureHumanoidCharacterFbx(RiotFbxPath, charMats, walkerLoopFlags);
+        ConfigureHumanoidCharacterFbx(CrawlerFbxPath, charMats, runnerLoopFlags);
+        ConfigureHumanoidCharacterFbx(BruiserFbxPath, charMats, walkerLoopFlags);
 
         var raiderLoopFlags = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
         {
@@ -131,15 +169,24 @@ public static class CharacterOverhaulBuilder
         ConfigureHumanoidCharacterFbx(RaiderFirearmFbxPath, charMats, raiderLoopFlags);
         ConfigureHumanoidCharacterFbx(RaiderMeleeFbxPath, charMats, raiderLoopFlags);
 
-        VerifyZeroPlasterNormalOnAssets(new[] { WalkerFbxPath, RunnerFbxPath, RaiderFirearmFbxPath, RaiderMeleeFbxPath });
+        VerifyZeroPlasterNormalOnAssets(new[]
+        {
+            WalkerFbxPath,
+            RunnerFbxPath,
+            HowlerFbxPath,
+            RiotFbxPath,
+            CrawlerFbxPath,
+            BruiserFbxPath,
+            RaiderFirearmFbxPath,
+            RaiderMeleeFbxPath
+        });
 
         AnimatorController walkerAc = CreateOrUpdateZombieAnimatorController(WalkerFbxPath, WalkerControllerPath, isRunner: false);
         AnimatorController runnerAc = CreateOrUpdateZombieAnimatorController(RunnerFbxPath, RunnerControllerPath, isRunner: true);
         AnimatorController raiderFirearmAc = CreateOrUpdateRaiderAnimatorController(RaiderFirearmFbxPath, RaiderFirearmControllerPath, isFirearm: true);
         AnimatorController raiderMeleeAc = CreateOrUpdateRaiderAnimatorController(RaiderMeleeFbxPath, RaiderMeleeControllerPath, isFirearm: false);
 
-        RebuildZombiePrefab(WalkerPrefabPath, "Zombie_Walker", EnemyArchetype.Walker, WalkerFbxPath, walkerAc, charMats, radius: 0.45f, height: 1.85f, speed: 1.1f, accel: 6f);
-        RebuildZombiePrefab(RunnerPrefabPath, "Zombie_Runner", EnemyArchetype.Runner, RunnerFbxPath, runnerAc, charMats, radius: 0.38f, height: 1.68f, speed: 1.9f, accel: 12f);
+        RebuildAllSixZombiePrefabs(walkerAc, runnerAc, charMats);
         RebuildRaiderHostilePrefab(charMats, raiderFirearmAc, raiderMeleeAc);
         EnsureCoopLobbyNetworkPrefab();
 
@@ -149,7 +196,46 @@ public static class CharacterOverhaulBuilder
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
-        return $"CharacterOverhaulBuilder Phase 2B OK: {charMats.Count} Mat_Char_* materials (0x plaster), 4 Humanoid FBX rigs & 4 AnimatorControllers built, 3 Enemy prefabs updated, scenes synced (Map01={map01Updated}, Map02={map02Updated}).";
+        return $"CharacterOverhaulBuilder Phase 2B OK: {charMats.Count} Mat_Char_* materials (0x plaster), 8 Humanoid FBX rigs & 4 AnimatorControllers built, 6 zombie prefabs (mirrored to Resources/Enemies) + 1 Raider prefab updated, scenes synced (Map01={map01Updated}, Map02={map02Updated}).";
+    }
+
+    private static Dictionary<string, bool> BuildWalkerLoopFlags()
+    {
+        return new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "Idle", true },
+            { "Walk_Shamble", true },
+            { "Chase", true },
+            { "Attack_Bite", false },
+            { "Hit_React", false },
+            { "Death", false },
+        };
+    }
+
+    private static Dictionary<string, bool> BuildRunnerLoopFlags()
+    {
+        return new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "Idle_Twitch", true },
+            { "Walk_Stalk", true },
+            { "Sprint_Aggressive", true },
+            { "Attack_Slash", false },
+            { "Hit_React", false },
+            { "Death", false },
+        };
+    }
+
+    private static void RebuildAllSixZombiePrefabs(
+        AnimatorController walkerAc,
+        AnimatorController runnerAc,
+        Dictionary<string, Material> charMats)
+    {
+        RebuildZombiePrefab(WalkerPrefabPath, "Zombie_Walker", EnemyArchetype.Walker, WalkerFbxPath, walkerAc, charMats, radius: 0.45f, height: 1.85f, speed: 1.1f, accel: 6f, eyeHeight: 1.45f, angularSpeed: 175f);
+        RebuildZombiePrefab(RunnerPrefabPath, "Zombie_Runner", EnemyArchetype.Runner, RunnerFbxPath, runnerAc, charMats, radius: 0.38f, height: 1.68f, speed: 1.9f, accel: 12f, eyeHeight: 1.38f, angularSpeed: 290f);
+        RebuildZombiePrefab(HowlerPrefabPath, "Zombie_Howler", EnemyArchetype.Howler, HowlerFbxPath, runnerAc, charMats, radius: 0.36f, height: 1.84f, speed: 1.5f, accel: 9f, eyeHeight: 1.45f, angularSpeed: 290f);
+        RebuildZombiePrefab(RiotPrefabPath, "Zombie_Riot", EnemyArchetype.Riot, RiotFbxPath, walkerAc, charMats, radius: 0.45f, height: 1.85f, speed: 1.0f, accel: 6f, eyeHeight: 1.45f, angularSpeed: 175f);
+        RebuildZombiePrefab(CrawlerPrefabPath, "Zombie_Crawler", EnemyArchetype.Crawler, CrawlerFbxPath, runnerAc, charMats, radius: 0.38f, height: 1.08f, speed: 0.9f, accel: 10f, eyeHeight: 0.85f, angularSpeed: 220f);
+        RebuildZombiePrefab(BruiserPrefabPath, "Zombie_Bruiser", EnemyArchetype.Bruiser, BruiserFbxPath, walkerAc, charMats, radius: 0.50f, height: 2.02f, speed: 1.0f, accel: 5.5f, eyeHeight: 1.68f, angularSpeed: 160f);
     }
 
     private static void ConfigureCharacterTextureImporters()
@@ -171,9 +257,15 @@ public static class CharacterOverhaulBuilder
             bool isEye = fileName.StartsWith("T_Char_Eye_", StringComparison.OrdinalIgnoreCase);
             bool isHairCard = fileName.IndexOf("_Hair", StringComparison.OrdinalIgnoreCase) >= 0 ||
                               fileName.IndexOf("_Eyebrow", StringComparison.OrdinalIgnoreCase) >= 0;
+            bool isNewZombieArchetypeV2 =
+                fileName.StartsWith("T_Char_Zombie_Howler_", StringComparison.OrdinalIgnoreCase) ||
+                fileName.StartsWith("T_Char_Zombie_Riot_", StringComparison.OrdinalIgnoreCase) ||
+                fileName.StartsWith("T_Char_Zombie_Crawler_", StringComparison.OrdinalIgnoreCase) ||
+                fileName.StartsWith("T_Char_Zombie_Bruiser_", StringComparison.OrdinalIgnoreCase);
             bool isBakedCharUv = fileName.StartsWith("T_Char_Viktor_", StringComparison.OrdinalIgnoreCase) ||
                                  fileName.StartsWith("T_Char_Zombie_Walker_", StringComparison.OrdinalIgnoreCase) ||
                                  fileName.StartsWith("T_Char_Zombie_Runner_", StringComparison.OrdinalIgnoreCase) ||
+                                 isNewZombieArchetypeV2 ||
                                  fileName.StartsWith("T_Char_Zombie_Eyebrow", StringComparison.OrdinalIgnoreCase) ||
                                  fileName.StartsWith("T_Char_Raider_Firearm_", StringComparison.OrdinalIgnoreCase) ||
                                  fileName.StartsWith("T_Char_Raider_Melee_", StringComparison.OrdinalIgnoreCase);
@@ -182,9 +274,19 @@ public static class CharacterOverhaulBuilder
             TextureWrapMode desiredWrap = (isSkinHero || isEye || isHairCard || isBakedCharUv)
                 ? TextureWrapMode.Clamp
                 : TextureWrapMode.Repeat;
-            int desiredMaxSize = (isEye || isHairCard)
-                ? 512
-                : ((isSkinHero && !isLinearAoOrMs) ? 2048 : 1024);
+            int desiredMaxSize;
+            if (isEye || isHairCard)
+            {
+                desiredMaxSize = 512;
+            }
+            else if (isNewZombieArchetypeV2)
+            {
+                desiredMaxSize = isLinearAoOrMs ? 512 : 1024;
+            }
+            else
+            {
+                desiredMaxSize = (isSkinHero && !isLinearAoOrMs) ? 2048 : 1024;
+            }
             bool dirty = false;
 
             if (isHairCard && !importer.alphaIsTransparency)
@@ -381,6 +483,118 @@ public static class CharacterOverhaulBuilder
         dict["Mat_Char_Zombie_Runner_Sneaker"] = BuildCharLit(
             "Mat_Char_Zombie_Runner_Sneaker", urpLit, "T_Char_Zombie_Runner_Sneaker",
             Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.42f, Vector2.one, occlusionStrength: 0.65f);
+
+        // --- Zombie Howler, Riot, Crawler & Bruiser v2 Materials (Cycles-baked UV-PBR, shared normals/MS, 0x Plaster Normal!) ---
+        dict["Mat_Char_Zombie_Howler_Skin"] = BuildCharLitCustomMaps(
+            "Mat_Char_Zombie_Howler_Skin", urpLit,
+            "T_Char_Zombie_Howler_Skin_Albedo",
+            "T_Char_Zombie_Runner_Skin_Normal",
+            "T_Char_Zombie_Howler_Skin_AO",
+            "T_Char_Zombie_Runner_Skin_MetallicSmoothness",
+            Color.white, metallic: 0.0f, smoothness: 0.20f, bumpScale: 0.48f, Vector2.one, occlusionStrength: 0.58f);
+
+        dict["Mat_Char_Zombie_Howler_Hair"] = BuildCharHairAlphaClip(
+            "Mat_Char_Zombie_Howler_Hair", urpLit, "T_Char_Zombie_Howler_Hair",
+            new Color(0.94f, 0.90f, 0.86f, 1f), smoothness: 0.14f, cutoff: 0.12f);
+
+        dict["Mat_Char_Zombie_Howler_Shirt"] = BuildCharLit(
+            "Mat_Char_Zombie_Howler_Shirt", urpLit, "T_Char_Zombie_Howler_Shirt",
+            Color.white, metallic: 0.0f, smoothness: 0.15f, bumpScale: 0.72f, Vector2.one, occlusionStrength: 0.68f);
+
+        dict["Mat_Char_Zombie_Howler_Jeans"] = BuildCharLitCustomMaps(
+            "Mat_Char_Zombie_Howler_Jeans", urpLit,
+            "T_Char_Zombie_Howler_Jeans_Albedo",
+            "T_Char_Zombie_Walker_Jeans_Normal",
+            "T_Char_Zombie_Howler_Jeans_AO",
+            null,
+            Color.white, metallic: 0.0f, smoothness: 0.16f, bumpScale: 0.72f, Vector2.one, occlusionStrength: 0.65f);
+
+        dict["Mat_Char_Zombie_Riot_Skin"] = BuildCharLitCustomMaps(
+            "Mat_Char_Zombie_Riot_Skin", urpLit,
+            "T_Char_Zombie_Riot_Skin_Albedo",
+            "T_Char_Zombie_Walker_Skin_Normal",
+            "T_Char_Zombie_Riot_Skin_AO",
+            "T_Char_Zombie_Walker_Skin_MetallicSmoothness",
+            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.45f, Vector2.one, occlusionStrength: 0.58f);
+
+        dict["Mat_Char_Zombie_Riot_Helmet"] = BuildCharLit(
+            "Mat_Char_Zombie_Riot_Helmet", urpLit, "T_Char_Zombie_Riot_Helmet",
+            Color.white, metallic: 0.14f, smoothness: 0.38f, bumpScale: 0.55f, Vector2.one, occlusionStrength: 0.70f);
+
+        dict["Mat_Char_Zombie_Riot_Visor"] = BuildCharSolid(
+            "Mat_Char_Zombie_Riot_Visor", urpLit, new Color(0.05f, 0.065f, 0.09f, 1f), metallic: 0.22f, smoothness: 0.78f);
+
+        dict["Mat_Char_Zombie_Riot_Vest"] = BuildCharLit(
+            "Mat_Char_Zombie_Riot_Vest", urpLit, "T_Char_Zombie_Riot_Vest",
+            Color.white, metallic: 0.06f, smoothness: 0.28f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.72f);
+
+        dict["Mat_Char_Zombie_Riot_Uniform"] = BuildCharLitCustomMaps(
+            "Mat_Char_Zombie_Riot_Uniform", urpLit,
+            "T_Char_Zombie_Riot_Uniform_Albedo",
+            "T_Char_Zombie_Walker_Jeans_Normal",
+            "T_Char_Zombie_Riot_Uniform_AO",
+            null,
+            Color.white, metallic: 0.0f, smoothness: 0.18f, bumpScale: 0.68f, Vector2.one, occlusionStrength: 0.65f);
+
+        dict["Mat_Char_Zombie_Crawler_Skin"] = BuildCharLitCustomMaps(
+            "Mat_Char_Zombie_Crawler_Skin", urpLit,
+            "T_Char_Zombie_Crawler_Skin_Albedo",
+            "T_Char_Zombie_Runner_Skin_Normal",
+            "T_Char_Zombie_Crawler_Skin_AO",
+            "T_Char_Zombie_Runner_Skin_MetallicSmoothness",
+            Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.48f, Vector2.one, occlusionStrength: 0.60f);
+
+        dict["Mat_Char_Zombie_Crawler_Hair"] = BuildCharHairAlphaClip(
+            "Mat_Char_Zombie_Crawler_Hair", urpLit, "T_Char_Zombie_Crawler_Hair",
+            new Color(0.94f, 0.90f, 0.86f, 1f), smoothness: 0.14f, cutoff: 0.12f);
+
+        dict["Mat_Char_Zombie_Crawler_Hoodie"] = BuildCharLitCustomMaps(
+            "Mat_Char_Zombie_Crawler_Hoodie", urpLit,
+            "T_Char_Zombie_Crawler_Hoodie_Albedo",
+            "T_Char_Zombie_Runner_Hoodie_Normal",
+            "T_Char_Zombie_Crawler_Hoodie_AO",
+            null,
+            Color.white, metallic: 0.0f, smoothness: 0.15f, bumpScale: 0.72f, Vector2.one, occlusionStrength: 0.68f);
+
+        dict["Mat_Char_Zombie_Crawler_Jeans"] = BuildCharLitCustomMaps(
+            "Mat_Char_Zombie_Crawler_Jeans", urpLit,
+            "T_Char_Zombie_Crawler_Jeans_Albedo",
+            "T_Char_Zombie_Walker_Jeans_Normal",
+            "T_Char_Zombie_Crawler_Jeans_AO",
+            null,
+            Color.white, metallic: 0.0f, smoothness: 0.16f, bumpScale: 0.72f, Vector2.one, occlusionStrength: 0.66f);
+
+        dict["Mat_Char_Zombie_Bruiser_Skin"] = BuildCharLitCustomMaps(
+            "Mat_Char_Zombie_Bruiser_Skin", urpLit,
+            "T_Char_Zombie_Bruiser_Skin_Albedo",
+            "T_Char_Zombie_Walker_Skin_Normal",
+            "T_Char_Zombie_Bruiser_Skin_AO",
+            "T_Char_Zombie_Walker_Skin_MetallicSmoothness",
+            Color.white, metallic: 0.0f, smoothness: 0.22f, bumpScale: 0.48f, Vector2.one, occlusionStrength: 0.58f);
+
+        dict["Mat_Char_Zombie_Bruiser_Hair"] = BuildCharHairAlphaClip(
+            "Mat_Char_Zombie_Bruiser_Hair", urpLit, "T_Char_Zombie_Bruiser_Hair",
+            new Color(0.94f, 0.90f, 0.86f, 1f), smoothness: 0.14f, cutoff: 0.12f);
+
+        dict["Mat_Char_Zombie_Bruiser_Coveralls"] = BuildCharLit(
+            "Mat_Char_Zombie_Bruiser_Coveralls", urpLit, "T_Char_Zombie_Bruiser_Coveralls",
+            Color.white, metallic: 0.0f, smoothness: 0.20f, bumpScale: 0.75f, Vector2.one, occlusionStrength: 0.68f);
+
+        dict["Mat_Char_Zombie_Bruiser_ToolBelt"] = BuildCharLitCustomMaps(
+            "Mat_Char_Zombie_Bruiser_ToolBelt", urpLit,
+            "T_Char_Zombie_Bruiser_ToolBelt_Albedo",
+            "T_Char_WornLeather_Rust_Normal",
+            "T_Char_Zombie_Bruiser_ToolBelt_AO",
+            null,
+            Color.white, metallic: 0.06f, smoothness: 0.32f, bumpScale: 0.70f, Vector2.one, occlusionStrength: 0.68f);
+
+        dict["Mat_Char_Zombie_Bruiser_Harness"] = BuildCharLitCustomMaps(
+            "Mat_Char_Zombie_Bruiser_Harness", urpLit,
+            "T_Char_Zombie_Bruiser_Harness_Albedo",
+            "T_Char_CorduraNylon_Slate_Normal",
+            "T_Char_Zombie_Bruiser_Harness_AO",
+            null,
+            Color.white, metallic: 0.02f, smoothness: 0.22f, bumpScale: 0.65f, Vector2.one, occlusionStrength: 0.65f);
 
         // --- Hostile Raider Firearm & Melee v2 Materials (Cycles-baked UV-PBR, 0x Plaster Normal!) ---
         dict["Mat_Char_Raider_Skin"] = BuildCharLit(
@@ -1108,14 +1322,16 @@ public static class CharacterOverhaulBuilder
         float radius,
         float height,
         float speed,
-        float accel)
+        float accel,
+        float eyeHeight,
+        float angularSpeed)
     {
         GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
         Avatar avatar = AssetDatabase.LoadAllAssetsAtPath(fbxPath).OfType<Avatar>().FirstOrDefault();
         TextAsset enemiesJson = AssetDatabase.LoadAssetAtPath<TextAsset>(EnemiesJsonPath);
-        if (fbx == null || avatar == null)
+        if (fbx == null || avatar == null || !avatar.isValid || !avatar.isHuman)
         {
-            throw new Exception($"Missing Zombie FBX or Avatar at {fbxPath}");
+            throw new Exception($"Missing or invalid Humanoid Zombie FBX/Avatar at {fbxPath}");
         }
 
         var root = new GameObject(rootName);
@@ -1126,15 +1342,12 @@ public static class CharacterOverhaulBuilder
             agent.height = height;
             agent.speed = speed;
             agent.acceleration = accel;
-            agent.angularSpeed = archetype == EnemyArchetype.Runner ? 290f : 175f;
+            agent.angularSpeed = angularSpeed;
             agent.stoppingDistance = 1.4f;
             agent.baseOffset = 0f;
             agent.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
 
             var col = root.AddComponent<CapsuleCollider>();
-            col.radius = radius + 0.03f;
-            col.height = height;
-            col.center = new Vector3(0f, height * 0.5f, 0f);
 
             var visualRoot = new GameObject("VisualRoot");
             visualRoot.transform.SetParent(root.transform, false);
@@ -1163,7 +1376,14 @@ public static class CharacterOverhaulBuilder
                     if (changed) r.sharedMaterials = mats;
                 }
             }
+
+            if (archetype == EnemyArchetype.Riot || archetype == EnemyArchetype.Bruiser)
+            {
+                ApplyCompressedUnderVestBlendShape(modelInst);
+            }
+
             EnableSkinnedMeshOffscreenUpdates(modelInst);
+            ZseRenderingLayers.ApplyRendererLayerMask(modelInst.transform, ZseRenderingLayers.CharacterMask);
 
             Animator anim = modelInst.GetComponent<Animator>() ?? modelInst.GetComponentInChildren<Animator>(true);
             if (anim == null) anim = modelInst.AddComponent<Animator>();
@@ -1172,19 +1392,49 @@ public static class CharacterOverhaulBuilder
             anim.applyRootMotion = false;
             anim.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
+            // Torso-only CapsuleCollider strictly below skull center so HeadHitbox receives unobstructed headshots.
+            float torsoScale = archetype == EnemyArchetype.Runner ? 0.72f : 0.777f;
+            float torsoHeight = Mathf.Clamp(height * torsoScale, 0.75f, 1.60f);
+            Transform headBone = anim.isHuman ? anim.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (headBone != null)
+            {
+                float headAboveFeet = headBone.position.y - root.transform.position.y;
+                if (headAboveFeet > 0.65f)
+                {
+                    torsoHeight = Mathf.Min(torsoHeight, Mathf.Max(0.75f, headAboveFeet - 0.10f));
+                }
+            }
+            col.radius = radius;
+            col.height = torsoHeight;
+            col.center = new Vector3(0f, torsoHeight * 0.5f, 0f);
+
+            int defaultEnemyId = archetype switch
+            {
+                EnemyArchetype.Runner => 6,
+                EnemyArchetype.Howler => 10,
+                EnemyArchetype.Riot => 11,
+                EnemyArchetype.Crawler => 12,
+                EnemyArchetype.Bruiser => 13,
+                _ => 2
+            };
+
             var ctrl = root.AddComponent<ZombieEnemyController>();
             var ikRelay = anim.gameObject.GetComponent<ZombieAnimatorIkRelay>() ?? anim.gameObject.AddComponent<ZombieAnimatorIkRelay>();
             ikRelay.Bind(ctrl);
             var so = new SerializedObject(ctrl);
-            so.FindProperty("_enemyId").intValue = archetype == EnemyArchetype.Runner ? 6 : 2;
+            so.FindProperty("_enemyId").intValue = defaultEnemyId;
             so.FindProperty("_archetype").enumValueIndex = (int)archetype;
             so.FindProperty("_enemiesConfigJson").objectReferenceValue = enemiesJson;
             so.FindProperty("_visualRoot").objectReferenceValue = visualRoot.transform;
             so.FindProperty("_animator").objectReferenceValue = anim;
-            so.FindProperty("_eyeHeight").floatValue = archetype == EnemyArchetype.Runner ? 1.38f : 1.45f;
+            so.FindProperty("_eyeHeight").floatValue = eyeHeight;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+
+            EnsureFolder(ResourcesEnemiesRoot);
+            string resourcesPrefabPath = $"{ResourcesEnemiesRoot}/{rootName}.prefab";
+            PrefabUtility.SaveAsPrefabAsset(root, resourcesPrefabPath);
         }
         finally
         {
@@ -1357,6 +1607,10 @@ public static class CharacterOverhaulBuilder
         EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
         GameObject walkerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(WalkerPrefabPath);
         GameObject runnerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(RunnerPrefabPath);
+        GameObject howlerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HowlerPrefabPath);
+        GameObject riotPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(RiotPrefabPath);
+        GameObject crawlerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CrawlerPrefabPath);
+        GameObject bruiserPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BruiserPrefabPath);
         GameObject raiderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(RaiderPrefabPath);
 
         int updated = 0;
@@ -1376,7 +1630,16 @@ public static class CharacterOverhaulBuilder
             int enemyId = oldZ.EnemyId;
             EnemyArchetype arch = oldZ.Archetype;
 
-            GameObject targetPrefab = arch == EnemyArchetype.Runner ? runnerPrefab : walkerPrefab;
+            GameObject targetPrefab = arch switch
+            {
+                EnemyArchetype.Runner => runnerPrefab,
+                EnemyArchetype.Howler => howlerPrefab,
+                EnemyArchetype.Riot => riotPrefab,
+                EnemyArchetype.Crawler => crawlerPrefab,
+                EnemyArchetype.Bruiser => bruiserPrefab,
+                _ => walkerPrefab
+            };
+            if (targetPrefab == null) targetPrefab = walkerPrefab;
             GameObject fresh = (GameObject)PrefabUtility.InstantiatePrefab(targetPrefab, parent);
             fresh.name = goName;
             fresh.transform.SetPositionAndRotation(pos, rot);
@@ -1440,6 +1703,10 @@ public static class CharacterOverhaulBuilder
             var so = new SerializedObject(zone);
             so.FindProperty("_walkerPrefab").objectReferenceValue = walkerPrefab;
             so.FindProperty("_runnerPrefab").objectReferenceValue = runnerPrefab;
+            so.FindProperty("_howlerPrefab").objectReferenceValue = howlerPrefab;
+            so.FindProperty("_riotPrefab").objectReferenceValue = riotPrefab;
+            so.FindProperty("_crawlerPrefab").objectReferenceValue = crawlerPrefab;
+            so.FindProperty("_bruiserPrefab").objectReferenceValue = bruiserPrefab;
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(zone);
         }
@@ -1449,6 +1716,10 @@ public static class CharacterOverhaulBuilder
             var so = new SerializedObject(rt);
             so.FindProperty("_walkerPrefab").objectReferenceValue = walkerPrefab;
             so.FindProperty("_runnerPrefab").objectReferenceValue = runnerPrefab;
+            so.FindProperty("_howlerPrefab").objectReferenceValue = howlerPrefab;
+            so.FindProperty("_riotPrefab").objectReferenceValue = riotPrefab;
+            so.FindProperty("_crawlerPrefab").objectReferenceValue = crawlerPrefab;
+            so.FindProperty("_bruiserPrefab").objectReferenceValue = bruiserPrefab;
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(rt);
         }
@@ -1876,6 +2147,35 @@ public static class CharacterOverhaulBuilder
         Vector2 tiling,
         float occlusionStrength)
     {
+        return BuildCharLitCustomMaps(
+            matName,
+            shader,
+            texPrefix + "_Albedo",
+            texPrefix + "_Normal",
+            texPrefix + "_AO",
+            texPrefix + "_MetallicSmoothness",
+            tint,
+            metallic,
+            smoothness,
+            bumpScale,
+            tiling,
+            occlusionStrength);
+    }
+
+    private static Material BuildCharLitCustomMaps(
+        string matName,
+        Shader shader,
+        string albedoTexName,
+        string normalTexName,
+        string aoTexName,
+        string msTexName,
+        Color tint,
+        float metallic,
+        float smoothness,
+        float bumpScale,
+        Vector2 tiling,
+        float occlusionStrength)
+    {
         Material mat = LoadOrCreateMaterial(matName, shader);
         mat.SetColor("_BaseColor", tint);
         mat.SetFloat("_Metallic", metallic);
@@ -1883,10 +2183,10 @@ public static class CharacterOverhaulBuilder
         mat.SetFloat("_BumpScale", bumpScale);
         mat.SetFloat("_OcclusionStrength", occlusionStrength);
 
-        Texture2D albedo = LoadCharTex(texPrefix + "_Albedo");
-        Texture2D normal = LoadCharTex(texPrefix + "_Normal");
-        Texture2D ms = LoadCharTex(texPrefix + "_MetallicSmoothness");
-        Texture2D ao = LoadCharTex(texPrefix + "_AO");
+        Texture2D albedo = string.IsNullOrEmpty(albedoTexName) ? null : LoadCharTex(albedoTexName);
+        Texture2D normal = string.IsNullOrEmpty(normalTexName) ? null : LoadCharTex(normalTexName);
+        Texture2D ms = string.IsNullOrEmpty(msTexName) ? null : LoadCharTex(msTexName);
+        Texture2D ao = string.IsNullOrEmpty(aoTexName) ? null : LoadCharTex(aoTexName);
 
         if (albedo != null)
         {

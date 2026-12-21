@@ -1985,6 +1985,10 @@ namespace ZSE.Game.Runtime
             {
                 _agent.angularSpeed = 290f;
             }
+            else if (archetype == EnemyArchetype.Crawler)
+            {
+                _agent.angularSpeed = 220f;
+            }
             else if (archetype == EnemyArchetype.Bruiser)
             {
                 _agent.angularSpeed = 160f;
