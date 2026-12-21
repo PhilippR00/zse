@@ -149,7 +149,7 @@ namespace ZSE.Tests.EditMode
             // Activate, kill one member, verify hysteresis and respawn persistence
             SimVector3 rally = director.GetPack(1).RallyPoint;
             WanderingHordeTickUpdate u1 = director.Tick(0.0, new[] { new SimVector3(rally.X + 150f, 0f, rally.Z) });
-            Assert.That(u1.ActivatedPackIndices, Does.Contain(1));
+            Assert.That(u1.ActivatedPackIndices, Has.Member(1));
 
             int aliveBefore = director.GetPack(1).AliveMemberCount;
             Assert.That(director.MarkPackMemberDead(1, 2), Is.True);
@@ -157,11 +157,11 @@ namespace ZSE.Tests.EditMode
             Assert.That(director.GetPack(1).AliveMemberCount, Is.EqualTo(aliveBefore - 1));
 
             WanderingHordeTickUpdate uStay = director.Tick(0.0, new[] { new SimVector3(rally.X + 170f, 0f, rally.Z) });
-            Assert.That(uStay.DeactivatedPackIndices, Does.Not.Contain(1));
+            Assert.That(uStay.DeactivatedPackIndices, Has.No.Member(1));
             Assert.That(uStay.ActivePackStates, Has.Count.GreaterThanOrEqualTo(1));
 
             WanderingHordeTickUpdate uOff = director.Tick(0.0, new[] { new SimVector3(rally.X + 185f, 0f, rally.Z) });
-            Assert.That(uOff.DeactivatedPackIndices, Does.Contain(1));
+            Assert.That(uOff.DeactivatedPackIndices, Has.Member(1));
 
             director.Tick(0.0, new[] { rally });
             Assert.That(director.GetPack(1).IsMemberAlive(2), Is.False);
