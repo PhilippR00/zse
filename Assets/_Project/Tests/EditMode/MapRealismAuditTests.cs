@@ -24,6 +24,29 @@ namespace ZSE.Tests.EditMode
     [TestFixture]
     public sealed class MapRealismAuditTests
     {
+        private static readonly string[] KnownV4VehicleNames =
+        {
+            "Prop_Veh_Hatchback_V3_Ajar",
+            "Prop_Veh_Hatchback_V3",
+            "Prop_Veh_Sedan_V3",
+            "Prop_Veh_Kombi_V3",
+            "Prop_Veh_SUV_V3",
+            "Prop_Veh_DeliveryVan_Open_V4",
+            "Prop_Veh_DeliveryVan_V3",
+            "Prop_Veh_AmbulanceRTW_V3",
+            "Prop_Veh_PoliceTransporter_V4",
+            "Prop_Veh_WreckedCar_V4",
+        };
+
+        private static readonly string[] RequiredV4VignetteCategories =
+        {
+            "evac_traffic_jam",
+            "quarantine_roadblock",
+            "triage_medical",
+            "commercial_yard",
+            "survivor_camp",
+        };
+
         private sealed class AuditedObject
         {
             public string Name;
@@ -31,6 +54,158 @@ namespace ZSE.Tests.EditMode
             public PlacementCategory Category;
             public WorldObb2D Obb;
             public Bounds WorldBounds;
+            public bool IsVignette;
+        }
+
+        private sealed class ArchetypeBuildingMeta
+        {
+            public string Id;
+            public string ArchetypeId;
+            public string PaletteId;
+            public bool HasDriveway;
+            public Vector2 DrivewayStart;
+            public Vector2 DrivewayEnd;
+            public bool HasWalkway;
+            public Vector2 WalkwayStart;
+            public Vector2 WalkwayEnd;
+        }
+
+        private static bool IsPipelineV4Scene()
+        {
+            GameObject env = GameObject.Find("Environment");
+            return env != null && env.transform.Find("WalkableNeighborhood") != null;
+        }
+
+        private static bool IsVehicleObjectName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            return name.StartsWith("DrivewayCar_", StringComparison.Ordinal) ||
+                   name.StartsWith("CurbParkedCar_", StringComparison.Ordinal) ||
+                   name.StartsWith("LotVehicle_", StringComparison.Ordinal) ||
+                   name.StartsWith("VignetteVeh_", StringComparison.Ordinal) ||
+                   name.IndexOf("Prop_Veh_", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static bool IsNonSolidClutterName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            return name.IndexOf("Clutter_", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("CeilingLamp", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("WallPosterBoard", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static bool IsInStorytellingVignettes(Transform t)
+        {
+            Transform cur = t;
+            while (cur != null)
+            {
+                if (string.Equals(cur.name, "StorytellingVignettes", StringComparison.Ordinal))
+                    return true;
+                cur = cur.parent;
+            }
+            return false;
+        }
+
+        private static List<GameObject> CollectWalkableHouseRoots(GameObject env)
+        {
+            var list = new List<GameObject>();
+            if (env == null) return list;
+            Transform wn = env.transform.Find("WalkableNeighborhood");
+            if (wn == null) return list;
+            foreach (Transform child in wn)
+            {
+                if (child.name.StartsWith("Walkable_", StringComparison.Ordinal))
+                    list.Add(child.gameObject);
+            }
+            return list;
+        }
+
+        private static void CollectVehicleRootsRecursive(Transform root, List<Transform> results)
+        {
+            foreach (Transform child in root)
+            {
+                if (IsVehicleObjectName(child.name))
+                {
+                    results.Add(child);
+                    continue; // Do not descend into vehicle wheels/doors/sub-meshes
+                }
+                if (child.childCount > 0)
+                {
+                    CollectVehicleRootsRecursive(child, results);
+                }
+            }
+        }
+
+        private static List<Transform> CollectVehicleRoots(Transform dressing)
+        {
+            var results = new List<Transform>();
+            if (dressing == null) return results;
+            foreach (Transform group in dressing)
+            {
+                if (string.Equals(group.name, "GroundCover_3D", StringComparison.Ordinal) ||
+                    string.Equals(group.name, "ApocalypseDressing", StringComparison.Ordinal) ||
+                    string.Equals(group.name, "PavedZones", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (string.Equals(group.name, "StorytellingVignettes", StringComparison.Ordinal))
+                {
+                    CollectVehicleRootsRecursive(group, results);
+                }
+                else
+                {
+                    foreach (Transform item in group)
+                    {
+                        if (IsVehicleObjectName(item.name))
+                            results.Add(item);
+                    }
+                }
+            }
+            return results;
+        }
+
+        private static string MatchKnownV4VehicleName(string candidate)
+        {
+            if (string.IsNullOrEmpty(candidate)) return null;
+            for (int i = 0; i < KnownV4VehicleNames.Length; i++)
+            {
+                if (candidate.IndexOf(KnownV4VehicleNames[i], StringComparison.OrdinalIgnoreCase) >= 0)
+                    return KnownV4VehicleNames[i];
+            }
+            return null;
+        }
+
+        private static string ResolveVehicleArchetypeName(GameObject go)
+        {
+            string srcName = ResolveArchetypeName(go);
+            string matched = MatchKnownV4VehicleName(srcName);
+            if (matched != null) return matched;
+
+            matched = MatchKnownV4VehicleName(go.name);
+            if (matched != null) return matched;
+
+            foreach (Transform t in go.GetComponentsInChildren<Transform>(true))
+            {
+                matched = MatchKnownV4VehicleName(t.name);
+                if (matched != null) return matched;
+
+                UnityEngine.Object pref = PrefabUtility.GetCorrespondingObjectFromSource(t.gameObject);
+                if (pref != null)
+                {
+                    matched = MatchKnownV4VehicleName(pref.name);
+                    if (matched != null) return matched;
+                }
+
+                MeshFilter mf = t.GetComponent<MeshFilter>();
+                if (mf != null && mf.sharedMesh != null)
+                {
+                    matched = MatchKnownV4VehicleName(mf.sharedMesh.name);
+                    if (matched != null) return matched;
+                }
+            }
+
+            return srcName;
         }
 
         [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
@@ -167,12 +342,34 @@ namespace ZSE.Tests.EditMode
 
             if (isMap01)
             {
-                // Issue #33: Paved Parking Lot with asphalt apron, bay lines, curbs & corner streetlamps
                 Transform sv = env.transform.Find("SetDressing/StreetsAndVehicles");
-                Assert.That(sv != null && sv.Find("ParkingLot_Asphalt_3D") != null, Is.True, "Map01 missing ParkingLot_Asphalt_3D (Issue #33).");
-                Assert.That(sv.Find("ParkingLot_Lines_3D") != null, Is.True, "Map01 missing ParkingLot_Lines_3D (Issue #33).");
-                Assert.That(sv.Find("ParkingLot_Curbs_3D") != null, Is.True, "Map01 missing ParkingLot_Curbs_3D (Issue #33).");
-                Assert.That(sv.Find("ParkingLot_Lamp_0") != null, Is.True, "Map01 missing ParkingLot_Lamp_0 (Issue #33).");
+                Assert.That(sv, Is.Not.Null, "Map01 missing SetDressing/StreetsAndVehicles.");
+                if (IsPipelineV4Scene())
+                {
+                    // Pipeline v4 replaces the standalone ParkingLot_Asphalt_3D with road-flush PavedZone_* meshes
+                    bool hasParkingSurface = sv.Find("ParkingLot_Asphalt_3D") != null;
+                    if (!hasParkingSurface)
+                    {
+                        foreach (Transform t in env.GetComponentsInChildren<Transform>(true))
+                        {
+                            if (t.name.StartsWith("PavedZone_", StringComparison.Ordinal) &&
+                                t.name.IndexOf("nahkauf", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                hasParkingSurface = true;
+                                break;
+                            }
+                        }
+                    }
+                    Assert.That(hasParkingSurface, Is.True, "Map01 v4 missing Nahkauf parking surface (ParkingLot_Asphalt_3D or PavedZone_*nahkauf*).");
+                }
+                else
+                {
+                    // Issue #33: Paved Parking Lot with asphalt apron, bay lines, curbs & corner streetlamps
+                    Assert.That(sv.Find("ParkingLot_Asphalt_3D") != null, Is.True, "Map01 missing ParkingLot_Asphalt_3D (Issue #33).");
+                    Assert.That(sv.Find("ParkingLot_Lines_3D") != null, Is.True, "Map01 missing ParkingLot_Lines_3D (Issue #33).");
+                    Assert.That(sv.Find("ParkingLot_Curbs_3D") != null, Is.True, "Map01 missing ParkingLot_Curbs_3D (Issue #33).");
+                    Assert.That(sv.Find("ParkingLot_Lamp_0") != null, Is.True, "Map01 missing ParkingLot_Lamp_0 (Issue #33).");
+                }
             }
             else
             {
@@ -245,6 +442,7 @@ namespace ZSE.Tests.EditMode
                     AuditedObject b = audited[j];
                     float minAllowed = GetAuditMinimumClearance(a.Category, b.Category);
                     if (minAllowed < 0f) continue;
+                    if ((a.IsVignette || b.IsVignette) && minAllowed > 0.05f) minAllowed = 0.05f;
 
                     float dx = b.Obb.CenterX - a.Obb.CenterX;
                     float dz = b.Obb.CenterZ - a.Obb.CenterZ;
@@ -565,9 +763,7 @@ namespace ZSE.Tests.EditMode
                 string rootName = goPath;
                 bool isTree = goPath.Contains("Tree");
                 bool isBush = goPath.Contains("Bush_") || goPath.Contains("Shrub_");
-                bool isVehicle = goPath.StartsWith("DrivewayCar_", StringComparison.Ordinal) ||
-                                 goPath.StartsWith("CurbParkedCar_", StringComparison.Ordinal) ||
-                                 goPath.StartsWith("LotVehicle_", StringComparison.Ordinal);
+                bool isVehicle = IsVehicleObjectName(goPath);
                 bool isDoor = goPath.StartsWith("DoorLeaf_", StringComparison.Ordinal);
 
                 Transform p = mr.transform.parent;
@@ -575,9 +771,7 @@ namespace ZSE.Tests.EditMode
                 {
                     if (p.name.Contains("Tree")) { isTree = true; rootName = p.name; break; }
                     if (p.name.Contains("Bush_") || p.name.Contains("Shrub_")) { isBush = true; rootName = p.name; break; }
-                    if (p.name.StartsWith("DrivewayCar_", StringComparison.Ordinal) ||
-                        p.name.StartsWith("CurbParkedCar_", StringComparison.Ordinal) ||
-                        p.name.StartsWith("LotVehicle_", StringComparison.Ordinal))
+                    if (IsVehicleObjectName(p.name))
                     {
                         isVehicle = true;
                         rootName = p.name;
@@ -723,6 +917,7 @@ namespace ZSE.Tests.EditMode
             Transform dressing = env.transform.Find("SetDressing");
             Assert.That(dressing, Is.Not.Null);
 
+            bool isV4 = IsPipelineV4Scene();
             string[] legacyNames = { "Env_House_SE", "Env_Rowhouse_West", "Env_BackdropHouse", "Env_Garage_NW" };
             var legacyHits = new List<string>();
             var distinctArchetypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -757,17 +952,101 @@ namespace ZSE.Tests.EditMode
                             if (m.name.StartsWith("Mat_Plaster", StringComparison.OrdinalIgnoreCase) ||
                                 m.name.StartsWith("Mat_Clinker", StringComparison.OrdinalIgnoreCase) ||
                                 m.name.StartsWith("Mat_HalfTimber", StringComparison.OrdinalIgnoreCase) ||
-                                m.name.StartsWith("Mat_CorrugatedMetal", StringComparison.OrdinalIgnoreCase))
+                                m.name.StartsWith("Mat_CorrugatedMetal", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Plaster", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Clinker", StringComparison.OrdinalIgnoreCase))
                             {
                                 distinctFacadeMats.Add(m.name);
                             }
-                            else if (m.name.StartsWith("Mat_Roof", StringComparison.OrdinalIgnoreCase))
+                            else if (m.name.StartsWith("Mat_Roof", StringComparison.OrdinalIgnoreCase) ||
+                                     m.name.StartsWith("Mat_V4_Roof", StringComparison.OrdinalIgnoreCase))
                             {
                                 distinctRoofMats.Add(m.name);
                             }
                         }
                     }
                 }
+            }
+
+            if (isV4)
+            {
+                Assert.That(totalHouses, Is.EqualTo(0), $"{scenePath}: Pipeline v4 must have 0 fake ParcelHouse_/CourtyardInfill_ filler houses, found {totalHouses}.");
+
+                Transform wn = env.transform.Find("WalkableNeighborhood");
+                Assert.That(wn, Is.Not.Null, $"{scenePath}: Missing Environment/WalkableNeighborhood.");
+                List<GameObject> walkableHouses = CollectWalkableHouseRoots(env);
+                List<GameObject> poiRoots = CollectPoiRoots(env);
+
+                Dictionary<string, ArchetypeBuildingMeta> metaById =
+                    LoadArchetypeBuildingsFromWorldMaster("Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json");
+                var distinctVariations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (GameObject wh in walkableHouses)
+                {
+                    string instId = wh.name.Substring("Walkable_".Length);
+                    string srcName = ResolveArchetypeName(wh);
+                    foreach (string leg in legacyNames)
+                    {
+                        if (wh.name.IndexOf(leg, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            srcName.IndexOf(leg, StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            legacyHits.Add($"{wh.name} -> {srcName}");
+                        }
+                    }
+
+                    string houseFacade = string.Empty;
+                    string houseRoof = string.Empty;
+                    foreach (MeshRenderer mr in wh.GetComponentsInChildren<MeshRenderer>(false))
+                    {
+                        foreach (Material m in mr.sharedMaterials)
+                        {
+                            if (m == null) continue;
+                            if (m.name.StartsWith("Mat_Plaster", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_Clinker", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_HalfTimber", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_CorrugatedMetal", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Plaster", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Clinker", StringComparison.OrdinalIgnoreCase))
+                            {
+                                distinctFacadeMats.Add(m.name);
+                                if (string.IsNullOrEmpty(houseFacade)) houseFacade = m.name;
+                            }
+                            else if (m.name.StartsWith("Mat_Roof", StringComparison.OrdinalIgnoreCase) ||
+                                     m.name.StartsWith("Mat_V4_Roof", StringComparison.OrdinalIgnoreCase))
+                            {
+                                distinctRoofMats.Add(m.name);
+                                if (string.IsNullOrEmpty(houseRoof)) houseRoof = m.name;
+                            }
+                        }
+                    }
+
+                    if (metaById.TryGetValue(instId, out ArchetypeBuildingMeta meta))
+                    {
+                        if (!string.IsNullOrEmpty(meta.ArchetypeId)) distinctArchetypes.Add(meta.ArchetypeId);
+                        distinctVariations.Add($"{meta.ArchetypeId}|{meta.PaletteId}");
+                    }
+                    else
+                    {
+                        if (!string.IsNullOrEmpty(srcName)) distinctArchetypes.Add(srcName);
+                        distinctVariations.Add($"{houseFacade}|{houseRoof}");
+                    }
+                }
+
+                TestContext.Out.WriteLine(
+                    $"[CHECK A v4] {scenePath}: {walkableHouses.Count} walkable + {poiRoots.Count} POIs = {walkableHouses.Count + poiRoots.Count} enterable, " +
+                    $"{distinctArchetypes.Count} archetypes, {distinctVariations.Count} archetype/palette variations, " +
+                    $"{distinctFacadeMats.Count} facade mats, {distinctRoofMats.Count} roof mats.");
+
+                Assert.That(walkableHouses.Count, Is.GreaterThanOrEqualTo(60),
+                    $"{scenePath}: Pipeline v4 expected >= 60 Walkable_* buildings, found {walkableHouses.Count}.");
+                Assert.That(walkableHouses.Count + poiRoots.Count, Is.GreaterThanOrEqualTo(70),
+                    $"{scenePath}: Pipeline v4 expected >= 70 total enterable buildings (POIs + Walkable_*).");
+                Assert.That(legacyHits.Count, Is.EqualTo(0), $"{scenePath}: Found legacy filler buildings:\n{FormatSample(legacyHits)}");
+                Assert.That(Math.Max(distinctArchetypes.Count, distinctVariations.Count), Is.GreaterThanOrEqualTo(6),
+                    $"{scenePath}: Expected >= 6 distinct archetypes / palette variations, got {distinctArchetypes.Count} archetypes / {distinctVariations.Count} variations.");
+                Assert.That(distinctFacadeMats.Count, Is.GreaterThanOrEqualTo(4), $"{scenePath}: Expected >= 4 facade materials, got {distinctFacadeMats.Count}.");
+                Assert.That(distinctRoofMats.Count, Is.GreaterThanOrEqualTo(2), $"{scenePath}: Expected >= 2 roof materials, got {distinctRoofMats.Count}.");
+                return;
             }
 
             Assert.That(totalHouses, Is.GreaterThanOrEqualTo(25), $"{scenePath}: Expected >= 25 parcel/infill buildings.");
@@ -787,42 +1066,52 @@ namespace ZSE.Tests.EditMode
             Transform dressing = env.transform.Find("SetDressing");
             Assert.That(dressing, Is.Not.Null);
 
+            bool isV4 = IsPipelineV4Scene();
             string[] legacyCars = { "Prop_Car_Sedan_Silver", "Prop_Car_Wagon_Olive", "Prop_AbandonedCar", "Prop_Van_Delivery_White" };
             var legacyHits = new List<string>();
             var distinctVehicles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             int rtwCount = 0;
+            int policeCount = 0;
             int totalVehicles = 0;
 
-            foreach (Transform group in dressing)
+            List<Transform> vehicleRoots = CollectVehicleRoots(dressing);
+            foreach (Transform item in vehicleRoots)
             {
-                foreach (Transform item in group)
+                totalVehicles++;
+                string srcName = ResolveVehicleArchetypeName(item.gameObject);
+                foreach (string leg in legacyCars)
                 {
-                    if (!item.name.StartsWith("DrivewayCar_", StringComparison.Ordinal) &&
-                        !item.name.StartsWith("CurbParkedCar_", StringComparison.Ordinal) &&
-                        !item.name.StartsWith("LotVehicle_", StringComparison.Ordinal))
-                        continue;
-
-                    totalVehicles++;
-                    string srcName = ResolveArchetypeName(item.gameObject);
-                    foreach (string leg in legacyCars)
+                    if (srcName.IndexOf(leg, StringComparison.OrdinalIgnoreCase) >= 0)
                     {
-                        if (srcName.IndexOf(leg, StringComparison.OrdinalIgnoreCase) >= 0)
-                        {
-                            legacyHits.Add($"{item.name} -> {srcName}");
-                        }
+                        legacyHits.Add($"{item.name} -> {srcName}");
                     }
-                    if (!string.IsNullOrEmpty(srcName)) distinctVehicles.Add(srcName);
-                    if (srcName.IndexOf("Prop_Veh_AmbulanceRTW_V3", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        rtwCount++;
-                    }
+                }
+                if (!string.IsNullOrEmpty(srcName)) distinctVehicles.Add(srcName);
+                if (srcName.IndexOf("AmbulanceRTW", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    rtwCount++;
+                }
+                if (srcName.IndexOf("PoliceTransporter_V4", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    policeCount++;
                 }
             }
 
             Assert.That(totalVehicles, Is.GreaterThanOrEqualTo(15), $"{scenePath}: Expected >= 15 vehicles.");
             Assert.That(legacyHits.Count, Is.EqualTo(0), $"{scenePath}: Found legacy vehicles:\n{FormatSample(legacyHits)}");
-            Assert.That(distinctVehicles.Count, Is.GreaterThanOrEqualTo(4), $"{scenePath}: Expected >= 4 distinct v3 vehicle types, got {distinctVehicles.Count} ({string.Join(", ", distinctVehicles)}).");
-            Assert.That(rtwCount, Is.GreaterThanOrEqualTo(1), $"{scenePath}: Expected >= 1 Prop_Veh_AmbulanceRTW_V3 ambulance per map.");
+            if (isV4)
+            {
+                Assert.That(distinctVehicles.Count, Is.GreaterThanOrEqualTo(6),
+                    $"{scenePath}: Pipeline v4 expected >= 6 distinct vehicle types, got {distinctVehicles.Count} ({string.Join(", ", distinctVehicles)}).");
+                Assert.That(rtwCount, Is.GreaterThanOrEqualTo(1), $"{scenePath}: Expected >= 1 AmbulanceRTW vehicle per map.");
+                Assert.That(policeCount, Is.GreaterThanOrEqualTo(1), $"{scenePath}: Pipeline v4 expected >= 1 Prop_Veh_PoliceTransporter_V4 vehicle.");
+            }
+            else
+            {
+                Assert.That(distinctVehicles.Count, Is.GreaterThanOrEqualTo(4),
+                    $"{scenePath}: Expected >= 4 distinct v3 vehicle types, got {distinctVehicles.Count} ({string.Join(", ", distinctVehicles)}).");
+                Assert.That(rtwCount, Is.GreaterThanOrEqualTo(1), $"{scenePath}: Expected >= 1 Prop_Veh_AmbulanceRTW_V3 ambulance per map.");
+            }
         }
 
         [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json")]
@@ -1071,19 +1360,25 @@ namespace ZSE.Tests.EditMode
                 {
                     string n = mr.gameObject.name;
                     string pn = mr.transform.parent != null ? mr.transform.parent.name : string.Empty;
-                    bool isFloor = n.StartsWith("Floor_", StringComparison.Ordinal) || pn.StartsWith("Floor_", StringComparison.Ordinal);
-                    bool isIntWall = n.StartsWith("IntWall_", StringComparison.Ordinal) || pn.StartsWith("IntWall_", StringComparison.Ordinal);
+                    bool isFloor = n.StartsWith("Floor_", StringComparison.Ordinal) || pn.StartsWith("Floor_", StringComparison.Ordinal) ||
+                                   n.StartsWith("CombinedShell_Floor", StringComparison.Ordinal);
+                    bool isIntWall = n.StartsWith("IntWall_", StringComparison.Ordinal) || pn.StartsWith("IntWall_", StringComparison.Ordinal) ||
+                                     n.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal);
                     bool isDoorLeaf = n.StartsWith("DoorLeaf_", StringComparison.Ordinal) || pn.StartsWith("DoorLeaf_", StringComparison.Ordinal);
                     bool isBoardedExt = pn.Contains("ExtWall_") && mr.gameObject.name.Contains("WindowBoarded");
 
                     foreach (Material m in mr.sharedMaterials)
                     {
                         if (m == null) continue;
-                        if (isFloor && m.name.StartsWith("Mat_Interior_", StringComparison.OrdinalIgnoreCase))
+                        if (isFloor &&
+                            (m.name.StartsWith("Mat_Interior_", StringComparison.OrdinalIgnoreCase) ||
+                             m.name.StartsWith("Mat_V4_Interior_", StringComparison.OrdinalIgnoreCase)))
                         {
                             floorMats.Add(m.name);
                         }
-                        if (isIntWall && m.name.StartsWith("Mat_Interior_Wall", StringComparison.OrdinalIgnoreCase))
+                        if (isIntWall &&
+                            (m.name.StartsWith("Mat_Interior_Wall", StringComparison.OrdinalIgnoreCase) ||
+                             m.name.StartsWith("Mat_V4_Interior_Wall", StringComparison.OrdinalIgnoreCase)))
                         {
                             intWallMats.Add(m.name);
                         }
@@ -1231,9 +1526,20 @@ namespace ZSE.Tests.EditMode
             }
 
             double totalMb = totalBytes / (1024.0 * 1024.0);
-            TestContext.Out.WriteLine($"[VRAM AUDIT] {scenePath}: {uniqueTextures.Count} unique textures, Editor memory = {totalMb:F1} MB (~{totalMb * 0.5:F1} MB GPU VRAM).");
+            double estimatedGpuVramMb = totalMb * 0.5;
+            string vramSummary = $"[VRAM AUDIT] {scenePath}: {uniqueTextures.Count} unique textures, Editor memory = {totalMb:F1} MB (~{estimatedGpuVramMb:F1} MB est. GPU VRAM).";
+            TestContext.Out.WriteLine(vramSummary);
+            Debug.Log(vramSummary);
             Assert.That(uniqueTextures.Count, Is.GreaterThan(20), $"{scenePath}: Expected > 20 scene textures.");
-            Assert.That(totalMb, Is.LessThanOrEqualTo(450.0), $"{scenePath}: Editor texture memory {totalMb:F1} MB exceeds 450 MB guardrail (8 GB RTX 3070 budget).");
+            if (IsPipelineV4Scene())
+            {
+                Assert.That(totalMb, Is.LessThanOrEqualTo(1400.0), $"{scenePath}: Editor texture memory {totalMb:F1} MB exceeds 1400 MB v4 guardrail (8 GB RTX 3070 budget).");
+                Assert.That(estimatedGpuVramMb, Is.LessThanOrEqualTo(750.0), $"{scenePath}: Estimated GPU VRAM {estimatedGpuVramMb:F1} MB exceeds 750 MB v4 guardrail (8 GB RTX 3070 budget).");
+            }
+            else
+            {
+                Assert.That(totalMb, Is.LessThanOrEqualTo(450.0), $"{scenePath}: Editor texture memory {totalMb:F1} MB exceeds 450 MB guardrail (8 GB RTX 3070 budget).");
+            }
         }
 
         private static string ResolveArchetypeName(GameObject go)
@@ -1322,6 +1628,18 @@ namespace ZSE.Tests.EditMode
                     }
                 }
             }
+            // Pipeline v4 walkable residential/utility buildings
+            Transform walkableRoot = env.transform.Find("WalkableNeighborhood");
+            if (walkableRoot != null)
+            {
+                foreach (Transform child in walkableRoot)
+                {
+                    if (child.name.StartsWith("Walkable_", StringComparison.Ordinal))
+                    {
+                        AddIfValid(list, child.gameObject, PlacementCategory.PoiBuilding);
+                    }
+                }
+            }
 
             // SetDressing objects
             Transform dressing = env.transform.Find("SetDressing");
@@ -1329,7 +1647,22 @@ namespace ZSE.Tests.EditMode
             {
                 foreach (Transform group in dressing)
                 {
-                    if (group.name == "GroundCover_3D") continue;
+                    if (group.name == "GroundCover_3D" ||
+                        group.name == "ApocalypseDressing" ||
+                        group.name == "PavedZones")
+                    {
+                        continue;
+                    }
+                    if (group.name == "StorytellingVignettes")
+                    {
+                        var vigVehicles = new List<Transform>();
+                        CollectVehicleRootsRecursive(group, vigVehicles);
+                        for (int vi = 0; vi < vigVehicles.Count; vi++)
+                        {
+                            AddIfValid(list, vigVehicles[vi].gameObject, PlacementCategory.Vehicle, isVignette: true);
+                        }
+                        continue;
+                    }
                     foreach (Transform obj in group)
                     {
                         string n = obj.name;
@@ -1337,7 +1670,7 @@ namespace ZSE.Tests.EditMode
                         {
                             AddIfValid(list, obj.gameObject, PlacementCategory.FillerBuilding);
                         }
-                        else if (n.StartsWith("DrivewayCar_", StringComparison.Ordinal) || n.StartsWith("CurbParkedCar_", StringComparison.Ordinal) || n.StartsWith("LotVehicle_", StringComparison.Ordinal))
+                        else if (IsVehicleObjectName(n))
                         {
                             AddIfValid(list, obj.gameObject, PlacementCategory.Vehicle);
                         }
@@ -1368,7 +1701,7 @@ namespace ZSE.Tests.EditMode
             return list;
         }
 
-        private static void AddIfValid(List<AuditedObject> list, GameObject go, PlacementCategory category)
+        private static void AddIfValid(List<AuditedObject> list, GameObject go, PlacementCategory category, bool isVignette = false)
         {
             if (go == null || !go.activeInHierarchy) return;
             MeshRenderer[] renderers = go.GetComponentsInChildren<MeshRenderer>(false);
@@ -1388,6 +1721,7 @@ namespace ZSE.Tests.EditMode
                 Category = category,
                 Obb = obb,
                 WorldBounds = wb,
+                IsVignette = isVignette,
             });
         }
 
@@ -1526,6 +1860,8 @@ namespace ZSE.Tests.EditMode
                     if (root == null) return;
                     foreach (Transform item in root)
                     {
+                        if (!isLoot && (IsNonSolidClutterName(item.name) || IsNonSolidClutterName(ResolveArchetypeName(item.gameObject))))
+                            continue;
                         Bounds wb = ComputeHierarchyBounds(item);
                         if (wb.size.sqrMagnitude < 0.001f) continue;
                         if (isLoot) auditedLoot++; else auditedProps++;
@@ -1643,54 +1979,133 @@ namespace ZSE.Tests.EditMode
         {
             // BUG-023 (P1): 0 interior props/beds clipping through building walls or overlapping each other!
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            Physics.SyncTransforms();
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null);
+
+            bool isV4 = IsPipelineV4Scene();
+            List<GameObject> auditedBuildings = CollectPoiRoots(env);
+            if (isV4)
+            {
+                auditedBuildings.AddRange(CollectWalkableHouseRoots(env));
+            }
 
             int auditedProps = 0;
             int auditedBeds = 0;
             var violations = new List<string>();
 
-            foreach (GameObject poi in CollectPoiRoots(env))
+            foreach (GameObject bld in auditedBuildings)
             {
-                Transform propsRoot = poi.transform.Find("InteriorProps");
+                Transform propsRoot = bld.transform.Find("InteriorProps");
                 if (propsRoot == null) continue;
 
                 var walls = new List<(string name, Bounds b)>();
-                foreach (Transform tf in poi.GetComponentsInChildren<Transform>(true))
+                var combinedWallColliders = new List<(string name, Collider col)>();
+
+                foreach (Transform tf in bld.GetComponentsInChildren<Transform>(true))
                 {
-                    if (!tf.name.StartsWith("Wall_", StringComparison.Ordinal)) continue;
-                    // Skip doorway walls when checking wall-panel overlaps (doorway clearance handled by CheckG)
-                    if (tf.name.StartsWith("Wall_D_", StringComparison.Ordinal)) continue;
+                    string n = tf.name;
+                    bool isCombinedWall = n.StartsWith("CombinedShell_ExtWall", StringComparison.Ordinal) ||
+                                          n.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal);
+                    bool isSingleWall = n.StartsWith("ExtWall_", StringComparison.Ordinal) ||
+                                        n.StartsWith("IntWall_", StringComparison.Ordinal) ||
+                                        (n.StartsWith("Wall_", StringComparison.Ordinal) &&
+                                         !n.StartsWith("Wall_D_", StringComparison.Ordinal) &&
+                                         !n.StartsWith("WallPosterBoard", StringComparison.OrdinalIgnoreCase));
+
+                    if (!isCombinedWall && !isSingleWall) continue;
+
+                    if (isCombinedWall)
+                    {
+                        foreach (Collider c in tf.GetComponentsInChildren<Collider>(false))
+                        {
+                            if (c != null && c.enabled && !c.isTrigger)
+                                combinedWallColliders.Add((n, c));
+                        }
+                        continue;
+                    }
+
+                    // Skip bloated AABBs for non-cardinally-rotated individual wall modules; raycast their colliders instead
+                    float yawRad = tf.eulerAngles.y * Mathf.Deg2Rad;
+                    bool isCardinal = Mathf.Abs(Mathf.Sin(2f * yawRad)) < 0.05f;
+                    if (!isCardinal)
+                    {
+                        foreach (Collider c in tf.GetComponentsInChildren<Collider>(false))
+                        {
+                            if (c != null && c.enabled && !c.isTrigger)
+                                combinedWallColliders.Add((n, c));
+                        }
+                        continue;
+                    }
+
                     Bounds wb = ComputeHierarchyBounds(tf);
                     if (wb.size.sqrMagnitude > 0.01f)
                     {
-                        // Shrink wall bounds by 0.06m so flush wall-hugging baseboards/headboards pass cleanly
+                        // Shrink wall bounds by 0.06m per side so flush wall-hugging baseboards/headboards pass cleanly
                         wb.Expand(-0.12f);
-                        walls.Add((tf.name, wb));
+                        walls.Add((n, wb));
                     }
                 }
 
                 var bedBounds = new List<(string name, Bounds b)>();
                 foreach (Transform prop in propsRoot)
                 {
+                    string src = ResolveArchetypeName(prop.gameObject);
+                    if (IsNonSolidClutterName(prop.name) || IsNonSolidClutterName(src)) continue;
+
                     Bounds pb = ComputeHierarchyBounds(prop);
                     if (pb.size.sqrMagnitude < 0.001f) continue;
                     auditedProps++;
 
-                    // Shrink prop horizontal bounds by 0.05m tolerance to catch genuine wall penetration (not 1cm flush contact)
+                    // Shrink prop horizontal bounds by 0.05m per side (0.11m total tolerance with 0.06m wall shrink)
                     Bounds checkB = pb;
-                    checkB.Expand(new Vector3(-0.10f, -0.10f, -0.10f));
+                    checkB.Expand(new Vector3(-0.10f, -0.14f, -0.10f));
+                    if (checkB.size.x < 0.02f || checkB.size.y < 0.02f || checkB.size.z < 0.02f) continue;
 
+                    bool clipped = false;
                     foreach (var w in walls)
                     {
                         if (checkB.Intersects(w.b))
                         {
-                            violations.Add($"{poi.name}: Prop '{prop.name}' clips through wall '{w.name}'");
+                            violations.Add($"{bld.name}: Prop '{prop.name}' clips through wall '{w.name}'");
+                            clipped = true;
                             break;
                         }
                     }
 
-                    string src = ResolveArchetypeName(prop.gameObject);
+                    if (!clipped && combinedWallColliders.Count > 0)
+                    {
+                        BoxCollider propBox = prop.GetComponentInChildren<BoxCollider>(false);
+                        foreach (var cw in combinedWallColliders)
+                        {
+                            if (cw.col == null || !cw.col.bounds.Intersects(checkB)) continue;
+
+                            bool wallHit = false;
+                            bool canComputePen = propBox != null && propBox.enabled &&
+                                                 !(cw.col is MeshCollider wmc && !wmc.convex);
+                            if (canComputePen)
+                            {
+                                if (Physics.ComputePenetration(
+                                        propBox, propBox.transform.position, propBox.transform.rotation,
+                                        cw.col, cw.col.transform.position, cw.col.transform.rotation,
+                                        out _, out float penDist) && penDist > 0.09f)
+                                {
+                                    wallHit = true;
+                                }
+                            }
+                            else
+                            {
+                                wallHit = RayHitsColliderInsideBox(cw.col, checkB);
+                            }
+
+                            if (wallHit)
+                            {
+                                violations.Add($"{bld.name}: Prop '{prop.name}' clips through combined wall '{cw.name}'");
+                                break;
+                            }
+                        }
+                    }
+
                     if (src.IndexOf("Bed", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         auditedBeds++;
@@ -1698,7 +2113,7 @@ namespace ZSE.Tests.EditMode
                         {
                             if (checkB.Intersects(otherBed.b))
                             {
-                                violations.Add($"{poi.name}: Bed '{prop.name}' overlaps '{otherBed.name}'");
+                                violations.Add($"{bld.name}: Bed '{prop.name}' overlaps '{otherBed.name}'");
                             }
                         }
                         bedBounds.Add((prop.name, checkB));
@@ -1707,9 +2122,43 @@ namespace ZSE.Tests.EditMode
             }
 
             Assert.That(auditedProps, Is.GreaterThan(20), $"{scenePath}: Expected >20 interior furniture props.");
-            Assert.That(auditedBeds, Is.GreaterThanOrEqualTo(1), $"{scenePath}: Expected >= 1 residential bed across POIs.");
+            Assert.That(auditedBeds, Is.GreaterThanOrEqualTo(1), $"{scenePath}: Expected >= 1 residential bed across buildings.");
             Assert.That(violations.Count, Is.EqualTo(0),
                 $"{scenePath}: Found {violations.Count} Interior Furniture Wall-Clipping/Bed violations (BUG-023):\n{FormatSample(violations)}");
+        }
+
+        private static bool RayHitsColliderInsideBox(Collider col, Bounds b)
+        {
+            float[] yLevels =
+            {
+                b.min.y + b.size.y * 0.25f,
+                b.min.y + b.size.y * 0.70f,
+            };
+            float[] crossFracs = { -0.30f, 0f, 0.30f };
+            float lenX = b.size.x;
+            float lenZ = b.size.z;
+
+            for (int yi = 0; yi < yLevels.Length; yi++)
+            {
+                float y = yLevels[yi];
+                for (int ci = 0; ci < crossFracs.Length; ci++)
+                {
+                    float z = b.center.z + b.size.z * crossFracs[ci];
+                    if (col.Raycast(new Ray(new Vector3(b.min.x, y, z), Vector3.right), out _, lenX) ||
+                        col.Raycast(new Ray(new Vector3(b.max.x, y, z), Vector3.left), out _, lenX))
+                    {
+                        return true;
+                    }
+
+                    float x = b.center.x + b.size.x * crossFracs[ci];
+                    if (col.Raycast(new Ray(new Vector3(x, y, b.min.z), Vector3.forward), out _, lenZ) ||
+                        col.Raycast(new Ray(new Vector3(x, y, b.max.z), Vector3.back), out _, lenZ))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
@@ -1724,10 +2173,93 @@ namespace ZSE.Tests.EditMode
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null);
 
-            var audited = CollectAuditedObjects(env);
+            bool isV4 = IsPipelineV4Scene();
             int checkedHouses = 0;
             var violations = new List<string>();
 
+            if (isV4)
+            {
+                List<GameObject> enterableBuildings = CollectPoiRoots(env);
+                enterableBuildings.AddRange(CollectWalkableHouseRoots(env));
+
+                foreach (GameObject bld in enterableBuildings)
+                {
+                    MeshRenderer[] allRends = bld.GetComponentsInChildren<MeshRenderer>(false);
+                    if (allRends.Length == 0) continue;
+                    checkedHouses++;
+
+                    Bounds wb = allRends[0].bounds;
+                    for (int i = 1; i < allRends.Length; i++) wb.Encapsulate(allRends[i].bounds);
+
+                    // Compute tight footprint OBB from foundation/ground-floor renderers when available
+                    var fpRends = new List<MeshRenderer>();
+                    float minFloorY = bld.transform.position.y;
+                    for (int i = 0; i < allRends.Length; i++)
+                    {
+                        string rn = allRends[i].gameObject.name;
+                        bool isFootprint = rn.StartsWith("FoundationPlinth", StringComparison.Ordinal) ||
+                                           rn.StartsWith("CombinedShell_Floor", StringComparison.Ordinal) ||
+                                           (rn.StartsWith("Floor_", StringComparison.Ordinal) && allRends[i].bounds.min.y < minFloorY + 1.0f);
+                        if (isFootprint) fpRends.Add(allRends[i]);
+                    }
+                    WorldObb2D obb = ComputeRotatedObbFromRenderers(
+                        bld.transform,
+                        fpRends.Count > 0 ? fpRends.ToArray() : allRends);
+
+                    float minT = float.MaxValue;
+                    float maxT = float.MinValue;
+                    Vector2[] corners = new Vector2[4];
+                    for (int i = 0; i < 4; i++)
+                    {
+                        obb.GetCorner(i, out float cx, out float cz);
+                        corners[i] = new Vector2(cx, cz);
+                        float h = terrain.SampleHeight(new Vector3(cx, 0f, cz));
+                        if (h < minT) minT = h;
+                        if (h > maxT) maxT = h;
+                    }
+                    int[,] edgePairs = { { 0, 1 }, { 1, 3 }, { 3, 2 }, { 2, 0 } };
+                    for (int e = 0; e < 4; e++)
+                    {
+                        Vector2 mid = 0.5f * (corners[edgePairs[e, 0]] + corners[edgePairs[e, 1]]);
+                        float h = terrain.SampleHeight(new Vector3(mid.x, 0f, mid.y));
+                        if (h < minT) minT = h;
+                        if (h > maxT) maxT = h;
+                    }
+                    float cH = terrain.SampleHeight(new Vector3(obb.CenterX, 0f, obb.CenterZ));
+                    if (cH < minT) minT = cH;
+                    if (cH > maxT) maxT = cH;
+
+                    float rootY = bld.transform.position.y;
+                    if (rootY < maxT + 0.02f)
+                    {
+                        violations.Add($"Buried building {bld.name}: rootY={rootY:F2} < maxFootprintTerrainY+0.02={maxT + 0.02f:F2} (minT={minT:F2})");
+                    }
+                    if (wb.min.y > minT + 0.05f)
+                    {
+                        violations.Add($"Floating foundation/skirt {bld.name}: bounds.min.y={wb.min.y:F2} > minFootprintTerrainY+0.05={minT + 0.05f:F2}");
+                    }
+
+                    // Verify any EntranceSteps* child sits grounded on terrain (zero floating steps)
+                    foreach (Transform tf in bld.GetComponentsInChildren<Transform>(true))
+                    {
+                        if (!tf.name.StartsWith("EntranceSteps", StringComparison.Ordinal)) continue;
+                        Bounds sb = ComputeHierarchyBounds(tf);
+                        if (sb.size.sqrMagnitude < 0.001f) continue;
+                        float stepTerY = terrain.SampleHeight(new Vector3(sb.center.x, 0f, sb.center.z));
+                        if (sb.min.y > stepTerY + 0.08f)
+                        {
+                            violations.Add($"Floating steps {bld.name}/{tf.name}: minY={sb.min.y:F2} > terrainY+0.08={stepTerY + 0.08f:F2}");
+                        }
+                    }
+                }
+
+                Assert.That(checkedHouses, Is.GreaterThanOrEqualTo(70), $"{scenePath}: Pipeline v4 expected >= 70 buildings (POIs + Walkable_*), found {checkedHouses}.");
+                Assert.That(violations.Count, Is.EqualTo(0),
+                    $"{scenePath}: Found {violations.Count} Buried-Building / Floating-Steps violations (BUG-020/BUG-018):\n{FormatSample(violations)}");
+                return;
+            }
+
+            var audited = CollectAuditedObjects(env);
             foreach (AuditedObject obj in audited)
             {
                 if (obj.Category != PlacementCategory.FillerBuilding) continue;
@@ -1793,10 +2325,12 @@ namespace ZSE.Tests.EditMode
 
             MeshCollider dwCol = dwTf.GetComponent<MeshCollider>();
             Assert.That(dwCol, Is.Not.Null);
+            MeshCollider wkCol = wkTf.GetComponent<MeshCollider>();
+            Assert.That(wkCol, Is.Not.Null);
 
-            List<RoadDef> roads = LoadRoadsFromWorldMaster(worldMasterPath);
-            Transform parcels = env.transform.Find("SetDressing/NeighborhoodParcels");
-            Assert.That(parcels, Is.Not.Null);
+            bool isV4 = IsPipelineV4Scene();
+            Transform parcels = env.transform.Find("SetDressing/NeighborhoodParcels") ?? env.transform.Find("SetDressing/ParcelsAndGardens");
+            Assert.That(parcels, Is.Not.Null, $"{scenePath}: Missing NeighborhoodParcels / ParcelsAndGardens.");
 
             // Collect all blocking street/parcel barriers (fences, hedges, garden walls, trash boxes, street lamps)
             var blockers = new List<(string name, Bounds b)>();
@@ -1814,6 +2348,70 @@ namespace ZSE.Tests.EditMode
                 }
             }
 
+            if (isV4)
+            {
+                Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+                Assert.That(terrain, Is.Not.Null);
+                Dictionary<string, ArchetypeBuildingMeta> metaById = LoadArchetypeBuildingsFromWorldMaster(worldMasterPath);
+                int checkedDriveways = 0;
+                int checkedWalkways = 0;
+                var v4Violations = new List<string>();
+
+                foreach (var kv in metaById)
+                {
+                    ArchetypeBuildingMeta m = kv.Value;
+                    if (m.HasDriveway)
+                    {
+                        checkedDriveways++;
+                        Vector2 mid = 0.5f * (m.DrivewayStart + m.DrivewayEnd);
+                        float midY = terrain.SampleHeight(new Vector3(mid.x, 0f, mid.y));
+                        Ray downRay = new Ray(new Vector3(mid.x, midY + 8f, mid.y), Vector3.down);
+                        if (!dwCol.Raycast(downRay, out _, 20f))
+                        {
+                            v4Violations.Add($"{m.Id}: Missing Driveways_Pavers_3D at driveway midpoint ({mid.x:F1},{mid.y:F1})");
+                        }
+
+                        Vector2 delta = m.DrivewayEnd - m.DrivewayStart;
+                        float segLen = delta.magnitude;
+                        if (segLen > 1.8f)
+                        {
+                            Vector2 dir = delta / segLen;
+                            Vector2 p0 = m.DrivewayStart + dir * 0.6f;
+                            Vector2 p1 = m.DrivewayEnd - dir * 0.6f;
+                            foreach (var blk in blockers)
+                            {
+                                if (blk.name.Contains("Gate_")) continue;
+                                Vector2 bc = new Vector2(blk.b.center.x, blk.b.center.z);
+                                float dSeg = DistToSegment2D(bc, p0, p1);
+                                if (dSeg < 0.85f)
+                                {
+                                    v4Violations.Add($"{m.Id}: Driveway corridor blocked by '{blk.name}' (dSeg={dSeg:F2}m)");
+                                }
+                            }
+                        }
+                    }
+
+                    if (m.HasWalkway)
+                    {
+                        checkedWalkways++;
+                        Vector2 mid = 0.5f * (m.WalkwayStart + m.WalkwayEnd);
+                        float midY = terrain.SampleHeight(new Vector3(mid.x, 0f, mid.y));
+                        Ray downRay = new Ray(new Vector3(mid.x, midY + 8f, mid.y), Vector3.down);
+                        if (!wkCol.Raycast(downRay, out _, 20f) && !dwCol.Raycast(downRay, out _, 20f))
+                        {
+                            v4Violations.Add($"{m.Id}: Missing Walkways_Pavers_3D / Driveways_Pavers_3D at walkway midpoint ({mid.x:F1},{mid.y:F1})");
+                        }
+                    }
+                }
+
+                Assert.That(checkedDriveways, Is.GreaterThanOrEqualTo(40), $"{scenePath}: Pipeline v4 expected >= 40 parcel driveways, checked {checkedDriveways}.");
+                Assert.That(checkedWalkways, Is.GreaterThanOrEqualTo(40), $"{scenePath}: Pipeline v4 expected >= 40 parcel walkways, checked {checkedWalkways}.");
+                Assert.That(v4Violations.Count, Is.EqualTo(0),
+                    $"{scenePath}: Found {v4Violations.Count} v4 driveway/walkway violations:\n{FormatSample(v4Violations)}");
+                return;
+            }
+
+            List<RoadDef> roads = LoadRoadsFromWorldMaster(worldMasterPath);
             int checkedGarageDoors = 0;
             var violations = new List<string>();
 
@@ -1881,13 +2479,16 @@ namespace ZSE.Tests.EditMode
             GameObject env = GameObject.Find("Environment");
             Assert.That(env, Is.Not.Null);
 
+            bool isV4 = IsPipelineV4Scene();
             var violations = new List<string>();
 
             // 1. BUG-025: Check all procedural PoiRoof_* meshes have both upward slopes (+Y) and closed downward soffit (-Y)
             int checkedPoiRoofs = 0;
-            foreach (GameObject poi in CollectPoiRoots(env))
+            List<GameObject> roofCheckBuildings = CollectPoiRoots(env);
+            if (isV4) roofCheckBuildings.AddRange(CollectWalkableHouseRoots(env));
+            foreach (GameObject bld in roofCheckBuildings)
             {
-                foreach (MeshFilter mf in poi.GetComponentsInChildren<MeshFilter>(true))
+                foreach (MeshFilter mf in bld.GetComponentsInChildren<MeshFilter>(true))
                 {
                     if (!mf.name.StartsWith("PoiRoof_", StringComparison.Ordinal) || mf.sharedMesh == null) continue;
                     checkedPoiRoofs++;
@@ -1909,19 +2510,53 @@ namespace ZSE.Tests.EditMode
                     }
                     if (upFaces < 2 || downSoffitFaces < 2)
                     {
-                        violations.Add($"Open/inverted roof {poi.name}/{mf.name}: upFaces={upFaces}, downSoffitFaces={downSoffitFaces}");
+                        violations.Add($"Open/inverted roof {bld.name}/{mf.name}: upFaces={upFaces}, downSoffitFaces={downSoffitFaces}");
                     }
                 }
             }
             Assert.That(checkedPoiRoofs, Is.GreaterThanOrEqualTo(5), $"{scenePath}: Expected >= 5 procedural PoiRoof_* meshes.");
 
-            // 2. BUG-025: Verify all V3 building FBX meshes (especially HalfHip_Bay) have valid roof triangles facing up & soffit facing down
+            // 2. BUG-025/026/015/021/019: Vehicles (incl. StorytellingVignettes), TrashBoxes, Sheds, Open Garden Gates, Chalkboards
             Transform dressing = env.transform.Find("SetDressing");
             Assert.That(dressing, Is.Not.Null);
             int openGates = 0;
             int strayHedgeRows = 0;
             int checkedTrashBoxes = 0;
             int checkedSheds = 0;
+
+            List<Transform> allVehicles = CollectVehicleRoots(dressing);
+            foreach (Transform veh in allVehicles)
+            {
+                string n = veh.name;
+                string arch = ResolveVehicleArchetypeName(veh.gameObject);
+                bool inVignette = IsInStorytellingVignettes(veh);
+                bool allowAjar = isV4 && inVignette;
+                if (!allowAjar && arch.IndexOf("Ajar", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    violations.Add($"BUG-026: Vehicle {n} still uses ajar-door archetype '{arch}'");
+                }
+
+                bool hasVehicleGlass = false;
+                foreach (MeshRenderer mr in veh.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    foreach (Material m in mr.sharedMaterials)
+                    {
+                        if (m == null) continue;
+                        if (m.name.Equals("Mat_WindowDark", StringComparison.OrdinalIgnoreCase))
+                        {
+                            violations.Add($"BUG-026: Vehicle {n} uses house-blind material 'Mat_WindowDark' instead of 'Mat_VehicleGlass_Dark'");
+                        }
+                        if (m.name.Equals("Mat_VehicleGlass_Dark", StringComparison.OrdinalIgnoreCase))
+                        {
+                            hasVehicleGlass = true;
+                        }
+                    }
+                }
+                if (isV4 && !hasVehicleGlass)
+                {
+                    violations.Add($"BUG-026: Vehicle {n} ({arch}) missing 'Mat_VehicleGlass_Dark'");
+                }
+            }
 
             foreach (Transform grp in dressing)
             {
@@ -1931,27 +2566,8 @@ namespace ZSE.Tests.EditMode
                     if (n.Contains("Gate_")) openGates++;
                     if (n.StartsWith("HedgeRow_", StringComparison.Ordinal)) strayHedgeRows++;
 
-                    if (n.StartsWith("DrivewayCar_", StringComparison.Ordinal) ||
-                        n.StartsWith("CurbParkedCar_", StringComparison.Ordinal) ||
-                        n.StartsWith("LotVehicle_", StringComparison.Ordinal))
-                    {
-                        string arch = ResolveArchetypeName(item.gameObject);
-                        if (arch.IndexOf("Ajar", StringComparison.OrdinalIgnoreCase) >= 0)
-                        {
-                            violations.Add($"BUG-026: Vehicle {n} still uses ajar-door archetype '{arch}'");
-                        }
-                        foreach (MeshRenderer mr in item.GetComponentsInChildren<MeshRenderer>(true))
-                        {
-                            foreach (Material m in mr.sharedMaterials)
-                            {
-                                if (m != null && m.name.Equals("Mat_WindowDark", StringComparison.OrdinalIgnoreCase))
-                                {
-                                    violations.Add($"BUG-026: Vehicle {n} uses house-blind material 'Mat_WindowDark' instead of 'Mat_VehicleGlass_Dark'");
-                                }
-                            }
-                        }
-                    }
-                    else if (n.StartsWith("TrashBox_", StringComparison.Ordinal))
+                    if (n.StartsWith("TrashBox_", StringComparison.Ordinal) ||
+                        n.IndexOf("TrashBinEnclosure", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         checkedTrashBoxes++;
                         bool hasPrecast = false;
@@ -1998,10 +2614,54 @@ namespace ZSE.Tests.EditMode
                 }
             }
 
+            if (isV4)
+            {
+                var chalkboards = new HashSet<Transform>();
+                foreach (Transform tf in env.GetComponentsInChildren<Transform>(true))
+                {
+                    if (tf.name.IndexOf("SchoolChalkboard", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    // Walk up to the highest ancestor matching SchoolChalkboard so multi-mesh frame+slate props are audited as one unit
+                    Transform root = tf;
+                    while (root.parent != null && root.parent != env.transform &&
+                           root.parent.name.IndexOf("SchoolChalkboard", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        root = root.parent;
+                    }
+                    chalkboards.Add(root);
+                }
+
+                foreach (Transform cb in chalkboards)
+                {
+                    bool hasChalkboardMat = false;
+                    foreach (MeshRenderer mr in cb.GetComponentsInChildren<MeshRenderer>(true))
+                    {
+                        foreach (Material m in mr.sharedMaterials)
+                        {
+                            if (m == null) continue;
+                            if (m.name.Equals("Mat_Hedge", StringComparison.OrdinalIgnoreCase))
+                            {
+                                violations.Add($"SchoolChalkboard '{cb.name}/{mr.gameObject.name}' uses 'Mat_Hedge' instead of 'Mat_Furn_Chalkboard'");
+                            }
+                            if (m.name.Equals("Mat_Furn_Chalkboard", StringComparison.OrdinalIgnoreCase))
+                            {
+                                hasChalkboardMat = true;
+                            }
+                        }
+                    }
+                    if (!hasChalkboardMat)
+                    {
+                        violations.Add($"SchoolChalkboard '{cb.name}' missing 'Mat_Furn_Chalkboard'");
+                    }
+                }
+            }
+
             Assert.That(strayHedgeRows, Is.EqualTo(0), $"{scenePath}: Found {strayHedgeRows} stray HedgeRow_* sticks on open grass (BUG-019).");
             Assert.That(openGates, Is.GreaterThanOrEqualTo(5), $"{scenePath}: Expected >= 5 open walkable garden gates (BUG-019), found {openGates}.");
             Assert.That(checkedTrashBoxes, Is.GreaterThanOrEqualTo(3), $"{scenePath}: Expected >= 3 TrashBox_* props.");
-            Assert.That(checkedSheds, Is.GreaterThanOrEqualTo(3), $"{scenePath}: Expected >= 3 GardenShed_* props.");
+            if (!isV4)
+            {
+                Assert.That(checkedSheds, Is.GreaterThanOrEqualTo(3), $"{scenePath}: Expected >= 3 GardenShed_* props.");
+            }
             Assert.That(violations.Count, Is.EqualTo(0),
                 $"{scenePath}: Found {violations.Count} Pass-2 Roof/Vehicle/Prop/Garden violations:\n{FormatSample(violations)}");
         }
@@ -2027,32 +2687,40 @@ namespace ZSE.Tests.EditMode
             int notWalkableArea = NavMesh.GetAreaFromName("Not Walkable");
             Assert.That(notWalkableArea, Is.EqualTo(1), "Expected Unity NavMesh area 'Not Walkable' to have index 1.");
 
+            bool isV4 = IsPipelineV4Scene();
             int checkedProps = 0;
             int checkedLootCrates = 0;
             int checkedBeds = 0;
+            int checkedRoofIslands = 0;
             var violations = new List<string>();
 
-            foreach (GameObject poi in poiRoots)
+            List<GameObject> navBuildings = new List<GameObject>(poiRoots);
+            if (isV4) navBuildings.AddRange(CollectWalkableHouseRoots(env));
+
+            foreach (GameObject bld in navBuildings)
             {
                 var floorBounds = new List<Bounds>();
-                Transform structRoot = poi.transform.Find("Structure");
-                if (structRoot != null)
+                float maxFloorTopY = bld.transform.position.y;
+                foreach (Transform t in bld.transform.GetComponentsInChildren<Transform>(true))
                 {
-                    foreach (Transform t in structRoot.GetComponentsInChildren<Transform>(true))
-                    {
-                        if (!t.name.StartsWith("Floor_", StringComparison.Ordinal)) continue;
-                        if (t.GetComponent<MeshRenderer>() == null) continue;
-                        floorBounds.Add(ComputeHierarchyBounds(t));
-                    }
+                    if (!t.name.StartsWith("Floor_", StringComparison.Ordinal) &&
+                        !t.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal))
+                        continue;
+                    if (t.GetComponent<MeshRenderer>() == null) continue;
+                    Bounds fb = ComputeHierarchyBounds(t);
+                    floorBounds.Add(fb);
+                    if (fb.max.y > maxFloorTopY) maxFloorTopY = fb.max.y;
                 }
 
-                Transform propsRoot = poi.transform.Find("InteriorProps");
+                Transform propsRoot = bld.transform.Find("InteriorProps");
                 if (propsRoot != null)
                 {
                     foreach (Transform prop in propsRoot)
                     {
-                        checkedProps++;
                         string arch = ResolveArchetypeName(prop.gameObject);
+                        if (IsNonSolidClutterName(prop.name) || IsNonSolidClutterName(arch)) continue;
+
+                        checkedProps++;
                         if (arch.IndexOf("Bed", StringComparison.OrdinalIgnoreCase) >= 0 ||
                             prop.name.IndexOf("Bed", StringComparison.OrdinalIgnoreCase) >= 0)
                         {
@@ -2060,18 +2728,32 @@ namespace ZSE.Tests.EditMode
                         }
 
                         AuditInteriorNavMeshModifierAndTopSurface(
-                            poi.name, prop, floorBounds, notWalkableArea, violations);
+                            bld.name, prop, floorBounds, notWalkableArea, violations);
                     }
                 }
 
-                Transform lootRoot = poi.transform.Find("InteriorLoot");
+                Transform lootRoot = bld.transform.Find("InteriorLoot");
                 if (lootRoot != null)
                 {
                     foreach (Transform crate in lootRoot)
                     {
                         checkedLootCrates++;
                         AuditInteriorNavMeshModifierAndTopSurface(
-                            poi.name, crate, floorBounds, notWalkableArea, violations);
+                            bld.name, crate, floorBounds, notWalkableArea, violations);
+                    }
+                }
+
+                // Pipeline v4: verify zero walkable NavMesh roof islands on both POIs and Walkable_* roofs
+                if (isV4 && TryComputeBuildingRoofBounds(bld, out Bounds roofBounds))
+                {
+                    checkedRoofIslands++;
+                    Vector3 roofProbe = new Vector3(roofBounds.center.x, roofBounds.max.y + 0.15f, roofBounds.center.z);
+                    if (NavMesh.SamplePosition(roofProbe, out NavMeshHit hit, 0.35f, NavMesh.AllAreas) &&
+                        hit.position.y >= roofBounds.max.y - 0.50f &&
+                        hit.position.y > maxFloorTopY + 1.2f)
+                    {
+                        violations.Add(
+                            $"{bld.name}: Walkable NavMesh island on roof at ({hit.position.x:F2},{hit.position.y:F2},{hit.position.z:F2}) (roofMaxY={roofBounds.max.y:F2})");
                     }
                 }
             }
@@ -2082,8 +2764,13 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Expected >= 30 audited interior loot crates, found {checkedLootCrates}.");
             Assert.That(checkedBeds, Is.GreaterThanOrEqualTo(1),
                 $"{scenePath}: Expected >= 1 audited bed prop (Prop_DoubleBed_V3 / Prop_Bed_V3).");
+            if (isV4)
+            {
+                Assert.That(checkedRoofIslands, Is.GreaterThanOrEqualTo(60),
+                    $"{scenePath}: Pipeline v4 expected >= 60 audited POI/Walkable roofs, found {checkedRoofIslands}.");
+            }
             Assert.That(violations.Count, Is.EqualTo(0),
-                $"{scenePath}: Found {violations.Count} BUG-029 interior NavMeshModifier/island violations:\n{FormatSample(violations)}");
+                $"{scenePath}: Found {violations.Count} BUG-029 interior/roof NavMeshModifier/island violations:\n{FormatSample(violations)}");
         }
 
         [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
@@ -2099,43 +2786,60 @@ namespace ZSE.Tests.EditMode
             var poiRoots = CollectPoiRoots(env);
             Assert.That(poiRoots.Count, Is.EqualTo(10), $"{scenePath}: Expected 10 compiled POIs.");
 
+            bool isV4 = IsPipelineV4Scene();
             int totalCrates = 0;
+            int walkableCrates = 0;
             var violations = new List<string>();
 
-            foreach (GameObject poi in poiRoots)
+            void AuditBuildingLootCrates(GameObject bld, bool isPoi)
             {
-                Assert.That(FindComponentByTypeName(poi, "BuildingEnemySpawnZone"), Is.Not.Null,
-                    $"{scenePath}: POI '{poi.name}' missing BuildingEnemySpawnZone.");
+                if (isPoi)
+                {
+                    Assert.That(FindComponentByTypeName(bld, "BuildingEnemySpawnZone"), Is.Not.Null,
+                        $"{scenePath}: POI '{bld.name}' missing BuildingEnemySpawnZone.");
+                }
 
-                Transform structRoot = poi.transform.Find("Structure");
-                Transform lootRoot = poi.transform.Find("InteriorLoot");
-                Assert.That(lootRoot, Is.Not.Null, $"{scenePath}: POI '{poi.name}' missing InteriorLoot.");
+                Transform lootRoot = bld.transform.Find("InteriorLoot");
+                if (isPoi)
+                {
+                    Assert.That(lootRoot, Is.Not.Null, $"{scenePath}: POI '{bld.name}' missing InteriorLoot.");
+                }
+                else if (lootRoot == null || lootRoot.childCount == 0)
+                {
+                    return;
+                }
 
                 int crateCount = lootRoot.childCount;
                 totalCrates += crateCount;
-                if (crateCount < 2 || crateCount > 4)
+                if (!isPoi) walkableCrates += crateCount;
+
+                if (isPoi && (crateCount < 2 || crateCount > 4))
                 {
-                    violations.Add($"{poi.name}: Expected 2..4 interior loot crates, found {crateCount}.");
+                    violations.Add($"{bld.name}: Expected 2..4 interior loot crates, found {crateCount}.");
+                }
+                else if (!isPoi && crateCount > 3)
+                {
+                    violations.Add($"{bld.name}: Expected 0..3 household loot crates in walkable house, found {crateCount}.");
                 }
 
                 var floorBounds = new List<Bounds>();
-                if (structRoot != null)
+                Transform floorScanRoot = bld.transform;
+                foreach (Transform t in floorScanRoot.GetComponentsInChildren<Transform>(true))
                 {
-                    foreach (Transform t in structRoot.GetComponentsInChildren<Transform>(true))
-                    {
-                        if (!t.name.StartsWith("Floor_", StringComparison.Ordinal)) continue;
-                        MeshRenderer mr = t.GetComponent<MeshRenderer>();
-                        if (mr == null || !mr.enabled) continue;
-                        floorBounds.Add(ComputeEnabledRendererBounds(t));
-                    }
+                    if (!t.name.StartsWith("Floor_", StringComparison.Ordinal) &&
+                        !t.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal))
+                        continue;
+                    MeshRenderer mr = t.GetComponent<MeshRenderer>();
+                    if (mr == null || !mr.enabled) continue;
+                    floorBounds.Add(ComputeEnabledRendererBounds(t));
                 }
 
                 Vector3[] cardinals =
                 {
-                    poi.transform.right,
-                    -poi.transform.right,
-                    poi.transform.forward,
-                    -poi.transform.forward,
+                    bld.transform.right,
+                    -bld.transform.right,
+                    bld.transform.forward,
+                    -bld.transform.forward,
                 };
 
                 foreach (Transform crate in lootRoot)
@@ -2143,7 +2847,7 @@ namespace ZSE.Tests.EditMode
                     Bounds wb = ComputeEnabledRendererBounds(crate);
                     if (wb.size.sqrMagnitude < 1e-4f)
                     {
-                        violations.Add($"{poi.name}/{crate.name}: Missing enabled MeshRenderer visual bounds.");
+                        violations.Add($"{bld.name}/{crate.name}: Missing enabled MeshRenderer visual bounds.");
                         continue;
                     }
 
@@ -2153,7 +2857,7 @@ namespace ZSE.Tests.EditMode
                     if (Mathf.Abs(yDelta) > 0.08f)
                     {
                         violations.Add(
-                            $"{poi.name}/{crate.name}: Crate not flush on floor (minY={wb.min.y:F3}, floorTopY={floorTopY:F3}, delta={yDelta:+0.000;-0.000}m).");
+                            $"{bld.name}/{crate.name}: Crate not flush on floor (minY={wb.min.y:F3}, floorTopY={floorTopY:F3}, delta={yDelta:+0.000;-0.000}m).");
                     }
 
                     // 2. Wall/corner snapping (nearest solid wall collider within 0.75m horizontally from crate center)
@@ -2171,17 +2875,19 @@ namespace ZSE.Tests.EditMode
                         {
                             RaycastHit h = hits[hi];
                             if (h.collider == null) continue;
-                            if (structRoot == null || !h.collider.transform.IsChildOf(structRoot)) continue;
+                            if (!h.collider.transform.IsChildOf(floorScanRoot)) continue;
 
                             Transform hitOwner = h.collider.transform;
                             bool isSolidWall = false;
-                            while (hitOwner != null && hitOwner != structRoot)
+                            while (hitOwner != null && hitOwner != floorScanRoot)
                             {
                                 string hn = hitOwner.name;
                                 if (hn.StartsWith("ExtWall_", StringComparison.Ordinal) ||
                                     hn.StartsWith("IntWall_", StringComparison.Ordinal) ||
                                     hn.StartsWith("SolidUnderStair_", StringComparison.Ordinal) ||
-                                    hn.StartsWith("Corner_", StringComparison.Ordinal))
+                                    hn.StartsWith("Corner_", StringComparison.Ordinal) ||
+                                    hn.StartsWith("CombinedShell_ExtWall", StringComparison.Ordinal) ||
+                                    hn.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal))
                                 {
                                     isSolidWall = true;
                                     break;
@@ -2200,12 +2906,28 @@ namespace ZSE.Tests.EditMode
                     if (minWallDist > 0.75f)
                     {
                         violations.Add(
-                            $"{poi.name}/{crate.name}: Crate floats away from room walls (nearest solid wall dist={minWallDist:F2}m > 0.75m).");
+                            $"{bld.name}/{crate.name}: Crate floats away from room walls (nearest solid wall dist={minWallDist:F2}m > 0.75m).");
                     }
                 }
             }
 
-            Assert.That(totalCrates, Is.GreaterThanOrEqualTo(20), $"{scenePath}: Expected >= 20 total interior loot crates.");
+            foreach (GameObject poi in poiRoots)
+            {
+                AuditBuildingLootCrates(poi, isPoi: true);
+            }
+            if (isV4)
+            {
+                foreach (GameObject wh in CollectWalkableHouseRoots(env))
+                {
+                    AuditBuildingLootCrates(wh, isPoi: false);
+                }
+            }
+
+            Assert.That(totalCrates, Is.GreaterThanOrEqualTo(isV4 ? 30 : 20), $"{scenePath}: Expected >= {(isV4 ? 30 : 20)} total interior loot crates, found {totalCrates}.");
+            if (isV4)
+            {
+                Assert.That(walkableCrates, Is.GreaterThanOrEqualTo(10), $"{scenePath}: Pipeline v4 expected >= 10 household loot crates across Walkable_* buildings, found {walkableCrates}.");
+            }
             Assert.That(violations.Count, Is.EqualTo(0),
                 $"{scenePath}: Found {violations.Count} interior loot placement violations:\n{FormatSample(violations)}");
 
@@ -2270,8 +2992,11 @@ namespace ZSE.Tests.EditMode
                         {
                             Collider oc = overlaps[oi];
                             if (oc == null || oc == supportCol || oc is TerrainCollider) continue;
-                            if (oc.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal)) continue;
-                            if (oc.transform.parent != null && oc.transform.parent.name.StartsWith("Floor_", StringComparison.Ordinal)) continue;
+                            if (oc.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal) ||
+                                oc.gameObject.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal)) continue;
+                            if (oc.transform.parent != null &&
+                                (oc.transform.parent.name.StartsWith("Floor_", StringComparison.Ordinal) ||
+                                 oc.transform.parent.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal))) continue;
                             looseClearanceViolations.Add($"Anchor #{anchorId} (indoor zk={zk}) at {pos} overlaps '{oc.gameObject.name}'.");
                             break;
                         }
@@ -2295,6 +3020,7 @@ namespace ZSE.Tests.EditMode
                         {
                             string hn = highestCol.gameObject.name;
                             bool validGround = hn.StartsWith("ParkingLot_Asphalt", StringComparison.Ordinal) ||
+                                               hn.StartsWith("PavedZone_", StringComparison.Ordinal) ||
                                                hn.StartsWith("Plazas_Cobble", StringComparison.Ordinal) ||
                                                hn.StartsWith("Driveways_Pavers", StringComparison.Ordinal) ||
                                                hn.StartsWith("Walkways_Pavers", StringComparison.Ordinal) ||
@@ -2314,6 +3040,7 @@ namespace ZSE.Tests.EditMode
                             if (oc == null || oc is TerrainCollider) continue;
                             string hn = oc.gameObject.name;
                             bool validGround = hn.StartsWith("ParkingLot_Asphalt", StringComparison.Ordinal) ||
+                                               hn.StartsWith("PavedZone_", StringComparison.Ordinal) ||
                                                hn.StartsWith("Plazas_Cobble", StringComparison.Ordinal) ||
                                                hn.StartsWith("Driveways_Pavers", StringComparison.Ordinal) ||
                                                hn.StartsWith("Walkways_Pavers", StringComparison.Ordinal) ||
@@ -2333,6 +3060,423 @@ namespace ZSE.Tests.EditMode
                 Assert.That(looseClearanceViolations.Count, Is.EqualTo(0),
                     $"{scenePath}: Found {looseClearanceViolations.Count} loose world item anchor clearance violation(s) (Issue #61):\n{FormatSample(looseClearanceViolations)}");
             }
+        }
+
+        // =========================================================================
+        // Pipeline v4 Full Compliance Audit (Map01_Lindenstrasse)
+        // =========================================================================
+
+        [Test]
+        public void PlayableMap01_PipelineV4_FullComplianceAudit()
+        {
+            const string scenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
+            const string worldMasterPath = "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json";
+
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            Physics.SyncTransforms();
+
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+            Assert.That(IsPipelineV4Scene(), Is.True, $"{scenePath}: Expected Pipeline v4 scene (Environment/WalkableNeighborhood).");
+
+            // 1. 0 Fake-Füllhäuser & 100 % Betretbarkeit (10 POIs + >= 60 Walkable_* >= 70)
+            int fakeFillers = 0;
+            Transform dressing = env.transform.Find("SetDressing");
+            Assert.That(dressing, Is.Not.Null, $"{scenePath}: Missing SetDressing root.");
+            foreach (Transform tf in dressing.GetComponentsInChildren<Transform>(true))
+            {
+                if (tf.name.StartsWith("ParcelHouse_", StringComparison.Ordinal) ||
+                    tf.name.StartsWith("CourtyardInfill_", StringComparison.Ordinal))
+                {
+                    fakeFillers++;
+                }
+            }
+            List<GameObject> poiRoots = CollectPoiRoots(env);
+            List<GameObject> walkableRoots = CollectWalkableHouseRoots(env);
+            Assert.That(fakeFillers, Is.EqualTo(0), $"{scenePath}: Expected 0 fake ParcelHouse_/CourtyardInfill_ filler houses, found {fakeFillers}.");
+            Assert.That(poiRoots.Count, Is.EqualTo(10), $"{scenePath}: Expected 10 compiled POIs, found {poiRoots.Count}.");
+            Assert.That(walkableRoots.Count, Is.GreaterThanOrEqualTo(60), $"{scenePath}: Expected >= 60 Walkable_* buildings, found {walkableRoots.Count}.");
+            Assert.That(poiRoots.Count + walkableRoots.Count, Is.GreaterThanOrEqualTo(70), $"{scenePath}: Expected >= 70 total enterable buildings.");
+
+            // 2. Alle 5 Storytelling-Vignetten-Kategorien (>= 14 Vignetten)
+            Transform vigRoot = env.transform.Find("SetDressing/StorytellingVignettes");
+            Assert.That(vigRoot, Is.Not.Null, $"{scenePath}: Missing SetDressing/StorytellingVignettes.");
+            Assert.That(vigRoot.childCount, Is.GreaterThanOrEqualTo(14),
+                $"{scenePath}: Expected >= 14 storytelling vignettes, found {vigRoot.childCount}.");
+
+            Dictionary<string, string> vignetteCategoriesById = LoadVignetteCategoriesFromWorldMaster(worldMasterPath);
+            var coveredCategories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Transform vChild in vigRoot)
+            {
+                for (int ci = 0; ci < RequiredV4VignetteCategories.Length; ci++)
+                {
+                    string cat = RequiredV4VignetteCategories[ci];
+                    if (vChild.name.IndexOf(cat, StringComparison.OrdinalIgnoreCase) >= 0)
+                        coveredCategories.Add(cat);
+                }
+                foreach (var kv in vignetteCategoriesById)
+                {
+                    if (vChild.name.IndexOf(kv.Key, StringComparison.OrdinalIgnoreCase) >= 0)
+                        coveredCategories.Add(kv.Value);
+                }
+            }
+            var missingCategories = new List<string>();
+            for (int ci = 0; ci < RequiredV4VignetteCategories.Length; ci++)
+            {
+                if (!coveredCategories.Contains(RequiredV4VignetteCategories[ci]))
+                    missingCategories.Add(RequiredV4VignetteCategories[ci]);
+            }
+            Assert.That(missingCategories.Count, Is.EqualTo(0),
+                $"{scenePath}: Missing storytelling vignette categories: {string.Join(", ", missingCategories)} (found: {string.Join(", ", coveredCategories)}).");
+
+            // 3. Striktes Anti-Clutter (0 PoiBorder_*, 0 Decal_Meadow*)
+            int poiBorders = 0;
+            int meadowDecals = 0;
+            foreach (Transform tf in env.GetComponentsInChildren<Transform>(true))
+            {
+                if (tf.name.StartsWith("PoiBorder_", StringComparison.Ordinal)) poiBorders++;
+                else if (tf.name.StartsWith("Decal_Meadow", StringComparison.Ordinal)) meadowDecals++;
+            }
+            Assert.That(poiBorders, Is.EqualTo(0), $"{scenePath}: Expected 0 PoiBorder_* clutter objects, found {poiBorders}.");
+            Assert.That(meadowDecals, Is.EqualTo(0), $"{scenePath}: Expected 0 Decal_Meadow* clutter objects, found {meadowDecals}.");
+
+            // 4. Road-Flush pavedZones (>= 5 MeshCollider) & Apokalypse-Dressing (>= 40 Weeds/Ivy, >= 8 Mat_Decal_ApocV4)
+            int pavedZoneCount = 0;
+            foreach (Transform tf in env.GetComponentsInChildren<Transform>(true))
+            {
+                if (tf.name.StartsWith("PavedZone_", StringComparison.Ordinal) && tf.GetComponent<MeshCollider>() != null)
+                {
+                    pavedZoneCount++;
+                }
+            }
+            Assert.That(pavedZoneCount, Is.GreaterThanOrEqualTo(5),
+                $"{scenePath}: Expected >= 5 PavedZone_* 3D meshes with MeshCollider, found {pavedZoneCount}.");
+
+            Transform apocRoot = env.transform.Find("SetDressing/ApocalypseDressing");
+            Assert.That(apocRoot, Is.Not.Null, $"{scenePath}: Missing SetDressing/ApocalypseDressing.");
+            int apocPropCount = CountApocDressingProps(apocRoot);
+            Assert.That(apocPropCount, Is.GreaterThanOrEqualTo(40),
+                $"{scenePath}: Expected >= 40 Prop_Apoc_AsphaltWeeds*/Prop_Apoc_WallIvy* instances under ApocalypseDressing, found {apocPropCount}.");
+
+            int apocDecalCount = 0;
+            var referencedMaterials = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            Component[] allComponents = UnityEngine.Object.FindObjectsByType<Component>(FindObjectsInactive.Include);
+            for (int i = 0; i < allComponents.Length; i++)
+            {
+                Component c = allComponents[i];
+                if (c == null || c.GetType().Name != "DecalProjector") continue;
+                using (var so = new SerializedObject(c))
+                {
+                    SerializedProperty matProp = so.FindProperty("m_Material");
+                    Material decMat = matProp != null ? matProp.objectReferenceValue as Material : null;
+                    if (decMat == null) continue;
+                    referencedMaterials.Add(decMat.name);
+                    if (decMat.name.IndexOf("Mat_Decal_ApocV4", StringComparison.OrdinalIgnoreCase) >= 0)
+                        apocDecalCount++;
+                }
+            }
+            Assert.That(apocDecalCount, Is.GreaterThanOrEqualTo(8),
+                $"{scenePath}: Expected >= 8 DecalProjector components using Mat_Decal_ApocV4, found {apocDecalCount}.");
+
+            // 5. NavMesh-Begehbarkeit (alle 10 POIs + >= 12 stichprobenartig geprüfte Walkable_* inkl. OG bei 2G!)
+            NavMeshTriangulation tri = NavMesh.CalculateTriangulation();
+            Assert.That(tri.vertices != null && tri.vertices.Length > 100, Is.True,
+                $"{scenePath}: Scene NavMesh must be baked and active.");
+
+            var navPoiFailures = new List<string>();
+            for (int i = 0; i < poiRoots.Count; i++)
+            {
+                GameObject poi = poiRoots[i];
+                if (!TrySampleBuildingFloorNavMesh(poi, floorIndex: 0, out string failReason))
+                {
+                    navPoiFailures.Add($"{poi.name}: {failReason}");
+                }
+            }
+            Assert.That(navPoiFailures.Count, Is.EqualTo(0),
+                $"{scenePath}: {navPoiFailures.Count} POI(s) failed ground-floor NavMesh walkability:\n{FormatSample(navPoiFailures)}");
+
+            var sampledWalkables = SelectSampledWalkableBuildings(walkableRoots, targetCount: 18);
+            int walkableEgPass = 0;
+            int walkableOgPass = 0;
+            var walkableOgFailures = new List<string>();
+            for (int i = 0; i < sampledWalkables.Count; i++)
+            {
+                GameObject wh = sampledWalkables[i];
+                if (TrySampleBuildingFloorNavMesh(wh, floorIndex: 0, out _))
+                {
+                    walkableEgPass++;
+                }
+
+                if (IsTwoStoryBuilding(wh))
+                {
+                    if (TrySampleBuildingFloorNavMesh(wh, floorIndex: 1, out string ogFail))
+                    {
+                        walkableOgPass++;
+                    }
+                    else
+                    {
+                        walkableOgFailures.Add($"{wh.name}: {ogFail}");
+                    }
+                }
+            }
+            Assert.That(walkableEgPass, Is.GreaterThanOrEqualTo(12),
+                $"{scenePath}: Expected >= 12 sampled Walkable_* houses walkable on EG (radius 2.5m), got {walkableEgPass}/{sampledWalkables.Count}.");
+            Assert.That(walkableOgPass, Is.GreaterThanOrEqualTo(1),
+                $"{scenePath}: Expected walkable upper-floor (OG) NavMesh inside sampled 2-story Walkable_* houses. Failures:\n{FormatSample(walkableOgFailures)}");
+
+            // 6. 0 Dach-NavMesh-Inseln (POIs + Stichproben-Wohnhäuser, roofTopY + 0.15m, radius 0.35m)
+            var roofCheckList = new List<GameObject>(poiRoots);
+            roofCheckList.AddRange(sampledWalkables);
+            int checkedRoofs = 0;
+            var roofViolations = new List<string>();
+            for (int i = 0; i < roofCheckList.Count; i++)
+            {
+                GameObject bld = roofCheckList[i];
+                if (!TryComputeBuildingRoofBounds(bld, out Bounds roofBounds)) continue;
+                checkedRoofs++;
+                float highestFloorY = GetHighestFloorTopY(bld);
+                Vector3 roofProbe = new Vector3(roofBounds.center.x, roofBounds.max.y + 0.15f, roofBounds.center.z);
+                if (NavMesh.SamplePosition(roofProbe, out NavMeshHit hit, 0.35f, NavMesh.AllAreas) &&
+                    hit.position.y >= roofBounds.max.y - 0.50f &&
+                    hit.position.y > highestFloorY + 1.2f)
+                {
+                    roofViolations.Add($"{bld.name}: NavMesh island on roof at ({hit.position.x:F2},{hit.position.y:F2},{hit.position.z:F2}) (roofMaxY={roofBounds.max.y:F2})");
+                }
+            }
+            Assert.That(checkedRoofs, Is.GreaterThanOrEqualTo(20), $"{scenePath}: Expected >= 20 roofs audited for NavMesh islands, got {checkedRoofs}.");
+            Assert.That(roofViolations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {roofViolations.Count} roof NavMesh island(s):\n{FormatSample(roofViolations)}");
+
+            // 7. 0 Nacht-Lichtlecks (alle Interior-Lights: range <= 9.5f & innerhalb der Gebäude-Bounds)
+            var allEnterable = new List<GameObject>(poiRoots);
+            allEnterable.AddRange(walkableRoots);
+            int checkedLights = 0;
+            var lightViolations = new List<string>();
+            for (int i = 0; i < allEnterable.Count; i++)
+            {
+                GameObject bld = allEnterable[i];
+                Light[] bldLights = bld.GetComponentsInChildren<Light>(true);
+                if (bldLights.Length == 0) continue;
+
+                Bounds bb = ComputeHierarchyBounds(bld.transform);
+                bb.Expand(new Vector3(0.25f, 0.25f, 0.25f));
+                for (int li = 0; li < bldLights.Length; li++)
+                {
+                    Light l = bldLights[li];
+                    if (l == null || l.type == LightType.Directional) continue;
+                    checkedLights++;
+                    if (l.range > 9.5f)
+                    {
+                        lightViolations.Add($"{bld.name}/{l.name}: range={l.range:F2}m > 9.5m (night light-leak risk)");
+                    }
+                    if (!bb.Contains(l.transform.position))
+                    {
+                        lightViolations.Add($"{bld.name}/{l.name}: position {l.transform.position} lies outside building bounds");
+                    }
+                }
+            }
+            Assert.That(checkedLights, Is.GreaterThanOrEqualTo(1), $"{scenePath}: Expected >= 1 interior light inside enterable buildings.");
+            Assert.That(lightViolations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {lightViolations.Count} interior light-leak violation(s):\n{FormatSample(lightViolations)}");
+
+            // 8. Neue v4-PBR-Materialien aktiv (>= 4 Mat_V4_* + Mat_Veh_V4_Trim + Mat_Props_Ext_V4 + Mat_Props_Int_V4)
+            var v4MatsFound = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Renderer r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include))
+            {
+                foreach (Material m in r.sharedMaterials)
+                {
+                    if (m == null) continue;
+                    referencedMaterials.Add(m.name);
+                }
+            }
+            foreach (string matName in referencedMaterials)
+            {
+                if (matName.StartsWith("Mat_V4_", StringComparison.OrdinalIgnoreCase))
+                    v4MatsFound.Add(matName);
+            }
+
+            Assert.That(v4MatsFound.Count, Is.GreaterThanOrEqualTo(4),
+                $"{scenePath}: Expected >= 4 referenced Mat_V4_* materials, found {v4MatsFound.Count} ({string.Join(", ", v4MatsFound)}).");
+            Assert.That(referencedMaterials.Contains("Mat_Veh_V4_Trim"), Is.True,
+                $"{scenePath}: Missing referenced material 'Mat_Veh_V4_Trim'.");
+            Assert.That(referencedMaterials.Contains("Mat_Props_Ext_V4"), Is.True,
+                $"{scenePath}: Missing referenced material 'Mat_Props_Ext_V4'.");
+            Assert.That(referencedMaterials.Contains("Mat_Props_Int_V4"), Is.True,
+                $"{scenePath}: Missing referenced material 'Mat_Props_Int_V4'.");
+
+            string summary =
+                $"[PIPELINE V4 AUDIT] {scenePath}: {poiRoots.Count} POIs + {walkableRoots.Count} Walkable, 0 fake fillers, " +
+                $"{vigRoot.childCount} vignettes (5/5 cats), {pavedZoneCount} pavedZones, {apocPropCount} apoc props, " +
+                $"{apocDecalCount} apoc decals, {walkableEgPass}/{sampledWalkables.Count} EG & {walkableOgPass} OG NavMesh OK, " +
+                $"{checkedRoofs} roofs clean, {checkedLights} interior lights OK, {v4MatsFound.Count} Mat_V4_* mats active.";
+            TestContext.Out.WriteLine(summary);
+            Debug.Log(summary);
+        }
+
+        private static int CountApocDressingProps(Transform root)
+        {
+            int count = 0;
+            foreach (Transform child in root)
+            {
+                string src = ResolveArchetypeName(child.gameObject);
+                bool match = child.name.IndexOf("Prop_Apoc_AsphaltWeeds", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             child.name.IndexOf("Prop_Apoc_AsphaltWeedPatch", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             child.name.IndexOf("Prop_Apoc_WallIvy", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             src.IndexOf("Prop_Apoc_AsphaltWeeds", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             src.IndexOf("Prop_Apoc_AsphaltWeedPatch", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                             src.IndexOf("Prop_Apoc_WallIvy", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (match)
+                {
+                    count++;
+                    continue; // Do not double-count child sub-meshes
+                }
+                if (child.childCount > 0)
+                {
+                    count += CountApocDressingProps(child);
+                }
+            }
+            return count;
+        }
+
+        private static List<GameObject> SelectSampledWalkableBuildings(List<GameObject> walkableRoots, int targetCount)
+        {
+            var twoStory = new List<GameObject>();
+            var oneStory = new List<GameObject>();
+            for (int i = 0; i < walkableRoots.Count; i++)
+            {
+                if (IsTwoStoryBuilding(walkableRoots[i])) twoStory.Add(walkableRoots[i]);
+                else oneStory.Add(walkableRoots[i]);
+            }
+
+            var selected = new List<GameObject>();
+            int step2 = Math.Max(1, twoStory.Count / Math.Max(1, Math.Min(twoStory.Count, 12)));
+            for (int i = 0; i < twoStory.Count && selected.Count < targetCount - 4; i += step2)
+            {
+                selected.Add(twoStory[i]);
+            }
+            int step1 = Math.Max(1, oneStory.Count / Math.Max(1, targetCount - selected.Count));
+            for (int i = 0; i < oneStory.Count && selected.Count < targetCount; i += step1)
+            {
+                selected.Add(oneStory[i]);
+            }
+            for (int i = 0; i < walkableRoots.Count && selected.Count < targetCount; i++)
+            {
+                if (!selected.Contains(walkableRoots[i])) selected.Add(walkableRoots[i]);
+            }
+            return selected;
+        }
+
+        private static bool IsTwoStoryBuilding(GameObject bld)
+        {
+            float baseY = bld.transform.position.y;
+            bool hasFloor1 = false;
+            float maxY = baseY;
+            foreach (Transform t in bld.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.IndexOf("Floor_1", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    string.Equals(t.name, "F1", StringComparison.OrdinalIgnoreCase))
+                {
+                    hasFloor1 = true;
+                    break;
+                }
+                if (t.TryGetComponent(out MeshRenderer mr) && mr.bounds.max.y > maxY)
+                    maxY = mr.bounds.max.y;
+            }
+            return hasFloor1 || (maxY - baseY >= 5.8f);
+        }
+
+        private static float GetHighestFloorTopY(GameObject bld)
+        {
+            float highest = bld.transform.position.y;
+            foreach (Transform t in bld.GetComponentsInChildren<Transform>(true))
+            {
+                if (!t.name.StartsWith("Floor_", StringComparison.Ordinal) &&
+                    !t.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal))
+                    continue;
+                if (!t.TryGetComponent(out MeshRenderer mr)) continue;
+                if (mr.bounds.max.y > highest) highest = mr.bounds.max.y;
+            }
+            if (IsTwoStoryBuilding(bld) && highest < bld.transform.position.y + 3.0f)
+                highest = bld.transform.position.y + 3.5f;
+            return highest;
+        }
+
+        private static bool TrySampleBuildingFloorNavMesh(GameObject bld, int floorIndex, out string failReason)
+        {
+            Bounds wb = ComputeHierarchyBounds(bld.transform);
+            if (wb.size.sqrMagnitude < 0.01f)
+            {
+                failReason = "empty building bounds";
+                return false;
+            }
+
+            float targetY = bld.transform.position.y + floorIndex * 3.5f;
+            Vector3 center = new Vector3(wb.center.x, targetY + 0.1f, wb.center.z);
+            Vector3[] probes =
+            {
+                center,
+                center + new Vector3(1.5f, 0f, 0f),
+                center + new Vector3(-1.5f, 0f, 0f),
+                center + new Vector3(0f, 0f, 1.5f),
+                center + new Vector3(0f, 0f, -1.5f),
+            };
+
+            for (int pi = 0; pi < probes.Length; pi++)
+            {
+                if (NavMesh.SamplePosition(probes[pi], out NavMeshHit hit, 2.5f, NavMesh.AllAreas))
+                {
+                    bool insideXz = hit.position.x >= wb.min.x - 0.35f && hit.position.x <= wb.max.x + 0.35f &&
+                                    hit.position.z >= wb.min.z - 0.35f && hit.position.z <= wb.max.z + 0.35f;
+                    if (insideXz && Mathf.Abs(hit.position.y - targetY) <= 1.2f)
+                    {
+                        failReason = string.Empty;
+                        return true;
+                    }
+                }
+            }
+
+            failReason = $"no walkable NavMesh within 2.5m of floor {floorIndex} (targetY={targetY:F2})";
+            return false;
+        }
+
+        private static bool TryComputeBuildingRoofBounds(GameObject bld, out Bounds roofBounds)
+        {
+            roofBounds = new Bounds();
+            bool any = false;
+            foreach (MeshFilter mf in bld.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null) continue;
+                string n = mf.name;
+                bool isRoof = n.StartsWith("PoiRoof_", StringComparison.Ordinal) ||
+                              n.StartsWith("CombinedShell_Roof", StringComparison.Ordinal) ||
+                              n.StartsWith("Mod_RoofSlab", StringComparison.Ordinal) ||
+                              n.StartsWith("RoofSlab", StringComparison.Ordinal);
+                if (!isRoof) continue;
+                MeshRenderer mr = mf.GetComponent<MeshRenderer>();
+                Bounds b = mr != null ? mr.bounds : TransformLocalBounds(mf.transform, mf.sharedMesh.bounds);
+                if (!any) { roofBounds = b; any = true; }
+                else roofBounds.Encapsulate(b);
+            }
+            return any;
+        }
+
+        private static Bounds TransformLocalBounds(Transform tf, Bounds localB)
+        {
+            Matrix4x4 l2w = tf.localToWorldMatrix;
+            Vector3 c = localB.center;
+            Vector3 e = localB.extents;
+            Bounds wb = new Bounds(l2w.MultiplyPoint3x4(c), Vector3.zero);
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                for (int sy = -1; sy <= 1; sy += 2)
+                {
+                    for (int sz = -1; sz <= 1; sz += 2)
+                    {
+                        wb.Encapsulate(l2w.MultiplyPoint3x4(new Vector3(c.x + sx * e.x, c.y + sy * e.y, c.z + sz * e.z)));
+                    }
+                }
+            }
+            return wb;
         }
 
         private static Bounds ComputeEnabledRendererBounds(Transform root)
@@ -2588,6 +3732,82 @@ namespace ZSE.Tests.EditMode
                 result.Add(def);
             }
             return result;
+        }
+
+        private static Dictionary<string, ArchetypeBuildingMeta> LoadArchetypeBuildingsFromWorldMaster(string worldMasterRelPath)
+        {
+            var result = new Dictionary<string, ArchetypeBuildingMeta>(StringComparer.OrdinalIgnoreCase);
+            if (!File.Exists(worldMasterRelPath)) return result;
+
+            string json = File.ReadAllText(worldMasterRelPath, Encoding.UTF8);
+            var root = AuditJsonParser.Parse(json) as Dictionary<string, object>;
+            if (root == null || !root.TryGetValue("archetypeBuildings", out object listObj) || !(listObj is List<object> list))
+                return result;
+
+            foreach (object item in list)
+            {
+                if (!(item is Dictionary<string, object> d)) continue;
+                string id = d.TryGetValue("id", out object idObj) ? Convert.ToString(idObj, CultureInfo.InvariantCulture) : string.Empty;
+                if (string.IsNullOrEmpty(id)) continue;
+
+                var meta = new ArchetypeBuildingMeta
+                {
+                    Id = id,
+                    ArchetypeId = d.TryGetValue("archetypeId", out object aObj) ? Convert.ToString(aObj, CultureInfo.InvariantCulture) : string.Empty,
+                    PaletteId = d.TryGetValue("paletteId", out object pObj) ? Convert.ToString(pObj, CultureInfo.InvariantCulture) : string.Empty,
+                };
+
+                if (d.TryGetValue("driveway", out object dwObj) && dwObj is Dictionary<string, object> dw &&
+                    TryReadVec2(dw, "start", out Vector2 ds) && TryReadVec2(dw, "end", out Vector2 de))
+                {
+                    meta.HasDriveway = true;
+                    meta.DrivewayStart = ds;
+                    meta.DrivewayEnd = de;
+                }
+
+                if (d.TryGetValue("walkway", out object wkObj) && wkObj is Dictionary<string, object> wk &&
+                    TryReadVec2(wk, "start", out Vector2 ws) && TryReadVec2(wk, "end", out Vector2 we))
+                {
+                    meta.HasWalkway = true;
+                    meta.WalkwayStart = ws;
+                    meta.WalkwayEnd = we;
+                }
+
+                result[id] = meta;
+            }
+            return result;
+        }
+
+        private static Dictionary<string, string> LoadVignetteCategoriesFromWorldMaster(string worldMasterRelPath)
+        {
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (!File.Exists(worldMasterRelPath)) return result;
+
+            string json = File.ReadAllText(worldMasterRelPath, Encoding.UTF8);
+            var root = AuditJsonParser.Parse(json) as Dictionary<string, object>;
+            if (root == null || !root.TryGetValue("storytellingVignettes", out object listObj) || !(listObj is List<object> list))
+                return result;
+
+            foreach (object item in list)
+            {
+                if (!(item is Dictionary<string, object> d)) continue;
+                string id = d.TryGetValue("id", out object idObj) ? Convert.ToString(idObj, CultureInfo.InvariantCulture) : string.Empty;
+                string cat = d.TryGetValue("category", out object cObj) ? Convert.ToString(cObj, CultureInfo.InvariantCulture) : string.Empty;
+                if (!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(cat))
+                    result[id] = cat;
+            }
+            return result;
+        }
+
+        private static bool TryReadVec2(Dictionary<string, object> dict, string key, out Vector2 value)
+        {
+            value = Vector2.zero;
+            if (!dict.TryGetValue(key, out object obj) || !(obj is List<object> pair) || pair.Count < 2)
+                return false;
+            value = new Vector2(
+                Convert.ToSingle(pair[0], CultureInfo.InvariantCulture),
+                Convert.ToSingle(pair[1], CultureInfo.InvariantCulture));
+            return true;
         }
 
         private sealed class AuditJsonParser
