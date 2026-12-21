@@ -783,7 +783,8 @@ namespace ZSE.Tests.PlayMode
             Transform camTarget = combat.transform.Find("CameraTarget");
             Vector3 origin = camTarget != null ? camTarget.position : (combat.transform.position + Vector3.up * 0.65f);
 
-            combat.EquipWeaponsAndAttachments("melee_crowbar", "gun_sniper_308", WeaponAttachmentFlags.None, 30, switchToFirearm: true);
+            // Use pistol (non-lethal body shot) for shoulder + graze checks so enemy stays alive for the headshot check.
+            combat.EquipWeaponsAndAttachments("melee_crowbar", "gun_pistol_9mm", WeaponAttachmentFlags.None, 30, switchToFirearm: true);
             combat.SetCrouchOverrideForTest(false);
             combat.SetAimDownSightsInput(true);
             float waitAds = Time.realtimeSinceStartup + 2.0f;
@@ -803,15 +804,24 @@ namespace ZSE.Tests.PlayMode
             Vector3 zShoulder = zombie.WorldPosition + (Vector3.up * 1.12f) + (right * 0.18f);
             combat.RequestAttack((zShoulder - origin).normalized);
             Assert.That(zombie.State.CurrentHp, Is.LessThan(zHpBeforeShoulder), "Zombie shoulder/upper-chest shot must connect with body capsule.");
+            Assert.That(zombie.IsAlive, Is.True, "Non-lethal pistol shoulder shot must leave zombie alive for graze & skull checks.");
             Assert.That(combat.LastHitZone, Is.EqualTo(CombatHitZone.Body), "Zombie shoulder/upper-chest shot must classify as Body.");
 
             // Side-of-head graze (0.20m lateral from skull center) must NOT register a headshot
+            Physics.SyncTransforms();
             combat.TickLocomotionAndTimers(2.0, false, false);
             Vector3 zGraze = zombie.HeadWorldPosition + (right * 0.20f);
             combat.RequestAttack((zGraze - origin).normalized);
             Assert.That(combat.LastHitZone, Is.Not.EqualTo(CombatHitZone.Head), "Grazing 0.20m beside zombie skull must NOT be a Headshot.");
 
-            // Direct head center shot MUST be Head and kill (112 * 1.75 = 196 > 95)
+            // Direct head center shot with .308 sniper MUST be Head and kill (112 * 1.75 = 196 > 95)
+            combat.EquipWeaponsAndAttachments("melee_crowbar", "gun_sniper_308", WeaponAttachmentFlags.None, 30, switchToFirearm: true);
+            combat.SetAimDownSightsInput(true);
+            waitAds = Time.realtimeSinceStartup + 2.0f;
+            while (combat.AdsBlend01 < 0.95f && Time.realtimeSinceStartup < waitAds)
+            {
+                yield return null;
+            }
             Physics.SyncTransforms();
             combat.TickLocomotionAndTimers(2.0, false, false);
             combat.RequestAttack((zombie.HeadWorldPosition - origin).normalized);
@@ -821,7 +831,15 @@ namespace ZSE.Tests.PlayMode
             Object.Destroy(zombie.gameObject);
             yield return null;
 
-            // Verify Raider
+            // Verify Raider (switch back to non-lethal pistol for shoulder + graze)
+            combat.EquipWeaponsAndAttachments("melee_crowbar", "gun_pistol_9mm", WeaponAttachmentFlags.None, 30, switchToFirearm: true);
+            combat.SetAimDownSightsInput(true);
+            waitAds = Time.realtimeSinceStartup + 2.0f;
+            while (combat.AdsBlend01 < 0.95f && Time.realtimeSinceStartup < waitAds)
+            {
+                yield return null;
+            }
+
             RaiderEnemyController raider = CloneRaiderAt(raiderTemplate, "Raider_TightHead", arena + (fwd * 4.5f), Quaternion.LookRotation(-fwd, Vector3.up), 4242);
             Physics.SyncTransforms();
             AssertTightEnemyColliders(raider.gameObject, raider.HeadCollider, raider.HeadWorldPosition, "Raider");
@@ -831,13 +849,23 @@ namespace ZSE.Tests.PlayMode
             Vector3 rShoulder = raider.WorldPosition + (Vector3.up * 1.12f) + (right * 0.18f);
             combat.RequestAttack((rShoulder - origin).normalized);
             Assert.That(raider.State.CurrentHp, Is.LessThan(rHpBeforeShoulder), "Raider shoulder/upper-chest shot must connect with body capsule.");
+            Assert.That(raider.IsAlive, Is.True, "Non-lethal pistol shoulder shot must leave raider alive for graze & skull checks.");
             Assert.That(combat.LastHitZone, Is.EqualTo(CombatHitZone.Body), "Raider shoulder/upper-chest shot must classify as Body.");
 
+            Physics.SyncTransforms();
             combat.TickLocomotionAndTimers(2.0, false, false);
             Vector3 rGraze = raider.HeadWorldPosition + (right * 0.20f);
             combat.RequestAttack((rGraze - origin).normalized);
             Assert.That(combat.LastHitZone, Is.Not.EqualTo(CombatHitZone.Head), "Grazing 0.20m beside raider skull must NOT be a Headshot.");
 
+            combat.EquipWeaponsAndAttachments("melee_crowbar", "gun_sniper_308", WeaponAttachmentFlags.None, 30, switchToFirearm: true);
+            combat.SetAimDownSightsInput(true);
+            waitAds = Time.realtimeSinceStartup + 2.0f;
+            while (combat.AdsBlend01 < 0.95f && Time.realtimeSinceStartup < waitAds)
+            {
+                yield return null;
+            }
+            Physics.SyncTransforms();
             combat.TickLocomotionAndTimers(2.0, false, false);
             combat.RequestAttack((raider.HeadWorldPosition - origin).normalized);
             Assert.That(combat.LastHitZone, Is.EqualTo(CombatHitZone.Head), "Direct raider skull shot must classify as Head.");
