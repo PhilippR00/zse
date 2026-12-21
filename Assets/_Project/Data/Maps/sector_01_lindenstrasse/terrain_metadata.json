@@ -3,77 +3,101 @@
   "worldSizeMeters": 600.0,
   "heightmapResolution": 1025,
   "maxElevationMeters": 42.0,
-  "minHeightMeters": 3.823,
+  "minHeightMeters": 4.1299,
   "maxHeightMeters": 30.6396,
-  "maxTerrainSlopeDegrees": 45.74,
-  "meanTerrainSlopeDegrees": 6.35,
+  "maxTerrainSlopeDegrees": 56.47,
+  "meanTerrainSlopeDegrees": 6.33,
   "heightmapFile": "terrain_heightmap.raw",
   "splatmapFile": "terrain_splatmap.png",
   "pois": {
     "poi_linden_apotheke": {
       "center": [
-        322.0,
-        320.0
+        318.0,
+        318.0
       ],
       "footprintMeters": [
         12.0,
         12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.35
+      "padElevationMeters": 11.4
     },
     "poi_nahkauf_markt": {
       "center": [
-        252.0,
-        250.0
+        268.0,
+        266.0
       ],
       "footprintMeters": [
         18.0,
         14.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 9.1
+      "padElevationMeters": 9.5
     },
     "poi_arztpraxis_nord": {
       "center": [
-        334.0,
-        434.0
+        322.0,
+        444.0
       ],
       "footprintMeters": [
         14.0,
         12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.05
+      "padElevationMeters": 11.25
     },
     "poi_kfz_werkstatt": {
       "center": [
-        504.0,
-        336.0
+        492.0,
+        344.0
       ],
       "footprintMeters": [
         18.0,
         14.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.65
+      "padElevationMeters": 12.0
     },
     "poi_reihenhaus_west": {
       "center": [
-        156.0,
-        330.0
+        184.0,
+        332.0
       ],
       "footprintMeters": [
         12.0,
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 9.4
+      "padElevationMeters": 9.6
     },
     "poi_efh_park": {
       "center": [
-        176.0,
-        424.0
+        244.0,
+        444.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.65
+    },
+    "poi_garagenhof_sw": {
+      "center": [
+        182.0,
+        184.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 4.2
+    },
+    "poi_sanitaetszelt_sued": {
+      "center": [
+        270.0,
+        118.0
       ],
       "footprintMeters": [
         12.0,
@@ -82,21 +106,359 @@
       "rotationY": 0.0,
       "padElevationMeters": 9.45
     },
-    "poi_garagenhof_sw": {
+    "poi_wachposten_so": {
       "center": [
-        152.0,
-        178.0
+        424.0,
+        174.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 9.5
+    },
+    "poi_trafo_nordost": {
+      "center": [
+        408.0,
+        434.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.45
+    }
+  },
+  "playerSpawns": {
+    "sp_west_bunkerweg": {
+      "position": [
+        54.0,
+        298.0
+      ],
+      "elevationMeters": 9.35
+    },
+    "sp_sw_heckenweg": {
+      "position": [
+        156.0,
+        80.0
+      ],
+      "elevationMeters": 9.45
+    },
+    "sp_nw_waldrand": {
+      "position": [
+        96.0,
+        488.0
+      ],
+      "elevationMeters": 12.0
+    },
+    "sp_so_feldweg": {
+      "position": [
+        518.0,
+        108.0
+      ],
+      "elevationMeters": 6.95
+    }
+  },
+  "exfils": {
+    "ex_quiet_nordpark": {
+      "position": [
+        298.0,
+        572.0
+      ],
+      "elevationMeters": 11.65
+    },
+    "ex_quiet_ostbruecke": {
+      "position": [
+        574.0,
+        312.0
+      ],
+      "elevationMeters": 11.5
+    },
+    "ex_loud_kreuzung": {
+      "position": [
+        298.0,
+        296.0
+      ],
+      "elevationMeters": 10.9
+    },
+    "ex_loud_checkpoint": {
+      "position": [
+        296.0,
+        146.0
+      ],
+      "elevationMeters": 10.25
+    }
+  },
+  "archetypeBuildings": {
+    "res_w01_eichen_s1": {
+      "center": [
+        136.0,
+        102.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 7.25
+    },
+    "res_w02_eichen_s2": {
+      "center": [
+        136.0,
+        128.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 6.2
+    },
+    "res_w03_eichen_sw1": {
+      "center": [
+        138.0,
+        166.0
       ],
       "footprintMeters": [
         12.0,
         8.0
       ],
-      "rotationY": 0.0,
-      "padElevationMeters": 4.7
+      "rotationY": 90.0,
+      "padElevationMeters": 5.35
     },
-    "poi_sanitaetszelt_sued": {
+    "res_w04_eichen_sw2": {
       "center": [
-        264.0,
+        138.0,
+        188.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 5.2
+    },
+    "res_w05_eichen_sw3": {
+      "center": [
+        138.0,
+        210.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 6.0
+    },
+    "res_w06_eichen_m1": {
+      "center": [
+        138.0,
+        238.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 7.45
+    },
+    "res_w07_eichen_m2": {
+      "center": [
+        140.0,
+        260.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 8.35
+    },
+    "res_w08_eichen_m3": {
+      "center": [
+        138.0,
+        282.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 8.5
+    },
+    "res_w09_eichen_n1": {
+      "center": [
+        144.0,
+        334.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 9.35
+    },
+    "res_w10_eichen_n2": {
+      "center": [
+        146.0,
+        356.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 9.25
+    },
+    "res_w11_birken_s1": {
+      "center": [
+        118.0,
+        362.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 9.95
+    },
+    "res_w12_birken_n1": {
+      "center": [
+        148.0,
+        404.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 180.0,
+      "padElevationMeters": 10.75
+    },
+    "res_w13_birken_n2": {
+      "center": [
+        120.0,
+        418.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 180.0,
+      "padElevationMeters": 12.85
+    },
+    "res_sw01_nahkauf_w1": {
+      "center": [
+        184.0,
+        246.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 270.0,
+      "padElevationMeters": 7.6
+    },
+    "res_sw02_nahkauf_w2": {
+      "center": [
+        186.0,
+        274.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 270.0,
+      "padElevationMeters": 8.75
+    },
+    "res_sw03_kast_s1": {
+      "center": [
+        184.0,
+        206.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 4.9
+    },
+    "res_sw04_kast_s2": {
+      "center": [
+        212.0,
+        202.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 6.8
+    },
+    "res_sw05_kast_s3": {
+      "center": [
+        240.0,
+        202.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 8.65
+    },
+    "res_sw06_kast_s4": {
+      "center": [
+        268.0,
+        202.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 10.25
+    },
+    "res_sw07_sued_n1": {
+      "center": [
+        212.0,
+        166.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 180.0,
+      "padElevationMeters": 6.8
+    },
+    "res_sw08_sued_n2": {
+      "center": [
+        238.0,
+        166.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 180.0,
+      "padElevationMeters": 8.4
+    },
+    "res_sw09_sued_n3": {
+      "center": [
+        266.0,
+        166.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 180.0,
+      "padElevationMeters": 9.9
+    },
+    "res_sw10_sued_s1": {
+      "center": [
+        182.0,
         124.0
       ],
       "footprintMeters": [
@@ -104,397 +466,431 @@
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 9.35
+      "padElevationMeters": 8.95
     },
-    "poi_wachposten_so": {
+    "res_sw11_sued_s2": {
       "center": [
-        428.0,
-        182.0
+        206.0,
+        124.0
       ],
       "footprintMeters": [
-        10.0,
-        8.0
+        12.0,
+        10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 9.55
+      "padElevationMeters": 10.1
     },
-    "poi_trafo_nordost": {
+    "res_sw12_sued_s3": {
       "center": [
-        432.0,
-        424.0
+        234.0,
+        124.0
       ],
       "footprintMeters": [
-        10.0,
-        8.0
+        12.0,
+        10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 12.1
-    }
-  },
-  "playerSpawns": {
-    "sp_west_bunkerweg": {
-      "position": [
-        54.0,
-        302.0
-      ],
-      "elevationMeters": 9.55
+      "padElevationMeters": 10.2
     },
-    "sp_sw_heckenweg": {
-      "position": [
-        138.0,
-        80.0
-      ],
-      "elevationMeters": 8.35
-    },
-    "sp_nw_waldrand": {
-      "position": [
-        80.0,
-        478.0
-      ],
-      "elevationMeters": 13.2
-    },
-    "sp_so_feldweg": {
-      "position": [
-        524.0,
-        114.0
-      ],
-      "elevationMeters": 7.0
-    }
-  },
-  "exfils": {
-    "ex_quiet_nordpark": {
-      "position": [
-        302.0,
-        566.0
-      ],
-      "elevationMeters": 11.7
-    },
-    "ex_quiet_ostbruecke": {
-      "position": [
-        566.0,
-        296.0
-      ],
-      "elevationMeters": 11.55
-    },
-    "ex_loud_kreuzung": {
-      "position": [
-        296.0,
-        296.0
-      ],
-      "elevationMeters": 10.8
-    },
-    "ex_loud_checkpoint": {
-      "position": [
-        288.0,
-        152.0
-      ],
-      "elevationMeters": 10.1
-    }
-  },
-  "archetypeBuildings": {
-    "res_01_linden_mfh_nw": {
+    "res_sw13_sued_s4": {
       "center": [
-        268.0,
-        326.0
+        180.0,
+        98.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 270.0,
+      "padElevationMeters": 10.5
+    },
+    "res_c01_linden_mfh_nw": {
+      "center": [
+        272.0,
+        322.0
       ],
       "footprintMeters": [
         14.0,
         12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.35
+      "padElevationMeters": 10.5
     },
-    "res_02_linden_mfh_so": {
+    "res_c02_bunker_mfh_w": {
       "center": [
-        328.0,
-        266.0
+        244.0,
+        322.0
+      ],
+      "footprintMeters": [
+        14.0,
+        12.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 9.3
+    },
+    "res_c03_bunker_n1": {
+      "center": [
+        216.0,
+        322.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 180.0,
+      "padElevationMeters": 8.6
+    },
+    "res_c04_linden_w1": {
+      "center": [
+        274.0,
+        350.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 270.0,
+      "padElevationMeters": 10.45
+    },
+    "res_c05_eichen_o1": {
+      "center": [
+        190.0,
+        362.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90.0,
+      "padElevationMeters": 9.8
+    },
+    "res_c06_bunker_e_n1": {
+      "center": [
+        386.0,
+        320.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 180.0,
+      "padElevationMeters": 10.9
+    },
+    "res_c07_bunker_e_n2": {
+      "center": [
+        418.0,
+        322.0
       ],
       "footprintMeters": [
         14.0,
         12.0
       ],
       "rotationY": 180.0,
-      "padElevationMeters": 11.2
+      "padElevationMeters": 11.1
     },
-    "res_03_bunker_mfh_w": {
+    "res_se01_linden_mfh_so": {
       "center": [
-        216.0,
-        320.0
+        322.0,
+        272.0
       ],
       "footprintMeters": [
         14.0,
         12.0
       ],
-      "rotationY": 270.0,
-      "padElevationMeters": 8.55
+      "rotationY": 180.0,
+      "padElevationMeters": 11.1
     },
-    "res_04_linden_mfh_n": {
+    "res_se02_bunker_s1": {
       "center": [
-        274.0,
-        418.0
-      ],
-      "footprintMeters": [
-        14.0,
-        12.0
-      ],
-      "rotationY": 0.0,
-      "padElevationMeters": 10.35
-    },
-    "res_05_eichen_row_1": {
-      "center": [
-        160.0,
-        356.0
-      ],
-      "footprintMeters": [
-        12.0,
-        8.0
-      ],
-      "rotationY": 0.0,
-      "padElevationMeters": 9.2
-    },
-    "res_06_eichen_row_2": {
-      "center": [
-        162.0,
-        370.0
-      ],
-      "footprintMeters": [
-        12.0,
-        8.0
-      ],
-      "rotationY": 0.0,
-      "padElevationMeters": 8.85
-    },
-    "res_07_eichen_row_3": {
-      "center": [
-        164.0,
-        384.0
-      ],
-      "footprintMeters": [
-        12.0,
-        8.0
-      ],
-      "rotationY": 0.0,
-      "padElevationMeters": 9.1
-    },
-    "res_08_bunker_row_w1": {
-      "center": [
-        104.0,
+        352.0,
         272.0
       ],
       "footprintMeters": [
         12.0,
         8.0
       ],
-      "rotationY": 90.0,
-      "padElevationMeters": 8.55
+      "rotationY": 180.0,
+      "padElevationMeters": 10.75
     },
-    "res_09_bunker_row_w2": {
+    "res_se03_bunker_s2": {
       "center": [
-        88.0,
-        274.0
-      ],
-      "footprintMeters": [
-        12.0,
-        8.0
-      ],
-      "rotationY": 90.0,
-      "padElevationMeters": 8.5
-    },
-    "res_10_acker_row_1": {
-      "center": [
-        342.0,
-        248.0
-      ],
-      "footprintMeters": [
-        12.0,
-        8.0
-      ],
-      "rotationY": 270.0,
-      "padElevationMeters": 10.85
-    },
-    "res_11_acker_row_2": {
-      "center": [
-        358.0,
-        246.0
-      ],
-      "footprintMeters": [
-        12.0,
-        8.0
-      ],
-      "rotationY": 270.0,
-      "padElevationMeters": 11.25
-    },
-    "res_12_kastanien_dh_1": {
-      "center": [
-        174.0,
-        240.0
+        382.0,
+        272.0
       ],
       "footprintMeters": [
         16.0,
         10.0
       ],
-      "rotationY": 270.0,
-      "padElevationMeters": 6.95
+      "rotationY": 180.0,
+      "padElevationMeters": 10.75
     },
-    "res_13_kastanien_dh_2": {
+    "res_se04_bunker_s3": {
       "center": [
-        206.0,
-        194.0
-      ],
-      "footprintMeters": [
-        16.0,
-        10.0
-      ],
-      "rotationY": 90.0,
-      "padElevationMeters": 6.05
-    },
-    "res_14_acker_dh_1": {
-      "center": [
-        374.0,
-        194.0
-      ],
-      "footprintMeters": [
-        16.0,
-        10.0
-      ],
-      "rotationY": 90.0,
-      "padElevationMeters": 10.05
-    },
-    "res_15_linden_dh_n": {
-      "center": [
-        334.0,
-        396.0
-      ],
-      "footprintMeters": [
-        16.0,
-        10.0
-      ],
-      "rotationY": 0.0,
-      "padElevationMeters": 10.9
-    },
-    "res_16_birken_efh_1": {
-      "center": [
-        104.0,
-        342.0
-      ],
-      "footprintMeters": [
-        12.0,
-        10.0
-      ],
-      "rotationY": 90.0,
-      "padElevationMeters": 9.8
-    },
-    "res_17_birken_efh_2": {
-      "center": [
-        74.0,
-        354.0
-      ],
-      "footprintMeters": [
-        12.0,
-        10.0
-      ],
-      "rotationY": 90.0,
-      "padElevationMeters": 10.7
-    },
-    "res_18_eichen_efh_sw": {
-      "center": [
-        104.0,
-        186.0
+        416.0,
+        272.0
       ],
       "footprintMeters": [
         12.0,
         10.0
       ],
       "rotationY": 180.0,
-      "padElevationMeters": 6.85
+      "padElevationMeters": 10.7
     },
-    "res_19_eichen_efh_s": {
+    "res_se05_acker_n1": {
       "center": [
-        158.0,
-        120.0
+        324.0,
+        240.0
       ],
       "footprintMeters": [
         12.0,
         10.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 7.55
+      "padElevationMeters": 10.9
     },
-    "res_20_sued_efh_1": {
+    "res_se06_acker_n2": {
       "center": [
-        214.0,
-        120.0
+        352.0,
+        240.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.15
+    },
+    "res_se07_acker_n3": {
+      "center": [
+        380.0,
+        236.0
       ],
       "footprintMeters": [
         12.0,
         10.0
       ],
-      "rotationY": 90.0,
-      "padElevationMeters": 10.45
+      "rotationY": 0.0,
+      "padElevationMeters": 11.1
     },
-    "res_21_sued_efh_2": {
+    "res_se08_acker_n4": {
       "center": [
-        342.0,
-        130.0
+        428.0,
+        236.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 270.0,
+      "padElevationMeters": 10.6
+    },
+    "res_se09_acker_s1": {
+      "center": [
+        324.0,
+        182.0
       ],
       "footprintMeters": [
         12.0,
         10.0
       ],
-      "rotationY": 90.0,
-      "padElevationMeters": 9.35
+      "rotationY": 180.0,
+      "padElevationMeters": 10.65
     },
-    "res_22_acker_efh_e": {
+    "res_se10_acker_s2": {
       "center": [
-        398.0,
+        354.0,
+        182.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 180.0,
+      "padElevationMeters": 9.75
+    },
+    "res_se11_acker_s3": {
+      "center": [
+        386.0,
+        180.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 180.0,
+      "padElevationMeters": 9.65
+    },
+    "res_se12_sued_so1": {
+      "center": [
+        324.0,
+        124.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 9.8
+    },
+    "res_se13_sued_so2": {
+      "center": [
+        358.0,
+        124.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 9.45
+    },
+    "res_se14_sued_so3": {
+      "center": [
+        392.0,
+        126.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 9.9
+    },
+    "res_se15_sued_so4": {
+      "center": [
+        424.0,
+        126.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 9.5
+    },
+    "res_wr01_waldring_n1": {
+      "center": [
+        480.0,
+        164.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 6.8
+    },
+    "res_wr02_waldring_n2": {
+      "center": [
+        508.0,
+        150.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 180.0,
+      "padElevationMeters": 5.95
+    },
+    "res_wr03_waldring_s1": {
+      "center": [
+        478.0,
+        110.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 270.0,
+      "padElevationMeters": 7.45
+    },
+    "res_gw01_werk_n1": {
+      "center": [
+        472.0,
+        370.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0.0,
+      "padElevationMeters": 11.95
+    },
+    "res_gw02_werk_s1": {
+      "center": [
+        472.0,
+        318.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 180.0,
+      "padElevationMeters": 11.45
+    },
+    "res_gw03_werk_s2": {
+      "center": [
+        512.0,
+        318.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 180.0,
+      "padElevationMeters": 10.9
+    },
+    "res_gw04_sued_h1": {
+      "center": [
+        476.0,
+        266.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 270.0,
+      "padElevationMeters": 11.3
+    },
+    "res_gw05_sued_h2": {
+      "center": [
+        476.0,
         244.0
       ],
       "footprintMeters": [
-        12.0,
-        10.0
+        10.0,
+        8.0
       ],
       "rotationY": 270.0,
+      "padElevationMeters": 10.75
+    },
+    "res_gw06_sued_h3": {
+      "center": [
+        504.0,
+        268.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 90.0,
       "padElevationMeters": 11.15
     },
-    "res_23_bunker_efh_e": {
+    "res_pk01_shed_nw_edge": {
       "center": [
-        408.0,
-        320.0
+        206.0,
+        496.0
       ],
       "footprintMeters": [
-        12.0,
-        10.0
+        8.0,
+        6.0
       ],
-      "rotationY": 270.0,
-      "padElevationMeters": 10.9
+      "rotationY": 0.0,
+      "padElevationMeters": 14.7
     },
-    "res_24_birken_bung_1": {
+    "res_pk02_park_efh_n": {
       "center": [
-        118.0,
-        392.0
-      ],
-      "footprintMeters": [
-        12.0,
-        10.0
-      ],
-      "rotationY": 270.0,
-      "padElevationMeters": 11.6
-    },
-    "res_25_birken_bung_2": {
-      "center": [
-        80.0,
-        412.0
-      ],
-      "footprintMeters": [
-        12.0,
-        10.0
-      ],
-      "rotationY": 270.0,
-      "padElevationMeters": 14.45
-    },
-    "res_26_nord_bung_1": {
-      "center": [
-        232.0,
+        274.0,
         452.0
       ],
       "footprintMeters": [
@@ -502,199 +898,128 @@
         10.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 12.2
+      "padElevationMeters": 12.25
     },
-    "res_27_sued_bung_1": {
+    "res_pk03_shed_kleingarten": {
       "center": [
-        386.0,
-        132.0
+        220.0,
+        386.0
       ],
       "footprintMeters": [
-        12.0,
-        10.0
+        8.0,
+        6.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 9.45
+      "padElevationMeters": 10.0
     },
-    "res_28_linden_bung_s": {
+    "res_pk04_shed_arzt_s": {
       "center": [
-        316.0,
-        94.0
+        324.0,
+        410.0
       ],
       "footprintMeters": [
-        12.0,
-        10.0
+        8.0,
+        6.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 8.85
+      "padElevationMeters": 11.05
     },
-    "res_29_garage_nahkauf": {
+    "res_pk05_shed_ostpark": {
       "center": [
-        242.0,
-        272.0
+        422.0,
+        378.0
       ],
       "footprintMeters": [
-        10.0,
-        8.0
-      ],
-      "rotationY": 180.0,
-      "padElevationMeters": 8.55
-    },
-    "res_30_garage_birken": {
-      "center": [
-        104.0,
-        324.0
-      ],
-      "footprintMeters": [
-        10.0,
-        8.0
+        8.0,
+        6.0
       ],
       "rotationY": 90.0,
-      "padElevationMeters": 9.35
-    },
-    "res_31_garage_acker": {
-      "center": [
-        434.0,
-        232.0
-      ],
-      "footprintMeters": [
-        10.0,
-        8.0
-      ],
-      "rotationY": 180.0,
-      "padElevationMeters": 10.35
-    },
-    "res_32_garage_werkstatt": {
-      "center": [
-        488.0,
-        372.0
-      ],
-      "footprintMeters": [
-        10.0,
-        8.0
-      ],
-      "rotationY": 270.0,
       "padElevationMeters": 11.9
-    },
-    "res_33_shed_nw_garden": {
-      "center": [
-        174.0,
-        404.0
-      ],
-      "footprintMeters": [
-        8.0,
-        6.0
-      ],
-      "rotationY": 0.0,
-      "padElevationMeters": 9.45
-    },
-    "res_34_shed_park_w": {
-      "center": [
-        204.0,
-        488.0
-      ],
-      "footprintMeters": [
-        8.0,
-        6.0
-      ],
-      "rotationY": 90.0,
-      "padElevationMeters": 13.85
-    },
-    "res_35_shed_se_allot": {
-      "center": [
-        336.0,
-        188.0
-      ],
-      "footprintMeters": [
-        8.0,
-        6.0
-      ],
-      "rotationY": 270.0,
-      "padElevationMeters": 10.45
-    },
-    "res_36_shed_east_back": {
-      "center": [
-        384.0,
-        340.0
-      ],
-      "footprintMeters": [
-        8.0,
-        6.0
-      ],
-      "rotationY": 180.0,
-      "padElevationMeters": 11.2
     }
   },
   "pavedZones": {
     "pz_nahkauf_parking": {
       "center": [
-        266.0,
-        272.0
+        236.0,
+        265.0
       ],
       "sizeMeters": [
-        36.0,
-        26.0
+        40.0,
+        30.0
       ],
       "rotationY": 0.0,
       "surface": "asphalt",
-      "elevationMeters": 9.1
+      "elevationMeters": 9.5
     },
     "pz_apotheke_forecourt": {
       "center": [
-        316.0,
-        314.0
+        328.0,
+        322.0
       ],
       "sizeMeters": [
-        24.0,
-        22.0
+        28.0,
+        26.0
       ],
       "rotationY": 0.0,
       "surface": "concrete",
-      "elevationMeters": 11.35
+      "elevationMeters": 11.4
     },
     "pz_arztpraxis_apron": {
       "center": [
-        324.0,
-        434.0
+        322.0,
+        444.0
       ],
       "sizeMeters": [
-        32.0,
-        20.0
+        30.0,
+        24.0
       ],
       "rotationY": 0.0,
       "surface": "concrete",
-      "elevationMeters": 11.05
+      "elevationMeters": 11.25
     },
-    "pz_werkstatt_yard": {
+    "pz_werkstatt_yard_nord": {
       "center": [
-        488.0,
-        326.0
+        492.0,
+        342.0
       ],
       "sizeMeters": [
         52.0,
+        62.0
+      ],
+      "rotationY": 0.0,
+      "surface": "asphalt",
+      "elevationMeters": 12.0
+    },
+    "pz_werkstatt_yard_sued": {
+      "center": [
+        489.0,
+        256.0
+      ],
+      "sizeMeters": [
+        44.0,
         42.0
       ],
       "rotationY": 0.0,
       "surface": "asphalt",
-      "elevationMeters": 11.65
+      "elevationMeters": 12.0
     },
     "pz_checkpoint_triage": {
       "center": [
-        270.0,
-        128.0
+        272.0,
+        124.0
       ],
       "sizeMeters": [
-        28.0,
-        22.0
+        30.0,
+        26.0
       ],
       "rotationY": 0.0,
       "surface": "concrete",
-      "elevationMeters": 9.35
+      "elevationMeters": 9.45
     },
     "pz_garagenhof_yard": {
       "center": [
-        148.0,
-        166.0
+        182.0,
+        178.0
       ],
       "sizeMeters": [
         26.0,
@@ -702,20 +1027,20 @@
       ],
       "rotationY": 0.0,
       "surface": "concrete",
-      "elevationMeters": 4.7
+      "elevationMeters": 4.2
     },
     "pz_trafo_yard": {
       "center": [
-        436.0,
-        424.0
+        410.0,
+        434.0
       ],
       "sizeMeters": [
         24.0,
-        20.0
+        22.0
       ],
       "rotationY": 0.0,
       "surface": "asphalt",
-      "elevationMeters": 12.1
+      "elevationMeters": 11.45
     }
   }
 }

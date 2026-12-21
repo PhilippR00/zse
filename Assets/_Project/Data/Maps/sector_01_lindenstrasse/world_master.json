@@ -3,7 +3,7 @@
   "sectorId": "sector_01_lindenstrasse",
   "sceneName": "Map01_Lindenstrasse",
   "displayName": "Sektor 01: Lindenstraße",
-  "subtitle": "Mitteleuropäische Vorstadt-Quarantäne · Organisches Straßennetz, 36 begehbare Häuser, Eck-Apotheke & Gewerbehof",
+  "subtitle": "Mitteleuropäische Vorstadt-Quarantäne · Organisches Straßennetz, 62 Archetyp-Häuser + 10 POIs (72 begehbar) & Gewerbehof",
   "tier": "suburb_entry",
   "worldSizeMeters": 600.0,
   "seed": 20260101,
@@ -104,13 +104,13 @@
       "name": "Lindenstraße & Ortsmitte",
       "theme": "suburb_commerce",
       "center": [
-        296,
+        298,
         296
       ],
-      "radiusMeters": 110.0,
+      "radiusMeters": 108.0,
       "labelPos": [
-        244,
-        344
+        232,
+        358
       ],
       "colorHint": "#D9A426"
     },
@@ -119,13 +119,13 @@
       "name": "Reihenhaus-Siedlung West",
       "theme": "residential_clinker",
       "center": [
-        138,
-        310
+        146,
+        300
       ],
-      "radiusMeters": 120.0,
+      "radiusMeters": 118.0,
       "labelPos": [
-        84,
-        376
+        76,
+        444
       ],
       "colorHint": "#B86B4B"
     },
@@ -134,13 +134,13 @@
       "name": "Lindenpark & Arztpraxis",
       "theme": "park_medical",
       "center": [
-        295,
-        480
+        298,
+        476
       ],
-      "radiusMeters": 105.0,
+      "radiusMeters": 108.0,
       "labelPos": [
-        224,
-        536
+        210,
+        540
       ],
       "colorHint": "#4E8A57"
     },
@@ -149,13 +149,13 @@
       "name": "KFZ-Werkstatt & Gewerbehof",
       "theme": "light_industrial",
       "center": [
-        475,
-        330
+        482,
+        322
       ],
-      "radiusMeters": 105.0,
+      "radiusMeters": 104.0,
       "labelPos": [
-        512,
-        392
+        504,
+        412
       ],
       "colorHint": "#5B87A8"
     },
@@ -165,12 +165,12 @@
       "theme": "quarantine_military",
       "center": [
         300,
-        125
+        146
       ],
-      "radiusMeters": 105.0,
+      "radiusMeters": 108.0,
       "labelPos": [
-        216,
-        98
+        210,
+        68
       ],
       "colorHint": "#C74C3C"
     }
@@ -184,44 +184,36 @@
       "surface": "asphalt",
       "points": [
         [
-          288,
-          28
-        ],
-        [
-          290,
-          96
-        ],
-        [
-          288,
-          152
-        ],
-        [
-          292,
-          224
+          294,
+          22
         ],
         [
           296,
-          296
-        ],
-        [
-          306,
-          368
-        ],
-        [
-          304,
-          438
-        ],
-        [
-          301,
-          470
+          146
         ],
         [
           298,
-          514
+          220
         ],
         [
-          302,
-          566
+          298,
+          296
+        ],
+        [
+          298,
+          368
+        ],
+        [
+          298,
+          424
+        ],
+        [
+          298,
+          478
+        ],
+        [
+          298,
+          572
         ]
       ]
     },
@@ -233,44 +225,44 @@
       "surface": "asphalt",
       "points": [
         [
-          28,
+          24,
+          286
+        ],
+        [
+          70,
           304
         ],
         [
-          96,
-          300
+          118,
+          310
         ],
         [
-          130,
-          292
+          162,
+          302
         ],
         [
-          188,
-          288
-        ],
-        [
-          244,
-          292
-        ],
-        [
-          296,
+          230,
           296
         ],
         [
-          362,
-          298
+          298,
+          296
+        ],
+        [
+          364,
+          296
         ],
         [
           448,
-          292
-        ],
-        [
-          508,
           294
         ],
         [
-          566,
-          296
+          514,
+          298
+        ],
+        [
+          574,
+          312
         ]
       ]
     },
@@ -282,48 +274,85 @@
       "surface": "asphalt",
       "points": [
         [
-          138,
-          74
+          156,
+          76
         ],
         [
-          130,
+          156,
           146
         ],
         [
-          122,
-          220
-        ],
-        [
-          130,
-          292
-        ],
-        [
-          140,
-          362
-        ],
-        [
-          146,
-          412
+          158,
+          224
         ],
         [
           162,
-          446
+          302
         ],
         [
-          190,
-          466
+          168,
+          372
         ],
         [
-          228,
+          180,
+          428
+        ],
+        [
+          209,
+          461
+        ],
+        [
+          250,
           476
         ],
         [
-          268,
-          474
+          298,
+          478
+        ]
+      ]
+    },
+    {
+      "id": "r_ost_umgehung",
+      "name": "Nordost-Bogen / Industriering Ost",
+      "kind": "side_street",
+      "widthMeters": 7.5,
+      "surface": "asphalt",
+      "points": [
+        [
+          298,
+          478
         ],
         [
-          301,
-          470
+          352,
+          478
+        ],
+        [
+          400,
+          466
+        ],
+        [
+          432,
+          434
+        ],
+        [
+          444,
+          382
+        ],
+        [
+          448,
+          294
+        ],
+        [
+          452,
+          214
+        ],
+        [
+          454,
+          152
+        ],
+        [
+          462,
+          108
         ]
       ]
     },
@@ -335,19 +364,15 @@
       "surface": "asphalt",
       "points": [
         [
-          140,
-          362
+          168,
+          372
         ],
         [
-          106,
-          366
+          130,
+          382
         ],
         [
-          72,
-          378
-        ],
-        [
-          52,
+          98,
           404
         ]
       ]
@@ -360,102 +385,16 @@
       "surface": "asphalt",
       "points": [
         [
-          122,
-          220
-        ],
-        [
-          168,
-          214
-        ],
-        [
-          214,
-          218
-        ],
-        [
-          256,
-          222
-        ],
-        [
-          292,
-          224
-        ]
-      ]
-    },
-    {
-      "id": "r_ackerweg_so",
-      "name": "Ackerweg (Stichstraße SO)",
-      "kind": "side_street",
-      "widthMeters": 7.0,
-      "surface": "asphalt",
-      "points": [
-        [
-          292,
+          158,
           224
         ],
         [
-          336,
-          226
-        ],
-        [
-          382,
+          226,
           220
         ],
         [
-          422,
-          210
-        ]
-      ]
-    },
-    {
-      "id": "r_ost_umgehung",
-      "name": "Industriering Ost",
-      "kind": "side_street",
-      "widthMeters": 7.5,
-      "surface": "asphalt",
-      "points": [
-        [
-          468,
-          114
-        ],
-        [
-          462,
-          168
-        ],
-        [
-          456,
-          232
-        ],
-        [
-          448,
-          292
-        ],
-        [
-          454,
-          354
-        ],
-        [
-          460,
-          408
-        ],
-        [
-          452,
-          444
-        ],
-        [
-          430,
-          468
-        ],
-        [
-          396,
-          478
-        ],
-        [
-          350,
-          478
-        ],
-        [
-          301,
-          470
+          298,
+          220
         ]
       ]
     },
@@ -467,48 +406,91 @@
       "surface": "asphalt",
       "points": [
         [
-          130,
+          156,
           146
         ],
         [
-          178,
-          142
-        ],
-        [
-          234,
+          226,
           146
         ],
         [
-          288,
+          296,
+          146
+        ],
+        [
+          374,
+          150
+        ],
+        [
+          454,
+          152
+        ]
+      ]
+    },
+    {
+      "id": "r_ackerweg_so",
+      "name": "Ackerweg (Stichstraße SO)",
+      "kind": "side_street",
+      "widthMeters": 7.0,
+      "surface": "asphalt",
+      "points": [
+        [
+          298,
+          220
+        ],
+        [
+          364,
+          214
+        ],
+        [
+          414,
+          200
+        ]
+      ]
+    },
+    {
+      "id": "r_waldring_so",
+      "name": "Waldring Südost",
+      "kind": "side_street",
+      "widthMeters": 7.0,
+      "surface": "asphalt",
+      "points": [
+        [
+          454,
           152
         ],
         [
-          344,
-          154
+          492,
+          134
         ],
         [
-          404,
-          156
-        ],
-        [
-          438,
-          166
-        ],
-        [
-          462,
-          168
-        ],
-        [
-          490,
-          158
-        ],
-        [
-          514,
-          136
-        ],
-        [
-          526,
+          518,
           108
+        ]
+      ]
+    },
+    {
+      "id": "r_nordgasse_apotheke",
+      "name": "Apotheken-Liefergasse",
+      "kind": "alley",
+      "widthMeters": 5.5,
+      "surface": "concrete",
+      "points": [
+        [
+          298,
+          368
+        ],
+        [
+          334,
+          352
+        ],
+        [
+          358,
+          326
+        ],
+        [
+          364,
+          296
         ]
       ]
     },
@@ -520,32 +502,20 @@
       "surface": "gravel",
       "points": [
         [
-          78,
-          478
-        ],
-        [
-          118,
+          96,
           488
         ],
         [
-          160,
-          498
+          156,
+          504
         ],
         [
-          204,
-          514
+          226,
+          536
         ],
         [
-          244,
-          532
-        ],
-        [
-          276,
-          548
-        ],
-        [
-          302,
-          560
+          298,
+          566
         ]
       ]
     },
@@ -557,53 +527,62 @@
       "surface": "gravel",
       "points": [
         [
-          302,
-          560
+          298,
+          566
         ],
         [
-          344,
-          542
+          366,
+          536
         ],
         [
-          384,
-          518
+          418,
+          486
         ],
         [
-          412,
-          494
-        ],
-        [
-          430,
-          468
+          432,
+          434
         ]
       ]
     },
     {
-      "id": "r_nordgasse_apotheke",
-      "name": "Apotheken-Liefergasse",
-      "kind": "alley",
-      "widthMeters": 5.0,
-      "surface": "concrete",
+      "id": "r_park_quer_w",
+      "name": "Park-Querweg West",
+      "kind": "footpath",
+      "widthMeters": 4.0,
+      "surface": "gravel",
       "points": [
         [
-          306,
-          368
+          180,
+          428
         ],
         [
-          334,
-          366
+          236,
+          412
         ],
         [
-          354,
-          352
+          298,
+          412
+        ]
+      ]
+    },
+    {
+      "id": "r_park_quer_o",
+      "name": "Park-Querweg Ost",
+      "kind": "footpath",
+      "widthMeters": 4.0,
+      "surface": "gravel",
+      "points": [
+        [
+          346,
+          386
         ],
         [
-          364,
-          326
+          386,
+          418
         ],
         [
-          362,
-          298
+          400,
+          466
         ]
       ]
     }
@@ -616,8 +595,8 @@
       "districtId": "d_linden_allee",
       "buildingRef": "buildings/building_linden_apotheke.json",
       "center": [
-        322,
-        320
+        318,
+        318
       ],
       "footprintMeters": [
         12.0,
@@ -626,7 +605,7 @@
       "rotationY": 0,
       "labelOffset": [
         18.0,
-        11.0
+        14.0
       ],
       "lootFocus": "Gegenmittel, Medizin, Praxis-Loot",
       "antidoteEligible": true,
@@ -648,8 +627,8 @@
       "districtId": "d_linden_allee",
       "buildingRef": "buildings/building_nahkauf_markt.json",
       "center": [
-        252,
-        250
+        268,
+        266
       ],
       "footprintMeters": [
         18.0,
@@ -667,7 +646,11 @@
         "max": 6,
         "walkerWeight": 0.65,
         "runnerWeight": 0.35
-      }
+      },
+      "labelOffset": [
+        -6.0,
+        -14.0
+      ]
     },
     {
       "id": "poi_arztpraxis_nord",
@@ -676,8 +659,8 @@
       "districtId": "d_nord_park",
       "buildingRef": "buildings/building_arztpraxis_nord.json",
       "center": [
-        334,
-        434
+        322,
+        444
       ],
       "footprintMeters": [
         14.0,
@@ -695,7 +678,11 @@
         "max": 5,
         "walkerWeight": 0.6,
         "runnerWeight": 0.4
-      }
+      },
+      "labelOffset": [
+        10.0,
+        14.5
+      ]
     },
     {
       "id": "poi_kfz_werkstatt",
@@ -704,8 +691,8 @@
       "districtId": "d_ost_gewerbe",
       "buildingRef": "buildings/building_kfz_werkstatt.json",
       "center": [
-        504,
-        336
+        492,
+        344
       ],
       "footprintMeters": [
         18.0,
@@ -723,7 +710,11 @@
         "max": 6,
         "walkerWeight": 0.6,
         "runnerWeight": 0.4
-      }
+      },
+      "labelOffset": [
+        0.0,
+        14.0
+      ]
     },
     {
       "id": "poi_reihenhaus_west",
@@ -732,8 +723,8 @@
       "districtId": "d_west_siedlung",
       "buildingRef": "buildings/building_reihenhaus_west.json",
       "center": [
-        156,
-        330
+        184,
+        332
       ],
       "footprintMeters": [
         12.0,
@@ -751,7 +742,11 @@
         "max": 3,
         "walkerWeight": 0.75,
         "runnerWeight": 0.25
-      }
+      },
+      "labelOffset": [
+        6.0,
+        -11.0
+      ]
     },
     {
       "id": "poi_efh_park",
@@ -760,8 +755,8 @@
       "districtId": "d_west_siedlung",
       "buildingRef": "buildings/building_efh_park.json",
       "center": [
-        176,
-        424
+        244,
+        444
       ],
       "footprintMeters": [
         12.0,
@@ -779,7 +774,11 @@
         "max": 3,
         "walkerWeight": 0.75,
         "runnerWeight": 0.25
-      }
+      },
+      "labelOffset": [
+        0.0,
+        11.5
+      ]
     },
     {
       "id": "poi_garagenhof_sw",
@@ -788,8 +787,8 @@
       "districtId": "d_west_siedlung",
       "buildingRef": "buildings/building_garagenhof_sw.json",
       "center": [
-        152,
-        178
+        182,
+        184
       ],
       "footprintMeters": [
         12.0,
@@ -807,7 +806,11 @@
         "max": 2,
         "walkerWeight": 0.75,
         "runnerWeight": 0.25
-      }
+      },
+      "labelOffset": [
+        0.0,
+        -10.5
+      ]
     },
     {
       "id": "poi_sanitaetszelt_sued",
@@ -816,8 +819,8 @@
       "districtId": "d_sued_checkpoint",
       "buildingRef": "buildings/building_sanitaetsstation_sued.json",
       "center": [
-        264,
-        124
+        270,
+        118
       ],
       "footprintMeters": [
         12.0,
@@ -835,7 +838,11 @@
         "max": 4,
         "walkerWeight": 0.6,
         "runnerWeight": 0.4
-      }
+      },
+      "labelOffset": [
+        -12.0,
+        -11.5
+      ]
     },
     {
       "id": "poi_wachposten_so",
@@ -844,8 +851,8 @@
       "districtId": "d_sued_checkpoint",
       "buildingRef": "buildings/building_wachposten_so.json",
       "center": [
-        428,
-        182
+        424,
+        174
       ],
       "footprintMeters": [
         10.0,
@@ -863,7 +870,11 @@
         "max": 3,
         "walkerWeight": 0.65,
         "runnerWeight": 0.35
-      }
+      },
+      "labelOffset": [
+        2.0,
+        -10.0
+      ]
     },
     {
       "id": "poi_trafo_nordost",
@@ -872,8 +883,8 @@
       "districtId": "d_ost_gewerbe",
       "buildingRef": "buildings/building_trafo_nordost.json",
       "center": [
-        432,
-        424
+        408,
+        434
       ],
       "footprintMeters": [
         10.0,
@@ -891,7 +902,11 @@
         "max": 3,
         "walkerWeight": 0.7,
         "runnerWeight": 0.3
-      }
+      },
+      "labelOffset": [
+        -10.0,
+        11.0
+      ]
     }
   ],
   "playerSpawns": [
@@ -900,37 +915,37 @@
       "name": "West-Zufahrt (Bunkerstraße)",
       "position": [
         54,
-        302
+        298
       ],
-      "facingDegrees": 90,
+      "facingDegrees": 80,
       "districtId": "d_west_siedlung"
     },
     {
       "id": "sp_sw_heckenweg",
       "name": "Südwest-Siedlungsrand",
       "position": [
-        138,
+        156,
         80
       ],
-      "facingDegrees": 28,
+      "facingDegrees": 15,
       "districtId": "d_west_siedlung"
     },
     {
       "id": "sp_nw_waldrand",
       "name": "Nordwest-Parkrand",
       "position": [
-        80,
-        478
+        96,
+        488
       ],
-      "facingDegrees": 108,
+      "facingDegrees": 102,
       "districtId": "d_west_siedlung"
     },
     {
       "id": "sp_so_feldweg",
-      "name": "Südost-Umgehungsstraße",
+      "name": "Südost-Waldring",
       "position": [
-        524,
-        114
+        518,
+        108
       ],
       "facingDegrees": 318,
       "districtId": "d_sued_checkpoint"
@@ -942,12 +957,16 @@
       "name": "Nordpark-Tunnel (Ruhig)",
       "kind": "quiet_edge",
       "position": [
-        302,
-        566
+        298,
+        572
       ],
       "radiusMeters": 4.2,
       "countdownSeconds": 8.0,
       "alarmNoiseRadiusMeters": 0.0,
+      "labelOffset": [
+        0.0,
+        -15.0
+      ],
       "description": "Evakuierungstunnel am nördlichen Straßenende. Sicher und leise für geplante Extraktionen."
     },
     {
@@ -955,12 +974,16 @@
       "name": "Gewerbe-Osttunnel (Ruhig)",
       "kind": "quiet_edge",
       "position": [
-        566,
-        296
+        574,
+        312
       ],
       "radiusMeters": 4.2,
       "countdownSeconds": 8.0,
       "alarmNoiseRadiusMeters": 0.0,
+      "labelOffset": [
+        -14.0,
+        -16.0
+      ],
       "description": "Ruhiger Fluchttunnel am östlichen Ende der Gewerbeallee."
     },
     {
@@ -968,15 +991,15 @@
       "name": "Linden-Kreuzung Signal (Laut)",
       "kind": "loud_early",
       "position": [
-        296,
+        298,
         296
       ],
       "radiusMeters": 4.0,
       "countdownSeconds": 10.0,
       "alarmNoiseRadiusMeters": 58.0,
       "labelOffset": [
-        -28.0,
-        18.0
+        -32.0,
+        14.0
       ],
       "description": "Zentrale Schnell-Extraktion mit Signal-Leuchte — löst lauten Alarm aus und lockt Infizierte an."
     },
@@ -985,12 +1008,16 @@
       "name": "Checkpoint-Sirene Süd (Laut)",
       "kind": "loud_early",
       "position": [
-        288,
-        152
+        296,
+        146
       ],
       "radiusMeters": 4.0,
       "countdownSeconds": 10.0,
       "alarmNoiseRadiusMeters": 62.0,
+      "labelOffset": [
+        38.0,
+        -10.0
+      ],
       "description": "Abriegelungs-Tor im Süden. Kurzer Fluchtweg bei Infektion, aber die Sirene weckt die Umgebung."
     }
   ],
@@ -1001,12 +1028,12 @@
       "kind": "parking_lot",
       "surface": "asphalt",
       "center": [
-        266,
-        272
+        236,
+        265
       ],
       "sizeMeters": [
-        36.0,
-        26.0
+        40.0,
+        30.0
       ],
       "rotationY": 0,
       "linkedPoiId": "poi_nahkauf_markt"
@@ -1014,15 +1041,15 @@
     {
       "id": "pz_apotheke_forecourt",
       "name": "Linden-Apotheke Vorplatz & Parkbucht",
-      "kind": "forecourt",
+      "kind": "parking_lot",
       "surface": "concrete",
       "center": [
-        316,
-        314
+        328,
+        322
       ],
       "sizeMeters": [
-        24.0,
-        22.0
+        28.0,
+        26.0
       ],
       "rotationY": 0,
       "linkedPoiId": "poi_linden_apotheke"
@@ -1033,27 +1060,43 @@
       "kind": "forecourt",
       "surface": "concrete",
       "center": [
-        324,
-        434
+        322,
+        444
       ],
       "sizeMeters": [
-        32.0,
-        20.0
+        30.0,
+        24.0
       ],
       "rotationY": 0,
       "linkedPoiId": "poi_arztpraxis_nord"
     },
     {
-      "id": "pz_werkstatt_yard",
-      "name": "KFZ-Werkstatt-Hof & Gewerbe-Parkplatz",
+      "id": "pz_werkstatt_yard_nord",
+      "name": "Gewerbehof Nord & KFZ-Werkstatt",
       "kind": "industrial_yard",
       "surface": "asphalt",
       "center": [
-        488,
-        326
+        492,
+        342
       ],
       "sizeMeters": [
         52.0,
+        62.0
+      ],
+      "rotationY": 0,
+      "linkedPoiId": "poi_kfz_werkstatt"
+    },
+    {
+      "id": "pz_werkstatt_yard_sued",
+      "name": "Gewerbehof Süd & Lagerplatz",
+      "kind": "industrial_yard",
+      "surface": "asphalt",
+      "center": [
+        489,
+        256
+      ],
+      "sizeMeters": [
+        44.0,
         42.0
       ],
       "rotationY": 0,
@@ -1061,16 +1104,16 @@
     },
     {
       "id": "pz_checkpoint_triage",
-      "name": "Checkpoint-Süd Triage- & Quarantäne-Vorplatz",
+      "name": "Checkpoint-Süd Triage-Vorplatz",
       "kind": "triage_apron",
       "surface": "concrete",
       "center": [
-        270,
-        128
+        272,
+        124
       ],
       "sizeMeters": [
-        28.0,
-        22.0
+        30.0,
+        26.0
       ],
       "rotationY": 0,
       "linkedPoiId": "poi_sanitaetszelt_sued"
@@ -1081,8 +1124,8 @@
       "kind": "loading_zone",
       "surface": "concrete",
       "center": [
-        148,
-        166
+        182,
+        178
       ],
       "sizeMeters": [
         26.0,
@@ -1097,12 +1140,12 @@
       "kind": "industrial_yard",
       "surface": "asphalt",
       "center": [
-        436,
-        424
+        410,
+        434
       ],
       "sizeMeters": [
         24.0,
-        20.0
+        22.0
       ],
       "rotationY": 0,
       "linkedPoiId": "poi_trafo_nordost"
@@ -1110,370 +1153,265 @@
   ],
   "archetypeBuildings": [
     {
-      "id": "res_01_linden_mfh_nw",
-      "archetypeId": "arch_mfh_eckhaus_2g",
-      "archetypeRef": "buildings/archetypes/building_archetype_mfh_eckhaus_2g.json",
-      "districtId": "d_linden_allee",
+      "id": "res_w01_eichen_s1",
+      "archetypeId": "arch_efh_satteldach_a",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
+      "districtId": "d_west_siedlung",
       "center": [
-        268.0,
-        326.0
+        136.0,
+        102.0
       ],
       "footprintMeters": [
-        14.0,
-        12.0
+        12.0,
+        10.0
       ],
-      "rotationY": 0,
+      "rotationY": 90,
       "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "clinker_terracotta",
-      "damageLevel": "cracked",
-      "clutterSeed": 4101,
-      "lotType": "main_street_block"
+      "damageLevel": "intact",
+      "clutterSeed": 5000,
+      "lotType": "suburb_parcel"
     },
     {
-      "id": "res_02_linden_mfh_so",
-      "archetypeId": "arch_mfh_eckhaus_2g",
-      "archetypeRef": "buildings/archetypes/building_archetype_mfh_eckhaus_2g.json",
-      "districtId": "d_linden_allee",
+      "id": "res_w02_eichen_s2",
+      "archetypeId": "arch_efh_bungalow",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_bungalow.json",
+      "districtId": "d_west_siedlung",
       "center": [
-        328.0,
-        266.0
+        136.0,
+        128.0
       ],
       "footprintMeters": [
-        14.0,
-        12.0
+        12.0,
+        10.0
       ],
-      "rotationY": 180,
-      "mirrorX": true,
+      "rotationY": 90,
+      "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "cream_brown",
-      "damageLevel": "boarded",
-      "clutterSeed": 4102,
-      "lotType": "main_street_block"
-    },
-    {
-      "id": "res_03_bunker_mfh_w",
-      "archetypeId": "arch_mfh_eckhaus_2g",
-      "archetypeRef": "buildings/archetypes/building_archetype_mfh_eckhaus_2g.json",
-      "districtId": "d_linden_allee",
-      "center": [
-        216.0,
-        320.0
-      ],
-      "footprintMeters": [
-        14.0,
-        12.0
-      ],
-      "rotationY": 270,
-      "mirrorX": false,
-      "mirrorZ": true,
-      "paletteId": "warmsand_slate",
-      "damageLevel": "intact",
-      "clutterSeed": 4103,
-      "lotType": "main_street_block"
-    },
-    {
-      "id": "res_04_linden_mfh_n",
-      "archetypeId": "arch_mfh_eckhaus_2g",
-      "archetypeRef": "buildings/archetypes/building_archetype_mfh_eckhaus_2g.json",
-      "districtId": "d_nord_park",
-      "center": [
-        274.0,
-        418.0
-      ],
-      "footprintMeters": [
-        14.0,
-        12.0
-      ],
-      "rotationY": 0,
-      "mirrorX": true,
-      "mirrorZ": true,
-      "paletteId": "clinker_dark_slate",
       "damageLevel": "cracked",
-      "clutterSeed": 4104,
-      "lotType": "main_street_block"
+      "clutterSeed": 5017,
+      "lotType": "suburb_parcel"
     },
     {
-      "id": "res_05_eichen_row_1",
+      "id": "res_w03_eichen_sw1",
       "archetypeId": "arch_reihenhaus_2g",
       "archetypeRef": "buildings/archetypes/building_archetype_reihenhaus_2g.json",
       "districtId": "d_west_siedlung",
       "center": [
-        160.0,
+        138.0,
+        166.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "intact",
+      "clutterSeed": 5034,
+      "lotType": "rowhouse_block"
+    },
+    {
+      "id": "res_w04_eichen_sw2",
+      "archetypeId": "arch_reihenhaus_2g",
+      "archetypeRef": "buildings/archetypes/building_archetype_reihenhaus_2g.json",
+      "districtId": "d_west_siedlung",
+      "center": [
+        138.0,
+        188.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "cream_brown",
+      "damageLevel": "boarded",
+      "clutterSeed": 5051,
+      "lotType": "rowhouse_block"
+    },
+    {
+      "id": "res_w05_eichen_sw3",
+      "archetypeId": "arch_doppelhaus",
+      "archetypeRef": "buildings/archetypes/building_archetype_doppelhaus.json",
+      "districtId": "d_west_siedlung",
+      "center": [
+        138.0,
+        210.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "warmsand_slate",
+      "damageLevel": "cracked",
+      "clutterSeed": 5068,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_w06_eichen_m1",
+      "archetypeId": "arch_efh_satteldach_a",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
+      "districtId": "d_west_siedlung",
+      "center": [
+        138.0,
+        238.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "cream_brown",
+      "damageLevel": "intact",
+      "clutterSeed": 5085,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_w07_eichen_m2",
+      "archetypeId": "arch_efh_satteldach_a",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
+      "districtId": "d_west_siedlung",
+      "center": [
+        140.0,
+        260.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": true,
+      "paletteId": "sage_slate",
+      "damageLevel": "cracked",
+      "clutterSeed": 5102,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_w08_eichen_m3",
+      "archetypeId": "arch_efh_bungalow",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_bungalow.json",
+      "districtId": "d_west_siedlung",
+      "center": [
+        138.0,
+        282.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "warmsand_slate",
+      "damageLevel": "intact",
+      "clutterSeed": 5119,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_w09_eichen_n1",
+      "archetypeId": "arch_reihenhaus_2g",
+      "archetypeRef": "buildings/archetypes/building_archetype_reihenhaus_2g.json",
+      "districtId": "d_west_siedlung",
+      "center": [
+        144.0,
+        334.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": false,
+      "mirrorZ": true,
+      "paletteId": "sage_slate",
+      "damageLevel": "boarded",
+      "clutterSeed": 5136,
+      "lotType": "rowhouse_block"
+    },
+    {
+      "id": "res_w10_eichen_n2",
+      "archetypeId": "arch_reihenhaus_2g",
+      "archetypeRef": "buildings/archetypes/building_archetype_reihenhaus_2g.json",
+      "districtId": "d_west_siedlung",
+      "center": [
+        146.0,
         356.0
       ],
       "footprintMeters": [
         12.0,
         8.0
       ],
-      "rotationY": 0,
-      "mirrorX": false,
-      "mirrorZ": false,
-      "paletteId": "clinker_terracotta",
-      "damageLevel": "intact",
-      "clutterSeed": 4201,
-      "lotType": "rowhouse_block"
-    },
-    {
-      "id": "res_06_eichen_row_2",
-      "archetypeId": "arch_reihenhaus_2g",
-      "archetypeRef": "buildings/archetypes/building_archetype_reihenhaus_2g.json",
-      "districtId": "d_west_siedlung",
-      "center": [
-        162.0,
-        370.0
-      ],
-      "footprintMeters": [
-        12.0,
-        8.0
-      ],
-      "rotationY": 0,
+      "rotationY": 90,
       "mirrorX": true,
-      "mirrorZ": false,
-      "paletteId": "cream_brown",
-      "damageLevel": "cracked",
-      "clutterSeed": 4202,
-      "lotType": "rowhouse_block"
-    },
-    {
-      "id": "res_07_eichen_row_3",
-      "archetypeId": "arch_reihenhaus_2g",
-      "archetypeRef": "buildings/archetypes/building_archetype_reihenhaus_2g.json",
-      "districtId": "d_west_siedlung",
-      "center": [
-        164.0,
-        384.0
-      ],
-      "footprintMeters": [
-        12.0,
-        8.0
-      ],
-      "rotationY": 0,
-      "mirrorX": false,
       "mirrorZ": true,
-      "paletteId": "sage_slate",
-      "damageLevel": "boarded",
-      "clutterSeed": 4203,
-      "lotType": "rowhouse_block"
-    },
-    {
-      "id": "res_08_bunker_row_w1",
-      "archetypeId": "arch_reihenhaus_2g",
-      "archetypeRef": "buildings/archetypes/building_archetype_reihenhaus_2g.json",
-      "districtId": "d_west_siedlung",
-      "center": [
-        104.0,
-        272.0
-      ],
-      "footprintMeters": [
-        12.0,
-        8.0
-      ],
-      "rotationY": 90,
-      "mirrorX": false,
-      "mirrorZ": false,
-      "paletteId": "clinker_terracotta",
+      "paletteId": "clinker_dark_slate",
       "damageLevel": "cracked",
-      "clutterSeed": 4204,
+      "clutterSeed": 5153,
       "lotType": "rowhouse_block"
     },
     {
-      "id": "res_09_bunker_row_w2",
-      "archetypeId": "arch_reihenhaus_2g",
-      "archetypeRef": "buildings/archetypes/building_archetype_reihenhaus_2g.json",
+      "id": "res_w11_birken_s1",
+      "archetypeId": "arch_efh_satteldach_a",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
       "districtId": "d_west_siedlung",
       "center": [
-        88.0,
-        274.0
+        118.0,
+        362.0
       ],
       "footprintMeters": [
         12.0,
-        8.0
+        10.0
       ],
-      "rotationY": 90,
+      "rotationY": 0,
       "mirrorX": true,
-      "mirrorZ": false,
+      "mirrorZ": true,
       "paletteId": "warmsand_slate",
       "damageLevel": "intact",
-      "clutterSeed": 4205,
-      "lotType": "rowhouse_block"
+      "clutterSeed": 5170,
+      "lotType": "suburb_parcel"
     },
     {
-      "id": "res_10_acker_row_1",
-      "archetypeId": "arch_reihenhaus_2g",
-      "archetypeRef": "buildings/archetypes/building_archetype_reihenhaus_2g.json",
-      "districtId": "d_sued_checkpoint",
+      "id": "res_w12_birken_n1",
+      "archetypeId": "arch_efh_satteldach_a",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
+      "districtId": "d_west_siedlung",
       "center": [
-        342.0,
-        248.0
+        148.0,
+        404.0
       ],
       "footprintMeters": [
         12.0,
-        8.0
+        10.0
       ],
-      "rotationY": 270,
+      "rotationY": 180,
       "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "clinker_dark_slate",
-      "damageLevel": "intact",
-      "clutterSeed": 4206,
-      "lotType": "rowhouse_block"
-    },
-    {
-      "id": "res_11_acker_row_2",
-      "archetypeId": "arch_reihenhaus_2g",
-      "archetypeRef": "buildings/archetypes/building_archetype_reihenhaus_2g.json",
-      "districtId": "d_sued_checkpoint",
-      "center": [
-        358.0,
-        246.0
-      ],
-      "footprintMeters": [
-        12.0,
-        8.0
-      ],
-      "rotationY": 270,
-      "mirrorX": true,
-      "mirrorZ": false,
-      "paletteId": "cream_brown",
       "damageLevel": "cracked",
-      "clutterSeed": 4207,
-      "lotType": "rowhouse_block"
+      "clutterSeed": 5187,
+      "lotType": "suburb_parcel"
     },
     {
-      "id": "res_12_kastanien_dh_1",
-      "archetypeId": "arch_doppelhaus",
-      "archetypeRef": "buildings/archetypes/building_archetype_doppelhaus.json",
+      "id": "res_w13_birken_n2",
+      "archetypeId": "arch_efh_bungalow",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_bungalow.json",
       "districtId": "d_west_siedlung",
       "center": [
-        174.0,
-        240.0
-      ],
-      "footprintMeters": [
-        16.0,
-        10.0
-      ],
-      "rotationY": 270,
-      "mirrorX": false,
-      "mirrorZ": false,
-      "paletteId": "warmsand_slate",
-      "damageLevel": "intact",
-      "clutterSeed": 4301,
-      "lotType": "suburb_parcel"
-    },
-    {
-      "id": "res_13_kastanien_dh_2",
-      "archetypeId": "arch_doppelhaus",
-      "archetypeRef": "buildings/archetypes/building_archetype_doppelhaus.json",
-      "districtId": "d_west_siedlung",
-      "center": [
-        206.0,
-        194.0
-      ],
-      "footprintMeters": [
-        16.0,
-        10.0
-      ],
-      "rotationY": 90,
-      "mirrorX": true,
-      "mirrorZ": false,
-      "paletteId": "sage_slate",
-      "damageLevel": "cracked",
-      "clutterSeed": 4302,
-      "lotType": "suburb_parcel"
-    },
-    {
-      "id": "res_14_acker_dh_1",
-      "archetypeId": "arch_doppelhaus",
-      "archetypeRef": "buildings/archetypes/building_archetype_doppelhaus.json",
-      "districtId": "d_sued_checkpoint",
-      "center": [
-        374.0,
-        194.0
-      ],
-      "footprintMeters": [
-        16.0,
-        10.0
-      ],
-      "rotationY": 90,
-      "mirrorX": false,
-      "mirrorZ": true,
-      "paletteId": "clinker_terracotta",
-      "damageLevel": "intact",
-      "clutterSeed": 4303,
-      "lotType": "suburb_parcel"
-    },
-    {
-      "id": "res_15_linden_dh_n",
-      "archetypeId": "arch_doppelhaus",
-      "archetypeRef": "buildings/archetypes/building_archetype_doppelhaus.json",
-      "districtId": "d_nord_park",
-      "center": [
-        334.0,
-        396.0
-      ],
-      "footprintMeters": [
-        16.0,
-        10.0
-      ],
-      "rotationY": 0,
-      "mirrorX": true,
-      "mirrorZ": true,
-      "paletteId": "cream_brown",
-      "damageLevel": "boarded",
-      "clutterSeed": 4304,
-      "lotType": "suburb_parcel"
-    },
-    {
-      "id": "res_16_birken_efh_1",
-      "archetypeId": "arch_efh_satteldach_a",
-      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
-      "districtId": "d_west_siedlung",
-      "center": [
-        104.0,
-        342.0
-      ],
-      "footprintMeters": [
-        12.0,
-        10.0
-      ],
-      "rotationY": 90,
-      "mirrorX": false,
-      "mirrorZ": false,
-      "paletteId": "clinker_terracotta",
-      "damageLevel": "intact",
-      "clutterSeed": 4401,
-      "lotType": "suburb_parcel"
-    },
-    {
-      "id": "res_17_birken_efh_2",
-      "archetypeId": "arch_efh_satteldach_a",
-      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
-      "districtId": "d_west_siedlung",
-      "center": [
-        74.0,
-        354.0
-      ],
-      "footprintMeters": [
-        12.0,
-        10.0
-      ],
-      "rotationY": 90,
-      "mirrorX": true,
-      "mirrorZ": false,
-      "paletteId": "cream_brown",
-      "damageLevel": "cracked",
-      "clutterSeed": 4402,
-      "lotType": "suburb_parcel"
-    },
-    {
-      "id": "res_18_eichen_efh_sw",
-      "archetypeId": "arch_efh_satteldach_a",
-      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
-      "districtId": "d_west_siedlung",
-      "center": [
-        104.0,
-        186.0
+        120.0,
+        418.0
       ],
       "footprintMeters": [
         12.0,
@@ -1484,17 +1422,521 @@
       "mirrorZ": true,
       "paletteId": "sage_slate",
       "damageLevel": "intact",
-      "clutterSeed": 4403,
+      "clutterSeed": 5204,
       "lotType": "suburb_parcel"
     },
     {
-      "id": "res_19_eichen_efh_s",
+      "id": "res_sw01_nahkauf_w1",
       "archetypeId": "arch_efh_satteldach_a",
       "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
       "districtId": "d_west_siedlung",
       "center": [
-        158.0,
-        120.0
+        184.0,
+        246.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 270,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "boarded",
+      "clutterSeed": 5221,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_sw02_nahkauf_w2",
+      "archetypeId": "arch_doppelhaus",
+      "archetypeRef": "buildings/archetypes/building_archetype_doppelhaus.json",
+      "districtId": "d_west_siedlung",
+      "center": [
+        186.0,
+        274.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 270,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "sage_slate",
+      "damageLevel": "cracked",
+      "clutterSeed": 5238,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_sw03_kast_s1",
+      "archetypeId": "arch_efh_satteldach_a",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
+      "districtId": "d_west_siedlung",
+      "center": [
+        184.0,
+        206.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": true,
+      "paletteId": "cream_brown",
+      "damageLevel": "intact",
+      "clutterSeed": 5255,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_sw04_kast_s2",
+      "archetypeId": "arch_doppelhaus",
+      "archetypeRef": "buildings/archetypes/building_archetype_doppelhaus.json",
+      "districtId": "d_west_siedlung",
+      "center": [
+        212.0,
+        202.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": true,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "cracked",
+      "clutterSeed": 5272,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_sw05_kast_s3",
+      "archetypeId": "arch_efh_satteldach_a",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
+      "districtId": "d_sued_checkpoint",
+      "center": [
+        240.0,
+        202.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": true,
+      "paletteId": "sage_slate",
+      "damageLevel": "intact",
+      "clutterSeed": 5289,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_sw06_kast_s4",
+      "archetypeId": "arch_doppelhaus",
+      "archetypeRef": "buildings/archetypes/building_archetype_doppelhaus.json",
+      "districtId": "d_sued_checkpoint",
+      "center": [
+        268.0,
+        202.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": true,
+      "paletteId": "cream_brown",
+      "damageLevel": "boarded",
+      "clutterSeed": 5306,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_sw07_sued_n1",
+      "archetypeId": "arch_efh_satteldach_a",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
+      "districtId": "d_west_siedlung",
+      "center": [
+        212.0,
+        166.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 180,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "warmsand_slate",
+      "damageLevel": "cracked",
+      "clutterSeed": 5323,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_sw08_sued_n2",
+      "archetypeId": "arch_efh_bungalow",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_bungalow.json",
+      "districtId": "d_sued_checkpoint",
+      "center": [
+        238.0,
+        166.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 180,
+      "mirrorX": true,
+      "mirrorZ": true,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "intact",
+      "clutterSeed": 5340,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_sw09_sued_n3",
+      "archetypeId": "arch_doppelhaus",
+      "archetypeRef": "buildings/archetypes/building_archetype_doppelhaus.json",
+      "districtId": "d_sued_checkpoint",
+      "center": [
+        266.0,
+        166.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 180,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "warmsand_slate",
+      "damageLevel": "cracked",
+      "clutterSeed": 5357,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_sw10_sued_s1",
+      "archetypeId": "arch_efh_satteldach_a",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
+      "districtId": "d_west_siedlung",
+      "center": [
+        182.0,
+        124.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_dark_slate",
+      "damageLevel": "intact",
+      "clutterSeed": 5374,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_sw11_sued_s2",
+      "archetypeId": "arch_efh_bungalow",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_bungalow.json",
+      "districtId": "d_west_siedlung",
+      "center": [
+        206.0,
+        124.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "cream_brown",
+      "damageLevel": "boarded",
+      "clutterSeed": 5391,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_sw12_sued_s3",
+      "archetypeId": "arch_efh_satteldach_a",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
+      "districtId": "d_sued_checkpoint",
+      "center": [
+        234.0,
+        124.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": true,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "cracked",
+      "clutterSeed": 5408,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_sw13_sued_s4",
+      "archetypeId": "arch_efh_bungalow",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_bungalow.json",
+      "districtId": "d_west_siedlung",
+      "center": [
+        180.0,
+        98.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 270,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "warmsand_slate",
+      "damageLevel": "intact",
+      "clutterSeed": 5425,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_c01_linden_mfh_nw",
+      "archetypeId": "arch_mfh_eckhaus_2g",
+      "archetypeRef": "buildings/archetypes/building_archetype_mfh_eckhaus_2g.json",
+      "districtId": "d_linden_allee",
+      "center": [
+        272.0,
+        322.0
+      ],
+      "footprintMeters": [
+        14.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "cracked",
+      "clutterSeed": 5442,
+      "lotType": "main_street_block"
+    },
+    {
+      "id": "res_c02_bunker_mfh_w",
+      "archetypeId": "arch_mfh_eckhaus_2g",
+      "archetypeRef": "buildings/archetypes/building_archetype_mfh_eckhaus_2g.json",
+      "districtId": "d_linden_allee",
+      "center": [
+        244.0,
+        322.0
+      ],
+      "footprintMeters": [
+        14.0,
+        12.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "cream_brown",
+      "damageLevel": "intact",
+      "clutterSeed": 5459,
+      "lotType": "main_street_block"
+    },
+    {
+      "id": "res_c03_bunker_n1",
+      "archetypeId": "arch_doppelhaus",
+      "archetypeRef": "buildings/archetypes/building_archetype_doppelhaus.json",
+      "districtId": "d_linden_allee",
+      "center": [
+        216.0,
+        322.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 180,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "sage_slate",
+      "damageLevel": "boarded",
+      "clutterSeed": 5476,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_c04_linden_w1",
+      "archetypeId": "arch_reihenhaus_2g",
+      "archetypeRef": "buildings/archetypes/building_archetype_reihenhaus_2g.json",
+      "districtId": "d_linden_allee",
+      "center": [
+        274.0,
+        350.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 270,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "warmsand_slate",
+      "damageLevel": "cracked",
+      "clutterSeed": 5493,
+      "lotType": "rowhouse_block"
+    },
+    {
+      "id": "res_c05_eichen_o1",
+      "archetypeId": "arch_reihenhaus_2g",
+      "archetypeRef": "buildings/archetypes/building_archetype_reihenhaus_2g.json",
+      "districtId": "d_west_siedlung",
+      "center": [
+        190.0,
+        362.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "intact",
+      "clutterSeed": 5510,
+      "lotType": "rowhouse_block"
+    },
+    {
+      "id": "res_c06_bunker_e_n1",
+      "archetypeId": "arch_efh_satteldach_a",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
+      "districtId": "d_linden_allee",
+      "center": [
+        386.0,
+        320.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 180,
+      "mirrorX": true,
+      "mirrorZ": true,
+      "paletteId": "cream_brown",
+      "damageLevel": "cracked",
+      "clutterSeed": 5527,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_c07_bunker_e_n2",
+      "archetypeId": "arch_mfh_eckhaus_2g",
+      "archetypeRef": "buildings/archetypes/building_archetype_mfh_eckhaus_2g.json",
+      "districtId": "d_ost_gewerbe",
+      "center": [
+        418.0,
+        322.0
+      ],
+      "footprintMeters": [
+        14.0,
+        12.0
+      ],
+      "rotationY": 180,
+      "mirrorX": false,
+      "mirrorZ": true,
+      "paletteId": "warmsand_slate",
+      "damageLevel": "intact",
+      "clutterSeed": 5544,
+      "lotType": "main_street_block"
+    },
+    {
+      "id": "res_se01_linden_mfh_so",
+      "archetypeId": "arch_mfh_eckhaus_2g",
+      "archetypeRef": "buildings/archetypes/building_archetype_mfh_eckhaus_2g.json",
+      "districtId": "d_linden_allee",
+      "center": [
+        322.0,
+        272.0
+      ],
+      "footprintMeters": [
+        14.0,
+        12.0
+      ],
+      "rotationY": 180,
+      "mirrorX": true,
+      "mirrorZ": true,
+      "paletteId": "clinker_dark_slate",
+      "damageLevel": "boarded",
+      "clutterSeed": 5561,
+      "lotType": "main_street_block"
+    },
+    {
+      "id": "res_se02_bunker_s1",
+      "archetypeId": "arch_reihenhaus_2g",
+      "archetypeRef": "buildings/archetypes/building_archetype_reihenhaus_2g.json",
+      "districtId": "d_linden_allee",
+      "center": [
+        352.0,
+        272.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 180,
+      "mirrorX": false,
+      "mirrorZ": true,
+      "paletteId": "cream_brown",
+      "damageLevel": "cracked",
+      "clutterSeed": 5578,
+      "lotType": "rowhouse_block"
+    },
+    {
+      "id": "res_se03_bunker_s2",
+      "archetypeId": "arch_doppelhaus",
+      "archetypeRef": "buildings/archetypes/building_archetype_doppelhaus.json",
+      "districtId": "d_ost_gewerbe",
+      "center": [
+        382.0,
+        272.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 180,
+      "mirrorX": false,
+      "mirrorZ": true,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "intact",
+      "clutterSeed": 5595,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_se04_bunker_s3",
+      "archetypeId": "arch_efh_satteldach_a",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
+      "districtId": "d_ost_gewerbe",
+      "center": [
+        416.0,
+        272.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 180,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "sage_slate",
+      "damageLevel": "cracked",
+      "clutterSeed": 5612,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_se05_acker_n1",
+      "archetypeId": "arch_efh_satteldach_a",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
+      "districtId": "d_sued_checkpoint",
+      "center": [
+        324.0,
+        240.0
       ],
       "footprintMeters": [
         12.0,
@@ -1504,123 +1946,270 @@
       "mirrorX": true,
       "mirrorZ": false,
       "paletteId": "warmsand_slate",
-      "damageLevel": "cracked",
-      "clutterSeed": 4404,
+      "damageLevel": "intact",
+      "clutterSeed": 5629,
       "lotType": "suburb_parcel"
     },
     {
-      "id": "res_20_sued_efh_1",
+      "id": "res_se06_acker_n2",
+      "archetypeId": "arch_reihenhaus_2g",
+      "archetypeRef": "buildings/archetypes/building_archetype_reihenhaus_2g.json",
+      "districtId": "d_sued_checkpoint",
+      "center": [
+        352.0,
+        240.0
+      ],
+      "footprintMeters": [
+        12.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": true,
+      "paletteId": "sage_slate",
+      "damageLevel": "boarded",
+      "clutterSeed": 5646,
+      "lotType": "rowhouse_block"
+    },
+    {
+      "id": "res_se07_acker_n3",
       "archetypeId": "arch_efh_satteldach_a",
       "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
       "districtId": "d_sued_checkpoint",
       "center": [
-        214.0,
-        120.0
+        380.0,
+        236.0
       ],
       "footprintMeters": [
         12.0,
         10.0
       ],
-      "rotationY": 90,
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": true,
+      "paletteId": "clinker_dark_slate",
+      "damageLevel": "cracked",
+      "clutterSeed": 5663,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_se08_acker_n4",
+      "archetypeId": "arch_garage_doppel",
+      "archetypeRef": "buildings/archetypes/building_archetype_garage_doppel.json",
+      "districtId": "d_ost_gewerbe",
+      "center": [
+        428.0,
+        236.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 270,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "clinker_dark_slate",
-      "damageLevel": "boarded",
-      "clutterSeed": 4405,
-      "lotType": "suburb_parcel"
+      "paletteId": "concrete_flat",
+      "damageLevel": "intact",
+      "clutterSeed": 5680,
+      "lotType": "garage_annex"
     },
     {
-      "id": "res_21_sued_efh_2",
+      "id": "res_se09_acker_s1",
       "archetypeId": "arch_efh_satteldach_a",
       "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
       "districtId": "d_sued_checkpoint",
       "center": [
-        342.0,
-        130.0
+        324.0,
+        182.0
       ],
       "footprintMeters": [
         12.0,
         10.0
       ],
-      "rotationY": 90,
+      "rotationY": 180,
+      "mirrorX": true,
+      "mirrorZ": true,
+      "paletteId": "clinker_terracotta",
+      "damageLevel": "cracked",
+      "clutterSeed": 5697,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_se10_acker_s2",
+      "archetypeId": "arch_doppelhaus",
+      "archetypeRef": "buildings/archetypes/building_archetype_doppelhaus.json",
+      "districtId": "d_sued_checkpoint",
+      "center": [
+        354.0,
+        182.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 180,
+      "mirrorX": true,
+      "mirrorZ": true,
+      "paletteId": "cream_brown",
+      "damageLevel": "intact",
+      "clutterSeed": 5714,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_se11_acker_s3",
+      "archetypeId": "arch_efh_bungalow",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_bungalow.json",
+      "districtId": "d_sued_checkpoint",
+      "center": [
+        386.0,
+        180.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 180,
+      "mirrorX": false,
+      "mirrorZ": true,
+      "paletteId": "sage_slate",
+      "damageLevel": "boarded",
+      "clutterSeed": 5731,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_se12_sued_so1",
+      "archetypeId": "arch_efh_satteldach_a",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
+      "districtId": "d_sued_checkpoint",
+      "center": [
+        324.0,
+        124.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "cream_brown",
+      "damageLevel": "cracked",
+      "clutterSeed": 5748,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_se13_sued_so2",
+      "archetypeId": "arch_doppelhaus",
+      "archetypeRef": "buildings/archetypes/building_archetype_doppelhaus.json",
+      "districtId": "d_sued_checkpoint",
+      "center": [
+        358.0,
+        124.0
+      ],
+      "footprintMeters": [
+        16.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "warmsand_slate",
+      "damageLevel": "intact",
+      "clutterSeed": 5765,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_se14_sued_so3",
+      "archetypeId": "arch_efh_satteldach_a",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
+      "districtId": "d_sued_checkpoint",
+      "center": [
+        392.0,
+        126.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "sage_slate",
+      "damageLevel": "cracked",
+      "clutterSeed": 5782,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_se15_sued_so4",
+      "archetypeId": "arch_efh_bungalow",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_bungalow.json",
+      "districtId": "d_sued_checkpoint",
+      "center": [
+        424.0,
+        126.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 0,
       "mirrorX": true,
       "mirrorZ": true,
       "paletteId": "clinker_terracotta",
       "damageLevel": "intact",
-      "clutterSeed": 4406,
+      "clutterSeed": 5799,
       "lotType": "suburb_parcel"
     },
     {
-      "id": "res_22_acker_efh_e",
+      "id": "res_wr01_waldring_n1",
       "archetypeId": "arch_efh_satteldach_a",
       "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
       "districtId": "d_sued_checkpoint",
       "center": [
-        398.0,
-        244.0
+        480.0,
+        164.0
       ],
       "footprintMeters": [
         12.0,
         10.0
       ],
-      "rotationY": 270,
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": true,
+      "paletteId": "warmsand_slate",
+      "damageLevel": "boarded",
+      "clutterSeed": 5816,
+      "lotType": "suburb_parcel"
+    },
+    {
+      "id": "res_wr02_waldring_n2",
+      "archetypeId": "arch_efh_bungalow",
+      "archetypeRef": "buildings/archetypes/building_archetype_efh_bungalow.json",
+      "districtId": "d_sued_checkpoint",
+      "center": [
+        508.0,
+        150.0
+      ],
+      "footprintMeters": [
+        12.0,
+        10.0
+      ],
+      "rotationY": 180,
       "mirrorX": false,
       "mirrorZ": false,
-      "paletteId": "sage_slate",
+      "paletteId": "cream_brown",
       "damageLevel": "cracked",
-      "clutterSeed": 4407,
+      "clutterSeed": 5833,
       "lotType": "suburb_parcel"
     },
     {
-      "id": "res_23_bunker_efh_e",
-      "archetypeId": "arch_efh_satteldach_a",
-      "archetypeRef": "buildings/archetypes/building_archetype_efh_satteldach_a.json",
-      "districtId": "d_ost_gewerbe",
-      "center": [
-        408.0,
-        320.0
-      ],
-      "footprintMeters": [
-        12.0,
-        10.0
-      ],
-      "rotationY": 270,
-      "mirrorX": true,
-      "mirrorZ": false,
-      "paletteId": "cream_brown",
-      "damageLevel": "intact",
-      "clutterSeed": 4408,
-      "lotType": "suburb_parcel"
-    },
-    {
-      "id": "res_24_birken_bung_1",
+      "id": "res_wr03_waldring_s1",
       "archetypeId": "arch_efh_bungalow",
       "archetypeRef": "buildings/archetypes/building_archetype_efh_bungalow.json",
-      "districtId": "d_west_siedlung",
+      "districtId": "d_sued_checkpoint",
       "center": [
-        118.0,
-        392.0
-      ],
-      "footprintMeters": [
-        12.0,
-        10.0
-      ],
-      "rotationY": 270,
-      "mirrorX": false,
-      "mirrorZ": false,
-      "paletteId": "cream_brown",
-      "damageLevel": "intact",
-      "clutterSeed": 4501,
-      "lotType": "suburb_parcel"
-    },
-    {
-      "id": "res_25_birken_bung_2",
-      "archetypeId": "arch_efh_bungalow",
-      "archetypeRef": "buildings/archetypes/building_archetype_efh_bungalow.json",
-      "districtId": "d_west_siedlung",
-      "center": [
-        80.0,
-        412.0
+        478.0,
+        110.0
       ],
       "footprintMeters": [
         12.0,
@@ -1630,17 +2219,164 @@
       "mirrorX": true,
       "mirrorZ": false,
       "paletteId": "warmsand_slate",
-      "damageLevel": "cracked",
-      "clutterSeed": 4502,
+      "damageLevel": "intact",
+      "clutterSeed": 5850,
       "lotType": "suburb_parcel"
     },
     {
-      "id": "res_26_nord_bung_1",
+      "id": "res_gw01_werk_n1",
+      "archetypeId": "arch_garage_doppel",
+      "archetypeRef": "buildings/archetypes/building_archetype_garage_doppel.json",
+      "districtId": "d_ost_gewerbe",
+      "center": [
+        472.0,
+        370.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 0,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "concrete_flat",
+      "damageLevel": "cracked",
+      "clutterSeed": 5867,
+      "lotType": "garage_annex"
+    },
+    {
+      "id": "res_gw02_werk_s1",
+      "archetypeId": "arch_garage_doppel",
+      "archetypeRef": "buildings/archetypes/building_archetype_garage_doppel.json",
+      "districtId": "d_ost_gewerbe",
+      "center": [
+        472.0,
+        318.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 180,
+      "mirrorX": false,
+      "mirrorZ": true,
+      "paletteId": "concrete_flat",
+      "damageLevel": "intact",
+      "clutterSeed": 5884,
+      "lotType": "garage_annex"
+    },
+    {
+      "id": "res_gw03_werk_s2",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "archetypeRef": "buildings/archetypes/building_archetype_gartenhaus_schuppen.json",
+      "districtId": "d_ost_gewerbe",
+      "center": [
+        512.0,
+        318.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 180,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "timber_shed",
+      "damageLevel": "boarded",
+      "clutterSeed": 5901,
+      "lotType": "garden_shed"
+    },
+    {
+      "id": "res_gw04_sued_h1",
+      "archetypeId": "arch_garage_doppel",
+      "archetypeRef": "buildings/archetypes/building_archetype_garage_doppel.json",
+      "districtId": "d_ost_gewerbe",
+      "center": [
+        476.0,
+        266.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 270,
+      "mirrorX": true,
+      "mirrorZ": true,
+      "paletteId": "concrete_flat",
+      "damageLevel": "cracked",
+      "clutterSeed": 5918,
+      "lotType": "garage_annex"
+    },
+    {
+      "id": "res_gw05_sued_h2",
+      "archetypeId": "arch_garage_doppel",
+      "archetypeRef": "buildings/archetypes/building_archetype_garage_doppel.json",
+      "districtId": "d_ost_gewerbe",
+      "center": [
+        476.0,
+        244.0
+      ],
+      "footprintMeters": [
+        10.0,
+        8.0
+      ],
+      "rotationY": 270,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "concrete_flat",
+      "damageLevel": "intact",
+      "clutterSeed": 5935,
+      "lotType": "garage_annex"
+    },
+    {
+      "id": "res_gw06_sued_h3",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "archetypeRef": "buildings/archetypes/building_archetype_gartenhaus_schuppen.json",
+      "districtId": "d_ost_gewerbe",
+      "center": [
+        504.0,
+        268.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": false,
+      "paletteId": "timber_shed",
+      "damageLevel": "cracked",
+      "clutterSeed": 5952,
+      "lotType": "garden_shed"
+    },
+    {
+      "id": "res_pk01_shed_nw_edge",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "archetypeRef": "buildings/archetypes/building_archetype_gartenhaus_schuppen.json",
+      "districtId": "d_nord_park",
+      "center": [
+        206.0,
+        496.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": true,
+      "paletteId": "timber_shed",
+      "damageLevel": "intact",
+      "clutterSeed": 5969,
+      "lotType": "garden_shed"
+    },
+    {
+      "id": "res_pk02_park_efh_n",
       "archetypeId": "arch_efh_bungalow",
       "archetypeRef": "buildings/archetypes/building_archetype_efh_bungalow.json",
       "districtId": "d_nord_park",
       "center": [
-        232.0,
+        274.0,
         452.0
       ],
       "footprintMeters": [
@@ -1651,165 +2387,60 @@
       "mirrorX": false,
       "mirrorZ": true,
       "paletteId": "sage_slate",
-      "damageLevel": "intact",
-      "clutterSeed": 4503,
-      "lotType": "suburb_parcel"
-    },
-    {
-      "id": "res_27_sued_bung_1",
-      "archetypeId": "arch_efh_bungalow",
-      "archetypeRef": "buildings/archetypes/building_archetype_efh_bungalow.json",
-      "districtId": "d_sued_checkpoint",
-      "center": [
-        386.0,
-        132.0
-      ],
-      "footprintMeters": [
-        12.0,
-        10.0
-      ],
-      "rotationY": 90,
-      "mirrorX": true,
-      "mirrorZ": false,
-      "paletteId": "clinker_terracotta",
-      "damageLevel": "cracked",
-      "clutterSeed": 4504,
-      "lotType": "suburb_parcel"
-    },
-    {
-      "id": "res_28_linden_bung_s",
-      "archetypeId": "arch_efh_bungalow",
-      "archetypeRef": "buildings/archetypes/building_archetype_efh_bungalow.json",
-      "districtId": "d_sued_checkpoint",
-      "center": [
-        316.0,
-        94.0
-      ],
-      "footprintMeters": [
-        12.0,
-        10.0
-      ],
-      "rotationY": 0,
-      "mirrorX": false,
-      "mirrorZ": false,
-      "paletteId": "warmsand_slate",
-      "damageLevel": "intact",
-      "clutterSeed": 4505,
-      "lotType": "suburb_parcel"
-    },
-    {
-      "id": "res_29_garage_nahkauf",
-      "archetypeId": "arch_garage_doppel",
-      "archetypeRef": "buildings/archetypes/building_archetype_garage_doppel.json",
-      "districtId": "d_linden_allee",
-      "center": [
-        242.0,
-        272.0
-      ],
-      "footprintMeters": [
-        10.0,
-        8.0
-      ],
-      "rotationY": 180,
-      "mirrorX": false,
-      "mirrorZ": false,
-      "paletteId": "concrete_flat",
-      "damageLevel": "cracked",
-      "clutterSeed": 4601,
-      "lotType": "garage_annex"
-    },
-    {
-      "id": "res_30_garage_birken",
-      "archetypeId": "arch_garage_doppel",
-      "archetypeRef": "buildings/archetypes/building_archetype_garage_doppel.json",
-      "districtId": "d_west_siedlung",
-      "center": [
-        104.0,
-        324.0
-      ],
-      "footprintMeters": [
-        10.0,
-        8.0
-      ],
-      "rotationY": 90,
-      "mirrorX": true,
-      "mirrorZ": false,
-      "paletteId": "concrete_flat",
-      "damageLevel": "intact",
-      "clutterSeed": 4602,
-      "lotType": "garage_annex"
-    },
-    {
-      "id": "res_31_garage_acker",
-      "archetypeId": "arch_garage_doppel",
-      "archetypeRef": "buildings/archetypes/building_archetype_garage_doppel.json",
-      "districtId": "d_sued_checkpoint",
-      "center": [
-        434.0,
-        232.0
-      ],
-      "footprintMeters": [
-        10.0,
-        8.0
-      ],
-      "rotationY": 180,
-      "mirrorX": false,
-      "mirrorZ": false,
-      "paletteId": "concrete_flat",
       "damageLevel": "boarded",
-      "clutterSeed": 4603,
-      "lotType": "garage_annex"
+      "clutterSeed": 5986,
+      "lotType": "suburb_parcel"
     },
     {
-      "id": "res_32_garage_werkstatt",
-      "archetypeId": "arch_garage_doppel",
-      "archetypeRef": "buildings/archetypes/building_archetype_garage_doppel.json",
-      "districtId": "d_ost_gewerbe",
-      "center": [
-        488.0,
-        372.0
-      ],
-      "footprintMeters": [
-        10.0,
-        8.0
-      ],
-      "rotationY": 270,
-      "mirrorX": false,
-      "mirrorZ": true,
-      "paletteId": "concrete_flat",
-      "damageLevel": "cracked",
-      "clutterSeed": 4604,
-      "lotType": "garage_annex"
-    },
-    {
-      "id": "res_33_shed_nw_garden",
-      "archetypeId": "arch_gartenhaus_schuppen",
-      "archetypeRef": "buildings/archetypes/building_archetype_gartenhaus_schuppen.json",
-      "districtId": "d_west_siedlung",
-      "center": [
-        174.0,
-        404.0
-      ],
-      "footprintMeters": [
-        8.0,
-        6.0
-      ],
-      "rotationY": 0,
-      "mirrorX": false,
-      "mirrorZ": false,
-      "paletteId": "timber_shed",
-      "damageLevel": "intact",
-      "clutterSeed": 4701,
-      "lotType": "garden_shed"
-    },
-    {
-      "id": "res_34_shed_park_w",
+      "id": "res_pk03_shed_kleingarten",
       "archetypeId": "arch_gartenhaus_schuppen",
       "archetypeRef": "buildings/archetypes/building_archetype_gartenhaus_schuppen.json",
       "districtId": "d_nord_park",
       "center": [
-        204.0,
-        488.0
+        220.0,
+        386.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 90,
+      "mirrorX": true,
+      "mirrorZ": true,
+      "paletteId": "timber_shed",
+      "damageLevel": "cracked",
+      "clutterSeed": 6003,
+      "lotType": "garden_shed"
+    },
+    {
+      "id": "res_pk04_shed_arzt_s",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "archetypeRef": "buildings/archetypes/building_archetype_gartenhaus_schuppen.json",
+      "districtId": "d_nord_park",
+      "center": [
+        324.0,
+        410.0
+      ],
+      "footprintMeters": [
+        8.0,
+        6.0
+      ],
+      "rotationY": 0,
+      "mirrorX": false,
+      "mirrorZ": false,
+      "paletteId": "timber_shed",
+      "damageLevel": "intact",
+      "clutterSeed": 6020,
+      "lotType": "garden_shed"
+    },
+    {
+      "id": "res_pk05_shed_ostpark",
+      "archetypeId": "arch_gartenhaus_schuppen",
+      "archetypeRef": "buildings/archetypes/building_archetype_gartenhaus_schuppen.json",
+      "districtId": "d_ost_gewerbe",
+      "center": [
+        422.0,
+        378.0
       ],
       "footprintMeters": [
         8.0,
@@ -1820,70 +2451,46 @@
       "mirrorZ": false,
       "paletteId": "timber_shed",
       "damageLevel": "cracked",
-      "clutterSeed": 4702,
-      "lotType": "garden_shed"
-    },
-    {
-      "id": "res_35_shed_se_allot",
-      "archetypeId": "arch_gartenhaus_schuppen",
-      "archetypeRef": "buildings/archetypes/building_archetype_gartenhaus_schuppen.json",
-      "districtId": "d_sued_checkpoint",
-      "center": [
-        336.0,
-        188.0
-      ],
-      "footprintMeters": [
-        8.0,
-        6.0
-      ],
-      "rotationY": 270,
-      "mirrorX": false,
-      "mirrorZ": true,
-      "paletteId": "timber_shed",
-      "damageLevel": "boarded",
-      "clutterSeed": 4703,
-      "lotType": "garden_shed"
-    },
-    {
-      "id": "res_36_shed_east_back",
-      "archetypeId": "arch_gartenhaus_schuppen",
-      "archetypeRef": "buildings/archetypes/building_archetype_gartenhaus_schuppen.json",
-      "districtId": "d_ost_gewerbe",
-      "center": [
-        384.0,
-        340.0
-      ],
-      "footprintMeters": [
-        8.0,
-        6.0
-      ],
-      "rotationY": 180,
-      "mirrorX": true,
-      "mirrorZ": false,
-      "paletteId": "timber_shed",
-      "damageLevel": "intact",
-      "clutterSeed": 4704,
+      "clutterSeed": 6037,
       "lotType": "garden_shed"
     }
   ],
   "storytellingVignettes": [
     {
+      "id": "vig_stau_linden_sued_einfahrt",
+      "category": "evac_traffic_jam",
+      "name": "Evakuierungskolonne Süd-Einfahrt",
+      "center": [
+        295,
+        76
+      ],
+      "radiusMeters": 22.0,
+      "rotationY": 2,
+      "description": "Lange PKW-Staukolonne stadteinwärts vor dem Süd-Checkpoint mit offenen Türen, Koffern und Warnblinkern.",
+      "elements": [
+        "car_sedan_abandoned",
+        "car_wagon_olive",
+        "car_hatchback_red",
+        "luggage_scattered",
+        "warning_triangle"
+      ]
+    },
+    {
       "id": "vig_stau_linden_sued",
       "category": "evac_traffic_jam",
       "name": "Evakuierungsstau Lindenstraße Süd",
       "center": [
-        290,
+        298,
         186
       ],
-      "radiusMeters": 22.0,
-      "rotationY": 4,
-      "description": "Zurückgelassene PKW-Kolonne mit offenen Kofferräumen, verstreuten Reisetaschen und Warnblinkern kurz vor dem Süd-Checkpoint.",
+      "radiusMeters": 18.0,
+      "rotationY": 2,
+      "description": "Zurückgelassene PKW-Kolonne mit offenen Kofferräumen kurz hinter dem Süd-Checkpoint.",
       "elements": [
         "car_sedan_abandoned",
         "car_wagon_olive",
         "luggage_scattered",
-        "traffic_cone",
-        "warning_triangle"
+        "traffic_cone"
       ]
     },
     {
@@ -1891,16 +2498,15 @@
       "category": "evac_traffic_jam",
       "name": "Verkehrsstau Bunkerstraße West",
       "center": [
-        176,
-        289
+        196,
+        299
       ],
-      "radiusMeters": 20.0,
-      "rotationY": 88,
-      "description": "Querstehender Lieferwagen und zwei verkeilte Limousinen blockieren die West-Ausfahrt Richtung Ortsmitte.",
+      "radiusMeters": 17.0,
+      "rotationY": 86,
+      "description": "Querstehender Lieferwagen und zwei verkeilte Limousinen blockieren die West-Ausfahrt.",
       "elements": [
         "van_delivery_white",
         "car_sedan_silver",
-        "car_hatchback_red",
         "suitcase_open",
         "debris_glass"
       ]
@@ -1910,12 +2516,12 @@
       "category": "evac_traffic_jam",
       "name": "Fluchtfahrzeuge Lindenstraße Nord",
       "center": [
-        304,
+        298,
         404
       ],
-      "radiusMeters": 18.0,
-      "rotationY": 2,
-      "description": "Eilig verlassener Familienkombi und RTW-Begleitfahrzeug zwischen Eckhaus und Arztpraxis.",
+      "radiusMeters": 16.0,
+      "rotationY": 0,
+      "description": "Eilig verlassener Familienkombi zwischen Ortsmitte und Arztpraxis.",
       "elements": [
         "car_wagon_olive",
         "car_sedan_silver",
@@ -1928,10 +2534,10 @@
       "category": "quarantine_roadblock",
       "name": "Sperranlage Checkpoint Süd",
       "center": [
-        288,
-        146
+        296,
+        132
       ],
-      "radiusMeters": 20.0,
+      "radiusMeters": 16.0,
       "rotationY": 0,
       "description": "Verstärkte Betonsperren, Sandsack-Stellung, Baustellenschilder und Flutlichtmast an der Hauptabriegelung Süd.",
       "elements": [
@@ -1947,17 +2553,16 @@
       "category": "quarantine_roadblock",
       "name": "Barrikade West-Zufahrt",
       "center": [
-        82,
-        301
+        88,
+        306
       ],
-      "radiusMeters": 16.0,
-      "rotationY": 88,
-      "description": "Provisorische Straßensperre aus Bauzäunen, Schranken und Sperrband direkt hinter dem West-Einstieg.",
+      "radiusMeters": 15.0,
+      "rotationY": 84,
+      "description": "Provisorische Straßensperre aus Bauzäunen und Warnbaken direkt hinter dem West-Einstieg.",
       "elements": [
         "construction_fence",
         "barrier_horse",
         "warning_beacon",
-        "sandbag_low",
         "biohazard_sign"
       ]
     },
@@ -1966,17 +2571,34 @@
       "category": "quarantine_roadblock",
       "name": "Sperrposten Industriering Ost",
       "center": [
-        454,
-        212
+        452,
+        214
       ],
-      "radiusMeters": 16.0,
+      "radiusMeters": 14.0,
       "rotationY": 4,
-      "description": "Aufgegebener Kontrollpunkt zwischen Sperrlinie Süd und Gewerbehof mit Warnbake und Tonnen-Barrikade.",
+      "description": "Aufgegebener Kontrollpunkt zwischen Sperrlinie Süd und Gewerbehof.",
       "elements": [
         "jersey_barrier",
         "oil_drum_stack",
         "warning_beacon",
-        "wooden_pallet",
+        "wooden_pallet"
+      ]
+    },
+    {
+      "id": "vig_sperre_ost_bunker",
+      "category": "quarantine_roadblock",
+      "name": "Kontrollschranke Gewerbeallee Ost",
+      "center": [
+        532,
+        302
+      ],
+      "radiusMeters": 14.0,
+      "rotationY": 78,
+      "description": "Abriegelung der Ost-Ausfahrt vor dem Gewerbe-Osttunnel.",
+      "elements": [
+        "barrier_horse",
+        "jersey_barrier",
+        "traffic_cone",
         "quarantine_sign"
       ]
     },
@@ -1985,12 +2607,12 @@
       "category": "triage_medical",
       "name": "Feld-Triage Sanitätsstation",
       "center": [
-        268,
+        272,
         134
       ],
-      "radiusMeters": 14.0,
+      "radiusMeters": 13.0,
       "rotationY": 0,
-      "description": "Improvisierte Aufnahme- und Triage-Zone mit Tragen, Infusionsständern, Med-Kisten und Biohazard-Tonnen.",
+      "description": "Improvisierte Aufnahme- und Triage-Zone mit Tragen, Infusionsständern und Biohazard-Tonnen.",
       "elements": [
         "medical_stretcher",
         "iv_stand",
@@ -2004,18 +2626,17 @@
       "category": "triage_medical",
       "name": "RTW-Haltebucht Arztpraxis Dr. Weber",
       "center": [
-        318,
-        434
+        306,
+        444
       ],
-      "radiusMeters": 14.0,
+      "radiusMeters": 11.0,
       "rotationY": 0,
-      "description": "Parkender Rettungswagen mit geöffneter Hecktür, zurückgelassener Notfalltasche und Warnhütchen vor dem Praxiseingang.",
+      "description": "Parkender Rettungswagen mit geöffneter Hecktür und Notfalltasche vor dem Praxiseingang.",
       "elements": [
         "ambulance_de",
         "medical_stretcher",
         "med_bag",
-        "traffic_cone",
-        "biohazard_bin"
+        "traffic_cone"
       ]
     },
     {
@@ -2023,50 +2644,49 @@
       "category": "commercial_yard",
       "name": "Nahkauf Parkplatz & Ladezone",
       "center": [
-        266,
-        272
+        236,
+        265
       ],
       "radiusMeters": 18.0,
       "rotationY": 0,
-      "description": "Umgestoßene Einkaufswagen, geplünderte Lieferpaletten, Lieferwagen an der Rampe und zerstreute Getränkekisten.",
+      "description": "Verlassene PKWs, umgestoßene Einkaufswagen und geplünderte Lieferpaletten auf dem großen Parkplatz.",
       "elements": [
+        "parked_cars",
         "shopping_cart",
         "wooden_pallet",
         "van_delivery_white",
-        "cardboard_debris",
-        "parked_cars"
+        "cardboard_debris"
       ]
     },
     {
       "id": "vig_hof_apotheke",
       "category": "commercial_yard",
-      "name": "Linden-Apotheke Vorplatz",
+      "name": "Linden-Apotheke Parkbucht",
       "center": [
-        316,
-        314
+        340,
+        326
       ],
-      "radiusMeters": 12.0,
+      "radiusMeters": 10.0,
       "rotationY": 0,
-      "description": "Apotheken-Vorplatz mit umgekipptem Kundenstopper, Fahrradständer, Glas-Splittern und Lieferkiste.",
+      "description": "Geparkte Kundenfahrzeuge, Fahrradständer und Lieferkiste im Bogen hinter der Apotheke.",
       "elements": [
+        "parked_cars",
         "bike_rack",
         "trash_bin_de",
-        "street_lamp",
-        "debris_glass",
         "med_delivery_box"
       ]
     },
     {
-      "id": "vig_hof_werkstatt",
+      "id": "vig_hof_werkstatt_nord",
       "category": "commercial_yard",
-      "name": "KFZ-Werkstatt-Hof & Hebeplatz",
+      "name": "Gewerbehof Nord & Hebeplatz",
       "center": [
-        482,
-        326
+        492,
+        323
       ],
-      "radiusMeters": 22.0,
+      "radiusMeters": 16.0,
       "rotationY": 0,
-      "description": "Aufgebockte Fahrzeuge, Reifenstapel, Ölfässer, Werkzeugwagen und Müllcontainer auf dem großen Betriebshof.",
+      "description": "Aufgebockte Fahrzeuge, Reifenstapel, Ölfässer und Container auf dem nördlichen Gewerbehof.",
       "elements": [
         "car_on_jacks",
         "tire_stack",
@@ -2076,16 +2696,34 @@
       ]
     },
     {
+      "id": "vig_hof_werkstatt_sued",
+      "category": "commercial_yard",
+      "name": "Gewerbehof Süd & Lagerzone",
+      "center": [
+        490,
+        256
+      ],
+      "radiusMeters": 16.0,
+      "rotationY": 0,
+      "description": "Abgestellter Transporter, Staplerpaletten, Schrottcontainer und Baustellenmaterial.",
+      "elements": [
+        "van_delivery_white",
+        "dumpster_metal",
+        "wooden_pallet",
+        "oil_drum_stack"
+      ]
+    },
+    {
       "id": "vig_camp_lindenpark_nw",
       "category": "survivor_camp",
       "name": "Überlebenden-Camp Lindenpark NW",
       "center": [
-        224,
+        222,
         514
       ],
-      "radiusMeters": 14.0,
+      "radiusMeters": 13.0,
       "rotationY": 25,
-      "description": "Verstecktes Zeltlager zwischen Herbstbäumen mit erloschener Feuerstelle, Sitzkisten und Tarnplane.",
+      "description": "Verstecktes Zeltlager zwischen Herbstbäumen mit erloschener Feuerstelle und Tarnplane.",
       "elements": [
         "tarp_tent",
         "campfire_dead",
@@ -2095,134 +2733,214 @@
       ]
     },
     {
-      "id": "vig_camp_kleingarten",
+      "id": "vig_camp_ostpark",
       "category": "survivor_camp",
-      "name": "Kleingarten-Versteck Nordwest",
+      "name": "Park-Lager Nordost",
       "center": [
-        202,
-        386
+        372,
+        492
       ],
       "radiusMeters": 12.0,
-      "rotationY": 110,
-      "description": "Behelfsmäßiger Unterschlupf an der Laubenkolonie mit Regenfass, Werkzeugkiste und Holzvorrat.",
+      "rotationY": 160,
+      "description": "Notlager unter den Parkbäumen am Kiespfad mit Schlafmatten, Kanistern und Kocher.",
       "elements": [
-        "rain_barrel",
-        "wood_stack",
-        "tarp_shelter",
-        "crate_wood",
-        "folding_chair"
-      ]
-    },
-    {
-      "id": "vig_camp_hinterhof_ost",
-      "category": "survivor_camp",
-      "name": "Hinterhof-Lager Ost",
-      "center": [
-        412,
-        368
-      ],
-      "radiusMeters": 13.0,
-      "rotationY": 180,
-      "description": "Gegen Sicht geschütztes Plünderer-Lager hinter den Ost-Gärten mit Paletten-Barrikade, Kanistern und Kochstelle.",
-      "elements": [
-        "wooden_pallet",
+        "tarp_tent",
         "camp_stove",
         "jerry_can",
-        "tarp_tent",
         "sleeping_mat"
       ]
     }
   ],
   "dressingZones": [
     {
-      "id": "dz_lindenpark",
+      "id": "dz_lindenpark_nw",
       "kind": "park_trees",
       "center": [
-        220,
-        512
+        216,
+        514
       ],
       "radiusMeters": 82.0,
-      "density": 0.85
+      "density": 0.88
     },
     {
-      "id": "dz_ost_park",
+      "id": "dz_lindenpark_no",
       "kind": "park_trees",
       "center": [
-        385,
-        522
+        378,
+        516
       ],
-      "radiusMeters": 74.0,
-      "density": 0.8
+      "radiusMeters": 76.0,
+      "density": 0.86
+    },
+    {
+      "id": "dz_park_wiese_mitte",
+      "kind": "park_trees",
+      "center": [
+        372,
+        422
+      ],
+      "radiusMeters": 52.0,
+      "density": 0.72
+    },
+    {
+      "id": "dz_park_wiese_nw",
+      "kind": "park_trees",
+      "center": [
+        244,
+        412
+      ],
+      "radiusMeters": 46.0,
+      "density": 0.68
     },
     {
       "id": "dz_siedlung_hecken",
       "kind": "hedge_rows",
       "center": [
-        205,
-        225
+        215,
+        224
       ],
-      "radiusMeters": 62.0,
-      "density": 0.72
+      "radiusMeters": 56.0,
+      "density": 0.75
     },
     {
       "id": "dz_kleingaerten_nw",
       "kind": "allotment_gardens",
       "center": [
-        215,
-        385
+        228,
+        384
       ],
-      "radiusMeters": 52.0,
+      "radiusMeters": 48.0,
       "density": 0.85
     },
     {
       "id": "dz_kleingaerten_so",
       "kind": "allotment_gardens",
       "center": [
-        374,
-        206
+        372,
+        200
       ],
-      "radiusMeters": 50.0,
+      "radiusMeters": 44.0,
       "density": 0.8
-    },
-    {
-      "id": "dz_wald_sw",
-      "kind": "forest_edge",
-      "center": [
-        62,
-        185
-      ],
-      "radiusMeters": 60.0,
-      "density": 0.85
-    },
-    {
-      "id": "dz_wald_no",
-      "kind": "forest_edge",
-      "center": [
-        532,
-        468
-      ],
-      "radiusMeters": 64.0,
-      "density": 0.85
     },
     {
       "id": "dz_checkpoint_barricade",
       "kind": "quarantine_barricade",
       "center": [
-        288,
+        296,
         134
       ],
-      "radiusMeters": 42.0,
+      "radiusMeters": 38.0,
       "density": 0.9
     },
     {
       "id": "dz_sued_meadow_shrubs",
       "kind": "hedge_rows",
       "center": [
-        358,
-        78
+        368,
+        92
       ],
-      "radiusMeters": 62.0,
+      "radiusMeters": 56.0,
       "density": 0.78
+    },
+    {
+      "id": "dz_wald_nw",
+      "kind": "forest_edge",
+      "center": [
+        58,
+        456
+      ],
+      "radiusMeters": 76.0,
+      "density": 0.92
+    },
+    {
+      "id": "dz_wald_w_mitte",
+      "kind": "forest_edge",
+      "center": [
+        46,
+        336
+      ],
+      "radiusMeters": 66.0,
+      "density": 0.88
+    },
+    {
+      "id": "dz_wald_sw",
+      "kind": "forest_edge",
+      "center": [
+        56,
+        192
+      ],
+      "radiusMeters": 76.0,
+      "density": 0.92
+    },
+    {
+      "id": "dz_wald_s_west",
+      "kind": "forest_edge",
+      "center": [
+        96,
+        56
+      ],
+      "radiusMeters": 70.0,
+      "density": 0.9
+    },
+    {
+      "id": "dz_wald_s_ost",
+      "kind": "forest_edge",
+      "center": [
+        408,
+        48
+      ],
+      "radiusMeters": 68.0,
+      "density": 0.9
+    },
+    {
+      "id": "dz_wald_so",
+      "kind": "forest_edge",
+      "center": [
+        536,
+        62
+      ],
+      "radiusMeters": 70.0,
+      "density": 0.92
+    },
+    {
+      "id": "dz_wald_o_sued",
+      "kind": "forest_edge",
+      "center": [
+        556,
+        202
+      ],
+      "radiusMeters": 68.0,
+      "density": 0.9
+    },
+    {
+      "id": "dz_wald_o_nord",
+      "kind": "forest_edge",
+      "center": [
+        554,
+        434
+      ],
+      "radiusMeters": 74.0,
+      "density": 0.92
+    },
+    {
+      "id": "dz_wald_n_ost",
+      "kind": "forest_edge",
+      "center": [
+        472,
+        554
+      ],
+      "radiusMeters": 76.0,
+      "density": 0.92
+    },
+    {
+      "id": "dz_wald_n_west",
+      "kind": "forest_edge",
+      "center": [
+        132,
+        558
+      ],
+      "radiusMeters": 74.0,
+      "density": 0.92
     }
   ],
   "worldDetails": {
@@ -2251,10 +2969,10 @@
       "allowExtraCourtyardBuildings": false
     },
     "vegetation": {
-      "terrainGrassDensity": 0.74,
-      "streetTreeSpacingMeters": 26.0,
-      "woodlandTreeTarget": 520,
-      "bushClusterTarget": 280
+      "terrainGrassDensity": 0.78,
+      "streetTreeSpacingMeters": 24.0,
+      "woodlandTreeTarget": 680,
+      "bushClusterTarget": 340
     }
   }
 }

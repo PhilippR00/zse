@@ -20,6 +20,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
+from matplotlib.collections import PatchCollection
 from matplotlib.lines import Line2D
 from matplotlib.transforms import Affine2D
 
@@ -551,8 +552,126 @@ def render_world_map(world_json_path: Path, out_path: Path):
                 bw + 8, world_size - bw * 0.5,
                 f"RANDHÜGEL-ZONE ({bw:.0f}m · +{float(perim_cfg.get('heightMeters', 0.0)):.0f}m)",
                 ha="left", va="center", fontsize=6.0, fontweight="bold",
-                color="#C4D1B8", alpha=0.72, zorder=2.3,
+                color="#DCE7D2", alpha=0.92,
+                bbox=dict(boxstyle="round,pad=0.16", fc="#101814", ec="#8F9E84", lw=0.6, alpha=0.78),
+                zorder=2.7,
             )
+
+    # 1c. Subtle autumn tree canopy & forest-belt layer (forest_edge, park_trees & perimeterHills)
+    #     Keeps roads, paved zones, buildings, spawns & exfils 100% clear so tactical readability stays razor-sharp.
+    roads_list = data.get("roads", [])
+    paved_zones = data.get("pavedZones", [])
+    arch_buildings = data.get("archetypeBuildings", [])
+    pois_list = data.get("pois", [])
+    spawns_list = data.get("playerSpawns", [])
+    exfils_list = data.get("exfils", [])
+    dressing_zones = data.get("dressingZones", [])
+
+    def _pt_in_obb_local(px: float, pz: float, cx: float, cz: float, hw: float, hd: float, rot_deg: float) -> bool:
+        rad = math.radians(rot_deg)
+        c_r, s_r = math.cos(rad), math.sin(rad)
+        dx, dz = px - cx, pz - cz
+        return abs(dx * c_r - dz * s_r) <= hw and abs(dx * s_r + dz * c_r) <= hd
+
+    def _pt_to_seg_dist(px: float, pz: float, ax_: float, az_: float, bx_: float, bz_: float) -> float:
+        abx, abz = bx_ - ax_, bz_ - az_
+        ln2 = abx * abx + abz * abz
+        if ln2 < 1e-8:
+            return math.hypot(px - ax_, pz - az_)
+        t = max(0.0, min(1.0, ((px - ax_) * abx + (pz - az_) * abz) / ln2))
+        return math.hypot(px - (ax_ + t * abx), pz - (az_ + t * abz))
+
+    def _is_clear_for_tree(px: float, pz: float) -> bool:
+        for road in roads_list:
+            hw = float(road["widthMeters"]) * 0.5 + 2.4
+            pts = road["points"]
+            for i in range(len(pts) - 1):
+                if _pt_to_seg_dist(px, pz, float(pts[i][0]), float(pts[i][1]), float(pts[i + 1][0]), float(pts[i + 1][1])) < hw:
+                    return False
+        for pz_item in paved_zones:
+            if _pt_in_obb_local(px, pz, float(pz_item["center"][0]), float(pz_item["center"][1]),
+                                float(pz_item["sizeMeters"][0]) * 0.5 + 2.0, float(pz_item["sizeMeters"][1]) * 0.5 + 2.0,
+                                float(pz_item.get("rotationY", 0.0))):
+                return False
+        for poi in pois_list:
+            if _pt_in_obb_local(px, pz, float(poi["center"][0]), float(poi["center"][1]),
+                                float(poi["footprintMeters"][0]) * 0.5 + 3.0, float(poi["footprintMeters"][1]) * 0.5 + 3.0,
+                                float(poi.get("rotationY", 0.0))):
+                return False
+        for ab in arch_buildings:
+            if _pt_in_obb_local(px, pz, float(ab["center"][0]), float(ab["center"][1]),
+                                float(ab["footprintMeters"][0]) * 0.5 + 2.2, float(ab["footprintMeters"][1]) * 0.5 + 2.2,
+                                float(ab.get("rotationY", 0.0))):
+                return False
+        for mk in spawns_list + exfils_list:
+            if math.hypot(px - float(mk["position"][0]), pz - float(mk["position"][1])) < 8.5:
+                return False
+        return True
+
+    tree_zones = [dz for dz in dressing_zones if dz.get("kind") in {"forest_edge", "park_trees"}]
+    perim_bw = float(perim_cfg.get("bandWidthMeters", 56.0)) if perim_cfg.get("enabled") else 0.0
+    if tree_zones or perim_bw > 0.0:
+        rng = np.random.default_rng(int(data.get("seed", 101)) + 7771)
+        forest_palette = ["#2A4230", "#334E36", "#3E5434", "#556134", "#856E34", "#986B31", "#7D4A2C"]
+        park_palette = ["#3C5B38", "#586834", "#8F7636", "#A47232", "#8A4F2E", "#9E8742"]
+        forest_weights = [0.24, 0.22, 0.16, 0.12, 0.10, 0.09, 0.07]
+        park_weights = [0.24, 0.20, 0.20, 0.15, 0.11, 0.10]
+
+        shadow_patches = []
+        crown_patches = []
+        crown_colors = []
+
+        def _try_add_tree(tx: float, tz: float, r: float, col: str):
+            if tx < 3.0 or tx > world_size - 3.0 or tz < 3.0 or tz > world_size - 3.0:
+                return
+            if not _is_clear_for_tree(tx, tz):
+                return
+            shadow_patches.append(patches.Circle((tx + 0.9, tz - 0.9), r * 1.05))
+            crown_patches.append(patches.Circle((tx, tz), r))
+            crown_colors.append(col)
+
+        # Perimeter woodland belt (subtle dense canopy framing the sector horizon)
+        if 0.0 < perim_bw < world_size * 0.45:
+            # Slightly denser in sector_01 v4 (where forest_edge zones are present)
+            has_forest_zones = any(dz.get("kind") == "forest_edge" for dz in tree_zones)
+            n_rim = 920 if has_forest_zones else 360
+            for _ in range(n_rim):
+                side = int(rng.integers(0, 4))
+                depth = float(rng.uniform(4.0, perim_bw * 1.06))
+                along = float(rng.uniform(4.0, world_size - 4.0))
+                if side == 0:
+                    tx, tz = along, depth
+                elif side == 1:
+                    tx, tz = along, world_size - depth
+                elif side == 2:
+                    tx, tz = depth, along
+                else:
+                    tx, tz = world_size - depth, along
+                r = float(rng.uniform(3.4, 6.2))
+                col = forest_palette[int(rng.choice(len(forest_palette), p=forest_weights))]
+                _try_add_tree(tx, tz, r, col)
+
+        # Explicit dressing zones: forest_edge & park_trees
+        for dz in tree_zones:
+            dcx, dcz = float(dz["center"][0]), float(dz["center"][1])
+            drad = float(dz.get("radiusMeters", 50.0))
+            dens = float(dz.get("density", 0.75))
+            is_forest = dz.get("kind") == "forest_edge"
+            area_factor = (drad / 60.0) ** 2
+            n_pts = int(round((115 if is_forest else 58) * area_factor * dens))
+            pal = forest_palette if is_forest else park_palette
+            pw_arr = forest_weights if is_forest else park_weights
+            for _ in range(min(n_pts, 260)):
+                ang = float(rng.uniform(0.0, 2.0 * math.pi))
+                rr = drad * math.sqrt(float(rng.uniform(0.0, 1.0)))
+                tx, tz = dcx + rr * math.cos(ang), dcz + rr * math.sin(ang)
+                r = float(rng.uniform(3.6, 6.4) if is_forest else rng.uniform(2.8, 5.2))
+                col = pal[int(rng.choice(len(pal), p=pw_arr))]
+                _try_add_tree(tx, tz, r, col)
+
+        if crown_patches:
+            ax.add_collection(PatchCollection(shadow_patches, facecolor="#0B110E", edgecolor="none", alpha=0.28, zorder=2.32))
+            ax.add_collection(PatchCollection(crown_patches, facecolor=crown_colors, edgecolor="#162018", linewidths=0.35, alpha=0.58, zorder=2.36))
 
     # 2. Tactical district zones (subtle dashed outline + watermark title)
     for dist in data.get("districts", []):
@@ -574,13 +693,12 @@ def render_world_map(world_json_path: Path, out_path: Path):
             lx, ly,
             dist["name"].upper(),
             ha="center", va="center",
-            fontsize=7.0, fontweight="bold", color="#EEF2F5", alpha=0.82,
-            bbox=dict(boxstyle="round,pad=0.20", fc="#141C24", ec=dcol, lw=0.7, alpha=0.78),
-            zorder=4.4,
+            fontsize=6.8, fontweight="bold", color="#EEF2F5", alpha=0.90,
+            bbox=dict(boxstyle="round,pad=0.20", fc="#141C24", ec=dcol, lw=0.75, alpha=0.84),
+            zorder=4.75,
         )
 
     # 2b. Paved zones (parking lots, forecourts, loading docks, triage aprons — directly under POIs)
-    paved_zones = data.get("pavedZones", [])
     paved_styles = {
         "asphalt": ("#3D444C", "#7C8691"),
         "concrete": ("#70746F", "#B6BAB3"),
@@ -590,12 +708,54 @@ def render_world_map(world_json_path: Path, out_path: Path):
         pw, pd = float(pz["sizeMeters"][0]), float(pz["sizeMeters"][1])
         prot = float(pz.get("rotationY", 0.0))
         p_fc, p_ec = paved_styles.get(pz.get("surface", "asphalt"), ("#50565D", "#959CA3"))
+        tf = Affine2D().rotate_deg(-prot).translate(pcx, pcz) + ax.transData
         prect = patches.Rectangle(
             (-pw * 0.5, -pd * 0.5), pw, pd,
-            facecolor=p_fc, edgecolor=p_ec, lw=0.85, ls="-", alpha=0.82, zorder=3.1,
+            facecolor=p_fc, edgecolor=p_ec, lw=0.9, ls="-", alpha=0.86, zorder=3.1,
         )
-        prect.set_transform(Affine2D().rotate_deg(-prot).translate(pcx, pcz) + ax.transData)
+        prect.set_transform(tf)
         ax.add_patch(prect)
+
+        # Subtle parking stall markings on parking_lot pavedZones (skipping any spot occupied by a POI footprint)
+        if pz.get("kind") == "parking_lot" and pw >= 16.0 and pd >= 14.0:
+            rad_p = math.radians(prot)
+            cp, sp_ = math.cos(rad_p), math.sin(rad_p)
+
+            def _local_to_world(lx_: float, lz_: float):
+                return pcx + lx_ * cp + lz_ * sp_, pcz - lx_ * sp_ + lz_ * cp
+
+            def _seg_clear_of_pois(lx1: float, lz1: float, lx2: float, lz2: float) -> bool:
+                mx, mz = _local_to_world(0.5 * (lx1 + lx2), 0.5 * (lz1 + lz2))
+                for poi in pois_list:
+                    if _pt_in_obb_local(mx, mz, float(poi["center"][0]), float(poi["center"][1]),
+                                        float(poi["footprintMeters"][0]) * 0.5 + 0.8,
+                                        float(poi["footprintMeters"][1]) * 0.5 + 0.8,
+                                        float(poi.get("rotationY", 0.0))):
+                        return False
+                return True
+
+            stall_w = 2.8
+            stall_len = min(4.8, pd * 0.24)
+            x_cur = -pw * 0.5 + 2.4
+            while x_cur <= pw * 0.5 - 2.2:
+                # Top & bottom perimeter parking bays
+                for z0, z1 in ((pd * 0.5 - 1.2, pd * 0.5 - 1.2 - stall_len), (-pd * 0.5 + 1.2, -pd * 0.5 + 1.2 + stall_len)):
+                    if _seg_clear_of_pois(x_cur, z0, x_cur, z1):
+                        w1 = _local_to_world(x_cur, z0)
+                        w2 = _local_to_world(x_cur, z1)
+                        ax.plot([w1[0], w2[0]], [w1[1], w2[1]], color="#CBD4DC", lw=0.65, alpha=0.52, zorder=3.22)
+                # Center double row for large lots
+                if pd >= 24.0 and _seg_clear_of_pois(x_cur, -stall_len * 0.85, x_cur, stall_len * 0.85):
+                    w1 = _local_to_world(x_cur, -stall_len * 0.85)
+                    w2 = _local_to_world(x_cur, stall_len * 0.85)
+                    ax.plot([w1[0], w2[0]], [w1[1], w2[1]], color="#CBD4DC", lw=0.65, alpha=0.45, zorder=3.22)
+                x_cur += stall_w
+            if pd >= 24.0:
+                spine_ok = [(-pw * 0.5 + 2.4, 0.0), (pw * 0.5 - 2.4, 0.0)]
+                if _seg_clear_of_pois(*spine_ok[0], *spine_ok[1]):
+                    w1 = _local_to_world(*spine_ok[0])
+                    w2 = _local_to_world(*spine_ok[1])
+                    ax.plot([w1[0], w2[0]], [w1[1], w2[1]], color="#CBD4DC", lw=0.75, alpha=0.48, zorder=3.22)
 
     # 3. Roads & footpaths
     road_styles = {
@@ -611,8 +771,7 @@ def render_world_map(world_json_path: Path, out_path: Path):
         ax.plot(pts[:, 0], pts[:, 1], color=edge_c, lw=lw + 1.4, ls=ls, solid_capstyle="round", alpha=0.8, zorder=3.5)
         ax.plot(pts[:, 0], pts[:, 1], color=fill_c, lw=lw, ls=ls, solid_capstyle="round", alpha=0.92, zorder=3.6)
 
-    # 3b. Walkable archetype buildings (Pipeline v4 — exact oriented footprints)
-    arch_buildings = data.get("archetypeBuildings", [])
+    # 3b. Walkable archetype buildings (Pipeline v4 — exact oriented footprints + crisp ridge lines)
     arch_counts = {"residential": 0, "mfh": 0, "utility": 0}
     for ab in arch_buildings:
         acx, acz = float(ab["center"][0]), float(ab["center"][1])
@@ -620,22 +779,40 @@ def render_world_map(world_json_path: Path, out_path: Path):
         arot = float(ab.get("rotationY", 0.0))
         aid_low = str(ab.get("archetypeId", "")).lower()
         lot_low = str(ab.get("lotType", "")).lower()
+        is_gable = False
         if "mfh" in aid_low or "main_street" in lot_low:
-            afc, aec = "#9C8F70", "#EAE2CE"
+            afc, aec, ridge_c = "#9E9072", "#F0E8D4", "#6E634D"
             arch_counts["mfh"] += 1
         elif "garage" in aid_low or "shed" in aid_low or "schuppen" in aid_low or lot_low in {"garage_annex", "garden_shed"}:
-            afc, aec = "#5F6E7A", "#C7D2DC"
+            afc, aec, ridge_c = "#61717E", "#CBD6E0", "#424F5A"
             arch_counts["utility"] += 1
         else:
-            afc, aec = "#B97A57", "#F2DCCB"
+            afc, aec, ridge_c = "#B8734F", "#F5E2D4", "#7C4327"
             arch_counts["residential"] += 1
+            is_gable = "bungalow" not in aid_low
+
+        atf = Affine2D().rotate_deg(-arot).translate(acx, acz) + ax.transData
+        shadow_rect = patches.Rectangle(
+            (-afw * 0.5 + 0.85, -afd * 0.5 - 0.85), afw, afd,
+            facecolor="#0E1419", edgecolor="none", alpha=0.42, zorder=4.45,
+        )
+        shadow_rect.set_transform(atf)
+        ax.add_patch(shadow_rect)
 
         arect = patches.Rectangle(
             (-afw * 0.5, -afd * 0.5), afw, afd,
-            facecolor=afc, edgecolor=aec, lw=0.9, alpha=0.88, zorder=4.6,
+            facecolor=afc, edgecolor=aec, lw=0.82, alpha=0.93, zorder=4.6,
         )
-        arect.set_transform(Affine2D().rotate_deg(-arot).translate(acx, acz) + ax.transData)
+        arect.set_transform(atf)
         ax.add_patch(arect)
+
+        if is_gable:
+            if afw >= afd:
+                ridge = Line2D([-afw * 0.46, afw * 0.46], [0.0, 0.0], color=ridge_c, lw=0.75, alpha=0.78, zorder=4.65)
+            else:
+                ridge = Line2D([0.0, 0.0], [-afd * 0.46, afd * 0.46], color=ridge_c, lw=0.75, alpha=0.78, zorder=4.65)
+            ridge.set_transform(atf)
+            ax.add_line(ridge)
 
     # 4. Exact oriented POI footprints + numbered badges
     poi_rows_main = []
@@ -679,10 +856,10 @@ def render_world_map(world_json_path: Path, out_path: Path):
             cx + lbl_off[0], cz + lbl_off[1],
             short_name,
             ha="center", va=va_align,
-            fontsize=6.5 if is_main else 5.8,
+            fontsize=6.1 if is_main else 5.4,
             fontweight="bold" if is_main else "normal",
-            color="#FFFDF7" if is_main else "#D4DDE5",
-            bbox=dict(boxstyle="round,pad=0.14", fc="#11171E", ec=fc, lw=0.6, alpha=0.86),
+            color="#FFFDF7" if is_main else "#D8E1E8",
+            bbox=dict(boxstyle="round,pad=0.12", fc="#11171E", ec=fc, lw=0.6, alpha=0.88),
             zorder=6.8,
         )
 
@@ -705,18 +882,18 @@ def render_world_map(world_json_path: Path, out_path: Path):
 
         vring = patches.Circle(
             (vcx, vcz), vrad,
-            facecolor=vcol, edgecolor=vcol, alpha=0.14, lw=1.0, ls=(0, (3, 2)), zorder=4.8,
+            facecolor=vcol, edgecolor=vcol, alpha=0.09, lw=0.9, ls=(0, (3, 2)), zorder=4.8,
         )
         ax.add_patch(vring)
         voutline = patches.Circle(
             (vcx, vcz), vrad,
-            facecolor="none", edgecolor=vcol, alpha=0.72, lw=1.0, ls="--", zorder=4.9,
+            facecolor="none", edgecolor=vcol, alpha=0.62, lw=0.85, ls="--", zorder=4.9,
         )
         ax.add_patch(voutline)
         ax.text(
             vcx, vcz, vcode,
-            ha="center", va="center", fontsize=4.6, fontweight="bold", color="#FFFFFF",
-            bbox=dict(boxstyle="round,pad=0.10", fc="#111820", ec=vcol, lw=0.65, alpha=0.86),
+            ha="center", va="center", fontsize=4.2, fontweight="bold", color="#FFFFFF",
+            bbox=dict(boxstyle="round,pad=0.09", fc="#111820", ec=vcol, lw=0.55, alpha=0.82),
             zorder=7.2,
         )
 

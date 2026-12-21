@@ -8,9 +8,9 @@
   "gridWidth": 6,
   "gridDepth": 5,
   "worldPlacement": {
-    "centerX": 156.0,
-    "baseY": 9.4,
-    "centerZ": 330.0,
+    "centerX": 184.0,
+    "baseY": 9.6,
+    "centerZ": 332.0,
     "rotationY": 0.0,
     "frontSide": "W",
     "frontStreetLabel": "Eichenweg (Westen)"

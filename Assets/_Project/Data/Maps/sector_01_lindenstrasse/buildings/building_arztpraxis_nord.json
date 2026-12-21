@@ -8,9 +8,9 @@
   "gridWidth": 7,
   "gridDepth": 6,
   "worldPlacement": {
-    "centerX": 334.0,
-    "baseY": 11.05,
-    "centerZ": 434.0,
+    "centerX": 322.0,
+    "baseY": 11.25,
+    "centerZ": 444.0,
     "rotationY": 0.0,
     "frontSide": "W",
     "frontStreetLabel": "Lindenstraße Nord (Westen)"

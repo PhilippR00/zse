@@ -8,9 +8,9 @@
   "gridWidth": 9,
   "gridDepth": 7,
   "worldPlacement": {
-    "centerX": 504.0,
-    "baseY": 11.65,
-    "centerZ": 336.0,
+    "centerX": 492.0,
+    "baseY": 12.0,
+    "centerZ": 344.0,
     "rotationY": 0.0,
     "frontSide": "W",
     "frontStreetLabel": "Industriering Ost (Westen)"

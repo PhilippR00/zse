@@ -8,9 +8,9 @@
   "gridWidth": 5,
   "gridDepth": 4,
   "worldPlacement": {
-    "centerX": 432.0,
-    "baseY": 12.1,
-    "centerZ": 424.0,
+    "centerX": 408.0,
+    "baseY": 11.45,
+    "centerZ": 434.0,
     "rotationY": 0.0,
     "frontSide": "E",
     "frontStreetLabel": "Industriering Nordost"

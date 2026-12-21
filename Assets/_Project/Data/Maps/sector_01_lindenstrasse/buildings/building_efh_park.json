@@ -8,9 +8,9 @@
   "gridWidth": 6,
   "gridDepth": 5,
   "worldPlacement": {
-    "centerX": 176.0,
-    "baseY": 9.45,
-    "centerZ": 424.0,
+    "centerX": 244.0,
+    "baseY": 11.65,
+    "centerZ": 444.0,
     "rotationY": 0.0,
     "frontSide": "W",
     "frontStreetLabel": "Eichenweg Nord"

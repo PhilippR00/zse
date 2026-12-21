@@ -8,9 +8,9 @@
   "gridWidth": 6,
   "gridDepth": 5,
   "worldPlacement": {
-    "centerX": 264.0,
-    "baseY": 9.35,
-    "centerZ": 124.0,
+    "centerX": 270.0,
+    "baseY": 9.45,
+    "centerZ": 118.0,
     "rotationY": 0.0,
     "frontSide": "E",
     "frontStreetLabel": "Checkpoint Süd (Lindenstraße)"

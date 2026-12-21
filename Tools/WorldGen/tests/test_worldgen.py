@@ -568,7 +568,7 @@ class TestWorldGenPipeline(unittest.TestCase):
                 self.assertIn("profile", kw_names, "Every bmesh.ops.bevel in weapon_v2_core.py MUST explicitly pass profile=0.5!")
 
     def test_sector_01_v4_archetypes_paved_zones_and_vignettes(self):
-        """Verifies Pipeline v4 Pilot Map01: 0 fake fillers, 7 walkable archetypes, 36 instances, 7 pavedZones & all 5 vignette categories."""
+        """Verifies Pipeline v4 Pilot Map01: 0 fake fillers, 7 walkable archetypes, >= 50 instances, >= 5 pavedZones & all 5 vignette categories."""
         sdir = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps" / "sector_01_lindenstrasse"
         world = json.loads((sdir / "world_master.json").read_text(encoding="utf-8"))
 
@@ -588,7 +588,7 @@ class TestWorldGenPipeline(unittest.TestCase):
             arch_by_ref[rel] = adata
 
         instances = world.get("archetypeBuildings") or []
-        self.assertGreaterEqual(len(instances), 30, f"Expected >= 30 walkable archetype instances, found {len(instances)}")
+        self.assertGreaterEqual(len(instances), 50, f"Expected >= 50 walkable archetype instances, found {len(instances)}")
         used_refs = set()
         for inst in instances:
             ref = inst["archetypeRef"]

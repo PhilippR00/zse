@@ -49,18 +49,18 @@ Stand: 2026-12-21 · **Branch:** `feat/map-pipeline-v4-lindenstrasse` · **Workt
 
 ## 2. Makro-Welt & 100 % Betretbare Architektur (`sector_01_lindenstrasse` v4)
 
-### 2.1 Organischer Umbau (600×600 m)
-- **Kartenrand-Verschluss:** 74 m breiter Randhügel-Gürtel (+15,5 m Höhe) + dichter v3-Waldsaum + Quarantäne-Sperren/Tunnel-Portale an allen 4 Straßenenden.
-- **Organisches Straßennetz (11 zusammenhängende Straßen/Wege, kein 90°-Schachbrett):**
-  - Geschwungene Hauptachsen `Lindenstraße` (N–S) und `Bunkerstraße / Gewerbeallee` (W–O) mit leichten Bögen (5–12°).
-  - Geknickte/geschwungene Siedlungsstraßen (`Eichenweg West`, `Industriering Ost`, `Sperrlinie Süd`).
-  - **3 neue Wohn-Stichstraßen / Sackgassen:** `Birkenweg` (NW-Siedlung mit Wendehammer), `Kastanienweg` (SW-Wohnblock), `Ackerweg` (SO-Wohnblock) — brechen leere Riesenblöcke in authentische mitteleuropäische Siedlungsstrukturen auf.
-  - Gepflasterte `Apotheken-Liefergasse` & 2 Park-Kieswege im Lindenpark.
-- **0 nackte Wiesen um POIs (`pavedZones`):**
-  1. `pz_nahkauf_parkplatz`: Großer asphaltierter Kundenparkplatz + westliche Lieferzone direkt zwischen Nahkauf, Lindenstraße und Bunkerstraße.
-  2. `pz_apotheke_vorplatz`: Gepflasterter Eck-Vorplatz & Parkbucht vor der Linden-Apotheke.
+### 2.1 Organischer Umbau (600×600 m · 1:1 nach Nano-Banana-Taktikkarte v4)
+- **Kartenrand-Verschluss:** 74 m breiter Randhügel-Gürtel (+15,5 m Höhe) + dichter v3-Waldsaum rundum (`forest_edge`) + Quarantäne-Sperren/Tunnel-Portale an allen 4 Straßenenden.
+- **Organisches Straßennetz (14 zusammenhängende Straßen/Wege, kein 90°-Schachbrett):**
+  - Geschwungene Hauptachsen `Lindenstraße` (N–S) und `Bunkerstraße / Gewerbeallee` (W–O mit sanften S-Kurven im Wald).
+  - Gerundete Nordwest-/Nordost-Ringbögen (`Eichenweg West`, `Industriering Ost`, `Sperrlinie Süd`).
+  - **4 Wohn-Stichstraßen / Sackgassen:** `Birkenweg` (gebogene NW-Waldsackgasse), `Kastanienweg` (SW-Wohnblock), `Ackerweg` (SO-Wohnblock), `Waldring Südost` (SO-Waldschleife unterhalb des Gewerbehofs).
+  - Geschwungene `Apotheken-Lieferbucht` & **4 geschwungene Park-Kieswege** durch den Lindenpark.
+- **0 nackte Wiesen um POIs (8 `pavedZones`):**
+  1. `pz_nahkauf_parkplatz`: Großer asphaltierter Kundenparkplatz (`40×30 m`) direkt westlich neben Nahkauf.
+  2. `pz_apotheke_vorplatz`: Gepflasterter Eck-Vorplatz & Parkbucht im Bogen hinter der Linden-Apotheke.
   3. `pz_arztpraxis_vorplatz`: Gepflasterter Praxis-Vorplatz & Patienten-/RTW-Stellplatz vor Arztpraxis Dr. Weber.
-  4. `pz_werkstatt_hof`: Großer asphaltierter KFZ-Werkstatt-Hof & Gewerbe-Parkplatz vor der KFZ-Werkstatt.
+  4. `pz_werkstatt_hof_nord` & `pz_werkstatt_hof_sued`: Geschlossener Ost-Gewerbehof nördlich (`52×62 m`) & südlich (`44×42 m`) der Ost-Ausfahrt.
   5. `pz_checkpoint_triage`: Betonierter Quarantäne- & Triage-Vorplatz vor der Sanitätsstation Süd.
   6. `pz_garagenhof_vorplatz` & `pz_trafo_hof`: Gepflasterte Betriebshöfe an Garagenhof SW und Trafo-Station NO.
 
@@ -77,7 +77,7 @@ Stand: 2026-12-21 · **Branch:** `feat/map-pipeline-v4-lindenstrasse` · **Workt
   | `arch_garage_doppel` | 10×8 m (`5×4`) | 1G | Flachdach | Begehbare Doppelgarage + Werkbank-Kammer · 1 Werkzeug-Loot · 0–1 Zombie (20 %) |
   | `arch_gartenhaus_schuppen` | 8×6 m (`4×3`) | 1G | Pultdach | Begehbares Gartenhaus / Schuppen mit Vorrats-Alkoven · 0–1 Loot · 0–1 Zombie (15 %) |
 
-- **Instanz-Anzahl auf `Map01`:** 10 POIs + **36 begehbare Archetyp-Instanzen** = **46 vollständig betretbare Gebäude**, **0 nicht-betretbare Füllhäuser**. Jede Instanz variiert deterministisch über Spiegelung (`mirrorX`/`mirrorZ`), Fassaden-/Dach-Palette, Akzente, Schadens-/Vernagelungs-Grad (`intact`/`cracked`/`boarded`) und `clutterSeed`.
+- **Instanz-Anzahl auf `Map01`:** 10 POIs + **62 begehbare Archetyp-Instanzen** = **72 vollständig betretbare Gebäude**, **0 nicht-betretbare Füllhäuser** (mit Per-Material-Structural-Mesh-Combine pro Wohn-Archetyp für niedrigste Draw-Calls auf RTX 3070). Jede Instanz variiert deterministisch über Spiegelung (`mirrorX`/`mirrorZ`), Fassaden-/Dach-Palette, Akzente, Schadens-/Vernagelungs-Grad (`intact`/`cracked`/`boarded`) und `clutterSeed`.
 
 ### 2.3 Die 5 Storytelling-Vignetten-Kategorien (Datengetrieben, 0 Zufalls-Clutter)
 1. **Evakuierungs-Staus & Quarantäne-Sperren:** Verkeilte Flucht-Staus auf Lindenstraße (Nord & Süd) und Bunkerstraße West (Autos mit offenen Kofferräumen/Türen, Koffer, Kisten), Polizei-/Militär-Straßensperren am Süd-Checkpoint und West-Zugang (Jersey-Barrieren, Sandsäcke, Bauzäune/Stacheldraht, Flutlicht-Masten, Notstrom-Generatoren).

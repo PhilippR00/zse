@@ -8,9 +8,9 @@
   "gridWidth": 9,
   "gridDepth": 7,
   "worldPlacement": {
-    "centerX": 252.0,
-    "baseY": 9.1,
-    "centerZ": 250.0,
+    "centerX": 268.0,
+    "baseY": 9.5,
+    "centerZ": 266.0,
     "rotationY": 0.0,
     "frontSide": "E",
     "frontStreetLabel": "Lindenstraße (Osten)"

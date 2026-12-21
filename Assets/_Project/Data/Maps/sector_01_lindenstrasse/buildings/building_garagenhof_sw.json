@@ -8,9 +8,9 @@
   "gridWidth": 6,
   "gridDepth": 4,
   "worldPlacement": {
-    "centerX": 152.0,
-    "baseY": 4.7,
-    "centerZ": 178.0,
+    "centerX": 182.0,
+    "baseY": 4.2,
+    "centerZ": 184.0,
     "rotationY": 0.0,
     "frontSide": "W",
     "frontStreetLabel": "Eichenweg Süd"
