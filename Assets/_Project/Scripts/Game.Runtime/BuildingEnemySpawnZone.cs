@@ -62,6 +62,7 @@ namespace ZSE.Game.Runtime
         private bool _isStreamingActive = true;
         private LivingWorldConfig _livingWorldConfig;
         private bool _isResidentialArchetype;
+        private bool _isBakedResidential;
         private float _worldSizeMeters;
 
         public string BuildingId => _buildingId;
@@ -69,6 +70,7 @@ namespace ZSE.Game.Runtime
         public bool HasSpawnedOnce => _hasSpawnedOnce;
         public bool IsStreamingActive => _isStreamingActive;
         public bool IsResidentialArchetype => _isResidentialArchetype;
+        public bool IsBakedResidential => _isBakedResidential;
         public LivingWorldConfig ActiveLivingWorldConfig => _livingWorldConfig;
         public Vector3 ZoneCenterWorld => transform.position;
         public IReadOnlyList<ZombieEnemyController> SpawnedEnemies => _spawned;
@@ -94,13 +96,19 @@ namespace ZSE.Game.Runtime
             _runnerPrefab = runnerPrefab;
             _zones = zones ?? new List<SerializedRoomSpawnZone>();
             _isResidentialArchetype = isResidentialArchetype;
+            _isBakedResidential = false;
             _hierarchyRootsCached = false;
         }
 
-        public void ApplyLivingWorldConfig(LivingWorldConfig config, bool isResidentialArchetype, float worldSizeMeters)
+        public void ApplyLivingWorldConfig(
+            LivingWorldConfig config,
+            bool isResidentialArchetype,
+            float worldSizeMeters,
+            bool isBakedResidential = false)
         {
             _livingWorldConfig = config;
             _isResidentialArchetype = isResidentialArchetype;
+            _isBakedResidential = isResidentialArchetype && isBakedResidential;
             _worldSizeMeters = worldSizeMeters;
         }
 
@@ -113,7 +121,7 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        public int RespawnForNewRaid(int? explicitSeed = null)
+        public int RespawnForNewRaid(int? explicitSeed = null, bool applyLivingWorldPoiBoost = false)
         {
             if (!IsAuthority)
             {
@@ -127,6 +135,7 @@ namespace ZSE.Game.Runtime
             _lastUsedSeed = seed;
 
             bool useLivingWorld = _livingWorldConfig != null && _livingWorldConfig.Enabled;
+            bool scalePoiThisCall = useLivingWorld && !_isResidentialArchetype && applyLivingWorldPoiBoost;
             int effectiveBuildingMin = _buildingMinEnemies;
             int effectiveBuildingMax = _buildingMaxEnemies;
             float poiScaleRatio = 1f;
@@ -136,24 +145,34 @@ namespace ZSE.Game.Runtime
             {
                 if (_isResidentialArchetype)
                 {
-                    bool occupied = ResidentialOccupancyPlanner.PlanBuildingSpawnCount(
-                        _buildingId,
-                        seed,
-                        _livingWorldConfig,
-                        out int residentialCount,
-                        out float walkerRatio);
-                    if (!occupied || residentialCount <= 0)
+                    if (_buildingMinEnemies >= 1)
                     {
-                        _hasSpawnedOnce = true;
-                        _isStreamingActive = true;
-                        return 0;
+                        // Baked residential zones (BUG-029) and pre-rolled occupied runtime zones always spawn >= 1 zombie.
+                        effectiveBuildingMin = _buildingMinEnemies;
+                        effectiveBuildingMax = Math.Max(_buildingMinEnemies, _buildingMaxEnemies);
+                        residentialWalkerRatio = _livingWorldConfig.ResidentialWalkerRatio;
                     }
+                    else
+                    {
+                        bool occupied = ResidentialOccupancyPlanner.PlanBuildingSpawnCount(
+                            _buildingId,
+                            seed,
+                            _livingWorldConfig,
+                            out int residentialCount,
+                            out float walkerRatio);
+                        if (!occupied || residentialCount <= 0)
+                        {
+                            _hasSpawnedOnce = true;
+                            _isStreamingActive = true;
+                            return 0;
+                        }
 
-                    effectiveBuildingMin = residentialCount;
-                    effectiveBuildingMax = residentialCount;
-                    residentialWalkerRatio = walkerRatio;
+                        effectiveBuildingMin = residentialCount;
+                        effectiveBuildingMax = residentialCount;
+                        residentialWalkerRatio = walkerRatio;
+                    }
                 }
-                else
+                else if (scalePoiThisCall)
                 {
                     ResidentialOccupancyPlanner.ScalePoiBudget(
                         _buildingMinEnemies,
@@ -226,7 +245,7 @@ namespace ZSE.Game.Runtime
                         walkerWeight = residentialWalkerRatio;
                         runnerWeight = Math.Max(0f, 1f - residentialWalkerRatio);
                     }
-                    else
+                    else if (scalePoiThisCall)
                     {
                         int baseZoneMax = Math.Max(sz.MinCount, sz.MaxCount);
                         int scaledZoneMax = baseZoneMax > 0
@@ -633,7 +652,7 @@ namespace ZSE.Game.Runtime
 
             if (active && !_hasSpawnedOnce)
             {
-                RespawnForNewRaid(explicitSeed);
+                RespawnForNewRaid(explicitSeed, applyLivingWorldPoiBoost: true);
                 return;
             }
 

@@ -128,6 +128,7 @@ namespace ZSE.Game.Runtime
         private readonly List<BuildingEnemySpawnZone> _zoneDiscoveryBuffer = new List<BuildingEnemySpawnZone>(80);
         private readonly List<Collider> _floorScanBuffer = new List<Collider>(32);
         private readonly List<Vector3> _residentialPtBuffer = new List<Vector3>(16);
+        private readonly List<Vector3> _cachedRaiderPosBuffer = new List<Vector3>(16);
         private readonly List<SimVector3> _playerPosBuffer = new List<SimVector3>(4);
         private readonly List<ZombieEnemyController> _hordeZombies = new List<ZombieEnemyController>();
         private readonly RaycastHit[] _lootGroundHits = new RaycastHit[12];
@@ -155,6 +156,7 @@ namespace ZSE.Game.Runtime
         private const float ExfilDeactivateRadiusMeters = 170f;
         private const float DeadCorpseRecycleSeconds = 15f;
         private const float DeadCorpseFarRecycleDistanceMeters = 75f;
+        private const float MinRaiderSpawnClearanceMeters = 28f;
         private const int InitialOutdoorRingPasses = 3;
         private const int RuntimeResidentialEnemyIdBase = 15000;
         private const int WanderingHordeEnemyIdBase = 25000;
@@ -169,6 +171,7 @@ namespace ZSE.Game.Runtime
         public int ActivePoiZoneCount { get; private set; }
         public int TotalPoiZoneCount => _poiZones.Length;
         public int DiscoveredResidentialZoneCount { get; private set; }
+        public int OccupiedResidentialZoneCount { get; private set; }
         public int SpawnedHordeWaves => _hordeSpawner != null ? _hordeSpawner.WavesSpawned : 0;
         public int SpawnedExfilSurgeWaves { get; private set; }
         public LivingWorldConfig ActiveLivingWorldConfig => EnsureLivingWorldConfig();
@@ -304,6 +307,7 @@ namespace ZSE.Game.Runtime
                     _raidSeed ^ 0x57485244,
                     baseElevationY: 0f);
                 FillPlayerPosBuffer(initialPlayerPos, null);
+                RefreshRaiderPositionsBuffer(coord);
                 EvaluateExfilStreaming(coord);
                 TickWanderingHordes(0f, coord);
 
@@ -477,6 +481,7 @@ namespace ZSE.Game.Runtime
             }
 
             // Free room under hardActiveZombieCap by recycling the farthest calm outdoor roamers first.
+            RefreshRaiderPositionsBuffer(coordinator);
             int activeTotal = CountTotalLivingActiveZombies(coordinator);
             int neededRoom = (activeTotal + specs.Count) - cfg.HardActiveZombieCap;
             if (neededRoom > 0)
@@ -1580,7 +1585,8 @@ namespace ZSE.Game.Runtime
             GameObject walkableRootGo = GameObject.Find("WalkableNeighborhood");
             Transform walkableRoot = walkableRootGo != null ? walkableRootGo.transform : null;
 
-            int residentialCount = 0;
+            int residentialEvaluatedCount = 0;
+            int occupiedResidentialCount = 0;
             for (int i = 0; i < existingZones.Length; i++)
             {
                 BuildingEnemySpawnZone z = existingZones[i];
@@ -1590,11 +1596,12 @@ namespace ZSE.Game.Runtime
                 }
 
                 bool isResidential = IsResidentialBuildingTransform(z.transform, z.BuildingId, walkableRoot);
-                z.ApplyLivingWorldConfig(_livingWorldConfig, isResidential, _worldSizeMeters);
+                z.ApplyLivingWorldConfig(_livingWorldConfig, isResidential, _worldSizeMeters, isBakedResidential: isResidential);
                 _zoneDiscoveryBuffer.Add(z);
                 if (isResidential)
                 {
-                    residentialCount++;
+                    residentialEvaluatedCount++;
+                    occupiedResidentialCount++;
                 }
             }
 
@@ -1614,6 +1621,18 @@ namespace ZSE.Game.Runtime
                         continue;
                     }
 
+                    residentialEvaluatedCount++;
+                    bool occupied = ResidentialOccupancyPlanner.PlanBuildingSpawnCount(
+                        child.name,
+                        _raidSeed,
+                        _livingWorldConfig,
+                        out int plannedCount,
+                        out float walkerRatio);
+                    if (!occupied || plannedCount <= 0)
+                    {
+                        continue;
+                    }
+
                     CollectIndoorFloorSpawnPoints(child, _residentialPtBuffer);
                     if (_residentialPtBuffer.Count == 0)
                     {
@@ -1621,14 +1640,15 @@ namespace ZSE.Game.Runtime
                     }
 
                     var ptsCopy = new List<Vector3>(_residentialPtBuffer);
-                    float walkerRatio = _livingWorldConfig.ResidentialWalkerRatio;
+                    int minRes = Math.Min(plannedCount, ptsCopy.Count);
+                    int maxRes = Math.Min(Math.Max(minRes, _livingWorldConfig.ResidentialMaxZombies), ptsCopy.Count);
                     var zoneList = new List<SerializedRoomSpawnZone>(1)
                     {
                         new SerializedRoomSpawnZone
                         {
                             ZoneId = "res_indoor",
                             MinCount = 0,
-                            MaxCount = Math.Min(Math.Max(1, _livingWorldConfig.ResidentialMaxZombies), ptsCopy.Count),
+                            MaxCount = maxRes,
                             WalkerWeight = walkerRatio,
                             RunnerWeight = Mathf.Max(0f, 1f - walkerRatio),
                             CandidateWorldPositions = ptsCopy
@@ -1638,20 +1658,21 @@ namespace ZSE.Game.Runtime
                     BuildingEnemySpawnZone runtimeZone = child.gameObject.AddComponent<BuildingEnemySpawnZone>();
                     runtimeZone.ConfigureRuntimeBuildingZone(
                         child.name,
-                        0,
-                        _livingWorldConfig.ResidentialMaxZombies,
-                        RuntimeResidentialEnemyIdBase + residentialCount * 10,
+                        minRes,
+                        maxRes,
+                        RuntimeResidentialEnemyIdBase + occupiedResidentialCount * 10,
                         _walkerPrefab,
                         _runnerPrefab,
                         zoneList,
                         isResidentialArchetype: true);
-                    runtimeZone.ApplyLivingWorldConfig(_livingWorldConfig, isResidentialArchetype: true, _worldSizeMeters);
+                    runtimeZone.ApplyLivingWorldConfig(_livingWorldConfig, isResidentialArchetype: true, _worldSizeMeters, isBakedResidential: false);
                     _zoneDiscoveryBuffer.Add(runtimeZone);
-                    residentialCount++;
+                    occupiedResidentialCount++;
                 }
             }
 
-            DiscoveredResidentialZoneCount = residentialCount;
+            DiscoveredResidentialZoneCount = residentialEvaluatedCount;
+            OccupiedResidentialZoneCount = occupiedResidentialCount;
             _poiZones = _zoneDiscoveryBuffer.ToArray();
         }
 
@@ -1813,6 +1834,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            RefreshRaiderPositionsBuffer(coordinator);
             float actSq = ExfilActivateRadiusMeters * ExfilActivateRadiusMeters;
             float deactSq = ExfilDeactivateRadiusMeters * ExfilDeactivateRadiusMeters;
 
@@ -1942,6 +1964,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            RefreshRaiderPositionsBuffer(coordinator);
             RoamBehaviorConfig packRoam = BuildOutdoorRoamConfig(_livingWorldConfig);
             Vector3 rallyWorld = ResolveOutdoorGroundPoint(pack.RallyPoint.X, pack.RallyPoint.Z, pack.RallyPoint.Y);
             int activeCount = CountTotalLivingActiveZombies(coordinator);
@@ -2055,6 +2078,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            RefreshRaiderPositionsBuffer(coordinator);
             _outdoorSnapshotBuffer.Clear();
             for (int i = _activeOutdoorRoamers.Count - 1; i >= 0; i--)
             {
@@ -2302,6 +2326,11 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
+            if (IsTooCloseToRaider(px, pz, MinRaiderSpawnClearanceMeters))
+            {
+                return false;
+            }
+
             if (IsInsideMainPoiObb(px, pz, 0.75f))
             {
                 return false;
@@ -2340,6 +2369,11 @@ namespace ZSE.Game.Runtime
             }
 
             if (IsTooCloseToSquad(navHit.position.x, navHit.position.z, squadPositions, minPlayerDistanceMeters))
+            {
+                return false;
+            }
+
+            if (IsTooCloseToRaider(navHit.position.x, navHit.position.z, MinRaiderSpawnClearanceMeters))
             {
                 return false;
             }
@@ -2422,6 +2456,57 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < _cachedPoiObstacleObbs.Count; i++)
             {
                 if (_cachedPoiObstacleObbs[i].DistanceToPoint(x, z) < marginMeters)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void RefreshRaiderPositionsBuffer(RaidGameCoordinator coordinator)
+        {
+            _cachedRaiderPosBuffer.Clear();
+            if (coordinator != null && coordinator.ActiveRaiders != null)
+            {
+                IReadOnlyList<RaiderEnemyController> raiders = coordinator.ActiveRaiders;
+                for (int i = 0; i < raiders.Count; i++)
+                {
+                    RaiderEnemyController r = raiders[i];
+                    if (r != null && r.gameObject.activeInHierarchy && r.IsAlive)
+                    {
+                        _cachedRaiderPosBuffer.Add(r.transform.position);
+                    }
+                }
+
+                return;
+            }
+
+            RaiderEnemyController[] found = FindObjectsByType<RaiderEnemyController>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < found.Length; i++)
+            {
+                RaiderEnemyController r = found[i];
+                if (r != null && r.gameObject.activeInHierarchy && r.IsAlive)
+                {
+                    _cachedRaiderPosBuffer.Add(r.transform.position);
+                }
+            }
+        }
+
+        private bool IsTooCloseToRaider(float x, float z, float minDistanceMeters)
+        {
+            if (minDistanceMeters <= 0f || _cachedRaiderPosBuffer.Count == 0)
+            {
+                return false;
+            }
+
+            float minSq = minDistanceMeters * minDistanceMeters;
+            for (int i = 0; i < _cachedRaiderPosBuffer.Count; i++)
+            {
+                Vector3 rp = _cachedRaiderPosBuffer[i];
+                float dx = x - rp.x;
+                float dz = z - rp.z;
+                if (dx * dx + dz * dz < minSq)
                 {
                     return true;
                 }

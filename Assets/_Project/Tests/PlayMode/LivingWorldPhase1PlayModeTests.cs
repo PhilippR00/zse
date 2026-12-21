@@ -48,14 +48,39 @@ namespace ZSE.Tests.PlayMode
             Assert.That(player, Is.Not.Null);
             Assert.That(coordinator.CurrentPhase, Is.EqualTo(GameLoopPhase.InRaid));
 
-            ZombieEnemyController zombie = FindLivingCalmZombieFarFrom(coordinator.ActiveZombies, player.transform.position, 25f);
-            Assert.That(zombie, Is.Not.Null, "Expected at least one living zombie away from player on Map01.");
-
             RaiderEnemyController raider = FindLivingRaider(coordinator.ActiveRaiders);
             Assert.That(raider, Is.Not.Null, "Expected at least one living raider on Map01.");
 
-            // Push player far away so neither agent enters alert/sight/hearing during patrol check.
-            TeleportPlayer(player, new Vector3(560f, player.transform.position.y, 560f));
+            ZombieEnemyController zombie = FindLivingCalmZombieFarFrom(
+                coordinator.ActiveZombies,
+                player.transform.position,
+                25f,
+                raider.transform.position,
+                60f);
+            Assert.That(zombie, Is.Not.Null, "Expected at least one living zombie >= 60m away from raider and >= 25m from player on Map01.");
+
+            // Isolate test to just this single zombie & raider so 3-faction combat never interrupts Patrol.
+            for (int i = 0; i < coordinator.ActiveZombies.Count; i++)
+            {
+                ZombieEnemyController other = coordinator.ActiveZombies[i];
+                if (other != null && other != zombie)
+                {
+                    other.gameObject.SetActive(false);
+                }
+            }
+
+            for (int i = 0; i < coordinator.ActiveRaiders.Count; i++)
+            {
+                RaiderEnemyController otherR = coordinator.ActiveRaiders[i];
+                if (otherR != null && otherR != raider)
+                {
+                    otherR.gameObject.SetActive(false);
+                }
+            }
+
+            // Push player to the farthest map corner from both zombie and raider so neither detects the player.
+            Vector3 farCorner = PickFarthestMapCorner(zombie.transform.position, raider.transform.position, player.transform.position.y);
+            TeleportPlayer(player, farCorner);
             coordinator.NoiseBus.Clear();
 
             var fastRoam = new RoamBehaviorConfig(
@@ -74,6 +99,7 @@ namespace ZSE.Tests.PlayMode
             zombie.ConfigureLivingWorldProfile(fastRoam, cfg, isPooledOutdoorRoamer: false);
             raider.ResetForNewRaid(12345);
             raider.ConfigureLivingWorldRoaming(fastRoam, cfg);
+            coordinator.NoiseBus.Clear();
 
             Vector3 zombieStart = zombie.transform.position;
             Vector3 raiderStart = raider.transform.position;
@@ -312,9 +338,12 @@ namespace ZSE.Tests.PlayMode
         private static ZombieEnemyController FindLivingCalmZombieFarFrom(
             IReadOnlyList<ZombieEnemyController> zombies,
             Vector3 playerPos,
-            float minDistMeters)
+            float minDistMeters,
+            Vector3? raiderPos = null,
+            float minRaiderDistMeters = 0f)
         {
             float minSq = minDistMeters * minDistMeters;
+            float minRaiderSq = minRaiderDistMeters * minRaiderDistMeters;
             for (int i = 0; i < zombies.Count; i++)
             {
                 ZombieEnemyController z = zombies[i];
@@ -324,13 +353,52 @@ namespace ZSE.Tests.PlayMode
                 }
 
                 Vector3 d = z.transform.position - playerPos;
-                if (d.x * d.x + d.z * d.z >= minSq)
+                if (d.x * d.x + d.z * d.z < minSq)
                 {
-                    return z;
+                    continue;
                 }
+
+                if (raiderPos.HasValue && minRaiderDistMeters > 0f)
+                {
+                    Vector3 dr = z.transform.position - raiderPos.Value;
+                    if (dr.x * dr.x + dr.z * dr.z < minRaiderSq)
+                    {
+                        continue;
+                    }
+                }
+
+                return z;
             }
 
             return null;
+        }
+
+        private static Vector3 PickFarthestMapCorner(Vector3 posA, Vector3 posB, float y)
+        {
+            Vector3[] corners =
+            {
+                new Vector3(30f, y, 30f),
+                new Vector3(570f, y, 30f),
+                new Vector3(30f, y, 570f),
+                new Vector3(570f, y, 570f)
+            };
+
+            Vector3 best = corners[3];
+            float bestMinDistSq = -1f;
+            for (int i = 0; i < corners.Length; i++)
+            {
+                Vector3 c = corners[i];
+                float da = (c.x - posA.x) * (c.x - posA.x) + (c.z - posA.z) * (c.z - posA.z);
+                float db = (c.x - posB.x) * (c.x - posB.x) + (c.z - posB.z) * (c.z - posB.z);
+                float minD = Mathf.Min(da, db);
+                if (minD > bestMinDistSq)
+                {
+                    bestMinDistSq = minD;
+                    best = c;
+                }
+            }
+
+            return best;
         }
 
         private static RaiderEnemyController FindLivingRaider(IReadOnlyList<RaiderEnemyController> raiders)
