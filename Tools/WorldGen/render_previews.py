@@ -70,6 +70,44 @@ ROOM_COLORS = {
     "corner_shop": "#E9DFCC",
     "storage_alcove": "#DFDAD0",
     "reception": "#DFEAE4",
+    "bakery_corner": "#F0DFC8",
+    "pantry": "#DFDAD0",
+    "laundry_room": "#D6E3E8",
+    "child_bedroom": "#ECE0E6",
+    "study_room": "#DFDFE9",
+    "waiting_lounge": "#DFEAE7",
+    "xray_room": "#D2DCE3",
+    "tool_cage": "#DBD8CF",
+    "veranda_entry": "#E4E1D5",
+    "locker_washroom": "#D4E1E4",
+    "triage_airlock": "#E5E5D5",
+    "isolation_room": "#EAD5D3",
+    "cold_meat": "#D3E2EB",
+    "break_room": "#EAE2D3",
+    "entry_hall": "#E1E4E6",
+    "guest_wc": "#D3E1E6",
+    "oil_parts": "#E2D5C8",
+    "mezzanine_parts": "#E5DCCE",
+    "master_office": "#DFE3EA",
+    "garage_bay_a": "#D7DCE0",
+    "garage_bay_b": "#CFD6DC",
+    "tire_alcove": "#DAD5CC",
+    "guard_airlock": "#D4DBE0",
+    "hv_transformer": "#D2DFE6",
+    "switchgear_room": "#DFE5DE",
+    "battery_tools": "#E6DCD0",
+    "living_west": "#EDE3D2",
+    "living_east": "#E6DDD3",
+    "kitchen_west": "#E4E9D6",
+    "kitchen_east": "#DCE7D8",
+    "bedroom_ne": "#EAE4DA",
+    "bedroom_se": "#E6DFEB",
+    "bathroom_b": "#D3E2E8",
+    "shop_storage": "#E3D9CB",
+    "studio_office": "#DFDFEB",
+    "apartment_living": "#EAE1D6",
+    "apartment_bed": "#E7DFEA",
+    "apartment_kitchen": "#DFE8DC",
 }
 
 FALLBACK_PASTELS = ["#DCE6E2", "#E6DFD6", "#DDE2EA", "#E8DEDE", "#E2E6D9", "#E5DFEA"]
@@ -166,70 +204,121 @@ def _draw_floor_on_axis(ax, data: dict, fl: dict, compact: bool = False):
         if 0 <= nx < w and 0 <= nz < d and kind in {"D_INT", "OPEN"}:
             omap[(nx, nz, OPPOSITE[dr])] = kind
 
+    # Map stair run cells to their direction so treads & arrows align cleanly for E/W/N/S
+    stair_dir_by_cell = {}
+    stair_entry_cells = set()
+    for st in data.get("stairs", []):
+        if st["fromFloor"] == fl["floorIndex"]:
+            sdir = str(st.get("direction", "E"))
+            for rc in st.get("runCells", []):
+                stair_dir_by_cell[(int(rc[0]), int(rc[1]))] = sdir
+            be = st.get("bottomEntryCell")
+            if be:
+                stair_entry_cells.add((int(be[0]), int(be[1])))
+
     # 1. Draw cells
-    room_centroids = {}
+    room_cells = {}
     for z in range(d):
         for x in range(w):
             t = tiles[z][x]
             rid = rgrid[z][x]
+            if t == "0":
+                # Recessed outdoor cutout inside grid bounding box (no wall/border so L-shapes pop!)
+                xs_dot = [(x + ox) * cs for ox in (0.25, 0.5, 0.75) for _ in (0.25, 0.5, 0.75)]
+                zs_dot = [(z + oz) * cs for _ in (0.25, 0.5, 0.75) for oz in (0.25, 0.5, 0.75)]
+                ax.scatter(xs_dot, zs_dot, c="#384857", s=2.4 if compact else 4.0, alpha=0.55, linewidths=0, zorder=1)
+                continue
             if t == "SOLID":
                 rect = patches.Rectangle((x * cs, z * cs), cs, cs, facecolor="#4A525A", edgecolor="#2C3238", hatch="///", lw=0.7, zorder=2)
                 ax.add_patch(rect)
             elif t == "STAIR_VOID":
                 rect = patches.Rectangle((x * cs, z * cs), cs, cs, facecolor="#2C343D", edgecolor="#56616C", hatch="xxx", lw=0.7, zorder=2)
                 ax.add_patch(rect)
-            elif t != "0":
+            else:
                 fc = _room_color(rid, rooms_meta)
                 rect = patches.Rectangle((x * cs, z * cs), cs, cs, facecolor=fc, edgecolor="#B8BDC2", lw=0.55, zorder=2)
                 ax.add_patch(rect)
                 if rid:
-                    room_centroids.setdefault(rid, []).append((x * cs + cs * 0.5, z * cs + cs * 0.5))
+                    room_cells.setdefault(rid, []).append((x, z))
 
             if t.startswith("STAIR_RUN"):
-                for step in range(4):
-                    sx = x * cs + step * (cs / 4.0)
-                    ax.plot([sx, sx], [z * cs + 0.15, (z + 1) * cs - 0.15], color="#5B6570", lw=0.9, zorder=3)
+                sdir = stair_dir_by_cell.get((x, z), "E")
+                if sdir in {"N", "S"}:
+                    for step in range(1, 4):
+                        sz = z * cs + step * (cs / 4.0)
+                        ax.plot([x * cs + 0.15, (x + 1) * cs - 0.15], [sz, sz], color="#5B6570", lw=0.9, zorder=3)
+                else:
+                    for step in range(1, 4):
+                        sx = x * cs + step * (cs / 4.0)
+                        ax.plot([sx, sx], [z * cs + 0.15, (z + 1) * cs - 0.15], color="#5B6570", lw=0.9, zorder=3)
 
-    # Stair arrows
+    # Stair arrows (all 4 directions: E, W, N, S)
+    arr_glyph = {"E": "→", "W": "←", "N": "↑", "S": "↓"}
     for st in data.get("stairs", []):
+        sdir = str(st.get("direction", "E"))
+        c0 = st["runCells"][0]
+        c1 = st["runCells"][-1]
+        mid_x = ((c0[0] + c1[0] + 1) * 0.5) * cs
+        mid_z = ((c0[1] + c1[1] + 1) * 0.5) * cs
         if st["fromFloor"] == fl["floorIndex"]:
-            c0 = st["runCells"][0]
-            c1 = st["runCells"][-1]
+            if sdir == "E":
+                xy_start = ((c0[0] + 0.12) * cs, (c0[1] + 0.36) * cs)
+                xy_end = ((c1[0] + 0.88) * cs, (c1[1] + 0.36) * cs)
+                txt_pos = (mid_x, (c0[1] + 0.72) * cs)
+                rot = 0
+                lbl_txt = "TREPPE →" if compact else "TREPPE HOCH → 1.OG (30°)"
+            elif sdir == "W":
+                xy_start = ((c0[0] + 0.88) * cs, (c0[1] + 0.36) * cs)
+                xy_end = ((c1[0] + 0.12) * cs, (c1[1] + 0.36) * cs)
+                txt_pos = (mid_x, (c0[1] + 0.72) * cs)
+                rot = 0
+                lbl_txt = "← TREPPE" if compact else "← TREPPE HOCH 1.OG (30°)"
+            elif sdir == "N":
+                xy_start = ((c0[0] + 0.64) * cs, (c0[1] + 0.12) * cs)
+                xy_end = ((c1[0] + 0.64) * cs, (c1[1] + 0.88) * cs)
+                txt_pos = ((c0[0] + 0.28) * cs, mid_z)
+                rot = 90
+                lbl_txt = "TREPPE" if compact else "TREPPE HOCH 1.OG (30°)"
+            else:  # "S"
+                xy_start = ((c0[0] + 0.64) * cs, (c0[1] + 0.88) * cs)
+                xy_end = ((c1[0] + 0.64) * cs, (c1[1] + 0.12) * cs)
+                txt_pos = ((c0[0] + 0.28) * cs, mid_z)
+                rot = 90
+                lbl_txt = "TREPPE" if compact else "TREPPE HOCH 1.OG (30°)"
+
             ax.annotate(
                 "",
-                xy=((c1[0] + 0.85) * cs, (c1[1] + 0.5) * cs),
-                xytext=((c0[0] + 0.15) * cs, (c0[1] + 0.5) * cs),
-                arrowprops=dict(arrowstyle="->,head_width=0.3,head_length=0.4", color="#1E272E", lw=1.9),
+                xy=xy_end,
+                xytext=xy_start,
+                arrowprops=dict(arrowstyle="->,head_width=0.28,head_length=0.36", color="#1E272E", lw=1.9),
                 zorder=5,
             )
             ax.text(
-                ((c0[0] + c1[0] + 1) * 0.5) * cs,
-                (c0[1] + 0.72) * cs,
-                "TREPPE ↑" if compact else "TREPPE HOCH → 1.OG (30°)",
-                ha="center", va="center",
-                fontsize=5.8 if compact else 7.2,
+                txt_pos[0], txt_pos[1],
+                lbl_txt,
+                ha="center", va="center", rotation=rot,
+                fontsize=5.2 if compact else 6.8,
                 fontweight="bold", color="#161E26",
-                bbox=dict(boxstyle="round,pad=0.12", fc="#FFFDF7", ec="none", alpha=0.85),
+                bbox=dict(boxstyle="round,pad=0.10", fc="#FFFDF7", ec="none", alpha=0.86),
                 zorder=6,
             )
         elif st["toFloor"] == fl["floorIndex"]:
-            c0 = st["runCells"][0]
-            c1 = st["runCells"][-1]
+            rot_void = 90 if sdir in {"N", "S"} else 0
             ax.text(
-                ((c0[0] + c1[0] + 1) * 0.5) * cs,
-                (c0[1] + 0.5) * cs,
-                "LUFTRAUM" if compact else "LUFTRAUM\nTREPPE",
-                ha="center", va="center",
-                fontsize=5.6 if compact else 7.2,
+                mid_x, mid_z,
+                "LUFTRAUM" if compact else ("LUFTRAUM TREPPE" if rot_void else "LUFTRAUM\nTREPPE"),
+                ha="center", va="center", rotation=rot_void,
+                fontsize=5.3 if compact else 7.0,
                 fontweight="bold", color="#CFD6DC",
                 zorder=6,
             )
             tx, tz = st["topLandingCell"]
+            g = arr_glyph.get(sdir, "↑")
             ax.text(
                 (tx + 0.5) * cs, (tz + 0.5) * cs,
-                "↑" if compact else "PODEST\n↑ ANKUNFT",
+                g if compact else f"PODEST\n{g} ANKUNFT",
                 ha="center", va="center",
-                fontsize=6.0 if compact else 6.6,
+                fontsize=6.6 if compact else 6.4,
                 fontweight="bold", color="#1E272E",
                 zorder=6,
             )
@@ -278,21 +367,83 @@ def _draw_floor_on_axis(ax, data: dict, fl: dict, compact: bool = False):
                 zorder=9,
             )
 
-    # 4. Room labels
-    for rid, pts in room_centroids.items():
+    # 4. Smart room labels (always inside actual room cell, avoids L-cutouts & loot anchors!)
+    anchor_cells = {(int(anc["x"]), int(anc["z"])) for anc in fl.get("anchors", [])}
+    top_landing_cells = {
+        (int(st["topLandingCell"][0]), int(st["topLandingCell"][1]))
+        for st in data.get("stairs", [])
+        if st["toFloor"] == fl["floorIndex"]
+    }
+    for rid, cells in room_cells.items():
         if rid == "stairwell":
             continue
-        cx = sum(p[0] for p in pts) / len(pts)
-        top_y = max(p[1] for p in pts) + (cs * 0.08 if compact else cs * 0.16)
+        cell_set = set(cells)
         lbl = rooms_meta[rid]["label"]
-        area = len(pts) * cs * cs
+        area = len(cells) * cs * cs
         text_str = lbl if compact else f"{lbl} ({area:.0f} m²)"
+
+        # Group cells into contiguous horizontal runs to pick the widest interior band
+        by_z = {}
+        for cx_i, cz_i in cells:
+            by_z.setdefault(cz_i, []).append(cx_i)
+        runs = []
+        mean_z = sum(c[1] for c in cells) / len(cells)
+        for rz_i, xs_list in by_z.items():
+            xs_sorted = sorted(xs_list)
+            s_x = xs_sorted[0]
+            prev = xs_sorted[0]
+            for xv in xs_sorted[1:] + [None]:
+                if xv is None or xv != prev + 1:
+                    run_cells_coords = [(xx, rz_i) for xx in range(s_x, prev + 1)]
+                    has_anc = sum(1 for c in run_cells_coords if c in anchor_cells)
+                    has_land = sum(1 for c in run_cells_coords if c in top_landing_cells)
+                    mid_run = (s_x + prev + 1) * 0.5
+                    # Prefer wider runs, zero anchors, zero landings, closer to vertical center
+                    score = (len(run_cells_coords) * 3.0) - (has_anc * 2.5) - (has_land * 4.0) - abs(rz_i - mean_z) * 0.35
+                    runs.append((score, mid_run * cs, (rz_i + 0.5) * cs, len(run_cells_coords), rz_i, s_x, prev))
+                    if xv is not None:
+                        s_x = xv
+                        prev = xv
+                else:
+                    prev = xv
+        runs.sort(key=lambda item: item[0], reverse=True)
+        _, lx, ly, best_w_cells, best_z, run_x0, run_x1 = runs[0]
+
+        # Rotate vertically only for tall narrow 1-cell-wide rooms
+        h_span = max(c[1] for c in cells) - min(c[1] for c in cells) + 1
+        w_span = max(c[0] for c in cells) - min(c[0] for c in cells) + 1
+        lbl_rot = 0
+        if best_w_cells == 1 and h_span >= 2 and w_span <= 2:
+            col_xs = [c[0] for c in cells]
+            main_x = max(set(col_xs), key=col_xs.count)
+            col_zs = sorted(c[1] for c in cells if c[0] == main_x and (main_x, c[1]) not in top_landing_cells)
+            if col_zs:
+                lx = (main_x + 0.5) * cs
+                ly = (sum(col_zs) / len(col_zs) + 0.5) * cs
+                lbl_rot = 90
+        elif (int(lx / cs), best_z) in anchor_cells:
+            # Shift inside the cell away from the anchor (downward on top row to clear north wall)
+            ly += -cs * 0.30 if best_z == d - 1 else cs * 0.30
+        else:
+            # Check if any anchor sits close to (lx, ly); nudge away gently without hitting outer wall
+            for anc_x, anc_z in anchor_cells:
+                amx, amz = (anc_x + 0.5) * cs, (anc_z + 0.5) * cs
+                if abs(amx - lx) < cs * 1.15 and abs(amz - ly) < cs * 0.35:
+                    if best_z == d - 1:
+                        ly -= cs * 0.30
+                    elif best_z == 0:
+                        ly += cs * 0.30
+                    else:
+                        ly += cs * 0.30 if amz <= ly else -cs * 0.30
+                    break
+
+        fs = (4.8 if best_w_cells == 1 and lbl_rot == 0 else (5.1 if len(text_str) >= 16 else 5.5)) if compact else 7.2
         ax.text(
-            cx, top_y, text_str,
-            ha="center", va="center",
-            fontsize=5.8 if compact else 7.4,
+            lx, ly, text_str,
+            ha="center", va="center", rotation=lbl_rot,
+            fontsize=fs,
             fontweight="bold", color="#1E272E",
-            bbox=dict(boxstyle="round,pad=0.14", fc="#FFFFFF", ec="#9AA7B2", lw=0.45, alpha=0.88),
+            bbox=dict(boxstyle="round,pad=0.12", fc="#FFFFFF", ec="#9AA7B2", lw=0.45, alpha=0.88),
             zorder=8,
         )
 

@@ -42,20 +42,32 @@
       "lootTier": "none",
       "antidoteEligible": false
     },
-    "corridor": {
+    "entry_hall": {
       "label": "Hausflur",
+      "roomType": "entry_hall",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "corridor": {
+      "label": "OG-Flur",
       "roomType": "corridor",
       "lootTier": "none",
       "antidoteEligible": false
     },
     "corner_shop": {
-      "label": "Eck-Laden / Bäckerei",
-      "roomType": "market_aisles",
+      "label": "Eck-Bäckerei",
+      "roomType": "corner_shop",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "shop_storage": {
+      "label": "Laden-Lager",
+      "roomType": "shop_storage",
       "lootTier": "supply",
       "antidoteEligible": false
     },
     "living_room": {
-      "label": "EG-Wohnzimmer",
+      "label": "EG-Wohnstube",
       "roomType": "living_room",
       "lootTier": "supply",
       "antidoteEligible": false
@@ -66,26 +78,32 @@
       "lootTier": "supply",
       "antidoteEligible": false
     },
-    "bedroom": {
-      "label": "Schlafzimmer",
-      "roomType": "bedroom",
+    "apartment_living": {
+      "label": "Whg. West Wohnen",
+      "roomType": "apartment_living",
       "lootTier": "supply",
       "antidoteEligible": false
     },
-    "living_quarter": {
-      "label": "Wohn-/Arbeitszimmer",
-      "roomType": "living_quarter",
+    "apartment_bed": {
+      "label": "Whg. West SZ",
+      "roomType": "apartment_bed",
       "lootTier": "supply",
       "antidoteEligible": false
     },
-    "kitchen_og": {
-      "label": "Wohnküche OG",
-      "roomType": "kitchen",
+    "apartment_kitchen": {
+      "label": "Whg. Küche",
+      "roomType": "apartment_kitchen",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "studio_office": {
+      "label": "Studio / Büro NO",
+      "roomType": "studio_office",
       "lootTier": "tech",
       "antidoteEligible": false
     },
     "bathroom": {
-      "label": "Bad OG",
+      "label": "Bad",
       "roomType": "bathroom",
       "lootTier": "none",
       "antidoteEligible": false
@@ -95,19 +113,10 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Eck-Laden & EG-Wohnung)",
+      "label": "EG (Eck-Nische SW, Bäckerei, Lager & EG-Wohnung)",
       "tiles": [
         [
-          "F",
-          "F",
-          "STAIR_RUN_1",
-          "STAIR_RUN_2",
-          "STAIR_RUN_3",
-          "SOLID",
-          "F"
-        ],
-        [
-          "F",
+          "0",
           "F",
           "F",
           "F",
@@ -122,7 +131,7 @@
           "F",
           "F",
           "F",
-          "F"
+          "SOLID"
         ],
         [
           "F",
@@ -131,7 +140,7 @@
           "F",
           "F",
           "F",
-          "F"
+          "STAIR_RUN_3"
         ],
         [
           "F",
@@ -140,7 +149,16 @@
           "F",
           "F",
           "F",
-          "F"
+          "STAIR_RUN_2"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_RUN_1"
         ],
         [
           "F",
@@ -154,22 +172,13 @@
       ],
       "roomGrid": [
         [
-          "stairwell",
-          "stairwell",
-          "stairwell",
-          "stairwell",
-          "stairwell",
           "",
-          "living_room"
-        ],
-        [
-          "corridor",
-          "corridor",
-          "corridor",
+          "corner_shop",
+          "corner_shop",
           "living_room",
-          "living_room",
-          "living_room",
-          "living_room"
+          "bathroom",
+          "bathroom",
+          "bathroom"
         ],
         [
           "corner_shop",
@@ -178,7 +187,7 @@
           "living_room",
           "living_room",
           "living_room",
-          "living_room"
+          ""
         ],
         [
           "corner_shop",
@@ -186,95 +195,116 @@
           "corner_shop",
           "living_room",
           "living_room",
+          "entry_hall",
+          "stairwell"
+        ],
+        [
+          "corner_shop",
+          "corner_shop",
+          "corner_shop",
           "living_room",
-          "living_room"
+          "living_room",
+          "entry_hall",
+          "stairwell"
         ],
         [
-          "corner_shop",
-          "corner_shop",
-          "corner_shop",
+          "shop_storage",
+          "shop_storage",
+          "shop_storage",
           "kitchen",
           "kitchen",
-          "kitchen",
-          "kitchen"
+          "entry_hall",
+          "stairwell"
         ],
         [
-          "corner_shop",
-          "corner_shop",
-          "corner_shop",
+          "shop_storage",
+          "shop_storage",
+          "shop_storage",
           "kitchen",
           "kitchen",
-          "kitchen",
-          "kitchen"
+          "entry_hall",
+          "stairwell"
         ]
       ],
       "openings": [
         {
           "x": 0,
-          "z": 3,
+          "z": 2,
           "dir": "W",
           "kind": "D_EXT",
           "label": "Ladeneingang West"
         },
         {
-          "x": 0,
+          "x": 2,
           "z": 0,
           "dir": "S",
           "kind": "D_EXT",
-          "label": "Hauseingang Süd"
+          "label": "Ladentür Süd"
         },
         {
           "x": 6,
-          "z": 4,
+          "z": 5,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Hofeingang Ost"
+          "label": "Hauseingang Ost"
         },
         {
           "x": 0,
-          "z": 2,
+          "z": 1,
           "dir": "W",
           "kind": "WIN_SHOP"
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 3,
           "dir": "W",
           "kind": "WIN_SHOP"
         },
         {
           "x": 0,
-          "z": 5,
+          "z": 1,
+          "dir": "S",
+          "kind": "WIN_SHOP"
+        },
+        {
+          "x": 1,
+          "z": 0,
           "dir": "W",
           "kind": "WIN_SHOP"
         },
         {
           "x": 1,
-          "z": 5,
-          "dir": "N",
+          "z": 0,
+          "dir": "S",
           "kind": "WIN_SHOP"
         },
         {
-          "x": 2,
-          "z": 5,
-          "dir": "N",
-          "kind": "WIN_SHOP"
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
         },
         {
-          "x": 4,
+          "x": 1,
           "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 6,
+          "x": 3,
+          "z": 5,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
           "z": 5,
           "dir": "N",
           "kind": "WIN_BROKEN"
         },
         {
           "x": 6,
-          "z": 2,
+          "z": 0,
           "dir": "E",
           "kind": "WIN"
         },
@@ -285,31 +315,49 @@
           "kind": "WIN"
         },
         {
-          "x": 1,
-          "z": 1,
+          "x": 4,
+          "z": 0,
           "dir": "S",
-          "kind": "D_INT"
+          "kind": "WIN"
         },
         {
-          "x": 1,
-          "z": 1,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 2,
-          "z": 1,
+          "x": 5,
+          "z": 5,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 2,
+          "x": 4,
           "z": 4,
           "dir": "E",
           "kind": "D_INT"
         },
         {
           "x": 4,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
           "z": 3,
           "dir": "N",
           "kind": "D_INT"
@@ -317,7 +365,7 @@
       ],
       "anchors": [
         {
-          "x": 1,
+          "x": 0,
           "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "Laden-Regal",
@@ -328,19 +376,10 @@
     {
       "floorIndex": 1,
       "code": "F1",
-      "label": "OG (2 Wohnungen, Wohnküche & Bad)",
+      "label": "OG (2-Zimmer-Whg. West, Studio NO, Küche & Bad)",
       "tiles": [
         [
-          "F",
-          "F",
-          "STAIR_VOID",
-          "STAIR_VOID",
-          "STAIR_VOID",
-          "STAIR_TOP",
-          "F"
-        ],
-        [
-          "F",
+          "0",
           "F",
           "F",
           "F",
@@ -355,7 +394,7 @@
           "F",
           "F",
           "F",
-          "F"
+          "STAIR_TOP"
         ],
         [
           "F",
@@ -364,7 +403,7 @@
           "F",
           "F",
           "F",
-          "F"
+          "STAIR_VOID"
         ],
         [
           "F",
@@ -373,7 +412,16 @@
           "F",
           "F",
           "F",
-          "F"
+          "STAIR_VOID"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "STAIR_VOID"
         ],
         [
           "F",
@@ -387,82 +435,76 @@
       ],
       "roomGrid": [
         [
-          "bedroom",
-          "bedroom",
           "",
-          "",
-          "",
-          "corridor",
+          "apartment_kitchen",
+          "apartment_kitchen",
+          "bathroom",
+          "bathroom",
+          "bathroom",
           "bathroom"
         ],
         [
-          "bedroom",
-          "bedroom",
+          "apartment_kitchen",
+          "apartment_kitchen",
+          "apartment_kitchen",
           "corridor",
           "corridor",
           "corridor",
-          "corridor",
-          "bathroom"
+          "corridor"
         ],
         [
-          "bedroom",
-          "bedroom",
+          "apartment_bed",
+          "apartment_bed",
+          "apartment_bed",
           "corridor",
           "corridor",
           "corridor",
-          "corridor",
-          "bathroom"
+          ""
         ],
         [
-          "living_quarter",
-          "living_quarter",
-          "living_quarter",
-          "living_quarter",
-          "kitchen_og",
-          "kitchen_og",
-          "kitchen_og"
+          "apartment_bed",
+          "apartment_bed",
+          "apartment_bed",
+          "corridor",
+          "corridor",
+          "corridor",
+          ""
         ],
         [
-          "living_quarter",
-          "living_quarter",
-          "living_quarter",
-          "living_quarter",
-          "kitchen_og",
-          "kitchen_og",
-          "kitchen_og"
+          "apartment_living",
+          "apartment_living",
+          "apartment_living",
+          "studio_office",
+          "studio_office",
+          "studio_office",
+          ""
         ],
         [
-          "living_quarter",
-          "living_quarter",
-          "living_quarter",
-          "living_quarter",
-          "kitchen_og",
-          "kitchen_og",
-          "kitchen_og"
+          "apartment_living",
+          "apartment_living",
+          "apartment_living",
+          "studio_office",
+          "studio_office",
+          "studio_office",
+          "studio_office"
         ]
       ],
       "openings": [
         {
-          "x": 2,
-          "z": 1,
-          "dir": "S",
+          "x": 5,
+          "z": 3,
+          "dir": "E",
           "kind": "RAILING"
         },
         {
-          "x": 3,
-          "z": 1,
-          "dir": "S",
-          "kind": "RAILING"
-        },
-        {
-          "x": 4,
-          "z": 1,
-          "dir": "S",
+          "x": 5,
+          "z": 2,
+          "dir": "E",
           "kind": "RAILING"
         },
         {
           "x": 0,
-          "z": 1,
+          "z": 2,
           "dir": "W",
           "kind": "WIN"
         },
@@ -479,72 +521,90 @@
           "kind": "WIN"
         },
         {
-          "x": 3,
-          "z": 5,
-          "dir": "N",
-          "kind": "WIN"
-        },
-        {
-          "x": 5,
+          "x": 4,
           "z": 5,
           "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 6,
-          "z": 4,
-          "dir": "E",
+          "z": 5,
+          "dir": "N",
           "kind": "WIN"
         },
         {
           "x": 6,
-          "z": 1,
+          "z": 5,
           "dir": "E",
           "kind": "WIN"
         },
         {
           "x": 6,
           "z": 0,
+          "dir": "E",
+          "kind": "WIN_BROKEN"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
           "x": 1,
+          "z": 0,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
           "z": 1,
-          "dir": "E",
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "N",
           "kind": "D_INT"
         },
         {
-          "x": 5,
-          "z": 1,
+          "x": 2,
+          "z": 3,
           "dir": "E",
           "kind": "D_INT"
         },
         {
           "x": 2,
-          "z": 2,
+          "z": 3,
           "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "E",
           "kind": "D_INT"
         },
         {
           "x": 4,
-          "z": 2,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 3,
-          "z": 4,
-          "dir": "E",
+          "z": 1,
+          "dir": "S",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 5,
-          "z": 4,
+          "x": 6,
+          "z": 5,
           "kind": "LOOT_TECH",
-          "label": "Wohnung-Elektronik",
+          "label": "Studio-Elektronik",
           "householdLoot": true
         }
       ]
@@ -560,6 +620,7 @@
         "floorIndex": 0,
         "rooms": [
           "corner_shop",
+          "shop_storage",
           "living_room",
           "kitchen"
         ],
@@ -572,9 +633,10 @@
         "zoneId": "f1_mfh",
         "floorIndex": 1,
         "rooms": [
-          "bedroom",
-          "living_quarter",
-          "kitchen_og",
+          "apartment_living",
+          "apartment_bed",
+          "studio_office",
+          "apartment_kitchen",
           "corridor"
         ],
         "minCount": 0,
@@ -591,27 +653,27 @@
       "toFloor": 1,
       "runCells": [
         [
-          2,
-          0
+          6,
+          4
         ],
         [
-          3,
-          0
+          6,
+          3
         ],
         [
-          4,
-          0
+          6,
+          2
         ]
       ],
       "bottomEntryCell": [
-        1,
-        0
+        6,
+        5
       ],
       "topLandingCell": [
-        5,
-        0
+        6,
+        1
       ],
-      "direction": "E"
+      "direction": "S"
     }
   ]
 }

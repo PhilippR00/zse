@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "buildingId": "building_archetype_garage_doppel",
-  "displayName": "Doppelgarage & Werkbank",
+  "displayName": "Doppelgarage & Hof-Unterstand",
   "sectorId": "sector_01_lindenstrasse",
   "buildingRole": "garage_archetype",
   "archetypeId": "arch_garage_doppel",
@@ -38,8 +38,14 @@
       "antidoteEligible": false
     },
     "workshop_parts": {
-      "label": "Werkbank & Lager",
+      "label": "Werkbank",
       "roomType": "workshop_parts",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "tire_alcove": {
+      "label": "Reifen / Öl",
+      "roomType": "tire_alcove",
       "lootTier": "tech",
       "antidoteEligible": false
     }
@@ -48,7 +54,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Doppelgarage & Werkbank)",
+      "label": "EG (Unterstand NO, Doppelgarage, Werkbank & Öl)",
       "tiles": [
         [
           "F",
@@ -76,7 +82,7 @@
           "F",
           "F",
           "F",
-          "F"
+          "0"
         ]
       ],
       "roomGrid": [
@@ -84,8 +90,15 @@
           "garage_bay",
           "garage_bay",
           "garage_bay",
-          "workshop_parts",
-          "workshop_parts"
+          "tire_alcove",
+          "tire_alcove"
+        ],
+        [
+          "garage_bay",
+          "garage_bay",
+          "garage_bay",
+          "tire_alcove",
+          "tire_alcove"
         ],
         [
           "garage_bay",
@@ -99,14 +112,7 @@
           "garage_bay",
           "garage_bay",
           "workshop_parts",
-          "workshop_parts"
-        ],
-        [
-          "garage_bay",
-          "garage_bay",
-          "garage_bay",
-          "workshop_parts",
-          "workshop_parts"
+          ""
         ]
       ],
       "openings": [
@@ -118,28 +124,53 @@
           "label": "Garagentor West"
         },
         {
-          "x": 2,
+          "x": 3,
           "z": 3,
-          "dir": "N",
-          "kind": "D_EXT",
-          "label": "Hof-Nebentür Nord"
-        },
-        {
-          "x": 4,
-          "z": 2,
           "dir": "E",
-          "kind": "WIN_BOARDED"
+          "kind": "D_EXT",
+          "label": "Unterstand NO"
         },
         {
           "x": 1,
           "z": 0,
           "dir": "S",
+          "kind": "D_EXT",
+          "label": "Seitentür Süd"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
           "kind": "WIN"
         },
         {
           "x": 2,
-          "z": 1,
+          "z": 2,
           "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "N",
           "kind": "D_INT"
         }
       ],
@@ -148,7 +179,7 @@
           "x": 4,
           "z": 0,
           "kind": "LOOT_TECH",
-          "label": "Werkbank & Werkzeug",
+          "label": "Werkbank & Öl-Regal",
           "householdLoot": true
         }
       ]
@@ -164,7 +195,8 @@
         "floorIndex": 0,
         "rooms": [
           "garage_bay",
-          "workshop_parts"
+          "workshop_parts",
+          "tire_alcove"
         ],
         "minCount": 0,
         "maxCount": 1,

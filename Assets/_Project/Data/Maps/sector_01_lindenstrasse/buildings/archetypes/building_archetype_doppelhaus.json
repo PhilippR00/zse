@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "buildingId": "building_archetype_doppelhaus",
-  "displayName": "Doppelhaus (2G · Durchbruch)",
+  "displayName": "Doppelhaus (2G · Mittel-Treppe)",
   "sectorId": "sector_01_lindenstrasse",
   "buildingRole": "residential_archetype",
   "archetypeId": "arch_doppelhaus",
@@ -38,62 +38,74 @@
   },
   "rooms": {
     "stairwell": {
-      "label": "Treppenhaus",
+      "label": "Zentral-Treppe",
       "roomType": "stairwell",
       "lootTier": "none",
       "antidoteEligible": false
     },
     "corridor": {
-      "label": "Flur",
+      "label": "Zentraler Flur",
       "roomType": "corridor",
       "lootTier": "none",
       "antidoteEligible": false
     },
-    "living_room": {
+    "living_west": {
       "label": "Wohnstube West",
-      "roomType": "living_room",
+      "roomType": "living_west",
       "lootTier": "supply",
       "antidoteEligible": false
     },
-    "kitchen": {
+    "kitchen_west": {
       "label": "Küche West",
-      "roomType": "kitchen",
+      "roomType": "kitchen_west",
       "lootTier": "supply",
       "antidoteEligible": false
     },
-    "living_room_b": {
+    "living_east": {
       "label": "Wohnstube Ost",
-      "roomType": "living_room",
+      "roomType": "living_east",
       "lootTier": "supply",
       "antidoteEligible": false
     },
-    "kitchen_b": {
+    "kitchen_east": {
       "label": "Küche Ost",
-      "roomType": "kitchen",
+      "roomType": "kitchen_east",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "storage_alcove": {
+      "label": "Abstell",
+      "roomType": "storage_alcove",
       "lootTier": "supply",
       "antidoteEligible": false
     },
     "bedroom": {
-      "label": "Schlafzimmer West",
+      "label": "SZ West",
       "roomType": "bedroom",
       "lootTier": "supply",
       "antidoteEligible": false
     },
-    "bedroom_b": {
-      "label": "Schlafzimmer Ost",
-      "roomType": "bedroom",
+    "bedroom_ne": {
+      "label": "SZ Nordost",
+      "roomType": "bedroom_ne",
       "lootTier": "supply",
       "antidoteEligible": false
     },
-    "living_quarter": {
-      "label": "Arbeitszimmer",
-      "roomType": "living_quarter",
+    "bedroom_se": {
+      "label": "SZ Südost",
+      "roomType": "bedroom_se",
       "lootTier": "supply",
       "antidoteEligible": false
     },
     "bathroom": {
-      "label": "Bad",
+      "label": "Bad West",
       "roomType": "bathroom",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "bathroom_b": {
+      "label": "Bad Ost",
+      "roomType": "bathroom_b",
       "lootTier": "none",
       "antidoteEligible": false
     }
@@ -102,53 +114,53 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (2 Hälften · Plünderer-Durchbruch)",
+      "label": "EG (Mittel-Treppe ↑ N, 2 Hälften & Durchbruch)",
       "tiles": [
         [
           "F",
           "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
           "STAIR_RUN_1",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
           "STAIR_RUN_2",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
           "STAIR_RUN_3",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
           "SOLID",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F",
@@ -157,73 +169,73 @@
       ],
       "roomGrid": [
         [
+          "living_west",
+          "living_west",
+          "living_west",
           "stairwell",
+          "living_east",
+          "living_east",
+          "living_east",
+          "living_east"
+        ],
+        [
+          "living_west",
+          "living_west",
+          "living_west",
           "stairwell",
+          "living_east",
+          "living_east",
+          "living_east",
+          "living_east"
+        ],
+        [
+          "living_west",
+          "living_west",
+          "living_west",
           "stairwell",
+          "living_east",
+          "living_east",
+          "living_east",
+          "living_east"
+        ],
+        [
+          "kitchen_west",
+          "kitchen_west",
+          "kitchen_west",
           "stairwell",
-          "stairwell",
+          "kitchen_east",
+          "kitchen_east",
+          "kitchen_east",
+          "storage_alcove"
+        ],
+        [
+          "kitchen_west",
+          "kitchen_west",
+          "kitchen_west",
           "",
-          "living_room_b",
-          "living_room_b"
-        ],
-        [
-          "living_room",
-          "living_room",
-          "living_room",
-          "living_room",
-          "living_room_b",
-          "living_room_b",
-          "living_room_b",
-          "living_room_b"
-        ],
-        [
-          "living_room",
-          "living_room",
-          "living_room",
-          "living_room",
-          "living_room_b",
-          "living_room_b",
-          "living_room_b",
-          "living_room_b"
-        ],
-        [
-          "kitchen",
-          "kitchen",
-          "kitchen",
-          "kitchen",
-          "kitchen_b",
-          "kitchen_b",
-          "kitchen_b",
-          "kitchen_b"
-        ],
-        [
-          "kitchen",
-          "kitchen",
-          "kitchen",
-          "kitchen",
-          "kitchen_b",
-          "kitchen_b",
-          "kitchen_b",
-          "kitchen_b"
+          "kitchen_east",
+          "kitchen_east",
+          "kitchen_east",
+          "storage_alcove"
         ]
       ],
       "openings": [
         {
           "x": 0,
-          "z": 2,
+          "z": 1,
           "dir": "W",
           "kind": "D_EXT",
           "label": "Haustür West"
         },
         {
           "x": 7,
-          "z": 2,
+          "z": 1,
           "dir": "E",
           "kind": "D_EXT",
           "label": "Haustür Ost"
         },
         {
-          "x": 1,
+          "x": 5,
           "z": 4,
           "dir": "N",
           "kind": "D_EXT",
@@ -242,33 +254,27 @@
           "kind": "WIN_BROKEN"
         },
         {
-          "x": 2,
+          "x": 1,
           "z": 4,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 5,
+          "x": 4,
           "z": 4,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 6,
+          "x": 7,
           "z": 4,
           "dir": "N",
           "kind": "WIN_BOARDED"
         },
         {
           "x": 7,
-          "z": 3,
+          "z": 2,
           "dir": "E",
-          "kind": "WIN"
-        },
-        {
-          "x": 7,
-          "z": 0,
-          "dir": "S",
           "kind": "WIN"
         },
         {
@@ -278,13 +284,25 @@
           "kind": "WIN"
         },
         {
-          "x": 1,
-          "z": 1,
+          "x": 4,
+          "z": 0,
           "dir": "S",
-          "kind": "D_INT"
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
         },
         {
           "x": 2,
+          "z": 0,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
           "z": 2,
           "dir": "N",
           "kind": "D_INT"
@@ -296,8 +314,14 @@
           "kind": "D_INT"
         },
         {
-          "x": 3,
+          "x": 6,
           "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 0,
           "dir": "E",
           "kind": "OPEN",
           "label": "Plünderer-Durchbruch"
@@ -305,7 +329,7 @@
       ],
       "anchors": [
         {
-          "x": 6,
+          "x": 7,
           "z": 4,
           "kind": "LOOT_SUPPLY",
           "label": "Vorratsregal Ost",
@@ -316,53 +340,53 @@
     {
       "floorIndex": 1,
       "code": "F1",
-      "label": "OG (Flur, 2 Schlafz., Arbeit, Bad & Durchbruch)",
+      "label": "OG (Galerie-Flur, 3 Schlafzimmer & 2 Bäder)",
       "tiles": [
         [
           "F",
           "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
           "STAIR_VOID",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
           "STAIR_VOID",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
           "STAIR_VOID",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
           "STAIR_TOP",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
           "F",
           "F",
           "F",
@@ -371,80 +395,98 @@
       ],
       "roomGrid": [
         [
-          "living_quarter",
-          "living_quarter",
-          "",
-          "",
-          "",
-          "corridor",
           "bathroom",
-          "bathroom"
-        ],
-        [
-          "living_quarter",
-          "living_quarter",
-          "corridor",
-          "corridor",
-          "corridor",
-          "corridor",
           "bathroom",
-          "bathroom"
+          "corridor",
+          "corridor",
+          "corridor",
+          "bedroom_se",
+          "bedroom_se",
+          "bedroom_se"
+        ],
+        [
+          "bathroom",
+          "bathroom",
+          "corridor",
+          "",
+          "corridor",
+          "bedroom_se",
+          "bedroom_se",
+          "bedroom_se"
         ],
         [
           "bedroom",
           "bedroom",
-          "bedroom",
-          "bedroom",
-          "bedroom_b",
-          "bedroom_b",
-          "bedroom_b",
-          "bedroom_b"
+          "corridor",
+          "",
+          "corridor",
+          "bedroom_ne",
+          "bedroom_ne",
+          "bedroom_ne"
         ],
         [
           "bedroom",
           "bedroom",
-          "bedroom",
-          "bedroom",
-          "bedroom_b",
-          "bedroom_b",
-          "bedroom_b",
-          "bedroom_b"
+          "corridor",
+          "",
+          "corridor",
+          "bedroom_ne",
+          "bedroom_ne",
+          "bedroom_ne"
         ],
         [
           "bedroom",
           "bedroom",
-          "bedroom",
-          "bedroom",
-          "bedroom_b",
-          "bedroom_b",
-          "bedroom_b",
-          "bedroom_b"
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "bathroom_b",
+          "bathroom_b"
         ]
       ],
       "openings": [
         {
+          "x": 4,
+          "z": 1,
+          "dir": "W",
+          "kind": "RAILING"
+        },
+        {
           "x": 2,
           "z": 1,
-          "dir": "S",
+          "dir": "E",
           "kind": "RAILING"
         },
         {
           "x": 3,
-          "z": 1,
-          "dir": "S",
+          "z": 0,
+          "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 4,
-          "z": 1,
-          "dir": "S",
+          "z": 2,
+          "dir": "W",
           "kind": "RAILING"
         },
         {
-          "x": 0,
-          "z": 1,
+          "x": 2,
+          "z": 2,
+          "dir": "E",
+          "kind": "RAILING"
+        },
+        {
+          "x": 4,
+          "z": 3,
           "dir": "W",
-          "kind": "WIN"
+          "kind": "RAILING"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "E",
+          "kind": "RAILING"
         },
         {
           "x": 0,
@@ -453,7 +495,19 @@
           "kind": "WIN"
         },
         {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
           "x": 1,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
           "z": 4,
           "dir": "N",
           "kind": "WIN"
@@ -483,35 +537,46 @@
           "kind": "WIN"
         },
         {
-          "x": 1,
-          "z": 1,
-          "dir": "E",
-          "kind": "D_INT"
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
         },
         {
-          "x": 5,
-          "z": 1,
-          "dir": "E",
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "dir": "W",
           "kind": "D_INT"
         },
         {
           "x": 2,
           "z": 1,
-          "dir": "N",
+          "dir": "W",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "E",
           "kind": "D_INT"
         },
         {
           "x": 5,
-          "z": 1,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 3,
-          "z": 3,
+          "z": 4,
           "dir": "E",
-          "kind": "OPEN",
-          "label": "Plünderer-Durchbruch"
+          "kind": "D_INT"
         }
       ],
       "anchors": [
@@ -534,10 +599,11 @@
         "zoneId": "f0_dh",
         "floorIndex": 0,
         "rooms": [
-          "living_room",
-          "kitchen",
-          "living_room_b",
-          "kitchen_b"
+          "living_west",
+          "kitchen_west",
+          "living_east",
+          "kitchen_east",
+          "storage_alcove"
         ],
         "minCount": 0,
         "maxCount": 2,
@@ -549,8 +615,8 @@
         "floorIndex": 1,
         "rooms": [
           "bedroom",
-          "bedroom_b",
-          "living_quarter",
+          "bedroom_ne",
+          "bedroom_se",
           "corridor"
         ],
         "minCount": 0,
@@ -567,27 +633,27 @@
       "toFloor": 1,
       "runCells": [
         [
-          2,
-          0
+          3,
+          1
         ],
         [
           3,
-          0
+          2
         ],
         [
-          4,
-          0
+          3,
+          3
         ]
       ],
       "bottomEntryCell": [
-        1,
+        3,
         0
       ],
       "topLandingCell": [
-        5,
-        0
+        3,
+        4
       ],
-      "direction": "E"
+      "direction": "N"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "buildingId": "building_archetype_gartenhaus_schuppen",
-  "displayName": "Gartenhaus & Schuppen",
+  "displayName": "Gartenhaus & Veranda",
   "sectorId": "sector_01_lindenstrasse",
   "buildingRole": "shed_archetype",
   "archetypeId": "arch_gartenhaus_schuppen",
@@ -39,7 +39,7 @@
       "antidoteEligible": false
     },
     "storage_alcove": {
-      "label": "Vorrats-Alkoven",
+      "label": "Werkzeug-Alkoven",
       "roomType": "workshop_parts",
       "lootTier": "supply",
       "antidoteEligible": false
@@ -49,10 +49,10 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "EG (Geräteraum & Vorrats-Alkoven)",
+      "label": "EG (Veranda SW, Geräteraum & Werkzeug-Alkoven)",
       "tiles": [
         [
-          "F",
+          "0",
           "F",
           "F",
           "F"
@@ -72,7 +72,7 @@
       ],
       "roomGrid": [
         [
-          "garden_shed",
+          "",
           "garden_shed",
           "storage_alcove",
           "storage_alcove"
@@ -94,16 +94,22 @@
         {
           "x": 0,
           "z": 1,
-          "dir": "W",
+          "dir": "S",
           "kind": "D_EXT",
-          "label": "Gartentür West"
+          "label": "Veranda-Tür"
         },
         {
-          "x": 1,
+          "x": 2,
           "z": 2,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Seitentür Nord"
+          "label": "Gartentür Nord"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "W",
+          "kind": "WIN"
         },
         {
           "x": 3,

@@ -43,26 +43,50 @@
       "antidoteEligible": false
     },
     "workshop_bay": {
-      "label": "Montagehalle",
+      "label": "2-Buchten-Montagehalle",
       "roomType": "workshop_bay",
       "lootTier": "tech",
       "antidoteEligible": false
     },
-    "workshop_parts": {
-      "label": "Ersatzteil-Lager",
-      "roomType": "workshop_parts",
+    "tool_cage": {
+      "label": "Werkzeug / Reifen",
+      "roomType": "tool_cage",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "oil_parts": {
+      "label": "Öl- & Teilelager",
+      "roomType": "oil_parts",
       "lootTier": "tech",
       "antidoteEligible": false
     },
     "workshop_office": {
-      "label": "Disposition & Büro",
+      "label": "Kundenannahme",
       "roomType": "workshop_office",
       "lootTier": "tech",
       "antidoteEligible": false
     },
-    "living_quarter": {
+    "mezzanine_parts": {
+      "label": "Ersatzteil-Empore",
+      "roomType": "mezzanine_parts",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "locker_washroom": {
+      "label": "Umkleide / Bad",
+      "roomType": "locker_washroom",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "master_office": {
+      "label": "Meisterbüro",
+      "roomType": "master_office",
+      "lootTier": "tech",
+      "antidoteEligible": false
+    },
+    "break_room": {
       "label": "Pausenraum",
-      "roomType": "living_quarter",
+      "roomType": "break_room",
       "lootTier": "supply",
       "antidoteEligible": false
     }
@@ -71,97 +95,108 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "Erdgeschoss (Montagehalle & Teilelager)",
+      "label": "EG (Außen-Hebebühne, Montagehalle & Lager)",
       "tiles": [
         [
+          "0",
+          "0",
           "F",
           "F",
-          "STAIR_RUN_1",
-          "STAIR_RUN_2",
-          "STAIR_RUN_3",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
           "SOLID",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
+          "STAIR_RUN_3",
+          "STAIR_RUN_2",
+          "STAIR_RUN_1",
           "F"
         ]
       ],
       "roomGrid": [
         [
-          "stairwell",
-          "stairwell",
-          "stairwell",
-          "stairwell",
-          "stairwell",
           "",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts"
+          "",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "tool_cage",
+          "tool_cage",
+          "oil_parts",
+          "oil_parts"
+        ],
+        [
+          "",
+          "",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "tool_cage",
+          "tool_cage",
+          "oil_parts",
+          "oil_parts"
         ],
         [
           "workshop_bay",
@@ -169,10 +204,10 @@
           "workshop_bay",
           "workshop_bay",
           "workshop_bay",
-          "workshop_bay",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts"
+          "tool_cage",
+          "tool_cage",
+          "oil_parts",
+          "oil_parts"
         ],
         [
           "workshop_bay",
@@ -180,40 +215,18 @@
           "workshop_bay",
           "workshop_bay",
           "workshop_bay",
-          "workshop_bay",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts"
+          "tool_cage",
+          "tool_cage",
+          "oil_parts",
+          "oil_parts"
         ],
         [
-          "workshop_bay",
-          "workshop_bay",
-          "workshop_bay",
-          "workshop_bay",
-          "workshop_bay",
-          "workshop_bay",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts"
-        ],
-        [
-          "workshop_bay",
           "workshop_bay",
           "workshop_bay",
           "workshop_bay",
           "workshop_bay",
           "workshop_bay",
           "workshop_office",
-          "workshop_office",
-          "workshop_office"
-        ],
-        [
-          "workshop_bay",
-          "workshop_bay",
-          "workshop_bay",
-          "workshop_bay",
-          "workshop_bay",
-          "workshop_bay",
           "workshop_office",
           "workshop_office",
           "workshop_office"
@@ -224,10 +237,21 @@
           "workshop_bay",
           "workshop_bay",
           "workshop_bay",
-          "workshop_bay",
+          "workshop_office",
           "workshop_office",
           "workshop_office",
           "workshop_office"
+        ],
+        [
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "workshop_bay",
+          "",
+          "stairwell",
+          "stairwell",
+          "stairwell",
+          "stairwell"
         ]
       ],
       "openings": [
@@ -239,7 +263,7 @@
           "label": "Hallentor West"
         },
         {
-          "x": 3,
+          "x": 2,
           "z": 6,
           "dir": "N",
           "kind": "D_EXT",
@@ -247,15 +271,28 @@
         },
         {
           "x": 8,
-          "z": 5,
+          "z": 4,
           "dir": "E",
           "kind": "D_EXT",
-          "label": "Büroeingang Ost"
+          "label": "Annahme Ost"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "D_EXT",
+          "label": "Bühne Süd"
         },
         {
           "x": 0,
           "z": 5,
           "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 6,
+          "dir": "N",
           "kind": "WIN"
         },
         {
@@ -265,9 +302,9 @@
           "kind": "WIN"
         },
         {
-          "x": 7,
-          "z": 6,
-          "dir": "N",
+          "x": 8,
+          "z": 5,
+          "dir": "E",
           "kind": "WIN"
         },
         {
@@ -277,21 +314,63 @@
           "kind": "WIN_BOARDED"
         },
         {
-          "x": 1,
-          "z": 1,
+          "x": 8,
+          "z": 0,
           "dir": "S",
-          "kind": "D_INT"
+          "kind": "WIN"
         },
         {
           "x": 5,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
           "z": 2,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 8,
+          "z": 5,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 6,
+          "z": 1,
           "dir": "E",
           "kind": "D_INT"
         },
         {
           "x": 5,
-          "z": 5,
-          "dir": "E",
+          "z": 3,
+          "dir": "N",
           "kind": "D_INT"
         },
         {
@@ -303,13 +382,13 @@
       ],
       "anchors": [
         {
-          "x": 7,
-          "z": 1,
+          "x": 8,
+          "z": 0,
           "kind": "LOOT_TECH",
-          "label": "KFZ-Ersatzteile"
+          "label": "Öl- & Teile-Regal"
         },
         {
-          "x": 7,
+          "x": 5,
           "z": 5,
           "kind": "LOOT_SUPPLY",
           "label": "Werkzeugkoffer"
@@ -319,198 +398,204 @@
     {
       "floorIndex": 1,
       "code": "F1",
-      "label": "1. Obergeschoss (Teile-Empore & Büro)",
+      "label": "1. OG (Empore, Umkleide, Meisterbüro & Pause)",
       "tiles": [
         [
+          "0",
+          "0",
           "F",
           "F",
-          "STAIR_VOID",
-          "STAIR_VOID",
-          "STAIR_VOID",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "0",
+          "0",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
           "STAIR_TOP",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F"
-        ],
-        [
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
-          "F",
+          "STAIR_VOID",
+          "STAIR_VOID",
+          "STAIR_VOID",
           "F"
         ]
       ],
       "roomGrid": [
         [
-          "living_quarter",
-          "living_quarter",
+          "",
+          "",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room"
+        ],
+        [
+          "",
+          "",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room"
+        ],
+        [
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "corridor",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room",
+          "break_room"
+        ],
+        [
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "corridor",
+          "locker_washroom",
+          "locker_washroom",
+          "master_office",
+          "master_office",
+          "master_office"
+        ],
+        [
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "corridor",
+          "locker_washroom",
+          "locker_washroom",
+          "master_office",
+          "master_office",
+          "master_office"
+        ],
+        [
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "master_office"
+        ],
+        [
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "mezzanine_parts",
+          "corridor",
+          "corridor",
           "",
           "",
           "",
-          "corridor",
-          "corridor",
-          "corridor",
-          "corridor"
-        ],
-        [
-          "living_quarter",
-          "living_quarter",
-          "corridor",
-          "corridor",
-          "corridor",
-          "corridor",
-          "corridor",
-          "corridor",
-          "corridor"
-        ],
-        [
-          "living_quarter",
-          "living_quarter",
-          "corridor",
-          "corridor",
-          "corridor",
-          "corridor",
-          "corridor",
-          "corridor",
-          "corridor"
-        ],
-        [
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_office",
-          "workshop_office",
-          "workshop_office",
-          "workshop_office"
-        ],
-        [
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_office",
-          "workshop_office",
-          "workshop_office",
-          "workshop_office"
-        ],
-        [
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_office",
-          "workshop_office",
-          "workshop_office",
-          "workshop_office"
-        ],
-        [
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_parts",
-          "workshop_office",
-          "workshop_office",
-          "workshop_office",
-          "workshop_office"
+          "master_office"
         ]
       ],
       "openings": [
         {
-          "x": 2,
-          "z": 1,
-          "dir": "S",
+          "x": 7,
+          "z": 5,
+          "dir": "N",
           "kind": "RAILING"
         },
         {
-          "x": 3,
-          "z": 1,
-          "dir": "S",
+          "x": 6,
+          "z": 5,
+          "dir": "N",
           "kind": "RAILING"
         },
         {
-          "x": 4,
-          "z": 1,
-          "dir": "S",
+          "x": 5,
+          "z": 5,
+          "dir": "N",
           "kind": "RAILING"
         },
         {
           "x": 0,
-          "z": 4,
+          "z": 3,
           "dir": "W",
           "kind": "WIN"
         },
         {
-          "x": 2,
+          "x": 0,
+          "z": 5,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
           "z": 6,
           "dir": "N",
           "kind": "WIN"
         },
         {
-          "x": 6,
+          "x": 8,
           "z": 6,
           "dir": "N",
           "kind": "WIN"
@@ -528,40 +613,58 @@
           "kind": "WIN"
         },
         {
-          "x": 1,
-          "z": 2,
+          "x": 6,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 4,
           "dir": "E",
           "kind": "D_INT"
         },
         {
-          "x": 2,
-          "z": 2,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 6,
-          "z": 2,
-          "dir": "N",
-          "kind": "D_INT"
-        },
-        {
-          "x": 4,
+          "x": 7,
           "z": 5,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 2,
           "dir": "E",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 1,
-          "z": 5,
+          "x": 0,
+          "z": 6,
           "kind": "LOOT_TECH",
           "label": "Batterien & Kabel"
         },
         {
-          "x": 0,
-          "z": 1,
+          "x": 3,
+          "z": 0,
           "kind": "LOOT_MED",
           "label": "Betriebs-Verbandkasten"
         }
@@ -577,7 +680,8 @@
         "floorIndex": 0,
         "rooms": [
           "workshop_bay",
-          "workshop_parts",
+          "tool_cage",
+          "oil_parts",
           "workshop_office"
         ],
         "minCount": 2,
@@ -589,10 +693,11 @@
         "zoneId": "f1_upper",
         "floorIndex": 1,
         "rooms": [
-          "workshop_parts",
-          "workshop_office",
-          "corridor",
-          "living_quarter"
+          "mezzanine_parts",
+          "locker_washroom",
+          "master_office",
+          "break_room",
+          "corridor"
         ],
         "minCount": 1,
         "maxCount": 2,
@@ -608,27 +713,27 @@
       "toFloor": 1,
       "runCells": [
         [
-          2,
-          0
+          7,
+          6
         ],
         [
-          3,
-          0
+          6,
+          6
         ],
         [
-          4,
-          0
+          5,
+          6
         ]
       ],
       "bottomEntryCell": [
-        1,
-        0
+        8,
+        6
       ],
       "topLandingCell": [
-        5,
-        0
+        4,
+        6
       ],
-      "direction": "E"
+      "direction": "W"
     }
   ]
 }

@@ -29,9 +29,15 @@
     "heroLandmark": null
   },
   "rooms": {
-    "garage_bay": {
-      "label": "Doppelgarage",
-      "roomType": "garage_bay",
+    "garage_bay_a": {
+      "label": "Garage West",
+      "roomType": "garage_bay_a",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "garage_bay_b": {
+      "label": "Garage Mitte",
+      "roomType": "garage_bay_b",
       "lootTier": "supply",
       "antidoteEligible": false
     },
@@ -40,13 +46,19 @@
       "roomType": "workshop_parts",
       "lootTier": "tech",
       "antidoteEligible": false
+    },
+    "tire_alcove": {
+      "label": "Reifen-Nische",
+      "roomType": "tire_alcove",
+      "lootTier": "tech",
+      "antidoteEligible": false
     }
   },
   "floors": [
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "Erdgeschoss (Garagenhof)",
+      "label": "EG (2 Buchten, Werkbank & Reifen-Nische)",
       "tiles": [
         [
           "F",
@@ -83,34 +95,34 @@
       ],
       "roomGrid": [
         [
-          "garage_bay",
-          "garage_bay",
-          "garage_bay",
-          "garage_bay",
+          "garage_bay_a",
+          "garage_bay_a",
+          "garage_bay_b",
+          "garage_bay_b",
+          "tire_alcove",
+          "tire_alcove"
+        ],
+        [
+          "garage_bay_a",
+          "garage_bay_a",
+          "garage_bay_b",
+          "garage_bay_b",
+          "tire_alcove",
+          "tire_alcove"
+        ],
+        [
+          "garage_bay_a",
+          "garage_bay_a",
+          "garage_bay_b",
+          "garage_bay_b",
           "workshop_parts",
           "workshop_parts"
         ],
         [
-          "garage_bay",
-          "garage_bay",
-          "garage_bay",
-          "garage_bay",
-          "workshop_parts",
-          "workshop_parts"
-        ],
-        [
-          "garage_bay",
-          "garage_bay",
-          "garage_bay",
-          "garage_bay",
-          "workshop_parts",
-          "workshop_parts"
-        ],
-        [
-          "garage_bay",
-          "garage_bay",
-          "garage_bay",
-          "garage_bay",
+          "garage_bay_a",
+          "garage_bay_a",
+          "garage_bay_b",
+          "garage_bay_b",
           "workshop_parts",
           "workshop_parts"
         ]
@@ -128,13 +140,14 @@
           "z": 3,
           "dir": "N",
           "kind": "D_EXT",
-          "label": "Hoftür Nord"
+          "label": "Tor Mitte"
         },
         {
           "x": 5,
-          "z": 2,
+          "z": 3,
           "dir": "E",
-          "kind": "WIN_BOARDED"
+          "kind": "D_EXT",
+          "label": "Werkstatt Ost"
         },
         {
           "x": 1,
@@ -143,24 +156,66 @@
           "kind": "WIN"
         },
         {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
           "x": 3,
           "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 0,
           "dir": "E",
           "kind": "D_INT"
         }
       ],
       "anchors": [
         {
-          "x": 1,
-          "z": 2,
+          "x": 0,
+          "z": 3,
           "kind": "LOOT_SUPPLY",
           "label": "Kofferraum-Kiste"
         },
         {
-          "x": 4,
-          "z": 1,
+          "x": 5,
+          "z": 0,
           "kind": "LOOT_TECH",
-          "label": "Werkzeug-Schrank"
+          "label": "Reifen- & Werkzeugregal"
         }
       ]
     }
@@ -173,8 +228,10 @@
         "zoneId": "f0_garage",
         "floorIndex": 0,
         "rooms": [
-          "garage_bay",
-          "workshop_parts"
+          "garage_bay_a",
+          "garage_bay_b",
+          "workshop_parts",
+          "tire_alcove"
         ],
         "minCount": 1,
         "maxCount": 2,
