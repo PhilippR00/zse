@@ -65,6 +65,8 @@ namespace ZSE.Game.Runtime
         private bool _holdFirearmInHand;
         private Transform _cachedHeldLeftGripAnchor;
         private bool _cachedHeldIsVerticalGrip;
+        private Transform _cachedHeldFirearmMuzzleAnchor;
+        private bool _muzzleAnchorCacheDirty = true;
 
         public Animator Animator => _animator;
         public bool HasValidHumanoidAvatar => _animator != null && _animator.avatar != null && _animator.avatar.isValid && _animator.avatar.isHuman;
@@ -222,6 +224,7 @@ namespace ZSE.Game.Runtime
             }
 
             RefreshHeldWeaponLeftGripCache();
+            RefreshHeldFirearmMuzzleCache();
         }
 
         /// <summary>
@@ -238,6 +241,73 @@ namespace ZSE.Game.Runtime
             leftGripAnchor = _cachedHeldLeftGripAnchor;
             isVerticalGrip = _cachedHeldIsVerticalGrip;
             return leftGripAnchor != null;
+        }
+
+        /// <summary>
+        /// Zero-GC lookup for the active firearm's muzzle tip anchor.
+        /// Prefers a mounted Suppressor or MuzzleBrake anchor over the firearm's own muzzle anchor.
+        /// </summary>
+        public bool TryGetHeldFirearmMuzzleAnchor(out Transform muzzleAnchor)
+        {
+            if (_muzzleAnchorCacheDirty ||
+                (_cachedHeldFirearmMuzzleAnchor != null && !_cachedHeldFirearmMuzzleAnchor.gameObject.activeInHierarchy))
+            {
+                RefreshHeldFirearmMuzzleCache();
+            }
+
+            muzzleAnchor = _cachedHeldFirearmMuzzleAnchor;
+            return muzzleAnchor != null;
+        }
+
+        private void RefreshHeldFirearmMuzzleCache()
+        {
+            _muzzleAnchorCacheDirty = false;
+            _cachedHeldFirearmMuzzleAnchor = null;
+
+            if (_dynamicFirearmInstance != null && _dynamicFirearmInstance.activeSelf)
+            {
+                if (_mountedModsByFlag.TryGetValue(WeaponAttachmentFlags.Suppressor, out GameObject supGo) &&
+                    supGo != null && supGo.activeSelf)
+                {
+                    Transform supMuzzle = FindDescendantTransform(supGo.transform, "Anchor_Muzzle")
+                        ?? FindDescendantTransform(supGo.transform, "MuzzleTip");
+                    if (supMuzzle != null)
+                    {
+                        _cachedHeldFirearmMuzzleAnchor = supMuzzle;
+                        return;
+                    }
+                }
+
+                if (_mountedModsByFlag.TryGetValue(WeaponAttachmentFlags.MuzzleBrake, out GameObject brakeGo) &&
+                    brakeGo != null && brakeGo.activeSelf)
+                {
+                    Transform brakeMuzzle = FindDescendantTransform(brakeGo.transform, "Anchor_Muzzle")
+                        ?? FindDescendantTransform(brakeGo.transform, "MuzzleTip");
+                    if (brakeMuzzle != null)
+                    {
+                        _cachedHeldFirearmMuzzleAnchor = brakeMuzzle;
+                        return;
+                    }
+                }
+
+                Transform firearmMuzzle = FindDescendantTransform(_dynamicFirearmInstance.transform, "Anchor_Muzzle")
+                    ?? FindDescendantTransform(_dynamicFirearmInstance.transform, "MuzzleTip");
+                if (firearmMuzzle != null)
+                {
+                    _cachedHeldFirearmMuzzleAnchor = firearmMuzzle;
+                    return;
+                }
+            }
+
+            if (_pistolAttachment != null && _pistolAttachment.activeSelf)
+            {
+                Transform legacyMuzzle = FindDescendantTransform(_pistolAttachment.transform, "Anchor_Muzzle")
+                    ?? FindDescendantTransform(_pistolAttachment.transform, "MuzzleTip");
+                if (legacyMuzzle != null)
+                {
+                    _cachedHeldFirearmMuzzleAnchor = legacyMuzzle;
+                }
+            }
         }
 
         private void RefreshHeldWeaponLeftGripCache()
@@ -471,6 +541,7 @@ namespace ZSE.Game.Runtime
                 ClearMountedAttachments();
                 if (_dynamicFirearmInstance != null) _dynamicFirearmInstance.SetActive(false);
                 if (_pistolAttachment != null) _pistolAttachment.SetActive(false);
+                RefreshHeldFirearmMuzzleCache();
                 return;
             }
 
@@ -484,6 +555,7 @@ namespace ZSE.Game.Runtime
                     MountAttachments(_dynamicFirearmInstance.transform, effectiveAttachments);
                     _activeFirearmAttachments = effectiveAttachments;
                 }
+                RefreshHeldFirearmMuzzleCache();
                 return;
             }
 
@@ -521,6 +593,7 @@ namespace ZSE.Game.Runtime
             }
 
             RefreshHeldWeaponLeftGripCache();
+            RefreshHeldFirearmMuzzleCache();
         }
 
         private Transform ResolveFirearmAnchor(string firearmWeaponId)
@@ -690,6 +763,7 @@ namespace ZSE.Game.Runtime
             }
 
             RefreshHeldWeaponLeftGripCache();
+            RefreshHeldFirearmMuzzleCache();
         }
 
         private void ClearMountedAttachments()
@@ -705,6 +779,7 @@ namespace ZSE.Game.Runtime
 
             _mountedModsByFlag.Clear();
             RefreshHeldWeaponLeftGripCache();
+            RefreshHeldFirearmMuzzleCache();
         }
 
         private GameObject ResolveWorldWeaponPrefab(string weaponId)

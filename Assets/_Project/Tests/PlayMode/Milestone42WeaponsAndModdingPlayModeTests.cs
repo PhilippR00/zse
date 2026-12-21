@@ -35,6 +35,8 @@ namespace ZSE.Tests.PlayMode
             public int TotalDamageReceived { get; private set; }
             public bool IsAlive => Hp > 0;
             public Vector3 WorldPosition => transform.position;
+            public Vector3 HeadWorldPosition => transform.position + Vector3.up * CombatImpactRules.DefaultHeadCenterOffsetMeters;
+            public float HeadHitRadiusMeters => CombatImpactRules.DefaultHeadRadiusMeters;
 
             public bool ApplyHostDamage(int damage, Vector3 hitPoint)
             {
@@ -43,6 +45,11 @@ namespace ZSE.Tests.PlayMode
                 TotalDamageReceived += damage;
                 Hp = Mathf.Max(0, Hp - damage);
                 return Hp <= 0;
+            }
+
+            public bool ApplyHostDamage(int damage, Vector3 hitPoint, Vector3 attackDirection, float knockbackImpulseMeters, CombatHitZone hitZone)
+            {
+                return ApplyHostDamage(damage, hitPoint);
             }
         }
 

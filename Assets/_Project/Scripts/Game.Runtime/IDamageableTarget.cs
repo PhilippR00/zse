@@ -1,4 +1,5 @@
 using UnityEngine;
+using ZSE.Core.Simulation;
 
 namespace ZSE.Game.Runtime
 {
@@ -9,6 +10,9 @@ namespace ZSE.Game.Runtime
     {
         bool IsAlive { get; }
         Vector3 WorldPosition { get; }
+        Vector3 HeadWorldPosition { get; }
+        float HeadHitRadiusMeters { get; }
         bool ApplyHostDamage(int damage, Vector3 hitPoint);
+        bool ApplyHostDamage(int damage, Vector3 hitPoint, Vector3 attackDirection, float knockbackImpulseMeters, CombatHitZone hitZone);
     }
 }

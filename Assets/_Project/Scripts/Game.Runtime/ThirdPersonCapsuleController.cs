@@ -15,6 +15,12 @@ namespace ZSE.Game.Runtime
     public sealed class ThirdPersonCapsuleController : MonoBehaviour
     {
         private const float MaxFirstPersonNearClipPlane = 0.08f;
+        private const float CameraKickSpringFrequency = 18f;
+        private const float CameraKickMinPitchDegrees = -8f;
+        private const float CameraKickMaxPitchDegrees = 6f;
+        private const float CameraKickMaxAbsYawDegrees = 4f;
+        private const float CameraKickMaxAbsRollDegrees = 4.5f;
+        private const float CameraKickSettleThresholdSq = 0.000001f;
 
         [SerializeField] private InputActionAsset _inputActions;
         [SerializeField] private PlayerCombatBridge _combatBridge;
@@ -59,6 +65,8 @@ namespace ZSE.Game.Runtime
         private float _cameraBobIntensity = GameplaySettingsState.DefaultCameraBobIntensity;
         private float _cameraBobPhase;
         private float _currentCameraBobOffsetY;
+        private Vector3 _cameraKickOffset;
+        private Vector3 _cameraKickVelocity;
 
         public Vector2 CurrentMoveInput { get; private set; }
         public bool IsSprinting { get; private set; }
@@ -81,6 +89,7 @@ namespace ZSE.Game.Runtime
         public Vector3 AimDirection => ComputeCrosshairAimDirection();
         public PlayerLifeState CameraLifeState => _cameraLifeState;
         public float CurrentCameraRollDegrees => _cameraRollDegrees;
+        public Vector3 CurrentCameraKickEuler => _cameraKickOffset;
         public Vector3 CurrentCameraTargetLocalPosition => _cameraTarget != null ? _cameraTarget.localPosition : Vector3.zero;
 
         /// <summary>
@@ -196,6 +205,7 @@ namespace ZSE.Game.Runtime
             _verticalVelocity = 0f;
             _yawDegrees = transform.eulerAngles.y;
             _pitchDegrees = _defaultPitchDegrees;
+            ResetCameraKick();
             ApplyCameraRigRotation();
         }
 
@@ -227,6 +237,7 @@ namespace ZSE.Game.Runtime
             _crouchCameraOffsetY = 0f;
             _currentCameraBobOffsetY = 0f;
             _cameraBobPhase = 0f;
+            ResetCameraKick();
             ApplyLifeStateCameraPose(PlayerLifeState.Alive, 0f, immediate: true);
             EnsureFirstPersonCinemachineAlignment(invalidatePreviousState: true);
         }
@@ -250,6 +261,10 @@ namespace ZSE.Game.Runtime
 
             CaptureStandingCameraPosIfNeeded();
             _cameraLifeState = lifeState;
+            if (lifeState != PlayerLifeState.Alive)
+            {
+                ResetCameraKick();
+            }
 
             float capsuleCenterH = CapsuleCenterHeightAboveFeet;
             Vector3 targetPos = _standingCameraTargetLocalPos;
@@ -321,6 +336,11 @@ namespace ZSE.Game.Runtime
             if (settings.Gameplay != null)
             {
                 _cameraBobIntensity = GameplaySettingsState.ClampCameraBob(settings.Gameplay.CameraBobIntensity);
+                if (_cameraBobIntensity <= 0.001f && HasActiveCameraKick())
+                {
+                    ResetCameraKick();
+                    ApplyCameraRigRotation();
+                }
             }
         }
 
@@ -354,6 +374,34 @@ namespace ZSE.Game.Runtime
             float ySign = _invertYAxis ? 1f : -1f;
             _yawDegrees = Mathf.Repeat(_yawDegrees + (deltaPixels.x * _mouseSensitivityX * scale), 360f);
             _pitchDegrees = Mathf.Clamp(_pitchDegrees + (ySign * deltaPixels.y * _mouseSensitivityY * scale), _minPitchDegrees, _maxPitchDegrees);
+            ApplyCameraRigRotation();
+        }
+
+        /// <summary>
+        /// Applies a zero-GC spring-damped camera kick on the Cinemachine tracking target's local rotation.
+        /// Respects <see cref="GameplaySettingsState.CameraBobIntensity"/> (disabled at 0 for motion comfort).
+        /// </summary>
+        public void AddCameraKick(float pitchDegrees, float yawDegrees, float rollDegrees)
+        {
+            if (_cameraLifeState != PlayerLifeState.Alive || _cameraBobIntensity <= 0.001f)
+            {
+                return;
+            }
+
+            float intensity = _cameraBobIntensity;
+            _cameraKickOffset.x = Mathf.Clamp(
+                _cameraKickOffset.x + (pitchDegrees * intensity),
+                CameraKickMinPitchDegrees,
+                CameraKickMaxPitchDegrees);
+            _cameraKickOffset.y = Mathf.Clamp(
+                _cameraKickOffset.y + (yawDegrees * intensity),
+                -CameraKickMaxAbsYawDegrees,
+                CameraKickMaxAbsYawDegrees);
+            _cameraKickOffset.z = Mathf.Clamp(
+                _cameraKickOffset.z + (rollDegrees * intensity),
+                -CameraKickMaxAbsRollDegrees,
+                CameraKickMaxAbsRollDegrees);
+            _cameraKickVelocity = Vector3.zero;
             ApplyCameraRigRotation();
         }
 
@@ -523,6 +571,7 @@ namespace ZSE.Game.Runtime
             _characterController.Move(velocity * Time.deltaTime);
 
             UpdateAliveCameraPostureAndBob(Time.deltaTime, isMoving, actuallySprinting);
+            UpdateCameraKickSpring(Time.deltaTime);
 
             if (!_useSimulatedInput && !uiModalBlocked && !consumedClickForRelock)
             {
@@ -715,12 +764,79 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private bool HasActiveCameraKick()
+        {
+            return _cameraKickOffset.sqrMagnitude > CameraKickSettleThresholdSq ||
+                   _cameraKickVelocity.sqrMagnitude > CameraKickSettleThresholdSq;
+        }
+
+        private void ResetCameraKick()
+        {
+            _cameraKickOffset = Vector3.zero;
+            _cameraKickVelocity = Vector3.zero;
+        }
+
+        private void UpdateCameraKickSpring(float dt)
+        {
+            if (!HasActiveCameraKick())
+            {
+                return;
+            }
+
+            if (_cameraLifeState != PlayerLifeState.Alive || _cameraBobIntensity <= 0.001f)
+            {
+                ResetCameraKick();
+                if (_cameraLifeState == PlayerLifeState.Alive)
+                {
+                    ApplyCameraRigRotation();
+                }
+
+                return;
+            }
+
+            if (dt <= 0f)
+            {
+                return;
+            }
+
+            float omega = CameraKickSpringFrequency;
+            float exp = Mathf.Exp(-omega * dt);
+
+            StepCriticallyDampedAxis(ref _cameraKickOffset.x, ref _cameraKickVelocity.x, omega, dt, exp);
+            StepCriticallyDampedAxis(ref _cameraKickOffset.y, ref _cameraKickVelocity.y, omega, dt, exp);
+            StepCriticallyDampedAxis(ref _cameraKickOffset.z, ref _cameraKickVelocity.z, omega, dt, exp);
+
+            if (!HasActiveCameraKick())
+            {
+                ResetCameraKick();
+            }
+
+            ApplyCameraRigRotation();
+        }
+
+        private static void StepCriticallyDampedAxis(ref float x, ref float v, float omega, float dt, float exp)
+        {
+            float temp = (v + (omega * x)) * dt;
+            v = (v - (omega * temp)) * exp;
+            x = (x + temp) * exp;
+        }
+
         private void ApplyCameraRigRotation()
         {
             transform.rotation = Quaternion.Euler(0f, _yawDegrees, 0f);
             if (_cameraTarget != null)
             {
-                _cameraTarget.localRotation = Quaternion.Euler(_pitchDegrees, 0f, _cameraRollDegrees);
+                if (_cameraLifeState == PlayerLifeState.Alive)
+                {
+                    _cameraTarget.localRotation = Quaternion.Euler(
+                        _pitchDegrees + _cameraKickOffset.x,
+                        _cameraKickOffset.y,
+                        _cameraRollDegrees + _cameraKickOffset.z);
+                }
+                else
+                {
+                    _cameraTarget.localRotation = Quaternion.Euler(_pitchDegrees, 0f, _cameraRollDegrees);
+                }
             }
         }
 

@@ -79,7 +79,6 @@ namespace ZSE.Game.Runtime
         private string _loadedFirearmWeaponId = string.Empty;
         private WeaponAttachmentFlags _mountedAttachmentFlags = WeaponAttachmentFlags.None;
         private Transform _activeMuzzleTip;
-        private Vector3 _muzzleFlashBaseScale = new Vector3(0.11f, 0.11f, 0.16f);
 
         private Vector3 _weaponPivotBaseLocalPos = new Vector3(0.28f, -0.24f, 0.50f);
         private Quaternion _weaponPivotBaseLocalRot = Quaternion.identity;
@@ -87,10 +86,18 @@ namespace ZSE.Game.Runtime
         private bool _hasComputedAdsPivotLocalPos;
         private float _meleeSwingTimer;
         private float _activeMeleeSwingDuration = BaseMeleeSwingDuration;
+        private float _meleeHitStopRemaining;
+        private float _meleeBounceTimer;
+        private Vector3 _meleeSwingFrozenOffset;
+        private Quaternion _meleeSwingFrozenRot = Quaternion.identity;
+        private float _barrelHeat01;
+        private float _afterSmokeTimer;
+        private float _kickYawSign = 1f;
         private float _recoilTimer;
         private float _activeRecoilDuration = BaseRecoilDuration;
         private float _activeRecoilScale = 1.0f;
-        private float _muzzleFlashTimer;
+        private ZseCombatAndWorldVfx _cachedVfx;
+        private ZseProceduralAudio _cachedAudio;
         private float _bobPhase;
         private bool _isMovingForBob;
         private bool _isSprintingForBob;
@@ -249,6 +256,12 @@ namespace ZSE.Game.Runtime
         public float LastMuzzleFlashScale { get; private set; } = 1.0f;
         public bool LastFireWasSuppressed { get; private set; }
         public int LastShotPelletCount { get; private set; }
+        public CombatHitZone LastHitZone { get; private set; }
+        public Vector3 LastImpactPoint { get; private set; }
+        public CombatSurfaceType LastImpactSurface { get; private set; }
+        public float LastMeleeHitStopSeconds { get; private set; }
+        public float BarrelHeat01 => _barrelHeat01;
+        public bool HasActiveMeleeTracer => false;
         public byte CurrentActionEventSeq => _actionEventSeq;
         public byte CurrentActionEventKind => _actionEventKind;
 
@@ -316,6 +329,7 @@ namespace ZSE.Game.Runtime
         }
 
         public event Action<AttackAttemptResult, bool, bool> AttackResolved;
+        public event Action<CombatImpactEvent> ImpactResolved;
         public event Action<int> PlayerDamaged;
         public event Action PlayerDied;
         public event Action TargetKilled;
@@ -341,15 +355,6 @@ namespace ZSE.Game.Runtime
                 {
                     Transform legacyFirearm = FindDescendantByName(_weaponPivot, "FirearmModel_Pistol");
                     if (legacyFirearm != null) _firearmWeaponModel = legacyFirearm.gameObject;
-                }
-            }
-
-            if (_muzzleFlashObject != null)
-            {
-                _muzzleFlashBaseScale = _muzzleFlashObject.transform.localScale;
-                if (_muzzleFlashBaseScale.sqrMagnitude < 0.0001f)
-                {
-                    _muzzleFlashBaseScale = new Vector3(0.11f, 0.11f, 0.16f);
                 }
             }
 
@@ -424,13 +429,35 @@ namespace ZSE.Game.Runtime
                 _tracerPool[i]?.Tick(dt);
             }
 
-            if (_muzzleFlashTimer > 0f && _muzzleFlashObject != null)
+            if (_muzzleFlashObject != null && _muzzleFlashObject.activeSelf)
             {
-                _muzzleFlashTimer -= dt;
-                if (_muzzleFlashTimer <= 0f)
+                _muzzleFlashObject.SetActive(false);
+            }
+
+            if (_barrelHeat01 > 0f)
+            {
+                _barrelHeat01 = CombatImpactRules.StepBarrelHeat(_barrelHeat01, dt, 0, 0f, out bool shouldEmitAfterSmoke);
+                if (shouldEmitAfterSmoke)
                 {
-                    _muzzleFlashObject.SetActive(false);
+                    _afterSmokeTimer += dt;
+                    if (_afterSmokeTimer >= 0.10f)
+                    {
+                        _afterSmokeTimer = 0f;
+                        ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
+                        if (vfx != null && _combatState != null && _combatState.HasFirearm && _combatState.ActiveSlot == ActiveWeaponSlot.Firearm)
+                        {
+                            vfx.EmitBarrelAfterSmoke(ResolveMuzzleWorldPosition(), Vector3.up, _barrelHeat01);
+                        }
+                    }
                 }
+                else
+                {
+                    _afterSmokeTimer = 0f;
+                }
+            }
+            else
+            {
+                _afterSmokeTimer = 0f;
             }
 
             UpdateAimDownSights(dt);
@@ -1122,34 +1149,27 @@ namespace ZSE.Game.Runtime
             if (result.WeaponSlot == ActiveWeaponSlot.Firearm)
             {
                 WeaponStatsSnapshot firearmStats = ActiveFirearmStats;
+                CombatWeaponFeelProfile profile = CombatImpactRules.GetWeaponFeelProfile(firearmStats.WeaponId, firearmStats.Attachments);
                 _activeRecoilScale = _combatState.GetEffectiveRecoilScale(_adsBlend01, isCrouching);
                 _activeRecoilDuration = BaseRecoilDuration * Mathf.Clamp(firearmStats.RecoilScale, 0.75f, 1.75f);
                 _recoilTimer = _activeRecoilDuration;
 
                 LastFireWasSuppressed = firearmStats.IsSuppressed;
                 LastShotPelletCount = result.PelletCount;
+                LastMuzzleFlashScale = firearmStats.IsSuppressed
+                    ? Mathf.Min(0.35f, profile.MuzzleFlashScale)
+                    : Mathf.Max(1.0f, profile.MuzzleFlashScale);
 
                 if (_muzzleFlashObject != null)
                 {
-                    float scaleFactor = firearmStats.IsSuppressed
-                        ? 0.28f
-                        : (result.PelletCount > 1 ? 1.45f : 1.0f);
-                    LastMuzzleFlashScale = scaleFactor;
-                    _muzzleFlashObject.transform.localScale = _muzzleFlashBaseScale * scaleFactor;
-                    if (_activeMuzzleTip != null)
-                    {
-                        _muzzleFlashObject.transform.position = _activeMuzzleTip.position;
-                    }
-
-                    _muzzleFlashObject.SetActive(true);
-                    _muzzleFlashTimer = firearmStats.IsSuppressed ? 0.024f : 0.055f;
-                }
-                else
-                {
-                    LastMuzzleFlashScale = firearmStats.IsSuppressed ? 0.28f : 1.0f;
+                    _muzzleFlashObject.SetActive(false);
                 }
 
-                hitTarget = ResolveFirearmHit(origin, dir, result, firearmStats, out killedTarget);
+                _barrelHeat01 = CombatImpactRules.StepBarrelHeat(_barrelHeat01, 0f, 1, profile.HeatPerShot, out _);
+                TriggerMuzzleFireVfx(dir, firearmStats, result.PelletCount, isFirstPerson: true);
+                ApplyWeaponCameraKick(profile, isCrouching, strengthMultiplier: 1.0f);
+
+                hitTarget = ResolveFirearmHit(origin, dir, result, firearmStats, profile, out killedTarget);
                 RecordActionEvent(1);
             }
             else
@@ -1167,7 +1187,7 @@ namespace ZSE.Game.Runtime
         }
 
         /// <summary>
-        /// BUG-052: Plays authoritative combat VFX, recoil/swing animation, tracer, and fires AttackResolved
+        /// BUG-052: Plays authoritative combat VFX, recoil/swing animation, animated tracer, and fires AttackResolved
         /// (for ZseProceduralAudio + Hitmarker) on a remote Co-op client when the Host confirms a shot/swing/reload.
         /// </summary>
         public void PlayClientReplicatedCombatFeedback(
@@ -1176,6 +1196,29 @@ namespace ZSE.Game.Runtime
             bool hitTarget,
             bool killedTarget,
             Vector3 impactPoint)
+        {
+            PlayClientReplicatedCombatFeedback(
+                feedbackKind,
+                weaponSlot,
+                hitTarget,
+                killedTarget,
+                impactPoint,
+                Vector3.up,
+                hitTarget ? CombatSurfaceType.Flesh : CombatSurfaceType.None,
+                CombatHitZone.Body,
+                hitEnvironment: false);
+        }
+
+        public void PlayClientReplicatedCombatFeedback(
+            byte feedbackKind,
+            byte weaponSlot,
+            bool hitTarget,
+            bool killedTarget,
+            Vector3 impactPoint,
+            Vector3 impactNormal,
+            CombatSurfaceType surfaceType,
+            CombatHitZone hitZone,
+            bool hitEnvironment)
         {
             EnsureInitialized();
             if (feedbackKind == 1)
@@ -1194,29 +1237,26 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
+            ZseProceduralAudio audio = ResolveAudio();
+            bool isCrouching = IsCrouchingForCombat;
+
             if (weaponSlot == 1)
             {
                 WeaponStatsSnapshot firearmStats = ActiveFirearmStats;
-                _activeRecoilScale = _combatState.GetEffectiveRecoilScale(_adsBlend01, IsCrouchingForCombat);
+                CombatWeaponFeelProfile profile = CombatImpactRules.GetWeaponFeelProfile(firearmStats.WeaponId, firearmStats.Attachments);
+                _activeRecoilScale = _combatState.GetEffectiveRecoilScale(_adsBlend01, isCrouching);
                 _activeRecoilDuration = BaseRecoilDuration * Mathf.Clamp(firearmStats.RecoilScale, 0.75f, 1.75f);
                 _recoilTimer = _activeRecoilDuration;
                 LastFireWasSuppressed = firearmStats.IsSuppressed;
                 LastShotPelletCount = Math.Max(1, firearmStats.PelletCount);
+                LastMuzzleFlashScale = firearmStats.IsSuppressed
+                    ? Mathf.Min(0.35f, profile.MuzzleFlashScale)
+                    : Mathf.Max(1.0f, profile.MuzzleFlashScale);
 
                 if (_muzzleFlashObject != null)
                 {
-                    float scaleFactor = firearmStats.IsSuppressed
-                        ? 0.28f
-                        : (LastShotPelletCount > 1 ? 1.45f : 1.0f);
-                    LastMuzzleFlashScale = scaleFactor;
-                    _muzzleFlashObject.transform.localScale = _muzzleFlashBaseScale * scaleFactor;
-                    if (_activeMuzzleTip != null)
-                    {
-                        _muzzleFlashObject.transform.position = _activeMuzzleTip.position;
-                    }
-
-                    _muzzleFlashObject.SetActive(true);
-                    _muzzleFlashTimer = firearmStats.IsSuppressed ? 0.024f : 0.055f;
+                    _muzzleFlashObject.SetActive(false);
                 }
 
                 Vector3 tracerStart = ResolveMuzzleWorldPosition();
@@ -1228,11 +1268,46 @@ namespace ZSE.Game.Runtime
                 Vector3 tracerEnd = impactPoint.sqrMagnitude > 0.001f
                     ? impactPoint
                     : tracerStart + (transform.forward * firearmStats.RangeMeters);
-                Color tracerColor = firearmStats.IsSuppressed
-                    ? new Color(0.75f, 0.78f, 0.80f, 0.45f)
-                    : new Color(1.0f, 0.86f, 0.42f, 1.0f);
-                float tracerWidth = firearmStats.IsSuppressed ? 0.014f : (LastShotPelletCount > 1 ? 0.024f : 0.032f);
-                ShowTracer(tracerStart, tracerEnd, tracerColor, tracerWidth);
+                Vector3 shotDir = (tracerEnd - tracerStart).sqrMagnitude > 0.0001f
+                    ? (tracerEnd - tracerStart).normalized
+                    : transform.forward;
+
+                _barrelHeat01 = CombatImpactRules.StepBarrelHeat(_barrelHeat01, 0f, 1, profile.HeatPerShot, out _);
+                TriggerMuzzleFireVfx(shotDir, firearmStats, LastShotPelletCount, isFirstPerson: true);
+                ApplyWeaponCameraKick(profile, isCrouching, strengthMultiplier: 1.0f);
+
+                _tracerPathBuffer[0] = tracerStart;
+                _tracerPathBuffer[1] = tracerEnd;
+                ShowAnimatedTracerPath(_tracerPathBuffer, 2, firearmStats, profile);
+
+                if (hitTarget || hitEnvironment)
+                {
+                    CombatSurfaceType effectiveSurf = surfaceType != CombatSurfaceType.None
+                        ? surfaceType
+                        : (hitTarget ? CombatSurfaceType.Flesh : CombatSurfaceType.ConcreteAsphalt);
+                    LastImpactPoint = tracerEnd;
+                    LastImpactSurface = effectiveSurf;
+                    LastHitZone = hitTarget ? hitZone : CombatHitZone.Body;
+
+                    var evt = new CombatImpactEvent
+                    {
+                        HitPoint = tracerEnd,
+                        HitNormal = impactNormal.sqrMagnitude > 0.0001f ? impactNormal.normalized : -shotDir,
+                        AttackDirection = shotDir,
+                        SurfaceType = effectiveSurf,
+                        HitZone = LastHitZone,
+                        WeaponId = firearmStats.WeaponId,
+                        Attachments = firearmStats.Attachments,
+                        PelletCount = LastShotPelletCount,
+                        IsMelee = false,
+                        IsBlade = false,
+                        IsKill = killedTarget,
+                        IsLocalPlayerAttacker = true,
+                        IsEnvironmentHit = !hitTarget && hitEnvironment
+                    };
+                    DispatchCombatImpact(in evt, vfx);
+                    audio?.PlayCombatImpact(effectiveSurf, LastHitZone, isMelee: false, isKill: killedTarget);
+                }
 
                 var confirmed = new AttackAttemptResult(
                     true,
@@ -1248,22 +1323,81 @@ namespace ZSE.Game.Runtime
             else
             {
                 WeaponStatsSnapshot meleeStats = ActiveMeleeStats;
+                CombatWeaponFeelProfile profile = CombatImpactRules.GetWeaponFeelProfile(meleeStats.WeaponId);
+                bool isBlade = profile.MeleeCategory == MeleeWeaponCategory.Blade;
                 _activeMeleeSwingDuration = ResolveMeleeSwingDuration(meleeStats.WeaponId);
                 _meleeSwingTimer = _activeMeleeSwingDuration;
                 LastFireWasSuppressed = false;
                 LastShotPelletCount = 1;
+                LastMeleeHitStopSeconds = 0f;
 
-                Vector3 origin = _attackOriginOverride != null
-                    ? _attackOriginOverride.position
-                    : transform.position + (Vector3.up * _muzzleHeight);
-                Vector3 flatDir = transform.forward;
-                flatDir.y = 0f;
-                if (flatDir.sqrMagnitude < 0.001f) flatDir = Vector3.forward;
-                flatDir.Normalize();
-                Vector3 side = Vector3.Cross(Vector3.up, flatDir).normalized;
-                Vector3 swingStart = origin + (side * -0.75f) + (flatDir * 0.75f) + (Vector3.up * 0.15f);
-                Vector3 swingEnd = origin + (side * 0.75f) + (flatDir * (meleeStats.RangeMeters * 0.88f)) - (Vector3.up * 0.15f);
-                ShowTracer(swingStart, swingEnd, hitTarget ? new Color(0.95f, 0.28f, 0.22f, 1f) : new Color(0.90f, 0.86f, 0.70f, 0.95f), 0.10f);
+                if (hitTarget)
+                {
+                    Vector3 effectivePoint = impactPoint.sqrMagnitude > 0.001f
+                        ? impactPoint
+                        : transform.position + (Vector3.up * 1.35f) + (transform.forward * 1.2f);
+                    Vector3 attackDir = transform.forward;
+                    LastImpactPoint = effectivePoint;
+                    LastImpactSurface = CombatSurfaceType.Flesh;
+                    LastHitZone = hitZone;
+
+                    if (!isBlade && profile.MeleeHitStopSeconds > 0f)
+                    {
+                        TriggerLocalMeleeHitStop(profile.MeleeHitStopSeconds, meleeStats.WeaponId);
+                    }
+
+                    ApplyWeaponCameraKick(profile, isCrouching, strengthMultiplier: 1.0f);
+
+                    var evt = new CombatImpactEvent
+                    {
+                        HitPoint = effectivePoint,
+                        HitNormal = impactNormal.sqrMagnitude > 0.0001f ? impactNormal.normalized : -attackDir,
+                        AttackDirection = attackDir,
+                        SurfaceType = CombatSurfaceType.Flesh,
+                        HitZone = hitZone,
+                        WeaponId = meleeStats.WeaponId,
+                        Attachments = WeaponAttachmentFlags.None,
+                        PelletCount = 1,
+                        IsMelee = true,
+                        IsBlade = isBlade,
+                        IsKill = killedTarget,
+                        IsLocalPlayerAttacker = true,
+                        IsEnvironmentHit = false
+                    };
+                    DispatchCombatImpact(in evt, vfx);
+                    audio?.PlayCombatImpact(CombatSurfaceType.Flesh, hitZone, isMelee: true, isKill: killedTarget);
+                }
+                else if (hitEnvironment)
+                {
+                    CombatSurfaceType effectiveSurf = surfaceType != CombatSurfaceType.None ? surfaceType : CombatSurfaceType.ConcreteAsphalt;
+                    Vector3 effectivePoint = impactPoint.sqrMagnitude > 0.001f
+                        ? impactPoint
+                        : transform.position + (Vector3.up * 1.35f) + (transform.forward * 1.2f);
+                    _meleeBounceTimer = 0.14f;
+                    LastImpactPoint = effectivePoint;
+                    LastImpactSurface = effectiveSurf;
+                    LastHitZone = CombatHitZone.Body;
+                    ApplyWeaponCameraKick(profile, isCrouching, strengthMultiplier: 0.48f);
+
+                    var evt = new CombatImpactEvent
+                    {
+                        HitPoint = effectivePoint,
+                        HitNormal = impactNormal.sqrMagnitude > 0.0001f ? impactNormal.normalized : -transform.forward,
+                        AttackDirection = transform.forward,
+                        SurfaceType = effectiveSurf,
+                        HitZone = CombatHitZone.Body,
+                        WeaponId = meleeStats.WeaponId,
+                        Attachments = WeaponAttachmentFlags.None,
+                        PelletCount = 1,
+                        IsMelee = true,
+                        IsBlade = isBlade,
+                        IsKill = false,
+                        IsLocalPlayerAttacker = true,
+                        IsEnvironmentHit = true
+                    };
+                    DispatchCombatImpact(in evt, vfx);
+                    audio?.PlayCombatImpact(effectiveSurf, CombatHitZone.Body, isMelee: true, isKill: false);
+                }
 
                 var confirmed = new AttackAttemptResult(
                     true,
@@ -1364,24 +1498,33 @@ namespace ZSE.Game.Runtime
             Vector3 direction,
             AttackAttemptResult result,
             WeaponStatsSnapshot stats,
+            CombatWeaponFeelProfile profile,
             out bool killedTarget)
         {
             killedTarget = false;
             bool hitAny = false;
+            bool hitEnvironmentAny = false;
             int pellets = Math.Max(1, result.PelletCount);
             float spreadDegrees = GetCurrentSpreadDegrees();
             _shotSequence++;
+
+            ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
+            ZseProceduralAudio audio = ResolveAudio();
+            LastHitZone = CombatHitZone.Body;
+            LastImpactSurface = CombatSurfaceType.None;
+            bool hasAudioImpact = false;
+            CombatSurfaceType audioSurface = CombatSurfaceType.None;
+            CombatHitZone audioHitZone = CombatHitZone.Body;
+            Vector3 broadcastImpactPoint = origin + (direction * stats.RangeMeters);
+            Vector3 broadcastImpactNormal = -direction;
+            CombatSurfaceType broadcastSurface = CombatSurfaceType.None;
+            CombatHitZone broadcastHitZone = CombatHitZone.Body;
 
             Vector3 tracerStart = ResolveMuzzleWorldPosition();
             if (tracerStart.sqrMagnitude < 0.0001f)
             {
                 tracerStart = origin + (transform.right * 0.18f) - (Vector3.up * 0.12f);
             }
-
-            Color tracerColor = stats.IsSuppressed
-                ? new Color(0.75f, 0.78f, 0.80f, 0.45f)
-                : new Color(1.0f, 0.86f, 0.42f, 1.0f);
-            float tracerWidth = stats.IsSuppressed ? 0.014f : (pellets > 1 ? 0.024f : 0.032f);
 
             float effRange = stats.EffectiveRangeMeters;
             float maxRange = stats.MaxBallisticRangeMeters;
@@ -1391,6 +1534,7 @@ namespace ZSE.Game.Runtime
             float minFalloff = stats.MinDamageFalloffMultiplier;
             float segLen = BallisticsRules.GetRecommendedSegmentLengthMeters(maxRange, v0);
             int segCount = BallisticsRules.GetSegmentCount(maxRange, segLen);
+            float pelletKnockback = profile.KnockbackImpulseMeters / Mathf.Sqrt(pellets);
             var simOrigin = new SimVector3(origin.x, origin.y, origin.z);
 
             for (int p = 0; p < pellets; p++)
@@ -1461,6 +1605,37 @@ namespace ZSE.Game.Runtime
                         endPoint = p0 + (segDir * ffDist);
                         int finalDmg = BallisticsRules.EvaluateDamageAtDistance(result.Damage, hitTravelDist, effRange, maxRange, minFalloff);
                         _friendlyFireAuthority.ApplyFriendlyFireOnHost(_friendlyFireAuthority.LocalClientId, ffTarget, finalDmg, isFirearm: true);
+
+                        LastImpactPoint = endPoint;
+                        LastImpactSurface = CombatSurfaceType.Flesh;
+                        broadcastImpactPoint = endPoint;
+                        broadcastImpactNormal = -segDir;
+                        broadcastSurface = CombatSurfaceType.Flesh;
+                        broadcastHitZone = CombatHitZone.Body;
+                        if (!hasAudioImpact || audioSurface != CombatSurfaceType.Flesh)
+                        {
+                            audioSurface = CombatSurfaceType.Flesh;
+                            audioHitZone = CombatHitZone.Body;
+                            hasAudioImpact = true;
+                        }
+
+                        var ffImpact = new CombatImpactEvent
+                        {
+                            HitPoint = endPoint,
+                            HitNormal = -segDir,
+                            AttackDirection = segDir,
+                            SurfaceType = CombatSurfaceType.Flesh,
+                            HitZone = CombatHitZone.Body,
+                            WeaponId = stats.WeaponId,
+                            Attachments = stats.Attachments,
+                            PelletCount = pellets,
+                            IsMelee = false,
+                            IsBlade = false,
+                            IsKill = false,
+                            IsLocalPlayerAttacker = true,
+                            IsEnvironmentHit = false
+                        };
+                        DispatchCombatImpact(in ffImpact, vfx);
                         terminatedByHit = true;
                         break;
                     }
@@ -1470,17 +1645,98 @@ namespace ZSE.Game.Runtime
                         float distRatio = Mathf.Clamp01(bestDist / segDist);
                         hitTravelDist = d0 + ((d1 - d0) * distRatio);
                         endPoint = closestHit.point;
+                        Vector3 hitNormal = closestHit.normal.sqrMagnitude > 0.0001f ? closestHit.normal : -segDir;
                         IDamageableTarget target = closestHit.collider.GetComponentInParent<IDamageableTarget>();
                         if (target != null && target.IsAlive)
                         {
+                            CombatHitZone hitZone = CombatHitZoneResolver.ClassifyTargetHit(target, closestHit.point, p0, segDir, isMelee: false);
+                            int distDmg = BallisticsRules.EvaluateDamageAtDistance(result.Damage, hitTravelDist, effRange, maxRange, minFalloff);
+                            int finalDmg = CombatImpactRules.ApplyHitZoneDamage(distDmg, hitZone, _config.HeadshotDamageMultiplier);
+                            bool pelletKilled = target.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone);
+
+                            bool prioritizeThis = !hitAny || hitZone == CombatHitZone.Head;
                             hitAny = true;
-                            int finalDmg = BallisticsRules.EvaluateDamageAtDistance(result.Damage, hitTravelDist, effRange, maxRange, minFalloff);
-                            bool pelletKilled = target.ApplyHostDamage(finalDmg, closestHit.point);
+                            if (prioritizeThis)
+                            {
+                                LastHitZone = hitZone;
+                                LastImpactPoint = closestHit.point;
+                                LastImpactSurface = CombatSurfaceType.Flesh;
+                                broadcastImpactPoint = closestHit.point;
+                                broadcastImpactNormal = hitNormal;
+                                broadcastSurface = CombatSurfaceType.Flesh;
+                                broadcastHitZone = hitZone;
+                            }
+
+                            if (!hasAudioImpact || audioSurface != CombatSurfaceType.Flesh || hitZone == CombatHitZone.Head)
+                            {
+                                audioSurface = CombatSurfaceType.Flesh;
+                                audioHitZone = hitZone;
+                                hasAudioImpact = true;
+                            }
+
+                            var fleshImpact = new CombatImpactEvent
+                            {
+                                HitPoint = closestHit.point,
+                                HitNormal = hitNormal,
+                                AttackDirection = segDir,
+                                SurfaceType = CombatSurfaceType.Flesh,
+                                HitZone = hitZone,
+                                WeaponId = stats.WeaponId,
+                                Attachments = stats.Attachments,
+                                PelletCount = pellets,
+                                IsMelee = false,
+                                IsBlade = false,
+                                IsKill = pelletKilled,
+                                IsLocalPlayerAttacker = true,
+                                IsEnvironmentHit = false
+                            };
+                            DispatchCombatImpact(in fleshImpact, vfx);
+
                             if (pelletKilled && !killedTarget)
                             {
                                 killedTarget = true;
                                 TargetKilled?.Invoke();
                             }
+                        }
+                        else
+                        {
+                            CombatSurfaceType surf = CombatSurfaceClassifier.Classify(closestHit.collider, closestHit.point);
+                            if (!hitAny)
+                            {
+                                hitEnvironmentAny = true;
+                                LastImpactPoint = closestHit.point;
+                                LastImpactSurface = surf;
+                                LastHitZone = CombatHitZone.Body;
+                                broadcastImpactPoint = closestHit.point;
+                                broadcastImpactNormal = hitNormal;
+                                broadcastSurface = surf;
+                                broadcastHitZone = CombatHitZone.Body;
+                            }
+
+                            if (!hasAudioImpact)
+                            {
+                                audioSurface = surf;
+                                audioHitZone = CombatHitZone.Body;
+                                hasAudioImpact = true;
+                            }
+
+                            var envImpact = new CombatImpactEvent
+                            {
+                                HitPoint = closestHit.point,
+                                HitNormal = hitNormal,
+                                AttackDirection = segDir,
+                                SurfaceType = surf,
+                                HitZone = CombatHitZone.Body,
+                                WeaponId = stats.WeaponId,
+                                Attachments = stats.Attachments,
+                                PelletCount = pellets,
+                                IsMelee = false,
+                                IsBlade = false,
+                                IsKill = false,
+                                IsLocalPlayerAttacker = true,
+                                IsEnvironmentHit = true
+                            };
+                            DispatchCombatImpact(in envImpact, vfx);
                         }
 
                         terminatedByHit = true;
@@ -1505,15 +1761,37 @@ namespace ZSE.Game.Runtime
                     }
                 }
 
-                if (hitTravelDist > 25f && pathCount >= 3)
+                if (pathCount >= 2)
                 {
-                    ShowTracerPath(_tracerPathBuffer, pathCount, tracerColor, tracerWidth);
+                    ShowAnimatedTracerPath(_tracerPathBuffer, pathCount, stats, profile);
                 }
-                else
+
+                if (!hitAny && !hitEnvironmentAny && p == 0)
                 {
-                    ShowTracer(tracerStart, endPoint, tracerColor, tracerWidth);
+                    broadcastImpactPoint = endPoint;
+                    broadcastImpactNormal = -pelletDir;
                 }
             }
+
+            if (hasAudioImpact)
+            {
+                audio?.PlayCombatImpact(audioSurface, audioHitZone, isMelee: false, isKill: killedTarget);
+            }
+
+            _friendlyFireAuthority?.BroadcastHostCombatVfxOnHost(
+                tracerStart,
+                direction,
+                broadcastImpactPoint,
+                broadcastImpactNormal,
+                stats.WeaponId,
+                stats.Attachments,
+                pellets,
+                broadcastSurface,
+                broadcastHitZone,
+                isMelee: false,
+                isHitTarget: hitAny,
+                isKill: killedTarget,
+                isEnvironmentHit: !hitAny && hitEnvironmentAny);
 
             return hitAny;
         }
@@ -1661,31 +1939,178 @@ namespace ZSE.Game.Runtime
                 _meleeCandidatesScratch[j + 1] = key;
             }
 
+            string meleeId = ActiveMeleeStats.WeaponId;
+            CombatWeaponFeelProfile profile = CombatImpactRules.GetWeaponFeelProfile(meleeId);
+            bool isBlade = profile.MeleeCategory == MeleeWeaponCategory.Blade;
+            ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
+            ZseProceduralAudio audio = ResolveAudio();
+            bool isCrouching = IsCrouchingForCombat;
+
+            LastHitZone = CombatHitZone.Body;
+            LastImpactSurface = CombatSurfaceType.None;
+            LastMeleeHitStopSeconds = 0f;
+
             bool hitAny = false;
+            bool hitEnvironment = false;
+            Vector3 broadcastImpactPoint = origin + (flatDir * (result.RangeMeters * 0.7f));
+            Vector3 broadcastImpactNormal = -flatDir;
+            CombatSurfaceType broadcastSurface = CombatSurfaceType.None;
+            CombatHitZone broadcastHitZone = CombatHitZone.Body;
+            bool triggeredHitStop = false;
+
             int hitsToApply = Math.Min(maxTargets, _meleeCandidatesScratch.Count);
             for (int i = 0; i < hitsToApply; i++)
             {
                 MeleeTargetCandidate candidate = _meleeCandidatesScratch[i];
                 hitAny = true;
+                Vector3 hitPoint = candidate.HitPoint;
+                Vector3 hitNormal = -flatDir;
+                CombatHitZone hitZone = CombatHitZone.Body;
+                bool killed = false;
+
                 if (candidate.IsFriendlyFire)
                 {
                     _friendlyFireAuthority.ApplyFriendlyFireOnHost(_friendlyFireAuthority.LocalClientId, candidate.FriendlyFireClientId, result.Damage, isFirearm: false);
                 }
                 else if (candidate.Target != null)
                 {
-                    bool killed = candidate.Target.ApplyHostDamage(result.Damage, candidate.HitPoint);
+                    hitPoint = ResolveMeleeContactPoint(origin, direction, result.RangeMeters, candidate.Target, transform, _meleeLosBuffer, out hitNormal);
+                    hitZone = CombatHitZoneResolver.ClassifyTargetHit(candidate.Target, hitPoint, origin, direction, isMelee: true);
+                    int finalDmg = CombatImpactRules.ApplyHitZoneDamage(result.Damage, hitZone, _config.HeadshotDamageMultiplier);
+                    killed = candidate.Target.ApplyHostDamage(finalDmg, hitPoint, direction, profile.KnockbackImpulseMeters, hitZone);
                     if (killed)
                     {
                         killedTarget = true;
                         TargetKilled?.Invoke();
                     }
+
+                    if (!isBlade && profile.MeleeHitStopSeconds > 0f && !triggeredHitStop)
+                    {
+                        triggeredHitStop = true;
+                        TriggerLocalMeleeHitStop(profile.MeleeHitStopSeconds, meleeId);
+                    }
+                }
+
+                if (i == 0 || hitZone == CombatHitZone.Head)
+                {
+                    LastHitZone = hitZone;
+                    LastImpactPoint = hitPoint;
+                    LastImpactSurface = CombatSurfaceType.Flesh;
+                    broadcastImpactPoint = hitPoint;
+                    broadcastImpactNormal = hitNormal;
+                    broadcastSurface = CombatSurfaceType.Flesh;
+                    broadcastHitZone = hitZone;
+                }
+
+                var fleshEvt = new CombatImpactEvent
+                {
+                    HitPoint = hitPoint,
+                    HitNormal = hitNormal,
+                    AttackDirection = direction,
+                    SurfaceType = CombatSurfaceType.Flesh,
+                    HitZone = hitZone,
+                    WeaponId = meleeId,
+                    Attachments = WeaponAttachmentFlags.None,
+                    PelletCount = 1,
+                    IsMelee = true,
+                    IsBlade = isBlade,
+                    IsKill = killed,
+                    IsLocalPlayerAttacker = true,
+                    IsEnvironmentHit = false
+                };
+                DispatchCombatImpact(in fleshEvt, vfx);
+            }
+
+            if (hitAny)
+            {
+                ApplyWeaponCameraKick(profile, isCrouching, strengthMultiplier: 1.0f);
+                audio?.PlayCombatImpact(CombatSurfaceType.Flesh, LastHitZone, isMelee: true, isKill: killedTarget);
+            }
+            else
+            {
+                float envRange = result.RangeMeters * 0.85f;
+                int envCount = Physics.RaycastNonAlloc(
+                    origin,
+                    direction,
+                    _meleeLosBuffer,
+                    envRange,
+                    Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore);
+
+                float bestDist = float.MaxValue;
+                RaycastHit envHit = default;
+                bool foundEnv = false;
+                for (int i = 0; i < envCount; i++)
+                {
+                    RaycastHit h = _meleeLosBuffer[i];
+                    if (h.collider == null || h.transform == transform || h.transform.IsChildOf(transform))
+                    {
+                        continue;
+                    }
+
+                    if (h.distance < bestDist)
+                    {
+                        bestDist = h.distance;
+                        envHit = h;
+                        foundEnv = true;
+                    }
+                }
+
+                if (foundEnv)
+                {
+                    CombatSurfaceType surf = CombatSurfaceClassifier.Classify(envHit.collider, envHit.point);
+                    Vector3 envNormal = envHit.normal.sqrMagnitude > 0.0001f ? envHit.normal : -direction;
+                    _meleeBounceTimer = 0.14f;
+                    hitEnvironment = true;
+                    LastImpactPoint = envHit.point;
+                    LastImpactSurface = surf;
+                    LastHitZone = CombatHitZone.Body;
+                    broadcastImpactPoint = envHit.point;
+                    broadcastImpactNormal = envNormal;
+                    broadcastSurface = surf;
+                    broadcastHitZone = CombatHitZone.Body;
+
+                    ApplyWeaponCameraKick(profile, isCrouching, strengthMultiplier: 0.48f);
+
+                    var envEvt = new CombatImpactEvent
+                    {
+                        HitPoint = envHit.point,
+                        HitNormal = envNormal,
+                        AttackDirection = direction,
+                        SurfaceType = surf,
+                        HitZone = CombatHitZone.Body,
+                        WeaponId = meleeId,
+                        Attachments = WeaponAttachmentFlags.None,
+                        PelletCount = 1,
+                        IsMelee = true,
+                        IsBlade = isBlade,
+                        IsKill = false,
+                        IsLocalPlayerAttacker = true,
+                        IsEnvironmentHit = true
+                    };
+                    DispatchCombatImpact(in envEvt, vfx);
+                    audio?.PlayCombatImpact(surf, CombatHitZone.Body, isMelee: true, isKill: false);
                 }
             }
 
-            Vector3 side = Vector3.Cross(Vector3.up, flatDir).normalized;
-            Vector3 swingStart = origin + (side * -0.75f) + (flatDir * 0.75f) + (Vector3.up * 0.15f);
-            Vector3 swingEnd = origin + (side * 0.75f) + (flatDir * (result.RangeMeters * 0.88f)) - (Vector3.up * 0.15f);
-            ShowTracer(swingStart, swingEnd, hitAny ? new Color(0.95f, 0.28f, 0.22f, 1f) : new Color(0.90f, 0.86f, 0.70f, 0.95f), 0.10f);
+            if (hitAny || hitEnvironment)
+            {
+                _friendlyFireAuthority?.BroadcastHostCombatVfxOnHost(
+                    origin,
+                    direction,
+                    broadcastImpactPoint,
+                    broadcastImpactNormal,
+                    meleeId,
+                    WeaponAttachmentFlags.None,
+                    1,
+                    broadcastSurface,
+                    broadcastHitZone,
+                    isMelee: true,
+                    isHitTarget: hitAny,
+                    isKill: killedTarget,
+                    isEnvironmentHit: !hitAny && hitEnvironment);
+            }
+
             return hitAny;
         }
 
@@ -2354,26 +2779,34 @@ namespace ZSE.Game.Runtime
                 _bobPhase = 0f;
             }
 
+            _meleeBounceTimer = Mathf.Max(0f, _meleeBounceTimer - dt);
+
+            if (_meleeHitStopRemaining > 0f)
+            {
+                // Local viewmodel-only hit-stop (never modifies global Time.timeScale for Co-op NGO safety).
+                _meleeHitStopRemaining = Mathf.Max(0f, _meleeHitStopRemaining - dt);
+                float jitter = Mathf.Sin(Time.unscaledTime * 190f) * 0.008f;
+                _weaponPivot.localPosition = restingPos + bobOffset + _meleeSwingFrozenOffset + new Vector3(jitter, jitter * 0.6f, 0f);
+                _weaponPivot.localRotation = restingRot * _meleeSwingFrozenRot;
+                return;
+            }
+
             if (_meleeSwingTimer > 0f)
             {
                 _meleeSwingTimer = Mathf.Max(0f, _meleeSwingTimer - dt);
                 float progress = 1f - (_meleeSwingTimer / Mathf.Max(0.05f, _activeMeleeSwingDuration));
-                float swingCurve = Mathf.Sin(progress * Mathf.PI);
+                CombatImpactRules.EvaluateMeleeSwingPhase(progress, out float swingArc01, out float windup01, out _);
+                EvaluateMeleePose(ActiveMeleeWeaponId, swingArc01, windup01, out Vector3 swingOffset, out Quaternion swingRot);
 
-                Vector3 swingEnd = new Vector3(48f, -68f, 52f);
-                float lateralAmp = 0.34f;
-                if (WeaponVisualCatalog.Shared.TryGetWeapon(ActiveMeleeWeaponId, out WeaponVisualEntry mEntry))
+                if (_meleeBounceTimer > 0f)
                 {
-                    swingEnd = mEntry.MeleeSwingEndEuler;
-                    lateralAmp = mEntry.MeleeSwingLateralAmp;
+                    float bounce = _meleeBounceTimer / 0.14f;
+                    swingOffset += new Vector3(0.06f * bounce, 0.04f * bounce, -0.14f * bounce);
+                    swingRot *= Quaternion.Euler(-16f * bounce, 12f * bounce, -10f * bounce);
                 }
 
-                Quaternion swingRot = Quaternion.Euler(
-                    Mathf.Lerp(-12f, swingEnd.x, swingCurve),
-                    Mathf.Lerp(10f, swingEnd.y, swingCurve),
-                    Mathf.Lerp(5f, swingEnd.z, swingCurve));
-                Vector3 swingOffset = new Vector3(-lateralAmp * swingCurve, 0.06f * swingCurve, 0.22f * swingCurve);
-
+                _meleeSwingFrozenOffset = swingOffset;
+                _meleeSwingFrozenRot = swingRot;
                 _weaponPivot.localPosition = restingPos + bobOffset + swingOffset;
                 _weaponPivot.localRotation = restingRot * swingRot;
                 return;
@@ -2399,8 +2832,16 @@ namespace ZSE.Game.Runtime
         private void ResetTransientCombatTimers()
         {
             _meleeSwingTimer = 0f;
+            _meleeHitStopRemaining = 0f;
+            _meleeBounceTimer = 0f;
+            _barrelHeat01 = 0f;
+            _afterSmokeTimer = 0f;
+            _meleeSwingFrozenOffset = Vector3.zero;
+            _meleeSwingFrozenRot = Quaternion.identity;
+            LastMeleeHitStopSeconds = 0f;
+            LastHitZone = CombatHitZone.Body;
+            LastImpactSurface = CombatSurfaceType.None;
             _recoilTimer = 0f;
-            _muzzleFlashTimer = 0f;
             _adsBlend01 = 0f;
             _isAdsActive = false;
             _hasPendingClientFireMode = false;
@@ -2451,8 +2892,13 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void ShowTracer(Vector3 start, Vector3 end, Color color, float width)
+        private void ShowAnimatedTracerPath(Vector3[] points, int pointCount, WeaponStatsSnapshot stats, CombatWeaponFeelProfile profile)
         {
+            if (points == null || pointCount < 2)
+            {
+                return;
+            }
+
             CombatTracerPresenter presenter = _tracerPool[_tracerPoolCursor];
             if (presenter == null)
             {
@@ -2461,20 +2907,205 @@ namespace ZSE.Game.Runtime
             }
 
             _tracerPoolCursor = (_tracerPoolCursor + 1) % _tracerPool.Length;
-            presenter.Show(transform, start, end, color, width, _tracerDurationSeconds);
+
+            Color headColor;
+            Color tailColor;
+            if (stats.IsSuppressed)
+            {
+                headColor = new Color(ZseArtPalette.WeatheredPlaster.r, ZseArtPalette.WeatheredPlaster.g, ZseArtPalette.WeatheredPlaster.b, 0.35f);
+                tailColor = new Color(ZseArtPalette.AsphaltSlate.r, ZseArtPalette.AsphaltSlate.g, ZseArtPalette.AsphaltSlate.b, 0.05f);
+            }
+            else if (string.Equals(stats.WeaponId, "gun_dmr_sks", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(stats.WeaponId, "gun_sniper_308", StringComparison.OrdinalIgnoreCase))
+            {
+                headColor = ZseArtPalette.FlashlightBeamWarm;
+                tailColor = new Color(ZseArtPalette.QuarantineAmber.r, ZseArtPalette.QuarantineAmber.g, ZseArtPalette.QuarantineAmber.b, 0.25f);
+            }
+            else
+            {
+                headColor = ZseArtPalette.AutumnSunWarm;
+                tailColor = new Color(ZseArtPalette.QuarantineAmber.r, ZseArtPalette.QuarantineAmber.g, ZseArtPalette.QuarantineAmber.b, 0.18f);
+            }
+
+            float speed = Mathf.Max(40f, profile.TracerSpeedMps);
+            float streakLen = Mathf.Max(0.4f, profile.TracerLengthMeters);
+            float width = Mathf.Max(0.008f, profile.TracerWidthMeters);
+            float minDur = Mathf.Clamp(_tracerDurationSeconds * 0.45f, 0.035f, 0.08f);
+            float maxDur = Mathf.Clamp(_tracerDurationSeconds * 2.8f, 0.16f, 0.35f);
+            presenter.ShowAnimatedStreak(transform, points, pointCount, headColor, tailColor, width, speed, streakLen, minDur, maxDur);
         }
 
-        private void ShowTracerPath(Vector3[] points, int pointCount, Color color, float width)
+        private void TriggerMuzzleFireVfx(Vector3 aimDirection, WeaponStatsSnapshot firearmStats, int pelletCount, bool isFirstPerson)
         {
-            CombatTracerPresenter presenter = _tracerPool[_tracerPoolCursor];
-            if (presenter == null)
+            ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
+            if (vfx == null)
             {
-                presenter = new CombatTracerPresenter($"CombatTracerLine_{_tracerPoolCursor}");
-                _tracerPool[_tracerPoolCursor] = presenter;
+                return;
             }
 
-            _tracerPoolCursor = (_tracerPoolCursor + 1) % _tracerPool.Length;
-            presenter.ShowPath(transform, points, pointCount, _tracerDurationSeconds, color, width);
+            Vector3 fwd = aimDirection.sqrMagnitude > 0.0001f ? aimDirection.normalized : transform.forward;
+            Vector3 upRef = Mathf.Abs(fwd.y) > 0.94f ? Vector3.right : Vector3.up;
+            Vector3 right = Vector3.Cross(upRef, fwd).normalized;
+            Vector3 up = Vector3.Cross(fwd, right).normalized;
+
+            var evt = new CombatMuzzleFireEvent
+            {
+                MuzzlePosition = ResolveMuzzleWorldPosition(),
+                MuzzleForward = fwd,
+                MuzzleRight = right,
+                MuzzleUp = up,
+                WeaponId = firearmStats.WeaponId,
+                Attachments = firearmStats.Attachments,
+                PelletCount = Math.Max(1, pelletCount),
+                IsFirstPerson = isFirstPerson,
+                BarrelHeat01 = _barrelHeat01
+            };
+            vfx.PlayMuzzleFire(in evt);
+        }
+
+        private void DispatchCombatImpact(in CombatImpactEvent evt, ZseCombatAndWorldVfx vfx)
+        {
+            if (ImpactResolved != null)
+            {
+                ImpactResolved.Invoke(evt);
+            }
+            else if (vfx != null)
+            {
+                vfx.PlayImpact(in evt);
+            }
+        }
+
+        private void ApplyWeaponCameraKick(CombatWeaponFeelProfile profile, bool isCrouching, float strengthMultiplier)
+        {
+            EnsureCameraAndUiReferences();
+            if (_cachedPlayerController == null)
+            {
+                return;
+            }
+
+            float adsScale = Mathf.Lerp(1.0f, 0.72f, _adsBlend01);
+            float crouchScale = isCrouching ? 0.80f : 1.0f;
+            float scale = adsScale * crouchScale * Mathf.Max(0f, strengthMultiplier);
+            _kickYawSign = -_kickYawSign;
+            _cachedPlayerController.AddCameraKick(
+                -profile.CameraKickPitchDegrees * scale,
+                profile.CameraKickYawDegrees * _kickYawSign * scale,
+                profile.CameraKickRollDegrees * _kickYawSign * scale);
+        }
+
+        private void TriggerLocalMeleeHitStop(float seconds, string meleeWeaponId)
+        {
+            _meleeHitStopRemaining = Mathf.Max(_meleeHitStopRemaining, seconds);
+            LastMeleeHitStopSeconds = seconds;
+            EvaluateMeleePose(meleeWeaponId, swingArc01: 0.85f, windup01: 0f, out _meleeSwingFrozenOffset, out _meleeSwingFrozenRot);
+        }
+
+        private static void EvaluateMeleePose(
+            string meleeWeaponId,
+            float swingArc01,
+            float windup01,
+            out Vector3 swingOffset,
+            out Quaternion swingRot)
+        {
+            Vector3 swingEnd = new Vector3(48f, -68f, 52f);
+            float lateralAmp = 0.34f;
+            if (WeaponVisualCatalog.Shared.TryGetWeapon(meleeWeaponId, out WeaponVisualEntry mEntry))
+            {
+                swingEnd = mEntry.MeleeSwingEndEuler;
+                lateralAmp = mEntry.MeleeSwingLateralAmp;
+            }
+
+            Vector3 windupOffset = new Vector3(0.055f * windup01, 0.055f * windup01, -0.095f * windup01);
+            Vector3 arcOffset = new Vector3(-lateralAmp * swingArc01, 0.06f * swingArc01, 0.22f * swingArc01);
+            swingOffset = windupOffset + arcOffset;
+
+            float pitch = Mathf.Lerp(-12f, swingEnd.x, swingArc01) - (18f * windup01);
+            float yaw = Mathf.Lerp(10f, swingEnd.y, swingArc01) + (18f * windup01);
+            float roll = Mathf.Lerp(5f, swingEnd.z, swingArc01) - (14f * windup01);
+            swingRot = Quaternion.Euler(pitch, yaw, roll);
+        }
+
+        public static Vector3 ResolveMeleeContactPoint(
+            Vector3 origin,
+            Vector3 direction,
+            float rangeMeters,
+            IDamageableTarget target,
+            Transform ignoredAttackerRoot,
+            RaycastHit[] hitBuffer,
+            out Vector3 hitNormal)
+        {
+            Vector3 dir = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.forward;
+            hitNormal = -dir;
+            if (target == null)
+            {
+                return origin + (dir * (rangeMeters * 0.7f));
+            }
+
+            if (hitBuffer != null && hitBuffer.Length > 0)
+            {
+                int count = Physics.RaycastNonAlloc(
+                    origin,
+                    dir,
+                    hitBuffer,
+                    rangeMeters + 0.65f,
+                    Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore);
+
+                float bestDist = float.MaxValue;
+                bool found = false;
+                Vector3 bestPt = Vector3.zero;
+                Vector3 bestNormal = -dir;
+                for (int i = 0; i < count; i++)
+                {
+                    RaycastHit h = hitBuffer[i];
+                    if (h.collider == null) continue;
+                    if (ignoredAttackerRoot != null && (h.transform == ignoredAttackerRoot || h.transform.IsChildOf(ignoredAttackerRoot))) continue;
+                    if (!ReferenceEquals(h.collider.GetComponentInParent<IDamageableTarget>(), target)) continue;
+                    if (h.distance < bestDist)
+                    {
+                        bestDist = h.distance;
+                        bestPt = h.point;
+                        bestNormal = h.normal.sqrMagnitude > 0.0001f ? h.normal : -dir;
+                        found = true;
+                    }
+                }
+
+                if (found)
+                {
+                    hitNormal = bestNormal;
+                    return bestPt;
+                }
+            }
+
+            Vector3 headCenter = target.HeadWorldPosition;
+            float headRadius = Mathf.Max(0.12f, target.HeadHitRadiusMeters);
+            float t = Mathf.Clamp(Vector3.Dot(headCenter - origin, dir), 0f, rangeMeters + 0.45f);
+            Vector3 rayPt = origin + (dir * t);
+            if ((rayPt - headCenter).sqrMagnitude <= (headRadius * 1.25f) * (headRadius * 1.25f))
+            {
+                return headCenter;
+            }
+
+            return target.WorldPosition + (Vector3.up * 1.15f);
+        }
+
+        public static Vector3 ResolveMeleeContactPoint(
+            Vector3 origin,
+            Vector3 direction,
+            float rangeMeters,
+            IDamageableTarget target)
+        {
+            return ResolveMeleeContactPoint(origin, direction, rangeMeters, target, null, null, out _);
+        }
+
+        private ZseProceduralAudio ResolveAudio()
+        {
+            if (_cachedAudio == null)
+            {
+                _cachedAudio = FindAnyObjectByType<ZseProceduralAudio>();
+            }
+
+            return _cachedAudio;
         }
 
         private static float ResolveMeleeSwingDuration(string meleeWeaponId)

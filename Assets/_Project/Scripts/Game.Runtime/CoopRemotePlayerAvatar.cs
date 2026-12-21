@@ -88,7 +88,12 @@ namespace ZSE.Game.Runtime
         private WeaponAttachmentFlags _lastAttachments;
         private byte _lastWeaponIndex = 255;
         private ZseProceduralAudio _proceduralAudio;
+        private ZseCombatAndWorldVfx _cachedVfx;
         private float _remoteFootstepTimer;
+        private float _barrelHeat01;
+        private float _afterSmokeTimer;
+        private float _lastExplicitVfxTime = -10f;
+        private int _cachedFirearmPelletCount = 1;
 
         public ulong ClientId => _clientId;
         public string DisplayName => _displayName;
@@ -107,6 +112,88 @@ namespace ZSE.Game.Runtime
         public float CurrentMoveAnimSpeed => _currentMoveAnimSpeed;
         public int CurrentWeaponStance => ResolveWeaponStance(_lastHasFirearm);
         public bool IsAiming => _isAiming;
+        public int RemoteMuzzleVfxCount { get; private set; }
+
+        public bool TryGetMuzzleWorldPose(out Vector3 position, out Vector3 forward, out Vector3 right, out Vector3 up)
+        {
+            if (_appearanceRig != null &&
+                _appearanceRig.TryGetHeldFirearmMuzzleAnchor(out Transform anchor) &&
+                anchor != null)
+            {
+                position = anchor.position;
+                Vector3 anchorFwd = anchor.forward;
+                if (anchorFwd.sqrMagnitude > 0.0001f && Vector3.Dot(anchorFwd.normalized, transform.forward) > 0.2f)
+                {
+                    forward = anchorFwd.normalized;
+                    right = anchor.right.sqrMagnitude > 0.0001f ? anchor.right.normalized : transform.right;
+                    up = anchor.up.sqrMagnitude > 0.0001f ? anchor.up.normalized : transform.up;
+                }
+                else
+                {
+                    forward = transform.forward;
+                    right = transform.right;
+                    up = transform.up;
+                }
+
+                return true;
+            }
+
+            position = transform.position + (Vector3.up * 1.42f) + (transform.forward * 0.55f);
+            forward = transform.forward;
+            right = transform.right;
+            up = transform.up;
+            return false;
+        }
+
+        public void PlayRemoteMuzzleVfx(Vector3 aimOrImpactPoint, bool hasExplicitImpact)
+        {
+            if (hasExplicitImpact)
+            {
+                _lastExplicitVfxTime = Time.unscaledTime;
+            }
+
+            TryGetMuzzleWorldPose(out Vector3 muzzlePos, out Vector3 muzzleFwd, out Vector3 muzzleRight, out Vector3 muzzleUp);
+            if (hasExplicitImpact)
+            {
+                Vector3 toImpact = aimOrImpactPoint - muzzlePos;
+                if (toImpact.sqrMagnitude > 0.0001f)
+                {
+                    muzzleFwd = toImpact.normalized;
+                    muzzleRight = Vector3.Cross(Vector3.up, muzzleFwd);
+                    if (muzzleRight.sqrMagnitude < 0.0001f)
+                    {
+                        muzzleRight = transform.right;
+                    }
+                    else
+                    {
+                        muzzleRight.Normalize();
+                    }
+
+                    muzzleUp = Vector3.Cross(muzzleFwd, muzzleRight).normalized;
+                }
+            }
+
+            CombatWeaponFeelProfile profile = CombatImpactRules.GetWeaponFeelProfile(_firearmWeaponId, _attachmentFlags);
+            _barrelHeat01 = CombatImpactRules.StepBarrelHeat(_barrelHeat01, 0f, 1, profile.HeatPerShot, out _);
+
+            ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
+            if (vfx != null)
+            {
+                vfx.PlayMuzzleFire(new CombatMuzzleFireEvent
+                {
+                    MuzzlePosition = muzzlePos,
+                    MuzzleForward = muzzleFwd,
+                    MuzzleRight = muzzleRight,
+                    MuzzleUp = muzzleUp,
+                    WeaponId = _firearmWeaponId,
+                    Attachments = _attachmentFlags,
+                    PelletCount = Mathf.Max(1, _cachedFirearmPelletCount),
+                    IsFirstPerson = false,
+                    BarrelHeat01 = _barrelHeat01
+                });
+                RemoteMuzzleVfxCount++;
+            }
+        }
 
         public bool TryComputeWorldRendererBounds(out Bounds combined)
         {
@@ -329,6 +416,13 @@ namespace ZSE.Game.Runtime
                                !string.Equals(_lastFirearmId, _firearmWeaponId, StringComparison.Ordinal) ||
                                _lastAttachments != _attachmentFlags;
 
+            if (weaponDirty)
+            {
+                _cachedFirearmPelletCount = WeaponCatalogConfig.Default().TryGetWeapon(_firearmWeaponId, out WeaponDefinition fDef)
+                    ? Mathf.Max(1, fDef.PelletCount)
+                    : 1;
+            }
+
             if (_appearanceRig != null && weaponDirty)
             {
                 _appearanceRig.ApplyWeaponLoadout(
@@ -389,6 +483,11 @@ namespace ZSE.Game.Runtime
                     // BUG-064: Play distance-attenuated Co-op teammate weapon shots & melee swings
                     if (actionEventKind == 1)
                     {
+                        if ((Time.unscaledTime - _lastExplicitVfxTime) > 0.06f)
+                        {
+                            PlayRemoteMuzzleVfx(Vector3.zero, hasExplicitImpact: false);
+                        }
+
                         bool suppressed = (_attachmentFlags & WeaponAttachmentFlags.Suppressor) != 0;
                         ResolveProceduralAudio()?.PlayWorldFirearmShot(_firearmWeaponId, suppressed, transform.position);
                     }
@@ -722,12 +821,30 @@ namespace ZSE.Game.Runtime
 
         private void Update()
         {
+            float dt = Mathf.Max(0.0001f, Time.deltaTime);
+            if (_barrelHeat01 > 0f)
+            {
+                _barrelHeat01 = CombatImpactRules.StepBarrelHeat(_barrelHeat01, dt, 0, 0f, out bool emitAfterSmoke);
+                if (emitAfterSmoke && _hasPose && _lifeState == PlayerLifeState.Alive && _weaponIndex == 1 && _lastHasFirearm)
+                {
+                    _afterSmokeTimer -= dt;
+                    if (_afterSmokeTimer <= 0f)
+                    {
+                        _afterSmokeTimer = 0.09f;
+                        ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
+                        if (vfx != null && TryGetMuzzleWorldPose(out Vector3 muzzlePos, out _, out _, out _))
+                        {
+                            vfx.EmitBarrelAfterSmoke(muzzlePos, Vector3.up, _barrelHeat01);
+                        }
+                    }
+                }
+            }
+
             if (!_hasPose)
             {
                 return;
             }
 
-            float dt = Mathf.Max(0.0001f, Time.deltaTime);
             float blend = 1f - Mathf.Exp(-14f * dt);
             Vector3 nextPos = Vector3.Lerp(transform.position, _targetPosition, blend);
             Vector3 flatDelta = nextPos - _lastFramePosition;

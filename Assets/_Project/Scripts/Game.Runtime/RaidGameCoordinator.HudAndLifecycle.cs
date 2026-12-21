@@ -331,7 +331,8 @@ namespace ZSE.Game.Runtime
         {
             if (hitTarget && _raidHud != null)
             {
-                _raidHud.TriggerHitmarker(killedTarget);
+                bool isHeadshot = _combatBridge != null && _combatBridge.LastHitZone == CombatHitZone.Head;
+                _raidHud.TriggerHitmarker(killedTarget, isHeadshot);
             }
         }
 

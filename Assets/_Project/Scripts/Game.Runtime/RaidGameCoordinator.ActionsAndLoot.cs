@@ -1774,12 +1774,39 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private ZseCombatAndWorldVfx _cachedVfx;
+
         public void ApplyClientCombatFeedback(
             byte feedbackKind,
             byte weaponSlot,
             bool hitTarget,
             bool killedTarget,
             Vector3 impactPoint,
+            string messageDe)
+        {
+            ApplyClientCombatFeedback(
+                feedbackKind,
+                weaponSlot,
+                hitTarget,
+                killedTarget,
+                impactPoint,
+                Vector3.up,
+                hitTarget ? CombatSurfaceType.Flesh : CombatSurfaceType.None,
+                CombatHitZone.Body,
+                hitEnvironment: false,
+                messageDe);
+        }
+
+        public void ApplyClientCombatFeedback(
+            byte feedbackKind,
+            byte weaponSlot,
+            bool hitTarget,
+            bool killedTarget,
+            Vector3 impactPoint,
+            Vector3 impactNormal,
+            CombatSurfaceType surfaceType,
+            CombatHitZone hitZone,
+            bool hitEnvironment,
             string messageDe)
         {
             if (IsAuthority)
@@ -1789,15 +1816,33 @@ namespace ZSE.Game.Runtime
 
             if (feedbackKind == 0)
             {
-                _combatBridge?.PlayClientReplicatedCombatFeedback(feedbackKind, weaponSlot, hitTarget, killedTarget, impactPoint);
+                _combatBridge?.PlayClientReplicatedCombatFeedback(
+                    feedbackKind,
+                    weaponSlot,
+                    hitTarget,
+                    killedTarget,
+                    impactPoint,
+                    impactNormal,
+                    surfaceType,
+                    hitZone,
+                    hitEnvironment);
                 if (hitTarget && _raidHud != null)
                 {
-                    _raidHud.TriggerHitmarker(killedTarget);
+                    _raidHud.TriggerHitmarker(killedTarget, hitZone == CombatHitZone.Head);
                 }
             }
             else if (feedbackKind == 1)
             {
-                _combatBridge?.PlayClientReplicatedCombatFeedback(feedbackKind, weaponSlot, false, false, Vector3.zero);
+                _combatBridge?.PlayClientReplicatedCombatFeedback(
+                    feedbackKind,
+                    weaponSlot,
+                    false,
+                    false,
+                    Vector3.zero,
+                    Vector3.up,
+                    CombatSurfaceType.None,
+                    CombatHitZone.Body,
+                    false);
                 _proceduralAudio?.PlayReloadClick();
                 if (!string.IsNullOrEmpty(messageDe))
                 {
@@ -1812,6 +1857,106 @@ namespace ZSE.Game.Runtime
                     ShowToast(messageDe, 1.8f);
                 }
             }
+        }
+
+        public void BroadcastHostCombatVfxOnHost(
+            Vector3 muzzlePos,
+            Vector3 muzzleForward,
+            Vector3 impactPos,
+            Vector3 impactNormal,
+            string weaponId,
+            WeaponAttachmentFlags attachments,
+            int pelletCount,
+            CombatSurfaceType surfaceType,
+            CombatHitZone hitZone,
+            bool isMelee,
+            bool isHitTarget,
+            bool isKill,
+            bool isEnvironmentHit)
+        {
+            if (!IsAuthority)
+            {
+                return;
+            }
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth == null || !_cachedNetAuth.IsSpawned)
+            {
+                return;
+            }
+
+            byte flags = 0;
+            if (isMelee) flags |= CoopCombatVfxNetEvent.FlagMelee;
+            if (isHitTarget) flags |= CoopCombatVfxNetEvent.FlagHitTarget;
+            if (isKill) flags |= CoopCombatVfxNetEvent.FlagKill;
+            if (isEnvironmentHit) flags |= CoopCombatVfxNetEvent.FlagEnvironmentHit;
+            if (!isMelee) flags |= CoopCombatVfxNetEvent.FlagHasMuzzle;
+
+            var evt = new CoopCombatVfxNetEvent
+            {
+                AttackerClientId = LocalClientId,
+                WeaponIdCode = CoopCombatVfxNetEvent.EncodeWeaponId(weaponId),
+                AttachmentFlags = (ushort)attachments,
+                MuzzlePosition = muzzlePos,
+                MuzzleForward = muzzleForward.sqrMagnitude > 0.0001f ? muzzleForward.normalized : Vector3.forward,
+                ImpactPoint = impactPos,
+                ImpactNormal = impactNormal.sqrMagnitude > 0.0001f ? impactNormal.normalized : Vector3.up,
+                SurfaceType = (byte)surfaceType,
+                HitZone = (byte)hitZone,
+                Flags = flags,
+                PelletCount = (byte)Mathf.Clamp(pelletCount, 1, 255)
+            };
+
+            _cachedNetAuth.BroadcastWorldCombatVfxClientRpc(evt);
+        }
+
+        public void BroadcastRaiderCombatVfxOnHost(
+            Vector3 muzzlePos,
+            Vector3 muzzleForward,
+            Vector3 impactPos,
+            Vector3 impactNormal,
+            CombatSurfaceType surfaceType,
+            CombatHitZone hitZone,
+            bool isRanged,
+            bool isKill,
+            int raiderId = -1)
+        {
+            if (!IsAuthority)
+            {
+                return;
+            }
+
+            if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+            if (_cachedNetAuth == null || !_cachedNetAuth.IsSpawned)
+            {
+                return;
+            }
+
+            bool isHitTarget = surfaceType == CombatSurfaceType.Flesh;
+            bool isEnvironmentHit = !isHitTarget && surfaceType != CombatSurfaceType.None;
+            byte flags = CoopCombatVfxNetEvent.FlagRaider;
+            if (!isRanged) flags |= CoopCombatVfxNetEvent.FlagMelee;
+            if (isHitTarget) flags |= CoopCombatVfxNetEvent.FlagHitTarget;
+            if (isKill) flags |= CoopCombatVfxNetEvent.FlagKill;
+            if (isEnvironmentHit) flags |= CoopCombatVfxNetEvent.FlagEnvironmentHit;
+            if (isRanged) flags |= CoopCombatVfxNetEvent.FlagHasMuzzle;
+
+            var evt = new CoopCombatVfxNetEvent
+            {
+                AttackerClientId = raiderId >= 0 ? (ulong)(uint)raiderId : CoopCombatVfxNetEvent.RaiderAttackerId,
+                WeaponIdCode = CoopCombatVfxNetEvent.EncodeWeaponId(isRanged ? "gun_carbine_556" : "melee_combat_knife"),
+                AttachmentFlags = 0,
+                MuzzlePosition = muzzlePos,
+                MuzzleForward = muzzleForward.sqrMagnitude > 0.0001f ? muzzleForward.normalized : Vector3.forward,
+                ImpactPoint = impactPos,
+                ImpactNormal = impactNormal.sqrMagnitude > 0.0001f ? impactNormal.normalized : Vector3.up,
+                SurfaceType = (byte)surfaceType,
+                HitZone = (byte)hitZone,
+                Flags = flags,
+                PelletCount = 1
+            };
+
+            _cachedNetAuth.BroadcastWorldCombatVfxClientRpc(evt);
         }
 
         public void ApplyClientItemUseResult(
@@ -2511,6 +2656,10 @@ namespace ZSE.Game.Runtime
                         false,
                         false,
                         Vector3.zero,
+                        Vector3.up,
+                        (byte)CombatSurfaceType.None,
+                        (byte)CombatHitZone.Body,
+                        false,
                         "Keine Reserve-Munition!",
                         _cachedNetAuth.RpcTarget.Single(clientId, RpcTargetUse.Temp));
                 }
@@ -2537,6 +2686,10 @@ namespace ZSE.Game.Runtime
                         false,
                         false,
                         Vector3.zero,
+                        Vector3.up,
+                        (byte)CombatSurfaceType.None,
+                        (byte)CombatHitZone.Body,
+                        false,
                         "Nachgeladen.",
                         _cachedNetAuth.RpcTarget.Single(clientId, RpcTargetUse.Temp));
                 }
@@ -2635,6 +2788,10 @@ namespace ZSE.Game.Runtime
                             false,
                             false,
                             Vector3.zero,
+                            Vector3.up,
+                            (byte)CombatSurfaceType.None,
+                            (byte)CombatHitZone.Body,
+                            false,
                             msg,
                             _cachedNetAuth.RpcTarget.Single(clientId, RpcTargetUse.Temp));
                     }
@@ -2658,6 +2815,10 @@ namespace ZSE.Game.Runtime
                         false,
                         false,
                         Vector3.zero,
+                        Vector3.up,
+                        (byte)CombatSurfaceType.None,
+                        (byte)CombatHitZone.Body,
+                        false,
                         "Keine Arm-Ausdauer!",
                         _cachedNetAuth.RpcTarget.Single(clientId, RpcTargetUse.Temp));
                 }
@@ -2681,10 +2842,25 @@ namespace ZSE.Game.Runtime
                 _currentRaidElapsedSeconds,
                 tickCount);
 
+            string weaponId = isFirearm ? p.ActiveFirearmWeaponId : p.ActiveMeleeWeaponId;
+            CombatWeaponFeelProfile profile = CombatImpactRules.GetWeaponFeelProfile(weaponId, isFirearm ? p.ActiveAttachments : WeaponAttachmentFlags.None);
+            bool isBlade = !isFirearm && profile.MeleeCategory == MeleeWeaponCategory.Blade;
+            float headshotMult = _combatBridge != null && _combatBridge.Config != null
+                ? _combatBridge.Config.HeadshotDamageMultiplier
+                : CombatImpactRules.DefaultHeadshotDamageMultiplier;
+            ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
+
             Vector3 normDir = direction.normalized;
             bool hitAny = false;
             bool killedAny = false;
+            bool hitEnvironment = false;
             Vector3 lastImpactPoint = origin + (normDir * snap.RangeMeters);
+            Vector3 lastImpactNormal = -normDir;
+            CombatSurfaceType lastSurfaceType = CombatSurfaceType.None;
+            CombatHitZone lastHitZone = CombatHitZone.Body;
+            bool hasBestAudio = false;
+            CombatSurfaceType bestAudioSurface = CombatSurfaceType.None;
+            CombatHitZone bestAudioHitZone = CombatHitZone.Body;
 
             if (isFirearm)
             {
@@ -2705,6 +2881,7 @@ namespace ZSE.Game.Runtime
                 int segCount = BallisticsRules.GetSegmentCount(maxRange, segLen);
                 var simOrigin = new SimVector3(origin.x, origin.y, origin.z);
                 lastImpactPoint = origin + (normDir * maxRange);
+                float pelletKnockback = profile.KnockbackImpulseMeters / Mathf.Sqrt(pellets);
 
                 for (int pellet = 0; pellet < pellets; pellet++)
                 {
@@ -2752,7 +2929,37 @@ namespace ZSE.Game.Runtime
                             float hitTravelDist = d0 + ((d1 - d0) * distRatio);
                             int finalDmg = BallisticsRules.EvaluateDamageAtDistance(snap.Damage, hitTravelDist, effRange, maxRange, minFalloff);
                             lastImpactPoint = p0 + (segDir * ffDist);
+                            lastImpactNormal = -segDir;
+                            lastSurfaceType = CombatSurfaceType.Flesh;
+                            if (!hasBestAudio || bestAudioSurface != CombatSurfaceType.Flesh)
+                            {
+                                bestAudioSurface = CombatSurfaceType.Flesh;
+                                bestAudioHitZone = CombatHitZone.Body;
+                                hasBestAudio = true;
+                            }
+
                             ApplyFriendlyFireOnHost(clientId, ffTarget, finalDmg, isFirearm: true);
+                            if (vfx != null)
+                            {
+                                var ffImpact = new CombatImpactEvent
+                                {
+                                    HitPoint = lastImpactPoint,
+                                    HitNormal = lastImpactNormal,
+                                    AttackDirection = segDir,
+                                    SurfaceType = CombatSurfaceType.Flesh,
+                                    HitZone = CombatHitZone.Body,
+                                    WeaponId = weaponId,
+                                    Attachments = p.ActiveAttachments,
+                                    PelletCount = pellets,
+                                    IsMelee = false,
+                                    IsBlade = false,
+                                    IsKill = false,
+                                    IsLocalPlayerAttacker = false,
+                                    IsEnvironmentHit = false
+                                };
+                                vfx.PlayImpact(in ffImpact);
+                            }
+
                             break;
                         }
 
@@ -2760,16 +2967,52 @@ namespace ZSE.Game.Runtime
                         {
                             float distRatio = Mathf.Clamp01(hit.distance / segDist);
                             float hitTravelDist = d0 + ((d1 - d0) * distRatio);
-                            int finalDmg = BallisticsRules.EvaluateDamageAtDistance(snap.Damage, hitTravelDist, effRange, maxRange, minFalloff);
+                            int distDmg = BallisticsRules.EvaluateDamageAtDistance(snap.Damage, hitTravelDist, effRange, maxRange, minFalloff);
+                            Vector3 hitNormal = hit.normal.sqrMagnitude > 0.0001f ? hit.normal : -segDir;
                             lastImpactPoint = hit.point;
+                            lastImpactNormal = hitNormal;
+
                             ZombieEnemyController zombie = hit.collider != null ? hit.collider.GetComponentInParent<ZombieEnemyController>() : null;
                             if (zombie != null && zombie.IsAlive)
                             {
+                                CombatHitZone hitZone = CombatHitZoneResolver.ClassifyTargetHit(zombie, hit.point, p0, segDir, isMelee: false);
+                                int finalDmg = CombatImpactRules.ApplyHitZoneDamage(distDmg, hitZone, headshotMult);
+                                bool pelletKilled = zombie.ApplyHostDamage(finalDmg, hit.point, segDir, pelletKnockback, hitZone);
                                 hitAny = true;
-                                if (zombie.ApplyHostDamage(finalDmg, hit.point, pPos))
+                                lastSurfaceType = CombatSurfaceType.Flesh;
+                                if (hitZone == CombatHitZone.Head || !hasBestAudio || bestAudioSurface != CombatSurfaceType.Flesh)
+                                {
+                                    lastHitZone = hitZone;
+                                    bestAudioSurface = CombatSurfaceType.Flesh;
+                                    bestAudioHitZone = hitZone;
+                                    hasBestAudio = true;
+                                }
+
+                                if (pelletKilled)
                                 {
                                     killedAny = true;
                                     _participantSystem?.RecordKill(clientId);
+                                }
+
+                                if (vfx != null)
+                                {
+                                    var zImpact = new CombatImpactEvent
+                                    {
+                                        HitPoint = hit.point,
+                                        HitNormal = hitNormal,
+                                        AttackDirection = segDir,
+                                        SurfaceType = CombatSurfaceType.Flesh,
+                                        HitZone = hitZone,
+                                        WeaponId = weaponId,
+                                        Attachments = p.ActiveAttachments,
+                                        PelletCount = pellets,
+                                        IsMelee = false,
+                                        IsBlade = false,
+                                        IsKill = pelletKilled,
+                                        IsLocalPlayerAttacker = false,
+                                        IsEnvironmentHit = false
+                                    };
+                                    vfx.PlayImpact(in zImpact);
                                 }
 
                                 break;
@@ -2778,12 +3021,83 @@ namespace ZSE.Game.Runtime
                             RaiderEnemyController raider = hit.collider != null ? hit.collider.GetComponentInParent<RaiderEnemyController>() : null;
                             if (raider != null && raider.IsAlive)
                             {
+                                CombatHitZone hitZone = CombatHitZoneResolver.ClassifyTargetHit(raider, hit.point, p0, segDir, isMelee: false);
+                                int finalDmg = CombatImpactRules.ApplyHitZoneDamage(distDmg, hitZone, headshotMult);
+                                bool pelletKilled = raider.ApplyHostDamage(finalDmg, hit.point, pPos, CombatFaction.Player, (int)clientId, pelletKnockback, hitZone);
                                 hitAny = true;
-                                if (raider.ApplyHostDamage(finalDmg, hit.point, pPos, CombatFaction.Player, (int)clientId))
+                                lastSurfaceType = CombatSurfaceType.Flesh;
+                                if (hitZone == CombatHitZone.Head || !hasBestAudio || bestAudioSurface != CombatSurfaceType.Flesh)
+                                {
+                                    lastHitZone = hitZone;
+                                    bestAudioSurface = CombatSurfaceType.Flesh;
+                                    bestAudioHitZone = hitZone;
+                                    hasBestAudio = true;
+                                }
+
+                                if (pelletKilled)
                                 {
                                     killedAny = true;
                                     _participantSystem?.RecordKill(clientId);
                                 }
+
+                                if (vfx != null)
+                                {
+                                    var rImpact = new CombatImpactEvent
+                                    {
+                                        HitPoint = hit.point,
+                                        HitNormal = hitNormal,
+                                        AttackDirection = segDir,
+                                        SurfaceType = CombatSurfaceType.Flesh,
+                                        HitZone = hitZone,
+                                        WeaponId = weaponId,
+                                        Attachments = p.ActiveAttachments,
+                                        PelletCount = pellets,
+                                        IsMelee = false,
+                                        IsBlade = false,
+                                        IsKill = pelletKilled,
+                                        IsLocalPlayerAttacker = false,
+                                        IsEnvironmentHit = false
+                                    };
+                                    vfx.PlayImpact(in rImpact);
+                                }
+
+                                break;
+                            }
+
+                            CombatSurfaceType surf = CombatSurfaceClassifier.Classify(hit.collider, hit.point);
+                            if (!hitAny)
+                            {
+                                hitEnvironment = true;
+                                lastSurfaceType = surf;
+                                lastHitZone = CombatHitZone.Body;
+                            }
+
+                            if (!hasBestAudio)
+                            {
+                                bestAudioSurface = surf;
+                                bestAudioHitZone = CombatHitZone.Body;
+                                hasBestAudio = true;
+                            }
+
+                            if (vfx != null)
+                            {
+                                var envImpact = new CombatImpactEvent
+                                {
+                                    HitPoint = hit.point,
+                                    HitNormal = hitNormal,
+                                    AttackDirection = segDir,
+                                    SurfaceType = surf,
+                                    HitZone = CombatHitZone.Body,
+                                    WeaponId = weaponId,
+                                    Attachments = p.ActiveAttachments,
+                                    PelletCount = pellets,
+                                    IsMelee = false,
+                                    IsBlade = false,
+                                    IsKill = false,
+                                    IsLocalPlayerAttacker = false,
+                                    IsEnvironmentHit = true
+                                };
+                                vfx.PlayImpact(in envImpact);
                             }
 
                             break;
@@ -2821,7 +3135,7 @@ namespace ZSE.Game.Runtime
                         var simTarget = new SimVector3(zPos.x, zPos.y, zPos.z);
                         if (CoopFriendlyFireRules.IsInsideMeleeArc(simPos, simFwd, snap.RangeMeters, simTarget, out float d, snap.MeleeArcMinDot))
                         {
-                            Vector3 hitPt = zPos + Vector3.up;
+                            Vector3 hitPt = zPos + Vector3.up * 1.15f;
                             if (PlayerCombatBridge.HasMeleeLineOfSight(losOrigin, hitPt, null, z, _clientMeleeLosBuffer))
                             {
                                 _clientMeleeCandidatesScratch.Add(new ClientMeleeCandidate
@@ -2844,7 +3158,7 @@ namespace ZSE.Game.Runtime
                         var simTarget = new SimVector3(rPos.x, rPos.y, rPos.z);
                         if (CoopFriendlyFireRules.IsInsideMeleeArc(simPos, simFwd, snap.RangeMeters, simTarget, out float d, snap.MeleeArcMinDot))
                         {
-                            Vector3 hitPt = rPos + Vector3.up;
+                            Vector3 hitPt = rPos + Vector3.up * 1.15f;
                             if (PlayerCombatBridge.HasMeleeLineOfSight(losOrigin, hitPt, null, r, _clientMeleeLosBuffer))
                             {
                                 _clientMeleeCandidatesScratch.Add(new ClientMeleeCandidate
@@ -2887,19 +3201,23 @@ namespace ZSE.Game.Runtime
                 for (int i = 0; i < hitsToApply; i++)
                 {
                     ClientMeleeCandidate c = _clientMeleeCandidatesScratch[i];
-                    if (i == 0)
-                    {
-                        lastImpactPoint = c.HitPoint;
-                    }
+                    Vector3 hitPt = c.HitPoint;
+                    CombatHitZone hitZone = CombatHitZone.Body;
+                    bool killed = false;
 
                     hitAny = true;
+                    lastSurfaceType = CombatSurfaceType.Flesh;
                     if (c.IsFriendlyFire)
                     {
                         ApplyFriendlyFireOnHost(clientId, c.FriendlyFireClientId, snap.Damage, isFirearm: false);
                     }
                     else if (c.Zombie != null)
                     {
-                        if (c.Zombie.ApplyHostDamage(snap.Damage, c.HitPoint, pPos))
+                        hitPt = PlayerCombatBridge.ResolveMeleeContactPoint(origin, normDir, snap.RangeMeters, c.Zombie);
+                        hitZone = CombatHitZoneResolver.ClassifyTargetHit(c.Zombie, hitPt, origin, normDir, isMelee: true);
+                        int finalDmg = CombatImpactRules.ApplyHitZoneDamage(snap.Damage, hitZone, headshotMult);
+                        killed = c.Zombie.ApplyHostDamage(finalDmg, hitPt, normDir, profile.KnockbackImpulseMeters, hitZone);
+                        if (killed)
                         {
                             killedAny = true;
                             _participantSystem?.RecordKill(clientId);
@@ -2907,13 +3225,111 @@ namespace ZSE.Game.Runtime
                     }
                     else if (c.Raider != null)
                     {
-                        if (c.Raider.ApplyHostDamage(snap.Damage, c.HitPoint, pPos, CombatFaction.Player, (int)clientId))
+                        hitPt = PlayerCombatBridge.ResolveMeleeContactPoint(origin, normDir, snap.RangeMeters, c.Raider);
+                        hitZone = CombatHitZoneResolver.ClassifyTargetHit(c.Raider, hitPt, origin, normDir, isMelee: true);
+                        int finalDmg = CombatImpactRules.ApplyHitZoneDamage(snap.Damage, hitZone, headshotMult);
+                        killed = c.Raider.ApplyHostDamage(finalDmg, hitPt, pPos, CombatFaction.Player, (int)clientId, profile.KnockbackImpulseMeters, hitZone);
+                        if (killed)
                         {
                             killedAny = true;
                             _participantSystem?.RecordKill(clientId);
                         }
                     }
+
+                    if (i == 0 || hitZone == CombatHitZone.Head)
+                    {
+                        lastImpactPoint = hitPt;
+                        lastImpactNormal = -flatDir;
+                        lastHitZone = hitZone;
+                        bestAudioSurface = CombatSurfaceType.Flesh;
+                        bestAudioHitZone = hitZone;
+                        hasBestAudio = true;
+                    }
+
+                    if (vfx != null)
+                    {
+                        var meleeImpact = new CombatImpactEvent
+                        {
+                            HitPoint = hitPt,
+                            HitNormal = -flatDir,
+                            AttackDirection = normDir,
+                            SurfaceType = CombatSurfaceType.Flesh,
+                            HitZone = hitZone,
+                            WeaponId = weaponId,
+                            Attachments = WeaponAttachmentFlags.None,
+                            PelletCount = 1,
+                            IsMelee = true,
+                            IsBlade = isBlade,
+                            IsKill = killed,
+                            IsLocalPlayerAttacker = false,
+                            IsEnvironmentHit = false
+                        };
+                        vfx.PlayImpact(in meleeImpact);
+                    }
                 }
+
+                if (!hitAny && TryRaycastWorldIgnoringPlayers(origin, normDir, snap.RangeMeters * 0.85f, out RaycastHit envHit))
+                {
+                    CombatSurfaceType surf = CombatSurfaceClassifier.Classify(envHit.collider, envHit.point);
+                    Vector3 envNormal = envHit.normal.sqrMagnitude > 0.0001f ? envHit.normal : -normDir;
+                    hitEnvironment = true;
+                    lastImpactPoint = envHit.point;
+                    lastImpactNormal = envNormal;
+                    lastSurfaceType = surf;
+                    lastHitZone = CombatHitZone.Body;
+                    bestAudioSurface = surf;
+                    bestAudioHitZone = CombatHitZone.Body;
+                    hasBestAudio = true;
+
+                    if (vfx != null)
+                    {
+                        var envMeleeImpact = new CombatImpactEvent
+                        {
+                            HitPoint = envHit.point,
+                            HitNormal = envNormal,
+                            AttackDirection = normDir,
+                            SurfaceType = surf,
+                            HitZone = CombatHitZone.Body,
+                            WeaponId = weaponId,
+                            Attachments = WeaponAttachmentFlags.None,
+                            PelletCount = 1,
+                            IsMelee = true,
+                            IsBlade = isBlade,
+                            IsKill = false,
+                            IsLocalPlayerAttacker = false,
+                            IsEnvironmentHit = true
+                        };
+                        vfx.PlayImpact(in envMeleeImpact);
+                    }
+                }
+            }
+
+            // Host-side 3P avatar VFX & world audio for the shooting remote client
+            Vector3 muzzleWorldPos = origin;
+            Vector3 muzzleWorldFwd = normDir;
+            CoopRemotePlayerAvatar shooterAvatar = null;
+            if (_cachedNetAuth != null && _cachedNetAuth.ActiveRemoteAvatars.TryGetValue(clientId, out shooterAvatar) && shooterAvatar != null)
+            {
+                if (shooterAvatar.TryGetMuzzleWorldPose(out Vector3 avatarMuzzlePos, out Vector3 avatarMuzzleFwd, out _, out _))
+                {
+                    muzzleWorldPos = avatarMuzzlePos;
+                    muzzleWorldFwd = avatarMuzzleFwd;
+                }
+
+                if (isFirearm)
+                {
+                    shooterAvatar.PlayRemoteMuzzleVfx(lastImpactPoint, hasExplicitImpact: true);
+                }
+            }
+
+            if (isFirearm && vfx != null)
+            {
+                vfx.SpawnWorldTracer(muzzleWorldPos, lastImpactPoint, weaponId, p.ActiveAttachments, Math.Max(1, snap.PelletCount));
+            }
+
+            if (hasBestAudio)
+            {
+                _proceduralAudio?.PlayWorldCombatImpact(bestAudioSurface, bestAudioHitZone, !isFirearm, lastImpactPoint);
             }
 
             if (_cachedNetAuth != null && _cachedNetAuth.IsSpawned)
@@ -2925,8 +3341,35 @@ namespace ZSE.Game.Runtime
                     hitAny,
                     killedAny,
                     lastImpactPoint,
+                    lastImpactNormal,
+                    (byte)lastSurfaceType,
+                    (byte)lastHitZone,
+                    hitEnvironment,
                     string.Empty,
                     _cachedNetAuth.RpcTarget.Single(clientId, RpcTargetUse.Temp));
+
+                byte vfxFlags = 0;
+                if (!isFirearm) vfxFlags |= CoopCombatVfxNetEvent.FlagMelee;
+                if (hitAny) vfxFlags |= CoopCombatVfxNetEvent.FlagHitTarget;
+                if (killedAny) vfxFlags |= CoopCombatVfxNetEvent.FlagKill;
+                if (hitEnvironment) vfxFlags |= CoopCombatVfxNetEvent.FlagEnvironmentHit;
+                if (isFirearm) vfxFlags |= CoopCombatVfxNetEvent.FlagHasMuzzle;
+
+                var vfxEvt = new CoopCombatVfxNetEvent
+                {
+                    AttackerClientId = clientId,
+                    WeaponIdCode = CoopCombatVfxNetEvent.EncodeWeaponId(weaponId),
+                    AttachmentFlags = (ushort)(isFirearm ? p.ActiveAttachments : WeaponAttachmentFlags.None),
+                    MuzzlePosition = muzzleWorldPos,
+                    MuzzleForward = muzzleWorldFwd,
+                    ImpactPoint = lastImpactPoint,
+                    ImpactNormal = lastImpactNormal,
+                    SurfaceType = (byte)lastSurfaceType,
+                    HitZone = (byte)lastHitZone,
+                    Flags = vfxFlags,
+                    PelletCount = (byte)Mathf.Clamp(isFirearm ? snap.PelletCount : 1, 1, 255)
+                };
+                _cachedNetAuth.BroadcastWorldCombatVfxClientRpc(vfxEvt);
             }
         }
 
