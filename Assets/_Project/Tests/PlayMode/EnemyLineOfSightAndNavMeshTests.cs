@@ -57,11 +57,12 @@ namespace ZSE.Tests.PlayMode
             return go;
         }
 
-        private GameObject CreateTargetDummy(string name, Vector3 position)
+        private GameObject CreateTargetDummy(string name, Vector3 footPosition)
         {
             GameObject go = Track(GameObject.CreatePrimitive(PrimitiveType.Capsule));
             go.name = name;
-            go.transform.position = position;
+            // Primitive Capsule is 2m tall centered at transform.position -> offset +1m so feet rest on footPosition.
+            go.transform.position = footPosition + Vector3.up;
             return go;
         }
 
@@ -131,7 +132,7 @@ namespace ZSE.Tests.PlayMode
             Object.Destroy(wall);
             Object.Destroy(triggerBox);
             Vector3 upperTargetPos = new Vector3(0f, 3.5f, 0.8f);
-            target.transform.position = upperTargetPos;
+            target.transform.position = upperTargetPos + Vector3.up;
             CreateBox("CeilingSlab", new Vector3(0f, 3.3f, 0f), new Vector3(6f, 0.3f, 6f));
             Physics.SyncTransforms();
             yield return null;
@@ -174,7 +175,7 @@ namespace ZSE.Tests.PlayMode
             Object.Destroy(wall);
             Object.Destroy(triggerBox);
             Vector3 upperTargetPos = new Vector3(20f, 3.5f, 1.0f);
-            target.transform.position = upperTargetPos;
+            target.transform.position = upperTargetPos + Vector3.up;
             CreateBox("RaiderCeilingSlab", new Vector3(20f, 3.3f, 0f), new Vector3(6f, 0.3f, 6f));
             Physics.SyncTransforms();
             yield return null;
