@@ -14,6 +14,7 @@ namespace ZSE.Game.Runtime
     {
         private const float LookAtIkMaxDistanceSq = 24f * 24f;
         private const float FootIkMaxDistanceSq = 22f * 22f;
+        private const float LeftHandIkMaxDistanceSq = 22f * 22f;
         private const float DeadCorpseFallDuration = 0.72f;
 
         private readonly RaycastHit[] _groundHits = new RaycastHit[4];
@@ -56,6 +57,11 @@ namespace ZSE.Game.Runtime
         private Vector3 _smoothedLookAtPos;
         private float _lookAtWeight;
         private float _smoothedPelvisOffset;
+        private float _leftHandIkWeight;
+        private Transform _leftHandBone;
+        private Vector3 _leftHandFwdLocal;
+        private Vector3 _leftHandPalmLocal;
+        private bool _leftHandBasisResolved;
 
         private ulong _clientId;
         private string _displayName = "Mitspieler";
@@ -592,19 +598,31 @@ namespace ZSE.Game.Runtime
 
             if (WeaponVisualCatalog.Shared.TryGetWeapon(_firearmWeaponId, out WeaponVisualEntry entry))
             {
-                if (entry.GripType == WeaponGripType.TwoHandRifle || entry.GripType == WeaponGripType.TwoHandShotgun)
+                switch (entry.GripType)
                 {
-                    return 2;
+                    case WeaponGripType.TwoHandRifle:
+                    case WeaponGripType.TwoHandShotgun:
+                    case WeaponGripType.TwoHandSksWood:
+                    case WeaponGripType.TwoHandSniperThumbhole:
+                        return 2;
+                    case WeaponGripType.OneHandMelee:
+                    case WeaponGripType.TwoHandMelee:
+                    case WeaponGripType.TwoHandMeleePaired:
+                        return 0;
+                    default:
+                        return 1;
                 }
-
-                return 1;
             }
 
             if (!string.IsNullOrEmpty(_firearmWeaponId) &&
                 (_firearmWeaponId.IndexOf("smg", StringComparison.OrdinalIgnoreCase) >= 0 ||
                  _firearmWeaponId.IndexOf("shotgun", StringComparison.OrdinalIgnoreCase) >= 0 ||
                  _firearmWeaponId.IndexOf("carbine", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                 _firearmWeaponId.IndexOf("rifle", StringComparison.OrdinalIgnoreCase) >= 0))
+                 _firearmWeaponId.IndexOf("rifle", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 _firearmWeaponId.IndexOf("dmr", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 _firearmWeaponId.IndexOf("sks", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 _firearmWeaponId.IndexOf("sniper", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 _firearmWeaponId.IndexOf("awp", StringComparison.OrdinalIgnoreCase) >= 0))
             {
                 return 2;
             }
@@ -870,11 +888,15 @@ namespace ZSE.Game.Runtime
             {
                 _lookAtWeight = 0f;
                 _smoothedPelvisOffset = 0f;
+                _leftHandIkWeight = 0f;
                 _animator.SetLookAtWeight(0f);
                 _animator.SetIKPositionWeight(AvatarIKGoal.LeftFoot, 0f);
                 _animator.SetIKRotationWeight(AvatarIKGoal.LeftFoot, 0f);
                 _animator.SetIKPositionWeight(AvatarIKGoal.RightFoot, 0f);
                 _animator.SetIKRotationWeight(AvatarIKGoal.RightFoot, 0f);
+                _animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
+                _animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, 0f);
                 return;
             }
 
@@ -905,7 +927,10 @@ namespace ZSE.Game.Runtime
                 _animator.SetLookAtWeight(0f);
             }
 
-            // 2. Slope/Stair Foot-IK (< 22m, 0-GC RaycastNonAlloc)
+            // 2. Third-Person Left-Hand-IK (< 22m, 0-GC, locks support hand onto forend/pump/vertgrip/2H melee shaft)
+            ApplyLeftHandGripIk(distSq, dt);
+
+            // 3. Slope/Stair Foot-IK (< 22m, 0-GC RaycastNonAlloc)
             if (distSq > FootIkMaxDistanceSq)
             {
                 _animator.SetIKPositionWeight(AvatarIKGoal.LeftFoot, 0f);
@@ -1008,6 +1033,133 @@ namespace ZSE.Game.Runtime
             _animator.SetIKRotation(goal, targetRot);
 
             return hit.point.y - rootY;
+        }
+
+        private void ApplyLeftHandGripIk(float distSq, float dt)
+        {
+            Transform leftGrip = null;
+            bool isVertGrip = false;
+            bool hasLeftGrip = distSq <= LeftHandIkMaxDistanceSq &&
+                               _appearanceRig != null &&
+                               _appearanceRig.TryGetHeldWeaponLeftGripAnchor(out leftGrip, out isVertGrip) &&
+                               leftGrip != null;
+
+            float targetWeight = hasLeftGrip ? (isVertGrip ? 0.94f : 0.88f) : 0f;
+            _leftHandIkWeight = Mathf.MoveTowards(_leftHandIkWeight, targetWeight, dt * 8f);
+
+            if (_leftHandIkWeight <= 0.005f || leftGrip == null)
+            {
+                _animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
+                _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
+                _animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, 0f);
+                return;
+            }
+
+            _animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, _leftHandIkWeight);
+            _animator.SetIKPosition(AvatarIKGoal.LeftHand, leftGrip.position);
+
+            Vector3 elbowHint = transform.position
+                + (Vector3.up * 1.12f)
+                - (transform.right * (isVertGrip ? 0.34f : 0.38f))
+                + (transform.forward * 0.16f);
+            _animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, _leftHandIkWeight * 0.65f);
+            _animator.SetIKHintPosition(AvatarIKHint.LeftElbow, elbowHint);
+
+            ResolveLeftHandBasisIfNeeded();
+            if (_leftHandBone != null && _leftHandFwdLocal.sqrMagnitude > 1e-4f && _leftHandPalmLocal.sqrMagnitude > 1e-4f)
+            {
+                Vector3 desiredFwd;
+                Vector3 desiredPalm;
+                if (isVertGrip)
+                {
+                    desiredFwd = (leftGrip.forward * 0.92f + leftGrip.right * 0.28f - leftGrip.up * 0.10f).normalized;
+                    desiredPalm = (leftGrip.right * 0.95f + leftGrip.up * 0.16f).normalized;
+                }
+                else
+                {
+                    WeaponGripType gripType = WeaponGripType.TwoHandRifle;
+                    if (_weaponIndex == 1 && _lastHasFirearm &&
+                        WeaponVisualCatalog.Shared.TryGetWeapon(_firearmWeaponId, out WeaponVisualEntry fEntry))
+                    {
+                        gripType = fEntry.GripType;
+                    }
+                    else if (_lastHasMelee &&
+                             WeaponVisualCatalog.Shared.TryGetWeapon(_meleeWeaponId, out WeaponVisualEntry mEntry))
+                    {
+                        gripType = mEntry.GripType;
+                    }
+
+                    if (gripType == WeaponGripType.TwoHandMelee || gripType == WeaponGripType.TwoHandMeleePaired)
+                    {
+                        desiredFwd = (leftGrip.forward * 0.96f + leftGrip.up * 0.18f).normalized;
+                        desiredPalm = leftGrip.right.normalized;
+                    }
+                    else if (gripType == WeaponGripType.OneHandPistol)
+                    {
+                        desiredFwd = (leftGrip.forward * 0.72f + leftGrip.right * 0.66f - leftGrip.up * 0.18f).normalized;
+                        desiredPalm = (leftGrip.right * 0.80f - leftGrip.forward * 0.58f + leftGrip.up * 0.12f).normalized;
+                    }
+                    else
+                    {
+                        desiredFwd = (leftGrip.forward * 0.78f + leftGrip.right * 0.56f + leftGrip.up * 0.24f).normalized;
+                        desiredPalm = (leftGrip.up * 0.72f + leftGrip.right * 0.69f).normalized;
+                    }
+                }
+
+                Vector3 curFwd = _leftHandBone.TransformDirection(_leftHandFwdLocal).normalized;
+                Vector3 curPalm = _leftHandBone.TransformDirection(_leftHandPalmLocal).normalized;
+                Vector3 orthoCurPalm = curPalm - curFwd * Vector3.Dot(curPalm, curFwd);
+                Vector3 orthoDesPalm = desiredPalm - desiredFwd * Vector3.Dot(desiredPalm, desiredFwd);
+                if (orthoCurPalm.sqrMagnitude > 1e-5f && orthoDesPalm.sqrMagnitude > 1e-5f)
+                {
+                    Quaternion curBasis = Quaternion.LookRotation(curFwd, orthoCurPalm.normalized);
+                    Quaternion desBasis = Quaternion.LookRotation(desiredFwd, orthoDesPalm.normalized);
+                    Quaternion targetRot = desBasis * Quaternion.Inverse(curBasis) * _animator.GetIKRotation(AvatarIKGoal.LeftHand);
+                    _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, _leftHandIkWeight * (isVertGrip ? 0.55f : 0.42f));
+                    _animator.SetIKRotation(AvatarIKGoal.LeftHand, targetRot);
+                    return;
+                }
+            }
+
+            _animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
+        }
+
+        private void ResolveLeftHandBasisIfNeeded()
+        {
+            if (_leftHandBasisResolved || _animator == null || !_animator.isHuman)
+            {
+                return;
+            }
+
+            _leftHandBasisResolved = true;
+            _leftHandBone = _animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            if (_leftHandBone == null)
+            {
+                return;
+            }
+
+            Transform mid1 = _animator.GetBoneTransform(HumanBodyBones.LeftMiddleProximal);
+            Transform thumb1 = _animator.GetBoneTransform(HumanBodyBones.LeftThumbProximal);
+            Transform lowerArm = _animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+
+            Vector3 fingerDir = mid1 != null
+                ? (mid1.position - _leftHandBone.position).normalized
+                : (lowerArm != null ? (_leftHandBone.position - lowerArm.position).normalized : transform.forward);
+            Vector3 thumbSide = (thumb1 != null && mid1 != null)
+                ? (thumb1.position - mid1.position).normalized
+                : transform.right;
+            Vector3 palmNormal = Vector3.Cross(thumbSide, fingerDir);
+            if (palmNormal.sqrMagnitude < 1e-5f)
+            {
+                palmNormal = -transform.up;
+            }
+            else
+            {
+                palmNormal.Normalize();
+            }
+
+            _leftHandFwdLocal = _leftHandBone.InverseTransformDirection(fingerDir).normalized;
+            _leftHandPalmLocal = _leftHandBone.InverseTransformDirection(palmNormal).normalized;
         }
     }
 }

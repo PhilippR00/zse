@@ -14,6 +14,8 @@ public static class WeaponVisualAssetBuilder
     private const string WeaponMatRoot = "Assets/_Project/Art/Materials/Weapons";
     private const string CharacterMatRoot = "Assets/_Project/Art/Materials/Characters";
     private const string WeaponTexRoot = "Assets/_Project/Art/Textures/Weapons";
+    private const string ArtUiRoot = "Assets/_Project/Art/UI";
+    private const string ResourcesUiIconsRoot = "Assets/_Project/Resources/UI/Icons";
     private const string DataVisualsPath = "Assets/_Project/Data/weapon_visuals.json";
     private const string ResourcesWeaponsRoot = "Assets/_Project/Resources/Weapons";
     private const string ResourcesVisualsPath = ResourcesWeaponsRoot + "/weapon_visuals.json";
@@ -21,7 +23,7 @@ public static class WeaponVisualAssetBuilder
     private const string ResourcesWorldRoot = ResourcesWeaponsRoot + "/World";
     private const string ResourcesModsRoot = ResourcesWeaponsRoot + "/Mods";
 
-    // Pure Weapon-Pipeline v2: all 7 weapons & 4 mods use native +Z Forward shared FBXs (legacy 180-deg bridge retired in Phase 2).
+    // Pure Weapon-Pipeline v2: all 14 weapons & 12 mods use native +Z Forward shared FBXs.
 
     public static string BuildAll()
     {
@@ -39,6 +41,9 @@ public static class WeaponVisualAssetBuilder
 
         // 2. Configure Weapon v2 baked texture importers (BC7/BC5, Linear MaskMap, 0x plaster)
         ConfigureWeaponTextureImporters();
+
+        // 2b. Mirror weapon & mod UI icons Art/UI/T_UI_Icon_*.png -> Resources/UI/Icons/
+        int syncedIcons = SyncWeaponAndModUiIcons();
 
         // 3. Load shared legacy & v2 weapon materials (NEVER modifies Characters/ materials!)
         Dictionary<string, Material> mats = LoadAndEnsureWeaponMaterials(catalog);
@@ -163,7 +168,7 @@ public static class WeaponVisualAssetBuilder
             throw new Exception($"WeaponVisualAssetBuilder: Missing {missingFbxs.Count} FBX asset(s) under {ModelRoot}: {string.Join(", ", missingFbxs)}");
         }
 
-        return $"WeaponVisualAssetBuilder OK: built {builtCount} Resources weapon/mod/arm prefabs (data-driven via weapon_visuals.json), 0x plaster normal, 0x extra lights, ShadowCastingMode.Off on all FP/Mod/Arms renderers.";
+        return $"WeaponVisualAssetBuilder OK: built {builtCount} Resources weapon/mod/arm prefabs, synced {syncedIcons} UI icons (data-driven via weapon_visuals.json), 0x plaster normal, 0x extra lights, ShadowCastingMode.Off on all FP/Mod/Arms renderers.";
     }
 
     private static WeaponVisualCatalog SyncAndLoadVisualCatalog()
@@ -209,6 +214,95 @@ public static class WeaponVisualAssetBuilder
         }
 
         return catalog;
+    }
+
+    public static int SyncWeaponAndModUiIcons()
+    {
+        EnsureFolder("Assets/_Project/Resources");
+        EnsureFolder("Assets/_Project/Resources/UI");
+        EnsureFolder(ResourcesUiIconsRoot);
+
+        if (!Directory.Exists(ArtUiRoot))
+        {
+            return 0;
+        }
+
+        string[] srcPngs = Directory.GetFiles(ArtUiRoot, "T_UI_Icon_*.png", SearchOption.TopDirectoryOnly);
+        int count = 0;
+        for (int i = 0; i < srcPngs.Length; i++)
+        {
+            string srcPath = srcPngs[i].Replace("\\", "/");
+            string fileName = Path.GetFileName(srcPath);
+            string dstPath = $"{ResourcesUiIconsRoot}/{fileName}";
+
+            byte[] srcBytes = File.ReadAllBytes(srcPath);
+            bool needsCopy = !File.Exists(dstPath);
+            if (!needsCopy)
+            {
+                byte[] dstBytes = File.ReadAllBytes(dstPath);
+                if (dstBytes.Length != srcBytes.Length)
+                {
+                    needsCopy = true;
+                }
+                else
+                {
+                    for (int b = 0; b < srcBytes.Length; b++)
+                    {
+                        if (dstBytes[b] != srcBytes[b])
+                        {
+                            needsCopy = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (needsCopy)
+            {
+                File.WriteAllBytes(dstPath, srcBytes);
+                AssetDatabase.ImportAsset(dstPath, ImportAssetOptions.ForceSynchronousImport);
+            }
+
+            var ti = AssetImporter.GetAtPath(dstPath) as TextureImporter;
+            if (ti != null)
+            {
+                bool dirty = false;
+                if (ti.textureType != TextureImporterType.Default)
+                {
+                    ti.textureType = TextureImporterType.Default;
+                    dirty = true;
+                }
+                if (!ti.sRGBTexture)
+                {
+                    ti.sRGBTexture = true;
+                    dirty = true;
+                }
+                if (ti.mipmapEnabled)
+                {
+                    ti.mipmapEnabled = false;
+                    dirty = true;
+                }
+                if (ti.maxTextureSize != 512)
+                {
+                    ti.maxTextureSize = 512;
+                    dirty = true;
+                }
+                if (ti.textureCompression != TextureImporterCompression.Compressed)
+                {
+                    ti.textureCompression = TextureImporterCompression.Compressed;
+                    dirty = true;
+                }
+
+                if (dirty)
+                {
+                    ti.SaveAndReimport();
+                }
+            }
+
+            count++;
+        }
+
+        return count;
     }
 
     private static void ConfigureWeaponTextureImporters()
@@ -487,8 +581,55 @@ public static class WeaponVisualAssetBuilder
         reticleMat.SetFloat("_RingThickness", 0.016f);
         reticleMat.SetFloat("_RingIntensity", 0.55f);
         reticleMat.SetFloat("_ParallaxStrength", 0.10f);
+        reticleMat.SetFloat("_ReticleStyle", 0.0f);
         EditorUtility.SetDirty(reticleMat);
         dict["Mat_WP_ReflexReticle"] = reticleMat;
+
+        string scope3xPath = $"{WeaponMatRoot}/Mat_WP_Scope3xReticle.mat";
+        Material scope3xMat = AssetDatabase.LoadAssetAtPath<Material>(scope3xPath);
+        if (scope3xMat == null)
+        {
+            scope3xMat = new Material(reflexReticle);
+            AssetDatabase.CreateAsset(scope3xMat, scope3xPath);
+        }
+        else if (scope3xMat.shader != reflexReticle)
+        {
+            scope3xMat.shader = reflexReticle;
+        }
+        Color hdrTacticalAmberRed = Color.Lerp(ZseArtPalette.MedicalInfectionRed, ZseArtPalette.QuarantineAmber, 0.30f) * 3.25f;
+        hdrTacticalAmberRed.a = 1f;
+        scope3xMat.SetColor("_ReticleColor", hdrTacticalAmberRed);
+        scope3xMat.SetFloat("_DotRadius", 0.024f);
+        scope3xMat.SetFloat("_RingRadius", 0.26f);
+        scope3xMat.SetFloat("_RingThickness", 0.014f);
+        scope3xMat.SetFloat("_RingIntensity", 0.45f);
+        scope3xMat.SetFloat("_ParallaxStrength", 0.03f);
+        scope3xMat.SetFloat("_ReticleStyle", 1.0f);
+        EditorUtility.SetDirty(scope3xMat);
+        dict["Mat_WP_Scope3xReticle"] = scope3xMat;
+
+        string scope6xPath = $"{WeaponMatRoot}/Mat_WP_Scope6xReticle.mat";
+        Material scope6xMat = AssetDatabase.LoadAssetAtPath<Material>(scope6xPath);
+        if (scope6xMat == null)
+        {
+            scope6xMat = new Material(reflexReticle);
+            AssetDatabase.CreateAsset(scope6xMat, scope6xPath);
+        }
+        else if (scope6xMat.shader != reflexReticle)
+        {
+            scope6xMat.shader = reflexReticle;
+        }
+        Color hdrSniperRed = ZseArtPalette.MedicalInfectionRed * 3.1f;
+        hdrSniperRed.a = 1f;
+        scope6xMat.SetColor("_ReticleColor", hdrSniperRed);
+        scope6xMat.SetFloat("_DotRadius", 0.018f);
+        scope6xMat.SetFloat("_RingRadius", 0.26f);
+        scope6xMat.SetFloat("_RingThickness", 0.012f);
+        scope6xMat.SetFloat("_RingIntensity", 0.40f);
+        scope6xMat.SetFloat("_ParallaxStrength", 0.02f);
+        scope6xMat.SetFloat("_ReticleStyle", 2.0f);
+        EditorUtility.SetDirty(scope6xMat);
+        dict["Mat_WP_Scope6xReticle"] = scope6xMat;
     }
 
     private static void EnsureBakedWeaponPbrMaterialIfTexturesExist(

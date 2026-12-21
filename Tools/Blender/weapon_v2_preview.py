@@ -241,9 +241,10 @@ def render_studio_icon(target_objs, out_path, yaw_deg=-32.0, pitch_deg=12.0, siz
     cam_data.lens = 85.0
 
     # Place camera in 3/4 hero angle with barrel/blade pointing left-forward
+    # Keep generous safe distance for 85mm tele lens so long rifles (1.16m AWP) never clip prior to auto-crop
     yaw = math.radians(yaw_deg)
     pitch = math.radians(pitch_deg)
-    dist = radius * 3.85
+    dist = radius * 5.6
     dir_vec = Vector((
         -math.cos(pitch) * math.cos(yaw),
         math.cos(pitch) * math.sin(yaw),
@@ -302,6 +303,48 @@ def render_studio_icon(target_objs, out_path, yaw_deg=-32.0, pitch_deg=12.0, siz
     return out_path
 
 
+def _rewire_baked_textures_for_preview(meshes, fbx_name, tex_dir):
+    """Re-attaches baked Cycles PBR maps after FBX import so studio UI icons render full color & roughness."""
+    import weapon_v2_baker as baker
+    import weapon_v2_core as core
+
+    alb_p = os.path.join(tex_dir, f"T_{fbx_name}_Albedo.png")
+    norm_p = os.path.join(tex_dir, f"T_{fbx_name}_Normal.png")
+    mask_p = os.path.join(tex_dir, f"T_{fbx_name}_MaskMap.png")
+    have_baked = os.path.exists(alb_p) and os.path.exists(norm_p) and os.path.exists(mask_p)
+
+    for m in meshes:
+        lname = m.name.lower()
+        if "reticlequad" in lname:
+            col = (1.0, 0.24, 0.08, 1.0) if "scope3x" in lname else (0.98, 0.14, 0.10, 1.0)
+            rmat = core.get_or_create_special_material(
+                f"_IconReticle_{m.name}", col, alpha=0.0, emission=col, emission_strength=4.5
+            )
+            rnt = rmat.node_tree
+            rbsdf = rnt.nodes.get("Principled BSDF")
+            if rbsdf and not rbsdf.inputs["Alpha"].is_linked:
+                rtc = rnt.nodes.new("ShaderNodeTexCoord")
+                rmap = rnt.nodes.new("ShaderNodeMapping")
+                rmap.inputs["Location"].default_value = (-0.5, -0.5, 0.0)
+                rnt.links.new(rtc.outputs["UV"], rmap.inputs["Vector"])
+                rlen = rnt.nodes.new("ShaderNodeVectorMath")
+                rlen.operation = "LENGTH"
+                rnt.links.new(rmap.outputs["Vector"], rlen.inputs[0])
+                rlt = rnt.nodes.new("ShaderNodeMath")
+                rlt.operation = "LESS_THAN"
+                rlt.inputs[1].default_value = 0.075
+                rnt.links.new(rlen.outputs["Value"], rlt.inputs[0])
+                rnt.links.new(rlt.outputs["Value"], rbsdf.inputs["Alpha"])
+            core.assign_material(m, rmat)
+        elif "glass" in lname:
+            gmat = core.get_or_create_special_material(
+                f"_IconGlass_{m.name}", (0.20, 0.56, 0.64, 0.22), alpha=0.22
+            )
+            core.assign_material(m, gmat)
+        elif have_baked:
+            baker._wire_baked_preview_material(m, f"Mat_{fbx_name}", alb_p, norm_p, mask_p)
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(description="ZSE Weapon v2 Studio Preview & Icon Renderer")
@@ -312,6 +355,7 @@ def main():
     import weapon_v2_core as core
     manifest = core.load_manifest()
     model_dir = os.path.join(REPO_ROOT, manifest["outputModelDir"])
+    tex_dir = os.path.join(REPO_ROOT, manifest["outputTextureDir"])
     icon_dir = os.path.join(REPO_ROOT, manifest["outputIconDir"])
     prev_dir = os.path.join(REPO_ROOT, manifest["previewDir"])
 
@@ -333,6 +377,7 @@ def main():
         meshes = [o for o in bpy.data.objects if o.type == "MESH"]
         if not meshes:
             continue
+        _rewire_baked_textures_for_preview(meshes, fbx_name, tex_dir)
         if args.mode == "icons":
             render_studio_icon(meshes, os.path.join(icon_dir, icon_out), yaw_deg=yaw_d, pitch_deg=pitch_d)
         else:

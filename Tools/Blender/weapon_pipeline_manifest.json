@@ -57,6 +57,81 @@
       "iconPitchDeg": 12.0
     },
     {
+      "weaponId": "melee_police_baton",
+      "fbxName": "WP_PoliceBaton",
+      "category": "melee",
+      "sourceType": "blender_hardsurface",
+      "sourceFile": "",
+      "targetLengthMeters": 0.58,
+      "polyBudget": { "minTris": 1200, "maxTris": 2800 },
+      "textureSize": 1024,
+      "bakeSamples": 24,
+      "requiredAnchors": ["Anchor_Grip_R"],
+      "iconOutput": "T_UI_Icon_PoliceBaton.png",
+      "iconYawDeg": -32.0,
+      "iconPitchDeg": 12.0
+    },
+    {
+      "weaponId": "melee_machete",
+      "fbxName": "WP_Machete",
+      "category": "melee",
+      "sourceType": "blender_hardsurface",
+      "sourceFile": "",
+      "targetLengthMeters": 0.56,
+      "polyBudget": { "minTris": 1400, "maxTris": 3200 },
+      "textureSize": 1024,
+      "bakeSamples": 24,
+      "requiredAnchors": ["Anchor_Grip_R"],
+      "iconOutput": "T_UI_Icon_Machete.png",
+      "iconYawDeg": -32.0,
+      "iconPitchDeg": 12.0
+    },
+    {
+      "weaponId": "melee_pipe_wrench",
+      "fbxName": "WP_PipeWrench",
+      "category": "melee",
+      "sourceType": "blender_hardsurface",
+      "sourceFile": "",
+      "targetLengthMeters": 0.48,
+      "polyBudget": { "minTris": 1800, "maxTris": 3800 },
+      "textureSize": 1024,
+      "bakeSamples": 24,
+      "requiredAnchors": ["Anchor_Grip_R"],
+      "iconOutput": "T_UI_Icon_PipeWrench.png",
+      "iconYawDeg": -32.0,
+      "iconPitchDeg": 12.0
+    },
+    {
+      "weaponId": "melee_baseball_bat",
+      "fbxName": "WP_BaseballBat",
+      "category": "melee",
+      "sourceType": "blender_hardsurface",
+      "sourceFile": "",
+      "targetLengthMeters": 0.84,
+      "polyBudget": { "minTris": 1400, "maxTris": 3000 },
+      "textureSize": 1024,
+      "bakeSamples": 24,
+      "requiredAnchors": ["Anchor_Grip_R", "Anchor_Grip_L"],
+      "iconOutput": "T_UI_Icon_BaseballBat.png",
+      "iconYawDeg": -32.0,
+      "iconPitchDeg": 12.0
+    },
+    {
+      "weaponId": "melee_sledgehammer",
+      "fbxName": "WP_Sledgehammer",
+      "category": "melee",
+      "sourceType": "blender_hardsurface",
+      "sourceFile": "",
+      "targetLengthMeters": 0.92,
+      "polyBudget": { "minTris": 1800, "maxTris": 3800 },
+      "textureSize": 1024,
+      "bakeSamples": 24,
+      "requiredAnchors": ["Anchor_Grip_R", "Anchor_Grip_L"],
+      "iconOutput": "T_UI_Icon_Sledgehammer.png",
+      "iconYawDeg": -32.0,
+      "iconPitchDeg": 12.0
+    },
+    {
       "weaponId": "gun_pistol_9mm",
       "fbxName": "WP_Pistol9mm",
       "category": "firearm",
@@ -98,7 +173,9 @@
         "Anchor_IronSight",
         "Anchor_Mag",
         "Anchor_Rail",
-        "Anchor_Eject"
+        "Anchor_Eject",
+        "Anchor_Underbarrel",
+        "Anchor_Stock"
       ],
       "iconOutput": "T_UI_Icon_Smg9mm.png",
       "iconYawDeg": -32.0,
@@ -122,7 +199,9 @@
         "Anchor_IronSight",
         "Anchor_Mag",
         "Anchor_Rail",
-        "Anchor_Eject"
+        "Anchor_Eject",
+        "Anchor_Underbarrel",
+        "Anchor_Stock"
       ],
       "iconOutput": "T_UI_Icon_Shotgun12g.png",
       "iconYawDeg": -32.0,
@@ -146,95 +225,22 @@
         "Anchor_IronSight",
         "Anchor_Mag",
         "Anchor_Rail",
-        "Anchor_Eject"
+        "Anchor_Eject",
+        "Anchor_Underbarrel",
+        "Anchor_Stock"
       ],
       "iconOutput": "T_UI_Icon_Carbine556.png",
-      "iconYawDeg": -32.0,
-      "iconPitchDeg": 12.0
-    },
-    {
-      "weaponId": "melee_police_baton",
-      "fbxName": "WP_Crowbar",
-      "category": "melee",
-      "sourceType": "proxy_reuse",
-      "sourceFile": "",
-      "targetLengthMeters": 0.56,
-      "polyBudget": { "minTris": 1400, "maxTris": 2800 },
-      "textureSize": 1024,
-      "bakeSamples": 24,
-      "requiredAnchors": ["Anchor_Grip_R"],
-      "iconOutput": "T_UI_Icon_Crowbar.png",
-      "iconYawDeg": -32.0,
-      "iconPitchDeg": 12.0
-    },
-    {
-      "weaponId": "melee_machete",
-      "fbxName": "WP_CombatKnife",
-      "category": "melee",
-      "sourceType": "proxy_reuse",
-      "sourceFile": "",
-      "targetLengthMeters": 0.54,
-      "polyBudget": { "minTris": 1200, "maxTris": 2600 },
-      "textureSize": 1024,
-      "bakeSamples": 24,
-      "requiredAnchors": ["Anchor_Grip_R"],
-      "iconOutput": "T_UI_Icon_CombatKnife.png",
-      "iconYawDeg": -32.0,
-      "iconPitchDeg": 12.0
-    },
-    {
-      "weaponId": "melee_pipe_wrench",
-      "fbxName": "WP_Crowbar",
-      "category": "melee",
-      "sourceType": "proxy_reuse",
-      "sourceFile": "",
-      "targetLengthMeters": 0.48,
-      "polyBudget": { "minTris": 1400, "maxTris": 2800 },
-      "textureSize": 1024,
-      "bakeSamples": 24,
-      "requiredAnchors": ["Anchor_Grip_R"],
-      "iconOutput": "T_UI_Icon_Crowbar.png",
-      "iconYawDeg": -32.0,
-      "iconPitchDeg": 12.0
-    },
-    {
-      "weaponId": "melee_baseball_bat",
-      "fbxName": "WP_FireAxe",
-      "category": "melee",
-      "sourceType": "proxy_reuse",
-      "sourceFile": "",
-      "targetLengthMeters": 0.84,
-      "polyBudget": { "minTris": 1800, "maxTris": 3500 },
-      "textureSize": 1024,
-      "bakeSamples": 24,
-      "requiredAnchors": ["Anchor_Grip_R", "Anchor_Grip_L"],
-      "iconOutput": "T_UI_Icon_FireAxe.png",
-      "iconYawDeg": -32.0,
-      "iconPitchDeg": 12.0
-    },
-    {
-      "weaponId": "melee_sledgehammer",
-      "fbxName": "WP_FireAxe",
-      "category": "melee",
-      "sourceType": "proxy_reuse",
-      "sourceFile": "",
-      "targetLengthMeters": 0.92,
-      "polyBudget": { "minTris": 1800, "maxTris": 3500 },
-      "textureSize": 1024,
-      "bakeSamples": 24,
-      "requiredAnchors": ["Anchor_Grip_R", "Anchor_Grip_L"],
-      "iconOutput": "T_UI_Icon_FireAxe.png",
       "iconYawDeg": -32.0,
       "iconPitchDeg": 12.0
     },
     {
       "weaponId": "gun_dmr_sks",
-      "fbxName": "WP_Carbine556",
+      "fbxName": "WP_DmrSks",
       "category": "firearm",
-      "sourceType": "proxy_reuse",
+      "sourceType": "blender_hardsurface",
       "sourceFile": "",
       "targetLengthMeters": 1.02,
-      "polyBudget": { "minTris": 3500, "maxTris": 8000 },
+      "polyBudget": { "minTris": 3500, "maxTris": 7800 },
       "textureSize": 1024,
       "bakeSamples": 24,
       "requiredAnchors": [
@@ -245,20 +251,22 @@
         "Anchor_IronSight",
         "Anchor_Mag",
         "Anchor_Rail",
-        "Anchor_Eject"
+        "Anchor_Eject",
+        "Anchor_Underbarrel",
+        "Anchor_Stock"
       ],
-      "iconOutput": "T_UI_Icon_Carbine556.png",
+      "iconOutput": "T_UI_Icon_DmrSks.png",
       "iconYawDeg": -32.0,
       "iconPitchDeg": 12.0
     },
     {
       "weaponId": "gun_sniper_308",
-      "fbxName": "WP_Carbine556",
+      "fbxName": "WP_Sniper308",
       "category": "firearm",
-      "sourceType": "proxy_reuse",
+      "sourceType": "blender_hardsurface",
       "sourceFile": "",
-      "targetLengthMeters": 1.18,
-      "polyBudget": { "minTris": 3500, "maxTris": 8000 },
+      "targetLengthMeters": 1.16,
+      "polyBudget": { "minTris": 3800, "maxTris": 8200 },
       "textureSize": 1024,
       "bakeSamples": 24,
       "requiredAnchors": [
@@ -269,9 +277,11 @@
         "Anchor_IronSight",
         "Anchor_Mag",
         "Anchor_Rail",
-        "Anchor_Eject"
+        "Anchor_Eject",
+        "Anchor_Underbarrel",
+        "Anchor_Stock"
       ],
-      "iconOutput": "T_UI_Icon_Carbine556.png",
+      "iconOutput": "T_UI_Icon_Sniper308.png",
       "iconYawDeg": -32.0,
       "iconPitchDeg": 12.0
     }
@@ -289,6 +299,17 @@
       "iconOutput": "T_UI_Icon_ModSuppressor.png"
     },
     {
+      "itemId": "mod_muzzle_brake",
+      "flag": "MuzzleBrake",
+      "fbxName": "WP_Mod_MuzzleBrake",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 450, "maxTris": 1800 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": ["Anchor_Muzzle"],
+      "iconOutput": "T_UI_Icon_ModMuzzleBrake.png"
+    },
+    {
       "itemId": "mod_red_dot",
       "flag": "Optic",
       "fbxName": "WP_Mod_RedDot",
@@ -298,6 +319,28 @@
       "bakeSamples": 24,
       "requiredAnchors": ["Anchor_Reticle"],
       "iconOutput": "T_UI_Icon_ModRedDot.png"
+    },
+    {
+      "itemId": "mod_scope_3x",
+      "flag": "Scope3x",
+      "fbxName": "WP_Mod_Scope3x",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 800, "maxTris": 2600 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": ["Anchor_Reticle"],
+      "iconOutput": "T_UI_Icon_ModScope3x.png"
+    },
+    {
+      "itemId": "mod_scope_6x",
+      "flag": "Scope6x",
+      "fbxName": "WP_Mod_Scope6x",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 900, "maxTris": 3200 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": ["Anchor_Reticle"],
+      "iconOutput": "T_UI_Icon_ModScope6x.png"
     },
     {
       "itemId": "mod_extended_mag",
@@ -311,6 +354,17 @@
       "iconOutput": "T_UI_Icon_ModExtMag.png"
     },
     {
+      "itemId": "mod_quick_mag",
+      "flag": "QuickMag",
+      "fbxName": "WP_Mod_QuickMag",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 500, "maxTris": 1800 },
+      "textureSize": 512,
+      "bakeSamples": 24,
+      "requiredAnchors": [],
+      "iconOutput": "T_UI_Icon_ModQuickMag.png"
+    },
+    {
       "itemId": "mod_tactical_light",
       "flag": "TacticalLight",
       "fbxName": "WP_Mod_TacLight",
@@ -322,92 +376,48 @@
       "iconOutput": "T_UI_Icon_ModTacLight.png"
     },
     {
-      "itemId": "mod_muzzle_brake",
-      "flag": "MuzzleBrake",
-      "fbxName": "WP_Mod_Suppressor",
-      "sourceType": "proxy_reuse",
-      "polyBudget": { "minTris": 500, "maxTris": 1800 },
-      "textureSize": 512,
-      "bakeSamples": 24,
-      "requiredAnchors": ["Anchor_Muzzle"],
-      "iconOutput": "T_UI_Icon_ModSuppressor.png"
-    },
-    {
-      "itemId": "mod_scope_3x",
-      "flag": "Scope3x",
-      "fbxName": "WP_Mod_RedDot",
-      "sourceType": "proxy_reuse",
-      "polyBudget": { "minTris": 500, "maxTris": 1800 },
-      "textureSize": 512,
-      "bakeSamples": 24,
-      "requiredAnchors": ["Anchor_Reticle"],
-      "iconOutput": "T_UI_Icon_ModRedDot.png"
-    },
-    {
-      "itemId": "mod_scope_6x",
-      "flag": "Scope6x",
-      "fbxName": "WP_Mod_RedDot",
-      "sourceType": "proxy_reuse",
-      "polyBudget": { "minTris": 500, "maxTris": 1800 },
-      "textureSize": 512,
-      "bakeSamples": 24,
-      "requiredAnchors": ["Anchor_Reticle"],
-      "iconOutput": "T_UI_Icon_ModRedDot.png"
-    },
-    {
-      "itemId": "mod_quick_mag",
-      "flag": "QuickMag",
-      "fbxName": "WP_Mod_ExtMag",
-      "sourceType": "proxy_reuse",
-      "polyBudget": { "minTris": 500, "maxTris": 1800 },
-      "textureSize": 512,
-      "bakeSamples": 24,
-      "requiredAnchors": [],
-      "iconOutput": "T_UI_Icon_ModExtMag.png"
-    },
-    {
       "itemId": "mod_laser_sight",
       "flag": "LaserSight",
-      "fbxName": "WP_Mod_TacLight",
-      "sourceType": "proxy_reuse",
-      "polyBudget": { "minTris": 500, "maxTris": 1800 },
+      "fbxName": "WP_Mod_LaserSight",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 500, "maxTris": 2000 },
       "textureSize": 512,
       "bakeSamples": 24,
       "requiredAnchors": [],
-      "iconOutput": "T_UI_Icon_ModTacLight.png"
+      "iconOutput": "T_UI_Icon_ModLaserSight.png"
     },
     {
       "itemId": "mod_vertical_grip",
       "flag": "VerticalGrip",
-      "fbxName": "",
-      "sourceType": "proxy_reuse",
-      "polyBudget": { "minTris": 0, "maxTris": 1800 },
+      "fbxName": "WP_Mod_VerticalGrip",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 500, "maxTris": 1800 },
       "textureSize": 512,
       "bakeSamples": 24,
-      "requiredAnchors": [],
-      "iconOutput": "T_UI_Icon_ModTacLight.png"
+      "requiredAnchors": ["Anchor_Grip_L"],
+      "iconOutput": "T_UI_Icon_ModVerticalGrip.png"
     },
     {
       "itemId": "mod_bipod",
       "flag": "Bipod",
-      "fbxName": "",
-      "sourceType": "proxy_reuse",
-      "polyBudget": { "minTris": 0, "maxTris": 1800 },
+      "fbxName": "WP_Mod_Bipod",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 650, "maxTris": 2400 },
       "textureSize": 512,
       "bakeSamples": 24,
       "requiredAnchors": [],
-      "iconOutput": "T_UI_Icon_ModTacLight.png"
+      "iconOutput": "T_UI_Icon_ModBipod.png"
     },
     {
       "itemId": "mod_tactical_stock",
       "flag": "TacticalStock",
-      "fbxName": "",
-      "sourceType": "proxy_reuse",
-      "polyBudget": { "minTris": 0, "maxTris": 1800 },
+      "fbxName": "WP_Mod_TacticalStock",
+      "sourceType": "blender_hardsurface",
+      "polyBudget": { "minTris": 550, "maxTris": 2200 },
       "textureSize": 512,
       "bakeSamples": 24,
       "requiredAnchors": [],
-      "iconOutput": "T_UI_Icon_ModTacLight.png"
+      "iconOutput": "T_UI_Icon_ModTacticalStock.png"
     }
   ]
 }

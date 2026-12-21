@@ -63,6 +63,8 @@ namespace ZSE.Game.Runtime
         private WeaponAttachmentFlags _activeFirearmAttachments = WeaponAttachmentFlags.None;
         private bool _holdMeleeInHand;
         private bool _holdFirearmInHand;
+        private Transform _cachedHeldLeftGripAnchor;
+        private bool _cachedHeldIsVerticalGrip;
 
         public Animator Animator => _animator;
         public bool HasValidHumanoidAvatar => _animator != null && _animator.avatar != null && _animator.avatar.isValid && _animator.avatar.isHuman;
@@ -218,6 +220,104 @@ namespace ZSE.Game.Runtime
                     ApplyFirearmAnchorPose(_activeFirearmWeaponId, _dynamicFirearmInstance.transform, _holdFirearmInHand && firearmAnchor == _anchorHandR);
                 }
             }
+
+            RefreshHeldWeaponLeftGripCache();
+        }
+
+        /// <summary>
+        /// Zero-GC lookup for the currently held weapon's left-hand grip anchor.
+        /// Prefers a mounted WorldMod_VerticalGrip's Anchor_Grip_L over the weapon's own Anchor_Grip_L.
+        /// </summary>
+        public bool TryGetHeldWeaponLeftGripAnchor(out Transform leftGripAnchor, out bool isVerticalGrip)
+        {
+            if (_cachedHeldLeftGripAnchor != null && !_cachedHeldLeftGripAnchor.gameObject.activeInHierarchy)
+            {
+                RefreshHeldWeaponLeftGripCache();
+            }
+
+            leftGripAnchor = _cachedHeldLeftGripAnchor;
+            isVerticalGrip = _cachedHeldIsVerticalGrip;
+            return leftGripAnchor != null;
+        }
+
+        private void RefreshHeldWeaponLeftGripCache()
+        {
+            _cachedHeldLeftGripAnchor = null;
+            _cachedHeldIsVerticalGrip = false;
+
+            if (IsFirearmHeldInHand && _dynamicFirearmInstance != null)
+            {
+                if (_mountedModsByFlag.TryGetValue(WeaponAttachmentFlags.VerticalGrip, out GameObject vertGripGo) &&
+                    vertGripGo != null && vertGripGo.activeSelf)
+                {
+                    Transform vertGripAnchor = FindDescendantTransform(vertGripGo.transform, "Anchor_Grip_L");
+                    if (vertGripAnchor != null)
+                    {
+                        _cachedHeldLeftGripAnchor = vertGripAnchor;
+                        _cachedHeldIsVerticalGrip = true;
+                        return;
+                    }
+                }
+
+                Transform weaponLeftGrip = FindActiveWeaponLeftGripExcludingInactiveMods(_dynamicFirearmInstance.transform, out bool foundVertGrip);
+                if (weaponLeftGrip != null)
+                {
+                    _cachedHeldLeftGripAnchor = weaponLeftGrip;
+                    _cachedHeldIsVerticalGrip = foundVertGrip;
+                    return;
+                }
+            }
+
+            if (IsMeleeHeldInHand && _dynamicMeleeInstance != null)
+            {
+                Transform meleeLeftGrip = FindDescendantTransform(_dynamicMeleeInstance.transform, "Anchor_Grip_L");
+                if (meleeLeftGrip != null)
+                {
+                    _cachedHeldLeftGripAnchor = meleeLeftGrip;
+                    _cachedHeldIsVerticalGrip = false;
+                }
+            }
+        }
+
+        private static Transform FindActiveWeaponLeftGripExcludingInactiveMods(Transform weaponRoot, out bool isVerticalGrip)
+        {
+            isVerticalGrip = false;
+            if (weaponRoot == null)
+            {
+                return null;
+            }
+
+            Transform underbarrel = FindDescendantTransform(weaponRoot, "Anchor_Underbarrel");
+            if (underbarrel != null)
+            {
+                for (int i = 0; i < underbarrel.childCount; i++)
+                {
+                    Transform modChild = underbarrel.GetChild(i);
+                    if (modChild == null || !modChild.gameObject.activeSelf)
+                    {
+                        continue;
+                    }
+
+                    if (string.Equals(modChild.name, "WorldMod_VerticalGrip", StringComparison.OrdinalIgnoreCase) ||
+                        modChild.name.IndexOf("VerticalGrip", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        Transform modGrip = FindDescendantTransform(modChild, "Anchor_Grip_L");
+                        if (modGrip != null)
+                        {
+                            isVerticalGrip = true;
+                            return modGrip;
+                        }
+                    }
+                }
+            }
+
+            Transform fallback = FindDescendantTransform(weaponRoot, "Anchor_Grip_L");
+            if (fallback != null && fallback.gameObject.activeInHierarchy)
+            {
+                return fallback;
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -331,8 +431,8 @@ namespace ZSE.Game.Runtime
             {
                 _dynamicMeleeInstance = Instantiate(prefab, anchor, worldPositionStays: false);
                 _dynamicMeleeInstance.name = $"WorldMelee_{resolvedId}";
-                ApplyMeleeAnchorPose(resolvedId, _dynamicMeleeInstance.transform, _holdMeleeInHand && anchor == _anchorHandR);
                 _dynamicMeleeInstance.transform.localScale = Vector3.one;
+                ApplyMeleeAnchorPose(resolvedId, _dynamicMeleeInstance.transform, _holdMeleeInHand && anchor == _anchorHandR);
                 StripCollidersAndLights(_dynamicMeleeInstance);
                 _activeMeleeWeaponId = resolvedId;
 
@@ -349,6 +449,8 @@ namespace ZSE.Game.Runtime
                     _crowbarAttachment.SetActive(true);
                 }
             }
+
+            RefreshHeldWeaponLeftGripCache();
         }
 
         private void ApplyFirearmWorldWeapon(
@@ -395,8 +497,8 @@ namespace ZSE.Game.Runtime
             {
                 _dynamicFirearmInstance = Instantiate(prefab, anchor, worldPositionStays: false);
                 _dynamicFirearmInstance.name = $"WorldFirearm_{resolvedId}";
-                ApplyFirearmAnchorPose(resolvedId, _dynamicFirearmInstance.transform, _holdFirearmInHand && anchor == _anchorHandR);
                 _dynamicFirearmInstance.transform.localScale = Vector3.one;
+                ApplyFirearmAnchorPose(resolvedId, _dynamicFirearmInstance.transform, _holdFirearmInHand && anchor == _anchorHandR);
                 StripCollidersAndLights(_dynamicFirearmInstance);
 
                 _activeFirearmWeaponId = resolvedId;
@@ -417,6 +519,8 @@ namespace ZSE.Game.Runtime
                     _pistolAttachment.SetActive(true);
                 }
             }
+
+            RefreshHeldWeaponLeftGripCache();
         }
 
         private Transform ResolveFirearmAnchor(string firearmWeaponId)
@@ -483,14 +587,17 @@ namespace ZSE.Game.Runtime
                 Vector3 handEuler = entry != null && entry.WorldHandEuler.sqrMagnitude > 0.01f
                     ? entry.WorldHandEuler
                     : new Vector3(-75f, 90f, 0f);
+                Quaternion targetRot = Quaternion.Euler(handEuler);
+                weaponTransform.localRotation = targetRot;
                 Transform gripR = FindDescendantTransform(weaponTransform, "Anchor_Grip_R");
                 if (gripR != null)
                 {
-                    handPos -= weaponTransform.InverseTransformPoint(gripR.position);
+                    Vector3 gripLocal = weaponTransform.InverseTransformPoint(gripR.position);
+                    Vector3 scaledGripLocal = Vector3.Scale(gripLocal, weaponTransform.localScale);
+                    handPos -= targetRot * scaledGripLocal;
                 }
 
                 weaponTransform.localPosition = handPos;
-                weaponTransform.localRotation = Quaternion.Euler(handEuler);
                 return;
             }
 
@@ -516,14 +623,17 @@ namespace ZSE.Game.Runtime
             {
                 Vector3 handPos = entry != null ? entry.WorldHandPos : Vector3.zero;
                 Vector3 handEuler = entry != null ? entry.WorldHandEuler : Vector3.zero;
+                Quaternion targetRot = Quaternion.Euler(handEuler);
+                weaponTransform.localRotation = targetRot;
                 Transform gripR = FindDescendantTransform(weaponTransform, "Anchor_Grip_R");
                 if (gripR != null)
                 {
-                    handPos -= weaponTransform.InverseTransformPoint(gripR.position);
+                    Vector3 gripLocal = weaponTransform.InverseTransformPoint(gripR.position);
+                    Vector3 scaledGripLocal = Vector3.Scale(gripLocal, weaponTransform.localScale);
+                    handPos -= targetRot * scaledGripLocal;
                 }
 
                 weaponTransform.localPosition = handPos;
-                weaponTransform.localRotation = Quaternion.Euler(handEuler);
                 return;
             }
 
@@ -578,6 +688,8 @@ namespace ZSE.Game.Runtime
                 StripCollidersAndLights(modInst);
                 _mountedModsByFlag[flag] = modInst;
             }
+
+            RefreshHeldWeaponLeftGripCache();
         }
 
         private void ClearMountedAttachments()
@@ -586,11 +698,13 @@ namespace ZSE.Game.Runtime
             {
                 if (kvp.Value != null)
                 {
+                    kvp.Value.SetActive(false);
                     DestroyRuntimeObject(kvp.Value);
                 }
             }
 
             _mountedModsByFlag.Clear();
+            RefreshHeldWeaponLeftGripCache();
         }
 
         private GameObject ResolveWorldWeaponPrefab(string weaponId)

@@ -275,6 +275,41 @@ ZONE_PRESETS = {
         "emission": (0.18, 1.0, 0.30, 1.0),
         "emission_strength": 2.4,
     },
+    "Zone_AwpOlive": {
+        "color": (0.030, 0.046, 0.018, 1.0),
+        "color_var": (0.056, 0.080, 0.032, 1.0),
+        "metallic": 0.02,
+        "roughness": 0.64,
+        "noise_scale": 140.0,
+        "bump_strength": 0.12,
+    },
+    "Zone_WalnutWood": {
+        "color": (0.072, 0.022, 0.007, 1.0),
+        "color_var": (0.155, 0.052, 0.016, 1.0),
+        "metallic": 0.0,
+        "roughness": 0.54,
+        "noise_scale": 16.0,
+        "wood_stretch": (1.0, 12.0, 1.0),
+        "bump_strength": 0.14,
+    },
+    "Zone_ForgedBladeDark": {
+        "color": (0.014, 0.014, 0.015, 1.0),
+        "color_var": (0.034, 0.031, 0.028, 1.0),
+        "metallic": 0.54,
+        "roughness": 0.62,
+        "noise_scale": 110.0,
+        "bump_strength": 0.14,
+    },
+    "Zone_FiberOpticRed": {
+        "color": (0.68, 0.05, 0.03, 1.0),
+        "color_var": (0.92, 0.12, 0.06, 1.0),
+        "metallic": 0.0,
+        "roughness": 0.16,
+        "noise_scale": 60.0,
+        "bump_strength": 0.0,
+        "emission": (0.95, 0.14, 0.06, 1.0),
+        "emission_strength": 1.8,
+    },
 }
 
 
@@ -986,21 +1021,34 @@ def build_cc0_carbine_556(weapon_entry, repo_root=REPO_ROOT):
     # Iron sight height: align cleanly with the M4A1 front sight post apex on Barrel
     iron_sight_z = (b_mx.z - 0.006) if barrel_obj else (top_rail_z + 0.024)
 
-    # Handguard / bottom rail center Y (between receiver front and gas block)
-    rail_y = base_mn.y - 0.105
-    # Measure underside of handguard at rail_y for Anchor_Rail
-    hg_verts = [v.co for v in (barrel_obj or base_obj).data.vertices if abs(v.co.y - rail_y) < 0.045]
+    # Handguard / bottom quad-rail & right-side rail coordinates (6-slot collision-free layout!)
+    under_y = base_mn.y - 0.100
+    hg_verts = [v.co for v in (barrel_obj or base_obj).data.vertices if abs(v.co.y - under_y) < 0.045]
     rail_z = min(p.z for p in hg_verts) if hg_verts else (muzzle_z - 0.030)
+    hg_right_x = min(p.x for p in hg_verts) if hg_verts else -0.0286
+    side_rail_y = base_mn.y - 0.145
+    # Measure stock rear face & comb height at 0.070m forward of buttplate (matches WP_Mod_TacticalStock!)
+    s_mn, s_mx = compute_world_bounds(stock_obj) if stock_obj else (all_mn, all_mx)
+    stock_anchor_y = s_mx.y - 0.070
+    comb_zs = [
+        v.co.z for v in (stock_obj or base_obj).data.vertices
+        if abs(v.co.y - stock_anchor_y) < 0.025 and abs(v.co.x) < 0.014
+    ]
+    stock_anchor_z = max(comb_zs) if comb_zs else (s_mx.z - 0.002)
+    # Clamp upward toward buffer-tube crest so cheek-riser saddle never clips the crane stock top
+    stock_anchor_z = max(stock_anchor_z, muzzle_z + 0.012)
 
     # Right-hand pistol grip palm center (just behind/below trigger)
     grip_r_y = trig_mx.y + 0.032
     grip_r_z = trig_mn.z - 0.038
 
     # Left-hand support grip center underneath forend handguard
-    grip_l_y = base_mn.y - 0.105
+    grip_l_y = under_y
     grip_l_z = rail_z - 0.014
 
-    # All anchors in Blender space (muzzle along -Y -> Unity +Z, +Z -> Unity +Y, +X -> Unity -X!)
+    # All 10 anchors in Blender space (muzzle along -Y -> Unity +Z, +Z -> Unity +Y, +X -> Unity -X!)
+    # Anchor_Rail sits rotated on the RIGHT quad-rail (-X Blender = +X Unity) so TacLight/Laser NEVER
+    # collide with VerticalGrip/Bipod on Anchor_Underbarrel!
     anchors = {
         "Anchor_Grip_R": ((0.0, grip_r_y, grip_r_z), (0.0, 0.0, 0.0)),
         "Anchor_Grip_L": ((0.005, grip_l_y, grip_l_z), (0.0, 0.0, 0.0)),
@@ -1008,7 +1056,9 @@ def build_cc0_carbine_556(weapon_entry, repo_root=REPO_ROOT):
         "Anchor_Optic": ((0.0, 0.5 * (base_mn.y + base_mx.y) - 0.012, top_rail_z), (0.0, 0.0, 0.0)),
         "Anchor_IronSight": ((0.0, base_mx.y - 0.035, iron_sight_z), (0.0, 0.0, 0.0)),
         "Anchor_Mag": ((0.0, 0.5 * (mag_mn.y + mag_mx.y) + 0.008, 0.5 * (mag_mn.z + mag_mx.z) + 0.035), (0.0, 0.0, 0.0)),
-        "Anchor_Rail": ((0.0, rail_y, rail_z), (0.0, 0.0, 0.0)),
+        "Anchor_Rail": ((hg_right_x, side_rail_y, muzzle_z), (0.0, math.pi * 0.5, 0.0)),
+        "Anchor_Underbarrel": ((0.0, under_y, rail_z), (0.0, 0.0, 0.0)),
+        "Anchor_Stock": ((0.0, stock_anchor_y, stock_anchor_z), (0.0, 0.0, 0.0)),
         "Anchor_Eject": ((-0.020, 0.5 * (ej_mn.y + ej_mx.y), 0.5 * (ej_mn.z + ej_mx.z)), (0.0, 0.0, 0.0)),
     }
 
@@ -1218,12 +1268,12 @@ def build_fire_axe(weapon_entry):
 
     smart_unwrap_uv(axe_obj, angle_deg=56.0, margin=0.014)
 
-    # Exact hand grip anchors (right-handed ready stance, Issue #6):
+    # Exact hand grip anchors (right-handed ready stance matching ref_pose_melee_twohand.jpg):
     # Grip_R (dominant hand) holds upper-mid hickory shaft near balance point;
-    # Grip_L (support hand) holds lower rubber grip so the left arm NEVER crosses over the right arm!
+    # Grip_L (support hand) holds lower rubber grip right above fawn's-foot flare!
     anchors = {
         "Anchor_Grip_R": ((0.0, -0.006 * sf, 0.22 * sf), (0.0, 0.0, 0.0)),
-        "Anchor_Grip_L": ((0.0, 0.002 * sf, -0.04 * sf), (0.0, 0.0, 0.0)),
+        "Anchor_Grip_L": ((0.0, 0.005 * sf, -0.068 * sf), (0.0, 0.0, 0.0)),
     }
     anchor_objs = create_anchor_empties(axe_obj, anchors)
     print(f"[WEAPON V2 CORE] Built {axe_obj.name} (Hard-Surface): {count_tris(axe_obj)} tris, len={target_len:.2f}m")
@@ -1594,6 +1644,140 @@ def _make_picatinny_rail_strip(prefix, y_rear, y_front, z_top, width_x=0.021, to
     return parts
 
 
+def _make_side_picatinny_rail_strip(prefix, x_outer, y_rear, y_front, z_center, height_z=0.020, tooth_count=5, mat="Zone_AnodizedAlu"):
+    """Builds a real notched right-flank (-X Blender) Picatinny rail strip facing outward (-X)."""
+    parts = []
+    length_y = abs(y_rear - y_front)
+    y_mid = 0.5 * (y_rear + y_front)
+    parts.append(make_hs_box(
+        f"{prefix}_SideRailBase",
+        (0.0042, length_y, height_z * 0.84),
+        (x_outer + 0.0042, y_mid, z_center),
+        bevel=0.0006, segments=1, mat=mat,
+    ))
+    step = length_y / max(1, tooth_count)
+    tooth_len = step * 0.54
+    for i in range(tooth_count):
+        ty = y_rear - (i + 0.5) * step
+        parts.append(make_hs_box(
+            f"{prefix}_SideTooth_{i}",
+            (0.0034, tooth_len, height_z),
+            (x_outer + 0.0017, ty, z_center),
+            bevel=0.0005, segments=1, mat=mat,
+        ))
+    return parts
+
+
+def _make_hollow_tube_section(name, stations, mat="Zone_AnodizedAlu", n_seg=20, bevel=0.0008):
+    """Builds a continuous thick-walled HOLLOW optical tube along Y with CLEAR unobstructed sightline.
+    stations: list of (y_pos, r_in, r_out, z_center).
+    """
+    bm = bmesh.new()
+    in_rings = []
+    out_rings = []
+    for y_val, r_in, r_out, zc in stations:
+        ri, ro = [], []
+        for i in range(n_seg):
+            a = 2.0 * math.pi * i / n_seg
+            ca, sa = math.cos(a), math.sin(a)
+            ri.append(bm.verts.new((ca * r_in, y_val, zc + sa * r_in)))
+            ro.append(bm.verts.new((ca * r_out, y_val, zc + sa * r_out)))
+        in_rings.append(ri)
+        out_rings.append(ro)
+    n_st = len(stations)
+    for k in range(n_st - 1):
+        for i in range(n_seg):
+            j = (i + 1) % n_seg
+            bm.faces.new((out_rings[k][i], out_rings[k + 1][i], out_rings[k + 1][j], out_rings[k][j]))
+            bm.faces.new((in_rings[k][j], in_rings[k + 1][j], in_rings[k + 1][i], in_rings[k][i]))
+    for i in range(n_seg):
+        j = (i + 1) % n_seg
+        bm.faces.new((out_rings[0][i], out_rings[0][j], in_rings[0][j], in_rings[0][i]))
+        bm.faces.new((out_rings[-1][j], out_rings[-1][i], in_rings[-1][i], in_rings[-1][j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if bevel > 0.0:
+        sharp = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(52.0)]
+        if sharp:
+            bmesh.ops.bevel(bm, geom=sharp, offset=bevel, segments=1, profile=0.5, affect="EDGES", clamp_overlap=True)
+    mesh = bpy.data.meshes.new(name + "_Mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    set_smooth_weighted(obj, 36.0)
+    assign_material(obj, mat)
+    return obj
+
+
+def _make_scope_glass_and_reticle(housing_obj, prefix, reticle_y, reticle_z, glass_y, glass_radius, reticle_half, reticle_mat_name, reticle_color=(0.95, 0.16, 0.10, 1.0)):
+    """Creates separate child Glass (Mat_WP_ReflexGlass) and ReticleQuad meshes for hollow scopes."""
+    bm_gl = bmesh.new()
+    gl_verts = []
+    for i in range(20):
+        a = 2.0 * math.pi * i / 20
+        gl_verts.append(bm_gl.verts.new((math.cos(a) * glass_radius, glass_y, reticle_z + math.sin(a) * glass_radius)))
+    gl_center = bm_gl.verts.new((0.0, glass_y - 0.0012, reticle_z))
+    for i in range(20):
+        j = (i + 1) % 20
+        bm_gl.faces.new((gl_center, gl_verts[i], gl_verts[j]))
+    bmesh.ops.recalc_face_normals(bm_gl, faces=bm_gl.faces)
+    uv_gl = bm_gl.loops.layers.uv.new("UVMap")
+    diam = max(1e-4, glass_radius * 2.0)
+    for f in bm_gl.faces:
+        for lp in f.loops:
+            lp[uv_gl].uv = (lp.vert.co.x / diam + 0.5, (lp.vert.co.z - reticle_z) / diam + 0.5)
+    gl_mesh = bpy.data.meshes.new(f"{prefix}_Glass_Mesh")
+    bm_gl.to_mesh(gl_mesh)
+    bm_gl.free()
+    glass_obj = bpy.data.objects.new(f"{prefix}_Glass", gl_mesh)
+    bpy.context.collection.objects.link(glass_obj)
+    glass_obj.parent = housing_obj
+    for p in glass_obj.data.polygons:
+        p.use_smooth = True
+    assign_material(glass_obj, get_or_create_special_material("Mat_WP_ReflexGlass", (0.24, 0.58, 0.66, 0.16), alpha=0.16))
+
+    bm_rq = bmesh.new()
+    hw = reticle_half
+    v0 = bm_rq.verts.new((-hw, reticle_y, reticle_z - hw))
+    v1 = bm_rq.verts.new((hw, reticle_y, reticle_z - hw))
+    v2 = bm_rq.verts.new((hw, reticle_y, reticle_z + hw))
+    v3 = bm_rq.verts.new((-hw, reticle_y, reticle_z + hw))
+    face_rq = bm_rq.faces.new((v0, v1, v2, v3))
+    uv_rq = bm_rq.loops.layers.uv.new("UVMap")
+    for lp, uv_c in zip(face_rq.loops, [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]):
+        lp[uv_rq].uv = uv_c
+    rq_mesh = bpy.data.meshes.new(f"{prefix}_ReticleQuad_Mesh")
+    bm_rq.to_mesh(rq_mesh)
+    bm_rq.free()
+    reticle_obj = bpy.data.objects.new(f"{prefix}_ReticleQuad", rq_mesh)
+    bpy.context.collection.objects.link(reticle_obj)
+    reticle_obj.parent = housing_obj
+    rmat = get_or_create_special_material(
+        reticle_mat_name,
+        reticle_color,
+        alpha=0.0,
+        emission=reticle_color,
+        emission_strength=4.2,
+    )
+    assign_material(reticle_obj, rmat)
+    rnt = rmat.node_tree
+    rbsdf = rnt.nodes.get("Principled BSDF")
+    if rbsdf and not rbsdf.inputs["Alpha"].is_linked:
+        rtc = rnt.nodes.new("ShaderNodeTexCoord")
+        rmap = rnt.nodes.new("ShaderNodeMapping")
+        rmap.inputs["Location"].default_value = (-0.5, -0.5, 0.0)
+        rnt.links.new(rtc.outputs["UV"], rmap.inputs["Vector"])
+        rlen = rnt.nodes.new("ShaderNodeVectorMath")
+        rlen.operation = "LENGTH"
+        rnt.links.new(rmap.outputs["Vector"], rlen.inputs[0])
+        rlt = rnt.nodes.new("ShaderNodeMath")
+        rlt.operation = "LESS_THAN"
+        rlt.inputs[1].default_value = 0.055
+        rnt.links.new(rlen.outputs["Value"], rlt.inputs[0])
+        rnt.links.new(rlt.outputs["Value"], rbsdf.inputs["Alpha"])
+    return glass_obj, reticle_obj
+
+
 def build_cc0_pistol_9mm(weapon_entry, repo_root=REPO_ROOT):
     """
     Imports verified CC0 1.0 High-Poly Glock 18 (cc0_pistol_9mm.obj), normalizes to 0.21m
@@ -1752,9 +1936,9 @@ def build_cc0_pistol_9mm(weapon_entry, repo_root=REPO_ROOT):
         "Anchor_Grip_R": ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
         "Anchor_Grip_L": ((0.012, -0.014, -0.006), (0.0, 0.0, 0.0)),
         "Anchor_Muzzle": ((0.0, muzzle_y - 0.005, bore_z), (0.0, 0.0, 0.0)),
-        "Anchor_Optic": ((0.0, rear_slide_y - 0.042, slide_top_z + 0.001), (0.0, 0.0, 0.0)),
+        "Anchor_Optic": ((0.0, rear_slide_y - 0.058, slide_top_z + 0.001), (0.0, 0.0, 0.0)),
         "Anchor_IronSight": ((0.0, rear_slide_y - 0.012, slide_top_z + 0.0038), (0.0, 0.0, 0.0)),
-        "Anchor_Mag": ((0.0, 0.008, mn.z + 0.088), (0.0, 0.0, 0.0)),
+        "Anchor_Mag": ((0.0, 0.002, mn.z + 0.024), (math.radians(-16.0), 0.0, 0.0)),
         "Anchor_Rail": ((0.0, rail_y, dust_bottom_z - 0.004), (0.0, 0.0, 0.0)),
         "Anchor_Eject": ((-0.014, rear_slide_y - 0.072, bore_z + 0.004), (0.0, 0.0, 0.0)),
     }
@@ -1858,6 +2042,8 @@ def build_smg_9mm(weapon_entry):
     parts.append(make_lofted_profile("MP5_Handguard", hg_rings, closed_ends=True, mat="Zone_TacticalPolymer", end_bevel=0.002))
     parts.append(make_hs_box("MP5_Handstop", (0.016, 0.014, 0.020), (0.0, -0.278, 0.056), (0.28, 0.0, 0.0), bevel=0.0018, segments=1, mat="Zone_TacticalPolymer"))
     parts.extend(_make_picatinny_rail_strip("MP5_BotRail", -0.185, -0.258, 0.060, width_x=0.020, tooth_count=5, mat="Zone_AnodizedAlu"))
+    # Compact right-side mini Picatinny rail (-X Blender = +X Unity) so TacLight/Laser clear underbarrel!
+    parts.extend(_make_side_picatinny_rail_strip("MP5_RightRail", -0.027, -0.205, -0.265, 0.084, height_z=0.018, tooth_count=4, mat="Zone_AnodizedAlu"))
 
     # 7. Polymer Navy Lower Receiver, Ergonomic Pistol Grip, Trigger Guard, Selector & Curved Mag
     parts.append(make_hs_box("MP5_LowerRec", (0.032, 0.145, 0.036), (0.0, -0.030, 0.058), bevel=0.0030, segments=2, mat="Zone_TacticalPolymer"))
@@ -1915,8 +2101,10 @@ def build_smg_9mm(weapon_entry):
         "Anchor_Muzzle": ((0.0, -0.375, bore_z), (0.0, 0.0, 0.0)),
         "Anchor_Optic": ((0.0, -0.055, rec_top_z + 0.006), (0.0, 0.0, 0.0)),
         "Anchor_IronSight": ((0.0, 0.055, fs_z), (0.0, 0.0, 0.0)),
-        "Anchor_Mag": ((0.0, -0.132, -0.032), (0.0, 0.0, 0.0)),
-        "Anchor_Rail": ((0.0, -0.222, 0.056), (0.0, 0.0, 0.0)),
+        "Anchor_Mag": ((0.0, -0.132, 0.024), (0.0, 0.0, 0.0)),
+        "Anchor_Rail": ((-0.027, -0.235, 0.084), (0.0, math.pi * 0.5, 0.0)),
+        "Anchor_Underbarrel": ((0.0, -0.222, 0.056), (0.0, 0.0, 0.0)),
+        "Anchor_Stock": ((0.0, 0.177, 0.106), (0.0, 0.0, 0.0)),
         "Anchor_Eject": ((-0.020, -0.064, 0.096), (0.0, 0.0, 0.0)),
     }
     anchor_objs = create_anchor_empties(weapon_obj, anchors)
@@ -2005,8 +2193,10 @@ def build_shotgun_12g(weapon_entry):
     # Dual steel pump action bars connecting forend to receiver
     for sx in (-1.0, 1.0):
         parts.append(make_hs_box(f"SG_ActionBar_{sx:+.0f}", (0.0038, 0.135, 0.0085), (sx * 0.016, -0.295, mag_tube_z + 0.004), bevel=0.0006, segments=1, mat="Zone_GunmetalSteel"))
-    # Bottom rail beneath pump forend / barrel clamp for TacLight
+    # Bottom rail beneath pump forend (VerticalGrip/Bipod) + compact right-side clamp rail (TacLight/Laser)
+    parts.extend(_make_picatinny_rail_strip("SG_PumpBotRail", -0.402, -0.478, mag_tube_z - 0.018, width_x=0.020, tooth_count=5, mat="Zone_AnodizedAlu"))
     parts.extend(_make_picatinny_rail_strip("SG_BotRail", -0.555, -0.618, mag_tube_z - 0.014, width_x=0.020, tooth_count=4, mat="Zone_AnodizedAlu"))
+    parts.extend(_make_side_picatinny_rail_strip("SG_RightRail", -0.020, -0.574, -0.626, 0.063, height_z=0.018, tooth_count=3, mat="Zone_AnodizedAlu"))
 
     weapon_obj = join_mesh_objects(parts, weapon_entry["fbxName"])
     bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
@@ -2019,8 +2209,10 @@ def build_shotgun_12g(weapon_entry):
         "Anchor_Muzzle": ((0.0, -0.658, bore_z), (0.0, 0.0, 0.0)),
         "Anchor_Optic": ((0.0, -0.140, rec_top_z + 0.006), (0.0, 0.0, 0.0)),
         "Anchor_IronSight": ((0.0, -0.052, rec_top_z + 0.015), (0.0, 0.0, 0.0)),
-        "Anchor_Mag": ((0.0, -0.145, 0.022), (0.0, 0.0, 0.0)),
-        "Anchor_Rail": ((0.0, -0.586, mag_tube_z - 0.018), (0.0, 0.0, 0.0)),
+        "Anchor_Mag": ((0.0, -0.145, 0.046), (0.0, 0.0, 0.0)),
+        "Anchor_Rail": ((-0.020, -0.600, 0.063), (0.0, math.pi * 0.5, 0.0)),
+        "Anchor_Underbarrel": ((0.0, pump_mid, mag_tube_z - 0.024), (0.0, 0.0, 0.0)),
+        "Anchor_Stock": ((0.0, 0.236, 0.048), (0.0, 0.0, 0.0)),
         "Anchor_Eject": ((-0.022, -0.148, 0.070), (0.0, 0.0, 0.0)),
     }
     anchor_objs = create_anchor_empties(weapon_obj, anchors)
@@ -2263,6 +2455,1018 @@ def build_crowbar(weapon_entry):
 
 
 # ---------------------------------------------------------------------------
+# 5. EXPANSION WEAPONS (5 Melee + SKS 7.62 + AWP .308)
+# ---------------------------------------------------------------------------
+
+def build_police_baton(weapon_entry):
+    """Tactical Steel Police Baton (WP_PoliceBaton, 0.58m, +Z shaft up, Origin = Anchor_Grip_R)."""
+    clear_scene()
+    parts = []
+    # Total Z: -0.110 (steel pommel end) -> +0.470 (beveled tip) = 0.580m
+    # 1. Brushed steel flared pommel cap + neck groove
+    parts.append(make_hs_cylinder("Baton_PommelBase", 0.0175, 0.0195, 0.014, 20, (0, 0, -0.103), bevel=0.0022, bevel_segments=2, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("Baton_PommelCollar", 0.0190, 0.0168, 0.012, 20, (0, 0, -0.091), bevel=0.0012, mat="Zone_DarkSteel"))
+
+    # 2. Contoured ribbed rubber grip sleeve (-0.086 -> +0.086)
+    grip_rings = []
+    n_seg = 16
+    for zg, rad in [
+        (-0.086, 0.0154), (-0.060, 0.0166), (-0.010, 0.0176),
+        (0.040, 0.0170), (0.086, 0.0158),
+    ]:
+        grip_rings.append([(math.cos(2 * math.pi * i / n_seg) * rad, math.sin(2 * math.pi * i / n_seg) * rad, zg) for i in range(n_seg)])
+    parts.append(make_lofted_profile("Baton_GripCore", grip_rings, closed_ends=True, mat="Zone_GripRubber", end_bevel=0.0010))
+    for idx in range(13):
+        rz = -0.074 + idx * 0.0122
+        t = (rz + 0.086) / 0.172
+        rad = 0.0168 + 0.0019 * math.sin(t * math.pi)
+        parts.append(make_hs_cylinder(f"Baton_GripRib_{idx}", rad, rad, 0.0062, 12, (0, 0, rz), bevel=0.0, mat="Zone_TacticalPolymer"))
+
+    # 3. Iconic flanged round steel handguard ring/disc (+0.086 -> +0.106)
+    parts.append(make_hs_cylinder("Baton_GuardRear", 0.0195, 0.0225, 0.006, 16, (0, 0, 0.089), bevel=0.0010, mat="Zone_DarkSteel"))
+    parts.append(make_hs_cylinder("Baton_GuardDisc", 0.0345, 0.0345, 0.0085, 22, (0, 0, 0.096), bevel=0.0020, bevel_segments=2, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("Baton_GuardFront", 0.0225, 0.0185, 0.007, 16, (0, 0, 0.103), bevel=0.0010, mat="Zone_DarkSteel"))
+
+    # 4. Matte tactical steel shaft with subtle taper + locking collar + domed impact tip
+    parts.append(make_hs_cylinder("Baton_LockCollar", 0.0164, 0.0156, 0.016, 16, (0, 0, 0.114), bevel=0.0010, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("Baton_ShaftMain", 0.0146, 0.0130, 0.332, 18, (0, 0, 0.288), bevel=0.0010, mat="Zone_DarkSteel"))
+    parts.append(make_hs_cylinder("Baton_TipBand", 0.0134, 0.0132, 0.010, 18, (0, 0, 0.452), bevel=0.0008, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("Baton_TipDome", 0.0130, 0.0068, 0.015, 18, (0, 0, 0.4625), bevel=0.0024, bevel_segments=2, mat="Zone_GunmetalSteel"))
+
+    obj = join_mesh_objects(parts, weapon_entry["fbxName"])
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    smart_unwrap_uv(obj, angle_deg=56.0, margin=0.014)
+    anchors = {"Anchor_Grip_R": ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))}
+    anchor_objs = create_anchor_empties(obj, anchors)
+    print(f"[WEAPON V2 CORE] Built {obj.name}: {count_tris(obj)} tris, len=0.58m")
+    return obj, anchor_objs, [], {"preserve_existing_uv": False}
+
+
+def build_machete(weapon_entry):
+    """Full-Tang Tactical Bush Machete (WP_Machete, 0.56m, +Z blade up, -Y edge forward)."""
+    clear_scene()
+    parts = []
+    # Total Z: -0.085 (pommel butt) -> +0.475 (tip) = 0.560m
+    # 1. Full-tang exposed steel core through entire handle (-0.084 -> +0.095)
+    tang_stations = [
+        (-0.084,  0.004, 0.022),
+        (-0.064, -0.014, 0.024),
+        (-0.025, -0.017, 0.019),
+        ( 0.032, -0.016, 0.019),
+        ( 0.072, -0.019, 0.020),
+        ( 0.092, -0.034, 0.020),  # Lower finger-guard choil hook!
+        ( 0.105, -0.018, 0.020),
+    ]
+    tang_rings = []
+    for zt, ye, ys in tang_stations:
+        tang_rings.append([(-0.0034, ye, zt), (0.0034, ye, zt), (0.0034, ys, zt), (-0.0034, ys, zt)])
+    parts.append(make_lofted_profile("Mac_FullTang", tang_rings, closed_ends=True, mat="Zone_DarkSteel", end_bevel=0.0008))
+
+    # 2. Two-tone grip scales matching ref_weapons_melee_5.jpg: black rear butt + warm wood mid-scale + front finger bolster
+    rear_scale_stations = [
+        (-0.080,  0.002, 0.022),
+        (-0.060, -0.013, 0.023),
+        (-0.036, -0.016, 0.019),
+    ]
+    wood_scale_stations = [
+        (-0.035, -0.0155, 0.0185),
+        ( 0.005, -0.0155, 0.0180),
+        ( 0.056, -0.0170, 0.0192),
+        ( 0.080, -0.0220, 0.0195),
+        ( 0.089, -0.0315, 0.0190),
+    ]
+    for sx in (-1.0, 1.0):
+        x_in, x_out = sx * 0.0035, sx * 0.0118
+        for sname, sts, smat in (("RearScale", rear_scale_stations, "Zone_GripRubber"), ("WoodScale", wood_scale_stations, "Zone_HickoryWood")):
+            rings = []
+            for zs, ye, ys in sts:
+                ym = 0.5 * (ye + ys)
+                xr_min, xr_max = min(x_in, x_out), max(x_in, x_out)
+                if sx > 0:
+                    rings.append([(xr_min, ye, zs), (xr_max, ye + 0.003, zs), (xr_max, ym, zs), (xr_max, ys - 0.003, zs), (xr_min, ys, zs)])
+                else:
+                    rings.append([(xr_max, ye, zs), (xr_min, ye + 0.003, zs), (xr_min, ym, zs), (xr_min, ys - 0.003, zs), (xr_max, ys, zs)])
+            parts.append(make_lofted_profile(f"Mac_{sname}_{sx:+.0f}", rings, closed_ends=True, mat=smat, end_bevel=0.0018))
+
+    # 3 recessed Allen tang bolts + hollow lanyard hole rim at pommel
+    for bz, by in ((-0.056, 0.005), (-0.006, 0.002), (0.050, 0.002)):
+        parts.append(make_hs_cylinder(f"Mac_Bolt_{bz:+.3f}", 0.0038, 0.0038, 0.0258, 8, (0, by, bz), (0, math.pi * 0.5, 0), bevel=0.0005, mat="Zone_GunmetalSteel"))
+    # Hollow pommel lanyard ring accent
+    parts.append(make_hs_cylinder("Mac_LanyardRing", 0.0046, 0.0046, 0.0095, 10, (0, 0.012, -0.072), (0, math.pi * 0.5, 0), bevel=0.0006, mat="Zone_BoreDark"))
+
+    # 3. Broad Dark Forged Machete Blade + Bright Dual-Beveled Honed Cutting Edge (-Y)
+    blade_specs = [
+        # (z, y_edge(-Y), y_spine(+Y), half_thick_spine, y_bevel_shoulder)
+        (0.102, -0.0215, 0.0200, 0.0030, -0.0135),
+        (0.165, -0.0255, 0.0215, 0.0030, -0.0155),
+        (0.245, -0.0295, 0.0225, 0.0029, -0.0180),
+        (0.325, -0.0335, 0.0225, 0.0027, -0.0205),
+        (0.388, -0.0345, 0.0215, 0.0025, -0.0205),
+        (0.432, -0.0275, 0.0185, 0.0021, -0.0155),
+        (0.460, -0.0130, 0.0138, 0.0014, -0.0055),
+        (0.475,  0.0085, 0.0105, 0.0006,  0.0088),
+    ]
+    flat_rings, edge_rings = [], []
+    for zb, ye, ys, ht, y_bev in blade_specs:
+        flat_rings.append([
+            (-ht * 0.78, ys, zb), (ht * 0.78, ys, zb),
+            (ht, y_bev, zb), (ht * 0.58, ye * 0.85 + y_bev * 0.15, zb),
+            (-ht * 0.58, ye * 0.85 + y_bev * 0.15, zb), (-ht, y_bev, zb),
+        ])
+        edge_rings.append([
+            (-ht * 0.94, y_bev + 0.0010, zb), (ht * 0.94, y_bev + 0.0010, zb),
+            (0.00035, ye, zb), (-0.00035, ye, zb),
+        ])
+    parts.append(make_lofted_profile("Mac_BladeForged", flat_rings, closed_ends=True, mat="Zone_ForgedBladeDark", end_bevel=0.0))
+    parts.append(make_lofted_profile("Mac_BladeHonedEdge", edge_rings, closed_ends=True, mat="Zone_HonedSteel", end_bevel=0.0))
+
+    # Crisp fuller stamp rib along blade spine
+    for sx in (-1.0, 1.0):
+        parts.append(make_hs_box(f"Mac_SpineBevel_{sx:+.0f}", (0.0009, 0.0055, 0.255), (sx * 0.0027, 0.013, 0.245), bevel=0.0003, segments=1, mat="Zone_DarkSteel"))
+
+    obj = join_mesh_objects(parts, weapon_entry["fbxName"])
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    smart_unwrap_uv(obj, angle_deg=56.0, margin=0.014)
+    anchors = {"Anchor_Grip_R": ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))}
+    anchor_objs = create_anchor_empties(obj, anchors)
+    print(f"[WEAPON V2 CORE] Built {obj.name}: {count_tris(obj)} tris, len=0.56m")
+    return obj, anchor_objs, [], {"preserve_existing_uv": False}
+
+
+def build_pipe_wrench(weapon_entry):
+    """Heavy Cast-Iron Red Pipe Wrench (WP_PipeWrench, 0.48m, +Z jaws up, -Y jaw mouth forward)."""
+    clear_scene()
+    parts = []
+    # Total Z: -0.165 (hanging eye tip) -> +0.315 (top of curved upper hook jaw) = 0.480m
+    # 1. Heavy Red Cast-Iron I-Beam Handle (-0.130 -> +0.165)
+    parts.append(make_hs_box("PW_HandleWeb", (0.0095, 0.024, 0.295), (0.0, 0.002, 0.018), bevel=0.0014, segments=1, mat="Zone_FireAxeRed"))
+    parts.append(make_hs_box("PW_FlangeFront", (0.022, 0.011, 0.300), (0.0, -0.012, 0.020), bevel=0.0022, segments=2, mat="Zone_FireAxeRed"))
+    parts.append(make_hs_box("PW_FlangeBack", (0.022, 0.011, 0.300), (0.0, 0.016, 0.020), bevel=0.0022, segments=2, mat="Zone_FireAxeRed"))
+    # Hollow hanging eye loop at bottom of handle (-0.165 -> -0.125)
+    for sx_y in (-0.012, 0.014):
+        parts.append(make_hs_box(f"PW_EyeSide_{sx_y:+.3f}", (0.020, 0.009, 0.036), (0.0, sx_y, -0.140), bevel=0.0018, segments=1, mat="Zone_FireAxeRed"))
+    parts.append(make_hs_box("PW_EyeEnd", (0.020, 0.034, 0.012), (0.0, 0.001, -0.159), bevel=0.0026, segments=2, mat="Zone_FireAxeRed"))
+
+    # 2. Massive Cast-Iron Red Jaw Housing / Frame (+0.150 -> +0.268) with open slot window for adjusting nut!
+    parts.append(make_hs_box("PW_HouseNeck", (0.030, 0.048, 0.026), (0.0, -0.004, 0.162), bevel=0.0028, segments=2, mat="Zone_FireAxeRed"))
+    parts.append(make_hs_box("PW_HouseFront", (0.032, 0.024, 0.088), (0.0, -0.024, 0.214), bevel=0.0026, segments=2, mat="Zone_FireAxeRed"))
+    parts.append(make_hs_box("PW_HouseBack", (0.030, 0.020, 0.082), (0.0, 0.022, 0.210), bevel=0.0024, segments=2, mat="Zone_FireAxeRed"))
+    parts.append(make_hs_box("PW_HouseTopBridge", (0.033, 0.068, 0.022), (0.0, -0.002, 0.260), bevel=0.0028, segments=2, mat="Zone_FireAxeRed"))
+    # Side rivets & pivot pin on jaw housing
+    for pz in (0.172, 0.256):
+        parts.append(make_hs_cylinder(f"PW_Pin_{pz:.3f}", 0.0052, 0.0052, 0.036, 10, (0, -0.024, pz), (0, math.pi * 0.5, 0), bevel=0.0008, mat="Zone_GunmetalSteel"))
+
+    # 3. Knurled Steel Adjusting Ring Nut (prominent in housing window around z=0.212!)
+    parts.append(make_hs_cylinder("PW_AdjNutCore", 0.0205, 0.0205, 0.026, 18, (0, 0.000, 0.212), bevel=0.0014, mat="Zone_GunmetalSteel"))
+    for i in range(14):
+        ang = 2.0 * math.pi * i / 14
+        parts.append(make_hs_box(
+            f"PW_NutKnurl_{i}",
+            (0.0034, 0.0034, 0.023),
+            (math.cos(ang) * 0.0212, math.sin(ang) * 0.0212, 0.212),
+            (0.0, 0.0, ang),
+            bevel=0.0005, segments=1, mat="Zone_DarkSteel",
+        ))
+
+    # 4. Adjustable Forged Steel Upper Hook Jaw (threaded shank + curved L-hook + sharp teeth!)
+    parts.append(make_hs_box("PW_HookShank", (0.022, 0.026, 0.168), (0.0, 0.000, 0.228), bevel=0.0018, segments=1, mat="Zone_GunmetalSteel"))
+    # Thread serrations along rear (+Y) & bottom of upper jaw shank
+    for t_idx in range(10):
+        tz = 0.148 + t_idx * 0.0115
+        if 0.194 <= tz <= 0.230:
+            continue
+        parts.append(make_hs_box(f"PW_Thread_{t_idx}", (0.023, 0.0045, 0.0042), (0, 0.0135, tz), bevel=0.0005, segments=1, mat="Zone_DarkSteel"))
+
+    # Curved 90-degree forged upper L-hook swept cleanly along perpendicular YZ spline normals (zero twist!)
+    hook_pts = [
+        ( 0.000, 0.278, 0.0115, 0.0135),
+        (-0.008, 0.296, 0.0115, 0.0135),
+        (-0.032, 0.305, 0.0115, 0.0132),
+        (-0.064, 0.302, 0.0115, 0.0128),
+        (-0.090, 0.286, 0.0115, 0.0122),
+        (-0.098, 0.260, 0.0115, 0.0118),
+        (-0.094, 0.228, 0.0112, 0.0115),
+    ]
+    hook_rings = []
+    n_hk = len(hook_pts)
+    for idx, (cy, cz, hx, hn) in enumerate(hook_pts):
+        if idx == 0:
+            ty, tz = hook_pts[1][0] - cy, hook_pts[1][1] - cz
+        elif idx == n_hk - 1:
+            ty, tz = cy - hook_pts[idx - 1][0], cz - hook_pts[idx - 1][1]
+        else:
+            ty = hook_pts[idx + 1][0] - hook_pts[idx - 1][0]
+            tz = hook_pts[idx + 1][1] - hook_pts[idx - 1][1]
+        tl = math.hypot(ty, tz) or 1.0
+        ty /= tl
+        tz /= tl
+        ny, nz = tz, -ty
+        # Chamfered octagonal forged jaw cross-section
+        hook_rings.append([
+            (-hx * 0.82, cy - ny * hn, cz - nz * hn),
+            ( hx * 0.82, cy - ny * hn, cz - nz * hn),
+            ( hx,        cy - ny * hn * 0.65, cz - nz * hn * 0.65),
+            ( hx,        cy + ny * hn * 0.65, cz + nz * hn * 0.65),
+            ( hx * 0.82, cy + ny * hn, cz + nz * hn),
+            (-hx * 0.82, cy + ny * hn, cz + nz * hn),
+            (-hx,        cy + ny * hn * 0.65, cz + nz * hn * 0.65),
+            (-hx,        cy - ny * hn * 0.65, cz - nz * hn * 0.65),
+        ])
+    parts.append(make_lofted_profile("PW_UpperHookJaw", hook_rings, closed_ends=True, mat="Zone_GunmetalSteel", end_bevel=0.0014))
+    # 7 angled honed gripping teeth seated directly into the inner (+Y) jaw face
+    for i in range(7):
+        t = i / 6.0
+        ty = -0.084 - t * 0.003
+        tz = 0.230 + t * 0.044
+        parts.append(make_hs_box(f"PW_UpperTooth_{i}", (0.020, 0.0075, 0.0044), (0.0, ty, tz), (-0.42, 0.0, 0.0), bevel=0.0005, segments=1, mat="Zone_HonedSteel"))
+
+    # 5. Fixed Forged Steel Lower Heel Jaw extending forward toward -Y from red housing
+    parts.append(make_hs_box("PW_HeelJawBody", (0.024, 0.036, 0.056), (0.0, -0.044, 0.228), (0.08, 0.0, 0.0), bevel=0.0020, segments=2, mat="Zone_GunmetalSteel"))
+    for i in range(6):
+        tz = 0.205 + i * 0.0092
+        parts.append(make_hs_box(f"PW_LowerTooth_{i}", (0.023, 0.0075, 0.0046), (0.0, -0.060, tz), (0.42, 0.0, 0.0), bevel=0.0005, segments=1, mat="Zone_HonedSteel"))
+
+    obj = join_mesh_objects(parts, weapon_entry["fbxName"])
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    smart_unwrap_uv(obj, angle_deg=56.0, margin=0.014)
+    anchors = {"Anchor_Grip_R": ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))}
+    anchor_objs = create_anchor_empties(obj, anchors)
+    print(f"[WEAPON V2 CORE] Built {obj.name}: {count_tris(obj)} tris, len=0.48m")
+    return obj, anchor_objs, [], {"preserve_existing_uv": False}
+
+
+def build_baseball_bat(weapon_entry):
+    """Lathe-Turned Hickory Baseball Bat with Spiral Grip Tape (WP_BaseballBat, 0.84m)."""
+    clear_scene()
+    parts = []
+    # Total Z: -0.175 (knob bottom) -> +0.665 (barrel crown) = 0.840m
+    # 1. Smoothly lathe-turned ash wood bat profile (24 radial segments!)
+    profile = [
+        (-0.175, 0.0155),
+        (-0.168, 0.0255),
+        (-0.156, 0.0268),
+        (-0.145, 0.0195),
+        (-0.132, 0.0142),
+        (-0.080, 0.0138),
+        ( 0.000, 0.0144),
+        ( 0.085, 0.0154),
+        ( 0.165, 0.0172),
+        ( 0.245, 0.0212),
+        ( 0.325, 0.0264),
+        ( 0.405, 0.0308),
+        ( 0.495, 0.0328),
+        ( 0.585, 0.0332),
+        ( 0.642, 0.0315),
+        ( 0.658, 0.0250),
+        ( 0.665, 0.0125),
+    ]
+    n_seg = 24
+    bat_rings = []
+    for zb, rb in profile:
+        bat_rings.append([(math.cos(2 * math.pi * i / n_seg) * rb, math.sin(2 * math.pi * i / n_seg) * rb, zb) for i in range(n_seg)])
+    parts.append(make_lofted_profile("Bat_WoodBody", bat_rings, closed_ends=True, mat="Zone_HickoryWood", end_bevel=0.0012))
+
+    # 2. Continuous lofted spiral-wrapped black grip tape (-0.142 -> +0.162, clean helical ridges!)
+    def bat_radius(z):
+        for i in range(len(profile) - 1):
+            z0, r0 = profile[i]
+            z1, r1 = profile[i + 1]
+            if z0 <= z <= z1:
+                t = (z - z0) / max(1e-5, z1 - z0)
+                return r0 + (r1 - r0) * t
+        return 0.014
+
+    tape_rings = []
+    t_seg = 18
+    n_steps = 46
+    for k in range(n_steps):
+        u = k / float(n_steps - 1)
+        zw = -0.140 + u * 0.298
+        base_r = bat_radius(zw) + 0.0014
+        ring = []
+        for i in range(t_seg):
+            a = 2.0 * math.pi * i / t_seg
+            # True helical overlap wave running around the shaft like wrapped athletic tape!
+            phase = (zw / 0.022 + a / (2.0 * math.pi)) % 1.0
+            bump = 0.0014 * (phase if phase < 0.85 else (1.0 - phase) / 0.15)
+            r = base_r + bump
+            ring.append((math.cos(a) * r, math.sin(a) * r, zw))
+        tape_rings.append(ring)
+    parts.append(make_lofted_profile("Bat_SpiralTape", tape_rings, closed_ends=True, mat="Zone_GripRubber", end_bevel=0.0008))
+    # Crisp tape finishing collar band at upper end
+    rw_top = bat_radius(0.158) + 0.0026
+    parts.append(make_hs_cylinder("Bat_TapeCollar", rw_top, rw_top + 0.0006, 0.014, 18, (0, 0, 0.160), bevel=0.0007, mat="Zone_TacticalPolymer"))
+
+    obj = join_mesh_objects(parts, weapon_entry["fbxName"])
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    smart_unwrap_uv(obj, angle_deg=56.0, margin=0.014)
+
+    # Tight stacked 2-hand baseball grip matching ref_pose_melee_twohand.jpg! (~0.095m spacing!)
+    anchors = {
+        "Anchor_Grip_L": ((0.0, 0.0, -0.095), (0.0, 0.0, 0.0)),
+        "Anchor_Grip_R": ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
+    }
+    anchor_objs = create_anchor_empties(obj, anchors)
+    print(f"[WEAPON V2 CORE] Built {obj.name}: {count_tris(obj)} tris, len=0.84m")
+    return obj, anchor_objs, [], {"preserve_existing_uv": False}
+
+
+def build_sledgehammer(weapon_entry):
+    """Heavy Forged Octagonal Sledgehammer (WP_Sledgehammer, 0.92m, +Z shaft up)."""
+    clear_scene()
+    parts = []
+    # Total Z: -0.440 (butt end) -> +0.480 (top of head) = 0.920m
+    # 1. Long ovalized hickory handle (-0.440 -> +0.476)
+    z_samples = [
+        (-0.440, 0.0175, 0.0240),
+        (-0.390, 0.0160, 0.0220),
+        (-0.240, 0.0155, 0.0210),
+        (-0.100, 0.0158, 0.0215),
+        ( 0.080, 0.0165, 0.0225),
+        ( 0.250, 0.0176, 0.0240),
+        ( 0.370, 0.0190, 0.0265),
+        ( 0.474, 0.0202, 0.0285),
+    ]
+    n_seg = 16
+    wood_rings, rubber_rings = [], []
+    for zs, rx, ry in z_samples:
+        ring = [(math.cos(2 * math.pi * i / n_seg) * rx, math.sin(2 * math.pi * i / n_seg) * ry, zs) for i in range(n_seg)]
+        if zs >= -0.140:
+            wood_rings.append(ring)
+        if zs <= -0.100:
+            rubber_rings.append([(p[0] * 1.12, p[1] * 1.10, p[2]) for p in ring])
+    parts.append(make_lofted_profile("Sledge_WoodShaft", wood_rings, closed_ends=True, mat="Zone_HickoryWood", end_bevel=0.0014))
+    parts.append(make_lofted_profile("Sledge_RubberGrip", rubber_rings, closed_ends=True, mat="Zone_GripRubber", end_bevel=0.0020))
+    # Subtle grip traction ribs along lower rubber sleeve (matches heavy industrial sledgehammer!)
+    for gi in range(9):
+        gz = -0.405 + gi * 0.033
+        parts.append(make_hs_cylinder(f"Sledge_GripRib_{gi}", 0.0205, 0.0205, 0.006, 16, (0, 0, gz), bevel=0.0008, mat="Zone_TacticalPolymer"))
+    # Subtle grip cuff ring at top of rubber sleeve (-0.100) + flared steel butt cap
+    parts.append(make_hs_cylinder("Sledge_GripCuff", 0.0222, 0.0222, 0.010, 16, (0, 0, -0.100), bevel=0.0012, mat="Zone_TacticalPolymer"))
+    parts.append(make_hs_cylinder("Sledge_ButtCap", 0.0245, 0.0220, 0.012, 16, (0, 0, -0.434), bevel=0.0018, mat="Zone_GripRubber"))
+    # Overstrike protective collar + twin hex retaining bolts under head
+    parts.append(make_hs_cylinder("Sledge_Overstrike", 0.0265, 0.0290, 0.024, 16, (0, 0, 0.368), bevel=0.0016, mat="Zone_DarkSteel"))
+    for bz in (0.363, 0.375):
+        parts.append(make_hs_cylinder(f"Sledge_Pin_{bz:.3f}", 0.0040, 0.0040, 0.056, 8, (0, 0, bz), (0, math.pi * 0.5, 0), bevel=0.0006, mat="Zone_GunmetalSteel"))
+
+    # 2. Massive Forged Octagonal Steel Sledgehammer Head (Z = 0.380 -> 0.476, Y = -0.098 -> +0.098!)
+    head_stations = [
+        # (y_pos, half_x, half_z, chamfer_ratio)
+        (-0.098, 0.032, 0.036, 0.56),  # Chamfered striking crown edge (-Y)
+        (-0.088, 0.041, 0.046, 0.56),  # Outer beveled face flare
+        (-0.052, 0.043, 0.048, 0.56),
+        (-0.028, 0.041, 0.046, 0.56),  # Slight waist near eye
+        ( 0.000, 0.040, 0.045, 0.56),
+        ( 0.028, 0.041, 0.046, 0.56),
+        ( 0.052, 0.043, 0.048, 0.56),
+        ( 0.088, 0.041, 0.046, 0.56),
+        ( 0.098, 0.032, 0.036, 0.56),  # Rear chamfered striking face (+Y)
+    ]
+    zc = 0.428
+    # Main dark forged steel body (-0.088 -> +0.088)
+    body_rings = []
+    for yp, hx, hz, cr in head_stations[1:-1]:
+        body_rings.append([
+            (-hx * cr, yp, zc + hz), (hx * cr, yp, zc + hz),
+            (hx, yp, zc + hz * cr), (hx, yp, zc - hz * cr),
+            (hx * cr, yp, zc - hz), (-hx * cr, yp, zc - hz),
+            (-hx, yp, zc - hz * cr), (-hx, yp, zc + hz * cr),
+        ])
+    parts.append(make_lofted_profile("Sledge_HeadBody", body_rings, closed_ends=True, mat="Zone_ForgedBladeDark", end_bevel=0.0018))
+    # Bright honed steel beveled striking caps on both -Y and +Y ends!
+    for end_name, st_a, st_b in (
+        ("FrontFace", head_stations[0], head_stations[1]),
+        ("RearFace", head_stations[-2], head_stations[-1]),
+    ):
+        f_rings = []
+        for yp, hx, hz, cr in (st_a, st_b):
+            f_rings.append([
+                (-hx * cr, yp, zc + hz), (hx * cr, yp, zc + hz),
+                (hx, yp, zc + hz * cr), (hx, yp, zc - hz * cr),
+                (hx * cr, yp, zc - hz), (-hx * cr, yp, zc - hz),
+                (-hx, yp, zc - hz * cr), (-hx, yp, zc + hz * cr),
+            ])
+        parts.append(make_lofted_profile(f"Sledge_{end_name}", f_rings, closed_ends=True, mat="Zone_HonedSteel", end_bevel=0.0010))
+    # Steel eye wedge peeking out top of hammer head
+    parts.append(make_hs_box("Sledge_TopWedge", (0.014, 0.046, 0.008), (0.0, 0.0, 0.476), bevel=0.0015, segments=1, mat="Zone_GunmetalSteel"))
+
+    obj = join_mesh_objects(parts, weapon_entry["fbxName"])
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    smart_unwrap_uv(obj, angle_deg=56.0, margin=0.014)
+
+    # 2-hand wide sledgehammer stance matching ref_pose_melee_twohand.jpg!
+    anchors = {
+        "Anchor_Grip_L": ((0.0, 0.0, -0.340), (0.0, 0.0, 0.0)),
+        "Anchor_Grip_R": ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
+    }
+    anchor_objs = create_anchor_empties(obj, anchors)
+    print(f"[WEAPON V2 CORE] Built {obj.name}: {count_tris(obj)} tris, len=0.92m")
+    return obj, anchor_objs, [], {"preserve_existing_uv": False}
+
+
+def build_dmr_sks(weapon_entry):
+    """Classic 7.62x39 SKS Semi-Auto Walnut DMR (WP_DmrSks, 1.02m, Blender -Y Forward, +Z Up)."""
+    clear_scene()
+    parts = []
+    rx = math.pi * 0.5
+    # Frame: Origin (0,0,0) = Anchor_Grip_R (semi-pistol wrist); buttplate rear = +0.295; muzzle = -0.725 (1.020m!)
+    bore_z = 0.088
+    rec_top_z = 0.112
+
+    # 1. Sculpted One-Piece Oiled Walnut Stock (grain along Y via Zone_WalnutWood!)
+    stock_profile = [
+        # (y, half_x, half_z, z_center)
+        ( 0.285, 0.0195, 0.056, -0.008),  # Butt junction
+        ( 0.220, 0.0185, 0.046,  0.004),  # Comb anchor zone (top ~+0.050, width 0.037)
+        ( 0.130, 0.0170, 0.036,  0.016),  # Mid buttstock taper
+        ( 0.045, 0.0155, 0.026,  0.014),  # Rear comb drop into wrist
+        ( 0.000, 0.0150, 0.022,  0.002),  # Semi-pistol wrist (Anchor_Grip_R!)
+        (-0.045, 0.0162, 0.024,  0.034),  # Behind trigger guard
+        (-0.095, 0.0185, 0.026,  0.056),  # Under receiver rear
+        (-0.240, 0.0192, 0.028,  0.062),  # Receiver mid / mag skirt
+        (-0.340, 0.0188, 0.027,  0.068),  # Forend wood body
+        (-0.445, 0.0168, 0.023,  0.072),  # Forend front taper
+        (-0.478, 0.0150, 0.019,  0.076),  # Stock ferrule nose cap
+    ]
+    stock_rings = []
+    for yp, hx, hz, zc in stock_profile:
+        ring = []
+        for i in range(14):
+            a = 2.0 * math.pi * i / 14
+            ring.append((math.cos(a) * hx, yp, zc + math.sin(a) * hz))
+        stock_rings.append(ring)
+    parts.append(make_lofted_profile("SKS_WalnutStock", stock_rings, closed_ends=True, mat="Zone_WalnutWood", end_bevel=0.0020))
+
+    # Stamped steel buttplate + trapdoor plate + screws + rear sling swivel
+    parts.append(make_hs_box("SKS_Buttplate", (0.040, 0.014, 0.114), (0.0, 0.289, -0.008), (0.05, 0.0, 0.0), bevel=0.0032, segments=2, mat="Zone_DarkSteel"))
+    parts.append(make_hs_cylinder("SKS_ButtTrap", 0.009, 0.009, 0.004, 10, (0.0, 0.296, -0.008), (rx, 0, 0), bevel=0.0006, mat="Zone_GunmetalSteel"))
+    for sz in (-0.048, 0.032):
+        parts.append(make_hs_cylinder(f"SKS_ButtScrew_{sz:+.3f}", 0.0032, 0.0032, 0.005, 8, (0, 0.296, sz), (rx, 0, 0), bevel=0.0004, mat="Zone_HonedSteel"))
+    parts.append(make_hs_box("SKS_SlingSwivel", (0.006, 0.016, 0.012), (0.0, 0.180, -0.044), bevel=0.0012, segments=1, mat="Zone_GunmetalSteel"))
+    # Side receiver optic mount bracket + twin clamping levers + crossbolts
+    parts.append(make_hs_box("SKS_SideRailMount", (0.008, 0.130, 0.022), (0.021, -0.155, 0.088), bevel=0.0012, segments=1, mat="Zone_AnodizedAlu"))
+    for sy_b in (-0.115, -0.195):
+        parts.append(make_hs_cylinder(f"SKS_CrossBolt_{sy_b:.3f}", 0.0045, 0.0045, 0.046, 10, (0, sy_b, 0.072), (0, math.pi * 0.5, 0), bevel=0.0006, mat="Zone_GunmetalSteel"))
+    # Upper wooden handguard ventilation recess accents (both sides!) + front bayonet lug
+    for sx in (-0.0155, 0.0155):
+        for vi in range(3):
+            parts.append(make_hs_box(f"SKS_HGVent_{sx:+.3f}_{vi}", (0.0022, 0.026, 0.007), (sx, -0.325 - vi * 0.046, 0.112), bevel=0.0004, segments=1, mat="Zone_BoreDark"))
+    parts.append(make_hs_box("SKS_BayonetLug", (0.012, 0.032, 0.014), (0, -0.635, 0.068), bevel=0.0010, segments=1, mat="Zone_DarkSteel"))
+
+    # 2. Steel Receiver Housing + Sleek Rounded Sloped Dust Cover + Chromed Bolt Carrier
+    rec_rings = []
+    for yr, z_bot, z_top, s in (
+        (-0.018, 0.050, 0.068, 0.84),  # Sleek tapered rear tang blending into walnut wrist!
+        (-0.036, 0.054, 0.096, 0.94),
+        (-0.058, 0.056, rec_top_z, 1.00),
+        (-0.254, 0.056, rec_top_z, 1.00),
+        (-0.278, 0.060, 0.104, 0.92),
+    ):
+        z_sh = z_bot + (z_top - z_bot) * 0.72
+        z_up = z_bot + (z_top - z_bot) * 0.93
+        rec_rings.append([
+            (-0.0185 * s, yr, z_bot), (0.0185 * s, yr, z_bot),
+            (0.0188 * s, yr, z_sh), (0.0140 * s, yr, z_up),
+            (0.0, yr, z_top),
+            (-0.0140 * s, yr, z_up), (-0.0188 * s, yr, z_sh),
+        ])
+    parts.append(make_lofted_profile("SKS_Receiver", rec_rings, closed_ends=True, mat="Zone_DarkSteel", end_bevel=0.0016))
+    # Gleaming chromed bolt carrier inside right-side ejection cutout (-X Blender) + charging knob
+    parts.append(make_hs_box("SKS_BoltCarrier", (0.0065, 0.088, 0.022), (-0.0172, -0.172, 0.091), bevel=0.0014, segments=1, mat="Zone_HonedSteel"))
+    parts.append(make_hs_cylinder("SKS_ChargeStem", 0.0046, 0.0046, 0.024, 10, (-0.028, -0.158, 0.092), (0, math.pi * 0.5, 0), bevel=0.0006, mat="Zone_HonedSteel"))
+    parts.append(make_hs_cylinder("SKS_ChargeKnob", 0.0074, 0.0060, 0.012, 12, (-0.040, -0.158, 0.092), (0, math.pi * 0.5, 0), bevel=0.0010, mat="Zone_HonedSteel"))
+
+    # 3. Sharp Iconic Fixed Angled 10-Round Steel Box Magazine + Trigger Guard + Curved Trigger
+    mag_rings = [
+        [(-0.0135, -0.104, 0.052), (0.0135, -0.104, 0.052), (0.0135, -0.236, 0.052), (-0.0135, -0.236, 0.052)],
+        [(-0.0125, -0.114, 0.006), (0.0125, -0.114, 0.006), (0.0125, -0.214, 0.028), (-0.0125, -0.214, 0.028)],
+        [(-0.0108, -0.124, -0.018), (0.0108, -0.124, -0.018), (0.0108, -0.176, -0.004), (-0.0108, -0.176, -0.004)],
+    ]
+    parts.append(make_lofted_profile("SKS_FixedMag", mag_rings, closed_ends=True, mat="Zone_GunmetalSteel", end_bevel=0.0014))
+    parts.append(make_hs_box("SKS_TrigGuard", (0.013, 0.058, 0.022), (0.0, -0.072, 0.022), bevel=0.0018, segments=1, mat="Zone_DarkSteel"))
+    parts.append(make_hs_box("SKS_Trigger", (0.0045, 0.006, 0.018), (0.0, -0.068, 0.024), (0.30, 0.0, 0.0), bevel=0.0008, segments=1, mat="Zone_GunmetalSteel"))
+
+    # 4. Low-Profile Top Optic Picatinny Rail + Rear Tangent Leaf Sight
+    parts.extend(_make_picatinny_rail_strip("SKS_TopRail", -0.072, -0.232, rec_top_z + 0.008, width_x=0.021, tooth_count=10, mat="Zone_AnodizedAlu"))
+    parts.append(make_hs_box("SKS_RearSightBase", (0.018, 0.044, 0.020), (0.0, -0.268, rec_top_z + 0.009), bevel=0.0012, segments=1, mat="Zone_DarkSteel"))
+    parts.append(make_hs_box("SKS_RearSightLeaf", (0.014, 0.036, 0.005), (0.0, -0.270, rec_top_z + 0.022), (0.06, 0.0, 0.0), bevel=0.0008, segments=1, mat="Zone_GunmetalSteel"))
+
+    # 5. Upper Wooden Handguard + Steel Retaining Ferrules + Gas Tube
+    parts.append(make_hs_cylinder("SKS_GasTube", 0.0096, 0.0096, 0.280, 14, (0.0, -0.405, 0.114), (rx, 0, 0), bevel=0.0008, mat="Zone_DarkSteel"))
+    hg_rings = []
+    for yh in (-0.288, -0.320, -0.435, -0.466):
+        hg_rings.append([
+            (-0.0145, yh, 0.098), (0.0145, yh, 0.098),
+            (0.0155, yh, 0.118), (0.010, yh, 0.128), (0.0, yh, 0.130),
+            (-0.010, yh, 0.128), (-0.0155, yh, 0.118),
+        ])
+    parts.append(make_lofted_profile("SKS_UpperWoodHG", hg_rings, closed_ends=True, mat="Zone_WalnutWood", end_bevel=0.0016))
+    for yf in (-0.284, -0.472):
+        parts.append(make_hs_cylinder(f"SKS_Ferrule_{yf:.3f}", 0.0175, 0.0175, 0.014, 14, (0.0, yf, 0.104), (rx, 0, 0), bevel=0.0010, mat="Zone_DarkSteel"))
+
+    # 6. Long Slender 7.62 Barrel + Gas Block + Cleaning Rod + Ringed Front Sight Hood
+    parts.append(make_hs_cylinder("SKS_Barrel", 0.0092, 0.0106, 0.465, 18, (0.0, -0.492, bore_z), (rx, 0, 0), bevel=0.0008, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("SKS_Bore", 0.0046, 0.0046, 0.012, 12, (0.0, -0.722, bore_z), (rx, 0, 0), bevel=0.0, mat="Zone_BoreDark"))
+    parts.append(make_hs_box("SKS_GasBlock", (0.018, 0.036, 0.044), (0.0, -0.542, 0.102), bevel=0.0018, segments=1, mat="Zone_DarkSteel"))
+    # Iconic under-barrel cleaning rod!
+    parts.append(make_hs_cylinder("SKS_CleaningRod", 0.0032, 0.0032, 0.235, 10, (0.0, -0.588, 0.072), (rx, 0, 0), bevel=0.0005, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("SKS_RodTip", 0.0048, 0.0048, 0.010, 10, (0.0, -0.706, 0.072), (rx, 0, 0), bevel=0.0006, mat="Zone_GunmetalSteel"))
+
+    # Front sight tower + hollow circular ring hood + post (elevated cleanly above TopRail sightline!)
+    fs_y, fs_z = -0.695, 0.136
+    parts.append(make_hs_box("SKS_FrontTower", (0.014, 0.020, 0.054), (0.0, fs_y, 0.106), bevel=0.0014, segments=1, mat="Zone_DarkSteel"))
+    parts.append(_make_hollow_tube_section("SKS_FrontHood", [(fs_y + 0.007, 0.0078, 0.0102, fs_z), (fs_y - 0.007, 0.0078, 0.0102, fs_z)], mat="Zone_DarkSteel", n_seg=14, bevel=0.0005))
+    parts.append(make_hs_box("SKS_FrontPost", (0.0018, 0.0022, 0.009), (0.0, fs_y, fs_z - 0.0035), bevel=0.0, segments=1, mat="Zone_DarkSteel"))
+
+    # 7. Compact Underbarrel Picatinny Rail (VerticalGrip/Bipod) + Right-Side Mini Rail (TacLight/Laser)
+    parts.extend(_make_picatinny_rail_strip("SKS_UnderRail", -0.365, -0.445, 0.042, width_x=0.020, tooth_count=5, mat="Zone_AnodizedAlu"))
+    parts.extend(_make_side_picatinny_rail_strip("SKS_RightRail", -0.025, -0.425, -0.485, 0.074, height_z=0.018, tooth_count=4, mat="Zone_AnodizedAlu"))
+
+    weapon_obj = join_mesh_objects(parts, weapon_entry["fbxName"])
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    smart_unwrap_uv(weapon_obj, angle_deg=56.0, margin=0.014)
+
+    # All 10 anchors (buttplate rear at +0.296 -> Anchor_Stock at +0.226 = exact 0.070m!)
+    anchors = {
+        "Anchor_Grip_R": ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
+        "Anchor_Grip_L": ((0.004, -0.350, 0.038), (0.0, 0.0, 0.0)),
+        "Anchor_Muzzle": ((0.0, -0.725, bore_z), (0.0, 0.0, 0.0)),
+        "Anchor_Optic": ((0.0, -0.152, rec_top_z + 0.008), (0.0, 0.0, 0.0)),
+        "Anchor_IronSight": ((0.0, -0.268, fs_z), (0.0, 0.0, 0.0)),
+        "Anchor_Mag": ((0.0, -0.155, 0.042), (0.0, 0.0, 0.0)),
+        "Anchor_Rail": ((-0.025, -0.455, 0.074), (0.0, math.pi * 0.5, 0.0)),
+        "Anchor_Underbarrel": ((0.0, -0.405, 0.036), (0.0, 0.0, 0.0)),
+        "Anchor_Stock": ((0.0, 0.226, 0.048), (0.0, 0.0, 0.0)),
+        "Anchor_Eject": ((-0.022, -0.172, 0.092), (0.0, 0.0, 0.0)),
+    }
+    anchor_objs = create_anchor_empties(weapon_obj, anchors)
+    print(f"[WEAPON V2 CORE] Built {weapon_obj.name} (7.62 SKS): {count_tris(weapon_obj)} tris, len=1.02m")
+    return weapon_obj, anchor_objs, [], {"preserve_existing_uv": False}
+
+
+def build_sniper_308(weapon_entry):
+    """Accuracy International .308 AWP Olive Thumbhole Sniper (WP_Sniper308, 1.16m)."""
+    clear_scene()
+    parts = []
+    rx = math.pi * 0.5
+    # Frame: Origin (0,0,0) = Anchor_Grip_R (thumbhole pistol grip bridge); buttpad rear = +0.340; muzzle = -0.820 (1.160m!)
+    bore_z = 0.094
+    rec_top_z = 0.118
+
+    # 1. Iconic Matte Olive Polymer Chassis (Zone_AwpOlive) with TRUE HOLLOW THUMBHOLE!
+    # 1a. Front chassis block + sculpted forend (-0.025 -> -0.470)
+    parts.append(make_hs_box("AWP_ChassisMid", (0.042, 0.235, 0.056), (0.0, -0.145, 0.062), bevel=0.0040, segments=2, mat="Zone_AwpOlive"))
+    parts.append(make_hs_box("AWP_Forend", (0.040, 0.230, 0.048), (0.0, -0.355, 0.066), bevel=0.0038, segments=2, mat="Zone_AwpOlive"))
+    parts.append(make_hs_box("AWP_ForendCap", (0.036, 0.024, 0.040), (0.0, -0.468, 0.068), bevel=0.0032, segments=2, mat="Zone_AwpOlive"))
+    # 1b. Sculpted ergonomic pistol grip bridge sweeping rearward (front edge of oval thumbhole!)
+    grip_rings = [
+        [(-0.017, -0.028, 0.056), (0.017, -0.028, 0.056), (0.017, 0.026, 0.056), (-0.017, 0.026, 0.056)],
+        [(-0.016, -0.020, 0.008), (0.016, -0.020, 0.008), (0.016, 0.020, 0.008), (-0.016, 0.020, 0.008)],
+        [(-0.017, -0.012, -0.036), (0.017, -0.012, -0.036), (0.017, 0.036, -0.036), (-0.017, 0.036, -0.036)],
+        [(-0.018,  0.004, -0.056), (0.018,  0.004, -0.056), (0.018, 0.058, -0.056), (-0.018, 0.058, -0.056)],
+    ]
+    parts.append(make_lofted_profile("AWP_GripBridge", grip_rings, closed_ends=True, mat="Zone_AwpOlive", end_bevel=0.0038))
+    # 1c. Upper comb beam spanning OVER thumbhole with curved inner corner gussets!
+    parts.append(make_hs_box("AWP_ThumbUpperBar", (0.034, 0.195, 0.030), (0.0, 0.068, 0.065), bevel=0.0045, segments=2, mat="Zone_AwpOlive"))
+    # 1d. Lower curved toe bar spanning UNDER thumbhole
+    toe_rings = [
+        [(-0.017, 0.034, -0.056), (0.017, 0.034, -0.056), (0.017, 0.034, -0.026), (-0.017, 0.034, -0.026)],
+        [(-0.017, 0.088, -0.062), (0.017, 0.088, -0.062), (0.017, 0.088, -0.034), (-0.017, 0.088, -0.034)],
+        [(-0.017, 0.158, -0.056), (0.017, 0.158, -0.056), (0.017, 0.158, -0.024), (-0.017, 0.158, -0.024)],
+    ]
+    parts.append(make_lofted_profile("AWP_ThumbLowerBar", toe_rings, closed_ends=True, mat="Zone_AwpOlive", end_bevel=0.0036))
+    # 4 smooth interior corner fillet gussets turning the rectangular slot into an iconic AWP OVAL thumbhole!
+    for gy, gz, grot in (
+        (0.030,  0.044,  0.78),
+        (0.148,  0.044, -0.78),
+        (0.148, -0.020,  0.78),
+        (0.036, -0.022, -0.78),
+    ):
+        parts.append(make_hs_box(f"AWP_HoleFillet_{gy:.3f}_{gz:+.3f}", (0.032, 0.040, 0.024), (0.0, gy, gz), (grot, 0.0, 0.0), bevel=0.0040, segments=2, mat="Zone_AwpOlive"))
+    # 1e. Thick rear buttstock block behind thumbhole (y=+0.152 -> +0.312) with monopod hook notch!
+    parts.append(make_hs_box("AWP_ButtMain", (0.042, 0.162, 0.122), (0.0, 0.233, 0.008), bevel=0.0052, segments=2, mat="Zone_AwpOlive"))
+    parts.append(make_hs_box("AWP_ButtToeStep", (0.040, 0.068, 0.020), (0.0, 0.278, -0.056), bevel=0.0036, segments=2, mat="Zone_AwpOlive"))
+
+    # Recessed dark steel chassis assembly bolts on both olive flanks (signature AWP detail!)
+    for bx_y, bx_z in ((-0.415, 0.068), (-0.285, 0.068), (-0.115, 0.068), (0.205, 0.032), (0.265, 0.032), (0.220, -0.026)):
+        parts.append(make_hs_cylinder(f"AWP_Bolt_{bx_y:.3f}_{bx_z:.3f}", 0.0042, 0.0042, 0.045, 8, (0, bx_y, bx_z), (0, math.pi * 0.5, 0), bevel=0.0006, mat="Zone_DarkSteel"))
+
+    # 2. Raised Black Cheekpiece + Thick Ribbed Rubber Recoil Pad (rear face at +0.340!)
+    parts.append(make_hs_box("AWP_Cheekpiece", (0.040, 0.112, 0.018), (0.0, 0.252, 0.073), bevel=0.0032, segments=2, mat="Zone_TacticalPolymer"))
+    parts.append(make_hs_box("AWP_RecoilPad", (0.043, 0.028, 0.126), (0.0, 0.326, 0.008), bevel=0.0052, segments=2, mat="Zone_GripRubber"))
+    for i in range(6):
+        rz = -0.040 + i * 0.019
+        parts.append(make_hs_box(f"AWP_PadRib_{i}", (0.040, 0.0045, 0.008), (0.0, 0.339, rz), bevel=0.0008, segments=1, mat="Zone_TacticalPolymer"))
+
+    # 3. Machined Flat-Sided Bolt-Action Steel Receiver + Oversized Bolt Knob (-X Right Side!)
+    parts.append(make_hs_box("AWP_Receiver", (0.038, 0.228, 0.042), (0.0, -0.145, 0.098), bevel=0.0035, segments=2, mat="Zone_DarkSteel"))
+    parts.append(make_hs_cylinder("AWP_BoltBody", 0.0105, 0.0105, 0.092, 14, (-0.014, -0.148, 0.098), (rx, 0, 0), bevel=0.0008, mat="Zone_HonedSteel"))
+    parts.append(make_hs_cylinder("AWP_BoltShroud", 0.0145, 0.0135, 0.026, 14, (0.0, -0.022, 0.098), (rx, 0, 0), bevel=0.0012, mat="Zone_GunmetalSteel"))
+    # Iconic swept-down bolt handle + big round matte black knob protruding on RIGHT side (-X)!
+    parts.append(make_hs_box("AWP_BoltArm", (0.034, 0.009, 0.009), (-0.028, -0.068, 0.082), (0.0, 0.62, -0.15), bevel=0.0012, segments=1, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("AWP_BoltKnob", 0.0115, 0.0115, 0.024, 16, (-0.044, -0.062, 0.064), (0.0, 0.40, 0.0), bevel=0.0052, bevel_segments=2, mat="Zone_TacticalPolymer"))
+
+    # 4. Full-Length Raised Top Picatinny Rail + Trigger Guard + Detachable 5-Round Steel Mag
+    parts.extend(_make_picatinny_rail_strip("AWP_TopRail", -0.038, -0.252, rec_top_z + 0.008, width_x=0.021, tooth_count=14, mat="Zone_AnodizedAlu"))
+    parts.append(make_hs_box("AWP_TrigGuard", (0.015, 0.056, 0.026), (0.0, -0.056, 0.022), bevel=0.0020, segments=1, mat="Zone_DarkSteel"))
+    parts.append(make_hs_box("AWP_Trigger", (0.0045, 0.006, 0.018), (0.0, -0.052, 0.025), (0.30, 0.0, 0.0), bevel=0.0008, segments=1, mat="Zone_GunmetalSteel"))
+    # Detachable straight 5-rd .308 box magazine
+    parts.append(make_hs_box("AWP_Magazine", (0.028, 0.092, 0.096), (0.0, -0.168, -0.004), bevel=0.0020, segments=2, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_box("AWP_MagBasepad", (0.031, 0.096, 0.010), (0.0, -0.168, -0.054), bevel=0.0014, segments=1, mat="Zone_DarkSteel"))
+    for sx in (-0.0145, 0.0145):
+        parts.append(make_hs_box(f"AWP_MagRib_{sx:+.3f}", (0.002, 0.016, 0.072), (sx, -0.168, -0.002), bevel=0.0005, segments=1, mat="Zone_DarkSteel"))
+
+    # 5. Long Heavy Free-Floating Fluted .308 Barrel + Integral Target Muzzle Brake!
+    parts.append(make_hs_cylinder("AWP_Barrel", 0.0110, 0.0132, 0.515, 18, (0.0, -0.512, bore_z), (rx, 0, 0), bevel=0.0008, mat="Zone_DarkSteel"))
+    for f_i in range(6):
+        ang = 2.0 * math.pi * f_i / 6
+        parts.append(make_hs_box(
+            f"AWP_Flute_{f_i}",
+            (0.0036, 0.340, 0.0024),
+            (math.cos(ang) * 0.0120, -0.515, bore_z + math.sin(ang) * 0.0120),
+            (0.0, ang, 0.0),
+            bevel=0.0004, segments=1, mat="Zone_GunmetalSteel",
+        ))
+    # Integral crowned muzzle brake at front (-0.768 -> -0.820)
+    parts.append(make_hs_cylinder("AWP_BrakeCollar", 0.0155, 0.0138, 0.016, 16, (0.0, -0.774, bore_z), (rx, 0, 0), bevel=0.0010, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_box("AWP_BrakeTop", (0.028, 0.042, 0.008), (0.0, -0.799, bore_z + 0.011), bevel=0.0012, segments=1, mat="Zone_DarkSteel"))
+    parts.append(make_hs_box("AWP_BrakeBot", (0.028, 0.042, 0.008), (0.0, -0.799, bore_z - 0.011), bevel=0.0012, segments=1, mat="Zone_DarkSteel"))
+    parts.append(make_hs_box("AWP_BrakeWallMid", (0.028, 0.008, 0.026), (0.0, -0.798, bore_z), bevel=0.0010, segments=1, mat="Zone_DarkSteel"))
+    parts.append(make_hs_box("AWP_BrakeFront", (0.028, 0.008, 0.026), (0.0, -0.816, bore_z), bevel=0.0012, segments=1, mat="Zone_DarkSteel"))
+    parts.append(make_hs_cylinder("AWP_Bore", 0.0062, 0.0062, 0.014, 12, (0.0, -0.816, bore_z), (rx, 0, 0), bevel=0.0, mat="Zone_BoreDark"))
+
+    # 6. Front Underbarrel Picatinny Rail (Bipod/Grip) + Right-Side Mini Rail (TacLight/Laser)
+    parts.extend(_make_picatinny_rail_strip("AWP_UnderRail", -0.375, -0.462, 0.044, width_x=0.020, tooth_count=6, mat="Zone_AnodizedAlu"))
+    parts.extend(_make_side_picatinny_rail_strip("AWP_RightRail", -0.026, -0.395, -0.455, 0.070, height_z=0.018, tooth_count=4, mat="Zone_AnodizedAlu"))
+
+    weapon_obj = join_mesh_objects(parts, weapon_entry["fbxName"])
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    smart_unwrap_uv(weapon_obj, angle_deg=56.0, margin=0.014)
+
+    # All 10 anchors (buttpad rear at +0.340 -> Anchor_Stock at +0.270 = exact 0.070m!)
+    anchors = {
+        "Anchor_Grip_R": ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
+        "Anchor_Grip_L": ((0.004, -0.325, 0.040), (0.0, 0.0, 0.0)),
+        "Anchor_Muzzle": ((0.0, -0.820, bore_z), (0.0, 0.0, 0.0)),
+        "Anchor_Optic": ((0.0, -0.145, rec_top_z + 0.008), (0.0, 0.0, 0.0)),
+        "Anchor_IronSight": ((0.0, -0.045, rec_top_z + 0.014), (0.0, 0.0, 0.0)),
+        "Anchor_Mag": ((0.0, -0.168, 0.038), (0.0, 0.0, 0.0)),
+        "Anchor_Rail": ((-0.026, -0.425, 0.070), (0.0, math.pi * 0.5, 0.0)),
+        "Anchor_Underbarrel": ((0.0, -0.418, 0.038), (0.0, 0.0, 0.0)),
+        "Anchor_Stock": ((0.0, 0.270, 0.076), (0.0, 0.0, 0.0)),
+        "Anchor_Eject": ((-0.022, -0.152, 0.098), (0.0, 0.0, 0.0)),
+    }
+    anchor_objs = create_anchor_empties(weapon_obj, anchors)
+    print(f"[WEAPON V2 CORE] Built {weapon_obj.name} (.308 AWP Olive): {count_tris(weapon_obj)} tris, len=1.16m")
+    return weapon_obj, anchor_objs, [], {"preserve_existing_uv": False}
+
+
+# ---------------------------------------------------------------------------
+# 6. EXPANSION ATTACHMENTS (8 New Hard-Surface Tactical Mods, 512px Bake)
+# ---------------------------------------------------------------------------
+
+def build_mod_muzzle_brake(att_entry):
+    """2-Chamber Side-Vented Tactical Muzzle Brake (WP_Mod_MuzzleBrake, Origin = rear thread collar)."""
+    clear_scene()
+    parts = []
+    rx = math.pi * 0.5
+    # Rear threaded collar + hex wrench flats (0.0 -> -0.022)
+    parts.append(make_hs_cylinder("MB_ThreadCollar", 0.0145, 0.0145, 0.010, 18, (0, -0.005, 0), (rx, 0, 0), bevel=0.0008, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("MB_HexWrench", 0.0168, 0.0168, 0.012, 6, (0, -0.016, 0), (rx, 0, 0), bevel=0.0012, mat="Zone_DarkSteel"))
+
+    # Hollow 2-chamber side-baffle brake body (-0.022 -> -0.074)
+    parts.append(make_hs_box("MB_TopRailPlate", (0.026, 0.052, 0.0072), (0, -0.048, 0.0122), bevel=0.0014, segments=2, mat="Zone_DarkSteel"))
+    parts.append(make_hs_box("MB_BotRailPlate", (0.026, 0.052, 0.0072), (0, -0.048, -0.0122), bevel=0.0014, segments=2, mat="Zone_DarkSteel"))
+    # Rear bulkhead, central baffle divider & front muzzle bulkhead (narrower/shorter to eliminate coplanar Z-fighting!)
+    for b_name, by, blen in (("RearWall", -0.025, 0.007), ("MidBaffle", -0.048, 0.008), ("FrontWall", -0.070, 0.008)):
+        parts.append(make_hs_box(f"MB_{b_name}", (0.0236, blen, 0.020), (0, by, 0), bevel=0.0012, segments=1, mat="Zone_GunmetalSteel"))
+    # Subtle side deflector lips
+    for sx in (-1.0, 1.0):
+        parts.append(make_hs_box(f"MB_DeflectRear_{sx:+.0f}", (0.0038, 0.008, 0.018), (sx * 0.0125, -0.036, 0), (0, 0, sx * 0.25), bevel=0.0006, segments=1, mat="Zone_DarkSteel"))
+        parts.append(make_hs_box(f"MB_DeflectFront_{sx:+.0f}", (0.0038, 0.008, 0.018), (sx * 0.0125, -0.060, 0), (0, 0, sx * 0.25), bevel=0.0006, segments=1, mat="Zone_DarkSteel"))
+    # Front chamfered muzzle ring & dark recessed bore
+    parts.append(make_hs_cylinder("MB_FrontRing", 0.0122, 0.0145, 0.006, 16, (0, -0.074, 0), (rx, 0, 0), bevel=0.0008, mat="Zone_DarkSteel"))
+    parts.append(make_hs_cylinder("MB_BoreDark", 0.0068, 0.0068, 0.014, 14, (0, -0.070, 0), (rx, 0, 0), bevel=0.0, mat="Zone_BoreDark"))
+
+    obj = join_mesh_objects(parts, att_entry["fbxName"])
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    smart_unwrap_uv(obj, angle_deg=56.0, margin=0.018)
+    anchors = {"Anchor_Muzzle": ((0.0, -0.077, 0.0), (0.0, 0.0, 0.0))}
+    anchor_objs = create_anchor_empties(obj, anchors)
+    print(f"[WEAPON V2 CORE] Built {obj.name}: {count_tris(obj)} tris")
+    return obj, anchor_objs, [], {"preserve_existing_uv": False}
+
+
+def build_mod_scope_3x(att_entry):
+    """ACOG-Style Compact 3x Combat Prism Scope (WP_Mod_Scope3x, HOLLOW sightline!)."""
+    clear_scene()
+    parts = []
+    reticle_z = 0.036
+
+    # 1. Picatinny clamp + dual-bolt riser pedestal
+    parts.extend(make_picatinny_clamp("S3x", length_y=0.072, z_base=0.0, width_x=0.025))
+    parts.append(make_hs_box("S3x_RiserBase", (0.024, 0.068, 0.012), (0, -0.002, 0.015), bevel=0.0016, segments=2, mat="Zone_AnodizedAlu"))
+    parts.append(make_hs_box("S3x_RiserFront", (0.022, 0.022, 0.016), (0, -0.036, 0.016), (0.28, 0, 0), bevel=0.0014, segments=1, mat="Zone_DarkSteel"))
+
+    # 2. HOLLOW stepped ACOG optical housing (CLEAR free sightline straight through Y!)
+    stations = [
+        ( 0.056, 0.0112, 0.0148, reticle_z),  # Rear eyepiece bell
+        ( 0.044, 0.0112, 0.0146, reticle_z),
+        ( 0.030, 0.0108, 0.0138, reticle_z),  # Eyepiece shoulder
+        (-0.024, 0.0112, 0.0148, reticle_z),  # Mid prism tube
+        (-0.048, 0.0148, 0.0195, reticle_z),  # Tapered objective bell
+        (-0.070, 0.0168, 0.0218, reticle_z),  # Front shaded objective hood!
+    ]
+    parts.append(_make_hollow_tube_section("S3x_HollowBody", stations, mat="Zone_AnodizedAlu", n_seg=20, bevel=0.0008))
+
+    # 3. Structural top fiber-optic light collector tube + capped elevation/windage turrets + backup ears
+    parts.append(make_hs_box("S3x_FiberHousing", (0.011, 0.068, 0.0085), (0, -0.014, reticle_z + 0.0175), bevel=0.0014, segments=1, mat="Zone_DarkSteel"))
+    parts.append(make_hs_cylinder("S3x_FiberRod", 0.0026, 0.0026, 0.058, 10, (0, -0.014, reticle_z + 0.0228), (math.pi * 0.5, 0, 0), bevel=0.0004, mat="Zone_FiberOpticRed"))
+    parts.append(make_hs_cylinder("S3x_ElevCap", 0.0068, 0.0068, 0.009, 14, (0, 0.026, reticle_z + 0.019), bevel=0.0009, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("S3x_WindCap", 0.0066, 0.0066, 0.009, 14, (-0.0195, 0.000, reticle_z), (0, math.pi * 0.5, 0), bevel=0.0009, mat="Zone_GunmetalSteel"))
+    # Rear backup micro-iron sight ears
+    for sx in (-0.006, 0.006):
+        parts.append(make_hs_box(f"S3x_BUIS_{sx:+.3f}", (0.0032, 0.007, 0.009), (sx, 0.048, reticle_z + 0.018), bevel=0.0005, segments=1, mat="Zone_DarkSteel"))
+    # Saddle gusset tying housing solidly onto riser
+    parts.append(make_hs_box("S3x_Saddle", (0.024, 0.064, 0.010), (0, -0.006, 0.021), bevel=0.0012, segments=1, mat="Zone_DarkSteel"))
+
+    housing_obj = join_mesh_objects(parts, att_entry["fbxName"])
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    smart_unwrap_uv(housing_obj, angle_deg=56.0, margin=0.018)
+
+    glass_obj, reticle_obj = _make_scope_glass_and_reticle(
+        housing_obj, "Scope3x", reticle_y=-0.012, reticle_z=reticle_z,
+        glass_y=-0.062, glass_radius=0.0158, reticle_half=0.0108,
+        reticle_mat_name="Mat_WP_Scope3xReticle", reticle_color=(1.0, 0.24, 0.08, 1.0),
+    )
+    anchors = {"Anchor_Reticle": ((0.0, -0.012, reticle_z), (0.0, 0.0, 0.0))}
+    anchor_objs = create_anchor_empties(housing_obj, anchors)
+    print(f"[WEAPON V2 CORE] Built {housing_obj.name}: {count_tris([housing_obj, glass_obj, reticle_obj])} tris")
+    return housing_obj, anchor_objs, [glass_obj, reticle_obj], {"preserve_existing_uv": False}
+
+
+def build_mod_scope_6x(att_entry):
+    """Long 6x Tactical Sniper Scope w/ Twin Rings (WP_Mod_Scope6x, HOLLOW sightline!)."""
+    clear_scene()
+    parts = []
+    reticle_z = 0.039
+
+    # 1. TWO authentic Picatinny scope mount rings + cap straps + side hex nuts
+    for r_tag, ry in (("RearRing", 0.036), ("FrontRing", -0.044)):
+        clamp_parts = make_picatinny_clamp(f"S6x_{r_tag}", length_y=0.024, z_base=0.0, width_x=0.025)
+        for p in clamp_parts:
+            for v in p.data.vertices:
+                v.co.y += ry
+            p.data.update()
+        parts.extend(clamp_parts)
+        parts.append(make_hs_box(f"S6x_{r_tag}_Stem", (0.022, 0.022, 0.022), (0, ry, 0.018), bevel=0.0014, segments=1, mat="Zone_DarkSteel"))
+        # Ring clamp collar around 30mm main tube (hollow ring!)
+        parts.append(_make_hollow_tube_section(f"S6x_{r_tag}_Collar", [(ry + 0.011, 0.0148, 0.0196, reticle_z), (ry - 0.011, 0.0148, 0.0196, reticle_z)], mat="Zone_DarkSteel", n_seg=18, bevel=0.0006))
+        for sx in (-1.0, 1.0):
+            parts.append(make_hs_box(f"S6x_{r_tag}_Tab_{sx:+.0f}", (0.007, 0.022, 0.008), (sx * 0.020, ry, reticle_z), bevel=0.0008, segments=1, mat="Zone_GunmetalSteel"))
+
+    # 2. Continuous HOLLOW 30mm Sniper Tube + Eyepiece + Flared Objective Bell + Sunshade!
+    stations = [
+        ( 0.130, 0.0135, 0.0186, reticle_z),  # Rear eyepiece lip
+        ( 0.104, 0.0135, 0.0186, reticle_z),  # Eyepiece housing
+        ( 0.088, 0.0124, 0.0172, reticle_z),  # Magnification throw ring
+        ( 0.068, 0.0120, 0.0150, reticle_z),  # 30mm rear tube
+        (-0.064, 0.0120, 0.0150, reticle_z),  # 30mm front tube
+        (-0.102, 0.0192, 0.0228, reticle_z),  # Flared objective bell
+        (-0.156, 0.0208, 0.0242, reticle_z),  # Anti-glare sunshade front!
+    ]
+    parts.append(_make_hollow_tube_section("S6x_HollowTube", stations, mat="Zone_AnodizedAlu", n_seg=22, bevel=0.0008))
+    # Subtle knurled magnification throw-lever tab on eyepiece
+    parts.append(make_hs_box("S6x_ThrowLever", (0.006, 0.008, 0.012), (0.0, 0.090, reticle_z + 0.020), bevel=0.0008, segments=1, mat="Zone_GunmetalSteel"))
+
+    # 3. Hollow Turret Hub + Tall Knurled Tactical Turrets (Elev Top, Wind Right, Parallax Left)
+    parts.append(_make_hollow_tube_section("S6x_TurretHub", [(0.013, 0.0120, 0.0185, reticle_z), (-0.021, 0.0120, 0.0185, reticle_z)], mat="Zone_DarkSteel", n_seg=18, bevel=0.0008))
+    parts.append(make_hs_cylinder("S6x_ElevTurret", 0.0108, 0.0102, 0.018, 16, (0, -0.004, reticle_z + 0.025), bevel=0.0012, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("S6x_WindTurret", 0.0102, 0.0098, 0.016, 16, (-0.024, -0.004, reticle_z), (0, math.pi * 0.5, 0), bevel=0.0012, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("S6x_ParallaxDrum", 0.0110, 0.0106, 0.015, 16, (0.0235, -0.004, reticle_z), (0, math.pi * 0.5, 0), bevel=0.0012, mat="Zone_GunmetalSteel"))
+
+    housing_obj = join_mesh_objects(parts, att_entry["fbxName"])
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    smart_unwrap_uv(housing_obj, angle_deg=56.0, margin=0.018)
+
+    glass_obj, reticle_obj = _make_scope_glass_and_reticle(
+        housing_obj, "Scope6x", reticle_y=-0.008, reticle_z=reticle_z,
+        glass_y=-0.132, glass_radius=0.0200, reticle_half=0.0118,
+        reticle_mat_name="Mat_WP_Scope6xReticle", reticle_color=(0.98, 0.12, 0.10, 1.0),
+    )
+    anchors = {"Anchor_Reticle": ((0.0, -0.008, reticle_z), (0.0, 0.0, 0.0))}
+    anchor_objs = create_anchor_empties(housing_obj, anchors)
+    print(f"[WEAPON V2 CORE] Built {housing_obj.name}: {count_tris([housing_obj, glass_obj, reticle_obj])} tris")
+    return housing_obj, anchor_objs, [glass_obj, reticle_obj], {"preserve_existing_uv": False}
+
+
+def build_mod_quick_mag(att_entry):
+    """Ribbed Polymer Quick-Reload Mag w/ Hollow Rubber Ranger-Plate Pull Loop (WP_Mod_QuickMag)."""
+    clear_scene()
+    parts = []
+    # 1. Curved compact PMAG body (0.0 -> -0.094)
+    mag_rings = []
+    for i in range(8):
+        t = i / 7.0
+        z = -0.002 - t * 0.092
+        cy = -0.014 * (t ** 1.7)
+        hx, hy, cham = 0.0124, 0.0252, 0.0030
+        mag_rings.append([
+            Vector((hx - cham, cy - hy, z)), Vector((hx, cy - hy + cham, z)),
+            Vector((hx, cy + hy - cham, z)), Vector((hx - cham, cy + hy, z)),
+            Vector((-hx + cham, cy + hy, z)), Vector((-hx, cy + hy - cham, z)),
+            Vector((-hx, cy - hy + cham, z)), Vector((-hx + cham, cy - hy, z)),
+        ])
+    parts.append(make_lofted_profile("QMag_Body", mag_rings, closed_ends=True, mat="Zone_TacticalPolymer", end_bevel=0.0012))
+    parts.append(make_hs_box("QMag_Collar", (0.027, 0.053, 0.013), (0, 0, -0.0065), bevel=0.0015, segments=2, mat="Zone_GunmetalSteel"))
+    # Waffle grip ribs
+    for idx in range(4):
+        t = 0.24 + idx * 0.19
+        z = -0.002 - t * 0.092
+        cy = -0.014 * (t ** 1.7)
+        parts.append(make_hs_box(f"QMag_Rib_{idx}", (0.0272, 0.047, 0.0052), (0, cy, z), (-0.18 * t, 0, 0), bevel=0.0009, segments=1, mat="Zone_GripRubber"))
+    for sx in (-0.0126, 0.0126):
+        parts.append(make_hs_box(f"QMag_Window_{sx:+.3f}", (0.0022, 0.012, 0.032), (sx, -0.005, -0.048), (-0.10, 0, 0), bevel=0.0006, segments=1, mat="Zone_Brass"))
+
+    # 2. Ranger-Plate base collar (seated flush with zero hairline gap!) + TRUE HOLLOW rubberized pull loop
+    parts.append(make_hs_box("QMag_Baseplate", (0.029, 0.058, 0.016), (0, -0.015, -0.094), (-0.18, 0, 0), bevel=0.0022, segments=2, mat="Zone_GripRubber"))
+    parts.append(make_hs_box("QMag_FrontLeg", (0.022, 0.0075, 0.026), (0, -0.037, -0.111), (-0.20, 0, 0), bevel=0.0015, segments=1, mat="Zone_GripRubber"))
+    parts.append(make_hs_box("QMag_RearLeg", (0.022, 0.0075, 0.026), (0, 0.005, -0.113), (-0.16, 0, 0), bevel=0.0015, segments=1, mat="Zone_GripRubber"))
+    parts.append(make_hs_box("QMag_PullBar", (0.023, 0.048, 0.009), (0, -0.017, -0.125), (-0.18, 0, 0), bevel=0.0024, segments=2, mat="Zone_GripRubber"))
+
+    obj = join_mesh_objects(parts, att_entry["fbxName"])
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    smart_unwrap_uv(obj, angle_deg=56.0, margin=0.018)
+    print(f"[WEAPON V2 CORE] Built {obj.name}: {count_tris(obj)} tris")
+    return obj, [], [], {"preserve_existing_uv": False}
+
+
+def build_mod_laser_sight(att_entry):
+    """PEQ-15-Style Tactical Laser/IR Box (WP_Mod_LaserSight, matches TacLight mount orientation)."""
+    clear_scene()
+    parts = []
+    rx = math.pi * 0.5
+    # Inverted Picatinny clamp at Z=-0.010..0.0 -> drops straight onto right-side or bottom rail!
+    parts.extend(make_picatinny_clamp("LS", length_y=0.046, z_base=-0.010, width_x=0.024))
+    # Main chamfered tactical enclosure
+    parts.append(make_hs_box("LS_MainBox", (0.046, 0.072, 0.022), (0, -0.004, -0.020), bevel=0.0026, segments=2, mat="Zone_TacticalPolymer"))
+    parts.append(make_hs_box("LS_StepDeck", (0.026, 0.056, 0.008), (0.010, -0.002, -0.031), bevel=0.0014, segments=1, mat="Zone_DarkSteel"))
+
+    # Twin recessed cylindrical laser emitter barrels facing -Y (visible red glowing laser diode + IR illuminator!)
+    parts.append(make_hs_cylinder("LS_EmitL", 0.0082, 0.0082, 0.016, 16, (0.012, -0.044, -0.020), (rx, 0, 0), bevel=0.0010, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("LS_LensRed", 0.0056, 0.0056, 0.005, 14, (0.012, -0.0518, -0.020), (rx, 0, 0), bevel=0.0, mat="Zone_FiberOpticRed"))
+    parts.append(make_hs_cylinder("LS_EmitR", 0.0092, 0.0092, 0.018, 16, (-0.012, -0.045, -0.020), (rx, 0, 0), bevel=0.0010, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("LS_LensIR", 0.0064, 0.0064, 0.004, 14, (-0.012, -0.0525, -0.020), (rx, 0, 0), bevel=0.0, mat="Zone_BoreDark"))
+    # Sleek angled PEQ-15 flank armor ribs & top rail shoulder bevels
+    for gi in range(3):
+        parts.append(make_hs_box(f"LS_GripRib_{gi}", (0.003, 0.006, 0.016), (-0.0235, -0.016 + gi * 0.014, -0.020), bevel=0.0005, segments=1, mat="Zone_DarkSteel"))
+
+    # Rear battery cap, rotary mode dial, tactile fire button & windage/elevation turrets
+    parts.append(make_hs_cylinder("LS_BattCap", 0.0088, 0.0084, 0.010, 14, (-0.012, 0.034, -0.020), (rx, 0, 0), bevel=0.0009, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_cylinder("LS_ModeDial", 0.0082, 0.0082, 0.005, 14, (0.012, 0.012, -0.033), bevel=0.0008, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_box("LS_FireButton", (0.014, 0.016, 0.005), (-0.010, 0.006, -0.032), bevel=0.0010, segments=1, mat="Zone_GripRubber"))
+    parts.append(make_hs_cylinder("LS_TurretTop", 0.0048, 0.0048, 0.005, 12, (-0.010, -0.018, -0.032), bevel=0.0006, mat="Zone_DarkSteel"))
+
+    obj = join_mesh_objects(parts, att_entry["fbxName"])
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    smart_unwrap_uv(obj, angle_deg=56.0, margin=0.018)
+    print(f"[WEAPON V2 CORE] Built {obj.name}: {count_tris(obj)} tris")
+    return obj, [], [], {"preserve_existing_uv": False}
+
+
+def build_mod_vertical_grip(att_entry):
+    """Tactical Ribbed Polymer Vertical Foregrip (WP_Mod_VerticalGrip, Anchor_Grip_L centered!)."""
+    clear_scene()
+    parts = []
+    # Inverted Picatinny clamp flush at Z=-0.010..0.0 with dual mounting cross-bolts
+    parts.extend(make_picatinny_clamp("VG", length_y=0.044, z_base=-0.010, width_x=0.025))
+    parts.append(make_hs_cylinder("VG_Bolt2", 0.0048, 0.0048, 0.030, 12, (0, -0.012, -0.005), (0, math.pi * 0.5, 0), bevel=0.0007, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_box("VG_Collar", (0.032, 0.040, 0.014), (0, 0, -0.015), bevel=0.0022, segments=2, mat="Zone_DarkSteel"))
+
+    # Contoured cylindrical grip shaft (-0.020 -> -0.106)
+    parts.append(make_hs_cylinder("VG_CoreShaft", 0.0152, 0.0168, 0.088, 20, (0, 0, -0.063), bevel=0.0014, mat="Zone_TacticalPolymer"))
+    # 5 tactile rubberized grip bands
+    for idx in range(5):
+        gz = -0.032 - idx * 0.0158
+        parts.append(make_hs_cylinder(f"VG_Band_{idx}", 0.0176, 0.0176, 0.0085, 20, (0, 0, gz), bevel=0.0012, bevel_segments=1, mat="Zone_GripRubber"))
+    # Threaded knurled bottom storage endcap
+    parts.append(make_hs_cylinder("VG_Endcap", 0.0170, 0.0148, 0.014, 18, (0, 0, -0.111), bevel=0.0020, bevel_segments=2, mat="Zone_DarkSteel"))
+
+    obj = join_mesh_objects(parts, att_entry["fbxName"])
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    smart_unwrap_uv(obj, angle_deg=56.0, margin=0.018)
+
+    # Exact left-hand wrap center!
+    anchors = {"Anchor_Grip_L": ((0.0, 0.0, -0.062), (0.0, 0.0, 0.0))}
+    anchor_objs = create_anchor_empties(obj, anchors)
+    print(f"[WEAPON V2 CORE] Built {obj.name}: {count_tris(obj)} tris")
+    return obj, anchor_objs, [], {"preserve_existing_uv": False}
+
+
+def build_mod_bipod(att_entry):
+    """Tactical Splayed Spring-Loaded Harris-Style Bipod (WP_Mod_Bipod)."""
+    clear_scene()
+    parts = []
+    # Inverted Picatinny clamp + swivel tension cradle (-0.010 -> -0.032)
+    parts.extend(make_picatinny_clamp("BP", length_y=0.042, z_base=-0.010, width_x=0.025))
+    parts.append(make_hs_box("BP_Cradle", (0.044, 0.038, 0.016), (0, 0, -0.018), bevel=0.0022, segments=2, mat="Zone_DarkSteel"))
+    parts.append(make_hs_cylinder("BP_TensionKnob", 0.0075, 0.0075, 0.012, 12, (0, 0.018, -0.024), (math.pi * 0.5, 0, 0), bevel=0.0010, mat="Zone_GunmetalSteel"))
+
+    # Two splayed forward-angled telescopic legs with coil springs & rubber feet (zero collision!)
+    for sx in (-1.0, 1.0):
+        # Pivot clevis ear
+        parts.append(make_hs_box(f"BP_Ear_{sx:+.0f}", (0.012, 0.022, 0.022), (sx * 0.022, 0.0, -0.025), bevel=0.0014, segments=1, mat="Zone_GunmetalSteel"))
+        # Leg direction vector: outward X, slightly forward -Y, downward -Z
+        leg_start = Vector((sx * 0.026, -0.004, -0.028))
+        leg_dir = Vector((sx * 0.42, -0.26, -0.87)).normalized()
+        leg_rot = leg_dir.to_track_quat("-Z", "Y").to_euler()
+
+        # Upper outer sleeve tube
+        p_up = leg_start + leg_dir * 0.052
+        parts.append(make_hs_cylinder(f"BP_Outer_{sx:+.0f}", 0.0078, 0.0082, 0.104, 14, p_up, leg_rot, bevel=0.0008, mat="Zone_DarkSteel"))
+        # Notched leg-lock collar
+        p_lock = leg_start + leg_dir * 0.106
+        parts.append(make_hs_cylinder(f"BP_Lock_{sx:+.0f}", 0.0098, 0.0098, 0.014, 12, p_lock, leg_rot, bevel=0.0008, mat="Zone_GunmetalSteel"))
+        # Lower inner telescopic tube
+        p_in = leg_start + leg_dir * 0.138
+        parts.append(make_hs_cylinder(f"BP_Inner_{sx:+.0f}", 0.0058, 0.0062, 0.064, 12, p_in, leg_rot, bevel=0.0006, mat="Zone_GunmetalSteel"))
+        # Flared ridged rubber foot pad
+        p_foot = leg_start + leg_dir * 0.172
+        parts.append(make_hs_cylinder(f"BP_Foot_{sx:+.0f}", 0.0128, 0.0095, 0.014, 14, p_foot, leg_rot, bevel=0.0018, mat="Zone_GripRubber"))
+
+        # Exposed coiled external tension spring with solid steel core rod + end tabs connecting cradle <-> leg!
+        sp_start = Vector((sx * 0.022, 0.015, -0.020))
+        sp_end = leg_start + leg_dir * 0.095 + Vector((sx * 0.006, 0.013, 0.0))
+        sp_vec = sp_end - sp_start
+        sp_len = sp_vec.length
+        sp_rot = sp_vec.normalized().to_track_quat("-Z", "Y").to_euler()
+        parts.append(make_hs_cylinder(f"BP_SpringCore_{sx:+.0f}", 0.0022, 0.0022, sp_len, 8, sp_start.lerp(sp_end, 0.5), sp_rot, bevel=0.0, mat="Zone_DarkSteel"))
+        # Top/bottom end-brackets solidly pinning spring into cradle & leg collar
+        parts.append(make_hs_box(f"BP_SpringPinTop_{sx:+.0f}", (0.008, 0.014, 0.006), sp_start - Vector((0, 0.005, 0)), bevel=0.0006, segments=1, mat="Zone_GunmetalSteel"))
+        parts.append(make_hs_box(f"BP_SpringPinBot_{sx:+.0f}", (0.010, 0.016, 0.006), sp_end - Vector((sx * 0.003, 0.006, 0)), bevel=0.0006, segments=1, mat="Zone_GunmetalSteel"))
+        for ci in range(7):
+            t = (ci + 0.5) / 7.0
+            cp = sp_start.lerp(sp_end, t)
+            parts.append(make_hs_cylinder(f"BP_Spring_{sx:+.0f}_{ci}", 0.0040, 0.0040, 0.0046, 8, cp, sp_rot, bevel=0.0, mat="Zone_HonedSteel"))
+
+    obj = join_mesh_objects(parts, att_entry["fbxName"])
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    smart_unwrap_uv(obj, angle_deg=56.0, margin=0.018)
+    print(f"[WEAPON V2 CORE] Built {obj.name}: {count_tris(obj)} tris")
+    return obj, [], [], {"preserve_existing_uv": False}
+
+
+def build_mod_tactical_stock(att_entry):
+    """Tactical Cheek-Riser Saddle + QD Sling + Recoil Pad Extension (WP_Mod_TacticalStock).
+    Origin (0,0,0) = underside center of cheek-riser saddle; buttplate rear sits at y = +0.070m
+    across ALL 5 compatible long guns (Carbine556, Smg9mm, Shotgun12g, DmrSks, Sniper308)!
+    """
+    clear_scene()
+    parts = []
+    # 1. Arched polymer cheek-riser saddle (inner gap 0.044m so it straddles stocks cleanly!)
+    parts.append(make_hs_box("TS_CheekTop", (0.052, 0.114, 0.016), (0, -0.002, 0.010), bevel=0.0045, segments=2, mat="Zone_TacticalPolymer"))
+    parts.append(make_hs_box("TS_CheekPad", (0.046, 0.104, 0.006), (0, -0.002, 0.019), bevel=0.0020, segments=2, mat="Zone_GripRubber"))
+    for sx in (-1.0, 1.0):
+        # Side skirt walls hugging outside of stock flanks (±0.0255 center, inner face ±0.0225!)
+        parts.append(make_hs_box(f"TS_SideWall_{sx:+.0f}", (0.0062, 0.108, 0.040), (sx * 0.0256, -0.002, -0.010), bevel=0.0014, segments=1, mat="Zone_TacticalPolymer"))
+        # 2 recessed gunmetal clamping bolts per flank
+        for by in (-0.036, 0.030):
+            parts.append(make_hs_cylinder(f"TS_Bolt_{sx:+.0f}_{by:+.3f}", 0.0048, 0.0048, 0.0055, 10, (sx * 0.0298, by, -0.016), (0, math.pi * 0.5, 0), bevel=0.0008, mat="Zone_GunmetalSteel"))
+        # QD sling swivel socket collar near rear flank
+        parts.append(make_hs_cylinder(f"TS_QD_{sx:+.0f}", 0.0068, 0.0068, 0.0060, 12, (sx * 0.0296, 0.046, -0.020), (0, math.pi * 0.5, 0), bevel=0.0008, mat="Zone_DarkSteel"))
+        # Rear connector arm linking cheek saddle to rubber recoil extension pad at y = +0.070!
+        parts.append(make_hs_box(f"TS_RearArm_{sx:+.0f}", (0.0065, 0.030, 0.014), (sx * 0.0235, 0.062, -0.018), bevel=0.0012, segments=1, mat="Zone_AnodizedAlu"))
+
+    # 2. Contoured ribbed rubber recoil pad extension seated flush behind buttplate (y = +0.070..+0.088!)
+    parts.append(make_hs_box("TS_PadCore", (0.048, 0.018, 0.098), (0, 0.079, -0.032), bevel=0.0040, segments=2, mat="Zone_GripRubber"))
+    parts.append(make_hs_box("TS_PadBackPlate", (0.046, 0.006, 0.092), (0, 0.071, -0.032), bevel=0.0012, segments=1, mat="Zone_DarkSteel"))
+    for i in range(6):
+        rz = -0.068 + i * 0.0145
+        parts.append(make_hs_box(f"TS_PadRib_{i}", (0.042, 0.0045, 0.0072), (0, 0.0885, rz), bevel=0.0008, segments=1, mat="Zone_TacticalPolymer"))
+
+    obj = join_mesh_objects(parts, att_entry["fbxName"])
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+    smart_unwrap_uv(obj, angle_deg=56.0, margin=0.018)
+    print(f"[WEAPON V2 CORE] Built {obj.name}: {count_tris(obj)} tris")
+    return obj, [], [], {"preserve_existing_uv": False}
+
+
+# ---------------------------------------------------------------------------
 # Dispatcher for build_weapons_v2.py
 # ---------------------------------------------------------------------------
 
@@ -2282,6 +3486,20 @@ def build_weapon_asset(weapon_entry, repo_root=REPO_ROOT):
         return build_combat_knife(weapon_entry)
     if wid == "melee_crowbar":
         return build_crowbar(weapon_entry)
+    if wid == "melee_police_baton":
+        return build_police_baton(weapon_entry)
+    if wid == "melee_machete":
+        return build_machete(weapon_entry)
+    if wid == "melee_pipe_wrench":
+        return build_pipe_wrench(weapon_entry)
+    if wid == "melee_baseball_bat":
+        return build_baseball_bat(weapon_entry)
+    if wid == "melee_sledgehammer":
+        return build_sledgehammer(weapon_entry)
+    if wid == "gun_dmr_sks":
+        return build_dmr_sks(weapon_entry)
+    if wid == "gun_sniper_308":
+        return build_sniper_308(weapon_entry)
     raise NotImplementedError(f"Unknown weaponId '{wid}'.")
 
 
@@ -2295,4 +3513,20 @@ def build_attachment_asset(att_entry):
         return build_mod_ext_mag(att_entry)
     if iid == "mod_tactical_light":
         return build_mod_tac_light(att_entry)
+    if iid == "mod_muzzle_brake":
+        return build_mod_muzzle_brake(att_entry)
+    if iid == "mod_scope_3x":
+        return build_mod_scope_3x(att_entry)
+    if iid == "mod_scope_6x":
+        return build_mod_scope_6x(att_entry)
+    if iid == "mod_quick_mag":
+        return build_mod_quick_mag(att_entry)
+    if iid == "mod_laser_sight":
+        return build_mod_laser_sight(att_entry)
+    if iid == "mod_vertical_grip":
+        return build_mod_vertical_grip(att_entry)
+    if iid == "mod_bipod":
+        return build_mod_bipod(att_entry)
+    if iid == "mod_tactical_stock":
+        return build_mod_tactical_stock(att_entry)
     raise NotImplementedError(f"Unknown attachment '{iid}'.")

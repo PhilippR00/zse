@@ -48,9 +48,9 @@
         0.0
       ],
       "worldHandEuler": [
-        0.0,
-        0.0,
-        0.0
+        35.1,
+        141.9,
+        171.3
       ],
       "workbenchScale": 0.98,
       "workbenchEuler": [
@@ -118,9 +118,9 @@
         0.0
       ],
       "worldHandEuler": [
-        0.0,
-        0.0,
-        0.0
+        35.1,
+        141.9,
+        171.3
       ],
       "workbenchScale": 1.05,
       "workbenchEuler": [
@@ -152,16 +152,16 @@
       "iconResourcePath": "Art/UI/T_UI_Icon_FireAxe",
       "gripType": "TwoHandMelee",
       "fpChildPos": [
-        -0.04,
-        -0.08,
+        -0.03,
+        0.02,
         0.05
       ],
       "fpChildEuler": [
         20.0,
-        -16.0,
-        -14.0
+        -18.0,
+        18.0
       ],
-      "fpChildScale": 0.92,
+      "fpChildScale": 0.9,
       "adsFovDropDelta": 0.0,
       "adsPivotZ": 0.36,
       "adsOpticPivotZ": 0.38,
@@ -188,9 +188,9 @@
         0.0
       ],
       "worldHandEuler": [
-        0.0,
-        0.0,
-        0.0
+        35.1,
+        141.9,
+        171.3
       ],
       "workbenchScale": 0.98,
       "workbenchEuler": [
@@ -216,22 +216,22 @@
       "weaponId": "melee_police_baton",
       "assetVersion": 2,
       "slot": "Melee",
-      "sourceFbxName": "WP_Crowbar",
-      "fpPrefabName": "WP_Crowbar_Hero",
-      "worldPrefabName": "WP_Crowbar_World",
-      "iconResourcePath": "Art/UI/T_UI_Icon_Crowbar",
+      "sourceFbxName": "WP_PoliceBaton",
+      "fpPrefabName": "WP_PoliceBaton_Hero",
+      "worldPrefabName": "WP_PoliceBaton_World",
+      "iconResourcePath": "Art/UI/T_UI_Icon_PoliceBaton",
       "gripType": "OneHandMelee",
       "fpChildPos": [
-        -0.07,
-        0.08,
-        -0.02
+        -0.075,
+        0.09,
+        -0.025
       ],
       "fpChildEuler": [
-        18.0,
-        -14.0,
-        12.0
+        17.0,
+        -15.0,
+        13.0
       ],
-      "fpChildScale": 0.9,
+      "fpChildScale": 0.95,
       "adsFovDropDelta": 0.0,
       "adsPivotZ": 0.36,
       "adsOpticPivotZ": 0.38,
@@ -258,11 +258,11 @@
         0.0
       ],
       "worldHandEuler": [
-        0.0,
-        0.0,
-        0.0
+        35.1,
+        141.9,
+        171.3
       ],
-      "workbenchScale": 0.98,
+      "workbenchScale": 1.0,
       "workbenchEuler": [
         0.0,
         102.0,
@@ -274,8 +274,8 @@
         90.0
       ],
       "armoryRackPriority": 0,
-      "defaultWearAmount": 0.34,
-      "defaultDirtAmount": 0.26,
+      "defaultWearAmount": 0.26,
+      "defaultDirtAmount": 0.2,
       "armoryRackEuler": [
         0.0,
         90.0,
@@ -286,22 +286,22 @@
       "weaponId": "melee_machete",
       "assetVersion": 2,
       "slot": "Melee",
-      "sourceFbxName": "WP_CombatKnife",
-      "fpPrefabName": "WP_CombatKnife_Hero",
-      "worldPrefabName": "WP_CombatKnife_World",
-      "iconResourcePath": "Art/UI/T_UI_Icon_CombatKnife",
+      "sourceFbxName": "WP_Machete",
+      "fpPrefabName": "WP_Machete_Hero",
+      "worldPrefabName": "WP_Machete_World",
+      "iconResourcePath": "Art/UI/T_UI_Icon_Machete",
       "gripType": "OneHandMelee",
       "fpChildPos": [
-        -0.09,
-        0.11,
-        -0.04
+        -0.08,
+        0.095,
+        -0.03
       ],
       "fpChildEuler": [
-        16.0,
-        -16.0,
-        14.0
+        17.0,
+        -15.0,
+        13.0
       ],
-      "fpChildScale": 1.0,
+      "fpChildScale": 0.98,
       "adsFovDropDelta": 0.0,
       "adsPivotZ": 0.36,
       "adsOpticPivotZ": 0.38,
@@ -313,9 +313,9 @@
       ],
       "meleeSwingLateralAmp": 0.34,
       "worldBackpackPos": [
-        0.0,
-        -0.04,
-        0.0
+        0.002,
+        -0.05,
+        -0.004
       ],
       "worldBackpackEuler": [
         0.0,
@@ -328,11 +328,11 @@
         0.0
       ],
       "worldHandEuler": [
-        0.0,
-        0.0,
-        0.0
+        35.1,
+        141.9,
+        171.3
       ],
-      "workbenchScale": 1.05,
+      "workbenchScale": 1.02,
       "workbenchEuler": [
         0.0,
         102.0,
@@ -344,8 +344,8 @@
         90.0
       ],
       "armoryRackPriority": 0,
-      "defaultWearAmount": 0.24,
-      "defaultDirtAmount": 0.18,
+      "defaultWearAmount": 0.28,
+      "defaultDirtAmount": 0.22,
       "armoryRackEuler": [
         0.0,
         90.0,
@@ -356,14 +356,14 @@
       "weaponId": "melee_pipe_wrench",
       "assetVersion": 2,
       "slot": "Melee",
-      "sourceFbxName": "WP_Crowbar",
-      "fpPrefabName": "WP_Crowbar_Hero",
-      "worldPrefabName": "WP_Crowbar_World",
-      "iconResourcePath": "Art/UI/T_UI_Icon_Crowbar",
+      "sourceFbxName": "WP_PipeWrench",
+      "fpPrefabName": "WP_PipeWrench_Hero",
+      "worldPrefabName": "WP_PipeWrench_World",
+      "iconResourcePath": "Art/UI/T_UI_Icon_PipeWrench",
       "gripType": "OneHandMelee",
       "fpChildPos": [
-        -0.07,
-        0.08,
+        -0.075,
+        0.085,
         -0.02
       ],
       "fpChildEuler": [
@@ -371,7 +371,7 @@
         -14.0,
         12.0
       ],
-      "fpChildScale": 0.9,
+      "fpChildScale": 0.96,
       "adsFovDropDelta": 0.0,
       "adsPivotZ": 0.36,
       "adsOpticPivotZ": 0.38,
@@ -398,11 +398,11 @@
         0.0
       ],
       "worldHandEuler": [
-        0.0,
-        0.0,
-        0.0
+        35.1,
+        141.9,
+        171.3
       ],
-      "workbenchScale": 0.98,
+      "workbenchScale": 1.02,
       "workbenchEuler": [
         0.0,
         102.0,
@@ -414,8 +414,8 @@
         90.0
       ],
       "armoryRackPriority": 0,
-      "defaultWearAmount": 0.34,
-      "defaultDirtAmount": 0.26,
+      "defaultWearAmount": 0.36,
+      "defaultDirtAmount": 0.3,
       "armoryRackEuler": [
         0.0,
         90.0,
@@ -426,22 +426,22 @@
       "weaponId": "melee_baseball_bat",
       "assetVersion": 2,
       "slot": "Melee",
-      "sourceFbxName": "WP_FireAxe",
-      "fpPrefabName": "WP_FireAxe_Hero",
-      "worldPrefabName": "WP_FireAxe_World",
-      "iconResourcePath": "Art/UI/T_UI_Icon_FireAxe",
-      "gripType": "TwoHandMelee",
+      "sourceFbxName": "WP_BaseballBat",
+      "fpPrefabName": "WP_BaseballBat_Hero",
+      "worldPrefabName": "WP_BaseballBat_World",
+      "iconResourcePath": "Art/UI/T_UI_Icon_BaseballBat",
+      "gripType": "TwoHandMeleePaired",
       "fpChildPos": [
         -0.04,
-        -0.08,
-        0.05
+        0.04,
+        0.04
       ],
       "fpChildEuler": [
-        20.0,
-        -16.0,
-        -14.0
+        22.0,
+        -24.0,
+        26.0
       ],
-      "fpChildScale": 0.92,
+      "fpChildScale": 0.9,
       "adsFovDropDelta": 0.0,
       "adsPivotZ": 0.36,
       "adsOpticPivotZ": 0.38,
@@ -454,7 +454,7 @@
       "meleeSwingLateralAmp": 0.44,
       "worldBackpackPos": [
         0.004,
-        -0.18,
+        -0.16,
         -0.008
       ],
       "worldBackpackEuler": [
@@ -468,9 +468,9 @@
         0.0
       ],
       "worldHandEuler": [
-        0.0,
-        0.0,
-        0.0
+        35.1,
+        141.9,
+        171.3
       ],
       "workbenchScale": 0.98,
       "workbenchEuler": [
@@ -484,8 +484,8 @@
         90.0
       ],
       "armoryRackPriority": 0,
-      "defaultWearAmount": 0.32,
-      "defaultDirtAmount": 0.24,
+      "defaultWearAmount": 0.3,
+      "defaultDirtAmount": 0.22,
       "armoryRackEuler": [
         0.0,
         90.0,
@@ -496,22 +496,22 @@
       "weaponId": "melee_sledgehammer",
       "assetVersion": 2,
       "slot": "Melee",
-      "sourceFbxName": "WP_FireAxe",
-      "fpPrefabName": "WP_FireAxe_Hero",
-      "worldPrefabName": "WP_FireAxe_World",
-      "iconResourcePath": "Art/UI/T_UI_Icon_FireAxe",
+      "sourceFbxName": "WP_Sledgehammer",
+      "fpPrefabName": "WP_Sledgehammer_Hero",
+      "worldPrefabName": "WP_Sledgehammer_World",
+      "iconResourcePath": "Art/UI/T_UI_Icon_Sledgehammer",
       "gripType": "TwoHandMelee",
       "fpChildPos": [
         -0.04,
-        -0.08,
+        0.05,
         0.05
       ],
       "fpChildEuler": [
-        20.0,
-        -16.0,
-        -14.0
+        24.0,
+        -26.0,
+        24.0
       ],
-      "fpChildScale": 0.92,
+      "fpChildScale": 0.88,
       "adsFovDropDelta": 0.0,
       "adsPivotZ": 0.36,
       "adsOpticPivotZ": 0.38,
@@ -523,9 +523,9 @@
       ],
       "meleeSwingLateralAmp": 0.48,
       "worldBackpackPos": [
-        0.004,
-        -0.18,
-        -0.008
+        0.006,
+        -0.2,
+        -0.01
       ],
       "worldBackpackEuler": [
         0.0,
@@ -538,11 +538,11 @@
         0.0
       ],
       "worldHandEuler": [
-        0.0,
-        0.0,
-        0.0
+        35.1,
+        141.9,
+        171.3
       ],
-      "workbenchScale": 0.98,
+      "workbenchScale": 0.94,
       "workbenchEuler": [
         0.0,
         102.0,
@@ -554,8 +554,8 @@
         90.0
       ],
       "armoryRackPriority": 0,
-      "defaultWearAmount": 0.32,
-      "defaultDirtAmount": 0.24,
+      "defaultWearAmount": 0.38,
+      "defaultDirtAmount": 0.32,
       "armoryRackEuler": [
         0.0,
         90.0,
@@ -608,8 +608,8 @@
         0.0
       ],
       "worldHandEuler": [
-        345.6,
-        131.1,
+        345.7,
+        130.1,
         108.7
       ],
       "workbenchScale": 1.22,
@@ -630,6 +630,16 @@
         -90.0,
         90.0,
         0.0
+      ],
+      "fpRightPalmOffset": [
+        0.0,
+        -0.012,
+        0.004
+      ],
+      "fpLeftPalmOffset": [
+        0.004,
+        -0.016,
+        0.01
       ]
     },
     {
@@ -678,9 +688,9 @@
         0.0
       ],
       "worldHandEuler": [
-        15.0,
-        148.0,
-        149.0
+        52.0,
+        191.9,
+        246.3
       ],
       "workbenchScale": 1.04,
       "workbenchEuler": [
@@ -748,9 +758,9 @@
         0.0
       ],
       "worldHandEuler": [
-        15.0,
-        148.0,
-        149.0
+        52.0,
+        191.9,
+        246.3
       ],
       "workbenchScale": 1.0,
       "workbenchEuler": [
@@ -813,14 +823,14 @@
         0.0
       ],
       "worldHandPos": [
-        0.043,
-        -0.138,
-        -0.041
+        0.0,
+        0.0,
+        0.0
       ],
       "worldHandEuler": [
-        15.0,
-        148.0,
-        149.0
+        52.0,
+        191.9,
+        246.3
       ],
       "workbenchScale": 1.0,
       "workbenchEuler": [
@@ -846,15 +856,15 @@
       "weaponId": "gun_dmr_sks",
       "assetVersion": 2,
       "slot": "Firearm",
-      "sourceFbxName": "WP_Carbine556",
-      "fpPrefabName": "WP_Carbine556_Hero",
-      "worldPrefabName": "WP_Carbine556_World",
-      "iconResourcePath": "Art/UI/T_UI_Icon_Carbine556",
-      "gripType": "TwoHandRifle",
+      "sourceFbxName": "WP_DmrSks",
+      "fpPrefabName": "WP_DmrSks_Hero",
+      "worldPrefabName": "WP_DmrSks_World",
+      "iconResourcePath": "Art/UI/T_UI_Icon_DmrSks",
+      "gripType": "TwoHandSksWood",
       "fpChildPos": [
         -0.1,
-        0.1,
-        -0.02
+        0.09,
+        -0.06
       ],
       "fpChildEuler": [
         0.0,
@@ -863,8 +873,8 @@
       ],
       "fpChildScale": 1.0,
       "adsFovDropDelta": 3.0,
-      "adsPivotZ": 0.3,
-      "adsOpticPivotZ": 0.32,
+      "adsPivotZ": 0.28,
+      "adsOpticPivotZ": 0.31,
       "meleeSwingDuration": 0.24,
       "meleeSwingEndEuler": [
         48.0,
@@ -875,7 +885,7 @@
       "worldBackpackPos": [
         -0.006,
         0.0,
-        0.045
+        0.05
       ],
       "worldBackpackEuler": [
         0.0,
@@ -883,16 +893,16 @@
         0.0
       ],
       "worldHandPos": [
-        0.043,
-        -0.138,
-        -0.041
+        0.0,
+        0.0,
+        0.0
       ],
       "worldHandEuler": [
-        15.0,
-        148.0,
-        149.0
+        52.0,
+        191.9,
+        246.3
       ],
-      "workbenchScale": 1.0,
+      "workbenchScale": 0.92,
       "workbenchEuler": [
         0.0,
         8.0,
@@ -916,25 +926,25 @@
       "weaponId": "gun_sniper_308",
       "assetVersion": 2,
       "slot": "Firearm",
-      "sourceFbxName": "WP_Carbine556",
-      "fpPrefabName": "WP_Carbine556_Hero",
-      "worldPrefabName": "WP_Carbine556_World",
-      "iconResourcePath": "Art/UI/T_UI_Icon_Carbine556",
-      "gripType": "TwoHandRifle",
+      "sourceFbxName": "WP_Sniper308",
+      "fpPrefabName": "WP_Sniper308_Hero",
+      "worldPrefabName": "WP_Sniper308_World",
+      "iconResourcePath": "Art/UI/T_UI_Icon_Sniper308",
+      "gripType": "TwoHandSniperThumbhole",
       "fpChildPos": [
         -0.1,
-        0.1,
-        -0.02
+        0.09,
+        -0.07
       ],
       "fpChildEuler": [
         0.0,
         0.0,
         0.0
       ],
-      "fpChildScale": 1.0,
+      "fpChildScale": 0.98,
       "adsFovDropDelta": 4.0,
-      "adsPivotZ": 0.3,
-      "adsOpticPivotZ": 0.32,
+      "adsPivotZ": 0.26,
+      "adsOpticPivotZ": 0.29,
       "meleeSwingDuration": 0.24,
       "meleeSwingEndEuler": [
         48.0,
@@ -945,7 +955,7 @@
       "worldBackpackPos": [
         -0.006,
         0.0,
-        0.045
+        0.06
       ],
       "worldBackpackEuler": [
         0.0,
@@ -953,16 +963,16 @@
         0.0
       ],
       "worldHandPos": [
-        0.043,
-        -0.138,
-        -0.041
+        0.0,
+        0.0,
+        0.0
       ],
       "worldHandEuler": [
-        15.0,
-        148.0,
-        149.0
+        52.0,
+        191.9,
+        246.3
       ],
-      "workbenchScale": 1.0,
+      "workbenchScale": 0.84,
       "workbenchEuler": [
         0.0,
         8.0,
@@ -990,6 +1000,7 @@
       "assetVersion": 2,
       "sourceFbxName": "WP_Mod_Suppressor",
       "prefabName": "WP_Mod_Suppressor",
+      "iconResourcePath": "Art/UI/T_UI_Icon_ModSuppressor",
       "mountAnchorName": "Anchor_Muzzle",
       "sightAnchorName": "",
       "defaultWearAmount": 0.22,
@@ -1001,6 +1012,7 @@
       "assetVersion": 2,
       "sourceFbxName": "WP_Mod_RedDot",
       "prefabName": "WP_Mod_RedDot",
+      "iconResourcePath": "Art/UI/T_UI_Icon_ModRedDot",
       "mountAnchorName": "Anchor_Optic",
       "sightAnchorName": "Anchor_Reticle",
       "defaultWearAmount": 0.2,
@@ -1012,6 +1024,7 @@
       "assetVersion": 2,
       "sourceFbxName": "WP_Mod_ExtMag",
       "prefabName": "WP_Mod_ExtMag",
+      "iconResourcePath": "Art/UI/T_UI_Icon_ModExtMag",
       "mountAnchorName": "Anchor_Mag",
       "sightAnchorName": "",
       "defaultWearAmount": 0.26,
@@ -1023,6 +1036,7 @@
       "assetVersion": 2,
       "sourceFbxName": "WP_Mod_TacLight",
       "prefabName": "WP_Mod_TacLight",
+      "iconResourcePath": "Art/UI/T_UI_Icon_ModTacLight",
       "mountAnchorName": "Anchor_Rail",
       "sightAnchorName": "",
       "defaultWearAmount": 0.2,
@@ -1032,8 +1046,9 @@
       "itemId": "mod_muzzle_brake",
       "flag": "MuzzleBrake",
       "assetVersion": 2,
-      "sourceFbxName": "WP_Mod_Suppressor",
-      "prefabName": "WP_Mod_Suppressor",
+      "sourceFbxName": "WP_Mod_MuzzleBrake",
+      "prefabName": "WP_Mod_MuzzleBrake",
+      "iconResourcePath": "Art/UI/T_UI_Icon_ModMuzzleBrake",
       "mountAnchorName": "Anchor_Muzzle",
       "sightAnchorName": "",
       "defaultWearAmount": 0.22,
@@ -1043,8 +1058,9 @@
       "itemId": "mod_scope_3x",
       "flag": "Scope3x",
       "assetVersion": 2,
-      "sourceFbxName": "WP_Mod_RedDot",
-      "prefabName": "WP_Mod_RedDot",
+      "sourceFbxName": "WP_Mod_Scope3x",
+      "prefabName": "WP_Mod_Scope3x",
+      "iconResourcePath": "Art/UI/T_UI_Icon_ModScope3x",
       "mountAnchorName": "Anchor_Optic",
       "sightAnchorName": "Anchor_Reticle",
       "defaultWearAmount": 0.2,
@@ -1054,8 +1070,9 @@
       "itemId": "mod_scope_6x",
       "flag": "Scope6x",
       "assetVersion": 2,
-      "sourceFbxName": "WP_Mod_RedDot",
-      "prefabName": "WP_Mod_RedDot",
+      "sourceFbxName": "WP_Mod_Scope6x",
+      "prefabName": "WP_Mod_Scope6x",
+      "iconResourcePath": "Art/UI/T_UI_Icon_ModScope6x",
       "mountAnchorName": "Anchor_Optic",
       "sightAnchorName": "Anchor_Reticle",
       "defaultWearAmount": 0.2,
@@ -1065,8 +1082,9 @@
       "itemId": "mod_quick_mag",
       "flag": "QuickMag",
       "assetVersion": 2,
-      "sourceFbxName": "WP_Mod_ExtMag",
-      "prefabName": "WP_Mod_ExtMag",
+      "sourceFbxName": "WP_Mod_QuickMag",
+      "prefabName": "WP_Mod_QuickMag",
+      "iconResourcePath": "Art/UI/T_UI_Icon_ModQuickMag",
       "mountAnchorName": "Anchor_Mag",
       "sightAnchorName": "",
       "defaultWearAmount": 0.24,
@@ -1076,8 +1094,9 @@
       "itemId": "mod_laser_sight",
       "flag": "LaserSight",
       "assetVersion": 2,
-      "sourceFbxName": "WP_Mod_TacLight",
-      "prefabName": "WP_Mod_TacLight",
+      "sourceFbxName": "WP_Mod_LaserSight",
+      "prefabName": "WP_Mod_LaserSight",
+      "iconResourcePath": "Art/UI/T_UI_Icon_ModLaserSight",
       "mountAnchorName": "Anchor_Rail",
       "sightAnchorName": "",
       "defaultWearAmount": 0.2,
@@ -1087,9 +1106,10 @@
       "itemId": "mod_vertical_grip",
       "flag": "VerticalGrip",
       "assetVersion": 2,
-      "sourceFbxName": "",
-      "prefabName": "",
-      "mountAnchorName": "",
+      "sourceFbxName": "WP_Mod_VerticalGrip",
+      "prefabName": "WP_Mod_VerticalGrip",
+      "iconResourcePath": "Art/UI/T_UI_Icon_ModVerticalGrip",
+      "mountAnchorName": "Anchor_Underbarrel",
       "sightAnchorName": "",
       "defaultWearAmount": 0.22,
       "defaultDirtAmount": 0.18
@@ -1098,9 +1118,10 @@
       "itemId": "mod_bipod",
       "flag": "Bipod",
       "assetVersion": 2,
-      "sourceFbxName": "",
-      "prefabName": "",
-      "mountAnchorName": "",
+      "sourceFbxName": "WP_Mod_Bipod",
+      "prefabName": "WP_Mod_Bipod",
+      "iconResourcePath": "Art/UI/T_UI_Icon_ModBipod",
+      "mountAnchorName": "Anchor_Underbarrel",
       "sightAnchorName": "",
       "defaultWearAmount": 0.24,
       "defaultDirtAmount": 0.2
@@ -1109,9 +1130,10 @@
       "itemId": "mod_tactical_stock",
       "flag": "TacticalStock",
       "assetVersion": 2,
-      "sourceFbxName": "",
-      "prefabName": "",
-      "mountAnchorName": "",
+      "sourceFbxName": "WP_Mod_TacticalStock",
+      "prefabName": "WP_Mod_TacticalStock",
+      "iconResourcePath": "Art/UI/T_UI_Icon_ModTacticalStock",
+      "mountAnchorName": "Anchor_Stock",
       "sightAnchorName": "",
       "defaultWearAmount": 0.22,
       "defaultDirtAmount": 0.18
