@@ -238,17 +238,96 @@ namespace ZSE.Tests.Headless
         }
 
         [Test]
-        public void ClassifyHitZoneByHeight_DetectsHeadWithinBoundsAndRejectsBodyOrFarAbove()
+        public void ClassifyHitZoneByHeight_DetectsTightHeadAndRejectsShouldersChestOrAbove()
         {
-            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.56f, 0f, 1.56f, 0.24f), Is.EqualTo(CombatHitZone.Head));
-            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.32f, 0f, 1.56f, 0.24f), Is.EqualTo(CombatHitZone.Head));
-            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.85f, 0f, 1.56f, 0.24f), Is.EqualTo(CombatHitZone.Head));
-            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.31f, 0f, 1.56f, 0.24f), Is.EqualTo(CombatHitZone.Body));
-            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(0.95f, 0f, 1.56f, 0.24f), Is.EqualTo(CombatHitZone.Body));
-            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(2.60f, 0f, 1.56f, 0.24f), Is.EqualTo(CombatHitZone.Body));
-            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(float.NaN, 0f, 1.56f, 0.24f), Is.EqualTo(CombatHitZone.Body));
+            Assert.That(CombatImpactRules.DefaultHeadRadiusMeters, Is.InRange(0.11f, 0.13f));
+
+            // Center and tight anatomical bounds (~[1.458, 1.698] for headY=1.56, radius=0.12)
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.56f, 0f, 1.56f), Is.EqualTo(CombatHitZone.Head));
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.47f, 0f, 1.56f), Is.EqualTo(CombatHitZone.Head));
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.68f, 0f, 1.56f), Is.EqualTo(CombatHitZone.Head));
+
+            // Collarbone / upper chest / shoulders / far above skull MUST be Body
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.44f, 0f, 1.56f), Is.EqualTo(CombatHitZone.Body));
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.38f, 0f, 1.56f), Is.EqualTo(CombatHitZone.Body));
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.32f, 0f, 1.56f), Is.EqualTo(CombatHitZone.Body));
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(0.95f, 0f, 1.56f), Is.EqualTo(CombatHitZone.Body));
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.72f, 0f, 1.56f), Is.EqualTo(CombatHitZone.Body));
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.85f, 0f, 1.56f), Is.EqualTo(CombatHitZone.Body));
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(float.NaN, 0f, 1.56f), Is.EqualTo(CombatHitZone.Body));
+
             // Fallback when invalid headCenterY is passed
-            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.60f, 0f, 0f, 0.24f), Is.EqualTo(CombatHitZone.Head));
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.56f, 0f, 0f), Is.EqualTo(CombatHitZone.Head));
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.38f, 0f, 0f), Is.EqualTo(CombatHitZone.Body));
+        }
+
+        [Test]
+        public void ClassifyHitZone3D_AndRayFallback_RejectWideShoulderShots()
+        {
+            var head = new SimVector3(0f, 1.56f, 5.0f);
+
+            Assert.That(CombatImpactRules.ClassifyHitZone3D(new SimVector3(0f, 1.56f, 4.90f), head), Is.EqualTo(CombatHitZone.Head));
+            Assert.That(CombatImpactRules.ClassifyHitZone3D(new SimVector3(0.08f, 1.60f, 4.96f), head), Is.EqualTo(CombatHitZone.Head));
+            // Lateral shoulder / ear miss
+            Assert.That(CombatImpactRules.ClassifyHitZone3D(new SimVector3(0.16f, 1.56f, 5.0f), head), Is.EqualTo(CombatHitZone.Body));
+            Assert.That(CombatImpactRules.ClassifyHitZone3D(new SimVector3(0f, 1.40f, 5.0f), head), Is.EqualTo(CombatHitZone.Body));
+
+            // Legacy capsule ray fallback: centered shot hitting front capsule surface (z=4.69) still registers Head
+            var origin = new SimVector3(0f, 1.56f, 0f);
+            Assert.That(
+                CombatImpactRules.ClassifyHitZoneWithRayFallback(
+                    new SimVector3(0f, 1.56f, 4.69f), 0f, head, CombatImpactRules.DefaultHeadRadiusMeters, origin, new SimVector3(0f, 0f, 1f)),
+                Is.EqualTo(CombatHitZone.Head));
+
+            // Shoulder shot at same height (x=0.22) MUST register Body
+            Assert.That(
+                CombatImpactRules.ClassifyHitZoneWithRayFallback(
+                    new SimVector3(0.22f, 1.56f, 4.78f), 0f, head, CombatImpactRules.DefaultHeadRadiusMeters, new SimVector3(0.22f, 1.56f, 0f), new SimVector3(0f, 0f, 1f)),
+                Is.EqualTo(CombatHitZone.Body));
+
+            // Upper chest shot (y=1.38) MUST register Body
+            Assert.That(
+                CombatImpactRules.ClassifyHitZoneWithRayFallback(
+                    new SimVector3(0f, 1.38f, 4.69f), 0f, head, CombatImpactRules.DefaultHeadRadiusMeters, new SimVector3(0f, 1.38f, 0f), new SimVector3(0f, 0f, 1f)),
+                Is.EqualTo(CombatHitZone.Body));
+        }
+
+        [Test]
+        public void IsWithinMeleeSurfaceRange_HandlesPointBlankSurfaceReachSlopesAndBackArc()
+        {
+            var foot = new SimVector3(0f, 0f, 0f);
+            var fwd = new SimVector3(0f, 0f, 1f);
+
+            // Edge of knife reach (1.85m): center at 2.05m is outside pivot check, but collider surface at 1.75m IS in range
+            Assert.That(
+                CombatImpactRules.IsWithinMeleeSurfaceRange(
+                    foot, fwd, 1.85f, new SimVector3(0f, 1.0f, 1.75f), new SimVector3(0f, 0f, 2.05f), 0f, 0.25f, out float surfDist),
+                Is.True);
+            Assert.That(surfDist, Is.EqualTo(1.75f).Within(0.001f));
+
+            // Point-blank overlapping enemy even slightly off-axis
+            Assert.That(
+                CombatImpactRules.IsWithinMeleeSurfaceRange(
+                    foot, fwd, 1.85f, new SimVector3(0.1f, 1.0f, 0.05f), new SimVector3(0.35f, 0f, -0.1f), 0f, 0.25f, out _),
+                Is.True);
+
+            // Enemy behind player's back (center distance 1.0m >= closeRangeMeters 0.70m, surface 0.65m) MUST be rejected
+            Assert.That(
+                CombatImpactRules.IsWithinMeleeSurfaceRange(
+                    foot, fwd, 2.4f, new SimVector3(0f, 1.0f, -0.65f), new SimVector3(0f, 0f, -1.0f), 0f, 0.25f, out _),
+                Is.False);
+
+            // Enemy on another floor (deltaY = 3.2m) MUST be rejected
+            Assert.That(
+                CombatImpactRules.IsWithinMeleeSurfaceRange(
+                    foot, fwd, 2.4f, new SimVector3(0f, 3.2f, 1.2f), new SimVector3(0f, 3.2f, 1.5f), 3.2f, 0.25f, out _),
+                Is.False);
+
+            // Enemy on moderate stairs / slope (deltaY = 1.1m) MUST be hit
+            Assert.That(
+                CombatImpactRules.IsWithinMeleeSurfaceRange(
+                    foot, fwd, 2.4f, new SimVector3(0f, 1.1f, 1.4f), new SimVector3(0f, 1.1f, 1.7f), 1.1f, 0.25f, out _),
+                Is.True);
         }
     }
 }

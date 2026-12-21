@@ -150,10 +150,11 @@ namespace ZSE.Core.Simulation
 
     public sealed class WorldLootPlanConfig
     {
-        public int MinOutdoorCrates { get; set; } = 11;
-        public int MaxOutdoorCrates { get; set; } = 14;
-        public int MinSecretCaches { get; set; } = 2;
-        public int MaxSecretCaches { get; set; } = 3;
+        // Issue #61: Outdoor random crates are disabled by default; crates belong only in curated interior building spots.
+        public int MinOutdoorCrates { get; set; } = 0;
+        public int MaxOutdoorCrates { get; set; } = 0;
+        public int MinSecretCaches { get; set; } = 0;
+        public int MaxSecretCaches { get; set; } = 0;
         public float MinCrateSpacingMeters { get; set; } = 42f;
         public int MinPerQuadrant { get; set; } = 2;
         public int MinLooseItems { get; set; } = 36;
@@ -161,6 +162,18 @@ namespace ZSE.Core.Simulation
         public int MaxLooseItemsPerBuilding { get; set; } = 3;
         public float MinOutdoorLooseSpacingMeters { get; set; } = 8f;
         public float MinIndoorLooseSpacingMeters { get; set; } = 1.8f;
+        public float OutdoorAnchorJitterMinMeters { get; set; } = 1.2f;
+        public float OutdoorAnchorJitterMaxMeters { get; set; } = 7.5f;
+        public float IndoorAnchorJitterMeters { get; set; } = 0.65f;
+        public float IndoorCounterJitterMeters { get; set; } = 0.18f;
+        public float LooseItemClearanceRadiusMeters { get; set; } = 0.36f;
+        public float LooseObstacleExtraMarginMeters { get; set; } = 0.25f;
+        public float OutdoorScatterRatio { get; set; } = 0.45f;
+        public float WorldEdgePaddingMeters { get; set; } = 22f;
+        public int MaxPositionAttemptsPerItem { get; set; } = 16;
+        public int MaxOutdoorScatterAttempts { get; set; } = 24;
+        public bool EnableOutdoorRandomScatter { get; set; } = true;
+        public bool RandomizeLooseYaw { get; set; } = true;
     }
 
     public sealed class WorldLootPlanResult
@@ -205,6 +218,20 @@ namespace ZSE.Core.Simulation
             }
         }
 
+        private readonly struct ResolvedLooseSlot
+        {
+            public WorldLooseItemAnchorSpec Anchor { get; }
+            public SimVector3 Position { get; }
+            public float YawDegrees { get; }
+
+            public ResolvedLooseSlot(WorldLooseItemAnchorSpec anchor, SimVector3 position, float yawDegrees)
+            {
+                Anchor = anchor;
+                Position = position;
+                YawDegrees = yawDegrees;
+            }
+        }
+
         public static WorldLootPlanResult Plan(
             int seed,
             float worldSizeMeters,
@@ -212,16 +239,79 @@ namespace ZSE.Core.Simulation
             IReadOnlyList<WorldLooseItemAnchorSpec> looseAnchors,
             WorldLootPlanConfig config = null)
         {
+            return Plan(seed, worldSizeMeters, crateAnchors, looseAnchors, config, blockedObstacles: null, isPositionClear: null);
+        }
+
+        public static WorldLootPlanResult Plan(
+            int seed,
+            float worldSizeMeters,
+            IReadOnlyList<WorldLootCrateAnchorSpec> crateAnchors,
+            IReadOnlyList<WorldLooseItemAnchorSpec> looseAnchors,
+            WorldLootPlanConfig config,
+            IReadOnlyList<WorldObb2D> blockedObstacles,
+            Func<SimVector3, LooseItemZoneKind, float, bool> isPositionClear = null)
+        {
             WorldLootPlanConfig cfg = config ?? new WorldLootPlanConfig();
-            float halfWorld = worldSizeMeters > 0f ? worldSizeMeters * 0.5f : 300f;
+            float effectiveWorldSize = worldSizeMeters > 0f ? worldSizeMeters : 600f;
+            float halfWorld = effectiveWorldSize * 0.5f;
 
             uint crateRng = DeterministicRng.MixSeed(seed, 0xC1A7E501u);
-            uint looseRng = DeterministicRng.MixSeed(seed, 0x1005E171u);
+            uint looseSelectRng = DeterministicRng.MixSeed(seed, 0x1005E171u);
+            uint loosePosRng = DeterministicRng.MixSeed(seed, 0x5051710Bu);
+            uint looseRollRng = DeterministicRng.MixSeed(seed, 0x17E32011u);
 
             List<PlannedWorldCrateSpawn> plannedCrates = PlanOutdoorCrates(ref crateRng, halfWorld, crateAnchors, cfg);
-            List<PlannedLooseItemSpawn> plannedLoose = PlanLooseItems(ref looseRng, looseAnchors, cfg);
+            List<PlannedLooseItemSpawn> plannedLoose = PlanLooseItems(
+                ref looseSelectRng,
+                ref loosePosRng,
+                ref looseRollRng,
+                effectiveWorldSize,
+                looseAnchors,
+                cfg,
+                blockedObstacles,
+                isPositionClear);
 
             return new WorldLootPlanResult(plannedCrates, plannedLoose);
+        }
+
+        public static IReadOnlyList<WorldObb2D> ExtractObstacles(WorldPlacementRegistry registry)
+        {
+            if (registry == null || registry.Count == 0)
+            {
+                return Array.Empty<WorldObb2D>();
+            }
+
+            IReadOnlyList<PlacementEntry> entries = registry.Entries;
+            var obstacles = new List<WorldObb2D>(entries.Count);
+            for (int i = 0; i < entries.Count; i++)
+            {
+                obstacles.Add(entries[i].Bounds);
+            }
+
+            return obstacles;
+        }
+
+        public static bool IsPositionClearOfObstacles(
+            SimVector3 position,
+            float clearanceRadius,
+            IReadOnlyList<WorldObb2D> blockedObstacles,
+            float extraMargin = 0f)
+        {
+            if (blockedObstacles == null || blockedObstacles.Count == 0)
+            {
+                return true;
+            }
+
+            float requiredDistance = Math.Max(0f, clearanceRadius) + Math.Max(0f, extraMargin);
+            for (int i = 0; i < blockedObstacles.Count; i++)
+            {
+                if (blockedObstacles[i].DistanceToPoint(position.X, position.Z) < requiredDistance)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static List<PlannedWorldCrateSpawn> PlanOutdoorCrates(
@@ -239,6 +329,10 @@ namespace ZSE.Core.Simulation
 
             int minCrates = Math.Max(0, cfg.MinOutdoorCrates);
             int maxCrates = Math.Max(minCrates, cfg.MaxOutdoorCrates);
+            if (maxCrates <= 0)
+            {
+                return result;
+            }
             int targetCrates = Math.Min(unique.Count, NextIntInclusive(ref rng, minCrates, maxCrates));
             if (targetCrates <= 0)
             {
@@ -535,9 +629,14 @@ namespace ZSE.Core.Simulation
         }
 
         private static List<PlannedLooseItemSpawn> PlanLooseItems(
-            ref uint rng,
+            ref uint selectRng,
+            ref uint posRng,
+            ref uint rollRng,
+            float worldSizeMeters,
             IReadOnlyList<WorldLooseItemAnchorSpec> looseAnchors,
-            WorldLootPlanConfig cfg)
+            WorldLootPlanConfig cfg,
+            IReadOnlyList<WorldObb2D> blockedObstacles,
+            Func<SimVector3, LooseItemZoneKind, float, bool> isPositionClear)
         {
             var result = new List<PlannedLooseItemSpawn>();
             List<WorldLooseItemAnchorSpec> unique = DeduplicateAndSortLoose(looseAnchors);
@@ -548,7 +647,7 @@ namespace ZSE.Core.Simulation
 
             int minLoose = Math.Max(0, cfg.MinLooseItems);
             int maxLoose = Math.Max(minLoose, cfg.MaxLooseItems);
-            int targetLoose = Math.Min(unique.Count, NextIntInclusive(ref rng, minLoose, maxLoose));
+            int targetLoose = Math.Min(unique.Count, NextIntInclusive(ref selectRng, minLoose, maxLoose));
             if (targetLoose <= 0)
             {
                 return result;
@@ -558,9 +657,9 @@ namespace ZSE.Core.Simulation
             float minOutdoorSpacing = Math.Max(0f, cfg.MinOutdoorLooseSpacingMeters);
             float minIndoorSpacing = Math.Max(0f, cfg.MinIndoorLooseSpacingMeters);
 
-            Shuffle(unique, ref rng);
+            Shuffle(unique, ref selectRng);
 
-            var selected = new List<WorldLooseItemAnchorSpec>(targetLoose);
+            var selected = new List<ResolvedLooseSlot>(targetLoose);
             var buildingCounts = new Dictionary<string, int>(StringComparer.Ordinal);
 
             for (int i = 0; i < unique.Count && selected.Count < targetLoose; i++)
@@ -577,12 +676,24 @@ namespace ZSE.Core.Simulation
                     }
                 }
 
-                if (!PassesLooseSpacing(cand, candIndoor, selected, minOutdoorSpacing, minIndoorSpacing))
+                if (!TryResolveRandomizedLoosePosition(
+                    cand,
+                    candIndoor,
+                    ref posRng,
+                    worldSizeMeters,
+                    cfg,
+                    selected,
+                    minOutdoorSpacing,
+                    minIndoorSpacing,
+                    blockedObstacles,
+                    isPositionClear,
+                    out SimVector3 resolvedPos,
+                    out float resolvedYaw))
                 {
                     continue;
                 }
 
-                selected.Add(cand);
+                selected.Add(new ResolvedLooseSlot(cand, resolvedPos, resolvedYaw));
                 if (candIndoor && !string.IsNullOrEmpty(cand.BuildingId))
                 {
                     buildingCounts.TryGetValue(cand.BuildingId, out int bCount);
@@ -590,14 +701,15 @@ namespace ZSE.Core.Simulation
                 }
             }
 
-            selected.Sort((a, b) => a.AnchorId.CompareTo(b.AnchorId));
+            selected.Sort((a, b) => a.Anchor.AnchorId.CompareTo(b.Anchor.AnchorId));
 
             for (int i = 0; i < selected.Count; i++)
             {
-                WorldLooseItemAnchorSpec anchor = selected[i];
+                ResolvedLooseSlot slot = selected[i];
+                WorldLooseItemAnchorSpec anchor = slot.Anchor;
                 WeightedLootEntry[] table = GetLooseLootTable(anchor.ZoneKind);
-                WeightedLootEntry rolled = RollWeightedEntry(table, anchor.SectorRiskTier, ref rng);
-                int qty = NextIntInclusive(ref rng, rolled.MinQuantity, rolled.MaxQuantity);
+                WeightedLootEntry rolled = RollWeightedEntry(table, anchor.SectorRiskTier, ref rollRng);
+                int qty = NextIntInclusive(ref rollRng, rolled.MinQuantity, rolled.MaxQuantity);
                 bool preferSecure = IsSecurePreferred(rolled.ItemId);
 
                 result.Add(new PlannedLooseItemSpawn(
@@ -607,17 +719,187 @@ namespace ZSE.Core.Simulation
                     rolled.ItemId,
                     qty,
                     preferSecure,
-                    anchor.Position,
-                    anchor.YawDegrees));
+                    slot.Position,
+                    slot.YawDegrees));
             }
 
             return result;
         }
 
-        private static bool PassesLooseSpacing(
-            WorldLooseItemAnchorSpec cand,
+        private static bool TryResolveRandomizedLoosePosition(
+            WorldLooseItemAnchorSpec anchor,
             bool candIndoor,
-            List<WorldLooseItemAnchorSpec> selected,
+            ref uint posRng,
+            float worldSizeMeters,
+            WorldLootPlanConfig cfg,
+            List<ResolvedLooseSlot> selected,
+            float minOutdoorSpacing,
+            float minIndoorSpacing,
+            IReadOnlyList<WorldObb2D> blockedObstacles,
+            Func<SimVector3, LooseItemZoneKind, float, bool> isPositionClear,
+            out SimVector3 resolvedPos,
+            out float resolvedYaw)
+        {
+            resolvedPos = anchor.Position;
+            resolvedYaw = cfg.RandomizeLooseYaw
+                ? (float)(DeterministicRng.NextUnitDouble(ref posRng) * 360.0)
+                : anchor.YawDegrees;
+
+            float baseClearance = Math.Max(0.05f, cfg.LooseItemClearanceRadiusMeters);
+            float extraMargin = Math.Max(0f, cfg.LooseObstacleExtraMarginMeters);
+            int maxAttempts = Math.Max(1, cfg.MaxPositionAttemptsPerItem);
+            float edgePad = worldSizeMeters >= 100f
+                ? Math.Max(0f, cfg.WorldEdgePaddingMeters)
+                : Math.Max(0f, worldSizeMeters * 0.08f);
+            bool enforceWorldBounds = worldSizeMeters > (2f * edgePad + 1f);
+
+            if (candIndoor)
+            {
+                bool isCounter = anchor.ZoneKind == LooseItemZoneKind.HouseCounter;
+                float clearance = isCounter ? Math.Min(baseClearance, 0.16f) : Math.Min(baseClearance, 0.24f);
+                float maxJitter = isCounter ? Math.Max(0f, cfg.IndoorCounterJitterMeters) : Math.Max(0f, cfg.IndoorAnchorJitterMeters);
+                float minJitter = isCounter ? Math.Min(0.03f, maxJitter) : Math.Min(0.12f, maxJitter);
+
+                if (maxJitter > 0.01f)
+                {
+                    for (int attempt = 0; attempt < maxAttempts; attempt++)
+                    {
+                        SimVector3 cand = SamplePolarOffset(anchor.Position, minJitter, maxJitter, ref posRng);
+                        if (!PassesLooseSpacing(cand, true, selected, minOutdoorSpacing, minIndoorSpacing))
+                        {
+                            continue;
+                        }
+
+                        // Indoor spots intentionally skip outer building OBBs (which enclose the entire interior)
+                        // and rely on the caller's physics/interior clearance check against walls, crates, and props.
+                        if (isPositionClear != null && !isPositionClear(cand, anchor.ZoneKind, clearance))
+                        {
+                            continue;
+                        }
+
+                        resolvedPos = cand;
+                        return true;
+                    }
+                }
+
+                if (PassesLooseSpacing(anchor.Position, true, selected, minOutdoorSpacing, minIndoorSpacing) &&
+                    (isPositionClear == null || isPositionClear(anchor.Position, anchor.ZoneKind, clearance)))
+                {
+                    resolvedPos = anchor.Position;
+                    return true;
+                }
+
+                return false;
+            }
+
+            bool hasObstacles = blockedObstacles != null && blockedObstacles.Count > 0;
+            float scatterRatio = Math.Clamp(cfg.OutdoorScatterRatio, 0f, 1f);
+            bool canFreeScatter = cfg.EnableOutdoorRandomScatter &&
+                                  worldSizeMeters > (2f * edgePad + 10f) &&
+                                  (hasObstacles || isPositionClear != null);
+
+            if (canFreeScatter && DeterministicRng.NextUnitDouble(ref posRng) < scatterRatio)
+            {
+                int scatterAttempts = Math.Max(1, cfg.MaxOutdoorScatterAttempts);
+                float minCoord = edgePad;
+                float maxCoord = worldSizeMeters - edgePad;
+                float span = maxCoord - minCoord;
+
+                for (int attempt = 0; attempt < scatterAttempts; attempt++)
+                {
+                    float sx = minCoord + (float)(DeterministicRng.NextUnitDouble(ref posRng) * span);
+                    float sz = minCoord + (float)(DeterministicRng.NextUnitDouble(ref posRng) * span);
+                    var cand = new SimVector3(sx, anchor.Position.Y, sz);
+
+                    if (!IsPositionClearOfObstacles(cand, baseClearance, blockedObstacles, extraMargin))
+                    {
+                        continue;
+                    }
+
+                    if (!PassesLooseSpacing(cand, false, selected, minOutdoorSpacing, minIndoorSpacing))
+                    {
+                        continue;
+                    }
+
+                    if (isPositionClear != null && !isPositionClear(cand, anchor.ZoneKind, baseClearance))
+                    {
+                        continue;
+                    }
+
+                    resolvedPos = cand;
+                    return true;
+                }
+            }
+
+            float jitterMax = Math.Max(0f, cfg.OutdoorAnchorJitterMaxMeters);
+            float jitterMin = Math.Clamp(cfg.OutdoorAnchorJitterMinMeters, 0f, jitterMax);
+
+            if (jitterMax > 0.01f)
+            {
+                for (int attempt = 0; attempt < maxAttempts; attempt++)
+                {
+                    SimVector3 cand = SamplePolarOffset(anchor.Position, jitterMin, jitterMax, ref posRng);
+                    if (enforceWorldBounds && !IsInsideWorldBounds(cand, worldSizeMeters, edgePad))
+                    {
+                        continue;
+                    }
+
+                    if (!IsPositionClearOfObstacles(cand, baseClearance, blockedObstacles, extraMargin))
+                    {
+                        continue;
+                    }
+
+                    if (!PassesLooseSpacing(cand, false, selected, minOutdoorSpacing, minIndoorSpacing))
+                    {
+                        continue;
+                    }
+
+                    if (isPositionClear != null && !isPositionClear(cand, anchor.ZoneKind, baseClearance))
+                    {
+                        continue;
+                    }
+
+                    resolvedPos = cand;
+                    return true;
+                }
+            }
+
+            if ((!enforceWorldBounds || IsInsideWorldBounds(anchor.Position, worldSizeMeters, edgePad)) &&
+                IsPositionClearOfObstacles(anchor.Position, baseClearance, blockedObstacles, extraMargin) &&
+                PassesLooseSpacing(anchor.Position, false, selected, minOutdoorSpacing, minIndoorSpacing) &&
+                (isPositionClear == null || isPositionClear(anchor.Position, anchor.ZoneKind, baseClearance)))
+            {
+                resolvedPos = anchor.Position;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static SimVector3 SamplePolarOffset(SimVector3 center, float minRadius, float maxRadius, ref uint rng)
+        {
+            double angle = DeterministicRng.NextUnitDouble(ref rng) * (Math.PI * 2.0);
+            double minSq = minRadius * minRadius;
+            double maxSq = maxRadius * maxRadius;
+            float radius = (float)Math.Sqrt(minSq + (DeterministicRng.NextUnitDouble(ref rng) * (maxSq - minSq)));
+            return new SimVector3(
+                center.X + (float)(Math.Cos(angle) * radius),
+                center.Y,
+                center.Z + (float)(Math.Sin(angle) * radius));
+        }
+
+        private static bool IsInsideWorldBounds(SimVector3 pos, float worldSizeMeters, float edgePad)
+        {
+            return pos.X >= edgePad &&
+                   pos.X <= worldSizeMeters - edgePad &&
+                   pos.Z >= edgePad &&
+                   pos.Z <= worldSizeMeters - edgePad;
+        }
+
+        private static bool PassesLooseSpacing(
+            SimVector3 candPos,
+            bool candIndoor,
+            List<ResolvedLooseSlot> selected,
             float minOutdoorSpacing,
             float minIndoorSpacing)
         {
@@ -626,8 +908,8 @@ namespace ZSE.Core.Simulation
 
             for (int i = 0; i < selected.Count; i++)
             {
-                WorldLooseItemAnchorSpec other = selected[i];
-                bool otherIndoor = IsIndoorZone(other.ZoneKind);
+                ResolvedLooseSlot other = selected[i];
+                bool otherIndoor = IsIndoorZone(other.Anchor.ZoneKind);
                 float reqSq = (!candIndoor && !otherIndoor) ? outSq : inSq;
                 if (reqSq <= 0f)
                 {
@@ -635,12 +917,12 @@ namespace ZSE.Core.Simulation
                 }
 
                 // Multi-story vertical separation allows indoor items on separate floors directly above each other.
-                if (candIndoor && otherIndoor && Math.Abs(cand.Position.Y - other.Position.Y) >= 2.2f)
+                if (candIndoor && otherIndoor && Math.Abs(candPos.Y - other.Position.Y) >= 2.2f)
                 {
                     continue;
                 }
 
-                if (SimVector3.DistanceSquaredXZ(cand.Position, other.Position) < reqSq)
+                if (SimVector3.DistanceSquaredXZ(candPos, other.Position) < reqSq)
                 {
                     return false;
                 }

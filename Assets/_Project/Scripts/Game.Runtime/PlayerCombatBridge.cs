@@ -62,11 +62,11 @@ namespace ZSE.Game.Runtime
             public Vector3 HitPoint;
         }
 
-        private readonly Collider[] _meleeOverlapBuffer = new Collider[24];
-        private readonly RaycastHit[] _meleeLosBuffer = new RaycastHit[16];
+        private readonly Collider[] _meleeOverlapBuffer = new Collider[64];
+        private readonly RaycastHit[] _meleeLosBuffer = new RaycastHit[32];
         private readonly List<MeleeTargetCandidate> _meleeCandidatesScratch = new List<MeleeTargetCandidate>(8);
         private readonly HashSet<IDamageableTarget> _meleeSeenTargetsScratch = new HashSet<IDamageableTarget>();
-        private readonly RaycastHit[] _firearmRaycastBuffer = new RaycastHit[24];
+        private readonly RaycastHit[] _firearmRaycastBuffer = new RaycastHit[32];
         private readonly Vector3[] _tracerPathBuffer = new Vector3[64];
         private readonly CombatTracerPresenter[] _tracerPool = new CombatTracerPresenter[MaxTracerPoolSize];
         private int _tracerPoolCursor;
@@ -257,6 +257,8 @@ namespace ZSE.Game.Runtime
         public bool LastFireWasSuppressed { get; private set; }
         public int LastShotPelletCount { get; private set; }
         public CombatHitZone LastHitZone { get; private set; }
+        public IDamageableTarget LastKilledTarget { get; private set; }
+        public bool LastKillWasHeadshot { get; private set; }
         public Vector3 LastImpactPoint { get; private set; }
         public CombatSurfaceType LastImpactSurface { get; private set; }
         public float LastMeleeHitStopSeconds { get; private set; }
@@ -1042,6 +1044,48 @@ namespace ZSE.Game.Runtime
             return true;
         }
 
+        public static bool HasAnyMeleeLineOfSight(
+            Vector3 origin,
+            IDamageableTarget target,
+            Vector3 primaryPoint,
+            Transform ignoredAttackerRoot,
+            RaycastHit[] hitBuffer)
+        {
+            if (HasMeleeLineOfSight(origin, primaryPoint, ignoredAttackerRoot, target, hitBuffer))
+            {
+                return true;
+            }
+
+            if (target == null)
+            {
+                return false;
+            }
+
+            Vector3 upperChest = target.WorldPosition + (Vector3.up * 1.38f);
+            if (HasMeleeLineOfSight(origin, upperChest, ignoredAttackerRoot, target, hitBuffer))
+            {
+                return true;
+            }
+
+            return HasMeleeLineOfSight(origin, target.HeadWorldPosition, ignoredAttackerRoot, target, hitBuffer);
+        }
+
+        public static Vector3 GetClosestColliderPoint(Collider col, Vector3 point)
+        {
+            if (col == null)
+            {
+                return point;
+            }
+
+            if (col is BoxCollider || col is SphereCollider || col is CapsuleCollider ||
+                (col is MeshCollider meshCol && meshCol.convex))
+            {
+                return col.ClosestPoint(point);
+            }
+
+            return col.bounds.ClosestPoint(point);
+        }
+
         public bool HasLivingTargetInMeleeRange(out float closestDistance)
         {
             EnsureInitialized();
@@ -1067,11 +1111,13 @@ namespace ZSE.Game.Runtime
             if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
             forward.Normalize();
 
-            var simPos = new SimVector3(transform.position.x, transform.position.y, transform.position.z);
+            ThirdPersonCapsuleController cc = _cachedPlayerController != null ? _cachedPlayerController : GetComponent<ThirdPersonCapsuleController>();
+            Vector3 attackerFootPos = cc != null ? cc.FootWorldPosition : transform.position;
+            var simPos = new SimVector3(attackerFootPos.x, attackerFootPos.y, attackerFootPos.z);
             var simFwd = new SimVector3(forward.x, 0f, forward.z);
 
-            Vector3 center = transform.position + Vector3.up;
-            int hitCount = Physics.OverlapSphereNonAlloc(center, range + 0.35f, _meleeOverlapBuffer, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            Vector3 center = attackerFootPos + (Vector3.up * 1.15f);
+            int hitCount = Physics.OverlapSphereNonAlloc(center, range + 0.85f, _meleeOverlapBuffer, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
             bool found = false;
             for (int i = 0; i < hitCount; i++)
@@ -1089,13 +1135,23 @@ namespace ZSE.Game.Runtime
                 }
 
                 Vector3 targetPos = target.WorldPosition;
+                Vector3 closestPt = GetClosestColliderPoint(col, center);
+                var simClosestPt = new SimVector3(closestPt.x, closestPt.y, closestPt.z);
                 var simTargetPos = new SimVector3(targetPos.x, targetPos.y, targetPos.z);
-                if (!CoopFriendlyFireRules.IsInsideMeleeArc(simPos, simFwd, range, simTargetPos, out float dist, minFacingDot))
+                if (!CombatImpactRules.IsWithinMeleeSurfaceRange(
+                        simPos,
+                        simFwd,
+                        range,
+                        simClosestPt,
+                        simTargetPos,
+                        targetPos.y,
+                        minFacingDot,
+                        out float dist))
                 {
                     continue;
                 }
 
-                if (!HasMeleeLineOfSight(origin, targetPos + Vector3.up, transform, target, _meleeLosBuffer))
+                if (!HasAnyMeleeLineOfSight(origin, target, targetPos + (Vector3.up * 1.15f), transform, _meleeLosBuffer))
                 {
                     continue;
                 }
@@ -1511,6 +1567,8 @@ namespace ZSE.Game.Runtime
             ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
             ZseProceduralAudio audio = ResolveAudio();
             LastHitZone = CombatHitZone.Body;
+            LastKilledTarget = null;
+            LastKillWasHeadshot = false;
             LastImpactSurface = CombatSurfaceType.None;
             bool hasAudioImpact = false;
             CombatSurfaceType audioSurface = CombatSurfaceType.None;
@@ -1575,6 +1633,7 @@ namespace ZSE.Game.Runtime
                         QueryTriggerInteraction.Ignore);
 
                     float bestDist = float.MaxValue;
+                    float bestWorldObstacleDist = float.MaxValue;
                     RaycastHit closestHit = default;
                     bool foundHit = false;
 
@@ -1587,12 +1646,30 @@ namespace ZSE.Game.Runtime
                             continue;
                         }
 
-                        if (_firearmRaycastBuffer[i].distance < bestDist)
+                        float hitDist = _firearmRaycastBuffer[i].distance;
+                        IDamageableTarget hitTargetComp = _firearmRaycastBuffer[i].collider.GetComponentInParent<IDamageableTarget>();
+                        if (hitTargetComp == null && hitDist < bestWorldObstacleDist)
                         {
-                            bestDist = _firearmRaycastBuffer[i].distance;
+                            bestWorldObstacleDist = hitDist;
+                        }
+
+                        if (hitDist < bestDist)
+                        {
+                            bestDist = hitDist;
                             closestHit = _firearmRaycastBuffer[i];
                             foundHit = true;
                         }
+                    }
+
+                    // Issue #62: Shared dedicated HeadHitbox preference (no world obstacle bypass).
+                    if (foundHit)
+                    {
+                        CombatHitZoneResolver.TryPreferDedicatedHeadHit(
+                            _firearmRaycastBuffer,
+                            hitCount,
+                            bestWorldObstacleDist,
+                            ref closestHit,
+                            ref bestDist);
                     }
 
                     // Issue #37: A Co-op teammate standing in front of the first world hit takes the bullet (friendly fire).
@@ -1649,7 +1726,7 @@ namespace ZSE.Game.Runtime
                         IDamageableTarget target = closestHit.collider.GetComponentInParent<IDamageableTarget>();
                         if (target != null && target.IsAlive)
                         {
-                            CombatHitZone hitZone = CombatHitZoneResolver.ClassifyTargetHit(target, closestHit.point, p0, segDir, isMelee: false);
+                            CombatHitZone hitZone = CombatHitZoneResolver.ClassifyTargetHit(target, closestHit.collider, closestHit.point, p0, segDir, isMelee: false);
                             int distDmg = BallisticsRules.EvaluateDamageAtDistance(result.Damage, hitTravelDist, effRange, maxRange, minFalloff);
                             int finalDmg = CombatImpactRules.ApplyHitZoneDamage(distDmg, hitZone, _config.HeadshotDamageMultiplier);
                             bool pelletKilled = target.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone);
@@ -1695,6 +1772,9 @@ namespace ZSE.Game.Runtime
                             if (pelletKilled && !killedTarget)
                             {
                                 killedTarget = true;
+                                LastHitZone = hitZone;
+                                LastKilledTarget = target;
+                                LastKillWasHeadshot = hitZone == CombatHitZone.Head;
                                 TargetKilled?.Invoke();
                             }
                         }
@@ -1852,14 +1932,16 @@ namespace ZSE.Game.Runtime
                 ? Math.Max(1, ActiveMeleeStats.MeleeMaxTargets)
                 : 1;
 
-            var simPos = new SimVector3(transform.position.x, transform.position.y, transform.position.z);
+            ThirdPersonCapsuleController cc = _cachedPlayerController != null ? _cachedPlayerController : GetComponent<ThirdPersonCapsuleController>();
+            Vector3 attackerFootPos = cc != null ? cc.FootWorldPosition : transform.position;
+            var simPos = new SimVector3(attackerFootPos.x, attackerFootPos.y, attackerFootPos.z);
             var simFwd = new SimVector3(flatDir.x, 0f, flatDir.z);
 
             _meleeCandidatesScratch.Clear();
             _meleeSeenTargetsScratch.Clear();
 
-            Vector3 center = transform.position + Vector3.up;
-            int hitCount = Physics.OverlapSphereNonAlloc(center, result.RangeMeters + 0.35f, _meleeOverlapBuffer, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            Vector3 center = attackerFootPos + (Vector3.up * 1.15f);
+            int hitCount = Physics.OverlapSphereNonAlloc(center, result.RangeMeters + 0.85f, _meleeOverlapBuffer, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
             for (int i = 0; i < hitCount; i++)
             {
@@ -1870,24 +1952,35 @@ namespace ZSE.Game.Runtime
                 }
 
                 IDamageableTarget target = col.GetComponentInParent<IDamageableTarget>();
-                if (target == null || !target.IsAlive || !_meleeSeenTargetsScratch.Add(target))
+                if (target == null || !target.IsAlive || _meleeSeenTargetsScratch.Contains(target))
                 {
                     continue;
                 }
 
                 Vector3 targetPos = target.WorldPosition;
+                Vector3 closestPt = GetClosestColliderPoint(col, center);
+                var simClosestPt = new SimVector3(closestPt.x, closestPt.y, closestPt.z);
                 var simTargetPos = new SimVector3(targetPos.x, targetPos.y, targetPos.z);
-                if (!CoopFriendlyFireRules.IsInsideMeleeArc(simPos, simFwd, result.RangeMeters, simTargetPos, out float flatDist, minFacingDot))
+                if (!CombatImpactRules.IsWithinMeleeSurfaceRange(
+                        simPos,
+                        simFwd,
+                        result.RangeMeters,
+                        simClosestPt,
+                        simTargetPos,
+                        targetPos.y,
+                        minFacingDot,
+                        out float flatDist))
                 {
                     continue;
                 }
 
-                Vector3 hitPoint = targetPos + Vector3.up;
-                if (!HasMeleeLineOfSight(origin, hitPoint, transform, target, _meleeLosBuffer))
+                Vector3 hitPoint = targetPos + (Vector3.up * 1.15f);
+                if (!HasAnyMeleeLineOfSight(origin, target, hitPoint, transform, _meleeLosBuffer))
                 {
                     continue;
                 }
 
+                _meleeSeenTargetsScratch.Add(target);
                 _meleeCandidatesScratch.Add(new MeleeTargetCandidate
                 {
                     Target = target,
@@ -1899,8 +1992,6 @@ namespace ZSE.Game.Runtime
             }
 
             // Issue #37: Co-op teammate in swing arc (with matching minFacingDot & LOS check) shares distance priority.
-            ThirdPersonCapsuleController cc = _cachedPlayerController != null ? _cachedPlayerController : GetComponent<ThirdPersonCapsuleController>();
-            Vector3 attackerFootPos = cc != null ? cc.FootWorldPosition : transform.position;
             if (_friendlyFireAuthority != null &&
                 _friendlyFireAuthority.TryResolveFriendlyFireMelee(
                     _friendlyFireAuthority.LocalClientId,
@@ -1947,6 +2038,8 @@ namespace ZSE.Game.Runtime
             bool isCrouching = IsCrouchingForCombat;
 
             LastHitZone = CombatHitZone.Body;
+            LastKilledTarget = null;
+            LastKillWasHeadshot = false;
             LastImpactSurface = CombatSurfaceType.None;
             LastMeleeHitStopSeconds = 0f;
 
@@ -1974,13 +2067,16 @@ namespace ZSE.Game.Runtime
                 }
                 else if (candidate.Target != null)
                 {
-                    hitPoint = ResolveMeleeContactPoint(origin, direction, result.RangeMeters, candidate.Target, transform, _meleeLosBuffer, out hitNormal);
-                    hitZone = CombatHitZoneResolver.ClassifyTargetHit(candidate.Target, hitPoint, origin, direction, isMelee: true);
+                    hitPoint = ResolveMeleeContactPointWithCollider(origin, direction, result.RangeMeters, candidate.Target, transform, _meleeLosBuffer, out hitNormal, out Collider hitCollider);
+                    hitZone = CombatHitZoneResolver.ClassifyTargetHit(candidate.Target, hitCollider, hitPoint, origin, direction, isMelee: true);
                     int finalDmg = CombatImpactRules.ApplyHitZoneDamage(result.Damage, hitZone, _config.HeadshotDamageMultiplier);
                     killed = candidate.Target.ApplyHostDamage(finalDmg, hitPoint, direction, profile.KnockbackImpulseMeters, hitZone);
                     if (killed)
                     {
                         killedTarget = true;
+                        LastHitZone = hitZone;
+                        LastKilledTarget = candidate.Target;
+                        LastKillWasHeadshot = hitZone == CombatHitZone.Head;
                         TargetKilled?.Invoke();
                     }
 
@@ -2840,6 +2936,8 @@ namespace ZSE.Game.Runtime
             _meleeSwingFrozenRot = Quaternion.identity;
             LastMeleeHitStopSeconds = 0f;
             LastHitZone = CombatHitZone.Body;
+            LastKilledTarget = null;
+            LastKillWasHeadshot = false;
             LastImpactSurface = CombatSurfaceType.None;
             _recoilTimer = 0f;
             _adsBlend01 = 0f;
@@ -3034,8 +3132,22 @@ namespace ZSE.Game.Runtime
             RaycastHit[] hitBuffer,
             out Vector3 hitNormal)
         {
+            return ResolveMeleeContactPointWithCollider(origin, direction, rangeMeters, target, ignoredAttackerRoot, hitBuffer, out hitNormal, out _);
+        }
+
+        public static Vector3 ResolveMeleeContactPointWithCollider(
+            Vector3 origin,
+            Vector3 direction,
+            float rangeMeters,
+            IDamageableTarget target,
+            Transform ignoredAttackerRoot,
+            RaycastHit[] hitBuffer,
+            out Vector3 hitNormal,
+            out Collider hitCollider)
+        {
             Vector3 dir = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.forward;
             hitNormal = -dir;
+            hitCollider = null;
             if (target == null)
             {
                 return origin + (dir * (rangeMeters * 0.7f));
@@ -3052,36 +3164,55 @@ namespace ZSE.Game.Runtime
                     QueryTriggerInteraction.Ignore);
 
                 float bestDist = float.MaxValue;
+                float bestWorldObstacleDist = float.MaxValue;
                 bool found = false;
                 Vector3 bestPt = Vector3.zero;
                 Vector3 bestNormal = -dir;
+                Collider bestCol = null;
+                RaycastHit bestHit = default;
                 for (int i = 0; i < count; i++)
                 {
                     RaycastHit h = hitBuffer[i];
                     if (h.collider == null) continue;
                     if (ignoredAttackerRoot != null && (h.transform == ignoredAttackerRoot || h.transform.IsChildOf(ignoredAttackerRoot))) continue;
-                    if (!ReferenceEquals(h.collider.GetComponentInParent<IDamageableTarget>(), target)) continue;
+                    IDamageableTarget hitTargetComp = h.collider.GetComponentInParent<IDamageableTarget>();
+                    if (hitTargetComp == null && h.distance < bestWorldObstacleDist)
+                    {
+                        bestWorldObstacleDist = h.distance;
+                    }
+
+                    if (!ReferenceEquals(hitTargetComp, target)) continue;
                     if (h.distance < bestDist)
                     {
                         bestDist = h.distance;
                         bestPt = h.point;
                         bestNormal = h.normal.sqrMagnitude > 0.0001f ? h.normal : -dir;
+                        bestCol = h.collider;
+                        bestHit = h;
                         found = true;
                     }
                 }
 
                 if (found)
                 {
+                    if (CombatHitZoneResolver.TryPreferDedicatedHeadHit(hitBuffer, count, bestWorldObstacleDist, ref bestHit, ref bestDist))
+                    {
+                        bestPt = bestHit.point;
+                        bestNormal = bestHit.normal.sqrMagnitude > 0.0001f ? bestHit.normal : -dir;
+                        bestCol = bestHit.collider;
+                    }
+
                     hitNormal = bestNormal;
+                    hitCollider = bestCol;
                     return bestPt;
                 }
             }
 
             Vector3 headCenter = target.HeadWorldPosition;
-            float headRadius = Mathf.Max(0.12f, target.HeadHitRadiusMeters);
+            float headRadius = Mathf.Max(0.05f, target.HeadHitRadiusMeters);
             float t = Mathf.Clamp(Vector3.Dot(headCenter - origin, dir), 0f, rangeMeters + 0.45f);
             Vector3 rayPt = origin + (dir * t);
-            if ((rayPt - headCenter).sqrMagnitude <= (headRadius * 1.25f) * (headRadius * 1.25f))
+            if ((rayPt - headCenter).sqrMagnitude <= headRadius * headRadius)
             {
                 return headCenter;
             }

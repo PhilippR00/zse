@@ -198,9 +198,13 @@ namespace ZSE.Tests.EditMode
             Assert.That(windR, Is.EqualTo(0f));
             Assert.That(arcR, Is.InRange(0f, 1f));
 
-            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.45f, 0f, 1.56f, 0.24f), Is.EqualTo(CombatHitZone.Head));
-            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.00f, 0f, 1.56f, 0.24f), Is.EqualTo(CombatHitZone.Body));
-            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(2.80f, 0f, 1.56f, 0.24f), Is.EqualTo(CombatHitZone.Body));
+            Assert.That(CombatImpactRules.DefaultHeadRadiusMeters, Is.InRange(0.11f, 0.13f));
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.56f, 0f, 1.56f), Is.EqualTo(CombatHitZone.Head));
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.48f, 0f, 1.56f), Is.EqualTo(CombatHitZone.Head));
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.38f, 0f, 1.56f), Is.EqualTo(CombatHitZone.Body));
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.00f, 0f, 1.56f), Is.EqualTo(CombatHitZone.Body));
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(1.85f, 0f, 1.56f), Is.EqualTo(CombatHitZone.Body));
+            Assert.That(CombatImpactRules.ClassifyHitZoneByHeight(2.80f, 0f, 1.56f), Is.EqualTo(CombatHitZone.Body));
         }
     }
 }

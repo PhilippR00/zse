@@ -776,15 +776,32 @@ namespace ZSE.Core.Simulation
 
     public sealed class RaidSummarySnapshot
     {
+        public const int DefaultXpPerLevel = 500;
+
         public RaidOutcome Outcome { get; }
         public bool Survived { get; }
         public bool ExtractedInfected { get; }
         public int XpGained { get; }
+        public int EarnedXp => XpGained;
         public int TotalXpAfter { get; }
         public int CreditsGained { get; }
+        public int EarnedCredits => CreditsGained;
         public int TotalCreditsAfter { get; }
         public double RaidDurationSeconds { get; }
         public int Kills { get; }
+        public int TotalKills => Kills;
+        public int ZombieKills { get; }
+        public int RaiderKills { get; }
+        public int HeadshotKills { get; }
+        public float HeadshotRatePercent => Kills > 0 ? Math.Clamp((HeadshotKills * 100f) / Kills, 0f, 100f) : 0f;
+        public int LootedItemCount { get; }
+        public int PlayerLevelBefore { get; }
+        public int PlayerLevelAfter { get; }
+        public int XpPerLevel { get; }
+        public int XpInCurrentLevel { get; }
+        public int XpToNextLevel { get; }
+        public float LevelProgress01 { get; }
+        public bool LeveledUp { get; }
         public IReadOnlyList<ItemStack> RetainedToStash { get; }
         public IReadOnlyList<ItemStack> SavedBySecureContainer { get; }
         public IReadOnlyList<ItemStack> LostOnDeath { get; }
@@ -802,16 +819,78 @@ namespace ZSE.Core.Simulation
             IReadOnlyList<ItemStack> retainedToStash,
             IReadOnlyList<ItemStack> savedBySecureContainer,
             IReadOnlyList<ItemStack> lostOnDeath)
+            : this(
+                outcome,
+                survived,
+                extractedInfected,
+                xpGained,
+                totalXpAfter,
+                creditsGained,
+                totalCreditsAfter,
+                raidDurationSeconds,
+                kills,
+                retainedToStash,
+                savedBySecureContainer,
+                lostOnDeath,
+                zombieKills: 0,
+                raiderKills: 0,
+                headshotKills: 0,
+                lootedItemCount: 0,
+                xpPerLevel: DefaultXpPerLevel,
+                xpBeforeOverride: null)
+        {
+        }
+
+        public RaidSummarySnapshot(
+            RaidOutcome outcome,
+            bool survived,
+            bool extractedInfected,
+            int xpGained,
+            int totalXpAfter,
+            int creditsGained,
+            int totalCreditsAfter,
+            double raidDurationSeconds,
+            int kills,
+            IReadOnlyList<ItemStack> retainedToStash,
+            IReadOnlyList<ItemStack> savedBySecureContainer,
+            IReadOnlyList<ItemStack> lostOnDeath,
+            int zombieKills,
+            int raiderKills,
+            int headshotKills,
+            int lootedItemCount,
+            int xpPerLevel = DefaultXpPerLevel,
+            int? xpBeforeOverride = null)
         {
             Outcome = outcome;
             Survived = survived;
             ExtractedInfected = extractedInfected;
-            XpGained = xpGained;
-            TotalXpAfter = totalXpAfter;
-            CreditsGained = creditsGained;
-            TotalCreditsAfter = totalCreditsAfter;
-            RaidDurationSeconds = raidDurationSeconds;
-            Kills = kills;
+            XpGained = Math.Max(0, xpGained);
+            TotalXpAfter = Math.Max(0, totalXpAfter);
+            CreditsGained = Math.Max(0, creditsGained);
+            TotalCreditsAfter = Math.Max(0, totalCreditsAfter);
+            RaidDurationSeconds = Math.Max(0.0, raidDurationSeconds);
+
+            int safeZombie = Math.Max(0, zombieKills);
+            int safeRaider = Math.Max(0, raiderKills);
+            Kills = Math.Max(Math.Max(0, kills), safeZombie + safeRaider);
+            ZombieKills = safeZombie;
+            RaiderKills = safeRaider;
+            HeadshotKills = Math.Clamp(Math.Max(0, headshotKills), 0, Kills);
+            LootedItemCount = Math.Max(0, lootedItemCount);
+
+            int safeXpPerLevel = Math.Max(100, xpPerLevel > 0 ? xpPerLevel : DefaultXpPerLevel);
+            int xpBefore = xpBeforeOverride.HasValue
+                ? Math.Max(0, xpBeforeOverride.Value)
+                : Math.Max(0, TotalXpAfter - XpGained);
+
+            XpPerLevel = safeXpPerLevel;
+            PlayerLevelBefore = (xpBefore / safeXpPerLevel) + 1;
+            PlayerLevelAfter = (TotalXpAfter / safeXpPerLevel) + 1;
+            XpInCurrentLevel = TotalXpAfter % safeXpPerLevel;
+            XpToNextLevel = safeXpPerLevel - XpInCurrentLevel;
+            LevelProgress01 = (float)XpInCurrentLevel / safeXpPerLevel;
+            LeveledUp = PlayerLevelAfter > PlayerLevelBefore;
+
             RetainedToStash = retainedToStash ?? Array.Empty<ItemStack>();
             SavedBySecureContainer = savedBySecureContainer ?? Array.Empty<ItemStack>();
             LostOnDeath = lostOnDeath ?? Array.Empty<ItemStack>();
@@ -1224,14 +1303,24 @@ namespace ZSE.Core.Simulation
                 allowOverflowPreviousWeaponDrop);
         }
 
-        public bool CompleteExtraction(bool isInfected, double raidDurationSeconds, int kills)
+        public bool CompleteExtraction(
+            bool isInfected,
+            double raidDurationSeconds,
+            int kills,
+            int zombieKills = 0,
+            int raiderKills = 0,
+            int headshotKills = 0)
         {
             if (Phase != GameLoopPhase.InRaid || CurrentRaid == null)
             {
                 return false;
             }
 
-            int safeKills = Math.Max(0, kills);
+            int safeZombieKills = Math.Max(0, zombieKills);
+            int safeRaiderKills = Math.Max(0, raiderKills);
+            int safeKills = Math.Max(Math.Max(0, kills), safeZombieKills + safeRaiderKills);
+            int safeHeadshotKills = Math.Clamp(Math.Max(0, headshotKills), 0, safeKills);
+            int lootedItems = CurrentRaid.FoundLootUnits;
             double safeDuration = Math.Max(0.0, raidDurationSeconds);
 
             var returnedMerged = new InventoryContainer();
@@ -1243,7 +1332,8 @@ namespace ZSE.Core.Simulation
 
             if (CurrentRaid.HasFirearm)
             {
-                Profile.AddToStash(CurrentRaid.FirearmWeaponId, 1, CurrentRaid.FirearmAttachments);
+                // Issue #60: Select the exact returned firearm instance so backup copies in Stash never get overwritten/duplicated.
+                Profile.AddWeaponToStashAndSelect(CurrentRaid.FirearmWeaponId, CurrentRaid.FirearmAttachments, CurrentRaid.AmmoItemId);
                 returnedMerged.TryAdd(CurrentRaid.FirearmWeaponId, 1);
             }
 
@@ -1263,24 +1353,22 @@ namespace ZSE.Core.Simulation
                 returnedMerged.TryAdd(p.ItemId, p.Quantity);
             }
 
-            if (CurrentRaid.HasFirearm)
-            {
-                Profile.SetSelectedFirearmWeapon(CurrentRaid.FirearmWeaponId, CurrentRaid.AmmoItemId);
-                Profile.SetEquippedFirearmAttachments(CurrentRaid.FirearmAttachments);
-            }
-            else if (!string.IsNullOrWhiteSpace(Profile.SelectedFirearmWeaponId))
+            if (!CurrentRaid.HasFirearm && !string.IsNullOrWhiteSpace(Profile.SelectedFirearmWeaponId))
             {
                 Profile.SetSelectedFirearmWeapon(Profile.SelectedFirearmWeaponId, Profile.SelectedAmmoItemId);
             }
 
             PlayerProgressionModifiers modifiers = ComputeProgressionModifiers();
             int baseXpGained = Config.ExtractBaseXp +
-                               (CurrentRaid.FoundLootUnits * Config.XpPerLootItem) +
+                               (lootedItems * Config.XpPerLootItem) +
                                (safeKills * Config.XpPerKill);
             int xpGained = modifiers.RaidXpRewardMultiplier > 1.001f
                 ? (int)Math.Round(baseXpGained * modifiers.RaidXpRewardMultiplier, MidpointRounding.AwayFromZero)
                 : baseXpGained;
             int creditsGained = Config.ExtractBaseCredits;
+
+            int xpBefore = Profile.Xp;
+            int xpPerLevel = CrewAndSkillsConfig != null ? CrewAndSkillsConfig.XpPerPlayerLevel : RaidSummarySnapshot.DefaultXpPerLevel;
 
             Profile.AddXp(xpGained);
             Profile.AddCredits(creditsGained);
@@ -1301,14 +1389,26 @@ namespace ZSE.Core.Simulation
                 safeKills,
                 returnedMerged.ToSortedList(),
                 secureItems,
-                Array.Empty<ItemStack>());
+                Array.Empty<ItemStack>(),
+                safeZombieKills,
+                safeRaiderKills,
+                safeHeadshotKills,
+                lootedItems,
+                xpPerLevel,
+                xpBefore);
 
             CurrentRaid = null;
             Phase = GameLoopPhase.RaidSummary;
             return true;
         }
 
-        public bool CompleteDeath(RaidOutcome deathOutcome, double raidDurationSeconds, int kills)
+        public bool CompleteDeath(
+            RaidOutcome deathOutcome,
+            double raidDurationSeconds,
+            int kills,
+            int zombieKills = 0,
+            int raiderKills = 0,
+            int headshotKills = 0)
         {
             if (Phase != GameLoopPhase.InRaid || CurrentRaid == null)
             {
@@ -1322,7 +1422,11 @@ namespace ZSE.Core.Simulation
                 deathOutcome = RaidOutcome.Died;
             }
 
-            int safeKills = Math.Max(0, kills);
+            int safeZombieKills = Math.Max(0, zombieKills);
+            int safeRaiderKills = Math.Max(0, raiderKills);
+            int safeKills = Math.Max(Math.Max(0, kills), safeZombieKills + safeRaiderKills);
+            int safeHeadshotKills = Math.Clamp(Math.Max(0, headshotKills), 0, safeKills);
+            int lootedItems = CurrentRaid.FoundLootUnits;
             double safeDuration = Math.Max(0.0, raidDurationSeconds);
 
             // Hardcore rule: all equipped gear (including attached weapon mods) and BackpackGrid contents are permanently lost.
@@ -1342,10 +1446,18 @@ namespace ZSE.Core.Simulation
             int xpGained = modifiers.RaidXpRewardMultiplier > 1.001f
                 ? (int)Math.Round(baseXpGained * modifiers.RaidXpRewardMultiplier, MidpointRounding.AwayFromZero)
                 : baseXpGained;
+            int xpBefore = Profile.Xp;
+            int xpPerLevel = CrewAndSkillsConfig != null ? CrewAndSkillsConfig.XpPerPlayerLevel : RaidSummarySnapshot.DefaultXpPerLevel;
+
             Profile.AddXp(xpGained);
             Profile.SetInfectedInHub(false);
             Profile.RecordRaidResult(survived: false);
             Profile.ReconcileEquippedWeaponsWithStash(WeaponCatalog);
+            if (!string.IsNullOrWhiteSpace(Profile.SelectedFirearmWeaponId))
+            {
+                // Issue #60: Re-sync to a surviving backup weapon's OWN bound mods (never the destroyed weapon's mods).
+                Profile.SetSelectedFirearmWeapon(Profile.SelectedFirearmWeaponId, Profile.SelectedAmmoItemId);
+            }
             LastCrewUpkeep = CrewSystem.ConsumePostRaidUpkeep(Profile, CrewAndSkillsConfig);
 
             LastSummary = new RaidSummarySnapshot(
@@ -1360,7 +1472,13 @@ namespace ZSE.Core.Simulation
                 safeKills,
                 secureItems,
                 secureItems,
-                lostItems);
+                lostItems,
+                safeZombieKills,
+                safeRaiderKills,
+                safeHeadshotKills,
+                lootedItems,
+                xpPerLevel,
+                xpBefore);
 
             CurrentRaid = null;
             Phase = GameLoopPhase.RaidSummary;
@@ -1400,7 +1518,8 @@ namespace ZSE.Core.Simulation
 
                 if (CurrentRaid.HasFirearm)
                 {
-                    Profile.AddToStash(CurrentRaid.FirearmWeaponId, 1, CurrentRaid.FirearmAttachments);
+                    // Issue #60: Re-select the exact restored firearm instance without touching backup copies in Stash.
+                    Profile.AddWeaponToStashAndSelect(CurrentRaid.FirearmWeaponId, CurrentRaid.FirearmAttachments, CurrentRaid.AmmoItemId);
                 }
 
                 for (int i = 0; i < CurrentRaid.BackpackGrid.Placements.Count; i++)
@@ -1413,12 +1532,6 @@ namespace ZSE.Core.Simulation
                 {
                     GridItemPlacement p = CurrentRaid.SecureGrid.Placements[i];
                     Profile.AddToStash(p.ItemId, p.Quantity, p.Attachments);
-                }
-
-                if (CurrentRaid.HasFirearm)
-                {
-                    Profile.SetSelectedFirearmWeapon(CurrentRaid.FirearmWeaponId, CurrentRaid.AmmoItemId);
-                    Profile.SetEquippedFirearmAttachments(CurrentRaid.FirearmAttachments);
                 }
             }
 

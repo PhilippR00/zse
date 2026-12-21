@@ -379,9 +379,37 @@ namespace ZSE.Core.Simulation
             target.StashGridPlacements = session.Profile.StashGrid.ExportPlacements();
             target.LoadoutBackpackPlacements = session.Profile.LoadoutBackpackGrid.ExportPlacements();
             target.LoadoutSecurePlacements = session.Profile.LoadoutSecureGrid.ExportPlacements();
-            target.LastLoadout = loadout.HasExplicitWeaponSelection
-                ? loadout
-                : new LoadoutSelection(
+            if (loadout.HasExplicitWeaponSelection && session.Phase == GameLoopPhase.Hub)
+            {
+                target.LastLoadout = loadout;
+            }
+            else if (loadout.HasExplicitWeaponSelection && session.Phase == GameLoopPhase.RaidSummary)
+            {
+                // Issue #60: After extraction/death, sync weapon availability & mounted mods strictly from Stash
+                // so destroyed weapons or lost mods never linger in LastLoadout.
+                bool hasMeleeInStash = !string.IsNullOrWhiteSpace(session.Profile.SelectedMeleeWeaponId) &&
+                                       session.Profile.Stash.GetCount(session.Profile.SelectedMeleeWeaponId) > 0;
+                bool hasFirearmInStash = !string.IsNullOrWhiteSpace(session.Profile.SelectedFirearmWeaponId) &&
+                                         session.Profile.Stash.GetCount(session.Profile.SelectedFirearmWeaponId) > 0;
+                target.LastLoadout = new LoadoutSelection(
+                    loadout.TakeMelee && hasMeleeInStash,
+                    loadout.TakeFirearm && hasFirearmInStash,
+                    loadout.AmmoCount,
+                    loadout.PutAntidoteInSecureContainer,
+                    loadout.BandageCount,
+                    loadout.MedkitCount,
+                    loadout.FoodCount,
+                    loadout.WaterCount,
+                    session.Profile.SelectedMeleeWeaponId,
+                    session.Profile.SelectedFirearmWeaponId,
+                    session.Profile.SelectedAmmoItemId,
+                    session.Profile.EquippedFirearmAttachments);
+            }
+            else
+            {
+                // Issue #60: While InRaid (or when loadout had no explicit weapon ids), persist only the
+                // mods actually still sitting in Stash (EquippedFirearmAttachments), never deployed/lost mods.
+                target.LastLoadout = new LoadoutSelection(
                     loadout.TakeMelee,
                     loadout.TakeFirearm,
                     loadout.AmmoCount,
@@ -394,6 +422,7 @@ namespace ZSE.Core.Simulation
                     session.Profile.SelectedFirearmWeaponId,
                     session.Profile.SelectedAmmoItemId,
                     session.Profile.EquippedFirearmAttachments);
+            }
             if (!string.IsNullOrWhiteSpace(sectorId))
             {
                 target.SelectedSectorId = sectorId.Trim();

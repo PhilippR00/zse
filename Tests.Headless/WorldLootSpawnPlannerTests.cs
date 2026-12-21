@@ -151,7 +151,7 @@ namespace ZSE.Tests.Headless
             for (int i = 0; i < plan.LooseItems.Count; i++)
             {
                 PlannedLooseItemSpawn l = plan.LooseItems[i];
-                parts.Add($"L:{l.SpawnSlotId}:{l.AnchorId}:{l.ZoneKind}:{l.ItemId}x{l.Quantity}:{l.PreferSecure}");
+                parts.Add($"L:{l.SpawnSlotId}:{l.AnchorId}:{l.ZoneKind}:{l.ItemId}x{l.Quantity}:{l.PreferSecure}:{l.Position.X:F3},{l.Position.Y:F3},{l.Position.Z:F3}:{l.YawDegrees:F2}");
             }
 
             return string.Join("|", parts);
@@ -193,18 +193,45 @@ namespace ZSE.Tests.Headless
         }
 
         [Test]
+        public void Plan_DefaultConfig_SpawnsZeroOutdoorCrates()
+        {
+            List<WorldLootCrateAnchorSpec> crates = BuildRealisticCrateAnchors();
+            List<WorldLooseItemAnchorSpec> loose = BuildRealisticLooseAnchors();
+
+            for (int seed = 700; seed < 720; seed++)
+            {
+                WorldLootPlanResult plan = WorldLootSpawnPlanner.Plan(seed, 600f, crates, loose);
+                Assert.That(plan.OutdoorCrates.Count, Is.EqualTo(0),
+                    $"Issue #61: Expected 0 random outdoor crates at seed {seed}, got {plan.OutdoorCrates.Count}.");
+                Assert.That(plan.LooseItems.Count, Is.GreaterThan(0));
+            }
+        }
+
+        [Test]
         public void Plan_EnforcesQuadrantsSpacingSecretsBuildingCapsAndUniqueIds()
         {
             List<WorldLootCrateAnchorSpec> crates = BuildRealisticCrateAnchors();
             List<WorldLooseItemAnchorSpec> loose = BuildRealisticLooseAnchors();
             var cfg = new WorldLootPlanConfig();
 
+            // Verify explicit outdoor crate opt-in still obeys quadrants, spacing & secret rules.
+            var explicitCrateCfg = new WorldLootPlanConfig
+            {
+                MinOutdoorCrates = 11,
+                MaxOutdoorCrates = 14,
+                MinSecretCaches = 2,
+                MaxSecretCaches = 3
+            };
+
             for (int seed = 500; seed < 540; seed++)
             {
-                WorldLootPlanResult plan = WorldLootSpawnPlanner.Plan(seed, 600f, crates, loose, cfg);
+                WorldLootPlanResult defaultPlan = WorldLootSpawnPlanner.Plan(seed, 600f, crates, loose, cfg);
+                Assert.That(defaultPlan.OutdoorCrates.Count, Is.EqualTo(0), "Outdoor crates must stay disabled by default (Issue #61).");
+                Assert.That(defaultPlan.LooseItems.Count, Is.InRange(cfg.MinLooseItems, cfg.MaxLooseItems));
 
-                Assert.That(plan.OutdoorCrates.Count, Is.InRange(cfg.MinOutdoorCrates, cfg.MaxOutdoorCrates));
-                Assert.That(plan.LooseItems.Count, Is.InRange(cfg.MinLooseItems, cfg.MaxLooseItems));
+                WorldLootPlanResult plan = WorldLootSpawnPlanner.Plan(seed, 600f, crates, loose, explicitCrateCfg);
+                Assert.That(plan.OutdoorCrates.Count, Is.InRange(explicitCrateCfg.MinOutdoorCrates, explicitCrateCfg.MaxOutdoorCrates));
+                Assert.That(plan.LooseItems.Count, Is.InRange(explicitCrateCfg.MinLooseItems, explicitCrateCfg.MaxLooseItems));
 
                 var crateAnchorIds = new HashSet<int>();
                 var crateSlotIds = new HashSet<int>();
@@ -231,15 +258,15 @@ namespace ZSE.Tests.Headless
                     for (int j = i + 1; j < plan.OutdoorCrates.Count; j++)
                     {
                         float dist = SimVector3.DistanceXZ(c.Position, plan.OutdoorCrates[j].Position);
-                        Assert.That(dist, Is.GreaterThanOrEqualTo(cfg.MinCrateSpacingMeters - 0.001f),
+                        Assert.That(dist, Is.GreaterThanOrEqualTo(explicitCrateCfg.MinCrateSpacingMeters - 0.001f),
                             $"Crate spacing violated at seed {seed}: {dist:F2}m");
                     }
                 }
 
-                Assert.That(secretCount, Is.InRange(cfg.MinSecretCaches, cfg.MaxSecretCaches));
+                Assert.That(secretCount, Is.InRange(explicitCrateCfg.MinSecretCaches, explicitCrateCfg.MaxSecretCaches));
                 for (int q = 0; q < 4; q++)
                 {
-                    Assert.That(quadCounts[q], Is.GreaterThanOrEqualTo(cfg.MinPerQuadrant),
+                    Assert.That(quadCounts[q], Is.GreaterThanOrEqualTo(explicitCrateCfg.MinPerQuadrant),
                         $"Quadrant {q} under-populated at seed {seed}: {quadCounts[q]}");
                 }
 
@@ -252,9 +279,9 @@ namespace ZSE.Tests.Headless
                     looseLookup[loose[i].AnchorId] = loose[i];
                 }
 
-                for (int i = 0; i < plan.LooseItems.Count; i++)
+                for (int i = 0; i < defaultPlan.LooseItems.Count; i++)
                 {
-                    PlannedLooseItemSpawn l = plan.LooseItems[i];
+                    PlannedLooseItemSpawn l = defaultPlan.LooseItems[i];
                     Assert.That(looseAnchorIds.Add(l.AnchorId), Is.True, $"Duplicate loose AnchorId {l.AnchorId}");
                     Assert.That(looseSlotIds.Add(l.SpawnSlotId), Is.True, $"Duplicate loose SpawnSlotId {l.SpawnSlotId}");
                     Assert.That(l.SpawnSlotId, Is.InRange(20000, 29999));
@@ -268,9 +295,9 @@ namespace ZSE.Tests.Headless
                         Assert.That(buildingCounts[src.BuildingId], Is.LessThanOrEqualTo(cfg.MaxLooseItemsPerBuilding));
                     }
 
-                    for (int j = i + 1; j < plan.LooseItems.Count; j++)
+                    for (int j = i + 1; j < defaultPlan.LooseItems.Count; j++)
                     {
-                        PlannedLooseItemSpawn other = plan.LooseItems[j];
+                        PlannedLooseItemSpawn other = defaultPlan.LooseItems[j];
                         bool otherIndoor = other.ZoneKind == LooseItemZoneKind.HouseFloor || other.ZoneKind == LooseItemZoneKind.HouseCounter;
                         float req = (!indoor && !otherIndoor) ? cfg.MinOutdoorLooseSpacingMeters : cfg.MinIndoorLooseSpacingMeters;
                         float dist = SimVector3.DistanceXZ(l.Position, other.Position);
@@ -279,6 +306,221 @@ namespace ZSE.Tests.Headless
                     }
                 }
             }
+        }
+
+        [Test]
+        public void Plan_DifferentSeeds_VaryLooseItemTypesPositionsAndYaw()
+        {
+            List<WorldLooseItemAnchorSpec> loose = BuildRealisticLooseAnchors();
+            WorldLootPlanResult p1 = WorldLootSpawnPlanner.Plan(202601, 600f, null, loose);
+            WorldLootPlanResult p2 = WorldLootSpawnPlanner.Plan(202602, 600f, null, loose);
+
+            var byAnchor1 = new Dictionary<int, PlannedLooseItemSpawn>();
+            for (int i = 0; i < p1.LooseItems.Count; i++)
+            {
+                byAnchor1[p1.LooseItems[i].AnchorId] = p1.LooseItems[i];
+            }
+
+            int sharedAnchors = 0;
+            int movedAnchors = 0;
+            int rotatedAnchors = 0;
+            int differentItems = 0;
+
+            for (int i = 0; i < p2.LooseItems.Count; i++)
+            {
+                PlannedLooseItemSpawn l2 = p2.LooseItems[i];
+                if (!byAnchor1.TryGetValue(l2.AnchorId, out PlannedLooseItemSpawn l1))
+                {
+                    continue;
+                }
+
+                sharedAnchors++;
+                if (SimVector3.DistanceXZ(l1.Position, l2.Position) > 0.05f) movedAnchors++;
+                if (Math.Abs(l1.YawDegrees - l2.YawDegrees) > 1.0f) rotatedAnchors++;
+                if (!string.Equals(l1.ItemId, l2.ItemId, StringComparison.Ordinal)) differentItems++;
+            }
+
+            Assert.That(sharedAnchors, Is.GreaterThanOrEqualTo(5), "Expected enough shared anchors across seeds to verify re-rolling.");
+            Assert.That(movedAnchors, Is.EqualTo(sharedAnchors), "Every shared loose anchor should shift position across raid seeds.");
+            Assert.That(rotatedAnchors, Is.EqualTo(sharedAnchors), "Every shared loose anchor should randomize yaw across raid seeds.");
+            Assert.That(differentItems, Is.GreaterThanOrEqualTo(1), "Item types should vary across raid seeds for the same anchor.");
+        }
+
+        [Test]
+        public void Plan_RejectsLooseItemsInsideBlockedObstacles_AndSkipsBoxedInAnchors()
+        {
+            var registry = new WorldPlacementRegistry();
+            // Place a solid building directly covering anchor 100 and a vehicle covering anchor 101.
+            WorldObb2D bigBuilding = WorldObb2D.FromAxisAligned(100f, 100f, 12f, 12f);
+            WorldObb2D car = WorldObb2D.FromAxisAligned(220f, 220f, 1.4f, 2.8f);
+            registry.Register("BlockedBuilding", in bigBuilding, PlacementCategory.PoiBuilding);
+            registry.Register("BlockedCar", in car, PlacementCategory.Vehicle);
+            IReadOnlyList<WorldObb2D> obstacles = WorldLootSpawnPlanner.ExtractObstacles(registry);
+
+            var loose = new List<WorldLooseItemAnchorSpec>
+            {
+                // Completely boxed inside building (even max jitter of 7.5m stays inside 12m half-extent).
+                new WorldLooseItemAnchorSpec(100, LooseItemZoneKind.OutdoorRoadside, new SimVector3(100f, 0f, 100f), 0f),
+                // Inside car -> must be pushed clear outside car OBB + margin.
+                new WorldLooseItemAnchorSpec(101, LooseItemZoneKind.OutdoorRoadside, new SimVector3(220f, 0f, 220f), 0f),
+                // Clear open field anchor.
+                new WorldLooseItemAnchorSpec(102, LooseItemZoneKind.OutdoorPark, new SimVector3(340f, 0f, 340f), 0f),
+            };
+
+            var cfg = new WorldLootPlanConfig
+            {
+                MinLooseItems = 3,
+                MaxLooseItems = 3,
+                EnableOutdoorRandomScatter = false,
+                LooseItemClearanceRadiusMeters = 0.40f,
+                LooseObstacleExtraMarginMeters = 0.25f
+            };
+
+            for (int seed = 1; seed <= 25; seed++)
+            {
+                WorldLootPlanResult plan = WorldLootSpawnPlanner.Plan(seed, 600f, null, loose, cfg, obstacles);
+                Assert.That(plan.OutdoorCrates.Count, Is.EqualTo(0));
+
+                bool foundBoxedIn = false;
+                for (int i = 0; i < plan.LooseItems.Count; i++)
+                {
+                    PlannedLooseItemSpawn item = plan.LooseItems[i];
+                    if (item.AnchorId == 100) foundBoxedIn = true;
+                    Assert.That(
+                        WorldLootSpawnPlanner.IsPositionClearOfObstacles(
+                            item.Position,
+                            cfg.LooseItemClearanceRadiusMeters,
+                            obstacles,
+                            cfg.LooseObstacleExtraMarginMeters),
+                        Is.True,
+                        $"Seed {seed}: Loose item from anchor {item.AnchorId} spawned inside/too close to an obstacle at ({item.Position.X:F2}, {item.Position.Z:F2}).");
+                }
+
+                Assert.That(foundBoxedIn, Is.False, $"Seed {seed}: Boxed-in anchor 100 must be skipped when no clear fallback exists.");
+            }
+        }
+
+        [Test]
+        public void Plan_OutdoorRandomScatter_ProducesPositionsBeyondJitter_AndClearsObstacles()
+        {
+            var registry = new WorldPlacementRegistry();
+            for (int i = 0; i < 6; i++)
+            {
+                WorldObb2D obb = WorldObb2D.FromAxisAligned(120f + i * 70f, 200f + (i % 2) * 140f, 10f, 10f);
+                registry.Register($"Obs_{i}", in obb, PlacementCategory.PoiBuilding);
+            }
+            IReadOnlyList<WorldObb2D> obstacles = WorldLootSpawnPlanner.ExtractObstacles(registry);
+
+            List<WorldLooseItemAnchorSpec> outdoorOnly = new List<WorldLooseItemAnchorSpec>();
+            for (int i = 0; i < 30; i++)
+            {
+                outdoorOnly.Add(new WorldLooseItemAnchorSpec(
+                    500 + i,
+                    LooseItemZoneKind.OutdoorForest,
+                    new SimVector3(80f + (i % 6) * 80f, 0f, 80f + (i / 6) * 85f),
+                    0f));
+            }
+
+            var cfg = new WorldLootPlanConfig
+            {
+                MinLooseItems = 20,
+                MaxLooseItems = 20,
+                EnableOutdoorRandomScatter = true,
+                OutdoorScatterRatio = 0.6f,
+                OutdoorAnchorJitterMaxMeters = 7.5f
+            };
+
+            var sourceLookup = new Dictionary<int, WorldLooseItemAnchorSpec>();
+            for (int i = 0; i < outdoorOnly.Count; i++) sourceLookup[outdoorOnly[i].AnchorId] = outdoorOnly[i];
+
+            int farScatteredCount = 0;
+            for (int seed = 900; seed < 910; seed++)
+            {
+                WorldLootPlanResult plan = WorldLootSpawnPlanner.Plan(seed, 600f, null, outdoorOnly, cfg, obstacles);
+                for (int i = 0; i < plan.LooseItems.Count; i++)
+                {
+                    PlannedLooseItemSpawn item = plan.LooseItems[i];
+                    Assert.That(
+                        WorldLootSpawnPlanner.IsPositionClearOfObstacles(
+                            item.Position,
+                            cfg.LooseItemClearanceRadiusMeters,
+                            obstacles,
+                            cfg.LooseObstacleExtraMarginMeters),
+                        Is.True);
+
+                    float distFromAnchor = SimVector3.DistanceXZ(item.Position, sourceLookup[item.AnchorId].Position);
+                    if (distFromAnchor > cfg.OutdoorAnchorJitterMaxMeters + 5f)
+                    {
+                        farScatteredCount++;
+                    }
+                }
+            }
+
+            Assert.That(farScatteredCount, Is.GreaterThanOrEqualTo(20),
+                "Expected outdoor random scatter to place loose items well beyond anchor jitter radius across seeds.");
+        }
+
+        [Test]
+        public void Plan_IndoorAnchors_IgnoreOuterBuildingObb_AndRespectCustomClearanceDelegate()
+        {
+            var registry = new WorldPlacementRegistry();
+            WorldObb2D building = WorldObb2D.FromAxisAligned(150f, 150f, 10f, 10f);
+            registry.Register("Pharmacy", in building, PlacementCategory.PoiBuilding);
+            IReadOnlyList<WorldObb2D> obstacles = WorldLootSpawnPlanner.ExtractObstacles(registry);
+
+            var loose = new List<WorldLooseItemAnchorSpec>
+            {
+                new WorldLooseItemAnchorSpec(1, LooseItemZoneKind.HouseFloor, new SimVector3(150f, 0f, 150f), 0f, "pharmacy"),
+                new WorldLooseItemAnchorSpec(2, LooseItemZoneKind.HouseCounter, new SimVector3(154f, 0.9f, 150f), 0f, "pharmacy"),
+                // Custom delegate will block every position around anchor 3.
+                new WorldLooseItemAnchorSpec(3, LooseItemZoneKind.HouseFloor, new SimVector3(145f, 0f, 145f), 0f, "pharmacy"),
+            };
+
+            var cfg = new WorldLootPlanConfig
+            {
+                MinLooseItems = 3,
+                MaxLooseItems = 3,
+                MaxLooseItemsPerBuilding = 3,
+                EnableOutdoorRandomScatter = false
+            };
+
+            WorldLootPlanResult plan = WorldLootSpawnPlanner.Plan(
+                4242,
+                600f,
+                null,
+                loose,
+                cfg,
+                obstacles,
+                (pos, zoneKind, radius) => SimVector3.DistanceXZ(pos, new SimVector3(145f, 0f, 145f)) > 2.5f);
+
+            var keptIds = new HashSet<int>();
+            for (int i = 0; i < plan.LooseItems.Count; i++) keptIds.Add(plan.LooseItems[i].AnchorId);
+
+            Assert.That(keptIds.Contains(1), Is.True, "HouseFloor inside its own PoiBuilding OBB must remain valid.");
+            Assert.That(keptIds.Contains(2), Is.True, "HouseCounter inside its own PoiBuilding OBB must remain valid.");
+            Assert.That(keptIds.Contains(3), Is.False, "Indoor anchor blocked by custom clearance delegate must be skipped.");
+        }
+
+        [Test]
+        public void Plan_IsStrictlyDeterministic_WithObstaclesAndScatter()
+        {
+            var registry = new WorldPlacementRegistry();
+            WorldObb2D obsA = WorldObb2D.FromAxisAligned(180f, 200f, 8f, 6f);
+            WorldObb2D obsB = WorldObb2D.FromCenterExtentsYaw(380f, 410f, 5f, 3f, 35f);
+            registry.Register("A", in obsA, PlacementCategory.PoiBuilding);
+            registry.Register("B", in obsB, PlacementCategory.Vehicle);
+            var obs1 = new List<WorldObb2D>(WorldLootSpawnPlanner.ExtractObstacles(registry));
+            var obs2 = new List<WorldObb2D>(obs1);
+            obs2.Reverse();
+
+            List<WorldLooseItemAnchorSpec> loose1 = BuildRealisticLooseAnchors();
+            var loose2 = new List<WorldLooseItemAnchorSpec>(loose1);
+            loose2.Reverse();
+
+            WorldLootPlanResult p1 = WorldLootSpawnPlanner.Plan(98765, 600f, null, loose1, new WorldLootPlanConfig(), obs1);
+            WorldLootPlanResult p2 = WorldLootSpawnPlanner.Plan(98765, 600f, null, loose2, new WorldLootPlanConfig(), obs2);
+
+            Assert.That(BuildSignature(p2), Is.EqualTo(BuildSignature(p1)));
         }
 
         [Test]

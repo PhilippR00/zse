@@ -2,12 +2,12 @@
     <ui:Style src="HubAndSummaryOverlay.uss" />
     <ui:VisualElement name="overlay-root" class="overlay-root" picking-mode="Ignore">
 
-        <!-- RAID SUMMARY SCREEN (post-extraction / post-death debrief only; Hub lives in Hub_Bunker.unity) -->
+        <!-- RAID SUMMARY SCREEN (post-extraction / post-death debrief — current run stats only) -->
         <ui:VisualElement name="summary-screen" class="modal-backdrop hidden">
             <ui:VisualElement name="summary-card" class="modal-card summary-card summary-extracted">
                 <ui:VisualElement class="modal-header">
                     <ui:VisualElement class="header-title-group">
-                        <ui:Label name="summary-context-label" text="" class="metric-label hidden" />
+                        <ui:Label name="summary-context-label" text="" class="context-label hidden" />
                         <ui:Label name="summary-outcome-title" text="EXTRAHIERT" class="modal-title outcome-extracted" />
                         <ui:Label name="summary-outcome-subtitle" text="Einsatz erfolgreich abgeschlossen" class="modal-subtitle" />
                     </ui:VisualElement>
@@ -17,47 +17,71 @@
                     </ui:VisualElement>
                 </ui:VisualElement>
 
-                <ui:VisualElement class="summary-metrics">
-                    <ui:VisualElement class="metric-box">
-                        <ui:Label text="RAID-DAUER" class="metric-label" />
-                        <ui:Label name="summary-duration-value" text="00:00" class="metric-value" />
+                <!-- Sektion 1: Run-Statistiken (keine Gesamt-Kontostände, keine Item-Listen) -->
+                <ui:VisualElement class="summary-section">
+                    <ui:Label text="EINSATZ-BILANZ · DIESER RUN" class="section-label" />
+                    <ui:VisualElement class="stats-row stats-row-primary">
+                        <ui:VisualElement class="stat-card stat-card-lg">
+                            <ui:Label text="RAID-DAUER" class="stat-label" />
+                            <ui:Label name="summary-duration-value" text="00:00" class="stat-value stat-value-lg" />
+                            <ui:Label name="summary-duration-sub" text="Einsatzzeit" class="stat-sub" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="stat-card stat-card-lg stat-card-accent-moss">
+                            <ui:Label text="GELOOTETE ITEMS" class="stat-label" />
+                            <ui:Label name="summary-looted-items-value" text="0 Items" class="stat-value stat-value-lg" />
+                            <ui:Label name="summary-looted-items-sub" text="Im Run eingesammelt" class="stat-sub" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="stat-card stat-card-lg stat-card-accent-amber stat-card-last">
+                            <ui:Label text="VERDIENTE CREDITS" class="stat-label" />
+                            <ui:Label name="summary-earned-credits-value" text="+0 CR" class="stat-value stat-value-lg stat-value-amber" />
+                            <ui:Label name="summary-earned-credits-sub" text="Einsatz-Prämie" class="stat-sub" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
-                    <ui:VisualElement class="metric-box">
-                        <ui:Label text="ELIMINIERUNGEN" class="metric-label" />
-                        <ui:Label name="summary-kills-value" text="0" class="metric-value" />
-                    </ui:VisualElement>
-                    <ui:VisualElement class="metric-box">
-                        <ui:Label text="GESICH. WERT" class="metric-label" />
-                        <ui:Label name="summary-loot-value" text="0 CR" class="metric-value" />
-                    </ui:VisualElement>
-                    <ui:VisualElement class="metric-box">
-                        <ui:Label text="GESAMT-XP" class="metric-label" />
-                        <ui:Label name="summary-total-xp-value" text="0 XP" class="metric-value" />
-                    </ui:VisualElement>
-                    <ui:VisualElement class="metric-box metric-box-last">
-                        <ui:Label text="CREDITS" class="metric-label" />
-                        <ui:Label name="summary-total-credits-value" text="450 CR" class="metric-value" />
+
+                    <ui:Label text="KAMPF-STATISTIK" class="section-label section-label-spacer" />
+                    <ui:VisualElement class="stats-row stats-row-combat">
+                        <ui:VisualElement class="stat-card">
+                            <ui:Label text="KILLS GESAMT" class="stat-label" />
+                            <ui:Label name="summary-kills-value" text="0" class="stat-value" />
+                            <ui:Label name="summary-kills-sub" text="Alle Gegner" class="stat-sub" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="stat-card stat-card-accent-moss">
+                            <ui:Label text="ZOMBIES" class="stat-label" />
+                            <ui:Label name="summary-zombies-value" text="0" class="stat-value stat-value-moss" />
+                            <ui:Label name="summary-zombies-sub" text="Infizierte eliminiert" class="stat-sub" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="stat-card stat-card-accent-rust">
+                            <ui:Label text="RAIDER" class="stat-label" />
+                            <ui:Label name="summary-raider-value" text="0" class="stat-value stat-value-rust" />
+                            <ui:Label name="summary-raider-sub" text="Plünderer eliminiert" class="stat-sub" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="stat-card stat-card-accent-amber stat-card-last">
+                            <ui:Label text="HEADSHOTS" class="stat-label" />
+                            <ui:Label name="summary-headshots-value" text="0" class="stat-value stat-value-amber" />
+                            <ui:Label name="summary-headshots-sub" text="0 % Quote" class="stat-sub" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
 
-                <ui:VisualElement class="hub-columns">
-                    <ui:VisualElement class="sub-panel">
-                        <ui:ScrollView class="summary-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
-                            <ui:Label text="GESICHERT / IM STASH" class="section-title" />
-                            <ui:VisualElement name="summary-retained-list" class="item-list" />
-                            <ui:Label text="SECURE CONTAINER" class="section-title section-title-spacer" />
-                            <ui:VisualElement name="summary-secure-list" class="item-list" />
-                        </ui:ScrollView>
+                <!-- Sektion 2: XP & Level-Fortschritt -->
+                <ui:VisualElement name="summary-xp-panel" class="xp-panel">
+                    <ui:VisualElement class="xp-panel-header">
+                        <ui:VisualElement class="xp-level-group">
+                            <ui:Label name="summary-level-label" text="LEVEL 1" class="xp-level-label" />
+                            <ui:Label name="summary-level-up-badge" text="LEVEL UP!" class="level-up-badge hidden" />
+                        </ui:VisualElement>
+                        <ui:Label name="summary-run-xp-label" text="+0 XP in diesem Run" class="xp-run-gain-label" />
                     </ui:VisualElement>
-                    <ui:VisualElement class="sub-panel sub-panel-last">
-                        <ui:ScrollView class="summary-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
-                            <ui:Label text="VERLORENE AUSRÜSTUNG &amp; LOOT" class="section-title title-danger" />
-                            <ui:VisualElement name="summary-lost-list" class="item-list" />
-                        </ui:ScrollView>
+                    <ui:VisualElement name="xp-bar-track" class="xp-bar-track">
+                        <ui:VisualElement name="xp-bar-fill" class="xp-bar-fill" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="xp-panel-footer">
+                        <ui:Label name="summary-xp-progress-text" text="0 / 500 XP" class="xp-footer-text" />
+                        <ui:Label name="summary-xp-remaining-text" text="Noch 500 XP bis Level 2" class="xp-footer-remaining" />
                     </ui:VisualElement>
                 </ui:VisualElement>
 
-                <ui:Label name="summary-crew-upkeep-label" text="" class="footer-hint hidden" />
+                <ui:Label name="summary-crew-upkeep-label" text="" class="crew-upkeep-bar hidden" />
 
                 <ui:VisualElement class="modal-footer">
                     <ui:Label name="summary-footer-hint" text="Stash &amp; Profil aktualisiert" class="footer-hint" />
