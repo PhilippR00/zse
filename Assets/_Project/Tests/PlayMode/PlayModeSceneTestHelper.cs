@@ -1,6 +1,7 @@
 using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
+using ZSE.Game.Runtime;
 
 namespace ZSE.Tests.PlayMode
 {
@@ -11,6 +12,7 @@ namespace ZSE.Tests.PlayMode
     {
         public static IEnumerator ShutdownNetworkManagers()
         {
+            SceneLoadingOverlayController.DestroySingletonForTests();
             NetworkManager[] managers = Object.FindObjectsByType<NetworkManager>(FindObjectsInactive.Include);
             for (int i = 0; i < managers.Length; i++)
             {

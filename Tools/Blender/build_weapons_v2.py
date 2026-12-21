@@ -265,9 +265,13 @@ def main():
 
     if args.only in ("mods", "pilot", "all"):
         for att in manifest["attachments"]:
+            if att.get("sourceType") == "proxy_reuse" or not att.get("fbxName"):
+                continue
             build_and_export_attachment(manifest, att, args.skip_bake, args.skip_preview)
     elif args.only in atts_by_id:
-        build_and_export_attachment(manifest, atts_by_id[args.only], args.skip_bake, args.skip_preview)
+        att = atts_by_id[args.only]
+        if att.get("sourceType") != "proxy_reuse" and att.get("fbxName"):
+            build_and_export_attachment(manifest, att, args.skip_bake, args.skip_preview)
 
 
 if __name__ == "__main__":

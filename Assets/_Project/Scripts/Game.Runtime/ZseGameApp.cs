@@ -1183,6 +1183,7 @@ namespace ZSE.Game.Runtime
 
         public static void DestroySingletonForTests()
         {
+            SceneLoadingOverlayController.DestroySingletonForTests();
             if (Instance != null)
             {
                 GameObject go = Instance.gameObject;

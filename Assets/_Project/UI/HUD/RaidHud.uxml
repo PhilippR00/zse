@@ -190,75 +190,75 @@
                     </ui:VisualElement>
                 </ui:VisualElement>
 
-                <ui:VisualElement class="bar-group">
-                    <ui:VisualElement class="bar-label-row">
-                        <ui:Label text="GESUNDHEIT" class="hud-caption-tight" />
-                        <ui:Label name="hp-value" text="100 / 100" class="hud-stat-value" />
+                <ui:VisualElement class="bar-group" picking-mode="Ignore">
+                    <ui:VisualElement class="bar-label-row" picking-mode="Ignore">
+                        <ui:Label text="GESUNDHEIT" class="hud-caption-tight" picking-mode="Ignore" />
+                        <ui:Label name="hp-value" text="100 / 100" class="hud-stat-value" picking-mode="Ignore" />
                     </ui:VisualElement>
-                    <ui:VisualElement name="hp-bar-track" class="bar-track">
-                        <ui:VisualElement name="hp-bar-fill" class="bar-fill bar-fill-hp" />
-                        <ui:VisualElement name="hp-bar-cap-lock" class="bar-cap-lock hidden" />
-                    </ui:VisualElement>
-                </ui:VisualElement>
-
-                <ui:VisualElement class="bar-group">
-                    <ui:VisualElement class="bar-label-row">
-                        <ui:Label text="LAUF-STAMINA" class="hud-caption-tight" />
-                        <ui:Label name="move-stamina-value" text="100%" class="hud-stat-value" />
-                    </ui:VisualElement>
-                    <ui:VisualElement name="move-stamina-bar-track" class="bar-track bar-track-slim">
-                        <ui:VisualElement name="move-stamina-bar-fill" class="bar-fill bar-fill-stamina" />
-                        <ui:VisualElement name="move-stamina-bar-cap-lock" class="bar-cap-lock hidden" />
+                    <ui:VisualElement name="hp-bar-track" class="bar-track" picking-mode="Ignore">
+                        <ui:VisualElement name="hp-bar-fill" class="bar-fill bar-fill-hp" picking-mode="Ignore" />
+                        <ui:VisualElement name="hp-bar-cap-lock" class="bar-cap-lock hidden" picking-mode="Ignore" />
                     </ui:VisualElement>
                 </ui:VisualElement>
 
-                <ui:VisualElement class="bar-group">
-                    <ui:VisualElement class="bar-label-row">
-                        <ui:Label text="KAMPF-STAMINA" class="hud-caption-tight" />
-                        <ui:Label name="combat-stamina-value" text="100%" class="hud-stat-value" />
+                <ui:VisualElement class="bar-group" picking-mode="Ignore">
+                    <ui:VisualElement class="bar-label-row" picking-mode="Ignore">
+                        <ui:Label text="LAUF-STAMINA" class="hud-caption-tight" picking-mode="Ignore" />
+                        <ui:Label name="move-stamina-value" text="100%" class="hud-stat-value" picking-mode="Ignore" />
                     </ui:VisualElement>
-                    <ui:VisualElement name="combat-stamina-bar-track" class="bar-track bar-track-slim">
-                        <ui:VisualElement name="combat-stamina-bar-fill" class="bar-fill bar-fill-combat-stamina" />
-                        <ui:VisualElement name="combat-stamina-bar-cap-lock" class="bar-cap-lock hidden" />
+                    <ui:VisualElement name="move-stamina-bar-track" class="bar-track bar-track-slim" picking-mode="Ignore">
+                        <ui:VisualElement name="move-stamina-bar-fill" class="bar-fill bar-fill-stamina" picking-mode="Ignore" />
+                        <ui:VisualElement name="move-stamina-bar-cap-lock" class="bar-cap-lock hidden" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="bar-group" picking-mode="Ignore">
+                    <ui:VisualElement class="bar-label-row" picking-mode="Ignore">
+                        <ui:Label text="KAMPF-STAMINA" class="hud-caption-tight" picking-mode="Ignore" />
+                        <ui:Label name="combat-stamina-value" text="100%" class="hud-stat-value" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="combat-stamina-bar-track" class="bar-track bar-track-slim" picking-mode="Ignore">
+                        <ui:VisualElement name="combat-stamina-bar-fill" class="bar-fill bar-fill-combat-stamina" picking-mode="Ignore" />
+                        <ui:VisualElement name="combat-stamina-bar-cap-lock" class="bar-cap-lock hidden" picking-mode="Ignore" />
                     </ui:VisualElement>
                 </ui:VisualElement>
 
                 <!-- COMPACT SURVIVAL ROW: HUNGER & DURST -->
                 <ui:VisualElement name="survival-needs-row" class="survival-needs-row" picking-mode="Ignore">
-                    <ui:VisualElement class="need-mini-col need-mini-col-left">
-                        <ui:VisualElement class="bar-label-row">
-                            <ui:Label text="HUNGER" class="hud-caption-mini" />
-                            <ui:Label name="hunger-value" text="100%" class="hud-mini-value" />
+                    <ui:VisualElement class="need-mini-col need-mini-col-left" picking-mode="Ignore">
+                        <ui:VisualElement class="bar-label-row" picking-mode="Ignore">
+                            <ui:Label text="HUNGER" class="hud-caption-mini" picking-mode="Ignore" />
+                            <ui:Label name="hunger-value" text="100%" class="hud-mini-value" picking-mode="Ignore" />
                         </ui:VisualElement>
-                        <ui:VisualElement name="hunger-bar-track" class="bar-track-mini">
-                            <ui:VisualElement name="hunger-bar-fill" class="bar-fill bar-fill-hunger" />
+                        <ui:VisualElement name="hunger-bar-track" class="bar-track-mini" picking-mode="Ignore">
+                            <ui:VisualElement name="hunger-bar-fill" class="bar-fill bar-fill-hunger" picking-mode="Ignore" />
                         </ui:VisualElement>
                     </ui:VisualElement>
 
-                    <ui:VisualElement class="need-mini-col">
-                        <ui:VisualElement class="bar-label-row">
-                            <ui:Label text="DURST" class="hud-caption-mini" />
-                            <ui:Label name="thirst-value" text="100%" class="hud-mini-value" />
+                    <ui:VisualElement class="need-mini-col" picking-mode="Ignore">
+                        <ui:VisualElement class="bar-label-row" picking-mode="Ignore">
+                            <ui:Label text="DURST" class="hud-caption-mini" picking-mode="Ignore" />
+                            <ui:Label name="thirst-value" text="100%" class="hud-mini-value" picking-mode="Ignore" />
                         </ui:VisualElement>
-                        <ui:VisualElement name="thirst-bar-track" class="bar-track-mini">
-                            <ui:VisualElement name="thirst-bar-fill" class="bar-fill bar-fill-thirst" />
+                        <ui:VisualElement name="thirst-bar-track" class="bar-track-mini" picking-mode="Ignore">
+                            <ui:VisualElement name="thirst-bar-fill" class="bar-fill bar-fill-thirst" picking-mode="Ignore" />
                         </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
 
-                <ui:VisualElement class="bar-group bar-group-last">
-                    <ui:VisualElement class="bar-label-row">
-                        <ui:Label text="LÄRMPEGEL" class="hud-caption-tight" />
-                        <ui:Label name="noise-value" text="LEISE (0m)" class="hud-stat-value" />
+                <ui:VisualElement class="bar-group bar-group-last" picking-mode="Ignore">
+                    <ui:VisualElement class="bar-label-row" picking-mode="Ignore">
+                        <ui:Label text="LÄRMPEGEL" class="hud-caption-tight" picking-mode="Ignore" />
+                        <ui:Label name="noise-value" text="LEISE (0m)" class="hud-stat-value" picking-mode="Ignore" />
                     </ui:VisualElement>
-                    <ui:VisualElement name="noise-bar-track" class="bar-track bar-track-slim">
-                        <ui:VisualElement name="noise-bar-fill" class="bar-fill bar-fill-noise" />
+                    <ui:VisualElement name="noise-bar-track" class="bar-track bar-track-slim" picking-mode="Ignore">
+                        <ui:VisualElement name="noise-bar-fill" class="bar-fill bar-fill-noise" picking-mode="Ignore" />
                     </ui:VisualElement>
                 </ui:VisualElement>
 
                 <ui:VisualElement class="weight-strip-row" picking-mode="Ignore">
-                    <ui:Label name="weight-status-value" text="GEWICHT: 9.0 kg · NORMAL" class="weight-strip-value" />
-                    <ui:Label name="inventory-hint-value" text="[TAB] RUCKSACK" class="weight-strip-hint" />
+                    <ui:Label name="weight-status-value" text="GEWICHT: 9.0 kg · NORMAL" class="weight-strip-value" picking-mode="Ignore" />
+                    <ui:Label name="inventory-hint-value" text="[TAB] RUCKSACK" class="weight-strip-hint" picking-mode="Ignore" />
                 </ui:VisualElement>
             </ui:VisualElement>
 
@@ -269,21 +269,21 @@
                     </ui:VisualElement>
                     <ui:VisualElement class="weapon-info-col" picking-mode="Ignore">
                         <ui:VisualElement class="weapon-card-top-row" picking-mode="Ignore">
-                            <ui:Label text="AKTIVE WAFFE" class="hud-caption-tight" />
-                            <ui:Label name="weapon-caliber-pill" text="NAHKAMPF" class="weapon-caliber-pill" />
-                            <ui:Label name="weapon-firemode-badge" text="EINZEL" class="weapon-firemode-badge hidden" />
+                            <ui:Label text="AKTIVE WAFFE" class="hud-caption-tight" picking-mode="Ignore" />
+                            <ui:Label name="weapon-caliber-pill" text="NAHKAMPF" class="weapon-caliber-pill" picking-mode="Ignore" />
+                            <ui:Label name="weapon-firemode-badge" text="EINZEL" class="weapon-firemode-badge hidden" picking-mode="Ignore" />
                         </ui:VisualElement>
-                        <ui:Label name="weapon-name-value" text="Brechstange" class="weapon-name" />
-                        <ui:Label name="ammo-value" text="NAHKAMPF · LEISE" class="ammo-readout" />
+                        <ui:Label name="weapon-name-value" text="Brechstange" class="weapon-name" picking-mode="Ignore" />
+                        <ui:Label name="ammo-value" text="NAHKAMPF · LEISE" class="ammo-readout" picking-mode="Ignore" />
                     </ui:VisualElement>
                 </ui:VisualElement>
 
                 <ui:VisualElement class="weapon-meta-row" picking-mode="Ignore">
                     <ui:VisualElement name="weapon-mod-badges-row" class="weapon-mod-badges-row" picking-mode="Ignore" />
-                    <ui:Label name="weapon-noise-profile-value" text="LEISE · 3 m" class="weapon-noise-profile weapon-noise-stealth" />
+                    <ui:Label name="weapon-noise-profile-value" text="LEISE · 3 m" class="weapon-noise-profile weapon-noise-stealth" picking-mode="Ignore" />
                 </ui:VisualElement>
 
-                <ui:Label name="weapon-slot-hint" text="[1] —  |  [2] —" class="slot-hint" />
+                <ui:Label name="weapon-slot-hint" text="[1] —  |  [2] —" class="slot-hint" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
 

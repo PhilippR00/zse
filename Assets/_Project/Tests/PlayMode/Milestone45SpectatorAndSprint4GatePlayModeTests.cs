@@ -287,6 +287,7 @@ namespace ZSE.Tests.PlayMode
 #endif
             RaidHudController hud = _uiGo.AddComponent<RaidHudController>();
             _uiGo.SetActive(true);
+            pr.sortingOrder = 500;
             yield return null;
 
             SetPanelRenderer(pr);
