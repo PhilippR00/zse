@@ -1,3 +1,5 @@
+using Unity.Cinemachine;
+using Unity.Cinemachine.TargetTracking;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using ZSE.Core.Simulation;
@@ -12,6 +14,8 @@ namespace ZSE.Game.Runtime
     [RequireComponent(typeof(CharacterController))]
     public sealed class ThirdPersonCapsuleController : MonoBehaviour
     {
+        private const float MaxFirstPersonNearClipPlane = 0.08f;
+
         [SerializeField] private InputActionAsset _inputActions;
         [SerializeField] private PlayerCombatBridge _combatBridge;
         [SerializeField] private Transform _cameraTarget;
@@ -142,6 +146,7 @@ namespace ZSE.Game.Runtime
 
             _yawDegrees = transform.eulerAngles.y;
             ApplyCameraRigRotation();
+            EnsureFirstPersonCinemachineAlignment(invalidatePreviousState: true);
 
             if (_inputActions != null)
             {
@@ -223,6 +228,7 @@ namespace ZSE.Game.Runtime
             _currentCameraBobOffsetY = 0f;
             _cameraBobPhase = 0f;
             ApplyLifeStateCameraPose(PlayerLifeState.Alive, 0f, immediate: true);
+            EnsureFirstPersonCinemachineAlignment(invalidatePreviousState: true);
         }
 
         /// <summary>
@@ -646,6 +652,67 @@ namespace ZSE.Game.Runtime
             }
 
             _cameraTarget.localPosition = _standingCameraTargetLocalPos + new Vector3(0f, _crouchCameraOffsetY + _currentCameraBobOffsetY, 0f);
+        }
+
+        private void EnsureFirstPersonCinemachineAlignment(bool invalidatePreviousState)
+        {
+            if (_cameraTarget == null)
+            {
+                return;
+            }
+
+            CinemachineCamera[] cmCameras = FindObjectsByType<CinemachineCamera>(FindObjectsInactive.Include);
+            for (int i = 0; i < cmCameras.Length; i++)
+            {
+                CinemachineCamera cmCam = cmCameras[i];
+                if (cmCam == null || cmCam.Target.TrackingTarget != _cameraTarget)
+                {
+                    continue;
+                }
+
+                CinemachineFollow follow = cmCam.GetComponent<CinemachineFollow>();
+                if (follow != null)
+                {
+                    follow.FollowOffset = Vector3.zero;
+                    TrackerSettings tracker = follow.TrackerSettings;
+                    tracker.BindingMode = BindingMode.LockToTarget;
+                    tracker.PositionDamping = Vector3.zero;
+                    tracker.AngularDampingMode = AngularDampingMode.Quaternion;
+                    tracker.RotationDamping = Vector3.zero;
+                    tracker.QuaternionDamping = 0f;
+                    follow.TrackerSettings = tracker;
+                }
+
+                CinemachineRotationComposer composer = cmCam.GetComponent<CinemachineRotationComposer>();
+                if (composer != null)
+                {
+                    composer.Damping = Vector2.zero;
+                    composer.TargetOffset = Vector3.zero;
+                    composer.CenterOnActivate = true;
+                    ScreenComposerSettings composition = composer.Composition;
+                    composition.ScreenPosition = Vector2.zero;
+                    composition.DeadZone.Enabled = false;
+                    composition.DeadZone.Size = Vector2.zero;
+                    composition.HardLimits.Enabled = false;
+                    composition.HardLimits.Size = Vector2.zero;
+                    composition.HardLimits.Offset = Vector2.zero;
+                    composer.Composition = composition;
+                    composer.Lookahead.Enabled = false;
+                }
+
+                LensSettings lens = cmCam.Lens;
+                if (lens.NearClipPlane <= 0f || lens.NearClipPlane > MaxFirstPersonNearClipPlane)
+                {
+                    lens.NearClipPlane = MaxFirstPersonNearClipPlane;
+                    cmCam.Lens = lens;
+                }
+
+                if (invalidatePreviousState)
+                {
+                    cmCam.transform.SetPositionAndRotation(_cameraTarget.position, _cameraTarget.rotation);
+                    cmCam.PreviousStateIsValid = false;
+                }
+            }
         }
 
         private void ApplyCameraRigRotation()
