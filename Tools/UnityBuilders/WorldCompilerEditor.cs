@@ -503,7 +503,7 @@ public static class WorldCompilerEditor
             ("04_evac_traffic_jam_linden.png",    new Vector3(304f, 2.2f, 168f),   new Vector3(297f, 1.3f, 194f),   true, false),
             ("05_checkpoint_quarantine_triage.png", new Vector3(314f, 2.8f, 114f), new Vector3(276f, 1.8f, 134f),   true, false),
             ("06_nahkauf_parking_commercial.png", new Vector3(212f, 3.0f, 286f),   new Vector3(258f, 2.5f, 262f),   true, false),
-            ("07_werkstatt_yard_east.png",        new Vector3(464f, 2.8f, 304f),   new Vector3(496f, 2.2f, 336f),   true, false),
+            ("07_werkstatt_yard_east.png",        new Vector3(479f, 3.8f, 309f),   new Vector3(503f, 2.0f, 349f),   true, false),
             ("08_residential_street_yards.png",   new Vector3(160f, 2.6f, 212f),   new Vector3(144f, 2.4f, 276f),   true, false),
             ("09_vehicle_monocoque_closeup.png",  new Vector3(291.5f, 1.45f, 181.5f), new Vector3(298.5f, 1.05f, 186.5f), true, false),
             ("10_facade_weathering_ivy_closeup.png", new Vector3(311f, 1.9f, 306f), new Vector3(318f, 2.3f, 313.5f), true, false),
@@ -512,6 +512,7 @@ public static class WorldCompilerEditor
             ("13_walkable_house_interior_a.png",  new Vector3(135.2f, 1.72f, 236.2f), new Vector3(141.0f, 1.25f, 240.0f), true, false),
             ("14_walkable_house_interior_b.png",  new Vector3(206.8f, 1.72f, 198.2f), new Vector3(211.0f, 1.25f, 204.5f), true, false),
             ("15_park_survivor_camp.png",         new Vector3(212f, 2.2f, 504f),   new Vector3(223f, 1.1f, 515f),   true, false),
+            ("16_residential_backyard_terrace.png", new Vector3(123.5f, 3.0f, 231.5f), new Vector3(133.0f, 1.4f, 239.0f), true, false),
         };
 
         var camGo = new GameObject("__PipelineV4ShowcaseCam");
@@ -7563,27 +7564,33 @@ public static class WorldCompilerEditor
                 Bounds lb = GetModelLocalBounds(fbx, modelBoundsCache);
                 float alignLongYaw = lb.size.x > lb.size.z ? 0f : 90f;
                 float halfDepth = Mathf.Min(lb.extents.x, lb.extents.z);
-                float outOff = Mathf.Clamp(Mathf.Max(usePicnic ? 1.80f : 2.15f, 0.78f + halfDepth), 1.35f, c.Depth - halfDepth - 0.15f);
-                float tanOff = usePicnic ? 0f : (float)(tRng.NextDouble() * 0.5 - 0.25);
-                Vector2 fPos = c.DoorPos + c.OutDir * outOff + c.Tangent * tanOff;
-                float fYaw = c.YawDeg + alignLongYaw + (float)(tRng.NextDouble() * 6.0 - 3.0);
-
-                Quaternion flatRot = Quaternion.Euler(0f, fYaw, 0f);
-                WorldObb2D obb = ComputeCandidateObb(new Vector3(fPos.x, 0f, fPos.y), flatRot, Vector3.one, lb);
-                if (registry.CanPlace(in obb, PlacementCategory.StructureProp))
+                float tanOff = usePicnic ? 0f : (float)(tRng.NextDouble() * 0.45 - 0.225);
+                float[] tryOutOffs =
                 {
+                    Mathf.Clamp(Mathf.Max(usePicnic ? 2.25f : 2.35f, 1.45f + halfDepth), 1.75f, c.Depth - halfDepth - 0.08f),
+                    Mathf.Clamp(c.Depth - halfDepth - 0.05f, 1.85f, c.Depth + 0.10f),
+                };
+                for (int oi = 0; oi < tryOutOffs.Length; oi++)
+                {
+                    Vector2 fPos = c.DoorPos + c.OutDir * tryOutOffs[oi] + c.Tangent * tanOff;
+                    float fYaw = c.YawDeg + alignLongYaw + (float)(tRng.NextDouble() * 6.0 - 3.0);
+
+                    Quaternion flatRot = Quaternion.Euler(0f, fYaw, 0f);
+                    WorldObb2D obb = ComputeCandidateObb(new Vector3(fPos.x, 0f, fPos.y), flatRot, Vector3.one, lb);
+                    if (!registry.CanPlace(in obb, PlacementCategory.StreetProp)) continue;
+
                     SampleObbCornerHeights(terrain, in obb, out float minH, out float maxH, out float avgH);
-                    if (maxH - minH <= 0.45f)
-                    {
-                        float cy = terrain.SampleHeight(new Vector3(fPos.x, 0f, fPos.y));
-                        float sy = Mathf.Min(cy, avgH) + yOff - 0.015f;
-                        Quaternion finalRot = AlignObbToFourCornerTerrain(terrain, in obb, fYaw, 14f);
-                        string fName = $"TerraceFurniture_{accepted}_{placedFurn}";
-                        GameObject go = SpawnModule(fbx, fName, parcelsNode, new Vector3(fPos.x, sy, fPos.y), finalRot, mats, addCollider: true);
-                        MarkStaticModule(go);
-                        registry.Register(fName, in obb, PlacementCategory.StructureProp);
-                        placedFurn++;
-                    }
+                    if (maxH - minH > 0.45f) continue;
+
+                    float cy = terrain.SampleHeight(new Vector3(fPos.x, 0f, fPos.y));
+                    float sy = Mathf.Min(cy, avgH) + yOff - 0.015f;
+                    Quaternion finalRot = AlignObbToFourCornerTerrain(terrain, in obb, fYaw, 14f);
+                    string fName = $"TerraceFurniture_{accepted}_{placedFurn}";
+                    GameObject go = SpawnModule(fbx, fName, parcelsNode, new Vector3(fPos.x, sy, fPos.y), finalRot, mats, addCollider: true);
+                    MarkStaticModule(go);
+                    registry.Register(fName, in obb, PlacementCategory.StreetProp);
+                    placedFurn++;
+                    break;
                 }
             }
         }
@@ -7950,7 +7957,7 @@ public static class WorldCompilerEditor
             string plantFbx = (preferTree && !nearBuilding && File.Exists(pTreeBirch)) ? pTreeBirch : pBushAutumn;
             if (File.Exists(plantFbx))
             {
-                GameObject pl = SpawnModule(plantFbx, $"IslandPlant_{name}", root.transform, new Vector3(center.x, baseY + 0.11f, center.y), Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f), mats, addCollider: false);
+                GameObject pl = SpawnModule(plantFbx, $"IslandPlant_{name}", root.transform, new Vector3(0f, 0.11f, 0f), Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f), mats, addCollider: false);
                 float sc = (plantFbx == pTreeBirch) ? (0.82f + (float)(rng.NextDouble() * 0.16)) : 0.92f;
                 pl.transform.localScale = Vector3.one * sc;
                 MarkStaticModule(pl);
@@ -8256,15 +8263,15 @@ public static class WorldCompilerEditor
 
         PopulateWerkstattYard(
             "vig_hof_werkstatt_nord", "pz_werkstatt_yard_nord", "wkn",
-            new[] { new Vector2(492.0f, 325.0f), new Vector2(510.0f, 344.0f), new Vector2(493.0f, 362.0f), new Vector2(465.0f, 347.0f), new Vector2(514.0f, 362.0f) },
-            new[] { 18f, 92f, 174f, 6f, 165f },
-            new[] { vWreck, vVanOpen, vSuv, vSedan, vKombi },
+            new[] { new Vector2(492.0f, 325.0f), new Vector2(510.0f, 344.0f), new Vector2(493.0f, 362.0f), new Vector2(465.0f, 347.0f), new Vector2(514.0f, 362.0f), new Vector2(486.0f, 315.0f), new Vector2(506.0f, 317.0f) },
+            new[] { 18f, 92f, 174f, 6f, 165f, 84f, 192f },
+            new[] { vWreck, vVanOpen, vSuv, vSedan, vKombi, vHatchAjar, vSedan },
             new[] { new Vector2(496.0f, 374.5f), new Vector2(509.0f, 374.5f) },
             new[] { 0f, 0f },
-            new[] { new Vector2(483.5f, 355.0f), new Vector2(504.0f, 333.0f), new Vector2(458.5f, 362.0f) },
-            new[] { new Vector2(503.0f, 354.5f), new Vector2(483.0f, 329.5f), new Vector2(518.0f, 334.0f) },
+            new[] { new Vector2(483.5f, 355.0f), new Vector2(504.0f, 333.0f), new Vector2(458.5f, 362.0f), new Vector2(494.5f, 311.5f) },
+            new[] { new Vector2(503.0f, 354.5f), new Vector2(483.0f, 329.5f), new Vector2(518.0f, 334.0f), new Vector2(498.0f, 311.5f) },
             new[] { new Vector2(518.0f, 352.0f), new Vector2(518.0f, 347.5f) },
-            new[] { new Vector2(486.0f, 369.0f), new Vector2(516.5f, 328.0f), new Vector2(462.5f, 356.0f) },
+            new[] { new Vector2(486.0f, 369.0f), new Vector2(516.5f, 328.0f), new Vector2(462.5f, 356.0f), new Vector2(513.5f, 312.5f) },
             new Vector2(476.0f, 352.0f), new Vector2(478.0f, 355.0f));
 
         PopulateWerkstattYard(
