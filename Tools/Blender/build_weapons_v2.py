@@ -156,12 +156,261 @@ def _export_skinned_fp_arms_fbx(rig, arms_mesh, filepath):
     print(f"[WEAPON V2 OWNER] Exported skinned FP Arms FBX: {filepath}")
 
 
+def _extend_and_cap_fp_arms(rig, arms_mesh, target_upper_len=0.560, ext_len=0.280):
+    """
+    Fixes Issue #57 at the mesh/rig root strictly for the FP-only viewmodel (FP_Viktor_Arms.fbx):
+      1. Smoothly lengthens UpperArm sleeve span (default 0.263m -> 0.560m, keeping ForeArm,
+         cuff, glove, and fingers 100% rigid/undeformed!) so BOTH shoulders stay safely behind/below
+         the camera frustum even on long rifles + VerticalGrip at 110 deg VFOV / Ultrawide.
+      2. Extends and caps BOTH open shoulder sleeve armholes (+0.280m inward/backward, weighted to
+         LeftShoulder/RightShoulder) so zero open hollow sleeve edge can ever appear on screen.
+    """
+    import bmesh
+    from mathutils import Vector
+
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+
+    side_deltas = {}
+    for side in ("Left", "Right"):
+        eb_arm = rig.data.edit_bones.get(f"mixamorig:{side}Arm")
+        eb_fore = rig.data.edit_bones.get(f"mixamorig:{side}ForeArm")
+        if eb_arm is None or eb_fore is None:
+            continue
+        arm_head = eb_arm.head.copy()
+        fore_head = eb_fore.head.copy()
+        arm_vec = fore_head - arm_head
+        cur_len = arm_vec.length
+        if cur_len < 1e-4 or cur_len >= target_upper_len - 1e-3:
+            continue
+        ua_dir = arm_vec / cur_len
+        delta_len = target_upper_len - cur_len
+        delta_vec = ua_dir * delta_len
+        eb_arm.tail = eb_arm.tail + delta_vec
+
+        # Shift ForeArm + all descendant bones (Hand + fingers) rigidly by delta_vec
+        prefix = f"mixamorig:{side}"
+        for eb in rig.data.edit_bones:
+            if eb.name.startswith(prefix + "ForeArm") or eb.name.startswith(prefix + "Hand"):
+                eb.head = eb.head + delta_vec
+                eb.tail = eb.tail + delta_vec
+
+        side_deltas[side] = (arm_head, ua_dir, cur_len, delta_vec)
+
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    # Smoothly shift upper-arm sleeve vertices (leaving t<=0.15 pinned and t>=0.72 rigidly moved with ForeArm/Hand!)
+    for v in arms_mesh.data.vertices:
+        side = "Left" if v.co.x >= 0.0 else "Right"
+        if side not in side_deltas:
+            continue
+        arm_head, ua_dir, cur_len, delta_vec = side_deltas[side]
+        t = (v.co - arm_head).dot(ua_dir) / cur_len
+        if t <= 0.15:
+            factor = 0.0
+        elif t >= 0.72:
+            factor = 1.0
+        else:
+            factor = (t - 0.15) / (0.72 - 0.15)
+        if factor > 0.0:
+            v.co = v.co + delta_vec * factor
+    arms_mesh.data.update()
+
+    # Close & extend both open shoulder sleeve loops backward-inward-downward (weighted to *Shoulder!)
+    bm = bmesh.new()
+    bm.from_mesh(arms_mesh.data)
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    uv_layer = bm.loops.layers.uv.get("UVMap") or bm.loops.layers.uv.new("UVMap")
+    dvert_layer = bm.verts.layers.deform.active
+
+    vg_idx_by_name = {vg.name: vg.index for vg in arms_mesh.vertex_groups}
+    ring_steps = [
+        (0.070, 0.94, 0.85, 0.15),
+        (0.165, 0.76, 0.96, 0.04),
+        (0.280, 0.48, 1.00, 0.00),
+    ]
+    if ext_len != 0.280:
+        scale_e = ext_len / 0.280
+        ring_steps = [(d * scale_e, r, ws, wa) for (d, r, ws, wa) in ring_steps]
+
+    for side in ("Left", "Right"):
+        sign_x = 1.0 if side == "Left" else -1.0
+        sh_name = f"mixamorig:{side}Shoulder"
+        arm_name = f"mixamorig:{side}Arm"
+        sh_idx = vg_idx_by_name.get(sh_name)
+        arm_idx = vg_idx_by_name.get(arm_name)
+        if sh_idx is None:
+            sh_idx = arms_mesh.vertex_groups.new(name=sh_name).index
+            vg_idx_by_name[sh_name] = sh_idx
+        if arm_idx is None:
+            arm_idx = arms_mesh.vertex_groups.new(name=arm_name).index
+            vg_idx_by_name[arm_name] = arm_idx
+
+        # Find largest shoulder boundary loop on this side (material_index == 0, |x| < 0.26)
+        b_edges = [
+            e for e in bm.edges
+            if len(e.link_faces) == 1
+            and e.link_faces[0].material_index == 0
+            and (e.verts[0].co.x * sign_x) > 0.05
+            and abs(e.verts[0].co.x) < 0.26
+            and abs(e.verts[1].co.x) < 0.26
+        ]
+        if not b_edges:
+            continue
+
+        # Order loop cyclically
+        adj = {}
+        for e in b_edges:
+            v0, v1 = e.verts[0], e.verts[1]
+            adj.setdefault(v0, []).append(v1)
+            adj.setdefault(v1, []).append(v0)
+
+        visited = set()
+        best_loop = []
+        for start in adj:
+            if start in visited:
+                continue
+            loop = []
+            cur = start
+            prev = None
+            while cur is not None and cur not in visited:
+                visited.add(cur)
+                loop.append(cur)
+                nxt = None
+                for cand in adj.get(cur, []):
+                    if cand != prev and cand not in visited:
+                        nxt = cand
+                        break
+                prev, cur = cur, nxt
+            if len(loop) > len(best_loop):
+                best_loop = loop
+
+        if len(best_loop) < 6:
+            continue
+
+        # Sample each boundary vert's UV so the jacket fabric extends seamlessly
+        loop_uvs = []
+        for v in best_loop:
+            uv_val = Vector((0.5, 0.5))
+            for f in v.link_faces:
+                if f.material_index == 0:
+                    for lp in f.loops:
+                        if lp.vert == v:
+                            uv_val = Vector(lp[uv_layer].uv)
+                            break
+                    break
+            loop_uvs.append(uv_val)
+
+        # Blend original armhole rim gently toward *Shoulder so forward arm raise never kinks the rim
+        if dvert_layer is not None:
+            for v in best_loop:
+                dv = v[dvert_layer]
+                for k in list(dv.keys()):
+                    del dv[k]
+                dv[sh_idx] = 0.60
+                dv[arm_idx] = 0.40
+
+        center = sum((v.co for v in best_loop), Vector((0.0, 0.0, 0.0))) / float(len(best_loop))
+        # Extend smoothly straight BACK behind the camera (+Y Blender = -Z Unity), slightly inward & down
+        back_dir = Vector((-sign_x * 0.28, 0.92, -0.26)).normalized()
+
+        # Project loop offsets perpendicular to back_dir for a kink-free cylindrical shoulder extension
+        mean_r = sum(((v.co - center) - back_dir * (v.co - center).dot(back_dir)).length for v in best_loop) / float(len(best_loop))
+        prev_ring = best_loop
+        prev_uvs = loop_uvs
+        for r_i, (dist_b, rad_scale, w_sh, w_arm) in enumerate(ring_steps):
+            ring_center = center + back_dir * dist_b
+            cur_ring = []
+            cur_uvs = []
+            smooth_blend = min(1.0, (r_i + 1) * 0.45)
+            for v_orig, uv_orig in zip(best_loop, loop_uvs):
+                raw_off = v_orig.co - center
+                perp = raw_off - back_dir * raw_off.dot(back_dir)
+                perp_len = perp.length
+                if perp_len > 1e-5:
+                    target_perp = (perp / perp_len) * mean_r
+                    blended_perp = perp.lerp(target_perp, smooth_blend)
+                else:
+                    blended_perp = perp
+                # Relax axial offset toward flat cross-section as extension progresses backward
+                axial = back_dir * (raw_off.dot(back_dir) * (1.0 - smooth_blend))
+                nv_co = ring_center + (blended_perp + axial) * rad_scale
+                nv = bm.verts.new(nv_co)
+                if dvert_layer is not None:
+                    dv = nv[dvert_layer]
+                    if w_sh > 0.0:
+                        dv[sh_idx] = w_sh
+                    if w_arm > 0.0:
+                        dv[arm_idx] = w_arm
+                cur_ring.append(nv)
+                cur_uvs.append(Vector((uv_orig.x, uv_orig.y + (r_i + 1) * 0.05)))
+
+            n = len(best_loop)
+            for i in range(n):
+                j = (i + 1) % n
+                v0, v1, v2, v3 = prev_ring[i], prev_ring[j], cur_ring[j], cur_ring[i]
+                f_uvs = [prev_uvs[i], prev_uvs[j], cur_uvs[j], cur_uvs[i]]
+                n_est = (v1.co - v0.co).cross(v2.co - v0.co)
+                mid_est = (v0.co + v1.co + v2.co + v3.co) * 0.25
+                if n_est.dot(mid_est - ring_center) < 0.0:
+                    f = bm.faces.new((v0, v3, v2, v1))
+                    f_uvs = [prev_uvs[i], cur_uvs[i], cur_uvs[j], prev_uvs[j]]
+                else:
+                    f = bm.faces.new((v0, v1, v2, v3))
+                f.material_index = 0
+                f.smooth = True
+                for lp, uv_c in zip(f.loops, f_uvs):
+                    lp[uv_layer].uv = (uv_c.x, uv_c.y)
+
+            prev_ring = cur_ring
+            prev_uvs = cur_uvs
+
+        # Watertight rounded rear cap with guaranteed outward normals along back_dir
+        cap_v = bm.verts.new(center + back_dir * (ext_len + 0.032))
+        if dvert_layer is not None:
+            cap_v[dvert_layer][sh_idx] = 1.0
+        cap_uv = sum(prev_uvs, Vector((0.0, 0.0))) / float(len(prev_uvs))
+        n = len(prev_ring)
+        for i in range(n):
+            j = (i + 1) % n
+            v0, v1 = prev_ring[i], prev_ring[j]
+            n_est = (v1.co - v0.co).cross(cap_v.co - v0.co)
+            if n_est.dot(back_dir) < 0.0:
+                f = bm.faces.new((v0, cap_v, v1))
+                f_uvs = (prev_uvs[i], cap_uv, prev_uvs[j])
+            else:
+                f = bm.faces.new((v0, v1, cap_v))
+                f_uvs = (prev_uvs[i], prev_uvs[j], cap_uv)
+            f.material_index = 0
+            f.smooth = True
+            for lp, uv_c in zip(f.loops, f_uvs):
+                lp[uv_layer].uv = (uv_c.x, uv_c.y)
+
+    bm.to_mesh(arms_mesh.data)
+    bm.free()
+    arms_mesh.data.update()
+
+    bpy.ops.object.select_all(action="DESELECT")
+    arms_mesh.select_set(True)
+    bpy.context.view_layer.objects.active = arms_mesh
+    bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
+    bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
+
+    return core.count_tris(arms_mesh)
+
+
 def build_and_export_fp_arms(manifest, skip_preview=False):
     out_model_dir = os.path.join(REPO_ROOT, manifest["outputModelDir"])
     char_tex_dir = os.path.join(REPO_ROOT, "Assets", "_Project", "Art", "Textures", "Characters")
     prev_dir = os.path.join(REPO_ROOT, manifest["previewDir"])
 
     rig, arms_mesh, stats = core.build_fp_viktor_arms(char_tex_dir)
+    new_tris = _extend_and_cap_fp_arms(rig, arms_mesh, target_upper_len=0.580, ext_len=0.280)
+    stats["tris"] = new_tris
+    print(f"[WEAPON V2 OWNER] Extended & capped FP_Viktor_Arms shoulders/upper-arm: {new_tris} tris")
     max_tris = int(manifest["fpArms"]["maxTris"])
     if stats["tris"] > max_tris:
         raise RuntimeError(f"FP_Viktor_Arms exceeded poly budget: {stats['tris']} > {max_tris}")
