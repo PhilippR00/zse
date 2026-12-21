@@ -42,7 +42,9 @@ namespace ZSE.Game.Runtime
             public Vector3 ForeAxisLocal;
             public Vector3 HandForwardLocal;
             public Vector3 HandPalmLocal;
-            public Vector3 ForePalmLocal;
+            public Quaternion BindLocalUpper;
+            public Quaternion BindLocalFore;
+            public Quaternion BindLocalHand;
             public FingerChain Thumb;
             public FingerChain Index;
             public FingerChain Middle;
@@ -588,7 +590,10 @@ namespace ZSE.Game.Runtime
         }
 
         /// <summary>
-        /// Zero-GC analytical law-of-cosines 2-Bone IK solver for UpperArm -> ForeArm -> Hand.
+        /// Zero-GC stateless analytical law-of-cosines 2-Bone IK solver for UpperArm -> ForeArm -> Hand.
+        /// Resets UpperArm/ForeArm/Hand to cached bind local rotations every solve so LateUpdate never
+        /// accumulates axial twist across frames, and swings ForeArm as a pure hinge (0 deg elbow twist)
+        /// so the un-split Mixamo elbow seam never candy-wraps.
         /// </summary>
         private static void SolveTwoBoneArm(
             ref ArmRigBones arm,
@@ -598,6 +603,11 @@ namespace ZSE.Game.Runtime
             Vector3 polePosWorld)
         {
             if (!arm.IsValid) return;
+
+            // Stateless reset eliminates exponential frame-to-frame twist drift in LateUpdate.
+            arm.UpperArm.localRotation = arm.BindLocalUpper;
+            arm.ForeArm.localRotation = arm.BindLocalFore;
+            arm.Hand.localRotation = arm.BindLocalHand;
 
             Vector3 a = arm.UpperArm.position;
             float l1 = Mathf.Max(0.05f, arm.UpperLength);
@@ -627,11 +637,9 @@ namespace ZSE.Game.Runtime
             Vector3 elbowPos = a + (targetDir * (cosAngleA * l1)) + (bendDir * (sinAngleA * l1));
             Vector3 handPos = a + targetDir * dist;
 
-            // Rotate UpperArm so its bone-along axis points a -> elbowPos
-            AimBoneAlong(arm.UpperArm, arm.UpperAxisLocal, (elbowPos - a).normalized, bendDir);
-
-            // Rotate ForeArm so its bone-along axis points elbowPos -> handPos
-            AimBoneAlong(arm.ForeArm, arm.ForeAxisLocal, (handPos - elbowPos).normalized, bendDir);
+            // Pure swing alignment (0 deg axial roll between UpperArm and ForeArm -> zero elbow pinch!)
+            AimBoneAlong(arm.UpperArm, arm.UpperAxisLocal, (elbowPos - a).normalized);
+            AimBoneAlong(arm.ForeArm, arm.ForeAxisLocal, (handPos - elbowPos).normalized);
 
             // Align Hand wrist using exact anatomical (fingerFwd, palmNormal) orthonormal basis
             Vector3 curFwd = arm.Hand.TransformDirection(arm.HandForwardLocal).normalized;
@@ -643,43 +651,16 @@ namespace ZSE.Game.Runtime
             {
                 Quaternion curBasis = Quaternion.LookRotation(curFwd, orthoCurPalm);
                 Quaternion targetBasis = Quaternion.LookRotation(desiredFingerFwdWorld.normalized, orthoDesPalm);
-                Quaternion targetHandWorldRot = targetBasis * Quaternion.Inverse(curBasis) * arm.Hand.rotation;
-                arm.Hand.rotation = targetHandWorldRot;
-
-                // Distribute wrist twist smoothly along ForeArm around elbow->wrist axis so the jacket cuff
-                // never candy-wraps or lets the glove wrist poke through on Pistol/Melee/Rifle poses.
-                Vector3 foreDir = (handPos - elbowPos).normalized;
-                Vector3 forePalmNow = arm.ForeArm.TransformDirection(arm.ForePalmLocal);
-                Vector3 projFore = forePalmNow - foreDir * Vector3.Dot(forePalmNow, foreDir);
-                Vector3 projHand = orthoDesPalm - foreDir * Vector3.Dot(orthoDesPalm, foreDir);
-                if (foreDir.sqrMagnitude > 1e-5f && projFore.sqrMagnitude > 1e-5f && projHand.sqrMagnitude > 1e-5f)
-                {
-                    float twistDeg = Mathf.Clamp(Vector3.SignedAngle(projFore.normalized, projHand.normalized, foreDir), -110f, 110f);
-                    arm.ForeArm.rotation = Quaternion.AngleAxis(twistDeg * 0.55f, foreDir) * arm.ForeArm.rotation;
-                    arm.Hand.rotation = targetHandWorldRot;
-                }
+                arm.Hand.rotation = targetBasis * Quaternion.Inverse(curBasis) * arm.Hand.rotation;
             }
         }
 
-        private static void AimBoneAlong(Transform bone, Vector3 localBoneAxis, Vector3 desiredWorldDir, Vector3 hintWorldUp)
+        private static void AimBoneAlong(Transform bone, Vector3 localBoneAxis, Vector3 desiredWorldDir)
         {
             if (desiredWorldDir.sqrMagnitude < 1e-6f) return;
             Vector3 currentWorldDir = bone.TransformDirection(localBoneAxis).normalized;
             Quaternion delta = Quaternion.FromToRotation(currentWorldDir, desiredWorldDir);
             bone.rotation = delta * bone.rotation;
-
-            // Gentle roll stabilization toward bend hint without flipping
-            Vector3 sideHint = Vector3.Cross(desiredWorldDir, hintWorldUp);
-            if (sideHint.sqrMagnitude > 1e-5f)
-            {
-                Vector3 curRight = bone.right;
-                Vector3 projCur = curRight - desiredWorldDir * Vector3.Dot(curRight, desiredWorldDir);
-                if (projCur.sqrMagnitude > 1e-5f)
-                {
-                    float rollAngle = Vector3.SignedAngle(projCur.normalized, sideHint.normalized, desiredWorldDir);
-                    bone.rotation = Quaternion.AngleAxis(rollAngle * 0.30f, desiredWorldDir) * bone.rotation;
-                }
-            }
         }
 
         private static void ApplyFingerPoses(
@@ -894,7 +875,9 @@ namespace ZSE.Game.Runtime
 
             arm.HandForwardLocal = arm.Hand.InverseTransformDirection(fingerDirWorld).normalized;
             arm.HandPalmLocal = arm.Hand.InverseTransformDirection(palmNormalWorld).normalized;
-            arm.ForePalmLocal = arm.ForeArm.InverseTransformDirection(palmNormalWorld).normalized;
+            arm.BindLocalUpper = arm.UpperArm.localRotation;
+            arm.BindLocalFore = arm.ForeArm.localRotation;
+            arm.BindLocalHand = arm.Hand.localRotation;
 
             arm.Thumb = ResolveThumb(root, side, fingerDirWorld, palmNormalWorld, thumbSideWorld);
             arm.Index = ResolveFinger(root, side, "Index", palmNormalWorld);

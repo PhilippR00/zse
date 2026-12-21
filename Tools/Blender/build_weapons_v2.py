@@ -393,6 +393,8 @@ def _extend_and_cap_fp_arms(rig, arms_mesh, target_upper_len=0.560, ext_len=0.28
     bm.free()
     arms_mesh.data.update()
 
+    _tuck_fp_glove_cuff_inside_sleeve(rig, arms_mesh)
+
     bpy.ops.object.select_all(action="DESELECT")
     arms_mesh.select_set(True)
     bpy.context.view_layer.objects.active = arms_mesh
@@ -400,6 +402,65 @@ def _extend_and_cap_fp_arms(rig, arms_mesh, target_upper_len=0.560, ext_len=0.28
     bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
 
     return core.count_tris(arms_mesh)
+
+
+def _tuck_fp_glove_cuff_inside_sleeve(rig, arms_mesh, radial_scale=0.62, full_t=1.035, fade_t=1.065):
+    """
+    Tucks the hidden interior glove cuff collar (material_index == 1 only, t <= 1.065 along
+    ForeArm->Hand) gently inward toward the wrist centerline so corners like v1304/v1278/v1025
+    can never poke through the olive jacket cuff on sharp wrist bends (Pistol/SMG/FireAxe),
+    while leaving the visible palm, thumb base, and fingers (t >= 1.065) 100% untouched.
+    """
+    from mathutils import Vector
+
+    vert_mats = [set() for _ in range(len(arms_mesh.data.vertices))]
+    for poly in arms_mesh.data.polygons:
+        for vi in poly.vertices:
+            vert_mats[vi].add(poly.material_index)
+
+    for side in ("Left", "Right"):
+        sign_x = 1.0 if side == "Left" else -1.0
+        b_fore = rig.data.bones.get(f"mixamorig:{side}ForeArm")
+        b_hand = rig.data.bones.get(f"mixamorig:{side}Hand")
+        if b_fore is None or b_hand is None:
+            continue
+        fh = b_fore.head_local
+        hh = b_hand.head_local
+        axis = hh - fh
+        fl = axis.length
+        if fl < 1e-4:
+            continue
+        fd = axis / fl
+
+        cuff_offsets = []
+        for v in arms_mesh.data.vertices:
+            if (v.co.x * sign_x) <= 0.0 or vert_mats[v.index] != {1}:
+                continue
+            rel = v.co - fh
+            t = rel.dot(fd) / fl
+            if 0.96 <= t <= fade_t:
+                cuff_offsets.append(rel - fd * (t * fl))
+        if not cuff_offsets:
+            continue
+        c_off = sum(cuff_offsets, Vector((0.0, 0.0, 0.0))) / float(len(cuff_offsets))
+
+        for v in arms_mesh.data.vertices:
+            if (v.co.x * sign_x) <= 0.0 or vert_mats[v.index] != {1}:
+                continue
+            rel = v.co - fh
+            t = rel.dot(fd) / fl
+            if t >= fade_t:
+                continue
+            if t <= full_t:
+                blend = 1.0
+            else:
+                u = (fade_t - t) / max(1e-5, fade_t - full_t)
+                blend = u * u * (3.0 - 2.0 * u)
+            scale = 1.0 - blend * (1.0 - radial_scale)
+            axis_pt = fh + fd * (t * fl) + c_off
+            v.co = axis_pt + (v.co - axis_pt) * scale
+
+    arms_mesh.data.update()
 
 
 def build_and_export_fp_arms(manifest, skip_preview=False):
