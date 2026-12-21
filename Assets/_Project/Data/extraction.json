@@ -15,9 +15,9 @@
     "zoneId": "exfil_loud_early",
     "displayName": "LAUTE KURZ-EXTRAKTION · ALARM!",
     "zoneType": "LoudEarly",
-    "countdownSeconds": 10.0,
+    "countdownSeconds": 20.0,
     "zoneRadiusMeters": 4.0,
-    "alarmNoiseRadiusMeters": 58.0,
+    "alarmNoiseRadiusMeters": 130.0,
     "alarmNoiseIntensity": 1.0,
     "alarmPulseIntervalSeconds": 2.5
   }

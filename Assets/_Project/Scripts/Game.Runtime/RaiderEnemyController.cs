@@ -80,6 +80,16 @@ namespace ZSE.Game.Runtime
         private float _clientReplicatedSpeed;
         private bool _clientReplicatedAiming;
         private bool _clientReplicatedDead;
+        private LivingWorldConfig _livingWorldConfig;
+        private RoamBehaviorConfig _configuredRoamConfig;
+        private bool _hasConfiguredRoamConfig;
+        private EnemyAiLodTier _currentAiLodTier = EnemyAiLodTier.Near;
+        private float _lodTickAccumulator;
+        private bool _hasSnappedRoamWaypoint;
+        private Vector3 _lastRawRoamWaypoint;
+        private Vector3 _lastSnappedRoamWaypoint;
+        private const float RoamNavMeshSnapRadiusMeters = 6.0f;
+        private const float RoamWaypointDiffThresholdSq = 0.25f;
         private readonly List<AiTargetCandidate> _candidatesBuffer = new List<AiTargetCandidate>(16);
         private readonly List<ZombieEnemyController> _candidateZombiesBuffer = new List<ZombieEnemyController>(16);
         private readonly List<RaidGameCoordinator.SquadCombatTarget> _squadTargetsBuffer = new List<RaidGameCoordinator.SquadCombatTarget>(4);
@@ -137,6 +147,21 @@ namespace ZSE.Game.Runtime
             _useRandomStyleFromSeed = useRandomStyle;
             _explicitStyle = explicitStyle;
             _animPhase = _raiderId * 1.13f;
+        }
+
+        public void ConfigureLivingWorldRoaming(RoamBehaviorConfig roamConfig, LivingWorldConfig livingWorldConfig = null)
+        {
+            _livingWorldConfig = livingWorldConfig;
+            _configuredRoamConfig = roamConfig;
+            _hasConfiguredRoamConfig = true;
+            _hasSnappedRoamWaypoint = false;
+            _lodTickAccumulator = 0f;
+
+            if (_state != null)
+            {
+                Vector3 pos = transform.position;
+                _state.ConfigureRoaming(roamConfig, new SimVector3(pos.x, pos.y, pos.z));
+            }
         }
 
         private void Awake()
@@ -247,6 +272,35 @@ namespace ZSE.Game.Runtime
             UpdateKnockback(dt);
 
             Vector3 selfPos = transform.position;
+            float minPlayerDistSq = ComputeNearestLivingPlayerDistanceSq(selfPos);
+            _currentAiLodTier = AiLodEvaluator.EvaluateTier(minPlayerDistSq, _livingWorldConfig);
+
+            float stepDt = dt;
+            if (!IsAimingOrEngaging && _currentAiLodTier != EnemyAiLodTier.Near)
+            {
+                float tickInterval = AiLodEvaluator.GetTickIntervalSeconds(_currentAiLodTier, _livingWorldConfig);
+                _lodTickAccumulator += dt;
+                if (_lodTickAccumulator < tickInterval)
+                {
+                    if (HasActiveAnimator)
+                    {
+                        float lodSpeed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
+                        UpdateAnimatorLocomotion(lodSpeed, false, dt);
+                        UpdateTurnBanking(lodSpeed, dt);
+                    }
+
+                    return;
+                }
+
+                stepDt = _lodTickAccumulator;
+                _lodTickAccumulator = 0f;
+            }
+            else if (_lodTickAccumulator > 0f)
+            {
+                stepDt += _lodTickAccumulator;
+                _lodTickAccumulator = 0f;
+            }
+
             Vector3 selfForward = transform.forward;
             BuildHostileTargetCandidates(selfPos);
 
@@ -255,7 +309,7 @@ namespace ZSE.Game.Runtime
                 : _coordinator.CurrentRaidElapsedSeconds;
 
             RaiderTickDecision decision = _state.Tick(
-                dt,
+                stepDt,
                 simClock,
                 new SimVector3(selfPos.x, selfPos.y, selfPos.z),
                 new SimVector3(selfForward.x, 0f, selfForward.z),
@@ -365,6 +419,7 @@ namespace ZSE.Game.Runtime
             }
             else
             {
+                _lodTickAccumulator = 0f;
                 TriggerHitReaction(attackDirection, knockbackImpulseMeters, hitZone);
             }
 
@@ -399,6 +454,11 @@ namespace ZSE.Game.Runtime
             _animEventSeq = 0;
             _lastAnimEventKind = 0;
             _hasClientReplicaState = false;
+            _lodTickAccumulator = 0f;
+            _hasSnappedRoamWaypoint = false;
+            _lastRawRoamWaypoint = Vector3.zero;
+            _lastSnappedRoamWaypoint = Vector3.zero;
+            _currentAiLodTier = EnemyAiLodTier.Near;
             _knockbackVelocity = Vector3.zero;
             _knockbackRemaining = 0f;
             _flinchRemaining = 0f;
@@ -743,9 +803,90 @@ namespace ZSE.Game.Runtime
 
             if (decision.State == RaiderAiState.Dead)
             {
+                _hasSnappedRoamWaypoint = false;
                 _agent.isStopped = true;
                 return;
             }
+
+            if (decision.State == RaiderAiState.Patrol)
+            {
+                if (decision.IsRoamingPaused)
+                {
+                    _hasSnappedRoamWaypoint = false;
+                    if (!_agent.isStopped)
+                    {
+                        _agent.isStopped = true;
+                        _agent.ResetPath();
+                    }
+
+                    Vector3 ambientDir = new Vector3(
+                        decision.AmbientLookTarget.X - transform.position.x,
+                        0f,
+                        decision.AmbientLookTarget.Z - transform.position.z);
+                    if (ambientDir.sqrMagnitude > 0.01f)
+                    {
+                        Quaternion desired = Quaternion.LookRotation(ambientDir.normalized, Vector3.up);
+                        transform.rotation = Quaternion.Slerp(transform.rotation, desired, Mathf.Clamp01(Time.deltaTime * 2.5f));
+                    }
+
+                    return;
+                }
+
+                var rawDest = new Vector3(decision.TargetDestination.X, decision.TargetDestination.Y, decision.TargetDestination.Z);
+                Vector3 dest;
+                bool differsFromLast = !_hasSnappedRoamWaypoint ||
+                    (HorizontalDistSq(rawDest, _lastRawRoamWaypoint) > RoamWaypointDiffThresholdSq &&
+                     HorizontalDistSq(rawDest, _lastSnappedRoamWaypoint) > RoamWaypointDiffThresholdSq);
+
+                if (differsFromLast)
+                {
+                    if (NavMesh.SamplePosition(rawDest, out NavMeshHit hit, RoamNavMeshSnapRadiusMeters, NavMesh.AllAreas))
+                    {
+                        _lastRawRoamWaypoint = rawDest;
+                        _lastSnappedRoamWaypoint = hit.position;
+                        _hasSnappedRoamWaypoint = true;
+                        dest = hit.position;
+                        _state.OverrideCurrentRoamWaypoint(new SimVector3(hit.position.x, hit.position.y, hit.position.z));
+                    }
+                    else
+                    {
+                        _hasSnappedRoamWaypoint = false;
+                        _state.NotifyRoamWaypointUnreachable();
+                        _agent.isStopped = true;
+                        return;
+                    }
+                }
+                else
+                {
+                    if (!_agent.pathPending &&
+                        (_agent.pathStatus == NavMeshPathStatus.PathInvalid ||
+                         (_agent.pathStatus == NavMeshPathStatus.PathPartial && _agent.remainingDistance <= 1.2f)))
+                    {
+                        _hasSnappedRoamWaypoint = false;
+                        _state.NotifyRoamWaypointUnreachable();
+                        _agent.isStopped = true;
+                        return;
+                    }
+
+                    dest = _lastSnappedRoamWaypoint;
+                }
+
+                _agent.isStopped = false;
+                _agent.speed = decision.DesiredMoveSpeed;
+                if (HorizontalDistSq(_agent.destination, dest) > 0.25f || !_agent.hasPath)
+                {
+                    if (!_agent.SetDestination(dest))
+                    {
+                        _hasSnappedRoamWaypoint = false;
+                        _state.NotifyRoamWaypointUnreachable();
+                        _agent.isStopped = true;
+                    }
+                }
+
+                return;
+            }
+
+            _hasSnappedRoamWaypoint = false;
 
             if (decision.DesiredMoveSpeed <= 0.05f)
             {
@@ -756,7 +897,7 @@ namespace ZSE.Game.Runtime
                 _agent.isStopped = false;
                 _agent.speed = decision.DesiredMoveSpeed;
                 var dest = new Vector3(decision.TargetDestination.X, transform.position.y, decision.TargetDestination.Z);
-                if ((_agent.destination - dest).sqrMagnitude > 0.25f || !_agent.hasPath)
+                if (HorizontalDistSq(_agent.destination, dest) > 0.25f || !_agent.hasPath)
                 {
                     _agent.SetDestination(dest);
                 }
@@ -774,6 +915,44 @@ namespace ZSE.Game.Runtime
                     transform.rotation = Quaternion.Slerp(transform.rotation, desired, Mathf.Clamp01(Time.deltaTime * 10f));
                 }
             }
+        }
+
+        private static float HorizontalDistSq(Vector3 a, Vector3 b)
+        {
+            float dx = a.x - b.x;
+            float dz = a.z - b.z;
+            return (dx * dx) + (dz * dz);
+        }
+
+        private float ComputeNearestLivingPlayerDistanceSq(Vector3 selfPos)
+        {
+            _squadTargetsBuffer.Clear();
+            if (_coordinator != null)
+            {
+                _coordinator.GatherLivingSquadTargetsNonAlloc(_squadTargetsBuffer);
+            }
+            else if (_playerCombat != null && _playerCombat.CombatState != null && !_playerCombat.CombatState.IsDead)
+            {
+                _squadTargetsBuffer.Add(new RaidGameCoordinator.SquadCombatTarget(0UL, _playerCombat.transform.position, _playerCombat.transform));
+            }
+
+            if (_squadTargetsBuffer.Count == 0)
+            {
+                return float.MaxValue;
+            }
+
+            float minSq = float.MaxValue;
+            for (int i = 0; i < _squadTargetsBuffer.Count; i++)
+            {
+                Vector3 d = _squadTargetsBuffer[i].Position - selfPos;
+                float distSq = (d.x * d.x) + (d.z * d.z);
+                if (distSq < minSq)
+                {
+                    minSq = distSq;
+                }
+            }
+
+            return minSq;
         }
 
         private bool CheckLineOfSight(Vector3 selfPos, Vector3 targetPos, Transform targetTransform)
@@ -1440,6 +1619,10 @@ namespace ZSE.Game.Runtime
 
             RaiderStyleConfig styleCfg = _enemiesConfig.GetRaider(chosenStyle);
             _state = new RaiderAgentState(_raiderId, styleCfg, new SimVector3(_spawnPosition.x, _spawnPosition.y, _spawnPosition.z));
+            if (_hasConfiguredRoamConfig)
+            {
+                _state.ConfigureRoaming(_configuredRoamConfig, new SimVector3(_spawnPosition.x, _spawnPosition.y, _spawnPosition.z));
+            }
 
             SyncStyleVisuals();
 

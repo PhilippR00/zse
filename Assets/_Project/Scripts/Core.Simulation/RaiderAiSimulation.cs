@@ -171,6 +171,8 @@ namespace ZSE.Core.Simulation
         public bool HasEmittedNoise { get; }
         public SimVector3 FacingTargetPosition { get; }
         public bool HasFacingTarget { get; }
+        public bool IsRoamingPaused { get; }
+        public SimVector3 AmbientLookTarget { get; }
 
         public bool ShouldAttackPlayer => ShouldAttackTarget && TargetFaction == CombatFaction.Player;
         public bool ShouldAttackZombie => ShouldAttackTarget && TargetFaction == CombatFaction.Zombie;
@@ -189,6 +191,41 @@ namespace ZSE.Core.Simulation
             bool hasEmittedNoise,
             SimVector3 facingTargetPosition,
             bool hasFacingTarget)
+            : this(
+                state,
+                targetDestination,
+                desiredMoveSpeed,
+                shouldAttackTarget,
+                targetFaction,
+                targetEntityId,
+                attackDamage,
+                bleedChanceOnPlayerHit,
+                isRangedShot,
+                emittedNoise,
+                hasEmittedNoise,
+                facingTargetPosition,
+                hasFacingTarget,
+                false,
+                facingTargetPosition)
+        {
+        }
+
+        public RaiderTickDecision(
+            RaiderAiState state,
+            SimVector3 targetDestination,
+            float desiredMoveSpeed,
+            bool shouldAttackTarget,
+            CombatFaction targetFaction,
+            int targetEntityId,
+            int attackDamage,
+            float bleedChanceOnPlayerHit,
+            bool isRangedShot,
+            NoiseEvent emittedNoise,
+            bool hasEmittedNoise,
+            SimVector3 facingTargetPosition,
+            bool hasFacingTarget,
+            bool isRoamingPaused,
+            SimVector3 ambientLookTarget)
         {
             State = state;
             TargetDestination = targetDestination;
@@ -203,6 +240,8 @@ namespace ZSE.Core.Simulation
             HasEmittedNoise = hasEmittedNoise;
             FacingTargetPosition = facingTargetPosition;
             HasFacingTarget = hasFacingTarget;
+            IsRoamingPaused = isRoamingPaused;
+            AmbientLookTarget = ambientLookTarget;
         }
     }
 
@@ -272,7 +311,9 @@ namespace ZSE.Core.Simulation
     {
         private const double NoiseMemorySeconds = 4.5;
         private const float ArrivalToleranceMeters = 1.4f;
+        private const uint RoamSeedSalt = 0x52524F4Du;
 
+        private readonly RoamWanderController _roam;
         private float _attackCooldownRemaining;
         private int _shotsInCurrentBurst;
         private float _loseSightTimerRemaining;
@@ -292,12 +333,18 @@ namespace ZSE.Core.Simulation
         public int CurrentTargetEntityId { get; private set; }
         public long LastHeardNoiseId => _lastProcessedNoiseId;
         public int AttacksPerformed { get; private set; }
+        public RoamBehaviorConfig RoamConfig => _roam.Config;
+        public SimVector3 RoamAnchorPosition => _roam.AnchorPosition;
+        public SimVector3 CurrentRoamWaypoint => _roam.CurrentWaypoint;
+        public bool IsRoamingPaused => _roam.IsPaused;
+        public SimVector3 AmbientLookTarget => _roam.AmbientLookTarget;
 
         public RaiderAgentState(int raiderId, RaiderStyleConfig config, SimVector3 homePosition)
         {
             RaiderId = raiderId;
             Config = config ?? throw new ArgumentNullException(nameof(config));
             HomePosition = homePosition;
+            _roam = new RoamWanderController(RoamBehaviorConfig.DefaultOutdoor);
             Reset();
         }
 
@@ -315,6 +362,27 @@ namespace ZSE.Core.Simulation
             _lastProcessedNoiseId = 0;
             _tickCounter = 0;
             AttacksPerformed = 0;
+            _roam.Reset(HomePosition, RaiderId, RoamSeedSalt);
+        }
+
+        public void ConfigureRoaming(RoamBehaviorConfig config, SimVector3? customAnchor = null)
+        {
+            _roam.Configure(config, customAnchor);
+        }
+
+        public void SetWorldBounds(float minBoundMeters, float maxBoundMeters)
+        {
+            _roam.SetWorldBounds(minBoundMeters, maxBoundMeters);
+        }
+
+        public void OverrideCurrentRoamWaypoint(SimVector3 snappedNavMeshWaypoint)
+        {
+            _roam.OverrideCurrentWaypoint(snappedNavMeshWaypoint);
+        }
+
+        public void NotifyRoamWaypointUnreachable()
+        {
+            _roam.NotifyWaypointUnreachable();
         }
 
         public bool ApplyDamage(int damage, SimVector3 attackerPosition, CombatFaction attackerFaction = CombatFaction.Player, int attackerEntityId = 0)
@@ -466,7 +534,7 @@ namespace ZSE.Core.Simulation
                 if (_investigateTimerRemaining <= 0f || distToInvestigate <= ArrivalToleranceMeters)
                 {
                     State = RaiderAiState.Patrol;
-                    CurrentTargetPosition = HomePosition;
+                    _roam.OnAlertEnded(selfPosition);
                 }
                 else
                 {
@@ -476,11 +544,20 @@ namespace ZSE.Core.Simulation
                 }
             }
 
-            // 5) Default: Patrol around home territory
+            // 5) Default: Free-roam patrol around RoamAnchorPosition
             State = RaiderAiState.Patrol;
+            _roam.Tick(
+                dt,
+                selfPosition,
+                Config.PatrolSpeed,
+                out SimVector3 roamDest,
+                out float roamSpeed,
+                out bool isPaused,
+                out SimVector3 ambientLook);
+            CurrentTargetPosition = roamDest;
             return new RaiderTickDecision(
-                RaiderAiState.Patrol, HomePosition, Config.PatrolSpeed, false,
-                CombatFaction.Player, -1, 0, 0f, false, default, false, HomePosition, false);
+                RaiderAiState.Patrol, roamDest, roamSpeed, false,
+                CombatFaction.Player, -1, 0, 0f, false, default, false, ambientLook, isPaused, isPaused, ambientLook);
         }
 
         private RaiderTickDecision TickFirearmEngagement(

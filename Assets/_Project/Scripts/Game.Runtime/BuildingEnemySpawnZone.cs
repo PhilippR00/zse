@@ -60,16 +60,57 @@ namespace ZSE.Game.Runtime
         private int _lastUsedSeed;
         private bool _hasSpawnedOnce;
         private bool _isStreamingActive = true;
+        private LivingWorldConfig _livingWorldConfig;
+        private bool _isResidentialArchetype;
+        private bool _isBakedResidential;
+        private float _worldSizeMeters;
 
         public string BuildingId => _buildingId;
         public int LastUsedSeed => _lastUsedSeed;
         public bool HasSpawnedOnce => _hasSpawnedOnce;
         public bool IsStreamingActive => _isStreamingActive;
+        public bool IsResidentialArchetype => _isResidentialArchetype;
+        public bool IsBakedResidential => _isBakedResidential;
+        public LivingWorldConfig ActiveLivingWorldConfig => _livingWorldConfig;
         public Vector3 ZoneCenterWorld => transform.position;
         public IReadOnlyList<ZombieEnemyController> SpawnedEnemies => _spawned;
         public IReadOnlyList<SerializedRoomSpawnZone> Zones => _zones;
         public GameObject WalkerPrefab => _walkerPrefab;
         public GameObject RunnerPrefab => _runnerPrefab;
+
+        public void ConfigureRuntimeBuildingZone(
+            string buildingId,
+            int minEnemies,
+            int maxEnemies,
+            int enemyIdBase,
+            GameObject walkerPrefab,
+            GameObject runnerPrefab,
+            List<SerializedRoomSpawnZone> zones,
+            bool isResidentialArchetype = true)
+        {
+            _buildingId = string.IsNullOrWhiteSpace(buildingId) ? gameObject.name : buildingId;
+            _buildingMinEnemies = Math.Max(0, minEnemies);
+            _buildingMaxEnemies = Math.Max(_buildingMinEnemies, maxEnemies);
+            _enemyIdBase = enemyIdBase;
+            _walkerPrefab = walkerPrefab;
+            _runnerPrefab = runnerPrefab;
+            _zones = zones ?? new List<SerializedRoomSpawnZone>();
+            _isResidentialArchetype = isResidentialArchetype;
+            _isBakedResidential = false;
+            _hierarchyRootsCached = false;
+        }
+
+        public void ApplyLivingWorldConfig(
+            LivingWorldConfig config,
+            bool isResidentialArchetype,
+            float worldSizeMeters,
+            bool isBakedResidential = false)
+        {
+            _livingWorldConfig = config;
+            _isResidentialArchetype = isResidentialArchetype;
+            _isBakedResidential = isResidentialArchetype && isBakedResidential;
+            _worldSizeMeters = worldSizeMeters;
+        }
 
         public bool IsAuthority
         {
@@ -80,7 +121,7 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        public int RespawnForNewRaid(int? explicitSeed = null)
+        public int RespawnForNewRaid(int? explicitSeed = null, bool applyLivingWorldPoiBoost = false)
         {
             if (!IsAuthority)
             {
@@ -92,6 +133,58 @@ namespace ZSE.Game.Runtime
 
             int seed = explicitSeed ?? unchecked(Environment.TickCount * 397 ^ Guid.NewGuid().GetHashCode());
             _lastUsedSeed = seed;
+
+            bool useLivingWorld = _livingWorldConfig != null && _livingWorldConfig.Enabled;
+            bool scalePoiThisCall = useLivingWorld && !_isResidentialArchetype && applyLivingWorldPoiBoost;
+            int effectiveBuildingMin = _buildingMinEnemies;
+            int effectiveBuildingMax = _buildingMaxEnemies;
+            float poiScaleRatio = 1f;
+            float residentialWalkerRatio = -1f;
+
+            if (useLivingWorld)
+            {
+                if (_isResidentialArchetype)
+                {
+                    if (_buildingMinEnemies >= 1)
+                    {
+                        // Baked residential zones (BUG-029) and pre-rolled occupied runtime zones always spawn >= 1 zombie.
+                        effectiveBuildingMin = _buildingMinEnemies;
+                        effectiveBuildingMax = Math.Max(_buildingMinEnemies, _buildingMaxEnemies);
+                        residentialWalkerRatio = _livingWorldConfig.ResidentialWalkerRatio;
+                    }
+                    else
+                    {
+                        bool occupied = ResidentialOccupancyPlanner.PlanBuildingSpawnCount(
+                            _buildingId,
+                            seed,
+                            _livingWorldConfig,
+                            out int residentialCount,
+                            out float walkerRatio);
+                        if (!occupied || residentialCount <= 0)
+                        {
+                            _hasSpawnedOnce = true;
+                            _isStreamingActive = true;
+                            return 0;
+                        }
+
+                        effectiveBuildingMin = residentialCount;
+                        effectiveBuildingMax = residentialCount;
+                        residentialWalkerRatio = walkerRatio;
+                    }
+                }
+                else if (scalePoiThisCall)
+                {
+                    ResidentialOccupancyPlanner.ScalePoiBudget(
+                        _buildingMinEnemies,
+                        _buildingMaxEnemies,
+                        _livingWorldConfig,
+                        out effectiveBuildingMin,
+                        out effectiveBuildingMax);
+                    poiScaleRatio = _buildingMaxEnemies > 0
+                        ? (float)effectiveBuildingMax / _buildingMaxEnemies
+                        : _livingWorldConfig.PoiDensityMultiplier;
+                }
+            }
 
             _filteredSimZonesBuffer.Clear();
             _validZoneIdsBuffer.Clear();
@@ -138,12 +231,37 @@ namespace ZSE.Game.Runtime
                 _validZoneAnchorBuffer.Add(roomAnchor);
                 activeZoneCount++;
 
+                int zoneMin = sz.MinCount;
+                int zoneMax = sz.MaxCount;
+                float walkerWeight = sz.WalkerWeight;
+                float runnerWeight = sz.RunnerWeight;
+
+                if (useLivingWorld)
+                {
+                    if (_isResidentialArchetype)
+                    {
+                        zoneMin = 0;
+                        zoneMax = Math.Min(effectiveBuildingMax, simPts.Count);
+                        walkerWeight = residentialWalkerRatio;
+                        runnerWeight = Math.Max(0f, 1f - residentialWalkerRatio);
+                    }
+                    else if (scalePoiThisCall)
+                    {
+                        int baseZoneMax = Math.Max(sz.MinCount, sz.MaxCount);
+                        int scaledZoneMax = baseZoneMax > 0
+                            ? Mathf.RoundToInt(baseZoneMax * poiScaleRatio)
+                            : 0;
+                        zoneMin = Math.Min(sz.MinCount, simPts.Count);
+                        zoneMax = Math.Clamp(Math.Max(zoneMin, scaledZoneMax), zoneMin, simPts.Count);
+                    }
+                }
+
                 _filteredSimZonesBuffer.Add(new RoomSpawnZoneSpec(
                     sz.ZoneId,
-                    sz.MinCount,
-                    sz.MaxCount,
-                    sz.WalkerWeight,
-                    sz.RunnerWeight,
+                    zoneMin,
+                    zoneMax,
+                    walkerWeight,
+                    runnerWeight,
                     simPts));
             }
 
@@ -154,9 +272,16 @@ namespace ZSE.Game.Runtime
                 return 0;
             }
 
-            var spec = new BuildingSpawnSpec(_buildingMinEnemies, _buildingMaxEnemies, _filteredSimZonesBuffer, 0.35f);
+            var spec = new BuildingSpawnSpec(effectiveBuildingMin, effectiveBuildingMax, _filteredSimZonesBuffer, 0.35f);
             List<PlannedEnemySpawn> planned = DynamicSpawnZonePlanner.PlanSpawns(spec, seed);
 
+            RoamBehaviorConfig indoorRoam = RoamBehaviorConfig.DefaultIndoor;
+            if (_worldSizeMeters > 0f)
+            {
+                indoorRoam = indoorRoam.WithWorldBounds(18f, Math.Max(20f, _worldSizeMeters - 18f));
+            }
+
+            RaidGameCoordinator coord = ResolveCoordinator();
             Transform container = GetOrCreateSpawnContainer();
             for (int i = 0; i < planned.Count; i++)
             {
@@ -196,8 +321,12 @@ namespace ZSE.Game.Runtime
                 if (ctrl != null)
                 {
                     ctrl.ConfigureDynamicEnemyId(_enemyIdBase + i + 1);
+                    if (_livingWorldConfig != null)
+                    {
+                        ctrl.ConfigureLivingWorldProfile(indoorRoam, _livingWorldConfig, isPooledOutdoorRoamer: false);
+                    }
+
                     _spawned.Add(ctrl);
-                    RaidGameCoordinator coord = ResolveCoordinator();
                     coord?.RegisterDynamicZombie(ctrl);
                 }
             }
@@ -523,7 +652,7 @@ namespace ZSE.Game.Runtime
 
             if (active && !_hasSpawnedOnce)
             {
-                RespawnForNewRaid(explicitSeed);
+                RespawnForNewRaid(explicitSeed, applyLivingWorldPoiBoost: true);
                 return;
             }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace ZSE.Core.Simulation
 {
@@ -178,6 +179,587 @@ namespace ZSE.Core.Simulation
         public static EnemiesConfig Default() => FromData(new EnemiesConfigData());
     }
 
+    /// <summary>
+    /// Immutable roaming configuration shared by zombie and raider AI agents.
+    /// Zero static reference fields (Unity 6.7 Roslyn UAL0010/UAL0013 safe).
+    /// </summary>
+    public readonly struct RoamBehaviorConfig
+    {
+        public bool Enabled { get; }
+        public float RoamRadiusMeters { get; }
+        public float MinStepMeters { get; }
+        public float MaxStepMeters { get; }
+        public float MinPauseSeconds { get; }
+        public float MaxPauseSeconds { get; }
+        public bool ReanchorAfterAlert { get; }
+        public float WorldMinBoundMeters { get; }
+        public float WorldMaxBoundMeters { get; }
+        public bool HasWorldBounds => WorldMaxBoundMeters > WorldMinBoundMeters;
+
+        public static RoamBehaviorConfig DefaultOutdoor => new RoamBehaviorConfig(
+            enabled: true,
+            roamRadiusMeters: 125f,
+            minStepMeters: 12f,
+            maxStepMeters: 34f,
+            minPauseSeconds: 3.0f,
+            maxPauseSeconds: 9.0f,
+            reanchorAfterAlert: true,
+            worldMinBoundMeters: 0f,
+            worldMaxBoundMeters: 0f);
+
+        public static RoamBehaviorConfig DefaultIndoor => new RoamBehaviorConfig(
+            enabled: true,
+            roamRadiusMeters: 18f,
+            minStepMeters: 3f,
+            maxStepMeters: 9f,
+            minPauseSeconds: 3.0f,
+            maxPauseSeconds: 9.0f,
+            reanchorAfterAlert: true,
+            worldMinBoundMeters: 0f,
+            worldMaxBoundMeters: 0f);
+
+        public RoamBehaviorConfig(
+            bool enabled = true,
+            float roamRadiusMeters = 125f,
+            float minStepMeters = 12f,
+            float maxStepMeters = 34f,
+            float minPauseSeconds = 3.0f,
+            float maxPauseSeconds = 9.0f,
+            bool reanchorAfterAlert = true,
+            float worldMinBoundMeters = 0f,
+            float worldMaxBoundMeters = 0f)
+        {
+            Enabled = enabled;
+            RoamRadiusMeters = Math.Max(0f, SimMath.SanitizeFinite(roamRadiusMeters, 125f));
+            MinStepMeters = Math.Max(0.5f, SimMath.SanitizeFinite(minStepMeters, 12f));
+            MaxStepMeters = Math.Max(MinStepMeters, SimMath.SanitizeFinite(maxStepMeters, 34f));
+            MinPauseSeconds = Math.Max(0f, SimMath.SanitizeFinite(minPauseSeconds, 3.0f));
+            MaxPauseSeconds = Math.Max(MinPauseSeconds, SimMath.SanitizeFinite(maxPauseSeconds, 9.0f));
+            ReanchorAfterAlert = reanchorAfterAlert;
+            WorldMinBoundMeters = SimMath.SanitizeFinite(worldMinBoundMeters, 0f);
+            WorldMaxBoundMeters = SimMath.SanitizeFinite(worldMaxBoundMeters, 0f);
+        }
+
+        public RoamBehaviorConfig WithWorldBounds(float minBoundMeters, float maxBoundMeters)
+        {
+            return new RoamBehaviorConfig(
+                Enabled,
+                RoamRadiusMeters,
+                MinStepMeters,
+                MaxStepMeters,
+                MinPauseSeconds,
+                MaxPauseSeconds,
+                ReanchorAfterAlert,
+                minBoundMeters,
+                maxBoundMeters);
+        }
+    }
+
+    /// <summary>
+    /// Shared deterministic free-roaming motor for zombies and raiders:
+    /// handles step waypoints within roam radius, micro-pauses, ambient look targets,
+    /// stagnation recovery, world-bounds clamping, re-anchoring after alerts, and optional horde march rally points.
+    /// </summary>
+    internal sealed class RoamWanderController
+    {
+        public const float ArrivalRadiusMeters = 1.6f;
+        public const float StagnationTimeoutSeconds = 18.0f;
+        private const float ProgressEpsilonMeters = 0.35f;
+        private const float HordeOffsetMinMeters = 2.0f;
+        private const float HordeOffsetMaxMeters = 8.0f;
+        private const float HordeRallyRepathThresholdMeters = 6.0f;
+        private const float AmbientLookMinMeters = 6.0f;
+        private const float AmbientLookMaxMeters = 18.0f;
+
+        private uint _rngState;
+        private SimVector3 _homePosition;
+        private SimVector3 _anchorPosition;
+        private SimVector3 _currentWaypoint;
+        private bool _hasWaypoint;
+        private bool _isPaused;
+        private float _pauseRemainingSeconds;
+        private float _stagnationTimerSeconds;
+        private float _bestDistanceToWaypoint;
+        private SimVector3 _ambientLookTarget;
+        private SimVector3 _lastTickPosition;
+        private bool _hasLastTickPosition;
+        private SimVector3? _hordeMarchTarget;
+        private SimVector3 _hordePersonalOffset;
+
+        public RoamBehaviorConfig Config { get; private set; }
+        public SimVector3 AnchorPosition => _anchorPosition;
+        public SimVector3 CurrentWaypoint => _currentWaypoint;
+        public bool IsPaused => _isPaused;
+        public SimVector3 AmbientLookTarget => _ambientLookTarget;
+        public SimVector3? HordeMarchTarget => _hordeMarchTarget;
+
+        public RoamWanderController(RoamBehaviorConfig config)
+        {
+            Config = config;
+        }
+
+        public void Reset(SimVector3 homePosition, int agentId, uint seedSalt)
+        {
+            _homePosition = homePosition;
+            _anchorPosition = ClampToWorldBounds(homePosition);
+            _rngState = DeterministicRng.MixSeed(agentId, seedSalt);
+            _currentWaypoint = _anchorPosition;
+            _hasWaypoint = false;
+            _isPaused = false;
+            _pauseRemainingSeconds = 0f;
+            _stagnationTimerSeconds = 0f;
+            _bestDistanceToWaypoint = float.MaxValue;
+            _lastTickPosition = homePosition;
+            _hasLastTickPosition = false;
+            _hordeMarchTarget = null;
+            _hordePersonalOffset = SimVector3.Zero;
+            _ambientLookTarget = RollAmbientLookTarget(_anchorPosition);
+        }
+
+        public void Configure(RoamBehaviorConfig config, SimVector3? customAnchor = null)
+        {
+            Config = config;
+            if (customAnchor.HasValue && IsFiniteVector(customAnchor.Value))
+            {
+                _anchorPosition = ClampToWorldBounds(customAnchor.Value);
+            }
+            else
+            {
+                _anchorPosition = ClampToWorldBounds(_anchorPosition);
+            }
+
+            _hasWaypoint = false;
+            _isPaused = false;
+            _pauseRemainingSeconds = 0f;
+            _stagnationTimerSeconds = 0f;
+            _bestDistanceToWaypoint = float.MaxValue;
+            _currentWaypoint = _anchorPosition;
+            _ambientLookTarget = RollAmbientLookTarget(_anchorPosition);
+        }
+
+        public void SetWorldBounds(float minBoundMeters, float maxBoundMeters)
+        {
+            Config = Config.WithWorldBounds(minBoundMeters, maxBoundMeters);
+            _anchorPosition = ClampToWorldBounds(_anchorPosition);
+            _currentWaypoint = ClampToWorldBounds(_currentWaypoint);
+            _ambientLookTarget = ClampToWorldBounds(_ambientLookTarget);
+            if (_hordeMarchTarget.HasValue)
+            {
+                _hordeMarchTarget = ClampToWorldBounds(_hordeMarchTarget.Value);
+            }
+        }
+
+        public void OverrideCurrentWaypoint(SimVector3 snappedWaypoint)
+        {
+            if (!IsFiniteVector(snappedWaypoint))
+            {
+                return;
+            }
+
+            _currentWaypoint = ClampToWorldBounds(snappedWaypoint);
+            _hasWaypoint = true;
+            _isPaused = false;
+            _pauseRemainingSeconds = 0f;
+            _stagnationTimerSeconds = 0f;
+            _bestDistanceToWaypoint = float.MaxValue;
+            _ambientLookTarget = _currentWaypoint;
+        }
+
+        public void NotifyWaypointUnreachable()
+        {
+            _hasWaypoint = false;
+            _isPaused = false;
+            _pauseRemainingSeconds = 0f;
+            _stagnationTimerSeconds = 0f;
+            _bestDistanceToWaypoint = float.MaxValue;
+        }
+
+        public void SetHordeMarchTarget(SimVector3? rallyPoint)
+        {
+            if (!rallyPoint.HasValue)
+            {
+                ClearHordeMarchTarget();
+                return;
+            }
+
+            if (!IsFiniteVector(rallyPoint.Value))
+            {
+                return;
+            }
+
+            SimVector3 clampedRally = ClampToWorldBounds(rallyPoint.Value);
+            bool enteringMarch = !_hordeMarchTarget.HasValue;
+            bool rallyShiftedFar = _hordeMarchTarget.HasValue &&
+                SimVector3.DistanceXZ(_hordeMarchTarget.Value, clampedRally) >= HordeRallyRepathThresholdMeters;
+
+            if (enteringMarch)
+            {
+                _hordePersonalOffset = RollHordePersonalOffset();
+            }
+
+            _hordeMarchTarget = clampedRally;
+            if (enteringMarch || rallyShiftedFar)
+            {
+                _isPaused = false;
+                _pauseRemainingSeconds = 0f;
+                _stagnationTimerSeconds = 0f;
+                _bestDistanceToWaypoint = float.MaxValue;
+                _currentWaypoint = ClampToWorldBounds(clampedRally + _hordePersonalOffset);
+                _hasWaypoint = true;
+                _ambientLookTarget = _currentWaypoint;
+            }
+        }
+
+        public void ClearHordeMarchTarget()
+        {
+            if (!_hordeMarchTarget.HasValue)
+            {
+                return;
+            }
+
+            _hordeMarchTarget = null;
+            _hordePersonalOffset = SimVector3.Zero;
+            if (Config.ReanchorAfterAlert && _hasLastTickPosition)
+            {
+                _anchorPosition = ClampToWorldBounds(_lastTickPosition);
+            }
+
+            _hasWaypoint = false;
+            _isPaused = false;
+            _pauseRemainingSeconds = 0f;
+            _stagnationTimerSeconds = 0f;
+            _bestDistanceToWaypoint = float.MaxValue;
+        }
+
+        public void OnAlertEnded(SimVector3 currentPosition)
+        {
+            if (IsFiniteVector(currentPosition))
+            {
+                _lastTickPosition = currentPosition;
+                _hasLastTickPosition = true;
+                if (Config.ReanchorAfterAlert)
+                {
+                    _anchorPosition = ClampToWorldBounds(currentPosition);
+                }
+            }
+
+            _hasWaypoint = false;
+            _isPaused = false;
+            _pauseRemainingSeconds = 0f;
+            _stagnationTimerSeconds = 0f;
+            _bestDistanceToWaypoint = float.MaxValue;
+        }
+
+        public void Tick(
+            float dt,
+            SimVector3 selfPosition,
+            float patrolSpeed,
+            out SimVector3 targetDestination,
+            out float desiredMoveSpeed,
+            out bool isPaused,
+            out SimVector3 ambientLookTarget)
+        {
+            if (IsFiniteVector(selfPosition))
+            {
+                _lastTickPosition = selfPosition;
+                _hasLastTickPosition = true;
+            }
+
+            if (_hordeMarchTarget.HasValue)
+            {
+                TickHordeMarch(dt, selfPosition, patrolSpeed, out targetDestination, out desiredMoveSpeed, out isPaused, out ambientLookTarget);
+                return;
+            }
+
+            if (!Config.Enabled)
+            {
+                _isPaused = false;
+                _currentWaypoint = _homePosition;
+                _ambientLookTarget = _homePosition;
+                targetDestination = _homePosition;
+                desiredMoveSpeed = patrolSpeed;
+                isPaused = false;
+                ambientLookTarget = _homePosition;
+                return;
+            }
+
+            if (_isPaused)
+            {
+                _pauseRemainingSeconds -= dt;
+                if (_pauseRemainingSeconds > 0f)
+                {
+                    targetDestination = selfPosition;
+                    desiredMoveSpeed = 0f;
+                    isPaused = true;
+                    ambientLookTarget = _ambientLookTarget;
+                    return;
+                }
+
+                _isPaused = false;
+                _pauseRemainingSeconds = 0f;
+                SelectNewFreeRoamWaypoint(selfPosition);
+            }
+            else if (!_hasWaypoint)
+            {
+                SelectNewFreeRoamWaypoint(selfPosition);
+            }
+
+            float distToWp = SimVector3.DistanceXZ(selfPosition, _currentWaypoint);
+            if (distToWp <= ArrivalRadiusMeters)
+            {
+                EnterPause(selfPosition, RollPauseSeconds(Config.MinPauseSeconds, Config.MaxPauseSeconds));
+                targetDestination = selfPosition;
+                desiredMoveSpeed = 0f;
+                isPaused = true;
+                ambientLookTarget = _ambientLookTarget;
+                return;
+            }
+
+            if (distToWp < _bestDistanceToWaypoint - ProgressEpsilonMeters)
+            {
+                _bestDistanceToWaypoint = distToWp;
+                _stagnationTimerSeconds = 0f;
+            }
+            else
+            {
+                _stagnationTimerSeconds += dt;
+                if (_stagnationTimerSeconds >= StagnationTimeoutSeconds)
+                {
+                    EnterPause(selfPosition, RollPauseSeconds(Config.MinPauseSeconds, Config.MaxPauseSeconds));
+                    targetDestination = selfPosition;
+                    desiredMoveSpeed = 0f;
+                    isPaused = true;
+                    ambientLookTarget = _ambientLookTarget;
+                    return;
+                }
+            }
+
+            targetDestination = _currentWaypoint;
+            desiredMoveSpeed = patrolSpeed;
+            isPaused = false;
+            ambientLookTarget = _currentWaypoint;
+        }
+
+        private void TickHordeMarch(
+            float dt,
+            SimVector3 selfPosition,
+            float patrolSpeed,
+            out SimVector3 targetDestination,
+            out float desiredMoveSpeed,
+            out bool isPaused,
+            out SimVector3 ambientLookTarget)
+        {
+            SimVector3 rally = _hordeMarchTarget.Value;
+
+            if (_isPaused)
+            {
+                _pauseRemainingSeconds -= dt;
+                if (_pauseRemainingSeconds > 0f)
+                {
+                    targetDestination = selfPosition;
+                    desiredMoveSpeed = 0f;
+                    isPaused = true;
+                    ambientLookTarget = _ambientLookTarget;
+                    return;
+                }
+
+                _isPaused = false;
+                _pauseRemainingSeconds = 0f;
+                _hordePersonalOffset = RollHordePersonalOffset();
+                AssignWaypoint(ClampToWorldBounds(new SimVector3(rally.X + _hordePersonalOffset.X, selfPosition.Y, rally.Z + _hordePersonalOffset.Z)));
+            }
+            else if (!_hasWaypoint)
+            {
+                AssignWaypoint(ClampToWorldBounds(new SimVector3(rally.X + _hordePersonalOffset.X, selfPosition.Y, rally.Z + _hordePersonalOffset.Z)));
+            }
+
+            float distToWp = SimVector3.DistanceXZ(selfPosition, _currentWaypoint);
+            if (distToWp <= ArrivalRadiusMeters)
+            {
+                float pauseMin = Math.Min(Config.MinPauseSeconds, 2.0f);
+                float pauseMax = Math.Max(pauseMin, Math.Min(Config.MaxPauseSeconds, 4.5f));
+                EnterPause(selfPosition, RollPauseSeconds(pauseMin, pauseMax));
+                targetDestination = selfPosition;
+                desiredMoveSpeed = 0f;
+                isPaused = true;
+                ambientLookTarget = _ambientLookTarget;
+                return;
+            }
+
+            if (distToWp < _bestDistanceToWaypoint - ProgressEpsilonMeters)
+            {
+                _bestDistanceToWaypoint = distToWp;
+                _stagnationTimerSeconds = 0f;
+            }
+            else
+            {
+                _stagnationTimerSeconds += dt;
+                if (_stagnationTimerSeconds >= StagnationTimeoutSeconds)
+                {
+                    _hordePersonalOffset = RollHordePersonalOffset();
+                    float pauseMin = Math.Min(Config.MinPauseSeconds, 1.5f);
+                    float pauseMax = Math.Max(pauseMin, Math.Min(Config.MaxPauseSeconds, 3.5f));
+                    EnterPause(selfPosition, RollPauseSeconds(pauseMin, pauseMax));
+                    targetDestination = selfPosition;
+                    desiredMoveSpeed = 0f;
+                    isPaused = true;
+                    ambientLookTarget = _ambientLookTarget;
+                    return;
+                }
+            }
+
+            targetDestination = _currentWaypoint;
+            desiredMoveSpeed = patrolSpeed;
+            isPaused = false;
+            ambientLookTarget = _currentWaypoint;
+        }
+
+        private void EnterPause(SimVector3 selfPosition, float durationSeconds)
+        {
+            _isPaused = true;
+            _hasWaypoint = false;
+            _pauseRemainingSeconds = Math.Max(0f, durationSeconds);
+            _stagnationTimerSeconds = 0f;
+            _bestDistanceToWaypoint = float.MaxValue;
+            _ambientLookTarget = RollAmbientLookTarget(selfPosition);
+        }
+
+        private void SelectNewFreeRoamWaypoint(SimVector3 selfPosition)
+        {
+            float radius = Config.RoamRadiusMeters;
+            if (radius <= 0.1f)
+            {
+                AssignWaypoint(ClampToWorldBounds(_anchorPosition));
+                return;
+            }
+
+            float maxStep = Math.Min(Config.MaxStepMeters, Math.Max(Config.MinStepMeters, radius));
+            float minStep = Math.Min(Config.MinStepMeters, maxStep);
+            float minAcceptableDist = Math.Min(ArrivalRadiusMeters + 0.75f, Math.Max(0.5f, maxStep * 0.4f));
+
+            SimVector3 fromAnchor = new SimVector3(selfPosition.X - _anchorPosition.X, 0f, selfPosition.Z - _anchorPosition.Z);
+            float distFromAnchor = SimVector3.DistanceXZ(selfPosition, _anchorPosition);
+            bool biasInward = distFromAnchor > radius * 0.72f;
+            double inwardAngle = Math.Atan2(-fromAnchor.Z, -fromAnchor.X);
+
+            SimVector3 bestCandidate = _anchorPosition;
+            float bestDist = -1f;
+
+            for (int attempt = 0; attempt < 6; attempt++)
+            {
+                double angle;
+                if (biasInward && attempt < 4)
+                {
+                    double jitter = (DeterministicRng.NextUnitDouble(ref _rngState) * 2.0 - 1.0) * (70.0 * Math.PI / 180.0);
+                    angle = inwardAngle + jitter;
+                }
+                else
+                {
+                    angle = DeterministicRng.NextUnitDouble(ref _rngState) * Math.PI * 2.0;
+                }
+
+                float step = (float)(minStep + DeterministicRng.NextUnitDouble(ref _rngState) * (maxStep - minStep));
+                SimVector3 candidate = new SimVector3(
+                    selfPosition.X + (float)Math.Cos(angle) * step,
+                    selfPosition.Y,
+                    selfPosition.Z + (float)Math.Sin(angle) * step);
+
+                float candFromAnchor = SimVector3.DistanceXZ(candidate, _anchorPosition);
+                if (candFromAnchor > radius)
+                {
+                    SimVector3 dir = new SimVector3(candidate.X - _anchorPosition.X, 0f, candidate.Z - _anchorPosition.Z).NormalizedXZ();
+                    float pulledRadius = radius * 0.95f;
+                    candidate = new SimVector3(
+                        _anchorPosition.X + dir.X * pulledRadius,
+                        selfPosition.Y,
+                        _anchorPosition.Z + dir.Z * pulledRadius);
+                }
+
+                candidate = ClampToWorldBounds(candidate);
+                float moveDist = SimVector3.DistanceXZ(selfPosition, candidate);
+                if (moveDist > bestDist)
+                {
+                    bestDist = moveDist;
+                    bestCandidate = candidate;
+                }
+
+                if (moveDist >= minAcceptableDist)
+                {
+                    AssignWaypoint(candidate);
+                    return;
+                }
+            }
+
+            if (bestDist < minAcceptableDist && Config.HasWorldBounds)
+            {
+                float center = (Config.WorldMinBoundMeters + Config.WorldMaxBoundMeters) * 0.5f;
+                SimVector3 toCenter = new SimVector3(center - selfPosition.X, 0f, center - selfPosition.Z).NormalizedXZ();
+                if (!toCenter.Equals(SimVector3.Zero))
+                {
+                    bestCandidate = ClampToWorldBounds(new SimVector3(
+                        selfPosition.X + toCenter.X * minStep,
+                        selfPosition.Y,
+                        selfPosition.Z + toCenter.Z * minStep));
+                }
+            }
+
+            AssignWaypoint(bestCandidate);
+        }
+
+        private void AssignWaypoint(SimVector3 waypoint)
+        {
+            _currentWaypoint = waypoint;
+            _hasWaypoint = true;
+            _stagnationTimerSeconds = 0f;
+            _bestDistanceToWaypoint = float.MaxValue;
+            _ambientLookTarget = waypoint;
+        }
+
+        private float RollPauseSeconds(float minPause, float maxPause)
+        {
+            if (maxPause <= minPause)
+            {
+                return Math.Max(0f, minPause);
+            }
+
+            return (float)(minPause + DeterministicRng.NextUnitDouble(ref _rngState) * (maxPause - minPause));
+        }
+
+        private SimVector3 RollHordePersonalOffset()
+        {
+            double angle = DeterministicRng.NextUnitDouble(ref _rngState) * Math.PI * 2.0;
+            float dist = (float)(HordeOffsetMinMeters + DeterministicRng.NextUnitDouble(ref _rngState) * (HordeOffsetMaxMeters - HordeOffsetMinMeters));
+            return new SimVector3((float)Math.Cos(angle) * dist, 0f, (float)Math.Sin(angle) * dist);
+        }
+
+        private SimVector3 RollAmbientLookTarget(SimVector3 origin)
+        {
+            double angle = DeterministicRng.NextUnitDouble(ref _rngState) * Math.PI * 2.0;
+            float dist = (float)(AmbientLookMinMeters + DeterministicRng.NextUnitDouble(ref _rngState) * (AmbientLookMaxMeters - AmbientLookMinMeters));
+            SimVector3 look = new SimVector3(
+                origin.X + (float)Math.Cos(angle) * dist,
+                origin.Y,
+                origin.Z + (float)Math.Sin(angle) * dist);
+            return ClampToWorldBounds(look);
+        }
+
+        private SimVector3 ClampToWorldBounds(SimVector3 position)
+        {
+            if (!Config.HasWorldBounds)
+            {
+                return position;
+            }
+
+            return new SimVector3(
+                Math.Clamp(position.X, Config.WorldMinBoundMeters, Config.WorldMaxBoundMeters),
+                position.Y,
+                Math.Clamp(position.Z, Config.WorldMinBoundMeters, Config.WorldMaxBoundMeters));
+        }
+
+        private static bool IsFiniteVector(SimVector3 v) =>
+            SimMath.IsFinite(v.X) && SimMath.IsFinite(v.Y) && SimMath.IsFinite(v.Z);
+    }
+
     public readonly struct EnemyTickDecision
     {
         public EnemyAiState State { get; }
@@ -189,6 +771,9 @@ namespace ZSE.Core.Simulation
         public int TargetEntityId { get; }
         public int AttackDamage { get; }
         public float InfectionChance { get; }
+        public bool EnteredChaseThisTick { get; }
+        public bool IsRoamingPaused { get; }
+        public SimVector3 AmbientLookTarget { get; }
 
         public bool ShouldAttackRaider => ShouldAttackTarget && TargetFaction == CombatFaction.Raider;
 
@@ -199,7 +784,7 @@ namespace ZSE.Core.Simulation
             bool shouldAttackPlayer,
             int attackDamage,
             float infectionChance)
-            : this(state, targetDestination, desiredMoveSpeed, shouldAttackPlayer, CombatFaction.Player, 0, attackDamage, infectionChance)
+            : this(state, targetDestination, desiredMoveSpeed, shouldAttackPlayer, CombatFaction.Player, 0, attackDamage, infectionChance, false, false, targetDestination)
         {
         }
 
@@ -212,6 +797,22 @@ namespace ZSE.Core.Simulation
             int targetEntityId,
             int attackDamage,
             float infectionChance)
+            : this(state, targetDestination, desiredMoveSpeed, shouldAttackTarget, targetFaction, targetEntityId, attackDamage, infectionChance, false, false, targetDestination)
+        {
+        }
+
+        public EnemyTickDecision(
+            EnemyAiState state,
+            SimVector3 targetDestination,
+            float desiredMoveSpeed,
+            bool shouldAttackTarget,
+            CombatFaction targetFaction,
+            int targetEntityId,
+            int attackDamage,
+            float infectionChance,
+            bool enteredChaseThisTick,
+            bool isRoamingPaused,
+            SimVector3 ambientLookTarget)
         {
             State = state;
             TargetDestination = targetDestination;
@@ -222,6 +823,9 @@ namespace ZSE.Core.Simulation
             ShouldAttackPlayer = shouldAttackTarget && targetFaction == CombatFaction.Player;
             AttackDamage = attackDamage;
             InfectionChance = infectionChance;
+            EnteredChaseThisTick = enteredChaseThisTick;
+            IsRoamingPaused = isRoamingPaused;
+            AmbientLookTarget = ambientLookTarget;
         }
     }
 
@@ -233,11 +837,14 @@ namespace ZSE.Core.Simulation
     {
         private const double NoiseMemorySeconds = 4.0;
         private const float ArrivalToleranceMeters = 1.25f;
+        private const uint RoamSeedSalt = 0x5A524F4Du;
 
+        private readonly RoamWanderController _roam;
         private float _attackCooldownRemaining;
         private float _loseSightTimerRemaining;
         private float _investigateTimerRemaining;
         private long _lastProcessedNoiseId;
+        private bool _enteredChaseViaHerding;
 
         public int EnemyId { get; }
         public EnemyArchetypeConfig Config { get; }
@@ -247,12 +854,18 @@ namespace ZSE.Core.Simulation
         public SimVector3 HomePosition { get; }
         public SimVector3 CurrentTargetPosition { get; private set; }
         public long LastHeardNoiseId => _lastProcessedNoiseId;
+        public RoamBehaviorConfig RoamConfig => _roam.Config;
+        public SimVector3 RoamAnchorPosition => _roam.AnchorPosition;
+        public SimVector3 CurrentRoamWaypoint => _roam.CurrentWaypoint;
+        public bool IsRoamingPaused => _roam.IsPaused;
+        public SimVector3 AmbientLookTarget => _roam.AmbientLookTarget;
 
         public EnemyAgentState(int enemyId, EnemyArchetypeConfig config, SimVector3 homePosition)
         {
             EnemyId = enemyId;
             Config = config ?? throw new ArgumentNullException(nameof(config));
             HomePosition = homePosition;
+            _roam = new RoamWanderController(RoamBehaviorConfig.DefaultOutdoor);
             Reset();
         }
 
@@ -265,6 +878,67 @@ namespace ZSE.Core.Simulation
             _loseSightTimerRemaining = 0f;
             _investigateTimerRemaining = 0f;
             _lastProcessedNoiseId = 0;
+            _enteredChaseViaHerding = false;
+            _roam.Reset(HomePosition, EnemyId, RoamSeedSalt);
+        }
+
+        public void ConfigureRoaming(RoamBehaviorConfig config, SimVector3? customAnchor = null)
+        {
+            _roam.Configure(config, customAnchor);
+        }
+
+        public void SetWorldBounds(float minBoundMeters, float maxBoundMeters)
+        {
+            _roam.SetWorldBounds(minBoundMeters, maxBoundMeters);
+        }
+
+        public void OverrideCurrentRoamWaypoint(SimVector3 snappedNavMeshWaypoint)
+        {
+            _roam.OverrideCurrentWaypoint(snappedNavMeshWaypoint);
+        }
+
+        public void NotifyRoamWaypointUnreachable()
+        {
+            _roam.NotifyWaypointUnreachable();
+        }
+
+        public void SetHordeMarchTarget(SimVector3? rallyPoint)
+        {
+            _roam.SetHordeMarchTarget(rallyPoint);
+        }
+
+        public void ClearHordeMarchTarget()
+        {
+            _roam.ClearHordeMarchTarget();
+        }
+
+        /// <summary>
+        /// Pulls a calm or investigating zombie into Chase toward a nearby alert without triggering
+        /// cascading EnteredChaseThisTick herding chains.
+        /// </summary>
+        public bool ReceiveHerdingPull(SimVector3 threatPosition, float graceSecondsMultiplier = 0.75f)
+        {
+            if (IsDead)
+            {
+                return false;
+            }
+
+            if (State != EnemyAiState.IdlePatrol && State != EnemyAiState.InvestigateNoise)
+            {
+                return false;
+            }
+
+            if (!SimMath.IsFinite(threatPosition.X) || !SimMath.IsFinite(threatPosition.Y) || !SimMath.IsFinite(threatPosition.Z))
+            {
+                return false;
+            }
+
+            float mul = SimMath.ClampFinite(graceSecondsMultiplier, 0.1f, 2.0f, 0.75f);
+            CurrentTargetPosition = threatPosition;
+            _loseSightTimerRemaining = Math.Max(0.25f, Config.LoseSightGraceSeconds * mul);
+            State = EnemyAiState.Chase;
+            _enteredChaseViaHerding = true;
+            return true;
         }
 
         public bool ApplyDamage(int damage, SimVector3 attackerPosition)
@@ -284,6 +958,7 @@ namespace ZSE.Core.Simulation
             // Taking damage immediately alerts the zombie toward the attacker.
             CurrentTargetPosition = attackerPosition;
             _loseSightTimerRemaining = Config.LoseSightGraceSeconds;
+            _enteredChaseViaHerding = false;
             State = EnemyAiState.Chase;
             return false;
         }
@@ -357,14 +1032,15 @@ namespace ZSE.Core.Simulation
             double currentTimeSeconds,
             SimVector3 selfPosition,
             SimVector3 selfForwardXZ,
-            System.Collections.Generic.IReadOnlyList<AiTargetCandidate> hostileTargets,
+            IReadOnlyList<AiTargetCandidate> hostileTargets,
             NoiseEventBus noiseBus)
         {
             if (IsDead)
             {
-                return new EnemyTickDecision(EnemyAiState.Dead, selfPosition, 0f, false, CombatFaction.Player, -1, 0, 0f);
+                return new EnemyTickDecision(EnemyAiState.Dead, selfPosition, 0f, false, CombatFaction.Player, -1, 0, 0f, false, false, selfPosition);
             }
 
+            EnemyAiState previousState = State;
             float dt = (float)SimMath.SanitizeDelta(deltaSeconds);
             if (_attackCooldownRemaining > 0f)
             {
@@ -405,6 +1081,9 @@ namespace ZSE.Core.Simulation
             // 1) Sight has highest priority (closest visible Player or Raider)
             if (seesTarget)
             {
+                bool enteredChase = (previousState == EnemyAiState.IdlePatrol || previousState == EnemyAiState.InvestigateNoise) &&
+                    !_enteredChaseViaHerding;
+                _enteredChaseViaHerding = false;
                 CurrentTargetPosition = bestTarget.Position;
                 _loseSightTimerRemaining = Config.LoseSightGraceSeconds;
 
@@ -430,7 +1109,10 @@ namespace ZSE.Core.Simulation
                         bestTarget.Faction,
                         bestTarget.TargetId,
                         performAttack ? Config.AttackDamage : 0,
-                        infectionChance);
+                        infectionChance,
+                        enteredChase,
+                        false,
+                        bestTarget.Position);
                 }
 
                 State = EnemyAiState.Chase;
@@ -442,7 +1124,10 @@ namespace ZSE.Core.Simulation
                     bestTarget.Faction,
                     bestTarget.TargetId,
                     0,
-                    0f);
+                    0f,
+                    enteredChase,
+                    false,
+                    bestTarget.Position);
             }
 
             // 2) Check noise bus if not actively seeing any living target (reacts to Player AND Raider gunshots!)
@@ -460,6 +1145,7 @@ namespace ZSE.Core.Simulation
                 _investigateTimerRemaining = Config.InvestigateTimeoutSeconds;
                 if (State != EnemyAiState.Chase)
                 {
+                    _enteredChaseViaHerding = false;
                     State = EnemyAiState.InvestigateNoise;
                 }
             }
@@ -469,21 +1155,34 @@ namespace ZSE.Core.Simulation
             {
                 if (!anyLivingTarget)
                 {
+                    _enteredChaseViaHerding = false;
                     State = EnemyAiState.IdlePatrol;
-                    CurrentTargetPosition = HomePosition;
+                    _roam.OnAlertEnded(selfPosition);
                 }
                 else
                 {
                     _loseSightTimerRemaining -= dt;
                     if (_loseSightTimerRemaining <= 0f)
                     {
+                        _enteredChaseViaHerding = false;
                         State = EnemyAiState.InvestigateNoise;
                         _investigateTimerRemaining = Config.InvestigateTimeoutSeconds * 0.6f;
                     }
                     else
                     {
                         State = EnemyAiState.Chase;
-                        return new EnemyTickDecision(EnemyAiState.Chase, CurrentTargetPosition, Config.ChaseSpeed, false, CombatFaction.Player, -1, 0, 0f);
+                        return new EnemyTickDecision(
+                            EnemyAiState.Chase,
+                            CurrentTargetPosition,
+                            Config.ChaseSpeed,
+                            false,
+                            CombatFaction.Player,
+                            -1,
+                            0,
+                            0f,
+                            false,
+                            false,
+                            CurrentTargetPosition);
                     }
                 }
             }
@@ -494,19 +1193,52 @@ namespace ZSE.Core.Simulation
                 float distToInvestigate = SimVector3.DistanceXZ(selfPosition, CurrentTargetPosition);
                 if (_investigateTimerRemaining <= 0f || distToInvestigate <= ArrivalToleranceMeters)
                 {
+                    _enteredChaseViaHerding = false;
                     State = EnemyAiState.IdlePatrol;
-                    CurrentTargetPosition = HomePosition;
+                    _roam.OnAlertEnded(selfPosition);
                 }
                 else
                 {
                     float investigateSpeed = Config.Archetype == EnemyArchetype.Runner ? Config.ChaseSpeed * 0.85f : Config.ChaseSpeed * 0.9f;
-                    return new EnemyTickDecision(EnemyAiState.InvestigateNoise, CurrentTargetPosition, investigateSpeed, false, CombatFaction.Player, -1, 0, 0f);
+                    return new EnemyTickDecision(
+                        EnemyAiState.InvestigateNoise,
+                        CurrentTargetPosition,
+                        investigateSpeed,
+                        false,
+                        CombatFaction.Player,
+                        -1,
+                        0,
+                        0f,
+                        false,
+                        false,
+                        CurrentTargetPosition);
                 }
             }
 
-            // Default: IdlePatrol back toward home
+            // Default: IdlePatrol free-roam (or loose horde march around rally point)
+            _enteredChaseViaHerding = false;
             State = EnemyAiState.IdlePatrol;
-            return new EnemyTickDecision(EnemyAiState.IdlePatrol, HomePosition, Config.PatrolSpeed, false, CombatFaction.Player, -1, 0, 0f);
+            _roam.Tick(
+                dt,
+                selfPosition,
+                Config.PatrolSpeed,
+                out SimVector3 roamDest,
+                out float roamSpeed,
+                out bool isPaused,
+                out SimVector3 ambientLook);
+            CurrentTargetPosition = roamDest;
+            return new EnemyTickDecision(
+                EnemyAiState.IdlePatrol,
+                roamDest,
+                roamSpeed,
+                false,
+                CombatFaction.Player,
+                -1,
+                0,
+                0f,
+                false,
+                isPaused,
+                ambientLook);
         }
     }
 }

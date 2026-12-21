@@ -1411,6 +1411,21 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            if (result == RaidTimerUpdateResult.Running &&
+                _largeMapRuntime != null &&
+                _largeMapRuntime.ActiveLivingWorldConfig.Enabled)
+            {
+                while (_extraction.TryConsumeLoudSurgeTrigger(_largeMapRuntime.ActiveLivingWorldConfig.LoudExfilSurgeWaveTimestamps, out int hostWaveIdx))
+                {
+                    Vector3 exfilWorldPos = new Vector3(
+                        _extraction.ActiveZonePosition.X,
+                        _extraction.ActiveZonePosition.Y,
+                        _extraction.ActiveZonePosition.Z);
+                    Vector3? forwardXZ = _playerController != null ? (Vector3?)_playerController.transform.forward : null;
+                    _largeMapRuntime.TriggerLoudExfilSurgeWave(exfilWorldPos, hostWaveIdx, forwardXZ, this);
+                }
+            }
+
             // BUG-058: Host-authoritative Per-Participant extraction for ALL living Co-op clients
             // (including Loud-Exfil alarm pulses on _noiseBus and personal HUD countdown replication).
             if (_participantSystem != null && !_participantSystem.IsSoloSession)
@@ -1439,6 +1454,19 @@ namespace ZSE.Game.Runtime
                     if (cRes == RaidTimerUpdateResult.Extracted)
                     {
                         ApplyClientExtractOnHost(p.ClientId);
+                    }
+                    else if (cRes == RaidTimerUpdateResult.Running &&
+                             _largeMapRuntime != null &&
+                             _largeMapRuntime.ActiveLivingWorldConfig.Enabled)
+                    {
+                        while (p.ExtractionState.TryConsumeLoudSurgeTrigger(_largeMapRuntime.ActiveLivingWorldConfig.LoudExfilSurgeWaveTimestamps, out int clientWaveIdx))
+                        {
+                            Vector3 cExfilWorldPos = new Vector3(
+                                p.ExtractionState.ActiveZonePosition.X,
+                                p.ExtractionState.ActiveZonePosition.Y,
+                                p.ExtractionState.ActiveZonePosition.Z);
+                            _largeMapRuntime.TriggerLoudExfilSurgeWave(cExfilWorldPos, clientWaveIdx, null, this);
+                        }
                     }
                 }
             }
