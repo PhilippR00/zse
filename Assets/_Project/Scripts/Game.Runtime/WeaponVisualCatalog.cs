@@ -12,7 +12,10 @@ namespace ZSE.Game.Runtime
         TwoHandMelee = 1,
         OneHandPistol = 2,
         TwoHandRifle = 3,
-        TwoHandShotgun = 4
+        TwoHandShotgun = 4,
+        TwoHandSksWood = 5,
+        TwoHandSniperThumbhole = 6,
+        TwoHandMeleePaired = 7
     }
 
     [Serializable]
@@ -46,6 +49,16 @@ namespace ZSE.Game.Runtime
         public int armoryRackPriority = 0;
         public float defaultWearAmount = 0.25f;
         public float defaultDirtAmount = 0.20f;
+        public List<float> fpRightPalmOffset = new List<float>();
+        public List<float> fpRightHandEulerOffset = new List<float>();
+        public float[] fpRightFingerCurls = null;
+        public float fpRightThumbAdduction = 0.0f;
+        public List<float> fpLeftPalmOffset = new List<float>();
+        public List<float> fpLeftHandEulerOffset = new List<float>();
+        public float[] fpLeftFingerCurls = null;
+        public float fpLeftThumbAdduction = 0.0f;
+        public List<float> fpRightElbowPoleOffset = new List<float>();
+        public List<float> fpLeftElbowPoleOffset = new List<float>();
     }
 
     [Serializable]
@@ -56,6 +69,7 @@ namespace ZSE.Game.Runtime
         public int assetVersion = 1;
         public string sourceFbxName = string.Empty;
         public string prefabName = string.Empty;
+        public string iconResourcePath = string.Empty;
         public string mountAnchorName = string.Empty;
         public string sightAnchorName = string.Empty;
         public float defaultWearAmount = 0.20f;
@@ -103,6 +117,16 @@ namespace ZSE.Game.Runtime
         public int ArmoryRackPriority { get; }
         public float DefaultWearAmount { get; }
         public float DefaultDirtAmount { get; }
+        public Vector3 FpRightPalmOffset { get; }
+        public Vector3 FpRightHandEulerOffset { get; }
+        public float[] FpRightFingerCurls { get; }
+        public float FpRightThumbAdduction { get; }
+        public Vector3 FpLeftPalmOffset { get; }
+        public Vector3 FpLeftHandEulerOffset { get; }
+        public float[] FpLeftFingerCurls { get; }
+        public float FpLeftThumbAdduction { get; }
+        public Vector3 FpRightElbowPoleOffset { get; }
+        public Vector3 FpLeftElbowPoleOffset { get; }
 
         public WeaponVisualEntry(WeaponVisualEntryData data)
         {
@@ -143,6 +167,24 @@ namespace ZSE.Game.Runtime
             ArmoryRackPriority = Math.Max(0, data.armoryRackPriority);
             DefaultWearAmount = Mathf.Clamp01(data.defaultWearAmount);
             DefaultDirtAmount = Mathf.Clamp01(data.defaultDirtAmount);
+            FpRightPalmOffset = ToVec3(data.fpRightPalmOffset, Vector3.zero);
+            FpRightHandEulerOffset = ToVec3(data.fpRightHandEulerOffset, Vector3.zero);
+            FpRightFingerCurls = CloneFingerCurls(data.fpRightFingerCurls);
+            FpRightThumbAdduction = data.fpRightThumbAdduction;
+            FpLeftPalmOffset = ToVec3(data.fpLeftPalmOffset, Vector3.zero);
+            FpLeftHandEulerOffset = ToVec3(data.fpLeftHandEulerOffset, Vector3.zero);
+            FpLeftFingerCurls = CloneFingerCurls(data.fpLeftFingerCurls);
+            FpLeftThumbAdduction = data.fpLeftThumbAdduction;
+            FpRightElbowPoleOffset = ToVec3(data.fpRightElbowPoleOffset, Vector3.zero);
+            FpLeftElbowPoleOffset = ToVec3(data.fpLeftElbowPoleOffset, Vector3.zero);
+        }
+
+        private static float[] CloneFingerCurls(float[] values)
+        {
+            if (values == null || values.Length == 0) return null;
+            var copy = new float[values.Length];
+            Array.Copy(values, copy, values.Length);
+            return copy;
         }
 
         private static Vector3 ToVec3(List<float> list, Vector3 fallback)
@@ -160,6 +202,7 @@ namespace ZSE.Game.Runtime
         public string SourceFbxName { get; }
         public string PrefabName { get; }
         public string ResourcePath { get; }
+        public string IconResourcePath { get; }
         public string MountAnchorName { get; }
         public string SightAnchorName { get; }
         public float DefaultWearAmount { get; }
@@ -176,6 +219,7 @@ namespace ZSE.Game.Runtime
             SourceFbxName = (data.sourceFbxName ?? string.Empty).Trim();
             PrefabName = (data.prefabName ?? string.Empty).Trim();
             ResourcePath = string.IsNullOrEmpty(PrefabName) ? string.Empty : "Weapons/Mods/" + PrefabName;
+            IconResourcePath = (data.iconResourcePath ?? string.Empty).Trim();
             MountAnchorName = (data.mountAnchorName ?? string.Empty).Trim();
             SightAnchorName = (data.sightAnchorName ?? string.Empty).Trim();
             DefaultWearAmount = Mathf.Clamp01(data.defaultWearAmount);
@@ -422,35 +466,35 @@ namespace ZSE.Game.Runtime
                 fpArmsPrefabResourcePath = "Weapons/FP/FP_Viktor_Arms",
                 weapons = new List<WeaponVisualEntryData>
                 {
-                    new WeaponVisualEntryData { weaponId = "melee_crowbar", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_Crowbar", fpPrefabName = "WP_Crowbar_Hero", worldPrefabName = "WP_Crowbar_World", iconResourcePath = "Art/UI/T_UI_Icon_Crowbar", gripType = "OneHandMelee", meleeSwingDuration = 0.24f, armoryRackPriority = 6 },
-                    new WeaponVisualEntryData { weaponId = "melee_combat_knife", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_CombatKnife", fpPrefabName = "WP_CombatKnife_Hero", worldPrefabName = "WP_CombatKnife_World", iconResourcePath = "Art/UI/T_UI_Icon_CombatKnife", gripType = "OneHandMelee", meleeSwingDuration = 0.16f, armoryRackPriority = 0 },
-                    new WeaponVisualEntryData { weaponId = "melee_fire_axe", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_FireAxe", fpPrefabName = "WP_FireAxe_Hero", worldPrefabName = "WP_FireAxe_World", iconResourcePath = "Art/UI/T_UI_Icon_FireAxe", gripType = "TwoHandMelee", meleeSwingDuration = 0.34f, armoryRackPriority = 5 },
-                    new WeaponVisualEntryData { weaponId = "melee_police_baton", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_Crowbar", fpPrefabName = "WP_Crowbar_Hero", worldPrefabName = "WP_Crowbar_World", iconResourcePath = "Art/UI/T_UI_Icon_Crowbar", gripType = "OneHandMelee", meleeSwingDuration = 0.19f, meleeSwingEndEuler = new List<float> { 36f, -54f, 40f }, meleeSwingLateralAmp = 0.28f, armoryRackPriority = 0 },
-                    new WeaponVisualEntryData { weaponId = "melee_machete", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_CombatKnife", fpPrefabName = "WP_CombatKnife_Hero", worldPrefabName = "WP_CombatKnife_World", iconResourcePath = "Art/UI/T_UI_Icon_CombatKnife", gripType = "OneHandMelee", meleeSwingDuration = 0.21f, meleeSwingEndEuler = new List<float> { 42f, -62f, 46f }, meleeSwingLateralAmp = 0.34f, armoryRackPriority = 0 },
-                    new WeaponVisualEntryData { weaponId = "melee_pipe_wrench", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_Crowbar", fpPrefabName = "WP_Crowbar_Hero", worldPrefabName = "WP_Crowbar_World", iconResourcePath = "Art/UI/T_UI_Icon_Crowbar", gripType = "OneHandMelee", meleeSwingDuration = 0.27f, meleeSwingEndEuler = new List<float> { 54f, -70f, 56f }, meleeSwingLateralAmp = 0.32f, armoryRackPriority = 0 },
-                    new WeaponVisualEntryData { weaponId = "melee_baseball_bat", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_FireAxe", fpPrefabName = "WP_FireAxe_Hero", worldPrefabName = "WP_FireAxe_World", iconResourcePath = "Art/UI/T_UI_Icon_FireAxe", gripType = "TwoHandMelee", meleeSwingDuration = 0.26f, meleeSwingEndEuler = new List<float> { 56f, -78f, 60f }, meleeSwingLateralAmp = 0.44f, armoryRackPriority = 0 },
-                    new WeaponVisualEntryData { weaponId = "melee_sledgehammer", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_FireAxe", fpPrefabName = "WP_FireAxe_Hero", worldPrefabName = "WP_FireAxe_World", iconResourcePath = "Art/UI/T_UI_Icon_FireAxe", gripType = "TwoHandMelee", meleeSwingDuration = 0.42f, meleeSwingEndEuler = new List<float> { 72f, -88f, 74f }, meleeSwingLateralAmp = 0.48f, armoryRackPriority = 0 },
-                    new WeaponVisualEntryData { weaponId = "gun_pistol_9mm", assetVersion = 2, slot = "Firearm", sourceFbxName = "WP_Pistol9mm", fpPrefabName = "WP_Pistol9mm_Hero", worldPrefabName = "WP_Pistol9mm_World", iconResourcePath = "Art/UI/T_UI_Icon_Pistol", gripType = "OneHandPistol", armoryRackPriority = 4 },
-                    new WeaponVisualEntryData { weaponId = "gun_smg_9mm", assetVersion = 2, slot = "Firearm", sourceFbxName = "WP_Smg9mm", fpPrefabName = "WP_Smg9mm_Hero", worldPrefabName = "WP_Smg9mm_World", iconResourcePath = "Art/UI/T_UI_Icon_Smg9mm", gripType = "TwoHandRifle", armoryRackPriority = 3 },
-                    new WeaponVisualEntryData { weaponId = "gun_shotgun_12g", assetVersion = 2, slot = "Firearm", sourceFbxName = "WP_Shotgun12g", fpPrefabName = "WP_Shotgun12g_Hero", worldPrefabName = "WP_Shotgun12g_World", iconResourcePath = "Art/UI/T_UI_Icon_Shotgun12g", gripType = "TwoHandShotgun", adsFovDropDelta = -4f, armoryRackPriority = 2 },
-                    new WeaponVisualEntryData { weaponId = "gun_carbine_556", assetVersion = 2, slot = "Firearm", sourceFbxName = "WP_Carbine556", fpPrefabName = "WP_Carbine556_Hero", worldPrefabName = "WP_Carbine556_World", iconResourcePath = "Art/UI/T_UI_Icon_Carbine556", gripType = "TwoHandRifle", adsFovDropDelta = 2f, armoryRackPriority = 1 },
-                    new WeaponVisualEntryData { weaponId = "gun_dmr_sks", assetVersion = 2, slot = "Firearm", sourceFbxName = "WP_Carbine556", fpPrefabName = "WP_Carbine556_Hero", worldPrefabName = "WP_Carbine556_World", iconResourcePath = "Art/UI/T_UI_Icon_Carbine556", gripType = "TwoHandRifle", adsFovDropDelta = 3f, armoryRackPriority = 0, defaultWearAmount = 0.30f, defaultDirtAmount = 0.24f },
-                    new WeaponVisualEntryData { weaponId = "gun_sniper_308", assetVersion = 2, slot = "Firearm", sourceFbxName = "WP_Carbine556", fpPrefabName = "WP_Carbine556_Hero", worldPrefabName = "WP_Carbine556_World", iconResourcePath = "Art/UI/T_UI_Icon_Carbine556", gripType = "TwoHandRifle", adsFovDropDelta = 4f, armoryRackPriority = 0, defaultWearAmount = 0.26f, defaultDirtAmount = 0.20f },
+                    new WeaponVisualEntryData { weaponId = "melee_crowbar", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_Crowbar", fpPrefabName = "WP_Crowbar_Hero", worldPrefabName = "WP_Crowbar_World", iconResourcePath = "Art/UI/T_UI_Icon_Crowbar", gripType = "OneHandMelee", fpChildPos = new List<float> { -0.07f, 0.08f, -0.02f }, fpChildEuler = new List<float> { 18f, -14f, 12f }, fpChildScale = 0.9f, meleeSwingDuration = 0.24f, armoryRackPriority = 6, defaultWearAmount = 0.34f, defaultDirtAmount = 0.26f },
+                    new WeaponVisualEntryData { weaponId = "melee_combat_knife", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_CombatKnife", fpPrefabName = "WP_CombatKnife_Hero", worldPrefabName = "WP_CombatKnife_World", iconResourcePath = "Art/UI/T_UI_Icon_CombatKnife", gripType = "OneHandMelee", fpChildPos = new List<float> { -0.09f, 0.11f, -0.04f }, fpChildEuler = new List<float> { 16f, -16f, 14f }, fpChildScale = 1.0f, meleeSwingDuration = 0.16f, meleeSwingEndEuler = new List<float> { 28f, -44f, 30f }, meleeSwingLateralAmp = 0.22f, armoryRackPriority = 0, defaultWearAmount = 0.24f, defaultDirtAmount = 0.18f },
+                    new WeaponVisualEntryData { weaponId = "melee_fire_axe", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_FireAxe", fpPrefabName = "WP_FireAxe_Hero", worldPrefabName = "WP_FireAxe_World", iconResourcePath = "Art/UI/T_UI_Icon_FireAxe", gripType = "TwoHandMelee", fpChildPos = new List<float> { -0.04f, -0.08f, 0.05f }, fpChildEuler = new List<float> { 20f, -16f, -14f }, fpChildScale = 0.92f, meleeSwingDuration = 0.34f, meleeSwingEndEuler = new List<float> { 64f, -82f, 68f }, meleeSwingLateralAmp = 0.42f, armoryRackPriority = 5, defaultWearAmount = 0.32f, defaultDirtAmount = 0.24f },
+                    new WeaponVisualEntryData { weaponId = "melee_police_baton", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_PoliceBaton", fpPrefabName = "WP_PoliceBaton_Hero", worldPrefabName = "WP_PoliceBaton_World", iconResourcePath = "Art/UI/T_UI_Icon_PoliceBaton", gripType = "OneHandMelee", fpChildPos = new List<float> { -0.075f, 0.09f, -0.025f }, fpChildEuler = new List<float> { 17f, -15f, 13f }, fpChildScale = 0.95f, meleeSwingDuration = 0.19f, meleeSwingEndEuler = new List<float> { 36f, -54f, 40f }, meleeSwingLateralAmp = 0.28f, armoryRackPriority = 0, defaultWearAmount = 0.26f, defaultDirtAmount = 0.20f },
+                    new WeaponVisualEntryData { weaponId = "melee_machete", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_Machete", fpPrefabName = "WP_Machete_Hero", worldPrefabName = "WP_Machete_World", iconResourcePath = "Art/UI/T_UI_Icon_Machete", gripType = "OneHandMelee", fpChildPos = new List<float> { -0.08f, 0.095f, -0.03f }, fpChildEuler = new List<float> { 17f, -15f, 13f }, fpChildScale = 0.98f, meleeSwingDuration = 0.21f, meleeSwingEndEuler = new List<float> { 42f, -62f, 46f }, meleeSwingLateralAmp = 0.34f, armoryRackPriority = 0, defaultWearAmount = 0.28f, defaultDirtAmount = 0.22f },
+                    new WeaponVisualEntryData { weaponId = "melee_pipe_wrench", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_PipeWrench", fpPrefabName = "WP_PipeWrench_Hero", worldPrefabName = "WP_PipeWrench_World", iconResourcePath = "Art/UI/T_UI_Icon_PipeWrench", gripType = "OneHandMelee", fpChildPos = new List<float> { -0.075f, 0.085f, -0.02f }, fpChildEuler = new List<float> { 18f, -14f, 12f }, fpChildScale = 0.96f, meleeSwingDuration = 0.27f, meleeSwingEndEuler = new List<float> { 54f, -70f, 56f }, meleeSwingLateralAmp = 0.32f, armoryRackPriority = 0, defaultWearAmount = 0.36f, defaultDirtAmount = 0.30f },
+                    new WeaponVisualEntryData { weaponId = "melee_baseball_bat", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_BaseballBat", fpPrefabName = "WP_BaseballBat_Hero", worldPrefabName = "WP_BaseballBat_World", iconResourcePath = "Art/UI/T_UI_Icon_BaseballBat", gripType = "TwoHandMeleePaired", fpChildPos = new List<float> { -0.05f, -0.06f, 0.04f }, fpChildEuler = new List<float> { 20f, -15f, -12f }, fpChildScale = 0.94f, meleeSwingDuration = 0.26f, meleeSwingEndEuler = new List<float> { 56f, -78f, 60f }, meleeSwingLateralAmp = 0.44f, armoryRackPriority = 0, defaultWearAmount = 0.30f, defaultDirtAmount = 0.22f },
+                    new WeaponVisualEntryData { weaponId = "melee_sledgehammer", assetVersion = 2, slot = "Melee", sourceFbxName = "WP_Sledgehammer", fpPrefabName = "WP_Sledgehammer_Hero", worldPrefabName = "WP_Sledgehammer_World", iconResourcePath = "Art/UI/T_UI_Icon_Sledgehammer", gripType = "TwoHandMelee", fpChildPos = new List<float> { -0.035f, -0.09f, 0.06f }, fpChildEuler = new List<float> { 22f, -16f, -15f }, fpChildScale = 0.90f, meleeSwingDuration = 0.42f, meleeSwingEndEuler = new List<float> { 72f, -88f, 74f }, meleeSwingLateralAmp = 0.48f, armoryRackPriority = 0, defaultWearAmount = 0.38f, defaultDirtAmount = 0.32f },
+                    new WeaponVisualEntryData { weaponId = "gun_pistol_9mm", assetVersion = 2, slot = "Firearm", sourceFbxName = "WP_Pistol9mm", fpPrefabName = "WP_Pistol9mm_Hero", worldPrefabName = "WP_Pistol9mm_World", iconResourcePath = "Art/UI/T_UI_Icon_Pistol", gripType = "OneHandPistol", fpChildPos = new List<float> { -0.11f, 0.11f, -0.02f }, fpChildScale = 1.05f, adsPivotZ = 0.36f, adsOpticPivotZ = 0.38f, armoryRackPriority = 4, defaultWearAmount = 0.24f, defaultDirtAmount = 0.18f },
+                    new WeaponVisualEntryData { weaponId = "gun_smg_9mm", assetVersion = 2, slot = "Firearm", sourceFbxName = "WP_Smg9mm", fpPrefabName = "WP_Smg9mm_Hero", worldPrefabName = "WP_Smg9mm_World", iconResourcePath = "Art/UI/T_UI_Icon_Smg9mm", gripType = "TwoHandRifle", fpChildPos = new List<float> { -0.10f, 0.09f, -0.02f }, fpChildScale = 1.0f, adsPivotZ = 0.32f, adsOpticPivotZ = 0.34f, armoryRackPriority = 3, defaultWearAmount = 0.26f, defaultDirtAmount = 0.20f },
+                    new WeaponVisualEntryData { weaponId = "gun_shotgun_12g", assetVersion = 2, slot = "Firearm", sourceFbxName = "WP_Shotgun12g", fpPrefabName = "WP_Shotgun12g_Hero", worldPrefabName = "WP_Shotgun12g_World", iconResourcePath = "Art/UI/T_UI_Icon_Shotgun12g", gripType = "TwoHandShotgun", fpChildPos = new List<float> { -0.10f, 0.08f, -0.10f }, fpChildScale = 1.0f, adsFovDropDelta = -4f, adsPivotZ = 0.26f, adsOpticPivotZ = 0.30f, armoryRackPriority = 2, defaultWearAmount = 0.30f, defaultDirtAmount = 0.24f },
+                    new WeaponVisualEntryData { weaponId = "gun_carbine_556", assetVersion = 2, slot = "Firearm", sourceFbxName = "WP_Carbine556", fpPrefabName = "WP_Carbine556_Hero", worldPrefabName = "WP_Carbine556_World", iconResourcePath = "Art/UI/T_UI_Icon_Carbine556", gripType = "TwoHandRifle", fpChildPos = new List<float> { -0.10f, 0.10f, -0.02f }, fpChildScale = 1.0f, adsFovDropDelta = 2f, adsPivotZ = 0.30f, adsOpticPivotZ = 0.32f, armoryRackPriority = 1, defaultWearAmount = 0.28f, defaultDirtAmount = 0.22f },
+                    new WeaponVisualEntryData { weaponId = "gun_dmr_sks", assetVersion = 2, slot = "Firearm", sourceFbxName = "WP_DmrSks", fpPrefabName = "WP_DmrSks_Hero", worldPrefabName = "WP_DmrSks_World", iconResourcePath = "Art/UI/T_UI_Icon_DmrSks", gripType = "TwoHandSksWood", fpChildPos = new List<float> { -0.10f, 0.085f, -0.06f }, fpChildScale = 1.0f, adsFovDropDelta = 3f, adsPivotZ = 0.28f, adsOpticPivotZ = 0.31f, armoryRackPriority = 0, defaultWearAmount = 0.30f, defaultDirtAmount = 0.24f },
+                    new WeaponVisualEntryData { weaponId = "gun_sniper_308", assetVersion = 2, slot = "Firearm", sourceFbxName = "WP_Sniper308", fpPrefabName = "WP_Sniper308_Hero", worldPrefabName = "WP_Sniper308_World", iconResourcePath = "Art/UI/T_UI_Icon_Sniper308", gripType = "TwoHandSniperThumbhole", fpChildPos = new List<float> { -0.10f, 0.08f, -0.10f }, fpChildScale = 0.98f, adsFovDropDelta = 4f, adsPivotZ = 0.26f, adsOpticPivotZ = 0.29f, armoryRackPriority = 0, defaultWearAmount = 0.26f, defaultDirtAmount = 0.20f },
                 },
                 attachments = new List<AttachmentVisualEntryData>
                 {
-                    new AttachmentVisualEntryData { itemId = "mod_suppressor", flag = "Suppressor", assetVersion = 2, sourceFbxName = "WP_Mod_Suppressor", prefabName = "WP_Mod_Suppressor", mountAnchorName = "Anchor_Muzzle" },
-                    new AttachmentVisualEntryData { itemId = "mod_red_dot", flag = "Optic", assetVersion = 2, sourceFbxName = "WP_Mod_RedDot", prefabName = "WP_Mod_RedDot", mountAnchorName = "Anchor_Optic", sightAnchorName = "Anchor_Reticle" },
-                    new AttachmentVisualEntryData { itemId = "mod_extended_mag", flag = "ExtendedMagazine", assetVersion = 2, sourceFbxName = "WP_Mod_ExtMag", prefabName = "WP_Mod_ExtMag", mountAnchorName = "Anchor_Mag" },
-                    new AttachmentVisualEntryData { itemId = "mod_tactical_light", flag = "TacticalLight", assetVersion = 2, sourceFbxName = "WP_Mod_TacLight", prefabName = "WP_Mod_TacLight", mountAnchorName = "Anchor_Rail" },
-                    new AttachmentVisualEntryData { itemId = "mod_muzzle_brake", flag = "MuzzleBrake", assetVersion = 2, sourceFbxName = "WP_Mod_Suppressor", prefabName = "WP_Mod_Suppressor", mountAnchorName = "Anchor_Muzzle", defaultWearAmount = 0.22f, defaultDirtAmount = 0.24f },
-                    new AttachmentVisualEntryData { itemId = "mod_scope_3x", flag = "Scope3x", assetVersion = 2, sourceFbxName = "WP_Mod_RedDot", prefabName = "WP_Mod_RedDot", mountAnchorName = "Anchor_Optic", sightAnchorName = "Anchor_Reticle", defaultWearAmount = 0.20f, defaultDirtAmount = 0.15f },
-                    new AttachmentVisualEntryData { itemId = "mod_scope_6x", flag = "Scope6x", assetVersion = 2, sourceFbxName = "WP_Mod_RedDot", prefabName = "WP_Mod_RedDot", mountAnchorName = "Anchor_Optic", sightAnchorName = "Anchor_Reticle", defaultWearAmount = 0.20f, defaultDirtAmount = 0.15f },
-                    new AttachmentVisualEntryData { itemId = "mod_quick_mag", flag = "QuickMag", assetVersion = 2, sourceFbxName = "WP_Mod_ExtMag", prefabName = "WP_Mod_ExtMag", mountAnchorName = "Anchor_Mag", defaultWearAmount = 0.24f, defaultDirtAmount = 0.20f },
-                    new AttachmentVisualEntryData { itemId = "mod_laser_sight", flag = "LaserSight", assetVersion = 2, sourceFbxName = "WP_Mod_TacLight", prefabName = "WP_Mod_TacLight", mountAnchorName = "Anchor_Rail", defaultWearAmount = 0.20f, defaultDirtAmount = 0.16f },
-                    new AttachmentVisualEntryData { itemId = "mod_vertical_grip", flag = "VerticalGrip", assetVersion = 2, sourceFbxName = "", prefabName = "", mountAnchorName = "", defaultWearAmount = 0.22f, defaultDirtAmount = 0.18f },
-                    new AttachmentVisualEntryData { itemId = "mod_bipod", flag = "Bipod", assetVersion = 2, sourceFbxName = "", prefabName = "", mountAnchorName = "", defaultWearAmount = 0.24f, defaultDirtAmount = 0.20f },
-                    new AttachmentVisualEntryData { itemId = "mod_tactical_stock", flag = "TacticalStock", assetVersion = 2, sourceFbxName = "", prefabName = "", mountAnchorName = "", defaultWearAmount = 0.22f, defaultDirtAmount = 0.18f },
+                    new AttachmentVisualEntryData { itemId = "mod_suppressor", flag = "Suppressor", assetVersion = 2, sourceFbxName = "WP_Mod_Suppressor", prefabName = "WP_Mod_Suppressor", iconResourcePath = "Art/UI/T_UI_Icon_ModSuppressor", mountAnchorName = "Anchor_Muzzle", sightAnchorName = "", defaultWearAmount = 0.22f, defaultDirtAmount = 0.25f },
+                    new AttachmentVisualEntryData { itemId = "mod_red_dot", flag = "Optic", assetVersion = 2, sourceFbxName = "WP_Mod_RedDot", prefabName = "WP_Mod_RedDot", iconResourcePath = "Art/UI/T_UI_Icon_ModRedDot", mountAnchorName = "Anchor_Optic", sightAnchorName = "Anchor_Reticle", defaultWearAmount = 0.20f, defaultDirtAmount = 0.15f },
+                    new AttachmentVisualEntryData { itemId = "mod_extended_mag", flag = "ExtendedMagazine", assetVersion = 2, sourceFbxName = "WP_Mod_ExtMag", prefabName = "WP_Mod_ExtMag", iconResourcePath = "Art/UI/T_UI_Icon_ModExtMag", mountAnchorName = "Anchor_Mag", sightAnchorName = "", defaultWearAmount = 0.26f, defaultDirtAmount = 0.22f },
+                    new AttachmentVisualEntryData { itemId = "mod_tactical_light", flag = "TacticalLight", assetVersion = 2, sourceFbxName = "WP_Mod_TacLight", prefabName = "WP_Mod_TacLight", iconResourcePath = "Art/UI/T_UI_Icon_ModTacLight", mountAnchorName = "Anchor_Rail", sightAnchorName = "", defaultWearAmount = 0.20f, defaultDirtAmount = 0.16f },
+                    new AttachmentVisualEntryData { itemId = "mod_muzzle_brake", flag = "MuzzleBrake", assetVersion = 2, sourceFbxName = "WP_Mod_MuzzleBrake", prefabName = "WP_Mod_MuzzleBrake", iconResourcePath = "Art/UI/T_UI_Icon_ModMuzzleBrake", mountAnchorName = "Anchor_Muzzle", sightAnchorName = "", defaultWearAmount = 0.22f, defaultDirtAmount = 0.24f },
+                    new AttachmentVisualEntryData { itemId = "mod_scope_3x", flag = "Scope3x", assetVersion = 2, sourceFbxName = "WP_Mod_Scope3x", prefabName = "WP_Mod_Scope3x", iconResourcePath = "Art/UI/T_UI_Icon_ModScope3x", mountAnchorName = "Anchor_Optic", sightAnchorName = "Anchor_Reticle", defaultWearAmount = 0.20f, defaultDirtAmount = 0.15f },
+                    new AttachmentVisualEntryData { itemId = "mod_scope_6x", flag = "Scope6x", assetVersion = 2, sourceFbxName = "WP_Mod_Scope6x", prefabName = "WP_Mod_Scope6x", iconResourcePath = "Art/UI/T_UI_Icon_ModScope6x", mountAnchorName = "Anchor_Optic", sightAnchorName = "Anchor_Reticle", defaultWearAmount = 0.20f, defaultDirtAmount = 0.15f },
+                    new AttachmentVisualEntryData { itemId = "mod_quick_mag", flag = "QuickMag", assetVersion = 2, sourceFbxName = "WP_Mod_QuickMag", prefabName = "WP_Mod_QuickMag", iconResourcePath = "Art/UI/T_UI_Icon_ModQuickMag", mountAnchorName = "Anchor_Mag", sightAnchorName = "", defaultWearAmount = 0.24f, defaultDirtAmount = 0.20f },
+                    new AttachmentVisualEntryData { itemId = "mod_laser_sight", flag = "LaserSight", assetVersion = 2, sourceFbxName = "WP_Mod_LaserSight", prefabName = "WP_Mod_LaserSight", iconResourcePath = "Art/UI/T_UI_Icon_ModLaserSight", mountAnchorName = "Anchor_Rail", sightAnchorName = "", defaultWearAmount = 0.20f, defaultDirtAmount = 0.16f },
+                    new AttachmentVisualEntryData { itemId = "mod_vertical_grip", flag = "VerticalGrip", assetVersion = 2, sourceFbxName = "WP_Mod_VerticalGrip", prefabName = "WP_Mod_VerticalGrip", iconResourcePath = "Art/UI/T_UI_Icon_ModVerticalGrip", mountAnchorName = "Anchor_Underbarrel", sightAnchorName = "", defaultWearAmount = 0.22f, defaultDirtAmount = 0.18f },
+                    new AttachmentVisualEntryData { itemId = "mod_bipod", flag = "Bipod", assetVersion = 2, sourceFbxName = "WP_Mod_Bipod", prefabName = "WP_Mod_Bipod", iconResourcePath = "Art/UI/T_UI_Icon_ModBipod", mountAnchorName = "Anchor_Underbarrel", sightAnchorName = "", defaultWearAmount = 0.24f, defaultDirtAmount = 0.20f },
+                    new AttachmentVisualEntryData { itemId = "mod_tactical_stock", flag = "TacticalStock", assetVersion = 2, sourceFbxName = "WP_Mod_TacticalStock", prefabName = "WP_Mod_TacticalStock", iconResourcePath = "Art/UI/T_UI_Icon_ModTacticalStock", mountAnchorName = "Anchor_Stock", sightAnchorName = "", defaultWearAmount = 0.22f, defaultDirtAmount = 0.18f },
                 }
             };
             return new WeaponVisualCatalog(data);

@@ -2003,6 +2003,17 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            if (_mountedModsByFlag.TryGetValue(WeaponAttachmentFlags.MuzzleBrake, out GameObject brakeGo) && brakeGo != null)
+            {
+                Transform brakeTip = FindDescendantByName(brakeGo.transform, "Anchor_Muzzle")
+                    ?? FindDescendantByName(brakeGo.transform, "MuzzleTip");
+                if (brakeTip != null)
+                {
+                    _activeMuzzleTip = brakeTip;
+                    return;
+                }
+            }
+
             if (firearmGo != null)
             {
                 Transform tip = FindDescendantByName(firearmGo.transform, "Anchor_Muzzle")
@@ -2035,7 +2046,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            Vector3 sightInPivot = _weaponPivot.InverseTransformPoint(sightWorld);
+            Vector3 sightInPivot = Vector3.Scale(_weaponPivot.InverseTransformPoint(sightWorld), _weaponPivot.localScale);
 
             float targetZ;
             if (WeaponVisualCatalog.Shared.TryGetWeapon(ActiveFirearmWeaponId, out WeaponVisualEntry vEntry))
@@ -2086,6 +2097,11 @@ namespace ZSE.Game.Runtime
                 if (_mountedModsByFlag.TryGetValue(activeOpticFlag, out GameObject opticGo) && opticGo != null)
                 {
                     Transform reticleAnchor = FindDescendantByName(opticGo.transform, reticleAnchorName);
+                    if (reticleAnchor == null && !string.Equals(reticleAnchorName, "Anchor_Reticle", StringComparison.OrdinalIgnoreCase))
+                    {
+                        reticleAnchor = FindDescendantByName(opticGo.transform, "Anchor_Reticle");
+                    }
+
                     if (reticleAnchor != null)
                     {
                         sightWorld = reticleAnchor.position;

@@ -460,7 +460,7 @@ class TestWorldGenPipeline(unittest.TestCase):
         }
         self.assertEqual(script_exports.get("build_characters_rigged.py"), expected_characters_all)
 
-        # Weapon v2 builder must own ALL 12 official Phase-2 FBXs (1 FP Arms + 7 Weapons + 4 Mods)
+        # Weapon v2 builder must own ALL 27 official v2 FBXs (1 FP Arms + 14 Weapons + 12 Mods)
         expected_weapons_v2_all = {
             "FP_Viktor_Arms.fbx",
             "WP_Carbine556.fbx",
@@ -470,10 +470,25 @@ class TestWorldGenPipeline(unittest.TestCase):
             "WP_Shotgun12g.fbx",
             "WP_CombatKnife.fbx",
             "WP_Crowbar.fbx",
+            "WP_PoliceBaton.fbx",
+            "WP_Machete.fbx",
+            "WP_PipeWrench.fbx",
+            "WP_BaseballBat.fbx",
+            "WP_Sledgehammer.fbx",
+            "WP_DmrSks.fbx",
+            "WP_Sniper308.fbx",
             "WP_Mod_Suppressor.fbx",
+            "WP_Mod_MuzzleBrake.fbx",
             "WP_Mod_RedDot.fbx",
+            "WP_Mod_Scope3x.fbx",
+            "WP_Mod_Scope6x.fbx",
             "WP_Mod_ExtMag.fbx",
+            "WP_Mod_QuickMag.fbx",
             "WP_Mod_TacLight.fbx",
+            "WP_Mod_LaserSight.fbx",
+            "WP_Mod_VerticalGrip.fbx",
+            "WP_Mod_Bipod.fbx",
+            "WP_Mod_TacticalStock.fbx",
         }
         self.assertEqual(script_exports.get("build_weapons_v2.py"), expected_weapons_v2_all)
 

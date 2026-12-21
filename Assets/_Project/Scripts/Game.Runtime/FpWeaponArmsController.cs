@@ -25,6 +25,8 @@ namespace ZSE.Game.Runtime
             public Vector3 CurlAxisLocal1;
             public Vector3 CurlAxisLocal2;
             public Vector3 CurlAxisLocal3;
+            public Vector3 AdductAxisLocal1;
+            public bool HasAdductAxis;
         }
 
         private struct ArmRigBones
@@ -53,19 +55,27 @@ namespace ZSE.Game.Runtime
         private ArmRigBones _leftArm;
         private Transform _anchorGripR;
         private Transform _anchorGripL;
+        private WeaponVisualEntry _activeVisualEntry;
         private WeaponGripType _activeGripType = WeaponGripType.TwoHandRifle;
+        private bool _isUsingVerticalGrip;
         private float _lastAdsBlend01;
+        private float _lastRightPalmDepthOffset = 0.001f;
+        private float _lastLeftPalmDepthOffset = 0.003f;
         private bool _armsVisible;
         private bool _initialized;
 
         public bool HasValidRig => _initialized && _armsInstance != null && _rightArm.IsValid && _leftArm.IsValid;
         public bool IsArmsVisible => _armsVisible && _armsInstance != null && _armsInstance.activeInHierarchy;
         public WeaponGripType ActiveGripType => _activeGripType;
+        public bool IsUsingVerticalGrip => _isUsingVerticalGrip;
+        public bool HasLeftGripAnchor => _anchorGripL != null;
+        public Vector3 RightAnchorWorldPosition => _anchorGripR != null ? _anchorGripR.position : transform.position;
+        public Vector3 LeftAnchorWorldPosition => _anchorGripL != null ? _anchorGripL.position : transform.position;
         public GameObject ArmsInstance => _armsInstance;
         public Vector3 RightHandWorldPosition => _rightArm.Hand != null ? _rightArm.Hand.position : transform.position;
         public Vector3 LeftHandWorldPosition => _leftArm.Hand != null ? _leftArm.Hand.position : transform.position;
-        public Vector3 RightPalmWorldPosition => ComputePalmWorldPosition(_rightArm);
-        public Vector3 LeftPalmWorldPosition => ComputePalmWorldPosition(_leftArm);
+        public Vector3 RightPalmWorldPosition => ComputePalmWorldPosition(_rightArm, _lastRightPalmDepthOffset);
+        public Vector3 LeftPalmWorldPosition => ComputePalmWorldPosition(_leftArm, _lastLeftPalmDepthOffset);
 
         public void EnsureInitialized(GameObject armsPrefabOverride = null)
         {
@@ -112,6 +122,8 @@ namespace ZSE.Game.Runtime
                 SetArmsVisible(false);
                 _anchorGripR = null;
                 _anchorGripL = null;
+                _activeVisualEntry = null;
+                _isUsingVerticalGrip = false;
                 return;
             }
 
@@ -121,18 +133,65 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            _activeVisualEntry = visualEntry;
             _anchorGripR = FindDescendant(activeWeaponGo.transform, "Anchor_Grip_R");
-            _anchorGripL = FindDescendant(activeWeaponGo.transform, "Anchor_Grip_L");
+            _anchorGripL = ResolveLeftGripAnchor(activeWeaponGo.transform, out _isUsingVerticalGrip);
             _activeGripType = visualEntry.GripType;
 
             bool hasPrimaryGrip = _anchorGripR != null;
             SetArmsVisible(hasPrimaryGrip);
             if (hasPrimaryGrip)
             {
-                ApplyFingerPoses(_rightArm, _activeGripType, isRight: true);
-                ApplyFingerPoses(_leftArm, _activeGripType, isRight: false);
+                ApplyFingerPoses(_rightArm, _activeGripType, isRight: true, isVerticalGrip: false, _activeVisualEntry);
+                ApplyFingerPoses(_leftArm, _activeGripType, isRight: false, _isUsingVerticalGrip, _activeVisualEntry);
                 SolveArmsNow(_lastAdsBlend01);
             }
+        }
+
+        private static Transform ResolveLeftGripAnchor(Transform weaponRoot, out bool isVerticalGrip)
+        {
+            isVerticalGrip = false;
+            if (weaponRoot == null)
+            {
+                return null;
+            }
+
+            // Prefer an ACTIVE mounted vertical grip under Anchor_Underbarrel (ignore inactive/deferred-destroyed mods!)
+            Transform underbarrel = FindDescendant(weaponRoot, "Anchor_Underbarrel");
+            if (underbarrel != null)
+            {
+                for (int i = 0; i < underbarrel.childCount; i++)
+                {
+                    Transform modChild = underbarrel.GetChild(i);
+                    if (modChild == null || !modChild.gameObject.activeSelf)
+                    {
+                        continue;
+                    }
+
+                    bool isNamedVertGrip = string.Equals(modChild.name, "Mounted_VerticalGrip", StringComparison.OrdinalIgnoreCase) ||
+                                           modChild.name.IndexOf("VerticalGrip", StringComparison.OrdinalIgnoreCase) >= 0;
+                    Transform modGripL = FindDescendant(modChild, "Anchor_Grip_L");
+                    if (modGripL != null && (isNamedVertGrip || modGripL.gameObject.activeSelf))
+                    {
+                        isVerticalGrip = true;
+                        return modGripL;
+                    }
+                }
+            }
+
+            // Secondary check: active Mounted_VerticalGrip anywhere under weapon root
+            Transform mountedVertGrip = FindActiveDescendant(weaponRoot, "Mounted_VerticalGrip");
+            if (mountedVertGrip != null)
+            {
+                Transform modGripL = FindDescendant(mountedVertGrip, "Anchor_Grip_L");
+                if (modGripL != null)
+                {
+                    isVerticalGrip = true;
+                    return modGripL;
+                }
+            }
+
+            return FindDescendant(weaponRoot, "Anchor_Grip_L");
         }
 
         public void SetArmsVisible(bool visible)
@@ -168,9 +227,11 @@ namespace ZSE.Game.Runtime
 
             Transform camSpace = _armsInstance.transform.parent != null ? _armsInstance.transform.parent : transform;
 
-            // 1. Compute exact wrist target positions & anatomical palm orientations from weapon anchors
-            ComputeDesiredHandFrame(_anchorGripR, _activeGripType, isRight: true, _rightArm.PalmLength,
-                out Vector3 rWristWorld, out Vector3 rFwd, out Vector3 rPalm);
+            // 1. Compute exact wrist target positions & anatomical palm orientations from weapon anchors + data overrides
+            Vector3 rPalmOffset = _activeVisualEntry != null ? _activeVisualEntry.FpRightPalmOffset : Vector3.zero;
+            Vector3 rEulerOffset = _activeVisualEntry != null ? _activeVisualEntry.FpRightHandEulerOffset : Vector3.zero;
+            ComputeDesiredHandFrame(_anchorGripR, _activeGripType, isRight: true, isVerticalGrip: false, _rightArm.PalmLength,
+                rPalmOffset, rEulerOffset, out Vector3 rWristWorld, out Vector3 rFwd, out Vector3 rPalm, out _lastRightPalmDepthOffset);
 
             bool hasLeftGrip = _anchorGripL != null;
             Vector3 lWristWorld;
@@ -178,35 +239,44 @@ namespace ZSE.Game.Runtime
             Vector3 lPalm;
             if (hasLeftGrip)
             {
-                ComputeDesiredHandFrame(_anchorGripL, _activeGripType, isRight: false, _leftArm.PalmLength,
-                    out lWristWorld, out lFwd, out lPalm);
+                Vector3 lPalmOffset = _activeVisualEntry != null ? _activeVisualEntry.FpLeftPalmOffset : Vector3.zero;
+                Vector3 lEulerOffset = _activeVisualEntry != null ? _activeVisualEntry.FpLeftHandEulerOffset : Vector3.zero;
+                ComputeDesiredHandFrame(_anchorGripL, _activeGripType, isRight: false, _isUsingVerticalGrip, _leftArm.PalmLength,
+                    lPalmOffset, lEulerOffset, out lWristWorld, out lFwd, out lPalm, out _lastLeftPalmDepthOffset);
             }
             else
             {
-                lWristWorld = camSpace.TransformPoint(new Vector3(-0.36f, -0.68f, -0.05f));
+                lWristWorld = camSpace.TransformPoint(new Vector3(-0.36f, -0.70f, -0.06f));
                 lFwd = camSpace.forward;
                 lPalm = camSpace.right;
+                _lastLeftPalmDepthOffset = 0.002f;
             }
 
             // 2. Dynamic shooter-stance torso positioning so BOTH hands stay comfortably within arm reach
-            //    in Hip AND ADS on every weapon (from 0.21m Pistol to 0.96m 12G Shotgun).
+            //    in Hip AND ADS on every weapon (from 0.21m Pistol to 1.16m AWP .308 Sniper).
             Vector3 rCam = camSpace.InverseTransformPoint(rWristWorld);
             Vector3 lCam = camSpace.InverseTransformPoint(lWristWorld);
 
-            float stanceBack = Mathf.Lerp(0.32f, 0.29f, _lastAdsBlend01);
+            bool isLongRifle = _activeGripType == WeaponGripType.TwoHandSksWood ||
+                               _activeGripType == WeaponGripType.TwoHandSniperThumbhole ||
+                               _activeGripType == WeaponGripType.TwoHandShotgun;
+            float baseBackHip = isLongRifle ? 0.28f : 0.32f;
+            float baseBackAds = isLongRifle ? 0.25f : 0.29f;
+            float stanceBack = Mathf.Lerp(baseBackHip, baseBackAds, _lastAdsBlend01);
             float stanceDrop = Mathf.Lerp(0.24f, 0.22f, _lastAdsBlend01);
 
             Vector3 desShoulderR = rCam + new Vector3(0.16f, -stanceDrop, -stanceBack);
             Vector3 desShoulderL = hasLeftGrip
-                ? (lCam + new Vector3(-0.24f, -stanceDrop, -stanceBack))
+                ? (lCam + new Vector3(_activeGripType == WeaponGripType.TwoHandMeleePaired ? -0.18f : -0.24f, -stanceDrop, -stanceBack))
                 : (desShoulderR + new Vector3(-0.386f, 0.0f, 0.02f));
 
             // Keep both shoulder sleeve roots safely below the bottom camera frustum edge so open sleeve cuts NEVER appear on screen
-            float avgShoulderY = Mathf.Min(-0.30f, 0.5f * (desShoulderR.y + desShoulderL.y));
+            float maxShoulderZ = Mathf.Lerp(0.02f, 0.06f, _lastAdsBlend01);
+            float avgShoulderY = Mathf.Min(-0.32f, 0.5f * (desShoulderR.y + desShoulderL.y));
             desShoulderR.y = avgShoulderY;
             desShoulderL.y = avgShoulderY;
-            desShoulderR.z = Mathf.Min(desShoulderR.z, 0.04f);
-            desShoulderL.z = Mathf.Min(desShoulderL.z, 0.06f);
+            desShoulderR.z = Mathf.Min(desShoulderR.z, maxShoulderZ);
+            desShoulderL.z = Mathf.Min(desShoulderL.z, maxShoulderZ + 0.02f);
 
             Vector3 torsoMid = 0.5f * (desShoulderR + desShoulderL);
             float dx = Mathf.Max(0.18f, desShoulderR.x - desShoulderL.x);
@@ -216,32 +286,39 @@ namespace ZSE.Game.Runtime
             _armsInstance.transform.localPosition = torsoMid;
             _armsInstance.transform.localRotation = Quaternion.Euler(0f, bladedYawDeg, 0f);
 
-            // Safety reach guard: if either shoulder is still near max reach (e.g. long shotgun forend),
-            // nudge torso root slightly forward (keeping Y low!) so hands NEVER detach and shoulders stay off-screen.
-            EnsureWithinReach(_rightArm, rWristWorld, hasLeftGrip ? _leftArm : default, hasLeftGrip ? lWristWorld : Vector3.zero, hasLeftGrip);
+            // Safety reach guard: if either shoulder is still near max reach (e.g. long SKS/AWP/Shotgun forend),
+            // nudge torso root slightly forward in camSpace while keeping Y strictly below frustum so sleeve cuts NEVER show.
+            EnsureWithinReach(camSpace, _rightArm, rWristWorld, hasLeftGrip ? _leftArm : default, hasLeftGrip ? lWristWorld : Vector3.zero, hasLeftGrip, maxShoulderZ + 0.02f);
 
-            // 3. Analytical 2-Bone IK for Right & Left arms with natural below-outward elbow poles
-            Vector3 rightPoleWorld = camSpace.TransformPoint(rCam + new Vector3(0.28f, -0.36f, -0.18f));
+            // 3. Analytical 2-Bone IK for Right & Left arms with natural below-outward elbow poles + data overrides
+            Vector3 rPoleOffset = _activeVisualEntry != null ? _activeVisualEntry.FpRightElbowPoleOffset : Vector3.zero;
+            Vector3 lPoleOffset = _activeVisualEntry != null ? _activeVisualEntry.FpLeftElbowPoleOffset : Vector3.zero;
+            Vector3 rightPoleWorld = camSpace.TransformPoint(rCam + new Vector3(0.28f, -0.36f, -0.18f) + rPoleOffset);
             SolveTwoBoneArm(ref _rightArm, rWristWorld, rFwd, rPalm, rightPoleWorld);
 
             if (hasLeftGrip)
             {
-                Vector3 leftPoleWorld = camSpace.TransformPoint(lCam + new Vector3(-0.36f, -0.34f, -0.16f));
+                Vector3 leftPoleBase = _isUsingVerticalGrip
+                    ? new Vector3(-0.34f, -0.38f, -0.18f)
+                    : new Vector3(-0.36f, -0.34f, -0.16f);
+                Vector3 leftPoleWorld = camSpace.TransformPoint(lCam + leftPoleBase + lPoleOffset);
                 SolveTwoBoneArm(ref _leftArm, lWristWorld, lFwd, lPalm, leftPoleWorld);
             }
             else
             {
-                Vector3 leftPoleWorld = camSpace.TransformPoint(new Vector3(-0.48f, -0.72f, -0.18f));
+                Vector3 leftPoleWorld = camSpace.TransformPoint(new Vector3(-0.48f, -0.72f, -0.18f) + lPoleOffset);
                 SolveTwoBoneArm(ref _leftArm, lWristWorld, lFwd, lPalm, leftPoleWorld);
             }
         }
 
         private void EnsureWithinReach(
+            Transform camSpace,
             ArmRigBones rightArm,
             Vector3 rTargetWorld,
             ArmRigBones leftArm,
             Vector3 lTargetWorld,
-            bool checkLeft)
+            bool checkLeft,
+            float maxLocalZ)
         {
             float rLimit = (rightArm.UpperLength + rightArm.ForeLength) * 0.92f;
             Vector3 rDelta = rTargetWorld - rightArm.UpperArm.position;
@@ -266,7 +343,11 @@ namespace ZSE.Game.Runtime
 
             if (nudgeWorld.sqrMagnitude > 1e-7f)
             {
-                _armsInstance.transform.position += nudgeWorld;
+                Vector3 nudgeLocal = camSpace.InverseTransformVector(nudgeWorld);
+                Vector3 localPos = _armsInstance.transform.localPosition + nudgeLocal;
+                localPos.y = Mathf.Min(localPos.y, -0.30f);
+                localPos.z = Mathf.Min(localPos.z, maxLocalZ);
+                _armsInstance.transform.localPosition = localPos;
             }
         }
 
@@ -274,10 +355,14 @@ namespace ZSE.Game.Runtime
             Transform anchor,
             WeaponGripType gripType,
             bool isRight,
+            bool isVerticalGrip,
             float palmLength,
+            Vector3 palmLocalOffset,
+            Vector3 eulerLocalOffset,
             out Vector3 wristWorldPos,
             out Vector3 desiredFingerFwdWorld,
-            out Vector3 desiredPalmWorld)
+            out Vector3 desiredPalmWorld,
+            out float palmDepthOffset)
         {
             Vector3 wFwd = anchor.forward;
             Vector3 wRight = anchor.right;
@@ -285,57 +370,141 @@ namespace ZSE.Game.Runtime
 
             // Exact wrist->palm center distance derived from the real rig's wrist-to-knuckle length
             float palmFwdOffset = Mathf.Clamp(palmLength * 0.62f, 0.052f, 0.078f);
-            float palmDepthOffset = 0.002f;
+            palmDepthOffset = 0.002f;
 
             if (isRight)
             {
-                if (gripType == WeaponGripType.TwoHandMelee || gripType == WeaponGripType.OneHandMelee)
+                switch (gripType)
                 {
-                    // Right hand wraps firmly around melee handle: palm flush on -X side, fingers wrap forward
-                    desiredFingerFwdWorld = (wFwd * 0.97f - wUp * 0.18f).normalized;
-                    desiredPalmWorld = (-wRight).normalized;
-                    palmDepthOffset = 0.002f;
+                    case WeaponGripType.OneHandMelee:
+                        // Straight wrist line, tight closed fist flush on handle (ref_pose_melee_onehand.jpg)
+                        desiredFingerFwdWorld = (wFwd * 0.98f - wUp * 0.14f).normalized;
+                        desiredPalmWorld = (-wRight).normalized;
+                        palmDepthOffset = 0.001f;
+                        break;
+                    case WeaponGripType.TwoHandMelee:
+                        // Heavy axe/sledge upper grip (ref_pose_melee_twohand.jpg right)
+                        desiredFingerFwdWorld = (wFwd * 0.96f - wUp * 0.18f).normalized;
+                        desiredPalmWorld = (-wRight).normalized;
+                        palmDepthOffset = 0.002f;
+                        break;
+                    case WeaponGripType.TwoHandMeleePaired:
+                        // Tight stacked upper bat grip above left hand (ref_pose_melee_twohand.jpg left)
+                        desiredFingerFwdWorld = (wFwd * 0.96f - wUp * 0.14f).normalized;
+                        desiredPalmWorld = (-wRight * 0.97f + wUp * 0.24f).normalized;
+                        palmDepthOffset = 0.002f;
+                        break;
+                    case WeaponGripType.OneHandPistol:
+                        // High in beavertail, bore-aligned wrist (ref_pose_pistol_9mm.jpg)
+                        desiredFingerFwdWorld = (wFwd * 0.95f - wUp * 0.26f).normalized;
+                        desiredPalmWorld = (-wRight).normalized;
+                        palmDepthOffset = 0.000f;
+                        break;
+                    case WeaponGripType.TwoHandShotgun:
+                        // Slightly angled semi-pistol stock neck with thumb over comb (ref_pose_shotgun_pump.jpg)
+                        desiredFingerFwdWorld = (wFwd * 0.96f - wUp * 0.22f).normalized;
+                        desiredPalmWorld = (-wRight * 0.96f - wUp * 0.26f).normalized;
+                        palmDepthOffset = 0.001f;
+                        break;
+                    case WeaponGripType.TwoHandSksWood:
+                        // Flatter classic walnut semi-pistol stock neck (ref_pose_dmr_sks_sniper_awp.jpg left)
+                        desiredFingerFwdWorld = (wFwd * 0.97f - wUp * 0.20f).normalized;
+                        desiredPalmWorld = (-wRight * 0.94f - wUp * 0.32f).normalized;
+                        palmDepthOffset = 0.001f;
+                        break;
+                    case WeaponGripType.TwoHandSniperThumbhole:
+                        // Upright inside thumbhole precision chassis (ref_pose_dmr_sks_sniper_awp.jpg right)
+                        desiredFingerFwdWorld = (wFwd * 0.93f - wUp * 0.34f).normalized;
+                        desiredPalmWorld = (-wRight).normalized;
+                        palmDepthOffset = 0.000f;
+                        break;
+                    case WeaponGripType.TwoHandRifle:
+                    default:
+                        // Right hand hugs tactical pistol grip flush (ref_pose_rifle_smg_vertgrip.jpg)
+                        desiredFingerFwdWorld = (wFwd * 0.94f - wUp * 0.30f).normalized;
+                        desiredPalmWorld = (-wRight).normalized;
+                        palmDepthOffset = 0.000f;
+                        break;
                 }
-                else
-                {
-                    // Right hand hugs pistol grip / stock wrist flush (zero side air gap!)
-                    desiredFingerFwdWorld = (wFwd * 0.94f - wUp * 0.30f).normalized;
-                    desiredPalmWorld = (-wRight).normalized;
-                    palmDepthOffset = 0.000f;
-                }
+            }
+            else if (isVerticalGrip)
+            {
+                // Left palm flush against left side of vertical grip cylinder, fingers wrapped around front,
+                // thumb high/forward along rail/grip top edge (ref_pose_rifle_smg_vertgrip.jpg top-right)
+                desiredFingerFwdWorld = (wFwd * 0.94f + wRight * 0.28f - wUp * 0.10f).normalized;
+                desiredPalmWorld = (wRight * 0.96f + wUp * 0.16f).normalized;
+                palmDepthOffset = 0.003f;
             }
             else
             {
-                if (gripType == WeaponGripType.TwoHandMelee)
+                switch (gripType)
                 {
-                    // Left hand grips upper FireAxe shaft flush from left side: palm faces +X, fingers forward
-                    desiredFingerFwdWorld = (wFwd * 0.96f + wUp * 0.22f).normalized;
-                    desiredPalmWorld = (wRight).normalized;
-                    palmDepthOffset = 0.002f;
-                }
-                else if (gripType == WeaponGripType.OneHandPistol)
-                {
-                    // Two-handed modern combat pistol grip: left support hand cups flush around front-left of grip
-                    desiredFingerFwdWorld = (wFwd * 0.72f + wRight * 0.66f - wUp * 0.18f).normalized;
-                    desiredPalmWorld = (wRight * 0.80f - wFwd * 0.58f + wUp * 0.12f).normalized;
-                    palmDepthOffset = 0.006f;
-                }
-                else
-                {
-                    // TwoHandRifle / TwoHandShotgun: left hand visibly clamps left-bottom of forend/pump
-                    desiredFingerFwdWorld = (wFwd * 0.76f + wRight * 0.58f + wUp * 0.28f).normalized;
-                    desiredPalmWorld = (wUp * 0.72f + wRight * 0.69f).normalized;
-                    palmDepthOffset = 0.004f;
+                    case WeaponGripType.TwoHandMelee:
+                        // Lower shaft fist on axe/sledgehammer (ref_pose_melee_twohand.jpg right)
+                        desiredFingerFwdWorld = (wFwd * 0.96f + wUp * 0.20f).normalized;
+                        desiredPalmWorld = wRight.normalized;
+                        palmDepthOffset = 0.002f;
+                        break;
+                    case WeaponGripType.TwoHandMeleePaired:
+                        // Paired lower hand directly above bat knob (ref_pose_melee_twohand.jpg left)
+                        desiredFingerFwdWorld = (wFwd * 0.96f + wUp * 0.16f).normalized;
+                        desiredPalmWorld = (wRight * 0.97f - wUp * 0.22f).normalized;
+                        palmDepthOffset = 0.002f;
+                        break;
+                    case WeaponGripType.OneHandPistol:
+                        // Modern two-hand thumbs-forward support cup (~35 deg down-forward, ref_pose_pistol_9mm.jpg)
+                        desiredFingerFwdWorld = (wFwd * 0.78f + wRight * 0.56f - wUp * 0.28f).normalized;
+                        desiredPalmWorld = (wRight * 0.82f - wFwd * 0.54f + wUp * 0.16f).normalized;
+                        palmDepthOffset = 0.005f;
+                        break;
+                    case WeaponGripType.TwoHandShotgun:
+                        // Ribbed pump forend wrapped firmly from bottom-left (ref_pose_shotgun_pump.jpg)
+                        desiredFingerFwdWorld = (wFwd * 0.74f + wRight * 0.60f + wUp * 0.30f).normalized;
+                        desiredPalmWorld = (wUp * 0.76f + wRight * 0.65f).normalized;
+                        palmDepthOffset = 0.003f;
+                        break;
+                    case WeaponGripType.TwoHandSksWood:
+                        // Solid cradle beneath smooth walnut forend (ref_pose_dmr_sks_sniper_awp.jpg left)
+                        desiredFingerFwdWorld = (wFwd * 0.72f + wRight * 0.62f + wUp * 0.32f).normalized;
+                        desiredPalmWorld = (wUp * 0.80f + wRight * 0.60f).normalized;
+                        palmDepthOffset = 0.003f;
+                        break;
+                    case WeaponGripType.TwoHandSniperThumbhole:
+                        // Steady palm support under wide flat polymer chassis forend (ref_pose_dmr_sks_sniper_awp.jpg right)
+                        desiredFingerFwdWorld = (wFwd * 0.70f + wRight * 0.64f + wUp * 0.30f).normalized;
+                        desiredPalmWorld = (wUp * 0.84f + wRight * 0.54f).normalized;
+                        palmDepthOffset = 0.003f;
+                        break;
+                    case WeaponGripType.TwoHandRifle:
+                    default:
+                        // Tactical rifle/SMG rail grip from below-left (ref_pose_rifle_smg_vertgrip.jpg top-left)
+                        desiredFingerFwdWorld = (wFwd * 0.76f + wRight * 0.58f + wUp * 0.28f).normalized;
+                        desiredPalmWorld = (wUp * 0.72f + wRight * 0.69f).normalized;
+                        palmDepthOffset = 0.003f;
+                        break;
                 }
             }
 
-            // Place wrist so the ACTUAL PALM CENTER seats dead-on anchor.position (zero floating!)
-            wristWorldPos = anchor.position
+            if (eulerLocalOffset.sqrMagnitude > 1e-6f)
+            {
+                Quaternion rotOffset = anchor.rotation * Quaternion.Euler(eulerLocalOffset) * Quaternion.Inverse(anchor.rotation);
+                desiredFingerFwdWorld = (rotOffset * desiredFingerFwdWorld).normalized;
+                desiredPalmWorld = (rotOffset * desiredPalmWorld).normalized;
+            }
+
+            Vector3 targetAnchorWorld = anchor.position;
+            if (palmLocalOffset.sqrMagnitude > 1e-8f)
+            {
+                targetAnchorWorld += (wRight * palmLocalOffset.x) + (wUp * palmLocalOffset.y) + (wFwd * palmLocalOffset.z);
+            }
+
+            // Place wrist so the ACTUAL PALM CENTER seats dead-on targetAnchorWorld (zero floating!)
+            wristWorldPos = targetAnchorWorld
                 - (desiredFingerFwdWorld * palmFwdOffset)
                 - (desiredPalmWorld * palmDepthOffset);
         }
 
-        private Vector3 ComputePalmWorldPosition(ArmRigBones arm)
+        private Vector3 ComputePalmWorldPosition(ArmRigBones arm, float palmDepthOffset)
         {
             if (!arm.IsValid || arm.Hand == null)
             {
@@ -345,7 +514,7 @@ namespace ZSE.Game.Runtime
             float palmFwdOffset = Mathf.Clamp(arm.PalmLength * 0.62f, 0.052f, 0.078f);
             Vector3 fwd = arm.Hand.TransformDirection(arm.HandForwardLocal).normalized;
             Vector3 palm = arm.Hand.TransformDirection(arm.HandPalmLocal).normalized;
-            return arm.Hand.position + (fwd * palmFwdOffset) + (palm * 0.002f);
+            return arm.Hand.position + (fwd * palmFwdOffset) + (palm * palmDepthOffset);
         }
 
         /// <summary>
@@ -429,48 +598,131 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private static void ApplyFingerPoses(ArmRigBones arm, WeaponGripType grip, bool isRight)
+        private static void ApplyFingerPoses(
+            ArmRigBones arm,
+            WeaponGripType grip,
+            bool isRight,
+            bool isVerticalGrip,
+            WeaponVisualEntry visualEntry)
         {
             if (!arm.IsValid) return;
 
+            float thumbCurl;
             float indexCurl;
             float middleCurl;
-            float thumbCurl;
-            switch (grip)
+            float ringCurl;
+            float pinkyCurl;
+            float thumbAdduct;
+
+            if (!isRight && isVerticalGrip)
             {
-                case WeaponGripType.TwoHandRifle:
-                case WeaponGripType.TwoHandShotgun:
-                    indexCurl = isRight ? 40f : 62f;   // Trigger finger lightly curved, support hand cradling rail tightly
-                    middleCurl = isRight ? 78f : 70f;
-                    thumbCurl = isRight ? 36f : 32f;
-                    break;
-                case WeaponGripType.OneHandPistol:
-                    indexCurl = isRight ? 36f : 62f;
-                    middleCurl = isRight ? 80f : 72f;
-                    thumbCurl = isRight ? 32f : 26f;
-                    break;
-                case WeaponGripType.TwoHandMelee:
-                case WeaponGripType.OneHandMelee:
-                default:
-                    indexCurl = 82f;
-                    middleCurl = 88f;
-                    thumbCurl = 52f;
-                    break;
+                // Left hand wrapped firmly around vertical grip cylinder, thumb braced forward/high (ref_pose_rifle_smg_vertgrip.jpg)
+                thumbCurl = 22f;
+                indexCurl = 80f;
+                middleCurl = 84f;
+                ringCurl = 86f;
+                pinkyCurl = 88f;
+                thumbAdduct = 28f;
+            }
+            else
+            {
+                switch (grip)
+                {
+                    case WeaponGripType.TwoHandRifle:
+                        thumbCurl = isRight ? 34f : 26f;
+                        indexCurl = isRight ? 38f : 62f;
+                        middleCurl = isRight ? 80f : 68f;
+                        ringCurl = isRight ? 82f : 70f;
+                        pinkyCurl = isRight ? 84f : 72f;
+                        thumbAdduct = isRight ? 32f : 24f;
+                        break;
+                    case WeaponGripType.TwoHandShotgun:
+                        // Right thumb lies over stock wrist comb; left wraps ribbed pump forend (ref_pose_shotgun_pump.jpg)
+                        thumbCurl = isRight ? 42f : 28f;
+                        indexCurl = isRight ? 36f : 68f;
+                        middleCurl = isRight ? 78f : 74f;
+                        ringCurl = isRight ? 80f : 76f;
+                        pinkyCurl = isRight ? 82f : 78f;
+                        thumbAdduct = isRight ? 38f : 26f;
+                        break;
+                    case WeaponGripType.TwoHandSksWood:
+                        // Classic walnut semi-pistol wrist & smooth wooden forend (ref_pose_dmr_sks_sniper_awp.jpg left)
+                        thumbCurl = isRight ? 46f : 26f;
+                        indexCurl = isRight ? 36f : 64f;
+                        middleCurl = isRight ? 78f : 70f;
+                        ringCurl = isRight ? 80f : 72f;
+                        pinkyCurl = isRight ? 82f : 74f;
+                        thumbAdduct = isRight ? 42f : 26f;
+                        break;
+                    case WeaponGripType.TwoHandSniperThumbhole:
+                        // Right thumb tucked cleanly inside thumbhole cutout; left steadies wide chassis forend (ref_pose_dmr_sks_sniper_awp.jpg right)
+                        thumbCurl = isRight ? 58f : 22f;
+                        indexCurl = isRight ? 34f : 60f;
+                        middleCurl = isRight ? 82f : 66f;
+                        ringCurl = isRight ? 84f : 68f;
+                        pinkyCurl = isRight ? 86f : 70f;
+                        thumbAdduct = isRight ? 48f : 24f;
+                        break;
+                    case WeaponGripType.OneHandPistol:
+                        // Modern two-hand thumbs-forward pistol grip (ref_pose_pistol_9mm.jpg)
+                        thumbCurl = isRight ? 24f : 18f;
+                        indexCurl = isRight ? 34f : 56f;
+                        middleCurl = isRight ? 82f : 62f;
+                        ringCurl = isRight ? 84f : 66f;
+                        pinkyCurl = isRight ? 86f : 70f;
+                        thumbAdduct = isRight ? 32f : 38f;
+                        break;
+                    case WeaponGripType.TwoHandMelee:
+                    case WeaponGripType.TwoHandMeleePaired:
+                    case WeaponGripType.OneHandMelee:
+                    default:
+                        // Full tight melee fist, thumb folded firmly over index/middle knuckles (ref_pose_melee_onehand.jpg / twohand.jpg)
+                        thumbCurl = 58f;
+                        indexCurl = 84f;
+                        middleCurl = 90f;
+                        ringCurl = 90f;
+                        pinkyCurl = 90f;
+                        thumbAdduct = 42f;
+                        break;
+                }
             }
 
-            // Keep thumb folded forward/inward along the side of the grip (never flared out horizontally!)
-            SetFingerCurl(arm.Thumb, thumbCurl * 1.15f, thumbCurl * 0.95f, thumbCurl * 0.65f);
-            SetFingerCurl(arm.Index, indexCurl * 0.82f, indexCurl * 0.90f, indexCurl * 0.62f);
-            SetFingerCurl(arm.Middle, middleCurl * 0.88f, middleCurl * 0.95f, middleCurl * 0.72f);
-            SetFingerCurl(arm.Ring, middleCurl * 0.90f, middleCurl * 0.96f, middleCurl * 0.74f);
-            SetFingerCurl(arm.Pinky, middleCurl * 0.92f, middleCurl * 0.96f, middleCurl * 0.76f);
+            if (visualEntry != null)
+            {
+                float[] curlOverrides = isRight ? visualEntry.FpRightFingerCurls : visualEntry.FpLeftFingerCurls;
+                if (curlOverrides != null && curlOverrides.Length >= 5)
+                {
+                    thumbCurl = curlOverrides[0];
+                    indexCurl = curlOverrides[1];
+                    middleCurl = curlOverrides[2];
+                    ringCurl = curlOverrides[3];
+                    pinkyCurl = curlOverrides[4];
+                }
+
+                thumbAdduct += isRight ? visualEntry.FpRightThumbAdduction : visualEntry.FpLeftThumbAdduction;
+            }
+
+            SetFingerCurl(arm.Thumb, thumbCurl * 1.10f, thumbCurl * 0.90f, thumbCurl * 0.62f, thumbAdduct);
+            SetFingerCurl(arm.Index, indexCurl * 0.82f, indexCurl * 0.90f, indexCurl * 0.62f, 0f);
+            SetFingerCurl(arm.Middle, middleCurl * 0.88f, middleCurl * 0.95f, middleCurl * 0.72f, 0f);
+            SetFingerCurl(arm.Ring, ringCurl * 0.90f, ringCurl * 0.96f, ringCurl * 0.74f, 0f);
+            SetFingerCurl(arm.Pinky, pinkyCurl * 0.92f, pinkyCurl * 0.96f, pinkyCurl * 0.76f, 0f);
         }
 
-        private static void SetFingerCurl(FingerChain chain, float deg1, float deg2, float deg3)
+        private static void SetFingerCurl(FingerChain chain, float deg1, float deg2, float deg3, float adductionDeg)
         {
             if (chain.Phalanx1 != null)
             {
-                chain.Phalanx1.localRotation = chain.Bind1 * Quaternion.AngleAxis(deg1, chain.CurlAxisLocal1);
+                Quaternion curl1 = Quaternion.AngleAxis(deg1, chain.CurlAxisLocal1);
+                if (chain.HasAdductAxis && Mathf.Abs(adductionDeg) > 0.001f)
+                {
+                    Quaternion adduct1 = Quaternion.AngleAxis(adductionDeg, chain.AdductAxisLocal1);
+                    chain.Phalanx1.localRotation = chain.Bind1 * adduct1 * curl1;
+                }
+                else
+                {
+                    chain.Phalanx1.localRotation = chain.Bind1 * curl1;
+                }
             }
             if (chain.Phalanx2 != null)
             {
@@ -535,7 +787,7 @@ namespace ZSE.Game.Runtime
             arm.HandForwardLocal = arm.Hand.InverseTransformDirection(fingerDirWorld).normalized;
             arm.HandPalmLocal = arm.Hand.InverseTransformDirection(palmNormalWorld).normalized;
 
-            arm.Thumb = ResolveThumb(root, side, fingerDirWorld, palmNormalWorld);
+            arm.Thumb = ResolveThumb(root, side, fingerDirWorld, palmNormalWorld, thumbSideWorld);
             arm.Index = ResolveFinger(root, side, "Index", palmNormalWorld);
             arm.Middle = ResolveFinger(root, side, "Middle", palmNormalWorld);
             arm.Ring = ResolveFinger(root, side, "Ring", palmNormalWorld);
@@ -544,12 +796,32 @@ namespace ZSE.Game.Runtime
             arm.IsValid = true;
         }
 
-        private static FingerChain ResolveThumb(Transform root, string side, Vector3 fingerDirWorld, Vector3 palmNormalWorld)
+        private static FingerChain ResolveThumb(
+            Transform root,
+            string side,
+            Vector3 fingerDirWorld,
+            Vector3 palmNormalWorld,
+            Vector3 thumbSideWorld)
         {
-            // Thumb curls toward the index knuckle (fingerDir + palmNormal) rather than purely downward,
-            // tucking cleanly forward along the pistol slide, rifle grip, or melee shaft!
+            // Thumb curls toward the index knuckle (fingerDir + palmNormal) AND carries a dedicated inward adduction axis
+            // that swings Thumb.Phalanx1 toward -thumbSideWorld (never flared stiffly out horizontally!).
             Vector3 inwardTarget = (fingerDirWorld * 0.65f + palmNormalWorld * 0.75f).normalized;
-            return ResolveFinger(root, side, "Thumb", inwardTarget);
+            FingerChain chain = ResolveFinger(root, side, "Thumb", inwardTarget);
+            if (chain.Phalanx1 != null)
+            {
+                Vector3 boneDir1 = chain.Phalanx2 != null
+                    ? (chain.Phalanx2.position - chain.Phalanx1.position).normalized
+                    : chain.Phalanx1.up;
+                Vector3 adductTarget = (-thumbSideWorld * 0.90f + fingerDirWorld * 0.25f).normalized;
+                Vector3 adductWorld = Vector3.Cross(boneDir1, adductTarget);
+                if (adductWorld.sqrMagnitude > 1e-5f)
+                {
+                    chain.AdductAxisLocal1 = chain.Phalanx1.InverseTransformDirection(adductWorld.normalized).normalized;
+                    chain.HasAdductAxis = true;
+                }
+            }
+
+            return chain;
         }
 
         private static FingerChain ResolveFinger(Transform root, string side, string fingerName, Vector3 palmNormalWorld)
@@ -636,6 +908,20 @@ namespace ZSE.Game.Runtime
         {
             if (root == null || string.IsNullOrEmpty(targetName)) return null;
             Transform[] all = root.GetComponentsInChildren<Transform>(includeInactive: true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (string.Equals(all[i].name, targetName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return all[i];
+                }
+            }
+            return null;
+        }
+
+        private static Transform FindActiveDescendant(Transform root, string targetName)
+        {
+            if (root == null || string.IsNullOrEmpty(targetName)) return null;
+            Transform[] all = root.GetComponentsInChildren<Transform>(includeInactive: false);
             for (int i = 0; i < all.Length; i++)
             {
                 if (string.Equals(all[i].name, targetName, StringComparison.OrdinalIgnoreCase))

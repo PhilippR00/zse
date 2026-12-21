@@ -1,19 +1,23 @@
 """
 ZSE Weapon-Pipeline v2 Single-Owner Blender 5.0 FBX Builder
 ===========================================================
-Sole active FBX owner for Weapon-Pipeline v2 assets driven by:
+Sole active FBX owner for ALL 27 Weapon-Pipeline v2 assets driven by:
   Tools/Blender/weapon_pipeline_manifest.json
 
-Phase 0 active ownership:
-  - FP_Viktor_Arms.fbx (central rigged Viktor v2 First-Person Arm-Rig)
-Phase 1 pilot ownership (activated when Phase 1 removes pilot/mods from build_fp_weapons.py):
-  - WP_Carbine556.fbx, WP_FireAxe.fbx, WP_Mod_Suppressor.fbx, WP_Mod_RedDot.fbx,
-    WP_Mod_ExtMag.fbx, WP_Mod_TacLight.fbx
+Owned assets (27 FBXs):
+  - 1 Skinned FP Arms: FP_Viktor_Arms.fbx
+  - 14 Weapons: WP_Carbine556, WP_FireAxe, WP_Pistol9mm, WP_Smg9mm, WP_Shotgun12g,
+    WP_CombatKnife, WP_Crowbar, WP_PoliceBaton, WP_Machete, WP_PipeWrench,
+    WP_BaseballBat, WP_Sledgehammer, WP_DmrSks, WP_Sniper308
+  - 12 Attachments: WP_Mod_Suppressor, WP_Mod_MuzzleBrake, WP_Mod_RedDot,
+    WP_Mod_Scope3x, WP_Mod_Scope6x, WP_Mod_ExtMag, WP_Mod_QuickMag,
+    WP_Mod_TacLight, WP_Mod_LaserSight, WP_Mod_VerticalGrip, WP_Mod_Bipod,
+    WP_Mod_TacticalStock
 
 Usage:
-  blender --background --python Tools/Blender/build_weapons_v2.py -- --only fp_arms
-  blender --background --python Tools/Blender/build_weapons_v2.py -- --only pilot
-  blender --background --python Tools/Blender/build_weapons_v2.py -- --only carbine_556
+  blender --background --python Tools/Blender/build_weapons_v2.py -- --only batch_new
+  blender --background --python Tools/Blender/build_weapons_v2.py -- --only all
+  blender --background --python Tools/Blender/build_weapons_v2.py -- --only dm_sks
 """
 
 import argparse
@@ -30,7 +34,7 @@ import weapon_v2_core as core
 import weapon_v2_baker as baker
 import weapon_v2_preview as preview
 
-# Explicit Single-Owner FBX manifest for ALL 12 v2 Weapon-Pipeline assets (verified by test_worldgen.py)
+# Explicit Single-Owner FBX manifest for ALL 27 v2 Weapon-Pipeline assets (verified by test_worldgen.py)
 OWNED_V2_FBX_FILES = (
     "FP_Viktor_Arms.fbx",
     "WP_Carbine556.fbx",
@@ -40,10 +44,63 @@ OWNED_V2_FBX_FILES = (
     "WP_Shotgun12g.fbx",
     "WP_CombatKnife.fbx",
     "WP_Crowbar.fbx",
+    "WP_PoliceBaton.fbx",
+    "WP_Machete.fbx",
+    "WP_PipeWrench.fbx",
+    "WP_BaseballBat.fbx",
+    "WP_Sledgehammer.fbx",
+    "WP_DmrSks.fbx",
+    "WP_Sniper308.fbx",
     "WP_Mod_Suppressor.fbx",
+    "WP_Mod_MuzzleBrake.fbx",
     "WP_Mod_RedDot.fbx",
+    "WP_Mod_Scope3x.fbx",
+    "WP_Mod_Scope6x.fbx",
     "WP_Mod_ExtMag.fbx",
+    "WP_Mod_QuickMag.fbx",
     "WP_Mod_TacLight.fbx",
+    "WP_Mod_LaserSight.fbx",
+    "WP_Mod_VerticalGrip.fbx",
+    "WP_Mod_Bipod.fbx",
+    "WP_Mod_TacticalStock.fbx",
+)
+
+WEAPON_ALIASES = {
+    "carbine_556": "gun_carbine_556",
+    "fire_axe": "melee_fire_axe",
+    "pistol_9mm": "gun_pistol_9mm",
+    "smg_9mm": "gun_smg_9mm",
+    "shotgun_12g": "gun_shotgun_12g",
+    "combat_knife": "melee_combat_knife",
+    "crowbar": "melee_crowbar",
+    "police_baton": "melee_police_baton",
+    "machete": "melee_machete",
+    "pipe_wrench": "melee_pipe_wrench",
+    "baseball_bat": "melee_baseball_bat",
+    "sledgehammer": "melee_sledgehammer",
+    "dmr_sks": "gun_dmr_sks",
+    "sniper_308": "gun_sniper_308",
+}
+
+NEW_WEAPON_KEYS = (
+    "police_baton",
+    "machete",
+    "pipe_wrench",
+    "baseball_bat",
+    "sledgehammer",
+    "dmr_sks",
+    "sniper_308",
+)
+
+NEW_MOD_IDS = (
+    "mod_muzzle_brake",
+    "mod_scope_3x",
+    "mod_scope_6x",
+    "mod_quick_mag",
+    "mod_laser_sight",
+    "mod_vertical_grip",
+    "mod_bipod",
+    "mod_tactical_stock",
 )
 
 
@@ -209,28 +266,26 @@ def build_and_export_attachment(manifest, att_entry, skip_bake=False, skip_previ
 def main():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(description="ZSE Weapon-Pipeline v2 Single FBX Owner")
-    parser.add_argument(
-        "--only",
-        default="fp_arms",
-        choices=[
-            "fp_arms",
-            "carbine_556",
-            "fire_axe",
-            "pistol_9mm",
-            "smg_9mm",
-            "shotgun_12g",
-            "combat_knife",
-            "crowbar",
+    valid_choices = (
+        ["fp_arms"]
+        + list(WEAPON_ALIASES.keys())
+        + list(NEW_MOD_IDS)
+        + [
             "mod_suppressor",
             "mod_red_dot",
             "mod_extended_mag",
             "mod_tactical_light",
             "mods",
+            "new_mods",
+            "new_weapons",
+            "updated_weapons",
+            "batch_new",
             "pilot",
             "phase2",
             "all",
-        ],
+        ]
     )
+    parser.add_argument("--only", default="fp_arms", choices=valid_choices)
     parser.add_argument("--skip-bake", action="store_true")
     parser.add_argument("--skip-preview", action="store_true")
     args = parser.parse_args(argv)
@@ -242,34 +297,40 @@ def main():
     if args.only in ("fp_arms", "all"):
         build_and_export_fp_arms(manifest, skip_preview=args.skip_preview)
 
-    if args.only in ("carbine_556", "pilot", "all"):
-        build_and_export_weapon(manifest, weapons_by_id["gun_carbine_556"], args.skip_bake, args.skip_preview)
+    target_weapon_ids = []
+    if args.only == "all":
+        target_weapon_ids = [w["weaponId"] for w in manifest["weapons"]]
+    elif args.only == "pilot":
+        target_weapon_ids = ["gun_carbine_556", "melee_fire_axe"]
+    elif args.only == "phase2":
+        target_weapon_ids = ["gun_pistol_9mm", "gun_smg_9mm", "gun_shotgun_12g", "melee_combat_knife", "melee_crowbar"]
+    elif args.only == "new_weapons":
+        target_weapon_ids = [WEAPON_ALIASES[k] for k in NEW_WEAPON_KEYS]
+    elif args.only == "updated_weapons":
+        target_weapon_ids = ["gun_carbine_556", "gun_smg_9mm", "gun_shotgun_12g", "melee_fire_axe"]
+    elif args.only == "batch_new":
+        target_weapon_ids = [WEAPON_ALIASES[k] for k in NEW_WEAPON_KEYS] + [
+            "gun_carbine_556",
+            "gun_smg_9mm",
+            "gun_shotgun_12g",
+            "melee_fire_axe",
+        ]
+    elif args.only in WEAPON_ALIASES:
+        target_weapon_ids = [WEAPON_ALIASES[args.only]]
 
-    if args.only in ("fire_axe", "pilot", "all"):
-        build_and_export_weapon(manifest, weapons_by_id["melee_fire_axe"], args.skip_bake, args.skip_preview)
+    for wid in target_weapon_ids:
+        build_and_export_weapon(manifest, weapons_by_id[wid], args.skip_bake, args.skip_preview)
 
-    if args.only in ("pistol_9mm", "phase2", "all"):
-        build_and_export_weapon(manifest, weapons_by_id["gun_pistol_9mm"], args.skip_bake, args.skip_preview)
-
-    if args.only in ("smg_9mm", "phase2", "all"):
-        build_and_export_weapon(manifest, weapons_by_id["gun_smg_9mm"], args.skip_bake, args.skip_preview)
-
-    if args.only in ("shotgun_12g", "phase2", "all"):
-        build_and_export_weapon(manifest, weapons_by_id["gun_shotgun_12g"], args.skip_bake, args.skip_preview)
-
-    if args.only in ("combat_knife", "phase2", "all"):
-        build_and_export_weapon(manifest, weapons_by_id["melee_combat_knife"], args.skip_bake, args.skip_preview)
-
-    if args.only in ("crowbar", "phase2", "all"):
-        build_and_export_weapon(manifest, weapons_by_id["melee_crowbar"], args.skip_bake, args.skip_preview)
-
+    target_att_ids = []
     if args.only in ("mods", "pilot", "all"):
-        for att in manifest["attachments"]:
-            if att.get("sourceType") == "proxy_reuse" or not att.get("fbxName"):
-                continue
-            build_and_export_attachment(manifest, att, args.skip_bake, args.skip_preview)
+        target_att_ids = [a["itemId"] for a in manifest["attachments"]]
+    elif args.only in ("new_mods", "batch_new"):
+        target_att_ids = list(NEW_MOD_IDS)
     elif args.only in atts_by_id:
-        att = atts_by_id[args.only]
+        target_att_ids = [args.only]
+
+    for aid in target_att_ids:
+        att = atts_by_id[aid]
         if att.get("sourceType") != "proxy_reuse" and att.get("fbxName"):
             build_and_export_attachment(manifest, att, args.skip_bake, args.skip_preview)
 

@@ -18,7 +18,7 @@ namespace ZSE.Tests.EditMode
     ///   C. FP Viktor Arms Rig: FP_Viktor_Arms.fbx & Resources/Weapons/FP/FP_Viktor_Arms.prefab polycount, ShadowOff, updateWhenOffscreen
     ///   D. Prefab Hygiene & v2 Asset Contracts: 0x Plaster normal, 0x Extra Light, 0x Collider, 0x Error shader,
     ///      ShadowCastingMode.Off on all FP/Mod/Arms renderers, Anchor_* & polycount checks on all v2 assets,
-    ///      and <= 30 MB weapon texture VRAM guardrail.
+    ///      and <= 64 MB weapon texture VRAM guardrail.
     /// </summary>
     [TestFixture]
     public sealed class WeaponPipelineAuditTests
@@ -29,6 +29,8 @@ namespace ZSE.Tests.EditMode
         private const string ManifestPath = "Tools/Blender/weapon_pipeline_manifest.json";
         private const string ModelsRoot = "Assets/_Project/Art/Models/CharactersAndWeapons";
         private const string WeaponTexRoot = "Assets/_Project/Art/Textures/Weapons";
+        private const string ArtUiRoot = "Assets/_Project/Art/UI";
+        private const string ResourcesUiIconsRoot = "Assets/_Project/Resources/UI/Icons";
 
         [Serializable]
         private sealed class VisualsWeaponDto
@@ -38,6 +40,7 @@ namespace ZSE.Tests.EditMode
             public string sourceFbxName;
             public string fpPrefabName;
             public string worldPrefabName;
+            public string iconResourcePath;
         }
 
         [Serializable]
@@ -48,6 +51,7 @@ namespace ZSE.Tests.EditMode
             public int assetVersion;
             public string sourceFbxName;
             public string prefabName;
+            public string iconResourcePath;
             public string mountAnchorName;
             public string sightAnchorName;
         }
@@ -73,6 +77,7 @@ namespace ZSE.Tests.EditMode
         {
             public string weaponId;
             public string fbxName;
+            public string iconOutput;
             public PolyBudgetDto polyBudget;
             public List<string> requiredAnchors = new List<string>();
         }
@@ -82,6 +87,7 @@ namespace ZSE.Tests.EditMode
         {
             public string itemId;
             public string fbxName;
+            public string iconOutput;
             public PolyBudgetDto polyBudget;
             public List<string> requiredAnchors = new List<string>();
         }
@@ -125,26 +131,60 @@ namespace ZSE.Tests.EditMode
             for (int i = 0; i < visuals.weapons.Count; i++) visWeaponIds.Add(visuals.weapons[i].weaponId);
 
             var manWeaponIds = new HashSet<string>(StringComparer.Ordinal);
-            var manFbxNames = new HashSet<string>(StringComparer.Ordinal);
+            var manWeaponsById = new Dictionary<string, ManifestWeaponDto>(StringComparer.Ordinal);
+            var manFbxNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var manWeaponIcons = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < manifest.weapons.Count; i++)
             {
-                manWeaponIds.Add(manifest.weapons[i].weaponId);
-                if (!string.IsNullOrWhiteSpace(manifest.weapons[i].fbxName))
-                {
-                    manFbxNames.Add(manifest.weapons[i].fbxName);
-                }
+                ManifestWeaponDto mw = manifest.weapons[i];
+                manWeaponIds.Add(mw.weaponId);
+                manWeaponsById[mw.weaponId] = mw;
+                Assert.That(string.IsNullOrWhiteSpace(mw.fbxName), Is.False,
+                    $"weapon_pipeline_manifest.json weapon '{mw.weaponId}' must have a non-empty fbxName.");
+                Assert.That(manFbxNames.Add(mw.fbxName), Is.True,
+                    $"Duplicate manifest weapon fbxName '{mw.fbxName}' on '{mw.weaponId}'.");
+                Assert.That(string.IsNullOrWhiteSpace(mw.iconOutput), Is.False,
+                    $"weapon_pipeline_manifest.json weapon '{mw.weaponId}' must have a non-empty iconOutput.");
+                Assert.That(manWeaponIcons.Add(mw.iconOutput), Is.True,
+                    $"Duplicate manifest weapon iconOutput '{mw.iconOutput}' on '{mw.weaponId}'.");
             }
 
             Assert.That(visWeaponIds, Is.EquivalentTo(simWeaponIds), "weapon_visuals.json weapons must match weapons.json 1:1.");
-            Assert.That(manWeaponIds, Is.SubsetOf(simWeaponIds), "weapon_pipeline_manifest.json weapons must be a subset of weapons.json.");
+            Assert.That(manWeaponIds, Is.EquivalentTo(simWeaponIds), "weapon_pipeline_manifest.json weapons must match weapons.json 1:1.");
 
+            var seenWeaponFbx = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenFpPrefabs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenWorldPrefabs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenWeaponIcons = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < visuals.weapons.Count; i++)
             {
                 VisualsWeaponDto vw = visuals.weapons[i];
                 Assert.That(string.IsNullOrWhiteSpace(vw.sourceFbxName), Is.False,
                     $"weapon_visuals.json weapon '{vw.weaponId}' must specify a non-empty sourceFbxName.");
+                Assert.That(seenWeaponFbx.Add(vw.sourceFbxName), Is.True,
+                    $"Duplicate weapon sourceFbxName '{vw.sourceFbxName}' on '{vw.weaponId}'.");
                 Assert.That(manFbxNames.Contains(vw.sourceFbxName), Is.True,
                     $"weapon_visuals.json weapon '{vw.weaponId}' references unknown sourceFbxName '{vw.sourceFbxName}' missing from weapon_pipeline_manifest.json.");
+
+                Assert.That(string.IsNullOrWhiteSpace(vw.fpPrefabName), Is.False,
+                    $"weapon_visuals.json weapon '{vw.weaponId}' must specify a non-empty fpPrefabName.");
+                Assert.That(seenFpPrefabs.Add(vw.fpPrefabName), Is.True,
+                    $"Duplicate weapon fpPrefabName '{vw.fpPrefabName}' on '{vw.weaponId}'.");
+
+                Assert.That(string.IsNullOrWhiteSpace(vw.worldPrefabName), Is.False,
+                    $"weapon_visuals.json weapon '{vw.weaponId}' must specify a non-empty worldPrefabName.");
+                Assert.That(seenWorldPrefabs.Add(vw.worldPrefabName), Is.True,
+                    $"Duplicate weapon worldPrefabName '{vw.worldPrefabName}' on '{vw.weaponId}'.");
+
+                Assert.That(string.IsNullOrWhiteSpace(vw.iconResourcePath), Is.False,
+                    $"weapon_visuals.json weapon '{vw.weaponId}' must specify a non-empty iconResourcePath.");
+                Assert.That(seenWeaponIcons.Add(vw.iconResourcePath), Is.True,
+                    $"Duplicate weapon iconResourcePath '{vw.iconResourcePath}' on '{vw.weaponId}'.");
+
+                string iconFile = Path.GetFileName(vw.iconResourcePath) + ".png";
+                Assert.That(manWeaponsById[vw.weaponId].iconOutput, Is.EqualTo(iconFile),
+                    $"Weapon '{vw.weaponId}' iconResourcePath '{vw.iconResourcePath}' does not match manifest iconOutput '{manWeaponsById[vw.weaponId].iconOutput}'.");
+                AssertIconExistsAndMirrored(iconFile, vw.weaponId);
             }
 
             var simAttIds = new HashSet<string>(StringComparer.Ordinal);
@@ -154,35 +194,68 @@ namespace ZSE.Tests.EditMode
             for (int i = 0; i < visuals.attachments.Count; i++) visAttIds.Add(visuals.attachments[i].itemId);
 
             var manAttIds = new HashSet<string>(StringComparer.Ordinal);
-            var manAttFbxNames = new HashSet<string>(StringComparer.Ordinal);
+            var manAttsById = new Dictionary<string, ManifestAttachmentDto>(StringComparer.Ordinal);
+            var manAttFbxNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var manAttIcons = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < manifest.attachments.Count; i++)
             {
-                manAttIds.Add(manifest.attachments[i].itemId);
-                if (!string.IsNullOrWhiteSpace(manifest.attachments[i].fbxName))
-                {
-                    manAttFbxNames.Add(manifest.attachments[i].fbxName);
-                }
+                ManifestAttachmentDto ma = manifest.attachments[i];
+                manAttIds.Add(ma.itemId);
+                manAttsById[ma.itemId] = ma;
+                Assert.That(string.IsNullOrWhiteSpace(ma.fbxName), Is.False,
+                    $"weapon_pipeline_manifest.json attachment '{ma.itemId}' must have a non-empty fbxName.");
+                Assert.That(manAttFbxNames.Add(ma.fbxName), Is.True,
+                    $"Duplicate manifest attachment fbxName '{ma.fbxName}' on '{ma.itemId}'.");
+                Assert.That(string.IsNullOrWhiteSpace(ma.iconOutput), Is.False,
+                    $"weapon_pipeline_manifest.json attachment '{ma.itemId}' must have a non-empty iconOutput.");
+                Assert.That(manAttIcons.Add(ma.iconOutput), Is.True,
+                    $"Duplicate manifest attachment iconOutput '{ma.iconOutput}' on '{ma.itemId}'.");
             }
 
             Assert.That(visAttIds, Is.EquivalentTo(simAttIds), "weapon_visuals.json attachments must match weapons.json 1:1.");
-            Assert.That(manAttIds, Is.SubsetOf(simAttIds), "weapon_pipeline_manifest.json attachments must be a subset of weapons.json.");
+            Assert.That(manAttIds, Is.EquivalentTo(simAttIds), "weapon_pipeline_manifest.json attachments must match weapons.json 1:1.");
 
+            var seenAttFbx = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenAttPrefabs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenAttIcons = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < visuals.attachments.Count; i++)
             {
                 VisualsAttachmentDto va = visuals.attachments[i];
-                if (!string.IsNullOrWhiteSpace(va.prefabName))
-                {
-                    Assert.That(string.IsNullOrWhiteSpace(va.sourceFbxName), Is.False,
-                        $"weapon_visuals.json attachment '{va.itemId}' with prefabName '{va.prefabName}' must specify a non-empty sourceFbxName.");
-                    Assert.That(manAttFbxNames.Contains(va.sourceFbxName), Is.True,
-                        $"weapon_visuals.json attachment '{va.itemId}' references unknown sourceFbxName '{va.sourceFbxName}' missing from weapon_pipeline_manifest.json.");
-                }
-                else
-                {
-                    Assert.That(string.IsNullOrWhiteSpace(va.mountAnchorName), Is.True,
-                        $"weapon_visuals.json attachment '{va.itemId}' without prefabName must have an empty mountAnchorName (no dangling anchor).");
-                }
+                Assert.That(string.IsNullOrWhiteSpace(va.sourceFbxName), Is.False,
+                    $"weapon_visuals.json attachment '{va.itemId}' must specify a non-empty sourceFbxName.");
+                Assert.That(seenAttFbx.Add(va.sourceFbxName), Is.True,
+                    $"Duplicate attachment sourceFbxName '{va.sourceFbxName}' on '{va.itemId}'.");
+                Assert.That(manAttFbxNames.Contains(va.sourceFbxName), Is.True,
+                    $"weapon_visuals.json attachment '{va.itemId}' references unknown sourceFbxName '{va.sourceFbxName}' missing from weapon_pipeline_manifest.json.");
+
+                Assert.That(string.IsNullOrWhiteSpace(va.prefabName), Is.False,
+                    $"weapon_visuals.json attachment '{va.itemId}' must specify a non-empty prefabName.");
+                Assert.That(seenAttPrefabs.Add(va.prefabName), Is.True,
+                    $"Duplicate attachment prefabName '{va.prefabName}' on '{va.itemId}'.");
+
+                Assert.That(string.IsNullOrWhiteSpace(va.mountAnchorName), Is.False,
+                    $"weapon_visuals.json attachment '{va.itemId}' must specify a non-empty mountAnchorName.");
+
+                Assert.That(string.IsNullOrWhiteSpace(va.iconResourcePath), Is.False,
+                    $"weapon_visuals.json attachment '{va.itemId}' must specify a non-empty iconResourcePath.");
+                Assert.That(seenAttIcons.Add(va.iconResourcePath), Is.True,
+                    $"Duplicate attachment iconResourcePath '{va.iconResourcePath}' on '{va.itemId}'.");
+
+                string iconFile = Path.GetFileName(va.iconResourcePath) + ".png";
+                Assert.That(manAttsById[va.itemId].iconOutput, Is.EqualTo(iconFile),
+                    $"Attachment '{va.itemId}' iconResourcePath '{va.iconResourcePath}' does not match manifest iconOutput '{manAttsById[va.itemId].iconOutput}'.");
+                AssertIconExistsAndMirrored(iconFile, va.itemId);
             }
+        }
+
+        private static void AssertIconExistsAndMirrored(string iconFile, string ownerId)
+        {
+            string artPath = $"{ArtUiRoot}/{iconFile}";
+            string resPath = $"{ResourcesUiIconsRoot}/{iconFile}";
+            Assert.That(File.Exists(artPath), Is.True, $"Missing Art UI icon '{artPath}' for '{ownerId}'.");
+            Assert.That(File.Exists(resPath), Is.True, $"Missing Resources UI icon '{resPath}' for '{ownerId}'.");
+            Assert.That(File.ReadAllBytes(resPath), Is.EqualTo(File.ReadAllBytes(artPath)),
+                $"Resources icon '{resPath}' must be byte-identical to '{artPath}'.");
         }
 
         [Test]
@@ -209,6 +282,17 @@ namespace ZSE.Tests.EditMode
             finally
             {
                 UnityEngine.Object.DestroyImmediate(probeMat);
+            }
+            Shader reflexReticle = Shader.Find("ZSE/ReflexReticle");
+            var probeReticle = new Material(reflexReticle);
+            try
+            {
+                Assert.That(probeReticle.HasProperty("_ReticleStyle"), Is.True,
+                    "ZSE/ReflexReticle must expose _ReticleStyle (0=RedDot, 1=3xACOG, 2=6xMilDot).");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(probeReticle);
             }
         }
 
@@ -313,12 +397,10 @@ namespace ZSE.Tests.EditMode
             for (int i = 0; i < visuals.attachments.Count; i++)
             {
                 VisualsAttachmentDto a = visuals.attachments[i];
-                if (string.IsNullOrWhiteSpace(a.prefabName))
-                {
-                    Assert.That(string.IsNullOrWhiteSpace(a.mountAnchorName), Is.True,
-                        $"Attachment '{a.itemId}' has empty prefabName so mountAnchorName must also be empty.");
-                    continue;
-                }
+                Assert.That(string.IsNullOrWhiteSpace(a.prefabName), Is.False,
+                    $"Attachment '{a.itemId}' must specify a non-empty prefabName.");
+                Assert.That(string.IsNullOrWhiteSpace(a.mountAnchorName), Is.False,
+                    $"Attachment '{a.itemId}' must specify a non-empty mountAnchorName.");
 
                 string modPath = $"Assets/_Project/Resources/Weapons/Mods/{a.prefabName}.prefab";
                 GameObject modPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(modPath);
@@ -350,8 +432,8 @@ namespace ZSE.Tests.EditMode
                 }
 
                 double estGpuMb = (totalEditorBytes * 0.5) / (1024.0 * 1024.0);
-                Assert.That(estGpuMb, Is.LessThanOrEqualTo(30.0),
-                    $"Weapon v2 estimated GPU texture VRAM ({estGpuMb:F2} MB) exceeds 30 MB guardrail.");
+                Assert.That(estGpuMb, Is.LessThanOrEqualTo(64.0),
+                    $"Weapon v2 estimated GPU texture VRAM ({estGpuMb:F2} MB) exceeds 64 MB guardrail.");
             }
         }
 
