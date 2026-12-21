@@ -1339,13 +1339,8 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            int gridTotal = loadout.GetTotalCount(targetAmmo);
-            int targetReserve = Math.Max(0, gridTotal - _combatState.AmmoInMagazine);
-            int delta = targetReserve - _combatState.AmmoInReserve;
-            if (delta > 0)
-            {
-                _combatState.AddReserveAmmo(delta);
-            }
+            int backpackTotal = loadout.BackpackGrid.GetCount(targetAmmo);
+            _combatState.SyncAmmoFromBackpackCount(backpackTotal);
         }
 
         public GameObject GetMountedAttachmentObject(WeaponAttachmentFlags singleFlag)

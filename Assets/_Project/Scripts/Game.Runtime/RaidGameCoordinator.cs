@@ -623,12 +623,24 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            bool added = _session.TryAddRaidLoot(itemId, quantity, preferSecureContainer);
-            if (added && _combatBridge != null)
+            string activeAmmoId = GetActiveRaidAmmoItemId();
+            bool affectsActiveAmmo = _combatBridge != null &&
+                                     _session.CurrentRaid != null &&
+                                     string.Equals(itemId, activeAmmoId, StringComparison.Ordinal);
+            if (affectsActiveAmmo)
             {
-                if (string.Equals(itemId, GetActiveRaidAmmoItemId(), StringComparison.Ordinal))
+                // Issue #52: Reconcile spent rounds before adding loot so BackpackGrid never duplicates them.
+                _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, activeAmmoId);
+            }
+
+            int bpBefore = affectsActiveAmmo ? _session.CurrentRaid.BackpackGrid.GetCount(activeAmmoId) : 0;
+            bool added = _session.TryAddRaidLoot(itemId, quantity, preferSecureContainer);
+            if (added && affectsActiveAmmo)
+            {
+                int bpAfter = _session.CurrentRaid.BackpackGrid.GetCount(activeAmmoId);
+                if (bpAfter > bpBefore)
                 {
-                    _combatBridge.CombatState.AddReserveAmmo(quantity);
+                    _combatBridge.SyncReserveAmmoFromLoadout(_session.CurrentRaid, activeAmmoId);
                 }
             }
 

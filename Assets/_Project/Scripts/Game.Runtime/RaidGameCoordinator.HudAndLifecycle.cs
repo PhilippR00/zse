@@ -285,10 +285,39 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
+            string activeAmmoId = GetActiveRaidAmmoItemId();
+            InventoryGrid sourceGrid = inSecureContainer ? _session.CurrentRaid.SecureGrid : _session.CurrentRaid.BackpackGrid;
+            GridItemPlacement sourceItem = sourceGrid.FindByInstanceId(instanceId);
+            bool affectsActiveAmmo = _combatBridge != null &&
+                                     sourceItem != null &&
+                                     string.Equals(sourceItem.ItemId, activeAmmoId, StringComparison.Ordinal);
+            if (affectsActiveAmmo && IsAuthority)
+            {
+                _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, activeAmmoId);
+            }
+
             if (!_session.TrySplitRaidItem(inSecureContainer, instanceId, out GridItemPlacement newStack, targetX, targetY, targetRotated, targetInSecureContainer))
             {
                 _inventoryOverlay?.SetFeedback("Kein freier Platz zum Teilen!");
+                if (affectsActiveAmmo)
+                {
+                    RefreshInventoryOverlay();
+                }
+
                 return false;
+            }
+
+            if (affectsActiveAmmo)
+            {
+                bool destSecure = targetInSecureContainer ?? inSecureContainer;
+                if (destSecure != inSecureContainer)
+                {
+                    _combatBridge.SyncReserveAmmoFromLoadout(_session.CurrentRaid, activeAmmoId);
+                    if (IsAuthority)
+                    {
+                        RefreshRaidHud();
+                    }
+                }
             }
 
             _proceduralAudio?.PlayLootPickup();

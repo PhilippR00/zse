@@ -517,7 +517,7 @@ namespace ZSE.Core.Simulation
                     _firearmDisplayName = Config.FirearmDisplayName;
                 }
 
-                int totalAmmoForCaliber = HasFirearm ? Math.Max(0, loadout.GetTotalCount(newAmmoId)) : 0;
+                int totalAmmoForCaliber = HasFirearm ? Math.Max(0, loadout.CarriedItems.GetCount(newAmmoId)) : 0;
                 _activeFireMode = _firearmStats.DefaultFireMode;
                 _burstShotsRemaining = 0;
                 _currentSpreadBloomDegrees = 0f;
@@ -1095,6 +1095,30 @@ namespace ZSE.Core.Simulation
             {
                 AmmoInReserve += amount;
             }
+        }
+
+        public void SetReserveAmmo(int reserve)
+        {
+            AmmoInReserve = Math.Max(0, reserve);
+            if (IsReloading && AmmoInReserve <= 0)
+            {
+                CancelReload();
+            }
+        }
+
+        /// <summary>
+        /// Issue #52: Reconciles live magazine + reserve ammo strictly against the active backpack count
+        /// (never Secure Container ammo), preventing duplication when ammo is moved to Secure or dropped.
+        /// </summary>
+        public void SyncAmmoFromBackpackCount(int backpackTotal)
+        {
+            int clampedTotal = Math.Max(0, backpackTotal);
+            if (AmmoInMagazine > clampedTotal)
+            {
+                AmmoInMagazine = clampedTotal;
+            }
+
+            SetReserveAmmo(clampedTotal - AmmoInMagazine);
         }
 
         /// <summary>
