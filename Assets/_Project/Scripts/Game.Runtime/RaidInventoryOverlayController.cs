@@ -1610,27 +1610,8 @@ namespace ZSE.Game.Runtime
             Texture2D serialized = itemId switch
             {
                 "melee_crowbar" => _iconCrowbar,
-                "melee_police_baton" => _iconCrowbar,
-                "melee_pipe_wrench" => _iconCrowbar,
-                "melee_combat_knife" => null,
-                "melee_machete" => null,
-                "melee_baseball_bat" => null,
-                "melee_fire_axe" => null,
-                "melee_sledgehammer" => null,
                 "gun_pistol_9mm" => _iconPistol,
-                "gun_dmr_sks" => null,
-                "gun_sniper_308" => null,
                 "ammo_9mm" => _iconAmmo,
-                "ammo_762" => null,
-                "ammo_308" => null,
-                "mod_muzzle_brake" => null,
-                "mod_scope_3x" => null,
-                "mod_scope_6x" => null,
-                "mod_quick_mag" => null,
-                "mod_laser_sight" => null,
-                "mod_vertical_grip" => null,
-                "mod_bipod" => null,
-                "mod_tactical_stock" => null,
                 "med_antidote" => _iconAntidote,
                 "med_bandage" => _iconBandage,
                 "loot_med_kit" => _iconMedkit,
@@ -1639,7 +1620,6 @@ namespace ZSE.Game.Runtime
                 "loot_vehicle_parts" => _iconVehicleParts,
                 "loot_med_supplies" => _iconMedSupplies,
                 "loot_scrap_metal" => _iconScrap,
-                "loot_electronics" => _iconScrap,
                 _ => null
             };
 

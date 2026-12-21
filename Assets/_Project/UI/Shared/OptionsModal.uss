@@ -464,6 +464,14 @@ MAIN OPTIONS MODAL CARD (Top Tabs + Scrollable Body)
     min-width: 72px;
 }
 
+.options-segment-btn-fps {
+    min-width: 56px;
+}
+
+.options-segment-btn-fps-wide {
+    min-width: 120px;
+}
+
 .options-segment-btn-last {
     margin-right: 0;
 }

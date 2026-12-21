@@ -1888,9 +1888,10 @@ namespace ZSE.Game.Runtime
                 }
                 else if (string.Equals(trimmedId, pState.Loadout.AmmoItemId, StringComparison.Ordinal))
                 {
-                    int remainingTotal = pState.Loadout.GetTotalCount(trimmedId);
-                    int nextReserve = Math.Max(0, remainingTotal - pState.AmmoInMag);
-                    int nextMag = Math.Min(pState.AmmoInMag, remainingTotal);
+                    // Issue #52: Only BackpackGrid ammo feeds magazine + reserve (never Secure Container ammo).
+                    int remainingBackpack = pState.Loadout.BackpackGrid.GetCount(trimmedId);
+                    int nextMag = Math.Min(pState.AmmoInMag, remainingBackpack);
+                    int nextReserve = Math.Max(0, remainingBackpack - nextMag);
                     pSys.UpdateAmmoAndSurvival(senderId, nextMag, nextReserve, pState.LegStamina, pState.ArmStamina);
                     PushAuthoritativeState();
                 }
@@ -2260,7 +2261,7 @@ namespace ZSE.Game.Runtime
                 firearmId = activeRaid.FirearmWeaponId ?? string.Empty;
                 ammoId = !string.IsNullOrWhiteSpace(activeRaid.AmmoItemId) ? activeRaid.AmmoItemId : ammoId;
                 attachments = (ushort)activeRaid.FirearmAttachments;
-                totalAmmo = activeRaid.GetTotalCount(ammoId);
+                totalAmmo = activeRaid.BackpackGrid.GetCount(ammoId);
                 bandages = activeRaid.GetTotalCount(iCfg.BandageItemId);
                 medkits = activeRaid.GetTotalCount(iCfg.MedkitItemId);
                 food = activeRaid.GetTotalCount(iCfg.FoodItemId);

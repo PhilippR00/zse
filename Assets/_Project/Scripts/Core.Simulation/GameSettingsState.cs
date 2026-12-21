@@ -748,7 +748,7 @@ namespace ZSE.Core.Simulation
 
         public static int[] GetSupportedFpsLimits()
         {
-            return new[] { 0, 60, 120, 144, 165, 240 };
+            return new[] { 60, 120, 144, 0 };
         }
 
         public static int NormalizeFpsLimit(int fpsLimit)
@@ -761,13 +761,19 @@ namespace ZSE.Core.Simulation
             int[] supported = GetSupportedFpsLimits();
             int best = 0;
             int bestDiff = int.MaxValue;
-            for (int i = 1; i < supported.Length; i++)
+            for (int i = 0; i < supported.Length; i++)
             {
-                int diff = Math.Abs(supported[i] - fpsLimit);
+                int candidate = supported[i];
+                if (candidate <= 0)
+                {
+                    continue;
+                }
+
+                int diff = Math.Abs(candidate - fpsLimit);
                 if (diff < bestDiff)
                 {
                     bestDiff = diff;
-                    best = supported[i];
+                    best = candidate;
                 }
             }
 

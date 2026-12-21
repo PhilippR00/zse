@@ -106,16 +106,96 @@ namespace ZSE.Tests.PlayMode
             Assert.That(ctrl.Root.Q<Button>("options-display-fullscreen-btn").ClassListContains("options-segment-btn-active"), Is.False);
 
             Toggle vsyncToggle = ctrl.Root.Q<Toggle>("options-display-vsync-toggle");
-            DropdownField fpsDropdown = ctrl.Root.Q<DropdownField>("options-display-fps-dropdown");
+            Button fps60Btn = ctrl.Root.Q<Button>("options-display-fps-60-btn");
+            Button fps120Btn = ctrl.Root.Q<Button>("options-display-fps-120-btn");
+            Button fps144Btn = ctrl.Root.Q<Button>("options-display-fps-144-btn");
+            Button fpsUnlimitedBtn = ctrl.Root.Q<Button>("options-display-fps-unlimited-btn");
             Slider fovSlider = ctrl.Root.Q<Slider>("options-display-fov-slider");
+
+            // Issue #49: Legacy dropdown replaced by 4 always-clickable segmented buttons (60, 120, 144, UNBEGRENZT)
+            Assert.That(ctrl.Root.Q<DropdownField>("options-display-fps-dropdown"), Is.Null);
+            Assert.That(fps60Btn, Is.Not.Null);
+            Assert.That(fps120Btn, Is.Not.Null);
+            Assert.That(fps144Btn, Is.Not.Null);
+            Assert.That(fpsUnlimitedBtn, Is.Not.Null);
+            Assert.That(vsyncToggle.value, Is.True);
+            Assert.That(fps60Btn.enabledSelf, Is.True);
+            Assert.That(fps120Btn.enabledSelf, Is.True);
+            Assert.That(fps144Btn.enabledSelf, Is.True);
+            Assert.That(fpsUnlimitedBtn.enabledSelf, Is.True);
+            Assert.That(fpsUnlimitedBtn.ClassListContains("options-segment-btn-active"), Is.True);
+            Assert.That(fps60Btn.worldBound.xMax, Is.LessThanOrEqualTo(fps120Btn.worldBound.xMin + 1f));
+            Assert.That(fps120Btn.worldBound.xMax, Is.LessThanOrEqualTo(fps144Btn.worldBound.xMin + 1f));
+            Assert.That(fps144Btn.worldBound.xMax, Is.LessThanOrEqualTo(fpsUnlimitedBtn.worldBound.xMin + 1f));
+            VisualElement optionsCard = ctrl.Root.Q("options-modal-card");
+            Assert.That(fpsUnlimitedBtn.worldBound.xMax, Is.LessThanOrEqualTo(optionsCard.worldBound.xMax + 1f));
+
+            // Clicking 60 while VSync is ON works immediately and disables VSync
+            ClickButton(fps60Btn);
+            simulate.FrameUpdate();
+            Assert.That(lastChangedSettings.VSyncEnabled, Is.False);
+            Assert.That(vsyncToggle.value, Is.False);
+            Assert.That(lastChangedSettings.FpsLimit, Is.EqualTo(60));
+            Assert.That(fps60Btn.ClassListContains("options-segment-btn-active"), Is.True);
+            DisplayApplyOutcome apply60 = DisplaySettingsApplier.ComputeApplyRequest(lastChangedSettings, 1920, 1080);
+            Assert.That(apply60.VSyncEnabled, Is.False);
+            Assert.That(apply60.TargetFrameRate, Is.EqualTo(60));
+
+            // Turning VSync ON keeps all 4 buttons clickable while applier yields targetFrameRate -1
+            vsyncToggle.value = true;
+            simulate.FrameUpdate();
+            Assert.That(fps60Btn.enabledSelf, Is.True);
+            Assert.That(fps120Btn.enabledSelf, Is.True);
+            Assert.That(fps144Btn.enabledSelf, Is.True);
+            Assert.That(fpsUnlimitedBtn.enabledSelf, Is.True);
+            DisplayApplyOutcome applyVsyncOn = DisplaySettingsApplier.ComputeApplyRequest(lastChangedSettings, 1920, 1080);
+            Assert.That(applyVsyncOn.VSyncEnabled, Is.True);
+            Assert.That(applyVsyncOn.TargetFrameRate, Is.EqualTo(-1));
+
+            // Clicking 120 while VSync is ON disables VSync and sets 120 FPS
+            ClickButton(fps120Btn);
+            simulate.FrameUpdate();
+            Assert.That(lastChangedSettings.VSyncEnabled, Is.False);
+            Assert.That(lastChangedSettings.FpsLimit, Is.EqualTo(120));
+            Assert.That(fps120Btn.ClassListContains("options-segment-btn-active"), Is.True);
+            DisplayApplyOutcome apply120 = DisplaySettingsApplier.ComputeApplyRequest(lastChangedSettings, 1920, 1080);
+            Assert.That(apply120.VSyncEnabled, Is.False);
+            Assert.That(apply120.TargetFrameRate, Is.EqualTo(120));
+
+            // Clicking Unbegrenzt with VSync ON leaves VSync ON; with VSync OFF leaves VSync OFF
+            vsyncToggle.value = true;
+            simulate.FrameUpdate();
+            ClickButton(fpsUnlimitedBtn);
+            simulate.FrameUpdate();
+            Assert.That(lastChangedSettings.VSyncEnabled, Is.True);
+            Assert.That(lastChangedSettings.FpsLimit, Is.EqualTo(0));
+            Assert.That(fpsUnlimitedBtn.ClassListContains("options-segment-btn-active"), Is.True);
+            DisplayApplyOutcome applyUnlimitedVsync = DisplaySettingsApplier.ComputeApplyRequest(lastChangedSettings, 1920, 1080);
+            Assert.That(applyUnlimitedVsync.VSyncEnabled, Is.True);
+            Assert.That(applyUnlimitedVsync.TargetFrameRate, Is.EqualTo(-1));
+
             vsyncToggle.value = false;
             simulate.FrameUpdate();
-            Assert.That(fpsDropdown.enabledSelf, Is.True);
-            fpsDropdown.value = "144 FPS";
+            ClickButton(fpsUnlimitedBtn);
+            simulate.FrameUpdate();
+            Assert.That(lastChangedSettings.VSyncEnabled, Is.False);
+            Assert.That(lastChangedSettings.FpsLimit, Is.EqualTo(0));
+            DisplayApplyOutcome applyUnlimited = DisplaySettingsApplier.ComputeApplyRequest(lastChangedSettings, 1920, 1080);
+            Assert.That(applyUnlimited.VSyncEnabled, Is.False);
+            Assert.That(applyUnlimited.TargetFrameRate, Is.EqualTo(-1));
+
+            // Clicking 144 while VSync is ON disables VSync and sets 144 FPS
+            vsyncToggle.value = true;
+            simulate.FrameUpdate();
+            ClickButton(fps144Btn);
             fovSlider.value = 90f;
             simulate.FrameUpdate();
             Assert.That(lastChangedSettings.VSyncEnabled, Is.False);
             Assert.That(lastChangedSettings.FpsLimit, Is.EqualTo(144));
+            Assert.That(fps144Btn.ClassListContains("options-segment-btn-active"), Is.True);
+            DisplayApplyOutcome apply144 = DisplaySettingsApplier.ComputeApplyRequest(lastChangedSettings, 1920, 1080);
+            Assert.That(apply144.VSyncEnabled, Is.False);
+            Assert.That(apply144.TargetFrameRate, Is.EqualTo(144));
             Assert.That(lastChangedSettings.FieldOfView, Is.EqualTo(90f).Within(0.1f));
             Assert.That(ctrl.Root.Q<Label>("options-display-fov-value").text, Is.EqualTo("90°"));
 
@@ -228,6 +308,11 @@ namespace ZSE.Tests.PlayMode
             Assert.That(lastChangedSettings.UseNativeResolutionInFullscreen, Is.True);
             Assert.That(lastChangedSettings.VSyncEnabled, Is.True);
             Assert.That(lastChangedSettings.FpsLimit, Is.EqualTo(0));
+            Assert.That(fpsUnlimitedBtn.ClassListContains("options-segment-btn-active"), Is.True);
+            Assert.That(fps60Btn.enabledSelf, Is.True);
+            Assert.That(fps120Btn.enabledSelf, Is.True);
+            Assert.That(fps144Btn.enabledSelf, Is.True);
+            Assert.That(fpsUnlimitedBtn.enabledSelf, Is.True);
             Assert.That(lastChangedSettings.Graphics.QualityPreset, Is.EqualTo(GraphicsQualityPreset.High));
             Assert.That(lastChangedSettings.Audio.MasterVolume, Is.EqualTo(1.0f).Within(0.01f));
             Assert.That(lastChangedSettings.Controls.InvertYAxis, Is.False);
@@ -668,6 +753,76 @@ namespace ZSE.Tests.PlayMode
             float pitchBefore = coord.PlayerController.CurrentPitchDegrees;
             coord.PlayerController.ApplyLookDelta(new Vector2(0f, 10f));
             Assert.That(coord.PlayerController.CurrentPitchDegrees, Is.GreaterThan(pitchBefore));
+        }
+
+        [UnityTest]
+        public IEnumerator Issue49_FpsLimitButtons_WorkWithVsyncOn_AndPersistAllFourOptions()
+        {
+            AsyncOperation loadHub = SceneManager.LoadSceneAsync("Hub_Bunker", LoadSceneMode.Single);
+            while (!loadHub.isDone) yield return null;
+            yield return null;
+            yield return null;
+
+            ZseGameApp app = ZseGameApp.Instance;
+            HubBunkerUiController hubUi = UnityEngine.Object.FindAnyObjectByType<HubBunkerUiController>();
+            OptionsModalController optionsModal = UnityEngine.Object.FindAnyObjectByType<OptionsModalController>();
+            Assert.That(app, Is.Not.Null);
+            Assert.That(hubUi, Is.Not.Null);
+            Assert.That(optionsModal, Is.Not.Null);
+
+            string settingsDir = Path.Combine(_tempRoot, "ZSE_Settings_Issue49");
+            app.ConfigureIsolatedSettingsStore(settingsDir, reloadSettings: true);
+            var freshStore = new GameSettingsStore(settingsDir);
+            yield return null;
+
+            ClickButton(hubUi.Root.Q<Button>("menu-options-button"));
+            yield return null;
+
+            Toggle vsyncToggle = optionsModal.Root.Q<Toggle>("options-display-vsync-toggle");
+            Button fps60Btn = optionsModal.Root.Q<Button>("options-display-fps-60-btn");
+            Button fps120Btn = optionsModal.Root.Q<Button>("options-display-fps-120-btn");
+            Button fps144Btn = optionsModal.Root.Q<Button>("options-display-fps-144-btn");
+            Button fpsUnlimitedBtn = optionsModal.Root.Q<Button>("options-display-fps-unlimited-btn");
+
+            Assert.That(vsyncToggle, Is.Not.Null);
+            Assert.That(fps60Btn, Is.Not.Null);
+            Assert.That(fps120Btn, Is.Not.Null);
+            Assert.That(fps144Btn, Is.Not.Null);
+            Assert.That(fpsUnlimitedBtn, Is.Not.Null);
+            Assert.That(app.GameSettings.VSyncEnabled, Is.True);
+            Assert.That(fps60Btn.enabledSelf, Is.True);
+            Assert.That(fps120Btn.enabledSelf, Is.True);
+            Assert.That(fps144Btn.enabledSelf, Is.True);
+            Assert.That(fpsUnlimitedBtn.enabledSelf, Is.True);
+
+            int[] cappedLimits = { 60, 120, 144 };
+            Button[] cappedButtons = { fps60Btn, fps120Btn, fps144Btn };
+            for (int i = 0; i < cappedLimits.Length; i++)
+            {
+                // Turn VSync back ON before each cap click to confirm caps always work immediately
+                vsyncToggle.value = true;
+                yield return null;
+
+                int expectedFps = cappedLimits[i];
+                ClickButton(cappedButtons[i]);
+                yield return null;
+
+                Assert.That(app.GameSettings.VSyncEnabled, Is.False);
+                Assert.That(app.GameSettings.FpsLimit, Is.EqualTo(expectedFps));
+                Assert.That(QualitySettings.vSyncCount, Is.EqualTo(0));
+                Assert.That(Application.targetFrameRate, Is.EqualTo(expectedFps));
+
+                GameSettingsState reloadedCap = freshStore.Load();
+                Assert.That(reloadedCap.VSyncEnabled, Is.False);
+                Assert.That(reloadedCap.FpsLimit, Is.EqualTo(expectedFps));
+            }
+
+            ClickButton(fpsUnlimitedBtn);
+            yield return null;
+
+            Assert.That(app.GameSettings.FpsLimit, Is.EqualTo(0));
+            Assert.That(Application.targetFrameRate, Is.EqualTo(-1));
+            Assert.That(freshStore.Load().FpsLimit, Is.EqualTo(0));
         }
 
         private static IEnumerator CaptureScreenPng(string relativePath)

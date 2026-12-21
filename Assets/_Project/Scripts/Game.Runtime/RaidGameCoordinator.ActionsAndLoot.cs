@@ -85,8 +85,10 @@ namespace ZSE.Game.Runtime
             // BUG-057: Check & insert into authoritative Client loadout BEFORE consuming the container!
             // If Client's backpack is full, send a toast RPC and leave the container/drop intact.
             CoopRaidParticipantState p = null;
+            int addedToBackpack = 0;
             if (_participantSystem != null && _participantSystem.TryGetParticipant(clientId, out p) && p.Loadout != null)
             {
+                int bpBefore = p.Loadout.BackpackGrid.GetCount(itemId);
                 if (!p.Loadout.TryAddFoundLoot(itemId, quantity, preferSecure))
                 {
                     if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
@@ -100,6 +102,8 @@ namespace ZSE.Game.Runtime
 
                     return false;
                 }
+
+                addedToBackpack = p.Loadout.BackpackGrid.GetCount(itemId) - bpBefore;
             }
 
             if (!nearest.TryConsumeForRemoteClient(this))
@@ -107,13 +111,14 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
-            if (p != null && p.Loadout != null && string.Equals(itemId, p.Loadout.AmmoItemId, StringComparison.Ordinal))
+            if (p != null && p.Loadout != null && addedToBackpack > 0 &&
+                string.Equals(itemId, p.Loadout.AmmoItemId, StringComparison.Ordinal))
             {
-                // BUG-052: Book looted ammo directly onto authoritative AmmoReserve so Clients can reload immediately.
+                // Issue #52 / BUG-052: Book only backpack-looted ammo onto authoritative AmmoReserve (never Secure Container ammo).
                 _participantSystem.UpdateAmmoAndSurvival(
                     clientId,
                     p.AmmoInMag,
-                    p.AmmoReserve + quantity,
+                    p.AmmoReserve + addedToBackpack,
                     p.LegStamina,
                     p.ArmStamina);
                 if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
@@ -462,6 +467,11 @@ namespace ZSE.Game.Runtime
                 _inventoryOverlay.SetOpen(effectiveOpen);
                 if (effectiveOpen)
                 {
+                    if (IsAuthority && _combatBridge != null && _session.CurrentRaid != null)
+                    {
+                        _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, GetActiveRaidAmmoItemId());
+                    }
+
                     RefreshInventoryOverlay();
                 }
             }
@@ -803,12 +813,28 @@ namespace ZSE.Game.Runtime
             int? targetY = null,
             bool? targetRotated = null)
         {
-            if (_session == null || _session.Phase != GameLoopPhase.InRaid)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null)
             {
                 return false;
             }
 
+            string activeAmmoId = GetActiveRaidAmmoItemId();
+            InventoryGrid sourceGrid = fromSecureContainer ? _session.CurrentRaid.SecureGrid : _session.CurrentRaid.BackpackGrid;
+            GridItemPlacement movingItem = sourceGrid.FindByInstanceId(instanceId);
+            bool affectsActiveAmmo = _combatBridge != null &&
+                                     movingItem != null &&
+                                     string.Equals(movingItem.ItemId, activeAmmoId, StringComparison.Ordinal);
+            if (affectsActiveAmmo && IsAuthority)
+            {
+                _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, activeAmmoId);
+            }
+
             bool moved = _session.TryTransferRaidItem(instanceId, fromSecureContainer, targetX, targetY, targetRotated);
+            if (moved && affectsActiveAmmo)
+            {
+                _combatBridge.SyncReserveAmmoFromLoadout(_session.CurrentRaid, activeAmmoId);
+            }
+
             string destName = fromSecureContainer ? "Rucksack" : "Secure Container";
             _inventoryOverlay?.SetFeedback(moved
                 ? $"In {destName} verschoben."
@@ -823,18 +849,33 @@ namespace ZSE.Game.Runtime
 
         public bool RequestDropRaidItem(string instanceId, bool fromSecureContainer)
         {
-            if (_session == null || _session.Phase != GameLoopPhase.InRaid)
+            if (_session == null || _session.Phase != GameLoopPhase.InRaid || _session.CurrentRaid == null)
             {
                 return false;
+            }
+
+            string activeAmmoId = GetActiveRaidAmmoItemId();
+            InventoryGrid sourceGrid = fromSecureContainer ? _session.CurrentRaid.SecureGrid : _session.CurrentRaid.BackpackGrid;
+            GridItemPlacement droppingItem = sourceGrid.FindByInstanceId(instanceId);
+            bool affectsActiveAmmo = _combatBridge != null &&
+                                     droppingItem != null &&
+                                     string.Equals(droppingItem.ItemId, activeAmmoId, StringComparison.Ordinal);
+            if (affectsActiveAmmo && IsAuthority)
+            {
+                _combatBridge.SyncRemainingAmmoToLoadout(_session.CurrentRaid, activeAmmoId);
             }
 
             if (!_session.TryDropRaidItem(instanceId, fromSecureContainer, out GridItemPlacement dropped))
             {
+                if (affectsActiveAmmo)
+                {
+                    RefreshInventoryOverlay();
+                }
+
                 return false;
             }
 
             string name = _session.Config.GetDisplayName(dropped.ItemId);
-            string activeAmmoId = GetActiveRaidAmmoItemId();
             if (_combatBridge != null &&
                 string.Equals(dropped.ItemId, activeAmmoId, StringComparison.Ordinal))
             {
@@ -2446,17 +2487,17 @@ namespace ZSE.Game.Runtime
             WeaponCatalogConfig wCfg = _weaponCatalog ?? WeaponCatalogConfig.Default();
             WeaponStatsSnapshot snap = wCfg.BuildWeaponStatsSnapshot(p.ActiveFirearmWeaponId, p.ActiveAttachments);
 
-            // Issue #31: Reconcile authoritative reserve ammo from participant's backpack/secure grid
-            // in case ammo was packed into Hub Loadout grids or looted under the weapon's caliber.
+            // Issue #52 / #31: Reconcile authoritative reserve ammo strictly from participant's BackpackGrid
+            // (never Secure Container ammo!) so Secure ammo cannot be reloaded in Co-op either.
             string effectiveAmmoId = !string.IsNullOrWhiteSpace(snap.AmmoItemId)
                 ? snap.AmmoItemId
                 : (p.Loadout != null ? p.Loadout.AmmoItemId : "ammo_9mm");
             if (p.AmmoReserve <= 0 && p.Loadout != null && !string.IsNullOrWhiteSpace(effectiveAmmoId))
             {
-                int totalInBags = p.Loadout.GetTotalCount(effectiveAmmoId);
-                if (totalInBags > p.AmmoInMag)
+                int totalInBackpack = p.Loadout.BackpackGrid.GetCount(effectiveAmmoId);
+                if (totalInBackpack > p.AmmoInMag)
                 {
-                    _participantSystem.UpdateAmmoAndSurvival(clientId, p.AmmoInMag, totalInBags - p.AmmoInMag, p.LegStamina, p.ArmStamina);
+                    _participantSystem.UpdateAmmoAndSurvival(clientId, p.AmmoInMag, totalInBackpack - p.AmmoInMag, p.LegStamina, p.ArmStamina);
                 }
             }
 

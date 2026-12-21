@@ -586,6 +586,150 @@ public static class WorldCompilerEditor
     /// <summary>
     /// Ensures all required core Raid scene objects exist and are wired cleanly from Prefabs & project assets.
     /// </summary>
+    public static void FixFirstPersonCamerasInRaidScenes()
+    {
+        string[] scenePaths = { Map01ScenePath, Map02ScenePath };
+        var summary = new StringBuilder();
+
+        foreach (string scenePath in scenePaths)
+        {
+            if (!File.Exists(scenePath))
+            {
+                throw new FileNotFoundException($"Raid scene not found: {scenePath}");
+            }
+
+            var scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject playerGo = GameObject.Find("PlayerRig");
+            if (playerGo == null)
+            {
+                throw new InvalidOperationException($"{scenePath}: Missing PlayerRig.");
+            }
+
+            GameObject mainCamGo = GameObject.Find("Main Camera");
+            if (mainCamGo == null)
+            {
+                throw new InvalidOperationException($"{scenePath}: Missing Main Camera.");
+            }
+
+            GameObject cmCamGo = GameObject.Find("CM_ThirdPersonCamera");
+            cmCamGo = ConfigureFirstPersonCameraRig(playerGo, mainCamGo, cmCamGo);
+
+            RaidGameCoordinator coord = UnityEngine.Object.FindAnyObjectByType<RaidGameCoordinator>();
+            if (coord != null)
+            {
+                var so = new SerializedObject(coord);
+                SerializedProperty rigProp = so.FindProperty("_raidCameraRig");
+                if (rigProp != null && rigProp.objectReferenceValue == null)
+                {
+                    rigProp.objectReferenceValue = cmCamGo;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(coord);
+                }
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+
+            var cmCam = cmCamGo.GetComponent<CinemachineCamera>();
+            var follow = cmCamGo.GetComponent<CinemachineFollow>();
+            var composer = cmCamGo.GetComponent<CinemachineRotationComposer>();
+            Transform camTarget = playerGo.transform.Find("CameraTarget");
+            float distToTarget = camTarget != null ? Vector3.Distance(cmCamGo.transform.position, camTarget.position) : -1f;
+            summary.AppendLine(
+                $"{scenePath}: FollowOffset={follow.FollowOffset}, BindingMode={follow.TrackerSettings.BindingMode}, " +
+                $"PosDamp={follow.TrackerSettings.PositionDamping}, RotDamp={follow.TrackerSettings.RotationDamping}, " +
+                $"QuatDamp={follow.TrackerSettings.QuaternionDamping}, ComposerDamp={composer.Damping}, " +
+                $"DeadZone={composer.Composition.DeadZone.Enabled}, HardLimits={composer.Composition.HardLimits.Enabled}, " +
+                $"FOV={cmCam.Lens.FieldOfView}, NearClip={cmCam.Lens.NearClipPlane}, FarClip={cmCam.Lens.FarClipPlane}, " +
+                $"DistToCameraTarget={distToTarget:F4}m");
+        }
+
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[WorldCompilerEditor] FixFirstPersonCamerasInRaidScenes OK:\n{summary}");
+    }
+
+    private static GameObject ConfigureFirstPersonCameraRig(GameObject playerGo, GameObject mainCamGo, GameObject cmCamGo)
+    {
+        const float fpFieldOfView = 68f;
+        const float fpNearClipPlane = 0.08f;
+        const float fpFarClipPlane = 650f;
+
+        Camera mainCam = mainCamGo.GetComponent<Camera>() ?? mainCamGo.AddComponent<Camera>();
+        mainCam.fieldOfView = fpFieldOfView;
+        mainCam.nearClipPlane = fpNearClipPlane;
+        mainCam.farClipPlane = fpFarClipPlane;
+        EditorUtility.SetDirty(mainCam);
+
+        CinemachineBrain cmBrain = mainCamGo.GetComponent<CinemachineBrain>() ?? mainCamGo.AddComponent<CinemachineBrain>();
+        cmBrain.UpdateMethod = CinemachineBrain.UpdateMethods.LateUpdate;
+        cmBrain.BlendUpdateMethod = CinemachineBrain.BrainUpdateMethods.LateUpdate;
+        cmBrain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.Cut, 0f);
+        EditorUtility.SetDirty(cmBrain);
+
+        if (cmCamGo == null)
+        {
+            cmCamGo = new GameObject("CM_ThirdPersonCamera");
+        }
+
+        CinemachineCamera cmCam = cmCamGo.GetComponent<CinemachineCamera>() ?? cmCamGo.AddComponent<CinemachineCamera>();
+        CinemachineFollow follow = cmCamGo.GetComponent<CinemachineFollow>() ?? cmCamGo.AddComponent<CinemachineFollow>();
+        CinemachineRotationComposer composer = cmCamGo.GetComponent<CinemachineRotationComposer>() ?? cmCamGo.AddComponent<CinemachineRotationComposer>();
+
+        Transform camTarget = playerGo != null ? playerGo.transform.Find("CameraTarget") : null;
+        Transform lookTarget = playerGo != null
+            ? (playerGo.transform.Find("CameraTarget/AimLookTarget") ?? playerGo.transform.Find("AimLookTarget"))
+            : null;
+
+        if (camTarget != null)
+        {
+            cmCam.Target.TrackingTarget = camTarget;
+        }
+
+        cmCam.Target.CustomLookAtTarget = lookTarget != null;
+        cmCam.Target.LookAtTarget = lookTarget;
+
+        LensSettings lens = cmCam.Lens;
+        lens.FieldOfView = fpFieldOfView;
+        lens.NearClipPlane = fpNearClipPlane;
+        lens.FarClipPlane = fpFarClipPlane;
+        lens.Dutch = 0f;
+        cmCam.Lens = lens;
+
+        follow.FollowOffset = Vector3.zero;
+        var tracker = follow.TrackerSettings;
+        tracker.BindingMode = Unity.Cinemachine.TargetTracking.BindingMode.LockToTarget;
+        tracker.PositionDamping = Vector3.zero;
+        tracker.AngularDampingMode = Unity.Cinemachine.TargetTracking.AngularDampingMode.Quaternion;
+        tracker.RotationDamping = Vector3.zero;
+        tracker.QuaternionDamping = 0f;
+        follow.TrackerSettings = tracker;
+
+        composer.Damping = Vector2.zero;
+        composer.TargetOffset = Vector3.zero;
+        composer.CenterOnActivate = true;
+        ScreenComposerSettings composition = composer.Composition;
+        composition.ScreenPosition = Vector2.zero;
+        composition.DeadZone.Enabled = false;
+        composition.DeadZone.Size = Vector2.zero;
+        composition.HardLimits.Enabled = false;
+        composition.HardLimits.Size = Vector2.zero;
+        composition.HardLimits.Offset = Vector2.zero;
+        composer.Composition = composition;
+        composer.Lookahead.Enabled = false;
+
+        if (camTarget != null)
+        {
+            cmCamGo.transform.SetPositionAndRotation(camTarget.position, camTarget.rotation);
+            mainCamGo.transform.SetPositionAndRotation(camTarget.position, camTarget.rotation);
+        }
+
+        cmCam.PreviousStateIsValid = false;
+        EditorUtility.SetDirty(cmCam);
+        EditorUtility.SetDirty(follow);
+        EditorUtility.SetDirty(composer);
+        return cmCamGo;
+    }
+
     private static void EnsureRaidCoreSceneObjectsPresent()
     {
         // 1. Directional SunLight
@@ -637,15 +781,12 @@ public static class WorldCompilerEditor
             playerGo.name = "PlayerRig";
         }
 
-        // 4. Main Camera + Cinemachine
+        // 4. Main Camera + Cinemachine (unconditionally enforce First-Person zero-offset alignment)
         GameObject mainCamGo = GameObject.Find("Main Camera");
         if (mainCamGo == null)
         {
             mainCamGo = new GameObject("Main Camera") { tag = "MainCamera" };
-            Camera cam = mainCamGo.AddComponent<Camera>();
-            cam.fieldOfView = 68f;
-            cam.nearClipPlane = 0.08f;
-            cam.farClipPlane = 650f;
+            mainCamGo.AddComponent<Camera>();
             mainCamGo.AddComponent<AudioListener>();
             var urpCam = mainCamGo.AddComponent<UniversalAdditionalCameraData>();
             urpCam.renderPostProcessing = true;
@@ -654,21 +795,7 @@ public static class WorldCompilerEditor
         }
 
         GameObject cmCamGo = GameObject.Find("CM_ThirdPersonCamera");
-        if (cmCamGo == null)
-        {
-            cmCamGo = new GameObject("CM_ThirdPersonCamera");
-            var cmCam = cmCamGo.AddComponent<CinemachineCamera>();
-            cmCamGo.AddComponent<CinemachineFollow>();
-            cmCamGo.AddComponent<CinemachineRotationComposer>();
-            Transform camTarget = playerGo.transform.Find("CameraTarget");
-            Transform lookTarget = playerGo.transform.Find("CameraTarget/AimLookTarget") ?? playerGo.transform.Find("AimLookTarget");
-            if (camTarget != null) cmCam.Target.TrackingTarget = camTarget;
-            if (lookTarget != null)
-            {
-                cmCam.Target.CustomLookAtTarget = true;
-                cmCam.Target.LookAtTarget = lookTarget;
-            }
-        }
+        cmCamGo = ConfigureFirstPersonCameraRig(playerGo, mainCamGo, cmCamGo);
 
         // 5. NetworkManager
         GameObject netGo = GameObject.Find("NetworkManager");

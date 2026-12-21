@@ -61,14 +61,15 @@ namespace ZSE.Game.Runtime
         private Button _btnDisplayExclusive;
         private Button _btnDisplayWindowed;
         private Toggle _vsyncToggle;
-        private DropdownField _fpsLimitDropdown;
+        private Button _btnFps60;
+        private Button _btnFps120;
+        private Button _btnFps144;
+        private Button _btnFpsUnlimited;
         private Slider _fovSlider;
         private Label _fovValueLabel;
         private Label _displayStatusLabel;
         private readonly List<DisplayResolutionOption> _resolutionOptions = new List<DisplayResolutionOption>(16);
         private readonly List<string> _resolutionChoices = new List<string>(16);
-        private readonly List<int> _fpsLimitValues = new List<int>(8);
-        private readonly List<string> _fpsLimitChoices = new List<string>(8);
 
         // Graphics panel
         private Label _graphicsPresetPill;
@@ -346,7 +347,10 @@ namespace ZSE.Game.Runtime
             _btnDisplayExclusive = Root.Q<Button>("options-display-exclusive-btn");
             _btnDisplayWindowed = Root.Q<Button>("options-display-windowed-btn");
             _vsyncToggle = Root.Q<Toggle>("options-display-vsync-toggle");
-            _fpsLimitDropdown = Root.Q<DropdownField>("options-display-fps-dropdown");
+            _btnFps60 = Root.Q<Button>("options-display-fps-60-btn");
+            _btnFps120 = Root.Q<Button>("options-display-fps-120-btn");
+            _btnFps144 = Root.Q<Button>("options-display-fps-144-btn");
+            _btnFpsUnlimited = Root.Q<Button>("options-display-fps-unlimited-btn");
             _fovSlider = Root.Q<Slider>("options-display-fov-slider");
             _fovValueLabel = Root.Q<Label>("options-display-fov-value");
             _displayStatusLabel = Root.Q<Label>("options-display-status-label");
@@ -407,18 +411,6 @@ namespace ZSE.Game.Runtime
 
         private void PopulateStaticDropdownChoices()
         {
-            _fpsLimitValues.Clear();
-            _fpsLimitChoices.Clear();
-            int[] fpsLimits = GameSettingsState.GetSupportedFpsLimits();
-            for (int i = 0; i < fpsLimits.Length; i++)
-            {
-                _fpsLimitValues.Add(fpsLimits[i]);
-                _fpsLimitChoices.Add(fpsLimits[i] <= 0
-                    ? "Unbegrenzt"
-                    : string.Format(CultureInfo.InvariantCulture, "{0} FPS", fpsLimits[i]));
-            }
-
-            if (_fpsLimitDropdown != null) _fpsLimitDropdown.choices = new List<string>(_fpsLimitChoices);
             if (_graphicsPresetDropdown != null) _graphicsPresetDropdown.choices = new List<string> { "Niedrig", "Mittel", "Hoch", "Ultra", "Benutzerdefiniert" };
             if (_shadowDropdown != null) _shadowDropdown.choices = new List<string> { "Niedrig (40 m)", "Mittel (70 m)", "Hoch (110 m)", "Ultra (150 m)" };
             if (_aaDropdown != null) _aaDropdown.choices = new List<string> { "Aus", "2x MSAA", "4x MSAA" };
@@ -471,7 +463,10 @@ namespace ZSE.Game.Runtime
             if (_btnDisplayExclusive != null) _btnDisplayExclusive.clicked += HandleSelectExclusiveFullscreen;
             if (_btnDisplayWindowed != null) _btnDisplayWindowed.clicked += HandleSelectWindowed;
             if (_vsyncToggle != null) _vsyncToggle.RegisterValueChangedCallback(HandleVSyncChanged);
-            if (_fpsLimitDropdown != null) _fpsLimitDropdown.RegisterValueChangedCallback(HandleFpsLimitChanged);
+            if (_btnFps60 != null) _btnFps60.clicked += HandleSelectFps60;
+            if (_btnFps120 != null) _btnFps120.clicked += HandleSelectFps120;
+            if (_btnFps144 != null) _btnFps144.clicked += HandleSelectFps144;
+            if (_btnFpsUnlimited != null) _btnFpsUnlimited.clicked += HandleSelectFpsUnlimited;
             if (_fovSlider != null) _fovSlider.RegisterValueChangedCallback(HandleFovChanged);
 
             // Graphics
@@ -541,7 +536,10 @@ namespace ZSE.Game.Runtime
             if (_btnDisplayExclusive != null) _btnDisplayExclusive.clicked -= HandleSelectExclusiveFullscreen;
             if (_btnDisplayWindowed != null) _btnDisplayWindowed.clicked -= HandleSelectWindowed;
             if (_vsyncToggle != null) _vsyncToggle.UnregisterValueChangedCallback(HandleVSyncChanged);
-            if (_fpsLimitDropdown != null) _fpsLimitDropdown.UnregisterValueChangedCallback(HandleFpsLimitChanged);
+            if (_btnFps60 != null) _btnFps60.clicked -= HandleSelectFps60;
+            if (_btnFps120 != null) _btnFps120.clicked -= HandleSelectFps120;
+            if (_btnFps144 != null) _btnFps144.clicked -= HandleSelectFps144;
+            if (_btnFpsUnlimited != null) _btnFpsUnlimited.clicked -= HandleSelectFpsUnlimited;
             if (_fovSlider != null) _fovSlider.UnregisterValueChangedCallback(HandleFovChanged);
 
             if (_graphicsPresetDropdown != null) _graphicsPresetDropdown.UnregisterValueChangedCallback(HandleGraphicsPresetChanged);
@@ -716,19 +714,33 @@ namespace ZSE.Game.Runtime
             SettingsChanged?.Invoke(_currentSettings.Clone(), _statusMessage);
         }
 
-        private void HandleFpsLimitChanged(ChangeEvent<string> evt)
+        private void HandleSelectFps60() => ApplyFpsLimitSelection(60);
+        private void HandleSelectFps120() => ApplyFpsLimitSelection(120);
+        private void HandleSelectFps144() => ApplyFpsLimitSelection(144);
+        private void HandleSelectFpsUnlimited() => ApplyFpsLimitSelection(0);
+
+        private void ApplyFpsLimitSelection(int fpsLimit)
         {
-            int idx = _fpsLimitChoices.IndexOf(evt.newValue);
-            if (idx < 0 || idx >= _fpsLimitValues.Count)
+            UiClickFeedbackRequested?.Invoke();
+            EnsureSettingsNormalized();
+            int normalized = GameSettingsState.NormalizeFpsLimit(fpsLimit);
+            _currentSettings.FpsLimit = normalized;
+
+            if (normalized > 0)
             {
-                return;
+                bool disabledVSync = _currentSettings.VSyncEnabled;
+                _currentSettings.VSyncEnabled = false;
+                _statusMessage = disabledVSync
+                    ? string.Format(CultureInfo.InvariantCulture, "FPS-Limit auf {0} FPS gesetzt (VSync deaktiviert).", normalized)
+                    : string.Format(CultureInfo.InvariantCulture, "FPS-Limit auf {0} FPS gesetzt.", normalized);
+            }
+            else
+            {
+                _statusMessage = _currentSettings.VSyncEnabled
+                    ? "FPS-Limit entfernt (Unbegrenzt · VSync aktiv)."
+                    : "FPS-Limit entfernt (Unbegrenzt).";
             }
 
-            EnsureSettingsNormalized();
-            _currentSettings.FpsLimit = _fpsLimitValues[idx];
-            _statusMessage = _currentSettings.FpsLimit <= 0
-                ? "FPS-Limit entfernt (Unbegrenzt)."
-                : string.Format(CultureInfo.InvariantCulture, "FPS-Limit auf {0} FPS gesetzt.", _currentSettings.FpsLimit);
             Render();
             SettingsChanged?.Invoke(_currentSettings.Clone(), _statusMessage);
         }
@@ -1201,12 +1213,29 @@ namespace ZSE.Game.Runtime
                 _vsyncToggle.text = _currentSettings.VSyncEnabled ? "AN" : "AUS";
             }
 
-            if (_fpsLimitDropdown != null && _fpsLimitValues.Count > 0)
+            int activeFps = _currentSettings.FpsLimit;
+            if (_btnFps60 != null)
             {
-                int idx = _fpsLimitValues.IndexOf(_currentSettings.FpsLimit);
-                if (idx < 0) idx = 0;
-                _fpsLimitDropdown.SetValueWithoutNotify(_fpsLimitChoices[idx]);
-                _fpsLimitDropdown.SetEnabled(!_currentSettings.VSyncEnabled);
+                _btnFps60.SetEnabled(true);
+                _btnFps60.EnableInClassList("options-segment-btn-active", activeFps == 60);
+            }
+
+            if (_btnFps120 != null)
+            {
+                _btnFps120.SetEnabled(true);
+                _btnFps120.EnableInClassList("options-segment-btn-active", activeFps == 120);
+            }
+
+            if (_btnFps144 != null)
+            {
+                _btnFps144.SetEnabled(true);
+                _btnFps144.EnableInClassList("options-segment-btn-active", activeFps == 144);
+            }
+
+            if (_btnFpsUnlimited != null)
+            {
+                _btnFpsUnlimited.SetEnabled(true);
+                _btnFpsUnlimited.EnableInClassList("options-segment-btn-active", activeFps <= 0);
             }
 
             if (_fovSlider != null)
@@ -1225,8 +1254,12 @@ namespace ZSE.Game.Runtime
                 GameSettingsState.ResolveTargetResolution(_currentSettings, dw, dh, out int rw, out int rh);
                 string modeLabel = isWindowed ? "Fenstermodus" : (isExclusive ? "Exklusives Vollbild" : "Vollbild (Randlos)");
                 string syncLabel = _currentSettings.VSyncEnabled
-                    ? "VSync AN"
-                    : (_currentSettings.FpsLimit > 0 ? $"{_currentSettings.FpsLimit} FPS" : "FPS Unbegrenzt");
+                    ? (_currentSettings.FpsLimit > 0
+                        ? string.Format(CultureInfo.InvariantCulture, "VSync AN ({0} FPS inaktiv)", _currentSettings.FpsLimit)
+                        : "VSync AN")
+                    : (_currentSettings.FpsLimit > 0
+                        ? string.Format(CultureInfo.InvariantCulture, "{0} FPS", _currentSettings.FpsLimit)
+                        : "FPS Unbegrenzt");
                 _displayStatusLabel.text = string.Format(
                     CultureInfo.InvariantCulture,
                     "{0} · {1}×{2} · {3} · FOV {4:0}° — profilübergreifend gespeichert.",
