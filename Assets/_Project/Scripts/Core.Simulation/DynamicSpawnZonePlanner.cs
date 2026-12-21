@@ -74,6 +74,27 @@ namespace ZSE.Core.Simulation
     {
         public static List<PlannedEnemySpawn> PlanSpawns(BuildingSpawnSpec spec, int seed)
         {
+            return PlanSpawnsCore(spec, seed, useContextSelector: false, ZombieSpawnContext.OutdoorStreet, null, isNight: false);
+        }
+
+        public static List<PlannedEnemySpawn> PlanSpawnsWithContext(
+            BuildingSpawnSpec spec,
+            int seed,
+            ZombieSpawnContext context,
+            LivingWorldConfig config = null,
+            bool isNight = false)
+        {
+            return PlanSpawnsCore(spec, seed, useContextSelector: true, context, config, isNight);
+        }
+
+        private static List<PlannedEnemySpawn> PlanSpawnsCore(
+            BuildingSpawnSpec spec,
+            int seed,
+            bool useContextSelector,
+            ZombieSpawnContext context,
+            LivingWorldConfig config,
+            bool isNight)
+        {
             var result = new List<PlannedEnemySpawn>();
             if (spec.Zones == null || spec.Zones.Count == 0 || spec.BuildingMaxEnemies <= 0)
             {
@@ -81,6 +102,8 @@ namespace ZSE.Core.Simulation
             }
 
             var rng = new Random(seed);
+            uint archetypeRng = DeterministicRng.MixSeed(seed, 0x5A4F4E45u ^ unchecked((uint)((int)context + 1) * 0x9E3779B9u));
+            LivingWorldConfig effectiveConfig = useContextSelector ? (config ?? LivingWorldConfig.Default()) : null;
             int zoneCount = spec.Zones.Count;
             var counts = new int[zoneCount];
             var maxCaps = new int[zoneCount];
@@ -180,9 +203,9 @@ namespace ZSE.Core.Simulation
                         basePos.Y,
                         basePos.Z + (float)Math.Sin(angle) * dist);
 
-                    EnemyArchetype arch = rng.NextDouble() < walkerProb
-                        ? EnemyArchetype.Walker
-                        : EnemyArchetype.Runner;
+                    EnemyArchetype arch = useContextSelector
+                        ? ZombieArchetypeSelector.SelectArchetype(context, walkerProb, isNight, effectiveConfig, ref archetypeRng)
+                        : (rng.NextDouble() < walkerProb ? EnemyArchetype.Walker : EnemyArchetype.Runner);
 
                     float yaw = (float)(rng.NextDouble() * 360.0);
                     result.Add(new PlannedEnemySpawn(z.ZoneId, arch, pos, yaw));

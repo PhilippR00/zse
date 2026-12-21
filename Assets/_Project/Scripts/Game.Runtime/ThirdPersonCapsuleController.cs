@@ -21,6 +21,8 @@ namespace ZSE.Game.Runtime
         private const float CameraKickMaxAbsYawDegrees = 4f;
         private const float CameraKickMaxAbsRollDegrees = 4.5f;
         private const float CameraKickSettleThresholdSq = 0.000001f;
+        private const float ExternalKnockbackDurationSeconds = 0.18f;
+        private const float MaxExternalKnockbackMeters = 6.0f;
 
         [SerializeField] private InputActionAsset _inputActions;
         [SerializeField] private PlayerCombatBridge _combatBridge;
@@ -67,6 +69,8 @@ namespace ZSE.Game.Runtime
         private float _currentCameraBobOffsetY;
         private Vector3 _cameraKickOffset;
         private Vector3 _cameraKickVelocity;
+        private Vector3 _externalKnockbackVelocity;
+        private float _externalKnockbackRemainingSeconds;
 
         public Vector2 CurrentMoveInput { get; private set; }
         public bool IsSprinting { get; private set; }
@@ -198,6 +202,8 @@ namespace ZSE.Game.Runtime
                 InputActionMap playerMap = _inputActions.FindActionMap("Player", throwIfNotFound: false);
                 playerMap?.Disable();
             }
+
+            ResetExternalKnockback();
         }
 
         public void SyncLookFromTransform()
@@ -238,6 +244,7 @@ namespace ZSE.Game.Runtime
             _currentCameraBobOffsetY = 0f;
             _cameraBobPhase = 0f;
             ResetCameraKick();
+            ResetExternalKnockback();
             ApplyLifeStateCameraPose(PlayerLifeState.Alive, 0f, immediate: true);
             EnsureFirstPersonCinemachineAlignment(invalidatePreviousState: true);
         }
@@ -425,6 +432,37 @@ namespace ZSE.Game.Runtime
             _moveSpeedMultiplier = Mathf.Clamp(multiplier, 0.5f, 1.25f);
         }
 
+        public void ApplyExternalKnockback(Vector3 horizontalImpulse)
+        {
+            if (float.IsNaN(horizontalImpulse.x) || float.IsInfinity(horizontalImpulse.x) ||
+                float.IsNaN(horizontalImpulse.z) || float.IsInfinity(horizontalImpulse.z))
+            {
+                return;
+            }
+
+            Vector3 flat = new Vector3(horizontalImpulse.x, 0f, horizontalImpulse.z);
+            float mag = flat.magnitude;
+            if (mag < 0.01f)
+            {
+                return;
+            }
+
+            if (mag > MaxExternalKnockbackMeters)
+            {
+                flat *= MaxExternalKnockbackMeters / mag;
+            }
+
+            // Linear decay from v0 to 0 over ExternalKnockbackDurationSeconds yields total distance == flat.
+            _externalKnockbackVelocity = flat * (2f / ExternalKnockbackDurationSeconds);
+            _externalKnockbackRemainingSeconds = ExternalKnockbackDurationSeconds;
+        }
+
+        private void ResetExternalKnockback()
+        {
+            _externalKnockbackVelocity = Vector3.zero;
+            _externalKnockbackRemainingSeconds = 0f;
+        }
+
         public void SetInventoryOverlayOpen(bool isOpen)
         {
             _inventoryOverlayOpen = isOpen;
@@ -553,9 +591,13 @@ namespace ZSE.Game.Runtime
             IsSprinting = actuallySprinting;
 
             // Classic over-the-shoulder WASD strafe & forward/back relative to facing yaw
+            float dt = Time.deltaTime;
             Vector3 moveDirection = ComputeFacingRelativeDirection(moveInput);
             float postureSpeedMul = _isCrouching ? 0.60f : 1.0f;
-            float speed = (actuallySprinting ? _sprintSpeed : _walkSpeed) * _moveSpeedMultiplier * postureSpeedMul;
+            float slowMul = (_combatBridge != null && _combatBridge.CombatState != null)
+                ? _combatBridge.CombatState.ActiveMoveSlowMultiplier
+                : 1.0f;
+            float speed = (actuallySprinting ? _sprintSpeed : _walkSpeed) * _moveSpeedMultiplier * postureSpeedMul * slowMul;
 
             if (_characterController.isGrounded && _verticalVelocity < 0f)
             {
@@ -563,12 +605,25 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                _verticalVelocity += _gravity * Time.deltaTime;
+                _verticalVelocity += _gravity * dt;
             }
 
-            Vector3 velocity = moveDirection * speed;
-            velocity.y = _verticalVelocity;
-            _characterController.Move(velocity * Time.deltaTime);
+            Vector3 displacement = (moveDirection * speed) * dt;
+            if (_externalKnockbackRemainingSeconds > 0f && dt > 0f)
+            {
+                float activeDt = Mathf.Min(dt, _externalKnockbackRemainingSeconds);
+                float tStart = _externalKnockbackRemainingSeconds / ExternalKnockbackDurationSeconds;
+                float tEnd = (_externalKnockbackRemainingSeconds - activeDt) / ExternalKnockbackDurationSeconds;
+                displacement += _externalKnockbackVelocity * (0.5f * (tStart + tEnd) * activeDt);
+                _externalKnockbackRemainingSeconds -= activeDt;
+                if (_externalKnockbackRemainingSeconds <= 0.0001f)
+                {
+                    ResetExternalKnockback();
+                }
+            }
+
+            displacement.y = _verticalVelocity * dt;
+            _characterController.Move(displacement);
 
             UpdateAliveCameraPostureAndBob(Time.deltaTime, isMoving, actuallySprinting);
             UpdateCameraKickSpring(Time.deltaTime);

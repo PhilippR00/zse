@@ -31,6 +31,8 @@
     <Compile Include="CombatVfxAndHeadshotRulesTests.cs" />
     <Compile Include="LivingWorldAiAndExfilTests.cs" />
     <Compile Include="LivingWorldDirectorTests.cs" />
+    <Compile Include="ZombieVariationsAndDirectorPhase2Tests.cs" />
+    <Compile Include="ZombieArchetypesAiTests.cs" />
   </ItemGroup>
 
 </Project>

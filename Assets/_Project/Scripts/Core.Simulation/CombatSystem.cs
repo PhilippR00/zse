@@ -288,6 +288,7 @@ namespace ZSE.Core.Simulation
         private WeaponFireMode _activeFireMode = WeaponFireMode.Semi;
         private int _burstShotsRemaining;
         private float _currentSpreadBloomDegrees;
+        private float _moveSlowMultiplier = 1.0f;
 
         public CombatAndNoiseConfig Config { get; }
         public int MaxHp => Config.PlayerMaxHp;
@@ -319,6 +320,8 @@ namespace ZSE.Core.Simulation
         public bool IsBurstActive => _burstShotsRemaining > 0;
         public int BurstShotsRemaining => _burstShotsRemaining;
         public float CurrentSpreadBloomDegrees => _currentSpreadBloomDegrees;
+        public float MoveSlowRemainingSeconds { get; private set; }
+        public float ActiveMoveSlowMultiplier => MoveSlowRemainingSeconds > 0f ? _moveSlowMultiplier : 1.0f;
 
         public int AmmoInMagazine { get; private set; }
         public int AmmoInReserve { get; private set; }
@@ -364,6 +367,8 @@ namespace ZSE.Core.Simulation
             _activeFireMode = _firearmStats.DefaultFireMode;
             _burstShotsRemaining = 0;
             _currentSpreadBloomDegrees = 0f;
+            MoveSlowRemainingSeconds = 0f;
+            _moveSlowMultiplier = 1.0f;
 
             int clampedAmmo = Math.Max(0, totalAmmo);
             if (hasFirearm)
@@ -803,10 +808,21 @@ namespace ZSE.Core.Simulation
                 IsSprinting = false;
                 _wasSprinting = false;
                 _burstShotsRemaining = 0;
+                MoveSlowRemainingSeconds = 0f;
+                _moveSlowMultiplier = 1.0f;
                 return false;
             }
 
             float dt = (float)deltaSeconds;
+
+            if (MoveSlowRemainingSeconds > 0f)
+            {
+                MoveSlowRemainingSeconds = Math.Max(0f, MoveSlowRemainingSeconds - dt);
+                if (MoveSlowRemainingSeconds <= 0f)
+                {
+                    _moveSlowMultiplier = 1.0f;
+                }
+            }
 
             if (AttackCooldownRemaining > 0f)
             {
@@ -1213,6 +1229,37 @@ namespace ZSE.Core.Simulation
             }
 
             CurrentHp = Math.Min(EffectiveMaxHp, CurrentHp + amount);
+        }
+
+        public void ApplyMoveSlow(float durationSeconds, float speedMultiplier)
+        {
+            if (IsDead || !SimMath.IsFinite(durationSeconds) || durationSeconds <= 0f)
+            {
+                return;
+            }
+
+            float clampedMultiplier = SimMath.ClampFinite(speedMultiplier, 0.45f, 1.0f, 1.0f);
+            if (MoveSlowRemainingSeconds <= 0f)
+            {
+                _moveSlowMultiplier = clampedMultiplier;
+                MoveSlowRemainingSeconds = durationSeconds;
+            }
+            else
+            {
+                _moveSlowMultiplier = Math.Min(_moveSlowMultiplier, clampedMultiplier);
+                MoveSlowRemainingSeconds = Math.Max(MoveSlowRemainingSeconds, durationSeconds);
+            }
+        }
+
+        public void DrainCombatStamina(float amount)
+        {
+            if (IsDead || !SimMath.IsFinite(amount) || amount <= 0f)
+            {
+                return;
+            }
+
+            CurrentCombatStamina = Math.Max(0f, CurrentCombatStamina - amount);
+            _combatStaminaRegenDelayRemaining = Config.CombatStaminaRegenDelaySeconds;
         }
 
         /// <summary>

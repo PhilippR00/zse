@@ -273,7 +273,14 @@ namespace ZSE.Game.Runtime
             }
 
             var spec = new BuildingSpawnSpec(effectiveBuildingMin, effectiveBuildingMax, _filteredSimZonesBuffer, 0.35f);
-            List<PlannedEnemySpawn> planned = DynamicSpawnZonePlanner.PlanSpawns(spec, seed);
+            bool useSpecialArchetypes = _livingWorldConfig != null &&
+                                        _livingWorldConfig.Enabled &&
+                                        _livingWorldConfig.SpecialArchetypesEnabled &&
+                                        (applyLivingWorldPoiBoost || _isResidentialArchetype);
+            ZombieSpawnContext spawnContext = ZombieVisualVariantPlanner.ClassifyBuildingContext(_buildingId, _isResidentialArchetype);
+            List<PlannedEnemySpawn> planned = useSpecialArchetypes
+                ? DynamicSpawnZonePlanner.PlanSpawnsWithContext(spec, seed, spawnContext, _livingWorldConfig)
+                : DynamicSpawnZonePlanner.PlanSpawns(spec, seed);
 
             RoamBehaviorConfig indoorRoam = RoamBehaviorConfig.DefaultIndoor;
             if (_worldSizeMeters > 0f)
@@ -286,7 +293,11 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < planned.Count; i++)
             {
                 PlannedEnemySpawn plan = planned[i];
-                GameObject prefab = plan.Archetype == EnemyArchetype.Runner ? _runnerPrefab : _walkerPrefab;
+                GameObject prefab = UsesRunnerRig(plan.Archetype) ? _runnerPrefab : _walkerPrefab;
+                if (prefab == null)
+                {
+                    prefab = _walkerPrefab != null ? _walkerPrefab : _runnerPrefab;
+                }
                 if (prefab == null)
                 {
                     continue;
@@ -321,6 +332,7 @@ namespace ZSE.Game.Runtime
                 if (ctrl != null)
                 {
                     ctrl.ConfigureDynamicEnemyId(_enemyIdBase + i + 1);
+                    ctrl.ConfigureArchetypeAndVariation(plan.Archetype, unchecked(seed ^ (i * 4099 + 31)), spawnContext);
                     if (_livingWorldConfig != null)
                     {
                         ctrl.ConfigureLivingWorldProfile(indoorRoam, _livingWorldConfig, isPooledOutdoorRoamer: false);
@@ -694,6 +706,11 @@ namespace ZSE.Game.Runtime
                 }
             }
         }
+
+        private static bool UsesRunnerRig(EnemyArchetype arch) =>
+            arch == EnemyArchetype.Runner ||
+            arch == EnemyArchetype.Howler ||
+            arch == EnemyArchetype.Crawler;
 
         private Transform _spawnContainer;
         private RaidGameCoordinator _cachedCoordinator;

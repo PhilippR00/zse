@@ -51,5 +51,13 @@
   "aiLodNearMaxMeters": 55.0,
   "aiLodMidMaxMeters": 125.0,
   "aiLodMidTickIntervalSeconds": 0.25,
-  "aiLodFarTickIntervalSeconds": 0.55
+  "aiLodFarTickIntervalSeconds": 0.55,
+  "specialArchetypesEnabled": true,
+  "outdoorSpecialShare": 0.22,
+  "wanderingHordeSpecialShare": 0.24,
+  "residentialCrawlerShare": 0.28,
+  "poiSpecialShare": 0.28,
+  "exfilGuardRiotShare": 0.22,
+  "exfilGuardHowlerShare": 0.12,
+  "loudExfilSurgeSpecialShare": 0.30
 }

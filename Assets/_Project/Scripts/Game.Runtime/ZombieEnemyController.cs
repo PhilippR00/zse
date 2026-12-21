@@ -103,9 +103,26 @@ namespace ZSE.Game.Runtime
         private readonly List<AiTargetCandidate> _hostileTargetsBuffer = new List<AiTargetCandidate>(12);
         private readonly List<RaiderEnemyController> _candidateRaidersBuffer = new List<RaiderEnemyController>(12);
         private readonly List<RaidGameCoordinator.SquadCombatTarget> _squadTargetsBuffer = new List<RaidGameCoordinator.SquadCombatTarget>(4);
+        private EnemiesConfig _enemiesConfig;
+        private ZombieVisualVariationPresenter _variationPresenter;
+        private ZombieSpawnContext _spawnContext = ZombieSpawnContext.OutdoorStreet;
+        private bool _hasExplicitVisualProfile;
+        private EnemySpecialPhase _lastSpecialPhase = EnemySpecialPhase.None;
+        private bool _isFrenziedVisual;
+        private ZseProceduralAudio _cachedAudio;
+        private ZseCombatAndWorldVfx _cachedVfx;
+        private const float ArmorMitigatedKnockbackMultiplier = 0.45f;
+        private const float ArmorMitigatedStaggerMultiplier = 0.50f;
+        private const float FrenzyAnimSpeedMultiplier = 1.12f;
+        private const float DoorKnockAudibleRangeSq = 35f * 35f;
 
         public int EnemyId => _enemyId;
         public EnemyArchetype Archetype => _archetype;
+        public ZombieVisualProfile ActiveVisualProfile { get; private set; }
+        public ZombieAmbientTrait ActiveAmbientTrait => _state != null ? _state.AmbientTrait : ZombieAmbientTrait.Standard;
+        public EnemySpecialPhase ActiveSpecialPhase => _state != null ? _state.ActiveSpecialPhase : EnemySpecialPhase.None;
+        public bool LastHitWasMitigatedByArmor { get; private set; }
+        public ZombieVisualVariationPresenter VariationPresenter => _variationPresenter;
         public bool IsPooledOutdoorRoamer => _isPooledOutdoorRoamer;
         public int WanderingPackIndex => _wanderingPackIndex;
         public int WanderingMemberSlot => _wanderingMemberSlot;
@@ -136,12 +153,46 @@ namespace ZSE.Game.Runtime
             {
                 Vector3 pos = transform.position;
                 _spawnPosition = pos;
+                ZombieAmbientTrait currentTrait = _state.AmbientTrait;
                 _state = new EnemyAgentState(_enemyId, _state.Config, new SimVector3(pos.x, pos.y, pos.z));
+                _state.ConfigureAmbientTrait(currentTrait);
                 if (_hasConfiguredRoamConfig)
                 {
                     _state.ConfigureRoaming(_configuredRoamConfig, new SimVector3(pos.x, pos.y, pos.z));
                 }
             }
+        }
+
+        public void ConfigureArchetypeAndVariation(
+            EnemyArchetype archetype,
+            int variantSeed,
+            ZombieSpawnContext context = ZombieSpawnContext.OutdoorStreet)
+        {
+            EnsureVisualReferencesCaptured();
+            _archetype = archetype;
+            _spawnContext = context;
+            _hasExplicitVisualProfile = true;
+
+            if (_enemiesConfig == null)
+            {
+                _enemiesConfig = JsonConfigLoader.LoadEnemies(_enemiesConfigJson);
+            }
+
+            ActiveVisualProfile = ZombieVisualVariantPlanner.BuildProfile(archetype, variantSeed, context);
+            EnemyArchetypeConfig archetypeCfg = _enemiesConfig.Get(archetype);
+            Vector3 pos = transform.position;
+
+            _state = new EnemyAgentState(_enemyId, archetypeCfg, new SimVector3(pos.x, pos.y, pos.z));
+            _state.ConfigureAmbientTrait(ActiveVisualProfile.AmbientTrait);
+            if (_hasConfiguredRoamConfig)
+            {
+                _state.ConfigureRoaming(_configuredRoamConfig, new SimVector3(pos.x, pos.y, pos.z));
+            }
+
+            _lastSpecialPhase = _state.ActiveSpecialPhase;
+            _isFrenziedVisual = false;
+            ApplyAgentArchetypeStats(archetype, archetypeCfg);
+            ApplyVisualProfileAndHitboxes();
         }
 
         public void ConfigureLivingWorldProfile(
@@ -213,7 +264,9 @@ namespace ZSE.Game.Runtime
             LivingWorldConfig livingWorldConfig,
             bool isPooledOutdoorRoamer = true,
             int wanderingPackIndex = -1,
-            int wanderingMemberSlot = -1)
+            int wanderingMemberSlot = -1,
+            EnemyArchetype? overrideArchetype = null,
+            ZombieSpawnContext spawnContext = ZombieSpawnContext.OutdoorStreet)
         {
             if (!gameObject.activeSelf)
             {
@@ -236,6 +289,8 @@ namespace ZSE.Game.Runtime
             _spawnRotation = spawnRotation;
             transform.SetPositionAndRotation(spawnPosition, spawnRotation);
             ConfigureDynamicEnemyId(enemyId);
+            EnemyArchetype targetArchetype = overrideArchetype ?? _archetype;
+            ConfigureArchetypeAndVariation(targetArchetype, enemyId, spawnContext);
             ResetForNewRaid();
             ConfigureLivingWorldProfile(roamConfig, livingWorldConfig, isPooledOutdoorRoamer, wanderingPackIndex, wanderingMemberSlot);
             _lodTickAccumulator = 0f;
@@ -262,6 +317,9 @@ namespace ZSE.Game.Runtime
             _knockbackRemaining = 0f;
             _knockbackVelocity = Vector3.zero;
             _flinchRemaining = 0f;
+            _lastSpecialPhase = EnemySpecialPhase.None;
+            _isFrenziedVisual = false;
+            LastHitWasMitigatedByArmor = false;
             _wanderingPackIndex = -1;
             _wanderingMemberSlot = -1;
             gameObject.SetActive(false);
@@ -302,10 +360,17 @@ namespace ZSE.Game.Runtime
             _clientReplicatedDead = false;
             _hasClientReplicaState = false;
             ConfigureDynamicEnemyId(enemyId);
+            ConfigureArchetypeAndVariation(archetype, enemyId, ZombieSpawnContext.OutdoorStreet);
             if (_agent != null && _agent.enabled)
             {
                 _agent.enabled = false;
             }
+        }
+
+        private void OnDestroy()
+        {
+            _variationPresenter?.Dispose();
+            _variationPresenter = null;
         }
 
         private void Awake()
@@ -427,8 +492,9 @@ namespace ZSE.Game.Runtime
                     if (HasActiveAnimator)
                     {
                         float lodSpeed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
-                        UpdateAnimatorLocomotion(lodSpeed, false, dt);
+                        UpdateAnimatorLocomotion(lodSpeed, false, _isFrenziedVisual, dt);
                         UpdateTurnBanking(lodSpeed, dt);
+                        _variationPresenter?.ApplySpecialPostureVisual(_lastSpecialPhase, Time.time, _initialVisualLocalPos, _visualRoot);
                     }
                     else
                     {
@@ -488,14 +554,35 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            if (decision.EmittedHowlerScreamThisTick)
+            {
+                ResolveProceduralAudio()?.PlayWorldHowlerScream(selfPos);
+                ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx)?.PlayHowlerScreamRing(selfPos);
+            }
+
+            if (decision.SpecialPhase == EnemySpecialPhase.BruiserChargeWindup &&
+                _lastSpecialPhase != EnemySpecialPhase.BruiserChargeWindup)
+            {
+                ResolveProceduralAudio()?.PlayWorldBruiserRoar(selfPos);
+            }
+
+            if (decision.EmittedDoorKnockThisTick && minPlayerDistSq <= DoorKnockAudibleRangeSq)
+            {
+                ResolveProceduralAudio()?.PlayWorldDoorKnock(selfPos);
+            }
+
+            _lastSpecialPhase = decision.SpecialPhase;
+            _isFrenziedVisual = decision.IsFrenzied;
+
             UpdateLookAtTargetFromDecision(decision, playerAlive);
             ApplyNavigationDecision(decision, stepDt);
             if (HasActiveAnimator)
             {
                 float speed = _agent != null && _agent.enabled ? _agent.velocity.magnitude : 0f;
                 bool chasing = decision.State == EnemyAiState.Chase || decision.State == EnemyAiState.Attack;
-                UpdateAnimatorLocomotion(speed, chasing, dt);
+                UpdateAnimatorLocomotion(speed, chasing, decision.IsFrenzied, dt);
                 UpdateTurnBanking(speed, dt);
+                _variationPresenter?.ApplySpecialPostureVisual(decision.SpecialPhase, Time.time, _initialVisualLocalPos, _visualRoot);
             }
             else
             {
@@ -506,7 +593,16 @@ namespace ZSE.Game.Runtime
             {
                 RaidGameCoordinator.SquadCombatTarget hitTarget = _squadTargetsBuffer[decision.TargetEntityId];
                 TriggerAttackAnimation();
-                _coordinator.NotifySquadMemberAttackedByZombie(hitTarget.ClientId, decision.AttackDamage, decision.InfectionChance, _archetype);
+                _coordinator.NotifySquadMemberAttackedByZombie(
+                    hitTarget.ClientId,
+                    decision.AttackDamage,
+                    decision.InfectionChance,
+                    _archetype,
+                    decision.AttackMoveSlowSeconds,
+                    decision.AttackMoveSlowMultiplier,
+                    decision.AttackCombatStaminaDrain,
+                    decision.AttackPlayerKnockbackMeters,
+                    selfPos);
             }
             else if (decision.ShouldAttackRaider)
             {
@@ -524,6 +620,17 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        public ArmorMitigationResult EvaluateArmorMitigation(int rawDamage, CombatHitZone hitZone, string weaponId, bool isMelee)
+        {
+            return ZombieArmorMitigationRules.EvaluateZombieHit(
+                _archetype,
+                _state != null ? _state.Config : null,
+                rawDamage,
+                hitZone,
+                weaponId,
+                isMelee);
+        }
+
         public bool ApplyHostDamage(int damage, Vector3 hitPoint)
         {
             Vector3 attackerPos = _playerCombat != null ? _playerCombat.transform.position : hitPoint;
@@ -533,14 +640,45 @@ namespace ZSE.Game.Runtime
         public bool ApplyHostDamage(int damage, Vector3 hitPoint, Vector3 attackerWorldPos)
         {
             Vector3 attackDir = transform.position - attackerWorldPos;
-            return ApplyHostDamageInternal(damage, hitPoint, attackerWorldPos, attackDir, DefaultHitKnockbackMeters, CombatHitZone.Body);
+            LastHitWasMitigatedByArmor = false;
+            return ApplyHostDamageInternal(damage, hitPoint, attackerWorldPos, attackDir, DefaultHitKnockbackMeters, CombatHitZone.Body, wasMitigatedByArmor: false);
         }
 
         public bool ApplyHostDamage(int damage, Vector3 hitPoint, Vector3 attackDirection, float knockbackImpulseMeters, CombatHitZone hitZone)
         {
             Vector3 horizDir = NormalizeHorizontalDirection(attackDirection, -transform.forward);
             Vector3 attackerWorldPos = transform.position - (horizDir * 2.0f);
-            return ApplyHostDamageInternal(damage, hitPoint, attackerWorldPos, attackDirection, knockbackImpulseMeters, hitZone);
+            LastHitWasMitigatedByArmor = false;
+            return ApplyHostDamageInternal(damage, hitPoint, attackerWorldPos, attackDirection, knockbackImpulseMeters, hitZone, wasMitigatedByArmor: false);
+        }
+
+        public bool ApplyHostDamage(
+            int damage,
+            Vector3 hitPoint,
+            Vector3 attackDirection,
+            float knockbackImpulseMeters,
+            CombatHitZone hitZone,
+            string weaponId,
+            bool isMelee,
+            out bool wasMitigatedByArmor)
+        {
+            ArmorMitigationResult mitigation = EvaluateArmorMitigation(damage, hitZone, weaponId, isMelee);
+            wasMitigatedByArmor = mitigation.WasMitigatedByArmor;
+            LastHitWasMitigatedByArmor = mitigation.WasMitigatedByArmor;
+
+            float effectiveKnockback = mitigation.WasMitigatedByArmor
+                ? knockbackImpulseMeters * ArmorMitigatedKnockbackMultiplier
+                : knockbackImpulseMeters;
+            Vector3 horizDir = NormalizeHorizontalDirection(attackDirection, -transform.forward);
+            Vector3 attackerWorldPos = transform.position - (horizDir * 2.0f);
+            return ApplyHostDamageInternal(
+                mitigation.FinalDamage,
+                hitPoint,
+                attackerWorldPos,
+                attackDirection,
+                effectiveKnockback,
+                hitZone,
+                mitigation.WasMitigatedByArmor);
         }
 
         private bool ApplyHostDamageInternal(
@@ -549,7 +687,8 @@ namespace ZSE.Game.Runtime
             Vector3 attackerWorldPos,
             Vector3 attackDirection,
             float knockbackImpulseMeters,
-            CombatHitZone hitZone)
+            CombatHitZone hitZone,
+            bool wasMitigatedByArmor)
         {
             if (!IsAuthority || _state == null || _state.IsDead)
             {
@@ -576,9 +715,12 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                _staggerRemaining = _archetype == EnemyArchetype.Runner
+                float baseStagger = _archetype == EnemyArchetype.Runner
                     ? RunnerStaggerDuration
                     : WalkerStaggerDuration;
+                _staggerRemaining = wasMitigatedByArmor
+                    ? baseStagger * ArmorMitigatedStaggerMultiplier
+                    : baseStagger;
                 TriggerHitReaction(attackDirection, knockbackImpulseMeters, hitZone);
             }
 
@@ -624,6 +766,9 @@ namespace ZSE.Game.Runtime
             _lastRawRoamWaypoint = Vector3.zero;
             _lastSnappedRoamWaypoint = Vector3.zero;
             _currentAiLodTier = EnemyAiLodTier.Near;
+            _lastSpecialPhase = _state.ActiveSpecialPhase;
+            _isFrenziedVisual = false;
+            LastHitWasMitigatedByArmor = false;
             _staggerRemaining = 0f;
             _knockbackVelocity = Vector3.zero;
             _knockbackRemaining = 0f;
@@ -657,7 +802,7 @@ namespace ZSE.Game.Runtime
                 ResolveHeadBone();
             }
 
-            SyncHeadHitboxTransform();
+            ApplyVisualProfileAndHitboxes();
 
             if (_agent != null)
             {
@@ -693,6 +838,21 @@ namespace ZSE.Game.Runtime
             {
                 _hasSnappedRoamWaypoint = false;
                 _agent.isStopped = true;
+                return;
+            }
+
+            if (decision.SpecialPhase == EnemySpecialPhase.HowlerWindup ||
+                decision.SpecialPhase == EnemySpecialPhase.BruiserChargeWindup ||
+                decision.SpecialPhase == EnemySpecialPhase.BruiserChargeRecovery ||
+                decision.SpecialPhase == EnemySpecialPhase.DormantResting)
+            {
+                _hasSnappedRoamWaypoint = false;
+                if (!_agent.isStopped)
+                {
+                    _agent.isStopped = true;
+                    _agent.ResetPath();
+                }
+
                 return;
             }
 
@@ -1010,6 +1170,11 @@ namespace ZSE.Game.Runtime
             bool isDead = IsAuthority ? (_state != null && _state.IsDead) : _clientReplicatedDead;
             if (!isDead)
             {
+                if (HasActiveAnimator && HasValidHumanoidAnimator)
+                {
+                    _variationPresenter?.ApplyPostureBoneOverlay(ActiveSpecialPhase, Time.time, _visualRoot);
+                }
+
                 SyncHeadHitboxTransform();
                 return;
             }
@@ -1148,6 +1313,19 @@ namespace ZSE.Game.Runtime
 
         private float GetFallbackHeadCenterOffsetMeters()
         {
+            if (_hasExplicitVisualProfile || ActiveVisualProfile.ColliderHeightMeters > 0.1f)
+            {
+                if (_archetype == EnemyArchetype.Crawler)
+                {
+                    return ActiveVisualProfile.ColliderHeightMeters * 0.85f;
+                }
+
+                float baseOffset = (_archetype == EnemyArchetype.Runner || _archetype == EnemyArchetype.Howler)
+                    ? CombatImpactRules.DefaultRunnerHeadCenterOffsetMeters
+                    : CombatImpactRules.DefaultHeadCenterOffsetMeters;
+                return baseOffset * ActiveVisualProfile.ScaleY;
+            }
+
             return _archetype == EnemyArchetype.Runner
                 ? CombatImpactRules.DefaultRunnerHeadCenterOffsetMeters
                 : CombatImpactRules.DefaultHeadCenterOffsetMeters;
@@ -1187,7 +1365,13 @@ namespace ZSE.Game.Runtime
 
             if (_bodyCollider != null)
             {
-                if (_archetype == EnemyArchetype.Runner)
+                if (ActiveVisualProfile.ColliderHeightMeters > 0.1f && ActiveVisualProfile.ColliderRadiusMeters > 0.05f)
+                {
+                    _bodyCollider.radius = ActiveVisualProfile.ColliderRadiusMeters;
+                    _bodyCollider.height = ActiveVisualProfile.ColliderHeightMeters;
+                    _bodyCollider.center = new Vector3(0f, ActiveVisualProfile.ColliderHeightMeters * 0.5f, 0f);
+                }
+                else if (_archetype == EnemyArchetype.Runner)
                 {
                     _bodyCollider.radius = 0.28f;
                     _bodyCollider.height = 1.26f;
@@ -1267,6 +1451,11 @@ namespace ZSE.Game.Runtime
 
         private void UpdateAnimatorLocomotion(float speed, bool isChasing, float dt)
         {
+            UpdateAnimatorLocomotion(speed, isChasing, _isFrenziedVisual, dt);
+        }
+
+        private void UpdateAnimatorLocomotion(float speed, bool isChasing, bool isFrenzied, float dt)
+        {
             if (!HasActiveAnimator)
             {
                 return;
@@ -1274,22 +1463,23 @@ namespace ZSE.Game.Runtime
 
             float smoothBlend = dt > 0f ? (1f - Mathf.Exp(-8.5f * dt)) : 1f;
             _smoothedSpeed = Mathf.Lerp(_smoothedSpeed, speed, smoothBlend);
-            _currentMoveAnimSpeed = ComputeStrideMatchedAnimSpeed(_smoothedSpeed);
+            _currentMoveAnimSpeed = ComputeStrideMatchedAnimSpeed(_smoothedSpeed, isFrenzied);
 
             _animator.SetFloat(_hashSpeed, _smoothedSpeed, 0.14f, dt);
             _animator.SetFloat(_hashMoveAnimSpeed, _currentMoveAnimSpeed);
             _animator.SetBool(_hashIsChasing, isChasing);
         }
 
-        private float ComputeStrideMatchedAnimSpeed(float actualSpeed)
+        private float ComputeStrideMatchedAnimSpeed(float actualSpeed, bool isFrenzied)
         {
+            float frenzyMul = isFrenzied ? FrenzyAnimSpeedMultiplier : 1.0f;
             if (actualSpeed < 0.12f)
             {
-                return _cadenceScale;
+                return _cadenceScale * frenzyMul;
             }
 
             float refSpeed;
-            if (_archetype == EnemyArchetype.Runner)
+            if (_archetype == EnemyArchetype.Runner || _archetype == EnemyArchetype.Howler || _archetype == EnemyArchetype.Crawler)
             {
                 if (actualSpeed <= 1.90f)
                 {
@@ -1314,8 +1504,8 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            float rawRatio = (actualSpeed / Mathf.Max(0.25f, refSpeed)) * _cadenceScale;
-            return Mathf.Clamp(rawRatio, 0.72f, 1.38f);
+            float rawRatio = (actualSpeed / Mathf.Max(0.25f, refSpeed)) * _cadenceScale * frenzyMul;
+            return Mathf.Clamp(rawRatio, 0.72f, 1.55f);
         }
 
         private void ComputeDeterministicGaitIdentity()
@@ -1374,14 +1564,30 @@ namespace ZSE.Game.Runtime
             float blend = dt > 0f ? (1f - Mathf.Exp(-9f * dt)) : 1f;
             _smoothedBankDegrees = Mathf.Lerp(_smoothedBankDegrees, targetBank, blend);
             float flinchFactor = ComputeFlinchFactor();
+            float posturePitch = _variationPresenter != null
+                ? _variationPresenter.GetPosturePitchOffsetDegrees(ActiveSpecialPhase, Time.time)
+                : 0f;
             _visualRoot.localRotation = Quaternion.Euler(
-                _flinchPitchDegrees * flinchFactor,
+                posturePitch + (_flinchPitchDegrees * flinchFactor),
                 0f,
                 _smoothedBankDegrees + (_flinchRollDegrees * flinchFactor));
         }
 
         private void UpdateLookAtTargetFromDecision(EnemyTickDecision decision, bool playerAlive)
         {
+            if (decision.SpecialPhase == EnemySpecialPhase.HowlerWindup)
+            {
+                _lookAtTargetPos = transform.position + (transform.forward * 1.4f) + (Vector3.up * 4.2f);
+                _hasLookAtTarget = true;
+                return;
+            }
+
+            if (decision.SpecialPhase == EnemySpecialPhase.DormantResting)
+            {
+                _hasLookAtTarget = false;
+                return;
+            }
+
             if (decision.State == EnemyAiState.IdlePatrol)
             {
                 if (decision.IsRoamingPaused)
@@ -1729,27 +1935,129 @@ namespace ZSE.Game.Runtime
                 _animPhase += dt * 1.8f;
                 float breathe = Mathf.Sin(_animPhase) * 0.018f;
                 float sway = Mathf.Cos(_animPhase * 0.7f) * 2.2f;
-                _visualRoot.localPosition = _initialVisualLocalPos + new Vector3(0f, breathe, 0f);
-                _visualRoot.localRotation = Quaternion.Euler(flinchPitch, 0f, sway + flinchRoll);
+                EnemySpecialPhase activePhase = ActiveSpecialPhase;
+                float posturePitch = _variationPresenter != null
+                    ? _variationPresenter.GetPosturePitchOffsetDegrees(activePhase, Time.time)
+                    : 0f;
+                float postureOffsetY = activePhase == EnemySpecialPhase.DormantResting
+                    ? -0.24f
+                    : (activePhase == EnemySpecialPhase.CrawlerAmbushCrouch
+                        ? -0.16f
+                        : (ActiveVisualProfile.UseCrouchedAmbushPosture ? -0.08f : 0f));
+                _visualRoot.localPosition = _initialVisualLocalPos + new Vector3(0f, postureOffsetY + breathe, 0f);
+                _visualRoot.localRotation = Quaternion.Euler(posturePitch + flinchPitch, 0f, sway + flinchRoll);
             }
         }
 
         private void InitializeState()
         {
-            EnemiesConfig enemiesCfg = JsonConfigLoader.LoadEnemies(_enemiesConfigJson);
-            EnemyArchetypeConfig archetypeCfg = enemiesCfg.Get(_archetype);
+            EnsureVisualReferencesCaptured();
+            if (_enemiesConfig == null)
+            {
+                _enemiesConfig = JsonConfigLoader.LoadEnemies(_enemiesConfigJson);
+            }
+
+            if (!_hasExplicitVisualProfile)
+            {
+                ActiveVisualProfile = ZombieVisualVariantPlanner.BuildProfile(_archetype, _enemyId, _spawnContext);
+            }
+
+            EnemyArchetypeConfig archetypeCfg = _enemiesConfig.Get(_archetype);
             _state = new EnemyAgentState(_enemyId, archetypeCfg, new SimVector3(_spawnPosition.x, _spawnPosition.y, _spawnPosition.z));
+            _state.ConfigureAmbientTrait(ActiveVisualProfile.AmbientTrait);
             if (_hasConfiguredRoamConfig)
             {
                 _state.ConfigureRoaming(_configuredRoamConfig, new SimVector3(_spawnPosition.x, _spawnPosition.y, _spawnPosition.z));
             }
 
-            if (_agent != null)
+            _lastSpecialPhase = _state.ActiveSpecialPhase;
+            ApplyAgentArchetypeStats(_archetype, archetypeCfg);
+            ApplyVisualProfileAndHitboxes();
+        }
+
+        private void EnsureVisualReferencesCaptured()
+        {
+            if (_variationPresenter == null)
             {
-                _agent.speed = archetypeCfg.PatrolSpeed;
-                _agent.angularSpeed = _archetype == EnemyArchetype.Runner ? 290f : 175f;
-                _agent.stoppingDistance = Mathf.Max(1.0f, archetypeCfg.AttackRangeMeters - 0.35f);
+                _variationPresenter = new ZombieVisualVariationPresenter();
             }
+
+            if (_visualRoot != null && (_visualRenderers == null || _visualRenderers.Length == 0))
+            {
+                _initialVisualScale = _visualRoot.localScale;
+                _initialVisualLocalPos = _visualRoot.localPosition;
+                _visualRenderers = _visualRoot.GetComponentsInChildren<Renderer>(includeInactive: true);
+            }
+        }
+
+        private void ApplyAgentArchetypeStats(EnemyArchetype archetype, EnemyArchetypeConfig archetypeCfg)
+        {
+            if (_agent == null || archetypeCfg == null)
+            {
+                return;
+            }
+
+            _agent.speed = archetypeCfg.PatrolSpeed;
+            if (archetype == EnemyArchetype.Runner || archetype == EnemyArchetype.Howler)
+            {
+                _agent.angularSpeed = 290f;
+            }
+            else if (archetype == EnemyArchetype.Bruiser)
+            {
+                _agent.angularSpeed = 160f;
+            }
+            else
+            {
+                _agent.angularSpeed = 175f;
+            }
+
+            _agent.stoppingDistance = Mathf.Max(1.0f, archetypeCfg.AttackRangeMeters - 0.35f);
+        }
+
+        private void ApplyVisualProfileAndHitboxes()
+        {
+            if (_variationPresenter == null)
+            {
+                _variationPresenter = new ZombieVisualVariationPresenter();
+            }
+
+            _eyeHeight = ActiveVisualProfile.EyeHeightMeters;
+            _variationPresenter.ApplyProfile(
+                ActiveVisualProfile,
+                _visualRoot,
+                _initialVisualScale,
+                _initialVisualLocalPos,
+                _animator,
+                _visualRenderers);
+
+            if (_bodyCollider == null)
+            {
+                _bodyCollider = GetComponent<CapsuleCollider>();
+            }
+
+            if (_bodyCollider != null)
+            {
+                _bodyCollider.radius = ActiveVisualProfile.ColliderRadiusMeters;
+                _bodyCollider.height = ActiveVisualProfile.ColliderHeightMeters;
+                _bodyCollider.center = new Vector3(0f, ActiveVisualProfile.ColliderHeightMeters * 0.5f, 0f);
+            }
+
+            SyncHeadHitboxTransform();
+        }
+
+        private ZseProceduralAudio ResolveProceduralAudio()
+        {
+            if (_coordinator != null && _coordinator.ProceduralAudio != null)
+            {
+                return _coordinator.ProceduralAudio;
+            }
+
+            if (_cachedAudio == null)
+            {
+                _cachedAudio = FindAnyObjectByType<ZseProceduralAudio>();
+            }
+
+            return _cachedAudio;
         }
 
         private void EnsureInitialized()

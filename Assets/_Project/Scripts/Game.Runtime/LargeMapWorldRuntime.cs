@@ -437,6 +437,7 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
+                z.ConfigureArchetypeAndVariation(z.Archetype, unchecked(z.EnemyId ^ _raidSeed), ZombieSpawnContext.OutdoorStreet);
                 z.ConfigureLivingWorldProfile(outdoorRoam, cfg, isPooledOutdoorRoamer: false);
             }
         }
@@ -513,7 +514,8 @@ namespace ZSE.Game.Runtime
                     _nextSurgeEnemyId++,
                     roamCfg,
                     coordinator,
-                    isPooledOutdoorRoamer: false);
+                    isPooledOutdoorRoamer: false,
+                    spawnContext: ZombieSpawnContext.LoudExfilSurge);
                 if (ctrl == null)
                 {
                     continue;
@@ -1420,7 +1422,7 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < wave.Members.Count; i++)
             {
                 PlannedHordeMember member = wave.Members[i];
-                GameObject prefab = member.Archetype == EnemyArchetype.Runner ? _runnerPrefab : _walkerPrefab;
+                GameObject prefab = UsesRunnerRig(member.Archetype) ? _runnerPrefab : _walkerPrefab;
                 if (prefab == null)
                 {
                     continue;
@@ -2024,7 +2026,8 @@ namespace ZSE.Game.Runtime
                     group.EnemyIdBase + slot,
                     guardRoam,
                     coordinator,
-                    isPooledOutdoorRoamer: false);
+                    isPooledOutdoorRoamer: false,
+                    spawnContext: ZombieSpawnContext.CheckpointOrExfil);
                 if (ctrl == null)
                 {
                     continue;
@@ -2132,7 +2135,8 @@ namespace ZSE.Game.Runtime
                     coordinator,
                     isPooledOutdoorRoamer: false,
                     wanderingPackIndex: pack.PackIndex,
-                    wanderingMemberSlot: slot);
+                    wanderingMemberSlot: slot,
+                    spawnContext: ZombieSpawnContext.WanderingHorde);
                 if (ctrl == null)
                 {
                     continue;
@@ -2284,7 +2288,8 @@ namespace ZSE.Game.Runtime
                     _nextOutdoorEnemyId++,
                     outdoorRoam,
                     coordinator,
-                    isPooledOutdoorRoamer: true);
+                    isPooledOutdoorRoamer: true,
+                    spawnContext: ZombieSpawnContext.OutdoorStreet);
                 if (ctrl != null)
                 {
                     _activeOutdoorRoamers.Add(ctrl);
@@ -2378,6 +2383,11 @@ namespace ZSE.Game.Runtime
             _recycleTempBuffer.Clear();
         }
 
+        private static bool UsesRunnerRig(EnemyArchetype arch) =>
+            arch == EnemyArchetype.Runner ||
+            arch == EnemyArchetype.Howler ||
+            arch == EnemyArchetype.Crawler;
+
         private ZombieEnemyController RentPooledZombie(
             EnemyArchetype archetype,
             Vector3 spawnPosition,
@@ -2387,9 +2397,10 @@ namespace ZSE.Game.Runtime
             RaidGameCoordinator coordinator,
             bool isPooledOutdoorRoamer,
             int wanderingPackIndex = -1,
-            int wanderingMemberSlot = -1)
+            int wanderingMemberSlot = -1,
+            ZombieSpawnContext spawnContext = ZombieSpawnContext.OutdoorStreet)
         {
-            Stack<ZombieEnemyController> pool = archetype == EnemyArchetype.Runner ? _runnerPool : _walkerPool;
+            Stack<ZombieEnemyController> pool = UsesRunnerRig(archetype) ? _runnerPool : _walkerPool;
             ZombieEnemyController ctrl = null;
             while (pool.Count > 0 && ctrl == null)
             {
@@ -2398,7 +2409,7 @@ namespace ZSE.Game.Runtime
 
             if (ctrl == null)
             {
-                GameObject prefab = archetype == EnemyArchetype.Runner ? _runnerPrefab : _walkerPrefab;
+                GameObject prefab = UsesRunnerRig(archetype) ? _runnerPrefab : _walkerPrefab;
                 if (prefab == null)
                 {
                     prefab = _walkerPrefab != null ? _walkerPrefab : _runnerPrefab;
@@ -2428,7 +2439,10 @@ namespace ZSE.Game.Runtime
                 _livingWorldConfig,
                 isPooledOutdoorRoamer,
                 wanderingPackIndex,
-                wanderingMemberSlot);
+                wanderingMemberSlot,
+                overrideArchetype: archetype,
+                spawnContext: spawnContext);
+            ctrl.ConfigureArchetypeAndVariation(archetype, unchecked(enemyId ^ _raidSeed), spawnContext);
             coordinator?.RegisterDynamicZombie(ctrl);
             return ctrl;
         }
@@ -2443,7 +2457,7 @@ namespace ZSE.Game.Runtime
             ctrl.WanderingPackMemberDied -= HandleWanderingPackMemberDied;
             coordinator?.UnregisterDynamicZombie(ctrl);
             ctrl.DeactivateToPool();
-            if (ctrl.Archetype == EnemyArchetype.Runner)
+            if (UsesRunnerRig(ctrl.Archetype))
             {
                 _runnerPool.Push(ctrl);
             }

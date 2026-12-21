@@ -2718,6 +2718,11 @@ namespace ZSE.Game.Runtime
 
                             if (staticZombie != null)
                             {
+                                if (staticZombie.Archetype != expectedArchetype)
+                                {
+                                    staticZombie.ConfigureAsClientReplica(e.EntityId, expectedArchetype);
+                                }
+
                                 staticZombie.ApplyClientReplicatedState(e.Position, e.YawDegrees, e.MoveSpeed, e.IsAlertOrAiming, e.IsDead, e.EventSeq, e.EventKind);
                             }
                         }
@@ -2730,10 +2735,20 @@ namespace ZSE.Game.Runtime
                                 dynReplica != null &&
                                 (dynReplica.Archetype != expectedArchetype || (!dynReplica.IsAlive && !e.IsDead)))
                             {
-                                dynReplica.gameObject.SetActive(false);
-                                Destroy(dynReplica.gameObject);
-                                dynReplica = null;
-                                _clientDynamicZombiesById.Remove(e.EntityId);
+                                if (dynReplica.Archetype != expectedArchetype &&
+                                    dynReplica.IsAlive &&
+                                    !e.IsDead &&
+                                    UsesRunnerRig(dynReplica.Archetype) == UsesRunnerRig(expectedArchetype))
+                                {
+                                    dynReplica.ConfigureAsClientReplica(e.EntityId, expectedArchetype);
+                                }
+                                else
+                                {
+                                    dynReplica.gameObject.SetActive(false);
+                                    Destroy(dynReplica.gameObject);
+                                    dynReplica = null;
+                                    _clientDynamicZombiesById.Remove(e.EntityId);
+                                }
                             }
 
                             if (dynReplica == null)
@@ -2986,10 +3001,15 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            return archetype == EnemyArchetype.Runner
+            return UsesRunnerRig(archetype)
                 ? (_cachedRunnerPrefab != null ? _cachedRunnerPrefab : _cachedWalkerPrefab)
                 : (_cachedWalkerPrefab != null ? _cachedWalkerPrefab : _cachedRunnerPrefab);
         }
+
+        private static bool UsesRunnerRig(EnemyArchetype archetype) =>
+            archetype == EnemyArchetype.Runner ||
+            archetype == EnemyArchetype.Howler ||
+            archetype == EnemyArchetype.Crawler;
 
         private ZombieEnemyController SpawnClientDynamicZombieReplica(CoopEnemyNetEntry entry)
         {
