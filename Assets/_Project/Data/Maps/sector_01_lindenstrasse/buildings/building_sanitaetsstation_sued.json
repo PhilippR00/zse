@@ -8,9 +8,9 @@
   "gridWidth": 6,
   "gridDepth": 5,
   "worldPlacement": {
-    "centerX": 262.0,
-    "baseY": 9.5,
-    "centerZ": 114.0,
+    "centerX": 264.0,
+    "baseY": 9.35,
+    "centerZ": 124.0,
     "rotationY": 0.0,
     "frontSide": "E",
     "frontStreetLabel": "Checkpoint Süd (Lindenstraße)"
@@ -29,14 +29,20 @@
     "heroLandmark": "Checkpoint_QuarantineArch"
   },
   "rooms": {
-    "triage_ward": {
+    "reception": {
       "label": "Empfang & Triage",
+      "roomType": "clinic_waiting",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    },
+    "triage_ward": {
+      "label": "Behandlungsraum",
       "roomType": "triage_ward",
       "lootTier": "med_high",
       "antidoteEligible": true
     },
     "triage_supply": {
-      "label": "Behandlung & Medikamente",
+      "label": "Med-Lager",
       "roomType": "triage_supply",
       "lootTier": "med_high",
       "antidoteEligible": true
@@ -46,7 +52,7 @@
     {
       "floorIndex": 0,
       "code": "F0",
-      "label": "Erdgeschoss (Sanitätsstation & Behandlung)",
+      "label": "Erdgeschoss (Empfang, Behandlung & Med-Lager)",
       "tiles": [
         [
           "F",
@@ -94,41 +100,41 @@
           "triage_supply",
           "triage_supply",
           "triage_supply",
-          "triage_ward",
-          "triage_ward",
-          "triage_ward"
+          "triage_supply",
+          "reception",
+          "reception"
         ],
         [
           "triage_supply",
           "triage_supply",
           "triage_supply",
-          "triage_ward",
-          "triage_ward",
-          "triage_ward"
+          "triage_supply",
+          "reception",
+          "reception"
         ],
         [
-          "triage_supply",
-          "triage_supply",
-          "triage_supply",
           "triage_ward",
           "triage_ward",
-          "triage_ward"
+          "triage_ward",
+          "triage_ward",
+          "reception",
+          "reception"
         ],
         [
-          "triage_supply",
-          "triage_supply",
-          "triage_supply",
           "triage_ward",
           "triage_ward",
-          "triage_ward"
+          "triage_ward",
+          "triage_ward",
+          "reception",
+          "reception"
         ],
         [
-          "triage_supply",
-          "triage_supply",
-          "triage_supply",
           "triage_ward",
           "triage_ward",
-          "triage_ward"
+          "triage_ward",
+          "triage_ward",
+          "reception",
+          "reception"
         ]
       ],
       "openings": [
@@ -171,15 +177,39 @@
           "kind": "WIN"
         },
         {
+          "x": 0,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_BROKEN"
+        },
+        {
+          "x": 2,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
           "x": 4,
           "z": 0,
           "dir": "S",
           "kind": "WIN"
         },
         {
-          "x": 2,
-          "z": 2,
+          "x": 3,
+          "z": 3,
           "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 1,
+          "z": 1,
+          "dir": "N",
           "kind": "D_INT"
         }
       ],
@@ -187,20 +217,20 @@
         {
           "x": 4,
           "z": 0,
-          "kind": "LOOT_MED",
-          "label": "Feld-Triage-Kiste"
-        },
-        {
-          "x": 1,
-          "z": 1,
-          "kind": "LOOT_MED",
-          "label": "Quarantäne-Antidot"
+          "kind": "LOOT_SUPPLY",
+          "label": "Notrationen"
         },
         {
           "x": 1,
           "z": 3,
-          "kind": "LOOT_SUPPLY",
-          "label": "Notrationen"
+          "kind": "LOOT_MED",
+          "label": "Behandlungs-Wagen"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "kind": "LOOT_MED",
+          "label": "Quarantäne-Antidot"
         }
       ]
     }
@@ -213,6 +243,7 @@
         "zoneId": "f0_triage",
         "floorIndex": 0,
         "rooms": [
+          "reception",
           "triage_ward",
           "triage_supply"
         ],

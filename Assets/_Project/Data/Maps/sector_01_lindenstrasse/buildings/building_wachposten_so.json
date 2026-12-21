@@ -8,9 +8,9 @@
   "gridWidth": 5,
   "gridDepth": 4,
   "worldPlacement": {
-    "centerX": 432.0,
-    "baseY": 8.5,
-    "centerZ": 168.0,
+    "centerX": 428.0,
+    "baseY": 9.55,
+    "centerZ": 182.0,
     "rotationY": 0.0,
     "frontSide": "S",
     "frontStreetLabel": "Sperrlinie Süd"

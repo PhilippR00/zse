@@ -1,0 +1,315 @@
+{
+  "schemaVersion": "1.0",
+  "buildingId": "building_archetype_efh_bungalow",
+  "displayName": "EFH Bungalow (1G)",
+  "sectorId": "sector_01_lindenstrasse",
+  "buildingRole": "residential_archetype",
+  "archetypeId": "arch_efh_bungalow",
+  "gridCellSizeMeters": 2.0,
+  "floorHeightMeters": 3.5,
+  "gridWidth": 6,
+  "gridDepth": 5,
+  "worldPlacement": {
+    "centerX": 0.0,
+    "baseY": 0.0,
+    "centerZ": 0.0,
+    "rotationY": 0.0,
+    "frontSide": "W",
+    "frontStreetLabel": "Straßenseite (Westen)"
+  },
+  "style": {
+    "groundExteriorMaterial": "Mat_Plaster_WarmSand",
+    "upperExteriorMaterial": "Mat_Plaster_WarmSand",
+    "interiorWallMaterial": "Mat_Interior_WallWarm",
+    "floorMaterial": "Mat_Interior_WoodFloor",
+    "roofStyle": "hip_brown",
+    "roofMaterial": "Mat_RoofTiles_WeatheredBrown",
+    "windowFrameMaterial": "Mat_Trim_WarmWood",
+    "facadeAccents": {
+      "chimney": true,
+      "gutters": true,
+      "downspouts": true,
+      "shutters": true,
+      "entranceCanopy": true
+    },
+    "heroLandmark": null
+  },
+  "rooms": {
+    "corridor": {
+      "label": "Diele",
+      "roomType": "corridor",
+      "lootTier": "none",
+      "antidoteEligible": false
+    },
+    "living_room": {
+      "label": "Wohn-/Esszimmer",
+      "roomType": "living_room",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "kitchen": {
+      "label": "Küche",
+      "roomType": "kitchen",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "bedroom": {
+      "label": "Schlafzimmer",
+      "roomType": "bedroom",
+      "lootTier": "supply",
+      "antidoteEligible": false
+    },
+    "bathroom": {
+      "label": "Bad",
+      "roomType": "bathroom",
+      "lootTier": "med_standard",
+      "antidoteEligible": false
+    }
+  },
+  "floors": [
+    {
+      "floorIndex": 0,
+      "code": "F0",
+      "label": "EG (Diele, Wohnen, Küche, Schlafzimmer & Bad)",
+      "tiles": [
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ],
+        [
+          "F",
+          "F",
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      ],
+      "roomGrid": [
+        [
+          "bedroom",
+          "bedroom",
+          "bedroom",
+          "bathroom",
+          "bathroom",
+          "bathroom"
+        ],
+        [
+          "bedroom",
+          "bedroom",
+          "bedroom",
+          "bathroom",
+          "bathroom",
+          "bathroom"
+        ],
+        [
+          "corridor",
+          "corridor",
+          "corridor",
+          "corridor",
+          "kitchen",
+          "kitchen"
+        ],
+        [
+          "living_room",
+          "living_room",
+          "living_room",
+          "living_room",
+          "kitchen",
+          "kitchen"
+        ],
+        [
+          "living_room",
+          "living_room",
+          "living_room",
+          "living_room",
+          "kitchen",
+          "kitchen"
+        ]
+      ],
+      "openings": [
+        {
+          "x": 0,
+          "z": 2,
+          "dir": "W",
+          "kind": "D_EXT",
+          "label": "Haustür"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "dir": "N",
+          "kind": "D_EXT",
+          "label": "Terrassentür"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 1,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 3,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 0,
+          "z": 4,
+          "dir": "W",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN_BROKEN"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "dir": "N",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "dir": "E",
+          "kind": "WIN"
+        },
+        {
+          "x": 5,
+          "z": 0,
+          "dir": "E",
+          "kind": "WIN_BOARDED"
+        },
+        {
+          "x": 1,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 4,
+          "z": 0,
+          "dir": "S",
+          "kind": "WIN"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "S",
+          "kind": "D_INT"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "dir": "N",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "dir": "E",
+          "kind": "D_INT"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "dir": "E",
+          "kind": "OPEN"
+        }
+      ],
+      "anchors": [
+        {
+          "x": 5,
+          "z": 4,
+          "kind": "LOOT_SUPPLY",
+          "label": "Kühl- & Vorratsschrank",
+          "householdLoot": true
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "kind": "LOOT_MED",
+          "label": "Hausapotheke",
+          "householdLoot": true
+        }
+      ]
+    }
+  ],
+  "enemySpawnZones": {
+    "buildingMinEnemies": 0,
+    "buildingMaxEnemies": 1,
+    "spawnChance": 0.25,
+    "zones": [
+      {
+        "zoneId": "f0_bungalow",
+        "floorIndex": 0,
+        "rooms": [
+          "living_room",
+          "kitchen",
+          "bedroom"
+        ],
+        "minCount": 0,
+        "maxCount": 1,
+        "walkerWeight": 0.9,
+        "runnerWeight": 0.1
+      }
+    ]
+  },
+  "stairs": []
+}

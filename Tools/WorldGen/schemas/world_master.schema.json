@@ -104,7 +104,13 @@
           "theme": { "type": "string" },
           "center": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
           "radiusMeters": { "type": "number", "minimum": 30 },
-          "colorHint": { "type": "string" }
+          "colorHint": { "type": "string" },
+          "labelPos": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2
+          }
         }
       }
     },
@@ -162,6 +168,12 @@
           "floorsPlanned": { "type": "integer", "minimum": 0, "maximum": 4 },
           "heroLandmark": { "type": ["string", "null"] },
           "facadeStyle": { "type": "string" },
+          "labelOffset": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2
+          },
           "enemyBudget": {
             "type": "object",
             "required": ["min", "max", "walkerWeight", "runnerWeight"],
@@ -204,7 +216,73 @@
           "radiusMeters": { "type": "number", "minimum": 2.5, "maximum": 12.0 },
           "countdownSeconds": { "type": "number", "minimum": 4.0, "maximum": 20.0 },
           "alarmNoiseRadiusMeters": { "type": "number", "minimum": 0.0, "maximum": 120.0 },
-          "description": { "type": "string" }
+          "description": { "type": "string" },
+          "labelOffset": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      }
+    },
+    "pavedZones": {
+      "type": "array",
+      "description": "Explicit paved aprons, parking lots, loading docks, and triage forecourts (Pipeline v4).",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "kind", "surface", "center", "sizeMeters", "rotationY"],
+        "properties": {
+          "id": { "type": "string", "minLength": 2 },
+          "name": { "type": "string", "minLength": 2 },
+          "kind": { "type": "string", "enum": ["parking_lot", "forecourt", "loading_zone", "triage_apron", "industrial_yard"] },
+          "surface": { "type": "string", "enum": ["asphalt", "concrete"] },
+          "center": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+          "sizeMeters": { "type": "array", "items": { "type": "number", "minimum": 4 }, "minItems": 2, "maxItems": 2 },
+          "rotationY": { "type": "number", "minimum": 0, "maximum": 360 },
+          "linkedPoiId": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "archetypeBuildings": {
+      "type": "array",
+      "description": "Walkable residential, garage, and shed archetype instances placed across the sector (Pipeline v4).",
+      "items": {
+        "type": "object",
+        "required": ["id", "archetypeId", "archetypeRef", "districtId", "center", "footprintMeters", "rotationY"],
+        "properties": {
+          "id": { "type": "string", "minLength": 2 },
+          "archetypeId": { "type": "string", "minLength": 2 },
+          "archetypeRef": { "type": "string", "minLength": 3 },
+          "districtId": { "type": "string", "minLength": 2 },
+          "center": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+          "footprintMeters": { "type": "array", "items": { "type": "number", "minimum": 4 }, "minItems": 2, "maxItems": 2 },
+          "rotationY": { "type": "number", "minimum": 0, "maximum": 360 },
+          "mirrorX": { "type": "boolean" },
+          "mirrorZ": { "type": "boolean" },
+          "paletteId": { "type": "string" },
+          "damageLevel": { "type": "string", "enum": ["intact", "cracked", "boarded"] },
+          "clutterSeed": { "type": "integer" },
+          "lotType": { "type": "string", "enum": ["suburb_parcel", "rowhouse_block", "main_street_block", "garage_annex", "garden_shed"] },
+          "padElevationOverride": { "type": ["number", "null"] }
+        }
+      }
+    },
+    "storytellingVignettes": {
+      "type": "array",
+      "description": "Authored environmental storytelling vignettes across the sector (Pipeline v4).",
+      "items": {
+        "type": "object",
+        "required": ["id", "category", "name", "center", "radiusMeters", "rotationY", "description", "elements"],
+        "properties": {
+          "id": { "type": "string", "minLength": 2 },
+          "category": { "type": "string", "enum": ["evac_traffic_jam", "quarantine_roadblock", "triage_medical", "commercial_yard", "survivor_camp"] },
+          "name": { "type": "string", "minLength": 2 },
+          "center": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+          "radiusMeters": { "type": "number", "minimum": 2, "maximum": 60 },
+          "rotationY": { "type": "number", "minimum": 0, "maximum": 360 },
+          "description": { "type": "string" },
+          "elements": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
         }
       }
     },
@@ -226,6 +304,8 @@
       "type": "object",
       "description": "WorldGen Pipeline v2 mandatory richness settings (curbs, parcels/driveways/gardens, vegetation, anti-void block infill).",
       "properties": {
+        "pipelineVersion": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "zeroFakeFillers": { "type": "boolean" },
         "minReliefMeters": { "type": "number", "minimum": 0, "maximum": 40 },
         "curbs": {
           "type": "object",

@@ -64,6 +64,11 @@ ROOM_COLORS = {
     "bedroom": "#EAE4DA",
     "kitchen": "#E2E7DC",
     "living_room": "#EBE3D6",
+    "bathroom": "#D5E4EA",
+    "garden_shed": "#DDD8C8",
+    "corner_shop": "#E9DFCC",
+    "storage_alcove": "#DFDAD0",
+    "reception": "#DFEAE4",
 }
 
 FALLBACK_PASTELS = ["#DCE6E2", "#E6DFD6", "#DDE2EA", "#E8DEDE", "#E2E6D9", "#E5DFEA"]
@@ -121,6 +126,22 @@ def draw_opening(ax, p1, p2, kind):
         ax.plot([x1 + dx * 0.12, x2 - dx * 0.12], [y1 + dy * 0.12, y2 - dy * 0.12], color=col, lw=lw, zorder=7)
     elif kind == "WIN_BOARDED":
         ax.plot([x1 + dx * 0.12, x2 - dx * 0.12], [y1 + dy * 0.12, y2 - dy * 0.12], color="#8B5A2B", lw=4.0, zorder=7)
+    elif kind == "WIN_BROKEN":
+        px0, py0 = x1 + dx * 0.12, y1 + dy * 0.12
+        px1, py1 = x2 - dx * 0.12, y2 - dy * 0.12
+        ax.plot([px0, px1], [py0, py1], color="#FFFFFF", lw=5.5, zorder=6)
+        nx_v, ny_v = -dy, dx
+        ln = max(1e-6, math.hypot(nx_v, ny_v))
+        nx_v, ny_v = nx_v / ln * 0.22, ny_v / ln * 0.22
+        ts = [0.0, 0.2, 0.42, 0.62, 0.82, 1.0]
+        signs = [0, 1, -1, 1, -1, 0]
+        zx = [px0 + (px1 - px0) * t + nx_v * s for t, s in zip(ts, signs)]
+        zy = [py0 + (py1 - py0) * t + ny_v * s for t, s in zip(ts, signs)]
+        ax.plot(zx, zy, color="#26A69A", lw=2.3, zorder=7)
+        ax.plot([px0, px1], [py0, py1], color="#D64545", lw=1.9, ls=(0, (3, 2)), zorder=8)
+    elif kind == "OPEN":
+        ax.plot([x1 + dx * 0.12, x2 - dx * 0.12], [y1 + dy * 0.12, y2 - dy * 0.12], color="#F7F7F5", lw=6.0, zorder=6)
+        ax.plot([x1 + dx * 0.12, x2 - dx * 0.12], [y1 + dy * 0.12, y2 - dy * 0.12], color="#95A5A6", lw=1.6, ls=":", zorder=7)
     elif kind == "RAILING":
         ax.plot([x1, x2], [y1, y2], color="#C0392B", lw=2.2, ls=":", zorder=7)
 
@@ -352,6 +373,7 @@ def render_building(json_path: Path, out_path: Path):
         Line2D([0], [0], color="#1B9AAA", lw=4.0, label="Schaufenster (WIN_SHOP)"),
         Line2D([0], [0], color="#2E86C1", lw=3.0, label="Fenster (WIN)"),
         Line2D([0], [0], color="#8B5A2B", lw=3.5, label="Vernageltes Fenster"),
+        Line2D([0], [0], color="#D64545", lw=2.6, ls="--", label="Zerbrochen (WIN_BROKEN)"),
         Line2D([0], [0], color="#C0392B", lw=2.2, ls=":", label="Treppengeländer"),
         Line2D([0], [0], marker="s", color="w", markerfacecolor="#C7382B", markersize=8, label="Med-Loot"),
         Line2D([0], [0], marker="D", color="w", markerfacecolor="#D9A426", markersize=8, label="Supply-Loot"),
@@ -381,7 +403,7 @@ def render_floorplan_sheet(building_paths: list, title: str, out_path: Path):
     n = len(panels)
     cols = 4 if n >= 7 else (3 if n >= 5 else 2)
     rows = math.ceil(n / cols)
-    fig, axes = plt.subplots(rows, cols, figsize=(4.8 * cols, 4.3 * rows + 1.1), dpi=150)
+    fig, axes = plt.subplots(rows, cols, figsize=(4.8 * cols, 4.6 * rows + 1.25), dpi=150)
     axes_flat = np.atleast_1d(axes).ravel()
     fig.patch.set_facecolor("#12181F")
     fig.suptitle(title, color="#F0EFEA", fontsize=14, fontweight="bold", y=0.985)
@@ -407,17 +429,20 @@ def render_floorplan_sheet(building_paths: list, title: str, out_path: Path):
         Line2D([0], [0], color="#1B9AAA", lw=3.5, label="Schaufenster"),
         Line2D([0], [0], color="#2E86C1", lw=2.6, label="Fenster"),
         Line2D([0], [0], color="#8B5A2B", lw=3.0, label="Vernagelt"),
+        Line2D([0], [0], color="#D64545", lw=2.4, ls="--", label="Zerbrochen"),
         Line2D([0], [0], marker="s", color="w", markerfacecolor="#C7382B", markersize=7, label="Med-Loot"),
         Line2D([0], [0], marker="D", color="w", markerfacecolor="#D9A426", markersize=7, label="Supply-Loot"),
         Line2D([0], [0], marker="^", color="w", markerfacecolor="#2D6FA3", markersize=7, label="Tech-Loot"),
     ]
+    legend_ncol = 9 if cols >= 3 else 5
     fig.legend(
-        handles=legend_handles, loc="lower center", ncol=8, frameon=True,
+        handles=legend_handles, loc="lower center", ncol=legend_ncol, frameon=True,
         facecolor="#1E2730", edgecolor="#3C4854", labelcolor="#E8EAEC",
-        fontsize=7.6, bbox_to_anchor=(0.5, 0.008),
+        fontsize=7.3, bbox_to_anchor=(0.5, 0.012 if cols >= 3 else 0.015),
     )
 
-    plt.tight_layout(rect=[0.005, 0.045, 0.995, 0.955])
+    bottom_margin = 0.048 if cols >= 3 else 0.115
+    plt.tight_layout(rect=[0.008, bottom_margin, 0.992, 0.948], h_pad=2.8, w_pad=1.3)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=150, facecolor=fig.get_facecolor())
     plt.close(fig)
@@ -506,6 +531,29 @@ def render_world_map(world_json_path: Path, out_path: Path):
             )
             ax.clabel(cs_lines, inline=True, fontsize=6.5, fmt="%.0fm", colors="#E2E8E4")
 
+    # 1b. Perimeter hills band (subtle horizon ridge indicator for Gate 1)
+    perim_cfg = tcfg.get("perimeterHills", {})
+    if perim_cfg.get("enabled"):
+        bw = float(perim_cfg.get("bandWidthMeters", 56.0))
+        if 0.0 < bw < world_size * 0.45:
+            # Outer shaded border strips (top, bottom, left, right)
+            border_kw = dict(facecolor="#101814", edgecolor="none", alpha=0.22, zorder=2.1)
+            ax.add_patch(patches.Rectangle((0, 0), world_size, bw, **border_kw))
+            ax.add_patch(patches.Rectangle((0, world_size - bw), world_size, bw, **border_kw))
+            ax.add_patch(patches.Rectangle((0, bw), bw, world_size - 2 * bw, **border_kw))
+            ax.add_patch(patches.Rectangle((world_size - bw, bw), bw, world_size - 2 * bw, **border_kw))
+            inner_rect = patches.Rectangle(
+                (bw, bw), world_size - 2 * bw, world_size - 2 * bw,
+                facecolor="none", edgecolor="#8F9E84", lw=1.0, ls=(0, (6, 4)), alpha=0.52, zorder=2.2,
+            )
+            ax.add_patch(inner_rect)
+            ax.text(
+                bw + 8, world_size - bw * 0.5,
+                f"RANDHÜGEL-ZONE ({bw:.0f}m · +{float(perim_cfg.get('heightMeters', 0.0)):.0f}m)",
+                ha="left", va="center", fontsize=6.0, fontweight="bold",
+                color="#C4D1B8", alpha=0.72, zorder=2.3,
+            )
+
     # 2. Tactical district zones (subtle dashed outline + watermark title)
     for dist in data.get("districts", []):
         dcx, dcz = dist["center"]
@@ -531,6 +579,24 @@ def render_world_map(world_json_path: Path, out_path: Path):
             zorder=4.4,
         )
 
+    # 2b. Paved zones (parking lots, forecourts, loading docks, triage aprons — directly under POIs)
+    paved_zones = data.get("pavedZones", [])
+    paved_styles = {
+        "asphalt": ("#3D444C", "#7C8691"),
+        "concrete": ("#70746F", "#B6BAB3"),
+    }
+    for pz in paved_zones:
+        pcx, pcz = float(pz["center"][0]), float(pz["center"][1])
+        pw, pd = float(pz["sizeMeters"][0]), float(pz["sizeMeters"][1])
+        prot = float(pz.get("rotationY", 0.0))
+        p_fc, p_ec = paved_styles.get(pz.get("surface", "asphalt"), ("#50565D", "#959CA3"))
+        prect = patches.Rectangle(
+            (-pw * 0.5, -pd * 0.5), pw, pd,
+            facecolor=p_fc, edgecolor=p_ec, lw=0.85, ls="-", alpha=0.82, zorder=3.1,
+        )
+        prect.set_transform(Affine2D().rotate_deg(-prot).translate(pcx, pcz) + ax.transData)
+        ax.add_patch(prect)
+
     # 3. Roads & footpaths
     road_styles = {
         "main_road": ("#2A3037", "#6B747E", 4.6, "-"),
@@ -544,6 +610,32 @@ def render_world_map(world_json_path: Path, out_path: Path):
         fill_c, edge_c, lw, ls = road_styles.get(road["kind"], ("#555", "#999", 2.0, "-"))
         ax.plot(pts[:, 0], pts[:, 1], color=edge_c, lw=lw + 1.4, ls=ls, solid_capstyle="round", alpha=0.8, zorder=3.5)
         ax.plot(pts[:, 0], pts[:, 1], color=fill_c, lw=lw, ls=ls, solid_capstyle="round", alpha=0.92, zorder=3.6)
+
+    # 3b. Walkable archetype buildings (Pipeline v4 — exact oriented footprints)
+    arch_buildings = data.get("archetypeBuildings", [])
+    arch_counts = {"residential": 0, "mfh": 0, "utility": 0}
+    for ab in arch_buildings:
+        acx, acz = float(ab["center"][0]), float(ab["center"][1])
+        afw, afd = float(ab["footprintMeters"][0]), float(ab["footprintMeters"][1])
+        arot = float(ab.get("rotationY", 0.0))
+        aid_low = str(ab.get("archetypeId", "")).lower()
+        lot_low = str(ab.get("lotType", "")).lower()
+        if "mfh" in aid_low or "main_street" in lot_low:
+            afc, aec = "#9C8F70", "#EAE2CE"
+            arch_counts["mfh"] += 1
+        elif "garage" in aid_low or "shed" in aid_low or "schuppen" in aid_low or lot_low in {"garage_annex", "garden_shed"}:
+            afc, aec = "#5F6E7A", "#C7D2DC"
+            arch_counts["utility"] += 1
+        else:
+            afc, aec = "#B97A57", "#F2DCCB"
+            arch_counts["residential"] += 1
+
+        arect = patches.Rectangle(
+            (-afw * 0.5, -afd * 0.5), afw, afd,
+            facecolor=afc, edgecolor=aec, lw=0.9, alpha=0.88, zorder=4.6,
+        )
+        arect.set_transform(Affine2D().rotate_deg(-arot).translate(acx, acz) + ax.transData)
+        ax.add_patch(arect)
 
     # 4. Exact oriented POI footprints + numbered badges
     poi_rows_main = []
@@ -567,7 +659,7 @@ def render_world_map(world_json_path: Path, out_path: Path):
             poi_rows_sec.append((idx, poi))
 
         rect = patches.Rectangle((-fw * 0.5, -fd * 0.5), fw, fd, facecolor=fc, edgecolor=ec, lw=lw, alpha=0.88, zorder=5)
-        rect.set_transform(Affine2D().rotate_deg(rot).translate(cx, cz) + ax.transData)
+        rect.set_transform(Affine2D().rotate_deg(-rot).translate(cx, cz) + ax.transData)
         ax.add_patch(rect)
 
         tag = f"M{idx}" if is_main else f"S{idx}"
@@ -592,6 +684,40 @@ def render_world_map(world_json_path: Path, out_path: Path):
             color="#FFFDF7" if is_main else "#D4DDE5",
             bbox=dict(boxstyle="round,pad=0.14", fc="#11171E", ec=fc, lw=0.6, alpha=0.86),
             zorder=6.8,
+        )
+
+    # 4b. Storytelling vignettes (Pipeline v4 — tactical marker rings + short codes)
+    vignettes = data.get("storytellingVignettes", [])
+    vig_styles = {
+        "evac_traffic_jam": ("#E6A835", "STAU"),
+        "quarantine_roadblock": ("#DF5B49", "SPERRE"),
+        "triage_medical": ("#D84B72", "TRIAGE"),
+        "commercial_yard": ("#5B9BD5", "HOF"),
+        "survivor_camp": ("#56B870", "CAMP"),
+    }
+    vig_counts = {}
+    for vig in vignettes:
+        vcx, vcz = float(vig["center"][0]), float(vig["center"][1])
+        vrad = float(vig.get("radiusMeters", 8.0))
+        vcat = vig.get("category", "")
+        vcol, vcode = vig_styles.get(vcat, ("#A8B5C0", "SZENE"))
+        vig_counts[vcat] = vig_counts.get(vcat, 0) + 1
+
+        vring = patches.Circle(
+            (vcx, vcz), vrad,
+            facecolor=vcol, edgecolor=vcol, alpha=0.14, lw=1.0, ls=(0, (3, 2)), zorder=4.8,
+        )
+        ax.add_patch(vring)
+        voutline = patches.Circle(
+            (vcx, vcz), vrad,
+            facecolor="none", edgecolor=vcol, alpha=0.72, lw=1.0, ls="--", zorder=4.9,
+        )
+        ax.add_patch(voutline)
+        ax.text(
+            vcx, vcz, vcode,
+            ha="center", va="center", fontsize=4.6, fontweight="bold", color="#FFFFFF",
+            bbox=dict(boxstyle="round,pad=0.10", fc="#111820", ec=vcol, lw=0.65, alpha=0.86),
+            zorder=7.2,
         )
 
     # 5. Exfil zones (Quiet vs Loud + alarm ring)
@@ -661,68 +787,100 @@ def render_world_map(world_json_path: Path, out_path: Path):
     ax.text(na_x, na_y + 29, "N", ha="center", va="bottom", color="#D9A426", fontsize=10, fontweight="bold", zorder=9.2)
 
     # Right Info / Legend Panel
-    y_cur = 0.97
-    ax_info.text(0.04, y_cur, "SEKTOR-BRIEFING & LEGENDE", color="#D9A426", fontsize=10.5, fontweight="bold", va="top")
-    y_cur -= 0.035
+    has_v4 = bool(arch_buildings or paved_zones or vignettes)
+    s_scale = 0.86 if has_v4 else 1.0
+    y_cur = 0.975
+    ax_info.text(0.04, y_cur, "SEKTOR-BRIEFING & LEGENDE", color="#D9A426", fontsize=10.2 if has_v4 else 10.5, fontweight="bold", va="top")
+    y_cur -= 0.032 * s_scale
 
     legend_items = [
         ("#D9A426", "s", "Haupt-POI (begehbar / High Loot)"),
         ("#C7382B", "s", "Medizin-/Gegenmittel-POI"),
         ("#5B738A", "s", "Neben-POI (Zwischen-Loot/Deckung)"),
+    ]
+    if arch_buildings:
+        legend_items.extend([
+            ("#B97A57", "s", f"Wohn-Archetyp: EFH/RH/DH ({arch_counts['residential']})"),
+            ("#9C8F70", "s", f"MFH-Eckhaus ({arch_counts['mfh']})"),
+            ("#5F6E7A", "s", f"Garage / Schuppen ({arch_counts['utility']})"),
+        ])
+    if paved_zones:
+        legend_items.append(("#70746F", "s", f"Paved Zones: Park-/Vorplätze ({len(paved_zones)})"))
+    legend_items.extend([
         ("#38BDF8", "^", "Player-Spawn (mind. 180m zu Ruhig-Exfil)"),
         ("#2EB872", "s", "Ruhige Rand-Extraktion (leise)"),
         ("#E8533F", "D", "Laute Kurz-Extraktion (+ Alarm-Radius)"),
-    ]
+    ])
     for col, mkr, txt in legend_items:
-        ax_info.scatter([0.07], [y_cur - 0.008], c=col, marker=mkr, s=52, edgecolors="#FFF", linewidths=0.7, transform=ax_info.transAxes)
-        ax_info.text(0.12, y_cur, txt, color="#DCE3E8", fontsize=8.0, va="top", transform=ax_info.transAxes)
-        y_cur -= 0.029
+        ax_info.scatter([0.07], [y_cur - 0.007], c=col, marker=mkr, s=44 if has_v4 else 52, edgecolors="#FFF", linewidths=0.65, transform=ax_info.transAxes)
+        ax_info.text(0.12, y_cur, txt, color="#DCE3E8", fontsize=7.4 if has_v4 else 8.0, va="top", transform=ax_info.transAxes)
+        y_cur -= 0.025 if has_v4 else 0.029
 
-    y_cur -= 0.015
-    ax_info.text(0.04, y_cur, f"HAUPT-POIs ({len(poi_rows_main)})", color="#D9A426", fontsize=9.2, fontweight="bold", va="top", transform=ax_info.transAxes)
-    y_cur -= 0.028
+    y_cur -= 0.012 * s_scale
+    ax_info.text(0.04, y_cur, f"HAUPT-POIs ({len(poi_rows_main)})", color="#D9A426", fontsize=8.8 if has_v4 else 9.2, fontweight="bold", va="top", transform=ax_info.transAxes)
+    y_cur -= 0.024 if has_v4 else 0.028
     for idx, poi in poi_rows_main:
         med_tag = " [ANTIDOT]" if poi.get("antidoteEligible") else ""
         fl_tag = f"{poi.get('floorsPlanned', 2)}G" if poi.get("walkableInterior") else "Freifläche"
         line = f"M{idx}: {poi['name']} ({fl_tag}){med_tag}"
         sub = f"     Loot: {poi['lootFocus']} · Gegner: {poi['enemyBudget']['min']}–{poi['enemyBudget']['max']}"
-        ax_info.text(0.04, y_cur, line, color="#F4F6F8", fontsize=7.9, fontweight="bold", va="top", transform=ax_info.transAxes)
-        y_cur -= 0.022
-        ax_info.text(0.04, y_cur, sub, color="#9AA8B5", fontsize=7.2, va="top", transform=ax_info.transAxes)
-        y_cur -= 0.027
+        ax_info.text(0.04, y_cur, line, color="#F4F6F8", fontsize=7.4 if has_v4 else 7.9, fontweight="bold", va="top", transform=ax_info.transAxes)
+        y_cur -= 0.019 if has_v4 else 0.022
+        ax_info.text(0.04, y_cur, sub, color="#9AA8B5", fontsize=6.8 if has_v4 else 7.2, va="top", transform=ax_info.transAxes)
+        y_cur -= 0.023 if has_v4 else 0.027
 
-    y_cur -= 0.01
-    ax_info.text(0.04, y_cur, f"NEBEN-POIs ({len(poi_rows_sec)})", color="#8FA8BF", fontsize=9.0, fontweight="bold", va="top", transform=ax_info.transAxes)
-    y_cur -= 0.026
+    y_cur -= 0.008
+    ax_info.text(0.04, y_cur, f"NEBEN-POIs ({len(poi_rows_sec)})", color="#8FA8BF", fontsize=8.6 if has_v4 else 9.0, fontweight="bold", va="top", transform=ax_info.transAxes)
+    y_cur -= 0.023 if has_v4 else 0.026
     for idx, poi in poi_rows_sec:
         med_tag = " [ANTIDOT]" if poi.get("antidoteEligible") else ""
         fl_tag = f"{poi.get('floorsPlanned', 1)}G" if poi.get("walkableInterior") else "Außen-POI"
         line = f"S{idx}: {poi['name']} ({fl_tag}){med_tag}"
-        ax_info.text(0.04, y_cur, line, color="#D5DEE6", fontsize=7.5, va="top", transform=ax_info.transAxes)
-        y_cur -= 0.023
+        ax_info.text(0.04, y_cur, line, color="#D5DEE6", fontsize=7.1 if has_v4 else 7.5, va="top", transform=ax_info.transAxes)
+        y_cur -= 0.020 if has_v4 else 0.023
 
-    y_cur -= 0.014
-    ax_info.text(0.04, y_cur, "EXTRAKTIONEN", color="#2EB872", fontsize=9.0, fontweight="bold", va="top", transform=ax_info.transAxes)
-    y_cur -= 0.026
+    if vignettes:
+        y_cur -= 0.010
+        ax_info.text(0.04, y_cur, f"STORYTELLING-VIGNETTEN ({len(vignettes)})", color="#E6A835", fontsize=8.4, fontweight="bold", va="top", transform=ax_info.transAxes)
+        y_cur -= 0.021
+        vig_labels = [
+            ("evac_traffic_jam", "STAU", "Evakuierungs-Stau"),
+            ("quarantine_roadblock", "SPERRE", "Quarantäne-Sperre"),
+            ("triage_medical", "TRIAGE", "Triage / Rettung"),
+            ("commercial_yard", "HOF", "Gewerbe-/Ladehof"),
+            ("survivor_camp", "CAMP", "Überlebenden-Camp"),
+        ]
+        for cat_key, code, desc in vig_labels:
+            cnt = vig_counts.get(cat_key, 0)
+            if cnt > 0:
+                vcol = vig_styles[cat_key][0]
+                ax_info.text(0.05, y_cur, f"• [{code}] {desc}: {cnt}", color=vcol, fontsize=7.0, va="top", transform=ax_info.transAxes)
+                y_cur -= 0.0185
+
+    y_cur -= 0.010
+    ax_info.text(0.04, y_cur, "EXTRAKTIONEN", color="#2EB872", fontsize=8.6 if has_v4 else 9.0, fontweight="bold", va="top", transform=ax_info.transAxes)
+    y_cur -= 0.023 if has_v4 else 0.026
     for idx, ex in enumerate(data.get("exfils", []), start=1):
         kind_lbl = "LAUT" if ex["kind"] == "loud_early" else "RUHIG"
         c = "#F28B7D" if ex["kind"] == "loud_early" else "#7CE0AC"
         line = f"{idx}. [{kind_lbl}] {ex['name']} ({ex['countdownSeconds']:.0f}s)"
-        ax_info.text(0.04, y_cur, line, color=c, fontsize=7.5, va="top", transform=ax_info.transAxes)
-        y_cur -= 0.024
+        ax_info.text(0.04, y_cur, line, color=c, fontsize=7.1 if has_v4 else 7.5, va="top", transform=ax_info.transAxes)
+        y_cur -= 0.020 if has_v4 else 0.024
 
-    y_cur -= 0.014
+    y_cur -= 0.010
     horde = bal.get("hordeSpawnConfig", {})
-    ax_info.text(0.04, y_cur, "GROSS-MAP-BALANCING", color="#D9A426", fontsize=8.8, fontweight="bold", va="top", transform=ax_info.transAxes)
-    y_cur -= 0.025
+    ax_info.text(0.04, y_cur, "GROSS-MAP-BALANCING", color="#D9A426", fontsize=8.4 if has_v4 else 8.8, fontweight="bold", va="top", transform=ax_info.transAxes)
+    y_cur -= 0.022 if has_v4 else 0.025
     bal_lines = [
         f"• Raid-Dauer: {raid_min:.0f} Min · Infektion: {bal['infectionTimerSeconds']:.0f}s ({inf_min:.1f} Min)",
         f"• Noise-Skala: ×{bal.get('noiseScaleMultiplier', 1.0):.2f} · POI-Streaming: {bal['poiActiveRadiusMeters']:.0f} m",
         f"• Random-Horden: alle {horde.get('minIntervalSeconds', 240):.0f}–{horde.get('maxIntervalSeconds', 420):.0f}s ({horde.get('minSize', 4)}–{horde.get('maxSize', 7)} Zombies)",
     ]
+    if has_v4:
+        bal_lines.append(f"• Pipeline v4: {len(arch_buildings)} Archetyp-Gebäude · 0 Fake-Füllhäuser")
     for bl in bal_lines:
-        ax_info.text(0.04, y_cur, bl, color="#B8C4CE", fontsize=7.3, va="top", transform=ax_info.transAxes)
-        y_cur -= 0.023
+        ax_info.text(0.04, y_cur, bl, color="#B8C4CE", fontsize=6.9 if has_v4 else 7.3, va="top", transform=ax_info.transAxes)
+        y_cur -= 0.019 if has_v4 else 0.023
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=160, facecolor=fig.get_facecolor())
@@ -731,8 +889,15 @@ def render_world_map(world_json_path: Path, out_path: Path):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) >= 5 and sys.argv[1] == "--sheet":
+        out_path = Path(sys.argv[2])
+        sheet_title = sys.argv[3]
+        b_paths = [Path(p) for p in sys.argv[4:]]
+        render_floorplan_sheet(b_paths, sheet_title, out_path)
+        sys.exit(0)
     if len(sys.argv) < 3:
         print("Usage: python Tools/WorldGen/render_previews.py <world_master.json | building.json> <output.png>")
+        print("       python Tools/WorldGen/render_previews.py --sheet <output.png> <title> <b1.json> [b2.json ...]")
         sys.exit(2)
     in_path = Path(sys.argv[1])
     out_path = Path(sys.argv[2])

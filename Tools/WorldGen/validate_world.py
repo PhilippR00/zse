@@ -26,16 +26,45 @@ import numpy as np
 
 
 def _obb_axes_and_corners(cx: float, cz: float, hw: float, hd: float, rot_deg: float):
+    """Matches Unity Y-rotation & generate_terrain._oriented_rect_sdf convention."""
     rad = math.radians(rot_deg)
     c, s = math.cos(rad), math.sin(rad)
-    ux, uz = c, s
-    vx, vz = -s, c
+    ux, uz = c, -s
+    vx, vz = s, c
     corners = [
         (cx + sx * hw * ux + sz * hd * vx, cz + sx * hw * uz + sz * hd * vz)
-        for sx in (-1.0, 1.0)
-        for sz in (-1.0, 1.0)
+        for sx, sz in ((-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0))
     ]
     return [(ux, uz), (vx, vz)], corners
+
+
+def _point_in_obb(px: float, pz: float, cx: float, cz: float, hw: float, hd: float, rot_deg: float) -> bool:
+    rad = math.radians(rot_deg)
+    c, s = math.cos(rad), math.sin(rad)
+    dx, dz = px - cx, pz - cz
+    lx = dx * c - dz * s
+    lz = dx * s + dz * c
+    return abs(lx) <= hw and abs(lz) <= hd
+
+
+def _obb_min_dist_to_roads(cx: float, cz: float, hw: float, hd: float, rot_deg: float, roads: list) -> float:
+    """Exact minimum 2D clearance from an OBB perimeter to any road carriage edge (0.0 if intersecting)."""
+    _, corners = _obb_axes_and_corners(cx, cz, hw, hd, rot_deg)
+    edges = [(corners[i], corners[(i + 1) % 4]) for i in range(4)]
+    best = 1e9
+    for road in roads:
+        half_w = float(road["widthMeters"]) * 0.5
+        pts = road["points"]
+        for i in range(len(pts) - 1):
+            a = (float(pts[i][0]), float(pts[i][1]))
+            b = (float(pts[i + 1][0]), float(pts[i + 1][1]))
+            if _point_in_obb(a[0], a[1], cx, cz, hw, hd, rot_deg) or _point_in_obb(b[0], b[1], cx, cz, hw, hd, rot_deg):
+                return 0.0
+            for e1, e2 in edges:
+                d = _segments_distance(e1, e2, a, b) - half_w
+                if d < best:
+                    best = d
+    return max(0.0, best)
 
 
 def _obbs_overlap(a, b) -> bool:
@@ -292,6 +321,76 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
                     f"Spawn '{sp['id']}' liegt nur {d:.1f}m neben Haupt-POI '{poi['id']}' (Minimum 35m gegen Spawn-Kill)."
                 )
 
+    # Pipeline v4: pavedZones, archetypeBuildings & storytellingVignettes (optional for backward compatibility)
+    paved_zones = data.get("pavedZones") or []
+    pz_ids = set()
+    for pz in paved_zones:
+        pzid = pz["id"]
+        if pzid in pz_ids:
+            errors.append(f"Doppelte pavedZone-ID '{pzid}'.")
+        pz_ids.add(pzid)
+        linked = pz.get("linkedPoiId")
+        if linked is not None and linked not in poi_ids:
+            errors.append(f"pavedZone '{pzid}' referenziert unbekannte linkedPoiId '{linked}'.")
+        pcx, pcz = float(pz["center"][0]), float(pz["center"][1])
+        psw, psd = float(pz["sizeMeters"][0]), float(pz["sizeMeters"][1])
+        if pcx - psw * 0.5 < 0.0 or pcx + psw * 0.5 > world_size or pcz - psd * 0.5 < 0.0 or pcz + psd * 0.5 > world_size:
+            errors.append(f"pavedZone '{pzid}' ragt über den Kartenrand hinaus.")
+
+    arch_buildings = data.get("archetypeBuildings") or []
+    arch_pad_buf = 1.6
+    arch_ids = set()
+    arch_obbs = []
+    for ab in arch_buildings:
+        aid = ab["id"]
+        if aid in arch_ids or aid in poi_ids:
+            errors.append(f"Doppelte Gebäude-ID '{aid}' in archetypeBuildings.")
+        arch_ids.add(aid)
+        if ab["districtId"] not in district_ids:
+            errors.append(f"Archetype '{aid}' referenziert unbekannten District '{ab['districtId']}'.")
+        cx, cz = float(ab["center"][0]), float(ab["center"][1])
+        fw, fd = float(ab["footprintMeters"][0]), float(ab["footprintMeters"][1])
+        rot = float(ab.get("rotationY", 0.0))
+        rad_bound = max(fw, fd) * 0.5 + arch_pad_buf
+        if cx - rad_bound < 12.0 or cx + rad_bound > world_size - 12.0 or \
+           cz - rad_bound < 12.0 or cz + rad_bound > world_size - 12.0:
+            errors.append(f"Archetype '{aid}' bei ({cx},{cz}) liegt zu nah am Kartenrand.")
+
+        obb = (cx, cz, fw * 0.5 + arch_pad_buf, fd * 0.5 + arch_pad_buf, rot)
+        for other_id, other_obb in poi_obbs:
+            if _obbs_overlap(obb, other_obb):
+                errors.append(f"Flat-Pad-Kollision zwischen Archetype '{aid}' und POI '{other_id}'!")
+        for other_id, other_obb in arch_obbs:
+            if _obbs_overlap(obb, other_obb):
+                errors.append(f"Flat-Pad-Kollision zwischen Archetype '{aid}' und Archetype '{other_id}'!")
+        arch_obbs.append((aid, obb))
+
+        road_clearance = _obb_min_dist_to_roads(cx, cz, fw * 0.5, fd * 0.5, rot, roads)
+        if road_clearance < 2.2:
+            errors.append(f"Archetype '{aid}' liegt zu nah an einer Straße (Clearance {road_clearance:.2f}m < 2.2m).")
+        if road_clearance > 30.0:
+            errors.append(f"Archetype '{aid}' ist {road_clearance:.1f}m von der nächsten Straße entfernt (Limit 30m).")
+
+        for m in spawns + exfils:
+            mx, mz = float(m["position"][0]), float(m["position"][1])
+            d_m = math.hypot(cx - mx, cz - mz)
+            if d_m < 14.0:
+                errors.append(f"Archetype '{aid}' liegt zu nah an Marker '{m['id']}' ({d_m:.1f}m < 14m).")
+
+    vignettes = data.get("storytellingVignettes") or []
+    vig_ids = set()
+    valid_vig_cats = {"evac_traffic_jam", "quarantine_roadblock", "triage_medical", "commercial_yard", "survivor_camp"}
+    for vig in vignettes:
+        vid = vig["id"]
+        if vid in vig_ids:
+            errors.append(f"Doppelte storytellingVignette-ID '{vid}'.")
+        vig_ids.add(vid)
+        if vig.get("category") not in valid_vig_cats:
+            errors.append(f"Vignette '{vid}' hat ungültige category '{vig.get('category')}'.")
+        vx, vz = float(vig["center"][0]), float(vig["center"][1])
+        if vx < 0.0 or vx > world_size or vz < 0.0 or vz > world_size:
+            errors.append(f"Vignette '{vid}' liegt außerhalb der Weltgrenzen ({vx}, {vz}).")
+
     # Terrain verification (if heightmap already generated)
     terrain_stats = {}
     raw_path = world_json_path.parent / "terrain_heightmap.raw"
@@ -328,6 +427,24 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
                     max_poi_delta = max(max_poi_delta, delta)
                     if delta > 0.05:
                         errors.append(f"Flat-Pad-Fehler bei POI '{poi['id']}': Höhenabweichung {delta:.3f}m (> 0.05m).")
+
+            # Check every archetype building footprint flatness (Pipeline v4)
+            max_arch_delta = 0.0
+            for ab in arch_buildings:
+                cx, cz = float(ab["center"][0]), float(ab["center"][1])
+                fw, fd = float(ab["footprintMeters"][0]), float(ab["footprintMeters"][1])
+                rot = math.radians(float(ab.get("rotationY", 0.0)))
+                c_r, s_r = math.cos(rot), math.sin(rot)
+                dx = wx - cx
+                dz = wz - cz
+                lx = dx * c_r - dz * s_r
+                lz = dx * s_r + dz * c_r
+                inside = (np.abs(lx) <= fw * 0.5) & (np.abs(lz) <= fd * 0.5)
+                if np.any(inside):
+                    delta = float(heights[inside].max() - heights[inside].min())
+                    max_arch_delta = max(max_arch_delta, delta)
+                    if delta > 0.05:
+                        errors.append(f"Flat-Pad-Fehler bei Archetype '{ab['id']}': Höhenabweichung {delta:.3f}m (> 0.05m).")
 
             # Check road slopes (< 32 deg)
             max_road_slope = 0.0
@@ -376,6 +493,7 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
                 "maxTerrainSlopeDeg": round(float(slope_deg.max()), 2),
                 "maxRoadSlopeDeg": round(max_road_slope, 2),
                 "maxPoiPadDeltaMeters": round(max_poi_delta, 4),
+                "maxArchPadDeltaMeters": round(max_arch_delta, 4),
                 "maxMarkerSlopeDeg": round(max_marker_slope, 2),
             }
 
@@ -387,6 +505,9 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
         "roads": len(roads),
         "mainPois": len(main_pois),
         "secondaryPois": len(secondary_pois),
+        "archetypeBuildings": len(arch_buildings),
+        "pavedZones": len(paved_zones),
+        "storytellingVignettes": len(vignettes),
         "antidoteEligiblePois": antidote_count,
         "antidoteDistricts": len(antidote_districts),
         "playerSpawns": len(spawns),
@@ -401,13 +522,16 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
     road_status = "zusammenhängend" if roads_connected else "GETRENNT"
     print(f"  Größe: {world_size:.0f}m × {world_size:.0f}m | Districts: {len(districts)} | Straßen/Wege: {len(roads)} ({road_status})")
     print(f"  POIs: {len(main_pois)} Haupt-POIs, {len(secondary_pois)} Neben-POIs | Gegenmittel-POIs: {antidote_count} (in {len(antidote_districts)} Districts)")
+    if arch_buildings or paved_zones or vignettes:
+        print(f"  Pipeline v4: Archetypes: {len(arch_buildings)} | PavedZones: {len(paved_zones)} | Vignetten: {len(vignettes)}")
     print(f"  Spawns: {len(spawns)} | Exfils: {len(quiet_exfils)} Ruhig + {len(loud_exfils)} Laut | Min Spawn↔Exfil: {stats['minSpawnToExfilMeters']:.0f}m")
     if terrain_stats:
+        arch_txt = f" | Max Arch-Pad-Delta: {terrain_stats['maxArchPadDeltaMeters']:.4f}m" if arch_buildings else ""
         print(
             f"  Terrain: {terrain_stats['heightMinMeters']:.2f}m..{terrain_stats['heightMaxMeters']:.2f}m "
             f"(Relief: {terrain_stats['reliefSpanMeters']:.2f}m) | "
             f"Max Road-Steigung: {terrain_stats['maxRoadSlopeDeg']:.1f}° (<32°) | "
-            f"Max Flat-Pad-Delta: {terrain_stats['maxPoiPadDeltaMeters']:.4f}m (<=0.05m)"
+            f"Max Flat-Pad-Delta: {terrain_stats['maxPoiPadDeltaMeters']:.4f}m (<=0.05m){arch_txt}"
         )
     for w in warnings:
         print(f"  [WARN] {w}")

@@ -567,6 +567,47 @@ class TestWorldGenPipeline(unittest.TestCase):
                 kw_names = {kw.arg for kw in node.keywords}
                 self.assertIn("profile", kw_names, "Every bmesh.ops.bevel in weapon_v2_core.py MUST explicitly pass profile=0.5!")
 
+    def test_sector_01_v4_archetypes_paved_zones_and_vignettes(self):
+        """Verifies Pipeline v4 Pilot Map01: 0 fake fillers, 7 walkable archetypes, 36 instances, 7 pavedZones & all 5 vignette categories."""
+        sdir = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps" / "sector_01_lindenstrasse"
+        world = json.loads((sdir / "world_master.json").read_text(encoding="utf-8"))
+
+        wdet = world.get("worldDetails") or {}
+        self.assertEqual(wdet.get("pipelineVersion"), 4)
+        self.assertTrue(wdet.get("zeroFakeFillers"))
+
+        archetype_files = sorted((sdir / "buildings" / "archetypes").glob("building_archetype_*.json"))
+        self.assertEqual(len(archetype_files), 7, f"Expected 7 walkable building archetypes, found {len(archetype_files)}")
+
+        arch_by_ref = {}
+        for ap in archetype_files:
+            self.assertEqual(vf.validate_building(ap), 0, f"Archetype floorplan failed: {ap.name}")
+            adata = json.loads(ap.read_text(encoding="utf-8"))
+            self.assertIn(adata.get("buildingRole"), {"residential_archetype", "garage_archetype", "shed_archetype"})
+            rel = ap.relative_to(sdir).as_posix()
+            arch_by_ref[rel] = adata
+
+        instances = world.get("archetypeBuildings") or []
+        self.assertGreaterEqual(len(instances), 30, f"Expected >= 30 walkable archetype instances, found {len(instances)}")
+        used_refs = set()
+        for inst in instances:
+            ref = inst["archetypeRef"]
+            self.assertIn(ref, arch_by_ref, f"Instance '{inst['id']}' references unknown archetype '{ref}'")
+            used_refs.add(ref)
+            adata = arch_by_ref[ref]
+            self.assertAlmostEqual(adata["gridWidth"] * adata["gridCellSizeMeters"], inst["footprintMeters"][0], places=3)
+            self.assertAlmostEqual(adata["gridDepth"] * adata["gridCellSizeMeters"], inst["footprintMeters"][1], places=3)
+        self.assertEqual(len(used_refs), 7, "All 7 walkable building archetypes must be used on Map01")
+
+        paved = world.get("pavedZones") or []
+        self.assertGreaterEqual(len(paved), 5, f"Expected >= 5 POI pavedZones, found {len(paved)}")
+
+        vignettes = world.get("storytellingVignettes") or []
+        self.assertGreaterEqual(len(vignettes), 12, f"Expected >= 12 storytelling vignettes, found {len(vignettes)}")
+        cats = {v["category"] for v in vignettes}
+        expected_cats = {"evac_traffic_jam", "quarantine_roadblock", "triage_medical", "commercial_yard", "survivor_camp"}
+        self.assertEqual(cats, expected_cats, f"Missing storytelling vignette categories: {expected_cats - cats}")
+
 
 if __name__ == "__main__":
     unittest.main()

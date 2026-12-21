@@ -19,7 +19,7 @@ from pathlib import Path
 
 VALID_TILES = {"0", "F", "SOLID", "STAIR_RUN_1", "STAIR_RUN_2", "STAIR_RUN_3", "STAIR_VOID", "STAIR_TOP"}
 WALKABLE_TILES = {"F", "STAIR_RUN_1", "STAIR_RUN_2", "STAIR_RUN_3", "STAIR_TOP"}
-VALID_OPENINGS = {"D_EXT", "D_INT", "WIN", "WIN_SHOP", "WIN_BOARDED", "OPEN", "RAILING"}
+VALID_OPENINGS = {"D_EXT", "D_INT", "WIN", "WIN_SHOP", "WIN_BOARDED", "WIN_BROKEN", "OPEN", "RAILING"}
 
 DIRS = {
     "N": (0, 1),
@@ -113,7 +113,7 @@ def validate_building(json_path: Path):
             elif kind == "D_INT":
                 if not this_walk or not other_walk:
                     errors.append(f"Floor {idx}: D_INT bei ({x},{z},{dr}) verbindet keine zwei begehbaren Innenfelder!")
-            elif kind in {"WIN", "WIN_SHOP", "WIN_BOARDED"}:
+            elif kind in {"WIN", "WIN_SHOP", "WIN_BOARDED", "WIN_BROKEN"}:
                 if not other_outside:
                     warnings.append(f"Floor {idx}: Fenster {kind} bei ({x},{z},{dr}) zeigt nicht nach außen.")
 
@@ -280,6 +280,13 @@ def validate_building(json_path: Path):
             elif (ax, az) in scells:
                 errors.append(f"Floor {idx}: StairClearance verletzt! Anchor '{lbl}' bei ({ax},{az}) blockiert einen Treppen-An-/Austritt (BUG-028).")
 
+    # Verify anchor count for archetypes (0..4 light household/utility anchors allowed)
+    building_role = str(data.get("buildingRole", "poi"))
+    is_archetype = building_role.endswith("_archetype")
+    total_anchors = sum(len(fl.get("anchors", [])) for fl in floors)
+    if is_archetype and not (0 <= total_anchors <= 4):
+        errors.append(f"Archetyp '{building_role}': erwartet 0..4 Anchors, gefunden {total_anchors}.")
+
     # Verify dynamic enemy spawn zones (random room-based spawning, no predictable fixed pins)
     ez = data.get("enemySpawnZones")
     if ez:
@@ -287,6 +294,10 @@ def validate_building(json_path: Path):
         b_max = int(ez.get("buildingMaxEnemies", 0))
         if b_min < 0 or b_max < b_min:
             errors.append(f"enemySpawnZones: ungültiges Gebäude-Budget min={b_min}, max={b_max}.")
+        if "spawnChance" in ez:
+            sc = float(ez["spawnChance"])
+            if sc < 0.0 or sc > 1.0:
+                errors.append(f"enemySpawnZones: spawnChance={sc} außerhalb [0.0, 1.0].")
         for zdef in ez.get("zones", []):
             z_fl = int(zdef["floorIndex"])
             z_rooms = zdef.get("rooms", [])
@@ -304,8 +315,13 @@ def validate_building(json_path: Path):
 
     # Print summary
     print(f"=== ZSE Floorplan Validator: {data['displayName']} ({json_path.name}) ===")
-    print(f"  Grid: {w}x{d} Zellen ({w * cell_size:.1f}m x {d * cell_size:.1f}m), {len(floors)} Stockwerke (Höhe je {floor_h:.1f}m)")
+    role_info = f", Rolle={building_role}" if data.get("buildingRole") else ""
+    if data.get("archetypeId"):
+        role_info += f" ({data['archetypeId']})"
+    print(f"  Grid: {w}x{d} Zellen ({w * cell_size:.1f}m x {d * cell_size:.1f}m), {len(floors)} Stockwerke (Höhe je {floor_h:.1f}m){role_info}")
     print(f"  Außeneingänge (F0): {len(f0_entries)} -> {[(e[1], e[2], e[3]) for e in f0_entries]}")
+    if ez and "spawnChance" in ez:
+        print(f"  Gegner-Budget: {ez.get('buildingMinEnemies', 0)}–{ez.get('buildingMaxEnemies', 0)}, spawnChance={float(ez['spawnChance']):.2f}, Anchors={total_anchors}")
     for st in stairs:
         slope = math.degrees(math.atan2(floor_h, len(st['runCells']) * cell_size))
         print(f"  Treppe '{st['id']}': F{st['fromFloor']}->F{st['toFloor']}, Lauf={len(st['runCells']) * cell_size:.1f}m, Steigung={slope:.1f}° (NavMesh OK)")
