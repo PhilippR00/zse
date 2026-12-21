@@ -271,7 +271,7 @@ namespace ZSE.Game.Runtime
                 : (desShoulderR + new Vector3(-0.386f, 0.0f, 0.02f));
 
             // Keep both shoulder sleeve roots safely below the bottom camera frustum edge so open sleeve cuts NEVER appear on screen
-            float maxShoulderZ = Mathf.Lerp(0.02f, 0.06f, _lastAdsBlend01);
+            float maxShoulderZ = Mathf.Lerp(0.18f, 0.24f, _lastAdsBlend01);
             float avgShoulderY = Mathf.Min(-0.32f, 0.5f * (desShoulderR.y + desShoulderL.y));
             desShoulderR.y = avgShoulderY;
             desShoulderL.y = avgShoulderY;
@@ -287,8 +287,9 @@ namespace ZSE.Game.Runtime
             _armsInstance.transform.localRotation = Quaternion.Euler(0f, bladedYawDeg, 0f);
 
             // Safety reach guard: if either shoulder is still near max reach (e.g. long SKS/AWP/Shotgun forend),
-            // nudge torso root slightly forward in camSpace while keeping Y strictly below frustum so sleeve cuts NEVER show.
-            EnsureWithinReach(camSpace, _rightArm, rWristWorld, hasLeftGrip ? _leftArm : default, hasLeftGrip ? lWristWorld : Vector3.zero, hasLeftGrip, maxShoulderZ + 0.02f);
+            // nudge torso root forward in camSpace while keeping Y strictly below the camera's bottom frustum plane
+            // (at 68 deg VFOV, tan(34)=0.675, so y <= -(z * 0.78 + 0.14) keeps shoulder cuffs 100% off-screen!).
+            EnsureWithinReach(camSpace, _rightArm, rWristWorld, hasLeftGrip ? _leftArm : default, hasLeftGrip ? lWristWorld : Vector3.zero, hasLeftGrip, 0.34f);
 
             // 3. Analytical 2-Bone IK for Right & Left arms with natural below-outward elbow poles + data overrides
             Vector3 rPoleOffset = _activeVisualEntry != null ? _activeVisualEntry.FpRightElbowPoleOffset : Vector3.zero;
@@ -345,8 +346,9 @@ namespace ZSE.Game.Runtime
             {
                 Vector3 nudgeLocal = camSpace.InverseTransformVector(nudgeWorld);
                 Vector3 localPos = _armsInstance.transform.localPosition + nudgeLocal;
-                localPos.y = Mathf.Min(localPos.y, -0.30f);
                 localPos.z = Mathf.Min(localPos.z, maxLocalZ);
+                float maxSafeY = Mathf.Min(-0.32f, -(Mathf.Max(0f, localPos.z) * 0.78f + 0.14f));
+                localPos.y = Mathf.Min(localPos.y, maxSafeY);
                 _armsInstance.transform.localPosition = localPos;
             }
         }
@@ -377,110 +379,109 @@ namespace ZSE.Game.Runtime
                 switch (gripType)
                 {
                     case WeaponGripType.OneHandMelee:
-                        // Straight wrist line, tight closed fist flush on handle (ref_pose_melee_onehand.jpg)
+                        // Straight wrist line, palm flush on right surface (+wRight) of handle, fingers wrap around front
                         desiredFingerFwdWorld = (wFwd * 0.98f - wUp * 0.14f).normalized;
                         desiredPalmWorld = (-wRight).normalized;
-                        palmDepthOffset = 0.001f;
+                        palmDepthOffset = 0.013f;
                         break;
                     case WeaponGripType.TwoHandMelee:
-                        // Heavy axe/sledge upper grip (ref_pose_melee_twohand.jpg right)
-                        desiredFingerFwdWorld = (wFwd * 0.96f - wUp * 0.18f).normalized;
+                        // Heavy axe/sledge upper grip, palm flush on right surface of shaft
+                        desiredFingerFwdWorld = (wFwd * 0.96f - wUp * 0.16f).normalized;
                         desiredPalmWorld = (-wRight).normalized;
-                        palmDepthOffset = 0.002f;
+                        palmDepthOffset = 0.014f;
                         break;
                     case WeaponGripType.TwoHandMeleePaired:
-                        // Tight stacked upper bat grip above left hand (ref_pose_melee_twohand.jpg left)
-                        desiredFingerFwdWorld = (wFwd * 0.96f - wUp * 0.14f).normalized;
-                        desiredPalmWorld = (-wRight * 0.97f + wUp * 0.24f).normalized;
-                        palmDepthOffset = 0.002f;
+                        // Tight stacked upper bat grip above left hand, palm flush on right side of taped handle
+                        desiredFingerFwdWorld = (wFwd * 0.96f - wUp * 0.12f).normalized;
+                        desiredPalmWorld = (-wRight * 0.98f + wUp * 0.18f).normalized;
+                        palmDepthOffset = 0.014f;
                         break;
                     case WeaponGripType.OneHandPistol:
-                        // High in beavertail, bore-aligned wrist (ref_pose_pistol_9mm.jpg)
-                        desiredFingerFwdWorld = (wFwd * 0.95f - wUp * 0.26f).normalized;
+                        // High in beavertail, palm flush on RIGHT grip panel (+wRight * 0.015) so trigger finger aligns on centerline!
+                        desiredFingerFwdWorld = (wFwd * 0.96f - wUp * 0.24f).normalized;
                         desiredPalmWorld = (-wRight).normalized;
-                        palmDepthOffset = 0.000f;
+                        palmDepthOffset = 0.015f;
                         break;
                     case WeaponGripType.TwoHandShotgun:
-                        // Slightly angled semi-pistol stock neck with thumb over comb (ref_pose_shotgun_pump.jpg)
-                        desiredFingerFwdWorld = (wFwd * 0.96f - wUp * 0.22f).normalized;
-                        desiredPalmWorld = (-wRight * 0.96f - wUp * 0.26f).normalized;
-                        palmDepthOffset = 0.001f;
+                        // Angled semi-pistol stock neck, palm flush on right-upper flank of stock wrist
+                        desiredFingerFwdWorld = (wFwd * 0.97f - wUp * 0.18f).normalized;
+                        desiredPalmWorld = (-wRight * 0.96f - wUp * 0.22f).normalized;
+                        palmDepthOffset = 0.016f;
                         break;
                     case WeaponGripType.TwoHandSksWood:
-                        // Flatter classic walnut semi-pistol stock neck (ref_pose_dmr_sks_sniper_awp.jpg left)
-                        desiredFingerFwdWorld = (wFwd * 0.97f - wUp * 0.20f).normalized;
-                        desiredPalmWorld = (-wRight * 0.94f - wUp * 0.32f).normalized;
-                        palmDepthOffset = 0.001f;
+                        // Flatter classic walnut semi-pistol stock neck, palm flush on right-upper flank
+                        desiredFingerFwdWorld = (wFwd * 0.98f - wUp * 0.16f).normalized;
+                        desiredPalmWorld = (-wRight * 0.95f - wUp * 0.26f).normalized;
+                        palmDepthOffset = 0.016f;
                         break;
                     case WeaponGripType.TwoHandSniperThumbhole:
-                        // Upright inside thumbhole precision chassis (ref_pose_dmr_sks_sniper_awp.jpg right)
-                        desiredFingerFwdWorld = (wFwd * 0.93f - wUp * 0.34f).normalized;
+                        // Seated cleanly against right flank of thumbhole grip pillar (zero bridge clipping)
+                        desiredFingerFwdWorld = (wFwd * 0.95f - wUp * 0.28f).normalized;
                         desiredPalmWorld = (-wRight).normalized;
-                        palmDepthOffset = 0.000f;
+                        palmDepthOffset = 0.017f;
                         break;
                     case WeaponGripType.TwoHandRifle:
                     default:
-                        // Right hand hugs tactical pistol grip flush (ref_pose_rifle_smg_vertgrip.jpg)
-                        desiredFingerFwdWorld = (wFwd * 0.94f - wUp * 0.30f).normalized;
+                        // Right palm flush on RIGHT panel of pistol grip (+wRight * 0.015), fingers wrap cleanly around front
+                        desiredFingerFwdWorld = (wFwd * 0.95f - wUp * 0.28f).normalized;
                         desiredPalmWorld = (-wRight).normalized;
-                        palmDepthOffset = 0.000f;
+                        palmDepthOffset = 0.015f;
                         break;
                 }
             }
             else if (isVerticalGrip)
             {
-                // Left palm flush against left side of vertical grip cylinder, fingers wrapped around front,
-                // thumb high/forward along rail/grip top edge (ref_pose_rifle_smg_vertgrip.jpg top-right)
-                desiredFingerFwdWorld = (wFwd * 0.94f + wRight * 0.28f - wUp * 0.10f).normalized;
-                desiredPalmWorld = (wRight * 0.96f + wUp * 0.16f).normalized;
-                palmDepthOffset = 0.003f;
+                // Left palm flush against left surface (-wRight) of vertical grip cylinder, fingers wrapped around front
+                desiredFingerFwdWorld = (wFwd * 0.94f + wRight * 0.28f - wUp * 0.08f).normalized;
+                desiredPalmWorld = (wRight * 0.96f + wUp * 0.18f).normalized;
+                palmDepthOffset = 0.014f;
             }
             else
             {
                 switch (gripType)
                 {
                     case WeaponGripType.TwoHandMelee:
-                        // Lower shaft fist on axe/sledgehammer (ref_pose_melee_twohand.jpg right)
-                        desiredFingerFwdWorld = (wFwd * 0.96f + wUp * 0.20f).normalized;
+                        // Lower shaft fist on axe/sledgehammer, palm flush on left surface of shaft
+                        desiredFingerFwdWorld = (wFwd * 0.96f + wUp * 0.18f).normalized;
                         desiredPalmWorld = wRight.normalized;
-                        palmDepthOffset = 0.002f;
+                        palmDepthOffset = 0.014f;
                         break;
                     case WeaponGripType.TwoHandMeleePaired:
-                        // Paired lower hand directly above bat knob (ref_pose_melee_twohand.jpg left)
-                        desiredFingerFwdWorld = (wFwd * 0.96f + wUp * 0.16f).normalized;
-                        desiredPalmWorld = (wRight * 0.97f - wUp * 0.22f).normalized;
-                        palmDepthOffset = 0.002f;
+                        // Paired lower hand directly above bat knob
+                        desiredFingerFwdWorld = (wFwd * 0.96f + wUp * 0.14f).normalized;
+                        desiredPalmWorld = (wRight * 0.98f - wUp * 0.18f).normalized;
+                        palmDepthOffset = 0.014f;
                         break;
                     case WeaponGripType.OneHandPistol:
-                        // Modern two-hand thumbs-forward support cup (~35 deg down-forward, ref_pose_pistol_9mm.jpg)
-                        desiredFingerFwdWorld = (wFwd * 0.78f + wRight * 0.56f - wUp * 0.28f).normalized;
-                        desiredPalmWorld = (wRight * 0.82f - wFwd * 0.54f + wUp * 0.16f).normalized;
-                        palmDepthOffset = 0.005f;
+                        // Modern two-hand thumbs-forward support cup flush on LEFT panel of pistol grip (-wRight)
+                        desiredFingerFwdWorld = (wFwd * 0.84f + wRight * 0.44f - wUp * 0.30f).normalized;
+                        desiredPalmWorld = (wRight * 0.88f - wFwd * 0.44f + wUp * 0.16f).normalized;
+                        palmDepthOffset = 0.017f;
                         break;
                     case WeaponGripType.TwoHandShotgun:
-                        // Ribbed pump forend wrapped firmly from bottom-left (ref_pose_shotgun_pump.jpg)
-                        desiredFingerFwdWorld = (wFwd * 0.74f + wRight * 0.60f + wUp * 0.30f).normalized;
-                        desiredPalmWorld = (wUp * 0.76f + wRight * 0.65f).normalized;
-                        palmDepthOffset = 0.003f;
+                        // Ribbed pump forend wrapped firmly from bottom-left
+                        desiredFingerFwdWorld = (wFwd * 0.74f + wRight * 0.60f + wUp * 0.28f).normalized;
+                        desiredPalmWorld = (wUp * 0.78f + wRight * 0.62f).normalized;
+                        palmDepthOffset = 0.014f;
                         break;
                     case WeaponGripType.TwoHandSksWood:
-                        // Solid cradle beneath smooth walnut forend (ref_pose_dmr_sks_sniper_awp.jpg left)
-                        desiredFingerFwdWorld = (wFwd * 0.72f + wRight * 0.62f + wUp * 0.32f).normalized;
-                        desiredPalmWorld = (wUp * 0.80f + wRight * 0.60f).normalized;
-                        palmDepthOffset = 0.003f;
+                        // Solid cradle beneath smooth walnut forend
+                        desiredFingerFwdWorld = (wFwd * 0.72f + wRight * 0.62f + wUp * 0.30f).normalized;
+                        desiredPalmWorld = (wUp * 0.82f + wRight * 0.58f).normalized;
+                        palmDepthOffset = 0.014f;
                         break;
                     case WeaponGripType.TwoHandSniperThumbhole:
-                        // Steady palm support under wide flat polymer chassis forend (ref_pose_dmr_sks_sniper_awp.jpg right)
-                        desiredFingerFwdWorld = (wFwd * 0.70f + wRight * 0.64f + wUp * 0.30f).normalized;
-                        desiredPalmWorld = (wUp * 0.84f + wRight * 0.54f).normalized;
-                        palmDepthOffset = 0.003f;
+                        // Steady palm support under wide flat polymer chassis forend
+                        desiredFingerFwdWorld = (wFwd * 0.70f + wRight * 0.64f + wUp * 0.28f).normalized;
+                        desiredPalmWorld = (wUp * 0.85f + wRight * 0.52f).normalized;
+                        palmDepthOffset = 0.014f;
                         break;
                     case WeaponGripType.TwoHandRifle:
                     default:
-                        // Tactical rifle/SMG rail grip from below-left (ref_pose_rifle_smg_vertgrip.jpg top-left)
-                        desiredFingerFwdWorld = (wFwd * 0.76f + wRight * 0.58f + wUp * 0.28f).normalized;
-                        desiredPalmWorld = (wUp * 0.72f + wRight * 0.69f).normalized;
-                        palmDepthOffset = 0.003f;
+                        // Tactical rifle/SMG rail grip from below-left
+                        desiredFingerFwdWorld = (wFwd * 0.76f + wRight * 0.58f + wUp * 0.26f).normalized;
+                        desiredPalmWorld = (wUp * 0.74f + wRight * 0.67f).normalized;
+                        palmDepthOffset = 0.014f;
                         break;
                 }
             }
@@ -617,72 +618,72 @@ namespace ZSE.Game.Runtime
             if (!isRight && isVerticalGrip)
             {
                 // Left hand wrapped firmly around vertical grip cylinder, thumb braced forward/high (ref_pose_rifle_smg_vertgrip.jpg)
-                thumbCurl = 22f;
-                indexCurl = 80f;
-                middleCurl = 84f;
-                ringCurl = 86f;
-                pinkyCurl = 88f;
-                thumbAdduct = 28f;
+                thumbCurl = 18f;
+                indexCurl = 76f;
+                middleCurl = 82f;
+                ringCurl = 84f;
+                pinkyCurl = 86f;
+                thumbAdduct = 14f;
             }
             else
             {
                 switch (grip)
                 {
                     case WeaponGripType.TwoHandRifle:
-                        thumbCurl = isRight ? 34f : 26f;
-                        indexCurl = isRight ? 38f : 62f;
-                        middleCurl = isRight ? 80f : 68f;
+                        thumbCurl = isRight ? 24f : 18f;
+                        indexCurl = isRight ? 58f : 62f;
+                        middleCurl = isRight ? 78f : 68f;
                         ringCurl = isRight ? 82f : 70f;
                         pinkyCurl = isRight ? 84f : 72f;
-                        thumbAdduct = isRight ? 32f : 24f;
+                        thumbAdduct = isRight ? 16f : 12f;
                         break;
                     case WeaponGripType.TwoHandShotgun:
-                        // Right thumb lies over stock wrist comb; left wraps ribbed pump forend (ref_pose_shotgun_pump.jpg)
-                        thumbCurl = isRight ? 42f : 28f;
-                        indexCurl = isRight ? 36f : 68f;
+                        // Right thumb curves smoothly over stock wrist comb; left wraps ribbed pump forend (ref_pose_shotgun_pump.jpg)
+                        thumbCurl = isRight ? 26f : 18f;
+                        indexCurl = isRight ? 58f : 68f;
                         middleCurl = isRight ? 78f : 74f;
                         ringCurl = isRight ? 80f : 76f;
                         pinkyCurl = isRight ? 82f : 78f;
-                        thumbAdduct = isRight ? 38f : 26f;
+                        thumbAdduct = isRight ? 18f : 12f;
                         break;
                     case WeaponGripType.TwoHandSksWood:
                         // Classic walnut semi-pistol wrist & smooth wooden forend (ref_pose_dmr_sks_sniper_awp.jpg left)
-                        thumbCurl = isRight ? 46f : 26f;
-                        indexCurl = isRight ? 36f : 64f;
+                        thumbCurl = isRight ? 28f : 18f;
+                        indexCurl = isRight ? 58f : 64f;
                         middleCurl = isRight ? 78f : 70f;
                         ringCurl = isRight ? 80f : 72f;
                         pinkyCurl = isRight ? 82f : 74f;
-                        thumbAdduct = isRight ? 42f : 26f;
+                        thumbAdduct = isRight ? 20f : 12f;
                         break;
                     case WeaponGripType.TwoHandSniperThumbhole:
                         // Right thumb tucked cleanly inside thumbhole cutout; left steadies wide chassis forend (ref_pose_dmr_sks_sniper_awp.jpg right)
-                        thumbCurl = isRight ? 58f : 22f;
-                        indexCurl = isRight ? 34f : 60f;
-                        middleCurl = isRight ? 82f : 66f;
-                        ringCurl = isRight ? 84f : 68f;
-                        pinkyCurl = isRight ? 86f : 70f;
-                        thumbAdduct = isRight ? 48f : 24f;
+                        thumbCurl = isRight ? 30f : 16f;
+                        indexCurl = isRight ? 56f : 60f;
+                        middleCurl = isRight ? 80f : 66f;
+                        ringCurl = isRight ? 82f : 68f;
+                        pinkyCurl = isRight ? 84f : 70f;
+                        thumbAdduct = isRight ? 22f : 12f;
                         break;
                     case WeaponGripType.OneHandPistol:
                         // Modern two-hand thumbs-forward pistol grip (ref_pose_pistol_9mm.jpg)
-                        thumbCurl = isRight ? 24f : 18f;
-                        indexCurl = isRight ? 34f : 56f;
-                        middleCurl = isRight ? 82f : 62f;
-                        ringCurl = isRight ? 84f : 66f;
-                        pinkyCurl = isRight ? 86f : 70f;
-                        thumbAdduct = isRight ? 32f : 38f;
+                        thumbCurl = isRight ? 14f : 12f;
+                        indexCurl = isRight ? 54f : 66f;
+                        middleCurl = isRight ? 80f : 70f;
+                        ringCurl = isRight ? 82f : 72f;
+                        pinkyCurl = isRight ? 84f : 74f;
+                        thumbAdduct = isRight ? 16f : 18f;
                         break;
                     case WeaponGripType.TwoHandMelee:
                     case WeaponGripType.TwoHandMeleePaired:
                     case WeaponGripType.OneHandMelee:
                     default:
-                        // Full tight melee fist, thumb folded firmly over index/middle knuckles (ref_pose_melee_onehand.jpg / twohand.jpg)
-                        thumbCurl = 58f;
+                        // Full tight melee fist, thumb folded firmly OVER index/middle knuckles (never backward spur!)
+                        thumbCurl = 32f;
                         indexCurl = 84f;
-                        middleCurl = 90f;
+                        middleCurl = 88f;
                         ringCurl = 90f;
                         pinkyCurl = 90f;
-                        thumbAdduct = 42f;
+                        thumbAdduct = 22f;
                         break;
                 }
             }
@@ -702,8 +703,21 @@ namespace ZSE.Game.Runtime
                 thumbAdduct += isRight ? visualEntry.FpRightThumbAdduction : visualEntry.FpLeftThumbAdduction;
             }
 
-            SetFingerCurl(arm.Thumb, thumbCurl * 1.10f, thumbCurl * 0.90f, thumbCurl * 0.62f, thumbAdduct);
-            SetFingerCurl(arm.Index, indexCurl * 0.82f, indexCurl * 0.90f, indexCurl * 0.62f, 0f);
+            // Realistic human finger joint ratios (especially thumb: gentle CMC + curved IP, zero >150 deg fold-back!)
+            SetFingerCurl(arm.Thumb, thumbCurl * 0.72f, thumbCurl * 1.15f, thumbCurl * 0.85f, thumbAdduct);
+            bool isFirearmTriggerFinger = isRight &&
+                (grip == WeaponGripType.TwoHandRifle || grip == WeaponGripType.TwoHandShotgun ||
+                 grip == WeaponGripType.TwoHandSksWood || grip == WeaponGripType.TwoHandSniperThumbhole ||
+                 grip == WeaponGripType.OneHandPistol);
+            if (isFirearmTriggerFinger)
+            {
+                // Natural trigger-hook bend: MCP moderately flexed so finger clears receiver, PIP/DIP hooked onto trigger!
+                SetFingerCurl(arm.Index, indexCurl * 0.56f, indexCurl * 1.12f, indexCurl * 0.78f, 0f);
+            }
+            else
+            {
+                SetFingerCurl(arm.Index, indexCurl * 0.82f, indexCurl * 0.90f, indexCurl * 0.62f, 0f);
+            }
             SetFingerCurl(arm.Middle, middleCurl * 0.88f, middleCurl * 0.95f, middleCurl * 0.72f, 0f);
             SetFingerCurl(arm.Ring, ringCurl * 0.90f, ringCurl * 0.96f, ringCurl * 0.74f, 0f);
             SetFingerCurl(arm.Pinky, pinkyCurl * 0.92f, pinkyCurl * 0.96f, pinkyCurl * 0.76f, 0f);
@@ -758,19 +772,30 @@ namespace ZSE.Game.Runtime
             arm.ForeAxisLocal = arm.ForeArm.InverseTransformDirection(foreDelta.normalized).normalized;
 
             Transform mid1 = FindDescendant(root, $"mixamorig:{side}HandMiddle1");
+            Transform index1 = FindDescendant(root, $"mixamorig:{side}HandIndex1");
+            Transform pinky1 = FindDescendant(root, $"mixamorig:{side}HandPinky1");
             Transform thumb1 = FindDescendant(root, $"mixamorig:{side}HandThumb1");
 
             arm.PalmLength = mid1 != null
                 ? Mathf.Clamp(Vector3.Distance(arm.Hand.position, mid1.position), 0.06f, 0.13f)
                 : 0.095f;
 
-            // Exact anatomical hand basis from bind pose: fingerDir (wrist->middle knuckle) & palmNormal (facing palm inward/down)
+            // Exact anatomical hand basis from bind pose: fingerDir (wrist->middle knuckle) & pure orthogonal radialSide (pinky->index)
             Vector3 fingerDirWorld = mid1 != null
                 ? (mid1.position - arm.Hand.position).normalized
                 : (arm.Hand.position - arm.ForeArm.position).normalized;
-            Vector3 thumbSideWorld = (thumb1 != null && mid1 != null)
-                ? (thumb1.position - mid1.position).normalized
-                : (isRight ? -Vector3.right : Vector3.right);
+            Vector3 rawRadial = (index1 != null && pinky1 != null)
+                ? (index1.position - pinky1.position)
+                : ((thumb1 != null && mid1 != null) ? (thumb1.position - arm.Hand.position) : (isRight ? -Vector3.right : Vector3.right));
+            Vector3 thumbSideWorld = rawRadial - fingerDirWorld * Vector3.Dot(rawRadial, fingerDirWorld);
+            if (thumbSideWorld.sqrMagnitude < 1e-5f)
+            {
+                thumbSideWorld = isRight ? -Vector3.right : Vector3.right;
+            }
+            else
+            {
+                thumbSideWorld.Normalize();
+            }
 
             Vector3 palmNormalWorld = isRight
                 ? Vector3.Cross(fingerDirWorld, thumbSideWorld)
@@ -803,16 +828,17 @@ namespace ZSE.Game.Runtime
             Vector3 palmNormalWorld,
             Vector3 thumbSideWorld)
         {
-            // Thumb curls toward the index knuckle (fingerDir + palmNormal) AND carries a dedicated inward adduction axis
-            // that swings Thumb.Phalanx1 toward -thumbSideWorld (never flared stiffly out horizontally!).
-            Vector3 inwardTarget = (fingerDirWorld * 0.65f + palmNormalWorld * 0.75f).normalized;
+            // Pure orthogonal radialSide = thumbSideWorld (points pinky -> index/thumb).
+            // Thumb flexes smoothly across the palm/index side (toward -thumbSideWorld + palmNormalWorld + slight fingerDir)
+            // and adducts cleanly forward-inward without EVER folding backward toward the wrist!
+            Vector3 inwardTarget = (fingerDirWorld * 0.30f + palmNormalWorld * 0.65f - thumbSideWorld * 0.70f).normalized;
             FingerChain chain = ResolveFinger(root, side, "Thumb", inwardTarget);
             if (chain.Phalanx1 != null)
             {
                 Vector3 boneDir1 = chain.Phalanx2 != null
                     ? (chain.Phalanx2.position - chain.Phalanx1.position).normalized
                     : chain.Phalanx1.up;
-                Vector3 adductTarget = (-thumbSideWorld * 0.90f + fingerDirWorld * 0.25f).normalized;
+                Vector3 adductTarget = (fingerDirWorld * 0.70f - thumbSideWorld * 0.70f).normalized;
                 Vector3 adductWorld = Vector3.Cross(boneDir1, adductTarget);
                 if (adductWorld.sqrMagnitude > 1e-5f)
                 {

@@ -1936,9 +1936,9 @@ def build_cc0_pistol_9mm(weapon_entry, repo_root=REPO_ROOT):
         "Anchor_Grip_R": ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
         "Anchor_Grip_L": ((0.012, -0.014, -0.006), (0.0, 0.0, 0.0)),
         "Anchor_Muzzle": ((0.0, muzzle_y - 0.005, bore_z), (0.0, 0.0, 0.0)),
-        "Anchor_Optic": ((0.0, rear_slide_y - 0.042, slide_top_z + 0.001), (0.0, 0.0, 0.0)),
+        "Anchor_Optic": ((0.0, rear_slide_y - 0.058, slide_top_z + 0.001), (0.0, 0.0, 0.0)),
         "Anchor_IronSight": ((0.0, rear_slide_y - 0.012, slide_top_z + 0.0038), (0.0, 0.0, 0.0)),
-        "Anchor_Mag": ((0.0, 0.008, mn.z + 0.088), (0.0, 0.0, 0.0)),
+        "Anchor_Mag": ((0.0, 0.016, mn.z + 0.028), (math.radians(-12.0), 0.0, 0.0)),
         "Anchor_Rail": ((0.0, rail_y, dust_bottom_z - 0.004), (0.0, 0.0, 0.0)),
         "Anchor_Eject": ((-0.014, rear_slide_y - 0.072, bore_z + 0.004), (0.0, 0.0, 0.0)),
     }
@@ -2101,7 +2101,7 @@ def build_smg_9mm(weapon_entry):
         "Anchor_Muzzle": ((0.0, -0.375, bore_z), (0.0, 0.0, 0.0)),
         "Anchor_Optic": ((0.0, -0.055, rec_top_z + 0.006), (0.0, 0.0, 0.0)),
         "Anchor_IronSight": ((0.0, 0.055, fs_z), (0.0, 0.0, 0.0)),
-        "Anchor_Mag": ((0.0, -0.132, -0.032), (0.0, 0.0, 0.0)),
+        "Anchor_Mag": ((0.0, -0.132, 0.024), (0.0, 0.0, 0.0)),
         "Anchor_Rail": ((-0.027, -0.235, 0.084), (0.0, math.pi * 0.5, 0.0)),
         "Anchor_Underbarrel": ((0.0, -0.222, 0.056), (0.0, 0.0, 0.0)),
         "Anchor_Stock": ((0.0, 0.177, 0.106), (0.0, 0.0, 0.0)),
@@ -2209,7 +2209,7 @@ def build_shotgun_12g(weapon_entry):
         "Anchor_Muzzle": ((0.0, -0.658, bore_z), (0.0, 0.0, 0.0)),
         "Anchor_Optic": ((0.0, -0.140, rec_top_z + 0.006), (0.0, 0.0, 0.0)),
         "Anchor_IronSight": ((0.0, -0.052, rec_top_z + 0.015), (0.0, 0.0, 0.0)),
-        "Anchor_Mag": ((0.0, -0.145, 0.022), (0.0, 0.0, 0.0)),
+        "Anchor_Mag": ((0.0, -0.145, 0.046), (0.0, 0.0, 0.0)),
         "Anchor_Rail": ((-0.020, -0.600, 0.063), (0.0, math.pi * 0.5, 0.0)),
         "Anchor_Underbarrel": ((0.0, pump_mid, mag_tube_z - 0.024), (0.0, 0.0, 0.0)),
         "Anchor_Stock": ((0.0, 0.236, 0.048), (0.0, 0.0, 0.0)),
@@ -2953,8 +2953,8 @@ def build_dmr_sks(weapon_entry):
 
     # 4. Low-Profile Top Optic Picatinny Rail + Rear Tangent Leaf Sight
     parts.extend(_make_picatinny_rail_strip("SKS_TopRail", -0.072, -0.232, rec_top_z + 0.008, width_x=0.021, tooth_count=10, mat="Zone_AnodizedAlu"))
-    parts.append(make_hs_box("SKS_RearSightBase", (0.018, 0.044, 0.014), (0.0, -0.268, rec_top_z + 0.005), bevel=0.0012, segments=1, mat="Zone_DarkSteel"))
-    parts.append(make_hs_box("SKS_RearSightLeaf", (0.014, 0.036, 0.005), (0.0, -0.270, rec_top_z + 0.014), (0.08, 0.0, 0.0), bevel=0.0008, segments=1, mat="Zone_GunmetalSteel"))
+    parts.append(make_hs_box("SKS_RearSightBase", (0.018, 0.044, 0.020), (0.0, -0.268, rec_top_z + 0.009), bevel=0.0012, segments=1, mat="Zone_DarkSteel"))
+    parts.append(make_hs_box("SKS_RearSightLeaf", (0.014, 0.036, 0.005), (0.0, -0.270, rec_top_z + 0.022), (0.06, 0.0, 0.0), bevel=0.0008, segments=1, mat="Zone_GunmetalSteel"))
 
     # 5. Upper Wooden Handguard + Steel Retaining Ferrules + Gas Tube
     parts.append(make_hs_cylinder("SKS_GasTube", 0.0096, 0.0096, 0.280, 14, (0.0, -0.405, 0.114), (rx, 0, 0), bevel=0.0008, mat="Zone_DarkSteel"))
@@ -2977,9 +2977,9 @@ def build_dmr_sks(weapon_entry):
     parts.append(make_hs_cylinder("SKS_CleaningRod", 0.0032, 0.0032, 0.235, 10, (0.0, -0.588, 0.072), (rx, 0, 0), bevel=0.0005, mat="Zone_GunmetalSteel"))
     parts.append(make_hs_cylinder("SKS_RodTip", 0.0048, 0.0048, 0.010, 10, (0.0, -0.706, 0.072), (rx, 0, 0), bevel=0.0006, mat="Zone_GunmetalSteel"))
 
-    # Front sight tower + hollow circular ring hood + post
-    fs_y, fs_z = -0.695, 0.128
-    parts.append(make_hs_box("SKS_FrontTower", (0.014, 0.020, 0.046), (0.0, fs_y, 0.102), bevel=0.0014, segments=1, mat="Zone_DarkSteel"))
+    # Front sight tower + hollow circular ring hood + post (elevated cleanly above TopRail sightline!)
+    fs_y, fs_z = -0.695, 0.136
+    parts.append(make_hs_box("SKS_FrontTower", (0.014, 0.020, 0.054), (0.0, fs_y, 0.106), bevel=0.0014, segments=1, mat="Zone_DarkSteel"))
     parts.append(_make_hollow_tube_section("SKS_FrontHood", [(fs_y + 0.007, 0.0078, 0.0102, fs_z), (fs_y - 0.007, 0.0078, 0.0102, fs_z)], mat="Zone_DarkSteel", n_seg=14, bevel=0.0005))
     parts.append(make_hs_box("SKS_FrontPost", (0.0018, 0.0022, 0.009), (0.0, fs_y, fs_z - 0.0035), bevel=0.0, segments=1, mat="Zone_DarkSteel"))
 
@@ -2995,11 +2995,11 @@ def build_dmr_sks(weapon_entry):
     # All 10 anchors (buttplate rear at +0.296 -> Anchor_Stock at +0.226 = exact 0.070m!)
     anchors = {
         "Anchor_Grip_R": ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
-        "Anchor_Grip_L": ((0.004, -0.380, 0.036), (0.0, 0.0, 0.0)),
+        "Anchor_Grip_L": ((0.004, -0.350, 0.038), (0.0, 0.0, 0.0)),
         "Anchor_Muzzle": ((0.0, -0.725, bore_z), (0.0, 0.0, 0.0)),
         "Anchor_Optic": ((0.0, -0.152, rec_top_z + 0.008), (0.0, 0.0, 0.0)),
         "Anchor_IronSight": ((0.0, -0.268, fs_z), (0.0, 0.0, 0.0)),
-        "Anchor_Mag": ((0.0, -0.155, 0.008), (0.0, 0.0, 0.0)),
+        "Anchor_Mag": ((0.0, -0.155, 0.042), (0.0, 0.0, 0.0)),
         "Anchor_Rail": ((-0.025, -0.455, 0.074), (0.0, math.pi * 0.5, 0.0)),
         "Anchor_Underbarrel": ((0.0, -0.405, 0.036), (0.0, 0.0, 0.0)),
         "Anchor_Stock": ((0.0, 0.226, 0.048), (0.0, 0.0, 0.0)),
@@ -3113,11 +3113,11 @@ def build_sniper_308(weapon_entry):
     # All 10 anchors (buttpad rear at +0.340 -> Anchor_Stock at +0.270 = exact 0.070m!)
     anchors = {
         "Anchor_Grip_R": ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)),
-        "Anchor_Grip_L": ((0.004, -0.340, 0.038), (0.0, 0.0, 0.0)),
+        "Anchor_Grip_L": ((0.004, -0.325, 0.040), (0.0, 0.0, 0.0)),
         "Anchor_Muzzle": ((0.0, -0.820, bore_z), (0.0, 0.0, 0.0)),
         "Anchor_Optic": ((0.0, -0.145, rec_top_z + 0.008), (0.0, 0.0, 0.0)),
         "Anchor_IronSight": ((0.0, -0.045, rec_top_z + 0.014), (0.0, 0.0, 0.0)),
-        "Anchor_Mag": ((0.0, -0.168, -0.006), (0.0, 0.0, 0.0)),
+        "Anchor_Mag": ((0.0, -0.168, 0.038), (0.0, 0.0, 0.0)),
         "Anchor_Rail": ((-0.026, -0.425, 0.070), (0.0, math.pi * 0.5, 0.0)),
         "Anchor_Underbarrel": ((0.0, -0.418, 0.038), (0.0, 0.0, 0.0)),
         "Anchor_Stock": ((0.0, 0.270, 0.076), (0.0, 0.0, 0.0)),

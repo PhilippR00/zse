@@ -34,7 +34,7 @@ public static class WeaponPoseScreenshotVerifier
     private static Vector3 HipPivotLocalPos => new Vector3(0.32f, -0.28f, 0.44f);
 
     [Serializable]
-    private sealed class ShotRecord
+    public sealed class ShotRecord
     {
         public string file = string.Empty;
         public string category = string.Empty;
@@ -51,7 +51,7 @@ public static class WeaponPoseScreenshotVerifier
     }
 
     [Serializable]
-    private sealed class VerificationReport
+    public sealed class VerificationReport
     {
         public string capturedAtUtc = string.Empty;
         public int totalShots;
@@ -612,22 +612,30 @@ public static class WeaponPoseScreenshotVerifier
             rig.SetHeldWeaponSlots(holdMeleeInHand: !isFirearm, holdFirearmInHand: isFirearm);
 
             int stance = !isFirearm ? 0 : (w.GripType == WeaponGripType.OneHandPistol ? 1 : 2);
+            bool aimInPreview = isFirearm && w.GripType == WeaponGripType.OneHandPistol;
             if (animator != null && animator.runtimeAnimatorController != null)
             {
                 SetAnimatorIntIfPresent(animator, "WeaponStance", stance);
                 SetAnimatorFloatIfPresent(animator, "Speed", 0f);
-                SetAnimatorBoolIfPresent(animator, "IsAiming", false);
+                SetAnimatorBoolIfPresent(animator, "IsAiming", aimInPreview);
                 SetAnimatorBoolIfPresent(animator, "IsDowned", false);
                 SetAnimatorBoolIfPresent(animator, "IsDead", false);
-                for (int step = 0; step < 4; step++)
+                for (int step = 0; step < 6; step++)
                 {
                     animator.Update(0.05f);
                 }
             }
 
+            // Apply analytical 2-bone left-arm IK in Editor preview matching CoopRemotePlayerAvatar.HandleAnimatorIK
+            bool hasLeftGrip = rig.TryGetHeldWeaponLeftGripAnchor(out Transform leftGrip, out bool isVertGrip);
+            if (hasLeftGrip && animator != null && animator.isHuman && (stance == 2 || aimInPreview))
+            {
+                ApplyPreviewLeftArmIk(animator, leftGrip.position, survivorGo.transform);
+            }
+
             ZseRenderingLayers.ApplyRendererLayerMask(survivorGo.transform, ZseRenderingLayers.CharacterMask);
 
-            // Measure exact right-hand Anchor_Grip_R math error & raw left-hand distance before PlayMode OnAnimatorIK
+            // Measure exact right-hand Anchor_Grip_R math error & left-hand distance after IK
             float tpRightErrMm = 0f;
             float tpLeftRawErrMm = 0f;
             GameObject activeHeldGo = isFirearm ? rig.ActiveFirearmWorldObject : rig.ActiveMeleeWorldObject;
@@ -647,7 +655,6 @@ public static class WeaponPoseScreenshotVerifier
                 }
             }
 
-            bool hasLeftGrip = rig.TryGetHeldWeaponLeftGripAnchor(out Transform leftGrip, out bool isVertGrip);
             if (hasLeftGrip && animator != null && animator.isHuman)
             {
                 Transform leftHandBone = animator.GetBoneTransform(HumanBodyBones.LeftHand);
@@ -848,6 +855,51 @@ public static class WeaponPoseScreenshotVerifier
         }
 
         return null;
+    }
+
+    private static void ApplyPreviewLeftArmIk(Animator animator, Vector3 targetWorldPos, Transform characterRoot)
+    {
+        if (animator == null || !animator.isHuman) return;
+        Transform upper = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+        Transform lower = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+        Transform hand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+        if (upper == null || lower == null || hand == null) return;
+
+        Vector3 a = upper.position;
+        float l1 = Vector3.Distance(upper.position, lower.position);
+        float l2 = Vector3.Distance(lower.position, hand.position);
+        if (l1 < 0.05f || l2 < 0.05f) return;
+
+        // Place wrist slightly back toward shoulder so palm/fingers wrap target cleanly
+        Vector3 toTarget = targetWorldPos - a;
+        float maxReach = (l1 + l2) * 0.992f;
+        float minReach = Mathf.Abs(l1 - l2) + 0.02f;
+        float dist = Mathf.Clamp(toTarget.magnitude, minReach, maxReach);
+        Vector3 dir = toTarget.sqrMagnitude > 1e-6f ? toTarget.normalized : characterRoot.forward;
+
+        Vector3 poleWorld = a + (-characterRoot.right * 0.35f) + (Vector3.down * 0.45f) + (-characterRoot.forward * 0.20f);
+        Vector3 toPole = poleWorld - a;
+        Vector3 bendDir = toPole - dir * Vector3.Dot(toPole, dir);
+        bendDir = bendDir.sqrMagnitude > 1e-6f ? bendDir.normalized : Vector3.down;
+
+        float cosA = Mathf.Clamp((l1 * l1 + dist * dist - l2 * l2) / (2f * l1 * dist), -1f, 1f);
+        float sinA = Mathf.Sqrt(Mathf.Max(0f, 1f - cosA * cosA));
+        Vector3 elbowPos = a + (dir * (cosA * l1)) + (bendDir * (sinA * l1));
+        Vector3 handPos = a + (dir * dist);
+
+        Vector3 curUpperDir = (lower.position - upper.position).normalized;
+        Vector3 desUpperDir = (elbowPos - a).normalized;
+        if (curUpperDir.sqrMagnitude > 1e-5f && desUpperDir.sqrMagnitude > 1e-5f)
+        {
+            upper.rotation = Quaternion.FromToRotation(curUpperDir, desUpperDir) * upper.rotation;
+        }
+
+        Vector3 curLowerDir = (hand.position - lower.position).normalized;
+        Vector3 desLowerDir = (handPos - lower.position).normalized;
+        if (curLowerDir.sqrMagnitude > 1e-5f && desLowerDir.sqrMagnitude > 1e-5f)
+        {
+            lower.rotation = Quaternion.FromToRotation(curLowerDir, desLowerDir) * lower.rotation;
+        }
     }
 
     private static void SetAnimatorIntIfPresent(Animator anim, string paramName, int value)
