@@ -245,38 +245,38 @@ namespace ZSE.Game.Runtime
                 // Front star flare
                 EmitFlashBillboard(
                     tileIndex: 0,
-                    position: evt.MuzzlePosition + fwd * 0.04f,
-                    velocity: fwd * 0.45f,
-                    size: 0.34f * scale,
-                    lifetime: 0.042f,
+                    position: evt.MuzzlePosition + fwd * 0.03f,
+                    velocity: fwd * 0.35f,
+                    size: 0.24f * scale,
+                    lifetime: 0.040f,
                     color: Color.Lerp(ZseArtPalette.AutumnSunWarm, ZseArtPalette.FlashlightBeamWarm, 0.55f),
                     rotationDeg: Random.Range(0f, 360f));
 
-                // Stretched forward flame cone
+                // Stretched forward flame cone (compact tactical jet)
                 EmitFlashCone(
                     tileIndex: 1,
-                    position: evt.MuzzlePosition + fwd * (0.09f * scale),
-                    velocity: fwd * (14f * scale),
-                    size: 0.24f * scale,
-                    lifetime: 0.048f,
+                    position: evt.MuzzlePosition + fwd * (0.06f * scale),
+                    velocity: fwd * (4.6f * scale),
+                    size: 0.15f * scale,
+                    lifetime: 0.044f,
                     color: Color.Lerp(ZseArtPalette.QuarantineAmber, ZseArtPalette.AutumnSunWarm, 0.45f));
 
-                // MuzzleBrake compensator V-jets
+                // MuzzleBrake compensator V-jets (compact port side flames)
                 if (profile.HasMuzzleBrakeJets)
                 {
                     EmitFlashBillboard(
                         tileIndex: 2,
-                        position: evt.MuzzlePosition + fwd * 0.03f,
-                        velocity: fwd * 0.6f,
-                        size: 0.36f * scale,
-                        lifetime: 0.052f,
+                        position: evt.MuzzlePosition + fwd * 0.025f,
+                        velocity: fwd * 0.35f,
+                        size: 0.25f * scale,
+                        lifetime: 0.046f,
                         color: ZseArtPalette.AutumnSunWarm,
                         rotationDeg: Random.Range(-10f, 10f));
 
-                    Vector3 leftJet = (-right * 0.88f + fwd * 0.28f).normalized;
-                    Vector3 rightJet = (right * 0.88f + fwd * 0.28f).normalized;
-                    EmitFlashCone(1, evt.MuzzlePosition + leftJet * 0.06f, leftJet * (13f * scale), 0.20f * scale, 0.045f, ZseArtPalette.QuarantineAmber);
-                    EmitFlashCone(1, evt.MuzzlePosition + rightJet * 0.06f, rightJet * (13f * scale), 0.20f * scale, 0.045f, ZseArtPalette.QuarantineAmber);
+                    Vector3 leftJet = (-right * 0.86f + fwd * 0.32f).normalized;
+                    Vector3 rightJet = (right * 0.86f + fwd * 0.32f).normalized;
+                    EmitFlashCone(1, evt.MuzzlePosition + leftJet * 0.04f, leftJet * (4.0f * scale), 0.12f * scale, 0.042f, ZseArtPalette.QuarantineAmber);
+                    EmitFlashCone(1, evt.MuzzlePosition + rightJet * 0.04f, rightJet * (4.0f * scale), 0.12f * scale, 0.042f, ZseArtPalette.QuarantineAmber);
                 }
 
                 // Hot propellant sparks escaping the muzzle
@@ -624,54 +624,54 @@ namespace ZSE.Game.Runtime
             if (evt.IsMelee && evt.IsBlade)
             {
                 // Fine directional blade slash spray (Tile 2)
-                int bladeCount = isHeadshot ? 14 : (evt.IsKill ? 12 : 8);
+                int bladeCount = isHeadshot ? 12 : (evt.IsKill ? 10 : 7);
                 SetTileStartFrame(ref _bloodSprayTsa, 2);
                 for (int i = 0; i < bladeCount; i++)
                 {
-                    Vector3 dir = (normal * 0.7f + attackDir * 0.45f + Random.insideUnitSphere * 0.42f).normalized;
+                    Vector3 dir = (normal * 0.65f + attackDir * 0.50f + Random.insideUnitSphere * 0.48f).normalized;
                     Color col = i % 3 == 0 ? ZseArtPalette.MedicalInfectionRed : ZseArtPalette.BloodStainDark;
-                    EmitBloodParticle(evt.HitPoint, dir * Random.Range(1.8f, 4.4f), Random.Range(0.14f, 0.28f) * scale, Random.Range(0.20f, 0.38f), col);
+                    EmitBloodParticle(evt.HitPoint, dir * Random.Range(2.1f, 4.8f), Random.Range(0.10f, 0.20f) * scale, Random.Range(0.18f, 0.34f), col);
                 }
             }
             else if (evt.IsMelee)
             {
                 // Heavy blunt impact blood + dust burst (Tile 0 + Tile 1)
-                int dropCount = isHeadshot ? 14 : (evt.IsKill ? 12 : 8);
+                int dropCount = isHeadshot ? 12 : (evt.IsKill ? 10 : 7);
                 SetTileStartFrame(ref _bloodSprayTsa, 0);
                 for (int i = 0; i < dropCount; i++)
                 {
-                    Vector3 dir = (normal * 0.8f + attackDir * 0.35f + Random.insideUnitSphere * 0.55f).normalized;
-                    EmitBloodParticle(evt.HitPoint, dir * Random.Range(1.5f, 3.8f), Random.Range(0.16f, 0.30f) * scale, Random.Range(0.22f, 0.42f), ZseArtPalette.BloodStainDark);
+                    Vector3 dir = (normal * 0.75f + attackDir * 0.40f + Random.insideUnitSphere * 0.58f).normalized;
+                    EmitBloodParticle(evt.HitPoint, dir * Random.Range(1.8f, 4.2f), Random.Range(0.11f, 0.22f) * scale, Random.Range(0.20f, 0.38f), ZseArtPalette.BloodStainDark);
                 }
 
                 SetTileStartFrame(ref _bloodSprayTsa, 1);
                 for (int i = 0; i < 4; i++)
                 {
                     Vector3 dir = (normal + Random.insideUnitSphere * 0.65f).normalized;
-                    EmitBloodParticle(evt.HitPoint, dir * Random.Range(0.8f, 1.8f), Random.Range(0.24f, 0.42f) * scale, Random.Range(0.28f, 0.48f), Color.Lerp(ZseArtPalette.BloodStainDark, ZseArtPalette.MedicalInfectionRed, 0.35f));
+                    EmitBloodParticle(evt.HitPoint, dir * Random.Range(1.0f, 2.2f), Random.Range(0.16f, 0.28f) * scale, Random.Range(0.24f, 0.42f), Color.Lerp(ZseArtPalette.BloodStainDark, ZseArtPalette.MedicalInfectionRed, 0.35f));
                 }
 
-                EmitDustCluster(tileIndex: 2, evt.HitPoint, normal, 4, new Color(ZseArtPalette.WeatheredPlaster.r, ZseArtPalette.WeatheredPlaster.g, ZseArtPalette.WeatheredPlaster.b, 0.34f), 0.16f, 0.28f);
+                EmitDustCluster(tileIndex: 2, evt.HitPoint, normal, 4, new Color(ZseArtPalette.WeatheredPlaster.r, ZseArtPalette.WeatheredPlaster.g, ZseArtPalette.WeatheredPlaster.b, 0.34f), 0.14f, 0.24f);
             }
             else
             {
                 // Firearm entry spray (along HitNormal)
-                int entryDrops = Mathf.Clamp(Mathf.RoundToInt((evt.PelletCount > 1 ? 5 : 8) * scale), 4, 14);
+                int entryDrops = Mathf.Clamp(Mathf.RoundToInt((evt.PelletCount > 1 ? 5 : 7) * scale), 4, 12);
                 SetTileStartFrame(ref _bloodSprayTsa, 0);
                 for (int i = 0; i < entryDrops; i++)
                 {
-                    Vector3 dir = (normal * 0.85f + Random.insideUnitSphere * 0.55f).normalized;
+                    Vector3 dir = (normal * 0.82f + Random.insideUnitSphere * 0.58f).normalized;
                     Color col = i % 3 == 0 ? ZseArtPalette.MedicalInfectionRed : ZseArtPalette.BloodStainDark;
-                    EmitBloodParticle(evt.HitPoint, dir * Random.Range(1.6f, 4.2f), Random.Range(0.14f, 0.28f) * scale, Random.Range(0.22f, 0.42f), col);
+                    EmitBloodParticle(evt.HitPoint, dir * Random.Range(1.8f, 4.6f), Random.Range(0.10f, 0.21f) * scale, Random.Range(0.20f, 0.38f), col);
                 }
 
                 // Exit wound spray (along AttackDirection)
-                int exitCount = Mathf.Clamp(Mathf.RoundToInt(6 * scale), 4, 10);
+                int exitCount = Mathf.Clamp(Mathf.RoundToInt(6 * scale), 4, 9);
                 SetTileStartFrame(ref _bloodSprayTsa, 1);
                 for (int i = 0; i < exitCount; i++)
                 {
-                    Vector3 dir = (attackDir * 0.92f + Random.insideUnitSphere * 0.40f).normalized;
-                    EmitBloodParticle(evt.HitPoint + attackDir * 0.12f, dir * Random.Range(2.4f, 5.8f), Random.Range(0.18f, 0.34f) * scale, Random.Range(0.24f, 0.46f), ZseArtPalette.BloodStainDark);
+                    Vector3 dir = (attackDir * 0.92f + Random.insideUnitSphere * 0.42f).normalized;
+                    EmitBloodParticle(evt.HitPoint + attackDir * 0.12f, dir * Random.Range(2.6f, 6.2f), Random.Range(0.13f, 0.26f) * scale, Random.Range(0.22f, 0.42f), ZseArtPalette.BloodStainDark);
                 }
             }
 
@@ -679,11 +679,11 @@ namespace ZSE.Game.Runtime
             {
                 // Escalated dark headshot arterial burst (Tile 3)
                 SetTileStartFrame(ref _bloodSprayTsa, 3);
-                for (int i = 0; i < 12; i++)
+                for (int i = 0; i < 10; i++)
                 {
-                    Vector3 dir = (attackDir * 0.55f + Vector3.up * 0.35f + Random.insideUnitSphere * 0.65f).normalized;
+                    Vector3 dir = (attackDir * 0.55f + Vector3.up * 0.35f + Random.insideUnitSphere * 0.68f).normalized;
                     Color col = i % 4 == 0 ? ZseArtPalette.MedicalInfectionRed : ZseArtPalette.BloodStainDark;
-                    EmitBloodParticle(evt.HitPoint, dir * Random.Range(2.0f, 5.4f), Random.Range(0.24f, 0.48f) * scale, Random.Range(0.30f, 0.58f), col);
+                    EmitBloodParticle(evt.HitPoint, dir * Random.Range(2.2f, 5.6f), Random.Range(0.16f, 0.34f) * scale, Random.Range(0.26f, 0.52f), col);
                 }
             }
 

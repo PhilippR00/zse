@@ -214,7 +214,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(projectors.Length, Is.GreaterThan(0));
             for (int i = 0; i < projectors.Length; i++)
             {
-                Assert.That(projectors[i].renderingLayerMask, Is.EqualTo(ZseRenderingLayers.DecalMask),
+                Assert.That(projectors[i].renderingLayerMask.value, Is.EqualTo(ZseRenderingLayers.DecalMask),
                     $"DecalProjector '{projectors[i].name}' must use ZseRenderingLayers.DecalMask.");
             }
         }
@@ -297,8 +297,11 @@ namespace ZSE.Tests.PlayMode
             // Wait briefly for ADS spread tightening (still deterministic)
             combat.TickLocomotionAndTimers(1.0, false, false);
 
-            // Body shot at chest height
-            Vector3 attackOrigin = combat.transform.position + (Vector3.up * 1.60f);
+            // Body shot at chest height from actual CameraTarget / attack origin
+            Transform camTarget = combat.transform.Find("CameraTarget");
+            Vector3 attackOrigin = camTarget != null
+                ? camTarget.position
+                : (combat.transform.position + (Vector3.up * 0.54f));
             Vector3 bodyDir = ((target.WorldPosition + Vector3.up * 0.90f) - attackOrigin).normalized;
             AttackAttemptResult bodyShot = combat.RequestAttack(bodyDir);
             Assert.That(bodyShot.Succeeded, Is.True);
@@ -315,7 +318,7 @@ namespace ZSE.Tests.PlayMode
             int expectedHeadDmg = CombatImpactRules.ApplyHitZoneDamage(bodyDmg, CombatHitZone.Head, combat.Config.HeadshotDamageMultiplier);
             Assert.That(combat.LastHitZone, Is.EqualTo(CombatHitZone.Head));
             Assert.That(target.LastDamageReceived, Is.EqualTo(expectedHeadDmg));
-            Assert.That(audio.LastPlayedClipName, Does.Contain("Headshot").IgnoreCase);
+            Assert.That(audio.LastPlayedImpactClipName, Does.Contain("Headshot").IgnoreCase);
 
             hud.TriggerHitmarker(isKill: false, isHeadshot: true, durationSeconds: 0.4f);
             Assert.That(hud.IsHeadshotHitmarkerActive, Is.True);

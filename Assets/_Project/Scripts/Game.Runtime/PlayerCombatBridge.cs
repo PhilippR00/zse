@@ -2930,7 +2930,9 @@ namespace ZSE.Game.Runtime
             float speed = Mathf.Max(40f, profile.TracerSpeedMps);
             float streakLen = Mathf.Max(0.4f, profile.TracerLengthMeters);
             float width = Mathf.Max(0.008f, profile.TracerWidthMeters);
-            presenter.ShowAnimatedStreak(transform, points, pointCount, headColor, tailColor, width, speed, streakLen);
+            float minDur = Mathf.Clamp(_tracerDurationSeconds * 0.45f, 0.035f, 0.08f);
+            float maxDur = Mathf.Clamp(_tracerDurationSeconds * 2.8f, 0.16f, 0.35f);
+            presenter.ShowAnimatedStreak(transform, points, pointCount, headColor, tailColor, width, speed, streakLen, minDur, maxDur);
         }
 
         private void TriggerMuzzleFireVfx(Vector3 aimDirection, WeaponStatsSnapshot firearmStats, int pelletCount, bool isFirstPerson)
@@ -3028,8 +3030,8 @@ namespace ZSE.Game.Runtime
             Vector3 direction,
             float rangeMeters,
             IDamageableTarget target,
-            Transform ignoredAttackerRoot = null,
-            RaycastHit[] hitBuffer = null,
+            Transform ignoredAttackerRoot,
+            RaycastHit[] hitBuffer,
             out Vector3 hitNormal)
         {
             Vector3 dir = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.forward;

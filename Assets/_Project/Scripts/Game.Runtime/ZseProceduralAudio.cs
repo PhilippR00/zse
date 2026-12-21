@@ -77,6 +77,7 @@ namespace ZSE.Game.Runtime
         private RaidAuthorityNetworkState _cachedNetAuth;
 
         public string LastPlayedClipName { get; private set; } = string.Empty;
+        public string LastPlayedImpactClipName { get; private set; } = string.Empty;
         public float LastPlayedVolume { get; private set; }
         public float CurrentMasterGain => _masterGain;
         public float CurrentEffectsGain => _effectsGain;
@@ -463,6 +464,10 @@ namespace ZSE.Game.Runtime
             }
 
             AudioClip clip = SelectCombatImpactClip(surface, hitZone, isMelee, isKill, out float vol, out float pitch);
+            if (clip != null)
+            {
+                LastPlayedImpactClipName = clip.name;
+            }
             PlayOneShotSafe(clip, vol, pitch);
         }
 
@@ -480,6 +485,10 @@ namespace ZSE.Game.Runtime
             }
 
             AudioClip clip = SelectCombatImpactClip(surface, hitZone, isMelee, isKill: false, out float vol, out float pitch);
+            if (clip != null)
+            {
+                LastPlayedImpactClipName = clip.name;
+            }
             PlayOneShotSafe(clip, vol * atten, pitch);
         }
 
