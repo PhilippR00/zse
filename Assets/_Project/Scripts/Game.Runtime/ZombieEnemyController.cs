@@ -866,14 +866,14 @@ namespace ZSE.Game.Runtime
                 if (_archetype == EnemyArchetype.Runner)
                 {
                     _bodyCollider.radius = 0.28f;
-                    _bodyCollider.height = 1.32f;
-                    _bodyCollider.center = new Vector3(0f, 0.66f, 0f);
+                    _bodyCollider.height = 1.26f;
+                    _bodyCollider.center = new Vector3(0f, 0.63f, 0f);
                 }
                 else
                 {
                     _bodyCollider.radius = 0.30f;
-                    _bodyCollider.height = 1.44f;
-                    _bodyCollider.center = new Vector3(0f, 0.72f, 0f);
+                    _bodyCollider.height = 1.36f;
+                    _bodyCollider.center = new Vector3(0f, 0.68f, 0f);
                 }
             }
 

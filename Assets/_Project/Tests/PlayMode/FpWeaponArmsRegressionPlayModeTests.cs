@@ -76,10 +76,14 @@ namespace ZSE.Tests.PlayMode
 
                     bool[] adsStates = isFirearm ? new[] { false, true } : new[] { false };
 
+                    WeaponCatalogConfig weaponCatalog = WeaponCatalogConfig.Default();
+                    bool supportsVerticalGrip = !weaponCatalog.TryGetWeapon(w.WeaponId, out WeaponDefinition weaponDef) ||
+                                                weaponDef.SupportsAttachment(WeaponAttachmentFlags.VerticalGrip);
+
                     for (int mi = 0; mi < modSets.Length; mi++)
                     {
                         WeaponAttachmentFlags flags = modSets[mi];
-                        bool expectVg = (flags & WeaponAttachmentFlags.VerticalGrip) != 0;
+                        bool expectVg = supportsVerticalGrip && (flags & WeaponAttachmentFlags.VerticalGrip) != 0;
 
                         if (isFirearm)
                         {

@@ -1684,6 +1684,7 @@ namespace ZSE.Game.Runtime
                         QueryTriggerInteraction.Ignore);
 
                     float bestDist = float.MaxValue;
+                    float bestWorldObstacleDist = float.MaxValue;
                     RaycastHit closestHit = default;
                     bool foundHit = false;
 
@@ -1696,11 +1697,42 @@ namespace ZSE.Game.Runtime
                             continue;
                         }
 
-                        if (_firearmRaycastBuffer[i].distance < bestDist)
+                        float hitDist = _firearmRaycastBuffer[i].distance;
+                        IDamageableTarget hitTargetComp = _firearmRaycastBuffer[i].collider.GetComponentInParent<IDamageableTarget>();
+                        if (hitTargetComp == null && hitDist < bestWorldObstacleDist)
                         {
-                            bestDist = _firearmRaycastBuffer[i].distance;
+                            bestWorldObstacleDist = hitDist;
+                        }
+
+                        if (hitDist < bestDist)
+                        {
+                            bestDist = hitDist;
                             closestHit = _firearmRaycastBuffer[i];
                             foundHit = true;
+                        }
+                    }
+
+                    // Issue #62: If a ray enters an enemy's upper body capsule edge before hitting that exact same
+                    // enemy's tight dedicated HeadHitbox sphere (with no world obstacle in between), prefer the head hit.
+                    if (foundHit && closestHit.collider != null)
+                    {
+                        IDamageableTarget closestTarget = closestHit.collider.GetComponentInParent<IDamageableTarget>();
+                        if (closestTarget != null &&
+                            closestTarget.IsAlive &&
+                            closestTarget.HasDedicatedHeadCollider &&
+                            closestHit.collider != closestTarget.HeadCollider)
+                        {
+                            for (int i = 0; i < hitCount; i++)
+                            {
+                                Collider candidateCol = _firearmRaycastBuffer[i].collider;
+                                if (candidateCol == closestTarget.HeadCollider &&
+                                    _firearmRaycastBuffer[i].distance < bestWorldObstacleDist)
+                                {
+                                    bestDist = _firearmRaycastBuffer[i].distance;
+                                    closestHit = _firearmRaycastBuffer[i];
+                                    break;
+                                }
+                            }
                         }
                     }
 

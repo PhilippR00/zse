@@ -770,11 +770,14 @@ namespace ZSE.Game.Runtime
 
             if (targetMods != WeaponAttachmentFlags.None)
             {
+                WeaponCatalogConfig weaponCatalog = WeaponCatalogConfig.Default();
+                weaponCatalog.TryGetWeapon(targetWeaponId, out WeaponDefinition targetWeaponDef);
                 WeaponAttachmentFlags[] singleFlags = WeaponCatalogConfig.GetSingleFlags();
                 for (int i = 0; i < singleFlags.Length; i++)
                 {
                     WeaponAttachmentFlags flag = singleFlags[i];
                     if ((targetMods & flag) == 0) continue;
+                    if (targetWeaponDef != null && !targetWeaponDef.SupportsAttachment(flag)) continue;
 
                     string anchorName = visualCatalog.GetMountAnchorName(flag);
                     Transform modAnchor = FindDescendant(_benchWeaponInstance.transform, anchorName);

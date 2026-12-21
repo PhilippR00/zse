@@ -812,6 +812,7 @@ namespace ZSE.Tests.PlayMode
             Assert.That(combat.LastHitZone, Is.Not.EqualTo(CombatHitZone.Head), "Grazing 0.20m beside zombie skull must NOT be a Headshot.");
 
             // Direct head center shot MUST be Head and kill (112 * 1.75 = 196 > 95)
+            Physics.SyncTransforms();
             combat.TickLocomotionAndTimers(2.0, false, false);
             combat.RequestAttack((zombie.HeadWorldPosition - origin).normalized);
             Assert.That(combat.LastHitZone, Is.EqualTo(CombatHitZone.Head), "Direct zombie skull shot must classify as Head.");
