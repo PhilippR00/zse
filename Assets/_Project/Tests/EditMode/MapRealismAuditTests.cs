@@ -2217,43 +2217,15 @@ namespace ZSE.Tests.EditMode
 
             using (var so = new SerializedObject(runtimeComp))
             {
-                float worldSize = so.FindProperty("_worldSizeMeters").floatValue;
-                float halfWorld = worldSize * 0.5f;
-
                 Assert.That(so.FindProperty("_supplyCratePrefab")?.objectReferenceValue, Is.Not.Null, $"{scenePath}: _supplyCratePrefab not wired.");
                 Assert.That(so.FindProperty("_medCratePrefab")?.objectReferenceValue, Is.Not.Null, $"{scenePath}: _medCratePrefab not wired.");
                 Assert.That(so.FindProperty("_techCratePrefab")?.objectReferenceValue, Is.Not.Null, $"{scenePath}: _techCratePrefab not wired.");
 
-                SerializedProperty outdoorProp = so.FindProperty("_outdoorCrateAnchors");
-                Assert.That(outdoorProp, Is.Not.Null, $"{scenePath}: Missing _outdoorCrateAnchors.");
-                Assert.That(outdoorProp.arraySize, Is.GreaterThanOrEqualTo(32),
-                    $"{scenePath}: Expected >= 32 outdoor crate anchors, found {outdoorProp.arraySize}.");
-
-                var quadCounts = new int[4];
-                int secretCount = 0;
-                for (int i = 0; i < outdoorProp.arraySize; i++)
-                {
-                    SerializedProperty elem = outdoorProp.GetArrayElementAtIndex(i);
-                    int arch = elem.FindPropertyRelative("Archetype").intValue;
-                    Vector3 pos = elem.FindPropertyRelative("Position").vector3Value;
-                    int q = (pos.x >= halfWorld ? 1 : 0) + (pos.z >= halfWorld ? 2 : 0);
-                    quadCounts[q]++;
-                    if (arch == 4)
-                    {
-                        secretCount++;
-                        float distFromCenter = Vector2.Distance(new Vector2(pos.x, pos.z), new Vector2(halfWorld, halfWorld));
-                        Assert.That(distFromCenter, Is.GreaterThan(175f),
-                            $"{scenePath}: SecretHighTier cache #{i} too close to map center ({distFromCenter:F1}m <= 175m).");
-                    }
-                }
-
-                for (int q = 0; q < 4; q++)
-                {
-                    Assert.That(quadCounts[q], Is.GreaterThanOrEqualTo(4),
-                        $"{scenePath}: Quadrant {q} has too few outdoor crate anchors ({quadCounts[q]} < 4).");
-                }
-                Assert.That(secretCount, Is.GreaterThanOrEqualTo(5),
-                    $"{scenePath}: Expected >= 5 SecretHighTier outer-edge caches, found {secretCount}.");
+                // Issue #61: Random outdoor crates must remain disabled (crates stay strictly inside curated buildings).
+                SerializedProperty spawnOutdoorCratesProp = so.FindProperty("_spawnOutdoorCrates");
+                Assert.That(spawnOutdoorCratesProp, Is.Not.Null, $"{scenePath}: Missing _spawnOutdoorCrates field on LargeMapWorldRuntime.");
+                Assert.That(spawnOutdoorCratesProp.boolValue, Is.False,
+                    $"{scenePath}: Random outdoor crates must be disabled (Issue #61).");
 
                 SerializedProperty looseProp = so.FindProperty("_looseItemAnchors");
                 Assert.That(looseProp, Is.Not.Null, $"{scenePath}: Missing _looseItemAnchors.");
@@ -2262,16 +2234,104 @@ namespace ZSE.Tests.EditMode
 
                 int indoorLoose = 0;
                 int outdoorLoose = 0;
+                var looseClearanceViolations = new List<string>();
                 for (int i = 0; i < looseProp.arraySize; i++)
                 {
-                    int zk = looseProp.GetArrayElementAtIndex(i).FindPropertyRelative("ZoneKind").intValue;
-                    if (zk == 0 || zk == 1) indoorLoose++;
-                    else outdoorLoose++;
+                    SerializedProperty elem = looseProp.GetArrayElementAtIndex(i);
+                    int zk = elem.FindPropertyRelative("ZoneKind").intValue;
+                    int anchorId = elem.FindPropertyRelative("AnchorId").intValue;
+                    Vector3 pos = elem.FindPropertyRelative("Position").vector3Value;
+
+                    if (zk == 0 || zk == 1)
+                    {
+                        indoorLoose++;
+                        bool isCounter = zk == 1;
+                        RaycastHit[] sHits = Physics.RaycastAll(pos + Vector3.up * 0.45f, Vector3.down, 0.90f, ~0, QueryTriggerInteraction.Ignore);
+                        float bestY = float.MinValue;
+                        Collider supportCol = null;
+                        for (int hi = 0; hi < sHits.Length; hi++)
+                        {
+                            if (sHits[hi].collider != null && sHits[hi].point.y > bestY)
+                            {
+                                bestY = sHits[hi].point.y;
+                                supportCol = sHits[hi].collider;
+                            }
+                        }
+
+                        if (supportCol == null || Mathf.Abs(bestY - pos.y) > (isCounter ? 0.18f : 0.25f))
+                        {
+                            looseClearanceViolations.Add($"Anchor #{anchorId} (indoor zk={zk}) at {pos}: missing/misaligned floor/counter surface (hitY={bestY:F2}).");
+                            continue;
+                        }
+
+                        float probeR = isCounter ? 0.14f : 0.22f;
+                        Collider[] overlaps = Physics.OverlapSphere(new Vector3(pos.x, bestY + probeR + 0.06f, pos.z), probeR, ~0, QueryTriggerInteraction.Ignore);
+                        for (int oi = 0; oi < overlaps.Length; oi++)
+                        {
+                            Collider oc = overlaps[oi];
+                            if (oc == null || oc == supportCol || oc is TerrainCollider) continue;
+                            if (oc.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal)) continue;
+                            if (oc.transform.parent != null && oc.transform.parent.name.StartsWith("Floor_", StringComparison.Ordinal)) continue;
+                            looseClearanceViolations.Add($"Anchor #{anchorId} (indoor zk={zk}) at {pos} overlaps '{oc.gameObject.name}'.");
+                            break;
+                        }
+                    }
+                    else
+                    {
+                        outdoorLoose++;
+                        RaycastHit[] skyHits = Physics.RaycastAll(new Vector3(pos.x, pos.y + 45f, pos.z), Vector3.down, 65f, ~0, QueryTriggerInteraction.Ignore);
+                        float highestY = float.MinValue;
+                        Collider highestCol = null;
+                        for (int hi = 0; hi < skyHits.Length; hi++)
+                        {
+                            if (skyHits[hi].collider != null && skyHits[hi].point.y > highestY)
+                            {
+                                highestY = skyHits[hi].point.y;
+                                highestCol = skyHits[hi].collider;
+                            }
+                        }
+
+                        if (highestCol != null && !(highestCol is TerrainCollider))
+                        {
+                            string hn = highestCol.gameObject.name;
+                            bool validGround = hn.StartsWith("ParkingLot_Asphalt", StringComparison.Ordinal) ||
+                                               hn.StartsWith("Plazas_Cobble", StringComparison.Ordinal) ||
+                                               hn.StartsWith("Driveways_Pavers", StringComparison.Ordinal) ||
+                                               hn.StartsWith("Walkways_Pavers", StringComparison.Ordinal) ||
+                                               hn.IndexOf("Sidewalk", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                               hn.IndexOf("Roads_Asphalt", StringComparison.OrdinalIgnoreCase) >= 0;
+                            if (!validGround)
+                            {
+                                looseClearanceViolations.Add($"Anchor #{anchorId} (outdoor zk={zk}) at {pos} lies under/inside '{hn}' (highestY={highestY:F2}).");
+                                continue;
+                            }
+                        }
+
+                        Collider[] overlaps = Physics.OverlapSphere(pos + Vector3.up * 0.38f, 0.30f, ~0, QueryTriggerInteraction.Ignore);
+                        for (int oi = 0; oi < overlaps.Length; oi++)
+                        {
+                            Collider oc = overlaps[oi];
+                            if (oc == null || oc is TerrainCollider) continue;
+                            string hn = oc.gameObject.name;
+                            bool validGround = hn.StartsWith("ParkingLot_Asphalt", StringComparison.Ordinal) ||
+                                               hn.StartsWith("Plazas_Cobble", StringComparison.Ordinal) ||
+                                               hn.StartsWith("Driveways_Pavers", StringComparison.Ordinal) ||
+                                               hn.StartsWith("Walkways_Pavers", StringComparison.Ordinal) ||
+                                               hn.IndexOf("Sidewalk", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                               hn.IndexOf("Roads_Asphalt", StringComparison.OrdinalIgnoreCase) >= 0;
+                            if (validGround) continue;
+                            looseClearanceViolations.Add($"Anchor #{anchorId} (outdoor zk={zk}) at {pos} overlaps '{hn}'.");
+                            break;
+                        }
+                    }
                 }
+
                 Assert.That(indoorLoose, Is.GreaterThanOrEqualTo(30),
                     $"{scenePath}: Expected >= 30 indoor loose item anchors, found {indoorLoose}.");
                 Assert.That(outdoorLoose, Is.GreaterThanOrEqualTo(40),
                     $"{scenePath}: Expected >= 40 outdoor loose item anchors, found {outdoorLoose}.");
+                Assert.That(looseClearanceViolations.Count, Is.EqualTo(0),
+                    $"{scenePath}: Found {looseClearanceViolations.Count} loose world item anchor clearance violation(s) (Issue #61):\n{FormatSample(looseClearanceViolations)}");
             }
         }
 
