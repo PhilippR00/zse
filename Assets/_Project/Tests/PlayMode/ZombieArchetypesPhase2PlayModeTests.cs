@@ -94,7 +94,9 @@ namespace ZSE.Tests.PlayMode
                         Assert.That(profile.HasBruiserHarness, Is.True, "Bruiser must enable harness.");
                         Assert.That(profile.ScaleX, Is.GreaterThan(1.15f), "Bruiser must have broader silhouette.");
                         Assert.That(profile.ScaleY, Is.GreaterThan(1.10f), "Bruiser must have taller silhouette.");
-                        Assert.That(bodyCollider.height, Is.GreaterThan(1.9f), "Bruiser hitbox must be enlarged.");
+                        Assert.That(profile.ColliderHeightMeters, Is.GreaterThan(1.9f), "Bruiser standing profile must be enlarged.");
+                        Assert.That(bodyCollider.height, Is.GreaterThan(1.45f), "Bruiser torso hitbox must exceed Walker torso (~1.36m) while keeping headshots unobstructed.");
+                        Assert.That(bodyCollider.bounds.max.y, Is.LessThan(zombie.HeadWorldPosition.y), "Bruiser torso collider must stay below skull center.");
                     }
                     else if (arch == EnemyArchetype.Crawler)
                     {
