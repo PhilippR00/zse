@@ -95,7 +95,13 @@ namespace ZSE.Core.Simulation
     {
         public const float DefaultHeadshotDamageMultiplier = 1.75f;
         public const float DefaultHeadCenterOffsetMeters = 1.56f;
-        public const float DefaultHeadRadiusMeters = 0.24f;
+        public const float DefaultRunnerHeadCenterOffsetMeters = 1.42f;
+        public const float HeadBoneToCenterOffsetMeters = 0.09f;
+        public const float DefaultHeadRadiusMeters = 0.12f;
+        public const float HeadHeightLowerFactor = 0.85f;
+        public const float HeadHeightUpperFactor = 1.15f;
+        public const float DefaultMeleeCloseRangeMeters = 0.70f;
+        public const float DefaultMeleeMaxVerticalDeltaMeters = 2.20f;
         public const float BarrelAfterSmokeThreshold01 = 0.28f;
 
         private const float BarrelHeatLinearCoolPerSecond = 0.10f;
@@ -337,11 +343,139 @@ namespace ZSE.Core.Simulation
                 ? headCenterY
                 : safeRootY + DefaultHeadCenterOffsetMeters;
 
-            float minHeadY = effectiveHeadY - radius;
-            float maxHeadY = effectiveHeadY + (radius * 2.0f);
+            float minHeadY = effectiveHeadY - (radius * HeadHeightLowerFactor);
+            float maxHeadY = effectiveHeadY + (radius * HeadHeightUpperFactor);
             return hitY >= minHeadY && hitY <= maxHeadY
                 ? CombatHitZone.Head
                 : CombatHitZone.Body;
+        }
+
+        /// <summary>
+        /// Strict 3D anatomical head-sphere hit-zone check with zero horizontal cylinder bleed onto shoulders/upper chest.
+        /// </summary>
+        public static CombatHitZone ClassifyHitZone3D(
+            SimVector3 hitPoint,
+            SimVector3 headCenter,
+            float headRadiusMeters = DefaultHeadRadiusMeters)
+        {
+            if (!SimMath.IsFinite(hitPoint.X) || !SimMath.IsFinite(hitPoint.Y) || !SimMath.IsFinite(hitPoint.Z) ||
+                !SimMath.IsFinite(headCenter.X) || !SimMath.IsFinite(headCenter.Y) || !SimMath.IsFinite(headCenter.Z))
+            {
+                return CombatHitZone.Body;
+            }
+
+            float radius = SimMath.IsFinite(headRadiusMeters) ? Math.Max(0.05f, headRadiusMeters) : DefaultHeadRadiusMeters;
+            float dx = hitPoint.X - headCenter.X;
+            float dy = hitPoint.Y - headCenter.Y;
+            float dz = hitPoint.Z - headCenter.Z;
+            return (dx * dx) + (dy * dy) + (dz * dz) <= radius * radius
+                ? CombatHitZone.Head
+                : CombatHitZone.Body;
+        }
+
+        /// <summary>
+        /// Tight head classification for single-capsule targets without a dedicated head collider:
+        /// accepts either a direct 3D head-sphere hit or a ray passing directly through the anatomical head sphere
+        /// at tight skull height (rejects wide shoulder/collarbone hits on oversized body capsules).
+        /// </summary>
+        public static CombatHitZone ClassifyHitZoneWithRayFallback(
+            SimVector3 hitPoint,
+            float rootY,
+            SimVector3 headCenter,
+            float headRadiusMeters,
+            SimVector3 rayOrigin,
+            SimVector3 rayDirection)
+        {
+            if (ClassifyHitZone3D(hitPoint, headCenter, headRadiusMeters) == CombatHitZone.Head)
+            {
+                return CombatHitZone.Head;
+            }
+
+            if (ClassifyHitZoneByHeight(hitPoint.Y, rootY, headCenter.Y, headRadiusMeters) != CombatHitZone.Head)
+            {
+                return CombatHitZone.Body;
+            }
+
+            float dirLenSq = (rayDirection.X * rayDirection.X) + (rayDirection.Y * rayDirection.Y) + (rayDirection.Z * rayDirection.Z);
+            if (!SimMath.IsFinite(dirLenSq) || dirLenSq <= 1e-6f)
+            {
+                return CombatHitZone.Body;
+            }
+
+            float invLen = 1.0f / (float)Math.Sqrt(dirLenSq);
+            float dx = rayDirection.X * invLen;
+            float dy = rayDirection.Y * invLen;
+            float dz = rayDirection.Z * invLen;
+
+            float ox = headCenter.X - rayOrigin.X;
+            float oy = headCenter.Y - rayOrigin.Y;
+            float oz = headCenter.Z - rayOrigin.Z;
+            float t = (ox * dx) + (oy * dy) + (oz * dz);
+            if (!SimMath.IsFinite(t) || t < 0f)
+            {
+                return CombatHitZone.Body;
+            }
+
+            float cx = ox - (dx * t);
+            float cy = oy - (dy * t);
+            float cz = oz - (dz * t);
+            float radius = SimMath.IsFinite(headRadiusMeters) ? Math.Max(0.05f, headRadiusMeters) : DefaultHeadRadiusMeters;
+            return (cx * cx) + (cy * cy) + (cz * cz) <= radius * radius
+                ? CombatHitZone.Head
+                : CombatHitZone.Body;
+        }
+
+        /// <summary>
+        /// Evaluates melee range to the target's collider surface while checking facing arc against target center
+        /// and bounding vertical delta so players hit enemies reliably at point-blank, on slopes, and at edge of reach
+        /// without hitting behind their back or across floors.
+        /// </summary>
+        public static bool IsWithinMeleeSurfaceRange(
+            SimVector3 attackerFootPosition,
+            SimVector3 attackerForwardXZ,
+            float rangeMeters,
+            SimVector3 targetClosestPoint,
+            SimVector3 targetCenterPosition,
+            float targetFootY,
+            float minFacingDot,
+            out float surfaceFlatDistance,
+            float closeRangeMeters = DefaultMeleeCloseRangeMeters,
+            float maxVerticalDeltaMeters = DefaultMeleeMaxVerticalDeltaMeters)
+        {
+            surfaceFlatDistance = SimVector3.DistanceXZ(attackerFootPosition, targetClosestPoint);
+            if (!SimMath.IsFinite(rangeMeters) || rangeMeters <= 0f || !SimMath.IsFinite(surfaceFlatDistance))
+            {
+                return false;
+            }
+
+            if (Math.Abs(targetFootY - attackerFootPosition.Y) > Math.Max(0.25f, maxVerticalDeltaMeters))
+            {
+                return false;
+            }
+
+            if (surfaceFlatDistance > rangeMeters)
+            {
+                return false;
+            }
+
+            float centerFlatDistance = SimVector3.DistanceXZ(attackerFootPosition, targetCenterPosition);
+            if (centerFlatDistance < Math.Max(0.1f, closeRangeMeters) || centerFlatDistance <= 1e-4f)
+            {
+                return true;
+            }
+
+            double fx = attackerForwardXZ.X;
+            double fz = attackerForwardXZ.Z;
+            double fl = Math.Sqrt((fx * fx) + (fz * fz));
+            if (fl < 1e-6)
+            {
+                return false;
+            }
+
+            float effectiveMinDot = SimMath.ClampFinite(minFacingDot, -0.2f, 0.95f, 0.25f);
+            double tx = (targetCenterPosition.X - attackerFootPosition.X) / centerFlatDistance;
+            double tz = (targetCenterPosition.Z - attackerFootPosition.Z) / centerFlatDistance;
+            return ((fx / fl) * tx) + ((fz / fl) * tz) >= effectiveMinDot;
         }
 
         private static CombatWeaponFeelProfile CreateMeleeProfile(
