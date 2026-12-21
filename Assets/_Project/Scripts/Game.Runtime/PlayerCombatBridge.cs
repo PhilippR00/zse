@@ -1717,15 +1717,24 @@ namespace ZSE.Game.Runtime
                     if (foundHit && closestHit.collider != null)
                     {
                         IDamageableTarget closestTarget = closestHit.collider.GetComponentInParent<IDamageableTarget>();
+                        Collider dedicatedHeadCol = null;
+                        if (closestTarget is ZombieEnemyController zHead && zHead.HasDedicatedHeadCollider)
+                        {
+                            dedicatedHeadCol = zHead.HeadCollider;
+                        }
+                        else if (closestTarget is RaiderEnemyController rHead && rHead.HasDedicatedHeadCollider)
+                        {
+                            dedicatedHeadCol = rHead.HeadCollider;
+                        }
+
                         if (closestTarget != null &&
                             closestTarget.IsAlive &&
-                            closestTarget.HasDedicatedHeadCollider &&
-                            closestHit.collider != closestTarget.HeadCollider)
+                            dedicatedHeadCol != null &&
+                            !ReferenceEquals(closestHit.collider, dedicatedHeadCol))
                         {
                             for (int i = 0; i < hitCount; i++)
                             {
-                                Collider candidateCol = _firearmRaycastBuffer[i].collider;
-                                if (candidateCol == closestTarget.HeadCollider &&
+                                if (ReferenceEquals(_firearmRaycastBuffer[i].collider, dedicatedHeadCol) &&
                                     _firearmRaycastBuffer[i].distance < bestWorldObstacleDist)
                                 {
                                     bestDist = _firearmRaycastBuffer[i].distance;
