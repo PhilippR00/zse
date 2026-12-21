@@ -1044,7 +1044,7 @@ namespace ZSE.Game.Runtime
             return true;
         }
 
-        private static bool HasAnyMeleeLineOfSight(
+        public static bool HasAnyMeleeLineOfSight(
             Vector3 origin,
             IDamageableTarget target,
             Vector3 primaryPoint,
@@ -1070,7 +1070,7 @@ namespace ZSE.Game.Runtime
             return HasMeleeLineOfSight(origin, target.HeadWorldPosition, ignoredAttackerRoot, target, hitBuffer);
         }
 
-        private static Vector3 GetClosestColliderPoint(Collider col, Vector3 point)
+        public static Vector3 GetClosestColliderPoint(Collider col, Vector3 point)
         {
             if (col == null)
             {
@@ -1084,57 +1084,6 @@ namespace ZSE.Game.Runtime
             }
 
             return col.bounds.ClosestPoint(point);
-        }
-
-        private static CombatHitZone ClassifyHitZoneForAttack(
-            IDamageableTarget target,
-            Collider hitCollider,
-            Vector3 hitPoint,
-            Vector3 attackOrigin,
-            Vector3 attackDirection)
-        {
-            if (target == null)
-            {
-                return CombatHitZone.Body;
-            }
-
-            if (target is ZombieEnemyController zombie && zombie.HasDedicatedHeadCollider)
-            {
-                if (hitCollider != null)
-                {
-                    return ReferenceEquals(hitCollider, zombie.HeadCollider)
-                        ? CombatHitZone.Head
-                        : CombatHitZone.Body;
-                }
-
-                return CombatImpactRules.ClassifyHitZone3D(
-                    new SimVector3(hitPoint.x, hitPoint.y, hitPoint.z),
-                    new SimVector3(zombie.HeadWorldPosition.x, zombie.HeadWorldPosition.y, zombie.HeadWorldPosition.z),
-                    zombie.HeadHitRadiusMeters);
-            }
-
-            if (target is RaiderEnemyController raider && raider.HasDedicatedHeadCollider)
-            {
-                if (hitCollider != null)
-                {
-                    return ReferenceEquals(hitCollider, raider.HeadCollider)
-                        ? CombatHitZone.Head
-                        : CombatHitZone.Body;
-                }
-
-                return CombatImpactRules.ClassifyHitZone3D(
-                    new SimVector3(hitPoint.x, hitPoint.y, hitPoint.z),
-                    new SimVector3(raider.HeadWorldPosition.x, raider.HeadWorldPosition.y, raider.HeadWorldPosition.z),
-                    raider.HeadHitRadiusMeters);
-            }
-
-            return CombatImpactRules.ClassifyHitZoneWithRayFallback(
-                new SimVector3(hitPoint.x, hitPoint.y, hitPoint.z),
-                target.WorldPosition.y,
-                new SimVector3(target.HeadWorldPosition.x, target.HeadWorldPosition.y, target.HeadWorldPosition.z),
-                target.HeadHitRadiusMeters,
-                new SimVector3(attackOrigin.x, attackOrigin.y, attackOrigin.z),
-                new SimVector3(attackDirection.x, attackDirection.y, attackDirection.z));
         }
 
         public bool HasLivingTargetInMeleeRange(out float closestDistance)
@@ -1712,37 +1661,15 @@ namespace ZSE.Game.Runtime
                         }
                     }
 
-                    // Issue #62: If a ray enters an enemy's upper body capsule edge before hitting that exact same
-                    // enemy's tight dedicated HeadHitbox sphere (with no world obstacle in between), prefer the head hit.
-                    if (foundHit && closestHit.collider != null)
+                    // Issue #62: Shared dedicated HeadHitbox preference (no world obstacle bypass).
+                    if (foundHit)
                     {
-                        IDamageableTarget closestTarget = closestHit.collider.GetComponentInParent<IDamageableTarget>();
-                        Collider dedicatedHeadCol = null;
-                        if (closestTarget is ZombieEnemyController zHead && zHead.HasDedicatedHeadCollider)
-                        {
-                            dedicatedHeadCol = zHead.HeadCollider;
-                        }
-                        else if (closestTarget is RaiderEnemyController rHead && rHead.HasDedicatedHeadCollider)
-                        {
-                            dedicatedHeadCol = rHead.HeadCollider;
-                        }
-
-                        if (closestTarget != null &&
-                            closestTarget.IsAlive &&
-                            dedicatedHeadCol != null &&
-                            !ReferenceEquals(closestHit.collider, dedicatedHeadCol))
-                        {
-                            for (int i = 0; i < hitCount; i++)
-                            {
-                                if (ReferenceEquals(_firearmRaycastBuffer[i].collider, dedicatedHeadCol) &&
-                                    _firearmRaycastBuffer[i].distance < bestWorldObstacleDist)
-                                {
-                                    bestDist = _firearmRaycastBuffer[i].distance;
-                                    closestHit = _firearmRaycastBuffer[i];
-                                    break;
-                                }
-                            }
-                        }
+                        CombatHitZoneResolver.TryPreferDedicatedHeadHit(
+                            _firearmRaycastBuffer,
+                            hitCount,
+                            bestWorldObstacleDist,
+                            ref closestHit,
+                            ref bestDist);
                     }
 
                     // Issue #37: A Co-op teammate standing in front of the first world hit takes the bullet (friendly fire).
@@ -1799,7 +1726,7 @@ namespace ZSE.Game.Runtime
                         IDamageableTarget target = closestHit.collider.GetComponentInParent<IDamageableTarget>();
                         if (target != null && target.IsAlive)
                         {
-                            CombatHitZone hitZone = ClassifyHitZoneForAttack(target, closestHit.collider, closestHit.point, p0, segDir);
+                            CombatHitZone hitZone = CombatHitZoneResolver.ClassifyTargetHit(target, closestHit.collider, closestHit.point, p0, segDir, isMelee: false);
                             int distDmg = BallisticsRules.EvaluateDamageAtDistance(result.Damage, hitTravelDist, effRange, maxRange, minFalloff);
                             int finalDmg = CombatImpactRules.ApplyHitZoneDamage(distDmg, hitZone, _config.HeadshotDamageMultiplier);
                             bool pelletKilled = target.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone);
@@ -2140,8 +2067,8 @@ namespace ZSE.Game.Runtime
                 }
                 else if (candidate.Target != null)
                 {
-                    hitPoint = ResolveMeleeContactPointInternal(origin, direction, result.RangeMeters, candidate.Target, transform, _meleeLosBuffer, out hitNormal, out Collider hitCollider);
-                    hitZone = ClassifyHitZoneForAttack(candidate.Target, hitCollider, hitPoint, origin, direction);
+                    hitPoint = ResolveMeleeContactPointWithCollider(origin, direction, result.RangeMeters, candidate.Target, transform, _meleeLosBuffer, out hitNormal, out Collider hitCollider);
+                    hitZone = CombatHitZoneResolver.ClassifyTargetHit(candidate.Target, hitCollider, hitPoint, origin, direction, isMelee: true);
                     int finalDmg = CombatImpactRules.ApplyHitZoneDamage(result.Damage, hitZone, _config.HeadshotDamageMultiplier);
                     killed = candidate.Target.ApplyHostDamage(finalDmg, hitPoint, direction, profile.KnockbackImpulseMeters, hitZone);
                     if (killed)
@@ -3205,10 +3132,10 @@ namespace ZSE.Game.Runtime
             RaycastHit[] hitBuffer,
             out Vector3 hitNormal)
         {
-            return ResolveMeleeContactPointInternal(origin, direction, rangeMeters, target, ignoredAttackerRoot, hitBuffer, out hitNormal, out _);
+            return ResolveMeleeContactPointWithCollider(origin, direction, rangeMeters, target, ignoredAttackerRoot, hitBuffer, out hitNormal, out _);
         }
 
-        private static Vector3 ResolveMeleeContactPointInternal(
+        public static Vector3 ResolveMeleeContactPointWithCollider(
             Vector3 origin,
             Vector3 direction,
             float rangeMeters,
@@ -3237,28 +3164,44 @@ namespace ZSE.Game.Runtime
                     QueryTriggerInteraction.Ignore);
 
                 float bestDist = float.MaxValue;
+                float bestWorldObstacleDist = float.MaxValue;
                 bool found = false;
                 Vector3 bestPt = Vector3.zero;
                 Vector3 bestNormal = -dir;
                 Collider bestCol = null;
+                RaycastHit bestHit = default;
                 for (int i = 0; i < count; i++)
                 {
                     RaycastHit h = hitBuffer[i];
                     if (h.collider == null) continue;
                     if (ignoredAttackerRoot != null && (h.transform == ignoredAttackerRoot || h.transform.IsChildOf(ignoredAttackerRoot))) continue;
-                    if (!ReferenceEquals(h.collider.GetComponentInParent<IDamageableTarget>(), target)) continue;
+                    IDamageableTarget hitTargetComp = h.collider.GetComponentInParent<IDamageableTarget>();
+                    if (hitTargetComp == null && h.distance < bestWorldObstacleDist)
+                    {
+                        bestWorldObstacleDist = h.distance;
+                    }
+
+                    if (!ReferenceEquals(hitTargetComp, target)) continue;
                     if (h.distance < bestDist)
                     {
                         bestDist = h.distance;
                         bestPt = h.point;
                         bestNormal = h.normal.sqrMagnitude > 0.0001f ? h.normal : -dir;
                         bestCol = h.collider;
+                        bestHit = h;
                         found = true;
                     }
                 }
 
                 if (found)
                 {
+                    if (CombatHitZoneResolver.TryPreferDedicatedHeadHit(hitBuffer, count, bestWorldObstacleDist, ref bestHit, ref bestDist))
+                    {
+                        bestPt = bestHit.point;
+                        bestNormal = bestHit.normal.sqrMagnitude > 0.0001f ? bestHit.normal : -dir;
+                        bestCol = bestHit.collider;
+                    }
+
                     hitNormal = bestNormal;
                     hitCollider = bestCol;
                     return bestPt;

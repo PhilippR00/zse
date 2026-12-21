@@ -996,5 +996,147 @@ namespace ZSE.Tests.PlayMode
                 Assert.That(cols[i].enabled, Is.False, $"{label} collider '{cols[i].name}' must be disabled after death.");
             }
         }
+
+        [UnityTest]
+        public IEnumerator CoopClientCombat_ParityWithHost_SharedHitZoneResolver_TightHeadshots_AndMeleeSurfaceAndBlocker()
+        {
+            yield return LoadMap01();
+
+            RaidGameCoordinator coordinator = Object.FindAnyObjectByType<RaidGameCoordinator>();
+            ZombieEnemyController zombieTemplate = Object.FindAnyObjectByType<ZombieEnemyController>(FindObjectsInactive.Include);
+            RaiderEnemyController raiderTemplate = Object.FindAnyObjectByType<RaiderEnemyController>(FindObjectsInactive.Include);
+            Assert.That(coordinator, Is.Not.Null);
+            Assert.That(coordinator.IsAuthority, Is.True);
+            Assert.That(zombieTemplate, Is.Not.Null);
+            Assert.That(raiderTemplate, Is.Not.Null);
+
+            Vector3 arena = new Vector3(315f, 175f, 315f);
+            CreateSolidSurface("ArenaFloor_CoopParity", arena - new Vector3(0f, 0.5f, 0f), new Vector3(30f, 1f, 30f));
+
+            const ulong remoteClientId = 9001UL;
+            Vector3 fwd = Vector3.forward;
+            Vector3 right = Vector3.right;
+            Vector3 up = Vector3.up;
+            Vector3 eyeOrigin = arena + (up * 1.65f);
+
+            coordinator.RegisterOrUpdateClientParticipantOnHost(
+                remoteClientId,
+                "CoopTester",
+                "melee_combat_knife",
+                "gun_pistol_9mm",
+                "ammo_9mm",
+                WeaponAttachmentFlags.None,
+                totalAmmo: 60,
+                hasMelee: true,
+                hasFirearm: true,
+                worldPosition: arena);
+
+            ZombieEnemyController z = CloneZombieAt(zombieTemplate, "CoopParity_Zombie", arena + (fwd * 1.98f), Quaternion.LookRotation(-fwd, up));
+            RaiderEnemyController r = CloneRaiderAt(raiderTemplate, "CoopParity_Raider", arena + (fwd * 4.5f) + (right * 6f), Quaternion.LookRotation(-fwd, up), 707);
+            Physics.SyncTransforms();
+
+            // 1) Shared CombatHitZoneResolver strictly distinguishes dedicated HeadHitbox vs body capsule (both firearm & melee)
+            Collider zBodyCol = z.GetComponent<CapsuleCollider>();
+            Collider rBodyCol = r.GetComponent<CapsuleCollider>();
+            Assert.That(CombatHitZoneResolver.ClassifyTargetHit(z, z.HeadCollider, z.HeadWorldPosition, eyeOrigin, fwd, isMelee: false), Is.EqualTo(CombatHitZone.Head));
+            Assert.That(CombatHitZoneResolver.ClassifyTargetHit(z, zBodyCol, z.WorldPosition + up * 1.40f, eyeOrigin, fwd, isMelee: false), Is.EqualTo(CombatHitZone.Body));
+            Assert.That(CombatHitZoneResolver.ClassifyTargetHit(z, zBodyCol, z.WorldPosition + up * 1.46f, eyeOrigin, fwd, isMelee: true), Is.EqualTo(CombatHitZone.Body),
+                "Melee hitting body capsule near upper neck must NOT count as Head.");
+            Assert.That(CombatHitZoneResolver.ClassifyTargetHit(z, z.HeadCollider, z.HeadWorldPosition, eyeOrigin, fwd, isMelee: true), Is.EqualTo(CombatHitZone.Head));
+            Assert.That(CombatHitZoneResolver.ClassifyTargetHit(r, r.HeadCollider, r.HeadWorldPosition, eyeOrigin, fwd, isMelee: false), Is.EqualTo(CombatHitZone.Head));
+            Assert.That(CombatHitZoneResolver.ClassifyTargetHit(r, rBodyCol, r.WorldPosition + up * 1.40f, eyeOrigin, fwd, isMelee: true), Is.EqualTo(CombatHitZone.Body));
+
+            // 2) Client melee surface reach (pivot 1.98m > knife 1.85m, capsule skin <= 1.70m) hits!
+            int hpBefore = z.State.CurrentHp;
+            coordinator.ApplyClientAttackOnHost(remoteClientId, eyeOrigin, fwd, weaponIndex: 0);
+            Assert.That(z.State.CurrentHp, Is.LessThan(hpBefore), "Client melee must hit zombie whose collider surface is inside knife range.");
+
+            // Wait past knife cooldown (0.34s)
+            double t0 = coordinator.CurrentRaidElapsedSeconds;
+            float deadline = Time.realtimeSinceStartup + 2.5f;
+            while (coordinator.CurrentRaidElapsedSeconds - t0 < 0.45 && Time.realtimeSinceStartup < deadline) yield return null;
+
+            // 3) Client melee past corpse + trigger + waist-high prop MUST hit, while thick wall MUST block
+            z.transform.position = arena + (fwd * 1.55f);
+            z.SendMessage("SyncHeadHitboxTransform", SendMessageOptions.DontRequireReceiver);
+            ZombieEnemyController corpse = CloneZombieAt(zombieTemplate, "CoopParity_Corpse", arena + (fwd * 0.85f), Quaternion.LookRotation(-fwd, up));
+            corpse.ApplyHostDamage(9999, corpse.transform.position + up, fwd, 0f, CombatHitZone.Body);
+            GameObject triggerBox = CreateSolidSurface("CoopParity_Trigger", arena + (fwd * 0.72f) + (up * 1.25f), new Vector3(3.5f, 3.0f, 0.35f));
+            triggerBox.GetComponent<Collider>().isTrigger = true;
+            GameObject waistProp = CreateSolidSurface("CoopParity_WaistProp", arena + (fwd * 0.72f) + (up * 0.60f), new Vector3(3.5f, 1.20f, 0.20f));
+            Physics.SyncTransforms();
+
+            hpBefore = z.State.CurrentHp;
+            coordinator.ApplyClientAttackOnHost(remoteClientId, eyeOrigin, fwd, weaponIndex: 0);
+            Assert.That(z.State.CurrentHp, Is.LessThan(hpBefore), "Client melee must ignore dead corpse, trigger, and low waist-high prop.");
+
+            Object.Destroy(triggerBox);
+            Object.Destroy(waistProp);
+            Object.Destroy(corpse.gameObject);
+            yield return null;
+
+            t0 = coordinator.CurrentRaidElapsedSeconds;
+            deadline = Time.realtimeSinceStartup + 2.5f;
+            while (coordinator.CurrentRaidElapsedSeconds - t0 < 0.45 && Time.realtimeSinceStartup < deadline) yield return null;
+
+            GameObject wall = CreateSolidSurface("CoopParity_Wall", arena + (fwd * 0.80f) + (up * 1.55f), new Vector3(4.0f, 3.2f, 0.60f));
+            Physics.SyncTransforms();
+            hpBefore = z.State.CurrentHp;
+            coordinator.ApplyClientAttackOnHost(remoteClientId, eyeOrigin, fwd, weaponIndex: 0);
+            Assert.That(z.State.CurrentHp, Is.EqualTo(hpBefore), "Client melee must be blocked by a solid thick wall.");
+            Object.Destroy(wall);
+            yield return null;
+
+            // 4) Client firearm (pistol semi: 0° spread, 45 body dmg, 79 headshot dmg): shoulder = 45, graze = 0, head = 79
+            float pistolBaseDmg = coordinator.WeaponCatalog.BuildWeaponStatsSnapshot("gun_pistol_9mm").Damage;
+            float hsMult = coordinator.CombatBridge != null && coordinator.CombatBridge.Config != null
+                ? coordinator.CombatBridge.Config.HeadshotDamageMultiplier
+                : CombatImpactRules.DefaultHeadshotDamageMultiplier;
+            int expectedBody = Mathf.RoundToInt(pistolBaseDmg);
+            int expectedHead = CombatImpactRules.ApplyHitZoneDamage(expectedBody, CombatHitZone.Head, hsMult);
+
+            Vector3 rOrigin = r.WorldPosition - (fwd * 4.5f) + (up * 1.65f);
+            coordinator.RegisterOrUpdateClientParticipantOnHost(
+                remoteClientId,
+                "CoopTester",
+                "melee_combat_knife",
+                "gun_pistol_9mm",
+                "ammo_9mm",
+                WeaponAttachmentFlags.None,
+                totalAmmo: 60,
+                hasMelee: true,
+                hasFirearm: true,
+                worldPosition: r.WorldPosition - (fwd * 4.5f));
+            r.ResetForNewRaid(707);
+            r.transform.SetPositionAndRotation(arena + (fwd * 4.5f) + (right * 6f), Quaternion.LookRotation(-fwd, up));
+            r.SendMessage("SyncHeadHitboxTransform", SendMessageOptions.DontRequireReceiver);
+            Physics.SyncTransforms();
+
+            t0 = coordinator.CurrentRaidElapsedSeconds;
+            deadline = Time.realtimeSinceStartup + 2.5f;
+            while (coordinator.CurrentRaidElapsedSeconds - t0 < 0.45 && Time.realtimeSinceStartup < deadline) yield return null;
+
+            int rHpBefore = r.State.CurrentHp;
+            Vector3 rShoulder = r.WorldPosition + (up * 1.12f) + (right * 0.18f);
+            coordinator.ApplyClientAttackOnHost(remoteClientId, rOrigin, (rShoulder - rOrigin).normalized, weaponIndex: 1);
+            Assert.That(rHpBefore - r.State.CurrentHp, Is.EqualTo(expectedBody), "Client shoulder shot must deal Body damage (not Headshot).");
+
+            t0 = coordinator.CurrentRaidElapsedSeconds;
+            deadline = Time.realtimeSinceStartup + 2.5f;
+            while (coordinator.CurrentRaidElapsedSeconds - t0 < 0.40 && Time.realtimeSinceStartup < deadline) yield return null;
+
+            rHpBefore = r.State.CurrentHp;
+            Vector3 rGraze = r.HeadWorldPosition + (right * 0.20f);
+            coordinator.ApplyClientAttackOnHost(remoteClientId, rOrigin, (rGraze - rOrigin).normalized, weaponIndex: 1);
+            Assert.That(r.State.CurrentHp, Is.EqualTo(rHpBefore), "Client shot grazing 0.20m beside raider skull must miss.");
+
+            t0 = coordinator.CurrentRaidElapsedSeconds;
+            deadline = Time.realtimeSinceStartup + 2.5f;
+            while (coordinator.CurrentRaidElapsedSeconds - t0 < 0.40 && Time.realtimeSinceStartup < deadline) yield return null;
+
+            rHpBefore = r.State.CurrentHp;
+            coordinator.ApplyClientAttackOnHost(remoteClientId, rOrigin, (r.HeadWorldPosition - rOrigin).normalized, weaponIndex: 1);
+            Assert.That(r.State.CurrentHp, Is.EqualTo(Mathf.Max(0, rHpBefore - expectedHead)), "Client direct skull shot must deal Headshot damage.");
+        }
     }
 }

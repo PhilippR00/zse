@@ -76,12 +76,106 @@ namespace ZSE.Game.Runtime
     }
 
     /// <summary>
-    /// Stateless Unity-side hit-zone resolver for firearms and aimed melee strikes.
+    /// Stateless Unity-side hit-zone resolver shared by Host and Co-op Client combat paths.
+    /// Zero inflated aim-assist scales, zero horizontal cylinder bleed, and strict dedicated HeadHitbox preference.
     /// </summary>
     public static class CombatHitZoneResolver
     {
-        private const float FirearmHeadSphereScale = 1.15f;
-        private const float MeleeHeadRaySphereScale = 1.35f;
+        public static bool TryGetDedicatedHeadCollider(IDamageableTarget target, out Collider headCollider)
+        {
+            if (target is ZombieEnemyController zombie && zombie.HasDedicatedHeadCollider)
+            {
+                headCollider = zombie.HeadCollider;
+                return true;
+            }
+
+            if (target is RaiderEnemyController raider && raider.HasDedicatedHeadCollider)
+            {
+                headCollider = raider.HeadCollider;
+                return true;
+            }
+
+            headCollider = null;
+            return false;
+        }
+
+        /// <summary>
+        /// If a ray enters an enemy's upper body capsule before hitting that exact same enemy's tight
+        /// dedicated HeadHitbox sphere (with no solid world obstacle in between), prefer the head hit.
+        /// </summary>
+        public static bool TryPreferDedicatedHeadHit(
+            RaycastHit[] hitBuffer,
+            int hitCount,
+            float bestWorldObstacleDist,
+            ref RaycastHit closestHit,
+            ref float bestDist)
+        {
+            if (hitBuffer == null || hitCount <= 0 || closestHit.collider == null)
+            {
+                return false;
+            }
+
+            IDamageableTarget closestTarget = closestHit.collider.GetComponentInParent<IDamageableTarget>();
+            if (closestTarget == null ||
+                !closestTarget.IsAlive ||
+                !TryGetDedicatedHeadCollider(closestTarget, out Collider dedicatedHeadCol) ||
+                ReferenceEquals(closestHit.collider, dedicatedHeadCol))
+            {
+                return false;
+            }
+
+            for (int i = 0; i < hitCount; i++)
+            {
+                RaycastHit candidate = hitBuffer[i];
+                if (ReferenceEquals(candidate.collider, dedicatedHeadCol) &&
+                    candidate.distance < bestWorldObstacleDist)
+                {
+                    bestDist = candidate.distance;
+                    closestHit = candidate;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static CombatHitZone ClassifyTargetHit(
+            IDamageableTarget target,
+            Collider hitCollider,
+            Vector3 hitPoint,
+            Vector3 attackOrigin,
+            Vector3 attackDirection,
+            bool isMelee = false)
+        {
+            _ = isMelee;
+            if (target == null)
+            {
+                return CombatHitZone.Body;
+            }
+
+            if (TryGetDedicatedHeadCollider(target, out Collider dedicatedHead))
+            {
+                if (hitCollider != null)
+                {
+                    return ReferenceEquals(hitCollider, dedicatedHead)
+                        ? CombatHitZone.Head
+                        : CombatHitZone.Body;
+                }
+
+                return CombatImpactRules.ClassifyHitZone3D(
+                    new SimVector3(hitPoint.x, hitPoint.y, hitPoint.z),
+                    new SimVector3(target.HeadWorldPosition.x, target.HeadWorldPosition.y, target.HeadWorldPosition.z),
+                    target.HeadHitRadiusMeters);
+            }
+
+            return CombatImpactRules.ClassifyHitZoneWithRayFallback(
+                new SimVector3(hitPoint.x, hitPoint.y, hitPoint.z),
+                target.WorldPosition.y,
+                new SimVector3(target.HeadWorldPosition.x, target.HeadWorldPosition.y, target.HeadWorldPosition.z),
+                target.HeadHitRadiusMeters,
+                new SimVector3(attackOrigin.x, attackOrigin.y, attackOrigin.z),
+                new SimVector3(attackDirection.x, attackDirection.y, attackDirection.z));
+        }
 
         public static CombatHitZone ClassifyTargetHit(
             IDamageableTarget target,
@@ -90,51 +184,7 @@ namespace ZSE.Game.Runtime
             Vector3 attackDirection,
             bool isMelee)
         {
-            if (target == null)
-            {
-                return CombatHitZone.Body;
-            }
-
-            Vector3 headCenter = target.HeadWorldPosition;
-            float headRadius = Mathf.Max(0.05f, target.HeadHitRadiusMeters);
-            float rootY = target.WorldPosition.y;
-
-            float sphereRadius = headRadius * FirearmHeadSphereScale;
-            if ((hitPoint - headCenter).sqrMagnitude <= sphereRadius * sphereRadius)
-            {
-                return CombatHitZone.Head;
-            }
-
-            if (CombatImpactRules.ClassifyHitZoneByHeight(hitPoint.y, rootY, headCenter.y, headRadius) == CombatHitZone.Head)
-            {
-                return CombatHitZone.Head;
-            }
-
-            if (isMelee)
-            {
-                if (hitPoint.y >= headCenter.y - headRadius)
-                {
-                    return CombatHitZone.Head;
-                }
-
-                if (attackDirection.sqrMagnitude > 0.0001f)
-                {
-                    Vector3 dir = attackDirection.normalized;
-                    float t = Vector3.Dot(headCenter - attackOrigin, dir);
-                    float maxProjectionDist = Mathf.Max(3.6f, Vector3.Distance(attackOrigin, target.WorldPosition) + 1.0f);
-                    if (t >= 0f && t <= maxProjectionDist)
-                    {
-                        Vector3 closestOnRay = attackOrigin + dir * t;
-                        float meleeRadius = headRadius * MeleeHeadRaySphereScale;
-                        if ((closestOnRay - headCenter).sqrMagnitude <= meleeRadius * meleeRadius)
-                        {
-                            return CombatHitZone.Head;
-                        }
-                    }
-                }
-            }
-
-            return CombatHitZone.Body;
+            return ClassifyTargetHit(target, hitCollider: null, hitPoint, attackOrigin, attackDirection, isMelee);
         }
     }
 }
