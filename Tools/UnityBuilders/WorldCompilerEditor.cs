@@ -6857,24 +6857,6 @@ public static class WorldCompilerEditor
             }
         }
 
-        int GetQuadrant(Vector2 pt)
-        {
-            int qx = pt.x >= halfWorld ? 1 : 0;
-            int qz = pt.y >= halfWorld ? 2 : 0;
-            return qx + qz; // 0=SW, 1=SE, 2=NW, 3=NE
-        }
-
-        string GetQuadrantLabel(int q)
-        {
-            switch (q)
-            {
-                case 0: return "Südwest";
-                case 1: return "Südost";
-                case 2: return "Nordwest";
-                default: return "Nordost";
-            }
-        }
-
         float MinDistToRoadEdge(Vector2 pt)
         {
             float best = float.MaxValue;
@@ -6901,6 +6883,37 @@ public static class WorldCompilerEditor
             return true;
         }
 
+        bool IsValidOutdoorGroundName(string hn)
+        {
+            return hn.StartsWith("ParkingLot_Asphalt", StringComparison.Ordinal)
+                || hn.StartsWith("Plazas_Cobble", StringComparison.Ordinal)
+                || hn.StartsWith("Driveways_Pavers", StringComparison.Ordinal)
+                || hn.StartsWith("Walkways_Pavers", StringComparison.Ordinal)
+                || hn.IndexOf("Sidewalk", StringComparison.OrdinalIgnoreCase) >= 0
+                || hn.IndexOf("Roads_Asphalt", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        bool IsValidIndoorFloorCollider(Collider col)
+        {
+            if (col == null) return false;
+            if (col.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal)) return true;
+            return col.transform.parent != null && col.transform.parent.name.StartsWith("Floor_", StringComparison.Ordinal);
+        }
+
+        bool HasSolidLootOverlap(Vector3 center, float radius, bool ignoreIndoorFloors, Collider ignoreSurfaceCollider)
+        {
+            Collider[] overlaps = Physics.OverlapSphere(center, radius, ~0, QueryTriggerInteraction.Ignore);
+            for (int oi = 0; oi < overlaps.Length; oi++)
+            {
+                Collider col = overlaps[oi];
+                if (col == null || col == ignoreSurfaceCollider || col is TerrainCollider) continue;
+                if (IsValidOutdoorGroundName(col.gameObject.name)) continue;
+                if (ignoreIndoorFloors && IsValidIndoorFloorCollider(col)) continue;
+                return true;
+            }
+            return false;
+        }
+
         bool TryGroundOutdoorPoint(
             Vector2 pt,
             float halfW,
@@ -6925,29 +6938,35 @@ public static class WorldCompilerEditor
 
             float terrainY = terrain.SampleHeight(new Vector3(pt.x, 0f, pt.y));
             float bestY = terrainY;
-            RaycastHit[] hits = Physics.RaycastAll(new Vector3(pt.x, terrainY + 10f, pt.y), Vector3.down, 20f, ~0, QueryTriggerInteraction.Ignore);
-            float bestHitDist = float.MaxValue;
+            RaycastHit[] hits = Physics.RaycastAll(new Vector3(pt.x, terrainY + 45f, pt.y), Vector3.down, 65f, ~0, QueryTriggerInteraction.Ignore);
+            float highestY = float.MinValue;
+            Collider highestCol = null;
+            Vector3 highestNormal = Vector3.up;
             for (int hi = 0; hi < hits.Length; hi++)
             {
                 RaycastHit h = hits[hi];
                 if (h.collider == null) continue;
-                string hn = h.collider.gameObject.name;
-                bool isValidGround = h.collider is TerrainCollider
-                    || hn.StartsWith("ParkingLot_Asphalt", StringComparison.Ordinal)
-                    || hn.StartsWith("Plazas_Cobble", StringComparison.Ordinal)
-                    || hn.StartsWith("Driveways_Pavers", StringComparison.Ordinal)
-                    || hn.StartsWith("Walkways_Pavers", StringComparison.Ordinal)
-                    || hn.IndexOf("Sidewalk", StringComparison.OrdinalIgnoreCase) >= 0
-                    || hn.IndexOf("Roads_Asphalt", StringComparison.OrdinalIgnoreCase) >= 0;
-                if (!isValidGround) continue;
-                if (h.point.y < terrainY - 0.12f || h.point.y > terrainY + 0.45f) continue;
-                if (Vector3.Angle(Vector3.up, h.normal) > 24f) continue;
-                if (h.distance < bestHitDist)
+                if (h.point.y > highestY)
                 {
-                    bestHitDist = h.distance;
-                    bestY = h.point.y;
+                    highestY = h.point.y;
+                    highestCol = h.collider;
+                    highestNormal = h.normal;
                 }
             }
+
+            if (highestCol != null)
+            {
+                bool isValidGround = highestCol is TerrainCollider || IsValidOutdoorGroundName(highestCol.gameObject.name);
+                if (!isValidGround) return false;
+                if (highestY < terrainY - 0.12f || highestY > terrainY + 0.45f) return false;
+                if (Vector3.Angle(Vector3.up, highestNormal) > 24f) return false;
+                bestY = highestY;
+            }
+
+            // Issue #61: Verify the baked outdoor loose anchor is physically clear of buildings, walls, vehicles, fences, trees & props.
+            float probeRadius = Mathf.Max(0.32f, Mathf.Max(halfW, halfD));
+            Vector3 probeCenter = new Vector3(pt.x, bestY + probeRadius + 0.06f, pt.y);
+            if (HasSolidLootOverlap(probeCenter, probeRadius, ignoreIndoorFloors: false, ignoreSurfaceCollider: null)) return false;
 
             groundedPos = new Vector3(pt.x, bestY, pt.y);
             return true;
@@ -7045,221 +7064,12 @@ public static class WorldCompilerEditor
         Shuffle(parkProps);
         Shuffle(treeProps);
 
-        var placedCrateXZ = new List<Vector2>(44);
-        int[] crateQuadCount = new int[4];
-        int nextCrateId = 1001;
-
-        bool TryAddCrateAroundProp(
-            Transform propTr,
-            int archetype,
-            string label,
-            float halfOffsetMin,
-            float halfOffsetMax,
-            float minRoadEdgePad,
-            float minCrateSpacing)
-        {
-            Bounds b = ComputePropWorldBounds(propTr);
-            Vector2 center = new Vector2(b.center.x, b.center.z);
-            float extX = Mathf.Max(0.4f, b.extents.x);
-            float extZ = Mathf.Max(0.4f, b.extents.z);
-            Vector2[] dirs = { Vector2.right, Vector2.left, Vector2.up, Vector2.down };
-            int startDir = rng.Next(4);
-
-            for (int di = 0; di < 4; di++)
-            {
-                Vector2 dir = dirs[(startDir + di) % 4];
-                float pad = Mathf.Lerp(halfOffsetMin, halfOffsetMax, (float)rng.NextDouble());
-                float reach = (Mathf.Abs(dir.x) > 0.5f ? extX : extZ) + pad;
-                Vector2 cand = center + dir * reach;
-                if (!IsFarEnough(cand, placedCrateXZ, minCrateSpacing)) continue;
-                float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg; // front latch faces outward away from prop/car/wall!
-
-                if (TryGroundOutdoorPoint(cand, 0.58f, 0.44f, yaw, minSpawnDist: 22f, minExfilDist: 16f, minRoadEdgePad: minRoadEdgePad, out Vector3 grounded))
-                {
-                    placedCrateXZ.Add(cand);
-                    crateQuadCount[GetQuadrant(cand)]++;
-                    crateAnchors.Add(new OutdoorLootCrateAnchor
-                    {
-                        AnchorId = nextCrateId++,
-                        Label = label,
-                        Archetype = archetype,
-                        Position = grounded,
-                        YawDegrees = yaw,
-                        SectorRiskTier = sectorRiskTier,
-                    });
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        int FillArchetypeFromProps(List<(Transform tr, string label)> source, int archetype, int targetCount, float minRoadPad, float spacing)
-        {
-            int added = 0;
-            // Pass 0: balanced round-robin picking the least-populated quadrant first until no quadrant can fit more!
-            var quadExhausted = new bool[4];
-            while (added < targetCount)
-            {
-                int targetQuad = -1;
-                int minQ = int.MaxValue;
-                for (int q = 0; q < 4; q++)
-                {
-                    if (!quadExhausted[q] && crateQuadCount[q] < minQ)
-                    {
-                        minQ = crateQuadCount[q];
-                        targetQuad = q;
-                    }
-                }
-                if (targetQuad < 0) break;
-
-                bool placedInQuad = false;
-                for (int i = 0; i < source.Count; i++)
-                {
-                    var entry = source[i];
-                    Vector2 p2 = new Vector2(entry.tr.position.x, entry.tr.position.z);
-                    if (GetQuadrant(p2) != targetQuad) continue;
-                    if (TryAddCrateAroundProp(entry.tr, archetype, entry.label, 1.6f, 2.3f, minRoadPad, spacing))
-                    {
-                        added++;
-                        placedInQuad = true;
-                        break;
-                    }
-                }
-                if (!placedInQuad) quadExhausted[targetQuad] = true;
-            }
-
-            // Pass 1: relaxed spacing across any quadrant if target wasn't reached yet
-            float relaxedSpacing = Mathf.Max(12f, spacing * 0.72f);
-            for (int i = 0; i < source.Count && added < targetCount; i++)
-            {
-                var entry = source[i];
-                if (TryAddCrateAroundProp(entry.tr, archetype, entry.label, 1.6f, 2.3f, minRoadPad, relaxedSpacing))
-                {
-                    added++;
-                }
-            }
-            return added;
-        }
-
-        // 1) Archetype 4: SecretHighTier (8 outer-edge / ridge / remote woodland spots > 180m from map center, 2 per quadrant!)
-        int secretAdded = 0;
-        const int secretTarget = 8;
-        string[] secretSuffixes = { "Kamm", "Dickicht", "Waldrand", "Mulde" };
-        for (int q = 0; q < 4; q++)
-        {
-            int qAdded = 0;
-            float baseAng = q == 0 ? Mathf.PI * 1.25f : (q == 1 ? Mathf.PI * 1.75f : (q == 2 ? Mathf.PI * 0.75f : Mathf.PI * 0.25f));
-            for (int attempt = 0; attempt < 180 && qAdded < 2 && secretAdded < secretTarget; attempt++)
-            {
-                float ang = baseAng + (float)(rng.NextDouble() * 0.85 - 0.425);
-                float dist = 192f + (float)(rng.NextDouble() * 88f); // strictly > 180m from (300,300)
-                Vector2 cand = new Vector2(halfWorld + Mathf.Cos(ang) * dist, halfWorld + Mathf.Sin(ang) * dist);
-                if (GetQuadrant(cand) != q) continue;
-                if (Vector2.Distance(cand, new Vector2(halfWorld, halfWorld)) <= 184f) continue;
-                if (!IsFarEnough(cand, placedCrateXZ, attempt < 100 ? 34f : 22f)) continue;
-                float yaw = Mathf.Atan2(halfWorld - cand.x, halfWorld - cand.y) * Mathf.Rad2Deg;
-                float roadPad = attempt < 120 ? 18f : 8f;
-
-                if (TryGroundOutdoorPoint(cand, 0.58f, 0.44f, yaw, minSpawnDist: 24f, minExfilDist: 18f, minRoadEdgePad: roadPad, out Vector3 grounded))
-                {
-                    placedCrateXZ.Add(cand);
-                    crateQuadCount[q]++;
-                    string suf = secretSuffixes[(secretAdded) % secretSuffixes.Length];
-                    crateAnchors.Add(new OutdoorLootCrateAnchor
-                    {
-                        AnchorId = nextCrateId++,
-                        Label = $"Geheimversteck ({GetQuadrantLabel(q)}-{suf})",
-                        Archetype = 4,
-                        Position = grounded,
-                        YawDegrees = yaw,
-                        SectorRiskTier = sectorRiskTier,
-                    });
-                    qAdded++;
-                    secretAdded++;
-                }
-            }
-        }
-
-        // 2) Archetype 0: Roadside (target 9)
-        int roadAdded = FillArchetypeFromProps(roadsideProps, 0, targetCount: 9, minRoadPad: 0.9f, spacing: 26f);
-
-        // 3) Archetype 1: Garden (target 9)
-        int gardenAdded = FillArchetypeFromProps(gardenProps, 1, targetCount: 9, minRoadPad: 2.2f, spacing: 24f);
-
-        // 4) Archetype 3: Industrial (target 7)
-        int indAdded = FillArchetypeFromProps(industrialProps, 3, targetCount: 7, minRoadPad: 1.5f, spacing: 22f);
-
-        // 5) Archetype 2: ForestCamp (target 9, pulled from park_trees / forest_edge clearings & real woodland trees!)
-        int forestAdded = 0;
-        const int forestTarget = 9;
+        // Issue #61: Random outdoor crates are disabled (crates belong strictly inside curated building interiors).
+        // Keep natureZones for OutdoorForest loose item anchor generation below.
         var forestZones = new List<(string kind, Vector2 center, float radius)>();
         foreach (var nz in natureZones)
         {
             if (nz.kind == "park_trees" || nz.kind == "forest_edge") forestZones.Add(nz);
-        }
-        for (int zi = 0; zi < forestZones.Count && forestAdded < forestTarget; zi++)
-        {
-            var fz = forestZones[zi];
-            for (int attempt = 0; attempt < 40 && forestAdded < forestTarget; attempt++)
-            {
-                float ang = (float)(rng.NextDouble() * Math.PI * 2.0);
-                float r = 10f + (float)(rng.NextDouble() * Mathf.Max(12f, fz.radius - 10f));
-                Vector2 cand = fz.center + new Vector2(Mathf.Cos(ang) * r, Mathf.Sin(ang) * r);
-                if (!IsFarEnough(cand, placedCrateXZ, attempt < 25 ? 24f : 14f)) continue;
-                float yaw = (float)(rng.NextDouble() * 360.0);
-                if (TryGroundOutdoorPoint(cand, 0.58f, 0.44f, yaw, minSpawnDist: 22f, minExfilDist: 16f, minRoadEdgePad: 10f, out Vector3 grounded))
-                {
-                    placedCrateXZ.Add(cand);
-                    crateQuadCount[GetQuadrant(cand)]++;
-                    crateAnchors.Add(new OutdoorLootCrateAnchor
-                    {
-                        AnchorId = nextCrateId++,
-                        Label = fz.kind == "park_trees" ? "Parkrand-Versteck" : "Waldlager-Kiste",
-                        Archetype = 2,
-                        Position = grounded,
-                        YawDegrees = yaw,
-                        SectorRiskTier = sectorRiskTier,
-                    });
-                    forestAdded++;
-                    if (forestAdded % 2 == 0) break; // spread across multiple zones
-                }
-            }
-        }
-        if (forestAdded < forestTarget)
-        {
-            forestAdded += FillArchetypeFromProps(treeProps, 2, targetCount: forestTarget - forestAdded, minRoadPad: 8f, spacing: 24f);
-        }
-
-        // Balance safety fill if total outdoor crates < 38 (ensures 38..44 and every quadrant represented even on denser layouts)
-        int safetyTry = 0;
-        while (crateAnchors.Count < 38 && safetyTry < 260)
-        {
-            safetyTry++;
-            int q = safetyTry % 4;
-            float bx = (q % 2 == 0) ? Mathf.Lerp(28f, halfWorld - 24f, (float)rng.NextDouble()) : Mathf.Lerp(halfWorld + 24f, worldSize - 28f, (float)rng.NextDouble());
-            float bz = (q < 2) ? Mathf.Lerp(28f, halfWorld - 24f, (float)rng.NextDouble()) : Mathf.Lerp(halfWorld + 24f, worldSize - 28f, (float)rng.NextDouble());
-            Vector2 cand = new Vector2(bx, bz);
-            if (!IsFarEnough(cand, placedCrateXZ, 16f)) continue;
-            float yaw = (float)(rng.NextDouble() * 360.0);
-            if (TryGroundOutdoorPoint(cand, 0.58f, 0.44f, yaw, minSpawnDist: 22f, minExfilDist: 16f, minRoadEdgePad: 5f, out Vector3 grounded))
-            {
-                int arch = indAdded < 6 ? 3 : (gardenAdded < 7 ? 1 : (roadAdded < 7 ? 0 : 2));
-                if (arch == 3) indAdded++;
-                else if (arch == 1) gardenAdded++;
-                else if (arch == 0) roadAdded++;
-                else forestAdded++;
-                placedCrateXZ.Add(cand);
-                crateQuadCount[q]++;
-                crateAnchors.Add(new OutdoorLootCrateAnchor
-                {
-                    AnchorId = nextCrateId++,
-                    Label = arch == 3 ? "Gewerbehof-Cache" : (arch == 1 ? "Parzellen-Versteck" : (arch == 0 ? "Straßenrand-Kiste" : "Lichtungs-Depot")),
-                    Archetype = arch,
-                    Position = grounded,
-                    YawDegrees = yaw,
-                    SectorRiskTier = sectorRiskTier,
-                });
-            }
         }
 
         // =========================================================================
@@ -7369,8 +7179,8 @@ public static class WorldCompilerEditor
                 if (!Physics.Raycast(probeTop, Vector3.down, out RaycastHit hit, 1.0f, ~0, QueryTriggerInteraction.Ignore)) continue;
                 if (Vector3.Angle(Vector3.up, hit.normal) > 12f) continue;
                 if (Mathf.Abs(hit.point.y - cb.max.y) > 0.14f) continue;
-                // Ensure headroom clear
-                if (Physics.CheckSphere(hit.point + Vector3.up * 0.28f, 0.14f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                // Ensure headroom and surrounding surface are physically clear of walls, shelves, and adjacent props.
+                if (HasSolidLootOverlap(hit.point + Vector3.up * 0.21f, 0.16f, ignoreIndoorFloors: true, ignoreSurfaceCollider: hit.collider)) continue;
 
                 buildingLoosePts.Add(hit.point);
                 looseAnchors.Add(new LooseWorldItemAnchor
@@ -7443,6 +7253,8 @@ public static class WorldCompilerEditor
                         }
                     }
                     if (blocked) continue;
+                    // Issue #61: Real physics clearance check against walls, doors, crates, stairs, and props.
+                    if (HasSolidLootOverlap(fHit.point + Vector3.up * 0.30f, 0.24f, ignoreIndoorFloors: true, ignoreSurfaceCollider: fHit.collider)) continue;
 
                     buildingLoosePts.Add(cand);
                     looseAnchors.Add(new LooseWorldItemAnchor
@@ -7477,7 +7289,6 @@ public static class WorldCompilerEditor
                     Vector2 dir = dirs[(sd + di) % 4];
                     float reach = (Mathf.Abs(dir.x) > 0.5f ? extX : extZ) + Mathf.Lerp(1.3f, 2.5f, (float)rng.NextDouble());
                     Vector2 cand = center + dir * reach;
-                    if (!IsFarEnough(cand, placedCrateXZ, 1.9f)) continue;
                     if (!IsFarEnough(cand, placedOutdoorLooseXZ, 6.8f)) continue;
                     float yaw = (float)(rng.NextDouble() * 360.0);
                     if (TryGroundOutdoorPoint(cand, 0.28f, 0.28f, yaw, minSpawnDist: 16f, minExfilDist: 12f, minRoadEdgePad: minRoadPad, out Vector3 grounded))
@@ -7514,7 +7325,6 @@ public static class WorldCompilerEditor
                 float ang = (float)(rng.NextDouble() * Math.PI * 2.0);
                 float r = 6f + (float)(rng.NextDouble() * Mathf.Max(10f, fz.radius - 6f));
                 Vector2 cand = fz.center + new Vector2(Mathf.Cos(ang) * r, Mathf.Sin(ang) * r);
-                if (!IsFarEnough(cand, placedCrateXZ, 2.0f)) continue;
                 if (!IsFarEnough(cand, placedOutdoorLooseXZ, 7.0f)) continue;
                 float yaw = (float)(rng.NextDouble() * 360.0);
                 if (TryGroundOutdoorPoint(cand, 0.28f, 0.28f, yaw, minSpawnDist: 16f, minExfilDist: 12f, minRoadEdgePad: 6f, out Vector3 grounded))
@@ -7548,7 +7358,6 @@ public static class WorldCompilerEditor
             float bx = (q % 2 == 0) ? Mathf.Lerp(26f, halfWorld - 18f, (float)rng.NextDouble()) : Mathf.Lerp(halfWorld + 18f, worldSize - 26f, (float)rng.NextDouble());
             float bz = (q < 2) ? Mathf.Lerp(26f, halfWorld - 18f, (float)rng.NextDouble()) : Mathf.Lerp(halfWorld + 18f, worldSize - 26f, (float)rng.NextDouble());
             Vector2 cand = new Vector2(bx, bz);
-            if (!IsFarEnough(cand, placedCrateXZ, 2.0f)) continue;
             if (!IsFarEnough(cand, placedOutdoorLooseXZ, 6.5f)) continue;
             float yaw = (float)(rng.NextDouble() * 360.0);
             if (TryGroundOutdoorPoint(cand, 0.28f, 0.28f, yaw, minSpawnDist: 16f, minExfilDist: 12f, minRoadEdgePad: 2.0f, out Vector3 grounded))
@@ -7565,6 +7374,50 @@ public static class WorldCompilerEditor
                     SectorRiskTier = sectorRiskTier,
                 });
             }
+        }
+
+        // Issue #61: Final post-generation clearance audit guaranteeing zero baked loose anchors inside any object/obstacle.
+        IReadOnlyList<WorldObb2D> bakedObstacles = WorldLootSpawnPlanner.ExtractObstacles(registry);
+        int rejectedLoose = 0;
+        for (int i = looseAnchors.Count - 1; i >= 0; i--)
+        {
+            LooseWorldItemAnchor la = looseAnchors[i];
+            bool isCounter = la.ZoneKind == 1;
+            bool isIndoor = la.ZoneKind == 0 || isCounter;
+            bool valid;
+
+            if (isIndoor)
+            {
+                if (Physics.Raycast(la.Position + Vector3.up * 0.45f, Vector3.down, out RaycastHit sHit, 0.90f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    float probeR = isCounter ? 0.16f : 0.24f;
+                    valid = !HasSolidLootOverlap(sHit.point + Vector3.up * (probeR + 0.06f), probeR, ignoreIndoorFloors: true, ignoreSurfaceCollider: sHit.collider);
+                }
+                else
+                {
+                    valid = false;
+                }
+            }
+            else
+            {
+                valid = WorldLootSpawnPlanner.IsPositionClearOfObstacles(
+                            new SimVector3(la.Position.x, la.Position.y, la.Position.z),
+                            0.28f,
+                            bakedObstacles,
+                            extraMargin: 0.15f) &&
+                        !HasSolidLootOverlap(la.Position + Vector3.up * 0.38f, 0.32f, ignoreIndoorFloors: false, ignoreSurfaceCollider: null);
+            }
+
+            if (!valid)
+            {
+                looseAnchors.RemoveAt(i);
+                rejectedLoose++;
+            }
+        }
+
+        if (rejectedLoose > 0)
+        {
+            Debug.LogWarning($"[WorldCompilerEditor] Rejected {rejectedLoose} loose item anchor(s) failing final object-clearance audit ({sectorId}).");
         }
 
         outCrateAnchors = crateAnchors;
@@ -7623,6 +7476,12 @@ public static class WorldCompilerEditor
             elem.FindPropertyRelative("DisplayName").stringValue = Str(sp["name"]);
             elem.FindPropertyRelative("Position").vector3Value = new Vector3(sx, sy, sz);
             elem.FindPropertyRelative("FacingDegrees").floatValue = Num(sp["facingDegrees"]);
+        }
+
+        SerializedProperty spawnOutdoorCratesProp = so.FindProperty("_spawnOutdoorCrates");
+        if (spawnOutdoorCratesProp != null)
+        {
+            spawnOutdoorCratesProp.boolValue = false;
         }
 
         SerializedProperty cratesProp = so.FindProperty("_outdoorCrateAnchors");

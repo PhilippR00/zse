@@ -797,8 +797,13 @@ namespace ZSE.Game.Runtime
         {
             if (_session == null || _session.Profile == null) return;
             PlayerProfileState p = _session.Profile;
-            bool hasMelee = !string.IsNullOrWhiteSpace(p.SelectedMeleeWeaponId) && p.Stash.GetCount(p.SelectedMeleeWeaponId) > 0;
-            bool hasFirearm = !string.IsNullOrWhiteSpace(p.SelectedFirearmWeaponId) && p.Stash.GetCount(p.SelectedFirearmWeaponId) > 0;
+            bool inRaid = _session.Phase == GameLoopPhase.InRaid;
+            bool hasMelee = inRaid
+                ? !string.IsNullOrWhiteSpace(p.SelectedMeleeWeaponId)
+                : (!string.IsNullOrWhiteSpace(p.SelectedMeleeWeaponId) && p.Stash.GetCount(p.SelectedMeleeWeaponId) > 0);
+            bool hasFirearm = inRaid
+                ? !string.IsNullOrWhiteSpace(p.SelectedFirearmWeaponId)
+                : (!string.IsNullOrWhiteSpace(p.SelectedFirearmWeaponId) && p.Stash.GetCount(p.SelectedFirearmWeaponId) > 0);
             bool packedMode = p.HasPackedHubLoadoutItems;
 
             _selectedLoadout = _session.CreateCurrentLoadoutSelection(
@@ -1040,6 +1045,9 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
+            // Issue #60: Clear deployed weapon's attachments from _selectedLoadout immediately so a mid-raid save
+            // or post-death save never leaves stale attachments that could resurrect onto a backup weapon.
+            ReconcileSelectedLoadoutWithProfile();
             SyncActiveProfileFromSessionAndSave("EINSATZ GESPEICHERT");
             HasPendingSceneRaid = true;
             StartInHubOnNextLoad = true;
@@ -1095,6 +1103,8 @@ namespace ZSE.Game.Runtime
         public void RecordRaidCompletedAndSave()
         {
             InitializeIfNeeded();
+            // Issue #60: Sync _selectedLoadout back from Stash (extracted weapon's mods OR None/backup mods on death).
+            ReconcileSelectedLoadoutWithProfile();
             string status = _session != null && _session.Profile != null && _session.Profile.IsCrewUndersupplied
                 ? "RAID GESPEICHERT · CREW UNTERVERSORGT"
                 : "RAID-ERGEBNIS GESPEICHERT";
@@ -1116,6 +1126,8 @@ namespace ZSE.Game.Runtime
                     _session.ReturnToHub();
                 }
             }
+
+            ReconcileSelectedLoadoutWithProfile();
 
             Time.timeScale = 1f;
             Cursor.lockState = CursorLockMode.None;

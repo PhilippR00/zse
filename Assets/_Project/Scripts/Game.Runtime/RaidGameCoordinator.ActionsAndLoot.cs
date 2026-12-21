@@ -2706,22 +2706,23 @@ namespace ZSE.Game.Runtime
             public Vector3 HitPoint;
         }
 
-        private readonly Collider[] _clientMeleeOverlapBuffer = new Collider[24];
-        private readonly RaycastHit[] _clientMeleeLosBuffer = new RaycastHit[16];
+        private readonly Collider[] _clientMeleeOverlapBuffer = new Collider[64];
+        private readonly RaycastHit[] _clientMeleeLosBuffer = new RaycastHit[32];
         private readonly List<ClientMeleeCandidate> _clientMeleeCandidatesScratch = new List<ClientMeleeCandidate>(8);
         private readonly HashSet<IDamageableTarget> _clientMeleeSeenTargetsScratch = new HashSet<IDamageableTarget>();
-        private readonly RaycastHit[] _clientShotRaycastBuffer = new RaycastHit[24];
+        private readonly RaycastHit[] _clientShotRaycastBuffer = new RaycastHit[32];
         private int _clientShotSequence;
 
         /// <summary>
-        /// Issue #37: Closest blocking world hit along a shot, skipping every player body (local Host capsule and remote
-        /// teammate avatars). Teammates are resolved separately via Host-authoritative Core hitboxes.
+        /// Issue #37 &amp; #62: Closest blocking world/enemy hit along a shot, skipping every player body (local Host
+        /// capsule and remote teammate avatars) and preferring the same enemy's dedicated HeadHitbox when unoccluded.
         /// </summary>
         private bool TryRaycastWorldIgnoringPlayers(Vector3 origin, Vector3 direction, float range, out RaycastHit closest)
         {
             closest = default;
             int count = Physics.RaycastNonAlloc(origin, direction, _clientShotRaycastBuffer, range, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             float best = float.MaxValue;
+            float bestWorldObstacleDist = float.MaxValue;
             bool found = false;
             for (int i = 0; i < count; i++)
             {
@@ -2733,12 +2734,28 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
-                if (_clientShotRaycastBuffer[i].distance < best)
+                float hitDist = _clientShotRaycastBuffer[i].distance;
+                if (col.GetComponentInParent<IDamageableTarget>() == null && hitDist < bestWorldObstacleDist)
                 {
-                    best = _clientShotRaycastBuffer[i].distance;
+                    bestWorldObstacleDist = hitDist;
+                }
+
+                if (hitDist < best)
+                {
+                    best = hitDist;
                     closest = _clientShotRaycastBuffer[i];
                     found = true;
                 }
+            }
+
+            if (found)
+            {
+                CombatHitZoneResolver.TryPreferDedicatedHeadHit(
+                    _clientShotRaycastBuffer,
+                    count,
+                    bestWorldObstacleDist,
+                    ref closest,
+                    ref best);
             }
 
             return found;
@@ -2975,7 +2992,7 @@ namespace ZSE.Game.Runtime
                             ZombieEnemyController zombie = hit.collider != null ? hit.collider.GetComponentInParent<ZombieEnemyController>() : null;
                             if (zombie != null && zombie.IsAlive)
                             {
-                                CombatHitZone hitZone = CombatHitZoneResolver.ClassifyTargetHit(zombie, hit.point, p0, segDir, isMelee: false);
+                                CombatHitZone hitZone = CombatHitZoneResolver.ClassifyTargetHit(zombie, hit.collider, hit.point, p0, segDir, isMelee: false);
                                 int finalDmg = CombatImpactRules.ApplyHitZoneDamage(distDmg, hitZone, headshotMult);
                                 bool pelletKilled = zombie.ApplyHostDamage(finalDmg, hit.point, segDir, pelletKnockback, hitZone);
                                 hitAny = true;
@@ -3021,7 +3038,7 @@ namespace ZSE.Game.Runtime
                             RaiderEnemyController raider = hit.collider != null ? hit.collider.GetComponentInParent<RaiderEnemyController>() : null;
                             if (raider != null && raider.IsAlive)
                             {
-                                CombatHitZone hitZone = CombatHitZoneResolver.ClassifyTargetHit(raider, hit.point, p0, segDir, isMelee: false);
+                                CombatHitZone hitZone = CombatHitZoneResolver.ClassifyTargetHit(raider, hit.collider, hit.point, p0, segDir, isMelee: false);
                                 int finalDmg = CombatImpactRules.ApplyHitZoneDamage(distDmg, hitZone, headshotMult);
                                 bool pelletKilled = raider.ApplyHostDamage(finalDmg, hit.point, pPos, CombatFaction.Player, (int)clientId, pelletKnockback, hitZone);
                                 hitAny = true;
@@ -3107,7 +3124,7 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                // Unified melee arc (CoopFriendlyFireRules.IsInsideMeleeArc), wall occlusion & 2H cleave matching Host ResolveMeleeHit.
+                // Unified melee surface-range (CombatImpactRules.IsWithinMeleeSurfaceRange), 3-ray LOS & 2H cleave matching Host ResolveMeleeHit.
                 Vector3 flatDir = new Vector3(normDir.x, 0f, normDir.z);
                 if (flatDir.sqrMagnitude < 0.001f) flatDir = Vector3.forward;
                 flatDir.Normalize();
@@ -3120,8 +3137,8 @@ namespace ZSE.Game.Runtime
                 _clientMeleeCandidatesScratch.Clear();
                 _clientMeleeSeenTargetsScratch.Clear();
 
-                Vector3 center = pPos + Vector3.up;
-                int hitCount = Physics.OverlapSphereNonAlloc(center, snap.RangeMeters + 0.35f, _clientMeleeOverlapBuffer, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                Vector3 center = pPos + (Vector3.up * 1.15f);
+                int hitCount = Physics.OverlapSphereNonAlloc(center, snap.RangeMeters + 0.85f, _clientMeleeOverlapBuffer, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
                 for (int i = 0; i < hitCount; i++)
                 {
@@ -3129,15 +3146,26 @@ namespace ZSE.Game.Runtime
                     if (col == null) continue;
 
                     ZombieEnemyController z = col.GetComponentInParent<ZombieEnemyController>();
-                    if (z != null && z.IsAlive && _clientMeleeSeenTargetsScratch.Add(z))
+                    if (z != null)
                     {
+                        if (!z.IsAlive || _clientMeleeSeenTargetsScratch.Contains(z)) continue;
+
                         Vector3 zPos = z.transform.position;
-                        var simTarget = new SimVector3(zPos.x, zPos.y, zPos.z);
-                        if (CoopFriendlyFireRules.IsInsideMeleeArc(simPos, simFwd, snap.RangeMeters, simTarget, out float d, snap.MeleeArcMinDot))
+                        Vector3 closestPt = PlayerCombatBridge.GetClosestColliderPoint(col, center);
+                        if (CombatImpactRules.IsWithinMeleeSurfaceRange(
+                                simPos,
+                                simFwd,
+                                snap.RangeMeters,
+                                new SimVector3(closestPt.x, closestPt.y, closestPt.z),
+                                new SimVector3(zPos.x, zPos.y, zPos.z),
+                                zPos.y,
+                                snap.MeleeArcMinDot,
+                                out float d))
                         {
-                            Vector3 hitPt = zPos + Vector3.up * 1.15f;
-                            if (PlayerCombatBridge.HasMeleeLineOfSight(losOrigin, hitPt, null, z, _clientMeleeLosBuffer))
+                            Vector3 hitPt = zPos + (Vector3.up * 1.15f);
+                            if (PlayerCombatBridge.HasAnyMeleeLineOfSight(losOrigin, z, hitPt, null, _clientMeleeLosBuffer))
                             {
+                                _clientMeleeSeenTargetsScratch.Add(z);
                                 _clientMeleeCandidatesScratch.Add(new ClientMeleeCandidate
                                 {
                                     Zombie = z,
@@ -3152,15 +3180,24 @@ namespace ZSE.Game.Runtime
                     }
 
                     RaiderEnemyController r = col.GetComponentInParent<RaiderEnemyController>();
-                    if (r != null && r.IsAlive && _clientMeleeSeenTargetsScratch.Add(r))
+                    if (r != null && r.IsAlive && !_clientMeleeSeenTargetsScratch.Contains(r))
                     {
                         Vector3 rPos = r.transform.position;
-                        var simTarget = new SimVector3(rPos.x, rPos.y, rPos.z);
-                        if (CoopFriendlyFireRules.IsInsideMeleeArc(simPos, simFwd, snap.RangeMeters, simTarget, out float d, snap.MeleeArcMinDot))
+                        Vector3 closestPt = PlayerCombatBridge.GetClosestColliderPoint(col, center);
+                        if (CombatImpactRules.IsWithinMeleeSurfaceRange(
+                                simPos,
+                                simFwd,
+                                snap.RangeMeters,
+                                new SimVector3(closestPt.x, closestPt.y, closestPt.z),
+                                new SimVector3(rPos.x, rPos.y, rPos.z),
+                                rPos.y,
+                                snap.MeleeArcMinDot,
+                                out float d))
                         {
-                            Vector3 hitPt = rPos + Vector3.up * 1.15f;
-                            if (PlayerCombatBridge.HasMeleeLineOfSight(losOrigin, hitPt, null, r, _clientMeleeLosBuffer))
+                            Vector3 hitPt = rPos + (Vector3.up * 1.15f);
+                            if (PlayerCombatBridge.HasAnyMeleeLineOfSight(losOrigin, r, hitPt, null, _clientMeleeLosBuffer))
                             {
+                                _clientMeleeSeenTargetsScratch.Add(r);
                                 _clientMeleeCandidatesScratch.Add(new ClientMeleeCandidate
                                 {
                                     Raider = r,
@@ -3213,8 +3250,8 @@ namespace ZSE.Game.Runtime
                     }
                     else if (c.Zombie != null)
                     {
-                        hitPt = PlayerCombatBridge.ResolveMeleeContactPoint(origin, normDir, snap.RangeMeters, c.Zombie);
-                        hitZone = CombatHitZoneResolver.ClassifyTargetHit(c.Zombie, hitPt, origin, normDir, isMelee: true);
+                        hitPt = PlayerCombatBridge.ResolveMeleeContactPointWithCollider(origin, normDir, snap.RangeMeters, c.Zombie, null, _clientMeleeLosBuffer, out _, out Collider hitCollider);
+                        hitZone = CombatHitZoneResolver.ClassifyTargetHit(c.Zombie, hitCollider, hitPt, origin, normDir, isMelee: true);
                         int finalDmg = CombatImpactRules.ApplyHitZoneDamage(snap.Damage, hitZone, headshotMult);
                         killed = c.Zombie.ApplyHostDamage(finalDmg, hitPt, normDir, profile.KnockbackImpulseMeters, hitZone);
                         if (killed)
@@ -3225,8 +3262,8 @@ namespace ZSE.Game.Runtime
                     }
                     else if (c.Raider != null)
                     {
-                        hitPt = PlayerCombatBridge.ResolveMeleeContactPoint(origin, normDir, snap.RangeMeters, c.Raider);
-                        hitZone = CombatHitZoneResolver.ClassifyTargetHit(c.Raider, hitPt, origin, normDir, isMelee: true);
+                        hitPt = PlayerCombatBridge.ResolveMeleeContactPointWithCollider(origin, normDir, snap.RangeMeters, c.Raider, null, _clientMeleeLosBuffer, out _, out Collider hitCollider);
+                        hitZone = CombatHitZoneResolver.ClassifyTargetHit(c.Raider, hitCollider, hitPt, origin, normDir, isMelee: true);
                         int finalDmg = CombatImpactRules.ApplyHitZoneDamage(snap.Damage, hitZone, headshotMult);
                         killed = c.Raider.ApplyHostDamage(finalDmg, hitPt, pPos, CombatFaction.Player, (int)clientId, profile.KnockbackImpulseMeters, hitZone);
                         if (killed)

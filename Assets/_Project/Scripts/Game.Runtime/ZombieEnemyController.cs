@@ -21,6 +21,8 @@ namespace ZSE.Game.Runtime
 
         private NavMeshAgent _agent;
         private Collider[] _colliders;
+        private CapsuleCollider _bodyCollider;
+        private SphereCollider _headHitboxCollider;
         private RaidGameCoordinator _coordinator;
         private PlayerCombatBridge _playerCombat;
         private EnemyAgentState _state;
@@ -30,6 +32,7 @@ namespace ZSE.Game.Runtime
         private Vector3 _initialVisualLocalPos = Vector3.zero;
         private Renderer[] _visualRenderers;
         private Transform _cachedHeadBone;
+        private Transform _cachedNeckBone;
         private Vector3 _knockbackVelocity;
         private float _knockbackRemaining;
         private float _flinchRemaining;
@@ -123,20 +126,9 @@ namespace ZSE.Game.Runtime
         public float DeadCorpseElapsed => _deadCorpseElapsed;
         public bool IsAlive => (!IsAuthority || _isClientReplicaOnly) ? !_clientReplicatedDead : (_state != null && !_state.IsDead);
         public Vector3 WorldPosition => transform.position;
-        public Vector3 HeadWorldPosition
-        {
-            get
-            {
-                if (_cachedHeadBone == null)
-                {
-                    ResolveHeadBone();
-                }
-
-                return _cachedHeadBone != null
-                    ? _cachedHeadBone.position
-                    : (transform.position + (Vector3.up * CombatImpactRules.DefaultHeadCenterOffsetMeters));
-            }
-        }
+        public Collider HeadCollider => _headHitboxCollider;
+        public bool HasDedicatedHeadCollider => _headHitboxCollider != null && _headHitboxCollider.enabled;
+        public Vector3 HeadWorldPosition => ComputeHeadHitboxWorldCenter();
         public float HeadHitRadiusMeters => CombatImpactRules.DefaultHeadRadiusMeters;
 
         public bool IsAuthority
@@ -173,7 +165,6 @@ namespace ZSE.Game.Runtime
         private void Awake()
         {
             _agent = GetComponent<NavMeshAgent>();
-            _colliders = GetComponentsInChildren<Collider>(includeInactive: true);
             _spawnPosition = transform.position;
             _spawnRotation = transform.rotation;
 
@@ -217,6 +208,7 @@ namespace ZSE.Game.Runtime
             _previousYawDegrees = transform.eulerAngles.y;
             ComputeDeterministicGaitIdentity();
             InitializeState();
+            EnsureHitboxesConfigured();
             ApplyGaitIdentityToAnimator();
         }
 
@@ -388,6 +380,7 @@ namespace ZSE.Game.Runtime
         {
             EnsureInitialized();
             _state.Reset();
+            EnsureHitboxesConfigured();
 
             if (_colliders != null)
             {
@@ -442,6 +435,8 @@ namespace ZSE.Game.Runtime
                 _animator.Update(0f);
                 ResolveHeadBone();
             }
+
+            SyncHeadHitboxTransform();
 
             if (_agent != null)
             {
@@ -600,7 +595,7 @@ namespace ZSE.Game.Runtime
             }
 
             Vector3 eyeOrigin = selfPos + (Vector3.up * _eyeHeight);
-            Vector3 targetPoint = targetPos + (Vector3.up * 1.1f);
+            Vector3 targetPoint = ResolveLosTargetPoint(targetPos, targetTransform);
             Vector3 dir = targetPoint - eyeOrigin;
             float dist = dir.magnitude;
             if (dist <= 0.1f)
@@ -689,7 +684,13 @@ namespace ZSE.Game.Runtime
         private void LateUpdate()
         {
             bool isDead = IsAuthority ? (_state != null && _state.IsDead) : _clientReplicatedDead;
-            if (!isDead || !_isDeadCorpseSettling || _visualRoot == null)
+            if (!isDead)
+            {
+                SyncHeadHitboxTransform();
+                return;
+            }
+
+            if (!_isDeadCorpseSettling || _visualRoot == null)
             {
                 return;
             }
@@ -733,6 +734,8 @@ namespace ZSE.Game.Runtime
             {
                 _visualRoot.localRotation = Quaternion.Euler(_flinchPitchDegrees, 0f, _smoothedBankDegrees + _flinchRollDegrees);
             }
+
+            SyncHeadHitboxTransform();
 
             if (HasActiveAnimator)
             {
@@ -807,9 +810,125 @@ namespace ZSE.Game.Runtime
 
         private void ResolveHeadBone()
         {
-            _cachedHeadBone = _animator != null && _animator.isHuman
-                ? _animator.GetBoneTransform(HumanBodyBones.Head)
-                : null;
+            if (_animator != null && _animator.isHuman)
+            {
+                _cachedHeadBone = _animator.GetBoneTransform(HumanBodyBones.Head);
+                _cachedNeckBone = _animator.GetBoneTransform(HumanBodyBones.Neck);
+            }
+            else
+            {
+                _cachedHeadBone = null;
+                _cachedNeckBone = null;
+            }
+        }
+
+        private float GetFallbackHeadCenterOffsetMeters()
+        {
+            return _archetype == EnemyArchetype.Runner
+                ? CombatImpactRules.DefaultRunnerHeadCenterOffsetMeters
+                : CombatImpactRules.DefaultHeadCenterOffsetMeters;
+        }
+
+        private Vector3 ComputeHeadHitboxWorldCenter()
+        {
+            if (_cachedHeadBone == null)
+            {
+                ResolveHeadBone();
+            }
+
+            if (_cachedHeadBone != null)
+            {
+                Vector3 skullUp = Vector3.up;
+                if (_cachedNeckBone != null)
+                {
+                    Vector3 neckToHead = _cachedHeadBone.position - _cachedNeckBone.position;
+                    if (neckToHead.sqrMagnitude > 0.0004f)
+                    {
+                        skullUp = neckToHead.normalized;
+                    }
+                }
+
+                return _cachedHeadBone.position + (skullUp * CombatImpactRules.HeadBoneToCenterOffsetMeters);
+            }
+
+            return transform.position + (Vector3.up * GetFallbackHeadCenterOffsetMeters());
+        }
+
+        private void EnsureHitboxesConfigured()
+        {
+            if (_bodyCollider == null)
+            {
+                _bodyCollider = GetComponent<CapsuleCollider>();
+            }
+
+            if (_bodyCollider != null)
+            {
+                if (_archetype == EnemyArchetype.Runner)
+                {
+                    _bodyCollider.radius = 0.28f;
+                    _bodyCollider.height = 1.26f;
+                    _bodyCollider.center = new Vector3(0f, 0.63f, 0f);
+                }
+                else
+                {
+                    _bodyCollider.radius = 0.30f;
+                    _bodyCollider.height = 1.36f;
+                    _bodyCollider.center = new Vector3(0f, 0.68f, 0f);
+                }
+            }
+
+            if (_headHitboxCollider == null)
+            {
+                Transform existing = transform.Find("HeadHitbox");
+                GameObject headGo = existing != null ? existing.gameObject : new GameObject("HeadHitbox");
+                if (existing == null)
+                {
+                    headGo.transform.SetParent(transform, false);
+                }
+
+                headGo.layer = gameObject.layer;
+                headGo.transform.localRotation = Quaternion.identity;
+                headGo.transform.localScale = Vector3.one;
+
+                _headHitboxCollider = headGo.GetComponent<SphereCollider>();
+                if (_headHitboxCollider == null)
+                {
+                    _headHitboxCollider = headGo.AddComponent<SphereCollider>();
+                }
+            }
+
+            _headHitboxCollider.isTrigger = false;
+            _headHitboxCollider.center = Vector3.zero;
+            _headHitboxCollider.radius = CombatImpactRules.DefaultHeadRadiusMeters;
+            SyncHeadHitboxTransform();
+            _colliders = GetComponentsInChildren<Collider>(includeInactive: true);
+        }
+
+        private void SyncHeadHitboxTransform()
+        {
+            if (_headHitboxCollider == null)
+            {
+                return;
+            }
+
+            Transform ht = _headHitboxCollider.transform;
+            ht.localScale = Vector3.one;
+            ht.position = ComputeHeadHitboxWorldCenter();
+        }
+
+        private static Vector3 ResolveLosTargetPoint(Vector3 targetPos, Transform targetTransform)
+        {
+            if (targetTransform != null)
+            {
+                ThirdPersonCapsuleController playerCc = targetTransform.GetComponent<ThirdPersonCapsuleController>();
+                if (playerCc != null)
+                {
+                    float chestHeight = playerCc.IsCrouching ? 0.90f : 1.25f;
+                    return playerCc.FootWorldPosition + (Vector3.up * chestHeight);
+                }
+            }
+
+            return targetPos + (Vector3.up * 1.15f);
         }
 
         private void TriggerAttackAnimation()

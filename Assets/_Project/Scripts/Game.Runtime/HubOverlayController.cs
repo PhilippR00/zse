@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -9,14 +8,13 @@ namespace ZSE.Game.Runtime
 {
     /// <summary>
     /// UI Toolkit controller for the post-raid Summary / Debrief overlay.
-    /// Thin presentation layer: reads <see cref="HubRaidSession"/> and emits user intent events.
+    /// Thin presentation layer: reads current-run statistics and XP/level progression from
+    /// <see cref="HubRaidSession.LastSummary"/> and emits user intent events.
     /// Zero static mutable or static readonly reference fields (Unity 6.7 LTS UAL0010/UAL0013 compliant).
     /// </summary>
     [RequireComponent(typeof(PanelRenderer))]
     public sealed class HubOverlayController : MonoBehaviour
     {
-        private readonly ItemIconLookup _iconLookup = new ItemIconLookup();
-
         private PanelRenderer _panelRenderer;
         private int _lastReloadVersion = -1;
 
@@ -28,13 +26,26 @@ namespace ZSE.Game.Runtime
         private Label _summaryXpGained;
         private Label _summaryCreditsGained;
         private Label _summaryDurationValue;
+        private Label _summaryDurationSub;
+        private Label _summaryLootedItemsValue;
+        private Label _summaryLootedItemsSub;
+        private Label _summaryEarnedCreditsValue;
+        private Label _summaryEarnedCreditsSub;
         private Label _summaryKillsValue;
-        private Label _summaryLootValue;
-        private Label _summaryTotalXpValue;
-        private Label _summaryTotalCreditsValue;
-        private VisualElement _summaryRetainedList;
-        private VisualElement _summarySecureList;
-        private VisualElement _summaryLostList;
+        private Label _summaryKillsSub;
+        private Label _summaryZombiesValue;
+        private Label _summaryZombiesSub;
+        private Label _summaryRaiderValue;
+        private Label _summaryRaiderSub;
+        private Label _summaryHeadshotsValue;
+        private Label _summaryHeadshotsSub;
+        private VisualElement _summaryXpPanel;
+        private Label _summaryLevelLabel;
+        private Label _summaryLevelUpBadge;
+        private Label _summaryRunXpLabel;
+        private VisualElement _xpBarFill;
+        private Label _summaryXpProgressText;
+        private Label _summaryXpRemainingText;
         private Label _summaryCrewUpkeepLabel;
         private Label _summaryFooterHint;
         private Button _spectateSquadButton;
@@ -70,7 +81,7 @@ namespace ZSE.Game.Runtime
             if (_panelRenderer == null)
             {
                 _panelRenderer = GetComponent<PanelRenderer>();
-            if (_panelRenderer != null) _panelRenderer.sortingOrder = 50;
+                if (_panelRenderer != null) _panelRenderer.sortingOrder = 50;
             }
 
             if (_panelRenderer != null)
@@ -154,13 +165,26 @@ namespace ZSE.Game.Runtime
             _summaryXpGained = Root.Q<Label>("summary-xp-gained");
             _summaryCreditsGained = Root.Q<Label>("summary-credits-gained");
             _summaryDurationValue = Root.Q<Label>("summary-duration-value");
+            _summaryDurationSub = Root.Q<Label>("summary-duration-sub");
+            _summaryLootedItemsValue = Root.Q<Label>("summary-looted-items-value");
+            _summaryLootedItemsSub = Root.Q<Label>("summary-looted-items-sub");
+            _summaryEarnedCreditsValue = Root.Q<Label>("summary-earned-credits-value");
+            _summaryEarnedCreditsSub = Root.Q<Label>("summary-earned-credits-sub");
             _summaryKillsValue = Root.Q<Label>("summary-kills-value");
-            _summaryLootValue = Root.Q<Label>("summary-loot-value");
-            _summaryTotalXpValue = Root.Q<Label>("summary-total-xp-value");
-            _summaryTotalCreditsValue = Root.Q<Label>("summary-total-credits-value");
-            _summaryRetainedList = Root.Q("summary-retained-list");
-            _summarySecureList = Root.Q("summary-secure-list");
-            _summaryLostList = Root.Q("summary-lost-list");
+            _summaryKillsSub = Root.Q<Label>("summary-kills-sub");
+            _summaryZombiesValue = Root.Q<Label>("summary-zombies-value");
+            _summaryZombiesSub = Root.Q<Label>("summary-zombies-sub");
+            _summaryRaiderValue = Root.Q<Label>("summary-raider-value");
+            _summaryRaiderSub = Root.Q<Label>("summary-raider-sub");
+            _summaryHeadshotsValue = Root.Q<Label>("summary-headshots-value");
+            _summaryHeadshotsSub = Root.Q<Label>("summary-headshots-sub");
+            _summaryXpPanel = Root.Q("summary-xp-panel");
+            _summaryLevelLabel = Root.Q<Label>("summary-level-label");
+            _summaryLevelUpBadge = Root.Q<Label>("summary-level-up-badge");
+            _summaryRunXpLabel = Root.Q<Label>("summary-run-xp-label");
+            _xpBarFill = Root.Q("xp-bar-fill");
+            _summaryXpProgressText = Root.Q<Label>("summary-xp-progress-text");
+            _summaryXpRemainingText = Root.Q<Label>("summary-xp-remaining-text");
             _summaryCrewUpkeepLabel = Root.Q<Label>("summary-crew-upkeep-label");
             _summaryFooterHint = Root.Q<Label>("summary-footer-hint");
             _spectateSquadButton = Root.Q<Button>("spectate-squad-button");
@@ -222,8 +246,6 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            ItemsAndLoadoutsConfig cfg = _lastSession.Config;
-
             if (_summaryContextLabel != null)
             {
                 SetVisible(_summaryContextLabel, _hasRaidContext);
@@ -234,7 +256,6 @@ namespace ZSE.Game.Runtime
                         ? $"{_sectorCode} · {_sectorName}"
                         : (!string.IsNullOrEmpty(_sectorCode) ? _sectorCode : _sectorName);
                     _summaryContextLabel.text = $"{sectorPart} · {tod}";
-                    _summaryContextLabel.style.marginBottom = 2f;
                 }
             }
 
@@ -296,12 +317,12 @@ namespace ZSE.Game.Runtime
 
             if (_summaryXpGained != null)
             {
-                _summaryXpGained.text = string.Format(CultureInfo.InvariantCulture, "+{0} XP", summary.XpGained);
+                _summaryXpGained.text = string.Format(CultureInfo.InvariantCulture, "+{0} XP", summary.EarnedXp);
             }
 
             if (_summaryCreditsGained != null)
             {
-                _summaryCreditsGained.text = string.Format(CultureInfo.InvariantCulture, "+{0} CR", summary.CreditsGained);
+                _summaryCreditsGained.text = string.Format(CultureInfo.InvariantCulture, "+{0} CR", summary.EarnedCredits);
             }
 
             if (_summaryDurationValue != null)
@@ -309,31 +330,102 @@ namespace ZSE.Game.Runtime
                 _summaryDurationValue.text = FormatDurationMmSs(summary.RaidDurationSeconds);
             }
 
+            if (_summaryDurationSub != null)
+            {
+                _summaryDurationSub.text = summary.Survived ? "Erfolgreiche Einsatzzeit" : "Überlebenszeit im Run";
+            }
+
+            if (_summaryLootedItemsValue != null)
+            {
+                _summaryLootedItemsValue.text = summary.LootedItemCount == 1
+                    ? "1 Item"
+                    : string.Format(CultureInfo.InvariantCulture, "{0} Items", summary.LootedItemCount);
+            }
+
+            if (_summaryLootedItemsSub != null)
+            {
+                _summaryLootedItemsSub.text = summary.Survived
+                    ? "Im Run gesichert"
+                    : "Im Run eingesammelt";
+            }
+
+            if (_summaryEarnedCreditsValue != null)
+            {
+                _summaryEarnedCreditsValue.text = string.Format(CultureInfo.InvariantCulture, "+{0} CR", summary.EarnedCredits);
+            }
+
+            if (_summaryEarnedCreditsSub != null)
+            {
+                _summaryEarnedCreditsSub.text = summary.Survived
+                    ? "Einsatz-Prämie"
+                    : "Kein Einsatz-Bonus";
+            }
+
+            bool hasSplitBreakdown = summary.TotalKills == 0 || (summary.ZombieKills + summary.RaiderKills) > 0;
+
             if (_summaryKillsValue != null)
             {
-                _summaryKillsValue.text = summary.Kills.ToString(CultureInfo.InvariantCulture);
+                _summaryKillsValue.text = summary.TotalKills.ToString(CultureInfo.InvariantCulture);
             }
 
-            if (_summaryLootValue != null)
+            if (_summaryKillsSub != null)
             {
-                int securedValueCredits = ComputeStackListValueCredits(summary.RetainedToStash, cfg);
-                _summaryLootValue.text = string.Format(CultureInfo.InvariantCulture, "{0} CR", securedValueCredits);
+                _summaryKillsSub.text = summary.TotalKills == 1 ? "Gegner eliminiert" : "Alle Gegner";
             }
 
-            if (_summaryTotalXpValue != null)
+            if (_summaryZombiesValue != null)
             {
-                _summaryTotalXpValue.text = string.Format(CultureInfo.InvariantCulture, "{0} XP", summary.TotalXpAfter);
+                _summaryZombiesValue.text = hasSplitBreakdown
+                    ? summary.ZombieKills.ToString(CultureInfo.InvariantCulture)
+                    : "—";
             }
 
-            if (_summaryTotalCreditsValue != null)
+            if (_summaryZombiesSub != null)
             {
-                _summaryTotalCreditsValue.text = string.Format(CultureInfo.InvariantCulture, "{0} CR", summary.TotalCreditsAfter);
+                _summaryZombiesSub.text = hasSplitBreakdown
+                    ? "Infizierte eliminiert"
+                    : "Nicht aufgeschlüsselt";
             }
 
-            PopulateItemList(_summaryRetainedList, summary.RetainedToStash, cfg, "Keine Gegenstände in den Stash überführt.", "item-qty");
-            PopulateItemList(_summarySecureList, summary.SavedBySecureContainer, cfg, "Secure Container leer.", "item-qty-secure");
-            PopulateItemList(_summaryLostList, summary.LostOnDeath, cfg, "Kein Verlust.", "item-qty-lost");
+            if (_summaryRaiderValue != null)
+            {
+                _summaryRaiderValue.text = hasSplitBreakdown
+                    ? summary.RaiderKills.ToString(CultureInfo.InvariantCulture)
+                    : "—";
+            }
 
+            if (_summaryRaiderSub != null)
+            {
+                _summaryRaiderSub.text = hasSplitBreakdown
+                    ? "Plünderer eliminiert"
+                    : "Nicht aufgeschlüsselt";
+            }
+
+            if (_summaryHeadshotsValue != null)
+            {
+                _summaryHeadshotsValue.text = hasSplitBreakdown
+                    ? summary.HeadshotKills.ToString(CultureInfo.InvariantCulture)
+                    : "—";
+            }
+
+            if (_summaryHeadshotsSub != null)
+            {
+                if (!hasSplitBreakdown)
+                {
+                    _summaryHeadshotsSub.text = "Nicht aufgeschlüsselt";
+                }
+                else if (summary.TotalKills > 0)
+                {
+                    int pct = (int)Math.Round(summary.HeadshotRatePercent, MidpointRounding.AwayFromZero);
+                    _summaryHeadshotsSub.text = string.Format(CultureInfo.InvariantCulture, "{0} % Quote", pct);
+                }
+                else
+                {
+                    _summaryHeadshotsSub.text = "Keine Kills";
+                }
+            }
+
+            RenderXpProgress(summary);
             RenderCrewUpkeep(_lastSession.LastCrewUpkeep);
 
             SetVisible(_spectateSquadButton, _canSpectateTeammates);
@@ -344,6 +436,62 @@ namespace ZSE.Game.Runtime
                     : (_canSpectateTeammates
                         ? "EXTRAHIERT · Warte auf aktive Mitspieler … (Fortschritt gespeichert)"
                         : "Stash & Profil aktualisiert");
+            }
+        }
+
+        private void RenderXpProgress(RaidSummarySnapshot summary)
+        {
+            if (_summaryXpPanel != null)
+            {
+                _summaryXpPanel.EnableInClassList("xp-panel-levelup", summary.LeveledUp);
+            }
+
+            if (_summaryLevelLabel != null)
+            {
+                _summaryLevelLabel.text = string.Format(CultureInfo.InvariantCulture, "LEVEL {0}", summary.PlayerLevelAfter);
+            }
+
+            if (_summaryLevelUpBadge != null)
+            {
+                SetVisible(_summaryLevelUpBadge, summary.LeveledUp);
+                if (summary.LeveledUp)
+                {
+                    _summaryLevelUpBadge.text = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "LEVEL UP! · {0} → {1}",
+                        summary.PlayerLevelBefore,
+                        summary.PlayerLevelAfter);
+                }
+            }
+
+            if (_summaryRunXpLabel != null)
+            {
+                _summaryRunXpLabel.text = string.Format(CultureInfo.InvariantCulture, "+{0} XP in diesem Run", summary.EarnedXp);
+            }
+
+            if (_xpBarFill != null)
+            {
+                float fillPercent = Mathf.Clamp(summary.LevelProgress01 * 100f, 0f, 100f);
+                _xpBarFill.style.width = new Length(fillPercent, LengthUnit.Percent);
+                _xpBarFill.EnableInClassList("xp-bar-fill-levelup", summary.LeveledUp);
+            }
+
+            if (_summaryXpProgressText != null)
+            {
+                _summaryXpProgressText.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} / {1} XP",
+                    summary.XpInCurrentLevel,
+                    summary.XpPerLevel);
+            }
+
+            if (_summaryXpRemainingText != null)
+            {
+                _summaryXpRemainingText.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Noch {0} XP bis Level {1}",
+                    summary.XpToNextLevel,
+                    summary.PlayerLevelAfter + 1);
             }
         }
 
@@ -365,9 +513,6 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            _summaryCrewUpkeepLabel.style.marginBottom = 8f;
-            _summaryCrewUpkeepLabel.style.flexShrink = 0f;
-
             if (!string.IsNullOrWhiteSpace(upkeep.MessageDe))
             {
                 _summaryCrewUpkeepLabel.text = string.Format(CultureInfo.InvariantCulture, "CREW-RATIONEN: {0}", upkeep.MessageDe);
@@ -381,102 +526,6 @@ namespace ZSE.Game.Runtime
                 upkeep.FoodConsumed,
                 upkeep.WaterConsumed,
                 statusText);
-        }
-
-        private void PopulateItemList(
-            VisualElement container,
-            IReadOnlyList<ItemStack> items,
-            ItemsAndLoadoutsConfig config,
-            string emptyMessage,
-            string qtyClass)
-        {
-            if (container == null)
-            {
-                return;
-            }
-
-            container.Clear();
-            if (items == null || items.Count == 0)
-            {
-                var empty = new Label(emptyMessage);
-                empty.AddToClassList("empty-hint");
-                container.Add(empty);
-                return;
-            }
-
-            for (int i = 0; i < items.Count; i++)
-            {
-                ItemStack stack = items[i];
-                ItemDefinition def = null;
-                bool hasDef = config != null && config.TryGetItem(stack.ItemId, out def) && def != null;
-                ItemCategory cat = hasDef ? def.Category : ItemCategory.Loot;
-                string displayName = hasDef ? def.DisplayName : (config != null ? config.GetDisplayName(stack.ItemId) : stack.ItemId);
-
-                var row = new VisualElement();
-                row.AddToClassList("item-row");
-
-                var icon = new VisualElement();
-                icon.pickingMode = PickingMode.Ignore;
-                icon.style.width = 24f;
-                icon.style.height = 24f;
-                icon.style.marginRight = 8f;
-                icon.style.flexShrink = 0f;
-                icon.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
-                icon.style.backgroundRepeat = new BackgroundRepeat(Repeat.NoRepeat, Repeat.NoRepeat);
-                icon.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Center);
-                icon.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Center);
-                Texture2D tex = _iconLookup.Resolve(stack.ItemId, cat);
-                if (tex != null)
-                {
-                    icon.style.backgroundImage = new StyleBackground(tex);
-                }
-
-                var nameLabel = new Label(displayName);
-                nameLabel.AddToClassList("item-name");
-                nameLabel.style.flexGrow = 1f;
-
-                var qtyLabel = new Label(string.Format(CultureInfo.InvariantCulture, "x{0}", stack.Quantity));
-                qtyLabel.AddToClassList("item-qty");
-                if (!string.Equals(qtyClass, "item-qty", StringComparison.Ordinal))
-                {
-                    qtyLabel.AddToClassList(qtyClass);
-                }
-
-                row.Add(icon);
-                row.Add(nameLabel);
-
-                if (hasDef && def.ValueCredits > 0)
-                {
-                    var valLabel = new Label(string.Format(CultureInfo.InvariantCulture, "{0} CR", def.ValueCredits * stack.Quantity));
-                    valLabel.AddToClassList("empty-hint");
-                    valLabel.style.paddingTop = 0f;
-                    valLabel.style.marginLeft = 8f;
-                    valLabel.style.flexShrink = 0f;
-                    row.Add(valLabel);
-                }
-
-                row.Add(qtyLabel);
-                container.Add(row);
-            }
-        }
-
-        private static int ComputeStackListValueCredits(IReadOnlyList<ItemStack> items, ItemsAndLoadoutsConfig config)
-        {
-            if (items == null || config == null)
-            {
-                return 0;
-            }
-
-            int total = 0;
-            for (int i = 0; i < items.Count; i++)
-            {
-                if (config.TryGetItem(items[i].ItemId, out ItemDefinition def) && def.ValueCredits > 0 && items[i].Quantity > 0)
-                {
-                    total += def.ValueCredits * items[i].Quantity;
-                }
-            }
-
-            return total;
         }
 
         private static string FormatDurationMmSs(double seconds)
