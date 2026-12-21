@@ -1875,7 +1875,31 @@ namespace ZSE.Game.Runtime
                 worldMinBoundMeters: minBound,
                 worldMaxBoundMeters: maxBound);
 
+            int alivePlannedCount = 0;
+            for (int slot = 0; slot < group.AliveFlags.Length; slot++)
+            {
+                if (group.AliveFlags[slot])
+                {
+                    alivePlannedCount++;
+                }
+            }
+
             int activeCount = CountTotalLivingActiveZombies(coordinator);
+            int neededRoom = (activeCount + alivePlannedCount) - _livingWorldConfig.HardActiveZombieCap;
+            if (neededRoom > 0)
+            {
+                RecycleFarthestCalmOutdoorRoamers(neededRoom, group.Center, coordinator);
+                activeCount = CountTotalLivingActiveZombies(coordinator);
+            }
+
+            int minGuaranteed = Math.Min(alivePlannedCount, 12);
+            int minShortfall = (activeCount + minGuaranteed) - _livingWorldConfig.HardActiveZombieCap;
+            if (minShortfall > 0)
+            {
+                RecycleFarthestCalmOutdoorRoamers(minShortfall, group.Center, coordinator, allowAlertedFallback: true);
+                activeCount = CountTotalLivingActiveZombies(coordinator);
+            }
+
             for (int slot = 0; slot < group.PlannedSpecs.Count; slot++)
             {
                 if (!group.AliveFlags[slot] || activeCount >= _livingWorldConfig.HardActiveZombieCap)
@@ -2192,7 +2216,11 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private void RecycleFarthestCalmOutdoorRoamers(int count, Vector3 anchorPos, RaidGameCoordinator coordinator)
+        private void RecycleFarthestCalmOutdoorRoamers(
+            int count,
+            Vector3 anchorPos,
+            RaidGameCoordinator coordinator,
+            bool allowAlertedFallback = false)
         {
             _recycleTempBuffer.Clear();
             for (int i = 0; i < count; i++)
@@ -2202,7 +2230,10 @@ namespace ZSE.Game.Runtime
                 for (int j = 0; j < _activeOutdoorRoamers.Count; j++)
                 {
                     ZombieEnemyController cand = _activeOutdoorRoamers[j];
-                    if (cand == null || !cand.gameObject.activeInHierarchy || cand.IsChasingOrAttacking || _recycleTempBuffer.Contains(cand))
+                    if (cand == null ||
+                        !cand.gameObject.activeInHierarchy ||
+                        (!allowAlertedFallback && cand.IsChasingOrAttacking) ||
+                        _recycleTempBuffer.Contains(cand))
                     {
                         continue;
                     }
