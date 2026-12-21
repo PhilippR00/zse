@@ -64,6 +64,10 @@ namespace ZSE.Game.Runtime
         private Camera _cachedMainCamera;
         private ZombieAnimatorIkRelay _ikRelay;
         private readonly RaycastHit[] _ikFootHitsBuffer = new RaycastHit[4];
+        private readonly RaycastHit[] _losHitsBuffer = new RaycastHit[24];
+        private float _nextNavMeshRebindTime;
+        private const float NavMeshRebindRadiusMeters = 4.0f;
+        private const float NavMeshRebindCooldownSeconds = 1.0f;
         private bool _isDeadCorpseSettling;
         private float _deadCorpseElapsed;
         private const float DeadCorpseFallDuration = 0.72f;
@@ -302,10 +306,15 @@ namespace ZSE.Game.Runtime
 
         public void DeactivateToPool()
         {
-            if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
+            if (_agent != null)
             {
-                _agent.isStopped = true;
-                _agent.ResetPath();
+                if (_agent.enabled && _agent.isOnNavMesh)
+                {
+                    _agent.isStopped = true;
+                    _agent.ResetPath();
+                }
+
+                _agent.enabled = false;
             }
 
             ClearHordeMarchTarget();
@@ -427,6 +436,10 @@ namespace ZSE.Game.Runtime
         {
             _coordinator = FindAnyObjectByType<RaidGameCoordinator>();
             _playerCombat = FindAnyObjectByType<PlayerCombatBridge>();
+            if (IsAuthority)
+            {
+                EnsureAgentBoundToNavMesh();
+            }
         }
 
         private void Update()
@@ -592,22 +605,40 @@ namespace ZSE.Game.Runtime
             if (decision.ShouldAttackPlayer && decision.TargetEntityId >= 0 && decision.TargetEntityId < _squadTargetsBuffer.Count)
             {
                 RaidGameCoordinator.SquadCombatTarget hitTarget = _squadTargetsBuffer[decision.TargetEntityId];
-                TriggerAttackAnimation();
-                _coordinator.NotifySquadMemberAttackedByZombie(
-                    hitTarget.ClientId,
-                    decision.AttackDamage,
-                    decision.InfectionChance,
-                    _archetype,
-                    decision.AttackMoveSlowSeconds,
-                    decision.AttackMoveSlowMultiplier,
-                    decision.AttackCombatStaminaDrain,
-                    decision.AttackPlayerKnockbackMeters,
-                    selfPos);
+                float targetFootY = ResolveTargetFootY(hitTarget.Position, hitTarget.Transform);
+                bool agentReady = _agent != null && _agent.enabled && (_agent.isOnNavMesh || EnsureAgentBoundToNavMesh());
+                if (isActiveAndEnabled &&
+                    _state != null &&
+                    !_state.IsDead &&
+                    agentReady &&
+                    Mathf.Abs(targetFootY - selfPos.y) <= EnemyAgentState.MaxMeleeVerticalDeltaMeters &&
+                    HasUnobstructedMeleePath(selfPos, hitTarget.Position, hitTarget.Transform))
+                {
+                    TriggerAttackAnimation();
+                    _coordinator.NotifySquadMemberAttackedByZombie(
+                        hitTarget.ClientId,
+                        decision.AttackDamage,
+                        decision.InfectionChance,
+                        _archetype,
+                        decision.AttackMoveSlowSeconds,
+                        decision.AttackMoveSlowMultiplier,
+                        decision.AttackCombatStaminaDrain,
+                        decision.AttackPlayerKnockbackMeters,
+                        selfPos);
+                }
             }
             else if (decision.ShouldAttackRaider)
             {
                 RaiderEnemyController raider = FindCandidateRaider(decision.TargetEntityId);
-                if (raider != null && raider.IsAlive)
+                bool agentReady = _agent != null && _agent.enabled && (_agent.isOnNavMesh || EnsureAgentBoundToNavMesh());
+                if (isActiveAndEnabled &&
+                    _state != null &&
+                    !_state.IsDead &&
+                    agentReady &&
+                    raider != null &&
+                    raider.IsAlive &&
+                    Mathf.Abs(raider.WorldPosition.y - selfPos.y) <= EnemyAgentState.MaxMeleeVerticalDeltaMeters &&
+                    HasUnobstructedMeleePath(selfPos, raider.WorldPosition, raider.transform))
                 {
                     TriggerAttackAnimation();
                     raider.ApplyHostDamage(
@@ -804,12 +835,29 @@ namespace ZSE.Game.Runtime
 
             ApplyVisualProfileAndHitboxes();
 
+            _nextNavMeshRebindTime = 0f;
             if (_agent != null)
             {
                 _agent.enabled = true;
+                Vector3 targetSpawnPos = _spawnPosition;
+                if (!_agent.isOnNavMesh)
+                {
+                    if (NavMesh.SamplePosition(_spawnPosition, out NavMeshHit spawnHit, NavMeshRebindRadiusMeters, NavMesh.AllAreas))
+                    {
+                        targetSpawnPos = spawnHit.position;
+                        _agent.enabled = false;
+                        transform.SetPositionAndRotation(targetSpawnPos, _spawnRotation);
+                        _agent.enabled = true;
+                    }
+                    else
+                    {
+                        EnsureAgentBoundToNavMesh();
+                    }
+                }
+
                 if (_agent.isOnNavMesh)
                 {
-                    _agent.Warp(_spawnPosition);
+                    _agent.Warp(targetSpawnPos);
                     transform.rotation = _spawnRotation;
                     _agent.ResetPath();
                     _agent.isStopped = false;
@@ -827,11 +875,50 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        public bool EnsureAgentBoundToNavMesh()
+        {
+            if (_agent == null || !_agent.enabled)
+            {
+                return false;
+            }
+
+            if (_agent.isOnNavMesh)
+            {
+                return true;
+            }
+
+            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, NavMeshRebindRadiusMeters, NavMesh.AllAreas))
+            {
+                _agent.enabled = false;
+                transform.position = hit.position;
+                _agent.enabled = true;
+                return _agent.isOnNavMesh;
+            }
+
+            return false;
+        }
+
         private void ApplyNavigationDecision(EnemyTickDecision decision, float dt)
         {
-            if (_agent == null || !_agent.enabled || !_agent.isOnNavMesh)
+            if (_agent == null || !_agent.enabled)
             {
                 return;
+            }
+
+            if (!_agent.isOnNavMesh)
+            {
+                if (Time.time >= _nextNavMeshRebindTime)
+                {
+                    _nextNavMeshRebindTime = Time.time + NavMeshRebindCooldownSeconds;
+                    if (!EnsureAgentBoundToNavMesh())
+                    {
+                        return;
+                    }
+                }
+                else
+                {
+                    return;
+                }
             }
 
             if (decision.State == EnemyAiState.Dead)
@@ -1007,10 +1094,11 @@ namespace ZSE.Game.Runtime
             {
                 RaidGameCoordinator.SquadCombatTarget sq = _squadTargetsBuffer[i];
                 bool hasLos = CheckLineOfSight(selfPos, sq.Position, sq.Transform);
+                float targetFootY = ResolveTargetFootY(sq.Position, sq.Transform);
                 _hostileTargetsBuffer.Add(new AiTargetCandidate(
                     i,
                     CombatFaction.Player,
-                    new SimVector3(sq.Position.x, sq.Position.y, sq.Position.z),
+                    new SimVector3(sq.Position.x, targetFootY, sq.Position.z),
                     true,
                     hasLos,
                     1.0f,
@@ -1064,12 +1152,12 @@ namespace ZSE.Game.Runtime
             return null;
         }
 
-        private bool CheckLineOfSight(Vector3 selfPos, Vector3 targetPos, Transform targetTransform)
+        public bool CheckLineOfSight(Vector3 selfPos, Vector3 targetPos, Transform targetTransform)
         {
             float sightMul = _coordinator != null && _coordinator.Atmosphere != null
                 ? _coordinator.Atmosphere.EnemySightRangeMultiplier
                 : 1.0f;
-            float effectiveSight = _state.Config.SightRangeMeters * sightMul;
+            float effectiveSight = _state != null ? _state.Config.SightRangeMeters * sightMul : 14.0f * sightMul;
             float sqrRange = effectiveSight * effectiveSight;
             Vector3 flatDelta = targetPos - selfPos;
             flatDelta.y = 0f;
@@ -1078,32 +1166,93 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
+            return HasUnobstructedMeleePath(selfPos, targetPos, targetTransform);
+        }
+
+        public bool HasUnobstructedMeleePath(Vector3 selfPos, Vector3 targetPos, Transform targetTransform)
+        {
             Vector3 eyeOrigin = selfPos + (Vector3.up * _eyeHeight);
             Vector3 targetPoint = ResolveLosTargetPoint(targetPos, targetTransform);
-            Vector3 dir = targetPoint - eyeOrigin;
+            return HasUnobstructedRay(eyeOrigin, targetPoint, targetTransform, out _, out _);
+        }
+
+        private bool HasUnobstructedRay(
+            Vector3 origin,
+            Vector3 targetPoint,
+            Transform targetTransform,
+            out RaycastHit blockingHit,
+            out bool hasBlockingHit)
+        {
+            blockingHit = default;
+            hasBlockingHit = false;
+
+            Vector3 dir = targetPoint - origin;
             float dist = dir.magnitude;
             if (dist <= 0.1f)
             {
                 return true;
             }
 
-            if (Physics.Raycast(eyeOrigin, dir / dist, out RaycastHit hit, dist, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            int hitCount = Physics.RaycastNonAlloc(
+                origin,
+                dir / dist,
+                _losHitsBuffer,
+                dist,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+
+            float nearestDist = float.MaxValue;
+            int nearestIndex = -1;
+            for (int i = 0; i < hitCount; i++)
             {
-                if (hit.transform == transform || hit.transform.IsChildOf(transform))
+                RaycastHit h = _losHitsBuffer[i];
+                Transform ht = h.transform;
+                if (ht == null || h.collider == null || h.collider.isTrigger)
                 {
-                    return true;
+                    continue;
                 }
 
-                if (targetTransform != null &&
-                    (hit.transform == targetTransform || hit.transform.IsChildOf(targetTransform)))
+                if (ht == transform || ht.IsChildOf(transform))
                 {
-                    return true;
+                    continue;
                 }
 
-                return false;
+                if (h.distance < nearestDist)
+                {
+                    nearestDist = h.distance;
+                    nearestIndex = i;
+                }
             }
 
-            return true;
+            if (nearestIndex < 0)
+            {
+                return hitCount < _losHitsBuffer.Length;
+            }
+
+            RaycastHit nearest = _losHitsBuffer[nearestIndex];
+            if (targetTransform != null &&
+                (nearest.transform == targetTransform || nearest.transform.IsChildOf(targetTransform)))
+            {
+                return hitCount < _losHitsBuffer.Length;
+            }
+
+            blockingHit = nearest;
+            hasBlockingHit = true;
+            return false;
+        }
+
+        private static float ResolveTargetFootY(Vector3 targetPos, Transform targetTransform)
+        {
+            if (targetTransform != null)
+            {
+                ThirdPersonCapsuleController playerCc = targetTransform.GetComponent<ThirdPersonCapsuleController>();
+                if (playerCc != null)
+                {
+                    return playerCc.FootWorldPosition.y;
+                }
+            }
+
+            return targetPos.y;
         }
 
         private void EnableSkinnedMeshOffscreenBounds()

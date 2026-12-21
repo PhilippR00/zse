@@ -309,6 +309,7 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public sealed class RaiderAgentState
     {
+        public const float MaxMeleeVerticalDeltaMeters = 1.85f;
         private const double NoiseMemorySeconds = 4.5;
         private const float ArrivalToleranceMeters = 1.4f;
         private const uint RoamSeedSalt = 0x52524F4Du;
@@ -665,7 +666,9 @@ namespace ZSE.Core.Simulation
             NoiseEvent emitted = default;
             bool hasNoise = false;
 
-            if (distToTarget <= Config.AttackRangeMeters && _attackCooldownRemaining <= 0f)
+            if (distToTarget <= Config.AttackRangeMeters &&
+                IsWithinMeleeVerticalReach(selfPosition, target.Position) &&
+                _attackCooldownRemaining <= 0f)
             {
                 strike = true;
                 AttacksPerformed++;
@@ -707,6 +710,12 @@ namespace ZSE.Core.Simulation
                 hasEmittedNoise: hasNoise,
                 facingTargetPosition: target.Position,
                 hasFacingTarget: true);
+        }
+
+        private static bool IsWithinMeleeVerticalReach(SimVector3 selfPosition, SimVector3 targetPosition)
+        {
+            float verticalDelta = Math.Abs(targetPosition.Y - selfPosition.Y);
+            return SimMath.IsFinite(verticalDelta) && verticalDelta <= MaxMeleeVerticalDeltaMeters;
         }
 
         private bool TrySelectBestVisibleTarget(
