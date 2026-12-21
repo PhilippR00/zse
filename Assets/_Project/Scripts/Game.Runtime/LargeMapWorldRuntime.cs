@@ -1536,10 +1536,12 @@ namespace ZSE.Game.Runtime
                     rawPos = groundHit.point;
                 }
 
-                if (NavMesh.SamplePosition(rawPos, out NavMeshHit navHit, 12f, NavMesh.AllAreas))
+                if (!NavMesh.SamplePosition(rawPos, out NavMeshHit navHit, 12f, NavMesh.AllAreas))
                 {
-                    rawPos = navHit.position;
+                    continue;
                 }
+
+                rawPos = navHit.position;
 
                 GameObject inst = Instantiate(prefab, rawPos, Quaternion.Euler(0f, member.YawDegrees, 0f), container);
                 inst.name = $"HordeW{wave.WaveIndex}_{member.Archetype}_{i + 1:00}";
@@ -2496,6 +2498,13 @@ namespace ZSE.Game.Runtime
             int wanderingMemberSlot = -1,
             ZombieSpawnContext spawnContext = ZombieSpawnContext.OutdoorStreet)
         {
+            if (!NavMesh.SamplePosition(spawnPosition, out NavMeshHit navHit, 4.0f, NavMesh.AllAreas))
+            {
+                return null;
+            }
+
+            spawnPosition = navHit.position;
+
             Stack<ZombieEnemyController> pool = GetArchetypePool(archetype);
             ZombieEnemyController ctrl = null;
             while (pool.Count > 0 && ctrl == null)

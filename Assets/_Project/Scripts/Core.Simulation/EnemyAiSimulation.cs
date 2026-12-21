@@ -1174,6 +1174,7 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public sealed class EnemyAgentState
     {
+        public const float MaxMeleeVerticalDeltaMeters = 1.85f;
         private const double NoiseMemorySeconds = 4.0;
         private const float ArrivalToleranceMeters = 1.25f;
         private const uint RoamSeedSalt = 0x5A524F4Du;
@@ -1663,7 +1664,9 @@ namespace ZSE.Core.Simulation
 
             if (ActiveSpecialPhase == EnemySpecialPhase.BruiserCharging)
             {
-                if (seesTarget && bestDist <= Config.AttackRangeMeters)
+                if (seesTarget &&
+                    bestDist <= Config.AttackRangeMeters &&
+                    IsWithinMeleeVerticalReach(selfPosition, bestTarget.Position))
                 {
                     _chargeActiveRemainingSeconds = 0f;
                     _chargeRecoveryRemainingSeconds = Config.ChargeRecoverySeconds;
@@ -1869,7 +1872,8 @@ namespace ZSE.Core.Simulation
                         false);
                 }
 
-                if (bestDist <= Config.AttackRangeMeters)
+                if (bestDist <= Config.AttackRangeMeters &&
+                    IsWithinMeleeVerticalReach(selfPosition, bestTarget.Position))
                 {
                     State = EnemyAiState.Attack;
                     bool performAttack = false;
@@ -2136,6 +2140,12 @@ namespace ZSE.Core.Simulation
                 0f,
                 IsFrenzied,
                 emittedDoorKnock);
+        }
+
+        private static bool IsWithinMeleeVerticalReach(SimVector3 selfPosition, SimVector3 targetPosition)
+        {
+            float verticalDelta = Math.Abs(targetPosition.Y - selfPosition.Y);
+            return SimMath.IsFinite(verticalDelta) && verticalDelta <= MaxMeleeVerticalDeltaMeters;
         }
 
         private float GetEffectiveChaseSpeed() =>

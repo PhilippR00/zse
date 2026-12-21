@@ -33,6 +33,7 @@
     <Compile Include="LivingWorldDirectorTests.cs" />
     <Compile Include="ZombieVariationsAndDirectorPhase2Tests.cs" />
     <Compile Include="ZombieArchetypesAiTests.cs" />
+    <Compile Include="EnemyAttackOcclusionAndVerticalityTests.cs" />
   </ItemGroup>
 
 </Project>

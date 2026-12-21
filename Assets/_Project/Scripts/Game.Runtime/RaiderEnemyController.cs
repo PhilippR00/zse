@@ -94,6 +94,10 @@ namespace ZSE.Game.Runtime
         private readonly List<ZombieEnemyController> _candidateZombiesBuffer = new List<ZombieEnemyController>(16);
         private readonly List<RaidGameCoordinator.SquadCombatTarget> _squadTargetsBuffer = new List<RaidGameCoordinator.SquadCombatTarget>(4);
         private readonly RaycastHit[] _corpseGroundHitsBuffer = new RaycastHit[4];
+        private readonly RaycastHit[] _losHitsBuffer = new RaycastHit[24];
+        private float _nextNavMeshRebindTime;
+        private const float NavMeshRebindRadiusMeters = 4.0f;
+        private const float NavMeshRebindCooldownSeconds = 1.0f;
         private bool _isDeadCorpseSettling;
         private float _deadCorpseElapsed;
         private const float DeadCorpseFallDuration = 0.72f;
@@ -202,6 +206,10 @@ namespace ZSE.Game.Runtime
         {
             _coordinator = FindAnyObjectByType<RaidGameCoordinator>();
             _playerCombat = FindAnyObjectByType<PlayerCombatBridge>();
+            if (IsAuthority)
+            {
+                EnsureAgentBoundToNavMesh();
+            }
         }
 
         private void Update()
@@ -482,12 +490,30 @@ namespace ZSE.Game.Runtime
             ResolveHeadBones();
             SyncHeadHitboxTransform();
 
+            _nextNavMeshRebindTime = 0f;
             if (_agent != null)
             {
                 _agent.enabled = true;
+                Vector3 targetSpawnPos = _spawnPosition;
+                if (!_agent.isOnNavMesh)
+                {
+                    if (NavMesh.SamplePosition(_spawnPosition, out NavMeshHit spawnHit, NavMeshRebindRadiusMeters, NavMesh.AllAreas))
+                    {
+                        targetSpawnPos = spawnHit.position;
+                        _agent.enabled = false;
+                        transform.SetPositionAndRotation(targetSpawnPos, _spawnRotation);
+                        _agent.enabled = true;
+                    }
+                    else
+                    {
+                        EnsureAgentBoundToNavMesh();
+                    }
+                }
+
                 if (_agent.isOnNavMesh)
                 {
-                    _agent.Warp(_spawnPosition);
+                    _agent.Warp(targetSpawnPos);
+                    transform.rotation = _spawnRotation;
                     _agent.ResetPath();
                     _agent.isStopped = false;
                 }
@@ -533,10 +559,11 @@ namespace ZSE.Game.Runtime
                 Vector3 d = sq.Position - selfPos;
                 d.y = 0f;
                 bool hasLos = d.sqrMagnitude <= maxPlayerSightSq && CheckLineOfSight(selfPos, sq.Position, sq.Transform);
+                float targetFootY = ResolveTargetFootY(sq.Position, sq.Transform);
                 _candidatesBuffer.Add(new AiTargetCandidate(
                     i,
                     CombatFaction.Player,
-                    new SimVector3(sq.Position.x, sq.Position.y, sq.Position.z),
+                    new SimVector3(sq.Position.x, targetFootY, sq.Position.z),
                     true,
                     hasLos,
                     1.0f,
@@ -578,22 +605,67 @@ namespace ZSE.Game.Runtime
 
         private void ExecuteHostAttack(RaiderTickDecision decision, Vector3 selfPos)
         {
+            if (!isActiveAndEnabled || _state == null || _state.IsDead)
+            {
+                return;
+            }
+
+            bool agentReady = _agent != null && _agent.enabled && (_agent.isOnNavMesh || EnsureAgentBoundToNavMesh());
+            if (!agentReady)
+            {
+                return;
+            }
+
             Transform weaponAnchor = ActiveWeaponOriginAnchor;
             Vector3 origin = weaponAnchor != null
                 ? weaponAnchor.position
                 : (selfPos + (Vector3.up * (_eyeHeight - 0.12f)) + (transform.forward * 0.45f));
-
-            TriggerAttackAnimation(decision.IsRangedShot);
 
             if (decision.TargetFaction == CombatFaction.Player)
             {
                 if (decision.TargetEntityId >= 0 && decision.TargetEntityId < _squadTargetsBuffer.Count)
                 {
                     RaidGameCoordinator.SquadCombatTarget sqTarget = _squadTargetsBuffer[decision.TargetEntityId];
-                    Vector3 targetPos = sqTarget.Position + Vector3.up * 1.15f;
+                    Vector3 targetPos = ResolveLosTargetPoint(sqTarget.Position, sqTarget.Transform);
                     Vector3 shotDir = (targetPos - origin).sqrMagnitude > 0.0001f
                         ? (targetPos - origin).normalized
                         : transform.forward;
+
+                    if (decision.IsRangedShot)
+                    {
+                        TriggerAttackAnimation(true);
+                        if (!HasUnobstructedRay(origin, targetPos, sqTarget.Transform, out RaycastHit wallHit, out bool hasWallHit))
+                        {
+                            Vector3 blockedPoint = hasWallHit ? wallHit.point : targetPos;
+                            Vector3 blockedNormal = hasWallHit ? wallHit.normal : -shotDir;
+                            CombatSurfaceType blockedSurface = hasWallHit
+                                ? CombatSurfaceClassifier.Classify(wallHit.collider, wallHit.point)
+                                : CombatSurfaceType.None;
+                            PlayRaiderAttackVfxAndAudio(
+                                origin,
+                                shotDir,
+                                blockedPoint,
+                                blockedNormal,
+                                blockedSurface,
+                                CombatHitZone.Body,
+                                isRanged: true,
+                                isKill: false,
+                                notifyNetwork: true);
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        float targetFootY = ResolveTargetFootY(sqTarget.Position, sqTarget.Transform);
+                        if (Mathf.Abs(targetFootY - selfPos.y) > RaiderAgentState.MaxMeleeVerticalDeltaMeters ||
+                            !HasUnobstructedMeleePath(selfPos, sqTarget.Position, sqTarget.Transform))
+                        {
+                            return;
+                        }
+
+                        TriggerAttackAnimation(false);
+                    }
+
                     _coordinator?.NotifySquadMemberAttackedByRaider(sqTarget.ClientId, decision.AttackDamage, decision.BleedChanceOnPlayerHit, _state.Style);
                     PlayRaiderAttackVfxAndAudio(
                         origin,
@@ -619,6 +691,41 @@ namespace ZSE.Game.Runtime
                     Vector3 shotDir = (targetPos - origin).sqrMagnitude > 0.0001f
                         ? (targetPos - origin).normalized
                         : transform.forward;
+
+                    if (decision.IsRangedShot)
+                    {
+                        TriggerAttackAnimation(true);
+                        if (!HasUnobstructedRay(origin, targetPos, targetZombie.transform, out RaycastHit wallHit, out bool hasWallHit))
+                        {
+                            Vector3 blockedPoint = hasWallHit ? wallHit.point : targetPos;
+                            Vector3 blockedNormal = hasWallHit ? wallHit.normal : -shotDir;
+                            CombatSurfaceType blockedSurface = hasWallHit
+                                ? CombatSurfaceClassifier.Classify(wallHit.collider, wallHit.point)
+                                : CombatSurfaceType.None;
+                            PlayRaiderAttackVfxAndAudio(
+                                origin,
+                                shotDir,
+                                blockedPoint,
+                                blockedNormal,
+                                blockedSurface,
+                                CombatHitZone.Body,
+                                isRanged: true,
+                                isKill: false,
+                                notifyNetwork: true);
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        if (Mathf.Abs(targetZombie.WorldPosition.y - selfPos.y) > RaiderAgentState.MaxMeleeVerticalDeltaMeters ||
+                            !HasUnobstructedMeleePath(selfPos, targetZombie.WorldPosition, targetZombie.transform))
+                        {
+                            return;
+                        }
+
+                        TriggerAttackAnimation(false);
+                    }
+
                     float zombieKnockback = decision.IsRangedShot ? 0.36f : 0.42f;
                     bool targetKilled = targetZombie.ApplyHostDamage(
                         decision.AttackDamage,
@@ -794,11 +901,50 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        public bool EnsureAgentBoundToNavMesh()
+        {
+            if (_agent == null || !_agent.enabled)
+            {
+                return false;
+            }
+
+            if (_agent.isOnNavMesh)
+            {
+                return true;
+            }
+
+            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, NavMeshRebindRadiusMeters, NavMesh.AllAreas))
+            {
+                _agent.enabled = false;
+                transform.position = hit.position;
+                _agent.enabled = true;
+                return _agent.isOnNavMesh;
+            }
+
+            return false;
+        }
+
         private void ApplyNavigationDecision(RaiderTickDecision decision)
         {
-            if (_agent == null || !_agent.enabled || !_agent.isOnNavMesh)
+            if (_agent == null || !_agent.enabled)
             {
                 return;
+            }
+
+            if (!_agent.isOnNavMesh)
+            {
+                if (Time.time >= _nextNavMeshRebindTime)
+                {
+                    _nextNavMeshRebindTime = Time.time + NavMeshRebindCooldownSeconds;
+                    if (!EnsureAgentBoundToNavMesh())
+                    {
+                        return;
+                    }
+                }
+                else
+                {
+                    return;
+                }
             }
 
             if (decision.State == RaiderAiState.Dead)
@@ -955,12 +1101,12 @@ namespace ZSE.Game.Runtime
             return minSq;
         }
 
-        private bool CheckLineOfSight(Vector3 selfPos, Vector3 targetPos, Transform targetTransform)
+        public bool CheckLineOfSight(Vector3 selfPos, Vector3 targetPos, Transform targetTransform)
         {
             float sightMul = _coordinator != null && _coordinator.Atmosphere != null
                 ? _coordinator.Atmosphere.EnemySightRangeMultiplier
                 : 1.0f;
-            float effectiveSight = _state.Config.SightRangeMeters * sightMul;
+            float effectiveSight = _state != null ? _state.Config.SightRangeMeters * sightMul : 26.0f * sightMul;
             Vector3 flatDelta = targetPos - selfPos;
             flatDelta.y = 0f;
             if (flatDelta.sqrMagnitude > effectiveSight * effectiveSight)
@@ -968,32 +1114,93 @@ namespace ZSE.Game.Runtime
                 return false;
             }
 
+            return HasUnobstructedMeleePath(selfPos, targetPos, targetTransform);
+        }
+
+        public bool HasUnobstructedMeleePath(Vector3 selfPos, Vector3 targetPos, Transform targetTransform)
+        {
             Vector3 eyeOrigin = selfPos + (Vector3.up * _eyeHeight);
             Vector3 targetPoint = ResolveLosTargetPoint(targetPos, targetTransform);
-            Vector3 dir = targetPoint - eyeOrigin;
+            return HasUnobstructedRay(eyeOrigin, targetPoint, targetTransform, out _, out _);
+        }
+
+        private bool HasUnobstructedRay(
+            Vector3 origin,
+            Vector3 targetPoint,
+            Transform targetTransform,
+            out RaycastHit blockingHit,
+            out bool hasBlockingHit)
+        {
+            blockingHit = default;
+            hasBlockingHit = false;
+
+            Vector3 dir = targetPoint - origin;
             float dist = dir.magnitude;
-            if (dist <= 0.15f)
+            if (dist <= 0.1f)
             {
                 return true;
             }
 
-            if (Physics.Raycast(eyeOrigin, dir / dist, out RaycastHit hit, dist, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            int hitCount = Physics.RaycastNonAlloc(
+                origin,
+                dir / dist,
+                _losHitsBuffer,
+                dist,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+
+            float nearestDist = float.MaxValue;
+            int nearestIndex = -1;
+            for (int i = 0; i < hitCount; i++)
             {
-                if (hit.transform == transform || hit.transform.IsChildOf(transform))
+                RaycastHit h = _losHitsBuffer[i];
+                Transform ht = h.transform;
+                if (ht == null || h.collider == null || h.collider.isTrigger)
                 {
-                    return true;
+                    continue;
                 }
 
-                if (targetTransform != null &&
-                    (hit.transform == targetTransform || hit.transform.IsChildOf(targetTransform)))
+                if (ht == transform || ht.IsChildOf(transform))
                 {
-                    return true;
+                    continue;
                 }
 
-                return false;
+                if (h.distance < nearestDist)
+                {
+                    nearestDist = h.distance;
+                    nearestIndex = i;
+                }
             }
 
-            return true;
+            if (nearestIndex < 0)
+            {
+                return hitCount < _losHitsBuffer.Length;
+            }
+
+            RaycastHit nearest = _losHitsBuffer[nearestIndex];
+            if (targetTransform != null &&
+                (nearest.transform == targetTransform || nearest.transform.IsChildOf(targetTransform)))
+            {
+                return hitCount < _losHitsBuffer.Length;
+            }
+
+            blockingHit = nearest;
+            hasBlockingHit = true;
+            return false;
+        }
+
+        private static float ResolveTargetFootY(Vector3 targetPos, Transform targetTransform)
+        {
+            if (targetTransform != null)
+            {
+                ThirdPersonCapsuleController playerCc = targetTransform.GetComponent<ThirdPersonCapsuleController>();
+                if (playerCc != null)
+                {
+                    return playerCc.FootWorldPosition.y;
+                }
+            }
+
+            return targetPos.y;
         }
 
         private void SpawnLootPouch()

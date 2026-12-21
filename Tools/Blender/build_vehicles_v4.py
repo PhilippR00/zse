@@ -896,7 +896,8 @@ def map_plate_uv(obj, flip_x=False):
 
 def make_bevel_box(name, size, loc=(0, 0, 0), rot=(0, 0, 0), mat="Mat_Veh_V4_Trim",
                    tile=None, livery=None, body_bounds=None, bevel=0.012, segs=1,
-                   tex_paths=None, paint_tint=(0.30, 0.36, 0.44, 1.0), sub_u=(0.0, 1.0), smooth=True):
+                   tex_paths=None, paint_tint=(0.30, 0.36, 0.44, 1.0),
+                   sub_u=(0.0, 1.0), sub_v=(0.0, 1.0), smooth=True):
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
@@ -912,7 +913,8 @@ def make_bevel_box(name, size, loc=(0, 0, 0), rot=(0, 0, 0), mat="Mat_Veh_V4_Tri
     obj.location = Vector(loc)
     obj.rotation_euler = Euler(rot, "XYZ")
     assign_mat_and_tile(obj, mat, tex_paths=tex_paths, tile_name=tile, livery_zone=livery,
-                        body_bounds=body_bounds, paint_tint=paint_tint, sub_u=sub_u, smooth_all=smooth)
+                        body_bounds=body_bounds, paint_tint=paint_tint,
+                        sub_u=sub_u, sub_v=sub_v, smooth_all=smooth)
     return obj
 
 
@@ -968,6 +970,33 @@ def make_quad_slab(name, corners_4, thick_vec, mat="Mat_VehicleGlass_Dark", tile
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
     assign_mat_and_tile(obj, mat, tex_paths=tex_paths, tile_name=tile, paint_tint=paint_tint, smooth_all=True)
+    return obj
+
+
+def make_hexa_prism(name, ring0_4, ring1_4, mat="Mat_Veh_V4_Trim", tile=None,
+                    body_bounds=None, tex_paths=None, paint_tint=(0.70, 0.72, 0.70, 1.0),
+                    sub_u=(0.0, 1.0), sub_v=(0.0, 1.0), smooth=False, bevel=0.0):
+    """Creates a watertight closed 8-vertex hexahedral prism between two 4-corner quads."""
+    bm = bmesh.new()
+    r0 = [bm.verts.new(Vector(p)) for p in ring0_4]
+    r1 = [bm.verts.new(Vector(p)) for p in ring1_4]
+    bm.faces.new(r0)
+    bm.faces.new(list(reversed(r1)))
+    for i in range(4):
+        ni = (i + 1) % 4
+        bm.faces.new((r0[i], r0[ni], r1[ni], r1[i]))
+    if bevel > 0.0:
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=1,
+                        profile=0.5, affect="EDGES", clamp_overlap=True)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    assign_mat_and_tile(obj, mat, tex_paths=tex_paths, tile_name=tile,
+                        body_bounds=body_bounds, paint_tint=paint_tint,
+                        sub_u=sub_u, sub_v=sub_v, smooth_all=smooth)
     return obj
 
 
@@ -1571,6 +1600,10 @@ def build_monocoque_body(spec, g_stations, tex_paths, paint_tint=(0.30, 0.36, 0.
     # 3) Curved Hood Deck (yf .. g_y0) & Optional Sedan Trunk Deck (g_y1 .. yr)
     nx_cols = 8  # 8 quads across width -> silky-smooth rounded European bow nose, windshield & taillights!
     xs_frac = [-1.0 + 2.0 * (c / float(nx_cols)) for c in range(nx_cols + 1)]
+    rear_xs_frac = list(xs_frac)
+    if is_open_van:
+        # Narrower crisp Sprinter D-pillars (c=0 left, c=7 right) framing the wide open rear cargo bay!
+        rear_xs_frac = [-1.0, -0.82, -0.55, -0.275, 0.0, 0.275, 0.55, 0.82, 1.0]
 
     def build_deck_span(i_start, i_end, crown_h=0.042, tag_fn=None, mat_override=None, liv_override=None):
         rows = []
@@ -1628,6 +1661,17 @@ def build_monocoque_body(spec, g_stations, tex_paths, paint_tint=(0.30, 0.36, 0.
     trunk_rows = None
     if i_g1 < n_st - 1:
         trunk_rows = build_deck_span(i_g1, n_st - 1, crown_h=0.026)
+        if is_open_van:
+            # Remove the 6cm rear belt deck shelf spanning across the open cargo doorway (keep c=0, c=7 pillars!)
+            for f in bm.faces:
+                if f.is_valid:
+                    f.normal_update()
+            t_del = [f for f in bm.faces if f.is_valid and f.calc_center_median().y > g_y1 - 1e-3
+                     and abs(f.calc_center_median().x) < (stations[-1]["x_belt"] * 0.80)
+                     and f.calc_center_median().z > spec["belt_pts"][-1][1] - 0.05
+                     and f.normal.z > 0.6]
+            if t_del:
+                bmesh.ops.delete(bm, geom=t_del, context="FACES_ONLY")
 
     # 4) Curved Front & Rear Bumper/Fascia Grids (SINGLE watertight curved nose & tail!)
     def build_end_fascia(is_front):
@@ -1638,6 +1682,7 @@ def build_monocoque_body(spec, g_stations, tex_paths, paint_tint=(0.30, 0.36, 0.
         edge_ps = (0, 4, 5, 6, 7, 8)
         bulge = spec.get("nose_bulge", 0.068) if is_front else spec.get("tail_bulge", 0.052)
         dir_y = -1.0 if is_front else 1.0
+        end_xs = xs_frac if (is_front or not is_open_van) else rear_xs_frac
         grid = []
         for pi in edge_ps:
             vl = l_rings[i][pi]
@@ -1651,7 +1696,7 @@ def build_monocoque_body(spec, g_stations, tex_paths, paint_tint=(0.30, 0.36, 0.
                 continue
             row = [vl]
             for c in range(1, nx_cols):
-                xf = xs_frac[c]
+                xf = end_xs[c]
                 px = xf * vr.co.x
                 py = vr.co.y + dir_y * bulge * (1.0 - xf * xf)
                 pz = vr.co.z
@@ -1671,6 +1716,7 @@ def build_monocoque_body(spec, g_stations, tex_paths, paint_tint=(0.30, 0.36, 0.
         grille_faces = []
         intake_faces = []
         hl_l_faces, hl_r_faces = [], []
+        open_rear_del_fs = []
         for ri in range(len(grid) - 1):
             r0, r1 = grid[ri], grid[ri + 1]
             pi_top = edge_ps[ri + 1]
@@ -1683,6 +1729,11 @@ def build_monocoque_body(spec, g_stations, tex_paths, paint_tint=(0.30, 0.36, 0.
                 try:
                     f = bm.faces.new(verts)
                 except ValueError:
+                    continue
+
+                if (not is_front) and is_open_van and pi_top in (7, 8) and 1 <= c <= nx_cols - 2:
+                    # Exact rear doorway lower cutout (keeps full bumper pi=4,5,6 intact up to z=0.70!)
+                    open_rear_del_fs.append(f)
                     continue
 
                 if ri == 0:
@@ -1712,12 +1763,18 @@ def build_monocoque_body(spec, g_stations, tex_paths, paint_tint=(0.30, 0.36, 0.
                                      **mat_b_kwargs)
                     if pi_top == 7:
                         hl_r_faces.append(f)
-                elif (not is_front) and pi_top == 7 and c in (0, 1):
+                elif (not is_front) and is_open_van and pi_top in (7, 8) and c == 0:
+                    _set_face_mat_uv(bm, f, mesh, mat_body, uv_layer, **mat_b_kwargs)
+                    hl_l_faces.append(f)
+                elif (not is_front) and is_open_van and pi_top in (7, 8) and c == nx_cols - 1:
+                    _set_face_mat_uv(bm, f, mesh, mat_body, uv_layer, **mat_b_kwargs)
+                    hl_r_faces.append(f)
+                elif (not is_front) and (not is_open_van) and pi_top == 7 and c in (0, 1):
                     _set_face_mat_uv(bm, f, mesh, mat_body, uv_layer,
                                      uv_box=("xz", -1.0, 1.0, spec["sill_z"], z_max) if (is_rtw_cab or is_police) else None,
                                      **mat_b_kwargs)
                     hl_l_faces.append(f)
-                elif (not is_front) and pi_top == 7 and c in (nx_cols - 2, nx_cols - 1):
+                elif (not is_front) and (not is_open_van) and pi_top == 7 and c in (nx_cols - 2, nx_cols - 1):
                     _set_face_mat_uv(bm, f, mesh, mat_body, uv_layer,
                                      uv_box=("xz", -1.0, 1.0, spec["sill_z"], z_max) if (is_rtw_cab or is_police) else None,
                                      **mat_b_kwargs)
@@ -1734,6 +1791,9 @@ def build_monocoque_body(spec, g_stations, tex_paths, paint_tint=(0.30, 0.36, 0.
                         uv_b = ("xz", -1.0, 1.0, 0.8, 1.35)
                     _set_face_mat_uv(bm, f, mesh, m_u, uv_layer, tex_paths=tex_paths,
                                      paint_tint=paint_tint, livery=l_u, body_bounds=bb_u, uv_box=uv_b, smooth=True)
+
+        if open_rear_del_fs:
+            bmesh.ops.delete(bm, geom=open_rear_del_fs, context="FACES_ONLY")
 
         # Recess grille, lower intake, headlights/taillights directly into fascia!
         if is_front:
@@ -1774,18 +1834,34 @@ def build_monocoque_body(spec, g_stations, tex_paths, paint_tint=(0.30, 0.36, 0.
         else:
             if hl_l_faces:
                 hx_e = st["x_shldr"]
-                _recess_face_patch(bm, hl_l_faces, mesh, uv_layer, depth=0.006,
-                                   pane_mat="Mat_Veh_V4_Trim", pane_tile="taillight_optic",
-                                   rim_mat="Mat_Veh_V4_Trim", rim_tile="dark_metal",
-                                   tex_paths=tex_paths, recess_dir=(0.0, -1.0, 0.0),
-                                   pane_uv_box=("xz", -hx_e, -hx_e * 0.50, st["z_belly"], st["z_shldr"]))
+                if is_open_van:
+                    tl_x0, tl_x1 = -st["x_belly"], -st["x_shldr"] * 0.82
+                    _recess_face_patch(bm, hl_l_faces, mesh, uv_layer, depth=0.005,
+                                       pane_mat="Mat_Veh_V4_Trim", pane_tile="taillight_optic",
+                                       rim_mat="Mat_Veh_V4_Trim", rim_tile="bumper_plastic",
+                                       tex_paths=tex_paths, recess_dir=(0.0, -1.0, 0.0),
+                                       pane_uv_box=("xz", tl_x0, tl_x1, st["z_belly"], st["z_belt"]))
+                else:
+                    _recess_face_patch(bm, hl_l_faces, mesh, uv_layer, depth=0.006,
+                                       pane_mat="Mat_Veh_V4_Trim", pane_tile="taillight_optic",
+                                       rim_mat="Mat_Veh_V4_Trim", rim_tile="dark_metal",
+                                       tex_paths=tex_paths, recess_dir=(0.0, -1.0, 0.0),
+                                       pane_uv_box=("xz", -hx_e, -hx_e * 0.50, st["z_belly"], st["z_shldr"]))
             if hl_r_faces:
                 hx_e = st["x_shldr"]
-                _recess_face_patch(bm, hl_r_faces, mesh, uv_layer, depth=0.006,
-                                   pane_mat="Mat_Veh_V4_Trim", pane_tile="taillight_optic",
-                                   rim_mat="Mat_Veh_V4_Trim", rim_tile="dark_metal",
-                                   tex_paths=tex_paths, recess_dir=(0.0, -1.0, 0.0),
-                                   pane_uv_box=("xz", hx_e * 0.50, hx_e, st["z_belly"], st["z_shldr"]))
+                if is_open_van:
+                    tl_x0, tl_x1 = st["x_shldr"] * 0.82, st["x_belly"]
+                    _recess_face_patch(bm, hl_r_faces, mesh, uv_layer, depth=0.005,
+                                       pane_mat="Mat_Veh_V4_Trim", pane_tile="taillight_optic",
+                                       rim_mat="Mat_Veh_V4_Trim", rim_tile="bumper_plastic",
+                                       tex_paths=tex_paths, recess_dir=(0.0, -1.0, 0.0),
+                                       pane_uv_box=("xz", tl_x0, tl_x1, st["z_belly"], st["z_belt"]))
+                else:
+                    _recess_face_patch(bm, hl_r_faces, mesh, uv_layer, depth=0.006,
+                                       pane_mat="Mat_Veh_V4_Trim", pane_tile="taillight_optic",
+                                       rim_mat="Mat_Veh_V4_Trim", rim_tile="dark_metal",
+                                       tex_paths=tex_paths, recess_dir=(0.0, -1.0, 0.0),
+                                       pane_uv_box=("xz", hx_e * 0.50, hx_e, st["z_belly"], st["z_shldr"]))
         return grid
 
     front_grid = build_end_fascia(True)
@@ -1826,9 +1902,10 @@ def build_monocoque_body(spec, g_stations, tex_paths, paint_tint=(0.30, 0.36, 0.
         r_row = [r_rings[i][8], mk_gh_pt(1.0, f1), mk_gh_pt(1.0, f2), mk_gh_pt(1.0, 1.0)]
         l_row = [l_rings[i][8], mk_gh_pt(-1.0, f1), mk_gh_pt(-1.0, f2), mk_gh_pt(-1.0, 1.0)]
         # Roof cross-grid connecting l_row[3] -> r_row[3] smoothly with crown!
+        t_xs = rear_xs_frac if (is_open_van and i == gh_indices[-1]) else xs_frac
         t_row = [l_row[3]]
         for c in range(1, nx_cols):
-            xf = xs_frac[c]
+            xf = t_xs[c]
             px = xf * x_re
             py = yr_g - (0.045 if (is_van or is_rtw_cab) else 0.032) * (1.0 - xf * xf) * (1.0 if i == gh_indices[0] else 0.0)
             pz = z_re + crown * (1.0 - xf * xf)
@@ -1915,6 +1992,7 @@ def build_monocoque_body(spec, g_stations, tex_paths, paint_tint=(0.30, 0.36, 0.
     rw_bot_row = trunk_rows[0][1] if trunk_rows is not None else None
     rw_top_row = gh_top_rows[-1][1]
     rw_glass_faces = []
+    rear_open_meta = None
     if is_rtw_cab:
         # Flat rear bulkhead connecting smoothly behind Sprinter cab!
         st_last = stations[-1]
@@ -1943,14 +2021,15 @@ def build_monocoque_body(spec, g_stations, tex_paths, paint_tint=(0.30, 0.36, 0.
         rm2 = [gh_l_rows[-1][1][2]]
         for c in range(1, nx_cols):
             vb, vt = rw_bot_row[c].co, rw_top_row[c].co
-            rm1.append(bm.verts.new(vb.lerp(vt, 0.16 if not is_van else 0.24)))
-            rm2.append(bm.verts.new(vb.lerp(vt, 0.86 if not is_van else 0.82)))
+            rm1.append(bm.verts.new(vb.lerp(vt, 0.16 if not is_van else (0.18 if is_open_van else 0.24))))
+            rm2.append(bm.verts.new(vb.lerp(vt, 0.86 if not is_van else (0.88 if is_open_van else 0.82))))
         rm1.append(gh_r_rows[-1][1][1])
         rm2.append(gh_r_rows[-1][1][2])
         rw_grid = [rw_bot_row, rm1, rm2, rw_top_row]
         for ri in range(3):
             for c in range(nx_cols):
-                if is_open_van and 1 <= c <= nx_cols - 2 and ri <= 2:
+                if is_open_van and 1 <= c <= nx_cols - 2 and ri in (0, 1):
+                    # Keep ri == 2 intact as the continuous painted exterior rear roof header!
                     continue
                 f = bm.faces.new((rw_grid[ri][c], rw_grid[ri][c + 1], rw_grid[ri + 1][c + 1], rw_grid[ri + 1][c]))
                 uv_rw = ("xz", -1.0, 1.0, spec["sill_z"], z_max) if (is_rtw_cab or is_police) else None
@@ -1963,15 +2042,24 @@ def build_monocoque_body(spec, g_stations, tex_paths, paint_tint=(0.30, 0.36, 0.
                 elif (not is_van) and ri == 1 and 1 <= c <= nx_cols - 2:
                     rw_glass_faces.append(f)
 
-        # Open Van: also remove lower rear upper fascia center so doorway goes straight down to z=0.56!
         if is_open_van:
-            del_fs = []
-            for f in bm.faces:
-                fc = f.calc_center_median()
-                if fc.y > yr - 0.10 and abs(fc.x) < 0.82 and 0.56 < fc.z < spec["belt_pts"][-1][1] + 0.02:
-                    del_fs.append(f)
-            if del_fs:
-                bmesh.ops.delete(bm, geom=del_fs, context="FACES_ONLY")
+            # Export exact single-source-of-truth opening corner coordinates for watertight portal & doors!
+            # edge_ps = (0, 4, 5, 6, 7, 8) -> rear_grid[3] is pi=6 (z_belly=0.700), top of rear bumper!
+            rear_open_meta = {
+                "sill_l": rear_grid[3][1].co.copy(),
+                "sill_r": rear_grid[3][nx_cols - 1].co.copy(),
+                "sill_mid": rear_grid[3][nx_cols // 2].co.copy(),
+                "shldr_l": rear_grid[4][1].co.copy(),
+                "shldr_r": rear_grid[4][nx_cols - 1].co.copy(),
+                "belt_l": rw_bot_row[1].co.copy(),
+                "belt_r": rw_bot_row[nx_cols - 1].co.copy(),
+                "head_l": rm2[1].co.copy(),
+                "head_r": rm2[nx_cols - 1].co.copy(),
+                "head_mid": rm2[nx_cols // 2].co.copy(),
+                "top_l": rw_top_row[1].co.copy(),
+                "top_r": rw_top_row[nx_cols - 1].co.copy(),
+                "top_mid": rw_top_row[nx_cols // 2].co.copy(),
+            }
 
     # 8) Recess Front Windshield, Rear Glass, Side Windows & Van Side Panel Indent!
     if ws_glass_faces:
@@ -2052,6 +2140,7 @@ def build_monocoque_body(spec, g_stations, tex_paths, paint_tint=(0.30, 0.36, 0.
         "rw_top_y": g_stations[-1]["y_r"],
         "rw_bot_z": eval_hull_station(spec, g_stations[-1]["y_b"])["z_belt"],
         "rw_top_z": g_stations[-1]["z_re"],
+        "rear_open": rear_open_meta,
     }
     return [obj] + extra_objs, meta
 
@@ -2351,7 +2440,8 @@ def _apply_wreck_crumple(bm, spec, tag_layer, mesh, uv_layer, tex_paths, paint_t
 # ---------------------------------------------------------------------------
 
 def add_fitted_interior(objs, spec, g_stations, tex_paths, include_rear_bench=True,
-                        bulkhead_y=None, rear_cargo_open=False):
+                        bulkhead_y=None, rear_cargo_open=False, rear_open_meta=None,
+                        paint_tint=(0.68, 0.70, 0.68, 1.0)):
     y_ws_b = g_stations[0]["y_b"]
     y_ws_t = g_stations[0]["y_r"]
     y_last_b = g_stations[-1]["y_b"]
@@ -2437,35 +2527,334 @@ def add_fitted_interior(objs, spec, g_stations, tex_paths, include_rear_bench=Tr
             objs.append(make_bevel_box(f"RearHR_{hx_r:.2f}", (0.20, 0.085, 0.14),
                                        (hx_r, ry + 0.24, seat_z + 0.56), tile="interior_fabric", tex_paths=tex_paths, bevel=0.02, segs=1))
 
-    if bulkhead_y is not None:
+    if bulkhead_y is not None and not rear_cargo_open:
         h_bh = z_roof - z_floor - 0.18
         objs.append(make_bevel_box("CabBulkhead", (w_in - 0.04, 0.05, h_bh),
                                    (0.0, bulkhead_y, z_floor + h_bh * 0.5 + 0.03),
                                    tile="dark_metal", tex_paths=tex_paths, bevel=0.008, segs=1))
 
     if rear_cargo_open:
-        # Hollow clean cargo interior bay for DeliveryVan_Open_V4 (strictly inside outer tumblehome — ZERO poking!)
-        y0_c = bulkhead_y + 0.03
-        y1_c = spec["yr"] - 0.04
-        yc = 0.5 * (y0_c + y1_c)
-        clen = y1_c - y0_c
-        cw_in = spec["w"] - 0.44
-        zf_c = 0.56
-        zr_c = z_roof - 0.24
-        objs.append(make_bevel_box("CargoFloor", (cw_in + 0.14, clen, 0.05), (0.0, yc, zf_c),
-                                   tile="cargo_floor", bevel=0.006, segs=1, tex_paths=tex_paths))
+        # Watertight, single-sided Unity backface-proof Mercedes Sprinter / VW Crafter cargo bay!
+        # Every seam connects flush to the exact outer doorway vertices from meta["rear_open"].
+        ro = rear_open_meta
+        y0_c = bulkhead_y
+        y1_sill = ro["sill_r"].y + 0.006 if ro else spec["yr"] + 0.01
+        y1_belt = ro["belt_r"].y + 0.006 if ro else spec["yr"] + 0.01
+        y1_head = ro["head_r"].y + 0.006 if ro else spec["yr"] - 0.08
+        y1_top = ro["top_r"].y + 0.006 if ro else spec["yr"] - 0.11
+
+        z_floor_top = ro["sill_mid"].z - 0.018 if ro else 0.682
+        z_belt_c = ro["belt_r"].z if ro else 1.30
+        z_ceil_bot = (ro["head_mid"].z + 0.024) if ro else (z_roof - 0.11)
+        z_ceil_side = (ro["head_r"].z + 0.020) if ro else (z_roof - 0.13)
+        z_ceil_top = z_roof - 0.032  # Safely inside outer roof shell (2.36..2.43) -> ZERO Z-fighting!
+        z_ceil_top_c = z_roof + 0.010
+
+        # Inner wall coordinates (strictly inside outer tumblehome, wider than rear doorway jambs!)
+        x_in_f_bot, x_out_f_bot = 0.855, 0.905
+        x_in_f_blt, x_out_f_blt = 0.840, 0.890
+        x_in_f_top, x_out_f_top = 0.775, 0.825
+        x_in_r_bot, x_out_r_bot = 0.835, 0.885
+        x_in_r_blt, x_out_r_blt = 0.820, 0.870
+        x_in_r_top, x_out_r_top = 0.755, 0.805
+
+        bb_clean = (0.0, 2.50, spec["yf"], spec["yr"])  # Keeps z >= 0.68 safely above dirt band V=0.22!
+        clean_rub = dict(tile="bumper_plastic", sub_v=(0.22, 0.78), tex_paths=tex_paths, smooth=False)
+        clean_liner = dict(tile="interior_fabric", sub_u=(0.24, 0.76), tex_paths=tex_paths, smooth=False)
+        clean_kick = dict(tile="interior_dash", sub_v=(0.06, 0.60), tex_paths=tex_paths, smooth=False)
+        clean_wood = dict(tile="cargo_floor", sub_u=(0.30, 0.70), tex_paths=tex_paths, smooth=False)
+
+        # 1) Solid Cargo Floor (phenolic plywood planks + aluminum L-tracks) spanning wall-to-wall!
+        y_fl_end = y1_sill - 0.02
+        fl_len = y_fl_end - y0_c
+        fl_mid = 0.5 * (y0_c + y_fl_end)
+        objs.append(make_bevel_box("CargoFloor", (1.76, fl_len, 0.056),
+                                   (0.0, fl_mid, z_floor_top - 0.028),
+                                   tile="cargo_floor", bevel=0.004, segs=1, tex_paths=tex_paths, smooth=False))
+        # Wide brushed stainless rear loading sill plate closing CargoFloor seamlessly to outer bumper lip!
+        sill_y0 = y_fl_end - 0.08
+        sill_y1 = y1_sill + 0.012
+        objs.append(make_bevel_box("RearThresholdPlate", (1.68, sill_y1 - sill_y0, 0.048),
+                                   (0.0, 0.5 * (sill_y0 + sill_y1), z_floor_top - 0.008),
+                                   tile="chrome_exhaust", sub_v=(0.12, 0.88), bevel=0.006, segs=1,
+                                   tex_paths=tex_paths, smooth=False))
+        objs.append(make_bevel_box("RearSillSeal", (1.58, 0.030, 0.018),
+                                   (0.0, y1_sill - 0.025, z_floor_top + 0.016),
+                                   bevel=0.003, segs=1, **clean_rub))
+
+        # 2) Full-height tapered LEFT & RIGHT Cargo Inner Walls (lower + upper bands, zero gaps!)
         for sx in (-1.0, 1.0):
-            objs.append(make_bevel_box(f"CargoInnerWall_{sx}", (0.04, clen, zr_c - zf_c),
-                                       (sx * (cw_in * 0.5 + 0.02), yc, 0.5 * (zf_c + zr_c)),
-                                       tile="interior_dash", bevel=0.005, segs=1, tex_paths=tex_paths))
-        for ry_rib in (-0.15, 0.58, 1.32, 2.04):
-            objs.append(make_bevel_box(f"CargoCeilingRib_{ry_rib:.2f}", (cw_in - 0.04, 0.055, 0.042),
-                                       (0.0, ry_rib, zr_c - 0.02), tile="dark_metal", bevel=0.006, segs=1, tex_paths=tex_paths))
-        # Clean inner steel rear doorway frame molding
-        for sx in (-1.0, 1.0):
-            objs.append(make_bevel_box(f"RearDoorJamb_{sx}", (0.06, 0.08, zr_c - zf_c),
-                                       (sx * 0.80, y1_c - 0.01, 0.5 * (zf_c + zr_c)),
-                                       tile="dark_metal", bevel=0.006, segs=1, tex_paths=tex_paths))
+            # Lower wall (floor -> belt): outer face strictly inside body skin!
+            objs.append(make_hexa_prism(
+                f"CargoWallLow_{sx}",
+                [(sx * x_in_f_bot, y0_c - 0.02, z_floor_top - 0.03),
+                 (sx * x_out_f_bot, y0_c - 0.02, z_floor_top - 0.03),
+                 (sx * x_out_f_blt, y0_c - 0.02, z_belt_c + 0.02),
+                 (sx * x_in_f_blt, y0_c - 0.02, z_belt_c + 0.02)],
+                [(sx * x_in_r_bot, y1_sill - 0.01, z_floor_top - 0.03),
+                 (sx * x_out_r_bot, y1_sill - 0.01, z_floor_top - 0.03),
+                 (sx * x_out_r_blt, y1_belt - 0.01, z_belt_c + 0.02),
+                 (sx * x_in_r_blt, y1_belt - 0.01, z_belt_c + 0.02)],
+                **clean_kick,
+            ))
+            # Upper wall (belt -> ceiling): follows tumblehome snugly, closes flush into CargoCeiling!
+            objs.append(make_hexa_prism(
+                f"CargoWallUp_{sx}",
+                [(sx * x_in_f_blt, y0_c - 0.02, z_belt_c),
+                 (sx * x_out_f_blt, y0_c - 0.02, z_belt_c),
+                 (sx * x_out_f_top, y0_c - 0.02, z_ceil_top + 0.01),
+                 (sx * x_in_f_top, y0_c - 0.02, z_ceil_side)],
+                [(sx * x_in_r_blt, y1_belt - 0.01, z_belt_c),
+                 (sx * x_out_r_blt, y1_belt - 0.01, z_belt_c),
+                 (sx * x_out_r_top, y1_head - 0.01, z_ceil_top + 0.01),
+                 (sx * x_in_r_top, y1_head - 0.01, z_ceil_side)],
+                mat="Slot_CarPaint", body_bounds=bb_clean, tex_paths=tex_paths,
+                paint_tint=paint_tint, smooth=False,
+            ))
+            # Protective wooden scuff battens / slats along inner cargo wall (iconic EU delivery van!)
+            for sz_b in (1.06, 1.62):
+                t_up = max(0.0, (sz_b - z_belt_c) / max(0.1, z_ceil_side - z_belt_c))
+                xf_s = x_in_f_blt + (x_in_f_top - x_in_f_blt) * t_up if sz_b > z_belt_c else x_in_f_bot
+                xr_s = x_in_r_blt + (x_in_r_top - x_in_r_blt) * t_up if sz_b > z_belt_c else x_in_r_bot
+                y_end_s = y1_head - 0.08 if sz_b > z_belt_c else y1_sill - 0.09
+                objs.append(make_hexa_prism(
+                    f"CargoSlat_{sx}_{sz_b:.2f}",
+                    [(sx * (xf_s - 0.020), y0_c + 0.04, sz_b - 0.045),
+                     (sx * (xf_s + 0.005), y0_c + 0.04, sz_b - 0.045),
+                     (sx * (xf_s + 0.005), y0_c + 0.04, sz_b + 0.045),
+                     (sx * (xf_s - 0.020), y0_c + 0.04, sz_b + 0.045)],
+                    [(sx * (xr_s - 0.020), y_end_s, sz_b - 0.045),
+                     (sx * (xr_s + 0.005), y_end_s, sz_b - 0.045),
+                     (sx * (xr_s + 0.005), y_end_s, sz_b + 0.045),
+                     (sx * (xr_s - 0.020), y_end_s, sz_b + 0.045)],
+                    bevel=0.003, **clean_wood,
+                ))
+            # Clean rounded-chamfer rear wheel-arch protective box (100% covers rusty inner wheelhouse!)
+            y_ra = spec["y_ra"]
+            objs.append(make_bevel_box(
+                f"CargoWheelArch_{sx}", (0.28, 1.04, 0.24),
+                (sx * 0.77, y_ra, z_floor_top + 0.080),
+                bevel=0.028, segs=2, **clean_rub,
+            ))
+
+        # 3) FULL SOLID WATER-TIGHT CARGO CEILING (eliminates open sky backface hole completely!)
+        y_ce_end = y1_head - 0.005
+        for side_s in (-1.0, 1.0):
+            # Two angled halves forming a subtle crowned ceiling slab with ZERO gaps to side walls!
+            x_e_f = side_s * (x_out_f_top - 0.002)
+            x_e_r = side_s * (x_out_r_top - 0.002)
+            objs.append(make_hexa_prism(
+                f"CargoCeiling_{side_s}",
+                [(0.0, y0_c - 0.03, z_ceil_bot),
+                 (x_e_f, y0_c - 0.03, z_ceil_side),
+                 (x_e_f, y0_c - 0.03, z_ceil_top),
+                 (0.0, y0_c - 0.03, z_ceil_top_c)],
+                [(0.0, y_ce_end, z_ceil_bot),
+                 (x_e_r, y_ce_end, z_ceil_side),
+                 (x_e_r, y_ce_end, z_ceil_top),
+                 (0.0, y_ce_end, z_ceil_top_c)],
+                **clean_liner,
+            ))
+
+        # 4) 5 Continuous Structural Steel Wall + Ceiling Ribs (flush underneath CargoCeiling!)
+        rib_ys = (-0.18, 0.48, 1.14, 1.80, 2.38)
+        for ry_rib in rib_ys:
+            t_y = (ry_rib - y0_c) / max(0.1, y_ce_end - y0_c)
+            xi_blt = x_in_f_blt + (x_in_r_blt - x_in_f_blt) * t_y
+            xi_top = x_in_f_top + (x_in_r_top - x_in_f_top) * t_y
+            xi_bot = x_in_f_bot + (x_in_r_bot - x_in_f_bot) * t_y
+            # Ceiling bow rib hugging flush against ceiling liner (two pitched halves + center tie)
+            for side_s in (-1.0, 1.0):
+                objs.append(make_hexa_prism(
+                    f"CargoCeilingRib_{side_s}_{ry_rib:.2f}",
+                    [(0.0, ry_rib - 0.028, z_ceil_bot - 0.032),
+                     (side_s * (xi_top + 0.01), ry_rib - 0.028, z_ceil_side - 0.030),
+                     (side_s * (xi_top + 0.01), ry_rib - 0.028, z_ceil_side + 0.012),
+                     (0.0, ry_rib - 0.028, z_ceil_bot + 0.012)],
+                    [(0.0, ry_rib + 0.028, z_ceil_bot - 0.032),
+                     (side_s * (xi_top + 0.01), ry_rib + 0.028, z_ceil_side - 0.030),
+                     (side_s * (xi_top + 0.01), ry_rib + 0.028, z_ceil_side + 0.012),
+                     (0.0, ry_rib + 0.028, z_ceil_bot + 0.012)],
+                    mat="Slot_CarPaint", body_bounds=bb_clean, tex_paths=tex_paths,
+                    paint_tint=paint_tint, smooth=False,
+                ))
+            # Vertical wall ribs seamlessly meeting ceiling bow ribs
+            for sx in (-1.0, 1.0):
+                objs.append(make_hexa_prism(
+                    f"CargoWallRib_{sx}_{ry_rib:.2f}",
+                    [(sx * (xi_bot - 0.026), ry_rib - 0.028, z_floor_top),
+                     (sx * (xi_bot + 0.006), ry_rib - 0.028, z_floor_top),
+                     (sx * (xi_blt + 0.006), ry_rib - 0.028, z_belt_c),
+                     (sx * (xi_blt - 0.026), ry_rib - 0.028, z_belt_c)],
+                    [(sx * (xi_bot - 0.026), ry_rib + 0.028, z_floor_top),
+                     (sx * (xi_bot + 0.006), ry_rib + 0.028, z_floor_top),
+                     (sx * (xi_blt + 0.006), ry_rib + 0.028, z_belt_c),
+                     (sx * (xi_blt - 0.026), ry_rib + 0.028, z_belt_c)],
+                    mat="Slot_CarPaint", body_bounds=bb_clean, tex_paths=tex_paths,
+                    paint_tint=paint_tint, smooth=False,
+                ))
+                objs.append(make_hexa_prism(
+                    f"CargoWallRibUp_{sx}_{ry_rib:.2f}",
+                    [(sx * (xi_blt - 0.026), ry_rib - 0.028, z_belt_c),
+                     (sx * (xi_blt + 0.006), ry_rib - 0.028, z_belt_c),
+                     (sx * (xi_top + 0.006), ry_rib - 0.028, z_ceil_side + 0.005),
+                     (sx * (xi_top - 0.026), ry_rib - 0.028, z_ceil_side - 0.025)],
+                    [(sx * (xi_blt - 0.026), ry_rib + 0.028, z_belt_c),
+                     (sx * (xi_blt + 0.006), ry_rib + 0.028, z_belt_c),
+                     (sx * (xi_top + 0.006), ry_rib + 0.028, z_ceil_side + 0.005),
+                     (sx * (xi_top - 0.026), ry_rib + 0.028, z_ceil_side - 0.025)],
+                    mat="Slot_CarPaint", body_bounds=bb_clean, tex_paths=tex_paths,
+                    paint_tint=paint_tint, smooth=False,
+                ))
+        # Subtle centered ceiling LED dome lamp housing (exact midpoint between ribs 0.48 and 1.14)
+        objs.append(make_bevel_box("CargoDomeBezel", (0.14, 0.24, 0.022), (0.0, 0.81, z_ceil_bot - 0.010),
+                                   bevel=0.004, segs=1, **clean_rub))
+        objs.append(make_bevel_box("CargoDomeLens", (0.10, 0.20, 0.018), (0.0, 0.81, z_ceil_bot - 0.015),
+                                   tile="chrome_exhaust", sub_v=(0.15, 0.85), bevel=0.003, segs=1,
+                                   tex_paths=tex_paths, smooth=False))
+
+        # 5) Full-height sealed CabBulkhead (lower dark panel + upper painted steel + stamped ribs + cab window!)
+        objs.append(make_hexa_prism(
+            "CabBulkheadLow",
+            [(-x_out_f_bot, y0_c - 0.03, z_floor_top - 0.03),
+             ( x_out_f_bot, y0_c - 0.03, z_floor_top - 0.03),
+             ( x_out_f_blt, y0_c - 0.03, z_belt_c + 0.02),
+             (-x_out_f_blt, y0_c - 0.03, z_belt_c + 0.02)],
+            [(-x_out_f_bot, y0_c + 0.025, z_floor_top - 0.03),
+             ( x_out_f_bot, y0_c + 0.025, z_floor_top - 0.03),
+             ( x_out_f_blt, y0_c + 0.025, z_belt_c + 0.02),
+             (-x_out_f_blt, y0_c + 0.025, z_belt_c + 0.02)],
+            **clean_kick,
+        ))
+        objs.append(make_hexa_prism(
+            "CabBulkheadUp",
+            [(-x_out_f_blt, y0_c - 0.03, z_belt_c),
+             ( x_out_f_blt, y0_c - 0.03, z_belt_c),
+             ( x_out_f_top, y0_c - 0.03, z_ceil_top + 0.01),
+             (-x_out_f_top, y0_c - 0.03, z_ceil_top + 0.01)],
+            [(-x_out_f_blt, y0_c + 0.025, z_belt_c),
+             ( x_out_f_blt, y0_c + 0.025, z_belt_c),
+             ( x_out_f_top, y0_c + 0.025, z_ceil_top + 0.01),
+             (-x_out_f_top, y0_c + 0.025, z_ceil_top + 0.01)],
+            mat="Slot_CarPaint", body_bounds=bb_clean, tex_paths=tex_paths,
+            paint_tint=paint_tint, smooth=False,
+        ))
+        for bz_rib in (0.96, 1.22, 1.48, 2.08):
+            objs.append(make_bevel_box(f"BulkheadRib_{bz_rib:.2f}", (1.52, 0.024, 0.042),
+                                       (0.0, y0_c + 0.032, bz_rib),
+                                       mat="Slot_CarPaint", body_bounds=bb_clean, bevel=0.005, segs=1,
+                                       tex_paths=tex_paths, paint_tint=paint_tint, smooth=False))
+        # Framed cab bulkhead window with 3 slim vertical steel grille bars
+        objs.append(make_bevel_box("BulkheadWinFrame", (0.74, 0.032, 0.42),
+                                   (0.0, y0_c + 0.028, 1.78), bevel=0.006, segs=1, **clean_rub))
+        objs.append(make_bevel_box("BulkheadWinGlass", (0.66, 0.022, 0.34),
+                                   (0.0, y0_c + 0.034, 1.78), mat="Mat_VehicleGlass_Dark",
+                                   bevel=0.0, segs=1, tex_paths=tex_paths, smooth=False))
+        for gx_b in (-0.18, 0.0, 0.18):
+            objs.append(make_bevel_box(f"BulkheadBar_{gx_b:.2f}", (0.016, 0.016, 0.35),
+                                       (gx_b, y0_c + 0.048, 1.78), bevel=0.002, segs=1, **clean_rub))
+
+        # 6) Watertight Rear Door Portal Frame (zero protruding outer edges, zero cylindrical bars!)
+        if ro is not None:
+            sl, sr = ro["sill_l"], ro["sill_r"]
+            bl, br = ro["belt_l"], ro["belt_r"]
+            hl, hr = ro["head_l"], ro["head_r"]
+            tl, tr = ro["top_l"], ro["top_r"]
+            hm, tm = ro["head_mid"], ro["top_mid"]
+
+            # Left & Right D-pillar jamb housings (wrap outer rear edge cleanly inward to CargoWall!)
+            for sx, ps, pb, ph, pt in ((-1.0, sl, bl, hl, tl), (1.0, sr, br, hr, tr)):
+                # Outer X overlaps cleanly into CargoWall (still strictly inside outer skin!); inner X frames doorway!
+                s_out = sx * (x_out_r_bot - 0.002)
+                s_in = ps.x - sx * 0.036
+                b_out = sx * (x_out_r_blt - 0.002)
+                b_in = pb.x - sx * 0.036
+                h_out = sx * (x_out_r_top - 0.002)
+                h_in = ph.x - sx * 0.030
+                t_out = sx * (x_out_r_top - 0.002)
+                t_in = pt.x - sx * 0.030
+                # Lower D-pillar jamb (sill -> belt)
+                objs.append(make_hexa_prism(
+                    f"RearJambLow_{sx}",
+                    [(s_in, ps.y - 0.11, z_floor_top - 0.03),
+                     (s_out, ps.y - 0.11, z_floor_top - 0.03),
+                     (s_out, ps.y + 0.010, z_floor_top - 0.03),
+                     (s_in, ps.y + 0.010, z_floor_top - 0.03)],
+                    [(b_in, pb.y - 0.11, pb.z + 0.01),
+                     (b_out, pb.y - 0.11, pb.z + 0.01),
+                     (b_out, pb.y + 0.010, pb.z + 0.01),
+                     (b_in, pb.y + 0.010, pb.z + 0.01)],
+                    mat="Slot_CarPaint", body_bounds=bb_clean, tex_paths=tex_paths,
+                    paint_tint=paint_tint, smooth=False,
+                ))
+                # Upper D-pillar jamb (belt -> top roof header, seals cleanly against CargoCeiling!)
+                objs.append(make_hexa_prism(
+                    f"RearJambUp_{sx}",
+                    [(b_in, pb.y - 0.11, pb.z - 0.01),
+                     (b_out, pb.y - 0.11, pb.z - 0.01),
+                     (b_out, pb.y + 0.010, pb.z - 0.01),
+                     (b_in, pb.y + 0.010, pb.z - 0.01)],
+                    [(t_in, pt.y - 0.11, z_ceil_top + 0.01),
+                     (t_out, pt.y - 0.11, z_ceil_top + 0.01),
+                     (t_out, pt.y + 0.010, z_ceil_top + 0.01),
+                     (t_in, pt.y + 0.010, z_ceil_top + 0.01)],
+                    mat="Slot_CarPaint", body_bounds=bb_clean, tex_paths=tex_paths,
+                    paint_tint=paint_tint, smooth=False,
+                ))
+                # Crisp vertical rubber weatherstrip gasket seated along inner doorway reveal!
+                objs.append(make_hexa_prism(
+                    f"RearSealLow_{sx}",
+                    [(s_in - sx * 0.022, ps.y - 0.048, z_floor_top),
+                     (s_in + sx * 0.012, ps.y - 0.048, z_floor_top),
+                     (s_in + sx * 0.012, ps.y - 0.008, z_floor_top),
+                     (s_in - sx * 0.022, ps.y - 0.008, z_floor_top)],
+                    [(b_in - sx * 0.022, pb.y - 0.048, pb.z + 0.005),
+                     (b_in + sx * 0.012, pb.y - 0.048, pb.z + 0.005),
+                     (b_in + sx * 0.012, pb.y - 0.008, pb.z + 0.005),
+                     (b_in - sx * 0.022, pb.y - 0.008, pb.z + 0.005)],
+                    **clean_rub,
+                ))
+                objs.append(make_hexa_prism(
+                    f"RearSealUp_{sx}",
+                    [(b_in - sx * 0.022, pb.y - 0.048, pb.z - 0.005),
+                     (b_in + sx * 0.012, pb.y - 0.048, pb.z - 0.005),
+                     (b_in + sx * 0.012, pb.y - 0.008, pb.z - 0.005),
+                     (b_in - sx * 0.022, pb.y - 0.008, pb.z - 0.005)],
+                    [(h_in - sx * 0.022, ph.y - 0.048, ph.z + 0.005),
+                     (h_in + sx * 0.012, ph.y - 0.048, ph.z + 0.005),
+                     (h_in + sx * 0.012, ph.y - 0.008, ph.z + 0.005),
+                     (h_in - sx * 0.022, ph.y - 0.008, ph.z + 0.005)],
+                    **clean_rub,
+                ))
+
+            # Solid upper RearDoorHeader lintel (2 arched halves capping ri==2 & sealing CargoCeiling!)
+            for side_s, ph, pt in ((-1.0, hl, tl), (1.0, hr, tr)):
+                x_e = side_s * (x_out_r_top - 0.002)
+                objs.append(make_hexa_prism(
+                    f"RearDoorHeader_{side_s}",
+                    [(0.0, hm.y - 0.12, hm.z - 0.010),
+                     (x_e, ph.y - 0.12, ph.z - 0.010),
+                     (x_e, pt.y - 0.12, z_ceil_top + 0.01),
+                     (0.0, tm.y - 0.12, z_ceil_top_c + 0.01)],
+                    [(0.0, hm.y + 0.014, hm.z - 0.010),
+                     (x_e, ph.y + 0.014, ph.z - 0.010),
+                     (x_e, pt.y + 0.014, z_ceil_top + 0.01),
+                     (0.0, tm.y + 0.014, z_ceil_top_c + 0.01)],
+                    mat="Slot_CarPaint", body_bounds=bb_clean, tex_paths=tex_paths,
+                    paint_tint=paint_tint, smooth=False,
+                ))
+                objs.append(make_hexa_prism(
+                    f"RearHeaderSeal_{side_s}",
+                    [(0.0, hm.y - 0.048, hm.z - 0.028),
+                     (ph.x - side_s * 0.018, ph.y - 0.048, ph.z - 0.028),
+                     (ph.x - side_s * 0.018, ph.y - 0.048, ph.z + 0.006),
+                     (0.0, hm.y - 0.048, hm.z + 0.006)],
+                    [(0.0, hm.y - 0.008, hm.z - 0.028),
+                     (ph.x - side_s * 0.018, ph.y - 0.008, ph.z - 0.028),
+                     (ph.x - side_s * 0.018, ph.y - 0.008, ph.z + 0.006),
+                     (0.0, hm.y - 0.008, hm.z + 0.006)],
+                    **clean_rub,
+                ))
 
 
 # ---------------------------------------------------------------------------
@@ -2987,35 +3376,167 @@ def build_van_scene(tex_paths, open_doors=False, police=False, paint_tint=(0.74,
         is_van=True, is_police=police, is_open_van=open_doors,
     )
     add_fitted_interior(objs, spec, g_st, tex_paths, include_rear_bench=False,
-                        bulkhead_y=-0.78, rear_cargo_open=open_doors)
+                        bulkhead_y=-0.78, rear_cargo_open=open_doors,
+                        rear_open_meta=meta.get("rear_open"), paint_tint=paint_tint)
 
     # Flush Sprinter sliding door track rail on passenger side (+X)
     objs.append(make_bevel_box("SlideTrackR", (0.022, 1.38, 0.032),
                                (w * 0.5 - 0.068, 0.45, 1.36), tile="dark_metal", bevel=0.005, segs=1, tex_paths=tex_paths))
 
     if open_doors:
-        # Clean wide-open rear barn doors swung cleanly BEHIND the van (+125° / -135°)!
-        dw = 0.86
-        dh = z_roof - 0.68
-        for sx, open_deg in ((-1.0, 125.0), (1.0, -135.0)):
-            hinge = Vector((sx * 0.87, yr - 0.02, 0.62 + dh * 0.5))
+        # Authentic Mercedes Sprinter / VW Crafter barn doors sized EXACTLY to rear doorway!
+        ro = meta["rear_open"]
+        z_d_bot = ro["sill_mid"].z - 0.012
+        z_d_top = ro["head_r"].z - 0.010
+        dh = z_d_top - z_d_bot  # ~1.53m, flush under RearDoorHeader and above RearThresholdPlate!
+        dw = 0.74
+        bb_door = (0.0, 2.50, yf, yr)
+        d_rub = dict(tile="bumper_plastic", sub_v=(0.22, 0.78), tex_paths=tex_paths, smooth=False)
+        d_kick = dict(tile="interior_dash", sub_v=(0.06, 0.60), tex_paths=tex_paths, smooth=False)
+        d_upper = dict(tile="interior_fabric", sub_u=(0.24, 0.76), tex_paths=tex_paths, smooth=False)
+        d_metal = dict(tile="chrome_exhaust", sub_v=(0.12, 0.88), tex_paths=tex_paths, smooth=False)
+
+        for sx, open_deg in ((-1.0, 132.0), (1.0, -140.0)):
+            hinge_x = sx * 0.785
+            hinge_y = yr - 0.035
+            hinge = Vector((hinge_x, hinge_y, z_d_bot + dh * 0.5))
             ang = math.radians(open_deg)
             rm = Matrix.Rotation(ang, 3, "Z")
-            wp = hinge + rm @ Vector((-sx * dw * 0.5, 0.0, 0.0))
-            objs.append(make_bevel_box(f"BarnDoor_{sx}", (dw, 0.052, dh),
-                                       loc=wp, rot=(0, 0, ang), mat=mat_b,
-                                       body_bounds=(spec["sill_z"], z_roof + 0.05, yf, yr),
-                                       bevel=0.012, segs=1, tex_paths=tex_paths, paint_tint=paint_tint))
-            wi = hinge + rm @ Vector((-sx * dw * 0.5, -0.028, 0.0))
-            objs.append(make_bevel_box(f"BarnInner_{sx}", (dw - 0.10, 0.022, dh - 0.14),
-                                       loc=wi, rot=(0, 0, ang), tile="interior_dash",
-                                       bevel=0.006, segs=1, tex_paths=tex_paths))
-            for hz in (0.86, 1.98):
-                wh = hinge + rm @ Vector((0.0, 0.018, hz - hinge.z))
-                objs.append(make_bevel_box(f"BarnHinge_{sx}_{hz:.2f}", (0.04, 0.04, 0.08),
-                                           loc=wh, rot=(0, 0, ang), tile="dark_metal", bevel=0.004, segs=1, tex_paths=tex_paths))
-        objs.append(make_bevel_box("OpenVanStep", (1.84, 0.20, 0.065), (0.0, yr + 0.10, 0.42),
-                                   tile="chrome_exhaust", bevel=0.012, segs=1, tex_paths=tex_paths))
+
+            def _dp(lx, ly, lz):
+                return hinge + rm @ Vector((-sx * lx, ly, lz))
+
+            # 1) Main painted outer door shell
+            objs.append(make_bevel_box(
+                f"BarnDoor_{sx}", (dw, 0.048, dh),
+                loc=_dp(dw * 0.5, 0.0, 0.0), rot=(0, 0, ang), mat=mat_b,
+                body_bounds=bb_door, bevel=0.010, segs=2, tex_paths=tex_paths, paint_tint=paint_tint,
+            ))
+            # 2) Leading-edge vertical rubber center meeting seam seal
+            objs.append(make_bevel_box(
+                f"BarnEdgeSeal_{sx}", (0.022, 0.052, dh - 0.02),
+                loc=_dp(dw - 0.002, 0.0, 0.0), rot=(0, 0, ang), bevel=0.003, segs=1, **d_rub,
+            ))
+            # 3) Inner perimeter rubber weatherstrip gasket (4 slim flush strips!)
+            for (gx, gz, gsx, gsz) in (
+                (dw * 0.5,  dh * 0.5 - 0.035, dw - 0.05, 0.022),
+                (dw * 0.5, -dh * 0.5 + 0.035, dw - 0.05, 0.022),
+                (0.040, 0.0, 0.022, dh - 0.05),
+                (dw - 0.040, 0.0, 0.022, dh - 0.05),
+            ):
+                objs.append(make_bevel_box(
+                    f"BarnSeal_{sx}_{gx:.2f}_{gz:.2f}", (gsx, 0.018, gsz),
+                    loc=_dp(gx, -0.025, gz), rot=(0, 0, ang), bevel=0.002, segs=1, **d_rub,
+                ))
+            # 4) Inner lower hardboard kick panel
+            kh = dh * 0.40
+            objs.append(make_bevel_box(
+                f"BarnLowerCard_{sx}", (dw - 0.13, 0.016, kh),
+                loc=_dp(dw * 0.5, -0.024, -dh * 0.5 + 0.075 + kh * 0.5),
+                rot=(0, 0, ang), bevel=0.004, segs=1, **d_kick,
+            ))
+            # 5) Inner horizontal mid-height stamped structural cross-brace
+            objs.append(make_bevel_box(
+                f"BarnMidBrace_{sx}", (dw - 0.10, 0.022, 0.075),
+                loc=_dp(dw * 0.5, -0.026, -0.02), rot=(0, 0, ang),
+                mat=mat_b, body_bounds=bb_door, bevel=0.004, segs=1,
+                tex_paths=tex_paths, paint_tint=paint_tint, smooth=False,
+            ))
+            # 6) Inner upper acoustic/stamped recess panel + subtle vertical stiffening rib
+            uh = dh * 0.42
+            objs.append(make_bevel_box(
+                f"BarnUpperCard_{sx}", (dw - 0.14, 0.014, uh),
+                loc=_dp(dw * 0.5, -0.023, dh * 0.5 - 0.075 - uh * 0.5),
+                rot=(0, 0, ang), bevel=0.004, segs=1, **d_upper,
+            ))
+            objs.append(make_bevel_box(
+                f"BarnUpperRib_{sx}", (0.036, 0.020, uh - 0.04),
+                loc=_dp(dw * 0.5, -0.025, dh * 0.5 - 0.075 - uh * 0.5),
+                rot=(0, 0, ang), mat=mat_b, body_bounds=bb_door, bevel=0.003, segs=1,
+                tex_paths=tex_paths, paint_tint=paint_tint, smooth=False,
+            ))
+            # 7) Inner latch handle & vertical lock rod (right door) / striker catch (left door)
+            if sx > 0:
+                objs.append(make_bevel_box(
+                    "BarnLockRod", (0.018, 0.020, dh - 0.16),
+                    loc=_dp(dw - 0.10, -0.034, 0.0), rot=(0, 0, ang), bevel=0.002, segs=1, **d_metal,
+                ))
+                objs.append(make_bevel_box(
+                    "BarnInnerHandle", (0.11, 0.026, 0.038),
+                    loc=_dp(dw - 0.13, -0.040, -0.10), rot=(0, 0, ang), bevel=0.004, segs=1, **d_rub,
+                ))
+            else:
+                objs.append(make_bevel_box(
+                    "BarnStriker", (0.055, 0.026, 0.042),
+                    loc=_dp(dw - 0.08, -0.036, -0.10), rot=(0, 0, ang), bevel=0.003, segs=1, **d_rub,
+                ))
+            # 8) Outer blind-window stamped recess molding + exterior door handle + EU-D plate on left door!
+            objs.append(make_bevel_box(
+                f"BarnOuterMolding_{sx}", (dw - 0.14, 0.012, uh),
+                loc=_dp(dw * 0.5, 0.026, dh * 0.5 - 0.08 - uh * 0.5),
+                rot=(0, 0, ang), bevel=0.004, segs=1, **d_rub,
+            ))
+            objs.append(make_bevel_box(
+                f"BarnOuterInset_{sx}", (dw - 0.17, 0.012, uh - 0.03),
+                loc=_dp(dw * 0.5, 0.029, dh * 0.5 - 0.08 - uh * 0.5),
+                rot=(0, 0, ang), mat=mat_b, body_bounds=bb_door, bevel=0.003, segs=1,
+                tex_paths=tex_paths, paint_tint=paint_tint, smooth=False,
+            ))
+            if sx > 0:
+                objs.append(make_bevel_box(
+                    "BarnOuterHandle", (0.042, 0.032, 0.155),
+                    loc=_dp(dw - 0.11, 0.034, -0.22), rot=(0, 0, ang), bevel=0.006, segs=1, **d_rub,
+                ))
+            else:
+                # Real Sprinter EU-D rear license plate mounted on the LEFT barn door outer face!
+                objs.append(make_bevel_box(
+                    "PlateHolderR", (0.52, 0.016, 0.122),
+                    loc=_dp(dw * 0.5, 0.028, -0.34), rot=(0, 0, ang), bevel=0.003, segs=1, **d_rub,
+                ))
+                pr = make_bevel_box(
+                    "PlateRear", (0.49, 0.010, 0.106),
+                    loc=(0.0, 0.0, 0.0), rot=(0, 0, 0),
+                    mat="Mat_StreetSigns_DE_Atlas", bevel=0.0, tex_paths=tex_paths, smooth=False,
+                )
+                map_plate_uv(pr, flip_x=True)
+                pr.location = _dp(dw * 0.5, 0.036, -0.34)
+                pr.rotation_euler = Euler((0, 0, ang), "XYZ")
+                objs.append(pr)
+
+            # 9) Compact OEM twin forged hinges anchored flush on D-pillar corner (zero tall poles!)
+            for hz in (z_d_bot + 0.22, z_d_top - 0.20):
+                # Stationary pillar bracket seated cleanly on D-pillar exterior face
+                objs.append(make_bevel_box(
+                    f"BarnHingeBase_{sx}_{hz:.2f}", (0.068, 0.056, 0.058),
+                    loc=(hinge_x + sx * 0.012, hinge_y - 0.012, hz),
+                    bevel=0.006, segs=1, **d_rub,
+                ))
+                # Moving barrel knuckle + slim door leaf strap
+                objs.append(make_cyl_part(
+                    f"BarnHingePin_{sx}_{hz:.2f}", 0.018, 0.018, 0.072,
+                    loc=(hinge_x, hinge_y + 0.018, hz), segs=12, tile="bumper_plastic", tex_paths=tex_paths,
+                ))
+                objs.append(make_bevel_box(
+                    f"BarnHingeStrap_{sx}_{hz:.2f}", (0.095, 0.022, 0.044),
+                    loc=_dp(0.042, 0.028, hz - hinge.z), rot=(0, 0, ang),
+                    bevel=0.004, segs=1, **d_rub,
+                ))
+            # 10) Slim door check-strap limiter arm connecting D-pillar jamb to lower door edge
+            p_jamb = Vector((sx * 0.74, hinge_y - 0.06, z_d_bot + 0.34))
+            p_door = _dp(0.18, -0.025, z_d_bot + 0.34 - hinge.z)
+            objs.append(make_strut(
+                f"BarnCheckStrap_{sx}", p_jamb, p_door, w_x=0.012, w_y=0.018,
+                tile="bumper_plastic", tex_paths=tex_paths, bevel=0.002,
+            ))
+
+        # Rugged dark composite rear step bumper with slim brushed-aluminum anti-slip tread strip!
+        objs.append(make_bevel_box("OpenVanStep", (1.84, 0.22, 0.068), (0.0, yr + 0.09, 0.42),
+                                   bevel=0.012, segs=1, **d_rub))
+        objs.append(make_bevel_box("OpenVanStepTread", (1.72, 0.14, 0.014), (0.0, yr + 0.11, 0.456),
+                                   bevel=0.003, segs=1, **d_metal))
+        for bx in (-0.58, 0.58):
+            objs.append(make_bevel_box(f"OpenVanStepBracket_{bx:.2f}", (0.07, 0.16, 0.075),
+                                       (bx, yr - 0.01, 0.39), bevel=0.005, segs=1, **d_rub))
     else:
         # Flush recessed-feel rear double door rubber seam + handle
         objs.append(make_bevel_box("RearDoorSeam", (0.022, 0.018, 1.66), (0.0, meta["rear_y_ctr"] + 0.008, 1.44),
@@ -3387,6 +3908,7 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(description="ZSE Vehicles v4 Monocoque Builder & Cycles Baker")
     parser.add_argument("--all", action="store_true", help="Build & export all 10 vehicle FBXs")
+    parser.add_argument("--only", action="append", default=None, help="Build & export only matching vehicle name substrings")
     parser.add_argument("--bake", action="store_true", help="Force re-bake of all 4 2K Cycles PBR atlases")
     parser.add_argument("--lookdev", action="store_true", help="Render both Cycles look-dev showcase & audit PNGs")
     parser.add_argument("--out-dir", default=DEFAULT_VEH_DIR)
@@ -3397,26 +3919,28 @@ def main():
     parser.add_argument("--samples", type=int, default=16)
     args = parser.parse_args(argv)
 
-    if not (args.all or args.bake or args.lookdev):
+    if not (args.all or args.only or args.bake or args.lookdev):
         args.all = True
 
     tex_paths = ensure_all_bakes(args.tex_dir, force=args.bake, size=args.tex_size)
 
     stats = []
-    if args.all:
+    if args.all or args.only:
         builders = [
-            lambda: build_hatchback_scene(tex_paths, ajar=False, paint_tint=(0.24, 0.36, 0.48, 1.0)),
-            lambda: build_hatchback_scene(tex_paths, ajar=True,  paint_tint=(0.30, 0.40, 0.34, 1.0)),
-            lambda: build_sedan_scene(tex_paths, paint_tint=(0.48, 0.14, 0.14, 1.0)),
-            lambda: build_kombi_scene(tex_paths, paint_tint=(0.24, 0.32, 0.25, 1.0)),
-            lambda: build_suv_scene(tex_paths, paint_tint=(0.50, 0.47, 0.40, 1.0)),
-            lambda: build_van_scene(tex_paths, open_doors=False, paint_tint=(0.74, 0.74, 0.71, 1.0)),
-            lambda: build_van_scene(tex_paths, open_doors=True,  paint_tint=(0.68, 0.70, 0.68, 1.0)),
-            lambda: build_ambulance_rtw_scene(tex_paths),
-            lambda: build_van_scene(tex_paths, police=True),
-            lambda: build_hatchback_scene(tex_paths, wrecked=True, paint_tint=(0.36, 0.28, 0.22, 1.0)),
+            ("Prop_Veh_Hatchback_V3",          lambda: build_hatchback_scene(tex_paths, ajar=False, paint_tint=(0.24, 0.36, 0.48, 1.0))),
+            ("Prop_Veh_Hatchback_V3_Ajar",     lambda: build_hatchback_scene(tex_paths, ajar=True,  paint_tint=(0.30, 0.40, 0.34, 1.0))),
+            ("Prop_Veh_Sedan_V3",              lambda: build_sedan_scene(tex_paths, paint_tint=(0.48, 0.14, 0.14, 1.0))),
+            ("Prop_Veh_Kombi_V3",              lambda: build_kombi_scene(tex_paths, paint_tint=(0.24, 0.32, 0.25, 1.0))),
+            ("Prop_Veh_SUV_V3",                lambda: build_suv_scene(tex_paths, paint_tint=(0.50, 0.47, 0.40, 1.0))),
+            ("Prop_Veh_DeliveryVan_V3",        lambda: build_van_scene(tex_paths, open_doors=False, paint_tint=(0.74, 0.74, 0.71, 1.0))),
+            ("Prop_Veh_DeliveryVan_Open_V4",   lambda: build_van_scene(tex_paths, open_doors=True,  paint_tint=(0.68, 0.70, 0.68, 1.0))),
+            ("Prop_Veh_AmbulanceRTW_V3",       lambda: build_ambulance_rtw_scene(tex_paths)),
+            ("Prop_Veh_PoliceTransporter_V4",  lambda: build_van_scene(tex_paths, police=True)),
+            ("Prop_Veh_WreckedCar_V4",         lambda: build_hatchback_scene(tex_paths, wrecked=True, paint_tint=(0.36, 0.28, 0.22, 1.0))),
         ]
-        for bfn in builders:
+        for bname, bfn in builders:
+            if args.only and not any(tok.lower() in bname.lower() for tok in args.only):
+                continue
             obj = bfn()
             stats.append(export_vehicle_fbx(obj, args.out_dir))
 
