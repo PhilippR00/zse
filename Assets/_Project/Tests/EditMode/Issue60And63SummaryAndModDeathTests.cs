@@ -187,26 +187,10 @@ namespace ZSE.Tests.EditMode
             var session = new HubRaidSession(itemsCfg, CrewAndSkillsConfig.Default(), weaponCatalog);
             PlayerProfileState profile = session.Profile;
 
-            // Default stash has 2x gun_pistol_9mm. Mod Pistol #1 with Suppressor, leave Pistol #2 unmodded first.
-            profile.AddToStash("mod_suppressor", 1);
-            profile.AddToStash("mod_red_dot", 1);
-            Assert.That(session.TryAttachMod("mod_suppressor").Succeeded, Is.True);
-
-            // Manually mount Optic onto the SECOND pistol copy in StashGrid
-            GridItemPlacement secondPistol = null;
-            for (int i = 0; i < profile.StashGrid.Placements.Count; i++)
-            {
-                GridItemPlacement p = profile.StashGrid.Placements[i];
-                if (p.ItemId == "gun_pistol_9mm" && p.Attachments == WeaponAttachmentFlags.None)
-                {
-                    secondPistol = p;
-                    break;
-                }
-            }
-
-            Assert.That(secondPistol, Is.Not.Null);
-            Assert.That(profile.TryRemoveFromStash("mod_red_dot", 1), Is.True);
-            secondPistol.Attachments = WeaponAttachmentFlags.Optic;
+            // Replace default 2x plain pistols with 1x Optic backup copy + 1x Suppressor active copy
+            Assert.That(profile.TryRemoveFromStash("gun_pistol_9mm", 2), Is.True);
+            profile.AddToStash("gun_pistol_9mm", 1, WeaponAttachmentFlags.Optic);
+            profile.AddWeaponToStashAndSelect("gun_pistol_9mm", WeaponAttachmentFlags.Suppressor);
 
             // 1) Deploy Pistol #1 (Suppressor) and EXTRACT -> Pistol #1 keeps Suppressor, Pistol #2 keeps Optic!
             LoadoutSelection sel = session.CreateCurrentLoadoutSelection(true, true, 12, false);
@@ -255,21 +239,10 @@ namespace ZSE.Tests.EditMode
             var session = new HubRaidSession(itemsCfg, CrewAndSkillsConfig.Default(), weaponCatalog);
             PlayerProfileState profile = session.Profile;
 
-            // Give Pistol #1 Suppressor (deployed & lost) and Pistol #2 Optic (stays in Stash)
-            profile.AddToStash("mod_suppressor", 1);
-            profile.AddToStash("mod_red_dot", 1);
-            Assert.That(session.TryAttachMod("mod_suppressor").Succeeded, Is.True);
-
-            for (int i = 0; i < profile.StashGrid.Placements.Count; i++)
-            {
-                GridItemPlacement p = profile.StashGrid.Placements[i];
-                if (p.ItemId == "gun_pistol_9mm" && p.Attachments == WeaponAttachmentFlags.None)
-                {
-                    Assert.That(profile.TryRemoveFromStash("mod_red_dot", 1), Is.True);
-                    p.Attachments = WeaponAttachmentFlags.Optic;
-                    break;
-                }
-            }
+            // Give Pistol #2 Optic (stays in Stash) and Pistol #1 Suppressor (selected, deployed & lost)
+            Assert.That(profile.TryRemoveFromStash("gun_pistol_9mm", 2), Is.True);
+            profile.AddToStash("gun_pistol_9mm", 1, WeaponAttachmentFlags.Optic);
+            profile.AddWeaponToStashAndSelect("gun_pistol_9mm", WeaponAttachmentFlags.Suppressor);
 
             Assert.That(session.TryStartRaid(session.CreateCurrentLoadoutSelection(true, true, 12, false)), Is.True);
             Assert.That(session.CurrentRaid.FirearmAttachments, Is.EqualTo(WeaponAttachmentFlags.Suppressor));
