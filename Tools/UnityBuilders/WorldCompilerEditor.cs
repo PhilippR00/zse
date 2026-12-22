@@ -11432,17 +11432,68 @@ public static class WorldCompilerEditor
             string fbx = $"{LandmarkRoot}/Landmark_S04_Helipad_31m.fbx";
             string goName = $"Helipad_{hp.Id}";
 
+            GameObject hpGo;
             if (File.Exists(fbx))
             {
-                GameObject hpGo = SpawnModule(fbx, goName, sfRoot, new Vector3(hp.Center.x, terY, hp.Center.y), Quaternion.identity, mats, addCollider: true);
+                hpGo = SpawnModule(fbx, goName, sfRoot, new Vector3(hp.Center.x, terY, hp.Center.y), Quaternion.identity, mats, addCollider: true);
                 MarkStaticModule(hpGo);
             }
             else
             {
-                var stub = new GameObject(goName);
-                stub.transform.SetParent(sfRoot, false);
-                stub.transform.position = new Vector3(hp.Center.x, terY, hp.Center.y);
+                hpGo = new GameObject(goName);
+                hpGo.transform.SetParent(sfRoot, false);
+                hpGo.transform.position = new Vector3(hp.Center.x, terY, hp.Center.y);
                 Debug.LogWarning($"[WorldCompilerEditor] Helipad FBX not found yet: {fbx}");
+            }
+
+            // Invisible smooth NavMesh deck & 4 cardinal approach ramps (zero MeshRenderers, exact 0.28m deck height)
+            // so NavMeshSurface (0.08m) bakes seamless PathComplete connectivity onto ex_loud_helipad from all sides.
+            const float deckLocalY = 0.28f;
+            const float deckThick = 0.30f;
+            void AddDeckSlab(string dName, float sizeX, float sizeZ)
+            {
+                var deckGo = new GameObject(dName);
+                deckGo.transform.SetParent(hpGo.transform, false);
+                deckGo.transform.localPosition = new Vector3(0f, deckLocalY - deckThick * 0.5f, 0f);
+                BoxCollider dc = deckGo.AddComponent<BoxCollider>();
+                dc.size = new Vector3(sizeX, deckThick, sizeZ);
+                MarkStaticModule(deckGo);
+            }
+            float innerSq = Mathf.Max(8f, (hp.Radius - 5.5f) * 2f);
+            float armLen = Mathf.Max(innerSq, (hp.Radius - 1.0f) * 2f);
+            AddDeckSlab($"HelipadDeck_{hp.Id}", innerSq, innerSq);
+            AddDeckSlab($"HelipadDeckArmEW_{hp.Id}", armLen, 5.2f);
+            AddDeckSlab($"HelipadDeckArmNS_{hp.Id}", 5.2f, armLen);
+
+            const float rampWidth = 4.4f;
+            const float rampLenXZ = 3.6f;
+            const float rampThick = 0.20f;
+            (string code, Vector2 dir)[] cardinalDirs =
+            {
+                ("N", Vector2.up),
+                ("S", Vector2.down),
+                ("E", Vector2.right),
+                ("W", Vector2.left),
+            };
+            foreach (var cd in cardinalDirs)
+            {
+                Vector3 pIn = new Vector3(cd.dir.x * (hp.Radius - rampLenXZ * 0.5f), deckLocalY, cd.dir.y * (hp.Radius - rampLenXZ * 0.5f));
+                Vector3 pOut = new Vector3(cd.dir.x * (hp.Radius + rampLenXZ * 0.5f), -0.12f, cd.dir.y * (hp.Radius + rampLenXZ * 0.5f));
+                Vector3 along = pOut - pIn;
+                float len = along.magnitude;
+                Vector3 fwd = along / Mathf.Max(0.001f, len);
+                Vector3 right = new Vector3(cd.dir.y, 0f, -cd.dir.x);
+                Vector3 up = Vector3.Cross(fwd, right);
+                if (up.y < 0f) up = -up;
+                up.Normalize();
+
+                var rampGo = new GameObject($"HelipadRamp_{cd.code}_{hp.Id}");
+                rampGo.transform.SetParent(hpGo.transform, false);
+                rampGo.transform.localPosition = 0.5f * (pIn + pOut) - up * (rampThick * 0.5f);
+                rampGo.transform.localRotation = Quaternion.LookRotation(fwd, up);
+                BoxCollider rCol = rampGo.AddComponent<BoxCollider>();
+                rCol.size = new Vector3(rampWidth, rampThick, len + 0.10f);
+                MarkStaticModule(rampGo);
             }
 
             WorldObb2D hpObb = WorldObb2D.FromAxisAligned(hp.Center.x, hp.Center.y, hp.Radius + 1.0f, hp.Radius + 1.0f);
