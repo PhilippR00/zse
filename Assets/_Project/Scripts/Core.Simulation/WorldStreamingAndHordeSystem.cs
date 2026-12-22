@@ -136,6 +136,7 @@ namespace ZSE.Core.Simulation
         public float SpawnMinDistanceMeters { get; }
         public float SpawnMaxDistanceMeters { get; }
         public int MaxWavesPerRaid { get; }
+        public EnemyArchetypeMask AllowedArchetypesMask { get; }
 
         public RandomHordeConfig(
             bool enabled = true,
@@ -146,7 +147,8 @@ namespace ZSE.Core.Simulation
             float walkerRatio = 0.7f,
             float spawnMinDistanceMeters = 45f,
             float spawnMaxDistanceMeters = 80f,
-            int maxWavesPerRaid = 6)
+            int maxWavesPerRaid = 6,
+            EnemyArchetypeMask allowedArchetypesMask = EnemyArchetypeMask.All)
         {
             Enabled = enabled;
             MinIntervalSeconds = Math.Max(15.0, minIntervalSeconds);
@@ -157,6 +159,7 @@ namespace ZSE.Core.Simulation
             SpawnMinDistanceMeters = Math.Max(15f, spawnMinDistanceMeters);
             SpawnMaxDistanceMeters = Math.Max(SpawnMinDistanceMeters + 5f, spawnMaxDistanceMeters);
             MaxWavesPerRaid = Math.Max(1, maxWavesPerRaid);
+            AllowedArchetypesMask = EnemyArchetypeMaskHelper.Sanitize(allowedArchetypesMask);
         }
     }
 
@@ -262,9 +265,10 @@ namespace ZSE.Core.Simulation
                 float offDist = 1.5f + (float)(NextUnitDouble() * 6.5);
                 float mx = Math.Clamp(centerX + (float)Math.Cos(offAngle) * offDist, minBound, maxBound);
                 float mz = Math.Clamp(centerZ + (float)Math.Sin(offAngle) * offDist, minBound, maxBound);
-                EnemyArchetype arch = NextUnitDouble() < Config.WalkerRatio
-                    ? EnemyArchetype.Walker
-                    : EnemyArchetype.Runner;
+                EnemyArchetype arch = ZombieArchetypeSelector.SelectBaseArchetype(
+                    Config.WalkerRatio,
+                    Config.AllowedArchetypesMask,
+                    ref _rngState);
                 float yaw = (float)(NextUnitDouble() * 360.0);
                 members.Add(new PlannedHordeMember(arch, new SimVector3(mx, playerPosition.Y, mz), yaw));
             }

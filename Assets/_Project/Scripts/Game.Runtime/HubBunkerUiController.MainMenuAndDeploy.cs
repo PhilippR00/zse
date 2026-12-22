@@ -468,6 +468,17 @@ namespace ZSE.Game.Runtime
                 _deployLootValue.text = selected.LootFocus;
             }
 
+            if (_deployThreatsValue != null)
+            {
+                _deployThreatsValue.text = selected.FormatAllowedArchetypesSummaryDe();
+                _deployThreatsValue.EnableInClassList("intel-value-escalated", selected.HasFullArchetypeEscalation);
+            }
+
+            if (_deployThreatsCell != null)
+            {
+                _deployThreatsCell.EnableInClassList("intel-wide-cell-escalated", selected.HasFullArchetypeEscalation);
+            }
+
             if (_deployExfilValue != null)
             {
                 _deployExfilValue.text = selected.ExfilSummary;

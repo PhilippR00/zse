@@ -21,7 +21,8 @@
       "mapX": 0.26,
       "mapY": 0.54,
       "xpMultiplier": 1.00,
-      "requiredFuelCanisters": 0
+      "requiredFuelCanisters": 0,
+      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser"]
     },
     {
       "sectorId": "sector_02_altstadt",
@@ -41,7 +42,8 @@
       "mapX": 0.43,
       "mapY": 0.31,
       "xpMultiplier": 1.20,
-      "requiredFuelCanisters": 0
+      "requiredFuelCanisters": 0,
+      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser"]
     },
     {
       "sectorId": "sector_03_klaerwerk",
@@ -61,7 +63,8 @@
       "mapX": 0.50,
       "mapY": 0.81,
       "xpMultiplier": 1.35,
-      "requiredFuelCanisters": 0
+      "requiredFuelCanisters": 0,
+      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser"]
     },
     {
       "sectorId": "sector_04_klinik",
@@ -81,7 +84,8 @@
       "mapX": 0.79,
       "mapY": 0.27,
       "xpMultiplier": 1.50,
-      "requiredFuelCanisters": 1
+      "requiredFuelCanisters": 1,
+      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot"]
     },
     {
       "sectorId": "sector_05_bahnhof",
@@ -101,7 +105,8 @@
       "mapX": 0.69,
       "mapY": 0.51,
       "xpMultiplier": 1.65,
-      "requiredFuelCanisters": 1
+      "requiredFuelCanisters": 1,
+      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot"]
     },
     {
       "sectorId": "sector_06_chemiepark",
@@ -121,7 +126,8 @@
       "mapX": 0.83,
       "mapY": 0.71,
       "xpMultiplier": 1.85,
-      "requiredFuelCanisters": 1
+      "requiredFuelCanisters": 1,
+      "allowedZombieArchetypes": ["Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot"]
     }
   ]
 }

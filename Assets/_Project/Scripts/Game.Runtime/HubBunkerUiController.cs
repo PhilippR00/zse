@@ -175,6 +175,8 @@ namespace ZSE.Game.Runtime
         private Label _deployTempoValue;
         private Label _deployAccessValue;
         private Label _deployLootValue;
+        private VisualElement _deployThreatsCell;
+        private Label _deployThreatsValue;
         private Label _deployExfilValue;
         private VisualElement _deployFuelCell;
         private Label _deployFuelValue;
@@ -1252,6 +1254,8 @@ namespace ZSE.Game.Runtime
             _deployTempoValue = Root.Q<Label>("deploy-tempo-value");
             _deployAccessValue = Root.Q<Label>("deploy-access-value");
             _deployLootValue = Root.Q<Label>("deploy-loot-value");
+            _deployThreatsCell = Root.Q("deploy-threats-cell");
+            _deployThreatsValue = Root.Q<Label>("deploy-threats-value");
             _deployExfilValue = Root.Q<Label>("deploy-exfil-value");
             _deployFuelCell = Root.Q("deploy-fuel-cell");
             _deployFuelValue = Root.Q<Label>("deploy-fuel-value");

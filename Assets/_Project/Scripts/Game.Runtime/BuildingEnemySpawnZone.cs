@@ -318,9 +318,12 @@ namespace ZSE.Game.Runtime
                                         _livingWorldConfig.SpecialArchetypesEnabled &&
                                         (applyLivingWorldPoiBoost || _isResidentialArchetype);
             ZombieSpawnContext spawnContext = ZombieVisualVariantPlanner.ClassifyBuildingContext(_buildingId, _isResidentialArchetype);
+            EnemyArchetypeMask allowedMask = _livingWorldConfig != null
+                ? _livingWorldConfig.AllowedArchetypesMask
+                : EnemyArchetypeMask.All;
             List<PlannedEnemySpawn> planned = useSpecialArchetypes
                 ? DynamicSpawnZonePlanner.PlanSpawnsWithContext(spec, seed, spawnContext, _livingWorldConfig)
-                : DynamicSpawnZonePlanner.PlanSpawns(spec, seed);
+                : DynamicSpawnZonePlanner.PlanSpawns(spec, seed, allowedMask);
 
             RoamBehaviorConfig indoorRoam = RoamBehaviorConfig.DefaultIndoor;
             if (_worldSizeMeters > 0f)
@@ -333,7 +336,13 @@ namespace ZSE.Game.Runtime
             for (int i = 0; i < planned.Count; i++)
             {
                 PlannedEnemySpawn plan = planned[i];
-                GameObject prefab = ResolvePrefabForArchetype(plan.Archetype);
+                EnemyArchetype archetype = plan.Archetype;
+                if (_livingWorldConfig != null && !_livingWorldConfig.IsArchetypeAllowed(archetype))
+                {
+                    archetype = ZombieArchetypeSelector.CoerceToAllowedArchetype(archetype, _livingWorldConfig.AllowedArchetypesMask);
+                }
+
+                GameObject prefab = ResolvePrefabForArchetype(archetype);
                 if (prefab == null)
                 {
                     continue;
@@ -362,13 +371,13 @@ namespace ZSE.Game.Runtime
                 _usedSpawnPointsBuffer.Add(targetPos);
 
                 GameObject instance = Instantiate(prefab, targetPos, Quaternion.Euler(0f, plan.YawDegrees, 0f), container);
-                instance.name = $"{_buildingId}_Dyn{plan.Archetype}_{i + 1:00}";
+                instance.name = $"{_buildingId}_Dyn{archetype}_{i + 1:00}";
 
                 ZombieEnemyController ctrl = instance.GetComponent<ZombieEnemyController>();
                 if (ctrl != null)
                 {
                     ctrl.ConfigureDynamicEnemyId(_enemyIdBase + i + 1);
-                    ctrl.ConfigureArchetypeAndVariation(plan.Archetype, unchecked(seed ^ (i * 4099 + 31)), spawnContext);
+                    ctrl.ConfigureArchetypeAndVariation(archetype, unchecked(seed ^ (i * 4099 + 31)), spawnContext);
                     if (_livingWorldConfig != null)
                     {
                         ctrl.ConfigureLivingWorldProfile(indoorRoam, _livingWorldConfig, isPooledOutdoorRoamer: false);

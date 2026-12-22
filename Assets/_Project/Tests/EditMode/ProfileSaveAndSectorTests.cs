@@ -327,7 +327,96 @@ namespace ZSE.Tests.EditMode
                 Assert.That(actual.MapX, Is.EqualTo(expected.MapX).Within(0.0001f));
                 Assert.That(actual.MapY, Is.EqualTo(expected.MapY).Within(0.0001f));
                 Assert.That(actual.RequiredFuelCanisters, Is.EqualTo(expected.RequiredFuelCanisters));
+                Assert.That(actual.AllowedZombieArchetypesMask, Is.EqualTo(expected.AllowedZombieArchetypesMask));
+                Assert.That(actual.HasFullArchetypeEscalation, Is.EqualTo(expected.HasFullArchetypeEscalation));
+                Assert.That(actual.FormatAllowedArchetypesSummaryDe(), Is.EqualTo(expected.FormatAllowedArchetypesSummaryDe()));
+                Assert.That(actual.AllowedZombieArchetypes.Count, Is.EqualTo(expected.AllowedZombieArchetypes.Count));
+                for (int a = 0; a < expected.AllowedZombieArchetypes.Count; a++)
+                {
+                    Assert.That(actual.AllowedZombieArchetypes[a], Is.EqualTo(expected.AllowedZombieArchetypes[a]));
+                }
             }
+
+            string[] baseFootIds = { "sector_01_lindenstrasse", "sector_02_altstadt", "sector_03_klaerwerk" };
+            for (int i = 0; i < baseFootIds.Length; i++)
+            {
+                SectorDefinition s = fromFile.FindById(baseFootIds[i]);
+                Assert.That(s.AllowedZombieArchetypesMask, Is.EqualTo(EnemyArchetypeMask.BaseFootSector));
+                Assert.That(s.HasFullArchetypeEscalation, Is.False);
+                Assert.That(s.FormatAllowedArchetypesSummaryDe(), Is.EqualTo("Walker · Runner · Bruiser"));
+                Assert.That(s.AllowedZombieArchetypes, Has.Member(EnemyArchetype.Walker));
+                Assert.That(s.AllowedZombieArchetypes, Has.Member(EnemyArchetype.Runner));
+                Assert.That(s.AllowedZombieArchetypes, Has.Member(EnemyArchetype.Bruiser));
+                Assert.That(s.AllowedZombieArchetypes, Has.No.Member(EnemyArchetype.Crawler));
+                Assert.That(s.AllowedZombieArchetypes, Has.No.Member(EnemyArchetype.Howler));
+                Assert.That(s.AllowedZombieArchetypes, Has.No.Member(EnemyArchetype.Riot));
+                Assert.That(s.AllowsArchetype(EnemyArchetype.Bruiser), Is.True);
+                Assert.That(s.AllowsArchetype(EnemyArchetype.Crawler), Is.False);
+                Assert.That(s.AllowsArchetype(EnemyArchetype.Howler), Is.False);
+                Assert.That(s.AllowsArchetype(EnemyArchetype.Riot), Is.False);
+            }
+
+            string[] fullIds = { "sector_04_klinik", "sector_05_bahnhof", "sector_06_chemiepark" };
+            for (int i = 0; i < fullIds.Length; i++)
+            {
+                SectorDefinition s = fromFile.FindById(fullIds[i]);
+                Assert.That(s.AllowedZombieArchetypesMask, Is.EqualTo(EnemyArchetypeMask.All));
+                Assert.That(s.HasFullArchetypeEscalation, Is.True);
+                Assert.That(s.FormatAllowedArchetypesSummaryDe(), Is.EqualTo("Alle 6 Typen · inkl. Crawler, Howler, Riot"));
+                Assert.That(s.AllowedZombieArchetypes, Has.Member(EnemyArchetype.Walker));
+                Assert.That(s.AllowedZombieArchetypes, Has.Member(EnemyArchetype.Runner));
+                Assert.That(s.AllowedZombieArchetypes, Has.Member(EnemyArchetype.Bruiser));
+                Assert.That(s.AllowedZombieArchetypes, Has.Member(EnemyArchetype.Crawler));
+                Assert.That(s.AllowedZombieArchetypes, Has.Member(EnemyArchetype.Howler));
+                Assert.That(s.AllowedZombieArchetypes, Has.Member(EnemyArchetype.Riot));
+            }
+        }
+
+        [Test]
+        public void SectorCatalogConfig_ResolveAllowedArchetypesMask_AndJsonValidation()
+        {
+            SectorCatalogConfig catalog = SectorCatalogConfig.Default();
+
+            Assert.That(catalog.ResolveAllowedArchetypesMask("sector_01_lindenstrasse"), Is.EqualTo(EnemyArchetypeMask.BaseFootSector));
+            Assert.That(catalog.ResolveAllowedArchetypesMask("  SECTOR_02_ALTSTADT "), Is.EqualTo(EnemyArchetypeMask.BaseFootSector));
+            Assert.That(catalog.ResolveAllowedArchetypesMask(null, "map03_klaerwerk"), Is.EqualTo(EnemyArchetypeMask.BaseFootSector));
+            Assert.That(catalog.ResolveAllowedArchetypesMask("unknown_id", "Map01_Lindenstrasse"), Is.EqualTo(EnemyArchetypeMask.BaseFootSector));
+            Assert.That(catalog.ResolveAllowedArchetypesMask("sector_04_klinik"), Is.EqualTo(EnemyArchetypeMask.All));
+            Assert.That(catalog.ResolveAllowedArchetypesMask(null, "Map06_Chemiepark"), Is.EqualTo(EnemyArchetypeMask.All));
+            Assert.That(catalog.ResolveAllowedArchetypesMask("missing", "MissingScene"), Is.EqualTo(EnemyArchetypeMask.All));
+            Assert.That(catalog.FindBySceneName("  map05_bahnhof ").SectorId, Is.EqualTo("sector_05_bahnhof"));
+            Assert.That(catalog.FindBySceneName(""), Is.Null);
+
+            // Missing allowedZombieArchetypes key keeps backwards compatibility -> All
+            const string legacyJson =
+                "{\"sectors\":[{\"sectorId\":\"sector_legacy\",\"displayName\":\"Legacy\",\"sceneName\":\"MapLegacy\",\"travelMode\":\"Foot\",\"isPlayableInBuild\":true}]}";
+            Assert.That(SectorCatalogConfig.TryFromJson(legacyJson, out SectorCatalogConfig legacyCfg, out string legacyErr), Is.True, legacyErr);
+            Assert.That(legacyCfg.FindById("sector_legacy").AllowedZombieArchetypesMask, Is.EqualTo(EnemyArchetypeMask.All));
+            Assert.That(legacyCfg.FindById("sector_legacy").HasFullArchetypeEscalation, Is.True);
+
+            // Invalid allowedZombieArchetypes payloads must fail cleanly
+            string[] badJsons =
+            {
+                "{\"sectors\":[{\"sectorId\":\"s1\",\"displayName\":\"Bad\",\"allowedZombieArchetypes\":[]}]}",
+                "{\"sectors\":[{\"sectorId\":\"s1\",\"displayName\":\"Bad\",\"allowedZombieArchetypes\":\"Walker\"}]}",
+                "{\"sectors\":[{\"sectorId\":\"s1\",\"displayName\":\"Bad\",\"allowedZombieArchetypes\":null}]}",
+                "{\"sectors\":[{\"sectorId\":\"s1\",\"displayName\":\"Bad\",\"allowedZombieArchetypes\":[\"Walker\",\"\"]}]}",
+                "{\"sectors\":[{\"sectorId\":\"s1\",\"displayName\":\"Bad\",\"allowedZombieArchetypes\":[\"Walker\",42]}]}",
+                "{\"sectors\":[{\"sectorId\":\"s1\",\"displayName\":\"Bad\",\"allowedZombieArchetypes\":[\"99\"]}]}",
+                "{\"sectors\":[{\"sectorId\":\"s1\",\"displayName\":\"Bad\",\"allowedZombieArchetypes\":[\"Mutant\"]}]}",
+                "{\"sectors\":[{\"sectorId\":\"s1\",\"displayName\":\"Bad\",\"allowedZombieArchetypes\":[\"Walker, Runner\"]}]}"
+            };
+
+            for (int i = 0; i < badJsons.Length; i++)
+            {
+                Assert.That(SectorCatalogConfig.TryFromJson(badJsons[i], out _, out string err), Is.False, $"Expected failure for index {i}");
+                Assert.That(err, Is.Not.Empty, $"Expected error message for index {i}");
+            }
+
+            Assert.That(EnemyArchetypeMaskHelper.FromNames(null), Is.EqualTo(EnemyArchetypeMask.All));
+            Assert.That(EnemyArchetypeMaskHelper.FromNames(new List<string>()), Is.EqualTo(EnemyArchetypeMask.All));
+            Assert.That(EnemyArchetypeMaskHelper.Sanitize(EnemyArchetypeMask.None), Is.EqualTo(EnemyArchetypeMask.All));
+            Assert.Throws<ArgumentException>(() => EnemyArchetypeMaskHelper.FromNames(new[] { "Walker", "1" }));
         }
 
         [Test]
