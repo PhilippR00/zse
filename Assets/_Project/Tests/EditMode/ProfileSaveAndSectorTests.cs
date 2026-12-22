@@ -290,14 +290,14 @@ namespace ZSE.Tests.EditMode
 
             Assert.That(footCount, Is.EqualTo(3));
             Assert.That(vehicleCount, Is.EqualTo(3));
-            Assert.That(playableCount, Is.EqualTo(5));
+            Assert.That(playableCount, Is.EqualTo(6));
 
             AssertSector(catalog.FindById("sector_01_lindenstrasse"), "SEKTOR 01", "Lindenstraße", "Map01_Lindenstrasse", SectorTravelMode.Foot, true, 2, "NIEDRIG–MITTEL", "Entspannt (25:00 Min)", 1500, 0.26f, 0.54f);
             AssertSector(catalog.FindById("sector_02_altstadt"), "SEKTOR 02", "Altstadt-Markt & Schule", "Map02_Altstadt", SectorTravelMode.Foot, true, 3, "MITTEL", "Ausgewogen (28:00 Min)", 1680, 0.43f, 0.31f);
             AssertSector(catalog.FindById("sector_03_klaerwerk"), "SEKTOR 03", "Klärwerk & Kleingärten", "Map03_Klaerwerk", SectorTravelMode.Foot, true, 3, "MITTEL–HOCH", "Taktisch (30:00 Min)", 1800, 0.50f, 0.81f);
             AssertSector(catalog.FindById("sector_04_klinik"), "SEKTOR 04", "St. Elisabeth Klinik & Gewerbe", "Map04_Klinik", SectorTravelMode.Vehicle, true, 4, "HOCH", "Straff (35:00 Min)", 2100, 0.79f, 0.27f);
             AssertSector(catalog.FindById("sector_05_bahnhof"), "SEKTOR 05", "Güterbahnhof & Sperr-Checkpoint", "Map05_Bahnhof", SectorTravelMode.Vehicle, true, 4, "SEHR HOCH", "Hochdruck (35:00 Min)", 2100, 0.69f, 0.51f);
-            AssertSector(catalog.FindById("sector_06_chemiepark"), "SEKTOR 06", "Chemiepark & B54", "Map06_Chemiepark", SectorTravelMode.Vehicle, false, 5, "EXTREM", "Brutal (40:00 Min)", 2400, 0.83f, 0.71f);
+            AssertSector(catalog.FindById("sector_06_chemiepark"), "SEKTOR 06", "Chemiepark & B54", "Map06_Chemiepark", SectorTravelMode.Vehicle, true, 5, "EXTREM", "Brutal (40:00 Min)", 2400, 0.83f, 0.71f);
 
             // Verify Assets/_Project/Data/sectors.json matches SectorCatalogConfig.Default()
             string sectorsJsonPath = TryLocateSectorsJsonPath();
@@ -369,7 +369,7 @@ namespace ZSE.Tests.EditMode
             Assert.That(chemieNoCar.CanDeploy, Is.False);
             Assert.That(chemieNoCar.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeVehicleRequired));
 
-            // 5. Vehicle sectors 04/05 WITH vehicle unlocked -> OK; sector 06 still NOT_PLAYABLE_IN_BUILD
+            // 5. All vehicle sectors (04, 05, 06) WITH vehicle unlocked -> OK
             SectorDeployCheck klinikWithCar = catalog.EvaluateDeployment("sector_04_klinik", profileWithVehicle, isInfectedInHub: false);
             Assert.That(klinikWithCar.CanDeploy, Is.True);
             Assert.That(klinikWithCar.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeOk));
@@ -379,13 +379,42 @@ namespace ZSE.Tests.EditMode
             Assert.That(bahnhofWithCar.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeOk));
 
             SectorDeployCheck chemieWithCar = catalog.EvaluateDeployment("sector_06_chemiepark", profileWithVehicle, isInfectedInHub: false);
-            Assert.That(chemieWithCar.CanDeploy, Is.False);
-            Assert.That(chemieWithCar.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeNotPlayableInBuild));
+            Assert.That(chemieWithCar.CanDeploy, Is.True);
+            Assert.That(chemieWithCar.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeOk));
 
             // 6. Unknown sector -> SECTOR_NOT_FOUND
             SectorDeployCheck unknown = catalog.EvaluateDeployment("sector_99_missing", profileWithVehicle, isInfectedInHub: false);
             Assert.That(unknown.CanDeploy, Is.False);
             Assert.That(unknown.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeSectorNotFound));
+        }
+
+        [Test]
+        public void SectorCatalogConfig_EvaluateDeployment_BlocksNonPlayableSectorInBuild()
+        {
+            var syntheticCatalog = SectorCatalogConfig.FromData(new SectorCatalogConfigData
+            {
+                sectors = new List<SectorDefinitionData>
+                {
+                    new SectorDefinitionData
+                    {
+                        sectorId = "sector_99_locked",
+                        code = "SEKTOR 99",
+                        displayName = "Sperrgebiet Test",
+                        sceneName = "Map99_Locked",
+                        travelMode = "Vehicle",
+                        isPlayableInBuild = false,
+                        riskLevel = 5,
+                        raidDurationSeconds = 2400
+                    }
+                }
+            });
+
+            var profileWithVehicle = new ProfileSaveRecord { ProfileId = "p_veh", VehicleUnlocked = true };
+            SectorDeployCheck lockedCheck = syntheticCatalog.EvaluateDeployment("sector_99_locked", profileWithVehicle, isInfectedInHub: false);
+            Assert.That(lockedCheck.CanDeploy, Is.False);
+            Assert.That(lockedCheck.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeNotPlayableInBuild));
+            Assert.That(lockedCheck.ReasonMessageDe, Does.Not.Contain("Sprint"));
+            Assert.That(lockedCheck.ReasonMessageDe, Does.Contain("Abgeriegelt"));
         }
 
         [Test]

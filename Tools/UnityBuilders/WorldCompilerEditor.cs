@@ -55,6 +55,7 @@ public static class WorldCompilerEditor
     private const string Map03ScenePath = "Assets/_Project/Scenes/Map03_Klaerwerk.unity";
     private const string Map04ScenePath = "Assets/_Project/Scenes/Map04_Klinik.unity";
     private const string Map05ScenePath = "Assets/_Project/Scenes/Map05_Bahnhof.unity";
+    private const string Map06ScenePath = "Assets/_Project/Scenes/Map06_Chemiepark.unity";
 
     private static readonly Dictionary<string, (int dx, int dz, float rotY)> DirInfo =
         new Dictionary<string, (int, int, float)>
@@ -99,6 +100,13 @@ public static class WorldCompilerEditor
             { "Lazarett_MilitaryTent", $"{LandmarkRoot}/Landmark_Lazarett_MilitaryTent.fbx" },
             { "Lokschuppen_ArchDoors", $"{LandmarkRoot}/Landmark_Lokschuppen_ArchDoors.fbx" },
             { "Container_Gantry", $"{LandmarkRoot}/Landmark_Container_Gantry.fbx" },
+            { "Labor_BiohazardRoofVents", $"{LandmarkRoot}/Landmark_Labor_BiohazardRoofVents.fbx" },
+            { "Reaktor_PipeStacks", $"{LandmarkRoot}/Landmark_Reaktor_PipeStacks.fbx" },
+            { "Leitstand_ControlGlass", $"{LandmarkRoot}/Landmark_Leitstand_ControlGlass.fbx" },
+            { "Feuerwehr_RedTruckBays", $"{LandmarkRoot}/Landmark_Feuerwehr_RedTruckBays.fbx" },
+            { "Tank_ManifoldBay", $"{LandmarkRoot}/Landmark_Tank_ManifoldBay.fbx" },
+            { "Werkstor_SecurityCanopy", $"{LandmarkRoot}/Landmark_Werkstor_SecurityCanopy.fbx" },
+            { "Kuehlwerk_CoolingFans", $"{LandmarkRoot}/Landmark_Kuehlwerk_CoolingFans.fbx" },
         };
 
     private struct WaterwayDef
@@ -153,6 +161,21 @@ public static class WorldCompilerEditor
         public float RotationY;
     }
 
+    private struct SiloDef
+    {
+        public string Id;
+        public string Kind;
+        public Vector2 Center;
+        public float Radius;
+    }
+
+    private struct PipeBridgeDef
+    {
+        public string Id;
+        public float Width;
+        public List<Vector2> Points;
+    }
+
     private sealed class SectorFeaturesData
     {
         public readonly List<WaterwayDef> Waterways = new List<WaterwayDef>();
@@ -161,7 +184,9 @@ public static class WorldCompilerEditor
         public readonly List<HelipadDef> Helipads = new List<HelipadDef>();
         public readonly List<RailTrackDef> RailTracks = new List<RailTrackDef>();
         public readonly List<RailCarDef> RailCars = new List<RailCarDef>();
-        public bool HasAny => Waterways.Count > 0 || Bridges.Count > 0 || ClarifierBasins.Count > 0 || Helipads.Count > 0 || RailTracks.Count > 0 || RailCars.Count > 0;
+        public readonly List<SiloDef> Silos = new List<SiloDef>();
+        public readonly List<PipeBridgeDef> PipeBridges = new List<PipeBridgeDef>();
+        public bool HasAny => Waterways.Count > 0 || Bridges.Count > 0 || ClarifierBasins.Count > 0 || Helipads.Count > 0 || RailTracks.Count > 0 || RailCars.Count > 0 || Silos.Count > 0 || PipeBridges.Count > 0;
     }
 
     private struct V4TerraceCandidate
@@ -219,6 +244,15 @@ public static class WorldCompilerEditor
         return CompileFullSector(
             "Assets/_Project/Data/Maps/sector_05_bahnhof/world_master.json",
             Map05ScenePath,
+            cloneFromTemplateIfMissing: true,
+            addToBuildSettings: true);
+    }
+
+    public static string CompileSector06()
+    {
+        return CompileFullSector(
+            "Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json",
+            Map06ScenePath,
             cloneFromTemplateIfMissing: true,
             addToBuildSettings: true);
     }
@@ -2382,6 +2416,371 @@ public static class WorldCompilerEditor
         return $"Sector05 PipelineV4 Showcase (10 shots @ 1920x1080) + telemetry_map05_v4.json complete -> {outDir} | POIs={poiCount} (3G={threeStoryPoiCount}), WalkableHouses={walkableArchetypeCount}, FakeFillers={fakeFillerCount}, PavedZones={pavedZoneCount}, RailTracks={railTrackCount}, RailCars={railCarCount}, Overpasses={overpassCount}, Vehicles={vehicleCount} ({distinctVeh.Count} types), Vignettes={vignetteCount}, NavMeshTris={navMeshTriangles}";
     }
 
+    /// <summary>
+    /// Captures 10 deterministic 1920x1080 Pipeline v4 showcase views of the compiled
+    /// Map06_Chemiepark into Docs/Art/PipelineV4/Map06/ and exports telemetry_map06_v4.json.
+    /// </summary>
+    public static string CaptureSector06PipelineV4Showcase()
+    {
+        const string outDirRel = "Docs/Art/PipelineV4/Map06";
+        string outDir = Path.GetFullPath(outDirRel);
+        Directory.CreateDirectory(outDir);
+
+        EditorSceneManager.OpenScene(Map06ScenePath, OpenSceneMode.Single);
+        Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+        GameObject envRoot = GameObject.Find("Environment");
+
+        GameObject leitstandGo = envRoot != null ? envRoot.transform.Find("Buildings/Compiled_building_leitstand")?.gameObject : null;
+        float lsRootY = leitstandGo != null
+            ? leitstandGo.transform.position.y
+            : (terrain != null ? terrain.SampleHeight(new Vector3(186f, 0f, 356f)) + 0.04f : 12.14f);
+
+        var shots = new (string name, Vector3 posWorld, Vector3 lookWorld, bool relativeToTerrain, bool night)[]
+        {
+            ("01_overview_chemiepark_nw.png",                new Vector3(58f, 80f, 542f),                      new Vector3(325f, 4f, 290f),                      true,  false),
+            ("02_tanklager_silos_and_pipebridge_day.png",    new Vector3(262f, 18f, 298f),                     new Vector3(200f, 5.0f, 250f),                    true,  false),
+            ("03_reaktorhalle_and_pipe_stacks_day.png",      new Vector3(268f, 15f, 396f),                     new Vector3(330f, 7.0f, 356f),                    true,  false),
+            ("04_leitstand_3g_controlglass_day.png",         new Vector3(182f, 9.5f, 314f),                    new Vector3(186f, 7.5f, 356f),                    true,  false),
+            ("05_serum_labor_and_dekon_day.png",             new Vector3(270f, 8.5f, 412f),                    new Vector3(224f, 5.0f, 434f),                    true,  false),
+            ("06_werksfeuerwehr_and_east_silos_day.png",     new Vector3(512f, 22f, 286f),                     new Vector3(448f, 7.0f, 364f),                    true,  false),
+            ("07_b54_highway_gantry_and_tanker_wreck.png",   new Vector3(414f, 10.5f, 86f),                    new Vector3(468f, 4.0f, 148f),                    true,  false),
+            ("08_3g_leitstand_f2_day.png",                   new Vector3(180.2f, lsRootY + 8.65f, 360.2f),     new Vector3(191.5f, lsRootY + 8.10f, 357.8f),     false, false),
+            ("09_3g_leitstand_f2_night_flashlight.png",      new Vector3(180.2f, lsRootY + 8.65f, 360.2f),     new Vector3(191.5f, lsRootY + 8.10f, 357.8f),     false, true),
+            ("10_werkstor_sued_curb_and_hof_edge_closeup.png", new Vector3(316f, 3.6f, 140f),                  new Vector3(332f, 2.8f, 168f),                    true,  false),
+        };
+
+        var camGo = new GameObject("__PipelineV4Map06ShowcaseCam");
+        try
+        {
+            Camera cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 62f;
+            cam.nearClipPlane = 0.08f;
+            cam.farClipPlane = 720f;
+            cam.clearFlags = CameraClearFlags.Skybox;
+            var urpCam = camGo.AddComponent<UniversalAdditionalCameraData>();
+            urpCam.renderPostProcessing = true;
+            urpCam.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+
+            Light sun = GameObject.Find("SunLight")?.GetComponent<Light>();
+            float prevSunInt = sun != null ? sun.intensity : 2.32f;
+            Color prevSunCol = sun != null ? sun.color : ZseArtPalette.AutumnSunWarm;
+            Quaternion prevSunRot = sun != null ? sun.transform.rotation : Quaternion.Euler(28f, 224f, 0f);
+            float prevSunShadow = sun != null ? sun.shadowStrength : 0.70f;
+            Color prevSky = RenderSettings.ambientSkyColor;
+            Color prevEq = RenderSettings.ambientEquatorColor;
+            Color prevGr = RenderSettings.ambientGroundColor;
+            Color prevFog = RenderSettings.fogColor;
+            float prevFogDens = RenderSettings.fogDensity;
+            Material skyMat = RenderSettings.skybox;
+            float prevSkyExp = (skyMat != null && skyMat.HasProperty("_Exposure")) ? skyMat.GetFloat("_Exposure") : 1.15f;
+            Color prevSkyTint = (skyMat != null && skyMat.HasProperty("_Tint")) ? skyMat.GetColor("_Tint") : new Color(0.62f, 0.62f, 0.60f, 1f);
+
+            var streetSpots = new List<(Light light, bool prevEnabled, float prevInt, float prevRange)>();
+            foreach (Light l in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Include))
+            {
+                if (l != null && l.name.StartsWith("StreetSpot_", StringComparison.Ordinal))
+                {
+                    streetSpots.Add((l, l.enabled, l.intensity, l.range));
+                }
+            }
+
+            Light flash = camGo.AddComponent<Light>();
+            flash.type = LightType.Spot;
+            flash.color = ZseArtPalette.FlashlightBeamWarm;
+            flash.intensity = 145f;
+            flash.range = 38f;
+            flash.spotAngle = 56f;
+            flash.innerSpotAngle = 26f;
+            flash.shadows = LightShadows.Soft;
+            flash.enabled = false;
+
+            try
+            {
+                foreach (var shot in shots)
+                {
+                    if (shot.night)
+                    {
+                        if (sun != null)
+                        {
+                            sun.color = ZseArtPalette.NightMoonKey;
+                            sun.intensity = 0.58f;
+                            sun.transform.rotation = Quaternion.Euler(44f, 212f, 0f);
+                            sun.shadowStrength = 0.65f;
+                        }
+                        RenderSettings.ambientSkyColor = ZseArtPalette.NightSkyAmbient * 0.72f;
+                        RenderSettings.ambientEquatorColor = ZseArtPalette.NightEquatorAmbient * 0.72f;
+                        RenderSettings.ambientGroundColor = ZseArtPalette.NightGroundAmbient * 0.72f;
+                        RenderSettings.fogColor = ZseArtPalette.NightFogDeep;
+                        RenderSettings.fogDensity = 0.016f;
+                        if (skyMat != null)
+                        {
+                            if (skyMat.HasProperty("_Exposure")) skyMat.SetFloat("_Exposure", 0.28f);
+                            if (skyMat.HasProperty("_Tint")) skyMat.SetColor("_Tint", new Color(0.24f, 0.34f, 0.52f, 1f));
+                        }
+                        foreach (var sp in streetSpots)
+                        {
+                            sp.light.enabled = true;
+                            sp.light.intensity = 88f;
+                            sp.light.range = 24f;
+                        }
+                        flash.enabled = true;
+                    }
+                    else
+                    {
+                        if (sun != null)
+                        {
+                            sun.color = prevSunCol;
+                            sun.intensity = prevSunInt;
+                            sun.transform.rotation = prevSunRot;
+                            sun.shadowStrength = prevSunShadow;
+                        }
+                        RenderSettings.ambientSkyColor = ZseArtPalette.AutumnSkyAmbient;
+                        RenderSettings.ambientEquatorColor = ZseArtPalette.AutumnEquatorAmbient;
+                        RenderSettings.ambientGroundColor = ZseArtPalette.AutumnGroundAmbient;
+                        RenderSettings.fogColor = ZseArtPalette.AutumnFogMist;
+                        RenderSettings.fogDensity = 0.0034f;
+                        if (skyMat != null)
+                        {
+                            if (skyMat.HasProperty("_Exposure")) skyMat.SetFloat("_Exposure", prevSkyExp);
+                            if (skyMat.HasProperty("_Tint")) skyMat.SetColor("_Tint", prevSkyTint);
+                        }
+                        foreach (var sp in streetSpots) sp.light.enabled = false;
+                        flash.enabled = false;
+                    }
+                    DynamicGI.UpdateEnvironment();
+
+                    Vector3 p = shot.posWorld;
+                    Vector3 l = shot.lookWorld;
+                    if (shot.relativeToTerrain && terrain != null)
+                    {
+                        p.y += terrain.SampleHeight(new Vector3(p.x, 0f, p.z));
+                        l.y += terrain.SampleHeight(new Vector3(l.x, 0f, l.z));
+                    }
+                    RenderShotSized(cam, p, l, Path.Combine(outDir, shot.name), 1920, 1080);
+                }
+            }
+            finally
+            {
+                if (sun != null)
+                {
+                    sun.color = prevSunCol;
+                    sun.intensity = prevSunInt;
+                    sun.transform.rotation = prevSunRot;
+                    sun.shadowStrength = prevSunShadow;
+                }
+                RenderSettings.ambientSkyColor = prevSky;
+                RenderSettings.ambientEquatorColor = prevEq;
+                RenderSettings.ambientGroundColor = prevGr;
+                RenderSettings.fogColor = prevFog;
+                RenderSettings.fogDensity = prevFogDens;
+                if (skyMat != null)
+                {
+                    if (skyMat.HasProperty("_Exposure")) skyMat.SetFloat("_Exposure", prevSkyExp);
+                    if (skyMat.HasProperty("_Tint")) skyMat.SetColor("_Tint", prevSkyTint);
+                }
+                foreach (var sp in streetSpots)
+                {
+                    sp.light.enabled = sp.prevEnabled;
+                    sp.light.intensity = sp.prevInt;
+                    sp.light.range = sp.prevRange;
+                }
+                DynamicGI.UpdateEnvironment();
+            }
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(camGo);
+        }
+
+        // Export measured telemetry_map06_v4.json
+        var uniqueTextures = new HashSet<Texture>();
+        int totalRenderers = 0;
+        long totalTriangles = 0;
+        foreach (Renderer r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include))
+        {
+            if (r == null) continue;
+            totalRenderers++;
+            MeshFilter mf = r.GetComponent<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null)
+            {
+                totalTriangles += mf.sharedMesh.triangles.Length / 3;
+            }
+            foreach (Material m in r.sharedMaterials)
+            {
+                if (m == null || m.shader == null) continue;
+                int pc = m.shader.GetPropertyCount();
+                for (int i = 0; i < pc; i++)
+                {
+                    if (m.shader.GetPropertyType(i) == ShaderPropertyType.Texture)
+                    {
+                        Texture t = m.GetTexture(m.shader.GetPropertyNameId(i));
+                        if (t != null) uniqueTextures.Add(t);
+                    }
+                }
+            }
+        }
+        if (terrain != null && terrain.terrainData != null)
+        {
+            foreach (TerrainLayer tl in terrain.terrainData.terrainLayers)
+            {
+                if (tl == null) continue;
+                if (tl.diffuseTexture != null) uniqueTextures.Add(tl.diffuseTexture);
+                if (tl.normalMapTexture != null) uniqueTextures.Add(tl.normalMapTexture);
+                if (tl.maskMapTexture != null) uniqueTextures.Add(tl.maskMapTexture);
+            }
+            foreach (Texture2D am in terrain.terrainData.alphamapTextures)
+            {
+                if (am != null) uniqueTextures.Add(am);
+            }
+        }
+        foreach (ReflectionProbe rp in UnityEngine.Object.FindObjectsByType<ReflectionProbe>(FindObjectsInactive.Include))
+        {
+            if (rp == null) continue;
+            if (rp.customBakedTexture != null) uniqueTextures.Add(rp.customBakedTexture);
+            if (rp.bakedTexture != null) uniqueTextures.Add(rp.bakedTexture);
+        }
+
+        long texBytes = 0;
+        foreach (Texture t in uniqueTextures)
+        {
+            texBytes += UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(t);
+        }
+        double editorTexMb = texBytes / (1024.0 * 1024.0);
+        double estVramMb = editorTexMb * 0.5;
+
+        int poiCount = 0;
+        int walkableArchetypeCount = 0;
+        int fakeFillerCount = 0;
+        int vehicleCount = 0;
+        var distinctVeh = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int vignetteCount = 0;
+        int navMeshWalkablePois = 0;
+        int navMeshWalkableHouses = 0;
+        int pavedZoneCount = 0;
+        int siloCount = 0;
+        int pipeBridgeCount = 0;
+        int threeStoryPoiCount = 0;
+
+        if (envRoot != null)
+        {
+            foreach (Transform c in envRoot.transform)
+            {
+                if (c.name.StartsWith("Compiled_", StringComparison.Ordinal))
+                {
+                    poiCount++;
+                    if (NavMesh.SamplePosition(c.position + Vector3.up * 0.5f, out _, 3.5f, NavMesh.AllAreas)) navMeshWalkablePois++;
+                    if (c.Find("Structure/Floor_2_F2") != null) threeStoryPoiCount++;
+                }
+            }
+            Transform bRoot = envRoot.transform.Find("Buildings");
+            if (bRoot != null)
+            {
+                foreach (Transform c in bRoot)
+                {
+                    if (c.name.StartsWith("Compiled_", StringComparison.Ordinal))
+                    {
+                        poiCount++;
+                        if (NavMesh.SamplePosition(c.position + Vector3.up * 0.5f, out _, 3.5f, NavMesh.AllAreas)) navMeshWalkablePois++;
+                        if (c.Find("Structure/Floor_2_F2") != null) threeStoryPoiCount++;
+                    }
+                }
+            }
+            Transform wRoot = envRoot.transform.Find("WalkableNeighborhood");
+            if (wRoot != null)
+            {
+                foreach (Transform c in wRoot)
+                {
+                    if (c.name.StartsWith("Walkable_", StringComparison.Ordinal))
+                    {
+                        walkableArchetypeCount++;
+                        if (NavMesh.SamplePosition(c.position + Vector3.up * 0.5f, out _, 3.5f, NavMesh.AllAreas)) navMeshWalkableHouses++;
+                    }
+                }
+            }
+            Transform dRoot = envRoot.transform.Find("SetDressing");
+            if (dRoot != null)
+            {
+                Transform vigRoot = dRoot.Find("StorytellingVignettes");
+                if (vigRoot != null) vignetteCount = vigRoot.childCount;
+                Transform sfRoot = dRoot.Find("SectorFeatures");
+                if (sfRoot != null)
+                {
+                    foreach (Transform t in sfRoot)
+                    {
+                        if (t.name.StartsWith("Silo_", StringComparison.Ordinal)) siloCount++;
+                        else if (t.name.StartsWith("PipeBridge_", StringComparison.Ordinal)) pipeBridgeCount++;
+                    }
+                }
+                foreach (Transform t in dRoot.GetComponentsInChildren<Transform>(true))
+                {
+                    string n = t.name;
+                    if (n.StartsWith("PavedZone_", StringComparison.Ordinal) && n.EndsWith("_3D", StringComparison.Ordinal))
+                        pavedZoneCount++;
+                    if (n.StartsWith("ParcelHouse_", StringComparison.Ordinal) || n.StartsWith("CourtyardInfill_", StringComparison.Ordinal))
+                        fakeFillerCount++;
+                    if (n.StartsWith("DrivewayCar_", StringComparison.Ordinal) ||
+                        n.StartsWith("CurbParkedCar_", StringComparison.Ordinal) ||
+                        n.StartsWith("LotVehicle_", StringComparison.Ordinal) ||
+                        n.StartsWith("VignetteVeh_", StringComparison.Ordinal))
+                    {
+                        vehicleCount++;
+                        UnityEngine.Object src = PrefabUtility.GetCorrespondingObjectFromSource(t.gameObject);
+                        distinctVeh.Add(src != null ? src.name : n.Split('_')[0]);
+                    }
+                }
+            }
+        }
+
+        NavMeshTriangulation tri = NavMesh.CalculateTriangulation();
+        int navMeshTriangles = tri.indices != null ? tri.indices.Length / 3 : 0;
+
+        string json = string.Format(
+            CultureInfo.InvariantCulture,
+            "{{\n" +
+            "  \"scene\": \"Map06_Chemiepark\",\n" +
+            "  \"textureCount\": {0},\n" +
+            "  \"editorTextureMemoryMB\": {1:F2},\n" +
+            "  \"estimatedGpuVramMB\": {2:F2},\n" +
+            "  \"totalRenderers\": {3},\n" +
+            "  \"totalTriangles\": {4},\n" +
+            "  \"poiCount\": {5},\n" +
+            "  \"walkableArchetypeCount\": {6},\n" +
+            "  \"fakeFillerCount\": {7},\n" +
+            "  \"pavedZoneCount\": {8},\n" +
+            "  \"vehicleCount\": {9},\n" +
+            "  \"distinctVehicleTypes\": {10},\n" +
+            "  \"vignetteCount\": {11},\n" +
+            "  \"navMeshTriangles\": {12},\n" +
+            "  \"navMeshWalkablePois\": {13},\n" +
+            "  \"navMeshWalkableHouses\": {14},\n" +
+            "  \"siloCount\": {15},\n" +
+            "  \"pipeBridgeCount\": {16},\n" +
+            "  \"threeStoryPoiCount\": {17}\n" +
+            "}}\n",
+            uniqueTextures.Count,
+            editorTexMb,
+            estVramMb,
+            totalRenderers,
+            totalTriangles,
+            poiCount,
+            walkableArchetypeCount,
+            fakeFillerCount,
+            pavedZoneCount,
+            vehicleCount,
+            distinctVeh.Count,
+            vignetteCount,
+            navMeshTriangles,
+            navMeshWalkablePois,
+            navMeshWalkableHouses,
+            siloCount,
+            pipeBridgeCount,
+            threeStoryPoiCount);
+        File.WriteAllText(Path.Combine(outDir, "telemetry_map06_v4.json"), json, Encoding.UTF8);
+
+        AssetDatabase.Refresh();
+        return $"Sector06 PipelineV4 Showcase (10 shots @ 1920x1080) + telemetry_map06_v4.json complete -> {outDir} | POIs={poiCount} (3G={threeStoryPoiCount}), WalkableHouses={walkableArchetypeCount}, FakeFillers={fakeFillerCount}, PavedZones={pavedZoneCount}, Silos={siloCount}, PipeBridges={pipeBridgeCount}, Vehicles={vehicleCount} ({distinctVeh.Count} types), Vignettes={vignetteCount}, NavMeshTris={navMeshTriangles}";
+    }
+
     private static bool IsPipelineV4(Dictionary<string, object> world)
     {
         if (world != null && world.TryGetValue("worldDetails", out object wdObj) && wdObj is Dictionary<string, object> wd
@@ -2614,14 +3013,14 @@ public static class WorldCompilerEditor
     /// </summary>
     public static void FixFirstPersonCamerasInRaidScenes()
     {
-        string[] scenePaths = { Map01ScenePath, Map02ScenePath, Map03ScenePath, Map04ScenePath, Map05ScenePath };
+        string[] scenePaths = { Map01ScenePath, Map02ScenePath, Map03ScenePath, Map04ScenePath, Map05ScenePath, Map06ScenePath };
         var summary = new StringBuilder();
 
         foreach (string scenePath in scenePaths)
         {
             if (!File.Exists(scenePath))
             {
-                if (scenePath == Map03ScenePath || scenePath == Map04ScenePath || scenePath == Map05ScenePath) continue;
+                if (scenePath == Map03ScenePath || scenePath == Map04ScenePath || scenePath == Map05ScenePath || scenePath == Map06ScenePath) continue;
                 throw new FileNotFoundException($"Raid scene not found: {scenePath}");
             }
 
@@ -5014,6 +5413,24 @@ public static class WorldCompilerEditor
                 roofMatName = "Mat_Roof_BitumenFlat";
                 frameMatName = "Mat_MetalDark";
                 break;
+            case "industrial_lab":
+                groundMatName = "Mat_V4_Plaster_OldTownCream";
+                upperMatName = "Mat_V4_Plaster_OldTownCream";
+                roofMatName = "Mat_V4_RoofSlate_Weathered";
+                frameMatName = "Mat_MetalDark";
+                break;
+            case "concrete_panel":
+                groundMatName = "Mat_V4_Plaster_Weathered";
+                upperMatName = "Mat_V4_Plaster_Weathered";
+                roofMatName = "Mat_Roof_BitumenFlat";
+                frameMatName = "Mat_Trim_Zinc";
+                break;
+            case "corrugated_industrial":
+                groundMatName = "Mat_CorrugatedMetal";
+                upperMatName = "Mat_CorrugatedMetal";
+                roofMatName = "Mat_V4_RoofSlate_Weathered";
+                frameMatName = "Mat_MetalDark";
+                break;
             case "military_olive":
                 groundMatName = "Mat_Concrete";
                 upperMatName = "Mat_V4_Plaster_MutedSage";
@@ -7300,7 +7717,7 @@ public static class WorldCompilerEditor
         if (sectorFeatures != null && sectorFeatures.HasAny)
         {
             Transform sfRoot = CreateChild(dressingRoot, "SectorFeatures").transform;
-            count += PopulateSectorFeatures(sfRoot, sectorFeatures, terrain, mats, registry, modelBoundsCache);
+            count += PopulateSectorFeatures(sfRoot, sectorFeatures, terrain, mats, registry, modelBoundsCache, sectorId, roads);
         }
 
         // Read optional v2 worldDetails config
@@ -7740,7 +8157,7 @@ public static class WorldCompilerEditor
         {
             if (pos2.x < 10f || pos2.x > worldSize - 10f || pos2.y < 10f || pos2.y > worldSize - 10f) return false;
             if (!IsClearOfSpecialZones(pos2.x, pos2.y, 2.0f)) return false;
-            if (IsPointInsideWaterway(pos2, sectorFeatures, 1.0f) || IsPointOnBridgeCorridor(pos2, sectorFeatures, 1.5f, 1.5f) || IsPointInsideHelipad(pos2, sectorFeatures, 2.5f) || IsPointInRailTrack(pos2, sectorFeatures, 1.5f)) return false;
+            if (IsPointInsideWaterway(pos2, sectorFeatures, 1.0f) || IsPointOnBridgeCorridor(pos2, sectorFeatures, 1.5f, 1.5f) || IsPointInsideHelipad(pos2, sectorFeatures, 2.5f) || IsPointInRailTrack(pos2, sectorFeatures, 1.5f) || IsPointInSilo(pos2, sectorFeatures, 1.0f)) return false;
 
             Bounds localB = GetModelLocalBounds(fbx, modelBoundsCache);
             float finalYaw = targetHeadingYawDeg + GetVehicleYawCorrection(localB);
@@ -7821,7 +8238,7 @@ public static class WorldCompilerEditor
             if (!IsClearOfPavedZones(tx, tz, 1.5f)) return false;
             if (MinDistToAnyRoadEdge(tx, tz, out _) < 2.8f) return false;
             Vector2 treeCheckPt = new Vector2(tx, tz);
-            if (IsPointInsideWaterway(treeCheckPt, sectorFeatures, 1.5f) || IsPointOnBridgeCorridor(treeCheckPt, sectorFeatures, 1.5f, 1.5f) || IsPointInsideHelipad(treeCheckPt, sectorFeatures, 2.0f) || IsPointInRailTrack(treeCheckPt, sectorFeatures, 1.5f)) return false;
+            if (IsPointInsideWaterway(treeCheckPt, sectorFeatures, 1.5f) || IsPointOnBridgeCorridor(treeCheckPt, sectorFeatures, 1.5f, 1.5f) || IsPointInsideHelipad(treeCheckPt, sectorFeatures, 2.0f) || IsPointInRailTrack(treeCheckPt, sectorFeatures, 1.5f) || IsPointInSilo(treeCheckPt, sectorFeatures, 1.2f)) return false;
 
             Vector2 pt = new Vector2(tx, tz);
             foreach (Vector2 ot in placedTrees)
@@ -7860,7 +8277,7 @@ public static class WorldCompilerEditor
             if (!IsClearOfExteriorDoors(bx, bz, 1.8f)) return false;
             if (MinDistToAnyRoadEdge(bx, bz, out _) < 2.8f) return false;
             Vector2 bushCheckPt = new Vector2(bx, bz);
-            if (IsPointInsideWaterway(bushCheckPt, sectorFeatures, 1.2f) || IsPointOnBridgeCorridor(bushCheckPt, sectorFeatures, 1.2f, 1.2f) || IsPointInsideHelipad(bushCheckPt, sectorFeatures, 1.5f) || IsPointInRailTrack(bushCheckPt, sectorFeatures, 1.5f)) return false;
+            if (IsPointInsideWaterway(bushCheckPt, sectorFeatures, 1.2f) || IsPointOnBridgeCorridor(bushCheckPt, sectorFeatures, 1.2f, 1.2f) || IsPointInsideHelipad(bushCheckPt, sectorFeatures, 1.5f) || IsPointInRailTrack(bushCheckPt, sectorFeatures, 1.5f) || IsPointInSilo(bushCheckPt, sectorFeatures, 1.0f)) return false;
             if (!IsGrassSplatAt(bx, bz, 0.85f)) return false;
 
             string fbx = $"{V2ModelRoot}/Prop_Bush_AutumnCluster.fbx";
@@ -7923,7 +8340,10 @@ public static class WorldCompilerEditor
                 IsPointInsideHelipad(pB, sectorFeatures, 1.5f) ||
                 IsPointInRailTrack(mid, sectorFeatures, 1.5f) ||
                 IsPointInRailTrack(pA, sectorFeatures, 1.5f) ||
-                IsPointInRailTrack(pB, sectorFeatures, 1.5f))
+                IsPointInRailTrack(pB, sectorFeatures, 1.5f) ||
+                IsPointInSilo(mid, sectorFeatures, 0.8f) ||
+                IsPointInSilo(pA, sectorFeatures, 0.8f) ||
+                IsPointInSilo(pB, sectorFeatures, 0.8f))
             {
                 return false;
             }
@@ -8021,7 +8441,7 @@ public static class WorldCompilerEditor
             int groupId = 0)
         {
             if (pos2.x < 10f || pos2.x > worldSize - 10f || pos2.y < 10f || pos2.y > worldSize - 10f) return false;
-            if (IsPointInsideWaterway(pos2, sectorFeatures, 0.8f) || IsPointOnBridgeCorridor(pos2, sectorFeatures, 1.0f, 1.0f) || IsPointInsideHelipad(pos2, sectorFeatures, 1.5f) || IsPointInRailTrack(pos2, sectorFeatures, 1.5f)) return false;
+            if (IsPointInsideWaterway(pos2, sectorFeatures, 0.8f) || IsPointOnBridgeCorridor(pos2, sectorFeatures, 1.0f, 1.0f) || IsPointInsideHelipad(pos2, sectorFeatures, 1.5f) || IsPointInRailTrack(pos2, sectorFeatures, 1.5f) || IsPointInSilo(pos2, sectorFeatures, 0.8f)) return false;
             Bounds localB = GetModelLocalBounds(fbx, modelBoundsCache);
             Quaternion flatRot = Quaternion.Euler(0f, yawDeg, 0f);
             WorldObb2D obb = ComputeCandidateObb(new Vector3(pos2.x, 0f, pos2.y), flatRot, Vector3.one, localB);
@@ -8690,7 +9110,8 @@ public static class WorldCompilerEditor
                         && IsClearOfDriveways(p.x, p.y, 1.2f) && IsClearOfWalkways(p.x, p.y, 0.9f)
                         && !IsPointInsideWaterway(p, sectorFeatures, 1.0f)
                         && !IsPointOnBridgeCorridor(p, sectorFeatures, 1.8f, 1.0f)
-                        && !IsPointInRailTrack(p, sectorFeatures, 1.5f))
+                        && !IsPointInRailTrack(p, sectorFeatures, 1.5f)
+                        && !IsPointInSilo(p, sectorFeatures, 0.8f))
                     {
                         WorldObb2D lampObb = WorldObb2D.FromAxisAligned(p.x, p.y, 0.35f, 0.35f);
                         if (registry.CanPlace(in lampObb, PlacementCategory.StreetProp))
@@ -10259,12 +10680,14 @@ public static class WorldCompilerEditor
                 if (obb.DistanceToPoint(exfilClearZones[ei].pos.x, exfilClearZones[ei].pos.y) < exfilClearZones[ei].r + 4.0f)
                     return false;
             }
-            if (IsPointInsideHelipad(new Vector2(obb.CenterX, obb.CenterZ), sectorFeatures, 1.0f))
+            if (IsPointInsideHelipad(new Vector2(obb.CenterX, obb.CenterZ), sectorFeatures, 1.0f) ||
+                IsPointInSilo(new Vector2(obb.CenterX, obb.CenterZ), sectorFeatures, 0.8f))
                 return false;
             for (int ci = 0; ci < 4; ci++)
             {
                 obb.GetCorner(ci, out float cx, out float cz);
-                if (IsPointInsideHelipad(new Vector2(cx, cz), sectorFeatures, 1.0f))
+                if (IsPointInsideHelipad(new Vector2(cx, cz), sectorFeatures, 1.0f) ||
+                    IsPointInSilo(new Vector2(cx, cz), sectorFeatures, 0.8f))
                     return false;
             }
             return true;
@@ -10632,6 +11055,18 @@ public static class WorldCompilerEditor
                     TryPlaceVigItemWithNudge(vGroup, $"VignetteProp_{vId}_Warn2", pWarn, ToWorld(-3.2f, 13.8f), rotY + 94f, false, PlacementCategory.StreetProp, 0.036f);
                     TryPlaceVigItem(vGroup, $"VignetteProp_{vId}_Glass1", pGlass, ToWorld(0.4f, -1.2f), rotY + 14f, false, false, PlacementCategory.StructureProp, 0.038f);
                     TryPlaceVigItem(vGroup, $"VignetteProp_{vId}_Glass2", pGlass, ToWorld(-0.4f, 5.2f), rotY + 112f, false, false, PlacementCategory.StructureProp, 0.038f);
+                    if (string.Equals(vId, "vig_b54_megastau", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string tankerWreckFbx = $"{LandmarkRoot}/Landmark_S06_TankerWreck.fbx";
+                        if (File.Exists(tankerWreckFbx))
+                        {
+                            TryPlaceVigItem(vGroup, $"TankerWreck_{vId}", tankerWreckFbx, ToWorld(0.2f, -23.0f), rotY + 34f, true, true, PlacementCategory.Container, 0.036f, maxSlopeDelta: 0.90f);
+                        }
+                        else
+                        {
+                            Debug.LogWarning($"[WorldCompilerEditor] TankerWreck FBX not found yet: {tankerWreckFbx}");
+                        }
+                    }
                 }
                 else if (cat == "quarantine_roadblock")
                 {
@@ -11588,6 +12023,201 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "VignetteProp_cnt_Warn", pWarn, new Vector2(480.0f, 166.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
         }
 
+        // =========================================================================
+        // Sector 06 Chemiepark & B54 pavedZones (all 7 PolyOf + road/silo/exfil-safe!)
+        // =========================================================================
+        string s06DekonArch = $"{LandmarkRoot}/Landmark_S06_DekonArch.fbx";
+        string s06IbcCluster = $"{LandmarkRoot}/Landmark_S06_IbcPalletCluster.fbx";
+
+        // S6.1) pz_tanklager_sw: 8 large tanks (r=9.5m) sit cleanly on concrete; dress perimeter with IBC clusters, vans, containers, drums, lamps & TrashBox
+        if (PolyOf("pz_tanklager_sw") != null)
+        {
+            Transform grp = GetYardGroup(null, "Vig_pz_tanklager_sw");
+            Vector2[] poly = PolyOf("pz_tanklager_sw");
+            var acc = AccOf("pz_tanklager_sw");
+
+            SpawnLotLamp(grp, "CourtyardLamp_TKL_0", new Vector2(140.0f, 122.0f), new Vector2(184.0f, 146.0f), 0, true, checkRoads: true);
+            SpawnLotLamp(grp, "CourtyardLamp_TKL_1", new Vector2(256.0f, 142.0f), new Vector2(236.0f, 152.0f), 1, true, checkRoads: true);
+            SpawnLotLamp(grp, "CourtyardLamp_TKL_2", new Vector2(200.0f, 286.0f), new Vector2(200.0f, 250.0f), 2, true, checkRoads: true);
+
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_tkl_0", s06IbcCluster, new Vector2(148.0f, 136.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_tkl_1", s06IbcCluster, new Vector2(162.0f, 136.0f), 90f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_tkl_2", s06IbcCluster, new Vector2(206.0f, 150.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_tkl_3", s06IbcCluster, new Vector2(254.0f, 152.0f), 90f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_tkl_Van0", vVanOpen, new Vector2(168.0f, 124.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_tkl_Van1", vVan, new Vector2(204.0f, 134.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_tkl_Suv", vSuv, new Vector2(254.0f, 178.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_tkl_Cont0", pContainer, new Vector2(142.0f, 160.0f), 90f, true, PlacementCategory.Container, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_tkl_Cont1", pContainer, new Vector2(254.0f, 188.0f), 90f, true, PlacementCategory.Container, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_tkl_Drums0", pDrums, new Vector2(200.0f, 174.0f), 24f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_tkl_Drums1", pDrums, new Vector2(240.0f, 168.0f), 110f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_tkl_Pallet0", pPallet, new Vector2(170.0f, 174.0f), 12f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_tkl_Flood", pFlood, new Vector2(256.0f, 162.0f), 225f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_tkl_Gen", pGen, new Vector2(142.0f, 192.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "TrashBox_s06_tank", pTrash, new Vector2(246.0f, 162.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+        }
+
+        // S6.2) pz_reaktor_kern: Central process yard — IBC clusters, delivery vans, police cruiser, containers, drums, generator, dumpster & TrashBox
+        if (PolyOf("pz_reaktor_kern") != null)
+        {
+            Transform grp = GetYardGroup("vig_reaktor_hof", "Vig_pz_reaktor_kern");
+            Vector2[] poly = PolyOf("pz_reaktor_kern");
+            var acc = AccOf("pz_reaktor_kern");
+
+            SpawnLotLamp(grp, "CourtyardLamp_REK_0", new Vector2(288.0f, 314.0f), new Vector2(330.0f, 356.0f), 3, true, checkRoads: true);
+            SpawnLotLamp(grp, "CourtyardLamp_REK_1", new Vector2(374.0f, 412.0f), new Vector2(330.0f, 356.0f), 4, true, checkRoads: true);
+            SpawnLotLamp(grp, "CourtyardLamp_REK_2", new Vector2(314.0f, 412.0f), new Vector2(330.0f, 386.0f), -1, true, checkRoads: true);
+
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_rek_0", s06IbcCluster, new Vector2(294.0f, 344.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_rek_1", s06IbcCluster, new Vector2(294.0f, 368.0f), 90f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_rek_2", s06IbcCluster, new Vector2(366.0f, 368.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_rek_3", s06IbcCluster, new Vector2(346.0f, 398.0f), 90f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+
+            TryPlaceVigItemWithNudge(grp, "VignetteVeh_rek_Van0", vVanOpen, new Vector2(310.0f, 336.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_rek_Van1", vVan, new Vector2(352.0f, 336.0f), 270f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_rek_Pol", vPolice, new Vector2(314.0f, 392.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_rek_Cont0", pContainer, new Vector2(348.0f, 318.0f), 0f, true, PlacementCategory.Container, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_rek_Cont1", pContainer, new Vector2(312.0f, 318.0f), 0f, true, PlacementCategory.Container, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_rek_Drums0", pDrums, new Vector2(300.0f, 368.0f), 18f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_rek_Drums1", pDrums, new Vector2(360.0f, 344.0f), 85f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_rek_Pallet0", pPallet, new Vector2(346.0f, 368.0f), 10f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_rek_Flood", pFlood, new Vector2(314.0f, 330.0f), 45f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_rek_Gen", pGen, new Vector2(348.0f, 412.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_rek_Dump", pDumpster, new Vector2(288.0f, 412.0f), 180f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "TrashBox_s06_reaktor", pTrash, new Vector2(374.0f, 342.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+        }
+
+        // S6.3) pz_gefahrstoff_hof: Hazmat loading yard — IBC clusters, vans, container, drums, pallets, floodlight & TrashBox
+        if (PolyOf("pz_gefahrstoff_hof") != null)
+        {
+            Transform grp = GetYardGroup("vig_gefahrstoff_hof", "Vig_pz_gefahrstoff_hof");
+            Vector2[] poly = PolyOf("pz_gefahrstoff_hof");
+            var acc = AccOf("pz_gefahrstoff_hof");
+
+            SpawnLotLamp(grp, "CourtyardLamp_GEF_0", new Vector2(304.0f, 208.0f), new Vector2(330.0f, 232.0f), -1, true, checkRoads: true);
+            SpawnLotLamp(grp, "CourtyardLamp_GEF_1", new Vector2(374.0f, 282.0f), new Vector2(330.0f, 268.0f), -1, true, checkRoads: true);
+
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_gef_0", s06IbcCluster, new Vector2(352.0f, 232.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_gef_1", s06IbcCluster, new Vector2(352.0f, 260.0f), 90f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_gef_2", s06IbcCluster, new Vector2(308.0f, 260.0f), 180f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_gef_3", s06IbcCluster, new Vector2(300.0f, 218.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_gef_Van0", vVanOpen, new Vector2(356.0f, 214.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_gef_Van1", vVan, new Vector2(312.0f, 214.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_gef_Hatch", vHatch, new Vector2(332.0f, 212.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_gef_Cont0", pContainer, new Vector2(368.0f, 214.0f), 90f, true, PlacementCategory.Container, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_gef_Drums0", pDrums, new Vector2(302.0f, 234.0f), 32f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_gef_Drums1", pDrums, new Vector2(360.0f, 238.0f), 95f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_gef_Pallet0", pPallet, new Vector2(344.0f, 276.0f), 14f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_gef_Flood", pFlood, new Vector2(314.0f, 282.0f), 45f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_gef_Gen", pGen, new Vector2(374.0f, 234.0f), 0f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "TrashBox_s06_gef", pTrash, new Vector2(292.0f, 234.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+        }
+
+        // S6.4) pz_labor_nord: Serum research lab — walkable DekonArch before East door, RTW, police, van, triage tent, IBC clusters & TrashBox
+        if (PolyOf("pz_labor_nord") != null)
+        {
+            Transform grp = GetYardGroup("vig_labor_triage", "Vig_pz_labor_nord");
+            Vector2[] poly = PolyOf("pz_labor_nord");
+            var acc = AccOf("pz_labor_nord");
+
+            SpawnLotLamp(grp, "CourtyardLamp_LAB_0", new Vector2(208.0f, 394.0f), new Vector2(222.0f, 434.0f), 5, true, checkRoads: true);
+            SpawnLotLamp(grp, "CourtyardLamp_LAB_1", new Vector2(256.0f, 472.0f), new Vector2(236.0f, 444.0f), 6, true, checkRoads: true);
+
+            // Walkable decontamination airlock arch (3.2m clear center passage -> addCollider: false!)
+            TryPlaceVigItem(grp, "S06_DekonArch_labor", s06DekonArch, new Vector2(241.0f, 434.0f), 90f, false, false, PlacementCategory.StructureProp, 0.034f, poly, null);
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_lab_0", s06IbcCluster, new Vector2(208.0f, 412.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_lab_1", s06IbcCluster, new Vector2(246.0f, 466.0f), 90f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_lab_RTW", vRtw, new Vector2(248.0f, 418.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_lab_Van", vVanOpen, new Vector2(248.0f, 450.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_lab_Pol", vPolice, new Vector2(234.0f, 468.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_lab_Tent", pTriage, new Vector2(238.0f, 454.0f), 90f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_lab_Stretcher", pStretcher, new Vector2(242.0f, 444.0f), 15f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_lab_Flood", pFlood, new Vector2(256.0f, 414.0f), 315f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_lab_Gen", pGen, new Vector2(208.0f, 448.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_lab_Drums", pDrums, new Vector2(208.0f, 404.0f), 22f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_lab_Warn", pWarn, new Vector2(256.0f, 424.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "TrashBox_s06_labor", pTrash, new Vector2(226.0f, 474.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+        }
+
+        // S6.5) pz_leitstand_hof: 3G control center forecourt — police cars, SUV, sedan, sandbags, IBC, bench, lamps & TrashBox
+        if (PolyOf("pz_leitstand_hof") != null)
+        {
+            Transform grp = GetYardGroup(null, "Vig_pz_leitstand_hof");
+            Vector2[] poly = PolyOf("pz_leitstand_hof");
+            var acc = AccOf("pz_leitstand_hof");
+
+            SpawnLotLamp(grp, "CourtyardLamp_LST_0", new Vector2(142.0f, 316.0f), new Vector2(186.0f, 356.0f), 7, true, checkRoads: true);
+            SpawnLotLamp(grp, "CourtyardLamp_LST_1", new Vector2(202.0f, 316.0f), new Vector2(186.0f, 356.0f), -1, true, checkRoads: true);
+            SpawnLotLamp(grp, "CourtyardLamp_LST_2", new Vector2(202.0f, 400.0f), new Vector2(186.0f, 376.0f), -1, true, checkRoads: true);
+
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_lst_Pol0", vPolice, new Vector2(172.0f, 326.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_lst_Pol1", vPolice, new Vector2(200.0f, 336.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_lst_Suv", vSuv, new Vector2(152.0f, 332.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_lst_Sedan", vSedan, new Vector2(170.0f, 394.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_lst_SB", pSandbag, new Vector2(186.0f, 334.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_lst_Flood", pFlood, new Vector2(164.0f, 338.0f), 45f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_lst_Gen", pGen, new Vector2(202.0f, 366.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_lst_0", s06IbcCluster, new Vector2(168.0f, 398.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_lst_Drums", pDrums, new Vector2(142.0f, 368.0f), 28f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_lst_Bench", pBench, new Vector2(178.0f, 342.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "TrashBox_s06_leitstand", pTrash, new Vector2(202.0f, 392.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+        }
+
+        // S6.6) pz_feuerwehr_hof: Fire station & decon yard — walkable DekonArch before West bay, 2 RTWs, triage tent, IBC clusters, container & TrashBox
+        if (PolyOf("pz_feuerwehr_hof") != null)
+        {
+            Transform grp = GetYardGroup("vig_dekon_triage", "Vig_pz_feuerwehr_hof");
+            Vector2[] poly = PolyOf("pz_feuerwehr_hof");
+            var acc = AccOf("pz_feuerwehr_hof");
+
+            SpawnLotLamp(grp, "CourtyardLamp_FW_0", new Vector2(402.0f, 390.0f), new Vector2(446.0f, 424.0f), -1, true, checkRoads: true);
+            SpawnLotLamp(grp, "CourtyardLamp_FW_1", new Vector2(500.0f, 456.0f), new Vector2(446.0f, 424.0f), -1, true, checkRoads: true);
+            SpawnLotLamp(grp, "CourtyardLamp_FW_2", new Vector2(402.0f, 456.0f), new Vector2(420.0f, 424.0f), -1, true, checkRoads: true);
+
+            TryPlaceVigItem(grp, "S06_DekonArch_feuerwehr", s06DekonArch, new Vector2(420.0f, 424.0f), 90f, false, false, PlacementCategory.StructureProp, 0.034f, poly, null);
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_fw_0", s06IbcCluster, new Vector2(476.0f, 424.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_fw_1", s06IbcCluster, new Vector2(496.0f, 424.0f), 90f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_fw_RTW0", vRtw, new Vector2(416.0f, 444.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_fw_RTW1", vRtw, new Vector2(430.0f, 450.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_fw_Pol", vPolice, new Vector2(468.0f, 448.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_fw_Van", vVan, new Vector2(484.0f, 446.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Tent", pTriage, new Vector2(406.0f, 444.0f), 0f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Stretcher", pStretcher, new Vector2(416.0f, 434.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Cont0", pContainer, new Vector2(498.0f, 398.0f), 90f, true, PlacementCategory.Container, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Drums", pDrums, new Vector2(466.0f, 398.0f), 40f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Flood", pFlood, new Vector2(432.0f, 408.0f), 225f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Gen", pGen, new Vector2(498.0f, 390.0f), 0f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_fw_Pallet", pPallet, new Vector2(466.0f, 426.0f), 10f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "TrashBox_s06_fw", pTrash, new Vector2(498.0f, 436.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+        }
+
+        // S6.7) pz_b54_abfahrt_hof: B54 exit checkpoint yard — police, SUV, van, container, sandbags, IBC cluster & TrashBox
+        if (PolyOf("pz_b54_abfahrt_hof") != null)
+        {
+            Transform grp = GetYardGroup(null, "Vig_pz_b54_abfahrt_hof");
+            Vector2[] poly = PolyOf("pz_b54_abfahrt_hof");
+            var acc = AccOf("pz_b54_abfahrt_hof");
+
+            SpawnLotLamp(grp, "CourtyardLamp_B54_0", new Vector2(402.0f, 224.0f), new Vector2(446.0f, 214.0f), -1, true, checkRoads: true);
+            SpawnLotLamp(grp, "CourtyardLamp_B54_1", new Vector2(466.0f, 208.0f), new Vector2(446.0f, 214.0f), -1, true, checkRoads: true);
+
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_b54_Pol", vPolice, new Vector2(426.0f, 232.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_b54_Suv", vSuv, new Vector2(428.0f, 250.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_b54_Van", vVanOpen, new Vector2(460.0f, 228.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_b54_Cont0", pContainer, new Vector2(402.0f, 260.0f), 0f, true, PlacementCategory.Container, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_b54_SB", pSandbag, new Vector2(432.0f, 214.0f), 12f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "S06_Ibc_b54_0", s06IbcCluster, new Vector2(402.0f, 240.0f), 90f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_b54_Drums", pDrums, new Vector2(416.0f, 264.0f), 25f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_b54_Flood", pFlood, new Vector2(436.0f, 240.0f), 45f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_b54_Gen", pGen, new Vector2(464.0f, 220.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_b54_Warn", pWarn, new Vector2(416.0f, 234.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "TrashBox_s06_b54", pTrash, new Vector2(432.0f, 222.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+        }
+
         return placed;
     }
 
@@ -11723,6 +12353,46 @@ public static class WorldCompilerEditor
             }
         }
 
+        if (sf.TryGetValue("silos", out object slObj) && slObj is List<object> slList)
+        {
+            foreach (object o in slList)
+            {
+                if (!(o is Dictionary<string, object> d)) continue;
+                if (!d.TryGetValue("center", out object cObj) || !(cObj is List<object> cArr) || cArr.Count < 2) continue;
+                data.Silos.Add(new SiloDef
+                {
+                    Id = Str(d["id"]),
+                    Kind = d.TryGetValue("kind", out object kObj) && kObj != null ? Str(kObj) : "tank",
+                    Center = new Vector2(Num(cArr[0]), Num(cArr[1])),
+                    Radius = d.TryGetValue("radiusMeters", out object radObj) && radObj != null ? Num(radObj) : 9.5f,
+                });
+            }
+        }
+
+        if (sf.TryGetValue("pipeBridges", out object pbObj) && pbObj is List<object> pbList)
+        {
+            foreach (object o in pbList)
+            {
+                if (!(o is Dictionary<string, object> d)) continue;
+                var pts = new List<Vector2>();
+                if (d.TryGetValue("points", out object pObj) && pObj is List<object> pList)
+                {
+                    foreach (object po in pList)
+                    {
+                        if (po is List<object> arr && arr.Count >= 2)
+                            pts.Add(new Vector2(Num(arr[0]), Num(arr[1])));
+                    }
+                }
+                if (pts.Count < 2) continue;
+                data.PipeBridges.Add(new PipeBridgeDef
+                {
+                    Id = Str(d["id"]),
+                    Width = d.TryGetValue("widthMeters", out object wObj) && wObj != null ? Num(wObj) : 3.6f,
+                    Points = pts,
+                });
+            }
+        }
+
         return data;
     }
 
@@ -11846,13 +12516,28 @@ public static class WorldCompilerEditor
         return false;
     }
 
+    private static bool IsPointInSilo(Vector2 pt, SectorFeaturesData sf, float extraPad = 0f)
+    {
+        if (sf == null || sf.Silos.Count == 0) return false;
+        for (int si = 0; si < sf.Silos.Count; si++)
+        {
+            SiloDef s = sf.Silos[si];
+            float r = Mathf.Max(0.2f, s.Radius + extraPad);
+            if ((pt - s.Center).sqrMagnitude <= r * r)
+                return true;
+        }
+        return false;
+    }
+
     private static int PopulateSectorFeatures(
         Transform sfRoot,
         SectorFeaturesData sf,
         Terrain terrain,
         Dictionary<string, Material> mats,
         WorldPlacementRegistry registry,
-        Dictionary<string, Bounds> modelBoundsCache)
+        Dictionary<string, Bounds> modelBoundsCache,
+        string sectorId = "",
+        List<(string kind, string surface, float width, List<Vector2> pts)> roads = null)
     {
         if (sf == null || !sf.HasAny) return 0;
         string sceneName = EditorSceneManager.GetActiveScene().name;
@@ -12438,6 +13123,188 @@ public static class WorldCompilerEditor
             WorldObb2D carObb = WorldObb2D.FromCenterExtentsYaw(rc.Center.x, rc.Center.y, rc.Width * 0.5f + 0.25f, rc.Length * 0.5f + 0.25f, rc.RotationY);
             registry.Register(goName, in carObb, PlacementCategory.Container);
             placed++;
+        }
+
+        // 7. Chemical Silos & Large Tanks (Sektor 06: 8x r=9.5m tanks inside concrete pz_tanklager_sw + 6x r=7.0m silos east)
+        string tankLargeFbx = $"{LandmarkRoot}/Landmark_S06_TankLarge_9_5m.fbx";
+        string siloMedFbx = $"{LandmarkRoot}/Landmark_S06_SiloMed_7m.fbx";
+        for (int si = 0; si < sf.Silos.Count; si++)
+        {
+            SiloDef silo = sf.Silos[si];
+            bool isLargeTank = string.Equals(silo.Kind, "tank", StringComparison.OrdinalIgnoreCase) || silo.Radius >= 8.2f;
+            string fbx = isLargeTank ? tankLargeFbx : siloMedFbx;
+            string goName = $"Silo_{silo.Id}";
+            float terY = terrain.SampleHeight(new Vector3(silo.Center.x, 0f, silo.Center.y));
+            float rotY = (si * 47f) % 360f;
+
+            GameObject siloGo;
+            if (File.Exists(fbx))
+            {
+                siloGo = SpawnModule(fbx, goName, sfRoot, new Vector3(silo.Center.x, terY, silo.Center.y), Quaternion.Euler(0f, rotY, 0f), mats, addCollider: true);
+                MarkNotWalkableNavMeshModifier(siloGo);
+                MarkStaticModule(siloGo);
+            }
+            else
+            {
+                siloGo = new GameObject(goName);
+                siloGo.transform.SetParent(sfRoot, false);
+                siloGo.transform.position = new Vector3(silo.Center.x, terY, silo.Center.y);
+                Debug.LogWarning($"[WorldCompilerEditor] Silo FBX not found yet: {fbx}");
+            }
+
+            float obbHalf = silo.Radius + 0.6f;
+            WorldObb2D siloObb = WorldObb2D.FromAxisAligned(silo.Center.x, silo.Center.y, obbHalf, obbHalf);
+            registry.Register(goName, in siloObb, PlacementCategory.Container);
+            placed++;
+        }
+
+        // 8. Elevated Steel Pipe Bridges (Sektor 06: 12.0m modular spans, >= 5.5m clearance, zero road-blocking ground OBBs!)
+        bool IsPointInRoadCarriageway(Vector2 pt, float extraPad)
+        {
+            if (roads == null) return false;
+            for (int ri = 0; ri < roads.Count; ri++)
+            {
+                var rd = roads[ri];
+                float lim = rd.width * 0.5f + extraPad;
+                for (int rpi = 0; rpi < rd.pts.Count - 1; rpi++)
+                {
+                    if (DistToSegment2D(pt, rd.pts[rpi], rd.pts[rpi + 1]) < lim)
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        string pipeBridgeFbx = $"{LandmarkRoot}/Landmark_S06_PipeBridge_12m.fbx";
+        bool hasPipeBridgeFbx = File.Exists(pipeBridgeFbx);
+        if (!hasPipeBridgeFbx && sf.PipeBridges.Count > 0)
+        {
+            Debug.LogWarning($"[WorldCompilerEditor] PipeBridge FBX not found yet: {pipeBridgeFbx}");
+        }
+        for (int pbi = 0; pbi < sf.PipeBridges.Count; pbi++)
+        {
+            PipeBridgeDef pb = sf.PipeBridges[pbi];
+            if (pb.Points == null || pb.Points.Count < 2) continue;
+            var pbParent = new GameObject($"PipeBridge_{pb.Id}");
+            pbParent.transform.SetParent(sfRoot, false);
+            int segPlaced = 0;
+            for (int si = 0; si < pb.Points.Count - 1; si++)
+            {
+                Vector2 a = pb.Points[si];
+                Vector2 b = pb.Points[si + 1];
+                float segLen = Vector2.Distance(a, b);
+                if (segLen < 1.0f) continue;
+                Vector2 dir = (b - a) / segLen;
+                float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
+                Vector2 right = new Vector2(dir.y, -dir.x);
+                int steps = Mathf.Max(1, Mathf.RoundToInt(segLen / 12.0f));
+                float actualLen = segLen / steps;
+                float scaleZ = actualLen / 12.0f;
+                for (int k = 0; k < steps; k++)
+                {
+                    float t0 = k / (float)steps;
+                    float t1 = (k + 1) / (float)steps;
+                    Vector2 p0 = Vector2.Lerp(a, b, t0);
+                    Vector2 p1 = Vector2.Lerp(a, b, t1);
+                    Vector2 pm = 0.5f * (p0 + p1);
+                    float y0 = terrain.SampleHeight(new Vector3(p0.x, 0f, p0.y));
+                    float y1 = terrain.SampleHeight(new Vector3(p1.x, 0f, p1.y));
+                    float baseY = Mathf.Min(y0, y1);
+                    Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
+                    string segName = $"PipeBridgeSeg_{segPlaced++:00}";
+
+                    GameObject seg;
+                    if (hasPipeBridgeFbx)
+                    {
+                        seg = SpawnModule(pipeBridgeFbx, segName, pbParent.transform, new Vector3(pm.x, baseY, pm.y), rot, mats, addCollider: false);
+                        seg.transform.localScale = new Vector3(1f, 1f, scaleZ);
+                        MarkNotWalkableNavMeshModifier(seg);
+                        MarkStaticModule(seg);
+                    }
+                    else
+                    {
+                        seg = new GameObject(segName);
+                        seg.transform.SetParent(pbParent.transform, false);
+                        seg.transform.position = new Vector3(pm.x, baseY, pm.y);
+                        seg.transform.rotation = rot;
+                    }
+
+                    // Slender outer portal-leg colliders ONLY outside roads so vehicles & NavMesh pass freely underneath!
+                    float legZ = 5.6f * scaleZ;
+                    for (int endSign = -1; endSign <= 1; endSign += 2)
+                    {
+                        for (int sideSign = -1; sideSign <= 1; sideSign += 2)
+                        {
+                            Vector2 legWorld = pm + dir * (endSign * legZ) + right * (sideSign * 1.85f);
+                            if (IsPointInRoadCarriageway(legWorld, 0.8f)) continue;
+                            var legGo = new GameObject($"PipeLeg_{(endSign < 0 ? "S" : "N")}_{(sideSign < 0 ? "L" : "R")}");
+                            legGo.transform.SetParent(seg.transform, false);
+                            legGo.transform.localPosition = new Vector3(sideSign * 1.85f, 2.90f, endSign * 5.6f);
+                            BoxCollider lbc = legGo.AddComponent<BoxCollider>();
+                            lbc.size = new Vector3(0.36f, 5.80f, 0.36f / Mathf.Max(0.25f, scaleZ));
+                            MarkNotWalkableNavMeshModifier(legGo);
+                            MarkStaticModule(legGo);
+                        }
+                    }
+                }
+            }
+            MarkStaticModule(pbParent);
+            placed++;
+        }
+
+        // 9. 4-lane B54 Highway Gantry Signs (Sektor 06: outer pillars outside the 15m carriageway, >= 6m clearance below)
+        if (string.Equals(sectorId, "sector_06_chemiepark", StringComparison.OrdinalIgnoreCase))
+        {
+            string gantryFbx = $"{LandmarkRoot}/Landmark_S06_B54GantrySign.fbx";
+            bool hasGantryFbx = File.Exists(gantryFbx);
+            if (!hasGantryFbx)
+            {
+                Debug.LogWarning($"[WorldCompilerEditor] B54GantrySign FBX not found yet: {gantryFbx}");
+            }
+            (Vector2 pt, float yaw)[] gantries =
+            {
+                (new Vector2(430.0f, 105.94f), 42.06f),
+                (new Vector2(529.0f, 221.02f), 39.04f),
+            };
+            for (int gi = 0; gi < gantries.Length; gi++)
+            {
+                Vector2 gp = gantries[gi].pt;
+                float gYaw = gantries[gi].yaw;
+                float gY = terrain.SampleHeight(new Vector3(gp.x, 0f, gp.y));
+                Quaternion gRot = Quaternion.Euler(0f, gYaw, 0f);
+                string gName = $"B54GantrySign_{gi}";
+                GameObject gGo;
+                if (hasGantryFbx)
+                {
+                    gGo = SpawnModule(gantryFbx, gName, sfRoot, new Vector3(gp.x, gY, gp.y), gRot, mats, addCollider: false);
+                    MarkNotWalkableNavMeshModifier(gGo);
+                    MarkStaticModule(gGo);
+                }
+                else
+                {
+                    gGo = new GameObject(gName);
+                    gGo.transform.SetParent(sfRoot, false);
+                    gGo.transform.position = new Vector3(gp.x, gY, gp.y);
+                    gGo.transform.rotation = gRot;
+                }
+                // Outer pillar colliders ONLY (X = +-8.2m -> 0.7m outside the 15.0m highway asphalt!)
+                Vector2 gRight = new Vector2(Mathf.Cos(gYaw * Mathf.Deg2Rad), -Mathf.Sin(gYaw * Mathf.Deg2Rad));
+                for (int sideSign = -1; sideSign <= 1; sideSign += 2)
+                {
+                    var pColGo = new GameObject($"GantryPillar_{(sideSign < 0 ? "L" : "R")}");
+                    pColGo.transform.SetParent(gGo.transform, false);
+                    pColGo.transform.localPosition = new Vector3(sideSign * 8.20f, 3.50f, 0f);
+                    BoxCollider pbc = pColGo.AddComponent<BoxCollider>();
+                    pbc.size = new Vector3(0.75f, 7.00f, 0.75f);
+                    MarkNotWalkableNavMeshModifier(pColGo);
+                    MarkStaticModule(pColGo);
+
+                    Vector2 pw = gp + gRight * (sideSign * 8.20f);
+                    WorldObb2D pObb = WorldObb2D.FromCenterExtentsYaw(pw.x, pw.y, 0.50f, 0.50f, gYaw);
+                    registry.Register($"{gName}_{pColGo.name}", in pObb, PlacementCategory.StructureProp);
+                }
+                placed++;
+            }
         }
 
         return placed;
@@ -14288,6 +15155,7 @@ public static class WorldCompilerEditor
             if (IsPointInsideClarifierBasin(pt, sectorFeatures, 0.8f)) return false;
             if (IsPointInsideHelipad(pt, sectorFeatures, 1.0f)) return false;
             if (IsPointInRailTrack(pt, sectorFeatures, 1.5f)) return false;
+            if (IsPointInSilo(pt, sectorFeatures, 0.8f)) return false;
             foreach (var rd in roads)
             {
                 float sidewalkExtra = rd.kind == "main_road" ? 3.4f : (rd.kind == "side_street" ? 2.8f : (rd.kind == "highway" ? 1.8f : 1.4f));
@@ -14715,6 +15583,7 @@ public static class WorldCompilerEditor
                 float mz = (Num(a[1]) + Num(b[1])) * 0.5f;
                 if (IsPointInsideWaterway(new Vector2(mx, mz), sectorFeatures, 1.5f)) continue;
                 if (IsPointInsideClarifierBasin(new Vector2(mx, mz), sectorFeatures, 1.5f)) continue;
+                if (IsPointInSilo(new Vector2(mx, mz), sectorFeatures, 1.2f)) continue;
 
                 bool tooClose = false;
                 foreach (Vector2 sp in playerSpawns)
@@ -14792,7 +15661,7 @@ public static class WorldCompilerEditor
         for (int i = 0; i < candidates.Count && count < targetRaiders; i++)
         {
             Vector2 c = candidates[i];
-            if (IsPointInsideWaterway(c, sectorFeatures, 1.5f) || IsPointInsideClarifierBasin(c, sectorFeatures, 1.5f)) continue;
+            if (IsPointInsideWaterway(c, sectorFeatures, 1.5f) || IsPointInsideClarifierBasin(c, sectorFeatures, 1.5f) || IsPointInSilo(c, sectorFeatures, 1.2f)) continue;
             bool tooCloseSpawn = false;
             foreach (Vector2 sp in playerSpawns)
             {
@@ -15005,7 +15874,7 @@ public static class WorldCompilerEditor
             if (!IsFarEnough(pt, playerSpawns, minSpawnDist)) return false;
             if (!IsFarEnough(pt, exfilPositions, minExfilDist)) return false;
             if (MinDistToRoadEdge(pt) < minRoadEdgePad) return false;
-            if (IsPointInsideWaterway(pt, sectorFeatures, 1.5f) || IsPointInsideClarifierBasin(pt, sectorFeatures, 1.0f) || IsPointInsideHelipad(pt, sectorFeatures, 1.0f)) return false;
+            if (IsPointInsideWaterway(pt, sectorFeatures, 1.5f) || IsPointInsideClarifierBasin(pt, sectorFeatures, 1.0f) || IsPointInsideHelipad(pt, sectorFeatures, 1.0f) || IsPointInSilo(pt, sectorFeatures, 1.0f)) return false;
 
             float slopeDeg = Vector3.Angle(Vector3.up, terrain.terrainData.GetInterpolatedNormal(pt.x / worldSize, pt.y / worldSize));
             if (slopeDeg > 24f) return false;
@@ -17441,7 +18310,7 @@ public static class WorldCompilerEditor
         void SpawnDecal(string name, Vector3 worldPos, float yawDeg, Vector3 size, int col, int row, float fade = 0.88f, float drawDist = 64f, float pitchDeg = 90f, float yLift = 0.42f)
         {
             Vector2 decalPt = new Vector2(worldPos.x, worldPos.z);
-            if (IsPointInsideWaterway(decalPt, sectorFeatures, 1.5f) || IsPointOnBridgeCorridor(decalPt, sectorFeatures, 0.5f, 0.5f) || IsPointInsideHelipad(decalPt, sectorFeatures, 1.0f)) return;
+            if (IsPointInsideWaterway(decalPt, sectorFeatures, 1.5f) || IsPointOnBridgeCorridor(decalPt, sectorFeatures, 0.5f, 0.5f) || IsPointInsideHelipad(decalPt, sectorFeatures, 1.0f) || IsPointInSilo(decalPt, sectorFeatures, 1.0f)) return;
             var go = new GameObject(name);
             go.transform.SetParent(decalRoot, false);
             go.transform.position = worldPos + new Vector3(0f, yLift, 0f);
@@ -17809,6 +18678,7 @@ public static class WorldCompilerEditor
             if (IsPointInsideClarifierBasin(pt, sectorFeatures, 0.5f)) return true;
             if (IsPointInsideHelipad(pt, sectorFeatures, 1.0f)) return true;
             if (IsPointInRailTrack(pt, sectorFeatures, 1.5f)) return true;
+            if (IsPointInSilo(pt, sectorFeatures, 0.8f)) return true;
             if (roads != null)
             {
                 for (int ri = 0; ri < roads.Count; ri++)

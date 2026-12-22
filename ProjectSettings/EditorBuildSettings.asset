@@ -23,5 +23,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/Map05_Bahnhof.unity
     guid: 5c560421aacfa28488a699d37fe412fd
+  - enabled: 1
+    path: Assets/_Project/Scenes/Map06_Chemiepark.unity
+    guid: a61d5eea7aca4df438196b10965c6ecf
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

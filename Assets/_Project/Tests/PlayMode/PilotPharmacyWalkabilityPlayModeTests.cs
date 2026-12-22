@@ -438,6 +438,79 @@ namespace ZSE.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator Map06Chemiepark_ThreeStoryLeitstandSilosAndPipeBridgesAreVerified()
+        {
+            AsyncOperation loadOp = SceneManager.LoadSceneAsync("Map06_Chemiepark", LoadSceneMode.Single);
+            while (loadOp != null && !loadOp.isDone)
+            {
+                yield return null;
+            }
+
+            yield return null;
+
+            LargeMapWorldRuntime runtime = Object.FindAnyObjectByType<LargeMapWorldRuntime>();
+            Assert.That(runtime, Is.Not.Null, "LargeMapWorldRuntime missing in Map06_Chemiepark.");
+            Assert.That(runtime.PlayerSpawns.Count, Is.EqualTo(4), "Map06_Chemiepark must expose 4 player spawns.");
+
+            GameObject sectorFeatures = GameObject.Find("Environment/SetDressing/SectorFeatures");
+            Assert.That(sectorFeatures, Is.Not.Null, "Environment/SetDressing/SectorFeatures missing in Map06_Chemiepark.");
+
+            int siloCount = 0;
+            int pipeBridgeCount = 0;
+            foreach (Transform child in sectorFeatures.transform)
+            {
+                if (child.name.StartsWith("Silo_", System.StringComparison.Ordinal))
+                {
+                    siloCount++;
+                }
+                else if (child.name.StartsWith("PipeBridge_", System.StringComparison.Ordinal))
+                {
+                    pipeBridgeCount++;
+                }
+            }
+
+            Assert.That(siloCount, Is.GreaterThanOrEqualTo(14), "Map06_Chemiepark must contain >= 14 Silo_* objects under SectorFeatures.");
+            Assert.That(pipeBridgeCount, Is.GreaterThanOrEqualTo(3), "Map06_Chemiepark must contain >= 3 PipeBridge_* groups under SectorFeatures.");
+
+            BuildingEnemySpawnZone[] allBuildings = Object.FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
+            Assert.That(allBuildings.Length, Is.GreaterThanOrEqualTo(10),
+                "Map06_Chemiepark must contain >= 10 walkable compiled buildings (BuildingEnemySpawnZone).");
+
+            GameObject leitstand = GameObject.Find("Environment/Buildings/Compiled_building_leitstand");
+            GameObject reaktorhalle = GameObject.Find("Environment/Buildings/Compiled_building_reaktorhalle");
+            GameObject serumLabor = GameObject.Find("Environment/Buildings/Compiled_building_serum_labor");
+            GameObject werksfeuerwehr = GameObject.Find("Environment/Buildings/Compiled_building_werksfeuerwehr");
+            Assert.That(leitstand, Is.Not.Null, "Compiled_building_leitstand missing.");
+            Assert.That(reaktorhalle, Is.Not.Null, "Compiled_building_reaktorhalle missing.");
+            Assert.That(serumLabor, Is.Not.Null, "Compiled_building_serum_labor missing.");
+            Assert.That(werksfeuerwehr, Is.Not.Null, "Compiled_building_werksfeuerwehr missing.");
+
+            Vector3 spawnNav = SampleOnNavMesh(runtime.PlayerSpawns[0].Position, "Map06 NW Spawn");
+
+            // 1. Leitstand (3G: F0 / F1 +3.5m / F2 +7.0m — tile (5,6) = (+2.0, +6.0) is corridor across all 3 floors, (6,6) = (+4.0, +6.0) is F0 Nord-Zugang)
+            Vector3 lsPos = leitstand.transform.position;
+            Vector3 lsF0 = SampleOnNavMesh(lsPos + new Vector3(4.0f, 0.0f, 6.0f), "Leitstand F0 Nord-Zugang");
+            Vector3 lsF1 = SampleOnNavMesh(lsPos + new Vector3(2.0f, 3.5f, 6.0f), "Leitstand F1 Corridor");
+            Vector3 lsF2 = SampleOnNavMesh(lsPos + new Vector3(2.0f, 7.0f, 6.0f), "Leitstand F2 Corridor");
+            Assert.That(lsF0.y, Is.EqualTo(lsPos.y).Within(0.8f), "Leitstand F0 height mismatch.");
+            Assert.That(lsF1.y, Is.EqualTo(lsPos.y + 3.5f).Within(0.8f), "Leitstand F1 height mismatch.");
+            Assert.That(lsF2.y, Is.EqualTo(lsPos.y + 7.0f).Within(0.8f), "Leitstand F2 height mismatch.");
+
+            AssertCompletePath(spawnNav, lsF0, "Map06 Spawn -> poi_leitstand (F0)");
+            AssertCompletePath(lsF0, lsF1, "Map06 poi_leitstand F0 -> F1");
+            AssertCompletePath(lsF1, lsF2, "Map06 poi_leitstand F1 -> F2");
+
+            // 2. Spawn -> Reaktorhalle (under PipeBridge) -> Serum-Labor -> Werksfeuerwehr
+            Vector3 reaktorNav = SampleOnNavMesh(reaktorhalle.transform.position + new Vector3(-14.5f, 0.0f, -1.0f), "Reaktorhalle West Rohrbrücken-Tor");
+            Vector3 laborNav = SampleOnNavMesh(serumLabor.transform.position + new Vector3(13.5f, 0.0f, -3.0f), "Serum-Labor East Haupteingang");
+            Vector3 feuerwehrNav = SampleOnNavMesh(werksfeuerwehr.transform.position + new Vector3(-12.5f, 0.0f, -2.0f), "Werksfeuerwehr West Löschtor");
+
+            AssertCompletePath(spawnNav, reaktorNav, "Map06 Spawn -> poi_reaktorhalle (under PipeBridge)");
+            AssertCompletePath(reaktorNav, laborNav, "Map06 poi_reaktorhalle -> poi_serum_labor");
+            AssertCompletePath(laborNav, feuerwehrNav, "Map06 poi_serum_labor -> poi_werksfeuerwehr");
+        }
+
         private static Transform FindDescendantByToken(Transform root, string token)
         {
             if (root == null || string.IsNullOrEmpty(token))
