@@ -497,7 +497,7 @@ namespace ZSE.Core.Simulation
                         subtitle = "Industrie-Silos, Rohrbrücken & Fernstraße",
                         sceneName = "Map06_Chemiepark",
                         travelMode = "Vehicle",
-                        isPlayableInBuild = false,
+                        isPlayableInBuild = true,
                         riskLevel = 5,
                         riskLabel = "EXTREM",
                         raidTempoLabel = "Brutal (40:00 Min)",

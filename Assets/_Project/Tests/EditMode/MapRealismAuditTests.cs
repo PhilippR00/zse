@@ -216,6 +216,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
         public void PlayableMap_PassesPass8ShadowAtlasDecalLayersAndStairHandrailAudit(string scenePath)
         {
             // Issue #7: Mod_Stair_Flight_6m.fbx must NOT contain the wall-clipping HandrailN / Post_0..4 submeshes
@@ -444,6 +445,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json")]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json")]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", "Assets/_Project/Data/Maps/sector_05_bahnhof/world_master.json")]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", "Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json")]
         public void PlayableMap_PassesZeroCollisionZeroFloatAndGrassOnlyRealismAudit(string scenePath, string worldMasterPath)
         {
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
@@ -758,6 +760,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json", false)]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json", false)]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", "Assets/_Project/Data/Maps/sector_05_bahnhof/world_master.json", false)]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", "Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json", false)]
         public void PlayableMap_PassesMaterialHygieneAudit(string scenePath, string worldMasterPath, bool expectAltstadtCobble)
         {
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
@@ -948,6 +951,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json", 50)]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json", 40)]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", "Assets/_Project/Data/Maps/sector_05_bahnhof/world_master.json", 40)]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", "Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json", 34)]
         public void PlayableMap_CheckA_V3BuildingDiversityAndZeroLegacyFillers(string scenePath, string worldMasterPath, int minWalkableHouses)
         {
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
@@ -1100,6 +1104,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
         public void PlayableMap_CheckB_V3VehicleDiversityAndZeroLegacyCars(string scenePath)
         {
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
@@ -1161,6 +1166,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json")]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json")]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", "Assets/_Project/Data/Maps/sector_05_bahnhof/world_master.json")]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", "Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json")]
         public void PlayableMap_CheckC_Sharp3DSurfacesAndZeroCurbBleed(string scenePath, string worldMasterPath)
         {
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
@@ -1381,6 +1387,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", false, true)]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", false, false)]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", false, false)]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", false, false)]
         public void PlayableMap_CheckD_RoomSpecificInteriorsAnd20PoiUpgrades(string scenePath, bool expectHipRoofPoi = true, bool expectGableRoofPoi = true)
         {
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
@@ -1456,6 +1463,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
         public void PlayableMap_CheckE_ZeroInteriorPropLootOrDoorCollisions(string scenePath)
         {
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
@@ -1532,6 +1540,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
         public void PlayableMap_CheckF_EightGbVramTextureBudgetGuardrail(string scenePath)
         {
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
@@ -1900,6 +1909,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
         public void PlayableMap_CheckG_DoorwayAndStairClearanceZeroBlockedPassages(string scenePath)
         {
             // BUG-028 (P0): Zero loot crates or interior props inside any bilateral DoorClearanceZone or stair landing!
@@ -2006,6 +2016,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
         public void PlayableMap_CheckH_DoorSwingNeverBlocksStairsOrRailings(string scenePath)
         {
             // BUG-022 (P1): Every open DoorLeaf_* must swing cleanly into its room and never clip stairs/railings!
@@ -2070,6 +2081,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
         public void PlayableMap_CheckI_InteriorFurnitureZeroWallClippingAndBedOverlap(string scenePath)
         {
             // BUG-023 (P1): 0 interior props/beds clipping through building walls or overlapping each other!
@@ -2261,6 +2273,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", 60)]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", 50)]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", 50)]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", 44)]
         public void PlayableMap_CheckJ_ZeroBuriedHousesAndZeroFloatingEntranceStairs(string scenePath, int minTotalBuildings)
         {
             // BUG-020 & BUG-018 (P1): Every parcel/infill house sits at >= maxFootprintTerrainY + 0.05m
@@ -2408,6 +2421,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json", false, 40)]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json", false, 20)]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", "Assets/_Project/Data/Maps/sector_05_bahnhof/world_master.json", false, 5, 2)]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", "Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json", false, 5, 3)]
         public void PlayableMap_CheckK_ZeroBlockedGarageDrivewaysAndWalkwaysPresent(string scenePath, string worldMasterPath, bool expectIntegratedGarages, int minWalkways = 40, int minDriveways = -1)
         {
             // BUG-027 (P1) & BUG-014 (P2): Every house with integrated garage(s) has a clear paved driveway to the street
@@ -2582,6 +2596,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
         public void PlayableMap_CheckL_WatertightRoofsClosedCarsPropMaterialsAndOpenGardenGates(string scenePath)
         {
             // BUG-025 (watertight roofs), BUG-026 (closed vehicles & clean auto glass),
@@ -2797,6 +2812,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", 40)]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", 15)]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", 15)]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", 15)]
         public void PlayableMap_CheckM_InteriorFurnitureNotWalkableAndZeroNavMeshIslands(string scenePath, int minRoofIslands)
         {
             // BUG-029 regression gate:
@@ -2907,6 +2923,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
         public void PlayableMap_CheckN_LootCrateWallSnappingFloorSeatingAndWorldLootPools(string scenePath)
         {
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
@@ -3203,6 +3220,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json", 50, 10, 3, 6, 15)]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json", 40, 11, 6, 6, 4)]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", "Assets/_Project/Data/Maps/sector_05_bahnhof/world_master.json", 40, 12, 7, 6, 1)]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", "Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json", 34, 10, 7, 6, 1)]
         public void PlayableMap_PipelineV4_FullComplianceAudit(string scenePath, string worldMasterPath, int minWalkableHouses, int minVignettes, int minPavedZones, int minSurfaceMeshes, int minNavMeshRoofs = 20)
         {
 
@@ -3909,6 +3927,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", 60)]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", 50)]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", 50)]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", 44)]
         public void PlayableMap_AllDoorLeaves_AreWideOpenAndDoNotBlockDoorways(string scenePath, int minBuildings)
         {
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
@@ -4062,6 +4081,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity")]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity")]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity")]
         public void PlayableMap_NavMeshSurface_PrecedesSceneEnemiesAndEnemiesSitOnNavMesh(string scenePath)
         {
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
@@ -4370,6 +4390,7 @@ namespace ZSE.Tests.EditMode
         [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk", null, 50)]
         [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik", null, 40)]
         [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", "Assets/_Project/Data/Maps/sector_05_bahnhof", null, 40)]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", "Assets/_Project/Data/Maps/sector_06_chemiepark", null, 34)]
         public void PlayableMap_WalkableBuildings_NoInteriorPropBlocksStairsOrPassages(string scenePath, string sectorDir, string expectReportedId, int minWalkableBuildings = 50)
         {
             string worldMasterPath = sectorDir + "/world_master.json";
@@ -5252,6 +5273,190 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Estimated GPU VRAM {estimatedGpuVramMb:F1} MB exceeds 450 MB guardrail.");
 
             string msg = $"[S05 3G & RAILYARD AUDIT] {scenePath}: Stellwerk 3G OK (F0/F1/F2 + 2 stair ramps + GlassTower + NavMesh), 6 RailTracks OK, 22 RailCars OK, Overpass OK (deck @ {overHit.position.y:F2}m + under @ {underHit.position.y:F2}m), estGpuVram={estimatedGpuVramMb:F1} MB <= 450 MB.";
+            TestContext.Out.WriteLine(msg);
+            Debug.Log(msg);
+        }
+
+        [Test]
+        public void Map06Chemiepark_LeitstandThreeStorySilosAndPipeBridgesAudit()
+        {
+            const string scenePath = "Assets/_Project/Scenes/Map06_Chemiepark.unity";
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            Physics.SyncTransforms();
+
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+            Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+            Assert.That(terrain, Is.Not.Null, $"{scenePath}: Missing Terrain.");
+
+            // 1. 3-story Leitstand: F0/F1/F2 floors, 2 StairRampCollider_* flights, ControlGlass landmark & walkable NavMesh on ALL 3 floors
+            Transform lsTf = env.transform.Find("Buildings/Compiled_building_leitstand");
+            Assert.That(lsTf, Is.Not.Null, $"{scenePath}: Missing Buildings/Compiled_building_leitstand.");
+
+            Transform structTf = lsTf.Find("Structure");
+            Assert.That(structTf, Is.Not.Null, $"{scenePath}: Compiled_building_leitstand missing Structure node.");
+            Assert.That(structTf.Find("Floor_0_F0"), Is.Not.Null, $"{scenePath}: Compiled_building_leitstand missing Structure/Floor_0_F0.");
+            Assert.That(structTf.Find("Floor_1_F1"), Is.Not.Null, $"{scenePath}: Compiled_building_leitstand missing Structure/Floor_1_F1.");
+            Assert.That(structTf.Find("Floor_2_F2"), Is.Not.Null, $"{scenePath}: Compiled_building_leitstand missing Structure/Floor_2_F2.");
+
+            int rampCount = 0;
+            foreach (Transform ch in structTf)
+            {
+                if (ch.name.StartsWith("StairRampCollider_", StringComparison.Ordinal)) rampCount++;
+            }
+            Assert.That(rampCount, Is.EqualTo(2), $"{scenePath}: Compiled_building_leitstand expected 2 StairRampCollider_* flights, found {rampCount}.");
+            foreach (string stId in new[] { "stair_f0_f1", "stair_f1_f2" })
+            {
+                Transform rampTf = structTf.Find($"StairRampCollider_{stId}");
+                Assert.That(rampTf != null && rampTf.GetComponent<BoxCollider>() != null, Is.True,
+                    $"{scenePath}: Compiled_building_leitstand missing BoxCollider on StairRampCollider_{stId}.");
+            }
+
+            for (int fi = 0; fi < 3; fi++)
+            {
+                Assert.That(TrySampleBuildingFloorNavMesh(lsTf.gameObject, fi, out string failReason), Is.True,
+                    $"{scenePath}: Compiled_building_leitstand failed NavMesh walkability on F{fi}: {failReason}");
+            }
+
+            Assert.That(lsTf.Find("Landmark_Leitstand_ControlGlass"), Is.Not.Null,
+                $"{scenePath}: Compiled_building_leitstand missing Landmark_Leitstand_ControlGlass.");
+
+            // 2. SectorFeatures: 14 Silos (Not Walkable, 0 roof NavMesh islands), 3 PipeBridges (walkable NavMesh below), 2 B54 GantrySigns
+            Transform sfRoot = env.transform.Find("SetDressing/SectorFeatures");
+            Assert.That(sfRoot, Is.Not.Null, $"{scenePath}: Missing Environment/SetDressing/SectorFeatures.");
+
+            int notWalkableArea = NavMesh.GetAreaFromName("Not Walkable");
+            Assert.That(notWalkableArea, Is.EqualTo(1), "Expected Unity NavMesh area 'Not Walkable' to have index 1.");
+
+            int siloCount = 0;
+            int pipeBridgeCount = 0;
+            int gantryCount = 0;
+            var siloRoofIslands = new List<string>();
+            var siloModViolations = new List<string>();
+
+            foreach (Transform ch in sfRoot)
+            {
+                if (ch.name.StartsWith("Silo_", StringComparison.Ordinal))
+                {
+                    siloCount++;
+                    Component mod = FindComponentByTypeName(ch.gameObject, "NavMeshModifier");
+                    if (mod == null)
+                    {
+                        siloModViolations.Add($"{ch.name}: missing Not Walkable NavMeshModifier.");
+                    }
+                    else
+                    {
+                        using (var so = new SerializedObject(mod))
+                        {
+                            bool overrideArea = so.FindProperty("m_OverrideArea")?.boolValue ?? false;
+                            int area = so.FindProperty("m_Area")?.intValue ?? -1;
+                            if (!overrideArea || area != notWalkableArea)
+                            {
+                                siloModViolations.Add($"{ch.name}: invalid NavMeshModifier (overrideArea={overrideArea}, area={area}).");
+                            }
+                        }
+                    }
+                    Bounds sb = ComputeHierarchyBounds(ch);
+                    Vector3 roofProbe = new Vector3(sb.center.x, sb.max.y + 0.15f, sb.center.z);
+                    if (NavMesh.SamplePosition(roofProbe, out NavMeshHit roofHit, 1.5f, NavMesh.AllAreas) &&
+                        roofHit.position.y >= sb.max.y - 2.0f &&
+                        roofHit.position.y > ch.position.y + 3.0f)
+                    {
+                        siloRoofIslands.Add($"{ch.name}: NavMesh island on silo roof at {roofHit.position} (maxY={sb.max.y:F2}).");
+                    }
+                }
+                else if (ch.name.StartsWith("PipeBridge_", StringComparison.Ordinal))
+                {
+                    pipeBridgeCount++;
+                }
+                else if (ch.name.StartsWith("B54GantrySign_", StringComparison.Ordinal))
+                {
+                    gantryCount++;
+                }
+            }
+
+            Assert.That(siloCount, Is.EqualTo(14), $"{scenePath}: Expected 14 Silo_* instances, found {siloCount}.");
+            Assert.That(siloModViolations.Count, Is.EqualTo(0),
+                $"{scenePath}: Silo NavMeshModifier violations:\n{FormatSample(siloModViolations)}");
+            Assert.That(siloRoofIslands.Count, Is.EqualTo(0),
+                $"{scenePath}: Found walkable NavMesh island(s) on silo roofs:\n{FormatSample(siloRoofIslands)}");
+            Assert.That(pipeBridgeCount, Is.EqualTo(3), $"{scenePath}: Expected 3 PipeBridge_* parents, found {pipeBridgeCount}.");
+            Assert.That(gantryCount, Is.EqualTo(2), $"{scenePath}: Expected 2 B54GantrySign_* instances, found {gantryCount}.");
+
+            foreach (string pbId in new[] { "pb_tank_to_reaktor", "pb_reaktor_to_labor", "pb_reaktor_to_silo_e" })
+            {
+                Assert.That(sfRoot.Find($"PipeBridge_{pbId}"), Is.Not.Null, $"{scenePath}: Missing PipeBridge_{pbId}.");
+            }
+
+            // Walkable NavMesh directly underneath pipe bridge road crossings (zero road-blocking ground OBBs!)
+            (string label, Vector2 pt)[] underPipeProbes =
+            {
+                ("pb_tank_to_reaktor @ r_werksachse_ns/ew", new Vector2(272.0f, 300.0f)),
+                ("pb_reaktor_to_labor @ r_werksachse_ns",   new Vector2(272.0f, 434.0f)),
+                ("pb_reaktor_to_silo_e @ r_ostring_werk",   new Vector2(388.0f, 356.0f)),
+            };
+            foreach (var up in underPipeProbes)
+            {
+                float terY = terrain.SampleHeight(new Vector3(up.pt.x, 0f, up.pt.y));
+                Vector3 probe = new Vector3(up.pt.x, terY + 0.30f, up.pt.y);
+                Assert.That(
+                    NavMesh.SamplePosition(probe, out NavMeshHit hit, 2.5f, NavMesh.AllAreas) && hit.position.y < terY + 2.0f,
+                    Is.True,
+                    $"{scenePath}: Road under {up.label} ({up.pt}) must carry unobstructed walkable NavMesh.");
+            }
+
+            // B54 TankerWreck check
+            Transform tankerWreckTf = env.transform.Find("SetDressing/StorytellingVignettes/Vig_vig_b54_megastau/TankerWreck_vig_b54_megastau");
+            Assert.That(tankerWreckTf, Is.Not.Null, $"{scenePath}: Missing TankerWreck_vig_b54_megastau on B54 megastau.");
+
+            // 3. VRAM budget guardrail (<= 450 MB estimated GPU VRAM)
+            var uniqueTextures = new HashSet<Texture>();
+            foreach (Renderer r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include))
+            {
+                foreach (Material m in r.sharedMaterials)
+                {
+                    if (m == null || m.shader == null) continue;
+                    int propCount = m.shader.GetPropertyCount();
+                    for (int i = 0; i < propCount; i++)
+                    {
+                        if (m.shader.GetPropertyType(i) == ShaderPropertyType.Texture)
+                        {
+                            Texture t = m.GetTexture(m.shader.GetPropertyNameId(i));
+                            if (t != null) uniqueTextures.Add(t);
+                        }
+                    }
+                }
+            }
+            foreach (Terrain ter in UnityEngine.Object.FindObjectsByType<Terrain>(FindObjectsInactive.Include))
+            {
+                if (ter.terrainData == null) continue;
+                foreach (TerrainLayer tl in ter.terrainData.terrainLayers)
+                {
+                    if (tl == null) continue;
+                    if (tl.diffuseTexture != null) uniqueTextures.Add(tl.diffuseTexture);
+                    if (tl.normalMapTexture != null) uniqueTextures.Add(tl.normalMapTexture);
+                    if (tl.maskMapTexture != null) uniqueTextures.Add(tl.maskMapTexture);
+                }
+                foreach (Texture2D am in ter.terrainData.alphamapTextures)
+                {
+                    if (am != null) uniqueTextures.Add(am);
+                }
+            }
+            foreach (ReflectionProbe rp in UnityEngine.Object.FindObjectsByType<ReflectionProbe>(FindObjectsInactive.Include))
+            {
+                if (rp.customBakedTexture != null) uniqueTextures.Add(rp.customBakedTexture);
+                if (rp.bakedTexture != null) uniqueTextures.Add(rp.bakedTexture);
+            }
+            long totalBytes = 0;
+            foreach (Texture tex in uniqueTextures)
+            {
+                totalBytes += Profiler.GetRuntimeMemorySizeLong(tex);
+            }
+            double estimatedGpuVramMb = (totalBytes / (1024.0 * 1024.0)) * 0.5;
+            Assert.That(estimatedGpuVramMb, Is.LessThanOrEqualTo(450.0),
+                $"{scenePath}: Estimated GPU VRAM {estimatedGpuVramMb:F1} MB exceeds 450 MB guardrail.");
+
+            string msg = $"[S06 3G, SILOS & PIPEBRIDGES AUDIT] {scenePath}: Leitstand 3G OK (F0/F1/F2 + 2 stair ramps + ControlGlass + NavMesh), 14 Silos OK (0 roof islands), 3 PipeBridges OK (road NavMesh clear underneath), 2 B54GantrySigns + TankerWreck OK, estGpuVram={estimatedGpuVramMb:F1} MB <= 450 MB.";
             TestContext.Out.WriteLine(msg);
             Debug.Log(msg);
         }

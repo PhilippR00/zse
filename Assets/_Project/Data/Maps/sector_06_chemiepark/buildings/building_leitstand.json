@@ -1053,7 +1053,7 @@
       "anchors": [
         {
           "x": 8,
-          "z": 4,
+          "z": 5,
           "kind": "LOOT_TECH",
           "label": "Not-Abschalt-Pult"
         }

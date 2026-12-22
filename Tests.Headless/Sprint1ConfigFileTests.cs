@@ -408,7 +408,8 @@ namespace ZSE.Tests.Headless
             Assert.That(catalog.FindById("sector_04_klinik").IsPlayableInBuild, Is.True);
             Assert.That(catalog.FindById("sector_05_bahnhof").TravelMode, Is.EqualTo(SectorTravelMode.Vehicle));
             Assert.That(catalog.FindById("sector_05_bahnhof").IsPlayableInBuild, Is.True);
-            Assert.That(catalog.FindById("sector_06_chemiepark").IsPlayableInBuild, Is.False);
+            Assert.That(catalog.FindById("sector_06_chemiepark").TravelMode, Is.EqualTo(SectorTravelMode.Vehicle));
+            Assert.That(catalog.FindById("sector_06_chemiepark").IsPlayableInBuild, Is.True);
             var profileNoVehicle = new ProfileSaveRecord { VehicleUnlocked = false };
             SectorDeployCheck noVehicleCheck = catalog.EvaluateDeployment("sector_04_klinik", profileNoVehicle, isInfectedInHub: false);
             Assert.That(noVehicleCheck.CanDeploy, Is.False);
@@ -416,6 +417,9 @@ namespace ZSE.Tests.Headless
             SectorDeployCheck bahnhofNoVehicleCheck = catalog.EvaluateDeployment("sector_05_bahnhof", profileNoVehicle, isInfectedInHub: false);
             Assert.That(bahnhofNoVehicleCheck.CanDeploy, Is.False);
             Assert.That(bahnhofNoVehicleCheck.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeVehicleRequired));
+            SectorDeployCheck chemieNoVehicleCheck = catalog.EvaluateDeployment("sector_06_chemiepark", profileNoVehicle, isInfectedInHub: false);
+            Assert.That(chemieNoVehicleCheck.CanDeploy, Is.False);
+            Assert.That(chemieNoVehicleCheck.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeVehicleRequired));
             var profileWithVehicle = new ProfileSaveRecord { VehicleUnlocked = true };
             SectorDeployCheck unlockedCheck = catalog.EvaluateDeployment("sector_04_klinik", profileWithVehicle, isInfectedInHub: false);
             Assert.That(unlockedCheck.CanDeploy, Is.True);
@@ -423,11 +427,9 @@ namespace ZSE.Tests.Headless
             SectorDeployCheck bahnhofUnlockedCheck = catalog.EvaluateDeployment("sector_05_bahnhof", profileWithVehicle, isInfectedInHub: false);
             Assert.That(bahnhofUnlockedCheck.CanDeploy, Is.True);
             Assert.That(bahnhofUnlockedCheck.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeOk));
-            SectorDeployCheck lockedCheck = catalog.EvaluateDeployment("sector_06_chemiepark", profileWithVehicle, isInfectedInHub: false);
-            Assert.That(lockedCheck.CanDeploy, Is.False);
-            Assert.That(lockedCheck.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeNotPlayableInBuild));
-            Assert.That(lockedCheck.ReasonMessageDe, Does.Not.Contain("Sprint"));
-            Assert.That(lockedCheck.ReasonMessageDe, Does.Contain("Abgeriegelt"));
+            SectorDeployCheck chemieUnlockedCheck = catalog.EvaluateDeployment("sector_06_chemiepark", profileWithVehicle, isInfectedInHub: false);
+            Assert.That(chemieUnlockedCheck.CanDeploy, Is.True);
+            Assert.That(chemieUnlockedCheck.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeOk));
         }
     }
 }

@@ -393,7 +393,7 @@ def build_pois(world: dict, meta: dict) -> dict[str, dict]:
                 "floorIndex": 2, "code": "F2", "label": "2.OG (Panorama-Kontrollwarte & Not-Aus)",
                 "tiles": t2, "roomGrid": r2, "openings": f2_ops,
                 "anchors": [
-                    {"x": 8, "z": 4, "kind": "LOOT_TECH", "label": "Not-Abschalt-Pult"},
+                    {"x": 8, "z": 5, "kind": "LOOT_TECH", "label": "Not-Abschalt-Pult"},
                 ],
             },
         ],
