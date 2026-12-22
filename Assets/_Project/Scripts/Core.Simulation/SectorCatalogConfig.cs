@@ -29,6 +29,7 @@ namespace ZSE.Core.Simulation
         public float mapX = 0.5f;
         public float mapY = 0.5f;
         public float xpMultiplier = 1.0f;
+        public List<string> allowedZombieArchetypes = new List<string>();
     }
 
     [Serializable]
@@ -45,6 +46,8 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public sealed class SectorDefinition
     {
+        private readonly System.Collections.ObjectModel.ReadOnlyCollection<EnemyArchetype> _allowedZombieArchetypes;
+
         public string SectorId { get; }
         public string Code { get; }
         public string DisplayName { get; }
@@ -62,6 +65,12 @@ namespace ZSE.Core.Simulation
         public float MapX { get; }
         public float MapY { get; }
         public float XpMultiplier { get; }
+        public EnemyArchetypeMask AllowedZombieArchetypesMask { get; }
+        public IReadOnlyList<EnemyArchetype> AllowedZombieArchetypes => _allowedZombieArchetypes;
+
+        public bool AllowsArchetype(EnemyArchetype archetype) => AllowedZombieArchetypesMask.Contains(archetype);
+        public bool HasFullArchetypeEscalation => AllowedZombieArchetypesMask == EnemyArchetypeMask.All;
+        public string FormatAllowedArchetypesSummaryDe() => EnemyArchetypeMaskHelper.FormatThreatSummaryDe(AllowedZombieArchetypesMask);
 
         public SectorDefinition(
             string sectorId,
@@ -80,7 +89,8 @@ namespace ZSE.Core.Simulation
             string description,
             float mapX,
             float mapY,
-            float xpMultiplier = 1.0f)
+            float xpMultiplier = 1.0f,
+            EnemyArchetypeMask allowedZombieArchetypesMask = EnemyArchetypeMask.All)
         {
             if (string.IsNullOrWhiteSpace(sectorId))
             {
@@ -109,6 +119,8 @@ namespace ZSE.Core.Simulation
             MapX = Math.Clamp(mapX, 0f, 1f);
             MapY = Math.Clamp(mapY, 0f, 1f);
             XpMultiplier = SimMath.ClampFinite(xpMultiplier, 0.5f, 5.0f, 1.0f);
+            AllowedZombieArchetypesMask = EnemyArchetypeMaskHelper.Sanitize(allowedZombieArchetypesMask);
+            _allowedZombieArchetypes = EnemyArchetypeMaskHelper.ToCanonicalList(AllowedZombieArchetypesMask).AsReadOnly();
         }
     }
 
@@ -208,6 +220,31 @@ namespace ZSE.Core.Simulation
             return null;
         }
 
+        public SectorDefinition FindBySceneName(string sceneName)
+        {
+            if (string.IsNullOrWhiteSpace(sceneName))
+            {
+                return null;
+            }
+
+            string trimmed = sceneName.Trim();
+            for (int i = 0; i < Sectors.Count; i++)
+            {
+                if (string.Equals(Sectors[i].SceneName, trimmed, StringComparison.OrdinalIgnoreCase))
+                {
+                    return Sectors[i];
+                }
+            }
+
+            return null;
+        }
+
+        public EnemyArchetypeMask ResolveAllowedArchetypesMask(string sectorId, string sceneName = null)
+        {
+            SectorDefinition sector = FindById(sectorId) ?? FindBySceneName(sceneName);
+            return sector != null ? sector.AllowedZombieArchetypesMask : EnemyArchetypeMask.All;
+        }
+
         public SectorDeployCheck EvaluateDeployment(string sectorId, ProfileSaveRecord profile, bool isInfectedInHub)
         {
             SectorDefinition sector = FindById(sectorId);
@@ -273,6 +310,8 @@ namespace ZSE.Core.Simulation
                         throw new ArgumentException($"Unknown sector travelMode '{raw.travelMode}' for sector '{raw.sectorId}'.");
                     }
 
+                    EnemyArchetypeMask allowedMask = EnemyArchetypeMaskHelper.FromNames(raw.allowedZombieArchetypes);
+
                     list.Add(new SectorDefinition(
                         raw.sectorId,
                         raw.code,
@@ -290,7 +329,8 @@ namespace ZSE.Core.Simulation
                         raw.description,
                         raw.mapX,
                         raw.mapY,
-                        raw.xpMultiplier));
+                        raw.xpMultiplier,
+                        allowedMask));
                 }
             }
 
@@ -365,6 +405,28 @@ namespace ZSE.Core.Simulation
                     xpMultiplier = SimpleJsonCodec.TryGetFloat(obj, "xpMultiplier", out float xpMul) ? xpMul : 1.0f
                 };
 
+                if (obj.ContainsKey("allowedZombieArchetypes"))
+                {
+                    if (!SimpleJsonCodec.TryGetArray(obj, "allowedZombieArchetypes", out List<object> rawAllowed) ||
+                        rawAllowed.Count == 0)
+                    {
+                        error = $"Sector '{item.sectorId}' property 'allowedZombieArchetypes' must be a non-empty array of strings.";
+                        return false;
+                    }
+
+                    item.allowedZombieArchetypes = new List<string>(rawAllowed.Count);
+                    for (int a = 0; a < rawAllowed.Count; a++)
+                    {
+                        if (!(rawAllowed[a] is string archetypeName) || string.IsNullOrWhiteSpace(archetypeName))
+                        {
+                            error = $"Sector '{item.sectorId}' property 'allowedZombieArchetypes[{a}]' must be a non-empty string.";
+                            return false;
+                        }
+
+                        item.allowedZombieArchetypes.Add(archetypeName);
+                    }
+                }
+
                 data.sectors.Add(item);
             }
 
@@ -407,7 +469,8 @@ namespace ZSE.Core.Simulation
                         description = "600×600 m Vorstadt-Quarantäne östlich des Bunkers mit 10 begehbaren POIs: Linden-Apotheke, Nahkauf, Arztpraxis Dr. Weber, KFZ-Werkstatt, Wohnsiedlung und Süd-Checkpoint.",
                         mapX = 0.26f,
                         mapY = 0.54f,
-                        xpMultiplier = 1.00f
+                        xpMultiplier = 1.00f,
+                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser" }
                     },
                     new SectorDefinitionData
                     {
@@ -427,7 +490,8 @@ namespace ZSE.Core.Simulation
                         description = "Dicht bebauter 600×600 m Altstadtkern mit engen Gassen, gepflastertem Marktplatz, verschanzter Grundschule, Not-Lazarett in der Turnhalle und erhöhtem Kirchviertel.",
                         mapX = 0.43f,
                         mapY = 0.31f,
-                        xpMultiplier = 1.20f
+                        xpMultiplier = 1.20f,
+                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser" }
                     },
                     new SectorDefinitionData
                     {
@@ -447,7 +511,8 @@ namespace ZSE.Core.Simulation
                         description = "Verwucherte Kleingärten am Fluss und ein stillgelegtes Klärwerk vor der Sperrlinie. Unübersichtliches Gelände mit wichtigen Teilen für Bunker und Garage.",
                         mapX = 0.50f,
                         mapY = 0.81f,
-                        xpMultiplier = 1.35f
+                        xpMultiplier = 1.35f,
+                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser" }
                     },
                     new SectorDefinitionData
                     {
@@ -467,7 +532,8 @@ namespace ZSE.Core.Simulation
                         description = "Jenseits des Quarantäne-Flusses liegt der abgeriegelte Klinik-Komplex. Extrem wertvolle medizinische Bestände, aber dichte Infizierten-Schwärme in den Fluren.",
                         mapX = 0.79f,
                         mapY = 0.27f,
-                        xpMultiplier = 1.50f
+                        xpMultiplier = 1.50f,
+                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot" }
                     },
                     new SectorDefinitionData
                     {
@@ -487,7 +553,8 @@ namespace ZSE.Core.Simulation
                         description = "Aufgegebener Evakuierungs-Checkpoint direkt am Güterbahnhof. Zwischen Waggons und Sandsack-Stellungen lagern taktische Ausrüstung und Munitionskisten.",
                         mapX = 0.69f,
                         mapY = 0.51f,
-                        xpMultiplier = 1.65f
+                        xpMultiplier = 1.65f,
+                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot" }
                     },
                     new SectorDefinitionData
                     {
@@ -507,7 +574,8 @@ namespace ZSE.Core.Simulation
                         description = "Tiefe Sperrzone im Industriegebiet an der B54. Maximales Risiko durch aggressive Infizierten-Wellen, aber unverzichtbare Komponenten für Endspiel-Upgrades.",
                         mapX = 0.83f,
                         mapY = 0.71f,
-                        xpMultiplier = 1.85f
+                        xpMultiplier = 1.85f,
+                        allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot" }
                     }
                 }
             };

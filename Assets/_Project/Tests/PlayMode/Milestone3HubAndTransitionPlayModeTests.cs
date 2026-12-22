@@ -259,10 +259,20 @@ namespace ZSE.Tests.PlayMode
             Button startRaidBtn = ui.Root.Q<Button>("deploy-start-raid-button");
             Assert.That(startRaidBtn, Is.Not.Null);
 
+            VisualElement threatsCell = ui.Root.Q("deploy-threats-cell");
+            Label threatsValue = ui.Root.Q<Label>("deploy-threats-value");
+            Assert.That(threatsCell, Is.Not.Null, "Missing deploy-threats-cell in deploy dossier.");
+            Assert.That(threatsValue, Is.Not.Null, "Missing deploy-threats-value in deploy dossier.");
+
             ClickButton(ui.Root.Q<Button>("sector-pin-sector_04_klinik"));
             yield return null;
             Assert.That(app.EvaluateSelectedSectorDeployment().ReasonCode, Is.EqualTo(SectorDeployCheck.CodeVehicleRequired));
             Assert.That(startRaidBtn.enabledSelf, Is.False);
+            Assert.That(threatsValue.text, Is.EqualTo("Alle 6 Typen · inkl. Crawler, Howler, Riot"));
+            Assert.That(threatsValue.ClassListContains("intel-value-escalated"), Is.True,
+                "Sector 04 should highlight escalated infected archetypes.");
+            Assert.That(threatsCell.ClassListContains("intel-wide-cell-escalated"), Is.True,
+                "Sector 04 threats cell should carry escalated styling class.");
 
             ClickButton(ui.Root.Q<Button>("sector-pin-sector_06_chemiepark"));
             yield return null;
@@ -284,6 +294,11 @@ namespace ZSE.Tests.PlayMode
             yield return null;
             Assert.That(app.EvaluateSelectedSectorDeployment().CanDeploy, Is.True);
             Assert.That(startRaidBtn.enabledSelf, Is.True);
+            Assert.That(threatsValue.text, Is.EqualTo("Walker · Runner · Bruiser"));
+            Assert.That(threatsValue.ClassListContains("intel-value-escalated"), Is.False,
+                "Sector 01 must not carry escalated archetype highlight.");
+            Assert.That(threatsCell.ClassListContains("intel-wide-cell-escalated"), Is.False,
+                "Sector 01 threats cell must not carry escalated styling class.");
 
             Button todBtn = ui.Root.Q<Button>("deploy-timeofday-button");
             Assert.That(todBtn, Is.Not.Null);

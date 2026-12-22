@@ -13,6 +13,149 @@ namespace ZSE.Core.Simulation
         Bruiser = 5
     }
 
+    [Flags]
+    public enum EnemyArchetypeMask
+    {
+        None = 0,
+        Walker = 1 << 0,
+        Runner = 1 << 1,
+        Howler = 1 << 2,
+        Riot = 1 << 3,
+        Crawler = 1 << 4,
+        Bruiser = 1 << 5,
+        BaseFootSector = Walker | Runner | Bruiser,
+        All = Walker | Runner | Howler | Riot | Crawler | Bruiser
+    }
+
+    /// <summary>
+    /// Stateless helpers for sector-scoped zombie archetype bitmasks.
+    /// Zero static reference fields (Unity 6.7 Roslyn UAL0010/UAL0013 safe).
+    /// </summary>
+    public static class EnemyArchetypeMaskHelper
+    {
+        public static EnemyArchetypeMask ToMask(EnemyArchetype archetype)
+        {
+            switch (archetype)
+            {
+                case EnemyArchetype.Walker: return EnemyArchetypeMask.Walker;
+                case EnemyArchetype.Runner: return EnemyArchetypeMask.Runner;
+                case EnemyArchetype.Howler: return EnemyArchetypeMask.Howler;
+                case EnemyArchetype.Riot: return EnemyArchetypeMask.Riot;
+                case EnemyArchetype.Crawler: return EnemyArchetypeMask.Crawler;
+                case EnemyArchetype.Bruiser: return EnemyArchetypeMask.Bruiser;
+                default: return EnemyArchetypeMask.None;
+            }
+        }
+
+        public static bool Contains(this EnemyArchetypeMask mask, EnemyArchetype archetype)
+        {
+            EnemyArchetypeMask bit = ToMask(archetype);
+            return bit != EnemyArchetypeMask.None && (mask & bit) == bit;
+        }
+
+        public static EnemyArchetypeMask Sanitize(EnemyArchetypeMask mask)
+        {
+            EnemyArchetypeMask sanitized = mask & EnemyArchetypeMask.All;
+            return sanitized == EnemyArchetypeMask.None ? EnemyArchetypeMask.All : sanitized;
+        }
+
+        public static bool TryParseName(string raw, out EnemyArchetype archetype)
+        {
+            archetype = EnemyArchetype.Walker;
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return false;
+            }
+
+            string trimmed = raw.Trim();
+            if (trimmed.IndexOf(',') >= 0 ||
+                long.TryParse(
+                    trimmed,
+                    System.Globalization.NumberStyles.Integer,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    out _))
+            {
+                return false;
+            }
+
+            if (!Enum.TryParse(trimmed, ignoreCase: true, out EnemyArchetype parsed) ||
+                !Enum.IsDefined(typeof(EnemyArchetype), parsed))
+            {
+                return false;
+            }
+
+            archetype = parsed;
+            return true;
+        }
+
+        public static EnemyArchetypeMask FromNames(IReadOnlyList<string> names)
+        {
+            if (names == null || names.Count == 0)
+            {
+                return EnemyArchetypeMask.All;
+            }
+
+            EnemyArchetypeMask combined = EnemyArchetypeMask.None;
+            for (int i = 0; i < names.Count; i++)
+            {
+                string raw = names[i];
+                if (!TryParseName(raw, out EnemyArchetype archetype))
+                {
+                    throw new ArgumentException(
+                        $"Invalid zombie archetype name '{raw ?? "<null>"}' at index {i}.",
+                        nameof(names));
+                }
+
+                combined |= ToMask(archetype);
+            }
+
+            return Sanitize(combined);
+        }
+
+        public static List<EnemyArchetype> ToCanonicalList(EnemyArchetypeMask mask)
+        {
+            EnemyArchetypeMask sanitized = Sanitize(mask);
+            var list = new List<EnemyArchetype>(6);
+            if ((sanitized & EnemyArchetypeMask.Walker) != 0) list.Add(EnemyArchetype.Walker);
+            if ((sanitized & EnemyArchetypeMask.Runner) != 0) list.Add(EnemyArchetype.Runner);
+            if ((sanitized & EnemyArchetypeMask.Bruiser) != 0) list.Add(EnemyArchetype.Bruiser);
+            if ((sanitized & EnemyArchetypeMask.Crawler) != 0) list.Add(EnemyArchetype.Crawler);
+            if ((sanitized & EnemyArchetypeMask.Howler) != 0) list.Add(EnemyArchetype.Howler);
+            if ((sanitized & EnemyArchetypeMask.Riot) != 0) list.Add(EnemyArchetype.Riot);
+            return list;
+        }
+
+        public static EnemyArchetype FirstAllowed(EnemyArchetypeMask mask)
+        {
+            EnemyArchetypeMask sanitized = Sanitize(mask);
+            if ((sanitized & EnemyArchetypeMask.Walker) != 0) return EnemyArchetype.Walker;
+            if ((sanitized & EnemyArchetypeMask.Runner) != 0) return EnemyArchetype.Runner;
+            if ((sanitized & EnemyArchetypeMask.Bruiser) != 0) return EnemyArchetype.Bruiser;
+            if ((sanitized & EnemyArchetypeMask.Crawler) != 0) return EnemyArchetype.Crawler;
+            if ((sanitized & EnemyArchetypeMask.Howler) != 0) return EnemyArchetype.Howler;
+            if ((sanitized & EnemyArchetypeMask.Riot) != 0) return EnemyArchetype.Riot;
+            return EnemyArchetype.Walker;
+        }
+
+        public static string FormatThreatSummaryDe(EnemyArchetypeMask mask)
+        {
+            EnemyArchetypeMask sanitized = Sanitize(mask);
+            if (sanitized == EnemyArchetypeMask.All)
+            {
+                return "Alle 6 Typen · inkl. Crawler, Howler, Riot";
+            }
+
+            List<EnemyArchetype> list = ToCanonicalList(sanitized);
+            var parts = new string[list.Count];
+            for (int i = 0; i < list.Count; i++)
+            {
+                parts[i] = list[i].ToString();
+            }
+
+            return string.Join(" · ", parts);
+        }
+    }
+
     public enum EnemySpecialPhase
     {
         None = 0,

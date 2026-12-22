@@ -92,6 +92,7 @@ namespace ZSE.Core.Simulation
         public float exfilGuardRiotShare = 0.22f;
         public float exfilGuardHowlerShare = 0.12f;
         public float loudExfilSurgeSpecialShare = 0.30f;
+        public List<string> allowedZombieArchetypes = new List<string>();
     }
 
     /// <summary>
@@ -175,6 +176,7 @@ namespace ZSE.Core.Simulation
         public float ExfilGuardRiotShare { get; }
         public float ExfilGuardHowlerShare { get; }
         public float LoudExfilSurgeSpecialShare { get; }
+        public EnemyArchetypeMask AllowedArchetypesMask { get; }
 
         private LivingWorldConfig(LivingWorldConfigData data)
         {
@@ -260,11 +262,97 @@ namespace ZSE.Core.Simulation
             ExfilGuardRiotShare = SimMath.ClampFinite(data.exfilGuardRiotShare, 0f, 0.75f, 0.22f);
             ExfilGuardHowlerShare = SimMath.ClampFinite(data.exfilGuardHowlerShare, 0f, 0.75f, 0.12f);
             LoudExfilSurgeSpecialShare = SimMath.ClampFinite(data.loudExfilSurgeSpecialShare, 0f, 0.85f, 0.30f);
+            AllowedArchetypesMask = EnemyArchetypeMaskHelper.FromNames(data.allowedZombieArchetypes);
+        }
+
+        private LivingWorldConfig(LivingWorldConfig source, EnemyArchetypeMask allowedArchetypesMask)
+        {
+            Enabled = source.Enabled;
+
+            TargetActiveZombiesMin = source.TargetActiveZombiesMin;
+            TargetActiveZombiesMax = source.TargetActiveZombiesMax;
+            HardActiveZombieCap = source.HardActiveZombieCap;
+
+            RoamRadiusMeters = source.RoamRadiusMeters;
+            RoamMinStepMeters = source.RoamMinStepMeters;
+            RoamMaxStepMeters = source.RoamMaxStepMeters;
+            RoamMinPauseSeconds = source.RoamMinPauseSeconds;
+            RoamMaxPauseSeconds = source.RoamMaxPauseSeconds;
+            HerdingRadiusMeters = source.HerdingRadiusMeters;
+
+            OutdoorTargetActiveCount = source.OutdoorTargetActiveCount;
+            OutdoorSpawnMinDistanceMeters = source.OutdoorSpawnMinDistanceMeters;
+            OutdoorSpawnMaxDistanceMeters = source.OutdoorSpawnMaxDistanceMeters;
+            OutdoorRecycleDistanceMeters = source.OutdoorRecycleDistanceMeters;
+            OutdoorWalkerRatio = source.OutdoorWalkerRatio;
+            OutdoorEvalIntervalSeconds = source.OutdoorEvalIntervalSeconds;
+            OutdoorMaxSpawnsPerTick = source.OutdoorMaxSpawnsPerTick;
+
+            WanderingHordeCount = source.WanderingHordeCount;
+            WanderingHordeMinSize = source.WanderingHordeMinSize;
+            WanderingHordeMaxSize = source.WanderingHordeMaxSize;
+            WanderingHordeWalkerRatio = source.WanderingHordeWalkerRatio;
+            WanderingHordeSpeedMps = source.WanderingHordeSpeedMps;
+            WanderingHordeActivateRadiusMeters = source.WanderingHordeActivateRadiusMeters;
+            WanderingHordeDeactivateRadiusMeters = source.WanderingHordeDeactivateRadiusMeters;
+            WanderingHordeMemberSpreadMeters = source.WanderingHordeMemberSpreadMeters;
+
+            ResidentialOccupancyRate = source.ResidentialOccupancyRate;
+            ResidentialMinZombies = source.ResidentialMinZombies;
+            ResidentialMaxZombies = source.ResidentialMaxZombies;
+            ResidentialWalkerRatio = source.ResidentialWalkerRatio;
+
+            PoiDensityMultiplier = source.PoiDensityMultiplier;
+            PoiMaxCapPerBuilding = source.PoiMaxCapPerBuilding;
+
+            QuietExfilGuardMin = source.QuietExfilGuardMin;
+            QuietExfilGuardMax = source.QuietExfilGuardMax;
+            QuietExfilGuardMinRadiusMeters = source.QuietExfilGuardMinRadiusMeters;
+            QuietExfilGuardMaxRadiusMeters = source.QuietExfilGuardMaxRadiusMeters;
+            QuietExfilWalkerRatio = source.QuietExfilWalkerRatio;
+
+            LoudExfilGuardMin = source.LoudExfilGuardMin;
+            LoudExfilGuardMax = source.LoudExfilGuardMax;
+            LoudExfilGuardMinRadiusMeters = source.LoudExfilGuardMinRadiusMeters;
+            LoudExfilGuardMaxRadiusMeters = source.LoudExfilGuardMaxRadiusMeters;
+            LoudExfilWalkerRatio = source.LoudExfilWalkerRatio;
+
+            _loudExfilSurgeWaveTimestamps = source._loudExfilSurgeWaveTimestamps;
+            LoudExfilSurgeMinSize = source.LoudExfilSurgeMinSize;
+            LoudExfilSurgeMaxSize = source.LoudExfilSurgeMaxSize;
+            LoudExfilSurgeWalkerRatio = source.LoudExfilSurgeWalkerRatio;
+            LoudExfilSurgeMinDistanceMeters = source.LoudExfilSurgeMinDistanceMeters;
+            LoudExfilSurgeMaxDistanceMeters = source.LoudExfilSurgeMaxDistanceMeters;
+
+            NightDensityMultiplier = source.NightDensityMultiplier;
+            NightRunnerRatioBonus = source.NightRunnerRatioBonus;
+
+            AiLodNearMaxMeters = source.AiLodNearMaxMeters;
+            AiLodMidMaxMeters = source.AiLodMidMaxMeters;
+            AiLodMidTickIntervalSeconds = source.AiLodMidTickIntervalSeconds;
+            AiLodFarTickIntervalSeconds = source.AiLodFarTickIntervalSeconds;
+
+            SpecialArchetypesEnabled = source.SpecialArchetypesEnabled;
+            OutdoorSpecialShare = source.OutdoorSpecialShare;
+            WanderingHordeSpecialShare = source.WanderingHordeSpecialShare;
+            ResidentialCrawlerShare = source.ResidentialCrawlerShare;
+            PoiSpecialShare = source.PoiSpecialShare;
+            ExfilGuardRiotShare = source.ExfilGuardRiotShare;
+            ExfilGuardHowlerShare = source.ExfilGuardHowlerShare;
+            LoudExfilSurgeSpecialShare = source.LoudExfilSurgeSpecialShare;
+            AllowedArchetypesMask = EnemyArchetypeMaskHelper.Sanitize(allowedArchetypesMask);
         }
 
         public static LivingWorldConfig FromData(LivingWorldConfigData data) => new LivingWorldConfig(data);
 
         public static LivingWorldConfig Default() => new LivingWorldConfig(new LivingWorldConfigData());
+
+        public bool IsArchetypeAllowed(EnemyArchetype archetype) => AllowedArchetypesMask.Contains(archetype);
+
+        public LivingWorldConfig WithAllowedArchetypes(EnemyArchetypeMask allowedArchetypesMask)
+        {
+            return new LivingWorldConfig(this, allowedArchetypesMask);
+        }
 
         public float GetEffectiveWalkerRatio(float baseWalkerRatio, bool isNight)
         {
@@ -390,6 +478,56 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public static class ZombieArchetypeSelector
     {
+        public static EnemyArchetype CoerceToAllowedArchetype(EnemyArchetype candidate, EnemyArchetypeMask allowedMask)
+        {
+            EnemyArchetypeMask sanitized = EnemyArchetypeMaskHelper.Sanitize(allowedMask);
+            if (sanitized.Contains(candidate))
+            {
+                return candidate;
+            }
+
+            if (sanitized.Contains(EnemyArchetype.Walker))
+            {
+                return EnemyArchetype.Walker;
+            }
+
+            if (sanitized.Contains(EnemyArchetype.Runner))
+            {
+                return EnemyArchetype.Runner;
+            }
+
+            return EnemyArchetypeMaskHelper.FirstAllowed(sanitized);
+        }
+
+        public static EnemyArchetype SelectBaseArchetype(
+            float effectiveWalkerRatio,
+            EnemyArchetypeMask allowedMask,
+            ref uint rngState)
+        {
+            EnemyArchetypeMask sanitized = EnemyArchetypeMaskHelper.Sanitize(allowedMask);
+            bool walkerAllowed = sanitized.Contains(EnemyArchetype.Walker);
+            bool runnerAllowed = sanitized.Contains(EnemyArchetype.Runner);
+
+            if (walkerAllowed && runnerAllowed)
+            {
+                return DeterministicRng.NextUnitDouble(ref rngState) < effectiveWalkerRatio
+                    ? EnemyArchetype.Walker
+                    : EnemyArchetype.Runner;
+            }
+
+            if (walkerAllowed)
+            {
+                return EnemyArchetype.Walker;
+            }
+
+            if (runnerAllowed)
+            {
+                return EnemyArchetype.Runner;
+            }
+
+            return EnemyArchetypeMaskHelper.FirstAllowed(sanitized);
+        }
+
         public static EnemyArchetype SelectArchetype(
             ZombieSpawnContext context,
             float baseWalkerRatio,
@@ -398,13 +536,12 @@ namespace ZSE.Core.Simulation
             ref uint rngState)
         {
             LivingWorldConfig cfg = config ?? LivingWorldConfig.Default();
+            EnemyArchetypeMask allowedMask = cfg.AllowedArchetypesMask;
             float effectiveWalkerRatio = cfg.GetEffectiveWalkerRatio(baseWalkerRatio, isNight);
 
             if (!cfg.SpecialArchetypesEnabled)
             {
-                return DeterministicRng.NextUnitDouble(ref rngState) < effectiveWalkerRatio
-                    ? EnemyArchetype.Walker
-                    : EnemyArchetype.Runner;
+                return SelectBaseArchetype(effectiveWalkerRatio, allowedMask, ref rngState);
             }
 
             if (context == ZombieSpawnContext.CheckpointOrExfil)
@@ -412,19 +549,27 @@ namespace ZSE.Core.Simulation
                 float riotShare = Math.Clamp(cfg.ExfilGuardRiotShare, 0f, 0.75f);
                 float howlerShare = Math.Clamp(cfg.ExfilGuardHowlerShare, 0f, Math.Max(0f, 0.90f - riotShare));
                 double roll = DeterministicRng.NextUnitDouble(ref rngState);
-                if (roll < riotShare)
+                if (allowedMask.Contains(EnemyArchetype.Riot))
                 {
-                    return EnemyArchetype.Riot;
+                    if (roll < riotShare)
+                    {
+                        return EnemyArchetype.Riot;
+                    }
+                }
+                else if (allowedMask.Contains(EnemyArchetype.Bruiser) &&
+                         roll < Math.Min(riotShare * 0.30f, 0.08f))
+                {
+                    return EnemyArchetype.Bruiser;
                 }
 
-                if (roll < riotShare + howlerShare)
+                if (roll >= riotShare &&
+                    roll < riotShare + howlerShare &&
+                    allowedMask.Contains(EnemyArchetype.Howler))
                 {
                     return EnemyArchetype.Howler;
                 }
 
-                return DeterministicRng.NextUnitDouble(ref rngState) < effectiveWalkerRatio
-                    ? EnemyArchetype.Walker
-                    : EnemyArchetype.Runner;
+                return SelectBaseArchetype(effectiveWalkerRatio, allowedMask, ref rngState);
             }
 
             float specialShare;
@@ -452,53 +597,64 @@ namespace ZSE.Core.Simulation
             if (specialShare > 0f && DeterministicRng.NextUnitDouble(ref rngState) < specialShare)
             {
                 double sub = DeterministicRng.NextUnitDouble(ref rngState);
+                EnemyArchetype candidate;
                 switch (context)
                 {
                     case ZombieSpawnContext.WanderingHorde:
-                        if (sub < 0.40) return EnemyArchetype.Howler;
-                        if (sub < 0.75) return EnemyArchetype.Bruiser;
-                        if (sub < 0.95) return EnemyArchetype.Riot;
-                        return EnemyArchetype.Crawler;
+                        if (sub < 0.40) candidate = EnemyArchetype.Howler;
+                        else if (sub < 0.75) candidate = EnemyArchetype.Bruiser;
+                        else if (sub < 0.95) candidate = EnemyArchetype.Riot;
+                        else candidate = EnemyArchetype.Crawler;
+                        break;
 
                     case ZombieSpawnContext.ResidentialHouse:
-                        if (sub < 0.82) return EnemyArchetype.Crawler;
-                        if (sub < 0.94) return EnemyArchetype.Howler;
-                        return EnemyArchetype.Bruiser;
+                        if (sub < 0.82) candidate = EnemyArchetype.Crawler;
+                        else if (sub < 0.94) candidate = EnemyArchetype.Howler;
+                        else candidate = EnemyArchetype.Bruiser;
+                        break;
 
                     case ZombieSpawnContext.MainPoiIndustrial:
-                        if (sub < 0.50) return EnemyArchetype.Bruiser;
-                        if (sub < 0.70) return EnemyArchetype.Riot;
-                        if (sub < 0.88) return EnemyArchetype.Crawler;
-                        return EnemyArchetype.Howler;
+                        if (sub < 0.50) candidate = EnemyArchetype.Bruiser;
+                        else if (sub < 0.70) candidate = EnemyArchetype.Riot;
+                        else if (sub < 0.88) candidate = EnemyArchetype.Crawler;
+                        else candidate = EnemyArchetype.Howler;
+                        break;
 
                     case ZombieSpawnContext.MainPoiCommercial:
-                        if (sub < 0.40) return EnemyArchetype.Howler;
-                        if (sub < 0.78) return EnemyArchetype.Crawler;
-                        if (sub < 0.88) return EnemyArchetype.Riot;
-                        return EnemyArchetype.Bruiser;
+                        if (sub < 0.40) candidate = EnemyArchetype.Howler;
+                        else if (sub < 0.78) candidate = EnemyArchetype.Crawler;
+                        else if (sub < 0.88) candidate = EnemyArchetype.Riot;
+                        else candidate = EnemyArchetype.Bruiser;
+                        break;
 
                     case ZombieSpawnContext.MainPoiMedical:
-                        if (sub < 0.42) return EnemyArchetype.Howler;
-                        if (sub < 0.78) return EnemyArchetype.Crawler;
-                        if (sub < 0.90) return EnemyArchetype.Riot;
-                        return EnemyArchetype.Bruiser;
+                        if (sub < 0.42) candidate = EnemyArchetype.Howler;
+                        else if (sub < 0.78) candidate = EnemyArchetype.Crawler;
+                        else if (sub < 0.90) candidate = EnemyArchetype.Riot;
+                        else candidate = EnemyArchetype.Bruiser;
+                        break;
 
                     case ZombieSpawnContext.LoudExfilSurge:
-                        if (sub < 0.34) return EnemyArchetype.Howler;
-                        if (sub < 0.67) return EnemyArchetype.Riot;
-                        return EnemyArchetype.Bruiser;
+                        if (sub < 0.34) candidate = EnemyArchetype.Howler;
+                        else if (sub < 0.67) candidate = EnemyArchetype.Riot;
+                        else candidate = EnemyArchetype.Bruiser;
+                        break;
 
                     default: // OutdoorStreet
-                        if (sub < 0.30) return EnemyArchetype.Howler;
-                        if (sub < 0.58) return EnemyArchetype.Crawler;
-                        if (sub < 0.80) return EnemyArchetype.Riot;
-                        return EnemyArchetype.Bruiser;
+                        if (sub < 0.30) candidate = EnemyArchetype.Howler;
+                        else if (sub < 0.58) candidate = EnemyArchetype.Crawler;
+                        else if (sub < 0.80) candidate = EnemyArchetype.Riot;
+                        else candidate = EnemyArchetype.Bruiser;
+                        break;
+                }
+
+                if (allowedMask.Contains(candidate))
+                {
+                    return candidate;
                 }
             }
 
-            return DeterministicRng.NextUnitDouble(ref rngState) < effectiveWalkerRatio
-                ? EnemyArchetype.Walker
-                : EnemyArchetype.Runner;
+            return SelectBaseArchetype(effectiveWalkerRatio, allowedMask, ref rngState);
         }
     }
 

@@ -72,9 +72,12 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public static class DynamicSpawnZonePlanner
     {
-        public static List<PlannedEnemySpawn> PlanSpawns(BuildingSpawnSpec spec, int seed)
+        public static List<PlannedEnemySpawn> PlanSpawns(
+            BuildingSpawnSpec spec,
+            int seed,
+            EnemyArchetypeMask allowedArchetypes = EnemyArchetypeMask.All)
         {
-            return PlanSpawnsCore(spec, seed, useContextSelector: false, ZombieSpawnContext.OutdoorStreet, null, isNight: false);
+            return PlanSpawnsCore(spec, seed, useContextSelector: false, ZombieSpawnContext.OutdoorStreet, null, isNight: false, allowedArchetypes);
         }
 
         public static List<PlannedEnemySpawn> PlanSpawnsWithContext(
@@ -84,7 +87,7 @@ namespace ZSE.Core.Simulation
             LivingWorldConfig config = null,
             bool isNight = false)
         {
-            return PlanSpawnsCore(spec, seed, useContextSelector: true, context, config, isNight);
+            return PlanSpawnsCore(spec, seed, useContextSelector: true, context, config, isNight, EnemyArchetypeMask.All);
         }
 
         private static List<PlannedEnemySpawn> PlanSpawnsCore(
@@ -93,7 +96,8 @@ namespace ZSE.Core.Simulation
             bool useContextSelector,
             ZombieSpawnContext context,
             LivingWorldConfig config,
-            bool isNight)
+            bool isNight,
+            EnemyArchetypeMask allowedArchetypes)
         {
             var result = new List<PlannedEnemySpawn>();
             if (spec.Zones == null || spec.Zones.Count == 0 || spec.BuildingMaxEnemies <= 0)
@@ -203,9 +207,33 @@ namespace ZSE.Core.Simulation
                         basePos.Y,
                         basePos.Z + (float)Math.Sin(angle) * dist);
 
-                    EnemyArchetype arch = useContextSelector
-                        ? ZombieArchetypeSelector.SelectArchetype(context, walkerProb, isNight, effectiveConfig, ref archetypeRng)
-                        : (rng.NextDouble() < walkerProb ? EnemyArchetype.Walker : EnemyArchetype.Runner);
+                    EnemyArchetype arch;
+                    if (useContextSelector)
+                    {
+                        arch = ZombieArchetypeSelector.SelectArchetype(context, walkerProb, isNight, effectiveConfig, ref archetypeRng);
+                    }
+                    else
+                    {
+                        EnemyArchetypeMask sanitizedAllowed = EnemyArchetypeMaskHelper.Sanitize(allowedArchetypes);
+                        bool walkerAllowed = sanitizedAllowed.Contains(EnemyArchetype.Walker);
+                        bool runnerAllowed = sanitizedAllowed.Contains(EnemyArchetype.Runner);
+                        if (walkerAllowed && runnerAllowed)
+                        {
+                            arch = rng.NextDouble() < walkerProb ? EnemyArchetype.Walker : EnemyArchetype.Runner;
+                        }
+                        else if (walkerAllowed)
+                        {
+                            arch = EnemyArchetype.Walker;
+                        }
+                        else if (runnerAllowed)
+                        {
+                            arch = EnemyArchetype.Runner;
+                        }
+                        else
+                        {
+                            arch = EnemyArchetypeMaskHelper.FirstAllowed(sanitizedAllowed);
+                        }
+                    }
 
                     float yaw = (float)(rng.NextDouble() * 360.0);
                     result.Add(new PlannedEnemySpawn(z.ZoneId, arch, pos, yaw));

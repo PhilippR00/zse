@@ -312,6 +312,227 @@ namespace ZSE.Tests.Headless
             Assert.That(GetCount(cpCounts, EnemyArchetype.Riot), Is.GreaterThan(GetCount(cpCounts, EnemyArchetype.Howler)));
         }
 
+        [Test]
+        public void LivingWorldConfig_WithAllowedArchetypes_AndJsonField_PreserveImmutabilityAndFallback()
+        {
+            LivingWorldConfig baseCfg = LivingWorldConfig.Default();
+            LivingWorldConfig footCfg = baseCfg.WithAllowedArchetypes(EnemyArchetypeMask.BaseFootSector);
+            LivingWorldConfig sanitizedNone = baseCfg.WithAllowedArchetypes(EnemyArchetypeMask.None);
+
+            Assert.That(baseCfg.AllowedArchetypesMask, Is.EqualTo(EnemyArchetypeMask.All));
+            Assert.That(footCfg.AllowedArchetypesMask, Is.EqualTo(EnemyArchetypeMask.BaseFootSector));
+            Assert.That(sanitizedNone.AllowedArchetypesMask, Is.EqualTo(EnemyArchetypeMask.All));
+            Assert.That(footCfg.OutdoorSpecialShare, Is.EqualTo(baseCfg.OutdoorSpecialShare).Within(0.0001f));
+            Assert.That(footCfg.ExfilGuardRiotShare, Is.EqualTo(baseCfg.ExfilGuardRiotShare).Within(0.0001f));
+            Assert.That(footCfg.LoudExfilSurgeWaveTimestamps.Count, Is.EqualTo(baseCfg.LoudExfilSurgeWaveTimestamps.Count));
+
+            LivingWorldConfigData fromExplicitJson = JsonSerializer.Deserialize<LivingWorldConfigData>(
+                "{\"allowedZombieArchetypes\":[\"Walker\",\"Runner\",\"Bruiser\"]}",
+                JsonOptions);
+            Assert.That(LivingWorldConfig.FromData(fromExplicitJson).AllowedArchetypesMask, Is.EqualTo(EnemyArchetypeMask.BaseFootSector));
+
+            LivingWorldConfigData fromEmptyJson = JsonSerializer.Deserialize<LivingWorldConfigData>("{}", JsonOptions);
+            Assert.That(LivingWorldConfig.FromData(fromEmptyJson).AllowedArchetypesMask, Is.EqualTo(EnemyArchetypeMask.All));
+        }
+
+        [Test]
+        public void SectorArchetypeProgression_AllEightContextsAndPlanners_ExcludeRestrictedSpecialsAndAvoidBruiserSpam()
+        {
+            LivingWorldConfig fullCfg = LivingWorldConfig.Default();
+            LivingWorldConfig footCfg = fullCfg.WithAllowedArchetypes(EnemyArchetypeMask.BaseFootSector);
+
+            ZombieSpawnContext[] allContexts =
+            {
+                ZombieSpawnContext.OutdoorStreet,
+                ZombieSpawnContext.WanderingHorde,
+                ZombieSpawnContext.ResidentialHouse,
+                ZombieSpawnContext.MainPoiIndustrial,
+                ZombieSpawnContext.MainPoiCommercial,
+                ZombieSpawnContext.MainPoiMedical,
+                ZombieSpawnContext.CheckpointOrExfil,
+                ZombieSpawnContext.LoudExfilSurge
+            };
+
+            const int samplesPerContext = 4000;
+            var overallFootSeen = new HashSet<EnemyArchetype>();
+            var overallFullSeen = new HashSet<EnemyArchetype>();
+
+            for (int c = 0; c < allContexts.Length; c++)
+            {
+                ZombieSpawnContext ctx = allContexts[c];
+                uint rngFoot = DeterministicRng.MixSeed(2026 + c * 131, 0x3C6EF372u);
+                uint rngFull = DeterministicRng.MixSeed(2026 + c * 131, 0x3C6EF372u);
+
+                var footCounts = new Dictionary<EnemyArchetype, int>();
+                var fullCounts = new Dictionary<EnemyArchetype, int>();
+
+                for (int i = 0; i < samplesPerContext; i++)
+                {
+                    bool isNight = (i & 3) == 0;
+                    EnemyArchetype aFoot = ZombieArchetypeSelector.SelectArchetype(ctx, 0.70f, isNight, footCfg, ref rngFoot);
+                    EnemyArchetype aFull = ZombieArchetypeSelector.SelectArchetype(ctx, 0.70f, isNight, fullCfg, ref rngFull);
+
+                    Assert.That(footCfg.IsArchetypeAllowed(aFoot), Is.True, $"Disallowed archetype {aFoot} in {ctx}");
+                    Increment(footCounts, aFoot);
+                    Increment(fullCounts, aFull);
+                    overallFootSeen.Add(aFoot);
+                    overallFullSeen.Add(aFull);
+                }
+
+                Assert.That(GetCount(footCounts, EnemyArchetype.Crawler), Is.EqualTo(0), ctx.ToString());
+                Assert.That(GetCount(footCounts, EnemyArchetype.Howler), Is.EqualTo(0), ctx.ToString());
+                Assert.That(GetCount(footCounts, EnemyArchetype.Riot), Is.EqualTo(0), ctx.ToString());
+
+                int footBase = GetCount(footCounts, EnemyArchetype.Walker) + GetCount(footCounts, EnemyArchetype.Runner);
+                int fullBase = GetCount(fullCounts, EnemyArchetype.Walker) + GetCount(fullCounts, EnemyArchetype.Runner);
+                Assert.That(footBase, Is.GreaterThan(fullBase), $"Expected higher Walker+Runner share on BaseFootSector in {ctx}");
+
+                double bruiserShare = (double)GetCount(footCounts, EnemyArchetype.Bruiser) / samplesPerContext;
+                if (ctx == ZombieSpawnContext.ResidentialHouse)
+                {
+                    Assert.That(bruiserShare, Is.LessThan(0.05), "ResidentialHouse bruiser share must remain < 5%");
+                }
+                else if (ctx == ZombieSpawnContext.OutdoorStreet)
+                {
+                    Assert.That(bruiserShare, Is.LessThan(0.10), "OutdoorStreet bruiser share must remain < 10%");
+                }
+                else if (ctx == ZombieSpawnContext.CheckpointOrExfil)
+                {
+                    Assert.That(bruiserShare, Is.GreaterThan(0.0).And.LessThan(0.15), "CheckpointOrExfil bruiser share must remain moderate (>0%, <15%)");
+                }
+            }
+
+            Assert.That(overallFootSeen, Has.Member(EnemyArchetype.Walker));
+            Assert.That(overallFootSeen, Has.Member(EnemyArchetype.Runner));
+            Assert.That(overallFootSeen, Has.Member(EnemyArchetype.Bruiser));
+            Assert.That(overallFootSeen, Has.No.Member(EnemyArchetype.Crawler));
+            Assert.That(overallFootSeen, Has.No.Member(EnemyArchetype.Howler));
+            Assert.That(overallFootSeen, Has.No.Member(EnemyArchetype.Riot));
+            AssertAllSixArchetypesPresent(overallFullSeen, "FullSectorSelector");
+
+            // Check every planner under BaseFootSector
+            var plannerSeen = new HashSet<EnemyArchetype>();
+            var squad = new[] { new SimVector3(300f, 0f, 300f) };
+            BuildingSpawnSpec spec = BuildSampleBuildingSpec(minCount: 6, maxCount: 10);
+
+            for (int seed = 1; seed <= 80; seed++)
+            {
+                OutdoorRoamerRingUpdate ring = OutdoorRoamerRingPlanner.PlanRingUpdate(
+                    squad, new OutdoorRoamerSnapshot[0], 10, 600f, seed % 2 == 0, seed * 31, footCfg);
+                for (int i = 0; i < ring.NewSpawns.Count; i++) plannerSeen.Add(ring.NewSpawns[i].Archetype);
+
+                var horde = new WanderingHordeDirector(footCfg, 600f, seed * 97);
+                for (int p = 0; p < horde.PackCount; p++)
+                {
+                    IReadOnlyList<EnemyArchetype> members = horde.GetPack(p).MemberArchetypes;
+                    for (int m = 0; m < members.Count; m++) plannerSeen.Add(members[m]);
+                }
+
+                List<LivingWorldSpawnSpec> guards = ExfilPopulationPlanner.PlanExfilGuards("cp_01", squad[0], true, 600f, seed * 19, footCfg);
+                for (int i = 0; i < guards.Count; i++) plannerSeen.Add(guards[i].Archetype);
+
+                List<LivingWorldSpawnSpec> surge = ExfilPopulationPlanner.PlanLoudExfilSurgeWave(squad[0], seed % 3, 600f, seed * 23, footCfg);
+                for (int i = 0; i < surge.Count; i++) plannerSeen.Add(surge[i].Archetype);
+
+                List<PlannedEnemySpawn> zCtx = DynamicSpawnZonePlanner.PlanSpawnsWithContext(spec, seed, ZombieSpawnContext.MainPoiIndustrial, footCfg);
+                for (int i = 0; i < zCtx.Count; i++) plannerSeen.Add(zCtx[i].Archetype);
+
+                List<PlannedEnemySpawn> zBase = DynamicSpawnZonePlanner.PlanSpawns(spec, seed, EnemyArchetypeMask.BaseFootSector);
+                for (int i = 0; i < zBase.Count; i++) plannerSeen.Add(zBase[i].Archetype);
+
+                var rh = new RandomHordeSpawnerState(new RandomHordeConfig(allowedArchetypesMask: EnemyArchetypeMask.BaseFootSector), seed * 43);
+                if (rh.Tick(500.0, squad[0], 600f, out PlannedHordeWave wave))
+                {
+                    for (int i = 0; i < wave.Members.Count; i++) plannerSeen.Add(wave.Members[i].Archetype);
+                }
+            }
+
+            Assert.That(plannerSeen, Has.Member(EnemyArchetype.Walker));
+            Assert.That(plannerSeen, Has.Member(EnemyArchetype.Runner));
+            Assert.That(plannerSeen, Has.Member(EnemyArchetype.Bruiser));
+            Assert.That(plannerSeen, Has.No.Member(EnemyArchetype.Crawler));
+            Assert.That(plannerSeen, Has.No.Member(EnemyArchetype.Howler));
+            Assert.That(plannerSeen, Has.No.Member(EnemyArchetype.Riot));
+        }
+
+        [Test]
+        public void SyntheticPartialMasks_AndMaskHelper_NeverEmitForbiddenArchetype()
+        {
+            LivingWorldConfig baseCfg = LivingWorldConfig.Default();
+            BuildingSpawnSpec spec = BuildSampleBuildingSpec(minCount: 4, maxCount: 6);
+            var center = new SimVector3(300f, 0f, 300f);
+
+            EnemyArchetypeMask[] masks =
+            {
+                EnemyArchetypeMask.Walker,
+                EnemyArchetypeMask.Bruiser,
+                EnemyArchetypeMask.Runner | EnemyArchetypeMask.Crawler,
+                EnemyArchetypeMask.Howler | EnemyArchetypeMask.Riot
+            };
+
+            ZombieSpawnContext[] allContexts =
+            {
+                ZombieSpawnContext.OutdoorStreet,
+                ZombieSpawnContext.WanderingHorde,
+                ZombieSpawnContext.ResidentialHouse,
+                ZombieSpawnContext.MainPoiIndustrial,
+                ZombieSpawnContext.MainPoiCommercial,
+                ZombieSpawnContext.MainPoiMedical,
+                ZombieSpawnContext.CheckpointOrExfil,
+                ZombieSpawnContext.LoudExfilSurge
+            };
+
+            for (int m = 0; m < masks.Length; m++)
+            {
+                EnemyArchetypeMask mask = masks[m];
+                LivingWorldConfig cfg = baseCfg.WithAllowedArchetypes(mask);
+                uint rng = DeterministicRng.MixSeed(99 + m * 17, 0x77119933u);
+
+                for (int c = 0; c < allContexts.Length; c++)
+                {
+                    for (int i = 0; i < 200; i++)
+                    {
+                        EnemyArchetype selected = ZombieArchetypeSelector.SelectArchetype(allContexts[c], 0.65f, i % 3 == 0, cfg, ref rng);
+                        Assert.That(mask.Contains(selected), Is.True, $"Mask {mask} returned disallowed {selected} in {allContexts[c]}");
+                    }
+                }
+
+                for (int a = 0; a < 6; a++)
+                {
+                    EnemyArchetype coerced = ZombieArchetypeSelector.CoerceToAllowedArchetype((EnemyArchetype)a, mask);
+                    Assert.That(mask.Contains(coerced), Is.True);
+                }
+
+                List<PlannedEnemySpawn> planned = DynamicSpawnZonePlanner.PlanSpawns(spec, 42 + m, mask);
+                for (int i = 0; i < planned.Count; i++)
+                {
+                    Assert.That(mask.Contains(planned[i].Archetype), Is.True);
+                }
+
+                var rh = new RandomHordeSpawnerState(new RandomHordeConfig(allowedArchetypesMask: mask), 88 + m);
+                Assert.That(rh.Tick(500.0, center, 600f, out PlannedHordeWave wave), Is.True);
+                for (int i = 0; i < wave.Members.Count; i++)
+                {
+                    Assert.That(mask.Contains(wave.Members[i].Archetype), Is.True);
+                }
+            }
+
+            List<EnemyArchetype> canonicalFoot = EnemyArchetypeMaskHelper.ToCanonicalList(EnemyArchetypeMask.BaseFootSector);
+            Assert.That(canonicalFoot, Is.EqualTo(new[] { EnemyArchetype.Walker, EnemyArchetype.Runner, EnemyArchetype.Bruiser }));
+            Assert.That(EnemyArchetypeMaskHelper.FirstAllowed(EnemyArchetypeMask.Riot | EnemyArchetypeMask.Howler), Is.EqualTo(EnemyArchetype.Howler));
+            Assert.That(EnemyArchetypeMaskHelper.FirstAllowed(EnemyArchetypeMask.None), Is.EqualTo(EnemyArchetype.Walker));
+            Assert.That(EnemyArchetypeMaskHelper.FormatThreatSummaryDe(EnemyArchetypeMask.BaseFootSector), Is.EqualTo("Walker · Runner · Bruiser"));
+            Assert.That(EnemyArchetypeMaskHelper.FormatThreatSummaryDe(EnemyArchetypeMask.All), Is.EqualTo("Alle 6 Typen · inkl. Crawler, Howler, Riot"));
+            Assert.That(EnemyArchetypeMaskHelper.TryParseName("  crawler ", out EnemyArchetype parsedCrawler), Is.True);
+            Assert.That(parsedCrawler, Is.EqualTo(EnemyArchetype.Crawler));
+            Assert.That(EnemyArchetypeMaskHelper.TryParseName("99", out _), Is.False);
+            Assert.That(EnemyArchetypeMaskHelper.TryParseName("Walker, Runner", out _), Is.False);
+            Assert.That(EnemyArchetypeMaskHelper.TryParseName("", out _), Is.False);
+            Assert.That(ZombieArchetypeSelector.CoerceToAllowedArchetype(EnemyArchetype.Riot, EnemyArchetypeMask.BaseFootSector), Is.EqualTo(EnemyArchetype.Walker));
+            Assert.That(ZombieArchetypeSelector.CoerceToAllowedArchetype(EnemyArchetype.Riot, EnemyArchetypeMask.Runner | EnemyArchetypeMask.Crawler), Is.EqualTo(EnemyArchetype.Runner));
+            Assert.That(ZombieArchetypeSelector.CoerceToAllowedArchetype(EnemyArchetype.Riot, EnemyArchetypeMask.Bruiser), Is.EqualTo(EnemyArchetype.Bruiser));
+        }
+
         private static void AssertAllSixArchetypesPresent(HashSet<EnemyArchetype> seen, string label)
         {
             Assert.That(seen, Has.Member(EnemyArchetype.Walker), label);
