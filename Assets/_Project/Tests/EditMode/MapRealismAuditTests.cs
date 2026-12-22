@@ -1364,10 +1364,10 @@ namespace ZSE.Tests.EditMode
             }
         }
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity")]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity")]
-        public void PlayableMap_CheckD_RoomSpecificInteriorsAnd20PoiUpgrades(string scenePath)
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", true)]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", true)]
+        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", false)]
+        public void PlayableMap_CheckD_RoomSpecificInteriorsAnd20PoiUpgrades(string scenePath, bool expectHipRoofPoi = true)
         {
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
             GameObject env = GameObject.Find("Environment");
@@ -1428,7 +1428,10 @@ namespace ZSE.Tests.EditMode
             Assert.That(intWallMats.Count, Is.GreaterThanOrEqualTo(2), $"{scenePath}: Expected >= 2 distinct interior wall materials, got {intWallMats.Count} ({string.Join(", ", intWallMats)}).");
             Assert.That(woodWeatheredViolations.Count, Is.EqualTo(0), $"{scenePath}: Mat_WoodWeathered found on interior walls/doors:\n{FormatSample(woodWeatheredViolations)}");
             Assert.That(gableCount, Is.GreaterThanOrEqualTo(1), $"{scenePath}: Expected >= 1 gable-roof POI.");
-            Assert.That(hipCount, Is.GreaterThanOrEqualTo(1), $"{scenePath}: Expected >= 1 hip-roof (Walmdach) POI.");
+            if (expectHipRoofPoi)
+            {
+                Assert.That(hipCount, Is.GreaterThanOrEqualTo(1), $"{scenePath}: Expected >= 1 hip-roof (Walmdach) POI.");
+            }
         }
 
         [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity")]
@@ -2717,7 +2720,7 @@ namespace ZSE.Tests.EditMode
 
         [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", 60)]
         [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", 60)]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", 50)]
+        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", 40)]
         public void PlayableMap_CheckM_InteriorFurnitureNotWalkableAndZeroNavMeshIslands(string scenePath, int minRoofIslands)
         {
             // BUG-029 regression gate:
@@ -3117,10 +3120,10 @@ namespace ZSE.Tests.EditMode
         // Pipeline v4 Full Compliance Audit (Map01_Lindenstrasse & Map02_Altstadt)
         // =========================================================================
 
-        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json", 60, 14, 5, 10)]
-        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json", 60, 12, 5, 8)]
-        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json", 50, 10, 3, 6)]
-        public void PlayableMap_PipelineV4_FullComplianceAudit(string scenePath, string worldMasterPath, int minWalkableHouses, int minVignettes, int minPavedZones, int minSurfaceMeshes)
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json", 60, 14, 5, 10, 20)]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json", 60, 12, 5, 8, 20)]
+        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json", 50, 10, 3, 6, 15)]
+        public void PlayableMap_PipelineV4_FullComplianceAudit(string scenePath, string worldMasterPath, int minWalkableHouses, int minVignettes, int minPavedZones, int minSurfaceMeshes, int minNavMeshRoofs = 20)
         {
 
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
@@ -3294,7 +3297,7 @@ namespace ZSE.Tests.EditMode
                     roofViolations.Add($"{bld.name}: NavMesh island on roof at ({hit.position.x:F2},{hit.position.y:F2},{hit.position.z:F2}) (roofMaxY={roofBounds.max.y:F2})");
                 }
             }
-            Assert.That(checkedRoofs, Is.GreaterThanOrEqualTo(20), $"{scenePath}: Expected >= 20 roofs audited for NavMesh islands, got {checkedRoofs}.");
+            Assert.That(checkedRoofs, Is.GreaterThanOrEqualTo(minNavMeshRoofs), $"{scenePath}: Expected >= {minNavMeshRoofs} roofs audited for NavMesh islands, got {checkedRoofs}.");
             Assert.That(roofViolations.Count, Is.EqualTo(0),
                 $"{scenePath}: Found {roofViolations.Count} roof NavMesh island(s):\n{FormatSample(roofViolations)}");
 

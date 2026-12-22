@@ -980,7 +980,18 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
                     if delta > 0.05:
                         errors.append(f"Flat-Pad-Fehler bei Archetype '{ab['id']}': Höhenabweichung {delta:.3f}m (> 0.05m).")
 
-            # Check road slopes (< 32 deg)
+            # Check road slopes (< 32 deg), skipping spans carried by sectorFeatures.bridges
+            bridges = (data.get("sectorFeatures") or {}).get("bridges") or []
+
+            def _is_on_bridge_span(px: float, pz: float) -> bool:
+                for br in bridges:
+                    bsx, bsz = float(br["start"][0]), float(br["start"][1])
+                    bex, bez = float(br["end"][0]), float(br["end"][1])
+                    bhw = float(br.get("widthMeters", 6.0)) * 0.5 + 2.0
+                    if _point_to_segment_dist(px, pz, bsx, bsz, bex, bez) <= bhw:
+                        return True
+                return False
+
             max_road_slope = 0.0
             for road in roads:
                 pts = road["points"]
@@ -993,6 +1004,8 @@ def validate_world(world_json_path: Path, check_terrain: bool = True) -> dict:
                         t = k / samples
                         px = ax + t * (bx - ax)
                         pz = az + t * (bz - az)
+                        if _is_on_bridge_span(px, pz):
+                            continue
                         ix = int(round(np.clip(px / world_size, 0.0, 1.0) * (res - 1)))
                         iz = int(round(np.clip(pz / world_size, 0.0, 1.0) * (res - 1)))
                         s = float(slope_deg[iz, ix])

@@ -298,6 +298,7 @@ def generate_terrain(world_json_path: Path) -> dict:
 
     # Optional sectorFeatures waterway carving (riverbed channel below banks, before roads/bridges/pads)
     sf_cfg = data.get("sectorFeatures") or {}
+    waterway_carve_records = []
     for ww in sf_cfg.get("waterways", []):
         wpts = ww["points"]
         whw = float(ww.get("widthMeters", 32.0)) * 0.5
@@ -308,8 +309,10 @@ def generate_terrain(world_json_path: Path) -> dict:
             min_d = np.minimum(min_d, d)
         carve_w = 1.0 - _smoothstep(whw * 0.72, whw + 11.0, min_d)
         heights -= wdepth * carve_w
+        waterway_carve_records.append((min_d, whw))
 
     heights = np.clip(heights, 0.5, max_elev - 0.5)
+    pre_road_waterway_heights = np.copy(heights) if waterway_carve_records else None
 
     # 2. Intersection-consistent, level-cross-slope road corridors + plazas
     road_mask_all = np.zeros((res, res), dtype=np.float64)
@@ -974,6 +977,18 @@ def generate_terrain(world_json_path: Path) -> dict:
         heights[plaza_sdf <= 0.5] = target_plaza_h
     for _, target_h, sdf, _, _ in poi_pad_records:
         heights[sdf <= pad_buffer] = target_h
+
+    # Re-apply waterway channel floor AFTER road grading so bridge spans never retain earthen dams
+    # while abutments/banks outside whw + 5.0m remain flush with road heights (never double-carves).
+    if waterway_carve_records and pre_road_waterway_heights is not None:
+        channel_mask_all = np.zeros((res, res), dtype=np.float64)
+        for min_d, whw in waterway_carve_records:
+            channel_w = 1.0 - _smoothstep(whw * 0.72, whw + 5.0, min_d)
+            channel_mask_all = np.maximum(channel_mask_all, channel_w)
+        apply_ch = channel_mask_all * (~pad_protected)
+        bed_target = np.minimum(heights, pre_road_waterway_heights)
+        heights = heights * (1.0 - apply_ch) + bed_target * apply_ch
+        heights = np.clip(heights, 0.5, max_elev - 0.5)
 
     # Refresh spawn & exfil elevations after final road enforcement
     for sp in data.get("playerSpawns", []):

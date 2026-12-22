@@ -1253,7 +1253,7 @@ public static class WorldCompilerEditor
             ("04_nord_rohrsteg_ostufer_bunker_day.png",        new Vector3(432f, 9f, 466f),       new Vector3(482f, 2f, 506f),        true, false),
             ("05_kleingaerten_vereinsheim_triage_day.png",     new Vector3(242f, 6f, 192f),       new Vector3(206f, 2.2f, 228f),      true, false),
             ("06_gaertnerei_gewaechshaus_day.png",             new Vector3(112f, 4.5f, 344f),     new Vector3(112f, 2.2f, 314f),      true, false),
-            ("07_anglerheim_bootshaus_pier_day.png",           new Vector3(426f, 6.5f, 118f),     new Vector3(382f, 2.0f, 134f),      true, false),
+            ("07_anglerheim_bootshaus_pier_day.png",           new Vector3(410.2f, 3.6f, 120f),     new Vector3(382f, 1.8f, 134f),      true, false),
             ("08_poi_interior_day.png",                        new Vector3(271.5f, 1.72f, 410.5f),  new Vector3(281.5f, 1.35f, 414.5f), true, false),
             ("09_poi_interior_night_flashlight.png",           new Vector3(271.5f, 1.72f, 410.5f),  new Vector3(281.5f, 1.35f, 414.5f), true, true),
             ("10_road_yard_edges_closeup.png",                 new Vector3(240f, 2.2f, 404f),     new Vector3(258f, 0.4f, 412f),      true, false),
@@ -11286,9 +11286,9 @@ public static class WorldCompilerEditor
             ? (v4BuildingObbs ?? CollectShrunkV4BuildingObbs(world, 0.10f))
             : null;
 
-        GameObject SaveAndAttachMesh(string goName, string assetSuffix, List<Vector3> verts, List<Vector2> uvs, List<int> tris, Material mat, bool addCollider, bool castShadows, bool clipWaterway = false, bool clipClarifierBasins = false)
+        GameObject SaveAndAttachMesh(string goName, string assetSuffix, List<Vector3> verts, List<Vector2> uvs, List<int> tris, Material mat, bool addCollider, bool castShadows, bool clipWaterway = false, bool clipClarifierBasins = false, bool clipBuildings = true)
         {
-            if (isPipelineV4 && surfaceClipObbs != null && surfaceClipObbs.Count > 0)
+            if (clipBuildings && isPipelineV4 && surfaceClipObbs != null && surfaceClipObbs.Count > 0)
             {
                 tris = FilterTrianglesOutsideObbs(verts, tris, surfaceClipObbs);
             }
@@ -12069,8 +12069,8 @@ public static class WorldCompilerEditor
                 if (edgRRows.Count >= 2) EmitRibbonWithSkirts(deV, deU, deT, edgRRows, 0.14f, 0.55f);
             }
 
-            SaveAndAttachMesh("Driveways_Pavers_3D", "DrivewaysPavers3D", dwV, dwU, dwT, paverMat, addCollider: true, castShadows: false);
-            SaveAndAttachMesh("Driveways_Edging_3D", "DrivewaysEdging3D", deV, deU, deT, edgingMat, addCollider: false, castShadows: true);
+            SaveAndAttachMesh("Driveways_Pavers_3D", "DrivewaysPavers3D", dwV, dwU, dwT, paverMat, addCollider: true, castShadows: false, clipBuildings: false);
+            SaveAndAttachMesh("Driveways_Edging_3D", "DrivewaysEdging3D", deV, deU, deT, edgingMat, addCollider: false, castShadows: true, clipBuildings: false);
         }
 
         // 5. FRONT-DOOR WALKWAYS (BUG-014 & Issues #79/#83: continuous mitered multi-segment 1.44m walkways — zero gap or crossing curb at L-bends!)
@@ -12200,8 +12200,8 @@ public static class WorldCompilerEditor
                 }
             }
 
-            SaveAndAttachMesh("Walkways_Pavers_3D", "WalkwaysPavers3D", wkV, wkU, wkT, paverMat, addCollider: true, castShadows: false);
-            SaveAndAttachMesh("Walkways_Edging_3D", "WalkwaysEdging3D", weV, weU, weT, edgingMat, addCollider: false, castShadows: true);
+            SaveAndAttachMesh("Walkways_Pavers_3D", "WalkwaysPavers3D", wkV, wkU, wkT, paverMat, addCollider: true, castShadows: false, clipBuildings: false);
+            SaveAndAttachMesh("Walkways_Edging_3D", "WalkwaysEdging3D", weV, weU, weT, edgingMat, addCollider: false, castShadows: true, clipBuildings: false);
         }
 
         // 6. PIPELINE V4 PAVED ZONES (8 polygon parking lots / forecourts / yards + crisp Nahkauf bay lines & curbs + seamless accessDriveways!)
