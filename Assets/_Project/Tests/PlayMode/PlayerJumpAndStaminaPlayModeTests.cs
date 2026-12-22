@@ -808,12 +808,33 @@ namespace ZSE.Tests.PlayMode
             yield return WaitFrames(5);
             yield return Capture("01_character_tab_stealth_survival.png");
 
+            // Scroll skill tree down so Tier III ("Zweite Luft") is clearly visible
+            ScrollView skillScroll = ui.Root.Q<ScrollView>("char-skills-scroll");
+            if (skillScroll == null)
+            {
+                VisualElement rightPanel = ui.Root.Q("char-right-skills") ?? ui.Root;
+                skillScroll = rightPanel.Q<ScrollView>();
+            }
+            if (skillScroll != null)
+            {
+                skillScroll.scrollOffset = new Vector2(0f, 520f);
+                yield return WaitFrames(3);
+                yield return Capture("01b_character_tab_tier3_zweite_luft.png");
+            }
+
             OptionsModalController optCtrl = UnityEngine.Object.FindAnyObjectByType<OptionsModalController>();
             Assert.That(optCtrl, Is.Not.Null);
             optCtrl.OpenOptions(app.GameSettings, openedFromRaid: false);
             yield return WaitFrames(2);
             Click(optCtrl.Root.Q<Button>("options-tab-controls"));
             yield return WaitFrames(4);
+            ScrollView optScroll = optCtrl.Root.Q<ScrollView>();
+            VisualElement keybinds = optCtrl.Root.Q("options-keybinds-table");
+            if (optScroll != null && keybinds != null)
+            {
+                optScroll.ScrollTo(keybinds);
+                yield return WaitFrames(3);
+            }
             yield return Capture("02_options_modal_controls.png");
             optCtrl.Close(notify: false);
             yield return WaitFrames(2);
