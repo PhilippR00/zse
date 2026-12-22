@@ -420,7 +420,11 @@ namespace ZSE.Core.Simulation
             LastNoiseSource = NoiseSourceType.FootstepWalk;
         }
 
-        public void ResetFromRaidLoadout(ActiveRaidLoadout loadout, string ammoItemId = null, WeaponCatalogConfig weaponCatalog = null)
+        public void ResetFromRaidLoadout(
+            ActiveRaidLoadout loadout,
+            string ammoItemId = null,
+            WeaponCatalogConfig weaponCatalog = null,
+            PlayerProgressionModifiers progressionModifiers = null)
         {
             if (loadout == null)
             {
@@ -478,6 +482,16 @@ namespace ZSE.Core.Simulation
             _firearmStats = firearmSnapshot;
             _meleeDisplayName = meleeName;
             _firearmDisplayName = firearmName;
+
+            if (progressionModifiers != null)
+            {
+                ApplyProgressionModifiers(progressionModifiers);
+            }
+            else
+            {
+                RebuildEffectiveWeaponStats();
+            }
+
             _activeFireMode = _firearmStats.DefaultFireMode;
             _burstShotsRemaining = 0;
             _currentSpreadBloomDegrees = 0f;

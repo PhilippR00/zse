@@ -2422,13 +2422,18 @@ namespace ZSE.Game.Runtime
                 causesBleed: true,
                 causesInfection: infectionChance > 0f,
                 bleedRoll01: roll,
-                infectionRoll01: roll);
+                infectionRoll01: roll,
+                applyArmorMitigation: true);
 
             if (targetClientId == LocalClientId)
             {
                 SyncHostDamageOutcomeToLocalCombat(dmgRes);
                 ApplyLocalZombieAttackDebuffs(moveSlowSeconds, moveSlowMultiplier, combatStaminaDrain, knockbackMeters, attackerWorldPos);
                 NotifyPlayerBitten(infectionChance, archetype);
+            }
+            else if (combatStaminaDrain > 0f)
+            {
+                _participantSystem.DrainArmStaminaWithResistance(targetClientId, combatStaminaDrain);
             }
 
             HandlePostDamageSquadOutcomes(targetClientId, dmgRes);
@@ -2483,7 +2488,8 @@ namespace ZSE.Game.Runtime
                 damage,
                 causesBleed: bleedChance > 0f,
                 causesInfection: false,
-                bleedRoll01: roll);
+                bleedRoll01: roll,
+                applyArmorMitigation: true);
 
             if (targetClientId == LocalClientId)
             {

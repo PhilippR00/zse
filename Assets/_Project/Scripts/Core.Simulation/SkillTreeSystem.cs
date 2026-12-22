@@ -1672,6 +1672,9 @@ namespace ZSE.Core.Simulation
         public float MeleeDamageMultiplier { get; } = 1.0f;
         public float FirearmDamageMultiplier { get; } = 1.0f;
         public float ReloadDurationMultiplier { get; } = 1.0f;
+        public float FirearmRecoilMultiplier { get; } = 1.0f;
+        public float FirearmSpreadAdsMultiplier { get; } = 1.0f;
+        public float FirearmAdsSpeedMultiplier { get; } = 1.0f;
         public float CombatArmStaminaCostMultiplier { get; } = 1.0f;
         public int MaxHpBonus { get; }
         public float ArmStaminaRegenMultiplier { get; } = 1.0f;
@@ -1727,6 +1730,9 @@ namespace ZSE.Core.Simulation
             float meleeDamageMultiplier,
             float firearmDamageMultiplier,
             float reloadDurationMultiplier,
+            float firearmRecoilMultiplier,
+            float firearmSpreadAdsMultiplier,
+            float firearmAdsSpeedMultiplier,
             float combatArmStaminaCostMultiplier,
             int maxHpBonus,
             float armStaminaRegenMultiplier,
@@ -1797,6 +1803,9 @@ namespace ZSE.Core.Simulation
             MeleeDamageMultiplier = Math.Clamp(meleeDamageMultiplier, 1.0f, 2.5f);
             FirearmDamageMultiplier = Math.Clamp(firearmDamageMultiplier, 1.0f, 2.5f);
             ReloadDurationMultiplier = Math.Clamp(reloadDurationMultiplier, 0.40f, 1.0f);
+            FirearmRecoilMultiplier = Math.Clamp(firearmRecoilMultiplier, 0.35f, 1.0f);
+            FirearmSpreadAdsMultiplier = Math.Clamp(firearmSpreadAdsMultiplier, 0.35f, 1.0f);
+            FirearmAdsSpeedMultiplier = Math.Clamp(firearmAdsSpeedMultiplier, 1.0f, 2.0f);
             CombatArmStaminaCostMultiplier = Math.Clamp(combatArmStaminaCostMultiplier, 0.40f, 1.0f);
             MaxHpBonus = Math.Max(0, maxHpBonus);
             ArmStaminaRegenMultiplier = Math.Clamp(armStaminaRegenMultiplier, 1.0f, 2.0f);
@@ -1978,6 +1987,9 @@ namespace ZSE.Core.Simulation
             float meleeGlobalBonus = 0f;
             float firearmGlobalBonus = 0f;
             float reloadGlobalSpeedBonus = 0f;
+            float firearmGlobalRecoilReduction = 0f;
+            float firearmGlobalSpreadAdsReduction = 0f;
+            float firearmGlobalAdsSpeedBonus = 0f;
             float armStaminaGlobalReduction = 0f;
             int maxHpBonus = 0;
             float armStaminaRegenBonus = 0f;
@@ -2103,11 +2115,15 @@ namespace ZSE.Core.Simulation
                 bool hasExplicitTargets = skill.TargetWeaponClasses != null && skill.TargetWeaponClasses.Count > 0;
                 bool allMelee = TargetsAllMelee(skill);
                 bool allFirearms = TargetsAllFirearms(skill);
+                bool isSpecificTarget = hasExplicitTargets && !allMelee && !allFirearms;
 
-                // Global summary projections for melee/firearm/reload/armStamina
+                // Global summary projections for melee/firearm/reload/recoil/ads/armStamina
                 if (skill.MeleeDamageBonusPerRank > 0f && allMelee) { meleeGlobalBonus += skill.MeleeDamageBonusPerRank * rank; hasSkillMelee = true; }
                 if (skill.FirearmDamageBonusPerRank > 0f && allFirearms) { firearmGlobalBonus += skill.FirearmDamageBonusPerRank * rank; hasSkillFirearm = true; }
                 if (skill.ReloadSpeedBonusPerRank > 0f && allFirearms) { reloadGlobalSpeedBonus += skill.ReloadSpeedBonusPerRank * rank; hasSkillReload = true; }
+                if (skill.RecoilReductionPerRank > 0f && allFirearms) { firearmGlobalRecoilReduction += skill.RecoilReductionPerRank * rank; }
+                if (skill.SpreadAdsReductionPerRank > 0f && allFirearms) { firearmGlobalSpreadAdsReduction += skill.SpreadAdsReductionPerRank * rank; }
+                if (skill.AdsSpeedBonusPerRank > 0f && allFirearms) { firearmGlobalAdsSpeedBonus += skill.AdsSpeedBonusPerRank * rank; }
                 if (skill.ArmStaminaCostReductionPerRank > 0f && (!hasExplicitTargets || allMelee)) { armStaminaGlobalReduction += skill.ArmStaminaCostReductionPerRank * rank; }
 
                 // Per-weapon-class accumulation (single-counted!)
@@ -2126,127 +2142,127 @@ namespace ZSE.Core.Simulation
                     if (skill.MeleeDamageBonusPerRank > 0f && (hasExplicitTargets || isMelee))
                     {
                         classAcc[c].DamageBonus += skill.MeleeDamageBonusPerRank * rank;
-                        if (hasExplicitTargets && !allMelee) appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.FirearmDamageBonusPerRank > 0f && (hasExplicitTargets || isFirearm))
                     {
                         classAcc[c].DamageBonus += skill.FirearmDamageBonusPerRank * rank;
-                        if (hasExplicitTargets && !allFirearms) appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.WeaponDamageBonusPerRank > 0f)
                     {
                         classAcc[c].DamageBonus += skill.WeaponDamageBonusPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.WeaponCooldownReductionPerRank > 0f)
                     {
                         classAcc[c].CooldownReduction += skill.WeaponCooldownReductionPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.ReloadSpeedBonusPerRank > 0f && (hasExplicitTargets || isFirearm))
                     {
                         classAcc[c].ReloadSpeedBonus += skill.ReloadSpeedBonusPerRank * rank;
-                        if (hasExplicitTargets && !allFirearms) appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.SpreadHipReductionPerRank > 0f && (hasExplicitTargets || isFirearm))
                     {
                         classAcc[c].SpreadHipReduction += skill.SpreadHipReductionPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.SpreadAdsReductionPerRank > 0f && (hasExplicitTargets || isFirearm))
                     {
                         classAcc[c].SpreadAdsReduction += skill.SpreadAdsReductionPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.RecoilReductionPerRank > 0f && (hasExplicitTargets || isFirearm))
                     {
                         classAcc[c].RecoilReduction += skill.RecoilReductionPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.SustainedBloomReductionPerRank > 0f && (hasExplicitTargets || isFirearm))
                     {
                         classAcc[c].SustainedBloomReduction += skill.SustainedBloomReductionPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.FullAutoSpreadReductionPerRank > 0f && (hasExplicitTargets || isFirearm))
                     {
                         classAcc[c].FullAutoSpreadReduction += skill.FullAutoSpreadReductionPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.AdsSpeedBonusPerRank > 0f && (hasExplicitTargets || isFirearm))
                     {
                         classAcc[c].AdsSpeedBonus += skill.AdsSpeedBonusPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.RangeBonusPerRank > 0f)
                     {
                         classAcc[c].RangeBonus += skill.RangeBonusPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.MuzzleVelocityBonusPerRank > 0f && (hasExplicitTargets || isFirearm))
                     {
                         classAcc[c].MuzzleVelocityBonus += skill.MuzzleVelocityBonusPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.HeadshotBonusPerRank > 0f)
                     {
                         classAcc[c].HeadshotBonus += skill.HeadshotBonusPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.ArmorPenetrationBonusPerRank > 0f)
                     {
                         classAcc[c].ArmorPenetrationBonus += skill.ArmorPenetrationBonusPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.MagazineCapacityBonusRatioPerRank > 0f && (hasExplicitTargets || isFirearm))
                     {
                         classAcc[c].MagazineCapacityBonusRatio += skill.MagazineCapacityBonusRatioPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.MagazineMinFlatBonusPerRank > 0 && (hasExplicitTargets || isFirearm))
                     {
                         classAcc[c].MagazineMinFlatBonus += skill.MagazineMinFlatBonusPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.ExtraPelletCountPerRank > 0 && (hasExplicitTargets || isFirearm))
                     {
                         classAcc[c].ExtraPelletCount += skill.ExtraPelletCountPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.ArmStaminaCostReductionPerRank > 0f)
                     {
                         classAcc[c].ArmStaminaReduction += skill.ArmStaminaCostReductionPerRank * rank;
-                        if (hasExplicitTargets && !allMelee) appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.WeaponNoiseReductionPerRank > 0f)
                     {
                         classAcc[c].NoiseReduction += skill.WeaponNoiseReductionPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (skill.CrouchSpreadRecoilReductionPerRank > 0f && (hasExplicitTargets || isFirearm))
                     {
                         classAcc[c].CrouchSpreadRecoilReduction += skill.CrouchSpreadRecoilReductionPerRank * rank;
-                        appliedSpecific = true;
+                        if (isSpecificTarget) appliedSpecific = true;
                     }
 
                     if (appliedSpecific)
@@ -2277,7 +2293,7 @@ namespace ZSE.Core.Simulation
                 if (skill.InfectionTimerBonusSecondsPerRank > 0.0) { infectionTimerBonus += skill.InfectionTimerBonusSecondsPerRank * rank; hasSkillInfection = true; }
                 biteInfectionChanceRed += skill.BiteInfectionChanceReductionPerRank * rank;
                 survivalCapPenaltyRed += skill.SurvivalCapPenaltyReductionPerRank * rank;
-                hungerThirstReduction += skill.HungerThirstDrainReductionPerRank * rank;
+                if (skill.HungerThirstDrainReductionPerRank > 0f) { hungerThirstReduction += skill.HungerThirstDrainReductionPerRank * rank; hasSkillHunger = true; }
                 if (skill.BleedChanceReductionPerRank > 0f) { bleedChanceReduction += skill.BleedChanceReductionPerRank * rank; hasSkillBleed = true; }
                 bleedDpsReduction += skill.BleedDpsReductionPerRank * rank;
                 flashlightDrainReduction += skill.FlashlightDrainReductionPerRank * rank;
@@ -2320,6 +2336,9 @@ namespace ZSE.Core.Simulation
                 meleeDamageMultiplier: 1.0f + meleeGlobalBonus,
                 firearmDamageMultiplier: 1.0f + firearmGlobalBonus,
                 reloadDurationMultiplier: 1.0f - reloadGlobalSpeedBonus,
+                firearmRecoilMultiplier: 1.0f - firearmGlobalRecoilReduction,
+                firearmSpreadAdsMultiplier: 1.0f - firearmGlobalSpreadAdsReduction,
+                firearmAdsSpeedMultiplier: 1.0f + firearmGlobalAdsSpeedBonus,
                 combatArmStaminaCostMultiplier: 1.0f - armStaminaGlobalReduction,
                 maxHpBonus: maxHpBonus,
                 armStaminaRegenMultiplier: 1.0f + armStaminaRegenBonus,
@@ -2447,6 +2466,24 @@ namespace ZSE.Core.Simulation
             {
                 entries.Add(new ActiveBonusEntry("Kampf", FormatSource(_hasCrewReload, _hasSkillReload),
                     string.Format(CultureInfo.InvariantCulture, "Nachladezeit: -{0:0} %", (1f - ReloadDurationMultiplier) * 100f)));
+            }
+
+            if (FirearmRecoilMultiplier < 0.999f)
+            {
+                entries.Add(new ActiveBonusEntry("Kampf", "SKILL",
+                    string.Format(CultureInfo.InvariantCulture, "Schusswaffen-Rückstoß: -{0:0} %", (1f - FirearmRecoilMultiplier) * 100f)));
+            }
+
+            if (FirearmSpreadAdsMultiplier < 0.999f)
+            {
+                entries.Add(new ActiveBonusEntry("Kampf", "SKILL",
+                    string.Format(CultureInfo.InvariantCulture, "ADS-Streuung: -{0:0} %", (1f - FirearmSpreadAdsMultiplier) * 100f)));
+            }
+
+            if (FirearmAdsSpeedMultiplier > 1.001f)
+            {
+                entries.Add(new ActiveBonusEntry("Kampf", "SKILL",
+                    string.Format(CultureInfo.InvariantCulture, "ADS-Tempo: +{0:0} %", (FirearmAdsSpeedMultiplier - 1f) * 100f)));
             }
 
             if (CombatArmStaminaCostMultiplier < 0.999f)

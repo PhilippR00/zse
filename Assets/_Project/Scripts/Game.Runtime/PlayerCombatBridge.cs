@@ -612,7 +612,7 @@ namespace ZSE.Game.Runtime
                 _weaponCatalog = weaponCatalog;
             }
 
-            _combatState.ResetFromRaidLoadout(loadout, ammoItemId, _weaponCatalog);
+            _combatState.ResetFromRaidLoadout(loadout, ammoItemId, _weaponCatalog, progressionModifiers);
             _combatState.ApplyProgressionModifiers(progressionModifiers);
             ResetTransientCombatTimers();
             SyncWeaponVisuals();

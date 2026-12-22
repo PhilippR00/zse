@@ -891,5 +891,91 @@ namespace ZSE.Tests.Headless
             Assert.That(earnedSp, Is.LessThan(141),
                 "50 raids must enforce real build choices instead of unlocking all 141 ranks.");
         }
+
+        [Test]
+        public void VerifierRegressionFixes_HungerSourceTag_GlobalFirearmBonusSummary_StartMagazineFill_AndCoopArmorDrain()
+        {
+            CrewAndSkillsConfig csCfg = LoadCrewConfigFromJson();
+            ItemsAndLoadoutsConfig itemsCfg = ItemsAndLoadoutsConfig.Default();
+            WeaponCatalogConfig weapons = LoadWeaponCatalogFromJson();
+
+            // 1. crew_cook + skill_metabolism => [CREW+SKILL] source tag on Hunger/Thirst entry
+            var cookProfile = new PlayerProfileState(itemsCfg);
+            cookProfile.AddCredits(1000);
+            UnlockSkillsToLevel(cookProfile, csCfg, 15);
+            Assert.That(CrewSystem.TryHireRole(cookProfile, "crew_cook", csCfg).Succeeded, Is.True);
+            InvestRanks(cookProfile, "skill_silent_step", 2, csCfg);
+            InvestRanks(cookProfile, "skill_stamina_economy", 1, csCfg);
+            InvestRanks(cookProfile, "skill_metabolism", 2, csCfg);
+
+            PlayerProgressionModifiers cookMods = SkillTreeSystem.ComputeModifiers(cookProfile, csCfg);
+            List<ActiveBonusEntry> cookEntries = cookMods.BuildActiveBonusEntriesDe();
+            ActiveBonusEntry hungerEntry = cookEntries.Find(e => e.TextDe.Contains("Hunger-/Durst-Abbau"));
+            Assert.That(hungerEntry.SourceTag, Is.EqualTo("CREW+SKILL"));
+
+            // 2. Global Tier-1 firearm skills show compact Kampf entries, NOT 6 duplicate Waffenklasse entries
+            var handlingProfile = new PlayerProfileState(itemsCfg);
+            UnlockSkillsToLevel(handlingProfile, csCfg, 15);
+            InvestRanks(handlingProfile, "skill_firearms_handling", 2, csCfg);
+            InvestRanks(handlingProfile, "skill_firearms_sightline", 2, csCfg);
+            PlayerProgressionModifiers handlingMods = SkillTreeSystem.ComputeModifiers(handlingProfile, csCfg);
+            List<ActiveBonusEntry> handlingEntries = handlingMods.BuildActiveBonusEntriesDe();
+            Assert.That(handlingEntries.FindAll(e => e.CategoryDe == "Waffenklasse").Count, Is.EqualTo(0));
+            Assert.That(handlingEntries.Exists(e => e.CategoryDe == "Kampf" && e.TextDe.Contains("Schusswaffen-Rückstoß")), Is.True);
+            Assert.That(handlingEntries.Exists(e => e.CategoryDe == "Kampf" && e.TextDe.Contains("ADS-Streuung")), Is.True);
+            Assert.That(handlingEntries.Exists(e => e.CategoryDe == "Kampf" && e.TextDe.Contains("ADS-Tempo")), Is.True);
+
+            // Adding a real class-specific skill adds exactly 1 Waffenklasse entry (Schrotflinten)
+            InvestRanks(handlingProfile, "skill_breacher_12g_basics", 1, csCfg);
+            List<ActiveBonusEntry> shotgunEntries = SkillTreeSystem.ComputeModifiers(handlingProfile, csCfg).BuildActiveBonusEntriesDe();
+            List<ActiveBonusEntry> classLines = shotgunEntries.FindAll(e => e.CategoryDe == "Waffenklasse");
+            Assert.That(classLines.Count, Is.EqualTo(1));
+            Assert.That(classLines[0].TextDe, Does.StartWith("Schrotflinten:"));
+
+            // 3. ResetFromRaidLoadout(..., progressionModifiers) fills starting magazine directly to boosted capacity
+            var magProfile = new PlayerProfileState(itemsCfg);
+            UnlockSkillsToLevel(magProfile, csCfg, 30);
+            InvestRanks(magProfile, "skill_firearms_handling", 4, csCfg);
+            InvestRanks(magProfile, "skill_firearms_sightline", 2, csCfg);
+            InvestRanks(magProfile, "skill_carbine_556_basics", 4, csCfg);
+            InvestRanks(magProfile, "skill_carbine_556_auto", 4, csCfg);
+            InvestToMax(magProfile, "skill_capstone_556_assault", csCfg);
+            PlayerProgressionModifiers magMods = SkillTreeSystem.ComputeModifiers(magProfile, csCfg);
+            WeaponStatsSnapshot baseCarbine = weapons.BuildWeaponStatsSnapshot("gun_carbine_556");
+            WeaponStatsSnapshot boostedCarbine = weapons.BuildWeaponStatsSnapshot("gun_carbine_556", WeaponAttachmentFlags.None, magMods);
+            Assert.That(boostedCarbine.MagazineCapacity, Is.GreaterThan(baseCarbine.MagazineCapacity));
+
+            var raidLoadout = new ActiveRaidLoadout("melee_crowbar", "gun_carbine_556", 2, itemsCfg);
+            raidLoadout.TryAddInitialBackpackItem("ammo_556", 45);
+            var combat = new PlayerCombatState(CombatAndNoiseConfig.Default());
+            combat.ResetFromRaidLoadout(raidLoadout, weaponCatalog: weapons, progressionModifiers: magMods);
+            Assert.That(combat.ActiveFirearmMagazineCapacity, Is.EqualTo(boostedCarbine.MagazineCapacity));
+            Assert.That(combat.AmmoInMagazine, Is.EqualTo(boostedCarbine.MagazineCapacity));
+            Assert.That(combat.AmmoInReserve, Is.EqualTo(45 - boostedCarbine.MagazineCapacity));
+
+            // 4. Co-op ApplyDamage(..., applyArmorMitigation: true) + DrainArmStaminaWithResistance
+            var tankProfile = new PlayerProfileState(itemsCfg);
+            UnlockSkillsToLevel(tankProfile, csCfg, 30);
+            InvestRanks(tankProfile, "skill_melee_basics", 3, csCfg);
+            InvestRanks(tankProfile, "skill_strength_carry", 2, csCfg);
+            InvestRanks(tankProfile, "skill_physique_vitality", 4, csCfg); // +24 HP + incoming dmg reduction
+            InvestRanks(tankProfile, "skill_physique_arm_conditioning", 3, csCfg); // 12 pts total
+            InvestToMax(tankProfile, "skill_capstone_unstoppable", csCfg); // +15 HP + 45% bruiser drain res
+            PlayerProgressionModifiers tankMods = SkillTreeSystem.ComputeModifiers(tankProfile, csCfg);
+
+            var coop = new CoopRaidParticipantSystem(CoopRaidConfig.Default(), SurvivalConfig.Default(), InfectionConfig.Default(), itemsCfg);
+            CoopRaidParticipantState baseP = coop.RegisterParticipant(1, "Base", weaponCatalog: weapons);
+            CoopRaidParticipantState tankP = coop.RegisterParticipant(2, "Tank", weaponCatalog: weapons);
+            tankP.ApplyProgressionModifiers(tankMods);
+
+            CoopDamageResult baseDmg = coop.ApplyDamage(1, 50f, applyArmorMitigation: true);
+            CoopDamageResult tankDmg = coop.ApplyDamage(2, 50f, applyArmorMitigation: true);
+            Assert.That(tankDmg.DamageApplied, Is.LessThan(baseDmg.DamageApplied));
+
+            coop.DrainArmStaminaWithResistance(1, 40f);
+            coop.DrainArmStaminaWithResistance(2, 40f);
+            Assert.That(tankP.ArmStamina, Is.GreaterThan(baseP.ArmStamina));
+            Assert.That(tankP.ArmStamina, Is.EqualTo(100f - (40f * tankMods.BruiserStaminaDrainMultiplier)).Within(0.01f));
+        }
     }
 }
