@@ -178,6 +178,8 @@ namespace ZSE.Game.Runtime
         private VisualElement _deployThreatsCell;
         private Label _deployThreatsValue;
         private Label _deployExfilValue;
+        private VisualElement _deployFuelCell;
+        private Label _deployFuelValue;
         private Label _deployTodHint;
         private Button _deployTimeOfDayButton;
         private Button _deployEditLoadoutButton;
@@ -1255,6 +1257,8 @@ namespace ZSE.Game.Runtime
             _deployThreatsCell = Root.Q("deploy-threats-cell");
             _deployThreatsValue = Root.Q<Label>("deploy-threats-value");
             _deployExfilValue = Root.Q<Label>("deploy-exfil-value");
+            _deployFuelCell = Root.Q("deploy-fuel-cell");
+            _deployFuelValue = Root.Q<Label>("deploy-fuel-value");
             _deployTodHint = Root.Q<Label>("deploy-tod-hint");
             _deployTimeOfDayButton = Root.Q<Button>("deploy-timeofday-button");
             _deployEditLoadoutButton = Root.Q<Button>("deploy-edit-loadout-button");
@@ -1970,6 +1974,12 @@ namespace ZSE.Game.Runtime
             {
                 JumpToBunkerStation(BunkerStationType.Garage);
             }
+            else if (string.Equals(check.ReasonCode, SectorDeployCheck.CodeFuelRequired, StringComparison.Ordinal))
+            {
+                _selectedTraderId = "trader_tech";
+                SelectTab(HubBunkerTab.Traders, notify: true);
+                TraderSelected?.Invoke(_selectedTraderId);
+            }
         }
 
         private void HandleJumpToLoadout()
@@ -2441,16 +2451,13 @@ namespace ZSE.Game.Runtime
         private SectorDeployCheck EvaluateCurrentSectorDeployment()
         {
             SectorCatalogConfig catalog = _sectorCatalog ?? SectorCatalogConfig.Default();
-            ProfileSaveRecord active = _catalog != null ? _catalog.ActiveProfile : null;
             bool infected = IsCurrentlyInfected();
-            bool vehicleUnlocked = IsVehicleCurrentlyUnlocked();
-            if (active != null && active.VehicleUnlocked != vehicleUnlocked)
+            if (_session != null && _session.Profile != null)
             {
-                ProfileSaveRecord copy = active.Clone();
-                copy.VehicleUnlocked = vehicleUnlocked;
-                return catalog.EvaluateDeployment(_selectedSectorId, copy, infected);
+                return catalog.EvaluateDeployment(_selectedSectorId, _session.Profile, infected);
             }
 
+            ProfileSaveRecord active = _catalog != null ? _catalog.ActiveProfile : null;
             return catalog.EvaluateDeployment(_selectedSectorId, active, infected);
         }
 

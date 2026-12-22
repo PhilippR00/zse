@@ -139,10 +139,11 @@ namespace ZSE.Tests.PlayMode
             // 4. Upgrade Workbench 1->3, Medbay 1->3, Garage 0->3 & Unlock Zivilschutz SUV -> Live 3D Updates!
             app.Session.Profile.AddCredits(5000);
             app.Session.Profile.AddXp(2500);
-            app.Session.Profile.TryAddToStashAtomic("loot_scrap_metal", 12);
-            app.Session.Profile.TryAddToStashAtomic("loot_electronics", 8);
+            app.Session.Profile.TryAddToStashAtomic("loot_scrap_metal", 16);
+            app.Session.Profile.TryAddToStashAtomic("loot_electronics", 10);
             app.Session.Profile.TryAddToStashAtomic("loot_med_supplies", 8);
-            app.Session.Profile.TryAddToStashAtomic("loot_vehicle_parts", 4);
+            app.Session.Profile.TryAddToStashAtomic("loot_vehicle_parts", 8);
+            app.Session.Profile.TryAddToStashAtomic("loot_fuel_canister", 1);
             app.Session.Profile.TryAddToStashAtomic("gun_carbine_556", 1);
             app.Session.Profile.TryAddToStashAtomic("mod_suppressor", 1);
             app.Session.Profile.TryAddToStashAtomic("mod_red_dot", 1);

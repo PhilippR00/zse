@@ -18,7 +18,7 @@
             { "itemId": "loot_scrap_metal", "quantity": 2 },
             { "itemId": "loot_electronics", "quantity": 1 }
           ],
-          "effectSummaryDe": "Schaltet 9mm-Großpackung (×24) & KFZ-Reparatursatz frei."
+          "effectSummaryDe": "Schaltet 9mm-Großpackung (×24), 5.56-/7.62-Munition & Waffen-Mods frei."
         },
         {
           "targetLevel": 3,
@@ -28,7 +28,7 @@
             { "itemId": "loot_scrap_metal", "quantity": 3 },
             { "itemId": "loot_electronics", "quantity": 2 }
           ],
-          "effectSummaryDe": "Schaltet 9mm-Dienstpistolen-Montage & Profi-Munition frei."
+          "effectSummaryDe": "Schaltet 9mm-Dienstpistole, KFZ-Reparatursatz, Profi-Munition & Zielfernrohr frei."
         }
       ]
     },
@@ -74,7 +74,7 @@
             { "itemId": "loot_scrap_metal", "quantity": 2 },
             { "itemId": "loot_electronics", "quantity": 1 }
           ],
-          "effectSummaryDe": "Öffnet die Werkstatt-Bucht für die Einsatzfahrzeug-Montage."
+          "effectSummaryDe": "Öffnet die Werkstatt-Bucht · Basis für den weiteren Garagen-Ausbau."
         },
         {
           "targetLevel": 2,
@@ -84,7 +84,7 @@
             { "itemId": "loot_scrap_metal", "quantity": 3 },
             { "itemId": "loot_vehicle_parts", "quantity": 1 }
           ],
-          "effectSummaryDe": "Verstärkte Hebebühne · Vorbereitung für Fahrzeug-Panzerung."
+          "effectSummaryDe": "Verstärkte Hebebühne · Schaltet die Einsatzfahrzeug-Montage frei."
         },
         {
           "targetLevel": 3,
@@ -101,14 +101,16 @@
     }
   ],
   "vehicleUnlock": {
-    "requiredGarageLevel": 1,
-    "creditsCost": 600,
+    "requiredGarageLevel": 2,
+    "creditsCost": 1200,
     "requiredMaterials": [
-      { "itemId": "loot_vehicle_parts", "quantity": 2 },
-      { "itemId": "loot_scrap_metal", "quantity": 2 }
+      { "itemId": "loot_vehicle_parts", "quantity": 6 },
+      { "itemId": "loot_scrap_metal", "quantity": 8 },
+      { "itemId": "loot_electronics", "quantity": 4 },
+      { "itemId": "loot_fuel_canister", "quantity": 1 }
     ],
     "displayName": "Zivilschutz-Geländewagen (SUV)",
-    "effectSummaryDe": "Hebt die Fahrzeug-Sperre für die äußeren Sektoren 04–06 dauerhaft auf."
+    "effectSummaryDe": "Hebt die Fahrzeug-Sperre für die äußeren Sektoren 04–06 dauerhaft auf (Fahrten benötigen je 1× Benzinkanister)."
   },
   "recipes": [
     {
@@ -166,12 +168,12 @@
       "displayName": "KFZ-Reparatursatz / Fahrzeugteile (×1)",
       "description": "Montiert aus Schrott und Elektronik eine vollwertige Fahrzeug-Baugruppe für die Garage.",
       "requiredStation": "Workbench",
-      "requiredStationLevel": 2,
+      "requiredStationLevel": 3,
       "outputItemId": "loot_vehicle_parts",
       "outputQuantity": 1,
       "ingredients": [
-        { "itemId": "loot_scrap_metal", "quantity": 3 },
-        { "itemId": "loot_electronics", "quantity": 1 }
+        { "itemId": "loot_scrap_metal", "quantity": 5 },
+        { "itemId": "loot_electronics", "quantity": 2 }
       ]
     },
     {

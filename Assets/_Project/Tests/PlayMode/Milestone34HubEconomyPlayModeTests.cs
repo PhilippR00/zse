@@ -53,11 +53,12 @@ namespace ZSE.Tests.PlayMode
             HubRaidSession session = catalog.ApplyProfileToSession(profileRec, itemsCfg);
 
             // Seed rich test resources so all flows can be exercised cleanly
-            session.Profile.AddCredits(1200);
-            session.Profile.AddToStash("loot_electronics", 4);
-            session.Profile.AddToStash("loot_scrap_metal", 8);
+            session.Profile.AddCredits(2500);
+            session.Profile.AddToStash("loot_electronics", 8);
+            session.Profile.AddToStash("loot_scrap_metal", 16);
             session.Profile.AddToStash("loot_med_supplies", 6);
-            session.Profile.AddToStash("loot_vehicle_parts", 1);
+            session.Profile.AddToStash("loot_vehicle_parts", 5);
+            session.Profile.AddToStash("loot_fuel_canister", 1);
 
             void RefreshUi()
             {
@@ -160,7 +161,7 @@ namespace ZSE.Tests.PlayMode
             simulate.FrameUpdate();
             Assert.That(session.Profile.BunkerWorkbenchLevel, Is.EqualTo(2));
 
-            // Grant XP for Player Level 3 -> upgrade Medbay to St. 2 (140 CR) & St. 3 (90 CR) and Garage to St. 1
+            // Grant XP for Player Level 3 -> upgrade Medbay to St. 2 (140 CR) & St. 3 (90 CR), Garage to St. 1 & St. 2
             session.Profile.AddXp(csCfg.LevelCurve.GetTotalXpForLevel(3));
             RefreshUi();
             simulate.FrameUpdate();
@@ -177,19 +178,37 @@ namespace ZSE.Tests.PlayMode
             simulate.FrameUpdate();
             Assert.That(session.Profile.BunkerGarageLevel, Is.EqualTo(1));
 
-            // 3. CRAFTING TAB: Workbench St. 2 unlocked -> craft 1x loot_vehicle_parts (now have 2x total!)
+            // 3a. CRAFTING exploit-guard: craft_vehicle_parts must stay locked at Workbench St. 2
+            ClickButton(rootVisualElement.Q<Button>("tab-crafting"));
+            simulate.FrameUpdate();
+            Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Crafting));
+            Button craftVehPartsLockedBtn = rootVisualElement.Q<Button>("craft-btn-craft_vehicle_parts");
+            Assert.That(craftVehPartsLockedBtn, Is.Not.Null);
+            Assert.That(craftVehPartsLockedBtn.enabledSelf, Is.False, "Vehicle parts crafting must stay locked at Workbench St. 2.");
+
+            // Upgrade Workbench 2->3 and Garage 1->2 (vehicle assembly requires Garage St. 2)
+            ClickButton(rootVisualElement.Q<Button>("tab-bunker"));
+            simulate.FrameUpdate();
+            ClickButton(rootVisualElement.Q<Button>("bunker-upgrade-workbench-btn"));
+            simulate.FrameUpdate();
+            Assert.That(session.Profile.BunkerWorkbenchLevel, Is.EqualTo(3));
+            ClickButton(rootVisualElement.Q<Button>("bunker-upgrade-garage-btn"));
+            simulate.FrameUpdate();
+            Assert.That(session.Profile.BunkerGarageLevel, Is.EqualTo(2));
+
+            // 3b. CRAFTING TAB: Workbench St. 3 unlocked -> craft 1x loot_vehicle_parts (now have 6x total!)
             ClickButton(rootVisualElement.Q<Button>("tab-crafting"));
             simulate.FrameUpdate();
             Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Crafting));
 
             Button craftVehPartsBtn = rootVisualElement.Q<Button>("craft-btn-craft_vehicle_parts");
             Assert.That(craftVehPartsBtn, Is.Not.Null);
-            Assert.That(craftVehPartsBtn.enabledSelf, Is.True, "Workbench St. 2 must unlock vehicle parts crafting.");
+            Assert.That(craftVehPartsBtn.enabledSelf, Is.True, "Workbench St. 3 must unlock vehicle parts crafting.");
             ClickButton(craftVehPartsBtn);
             simulate.FrameUpdate();
-            Assert.That(session.Profile.Stash.GetCount("loot_vehicle_parts"), Is.EqualTo(2));
+            Assert.That(session.Profile.Stash.GetCount("loot_vehicle_parts"), Is.EqualTo(6));
 
-            // 4. BUNKER TAB: Now Garage >= 1, 2x vehicle parts, >=2x scrap metal, >=600 CR -> UNLOCK VEHICLE!
+            // 4. BUNKER TAB: Now Garage >= 2, 6x vehicle parts, >=8x scrap metal, >=4x electronics, 1x fuel canister, >=1200 CR -> UNLOCK VEHICLE!
             ClickButton(rootVisualElement.Q<Button>("tab-bunker"));
             simulate.FrameUpdate();
             Button unlockVehicleBtn = rootVisualElement.Q<Button>("bunker-unlock-vehicle-btn");
@@ -198,8 +217,9 @@ namespace ZSE.Tests.PlayMode
             ClickButton(unlockVehicleBtn);
             simulate.FrameUpdate();
             Assert.That(session.Profile.VehicleUnlocked, Is.True);
+            Assert.That(session.Profile.Stash.GetCount(SectorCatalogConfig.FuelCanisterItemId), Is.EqualTo(0));
 
-            // 5. EINSATZ TAB: Sector 04 Klinik no longer shows VEHICLE_REQUIRED!
+            // 5a. EINSATZ TAB: With vehicle unlocked but 0 fuel canisters -> FUEL_REQUIRED blocker with Tarek Novak jump!
             ClickButton(rootVisualElement.Q<Button>("tab-deploy"));
             simulate.FrameUpdate();
             ClickButton(rootVisualElement.Q<Button>("sector-pin-sector_04_klinik"));
@@ -207,12 +227,38 @@ namespace ZSE.Tests.PlayMode
             Label transportBadge = rootVisualElement.Q<Label>("deploy-transport-badge");
             Assert.That(transportBadge, Is.Not.Null);
             Assert.That(transportBadge.text, Is.EqualTo("FAHRZEUG BEREIT"));
+            Assert.That(rootVisualElement.Q<Label>("deploy-status-badge").text, Is.EqualTo("GESPERRT · SPRIT"));
+            VisualElement fuelCell = rootVisualElement.Q("deploy-fuel-cell");
+            Assert.That(fuelCell, Is.Not.Null);
+            Assert.That(fuelCell.ClassListContains("hidden"), Is.False);
+            Assert.That(fuelCell.ClassListContains("fuel-missing"), Is.True);
+            Assert.That(rootVisualElement.Q<Label>("deploy-blocker-title").text, Is.EqualTo("BENZINKANISTER BENÖTIGT"));
+            SectorDeployCheck klinikNoFuel = sectorsCfg.EvaluateDeployment("sector_04_klinik", session.Profile, isInfectedInHub: false);
+            Assert.That(klinikNoFuel.CanDeploy, Is.False);
+            Assert.That(klinikNoFuel.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeFuelRequired));
+            Button startRaidBtn = rootVisualElement.Q<Button>("deploy-start-raid-button");
+            Assert.That(startRaidBtn, Is.Not.Null);
+            Assert.That(startRaidBtn.enabledSelf, Is.False, "Sector 04 Klinik must block deploy without a fuel canister.");
+
+            Button blockerActionBtn = rootVisualElement.Q<Button>("deploy-blocker-action-btn");
+            Assert.That(blockerActionBtn, Is.Not.Null);
+            Assert.That(blockerActionBtn.text, Is.EqualTo("Händler öffnen →"));
+            ClickButton(blockerActionBtn);
+            simulate.FrameUpdate();
+            Assert.That(ui.ActiveTab, Is.EqualTo(HubBunkerTab.Traders));
+            Assert.That(ui.SelectedTraderId, Is.EqualTo("trader_tech"));
+
+            // 5b. Add 1x fuel canister -> Sector 04 Klinik becomes deployable with green fuel status!
+            session.Profile.AddToStash(SectorCatalogConfig.FuelCanisterItemId, 1);
+            RefreshUi();
+            ClickButton(rootVisualElement.Q<Button>("tab-deploy"));
+            simulate.FrameUpdate();
+            Assert.That(fuelCell.ClassListContains("fuel-ready"), Is.True);
+            Assert.That(rootVisualElement.Q<Label>("deploy-status-badge").text, Is.EqualTo("EINSATZBEREIT"));
             SectorDeployCheck klinikDeploy = sectorsCfg.EvaluateDeployment("sector_04_klinik", profileRec, isInfectedInHub: false);
             Assert.That(klinikDeploy.CanDeploy, Is.True);
             Assert.That(klinikDeploy.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeOk));
-            Button startRaidBtn = rootVisualElement.Q<Button>("deploy-start-raid-button");
-            Assert.That(startRaidBtn, Is.Not.Null);
-            Assert.That(startRaidBtn.enabledSelf, Is.True, "Sector 04 Klinik must be deployable once the vehicle is unlocked.");
+            Assert.That(startRaidBtn.enabledSelf, Is.True, "Sector 04 Klinik must be deployable once vehicle & fuel canister are available.");
 
             UnityEngine.Object.Destroy(hubGo);
             UnityEngine.Object.Destroy(camGo);
@@ -270,8 +316,8 @@ namespace ZSE.Tests.PlayMode
   ""displayName"": ""DRAKTON"",
   ""createdUtc"": ""2026-12-15T12:00:00Z"",
   ""lastPlayedUtc"": ""2026-12-15T15:00:00Z"",
-  ""credits"": 1600,
-  ""xp"": 1100,
+  ""credits"": 2400,
+  ""xp"": 1600,
   ""raidsCompleted"": 4,
   ""raidsExtracted"": 4,
   ""raidsDied"": 0,
@@ -285,10 +331,11 @@ namespace ZSE.Tests.PlayMode
   ""stashGridHeight"": 12,
   ""stash"": [
     {""itemId"": ""ammo_9mm"", ""quantity"": 36},
-    {""itemId"": ""loot_electronics"", ""quantity"": 3},
+    {""itemId"": ""loot_electronics"", ""quantity"": 4},
     {""itemId"": ""loot_med_supplies"", ""quantity"": 4},
-    {""itemId"": ""loot_scrap_metal"", ""quantity"": 6},
-    {""itemId"": ""loot_vehicle_parts"", ""quantity"": 2}
+    {""itemId"": ""loot_scrap_metal"", ""quantity"": 8},
+    {""itemId"": ""loot_vehicle_parts"", ""quantity"": 6},
+    {""itemId"": ""loot_fuel_canister"", ""quantity"": 2}
   ],
   ""stashGridPlacements"": [],
   ""lastLoadout"": {
@@ -352,12 +399,16 @@ namespace ZSE.Tests.PlayMode
             Assert.That(app.Session.Profile.IsInfectedInHub, Is.False);
             Assert.That(app.Session.Profile.Credits, Is.EqualTo(creditsBeforeTreat - 90));
 
-            // Upgrade Garage 0 -> 1 & unlock Vehicle -> lifts VEHICLE_REQUIRED on Sectors 04-06!
+            // Upgrade Garage 0 -> 1 -> 2 & unlock Vehicle -> lifts VEHICLE_REQUIRED on Sectors 04-06 (1 fuel canister left for deployment)!
             ClickButton(ui.Root.Q<Button>("bunker-upgrade-garage-btn"));
             yield return null;
+            ClickButton(ui.Root.Q<Button>("bunker-upgrade-garage-btn"));
+            yield return null;
+            Assert.That(app.Session.Profile.BunkerGarageLevel, Is.EqualTo(2));
             ClickButton(ui.Root.Q<Button>("bunker-unlock-vehicle-btn"));
             yield return null;
             Assert.That(app.Session.Profile.VehicleUnlocked, Is.True);
+            Assert.That(app.Session.Profile.Stash.GetCount(SectorCatalogConfig.FuelCanisterItemId), Is.EqualTo(1));
 
             ClickButton(ui.Root.Q<Button>("tab-deploy"));
             yield return null;
@@ -390,8 +441,9 @@ namespace ZSE.Tests.PlayMode
             Assert.That(diskDrakton, Is.Not.Null);
             Assert.That(diskDrakton.SchemaVersion, Is.EqualTo(ProfileSaveRecord.CurrentSchemaVersion));
             Assert.That(diskDrakton.BunkerMedbayLevel, Is.EqualTo(3));
-            Assert.That(diskDrakton.BunkerGarageLevel, Is.EqualTo(1));
+            Assert.That(diskDrakton.BunkerGarageLevel, Is.EqualTo(2));
             Assert.That(diskDrakton.VehicleUnlocked, Is.True);
+            Assert.That(diskDrakton.GetStashItemCount(SectorCatalogConfig.FuelCanisterItemId), Is.EqualTo(1));
             Assert.That(diskDrakton.TraderReputation.Count, Is.GreaterThanOrEqualTo(1));
 
             // Verify Map01_Lindenstrasse & Map02_Altstadt contain the new economy loot items alongside survival loot!

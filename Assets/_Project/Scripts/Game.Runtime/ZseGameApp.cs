@@ -1017,6 +1017,11 @@ namespace ZSE.Game.Runtime
         {
             InitializeIfNeeded();
             bool infectedInHub = _session != null && _session.Profile != null && _session.Profile.IsInfectedInHub;
+            if (_session != null && _session.Profile != null)
+            {
+                return _sectorCatalog.EvaluateDeployment(_selectedSectorId, _session.Profile, infectedInHub);
+            }
+
             return _sectorCatalog.EvaluateDeployment(_selectedSectorId, ActiveProfile, infectedInHub);
         }
 
@@ -1060,9 +1065,29 @@ namespace ZSE.Game.Runtime
                 _session.ReturnToHub();
             }
 
+            if (sector.RequiredFuelCanisters > 0 &&
+                SectorCatalogConfig.GetFuelCanisterCount(_session.Profile) < sector.RequiredFuelCanisters)
+            {
+                return false;
+            }
+
             if (!_session.TryStartRaid(_selectedLoadout))
             {
                 return false;
+            }
+
+            bool fuelConsumed = false;
+            if (sector.RequiredFuelCanisters > 0)
+            {
+                if (!SectorCatalogConfig.TryConsumeFuelForDeployment(_session.Profile, sector))
+                {
+                    _session.AbortRaidSafelyToHub();
+                    ReconcileSelectedLoadoutWithProfile();
+                    NotifyStateChanged();
+                    return false;
+                }
+
+                fuelConsumed = true;
             }
 
             // Issue #60: Clear deployed weapon's attachments from _selectedLoadout immediately so a mid-raid save
@@ -1077,7 +1102,16 @@ namespace ZSE.Game.Runtime
             {
                 if (!_coopSession.TryDeployCoopSquad(sector, check, loadScene))
                 {
+                    if (fuelConsumed)
+                    {
+                        _session.Profile.AddToStash(SectorCatalogConfig.FuelCanisterItemId, sector.RequiredFuelCanisters);
+                    }
+
+                    _session.AbortRaidSafelyToHub();
+                    ReconcileSelectedLoadoutWithProfile();
                     HasPendingSceneRaid = false;
+                    SyncActiveProfileFromSessionAndSave("EINSATZ ABGEBROCHEN");
+                    NotifyStateChanged();
                     return false;
                 }
 

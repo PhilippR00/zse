@@ -457,6 +457,17 @@
       "gridHeight": 2,
       "weightKg": 2.80,
       "description": "Robuste KFZ-Baugruppen (Anlasser, Batterie, Keilriemen) für Garage und Einsatzfahrzeug-Freischaltung."
+    },
+    {
+      "id": "loot_fuel_canister",
+      "displayName": "Benzinkanister",
+      "category": "Loot",
+      "valueCredits": 180,
+      "maxStack": 2,
+      "gridWidth": 2,
+      "gridHeight": 2,
+      "weightKg": 3.20,
+      "description": "Gefüllter 20-Liter-Kraftstoffkanister für die Erstbetankung des Einsatzfahrzeugs und Fahrten in die äußeren Sperrzonen (Sektoren 04–06)."
     }
   ],
   "startingProfile": {

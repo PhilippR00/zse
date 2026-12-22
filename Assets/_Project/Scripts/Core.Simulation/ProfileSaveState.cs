@@ -64,6 +64,40 @@ namespace ZSE.Core.Simulation
         public bool PendingSkillTreeMigrationNotice { get; set; }
         public List<SkillRankSaveData> SkillRanks { get; set; } = new List<SkillRankSaveData>();
 
+        public int GetStashItemCount(string itemId)
+        {
+            if (string.IsNullOrWhiteSpace(itemId))
+            {
+                return 0;
+            }
+
+            string target = itemId.Trim();
+            int total = 0;
+            if (Stash != null)
+            {
+                for (int i = 0; i < Stash.Count; i++)
+                {
+                    if (string.Equals(Stash[i].ItemId, target, StringComparison.Ordinal) && Stash[i].Quantity > 0)
+                    {
+                        total += Stash[i].Quantity;
+                    }
+                }
+            }
+
+            if (total == 0 && (Stash == null || Stash.Count == 0) && StashGridPlacements != null)
+            {
+                for (int i = 0; i < StashGridPlacements.Count; i++)
+                {
+                    if (string.Equals(StashGridPlacements[i].ItemId, target, StringComparison.Ordinal) && StashGridPlacements[i].Quantity > 0)
+                    {
+                        total += StashGridPlacements[i].Quantity;
+                    }
+                }
+            }
+
+            return total;
+        }
+
         public float GetSurvivalRatePercent()
         {
             if (RaidsCompleted <= 0)

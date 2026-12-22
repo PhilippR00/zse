@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace ZSE.Core.Simulation
 {
@@ -29,6 +30,7 @@ namespace ZSE.Core.Simulation
         public float mapX = 0.5f;
         public float mapY = 0.5f;
         public float xpMultiplier = 1.0f;
+        public int requiredFuelCanisters = 0;
         public List<string> allowedZombieArchetypes = new List<string>();
     }
 
@@ -65,6 +67,7 @@ namespace ZSE.Core.Simulation
         public float MapX { get; }
         public float MapY { get; }
         public float XpMultiplier { get; }
+        public int RequiredFuelCanisters { get; }
         public EnemyArchetypeMask AllowedZombieArchetypesMask { get; }
         public IReadOnlyList<EnemyArchetype> AllowedZombieArchetypes => _allowedZombieArchetypes;
 
@@ -90,6 +93,7 @@ namespace ZSE.Core.Simulation
             float mapX,
             float mapY,
             float xpMultiplier = 1.0f,
+            int requiredFuelCanisters = 0,
             EnemyArchetypeMask allowedZombieArchetypesMask = EnemyArchetypeMask.All)
         {
             if (string.IsNullOrWhiteSpace(sectorId))
@@ -119,6 +123,7 @@ namespace ZSE.Core.Simulation
             MapX = Math.Clamp(mapX, 0f, 1f);
             MapY = Math.Clamp(mapY, 0f, 1f);
             XpMultiplier = SimMath.ClampFinite(xpMultiplier, 0.5f, 5.0f, 1.0f);
+            RequiredFuelCanisters = Math.Max(0, requiredFuelCanisters);
             AllowedZombieArchetypesMask = EnemyArchetypeMaskHelper.Sanitize(allowedZombieArchetypesMask);
             _allowedZombieArchetypes = EnemyArchetypeMaskHelper.ToCanonicalList(AllowedZombieArchetypesMask).AsReadOnly();
         }
@@ -133,6 +138,7 @@ namespace ZSE.Core.Simulation
         public const string CodeSectorNotFound = "SECTOR_NOT_FOUND";
         public const string CodeInfectedInHub = "INFECTED_IN_HUB";
         public const string CodeVehicleRequired = "VEHICLE_REQUIRED";
+        public const string CodeFuelRequired = "FUEL_REQUIRED";
         public const string CodeNotPlayableInBuild = "NOT_PLAYABLE_IN_BUILD";
 
         public bool CanDeploy { get; }
@@ -156,6 +162,7 @@ namespace ZSE.Core.Simulation
         public const string DefaultHomeBaseName = "ZIVILSCHUTZ-BUNKER 04";
         public const float DefaultHomeBaseMapX = 0.085f;
         public const float DefaultHomeBaseMapY = 0.50f;
+        public const string FuelCanisterItemId = "loot_fuel_canister";
 
         public string HomeBaseName { get; }
         public float HomeBaseMapX { get; }
@@ -220,6 +227,44 @@ namespace ZSE.Core.Simulation
             return null;
         }
 
+        public static int GetFuelCanisterCount(ProfileSaveRecord profile)
+        {
+            return profile != null ? profile.GetStashItemCount(FuelCanisterItemId) : 0;
+        }
+
+        public static int GetFuelCanisterCount(PlayerProfileState profile)
+        {
+            return profile != null && profile.Stash != null ? profile.Stash.GetCount(FuelCanisterItemId) : 0;
+        }
+
+        public static bool TryConsumeFuelForDeployment(PlayerProfileState profile, SectorDefinition sector)
+        {
+            if (sector == null || sector.RequiredFuelCanisters <= 0)
+            {
+                return true;
+            }
+
+            if (profile == null)
+            {
+                return false;
+            }
+
+            profile.ReconcileStashGridWithLegacyContainer();
+            if (profile.Stash.GetCount(FuelCanisterItemId) < sector.RequiredFuelCanisters)
+            {
+                return false;
+            }
+
+            return profile.TryRemoveFromStash(FuelCanisterItemId, sector.RequiredFuelCanisters);
+        }
+
+        public SectorDeployCheck EvaluateDeployment(string sectorId, PlayerProfileState profile, bool isInfectedInHub)
+        {
+            bool hasVehicle = profile != null && profile.VehicleUnlocked;
+            int availableFuel = GetFuelCanisterCount(profile);
+            return EvaluateDeploymentCore(sectorId, hasVehicle, availableFuel, isInfectedInHub);
+        }
+
         public SectorDefinition FindBySceneName(string sceneName)
         {
             if (string.IsNullOrWhiteSpace(sceneName))
@@ -247,6 +292,17 @@ namespace ZSE.Core.Simulation
 
         public SectorDeployCheck EvaluateDeployment(string sectorId, ProfileSaveRecord profile, bool isInfectedInHub)
         {
+            bool hasVehicle = profile != null && profile.VehicleUnlocked;
+            int availableFuel = GetFuelCanisterCount(profile);
+            return EvaluateDeploymentCore(sectorId, hasVehicle, availableFuel, isInfectedInHub);
+        }
+
+        private SectorDeployCheck EvaluateDeploymentCore(
+            string sectorId,
+            bool hasVehicle,
+            int availableFuelCanisters,
+            bool isInfectedInHub)
+        {
             SectorDefinition sector = FindById(sectorId);
             if (sector == null)
             {
@@ -264,13 +320,24 @@ namespace ZSE.Core.Simulation
                     reasonMessageDe: "Quarantäne-Sperre aktiv: Infektion muss erst in der Sanitätsstation behandelt werden.");
             }
 
-            bool hasVehicle = profile != null && profile.VehicleUnlocked;
             if (sector.TravelMode == SectorTravelMode.Vehicle && !hasVehicle)
             {
                 return new SectorDeployCheck(
                     canDeploy: false,
                     reasonCode: SectorDeployCheck.CodeVehicleRequired,
                     reasonMessageDe: "Fahrzeug benötigt: Garage im Bunker ausbauen und Einsatzfahrzeug freischalten.");
+            }
+
+            if (sector.RequiredFuelCanisters > 0 && availableFuelCanisters < sector.RequiredFuelCanisters)
+            {
+                return new SectorDeployCheck(
+                    canDeploy: false,
+                    reasonCode: SectorDeployCheck.CodeFuelRequired,
+                    reasonMessageDe: string.Format(
+                        CultureInfo.InvariantCulture,
+                        "Benzinkanister benötigt: {0}× Benzinkanister im Stash für die Fahrt in diesen Sektor erforderlich ({1}/{0} vorhanden).",
+                        sector.RequiredFuelCanisters,
+                        Math.Max(0, availableFuelCanisters)));
             }
 
             if (!sector.IsPlayableInBuild)
@@ -330,6 +397,7 @@ namespace ZSE.Core.Simulation
                         raw.mapX,
                         raw.mapY,
                         raw.xpMultiplier,
+                        raw.requiredFuelCanisters,
                         allowedMask));
                 }
             }
@@ -402,7 +470,10 @@ namespace ZSE.Core.Simulation
                     description = SimpleJsonCodec.TryGetString(obj, "description", out string desc) ? desc : string.Empty,
                     mapX = SimpleJsonCodec.TryGetFloat(obj, "mapX", out float mapX) ? mapX : 0.5f,
                     mapY = SimpleJsonCodec.TryGetFloat(obj, "mapY", out float mapY) ? mapY : 0.5f,
-                    xpMultiplier = SimpleJsonCodec.TryGetFloat(obj, "xpMultiplier", out float xpMul) ? xpMul : 1.0f
+                    xpMultiplier = SimpleJsonCodec.TryGetFloat(obj, "xpMultiplier", out float xpMul) ? xpMul : 1.0f,
+                    requiredFuelCanisters = SimpleJsonCodec.TryGetInt(obj, "requiredFuelCanisters", out int reqFuel)
+                        ? reqFuel
+                        : (string.Equals(travelMode, "Vehicle", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
                 };
 
                 if (obj.ContainsKey("allowedZombieArchetypes"))
@@ -470,6 +541,7 @@ namespace ZSE.Core.Simulation
                         mapX = 0.26f,
                         mapY = 0.54f,
                         xpMultiplier = 1.00f,
+                        requiredFuelCanisters = 0,
                         allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser" }
                     },
                     new SectorDefinitionData
@@ -491,6 +563,7 @@ namespace ZSE.Core.Simulation
                         mapX = 0.43f,
                         mapY = 0.31f,
                         xpMultiplier = 1.20f,
+                        requiredFuelCanisters = 0,
                         allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser" }
                     },
                     new SectorDefinitionData
@@ -512,6 +585,7 @@ namespace ZSE.Core.Simulation
                         mapX = 0.50f,
                         mapY = 0.81f,
                         xpMultiplier = 1.35f,
+                        requiredFuelCanisters = 0,
                         allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser" }
                     },
                     new SectorDefinitionData
@@ -533,6 +607,7 @@ namespace ZSE.Core.Simulation
                         mapX = 0.79f,
                         mapY = 0.27f,
                         xpMultiplier = 1.50f,
+                        requiredFuelCanisters = 1,
                         allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot" }
                     },
                     new SectorDefinitionData
@@ -554,6 +629,7 @@ namespace ZSE.Core.Simulation
                         mapX = 0.69f,
                         mapY = 0.51f,
                         xpMultiplier = 1.65f,
+                        requiredFuelCanisters = 1,
                         allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot" }
                     },
                     new SectorDefinitionData
@@ -575,6 +651,7 @@ namespace ZSE.Core.Simulation
                         mapX = 0.83f,
                         mapY = 0.71f,
                         xpMultiplier = 1.85f,
+                        requiredFuelCanisters = 1,
                         allowedZombieArchetypes = new List<string> { "Walker", "Runner", "Bruiser", "Crawler", "Howler", "Riot" }
                     }
                 }
