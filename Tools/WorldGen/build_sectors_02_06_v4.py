@@ -279,7 +279,9 @@ def build_sector_02() -> dict:
         {"id": "r_marktstrasse_ew", "name": "Marktstraße (Ost-West)", "kind": "main_road", "widthMeters": 9.0, "surface": "cobble",
          "points": [[36, 300], [134, 300], [234, 300], [376, 300], [468, 300], [564, 296]]},
         {"id": "r_rathausstrasse_ns", "name": "Rathaus- & Südtorstraße", "kind": "main_road", "widthMeters": 9.0, "surface": "cobble",
-         "points": [[306, 40], [306, 154], [306, 256], [306, 344], [306, 472], [306, 564]]},
+         "points": [[306, 40], [306, 154], [306, 256], [306, 300]]},
+        {"id": "r_nordtorstrasse_ns", "name": "Nordtorstraße", "kind": "main_road", "widthMeters": 9.0, "surface": "cobble",
+         "points": [[306, 388], [306, 472], [306, 564]]},
         {"id": "r_westring", "name": "Westwall & Schulring", "kind": "side_street", "widthMeters": 7.5, "surface": "asphalt",
          "points": [[134, 102], [134, 188], [134, 300], [134, 406], [198, 472], [306, 472]]},
         {"id": "r_ostring", "name": "Ostwall & Kirchhang", "kind": "side_street", "widthMeters": 7.5, "surface": "cobble",
@@ -295,7 +297,7 @@ def build_sector_02() -> dict:
         {"id": "r_kirchweg_ost", "name": "Kirchhügel-Ringweg", "kind": "alley", "widthMeters": 5.0, "surface": "cobble",
          "points": [[468, 300], [526, 300], [526, 388], [468, 388]]},
         {"id": "r_schul_stich", "name": "Schulhof-Zufahrt", "kind": "alley", "widthMeters": 5.5, "surface": "asphalt",
-         "points": [[134, 356], [84, 356]]},
+         "points": [[134, 356], [116, 356]]},
     ]
     rb = {r["id"]: r for r in roads}
 
@@ -344,7 +346,7 @@ def build_sector_02() -> dict:
     paved_zones = [
         _make_paved_zone(
             "pz_altstadt_marktplatz", "Historischer Altstadt-Marktplatz (Kopfsteinpflaster & Marktstände)", "plaza", "concrete",
-            246, 236, 366, 374, "poi_altstadt_rathaus", ["r_marktstrasse_ew", "r_rathausstrasse_ns"],
+            252, 236, 366, 371, "poi_altstadt_rathaus", ["r_marktstrasse_ew", "r_rathausstrasse_ns"],
             [
                 {"id": "acc_markt_w", "roadId": "r_marktstrasse_ew", "start": [246, 300], "end": [264, 300], "widthMeters": 7.5},
                 {"id": "acc_markt_e", "roadId": "r_marktstrasse_ew", "start": [366, 300], "end": [348, 300], "widthMeters": 7.5},
@@ -358,7 +360,7 @@ def build_sector_02() -> dict:
             82, 338, 214, 444, "poi_grundschule", ["r_westring", "r_schul_stich"],
             [
                 {"id": "acc_schule_e", "roadId": "r_westring", "start": [134, 404], "end": [152, 404], "widthMeters": 6.5},
-                {"id": "acc_lazarett_w", "roadId": "r_schul_stich", "start": [126, 356], "end": [112, 356], "widthMeters": 6.0},
+                {"id": "acc_lazarett_w", "roadId": "r_schul_stich", "start": [126, 356], "end": [116, 356], "widthMeters": 6.0},
             ],
             ["poi_grundschule", "poi_turnhalle_lazarett", "alt_schule_hausmeister"],
             border_fence=True,
@@ -372,7 +374,7 @@ def build_sector_02() -> dict:
         ),
         _make_paved_zone(
             "pz_eisenwaren_hof", "Eisenwaren- & Schlosser-Werkhof", "commercial_yard", "asphalt",
-            336, 157.75, 389.6, 214, "poi_eisenwaren_sued", ["r_suedwall", "r_pfarrgasse"],
+            336, 157.75, 389.6, 208, "poi_eisenwaren_sued", ["r_suedwall", "r_pfarrgasse"],
             [{"id": "acc_eisen_s", "roadId": "r_suedwall", "start": [356, 158], "end": [356, 174], "widthMeters": 6.0}],
             ["poi_eisenwaren_sued", "alt_schlosser_schuppen"],
             border_fence=True,
@@ -382,6 +384,13 @@ def build_sector_02() -> dict:
             408, 244, 464.25, 295.5, "poi_postamt_ost", ["r_marktstrasse_ew", "r_ostring"],
             [{"id": "acc_post_n", "roadId": "r_marktstrasse_ew", "start": [434, 295.5], "end": [434, 278], "widthMeters": 6.0}],
             ["poi_postamt_ost"],
+            border_fence=True,
+        ),
+        _make_paved_zone(
+            "pz_nordtor_apron", "Nordtor-Wachhaus Vorplatz & Stadtmauer-Schleuse", "forecourt", "concrete",
+            310.65, 490, 358, 514, "poi_nordtor_wache", ["r_nordtorstrasse_ns"],
+            [{"id": "acc_nordtor_w", "roadId": "r_nordtorstrasse_ns", "start": [310.65, 502], "end": [326, 502], "widthMeters": 6.0}],
+            ["poi_nordtor_wache"],
             border_fence=True,
         ),
     ]
@@ -414,10 +423,10 @@ def build_sector_02() -> dict:
         ("alt_o04", "arch_altstadt_eckhaus", "d_kirchviertel", (424, 366), (14, 12), 0, "r_pfarrgasse", "main_street_altstadt", "half_timber", False),
         ("alt_o05", "arch_efh_satteldach_a", "d_kirchviertel", (496, 174), (12, 10), 90, "r_ostring", "suburb_parcel", "plaster_terracotta", True),
         # Nordwall & Rathausstraße Nord
-        ("alt_n01", "arch_altstadt_buergerhaus", "d_nordwall", (276, 412), (12, 10), 90, "r_rathausstrasse_ns", "main_street_altstadt", "historic_cream", False),
-        ("alt_n02", "arch_altstadt_buergerhaus", "d_nordwall", (276, 446), (12, 10), 90, "r_rathausstrasse_ns", "main_street_altstadt", "half_timber", False),
-        ("alt_n03", "arch_altstadt_buergerhaus", "d_nordwall", (336, 412), (12, 10), 90, "r_rathausstrasse_ns", "main_street_altstadt", "clinker_terracotta", False),
-        ("alt_n04", "arch_altstadt_buergerhaus", "d_nordwall", (336, 446), (12, 10), 90, "r_rathausstrasse_ns", "main_street_altstadt", "plaster_sage", False),
+        ("alt_n01", "arch_altstadt_buergerhaus", "d_nordwall", (276, 412), (12, 10), 90, "r_nordtorstrasse_ns", "main_street_altstadt", "historic_cream", False),
+        ("alt_n02", "arch_altstadt_buergerhaus", "d_nordwall", (276, 446), (12, 10), 90, "r_nordtorstrasse_ns", "main_street_altstadt", "half_timber", False),
+        ("alt_n03", "arch_altstadt_buergerhaus", "d_nordwall", (336, 412), (12, 10), 90, "r_nordtorstrasse_ns", "main_street_altstadt", "clinker_terracotta", False),
+        ("alt_n04", "arch_altstadt_buergerhaus", "d_nordwall", (336, 446), (12, 10), 90, "r_nordtorstrasse_ns", "main_street_altstadt", "plaster_sage", False),
         ("alt_n05", "arch_mfh_eckhaus_2g", "d_nordwall", (264, 502), (14, 12), 0, "r_westring", "main_street", "historic_cream", False),
         ("alt_n06", "arch_efh_satteldach_a", "d_nordwall", (166, 496), (12, 10), 0, "r_nordwall_promenade", "suburb_parcel", "plaster_terracotta", False),
         ("alt_n07", "arch_efh_bungalow", "d_nordwall", (446, 496), (12, 10), 0, "r_nordwall_promenade", "suburb_parcel", "plaster_sage", False),
@@ -464,9 +473,9 @@ def build_sector_02() -> dict:
             "slopeDeltaMeters": 6.4,
             "perimeterHills": {"enabled": True, "bandWidthMeters": 70.0, "heightMeters": 15.0, "roughness": 0.52},
             "elevationFeatures": [
-                {"kind": "hill", "center": [496, 344], "radiusMeters": 115.0, "deltaMeters": 7.4},
-                {"kind": "ridge", "center": [306, 530], "radiusMeters": 110.0, "deltaMeters": 5.8},
-                {"kind": "basin", "center": [165, 220], "radiusMeters": 90.0, "deltaMeters": -4.0},
+                {"kind": "hill", "center": [556, 352], "radiusMeters": 95.0, "deltaMeters": 3.5},
+                {"kind": "ridge", "center": [306, 530], "radiusMeters": 115.0, "deltaMeters": 4.2},
+                {"kind": "basin", "center": [165, 220], "radiusMeters": 90.0, "deltaMeters": -2.2},
                 {"kind": "hill", "center": [105, 470], "radiusMeters": 95.0, "deltaMeters": 4.8},
             ],
         },
@@ -542,6 +551,8 @@ def build_sector_03() -> dict:
          "points": [[146, 266], [146, 356]]},
         {"id": "r_sued_uferpfad", "name": "Uferpfad Süd (Anglerweg)", "kind": "footpath", "widthMeters": 4.2, "surface": "gravel",
          "points": [[420, 226], [412, 148], [406, 52]]},
+        {"id": "r_anglerheim_stegweg", "name": "Anglerheim-Uferweg", "kind": "footpath", "widthMeters": 3.6, "surface": "gravel",
+         "points": [[412, 148], [438, 134]]},
         {"id": "r_becken_betriebsweg", "name": "Klärbecken-Wartungssteg", "kind": "footpath", "widthMeters": 3.6, "surface": "concrete",
          "points": [[242, 434], [308, 434], [345, 390], [374, 390]]},
         {"id": "r_kleingarten_west", "name": "Laubenweg West", "kind": "footpath", "widthMeters": 3.6, "surface": "gravel",
@@ -558,13 +569,13 @@ def build_sector_03() -> dict:
         _poi("poi_pumpwerk_rechen", "Pumpwerk & Rechenhalle", "main", "d_klaerwerk_becken", (400, 390), (18, 12), 0,
              "Ersatzteile, Werkbank-Material, Generatoren", False, 2, "Pumpwerk_PipeManifold", "corrugated_industrial", 3, 6, 0.55,
              (14, 14), "Neue 2G-Maschinenhalle mit Großpumpen, Laufkatze & Rohrkeller"),
-        _poi("poi_schleusenhaus", "Schleusen-Kontrollhaus & Posten", "main", "d_flussufer_schleuse", (392, 248), (16, 12), 0,
+        _poi("poi_schleusenhaus", "Schleusen-Kontrollhaus & Posten", "main", "d_flussufer_schleuse", (426, 252), (16, 12), 0,
              "Taktik-Loot, Werkzeug, Munition", False, 2, "Schleuse_ControlBridge", "concrete_panel", 3, 5, 0.55,
              (-14, 12), "Neues 2G-Schleusen-Wachhaus direkt vor der Quarantäne-Flussbrücke"),
         _poi("poi_vereinsheim_triage", "Kleingarten-Vereinsheim & Sanitätszelt", "main", "d_kleingaerten_sw", (204, 232), (16, 12), 0,
              "Gegenmittel-Depot, Vorräte, Gartengeräte", True, 1, "Vereinsheim_PorchSign", "plaster_wood", 2, 5, 0.60,
              (-12, -13), "Neues 1G-Vereinsheim mit Schankraum, Vorratskeller & Sanitäts-Vorplatz"),
-        _poi("poi_schlammhalle", "Schlamm-Trockenhalle & Werkhof", "secondary", "d_betriebshof_nord", (276, 356), (18, 10), 0,
+        _poi("poi_schlammhalle", "Schlamm-Trockenhalle & Werkhof", "secondary", "d_betriebshof_nord", (276, 368), (18, 10), 0,
              "Chemikalien, Ersatzteile", False, 1, None, "corrugated_industrial", 2, 4, 0.60, (0, -11),
              "Neue 1G-Industriehalle mit offenen Werkbänken & IBC-Tanks"),
         _poi("poi_trafo_nord", "Trafo- & Notstromhaus Nord", "secondary", "d_betriebshof_nord", (212, 488), (12, 10), 0,
@@ -573,7 +584,7 @@ def build_sector_03() -> dict:
         _poi("poi_gaertnerei", "Gärtnerei & Gewächshaus-Lager", "secondary", "d_vorstadt_rand", (112, 316), (14, 10), 0,
              "Vorräte, Chemikalien, Werkzeuge", False, 1, "Gaertnerei_GlassRoof", "glass_wood", 1, 3, 0.65, (-6, -11),
              "Neues begehbares Glas-Gewächshaus + Verkaufs-Schuppen"),
-        _poi("poi_anglerheim", "Anglerheim & Bootshaus Süd", "secondary", "d_flussufer_schleuse", (376, 134), (14, 10), 0,
+        _poi("poi_anglerheim", "Anglerheim & Bootshaus Süd", "secondary", "d_flussufer_schleuse", (451, 134), (14, 10), 0,
              "Vorräte, Ersatzteile, Erste-Hilfe", False, 1, "Bootshaus_Pier", "wood_weathered", 1, 3, 0.65, (-14, -11),
              "Neues 1G-Holz-Bootshaus am Flussufer"),
         _poi("poi_duengerlager", "Geräte- & Düngerlager West", "secondary", "d_kleingaerten_sw", (104, 154), (12, 8), 0,
@@ -587,14 +598,14 @@ def build_sector_03() -> dict:
     yard_archs = [
         _make_arch_yard("kw_pump_kiosk_1", "arch_pump_kiosk", "d_klaerwerk_becken", (302, 448), (8, 6), 0, "pz_klaerwerk_gelaende", "utility_kiosk", "concrete_panel", "cracked", 3001),
         _make_arch_yard("kw_pump_kiosk_2", "arch_pump_kiosk", "d_klaerwerk_becken", (392, 444), (8, 6), 0, "pz_klaerwerk_gelaende", "utility_kiosk", "concrete_panel", "cracked", 3002),
-        _make_arch_yard("kw_werk_garage", "arch_garage_doppel", "d_betriebshof_nord", (276, 456), (10, 8), 0, "pz_klaerwerk_gelaende", "garage_annex", "clinker_dark", "intact", 3003, reuse_from_map01=True),
-        _make_arch_yard("kw_schleuse_hut", "arch_gartenhaus_schuppen", "d_flussufer_schleuse", (404, 200), (8, 6), 0, "pz_schleusen_hof", "garden_shed", "wood_dark", "cracked", 3004, reuse_from_map01=True),
+        _make_arch_yard("kw_werk_garage", "arch_garage_doppel", "d_betriebshof_nord", (282, 444), (10, 8), 0, "pz_klaerwerk_gelaende", "garage_annex", "clinker_dark", "intact", 3003, reuse_from_map01=True),
+        _make_arch_yard("kw_schleuse_hut", "arch_gartenhaus_schuppen", "d_flussufer_schleuse", (412, 268), (8, 6), 0, "pz_schleusen_hof", "garden_shed", "timber_shed", "cracked", 3004, reuse_from_map01=True),
     ]
 
     paved_zones = [
         _make_paved_zone(
             "pz_klaerwerk_gelaende", "Klärwerk-Betriebsgelände & Becken-Umfeld", "commercial_yard", "concrete",
-            245.5, 342, 421.5, 492.25, "poi_klaerwerk_labor", ["r_uferstrasse_ns", "r_klaerwerk_ring"],
+            245.5, 342, 421.5, 488.0, "poi_klaerwerk_labor", ["r_uferstrasse_ns", "r_klaerwerk_ring"],
             [
                 {"id": "acc_kw_w", "roadId": "r_uferstrasse_ns", "start": [244, 412], "end": [260, 412], "widthMeters": 6.5},
                 {"id": "acc_kw_n", "roadId": "r_klaerwerk_ring", "start": [316, 492], "end": [316, 476], "widthMeters": 6.5},
@@ -604,8 +615,8 @@ def build_sector_03() -> dict:
         ),
         _make_paved_zone(
             "pz_schleusen_hof", "Schleusen-Vorplatz & Brücken-Checkpoint", "commercial_yard", "asphalt",
-            372, 188, 426, 266, "poi_schleusenhaus", ["r_klaerwerk_ost", "r_sued_uferpfad"],
-            [{"id": "acc_schleuse_w", "roadId": "r_klaerwerk_ost", "start": [396, 226], "end": [396, 240], "widthMeters": 6.5}],
+            402, 230.35, 444, 278, "poi_schleusenhaus", ["r_klaerwerk_ost"],
+            [{"id": "acc_schleuse_w", "roadId": "r_klaerwerk_ost", "start": [424, 230.35], "end": [424, 242], "widthMeters": 6.5}],
             ["poi_schleusenhaus", "kw_schleuse_hut"],
             border_fence=True,
         ),
@@ -684,7 +695,7 @@ def build_sector_03() -> dict:
             "slopeDeltaMeters": 6.0,
             "perimeterHills": {"enabled": True, "bandWidthMeters": 68.0, "heightMeters": 14.5, "roughness": 0.50},
             "elevationFeatures": [
-                {"kind": "hill", "center": [95, 470], "radiusMeters": 110.0, "deltaMeters": 6.5},
+                {"kind": "hill", "center": [95, 470], "radiusMeters": 115.0, "deltaMeters": 2.4},
                 {"kind": "hill", "center": [540, 390], "radiusMeters": 90.0, "deltaMeters": 5.5},
                 {"kind": "basin", "center": [350, 120], "radiusMeters": 95.0, "deltaMeters": -3.2},
             ],
@@ -692,7 +703,7 @@ def build_sector_03() -> dict:
         "sectorFeatures": {
             "waterways": [
                 {"id": "ww_quarantaene_fluss", "name": "Quarantäne-Fluss", "widthMeters": 36.0, "depthMeters": 3.8,
-                 "points": [[476, 594], [472, 504], [462, 390], [464, 290], [468, 226], [482, 130], [504, 6]]},
+                 "points": [[476, 600], [472, 504], [462, 390], [464, 290], [468, 226], [482, 130], [504, 0]]},
             ],
             "bridges": [
                 {"id": "br_schleusenbruecke", "roadId": "r_klaerwerk_ost", "start": [442, 226], "end": [496, 226], "widthMeters": 9.5},
@@ -775,7 +786,7 @@ def build_sector_04() -> dict:
         {"id": "r_ost_logistik", "name": "Logistik-Stichstraße Ost", "kind": "alley", "widthMeters": 6.5, "surface": "asphalt",
          "points": [[434, 398], [516, 398], [516, 334]]},
         {"id": "r_klinik_innenweg", "name": "Klinik-Campus Feuerwehrring", "kind": "alley", "widthMeters": 5.2, "surface": "asphalt",
-         "points": [[148, 336], [260, 344], [362, 344], [434, 344]]},
+         "points": [[148, 336], [260, 344], [308, 344], [316, 346], [362, 346], [434, 346]]},
         {"id": "r_klinik_nord_stich", "name": "Klinik-Nord-Zufahrt", "kind": "alley", "widthMeters": 5.0, "surface": "asphalt",
          "points": [[216, 340.9], [216, 459.6]]},
         {"id": "r_helipad_zufahrt_ost", "name": "Helipad-Rettungsgasse", "kind": "alley", "widthMeters": 5.2, "surface": "asphalt",
@@ -806,7 +817,7 @@ def build_sector_04() -> dict:
         _poi("poi_sanitaetshaus", "Sanitätshaus & Praxis-Pavillon", "secondary", "d_triage_vorplatz", (196, 198), (14, 12), 0,
              "Medizin, Gegenmittel-Chance, Büro-Elektronik", True, 2, None, "plaster_modern", 1, 4, 0.60, (-12, -13),
              "Neues 2G-Ärztehaus gegenüber der Notaufnahme"),
-        _poi("poi_energiezentrale", "Technikzentrale & Notstrom-Kesselhaus", "secondary", "d_gewerbe_nord", (332, 434), (16, 12), 0,
+        _poi("poi_energiezentrale", "Technikzentrale & Notstrom-Kesselhaus", "secondary", "d_gewerbe_nord", (332, 422), (16, 12), 0,
              "Werkbank-Material, Kraftstoff, Ersatzteile", False, 1, "Klinik_ChimneyStack", "industrial_concrete", 2, 4, 0.60, (0, 12),
              "Neue 1G-Klinik-Energiezentrale mit Großgeneratoren"),
         _poi("poi_spedition_nord", "Spedition & Laderampe Nord", "secondary", "d_gewerbe_nord", (476, 474), (20, 12), 0,
@@ -818,29 +829,48 @@ def build_sector_04() -> dict:
     ]
 
     yard_archs = [
-        _make_arch_yard("kl_pfoertner", "arch_pfoertner_kiosk", "d_triage_vorplatz", (214, 260), (8, 6), 0, "pz_klinik_campus", "utility_kiosk", "hospital_modern", "cracked", 4001),
+        _make_arch_yard("kl_pfoertner", "arch_pfoertner_kiosk", "d_triage_vorplatz", (214, 268), (8, 6), 0, "pz_klinik_campus", "utility_kiosk", "hospital_modern", "cracked", 4001),
         _make_arch_yard("kl_triage_modul", "arch_klinik_nebenbau_kompakt", "d_triage_vorplatz", (174, 218), (12, 8), 0, "pz_triage_parkplatz", "clinic_annex", "hospital_modern", "boarded", 4002),
         _make_arch_yard("kl_heliwache", "arch_pfoertner_kiosk", "d_helipad_park", (392, 238), (8, 6), 0, "pz_helipad_apron", "utility_kiosk", "concrete_panel", "cracked", 4003),
         _make_arch_yard("kl_gew_box1", "arch_gewerbe_halle_klein", "d_gewerbe_ost", (482, 378), (14, 10), 0, "pz_gewerbehof_ost", "industrial_yard", "corrugated_industrial", "cracked", 4004),
         _make_arch_yard("kl_gew_box2", "arch_gewerbe_halle_klein", "d_gewerbe_nord", (462, 434), (14, 10), 0, "pz_spedition_nord", "industrial_yard", "corrugated_industrial", "intact", 4005),
-        _make_arch_yard("kl_garage_n", "arch_garage_doppel", "d_gewerbe_nord", (376, 434), (10, 8), 0, "pz_klinik_campus", "garage_annex", "clinker_slate", "intact", 4006, reuse_from_map01=True),
+        _make_arch_yard("kl_garage_n", "arch_garage_doppel", "d_gewerbe_nord", (376, 420), (10, 8), 0, "pz_klinik_campus", "garage_annex", "clinker_slate", "intact", 4006, reuse_from_map01=True),
         _make_arch_yard("kl_garage_so", "arch_garage_doppel", "d_gewerbe_ost", (458, 166), (10, 8), 0, "pz_verwaltung_hof", "garage_annex", "clinker_slate", "cracked", 4007, reuse_from_map01=True),
         _make_arch_yard("kl_nebenbau_nw", "arch_klinik_nebenbau", "d_klinik_komplex", (234, 412), (14, 10), 0, "pz_klinik_campus", "clinic_annex", "hospital_modern", "cracked", 4008),
     ]
 
     paved_zones = [
-        _make_paved_zone(
-            "pz_klinik_campus", "St. Elisabeth Klinik-Campus & Innenhöfe", "commercial_yard", "concrete",
-            152, 245, 429.5, 456, "poi_klinik_hauptbau", ["r_klinikallee_ew", "r_klinik_ring_n"],
-            [
-                {"id": "acc_kl_s", "roadId": "r_klinikallee_ew", "start": [248, 245], "end": [248, 266], "widthMeters": 8.0},
-                {"id": "acc_kl_w", "roadId": "r_klinik_ring_n", "start": [152, 314], "end": [172, 314], "widthMeters": 7.0},
-                {"id": "acc_kl_n", "roadId": "r_klinik_ring_n", "start": [286, 462], "end": [286, 444], "widthMeters": 7.0},
+        {
+            "id": "pz_klinik_campus",
+            "name": "St. Elisabeth Klinik-Campus & Innenhöfe",
+            "kind": "commercial_yard",
+            "surface": "concrete",
+            "center": [290.0, 355.0],
+            "sizeMeters": [277.5, 210.0],
+            "rotationY": 0,
+            "linkedPoiId": "poi_klinik_hauptbau",
+            "polygon": [
+                [152.2, 245.1],
+                [247.5, 245.1],
+                [343.2, 279.1],
+                [429.4, 279.1],
+                [429.4, 440.5],
+                [286.0, 461.8],
+                [179.2, 452.0],
+                [152.2, 365.5],
             ],
-            ["poi_klinik_hauptbau", "poi_klinik_nordfluegel", "poi_pathologie_labor", "poi_klinik_apotheke",
-             "poi_rettungswache", "poi_energiezentrale", "kl_pfoertner", "kl_garage_n", "kl_nebenbau_nw"],
-            border_fence=True,
-        ),
+            "borderFence": True,
+            "accessRoadIds": ["r_klinikallee_ew", "r_klinik_ring_n"],
+            "containedBuildingIds": [
+                "poi_klinik_hauptbau", "poi_klinik_nordfluegel", "poi_pathologie_labor", "poi_klinik_apotheke",
+                "poi_rettungswache", "poi_energiezentrale", "kl_pfoertner", "kl_garage_n", "kl_nebenbau_nw",
+            ],
+            "accessDriveways": [
+                {"id": "acc_kl_s", "roadId": "r_klinikallee_ew", "start": [247.5, 245.1], "end": [247.5, 266], "widthMeters": 8.0},
+                {"id": "acc_kl_w", "roadId": "r_klinik_ring_n", "start": [152.2, 314], "end": [172, 314], "widthMeters": 7.0},
+                {"id": "acc_kl_n", "roadId": "r_klinik_ring_n", "start": [286, 461.8], "end": [286, 444], "widthMeters": 7.0},
+            ],
+        },
         _make_paved_zone(
             "pz_triage_parkplatz", "Notaufnahme Besucher-Parkplatz & Triage-Zone", "parking_lot", "asphalt",
             148, 174, 244, 235, "poi_sanitaetshaus", ["r_klinikallee_ew"],
@@ -848,16 +878,30 @@ def build_sector_04() -> dict:
             ["poi_sanitaetshaus", "kl_triage_modul"],
             border_fence=True,
         ),
-        _make_paved_zone(
-            "pz_helipad_apron", "Klinik-Helipad & Rettungs-Apron", "commercial_yard", "concrete",
-            326, 177.75, 429.5, 269, None, ["r_helipad_zufahrt", "r_klinikallee_ew", "r_gewerbering_ns"],
-            [
-                {"id": "acc_heli_s", "roadId": "r_helipad_zufahrt", "start": [364, 178], "end": [364, 194], "widthMeters": 7.0},
-                {"id": "acc_heli_e", "roadId": "r_gewerbering_ns", "start": [429.5, 224], "end": [412, 224], "widthMeters": 6.5},
+        {
+            "id": "pz_helipad_apron",
+            "name": "Klinik-Helipad & Rettungs-Apron",
+            "kind": "commercial_yard",
+            "surface": "concrete",
+            "center": [377.75, 223.3],
+            "sizeMeters": [103.5, 91.0],
+            "rotationY": 0,
+            "linkedPoiId": None,
+            "polygon": [
+                [326.0, 177.85],
+                [429.4, 177.85],
+                [429.4, 268.85],
+                [344.8, 268.85],
+                [326.0, 262.0],
             ],
-            ["kl_heliwache"],
-            border_fence=True,
-        ),
+            "borderFence": True,
+            "accessRoadIds": ["r_helipad_zufahrt", "r_klinikallee_ew", "r_gewerbering_ns"],
+            "containedBuildingIds": ["kl_heliwache"],
+            "accessDriveways": [
+                {"id": "acc_heli_s", "roadId": "r_helipad_zufahrt", "start": [364, 177.85], "end": [364, 194], "widthMeters": 7.0},
+                {"id": "acc_heli_e", "roadId": "r_gewerbering_ns", "start": [429.4, 224], "end": [412, 224], "widthMeters": 6.5},
+            ],
+        },
         _make_paved_zone(
             "pz_gewerbehof_ost", "Gewerbepark Ost (Medizintechnik-Hof)", "commercial_yard", "asphalt",
             438.5, 306, 512, 416, "poi_gewerbe_medtech", ["r_gewerbering_ns", "r_ost_logistik"],
@@ -997,7 +1041,7 @@ def build_sector_04() -> dict:
 def build_sector_05() -> dict:
     roads = [
         {"id": "r_b54_zubringer", "name": "B54-Sperrlinie & Überführung", "kind": "highway", "widthMeters": 13.0, "surface": "asphalt",
-         "points": [[62, 540], [116, 444], [148, 300], [122, 174], [68, 78]]},
+         "points": [[28, 600], [62, 540], [116, 444], [148, 300], [122, 174], [68, 78], [24, 0]]},
         {"id": "r_checkpoint_ew", "name": "Checkpoint-Achse & Bahnüberführung", "kind": "main_road", "widthMeters": 9.5, "surface": "asphalt",
          "points": [[148, 300], [224, 300], [348, 300], [434, 300], [556, 304]]},
         {"id": "r_west_ladestrasse", "name": "Depot- & Stellwerkstraße West", "kind": "side_street", "widthMeters": 8.0, "surface": "asphalt",
@@ -1055,12 +1099,12 @@ def build_sector_05() -> dict:
     yard_archs = [
         _make_arch_yard("bhf_baracke_w1", "arch_militaer_baracke", "d_checkpoint_west", (196, 392), (12, 8), 0, "pz_checkpoint_nord", "military_yard", "military_olive", "cracked", 5001),
         _make_arch_yard("bhf_baracke_w2", "arch_militaer_baracke", "d_checkpoint_west", (196, 268), (12, 8), 0, "pz_checkpoint_sued", "military_yard", "military_olive", "boarded", 5002),
-        _make_arch_yard("bhf_cont_w1", "arch_container_bunker", "d_checkpoint_west", (156, 344), (10, 6), 0, "pz_checkpoint_nord", "military_yard", "industrial_rust", "cracked", 5003),
+        _make_arch_yard("bhf_cont_w1", "arch_container_bunker", "d_checkpoint_west", (168, 344), (10, 6), 0, "pz_checkpoint_nord", "military_yard", "industrial_rust", "cracked", 5003),
         _make_arch_yard("bhf_cont_o1", "arch_container_bunker", "d_gueter_ost", (474, 336), (10, 6), 0, "pz_gueter_nord", "industrial_yard", "industrial_rust", "cracked", 5004),
         _make_arch_yard("bhf_cont_o2", "arch_container_bunker", "d_gueter_ost", (474, 206), (10, 6), 0, "pz_gueter_sued", "industrial_yard", "industrial_blue", "intact", 5005),
         _make_arch_yard("bhf_schuppen_n1", "arch_bahn_schuppen", "d_rangier_nord", (272, 412), (10, 8), 0, "pz_stellwerk_hof", "industrial_yard", "clinker_dark", "cracked", 5006),
-        _make_arch_yard("bhf_schuppen_s1", "arch_bahn_schuppen", "d_lokschuppen_sued", (268, 212), (10, 8), 0, "pz_lokschuppen_hof", "industrial_yard", "clinker_dark", "cracked", 5007),
-        _make_arch_yard("bhf_garage_o", "arch_garage_doppel", "d_gueter_ost", (464, 428), (10, 8), 0, "pz_gueter_nord", "garage_annex", "clinker_slate", "intact", 5008, reuse_from_map01=True),
+        _make_arch_yard("bhf_schuppen_s1", "arch_bahn_schuppen", "d_lokschuppen_sued", (246, 154), (10, 8), 0, "pz_lokschuppen_hof", "industrial_yard", "clinker_dark", "cracked", 5007),
+        _make_arch_yard("bhf_garage_o", "arch_garage_doppel", "d_gueter_ost", (464, 431), (10, 8), 0, "pz_gueter_nord", "garage_annex", "clinker_slate", "intact", 5008, reuse_from_map01=True),
         _make_arch_yard("bhf_shed_s", "arch_gartenhaus_schuppen", "d_lokschuppen_sued", (202, 152), (8, 6), 0, "pz_lokschuppen_hof", "garden_shed", "wood_dark", "boarded", 5009, reuse_from_map01=True),
         _make_arch_yard("bhf_cont_o3", "arch_container_bunker", "d_gueter_ost", (462, 154), (10, 6), 0, "pz_container_terminal", "industrial_yard", "industrial_rust", "cracked", 5010),
     ]
@@ -1106,8 +1150,8 @@ def build_sector_05() -> dict:
         ),
         _make_paved_zone(
             "pz_lokschuppen_hof", "Lokschuppen & Wartungs-Hof Süd", "commercial_yard", "concrete",
-            170, 114, 294, 228, "poi_lokschuppen", ["r_sued_querung", "r_west_ladestrasse"],
-            [{"id": "acc_lok_n", "roadId": "r_sued_querung", "start": [256, 174], "end": [256, 158], "widthMeters": 7.5}],
+            170, 114, 294, 170.1, "poi_lokschuppen", ["r_sued_querung", "r_west_ladestrasse"],
+            [{"id": "acc_lok_n", "roadId": "r_sued_querung", "start": [256, 170.1], "end": [256, 156], "widthMeters": 7.5}],
             ["poi_lokschuppen", "poi_bahnuebergang_wache", "bhf_schuppen_s1", "bhf_shed_s"],
             border_fence=True,
         ),
@@ -1201,8 +1245,8 @@ def build_sector_05() -> dict:
             "slopeDeltaMeters": 4.2,
             "perimeterHills": {"enabled": True, "bandWidthMeters": 66.0, "heightMeters": 15.0, "roughness": 0.50},
             "elevationFeatures": [
-                {"kind": "hill", "center": [82, 300], "radiusMeters": 95.0, "deltaMeters": 5.5},
-                {"kind": "ridge", "center": [548, 415], "radiusMeters": 90.0, "deltaMeters": 5.8},
+                {"kind": "hill", "center": [82, 300], "radiusMeters": 110.0, "deltaMeters": 3.0},
+                {"kind": "ridge", "center": [548, 415], "radiusMeters": 105.0, "deltaMeters": 1.8},
                 {"kind": "basin", "center": [350, 92], "radiusMeters": 85.0, "deltaMeters": -2.8},
             ],
         },
@@ -1362,14 +1406,14 @@ def build_sector_06() -> dict:
         ),
         _make_paved_zone(
             "pz_labor_nord", "Serum-Forschungs- & Labor-Komplex", "commercial_yard", "concrete",
-            196, 384, 267.25, 484, "poi_serum_labor", ["r_werksachse_ns", "r_nordring_werk"],
+            199.5, 384, 267.25, 484, "poi_serum_labor", ["r_werksachse_ns", "r_nordring_werk"],
             [{"id": "acc_lab_e", "roadId": "r_werksachse_ns", "start": [267.25, 434], "end": [250, 434], "widthMeters": 7.5}],
             ["poi_serum_labor", "ch_lab_mod1"],
             border_fence=True,
         ),
         _make_paved_zone(
             "pz_leitstand_hof", "Leitstand & Kontroll-Vorplatz", "commercial_yard", "concrete",
-            131.75, 304.75, 212, 412, "poi_leitstand", ["r_west_ring", "r_werksachse_ew"],
+            131.75, 304.75, 198, 412, "poi_leitstand", ["r_west_ring", "r_werksachse_ew"],
             [{"id": "acc_leit_s", "roadId": "r_werksachse_ew", "start": [186, 304.75], "end": [186, 322], "widthMeters": 7.0}],
             ["poi_leitstand", "ch_mod_w"],
             border_fence=True,
@@ -1381,6 +1425,36 @@ def build_sector_06() -> dict:
             ["poi_werksfeuerwehr", "ch_fw_garage", "ch_cont_1"],
             border_fence=True,
         ),
+        _make_paved_zone(
+            "pz_tanklager_ost", "Silo-Auffangwanne Ost (6 Drucksilos)", "industrial_yard", "concrete",
+            392.1, 302, 488, 348, None, ["r_ostring_werk"],
+            [{"id": "acc_tank_o_w", "roadId": "r_ostring_werk", "start": [392.1, 325], "end": [408, 325], "widthMeters": 7.5}],
+            [],
+            border_fence=True,
+        ),
+        {
+            "id": "pz_werkstor_sued_apron",
+            "name": "Werkstor Süd Vorplatz & Kontroll-Zufahrt",
+            "kind": "forecourt",
+            "surface": "asphalt",
+            "center": [332.0, 162.0],
+            "sizeMeters": [36.0, 38.0],
+            "rotationY": 0,
+            "linkedPoiId": "poi_werkstor_sued",
+            "polygon": [
+                [312.5, 168.0],
+                [328.0, 141.0],
+                [348.0, 152.0],
+                [348.0, 178.0],
+                [314.0, 178.0],
+            ],
+            "borderFence": True,
+            "accessRoadIds": ["r_werksachse_ns", "r_ostring_werk"],
+            "containedBuildingIds": ["poi_werkstor_sued"],
+            "accessDriveways": [
+                {"id": "acc_werkstor_s", "roadId": "r_ostring_werk", "start": [336.0, 145.4], "end": [336.0, 160.0], "widthMeters": 7.0},
+            ],
+        },
         _make_paved_zone(
             "pz_b54_abfahrt_hof", "B54-Sperrposten & Silo-Hof Ost", "commercial_yard", "asphalt",
             392, 198, 476, 294, "poi_b54_rastposten", ["r_ostring_werk", "r_werksachse_ew"],
@@ -1428,9 +1502,9 @@ def build_sector_06() -> dict:
         {"id": "silo_e_6", "center": [472, 314], "radiusMeters": 7.0, "kind": "silo"},
     ]
     pipe_bridges = [
-        {"id": "pb_tank_to_reaktor", "widthMeters": 3.8, "points": [[214, 266], [214, 300], [312, 300], [312, 356]]},
-        {"id": "pb_reaktor_to_labor", "widthMeters": 3.6, "points": [[312, 356], [272, 434], [222, 434]]},
-        {"id": "pb_reaktor_to_silo_e", "widthMeters": 3.6, "points": [[348, 356], [388, 356], [424, 336]]},
+        {"id": "pb_tank_to_reaktor", "widthMeters": 3.8, "points": [[242, 266], [242, 286], [306, 286], [306, 356], [317, 356]]},
+        {"id": "pb_reaktor_to_labor", "widthMeters": 3.6, "points": [[322, 364], [322, 434], [234, 434]]},
+        {"id": "pb_reaktor_to_silo_e", "widthMeters": 3.6, "points": [[343, 356], [424, 356], [424, 343]]},
     ]
 
     return {
@@ -1685,8 +1759,8 @@ def _densify_sector(code: str, data: dict) -> None:
         extra_yards = [
             ("alt_m_stand_nw", "arch_markt_pavillon", "d_marktplatz", (264, 316), (8, 6), 0, "pz_altstadt_marktplatz", "market_stall_hub", "half_timber"),
             ("alt_m_stand_ne", "arch_markt_pavillon", "d_marktplatz", (348, 316), (8, 6), 0, "pz_altstadt_marktplatz", "market_stall_hub", "half_timber"),
-            ("alt_m_stand_sw", "arch_markt_pavillon", "d_marktplatz", (284, 266), (8, 6), 0, "pz_altstadt_marktplatz", "market_stall_hub", "historic_cream"),
-            ("alt_m_stand_se", "arch_markt_pavillon", "d_marktplatz", (328, 266), (8, 6), 0, "pz_altstadt_marktplatz", "market_stall_hub", "historic_cream"),
+            ("alt_m_stand_sw", "arch_markt_pavillon", "d_marktplatz", (279, 266), (8, 6), 0, "pz_altstadt_marktplatz", "market_stall_hub", "historic_cream"),
+            ("alt_m_stand_se", "arch_markt_pavillon", "d_marktplatz", (333, 266), (8, 6), 0, "pz_altstadt_marktplatz", "market_stall_hub", "historic_cream"),
             ("alt_schule_anbau", "arch_altstadt_handwerker", "d_schulcampus", (134, 424), (12, 10), 0, "pz_schulcampus_hof", "school_annex", "clinker_terracotta"),
             ("alt_post_garage", "arch_garage_doppel", "d_kirchviertel", (452, 260), (10, 8), 90, "pz_post_hof", "garage_annex", "clinker_slate"),
         ]
@@ -1700,8 +1774,8 @@ def _densify_sector(code: str, data: dict) -> None:
             ("alt_d_w6", "arch_altstadt_buergerhaus_schmal", "d_marktplatz", (196, 224), (10, 10), 90, "r_schmiedegasse", "main_street_altstadt", "half_timber", False),
             ("alt_d_w7", "arch_altstadt_buergerhaus_schmal", "d_marktplatz", (244, 214), (10, 10), 90, "r_schmiedegasse", "main_street_altstadt", "historic_cream", False),
             ("alt_d_w8", "arch_altstadt_buergerhaus_schmal", "d_handwerker_gassen", (244, 184), (10, 10), 90, "r_schmiedegasse", "main_street_altstadt", "plaster_terracotta", False),
-            ("alt_d_w9", "arch_altstadt_buergerhaus", "d_marktplatz", (202, 362), (12, 10), 90, "r_schmiedegasse", "main_street_altstadt", "half_timber", False),
-            ("alt_d_w10", "arch_altstadt_buergerhaus", "d_marktplatz", (248, 366), (12, 10), 90, "r_schmiedegasse", "main_street_altstadt", "historic_cream", False),
+            ("alt_d_w9", "arch_altstadt_buergerhaus", "d_handwerker_gassen", (108, 102), (12, 10), 90, "r_westring", "main_street_altstadt", "half_timber", False),
+            ("alt_d_w10", "arch_altstadt_buergerhaus", "d_marktplatz", (240, 366), (12, 10), 90, "r_schmiedegasse", "main_street_altstadt", "historic_cream", False),
             ("alt_d_w11", "arch_altstadt_buergerhaus", "d_schulcampus", (168, 362), (12, 10), 0, "r_schmiedegasse", "main_street_altstadt", "clinker_terracotta", False),
             # Rathausstraße Süd & Nord dense rows
             ("alt_d_m1", "arch_altstadt_buergerhaus", "d_handwerker_gassen", (278, 186), (12, 10), 90, "r_rathausstrasse_ns", "main_street_altstadt", "half_timber", False),
@@ -1709,15 +1783,15 @@ def _densify_sector(code: str, data: dict) -> None:
             ("alt_d_m3", "arch_altstadt_buergerhaus", "d_handwerker_gassen", (334, 218), (12, 10), 90, "r_rathausstrasse_ns", "main_street_altstadt", "clinker_terracotta", False),
             ("alt_d_m4", "arch_altstadt_buergerhaus", "d_handwerker_gassen", (278, 124), (12, 10), 90, "r_rathausstrasse_ns", "main_street_altstadt", "plaster_sage", False),
             ("alt_d_m5", "arch_altstadt_buergerhaus", "d_handwerker_gassen", (334, 124), (12, 10), 90, "r_rathausstrasse_ns", "main_street_altstadt", "half_timber", False),
-            ("alt_d_m6", "arch_altstadt_buergerhaus", "d_nordwall", (276, 382), (12, 10), 90, "r_rathausstrasse_ns", "main_street_altstadt", "half_timber", False),
-            ("alt_d_m7", "arch_altstadt_buergerhaus", "d_nordwall", (336, 382), (12, 10), 90, "r_rathausstrasse_ns", "main_street_altstadt", "historic_cream", False),
-            ("alt_d_m8", "arch_reihenhaus_2g", "d_nordwall", (278, 524), (12, 8), 90, "r_rathausstrasse_ns", "suburb_parcel", "clinker_terracotta", True),
-            ("alt_d_m9", "arch_reihenhaus_2g", "d_nordwall", (334, 524), (12, 8), 90, "r_rathausstrasse_ns", "suburb_parcel", "plaster_sage", True),
+            ("alt_d_m6", "arch_altstadt_buergerhaus", "d_nordwall", (276, 382), (12, 10), 90, "r_nordtorstrasse_ns", "main_street_altstadt", "half_timber", False),
+            ("alt_d_m7", "arch_altstadt_buergerhaus", "d_nordwall", (336, 382), (12, 10), 90, "r_nordtorstrasse_ns", "main_street_altstadt", "historic_cream", False),
+            ("alt_d_m8", "arch_reihenhaus_2g", "d_nordwall", (278, 524), (12, 8), 90, "r_nordtorstrasse_ns", "suburb_parcel", "clinker_terracotta", True),
+            ("alt_d_m9", "arch_reihenhaus_2g", "d_nordwall", (334, 524), (12, 8), 90, "r_nordtorstrasse_ns", "suburb_parcel", "plaster_sage", True),
             ("alt_d_m10", "arch_reihenhaus_2g", "d_handwerker_gassen", (278, 66), (12, 8), 90, "r_rathausstrasse_ns", "suburb_parcel", "historic_cream", True),
             ("alt_d_m11", "arch_reihenhaus_2g", "d_handwerker_gassen", (334, 66), (12, 8), 90, "r_rathausstrasse_ns", "suburb_parcel", "clinker_terracotta", True),
             # Pfarrgasse & Ostwall dense Altstadt blocks
             ("alt_d_o1", "arch_altstadt_buergerhaus_schmal", "d_handwerker_gassen", (368, 224), (10, 10), 90, "r_pfarrgasse", "main_street_altstadt", "half_timber", False),
-            ("alt_d_o2", "arch_altstadt_buergerhaus", "d_kirchviertel", (370, 366), (12, 10), 90, "r_pfarrgasse", "main_street_altstadt", "historic_cream", False),
+            ("alt_d_o2", "arch_altstadt_buergerhaus", "d_kirchviertel", (374, 366), (12, 10), 90, "r_pfarrgasse", "main_street_altstadt", "historic_cream", False),
             ("alt_d_o3", "arch_altstadt_buergerhaus", "d_kirchviertel", (418, 214), (12, 10), 90, "r_pfarrgasse", "main_street_altstadt", "clinker_terracotta", False),
             ("alt_d_o4", "arch_altstadt_buergerhaus_schmal", "d_kirchviertel", (444, 214), (10, 10), 90, "r_ostring", "main_street_altstadt", "plaster_sage", False),
             ("alt_d_o5", "arch_altstadt_buergerhaus", "d_kirchviertel", (496, 134), (12, 10), 90, "r_ostring", "main_street_altstadt", "half_timber", False),
@@ -1735,7 +1809,7 @@ def _densify_sector(code: str, data: dict) -> None:
             ("kw_d_kiosk3", "arch_pump_kiosk", "d_klaerwerk_becken", (352, 444), (8, 6), 0, "pz_klaerwerk_gelaende", "utility_kiosk", "concrete_panel"),
             ("kw_d_kiosk4", "arch_pump_kiosk", "d_klaerwerk_becken", (400, 356), (8, 6), 0, "pz_klaerwerk_gelaende", "utility_kiosk", "concrete_panel"),
             ("kw_d_shed1", "arch_gartenhaus_schuppen", "d_klaerwerk_becken", (292, 476), (8, 6), 0, "pz_klaerwerk_gelaende", "utility_kiosk", "corrugated_industrial"),
-            ("kw_d_schleuse2", "arch_pump_kiosk", "d_flussufer_schleuse", (384, 212), (8, 6), 0, "pz_schleusen_hof", "utility_kiosk", "concrete_panel"),
+            ("kw_d_schleuse2", "arch_pump_kiosk", "d_flussufer_schleuse", (432, 268), (8, 6), 0, "pz_schleusen_hof", "utility_kiosk", "exposed_concrete"),
             ("kw_d_verein2", "arch_gartenhaus_schuppen", "d_kleingaerten_sw", (192, 204), (8, 6), 0, "pz_vereins_parkplatz", "garden_shed", "wood_weathered"),
         ]
         extra_parcels = [
@@ -1767,7 +1841,7 @@ def _densify_sector(code: str, data: dict) -> None:
             ("kg_d_15", "arch_gartenhaus_schuppen", "d_kleingaerten_sw", (298, 252), (8, 6), 90, "r_uferstrasse_ns", "garden_shed", "wood_weathered", False),
             ("kg_d_16", "arch_gartenhaus_schuppen", "d_flussufer_schleuse", (358, 168), (8, 6), 0, "r_uferstrasse_ns", "garden_shed", "wood_dark", False),
             ("kg_d_17", "arch_gartenhaus_schuppen", "d_flussufer_schleuse", (376, 94), (8, 6), 90, "r_sued_uferpfad", "garden_shed", "wood_weathered", False),
-            ("kg_d_18", "arch_gartenhaus_schuppen", "d_flussufer_schleuse", (432, 152), (8, 6), 90, "r_sued_uferpfad", "garden_shed", "wood_dark", False),
+            ("kg_d_18", "arch_gartenhaus_schuppen", "d_flussufer_schleuse", (426, 166), (8, 6), 90, "r_sued_uferpfad", "garden_shed", "wood_dark", False),
         ]
         _append_dense_infill(code, data, extra_yards, extra_parcels)
 
@@ -1777,7 +1851,7 @@ def _densify_sector(code: str, data: dict) -> None:
             ("kl_d_c2", "arch_klinik_nebenbau", "d_klinik_komplex", (332, 376), (14, 10), 0, "pz_klinik_campus", "clinic_annex", "hospital_modern"),
             ("kl_d_c3", "arch_klinik_nebenbau", "d_klinik_komplex", (386, 376), (14, 10), 0, "pz_klinik_campus", "clinic_annex", "hospital_modern"),
             ("kl_d_c4", "arch_pfoertner_kiosk", "d_klinik_komplex", (392, 326), (8, 6), 0, "pz_klinik_campus", "utility_kiosk", "hospital_modern"),
-            ("kl_d_c5", "arch_klinik_nebenbau", "d_klinik_komplex", (312, 276), (14, 10), 0, "pz_klinik_campus", "clinic_annex", "hospital_modern"),
+            ("kl_d_c5", "arch_klinik_nebenbau", "d_klinik_komplex", (312, 288), (14, 10), 0, "pz_klinik_campus", "clinic_annex", "clinic_panels"),
             ("kl_d_c6", "arch_pfoertner_kiosk", "d_triage_vorplatz", (230, 198), (8, 6), 0, "pz_triage_parkplatz", "utility_kiosk", "hospital_modern"),
             ("kl_d_c7", "arch_pfoertner_kiosk", "d_helipad_park", (342, 196), (8, 6), 0, "pz_helipad_apron", "utility_kiosk", "concrete_panel"),
             ("kl_d_c8", "arch_gewerbe_halle_kompakt", "d_gewerbe_ost", (462, 318), (12, 8), 0, "pz_gewerbehof_ost", "industrial_yard", "corrugated_industrial"),
@@ -1815,17 +1889,17 @@ def _densify_sector(code: str, data: dict) -> None:
             ("bhf_d_w1", "arch_militaer_baracke", "d_checkpoint_west", (222, 392), (12, 8), 0, "pz_checkpoint_nord", "military_yard", "military_olive"),
             ("bhf_d_w2", "arch_container_bunker", "d_checkpoint_west", (196, 424), (10, 6), 0, "pz_checkpoint_nord", "military_yard", "industrial_rust"),
             ("bhf_d_w3", "arch_container_bunker", "d_checkpoint_west", (222, 326), (10, 6), 0, "pz_checkpoint_nord", "military_yard", "military_olive"),
-            ("bhf_d_w4", "arch_militaer_baracke", "d_checkpoint_west", (162, 268), (12, 8), 0, "pz_checkpoint_sued", "military_yard", "military_olive"),
+            ("bhf_d_w4", "arch_militaer_baracke", "d_checkpoint_west", (172, 268), (12, 8), 0, "pz_checkpoint_sued", "military_yard", "military_olive"),
             ("bhf_d_w5", "arch_container_bunker", "d_checkpoint_west", (162, 198), (10, 6), 0, "pz_checkpoint_sued", "military_yard", "industrial_rust"),
             ("bhf_d_w6", "arch_container_bunker", "d_checkpoint_west", (214, 200), (10, 6), 0, "pz_checkpoint_sued", "military_yard", "military_olive"),
             ("bhf_d_w7", "arch_militaer_baracke", "d_checkpoint_west", (216, 232), (12, 8), 90, "pz_checkpoint_sued", "military_yard", "military_olive"),
             # Stellwerk & Lokschuppen depot yards
             ("bhf_d_s1", "arch_bahn_schuppen", "d_rangier_nord", (272, 444), (10, 8), 0, "pz_stellwerk_hof", "industrial_yard", "clinker_dark"),
-            ("bhf_d_s2", "arch_container_bunker", "d_lokschuppen_sued", (272, 188), (10, 6), 0, "pz_lokschuppen_hof", "industrial_yard", "industrial_rust"),
-            ("bhf_d_s3", "arch_bahn_schuppen", "d_lokschuppen_sued", (196, 198), (10, 8), 0, "pz_lokschuppen_hof", "industrial_yard", "clinker_dark"),
+            ("bhf_d_s2", "arch_container_bunker", "d_lokschuppen_sued", (236, 128), (10, 6), 0, "pz_lokschuppen_hof", "industrial_yard", "corrugated_rust"),
+            ("bhf_d_s3", "arch_bahn_schuppen", "d_lokschuppen_sued", (282, 156), (10, 8), 0, "pz_lokschuppen_hof", "industrial_yard", "clinker_dark"),
             # Freight & Container Terminal Ost
             ("bhf_d_o1", "arch_container_bunker", "d_gueter_ost", (496, 336), (10, 6), 0, "pz_gueter_nord", "industrial_yard", "industrial_blue"),
-            ("bhf_d_o2", "arch_bahn_schuppen", "d_gueter_ost", (496, 424), (10, 8), 0, "pz_gueter_nord", "industrial_yard", "clinker_dark"),
+            ("bhf_d_o2", "arch_bahn_schuppen", "d_gueter_ost", (496, 432), (10, 8), 0, "pz_gueter_nord", "industrial_yard", "clinker_dark"),
             ("bhf_d_o3", "arch_container_bunker", "d_gueter_ost", (452, 336), (10, 6), 0, "pz_gueter_nord", "industrial_yard", "industrial_rust"),
             ("bhf_d_o4", "arch_container_bunker", "d_gueter_ost", (452, 206), (10, 6), 0, "pz_gueter_sued", "industrial_yard", "industrial_rust"),
             ("bhf_d_o5", "arch_container_bunker", "d_gueter_ost", (496, 206), (10, 6), 0, "pz_gueter_sued", "industrial_yard", "industrial_blue"),
@@ -1883,6 +1957,92 @@ def _densify_sector(code: str, data: dict) -> None:
             ("ch_dp_8", "arch_garage_doppel", "d_b54_werkstor", (366, 152), (10, 8), 0, "r_ostring_werk", "garage_annex", "clinker_slate", True),
         ]
         _append_dense_infill(code, data, extra_yards, extra_parcels)
+
+
+def _assign_sector_palettes_v4(code: str, data: dict) -> None:
+    """Assigns rich sector-authentic Pipeline v4 material palettes (zero dead legacy paletteIds)."""
+    sector_rotations = {
+        "sector_02": [
+            "altstadt_sandstone", "altstadt_fachwerk", "terracotta_slate",
+            "altstadt_fachwerk_ochre", "paleochre_brown", "redbrick_anthracite",
+        ],
+        "sector_03": [
+            "exposed_concrete", "corrugated_steel", "corrugated_bluegrey",
+            "corrugated_rust", "timber_shed", "paleochre_brown",
+        ],
+        "sector_04": [
+            "clinic_panels", "clinic_panels_warm", "exposed_concrete",
+            "corrugated_steel", "corrugated_bluegrey", "dustyblue_anthracite",
+            "terracotta_slate",
+        ],
+        "sector_05": [
+            "exposed_concrete", "corrugated_steel", "corrugated_rust",
+            "clinker_dark", "clinic_panels_warm", "military_olive",
+        ],
+        "sector_06": [
+            "exposed_concrete", "corrugated_steel", "corrugated_bluegrey",
+            "corrugated_rust", "clinic_panels", "clinker_dark",
+        ],
+    }
+    res_rot_s03 = ["terracotta_slate", "paleochre_brown", "dustyblue_anthracite", "redbrick_anthracite", "clinker_dark"]
+    res_rot_s04 = ["terracotta_slate", "dustyblue_anthracite", "paleochre_brown", "redbrick_anthracite", "clinic_panels_warm"]
+    ind_rot = ["corrugated_steel", "corrugated_bluegrey", "corrugated_rust", "exposed_concrete"]
+    rot = sector_rotations.get(code, [])
+    if not rot:
+        return
+    for i, ab in enumerate(data.get("archetypeBuildings", [])):
+        aid = ab["archetypeId"]
+        if code == "sector_02":
+            if aid in ("arch_garage_doppel",):
+                ab["paletteId"] = "exposed_concrete"
+            elif aid in ("arch_gartenhaus_schuppen",):
+                ab["paletteId"] = "timber_shed"
+            elif aid in ("arch_markt_pavillon",):
+                ab["paletteId"] = "altstadt_fachwerk" if i % 2 == 0 else "altstadt_fachwerk_ochre"
+            elif aid in ("arch_altstadt_buergerhaus", "arch_altstadt_buergerhaus_schmal", "arch_altstadt_eckhaus", "arch_altstadt_handwerker"):
+                ab["paletteId"] = rot[i % len(rot)]
+            else:
+                ab["paletteId"] = (["terracotta_slate", "paleochre_brown", "redbrick_anthracite", "altstadt_sandstone"])[i % 4]
+        elif code == "sector_03":
+            if aid in ("arch_gartenhaus_schuppen", "arch_gewaechshaus_schuppen"):
+                ab["paletteId"] = "timber_shed" if i % 4 != 3 else "paleochre_brown"
+            elif aid in ("arch_pump_kiosk",):
+                ab["paletteId"] = "exposed_concrete" if i % 3 != 2 else "corrugated_bluegrey"
+            elif aid in ("arch_garage_doppel",):
+                ab["paletteId"] = "corrugated_steel" if i % 2 == 0 else "exposed_concrete"
+            else:
+                ab["paletteId"] = res_rot_s03[i % len(res_rot_s03)]
+        elif code == "sector_04":
+            if aid in ("arch_klinik_nebenbau", "arch_klinik_nebenbau_kompakt", "arch_pfoertner_kiosk"):
+                ab["paletteId"] = "clinic_panels" if i % 2 == 0 else "clinic_panels_warm"
+            elif aid in ("arch_gewerbe_halle_klein",):
+                ab["paletteId"] = "corrugated_steel" if i % 2 == 0 else "corrugated_bluegrey"
+            elif aid in ("arch_garage_doppel",):
+                ab["paletteId"] = "exposed_concrete"
+            else:
+                ab["paletteId"] = res_rot_s04[i % len(res_rot_s04)]
+        elif code == "sector_05":
+            if aid == "arch_militaer_baracke":
+                ab["paletteId"] = "military_olive" if i % 3 != 2 else "clinic_panels_warm"
+            elif aid == "arch_container_bunker":
+                ab["paletteId"] = "corrugated_rust" if i % 2 == 0 else "corrugated_steel"
+            elif aid == "arch_bahn_schuppen":
+                ab["paletteId"] = "clinker_dark" if i % 2 == 0 else "exposed_concrete"
+            elif aid == "arch_garage_doppel":
+                ab["paletteId"] = "exposed_concrete"
+            else:
+                ab["paletteId"] = "timber_shed"
+        elif code == "sector_06":
+            if aid == "arch_chemie_modul":
+                ab["paletteId"] = "clinic_panels" if i % 2 == 0 else "exposed_concrete"
+            elif aid == "arch_trafo_bunker":
+                ab["paletteId"] = "exposed_concrete" if i % 3 != 2 else "clinker_dark"
+            elif aid in ("arch_werks_halle_klein", "arch_werks_halle_mittel"):
+                ab["paletteId"] = ind_rot[i % 3]
+            elif aid == "arch_container_bunker":
+                ab["paletteId"] = "corrugated_rust" if i % 2 == 0 else "corrugated_bluegrey"
+            else:
+                ab["paletteId"] = "clinker_dark"
 
 
 def _assign_archetype_refs_and_metadata(code: str, data: dict) -> None:
@@ -2115,6 +2275,21 @@ def _snap_parcel_walkways_to_doors(world_dir: Path, data: dict) -> None:
             else:
                 ab["driveway"] = best_drv
             pts_json = [_r2(p_) for p_ in best_pts]
+            # Snap start vertex cleanly onto actual nearest frontRoadId outer sidewalk (handles curved bends like kl_d_w3!)
+            fpts = road["points"]
+            sx0, sz0 = pts_json[0]
+            best_sw = None
+            for fi in range(len(fpts) - 1):
+                ax_, az_ = float(fpts[fi][0]), float(fpts[fi][1])
+                bx_, bz_ = float(fpts[fi + 1][0]), float(fpts[fi + 1][1])
+                dd, qx_, qz_, _, _ = _pt_to_seg_proj(sx0, sz0, ax_, az_, bx_, bz_)
+                if best_sw is None or dd < best_sw[0]:
+                    vx_, vz_ = sx0 - qx_, sz0 - qz_
+                    vn = math.hypot(vx_, vz_)
+                    if vn > 1e-6:
+                        best_sw = (dd, qx_ + (vx_ / vn) * n_front, qz_ + (vz_ / vn) * n_front)
+            if best_sw is not None and abs(best_sw[0] - n_front) > 0.25:
+                pts_json[0] = [round(best_sw[1], 2), round(best_sw[2], 2)]
             ab["walkway"] = {
                 "start": pts_json[0],
                 "end": pts_json[-1],
@@ -2143,6 +2318,7 @@ def main() -> int:
         world_path = out_dir / "world_master.json"
         data = builder()
         _densify_sector(code, data)
+        _assign_sector_palettes_v4(code, data)
         _assign_archetype_refs_and_metadata(code, data)
         _snap_parcel_walkways_to_doors(out_dir, data)
         world_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

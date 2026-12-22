@@ -47,6 +47,51 @@ namespace ZSE.Tests.EditMode
             "survivor_camp",
         };
 
+        private static readonly string[] BannedLiveryAtlasMaterials =
+        {
+            "Mat_CarBodyPoliceBlue",
+            "Mat_CarBodyPolice_V4",
+            "Mat_CarBodyRTW_V4",
+        };
+
+        private static readonly string[] NewV4PolishMaterialPrefixes =
+        {
+            "Mat_V4_Altstadt_Sandstone",
+            "Mat_V4_Altstadt_TimberFrame",
+            "Mat_V4_Clinic_FacadePanels",
+            "Mat_V4_Industrial_Corrugated",
+            "Mat_V4_Concrete_ExposedWeathered",
+            "Mat_V4_Concrete_BunkerOlive",
+            "Mat_V4_Roof_TrapezoidMetal",
+            "Mat_V4_Roof_BitumenGravel",
+            "Mat_V4_Cobble_AltstadtGranite",
+            "Mat_V4_Rail_BallastGravel",
+            "Mat_V4_Plaza_GraniteSlabs",
+            "Mat_V4_Plaster_Terracotta",
+            "Mat_V4_Plaster_DustyBlue",
+            "Mat_V4_Plaster_PaleOchre",
+            "Mat_V4_Clinker_RedOchre",
+            "Mat_V4_RoofTiles_Anthracite",
+        };
+
+        private static readonly string[] V4ArchRoofGroundPrefixes =
+        {
+            "Mat_V4_Plaster_",
+            "Mat_V4_Clinker_",
+            "Mat_V4_Altstadt_",
+            "Mat_V4_Clinic_",
+            "Mat_V4_Industrial_",
+            "Mat_V4_Concrete_",
+            "Mat_V4_Roof",
+            "Mat_V4_Asphalt_",
+            "Mat_V4_Sidewalk_",
+            "Mat_V4_Courtyard_",
+            "Mat_V4_Yard_",
+            "Mat_V4_Cobble_",
+            "Mat_V4_Rail_",
+            "Mat_V4_Plaza_",
+        };
+
         private sealed class AuditedObject
         {
             public string Name;
@@ -997,7 +1042,11 @@ namespace ZSE.Tests.EditMode
                                 m.name.StartsWith("Mat_HalfTimber", StringComparison.OrdinalIgnoreCase) ||
                                 m.name.StartsWith("Mat_CorrugatedMetal", StringComparison.OrdinalIgnoreCase) ||
                                 m.name.StartsWith("Mat_V4_Plaster", StringComparison.OrdinalIgnoreCase) ||
-                                m.name.StartsWith("Mat_V4_Clinker", StringComparison.OrdinalIgnoreCase))
+                                m.name.StartsWith("Mat_V4_Clinker", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Altstadt_", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Clinic_FacadePanels", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Industrial_Corrugated", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Concrete_", StringComparison.OrdinalIgnoreCase))
                             {
                                 distinctFacadeMats.Add(m.name);
                             }
@@ -1049,7 +1098,11 @@ namespace ZSE.Tests.EditMode
                                 m.name.StartsWith("Mat_HalfTimber", StringComparison.OrdinalIgnoreCase) ||
                                 m.name.StartsWith("Mat_CorrugatedMetal", StringComparison.OrdinalIgnoreCase) ||
                                 m.name.StartsWith("Mat_V4_Plaster", StringComparison.OrdinalIgnoreCase) ||
-                                m.name.StartsWith("Mat_V4_Clinker", StringComparison.OrdinalIgnoreCase))
+                                m.name.StartsWith("Mat_V4_Clinker", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Altstadt_", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Clinic_FacadePanels", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Industrial_Corrugated", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Concrete_", StringComparison.OrdinalIgnoreCase))
                             {
                                 distinctFacadeMats.Add(m.name);
                                 if (string.IsNullOrEmpty(houseFacade)) houseFacade = m.name;
@@ -4938,6 +4991,9 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Waterway_ww_quarantaene_fluss_3D must use Mat_Water_River.");
             Assert.That(waterTf.GetComponent<MeshCollider>(), Is.Not.Null,
                 $"{scenePath}: Waterway_ww_quarantaene_fluss_3D requires MeshCollider for NavMeshSurface Not Walkable stamping.");
+            Bounds waterWorldBounds = waterMr.bounds;
+            Assert.That(waterWorldBounds.min.z <= 3.0f && waterWorldBounds.max.z >= 597.0f, Is.True,
+                $"{scenePath}: Waterway_ww_quarantaene_fluss_3D must extend to north/south map edges (minZ<=3, maxZ>=597), got z=[{waterWorldBounds.min.z:F1}, {waterWorldBounds.max.z:F1}].");
 
             Component waterMod = FindComponentByTypeName(waterTf.gameObject, "NavMeshModifier");
             Assert.That(waterMod, Is.Not.Null, $"{scenePath}: Waterway_ww_quarantaene_fluss_3D missing NavMeshModifier (Not Walkable).");
@@ -5203,6 +5259,25 @@ namespace ZSE.Tests.EditMode
             Assert.That(railTrackCount, Is.EqualTo(6), $"{scenePath}: Expected 6 RailTrack_* parents, found {railTrackCount}.");
             Assert.That(railCarCount, Is.EqualTo(22), $"{scenePath}: Expected 22 RailCar_* instances, found {railCarCount}.");
 
+            bool hasBallastGravelMat = false;
+            var railMatViolations = new List<string>();
+            foreach (MeshRenderer rmr in sfRoot.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!IsRailSurfaceOrTrackObject(rmr.transform, env.transform)) continue;
+                foreach (Material m in rmr.sharedMaterials)
+                {
+                    if (m == null) continue;
+                    if (m.name.Equals("Mat_V4_Rail_BallastGravel", StringComparison.OrdinalIgnoreCase))
+                        hasBallastGravelMat = true;
+                    if (m.name.Equals("Mat_V4_Sidewalk_Weathered", StringComparison.OrdinalIgnoreCase))
+                        railMatViolations.Add($"{rmr.gameObject.name} uses forbidden Mat_V4_Sidewalk_Weathered.");
+                }
+            }
+            Assert.That(railMatViolations, Is.Empty,
+                $"{scenePath}: Rail track/ballast material violations:\n{FormatSample(railMatViolations)}");
+            Assert.That(hasBallastGravelMat, Is.True,
+                $"{scenePath}: Expected Railyard_BallastBed_3D or RailTrack_* to use Mat_V4_Rail_BallastGravel.");
+
             Transform brTf = sfRoot.Find("Bridge_br_gleis_ueberfuehrung");
             Assert.That(brTf, Is.Not.Null, $"{scenePath}: Missing Bridge_br_gleis_ueberfuehrung.");
             foreach (string partName in new[]
@@ -5380,6 +5455,33 @@ namespace ZSE.Tests.EditMode
                 $"{scenePath}: Silo NavMeshModifier violations:\n{FormatSample(siloModViolations)}");
             Assert.That(siloRoofIslands.Count, Is.EqualTo(0),
                 $"{scenePath}: Found walkable NavMesh island(s) on silo roofs:\n{FormatSample(siloRoofIslands)}");
+
+            // All 14 silos (incl. east tank farm) must stand on a compiled PavedZone (e.g. pz_tanklager_sw / pz_tanklager_ost), zero on bare grass!
+            Transform tanklagerOstTf = FindChildByNameRecursive(env.transform, "PavedZone_pz_tanklager_ost_3D");
+            Assert.That(tanklagerOstTf != null && tanklagerOstTf.GetComponent<MeshCollider>() != null, Is.True,
+                $"{scenePath}: Missing PavedZone_pz_tanklager_ost_3D with MeshCollider for east silos.");
+            PolishWorldData s06Data = LoadPolishWorldData("Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json");
+            var silosOnGrass = new List<string>();
+            foreach (Transform ch in sfRoot)
+            {
+                if (!ch.name.StartsWith("Silo_", StringComparison.Ordinal)) continue;
+                Vector2 sp = new Vector2(ch.position.x, ch.position.z);
+                bool insideAnyPz = false;
+                for (int zi = 0; zi < s06Data.PavedZones.Count; zi++)
+                {
+                    if (IsPointInPolygon2D(sp, s06Data.PavedZones[zi].Polygon))
+                    {
+                        insideAnyPz = true;
+                        break;
+                    }
+                }
+                if (!insideAnyPz)
+                {
+                    silosOnGrass.Add($"{ch.name} at ({sp.x:F1},{sp.y:F1}) lies outside every pavedZone polygon.");
+                }
+            }
+            Assert.That(silosOnGrass, Is.Empty,
+                $"{scenePath}: Found silo(s) outside pavedZones (on bare grass):\n{FormatSample(silosOnGrass)}");
             Assert.That(pipeBridgeCount, Is.EqualTo(3), $"{scenePath}: Expected 3 PipeBridge_* parents, found {pipeBridgeCount}.");
             Assert.That(gantryCount, Is.EqualTo(2), $"{scenePath}: Expected 2 B54GantrySign_* instances, found {gantryCount}.");
 
@@ -5391,7 +5493,8 @@ namespace ZSE.Tests.EditMode
             // Walkable NavMesh directly underneath pipe bridge road crossings (zero road-blocking ground OBBs!)
             (string label, Vector2 pt)[] underPipeProbes =
             {
-                ("pb_tank_to_reaktor @ r_werksachse_ns/ew", new Vector2(272.0f, 300.0f)),
+                ("pb_tank_to_reaktor @ r_werksachse_ns",    new Vector2(272.0f, 286.0f)),
+                ("pb_tank_to_reaktor @ r_werksachse_ew",    new Vector2(306.0f, 300.0f)),
                 ("pb_reaktor_to_labor @ r_werksachse_ns",   new Vector2(272.0f, 434.0f)),
                 ("pb_reaktor_to_silo_e @ r_ostring_werk",   new Vector2(388.0f, 356.0f)),
             };
@@ -5459,6 +5562,1108 @@ namespace ZSE.Tests.EditMode
             string msg = $"[S06 3G, SILOS & PIPEBRIDGES AUDIT] {scenePath}: Leitstand 3G OK (F0/F1/F2 + 2 stair ramps + ControlGlass + NavMesh), 14 Silos OK (0 roof islands), 3 PipeBridges OK (road NavMesh clear underneath), 2 B54GantrySigns + TankerWreck OK, estGpuVram={estimatedGpuVramMb:F1} MB <= 450 MB.";
             TestContext.Out.WriteLine(msg);
             Debug.Log(msg);
+        }
+
+        // =========================================================================
+        // Pipeline v4 Polish Regression Suite — Material Hygiene, Coverage,
+        // Zero Road Intrusions, Flatness, Road Cross-Slope & Placement Realism
+        // =========================================================================
+
+        [TestCase("Assets/_Project/Scenes/Map01_Lindenstrasse.unity", "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json")]
+        [TestCase("Assets/_Project/Scenes/Map02_Altstadt.unity", "Assets/_Project/Data/Maps/sector_02_altstadt/world_master.json")]
+        [TestCase("Assets/_Project/Scenes/Map03_Klaerwerk.unity", "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json")]
+        [TestCase("Assets/_Project/Scenes/Map04_Klinik.unity", "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json")]
+        [TestCase("Assets/_Project/Scenes/Map05_Bahnhof.unity", "Assets/_Project/Data/Maps/sector_05_bahnhof/world_master.json")]
+        [TestCase("Assets/_Project/Scenes/Map06_Chemiepark.unity", "Assets/_Project/Data/Maps/sector_06_chemiepark/world_master.json")]
+        public void PlayableMap_PipelineV4_PolishGeometryAndMaterialAudit(string scenePath, string worldMasterPath)
+        {
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            Physics.SyncTransforms();
+
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+            Assert.That(IsPipelineV4Scene(), Is.True, $"{scenePath}: Expected Pipeline v4 scene.");
+
+            Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+            Assert.That(terrain, Is.Not.Null, $"{scenePath}: Missing Terrain.");
+            float worldSize = terrain.terrainData.size.x;
+
+            PolishWorldData data = LoadPolishWorldData(worldMasterPath);
+            Assert.That(data.Roads.Count, Is.GreaterThan(0), $"{scenePath}: Failed to load roads from {worldMasterPath}.");
+
+            // -----------------------------------------------------------------
+            // 1. Material hygiene on paved zones, rails, architecture & diversity
+            // -----------------------------------------------------------------
+            var forbiddenSidewalkMatHits = new List<string>();
+            var liveryLeakHits = new List<string>();
+            var v4ArchGroundMats = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var newPolishMatsFound = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool hasRailBallastGravel = false;
+
+            foreach (MeshRenderer mr in env.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (mr == null) continue;
+                bool isRailTarget = IsRailSurfaceOrTrackObject(mr.transform, env.transform);
+                bool isPavedOrRailTarget = IsPavedZoneSurfaceObject(mr.transform, env.transform) || isRailTarget;
+                bool isVehicle = IsVehicleOrVehiclePrefabDescendant(mr.transform, env.transform);
+                bool isActive = mr.enabled && mr.gameObject.activeInHierarchy;
+
+                Material[] mats = mr.sharedMaterials;
+                for (int mi = 0; mi < mats.Length; mi++)
+                {
+                    Material m = mats[mi];
+                    if (m == null) continue;
+                    string matName = m.name;
+
+                    if (isPavedOrRailTarget &&
+                        matName.Equals("Mat_V4_Sidewalk_Weathered", StringComparison.OrdinalIgnoreCase))
+                    {
+                        forbiddenSidewalkMatHits.Add($"{mr.gameObject.name} uses Mat_V4_Sidewalk_Weathered.");
+                    }
+
+                    if (!isVehicle && isActive)
+                    {
+                        for (int bi = 0; bi < BannedLiveryAtlasMaterials.Length; bi++)
+                        {
+                            if (matName.Equals(BannedLiveryAtlasMaterials[bi], StringComparison.OrdinalIgnoreCase))
+                            {
+                                liveryLeakHits.Add($"{mr.gameObject.name} (non-vehicle) uses livery atlas '{matName}'.");
+                                break;
+                            }
+                        }
+                    }
+
+                    if (isActive && IsV4ArchRoofGroundMaterial(matName))
+                    {
+                        v4ArchGroundMats.Add(matName);
+                    }
+
+                    if (isActive && IsNewV4PolishMaterial(matName))
+                    {
+                        newPolishMatsFound.Add(matName);
+                    }
+
+                    if (isRailTarget &&
+                        matName.Equals("Mat_V4_Rail_BallastGravel", StringComparison.OrdinalIgnoreCase))
+                    {
+                        hasRailBallastGravel = true;
+                    }
+                }
+            }
+
+            Assert.That(forbiddenSidewalkMatHits, Is.Empty,
+                $"{scenePath}: Found Mat_V4_Sidewalk_Weathered on paved zone/parking/access/rail mesh(es):\n{FormatSample(forbiddenSidewalkMatHits)}");
+            Assert.That(liveryLeakHits, Is.Empty,
+                $"{scenePath}: Found vehicle livery atlas material on non-vehicle renderer(s):\n{FormatSample(liveryLeakHits)}");
+            Assert.That(v4ArchGroundMats.Count, Is.GreaterThanOrEqualTo(6),
+                $"{scenePath}: Expected >= 6 distinct Mat_V4_* facade/roof/ground materials, got {v4ArchGroundMats.Count} ({string.Join(", ", v4ArchGroundMats)}).");
+            Assert.That(newPolishMatsFound.Count, Is.GreaterThanOrEqualTo(1),
+                $"{scenePath}: Expected >= 1 new polish 2K/tint Mat_V4_* material active in scene, found none (all v4 mats: {string.Join(", ", v4ArchGroundMats)}).");
+
+            // -----------------------------------------------------------------
+            // 2. PavedZone_*_3D coverage >= 65% of free polygon area (anti-subGuard)
+            //    + PavedZone interior terrain slope <= 12.0 deg
+            // -----------------------------------------------------------------
+            var meshFiltersByName = new Dictionary<string, MeshFilter>(StringComparer.Ordinal);
+            foreach (MeshFilter mf in env.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf == null) continue;
+                if (!meshFiltersByName.ContainsKey(mf.gameObject.name))
+                {
+                    meshFiltersByName[mf.gameObject.name] = mf;
+                }
+            }
+
+            var coverageViolations = new List<string>();
+            var pzSlopeViolations = new List<string>();
+            int checkedPavedZones = 0;
+
+            for (int zi = 0; zi < data.PavedZones.Count; zi++)
+            {
+                PolishPavedZoneDef pz = data.PavedZones[zi];
+                if (pz.Polygon.Count < 3) continue;
+
+                float polyArea = ComputePolygonArea2D(pz.Polygon);
+                if (polyArea < 1.0f) continue;
+
+                string expectedGoName = string.Equals(pz.Id, "pz_nahkauf_parking", StringComparison.OrdinalIgnoreCase)
+                    ? "ParkingLot_Asphalt_3D"
+                    : $"PavedZone_{pz.Id}_3D";
+
+                if (!meshFiltersByName.TryGetValue(expectedGoName, out MeshFilter pzMf) || pzMf == null || pzMf.sharedMesh == null)
+                {
+                    coverageViolations.Add($"{pz.Id}: Missing scene mesh '{expectedGoName}'.");
+                    continue;
+                }
+                if (pzMf.GetComponent<MeshCollider>() == null)
+                {
+                    coverageViolations.Add($"{pz.Id}: '{expectedGoName}' missing MeshCollider.");
+                }
+
+                checkedPavedZones++;
+                float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+                for (int pi = 0; pi < pz.Polygon.Count; pi++)
+                {
+                    Vector2 v = pz.Polygon[pi];
+                    if (v.x < minX) minX = v.x;
+                    if (v.x > maxX) maxX = v.x;
+                    if (v.y < minZ) minZ = v.y;
+                    if (v.y > maxZ) maxZ = v.y;
+                }
+
+                // Estimate free polygon area excluding roads, building footprints, waterways, clarifier basins & helipads
+                float cellStep = polyArea > 20000f ? 2.0f : (polyArea > 5000f ? 1.5f : 1.0f);
+                float cellArea = cellStep * cellStep;
+                float freeArea = 0f;
+                float maxSlopeInZone = 0f;
+                Vector2 maxSlopePt = Vector2.zero;
+
+                for (float gx = minX + cellStep * 0.5f; gx < maxX; gx += cellStep)
+                {
+                    for (float gz = minZ + cellStep * 0.5f; gz < maxZ; gz += cellStep)
+                    {
+                        Vector2 pt = new Vector2(gx, gz);
+                        if (!IsPointInPolygon2D(pt, pz.Polygon)) continue;
+                        if (IsPointInsideWaterwayOrBasinOrHelipad(pt, data, margin: 0f)) continue;
+
+                        if (!IsPointInsideAnyRoad(pt, data.Roads, includeAlleys: true, margin: 0f) &&
+                            !IsPointInsideAnyObb(pt, data.BuildingObbs, margin: 0f))
+                        {
+                            freeArea += cellArea;
+                        }
+
+                        // Interior flatness check (>= 1.5m inside polygon edges, finite diff eps = 1.0m)
+                        if (MinDistToPolygonEdges2D(pt, pz.Polygon) >= 1.5f)
+                        {
+                            const float eps = 1.0f;
+                            float hXp = terrain.SampleHeight(new Vector3(Mathf.Clamp(gx + eps, 1f, worldSize - 1f), 0f, Mathf.Clamp(gz, 1f, worldSize - 1f)));
+                            float hXm = terrain.SampleHeight(new Vector3(Mathf.Clamp(gx - eps, 1f, worldSize - 1f), 0f, Mathf.Clamp(gz, 1f, worldSize - 1f)));
+                            float hZp = terrain.SampleHeight(new Vector3(Mathf.Clamp(gx, 1f, worldSize - 1f), 0f, Mathf.Clamp(gz + eps, 1f, worldSize - 1f)));
+                            float hZm = terrain.SampleHeight(new Vector3(Mathf.Clamp(gx, 1f, worldSize - 1f), 0f, Mathf.Clamp(gz - eps, 1f, worldSize - 1f)));
+                            float dhdx = (hXp - hXm) / (2f * eps);
+                            float dhdz = (hZp - hZm) / (2f * eps);
+                            float slopeDeg = Mathf.Atan(Mathf.Sqrt(dhdx * dhdx + dhdz * dhdz)) * Mathf.Rad2Deg;
+                            if (slopeDeg > maxSlopeInZone)
+                            {
+                                maxSlopeInZone = slopeDeg;
+                                maxSlopePt = pt;
+                            }
+                        }
+                    }
+                }
+
+                if (maxSlopeInZone > 12.0f)
+                {
+                    pzSlopeViolations.Add($"{pz.Id}: max interior terrain slope={maxSlopeInZone:F2}° > 12.0° at ({maxSlopePt.x:F1},{maxSlopePt.y:F1}).");
+                }
+
+                if (freeArea >= 10.0f)
+                {
+                    Mesh pzMesh = pzMf.sharedMesh;
+                    Vector3[] verts = pzMesh.vertices;
+                    int[] tris = pzMesh.triangles;
+                    Transform tf = pzMf.transform;
+                    float meshTopArea = 0f;
+
+                    for (int ti = 0; ti + 2 < tris.Length; ti += 3)
+                    {
+                        Vector3 v0 = tf.TransformPoint(verts[tris[ti]]);
+                        Vector3 v1 = tf.TransformPoint(verts[tris[ti + 1]]);
+                        Vector3 v2 = tf.TransformPoint(verts[tris[ti + 2]]);
+                        Vector3 n = Vector3.Cross(v1 - v0, v2 - v0);
+                        float nLen = n.magnitude;
+                        if (nLen < 1e-5f || Mathf.Abs(n.y / nLen) < 0.5f) continue; // skip vertical skirts
+
+                        Vector3 cen = (v0 + v1 + v2) * (1f / 3f);
+                        if (cen.y < terrain.SampleHeight(cen) - 0.02f) continue; // skip buried skirt
+
+                        meshTopArea += 0.5f * Mathf.Abs((v1.x - v0.x) * (v2.z - v0.z) - (v2.x - v0.x) * (v1.z - v0.z));
+                    }
+
+                    float coverage = meshTopArea / freeArea;
+                    if (coverage < 0.65f)
+                    {
+                        coverageViolations.Add(
+                            $"{pz.Id} ({expectedGoName}): coverage={coverage * 100f:F1}% < 65.0% (meshTopArea={meshTopArea:F0}m2, freePolyArea={freeArea:F0}m2, polyArea={polyArea:F0}m2).");
+                    }
+                }
+            }
+
+            Assert.That(checkedPavedZones, Is.GreaterThanOrEqualTo(1), $"{scenePath}: Expected >= 1 pavedZone audited.");
+            Assert.That(coverageViolations, Is.Empty,
+                $"{scenePath}: PavedZone coverage regression (subGuard drop):\n{FormatSample(coverageViolations)}");
+            Assert.That(pzSlopeViolations, Is.Empty,
+                $"{scenePath}: PavedZone interior slope exceeds 12.0°:\n{FormatSample(pzSlopeViolations)}");
+
+            // -----------------------------------------------------------------
+            // 3. Zero road intrusions across sidewalks, alleys, paved zones,
+            //    access aprons, walkways & driveways against main/side/highway
+            // -----------------------------------------------------------------
+            int checkedSurfaceMeshes = 0;
+            var roadIntrusionViolations = new List<string>();
+            foreach (MeshFilter mf in env.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf == null || mf.sharedMesh == null) continue;
+                string mn = mf.gameObject.name;
+                bool isTarget =
+                    mn == "Sidewalks_AllRoads_3D" ||
+                    mn == "Alleys_3D" ||
+                    mn == "Alleys_Cobble_3D" ||
+                    mn == "Walkways_Pavers_3D" ||
+                    mn == "Driveways_Pavers_3D" ||
+                    mn == "ParkingLot_Asphalt_3D" ||
+                    (mn.StartsWith("PavedZone_", StringComparison.Ordinal) &&
+                     mn.EndsWith("_3D", StringComparison.Ordinal) &&
+                     mn != "PavedZones_Edging_3D" &&
+                     mn != "PavedZone_Access_Edging_3D");
+                if (!isTarget) continue;
+
+                checkedSurfaceMeshes++;
+                Mesh mesh = mf.sharedMesh;
+                Vector3[] verts = mesh.vertices;
+                int[] tris = mesh.triangles;
+                Transform tf = mf.transform;
+
+                for (int ti = 0; ti + 2 < tris.Length; ti += 3)
+                {
+                    Vector3 v0 = tf.TransformPoint(verts[tris[ti]]);
+                    Vector3 v1 = tf.TransformPoint(verts[tris[ti + 1]]);
+                    Vector3 v2 = tf.TransformPoint(verts[tris[ti + 2]]);
+                    Vector3 n = Vector3.Cross(v1 - v0, v2 - v0);
+                    float nLen = n.magnitude;
+                    if (nLen < 1e-5f || Mathf.Abs(n.y / nLen) < 0.5f) continue;
+
+                    float area2d = 0.5f * Mathf.Abs((v1.x - v0.x) * (v2.z - v0.z) - (v2.x - v0.x) * (v1.z - v0.z));
+                    if (area2d < 0.02f) continue;
+
+                    Vector3 cen3 = (v0 + v1 + v2) * (1f / 3f);
+                    if (cen3.y < terrain.SampleHeight(cen3) - 0.02f) continue;
+
+                    Vector2 cen2 = new Vector2(cen3.x, cen3.z);
+                    float clearance = MinSignedClearanceToMajorRoads(cen2, data.Roads);
+                    if (clearance < -0.08f)
+                    {
+                        roadIntrusionViolations.Add(
+                            $"{mn}: centroid ({cen2.x:F2},{cen2.y:F2}) intrudes {-clearance:F2}m into carriageway (area={area2d:F2}m2).");
+                        if (roadIntrusionViolations.Count >= 40) break;
+                    }
+                }
+            }
+
+            Assert.That(checkedSurfaceMeshes, Is.GreaterThanOrEqualTo(4),
+                $"{scenePath}: Expected >= 4 surface meshes checked for road intrusions, found {checkedSurfaceMeshes}.");
+            Assert.That(roadIntrusionViolations, Is.Empty,
+                $"{scenePath}: Found surface triangle(s) intruding into road carriageway (>0.08m):\n{FormatSample(roadIntrusionViolations)}");
+
+            // -----------------------------------------------------------------
+            // 4. Road cross-slope <= 3.5 deg (main_road, side_street, highway)
+            //    outside bridges/overpasses/waterways & intersections,
+            //    plus Building-to-road clearance >= 0.5m
+            // -----------------------------------------------------------------
+            bool IsExcludedFromCrossSlope(Vector2 pt, int selfIdx)
+            {
+                for (int oi = 0; oi < data.Roads.Count; oi++)
+                {
+                    if (oi == selfIdx) continue;
+                    RoadDef other = data.Roads[oi];
+                    if (other.Kind != "main_road" && other.Kind != "side_street" && other.Kind != "highway") continue;
+                    float padHalfW = other.Width * 0.5f + 1.0f;
+                    for (int si = 0; si < other.Points.Count - 1; si++)
+                    {
+                        if (DistToSegment2D(pt, other.Points[si], other.Points[si + 1]) <= padHalfW)
+                            return true;
+                    }
+                }
+                for (int bi = 0; bi < data.Bridges.Count; bi++)
+                {
+                    PolishBridgeDef br = data.Bridges[bi];
+                    if (DistToSegment2D(pt, br.Start, br.End) <= br.Width * 0.5f + 10.0f)
+                        return true;
+                }
+                for (int wi = 0; wi < data.Waterways.Count; wi++)
+                {
+                    PolishWaterwayDef ww = data.Waterways[wi];
+                    float pad = ww.Width * 0.5f + 6.0f;
+                    for (int si = 0; si < ww.Points.Count - 1; si++)
+                    {
+                        if (DistToSegment2D(pt, ww.Points[si], ww.Points[si + 1]) <= pad)
+                            return true;
+                    }
+                }
+                return false;
+            }
+
+            int sampledCrossSections = 0;
+            var crossSlopeViolations = new List<string>();
+            for (int ri = 0; ri < data.Roads.Count; ri++)
+            {
+                RoadDef rd = data.Roads[ri];
+                if (rd.Kind != "main_road" && rd.Kind != "side_street" && rd.Kind != "highway") continue;
+                float sampleHalfW = Mathf.Max(1.0f, rd.Width * 0.5f - 0.5f);
+                float span = sampleHalfW * 2f;
+
+                for (int si = 0; si < rd.Points.Count - 1; si++)
+                {
+                    Vector2 a = rd.Points[si];
+                    Vector2 b = rd.Points[si + 1];
+                    Vector2 delta = b - a;
+                    float segLen = delta.magnitude;
+                    if (segLen < 1.0f) continue;
+                    Vector2 dir = delta / segLen;
+                    Vector2 perp = new Vector2(-dir.y, dir.x);
+
+                    float startDist = segLen >= 4.0f ? 2.0f : segLen * 0.5f;
+                    float endDist = segLen >= 4.0f ? segLen - 2.0f : segLen * 0.5f;
+                    for (float d = startDist; d <= endDist + 0.01f; d += 4.0f)
+                    {
+                        Vector2 p = a + dir * d;
+                        Vector2 pL = p - perp * sampleHalfW;
+                        Vector2 pR = p + perp * sampleHalfW;
+                        if (IsExcludedFromCrossSlope(p, ri) || IsExcludedFromCrossSlope(pL, ri) || IsExcludedFromCrossSlope(pR, ri))
+                            continue;
+
+                        float hL = terrain.SampleHeight(new Vector3(Mathf.Clamp(pL.x, 1f, worldSize - 1f), 0f, Mathf.Clamp(pL.y, 1f, worldSize - 1f)));
+                        float hR = terrain.SampleHeight(new Vector3(Mathf.Clamp(pR.x, 1f, worldSize - 1f), 0f, Mathf.Clamp(pR.y, 1f, worldSize - 1f)));
+                        float deg = Mathf.Atan2(Mathf.Abs(hR - hL), span) * Mathf.Rad2Deg;
+                        sampledCrossSections++;
+                        if (deg > 3.5f)
+                        {
+                            crossSlopeViolations.Add(
+                                $"{rd.Id} ({rd.Kind}) at ({p.x:F1},{p.y:F1}): cross-slope={deg:F2}° > 3.50° (hL={hL:F2}, hR={hR:F2}, span={span:F1}m).");
+                        }
+                    }
+                }
+            }
+
+            Assert.That(sampledCrossSections, Is.GreaterThanOrEqualTo(30),
+                $"{scenePath}: Expected >= 30 road cross-slope samples, got {sampledCrossSections}.");
+            Assert.That(crossSlopeViolations, Is.Empty,
+                $"{scenePath}: Road cross-slope exceeds 3.5°:\n{FormatSample(crossSlopeViolations)}");
+
+            var buildingRoadViolations = new List<string>();
+            for (int bi = 0; bi < data.BuildingEntries.Count; bi++)
+            {
+                PolishBuildingEntry be = data.BuildingEntries[bi];
+                WorldObb2D bObb = be.Obb;
+                float bestDist = float.MaxValue;
+                string bestRoadId = string.Empty;
+
+                for (int ri = 0; ri < data.Roads.Count; ri++)
+                {
+                    RoadDef rd = data.Roads[ri];
+                    if (rd.Kind != "main_road" && rd.Kind != "side_street" && rd.Kind != "highway") continue;
+                    float hw = rd.Width * 0.5f;
+                    for (int si = 0; si < rd.Points.Count - 1; si++)
+                    {
+                        Vector2 a = rd.Points[si];
+                        Vector2 b = rd.Points[si + 1];
+                        float segLen = Vector2.Distance(a, b);
+                        float d;
+                        if (segLen < 1e-4f)
+                        {
+                            d = bObb.DistanceToPoint(a.x, a.y) - hw;
+                        }
+                        else
+                        {
+                            Vector2 dir = (b - a) / segLen;
+                            Vector2 mid = 0.5f * (a + b);
+                            WorldObb2D segObb = new WorldObb2D(mid.x, mid.y, segLen * 0.5f, hw, dir.x, dir.y);
+                            d = WorldObb2D.Distance(in bObb, in segObb);
+                        }
+                        if (d < bestDist)
+                        {
+                            bestDist = d;
+                            bestRoadId = rd.Id;
+                        }
+                    }
+                }
+
+                if (bestDist < 0.5f)
+                {
+                    buildingRoadViolations.Add(
+                        $"{be.Id}: clearance={bestDist:F2}m < 0.50m to road '{bestRoadId}'.");
+                }
+            }
+
+            Assert.That(data.BuildingEntries.Count, Is.GreaterThanOrEqualTo(40),
+                $"{scenePath}: Expected >= 40 buildings for road-clearance check, got {data.BuildingEntries.Count}.");
+            Assert.That(buildingRoadViolations, Is.Empty,
+                $"{scenePath}: Building(s) too close to / overlapping road carriageway (<0.5m):\n{FormatSample(buildingRoadViolations)}");
+
+            // -----------------------------------------------------------------
+            // 5. Environment placement realism:
+            //    - Trees outside Map03 river water
+            //    - Trees outside Map05 6-track rail corridor + Mat_V4_Rail_BallastGravel active
+            //    - No duplicate street/courtyard lamps closer than 4.0m
+            // -----------------------------------------------------------------
+            List<Transform> treeRoots = CollectTreeRoots(env.transform);
+
+            if (data.Waterways.Count > 0)
+            {
+                var treeWaterViolations = new List<string>();
+                for (int wi = 0; wi < data.Waterways.Count; wi++)
+                {
+                    PolishWaterwayDef ww = data.Waterways[wi];
+                    float whw = ww.Width * 0.5f;
+                    var waterVerts = new List<Vector3>();
+                    if (meshFiltersByName.TryGetValue($"Waterway_{ww.Id}_3D", out MeshFilter wmf) && wmf != null && wmf.sharedMesh != null)
+                    {
+                        Vector3[] rawVerts = wmf.sharedMesh.vertices;
+                        Transform wtf = wmf.transform;
+                        waterVerts.Capacity = rawVerts.Length;
+                        for (int vi = 0; vi < rawVerts.Length; vi++)
+                        {
+                            waterVerts.Add(wtf.TransformPoint(rawVerts[vi]));
+                        }
+                    }
+
+                    for (int ti = 0; ti < treeRoots.Count; ti++)
+                    {
+                        Transform tr = treeRoots[ti];
+                        Vector2 tp = new Vector2(tr.position.x, tr.position.z);
+                        float minDist = float.MaxValue;
+                        for (int si = 0; si < ww.Points.Count - 1; si++)
+                        {
+                            float d = DistToSegment2D(tp, ww.Points[si], ww.Points[si + 1]);
+                            if (d < minDist) minDist = d;
+                        }
+                        if (minDist < whw + 3.0f)
+                        {
+                            treeWaterViolations.Add($"{tr.name} at ({tp.x:F1},{tp.y:F1}): dist={minDist:F2}m < {whw + 3.0f:F2}m inside river '{ww.Id}'.");
+                            continue;
+                        }
+                        if (minDist < whw + 15.0f && waterVerts.Count > 0)
+                        {
+                            float localWaterY = waterVerts[0].y;
+                            float bestVDistSq = float.MaxValue;
+                            for (int vi = 0; vi < waterVerts.Count; vi++)
+                            {
+                                float dx = waterVerts[vi].x - tp.x;
+                                float dz = waterVerts[vi].z - tp.y;
+                                float dSq = dx * dx + dz * dz;
+                                if (dSq < bestVDistSq)
+                                {
+                                    bestVDistSq = dSq;
+                                    localWaterY = waterVerts[vi].y;
+                                }
+                            }
+                            float treeBaseY = terrain.SampleHeight(new Vector3(tp.x, 0f, tp.y));
+                            if (treeBaseY < localWaterY + 0.35f)
+                            {
+                                treeWaterViolations.Add(
+                                    $"{tr.name} at ({tp.x:F1},{tp.y:F1}): baseY={treeBaseY:F2}m < waterY+0.35 ({localWaterY + 0.35f:F2}m) near river '{ww.Id}'.");
+                            }
+                        }
+                    }
+                }
+                Assert.That(treeWaterViolations, Is.Empty,
+                    $"{scenePath}: Found tree(s) in river water or flooded bank:\n{FormatSample(treeWaterViolations)}");
+            }
+
+            if (data.RailTracks.Count > 0)
+            {
+                Assert.That(hasRailBallastGravel, Is.True,
+                    $"{scenePath}: Expected Railyard_BallastBed_3D or RailTrack_* to use Mat_V4_Rail_BallastGravel.");
+
+                float minRailZ = float.MaxValue;
+                float maxRailZ = float.MinValue;
+                float maxTrackHW = 0f;
+                for (int rti = 0; rti < data.RailTracks.Count; rti++)
+                {
+                    PolishRailTrackDef rt = data.RailTracks[rti];
+                    if (rt.Width * 0.5f > maxTrackHW) maxTrackHW = rt.Width * 0.5f;
+                    for (int pi = 0; pi < rt.Points.Count; pi++)
+                    {
+                        float rz = rt.Points[pi].y;
+                        if (rz < minRailZ) minRailZ = rz;
+                        if (rz > maxRailZ) maxRailZ = rz;
+                    }
+                }
+
+                var treeRailViolations = new List<string>();
+                for (int ti = 0; ti < treeRoots.Count; ti++)
+                {
+                    Transform tr = treeRoots[ti];
+                    Vector2 tp = new Vector2(tr.position.x, tr.position.z);
+
+                    bool hitTrack = false;
+                    for (int rti = 0; rti < data.RailTracks.Count; rti++)
+                    {
+                        PolishRailTrackDef rt = data.RailTracks[rti];
+                        float lim = rt.Width * 0.5f + 1.5f;
+                        for (int si = 0; si < rt.Points.Count - 1; si++)
+                        {
+                            float d = DistToSegment2D(tp, rt.Points[si], rt.Points[si + 1]);
+                            if (d < lim)
+                            {
+                                treeRailViolations.Add($"{tr.name} at ({tp.x:F1},{tp.y:F1}): dist={d:F2}m < {lim:F2}m to rail track '{rt.Id}'.");
+                                hitTrack = true;
+                                break;
+                            }
+                        }
+                        if (hitTrack) break;
+                    }
+                    if (hitTrack) continue;
+
+                    if (data.RailTracks.Count >= 2 && tp.y >= minRailZ - 2.0f && tp.y <= maxRailZ + 2.0f)
+                    {
+                        float westX = float.MaxValue;
+                        float eastX = float.MinValue;
+                        int crossingTracks = 0;
+                        for (int rti = 0; rti < data.RailTracks.Count; rti++)
+                        {
+                            PolishRailTrackDef rt = data.RailTracks[rti];
+                            for (int si = 0; si < rt.Points.Count - 1; si++)
+                            {
+                                Vector2 a = rt.Points[si];
+                                Vector2 b = rt.Points[si + 1];
+                                float segMinZ = Mathf.Min(a.y, b.y);
+                                float segMaxZ = Mathf.Max(a.y, b.y);
+                                if (tp.y < segMinZ || tp.y > segMaxZ) continue;
+                                float dz = b.y - a.y;
+                                float xAtZ = Mathf.Abs(dz) < 1e-4f ? 0.5f * (a.x + b.x) : Mathf.Lerp(a.x, b.x, (tp.y - a.y) / dz);
+                                if (xAtZ < westX) westX = xAtZ;
+                                if (xAtZ > eastX) eastX = xAtZ;
+                                crossingTracks++;
+                                break;
+                            }
+                        }
+                        if (crossingTracks >= 2 && tp.x >= westX - maxTrackHW - 0.5f && tp.x <= eastX + maxTrackHW + 0.5f)
+                        {
+                            treeRailViolations.Add(
+                                $"{tr.name} at ({tp.x:F1},{tp.y:F1}): sits inside rail corridor x=[{westX - maxTrackHW:F1}, {eastX + maxTrackHW:F1}].");
+                        }
+                    }
+                }
+                Assert.That(treeRailViolations, Is.Empty,
+                    $"{scenePath}: Found tree(s) inside rail track corridor:\n{FormatSample(treeRailViolations)}");
+            }
+
+            // Duplicate street/courtyard lamps (< 4.0m apart)
+            List<Transform> lampRoots = CollectStreetAndCourtyardLampRoots(env.transform);
+            Assert.That(lampRoots.Count, Is.GreaterThanOrEqualTo(10),
+                $"{scenePath}: Expected >= 10 street/courtyard lamps, found {lampRoots.Count}.");
+            var dupLampViolations = new List<string>();
+            for (int i = 0; i < lampRoots.Count; i++)
+            {
+                Vector2 pi = new Vector2(lampRoots[i].position.x, lampRoots[i].position.z);
+                for (int j = i + 1; j < lampRoots.Count; j++)
+                {
+                    Vector2 pj = new Vector2(lampRoots[j].position.x, lampRoots[j].position.z);
+                    float d = Vector2.Distance(pi, pj);
+                    if (d < 4.0f)
+                    {
+                        dupLampViolations.Add(
+                            $"{lampRoots[i].name} ({pi.x:F1},{pi.y:F1}) <-> {lampRoots[j].name} ({pj.x:F1},{pj.y:F1}) dist={d:F2}m < 4.00m.");
+                    }
+                }
+            }
+            Assert.That(dupLampViolations, Is.Empty,
+                $"{scenePath}: Found duplicate/overlapping street or courtyard lamps (<4.0m):\n{FormatSample(dupLampViolations)}");
+
+            string summary =
+                $"[V4 POLISH AUDIT] {scenePath}: {v4ArchGroundMats.Count} Mat_V4_* mats ({newPolishMatsFound.Count} new polish active), " +
+                $"{checkedPavedZones} pavedZones (>=65% coverage & <=12° slope), {checkedSurfaceMeshes} surface meshes (0 road intrusions), " +
+                $"{sampledCrossSections} cross-sections (<=3.5°), {data.BuildingEntries.Count} buildings (>=0.5m road clearance), " +
+                $"{treeRoots.Count} trees & {lampRoots.Count} lamps OK.";
+            TestContext.Out.WriteLine(summary);
+            Debug.Log(summary);
+        }
+
+        private sealed class PolishPavedZoneDef
+        {
+            public string Id;
+            public List<Vector2> Polygon = new List<Vector2>();
+        }
+
+        private sealed class PolishBuildingEntry
+        {
+            public string Id;
+            public WorldObb2D Obb;
+        }
+
+        private sealed class PolishWaterwayDef
+        {
+            public string Id;
+            public float Width;
+            public List<Vector2> Points = new List<Vector2>();
+        }
+
+        private sealed class PolishBridgeDef
+        {
+            public Vector2 Start;
+            public Vector2 End;
+            public float Width;
+        }
+
+        private sealed class PolishBasinDef
+        {
+            public bool IsCircular;
+            public Vector2 Center;
+            public float Radius;
+            public WorldObb2D RectObb;
+        }
+
+        private sealed class PolishHelipadDef
+        {
+            public Vector2 Center;
+            public float Radius;
+        }
+
+        private sealed class PolishRailTrackDef
+        {
+            public string Id;
+            public float Width;
+            public List<Vector2> Points = new List<Vector2>();
+        }
+
+        private sealed class PolishWorldData
+        {
+            public List<RoadDef> Roads = new List<RoadDef>();
+            public List<PolishPavedZoneDef> PavedZones = new List<PolishPavedZoneDef>();
+            public List<PolishBuildingEntry> BuildingEntries = new List<PolishBuildingEntry>();
+            public List<WorldObb2D> BuildingObbs = new List<WorldObb2D>();
+            public List<PolishWaterwayDef> Waterways = new List<PolishWaterwayDef>();
+            public List<PolishBridgeDef> Bridges = new List<PolishBridgeDef>();
+            public List<PolishBasinDef> ClarifierBasins = new List<PolishBasinDef>();
+            public List<PolishHelipadDef> Helipads = new List<PolishHelipadDef>();
+            public List<PolishRailTrackDef> RailTracks = new List<PolishRailTrackDef>();
+        }
+
+        private static PolishWorldData LoadPolishWorldData(string worldMasterRelPath)
+        {
+            Assert.That(File.Exists(worldMasterRelPath), Is.True, $"Missing world_master.json at {worldMasterRelPath}");
+            string json = File.ReadAllText(worldMasterRelPath, Encoding.UTF8);
+            var root = AuditJsonParser.Parse(json) as Dictionary<string, object>;
+            Assert.That(root, Is.Not.Null, $"Failed to parse JSON root: {worldMasterRelPath}");
+
+            var data = new PolishWorldData
+            {
+                Roads = LoadRoadsFromWorldMaster(worldMasterRelPath),
+            };
+
+            if (root.TryGetValue("pavedZones", out object pzObj) && pzObj is List<object> pzList)
+            {
+                foreach (object item in pzList)
+                {
+                    if (!(item is Dictionary<string, object> pz)) continue;
+                    var def = new PolishPavedZoneDef
+                    {
+                        Id = pz.TryGetValue("id", out object idO) ? Convert.ToString(idO, CultureInfo.InvariantCulture) : string.Empty,
+                    };
+                    if (pz.TryGetValue("polygon", out object polyObj) && polyObj is List<object> polyList)
+                    {
+                        foreach (object ptObj in polyList)
+                        {
+                            if (ptObj is List<object> pair && pair.Count >= 2)
+                            {
+                                def.Polygon.Add(new Vector2(
+                                    Convert.ToSingle(pair[0], CultureInfo.InvariantCulture),
+                                    Convert.ToSingle(pair[1], CultureInfo.InvariantCulture)));
+                            }
+                        }
+                    }
+                    if (!string.IsNullOrEmpty(def.Id) && def.Polygon.Count >= 3)
+                        data.PavedZones.Add(def);
+                }
+            }
+
+            void ReadBuildings(string key)
+            {
+                if (!root.TryGetValue(key, out object listObj) || !(listObj is List<object> list)) return;
+                foreach (object item in list)
+                {
+                    if (!(item is Dictionary<string, object> b)) continue;
+                    if (!TryReadVec2(b, "center", out Vector2 center)) continue;
+                    float fpW = 10f, fpD = 10f;
+                    if (b.TryGetValue("footprintMeters", out object fpObj) && fpObj is List<object> fp && fp.Count >= 2)
+                    {
+                        fpW = Convert.ToSingle(fp[0], CultureInfo.InvariantCulture);
+                        fpD = Convert.ToSingle(fp[1], CultureInfo.InvariantCulture);
+                    }
+                    float rotY = b.TryGetValue("rotationY", out object rObj) && rObj != null
+                        ? Convert.ToSingle(rObj, CultureInfo.InvariantCulture)
+                        : 0f;
+                    string id = b.TryGetValue("id", out object idO) ? Convert.ToString(idO, CultureInfo.InvariantCulture) : key;
+                    WorldObb2D obb = WorldObb2D.FromCenterExtentsYaw(center.x, center.y, fpW * 0.5f, fpD * 0.5f, rotY);
+                    data.BuildingEntries.Add(new PolishBuildingEntry { Id = id, Obb = obb });
+                    data.BuildingObbs.Add(obb);
+                }
+            }
+
+            ReadBuildings("pois");
+            ReadBuildings("archetypeBuildings");
+
+            if (root.TryGetValue("sectorFeatures", out object sfObj) && sfObj is Dictionary<string, object> sf)
+            {
+                if (sf.TryGetValue("waterways", out object wwObj) && wwObj is List<object> wwList)
+                {
+                    foreach (object item in wwList)
+                    {
+                        if (!(item is Dictionary<string, object> w)) continue;
+                        var def = new PolishWaterwayDef
+                        {
+                            Id = w.TryGetValue("id", out object idO) ? Convert.ToString(idO, CultureInfo.InvariantCulture) : string.Empty,
+                            Width = w.TryGetValue("widthMeters", out object wO) ? Convert.ToSingle(wO, CultureInfo.InvariantCulture) : 20f,
+                        };
+                        if (w.TryGetValue("points", out object ptsObj) && ptsObj is List<object> pts)
+                        {
+                            foreach (object ptObj in pts)
+                            {
+                                if (ptObj is List<object> pair && pair.Count >= 2)
+                                {
+                                    def.Points.Add(new Vector2(
+                                        Convert.ToSingle(pair[0], CultureInfo.InvariantCulture),
+                                        Convert.ToSingle(pair[1], CultureInfo.InvariantCulture)));
+                                }
+                            }
+                        }
+                        if (def.Points.Count >= 2) data.Waterways.Add(def);
+                    }
+                }
+
+                if (sf.TryGetValue("bridges", out object brObj) && brObj is List<object> brList)
+                {
+                    foreach (object item in brList)
+                    {
+                        if (!(item is Dictionary<string, object> br)) continue;
+                        if (TryReadVec2(br, "start", out Vector2 st) && TryReadVec2(br, "end", out Vector2 en))
+                        {
+                            data.Bridges.Add(new PolishBridgeDef
+                            {
+                                Start = st,
+                                End = en,
+                                Width = br.TryGetValue("widthMeters", out object wO) ? Convert.ToSingle(wO, CultureInfo.InvariantCulture) : 8f,
+                            });
+                        }
+                    }
+                }
+
+                if (sf.TryGetValue("clarifierBasins", out object cbObj) && cbObj is List<object> cbList)
+                {
+                    foreach (object item in cbList)
+                    {
+                        if (!(item is Dictionary<string, object> cb)) continue;
+                        if (!TryReadVec2(cb, "center", out Vector2 center)) continue;
+                        string kind = cb.TryGetValue("kind", out object kO) ? Convert.ToString(kO, CultureInfo.InvariantCulture) : "circular";
+                        if (string.Equals(kind, "circular", StringComparison.OrdinalIgnoreCase))
+                        {
+                            data.ClarifierBasins.Add(new PolishBasinDef
+                            {
+                                IsCircular = true,
+                                Center = center,
+                                Radius = cb.TryGetValue("radiusMeters", out object rO) ? Convert.ToSingle(rO, CultureInfo.InvariantCulture) : 12f,
+                            });
+                        }
+                        else if (cb.TryGetValue("sizeMeters", out object szObj) && szObj is List<object> sz && sz.Count >= 2)
+                        {
+                            float w = Convert.ToSingle(sz[0], CultureInfo.InvariantCulture);
+                            float d = Convert.ToSingle(sz[1], CultureInfo.InvariantCulture);
+                            float rotY = cb.TryGetValue("rotationY", out object rO) && rO != null
+                                ? Convert.ToSingle(rO, CultureInfo.InvariantCulture)
+                                : 0f;
+                            data.ClarifierBasins.Add(new PolishBasinDef
+                            {
+                                IsCircular = false,
+                                Center = center,
+                                RectObb = WorldObb2D.FromCenterExtentsYaw(center.x, center.y, w * 0.5f, d * 0.5f, rotY),
+                            });
+                        }
+                    }
+                }
+
+                if (sf.TryGetValue("helipads", out object hpObj) && hpObj is List<object> hpList)
+                {
+                    foreach (object item in hpList)
+                    {
+                        if (!(item is Dictionary<string, object> hp)) continue;
+                        if (TryReadVec2(hp, "center", out Vector2 center))
+                        {
+                            data.Helipads.Add(new PolishHelipadDef
+                            {
+                                Center = center,
+                                Radius = hp.TryGetValue("radiusMeters", out object rO) ? Convert.ToSingle(rO, CultureInfo.InvariantCulture) : 12f,
+                            });
+                        }
+                    }
+                }
+
+                if (sf.TryGetValue("railTracks", out object rtObj) && rtObj is List<object> rtList)
+                {
+                    foreach (object item in rtList)
+                    {
+                        if (!(item is Dictionary<string, object> rt)) continue;
+                        var def = new PolishRailTrackDef
+                        {
+                            Id = rt.TryGetValue("id", out object idO) ? Convert.ToString(idO, CultureInfo.InvariantCulture) : string.Empty,
+                            Width = rt.TryGetValue("widthMeters", out object wO) ? Convert.ToSingle(wO, CultureInfo.InvariantCulture) : 4.4f,
+                        };
+                        if (rt.TryGetValue("points", out object ptsObj) && ptsObj is List<object> pts)
+                        {
+                            foreach (object ptObj in pts)
+                            {
+                                if (ptObj is List<object> pair && pair.Count >= 2)
+                                {
+                                    def.Points.Add(new Vector2(
+                                        Convert.ToSingle(pair[0], CultureInfo.InvariantCulture),
+                                        Convert.ToSingle(pair[1], CultureInfo.InvariantCulture)));
+                                }
+                            }
+                        }
+                        if (def.Points.Count >= 2) data.RailTracks.Add(def);
+                    }
+                }
+            }
+
+            return data;
+        }
+
+        private static bool IsPavedZoneSurfaceObject(Transform tf, Transform envRoot)
+        {
+            Transform cur = tf;
+            while (cur != null && cur != envRoot)
+            {
+                string n = cur.name;
+                if (n == "ParkingLot_Asphalt_3D" ||
+                    (n.StartsWith("PavedZone_", StringComparison.Ordinal) &&
+                     n.EndsWith("_3D", StringComparison.Ordinal) &&
+                     n != "PavedZones_Edging_3D" &&
+                     n != "PavedZone_Access_Edging_3D"))
+                {
+                    return true;
+                }
+                cur = cur.parent;
+            }
+            return false;
+        }
+
+        private static bool IsRailSurfaceOrTrackObject(Transform tf, Transform envRoot)
+        {
+            Transform cur = tf;
+            while (cur != null && cur != envRoot)
+            {
+                string n = cur.name;
+                if (n == "Railyard_BallastBed_3D" || n.StartsWith("RailTrack_", StringComparison.Ordinal))
+                    return true;
+                cur = cur.parent;
+            }
+            return false;
+        }
+
+        private static bool IsVehicleOrVehiclePrefabDescendant(Transform tf, Transform envRoot)
+        {
+            Transform cur = tf;
+            while (cur != null && cur != envRoot)
+            {
+                if (IsVehicleObjectName(cur.name)) return true;
+                UnityEngine.Object src = PrefabUtility.GetCorrespondingObjectFromSource(cur.gameObject);
+                if (src != null && IsVehicleObjectName(src.name)) return true;
+                cur = cur.parent;
+            }
+            return false;
+        }
+
+        private static bool IsV4ArchRoofGroundMaterial(string matName)
+        {
+            if (string.IsNullOrEmpty(matName)) return false;
+            for (int i = 0; i < V4ArchRoofGroundPrefixes.Length; i++)
+            {
+                if (matName.StartsWith(V4ArchRoofGroundPrefixes[i], StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool IsNewV4PolishMaterial(string matName)
+        {
+            if (string.IsNullOrEmpty(matName)) return false;
+            for (int i = 0; i < NewV4PolishMaterialPrefixes.Length; i++)
+            {
+                if (matName.StartsWith(NewV4PolishMaterialPrefixes[i], StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool IsTreeRootName(string name)
+        {
+            // Case-sensitive "Tree" so "StreetsAndVehicles" / "StreetLamp" / "StreetProp" NEVER match ("S[tree]t")!
+            return !string.IsNullOrEmpty(name) && name.IndexOf("Tree", StringComparison.Ordinal) >= 0;
+        }
+
+        private static List<Transform> CollectTreeRoots(Transform envRoot)
+        {
+            var result = new List<Transform>();
+            Transform dressing = envRoot.Find("SetDressing");
+            if (dressing == null) return result;
+            foreach (Transform t in dressing.GetComponentsInChildren<Transform>(false))
+            {
+                if (t == dressing || !IsTreeRootName(t.name)) continue;
+                bool ancestorIsTree = false;
+                Transform p = t.parent;
+                while (p != null && p != dressing)
+                {
+                    if (IsTreeRootName(p.name)) { ancestorIsTree = true; break; }
+                    p = p.parent;
+                }
+                if (!ancestorIsTree) result.Add(t);
+            }
+            return result;
+        }
+
+        private static bool IsLampRootName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            return name.StartsWith("Lamp_", StringComparison.Ordinal) ||
+                   name.StartsWith("ParkingLot_Lamp_", StringComparison.Ordinal) ||
+                   name.StartsWith("CourtyardLamp_", StringComparison.Ordinal) ||
+                   name.StartsWith("StreetLamp", StringComparison.Ordinal);
+        }
+
+        private static List<Transform> CollectStreetAndCourtyardLampRoots(Transform envRoot)
+        {
+            var result = new List<Transform>();
+            Transform dressing = envRoot.Find("SetDressing");
+            if (dressing == null) return result;
+            foreach (Transform t in dressing.GetComponentsInChildren<Transform>(false))
+            {
+                if (t == dressing || !IsLampRootName(t.name)) continue;
+                bool ancestorIsLamp = false;
+                Transform p = t.parent;
+                while (p != null && p != dressing)
+                {
+                    if (IsLampRootName(p.name)) { ancestorIsLamp = true; break; }
+                    p = p.parent;
+                }
+                if (!ancestorIsLamp) result.Add(t);
+            }
+            return result;
+        }
+
+        private static Transform FindChildByNameRecursive(Transform root, string exactName)
+        {
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (string.Equals(t.name, exactName, StringComparison.Ordinal))
+                    return t;
+            }
+            return null;
+        }
+
+        private static float ComputePolygonArea2D(List<Vector2> poly)
+        {
+            if (poly == null || poly.Count < 3) return 0f;
+            double sum = 0.0;
+            for (int i = 0; i < poly.Count; i++)
+            {
+                Vector2 a = poly[i];
+                Vector2 b = poly[(i + 1) % poly.Count];
+                sum += (double)a.x * b.y - (double)b.x * a.y;
+            }
+            return (float)(0.5 * Math.Abs(sum));
+        }
+
+        private static bool IsPointInPolygon2D(Vector2 p, List<Vector2> poly)
+        {
+            bool inside = false;
+            int n = poly.Count;
+            for (int i = 0, j = n - 1; i < n; j = i++)
+            {
+                Vector2 a = poly[i];
+                Vector2 b = poly[j];
+                bool intersect = ((a.y > p.y) != (b.y > p.y)) &&
+                                 (p.x < (b.x - a.x) * (p.y - a.y) / ((b.y - a.y) + 1e-12f) + a.x);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
+        private static float MinDistToPolygonEdges2D(Vector2 p, List<Vector2> poly)
+        {
+            float best = float.MaxValue;
+            int n = poly.Count;
+            for (int i = 0; i < n; i++)
+            {
+                float d = DistToSegment2D(p, poly[i], poly[(i + 1) % n]);
+                if (d < best) best = d;
+            }
+            return best;
+        }
+
+        private static float MinSignedClearanceToMajorRoads(Vector2 p, List<RoadDef> roads)
+        {
+            float best = float.MaxValue;
+            for (int ri = 0; ri < roads.Count; ri++)
+            {
+                RoadDef rd = roads[ri];
+                if (rd.Kind != "main_road" && rd.Kind != "side_street" && rd.Kind != "highway") continue;
+                float hw = rd.Width * 0.5f;
+                for (int si = 0; si < rd.Points.Count - 1; si++)
+                {
+                    float d = DistToSegment2D(p, rd.Points[si], rd.Points[si + 1]) - hw;
+                    if (d < best) best = d;
+                }
+            }
+            return best;
+        }
+
+        private static bool IsPointInsideAnyRoad(Vector2 p, List<RoadDef> roads, bool includeAlleys, float margin)
+        {
+            for (int ri = 0; ri < roads.Count; ri++)
+            {
+                RoadDef rd = roads[ri];
+                bool match = rd.Kind == "main_road" || rd.Kind == "side_street" || rd.Kind == "highway" || (includeAlleys && rd.Kind == "alley");
+                if (!match) continue;
+                float lim = rd.Width * 0.5f + margin;
+                for (int si = 0; si < rd.Points.Count - 1; si++)
+                {
+                    if (DistToSegment2D(p, rd.Points[si], rd.Points[si + 1]) < lim)
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool IsPointInsideAnyObb(Vector2 p, List<WorldObb2D> obbs, float margin)
+        {
+            for (int i = 0; i < obbs.Count; i++)
+            {
+                if (obbs[i].ContainsPoint(p.x, p.y, margin))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool IsPointInsideWaterwayOrBasinOrHelipad(Vector2 p, PolishWorldData data, float margin)
+        {
+            for (int wi = 0; wi < data.Waterways.Count; wi++)
+            {
+                PolishWaterwayDef ww = data.Waterways[wi];
+                float lim = ww.Width * 0.5f + margin;
+                for (int si = 0; si < ww.Points.Count - 1; si++)
+                {
+                    if (DistToSegment2D(p, ww.Points[si], ww.Points[si + 1]) < lim)
+                        return true;
+                }
+            }
+            for (int ci = 0; ci < data.ClarifierBasins.Count; ci++)
+            {
+                PolishBasinDef cb = data.ClarifierBasins[ci];
+                if (cb.IsCircular)
+                {
+                    if (Vector2.Distance(p, cb.Center) < cb.Radius + margin) return true;
+                }
+                else if (cb.RectObb.ContainsPoint(p.x, p.y, margin))
+                {
+                    return true;
+                }
+            }
+            for (int hi = 0; hi < data.Helipads.Count; hi++)
+            {
+                if (Vector2.Distance(p, data.Helipads[hi].Center) < data.Helipads[hi].Radius + margin)
+                    return true;
+            }
+            return false;
         }
 
         private static int CountApocDressingProps(Transform root)
