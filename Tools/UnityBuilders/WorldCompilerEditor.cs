@@ -12055,14 +12055,14 @@ public static class WorldCompilerEditor
                 string overpassFbx = $"{LandmarkRoot}/Landmark_S05_Overpass_B54.fbx";
                 float opScaleZ = spanLen / 114.0f;
 
-                var bridgeRoot = new GameObject($"Bridge_{br.Id}");
-                bridgeRoot.transform.SetParent(sfRoot, false);
-                bridgeRoot.transform.position = new Vector3(mid.x, baseY, mid.y);
-                bridgeRoot.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                var opBridgeRoot = new GameObject($"Bridge_{br.Id}");
+                opBridgeRoot.transform.SetParent(sfRoot, false);
+                opBridgeRoot.transform.position = new Vector3(mid.x, baseY, mid.y);
+                opBridgeRoot.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
 
                 if (File.Exists(overpassFbx))
                 {
-                    GameObject vis = SpawnModule(overpassFbx, $"BridgeVisual_{br.Id}", bridgeRoot.transform, Vector3.zero, Quaternion.identity, mats, addCollider: false);
+                    GameObject vis = SpawnModule(overpassFbx, $"BridgeVisual_{br.Id}", opBridgeRoot.transform, Vector3.zero, Quaternion.identity, mats, addCollider: false);
                     vis.transform.localScale = new Vector3(1f, 1f, opScaleZ);
                     MarkStaticModule(vis);
                 }
@@ -12077,12 +12077,12 @@ public static class WorldCompilerEditor
                 float opRampEnd = 57.0f * opScaleZ;
                 float opColWidth = Mathf.Max(2.4f, br.Width - 0.8f);
 
-                var deckGo = new GameObject($"BridgeDeck_{br.Id}");
-                deckGo.transform.SetParent(bridgeRoot.transform, false);
-                deckGo.transform.localPosition = new Vector3(0f, opDeckH - opDeckThick * 0.5f, 0f);
-                BoxCollider deckCol = deckGo.AddComponent<BoxCollider>();
-                deckCol.size = new Vector3(opColWidth, opDeckThick, opDeckHalf * 2f + 0.25f);
-                MarkStaticModule(deckGo);
+                var opDeckGo = new GameObject($"BridgeDeck_{br.Id}");
+                opDeckGo.transform.SetParent(opBridgeRoot.transform, false);
+                opDeckGo.transform.localPosition = new Vector3(0f, opDeckH - opDeckThick * 0.5f, 0f);
+                BoxCollider opDeckCol = opDeckGo.AddComponent<BoxCollider>();
+                opDeckCol.size = new Vector3(opColWidth, opDeckThick, opDeckHalf * 2f + 0.25f);
+                MarkStaticModule(opDeckGo);
 
                 void AddOverpassRamp(string rName, float zLow, float yLowLocal, float zHigh, float yHighLocal)
                 {
@@ -12096,7 +12096,7 @@ public static class WorldCompilerEditor
                     if (up.y < 0f) up = -up;
                     up.Normalize();
                     var rampGo = new GameObject(rName);
-                    rampGo.transform.SetParent(bridgeRoot.transform, false);
+                    rampGo.transform.SetParent(opBridgeRoot.transform, false);
                     rampGo.transform.localPosition = 0.5f * (pLow + pHigh) - up * (thick * 0.5f);
                     rampGo.transform.localRotation = Quaternion.LookRotation(fwd, up);
                     BoxCollider bc = rampGo.AddComponent<BoxCollider>();
@@ -12112,7 +12112,7 @@ public static class WorldCompilerEditor
                 {
                     float lat = side * (br.Width * 0.5f - 0.18f);
                     var railGo = new GameObject($"BridgeRail_{(side < 0 ? "L" : "R")}_{br.Id}");
-                    railGo.transform.SetParent(bridgeRoot.transform, false);
+                    railGo.transform.SetParent(opBridgeRoot.transform, false);
                     railGo.transform.localPosition = new Vector3(lat, opDeckH + 0.675f, 0f);
                     BoxCollider railCol = railGo.AddComponent<BoxCollider>();
                     railCol.size = new Vector3(0.35f, 1.35f, opDeckHalf * 2f);
@@ -12120,7 +12120,7 @@ public static class WorldCompilerEditor
                     MarkStaticModule(railGo);
                 }
 
-                MarkStaticModule(bridgeRoot);
+                MarkStaticModule(opBridgeRoot);
                 placed++;
                 continue;
             }
