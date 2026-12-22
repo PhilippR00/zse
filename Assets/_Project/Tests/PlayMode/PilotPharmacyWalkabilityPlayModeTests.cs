@@ -211,6 +211,94 @@ namespace ZSE.Tests.PlayMode
             AssertCompletePath(plazaNav, schuleNav, "Map02 Marktplatz -> Grundschule");
         }
 
+        [UnityTest]
+        public IEnumerator Map03Klaerwerk_ClarifiersBridgesAndMultiPoiNavMeshAreVerified()
+        {
+            AsyncOperation loadOp = SceneManager.LoadSceneAsync("Map03_Klaerwerk", LoadSceneMode.Single);
+            while (loadOp != null && !loadOp.isDone)
+            {
+                yield return null;
+            }
+
+            yield return null;
+
+            LargeMapWorldRuntime runtime = Object.FindAnyObjectByType<LargeMapWorldRuntime>();
+            Assert.That(runtime, Is.Not.Null, "LargeMapWorldRuntime missing in Map03_Klaerwerk.");
+            Assert.That(runtime.PlayerSpawns.Count, Is.EqualTo(4), "Map03_Klaerwerk must expose 4 player spawns.");
+
+            GameObject sectorFeatures = GameObject.Find("Environment/SetDressing/SectorFeatures");
+            Assert.That(sectorFeatures, Is.Not.Null, "Environment/SetDressing/SectorFeatures missing in Map03_Klaerwerk.");
+
+            Transform river = FindDescendantByToken(sectorFeatures.transform, "ww_quarantaene_fluss");
+            Assert.That(river, Is.Not.Null, "Quarantäne-Fluss waterway (ww_quarantaene_fluss) missing under SectorFeatures.");
+
+            Transform bridgeSchleuse = FindDescendantByToken(sectorFeatures.transform, "br_schleusenbruecke");
+            Transform bridgeNordSteg = FindDescendantByToken(sectorFeatures.transform, "br_nord_rohrsteg");
+            Assert.That(bridgeSchleuse, Is.Not.Null, "Schleusenbrücke (br_schleusenbruecke) missing under SectorFeatures.");
+            Assert.That(bridgeNordSteg, Is.Not.Null, "Nord-Rohrsteg bridge (br_nord_rohrsteg) missing under SectorFeatures.");
+
+            string[] clarifierIds =
+            {
+                "cb_round_nw",
+                "cb_round_ne",
+                "cb_round_sw",
+                "cb_round_se",
+                "cb_rect_w",
+                "cb_rect_e",
+            };
+            foreach (string clarifierId in clarifierIds)
+            {
+                Assert.That(FindDescendantByToken(sectorFeatures.transform, clarifierId), Is.Not.Null,
+                    $"Clarifier basin '{clarifierId}' missing under SectorFeatures.");
+            }
+
+            BuildingEnemySpawnZone[] allBuildings = Object.FindObjectsByType<BuildingEnemySpawnZone>(FindObjectsInactive.Exclude);
+            Assert.That(allBuildings.Length, Is.GreaterThanOrEqualTo(10),
+                "Map03_Klaerwerk must contain >= 10 walkable compiled buildings (BuildingEnemySpawnZone).");
+
+            GameObject labor = GameObject.Find("Environment/Buildings/Compiled_building_klaerwerk_labor");
+            GameObject vereinsheim = GameObject.Find("Environment/Buildings/Compiled_building_vereinsheim_triage");
+            GameObject schleuse = GameObject.Find("Environment/Buildings/Compiled_building_schleusenhaus");
+            GameObject ostuferBunker = GameObject.Find("Environment/Buildings/Compiled_building_ostufer_bunker");
+            Assert.That(labor, Is.Not.Null, "Compiled_building_klaerwerk_labor missing.");
+            Assert.That(vereinsheim, Is.Not.Null, "Compiled_building_vereinsheim_triage missing.");
+            Assert.That(schleuse, Is.Not.Null, "Compiled_building_schleusenhaus missing.");
+            Assert.That(ostuferBunker, Is.Not.Null, "Compiled_building_ostufer_bunker missing.");
+
+            Vector3 spawnNav = SampleOnNavMesh(runtime.PlayerSpawns[0].Position, "Map03 NW Spawn");
+            Vector3 laborNav = SampleOnNavMesh(labor.transform.position + new Vector3(-11.0f, 0f, 0f), "Klärwerk Labor West Entrance");
+            Vector3 vereinsheimNav = SampleOnNavMesh(vereinsheim.transform.position + new Vector3(-3.0f, 0f, -7.5f), "Vereinsheim Triage South Veranda");
+            Vector3 schleuseNav = SampleOnNavMesh(schleuse.transform.position + new Vector3(1.0f, 0f, -8.0f), "Schleusenhaus South Forecourt");
+            Vector3 ostuferNav = SampleOnNavMesh(ostuferBunker.transform.position + new Vector3(1.0f, 0f, -7.0f), "Ostufer Bunker South Entrance");
+
+            Vector3 bridgeMidNav = SampleOnNavMesh(new Vector3(469.0f, bridgeSchleuse.position.y, 226.0f), "Schleusenbrücke Mid-Span");
+
+            AssertCompletePath(spawnNav, laborNav, "Map03 Spawn -> poi_klaerwerk_labor");
+            AssertCompletePath(spawnNav, vereinsheimNav, "Map03 Spawn -> poi_vereinsheim_triage");
+            AssertCompletePath(spawnNav, schleuseNav, "Map03 Spawn -> poi_schleusenhaus");
+            AssertCompletePath(schleuseNav, bridgeMidNav, "Map03 poi_schleusenhaus -> Schleusenbrücke");
+            AssertCompletePath(bridgeMidNav, ostuferNav, "Map03 Schleusenbrücke -> poi_ostufer_bunker");
+            AssertCompletePath(spawnNav, ostuferNav, "Map03 Spawn -> Ostufer (poi_ostufer_bunker)");
+        }
+
+        private static Transform FindDescendantByToken(Transform root, string token)
+        {
+            if (root == null || string.IsNullOrEmpty(token))
+            {
+                return null;
+            }
+
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t != root && t.name.IndexOf(token, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return t;
+                }
+            }
+
+            return null;
+        }
+
         private static Vector3 SampleOnNavMesh(Vector3 target, string label)
         {
             bool found = NavMesh.SamplePosition(target, out NavMeshHit hit, 2.5f, NavMesh.AllAreas);

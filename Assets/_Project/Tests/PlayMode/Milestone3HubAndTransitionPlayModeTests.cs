@@ -233,7 +233,7 @@ namespace ZSE.Tests.PlayMode
                 Assert.That(ui.ActiveTab, Is.EqualTo(tabPairs[i].tab));
             }
 
-            // Return to Deploy tab and verify all 6 sector pins (3 Foot, 3 Vehicle, only Sector 01 deployable)
+            // Return to Deploy tab and verify all 6 sector pins (3 Foot, 3 Vehicle, Sectors 01, 02 and 03 deployable)
             ClickButton(ui.Root.Q<Button>("tab-deploy"));
             yield return null;
 
@@ -253,7 +253,7 @@ namespace ZSE.Tests.PlayMode
 
             Assert.That(footCount, Is.EqualTo(3), "Expected 3 Foot sectors.");
             Assert.That(vehicleCount, Is.EqualTo(3), "Expected 3 Vehicle sectors.");
-            Assert.That(playableCount, Is.EqualTo(2), "Sectors 01 and 02 should be playable in this build.");
+            Assert.That(playableCount, Is.EqualTo(3), "Sectors 01, 02 and 03 should be playable in this build.");
 
             // Verify locked sectors block deploy
             Button startRaidBtn = ui.Root.Q<Button>("deploy-start-raid-button");
@@ -266,8 +266,8 @@ namespace ZSE.Tests.PlayMode
 
             ClickButton(ui.Root.Q<Button>("sector-pin-sector_03_klaerwerk"));
             yield return null;
-            Assert.That(app.EvaluateSelectedSectorDeployment().ReasonCode, Is.EqualTo(SectorDeployCheck.CodeNotPlayableInBuild));
-            Assert.That(startRaidBtn.enabledSelf, Is.False);
+            Assert.That(app.EvaluateSelectedSectorDeployment().CanDeploy, Is.True);
+            Assert.That(startRaidBtn.enabledSelf, Is.True);
 
             ClickButton(ui.Root.Q<Button>("sector-pin-sector_02_altstadt"));
             yield return null;

@@ -562,6 +562,21 @@ class TestWorldGenPipeline(unittest.TestCase):
             "Landmark_Nordtor_StoneArch.fbx",
         }
         self.assertEqual(script_exports.get("build_sector02_altstadt_kit.py"), expected_sector02_altstadt_kit)
+        expected_sector03_klaerwerk_kit = {
+            "Landmark_S03_ClarifierRound_29m.fbx",
+            "Landmark_S03_ClarifierRect_26x13m.fbx",
+            "Landmark_S03_Bridge_Schleuse.fbx",
+            "Landmark_S03_Bridge_NordSteg.fbx",
+            "Landmark_S03_PipeRack_8m.fbx",
+            "Landmark_Klaerwerk_ControlFacade.fbx",
+            "Landmark_Pumpwerk_PipeManifold.fbx",
+            "Landmark_Schleuse_ControlBridge.fbx",
+            "Landmark_Vereinsheim_PorchSign.fbx",
+            "Landmark_Gaertnerei_GlassRoof.fbx",
+            "Landmark_Bootshaus_Pier.fbx",
+            "Landmark_Sperrlinie_Watchtower.fbx",
+        }
+        self.assertEqual(script_exports.get("build_sector03_klaerwerk_kit.py"), expected_sector03_klaerwerk_kit)
         self.assertEqual(len(script_exports.get("build_vehicles_v4.py", set())), 10)
         self.assertIn("Prop_Veh_PoliceTransporter_V4.fbx", script_exports.get("build_vehicles_v4.py", set()))
         self.assertIn("Prop_Veh_AmbulanceRTW_V3.fbx", script_exports.get("build_vehicles_v4.py", set()))
