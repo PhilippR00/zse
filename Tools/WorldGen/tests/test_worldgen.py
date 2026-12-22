@@ -656,6 +656,10 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertLessEqual(cad["maxLotSidewalkGapMeters"], 0.65)
         self.assertLessEqual(cad["maxDrivewayRoadGapMeters"], 0.40)
         self.assertGreaterEqual(cad["lotCount"], 50)
+        self.assertEqual(cad["walkwayCount"], 56)
+        self.assertGreater(cad["walkwayMultiPointCount"], 0)
+        self.assertLessEqual(cad["maxWalkwayDoorDistMeters"], 0.30)
+        self.assertGreaterEqual(cad["minWalkwayDoorDot"], 0.45)
 
     def _sample_cadastre_world(self) -> dict:
         w = _sample_world()
@@ -749,6 +753,111 @@ class TestWorldGenPipeline(unittest.TestCase):
             res = vw.validate_world(p, check_terrain=False)
             self.assertFalse(res["passed"])
             self.assertTrue(any("vollständig" in e for e in res["errors"]), res["errors"])
+
+            # 6) Walkway cutting through own house footprint must FAIL (Issue #79 regression)
+            w = self._sample_cadastre_world()
+            w["archetypeBuildings"][0]["walkway"] = {
+                "start": [200.0, 307.4],
+                "end": [200.0, 327.0],
+                "widthMeters": 1.5,
+            }
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("Gehweg" in e and "eigene Gebäude" in e for e in res["errors"]), res["errors"])
+
+            # 7) Walkway points mismatch with start/end must FAIL
+            w = self._sample_cadastre_world()
+            w["archetypeBuildings"][0]["walkway"] = {
+                "start": [200.0, 307.4],
+                "end": [200.0, 317.0],
+                "widthMeters": 1.5,
+                "points": [[198.0, 307.4], [200.0, 317.0]],
+            }
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("points[0]" in e for e in res["errors"]), res["errors"])
+
+            # 8) Driveway intersecting own house footprint must FAIL
+            w = self._sample_cadastre_world()
+            w["archetypeBuildings"][0]["driveway"] = {
+                "start": [202.0, 305.0],
+                "end": [202.0, 324.0],
+                "widthMeters": 3.4,
+            }
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("Einfahrt" in e and "eigenes Gebäude" in e for e in res["errors"]), res["errors"])
+
+            # 9) Driveway overlapping own walkway must FAIL
+            w = self._sample_cadastre_world()
+            w["archetypeBuildings"][0]["walkway"] = {
+                "start": [207.5, 307.4],
+                "end": [207.5, 317.0],
+                "widthMeters": 1.5,
+            }
+            p.write_text(json.dumps(w), encoding="utf-8")
+            res = vw.validate_world(p, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("überlappt" in e for e in res["errors"]), res["errors"])
+
+    def test_validator_catches_bad_walkway_door_and_dot(self):
+        """Regression test for Issues #79 & #83 against a real Map01 archetype JSON."""
+        sdir = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps" / "sector_01_lindenstrasse"
+        wm = json.loads((sdir / "world_master.json").read_text(encoding="utf-8"))
+        # Move res_w11_birken_s1 walkway end 2.0m off its Haustür
+        target = next(ab for ab in wm["archetypeBuildings"] if ab["id"] == "res_w11_birken_s1")
+        orig_end = list(target["walkway"]["end"])
+        target["walkway"]["end"] = [orig_end[0], orig_end[1] + 2.0]
+        target["walkway"]["points"][-1] = list(target["walkway"]["end"])
+        tmp_path = sdir / "_tmp_test_world_bad_wk.json"
+        try:
+            tmp_path.write_text(json.dumps(wm), encoding="utf-8")
+            res = vw.validate_world(tmp_path, check_terrain=False)
+            self.assertFalse(res["passed"])
+            self.assertTrue(any("res_w11_birken_s1" in e and "Außentür" in e for e in res["errors"]), res["errors"])
+
+            # Restore end but approach from inside the house (negative dot product)
+            target["walkway"]["end"] = orig_end
+            target["walkway"]["points"][-1] = orig_end
+            target["walkway"]["points"][-2] = [orig_end[0] - 2.0, orig_end[1]]
+            tmp_path.write_text(json.dumps(wm), encoding="utf-8")
+            res2 = vw.validate_world(tmp_path, check_terrain=False)
+            self.assertFalse(res2["passed"])
+            self.assertTrue(any("res_w11_birken_s1" in e and "von außen" in e for e in res2["errors"]), res2["errors"])
+        finally:
+            if tmp_path.exists():
+                tmp_path.unlink()
+
+    def test_map01_walkways_and_garden_doors_regression(self):
+        """Regression test for Issues #79 & #83: key houses have L-paths to Haustür & garden doors in backyard."""
+        sdir = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps" / "sector_01_lindenstrasse"
+        wm = json.loads((sdir / "world_master.json").read_text(encoding="utf-8"))
+        by_id = {ab["id"]: ab for ab in wm["archetypeBuildings"]}
+        roads_by_id = {r["id"]: r for r in wm["roads"]}
+        arch_cache: dict[str, dict] = {}
+
+        for aid in ("res_w13_birken_n2", "res_w11_birken_s1", "res_w12_birken_n1", "res_w10_eichen_n2", "res_sw03_kast_s1", "res_se05_acker_n1", "res_pk03_shed_kleingarten"):
+            ab = by_id[aid]
+            doors, _ = vw._load_mirrored_building_f0(sdir / ab["archetypeRef"], ab, arch_cache)
+            self.assertIsNotNone(doors)
+            road = roads_by_id[ab["frontRoadId"]]
+            pts_r = road["points"]
+
+            def rdist(pt):
+                return min(
+                    vw._point_to_segment_dist(pt[0], pt[1], float(pts_r[i][0]), float(pts_r[i][1]), float(pts_r[i + 1][0]), float(pts_r[i + 1][1]))
+                    - float(road["widthMeters"]) * 0.5
+                    for i in range(len(pts_r) - 1)
+                )
+
+            front_d = [d for d in doors if any(k in d["label"].lower() for k in ("haustür", "veranda"))]
+            garden_d = [d for d in doors if any(k in d["label"].lower() for k in ("garten", "terrasse"))]
+            self.assertTrue(front_d and garden_d, f"{aid} missing expected front/garden door")
+            self.assertLess(min(rdist(d["pos"]) for d in front_d), min(rdist(d["pos"]) for d in garden_d), f"{aid}: garden door closer to street than front door")
+            self.assertGreaterEqual(len(vw._walkway_polyline(ab["walkway"])), 3, f"{aid}: expected L-shaped multi-point walkway")
 
     def _load_map01_terrain(self):
         sdir = REPO_ROOT / "Assets" / "_Project" / "Data" / "Maps" / "sector_01_lindenstrasse"

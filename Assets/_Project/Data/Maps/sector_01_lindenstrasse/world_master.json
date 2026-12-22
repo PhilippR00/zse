@@ -1731,7 +1731,7 @@
       ],
       "driveway": {
         "start": [
-          152.25,
+          152.43,
           93.5
         ],
         "end": [
@@ -1742,14 +1742,28 @@
       },
       "walkway": {
         "start": [
-          150.45,
-          105.0
+          150.27,
+          109.8
         ],
         "end": [
-          141.0,
-          105.0
+          136.0,
+          108.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            150.27,
+            109.8
+          ],
+          [
+            136.0,
+            109.8
+          ],
+          [
+            136.0,
+            108.0
+          ]
+        ]
       },
       "gardenGate": [
         123.0,
@@ -1770,7 +1784,7 @@
         10.0
       ],
       "rotationY": 90,
-      "mirrorX": false,
+      "mirrorX": true,
       "mirrorZ": false,
       "paletteId": "cream_brown",
       "damageLevel": "cracked",
@@ -1798,7 +1812,7 @@
       ],
       "driveway": {
         "start": [
-          152.25,
+          152.43,
           136.5
         ],
         "end": [
@@ -1809,14 +1823,28 @@
       },
       "walkway": {
         "start": [
-          150.45,
-          129.0
+          150.27,
+          120.2
         ],
         "end": [
-          141.0,
-          129.0
+          136.0,
+          122.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            150.27,
+            120.2
+          ],
+          [
+            136.0,
+            120.2
+          ],
+          [
+            136.0,
+            122.0
+          ]
+        ]
       },
       "gardenGate": [
         123.0,
@@ -1869,25 +1897,39 @@
       ],
       "driveway": {
         "start": [
-          152.53,
-          157.02
+          152.7,
+          156.62
         ],
         "end": [
-          136.93,
-          157.42
+          142.77,
+          156.87
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          150.8,
-          159.7
+          150.97,
+          173.49
         ],
         "end": [
           139.0,
-          160.0
+          172.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            150.97,
+            173.49
+          ],
+          [
+            139.0,
+            173.8
+          ],
+          [
+            139.0,
+            172.0
+          ]
+        ]
       },
       "gardenGate": [
         127.35,
@@ -1908,7 +1950,7 @@
         8.0
       ],
       "rotationY": 90,
-      "mirrorX": true,
+      "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "cream_brown",
       "damageLevel": "boarded",
@@ -1940,25 +1982,39 @@
       ],
       "driveway": {
         "start": [
-          153.1,
-          179.23
+          153.26,
+          178.61
         ],
         "end": [
-          136.94,
-          179.65
+          142.77,
+          178.87
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          151.36,
-          181.68
+          151.54,
+          195.48
         ],
         "end": [
           139.0,
-          182.0
+          194.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            151.54,
+            195.48
+          ],
+          [
+            139.0,
+            195.8
+          ],
+          [
+            139.0,
+            194.0
+          ]
+        ]
       },
       "gardenGate": [
         127.33,
@@ -1980,7 +2036,7 @@
       ],
       "rotationY": 90,
       "mirrorX": false,
-      "mirrorZ": false,
+      "mirrorZ": true,
       "paletteId": "warmsand_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5068,
@@ -2007,25 +2063,39 @@
       ],
       "driveway": {
         "start": [
-          154.15,
-          220.21
+          154.34,
+          220.58
         ],
         "end": [
-          138.48,
-          220.62
+          143.28,
+          220.87
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          152.21,
-          214.76
+          151.65,
+          199.9
         ],
         "end": [
-          143.0,
-          215.0
+          140.0,
+          202.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            151.65,
+            199.9
+          ],
+          [
+            140.0,
+            200.2
+          ],
+          [
+            140.0,
+            202.0
+          ]
+        ]
       },
       "gardenGate": [
         124.83,
@@ -2046,7 +2116,7 @@
         10.0
       ],
       "rotationY": 90,
-      "mirrorX": true,
+      "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "cream_brown",
       "damageLevel": "intact",
@@ -2074,8 +2144,8 @@
       ],
       "driveway": {
         "start": [
-          154.47,
-          228.4
+          154.65,
+          228.39
         ],
         "end": [
           137.85,
@@ -2085,14 +2155,28 @@
       },
       "walkway": {
         "start": [
-          152.98,
-          234.49
+          153.34,
+          245.01
         ],
         "end": [
-          143.0,
-          235.0
+          138.0,
+          244.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            153.34,
+            245.01
+          ],
+          [
+            138.0,
+            245.8
+          ],
+          [
+            138.0,
+            244.0
+          ]
+        ]
       },
       "gardenGate": [
         124.66,
@@ -2113,8 +2197,8 @@
         10.0
       ],
       "rotationY": 90,
-      "mirrorX": false,
-      "mirrorZ": true,
+      "mirrorX": true,
+      "mirrorZ": false,
       "paletteId": "sage_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5102,
@@ -2141,8 +2225,8 @@
       ],
       "driveway": {
         "start": [
-          156.5,
-          267.91
+          156.68,
+          267.9
         ],
         "end": [
           140.75,
@@ -2152,14 +2236,28 @@
       },
       "walkway": {
         "start": [
-          154.56,
-          265.36
+          153.67,
+          251.5
         ],
         "end": [
-          142.0,
-          266.0
+          140.0,
+          254.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            153.67,
+            251.5
+          ],
+          [
+            140.0,
+            252.2
+          ],
+          [
+            140.0,
+            254.0
+          ]
+        ]
       },
       "gardenGate": [
         126.68,
@@ -2208,8 +2306,8 @@
       ],
       "driveway": {
         "start": [
-          157.62,
-          289.75
+          157.8,
+          289.74
         ],
         "end": [
           138.75,
@@ -2219,14 +2317,28 @@
       },
       "walkway": {
         "start": [
-          155.33,
-          280.37
+          154.79,
+          273.34
         ],
         "end": [
-          143.0,
-          281.0
+          138.0,
+          276.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            154.79,
+            273.34
+          ],
+          [
+            138.0,
+            274.2
+          ],
+          [
+            138.0,
+            276.0
+          ]
+        ]
       },
       "gardenGate": [
         124.73,
@@ -2247,8 +2359,8 @@
         8.0
       ],
       "rotationY": 90,
-      "mirrorX": false,
-      "mirrorZ": true,
+      "mirrorX": true,
+      "mirrorZ": false,
       "paletteId": "sage_slate",
       "damageLevel": "boarded",
       "clutterSeed": 5136,
@@ -2275,25 +2387,39 @@
       ],
       "driveway": {
         "start": [
-          160.1,
-          323.77
+          161.8,
+          341.51
         ],
         "end": [
-          142.75,
-          325.26
+          149.75,
+          342.54
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          158.54,
-          326.67
+          158.23,
+          325.07
         ],
         "end": [
-          143.0,
+          145.0,
           328.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            158.23,
+            325.07
+          ],
+          [
+            145.0,
+            326.2
+          ],
+          [
+            145.0,
+            328.0
+          ]
+        ]
       },
       "gardenGate": [
         133.03,
@@ -2315,7 +2441,7 @@
       ],
       "rotationY": 90,
       "mirrorX": true,
-      "mirrorZ": true,
+      "mirrorZ": false,
       "paletteId": "clinker_dark_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5153,
@@ -2342,25 +2468,39 @@
       ],
       "driveway": {
         "start": [
-          163.5,
-          363.35
+          163.69,
+          363.52
         ],
         "end": [
-          146.25,
-          364.83
+          149.76,
+          364.71
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          160.43,
-          348.68
+          160.11,
+          347.08
         ],
         "end": [
-          145.0,
+          147.0,
           350.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            160.11,
+            347.08
+          ],
+          [
+            147.0,
+            348.2
+          ],
+          [
+            147.0,
+            350.0
+          ]
+        ]
       },
       "gardenGate": [
         135.06,
@@ -2382,7 +2522,7 @@
       ],
       "rotationY": 0,
       "mirrorX": true,
-      "mirrorZ": true,
+      "mirrorZ": false,
       "paletteId": "warmsand_slate",
       "damageLevel": "intact",
       "clutterSeed": 5170,
@@ -2413,8 +2553,8 @@
       ],
       "driveway": {
         "start": [
-          120.74,
-          384.12
+          120.84,
+          384.27
         ],
         "end": [
           110.96,
@@ -2424,14 +2564,28 @@
       },
       "walkway": {
         "start": [
-          131.7,
-          376.07
+          129.6,
+          376.44
         ],
         "end": [
           124.0,
-          364.0
+          362.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            129.6,
+            376.44
+          ],
+          [
+            125.8,
+            362.0
+          ],
+          [
+            124.0,
+            362.0
+          ]
+        ]
       },
       "gardenGate": [
         109.21,
@@ -2484,8 +2638,8 @@
       ],
       "driveway": {
         "start": [
-          133.05,
-          384.82
+          133.0,
+          384.64
         ],
         "end": [
           138.39,
@@ -2495,14 +2649,28 @@
       },
       "walkway": {
         "start": [
-          146.8,
-          383.06
+          150.11,
+          382.37
         ],
         "end": [
-          151.0,
-          399.0
+          154.0,
+          404.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            150.11,
+            382.37
+          ],
+          [
+            155.8,
+            404.0
+          ],
+          [
+            154.0,
+            404.0
+          ]
+        ]
       },
       "gardenGate": [
         152.42,
@@ -2523,8 +2691,8 @@
         10.0
       ],
       "rotationY": 180,
-      "mirrorX": false,
-      "mirrorZ": true,
+      "mirrorX": true,
+      "mirrorZ": false,
       "paletteId": "sage_slate",
       "damageLevel": "intact",
       "clutterSeed": 5204,
@@ -2555,8 +2723,8 @@
       ],
       "driveway": {
         "start": [
-          116.85,
-          395.28
+          116.75,
+          395.14
         ],
         "end": [
           127.04,
@@ -2566,14 +2734,28 @@
       },
       "walkway": {
         "start": [
-          113.48,
-          399.79
+          104.21,
+          406.38
         ],
         "end": [
-          126.0,
+          114.0,
           418.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            104.21,
+            406.38
+          ],
+          [
+            112.2,
+            418.0
+          ],
+          [
+            114.0,
+            418.0
+          ]
+        ]
       },
       "gardenGate": [
         128.12,
@@ -2594,7 +2776,7 @@
         10.0
       ],
       "rotationY": 270,
-      "mirrorX": true,
+      "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "clinker_terracotta",
       "damageLevel": "boarded",
@@ -2622,8 +2804,8 @@
       ],
       "driveway": {
         "start": [
-          175.0,
-          226.51
+          174.99,
+          226.33
         ],
         "end": [
           176.09,
@@ -2633,12 +2815,12 @@
       },
       "walkway": {
         "start": [
-          177.77,
-          228.15
+          184.0,
+          227.96
         ],
         "end": [
-          179.0,
-          249.0
+          184.0,
+          240.0
         ],
         "widthMeters": 1.5
       },
@@ -2689,8 +2871,8 @@
       ],
       "driveway": {
         "start": [
-          196.02,
-          294.48
+          196.04,
+          294.66
         ],
         "end": [
           194.45,
@@ -2700,11 +2882,11 @@
       },
       "walkway": {
         "start": [
-          186.96,
-          292.87
+          188.0,
+          292.6
         ],
         "end": [
-          186.0,
+          188.0,
           282.0
         ],
         "widthMeters": 1.5
@@ -2728,8 +2910,8 @@
         10.0
       ],
       "rotationY": 0,
-      "mirrorX": false,
-      "mirrorZ": true,
+      "mirrorX": true,
+      "mirrorZ": false,
       "paletteId": "cream_brown",
       "damageLevel": "intact",
       "clutterSeed": 5255,
@@ -2764,8 +2946,8 @@
       ],
       "driveway": {
         "start": [
-          175.99,
-          219.44
+          176.0,
+          219.62
         ],
         "end": [
           175.25,
@@ -2775,14 +2957,28 @@
       },
       "walkway": {
         "start": [
-          178.56,
-          217.48
+          192.42,
+          216.49
         ],
         "end": [
-          178.0,
-          208.0
+          190.0,
+          206.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            192.42,
+            216.49
+          ],
+          [
+            191.8,
+            206.0
+          ],
+          [
+            190.0,
+            206.0
+          ]
+        ]
       },
       "gardenGate": [
         192.04,
@@ -2843,25 +3039,39 @@
       ],
       "driveway": {
         "start": [
-          223.66,
-          216.63
+          200.93,
+          218.15
         ],
         "end": [
-          222.79,
-          201.83
+          200.02,
+          202.7
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          220.76,
-          215.0
+          222.43,
+          214.72
         ],
         "end": [
           220.0,
-          202.0
+          204.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            222.43,
+            214.72
+          ],
+          [
+            221.8,
+            204.0
+          ],
+          [
+            220.0,
+            204.0
+          ]
+        ]
       },
       "gardenGate": [
         212.43,
@@ -2882,8 +3092,8 @@
         10.0
       ],
       "rotationY": 0,
-      "mirrorX": true,
-      "mirrorZ": true,
+      "mirrorX": false,
+      "mirrorZ": false,
       "paletteId": "sage_slate",
       "damageLevel": "intact",
       "clutterSeed": 5289,
@@ -2911,7 +3121,7 @@
       "driveway": {
         "start": [
           248.5,
-          216.5
+          216.68
         ],
         "end": [
           248.5,
@@ -2921,14 +3131,28 @@
       },
       "walkway": {
         "start": [
-          246.0,
-          214.7
+          232.2,
+          214.52
         ],
         "end": [
-          246.0,
-          204.0
+          234.0,
+          202.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            232.2,
+            214.52
+          ],
+          [
+            232.2,
+            202.0
+          ],
+          [
+            234.0,
+            202.0
+          ]
+        ]
       },
       "gardenGate": [
         240.0,
@@ -2977,25 +3201,39 @@
       ],
       "driveway": {
         "start": [
-          278.5,
-          216.5
+          255.0,
+          216.68
         ],
         "end": [
-          278.5,
+          255.0,
           202.0
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          276.0,
-          214.7
+          277.8,
+          214.52
         ],
         "end": [
           276.0,
-          202.0
+          204.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            277.8,
+            214.52
+          ],
+          [
+            277.8,
+            204.0
+          ],
+          [
+            276.0,
+            204.0
+          ]
+        ]
       },
       "gardenGate": [
         268.25,
@@ -3049,7 +3287,7 @@
       "driveway": {
         "start": [
           203.5,
-          149.75
+          149.57
         ],
         "end": [
           203.5,
@@ -3059,14 +3297,28 @@
       },
       "walkway": {
         "start": [
-          215.0,
-          151.55
+          219.8,
+          151.73
         ],
         "end": [
-          215.0,
-          161.0
+          218.0,
+          166.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            219.8,
+            151.73
+          ],
+          [
+            219.8,
+            166.0
+          ],
+          [
+            218.0,
+            166.0
+          ]
+        ]
       },
       "gardenGate": [
         212.05,
@@ -3088,7 +3340,7 @@
       ],
       "rotationY": 180,
       "mirrorX": true,
-      "mirrorZ": true,
+      "mirrorZ": false,
       "paletteId": "clinker_terracotta",
       "damageLevel": "intact",
       "clutterSeed": 5340,
@@ -3116,7 +3368,7 @@
       "driveway": {
         "start": [
           246.5,
-          149.75
+          149.57
         ],
         "end": [
           246.5,
@@ -3126,14 +3378,28 @@
       },
       "walkway": {
         "start": [
-          232.0,
-          151.55
+          230.2,
+          151.73
         ],
         "end": [
           232.0,
           166.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            230.2,
+            151.73
+          ],
+          [
+            230.2,
+            166.0
+          ],
+          [
+            232.0,
+            166.0
+          ]
+        ]
       },
       "gardenGate": [
         238.0,
@@ -3155,7 +3421,7 @@
       ],
       "rotationY": 180,
       "mirrorX": false,
-      "mirrorZ": false,
+      "mirrorZ": true,
       "paletteId": "warmsand_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5357,
@@ -3182,25 +3448,39 @@
       ],
       "driveway": {
         "start": [
-          276.5,
-          149.75
+          253.0,
+          149.57
         ],
         "end": [
-          276.5,
+          253.0,
           166.0
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          271.0,
-          151.55
+          275.8,
+          151.73
         ],
         "end": [
-          271.0,
-          161.0
+          274.0,
+          164.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            275.8,
+            151.73
+          ],
+          [
+            275.8,
+            164.0
+          ],
+          [
+            274.0,
+            164.0
+          ]
+        ]
       },
       "gardenGate": [
         266.25,
@@ -3254,7 +3534,7 @@
       "driveway": {
         "start": [
           173.5,
-          142.25
+          142.43
         ],
         "end": [
           173.5,
@@ -3264,14 +3544,28 @@
       },
       "walkway": {
         "start": [
-          185.0,
-          140.45
+          189.8,
+          140.27
         ],
         "end": [
-          185.0,
-          129.0
+          188.0,
+          124.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            189.8,
+            140.27
+          ],
+          [
+            189.8,
+            124.0
+          ],
+          [
+            188.0,
+            124.0
+          ]
+        ]
       },
       "gardenGate": [
         190.5,
@@ -3321,7 +3615,7 @@
       "driveway": {
         "start": [
           214.5,
-          142.25
+          142.43
         ],
         "end": [
           214.5,
@@ -3331,14 +3625,28 @@
       },
       "walkway": {
         "start": [
-          205.0,
-          140.45
+          198.2,
+          140.27
         ],
         "end": [
-          205.0,
-          129.0
+          200.0,
+          124.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            198.2,
+            140.27
+          ],
+          [
+            198.2,
+            124.0
+          ],
+          [
+            200.0,
+            124.0
+          ]
+        ]
       },
       "gardenGate": [
         206.75,
@@ -3360,7 +3668,7 @@
       ],
       "rotationY": 0,
       "mirrorX": false,
-      "mirrorZ": true,
+      "mirrorZ": false,
       "paletteId": "clinker_terracotta",
       "damageLevel": "cracked",
       "clutterSeed": 5408,
@@ -3388,7 +3696,7 @@
       "driveway": {
         "start": [
           242.5,
-          142.25
+          142.43
         ],
         "end": [
           242.5,
@@ -3398,14 +3706,28 @@
       },
       "walkway": {
         "start": [
-          228.0,
-          140.45
+          226.2,
+          140.27
         ],
         "end": [
           228.0,
-          126.0
+          124.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            226.2,
+            140.27
+          ],
+          [
+            226.2,
+            124.0
+          ],
+          [
+            228.0,
+            124.0
+          ]
+        ]
       },
       "gardenGate": [
         234.0,
@@ -3426,7 +3748,7 @@
         10.0
       ],
       "rotationY": 270,
-      "mirrorX": true,
+      "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "warmsand_slate",
       "damageLevel": "intact",
@@ -3458,7 +3780,7 @@
       ],
       "driveway": {
         "start": [
-          159.75,
+          159.57,
           106.5
         ],
         "end": [
@@ -3469,14 +3791,28 @@
       },
       "walkway": {
         "start": [
-          161.55,
-          99.0
+          161.73,
+          90.2
         ],
         "end": [
-          175.0,
-          99.0
+          180.0,
+          92.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            161.73,
+            90.2
+          ],
+          [
+            180.0,
+            90.2
+          ],
+          [
+            180.0,
+            92.0
+          ]
+        ]
       },
       "gardenGate": [
         193.0,
@@ -3525,7 +3861,7 @@
       ],
       "driveway": {
         "start": [
-          293.0,
+          293.18,
           330.5
         ],
         "end": [
@@ -3536,12 +3872,12 @@
       },
       "walkway": {
         "start": [
-          290.6,
-          325.0
+          290.42,
+          327.0
         ],
         "end": [
           279.0,
-          325.0
+          327.0
         ],
         "widthMeters": 1.5
       },
@@ -3564,7 +3900,7 @@
         12.0
       ],
       "rotationY": 0,
-      "mirrorX": true,
+      "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "cream_brown",
       "damageLevel": "intact",
@@ -3593,7 +3929,7 @@
       "driveway": {
         "start": [
           253.5,
-          300.5
+          300.32
         ],
         "end": [
           253.5,
@@ -3603,11 +3939,11 @@
       },
       "walkway": {
         "start": [
-          250.0,
-          302.9
+          242.0,
+          303.08
         ],
         "end": [
-          250.0,
+          242.0,
           316.0
         ],
         "widthMeters": 1.5
@@ -3632,7 +3968,7 @@
       ],
       "rotationY": 180,
       "mirrorX": true,
-      "mirrorZ": false,
+      "mirrorZ": true,
       "paletteId": "sage_slate",
       "damageLevel": "boarded",
       "clutterSeed": 5476,
@@ -3667,25 +4003,39 @@
       ],
       "driveway": {
         "start": [
-          203.36,
-          302.87
+          200.27,
+          302.96
         ],
         "end": [
-          205.07,
-          322.28
+          202.05,
+          323.23
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          209.91,
-          304.7
+          204.9,
+          305.32
         ],
         "end": [
-          211.0,
-          317.0
+          208.0,
+          320.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            204.9,
+            305.32
+          ],
+          [
+            206.2,
+            320.0
+          ],
+          [
+            208.0,
+            320.0
+          ]
+        ]
       },
       "gardenGate": [
         216.31,
@@ -3707,7 +4057,7 @@
       ],
       "rotationY": 270,
       "mirrorX": false,
-      "mirrorZ": false,
+      "mirrorZ": true,
       "paletteId": "warmsand_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5493,
@@ -3734,25 +4084,39 @@
       ],
       "driveway": {
         "start": [
-          293.0,
-          358.5
+          293.18,
+          359.0
         ],
         "end": [
-          273.0,
-          358.5
+          277.0,
+          359.0
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          290.6,
-          344.0
+          290.42,
+          342.2
         ],
         "end": [
-          273.0,
+          275.0,
           344.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            290.42,
+            342.2
+          ],
+          [
+            275.0,
+            342.2
+          ],
+          [
+            275.0,
+            344.0
+          ]
+        ]
       },
       "gardenGate": [
         263.5,
@@ -3773,8 +4137,8 @@
         8.0
       ],
       "rotationY": 90,
-      "mirrorX": true,
-      "mirrorZ": false,
+      "mirrorX": false,
+      "mirrorZ": true,
       "paletteId": "clinker_terracotta",
       "damageLevel": "intact",
       "clutterSeed": 5510,
@@ -3801,25 +4165,39 @@
       ],
       "driveway": {
         "start": [
-          171.92,
-          372.39
+          170.1,
+          354.67
         ],
         "end": [
-          191.25,
-          370.74
+          186.24,
+          353.29
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          173.36,
-          369.51
+          174.07,
+          373.0
         ],
         "end": [
-          191.0,
+          189.0,
           368.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            174.07,
+            373.0
+          ],
+          [
+            189.0,
+            369.8
+          ],
+          [
+            189.0,
+            368.0
+          ]
+        ]
       },
       "gardenGate": [
         200.96,
@@ -3841,7 +4219,7 @@
       ],
       "rotationY": 180,
       "mirrorX": true,
-      "mirrorZ": true,
+      "mirrorZ": false,
       "paletteId": "cream_brown",
       "damageLevel": "cracked",
       "clutterSeed": 5527,
@@ -3869,7 +4247,7 @@
       "driveway": {
         "start": [
           394.14,
-          299.78
+          299.6
         ],
         "end": [
           394.61,
@@ -3879,14 +4257,28 @@
       },
       "walkway": {
         "start": [
-          379.63,
-          302.53
+          377.79,
+          302.75
         ],
         "end": [
           380.0,
-          318.0
+          320.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            377.79,
+            302.75
+          ],
+          [
+            378.2,
+            320.0
+          ],
+          [
+            380.0,
+            320.0
+          ]
+        ]
       },
       "gardenGate": [
         386.31,
@@ -3907,7 +4299,7 @@
         12.0
       ],
       "rotationY": 180,
-      "mirrorX": false,
+      "mirrorX": true,
       "mirrorZ": true,
       "paletteId": "warmsand_slate",
       "damageLevel": "intact",
@@ -3936,7 +4328,7 @@
       "driveway": {
         "start": [
           427.1,
-          299.0
+          298.82
         ],
         "end": [
           427.61,
@@ -3946,11 +4338,11 @@
       },
       "walkway": {
         "start": [
-          423.65,
-          301.48
+          416.0,
+          301.84
         ],
         "end": [
-          424.0,
+          416.0,
           316.0
         ],
         "widthMeters": 1.5
@@ -4002,7 +4394,7 @@
       ],
       "driveway": {
         "start": [
-          303.0,
+          302.82,
           280.5
         ],
         "end": [
@@ -4013,12 +4405,12 @@
       },
       "walkway": {
         "start": [
-          305.4,
-          273.0
+          305.58,
+          271.0
         ],
         "end": [
           315.0,
-          273.0
+          271.0
         ],
         "widthMeters": 1.5
       },
@@ -4069,25 +4461,39 @@
       ],
       "driveway": {
         "start": [
-          360.5,
-          291.5
+          343.0,
+          291.68
         ],
         "end": [
-          360.5,
-          271.0
+          343.0,
+          275.0
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          358.0,
-          289.1
+          359.8,
+          288.92
         ],
         "end": [
           358.0,
           273.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            359.8,
+            288.92
+          ],
+          [
+            359.8,
+            273.0
+          ],
+          [
+            358.0,
+            273.0
+          ]
+        ]
       },
       "gardenGate": [
         352.0,
@@ -4109,7 +4515,7 @@
       ],
       "rotationY": 180,
       "mirrorX": false,
-      "mirrorZ": true,
+      "mirrorZ": false,
       "paletteId": "clinker_terracotta",
       "damageLevel": "intact",
       "clutterSeed": 5595,
@@ -4136,25 +4542,39 @@
       ],
       "driveway": {
         "start": [
-          371.84,
-          291.31
+          396.45,
+          290.91
         ],
         "end": [
-          371.39,
-          272.44
+          396.0,
+          271.67
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          387.27,
-          288.54
+          392.14,
+          288.25
         ],
         "end": [
-          387.0,
-          277.0
+          390.0,
+          274.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            392.14,
+            288.25
+          ],
+          [
+            391.8,
+            274.0
+          ],
+          [
+            390.0,
+            274.0
+          ]
+        ]
       },
       "gardenGate": [
         381.69,
@@ -4176,7 +4596,7 @@
       ],
       "rotationY": 180,
       "mirrorX": false,
-      "mirrorZ": false,
+      "mirrorZ": true,
       "paletteId": "sage_slate",
       "damageLevel": "cracked",
       "clutterSeed": 5612,
@@ -4204,7 +4624,7 @@
       "driveway": {
         "start": [
           407.82,
-          290.46
+          290.64
         ],
         "end": [
           407.39,
@@ -4214,14 +4634,28 @@
       },
       "walkway": {
         "start": [
-          422.33,
-          287.71
+          424.17,
+          287.49
         ],
         "end": [
           422.0,
-          274.0
+          272.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            424.17,
+            287.49
+          ],
+          [
+            423.8,
+            272.0
+          ],
+          [
+            422.0,
+            272.0
+          ]
+        ]
       },
       "gardenGate": [
         415.69,
@@ -4242,8 +4676,8 @@
         10.0
       ],
       "rotationY": 0,
-      "mirrorX": true,
-      "mirrorZ": false,
+      "mirrorX": false,
+      "mirrorZ": true,
       "paletteId": "warmsand_slate",
       "damageLevel": "intact",
       "clutterSeed": 5629,
@@ -4274,8 +4708,8 @@
       ],
       "driveway": {
         "start": [
-          331.19,
-          220.5
+          331.17,
+          220.32
         ],
         "end": [
           332.84,
@@ -4285,14 +4719,28 @@
       },
       "walkway": {
         "start": [
-          328.59,
-          222.54
+          314.74,
+          223.98
         ],
         "end": [
-          330.0,
-          238.0
+          318.0,
+          240.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            314.74,
+            223.98
+          ],
+          [
+            316.2,
+            240.0
+          ],
+          [
+            318.0,
+            240.0
+          ]
+        ]
       },
       "gardenGate": [
         324.68,
@@ -4313,7 +4761,7 @@
         8.0
       ],
       "rotationY": 0,
-      "mirrorX": true,
+      "mirrorX": false,
       "mirrorZ": true,
       "paletteId": "sage_slate",
       "damageLevel": "boarded",
@@ -4341,25 +4789,39 @@
       ],
       "driveway": {
         "start": [
-          358.87,
-          217.98
+          359.02,
+          217.79
         ],
         "end": [
-          360.84,
-          239.67
+          360.69,
+          236.2
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          344.37,
-          221.11
+          342.6,
+          221.45
         ],
         "end": [
           346.0,
           239.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            342.6,
+            221.45
+          ],
+          [
+            344.2,
+            239.0
+          ],
+          [
+            346.0,
+            239.0
+          ]
+        ]
       },
       "gardenGate": [
         353.0,
@@ -4412,25 +4874,39 @@
       ],
       "driveway": {
         "start": [
-          383.34,
-          212.22
+          383.65,
+          211.95
         ],
         "end": [
-          388.88,
-          232.03
+          388.28,
+          228.49
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          373.07,
-          216.96
+          367.37,
+          218.75
         ],
         "end": [
-          377.0,
-          231.0
+          374.0,
+          236.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            367.37,
+            218.75
+          ],
+          [
+            372.2,
+            236.0
+          ],
+          [
+            374.0,
+            236.0
+          ]
+        ]
       },
       "gardenGate": [
         383.89,
@@ -4479,23 +4955,23 @@
       ],
       "driveway": {
         "start": [
-          447.1,
-          236.95
+          446.88,
+          244.95
         ],
         "end": [
-          432.24,
-          236.21
+          436.09,
+          244.41
         ],
         "widthMeters": 4.2
       },
       "walkway": {
         "start": [
-          445.55,
-          231.83
+          445.26,
+          234.0
         ],
         "end": [
-          429.0,
-          231.0
+          432.0,
+          234.0
         ],
         "widthMeters": 1.5
       },
@@ -4519,7 +4995,7 @@
       ],
       "rotationY": 180,
       "mirrorX": true,
-      "mirrorZ": true,
+      "mirrorZ": false,
       "paletteId": "clinker_terracotta",
       "damageLevel": "cracked",
       "clutterSeed": 5697,
@@ -4550,7 +5026,7 @@
       ],
       "driveway": {
         "start": [
-          301.78,
+          301.6,
           174.94
         ],
         "end": [
@@ -4561,12 +5037,12 @@
       },
       "walkway": {
         "start": [
-          304.33,
-          180.37
+          304.56,
+          182.0
         ],
         "end": [
           318.0,
-          180.0
+          182.0
         ],
         "widthMeters": 1.5
       },
@@ -4625,25 +5101,39 @@
       ],
       "driveway": {
         "start": [
-          344.77,
-          152.26
+          343.52,
+          152.01
         ],
         "end": [
-          343.29,
-          181.05
+          342.02,
+          181.39
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          363.38,
-          155.01
+          365.07,
+          155.28
         ],
         "end": [
           362.0,
-          182.0
+          180.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            365.07,
+            155.28
+          ],
+          [
+            363.8,
+            180.0
+          ],
+          [
+            362.0,
+            180.0
+          ]
+        ]
       },
       "gardenGate": [
         353.52,
@@ -4696,25 +5186,39 @@
       ],
       "driveway": {
         "start": [
-          383.02,
-          205.04
+          379.81,
+          206.12
         ],
         "end": [
-          377.12,
-          183.97
+          373.51,
+          183.61
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          391.43,
-          200.82
+          398.98,
+          198.51
         ],
         "end": [
-          387.0,
-          185.0
+          392.0,
+          180.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            398.98,
+            198.51
+          ],
+          [
+            393.8,
+            180.0
+          ],
+          [
+            392.0,
+            180.0
+          ]
+        ]
       },
       "gardenGate": [
         383.23,
@@ -4763,8 +5267,8 @@
       ],
       "driveway": {
         "start": [
-          331.73,
-          144.08
+          331.72,
+          144.26
         ],
         "end": [
           332.72,
@@ -4774,14 +5278,28 @@
       },
       "walkway": {
         "start": [
-          320.35,
-          141.69
+          315.32,
+          141.25
         ],
         "end": [
-          321.0,
-          129.0
+          318.0,
+          124.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            315.32,
+            141.25
+          ],
+          [
+            316.2,
+            124.0
+          ],
+          [
+            318.0,
+            124.0
+          ]
+        ]
       },
       "gardenGate": [
         324.68,
@@ -4803,7 +5321,7 @@
       ],
       "rotationY": 0,
       "mirrorX": false,
-      "mirrorZ": false,
+      "mirrorZ": true,
       "paletteId": "warmsand_slate",
       "damageLevel": "intact",
       "clutterSeed": 5765,
@@ -4830,25 +5348,39 @@
       ],
       "driveway": {
         "start": [
-          367.64,
-          145.92
+          342.91,
+          144.83
         ],
         "end": [
-          368.71,
-          124.95
+          344.02,
+          123.28
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          352.27,
-          143.33
+          347.33,
+          142.89
         ],
         "end": [
-          353.0,
-          129.0
+          350.0,
+          126.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            347.33,
+            142.89
+          ],
+          [
+            348.2,
+            126.0
+          ],
+          [
+            350.0,
+            126.0
+          ]
+        ]
       },
       "gardenGate": [
         358.69,
@@ -4869,7 +5401,7 @@
         10.0
       ],
       "rotationY": 0,
-      "mirrorX": true,
+      "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "sage_slate",
       "damageLevel": "cracked",
@@ -4898,7 +5430,7 @@
       "driveway": {
         "start": [
           400.1,
-          146.9
+          147.08
         ],
         "end": [
           400.62,
@@ -4908,14 +5440,28 @@
       },
       "walkway": {
         "start": [
-          394.65,
-          144.96
+          383.74,
+          144.51
         ],
         "end": [
-          395.0,
-          131.0
+          386.0,
+          126.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            383.74,
+            144.51
+          ],
+          [
+            384.2,
+            126.0
+          ],
+          [
+            386.0,
+            126.0
+          ]
+        ]
       },
       "gardenGate": [
         392.33,
@@ -4936,8 +5482,8 @@
         10.0
       ],
       "rotationY": 0,
-      "mirrorX": true,
-      "mirrorZ": true,
+      "mirrorX": false,
+      "mirrorZ": false,
       "paletteId": "clinker_terracotta",
       "damageLevel": "intact",
       "clutterSeed": 5799,
@@ -4965,7 +5511,7 @@
       "driveway": {
         "start": [
           432.08,
-          147.7
+          147.88
         ],
         "end": [
           432.62,
@@ -4975,14 +5521,28 @@
       },
       "walkway": {
         "start": [
-          429.5,
-          145.84
+          415.72,
+          145.31
         ],
         "end": [
-          430.0,
+          418.0,
           126.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            415.72,
+            145.31
+          ],
+          [
+            416.2,
+            126.0
+          ],
+          [
+            418.0,
+            126.0
+          ]
+        ]
       },
       "gardenGate": [
         424.33,
@@ -5035,25 +5595,39 @@
       ],
       "driveway": {
         "start": [
-          481.19,
-          143.0
+          478.34,
+          144.14
         ],
         "end": [
-          488.2,
-          157.81
+          484.19,
+          156.48
         ],
         "widthMeters": 3.4
       },
       "walkway": {
         "start": [
-          472.35,
-          149.17
+          466.57,
+          152.11
         ],
         "end": [
-          477.0,
-          159.0
+          474.0,
+          164.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            466.57,
+            152.11
+          ],
+          [
+            472.2,
+            164.0
+          ],
+          [
+            474.0,
+            164.0
+          ]
+        ]
       },
       "gardenGate": [
         486.46,
@@ -5074,7 +5648,7 @@
         10.0
       ],
       "rotationY": 180,
-      "mirrorX": false,
+      "mirrorX": true,
       "mirrorZ": false,
       "paletteId": "cream_brown",
       "damageLevel": "cracked",
@@ -5106,8 +5680,8 @@
       ],
       "driveway": {
         "start": [
-          501.74,
-          129.21
+          501.61,
+          129.08
         ],
         "end": [
           513.3,
@@ -5117,14 +5691,28 @@
       },
       "walkway": {
         "start": [
-          498.75,
-          134.75
+          494.5,
+          138.88
         ],
         "end": [
-          509.0,
-          145.0
+          502.0,
+          150.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            494.5,
+            138.88
+          ],
+          [
+            500.2,
+            150.0
+          ],
+          [
+            502.0,
+            150.0
+          ]
+        ]
       },
       "gardenGate": [
         519.16,
@@ -5145,7 +5733,7 @@
         10.0
       ],
       "rotationY": 270,
-      "mirrorX": true,
+      "mirrorX": false,
       "mirrorZ": false,
       "paletteId": "warmsand_slate",
       "damageLevel": "intact",
@@ -5173,8 +5761,8 @@
       ],
       "driveway": {
         "start": [
-          464.19,
-          116.94
+          464.01,
+          116.91
         ],
         "end": [
           475.36,
@@ -5184,14 +5772,28 @@
       },
       "walkway": {
         "start": [
-          467.28,
-          109.96
+          465.25,
+          103.28
         ],
         "end": [
-          473.0,
-          111.0
+          478.0,
+          104.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            465.25,
+            103.28
+          ],
+          [
+            478.0,
+            102.2
+          ],
+          [
+            478.0,
+            104.0
+          ]
+        ]
       },
       "gardenGate": [
         491.77,
@@ -5373,12 +5975,12 @@
       "driveway": null,
       "walkway": {
         "start": [
-          191.86,
-          518.19
+          193.02,
+          518.83
         ],
         "end": [
-          202.0,
-          496.0
+          203.0,
+          497.0
         ],
         "widthMeters": 1.2
       },
@@ -5401,8 +6003,8 @@
         10.0
       ],
       "rotationY": 90,
-      "mirrorX": false,
-      "mirrorZ": true,
+      "mirrorX": true,
+      "mirrorZ": false,
       "paletteId": "sage_slate",
       "damageLevel": "boarded",
       "clutterSeed": 5986,
@@ -5433,7 +6035,7 @@
       ],
       "driveway": {
         "start": [
-          293.0,
+          293.18,
           460.5
         ],
         "end": [
@@ -5444,14 +6046,28 @@
       },
       "walkway": {
         "start": [
-          290.6,
-          458.0
+          290.42,
+          444.2
         ],
         "end": [
           274.0,
-          458.0
+          446.0
         ],
-        "widthMeters": 1.5
+        "widthMeters": 1.5,
+        "points": [
+          [
+            290.42,
+            444.2
+          ],
+          [
+            274.0,
+            444.2
+          ],
+          [
+            274.0,
+            446.0
+          ]
+        ]
       },
       "gardenGate": [
         261.0,
@@ -5472,7 +6088,7 @@
         6.0
       ],
       "rotationY": 90,
-      "mirrorX": true,
+      "mirrorX": false,
       "mirrorZ": true,
       "paletteId": "timber_shed",
       "damageLevel": "cracked",
@@ -5501,14 +6117,28 @@
       "driveway": null,
       "walkway": {
         "start": [
-          236.45,
-          410.0
+          230.0,
+          411.74
         ],
         "end": [
-          217.0,
-          385.0
+          221.0,
+          389.0
         ],
-        "widthMeters": 1.2
+        "widthMeters": 1.2,
+        "points": [
+          [
+            230.0,
+            411.74
+          ],
+          [
+            223.5,
+            389.0
+          ],
+          [
+            221.0,
+            389.0
+          ]
+        ]
       },
       "gardenGate": [
         217.48,
@@ -5558,14 +6188,28 @@
       "driveway": null,
       "walkway": {
         "start": [
-          305.4,
-          410.0
+          305.58,
+          406.5
         ],
         "end": [
-          320.0,
-          410.0
+          321.0,
+          409.0
         ],
-        "widthMeters": 1.2
+        "widthMeters": 1.2,
+        "points": [
+          [
+            305.58,
+            406.5
+          ],
+          [
+            321.0,
+            406.5
+          ],
+          [
+            321.0,
+            409.0
+          ]
+        ]
       },
       "gardenGate": [
         332.5,
@@ -5587,7 +6231,7 @@
       ],
       "rotationY": 90,
       "mirrorX": true,
-      "mirrorZ": false,
+      "mirrorZ": true,
       "paletteId": "timber_shed",
       "damageLevel": "cracked",
       "clutterSeed": 6037,
@@ -5615,12 +6259,12 @@
       "driveway": null,
       "walkway": {
         "start": [
-          438.64,
-          377.62
+          438.58,
+          375.0
         ],
         "end": [
-          425.0,
-          377.0
+          423.0,
+          375.0
         ],
         "widthMeters": 1.2
       },

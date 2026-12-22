@@ -65,9 +65,12 @@ namespace ZSE.Tests.EditMode
             public bool HasDriveway;
             public Vector2 DrivewayStart;
             public Vector2 DrivewayEnd;
+            public float DrivewayHalfWidth = 1.7f;
             public bool HasWalkway;
             public Vector2 WalkwayStart;
             public Vector2 WalkwayEnd;
+            public float WalkwayHalfWidth = 0.75f;
+            public List<Vector2> WalkwayPoints = new List<Vector2>();
         }
 
         private static bool IsPipelineV4Scene()
@@ -2394,12 +2397,18 @@ namespace ZSE.Tests.EditMode
                     if (m.HasWalkway)
                     {
                         checkedWalkways++;
-                        Vector2 mid = 0.5f * (m.WalkwayStart + m.WalkwayEnd);
-                        float midY = terrain.SampleHeight(new Vector3(mid.x, 0f, mid.y));
-                        Ray downRay = new Ray(new Vector3(mid.x, midY + 8f, mid.y), Vector3.down);
-                        if (!wkCol.Raycast(downRay, out _, 20f) && !dwCol.Raycast(downRay, out _, 20f))
+                        List<Vector2> wkPts = (m.WalkwayPoints != null && m.WalkwayPoints.Count >= 2)
+                            ? m.WalkwayPoints
+                            : new List<Vector2> { m.WalkwayStart, m.WalkwayEnd };
+                        for (int wi = 0; wi < wkPts.Count - 1; wi++)
                         {
-                            v4Violations.Add($"{m.Id}: Missing Walkways_Pavers_3D / Driveways_Pavers_3D at walkway midpoint ({mid.x:F1},{mid.y:F1})");
+                            Vector2 mid = 0.5f * (wkPts[wi] + wkPts[wi + 1]);
+                            float midY = terrain.SampleHeight(new Vector3(mid.x, 0f, mid.y));
+                            Ray downRay = new Ray(new Vector3(mid.x, midY + 8f, mid.y), Vector3.down);
+                            if (!wkCol.Raycast(downRay, out _, 20f) && !dwCol.Raycast(downRay, out _, 20f))
+                            {
+                                v4Violations.Add($"{m.Id}: Missing Walkways_Pavers_3D / Driveways_Pavers_3D at walkway segment {wi} midpoint ({mid.x:F1},{mid.y:F1})");
+                            }
                         }
                     }
                 }
@@ -3394,6 +3403,361 @@ namespace ZSE.Tests.EditMode
         }
 
         [Test]
+        public void Map01_PassesIssues78To85RegressionAudit()
+        {
+            const string scenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
+            const string worldMasterPath = "Assets/_Project/Data/Maps/sector_01_lindenstrasse/world_master.json";
+            const uint expectedDecalMask = 1u << 0;
+            const uint expectedVehicleMask = 1u << 3;
+
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            Physics.SyncTransforms();
+
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+            Transform dressing = env.transform.Find("SetDressing");
+            Assert.That(dressing, Is.Not.Null, $"{scenePath}: Missing SetDressing root.");
+
+            var allBuildings = CollectPoiRoots(env);
+            allBuildings.AddRange(CollectWalkableHouseRoots(env));
+            Assert.That(allBuildings.Count, Is.GreaterThanOrEqualTo(70), $"{scenePath}: Expected >= 70 buildings.");
+
+            // 1. Issues #78 & #84: Every Poster_* (Prop_WallPosterBoard_V4) sits flush on a solid wall across left/center/right
+            //    and every CeilLamp_* hangs beneath a real Ceiling_ slab (never floating in a doorway or STAIR_VOID!).
+            static bool IsWallColliderForBuilding(Collider c, Transform bldRoot)
+            {
+                if (c == null || !c.transform.IsChildOf(bldRoot)) return false;
+                string n = c.gameObject.name;
+                if (n.StartsWith("IntWall_", StringComparison.Ordinal) ||
+                    n.StartsWith("ExtWall_", StringComparison.Ordinal) ||
+                    n.StartsWith("CombinedShell_IntWall", StringComparison.Ordinal) ||
+                    n.StartsWith("CombinedShell_ExtWall", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+                if (c.transform.parent != null)
+                {
+                    string pn = c.transform.parent.name;
+                    if (pn.StartsWith("IntWall_", StringComparison.Ordinal) ||
+                        pn.StartsWith("ExtWall_", StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            static bool IsCeilingColliderForBuilding(Collider c, Transform bldRoot)
+            {
+                if (c == null || !c.transform.IsChildOf(bldRoot)) return false;
+                string n = c.gameObject.name;
+                if (n.StartsWith("Ceiling_", StringComparison.Ordinal) ||
+                    n.StartsWith("CombinedShell_Ceil", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+                return c.transform.parent != null && c.transform.parent.name.StartsWith("Ceiling_", StringComparison.Ordinal);
+            }
+
+            int checkedPosters = 0;
+            int checkedLamps = 0;
+            int checkedSolidBlocks = 0;
+            var posterViolations = new List<string>();
+            var solidViolations = new List<string>();
+
+            foreach (GameObject bld in allBuildings)
+            {
+                Transform bldTf = bld.transform;
+                Transform structureTf = bldTf.Find("Structure");
+                Transform floor1Tf = null;
+                if (structureTf != null)
+                {
+                    foreach (Transform f in structureTf)
+                    {
+                        if (f.name.StartsWith("Floor_1_", StringComparison.Ordinal)) { floor1Tf = f; break; }
+                    }
+                }
+
+                float floor1TopY = float.NaN;
+                if (floor1Tf != null)
+                {
+                    foreach (MeshRenderer mr in floor1Tf.GetComponentsInChildren<MeshRenderer>(false))
+                    {
+                        if (mr.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal) ||
+                            mr.gameObject.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal))
+                        {
+                            floor1TopY = float.IsNaN(floor1TopY) ? mr.bounds.max.y : Mathf.Max(floor1TopY, mr.bounds.max.y);
+                        }
+                    }
+                    if (float.IsNaN(floor1TopY) && structureTf != null)
+                    {
+                        foreach (MeshRenderer mr in structureTf.GetComponentsInChildren<MeshRenderer>(false))
+                        {
+                            if (mr.gameObject.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal))
+                            {
+                                floor1TopY = float.IsNaN(floor1TopY) ? mr.bounds.max.y : Mathf.Max(floor1TopY, mr.bounds.max.y);
+                            }
+                        }
+                    }
+                }
+
+                foreach (Transform tf in bldTf.GetComponentsInChildren<Transform>(true))
+                {
+                    if (tf.name.StartsWith("Poster_", StringComparison.Ordinal))
+                    {
+                        checkedPosters++;
+                        Vector3 backDir = -tf.forward;
+                        float[] tanOffsets = { -0.50f, 0f, 0.50f };
+                        for (int ti = 0; ti < tanOffsets.Length; ti++)
+                        {
+                            Vector3 probeOrigin = tf.position + tf.right * tanOffsets[ti] + Vector3.up * 0.40f + tf.forward * 0.05f;
+                            RaycastHit[] hits = Physics.RaycastAll(probeOrigin, backDir, 0.25f, ~0, QueryTriggerInteraction.Ignore);
+                            float best = float.MaxValue;
+                            for (int hi = 0; hi < hits.Length; hi++)
+                            {
+                                if (IsWallColliderForBuilding(hits[hi].collider, bldTf) && hits[hi].distance < best)
+                                    best = hits[hi].distance;
+                            }
+                            if (best > 0.16f)
+                            {
+                                posterViolations.Add(
+                                    $"{bld.name}/{tf.name}: Floating/doorway poster at tan={tanOffsets[ti]:F2}m (wallHitDist={best:F2}m > 0.16m).");
+                                break;
+                            }
+                        }
+                    }
+                    else if (tf.name.StartsWith("CeilLamp_", StringComparison.Ordinal))
+                    {
+                        checkedLamps++;
+                        Vector3 upOrigin = tf.position - Vector3.up * 0.12f;
+                        RaycastHit[] hits = Physics.RaycastAll(upOrigin, Vector3.up, 0.45f, ~0, QueryTriggerInteraction.Ignore);
+                        bool hitCeil = false;
+                        for (int hi = 0; hi < hits.Length; hi++)
+                        {
+                            if (IsCeilingColliderForBuilding(hits[hi].collider, bldTf)) { hitCeil = true; break; }
+                        }
+                        if (!hitCeil)
+                        {
+                            posterViolations.Add($"{bld.name}/{tf.name}: Floating ceiling lamp without Ceiling_* slab overhead.");
+                        }
+                    }
+                    else if (tf.name.StartsWith("SolidUnderStair_", StringComparison.Ordinal))
+                    {
+                        checkedSolidBlocks++;
+                        MeshRenderer mr = tf.GetComponent<MeshRenderer>();
+                        if (mr == null) continue;
+                        if (!float.IsNaN(floor1TopY) && mr.bounds.max.y > floor1TopY - 0.04f)
+                        {
+                            solidViolations.Add(
+                                $"{bld.name}/{tf.name}: max.y={mr.bounds.max.y:F3} > floor1TopY-0.04 ({floor1TopY - 0.04f:F3}) (Issue #85 Z-fighting).");
+                        }
+                    }
+                }
+            }
+
+            Assert.That(checkedPosters, Is.GreaterThan(0), $"{scenePath}: Expected >0 Poster_* props to audit (#78/#84).");
+            Assert.That(checkedLamps, Is.GreaterThan(0), $"{scenePath}: Expected >0 CeilLamp_* props to audit.");
+            Assert.That(checkedSolidBlocks, Is.GreaterThan(0), $"{scenePath}: Expected >0 SolidUnderStair_* cubes to audit (#85).");
+            Assert.That(posterViolations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {posterViolations.Count} floating poster/ceiling-lamp violation(s) (#78/#84):\n{FormatSample(posterViolations)}");
+            Assert.That(solidViolations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {solidViolations.Count} SolidUnderStair_* 1st-floor overlap violation(s) (#85):\n{FormatSample(solidViolations)}");
+
+            // 2. Issue #82: Zero ApocWeed_* on asphalt roads, sidewalks, driveways, or walkways
+            List<RoadDef> roads = LoadRoadsFromWorldMaster(worldMasterPath);
+            Dictionary<string, ArchetypeBuildingMeta> metaById = LoadArchetypeBuildingsFromWorldMaster(worldMasterPath);
+            Transform apocRoot = dressing.Find("ApocalypseDressing");
+            Assert.That(apocRoot, Is.Not.Null, $"{scenePath}: Missing SetDressing/ApocalypseDressing.");
+
+            var weedViolations = new List<string>();
+            int checkedWeeds = 0;
+            foreach (Transform tf in apocRoot)
+            {
+                if (!tf.name.StartsWith("ApocWeed_", StringComparison.Ordinal)) continue;
+                checkedWeeds++;
+                Vector2 pt = new Vector2(tf.position.x, tf.position.z);
+                bool bad = false;
+                for (int ri = 0; ri < roads.Count && !bad; ri++)
+                {
+                    RoadDef rd = roads[ri];
+                    float minDist = rd.Kind == "main_road"
+                        ? (rd.Width * 0.5f + 0.28f + 2.40f)
+                        : (rd.Kind == "side_street" ? (rd.Width * 0.5f + 0.28f + 1.80f) : (rd.Width * 0.5f + 0.15f));
+                    for (int si = 0; si < rd.Points.Count - 1; si++)
+                    {
+                        float d = DistToSegment2D(pt, rd.Points[si], rd.Points[si + 1]);
+                        if (d < minDist)
+                        {
+                            weedViolations.Add($"{tf.name} at ({pt.x:F1},{pt.y:F1}) on road/sidewalk {rd.Id} (d={d:F2}m < {minDist:F2}m).");
+                            bad = true;
+                            break;
+                        }
+                    }
+                }
+                if (bad) continue;
+                foreach (var kv in metaById)
+                {
+                    ArchetypeBuildingMeta m = kv.Value;
+                    if (m.HasDriveway && DistToSegment2D(pt, m.DrivewayStart, m.DrivewayEnd) < m.DrivewayHalfWidth + 0.10f)
+                    {
+                        weedViolations.Add($"{tf.name} at ({pt.x:F1},{pt.y:F1}) on driveway of {m.Id}.");
+                        bad = true;
+                        break;
+                    }
+                    if (m.HasWalkway)
+                    {
+                        List<Vector2> wkPts = (m.WalkwayPoints != null && m.WalkwayPoints.Count >= 2)
+                            ? m.WalkwayPoints
+                            : new List<Vector2> { m.WalkwayStart, m.WalkwayEnd };
+                        for (int wi = 0; wi < wkPts.Count - 1; wi++)
+                        {
+                            if (DistToSegment2D(pt, wkPts[wi], wkPts[wi + 1]) < m.WalkwayHalfWidth + 0.10f)
+                            {
+                                weedViolations.Add($"{tf.name} at ({pt.x:F1},{pt.y:F1}) on walkway of {m.Id}.");
+                                bad = true;
+                                break;
+                            }
+                        }
+                        if (bad) break;
+                    }
+                }
+            }
+            Assert.That(checkedWeeds, Is.GreaterThanOrEqualTo(20), $"{scenePath}: Expected >= 20 ApocWeed_* props.");
+            Assert.That(weedViolations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {weedViolations.Count} ApocWeed_* road/sidewalk/driveway violation(s) (#82):\n{FormatSample(weedViolations)}");
+
+            // 3. Issue #81: All vehicles use VehicleMask (excluded from DecalMask) & zero manhole/dry-leaf decals overlap parked vehicles
+            List<Transform> vehicles = CollectVehicleRoots(dressing);
+            Assert.That(vehicles.Count, Is.GreaterThanOrEqualTo(10), $"{scenePath}: Expected >= 10 parked vehicles.");
+            var vehLayerViolations = new List<string>();
+            var vehPositions = new List<Vector2>(vehicles.Count);
+            for (int vi = 0; vi < vehicles.Count; vi++)
+            {
+                Transform veh = vehicles[vi];
+                vehPositions.Add(new Vector2(veh.position.x, veh.position.z));
+                foreach (MeshRenderer mr in veh.GetComponentsInChildren<MeshRenderer>(false))
+                {
+                    uint mask = mr.renderingLayerMask;
+                    if ((mask & expectedVehicleMask) == 0u || (mask & expectedDecalMask) != 0u)
+                    {
+                        vehLayerViolations.Add(
+                            $"{veh.name}/{mr.gameObject.name}: renderingLayerMask=0x{mask:X} (expected VehicleMask bit 3, excluded DecalMask bit 0).");
+                        break;
+                    }
+                }
+            }
+            Assert.That(vehLayerViolations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {vehLayerViolations.Count} vehicle rendering-layer violation(s) (#81):\n{FormatSample(vehLayerViolations)}");
+
+            Transform decalRoot = dressing.Find("Decals");
+            var vehDecalViolations = new List<string>();
+            int checkedRoadDecals = 0;
+            if (decalRoot != null)
+            {
+                foreach (Transform dt in decalRoot)
+                {
+                    if (!dt.name.StartsWith("Decal_Manhole_", StringComparison.Ordinal) &&
+                        !dt.name.StartsWith("Decal_DryLeaves_", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+                    checkedRoadDecals++;
+                    Vector2 dp = new Vector2(dt.position.x, dt.position.z);
+                    for (int vi = 0; vi < vehPositions.Count; vi++)
+                    {
+                        float d = Vector2.Distance(dp, vehPositions[vi]);
+                        if (d < 2.75f)
+                        {
+                            vehDecalViolations.Add(
+                                $"{dt.name} at ({dp.x:F1},{dp.y:F1}) overlaps parked vehicle '{vehicles[vi].name}' (dist={d:F2}m < 2.75m).");
+                            break;
+                        }
+                    }
+                }
+            }
+            Assert.That(checkedRoadDecals, Is.GreaterThan(10), $"{scenePath}: Expected >10 manhole/dry-leaf decals to audit.");
+            Assert.That(vehDecalViolations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {vehDecalViolations.Count} manhole/dry-leaf decal(s) overlapping parked vehicles (#81):\n{FormatSample(vehDecalViolations)}");
+
+            // 4. Issues #79 & #83: Zero walkway segments cut through the actual floor slab of any building
+            //    (uses real Floor_/CombinedShell_Floor collider raycasts so open L-shaped veranda porches are respected!)
+            Terrain terrain = UnityEngine.Object.FindFirstObjectByType<Terrain>();
+            Assert.That(terrain, Is.Not.Null, $"{scenePath}: Missing Terrain.");
+
+            static bool TryFindBuildingFloorCollider(Collider c, out string bldName)
+            {
+                bldName = null;
+                if (c == null) return false;
+                string n = c.gameObject.name;
+                bool isFloor = n.StartsWith("Floor_", StringComparison.Ordinal) ||
+                               n.StartsWith("CombinedShell_Floor", StringComparison.Ordinal) ||
+                               (c.transform.parent != null && c.transform.parent.name.StartsWith("Floor_", StringComparison.Ordinal));
+                if (!isFloor) return false;
+                Transform cur = c.transform;
+                while (cur != null)
+                {
+                    if (cur.name.StartsWith("Walkable_", StringComparison.Ordinal) ||
+                        cur.name.StartsWith("POI_", StringComparison.Ordinal))
+                    {
+                        bldName = cur.name;
+                        return true;
+                    }
+                    cur = cur.parent;
+                }
+                return false;
+            }
+
+            int checkedWalkways = 0;
+            var walkwayViolations = new List<string>();
+            foreach (var kv in metaById)
+            {
+                ArchetypeBuildingMeta m = kv.Value;
+                if (!m.HasWalkway) continue;
+                checkedWalkways++;
+                List<Vector2> wkPts = (m.WalkwayPoints != null && m.WalkwayPoints.Count >= 2)
+                    ? m.WalkwayPoints
+                    : new List<Vector2> { m.WalkwayStart, m.WalkwayEnd };
+                for (int wi = 0; wi < wkPts.Count - 1; wi++)
+                {
+                    Vector2 a = wkPts[wi];
+                    Vector2 b = wkPts[wi + 1];
+                    float segLen = Vector2.Distance(a, b);
+                    if (segLen < 0.2f) continue;
+                    bool isLast = (wi == wkPts.Count - 2);
+                    float maxDist = isLast ? Mathf.Max(0f, segLen - 0.55f) : segLen;
+                    int samples = Mathf.Max(2, Mathf.CeilToInt(maxDist / 0.50f));
+                    for (int s = 0; s <= samples; s++)
+                    {
+                        float t = (maxDist <= 0f) ? 0f : (s / (float)samples) * (maxDist / segLen);
+                        Vector2 p = Vector2.Lerp(a, b, t);
+                        float ty = terrain.SampleHeight(new Vector3(p.x, 0f, p.y)) + terrain.transform.position.y;
+                        RaycastHit[] hits = Physics.RaycastAll(new Vector3(p.x, ty + 2.2f, p.y), Vector3.down, 3.2f, ~0, QueryTriggerInteraction.Ignore);
+                        for (int hi = 0; hi < hits.Length; hi++)
+                        {
+                            if (TryFindBuildingFloorCollider(hits[hi].collider, out string hitBld))
+                            {
+                                walkwayViolations.Add(
+                                    $"{m.Id}: walkway seg {wi} crosses floor slab of '{hitBld}' at ({p.x:F2},{p.y:F2}).");
+                                s = samples + 1;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            Assert.That(checkedWalkways, Is.GreaterThanOrEqualTo(40), $"{scenePath}: Expected >= 40 walkways.");
+            Assert.That(walkwayViolations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {walkwayViolations.Count} walkway interior-cut violation(s) (#79/#83):\n{FormatSample(walkwayViolations)}");
+
+            string auditSummary =
+                $"[REGRESSION AUDIT #78-#85] {scenePath}: {checkedPosters} posters & {checkedLamps} lamps OK, " +
+                $"{checkedSolidBlocks} SolidUnderStair OK, {checkedWeeds} ApocWeeds OK, {vehicles.Count} vehicles VehicleMask & " +
+                $"{checkedRoadDecals} decals clear, {checkedWalkways} walkways 0 building cuts.";
+            TestContext.Out.WriteLine(auditSummary);
+            Debug.Log(auditSummary);
+        }
+
+        [Test]
         public void Map01_AllDoorLeaves_AreWideOpenAndDoNotBlockDoorways()
         {
             const string scenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
@@ -4298,14 +4662,44 @@ namespace ZSE.Tests.EditMode
                     meta.HasDriveway = true;
                     meta.DrivewayStart = ds;
                     meta.DrivewayEnd = de;
+                    if (dw.TryGetValue("widthMeters", out object dwm) && dwm != null)
+                        meta.DrivewayHalfWidth = Convert.ToSingle(dwm, CultureInfo.InvariantCulture) * 0.5f;
                 }
 
-                if (d.TryGetValue("walkway", out object wkObj) && wkObj is Dictionary<string, object> wk &&
-                    TryReadVec2(wk, "start", out Vector2 ws) && TryReadVec2(wk, "end", out Vector2 we))
+                if (d.TryGetValue("walkway", out object wkObj) && wkObj is Dictionary<string, object> wk)
                 {
-                    meta.HasWalkway = true;
-                    meta.WalkwayStart = ws;
-                    meta.WalkwayEnd = we;
+                    if (wk.TryGetValue("widthMeters", out object wkm) && wkm != null)
+                        meta.WalkwayHalfWidth = Convert.ToSingle(wkm, CultureInfo.InvariantCulture) * 0.5f;
+                    if (wk.TryGetValue("points", out object ptsObj) && ptsObj is List<object> ptsList && ptsList.Count >= 2)
+                    {
+                        foreach (object po in ptsList)
+                        {
+                            if (po is List<object> pair && pair.Count >= 2)
+                            {
+                                meta.WalkwayPoints.Add(new Vector2(
+                                    Convert.ToSingle(pair[0], CultureInfo.InvariantCulture),
+                                    Convert.ToSingle(pair[1], CultureInfo.InvariantCulture)));
+                            }
+                        }
+                    }
+                    if (TryReadVec2(wk, "start", out Vector2 ws) && TryReadVec2(wk, "end", out Vector2 we))
+                    {
+                        meta.HasWalkway = true;
+                        meta.WalkwayStart = ws;
+                        meta.WalkwayEnd = we;
+                        if (meta.WalkwayPoints.Count < 2)
+                        {
+                            meta.WalkwayPoints.Clear();
+                            meta.WalkwayPoints.Add(ws);
+                            meta.WalkwayPoints.Add(we);
+                        }
+                    }
+                    else if (meta.WalkwayPoints.Count >= 2)
+                    {
+                        meta.HasWalkway = true;
+                        meta.WalkwayStart = meta.WalkwayPoints[0];
+                        meta.WalkwayEnd = meta.WalkwayPoints[meta.WalkwayPoints.Count - 1];
+                    }
                 }
 
                 result[id] = meta;

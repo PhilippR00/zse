@@ -223,6 +223,7 @@ public static class WorldCompilerEditor
         int supplyCrateOrdinal = 0;
         Light primaryBeaconLight = null;
         var v4TerraceCandidates = isPipelineV4 ? new List<V4TerraceCandidate>() : null;
+        var exteriorDoorPositions = new List<Vector2>();
 
         for (int i = 0; i < poisList.Count; i++)
         {
@@ -250,7 +251,8 @@ public static class WorldCompilerEditor
                 bParent, bData, mats, enemyIdBase: 500 + i * 25, isMainPoi: isMainPoi, terrain: terrain,
                 ref medCrateOrdinal, ref techVehicleOrdinal, ref techHighValueOrdinal, ref techStandardOrdinal, ref supplyCrateOrdinal,
                 isPipelineV4: isPipelineV4, roadPolylines: roadPolylines,
-                outTerraceCandidates: collectPoiTerrace ? v4TerraceCandidates : null);
+                outTerraceCandidates: collectPoiTerrace ? v4TerraceCandidates : null,
+                outExteriorDoors: exteriorDoorPositions);
             totalModules += mods;
             totalLootCrates += crates;
             totalBuildings++;
@@ -299,7 +301,8 @@ public static class WorldCompilerEditor
                     terrain: terrain,
                     roadPolylines: roadPolylines,
                     ref medCrateOrdinal, ref techVehicleOrdinal, ref techHighValueOrdinal, ref techStandardOrdinal, ref supplyCrateOrdinal,
-                    outTerraceCandidates: v4TerraceCandidates);
+                    outTerraceCandidates: v4TerraceCandidates,
+                    outExteriorDoors: exteriorDoorPositions);
                 totalModules += aMods;
                 totalLootCrates += aCrates;
                 totalWalkableArchetypes++;
@@ -333,7 +336,8 @@ public static class WorldCompilerEditor
             streetLights, drivewayPaints, walkwayPaints, pavedZones,
             isPipelineV4: isPipelineV4, zeroFakeFillers: zeroFakeFillers, outV4PavedPolygons: v4PavedPolygons,
             outV4AccessDriveways: v4AccessDriveways, outV4TerracePolygons: v4TerracePolygons,
-            v4TerraceCandidates: v4TerraceCandidates);
+            v4TerraceCandidates: v4TerraceCandidates,
+            exteriorDoors: exteriorDoorPositions);
 
         // 5b. Paint residential driveways onto Terrain alphamap & populate strict Grass-Only batched 3D Ground-Cover (0 Terrain Detail white glitches!)
         ApplyDrivewaySplatAndTerrainDetails(
@@ -353,7 +357,10 @@ public static class WorldCompilerEditor
         {
             apocDressingCount = PopulatePipelineV4ApocDressing(
                 dressingRoot.transform, world, terrain, roadPolylines,
-                drivewayPaints, v4PavedPolygons, mats, worldSeed, walkableBuildingsMeta);
+                drivewayPaints, v4PavedPolygons, mats, worldSeed, walkableBuildingsMeta,
+                walkwayPaints: walkwayPaints,
+                v4AccessDriveways: v4AccessDriveways,
+                poiRects: poiRects);
             ApplyDistanceCullingAndShadowDiscipline(dressingRoot.transform);
         }
 
@@ -2101,7 +2108,8 @@ public static class WorldCompilerEditor
         bool skipEnemySpawnZone = false,
         int overrideMinEnemies = -1,
         int overrideMaxEnemies = -1,
-        List<V4TerraceCandidate> outTerraceCandidates = null)
+        List<V4TerraceCandidate> outTerraceCandidates = null,
+        List<Vector2> outExteriorDoors = null)
     {
         string buildingId = Str(data["buildingId"]);
         var placement = (Dictionary<string, object>)data["worldPlacement"];
@@ -2359,11 +2367,14 @@ public static class WorldCompilerEditor
 
                     if (t == "SOLID")
                     {
+                        // Issue #85: Keep top strictly below Mod_Floor_2x2 underside (fh - 0.16m) & inset X/Z inside wall faces
+                        // so SolidUnderStair never Z-fights with the 1st-floor STAIR_TOP tile slab or adjacent IntWall/ExtWall faces.
+                        float solidHeight = Mathf.Max(0.5f, fh - 0.18f);
                         GameObject solidBlock = GameObject.CreatePrimitive(PrimitiveType.Cube);
                         solidBlock.name = $"SolidUnderStair_{x}_{z}";
                         solidBlock.transform.SetParent(floorNode.transform, false);
-                        solidBlock.transform.localPosition = cellLocal + new Vector3(0f, fh * 0.5f, 0f);
-                        solidBlock.transform.localScale = new Vector3(cs + 0.04f, fh, cs + 0.04f);
+                        solidBlock.transform.localPosition = cellLocal + new Vector3(0f, solidHeight * 0.5f, 0f);
+                        solidBlock.transform.localScale = new Vector3(cs - 0.20f, solidHeight, cs - 0.20f);
                         Material swMat = isPipelineV4 && mats.TryGetValue("Mat_V4_Interior_WallPeeling", out Material v4iw)
                             ? v4iw
                             : (mats.TryGetValue("Mat_Interior_WallPlaster", out Material intWallMat) ? intWallMat : mats["Mat_Plaster"]);
@@ -2402,7 +2413,7 @@ public static class WorldCompilerEditor
                         if (nextTiles[z][x] == "STAIR_VOID") ceilingOpenForStair = true;
                     }
 
-                    if (!ceilingOpenForStair)
+                    if (!ceilingOpenForStair && t != "SOLID")
                     {
                         GameObject ceilObj = SpawnModule($"{ModRoot}/Mod_Ceiling_2x2.fbx", $"Ceiling_{x}_{z}", floorNode.transform, cellLocal, Quaternion.identity, mats, addCollider: true);
                         MarkStaticModule(ceilObj);
@@ -2471,6 +2482,11 @@ public static class WorldCompilerEditor
                                 doorClearancesPerFloor[floorIdx].Add(extSpec);
                                 doorLocalPositionsPerFloor[floorIdx].Add(edgeLocal);
                                 doorLocalPositionsPerFloor[floorIdx].Add(extSpec.HingeLocal);
+                                if (floorIdx == 0 && outExteriorDoors != null)
+                                {
+                                    Vector3 doorWorldPos = buildingRoot.transform.TransformPoint(edgeLocal);
+                                    outExteriorDoors.Add(new Vector2(doorWorldPos.x, doorWorldPos.z));
+                                }
                                 if (floorIdx == 0 && accentEntranceCanopy && string.IsNullOrEmpty(heroLandmark))
                                 {
                                     GameObject canopy = SpawnModule($"{ModRoot}/Mod_EntranceCanopy_2m.fbx", $"EntranceCanopy_{x}_{z}_{dr}", floorNode.transform, edgeLocal, edgeRot, mats, addCollider: false);
@@ -3069,7 +3085,7 @@ public static class WorldCompilerEditor
         }
         if (isPipelineV4 && clutterRoot != null)
         {
-            PopulateInteriorDetailClutterV4(clutterRoot.transform, data, ox, oz, cs, fh, mats, damageRng);
+            PopulateInteriorDetailClutterV4(clutterRoot.transform, data, ox, oz, cs, fh, mats, damageRng, doorClearancesPerFloor);
         }
 
         // I) Interior Emergency Lights (v4 POIs ONLY, tight non-leaking range centered inside occupied interior cell; 0 lights in 62 residential houses!)
@@ -3124,7 +3140,8 @@ public static class WorldCompilerEditor
         ref int techHighValueOrdinal,
         ref int techStandardOrdinal,
         ref int supplyCrateOrdinal,
-        List<V4TerraceCandidate> outTerraceCandidates = null)
+        List<V4TerraceCandidate> outTerraceCandidates = null,
+        List<Vector2> outExteriorDoors = null)
     {
         string instId = Str(inst["id"]);
         var centerArr = (List<object>)inst["center"];
@@ -3182,7 +3199,8 @@ public static class WorldCompilerEditor
             skipEnemySpawnZone: !hasEnemies,
             overrideMinEnemies: minE,
             overrideMaxEnemies: maxE,
-            outTerraceCandidates: outTerraceCandidates);
+            outTerraceCandidates: outTerraceCandidates,
+            outExteriorDoors: outExteriorDoors);
 
         if (root != null)
         {
@@ -3718,7 +3736,8 @@ public static class WorldCompilerEditor
         float cs,
         float fh,
         Dictionary<string, Material> mats,
-        System.Random rng)
+        System.Random rng,
+        Dictionary<int, List<DoorClearanceSpec>> doorClearancesPerFloor = null)
     {
         int gw = Int(data["gridWidth"]);
         int gd = Int(data["gridDepth"]);
@@ -3742,6 +3761,13 @@ public static class WorldCompilerEditor
             float fy = floorIdx * fh;
             var tiles = ReadStringMatrix((List<object>)fl["tiles"]);
             var rgrid = ReadStringMatrix((List<object>)fl["roomGrid"]);
+            string[][] nextTiles = (fi + 1 < floors.Count)
+                ? ReadStringMatrix((List<object>)((Dictionary<string, object>)floors[fi + 1])["tiles"])
+                : null;
+            List<DoorClearanceSpec> floorDoors =
+                (doorClearancesPerFloor != null && doorClearancesPerFloor.TryGetValue(floorIdx, out var dList))
+                    ? dList
+                    : null;
 
             var openingsLookup = new Dictionary<(int, int, string), string>();
             if (fl.TryGetValue("openings", out object opsObj) && opsObj is List<object> opsList)
@@ -3772,25 +3798,30 @@ public static class WorldCompilerEditor
                 var cells = rkv.Value;
                 if (cells.Count < 2) continue;
 
-                // 1) Hanging Ceiling Lamp centered in room (pivot at top Y=0 -> just below ceiling slab underside)
+                // 1) Hanging Ceiling Lamp centered in room (skip any cell directly beneath upper STAIR_VOID where no ceiling slab exists!)
                 if (hasLamp && cells.Count >= 4)
                 {
                     float avgX = 0f, avgZ = 0f;
                     foreach (var c in cells) { avgX += c.x; avgZ += c.z; }
-                    int pickIdx = 0;
+                    int pickIdx = -1;
                     float bestD = float.MaxValue;
                     avgX /= cells.Count; avgZ /= cells.Count;
                     for (int i = 0; i < cells.Count; i++)
                     {
-                        float dd = (cells[i].x - avgX) * (cells[i].x - avgX) + (cells[i].z - avgZ) * (cells[i].z - avgZ);
+                        var cc = cells[i];
+                        if (nextTiles != null && nextTiles[cc.z][cc.x] == "STAIR_VOID") continue;
+                        float dd = (cc.x - avgX) * (cc.x - avgX) + (cc.z - avgZ) * (cc.z - avgZ);
                         if (dd < bestD) { bestD = dd; pickIdx = i; }
                     }
-                    var lc = cells[pickIdx];
-                    Vector3 lPos = new Vector3(ox + (lc.x + 0.5f) * cs, fy + fh - 0.16f, oz + (lc.z + 0.5f) * cs);
-                    GameObject lampGo = SpawnModule(lampFbx, $"CeilLamp_{floorIdx}_{rid}", clutterRoot, lPos, Quaternion.Euler(0f, (idx % 2) * 90f, 0f), mats, addCollider: false);
-                    foreach (Renderer rr in lampGo.GetComponentsInChildren<Renderer>(true)) rr.shadowCastingMode = ShadowCastingMode.Off;
-                    MarkStaticModule(lampGo);
-                    idx++;
+                    if (pickIdx >= 0)
+                    {
+                        var lc = cells[pickIdx];
+                        Vector3 lPos = new Vector3(ox + (lc.x + 0.5f) * cs, fy + fh - 0.16f, oz + (lc.z + 0.5f) * cs);
+                        GameObject lampGo = SpawnModule(lampFbx, $"CeilLamp_{floorIdx}_{rid}", clutterRoot, lPos, Quaternion.Euler(0f, (idx % 2) * 90f, 0f), mats, addCollider: false);
+                        foreach (Renderer rr in lampGo.GetComponentsInChildren<Renderer>(true)) rr.shadowCastingMode = ShadowCastingMode.Off;
+                        MarkStaticModule(lampGo);
+                        idx++;
+                    }
                 }
 
                 // 2) Non-colliding floor clutter (papers, bottles/cans, glass debris — 0 NavMesh blockade!)
@@ -3809,7 +3840,8 @@ public static class WorldCompilerEditor
                     }
                 }
 
-                // 3) Flush wall poster board on a solid interior wall face
+                // 3) Flush wall poster board on a solid interior wall face (Issues #78 & #84: exact CompileBuilding wall predicate,
+                //    bidirectional opening check, flush against WT_INT*0.5=0.09m face, and clear of DoorClearanceSpec & swung leaves!)
                 if (hasPoster && cells.Count >= 4 && rng.NextDouble() < 0.45)
                 {
                     bool placedPoster = false;
@@ -3824,13 +3856,57 @@ public static class WorldCompilerEditor
                         {
                             int nx = cell.x + wd.dx;
                             int nz = cell.z + wd.dz;
-                            bool isSolidInt = nx >= 0 && nx < gw && nz >= 0 && nz < gd && tiles[nz][nx] == "F" && rgrid[nz][nx] != rid;
+                            bool isSolidInt =
+                                nx >= 0 && nx < gw && nz >= 0 && nz < gd &&
+                                tiles[nz][nx] == "F" &&
+                                !string.IsNullOrEmpty(rgrid[nz][nx]) &&
+                                rgrid[nz][nx] != rid &&
+                                rgrid[nz][nx] != "stairwell";
                             if (!isSolidInt) continue;
-                            if (openingsLookup.ContainsKey((cell.x, cell.z, wd.dir))) continue;
+                            if (!string.IsNullOrEmpty(GetEdgeOpeningKind(cell.x, cell.z, wd.dir, gw, gd, openingsLookup))) continue;
+
+                            // WT_INT = 0.18m -> inner wall surface sits at 0.09m from cell edge; 0.095m leaves 5mm against Z-fighting.
                             Vector3 pPos = new Vector3(
-                                ox + (cell.x + 0.5f) * cs + wd.dx * (cs * 0.5f - 0.13f),
+                                ox + (cell.x + 0.5f) * cs + wd.dx * (cs * 0.5f - 0.095f),
                                 fy + 1.48f,
-                                oz + (cell.z + 0.5f) * cs + wd.dz * (cs * 0.5f - 0.13f));
+                                oz + (cell.z + 0.5f) * cs + wd.dz * (cs * 0.5f - 0.095f));
+
+                            if (floorDoors != null && floorDoors.Count > 0)
+                            {
+                                const float posterHalfW = 0.58f;
+                                Vector2 pMid = new Vector2(pPos.x, pPos.z);
+                                Vector2 pTan = new Vector2(-wd.dz, wd.dx);
+                                Vector2 pLeft = pMid - pTan * posterHalfW;
+                                Vector2 pRight = pMid + pTan * posterHalfW;
+                                bool blockedByDoor = false;
+                                for (int di = 0; di < floorDoors.Count; di++)
+                                {
+                                    DoorClearanceSpec d = floorDoors[di];
+                                    Vector2 dc = new Vector2(d.CenterLocal.x, d.CenterLocal.z);
+                                    Vector2 dt = new Vector2(d.TangentLocal.x, d.TangentLocal.z);
+                                    Vector2 dn = new Vector2(d.NormalLocal.x, d.NormalLocal.z);
+                                    Vector2 h2 = new Vector2(d.HingeLocal.x, d.HingeLocal.z);
+                                    Vector2 tip2 = new Vector2(d.LeafTipLocal.x, d.LeafTipLocal.z);
+
+                                    foreach (Vector2 sample in new[] { pLeft, pMid, pRight })
+                                    {
+                                        Vector2 rel = sample - dc;
+                                        if (Mathf.Abs(Vector2.Dot(rel, dt)) < 0.88f && Mathf.Abs(Vector2.Dot(rel, dn)) < 0.65f)
+                                        {
+                                            blockedByDoor = true;
+                                            break;
+                                        }
+                                        if (DistToSegment2D(sample, h2, tip2) < 0.28f)
+                                        {
+                                            blockedByDoor = true;
+                                            break;
+                                        }
+                                    }
+                                    if (blockedByDoor) break;
+                                }
+                                if (blockedByDoor) continue;
+                            }
+
                             GameObject postGo = SpawnModule(posterFbx, $"Poster_{floorIdx}_{rid}", clutterRoot, pPos, Quaternion.Euler(0f, wd.yaw, 0f), mats, addCollider: false);
                             foreach (Renderer rr in postGo.GetComponentsInChildren<Renderer>(true)) rr.shadowCastingMode = ShadowCastingMode.Off;
                             MarkStaticModule(postGo);
@@ -4851,7 +4927,7 @@ public static class WorldCompilerEditor
                         int nx = cx + wd.dx;
                         int nz = cz + wd.dz;
                         bool isExteriorWall = nx < 0 || nx >= gw || nz < 0 || nz >= gd || tiles[nz][nx] == "0";
-                        bool isWall = isExteriorWall || tiles[nz][nx] == "SOLID" || (tiles[nz][nx] == "F" && rgrid[nz][nx] != rid);
+                        bool isWall = isExteriorWall || tiles[nz][nx] == "SOLID" || (tiles[nz][nx] == "F" && !string.IsNullOrEmpty(rgrid[nz][nx]) && rgrid[nz][nx] != rid);
                         if (!isWall) continue;
 
                         // Never place furniture across a doorway, open passage, railing, or window!
@@ -5107,7 +5183,8 @@ public static class WorldCompilerEditor
         List<Vector2[]> outV4PavedPolygons = null,
         List<(Vector2 a, Vector2 b, float halfWidth, string matKey, float uvScale)> outV4AccessDriveways = null,
         List<Vector2[]> outV4TerracePolygons = null,
-        List<V4TerraceCandidate> v4TerraceCandidates = null)
+        List<V4TerraceCandidate> v4TerraceCandidates = null,
+        List<Vector2> exteriorDoors = null)
     {
         var rng = new System.Random(seed ^ 0x5E7D2E55);
         float worldSize = Num(world["worldSizeMeters"]);
@@ -5267,6 +5344,7 @@ public static class WorldCompilerEditor
                 }
             }
         }
+        var outWalkwayPolylines = new List<(List<Vector2> pts, float halfWidth)>();
         if (isPipelineV4 && world.TryGetValue("archetypeBuildings", out object archPreObj) && archPreObj is List<object> archPreList)
         {
             foreach (object ao in archPreList)
@@ -5284,12 +5362,16 @@ public static class WorldCompilerEditor
                 }
                 if (ab.TryGetValue("walkway", out object wkObj) && wkObj is Dictionary<string, object> wk)
                 {
-                    var st = (List<object>)wk["start"];
-                    var en = (List<object>)wk["end"];
                     float hw = wk.TryGetValue("widthMeters", out object wmObj) ? Num(wmObj) * 0.5f : 0.75f;
-                    Vector2 aPt = new Vector2(Num(st[0]), Num(st[1]));
-                    Vector2 bPt = new Vector2(Num(en[0]), Num(en[1]));
-                    outWalkwayPaints.Add((aPt, bPt, hw));
+                    List<Vector2> wkPts = ParseWalkwayPoints(wk);
+                    if (wkPts.Count >= 2)
+                    {
+                        outWalkwayPolylines.Add((wkPts, hw));
+                        for (int wi = 0; wi < wkPts.Count - 1; wi++)
+                        {
+                            outWalkwayPaints.Add((wkPts[wi], wkPts[wi + 1], hw));
+                        }
+                    }
                 }
             }
         }
@@ -5350,6 +5432,18 @@ public static class WorldCompilerEditor
             foreach (var wk in outWalkwayPaints)
             {
                 if (DistToSegment2D(pt, wk.a, wk.b) < wk.halfWidth + pad) return false;
+            }
+            return true;
+        }
+
+        bool IsClearOfExteriorDoors(float x, float z, float minClearance)
+        {
+            if (exteriorDoors == null || exteriorDoors.Count == 0) return true;
+            Vector2 pt = new Vector2(x, z);
+            float minSq = minClearance * minClearance;
+            for (int di = 0; di < exteriorDoors.Count; di++)
+            {
+                if ((pt - exteriorDoors[di]).sqrMagnitude < minSq) return false;
             }
             return true;
         }
@@ -5598,6 +5692,7 @@ public static class WorldCompilerEditor
                 }
             }
 
+            ZseRenderingLayers.ApplyRendererLayerMask(car.transform, ZseRenderingLayers.VehicleMask);
             MarkStaticModule(car);
             registry.Register(goName, in obb, PlacementCategory.Vehicle, groupId);
             count++;
@@ -5647,7 +5742,8 @@ public static class WorldCompilerEditor
             if (!IsClearOfSpecialZones(bx, bz, 2.0f)) return false;
             if (!IsClearOfPavedZones(bx, bz, 1.0f)) return false;
             if (!IsClearOfDriveways(bx, bz, 1.2f)) return false;
-            if (!IsClearOfWalkways(bx, bz, 0.9f)) return false;
+            if (!IsClearOfWalkways(bx, bz, 1.2f)) return false;
+            if (!IsClearOfExteriorDoors(bx, bz, 1.8f)) return false;
             if (MinDistToAnyRoadEdge(bx, bz, out _) < 2.8f) return false;
             if (!IsGrassSplatAt(bx, bz, 0.85f)) return false;
 
@@ -6283,7 +6379,7 @@ public static class WorldCompilerEditor
         {
             count += BuildCurbsMeshForRoads(streetNode, roads, terrain, poiRects, drivewayCutouts, outDrivewayPaints, blockedSpecialZones, curbHeight, curbWidth, mats["Mat_CurbGranite"], isPipelineV4 ? v4AccessDriveways : null);
         }
-        count += BuildSharpSurfaceMeshes(streetNode, roads, terrain, poiRects, outDrivewayPaints, outWalkwayPaints, curbWidth, mats, isPipelineV4, v4PavedZonesJson, isPipelineV4 ? v4AccessDriveways : null);
+        count += BuildSharpSurfaceMeshes(streetNode, roads, terrain, poiRects, outDrivewayPaints, outWalkwayPaints, curbWidth, mats, isPipelineV4, v4PavedZonesJson, isPipelineV4 ? v4AccessDriveways : null, outWalkwayPolylines);
 
         if (isPipelineV4 && v4TerraceCandidates != null && v4TerraceCandidates.Count > 0)
         {
@@ -7392,18 +7488,18 @@ public static class WorldCompilerEditor
                 float hw = dw.TryGetValue("widthMeters", out object wObj) ? Num(wObj) * 0.5f : 1.7f;
                 ownDw = (new Vector2(Num(s[0]), Num(s[1])), new Vector2(Num(e[0]), Num(e[1])), hw);
             }
-            (Vector2 a, Vector2 b, float hw)? ownWk = null;
+            List<Vector2> ownWkPts = null;
+            float ownWkHw = 0.75f;
             if (ab.TryGetValue("walkway", out object wkObj) && wkObj is Dictionary<string, object> wk)
             {
-                var s = (List<object>)wk["start"]; var e = (List<object>)wk["end"];
-                float hw = wk.TryGetValue("widthMeters", out object wObj) ? Num(wObj) * 0.5f : 0.75f;
-                ownWk = (new Vector2(Num(s[0]), Num(s[1])), new Vector2(Num(e[0]), Num(e[1])), hw);
+                ownWkHw = wk.TryGetValue("widthMeters", out object wObj) ? Num(wObj) * 0.5f : 0.75f;
+                ownWkPts = ParseWalkwayPoints(wk);
             }
 
             string parcelFence = fenceModels[Math.Abs(seed + bi * 13) % fenceModels.Length];
             bool gatePlaced = false;
 
-            // Fence/hedge along lotPolygon edges with >= 3.8m gap at driveway, >= 2.0m gap at walkway, open gate at gardenGate!
+            // Fence/hedge along lotPolygon edges with >= 3.8m gap at driveway, >= 2.0m gap at ALL walkway segments, open gate at gardenGate!
             for (int ei = 0; ei < poly.Length; ei++)
             {
                 Vector2 eA = poly[ei];
@@ -7417,9 +7513,22 @@ public static class WorldCompilerEditor
                     Vector2 mid = Vector2.Lerp(eA, eB, (s + 0.5f) / segs);
                     if (IsNearAnyRoad(mid, 2.2f) || IsInsidePavedPoly(mid)) continue;
 
-                    // Mandatory clear openings at driveway (>= 3.8m total) and walkway (>= 2.0m total)
+                    // Mandatory clear openings at driveway (>= 3.8m total) and ALL walkway segments (>= 2.0m total)
                     if (ownDw.HasValue && DistToSegment2D(mid, ownDw.Value.a, ownDw.Value.b) < Mathf.Max(1.9f, ownDw.Value.hw + 0.4f) + 1.8f) continue;
-                    if (ownWk.HasValue && DistToSegment2D(mid, ownWk.Value.a, ownWk.Value.b) < Mathf.Max(1.0f, ownWk.Value.hw + 0.35f) + 1.6f) continue;
+                    bool blocksOwnWk = false;
+                    if (ownWkPts != null && ownWkPts.Count >= 2)
+                    {
+                        float wkGap = Mathf.Max(1.0f, ownWkHw + 0.35f) + 1.6f;
+                        for (int wi = 0; wi < ownWkPts.Count - 1; wi++)
+                        {
+                            if (DistToSegment2D(mid, ownWkPts[wi], ownWkPts[wi + 1]) < wkGap)
+                            {
+                                blocksOwnWk = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (blocksOwnWk) continue;
                     if (IsOnDrivewayOrWalkway(mid, 0.55f, 0.35f)) continue;
 
                     bool isGateSeg = false;
@@ -7437,12 +7546,14 @@ public static class WorldCompilerEditor
                 }
             }
 
-            // Mailbox beside walkway outer edge (clear of sidewalks & driveways!)
-            if (ownWk.HasValue && File.Exists(mailboxFbx))
+            // Mailbox beside walkway street-entrance segment (points[0] -> points[1], clear of sidewalks & driveways!)
+            if (ownWkPts != null && ownWkPts.Count >= 2 && File.Exists(mailboxFbx))
             {
-                Vector2 wDir = (ownWk.Value.b - ownWk.Value.a).normalized;
+                Vector2 wStart = ownWkPts[0];
+                Vector2 wNext = ownWkPts[1];
+                Vector2 wDir = (wNext - wStart).normalized;
                 Vector2 wRight = new Vector2(wDir.y, -wDir.x);
-                Vector2 mbPt = ownWk.Value.a + wDir * 1.1f + wRight * (ownWk.Value.hw + 0.85f);
+                Vector2 mbPt = wStart + wDir * 1.1f + wRight * (ownWkHw + 0.85f);
                 if (!IsNearAnyRoad(mbPt, 3.0f) && !IsOnDrivewayOrWalkway(mbPt, 0.8f, 0.65f) && !IsInsidePavedPoly(mbPt))
                 {
                     float mbYaw = Mathf.Atan2(-wDir.x, -wDir.y) * Mathf.Rad2Deg;
@@ -7668,7 +7779,11 @@ public static class WorldCompilerEditor
                 IsPointBlockedForTerrace(p0L, c.OwnerRootName) ||
                 IsPointBlockedForTerrace(p0R, c.OwnerRootName) ||
                 IsPointBlockedForTerrace(p1R, c.OwnerRootName) ||
-                IsPointBlockedForTerrace(p1L, c.OwnerRootName))
+                IsPointBlockedForTerrace(p1L, c.OwnerRootName) ||
+                IsPointBlockedForTerrace(0.5f * (p0L + p0R), c.OwnerRootName) ||
+                IsPointBlockedForTerrace(0.5f * (p1L + p1R), c.OwnerRootName) ||
+                IsPointBlockedForTerrace(0.5f * (p0L + p1L), c.OwnerRootName) ||
+                IsPointBlockedForTerrace(0.5f * (p0R + p1R), c.OwnerRootName))
             {
                 continue;
             }
@@ -7992,6 +8107,10 @@ public static class WorldCompilerEditor
 
             GameObject go = SpawnModule(fbxPath, name, parent, new Vector3(pos2.x, y, pos2.y), rot, mats, addCollider: addCollider);
             ApplyV4VehicleMaterial(go, fbxPath);
+            if (cat == PlacementCategory.Vehicle || fbxPath.IndexOf("Prop_Veh_", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                ZseRenderingLayers.ApplyRendererLayerMask(go.transform, ZseRenderingLayers.VehicleMask);
+            }
             MarkStaticModule(go);
             if (checkAndRegisterObb)
             {
@@ -8949,7 +9068,8 @@ public static class WorldCompilerEditor
         Dictionary<string, Material> mats,
         bool isPipelineV4 = false,
         List<Dictionary<string, object>> v4PavedZonesJson = null,
-        List<(Vector2 a, Vector2 b, float halfWidth, string matKey, float uvScale)> v4AccessDriveways = null)
+        List<(Vector2 a, Vector2 b, float halfWidth, string matKey, float uvScale)> v4AccessDriveways = null,
+        List<(List<Vector2> pts, float halfWidth)> walkwayPolylines = null)
     {
         string sceneName = EditorSceneManager.GetActiveScene().name;
         int createdMeshes = 0;
@@ -9722,41 +9842,131 @@ public static class WorldCompilerEditor
             SaveAndAttachMesh("Driveways_Edging_3D", "DrivewaysEdging3D", deV, deU, deT, edgingMat, addCollider: false, castShadows: true);
         }
 
-        // 5. FRONT-DOOR WALKWAYS (BUG-014: paved 1.44m walkways connecting sidewalk straight to every front entrance!)
-        if (walkwayPaints != null && walkwayPaints.Count > 0)
+        // 5. FRONT-DOOR WALKWAYS (BUG-014 & Issues #79/#83: continuous mitered multi-segment 1.44m walkways — zero gap or crossing curb at L-bends!)
+        if ((walkwayPolylines != null && walkwayPolylines.Count > 0) || (walkwayPaints != null && walkwayPaints.Count > 0))
         {
             var wkV = new List<Vector3>(8192); var wkU = new List<Vector2>(8192); var wkT = new List<int>(24576);
             var weV = new List<Vector3>(4096); var weU = new List<Vector2>(4096); var weT = new List<int>(12288);
 
-            foreach (var wk in walkwayPaints)
+            var polyList = new List<(List<Vector2> pts, float halfWidth)>();
+            if (walkwayPolylines != null && walkwayPolylines.Count > 0)
             {
-                float len = Vector2.Distance(wk.a, wk.b);
-                if (len < 0.8f) continue;
-                Vector2 dir = (wk.b - wk.a) / len;
-                Vector2 right = new Vector2(dir.y, -dir.x);
-                float paverHW = Mathf.Max(0.48f, wk.halfWidth - 0.08f);
-                const float edgW = 0.08f;
-
-                int steps = Mathf.Max(2, Mathf.CeilToInt(len / 0.85f));
-                var mainRows = new List<(Vector2 leftPt, Vector2 rightPt, float yOffLeft, float yOffRight)>(steps + 1);
-                var edgLRows = new List<(Vector2 leftPt, Vector2 rightPt, float yOffLeft, float yOffRight)>(steps + 1);
-                var edgRRows = new List<(Vector2 leftPt, Vector2 rightPt, float yOffLeft, float yOffRight)>(steps + 1);
-
-                for (int s = 0; s <= steps; s++)
+                polyList.AddRange(walkwayPolylines);
+            }
+            else if (walkwayPaints != null)
+            {
+                foreach (var wk in walkwayPaints)
                 {
-                    float t = s / (float)steps;
-                    Vector2 c = Vector2.Lerp(wk.a, wk.b, t);
-                    float yPaver = 0.058f;
-                    float yEdg = 0.072f;
-                    Vector2 pL = c - right * paverHW;
-                    Vector2 pR = c + right * paverHW;
-                    mainRows.Add((pL, pR, yPaver, yPaver));
-                    edgLRows.Add((pL - right * edgW, pL, yEdg, yEdg));
-                    edgRRows.Add((pR, pR + right * edgW, yEdg, yEdg));
+                    polyList.Add((new List<Vector2> { wk.a, wk.b }, wk.halfWidth));
                 }
-                EmitRibbonWithSkirts(wkV, wkU, wkT, mainRows, 0.16f, 0.62f);
-                EmitRibbonWithSkirts(weV, weU, weT, edgLRows, 0.14f, 0.62f);
-                EmitRibbonWithSkirts(weV, weU, weT, edgRRows, 0.14f, 0.62f);
+            }
+
+            foreach (var wkPoly in polyList)
+            {
+                var pts = wkPoly.pts;
+                if (pts == null || pts.Count < 2) continue;
+                float paverHW = Mathf.Max(0.48f, wkPoly.halfWidth - 0.08f);
+                const float edgW = 0.08f;
+                const float yPaver = 0.058f;
+                const float yEdg = 0.072f;
+
+                int n = pts.Count;
+                var segDirs = new Vector2[n - 1];
+                var segLens = new float[n - 1];
+                float totalLen = 0f;
+                for (int k = 0; k < n - 1; k++)
+                {
+                    float sl = Vector2.Distance(pts[k], pts[k + 1]);
+                    segLens[k] = sl;
+                    totalLen += sl;
+                    segDirs[k] = sl > 0.01f ? (pts[k + 1] - pts[k]) / sl : Vector2.right;
+                }
+                if (totalLen < 0.8f) continue;
+
+                // Compute mitered left/right vertex offsets for seamless continuous L-/U-bends
+                var pLNodes = new Vector2[n];
+                var pRNodes = new Vector2[n];
+                var eLNodes = new Vector2[n];
+                var eRNodes = new Vector2[n];
+                for (int k = 0; k < n; k++)
+                {
+                    Vector2 offDir;
+                    float scale = 1f;
+                    if (k == 0)
+                    {
+                        offDir = new Vector2(segDirs[0].y, -segDirs[0].x);
+                    }
+                    else if (k == n - 1)
+                    {
+                        offDir = new Vector2(segDirs[n - 2].y, -segDirs[n - 2].x);
+                    }
+                    else
+                    {
+                        Vector2 rIn = new Vector2(segDirs[k - 1].y, -segDirs[k - 1].x);
+                        Vector2 rOut = new Vector2(segDirs[k].y, -segDirs[k].x);
+                        Vector2 sum = rIn + rOut;
+                        if (sum.sqrMagnitude < 0.04f)
+                        {
+                            offDir = rIn;
+                        }
+                        else
+                        {
+                            offDir = sum.normalized;
+                            float denom = Mathf.Max(0.45f, Vector2.Dot(offDir, rIn));
+                            scale = Mathf.Min(2.0f, 1f / denom);
+                        }
+                    }
+
+                    Vector2 miterPaver = offDir * (paverHW * scale);
+                    Vector2 miterEdge = offDir * ((paverHW + edgW) * scale);
+                    pLNodes[k] = pts[k] - miterPaver;
+                    pRNodes[k] = pts[k] + miterPaver;
+                    eLNodes[k] = pts[k] - miterEdge;
+                    eRNodes[k] = pts[k] + miterEdge;
+                }
+
+                var mainRows = new List<(Vector2 leftPt, Vector2 rightPt, float yOffLeft, float yOffRight)>(16);
+                var edgLRows = new List<(Vector2 leftPt, Vector2 rightPt, float yOffLeft, float yOffRight)>(16);
+                var edgRRows = new List<(Vector2 leftPt, Vector2 rightPt, float yOffLeft, float yOffRight)>(16);
+
+                for (int k = 0; k < n - 1; k++)
+                {
+                    if (segLens[k] < 0.10f) continue;
+                    // Guard against miter fold-over on ultra-short inner legs
+                    Vector2 l0 = pLNodes[k], l1 = pLNodes[k + 1];
+                    Vector2 r0 = pRNodes[k], r1 = pRNodes[k + 1];
+                    Vector2 el0 = eLNodes[k], el1 = eLNodes[k + 1];
+                    Vector2 er0 = eRNodes[k], er1 = eRNodes[k + 1];
+                    Vector2 segRight = new Vector2(segDirs[k].y, -segDirs[k].x);
+                    if (Vector2.Dot(l1 - l0, segDirs[k]) < 0.05f || Vector2.Dot(r1 - r0, segDirs[k]) < 0.05f)
+                    {
+                        l0 = pts[k] - segRight * paverHW; l1 = pts[k + 1] - segRight * paverHW;
+                        r0 = pts[k] + segRight * paverHW; r1 = pts[k + 1] + segRight * paverHW;
+                        el0 = l0 - segRight * edgW; el1 = l1 - segRight * edgW;
+                        er0 = r0 + segRight * edgW; er1 = r1 + segRight * edgW;
+                    }
+
+                    int steps = Mathf.Max(2, Mathf.CeilToInt(segLens[k] / 0.85f));
+                    int startS = (mainRows.Count == 0) ? 0 : 1;
+                    for (int s = startS; s <= steps; s++)
+                    {
+                        float t = s / (float)steps;
+                        Vector2 pL = Vector2.Lerp(l0, l1, t);
+                        Vector2 pR = Vector2.Lerp(r0, r1, t);
+                        Vector2 eL = Vector2.Lerp(el0, el1, t);
+                        Vector2 eR = Vector2.Lerp(er0, er1, t);
+                        mainRows.Add((pL, pR, yPaver, yPaver));
+                        edgLRows.Add((eL, pL, yEdg, yEdg));
+                        edgRRows.Add((pR, eR, yEdg, yEdg));
+                    }
+                }
+
+                if (mainRows.Count >= 2)
+                {
+                    EmitRibbonWithSkirts(wkV, wkU, wkT, mainRows, 0.16f, 0.62f);
+                    EmitRibbonWithSkirts(weV, weU, weT, edgLRows, 0.14f, 0.62f);
+                    EmitRibbonWithSkirts(weV, weU, weT, edgRRows, 0.14f, 0.62f);
+                }
             }
 
             SaveAndAttachMesh("Walkways_Pavers_3D", "WalkwaysPavers3D", wkV, wkU, wkT, paverMat, addCollider: true, castShadows: false);
@@ -10048,9 +10258,10 @@ public static class WorldCompilerEditor
         float worldSize = td.size.x;
         int alphaRes = td.alphamapResolution;
 
-        // 1. Tight driveway splat strictly underneath 3D Driveways_Pavers_3D (negative inset on v4 -> zero blurry concrete halo!)
+        // 1. Issue #80: On Pipeline v4, Driveways_Pavers_3D are closed cross-subdivided 3D paver meshes with 0.18m skirts on clean grass
+        //    (and GroundCover_3D excludes drivewayPaints geometrically). Skipping terrain concrete splat eliminates rounded concrete halos!
         float[,,] alpha = td.GetAlphamaps(0, 0, alphaRes, alphaRes);
-        if (drivewayPaints != null && drivewayPaints.Count > 0)
+        if (!isPipelineV4 && drivewayPaints != null && drivewayPaints.Count > 0)
         {
             foreach (var dw in drivewayPaints)
             {
@@ -11586,6 +11797,35 @@ public static class WorldCompilerEditor
             AssetDatabase.CreateAsset(mat, path);
         }
         return mat;
+    }
+
+    private static List<Vector2> ParseWalkwayPoints(Dictionary<string, object> wk)
+    {
+        var pts = new List<Vector2>();
+        if (wk == null) return pts;
+        if (wk.TryGetValue("points", out object ptsObj) && ptsObj is List<object> ptsList && ptsList.Count >= 2)
+        {
+            foreach (object po in ptsList)
+            {
+                if (po is List<object> pair && pair.Count >= 2)
+                {
+                    Vector2 v = new Vector2(Num(pair[0]), Num(pair[1]));
+                    if (pts.Count == 0 || Vector2.Distance(pts[pts.Count - 1], v) >= 0.10f)
+                        pts.Add(v);
+                }
+            }
+        }
+        if (pts.Count < 2 &&
+            wk.TryGetValue("start", out object stObj) && stObj is List<object> st && st.Count >= 2 &&
+            wk.TryGetValue("end", out object enObj) && enObj is List<object> en && en.Count >= 2)
+        {
+            pts.Clear();
+            Vector2 a = new Vector2(Num(st[0]), Num(st[1]));
+            Vector2 b = new Vector2(Num(en[0]), Num(en[1]));
+            pts.Add(a);
+            if (Vector2.Distance(a, b) >= 0.10f) pts.Add(b);
+        }
+        return pts;
     }
 
     private static List<(string kind, string surface, float width, List<Vector2> pts)> ParseRoadPolylines(Dictionary<string, object> world)
@@ -13230,6 +13470,71 @@ public static class WorldCompilerEditor
             return false;
         }
 
+        // Pre-collect ALL parked vehicles before road decals so Decal_Manhole_* & Decal_DryLeaves_* never sit on/under parked cars (Issue #81)
+        Transform streetsNode = dressingRoot.Find("StreetsAndVehicles");
+        Transform parcelsNode = dressingRoot.Find("NeighborhoodParcels");
+        Transform vigRoot = dressingRoot.Find("StorytellingVignettes");
+        var parkedVehicles = new List<(Vector2 pos, float yawDeg, WorldObb2D obb, bool isJam)>();
+        void CollectVehicleTransform(Transform child, bool isJam)
+        {
+            Vector3 pos = child.position;
+            WorldObb2D obb = WorldObb2D.FromCenterExtentsYaw(pos.x, pos.z, 1.05f, 2.45f, child.eulerAngles.y);
+            Bounds rb = new Bounds();
+            bool hasRb = false;
+            foreach (MeshRenderer mr in child.GetComponentsInChildren<MeshRenderer>(false))
+            {
+                if (!hasRb) { rb = mr.bounds; hasRb = true; }
+                else rb.Encapsulate(mr.bounds);
+            }
+            if (hasRb)
+            {
+                float radX = Mathf.Max(1.05f, rb.extents.x);
+                float radZ = Mathf.Max(1.05f, rb.extents.z);
+                // Use world-axis bounds conservatively or oriented center extents matching vehicle size
+                obb = WorldObb2D.FromAxisAligned(rb.center.x, rb.center.z, radX, radZ);
+            }
+            parkedVehicles.Add((new Vector2(pos.x, pos.z), child.eulerAngles.y, obb, isJam));
+        }
+        foreach (Transform container in new[] { streetsNode, parcelsNode })
+        {
+            if (container == null) continue;
+            foreach (Transform child in container)
+            {
+                string n = child.name;
+                if (n.StartsWith("DrivewayCar_", StringComparison.Ordinal) ||
+                    n.StartsWith("CurbParkedCar_", StringComparison.Ordinal) ||
+                    n.StartsWith("LotVehicle_", StringComparison.Ordinal))
+                {
+                    CollectVehicleTransform(child, isJam: false);
+                }
+            }
+        }
+        if (vigRoot != null)
+        {
+            foreach (Transform vig in vigRoot)
+            {
+                bool isJam = vig.name.IndexOf("stau", StringComparison.OrdinalIgnoreCase) >= 0;
+                foreach (Transform child in vig)
+                {
+                    string n = child.name;
+                    if (n.StartsWith("LotVehicle_", StringComparison.Ordinal) || n.StartsWith("VignetteVeh_", StringComparison.Ordinal))
+                    {
+                        CollectVehicleTransform(child, isJam);
+                    }
+                }
+            }
+        }
+        bool IsNearAnyParkedVehicle(Vector2 pt, float minCenterDist, float obbPad)
+        {
+            for (int vi = 0; vi < parkedVehicles.Count; vi++)
+            {
+                var pv = parkedVehicles[vi];
+                if (Vector2.Distance(pt, pv.pos) < minCenterDist || pv.obb.DistanceToPoint(pt.x, pt.y) < obbPad)
+                    return true;
+            }
+            return false;
+        }
+
         // 1. Roads: crosswalks near real intersections only, dashed centerlines, manhole covers, asphalt cracks & curb dry autumn leaves
         for (int ri = 0; ri < roads.Count; ri++)
         {
@@ -13275,12 +13580,12 @@ public static class WorldCompilerEditor
                     }
                 }
 
-                // Manhole covers (Kanaldeckel) spaced realistically along carriageway (outside plazas)
+                // Manhole covers (Kanaldeckel) spaced realistically along carriageway (outside plazas & parked vehicles — Issue #81)
                 for (float d = 16f + (ri % 3) * 6f; d < len - 14f; d += 36f)
                 {
                     float sideOff = (rng.NextDouble() < 0.5 ? -1f : 1f) * (rd.width * 0.22f);
                     Vector2 p = a + dir * d + right * sideOff;
-                    if (IsInsideDecalPlaza(p, 1.5f)) continue;
+                    if (IsInsideDecalPlaza(p, 1.5f) || IsNearAnyParkedVehicle(p, 2.8f, 0.55f)) continue;
                     float py = terrain.SampleHeight(new Vector3(p.x, 0f, p.y));
                     SpawnDecal($"Decal_Manhole_{count}", new Vector3(p.x, py, p.y), (float)(rng.NextDouble() * 360.0), new Vector3(0.95f, 0.95f, 1.0f), col: 3, row: 0, fade: 0.94f, drawDist: 48f);
                 }
@@ -13299,12 +13604,12 @@ public static class WorldCompilerEditor
                     }
                 }
 
-                // Dry autumn fallen leaf drifts swept naturally inside road gutters (clear of vertical 3D curb face & plazas!)
+                // Dry autumn fallen leaf drifts swept naturally inside road gutters (clear of vertical 3D curb face, plazas & parked vehicles — Issue #81!)
                 for (float d = 8f; d < len - 8f; d += 14.5f)
                 {
                     float sideSign = (rng.NextDouble() < 0.5 ? -1f : 1f);
                     Vector2 p = a + dir * d + right * (sideSign * (rd.width * 0.5f - 1.25f));
-                    if (IsInsideDecalPlaza(p, 1.0f)) continue;
+                    if (IsInsideDecalPlaza(p, 1.0f) || IsNearAnyParkedVehicle(p, 2.8f, 0.55f)) continue;
                     float py = terrain.SampleHeight(new Vector3(p.x, 0f, p.y));
                     float lw = 1.9f + (float)(rng.NextDouble() * 1.2);
                     float ld = 1.15f + (float)(rng.NextDouble() * 0.65);
@@ -13314,47 +13619,18 @@ public static class WorldCompilerEditor
         }
 
         // 2. Dry oil / soot stains centered underneath every parked vehicle!
-        Transform streetsNode = dressingRoot.Find("StreetsAndVehicles");
-        Transform parcelsNode = dressingRoot.Find("NeighborhoodParcels");
-        Transform vigRoot = dressingRoot.Find("StorytellingVignettes");
-        foreach (Transform container in new[] { streetsNode, parcelsNode })
+        for (int vi = 0; vi < parkedVehicles.Count; vi++)
         {
-            if (container == null) continue;
-            foreach (Transform child in container)
+            var pv = parkedVehicles[vi];
+            float py = terrain.SampleHeight(new Vector3(pv.pos.x, 0f, pv.pos.y));
+            float yawJit = (float)(rng.NextDouble() * (pv.isJam ? 24.0 : 30.0) - (pv.isJam ? 12.0 : 15.0));
+            SpawnDecal($"Decal_OilSoot_{count}", new Vector3(pv.pos.x, py, pv.pos.y), pv.yawDeg + yawJit, new Vector3(1.85f, 2.35f, 1.15f), col: 1, row: 1, fade: 0.72f, drawDist: 44f);
+            if (isPipelineV4 && pv.isJam)
             {
-                string n = child.name;
-                if (n.StartsWith("DrivewayCar_", StringComparison.Ordinal) ||
-                    n.StartsWith("CurbParkedCar_", StringComparison.Ordinal) ||
-                    n.StartsWith("LotVehicle_", StringComparison.Ordinal))
-                {
-                    Vector3 pos = child.position;
-                    float py = terrain.SampleHeight(new Vector3(pos.x, 0f, pos.z));
-                    SpawnDecal($"Decal_OilSoot_{count}", new Vector3(pos.x, py, pos.z), child.eulerAngles.y + (float)(rng.NextDouble() * 30.0 - 15.0), new Vector3(1.85f, 2.35f, 1.15f), col: 1, row: 1, fade: 0.72f, drawDist: 44f);
-                }
-            }
-        }
-        if (vigRoot != null)
-        {
-            foreach (Transform vig in vigRoot)
-            {
-                bool isJam = vig.name.IndexOf("stau", StringComparison.OrdinalIgnoreCase) >= 0;
-                foreach (Transform child in vig)
-                {
-                    string n = child.name;
-                    if (n.StartsWith("LotVehicle_", StringComparison.Ordinal) || n.StartsWith("VignetteVeh_", StringComparison.Ordinal))
-                    {
-                        Vector3 pos = child.position;
-                        float py = terrain.SampleHeight(new Vector3(pos.x, 0f, pos.z));
-                        SpawnDecal($"Decal_OilSoot_{count}", new Vector3(pos.x, py, pos.z), child.eulerAngles.y + (float)(rng.NextDouble() * 24.0 - 12.0), new Vector3(1.85f, 2.35f, 1.15f), col: 1, row: 1, fade: 0.72f, drawDist: 44f);
-                        if (isPipelineV4 && isJam)
-                        {
-                            float lx = pos.x + (float)(rng.NextDouble() * 3.0 - 1.5);
-                            float lz = pos.z + (float)(rng.NextDouble() * 3.0 - 1.5);
-                            float ly = terrain.SampleHeight(new Vector3(lx, 0f, lz));
-                            SpawnDecal($"Decal_JamLeaves_{count}", new Vector3(lx, ly, lz), (float)(rng.NextDouble() * 360.0), new Vector3(2.1f, 1.45f, 0.50f), col: 0, row: 1, fade: 0.88f, drawDist: 52f);
-                        }
-                    }
-                }
+                float lx = pv.pos.x + (float)(rng.NextDouble() * 3.0 - 1.5);
+                float lz = pv.pos.y + (float)(rng.NextDouble() * 3.0 - 1.5);
+                float ly = terrain.SampleHeight(new Vector3(lx, 0f, lz));
+                SpawnDecal($"Decal_JamLeaves_{count}", new Vector3(lx, ly, lz), (float)(rng.NextDouble() * 360.0), new Vector3(2.1f, 1.45f, 0.50f), col: 0, row: 1, fade: 0.88f, drawDist: 52f);
             }
         }
 
@@ -13445,7 +13721,11 @@ public static class WorldCompilerEditor
         List<Vector2[]> v4PavedPolygons,
         Dictionary<string, Material> mats,
         int seed,
-        List<(string id, Vector3 center, float rotY, int widthCells, int depthCells, string damageLevel)> walkableBuildingsMeta)
+        List<(string id, Vector3 center, float rotY, int widthCells, int depthCells, string damageLevel)> walkableBuildingsMeta,
+        List<(Vector2 a, Vector2 b, float halfWidth)> walkwayPaints = null,
+        List<(Vector2 a, Vector2 b, float halfWidth, string matKey, float uvScale)> v4AccessDriveways = null,
+        List<(float cx, float cz, float hw, float hd)> poiRects = null,
+        float curbWidth = 0.28f)
     {
         Transform apocRoot = CreateChild(dressingRoot, "ApocalypseDressing").transform;
         Transform decalRoot = dressingRoot.Find("Decals") ?? CreateChild(dressingRoot, "Decals").transform;
@@ -13460,13 +13740,88 @@ public static class WorldCompilerEditor
         bool hasIvy = File.Exists(ivy2mFbx) && File.Exists(ivyCornerFbx);
         mats.TryGetValue("Mat_Decal_ApocV4", out Material apocDecalMat);
 
+        // Issue #82: Strict exclusion so zero ApocWeed_* ever lands on carriageways, sidewalks, driveways, aprons, walkways, pavedZones, or buildings!
+        var buildingObbs = new List<WorldObb2D>(walkableBuildingsMeta != null ? walkableBuildingsMeta.Count : 0);
+        if (walkableBuildingsMeta != null)
+        {
+            for (int wi = 0; wi < walkableBuildingsMeta.Count; wi++)
+            {
+                var wb = walkableBuildingsMeta[wi];
+                buildingObbs.Add(WorldObb2D.FromCenterExtentsYaw(wb.center.x, wb.center.z, wb.widthCells * 1.0f, wb.depthCells * 1.0f, wb.rotY));
+            }
+        }
+
+        bool IsBlockedForApocWeed(Vector2 pt)
+        {
+            if (roads != null)
+            {
+                for (int ri = 0; ri < roads.Count; ri++)
+                {
+                    var rd = roads[ri];
+                    float swExtra = rd.kind == "main_road" ? (curbWidth + 2.40f + 0.02f)
+                        : (rd.kind == "side_street" ? (curbWidth + 1.80f + 0.02f) : 0.35f);
+                    float excl = rd.width * 0.5f + swExtra;
+                    for (int si = 0; si < rd.pts.Count - 1; si++)
+                    {
+                        if (DistToSegment2D(pt, rd.pts[si], rd.pts[si + 1]) < excl) return true;
+                    }
+                }
+            }
+            if (drivewayPaints != null)
+            {
+                for (int i = 0; i < drivewayPaints.Count; i++)
+                {
+                    var dw = drivewayPaints[i];
+                    if (DistToSegment2D(pt, dw.a, dw.b) < dw.halfWidth + 0.22f) return true;
+                }
+            }
+            if (v4AccessDriveways != null)
+            {
+                for (int i = 0; i < v4AccessDriveways.Count; i++)
+                {
+                    var ad = v4AccessDriveways[i];
+                    if (DistToSegment2D(pt, ad.a, ad.b) < ad.halfWidth + 0.35f) return true;
+                }
+            }
+            if (walkwayPaints != null)
+            {
+                for (int i = 0; i < walkwayPaints.Count; i++)
+                {
+                    var wk = walkwayPaints[i];
+                    if (DistToSegment2D(pt, wk.a, wk.b) < wk.halfWidth + 0.25f) return true;
+                }
+            }
+            if (v4PavedPolygons != null)
+            {
+                for (int pi = 0; pi < v4PavedPolygons.Count; pi++)
+                {
+                    if (IsPointInPolygon2D(pt, v4PavedPolygons[pi])) return true;
+                }
+            }
+            if (poiRects != null)
+            {
+                for (int i = 0; i < poiRects.Count; i++)
+                {
+                    var r = poiRects[i];
+                    if (Mathf.Abs(pt.x - r.cx) < r.hw + 0.35f && Mathf.Abs(pt.y - r.cz) < r.hd + 0.35f) return true;
+                }
+            }
+            for (int bi = 0; bi < buildingObbs.Count; bi++)
+            {
+                if (buildingObbs[bi].ContainsPoint(pt.x, pt.y, margin: 0.35f)) return true;
+            }
+            return false;
+        }
+
         void SpawnWeed(Vector2 pt, float yawDeg, bool patch)
         {
             if (!hasWeeds) return;
             string fbx = patch ? weedPatchFbx : weedFbx;
-            float y = terrain.SampleHeight(new Vector3(pt.x, 0f, pt.y)) + 0.025f;
+            float y = terrain.SampleHeight(new Vector3(pt.x, 0f, pt.y)) + 0.005f;
             GameObject go = SpawnModule(fbx, $"ApocWeed_{count}", apocRoot, new Vector3(pt.x, y, pt.y), Quaternion.Euler(0f, yawDeg, 0f), mats, addCollider: false);
-            float sc = 0.85f + (float)(rng.NextDouble() * 0.45);
+            float sc = patch
+                ? (0.55f + (float)(rng.NextDouble() * 0.27))
+                : (0.65f + (float)(rng.NextDouble() * 0.30));
             go.transform.localScale = Vector3.one * sc;
             foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = ShadowCastingMode.Off;
             MarkStaticModule(go);
@@ -13495,7 +13850,7 @@ public static class WorldCompilerEditor
             count++;
         }
 
-        // 1. ~120-160 asphalt/curb/pavedZone/driveway edge weeds (ZERO colliders, culled ~45m!)
+        // 1. Subtle outer-lawn-edge weeds (strictly OUTSIDE carriageways, sidewalks, driveways, walkways & pavedZones — Issue #82!)
         int weedsPlaced = 0;
         if (hasWeeds)
         {
@@ -13503,7 +13858,7 @@ public static class WorldCompilerEditor
             {
                 var rd = roads[ri];
                 if (rd.kind != "main_road" && rd.kind != "side_street") continue;
-                float hw = rd.width * 0.5f;
+                float swOuterEdge = rd.width * 0.5f + curbWidth + (rd.kind == "main_road" ? 2.40f : 1.80f);
                 for (int si = 0; si < rd.pts.Count - 1 && weedsPlaced < 105; si++)
                 {
                     Vector2 a = rd.pts[si];
@@ -13515,8 +13870,11 @@ public static class WorldCompilerEditor
                     for (float d = 8f; d < len - 8f && weedsPlaced < 105; d += 19f)
                     {
                         float side = rng.NextDouble() < 0.5 ? -1f : 1f;
-                        Vector2 wp = a + dir * d + right * (side * (hw - 0.16f));
-                        SpawnWeed(wp, (float)(rng.NextDouble() * 360.0), patch: (weedsPlaced % 3 == 0));
+                        // Place outside LawnEdging_AllRoads_3D (swOuterEdge + 0.14m) and align long X axis parallel to road edge!
+                        Vector2 wp = a + dir * d + right * (side * (swOuterEdge + 0.30f));
+                        if (IsBlockedForApocWeed(wp)) continue;
+                        float edgeYaw = Mathf.Atan2(-dir.y, dir.x) * Mathf.Rad2Deg + (float)(rng.NextDouble() * 14.0 - 7.0);
+                        SpawnWeed(wp, edgeYaw, patch: (weedsPlaced % 3 == 0));
                         weedsPlaced++;
                     }
                 }
@@ -13531,8 +13889,14 @@ public static class WorldCompilerEditor
                         Vector2 eb = poly[(ei + 1) % poly.Length];
                         float el = Vector2.Distance(ea, eb);
                         if (el < 8f) continue;
-                        Vector2 wp = Vector2.Lerp(ea, eb, 0.25f + (float)(rng.NextDouble() * 0.5));
-                        SpawnWeed(wp, (float)(rng.NextDouble() * 360.0), patch: true);
+                        Vector2 eDir = (eb - ea) / el;
+                        Vector2 outN = new Vector2(eDir.y, -eDir.x);
+                        Vector2 mid = Vector2.Lerp(ea, eb, 0.25f + (float)(rng.NextDouble() * 0.5));
+                        if (IsPointInPolygon2D(mid + outN * 0.35f, poly)) outN = -outN;
+                        Vector2 wp = mid + outN * 0.32f;
+                        if (IsBlockedForApocWeed(wp)) continue;
+                        float edgeYaw = Mathf.Atan2(-eDir.y, eDir.x) * Mathf.Rad2Deg + (float)(rng.NextDouble() * 14.0 - 7.0);
+                        SpawnWeed(wp, edgeYaw, patch: true);
                         weedsPlaced++;
                     }
                 }
@@ -13544,8 +13908,10 @@ public static class WorldCompilerEditor
                     var dw = drivewayPaints[di];
                     Vector2 dDir = (dw.b - dw.a).normalized;
                     Vector2 dR = new Vector2(dDir.y, -dDir.x);
-                    Vector2 wp = Vector2.Lerp(dw.a, dw.b, 0.45f) + dR * (dw.halfWidth - 0.18f);
-                    SpawnWeed(wp, (float)(rng.NextDouble() * 360.0), patch: false);
+                    Vector2 wp = Vector2.Lerp(dw.a, dw.b, 0.48f) + dR * (dw.halfWidth + 0.28f);
+                    if (IsBlockedForApocWeed(wp)) continue;
+                    float edgeYaw = Mathf.Atan2(-dDir.y, dDir.x) * Mathf.Rad2Deg + (float)(rng.NextDouble() * 14.0 - 7.0);
+                    SpawnWeed(wp, edgeYaw, patch: false);
                     weedsPlaced++;
                 }
             }

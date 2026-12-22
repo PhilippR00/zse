@@ -183,7 +183,12 @@
             "properties": {
               "start": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
               "end": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
-              "widthMeters": { "type": "number", "minimum": 0.8, "maximum": 4.0 }
+              "widthMeters": { "type": "number", "minimum": 0.8, "maximum": 4.0 },
+              "points": {
+                "type": "array",
+                "minItems": 2,
+                "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+              }
             }
           },
           "gardenGate": {
@@ -340,7 +345,12 @@
             "properties": {
               "start": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
               "end": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
-              "widthMeters": { "type": "number", "minimum": 0.8, "maximum": 4.0 }
+              "widthMeters": { "type": "number", "minimum": 0.8, "maximum": 4.0 },
+              "points": {
+                "type": "array",
+                "minItems": 2,
+                "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+              }
             }
           },
           "gardenGate": {
