@@ -1,0 +1,18 @@
+﻿{
+  "scene": "Map02_Altstadt",
+  "textureCount": 273,
+  "editorTextureMemoryMB": 683.58,
+  "estimatedGpuVramMB": 341.79,
+  "totalRenderers": 31089,
+  "totalTriangles": 12676178,
+  "poiCount": 10,
+  "walkableArchetypeCount": 70,
+  "fakeFillerCount": 0,
+  "pavedZoneCount": 7,
+  "vehicleCount": 48,
+  "distinctVehicleTypes": 10,
+  "vignetteCount": 12,
+  "navMeshTriangles": 34798,
+  "navMeshWalkablePois": 10,
+  "navMeshWalkableHouses": 70
+}
