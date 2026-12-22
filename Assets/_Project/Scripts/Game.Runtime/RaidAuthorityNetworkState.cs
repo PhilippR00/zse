@@ -658,6 +658,7 @@ namespace ZSE.Game.Runtime
         private ushort _lastSentAttachments;
         private bool _lastSentIsAiming;
         private bool _lastSentSprintRequested;
+        private bool _lastSentIsGrounded = true;
         private byte _lastSentActionSeq;
         private byte _lastHostCombatActionSeq;
         private byte _hostOverlayEventSeq;
@@ -912,6 +913,7 @@ namespace ZSE.Game.Runtime
                 _hasSentClientPose = false;
                 _hasJoinedRaidParticipant = false;
                 _clientHasAppliedSquadSpawn = false;
+                _lastSentIsGrounded = true;
                 _clientPoseSendCooldown = 0f;
                 _lastSpawnedClientLootSeed = 0;
                 if (_cachedLocalController != null)
@@ -942,6 +944,7 @@ namespace ZSE.Game.Runtime
             _clientHasAppliedSquadSpawn = false;
             _lastSentIsAiming = false;
             _lastSentSprintRequested = false;
+            _lastSentIsGrounded = true;
             _lastSentActionSeq = 0;
             _lastHostCombatActionSeq = 0;
             _hostOverlayEventSeq = 0;
@@ -1419,6 +1422,7 @@ namespace ZSE.Game.Runtime
             byte actionEventKind,
             bool sprintRequested,
             string displayName,
+            bool isGrounded = true,
             RpcParams rpcParams = default)
         {
             ulong senderId = rpcParams.Receive.SenderClientId;
@@ -1439,10 +1443,10 @@ namespace ZSE.Game.Runtime
                 pose.ActionEventKind = actionEventKind;
                 _serverClientPoses[senderId] = pose;
 
-                // Issue #38: Client sends only its sprint INTENT; Host simulates and owns LegStamina (one writer).
+                // Issue #38: Client sends only its sprint/grounded INTENT; Host simulates and owns LegStamina (one writer).
                 if (_coordinator != null && _coordinator.ParticipantSystem != null)
                 {
-                    _coordinator.ParticipantSystem.ReportLocomotionIntent(senderId, sprintRequested);
+                    _coordinator.ParticipantSystem.ReportLocomotionIntent(senderId, sprintRequested, isGrounded);
                 }
 
                 if (_coordinator != null && _coordinator.ParticipantSystem != null &&
@@ -1458,6 +1462,180 @@ namespace ZSE.Game.Runtime
                     _serverClientPoses[senderId] = pose;
                 }
             }
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void SubmitClientJumpServerRpc(Vector3 worldPos, RpcParams rpcParams = default)
+        {
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (!TryValidateClientJumpOrLandOnServer(senderId, worldPos, out Vector3 authoritativePos))
+            {
+                return;
+            }
+
+            CombatAndNoiseConfig combatConfig = _coordinator.CombatBridge != null && _coordinator.CombatBridge.Config != null
+                ? _coordinator.CombatBridge.Config
+                : CombatAndNoiseConfig.Default();
+            var simPos = new SimVector3(authoritativePos.x, authoritativePos.y, authoritativePos.z);
+
+            if (!_coordinator.ParticipantSystem.TryConsumeParticipantJump(
+                    senderId,
+                    combatConfig,
+                    simPos,
+                    _coordinator.NoiseBus,
+                    _coordinator.CurrentRaidElapsedSeconds,
+                    0))
+            {
+                return;
+            }
+
+            // Immediately mark client airborne on Host so TickRemoteLegStamina won't drain sprint stamina before the next pose packet.
+            _coordinator.ParticipantSystem.ReportLocomotionIntent(senderId, sprintRequested: false, isGrounded: false);
+
+            if (_cachedAudio == null)
+            {
+                _cachedAudio = FindAnyObjectByType<ZseProceduralAudio>();
+            }
+
+            _cachedAudio?.PlayWorldJumpTakeoff(authoritativePos);
+            BroadcastWorldLocomotionAudioClientRpc(senderId, isLanding: false, authoritativePos, 0f);
+            PushParticipantSnapshotsAsHost();
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void SubmitClientLandedServerRpc(Vector3 worldPos, float impactSpeedMps, RpcParams rpcParams = default)
+        {
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (!TryValidateClientJumpOrLandOnServer(senderId, worldPos, out Vector3 authoritativePos))
+            {
+                return;
+            }
+
+            if (!SimMath.IsFinite(impactSpeedMps) || impactSpeedMps <= 0f)
+            {
+                return;
+            }
+
+            float clampedImpactSpeed = Mathf.Clamp(impactSpeedMps, 0f, 35f);
+            CombatAndNoiseConfig combatConfig = _coordinator.CombatBridge != null && _coordinator.CombatBridge.Config != null
+                ? _coordinator.CombatBridge.Config
+                : CombatAndNoiseConfig.Default();
+            var simPos = new SimVector3(authoritativePos.x, authoritativePos.y, authoritativePos.z);
+
+            if (!_coordinator.ParticipantSystem.NotifyParticipantLanded(
+                    senderId,
+                    combatConfig,
+                    simPos,
+                    clampedImpactSpeed,
+                    _coordinator.NoiseBus,
+                    _coordinator.CurrentRaidElapsedSeconds,
+                    0))
+            {
+                return;
+            }
+
+            if (_cachedAudio == null)
+            {
+                _cachedAudio = FindAnyObjectByType<ZseProceduralAudio>();
+            }
+
+            _cachedAudio?.PlayWorldLand(authoritativePos, clampedImpactSpeed);
+            BroadcastWorldLocomotionAudioClientRpc(senderId, isLanding: true, authoritativePos, clampedImpactSpeed);
+        }
+
+        public void BroadcastWorldJumpAudioAsHost(Vector3 worldPos)
+        {
+            if (!IsSpawned || !IsServer)
+            {
+                return;
+            }
+
+            ulong hostId = NetworkManager != null ? NetworkManager.LocalClientId : 0UL;
+            BroadcastWorldLocomotionAudioClientRpc(hostId, isLanding: false, worldPos, 0f);
+        }
+
+        public void BroadcastWorldLandAudioAsHost(Vector3 worldPos, float impactSpeedMps)
+        {
+            if (!IsSpawned || !IsServer || !SimMath.IsFinite(impactSpeedMps) ||
+                impactSpeedMps < LegStaminaRules.MinLandNoiseImpactSpeedMps)
+            {
+                return;
+            }
+
+            ulong hostId = NetworkManager != null ? NetworkManager.LocalClientId : 0UL;
+            BroadcastWorldLocomotionAudioClientRpc(hostId, isLanding: true, worldPos, Mathf.Clamp(impactSpeedMps, 0f, 35f));
+        }
+
+        [Rpc(SendTo.NotServer, Delivery = RpcDelivery.Unreliable)]
+        public void BroadcastWorldLocomotionAudioClientRpc(
+            ulong actorClientId,
+            bool isLanding,
+            Vector3 worldPos,
+            float impactSpeedMps)
+        {
+            if (IsServer)
+            {
+                return;
+            }
+
+            ulong localClientId = NetworkManager != null ? NetworkManager.LocalClientId : ulong.MaxValue;
+            if (actorClientId == localClientId)
+            {
+                return;
+            }
+
+            if (_cachedAudio == null)
+            {
+                _cachedAudio = FindAnyObjectByType<ZseProceduralAudio>();
+            }
+
+            if (_cachedAudio == null)
+            {
+                return;
+            }
+
+            if (isLanding)
+            {
+                _cachedAudio.PlayWorldLand(worldPos, impactSpeedMps);
+            }
+            else
+            {
+                _cachedAudio.PlayWorldJumpTakeoff(worldPos);
+            }
+        }
+
+        private bool TryValidateClientJumpOrLandOnServer(ulong senderId, Vector3 claimedWorldPos, out Vector3 authoritativePos)
+        {
+            authoritativePos = Vector3.zero;
+            if (_coordinator == null || _coordinator.ParticipantSystem == null)
+            {
+                return false;
+            }
+
+            if (NetworkManager != null && senderId == NetworkManager.LocalClientId)
+            {
+                return false;
+            }
+
+            if (!SimMath.IsFinite(claimedWorldPos.x) || !SimMath.IsFinite(claimedWorldPos.y) || !SimMath.IsFinite(claimedWorldPos.z) ||
+                Mathf.Abs(claimedWorldPos.x) > MaxValidWorldCoordAbs ||
+                Mathf.Abs(claimedWorldPos.y) > MaxValidWorldCoordAbs ||
+                Mathf.Abs(claimedWorldPos.z) > MaxValidWorldCoordAbs)
+            {
+                return false;
+            }
+
+            if (!_coordinator.ParticipantSystem.TryGetParticipant(senderId, out CoopRaidParticipantState pState) ||
+                !pState.CanMoveAndAct)
+            {
+                return false;
+            }
+
+            // Plausibility check against Host-known participant position (prevents remote noise-lure spoofing).
+            Vector3 knownPos = new Vector3(pState.PosX, pState.PosY, pState.PosZ);
+            float maxDistSq = MaxClientLootDistanceFromServerPoseMeters * MaxClientLootDistanceFromServerPoseMeters;
+            authoritativePos = (claimedWorldPos - knownPos).sqrMagnitude > maxDistSq ? knownPos : claimedWorldPos;
+            return true;
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -2657,12 +2835,14 @@ namespace ZSE.Game.Runtime
             byte actionEventSeq = combatBridge != null ? combatBridge.CurrentActionEventSeq : (byte)0;
             byte actionEventKind = combatBridge != null ? combatBridge.CurrentActionEventKind : (byte)0;
             bool sprintRequested = _cachedLocalController.isActiveAndEnabled && _cachedLocalController.IsSprintRequested;
+            bool isGrounded = !_cachedLocalController.isActiveAndEnabled || _cachedLocalController.IsGrounded;
 
             // Issue #38: While sprint is requested, always send (keep-alive) so the Host's intent never times out
             // mid-sprint; the stop-sprint edge is a change and is sent immediately.
             if (_hasSentClientPose &&
                 !sprintRequested &&
                 sprintRequested == _lastSentSprintRequested &&
+                isGrounded == _lastSentIsGrounded &&
                 (pos - _lastSentClientPos).sqrMagnitude < 0.0025f &&
                 Mathf.Abs(Mathf.DeltaAngle(yaw, _lastSentClientYaw)) < 1.0f &&
                 hasMelee == _lastSentClientMelee &&
@@ -2686,6 +2866,7 @@ namespace ZSE.Game.Runtime
             _lastSentAttachments = attachments;
             _lastSentIsAiming = isAiming;
             _lastSentSprintRequested = sprintRequested;
+            _lastSentIsGrounded = isGrounded;
             _lastSentActionSeq = actionEventSeq;
 
             SubmitClientCombatPoseServerRpc(
@@ -2701,7 +2882,8 @@ namespace ZSE.Game.Runtime
                 actionEventSeq,
                 actionEventKind,
                 sprintRequested,
-                name);
+                name,
+                isGrounded);
         }
 
         private void ApplyClientVisualReplicas()

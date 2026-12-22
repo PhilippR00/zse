@@ -18,6 +18,7 @@ namespace ZSE.Game.Runtime
         private const float BaseSfxSourceVolume = 0.72f;
         private const float BaseAmbienceVolume = 0.14f;
         private const int FootstepBankSize = 6;
+        private const int LandBankSize = 3;
         private const float WalkFootstepInterval = 0.52f;
         private const float SprintFootstepInterval = 0.34f;
         private const float CrouchFootstepInterval = 0.64f;
@@ -28,6 +29,15 @@ namespace ZSE.Game.Runtime
         private const float WorldSprintFootstepVolume = 0.15f;
         private const float WorldWalkFootstepMaxDist = 14f;
         private const float WorldSprintFootstepMaxDist = 22f;
+        private const float JumpTakeoffVolume = 0.14f;
+        private const float WorldJumpTakeoffVolume = 0.11f;
+        private const float WorldJumpMaxDist = 14f;
+        private const float LandBaseVolume = 0.22f;
+        private const float WorldLandBaseVolume = 0.18f;
+        private const float MinLandImpactSpeedMps = 1.5f;
+        private const float ReferenceJumpLandSpeedMps = 6.43f;
+        private const float WorldLandMinMaxDist = 14f;
+        private const float WorldLandMaxMaxDist = 28f;
         private const float MinFootstepSpeedSq = 0.16f;
 
         private AudioSource[] _sfxPool;
@@ -66,6 +76,8 @@ namespace ZSE.Game.Runtime
         private AudioClip _clipHeavyHammerHit;
         private AudioClip _clipKillConfirm;
         private AudioClip[] _clipFootsteps;
+        private AudioClip _clipJumpTakeoff;
+        private AudioClip[] _clipLands;
         private AudioClip _clipFlashlightClick;
         private AudioClip _clipFireModeClick;
         private AudioClip _clipLootPickup;
@@ -91,6 +103,8 @@ namespace ZSE.Game.Runtime
         private bool _nextFootstepLeft;
         private int _lastWorldFootstepIndex = -1;
         private bool _nextWorldFootstepLeft;
+        private int _lastLandIndex = -1;
+        private int _lastWorldLandIndex = -1;
         private int _lastAlarmPulseCount;
         private float _clientAlarmTimer;
         private float _lastClientObservedHp = -1f;
@@ -100,6 +114,8 @@ namespace ZSE.Game.Runtime
         public string LastPlayedImpactClipName { get; private set; } = string.Empty;
         public float LastPlayedVolume { get; private set; }
         public int FootstepClipCount => _clipFootsteps != null ? _clipFootsteps.Length : 0;
+        public AudioClip JumpTakeoffClip => _clipJumpTakeoff;
+        public int LandClipCount => _clipLands != null ? _clipLands.Length : 0;
 
         public AudioClip GetFootstepClip(int index)
         {
@@ -109,6 +125,16 @@ namespace ZSE.Game.Runtime
             }
 
             return _clipFootsteps[index];
+        }
+
+        public AudioClip GetLandClip(int index)
+        {
+            if (_clipLands == null || index < 0 || index >= _clipLands.Length)
+            {
+                return null;
+            }
+
+            return _clipLands[index];
         }
         public float CurrentMasterGain => _masterGain;
         public float CurrentEffectsGain => _effectsGain;
@@ -261,6 +287,16 @@ namespace ZSE.Game.Runtime
                 }
 
                 _clipFootsteps = null;
+            }
+            DestroyClip(ref _clipJumpTakeoff);
+            if (_clipLands != null)
+            {
+                for (int i = 0; i < _clipLands.Length; i++)
+                {
+                    DestroyClip(ref _clipLands[i]);
+                }
+
+                _clipLands = null;
             }
             DestroyClip(ref _clipFlashlightClick);
             DestroyClip(ref _clipFireModeClick);
@@ -525,6 +561,87 @@ namespace ZSE.Game.Runtime
             float baseVolume = isSprinting ? WorldSprintFootstepVolume : WorldWalkFootstepVolume;
             AudioClip stepClip = SelectNextFootstepClip(ref _lastWorldFootstepIndex, ref _nextWorldFootstepLeft, out float lrGain, out float lrPitch);
             PlayOneShotSafe(stepClip, baseVolume * lrGain * atten, lrPitch);
+        }
+
+        public void PlayJumpTakeoff()
+        {
+            if (_clipJumpTakeoff == null) return;
+            PlayOneShotSafe(_clipJumpTakeoff, JumpTakeoffVolume, UnityEngine.Random.Range(0.95f, 1.05f));
+        }
+
+        public void PlayWorldJumpTakeoff(Vector3 worldPos)
+        {
+            if (_clipJumpTakeoff == null) return;
+            float atten = ComputeWorldAttenuation(worldPos, WorldJumpMaxDist);
+            if (atten <= 0.02f) return;
+
+            PlayOneShotSafe(_clipJumpTakeoff, WorldJumpTakeoffVolume * atten, UnityEngine.Random.Range(0.94f, 1.06f));
+        }
+
+        public void PlayLand(float impactSpeedMps)
+        {
+            float scale = ComputeLandVolumeScale(impactSpeedMps);
+            if (scale <= 0f) return;
+
+            AudioClip landClip = SelectNextLandClip(ref _lastLandIndex, impactSpeedMps, out float pitch);
+            PlayOneShotSafe(landClip, LandBaseVolume * scale, pitch);
+        }
+
+        public void PlayWorldLand(Vector3 worldPos, float impactSpeedMps)
+        {
+            float scale = ComputeLandVolumeScale(impactSpeedMps);
+            if (scale <= 0f) return;
+
+            float maxDist = Mathf.Lerp(
+                WorldLandMinMaxDist,
+                WorldLandMaxMaxDist,
+                Mathf.Clamp01((impactSpeedMps - MinLandImpactSpeedMps) / 10f));
+            float atten = ComputeWorldAttenuation(worldPos, maxDist);
+            if (atten <= 0.02f) return;
+
+            AudioClip landClip = SelectNextLandClip(ref _lastWorldLandIndex, impactSpeedMps, out float pitch);
+            PlayOneShotSafe(landClip, WorldLandBaseVolume * scale * atten, pitch);
+        }
+
+        private static float ComputeLandVolumeScale(float impactSpeedMps)
+        {
+            if (float.IsNaN(impactSpeedMps) || float.IsInfinity(impactSpeedMps) || impactSpeedMps < MinLandImpactSpeedMps)
+            {
+                return 0f;
+            }
+
+            // Gentle at ~2-3 m/s (~0.31-0.47x), 1.00x at normal jump landing (~6.43 m/s), capped at 1.85x for deep falls.
+            return Mathf.Clamp(impactSpeedMps / ReferenceJumpLandSpeedMps, 0.24f, 1.85f);
+        }
+
+        private AudioClip SelectNextLandClip(ref int lastIndex, float impactSpeedMps, out float pitchMultiplier)
+        {
+            float speedNorm = Mathf.Clamp01((impactSpeedMps - MinLandImpactSpeedMps) / 10f);
+            float basePitch = Mathf.Lerp(1.06f, 0.88f, speedNorm);
+            pitchMultiplier = Mathf.Clamp(basePitch * UnityEngine.Random.Range(0.96f, 1.04f), 0.82f, 1.12f);
+
+            if (_clipLands == null || _clipLands.Length == 0)
+            {
+                return null;
+            }
+
+            int count = _clipLands.Length;
+            int nextIndex;
+            if (count == 1)
+            {
+                nextIndex = 0;
+            }
+            else if (lastIndex < 0 || lastIndex >= count)
+            {
+                nextIndex = UnityEngine.Random.Range(0, count);
+            }
+            else
+            {
+                nextIndex = (lastIndex + UnityEngine.Random.Range(1, count)) % count;
+            }
+
+            lastIndex = nextIndex;
+            return _clipLands[nextIndex];
         }
 
         private AudioClip SelectNextFootstepClip(ref int lastIndex, ref bool isLeftFoot, out float gainMultiplier, out float pitchMultiplier)
@@ -1017,6 +1134,13 @@ namespace ZSE.Game.Runtime
                 _clipFootsteps[i] = SynthFootstepVariant($"ZSE_Footstep_{i + 1:00}", 9001 + (i * 137), i);
             }
 
+            _clipJumpTakeoff = SynthJumpTakeoff("ZSE_JumpTakeoff", 12071);
+            _clipLands = new AudioClip[LandBankSize];
+            for (int i = 0; i < LandBankSize; i++)
+            {
+                _clipLands[i] = SynthLandVariant($"ZSE_Land_{i + 1:00}", 14081 + (i * 193), i);
+            }
+
             _clipFlashlightClick = SynthClip("ZSE_FlashlightClick", 0.06f, (t, rng) =>
             {
                 float click = Mathf.Sin(t * 2f * Mathf.PI * 1850f) * Mathf.Exp(-t * 110f);
@@ -1195,6 +1319,165 @@ namespace ZSE.Game.Runtime
                 }
                 return Mathf.Clamp((k1 + k2) * 0.90f, -1f, 1f);
             });
+        }
+
+        private static AudioClip SynthJumpTakeoff(string name, int seed)
+        {
+            float dt = 1f / SampleRate;
+            const float duration = 0.115f;
+            int count = Mathf.Max(64, Mathf.RoundToInt(duration * SampleRate));
+            float[] samples = new float[count];
+            var rng = new System.Random(seed);
+
+            const float attackDuration = 0.008f;
+            const float fadeOutDuration = 0.028f;
+            float alphaLp = 1f - Mathf.Exp((-2f * Mathf.PI * 820f) / SampleRate);
+            float rcHp = 1f / (2f * Mathf.PI * 140f);
+            float alphaHp = rcHp / (rcHp + dt);
+
+            float pushPhase = 0f;
+            float hpState = 0f;
+            float prevWhite = 0f;
+            float lp1 = 0f;
+            float lp2 = 0f;
+            float peak = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i * dt;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+
+                // Band-limited scuff/cloth lift: removes sub-rumble and harsh hiss.
+                hpState = alphaHp * (hpState + white - prevWhite);
+                prevWhite = white;
+                lp1 += alphaLp * (hpState - lp1);
+                lp2 += alphaLp * (lp1 - lp2);
+
+                // Subtle upward-lifting muffled push-off thump (~68 Hz -> ~118 Hz).
+                float sweepT = Mathf.Clamp01(t / 0.068f);
+                float instFreq = Mathf.Lerp(68f, 118f, sweepT);
+                pushPhase += 2f * Mathf.PI * instFreq * dt;
+                float pushTone = Mathf.Sin(pushPhase) * Mathf.Exp(-t * 38f) * 0.28f;
+                float scuff = lp2 * Mathf.Exp(-t * 32f) * 1.45f;
+
+                float attackEnv = 0.5f - (0.5f * Mathf.Cos(Mathf.PI * Mathf.Clamp01(t / attackDuration)));
+                float remaining = duration - t;
+                float releaseEnv = remaining < fadeOutDuration
+                    ? 0.5f - (0.5f * Mathf.Cos(Mathf.PI * Mathf.Clamp01(remaining / fadeOutDuration)))
+                    : 1f;
+
+                float val = (pushTone + scuff) * attackEnv * releaseEnv;
+                val = (float)Math.Tanh(val * 1.1f);
+                samples[i] = val;
+
+                float absVal = Mathf.Abs(val);
+                if (absVal > peak)
+                {
+                    peak = absVal;
+                }
+            }
+
+            const float targetPeak = 0.34f;
+            float scale = peak > 0.00001f ? (targetPeak / peak) : 0f;
+            for (int i = 0; i < count; i++)
+            {
+                samples[i] *= scale;
+            }
+
+            AudioClip clip = AudioClip.Create(name, count, 1, SampleRate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        private static AudioClip SynthLandVariant(string name, int seed, int variantIndex)
+        {
+            float dt = 1f / SampleRate;
+            float duration = 0.148f + (variantIndex * 0.008f);
+            int count = Mathf.Max(64, Mathf.RoundToInt(duration * SampleRate));
+            float[] samples = new float[count];
+            var rng = new System.Random(seed);
+
+            const float attackDuration = 0.0045f;
+            const float fadeOutDuration = 0.026f;
+            float heelStartHz = 68f + (variantIndex * 3.0f);
+            float heelEndHz = 28f + (variantIndex * 1.6f);
+            float heelDecay = 29f + (variantIndex * 2.2f);
+
+            float lpHeelHz = 680f + (variantIndex * 70f);
+            float lpToeHz = 560f + (variantIndex * 55f);
+            float hpHz = 95f + (variantIndex * 8f);
+            float alphaLpHeel = 1f - Mathf.Exp((-2f * Mathf.PI * lpHeelHz) / SampleRate);
+            float alphaLpToe = 1f - Mathf.Exp((-2f * Mathf.PI * lpToeHz) / SampleRate);
+            float rcHp = 1f / (2f * Mathf.PI * hpHz);
+            float alphaHp = rcHp / (rcHp + dt);
+
+            float toeDelay = 0.028f + (variantIndex * 0.004f);
+            float heelPhase = 0f;
+            float hpState = 0f;
+            float prevWhite = 0f;
+            float lpHeel1 = 0f;
+            float lpHeel2 = 0f;
+            float lpToe1 = 0f;
+            float lpToe2 = 0f;
+            float peak = 0f;
+
+            for (int i = 0; i < count; i++)
+            {
+                float t = i * dt;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+
+                // 1-pole highpass (~95-111 Hz) + cascaded 2-pole lowpass for warm muffled boot impact.
+                hpState = alphaHp * (hpState + white - prevWhite);
+                prevWhite = white;
+
+                lpHeel1 += alphaLpHeel * (hpState - lpHeel1);
+                lpHeel2 += alphaLpHeel * (lpHeel1 - lpHeel2);
+
+                lpToe1 += alphaLpToe * (hpState - lpToe1);
+                lpToe2 += alphaLpToe * (lpToe1 - lpToe2);
+
+                // Weightier phase-continuous dual-boot impact thump.
+                float sweepT = Mathf.Clamp01(t / 0.072f);
+                float instFreq = Mathf.Lerp(heelStartHz, heelEndHz, sweepT);
+                heelPhase += 2f * Mathf.PI * instFreq * dt;
+                float heelTone = Mathf.Sin(heelPhase) * Mathf.Exp(-t * heelDecay) * 0.56f;
+                float heelGrit = lpHeel2 * Mathf.Exp(-t * 42f) * 1.60f;
+
+                float toeSettle = 0f;
+                if (t >= toeDelay)
+                {
+                    float dtToe = t - toeDelay;
+                    float toeAttack = 0.5f - (0.5f * Mathf.Cos(Mathf.PI * Mathf.Clamp01(dtToe / 0.007f)));
+                    toeSettle = lpToe2 * toeAttack * Mathf.Exp(-dtToe * 44f) * 1.35f;
+                }
+
+                float attackEnv = 0.5f - (0.5f * Mathf.Cos(Mathf.PI * Mathf.Clamp01(t / attackDuration)));
+                float remaining = duration - t;
+                float releaseEnv = remaining < fadeOutDuration
+                    ? 0.5f - (0.5f * Mathf.Cos(Mathf.PI * Mathf.Clamp01(remaining / fadeOutDuration)))
+                    : 1f;
+
+                float val = (heelTone + heelGrit + toeSettle) * attackEnv * releaseEnv;
+                val = (float)Math.Tanh(val * 1.2f);
+                samples[i] = val;
+
+                float absVal = Mathf.Abs(val);
+                if (absVal > peak)
+                {
+                    peak = absVal;
+                }
+            }
+
+            float targetPeak = 0.46f + (variantIndex * 0.02f);
+            float scale = peak > 0.00001f ? (targetPeak / peak) : 0f;
+            for (int i = 0; i < count; i++)
+            {
+                samples[i] *= scale;
+            }
+
+            AudioClip clip = AudioClip.Create(name, count, 1, SampleRate, false);
+            clip.SetData(samples, 0);
+            return clip;
         }
 
         private static AudioClip SynthFootstepVariant(string name, int seed, int variantIndex)

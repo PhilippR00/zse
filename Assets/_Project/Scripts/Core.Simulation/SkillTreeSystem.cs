@@ -198,6 +198,7 @@ namespace ZSE.Core.Simulation
         public float suppressorNoiseReductionPerRank;
         public float nightEnemySightReductionPerRank;
         public float sprintStaminaReductionPerRank;
+        public float jumpStaminaReductionPerRank;
         public float legStaminaRegenBonusPerRank;
         public float legStaminaRegenDelayReductionPerRank;
         public double infectionTimerBonusSecondsPerRank;
@@ -292,6 +293,7 @@ namespace ZSE.Core.Simulation
         public float SuppressorNoiseReductionPerRank { get; }
         public float NightEnemySightReductionPerRank { get; }
         public float SprintStaminaReductionPerRank { get; }
+        public float JumpStaminaReductionPerRank { get; }
         public float LegStaminaRegenBonusPerRank { get; }
         public float LegStaminaRegenDelayReductionPerRank { get; }
         public double InfectionTimerBonusSecondsPerRank { get; }
@@ -377,6 +379,7 @@ namespace ZSE.Core.Simulation
             SuppressorNoiseReductionPerRank = Math.Clamp(data.suppressorNoiseReductionPerRank, 0f, 0.40f);
             NightEnemySightReductionPerRank = Math.Clamp(data.nightEnemySightReductionPerRank, 0f, 0.40f);
             SprintStaminaReductionPerRank = Math.Clamp(data.sprintStaminaReductionPerRank, 0f, 0.30f);
+            JumpStaminaReductionPerRank = Math.Clamp(SimMath.SanitizeFinite(data.jumpStaminaReductionPerRank, 0f), 0f, 0.30f);
             LegStaminaRegenBonusPerRank = Math.Clamp(data.legStaminaRegenBonusPerRank, 0f, 0.50f);
             LegStaminaRegenDelayReductionPerRank = Math.Clamp(data.legStaminaRegenDelayReductionPerRank, 0f, 0.30f);
             InfectionTimerBonusSecondsPerRank = Math.Max(0.0, data.infectionTimerBonusSecondsPerRank);
@@ -493,6 +496,7 @@ namespace ZSE.Core.Simulation
             AddPct(parts, SprintStaminaReductionPerRank * r, "-", "Sprint-Stamina");
             AddPct(parts, LegStaminaRegenBonusPerRank * r, "+", "Ausdauer-Regen");
             AddPct(parts, LegStaminaRegenDelayReductionPerRank * r, "-", "Ausdauer-Verzögerung");
+            AddPct(parts, JumpStaminaReductionPerRank * r, "-", "Sprung-Stamina");
             if (InfectionTimerBonusSecondsPerRank > 0.0) parts.Add(string.Format(CultureInfo.InvariantCulture, "+{0:0} s Infektions-Timer", InfectionTimerBonusSecondsPerRank * r));
             AddPct(parts, BiteInfectionChanceReductionPerRank * r, "-", "Infektions-Chance");
             AddPct(parts, SurvivalCapPenaltyReductionPerRank * r, "-", "Hunger-/Durst-Deckelung");
@@ -1247,15 +1251,16 @@ namespace ZSE.Core.Simulation
                         skillId = "skill_stamina_economy",
                         discipline = "StealthAndSurvival",
                         displayName = "Ausdauer-Ökonomie",
-                        description = "Senkt den Lauf- und Überlast-Stamina-Verbrauch beim Sprinten.",
-                        effectPerRankDe = "-8 % Sprint-Stamina / Rang",
+                        description = "Senkt den Lauf-, Überlast- und Sprung-Stamina-Verbrauch.",
+                        effectPerRankDe = "-8 % Sprint- & Sprung-Stamina / Rang",
                         maxRank = 4,
                         tier = 1,
                         branchColumn = 2,
                         pathId = "endurance",
                         pathLabelDe = "Ausdauer",
                         requiredBranchPoints = 0,
-                        sprintStaminaReductionPerRank = 0.08f
+                        sprintStaminaReductionPerRank = 0.08f,
+                        jumpStaminaReductionPerRank = 0.08f
                     },
                     new SkillDefinitionConfigData
                     {
@@ -1345,8 +1350,8 @@ namespace ZSE.Core.Simulation
                         skillId = "skill_second_wind",
                         discipline = "StealthAndSurvival",
                         displayName = "Zweite Luft",
-                        description = "Steigert die Regeneration der Bein-Ausdauer und verkürzt die Pause nach dem Sprinten.",
-                        effectPerRankDe = "+10 % Ausdauer-Regen · -10 % Ausdauer-Verzögerung / Rang",
+                        description = "Steigert die Regeneration der Bein-Ausdauer, verkürzt die Pause nach dem Sprinten und senkt Sprungkosten.",
+                        effectPerRankDe = "+10 % Ausdauer-Regen · -10 % Ausdauer-Verzögerung · -5 % Sprung-Stamina / Rang",
                         maxRank = 4,
                         tier = 3,
                         branchColumn = 2,
@@ -1356,7 +1361,8 @@ namespace ZSE.Core.Simulation
                         prerequisiteSkillId = "skill_metabolism",
                         prerequisiteMinRank = 2,
                         legStaminaRegenBonusPerRank = 0.10f,
-                        legStaminaRegenDelayReductionPerRank = 0.10f
+                        legStaminaRegenDelayReductionPerRank = 0.10f,
+                        jumpStaminaReductionPerRank = 0.05f
                     },
                     new SkillDefinitionConfigData
                     {
@@ -1692,6 +1698,7 @@ namespace ZSE.Core.Simulation
         public float SuppressorNoiseRadiusMultiplier { get; } = 1.0f;
         public float NightEnemySightMultiplier { get; } = 1.0f;
         public float SprintStaminaDrainMultiplier { get; } = 1.0f;
+        public float JumpStaminaCostMultiplier { get; } = 1.0f;
         public float IncomingDamageMultiplier { get; } = 1.0f;
         public float BiteBleedChanceReduction { get; }
         public float BleedDpsMultiplier { get; } = 1.0f;
@@ -1785,7 +1792,8 @@ namespace ZSE.Core.Simulation
             bool hasCrewTraderLoot,
             bool hasSkillTraderLoot,
             bool hasCrewBunkerCost,
-            bool hasSkillBunkerCost)
+            bool hasSkillBunkerCost,
+            float jumpStaminaCostMultiplier = 1.0f)
         {
             CrewBonusesActive = crewBonusesActive;
             ActiveSuppliedCrewCount = activeSuppliedCrewCount;
@@ -1823,6 +1831,7 @@ namespace ZSE.Core.Simulation
             SuppressorNoiseRadiusMultiplier = Math.Clamp(suppressorNoiseRadiusMultiplier, 0.50f, 1.0f);
             NightEnemySightMultiplier = Math.Clamp(nightEnemySightMultiplier, 0.50f, 1.0f);
             SprintStaminaDrainMultiplier = Math.Clamp(sprintStaminaDrainMultiplier, 0.50f, 1.0f);
+            JumpStaminaCostMultiplier = SimMath.ClampFinite(jumpStaminaCostMultiplier, 0.40f, 1.0f, 1.0f);
             IncomingDamageMultiplier = Math.Clamp(incomingDamageMultiplier, 0.50f, 1.0f);
             BiteBleedChanceReduction = Math.Clamp(biteBleedChanceReduction, 0.0f, 0.85f);
             BleedDpsMultiplier = Math.Clamp(bleedDpsMultiplier, 0.35f, 1.0f);
@@ -2007,6 +2016,7 @@ namespace ZSE.Core.Simulation
             float suppressorNoiseReduction = 0f;
             float nightEnemySightReduction = 0f;
             float sprintStaminaReduction = 0f;
+            float jumpStaminaReduction = 0f;
             float incomingDmgReduction = 0f;
             float bleedChanceReduction = 0f;
             float bleedDpsReduction = 0f;
@@ -2288,6 +2298,7 @@ namespace ZSE.Core.Simulation
                 suppressorNoiseReduction += skill.SuppressorNoiseReductionPerRank * rank;
                 nightEnemySightReduction += skill.NightEnemySightReductionPerRank * rank;
                 sprintStaminaReduction += skill.SprintStaminaReductionPerRank * rank;
+                jumpStaminaReduction += skill.JumpStaminaReductionPerRank * rank;
                 legStaminaRegenBonus += skill.LegStaminaRegenBonusPerRank * rank;
                 legStaminaRegenDelayRed += skill.LegStaminaRegenDelayReductionPerRank * rank;
                 if (skill.InfectionTimerBonusSecondsPerRank > 0.0) { infectionTimerBonus += skill.InfectionTimerBonusSecondsPerRank * rank; hasSkillInfection = true; }
@@ -2391,7 +2402,8 @@ namespace ZSE.Core.Simulation
                 hasCrewTraderLoot: hasCrewLoot,
                 hasSkillTraderLoot: hasSkillLoot,
                 hasCrewBunkerCost: hasCrewBunker,
-                hasSkillBunkerCost: hasSkillBunker);
+                hasSkillBunkerCost: hasSkillBunker,
+                jumpStaminaCostMultiplier: 1.0f - jumpStaminaReduction);
         }
 
         public int ApplyHubTreatmentDiscount(int baseCostCredits)
@@ -2618,6 +2630,12 @@ namespace ZSE.Core.Simulation
             {
                 entries.Add(new ActiveBonusEntry("Überleben", "SKILL",
                     string.Format(CultureInfo.InvariantCulture, "Sprint-/Überlast-Stamina: -{0:0} %", (1f - SprintStaminaDrainMultiplier) * 100f)));
+            }
+
+            if (JumpStaminaCostMultiplier < 0.999f)
+            {
+                entries.Add(new ActiveBonusEntry("Überleben", "SKILL",
+                    string.Format(CultureInfo.InvariantCulture, "Sprung-Stamina: -{0:0} %", (1f - JumpStaminaCostMultiplier) * 100f)));
             }
 
             if (LegStaminaRegenMultiplier > 1.001f)

@@ -383,6 +383,7 @@ namespace ZSE.Core.Simulation
         public float MaxArmStamina { get; internal set; } = 100f;
         public float ArmStaminaRegenDelayRemaining { get; internal set; }
         public float LegStaminaRegenDelayRemaining { get; internal set; }
+        public float JumpCooldownRemaining { get; internal set; }
 
         /// <summary>Issue #38: Host-simulated sprint state of a remote Client (drives leg-stamina drain).</summary>
         public bool IsSprinting { get; internal set; }
@@ -391,6 +392,7 @@ namespace ZSE.Core.Simulation
         public bool HasReportedLocomotionIntent { get; internal set; }
 
         public bool ReportedSprintRequested { get; internal set; }
+        public bool ReportedIsGrounded { get; internal set; } = true;
         public float LocomotionIntentAgeSeconds { get; internal set; }
         public PlayerLifeState LifeState { get; internal set; }
         public float BleedoutRemainingSeconds { get; internal set; }
@@ -502,6 +504,8 @@ namespace ZSE.Core.Simulation
             LegStamina = MaxLegStamina;
             ArmStamina = MaxArmStamina;
             ArmStaminaRegenDelayRemaining = 0f;
+            LegStaminaRegenDelayRemaining = 0f;
+            JumpCooldownRemaining = 0f;
             LifeState = PlayerLifeState.Alive;
             BleedoutRemainingSeconds = 0f;
             ActiveReviverClientId = NoReviverClientId;
@@ -1324,10 +1328,10 @@ namespace ZSE.Core.Simulation
         public const float LocomotionIntentTimeoutSeconds = 0.35f;
 
         /// <summary>
-        /// Issue #38: Records a remote Client's sprint request (moving + sprint held) from its pose packet.
+        /// Issue #38: Records a remote Client's sprint/grounded request from its pose packet.
         /// The Host stays the single writer of LegStamina; the Client only sends intent.
         /// </summary>
-        public bool ReportLocomotionIntent(ulong clientId, bool sprintRequested)
+        public bool ReportLocomotionIntent(ulong clientId, bool sprintRequested, bool isGrounded = true)
         {
             CoopRaidParticipantState p = GetParticipant(clientId);
             if (p == null || p.LifeState != PlayerLifeState.Alive)
@@ -1337,14 +1341,121 @@ namespace ZSE.Core.Simulation
 
             p.HasReportedLocomotionIntent = true;
             p.ReportedSprintRequested = sprintRequested;
+            p.ReportedIsGrounded = isGrounded;
             p.LocomotionIntentAgeSeconds = 0f;
             return true;
         }
 
         /// <summary>
-        /// Issue #38: Host-authoritatively drains/regenerates leg (sprint) stamina of remote Co-op Clients using the
-        /// shared <see cref="LegStaminaRules"/> (same rule as Solo/Host). The Host's own participant is skipped because
-        /// its LegStamina is mirrored from the local <see cref="PlayerCombatState"/> every frame.
+        /// Host-authoritative remote jump validation/consumption using the shared <see cref="LegStaminaRules.TryConsumeJump"/>
+        /// rule (carry weight, skill multiplier, cooldown, regen delay) and emitting <see cref="NoiseSourceType.FootstepJump"/>.
+        /// </summary>
+        public bool TryConsumeParticipantJump(
+            ulong clientId,
+            CombatAndNoiseConfig combatConfig,
+            SimVector3 position,
+            NoiseEventBus noiseBus,
+            double timestampSeconds = 0.0,
+            long tick = 0)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || combatConfig == null)
+            {
+                return false;
+            }
+
+            PlayerProgressionModifiers mods = p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
+            float carryWeightMul = p.Survival != null ? p.Survival.CurrentSprintStaminaMultiplier : 1.0f;
+            float stamina = p.LegStamina;
+            float delay = p.LegStaminaRegenDelayRemaining;
+            float cooldown = p.JumpCooldownRemaining;
+
+            bool jumped = LegStaminaRules.TryConsumeJump(
+                combatConfig,
+                p.LifeState == PlayerLifeState.Alive,
+                carryWeightMul,
+                mods.JumpStaminaCostMultiplier,
+                mods.LegStaminaRegenDelayMultiplier,
+                ref stamina,
+                ref delay,
+                ref cooldown);
+            if (!jumped)
+            {
+                return false;
+            }
+
+            p.LegStamina = stamina;
+            p.LegStaminaRegenDelayRemaining = delay;
+            p.JumpCooldownRemaining = cooldown;
+            p.IsSprinting = false;
+            p.HasReportedLocomotionIntent = true;
+
+            if (noiseBus != null)
+            {
+                noiseBus.Emit(
+                    position,
+                    combatConfig.JumpNoiseRadiusMeters * mods.MovementNoiseRadiusMultiplier,
+                    combatConfig.JumpNoiseIntensity,
+                    NoiseSourceType.FootstepJump,
+                    timestampSeconds,
+                    tick,
+                    CombatFaction.Player,
+                    0);
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Host-authoritative remote landing noise emission scaled by downward impact speed and
+        /// <see cref="PlayerProgressionModifiers.MovementNoiseRadiusMultiplier"/> via <see cref="LegStaminaRules.TryComputeLandingNoise"/>.
+        /// </summary>
+        public bool NotifyParticipantLanded(
+            ulong clientId,
+            CombatAndNoiseConfig combatConfig,
+            SimVector3 position,
+            float impactSpeedMps,
+            NoiseEventBus noiseBus,
+            double timestampSeconds = 0.0,
+            long tick = 0)
+        {
+            CoopRaidParticipantState p = GetParticipant(clientId);
+            if (p == null || combatConfig == null || p.LifeState != PlayerLifeState.Alive)
+            {
+                return false;
+            }
+
+            PlayerProgressionModifiers mods = p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
+            if (!LegStaminaRules.TryComputeLandingNoise(
+                    combatConfig,
+                    impactSpeedMps,
+                    mods.MovementNoiseRadiusMultiplier,
+                    out float radiusMeters,
+                    out float intensity))
+            {
+                return false;
+            }
+
+            if (noiseBus != null)
+            {
+                noiseBus.Emit(
+                    position,
+                    radiusMeters,
+                    intensity,
+                    NoiseSourceType.FootstepLand,
+                    timestampSeconds,
+                    tick,
+                    CombatFaction.Player,
+                    0);
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Issue #38: Host-authoritatively drains/regenerates leg (sprint) stamina and jump cooldown of remote Co-op Clients
+        /// using the shared <see cref="LegStaminaRules"/> (same rule as Solo/Host). The Host's own participant is skipped
+        /// because its LegStamina is mirrored from the local <see cref="PlayerCombatState"/> every frame.
         /// </summary>
         public int TickRemoteLegStamina(ulong hostClientId, double deltaSeconds, CombatAndNoiseConfig combatConfig)
         {
@@ -1359,7 +1470,7 @@ namespace ZSE.Core.Simulation
             for (int i = 0; i < _participants.Count; i++)
             {
                 CoopRaidParticipantState p = _participants[i];
-                if (p == null || p.ClientId == hostClientId || !p.HasReportedLocomotionIntent)
+                if (p == null || p.ClientId == hostClientId)
                 {
                     continue;
                 }
@@ -1368,11 +1479,24 @@ namespace ZSE.Core.Simulation
                 {
                     p.IsSprinting = false;
                     p.ReportedSprintRequested = false;
+                    p.ReportedIsGrounded = true;
+                    p.JumpCooldownRemaining = 0f;
+                    continue;
+                }
+
+                if (p.JumpCooldownRemaining > 0f)
+                {
+                    p.JumpCooldownRemaining = Math.Max(0f, p.JumpCooldownRemaining - dt);
+                }
+
+                if (!p.HasReportedLocomotionIntent)
+                {
                     continue;
                 }
 
                 p.LocomotionIntentAgeSeconds += dt;
-                bool requested = p.ReportedSprintRequested && p.LocomotionIntentAgeSeconds <= LocomotionIntentTimeoutSeconds;
+                bool grounded = p.ReportedIsGrounded || p.LocomotionIntentAgeSeconds > LocomotionIntentTimeoutSeconds;
+                bool requested = grounded && p.ReportedSprintRequested && p.LocomotionIntentAgeSeconds <= LocomotionIntentTimeoutSeconds;
 
                 float max = Math.Min(p.MaxLegStamina, combatConfig.PlayerMaxMoveStamina);
                 PlayerProgressionModifiers mods = p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
@@ -1668,6 +1792,9 @@ namespace ZSE.Core.Simulation
             p.ExtractionState?.CancelExtraction();
             p.LifeState = PlayerLifeState.Extracted;
             p.BleedoutRemainingSeconds = 0f;
+            p.JumpCooldownRemaining = 0f;
+            p.IsSprinting = false;
+            p.ReportedIsGrounded = true;
             p.ActiveReviverClientId = CoopRaidParticipantState.NoReviverClientId;
             p.ReviveProgress01 = 0f;
             p.Outcome = isInfected || p.Infection.IsInfected
@@ -1691,6 +1818,9 @@ namespace ZSE.Core.Simulation
             p.Health = 0f;
             p.LifeState = PlayerLifeState.Dead;
             p.BleedoutRemainingSeconds = 0f;
+            p.JumpCooldownRemaining = 0f;
+            p.IsSprinting = false;
+            p.ReportedIsGrounded = true;
             p.ActiveReviverClientId = CoopRaidParticipantState.NoReviverClientId;
             p.ReviveProgress01 = 0f;
             p.Outcome = MapDeathOutcome(deathOutcome);
@@ -1713,6 +1843,9 @@ namespace ZSE.Core.Simulation
                 p.Health = 0f;
                 p.LifeState = PlayerLifeState.Dead;
                 p.BleedoutRemainingSeconds = 0f;
+                p.JumpCooldownRemaining = 0f;
+                p.IsSprinting = false;
+                p.ReportedIsGrounded = true;
                 p.ActiveReviverClientId = CoopRaidParticipantState.NoReviverClientId;
                 p.ReviveProgress01 = 0f;
                 p.Outcome = CoopPlayerRaidOutcome.Disconnected;

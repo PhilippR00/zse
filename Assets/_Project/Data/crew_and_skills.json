@@ -542,15 +542,16 @@
       "skillId": "skill_stamina_economy",
       "discipline": "StealthAndSurvival",
       "displayName": "Ausdauer-Ökonomie",
-      "description": "Senkt den Lauf- und Überlast-Stamina-Verbrauch beim Sprinten.",
-      "effectPerRankDe": "-8 % Sprint-Stamina / Rang",
+      "description": "Senkt den Lauf-, Überlast- und Sprung-Stamina-Verbrauch.",
+      "effectPerRankDe": "-8 % Sprint- & Sprung-Stamina / Rang",
       "maxRank": 4,
       "tier": 1,
       "branchColumn": 2,
       "pathId": "endurance",
       "pathLabelDe": "Ausdauer",
       "requiredBranchPoints": 0,
-      "sprintStaminaReductionPerRank": 0.08
+      "sprintStaminaReductionPerRank": 0.08,
+      "jumpStaminaReductionPerRank": 0.08
     },
     {
       "skillId": "skill_shadow_walker",
@@ -634,8 +635,8 @@
       "skillId": "skill_second_wind",
       "discipline": "StealthAndSurvival",
       "displayName": "Zweite Luft",
-      "description": "Steigert die Regeneration der Bein-Ausdauer und verkürzt die Pause nach dem Sprinten.",
-      "effectPerRankDe": "+10 % Ausdauer-Regen · -10 % Ausdauer-Verzögerung / Rang",
+      "description": "Steigert die Regeneration der Bein-Ausdauer, verkürzt die Pause nach dem Sprinten und senkt Sprungkosten.",
+      "effectPerRankDe": "+10 % Ausdauer-Regen · -10 % Ausdauer-Verzögerung · -5 % Sprung-Stamina / Rang",
       "maxRank": 4,
       "tier": 3,
       "branchColumn": 2,
@@ -645,7 +646,8 @@
       "prerequisiteSkillId": "skill_metabolism",
       "prerequisiteMinRank": 2,
       "legStaminaRegenBonusPerRank": 0.10,
-      "legStaminaRegenDelayReductionPerRank": 0.10
+      "legStaminaRegenDelayReductionPerRank": 0.10,
+      "jumpStaminaReductionPerRank": 0.05
     },
     {
       "skillId": "skill_capstone_zone_ghost",

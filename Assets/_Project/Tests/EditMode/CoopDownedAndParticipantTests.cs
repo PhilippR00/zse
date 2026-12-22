@@ -1,3 +1,4 @@
+using System;
 using NUnit.Framework;
 using ZSE.Core.Simulation;
 
@@ -420,6 +421,116 @@ namespace ZSE.Tests.EditMode
             // Facing away -> no hit; out of range -> no hit.
             Assert.That(sys.TryFindFriendlyFireMeleeTarget(0UL, SimVector3.Zero, new SimVector3(0f, 0f, -1f), 2.0f, out _, out _), Is.False);
             Assert.That(sys.TryFindFriendlyFireMeleeTarget(0UL, SimVector3.Zero, new SimVector3(0f, 0f, 1f), 1.0f, out _, out _), Is.False);
+        }
+
+        [Test]
+        public void RemoteParticipantJumpAndLand_MatchSoloRule_PreventAirSprintDrain_AndRespectModifiers()
+        {
+            CombatAndNoiseConfig combatCfg = CombatAndNoiseConfig.Default();
+            CrewAndSkillsConfig csCfg = CrewAndSkillsConfig.Default();
+            ItemsAndLoadoutsConfig itemsCfg = ItemsAndLoadoutsConfig.Default();
+
+            var profile = new PlayerProfileState(itemsCfg);
+            profile.AddXp(csCfg.LevelCurve.GetTotalXpForLevel(40));
+            for (int r = 0; r < 4; r++)
+            {
+                Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_silent_step", csCfg).Succeeded, Is.True);
+                Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_stamina_economy", csCfg).Succeeded, Is.True);
+            }
+            for (int r = 0; r < 2; r++)
+            {
+                Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_metabolism", csCfg).Succeeded, Is.True);
+            }
+            for (int r = 0; r < 4; r++)
+            {
+                Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_second_wind", csCfg).Succeeded, Is.True);
+            }
+            PlayerProgressionModifiers mods = SkillTreeSystem.ComputeModifiers(profile, csCfg);
+
+            var sys = new CoopRaidParticipantSystem(CoopRaidConfig.Default(), SurvivalConfig.Default(), InfectionConfig.Default(), itemsCfg);
+            CoopRaidParticipantState host = sys.RegisterParticipant(0UL, "Host");
+            CoopRaidParticipantState remote = sys.RegisterParticipant(2UL, "Client");
+            remote.ApplyProgressionModifiers(mods);
+
+            // Add heavy carry weight so CarryWeightStaminaMultiplier > 1
+            remote.Loadout.TryAddInitialBackpackItem("loot_scrap_metal", 20);
+            remote.Survival.TickRemoteParticipant(0.0, remote.Loadout, remote.Infection, itemsCfg);
+            float weightMul = remote.Survival.CurrentSprintStaminaMultiplier;
+            Assert.That(weightMul, Is.GreaterThan(1.0f));
+
+            var solo = new PlayerCombatState(combatCfg);
+            solo.ApplyProgressionModifiers(mods);
+            solo.ApplySurvivalModifiers(100, 100f, 100f, weightMul);
+
+            var soloBus = new NoiseEventBus();
+            var coopBus = new NoiseEventBus();
+            float remoteArmBefore = remote.ArmStamina;
+
+            // Jump consumes identical leg stamina, leaves arm stamina untouched, enforces regen delay & emits FootstepJump
+            Assert.That(solo.TryJump(new SimVector3(2f, 0f, 3f), soloBus), Is.True);
+            Assert.That(sys.TryConsumeParticipantJump(2UL, combatCfg, new SimVector3(2f, 0f, 3f), coopBus, timestampSeconds: 1.5, tick: 42), Is.True);
+
+            Assert.That(remote.LegStamina, Is.EqualTo(solo.CurrentMoveStamina).Within(0.0001f));
+            Assert.That(remote.ArmStamina, Is.EqualTo(remoteArmBefore).Within(0.0001f));
+            Assert.That(remote.JumpCooldownRemaining, Is.EqualTo(solo.JumpCooldownRemaining).Within(0.0001f));
+            Assert.That(remote.LegStaminaRegenDelayRemaining,
+                Is.EqualTo(combatCfg.MoveStaminaRegenDelaySeconds * mods.LegStaminaRegenDelayMultiplier).Within(0.0001f));
+            Assert.That(remote.IsSprinting, Is.False);
+
+            Assert.That(soloBus.TryGetLatest(out NoiseEvent soloJump), Is.True);
+            Assert.That(coopBus.TryGetLatest(out NoiseEvent coopJump), Is.True);
+            Assert.That(coopJump.SourceType, Is.EqualTo(NoiseSourceType.FootstepJump));
+            Assert.That(coopJump.RadiusMeters, Is.EqualTo(soloJump.RadiusMeters).Within(0.0001f));
+            Assert.That(coopJump.Intensity, Is.EqualTo(soloJump.Intensity).Within(0.0001f));
+            Assert.That(coopJump.TimestampSeconds, Is.EqualTo(1.5).Within(0.0001));
+            Assert.That(coopJump.Tick, Is.EqualTo(42));
+
+            // Cooldown blocks immediate second jump
+            Assert.That(sys.TryConsumeParticipantJump(2UL, combatCfg, SimVector3.Zero, coopBus), Is.False);
+
+            // Airborne locomotion intent prevents sprint drain while JumpCooldownRemaining decays
+            float staminaAfterJump = remote.LegStamina;
+            Assert.That(sys.ReportLocomotionIntent(2UL, sprintRequested: true, isGrounded: false), Is.True);
+            Assert.That(remote.ReportedIsGrounded, Is.False);
+            Assert.That(sys.TickRemoteLegStamina(host.ClientId, 0.25, combatCfg), Is.EqualTo(0));
+            Assert.That(remote.JumpCooldownRemaining, Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(remote.LegStamina, Is.EqualTo(staminaAfterJump).Within(0.001f));
+
+            // After remaining regen delay expires, stamina regenerates even while airborne
+            Assert.That(sys.TickRemoteLegStamina(host.ClientId, 0.34, combatCfg), Is.EqualTo(0));
+            Assert.That(remote.LegStamina, Is.GreaterThan(staminaAfterJump));
+
+            // Landing emits FootstepLand scaled by impactSpeedMps and MovementNoiseRadiusMultiplier
+            float normalImpact = (float)Math.Sqrt(2.0 * 18.0 * 1.15);
+            Assert.That(solo.NotifyLanded(new SimVector3(5f, 0f, 6f), normalImpact, soloBus), Is.True);
+            Assert.That(sys.NotifyParticipantLanded(2UL, combatCfg, new SimVector3(5f, 0f, 6f), normalImpact, coopBus, timestampSeconds: 2.1, tick: 77), Is.True);
+            Assert.That(soloBus.TryGetLatest(out NoiseEvent soloLand), Is.True);
+            Assert.That(coopBus.TryGetLatest(out NoiseEvent coopLand), Is.True);
+            Assert.That(coopLand.SourceType, Is.EqualTo(NoiseSourceType.FootstepLand));
+            Assert.That(coopLand.RadiusMeters, Is.EqualTo(soloLand.RadiusMeters).Within(0.0001f));
+            Assert.That(coopLand.Intensity, Is.EqualTo(soloLand.Intensity).Within(0.0001f));
+            Assert.That(coopLand.TimestampSeconds, Is.EqualTo(2.1).Within(0.0001));
+            Assert.That(coopLand.Tick, Is.EqualTo(77));
+
+            // Harder fall increases landing radius & intensity
+            Assert.That(sys.NotifyParticipantLanded(2UL, combatCfg, new SimVector3(5f, 0f, 6f), 11.0f, coopBus), Is.True);
+            Assert.That(coopBus.TryGetLatest(out NoiseEvent hardLand), Is.True);
+            Assert.That(hardLand.RadiusMeters, Is.GreaterThan(coopLand.RadiusMeters));
+            Assert.That(hardLand.Intensity, Is.GreaterThan(coopLand.Intensity));
+
+            // Tiny impact ignored
+            int countBeforeTiny = coopBus.EventCount;
+            Assert.That(sys.NotifyParticipantLanded(2UL, combatCfg, SimVector3.Zero, 0.5f, coopBus), Is.False);
+            Assert.That(coopBus.EventCount, Is.EqualTo(countBeforeTiny));
+
+            // Dead participant is blocked from jumping and landing noise; MarkDead resets cooldown & grounded
+            Assert.That(sys.TryConsumeParticipantJump(2UL, combatCfg, SimVector3.Zero, null), Is.True);
+            Assert.That(remote.JumpCooldownRemaining, Is.GreaterThan(0f));
+            Assert.That(sys.MarkDead(2UL), Is.True);
+            Assert.That(remote.JumpCooldownRemaining, Is.EqualTo(0f));
+            Assert.That(remote.ReportedIsGrounded, Is.True);
+            Assert.That(sys.TryConsumeParticipantJump(2UL, combatCfg, SimVector3.Zero, coopBus), Is.False);
+            Assert.That(sys.NotifyParticipantLanded(2UL, combatCfg, SimVector3.Zero, normalImpact, coopBus), Is.False);
         }
     }
 }

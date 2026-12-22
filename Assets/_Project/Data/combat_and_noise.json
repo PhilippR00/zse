@@ -13,6 +13,12 @@
   "sprintNoiseRadiusMeters": 15.0,
   "sprintNoiseIntensity": 0.62,
   "footstepNoiseIntervalSeconds": 0.55,
+  "jumpStaminaCost": 18.0,
+  "jumpCooldownSeconds": 0.25,
+  "jumpNoiseRadiusMeters": 8.0,
+  "jumpNoiseIntensity": 0.38,
+  "landNoiseRadiusMeters": 11.5,
+  "landNoiseIntensity": 0.52,
   "headshotDamageMultiplier": 1.75,
   "melee": {
     "weaponId": "melee_crowbar",

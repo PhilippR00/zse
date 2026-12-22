@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using NUnit.Framework;
+using UnityEngine;
 using ZSE.Core.Simulation;
 
 namespace ZSE.Tests.EditMode
@@ -479,6 +481,149 @@ namespace ZSE.Tests.EditMode
             Assert.That(hydrated.Profile.GetSkillRank("skill_silent_step"), Is.EqualTo(1));
             Assert.That(hydrated.Profile.GetSkillRank("skill_first_aid"), Is.EqualTo(1));
             Assert.That(SkillTreeSystem.ComputeSkillPoints(hydrated.Profile, csCfg).AvailablePoints, Is.EqualTo(0));
+        }
+
+        private static string FindDataFilePath(string fileName)
+        {
+            string[] roots =
+            {
+                Directory.GetCurrentDirectory(),
+                TestContext.CurrentContext.TestDirectory
+            };
+
+            for (int r = 0; r < roots.Length; r++)
+            {
+                string dir = roots[r];
+                for (int depth = 0; depth < 8 && !string.IsNullOrEmpty(dir); depth++)
+                {
+                    string candidate = Path.Combine(dir, "Assets", "_Project", "Data", fileName);
+                    if (File.Exists(candidate))
+                    {
+                        return candidate;
+                    }
+
+                    DirectoryInfo parent = Directory.GetParent(dir);
+                    dir = parent != null ? parent.FullName : null;
+                }
+            }
+
+            return Path.Combine("Assets", "_Project", "Data", fileName);
+        }
+
+        [Test]
+        public void JumpStaminaSkills_JsonParity_Multipliers_GermanFormatting_AndSilentStepNoise()
+        {
+            string jsonPath = FindDataFilePath("crew_and_skills.json");
+            Assert.That(File.Exists(jsonPath), Is.True, $"Missing config file at {jsonPath}");
+            CrewAndSkillsConfigData jsonData = JsonUtility.FromJson<CrewAndSkillsConfigData>(File.ReadAllText(jsonPath));
+            Assert.That(jsonData, Is.Not.Null);
+
+            CrewAndSkillsConfig fromJson = CrewAndSkillsConfig.FromData(jsonData);
+            CrewAndSkillsConfig fromDefault = CrewAndSkillsConfig.Default();
+            ItemsAndLoadoutsConfig itemsCfg = ItemsAndLoadoutsConfig.Default();
+            CombatAndNoiseConfig combatCfg = CombatAndNoiseConfig.Default();
+
+            // 44 skills / 141 ranks preserved and 1:1 parity on jumpStaminaReductionPerRank & German texts
+            Assert.That(fromJson.Skills.Count, Is.EqualTo(44));
+            Assert.That(fromDefault.Skills.Count, Is.EqualTo(44));
+
+            int totalRanks = 0;
+            for (int i = 0; i < fromDefault.Skills.Count; i++)
+            {
+                SkillDefinition expected = fromDefault.Skills[i];
+                SkillDefinition actual = fromJson.FindSkillById(expected.SkillId);
+                Assert.That(actual, Is.Not.Null, expected.SkillId);
+                Assert.That(actual.MaxRank, Is.EqualTo(expected.MaxRank), expected.SkillId);
+                Assert.That(actual.JumpStaminaReductionPerRank, Is.EqualTo(expected.JumpStaminaReductionPerRank).Within(0.0001f), expected.SkillId);
+                Assert.That(actual.Description, Is.EqualTo(expected.Description), expected.SkillId);
+                Assert.That(actual.EffectPerRankDe, Is.EqualTo(expected.EffectPerRankDe), expected.SkillId);
+                totalRanks += actual.MaxRank;
+            }
+            Assert.That(totalRanks, Is.EqualTo(141));
+
+            SkillDefinition staminaEco = fromJson.FindSkillById("skill_stamina_economy");
+            SkillDefinition secondWind = fromJson.FindSkillById("skill_second_wind");
+            Assert.That(staminaEco.JumpStaminaReductionPerRank, Is.EqualTo(0.08f).Within(0.0001f));
+            Assert.That(secondWind.JumpStaminaReductionPerRank, Is.EqualTo(0.05f).Within(0.0001f));
+
+            // FormatRankEffectDe contains "Sprung-Stamina"
+            Assert.That(staminaEco.FormatRankEffectDe(1), Does.Contain("Sprung-Stamina"));
+            Assert.That(secondWind.FormatRankEffectDe(1), Does.Contain("Sprung-Stamina"));
+
+            // 1) skill_stamina_economy ranks 1..4 separately
+            var ecoProfile = new PlayerProfileState(itemsCfg);
+            ecoProfile.AddXp(fromJson.LevelCurve.GetTotalXpForLevel(30));
+            for (int r = 1; r <= 4; r++)
+            {
+                Assert.That(SkillTreeSystem.TryAllocateSkill(ecoProfile, "skill_stamina_economy", fromJson).Succeeded, Is.True);
+                PlayerProgressionModifiers m = SkillTreeSystem.ComputeModifiers(ecoProfile, fromJson);
+                Assert.That(m.JumpStaminaCostMultiplier, Is.EqualTo(1.0f - (0.08f * r)).Within(0.0001f));
+            }
+
+            // 2) skill_second_wind ranks 1..4 separately (unlock via silent_step 4 + metabolism 3 = 7 branch pts)
+            var windProfile = new PlayerProfileState(itemsCfg);
+            windProfile.AddXp(fromJson.LevelCurve.GetTotalXpForLevel(30));
+            for (int r = 0; r < 4; r++)
+            {
+                Assert.That(SkillTreeSystem.TryAllocateSkill(windProfile, "skill_silent_step", fromJson).Succeeded, Is.True);
+            }
+            for (int r = 0; r < 3; r++)
+            {
+                Assert.That(SkillTreeSystem.TryAllocateSkill(windProfile, "skill_metabolism", fromJson).Succeeded, Is.True);
+            }
+            for (int r = 1; r <= 4; r++)
+            {
+                Assert.That(SkillTreeSystem.TryAllocateSkill(windProfile, "skill_second_wind", fromJson).Succeeded, Is.True);
+                PlayerProgressionModifiers m = SkillTreeSystem.ComputeModifiers(windProfile, fromJson);
+                Assert.That(m.JumpStaminaCostMultiplier, Is.EqualTo(1.0f - (0.05f * r)).Within(0.0001f));
+            }
+
+            // 3) Combined skill_stamina_economy (4) + skill_second_wind (4) = 0.48f (-52 %)
+            var combinedProfile = new PlayerProfileState(itemsCfg);
+            combinedProfile.AddXp(fromJson.LevelCurve.GetTotalXpForLevel(40));
+            for (int r = 0; r < 4; r++)
+            {
+                Assert.That(SkillTreeSystem.TryAllocateSkill(combinedProfile, "skill_silent_step", fromJson).Succeeded, Is.True);
+                Assert.That(SkillTreeSystem.TryAllocateSkill(combinedProfile, "skill_stamina_economy", fromJson).Succeeded, Is.True);
+            }
+            for (int r = 0; r < 2; r++)
+            {
+                Assert.That(SkillTreeSystem.TryAllocateSkill(combinedProfile, "skill_metabolism", fromJson).Succeeded, Is.True);
+            }
+            for (int r = 0; r < 4; r++)
+            {
+                Assert.That(SkillTreeSystem.TryAllocateSkill(combinedProfile, "skill_second_wind", fromJson).Succeeded, Is.True);
+            }
+
+            PlayerProgressionModifiers combinedMods = SkillTreeSystem.ComputeModifiers(combinedProfile, fromJson);
+            Assert.That(combinedMods.JumpStaminaCostMultiplier, Is.EqualTo(0.48f).Within(0.0001f));
+            Assert.That(combinedMods.MovementNoiseRadiusMultiplier, Is.EqualTo(0.68f).Within(0.0001f));
+
+            List<ActiveBonusEntry> entries = combinedMods.BuildActiveBonusEntriesDe();
+            Assert.That(entries.Exists(e => e.TextDe.Contains("Sprung-Stamina") && e.TextDe.Contains("-52 %")), Is.True);
+
+            // 4) skill_silent_step reduces both FootstepJump and FootstepLand noise radii
+            var baseCombat = new PlayerCombatState(combatCfg);
+            var silentCombat = new PlayerCombatState(combatCfg);
+            silentCombat.ApplyProgressionModifiers(combinedMods);
+
+            var baseBus = new NoiseEventBus();
+            var silentBus = new NoiseEventBus();
+
+            Assert.That(baseCombat.TryJump(SimVector3.Zero, baseBus), Is.True);
+            Assert.That(silentCombat.TryJump(SimVector3.Zero, silentBus), Is.True);
+            Assert.That(baseBus.TryGetLatest(out NoiseEvent baseJump), Is.True);
+            Assert.That(silentBus.TryGetLatest(out NoiseEvent silentJump), Is.True);
+            Assert.That(silentJump.SourceType, Is.EqualTo(NoiseSourceType.FootstepJump));
+            Assert.That(silentJump.RadiusMeters, Is.EqualTo(baseJump.RadiusMeters * 0.68f).Within(0.001f));
+
+            float normalImpact = (float)Math.Sqrt(2.0 * 18.0 * 1.15);
+            Assert.That(baseCombat.NotifyLanded(SimVector3.Zero, normalImpact, baseBus), Is.True);
+            Assert.That(silentCombat.NotifyLanded(SimVector3.Zero, normalImpact, silentBus), Is.True);
+            Assert.That(baseBus.TryGetLatest(out NoiseEvent baseLand), Is.True);
+            Assert.That(silentBus.TryGetLatest(out NoiseEvent silentLand), Is.True);
+            Assert.That(silentLand.SourceType, Is.EqualTo(NoiseSourceType.FootstepLand));
+            Assert.That(silentLand.RadiusMeters, Is.EqualTo(baseLand.RadiusMeters * 0.68f).Within(0.02f));
         }
     }
 }

@@ -111,21 +111,59 @@ namespace ZSE.Tests.PlayMode
             WeaponCatalogConfig weaponCatalog = WeaponCatalogConfig.Default();
             ItemsAndLoadoutsConfig itemsConfig = ItemsAndLoadoutsConfig.Default();
 
-            // 1. Controls help panel [F1] lists X / Feuermodus
+            // 1. Controls help panel [F1] lists X / Feuermodus and renders SPACE Springen visibly
+            VisualElement statusClusterCard = rootVisualElement.Q("status-cluster-card");
             VisualElement controlsHelpPanel = rootVisualElement.Q("controls-help-panel");
+            Assert.That(statusClusterCard, Is.Not.Null);
             Assert.That(controlsHelpPanel, Is.Not.Null);
+
+            controller.SetHudVisible(true);
+            controller.ToggleControlsHelp();
+            for (int i = 0; i < 2; i++) simulate.FrameUpdate();
+
+            Assert.That(controller.IsControlsHelpVisible, Is.True);
+            Assert.That(controlsHelpPanel.ClassListContains("hidden"), Is.False);
+            Assert.That(controlsHelpPanel.layout.width, Is.GreaterThan(0f));
+            Assert.That(controlsHelpPanel.layout.height, Is.GreaterThan(0f));
+            Assert.That(statusClusterCard.worldBound.yMax, Is.LessThanOrEqualTo(controlsHelpPanel.worldBound.yMin + 1.5f),
+                "Steuerungshilfe ([F1]) überlappt die Status-Karte.");
+            Assert.That(controlsHelpPanel.worldBound.xMax, Is.LessThanOrEqualTo(rootVisualElement.worldBound.xMax + 1.5f),
+                "Steuerungshilfe ([F1]) ragt rechts über den HUD-Rand hinaus.");
+            Assert.That(controlsHelpPanel.worldBound.yMax, Is.LessThanOrEqualTo(rootVisualElement.worldBound.yMax + 1.5f),
+                "Steuerungshilfe ([F1]) ragt unten über den HUD-Rand hinaus.");
+
             bool hasFireModeHint = false;
+            Label jumpHintLabel = null;
             foreach (Label lbl in controlsHelpPanel.Query<Label>().ToList())
             {
-                if (!string.IsNullOrEmpty(lbl.text) &&
-                    lbl.text.Contains("X") &&
-                    lbl.text.Contains("Feuermodus"))
+                if (string.IsNullOrEmpty(lbl.text))
+                {
+                    continue;
+                }
+
+                if (lbl.text.Contains("X") && lbl.text.Contains("Feuermodus"))
                 {
                     hasFireModeHint = true;
-                    break;
+                }
+
+                if (lbl.text.Contains("SPACE Springen"))
+                {
+                    jumpHintLabel = lbl;
                 }
             }
             Assert.That(hasFireModeHint, Is.True, "Steuerungshilfe ([F1]) muss 'X' und 'Feuermodus' enthalten.");
+            Assert.That(jumpHintLabel, Is.Not.Null, "Steuerungshilfe ([F1]) muss 'SPACE Springen' enthalten.");
+            Assert.That(jumpHintLabel.resolvedStyle.display, Is.Not.EqualTo(DisplayStyle.None));
+            Assert.That(jumpHintLabel.resolvedStyle.visibility, Is.EqualTo(Visibility.Visible));
+            Assert.That(jumpHintLabel.layout.width, Is.GreaterThan(0f));
+            Assert.That(jumpHintLabel.layout.height, Is.GreaterThan(0f));
+            Assert.That(jumpHintLabel.worldBound.xMax, Is.LessThanOrEqualTo(controlsHelpPanel.worldBound.xMax + 1.5f),
+                "Hinweis 'SPACE Springen' wird im Steuerungshinweis-Panel abgeschnitten.");
+            Assert.That(jumpHintLabel.worldBound.yMax, Is.LessThanOrEqualTo(controlsHelpPanel.worldBound.yMax + 1.5f),
+                "Hinweis 'SPACE Springen' ragt vertikal über das Steuerungshinweis-Panel hinaus.");
+
+            controller.ToggleControlsHelp();
+            simulate.FrameUpdate();
 
             // 2. Melee active (cleave weapon: Baseballschläger) -> badge hidden, ammo text preserved, noise profile shows reach & cleave
             var pistolLoadout = new ActiveRaidLoadout("melee_baseball_bat", "gun_pistol_9mm", 2, itemsConfig, ammoItemId: "ammo_9mm");

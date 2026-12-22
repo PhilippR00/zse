@@ -195,6 +195,7 @@ namespace ZSE.Game.Runtime
                 return _cachedPlayerController != null && _cachedPlayerController.IsCrouching;
             }
         }
+        public bool IsAirborne { get; private set; }
         public InputHoldToggleMode AdsMode => _adsMode;
         public float CameraBobIntensity => _cameraBobIntensity;
         public float CurrentCameraFov
@@ -583,7 +584,7 @@ namespace ZSE.Game.Runtime
         public float GetCurrentSpreadDegrees()
         {
             EnsureInitialized();
-            return _combatState.GetEffectiveSpreadDegrees(_adsBlend01, IsCrouchingForCombat);
+            return _combatState.GetEffectiveSpreadDegrees(_adsBlend01, IsCrouchingForCombat, IsAirborne);
         }
 
         public float GetCurrentRecoilScale()
@@ -728,13 +729,14 @@ namespace ZSE.Game.Runtime
             _combatState.ApplyProgressionModifiers(modifiers);
         }
 
-        public bool TickLocomotionAndTimers(double deltaSeconds, bool isMoving, bool wantsSprint)
+        public bool TickLocomotionAndTimers(double deltaSeconds, bool isMoving, bool wantsSprint, bool isGrounded = true)
         {
             EnsureInitialized();
+            IsAirborne = !isGrounded;
             if (!IsAuthority)
             {
-                // Issue #38: Client predicts the shared leg-stamina sprint rule (drain + hysteresis) instead of
-                // only checking "stamina > 5" against a never-draining Host value; Host snapshot stays authoritative.
+                // Issue #38: Client predicts the shared leg-stamina sprint rule (drain + hysteresis + jump cooldown)
+                // instead of only checking "stamina > 5" against a never-draining Host value; Host snapshot stays authoritative.
                 float dt = (float)Math.Max(0.0, double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds) ? 0.0 : deltaSeconds);
                 if (_clientAutoFireCooldown > 0f)
                 {
@@ -742,15 +744,109 @@ namespace ZSE.Game.Runtime
                 }
 
                 _isMovingForBob = isMoving;
-                _isSprintingForBob = _combatState.TickLocomotionPrediction(deltaSeconds, isMoving, wantsSprint);
+                _isSprintingForBob = _combatState.TickLocomotionPrediction(deltaSeconds, isMoving, wantsSprint, isGrounded);
                 return _isSprintingForBob;
             }
 
             Vector3 pos = transform.position;
-            bool sprinting = _combatState.Tick(deltaSeconds, isMoving, wantsSprint, new SimVector3(pos.x, pos.y, pos.z), _noiseBus, IsCrouchingForCombat);
+            bool sprinting = _combatState.Tick(
+                deltaSeconds,
+                isMoving,
+                wantsSprint,
+                new SimVector3(pos.x, pos.y, pos.z),
+                _noiseBus,
+                IsCrouchingForCombat,
+                isGrounded);
             _isMovingForBob = isMoving;
             _isSprintingForBob = sprinting;
             return sprinting;
+        }
+
+        public bool TryRequestJump()
+        {
+            EnsureInitialized();
+            Vector3 footPos = ResolveFootWorldPosition();
+
+            if (!IsAuthority)
+            {
+                if (!_combatState.TryJumpPrediction())
+                {
+                    return false;
+                }
+
+                IsAirborne = true;
+                RaidAuthorityNetworkState netAuth = ResolveClientNetAuth();
+                if (netAuth != null && netAuth.IsSpawned)
+                {
+                    netAuth.SubmitClientJumpServerRpc(footPos);
+                }
+
+                ResolveAudio()?.PlayJumpTakeoff();
+                return true;
+            }
+
+            if (!_combatState.TryJump(new SimVector3(footPos.x, footPos.y, footPos.z), _noiseBus))
+            {
+                return false;
+            }
+
+            IsAirborne = true;
+            ResolveAudio()?.PlayJumpTakeoff();
+            if (_boundNetAuth != null && _boundNetAuth.IsSpawned && _boundNetAuth.IsServer)
+            {
+                _boundNetAuth.BroadcastWorldJumpAudioAsHost(footPos);
+            }
+
+            return true;
+        }
+
+        public void NotifyLanded(float impactSpeedMps)
+        {
+            EnsureInitialized();
+            IsAirborne = false;
+
+            if (float.IsNaN(impactSpeedMps) || float.IsInfinity(impactSpeedMps) ||
+                impactSpeedMps < LegStaminaRules.MinLandNoiseImpactSpeedMps)
+            {
+                return;
+            }
+
+            Vector3 footPos = ResolveFootWorldPosition();
+            if (!IsAuthority)
+            {
+                if (_combatState.IsDead)
+                {
+                    return;
+                }
+
+                RaidAuthorityNetworkState netAuth = ResolveClientNetAuth();
+                if (netAuth != null && netAuth.IsSpawned)
+                {
+                    netAuth.SubmitClientLandedServerRpc(footPos, impactSpeedMps);
+                }
+
+                ResolveAudio()?.PlayLand(impactSpeedMps);
+                return;
+            }
+
+            if (_combatState.NotifyLanded(new SimVector3(footPos.x, footPos.y, footPos.z), impactSpeedMps, _noiseBus))
+            {
+                ResolveAudio()?.PlayLand(impactSpeedMps);
+                if (_boundNetAuth != null && _boundNetAuth.IsSpawned && _boundNetAuth.IsServer)
+                {
+                    _boundNetAuth.BroadcastWorldLandAudioAsHost(footPos, impactSpeedMps);
+                }
+            }
+        }
+
+        private Vector3 ResolveFootWorldPosition()
+        {
+            if (_cachedPlayerController == null)
+            {
+                _cachedPlayerController = GetComponent<ThirdPersonCapsuleController>();
+            }
+
+            return _cachedPlayerController != null ? _cachedPlayerController.FootWorldPosition : transform.position;
         }
 
         public ActiveWeaponSlot ResolveEffectiveReplicatedWeaponSlot(ActiveWeaponSlot hostReplicatedSlot)
@@ -2901,7 +2997,7 @@ namespace ZSE.Game.Runtime
             Quaternion restingRot = Quaternion.Slerp(_weaponPivotBaseLocalRot, Quaternion.identity, _adsBlend01);
 
             Vector3 bobOffset = Vector3.zero;
-            if (_isMovingForBob && _cameraBobIntensity > 0.001f)
+            if (_isMovingForBob && !IsAirborne && _cameraBobIntensity > 0.001f)
             {
                 float bobSpeed = _isSprintingForBob ? 12.5f : 8.0f;
                 float bobAmp = (_isSprintingForBob ? 0.022f : 0.011f) * _cameraBobIntensity * Mathf.Lerp(1.0f, 0.22f, _adsBlend01);
@@ -2988,6 +3084,7 @@ namespace ZSE.Game.Runtime
             _clientBurstShotsRemaining = 0;
             _actionEventSeq = 0;
             _actionEventKind = 0;
+            IsAirborne = false;
             if (_muzzleFlashObject != null)
             {
                 _muzzleFlashObject.SetActive(false);

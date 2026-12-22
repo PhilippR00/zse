@@ -41,6 +41,9 @@ namespace ZSE.Game.Runtime
         private bool _hasAnimIsDeadParam;
 
         private float _smoothedSpeed;
+        private float _smoothedVerticalSpeed;
+        private bool _isAirborne;
+        private float _footIkAirborneBlend = 1f;
         private float _currentMoveAnimSpeed = 1f;
         private Vector3 _lastFramePosition;
         private float _aliveGroundOffsetY;
@@ -109,6 +112,8 @@ namespace ZSE.Game.Runtime
         public Animator CharacterAnimator => _animator;
         public bool HasActiveAnimator => _animator != null && _animator.isActiveAndEnabled && _animator.runtimeAnimatorController != null;
         public float SmoothedMoveSpeed => _smoothedSpeed;
+        public float SmoothedVerticalSpeed => _smoothedVerticalSpeed;
+        public bool IsAirborne => _isAirborne;
         public float CurrentMoveAnimSpeed => _currentMoveAnimSpeed;
         public int CurrentWeaponStance => ResolveWeaponStance(_lastHasFirearm);
         public bool IsAiming => _isAiming;
@@ -383,6 +388,9 @@ namespace ZSE.Game.Runtime
                 _yawVelocity = 0f;
                 _smoothedBankDegrees = 0f;
                 _smoothedSpeed = 0f;
+                _smoothedVerticalSpeed = 0f;
+                _isAirborne = false;
+                _footIkAirborneBlend = 1f;
                 _currentMoveAnimSpeed = 1f;
                 _hasPose = true;
             }
@@ -600,10 +608,23 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
-            // BUG-051: Keep Alive avatar flush on ground/slopes & compensate if a retargeted animation clip dips boots slightly below surface.
+            // BUG-051: Keep Alive avatar flush on ground/slopes & compensate if a retargeted animation clip dips boots slightly below surface,
+            // while never snapping airborne/jumping teammates back onto the floor.
             float groundDelta = ResolveGroundOffsetY(transform.position);
-            float desiredOffset = Mathf.Abs(groundDelta) <= 0.35f ? groundDelta : 0f;
-            if (TryComputeWorldRendererBounds(out Bounds wb))
+            bool airborneNow = EvaluateAirborneState(groundDelta, _smoothedVerticalSpeed);
+            _isAirborne = airborneNow;
+
+            float desiredOffset = 0f;
+            if (groundDelta > 0f)
+            {
+                desiredOffset = groundDelta <= 0.35f ? groundDelta : 0f;
+            }
+            else if (!airborneNow && groundDelta >= -0.20f)
+            {
+                desiredOffset = groundDelta;
+            }
+
+            if (!airborneNow && TryComputeWorldRendererBounds(out Bounds wb))
             {
                 float surfaceY = transform.position.y + desiredOffset;
                 float currentMinWithoutOffset = wb.min.y - _visualModelTransform.localPosition.y;
@@ -617,6 +638,7 @@ namespace ZSE.Game.Runtime
             if (immediate)
             {
                 _aliveGroundOffsetY = desiredOffset;
+                _footIkAirborneBlend = airborneNow ? 0f : 1f;
             }
             else
             {
@@ -625,6 +647,14 @@ namespace ZSE.Game.Runtime
             }
 
             _visualModelTransform.localPosition = new Vector3(0f, _aliveGroundOffsetY, 0f);
+        }
+
+        private static bool EvaluateAirborneState(float groundDelta, float verticalSpeed)
+        {
+            float heightAboveGround = -groundDelta;
+            return heightAboveGround > 0.20f ||
+                   (heightAboveGround > 0.05f && Mathf.Abs(verticalSpeed) > 1.25f) ||
+                   verticalSpeed > 1.50f;
         }
 
         private void ApplyDownedGroundContact(bool immediate)
@@ -804,7 +834,8 @@ namespace ZSE.Game.Runtime
                 if (hit.collider == null ||
                     hit.collider.transform.IsChildOf(transform) ||
                     hit.collider is CharacterController ||
-                    hit.collider.GetComponentInParent<ThirdPersonCapsuleController>() != null)
+                    hit.collider.GetComponentInParent<ThirdPersonCapsuleController>() != null ||
+                    hit.point.y > worldOrigin.y + 0.55f)
                 {
                     continue;
                 }
@@ -847,7 +878,13 @@ namespace ZSE.Game.Runtime
 
             float blend = 1f - Mathf.Exp(-14f * dt);
             Vector3 nextPos = Vector3.Lerp(transform.position, _targetPosition, blend);
-            Vector3 flatDelta = nextPos - _lastFramePosition;
+            Vector3 posDelta = nextPos - _lastFramePosition;
+            float rawVerticalSpeed = posDelta.y / dt;
+            if (Mathf.Abs(rawVerticalSpeed) > 20f)
+            {
+                rawVerticalSpeed = 0f;
+            }
+            Vector3 flatDelta = posDelta;
             flatDelta.y = 0f;
             float instantSpeed = flatDelta.magnitude / dt;
             if (instantSpeed > 15f)
@@ -867,6 +904,12 @@ namespace ZSE.Game.Runtime
             if (_smoothedSpeed < 0.03f && instantSpeed < 0.03f)
             {
                 _smoothedSpeed = 0f;
+            }
+
+            _smoothedVerticalSpeed = Mathf.Lerp(_smoothedVerticalSpeed, rawVerticalSpeed, 1f - Mathf.Exp(-18f * dt));
+            if (Mathf.Abs(_smoothedVerticalSpeed) < 0.02f && Mathf.Abs(rawVerticalSpeed) < 0.02f)
+            {
+                _smoothedVerticalSpeed = 0f;
             }
 
             float targetBank = 0f;
@@ -889,9 +932,11 @@ namespace ZSE.Game.Runtime
             }
             else if (_lifeState == PlayerLifeState.Alive)
             {
+                float currentGroundDelta = ResolveGroundOffsetY(transform.position);
+                _isAirborne = EvaluateAirborneState(currentGroundDelta, _smoothedVerticalSpeed);
                 _currentMoveAnimSpeed = ComputeStrideMatchedAnimSpeed(_smoothedSpeed);
 
-                if (_smoothedSpeed > 0.65f)
+                if (!_isAirborne && _smoothedSpeed > 0.65f)
                 {
                     _remoteFootstepTimer -= Time.deltaTime;
                     if (_remoteFootstepTimer <= 0f)
@@ -1047,9 +1092,12 @@ namespace ZSE.Game.Runtime
             // 2. Third-Person Left-Hand-IK (< 22m, 0-GC, locks support hand onto forend/pump/vertgrip/2H melee shaft)
             ApplyLeftHandGripIk(distSq, dt);
 
-            // 3. Slope/Stair Foot-IK (< 22m, 0-GC RaycastNonAlloc)
-            if (distSq > FootIkMaxDistanceSq)
+            // 3. Slope/Stair Foot-IK (< 22m, 0-GC RaycastNonAlloc) — smoothly suppressed while jumping/airborne
+            float targetFootIkBlend = _isAirborne ? 0f : 1f;
+            _footIkAirborneBlend = Mathf.MoveTowards(_footIkAirborneBlend, targetFootIkBlend, dt * 12f);
+            if (distSq > FootIkMaxDistanceSq || _footIkAirborneBlend <= 0.01f)
             {
+                _smoothedPelvisOffset = Mathf.Lerp(_smoothedPelvisOffset, 0f, 1f - Mathf.Exp(-14f * dt));
                 _animator.SetIKPositionWeight(AvatarIKGoal.LeftFoot, 0f);
                 _animator.SetIKRotationWeight(AvatarIKGoal.LeftFoot, 0f);
                 _animator.SetIKPositionWeight(AvatarIKGoal.RightFoot, 0f);
@@ -1058,8 +1106,8 @@ namespace ZSE.Game.Runtime
             }
 
             float rootY = transform.position.y;
-            float leftDelta = ApplyFootSlopeIk(AvatarIKGoal.LeftFoot, rootY, out bool leftHit);
-            float rightDelta = ApplyFootSlopeIk(AvatarIKGoal.RightFoot, rootY, out bool rightHit);
+            float leftDelta = ApplyFootSlopeIk(AvatarIKGoal.LeftFoot, rootY, _footIkAirborneBlend, out bool leftHit);
+            float rightDelta = ApplyFootSlopeIk(AvatarIKGoal.RightFoot, rootY, _footIkAirborneBlend, out bool rightHit);
 
             float targetPelvisOffset = 0f;
             if (leftHit && rightHit)
@@ -1075,6 +1123,7 @@ namespace ZSE.Game.Runtime
                 targetPelvisOffset = Mathf.Clamp(rightDelta, -0.16f, 0.03f);
             }
 
+            targetPelvisOffset *= _footIkAirborneBlend;
             _smoothedPelvisOffset = Mathf.Lerp(_smoothedPelvisOffset, targetPelvisOffset, 1f - Mathf.Exp(-12f * dt));
             if (Mathf.Abs(_smoothedPelvisOffset) > 0.002f)
             {
@@ -1084,14 +1133,14 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        private float ApplyFootSlopeIk(AvatarIKGoal goal, float rootY, out bool hitGround)
+        private float ApplyFootSlopeIk(AvatarIKGoal goal, float rootY, float airborneBlend, out bool hitGround)
         {
             hitGround = false;
             Vector3 footPos = _animator.GetIKPosition(goal);
             Quaternion footRot = _animator.GetIKRotation(goal);
 
             float footHeightAboveRoot = footPos.y - rootY;
-            float stanceWeight = Mathf.Clamp01(1f - ((footHeightAboveRoot - 0.06f) / 0.22f));
+            float stanceWeight = Mathf.Clamp01(1f - ((footHeightAboveRoot - 0.06f) / 0.22f)) * airborneBlend;
             if (stanceWeight <= 0.02f)
             {
                 _animator.SetIKPositionWeight(goal, 0f);

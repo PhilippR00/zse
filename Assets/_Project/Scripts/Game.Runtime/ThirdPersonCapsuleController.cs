@@ -23,12 +23,18 @@ namespace ZSE.Game.Runtime
         private const float CameraKickSettleThresholdSq = 0.000001f;
         private const float ExternalKnockbackDurationSeconds = 0.18f;
         private const float MaxExternalKnockbackMeters = 6.0f;
+        private const float JumpCoyoteTimeSeconds = 0.10f;
+        private const float JumpBufferTimeSeconds = 0.12f;
+        private const float GroundedStickVelocity = -2f;
+        private const float CrouchHeightReductionMeters = 0.52f;
+        private const float LandingCameraKickBasePitchDegrees = 1.6f;
 
         [SerializeField] private InputActionAsset _inputActions;
         [SerializeField] private PlayerCombatBridge _combatBridge;
         [SerializeField] private Transform _cameraTarget;
         [SerializeField] private float _walkSpeed = 4.6f;
         [SerializeField] private float _sprintSpeed = 7.4f;
+        [SerializeField] private float _jumpHeight = 1.15f;
         [SerializeField] private float _gravity = -18f;
         [SerializeField] private float _mouseSensitivityX = 0.16f;
         [SerializeField] private float _mouseSensitivityY = 0.14f;
@@ -39,8 +45,21 @@ namespace ZSE.Game.Runtime
         private CharacterController _characterController;
         private InputAction _moveAction;
         private InputAction _sprintAction;
+        private InputAction _jumpAction;
         private InputAction _attackAction;
         private float _verticalVelocity;
+        private bool _simulatedJumpRequested;
+        private float _coyoteTimeRemaining;
+        private float _jumpBufferRemaining;
+        private bool _wasGroundedLastFrame;
+        private bool _hasGroundedSample;
+        private bool _suppressNextLandingEvent = true;
+        private float _peakAirborneFallSpeedMps;
+        private bool _isAirborne;
+        private float _standingCapsuleHeight = 2.0f;
+        private Vector3 _standingCapsuleCenter;
+        private bool _hasCapturedStandingCapsuleGeometry;
+        private readonly Collider[] _headroomOverlapBuffer = new Collider[24];
         private float _yawDegrees;
         private float _pitchDegrees;
         private bool _cursorLockedForRaid;
@@ -75,6 +94,12 @@ namespace ZSE.Game.Runtime
         public Vector2 CurrentMoveInput { get; private set; }
         public bool IsSprinting { get; private set; }
         public bool IsCrouching => _isCrouching;
+        public bool IsGrounded => _hasGroundedSample
+            ? !_isAirborne
+            : (_characterController != null && _characterController.isGrounded);
+        public bool IsAirborne => _isAirborne;
+        public float VerticalVelocity => _verticalVelocity;
+        public float JumpHeight => _jumpHeight;
         public bool InvertYAxis => _invertYAxis;
         public float AdsSensitivityMultiplier => _adsSensitivityMultiplier;
         public InputHoldToggleMode SprintMode => _sprintMode;
@@ -133,6 +158,7 @@ namespace ZSE.Game.Runtime
             }
 
             CaptureStandingCameraPosIfNeeded();
+            CaptureStandingCapsuleGeometryIfNeeded();
             _yawDegrees = transform.eulerAngles.y;
         }
 
@@ -142,6 +168,16 @@ namespace ZSE.Game.Runtime
             {
                 _standingCameraTargetLocalPos = _cameraTarget.localPosition;
                 _hasCapturedStandingCameraPos = true;
+            }
+        }
+
+        private void CaptureStandingCapsuleGeometryIfNeeded()
+        {
+            if (!_hasCapturedStandingCapsuleGeometry && _characterController != null)
+            {
+                _standingCapsuleHeight = Mathf.Max(0.2f, _characterController.height);
+                _standingCapsuleCenter = _characterController.center;
+                _hasCapturedStandingCapsuleGeometry = true;
             }
         }
 
@@ -168,6 +204,7 @@ namespace ZSE.Game.Runtime
                 {
                     _moveAction = playerMap.FindAction("Move", throwIfNotFound: false);
                     _sprintAction = playerMap.FindAction("Sprint", throwIfNotFound: false);
+                    _jumpAction = playerMap.FindAction("Jump", throwIfNotFound: false);
                     _attackAction = playerMap.FindAction("Attack", throwIfNotFound: false);
                     playerMap.Enable();
                 }
@@ -204,6 +241,7 @@ namespace ZSE.Game.Runtime
             }
 
             ResetExternalKnockback();
+            ResetJumpAndAirborneState(resetGroundSample: true, suppressNextLanding: true);
         }
 
         public void SyncLookFromTransform()
@@ -224,10 +262,12 @@ namespace ZSE.Game.Runtime
 
             if (_characterController != null)
             {
+                CaptureStandingCapsuleGeometryIfNeeded();
                 bool wasEnabled = _characterController.enabled;
                 _characterController.enabled = false;
                 transform.SetPositionAndRotation(worldPosition, worldRotation);
                 _verticalVelocity = 0f;
+                ApplyCapsulePosture(crouching: false);
                 _characterController.enabled = wasEnabled;
             }
             else
@@ -243,6 +283,7 @@ namespace ZSE.Game.Runtime
             _crouchCameraOffsetY = 0f;
             _currentCameraBobOffsetY = 0f;
             _cameraBobPhase = 0f;
+            ResetJumpAndAirborneState(resetGroundSample: true, suppressNextLanding: true);
             ResetCameraKick();
             ResetExternalKnockback();
             ApplyLifeStateCameraPose(PlayerLifeState.Alive, 0f, immediate: true);
@@ -267,10 +308,15 @@ namespace ZSE.Game.Runtime
             }
 
             CaptureStandingCameraPosIfNeeded();
+            bool wasAlive = _cameraLifeState == PlayerLifeState.Alive;
             _cameraLifeState = lifeState;
             if (lifeState != PlayerLifeState.Alive)
             {
                 ResetCameraKick();
+                if (wasAlive || _coyoteTimeRemaining > 0f || _jumpBufferRemaining > 0f || _isAirborne || _simulatedJumpRequested)
+                {
+                    ResetJumpAndAirborneState(resetGroundSample: false, suppressNextLanding: false);
+                }
             }
 
             float capsuleCenterH = CapsuleCenterHeightAboveFeet;
@@ -425,6 +471,12 @@ namespace ZSE.Game.Runtime
             _useSimulatedInput = false;
             _simulatedMoveInput = Vector2.zero;
             _simulatedSprint = false;
+            _simulatedJumpRequested = false;
+        }
+
+        public void RequestSimulatedJump()
+        {
+            _simulatedJumpRequested = true;
         }
 
         public void SetMoveSpeedMultiplier(float multiplier)
@@ -486,6 +538,7 @@ namespace ZSE.Game.Runtime
             bool uiModalBlocked = _inventoryOverlayOpen ||
                                   AlphaBugReportController.IsAnyModalOpenOrCapturing ||
                                   AlphaBugReportController.DidConsumeEscapeThisFrame;
+            bool isAlive = _cameraLifeState == PlayerLifeState.Alive;
 
             bool consumedClickForRelock = false;
             if (!_useSimulatedInput && !uiModalBlocked)
@@ -504,7 +557,9 @@ namespace ZSE.Game.Runtime
             bool crouchHeld = false;
             bool sprintPressedThisFrame = false;
             bool sprintHeld = false;
-            if (!_useSimulatedInput && !uiModalBlocked)
+            bool jumpPressedThisFrame = _simulatedJumpRequested;
+            _simulatedJumpRequested = false;
+            if (!_useSimulatedInput && !uiModalBlocked && isAlive)
             {
                 Keyboard kb = Keyboard.current;
                 if (kb != null)
@@ -518,12 +573,26 @@ namespace ZSE.Game.Runtime
                     sprintPressedThisFrame = _sprintAction.WasPressedThisFrame();
                     sprintHeld = _sprintAction.IsPressed();
                 }
+
+                if ((_jumpAction != null && _jumpAction.WasPressedThisFrame()) ||
+                    (kb != null && kb.spaceKey.wasPressedThisFrame))
+                {
+                    jumpPressedThisFrame = true;
+                }
             }
 
+            if (uiModalBlocked || !isAlive)
+            {
+                jumpPressedThisFrame = false;
+                _jumpBufferRemaining = 0f;
+                _coyoteTimeRemaining = 0f;
+            }
+
+            bool desiredCrouch;
             if (uiModalBlocked)
             {
                 _crouchToggleActive = false;
-                _isCrouching = false;
+                desiredCrouch = false;
                 _sprintToggleActive = false;
             }
             else if (_crouchMode == InputHoldToggleMode.Toggle)
@@ -538,13 +607,17 @@ namespace ZSE.Game.Runtime
                     _crouchToggleActive = false;
                 }
 
-                _isCrouching = _crouchToggleActive;
+                desiredCrouch = _crouchToggleActive;
             }
             else
             {
                 _crouchToggleActive = false;
-                _isCrouching = crouchHeld;
+                desiredCrouch = crouchHeld;
             }
+
+            // Prevent standing up directly into a low ceiling; remain crouched until headroom clears.
+            _isCrouching = desiredCrouch || (_isCrouching && !HasStandingHeadroom());
+            ApplyCapsulePosture(_isCrouching);
 
             bool wantsSprint;
             if (uiModalBlocked || _isCrouching)
@@ -576,22 +649,81 @@ namespace ZSE.Game.Runtime
                 wantsSprint = sprintHeld;
             }
 
+            float dt = Time.deltaTime;
+            bool groundedBeforeMove = _characterController.isGrounded;
+            if (isAlive && !uiModalBlocked)
+            {
+                if (groundedBeforeMove)
+                {
+                    _coyoteTimeRemaining = JumpCoyoteTimeSeconds;
+                }
+                else if (_coyoteTimeRemaining > 0f)
+                {
+                    _coyoteTimeRemaining = Mathf.Max(0f, _coyoteTimeRemaining - dt);
+                }
+
+                if (jumpPressedThisFrame)
+                {
+                    _jumpBufferRemaining = JumpBufferTimeSeconds;
+                }
+                else if (_jumpBufferRemaining > 0f)
+                {
+                    _jumpBufferRemaining = Mathf.Max(0f, _jumpBufferRemaining - dt);
+                }
+            }
+
+            bool isGroundedForTick = groundedBeforeMove && !_isAirborne;
             bool wasSprinting = IsSprinting;
             CurrentMoveInput = moveInput;
             IsSprintRequested = isMoving && wantsSprint;
 
             bool actuallySprinting = _combatBridge != null
-                ? _combatBridge.TickLocomotionAndTimers(Time.deltaTime, isMoving, wantsSprint)
-                : (isMoving && wantsSprint);
+                ? _combatBridge.TickLocomotionAndTimers(dt, isMoving, wantsSprint, isGroundedForTick)
+                : (isMoving && wantsSprint && isGroundedForTick);
             if (_sprintMode == InputHoldToggleMode.Toggle && wasSprinting && !actuallySprinting)
             {
                 _sprintToggleActive = false;
             }
 
+            bool jumpedThisFrame = false;
+            if (!uiModalBlocked && isAlive && _jumpBufferRemaining > 0f && _coyoteTimeRemaining > 0f)
+            {
+                bool canStandToJump = !_isCrouching || HasStandingHeadroom();
+                if (!canStandToJump)
+                {
+                    _jumpBufferRemaining = 0f;
+                }
+                else
+                {
+                    bool allowedByCombat = _combatBridge == null || _combatBridge.TryRequestJump();
+                    if (allowedByCombat)
+                    {
+                        if (_isCrouching)
+                        {
+                            _crouchToggleActive = false;
+                            _isCrouching = false;
+                            ApplyCapsulePosture(crouching: false);
+                        }
+
+                        _verticalVelocity = Mathf.Sqrt(2f * Mathf.Abs(_gravity) * Mathf.Max(0.1f, _jumpHeight));
+                        _coyoteTimeRemaining = 0f;
+                        _jumpBufferRemaining = 0f;
+                        _peakAirborneFallSpeedMps = 0f;
+                        _suppressNextLandingEvent = false;
+                        jumpedThisFrame = true;
+                        actuallySprinting = false;
+                        _sprintToggleActive = false;
+                    }
+                    else
+                    {
+                        _jumpBufferRemaining = 0f;
+                    }
+                }
+            }
+
             IsSprinting = actuallySprinting;
 
             // Classic over-the-shoulder WASD strafe & forward/back relative to facing yaw
-            float dt = Time.deltaTime;
             Vector3 moveDirection = ComputeFacingRelativeDirection(moveInput);
             float crouchSpeedMul = (_combatBridge != null && _combatBridge.CombatState != null && _combatBridge.CombatState.ProgressionModifiers != null)
                 ? _combatBridge.CombatState.ProgressionModifiers.CrouchSpeedMultiplier
@@ -602,14 +734,19 @@ namespace ZSE.Game.Runtime
                 : 1.0f;
             float speed = (actuallySprinting ? _sprintSpeed : _walkSpeed) * _moveSpeedMultiplier * postureSpeedMul * slowMul;
 
-            if (_characterController.isGrounded && _verticalVelocity < 0f)
+            if (!jumpedThisFrame)
             {
-                _verticalVelocity = -2f;
+                if (groundedBeforeMove && _verticalVelocity < 0f)
+                {
+                    _verticalVelocity = GroundedStickVelocity;
+                }
+                else
+                {
+                    _verticalVelocity += _gravity * dt;
+                }
             }
-            else
-            {
-                _verticalVelocity += _gravity * dt;
-            }
+
+            float preMoveVerticalVelocity = _verticalVelocity;
 
             Vector3 displacement = (moveDirection * speed) * dt;
             if (_externalKnockbackRemainingSeconds > 0f && dt > 0f)
@@ -626,10 +763,39 @@ namespace ZSE.Game.Runtime
             }
 
             displacement.y = _verticalVelocity * dt;
-            _characterController.Move(displacement);
+            CollisionFlags collisionFlags = _characterController.Move(displacement);
+            if ((collisionFlags & CollisionFlags.Above) != 0 && _verticalVelocity > 0f)
+            {
+                _verticalVelocity = 0f;
+            }
 
-            UpdateAliveCameraPostureAndBob(Time.deltaTime, isMoving, actuallySprinting);
-            UpdateCameraKickSpring(Time.deltaTime);
+            bool groundedAfterMove = _characterController.isGrounded && _verticalVelocity <= 0.01f;
+            if (_hasGroundedSample && !_wasGroundedLastFrame && groundedAfterMove && !_suppressNextLandingEvent)
+            {
+                float impactSpeed = Mathf.Max(_peakAirborneFallSpeedMps, Mathf.Max(0f, -preMoveVerticalVelocity));
+                HandlePlayerLanded(impactSpeed);
+            }
+
+            if (groundedAfterMove)
+            {
+                _suppressNextLandingEvent = false;
+                _peakAirborneFallSpeedMps = 0f;
+                if (_verticalVelocity < GroundedStickVelocity)
+                {
+                    _verticalVelocity = GroundedStickVelocity;
+                }
+            }
+            else if (_verticalVelocity < 0f)
+            {
+                _peakAirborneFallSpeedMps = Mathf.Max(_peakAirborneFallSpeedMps, -_verticalVelocity);
+            }
+
+            _wasGroundedLastFrame = groundedAfterMove;
+            _hasGroundedSample = true;
+            _isAirborne = !groundedAfterMove;
+
+            UpdateAliveCameraPostureAndBob(dt, isMoving, actuallySprinting);
+            UpdateCameraKickSpring(dt);
 
             if (!_useSimulatedInput && !uiModalBlocked && !consumedClickForRelock)
             {
@@ -741,7 +907,7 @@ namespace ZSE.Game.Runtime
                 _crouchCameraOffsetY = targetCrouchY;
             }
 
-            if (isMoving && _cameraBobIntensity > 0.001f)
+            if (isMoving && !_isAirborne && _cameraBobIntensity > 0.001f)
             {
                 float speed = isSprinting ? 12.0f : (_isCrouching ? 5.5f : 7.5f);
                 float amp = (isSprinting ? 0.042f : (_isCrouching ? 0.012f : 0.022f)) * _cameraBobIntensity;
@@ -820,6 +986,137 @@ namespace ZSE.Game.Runtime
                     cmCam.PreviousStateIsValid = false;
                 }
             }
+        }
+
+        private void ResetJumpAndAirborneState(bool resetGroundSample, bool suppressNextLanding)
+        {
+            _coyoteTimeRemaining = 0f;
+            _jumpBufferRemaining = 0f;
+            _peakAirborneFallSpeedMps = 0f;
+            _isAirborne = false;
+            _simulatedJumpRequested = false;
+            _verticalVelocity = 0f;
+            if (resetGroundSample)
+            {
+                _wasGroundedLastFrame = false;
+                _hasGroundedSample = false;
+            }
+
+            if (suppressNextLanding)
+            {
+                _suppressNextLandingEvent = true;
+            }
+        }
+
+        private void HandlePlayerLanded(float impactSpeedMps)
+        {
+            if (_combatBridge != null)
+            {
+                _combatBridge.NotifyLanded(impactSpeedMps);
+            }
+
+            if (impactSpeedMps >= LegStaminaRules.MinLandNoiseImpactSpeedMps)
+            {
+                float speedRatio = Mathf.Clamp(
+                    impactSpeedMps / LegStaminaRules.ReferenceLandImpactSpeedMps,
+                    0.25f,
+                    2.0f);
+                // AddCameraKick enforces Alive state and CameraBobIntensity == 0 motion-comfort guard.
+                AddCameraKick(LandingCameraKickBasePitchDegrees * speedRatio, 0f, 0f);
+            }
+        }
+
+        private float GetTargetCapsuleHeight(bool crouching)
+        {
+            CaptureStandingCapsuleGeometryIfNeeded();
+            if (!crouching || _characterController == null)
+            {
+                return _standingCapsuleHeight;
+            }
+
+            float minHeight = Mathf.Max(0.1f, (_characterController.radius * 2f) + 0.05f);
+            return Mathf.Clamp(_standingCapsuleHeight - CrouchHeightReductionMeters, minHeight, _standingCapsuleHeight);
+        }
+
+        private void ApplyCapsulePosture(bool crouching)
+        {
+            if (_characterController == null)
+            {
+                return;
+            }
+
+            CaptureStandingCapsuleGeometryIfNeeded();
+            float targetHeight = GetTargetCapsuleHeight(crouching);
+            float standingBottomY = _standingCapsuleCenter.y - (_standingCapsuleHeight * 0.5f);
+            Vector3 targetCenter = new Vector3(
+                _standingCapsuleCenter.x,
+                standingBottomY + (targetHeight * 0.5f),
+                _standingCapsuleCenter.z);
+
+            if (Mathf.Abs(_characterController.height - targetHeight) > 0.0001f ||
+                (_characterController.center - targetCenter).sqrMagnitude > 0.000001f)
+            {
+                _characterController.height = targetHeight;
+                _characterController.center = targetCenter;
+            }
+        }
+
+        private bool HasStandingHeadroom()
+        {
+            if (_characterController == null)
+            {
+                return true;
+            }
+
+            CaptureStandingCapsuleGeometryIfNeeded();
+            float scaleY = Mathf.Abs(transform.lossyScale.y);
+            float scaleXZ = Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.z));
+            if (scaleY < 0.001f) scaleY = 1f;
+            if (scaleXZ < 0.001f) scaleXZ = 1f;
+
+            float radius = Mathf.Max(0.05f, (_characterController.radius * scaleXZ) - 0.02f);
+            float standingHeightWorld = Mathf.Max((radius * 2f) + 0.02f, _standingCapsuleHeight * scaleY);
+            float crouchedHeightWorld = GetTargetCapsuleHeight(crouching: true) * scaleY;
+            Vector3 standingCenterWorld = transform.TransformPoint(_standingCapsuleCenter);
+            float halfSpan = Mathf.Max(0f, (standingHeightWorld * 0.5f) - radius);
+            float topSphereY = standingCenterWorld.y + halfSpan;
+            float crouchedTopWorldY = (standingCenterWorld.y - (standingHeightWorld * 0.5f)) + crouchedHeightWorld;
+            float bottomSphereY = Mathf.Min(topSphereY, Mathf.Max(standingCenterWorld.y - halfSpan, crouchedTopWorldY + radius - 0.05f));
+
+            Vector3 p0 = new Vector3(standingCenterWorld.x, bottomSphereY, standingCenterWorld.z);
+            Vector3 p1 = new Vector3(standingCenterWorld.x, topSphereY, standingCenterWorld.z);
+
+            int hitCount = Physics.OverlapCapsuleNonAlloc(
+                p0,
+                p1,
+                radius,
+                _headroomOverlapBuffer,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider col = _headroomOverlapBuffer[i];
+                if (col == null || col == _characterController)
+                {
+                    continue;
+                }
+
+                Transform ct = col.transform;
+                if (ct == transform || ct.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                if (col is TerrainCollider && col.bounds.max.y <= standingCenterWorld.y)
+                {
+                    continue;
+                }
+
+                return false;
+            }
+
+            return true;
         }
 
         private bool HasActiveCameraKick()
