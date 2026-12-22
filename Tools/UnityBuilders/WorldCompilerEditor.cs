@@ -53,6 +53,7 @@ public static class WorldCompilerEditor
     private const string Map01ScenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
     private const string Map02ScenePath = "Assets/_Project/Scenes/Map02_Altstadt.unity";
     private const string Map03ScenePath = "Assets/_Project/Scenes/Map03_Klaerwerk.unity";
+    private const string Map04ScenePath = "Assets/_Project/Scenes/Map04_Klinik.unity";
 
     private static readonly Dictionary<string, (int dx, int dz, float rotY)> DirInfo =
         new Dictionary<string, (int, int, float)>
@@ -84,6 +85,13 @@ public static class WorldCompilerEditor
             { "Gaertnerei_GlassRoof", $"{LandmarkRoot}/Landmark_Gaertnerei_GlassRoof.fbx" },
             { "Bootshaus_Pier", $"{LandmarkRoot}/Landmark_Bootshaus_Pier.fbx" },
             { "Sperrlinie_Watchtower", $"{LandmarkRoot}/Landmark_Sperrlinie_Watchtower.fbx" },
+            { "Klinik_MainEmergencyCanopy", $"{LandmarkRoot}/Landmark_Klinik_MainEmergencyCanopy.fbx" },
+            { "Klinik_SkybridgeNorth", $"{LandmarkRoot}/Landmark_Klinik_SkybridgeNorth.fbx" },
+            { "Klinik_BiohazardWing", $"{LandmarkRoot}/Landmark_Klinik_BiohazardWing.fbx" },
+            { "Gewerbe_LoadingDock", $"{LandmarkRoot}/Landmark_Gewerbe_LoadingDock.fbx" },
+            { "RTW_GarageDoors", $"{LandmarkRoot}/Landmark_RTW_GarageDoors.fbx" },
+            { "Klinik_ChimneyStack", $"{LandmarkRoot}/Landmark_Klinik_ChimneyStack.fbx" },
+            { "Spedition_TruckBay", $"{LandmarkRoot}/Landmark_Spedition_TruckBay.fbx" },
         };
 
     private struct WaterwayDef
@@ -114,12 +122,21 @@ public static class WorldCompilerEditor
         public float BridgeAngleDeg;
     }
 
+    private struct HelipadDef
+    {
+        public string Id;
+        public Vector2 Center;
+        public float Radius;
+        public string Label;
+    }
+
     private sealed class SectorFeaturesData
     {
         public readonly List<WaterwayDef> Waterways = new List<WaterwayDef>();
         public readonly List<BridgeDef> Bridges = new List<BridgeDef>();
         public readonly List<ClarifierBasinDef> ClarifierBasins = new List<ClarifierBasinDef>();
-        public bool HasAny => Waterways.Count > 0 || Bridges.Count > 0 || ClarifierBasins.Count > 0;
+        public readonly List<HelipadDef> Helipads = new List<HelipadDef>();
+        public bool HasAny => Waterways.Count > 0 || Bridges.Count > 0 || ClarifierBasins.Count > 0 || Helipads.Count > 0;
     }
 
     private struct V4TerraceCandidate
@@ -159,6 +176,15 @@ public static class WorldCompilerEditor
         return CompileFullSector(
             "Assets/_Project/Data/Maps/sector_03_klaerwerk/world_master.json",
             Map03ScenePath,
+            cloneFromTemplateIfMissing: true,
+            addToBuildSettings: true);
+    }
+
+    public static string CompileSector04()
+    {
+        return CompileFullSector(
+            "Assets/_Project/Data/Maps/sector_04_klinik/world_master.json",
+            Map04ScenePath,
             cloneFromTemplateIfMissing: true,
             addToBuildSettings: true);
     }
@@ -1590,6 +1616,367 @@ public static class WorldCompilerEditor
         return $"Sector03 PipelineV4 Showcase (10 shots @ 1920x1080) + telemetry_map03_v4.json complete -> {outDir} | POIs={poiCount}, WalkableHouses={walkableArchetypeCount}, FakeFillers={fakeFillerCount}, PavedZones={pavedZoneCount}, Waterways={waterwayCount}, Bridges={bridgeCount}, Basins={clarifierBasinCount}, Vehicles={vehicleCount} ({distinctVeh.Count} types), Vignettes={vignetteCount}, NavMeshTris={navMeshTriangles}";
     }
 
+    /// <summary>
+    /// Pipeline v4 (Sektor 04 St. Elisabeth Klinik &amp; Gewerbe): Renders 10 deterministic 1920x1080 showcase screenshots of
+    /// Map04_Klinik into Docs/Art/PipelineV4/Map04/ and exports telemetry_map04_v4.json.
+    /// </summary>
+    public static string CaptureSector04PipelineV4Showcase()
+    {
+        const string outDirRel = "Docs/Art/PipelineV4/Map04";
+        string outDir = Path.GetFullPath(outDirRel);
+        Directory.CreateDirectory(outDir);
+
+        EditorSceneManager.OpenScene(Map04ScenePath, OpenSceneMode.Single);
+        Terrain terrain = UnityEngine.Object.FindAnyObjectByType<Terrain>();
+        GameObject envRoot = GameObject.Find("Environment");
+
+        GameObject hauptbauGo = envRoot != null ? envRoot.transform.Find("Buildings/Compiled_building_klinik_hauptbau")?.gameObject : null;
+        float hbRootY = hauptbauGo != null
+            ? hauptbauGo.transform.position.y
+            : (terrain != null ? terrain.SampleHeight(new Vector3(254f, 0f, 314f)) + 0.04f : 10.24f);
+
+        var shots = new (string name, Vector3 posWorld, Vector3 lookWorld, bool relativeToTerrain, bool night)[]
+        {
+            ("01_overview_klinik_nw.png",                    new Vector3(60f, 72f, 540f),            new Vector3(325f, 4f, 300f),            true,  false),
+            ("02_hauptbau_notaufnahme_skybridge_day.png",    new Vector3(226f, 9f, 258f),            new Vector3(258f, 6f, 320f),            true,  false),
+            ("03_skybridge_nordfluegel_3g_day.png",          new Vector3(224f, 8.5f, 336f),          new Vector3(266f, 6.5f, 368f),          true,  false),
+            ("04_helipad_loud_exfil_day.png",                new Vector3(330f, 12f, 186f),           new Vector3(364f, 1.5f, 224f),          true,  false),
+            ("05_pathologie_rettungswache_day.png",          new Vector3(306f, 7.5f, 366f),          new Vector3(332f, 3.5f, 330f),          true,  false),
+            ("06_medtech_spedition_gewerbe_day.png",         new Vector3(440f, 12f, 414f),           new Vector3(478f, 3.5f, 352f),          true,  false),
+            ("07_3g_stairwell_f0_f1.png",                    new Vector3(240.0f, hbRootY + 1.75f, 319.0f), new Vector3(248.0f, hbRootY + 3.80f, 319.0f), false, false),
+            ("08_3g_f2_station_day.png",                     new Vector3(241.0f, hbRootY + 8.72f, 315.5f), new Vector3(246.5f, hbRootY + 8.05f, 309.5f), false, false),
+            ("09_3g_f2_station_night_flashlight.png",        new Vector3(241.0f, hbRootY + 8.72f, 315.5f), new Vector3(246.5f, hbRootY + 8.05f, 309.5f), false, true),
+            ("10_campus_zufahrt_curb_closeup.png",           new Vector3(226f, 2.2f, 234f),          new Vector3(252f, 0.5f, 250f),          true,  false),
+        };
+
+        var camGo = new GameObject("__PipelineV4Map04ShowcaseCam");
+        try
+        {
+            Camera cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 62f;
+            cam.nearClipPlane = 0.08f;
+            cam.farClipPlane = 720f;
+            cam.clearFlags = CameraClearFlags.Skybox;
+            var urpCam = camGo.AddComponent<UniversalAdditionalCameraData>();
+            urpCam.renderPostProcessing = true;
+            urpCam.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+
+            Light sun = GameObject.Find("SunLight")?.GetComponent<Light>();
+            float prevSunInt = sun != null ? sun.intensity : 2.32f;
+            Color prevSunCol = sun != null ? sun.color : ZseArtPalette.AutumnSunWarm;
+            Quaternion prevSunRot = sun != null ? sun.transform.rotation : Quaternion.Euler(28f, 224f, 0f);
+            float prevSunShadow = sun != null ? sun.shadowStrength : 0.70f;
+            Color prevSky = RenderSettings.ambientSkyColor;
+            Color prevEq = RenderSettings.ambientEquatorColor;
+            Color prevGr = RenderSettings.ambientGroundColor;
+            Color prevFog = RenderSettings.fogColor;
+            float prevFogDens = RenderSettings.fogDensity;
+            Material skyMat = RenderSettings.skybox;
+            float prevSkyExp = (skyMat != null && skyMat.HasProperty("_Exposure")) ? skyMat.GetFloat("_Exposure") : 1.15f;
+            Color prevSkyTint = (skyMat != null && skyMat.HasProperty("_Tint")) ? skyMat.GetColor("_Tint") : new Color(0.62f, 0.62f, 0.60f, 1f);
+
+            var streetSpots = new List<(Light light, bool prevEnabled, float prevInt, float prevRange)>();
+            foreach (Light l in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Include))
+            {
+                if (l != null && l.name.StartsWith("StreetSpot_", StringComparison.Ordinal))
+                {
+                    streetSpots.Add((l, l.enabled, l.intensity, l.range));
+                }
+            }
+
+            Light flash = camGo.AddComponent<Light>();
+            flash.type = LightType.Spot;
+            flash.color = ZseArtPalette.FlashlightBeamWarm;
+            flash.intensity = 145f;
+            flash.range = 38f;
+            flash.spotAngle = 56f;
+            flash.innerSpotAngle = 26f;
+            flash.shadows = LightShadows.Soft;
+            flash.enabled = false;
+
+            try
+            {
+                foreach (var shot in shots)
+                {
+                    if (shot.night)
+                    {
+                        if (sun != null)
+                        {
+                            sun.color = ZseArtPalette.NightMoonKey;
+                            sun.intensity = 0.58f;
+                            sun.transform.rotation = Quaternion.Euler(44f, 212f, 0f);
+                            sun.shadowStrength = 0.65f;
+                        }
+                        RenderSettings.ambientSkyColor = ZseArtPalette.NightSkyAmbient * 0.72f;
+                        RenderSettings.ambientEquatorColor = ZseArtPalette.NightEquatorAmbient * 0.72f;
+                        RenderSettings.ambientGroundColor = ZseArtPalette.NightGroundAmbient * 0.72f;
+                        RenderSettings.fogColor = ZseArtPalette.NightFogDeep;
+                        RenderSettings.fogDensity = 0.016f;
+                        if (skyMat != null)
+                        {
+                            if (skyMat.HasProperty("_Exposure")) skyMat.SetFloat("_Exposure", 0.28f);
+                            if (skyMat.HasProperty("_Tint")) skyMat.SetColor("_Tint", new Color(0.24f, 0.34f, 0.52f, 1f));
+                        }
+                        foreach (var sp in streetSpots)
+                        {
+                            sp.light.enabled = true;
+                            sp.light.intensity = 88f;
+                            sp.light.range = 24f;
+                        }
+                        flash.enabled = true;
+                    }
+                    else
+                    {
+                        if (sun != null)
+                        {
+                            sun.color = prevSunCol;
+                            sun.intensity = prevSunInt;
+                            sun.transform.rotation = prevSunRot;
+                            sun.shadowStrength = prevSunShadow;
+                        }
+                        RenderSettings.ambientSkyColor = ZseArtPalette.AutumnSkyAmbient;
+                        RenderSettings.ambientEquatorColor = ZseArtPalette.AutumnEquatorAmbient;
+                        RenderSettings.ambientGroundColor = ZseArtPalette.AutumnGroundAmbient;
+                        RenderSettings.fogColor = ZseArtPalette.AutumnFogMist;
+                        RenderSettings.fogDensity = 0.0034f;
+                        if (skyMat != null)
+                        {
+                            if (skyMat.HasProperty("_Exposure")) skyMat.SetFloat("_Exposure", prevSkyExp);
+                            if (skyMat.HasProperty("_Tint")) skyMat.SetColor("_Tint", prevSkyTint);
+                        }
+                        foreach (var sp in streetSpots) sp.light.enabled = false;
+                        flash.enabled = false;
+                    }
+                    DynamicGI.UpdateEnvironment();
+
+                    Vector3 p = shot.posWorld;
+                    Vector3 l = shot.lookWorld;
+                    if (shot.relativeToTerrain && terrain != null)
+                    {
+                        p.y += terrain.SampleHeight(new Vector3(p.x, 0f, p.z));
+                        l.y += terrain.SampleHeight(new Vector3(l.x, 0f, l.z));
+                    }
+                    RenderShotSized(cam, p, l, Path.Combine(outDir, shot.name), 1920, 1080);
+                }
+            }
+            finally
+            {
+                if (sun != null)
+                {
+                    sun.color = prevSunCol;
+                    sun.intensity = prevSunInt;
+                    sun.transform.rotation = prevSunRot;
+                    sun.shadowStrength = prevSunShadow;
+                }
+                RenderSettings.ambientSkyColor = prevSky;
+                RenderSettings.ambientEquatorColor = prevEq;
+                RenderSettings.ambientGroundColor = prevGr;
+                RenderSettings.fogColor = prevFog;
+                RenderSettings.fogDensity = prevFogDens;
+                if (skyMat != null)
+                {
+                    if (skyMat.HasProperty("_Exposure")) skyMat.SetFloat("_Exposure", prevSkyExp);
+                    if (skyMat.HasProperty("_Tint")) skyMat.SetColor("_Tint", prevSkyTint);
+                }
+                foreach (var sp in streetSpots)
+                {
+                    sp.light.enabled = sp.prevEnabled;
+                    sp.light.intensity = sp.prevInt;
+                    sp.light.range = sp.prevRange;
+                }
+                DynamicGI.UpdateEnvironment();
+            }
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(camGo);
+        }
+
+        // Export measured telemetry_map04_v4.json
+        var uniqueTextures = new HashSet<Texture>();
+        int totalRenderers = 0;
+        long totalTriangles = 0;
+        foreach (Renderer r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include))
+        {
+            if (r == null) continue;
+            totalRenderers++;
+            MeshFilter mf = r.GetComponent<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null)
+            {
+                totalTriangles += mf.sharedMesh.triangles.Length / 3;
+            }
+            foreach (Material m in r.sharedMaterials)
+            {
+                if (m == null || m.shader == null) continue;
+                int pc = m.shader.GetPropertyCount();
+                for (int i = 0; i < pc; i++)
+                {
+                    if (m.shader.GetPropertyType(i) == ShaderPropertyType.Texture)
+                    {
+                        Texture t = m.GetTexture(m.shader.GetPropertyNameId(i));
+                        if (t != null) uniqueTextures.Add(t);
+                    }
+                }
+            }
+        }
+        if (terrain != null && terrain.terrainData != null)
+        {
+            foreach (TerrainLayer tl in terrain.terrainData.terrainLayers)
+            {
+                if (tl == null) continue;
+                if (tl.diffuseTexture != null) uniqueTextures.Add(tl.diffuseTexture);
+                if (tl.normalMapTexture != null) uniqueTextures.Add(tl.normalMapTexture);
+                if (tl.maskMapTexture != null) uniqueTextures.Add(tl.maskMapTexture);
+            }
+            foreach (Texture2D am in terrain.terrainData.alphamapTextures)
+            {
+                if (am != null) uniqueTextures.Add(am);
+            }
+        }
+        foreach (ReflectionProbe rp in UnityEngine.Object.FindObjectsByType<ReflectionProbe>(FindObjectsInactive.Include))
+        {
+            if (rp == null) continue;
+            if (rp.customBakedTexture != null) uniqueTextures.Add(rp.customBakedTexture);
+            if (rp.bakedTexture != null) uniqueTextures.Add(rp.bakedTexture);
+        }
+
+        long texBytes = 0;
+        foreach (Texture t in uniqueTextures)
+        {
+            texBytes += UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(t);
+        }
+        double editorTexMb = texBytes / (1024.0 * 1024.0);
+        double estVramMb = editorTexMb * 0.5;
+
+        int poiCount = 0;
+        int walkableArchetypeCount = 0;
+        int fakeFillerCount = 0;
+        int vehicleCount = 0;
+        var distinctVeh = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int vignetteCount = 0;
+        int navMeshWalkablePois = 0;
+        int navMeshWalkableHouses = 0;
+        int pavedZoneCount = 0;
+        int helipadCount = 0;
+        int threeStoryPoiCount = 0;
+
+        if (envRoot != null)
+        {
+            foreach (Transform c in envRoot.transform)
+            {
+                if (c.name.StartsWith("Compiled_", StringComparison.Ordinal))
+                {
+                    poiCount++;
+                    if (NavMesh.SamplePosition(c.position + Vector3.up * 0.5f, out _, 3.5f, NavMesh.AllAreas)) navMeshWalkablePois++;
+                    if (c.Find("Structure/Floor_2_F2") != null) threeStoryPoiCount++;
+                }
+            }
+            Transform bRoot = envRoot.transform.Find("Buildings");
+            if (bRoot != null)
+            {
+                foreach (Transform c in bRoot)
+                {
+                    if (c.name.StartsWith("Compiled_", StringComparison.Ordinal))
+                    {
+                        poiCount++;
+                        if (NavMesh.SamplePosition(c.position + Vector3.up * 0.5f, out _, 3.5f, NavMesh.AllAreas)) navMeshWalkablePois++;
+                        if (c.Find("Structure/Floor_2_F2") != null) threeStoryPoiCount++;
+                    }
+                }
+            }
+            Transform wRoot = envRoot.transform.Find("WalkableNeighborhood");
+            if (wRoot != null)
+            {
+                foreach (Transform c in wRoot)
+                {
+                    if (c.name.StartsWith("Walkable_", StringComparison.Ordinal))
+                    {
+                        walkableArchetypeCount++;
+                        if (NavMesh.SamplePosition(c.position + Vector3.up * 0.5f, out _, 3.5f, NavMesh.AllAreas)) navMeshWalkableHouses++;
+                    }
+                }
+            }
+            Transform dRoot = envRoot.transform.Find("SetDressing");
+            if (dRoot != null)
+            {
+                Transform vigRoot = dRoot.Find("StorytellingVignettes");
+                if (vigRoot != null) vignetteCount = vigRoot.childCount;
+                Transform sfRoot = dRoot.Find("SectorFeatures");
+                if (sfRoot != null)
+                {
+                    foreach (Transform t in sfRoot)
+                    {
+                        if (t.name.StartsWith("Helipad_", StringComparison.Ordinal)) helipadCount++;
+                    }
+                }
+                foreach (Transform t in dRoot.GetComponentsInChildren<Transform>(true))
+                {
+                    string n = t.name;
+                    if (n.StartsWith("PavedZone_", StringComparison.Ordinal) && n.EndsWith("_3D", StringComparison.Ordinal))
+                        pavedZoneCount++;
+                    if (n.StartsWith("ParcelHouse_", StringComparison.Ordinal) || n.StartsWith("CourtyardInfill_", StringComparison.Ordinal))
+                        fakeFillerCount++;
+                    if (n.StartsWith("DrivewayCar_", StringComparison.Ordinal) ||
+                        n.StartsWith("CurbParkedCar_", StringComparison.Ordinal) ||
+                        n.StartsWith("LotVehicle_", StringComparison.Ordinal) ||
+                        n.StartsWith("VignetteVeh_", StringComparison.Ordinal))
+                    {
+                        vehicleCount++;
+                        UnityEngine.Object src = PrefabUtility.GetCorrespondingObjectFromSource(t.gameObject);
+                        distinctVeh.Add(src != null ? src.name : n.Split('_')[0]);
+                    }
+                }
+            }
+        }
+
+        NavMeshTriangulation tri = NavMesh.CalculateTriangulation();
+        int navMeshTriangles = tri.indices != null ? tri.indices.Length / 3 : 0;
+
+        string json = string.Format(
+            CultureInfo.InvariantCulture,
+            "{{\n" +
+            "  \"scene\": \"Map04_Klinik\",\n" +
+            "  \"textureCount\": {0},\n" +
+            "  \"editorTextureMemoryMB\": {1:F2},\n" +
+            "  \"estimatedGpuVramMB\": {2:F2},\n" +
+            "  \"totalRenderers\": {3},\n" +
+            "  \"totalTriangles\": {4},\n" +
+            "  \"poiCount\": {5},\n" +
+            "  \"walkableArchetypeCount\": {6},\n" +
+            "  \"fakeFillerCount\": {7},\n" +
+            "  \"pavedZoneCount\": {8},\n" +
+            "  \"vehicleCount\": {9},\n" +
+            "  \"distinctVehicleTypes\": {10},\n" +
+            "  \"vignetteCount\": {11},\n" +
+            "  \"navMeshTriangles\": {12},\n" +
+            "  \"navMeshWalkablePois\": {13},\n" +
+            "  \"navMeshWalkableHouses\": {14},\n" +
+            "  \"helipadCount\": {15},\n" +
+            "  \"threeStoryPoiCount\": {16}\n" +
+            "}}\n",
+            uniqueTextures.Count,
+            editorTexMb,
+            estVramMb,
+            totalRenderers,
+            totalTriangles,
+            poiCount,
+            walkableArchetypeCount,
+            fakeFillerCount,
+            pavedZoneCount,
+            vehicleCount,
+            distinctVeh.Count,
+            vignetteCount,
+            navMeshTriangles,
+            navMeshWalkablePois,
+            navMeshWalkableHouses,
+            helipadCount,
+            threeStoryPoiCount);
+        File.WriteAllText(Path.Combine(outDir, "telemetry_map04_v4.json"), json, Encoding.UTF8);
+
+        AssetDatabase.Refresh();
+        return $"Sector04 PipelineV4 Showcase (10 shots @ 1920x1080) + telemetry_map04_v4.json complete -> {outDir} | POIs={poiCount} (3G={threeStoryPoiCount}), WalkableHouses={walkableArchetypeCount}, FakeFillers={fakeFillerCount}, PavedZones={pavedZoneCount}, Helipads={helipadCount}, Vehicles={vehicleCount} ({distinctVeh.Count} types), Vignettes={vignetteCount}, NavMeshTris={navMeshTriangles}";
+    }
+
     private static bool IsPipelineV4(Dictionary<string, object> world)
     {
         if (world != null && world.TryGetValue("worldDetails", out object wdObj) && wdObj is Dictionary<string, object> wd
@@ -1822,14 +2209,14 @@ public static class WorldCompilerEditor
     /// </summary>
     public static void FixFirstPersonCamerasInRaidScenes()
     {
-        string[] scenePaths = { Map01ScenePath, Map02ScenePath, Map03ScenePath };
+        string[] scenePaths = { Map01ScenePath, Map02ScenePath, Map03ScenePath, Map04ScenePath };
         var summary = new StringBuilder();
 
         foreach (string scenePath in scenePaths)
         {
             if (!File.Exists(scenePath))
             {
-                if (scenePath == Map03ScenePath) continue;
+                if (scenePath == Map03ScenePath || scenePath == Map04ScenePath) continue;
                 throw new FileNotFoundException($"Raid scene not found: {scenePath}");
             }
 
@@ -2322,6 +2709,18 @@ public static class WorldCompilerEditor
         return new WorldObb2D(cx, cz, 0.5f * (maxU - minU), 0.5f * (maxV - minV), axX.x, axX.y);
     }
 
+    private static bool IsElevatedSkybridgeTransform(Transform t, Transform root)
+    {
+        Transform cur = t;
+        while (cur != null && cur != root)
+        {
+            if (cur.name.IndexOf("Skybridge", StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+            cur = cur.parent;
+        }
+        return false;
+    }
+
     private static WorldObb2D ComputeCompiledBuildingObb(GameObject buildingRoot)
     {
         Vector3 right3 = buildingRoot.transform.right;
@@ -2330,12 +2729,16 @@ public static class WorldCompilerEditor
         axX.Normalize();
         Vector2 axZ = new Vector2(-axX.y, axX.x);
 
+        float rootY = buildingRoot.transform.position.y;
         float minU = float.MaxValue, maxU = float.MinValue;
         float minV = float.MaxValue, maxV = float.MinValue;
         bool any = false;
         foreach (MeshRenderer mr in buildingRoot.GetComponentsInChildren<MeshRenderer>(true))
         {
             if (mr == null) continue;
+            // Exclude elevated Skybridge overhangs (Y = 3.55..6.95m spanning 46m over campus road) from ground-footprint OBB
+            if (IsElevatedSkybridgeTransform(mr.transform, buildingRoot.transform)) continue;
+            if (mr.bounds.min.y >= rootY + 2.8f) continue;
             Bounds b = mr.bounds;
             Vector3 c = b.center;
             Vector3 e = b.extents;
@@ -2912,6 +3315,12 @@ public static class WorldCompilerEditor
         string roofMatName = style.TryGetValue("roofMaterial", out object rmObj) && rmObj != null ? Str(rmObj) : string.Empty;
         string frameMatName = style.TryGetValue("windowFrameMaterial", out object fmObj) && fmObj != null ? Str(fmObj) : "Mat_MetalDark";
         string heroLandmark = style.TryGetValue("heroLandmark", out object hlObj) && hlObj != null ? Str(hlObj) : string.Empty;
+        if (string.Equals(buildingId, "building_spedition_nord", StringComparison.OrdinalIgnoreCase))
+            heroLandmark = "Spedition_TruckBay";
+        else if (string.Equals(buildingId, "building_rettungswache", StringComparison.OrdinalIgnoreCase))
+            heroLandmark = "RTW_GarageDoors";
+        else if (string.Equals(buildingId, "building_energiezentrale", StringComparison.OrdinalIgnoreCase))
+            heroLandmark = "Klinik_ChimneyStack";
 
         if (!string.IsNullOrEmpty(overridePaletteId))
         {
@@ -3119,6 +3528,9 @@ public static class WorldCompilerEditor
             }
 
             // A) Floor slabs, Ceiling slabs, Solid stair-under-block
+            string[][] nextFloorTiles = fi + 1 < floors.Count
+                ? ReadStringMatrix((List<object>)((Dictionary<string, object>)floors[fi + 1])["tiles"])
+                : null;
             for (int z = 0; z < gd; z++)
             {
                 for (int x = 0; x < gw; x++)
@@ -3131,7 +3543,7 @@ public static class WorldCompilerEditor
                     if (t == "SOLID")
                     {
                         // Issue #85: Keep top strictly below Mod_Floor_2x2 underside (fh - 0.16m) & inset X/Z inside wall faces
-                        // so SolidUnderStair never Z-fights with the 1st-floor STAIR_TOP tile slab or adjacent IntWall/ExtWall faces.
+                        // so SolidUnderStair never Z-fights with the F1/F2 STAIR_TOP tile slab or adjacent IntWall/ExtWall faces.
                         float solidHeight = Mathf.Max(0.5f, fh - 0.18f);
                         GameObject solidBlock = GameObject.CreatePrimitive(PrimitiveType.Cube);
                         solidBlock.name = $"SolidUnderStair_{x}_{z}";
@@ -3169,12 +3581,7 @@ public static class WorldCompilerEditor
                         }
                     }
 
-                    bool ceilingOpenForStair = false;
-                    if (fi + 1 < floors.Count)
-                    {
-                        var nextTiles = ReadStringMatrix((List<object>)((Dictionary<string, object>)floors[fi + 1])["tiles"]);
-                        if (nextTiles[z][x] == "STAIR_VOID") ceilingOpenForStair = true;
-                    }
+                    bool ceilingOpenForStair = nextFloorTiles != null && nextFloorTiles[z][x] == "STAIR_VOID";
 
                     if (!ceilingOpenForStair && t != "SOLID")
                     {
@@ -6362,10 +6769,16 @@ public static class WorldCompilerEditor
         {
             if (rt.Contains("bath") || rt.Contains("wc") || rt.Contains("washroom"))
                 return new[] { $"{PropRoot}/Prop_BathroomVanity_V4.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
-            if (rt.Contains("clinic") || rt.Contains("triage") || rt.Contains("isolation") || rt.Contains("xray"))
-                return new[] { $"{PropRoot}/Prop_ExamTable_V4.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
+            if (rt.Contains("operating") || rt.Contains("surgery") || rt.Contains("op_") || rt.Contains("shock") || rt.Contains("autopsy"))
+                return new[] { $"{PropRoot}/Prop_OperatingTable_V4.fbx", $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
+            if (rt.Contains("lab") || rt.Contains("pathology") || rt.Contains("steril") || rt.Contains("morgue"))
+                return new[] { $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
+            if (rt.Contains("ward") || rt.Contains("patient") || rt.Contains("icu"))
+                return new[] { $"{PropRoot}/Prop_HospitalBed_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx" };
+            if (rt.Contains("er_") || rt.Contains("triage") || rt.Contains("exam") || rt.Contains("clinic") || rt.Contains("isolation") || rt.Contains("xray"))
+                return new[] { $"{PropRoot}/Prop_ExamTable_V4.fbx", $"{PropRoot}/Prop_HospitalBed_V4.fbx", $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx", $"{PropRoot}/Prop_LockerUnit_V3.fbx" };
             if (rt.Contains("pharmacy") || rt.Contains("med"))
-                return new[] { $"{PropRoot}/Prop_PharmacyCounter_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx" };
+                return new[] { $"{PropRoot}/Prop_PharmacyCounter_V4.fbx", $"{PropRoot}/Prop_MedShelf_2m.fbx", $"{PropRoot}/Prop_LabBench_V4.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx" };
             if (rt.Contains("bedroom") || rt.Contains("apartment_bed"))
                 return new[] { $"{PropRoot}/Prop_DoubleBed_V3.fbx", $"{PropRoot}/Prop_Wardrobe_V4.fbx", $"{PropRoot}/Prop_Bed_V3.fbx" };
             if (rt.Contains("kitchen"))
@@ -6890,7 +7303,7 @@ public static class WorldCompilerEditor
         {
             if (pos2.x < 10f || pos2.x > worldSize - 10f || pos2.y < 10f || pos2.y > worldSize - 10f) return false;
             if (!IsClearOfSpecialZones(pos2.x, pos2.y, 2.0f)) return false;
-            if (IsPointInsideWaterway(pos2, sectorFeatures, 1.0f) || IsPointOnBridgeCorridor(pos2, sectorFeatures, 1.5f, 1.5f)) return false;
+            if (IsPointInsideWaterway(pos2, sectorFeatures, 1.0f) || IsPointOnBridgeCorridor(pos2, sectorFeatures, 1.5f, 1.5f) || IsPointInsideHelipad(pos2, sectorFeatures, 2.5f)) return false;
 
             Bounds localB = GetModelLocalBounds(fbx, modelBoundsCache);
             float finalYaw = targetHeadingYawDeg + GetVehicleYawCorrection(localB);
@@ -6971,7 +7384,7 @@ public static class WorldCompilerEditor
             if (!IsClearOfPavedZones(tx, tz, 1.5f)) return false;
             if (MinDistToAnyRoadEdge(tx, tz, out _) < 2.8f) return false;
             Vector2 treeCheckPt = new Vector2(tx, tz);
-            if (IsPointInsideWaterway(treeCheckPt, sectorFeatures, 1.5f) || IsPointOnBridgeCorridor(treeCheckPt, sectorFeatures, 1.5f, 1.5f)) return false;
+            if (IsPointInsideWaterway(treeCheckPt, sectorFeatures, 1.5f) || IsPointOnBridgeCorridor(treeCheckPt, sectorFeatures, 1.5f, 1.5f) || IsPointInsideHelipad(treeCheckPt, sectorFeatures, 2.0f)) return false;
 
             Vector2 pt = new Vector2(tx, tz);
             foreach (Vector2 ot in placedTrees)
@@ -7010,7 +7423,7 @@ public static class WorldCompilerEditor
             if (!IsClearOfExteriorDoors(bx, bz, 1.8f)) return false;
             if (MinDistToAnyRoadEdge(bx, bz, out _) < 2.8f) return false;
             Vector2 bushCheckPt = new Vector2(bx, bz);
-            if (IsPointInsideWaterway(bushCheckPt, sectorFeatures, 1.2f) || IsPointOnBridgeCorridor(bushCheckPt, sectorFeatures, 1.2f, 1.2f)) return false;
+            if (IsPointInsideWaterway(bushCheckPt, sectorFeatures, 1.2f) || IsPointOnBridgeCorridor(bushCheckPt, sectorFeatures, 1.2f, 1.2f) || IsPointInsideHelipad(bushCheckPt, sectorFeatures, 1.5f)) return false;
             if (!IsGrassSplatAt(bx, bz, 0.85f)) return false;
 
             string fbx = $"{V2ModelRoot}/Prop_Bush_AutumnCluster.fbx";
@@ -7067,7 +7480,10 @@ public static class WorldCompilerEditor
             if (IsPointInsideWaterway(mid, sectorFeatures, 0.8f) ||
                 IsPointInsideWaterway(pA, sectorFeatures, 0.8f) ||
                 IsPointInsideWaterway(pB, sectorFeatures, 0.8f) ||
-                IsPointOnBridgeCorridor(mid, sectorFeatures, 1.0f, 1.0f))
+                IsPointOnBridgeCorridor(mid, sectorFeatures, 1.0f, 1.0f) ||
+                IsPointInsideHelipad(mid, sectorFeatures, 1.5f) ||
+                IsPointInsideHelipad(pA, sectorFeatures, 1.5f) ||
+                IsPointInsideHelipad(pB, sectorFeatures, 1.5f))
             {
                 return false;
             }
@@ -7165,7 +7581,7 @@ public static class WorldCompilerEditor
             int groupId = 0)
         {
             if (pos2.x < 10f || pos2.x > worldSize - 10f || pos2.y < 10f || pos2.y > worldSize - 10f) return false;
-            if (IsPointInsideWaterway(pos2, sectorFeatures, 0.8f) || IsPointOnBridgeCorridor(pos2, sectorFeatures, 1.0f, 1.0f)) return false;
+            if (IsPointInsideWaterway(pos2, sectorFeatures, 0.8f) || IsPointOnBridgeCorridor(pos2, sectorFeatures, 1.0f, 1.0f) || IsPointInsideHelipad(pos2, sectorFeatures, 1.5f)) return false;
             Bounds localB = GetModelLocalBounds(fbx, modelBoundsCache);
             Quaternion flatRot = Quaternion.Euler(0f, yawDeg, 0f);
             WorldObb2D obb = ComputeCandidateObb(new Vector3(pos2.x, 0f, pos2.y), flatRot, Vector3.one, localB);
@@ -7686,7 +8102,7 @@ public static class WorldCompilerEditor
             count += PopulateV4StorytellingVignettes(
                 vigNode, streetNode, world, terrain, mats, seed, registry, modelBoundsCache,
                 outStreetLights, lampLightBudget, lampFbxPath, localLampArmDir, localLampArmYawDeg,
-                v4PavedZonesJson, roads);
+                v4PavedZonesJson, roads, sectorFeatures);
         }
 
         // Deterministic German RTW (Rettungswagen) spawns near medical POIs / checkpoints (guaranteed >= 1 per map!)
@@ -9297,7 +9713,8 @@ public static class WorldCompilerEditor
         Vector3 localLampArmDir,
         float localLampArmYawDeg,
         List<Dictionary<string, object>> pavedZonesJson,
-        List<(string kind, string surface, float width, List<Vector2> pts)> roads)
+        List<(string kind, string surface, float width, List<Vector2> pts)> roads,
+        SectorFeaturesData sectorFeatures = null)
     {
         int placed = 0;
         var rng = new System.Random(seed ^ 0x57071E);
@@ -9397,6 +9814,14 @@ public static class WorldCompilerEditor
             for (int ei = 0; ei < exfilClearZones.Count; ei++)
             {
                 if (obb.DistanceToPoint(exfilClearZones[ei].pos.x, exfilClearZones[ei].pos.y) < exfilClearZones[ei].r + 4.0f)
+                    return false;
+            }
+            if (IsPointInsideHelipad(new Vector2(obb.CenterX, obb.CenterZ), sectorFeatures, 1.0f))
+                return false;
+            for (int ci = 0; ci < 4; ci++)
+            {
+                obb.GetCorner(ci, out float cx, out float cz);
+                if (IsPointInsideHelipad(new Vector2(cx, cz), sectorFeatures, 1.0f))
                     return false;
             }
             return true;
@@ -10361,6 +10786,177 @@ public static class WorldCompilerEditor
             TryPlaceVigItemWithNudge(grp, "VignetteProp_ver_Warn", pWarn, new Vector2(188.0f, 214.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
         }
 
+        // =========================================================================
+        // Sector 04 St. Elisabeth Klinik & Gewerbe pavedZones (all PolyOf + road/helipad/exfil-safe!)
+        // =========================================================================
+
+        // S4.1) pz_klinik_campus: RTWs before Hauptbau & Rettungswache, triage tents, stretchers, planter islands, lamps, cars & service props
+        if (PolyOf("pz_klinik_campus") != null)
+        {
+            Transform erGrp = GetYardGroup("vig_notaufnahme_triage", "Vig_pz_klinik_campus_er");
+            Transform hofGrp = GetYardGroup("vig_innen_hof", "Vig_pz_klinik_campus_hof");
+            Vector2[] poly = PolyOf("pz_klinik_campus");
+            var acc = AccOf("pz_klinik_campus");
+            Vector2 erMid = new Vector2(254.0f, 290.0f);
+
+            SpawnLotLamp(erGrp, "CourtyardLamp_KL_0", new Vector2(228.0f, 260.0f), erMid, 0, true, checkRoads: true);
+            SpawnLotLamp(erGrp, "CourtyardLamp_KL_1", new Vector2(284.0f, 286.0f), erMid, 1, true, checkRoads: true);
+            SpawnLotLamp(hofGrp, "CourtyardLamp_KL_2", new Vector2(228.0f, 392.0f), new Vector2(266.0f, 376.0f), 2, true, checkRoads: true);
+            SpawnLotLamp(hofGrp, "CourtyardLamp_KL_3", new Vector2(310.0f, 392.0f), new Vector2(332.0f, 376.0f), 3, true, checkRoads: true);
+
+            SpawnPlanterIsland(erGrp, "ParkingIsland_KL_0", new Vector2(298.0f, 304.0f), new Vector2(3.2f, 2.2f), poly, acc, preferTree: true, checkRoads: true);
+            SpawnPlanterIsland(hofGrp, "ParkingIsland_KL_1", new Vector2(224.0f, 378.0f), new Vector2(3.2f, 2.2f), poly, acc, preferTree: true, checkRoads: true);
+            SpawnPlanterIsland(hofGrp, "ParkingIsland_KL_2", new Vector2(356.0f, 312.0f), new Vector2(3.2f, 2.2f), poly, acc, preferTree: true, checkRoads: true);
+
+            // Emergency ambulances & triage setup clear of ex_loud_notaufnahme (248, 274) and Skybridge pillars (260.5, 335/355)
+            TryPlaceVigItemWithNudge(erGrp, "LotVehicle_kl_RTW_ER1", vRtw, new Vector2(238.0f, 284.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(erGrp, "LotVehicle_kl_RTW_ER2", vRtw, new Vector2(268.0f, 284.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(erGrp, "LotVehicle_kl_RTW_Wache1", vRtw, new Vector2(174.0f, 260.0f), 180f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(erGrp, "LotVehicle_kl_RTW_Wache2", vRtw, new Vector2(186.0f, 260.0f), 180f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(erGrp, "VignetteProp_kl_TentER1", pTriage, new Vector2(228.0f, 290.0f), 0f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(erGrp, "VignetteProp_kl_TentER2", pTriage, new Vector2(282.0f, 294.0f), 180f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(erGrp, "VignetteProp_kl_StrER1", pStretcher, new Vector2(234.0f, 292.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(erGrp, "VignetteProp_kl_StrER2", pStretcher, new Vector2(274.0f, 294.0f), -18f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(erGrp, "VignetteProp_kl_GenER", pGen, new Vector2(222.0f, 284.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(erGrp, "VignetteProp_kl_FloodER", pFlood, new Vector2(232.0f, 276.0f), 45f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(erGrp, "VignetteProp_kl_WarnER", pWarn, new Vector2(260.0f, 276.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+
+            // Campus vehicles, quarantine courtyard & utility props
+            TryPlaceVigItemWithNudge(erGrp, "LotVehicle_kl_Pol", vPolice, new Vector2(294.0f, 286.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "LotVehicle_kl_VanApo", vVanOpen, new Vector2(186.0f, 376.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "LotVehicle_kl_Car1", vSedan, new Vector2(312.0f, 310.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "LotVehicle_kl_Car2", vKombi, new Vector2(364.0f, 304.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "LotVehicle_kl_Car3", vSuv, new Vector2(392.0f, 304.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "LotVehicle_kl_Car4", vHatch, new Vector2(310.0f, 412.0f), 180f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "LotVehicle_kl_Car5", vHatchAjar, new Vector2(364.0f, 412.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Cont", pContainer, new Vector2(408.0f, 386.0f), 90f, true, PlacementCategory.Container, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_DumpPatho", pDumpster, new Vector2(356.0f, 330.0f), 90f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_PalPatho", pPallet, new Vector2(348.0f, 320.0f), 12f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_DrumsEng", pDrums, new Vector2(312.0f, 434.0f), 28f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_SBHof", pSandbag, new Vector2(248.0f, 355.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_WarnHof", pWarn, new Vector2(274.0f, 356.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bench0", pBench, new Vector2(294.0f, 326.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(hofGrp, "VignetteProp_kl_Bike0", pBike, new Vector2(298.0f, 366.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+        }
+
+        // S4.2) pz_triage_parkplatz: Triage tents, stretchers, RTW, generator, floodlight, planter islands & parked cars
+        if (PolyOf("pz_triage_parkplatz") != null)
+        {
+            Transform grp = GetYardGroup("vig_triage_parkplatz", "Vig_pz_triage_parkplatz");
+            Vector2[] poly = PolyOf("pz_triage_parkplatz");
+            var acc = AccOf("pz_triage_parkplatz");
+            Vector2 lotMid = new Vector2(198.0f, 204.0f);
+
+            SpawnLotLamp(grp, "CourtyardLamp_TP_0", new Vector2(158.0f, 184.0f), lotMid, 4, true, checkRoads: true);
+            SpawnLotLamp(grp, "CourtyardLamp_TP_1", new Vector2(236.0f, 184.0f), lotMid, 5, true, checkRoads: true);
+            SpawnPlanterIsland(grp, "ParkingIsland_TP_0", new Vector2(166.0f, 198.0f), new Vector2(3.0f, 2.2f), poly, acc, preferTree: true, checkRoads: true);
+            SpawnPlanterIsland(grp, "ParkingIsland_TP_1", new Vector2(234.0f, 192.0f), new Vector2(3.0f, 2.2f), poly, acc, preferTree: true, checkRoads: true);
+
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_tp_Tent1", pTriage, new Vector2(214.0f, 214.0f), 0f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_tp_Tent2", pTriage, new Vector2(228.0f, 214.0f), 180f, false, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_tp_Str1", pStretcher, new Vector2(210.0f, 206.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_tp_Str2", pStretcher, new Vector2(222.0f, 206.0f), 16f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_tp_Str3", pStretcher, new Vector2(232.0f, 206.0f), -22f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_tp_Gen", pGen, new Vector2(218.0f, 224.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_tp_Flood", pFlood, new Vector2(234.0f, 222.0f), 220f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_tp_RTW", vRtw, new Vector2(196.0f, 222.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_tp_Car0", vSedan, new Vector2(160.0f, 186.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_tp_Car1", vKombi, new Vector2(172.0f, 186.0f), 180f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_tp_Car2", vSuv, new Vector2(218.0f, 186.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_tp_Car3", vHatch, new Vector2(230.0f, 186.0f), 180f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_tp_Car4", vHatchAjar, new Vector2(202.0f, 222.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+        }
+
+        // S4.3) pz_helipad_apron: Perimeter floodlights, jersey barriers, sandbags, police transporter, RTW & warning cones (center Ø31m kept 100% clear!)
+        if (PolyOf("pz_helipad_apron") != null)
+        {
+            Transform grp = GetYardGroup(null, "Vig_pz_helipad_apron");
+            Vector2[] poly = PolyOf("pz_helipad_apron");
+            var acc = AccOf("pz_helipad_apron");
+            Vector2 hpMid = new Vector2(364.0f, 224.0f);
+
+            SpawnLotLamp(grp, "CourtyardLamp_HP_0", new Vector2(334.0f, 256.0f), hpMid, -1, true, checkRoads: true);
+            SpawnLotLamp(grp, "CourtyardLamp_HP_1", new Vector2(416.0f, 256.0f), hpMid, -1, true, checkRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_hp_Flood0", pFlood, new Vector2(344.0f, 214.0f), 45f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_hp_Flood1", pFlood, new Vector2(384.0f, 214.0f), 315f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_hp_Flood2", pFlood, new Vector2(344.0f, 238.0f), 135f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_hp_Flood3", pFlood, new Vector2(384.0f, 238.0f), 225f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_hp_JB0", pJersey, new Vector2(350.0f, 248.0f), 0f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_hp_JB1", pJersey, new Vector2(356.0f, 250.0f), 6f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_hp_JB2", pJersey, new Vector2(362.0f, 248.0f), -4f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_hp_SB0", pSandbag, new Vector2(346.0f, 244.0f), 18f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_hp_Warn", pWarn, new Vector2(356.0f, 244.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_hp_Pol", vPolice, new Vector2(338.0f, 246.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_hp_RTW", vRtw, new Vector2(402.0f, 200.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_hp_Car", vSuv, new Vector2(416.0f, 240.0f), 180f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_hp_Gen", pGen, new Vector2(388.0f, 204.0f), 90f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_hp_Drums", pDrums, new Vector2(416.0f, 198.0f), 32f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+        }
+
+        // S4.4) pz_gewerbehof_ost: MedTech delivery vans, shipping container, pallets, drums, dumpster & tires
+        if (PolyOf("pz_gewerbehof_ost") != null)
+        {
+            Transform grp = GetYardGroup("vig_medtech_hof", "Vig_pz_gewerbehof_ost");
+            Vector2[] poly = PolyOf("pz_gewerbehof_ost");
+            var acc = AccOf("pz_gewerbehof_ost");
+
+            SpawnLotLamp(grp, "CourtyardLamp_GW_0", new Vector2(448.0f, 314.0f), new Vector2(476.0f, 344.0f), -1, true, checkRoads: true);
+            SpawnLotLamp(grp, "CourtyardLamp_GW_1", new Vector2(504.0f, 326.0f), new Vector2(482.0f, 344.0f), -1, true, checkRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteVeh_gw_VanOpen", vVanOpen, new Vector2(456.0f, 344.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_gw_Van2", vVan, new Vector2(456.0f, 358.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_gw_Cont0", pContainer, new Vector2(456.0f, 376.0f), 0f, true, PlacementCategory.Container, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_gw_Pal0", pPallet, new Vector2(464.0f, 336.0f), 12f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_gw_Pal1", pPallet, new Vector2(464.0f, 352.0f), 90f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_gw_Drums", pDrums, new Vector2(502.0f, 342.0f), 30f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_gw_Dump", pDumpster, new Vector2(502.0f, 360.0f), 180f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_gw_Tires", pTires, new Vector2(498.0f, 326.0f), 18f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+        }
+
+        // S4.5) pz_spedition_nord: Truck bay delivery vans, 2 shipping containers, pallets, drums, dumpster, floodlight & barrier
+        if (PolyOf("pz_spedition_nord") != null)
+        {
+            Transform grp = GetYardGroup("vig_spedition_hof", "Vig_pz_spedition_nord");
+            Vector2[] poly = PolyOf("pz_spedition_nord");
+            var acc = AccOf("pz_spedition_nord");
+
+            SpawnLotLamp(grp, "CourtyardLamp_SP_0", new Vector2(448.0f, 428.0f), new Vector2(476.0f, 464.0f), -1, true, checkRoads: true);
+            SpawnLotLamp(grp, "CourtyardLamp_SP_1", new Vector2(506.0f, 488.0f), new Vector2(476.0f, 468.0f), -1, true, checkRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteVeh_sp_VanOpen", vVanOpen, new Vector2(452.0f, 466.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_sp_Van2", vVan, new Vector2(452.0f, 452.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sp_Cont0", pContainer, new Vector2(498.0f, 456.0f), 90f, true, PlacementCategory.Container, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sp_Cont1", pContainer, new Vector2(498.0f, 476.0f), 90f, true, PlacementCategory.Container, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sp_Pal0", pPallet, new Vector2(460.0f, 460.0f), 8f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sp_Pal1", pPallet, new Vector2(460.0f, 448.0f), 88f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sp_Dump", pDumpster, new Vector2(504.0f, 492.0f), 180f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sp_Drums", pDrums, new Vector2(476.0f, 452.0f), 42f, true, PlacementCategory.StructureProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sp_Flood", pFlood, new Vector2(446.0f, 476.0f), 45f, true, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_sp_Warn", pWarn, new Vector2(446.0f, 460.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+        }
+
+        // S4.6) pz_verwaltung_hof: 6 parked cars, 2 planter islands, bench, bike rack, trash enclosure & lamps
+        if (PolyOf("pz_verwaltung_hof") != null)
+        {
+            Transform grp = GetYardGroup(null, "Vig_pz_verwaltung_hof");
+            Vector2[] poly = PolyOf("pz_verwaltung_hof");
+            var acc = AccOf("pz_verwaltung_hof");
+            Vector2 lotMid = new Vector2(478.0f, 174.0f);
+
+            SpawnLotLamp(grp, "CourtyardLamp_VW_0", new Vector2(448.0f, 122.0f), lotMid, -1, true, checkRoads: true);
+            SpawnLotLamp(grp, "CourtyardLamp_VW_1", new Vector2(508.0f, 224.0f), lotMid, -1, true, checkRoads: true);
+            SpawnPlanterIsland(grp, "ParkingIsland_VW_0", new Vector2(460.0f, 196.0f), new Vector2(3.0f, 2.2f), poly, acc, preferTree: true, checkRoads: true);
+            SpawnPlanterIsland(grp, "ParkingIsland_VW_1", new Vector2(506.0f, 196.0f), new Vector2(3.0f, 2.2f), poly, acc, preferTree: true, checkRoads: true);
+
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_vw_Car0", vSedan, new Vector2(456.0f, 148.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_vw_Car1", vKombi, new Vector2(472.0f, 148.0f), 180f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_vw_Car2", vSuv, new Vector2(488.0f, 148.0f), 0f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_vw_Car3", vHatch, new Vector2(504.0f, 148.0f), 180f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_vw_Car4", vSedan, new Vector2(456.0f, 184.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "LotVehicle_vw_Car5", vKombi, new Vector2(456.0f, 214.0f), 90f, true, PlacementCategory.Vehicle, 0.036f, poly, acc, allowFlatTireTilt: true, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_vw_Bench", pBench, new Vector2(468.0f, 206.0f), 90f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "VignetteProp_vw_Bike", pBike, new Vector2(468.0f, 220.0f), 0f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+            TryPlaceVigItemWithNudge(grp, "TrashBox_vw_yard", pTrash, new Vector2(508.0f, 184.0f), 180f, false, PlacementCategory.StreetProp, 0.034f, poly, acc, avoidAllRoads: true);
+        }
+
         return placed;
     }
 
@@ -10439,6 +11035,22 @@ public static class WorldCompilerEditor
             }
         }
 
+        if (sf.TryGetValue("helipads", out object hpObj) && hpObj is List<object> hpList)
+        {
+            foreach (object o in hpList)
+            {
+                if (!(o is Dictionary<string, object> d)) continue;
+                if (!d.TryGetValue("center", out object cObj) || !(cObj is List<object> cArr) || cArr.Count < 2) continue;
+                data.Helipads.Add(new HelipadDef
+                {
+                    Id = Str(d["id"]),
+                    Center = new Vector2(Num(cArr[0]), Num(cArr[1])),
+                    Radius = d.TryGetValue("radiusMeters", out object radObj) && radObj != null ? Num(radObj) : 15.5f,
+                    Label = d.TryGetValue("label", out object lblObj) && lblObj != null ? Str(lblObj) : "HELIPAD",
+                });
+            }
+        }
+
         return data;
     }
 
@@ -10500,6 +11112,19 @@ public static class WorldCompilerEditor
                 if (obb.ContainsPoint(pt.x, pt.y, margin: 0f))
                     return true;
             }
+        }
+        return false;
+    }
+
+    private static bool IsPointInsideHelipad(Vector2 pt, SectorFeaturesData sf, float extraPad = 0f)
+    {
+        if (sf == null || sf.Helipads.Count == 0) return false;
+        for (int hi = 0; hi < sf.Helipads.Count; hi++)
+        {
+            HelipadDef hp = sf.Helipads[hi];
+            float r = Mathf.Max(0.2f, hp.Radius + extraPad);
+            if ((pt - hp.Center).sqrMagnitude <= r * r)
+                return true;
         }
         return false;
     }
@@ -10796,6 +11421,32 @@ public static class WorldCompilerEditor
                 ? WorldObb2D.FromAxisAligned(cb.Center.x, cb.Center.y, cb.Radius + 0.5f, cb.Radius + 0.5f)
                 : WorldObb2D.FromCenterExtentsYaw(cb.Center.x, cb.Center.y, cb.Size.x * 0.5f + 0.4f, cb.Size.y * 0.5f + 0.4f, rotY);
             registry.Register(goName, in basinObb, PlacementCategory.PoiBuilding);
+            placed++;
+        }
+
+        // 4. Helipads (e.g. hp_st_elisabeth: Landmark_S04_Helipad_31m.fbx, deckY = terrainY + 0.28m)
+        for (int hi = 0; hi < sf.Helipads.Count; hi++)
+        {
+            HelipadDef hp = sf.Helipads[hi];
+            float terY = terrain.SampleHeight(new Vector3(hp.Center.x, 0f, hp.Center.y));
+            string fbx = $"{LandmarkRoot}/Landmark_S04_Helipad_31m.fbx";
+            string goName = $"Helipad_{hp.Id}";
+
+            if (File.Exists(fbx))
+            {
+                GameObject hpGo = SpawnModule(fbx, goName, sfRoot, new Vector3(hp.Center.x, terY, hp.Center.y), Quaternion.identity, mats, addCollider: true);
+                MarkStaticModule(hpGo);
+            }
+            else
+            {
+                var stub = new GameObject(goName);
+                stub.transform.SetParent(sfRoot, false);
+                stub.transform.position = new Vector3(hp.Center.x, terY, hp.Center.y);
+                Debug.LogWarning($"[WorldCompilerEditor] Helipad FBX not found yet: {fbx}");
+            }
+
+            WorldObb2D hpObb = WorldObb2D.FromAxisAligned(hp.Center.x, hp.Center.y, hp.Radius + 1.0f, hp.Radius + 1.0f);
+            registry.Register(goName, in hpObb, PlacementCategory.PoiBuilding);
             placed++;
         }
 
@@ -11286,13 +11937,13 @@ public static class WorldCompilerEditor
             ? (v4BuildingObbs ?? CollectShrunkV4BuildingObbs(world, 0.10f))
             : null;
 
-        GameObject SaveAndAttachMesh(string goName, string assetSuffix, List<Vector3> verts, List<Vector2> uvs, List<int> tris, Material mat, bool addCollider, bool castShadows, bool clipWaterway = false, bool clipClarifierBasins = false, bool clipBuildings = true)
+        GameObject SaveAndAttachMesh(string goName, string assetSuffix, List<Vector3> verts, List<Vector2> uvs, List<int> tris, Material mat, bool addCollider, bool castShadows, bool clipWaterway = false, bool clipClarifierBasins = false, bool clipBuildings = true, bool clipHelipads = false)
         {
             if (clipBuildings && isPipelineV4 && surfaceClipObbs != null && surfaceClipObbs.Count > 0)
             {
                 tris = FilterTrianglesOutsideObbs(verts, tris, surfaceClipObbs);
             }
-            if ((clipWaterway || clipClarifierBasins) && sectorFeatures != null && sectorFeatures.HasAny && tris.Count >= 3)
+            if ((clipWaterway || clipClarifierBasins || clipHelipads) && sectorFeatures != null && sectorFeatures.HasAny && tris.Count >= 3)
             {
                 var sfFiltered = new List<int>(tris.Count);
                 for (int ti = 0; ti + 2 < tris.Count; ti += 3)
@@ -11303,6 +11954,7 @@ public static class WorldCompilerEditor
                         (verts[i0].z + verts[i1].z + verts[i2].z) * (1f / 3f));
                     if (clipWaterway && IsPointInsideWaterway(cen, sectorFeatures, -1.0f)) continue;
                     if (clipClarifierBasins && IsPointInsideClarifierBasin(cen, sectorFeatures, -0.05f)) continue;
+                    if (clipHelipads && IsPointInsideHelipad(cen, sectorFeatures, -0.15f)) continue;
                     sfFiltered.Add(i0); sfFiltered.Add(i1); sfFiltered.Add(i2);
                 }
                 tris = sfFiltered;
@@ -11785,8 +12437,8 @@ public static class WorldCompilerEditor
 
         SaveAndAttachMesh("Roads_Asphalt_3D", "RoadsAsphalt3D", roadAsphaltV, roadAsphaltU, roadAsphaltT, asphaltMat, addCollider: true, castShadows: false, clipWaterway: true);
         SaveAndAttachMesh("Roads_Cobble_3D", "RoadsCobble3D", roadCobbleV, roadCobbleU, roadCobbleT, cobbleMat, addCollider: true, castShadows: false, clipWaterway: true);
-        SaveAndAttachMesh("Alleys_Cobble_3D", "AlleysCobble3D", alleyCobbleV, alleyCobbleU, alleyCobbleT, cobbleMat, addCollider: true, castShadows: false, clipWaterway: true);
-        SaveAndAttachMesh("Alleys_3D", "AlleysConc3D", alleyConcV, alleyConcU, alleyConcT, sidewalkMat, addCollider: true, castShadows: false, clipWaterway: true);
+        SaveAndAttachMesh("Alleys_Cobble_3D", "AlleysCobble3D", alleyCobbleV, alleyCobbleU, alleyCobbleT, cobbleMat, addCollider: true, castShadows: false, clipWaterway: true, clipHelipads: true);
+        SaveAndAttachMesh("Alleys_3D", "AlleysConc3D", alleyConcV, alleyConcU, alleyConcT, sidewalkMat, addCollider: true, castShadows: false, clipWaterway: true, clipHelipads: true);
 
         // 2. PLAZAS (e.g. Map02 Marktplatz cobblestone grid at 1.0m resolution + 0.062m clearance so ZERO grass/terrain pokes through — Issue #15!)
         if (plazaRects.Count > 0)
@@ -12017,8 +12669,8 @@ public static class WorldCompilerEditor
             }
         }
 
-        SaveAndAttachMesh("Sidewalks_AllRoads_3D", "Sidewalks3D", swV, swU, swT, sidewalkMat, addCollider: true, castShadows: false, clipWaterway: true);
-        SaveAndAttachMesh("LawnEdging_AllRoads_3D", "LawnEdging3D", leV, leU, leT, edgingMat, addCollider: false, castShadows: true, clipWaterway: true);
+        SaveAndAttachMesh("Sidewalks_AllRoads_3D", "Sidewalks3D", swV, swU, swT, sidewalkMat, addCollider: true, castShadows: false, clipWaterway: true, clipHelipads: true);
+        SaveAndAttachMesh("LawnEdging_AllRoads_3D", "LawnEdging3D", leV, leU, leT, edgingMat, addCollider: false, castShadows: true, clipWaterway: true, clipHelipads: true);
 
         // 4. DRIVEWAYS (3D Verbundsteinpflaster Mat_DrivewayPavers + 0.12m Granite Edging Strips;
         // cross-subdivided every ~0.9m across width so wide garage forecourts NEVER let convex terrain humps poke through — Issue #24!)
@@ -12321,7 +12973,7 @@ public static class WorldCompilerEditor
                 }
 
                 string goName = isNahkauf ? "ParkingLot_Asphalt_3D" : $"PavedZone_{pzId}_3D";
-                SaveAndAttachMesh(goName, $"PavedZone_{pzId}", pv, pu, ptTris, pzMat, addCollider: true, castShadows: false, clipWaterway: true, clipClarifierBasins: true);
+                SaveAndAttachMesh(goName, $"PavedZone_{pzId}", pv, pu, ptTris, pzMat, addCollider: true, castShadows: false, clipWaterway: true, clipClarifierBasins: true, clipHelipads: true);
 
                 // Border curb/edging strips around polygon perimeter (with openings near accessDriveways)
                 var adList = pz.TryGetValue("accessDriveways", out object ado) && ado is List<object> al ? al : null;
@@ -12642,6 +13294,7 @@ public static class WorldCompilerEditor
             // 2. Explicit geometric exclusion of all roads (incl. sidewalks + 1.0m buffer) & waterways/bridges
             if (IsPointInsideWaterway(pt, sectorFeatures, 1.2f) || IsPointOnBridgeCorridor(pt, sectorFeatures, 1.0f, 1.0f)) return false;
             if (IsPointInsideClarifierBasin(pt, sectorFeatures, 0.8f)) return false;
+            if (IsPointInsideHelipad(pt, sectorFeatures, 1.0f)) return false;
             foreach (var rd in roads)
             {
                 float sidewalkExtra = rd.kind == "main_road" ? 3.4f : (rd.kind == "side_street" ? 2.8f : 1.4f);
@@ -12862,7 +13515,17 @@ public static class WorldCompilerEditor
                 RaycastHit h = exHits[hi];
                 if (h.collider == null || h.normal.y < 0.7f) continue;
                 string hn = h.collider.gameObject.name;
+                bool isHelipadSurface = false;
+                for (Transform cur = h.collider.transform; cur != null; cur = cur.parent)
+                {
+                    if (cur.name.StartsWith("Helipad_", StringComparison.Ordinal))
+                    {
+                        isHelipadSurface = true;
+                        break;
+                    }
+                }
                 bool isWalkSurface = h.collider is TerrainCollider ||
+                    isHelipadSurface ||
                     hn.StartsWith("BridgeDeck_", StringComparison.Ordinal) ||
                     hn.StartsWith("BridgeRamp_", StringComparison.Ordinal) ||
                     hn.StartsWith("Roads_", StringComparison.Ordinal) ||
@@ -13349,7 +14012,7 @@ public static class WorldCompilerEditor
             if (!IsFarEnough(pt, playerSpawns, minSpawnDist)) return false;
             if (!IsFarEnough(pt, exfilPositions, minExfilDist)) return false;
             if (MinDistToRoadEdge(pt) < minRoadEdgePad) return false;
-            if (IsPointInsideWaterway(pt, sectorFeatures, 1.5f) || IsPointInsideClarifierBasin(pt, sectorFeatures, 1.0f)) return false;
+            if (IsPointInsideWaterway(pt, sectorFeatures, 1.5f) || IsPointInsideClarifierBasin(pt, sectorFeatures, 1.0f) || IsPointInsideHelipad(pt, sectorFeatures, 1.0f)) return false;
 
             float slopeDeg = Vector3.Angle(Vector3.up, terrain.terrainData.GetInterpolatedNormal(pt.x / worldSize, pt.y / worldSize));
             if (slopeDeg > 24f) return false;
@@ -15762,7 +16425,7 @@ public static class WorldCompilerEditor
         void SpawnDecal(string name, Vector3 worldPos, float yawDeg, Vector3 size, int col, int row, float fade = 0.88f, float drawDist = 64f, float pitchDeg = 90f, float yLift = 0.42f)
         {
             Vector2 decalPt = new Vector2(worldPos.x, worldPos.z);
-            if (IsPointInsideWaterway(decalPt, sectorFeatures, 1.5f) || IsPointOnBridgeCorridor(decalPt, sectorFeatures, 0.5f, 0.5f)) return;
+            if (IsPointInsideWaterway(decalPt, sectorFeatures, 1.5f) || IsPointOnBridgeCorridor(decalPt, sectorFeatures, 0.5f, 0.5f) || IsPointInsideHelipad(decalPt, sectorFeatures, 1.0f)) return;
             var go = new GameObject(name);
             go.transform.SetParent(decalRoot, false);
             go.transform.position = worldPos + new Vector3(0f, yLift, 0f);
@@ -16128,6 +16791,7 @@ public static class WorldCompilerEditor
         {
             if (IsPointInsideWaterway(pt, sectorFeatures, 1.2f) || IsPointOnBridgeCorridor(pt, sectorFeatures, 0.8f, 0.8f)) return true;
             if (IsPointInsideClarifierBasin(pt, sectorFeatures, 0.5f)) return true;
+            if (IsPointInsideHelipad(pt, sectorFeatures, 1.0f)) return true;
             if (roads != null)
             {
                 for (int ri = 0; ri < roads.Count; ri++)

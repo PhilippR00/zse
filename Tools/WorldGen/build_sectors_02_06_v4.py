@@ -777,7 +777,7 @@ def build_sector_04() -> dict:
         {"id": "r_klinik_innenweg", "name": "Klinik-Campus Feuerwehrring", "kind": "alley", "widthMeters": 5.2, "surface": "asphalt",
          "points": [[148, 336], [260, 344], [362, 344], [434, 344]]},
         {"id": "r_klinik_nord_stich", "name": "Klinik-Nord-Zufahrt", "kind": "alley", "widthMeters": 5.0, "surface": "asphalt",
-         "points": [[266, 344], [266, 466]]},
+         "points": [[216, 340.9], [216, 459.6]]},
         {"id": "r_helipad_zufahrt_ost", "name": "Helipad-Rettungsgasse", "kind": "alley", "widthMeters": 5.2, "surface": "asphalt",
          "points": [[364, 174], [364, 224], [434, 224]]},
     ]

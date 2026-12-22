@@ -5,8 +5,8 @@
   "maxElevationMeters": 40.0,
   "minHeightMeters": 6.6245,
   "maxHeightMeters": 29.1637,
-  "maxTerrainSlopeDegrees": 74.05,
-  "meanTerrainSlopeDegrees": 5.49,
+  "maxTerrainSlopeDegrees": 60.39,
+  "meanTerrainSlopeDegrees": 5.44,
   "heightmapFile": "terrain_heightmap.raw",
   "splatmapFile": "terrain_splatmap.png",
   "pois": {
@@ -32,7 +32,7 @@
         16.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.7
+      "padElevationMeters": 10.2
     },
     "poi_pathologie_labor": {
       "center": [
@@ -44,7 +44,7 @@
         16.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.95
+      "padElevationMeters": 10.2
     },
     "poi_gewerbe_medtech": {
       "center": [
@@ -68,7 +68,7 @@
         12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.0
+      "padElevationMeters": 10.2
     },
     "poi_rettungswache": {
       "center": [
@@ -80,7 +80,7 @@
         12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 11.0
+      "padElevationMeters": 10.2
     },
     "poi_sanitaetshaus": {
       "center": [
@@ -104,7 +104,7 @@
         12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 13.1
+      "padElevationMeters": 10.2
     },
     "poi_spedition_nord": {
       "center": [

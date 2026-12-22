@@ -185,9 +185,12 @@ namespace ZSE.Tests.EditMode
             SectorDeployCheck s04 = sectorCfg.EvaluateDeployment("sector_04_klinik", record, isInfectedInHub: false);
             SectorDeployCheck s05 = sectorCfg.EvaluateDeployment("sector_05_bahnhof", record, isInfectedInHub: false);
             SectorDeployCheck s06 = sectorCfg.EvaluateDeployment("sector_06_chemiepark", record, isInfectedInHub: false);
-            Assert.That(s04.ReasonCode, Is.Not.EqualTo(SectorDeployCheck.CodeVehicleRequired));
+            Assert.That(s04.CanDeploy, Is.True);
+            Assert.That(s04.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeOk));
             Assert.That(s05.ReasonCode, Is.Not.EqualTo(SectorDeployCheck.CodeVehicleRequired));
+            Assert.That(s05.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeNotPlayableInBuild));
             Assert.That(s06.ReasonCode, Is.Not.EqualTo(SectorDeployCheck.CodeVehicleRequired));
+            Assert.That(s06.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeNotPlayableInBuild));
         }
 
         [Test]
