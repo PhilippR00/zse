@@ -1,16 +1,16 @@
 ﻿{
-  "textureCount": 254,
-  "editorTextureMemoryMB": 673.65,
-  "estimatedGpuVramMB": 336.82,
-  "totalRenderers": 27259,
-  "totalTriangles": 13983044,
+  "textureCount": 262,
+  "editorTextureMemoryMB": 743.61,
+  "estimatedGpuVramMB": 371.81,
+  "totalRenderers": 27140,
+  "totalTriangles": 13822353,
   "poiCount": 10,
   "walkableArchetypeCount": 62,
   "fakeFillerCount": 0,
-  "vehicleCount": 93,
+  "vehicleCount": 103,
   "distinctVehicleTypes": 10,
   "vignetteCount": 18,
-  "navMeshTriangles": 36952,
+  "navMeshTriangles": 36951,
   "navMeshWalkablePois": 10,
   "navMeshWalkableHouses": 62
 }

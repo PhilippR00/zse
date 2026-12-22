@@ -7896,6 +7896,7 @@ public static class WorldCompilerEditor
 
         // Pipeline v4: Pre-collect pavedZones polygons & accessDriveways + archetypeBuilding driveways/walkways BEFORE curbs/sidewalks/trees/fences!
         var v4PavedZonesJson = new List<Dictionary<string, object>>();
+        var localV4PavedPolys = new List<Vector2[]>();
         var v4AccessDriveways = outV4AccessDriveways ?? new List<(Vector2 a, Vector2 b, float halfWidth, string matKey, float uvScale)>();
         if (isPipelineV4 && world.TryGetValue("pavedZones", out object pzObj) && pzObj is List<object> pzList)
         {
@@ -7918,6 +7919,7 @@ public static class WorldCompilerEditor
                         poly[pi] = new Vector2(Num(pt[0]), Num(pt[1]));
                         sum += poly[pi];
                     }
+                    localV4PavedPolys.Add(poly);
                     outV4PavedPolygons?.Add(poly);
                     Vector2 pc = sum / poly.Length;
                     float maxR = 4f;
@@ -8085,6 +8087,18 @@ public static class WorldCompilerEditor
             foreach (var pz in outPavedZones)
             {
                 if (Vector2.Distance(pt, pz.center) < pz.radius + extraPad) return false;
+            }
+            for (int pi = 0; pi < localV4PavedPolys.Count; pi++)
+            {
+                Vector2[] poly = localV4PavedPolys[pi];
+                if (IsPointInPolygon2D(pt, poly)) return false;
+                if (extraPad > 0f)
+                {
+                    for (int ei = 0; ei < poly.Length; ei++)
+                    {
+                        if (DistToSegment2D(pt, poly[ei], poly[(ei + 1) % poly.Length]) < extraPad) return false;
+                    }
+                }
             }
             return true;
         }
@@ -13744,8 +13758,8 @@ public static class WorldCompilerEditor
                     rampGo.transform.SetParent(carGo.transform, false);
                     rampGo.transform.localPosition = 0.5f * (pIn + pOut) - up * 0.08f;
                     rampGo.transform.localRotation = Quaternion.LookRotation(fwd, up);
-                    BoxCollider rbc = rampGo.AddComponent<BoxCollider>();
-                    rbc.size = new Vector3(2.8f, 0.16f, len + 0.12f);
+                    BoxCollider rampBoxCol = rampGo.AddComponent<BoxCollider>();
+                    rampBoxCol.size = new Vector3(2.8f, 0.16f, len + 0.12f);
                     MarkStaticModule(rampGo);
                 }
 
@@ -14256,7 +14270,9 @@ public static class WorldCompilerEditor
                 float centerLimit = oi == selfRoadIdx
                     ? roadHalfW + halfCurb - 0.04f
                     : roadHalfW + 1.8f;
-                float edgeLimit = roadHalfW + 0.01f;
+                float edgeLimit = oi == selfRoadIdx
+                    ? roadHalfW - 0.04f
+                    : roadHalfW + 0.01f;
 
                 for (int j = 0; j < other.pts.Count - 1; j++)
                 {

@@ -1042,7 +1042,11 @@ namespace ZSE.Tests.EditMode
                                 m.name.StartsWith("Mat_HalfTimber", StringComparison.OrdinalIgnoreCase) ||
                                 m.name.StartsWith("Mat_CorrugatedMetal", StringComparison.OrdinalIgnoreCase) ||
                                 m.name.StartsWith("Mat_V4_Plaster", StringComparison.OrdinalIgnoreCase) ||
-                                m.name.StartsWith("Mat_V4_Clinker", StringComparison.OrdinalIgnoreCase))
+                                m.name.StartsWith("Mat_V4_Clinker", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Altstadt_", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Clinic_FacadePanels", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Industrial_Corrugated", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Concrete_", StringComparison.OrdinalIgnoreCase))
                             {
                                 distinctFacadeMats.Add(m.name);
                             }
@@ -1094,7 +1098,11 @@ namespace ZSE.Tests.EditMode
                                 m.name.StartsWith("Mat_HalfTimber", StringComparison.OrdinalIgnoreCase) ||
                                 m.name.StartsWith("Mat_CorrugatedMetal", StringComparison.OrdinalIgnoreCase) ||
                                 m.name.StartsWith("Mat_V4_Plaster", StringComparison.OrdinalIgnoreCase) ||
-                                m.name.StartsWith("Mat_V4_Clinker", StringComparison.OrdinalIgnoreCase))
+                                m.name.StartsWith("Mat_V4_Clinker", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Altstadt_", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Clinic_FacadePanels", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Industrial_Corrugated", StringComparison.OrdinalIgnoreCase) ||
+                                m.name.StartsWith("Mat_V4_Concrete_", StringComparison.OrdinalIgnoreCase))
                             {
                                 distinctFacadeMats.Add(m.name);
                                 if (string.IsNullOrEmpty(houseFacade)) houseFacade = m.name;
