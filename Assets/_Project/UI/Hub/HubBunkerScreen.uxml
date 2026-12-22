@@ -172,6 +172,7 @@
 
                     <!-- Right: Sector Dossier & Deployment Readiness -->
                     <ui:VisualElement class="deploy-dossier-column glass-panel">
+                        <ui:ScrollView name="deploy-dossier-scroll" class="deploy-dossier-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
                         <ui:VisualElement class="dossier-header">
                             <ui:VisualElement class="dossier-eyebrow-row">
                                 <ui:Label name="deploy-sector-code" text="SEKTOR 01" class="panel-eyebrow" />
@@ -251,6 +252,7 @@
                             <ui:Label name="deploy-loadout-summary" text="Brechstange · 9mm Pistole · 24 Schuss · Secure: Gegenmittel" class="loadout-summary-text" />
                             <ui:VisualElement name="deploy-loadout-badges" class="filter-chip-row" />
                         </ui:VisualElement>
+                        </ui:ScrollView>
 
                         <!-- Quarantine / Lock Blocker Banner -->
                         <ui:VisualElement name="deploy-blocker-banner" class="blocker-banner hidden">
@@ -258,8 +260,6 @@
                             <ui:Label name="deploy-blocker-text" text="Sektor noch nicht freigeschaltet." class="blocker-text" />
                             <ui:Button name="deploy-blocker-action-btn" text="ZUR STATION →" class="ghost-button blocker-action-btn hidden" />
                         </ui:VisualElement>
-
-                        <ui:VisualElement class="flex-spacer" />
 
                         <!-- Deploy Primary CTA -->
                         <ui:Button name="deploy-start-raid-button" text="EINSATZ STARTEN" class="primary-button deploy-cta-btn" />
