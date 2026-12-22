@@ -7211,11 +7211,12 @@ public static class WorldCompilerEditor
         // =========================================================================
         // B) 3D TERRAIN-CONFORMING CURBS (BORDSTEINE) + RAZOR-SHARP 3D SURFACE MESHES (AP 4 & BUG-016/014)
         // =========================================================================
+        List<WorldObb2D> v4BuildingObbs = isPipelineV4 ? CollectShrunkV4BuildingObbs(world, 0.10f) : null;
         if (curbsEnabled)
         {
-            count += BuildCurbsMeshForRoads(streetNode, roads, terrain, poiRects, drivewayCutouts, outDrivewayPaints, blockedSpecialZones, curbHeight, curbWidth, mats["Mat_CurbGranite"], isPipelineV4 ? v4AccessDriveways : null);
+            count += BuildCurbsMeshForRoads(streetNode, roads, terrain, poiRects, drivewayCutouts, outDrivewayPaints, blockedSpecialZones, curbHeight, curbWidth, mats["Mat_CurbGranite"], isPipelineV4 ? v4AccessDriveways : null, v4BuildingObbs);
         }
-        count += BuildSharpSurfaceMeshes(streetNode, roads, terrain, poiRects, outDrivewayPaints, outWalkwayPaints, curbWidth, mats, isPipelineV4, v4PavedZonesJson, isPipelineV4 ? v4AccessDriveways : null, outWalkwayPolylines, world);
+        count += BuildSharpSurfaceMeshes(streetNode, roads, terrain, poiRects, outDrivewayPaints, outWalkwayPaints, curbWidth, mats, isPipelineV4, v4PavedZonesJson, isPipelineV4 ? v4AccessDriveways : null, outWalkwayPolylines, world, v4BuildingObbs);
 
         if (isPipelineV4 && v4TerraceCandidates != null && v4TerraceCandidates.Count > 0)
         {
@@ -9791,6 +9792,60 @@ public static class WorldCompilerEditor
         return placed;
     }
 
+    private static List<WorldObb2D> CollectShrunkV4BuildingObbs(Dictionary<string, object> world, float insetMeters)
+    {
+        var list = new List<WorldObb2D>();
+        if (world == null) return list;
+        void AddFromList(string listKey)
+        {
+            if (!world.TryGetValue(listKey, out object lObj) || !(lObj is List<object> bList)) return;
+            foreach (object bo in bList)
+            {
+                if (!(bo is Dictionary<string, object> bd)) continue;
+                if (!bd.TryGetValue("center", out object cObj) || !(cObj is List<object> cArr) || cArr.Count < 2) continue;
+                if (!bd.TryGetValue("footprintMeters", out object fpObj) || !(fpObj is List<object> fpArr) || fpArr.Count < 2) continue;
+                float cx = Num(cArr[0]);
+                float cz = Num(cArr[1]);
+                float hw = Mathf.Max(0.10f, Num(fpArr[0]) * 0.5f - insetMeters);
+                float hd = Mathf.Max(0.10f, Num(fpArr[1]) * 0.5f - insetMeters);
+                float rotY = bd.TryGetValue("rotationY", out object rObj) && rObj != null ? Num(rObj) : 0f;
+                list.Add(WorldObb2D.FromCenterExtentsYaw(cx, cz, hw, hd, rotY));
+            }
+        }
+        AddFromList("pois");
+        AddFromList("archetypeBuildings");
+        return list;
+    }
+
+    private static List<int> FilterTrianglesOutsideObbs(List<Vector3> verts, List<int> tris, List<WorldObb2D> obbs)
+    {
+        if (obbs == null || obbs.Count == 0 || tris == null || tris.Count < 3) return tris;
+        var filtered = new List<int>(tris.Count);
+        for (int ti = 0; ti + 2 < tris.Count; ti += 3)
+        {
+            int i0 = tris[ti], i1 = tris[ti + 1], i2 = tris[ti + 2];
+            float cx = (verts[i0].x + verts[i1].x + verts[i2].x) * (1f / 3f);
+            float cz = (verts[i0].z + verts[i1].z + verts[i2].z) * (1f / 3f);
+            bool inside = false;
+            for (int bi = 0; bi < obbs.Count; bi++)
+            {
+                WorldObb2D obb = obbs[bi];
+                if (obb.ContainsPoint(cx, cz, margin: 0f))
+                {
+                    inside = true;
+                    break;
+                }
+            }
+            if (!inside)
+            {
+                filtered.Add(i0);
+                filtered.Add(i1);
+                filtered.Add(i2);
+            }
+        }
+        return filtered;
+    }
+
     private static int BuildCurbsMeshForRoads(
         Transform parent,
         List<(string kind, string surface, float width, List<Vector2> pts)> roads,
@@ -9802,7 +9857,8 @@ public static class WorldCompilerEditor
         float curbHeight,
         float curbWidth,
         Material curbMat,
-        List<(Vector2 a, Vector2 b, float halfWidth, string matKey, float uvScale)> v4AccessDriveways = null)
+        List<(Vector2 a, Vector2 b, float halfWidth, string matKey, float uvScale)> v4AccessDriveways = null,
+        List<WorldObb2D> v4BuildingObbs = null)
     {
         var verts = new List<Vector3>(8192);
         var uvs = new List<Vector2>(8192);
@@ -10137,7 +10193,11 @@ public static class WorldCompilerEditor
             }
         }
 
-        if (verts.Count == 0) return 0;
+        if (v4BuildingObbs != null && v4BuildingObbs.Count > 0)
+        {
+            tris = FilterTrianglesOutsideObbs(verts, tris, v4BuildingObbs);
+        }
+        if (verts.Count == 0 || tris.Count == 0) return 0;
 
         Mesh mesh = new Mesh { name = "ProceduralCurbs_AllRoads" };
         if (verts.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
@@ -10185,13 +10245,21 @@ public static class WorldCompilerEditor
         List<Dictionary<string, object>> v4PavedZonesJson = null,
         List<(Vector2 a, Vector2 b, float halfWidth, string matKey, float uvScale)> v4AccessDriveways = null,
         List<(List<Vector2> pts, float halfWidth)> walkwayPolylines = null,
-        Dictionary<string, object> world = null)
+        Dictionary<string, object> world = null,
+        List<WorldObb2D> v4BuildingObbs = null)
     {
         string sceneName = EditorSceneManager.GetActiveScene().name;
         int createdMeshes = 0;
+        List<WorldObb2D> surfaceClipObbs = isPipelineV4
+            ? (v4BuildingObbs ?? CollectShrunkV4BuildingObbs(world, 0.10f))
+            : null;
 
         GameObject SaveAndAttachMesh(string goName, string assetSuffix, List<Vector3> verts, List<Vector2> uvs, List<int> tris, Material mat, bool addCollider, bool castShadows)
         {
+            if (isPipelineV4 && surfaceClipObbs != null && surfaceClipObbs.Count > 0)
+            {
+                tris = FilterTrianglesOutsideObbs(verts, tris, surfaceClipObbs);
+            }
             if (verts.Count == 0 || tris.Count == 0) return null;
             Mesh mesh = new Mesh { name = goName };
             if (verts.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
@@ -11104,29 +11172,8 @@ public static class WorldCompilerEditor
                 return asphaltMat;
             }
 
-            // Pre-collect exact building footprint OBBs shrunk inward by 0.25m so PavedZone triangles never poke through building interiors while exterior walls/thresholds stay flush
-            var shrunkBuildingObbs = new List<WorldObb2D>();
-            if (world != null)
-            {
-                void CollectFootprintObbs(string listKey)
-                {
-                    if (!world.TryGetValue(listKey, out object lObj) || !(lObj is List<object> bList)) return;
-                    foreach (object bo in bList)
-                    {
-                        if (!(bo is Dictionary<string, object> bd)) continue;
-                        if (!bd.TryGetValue("center", out object cObj) || !(cObj is List<object> cArr) || cArr.Count < 2) continue;
-                        if (!bd.TryGetValue("footprintMeters", out object fpObj) || !(fpObj is List<object> fpArr) || fpArr.Count < 2) continue;
-                        float cx = Num(cArr[0]);
-                        float cz = Num(cArr[1]);
-                        float hw = Mathf.Max(0.10f, Num(fpArr[0]) * 0.5f - 0.25f);
-                        float hd = Mathf.Max(0.10f, Num(fpArr[1]) * 0.5f - 0.25f);
-                        float rotY = bd.TryGetValue("rotationY", out object rObj) && rObj != null ? Num(rObj) : 0f;
-                        shrunkBuildingObbs.Add(WorldObb2D.FromCenterExtentsYaw(cx, cz, hw, hd, rotY));
-                    }
-                }
-                CollectFootprintObbs("pois");
-                CollectFootprintObbs("archetypeBuildings");
-            }
+            // Pre-collect exact building footprint OBBs shrunk inward by 0.25m for extra PavedZone interior margin (all meshes are also clipped at 0.10m in SaveAndAttachMesh)
+            var shrunkBuildingObbs = surfaceClipObbs ?? CollectShrunkV4BuildingObbs(world, 0.25f);
 
             for (int zi = 0; zi < v4PavedZonesJson.Count; zi++)
             {
