@@ -83,6 +83,7 @@
         "loot_electronics",
         "loot_scrap_metal",
         "loot_vehicle_parts",
+        "loot_fuel_canister",
         "mod_red_dot",
         "mod_tactical_light",
         "mod_suppressor",
@@ -174,6 +175,13 @@
           "requiredRepLevel": 2
         },
         {
+          "offerId": "tech_fuel_canister",
+          "itemId": "loot_fuel_canister",
+          "bundleQuantity": 1,
+          "priceCredits": 320,
+          "requiredRepLevel": 2
+        },
+        {
           "offerId": "tech_mod_suppressor",
           "itemId": "mod_suppressor",
           "bundleQuantity": 1,
@@ -191,7 +199,7 @@
           "offerId": "tech_vehicle_parts",
           "itemId": "loot_vehicle_parts",
           "bundleQuantity": 1,
-          "priceCredits": 260,
+          "priceCredits": 420,
           "requiredRepLevel": 3
         }
       ]

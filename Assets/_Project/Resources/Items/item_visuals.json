@@ -108,6 +108,15 @@
       "worldScale": 1.0,
       "worldDropEuler": [0.0, 0.0, 0.0],
       "groundLiftMeters": 0.005
+    },
+    {
+      "itemId": "loot_fuel_canister",
+      "fbxName": "Item_FuelCanister",
+      "prefabName": "Item_FuelCanister",
+      "materialName": "Mat_Item_FuelCanister",
+      "worldScale": 1.0,
+      "worldDropEuler": [0.0, 0.0, 0.0],
+      "groundLiftMeters": 0.005
     }
   ]
 }

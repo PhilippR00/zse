@@ -1714,6 +1714,7 @@ namespace ZSE.Game.Runtime
                 case "loot_scrap_metal": return "Schrott";
                 case "loot_med_supplies": return "Chem.";
                 case "loot_vehicle_parts": return wide ? "KFZ-Teile" : "KFZ";
+                case "loot_fuel_canister": return wide ? "Kanister" : "Sprit";
             }
 
             if (string.IsNullOrWhiteSpace(displayName))

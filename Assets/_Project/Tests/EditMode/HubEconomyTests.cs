@@ -156,18 +156,28 @@ namespace ZSE.Tests.EditMode
             Assert.That(profile.IsInfectedInHub, Is.False);
             Assert.That(profile.Credits, Is.EqualTo(creditsBeforeMed - 90));
 
-            // Vehicle unlock blocked while Garage == 0
-            profile.AddCredits(1000);
-            profile.AddToStash("loot_vehicle_parts", 2);
-            profile.AddToStash("loot_scrap_metal", 2);
+            // Vehicle unlock blocked while Garage < 2
+            profile.AddCredits(1500);
+            profile.AddToStash("loot_vehicle_parts", 6);
+            profile.AddToStash("loot_scrap_metal", 8);
+            profile.AddToStash("loot_electronics", 4);
+            profile.AddToStash("loot_fuel_canister", 1);
             BunkerActionResult vehBlocked = BunkerProgressionService.TryUnlockVehicle(profile, bunkerCfg);
             Assert.That(vehBlocked.Succeeded, Is.False);
             Assert.That(profile.VehicleUnlocked, Is.False);
 
-            // Upgrade Garage 0 -> 1 (via Level path) then unlock Vehicle!
+            // Upgrade Garage 0 -> 1 (still blocked for Vehicle!) -> 2 (via Level path at Lv 3), then unlock Vehicle!
             BunkerActionResult gar1 = BunkerProgressionService.TryUpgradeStation(profile, BunkerStationType.Garage, bunkerCfg);
             Assert.That(gar1.Succeeded, Is.True);
             Assert.That(profile.BunkerGarageLevel, Is.EqualTo(1));
+
+            BunkerActionResult vehBlockedAtLv1 = BunkerProgressionService.TryUnlockVehicle(profile, bunkerCfg);
+            Assert.That(vehBlockedAtLv1.Succeeded, Is.False);
+            Assert.That(profile.VehicleUnlocked, Is.False);
+
+            BunkerActionResult gar2 = BunkerProgressionService.TryUpgradeStation(profile, BunkerStationType.Garage, bunkerCfg);
+            Assert.That(gar2.Succeeded, Is.True);
+            Assert.That(profile.BunkerGarageLevel, Is.EqualTo(2));
 
             int creditsBeforeVeh = profile.Credits;
             BunkerActionResult vehOk = BunkerProgressionService.TryUnlockVehicle(profile, bunkerCfg);
@@ -176,11 +186,22 @@ namespace ZSE.Tests.EditMode
             Assert.That(profile.Credits, Is.EqualTo(creditsBeforeVeh - bunkerCfg.VehicleUnlock.CreditsCost));
             Assert.That(profile.Stash.GetCount("loot_vehicle_parts"), Is.EqualTo(0));
             Assert.That(profile.Stash.GetCount("loot_scrap_metal"), Is.EqualTo(0));
+            Assert.That(profile.Stash.GetCount("loot_electronics"), Is.EqualTo(0));
+            Assert.That(profile.Stash.GetCount("loot_fuel_canister"), Is.EqualTo(0));
 
-            // Sync into ProfileSaveRecord -> VEHICLE_REQUIRED blocker is permanently lifted for sectors 04-06!
+            // Sync into ProfileSaveRecord -> VEHICLE_REQUIRED blocker is lifted, but fuel is now required for sectors 04-06!
             Assert.That(catalog.UpdateProfileFromSession(record.ProfileId, session, itemsCfg.CreateDefaultLoadoutSelection(),
                 "sector_04_klinik", RaidTimeOfDayPreset.LateAutumnDay, new DateTime(2026, 12, 15, 19, 0, 0, DateTimeKind.Utc)), Is.True);
             Assert.That(record.VehicleUnlocked, Is.True);
+
+            SectorDeployCheck s04NoFuel = sectorCfg.EvaluateDeployment("sector_04_klinik", record, isInfectedInHub: false);
+            Assert.That(s04NoFuel.CanDeploy, Is.False);
+            Assert.That(s04NoFuel.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeFuelRequired));
+
+            // Add 1 fuel canister -> sectors 04-06 become deployable!
+            profile.AddToStash("loot_fuel_canister", 1);
+            Assert.That(catalog.UpdateProfileFromSession(record.ProfileId, session, itemsCfg.CreateDefaultLoadoutSelection(),
+                "sector_04_klinik", RaidTimeOfDayPreset.LateAutumnDay, new DateTime(2026, 12, 15, 19, 5, 0, DateTimeKind.Utc)), Is.True);
 
             SectorDeployCheck s04 = sectorCfg.EvaluateDeployment("sector_04_klinik", record, isInfectedInHub: false);
             SectorDeployCheck s05 = sectorCfg.EvaluateDeployment("sector_05_bahnhof", record, isInfectedInHub: false);
@@ -202,28 +223,33 @@ namespace ZSE.Tests.EditMode
             PlayerProfileState profile = session.Profile;
 
             // Craft 9mm small ammo (Workbench St. 1)
-            profile.AddToStash("loot_scrap_metal", 4);
+            profile.AddToStash("loot_scrap_metal", 6);
             profile.AddToStash("loot_electronics", 2);
             int ammoBefore = profile.Stash.GetCount("ammo_9mm");
 
             CraftExecutionResult ammoRes = CraftingSystem.TryCraft(profile, "craft_ammo_9mm_small", bunkerCfg, itemsCfg);
             Assert.That(ammoRes.Succeeded, Is.True);
             Assert.That(profile.Stash.GetCount("ammo_9mm"), Is.EqualTo(ammoBefore + 12));
-            Assert.That(profile.Stash.GetCount("loot_scrap_metal"), Is.EqualTo(3));
+            Assert.That(profile.Stash.GetCount("loot_scrap_metal"), Is.EqualTo(5));
 
-            // Vehicle parts recipe requires Workbench St. 2 -> blocked at St. 1
+            // Vehicle parts recipe requires Workbench St. 3 -> blocked at St. 1 and St. 2
             CraftExecutionResult blockedVeh = CraftingSystem.TryCraft(profile, "craft_vehicle_parts", bunkerCfg, itemsCfg);
             Assert.That(blockedVeh.Succeeded, Is.False);
             Assert.That(blockedVeh.FailureReason, Is.EqualTo(CraftFailureReason.StationLevelTooLow));
 
-            // Upgrade Workbench to St. 2 -> craft vehicle parts (2x2)!
             profile.SetBunkerStationLevel(BunkerStationType.Workbench, 2);
+            CraftExecutionResult blockedVehLv2 = CraftingSystem.TryCraft(profile, "craft_vehicle_parts", bunkerCfg, itemsCfg);
+            Assert.That(blockedVehLv2.Succeeded, Is.False);
+            Assert.That(blockedVehLv2.FailureReason, Is.EqualTo(CraftFailureReason.StationLevelTooLow));
+
+            // Upgrade Workbench to St. 3 -> craft vehicle parts (2x2)!
+            profile.SetBunkerStationLevel(BunkerStationType.Workbench, 3);
             CraftExecutionResult craftedVeh = CraftingSystem.TryCraft(profile, "craft_vehicle_parts", bunkerCfg, itemsCfg);
             Assert.That(craftedVeh.Succeeded, Is.True);
             Assert.That(profile.Stash.GetCount("loot_vehicle_parts"), Is.EqualTo(1));
             Assert.That(profile.StashGrid.GetCount("loot_vehicle_parts"), Is.EqualTo(1));
             Assert.That(profile.Stash.GetCount("loot_scrap_metal"), Is.EqualTo(0));
-            Assert.That(profile.Stash.GetCount("loot_electronics"), Is.EqualTo(1));
+            Assert.That(profile.Stash.GetCount("loot_electronics"), Is.EqualTo(0));
 
             // Atomic StashGrid overflow protection: 2x2 vehicle parts needs a 2x2 hole; if removing 1x1 ingredients doesn't create one, craft fails with 0 ingredient loss!
             var tightRecord = new ProfileSaveRecord

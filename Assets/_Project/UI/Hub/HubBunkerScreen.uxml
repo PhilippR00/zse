@@ -172,6 +172,7 @@
 
                     <!-- Right: Sector Dossier & Deployment Readiness -->
                     <ui:VisualElement class="deploy-dossier-column glass-panel">
+                        <ui:ScrollView name="deploy-dossier-scroll" class="deploy-dossier-scroll" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden">
                         <ui:VisualElement class="dossier-header">
                             <ui:VisualElement class="dossier-eyebrow-row">
                                 <ui:Label name="deploy-sector-code" text="SEKTOR 01" class="panel-eyebrow" />
@@ -218,9 +219,19 @@
                             <ui:Label name="deploy-loot-value" text="Vorräte, Basis-Medizin, Kleinteile" class="intel-value-wrap" />
                         </ui:VisualElement>
 
+                        <ui:VisualElement name="deploy-threats-cell" class="intel-wide-cell">
+                            <ui:Label text="INFIZIERTE · GEGNER-TYPEN" class="micro-label" />
+                            <ui:Label name="deploy-threats-value" text="Walker · Runner · Bruiser" class="intel-value-wrap" />
+                        </ui:VisualElement>
+
                         <ui:VisualElement class="intel-wide-cell">
                             <ui:Label text="EXTRAKTIONEN (RUHIG VS. LAUT)" class="micro-label" />
                             <ui:Label name="deploy-exfil-value" text="Nordpark / Gewerbe-Ost (Ruhig · 8s) · Kreuzung / Checkpoint (Laut · 10s)" class="intel-value-wrap" />
+                        </ui:VisualElement>
+
+                        <ui:VisualElement name="deploy-fuel-cell" class="intel-wide-cell hidden">
+                            <ui:Label text="KRAFTSTOFF · BENZINKANISTER" class="micro-label" />
+                            <ui:Label name="deploy-fuel-value" text="1× Benzinkanister benötigt · Bestand: 0 (Fehlt)" class="intel-value-wrap" />
                         </ui:VisualElement>
 
                         <!-- Time of Day Selector -->
@@ -241,6 +252,7 @@
                             <ui:Label name="deploy-loadout-summary" text="Brechstange · 9mm Pistole · 24 Schuss · Secure: Gegenmittel" class="loadout-summary-text" />
                             <ui:VisualElement name="deploy-loadout-badges" class="filter-chip-row" />
                         </ui:VisualElement>
+                        </ui:ScrollView>
 
                         <!-- Quarantine / Lock Blocker Banner -->
                         <ui:VisualElement name="deploy-blocker-banner" class="blocker-banner hidden">
@@ -248,8 +260,6 @@
                             <ui:Label name="deploy-blocker-text" text="Sektor noch nicht freigeschaltet." class="blocker-text" />
                             <ui:Button name="deploy-blocker-action-btn" text="ZUR STATION →" class="ghost-button blocker-action-btn hidden" />
                         </ui:VisualElement>
-
-                        <ui:VisualElement class="flex-spacer" />
 
                         <!-- Deploy Primary CTA -->
                         <ui:Button name="deploy-start-raid-button" text="EINSATZ STARTEN" class="primary-button deploy-cta-btn" />
@@ -604,7 +614,7 @@
                                         <ui:VisualElement class="level-seg" />
                                         <ui:VisualElement class="level-seg level-seg-last" />
                                     </ui:VisualElement>
-                                    <ui:Label name="bunker-garage-bonus" text="Schaltet ab Stufe 1 die Fahrzeug-Montage frei, um äußere Sperrzonen (Sektoren 04–06) zu erreichen." class="module-desc module-desc-compact" />
+                                    <ui:Label name="bunker-garage-bonus" text="Schaltet ab Stufe 2 die Fahrzeug-Montage frei, um äußere Sperrzonen (Sektoren 04–06) zu erreichen." class="module-desc module-desc-compact" />
                                 </ui:VisualElement>
                                 <ui:VisualElement class="station-upgrade-footer">
                                     <ui:Label name="bunker-garage-req" text="AUSBAU ST. 1: ST. 2 ODER 2× Schrott + 1× Elektronik + 220 CR" class="module-meta module-meta-amber station-req-text" />

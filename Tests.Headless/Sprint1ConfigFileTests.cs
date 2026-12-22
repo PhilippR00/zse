@@ -32,7 +32,7 @@ namespace ZSE.Tests.Headless
             Assert.That(data, Is.Not.Null);
 
             var config = ItemsAndLoadoutsConfig.FromData(data);
-            Assert.That(config.ItemsById.Count, Is.EqualTo(40));
+            Assert.That(config.ItemsById.Count, Is.EqualTo(41));
             Assert.That(config.TryGetItem("melee_police_baton", out ItemDefinition baton), Is.True);
             Assert.That(baton.Category, Is.EqualTo(ItemCategory.MeleeWeapon));
             Assert.That(baton.GridWidth, Is.EqualTo(1));
@@ -108,6 +108,13 @@ namespace ZSE.Tests.Headless
             Assert.That(config.TryGetItem("loot_vehicle_parts", out ItemDefinition vehParts), Is.True);
             Assert.That(vehParts.GridWidth, Is.EqualTo(2));
             Assert.That(vehParts.GridHeight, Is.EqualTo(2));
+            Assert.That(config.TryGetItem("loot_fuel_canister", out ItemDefinition fuelCan), Is.True);
+            Assert.That(fuelCan.Category, Is.EqualTo(ItemCategory.Loot));
+            Assert.That(fuelCan.ValueCredits, Is.EqualTo(180));
+            Assert.That(fuelCan.MaxStack, Is.EqualTo(2));
+            Assert.That(fuelCan.GridWidth, Is.EqualTo(2));
+            Assert.That(fuelCan.GridHeight, Is.EqualTo(2));
+            Assert.That(fuelCan.WeightKg, Is.EqualTo(3.20f).Within(0.001f));
             Assert.That(config.StartingCredits, Is.EqualTo(450));
             Assert.That(config.SecureContainerCapacity, Is.EqualTo(2));
             Assert.That(config.BackpackGridWidth, Is.EqualTo(6));
@@ -262,7 +269,9 @@ namespace ZSE.Tests.Headless
             Assert.That(config.GetHubTreatmentCostCredits(1), Is.EqualTo(200));
             Assert.That(config.GetHubTreatmentCostCredits(2), Is.EqualTo(140));
             Assert.That(config.GetHubTreatmentCostCredits(3), Is.EqualTo(90));
-            Assert.That(config.VehicleUnlock.RequiredGarageLevel, Is.EqualTo(1));
+            Assert.That(config.VehicleUnlock.RequiredGarageLevel, Is.EqualTo(2));
+            Assert.That(config.VehicleUnlock.CreditsCost, Is.EqualTo(1200));
+            Assert.That(config.VehicleUnlock.RequiredMaterials.Count, Is.EqualTo(4));
             Assert.That(config.VehicleUnlock.DisplayName, Is.EqualTo("Zivilschutz-Geländewagen (SUV)"));
             Assert.That(config.Recipes.Count, Is.GreaterThanOrEqualTo(7));
 
@@ -420,7 +429,18 @@ namespace ZSE.Tests.Headless
             SectorDeployCheck chemieNoVehicleCheck = catalog.EvaluateDeployment("sector_06_chemiepark", profileNoVehicle, isInfectedInHub: false);
             Assert.That(chemieNoVehicleCheck.CanDeploy, Is.False);
             Assert.That(chemieNoVehicleCheck.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeVehicleRequired));
-            var profileWithVehicle = new ProfileSaveRecord { VehicleUnlocked = true };
+            var profileWithVehicleNoFuel = new ProfileSaveRecord { VehicleUnlocked = true };
+            SectorDeployCheck noFuelCheck = catalog.EvaluateDeployment("sector_04_klinik", profileWithVehicleNoFuel, isInfectedInHub: false);
+            Assert.That(noFuelCheck.CanDeploy, Is.False);
+            Assert.That(noFuelCheck.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeFuelRequired));
+            var profileWithVehicle = new ProfileSaveRecord
+            {
+                VehicleUnlocked = true,
+                Stash = new System.Collections.Generic.List<ItemStack>
+                {
+                    new ItemStack(SectorCatalogConfig.FuelCanisterItemId, 1)
+                }
+            };
             SectorDeployCheck unlockedCheck = catalog.EvaluateDeployment("sector_04_klinik", profileWithVehicle, isInfectedInHub: false);
             Assert.That(unlockedCheck.CanDeploy, Is.True);
             Assert.That(unlockedCheck.ReasonCode, Is.EqualTo(SectorDeployCheck.CodeOk));

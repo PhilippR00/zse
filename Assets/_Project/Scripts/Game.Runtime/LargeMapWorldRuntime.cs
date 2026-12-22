@@ -388,7 +388,8 @@ namespace ZSE.Game.Runtime
                     _hordeMaxIntervalSeconds,
                     _hordeMinSize,
                     _hordeMaxSize,
-                    _hordeWalkerRatio),
+                    _hordeWalkerRatio,
+                    allowedArchetypesMask: _livingWorldConfig.AllowedArchetypesMask),
                 _raidSeed ^ 0x484F5244);
 
             InitializeExfilGuardGroups();
@@ -532,7 +533,13 @@ namespace ZSE.Game.Runtime
                     continue;
                 }
 
-                z.ConfigureArchetypeAndVariation(z.Archetype, unchecked(z.EnemyId ^ _raidSeed), ZombieSpawnContext.OutdoorStreet);
+                EnemyArchetype archetype = z.Archetype;
+                if (!cfg.IsArchetypeAllowed(archetype))
+                {
+                    archetype = ZombieArchetypeSelector.CoerceToAllowedArchetype(archetype, cfg.AllowedArchetypesMask);
+                }
+
+                z.ConfigureArchetypeAndVariation(archetype, unchecked(z.EnemyId ^ _raidSeed), ZombieSpawnContext.OutdoorStreet);
                 z.ConfigureLivingWorldProfile(outdoorRoam, cfg, isPooledOutdoorRoamer: false);
             }
         }
@@ -1512,12 +1519,19 @@ namespace ZSE.Game.Runtime
                 return 0;
             }
 
+            LivingWorldConfig cfg = EnsureLivingWorldConfig();
             Transform container = GetOrCreateHordeContainer();
             int spawnedCount = 0;
             for (int i = 0; i < wave.Members.Count; i++)
             {
                 PlannedHordeMember member = wave.Members[i];
-                GameObject prefab = ResolvePrefabForArchetype(member.Archetype);
+                EnemyArchetype archetype = member.Archetype;
+                if (!cfg.IsArchetypeAllowed(archetype))
+                {
+                    archetype = ZombieArchetypeSelector.CoerceToAllowedArchetype(archetype, cfg.AllowedArchetypesMask);
+                }
+
+                GameObject prefab = ResolvePrefabForArchetype(archetype);
                 if (prefab == null)
                 {
                     continue;
@@ -1544,11 +1558,17 @@ namespace ZSE.Game.Runtime
                 rawPos = navHit.position;
 
                 GameObject inst = Instantiate(prefab, rawPos, Quaternion.Euler(0f, member.YawDegrees, 0f), container);
-                inst.name = $"HordeW{wave.WaveIndex}_{member.Archetype}_{i + 1:00}";
+                inst.name = $"HordeW{wave.WaveIndex}_{archetype}_{i + 1:00}";
                 ZombieEnemyController ctrl = inst.GetComponent<ZombieEnemyController>();
                 if (ctrl != null)
                 {
-                    ctrl.ConfigureDynamicEnemyId(9000 + wave.WaveIndex * 100 + i + 1);
+                    int enemyId = 9000 + wave.WaveIndex * 100 + i + 1;
+                    ctrl.ConfigureDynamicEnemyId(enemyId);
+                    if (ctrl.Archetype != archetype)
+                    {
+                        ctrl.ConfigureArchetypeAndVariation(archetype, unchecked(enemyId ^ _raidSeed), ZombieSpawnContext.WanderingHorde);
+                    }
+
                     _hordeZombies.Add(ctrl);
                     coordinator?.RegisterDynamicZombie(ctrl);
                     spawnedCount++;
@@ -1629,6 +1649,17 @@ namespace ZSE.Game.Runtime
 
         private LivingWorldConfig LoadLivingWorldConfig()
         {
+            LivingWorldConfig baseConfig = LoadBaseLivingWorldConfig();
+            SectorCatalogConfig sectorCatalog = ResolveSectorCatalogConfig();
+            string activeSceneName = gameObject.scene.IsValid()
+                ? gameObject.scene.name
+                : UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            EnemyArchetypeMask allowedMask = sectorCatalog.ResolveAllowedArchetypesMask(_sectorId, activeSceneName);
+            return baseConfig.WithAllowedArchetypes(allowedMask);
+        }
+
+        private LivingWorldConfig LoadBaseLivingWorldConfig()
+        {
             if (_livingWorldConfigJson != null && !string.IsNullOrWhiteSpace(_livingWorldConfigJson.text))
             {
                 try
@@ -1664,6 +1695,35 @@ namespace ZSE.Game.Runtime
             }
 
             return LivingWorldConfig.Default();
+        }
+
+        private static SectorCatalogConfig ResolveSectorCatalogConfig()
+        {
+            if (ZseGameApp.Instance != null && ZseGameApp.Instance.SectorCatalog != null)
+            {
+                return ZseGameApp.Instance.SectorCatalog;
+            }
+
+            try
+            {
+                string sectorsPath = Path.Combine(Application.dataPath, "_Project", "Data", "sectors.json");
+                if (File.Exists(sectorsPath))
+                {
+                    string json = File.ReadAllText(sectorsPath);
+                    if (SectorCatalogConfig.TryFromJson(json, out SectorCatalogConfig parsed, out string error))
+                    {
+                        return parsed;
+                    }
+
+                    Debug.LogWarning($"[ZSE] Failed to parse Assets/_Project/Data/sectors.json; using defaults. {error}");
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[ZSE] Failed to read Assets/_Project/Data/sectors.json; using defaults. {ex.Message}");
+            }
+
+            return SectorCatalogConfig.Default();
         }
 
         private RoamBehaviorConfig BuildOutdoorRoamConfig(LivingWorldConfig cfg)
@@ -2498,6 +2558,12 @@ namespace ZSE.Game.Runtime
             int wanderingMemberSlot = -1,
             ZombieSpawnContext spawnContext = ZombieSpawnContext.OutdoorStreet)
         {
+            LivingWorldConfig cfg = EnsureLivingWorldConfig();
+            if (!cfg.IsArchetypeAllowed(archetype))
+            {
+                archetype = ZombieArchetypeSelector.CoerceToAllowedArchetype(archetype, cfg.AllowedArchetypesMask);
+            }
+
             if (!NavMesh.SamplePosition(spawnPosition, out NavMeshHit navHit, 4.0f, NavMesh.AllAreas))
             {
                 return null;
@@ -2536,7 +2602,7 @@ namespace ZSE.Game.Runtime
                 spawnRotation,
                 enemyId,
                 roamConfig,
-                _livingWorldConfig,
+                cfg,
                 isPooledOutdoorRoamer,
                 wanderingPackIndex,
                 wanderingMemberSlot,

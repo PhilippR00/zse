@@ -631,6 +631,12 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-left-color: var(--zse-hairline-strong);
 }
 
+.intel-wide-cell-escalated {
+    background-color: var(--zse-red-10);
+    border-left-width: 3px;
+    border-left-color: var(--zse-red);
+}
+
 .intel-value {
     color: var(--zse-text-primary);
     font-size: 13px;
@@ -643,6 +649,11 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     font-size: 12px;
     margin-top: 3px;
     white-space: normal;
+}
+
+.intel-value-escalated {
+    color: var(--zse-red-soft);
+    -unity-font-style: bold;
 }
 
 .tod-copy {
@@ -5421,3 +5432,91 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
 .coop-lamp-chip-amber .coop-lamp-chip-status { color: var(--zse-amber); }
 
 .coop-lamp-chip-red .coop-lamp-chip-status { color: var(--zse-red-soft); }
+
+/* Vehicle Fuel Status (Deploy Dossier) */
+.fuel-ready {
+    border-left-color: var(--zse-moss-bright);
+}
+
+.fuel-ready .intel-value-wrap {
+    color: var(--zse-moss-pale);
+}
+
+.fuel-missing {
+    border-left-color: var(--zse-red);
+    background-color: var(--zse-red-10);
+}
+
+.fuel-missing .intel-value-wrap {
+    color: var(--zse-red-soft);
+}
+
+/* Deploy Dossier Overflow & Blocker Guard (1280x720 + 1920x1080) */
+.deploy-dossier-scroll {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+    margin-bottom: 6px;
+}
+
+.deploy-dossier-column .dossier-header {
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+}
+
+.deploy-dossier-column .dossier-description {
+    margin-bottom: 6px;
+    font-size: 12px;
+}
+
+.deploy-dossier-column .dossier-risk-box {
+    padding: 6px 10px 7px;
+    margin-bottom: 6px;
+}
+
+.deploy-dossier-column .dossier-intel-grid {
+    margin-bottom: 6px;
+}
+
+.deploy-dossier-column .intel-cell {
+    padding: 5px 9px;
+    margin-bottom: 0;
+}
+
+.deploy-dossier-column .intel-value {
+    font-size: 12px;
+    white-space: normal;
+}
+
+.deploy-dossier-column .intel-wide-cell {
+    padding: 5px 9px;
+    margin-bottom: 5px;
+}
+
+.deploy-dossier-column .dossier-tod-row {
+    padding: 6px 10px;
+    margin-bottom: 6px;
+}
+
+.deploy-dossier-column .dossier-loadout-box {
+    padding: 6px 10px;
+    margin-bottom: 4px;
+}
+
+.deploy-dossier-column .blocker-banner {
+    flex-shrink: 0;
+    padding: 7px 10px;
+    margin-bottom: 6px;
+}
+
+.deploy-dossier-column .blocker-action-btn {
+    margin-left: 0;
+    margin-top: 6px;
+    align-self: flex-start;
+}
+
+.deploy-dossier-column .deploy-cta-btn {
+    flex-shrink: 0;
+    height: 42px;
+    font-size: 15px;
+}
