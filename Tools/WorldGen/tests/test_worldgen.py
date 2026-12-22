@@ -565,7 +565,14 @@ class TestWorldGenPipeline(unittest.TestCase):
         self.assertIn("Mod_EntranceSteps_2m.fbx", script_exports.get("build_modular_kit_suburb.py", set()))
         self.assertIn("Mod_Wall_Ext_WindowBroken_Clinker_2m.fbx", script_exports.get("build_modular_kit_suburb.py", set()))
         self.assertIn("Landmark_ExfilTunnel_Portal.fbx", script_exports.get("build_hero_landmarks_sectors.py", set()))
-        self.assertEqual(len(script_exports.get("build_garden_and_fences.py", set())), 14)
+        self.assertEqual(len(script_exports.get("build_garden_and_fences.py", set())), 17)
+        for gate_fbx in (
+            "Prop_GardenGate_Open_4m.fbx",
+            "Prop_GardenGate_MetalMesh_Open_4m.fbx",
+            "Prop_GardenGate_BrickWall_Open_4m.fbx",
+            "Prop_GardenGate_Hedge_Open_4m.fbx",
+        ):
+            self.assertIn(gate_fbx, script_exports.get("build_garden_and_fences.py", set()))
         self.assertEqual(len(script_exports.get("build_gameplay_props.py", set())), 8)
 
     def test_weapon_pipeline_v2_manifest_and_visuals_parity(self):

@@ -4212,6 +4212,530 @@ namespace ZSE.Tests.EditMode
             Debug.Log(msg);
         }
 
+        [Test]
+        public void Map01_WalkableBuildings_NoInteriorPropBlocksStairsOrPassages()
+        {
+            const string scenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
+            const string sectorDir = "Assets/_Project/Data/Maps/sector_01_lindenstrasse";
+            const string worldMasterPath = sectorDir + "/world_master.json";
+            const float step = 0.20f;
+            const float capsuleRadius = 0.45f; // >= 0.90m clear passable width
+
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+
+            var worldRoot = AuditJsonParser.Parse(File.ReadAllText(worldMasterPath, Encoding.UTF8)) as Dictionary<string, object>;
+            Assert.That(worldRoot, Is.Not.Null, $"Failed to parse {worldMasterPath}");
+            Assert.That(worldRoot.TryGetValue("archetypeBuildings", out object archObj) && archObj is List<object>, Is.True);
+            var archList = (List<object>)archObj;
+
+            var archetypeCache = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
+            var dirs = new (string dir, int dx, int dz)[]
+            {
+                ("N", 0, 1), ("S", 0, -1), ("E", 1, 0), ("W", -1, 0),
+            };
+
+            static string FlipDir(string d, bool mx, bool mz)
+            {
+                if (mx) { if (d == "E") d = "W"; else if (d == "W") d = "E"; }
+                if (mz) { if (d == "N") d = "S"; else if (d == "S") d = "N"; }
+                return d;
+            }
+
+            static string OppDir(string d) => d == "N" ? "S" : d == "S" ? "N" : d == "E" ? "W" : "E";
+
+            static Bounds TransformWorldBoxToLocal(Matrix4x4 w2l, Bounds wb)
+            {
+                Vector3 c = wb.center;
+                Vector3 e = wb.extents;
+                Bounds res = new Bounds(w2l.MultiplyPoint3x4(new Vector3(c.x - e.x, c.y - e.y, c.z - e.z)), Vector3.zero);
+                for (int sx = -1; sx <= 1; sx += 2)
+                    for (int sy = -1; sy <= 1; sy += 2)
+                        for (int sz = -1; sz <= 1; sz += 2)
+                            res.Encapsulate(w2l.MultiplyPoint3x4(new Vector3(c.x + sx * e.x, c.y + sy * e.y, c.z + sz * e.z)));
+                return res;
+            }
+
+            int auditedBuildings = 0;
+            bool checkedReportedBuilding = false;
+            var violations = new List<string>();
+
+            foreach (object entryObj in archList)
+            {
+                if (!(entryObj is Dictionary<string, object> inst)) continue;
+                string id = Convert.ToString(inst["id"], CultureInfo.InvariantCulture);
+                string archRef = Convert.ToString(inst["archetypeRef"], CultureInfo.InvariantCulture);
+                bool mirrorX = inst.TryGetValue("mirrorX", out object mxo) && mxo != null && Convert.ToBoolean(mxo, CultureInfo.InvariantCulture);
+                bool mirrorZ = inst.TryGetValue("mirrorZ", out object mzo) && mzo != null && Convert.ToBoolean(mzo, CultureInfo.InvariantCulture);
+
+                Transform wn = env.transform.Find("WalkableNeighborhood");
+                Assert.That(wn, Is.Not.Null, $"{scenePath}: Missing WalkableNeighborhood.");
+                Transform bldTf = wn.Find($"Walkable_{id}");
+                if (bldTf == null)
+                {
+                    violations.Add($"Missing walkable building 'Walkable_{id}'.");
+                    continue;
+                }
+                auditedBuildings++;
+                if (string.Equals(id, "res_w01_eichen_s1", StringComparison.OrdinalIgnoreCase))
+                    checkedReportedBuilding = true;
+
+                if (!archetypeCache.TryGetValue(archRef, out Dictionary<string, object> archData))
+                {
+                    string fullArchPath = Path.Combine(sectorDir, archRef.Replace('/', Path.DirectorySeparatorChar));
+                    archData = AuditJsonParser.Parse(File.ReadAllText(fullArchPath, Encoding.UTF8)) as Dictionary<string, object>;
+                    Assert.That(archData, Is.Not.Null, $"Failed to parse archetype {fullArchPath}");
+                    archetypeCache[archRef] = archData;
+                }
+
+                int gw = Convert.ToInt32(archData["gridWidth"], CultureInfo.InvariantCulture);
+                int gd = Convert.ToInt32(archData["gridDepth"], CultureInfo.InvariantCulture);
+                float cs = Convert.ToSingle(archData["gridCellSizeMeters"], CultureInfo.InvariantCulture);
+                float fh = Convert.ToSingle(archData["floorHeightMeters"], CultureInfo.InvariantCulture);
+                float ox = -gw * cs * 0.5f;
+                float oz = -gd * cs * 0.5f;
+                Matrix4x4 w2l = bldTf.worldToLocalMatrix;
+
+                var floors = (List<object>)archData["floors"];
+                var propsByFloor = new Dictionary<int, List<(string name, string asset, Bounds localBox)>>();
+                var lootsByFloor = new Dictionary<int, List<Bounds>>();
+
+                Transform propsRoot = bldTf.Find("InteriorProps");
+                if (propsRoot != null)
+                {
+                    foreach (Transform pt in propsRoot)
+                    {
+                        Bounds wb = ComputeHierarchyBounds(pt);
+                        if (wb.size.sqrMagnitude < 1e-4f) continue;
+                        Bounds lb = TransformWorldBoxToLocal(w2l, wb);
+                        int fi = Mathf.Clamp(Mathf.FloorToInt((lb.center.y + 0.10f) / fh), 0, floors.Count - 1);
+                        if (!propsByFloor.TryGetValue(fi, out var plist)) { plist = new List<(string, string, Bounds)>(); propsByFloor[fi] = plist; }
+                        plist.Add((pt.name, ResolveArchetypeName(pt.gameObject), lb));
+                    }
+                }
+                Transform lootRoot = bldTf.Find("InteriorLoot");
+                if (lootRoot != null)
+                {
+                    foreach (Transform lt in lootRoot)
+                    {
+                        Bounds wb = ComputeHierarchyBounds(lt);
+                        if (wb.size.sqrMagnitude < 1e-4f) continue;
+                        Bounds lb = TransformWorldBoxToLocal(w2l, wb);
+                        int fi = Mathf.Clamp(Mathf.FloorToInt((lb.center.y + 0.10f) / fh), 0, floors.Count - 1);
+                        if (!lootsByFloor.TryGetValue(fi, out var llist)) { llist = new List<Bounds>(); lootsByFloor[fi] = llist; }
+                        llist.Add(lb);
+                    }
+                }
+
+                // Pre-index stair cells per floor (mirrored to match compiled scene)
+                var stairCellsByFloor = new Dictionary<int, HashSet<(int x, int z)>>();
+                if (archData.TryGetValue("stairs", out object stObj) && stObj is List<object> stList)
+                {
+                    foreach (object so in stList)
+                    {
+                        var st = (Dictionary<string, object>)so;
+                        int fFrom = Convert.ToInt32(st["fromFloor"], CultureInfo.InvariantCulture);
+                        int fTo = Convert.ToInt32(st["toFloor"], CultureInfo.InvariantCulture);
+                        if (!stairCellsByFloor.TryGetValue(fFrom, out var fromSet)) { fromSet = new HashSet<(int, int)>(); stairCellsByFloor[fFrom] = fromSet; }
+                        if (!stairCellsByFloor.TryGetValue(fTo, out var toSet)) { toSet = new HashSet<(int, int)>(); stairCellsByFloor[fTo] = toSet; }
+                        var bc = (List<object>)st["bottomEntryCell"];
+                        fromSet.Add((mirrorX ? gw - 1 - Convert.ToInt32(bc[0], CultureInfo.InvariantCulture) : Convert.ToInt32(bc[0], CultureInfo.InvariantCulture),
+                                     mirrorZ ? gd - 1 - Convert.ToInt32(bc[1], CultureInfo.InvariantCulture) : Convert.ToInt32(bc[1], CultureInfo.InvariantCulture)));
+                        foreach (object rco in (List<object>)st["runCells"])
+                        {
+                            var rc = (List<object>)rco;
+                            fromSet.Add((mirrorX ? gw - 1 - Convert.ToInt32(rc[0], CultureInfo.InvariantCulture) : Convert.ToInt32(rc[0], CultureInfo.InvariantCulture),
+                                         mirrorZ ? gd - 1 - Convert.ToInt32(rc[1], CultureInfo.InvariantCulture) : Convert.ToInt32(rc[1], CultureInfo.InvariantCulture)));
+                        }
+                        var tc = (List<object>)st["topLandingCell"];
+                        toSet.Add((mirrorX ? gw - 1 - Convert.ToInt32(tc[0], CultureInfo.InvariantCulture) : Convert.ToInt32(tc[0], CultureInfo.InvariantCulture),
+                                   mirrorZ ? gd - 1 - Convert.ToInt32(tc[1], CultureInfo.InvariantCulture) : Convert.ToInt32(tc[1], CultureInfo.InvariantCulture)));
+                    }
+                }
+
+                for (int fli = 0; fli < floors.Count; fli++)
+                {
+                    var fl = (Dictionary<string, object>)floors[fli];
+                    int floorIdx = Convert.ToInt32(fl["floorIndex"], CultureInfo.InvariantCulture);
+                    if (!propsByFloor.TryGetValue(floorIdx, out var floorProps) || floorProps.Count == 0) continue;
+                    lootsByFloor.TryGetValue(floorIdx, out var floorLoots);
+
+                    var rawTiles = (List<object>)fl["tiles"];
+                    var rawRooms = (List<object>)fl["roomGrid"];
+                    var tiles = new string[gd][];
+                    var rgrid = new string[gd][];
+                    var roomCells = new Dictionary<string, List<(int x, int z)>>(StringComparer.Ordinal);
+                    for (int z = 0; z < gd; z++)
+                    {
+                        tiles[z] = new string[gw];
+                        rgrid[z] = new string[gw];
+                        int sz = mirrorZ ? gd - 1 - z : z;
+                        var tRow = (List<object>)rawTiles[sz];
+                        var rRow = (List<object>)rawRooms[sz];
+                        for (int x = 0; x < gw; x++)
+                        {
+                            int sx = mirrorX ? gw - 1 - x : x;
+                            tiles[z][x] = Convert.ToString(tRow[sx], CultureInfo.InvariantCulture);
+                            rgrid[z][x] = Convert.ToString(rRow[sx], CultureInfo.InvariantCulture);
+                            if (tiles[z][x] == "F" && !string.IsNullOrEmpty(rgrid[z][x]) && rgrid[z][x] != "stairwell" && rgrid[z][x] != "corridor")
+                            {
+                                if (!roomCells.TryGetValue(rgrid[z][x], out var list)) { list = new List<(int, int)>(); roomCells[rgrid[z][x]] = list; }
+                                list.Add((x, z));
+                            }
+                        }
+                    }
+
+                    var openings = new Dictionary<(int, int, string), string>();
+                    if (fl.TryGetValue("openings", out object opsObj) && opsObj is List<object> opsList)
+                    {
+                        foreach (object opo in opsList)
+                        {
+                            var op = (Dictionary<string, object>)opo;
+                            int opx = Convert.ToInt32(op["x"], CultureInfo.InvariantCulture);
+                            int opz = Convert.ToInt32(op["z"], CultureInfo.InvariantCulture);
+                            string opd = FlipDir(Convert.ToString(op["dir"], CultureInfo.InvariantCulture), mirrorX, mirrorZ);
+                            string opk = Convert.ToString(op["kind"], CultureInfo.InvariantCulture);
+                            if (mirrorX) opx = gw - 1 - opx;
+                            if (mirrorZ) opz = gd - 1 - opz;
+                            openings[(opx, opz, opd)] = opk;
+                            foreach (var dd in dirs)
+                            {
+                                if (dd.dir == opd)
+                                {
+                                    openings[(opx + dd.dx, opz + dd.dz, OppDir(opd))] = opk;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    stairCellsByFloor.TryGetValue(floorIdx, out var floorStairs);
+
+                    // 1. No DiningTableSet/SofaTable in compact rooms (<6 cells), no prop inside stair cells or portal central 0.90m lanes
+                    foreach (var p in floorProps)
+                    {
+                        int pgx = Mathf.Clamp(Mathf.FloorToInt((p.localBox.center.x - ox) / cs), 0, gw - 1);
+                        int pgz = Mathf.Clamp(Mathf.FloorToInt((p.localBox.center.z - oz) / cs), 0, gd - 1);
+                        string prid = rgrid[pgz][pgx];
+                        bool isBulky = p.asset.IndexOf("DiningTableSet", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                       p.asset.IndexOf("SofaTable", StringComparison.OrdinalIgnoreCase) >= 0;
+                        if (isBulky && !string.IsNullOrEmpty(prid) && roomCells.TryGetValue(prid, out var rcs) && rcs.Count < 6)
+                        {
+                            violations.Add($"{id} F{floorIdx} {prid} ({rcs.Count} cells): Bulky prop '{p.name}' ({p.asset}) placed in compact room (Issue #87).");
+                        }
+
+                        if (floorStairs != null)
+                        {
+                            foreach (var sc in floorStairs)
+                            {
+                                float scx = ox + (sc.x + 0.5f) * cs;
+                                float scz = oz + (sc.z + 0.5f) * cs;
+                                if (p.localBox.max.x > scx - 1.05f && p.localBox.min.x < scx + 1.05f &&
+                                    p.localBox.max.z > scz - 1.05f && p.localBox.min.z < scz + 1.05f)
+                                {
+                                    violations.Add($"{id} F{floorIdx}: Prop '{p.name}' ({p.asset}) blocks stair cell ({sc.x},{sc.z}) (Issue #87).");
+                                }
+                            }
+                        }
+
+                        foreach (var kv in openings)
+                        {
+                            if (kv.Value != "D_EXT" && kv.Value != "D_INT" && kv.Value != "OPEN") continue;
+                            var dInfo = Array.Find(dirs, d => d.dir == kv.Key.Item3);
+                            float ex = ox + (kv.Key.Item1 + 0.5f + dInfo.dx * 0.5f) * cs;
+                            float ez = oz + (kv.Key.Item2 + 0.5f + dInfo.dz * 0.5f) * cs;
+                            float hx = dInfo.dx == 0 ? 0.45f : 1.05f;
+                            float hz = dInfo.dz == 0 ? 0.45f : 1.05f;
+                            if (p.localBox.max.x > ex - hx && p.localBox.min.x < ex + hx &&
+                                p.localBox.max.z > ez - hz && p.localBox.min.z < ez + hz)
+                            {
+                                violations.Add($"{id} F{floorIdx}: Prop '{p.name}' ({p.asset}) narrows {kv.Value} portal at ({kv.Key.Item1},{kv.Key.Item2},{kv.Key.Item3}) below 0.90m (Issue #87).");
+                            }
+                        }
+                    }
+
+                    // 2. 2D capsule BFS connectivity across ALL portals (D_EXT/D_INT/OPEN) inside every room (>= 0.90m width!)
+                    foreach (var rkv in roomCells)
+                    {
+                        string rid = rkv.Key;
+                        List<(int x, int z)> cells = rkv.Value;
+                        if (cells.Count < 3) continue;
+                        var cellSet = new HashSet<(int x, int z)>(cells);
+
+                        int minGx = int.MaxValue, maxGx = int.MinValue, minGz = int.MaxValue, maxGz = int.MinValue;
+                        foreach (var c in cells)
+                        {
+                            if (c.x < minGx) minGx = c.x; if (c.x > maxGx) maxGx = c.x;
+                            if (c.z < minGz) minGz = c.z; if (c.z > maxGz) maxGz = c.z;
+                        }
+                        float roomMinX = ox + minGx * cs, roomMaxX = ox + (maxGx + 1) * cs;
+                        float roomMinZ = oz + minGz * cs, roomMaxZ = oz + (maxGz + 1) * cs;
+
+                        var obstacles = new List<(float minX, float maxX, float minZ, float maxZ)>();
+                        void AddWall(float ax, float az, float bx, float bz, float halfT)
+                        {
+                            float pad = halfT + capsuleRadius;
+                            obstacles.Add((Mathf.Min(ax, bx) - pad, Mathf.Max(ax, bx) + pad, Mathf.Min(az, bz) - pad, Mathf.Max(az, bz) + pad));
+                        }
+                        var portals = new List<(Vector2 c, Vector2 inDir, string kind)>();
+                        var seenP = new HashSet<(int, int)>();
+                        foreach (var c in cells)
+                        {
+                            float cMinX = ox + c.x * cs, cMaxX = cMinX + cs, cMinZ = oz + c.z * cs, cMaxZ = cMinZ + cs;
+                            foreach (var dd in dirs)
+                            {
+                                int nx = c.x + dd.dx, nz = c.z + dd.dz;
+                                if (cellSet.Contains((nx, nz)) && tiles[nz][nx] == "F") continue;
+                                bool isExt = nx < 0 || nx >= gw || nz < 0 || nz >= gd || tiles[nz][nx] == "0";
+                                float halfT = isExt ? 0.16f : 0.12f;
+                                float ex = ox + (c.x + 0.5f + dd.dx * 0.5f) * cs;
+                                float ez = oz + (c.z + 0.5f + dd.dz * 0.5f) * cs;
+                                if (openings.TryGetValue((c.x, c.z, dd.dir), out string opk) && (opk == "D_EXT" || opk == "D_INT" || opk == "OPEN"))
+                                {
+                                    var pk = (Mathf.RoundToInt(ex * 20f), Mathf.RoundToInt(ez * 20f));
+                                    if (seenP.Add(pk)) portals.Add((new Vector2(ex, ez), new Vector2(-dd.dx, -dd.dz), opk));
+                                    float carve = opk == "OPEN" ? 0.90f : 0.76f;
+                                    if (dd.dx == 0) { AddWall(cMinX, ez, ex - carve, ez, halfT); AddWall(ex + carve, ez, cMaxX, ez, halfT); }
+                                    else { AddWall(ex, cMinZ, ex, ez - carve, halfT); AddWall(ex, ez + carve, ex, cMaxZ, halfT); }
+                                }
+                                else
+                                {
+                                    if (dd.dx == 0) AddWall(cMinX, ez, cMaxX, ez, halfT);
+                                    else AddWall(ex, cMinZ, ex, cMaxZ, halfT);
+                                }
+                            }
+                        }
+                        if (portals.Count < 2) continue;
+
+                        bool hasPropInRoom = false;
+                        foreach (var p in floorProps)
+                        {
+                            Bounds b = p.localBox;
+                            if (b.max.x < roomMinX || b.min.x > roomMaxX || b.max.z < roomMinZ || b.min.z > roomMaxZ) continue;
+                            hasPropInRoom = true;
+                            obstacles.Add((b.min.x - capsuleRadius, b.max.x + capsuleRadius, b.min.z - capsuleRadius, b.max.z + capsuleRadius));
+                        }
+                        if (!hasPropInRoom) continue;
+                        if (floorLoots != null)
+                        {
+                            foreach (var lb in floorLoots)
+                            {
+                                if (lb.max.x < roomMinX || lb.min.x > roomMaxX || lb.max.z < roomMinZ || lb.min.z > roomMaxZ) continue;
+                                obstacles.Add((lb.min.x - capsuleRadius, lb.max.x + capsuleRadius, lb.min.z - capsuleRadius, lb.max.z + capsuleRadius));
+                            }
+                        }
+
+                        int gridW = Mathf.Max(1, Mathf.CeilToInt((roomMaxX - roomMinX) / step));
+                        int gridH = Mathf.Max(1, Mathf.CeilToInt((roomMaxZ - roomMinZ) / step));
+                        bool[] free = new bool[gridW * gridH];
+                        for (int gz = 0; gz < gridH; gz++)
+                        {
+                            float pz = roomMinZ + (gz + 0.5f) * step;
+                            int cz = Mathf.FloorToInt((pz - oz) / cs);
+                            for (int gx = 0; gx < gridW; gx++)
+                            {
+                                float px = roomMinX + (gx + 0.5f) * step;
+                                int cx = Mathf.FloorToInt((px - ox) / cs);
+                                if (!cellSet.Contains((cx, cz))) continue;
+                                bool blocked = false;
+                                for (int oi = 0; oi < obstacles.Count; oi++)
+                                {
+                                    var ob = obstacles[oi];
+                                    if (px >= ob.minX && px <= ob.maxX && pz >= ob.minZ && pz <= ob.maxZ) { blocked = true; break; }
+                                }
+                                if (!blocked) free[gz * gridW + gx] = true;
+                            }
+                        }
+
+                        int ClosestFree(Vector2 tgt)
+                        {
+                            int best = -1;
+                            float bestD2 = 0.55f * 0.55f;
+                            for (int gz = 0; gz < gridH; gz++)
+                            {
+                                float pz = roomMinZ + (gz + 0.5f) * step;
+                                for (int gx = 0; gx < gridW; gx++)
+                                {
+                                    int idx = gz * gridW + gx;
+                                    if (!free[idx]) continue;
+                                    float px = roomMinX + (gx + 0.5f) * step;
+                                    float d2 = (px - tgt.x) * (px - tgt.x) + (pz - tgt.y) * (pz - tgt.y);
+                                    if (d2 <= bestD2) { bestD2 = d2; best = idx; }
+                                }
+                            }
+                            return best;
+                        }
+
+                        var pNodes = new int[portals.Count];
+                        bool anyMissing = false;
+                        for (int pi = 0; pi < portals.Count; pi++)
+                        {
+                            pNodes[pi] = ClosestFree(portals[pi].c + portals[pi].inDir * 0.65f);
+                            if (pNodes[pi] < 0) anyMissing = true;
+                        }
+                        if (anyMissing)
+                        {
+                            violations.Add($"{id} F{floorIdx} {rid}: Portal probe blocked (<0.90m capsule clearance) by furniture (Issue #87).");
+                            continue;
+                        }
+
+                        bool[] vis = new bool[gridW * gridH];
+                        var q = new Queue<int>();
+                        vis[pNodes[0]] = true;
+                        q.Enqueue(pNodes[0]);
+                        int[] dxs = { 1, -1, 0, 0 };
+                        int[] dzs = { 0, 0, 1, -1 };
+                        while (q.Count > 0)
+                        {
+                            int cur = q.Dequeue();
+                            int cx = cur % gridW, cz = cur / gridW;
+                            for (int k = 0; k < 4; k++)
+                            {
+                                int nx = cx + dxs[k], nz = cz + dzs[k];
+                                if (nx < 0 || nx >= gridW || nz < 0 || nz >= gridH) continue;
+                                int ni = nz * gridW + nx;
+                                if (!free[ni] || vis[ni]) continue;
+                                vis[ni] = true;
+                                q.Enqueue(ni);
+                            }
+                        }
+                        for (int pi = 1; pi < pNodes.Length; pi++)
+                        {
+                            if (!vis[pNodes[pi]])
+                            {
+                                violations.Add($"{id} F{floorIdx} {rid}: Disconnected portals (0 <-> {pi}, {portals[0].kind} <-> {portals[pi].kind}) < 0.90m passage width (Issue #87).");
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            Assert.That(auditedBuildings, Is.GreaterThanOrEqualTo(50), $"{scenePath}: Expected >= 50 walkable buildings.");
+            Assert.That(checkedReportedBuilding, Is.True, $"{scenePath}: Missing reported building Walkable_res_w01_eichen_s1 (Issue #87).");
+            Assert.That(violations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {violations.Count} interior passage/stair clearance violation(s) (Issue #87):\n{FormatSample(violations)}");
+
+            string msg = $"[INTERIOR CLEARANCE AUDIT #87] {scenePath}: {auditedBuildings} walkable buildings, 0 blocked stairs/passages.";
+            TestContext.Out.WriteLine(msg);
+            Debug.Log(msg);
+        }
+
+        [Test]
+        public void Map01_ParcelGates_MatchFenceArchetypeAndHaveWalkableMeshCollider()
+        {
+            const string scenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+
+            GameObject env = GameObject.Find("Environment");
+            Assert.That(env, Is.Not.Null, $"{scenePath}: Missing Environment root.");
+            Transform dressing = env.transform.Find("SetDressing");
+            Assert.That(dressing, Is.Not.Null, $"{scenePath}: Missing SetDressing root.");
+
+            static string StripTrailingIndex(string s)
+            {
+                int us = s.LastIndexOf('_');
+                if (us > 0 && us + 1 < s.Length)
+                {
+                    bool allDigits = true;
+                    for (int i = us + 1; i < s.Length; i++)
+                        if (!char.IsDigit(s[i])) { allDigits = false; break; }
+                    if (allDigits) return s.Substring(0, us);
+                }
+                return s;
+            }
+
+            static string ExpectedGateForFence(string fenceAsset)
+            {
+                if (fenceAsset.IndexOf("Prop_Fence_MetalMesh_4m", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return "Prop_GardenGate_MetalMesh_Open_4m";
+                if (fenceAsset.IndexOf("Prop_Wall_GardenLow_4m", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return "Prop_GardenGate_BrickWall_Open_4m";
+                if (fenceAsset.IndexOf("Prop_Hedge_Trimmed_4m", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return "Prop_GardenGate_Hedge_Open_4m";
+                return "Prop_GardenGate_Open_4m";
+            }
+
+            var fencesByParcel = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+            var gatesByParcel = new Dictionary<string, List<(string goName, string assetName, Transform tf)>>(StringComparer.OrdinalIgnoreCase);
+            int totalGatesChecked = 0;
+            var violations = new List<string>();
+
+            foreach (Transform grp in dressing)
+            {
+                foreach (Transform item in grp)
+                {
+                    string n = item.name;
+                    string src = ResolveArchetypeName(item.gameObject);
+                    if (n.StartsWith("ParcelFence_", StringComparison.Ordinal))
+                    {
+                        string pid = StripTrailingIndex(n.Substring("ParcelFence_".Length));
+                        if (!fencesByParcel.TryGetValue(pid, out var set)) { set = new HashSet<string>(StringComparer.OrdinalIgnoreCase); fencesByParcel[pid] = set; }
+                        set.Add(src);
+                    }
+                    else if (n.StartsWith("ParcelGate_", StringComparison.Ordinal))
+                    {
+                        string pid = StripTrailingIndex(n.Substring("ParcelGate_".Length));
+                        if (!gatesByParcel.TryGetValue(pid, out var list)) { list = new List<(string, string, Transform)>(); gatesByParcel[pid] = list; }
+                        list.Add((n, src, item));
+                    }
+
+                    if (n.StartsWith("ParcelGate_", StringComparison.Ordinal) ||
+                        n.StartsWith("BackGardenGate_", StringComparison.Ordinal) ||
+                        n.StartsWith("AllotmentFenceGate_", StringComparison.Ordinal) ||
+                        n.StartsWith("BlockGardenFenceGate_", StringComparison.Ordinal))
+                    {
+                        totalGatesChecked++;
+                        bool hasWalkableMeshCol = false;
+                        foreach (MeshCollider mc in item.GetComponentsInChildren<MeshCollider>(false))
+                        {
+                            if (mc != null && !mc.convex && mc.enabled) { hasWalkableMeshCol = true; break; }
+                        }
+                        if (!hasWalkableMeshCol)
+                            violations.Add($"{n} ({src}): Missing enabled non-convex walkable MeshCollider (Issue #89).");
+                        if (item.GetComponent<BoxCollider>() != null)
+                            violations.Add($"{n} ({src}): Has blocking root BoxCollider instead of MeshCollider (Issue #89).");
+                    }
+                }
+            }
+
+            foreach (var kv in fencesByParcel)
+            {
+                if (kv.Value.Count > 1)
+                {
+                    violations.Add($"Parcel '{kv.Key}' mixes multiple fence archetypes: {string.Join(", ", kv.Value)} (Issue #89).");
+                }
+            }
+
+            int matchedParcelGates = 0;
+            foreach (var kv in gatesByParcel)
+            {
+                if (!fencesByParcel.TryGetValue(kv.Key, out var fenceSet) || fenceSet.Count == 0) continue;
+                string fenceAsset = null;
+                foreach (string f in fenceSet) { fenceAsset = f; break; }
+                string expectedGate = ExpectedGateForFence(fenceAsset);
+                foreach (var g in kv.Value)
+                {
+                    matchedParcelGates++;
+                    if (g.assetName.IndexOf(expectedGate, StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        violations.Add($"Parcel '{kv.Key}' gate '{g.goName}' uses '{g.assetName}', expected '{expectedGate}' matching fence '{fenceAsset}' (Issue #89).");
+                    }
+                }
+            }
+
+            Assert.That(fencesByParcel.Count, Is.GreaterThanOrEqualTo(15), $"{scenePath}: Expected >= 15 fenced parcels.");
+            Assert.That(totalGatesChecked, Is.GreaterThanOrEqualTo(5), $"{scenePath}: Expected >= 5 open garden gates.");
+            Assert.That(matchedParcelGates, Is.GreaterThanOrEqualTo(5), $"{scenePath}: Expected >= 5 ParcelGate_* matched against ParcelFence_*.");
+            Assert.That(violations.Count, Is.EqualTo(0),
+                $"{scenePath}: Found {violations.Count} fence/gate mismatch or collider violation(s) (Issue #89):\n{FormatSample(violations)}");
+
+            string msg = $"[GATE MATCH AUDIT #89] {scenePath}: {fencesByParcel.Count} parcels, {matchedParcelGates} matched ParcelGates, {totalGatesChecked} MeshCollider gates OK.";
+            TestContext.Out.WriteLine(msg);
+            Debug.Log(msg);
+        }
+
         private static int CountApocDressingProps(Transform root)
         {
             int count = 0;

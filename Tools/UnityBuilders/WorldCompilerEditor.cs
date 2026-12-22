@@ -4803,8 +4803,20 @@ public static class WorldCompilerEditor
             List<Bounds> lootBoundsLocal = (lootLocalBoundsPerFloor != null && lootLocalBoundsPerFloor.TryGetValue(floorIdx, out var lbList)) ? lbList : null;
             List<DoorClearanceSpec> floorDoors = doorClearancesPerFloor.TryGetValue(floorIdx, out var dc) ? dc : new List<DoorClearanceSpec>();
 
-            // Collect stair local positions on this floor for guaranteed clearance
+            // Collect stair local positions and stair cell coordinates on this floor for guaranteed clearance
             var stairLocalPositions = new List<Vector3>();
+            var stairCellsOnFloor = new HashSet<(int x, int z)>();
+            for (int z = 0; z < gd; z++)
+            {
+                for (int x = 0; x < gw; x++)
+                {
+                    if (rgrid[z][x] == "stairwell" || tiles[z][x] == "STAIR_TOP" ||
+                        tiles[z][x].StartsWith("STAIR_RUN", StringComparison.Ordinal))
+                    {
+                        stairCellsOnFloor.Add((x, z));
+                    }
+                }
+            }
             if (data.TryGetValue("stairs", out object stObj) && stObj is List<object> stList)
             {
                 foreach (object s in stList)
@@ -4815,17 +4827,23 @@ public static class WorldCompilerEditor
                     if (fromF == floorIdx)
                     {
                         var bc = (List<object>)st["bottomEntryCell"];
-                        stairLocalPositions.Add(new Vector3(ox + (Int(bc[0]) + 0.5f) * cs, fy, oz + (Int(bc[1]) + 0.5f) * cs));
+                        int bx = Int(bc[0]), bz = Int(bc[1]);
+                        stairCellsOnFloor.Add((bx, bz));
+                        stairLocalPositions.Add(new Vector3(ox + (bx + 0.5f) * cs, fy, oz + (bz + 0.5f) * cs));
                         foreach (object rc in (List<object>)st["runCells"])
                         {
                             var rcp = (List<object>)rc;
-                            stairLocalPositions.Add(new Vector3(ox + (Int(rcp[0]) + 0.5f) * cs, fy, oz + (Int(rcp[1]) + 0.5f) * cs));
+                            int rx = Int(rcp[0]), rz = Int(rcp[1]);
+                            stairCellsOnFloor.Add((rx, rz));
+                            stairLocalPositions.Add(new Vector3(ox + (rx + 0.5f) * cs, fy, oz + (rz + 0.5f) * cs));
                         }
                     }
                     if (toF == floorIdx)
                     {
                         var tc = (List<object>)st["topLandingCell"];
-                        stairLocalPositions.Add(new Vector3(ox + (Int(tc[0]) + 0.5f) * cs, fy, oz + (Int(tc[1]) + 0.5f) * cs));
+                        int tx = Int(tc[0]), tz = Int(tc[1]);
+                        stairCellsOnFloor.Add((tx, tz));
+                        stairLocalPositions.Add(new Vector3(ox + (tx + 0.5f) * cs, fy, oz + (tz + 0.5f) * cs));
                     }
                 }
             }
@@ -4849,6 +4867,8 @@ public static class WorldCompilerEditor
             }
 
             var openingsLookup = new Dictionary<(int, int, string), string>();
+            var floorOpenClearances = new List<DoorClearanceSpec>();
+            var seenOpenEdges = new HashSet<(int, int)>();
             if (fl.TryGetValue("openings", out object opsObj) && opsObj is List<object> opsList)
             {
                 foreach (object o in opsList)
@@ -4863,18 +4883,62 @@ public static class WorldCompilerEditor
                     {
                         string opp = opd == "N" ? "S" : opd == "S" ? "N" : opd == "E" ? "W" : "E";
                         openingsLookup[(opx + dinfo.dx, opz + dinfo.dz, opp)] = opk;
+
+                        // Issue #87: Track bilateral clearance specs for OPEN passages too (no swinging door leaf)
+                        if (opk == "OPEN")
+                        {
+                            Vector3 edgeLocal = new Vector3(
+                                ox + (opx + 0.5f + dinfo.dx * 0.5f) * cs,
+                                fy,
+                                oz + (opz + 0.5f + dinfo.dz * 0.5f) * cs);
+                            var edgeKey = (Mathf.RoundToInt(edgeLocal.x * 20f), Mathf.RoundToInt(edgeLocal.z * 20f));
+                            if (seenOpenEdges.Add(edgeKey))
+                            {
+                                Quaternion edgeRot = Quaternion.Euler(0f, dinfo.rotY, 0f);
+                                floorOpenClearances.Add(new DoorClearanceSpec
+                                {
+                                    CenterLocal = edgeLocal,
+                                    NormalLocal = edgeRot * Vector3.forward,
+                                    TangentLocal = edgeRot * Vector3.right,
+                                    HingeLocal = edgeLocal,
+                                    LeafTipLocal = edgeLocal,
+                                    FloorIndex = floorIdx,
+                                    IsExterior = false,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Identify doors directly adjacent to stairwell / bottomEntryCell / topLandingCell for extra clearance
+            var stairDoorIndices = new HashSet<int>();
+            for (int di = 0; di < floorDoors.Count; di++)
+            {
+                Vector3 dc = floorDoors[di].CenterLocal;
+                foreach (var sc in stairCellsOnFloor)
+                {
+                    float scx = ox + (sc.x + 0.5f) * cs;
+                    float scz = oz + (sc.z + 0.5f) * cs;
+                    if (Vector2.Distance(new Vector2(dc.x, dc.z), new Vector2(scx, scz)) <= cs * 0.78f)
+                    {
+                        stairDoorIndices.Add(di);
+                        break;
                     }
                 }
             }
 
             var placedPropsFloor = new List<Vector3>();
             var placedPropBoundsFloor = new List<Bounds>();
+            var placedPropLocalBoundsFloor = new List<Bounds>();
+            var floorLootLocalBounds = new List<Bounds>(loots.Count);
             var worldLootBounds = new List<Bounds>(loots.Count);
             if (lootBoundsLocal != null && lootBoundsLocal.Count > 0)
             {
                 Matrix4x4 buildingLocalToWorld = propsRoot.localToWorldMatrix;
                 for (int i = 0; i < lootBoundsLocal.Count; i++)
                 {
+                    floorLootLocalBounds.Add(lootBoundsLocal[i]);
                     Bounds lb = TransformBounds(buildingLocalToWorld, lootBoundsLocal[i]);
                     lb.Expand(new Vector3(0.16f, 0.08f, 0.16f));
                     worldLootBounds.Add(lb);
@@ -4884,6 +4948,7 @@ public static class WorldCompilerEditor
             {
                 for (int i = 0; i < loots.Count; i++)
                 {
+                    floorLootLocalBounds.Add(new Bounds(loots[i], new Vector3(1.06f, 0.75f, 0.78f)));
                     worldLootBounds.Add(new Bounds(propsRoot.TransformPoint(loots[i]), new Vector3(1.22f, 0.85f, 1.22f)));
                 }
             }
@@ -4895,10 +4960,47 @@ public static class WorldCompilerEditor
                 List<(int x, int z)> cells = rkv.Value;
                 if (cells.Count < 3) continue; // Keep tiny closets 100% open for navigation
 
+                int minGx = int.MaxValue, maxGx = int.MinValue, minGz = int.MaxValue, maxGz = int.MinValue;
+                var roomCellSet = new HashSet<(int x, int z)>(cells);
+                var seenRoomPortals = new HashSet<(int, int)>();
+                bool roomHasStairDoor = false;
+                for (int ci = 0; ci < cells.Count; ci++)
+                {
+                    int rx = cells[ci].x, rz = cells[ci].z;
+                    if (rx < minGx) minGx = rx;
+                    if (rx > maxGx) maxGx = rx;
+                    if (rz < minGz) minGz = rz;
+                    if (rz > maxGz) maxGz = rz;
+
+                    foreach (var dkv in DirInfo)
+                    {
+                        int nrx = rx + dkv.Value.dx;
+                        int nrz = rz + dkv.Value.dz;
+                        if (roomCellSet.Contains((nrx, nrz))) continue;
+                        if (openingsLookup.TryGetValue((rx, rz, dkv.Key), out string opk) &&
+                            (opk == "D_EXT" || opk == "D_INT" || opk == "OPEN"))
+                        {
+                            int mx = Mathf.RoundToInt((rx + 0.5f + dkv.Value.dx * 0.5f) * 2f);
+                            int mz = Mathf.RoundToInt((rz + 0.5f + dkv.Value.dz * 0.5f) * 2f);
+                            if (seenRoomPortals.Add((mx, mz)) && stairCellsOnFloor.Contains((nrx, nrz)))
+                            {
+                                roomHasStairDoor = true;
+                            }
+                        }
+                    }
+                }
+                int roomWidthCells = maxGx - minGx + 1;
+                int roomDepthCells = maxGz - minGz + 1;
+                int roomPortalCount = seenRoomPortals.Count;
+
                 string rtype = roomsMeta.TryGetValue(rid, out object rmObj) && rmObj is Dictionary<string, object> rm
                     ? Str(rm["roomType"])
                     : rid;
-                string[] palette = PickPropPaletteForRoomType(rtype, isPipelineV4);
+                string[] palette = PickPropPaletteForRoomType(rtype, isPipelineV4, cells.Count);
+                bool isKitchen = rtype.IndexOf("kitchen", StringComparison.OrdinalIgnoreCase) >= 0;
+                bool isNarrowPassThroughKitchen = isKitchen &&
+                    ((roomPortalCount >= 2 && (roomWidthCells <= 2 || roomDepthCells <= 2)) ||
+                     (roomHasStairDoor && cells.Count <= 6));
                 bool isBedroom = rtype.IndexOf("bedroom", StringComparison.OrdinalIgnoreCase) >= 0;
                 bool isClassroom = rtype.IndexOf("classroom", StringComparison.OrdinalIgnoreCase) >= 0;
                 bool isSchoolOrGym = isClassroom || rtype.IndexOf("teachers_lounge", StringComparison.OrdinalIgnoreCase) >= 0 || rtype.IndexOf("gym_court", StringComparison.OrdinalIgnoreCase) >= 0;
@@ -4906,6 +5008,24 @@ public static class WorldCompilerEditor
                 int roomPlaced = 0;
                 bool roomHasBed = false;
                 bool roomHasChalkboard = false;
+
+                // Baseline reachable loot crates before placing furniture in this room (Issue #87)
+                AreRoomPortalsWalkablyConnected(
+                    null,
+                    placedPropLocalBoundsFloor,
+                    floorLootLocalBounds,
+                    rid,
+                    ox,
+                    oz,
+                    cs,
+                    gw,
+                    gd,
+                    tiles,
+                    rgrid,
+                    openingsLookup,
+                    cells,
+                    null,
+                    out HashSet<int> baselineReachableLoots);
 
                 // Evaluate candidate wall-hugging slots (back/headboard flush against solid wall, front facing room interior!)
                 foreach (var cell in cells)
@@ -4948,9 +5068,14 @@ public static class WorldCompilerEditor
                             string propFbx = palette[(startIdx + pi) % palette.Length];
                             bool propIsBed = propFbx.IndexOf("Bed", StringComparison.OrdinalIgnoreCase) >= 0;
                             bool propIsChalkboard = propFbx.IndexOf("Chalkboard", StringComparison.OrdinalIgnoreCase) >= 0;
+                            bool propIsDiningTable = propFbx.IndexOf("DiningTableSet", StringComparison.OrdinalIgnoreCase) >= 0;
+                            bool propIsSofaTable = propFbx.IndexOf("SofaTable", StringComparison.OrdinalIgnoreCase) >= 0;
                             // BUG-023: never stack two beds end-to-end in the same bedroom; max 1 chalkboard per classroom!
                             if (propIsBed && roomHasBed) continue;
                             if (propIsChalkboard && roomHasChalkboard) continue;
+                            // Issue #87: bulky center furniture is forbidden in compact rooms (<6 cells) or narrow pass-through kitchens!
+                            if ((propIsDiningTable || propIsSofaTable) && cells.Count < 6) continue;
+                            if (propIsDiningTable && isNarrowPassThroughKitchen) continue;
 
                             Bounds localB = GetModelLocalBounds(propFbx, propBoundsCache);
                             float halfDepth = Mathf.Max(0.24f, localB.extents.z);
@@ -5018,27 +5143,49 @@ public static class WorldCompilerEditor
                                 }
 
                                 // 3. Hard BUG-028 DoorClearanceZone (1.80m x 1.65m bilateral + open leaf sweep) & Stair clearance!
-                                if (!exactBlocked && IsLocalBoxBlockedByDoorsOrStairs(unionLocalBounds, floorDoors, stairLocalPositions))
+                                if (!exactBlocked && IsLocalBoxBlockedByDoorsOrStairs(unionLocalBounds, floorDoors, stairLocalPositions, stairClearHalf: 1.25f))
                                 {
                                     exactBlocked = true;
                                 }
 
-                                // 3b. Hard Check-E radial clearance (>= 1.32m from EVERY doorway center AND hinge on this floor!)
+                                // 3a. Issue #87: Bilateral clearance for OPEN passages too!
+                                if (!exactBlocked && floorOpenClearances.Count > 0 &&
+                                    IsLocalBoxBlockedByDoorsOrStairs(unionLocalBounds, floorOpenClearances, null, doorHalfWidth: 0.90f, doorHalfDepth: 1.50f, leafPad: 0.0f))
+                                {
+                                    exactBlocked = true;
+                                }
+
+                                // 3b. Hard Check-E radial clearance (>= 1.32m from EVERY doorway center/hinge, >= 1.45m at stair doors, >= 1.15m at OPEN arches!)
                                 if (!exactBlocked)
                                 {
                                     for (int di = 0; di < floorDoors.Count; di++)
                                     {
                                         var fd = floorDoors[di];
+                                        float minDoorClear = stairDoorIndices.Contains(di) ? 1.45f : 1.32f;
                                         float cxC = Mathf.Clamp(fd.CenterLocal.x, unionLocalBounds.min.x, unionLocalBounds.max.x);
                                         float czC = Mathf.Clamp(fd.CenterLocal.z, unionLocalBounds.min.z, unionLocalBounds.max.z);
-                                        if (Vector2.Distance(new Vector2(fd.CenterLocal.x, fd.CenterLocal.z), new Vector2(cxC, czC)) < 1.32f)
+                                        if (Vector2.Distance(new Vector2(fd.CenterLocal.x, fd.CenterLocal.z), new Vector2(cxC, czC)) < minDoorClear)
                                         {
                                             exactBlocked = true;
                                             break;
                                         }
                                         float cxH = Mathf.Clamp(fd.HingeLocal.x, unionLocalBounds.min.x, unionLocalBounds.max.x);
                                         float czH = Mathf.Clamp(fd.HingeLocal.z, unionLocalBounds.min.z, unionLocalBounds.max.z);
-                                        if (Vector2.Distance(new Vector2(fd.HingeLocal.x, fd.HingeLocal.z), new Vector2(cxH, czH)) < 1.32f)
+                                        if (Vector2.Distance(new Vector2(fd.HingeLocal.x, fd.HingeLocal.z), new Vector2(cxH, czH)) < minDoorClear)
+                                        {
+                                            exactBlocked = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (!exactBlocked)
+                                {
+                                    for (int oi = 0; oi < floorOpenClearances.Count; oi++)
+                                    {
+                                        var od = floorOpenClearances[oi];
+                                        float cxO = Mathf.Clamp(od.CenterLocal.x, unionLocalBounds.min.x, unionLocalBounds.max.x);
+                                        float czO = Mathf.Clamp(od.CenterLocal.z, unionLocalBounds.min.z, unionLocalBounds.max.z);
+                                        if (Vector2.Distance(new Vector2(od.CenterLocal.x, od.CenterLocal.z), new Vector2(cxO, czO)) < 1.15f)
                                         {
                                             exactBlocked = true;
                                             break;
@@ -5073,6 +5220,27 @@ public static class WorldCompilerEditor
                                         }
                                     }
                                 }
+
+                                // 6. Issue #87: True 2D capsule BFS guard (0.20m grid, capsuleRadius=0.45m -> >= 0.90m passage!)
+                                if (!exactBlocked && !AreRoomPortalsWalkablyConnected(
+                                    unionLocalBounds,
+                                    placedPropLocalBoundsFloor,
+                                    floorLootLocalBounds,
+                                    rid,
+                                    ox,
+                                    oz,
+                                    cs,
+                                    gw,
+                                    gd,
+                                    tiles,
+                                    rgrid,
+                                    openingsLookup,
+                                    cells,
+                                    baselineReachableLoots,
+                                    out _))
+                                {
+                                    exactBlocked = true;
+                                }
                             }
 
                             if (exactBlocked)
@@ -5084,7 +5252,11 @@ public static class WorldCompilerEditor
                             MarkStaticModule(prop);
                             MarkNotWalkableNavMeshModifier(prop);
                             placedPropsFloor.Add(cand);
-                            if (hasBounds) placedPropBoundsFloor.Add(unionWorldBounds);
+                            if (hasBounds)
+                            {
+                                placedPropBoundsFloor.Add(unionWorldBounds);
+                                placedPropLocalBoundsFloor.Add(unionLocalBounds);
+                            }
                             if (propIsBed) roomHasBed = true;
                             if (propIsChalkboard) roomHasChalkboard = true;
                             roomPlaced++;
@@ -5097,6 +5269,299 @@ public static class WorldCompilerEditor
                 }
             }
         }
+    }
+
+    private static bool AreRoomPortalsWalkablyConnected(
+        Bounds? candidateLocalBounds,
+        List<Bounds> existingPropLocalBounds,
+        List<Bounds> floorLootLocalBounds,
+        string rid,
+        float ox,
+        float oz,
+        float cs,
+        int gw,
+        int gd,
+        string[][] tiles,
+        string[][] rgrid,
+        Dictionary<(int, int, string), string> openingsLookup,
+        List<(int x, int z)> roomCells,
+        HashSet<int> requiredLootIndices,
+        out HashSet<int> reachableLootIndices)
+    {
+        reachableLootIndices = new HashSet<int>();
+        if (roomCells == null || roomCells.Count == 0) return true;
+
+        const float step = 0.20f;
+        const float capsuleRadius = 0.45f; // >= 0.90m clear passable width
+        const float extWallHalf = 0.16f;
+        const float intWallHalf = 0.12f;
+        const float doorHalfOpen = 0.76f;  // Mod_Door_Leaf DOOR_W = 1.52m
+        const float openHalfOpen = 0.90f;  // OPEN arch width = 1.80m
+
+        int minGx = int.MaxValue, maxGx = int.MinValue, minGz = int.MaxValue, maxGz = int.MinValue;
+        var cellSet = new HashSet<(int x, int z)>(roomCells);
+        for (int i = 0; i < roomCells.Count; i++)
+        {
+            var c = roomCells[i];
+            if (c.x < minGx) minGx = c.x;
+            if (c.x > maxGx) maxGx = c.x;
+            if (c.z < minGz) minGz = c.z;
+            if (c.z > maxGz) maxGz = c.z;
+        }
+
+        float roomMinX = ox + minGx * cs;
+        float roomMaxX = ox + (maxGx + 1) * cs;
+        float roomMinZ = oz + minGz * cs;
+        float roomMaxZ = oz + (maxGz + 1) * cs;
+
+        var portals = new List<(Vector2 center, Vector2 inward, string kind)>();
+        var seenPortals = new HashSet<(int, int)>();
+        var obstacles = new List<(float minX, float maxX, float minZ, float maxZ)>();
+
+        void AddWallSegment(float ax, float az, float bx, float bz, float halfT)
+        {
+            float pad = halfT + capsuleRadius;
+            obstacles.Add((
+                Mathf.Min(ax, bx) - pad,
+                Mathf.Max(ax, bx) + pad,
+                Mathf.Min(az, bz) - pad,
+                Mathf.Max(az, bz) + pad));
+        }
+
+        void AddInflatedBounds(Bounds b, float r)
+        {
+            if (b.max.x < roomMinX - r || b.min.x > roomMaxX + r || b.max.z < roomMinZ - r || b.min.z > roomMaxZ + r)
+                return;
+            obstacles.Add((b.min.x - r, b.max.x + r, b.min.z - r, b.max.z + r));
+        }
+
+        // Collect room wall jamb segments (with exact portal carvings) and portal inward probes
+        for (int i = 0; i < roomCells.Count; i++)
+        {
+            int cx = roomCells[i].x;
+            int cz = roomCells[i].z;
+            float cellMinX = ox + cx * cs;
+            float cellMaxX = cellMinX + cs;
+            float cellMinZ = oz + cz * cs;
+            float cellMaxZ = cellMinZ + cs;
+
+            foreach (var dkv in DirInfo)
+            {
+                int dx = dkv.Value.dx;
+                int dz = dkv.Value.dz;
+                int nx = cx + dx;
+                int nz = cz + dz;
+                if (cellSet.Contains((nx, nz)) && tiles[nz][nx] == "F") continue;
+
+                bool isExt = nx < 0 || nx >= gw || nz < 0 || nz >= gd || tiles[nz][nx] == "0";
+                float halfT = isExt ? extWallHalf : intWallHalf;
+                float ex = ox + (cx + 0.5f + dx * 0.5f) * cs;
+                float ez = oz + (cz + 0.5f + dz * 0.5f) * cs;
+
+                openingsLookup.TryGetValue((cx, cz, dkv.Key), out string opk);
+                bool isPortal = opk == "D_EXT" || opk == "D_INT" || opk == "OPEN";
+                if (isPortal)
+                {
+                    var pk = (Mathf.RoundToInt(ex * 20f), Mathf.RoundToInt(ez * 20f));
+                    if (seenPortals.Add(pk))
+                    {
+                        portals.Add((new Vector2(ex, ez), new Vector2(-dx, -dz), opk));
+                    }
+
+                    float carve = opk == "OPEN" ? openHalfOpen : doorHalfOpen;
+                    if (dx == 0)
+                    {
+                        AddWallSegment(cellMinX, ez, ex - carve, ez, halfT);
+                        AddWallSegment(ex + carve, ez, cellMaxX, ez, halfT);
+                    }
+                    else
+                    {
+                        AddWallSegment(ex, cellMinZ, ex, ez - carve, halfT);
+                        AddWallSegment(ex, ez + carve, ex, cellMaxZ, halfT);
+                    }
+                }
+                else
+                {
+                    if (dx == 0) AddWallSegment(cellMinX, ez, cellMaxX, ez, halfT);
+                    else AddWallSegment(ex, cellMinZ, ex, cellMaxZ, halfT);
+                }
+            }
+        }
+
+        if (candidateLocalBounds.HasValue)
+            AddInflatedBounds(candidateLocalBounds.Value, capsuleRadius);
+
+        if (existingPropLocalBounds != null)
+        {
+            for (int i = 0; i < existingPropLocalBounds.Count; i++)
+                AddInflatedBounds(existingPropLocalBounds[i], capsuleRadius);
+        }
+
+        var roomLootIndices = new List<int>();
+        if (floorLootLocalBounds != null)
+        {
+            for (int i = 0; i < floorLootLocalBounds.Count; i++)
+            {
+                Bounds lb = floorLootLocalBounds[i];
+                AddInflatedBounds(lb, capsuleRadius);
+                int lgx = Mathf.FloorToInt((lb.center.x - ox) / cs);
+                int lgz = Mathf.FloorToInt((lb.center.z - oz) / cs);
+                if (cellSet.Contains((lgx, lgz)))
+                    roomLootIndices.Add(i);
+            }
+        }
+
+        if (portals.Count == 0) return true;
+
+        int gridW = Mathf.Max(1, Mathf.CeilToInt((roomMaxX - roomMinX) / step));
+        int gridH = Mathf.Max(1, Mathf.CeilToInt((roomMaxZ - roomMinZ) / step));
+        bool[] free = new bool[gridW * gridH];
+
+        for (int gz = 0; gz < gridH; gz++)
+        {
+            float pz = roomMinZ + (gz + 0.5f) * step;
+            int cellZ = Mathf.FloorToInt((pz - oz) / cs);
+            for (int gx = 0; gx < gridW; gx++)
+            {
+                float px = roomMinX + (gx + 0.5f) * step;
+                int cellX = Mathf.FloorToInt((px - ox) / cs);
+                if (!cellSet.Contains((cellX, cellZ))) continue;
+
+                bool blocked = false;
+                for (int oi = 0; oi < obstacles.Count; oi++)
+                {
+                    var ob = obstacles[oi];
+                    if (px >= ob.minX && px <= ob.maxX && pz >= ob.minZ && pz <= ob.maxZ)
+                    {
+                        blocked = true;
+                        break;
+                    }
+                }
+                if (!blocked) free[gz * gridW + gx] = true;
+            }
+        }
+
+        int FindClosestFreeNode(Vector2 target, float maxRadius)
+        {
+            float maxR2 = maxRadius * maxRadius;
+            int bestIdx = -1;
+            float bestD2 = maxR2;
+            int ix0 = Mathf.Clamp(Mathf.FloorToInt((target.x - maxRadius - roomMinX) / step), 0, gridW - 1);
+            int ix1 = Mathf.Clamp(Mathf.CeilToInt((target.x + maxRadius - roomMinX) / step), 0, gridW - 1);
+            int iz0 = Mathf.Clamp(Mathf.FloorToInt((target.y - maxRadius - roomMinZ) / step), 0, gridH - 1);
+            int iz1 = Mathf.Clamp(Mathf.CeilToInt((target.y + maxRadius - roomMinZ) / step), 0, gridH - 1);
+            for (int gz = iz0; gz <= iz1; gz++)
+            {
+                float pz = roomMinZ + (gz + 0.5f) * step;
+                float dz = pz - target.y;
+                for (int gx = ix0; gx <= ix1; gx++)
+                {
+                    int idx = gz * gridW + gx;
+                    if (!free[idx]) continue;
+                    float px = roomMinX + (gx + 0.5f) * step;
+                    float dx = px - target.x;
+                    float d2 = dx * dx + dz * dz;
+                    if (d2 <= bestD2)
+                    {
+                        bestD2 = d2;
+                        bestIdx = idx;
+                    }
+                }
+            }
+            return bestIdx;
+        }
+
+        var portalNodes = new int[portals.Count];
+        for (int pi = 0; pi < portals.Count; pi++)
+        {
+            Vector2 probe = portals[pi].center + portals[pi].inward * 0.65f;
+            int node = FindClosestFreeNode(probe, 0.55f);
+            if (node < 0)
+            {
+                // Baseline check may tolerate no candidate blocking, but candidate prop must NEVER seal any portal
+                if (candidateLocalBounds.HasValue) return false;
+            }
+            portalNodes[pi] = node;
+        }
+
+        int startNode = -1;
+        for (int pi = 0; pi < portalNodes.Length; pi++)
+        {
+            if (portalNodes[pi] >= 0) { startNode = portalNodes[pi]; break; }
+        }
+        if (startNode < 0) return !candidateLocalBounds.HasValue;
+
+        bool[] visited = new bool[gridW * gridH];
+        var queue = new Queue<int>(256);
+        visited[startNode] = true;
+        queue.Enqueue(startNode);
+        int[] dxs = { 1, -1, 0, 0 };
+        int[] dzs = { 0, 0, 1, -1 };
+
+        while (queue.Count > 0)
+        {
+            int cur = queue.Dequeue();
+            int cgx = cur % gridW;
+            int cgz = cur / gridW;
+            for (int k = 0; k < 4; k++)
+            {
+                int ngx = cgx + dxs[k];
+                int ngz = cgz + dzs[k];
+                if (ngx < 0 || ngx >= gridW || ngz < 0 || ngz >= gridH) continue;
+                int nIdx = ngz * gridW + ngx;
+                if (!free[nIdx] || visited[nIdx]) continue;
+                visited[nIdx] = true;
+                queue.Enqueue(nIdx);
+            }
+        }
+
+        for (int pi = 0; pi < portalNodes.Length; pi++)
+        {
+            if (portalNodes[pi] < 0 || !visited[portalNodes[pi]])
+                return false;
+        }
+
+        // Check reachable loot crates in this room (capsule center within 0.85m of unexpanded crate XZ AABB)
+        for (int li = 0; li < roomLootIndices.Count; li++)
+        {
+            int lootIdx = roomLootIndices[li];
+            Bounds lb = floorLootLocalBounds[lootIdx];
+            bool lootOk = false;
+            float reachPad = 0.85f;
+            int ix0 = Mathf.Clamp(Mathf.FloorToInt((lb.min.x - reachPad - roomMinX) / step), 0, gridW - 1);
+            int ix1 = Mathf.Clamp(Mathf.CeilToInt((lb.max.x + reachPad - roomMinX) / step), 0, gridW - 1);
+            int iz0 = Mathf.Clamp(Mathf.FloorToInt((lb.min.z - reachPad - roomMinZ) / step), 0, gridH - 1);
+            int iz1 = Mathf.Clamp(Mathf.CeilToInt((lb.max.z + reachPad - roomMinZ) / step), 0, gridH - 1);
+            for (int gz = iz0; gz <= iz1 && !lootOk; gz++)
+            {
+                float pz = roomMinZ + (gz + 0.5f) * step;
+                float cz = Mathf.Clamp(pz, lb.min.z, lb.max.z);
+                for (int gx = ix0; gx <= ix1; gx++)
+                {
+                    int idx = gz * gridW + gx;
+                    if (!visited[idx]) continue;
+                    float px = roomMinX + (gx + 0.5f) * step;
+                    float cx = Mathf.Clamp(px, lb.min.x, lb.max.x);
+                    float dx = px - cx, dz = pz - cz;
+                    if (dx * dx + dz * dz <= reachPad * reachPad)
+                    {
+                        lootOk = true;
+                        break;
+                    }
+                }
+            }
+            if (lootOk) reachableLootIndices.Add(lootIdx);
+        }
+
+        if (requiredLootIndices != null)
+        {
+            foreach (int reqIdx in requiredLootIndices)
+            {
+                if (!reachableLootIndices.Contains(reqIdx)) return false;
+            }
+        }
+
+        return true;
     }
 
     private static Bounds TransformBounds(Matrix4x4 mat, Bounds b)
@@ -5112,7 +5577,7 @@ public static class WorldCompilerEditor
         return res;
     }
 
-    private static string[] PickPropPaletteForRoomType(string roomType, bool isPipelineV4 = false)
+    private static string[] PickPropPaletteForRoomType(string roomType, bool isPipelineV4 = false, int roomCellCount = 999)
     {
         string rt = (roomType ?? string.Empty).ToLowerInvariant();
         if (isPipelineV4)
@@ -5126,9 +5591,18 @@ public static class WorldCompilerEditor
             if (rt.Contains("bedroom") || rt.Contains("apartment_bed"))
                 return new[] { $"{PropRoot}/Prop_DoubleBed_V3.fbx", $"{PropRoot}/Prop_Wardrobe_V4.fbx", $"{PropRoot}/Prop_Bed_V3.fbx" };
             if (rt.Contains("kitchen"))
+            {
+                // Issue #87: compact kitchens (< 6 cells) only receive wall-flush counters/boxes, never Prop_DiningTableSet_V4
+                if (roomCellCount < 6)
+                    return new[] { $"{PropRoot}/Prop_KitchenCounter_V3.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
                 return new[] { $"{PropRoot}/Prop_KitchenCounter_V3.fbx", $"{PropRoot}/Prop_DiningTableSet_V4.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx" };
+            }
             if (rt.Contains("living") || rt.Contains("residential") || rt.Contains("apartment") || rt.Contains("parish") || rt.Contains("waiting"))
+            {
+                if (roomCellCount < 6)
+                    return new[] { $"{PropRoot}/Prop_Wardrobe_V4.fbx", $"{PropRoot}/Prop_CardboardBoxes_V3.fbx", $"{PropRoot}/Prop_FilingCabinet_V3.fbx" };
                 return new[] { $"{PropRoot}/Prop_SofaTable_V3.fbx", $"{PropRoot}/Prop_DiningTableSet_V4.fbx", $"{PropRoot}/Prop_Wardrobe_V4.fbx" };
+            }
             if (rt.Contains("workshop") || rt.Contains("garage") || rt.Contains("hardware") || rt.Contains("garden_shed"))
                 return new[] { $"{PropRoot}/Prop_Workbench_V3.fbx", $"{PropRoot}/Prop_TippedShelf_V4.fbx", $"{PropRoot}/Prop_PalletStack_V3.fbx", $"{PropRoot}/Prop_StorageRack.fbx" };
             if (rt.Contains("storage") || rt.Contains("stock") || rt.Contains("parts") || rt.Contains("armory") || rt.Contains("electrical") || rt.Contains("pantry") || rt.Contains("alcove"))
@@ -5831,10 +6305,10 @@ public static class WorldCompilerEditor
             return true;
         }
 
-        // Helper: 4-sided closed garden enclosure with 1 open walkable garden gate (BUG-019, zero stray sticks!)
-        string openGardenGateFbx = $"{V2ModelRoot}/Prop_GardenGate_Open_4m.fbx";
+        // Helper: 4-sided closed garden enclosure with 1 matching open walkable garden gate (BUG-019, Issue #89)
         void TrySpawnClosedGardenPlot(Transform parent, string namePrefix, Vector2 center, float halfW, float halfD, string fenceFbx, int groupId, int gateSide)
         {
+            string matchingGateFbx = ResolveMatchingGardenGateFbx(fenceFbx);
             // Pre-check that the garden perimeter stays clear of roads and special zones before building walls
             Vector2[] checkCorners =
             {
@@ -5859,7 +6333,7 @@ public static class WorldCompilerEditor
                 {
                     float frac = (s + 0.5f) / segs;
                     Vector2 mid = Vector2.Lerp(start, end, frac);
-                    string segFbx = (s == gateIdx) ? openGardenGateFbx : fenceFbx;
+                    string segFbx = (s == gateIdx) ? matchingGateFbx : fenceFbx;
                     string segName = (s == gateIdx) ? $"{namePrefix}Gate" : namePrefix;
                     TrySpawnFenceSegment(parent, segName, mid, edgeDir, segFbx, addCollider: true, groupId: groupId);
                 }
@@ -6291,8 +6765,9 @@ public static class WorldCompilerEditor
                             TrySpawnFenceSegment(parcelsNode, "FrontFence", segPos, dir, parcelFence, addCollider: true, groupId: parcelGroupId);
                         }
 
-                        // BUG-019: Complete closed backyard garden enclosure anchored to house rear corners + 1 open walkable garden gate!
-                        string rearFence = rng.NextDouble() < 0.55 ? $"{V2ModelRoot}/Prop_Hedge_Trimmed_4m.fbx" : $"{V2ModelRoot}/Prop_Fence_WoodPicket_4m.fbx";
+                        // BUG-019 / Issue #89: Closed backyard enclosure using the SAME fence type & matching gate as the parcel front!
+                        string rearFence = parcelFence;
+                        string rearGateFbx = ResolveMatchingGardenGateFbx(rearFence);
                         Vector2 backyardCenter = cand + toHouse * (maxToHouse + 6.4f);
                         if (IsClearOfRoadsAndPois(backyardCenter.x, backyardCenter.y, 4.5f, 5.5f) && IsClearOfSpecialZones(backyardCenter.x, backyardCenter.y, 2f))
                         {
@@ -6319,7 +6794,7 @@ public static class WorldCompilerEditor
                             {
                                 float lat = Mathf.Lerp(gardenLeft, gardenRight, (bIdx + 0.5f) / backSegs);
                                 Vector2 backSeg = cand + dir * lat + toHouse * gardenEndBack;
-                                string segFbx = (bIdx == gateSegIdx) ? openGardenGateFbx : rearFence;
+                                string segFbx = (bIdx == gateSegIdx) ? rearGateFbx : rearFence;
                                 string segName = (bIdx == gateSegIdx) ? "BackGardenGate" : "BackFence";
                                 TrySpawnFenceSegment(parcelsNode, segName, backSeg, dir, segFbx, addCollider: true, groupId: parcelGroupId);
                             }
@@ -6365,7 +6840,7 @@ public static class WorldCompilerEditor
             count += PopulateV4CadastralParcels(
                 v4ParcelsNode, streetNode, world, roads, outDrivewayPaints, outWalkwayPaints,
                 outV4PavedPolygons, seed, drivewayCarChance,
-                vehicleModels, fenceModels, openGardenGateFbx,
+                vehicleModels, fenceModels,
                 (p, n, m, d, f, col, gid) => TrySpawnFenceSegment(p, n, m, d, f, col, gid),
                 (p, n, pos, yaw, f, cat, col, align, maxD, yS, minPad, gid) => TrySpawnGroundedProp(p, n, pos, yaw, f, cat, col, align, maxD, yS, minPad, gid),
                 (p, n, pos, yaw, f, gid, clr, pad, elev, tilt) => TrySpawnVehicle(p, n, pos, yaw, f, gid, clr, pad, elev, tilt),
@@ -7404,6 +7879,20 @@ public static class WorldCompilerEditor
         return indices;
     }
 
+    private static string ResolveMatchingGardenGateFbx(string fenceFbx)
+    {
+        if (!string.IsNullOrEmpty(fenceFbx))
+        {
+            if (fenceFbx.IndexOf("Prop_Fence_MetalMesh_4m", StringComparison.OrdinalIgnoreCase) >= 0)
+                return $"{V2ModelRoot}/Prop_GardenGate_MetalMesh_Open_4m.fbx";
+            if (fenceFbx.IndexOf("Prop_Wall_GardenLow_4m", StringComparison.OrdinalIgnoreCase) >= 0)
+                return $"{V2ModelRoot}/Prop_GardenGate_BrickWall_Open_4m.fbx";
+            if (fenceFbx.IndexOf("Prop_Hedge_Trimmed_4m", StringComparison.OrdinalIgnoreCase) >= 0)
+                return $"{V2ModelRoot}/Prop_GardenGate_Hedge_Open_4m.fbx";
+        }
+        return $"{V2ModelRoot}/Prop_GardenGate_Open_4m.fbx";
+    }
+
     private static int PopulateV4CadastralParcels(
         Transform parcelsNode,
         Transform streetNode,
@@ -7416,7 +7905,6 @@ public static class WorldCompilerEditor
         float drivewayCarChance,
         string[] vehicleModels,
         string[] fenceModels,
-        string openGardenGateFbx,
         Func<Transform, string, Vector2, Vector2, string, bool, int, bool> trySpawnFenceSegment,
         Func<Transform, string, Vector2, float, string, PlacementCategory, bool, bool, float, float, float, int, bool> trySpawnGroundedProp,
         Func<Transform, string, Vector2, float, string, int, bool, float, float, bool, bool> trySpawnVehicle,
@@ -7497,6 +7985,7 @@ public static class WorldCompilerEditor
             }
 
             string parcelFence = fenceModels[Math.Abs(seed + bi * 13) % fenceModels.Length];
+            string matchingGateFbx = ResolveMatchingGardenGateFbx(parcelFence);
             bool gatePlaced = false;
 
             // Fence/hedge along lotPolygon edges with >= 3.8m gap at driveway, >= 2.0m gap at ALL walkway segments, open gate at gardenGate!
@@ -7537,7 +8026,7 @@ public static class WorldCompilerEditor
                         isGateSeg = true;
                         gatePlaced = true;
                     }
-                    string segFbx = isGateSeg ? openGardenGateFbx : parcelFence;
+                    string segFbx = isGateSeg ? matchingGateFbx : parcelFence;
                     string segName = isGateSeg ? $"ParcelGate_{id}" : $"ParcelFence_{id}";
                     if (trySpawnFenceSegment(parcelsNode, segName, mid, edgeDir, segFbx, true, parcelGroup))
                     {
@@ -14541,7 +15030,7 @@ public static class WorldCompilerEditor
             assetPath.IndexOf("Prop_EntranceCanopy", StringComparison.OrdinalIgnoreCase) >= 0 ||
             assetPath.IndexOf("Prop_CampTent_V4", StringComparison.OrdinalIgnoreCase) >= 0;
         bool useMeshCollider = assetPath.IndexOf("/Architecture/Modules/", StringComparison.OrdinalIgnoreCase) >= 0
-                            || assetPath.IndexOf("Prop_GardenGate_Open", StringComparison.OrdinalIgnoreCase) >= 0;
+                            || assetPath.IndexOf("Prop_GardenGate_", StringComparison.OrdinalIgnoreCase) >= 0;
         if (skipCoarseBoxCollider) addCollider = false;
         Bounds localBounds = new Bounds();
         bool hasLocalBounds = false;
