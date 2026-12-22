@@ -848,7 +848,7 @@ public static class WorldCompilerEditor
         var shots = new (string name, Vector3 posWorld, Vector3 lookWorld, bool relativeToTerrain, bool night)[]
         {
             ("01_overview_altstadt_nw.png",            new Vector3(78f, 66f, 518f),       new Vector3(308f, 4f, 298f),       true, false),
-            ("02_marktplatz_rathaus_brunnen_day.png",  new Vector3(269f, 3.0f, 309f),     new Vector3(300f, 4.8f, 352f),     true, false),
+            ("02_marktplatz_rathaus_brunnen_day.png",  new Vector3(272f, 2.5f, 316f),     new Vector3(298f, 4.8f, 344f),     true, false),
             ("03_marktplatz_market_stalls_day.png",    new Vector3(316f, 2.5f, 319f),     new Vector3(270f, 2.2f, 270f),     true, false),
             ("04_grundschule_turnhalle_triage_day.png", new Vector3(158f, 3.4f, 388f),    new Vector3(190f, 4.8f, 424f),     true, false),
             ("05_turnhalle_lazarett_triage_day.png",   new Vector3(132f, 2.8f, 388f),     new Vector3(102f, 2.5f, 360f),     true, false),
@@ -7215,7 +7215,7 @@ public static class WorldCompilerEditor
         {
             count += BuildCurbsMeshForRoads(streetNode, roads, terrain, poiRects, drivewayCutouts, outDrivewayPaints, blockedSpecialZones, curbHeight, curbWidth, mats["Mat_CurbGranite"], isPipelineV4 ? v4AccessDriveways : null);
         }
-        count += BuildSharpSurfaceMeshes(streetNode, roads, terrain, poiRects, outDrivewayPaints, outWalkwayPaints, curbWidth, mats, isPipelineV4, v4PavedZonesJson, isPipelineV4 ? v4AccessDriveways : null, outWalkwayPolylines);
+        count += BuildSharpSurfaceMeshes(streetNode, roads, terrain, poiRects, outDrivewayPaints, outWalkwayPaints, curbWidth, mats, isPipelineV4, v4PavedZonesJson, isPipelineV4 ? v4AccessDriveways : null, outWalkwayPolylines, world);
 
         if (isPipelineV4 && v4TerraceCandidates != null && v4TerraceCandidates.Count > 0)
         {
@@ -10184,7 +10184,8 @@ public static class WorldCompilerEditor
         bool isPipelineV4 = false,
         List<Dictionary<string, object>> v4PavedZonesJson = null,
         List<(Vector2 a, Vector2 b, float halfWidth, string matKey, float uvScale)> v4AccessDriveways = null,
-        List<(List<Vector2> pts, float halfWidth)> walkwayPolylines = null)
+        List<(List<Vector2> pts, float halfWidth)> walkwayPolylines = null,
+        Dictionary<string, object> world = null)
     {
         string sceneName = EditorSceneManager.GetActiveScene().name;
         int createdMeshes = 0;
@@ -11103,6 +11104,30 @@ public static class WorldCompilerEditor
                 return asphaltMat;
             }
 
+            // Pre-collect exact building footprint OBBs shrunk inward by 0.25m so PavedZone triangles never poke through building interiors while exterior walls/thresholds stay flush
+            var shrunkBuildingObbs = new List<WorldObb2D>();
+            if (world != null)
+            {
+                void CollectFootprintObbs(string listKey)
+                {
+                    if (!world.TryGetValue(listKey, out object lObj) || !(lObj is List<object> bList)) return;
+                    foreach (object bo in bList)
+                    {
+                        if (!(bo is Dictionary<string, object> bd)) continue;
+                        if (!bd.TryGetValue("center", out object cObj) || !(cObj is List<object> cArr) || cArr.Count < 2) continue;
+                        if (!bd.TryGetValue("footprintMeters", out object fpObj) || !(fpObj is List<object> fpArr) || fpArr.Count < 2) continue;
+                        float cx = Num(cArr[0]);
+                        float cz = Num(cArr[1]);
+                        float hw = Mathf.Max(0.10f, Num(fpArr[0]) * 0.5f - 0.25f);
+                        float hd = Mathf.Max(0.10f, Num(fpArr[1]) * 0.5f - 0.25f);
+                        float rotY = bd.TryGetValue("rotationY", out object rObj) && rObj != null ? Num(rObj) : 0f;
+                        shrunkBuildingObbs.Add(WorldObb2D.FromCenterExtentsYaw(cx, cz, hw, hd, rotY));
+                    }
+                }
+                CollectFootprintObbs("pois");
+                CollectFootprintObbs("archetypeBuildings");
+            }
+
             for (int zi = 0; zi < v4PavedZonesJson.Count; zi++)
             {
                 var pz = v4PavedZonesJson[zi];
@@ -11180,6 +11205,21 @@ public static class WorldCompilerEditor
                     Vector2 pa = ProjectPointOutOfRoads(tr.a, includeSideStreets: true, includeAlleys: true, skipRoadIdx: -1, targetMargin: 0.02f);
                     Vector2 pb = ProjectPointOutOfRoads(tr.b, includeSideStreets: true, includeAlleys: true, skipRoadIdx: -1, targetMargin: 0.02f);
                     Vector2 pc = ProjectPointOutOfRoads(tr.c, includeSideStreets: true, includeAlleys: true, skipRoadIdx: -1, targetMargin: 0.02f);
+                    if (shrunkBuildingObbs.Count > 0)
+                    {
+                        Vector2 cen = (pa + pb + pc) * (1f / 3f);
+                        bool insideBuilding = false;
+                        for (int bi = 0; bi < shrunkBuildingObbs.Count; bi++)
+                        {
+                            WorldObb2D bObb = shrunkBuildingObbs[bi];
+                            if (bObb.ContainsPoint(cen.x, cen.y, margin: 0f))
+                            {
+                                insideBuilding = true;
+                                break;
+                            }
+                        }
+                        if (insideBuilding) continue;
+                    }
                     float ya = terrain.SampleHeight(new Vector3(pa.x, 0f, pa.y)) + yOff;
                     float yb = terrain.SampleHeight(new Vector3(pb.x, 0f, pb.y)) + yOff;
                     float yc = terrain.SampleHeight(new Vector3(pc.x, 0f, pc.y)) + yOff;
@@ -12030,7 +12070,13 @@ public static class WorldCompilerEditor
         float worldSize = Num(world["worldSizeMeters"]);
         float halfWorld = worldSize * 0.5f;
         string sectorId = Str(world["sectorId"]);
-        int sectorRiskTier = sectorId.IndexOf("altstadt", StringComparison.OrdinalIgnoreCase) >= 0 ? 2 : 1;
+        int sectorRiskTier = 1;
+        if (sectorId.IndexOf("sector_06", StringComparison.OrdinalIgnoreCase) >= 0) sectorRiskTier = 4;
+        else if (sectorId.IndexOf("sector_05", StringComparison.OrdinalIgnoreCase) >= 0) sectorRiskTier = 3;
+        else if (sectorId.IndexOf("sector_04", StringComparison.OrdinalIgnoreCase) >= 0) sectorRiskTier = 3;
+        else if (sectorId.IndexOf("sector_03", StringComparison.OrdinalIgnoreCase) >= 0) sectorRiskTier = 2;
+        else if (sectorId.IndexOf("altstadt", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 sectorId.IndexOf("sector_02", StringComparison.OrdinalIgnoreCase) >= 0) sectorRiskTier = 2;
 
         var playerSpawns = new List<Vector2>();
         if (world.TryGetValue("playerSpawns", out object spObj) && spObj is List<object> spList)
@@ -12053,8 +12099,10 @@ public static class WorldCompilerEditor
         }
 
         var natureZones = new List<(string kind, Vector2 center, float radius)>();
-        if (world.TryGetValue("dressingZones", out object dzObj) && dzObj is List<object> dzList)
+        bool hasDressingZones = false;
+        if (world.TryGetValue("dressingZones", out object dzObj) && dzObj is List<object> dzList && dzList.Count > 0)
         {
+            hasDressingZones = true;
             foreach (object o in dzList)
             {
                 var dz = (Dictionary<string, object>)o;
@@ -12063,6 +12111,42 @@ public static class WorldCompilerEditor
                 {
                     var c = (List<object>)dz["center"];
                     natureZones.Add((kind, new Vector2(Num(c[0]), Num(c[1])), Num(dz["radiusMeters"])));
+                }
+            }
+        }
+        // Pipeline v4 sectors (02-06) may omit dressingZones: derive zones from pavedZones & districts!
+        if (!hasDressingZones || natureZones.Count == 0)
+        {
+            if (world.TryGetValue("pavedZones", out object pzLootObj) && pzLootObj is List<object> pzLootList)
+            {
+                foreach (object po in pzLootList)
+                {
+                    if (!(po is Dictionary<string, object> pz)) continue;
+                    if (!pz.TryGetValue("center", out object cObj) || !(cObj is List<object> c) || c.Count < 2) continue;
+                    string pzKind = pz.TryGetValue("kind", out object kObj) && kObj != null ? Str(kObj) : string.Empty;
+                    float rad = 24f;
+                    if (pz.TryGetValue("sizeMeters", out object smObj) && smObj is List<object> sm && sm.Count >= 2)
+                    {
+                        rad = Mathf.Max(12f, Mathf.Max(Num(sm[0]), Num(sm[1])) * 0.5f);
+                    }
+                    string mappedKind = string.Equals(pzKind, "plaza", StringComparison.OrdinalIgnoreCase) ? "market_stalls" : "parking_lot";
+                    natureZones.Add((mappedKind, new Vector2(Num(c[0]), Num(c[1])), rad));
+                }
+            }
+            if (world.TryGetValue("districts", out object distLootObj) && distLootObj is List<object> distLootList)
+            {
+                foreach (object doObj in distLootList)
+                {
+                    if (!(doObj is Dictionary<string, object> dist)) continue;
+                    if (!dist.TryGetValue("center", out object cObj) || !(cObj is List<object> c) || c.Count < 2) continue;
+                    string theme = dist.TryGetValue("theme", out object thObj) && thObj != null ? Str(thObj) : string.Empty;
+                    float rad = dist.TryGetValue("radiusMeters", out object rmObj) && rmObj != null ? Num(rmObj) : 65f;
+                    string mappedKind = (theme.IndexOf("forest", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                         theme.IndexOf("wood", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                         theme.IndexOf("wall", StringComparison.OrdinalIgnoreCase) >= 0)
+                        ? "forest_edge"
+                        : "park_trees";
+                    natureZones.Add((mappedKind, new Vector2(Num(c[0]), Num(c[1])), rad));
                 }
             }
         }
@@ -12096,11 +12180,13 @@ public static class WorldCompilerEditor
         bool IsValidOutdoorGroundName(string hn)
         {
             return hn.StartsWith("ParkingLot_Asphalt", StringComparison.Ordinal)
+                || hn.StartsWith("PavedZone_", StringComparison.Ordinal)
                 || hn.StartsWith("Plazas_Cobble", StringComparison.Ordinal)
                 || hn.StartsWith("Driveways_Pavers", StringComparison.Ordinal)
                 || hn.StartsWith("Walkways_Pavers", StringComparison.Ordinal)
                 || hn.IndexOf("Sidewalk", StringComparison.OrdinalIgnoreCase) >= 0
-                || hn.IndexOf("Roads_Asphalt", StringComparison.OrdinalIgnoreCase) >= 0;
+                || hn.IndexOf("Roads_Asphalt", StringComparison.OrdinalIgnoreCase) >= 0
+                || hn.IndexOf("Roads_Cobble", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         bool IsValidIndoorFloorCollider(Collider col)
@@ -12225,34 +12311,50 @@ public static class WorldCompilerEditor
 
         if (dressingRoot != null)
         {
+            void ClassifyOutdoorLootProp(Transform item)
+            {
+                string n = item.name;
+                if (n.StartsWith("CurbParkedCar_RTW", StringComparison.Ordinal)) roadsideProps.Add((item, "Rettungswagen-Depot"));
+                else if (n.StartsWith("BusStop_", StringComparison.Ordinal)) roadsideProps.Add((item, "Bushaltestellen-Kiste"));
+                else if (n.StartsWith("WarnBarrier_", StringComparison.Ordinal) || n.StartsWith("Barricade_", StringComparison.Ordinal)) roadsideProps.Add((item, "Sperrposten-Kiste"));
+                else if (n.StartsWith("DrivewayCar_", StringComparison.Ordinal) || n.StartsWith("CurbParkedCar_", StringComparison.Ordinal)) roadsideProps.Add((item, "Straßenrand-Kiste"));
+                else if (n.StartsWith("LotVehicle_", StringComparison.Ordinal) || n.StartsWith("VignetteVeh_", StringComparison.Ordinal))
+                {
+                    roadsideProps.Add((item, "Parkplatz-Kiste"));
+                    industrialProps.Add((item, "Lieferfahrzeug-Cache"));
+                }
+                else if (n.StartsWith("GardenShed_", StringComparison.Ordinal) || n.StartsWith("AllotmentShed_", StringComparison.Ordinal) || n.StartsWith("BlockShed_", StringComparison.Ordinal)) gardenProps.Add((item, "Gartenhaus-Vorrat"));
+                else if (n.StartsWith("AllotmentProp_", StringComparison.Ordinal) || n.StartsWith("GardenProp_", StringComparison.Ordinal) || n.StartsWith("AllotmentBed_", StringComparison.Ordinal) || n.StartsWith("BlockBed_", StringComparison.Ordinal)) gardenProps.Add((item, "Parzellen-Versteck"));
+                else if (n.StartsWith("InfillContainer_", StringComparison.Ordinal)) industrialProps.Add((item, "Container-Depot"));
+                else if (n.StartsWith("IndPallet_", StringComparison.Ordinal)) industrialProps.Add((item, "Lagerplatz-Kiste"));
+                else if (n.StartsWith("TrashBox_", StringComparison.Ordinal)) industrialProps.Add((item, "Sammelbox-Cache"));
+                else if (n.StartsWith("MarketStall_", StringComparison.Ordinal)) industrialProps.Add((item, "Marktstand-Depot"));
+                else if (n.StartsWith("Nordwall_StoneWall_", StringComparison.Ordinal)) industrialProps.Add((item, "Stadtmauer-Cache"));
+                else if (n.StartsWith("ParkTree_", StringComparison.Ordinal) || n.StartsWith("InfillWoodTree_", StringComparison.Ordinal) || n.StartsWith("PerimeterForestTree_", StringComparison.Ordinal) || n.StartsWith("GroveTree", StringComparison.Ordinal)) treeProps.Add((item, "Waldlager-Kiste"));
+                else if (n.StartsWith("StreetProp_", StringComparison.Ordinal) || n.StartsWith("PlazaDetail_", StringComparison.Ordinal) || n.StartsWith("PoiYardProp_", StringComparison.Ordinal) || n.StartsWith("VignetteProp_", StringComparison.Ordinal))
+                {
+                    if (IsUtilityBoxOrBench(item, wantUtilityBox: true, wantBench: false)) industrialProps.Add((item, "Versorgungsbox-Depot"));
+                    else if (IsUtilityBoxOrBench(item, wantUtilityBox: false, wantBench: true)) parkProps.Add((item, "Parkbank-Spot"));
+                }
+            }
+
             foreach (Transform grp in dressingRoot)
             {
                 if (grp.name == "GroundCover_3D") continue;
+                if (grp.name == "StorytellingVignettes")
+                {
+                    foreach (Transform vig in grp)
+                    {
+                        foreach (Transform item in vig)
+                        {
+                            ClassifyOutdoorLootProp(item);
+                        }
+                    }
+                    continue;
+                }
                 foreach (Transform item in grp)
                 {
-                    string n = item.name;
-                    if (n.StartsWith("CurbParkedCar_RTW", StringComparison.Ordinal)) roadsideProps.Add((item, "Rettungswagen-Depot"));
-                    else if (n.StartsWith("BusStop_", StringComparison.Ordinal)) roadsideProps.Add((item, "Bushaltestellen-Kiste"));
-                    else if (n.StartsWith("WarnBarrier_", StringComparison.Ordinal) || n.StartsWith("Barricade_", StringComparison.Ordinal)) roadsideProps.Add((item, "Sperrposten-Kiste"));
-                    else if (n.StartsWith("DrivewayCar_", StringComparison.Ordinal) || n.StartsWith("CurbParkedCar_", StringComparison.Ordinal)) roadsideProps.Add((item, "Straßenrand-Kiste"));
-                    else if (n.StartsWith("LotVehicle_", StringComparison.Ordinal))
-                    {
-                        roadsideProps.Add((item, "Parkplatz-Kiste"));
-                        industrialProps.Add((item, "Lieferfahrzeug-Cache"));
-                    }
-                    else if (n.StartsWith("GardenShed_", StringComparison.Ordinal) || n.StartsWith("AllotmentShed_", StringComparison.Ordinal) || n.StartsWith("BlockShed_", StringComparison.Ordinal)) gardenProps.Add((item, "Gartenhaus-Vorrat"));
-                    else if (n.StartsWith("AllotmentProp_", StringComparison.Ordinal) || n.StartsWith("GardenProp_", StringComparison.Ordinal) || n.StartsWith("AllotmentBed_", StringComparison.Ordinal) || n.StartsWith("BlockBed_", StringComparison.Ordinal)) gardenProps.Add((item, "Parzellen-Versteck"));
-                    else if (n.StartsWith("InfillContainer_", StringComparison.Ordinal)) industrialProps.Add((item, "Container-Depot"));
-                    else if (n.StartsWith("IndPallet_", StringComparison.Ordinal)) industrialProps.Add((item, "Lagerplatz-Kiste"));
-                    else if (n.StartsWith("TrashBox_", StringComparison.Ordinal)) industrialProps.Add((item, "Sammelbox-Cache"));
-                    else if (n.StartsWith("MarketStall_", StringComparison.Ordinal)) industrialProps.Add((item, "Marktstand-Depot"));
-                    else if (n.StartsWith("Nordwall_StoneWall_", StringComparison.Ordinal)) industrialProps.Add((item, "Stadtmauer-Cache"));
-                    else if (n.StartsWith("ParkTree_", StringComparison.Ordinal) || n.StartsWith("InfillWoodTree_", StringComparison.Ordinal) || n.StartsWith("PerimeterForestTree_", StringComparison.Ordinal) || n.StartsWith("GroveTree", StringComparison.Ordinal)) treeProps.Add((item, "Waldlager-Kiste"));
-                    else if (n.StartsWith("StreetProp_", StringComparison.Ordinal) || n.StartsWith("PlazaDetail_", StringComparison.Ordinal) || n.StartsWith("PoiYardProp_", StringComparison.Ordinal))
-                    {
-                        if (IsUtilityBoxOrBench(item, wantUtilityBox: true, wantBench: false)) industrialProps.Add((item, "Versorgungsbox-Depot"));
-                        else if (IsUtilityBoxOrBench(item, wantUtilityBox: false, wantBench: true)) parkProps.Add((item, "Parkbank-Spot"));
-                    }
+                    ClassifyOutdoorLootProp(item);
                 }
             }
         }

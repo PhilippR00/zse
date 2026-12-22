@@ -5,8 +5,8 @@
   "maxElevationMeters": 40.0,
   "minHeightMeters": 3.074,
   "maxHeightMeters": 29.5815,
-  "maxTerrainSlopeDegrees": 76.5,
-  "meanTerrainSlopeDegrees": 6.47,
+  "maxTerrainSlopeDegrees": 61.24,
+  "meanTerrainSlopeDegrees": 6.43,
   "heightmapFile": "terrain_heightmap.raw",
   "splatmapFile": "terrain_splatmap.png",
   "pois": {
@@ -44,7 +44,7 @@
         14.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 10.7
+      "padElevationMeters": 11.05
     },
     "poi_markt_apotheke": {
       "center": [
@@ -56,7 +56,7 @@
         12.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 9.1
+      "padElevationMeters": 11.55
     },
     "poi_kirche_pfarrheim": {
       "center": [
@@ -68,7 +68,7 @@
         14.0
       ],
       "rotationY": 0.0,
-      "padElevationMeters": 21.65
+      "padElevationMeters": 18.2
     },
     "poi_postamt_ost": {
       "center": [

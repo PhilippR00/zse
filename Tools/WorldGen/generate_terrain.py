@@ -721,6 +721,51 @@ def generate_terrain(world_json_path: Path) -> dict:
                 "target_h": target_pz_h,
             })
 
+        # Align every POI belonging to a pavedZone (linkedPoiId, containedBuildingIds, or center inside polygon/OBB)
+        # to target_pz_h so zero POIs float on a tall plinth or sit sunken below their own plaza/yard.
+        poi_by_id = {p["id"]: p for p in data.get("pois", [])}
+        poi_to_pz_h: dict[str, float] = {}
+        for pz in paved_zones:
+            th_pz = pz_target_by_id[pz["id"]]
+            lp = pz.get("linkedPoiId")
+            if lp and lp in poi_by_id and lp not in poi_to_pz_h:
+                poi_to_pz_h[lp] = th_pz
+            for cid in pz.get("containedBuildingIds") or []:
+                if cid in poi_by_id and cid not in poi_to_pz_h:
+                    poi_to_pz_h[cid] = th_pz
+        for plan in paved_zone_plans:
+            pz_sdf = plan["sdf"]
+            th_pz = plan["target_h"]
+            for poi in data.get("pois", []):
+                pid = poi["id"]
+                if pid in poi_to_pz_h:
+                    continue
+                pcx_i = int(round(np.clip(float(poi["center"][0]) / world_size, 0.0, 1.0) * (res - 1)))
+                pcz_i = int(round(np.clip(float(poi["center"][1]) / world_size, 0.0, 1.0) * (res - 1)))
+                if pz_sdf[pcz_i, pcx_i] <= 0.0:
+                    poi_to_pz_h[pid] = th_pz
+
+        snapped_any_poi = False
+        for i, (pid, cur_h, sdf, fw, fd) in enumerate(poi_pad_records):
+            if pid not in poi_to_pz_h:
+                continue
+            if poi_by_id[pid].get("padElevationOverride") is not None:
+                continue
+            target_pz_h = float(poi_to_pz_h[pid])
+            if abs(cur_h - target_pz_h) > 0.05:
+                flat_w = (1.0 - _smoothstep(pad_buffer, pad_buffer + pad_blend, sdf)) * (~road_corridor_protected)
+                heights = heights * (1.0 - flat_w) + target_pz_h * flat_w
+                heights[sdf <= pad_buffer] = target_pz_h
+                poi_pad_records[i] = (pid, target_pz_h, sdf, fw, fd)
+                poi_target_by_id[pid] = round(target_pz_h, 4)
+                pad_metadata["pois"][pid]["padElevationMeters"] = round(target_pz_h, 4)
+                snapped_any_poi = True
+        if snapped_any_poi:
+            for target_plaza_h, plaza_sdf in plaza_pad_records:
+                heights[plaza_sdf <= 0.5] = target_plaza_h
+            for _, target_h, sdf, _, _ in poi_pad_records:
+                heights[sdf <= pad_buffer] = target_h
+
     # 3b. Guarantee millimeter-flat pads for ALL Pipeline v4 archetypeBuildings (without disturbing POI/plaza pads)
     poi_protected = np.zeros((res, res), dtype=bool)
     for _, _, sdf, _, _ in poi_pad_records:
