@@ -477,7 +477,7 @@ namespace ZSE.Core.Simulation
                         subtitle = "Gleisfeld, Rangierhallen & Militär-Posten",
                         sceneName = "Map05_Bahnhof",
                         travelMode = "Vehicle",
-                        isPlayableInBuild = false,
+                        isPlayableInBuild = true,
                         riskLevel = 4,
                         riskLabel = "SEHR HOCH",
                         raidTempoLabel = "Hochdruck (35:00 Min)",

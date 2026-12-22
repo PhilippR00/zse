@@ -798,12 +798,6 @@
           "kind": "D_INT"
         },
         {
-          "x": 5,
-          "z": 4,
-          "dir": "S",
-          "kind": "D_INT"
-        },
-        {
           "x": 4,
           "z": 5,
           "dir": "S",
@@ -848,8 +842,8 @@
           "label": "Zugfunk-Zentrale"
         },
         {
-          "x": 3,
-          "z": 1,
+          "x": 6,
+          "z": 3,
           "kind": "LOOT_TECH",
           "label": "Stellpult-Optik"
         }

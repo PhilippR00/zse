@@ -20,5 +20,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/Map04_Klinik.unity
     guid: ba72145ce3584a24bbb341f1834edd26
+  - enabled: 1
+    path: Assets/_Project/Scenes/Map05_Bahnhof.unity
+    guid: 5c560421aacfa28488a699d37fe412fd
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

@@ -233,7 +233,7 @@ namespace ZSE.Tests.PlayMode
                 Assert.That(ui.ActiveTab, Is.EqualTo(tabPairs[i].tab));
             }
 
-            // Return to Deploy tab and verify all 6 sector pins (3 Foot, 3 Vehicle, Sectors 01..04 deployable)
+            // Return to Deploy tab and verify all 6 sector pins (3 Foot, 3 Vehicle, Sectors 01..05 deployable)
             ClickButton(ui.Root.Q<Button>("tab-deploy"));
             yield return null;
 
@@ -253,7 +253,7 @@ namespace ZSE.Tests.PlayMode
 
             Assert.That(footCount, Is.EqualTo(3), "Expected 3 Foot sectors.");
             Assert.That(vehicleCount, Is.EqualTo(3), "Expected 3 Vehicle sectors.");
-            Assert.That(playableCount, Is.EqualTo(4), "Sectors 01, 02, 03 and 04 should be playable in this build.");
+            Assert.That(playableCount, Is.EqualTo(5), "Sectors 01, 02, 03, 04 and 05 should be playable in this build.");
 
             // Verify locked sectors block deploy
             Button startRaidBtn = ui.Root.Q<Button>("deploy-start-raid-button");
