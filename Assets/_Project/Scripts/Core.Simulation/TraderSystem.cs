@@ -574,6 +574,18 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public static class TraderService
     {
+        public static int ComputeBuyOfferPriceCredits(TraderOfferDefinition offer, PlayerProgressionModifiers progressionModifiers = null)
+        {
+            if (offer == null || offer.PriceCredits <= 0)
+            {
+                return 0;
+            }
+
+            return progressionModifiers != null
+                ? progressionModifiers.ApplyTraderBuyDiscount(offer.PriceCredits)
+                : offer.PriceCredits;
+        }
+
         public static bool CanBuyOffer(
             PlayerProfileState profile,
             string traderId,
@@ -581,7 +593,8 @@ namespace ZSE.Core.Simulation
             TraderCatalogConfig tradersConfig,
             ItemsAndLoadoutsConfig itemsConfig,
             out TradeFailureReason failureReason,
-            out string reasonDe)
+            out string reasonDe,
+            PlayerProgressionModifiers progressionModifiers = null)
         {
             failureReason = TradeFailureReason.None;
             reasonDe = string.Empty;
@@ -631,13 +644,14 @@ namespace ZSE.Core.Simulation
                 return false;
             }
 
-            if (profile.Credits < offer.PriceCredits)
+            int effectivePrice = ComputeBuyOfferPriceCredits(offer, progressionModifiers);
+            if (profile.Credits < effectivePrice)
             {
                 failureReason = TradeFailureReason.InsufficientCredits;
                 reasonDe = string.Format(
                     CultureInfo.InvariantCulture,
                     "Nicht genug Credits ({0} CR benötigt, {1} CR vorhanden).",
-                    offer.PriceCredits,
+                    effectivePrice,
                     profile.Credits);
                 return false;
             }
@@ -663,7 +677,8 @@ namespace ZSE.Core.Simulation
             string traderId,
             string offerId,
             TraderCatalogConfig tradersConfig,
-            ItemsAndLoadoutsConfig itemsConfig)
+            ItemsAndLoadoutsConfig itemsConfig,
+            PlayerProgressionModifiers progressionModifiers = null)
         {
             TraderCatalogConfig tCfg = tradersConfig ?? TraderCatalogConfig.Default();
             ItemsAndLoadoutsConfig iCfg = itemsConfig ?? ItemsAndLoadoutsConfig.Default();
@@ -673,7 +688,7 @@ namespace ZSE.Core.Simulation
                 ? trader.GetReputationLevel(profile.GetTraderVolume(trader.TraderId))
                 : 1;
 
-            if (!CanBuyOffer(profile, traderId, offerId, tCfg, iCfg, out TradeFailureReason fail, out string reasonDe))
+            if (!CanBuyOffer(profile, traderId, offerId, tCfg, iCfg, out TradeFailureReason fail, out string reasonDe, progressionModifiers))
             {
                 return new TradeTransactionResult(
                     succeeded: false,
@@ -688,8 +703,10 @@ namespace ZSE.Core.Simulation
                     messageDe: reasonDe);
             }
 
+            int effectivePrice = ComputeBuyOfferPriceCredits(offer, progressionModifiers);
+
             // Atomic commit: grid space and credits were verified above
-            if (!profile.TrySpendCredits(offer.PriceCredits))
+            if (!profile.TrySpendCredits(effectivePrice))
             {
                 return new TradeTransactionResult(false, true, TradeFailureReason.InsufficientCredits,
                     trader.TraderId, offer.ItemId, 0, 0, repBefore, repBefore, "Nicht genug Credits.");
@@ -698,12 +715,12 @@ namespace ZSE.Core.Simulation
             if (!profile.TryAddToStashAtomic(offer.ItemId, offer.BundleQuantity))
             {
                 // Roll back credits if anything unexpected blocked grid placement
-                profile.AddCredits(offer.PriceCredits);
+                profile.AddCredits(effectivePrice);
                 return new TradeTransactionResult(false, true, TradeFailureReason.InsufficientStashSpace,
                     trader.TraderId, offer.ItemId, 0, 0, repBefore, repBefore, "Kein freier Rasterplatz im Stash.");
             }
 
-            profile.AddTraderVolume(trader.TraderId, offer.PriceCredits);
+            profile.AddTraderVolume(trader.TraderId, effectivePrice);
             int repAfter = trader.GetReputationLevel(profile.GetTraderVolume(trader.TraderId));
             string itemName = iCfg.GetDisplayName(offer.ItemId);
 
@@ -713,7 +730,7 @@ namespace ZSE.Core.Simulation
                     "Gekauft: {0}× {1} (-{2} CR) · RUF-AUFSTIEG STUFE {3} bei {4}!",
                     offer.BundleQuantity,
                     itemName,
-                    offer.PriceCredits,
+                    effectivePrice,
                     repAfter,
                     trader.DisplayName)
                 : string.Format(
@@ -721,7 +738,7 @@ namespace ZSE.Core.Simulation
                     "Gekauft: {0}× {1} für {2} CR.",
                     offer.BundleQuantity,
                     itemName,
-                    offer.PriceCredits);
+                    effectivePrice);
 
             return new TradeTransactionResult(
                 succeeded: true,
@@ -730,7 +747,7 @@ namespace ZSE.Core.Simulation
                 traderId: trader.TraderId,
                 itemId: offer.ItemId,
                 quantity: offer.BundleQuantity,
-                creditsDelta: -offer.PriceCredits,
+                creditsDelta: -effectivePrice,
                 repLevelBefore: repBefore,
                 repLevelAfter: repAfter,
                 messageDe: msg);

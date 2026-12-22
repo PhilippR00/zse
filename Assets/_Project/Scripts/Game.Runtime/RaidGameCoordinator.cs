@@ -564,6 +564,7 @@ namespace ZSE.Game.Runtime
             if (_atmosphere != null)
             {
                 _atmosphere.ResetForRaid(timeOfDay);
+                _atmosphere.ApplyProgressionModifiers(_activeProgressionModifiers);
                 if (timeOfDay == RaidTimeOfDayPreset.QuarantineNight && _atmosphere.HasBattery)
                 {
                     _atmosphere.SetFlashlight(true);
@@ -735,8 +736,8 @@ namespace ZSE.Game.Runtime
 
             _atmosphereController.ClearManualTacticalLightOverride();
             bool upgraded = _combatBridge != null && _combatBridge.IsTacticalLightEquippedAndActive;
-            float rangeMul = upgraded ? _combatBridge.ActiveTacticalLightRangeMultiplier : 1.0f;
-            _atmosphereController.SetTacticalLightUpgrade(upgraded, rangeMul, upgraded ? 1.30f : 1.0f);
+            float modRangeMul = upgraded ? _combatBridge.ActiveTacticalLightRangeMultiplier : 1.0f;
+            _atmosphereController.SetTacticalLightUpgrade(upgraded, modRangeMul, upgraded ? 1.30f : 1.0f);
             _atmosphereController.ClearManualTacticalLightOverride();
         }
 

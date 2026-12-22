@@ -128,6 +128,9 @@ namespace ZSE.Core.Simulation
         public float CrouchRecoilMultiplier { get; }
         public float CrouchSpreadMultiplier { get; }
         public float CrouchBloomMultiplier { get; }
+        public WeaponClass WeaponClass { get; }
+        public float HeadshotBonusMultiplier { get; }
+        public float ArmorPenetrationBonus { get; }
 
         public bool IsSuppressed => (Attachments & WeaponAttachmentFlags.Suppressor) != 0;
         public bool HasOptic => (Attachments & WeaponAttachmentFlags.AnyOpticMask) != 0;
@@ -192,7 +195,10 @@ namespace ZSE.Core.Simulation
             float bloomMultiplier = 1.0f,
             float crouchRecoilMultiplier = 1.0f,
             float crouchSpreadMultiplier = 1.0f,
-            float crouchBloomMultiplier = 1.0f)
+            float crouchBloomMultiplier = 1.0f,
+            WeaponClass weaponClass = WeaponClass.None,
+            float headshotBonusMultiplier = 1.0f,
+            float armorPenetrationBonus = 0.0f)
         {
             WeaponId = weaponId ?? string.Empty;
             Slot = slot;
@@ -213,6 +219,9 @@ namespace ZSE.Core.Simulation
             TacticalLightRangeMultiplier = Math.Max(1.0f, SimMath.SanitizeFinite(tacticalLightRangeMultiplier, 1.0f));
             TacticalLightDrainMultiplier = SimMath.ClampFinite(tacticalLightDrainMultiplier, 0.25f, 1.0f, 1.0f);
             Attachments = attachments;
+            WeaponClass = weaponClass;
+            HeadshotBonusMultiplier = SimMath.ClampFinite(headshotBonusMultiplier, 1.0f, 2.5f, 1.0f);
+            ArmorPenetrationBonus = SimMath.ClampFinite(armorPenetrationBonus, 0.0f, 0.90f, 0.0f);
 
             MeleeArcMinDot = SimMath.ClampFinite(meleeArcMinDot, -0.2f, 0.95f, 0.25f);
             MeleeMaxTargets = Math.Clamp(meleeMaxTargets, 1, 4);
@@ -231,7 +240,7 @@ namespace ZSE.Core.Simulation
                 float burstCdDefault = Math.Max(CooldownSeconds * 1.5f, 0.24f);
                 float bcRaw = SimMath.SanitizeFinite(burstCooldownSeconds, 0f);
                 BurstCooldownSeconds = bcRaw > 0f ? Math.Max(0.05f, bcRaw) : burstCdDefault;
-                FullAutoSpreadMultiplier = SimMath.ClampFinite(fullAutoSpreadMultiplier, 1.0f, 3.0f, 1.0f);
+                FullAutoSpreadMultiplier = SimMath.ClampFinite(fullAutoSpreadMultiplier, 0.5f, 3.0f, 1.0f);
                 FullAutoRecoilMultiplier = SimMath.ClampFinite(fullAutoRecoilMultiplier, 1.0f, 3.0f, 1.0f);
                 SustainedBloomPerShotDegrees = float.IsNaN(sustainedBloomPerShotDegrees) || float.IsInfinity(sustainedBloomPerShotDegrees) || sustainedBloomPerShotDegrees < 0f
                     ? 0.35f
@@ -414,6 +423,9 @@ namespace ZSE.Core.Simulation
 
             if (slot == ActiveWeaponSlot.Firearm)
             {
+                WeaponClass weaponClass = WeaponClass.Pistol;
+                WeaponClassModifiers wm = mods.GetWeaponModifiers(weaponClass);
+
                 bool hasSuppressor = (attachments & WeaponAttachmentFlags.Suppressor) != 0;
                 bool hasMuzzleBrake = (attachments & WeaponAttachmentFlags.MuzzleBrake) != 0;
                 bool hasRedDot = (attachments & WeaponAttachmentFlags.Optic) != 0;
@@ -428,23 +440,24 @@ namespace ZSE.Core.Simulation
                 bool hasStock = (attachments & WeaponAttachmentFlags.TacticalStock) != 0;
 
                 float noiseMul = hasSuppressor
-                    ? SimMath.ClampFinite(suppressorNoiseMultiplier, 0.1f, 1.0f, 0.35f)
+                    ? SimMath.ClampFinite(suppressorNoiseMultiplier, 0.1f, 1.0f, 0.35f) * mods.SuppressorNoiseRadiusMultiplier
                     : 1.0f;
-                float noiseIntMul = hasSuppressor ? Math.Max(0.4f, noiseMul) : 1.0f;
+                float noiseIntMul = hasSuppressor ? Math.Max(0.4f, SimMath.ClampFinite(suppressorNoiseMultiplier, 0.1f, 1.0f, 0.35f)) : 1.0f;
                 if (hasMuzzleBrake)
                 {
                     noiseMul *= 1.18f;
                     noiseIntMul *= 1.08f;
                 }
 
-                int mag = hasExtMag
+                int skillMagBonus = wm.MagazineCapacityBonusRatio > 0f || wm.MagazineMinFlatBonus > 0
+                    ? Math.Max(wm.MagazineMinFlatBonus, (int)Math.Round(cfg.FirearmMagazineCapacity * wm.MagazineCapacityBonusRatio, MidpointRounding.AwayFromZero))
+                    : 0;
+                int mag = (hasExtMag
                     ? cfg.FirearmMagazineCapacity + Math.Max(3, cfg.FirearmMagazineCapacity / 3)
-                    : cfg.FirearmMagazineCapacity;
+                    : cfg.FirearmMagazineCapacity) + skillMagBonus;
                 float reloadMul = (hasExtMag ? 1.12f : 1.0f) * (hasQuickMag ? 0.75f : 1.0f);
-                float reloadSec = Math.Max(0.25f, cfg.FirearmReloadSeconds * reloadMul * mods.ReloadDurationMultiplier);
-                int dmg = mods.FirearmDamageMultiplier > 1.001f
-                    ? Math.Max(1, (int)Math.Round(cfg.FirearmDamage * mods.FirearmDamageMultiplier, MidpointRounding.AwayFromZero))
-                    : cfg.FirearmDamage;
+                float reloadSec = Math.Max(0.25f, cfg.FirearmReloadSeconds * reloadMul * wm.ReloadDurationMul);
+                int dmg = Math.Max(1, (int)Math.Round(cfg.FirearmDamage * wm.DamageMul, MidpointRounding.AwayFromZero));
 
                 float spreadHip = 3.2f
                                   * (hasRedDot ? 0.90f : 1.0f)
@@ -452,13 +465,15 @@ namespace ZSE.Core.Simulation
                                   * (hasScope6x ? 1.06f : 1.0f)
                                   * (hasTacLight ? 0.96f : 1.0f)
                                   * (hasLaser ? 0.68f : 1.0f)
-                                  * (hasVertGrip ? 0.85f : 1.0f);
+                                  * (hasVertGrip ? 0.85f : 1.0f)
+                                  * wm.SpreadHipMul;
                 float spreadAds = 0.9f
                                   * (hasRedDot ? 0.55f : 1.0f)
                                   * (hasScope3x ? 0.38f : 1.0f)
                                   * (hasScope6x ? 0.22f : 1.0f)
                                   * (hasSuppressor ? 0.95f : 1.0f)
-                                  * (hasStock ? 0.88f : 1.0f);
+                                  * (hasStock ? 0.88f : 1.0f)
+                                  * wm.SpreadAdsMul;
                 float recoil = 1.0f
                                * (hasSuppressor ? 0.90f : 1.0f)
                                * (hasMuzzleBrake ? 0.72f : 1.0f)
@@ -469,7 +484,8 @@ namespace ZSE.Core.Simulation
                                * (hasTacLight ? 0.95f : 1.0f)
                                * (hasLaser ? 0.96f : 1.0f)
                                * (hasVertGrip ? 0.82f : 1.0f)
-                               * (hasStock ? 0.86f : 1.0f);
+                               * (hasStock ? 0.86f : 1.0f)
+                               * wm.RecoilMul;
                 float weight = 1.15f
                                + (hasSuppressor ? 0.32f : 0f)
                                + (hasMuzzleBrake ? 0.24f : 0f)
@@ -483,10 +499,11 @@ namespace ZSE.Core.Simulation
                                + (hasVertGrip ? 0.24f : 0f)
                                + (hasBipod ? 0.55f : 0f)
                                + (hasStock ? 0.38f : 0f);
-                float muzzleVelocityMul = hasSuppressor ? 0.95f : 1.0f;
+                float muzzleVelocityMul = (hasSuppressor ? 0.95f : 1.0f) * wm.MuzzleVelocityMul;
                 float bloomMul = (hasMuzzleBrake ? 0.80f : 1.0f)
                                  * (hasLaser ? 0.88f : 1.0f)
-                                 * (hasVertGrip ? 0.85f : 1.0f);
+                                 * (hasVertGrip ? 0.85f : 1.0f)
+                                 * wm.SustainedBloomMul;
                 float adsZoomDrop = 0f;
                 if (hasRedDot) adsZoomDrop = Math.Max(adsZoomDrop, 18.0f);
                 if (hasScope3x) adsZoomDrop = Math.Max(adsZoomDrop, 30.0f);
@@ -495,24 +512,25 @@ namespace ZSE.Core.Simulation
                                     * (hasScope3x ? 0.88f : 1.0f)
                                     * (hasScope6x ? 0.78f : 1.0f)
                                     * (hasBipod ? 0.94f : 1.0f)
-                                    * (hasStock ? 1.12f : 1.0f);
-                float crouchRecoilMul = hasBipod ? 0.55f : 1.0f;
-                float crouchSpreadMul = hasBipod ? 0.50f : 1.0f;
-                float crouchBloomMul = hasBipod ? 0.50f : 1.0f;
+                                    * (hasStock ? 1.12f : 1.0f)
+                                    * wm.AdsSpeedMul;
+                float crouchRecoilMul = (hasBipod ? 0.55f : 1.0f) * wm.CrouchSpreadRecoilBonusMul;
+                float crouchSpreadMul = (hasBipod ? 0.50f : 1.0f) * wm.CrouchSpreadRecoilBonusMul;
+                float crouchBloomMul = (hasBipod ? 0.50f : 1.0f) * wm.CrouchSpreadRecoilBonusMul;
 
                 return new WeaponStatsSnapshot(
                     cfg.FirearmWeaponId,
                     ActiveWeaponSlot.Firearm,
                     dmg,
-                    cfg.FirearmRangeMeters,
-                    cfg.FirearmCooldownSeconds,
+                    cfg.FirearmRangeMeters * wm.RangeMul,
+                    Math.Max(0.05f, cfg.FirearmCooldownSeconds * wm.CooldownMul),
                     mag,
                     reloadSec,
-                    cfg.FirearmNoiseRadiusMeters * noiseMul,
+                    cfg.FirearmNoiseRadiusMeters * noiseMul * wm.NoiseRadiusMul,
                     cfg.FirearmNoiseIntensity * noiseIntMul,
                     attachments,
                     ammoItemId: "ammo_9mm",
-                    pelletCount: 1,
+                    pelletCount: 1 + wm.ExtraPelletCount,
                     armStaminaCost: 0f,
                     spreadHipDegrees: spreadHip,
                     spreadAdsDegrees: spreadAds,
@@ -520,7 +538,9 @@ namespace ZSE.Core.Simulation
                     weightKg: weight,
                     tacticalLightRangeMultiplier: hasTacLight ? 1.35f : 1.0f,
                     tacticalLightDrainMultiplier: hasTacLight ? 0.75f : 1.0f,
-                    maxBallisticRangeMeters: 120.0f,
+                    fullAutoCooldownSeconds: Math.Max(0.05f, cfg.FirearmCooldownSeconds * wm.CooldownMul),
+                    fullAutoSpreadMultiplier: Math.Max(0.5f, 1.0f * wm.FullAutoSpreadMul),
+                    maxBallisticRangeMeters: 120.0f * wm.RangeMul,
                     muzzleVelocityMps: 360.0f * muzzleVelocityMul,
                     bulletDropGravityScale: 1.0f,
                     zeroingRangeMeters: 25.0f,
@@ -530,23 +550,26 @@ namespace ZSE.Core.Simulation
                     bloomMultiplier: bloomMul,
                     crouchRecoilMultiplier: crouchRecoilMul,
                     crouchSpreadMultiplier: crouchSpreadMul,
-                    crouchBloomMultiplier: crouchBloomMul);
+                    crouchBloomMultiplier: crouchBloomMul,
+                    weaponClass: weaponClass,
+                    headshotBonusMultiplier: wm.HeadshotBonusMul,
+                    armorPenetrationBonus: wm.ArmorPenetrationBonus);
             }
 
-            int meleeDmg = mods.MeleeDamageMultiplier > 1.001f
-                ? Math.Max(1, (int)Math.Round(cfg.MeleeDamage * mods.MeleeDamageMultiplier, MidpointRounding.AwayFromZero))
-                : cfg.MeleeDamage;
-            float meleeStamina = cfg.MeleeStaminaCost * mods.CombatArmStaminaCostMultiplier;
+            WeaponClass meleeClass = WeaponClass.MeleeHeavy;
+            WeaponClassModifiers meleeWm = mods.GetWeaponModifiers(meleeClass);
+            int meleeDmg = Math.Max(1, (int)Math.Round(cfg.MeleeDamage * meleeWm.DamageMul, MidpointRounding.AwayFromZero));
+            float meleeStamina = cfg.MeleeStaminaCost * meleeWm.ArmStaminaCostMul;
 
             return new WeaponStatsSnapshot(
                 cfg.MeleeWeaponId,
                 ActiveWeaponSlot.Melee,
                 meleeDmg,
-                cfg.MeleeRangeMeters,
-                cfg.MeleeCooldownSeconds,
+                cfg.MeleeRangeMeters * meleeWm.RangeMul,
+                Math.Max(0.08f, cfg.MeleeCooldownSeconds * meleeWm.CooldownMul),
                 magazineCapacity: 0,
                 reloadSeconds: 0f,
-                cfg.MeleeNoiseRadiusMeters,
+                cfg.MeleeNoiseRadiusMeters * meleeWm.NoiseRadiusMul,
                 cfg.MeleeNoiseIntensity,
                 WeaponAttachmentFlags.None,
                 ammoItemId: string.Empty,
@@ -557,7 +580,10 @@ namespace ZSE.Core.Simulation
                 recoilScale: 1.0f,
                 weightKg: 1.80f,
                 tacticalLightRangeMultiplier: 1.0f,
-                tacticalLightDrainMultiplier: 1.0f);
+                tacticalLightDrainMultiplier: 1.0f,
+                weaponClass: meleeClass,
+                headshotBonusMultiplier: meleeWm.HeadshotBonusMul,
+                armorPenetrationBonus: meleeWm.ArmorPenetrationBonus);
         }
 
         public static WeaponStatsSnapshot FromWeaponCatalog(

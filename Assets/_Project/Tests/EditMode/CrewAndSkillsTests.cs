@@ -76,10 +76,10 @@ namespace ZSE.Tests.EditMode
             var session = new HubRaidSession(itemsCfg, csCfg);
             PlayerProfileState profile = session.Profile;
             profile.AddCredits(2000);
-            profile.AddXp(500); // Level 2 -> 2 SP
+            profile.AddXp(650); // Level 2 -> 2 SP
 
             // Learn 1 skill so we can verify permanent skill bonuses stay active even when crew is undersupplied
-            Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_crowbar_impact", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_melee_basics", csCfg).Succeeded, Is.True);
 
             // Hire Medic (1 food) + Armor (1 food) + Weapons (1 water) => 2 food, 1 water
             Assert.That(CrewSystem.TryHireRole(profile, "crew_medic", csCfg).Succeeded, Is.True);
@@ -144,7 +144,7 @@ namespace ZSE.Tests.EditMode
             Assert.That(pausedMods.HubTreatmentCostMultiplier, Is.EqualTo(1.0f).Within(0.0001f));
             Assert.That(pausedMods.IncomingDamageMultiplier, Is.EqualTo(1.0f).Within(0.0001f));
             Assert.That(pausedMods.HungerThirstDrainMultiplier, Is.EqualTo(1.0f).Within(0.0001f));
-            Assert.That(pausedMods.MeleeDamageMultiplier, Is.EqualTo(1.10f).Within(0.001f), "Skill bonus must stay active while crew is undersupplied.");
+            Assert.That(pausedMods.MeleeDamageMultiplier, Is.EqualTo(1.06f).Within(0.001f), "Skill bonus must stay active while crew is undersupplied.");
 
             // Resupply fails while missing food/water
             CrewActionResult resupplyFail = CrewSystem.TryResupplyCrew(profile, csCfg);
@@ -172,11 +172,12 @@ namespace ZSE.Tests.EditMode
             var csCfg = CrewAndSkillsConfig.Default();
             var profile = new PlayerProfileState(itemsCfg);
 
-            // 3 disciplines x 3 skills = 9 skills total
-            Assert.That(csCfg.Skills.Count, Is.EqualTo(9));
-            Assert.That(csCfg.GetSkillsByDiscipline(SkillDiscipline.StealthAndSurvival).Count, Is.EqualTo(3));
-            Assert.That(csCfg.GetSkillsByDiscipline(SkillDiscipline.CombatAndWeapons).Count, Is.EqualTo(3));
-            Assert.That(csCfg.GetSkillsByDiscipline(SkillDiscipline.ScavengingAndTech).Count, Is.EqualTo(3));
+            // 4 disciplines, 44 skills total (141 ranks)
+            Assert.That(csCfg.Skills.Count, Is.EqualTo(44));
+            Assert.That(csCfg.GetSkillsByDiscipline(SkillDiscipline.Firearms).Count, Is.EqualTo(14));
+            Assert.That(csCfg.GetSkillsByDiscipline(SkillDiscipline.MeleeAndStrength).Count, Is.EqualTo(10));
+            Assert.That(csCfg.GetSkillsByDiscipline(SkillDiscipline.StealthAndSurvival).Count, Is.EqualTo(10));
+            Assert.That(csCfg.GetSkillsByDiscipline(SkillDiscipline.ScavengingAndLogistics).Count, Is.EqualTo(10));
 
             // 0 XP -> Level 1 -> 1 starting SP
             SkillPointSummary lvl1 = SkillTreeSystem.ComputeSkillPoints(profile, csCfg);
@@ -191,24 +192,27 @@ namespace ZSE.Tests.EditMode
             Assert.That(noPoints.Succeeded, Is.False);
             Assert.That(noPoints.FailureReason, Is.EqualTo(SkillActionFailureReason.NoSkillPointsAvailable));
 
-            // Add 1500 XP -> Level 4 -> 4 total SP (3 available)
-            profile.AddXp(1500);
+            // Level 4 needs 650 + 900 + 1200 = 2750 XP -> 4 total SP (3 available)
+            profile.AddXp(csCfg.LevelCurve.GetTotalXpForLevel(4));
             Assert.That(SkillTreeSystem.ComputeSkillPoints(profile, csCfg).AvailablePoints, Is.EqualTo(3));
 
             Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_silent_step", csCfg).Succeeded, Is.True);
             Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_silent_step", csCfg).Succeeded, Is.True);
-            Assert.That(profile.GetSkillRank("skill_silent_step"), Is.EqualTo(3));
+            Assert.That(SkillTreeSystem.TryAllocateSkill(profile, "skill_silent_step", csCfg).Succeeded, Is.True);
+            Assert.That(profile.GetSkillRank("skill_silent_step"), Is.EqualTo(4));
 
             // Max rank guard
             SkillActionResult maxRank = SkillTreeSystem.TryAllocateSkill(profile, "skill_silent_step", csCfg);
             Assert.That(maxRank.Succeeded, Is.False);
             Assert.That(maxRank.FailureReason, Is.EqualTo(SkillActionFailureReason.AlreadyMaxRank));
 
-            // Respec deducts 150 CR and restores all 4 SP
+            // Respec deducts dynamic cost (100 + 4 * 25 = 200 CR) and restores all 4 SP
+            int expectedRespecCost = csCfg.ComputeRespecCostCredits(4);
+            Assert.That(expectedRespecCost, Is.EqualTo(200));
             int creditsBeforeRespec = profile.Credits;
             SkillActionResult respec = SkillTreeSystem.TryRespecSkills(profile, csCfg);
             Assert.That(respec.Succeeded, Is.True);
-            Assert.That(profile.Credits, Is.EqualTo(creditsBeforeRespec - csCfg.RespecCostCredits));
+            Assert.That(profile.Credits, Is.EqualTo(creditsBeforeRespec - expectedRespecCost));
             Assert.That(profile.GetSkillRank("skill_silent_step"), Is.EqualTo(0));
             Assert.That(SkillTreeSystem.ComputeSkillPoints(profile, csCfg).AvailablePoints, Is.EqualTo(4));
 
@@ -233,31 +237,41 @@ namespace ZSE.Tests.EditMode
             var boostedSession = new HubRaidSession(itemsCfg, csCfg);
             PlayerProfileState boostedProfile = boostedSession.Profile;
             boostedProfile.AddCredits(5000);
-            boostedProfile.AddXp(6000); // Level 13 -> plenty of SP
+            boostedProfile.AddXp(csCfg.LevelCurve.GetTotalXpForLevel(20)); // Level 20 -> plenty of SP
 
-            // 1. Hub Economy Modifiers (Medic treatment discount, Mechanic + Vehicle Mechanics sell bonus & bunker discount)
+            // 1. Hub Economy Modifiers (Medic treatment discount, Mechanic + Barter/Engineer sell bonus & bunker discount)
             Assert.That(CrewSystem.TryHireRole(boostedProfile, "crew_medic", csCfg).Succeeded, Is.True);
             Assert.That(CrewSystem.TryHireRole(boostedProfile, "crew_mechanic", csCfg).Succeeded, Is.True);
             Assert.That(CrewSystem.TryHireRole(boostedProfile, "crew_armor", csCfg).Succeeded, Is.True);
             Assert.That(CrewSystem.TryHireRole(boostedProfile, "crew_cook", csCfg).Succeeded, Is.True);
 
-            // Allocate skills across all 3 branches
+            // Allocate v2 skills respecting Tier I -> II branch gating (3 pts per branch for Tier II)
+            // Stealth & Survival
             Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_silent_step", csCfg).Succeeded, Is.True);
             Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_silent_step", csCfg).Succeeded, Is.True);
             Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_stamina_economy", csCfg).Succeeded, Is.True);
             Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_infection_resistance", csCfg).Succeeded, Is.True);
-            Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_crowbar_impact", csCfg).Succeeded, Is.True);
-            Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_pistol_control", csCfg).Succeeded, Is.True);
-            Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_bow_precision", csCfg).Succeeded, Is.True);
+            // Firearms (Tier I -> II: 9mm CQB damage)
+            Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_firearms_handling", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_firearms_handling", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_firearms_sightline", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_cqb_9mm_basics", csCfg).Succeeded, Is.True);
+            // Melee & Strength
+            Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_melee_basics", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_melee_basics", csCfg).Succeeded, Is.True);
+            // Scavenging & Logistics (Tier I -> II: Barter & Bunker Engineer & Field Medic)
             Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_fast_scavenge", csCfg).Succeeded, Is.True);
-            Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_field_repair", csCfg).Succeeded, Is.True);
-            Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_vehicle_mechanics", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_fast_scavenge", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_first_aid", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_barter_mastery", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_bunker_engineer", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(boostedProfile, "skill_field_medic", csCfg).Succeeded, Is.True);
 
             PlayerProgressionModifiers mods = SkillTreeSystem.ComputeModifiers(boostedProfile, csCfg);
 
-            // Hub treatment cost: 200 CR * 0.80 (Medic) = 160 CR; Medbay 3: 90 * 0.80 = 72 CR
-            Assert.That(bunkerCfg.GetHubTreatmentCostCredits(1, 200, mods), Is.EqualTo(160));
-            Assert.That(bunkerCfg.GetHubTreatmentCostCredits(3, 200, mods), Is.EqualTo(72));
+            // Hub treatment cost: 200 CR * 0.75 (Medic -20% + Field Medic -5%) = 150 CR; Medbay 3: 90 * 0.75 = 68 CR
+            Assert.That(bunkerCfg.GetHubTreatmentCostCredits(1, 200, mods), Is.EqualTo(150));
+            Assert.That(bunkerCfg.GetHubTreatmentCostCredits(3, 200, mods), Is.EqualTo(68));
 
             // Trader sell price: Mechanic (+15% Loot) + Vehicle Mechanics (+6% general) = +21% on loot_electronics
             int baseSell = TraderService.ComputeSellTotalCredits(baseProfile, "trader_tech", "loot_electronics", 1, tradersCfg, itemsCfg);
@@ -309,13 +323,14 @@ namespace ZSE.Tests.EditMode
             int boostedDmgTaken = boostedCombat.ApplyDamage(25, applyArmorMitigation: true);
             Assert.That(boostedDmgTaken, Is.LessThan(baseDmgTaken));
 
-            // 3. Infection Timer Extension (Medic +30s + Infektions-Resistenz +25s = +55s)
+            // 3. Infection Timer Extension (Medic +30s + Infektions-Resistenz +30s = +60s)
             var baseInfection = new InfectionState(infectionCfg);
             var boostedInfection = new InfectionState(infectionCfg);
             boostedInfection.ApplyProgressionModifiers(mods);
             baseInfection.ForceInfect();
             boostedInfection.ForceInfect();
-            Assert.That(boostedInfection.RemainingSeconds, Is.EqualTo(baseInfection.RemainingSeconds + 55.0).Within(0.01));
+            Assert.That(boostedInfection.RemainingSeconds, Is.EqualTo(baseInfection.RemainingSeconds + mods.InfectionTimerBonusSeconds).Within(0.01));
+            Assert.That(mods.InfectionTimerBonusSeconds, Is.GreaterThan(30.0));
 
             // 4. Survival Modifiers (Cook Hunger/Thirst drain, Fast Scavenge use time, Medic+FieldRepair Heal bonus)
             var baseSurvival = new PlayerSurvivalState(survivalCfg);
@@ -423,18 +438,18 @@ namespace ZSE.Tests.EditMode
             HubRaidSession session = catalog.ApplyProfileToSession(drakton, itemsCfg);
             session.ConfigureCrewAndSkills(csCfg);
 
-            // XP = 1120 -> Level 3 -> 3 Skill Points automatically derived from existing XP!
+            // XP = 1120 -> progressive curve: Lv 1->2 = 650, Lv 2->3 = 900 (total 1550) => Level 2, 2 SP
             SkillPointSummary derived = SkillTreeSystem.ComputeSkillPoints(session.Profile, csCfg);
-            Assert.That(derived.PlayerLevel, Is.EqualTo(3));
-            Assert.That(derived.TotalEarnedPoints, Is.EqualTo(3));
-            Assert.That(derived.AvailablePoints, Is.EqualTo(3));
+            Assert.That(derived.PlayerLevel, Is.EqualTo(2));
+            Assert.That(derived.TotalEarnedPoints, Is.EqualTo(2));
+            Assert.That(derived.AvailablePoints, Is.EqualTo(2));
 
-            // Recruit 2 crew members, mark undersupplied, allocate 2 skills
+            // Recruit 2 crew members, mark undersupplied, allocate 2 Tier-I skills
             Assert.That(CrewSystem.TryHireRole(session.Profile, "crew_medic", csCfg).Succeeded, Is.True);
             Assert.That(CrewSystem.TryHireRole(session.Profile, "crew_cook", csCfg).Succeeded, Is.True);
             session.Profile.SetCrewUndersupplied(true);
             Assert.That(SkillTreeSystem.TryAllocateSkill(session.Profile, "skill_silent_step", csCfg).Succeeded, Is.True);
-            Assert.That(SkillTreeSystem.TryAllocateSkill(session.Profile, "skill_infection_resistance", csCfg).Succeeded, Is.True);
+            Assert.That(SkillTreeSystem.TryAllocateSkill(session.Profile, "skill_first_aid", csCfg).Succeeded, Is.True);
 
             Assert.That(catalog.UpdateProfileFromSession(
                 drakton.ProfileId,
@@ -444,14 +459,15 @@ namespace ZSE.Tests.EditMode
                 drakton.PreferredTimeOfDay,
                 new DateTime(2026, 12, 15, 22, 0, 0, DateTimeKind.Utc)), Is.True);
 
-            string v4JsonA = ProfileSaveSerializer.SerializeCatalog(catalog);
-            string v4JsonB = ProfileSaveSerializer.SerializeCatalog(catalog);
-            Assert.That(v4JsonA, Is.EqualTo(v4JsonB), "Schema v4 serialization must be byte-for-byte deterministic.");
+            string v6JsonA = ProfileSaveSerializer.SerializeCatalog(catalog);
+            string v6JsonB = ProfileSaveSerializer.SerializeCatalog(catalog);
+            Assert.That(v6JsonA, Is.EqualTo(v6JsonB), "Schema v6 serialization must be byte-for-byte deterministic.");
 
-            ProfileCatalogState restoredCat = ProfileSaveSerializer.DeserializeCatalog(v4JsonA);
+            ProfileCatalogState restoredCat = ProfileSaveSerializer.DeserializeCatalog(v6JsonA);
             ProfileSaveRecord restored = restoredCat.FindById("drakton");
             Assert.That(restored, Is.Not.Null);
             Assert.That(restored.SchemaVersion, Is.EqualTo(ProfileSaveRecord.CurrentSchemaVersion));
+            Assert.That(restored.SkillTreeVersion, Is.EqualTo(ProfileSaveRecord.CurrentSkillTreeVersion));
             Assert.That(restored.RecruitedCrewRoles, Is.EqualTo(new List<string> { "crew_cook", "crew_medic" }));
             Assert.That(restored.IsCrewUndersupplied, Is.True);
             Assert.That(restored.SkillRanks.Count, Is.EqualTo(2));
@@ -461,8 +477,8 @@ namespace ZSE.Tests.EditMode
             Assert.That(hydrated.Profile.HasCrewRole("crew_cook"), Is.True);
             Assert.That(hydrated.Profile.IsCrewUndersupplied, Is.True);
             Assert.That(hydrated.Profile.GetSkillRank("skill_silent_step"), Is.EqualTo(1));
-            Assert.That(hydrated.Profile.GetSkillRank("skill_infection_resistance"), Is.EqualTo(1));
-            Assert.That(SkillTreeSystem.ComputeSkillPoints(hydrated.Profile, csCfg).AvailablePoints, Is.EqualTo(1));
+            Assert.That(hydrated.Profile.GetSkillRank("skill_first_aid"), Is.EqualTo(1));
+            Assert.That(SkillTreeSystem.ComputeSkillPoints(hydrated.Profile, csCfg).AvailablePoints, Is.EqualTo(0));
         }
     }
 }

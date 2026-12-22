@@ -11,7 +11,8 @@ namespace ZSE.Core.Simulation
     /// </summary>
     public sealed class ProfileSaveRecord
     {
-        public const int CurrentSchemaVersion = 5;
+        public const int CurrentSchemaVersion = 6;
+        public const int CurrentSkillTreeVersion = 2;
         public const string DefaultSectorId = "sector_01_lindenstrasse";
 
         public string ProfileId { get; set; } = string.Empty;
@@ -59,6 +60,8 @@ namespace ZSE.Core.Simulation
         public List<TraderProgressSaveData> TraderReputation { get; set; } = new List<TraderProgressSaveData>();
         public List<string> RecruitedCrewRoles { get; set; } = new List<string>();
         public bool IsCrewUndersupplied { get; set; }
+        public int SkillTreeVersion { get; set; } = CurrentSkillTreeVersion;
+        public bool PendingSkillTreeMigrationNotice { get; set; }
         public List<SkillRankSaveData> SkillRanks { get; set; } = new List<SkillRankSaveData>();
 
         public float GetSurvivalRatePercent()
@@ -175,6 +178,8 @@ namespace ZSE.Core.Simulation
                 TraderReputation = traderCopy,
                 RecruitedCrewRoles = crewCopy,
                 IsCrewUndersupplied = IsCrewUndersupplied,
+                SkillTreeVersion = SkillTreeVersion > 0 ? SkillTreeVersion : CurrentSkillTreeVersion,
+                PendingSkillTreeMigrationNotice = PendingSkillTreeMigrationNotice,
                 SkillRanks = skillsCopy
             };
         }
@@ -267,7 +272,9 @@ namespace ZSE.Core.Simulation
                 BunkerWorkbenchLevel = 1,
                 BunkerMedbayLevel = 1,
                 BunkerGarageLevel = 0,
-                CrewCount = 1
+                CrewCount = 1,
+                SkillTreeVersion = ProfileSaveRecord.CurrentSkillTreeVersion,
+                PendingSkillTreeMigrationNotice = false
             };
 
             _profiles.Add(record);
@@ -443,6 +450,10 @@ namespace ZSE.Core.Simulation
                 ? 1 + target.RecruitedCrewRoles.Count
                 : Math.Max(1, session.Profile.CrewCount);
             target.TraderReputation = session.Profile.ExportTraderProgress();
+            target.SkillTreeVersion = session.Profile.SkillTreeVersion > 0
+                ? session.Profile.SkillTreeVersion
+                : ProfileSaveRecord.CurrentSkillTreeVersion;
+            target.PendingSkillTreeMigrationNotice = session.Profile.HasPendingSkillTreeMigrationNotice;
             target.SkillRanks = session.Profile.ExportSkillRanks();
             target.LastPlayedUtc = FormatUtcTimestamp(utcNow);
             return true;

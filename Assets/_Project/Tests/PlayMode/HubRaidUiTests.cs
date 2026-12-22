@@ -97,18 +97,19 @@ namespace ZSE.Tests.PlayMode
             Assert.That(rootVisualElement.Q<Label>("summary-headshots-value").text, Is.EqualTo("2"));
             Assert.That(rootVisualElement.Q<Label>("summary-headshots-sub").text, Is.EqualTo("50 % Quote"));
 
-            // Base 120 + 3 loot * 20 + 4 kills * 25 = 280 XP (Level 1: 280 / 500, 220 to Level 2)
-            Assert.That(rootVisualElement.Q<Label>("summary-xp-gained").text, Is.EqualTo("+280 XP"));
-            Assert.That(rootVisualElement.Q<Label>("summary-level-label").text, Is.EqualTo("LEVEL 1"));
-            Assert.That(rootVisualElement.Q<Label>("summary-xp-progress-text").text, Is.EqualTo("280 / 500 XP"));
-            Assert.That(rootVisualElement.Q<Label>("summary-xp-remaining-text").text, Is.EqualTo("Noch 220 XP bis Level 2"));
+            // v2: Base 100 + 3 loot * 14 (42) + 3 zombies * 18 (54) + 1 raider * 35 (35) + 2 headshots * 6 (12) = 243 XP
+            // Level 1: 243 / 650 XP, 407 to Level 2
+            Assert.That(rootVisualElement.Q<Label>("summary-xp-gained").text, Is.EqualTo("+243 XP"));
+            Assert.That(rootVisualElement.Q<Label>("summary-level-label").text, Is.EqualTo("LEVEL 1 · VORSTADT-ÜBERLEBENDER"));
+            Assert.That(rootVisualElement.Q<Label>("summary-xp-progress-text").text, Is.EqualTo("243 / 650 XP"));
+            Assert.That(rootVisualElement.Q<Label>("summary-xp-remaining-text").text, Is.EqualTo("Noch 407 XP bis Level 2"));
             Assert.That(rootVisualElement.Q<Label>("summary-level-up-badge").ClassListContains("hidden"), Is.True);
 
             VisualElement xpBarTrack = rootVisualElement.Q("xp-bar-track");
             VisualElement xpBarFill = rootVisualElement.Q("xp-bar-fill");
             Assert.That(xpBarTrack, Is.Not.Null);
             Assert.That(xpBarFill, Is.Not.Null);
-            Assert.That(xpBarFill.style.width.value.value, Is.EqualTo(56f).Within(0.5f));
+            Assert.That(xpBarFill.style.width.value.value, Is.EqualTo((243f / 650f) * 100f).Within(0.5f));
             Assert.That(xpBarFill.style.width.value.unit, Is.EqualTo(LengthUnit.Percent));
 
             // 3) Click ZURÜCK ZUM HUB -> emits ReturnToHubRequested and hides summary
@@ -122,8 +123,8 @@ namespace ZSE.Tests.PlayMode
             Assert.That(controller.IsSummaryVisible, Is.False);
             Assert.That(session.Profile.Stash.GetCount("loot_electronics"), Is.EqualTo(2));
 
-            // 4) Second raid ends in Death and crosses 500 XP -> LEVEL UP badge visible, earned credits = +0 CR
-            session.Profile.AddXp(180); // 280 + 180 = 460 XP
+            // 4) Second raid ends in Death and crosses 650 XP -> LEVEL UP badge (+1 SP) visible, earned credits = +0 CR
+            session.Profile.AddXp(390); // 243 + 390 = 633 XP
             Assert.That(session.TryStartRaid(session.Config.CreateDefaultLoadoutSelection()), Is.True);
             Assert.That(session.TryAddRaidLoot("loot_canned_food", 2, preferSecureContainer: false), Is.True);
             Assert.That(session.CompleteDeath(
@@ -136,17 +137,17 @@ namespace ZSE.Tests.PlayMode
             controller.ApplySessionState(session);
             for (int i = 0; i < 3; i++) simulate.FrameUpdate();
 
-            // 460 + (35 death base + 25 kill) = 520 XP -> Level 2, 20 / 500, 480 to Level 3
+            // 633 + (25 death base + (18 + 6) * 0.50 = 12) = 670 XP -> Level 2, 20 / 900, 880 to Level 3
             Assert.That(controller.IsSummaryVisible, Is.True);
             Assert.That(controller.CurrentOutcomeTitle, Is.EqualTo("GESTORBEN"));
             Assert.That(rootVisualElement.Q<Label>("summary-earned-credits-value").text, Is.EqualTo("+0 CR"));
             Assert.That(rootVisualElement.Q<Label>("summary-looted-items-value").text, Is.EqualTo("2 Items"));
-            Assert.That(rootVisualElement.Q<Label>("summary-level-label").text, Is.EqualTo("LEVEL 2"));
-            Assert.That(rootVisualElement.Q<Label>("summary-xp-progress-text").text, Is.EqualTo("20 / 500 XP"));
-            Assert.That(rootVisualElement.Q<Label>("summary-xp-remaining-text").text, Is.EqualTo("Noch 480 XP bis Level 3"));
+            Assert.That(rootVisualElement.Q<Label>("summary-level-label").text, Is.EqualTo("LEVEL 2 · VORSTADT-ÜBERLEBENDER"));
+            Assert.That(rootVisualElement.Q<Label>("summary-xp-progress-text").text, Is.EqualTo("20 / 900 XP"));
+            Assert.That(rootVisualElement.Q<Label>("summary-xp-remaining-text").text, Is.EqualTo("Noch 880 XP bis Level 3"));
             Label levelUpBadge = rootVisualElement.Q<Label>("summary-level-up-badge");
             Assert.That(levelUpBadge.ClassListContains("hidden"), Is.False);
-            Assert.That(levelUpBadge.text, Is.EqualTo("LEVEL UP! · 1 → 2"));
+            Assert.That(levelUpBadge.text, Is.EqualTo("LEVEL UP! · 1 → 2 (+1 SP)"));
             Assert.That(session.Profile.Stash.GetCount("med_antidote"), Is.EqualTo(1));
             Assert.That(session.Profile.Stash.GetCount("gun_pistol_9mm"), Is.EqualTo(1));
 

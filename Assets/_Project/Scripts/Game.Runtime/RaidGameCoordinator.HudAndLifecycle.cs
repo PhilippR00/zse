@@ -16,6 +16,9 @@ namespace ZSE.Game.Runtime
             return RequestCompleteExtraction(_infection != null && _infection.IsInfected);
         }
 
+        private float ResolveActiveSectorXpMultiplier() =>
+            _activeSector != null ? _activeSector.XpMultiplier : 1.0f;
+
         public bool RequestCompleteExtraction(bool isInfected)
         {
             if (!IsAuthority || _session == null)
@@ -50,7 +53,8 @@ namespace ZSE.Game.Runtime
                 _currentRaidKills,
                 _currentRaidZombieKills,
                 _currentRaidRaiderKills,
-                _currentRaidHeadshotKills))
+                _currentRaidHeadshotKills,
+                ResolveActiveSectorXpMultiplier()))
             {
                 return false;
             }
@@ -93,7 +97,8 @@ namespace ZSE.Game.Runtime
                 _currentRaidKills,
                 _currentRaidZombieKills,
                 _currentRaidRaiderKills,
-                _currentRaidHeadshotKills))
+                _currentRaidHeadshotKills,
+                ResolveActiveSectorXpMultiplier()))
             {
                 return false;
             }
@@ -562,6 +567,11 @@ namespace ZSE.Game.Runtime
                 }
             }
 
+            _activeProgressionModifiers = _session != null
+                ? _session.ComputeProgressionModifiers()
+                : PlayerProgressionModifiers.Identity;
+            _atmosphere?.ApplyProgressionModifiers(_activeProgressionModifiers);
+
             if (_combatBridge != null)
             {
                 EnsureFireModeSubscription();
@@ -629,13 +639,14 @@ namespace ZSE.Game.Runtime
 
                 if (_session.Phase == GameLoopPhase.InRaid)
                 {
+                    float sectorXpMul = ResolveActiveSectorXpMultiplier();
                     if (extracted)
                     {
-                        _session.CompleteExtraction(isInfected, elapsedSeconds, kills);
+                        _session.CompleteExtraction(isInfected, elapsedSeconds, kills, 0, 0, 0, sectorXpMul);
                     }
                     else
                     {
-                        _session.CompleteDeath(deathOutcome, elapsedSeconds, kills);
+                        _session.CompleteDeath(deathOutcome, elapsedSeconds, kills, 0, 0, 0, sectorXpMul);
                     }
                 }
             }
@@ -1296,7 +1307,10 @@ namespace ZSE.Game.Runtime
                 float weightKg = _session != null && _session.CurrentRaid != null
                     ? _session.CurrentRaid.ComputeTotalCarriedWeightKg(_session.Config, _weaponCatalog)
                     : netAuth.PlayerWeightKg.Value;
-                EncumbranceLevel weightLvl = weightKg >= 30f ? EncumbranceLevel.Overweight : (weightKg >= 20f ? EncumbranceLevel.Heavy : EncumbranceLevel.Light);
+                float bonusKg = _activeProgressionModifiers != null ? _activeProgressionModifiers.CarryWeightBonusKg : 0f;
+                float heavyKg = (_survival != null && _survival.Config != null ? _survival.Config.HeavyWeightKg : 20f) + bonusKg;
+                float overweightKg = (_survival != null && _survival.Config != null ? _survival.Config.OverweightMaxKg : 30f) + bonusKg;
+                EncumbranceLevel weightLvl = weightKg >= overweightKg ? EncumbranceLevel.Overweight : (weightKg >= heavyKg ? EncumbranceLevel.Heavy : EncumbranceLevel.Light);
 
                 _raidHud.SetSurvivalStatus(
                     snap.Hunger,
@@ -1623,6 +1637,7 @@ namespace ZSE.Game.Runtime
             }
 
             EnsureRunKillStatsMatchActiveRaid();
+            float sectorXpMul = ResolveActiveSectorXpMultiplier();
             if (_hostPendingFinishWasExtraction)
             {
                 _session.CompleteExtraction(
@@ -1631,7 +1646,8 @@ namespace ZSE.Game.Runtime
                     _currentRaidKills,
                     _currentRaidZombieKills,
                     _currentRaidRaiderKills,
-                    _currentRaidHeadshotKills);
+                    _currentRaidHeadshotKills,
+                    sectorXpMul);
             }
             else
             {
@@ -1641,7 +1657,8 @@ namespace ZSE.Game.Runtime
                     _currentRaidKills,
                     _currentRaidZombieKills,
                     _currentRaidRaiderKills,
-                    _currentRaidHeadshotKills);
+                    _currentRaidHeadshotKills,
+                    sectorXpMul);
             }
 
             if (_usingPersistentGameApp && ZseGameApp.Instance != null)
@@ -1709,13 +1726,14 @@ namespace ZSE.Game.Runtime
                 _clientOutcomeRecorded = true;
                 if (_session != null && _session.Phase == GameLoopPhase.InRaid)
                 {
+                    float sectorXpMul = ResolveActiveSectorXpMultiplier();
                     if (extracted)
                     {
-                        _session.CompleteExtraction(infected, _currentRaidElapsedSeconds, _currentRaidKills);
+                        _session.CompleteExtraction(infected, _currentRaidElapsedSeconds, _currentRaidKills, 0, 0, 0, sectorXpMul);
                     }
                     else
                     {
-                        _session.CompleteDeath(RaidOutcome.Died, _currentRaidElapsedSeconds, _currentRaidKills);
+                        _session.CompleteDeath(RaidOutcome.Died, _currentRaidElapsedSeconds, _currentRaidKills, 0, 0, 0, sectorXpMul);
                     }
                 }
 
@@ -1764,7 +1782,8 @@ namespace ZSE.Game.Runtime
                         _currentRaidKills,
                         _currentRaidZombieKills,
                         _currentRaidRaiderKills,
-                        _currentRaidHeadshotKills);
+                        _currentRaidHeadshotKills,
+                        ResolveActiveSectorXpMultiplier());
                     if (_usingPersistentGameApp && ZseGameApp.Instance != null)
                     {
                         ZseGameApp.Instance.RecordRaidCompletedAndSave();

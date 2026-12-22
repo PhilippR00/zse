@@ -68,9 +68,11 @@ namespace ZSE.Core.Simulation
         private readonly AtmosphereConfig _config;
 
         public AtmosphereConfig Config => _config;
+        public PlayerProgressionModifiers ProgressionModifiers { get; private set; } = PlayerProgressionModifiers.Identity;
         public RaidTimeOfDayPreset TimeOfDay { get; private set; }
         public bool IsFlashlightOn { get; private set; }
         public float BatteryPercent { get; private set; } = 100f;
+        public float FlashlightRangeMultiplier => ProgressionModifiers.FlashlightRangeMultiplier;
 
         public bool IsNight => TimeOfDay == RaidTimeOfDayPreset.QuarantineNight;
         public bool HasBattery => BatteryPercent > 0.01f;
@@ -84,9 +86,10 @@ namespace ZSE.Core.Simulation
                     return _config.DaySightMultiplier;
                 }
 
-                return IsFlashlightOn
+                float nightMul = IsFlashlightOn
                     ? _config.NightSightMultiplierFlashlightOn
                     : _config.NightSightMultiplierFlashlightOff;
+                return nightMul * ProgressionModifiers.NightEnemySightMultiplier;
             }
         }
 
@@ -95,6 +98,11 @@ namespace ZSE.Core.Simulation
             _config = config ?? AtmosphereConfig.Default();
             TimeOfDay = _config.DefaultTimeOfDay;
             ResetForRaid(TimeOfDay);
+        }
+
+        public void ApplyProgressionModifiers(PlayerProgressionModifiers modifiers)
+        {
+            ProgressionModifiers = modifiers ?? PlayerProgressionModifiers.Identity;
         }
 
         public void SetTimeOfDay(RaidTimeOfDayPreset preset)
@@ -114,6 +122,7 @@ namespace ZSE.Core.Simulation
         {
             TimeOfDay = preset;
             BatteryPercent = 100f;
+            ProgressionModifiers = PlayerProgressionModifiers.Identity;
             IsFlashlightOn = preset == RaidTimeOfDayPreset.QuarantineNight
                 ? _config.FlashlightStartsOnAtNight
                 : _config.FlashlightStartsOnAtDay;
@@ -150,7 +159,7 @@ namespace ZSE.Core.Simulation
                 return;
             }
 
-            float drain = Math.Max(0f, _config.FlashlightDrainPerSecond) * (float)safeDt;
+            float drain = Math.Max(0f, _config.FlashlightDrainPerSecond) * ProgressionModifiers.FlashlightDrainMultiplier * (float)safeDt;
             BatteryPercent = Math.Max(0f, BatteryPercent - drain);
             if (BatteryPercent <= 0.01f)
             {

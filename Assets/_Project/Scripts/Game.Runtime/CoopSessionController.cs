@@ -773,7 +773,10 @@ namespace ZSE.Game.Runtime
 
             string displayName = active != null ? active.DisplayName : "Überlebender";
             int xp = session != null && session.Profile != null ? session.Profile.Xp : (active != null ? active.Xp : 0);
-            int level = Math.Max(1, (xp / 500) + 1);
+            CrewAndSkillsConfig csCfg = _app != null && _app.CrewAndSkillsConfig != null
+                ? _app.CrewAndSkillsConfig
+                : CrewAndSkillsConfig.Default();
+            int level = csCfg.ComputePlayerLevel(xp);
             int raids = session != null && session.Profile != null ? session.Profile.RaidsCompleted : (active != null ? active.RaidsCompleted : 0);
             bool infected = session != null && session.Profile != null && session.Profile.IsInfectedInHub;
             bool vehicle = session != null && session.Profile != null && session.Profile.VehicleUnlocked;

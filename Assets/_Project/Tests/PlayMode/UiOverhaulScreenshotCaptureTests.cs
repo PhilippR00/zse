@@ -165,7 +165,7 @@ namespace ZSE.Tests.PlayMode
 
             // 11: CHARAKTER
             app.TryAllocateSkill("skill_silent_step");
-            app.TryAllocateSkill("skill_crowbar_impact");
+            app.TryAllocateSkill("skill_melee_basics");
             Click(ui.Root.Q<Button>("tab-character"));
             sceneCtrl.PushStateToUi();
             yield return WaitFrames(5);

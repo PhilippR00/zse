@@ -1461,6 +1461,22 @@ namespace ZSE.Game.Runtime
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void SubmitClientProgressionServerRpc(
+            string skillRanksPacked,
+            string crewRolesPacked,
+            bool isCrewUndersupplied,
+            RpcParams rpcParams = default)
+        {
+            ulong senderId = rpcParams.Receive.SenderClientId;
+            if (_coordinator == null || (NetworkManager != null && senderId == NetworkManager.LocalClientId))
+            {
+                return;
+            }
+
+            _coordinator.ApplyClientProgressionOnHost(senderId, skillRanksPacked, crewRolesPacked, isCrewUndersupplied);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RequestClientJoinRaidParticipantServerRpc(
             string displayName,
             string meleeWeaponId,
@@ -2554,6 +2570,10 @@ namespace ZSE.Game.Runtime
             }
 
             string displayName = app != null && app.ActiveProfile != null ? app.ActiveProfile.DisplayName : "Mitspieler";
+            PlayerProfileState localProfile = _coordinator != null && _coordinator.Session != null && _coordinator.Session.Profile != null
+                ? _coordinator.Session.Profile
+                : (app != null && app.Session != null ? app.Session.Profile : null);
+            SendLocalProgressionRpc(localProfile);
             RequestClientJoinRaidParticipantServerRpc(
                 displayName,
                 meleeId,
@@ -2568,6 +2588,27 @@ namespace ZSE.Game.Runtime
                 food,
                 water,
                 hasAntidoteInSecure);
+        }
+
+        private void SendLocalProgressionRpc(PlayerProfileState profile)
+        {
+            if (profile == null)
+            {
+                SubmitClientProgressionServerRpc(string.Empty, string.Empty, false);
+                return;
+            }
+
+            List<SkillRankSaveData> skills = profile.ExportSkillRanks();
+            var skillSb = new System.Text.StringBuilder(skills.Count * 28);
+            for (int i = 0; i < skills.Count; i++)
+            {
+                if (i > 0) skillSb.Append(',');
+                skillSb.Append(skills[i].SkillId).Append(':').Append(skills[i].Rank);
+            }
+
+            List<string> roles = profile.ExportRecruitedCrewRoles();
+            string rolesPacked = roles.Count > 0 ? string.Join(",", roles) : string.Empty;
+            SubmitClientProgressionServerRpc(skillSb.ToString(), rolesPacked, profile.IsCrewUndersupplied);
         }
 
         private void SubmitLocalClientPoseIfNeeded()

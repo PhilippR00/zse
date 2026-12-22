@@ -747,7 +747,7 @@ namespace ZSE.Game.Runtime
             }
 
             Vector3 pos = transform.position;
-            bool sprinting = _combatState.Tick(deltaSeconds, isMoving, wantsSprint, new SimVector3(pos.x, pos.y, pos.z), _noiseBus);
+            bool sprinting = _combatState.Tick(deltaSeconds, isMoving, wantsSprint, new SimVector3(pos.x, pos.y, pos.z), _noiseBus, IsCrouchingForCombat);
             _isMovingForBob = isMoving;
             _isSprintingForBob = sprinting;
             return sprinting;
@@ -1738,12 +1738,13 @@ namespace ZSE.Game.Runtime
                         {
                             CombatHitZone hitZone = CombatHitZoneResolver.ClassifyTargetHit(target, closestHit.collider, closestHit.point, p0, segDir, isMelee: false);
                             int distDmg = BallisticsRules.EvaluateDamageAtDistance(result.Damage, hitTravelDist, effRange, maxRange, minFalloff);
-                            int finalDmg = CombatImpactRules.ApplyHitZoneDamage(distDmg, hitZone, _config.HeadshotDamageMultiplier);
+                            float effectiveHeadshotMul = _config.HeadshotDamageMultiplier * stats.HeadshotBonusMultiplier;
+                            int finalDmg = CombatImpactRules.ApplyHitZoneDamage(distDmg, hitZone, effectiveHeadshotMul);
                             bool mitigatedByArmor = false;
                             bool pelletKilled;
                             if (target is ZombieEnemyController zombieTarget)
                             {
-                                pelletKilled = zombieTarget.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone, stats.WeaponId, isMelee: false, out mitigatedByArmor);
+                                pelletKilled = zombieTarget.ApplyHostDamage(finalDmg, closestHit.point, segDir, pelletKnockback, hitZone, stats.WeaponId, isMelee: false, out mitigatedByArmor, stats.ArmorPenetrationBonus);
                             }
                             else
                             {
@@ -2054,7 +2055,8 @@ namespace ZSE.Game.Runtime
                 _meleeCandidatesScratch[j + 1] = key;
             }
 
-            string meleeId = ActiveMeleeStats.WeaponId;
+            WeaponStatsSnapshot meleeStats = ActiveMeleeStats;
+            string meleeId = meleeStats.WeaponId;
             CombatWeaponFeelProfile profile = CombatImpactRules.GetWeaponFeelProfile(meleeId);
             bool isBlade = profile.MeleeCategory == MeleeWeaponCategory.Blade;
             ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
@@ -2094,10 +2096,11 @@ namespace ZSE.Game.Runtime
                 {
                     hitPoint = ResolveMeleeContactPointWithCollider(origin, direction, result.RangeMeters, candidate.Target, transform, _meleeLosBuffer, out hitNormal, out Collider hitCollider);
                     hitZone = CombatHitZoneResolver.ClassifyTargetHit(candidate.Target, hitCollider, hitPoint, origin, direction, isMelee: true);
-                    int finalDmg = CombatImpactRules.ApplyHitZoneDamage(result.Damage, hitZone, _config.HeadshotDamageMultiplier);
+                    float effectiveHeadshotMul = _config.HeadshotDamageMultiplier * meleeStats.HeadshotBonusMultiplier;
+                    int finalDmg = CombatImpactRules.ApplyHitZoneDamage(result.Damage, hitZone, effectiveHeadshotMul);
                     if (candidate.Target is ZombieEnemyController zombieTarget)
                     {
-                        killed = zombieTarget.ApplyHostDamage(finalDmg, hitPoint, direction, profile.KnockbackImpulseMeters, hitZone, meleeId, isMelee: true, out bool mitigatedByArmor);
+                        killed = zombieTarget.ApplyHostDamage(finalDmg, hitPoint, direction, profile.KnockbackImpulseMeters, hitZone, meleeId, isMelee: true, out bool mitigatedByArmor, meleeStats.ArmorPenetrationBonus);
                         if (mitigatedByArmor)
                         {
                             impactSurface = CombatSurfaceType.Metal;
@@ -2113,6 +2116,7 @@ namespace ZSE.Game.Runtime
                         LastHitZone = hitZone;
                         LastKilledTarget = candidate.Target;
                         LastKillWasHeadshot = hitZone == CombatHitZone.Head;
+                        _combatState?.NotifyMeleeKill();
                         TargetKilled?.Invoke();
                     }
 

@@ -28,6 +28,7 @@ namespace ZSE.Core.Simulation
         public string description = "";
         public float mapX = 0.5f;
         public float mapY = 0.5f;
+        public float xpMultiplier = 1.0f;
     }
 
     [Serializable]
@@ -60,6 +61,7 @@ namespace ZSE.Core.Simulation
         public string Description { get; }
         public float MapX { get; }
         public float MapY { get; }
+        public float XpMultiplier { get; }
 
         public SectorDefinition(
             string sectorId,
@@ -77,7 +79,8 @@ namespace ZSE.Core.Simulation
             string exfilSummary,
             string description,
             float mapX,
-            float mapY)
+            float mapY,
+            float xpMultiplier = 1.0f)
         {
             if (string.IsNullOrWhiteSpace(sectorId))
             {
@@ -105,6 +108,7 @@ namespace ZSE.Core.Simulation
             Description = description != null ? description.Trim() : string.Empty;
             MapX = Math.Clamp(mapX, 0f, 1f);
             MapY = Math.Clamp(mapY, 0f, 1f);
+            XpMultiplier = SimMath.ClampFinite(xpMultiplier, 0.5f, 5.0f, 1.0f);
         }
     }
 
@@ -285,7 +289,8 @@ namespace ZSE.Core.Simulation
                         raw.exfilSummary,
                         raw.description,
                         raw.mapX,
-                        raw.mapY));
+                        raw.mapY,
+                        raw.xpMultiplier));
                 }
             }
 
@@ -356,7 +361,8 @@ namespace ZSE.Core.Simulation
                     exfilSummary = SimpleJsonCodec.TryGetString(obj, "exfilSummary", out string exfil) ? exfil : string.Empty,
                     description = SimpleJsonCodec.TryGetString(obj, "description", out string desc) ? desc : string.Empty,
                     mapX = SimpleJsonCodec.TryGetFloat(obj, "mapX", out float mapX) ? mapX : 0.5f,
-                    mapY = SimpleJsonCodec.TryGetFloat(obj, "mapY", out float mapY) ? mapY : 0.5f
+                    mapY = SimpleJsonCodec.TryGetFloat(obj, "mapY", out float mapY) ? mapY : 0.5f,
+                    xpMultiplier = SimpleJsonCodec.TryGetFloat(obj, "xpMultiplier", out float xpMul) ? xpMul : 1.0f
                 };
 
                 data.sectors.Add(item);
@@ -400,7 +406,8 @@ namespace ZSE.Core.Simulation
                         exfilSummary = "Nordpark / Gewerbe-Ost (Ruhig · 8s) · Kreuzung / Checkpoint (Laut · 10s)",
                         description = "600×600 m Vorstadt-Quarantäne östlich des Bunkers mit 10 begehbaren POIs: Linden-Apotheke, Nahkauf, Arztpraxis Dr. Weber, KFZ-Werkstatt, Wohnsiedlung und Süd-Checkpoint.",
                         mapX = 0.26f,
-                        mapY = 0.54f
+                        mapY = 0.54f,
+                        xpMultiplier = 1.00f
                     },
                     new SectorDefinitionData
                     {
@@ -419,7 +426,8 @@ namespace ZSE.Core.Simulation
                         exfilSummary = "Schulhof West / Nordwall (Ruhig · 8s) · Marktbrunnen / Kirchplatz (Laut · 10s)",
                         description = "Dicht bebauter 600×600 m Altstadtkern mit engen Gassen, gepflastertem Marktplatz, verschanzter Grundschule, Not-Lazarett in der Turnhalle und erhöhtem Kirchviertel.",
                         mapX = 0.43f,
-                        mapY = 0.31f
+                        mapY = 0.31f,
+                        xpMultiplier = 1.20f
                     },
                     new SectorDefinitionData
                     {
@@ -438,7 +446,8 @@ namespace ZSE.Core.Simulation
                         exfilSummary = "Uferpfad Süd (Ruhig · 8s) · Schleusenbrücke (Laut/Alarm · 10s)",
                         description = "Verwucherte Kleingärten am Fluss und ein stillgelegtes Klärwerk vor der Sperrlinie. Unübersichtliches Gelände mit wichtigen Teilen für Bunker und Garage.",
                         mapX = 0.50f,
-                        mapY = 0.81f
+                        mapY = 0.81f,
+                        xpMultiplier = 1.35f
                     },
                     new SectorDefinitionData
                     {
@@ -457,7 +466,8 @@ namespace ZSE.Core.Simulation
                         exfilSummary = "Laderampe Nord (Fahrzeug · 9s) · Helipad (Laut/Alarm · 12s)",
                         description = "Jenseits des Quarantäne-Flusses liegt der abgeriegelte Klinik-Komplex. Extrem wertvolle medizinische Bestände, aber dichte Infizierten-Schwärme in den Fluren.",
                         mapX = 0.79f,
-                        mapY = 0.27f
+                        mapY = 0.27f,
+                        xpMultiplier = 1.50f
                     },
                     new SectorDefinitionData
                     {
@@ -476,7 +486,8 @@ namespace ZSE.Core.Simulation
                         exfilSummary = "Rangiergleis Ost (Fahrzeug · 10s) · Checkpoint-Tor (Laut/Alarm · 12s)",
                         description = "Aufgegebener Evakuierungs-Checkpoint direkt am Güterbahnhof. Zwischen Waggons und Sandsack-Stellungen lagern taktische Ausrüstung und Munitionskisten.",
                         mapX = 0.69f,
-                        mapY = 0.51f
+                        mapY = 0.51f,
+                        xpMultiplier = 1.65f
                     },
                     new SectorDefinitionData
                     {
@@ -495,7 +506,8 @@ namespace ZSE.Core.Simulation
                         exfilSummary = "Fernstraße B54 (Fahrzeug · 11s) · Werkstor Süd (Laut/Alarm · 14s)",
                         description = "Tiefe Sperrzone im Industriegebiet an der B54. Maximales Risiko durch aggressive Infizierten-Wellen, aber unverzichtbare Komponenten für Endspiel-Upgrades.",
                         mapX = 0.83f,
-                        mapY = 0.71f
+                        mapY = 0.71f,
+                        xpMultiplier = 1.85f
                     }
                 }
             };

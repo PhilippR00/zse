@@ -70,9 +70,9 @@ namespace ZSE.Tests.EditMode
             Assert.That(session.LastSummary.Outcome, Is.EqualTo(RaidOutcome.Extracted));
             Assert.That(session.LastSummary.LostOnDeath.Count, Is.EqualTo(0));
 
-            // Base 120 + 3 loot units * 20 + 3 kills * 25 = 255 XP
-            Assert.That(session.LastSummary.XpGained, Is.EqualTo(255));
-            Assert.That(session.Profile.Xp, Is.EqualTo(255));
+            // Base 100 + 3 loot units * 14 + 3 kills * 18 = 196 XP
+            Assert.That(session.LastSummary.XpGained, Is.EqualTo(196));
+            Assert.That(session.Profile.Xp, Is.EqualTo(196));
             Assert.That(session.Profile.Credits, Is.EqualTo(550));
 
             // Stash contains returned weapons, remaining ammo (24 untouched + 18 returned = 42), antidote, and new loot
@@ -124,9 +124,9 @@ namespace ZSE.Tests.EditMode
             Assert.That(session.LastSummary.SavedBySecureContainer.Count, Is.EqualTo(2));
             Assert.That(session.LastSummary.LostOnDeath.Count, Is.EqualTo(4));
 
-            // XP preserved and increased by death base (35) + 2 kills (50) = 85
-            Assert.That(session.LastSummary.XpGained, Is.EqualTo(85));
-            Assert.That(session.Profile.Xp, Is.EqualTo(585));
+            // XP preserved and increased by death base (25) + Round(2 kills * 18 * 0.50) (18) = 43
+            Assert.That(session.LastSummary.XpGained, Is.EqualTo(43));
+            Assert.That(session.Profile.Xp, Is.EqualTo(543));
             Assert.That(session.Profile.Credits, Is.EqualTo(450));
         }
 

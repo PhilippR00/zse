@@ -84,10 +84,13 @@ namespace ZSE.Core.Simulation
     [Serializable]
     public sealed class RaidRewardsData
     {
-        public int extractBaseXp = 120;
-        public int deathBaseXp = 35;
-        public int xpPerLootItem = 20;
-        public int xpPerKill = 25;
+        public int extractBaseXp = 100;
+        public int deathBaseXp = 25;
+        public int xpPerLootItem = 14;
+        public int xpPerKill = 18;
+        public int xpPerRaiderKill = 35;
+        public int xpPerHeadshotBonus = 6;
+        public float deathKillXpMultiplier = 0.50f;
         public int extractBaseCredits = 100;
     }
 
@@ -308,6 +311,9 @@ namespace ZSE.Core.Simulation
         public int DeathBaseXp { get; }
         public int XpPerLootItem { get; }
         public int XpPerKill { get; }
+        public int XpPerRaiderKill { get; }
+        public int XpPerHeadshotBonus { get; }
+        public float DeathKillXpMultiplier { get; }
         public int ExtractBaseCredits { get; }
 
         public ItemsAndLoadoutsConfig(
@@ -407,7 +413,8 @@ namespace ZSE.Core.Simulation
             }
 
             if (raidRewards.extractBaseXp < 0 || raidRewards.deathBaseXp < 0 || raidRewards.xpPerLootItem < 0 ||
-                raidRewards.xpPerKill < 0 || raidRewards.extractBaseCredits < 0)
+                raidRewards.xpPerKill < 0 || raidRewards.xpPerRaiderKill < 0 || raidRewards.xpPerHeadshotBonus < 0 ||
+                raidRewards.deathKillXpMultiplier < 0f || raidRewards.extractBaseCredits < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(raidRewards), "Raid reward values must be >= 0.");
             }
@@ -434,6 +441,9 @@ namespace ZSE.Core.Simulation
             DeathBaseXp = raidRewards.deathBaseXp;
             XpPerLootItem = raidRewards.xpPerLootItem;
             XpPerKill = raidRewards.xpPerKill;
+            XpPerRaiderKill = raidRewards.xpPerRaiderKill;
+            XpPerHeadshotBonus = raidRewards.xpPerHeadshotBonus;
+            DeathKillXpMultiplier = SimMath.ClampFinite(raidRewards.deathKillXpMultiplier, 0f, 1.0f, 0.50f);
             ExtractBaseCredits = raidRewards.extractBaseCredits;
         }
 

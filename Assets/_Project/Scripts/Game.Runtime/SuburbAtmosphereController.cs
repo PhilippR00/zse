@@ -52,7 +52,9 @@ namespace ZSE.Game.Runtime
         public AtmosphereAndFlashlightState State => _state;
         public Light PlayerFlashlight => _playerFlashlight;
         public bool IsTacticalLightUpgradeActive => _tacticalLightUpgraded;
-        public float TacticalLightRangeMultiplier => _tacticalLightUpgraded ? _tacticalRangeMultiplier : 1.0f;
+        public float TacticalLightRangeMultiplier =>
+            (_tacticalLightUpgraded ? _tacticalRangeMultiplier : 1.0f) *
+            (_state != null ? Mathf.Max(1.0f, _state.FlashlightRangeMultiplier) : 1.0f);
         public float TacticalLightIntensityMultiplier => _tacticalLightUpgraded ? _tacticalIntensityMultiplier : 1.0f;
         public float CurrentFlashlightProximityScale => _smoothedFlashlightProximityScale;
         public float CurrentFlashlightIntensity => _playerFlashlight != null ? _playerFlashlight.intensity : 0f;
@@ -279,8 +281,9 @@ namespace ZSE.Game.Runtime
                 _playerFlashlight.enabled = shouldBeOn;
             }
 
-            float rangeMul = _tacticalLightUpgraded ? _tacticalRangeMultiplier : 1.0f;
-            float targetRange = _baseFlashlightRange * rangeMul;
+            float modRangeMul = _tacticalLightUpgraded ? _tacticalRangeMultiplier : 1.0f;
+            float skillRangeMul = _state != null ? Mathf.Max(1.0f, _state.FlashlightRangeMultiplier) : 1.0f;
+            float targetRange = _baseFlashlightRange * modRangeMul * skillRangeMul;
             if (Mathf.Abs(_playerFlashlight.range - targetRange) > 0.01f)
             {
                 _playerFlashlight.range = targetRange;

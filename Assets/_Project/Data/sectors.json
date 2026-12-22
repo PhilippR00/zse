@@ -19,7 +19,8 @@
       "exfilSummary": "Nordpark / Gewerbe-Ost (Ruhig · 8s) · Kreuzung / Checkpoint (Laut · 10s)",
       "description": "600×600 m Vorstadt-Quarantäne östlich des Bunkers mit 10 begehbaren POIs: Linden-Apotheke, Nahkauf, Arztpraxis Dr. Weber, KFZ-Werkstatt, Wohnsiedlung und Süd-Checkpoint.",
       "mapX": 0.26,
-      "mapY": 0.54
+      "mapY": 0.54,
+      "xpMultiplier": 1.00
     },
     {
       "sectorId": "sector_02_altstadt",
@@ -37,7 +38,8 @@
       "exfilSummary": "Schulhof West / Nordwall (Ruhig · 8s) · Marktbrunnen / Kirchplatz (Laut · 10s)",
       "description": "Dicht bebauter 600×600 m Altstadtkern mit engen Gassen, gepflastertem Marktplatz, verschanzter Grundschule, Not-Lazarett in der Turnhalle und erhöhtem Kirchviertel.",
       "mapX": 0.43,
-      "mapY": 0.31
+      "mapY": 0.31,
+      "xpMultiplier": 1.20
     },
     {
       "sectorId": "sector_03_klaerwerk",
@@ -55,7 +57,8 @@
       "exfilSummary": "Uferpfad Süd (Ruhig · 8s) · Schleusenbrücke (Laut/Alarm · 10s)",
       "description": "Verwucherte Kleingärten am Fluss und ein stillgelegtes Klärwerk vor der Sperrlinie. Unübersichtliches Gelände mit wichtigen Teilen für Bunker und Garage.",
       "mapX": 0.50,
-      "mapY": 0.81
+      "mapY": 0.81,
+      "xpMultiplier": 1.35
     },
     {
       "sectorId": "sector_04_klinik",
@@ -73,7 +76,8 @@
       "exfilSummary": "Laderampe Nord (Fahrzeug · 9s) · Helipad (Laut/Alarm · 12s)",
       "description": "Jenseits des Quarantäne-Flusses liegt der abgeriegelte Klinik-Komplex. Extrem wertvolle medizinische Bestände, aber dichte Infizierten-Schwärme in den Fluren.",
       "mapX": 0.79,
-      "mapY": 0.27
+      "mapY": 0.27,
+      "xpMultiplier": 1.50
     },
     {
       "sectorId": "sector_05_bahnhof",
@@ -91,7 +95,8 @@
       "exfilSummary": "Rangiergleis Ost (Fahrzeug · 10s) · Checkpoint-Tor (Laut/Alarm · 12s)",
       "description": "Aufgegebener Evakuierungs-Checkpoint direkt am Güterbahnhof. Zwischen Waggons und Sandsack-Stellungen lagern taktische Ausrüstung und Munitionskisten.",
       "mapX": 0.69,
-      "mapY": 0.51
+      "mapY": 0.51,
+      "xpMultiplier": 1.65
     },
     {
       "sectorId": "sector_06_chemiepark",
@@ -109,7 +114,8 @@
       "exfilSummary": "Fernstraße B54 (Fahrzeug · 11s) · Werkstor Süd (Laut/Alarm · 14s)",
       "description": "Tiefe Sperrzone im Industriegebiet an der B54. Maximales Risiko durch aggressive Infizierten-Wellen, aber unverzichtbare Komponenten für Endspiel-Upgrades.",
       "mapX": 0.83,
-      "mapY": 0.71
+      "mapY": 0.71,
+      "xpMultiplier": 1.85
     }
   ]
 }

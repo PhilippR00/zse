@@ -34,6 +34,7 @@
     <Compile Include="ZombieVariationsAndDirectorPhase2Tests.cs" />
     <Compile Include="ZombieArchetypesAiTests.cs" />
     <Compile Include="EnemyAttackOcclusionAndVerticalityTests.cs" />
+    <Compile Include="ProgressionV2Tests.cs" />
   </ItemGroup>
 
 </Project>

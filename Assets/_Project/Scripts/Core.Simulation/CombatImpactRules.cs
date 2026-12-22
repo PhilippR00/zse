@@ -109,6 +109,19 @@ namespace ZSE.Core.Simulation
         private const float MeleeWindupEnd = 0.24f;
         private const float MeleeSnapEnd = 0.52f;
 
+        public static float ComputeEffectiveHeadshotMultiplier(
+            float baseMultiplier,
+            float skillBonusMultiplier)
+        {
+            float safeBase = SimMath.IsFinite(baseMultiplier)
+                ? Math.Max(1.0f, baseMultiplier)
+                : DefaultHeadshotDamageMultiplier;
+            float safeBonus = SimMath.IsFinite(skillBonusMultiplier)
+                ? Math.Max(1.0f, skillBonusMultiplier)
+                : 1.0f;
+            return Math.Clamp(safeBase * safeBonus, 1.0f, 4.0f);
+        }
+
         public static int ApplyHitZoneDamage(
             int baseDamage,
             CombatHitZone hitZone,

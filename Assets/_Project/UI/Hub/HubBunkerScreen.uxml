@@ -863,11 +863,11 @@
                 </ui:VisualElement>
 
                 <!-- =========================================================== -->
-                <!-- TAB 7: CHARAKTER (3-Col: Full-Height Dossier | Center Hero | Single-Col Fähigkeiten) -->
+                <!-- TAB 7: CHARAKTER (3-Col: 29% Dossier | 27% Hero | 44% Skilltree v2) -->
                 <!-- =========================================================== -->
                 <ui:VisualElement name="view-character" class="tab-view view-stage-character hidden" picking-mode="Ignore">
                     <ui:VisualElement class="char-three-col" picking-mode="Ignore">
-                        <!-- Left (30%): Full-Height Protagonisten-Akte + All Combined Bonuses -->
+                        <!-- Left (29%): Full-Height Protagonisten-Akte + Grouped Combined Bonuses -->
                         <ui:VisualElement class="char-left-dossier glass-panel">
                             <ui:VisualElement class="panel-header-row compact-header">
                                 <ui:VisualElement class="panel-title-stack">
@@ -877,15 +877,22 @@
                                 <ui:Label name="char-status-pill" text="EINSATZBEREIT" class="status-pill pill-ready" />
                             </ui:VisualElement>
 
-                            <!-- XP & Level -->
-                            <ui:VisualElement class="char-level-box">
-                                <ui:VisualElement class="capacity-header-row">
+                            <!-- Progressive XP & Dynamic Rank -->
+                            <ui:VisualElement name="char-level-box" class="char-level-box">
+                                <ui:VisualElement class="capacity-header-row char-level-header-row">
                                     <ui:Label name="char-level-label" text="STUFE 1 · VORSTADT-ÜBERLEBENDER" class="char-level-title" />
-                                    <ui:Label name="char-xp-detail" text="0 / 500 XP" class="capacity-value" />
+                                    <ui:Label name="char-xp-detail" text="0 / 650 XP" class="capacity-value char-xp-detail-val" />
                                 </ui:VisualElement>
                                 <ui:VisualElement class="progress-track">
                                     <ui:VisualElement name="char-xp-bar-fill" class="progress-fill progress-fill-moss" />
                                 </ui:VisualElement>
+                                <ui:Label name="char-xp-meta-line" text="Gesamt: 0 XP · Nächster Bonus-SP: Stufe 5" class="char-xp-meta-line" />
+                            </ui:VisualElement>
+
+                            <!-- One-time Skill Tree v2 Migration Banner -->
+                            <ui:VisualElement name="char-migration-banner" class="char-migration-banner hidden">
+                                <ui:Label name="char-migration-text" text="SKILLBAUM v2 AKTIVIERT · Alte Skill-Ränge wurden kostenlos zurückgesetzt — alle verdienten Skillpunkte stehen frei zur Neuverteilung bereit." class="char-migration-text" />
+                                <ui:Button name="char-migration-dismiss-btn" text="OK" class="secondary-button char-migration-dismiss-btn" />
                             </ui:VisualElement>
 
                             <!-- 2x2 Live Metrics -->
@@ -910,7 +917,7 @@
                                 </ui:VisualElement>
                             </ui:VisualElement>
 
-                            <!-- Live Active Combined Bonuses (Crew + Skills) — Full-height stretch! -->
+                            <!-- Live Grouped Active Bonuses (Crew + Skills + Weapon Classes) -->
                             <ui:VisualElement name="char-bonuses-box" class="traits-box char-bonuses-box char-bonuses-box-tall">
                                 <ui:VisualElement class="char-bonuses-header">
                                     <ui:Label text="AKTIVE GESAMT-BONI (CREW + SKILLS)" class="section-eyebrow" />
@@ -927,50 +934,50 @@
                             </ui:VisualElement>
                         </ui:VisualElement>
 
-                        <!-- Center (Open ~38%): Unobstructed Center Frame for Viktor -->
+                        <!-- Center (Open ~27%): Unobstructed Center Frame for 3D Viktor -->
                         <ui:VisualElement class="char-center-stage-open" picking-mode="Ignore" />
 
-                        <!-- Right (32%): Narrow Single-Column Fähigkeiten with Discipline Switcher (Issue #12) -->
-                        <ui:VisualElement class="char-right-skills char-right-skills-narrow glass-panel">
+                        <!-- Right (44%): Skilltree v2 (4 Disciplines + Weapon Filter + Tier I-IV ScrollView) -->
+                        <ui:VisualElement class="char-right-skills char-right-skills-v2 glass-panel">
                             <ui:VisualElement class="char-skills-top-header">
-                                <ui:Label text="SPEZIALISIERUNG // PROGRESSION" class="panel-eyebrow" />
-                                <ui:Label text="FÄHIGKEITEN" class="panel-heading" />
+                                <ui:VisualElement class="char-skills-title-bar">
+                                    <ui:VisualElement class="panel-title-stack">
+                                        <ui:Label text="SPEZIALISIERUNG // PROGRESSION v2" class="panel-eyebrow" />
+                                        <ui:Label text="FÄHIGKEITEN &amp; MEISTERSCHAFTEN" class="panel-heading" />
+                                    </ui:VisualElement>
+                                    <ui:Button name="char-respec-button" text="ZURÜCKSETZEN (100 CR)" class="ghost-button char-respec-btn" />
+                                </ui:VisualElement>
                                 <ui:VisualElement class="char-skills-points-row">
-                                    <ui:Label name="char-skillpoints-pill" text="FREIE PUNKTE: 1" class="micro-pill micro-pill-amber" />
-                                    <ui:Button name="char-respec-button" text="ZURÜCKSETZEN (150 CR)" class="ghost-button char-respec-btn" />
+                                    <ui:Label name="char-skillpoints-pill" text="FREIE PUNKTE: 1 (0 VERTEILT)" class="micro-pill micro-pill-amber micro-pill-last" />
+                                    <ui:Label name="char-branch-summary-pill" text="BAUM: 0 PKT" class="micro-pill micro-pill-last" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
 
-                            <!-- Discipline Switcher Tabs (1 single column active at a time) -->
+                            <!-- 4 Discipline Tabs with live point counters -->
                             <ui:VisualElement name="skill-discipline-tabs" class="filter-bar skill-discipline-tabs">
-                                <ui:Button name="skill-tab-stealth" text="STEALTH" class="filter-pill filter-pill-active skill-tab-stealth" />
-                                <ui:Button name="skill-tab-combat" text="KAMPF" class="filter-pill skill-tab-combat" />
-                                <ui:Button name="skill-tab-tech" text="TECHNIK" class="filter-pill skill-tab-tech filter-pill-last" />
+                                <ui:Button name="skill-tab-firearms" text="FEUERWAFFEN (0)" class="filter-pill filter-pill-active skill-tab-btn skill-tab-firearms" />
+                                <ui:Button name="skill-tab-melee" text="NAHKAMPF (0)" class="filter-pill skill-tab-btn skill-tab-melee" />
+                                <ui:Button name="skill-tab-stealth" text="STEALTH (0)" class="filter-pill skill-tab-btn skill-tab-stealth" />
+                                <ui:Button name="skill-tab-logistics" text="LOGISTIK (0)" class="filter-pill skill-tab-btn skill-tab-logistics filter-pill-last" />
+                            </ui:VisualElement>
+
+                            <!-- Compact Firearms Weapon-Class Filter Bar -->
+                            <ui:VisualElement name="skill-firearms-filter-bar" class="filter-bar skill-firearms-filter-bar">
+                                <ui:Button name="skill-filter-all" text="ALLE" class="filter-pill filter-pill-active skill-filter-pill" />
+                                <ui:Button name="skill-filter-9mm" text="9mm" class="filter-pill skill-filter-pill" />
+                                <ui:Button name="skill-filter-12g" text="12G" class="filter-pill skill-filter-pill" />
+                                <ui:Button name="skill-filter-556" text="5.56" class="filter-pill skill-filter-pill" />
+                                <ui:Button name="skill-filter-precision" text="DMR/SNIPER" class="filter-pill skill-filter-pill filter-pill-last" />
                             </ui:VisualElement>
 
                             <ui:VisualElement name="char-feedback-banner" class="econ-feedback-banner compact-feedback-banner">
-                                <ui:Label name="char-feedback-text" text="Investiere Skillpunkte (1 SP pro Spieler-Stufe, ab Stufe 1). Alle Boni wirken direkt im Hub und im Raid." class="econ-feedback-text" />
+                                <ui:Label name="char-feedback-text" text="Investiere Skillpunkte in 4 Disziplinen (Bonus-SP alle 5 Stufen). Tier II ab 3 · Tier III ab 7 · Tier IV ab 12 Punkten im Baum." class="econ-feedback-text" />
                             </ui:VisualElement>
 
-                            <ui:VisualElement class="skill-single-column-host">
-                                <!-- Branch 1 -->
-                                <ui:VisualElement name="skill-branch-panel-stealth" class="skill-branch skill-branch-single">
-                                    <ui:Label text="STEALTH &amp; ÜBERLEBEN" class="branch-header branch-moss" />
-                                    <ui:VisualElement name="skill-branch-stealth" class="skill-branch-nodes" />
-                                </ui:VisualElement>
-
-                                <!-- Branch 2 -->
-                                <ui:VisualElement name="skill-branch-panel-combat" class="skill-branch skill-branch-single hidden">
-                                    <ui:Label text="KAMPF &amp; WAFFEN" class="branch-header branch-red" />
-                                    <ui:VisualElement name="skill-branch-combat" class="skill-branch-nodes" />
-                                </ui:VisualElement>
-
-                                <!-- Branch 3 -->
-                                <ui:VisualElement name="skill-branch-panel-tech" class="skill-branch skill-branch-single skill-branch-last hidden">
-                                    <ui:Label text="PLÜNDERN &amp; TECHNIK" class="branch-header branch-amber" />
-                                    <ui:VisualElement name="skill-branch-tech" class="skill-branch-nodes" />
-                                </ui:VisualElement>
-                            </ui:VisualElement>
+                            <!-- Scrollable Tier I-IV Skill Tree -->
+                            <ui:ScrollView name="skill-tree-scroll" class="skill-tree-scroll">
+                                <ui:VisualElement name="skill-tree-content" class="skill-tree-content" />
+                            </ui:ScrollView>
                         </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>

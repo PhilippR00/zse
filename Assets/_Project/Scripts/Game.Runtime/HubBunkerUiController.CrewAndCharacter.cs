@@ -393,10 +393,8 @@ namespace ZSE.Game.Runtime
             int died = profile != null ? profile.RaidsDied : (active != null ? active.RaidsDied : 0);
             bool infected = IsCurrentlyInfected();
 
-            int xpStep = csCfg.XpPerPlayerLevel > 0 ? csCfg.XpPerPlayerLevel : 500;
-            int level = csCfg.ComputePlayerLevel(xp);
-            int xpIntoLevel = xp % xpStep;
-            float xpPercent = (xpIntoLevel / (float)xpStep) * 100f;
+            PlayerLevelProgress progress = csCfg.LevelCurve.ComputeProgress(xp);
+            string rankTitle = PlayerLevelCurve.GetRankTitleDe(progress.Level).ToUpperInvariant();
 
             if (_charProfileName != null) _charProfileName.text = displayName.ToUpperInvariant();
             if (_charDossierIdentityLine != null)
@@ -406,20 +404,46 @@ namespace ZSE.Game.Runtime
                     "{0} · Einsatzleiter Bunker 04 · Aktive Akte",
                     displayName);
             }
+
+            if (_charLevelBox != null)
+            {
+                _charLevelBox.EnableInClassList("char-level-box-max", progress.IsMaxLevel);
+            }
+
             if (_charLevelLabel != null)
             {
-                _charLevelLabel.text = string.Format(CultureInfo.InvariantCulture, "STUFE {0} · VORSTADT-ÜBERLEBENDER", level);
+                _charLevelLabel.text = progress.IsMaxLevel
+                    ? string.Format(CultureInfo.InvariantCulture, "STUFE {0} · {1} (MAX)", progress.Level, rankTitle)
+                    : string.Format(CultureInfo.InvariantCulture, "STUFE {0} · {1}", progress.Level, rankTitle);
             }
 
             if (_charXpDetail != null)
             {
-                _charXpDetail.text = string.Format(CultureInfo.InvariantCulture, "{0} / {1} XP", xpIntoLevel, xpStep);
+                _charXpDetail.text = progress.IsMaxLevel
+                    ? string.Format(CultureInfo.InvariantCulture, "MAX-STUFE · {0} XP", progress.TotalXp)
+                    : string.Format(CultureInfo.InvariantCulture, "{0} / {1} XP", progress.XpInCurrentLevel, progress.XpRequiredForCurrentLevel);
             }
 
             if (_charXpBarFill != null)
             {
-                _charXpBarFill.style.width = Length.Percent(Math.Clamp(xpPercent, 2f, 100f));
+                float xpPercent = progress.IsMaxLevel
+                    ? 100f
+                    : (progress.Progress01 > 0f ? Math.Clamp(progress.Progress01 * 100f, 2f, 100f) : 0f);
+                _charXpBarFill.style.width = Length.Percent(xpPercent);
+                _charXpBarFill.EnableInClassList("progress-fill-amber", progress.IsMaxLevel);
+                _charXpBarFill.EnableInClassList("progress-fill-moss", !progress.IsMaxLevel);
             }
+
+            if (_charXpMetaLine != null)
+            {
+                _charXpMetaLine.text = progress.NextMilestoneLevel > 0 && !progress.IsMaxLevel
+                    ? string.Format(CultureInfo.InvariantCulture, "Gesamt: {0} XP · Nächster Bonus-SP: Stufe {1}", progress.TotalXp, progress.NextMilestoneLevel)
+                    : string.Format(CultureInfo.InvariantCulture, "Gesamt: {0} XP · Alle Meilenstein-SP erreicht", progress.TotalXp);
+            }
+
+            bool showMigrationNotice = (profile != null && profile.HasPendingSkillTreeMigrationNotice)
+                || (profile == null && active != null && active.PendingSkillTreeMigrationNotice);
+            SetVisible(_charMigrationBanner, showMigrationNotice);
 
             if (_charStatusPill != null)
             {
@@ -441,6 +465,7 @@ namespace ZSE.Game.Runtime
 
             SkillPointSummary sp = SkillTreeSystem.ComputeSkillPoints(profile, csCfg);
             PlayerProgressionModifiers mods = SkillTreeSystem.ComputeModifiers(profile, csCfg);
+            int respecCost = csCfg.ComputeRespecCostCredits(sp.SpentPoints);
 
             if (_charSkillPointsPill != null)
             {
@@ -451,16 +476,31 @@ namespace ZSE.Game.Runtime
                     sp.SpentPoints);
             }
 
+            int firearmsSpent = SkillTreeSystem.GetSpentPointsInDiscipline(profile, SkillDiscipline.Firearms, csCfg);
+            int meleeSpent = SkillTreeSystem.GetSpentPointsInDiscipline(profile, SkillDiscipline.MeleeAndStrength, csCfg);
+            int stealthSpent = SkillTreeSystem.GetSpentPointsInDiscipline(profile, SkillDiscipline.StealthAndSurvival, csCfg);
+            int logisticsSpent = SkillTreeSystem.GetSpentPointsInDiscipline(profile, SkillDiscipline.ScavengingAndLogistics, csCfg);
+            int activeBranchSpent = SkillTreeSystem.GetSpentPointsInDiscipline(profile, _activeSkillDiscipline, csCfg);
+
+            if (_charBranchSummaryPill != null)
+            {
+                _charBranchSummaryPill.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0}: {1} PKT",
+                    SkillTreeSystem.GetDisciplineLabelDe(_activeSkillDiscipline).ToUpperInvariant(),
+                    activeBranchSpent);
+            }
+
             if (_charRespecButton != null)
             {
                 bool canRespec = SkillTreeSystem.CanRespecSkills(profile, csCfg, out _, out _);
-                _charRespecButton.text = string.Format(CultureInfo.InvariantCulture, "ZURÜCKSETZEN ({0} CR)", csCfg.RespecCostCredits);
+                _charRespecButton.text = string.Format(CultureInfo.InvariantCulture, "ZURÜCKSETZEN ({0} CR)", respecCost);
                 _charRespecButton.SetEnabled(canRespec);
             }
 
             RenderFeedbackBanner(_charFeedbackBanner, _charFeedbackText, _characterFeedbackMessage, _characterFeedbackIsWarning);
 
-            // Live Combined Active Bonuses (Crew + Skills) on Left Dossier
+            // Live Grouped Active Bonuses (Crew + Skills + Weapon Class Specializations)
             if (_charCrewBonusBadge != null)
             {
                 CrewSupplyStatus crewStatus = CrewSystem.GetSupplyStatus(profile);
@@ -484,55 +524,129 @@ namespace ZSE.Game.Runtime
                 }
             }
 
-            if (_charActiveBonusesList != null)
+            RenderGroupedActiveBonuses(mods);
+
+            // 4 Discipline Tabs with live spent counters
+            if (_skillTabFirearmsBtn != null)
             {
-                _charActiveBonusesList.Clear();
-                List<string> bonusLines = mods.BuildActiveBonusSummaryLinesDe();
-                if (bonusLines.Count == 0)
-                {
-                    var noneLbl = new Label("Noch keine aktiven Boni. Verteile Skillpunkte rechts oder rekrutiere Crew-Spezialisten im Tab CREW.");
-                    noneLbl.AddToClassList("empty-hint");
-                    _charActiveBonusesList.Add(noneLbl);
-                }
-                else
-                {
-                    List<string> sourceTags = BuildBonusSourceTags(profile, mods, csCfg);
-                    for (int i = 0; i < bonusLines.Count; i++)
-                    {
-                        var row = new VisualElement();
-                        row.AddToClassList("char-bonus-row");
-                        string tag = i < sourceTags.Count ? sourceTags[i] : "[SKILL]";
-                        var tagLbl = new Label(tag);
-                        tagLbl.AddToClassList("item-status-tag");
-                        if (tag.IndexOf("CREW", StringComparison.Ordinal) >= 0)
-                        {
-                            tagLbl.AddToClassList("item-status-equipped");
-                        }
-                        var lbl = new Label(bonusLines[i]);
-                        lbl.AddToClassList("char-bonus-text");
-                        row.Add(tagLbl);
-                        row.Add(lbl);
-                        _charActiveBonusesList.Add(row);
-                    }
-                }
+                _skillTabFirearmsBtn.text = string.Format(CultureInfo.InvariantCulture, "FEUERWAFFEN ({0})", firearmsSpent);
+                _skillTabFirearmsBtn.EnableInClassList("filter-pill-active", _activeSkillDiscipline == SkillDiscipline.Firearms);
             }
 
-            // Populate all 3 Skilltree Disciplines dynamically and show only the selected single-column tab (Issue #12)
-            RenderSkillBranch(_skillBranchStealth, SkillDiscipline.StealthAndSurvival, profile, csCfg);
-            RenderSkillBranch(_skillBranchCombat, SkillDiscipline.CombatAndWeapons, profile, csCfg);
-            RenderSkillBranch(_skillBranchTech, SkillDiscipline.ScavengingAndTech, profile, csCfg);
+            if (_skillTabMeleeBtn != null)
+            {
+                _skillTabMeleeBtn.text = string.Format(CultureInfo.InvariantCulture, "NAHKAMPF ({0})", meleeSpent);
+                _skillTabMeleeBtn.EnableInClassList("filter-pill-active", _activeSkillDiscipline == SkillDiscipline.MeleeAndStrength);
+            }
 
-            if (_skillTabStealthBtn != null) _skillTabStealthBtn.EnableInClassList("filter-pill-active", _activeSkillDiscipline == SkillDiscipline.StealthAndSurvival);
-            if (_skillTabCombatBtn != null) _skillTabCombatBtn.EnableInClassList("filter-pill-active", _activeSkillDiscipline == SkillDiscipline.CombatAndWeapons);
-            if (_skillTabTechBtn != null) _skillTabTechBtn.EnableInClassList("filter-pill-active", _activeSkillDiscipline == SkillDiscipline.ScavengingAndTech);
-            SetVisible(_skillBranchPanelStealth, _activeSkillDiscipline == SkillDiscipline.StealthAndSurvival);
-            SetVisible(_skillBranchPanelCombat, _activeSkillDiscipline == SkillDiscipline.CombatAndWeapons);
-            SetVisible(_skillBranchPanelTech, _activeSkillDiscipline == SkillDiscipline.ScavengingAndTech);
+            if (_skillTabStealthBtn != null)
+            {
+                _skillTabStealthBtn.text = string.Format(CultureInfo.InvariantCulture, "STEALTH ({0})", stealthSpent);
+                _skillTabStealthBtn.EnableInClassList("filter-pill-active", _activeSkillDiscipline == SkillDiscipline.StealthAndSurvival);
+            }
+
+            if (_skillTabLogisticsBtn != null)
+            {
+                _skillTabLogisticsBtn.text = string.Format(CultureInfo.InvariantCulture, "LOGISTIK ({0})", logisticsSpent);
+                _skillTabLogisticsBtn.EnableInClassList("filter-pill-active", _activeSkillDiscipline == SkillDiscipline.ScavengingAndLogistics);
+            }
+
+            bool isFirearmsTab = _activeSkillDiscipline == SkillDiscipline.Firearms;
+            SetVisible(_skillFirearmsFilterBar, isFirearmsTab);
+            if (_skillFilterAllBtn != null) _skillFilterAllBtn.EnableInClassList("filter-pill-active", _activeFirearmsFilter == FirearmsSkillFilter.All);
+            if (_skillFilter9mmBtn != null) _skillFilter9mmBtn.EnableInClassList("filter-pill-active", _activeFirearmsFilter == FirearmsSkillFilter.Cqb9mm);
+            if (_skillFilter12gBtn != null) _skillFilter12gBtn.EnableInClassList("filter-pill-active", _activeFirearmsFilter == FirearmsSkillFilter.Shotgun12g);
+            if (_skillFilter556Btn != null) _skillFilter556Btn.EnableInClassList("filter-pill-active", _activeFirearmsFilter == FirearmsSkillFilter.Carbine556);
+            if (_skillFilterPrecisionBtn != null) _skillFilterPrecisionBtn.EnableInClassList("filter-pill-active", _activeFirearmsFilter == FirearmsSkillFilter.Precision);
+
+            RenderSkillTree(_skillTreeContent, _activeSkillDiscipline, activeBranchSpent, profile, csCfg);
         }
 
-        private void RenderSkillBranch(
+        private void RenderGroupedActiveBonuses(PlayerProgressionModifiers mods)
+        {
+            if (_charActiveBonusesList == null)
+            {
+                return;
+            }
+
+            _charActiveBonusesList.Clear();
+            List<ActiveBonusEntry> entries = mods != null
+                ? mods.BuildActiveBonusEntriesDe()
+                : new List<ActiveBonusEntry>(0);
+            if (entries.Count == 0)
+            {
+                var noneLbl = new Label("Noch keine aktiven Boni. Verteile Skillpunkte rechts oder rekrutiere Crew-Spezialisten im Tab CREW.");
+                noneLbl.AddToClassList("empty-hint");
+                _charActiveBonusesList.Add(noneLbl);
+                return;
+            }
+
+            string lastCategory = null;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                ActiveBonusEntry entry = entries[i];
+                if (!string.Equals(lastCategory, entry.CategoryDe, StringComparison.Ordinal))
+                {
+                    var groupHdr = new Label(entry.CategoryDe.ToUpperInvariant());
+                    groupHdr.AddToClassList("char-bonus-group-header");
+                    if (lastCategory == null)
+                    {
+                        groupHdr.AddToClassList("char-bonus-group-header-first");
+                    }
+                    _charActiveBonusesList.Add(groupHdr);
+                    lastCategory = entry.CategoryDe;
+                }
+
+                var row = new VisualElement();
+                row.AddToClassList("char-bonus-row");
+
+                string normalizedSource = NormalizeBonusSourceTag(entry.SourceTag);
+                var tagLbl = new Label(normalizedSource);
+                tagLbl.AddToClassList("item-status-tag");
+                tagLbl.AddToClassList("char-bonus-row-tag");
+                if (normalizedSource == "[SKILL+CREW]")
+                {
+                    tagLbl.AddToClassList("char-bonus-tag-both");
+                }
+                else if (normalizedSource == "[CREW]")
+                {
+                    tagLbl.AddToClassList("item-status-equipped");
+                }
+
+                var lbl = new Label(entry.TextDe);
+                lbl.AddToClassList("char-bonus-text");
+                row.Add(tagLbl);
+                row.Add(lbl);
+                _charActiveBonusesList.Add(row);
+            }
+        }
+
+        private static string NormalizeBonusSourceTag(string rawSource)
+        {
+            if (string.IsNullOrWhiteSpace(rawSource))
+            {
+                return "[SKILL]";
+            }
+
+            string trimmed = rawSource.Trim().ToUpperInvariant();
+            if (trimmed.IndexOf("CREW", StringComparison.Ordinal) >= 0 &&
+                trimmed.IndexOf("SKILL", StringComparison.Ordinal) >= 0)
+            {
+                return "[SKILL+CREW]";
+            }
+
+            if (trimmed.IndexOf("CREW", StringComparison.Ordinal) >= 0)
+            {
+                return "[CREW]";
+            }
+
+            return "[SKILL]";
+        }
+
+        private void RenderSkillTree(
             VisualElement container,
             SkillDiscipline discipline,
+            int spentInTree,
             PlayerProfileState profile,
             CrewAndSkillsConfig csCfg)
         {
@@ -542,171 +656,309 @@ namespace ZSE.Game.Runtime
             }
 
             container.Clear();
-            List<SkillDefinition> skills = csCfg.GetSkillsByDiscipline(discipline);
-            for (int i = 0; i < skills.Count; i++)
+            List<SkillDefinition> allSkills = csCfg.GetSkillsByDiscipline(discipline);
+            var filteredSkills = new List<SkillDefinition>(allSkills.Count);
+            for (int i = 0; i < allSkills.Count; i++)
             {
-                SkillDefinition skill = skills[i];
-                int rank = profile != null ? Math.Clamp(profile.GetSkillRank(skill.SkillId), 0, skill.MaxRank) : 0;
-                bool isMax = rank >= skill.MaxRank;
-                bool canLearn = SkillTreeSystem.CanAllocateSkill(profile, skill.SkillId, csCfg, out _, out _);
-
-                var node = new VisualElement();
-                node.name = "skill-node-" + skill.SkillId;
-                node.AddToClassList("skill-node-live");
-                if (i == skills.Count - 1) node.AddToClassList("skill-node-last");
-                if (isMax) node.AddToClassList("skill-node-maxed");
-                else if (rank > 0) node.AddToClassList("skill-node-invested");
-
-                var topBlock = new VisualElement();
-                var topRow = new VisualElement();
-                topRow.AddToClassList("skill-node-top");
-
-                var titleLbl = new Label(skill.DisplayName);
-                titleLbl.AddToClassList("skill-title");
-
-                var rankLbl = new Label(string.Format(CultureInfo.InvariantCulture, "{0}/{1}", rank, skill.MaxRank));
-                rankLbl.name = "skill-rank-" + skill.SkillId;
-                rankLbl.AddToClassList("skill-rank");
-
-                topRow.Add(titleLbl);
-                topRow.Add(rankLbl);
-                topBlock.Add(topRow);
-
-                // Visual rank progress bars
-                var bars = new VisualElement();
-                bars.AddToClassList("skill-rank-bars");
-                for (int r = 0; r < skill.MaxRank; r++)
+                SkillDefinition skill = allSkills[i];
+                if (MatchesFirearmsFilter(discipline, _activeFirearmsFilter, skill))
                 {
-                    var seg = new VisualElement();
-                    seg.AddToClassList("skill-rank-seg");
-                    if (r == skill.MaxRank - 1) seg.AddToClassList("skill-rank-seg-last");
-                    if (r < rank)
+                    filteredSkills.Add(skill);
+                }
+            }
+
+            if (filteredSkills.Count == 0)
+            {
+                var emptyLbl = new Label("Keine Fähigkeiten in diesem Filter gefunden.");
+                emptyLbl.AddToClassList("empty-hint");
+                container.Add(emptyLbl);
+                return;
+            }
+
+            int lastNonEmptyTier = 0;
+            for (int i = 0; i < filteredSkills.Count; i++)
+            {
+                if (filteredSkills[i].Tier > lastNonEmptyTier)
+                {
+                    lastNonEmptyTier = filteredSkills[i].Tier;
+                }
+            }
+
+            for (int tier = 1; tier <= 4; tier++)
+            {
+                var tierSkills = new List<SkillDefinition>(4);
+                int minRequiredBranchPoints = int.MaxValue;
+                for (int i = 0; i < filteredSkills.Count; i++)
+                {
+                    SkillDefinition s = filteredSkills[i];
+                    if (s.Tier == tier)
                     {
-                        seg.AddToClassList(isMax ? "skill-rank-seg-max" : "skill-rank-seg-on");
+                        tierSkills.Add(s);
+                        if (s.RequiredBranchPoints < minRequiredBranchPoints)
+                        {
+                            minRequiredBranchPoints = s.RequiredBranchPoints;
+                        }
                     }
-                    bars.Add(seg);
                 }
-                topBlock.Add(bars);
 
-                var descLbl = new Label(skill.Description);
-                descLbl.AddToClassList("skill-desc");
-                topBlock.Add(descLbl);
-
-                var effectLbl = new Label(skill.EffectPerRankDe);
-                effectLbl.AddToClassList("skill-effect-meta");
-                topBlock.Add(effectLbl);
-
-                string capturedSkillId = skill.SkillId;
-                var learnBtn = new Button(() =>
+                if (tierSkills.Count == 0)
                 {
-                    EmitClickFeedback();
-                    SkillAllocateRequested?.Invoke(capturedSkillId);
-                });
-                learnBtn.name = "skill-learn-" + skill.SkillId;
-                learnBtn.AddToClassList("secondary-button");
-                learnBtn.AddToClassList("skill-learn-btn");
-                if (isMax)
-                {
-                    learnBtn.text = string.Format(CultureInfo.InvariantCulture, "MAX ({0}/{0})", skill.MaxRank);
+                    continue;
                 }
-                else if (canLearn)
-                {
-                    learnBtn.text = string.Format(CultureInfo.InvariantCulture, "+ LERNEN (RANG {0})", rank + 1);
-                    learnBtn.AddToClassList("station-upgrade-btn-ready");
-                }
-                else
-                {
-                    learnBtn.text = "KEINE SKILLPUNKTE";
-                }
-                learnBtn.SetEnabled(canLearn);
 
-                node.Add(topBlock);
-                node.Add(learnBtn);
-                container.Add(node);
+                if (minRequiredBranchPoints == int.MaxValue)
+                {
+                    minRequiredBranchPoints = 0;
+                }
+
+                bool tierUnlocked = spentInTree >= minRequiredBranchPoints;
+                bool isCapstoneTier = tier == 4;
+
+                var section = new VisualElement();
+                section.name = string.Format(CultureInfo.InvariantCulture, "skill-tier-section-{0}", tier);
+                section.AddToClassList("skill-tier-section");
+                if (tier == lastNonEmptyTier)
+                {
+                    section.AddToClassList("skill-tier-section-last");
+                }
+
+                // Tier Header
+                var header = new VisualElement();
+                header.name = string.Format(CultureInfo.InvariantCulture, "skill-tier-header-{0}", tier);
+                header.AddToClassList("skill-tier-header");
+                if (isCapstoneTier) header.AddToClassList("skill-tier-header-capstone");
+                if (!tierUnlocked) header.AddToClassList("skill-tier-header-locked");
+
+                var headerTitle = new Label(FormatTierHeaderDe(tier, minRequiredBranchPoints, spentInTree, tierUnlocked));
+                headerTitle.AddToClassList("skill-tier-header-title");
+
+                var headerBadge = new Label(tierUnlocked ? "OFFEN" : "GESPERRT");
+                headerBadge.AddToClassList("skill-tier-header-badge");
+                if (isCapstoneTier && tierUnlocked) headerBadge.AddToClassList("skill-tier-header-badge-capstone");
+                else if (!tierUnlocked) headerBadge.AddToClassList("skill-tier-header-badge-locked");
+
+                header.Add(headerTitle);
+                header.Add(headerBadge);
+                section.Add(header);
+
+                // Clean 2-column rows for guaranteed zero-overlap at 1920x1080 and 4K
+                for (int i = 0; i < tierSkills.Count; i += 2)
+                {
+                    var row = new VisualElement();
+                    row.AddToClassList("skill-tier-row");
+                    if (i + 2 >= tierSkills.Count)
+                    {
+                        row.AddToClassList("skill-tier-row-last");
+                    }
+
+                    bool hasSecond = (i + 1) < tierSkills.Count;
+                    row.Add(BuildSkillCard(tierSkills[i], profile, csCfg, spentInTree, isLastInRow: !hasSecond));
+                    if (hasSecond)
+                    {
+                        row.Add(BuildSkillCard(tierSkills[i + 1], profile, csCfg, spentInTree, isLastInRow: true));
+                    }
+
+                    section.Add(row);
+                }
+
+                container.Add(section);
             }
         }
 
-        private static List<string> BuildBonusSourceTags(
+        private VisualElement BuildSkillCard(
+            SkillDefinition skill,
             PlayerProfileState profile,
-            PlayerProgressionModifiers combined,
-            CrewAndSkillsConfig csCfg)
+            CrewAndSkillsConfig csCfg,
+            int spentInTree,
+            bool isLastInRow)
         {
-            var tags = new List<string>(12);
-            CrewAndSkillsConfig cfg = csCfg ?? CrewAndSkillsConfig.Default();
-            bool crewActive = profile != null && profile.RecruitedCrewCount > 0 && !profile.IsCrewUndersupplied;
+            int rank = profile != null ? Math.Clamp(profile.GetSkillRank(skill.SkillId), 0, skill.MaxRank) : 0;
+            bool isMax = rank >= skill.MaxRank;
+            bool canLearn = SkillTreeSystem.CanAllocateSkill(profile, skill.SkillId, csCfg, out SkillActionFailureReason failReason, out _);
+            bool isGatedLocked = !isMax && !canLearn &&
+                                 (failReason == SkillActionFailureReason.InsufficientBranchPoints ||
+                                  failReason == SkillActionFailureReason.PrerequisiteNotMet);
 
-            bool cTreat = false, cLoot = false, cBunk = false, cMelee = false, cFire = false, cRel = false;
-            bool cDmg = false, cBleed = false, cHung = false, cInf = false, cHeal = false;
-            if (crewActive)
+            var node = new VisualElement();
+            node.name = "skill-node-" + skill.SkillId;
+            node.AddToClassList("skill-node-live");
+            if (isLastInRow) node.AddToClassList("skill-node-row-last");
+            if (skill.IsCapstone) node.AddToClassList("skill-node-capstone");
+
+            if (isMax) node.AddToClassList("skill-node-maxed");
+            else if (rank > 0) node.AddToClassList("skill-node-invested");
+            else if (canLearn) node.AddToClassList("skill-node-available");
+            else if (isGatedLocked) node.AddToClassList("skill-node-locked");
+
+            var topBlock = new VisualElement();
+            var topRow = new VisualElement();
+            topRow.AddToClassList("skill-node-top");
+
+            var titleLbl = new Label(skill.DisplayName);
+            titleLbl.AddToClassList("skill-title");
+
+            var rankLbl = new Label(string.Format(CultureInfo.InvariantCulture, "{0}/{1}", rank, skill.MaxRank));
+            rankLbl.name = "skill-rank-" + skill.SkillId;
+            rankLbl.AddToClassList("skill-rank");
+
+            topRow.Add(titleLbl);
+            topRow.Add(rankLbl);
+            topBlock.Add(topRow);
+
+            // Path / Weapon-Class & Capstone Badges
+            var badgeRow = new VisualElement();
+            badgeRow.AddToClassList("skill-badge-row");
+            string pathText = !string.IsNullOrWhiteSpace(skill.PathLabelDe)
+                ? skill.PathLabelDe.ToUpperInvariant()
+                : "GRUNDLAGEN";
+            var pathBadge = new Label(pathText);
+            pathBadge.AddToClassList("skill-path-badge");
+            badgeRow.Add(pathBadge);
+
+            if (skill.IsCapstone)
             {
-                for (int i = 0; i < cfg.Crew.Roles.Count; i++)
+                var capstoneBadge = new Label("MEISTERSCHAFT");
+                capstoneBadge.AddToClassList("skill-capstone-badge");
+                badgeRow.Add(capstoneBadge);
+            }
+            topBlock.Add(badgeRow);
+
+            // Visual rank segment bars
+            var bars = new VisualElement();
+            bars.AddToClassList("skill-rank-bars");
+            for (int r = 0; r < skill.MaxRank; r++)
+            {
+                var seg = new VisualElement();
+                seg.AddToClassList("skill-rank-seg");
+                if (r == skill.MaxRank - 1) seg.AddToClassList("skill-rank-seg-last");
+                if (r < rank)
                 {
-                    CrewRoleDefinition r = cfg.Crew.Roles[i];
-                    if (!profile.HasCrewRole(r.RoleId)) continue;
-                    if (r.HubTreatmentCostDiscountRatio > 0f) cTreat = true;
-                    if (r.HealAmountBonusRatio > 0f) cHeal = true;
-                    if (r.InfectionTimerBonusSeconds > 0.0) cInf = true;
-                    if (r.FirearmDamageBonusRatio > 0f) cFire = true;
-                    if (r.MeleeDamageBonusRatio > 0f) cMelee = true;
-                    if (r.ReloadSpeedBonusRatio > 0f) cRel = true;
-                    if (r.IncomingDamageReductionRatio > 0f) cDmg = true;
-                    if (r.BleedChanceReduction > 0f) cBleed = true;
-                    if (r.HungerThirstDrainReductionRatio > 0f) cHung = true;
-                    if (r.TechAndLootSellPriceBonusRatio > 0f) cLoot = true;
-                    if (r.BunkerAndVehicleCostDiscountRatio > 0f) cBunk = true;
+                    if (skill.IsCapstone) seg.AddToClassList("skill-rank-seg-capstone");
+                    else seg.AddToClassList(isMax ? "skill-rank-seg-max" : "skill-rank-seg-on");
                 }
+                bars.Add(seg);
             }
+            topBlock.Add(bars);
 
-            bool sNoise = false, sSprint = false, sInf = false, sMelee = false, sFire = false, sRel = false;
-            bool sArm = false, sXp = false, sUse = false, sHeal = false, sBleed = false, sSell = false, sBunk = false;
-            if (profile != null)
+            var descLbl = new Label(skill.Description);
+            descLbl.AddToClassList("skill-desc");
+            topBlock.Add(descLbl);
+
+            // Current -> Next Rank Effect Preview
+            string previewText;
+            if (isMax)
             {
-                for (int i = 0; i < cfg.Skills.Count; i++)
-                {
-                    SkillDefinition s = cfg.Skills[i];
-                    if (profile.GetSkillRank(s.SkillId) <= 0) continue;
-                    if (s.MovementNoiseReductionPerRank > 0f) sNoise = true;
-                    if (s.SprintStaminaReductionPerRank > 0f) sSprint = true;
-                    if (s.InfectionTimerBonusSecondsPerRank > 0.0) sInf = true;
-                    if (s.MeleeDamageBonusPerRank > 0f) sMelee = true;
-                    if (s.FirearmDamageBonusPerRank > 0f) sFire = true;
-                    if (s.ReloadSpeedBonusPerRank > 0f) sRel = true;
-                    if (s.ArmStaminaCostReductionPerRank > 0f) sArm = true;
-                    if (s.RaidXpBonusPerRank > 0f) sXp = true;
-                    if (s.ItemUseDurationReductionPerRank > 0f) sUse = true;
-                    if (s.HealAmountBonusPerRank > 0f) sHeal = true;
-                    if (s.BleedChanceReductionPerRank > 0f) sBleed = true;
-                    if (s.TraderSellPriceBonusPerRank > 0f) sSell = true;
-                    if (s.BunkerAndVehicleCostDiscountPerRank > 0f) sBunk = true;
-                }
+                previewText = string.Format(CultureInfo.InvariantCulture, "Aktiv (MAX): {0}", skill.FormatRankEffectDe(skill.MaxRank));
             }
-
-            static string PickTag(bool fromSkill, bool fromCrew)
+            else if (rank > 0)
             {
-                if (fromSkill && fromCrew) return "[SKILL+CREW]";
-                if (fromCrew) return "[CREW]";
-                return "[SKILL]";
+                previewText = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Aktuell: {0} → Nächster Rang: {1}",
+                    skill.FormatRankEffectDe(rank),
+                    skill.FormatRankEffectDe(rank + 1));
+            }
+            else
+            {
+                previewText = string.Format(CultureInfo.InvariantCulture, "Nächster Rang: {0}", skill.FormatRankEffectDe(1));
             }
 
-            if (combined.MeleeDamageMultiplier > 1.001f) tags.Add(PickTag(sMelee, cMelee));
-            if (combined.FirearmDamageMultiplier > 1.001f) tags.Add(PickTag(sFire, cFire));
-            if (combined.ReloadDurationMultiplier < 0.999f) tags.Add(PickTag(sRel, cRel));
-            if (combined.CombatArmStaminaCostMultiplier < 0.999f) tags.Add(PickTag(sArm, false));
-            if (combined.MovementNoiseRadiusMultiplier < 0.999f) tags.Add(PickTag(sNoise, false));
-            if (combined.SprintStaminaDrainMultiplier < 0.999f) tags.Add(PickTag(sSprint, false));
-            if (combined.InfectionTimerBonusSeconds > 0.1) tags.Add(PickTag(sInf, cInf));
-            if (combined.IncomingDamageMultiplier < 0.999f) tags.Add(PickTag(false, cDmg));
-            if (combined.BiteBleedChanceReduction > 0.001f) tags.Add(PickTag(sBleed, cBleed));
-            if (combined.HungerThirstDrainMultiplier < 0.999f) tags.Add(PickTag(false, cHung));
-            if (combined.HealAmountMultiplier > 1.001f) tags.Add(PickTag(sHeal, cHeal));
-            if (combined.ItemUseDurationMultiplier < 0.999f) tags.Add(PickTag(sUse, false));
-            if (combined.RaidXpRewardMultiplier > 1.001f) tags.Add(PickTag(sXp, false));
-            if (combined.HubTreatmentCostMultiplier < 0.999f) tags.Add(PickTag(false, cTreat));
-            if (combined.TraderSellPriceGeneralMultiplier > 1.001f || combined.TraderSellPriceLootBonusRatio > 0.001f)
-                tags.Add(PickTag(sSell, cLoot));
-            if (combined.BunkerAndVehicleCreditCostMultiplier < 0.999f) tags.Add(PickTag(sBunk, cBunk));
+            var effectLbl = new Label(previewText);
+            effectLbl.name = "skill-preview-" + skill.SkillId;
+            effectLbl.AddToClassList("skill-effect-meta");
+            if (skill.IsCapstone) effectLbl.AddToClassList("skill-effect-meta-capstone");
+            topBlock.Add(effectLbl);
 
-            return tags;
+            string capturedSkillId = skill.SkillId;
+            var learnBtn = new Button(() =>
+            {
+                EmitClickFeedback();
+                SkillAllocateRequested?.Invoke(capturedSkillId);
+            });
+            learnBtn.name = "skill-learn-" + skill.SkillId;
+            learnBtn.AddToClassList("secondary-button");
+            learnBtn.AddToClassList("skill-learn-btn");
+            if (isMax)
+            {
+                learnBtn.text = string.Format(CultureInfo.InvariantCulture, "MAX ({0}/{0})", skill.MaxRank);
+            }
+            else if (canLearn)
+            {
+                learnBtn.text = string.Format(CultureInfo.InvariantCulture, "+ LERNEN (RANG {0})", rank + 1);
+                learnBtn.AddToClassList(skill.IsCapstone ? "skill-learn-btn-capstone" : "station-upgrade-btn-ready");
+            }
+            else if (failReason == SkillActionFailureReason.InsufficientBranchPoints)
+            {
+                learnBtn.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "AB {0} PKT IM BAUM ({1}/{0})",
+                    skill.RequiredBranchPoints,
+                    spentInTree);
+            }
+            else if (failReason == SkillActionFailureReason.PrerequisiteNotMet)
+            {
+                SkillDefinition prereq = csCfg.FindSkillById(skill.PrerequisiteSkillId);
+                string prereqName = prereq != null ? prereq.DisplayName : skill.PrerequisiteSkillId;
+                int prereqRank = profile != null ? profile.GetSkillRank(skill.PrerequisiteSkillId) : 0;
+                learnBtn.text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "BENÖTIGT: {0} ({1}/{2})",
+                    prereqName,
+                    prereqRank,
+                    skill.PrerequisiteMinRank);
+            }
+            else
+            {
+                learnBtn.text = "KEINE SKILLPUNKTE";
+            }
+            learnBtn.SetEnabled(canLearn);
+
+            node.Add(topBlock);
+            node.Add(learnBtn);
+            return node;
+        }
+
+        private static bool MatchesFirearmsFilter(SkillDiscipline discipline, FirearmsSkillFilter filter, SkillDefinition skill)
+        {
+            if (discipline != SkillDiscipline.Firearms || filter == FirearmsSkillFilter.All)
+            {
+                return true;
+            }
+
+            if (string.Equals(skill.PathId, "base", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return filter switch
+            {
+                FirearmsSkillFilter.Cqb9mm => string.Equals(skill.PathId, "cqb_9mm", StringComparison.OrdinalIgnoreCase),
+                FirearmsSkillFilter.Shotgun12g => string.Equals(skill.PathId, "shotgun_12g", StringComparison.OrdinalIgnoreCase),
+                FirearmsSkillFilter.Carbine556 => string.Equals(skill.PathId, "carbine_556", StringComparison.OrdinalIgnoreCase),
+                FirearmsSkillFilter.Precision => string.Equals(skill.PathId, "precision_762_308", StringComparison.OrdinalIgnoreCase),
+                _ => true
+            };
+        }
+
+        private static string FormatTierHeaderDe(int tier, int requiredPoints, int spentInTree, bool unlocked)
+        {
+            string tierName = tier switch
+            {
+                1 => "TIER I · GRUNDLAGEN",
+                2 => "TIER II · SPEZIALISIERUNG",
+                3 => "TIER III · VERTIEFUNG",
+                4 => "TIER IV · MEISTERSCHAFT",
+                _ => string.Format(CultureInfo.InvariantCulture, "TIER {0}", tier)
+            };
+
+            if (requiredPoints <= 0)
+            {
+                return string.Format(CultureInfo.InvariantCulture, "{0} (FREIGESCHALTET)", tierName);
+            }
+
+            return unlocked
+                ? string.Format(CultureInfo.InvariantCulture, "{0} · AB {1} PKT ({2}/{1} · OFFEN)", tierName, requiredPoints, spentInTree)
+                : string.Format(CultureInfo.InvariantCulture, "{0} · AB {1} PKT ({2}/{1})", tierName, requiredPoints, spentInTree);
         }
 
         private void RenderCoopView()

@@ -776,7 +776,7 @@ namespace ZSE.Core.Simulation
 
     public sealed class RaidSummarySnapshot
     {
-        public const int DefaultXpPerLevel = 500;
+        public const int DefaultXpPerLevel = 650;
 
         public RaidOutcome Outcome { get; }
         public bool Survived { get; }
@@ -797,11 +797,14 @@ namespace ZSE.Core.Simulation
         public int LootedItemCount { get; }
         public int PlayerLevelBefore { get; }
         public int PlayerLevelAfter { get; }
-        public int XpPerLevel { get; }
+        public int XpRequiredForCurrentLevel { get; }
+        public int XpPerLevel => XpRequiredForCurrentLevel;
         public int XpInCurrentLevel { get; }
         public int XpToNextLevel { get; }
         public float LevelProgress01 { get; }
         public bool LeveledUp { get; }
+        public int SkillPointsGained { get; }
+        public bool IsMaxLevel { get; }
         public IReadOnlyList<ItemStack> RetainedToStash { get; }
         public IReadOnlyList<ItemStack> SavedBySecureContainer { get; }
         public IReadOnlyList<ItemStack> LostOnDeath { get; }
@@ -837,7 +840,8 @@ namespace ZSE.Core.Simulation
                 headshotKills: 0,
                 lootedItemCount: 0,
                 xpPerLevel: DefaultXpPerLevel,
-                xpBeforeOverride: null)
+                xpBeforeOverride: null,
+                levelCurve: null)
         {
         }
 
@@ -859,7 +863,8 @@ namespace ZSE.Core.Simulation
             int headshotKills,
             int lootedItemCount,
             int xpPerLevel = DefaultXpPerLevel,
-            int? xpBeforeOverride = null)
+            int? xpBeforeOverride = null,
+            PlayerLevelCurve levelCurve = null)
         {
             Outcome = outcome;
             Survived = survived;
@@ -878,18 +883,26 @@ namespace ZSE.Core.Simulation
             HeadshotKills = Math.Clamp(Math.Max(0, headshotKills), 0, Kills);
             LootedItemCount = Math.Max(0, lootedItemCount);
 
-            int safeXpPerLevel = Math.Max(100, xpPerLevel > 0 ? xpPerLevel : DefaultXpPerLevel);
             int xpBefore = xpBeforeOverride.HasValue
                 ? Math.Max(0, xpBeforeOverride.Value)
                 : Math.Max(0, TotalXpAfter - XpGained);
 
-            XpPerLevel = safeXpPerLevel;
-            PlayerLevelBefore = (xpBefore / safeXpPerLevel) + 1;
-            PlayerLevelAfter = (TotalXpAfter / safeXpPerLevel) + 1;
-            XpInCurrentLevel = TotalXpAfter % safeXpPerLevel;
-            XpToNextLevel = safeXpPerLevel - XpInCurrentLevel;
-            LevelProgress01 = (float)XpInCurrentLevel / safeXpPerLevel;
+            PlayerLevelCurve curve = levelCurve ?? PlayerLevelCurve.Default;
+            PlayerLevelProgress before = curve.ComputeProgress(xpBefore);
+            PlayerLevelProgress after = curve.ComputeProgress(TotalXpAfter);
+
+            PlayerLevelBefore = before.Level;
+            PlayerLevelAfter = after.Level;
+            XpInCurrentLevel = after.XpInCurrentLevel;
+            XpRequiredForCurrentLevel = after.XpRequiredForCurrentLevel;
+            XpToNextLevel = after.XpToNextLevel;
+            LevelProgress01 = after.Progress01;
+            IsMaxLevel = after.IsMaxLevel;
             LeveledUp = PlayerLevelAfter > PlayerLevelBefore;
+            SkillPointsGained = Math.Max(
+                0,
+                curve.ComputeTotalEarnedSkillPointsForLevel(PlayerLevelAfter) -
+                curve.ComputeTotalEarnedSkillPointsForLevel(PlayerLevelBefore));
 
             RetainedToStash = retainedToStash ?? Array.Empty<ItemStack>();
             SavedBySecureContainer = savedBySecureContainer ?? Array.Empty<ItemStack>();
@@ -1309,7 +1322,8 @@ namespace ZSE.Core.Simulation
             int kills,
             int zombieKills = 0,
             int raiderKills = 0,
-            int headshotKills = 0)
+            int headshotKills = 0,
+            float sectorXpMultiplier = 1.0f)
         {
             if (Phase != GameLoopPhase.InRaid || CurrentRaid == null)
             {
@@ -1359,16 +1373,19 @@ namespace ZSE.Core.Simulation
             }
 
             PlayerProgressionModifiers modifiers = ComputeProgressionModifiers();
-            int baseXpGained = Config.ExtractBaseXp +
-                               (lootedItems * Config.XpPerLootItem) +
-                               (safeKills * Config.XpPerKill);
-            int xpGained = modifiers.RaidXpRewardMultiplier > 1.001f
-                ? (int)Math.Round(baseXpGained * modifiers.RaidXpRewardMultiplier, MidpointRounding.AwayFromZero)
-                : baseXpGained;
-            int creditsGained = Config.ExtractBaseCredits;
+            float safeSectorXpMul = Math.Clamp(SimMath.SanitizeFinite(sectorXpMultiplier, 1.0f), 0.5f, 5.0f);
+            int unspecifiedKills = Math.Max(0, safeKills - safeZombieKills - safeRaiderKills);
+            int killXp = ((safeZombieKills + unspecifiedKills) * Config.XpPerKill) + (safeRaiderKills * Config.XpPerRaiderKill);
+            int headshotBonusXp = safeHeadshotKills * Config.XpPerHeadshotBonus;
+            int rawXpGained = Config.ExtractBaseXp +
+                              (lootedItems * Config.XpPerLootItem) +
+                              killXp +
+                              headshotBonusXp;
+            int xpGained = Math.Max(0, (int)Math.Round(rawXpGained * safeSectorXpMul * modifiers.RaidXpRewardMultiplier, MidpointRounding.AwayFromZero));
+            int creditsGained = modifiers.ApplyExtractionCreditsBonus(Config.ExtractBaseCredits);
 
             int xpBefore = Profile.Xp;
-            int xpPerLevel = CrewAndSkillsConfig != null ? CrewAndSkillsConfig.XpPerPlayerLevel : RaidSummarySnapshot.DefaultXpPerLevel;
+            PlayerLevelCurve levelCurve = CrewAndSkillsConfig != null ? CrewAndSkillsConfig.LevelCurve : PlayerLevelCurve.Default;
 
             Profile.AddXp(xpGained);
             Profile.AddCredits(creditsGained);
@@ -1394,8 +1411,9 @@ namespace ZSE.Core.Simulation
                 safeRaiderKills,
                 safeHeadshotKills,
                 lootedItems,
-                xpPerLevel,
-                xpBefore);
+                levelCurve.BaseXp,
+                xpBefore,
+                levelCurve);
 
             CurrentRaid = null;
             Phase = GameLoopPhase.RaidSummary;
@@ -1408,7 +1426,8 @@ namespace ZSE.Core.Simulation
             int kills,
             int zombieKills = 0,
             int raiderKills = 0,
-            int headshotKills = 0)
+            int headshotKills = 0,
+            float sectorXpMultiplier = 1.0f)
         {
             if (Phase != GameLoopPhase.InRaid || CurrentRaid == null)
             {
@@ -1442,12 +1461,15 @@ namespace ZSE.Core.Simulation
 
             // Existing XP stays and minimal raid XP from survival attempt/kills is still kept.
             PlayerProgressionModifiers modifiers = ComputeProgressionModifiers();
-            int baseXpGained = Config.DeathBaseXp + (safeKills * Config.XpPerKill);
-            int xpGained = modifiers.RaidXpRewardMultiplier > 1.001f
-                ? (int)Math.Round(baseXpGained * modifiers.RaidXpRewardMultiplier, MidpointRounding.AwayFromZero)
-                : baseXpGained;
+            float safeSectorXpMul = Math.Clamp(SimMath.SanitizeFinite(sectorXpMultiplier, 1.0f), 0.5f, 5.0f);
+            int unspecifiedKills = Math.Max(0, safeKills - safeZombieKills - safeRaiderKills);
+            int killXp = ((safeZombieKills + unspecifiedKills) * Config.XpPerKill) + (safeRaiderKills * Config.XpPerRaiderKill);
+            int headshotBonusXp = safeHeadshotKills * Config.XpPerHeadshotBonus;
+            int rawXpGained = Config.DeathBaseXp +
+                              (int)Math.Round((killXp + headshotBonusXp) * Config.DeathKillXpMultiplier, MidpointRounding.AwayFromZero);
+            int xpGained = Math.Max(0, (int)Math.Round(rawXpGained * safeSectorXpMul * modifiers.RaidXpRewardMultiplier, MidpointRounding.AwayFromZero));
             int xpBefore = Profile.Xp;
-            int xpPerLevel = CrewAndSkillsConfig != null ? CrewAndSkillsConfig.XpPerPlayerLevel : RaidSummarySnapshot.DefaultXpPerLevel;
+            PlayerLevelCurve levelCurve = CrewAndSkillsConfig != null ? CrewAndSkillsConfig.LevelCurve : PlayerLevelCurve.Default;
 
             Profile.AddXp(xpGained);
             Profile.SetInfectedInHub(false);
@@ -1477,8 +1499,9 @@ namespace ZSE.Core.Simulation
                 safeRaiderKills,
                 safeHeadshotKills,
                 lootedItems,
-                xpPerLevel,
-                xpBefore);
+                levelCurve.BaseXp,
+                xpBefore,
+                levelCurve);
 
             CurrentRaid = null;
             Phase = GameLoopPhase.RaidSummary;

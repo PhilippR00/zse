@@ -289,7 +289,8 @@ namespace ZSE.Tests.Headless
 
             var config = CrewAndSkillsConfig.FromData(data);
             var itemsCfg = ItemsAndLoadoutsConfig.Default();
-            Assert.That(config.XpPerPlayerLevel, Is.EqualTo(500));
+            Assert.That(config.XpPerPlayerLevel, Is.EqualTo(650));
+            Assert.That(config.LevelCurve.MaxPlayerLevel, Is.EqualTo(50));
             Assert.That(config.Crew.MaxActiveSlots, Is.EqualTo(4));
             Assert.That(config.Crew.Roles.Count, Is.EqualTo(5));
             Assert.That(itemsCfg.TryGetItem(config.Crew.FoodItemId, out _), Is.True);
@@ -300,12 +301,14 @@ namespace ZSE.Tests.Headless
             Assert.That(config.Crew.FindById("crew_cook"), Is.Not.Null);
             Assert.That(config.Crew.FindById("crew_mechanic"), Is.Not.Null);
 
-            Assert.That(config.Skills.Count, Is.EqualTo(9));
-            Assert.That(config.GetSkillsByDiscipline(SkillDiscipline.StealthAndSurvival).Count, Is.EqualTo(3));
-            Assert.That(config.GetSkillsByDiscipline(SkillDiscipline.CombatAndWeapons).Count, Is.EqualTo(3));
-            Assert.That(config.GetSkillsByDiscipline(SkillDiscipline.ScavengingAndTech).Count, Is.EqualTo(3));
-            Assert.That(config.FindSkillById("skill_crowbar_impact"), Is.Not.Null);
-            Assert.That(config.FindSkillById("skill_pistol_control"), Is.Not.Null);
+            Assert.That(config.Skills.Count, Is.EqualTo(44));
+            Assert.That(config.GetSkillsByDiscipline(SkillDiscipline.Firearms).Count, Is.EqualTo(14));
+            Assert.That(config.GetSkillsByDiscipline(SkillDiscipline.MeleeAndStrength).Count, Is.EqualTo(10));
+            Assert.That(config.GetSkillsByDiscipline(SkillDiscipline.StealthAndSurvival).Count, Is.EqualTo(10));
+            Assert.That(config.GetSkillsByDiscipline(SkillDiscipline.ScavengingAndLogistics).Count, Is.EqualTo(10));
+            Assert.That(config.FindSkillById("skill_melee_basics"), Is.Not.Null);
+            Assert.That(config.FindSkillById("skill_firearms_handling"), Is.Not.Null);
+            Assert.That(config.FindSkillById("skill_capstone_marksman_ap"), Is.Not.Null);
         }
 
         [Test]

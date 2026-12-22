@@ -415,7 +415,7 @@ namespace ZSE.Tests.EditMode
             Assert.That(reloadedProfile.RaidsExtracted, Is.EqualTo(1));
             Assert.That(reloadedProfile.RaidsDied, Is.EqualTo(0));
             Assert.That(reloadedProfile.Credits, Is.EqualTo(550)); // 450 + 100
-            Assert.That(reloadedProfile.Xp, Is.EqualTo(230));      // 120 + 3*20 + 2*25
+            Assert.That(reloadedProfile.Xp, Is.EqualTo(178));      // 100 + 3*14 + 2*18
             Assert.That(reloadedProfile.PreferredTimeOfDay, Is.EqualTo(RaidTimeOfDayPreset.QuarantineNight));
 
             // Hydrate into fresh session -> infected quarantine lock must persist!
@@ -453,7 +453,7 @@ namespace ZSE.Tests.EditMode
             Assert.That(session3.Profile.RaidsExtracted, Is.EqualTo(1));
             Assert.That(session3.Profile.RaidsDied, Is.EqualTo(1));
             Assert.That(session3.Profile.Credits, Is.EqualTo(350));
-            Assert.That(session3.Profile.Xp, Is.EqualTo(290)); // 230 + 35 death base + 25 kill
+            Assert.That(session3.Profile.Xp, Is.EqualTo(212)); // 178 + 25 death base + Round(1*18*0.50)
             Assert.That(session3.Profile.IsInfectedInHub, Is.False);
 
             // Equipped weapons & 24 ammo permanently lost; untouched stash + secure container items survive!

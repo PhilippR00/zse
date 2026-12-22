@@ -444,11 +444,27 @@ namespace ZSE.Game.Runtime
             if (_summaryXpPanel != null)
             {
                 _summaryXpPanel.EnableInClassList("xp-panel-levelup", summary.LeveledUp);
+                _summaryXpPanel.EnableInClassList("xp-panel-max", summary.IsMaxLevel);
             }
 
             if (_summaryLevelLabel != null)
             {
-                _summaryLevelLabel.text = string.Format(CultureInfo.InvariantCulture, "LEVEL {0}", summary.PlayerLevelAfter);
+                if (summary.IsMaxLevel)
+                {
+                    _summaryLevelLabel.text = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "LEVEL {0} · MAX",
+                        summary.PlayerLevelAfter);
+                }
+                else
+                {
+                    string rankTitle = PlayerLevelCurve.GetRankTitleDe(summary.PlayerLevelAfter).ToUpperInvariant();
+                    _summaryLevelLabel.text = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "LEVEL {0} · {1}",
+                        summary.PlayerLevelAfter,
+                        rankTitle);
+                }
             }
 
             if (_summaryLevelUpBadge != null)
@@ -456,11 +472,18 @@ namespace ZSE.Game.Runtime
                 SetVisible(_summaryLevelUpBadge, summary.LeveledUp);
                 if (summary.LeveledUp)
                 {
-                    _summaryLevelUpBadge.text = string.Format(
-                        CultureInfo.InvariantCulture,
-                        "LEVEL UP! · {0} → {1}",
-                        summary.PlayerLevelBefore,
-                        summary.PlayerLevelAfter);
+                    _summaryLevelUpBadge.text = summary.SkillPointsGained > 0
+                        ? string.Format(
+                            CultureInfo.InvariantCulture,
+                            "LEVEL UP! · {0} → {1} (+{2} SP)",
+                            summary.PlayerLevelBefore,
+                            summary.PlayerLevelAfter,
+                            summary.SkillPointsGained)
+                        : string.Format(
+                            CultureInfo.InvariantCulture,
+                            "LEVEL UP! · {0} → {1}",
+                            summary.PlayerLevelBefore,
+                            summary.PlayerLevelAfter);
                 }
             }
 
@@ -471,27 +494,34 @@ namespace ZSE.Game.Runtime
 
             if (_xpBarFill != null)
             {
-                float fillPercent = Mathf.Clamp(summary.LevelProgress01 * 100f, 0f, 100f);
+                float fillPercent = summary.IsMaxLevel
+                    ? 100f
+                    : Mathf.Clamp(summary.LevelProgress01 * 100f, 0f, 100f);
                 _xpBarFill.style.width = new Length(fillPercent, LengthUnit.Percent);
                 _xpBarFill.EnableInClassList("xp-bar-fill-levelup", summary.LeveledUp);
+                _xpBarFill.EnableInClassList("xp-bar-fill-max", summary.IsMaxLevel);
             }
 
             if (_summaryXpProgressText != null)
             {
-                _summaryXpProgressText.text = string.Format(
-                    CultureInfo.InvariantCulture,
-                    "{0} / {1} XP",
-                    summary.XpInCurrentLevel,
-                    summary.XpPerLevel);
+                _summaryXpProgressText.text = summary.IsMaxLevel
+                    ? string.Format(CultureInfo.InvariantCulture, "MAX-STUFE · {0} XP", summary.TotalXpAfter)
+                    : string.Format(
+                        CultureInfo.InvariantCulture,
+                        "{0} / {1} XP",
+                        summary.XpInCurrentLevel,
+                        summary.XpRequiredForCurrentLevel);
             }
 
             if (_summaryXpRemainingText != null)
             {
-                _summaryXpRemainingText.text = string.Format(
-                    CultureInfo.InvariantCulture,
-                    "Noch {0} XP bis Level {1}",
-                    summary.XpToNextLevel,
-                    summary.PlayerLevelAfter + 1);
+                _summaryXpRemainingText.text = summary.IsMaxLevel
+                    ? "Maximale Stufe erreicht"
+                    : string.Format(
+                        CultureInfo.InvariantCulture,
+                        "Noch {0} XP bis Level {1}",
+                        summary.XpToNextLevel,
+                        summary.PlayerLevelAfter + 1);
             }
         }
 

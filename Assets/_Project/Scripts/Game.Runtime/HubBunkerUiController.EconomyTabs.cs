@@ -121,6 +121,8 @@ namespace ZSE.Game.Runtime
             BunkerAndCraftingConfig bCfgForTags = _bunkerConfig ?? BunkerAndCraftingConfig.Default();
             var upgradeNeededIds = BuildUpgradeNeededItemSet(profile, bCfgForTags, out var vehicleNeededIds);
 
+            PlayerProgressionModifiers tradeMods = SkillTreeSystem.ComputeModifiers(profile, _crewAndSkillsConfig ?? CrewAndSkillsConfig.Default());
+
             // Populate Buy Offers
             if (_traderOffersList != null)
             {
@@ -137,7 +139,8 @@ namespace ZSE.Game.Runtime
                     }
                     visibleOffers++;
                     bool repMet = activeRep >= offer.RequiredRepLevel;
-                    bool canBuy = TraderService.CanBuyOffer(profile, activeTrader.TraderId, offer.OfferId, tCfg, iCfg, out TradeFailureReason failReason, out _);
+                    int effectiveBuyPrice = TraderService.ComputeBuyOfferPriceCredits(offer, tradeMods);
+                    bool canBuy = TraderService.CanBuyOffer(profile, activeTrader.TraderId, offer.OfferId, tCfg, iCfg, out TradeFailureReason failReason, out _, tradeMods);
 
                     var row = new VisualElement();
                     row.AddToClassList("trade-item-row");
@@ -207,7 +210,11 @@ namespace ZSE.Game.Runtime
                     }
                     else
                     {
-                        buyBtn.text = string.Format(CultureInfo.InvariantCulture, "KAUFEN ({0} CR)", offer.PriceCredits);
+                        buyBtn.text = string.Format(CultureInfo.InvariantCulture, "KAUFEN ({0} CR)", effectiveBuyPrice);
+                        if (effectiveBuyPrice < offer.PriceCredits)
+                        {
+                            buyBtn.tooltip = string.Format(CultureInfo.InvariantCulture, "Basispreis: {0} CR · Rabatt: -{1} CR", offer.PriceCredits, offer.PriceCredits - effectiveBuyPrice);
+                        }
                         if (canBuy) buyBtn.AddToClassList("station-upgrade-btn-ready");
                     }
                     buyBtn.SetEnabled(canBuy);
@@ -239,7 +246,6 @@ namespace ZSE.Game.Runtime
                 }
                 else
                 {
-                    PlayerProgressionModifiers tradeMods = SkillTreeSystem.ComputeModifiers(profile, _crewAndSkillsConfig ?? CrewAndSkillsConfig.Default());
                     int visibleSell = 0;
                     for (int i = 0; i < stashStacks.Count; i++)
                     {

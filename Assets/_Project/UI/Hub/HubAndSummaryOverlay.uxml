@@ -67,7 +67,7 @@
                 <ui:VisualElement name="summary-xp-panel" class="xp-panel">
                     <ui:VisualElement class="xp-panel-header">
                         <ui:VisualElement class="xp-level-group">
-                            <ui:Label name="summary-level-label" text="LEVEL 1" class="xp-level-label" />
+                            <ui:Label name="summary-level-label" text="LEVEL 1 · VORSTADT-ÜBERLEBENDER" class="xp-level-label" />
                             <ui:Label name="summary-level-up-badge" text="LEVEL UP!" class="level-up-badge hidden" />
                         </ui:VisualElement>
                         <ui:Label name="summary-run-xp-label" text="+0 XP in diesem Run" class="xp-run-gain-label" />
@@ -76,8 +76,8 @@
                         <ui:VisualElement name="xp-bar-fill" class="xp-bar-fill" />
                     </ui:VisualElement>
                     <ui:VisualElement class="xp-panel-footer">
-                        <ui:Label name="summary-xp-progress-text" text="0 / 500 XP" class="xp-footer-text" />
-                        <ui:Label name="summary-xp-remaining-text" text="Noch 500 XP bis Level 2" class="xp-footer-remaining" />
+                        <ui:Label name="summary-xp-progress-text" text="0 / 650 XP" class="xp-footer-text" />
+                        <ui:Label name="summary-xp-remaining-text" text="Noch 650 XP bis Level 2" class="xp-footer-remaining" />
                     </ui:VisualElement>
                 </ui:VisualElement>
 

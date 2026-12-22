@@ -651,7 +651,12 @@ namespace ZSE.Game.Runtime
             }
         }
 
-        public ArmorMitigationResult EvaluateArmorMitigation(int rawDamage, CombatHitZone hitZone, string weaponId, bool isMelee)
+        public ArmorMitigationResult EvaluateArmorMitigation(
+            int rawDamage,
+            CombatHitZone hitZone,
+            string weaponId,
+            bool isMelee,
+            float armorPenetrationBonus = 0f)
         {
             return ZombieArmorMitigationRules.EvaluateZombieHit(
                 _archetype,
@@ -659,7 +664,8 @@ namespace ZSE.Game.Runtime
                 rawDamage,
                 hitZone,
                 weaponId,
-                isMelee);
+                isMelee,
+                armorPenetrationBonus);
         }
 
         public bool ApplyHostDamage(int damage, Vector3 hitPoint)
@@ -691,9 +697,10 @@ namespace ZSE.Game.Runtime
             CombatHitZone hitZone,
             string weaponId,
             bool isMelee,
-            out bool wasMitigatedByArmor)
+            out bool wasMitigatedByArmor,
+            float armorPenetrationBonus = 0f)
         {
-            ArmorMitigationResult mitigation = EvaluateArmorMitigation(damage, hitZone, weaponId, isMelee);
+            ArmorMitigationResult mitigation = EvaluateArmorMitigation(damage, hitZone, weaponId, isMelee, armorPenetrationBonus);
             wasMitigatedByArmor = mitigation.WasMitigatedByArmor;
             LastHitWasMitigatedByArmor = mitigation.WasMitigatedByArmor;
 

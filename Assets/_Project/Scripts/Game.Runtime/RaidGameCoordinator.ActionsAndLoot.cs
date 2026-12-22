@@ -160,7 +160,7 @@ namespace ZSE.Game.Runtime
             }
 
             WeaponCatalogConfig wCfg = _weaponCatalog ?? WeaponCatalogConfig.Default();
-            WeaponStatsSnapshot gunStats = wCfg.BuildWeaponStatsSnapshot(firearmWeaponId, attachments);
+            WeaponStatsSnapshot gunStats = wCfg.BuildWeaponStatsSnapshot(firearmWeaponId, attachments, p.ProgressionModifiers);
             int magCap = Math.Max(1, gunStats.MagazineCapacity);
             int inMag = !string.IsNullOrWhiteSpace(firearmWeaponId) ? Math.Min(totalAmmo, magCap) : 0;
             int reserve = !string.IsNullOrWhiteSpace(firearmWeaponId) ? Math.Max(0, totalAmmo - inMag) : 0;
@@ -1751,6 +1751,7 @@ namespace ZSE.Game.Runtime
             _hostPendingFinishDeathOutcome = RaidOutcome.Died;
             _isHoldingRevive = false;
             _reviveTargetClientId = CoopRaidParticipantState.NoReviverClientId;
+            _cachedClientProgressionModifiers.Clear();
 
             if (!IsAuthority)
             {
@@ -1762,24 +1763,25 @@ namespace ZSE.Game.Runtime
                 ? ZseGameApp.Instance.ActiveProfile.DisplayName
                 : "Host";
             PlayerCombatState combat = _combatBridge != null ? _combatBridge.CombatState : null;
-            float maxHp = combat != null ? combat.EffectiveMaxHp : 100f;
+            float baseMaxHp = combat != null ? combat.Config.PlayerMaxHp : 100f;
             float legStam = combat != null ? combat.EffectiveMaxMoveStamina : 100f;
             float armStam = combat != null ? combat.EffectiveMaxCombatStamina : 100f;
             int mag = combat != null ? combat.AmmoInMagazine : 0;
             int reserve = combat != null ? combat.AmmoInReserve : 0;
             Vector3 hostPos = _playerController != null ? _playerController.FootWorldPosition : _raidSpawnPosition;
 
-            _participantSystem.RegisterParticipant(
+            CoopRaidParticipantState hostParticipant = _participantSystem.RegisterParticipant(
                 hostId,
                 hostName,
                 _session != null ? _session.CurrentRaid : null,
-                maxHp,
+                baseMaxHp,
                 legStam,
                 armStam,
                 mag,
                 reserve,
                 new SimVector3(hostPos.x, hostPos.y, hostPos.z),
                 weaponCatalog: _weaponCatalog);
+            hostParticipant?.ApplyProgressionModifiers(_activeProgressionModifiers);
 
             CoopSessionController coop = ZseGameApp.Instance != null ? ZseGameApp.Instance.CoopSessionOrNull : null;
             if (coop != null && coop.LobbyState.IsLobbyActive)
@@ -2026,6 +2028,99 @@ namespace ZSE.Game.Runtime
             }
         }
 
+        private readonly Dictionary<ulong, PlayerProgressionModifiers> _cachedClientProgressionModifiers =
+            new Dictionary<ulong, PlayerProgressionModifiers>(4);
+
+        public void ApplyClientProgressionOnHost(
+            ulong clientId,
+            string skillRanksPacked,
+            string crewRolesPacked,
+            bool isCrewUndersupplied)
+        {
+            if (!IsAuthority)
+            {
+                return;
+            }
+
+            ItemsAndLoadoutsConfig iCfg = _session != null ? _session.Config : ItemsAndLoadoutsConfig.Default();
+            CrewAndSkillsConfig csCfg = (_session != null && _session.CrewAndSkillsConfig != null)
+                ? _session.CrewAndSkillsConfig
+                : CrewAndSkillsConfig.Default();
+            var tempProfile = new PlayerProfileState(iCfg);
+
+            if (!string.IsNullOrWhiteSpace(skillRanksPacked) && skillRanksPacked.Length <= 2048)
+            {
+                string[] entries = skillRanksPacked.Split(',');
+                int limit = Math.Min(entries.Length, 64);
+                for (int i = 0; i < limit; i++)
+                {
+                    string entry = entries[i];
+                    if (string.IsNullOrWhiteSpace(entry)) continue;
+                    int colon = entry.IndexOf(':');
+                    if (colon <= 0 || colon >= entry.Length - 1) continue;
+                    string skillId = entry.Substring(0, colon).Trim();
+                    string rankStr = entry.Substring(colon + 1).Trim();
+                    if (!int.TryParse(rankStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out int rawRank) || rawRank <= 0)
+                    {
+                        continue;
+                    }
+
+                    SkillDefinition skillDef = csCfg.FindSkillById(skillId);
+                    if (skillDef != null)
+                    {
+                        tempProfile.SetSkillRank(skillDef.SkillId, Math.Clamp(rawRank, 0, skillDef.MaxRank));
+                    }
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(crewRolesPacked) && crewRolesPacked.Length <= 512)
+            {
+                string[] roleIds = crewRolesPacked.Split(',');
+                int limit = Math.Min(roleIds.Length, 8);
+                for (int i = 0; i < limit; i++)
+                {
+                    string roleId = roleIds[i].Trim();
+                    if (string.IsNullOrEmpty(roleId)) continue;
+                    for (int r = 0; r < csCfg.Crew.Roles.Count; r++)
+                    {
+                        if (string.Equals(csCfg.Crew.Roles[r].RoleId, roleId, StringComparison.Ordinal))
+                        {
+                            tempProfile.AddCrewRole(csCfg.Crew.Roles[r].RoleId);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            tempProfile.SetCrewUndersupplied(isCrewUndersupplied);
+            PlayerProgressionModifiers mods = SkillTreeSystem.ComputeModifiers(tempProfile, csCfg);
+            _cachedClientProgressionModifiers[clientId] = mods;
+
+            if (_participantSystem != null && _participantSystem.TryGetParticipant(clientId, out CoopRaidParticipantState participant))
+            {
+                participant.ApplyProgressionModifiers(mods);
+                if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
+                _cachedNetAuth?.PushAuthoritativeState();
+            }
+        }
+
+        private void RefundClientMeleeKillArmStamina(ulong clientId, CoopRaidParticipantState p)
+        {
+            if (_participantSystem == null || p == null || p.ProgressionModifiers == null)
+            {
+                return;
+            }
+
+            float refund = p.ProgressionModifiers.MeleeKillArmStaminaRefund;
+            if (refund <= 0.01f)
+            {
+                return;
+            }
+
+            float nextArm = Math.Min(p.MaxArmStamina, p.ArmStamina + refund);
+            _participantSystem.UpdateAmmoAndSurvival(clientId, p.AmmoInMag, p.AmmoReserve, p.LegStamina, nextArm);
+        }
+
         public void RegisterOrUpdateClientParticipantOnHost(
             ulong clientId,
             string displayName,
@@ -2048,8 +2143,12 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            PlayerProgressionModifiers cachedMods = _cachedClientProgressionModifiers.TryGetValue(clientId, out PlayerProgressionModifiers foundMods)
+                ? foundMods
+                : PlayerProgressionModifiers.Identity;
+
             WeaponCatalogConfig wCfg = _weaponCatalog ?? (_session != null ? _session.WeaponCatalog : WeaponCatalogConfig.Default());
-            WeaponStatsSnapshot gunStats = wCfg.BuildWeaponStatsSnapshot(firearmWeaponId, attachments);
+            WeaponStatsSnapshot gunStats = wCfg.BuildWeaponStatsSnapshot(firearmWeaponId, attachments, cachedMods);
             int magCap = hasFirearm ? Math.Max(1, gunStats.MagazineCapacity) : 0;
             int inMag = Math.Min(Math.Max(0, totalAmmo), magCap);
             int reserve = Math.Max(0, totalAmmo - inMag);
@@ -2076,7 +2175,7 @@ namespace ZSE.Game.Runtime
 
             byte initialSlot = hasFirearm ? (byte)1 : (byte)0;
             // BUG-052: RegisterOrUpdateParticipant cleanly overwrites lobby pre-registration (0/0 ammo)!
-            _participantSystem.RegisterOrUpdateParticipant(
+            CoopRaidParticipantState participant = _participantSystem.RegisterOrUpdateParticipant(
                 clientId,
                 displayName,
                 clientLoadout,
@@ -2088,6 +2187,7 @@ namespace ZSE.Game.Runtime
                 new SimVector3(worldPosition.x, worldPosition.y, worldPosition.z),
                 equippedWeaponIndex: initialSlot,
                 weaponCatalog: wCfg);
+            participant?.ApplyProgressionModifiers(cachedMods);
 
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
             _cachedNetAuth?.PushAuthoritativeState();
@@ -2100,6 +2200,7 @@ namespace ZSE.Game.Runtime
                 return;
             }
 
+            _cachedClientProgressionModifiers.Remove(clientId);
             _participantSystem.RemoveOrDisconnectParticipant(clientId);
         }
 
@@ -2698,7 +2799,7 @@ namespace ZSE.Game.Runtime
 
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
             WeaponCatalogConfig wCfg = _weaponCatalog ?? WeaponCatalogConfig.Default();
-            WeaponStatsSnapshot snap = wCfg.BuildWeaponStatsSnapshot(p.ActiveFirearmWeaponId, p.ActiveAttachments);
+            WeaponStatsSnapshot snap = wCfg.BuildWeaponStatsSnapshot(p.ActiveFirearmWeaponId, p.ActiveAttachments, p.ProgressionModifiers);
 
             // Issue #52 / #31: Reconcile authoritative reserve ammo strictly from participant's BackpackGrid
             // (never Secure Container ammo!) so Secure ammo cannot be reloaded in Co-op either.
@@ -2849,10 +2950,11 @@ namespace ZSE.Game.Runtime
 
             if (_cachedNetAuth == null) _cachedNetAuth = GetComponent<RaidAuthorityNetworkState>();
             WeaponCatalogConfig wCfg = _weaponCatalog ?? WeaponCatalogConfig.Default();
+            PlayerProgressionModifiers pMods = p.ProgressionModifiers ?? PlayerProgressionModifiers.Identity;
             bool isFirearm = weaponIndex == 1 && (p.Loadout == null || p.Loadout.HasFirearm);
             WeaponStatsSnapshot snap = isFirearm
-                ? wCfg.BuildWeaponStatsSnapshot(p.ActiveFirearmWeaponId, p.ActiveAttachments)
-                : wCfg.BuildWeaponStatsSnapshot(p.ActiveMeleeWeaponId);
+                ? wCfg.BuildWeaponStatsSnapshot(p.ActiveFirearmWeaponId, p.ActiveAttachments, pMods)
+                : wCfg.BuildWeaponStatsSnapshot(p.ActiveMeleeWeaponId, WeaponAttachmentFlags.None, pMods);
 
             // Host-authoritative attack cooldown gate BEFORE deducting ammo/stamina or sending toast feedback.
             if (!_participantSystem.TryValidateAndConsumeAttackCooldown(clientId, _currentRaidElapsedSeconds, snap, isFirearm))
@@ -2912,9 +3014,9 @@ namespace ZSE.Game.Runtime
             }
             else
             {
-                float armRegenDelay = _combatBridge != null && _combatBridge.Config != null
+                float armRegenDelay = (_combatBridge != null && _combatBridge.Config != null
                     ? _combatBridge.Config.CombatStaminaRegenDelaySeconds
-                    : 0.65f;
+                    : 0.65f) * pMods.ArmStaminaRegenDelayMultiplier;
                 _participantSystem.ConsumeArmStamina(clientId, snap.ArmStaminaCost, armRegenDelay);
             }
 
@@ -2930,9 +3032,10 @@ namespace ZSE.Game.Runtime
             string weaponId = isFirearm ? p.ActiveFirearmWeaponId : p.ActiveMeleeWeaponId;
             CombatWeaponFeelProfile profile = CombatImpactRules.GetWeaponFeelProfile(weaponId, isFirearm ? p.ActiveAttachments : WeaponAttachmentFlags.None);
             bool isBlade = !isFirearm && profile.MeleeCategory == MeleeWeaponCategory.Blade;
-            float headshotMult = _combatBridge != null && _combatBridge.Config != null
+            float baseHeadshotMult = _combatBridge != null && _combatBridge.Config != null
                 ? _combatBridge.Config.HeadshotDamageMultiplier
                 : CombatImpactRules.DefaultHeadshotDamageMultiplier;
+            float headshotMult = baseHeadshotMult * snap.HeadshotBonusMultiplier;
             ZseCombatAndWorldVfx vfx = ZseCombatAndWorldVfx.FindOrResolve(ref _cachedVfx);
 
             Vector3 normDir = direction.normalized;
@@ -3062,13 +3165,17 @@ namespace ZSE.Game.Runtime
                             {
                                 CombatHitZone hitZone = CombatHitZoneResolver.ClassifyTargetHit(zombie, hit.collider, hit.point, p0, segDir, isMelee: false);
                                 int finalDmg = CombatImpactRules.ApplyHitZoneDamage(distDmg, hitZone, headshotMult);
-                                bool pelletKilled = zombie.ApplyHostDamage(finalDmg, hit.point, segDir, pelletKnockback, hitZone);
+                                bool pelletKilled = zombie.ApplyHostDamage(finalDmg, hit.point, segDir, pelletKnockback, hitZone, weaponId, isMelee: false, out bool mitigatedByArmor, snap.ArmorPenetrationBonus);
+                                CombatSurfaceType impactSurface = mitigatedByArmor ? CombatSurfaceType.Metal : CombatSurfaceType.Flesh;
                                 hitAny = true;
-                                lastSurfaceType = CombatSurfaceType.Flesh;
-                                if (hitZone == CombatHitZone.Head || !hasBestAudio || bestAudioSurface != CombatSurfaceType.Flesh)
+                                lastSurfaceType = impactSurface;
+                                if (hitZone == CombatHitZone.Head ||
+                                    !hasBestAudio ||
+                                    (bestAudioSurface != CombatSurfaceType.Flesh && bestAudioSurface != CombatSurfaceType.Metal) ||
+                                    (bestAudioSurface == CombatSurfaceType.Metal && impactSurface == CombatSurfaceType.Flesh))
                                 {
                                     lastHitZone = hitZone;
-                                    bestAudioSurface = CombatSurfaceType.Flesh;
+                                    bestAudioSurface = impactSurface;
                                     bestAudioHitZone = hitZone;
                                     hasBestAudio = true;
                                 }
@@ -3086,7 +3193,7 @@ namespace ZSE.Game.Runtime
                                         HitPoint = hit.point,
                                         HitNormal = hitNormal,
                                         AttackDirection = segDir,
-                                        SurfaceType = CombatSurfaceType.Flesh,
+                                        SurfaceType = impactSurface,
                                         HitZone = hitZone,
                                         WeaponId = weaponId,
                                         Attachments = p.ActiveAttachments,
@@ -3311,7 +3418,7 @@ namespace ZSE.Game.Runtime
                     bool killed = false;
 
                     hitAny = true;
-                    lastSurfaceType = CombatSurfaceType.Flesh;
+                    CombatSurfaceType hitSurface = CombatSurfaceType.Flesh;
                     if (c.IsFriendlyFire)
                     {
                         ApplyFriendlyFireOnHost(clientId, c.FriendlyFireClientId, snap.Damage, isFirearm: false);
@@ -3321,11 +3428,16 @@ namespace ZSE.Game.Runtime
                         hitPt = PlayerCombatBridge.ResolveMeleeContactPointWithCollider(origin, normDir, snap.RangeMeters, c.Zombie, null, _clientMeleeLosBuffer, out _, out Collider hitCollider);
                         hitZone = CombatHitZoneResolver.ClassifyTargetHit(c.Zombie, hitCollider, hitPt, origin, normDir, isMelee: true);
                         int finalDmg = CombatImpactRules.ApplyHitZoneDamage(snap.Damage, hitZone, headshotMult);
-                        killed = c.Zombie.ApplyHostDamage(finalDmg, hitPt, normDir, profile.KnockbackImpulseMeters, hitZone);
+                        killed = c.Zombie.ApplyHostDamage(finalDmg, hitPt, normDir, profile.KnockbackImpulseMeters, hitZone, weaponId, isMelee: true, out bool mitigatedByArmor, snap.ArmorPenetrationBonus);
+                        if (mitigatedByArmor)
+                        {
+                            hitSurface = CombatSurfaceType.Metal;
+                        }
                         if (killed)
                         {
                             killedAny = true;
                             _participantSystem?.RecordKill(clientId);
+                            RefundClientMeleeKillArmStamina(clientId, p);
                         }
                     }
                     else if (c.Raider != null)
@@ -3338,15 +3450,17 @@ namespace ZSE.Game.Runtime
                         {
                             killedAny = true;
                             _participantSystem?.RecordKill(clientId);
+                            RefundClientMeleeKillArmStamina(clientId, p);
                         }
                     }
 
+                    lastSurfaceType = hitSurface;
                     if (i == 0 || hitZone == CombatHitZone.Head)
                     {
                         lastImpactPoint = hitPt;
                         lastImpactNormal = -flatDir;
                         lastHitZone = hitZone;
-                        bestAudioSurface = CombatSurfaceType.Flesh;
+                        bestAudioSurface = hitSurface;
                         bestAudioHitZone = hitZone;
                         hasBestAudio = true;
                     }
@@ -3358,7 +3472,7 @@ namespace ZSE.Game.Runtime
                             HitPoint = hitPt,
                             HitNormal = -flatDir,
                             AttackDirection = normDir,
-                            SurfaceType = CombatSurfaceType.Flesh,
+                            SurfaceType = hitSurface,
                             HitZone = hitZone,
                             WeaponId = weaponId,
                             Attachments = WeaponAttachmentFlags.None,
