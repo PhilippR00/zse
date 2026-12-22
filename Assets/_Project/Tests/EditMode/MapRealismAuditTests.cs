@@ -3679,43 +3679,32 @@ namespace ZSE.Tests.EditMode
             Assert.That(vehDecalViolations.Count, Is.EqualTo(0),
                 $"{scenePath}: Found {vehDecalViolations.Count} manhole/dry-leaf decal(s) overlapping parked vehicles (#81):\n{FormatSample(vehDecalViolations)}");
 
-            // 4. Issues #79 & #83: Zero walkway segments cut through the interior of any building
-            var bldObbs = new List<(string name, WorldObb2D obb)>(allBuildings.Count);
-            for (int bi = 0; bi < allBuildings.Count; bi++)
+            // 4. Issues #79 & #83: Zero walkway segments cut through the actual floor slab of any building
+            //    (uses real Floor_/CombinedShell_Floor collider raycasts so open L-shaped veranda porches are respected!)
+            Terrain terrain = UnityEngine.Object.FindFirstObjectByType<Terrain>();
+            Assert.That(terrain, Is.Not.Null, $"{scenePath}: Missing Terrain.");
+
+            static bool TryFindBuildingFloorCollider(Collider c, out string bldName)
             {
-                GameObject bld = allBuildings[bi];
-                Transform struc = bld.transform.Find("Structure");
-                if (struc == null) continue;
-                bool hasLocal = false;
-                Bounds localB = new Bounds();
-                Matrix4x4 w2l = bld.transform.worldToLocalMatrix;
-                foreach (MeshFilter mf in struc.GetComponentsInChildren<MeshFilter>(false))
+                bldName = null;
+                if (c == null) return false;
+                string n = c.gameObject.name;
+                bool isFloor = n.StartsWith("Floor_", StringComparison.Ordinal) ||
+                               n.StartsWith("CombinedShell_Floor", StringComparison.Ordinal) ||
+                               (c.transform.parent != null && c.transform.parent.name.StartsWith("Floor_", StringComparison.Ordinal));
+                if (!isFloor) return false;
+                Transform cur = c.transform;
+                while (cur != null)
                 {
-                    if (mf == null || mf.sharedMesh == null) continue;
-                    if (!mf.gameObject.name.StartsWith("Floor_", StringComparison.Ordinal) &&
-                        !mf.gameObject.name.StartsWith("CombinedShell_Floor", StringComparison.Ordinal))
+                    if (cur.name.StartsWith("Walkable_", StringComparison.Ordinal) ||
+                        cur.name.StartsWith("POI_", StringComparison.Ordinal))
                     {
-                        continue;
+                        bldName = cur.name;
+                        return true;
                     }
-                    Bounds mb = mf.sharedMesh.bounds;
-                    Matrix4x4 toRoot = w2l * mf.transform.localToWorldMatrix;
-                    Vector3 c = mb.center;
-                    Vector3 e = mb.extents;
-                    for (int sx = -1; sx <= 1; sx += 2)
-                    for (int sy = -1; sy <= 1; sy += 2)
-                    for (int sz = -1; sz <= 1; sz += 2)
-                    {
-                        Vector3 lp = toRoot.MultiplyPoint3x4(new Vector3(c.x + sx * e.x, c.y + sy * e.y, c.z + sz * e.z));
-                        if (!hasLocal) { localB = new Bounds(lp, Vector3.zero); hasLocal = true; }
-                        else localB.Encapsulate(lp);
-                    }
+                    cur = cur.parent;
                 }
-                if (!hasLocal) continue;
-                Vector3 wc = bld.transform.TransformPoint(localB.center);
-                float yaw = bld.transform.eulerAngles.y;
-                float hx = Mathf.Max(0.2f, localB.extents.x - 0.45f);
-                float hz = Mathf.Max(0.2f, localB.extents.z - 0.45f);
-                bldObbs.Add((bld.name, WorldObb2D.FromCenterExtentsYaw(wc.x, wc.z, hx, hz, yaw)));
+                return false;
             }
 
             int checkedWalkways = 0;
@@ -3741,12 +3730,14 @@ namespace ZSE.Tests.EditMode
                     {
                         float t = (maxDist <= 0f) ? 0f : (s / (float)samples) * (maxDist / segLen);
                         Vector2 p = Vector2.Lerp(a, b, t);
-                        for (int bi = 0; bi < bldObbs.Count; bi++)
+                        float ty = terrain.SampleHeight(new Vector3(p.x, 0f, p.y)) + terrain.transform.position.y;
+                        RaycastHit[] hits = Physics.RaycastAll(new Vector3(p.x, ty + 2.2f, p.y), Vector3.down, 3.2f, ~0, QueryTriggerInteraction.Ignore);
+                        for (int hi = 0; hi < hits.Length; hi++)
                         {
-                            if (bldObbs[bi].obb.ContainsPoint(p.x, p.y, margin: 0f))
+                            if (TryFindBuildingFloorCollider(hits[hi].collider, out string hitBld))
                             {
                                 walkwayViolations.Add(
-                                    $"{m.Id}: walkway seg {wi} passes inside '{bldObbs[bi].name}' at ({p.x:F2},{p.y:F2}).");
+                                    $"{m.Id}: walkway seg {wi} crosses floor slab of '{hitBld}' at ({p.x:F2},{p.y:F2}).");
                                 s = samples + 1;
                                 break;
                             }
