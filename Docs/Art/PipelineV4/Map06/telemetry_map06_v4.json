@@ -1,0 +1,21 @@
+﻿{
+  "scene": "Map06_Chemiepark",
+  "textureCount": 268,
+  "editorTextureMemoryMB": 667.68,
+  "estimatedGpuVramMB": 333.84,
+  "totalRenderers": 14137,
+  "totalTriangles": 6372960,
+  "poiCount": 10,
+  "walkableArchetypeCount": 35,
+  "fakeFillerCount": 0,
+  "pavedZoneCount": 9,
+  "vehicleCount": 64,
+  "distinctVehicleTypes": 10,
+  "vignetteCount": 14,
+  "navMeshTriangles": 23578,
+  "navMeshWalkablePois": 10,
+  "navMeshWalkableHouses": 35,
+  "siloCount": 14,
+  "pipeBridgeCount": 3,
+  "threeStoryPoiCount": 1
+}
