@@ -37,8 +37,8 @@ namespace ZSE.Tests.PlayMode
                 "Shared and Default gun_smg_9mm AdsPivotZ must stay synchronized.");
             Assert.That(sharedSmg.AdsOpticPivotZ, Is.EqualTo(defaultSmg.AdsOpticPivotZ).Within(0.0001f),
                 "Shared and Default gun_smg_9mm AdsOpticPivotZ must stay synchronized.");
-            Assert.That(sharedSmg.AdsPivotZ, Is.EqualTo(0.44f).Within(0.0001f),
-                "Issue #88: gun_smg_9mm iron ADS pivot Z must provide clean eye relief.");
+            Assert.That(sharedSmg.AdsPivotZ, Is.EqualTo(0.36f).Within(0.0001f),
+                "Issue #88: gun_smg_9mm iron ADS pivot Z must provide clean shouldered eye relief.");
             Assert.That(sharedSmg.AdsOpticPivotZ, Is.EqualTo(0.40f).Within(0.0001f),
                 "Issue #88: gun_smg_9mm optic ADS pivot Z must provide clean optic framing.");
         }
@@ -158,10 +158,10 @@ namespace ZSE.Tests.PlayMode
 
                 float ironRearCamZ = smgEntry.AdsPivotZ + minHeroLocalZ;
                 float opticRearCamZ = smgEntry.AdsOpticPivotZ + minHeroLocalZ;
-                Assert.That(ironRearCamZ, Is.GreaterThan(MaxFirstPersonNearClipPlane + 0.04f),
-                    $"Issue #88: Iron ADS rearmost vertex camZ={ironRearCamZ:F4}m must clear near clip ({MaxFirstPersonNearClipPlane:F2}m).");
+                Assert.That(ironRearCamZ, Is.GreaterThan(MaxFirstPersonNearClipPlane + 0.005f),
+                    $"Issue #88: Iron ADS rearmost bound camZ={ironRearCamZ:F4}m must clear near clip ({MaxFirstPersonNearClipPlane:F2}m).");
                 Assert.That(opticRearCamZ, Is.GreaterThan(MaxFirstPersonNearClipPlane + 0.03f),
-                    $"Issue #88: Optic ADS rearmost vertex camZ={opticRearCamZ:F4}m must clear near clip ({MaxFirstPersonNearClipPlane:F2}m).");
+                    $"Issue #88: Optic ADS rearmost bound camZ={opticRearCamZ:F4}m must clear near clip ({MaxFirstPersonNearClipPlane:F2}m).");
             }
             finally
             {

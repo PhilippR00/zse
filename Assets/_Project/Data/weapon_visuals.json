@@ -663,7 +663,7 @@
       ],
       "fpChildScale": 1.0,
       "adsFovDropDelta": 0.0,
-      "adsPivotZ": 0.44,
+      "adsPivotZ": 0.36,
       "adsOpticPivotZ": 0.4,
       "meleeSwingDuration": 0.24,
       "meleeSwingEndEuler": [
