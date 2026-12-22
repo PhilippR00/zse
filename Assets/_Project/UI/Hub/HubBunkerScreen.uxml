@@ -218,6 +218,11 @@
                             <ui:Label name="deploy-loot-value" text="Vorräte, Basis-Medizin, Kleinteile" class="intel-value-wrap" />
                         </ui:VisualElement>
 
+                        <ui:VisualElement name="deploy-threats-cell" class="intel-wide-cell">
+                            <ui:Label text="INFIZIERTE · GEGNER-TYPEN" class="micro-label" />
+                            <ui:Label name="deploy-threats-value" text="Walker · Runner · Bruiser" class="intel-value-wrap" />
+                        </ui:VisualElement>
+
                         <ui:VisualElement class="intel-wide-cell">
                             <ui:Label text="EXTRAKTIONEN (RUHIG VS. LAUT)" class="micro-label" />
                             <ui:Label name="deploy-exfil-value" text="Nordpark / Gewerbe-Ost (Ruhig · 8s) · Kreuzung / Checkpoint (Laut · 10s)" class="intel-value-wrap" />

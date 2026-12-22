@@ -631,6 +631,12 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     border-left-color: var(--zse-hairline-strong);
 }
 
+.intel-wide-cell-escalated {
+    background-color: var(--zse-red-10);
+    border-left-width: 3px;
+    border-left-color: var(--zse-red);
+}
+
 .intel-value {
     color: var(--zse-text-primary);
     font-size: 13px;
@@ -643,6 +649,11 @@ Rules: Pure Unity 6.7 USS only (0 hardcoded colors, 0 deprecated scale modes).
     font-size: 12px;
     margin-top: 3px;
     white-space: normal;
+}
+
+.intel-value-escalated {
+    color: var(--zse-red-soft);
+    -unity-font-style: bold;
 }
 
 .tod-copy {

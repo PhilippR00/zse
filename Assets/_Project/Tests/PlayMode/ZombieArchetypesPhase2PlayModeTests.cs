@@ -14,6 +14,9 @@ namespace ZSE.Tests.PlayMode
     public sealed class ZombieArchetypesPhase2PlayModeTests
     {
         private const string Map01ScenePath = "Assets/_Project/Scenes/Map01_Lindenstrasse.unity";
+        private const string Map01SceneName = "Map01_Lindenstrasse";
+        private const string Map04ScenePath = "Assets/_Project/Scenes/Map04_Klinik.unity";
+        private const string Map04SceneName = "Map04_Klinik";
 
         [UnityTearDown]
         public IEnumerator TearDown()
@@ -23,13 +26,18 @@ namespace ZSE.Tests.PlayMode
 
         private static IEnumerator LoadMap01()
         {
+            yield return LoadMap(Map01ScenePath, Map01SceneName);
+        }
+
+        private static IEnumerator LoadMap(string scenePath, string sceneName)
+        {
 #if UNITY_EDITOR
             AsyncOperation loadOp = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
-                Map01ScenePath,
+                scenePath,
                 new LoadSceneParameters(LoadSceneMode.Single));
             while (!loadOp.isDone) yield return null;
 #else
-            SceneManager.LoadScene("Map01_Lindenstrasse", LoadSceneMode.Single);
+            SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
             yield return null;
 #endif
             yield return null;
@@ -461,23 +469,163 @@ namespace ZSE.Tests.PlayMode
             Assert.That(coordinator, Is.Not.Null);
             Assert.That(player, Is.Not.Null);
             Assert.That(largeMap, Is.Not.Null);
+            Assert.That(largeMap.ActiveLivingWorldConfig.AllowedArchetypesMask, Is.EqualTo(EnemyArchetypeMask.BaseFootSector));
+
+            var seenArchetypes = new HashSet<EnemyArchetype>();
+            var distinctThemes = new HashSet<ZombieOutfitTheme>();
 
             for (int i = 0; i < 6; i++)
             {
                 largeMap.TickHost(2.6f, player.transform.position, coordinator);
                 yield return null;
+                RecordLivingActiveZombies(coordinator, seenArchetypes, distinctThemes);
             }
 
             ExtractionZoneBehaviour[] exfils = Object.FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Exclude);
             Assert.That(exfils.Length, Is.GreaterThanOrEqualTo(1));
-            TeleportPlayer(player, exfils[0].transform.position + Vector3.up * 0.5f);
+            ExtractionZoneBehaviour surgeExfil = SelectPreferredSurgeExfil(exfils, out ExtractionZoneBehaviour secondaryExfil);
+
+            if (secondaryExfil != null)
+            {
+                TeleportPlayer(player, secondaryExfil.transform.position + Vector3.up * 0.5f);
+                largeMap.TickHost(0.6f, player.transform.position, coordinator);
+                yield return null;
+                RecordLivingActiveZombies(coordinator, seenArchetypes, distinctThemes);
+            }
+
+            TeleportPlayer(player, surgeExfil.transform.position + Vector3.up * 0.5f);
+            largeMap.TickHost(0.6f, player.transform.position, coordinator);
+            yield return null;
+            largeMap.TriggerLoudExfilSurgeWave(surgeExfil.transform.position, 0, player.transform.forward, coordinator);
+            largeMap.TriggerLoudExfilSurgeWave(surgeExfil.transform.position, 1, player.transform.forward, coordinator);
             largeMap.TickHost(0.6f, player.transform.position, coordinator);
             yield return null;
 
-            var distinctSpecials = new HashSet<EnemyArchetype>();
-            var distinctThemes = new HashSet<ZombieOutfitTheme>();
-            int livingActive = 0;
+            int livingActive = RecordLivingActiveZombies(coordinator, seenArchetypes, distinctThemes);
 
+            Assert.That(livingActive, Is.GreaterThanOrEqualTo(20),
+                $"Expected active living world population on Map01, got {livingActive}.");
+            Assert.That(seenArchetypes, Has.No.Member(EnemyArchetype.Crawler),
+                "Sector 01 (Map01) must never spawn Crawler zombies.");
+            Assert.That(seenArchetypes, Has.No.Member(EnemyArchetype.Howler),
+                "Sector 01 (Map01) must never spawn Howler zombies.");
+            Assert.That(seenArchetypes, Has.No.Member(EnemyArchetype.Riot),
+                "Sector 01 (Map01) must never spawn Riot zombies.");
+            Assert.That(seenArchetypes, Has.Member(EnemyArchetype.Walker),
+                "Expected Walker zombies to spawn on Map01.");
+            Assert.That(seenArchetypes, Has.Member(EnemyArchetype.Runner),
+                "Expected Runner zombies to spawn on Map01.");
+            Assert.That(seenArchetypes, Has.Member(EnemyArchetype.Bruiser),
+                "Expected Bruiser zombies to spawn on Map01.");
+            Assert.That(distinctThemes.Count, Is.GreaterThanOrEqualTo(3),
+                $"Expected >= 3 distinct ZombieOutfitThemes active in Map01, got {distinctThemes.Count}.");
+        }
+
+        [UnityTest]
+        public IEnumerator Map04_Klinik_LivingWorld_SpawnsFullSixArchetypesEscalation()
+        {
+            yield return LoadMap(Map04ScenePath, Map04SceneName);
+
+            RaidGameCoordinator coordinator = Object.FindAnyObjectByType<RaidGameCoordinator>();
+            ThirdPersonCapsuleController player = Object.FindAnyObjectByType<ThirdPersonCapsuleController>();
+            LargeMapWorldRuntime largeMap = Object.FindAnyObjectByType<LargeMapWorldRuntime>();
+            Assert.That(coordinator, Is.Not.Null);
+            Assert.That(player, Is.Not.Null);
+            Assert.That(largeMap, Is.Not.Null);
+            Assert.That(largeMap.ActiveLivingWorldConfig.AllowedArchetypesMask, Is.EqualTo(EnemyArchetypeMask.All));
+
+            var seenArchetypes = new HashSet<EnemyArchetype>();
+            var distinctThemes = new HashSet<ZombieOutfitTheme>();
+
+            for (int i = 0; i < 6; i++)
+            {
+                largeMap.TickHost(2.6f, player.transform.position, coordinator);
+                yield return null;
+                RecordLivingActiveZombies(coordinator, seenArchetypes, distinctThemes);
+            }
+
+            ExtractionZoneBehaviour[] exfils = Object.FindObjectsByType<ExtractionZoneBehaviour>(FindObjectsInactive.Exclude);
+            Assert.That(exfils.Length, Is.GreaterThanOrEqualTo(1));
+            ExtractionZoneBehaviour surgeExfil = SelectPreferredSurgeExfil(exfils, out ExtractionZoneBehaviour secondaryExfil);
+
+            if (secondaryExfil != null)
+            {
+                TeleportPlayer(player, secondaryExfil.transform.position + Vector3.up * 0.5f);
+                largeMap.TickHost(0.6f, player.transform.position, coordinator);
+                yield return null;
+                RecordLivingActiveZombies(coordinator, seenArchetypes, distinctThemes);
+            }
+
+            TeleportPlayer(player, surgeExfil.transform.position + Vector3.up * 0.5f);
+            largeMap.TickHost(0.6f, player.transform.position, coordinator);
+            yield return null;
+            largeMap.TriggerLoudExfilSurgeWave(surgeExfil.transform.position, 0, player.transform.forward, coordinator);
+            largeMap.TriggerLoudExfilSurgeWave(surgeExfil.transform.position, 1, player.transform.forward, coordinator);
+            largeMap.TickHost(0.6f, player.transform.position, coordinator);
+            yield return null;
+
+            int livingActive = RecordLivingActiveZombies(coordinator, seenArchetypes, distinctThemes);
+
+            var escalatedSpecials = new HashSet<EnemyArchetype>();
+            var distinctSpecials = new HashSet<EnemyArchetype>();
+            foreach (EnemyArchetype arch in seenArchetypes)
+            {
+                if (arch == EnemyArchetype.Crawler ||
+                    arch == EnemyArchetype.Howler ||
+                    arch == EnemyArchetype.Riot)
+                {
+                    escalatedSpecials.Add(arch);
+                    distinctSpecials.Add(arch);
+                }
+                else if (arch == EnemyArchetype.Bruiser)
+                {
+                    distinctSpecials.Add(arch);
+                }
+            }
+
+            Assert.That(livingActive, Is.GreaterThanOrEqualTo(20),
+                $"Expected active living world population on Map04_Klinik, got {livingActive}.");
+            Assert.That(escalatedSpecials.Count, Is.GreaterThanOrEqualTo(2),
+                $"Expected >= 2 distinct escalated archetypes (Crawler/Howler/Riot) on Map04_Klinik, got {escalatedSpecials.Count}.");
+            Assert.That(distinctSpecials.Count, Is.GreaterThanOrEqualTo(3),
+                $"Expected >= 3 distinct special archetypes (Crawler/Howler/Riot/Bruiser) on Map04_Klinik, got {distinctSpecials.Count}.");
+            Assert.That(distinctThemes.Count, Is.GreaterThanOrEqualTo(3),
+                $"Expected >= 3 distinct ZombieOutfitThemes active in Map04_Klinik, got {distinctThemes.Count}.");
+        }
+
+        private static ExtractionZoneBehaviour SelectPreferredSurgeExfil(
+            ExtractionZoneBehaviour[] exfils,
+            out ExtractionZoneBehaviour secondaryExfil)
+        {
+            ExtractionZoneBehaviour preferred = exfils[0];
+            for (int i = 0; i < exfils.Length; i++)
+            {
+                if (exfils[i] != null && exfils[i].ZoneType == ExtractionZoneType.LoudEarly)
+                {
+                    preferred = exfils[i];
+                    break;
+                }
+            }
+
+            secondaryExfil = null;
+            for (int i = 0; i < exfils.Length; i++)
+            {
+                if (exfils[i] != null && exfils[i] != preferred)
+                {
+                    secondaryExfil = exfils[i];
+                    break;
+                }
+            }
+
+            return preferred;
+        }
+
+        private static int RecordLivingActiveZombies(
+            RaidGameCoordinator coordinator,
+            HashSet<EnemyArchetype> seenArchetypes,
+            HashSet<ZombieOutfitTheme> distinctThemes)
+        {
+            int livingActive = 0;
             for (int i = 0; i < coordinator.ActiveZombies.Count; i++)
             {
                 ZombieEnemyController z = coordinator.ActiveZombies[i];
@@ -487,23 +635,11 @@ namespace ZSE.Tests.PlayMode
                 }
 
                 livingActive++;
-                if (z.Archetype == EnemyArchetype.Howler ||
-                    z.Archetype == EnemyArchetype.Riot ||
-                    z.Archetype == EnemyArchetype.Crawler ||
-                    z.Archetype == EnemyArchetype.Bruiser)
-                {
-                    distinctSpecials.Add(z.Archetype);
-                }
-
+                seenArchetypes.Add(z.Archetype);
                 distinctThemes.Add(z.ActiveVisualProfile.OutfitTheme);
             }
 
-            Assert.That(livingActive, Is.GreaterThanOrEqualTo(20),
-                $"Expected active living world population on Map01, got {livingActive}.");
-            Assert.That(distinctSpecials.Count, Is.GreaterThanOrEqualTo(2),
-                $"Expected >= 2 distinct special archetypes (Howler/Riot/Crawler/Bruiser) in Map01, got {distinctSpecials.Count}.");
-            Assert.That(distinctThemes.Count, Is.GreaterThanOrEqualTo(3),
-                $"Expected >= 3 distinct ZombieOutfitThemes active in Map01, got {distinctThemes.Count}.");
+            return livingActive;
         }
 
         private static Vector3 FindOpenLineOfSightPosition(Vector3 origin, Vector3 preferredForward, float distance, Transform ignoreRoot)
